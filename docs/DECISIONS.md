@@ -325,6 +325,189 @@ the damage of the table is worked out and not measured.
 
 ---
 
+## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
+
+**SAID FIRST.**
+- **Not built and not run in Unreal when this was written.** The Unreal tests are written and none has run.
+- **Nobody has played it.** Every new number is a first guess. **In Among Them and Wade In could be too strong.**
+- **Unbreaking also takes something away.** With three enemies near, every hit and all damage over time was 15% smaller. Now
+  only what one hit takes above a quarter of maximum health is cut, so a hit of less than about 29% of it takes more than before.
+- **It needs the Necromancer tree's commit `e562cdde8` of the same day**, by which an immunity stops a silence and Madness.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, about 20:54, on `.claude/windows/tree_ravager_for_the_owner_2026-12-21.md`, a page of
+seventeen numbered changes and six questions: "The changes to the berzerker tree look good. I don't see any changes recommended
+for the capstone options however." The page sent to them was the Ravager's. The coordinating session took this as yes to all
+seventeen, with the page's recommended answer to each question, and told the owner so.
+1. A Boss's hits stay without a limit, as the owner chose on 2026-12-12 ("No cap, readable attacks").
+2. Immunity to crowd control also stops Madness, in every tree.
+3. Overreach pulls every enemy it hits.
+4. In Among Them repeats the melee basic attack and melee Heavy skills, and nothing else.
+5. Ground Down changes, though its old sentence worked.
+6. No Ground Given, Nowhere to Run, Stoked and Siege of One reach every class's Fervour decay.
+
+Five capstone options are as they were: Never Lets Go, Headlong, Long Hold, Thronged and Both Hands Full.
+
+**WHAT CHANGED, NODE BY NODE.** "Near" is within 4 metres.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Unbreaking (`keystone_a_kA`) | 15% less damage taken with three or more enemies near | with them near, no single hit takes more than a quarter of maximum health, unless a Boss deals it | `single_hit_cap_percent_of_maximum_health` 25 under `enemies_in_reach_at_least` 3 |
+| Nothing Moves You (`keystone_a_kB`) | crowd control lasts half as long and ends when you kill its applier; at 50 Fervour none lands and nothing slows you | the same at 50 Fervour; at any Fervour, an enemy whose crowd control an immunity of yours stopped is stunned for 1 second, unless it is a Boss | `immune_to_crowd_control` 1 and `movement_speed_reduction_suppressed` 1 under `class_resource_points_at_least` 50; the action `apply_status_seconds` 1, Stun, on `crowd_control_refused` |
+| Unstoppable (`keystone_spine_003`) | 100 Crowd Control Resistance while an enemy is near | an immunity while an enemy is near | `immune_to_crowd_control` 1 in place of `crowd_control_resistance` 100 |
+| Overreach (`keystone_b_kC`) | melee attacks reach 2 metres further | and pull each enemy they hit to within 2 metres | `melee_hits_pull_to_within_metres` 2 beside `melee_reach_metres` 2 |
+| In Among Them (`keystone_d_kB`) | 2% more damage for each enemy near | for each enemy near, a 4% chance that a melee basic attack or melee Heavy skill repeats at no cost, up to 40% | the action `repeat_skill` 4 on `attack_use`, one row for each of the two slots, scaled by `enemies_in_reach` up to 10, Event Value 4 |
+| Wade In (`capstone_25`, 1) | 2% more attack damage and 3% increased armour for each enemy near | every second each enemy near takes 5% of weapon damage for each enemy near, up to 50% | `enemies_near_damaged_within_metres` 4; `enemies_near_damaged_weapon_percent` 5 scaled by `enemies_in_reach` up to 10 |
+| Ground Down (`capstone_100`, 1) | an enemy near moves and attacks 15% slower | 3% slower for each second it stays, up to 30% | `enemies_near_slowed_percent_per_second` 3 and `enemies_near_slowed_most_percent` 30 in place of `enemies_near_slowed_percent` 15 |
+| No Ground Given (`keystone_d_kC`), Nowhere to Run (`capstone_200`, 1), Stoked (`basic_spine_009`) | acted on the Ravager's own decay | act on all three decays | No Ground Given gains a `removed` row for each of the other two; the other nodes are code |
+| Siege of One (Shadow, `basic_b_c1`) | slowed the Shadow's own decay | slows the Ravager's as well | `fervour_decay_per_second` -8 increased |
+| Follow Through (`keystone_b_kB`) | also repeated the three Ultimates that move you, and attacks that hold you in place | repeats neither | code; the sentence says it |
+
+The three decays are the Ravager's (`fervour_decay_per_second`), the Soul Collector's and the Shadow's after a kill
+(`fervour_kill_decay_per_second`), and the Bulwark's and the Berserker's out of combat (`fervour_decay_out_of_combat_per_second`).
+Siege of One has no row for the last: a Boss struck in the last 2 seconds is combat, so that decay is not running.
+
+**Sentences only**, each to say what the game does: Rendering Blows, Nothing Wasted, Shoulder Through and Nothing Stops It; the
+Bulwark's Immovable Object ("that any immunity of yours stops"); and the Shadow's Fervour, Momentum and Siege of One, where
+"drains" is now "decays".
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** Crowd control that ends when
+you kill whoever applied it: the stat `crowd_control_ends_when_its_applier_dies`, its attribute, its reader and its tests. And
+`enemies_near_slowed_percent`, which only Ground Down's old row held.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **100 or more Crowd Control Resistance is an immunity everywhere**, answered by the function that answers every other immunity
+  (`UCataclysmSkillTemplate::IsImmuneTo`). So it also stops Madness, and a skill that carries its target or trades places with it.
+  A lower resistance does not shorten Madness. Two effects are left out: a stagger, which resistance does not shorten (ruled
+  2026-09-23), and a slow, which is no crowd control.
+- **An immunity is asked before the 5 second window** by a stun, a knockdown and a fear, so what it stops inside that window is
+  answered as well. The stun that answers obeys the window and the Boss rule itself.
+- **Nobody is stunned or struck when no enemy did it:** for the character's own act, and for a dungeon rule's (Insanity Bursts,
+  Funereal Procession). Ground that draws the character steadily is not answered either, because the design document says a steady
+  pull is no displacement in this sense.
+- **Unbreaking counts what reaches health**, not what the energy shield took, and before Unbroken moves a share to Fervour. Damage
+  over time and an aura's pulse are not hits. A hit can still kill a character who holds less than a quarter.
+- **Overreach pulls toward the character** wherever the blow was cast, so a trap's blow and a gadget's copy pull to the character
+  too. The distance is between the two middles, along the ground. An enemy already within 2 metres is neither moved nor staggered. A
+  Boss is pulled as by any pull. An attack that also pins or knocks down pulls first.
+- **In Among Them counts the enemies at the moment of the use**, and its chance is a roll of its own beside an enchantment's. One
+  attack still gets one repeat. Follow Through can repeat it once more after a kill.
+- **Wade In deals Demonic damage, as area damage**, priced as the ground a skill leaves is: damage over time increases raise it and
+  increases for melee do not. It is worked out again each second, once for all the enemies of that second, who are counted from middle
+  to middle. It cannot strike critically, applies no ailment by chance, provokes no retaliation, leeches as other damage over time
+  does, and leaves "your first hit against each enemy" unused. A holder who died starts again from nought.
+- **Ground Down counts whole seconds.** The slow ends 0.75 seconds after the enemy has left, and starts from nothing when it comes
+  back. Several holders near count once. Beside the Soul Collector's Siphon the larger slow holds, each on its own time.
+- **Stoked's seconds are added where each decay starts**: 1 more second for each point after a kill for the Soul Collector and the
+  Shadow, and after combat has ended for the Bulwark and the Berserker. Drains go on as they did: Wrath's, Frenzy's and Steeled
+  Resolve's are no decay.
+- **A channel does not hold the character in place**, so Follow Through still repeats Pyroclasm, Pandemic and Annihilator.
+
+**RESEARCH.** Every page was read again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Nothing Moves You | Diablo III Barbarian, Juggernaut: a stun, freeze, fear or immobilize cast on you has a chance to give back 20% of your maximum life (us.diablo3.blizzard.com/en-us/class/barbarian/passive/juggernaut) | that a crowd control used on you can be answered | a stun as the answer, its 1 second, and only for what an immunity stopped |
+| Overreach | Path of Exile's gloves Empire's Grasp: "Knockback direction is reversed" (poedb.tw/us/Empires_Grasp) | that a hit may move an enemy the other way | a pull to within 2 metres on every melee hit, and none for an attack that moves enemies already |
+| In Among Them | Path of Exile's Multistrike Support: supported melee attacks repeat twice, and it cannot support a travel or a channelling skill (poedb.tw/us/Multistrike_Support) | that a melee attack may repeat, and that a move is left out | a chance for each enemy near, 4% and 40%, and the two kinds of skill |
+| Wade In | Path of Exile's Righteous Fire: it burns nearby enemies each second, by your own maximum life and energy shield (poedb.tw/us/Righteous_Fire) | damage over time to what stands near you | weapon damage as its measure, 5% for each enemy near, and 50% |
+| Unbreaking, Ground Down | none | nothing | all of it |
+
+**THE DESIGN DOCUMENT** now says, beside the rule against stunning without end, what an immunity to crowd control stops and that it can
+be answered, and names Nothing Moves You under "Cannot be reduced".
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How hard enemies hit at tiers 3 to 8, how often three of them
+stand near a Ravager, and how often creatures use crowd control are not measured.
+
+---
+
+## 2026-12-21 — The ten Void skills of the Wand and the Whip: two skills that silence, one that frightens, a lash that drags everything to the farthest enemy it hit, and a blink that takes the enemies beside its user along
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
+  run either. Until it has, the game does not hold these skills.
+- **Nobody has played it.** Every number is a first guess.
+- **MANY ARMS' DAMAGE IS NOT DECIDED.** The owner decides one rule for every Ultimate that hits many times. Until then its row
+  says 100% a lash.
+- **Many Arms lashes nine times and not eight**, as the list the owner read said: once at the press, then every half second for
+  4 seconds. War's Whirlwind of Steel, which has the same length and the same interval, also swings nine times. More attack speed
+  gives more lashes in the same time, as it does for every skill that spins.
+- **Dread Whisper does not frighten the same enemy twice in a row.** It is ready again after 3 seconds, and an enemy that was
+  stunned, knocked down or frightened cannot be again for 5. The second whisper strikes it and it does not run.
+- **Two skill enchantments of the Death trees change a little**, judgement 6.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "Void skills: Dagger - the ultimate seems to
+be basically the same thing as the death dagger ultimate everywhere at once. Ultimates with multiple hits - I came across this issue
+for the death dagger ultimate, when an ultimate hits a bunch of times, we've pre nerfed its damage. So what ends up happening is your
+ultimate does basically nothing, which feels pretty bad considering the cost. Seeing "Many Arms" made me think of this. The rest
+seems good". So these ten are written as listed, apart from Many Arms' damage.
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py`, which wrote the Fist's and the Spear's ten rows, fills ten more.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Unmaking | Wand, Support | A curse on an enemy up to 14 meters away and up to 5 more within 4 meters of it. For 8 seconds each takes 15% increased damage from all sources and deals 20% less | none | 8 s | 36 |
+| Null Bolt | Wand, Heavy | A bolt through every enemy up to 14 meters ahead. Each loses 1% of its current health a second for 4 seconds | 151% | none | 9 |
+| Silence | Wand, Ultimate | Strikes every enemy within 12 meters and silences each for 4 seconds: it can use no ability but its basic attack | 350% | 21.9 s | 164 |
+| Step Between | Wand, Movement | A blink of up to 10 meters. Every enemy within 3 meters of either end is struck and silenced for 1.5 seconds | 100% | 4 s | 16 |
+| Dread Whisper | Wand, Special | Strikes an enemy up to 14 meters away and up to 3 more within 4 meters of it. Each runs from the player for 3 seconds | 150% | 3 s | 14 |
+| Grasping Dark | Whip, Support | For 8 seconds every enemy within 5 meters is made 40% slower each second and loses 1% of its current health a second for 4 seconds | none | 8 s | 24 |
+| Crack Together | Whip, Heavy | A narrow cone of 5 meters. Every enemy struck is dragged to the farthest one struck and loses 1% of its current health a second for 4 seconds | 224% | none | 9 |
+| Many Arms | Whip, Ultimate | For 4 seconds every enemy within 8 meters is struck every half second, and each time it is dragged closer to the player: 2 meters, then 1, then half a meter, and so on | not decided; 100% a lash until it is | 40 s | 300 |
+| Dragged Under | Whip, Movement | A blink of up to 12 meters. Every enemy within 3 meters is taken along and set down around the player. Every enemy within 3 meters of either end is struck | 100% | 4.4 s | 16 |
+| Snatch | Whip, Special | Every enemy within 3 meters of a point up to 14 meters away is struck, dragged to it, held there for 2 seconds, and loses 1% of its current health a second for 4 seconds | 150% | 1.4 s | 14 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**THE CODE.** Five of the ten needed some. Four parameters of a row are new. The generator and the game refuse each where it could
+do nothing.
+
+| Parameter | What it does | For |
+|---|---|---|
+| `SilenceSeconds=<seconds>` | On a Strike or a Movement skill: each enemy the blow lands on is silenced for that long | Silence, Step Between |
+| `FearSeconds=<seconds>` | On a Debuff: each enemy the blow lands on runs from the skill's user for that long | Dread Whisper |
+| `PullsToFarthest=1` | On a Strike that pulls: it drags what it struck to where the farthest of them stood | Crack Together |
+| `TakesEnemiesAlong=1` | On a blink with a radius: the enemies within it of the place it began arrive with its user | Dragged Under |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Null Bolt takes 1.2 times a basic attack, and one of Crack Together 1.3 times.** The first is Malefice's, the
+   Demonic Wand's Heavy, the second Soul Lash's, the Death Whip's. The list did not state them. The accepted mana and damage follow
+   from them.
+2. **Crack Together measures who is farthest from the middle of the player to the middle of each enemy, as the lash strikes.** The
+   farthest one stays. If the blow kills it, the others are still dragged to where it stood. The rule that a second pull inside 5
+   seconds goes half as far applies, so a second lash at once drags the same enemies half the way.
+3. **Each lash of Many Arms drags toward where the player stands at that lash.**
+4. **Dragged Under sets the enemies down 2 meters from the player**, spread evenly around, the first on the far side. Two skill
+   enchantments already do it so. It is no pull: nothing is halved, and it does not shorten a pull that follows.
+5. **An enemy for whom there is no room around the place of arrival stays where it was**, and is struck there. So does a boss.
+6. **An enemy is never put down behind a wall.** A blink often ends against one. Up to eight spots around the player are tried for
+   each enemy, and one counts only when the player's place can see it. The two skill enchantments that carry enemies the same way
+   get this rule too: Grave Return's ("every enemy within 4 meters of where you left is dragged with you") and Soul Herd's ("drags
+   every enemy within 6 meters of where you leave along with you"). By reading the code, and not by play, both could put an enemy
+   behind a wall until now, where nobody could reach it again.
+7. **Grasping Dark carries the tag of a debuff and not that of a buff.** It gives its user nothing, so what lengthens or strengthens
+   the user's buffs does not reach it.
+8. **The Wand's five skills are spells and the Whip's Snatch is a ranged attack**, as the other damage types' are.
+9. **Bosses:** Silence and Step Between silence them, Unmaking weakens them, Crack Together, Many Arms and Snatch drag them, and
+   Snatch holds them. Dread Whisper strikes one and does not frighten it, and Dragged Under leaves one where it stands. These are
+   the rules already written for a silence, a pull, a hold, a fear and a relocation.
+
+**WHAT IT MEETS.** The Null Emperor set's six pieces gain one stack for each hit on a silenced enemy, whoever silenced it. So both of
+the Wand's silences fill it.
+
+**FOUND ON THE WAY, NOT CHANGED.** Soul Herd's enchantment carries the enemies to the point aimed at, also when a wall stops the leap
+short of it. Read in the code, not seen in play.
+
+**No genre research for this entry.** It adds no formula: the silence, the fear, the pulls, the hold and the relocation are rules
+this game already has, and every figure is a row's.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes. **In Unreal**, the twelve tests of `Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`)
+read the ten rows from the game's own table: what a Void Wand and a Void Whip give, what the four new parameters refuse, and what
+each of the ten skills does.
+
+---
+
 ## 2026-12-21 — A gadget that casts one of your skills casts it in a volley too, and each enemy takes the damage of one of those casts; under Conduit a taken enemy's hits set off what a minion's do; a copy of Hex of Cinders splashes burn ticks; a Bone Reaper keeps the share of the reserve it rose with
 
 **SAID FIRST.**

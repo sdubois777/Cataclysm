@@ -5009,7 +5009,7 @@ class TestEnchantmentEffects:
     def test_an_action_row_may_carry_a_scale(self, tmp_path):
         # THIS WAS A REFUSAL AND IS NOW A PERMISSION. It was refused while the
         # game dropped a scale on a pool action. Since the new-code drawbacks'
-        # slice 3 (2026-12-18) `ApplyPoolAction` multiplies the amount by it,
+        # slice 3 (2026-12-18) `ScaledByItsRow` multiplies the amount by it,
         # so the row's scale, step and cap are carried through.
         out = gen.enchantment_effects(self.book(tmp_path, [self.action_row(
             {"Scale": "momentum_stacks", "Scale Step": 1})]))

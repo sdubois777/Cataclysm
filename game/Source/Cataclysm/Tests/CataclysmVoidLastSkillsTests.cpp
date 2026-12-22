@@ -7,10 +7,12 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -22,6 +24,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -30,11 +33,11 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * THE VOID SKILLS OF THE FIST AND THE SPEAR, PLAYED (2026-12-21), the first half of the last Void weapon skills; the
- * Staff's and the Warhammer's are in `CataclysmVoidSkillCodeTests.cpp`. Every test but the one of the row keys grants a
- * row of the game's own table and uses it, so the table has to be rebuilt from `game/Data/WeaponSkills.csv` before they
- * run. NO TEST STATES A DAMAGE FIGURE OF A ROW but the one that reads the table: the others compare blows with one
- * another.
+ * THE LAST VOID WEAPON SKILLS, PLAYED (2026-12-21): the Fist's and the Spear's in the group
+ * `Cataclysm.VoidFistAndSpear`, the Wand's and the Whip's in `Cataclysm.VoidWandWhipDagger`. The Staff's and the
+ * Warhammer's are in `CataclysmVoidSkillCodeTests.cpp`. Every test but the ones of the row keys grants a row of the
+ * game's own table and uses it, so the table has to be rebuilt from `game/Data/WeaponSkills.csv` before they run. NO
+ * TEST STATES A DAMAGE FIGURE OF A ROW but the ones that read the table: the others compare blows with one another.
  */
 namespace CataclysmVoidLastSkillsTest
 {
@@ -291,6 +294,21 @@ namespace CataclysmVoidLastSkillsTest
 				Shot->Step(1.0f / 60.0f);
 			}
 		}
+	}
+
+	/** A block of the world's static geometry centred at `At`, blocking everything, as a dungeon wall does. */
+	void LastVoidWall(UWorld* World, const FVector& At, const FVector& HalfExtent)
+	{
+		AActor* Wall = World->SpawnActor<AActor>(At, FRotator::ZeroRotator);
+		check(Wall);
+		UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+		Solid->InitBoxExtent(HalfExtent);
+		Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Solid->SetCollisionObjectType(ECC_WorldStatic);
+		Solid->SetCollisionResponseToAllChannels(ECR_Block);
+		Wall->SetRootComponent(Solid);
+		Solid->RegisterComponent();
+		Wall->SetActorLocation(At);
 	}
 
 	/** The class line a stat line is written from, `Cataclysm.PlayerClass`, for as long as it is in scope. */
@@ -1090,6 +1108,752 @@ bool FCataclysmVoidSpearAnchorTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("and its neighbour is dragged to where it stood (%.0f cm away)"),
 							 Mourner.From(Elsewhere + StruckAt)),
 			 Mourner.From(Elsewhere + StruckAt) < LastVoidHeapedCm);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE WAND AND THE WHIP
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandAndWhipGivenTest,
+	"Cataclysm.VoidWandWhipDagger.AVoidWandAndAVoidWhipEachGiveTheirFiveSkillsAndTheVoidsAuraAllOfThemBuilt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A weapon carrying Void gives the skills its rows name: five and the Void's Aura for each of the two, in the slots the
+ * owner's list of 2026-12-21 gives them, each with a template, a cell the game reads, and its own damage, cooldown and
+ * mana. MANY ARMS' DAMAGE IS READ FROM ITS ROW, never stated here, and has to be a figure of its own: with none each of
+ * its lashes would deal an Ultimate's whole blow.
+ */
+bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	using ESlot = ECataclysmAbilitySlot;
+	using EShape = ECataclysmSkillShape;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("the weapon skill table loads"), Table))
+	{
+		return false;
+	}
+	FCataclysmWeaponSkill ManyArms;
+	if (!TestTrue(TEXT("the Void Whip has a row for its Ultimate"),
+				  UCataclysmWeaponSkills::SkillOfRow(Table, FName(TEXT("Void_Whip_Ultimate")), ManyArms)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("which states a damage of its own"), ManyArms.DamagePercent > 0.0f);
+	const FLastVoidRow Expected[] = {
+		{TEXT("Wand"), ESlot::Support, TEXT("Unmaking"), EShape::Debuff, -1.0f, 8.0f, 36.0f},
+		{TEXT("Wand"), ESlot::Heavy, TEXT("Null Bolt"), EShape::Projectile, 151.0f, 0.0f, 9.0f},
+		{TEXT("Wand"), ESlot::Ultimate, TEXT("Silence"), EShape::Strike, 350.0f, 21.9f, 164.0f},
+		{TEXT("Wand"), ESlot::Movement, TEXT("Step Between"), EShape::Movement, -1.0f, 4.0f, 16.0f},
+		{TEXT("Wand"), ESlot::Special, TEXT("Dread Whisper"), EShape::Debuff, 150.0f, 3.0f, 14.0f},
+		{TEXT("Whip"), ESlot::Support, TEXT("Grasping Dark"), EShape::Aura, -1.0f, 8.0f, 24.0f},
+		{TEXT("Whip"), ESlot::Heavy, TEXT("Crack Together"), EShape::Strike, 224.0f, 0.0f, 9.0f},
+		{TEXT("Whip"), ESlot::Ultimate, TEXT("Many Arms"), EShape::Strike, ManyArms.DamagePercent, ManyArms.Cooldown,
+		 ManyArms.ManaCost},
+		{TEXT("Whip"), ESlot::Movement, TEXT("Dragged Under"), EShape::Movement, -1.0f, 4.4f, 16.0f},
+		{TEXT("Whip"), ESlot::Special, TEXT("Snatch"), EShape::Projectile, -1.0f, 1.4f, 14.0f},
+	};
+	for (const TCHAR* Weapon : {TEXT("Wand"), TEXT("Whip")})
+	{
+		TestEqual(FString::Printf(TEXT("a Void %s gives five skills and the Aura"), Weapon),
+				  UCataclysmWeaponSkills::SkillsFor(Table, Weapon, TEXT("Void")).Num(), 6);
+	}
+	for (const FLastVoidRow& Each : Expected)
+	{
+		LastVoidRowIsGiven(*this, Table, Each);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandAndWhipKeysTest,
+	"Cataclysm.VoidWandWhipDagger.TheFourNewKeysAreReadAndABadValueOrAMissingPartnerIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The cells of the four new keys, `SilenceSeconds`, `FearSeconds`, `PullsToFarthest` and `TakesEnemiesAlong`, read with
+ * no error and hold their figures, and a cell with none of them holds each key's nothing. Then every refusal, each said
+ * by its reason. The generator refuses the same cells: `tools/tests/test_void_skill_keys.py`.
+ */
+bool FCataclysmVoidWandAndWhipKeysTest::RunTest(const FString&)
+{
+	const auto Reads = [this](const TCHAR* Cell)
+	{
+		FString Error;
+		const FCataclysmSkillShapeParams Params = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' reads with no error (%s)"), Cell, *Error), Error.IsEmpty());
+		return Params;
+	};
+	TestEqual(TEXT("Silence silences for 4 seconds"),
+			  Reads(TEXT("Radius=12; Angle=360; SilenceSeconds=4")).SilenceSeconds, 4.0f, 0.001f);
+	TestEqual(TEXT("Step Between for a second and a half"),
+			  Reads(TEXT("Mode=Blink; Range=10; Radius=3; SilenceSeconds=1.5")).SilenceSeconds, 1.5f, 0.001f);
+	TestEqual(TEXT("Dread Whisper frightens for 3 seconds"),
+			  Reads(TEXT("Range=14; Radius=4; MaxTargets=4; FearSeconds=3")).FearSeconds, 3.0f, 0.001f);
+	TestTrue(TEXT("Crack Together pulls to the farthest"),
+			 Reads(TEXT("Radius=5; Angle=45; Ailment=VoidSplinter; ForcedMovement=Pull; PullsToFarthest=1"))
+				 .bPullsToFarthest);
+	TestTrue(TEXT("Dragged Under takes enemies along"),
+			 Reads(TEXT("Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1")).bTakesEnemiesAlong);
+
+	const FCataclysmSkillShapeParams Plain = Reads(TEXT("Mode=Blink; Range=10; Radius=3"));
+	TestEqual(TEXT("control: a cell with none of them silences nobody"), Plain.SilenceSeconds, 0.0f);
+	TestEqual(TEXT("control: and frightens nobody"), Plain.FearSeconds, 0.0f);
+	TestFalse(TEXT("control: pulls to no farthest and takes nobody along"),
+			  Plain.bPullsToFarthest || Plain.bTakesEnemiesAlong);
+
+	struct FRefusal
+	{
+		const TCHAR* Cell;
+		const TCHAR* Says;
+	};
+	const FRefusal Refused[] = {
+		{TEXT("Radius=12; SilenceSeconds=0"), TEXT("SilenceSeconds=0 must be above nought")},
+		{TEXT("Range=14; Radius=4; MaxTargets=4; FearSeconds=0"), TEXT("FearSeconds=0 must be above nought")},
+		{TEXT("Radius=5; ForcedMovement=Pull; PullsToFarthest=2"), TEXT("PullsToFarthest=2 must be 1")},
+		{TEXT("Radius=5; PullsToFarthest=1"),
+		 TEXT("PullsToFarthest needs a ForcedMovement naming Pull and more than one target")},
+		{TEXT("Radius=5; MaxTargets=1; ForcedMovement=Pull; PullsToFarthest=1"),
+		 TEXT("PullsToFarthest needs a ForcedMovement naming Pull and more than one target")},
+		{TEXT("Mode=Blink; Range=10; Radius=5; TakesEnemiesAlong=0"), TEXT("TakesEnemiesAlong=0 must be 1")},
+		{TEXT("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1"),
+		 TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought")},
+		{TEXT("Mode=Blink; Range=10; TakesEnemiesAlong=1"),
+		 TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought")},
+	};
+	for (const FRefusal& Each : Refused)
+	{
+		FString Error;
+		UCataclysmSkillShapes::ParseParams(Each.Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' is refused with '%s' (said '%s')"), Each.Cell, Each.Says, *Error),
+				 Error.Contains(Each.Says));
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandUnmakingTest,
+	"Cataclysm.VoidWandWhipDagger.UnmakingMakesSixEnemiesStandingTogetherTakeMoreFromAnybodyAndDealLessForEightSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Unmaking: seven enemies stand together, one of them a boss, and a fighter curses at the middle of them. The curse
+ * itself hurts nobody. SOMEBODY ELSE'S hit then takes 15% more than before from each of the six nearest the aim, and
+ * their hits take a fifth less. THE CONTROLS: the seventh deals and takes what it did, and 80 m away one that stands 5
+ * m from the enemy pointed at is not cursed. Eight seconds later every figure is what it was.
+ */
+bool FCataclysmVoidWandUnmakingTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Middle(10.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector Elsewhere(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector North(0.0f, 1.0f * LastVoidMetre, 0.0f);
+	const FVector East(1.0f * LastVoidMetre, 0.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidFighter SomebodyElse(World, FVector(-20.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidCreature First(World, Middle);
+	FLastVoidCreature Second(World, Middle + North * 1.6f);
+	FLastVoidCreature Third(World, Middle - North * 1.6f);
+	FLastVoidCreature Fourth(World, Middle + East * 1.7f);
+	FLastVoidCreature Fifth(World, Middle - East * 1.7f);
+	FLastVoidCreature Boss(World, Middle + North * 2.2f + East * 2.2f, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Seventh(World, Middle - North * 2.6f - East * 2.6f);
+	FLastVoidFighter Another(World, Elsewhere);
+	FLastVoidCreature PointedAt(World, Elsewhere + Middle);
+	FLastVoidCreature Apart(World, Elsewhere + Middle + North * 5.0f);
+	UCataclysmDebuffSkill* Skill = User.GrantRow<UCataclysmDebuffSkill>(TEXT("Void_Wand_Support"));
+	UCataclysmDebuffSkill* Elsewheres = Another.GrantRow<UCataclysmDebuffSkill>(TEXT("Void_Wand_Support"));
+	if (!TestTrue(TEXT("set-up: the row is granted twice"), Skill && Elsewheres))
+	{
+		return false;
+	}
+	const auto Deals = [&SomebodyElse](const FLastVoidCreature& To)
+	{
+		return LastVoidPlainHit(SomebodyElse.Actor, To.Actor, [&To]() { return To.Lost(); });
+	};
+	const auto Takes = [&SomebodyElse](const FLastVoidCreature& From)
+	{
+		return LastVoidPlainHit(From.Actor, SomebodyElse.Actor,
+								[&SomebodyElse]() { return 100000.0f - SomebodyElse.Health(); });
+	};
+	const FLastVoidCreature* const Cursed[] = {&First, &Second, &Third, &Fourth, &Fifth, &Boss};
+	const int32 CursedCount = UE_ARRAY_COUNT(Cursed);
+	float DealtBefore[UE_ARRAY_COUNT(Cursed)];
+	float TakenBefore[UE_ARRAY_COUNT(Cursed)];
+	for (int32 Each = 0; Each < CursedCount; ++Each)
+	{
+		Cursed[Each]->Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		DealtBefore[Each] = Deals(*Cursed[Each]);
+		TakenBefore[Each] = Takes(*Cursed[Each]);
+		if (!TestTrue(FString::Printf(TEXT("set-up: hits on and by enemy %d take something"), Each + 1),
+					  DealtBefore[Each] > 0.0f && TakenBefore[Each] > 0.0f))
+		{
+			return false;
+		}
+	}
+	Seventh.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	const float ToSeventh = Deals(Seventh);
+	const float FromSeventh = Takes(Seventh);
+
+	const float FirstHadLost = First.Lost();
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Middle));
+	TestEqual(TEXT("the curse itself takes nothing"), First.Lost(), FirstHadLost, 0.01f);
+	for (int32 Each = 0; Each < CursedCount; ++Each)
+	{
+		TestEqual(FString::Printf(TEXT("a hit of somebody else on cursed enemy %d takes 15%% more"), Each + 1),
+				  Deals(*Cursed[Each]), DealtBefore[Each] * 1.15f, 0.1f);
+		TestEqual(FString::Printf(TEXT("and enemy %d's hit takes a fifth less"), Each + 1), Takes(*Cursed[Each]),
+				  TakenBefore[Each] * 0.8f, 0.1f);
+	}
+	TestEqual(TEXT("control: a hit on the seventh takes what it took"), Deals(Seventh), ToSeventh, 0.1f);
+	TestEqual(TEXT("control: and so does its hit"), Takes(Seventh), FromSeventh, 0.1f);
+
+	const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+	TestTrue(TEXT("another uses it with only two enemies near"), Another.UseAimedAt(Elsewheres, Elsewhere + Middle));
+	TestTrue(TEXT("the one pointed at is cursed"),
+			 Weaken.IsValid() && PointedAt.System->HasMatchingGameplayTag(Weaken));
+	TestFalse(TEXT("control: the one 5 m from it is not"), Apart.System->HasMatchingGameplayTag(Weaken));
+
+	CataclysmTestWorld::RunClock(World, 8.2f);
+	TestEqual(TEXT("when it is over a hit takes what it took"), Deals(First), DealtBefore[0], 0.1f);
+	TestEqual(TEXT("and the enemy's hit too"), Takes(First), TakenBefore[0], 0.1f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandNullBoltTest,
+	"Cataclysm.VoidWandWhipDagger.NullBoltFliesThroughEveryEnemyInItsLineAndGivesEachOneVoidSplinter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Null Bolt: four creatures and a boss stand 2.5 m apart in a line. One bolt strikes all five; the four creatures lose
+ * the same, and each of the five carries a splinter. THE CONTROL: a creature 3 m beside the line is neither struck nor
+ * splintered.
+ */
+bool FCataclysmVoidWandNullBoltTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	TArray<TUniquePtr<FLastVoidCreature>> Line;
+	for (int32 Place = 0; Place < 5; ++Place)
+	{
+		// THE THIRD IS A BOSS, so two stand behind one.
+		Line.Add(MakeUnique<FLastVoidCreature>(World, FVector((2.0f + 2.5f * Place) * LastVoidMetre, 0.0f, 0.0f),
+											   Place == 2 ? ACataclysmEnemyCharacter::FirstBossRarityStep : 0));
+	}
+	FLastVoidCreature Aside(World, FVector(6.0f * LastVoidMetre, 3.0f * LastVoidMetre, 0.0f));
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Wand_Heavy"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, FVector(14.0f * LastVoidMetre, 0.0f, 0.0f)));
+	LastVoidFlyEveryShot(World);
+	const float First = Line[0]->Lost();
+	TestTrue(TEXT("the first enemy is struck"), First > 0.0f);
+	for (int32 Place = 0; Place < Line.Num(); ++Place)
+	{
+		TestTrue(FString::Printf(TEXT("enemy %d in the line is struck"), Place + 1), Line[Place]->Lost() > 0.0f);
+		TestTrue(FString::Printf(TEXT("and carries a splinter (enemy %d)"), Place + 1),
+				 Line[Place]->Carries(LastVoidSplinter));
+		if (Place != 2)
+		{
+			TestEqual(FString::Printf(TEXT("and lost what the first did (enemy %d)"), Place + 1), Line[Place]->Lost(),
+					  First, 0.1f);
+		}
+	}
+	TestEqual(TEXT("control: the enemy 3 m beside the line is not struck"), Aside.Lost(), 0.0f, 0.01f);
+	TestFalse(TEXT("control: nor splintered"), Aside.Carries(LastVoidSplinter));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandSilenceTest,
+	"Cataclysm.VoidWandWhipDagger.SilenceStrikesEveryEnemyWithinTwelveMetresAndSilencesThemAndABossForFourSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Silence: a creature 11 m in front of a fighter, one 3 m beside them and a boss 11 m behind them are struck and
+ * silenced, and four seconds later none of them is. What a silence takes from a creature and leaves it, its basic
+ * attack, is `CataclysmSilenceTests.cpp`'s subject. THE CONTROL: a creature 14 m away is neither struck nor silenced.
+ */
+bool FCataclysmVoidWandSilenceTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Ahead(World, FVector(11.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidCreature Beside(World, FVector(0.0f, 3.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Boss(World, FVector(-11.0f * LastVoidMetre, 0.0f, 0.0f),
+						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature TooFar(World, FVector(0.0f, -14.0f * LastVoidMetre, 0.0f));
+	UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Wand_Ultimate"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Silenced = [](const FLastVoidCreature& Creature)
+	{
+		return UCataclysmSilence::IsSilenced(Creature.Actor);
+	};
+
+	TestTrue(TEXT("it is used"), User.Use(Skill));
+	TestTrue(TEXT("the enemy 11 m ahead, the one beside and the boss behind are struck"),
+			 Ahead.Lost() > 0.0f && Beside.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestTrue(TEXT("both creatures are silenced"), Silenced(Ahead) && Silenced(Beside));
+	TestTrue(TEXT("and the boss too"), Silenced(Boss));
+	TestEqual(TEXT("control: the enemy 14 m away is not struck"), TooFar.Lost(), 0.0f, 0.01f);
+	TestFalse(TEXT("control: nor silenced"), Silenced(TooFar));
+	CataclysmTestWorld::RunClock(World, 3.7f);
+	TestTrue(TEXT("3.7 seconds on all three are silenced"), Silenced(Ahead) && Silenced(Beside) && Silenced(Boss));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and 4.3 seconds on none is"), Silenced(Ahead) || Silenced(Beside) || Silenced(Boss));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandStepBetweenTest,
+	"Cataclysm.VoidWandWhipDagger.StepBetweenStrikesRoundBothItsEndsAndSilencesWhoeverItStrikesForASecondAndAHalf",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Step Between: a fighter blinks 10 m east. A creature 2 m north of where they left and a boss 2.4 m north of where
+ * they arrive are struck and silenced, stay where they stand, and are free 1.8 seconds later. THE CONTROL: a creature 7
+ * m from both ends is neither struck nor silenced.
+ */
+bool FCataclysmVoidWandStepBetweenTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Arrival(10.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector LeftBehindAt(0.0f, 2.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature LeftBehind(World, LeftBehindAt);
+	FLastVoidCreature Boss(World, Arrival + FVector(0.0f, 2.4f * LastVoidMetre, 0.0f),
+						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Neither(World, FVector(5.0f * LastVoidMetre, -5.0f * LastVoidMetre, 0.0f));
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Wand_Movement"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Silenced = [](const FLastVoidCreature& Creature)
+	{
+		return UCataclysmSilence::IsSilenced(Creature.Actor);
+	};
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Arrival));
+	TestTrue(TEXT("its user arrives 10 m away"), FVector::Dist2D(User.Actor->GetActorLocation(), Arrival) < 5.0f);
+	TestTrue(TEXT("the enemy where they left and the boss where they arrived are struck"),
+			 LeftBehind.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestTrue(TEXT("and both are silenced"), Silenced(LeftBehind) && Silenced(Boss));
+	TestEqual(TEXT("and neither is moved"), LeftBehind.From(LeftBehindAt), 0.0f, 1.0f);
+	TestEqual(TEXT("control: the enemy 7 m from both ends is not struck"), Neither.Lost(), 0.0f, 0.01f);
+	TestFalse(TEXT("control: nor silenced"), Silenced(Neither));
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestTrue(TEXT("1.2 seconds on both are silenced"), Silenced(LeftBehind) && Silenced(Boss));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and 1.8 seconds on neither is"), Silenced(LeftBehind) || Silenced(Boss));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandDreadWhisperTest,
+	"Cataclysm.VoidWandWhipDagger.DreadWhisperStrikesFourEnemiesStandingTogetherWhoRunFromItsUserThoughABossStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Dread Whisper: a fighter aims at the first of five enemies standing together 10 m away. The four nearest the aim are
+ * struck: three creatures, which run from the fighter's place for three seconds, and a boss, which is hurt and does
+ * not. THE CONTROL: the fifth is neither struck nor frightened.
+ */
+bool FCataclysmVoidWandDreadWhisperTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector PointedAt(10.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector Home(0.0f, 1.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, Home);
+	FLastVoidCreature First(World, PointedAt);
+	FLastVoidCreature North(World, PointedAt + FVector(0.0f, 1.8f * LastVoidMetre, 0.0f));
+	FLastVoidCreature South(World, PointedAt - FVector(0.0f, 1.8f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Boss(World, PointedAt + FVector(2.4f * LastVoidMetre, 0.0f, 0.0f),
+						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Fifth(World, PointedAt - FVector(3.4f * LastVoidMetre, 0.0f, 0.0f));
+	UCataclysmDebuffSkill* Skill = User.GrantRow<UCataclysmDebuffSkill>(TEXT("Void_Wand_Special"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Afraid = [](const FLastVoidCreature& Creature) { return UCataclysmFear::IsFeared(Creature.Actor); };
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, PointedAt));
+	TestTrue(TEXT("the enemy pointed at and the two beside it are struck"),
+			 First.Lost() > 0.0f && North.Lost() > 0.0f && South.Lost() > 0.0f);
+	TestTrue(TEXT("and all three are afraid"), Afraid(First) && Afraid(North) && Afraid(South));
+	FVector From = FVector::ZeroVector;
+	TestTrue(TEXT("and run from where its user stands"),
+			 UCataclysmFear::FleeSourceOf(First.Actor, From) && FVector::Dist2D(From, Home) < 1.0f);
+	TestTrue(TEXT("the boss is struck"), Boss.Lost() > 0.0f);
+	TestFalse(TEXT("and is not afraid"), Afraid(Boss));
+	TestEqual(TEXT("control: the fifth is not struck"), Fifth.Lost(), 0.0f, 0.01f);
+	TestFalse(TEXT("control: nor afraid"), Afraid(Fifth));
+	CataclysmTestWorld::RunClock(World, 2.7f);
+	TestTrue(TEXT("2.7 seconds on they are still afraid"), Afraid(First) && Afraid(North) && Afraid(South));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and 3.3 seconds on none is"), Afraid(First) || Afraid(North) || Afraid(South));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipGraspingDarkTest,
+	"Cataclysm.VoidWandWhipDagger.GraspingDarkSlowsAndSplintersWhoeverIsWithinFiveMetresEverySecondForEightSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Grasping Dark: a creature and a boss stand 4 m from a fighter. A second after the fighter uses it both carry a
+ * splinter and are slowed by 40%. EVERY SECOND, because a splinter lasts four: six seconds after the use the creature
+ * still carries one, and one that was taken away after the first second does not. A creature that comes near once the
+ * eight seconds are over is not touched. THE CONTROL: neither is a creature 7 m away while the arms are out.
+ */
+bool FCataclysmVoidWhipGraspingDarkTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector FarAway(0.0f, 40.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Stays(World, FVector(4.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidCreature Leaves(World, FVector(0.0f, 4.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Boss(World, FVector(-4.0f * LastVoidMetre, 0.0f, 0.0f),
+						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Outside(World, FVector(0.0f, -7.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature ComesLate(World, FarAway);
+	UCataclysmAuraSkill* Skill = User.GrantRow<UCataclysmAuraSkill>(TEXT("Void_Whip_Support"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Speed = [](const FLastVoidCreature& Creature) { return Creature.Actor->CrippleMultiplier(); };
+
+	TestTrue(TEXT("it is used"), User.Use(Skill));
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	TestTrue(TEXT("a second on the creature and the boss carry a splinter"),
+			 Stays.Carries(LastVoidSplinter) && Boss.Carries(LastVoidSplinter));
+	TestEqual(TEXT("the creature keeps 60% of its speed"), Speed(Stays), 0.6f, 0.001f);
+	TestEqual(TEXT("and the boss too"), Speed(Boss), 0.6f, 0.001f);
+	TestTrue(TEXT("set-up: the one that is about to leave carries a splinter"), Leaves.Carries(LastVoidSplinter));
+	Leaves.Actor->SetActorLocation(-FarAway);
+
+	CataclysmTestWorld::RunClock(World, 4.9f);
+	TestTrue(TEXT("six seconds on the creature that stayed carries one"), Stays.Carries(LastVoidSplinter));
+	TestFalse(TEXT("and the one that left after the first second does not"), Leaves.Carries(LastVoidSplinter));
+	TestFalse(TEXT("control: the enemy 7 m away was never splintered"), Outside.Carries(LastVoidSplinter));
+	TestEqual(TEXT("control: nor slowed"), Speed(Outside), 1.0f, 0.001f);
+	TestEqual(TEXT("control: nor hurt"), Outside.Lost(), 0.0f, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 2.4f);
+	ComesLate.Actor->SetActorLocation(FVector(3.0f * LastVoidMetre, 3.0f * LastVoidMetre, 0.0f));
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestFalse(TEXT("one that comes near after eight seconds is not splintered"), ComesLate.Carries(LastVoidSplinter));
+	TestEqual(TEXT("nor slowed"), Speed(ComesLate), 1.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipCrackTogetherTest,
+	"Cataclysm.VoidWandWhipDagger.CrackTogetherDragsEverythingItStrikesToTheFarthestEnemyItStruckAndSplintersThemAll",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Crack Together: three creatures stand in the narrow cone, the farthest 4.8 m away. All are struck and splintered; the
+ * farthest stays and the other two end beside it. THE CONTROL: a creature 4 m away outside the cone is neither struck
+ * nor moved. A FARTHEST THAT DIES of the blow still says where the others go, 80 m away, where the other is a boss, and
+ * a boss is dragged too. AND A LONE ENEMY STAYS, 160 m away, for it is the farthest itself: nothing is pulled toward
+ * the user.
+ */
+bool FCataclysmVoidWhipCrackTogetherTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const auto At = [](float Metres, float Degrees)
+	{
+		return FVector(Metres * LastVoidMetre, 0.0f, 0.0f).RotateAngleAxis(Degrees, FVector::UpVector);
+	};
+	const FVector Ahead = At(5.0f, 0.0f);
+	const FVector FarthestAt = At(4.8f, 0.0f);
+	const FVector AsideAt = At(4.0f, 70.0f);
+	const FVector Second(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector Third(0.0f, 160.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Farthest(World, FarthestAt);
+	FLastVoidCreature Near(World, At(1.8f, 0.0f));
+	FLastVoidCreature Left(World, At(3.0f, 15.0f));
+	FLastVoidCreature Aside(World, AsideAt);
+	FLastVoidFighter Killer(World, Second);
+	FLastVoidCreature Dying(World, Second + FarthestAt);
+	FLastVoidCreature Boss(World, Second + At(1.8f, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidFighter Duellist(World, Third);
+	FLastVoidCreature Lone(World, Third + At(3.0f, 0.0f));
+	UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Heavy"));
+	UCataclysmStrikeSkill* Killing = Killer.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Heavy"));
+	UCataclysmStrikeSkill* OnOne = Duellist.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Heavy"));
+	if (!TestTrue(TEXT("set-up: the row is granted three times"), Skill && Killing && OnOne))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Ahead));
+	TestTrue(TEXT("all three in the cone are struck"),
+			 Farthest.Lost() > 0.0f && Near.Lost() > 0.0f && Left.Lost() > 0.0f);
+	TestTrue(TEXT("and splintered"), Farthest.Carries(LastVoidSplinter) && Near.Carries(LastVoidSplinter)
+										 && Left.Carries(LastVoidSplinter));
+	TestEqual(TEXT("the farthest stays where it stood"), Farthest.From(FarthestAt), 0.0f, 1.0f);
+	TestTrue(FString::Printf(TEXT("the nearest is dragged to it (%.0f cm away)"), Near.From(FarthestAt)),
+			 Near.From(FarthestAt) < LastVoidHeapedCm);
+	TestTrue(FString::Printf(TEXT("and so is the one to the left (%.0f cm away)"), Left.From(FarthestAt)),
+			 Left.From(FarthestAt) < LastVoidHeapedCm);
+	TestEqual(TEXT("control: the enemy outside the cone is not struck"), Aside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Aside.From(AsideAt), 0.0f, 1.0f);
+
+	Dying.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	TestTrue(TEXT("one is used on a farthest enemy with its last health"), Killer.UseAimedAt(Killing, Second + Ahead));
+	TestTrue(TEXT("which dies"), Dying.IsDead());
+	TestTrue(TEXT("the boss before it is struck"), Boss.Lost() > 0.0f);
+	TestTrue(FString::Printf(TEXT("and dragged to where the other stood (%.0f cm away)"),
+							 Boss.From(Second + FarthestAt)),
+			 Boss.From(Second + FarthestAt) < LastVoidHeapedCm);
+
+	TestTrue(TEXT("one is used on a lone enemy"), Duellist.UseAimedAt(OnOne, Third + Ahead));
+	TestTrue(TEXT("which is struck"), Lone.Lost() > 0.0f);
+	TestEqual(TEXT("and stays"), Lone.From(Third + At(3.0f, 0.0f)), 0.0f, 1.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipManyArmsTest,
+	"Cataclysm.VoidWandWhipDagger.ManyArmsLashesNineTimesInFourSecondsAndEachLashDragsWhatItHitsCloserABossToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Many Arms: a creature and a boss stand 7 m from a fighter, on two sides. The first lash falls at the press and drags
+ * both 2 m nearer, the second half a second later 1 m, each half as far as the one before (the rule for a second pull
+ * within five seconds). In four seconds the creature loses nine times what the first lash took, stands about 3 m away,
+ * and is lashed no more after that. THE CONTROL: a creature 10 m away is neither struck nor moved.
+ */
+bool FCataclysmVoidWhipManyArmsTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Home = FVector::ZeroVector;
+	const FVector OutsideAt(0.0f, 10.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, Home);
+	FLastVoidCreature East(World, FVector(7.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidCreature Boss(World, FVector(-7.0f * LastVoidMetre, 0.0f, 0.0f),
+						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Outside(World, OutsideAt);
+	UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Ultimate"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.Use(Skill));
+	const float OneLash = East.Lost();
+	TestTrue(TEXT("the first lash strikes the creature and the boss"), OneLash > 0.0f && Boss.Lost() > 0.0f);
+	TestEqual(TEXT("and drags the creature 2 m nearer"), East.From(Home), 5.0f * LastVoidMetre, 5.0f);
+	TestEqual(TEXT("and the boss"), Boss.From(Home), 5.0f * LastVoidMetre, 5.0f);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestEqual(TEXT("the second takes the same"), East.Lost(), OneLash * 2.0f, 0.1f);
+	TestEqual(TEXT("and drags it 1 m"), East.From(Home), 4.0f * LastVoidMetre, 5.0f);
+	CataclysmTestWorld::RunClock(World, 3.6f);
+	TestEqual(TEXT("after four seconds it has been lashed nine times"), East.Lost(), OneLash * 9.0f, 0.5f);
+	TestEqual(TEXT("and stands 3 m away"), East.From(Home), 3.0f * LastVoidMetre, 10.0f);
+	TestEqual(TEXT("and so does the boss"), Boss.From(Home), 3.0f * LastVoidMetre, 10.0f);
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("and it is lashed no more"), East.Lost(), OneLash * 9.0f, 0.5f);
+	TestEqual(TEXT("control: the enemy 10 m away is not struck"), Outside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Outside.From(OutsideAt), 0.0f, 1.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipDraggedUnderTest,
+	"Cataclysm.VoidWandWhipDagger.DraggedUnderTakesTheEnemiesBesideItsUserAlongButNoBossAndPutsNobodyBehindAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Dragged Under: a fighter goes 12 m east. Two creatures 2 m from where they stood arrive with them, each 2 m from
+ * them, and are struck there. A boss 2.5 m from where they stood stays and is struck where it stands. THE CONTROL: a
+ * creature 5 m from where they stood stays and is not struck. BEFORE A WALL, 80 m away: the wall stands 1 m beyond
+ * where they arrive, and a creature taken along is put down on their side of it.
+ */
+bool FCataclysmVoidWhipDraggedUnderTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Arrival(12.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector BossAt(-2.5f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector FartherAt(0.0f, 5.0f * LastVoidMetre, 0.0f);
+	const FVector Elsewhere(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector WallAt = Elsewhere + Arrival + FVector(1.0f * LastVoidMetre, 0.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature North(World, FVector(0.0f, 2.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature South(World, FVector(0.0f, -2.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Boss(World, BossAt, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Farther(World, FartherAt);
+	FLastVoidFighter BeforeTheWall(World, Elsewhere);
+	FLastVoidCreature Taken(World, Elsewhere + FVector(0.0f, 2.0f * LastVoidMetre, 0.0f));
+	LastVoidWall(World, WallAt, FVector(20.0f, 6.0f * LastVoidMetre, 3.0f * LastVoidMetre));
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Whip_Movement"));
+	UCataclysmMovementSkill* ToTheWall = BeforeTheWall.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Whip_Movement"));
+	if (!TestTrue(TEXT("set-up: the row is granted twice"), Skill && ToTheWall))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Arrival));
+	TestTrue(TEXT("its user arrives 12 m away"), FVector::Dist2D(User.Actor->GetActorLocation(), Arrival) < 5.0f);
+	TestEqual(TEXT("the first creature beside them arrives 2 m from them"), North.From(Arrival), 2.0f * LastVoidMetre,
+			  10.0f);
+	TestEqual(TEXT("and so does the second"), South.From(Arrival), 2.0f * LastVoidMetre, 10.0f);
+	TestTrue(TEXT("and both are struck"), North.Lost() > 0.0f && South.Lost() > 0.0f);
+	TestEqual(TEXT("the boss stays"), Boss.From(BossAt), 0.0f, 1.0f);
+	TestTrue(TEXT("and is struck where it stands"), Boss.Lost() > 0.0f);
+	TestEqual(TEXT("control: the enemy 5 m away stays"), Farther.From(FartherAt), 0.0f, 1.0f);
+	TestEqual(TEXT("control: and is not struck"), Farther.Lost(), 0.0f, 0.01f);
+
+	TestTrue(TEXT("one is used toward a wall"), BeforeTheWall.UseAimedAt(ToTheWall, Elsewhere + Arrival));
+	TestTrue(TEXT("its user arrives before it"),
+			 FVector::Dist2D(BeforeTheWall.Actor->GetActorLocation(), Elsewhere + Arrival) < 5.0f);
+	TestTrue(FString::Printf(TEXT("the creature beside them comes along (%.0f cm away)"),
+							 Taken.From(Elsewhere + Arrival)),
+			 Taken.From(Elsewhere + Arrival) < 2.6f * LastVoidMetre);
+	TestTrue(FString::Printf(TEXT("and is put down on their side of the wall (%.0f cm before it)"),
+							 WallAt.X - Taken.Actor->GetActorLocation().X),
+			 Taken.Actor->GetActorLocation().X < WallAt.X);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipSnatchTest,
+	"Cataclysm.VoidWandWhipDagger.SnatchPullsTheEnemiesWithinThreeMetresOfThePointIntoItAndHoldsThemThereTwoSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Snatch: a fighter aims it 10 m east. A creature 2.7 m north of the point and a boss 2.7 m south of it are struck and
+ * splintered, end at the point, and are held there; 2.3 seconds later both are free. THE CONTROL: a creature 5 m beyond
+ * the point is neither struck, moved nor held.
+ */
+bool FCataclysmVoidWhipSnatchTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point(10.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector ToTheNorth(0.0f, 2.7f * LastVoidMetre, 0.0f);
+	const FVector OutsideAt = Point + FVector(5.0f * LastVoidMetre, 0.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature North(World, Point + ToTheNorth);
+	FLastVoidCreature Boss(World, Point - ToTheNorth, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Outside(World, OutsideAt);
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Whip_Special"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Held = [](const FLastVoidCreature& Who) { return UCataclysmSkillEffects::IsPinned(Who.Actor); };
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("the creature and the boss are struck"), North.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestTrue(TEXT("and splintered"), North.Carries(LastVoidSplinter) && Boss.Carries(LastVoidSplinter));
+	TestTrue(FString::Printf(TEXT("the creature is pulled to the point (%.0f cm from it)"), North.From(Point)),
+			 North.From(Point) < LastVoidHeapedCm);
+	TestTrue(FString::Printf(TEXT("and so is the boss (%.0f cm)"), Boss.From(Point)),
+			 Boss.From(Point) < LastVoidHeapedCm);
+	TestTrue(TEXT("and both are held"), Held(North) && Held(Boss));
+	TestEqual(TEXT("control: the enemy 5 m beyond is not struck"), Outside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Outside.From(OutsideAt), 0.0f, 1.0f);
+	TestFalse(TEXT("control: nor held"), Held(Outside));
+	CataclysmTestWorld::RunClock(World, 1.7f);
+	TestTrue(TEXT("1.7 seconds on both are still held"), Held(North) && Held(Boss));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and 2.3 seconds on neither is"), Held(North) || Held(Boss));
 	return true;
 }
 

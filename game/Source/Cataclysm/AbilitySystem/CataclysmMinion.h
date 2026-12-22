@@ -1139,6 +1139,12 @@ public:
 	bool bStrikingAgain = false;
 
 	/**
+	 * True while `UCataclysmNecromancerArmy::StrikeWithYou` has this minion strike an enemy its summoner hit (Strength in
+	 * Numbers, 2026-12-21). `DeliverBlowTo` marks the blow `bIsAStrikeWithTheSummoner`; it is this minion's own in all else.
+	 */
+	bool bStrikingWithItsSummoner = false;
+
+	/**
 	 * What one of this minion's own blows is worth, settled when it was
 	 * summoned. Issue #340.
 	 *
@@ -1202,6 +1208,17 @@ public:
 	void ExplodeAsOneOf(struct FCataclysmStruckOnce* OncePerTarget);
 
 	/**
+	 * This minion's own explosion, its blow times the share its type row states, with `DamageMultiplier` on what it
+	 * deals and `AreaMultiplier` on its radius, then destroyed. What `Explode` and `ExplodeAsOneOf` do with neither, and
+	 * a detonation with no skill does with the detonation's own two and Mass Grave's share (`ExplodeSetOffBy`). The
+	 * Necromancer tree edit's change 7, 2026-12-21.
+	 *
+	 * Answers what the burst was worth before any defender, as `ExplodeSetOffBy` does: the largest it sent, or with
+	 * nothing caught what it would have sent. Nought when it had no radius or no blow.
+	 */
+	float BurstOfItsOwn(float DamageMultiplier, float AreaMultiplier, struct FCataclysmStruckOnce* OncePerTarget);
+
+	/**
 	 * Blow up as `SetOffBy`'s area hit, then be destroyed: what a skill stating `Detonates=1` does to its caster's
 	 * minions (`UCataclysmSkillTemplate::DetonateOwnMinionsWhere`). Ruled by the coordinating session on 2026-11-26,
 	 * after the owner's play-test ("the minion pop from open grave seems to be doing barely any damage").
@@ -1210,18 +1227,24 @@ public:
 	 * skill named, so the skill's tags, its level factor and the caster's damage modifiers apply; times the summoner's
 	 * `minion_explosion_damage` multiplier, as every explosion takes; to every enemy within this minion's explosion
 	 * radius, centred on it. Not this minion's own blow, and no rider of this minion's (an imp's burn): the blast is the
-	 * skill's. With no skill, or no caster, it is `Explode`.
+	 * skill's. With no skill, or no caster, it is the minion's own explosion instead (`BurstOfItsOwn`).
 	 *
 	 * AND A DETONATION'S OWN TWO, since the finishing of the Death Cataclysm, slice C (2026-11-26): the summoner's
 	 * `minion_detonation_damage` and `minion_detonation_area` (`UCataclysmDetonation`), and `ShareOfFigure` of the whole,
 	 * which Mass Grave's chain passes as 0.4. Answers the figure the blast was worth before any defender, for Lingering
-	 * Rot's share: the largest it sent, or with nothing caught what it would have sent. Nought when it fell back to
-	 * `Explode`. Every detonation goes through `UCataclysmDetonation::Detonate`, which calls this.
+	 * Rot's share: the largest it sent, or with nothing caught what it would have sent. Every detonation goes through
+	 * `UCataclysmDetonation::Detonate`, which calls this.
+	 *
+	 * ALL OF THAT WITH NO SKILL AS WELL, since the Necromancer tree edit's change 7 (2026-12-21). Until then a minion no
+	 * summon skill raised -- a husk risen from a kill, Death Rattle's, a wisp of Soul Snare's -- fell back to `Explode`:
+	 * no detonation node reached it, Mass Grave's 40% was 100%, and it gave Lingering Rot no figure. No sentence said so.
 	 *
 	 * ONE BLAST OF ITS SKILL'S GROUP, since the shotgun stat (ruled 2026-12-05): an enemy another blast of
 	 * `SetOffBy->DetonationsStruck` struck is not struck by this one. With no group open, every enemy in reach is.
+	 * `Together`, when given, is the group instead: the releases that make one follower's room, whatever raised each.
 	 */
-	float ExplodeSetOffBy(class UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure = 1.0f);
+	float ExplodeSetOffBy(class UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure = 1.0f,
+						  struct FCataclysmStruckOnce* Together = nullptr);
 
 	/**
 	 * What a skill's detonation of a minion deals, as a percentage of the caster's weapon damage, before the skill's
@@ -2090,8 +2113,20 @@ public:
 	/** The enemies a trap that strikes each once has struck, each once (P16). Empty for every other trap. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> SkillTrapEnemiesStruck;
 
-	/** Whether this trap has already struck `Enemy` (P16). */
+	/** Whether this trap has already struck `Enemy` (P16), or the group it goes off with has (`WentOffTogetherWith`). */
 	bool SkillTrapHasStruck(const AActor* Enemy) const;
+
+	/**
+	 * Keep this trap standing for every enemy once, instead of being used up by the first: Gut Wire's skill enchantment
+	 * (`UCataclysmSkillTemplate::TrapCutsEachForSecondsStat`, WAR-DAG-H-2, 2026-12-21). Its row strikes each enemy once from
+	 * now on (`SkillTrapStrikesEachEnemyOnce`), and every blow it lands is kept in a record of its own
+	 * (`WentOffTogetherWith`), so an enemy it cut beside the one that set it off is not cut again. NOT LIFTED BY
+	 * `can_shotgun`: "once each" is the sentence. Its life is the caller's.
+	 */
+	void StayForEachEnemyOnce();
+
+	/** Whether `StayForEachEnemyOnce` was called on it. Saved, because its own row does not say it. */
+	bool bSkillTrapStaysForEach = false;
 
 	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, P20): set this skill trap off where it stands, with no enemy
@@ -2262,7 +2297,7 @@ public:
 	 * any remaining mines detonate simultaneously"). `UCataclysmSkillTemplate::HitTargets` asks it for the blows of this
 	 * trap's cast, so an enemy in reach of several of the ring's traps is struck by the first (`FCataclysmStruckOnce`, the
 	 * shotgun stat ruled 2026-12-05). Null for a trap an enemy sets off on its own, whenever it comes, and for a ring
-	 * whose skill can shotgun.
+	 * whose skill can shotgun. BUT ONE THAT STAYS FOR EACH ENEMY ONCE HAS A RECORD OF ITS OWN (`StayForEachEnemyOnce`).
 	 */
 	TSharedPtr<FCataclysmStruckOnce> WentOffTogetherWith;
 
@@ -2507,6 +2542,13 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ExplosionRadiusCm = 0.0f;
+
+	/**
+	 * Set as this minion's own blast begins, which ends in its destruction, so nothing sets it off again from inside it:
+	 * a blast's kill can raise the Abomination, which releases minions, and under Made Room each release is a detonation
+	 * (2026-12-21). `UCataclysmDetonation`'s `MayDetonate` reads it.
+	 */
+	bool bGoingOff = false;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ExplosionPercentOfOwnDamage = 0.0f;

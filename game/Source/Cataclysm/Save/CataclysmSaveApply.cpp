@@ -677,6 +677,11 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		Minion->SkillTrapOwnRow.Slot = Saved.SkillTrapSlot;
 		Minion->SkillTrapOwnRow.Params.bPlacesTrap = false;
 		Minion->bSkillTrapOwnRowIsALeftTrap = Saved.bSkillTrapOwnRowIsALeftTrap;
+		// AND STILL STANDING FOR EACH ENEMY ONCE, when a worn row had it stand so (WAR-DAG-H-2, 2026-12-21).
+		if (Saved.bSkillTrapStaysForEach)
+		{
+			Minion->StayForEachEnemyOnce();
+		}
 	}
 	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
 	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
@@ -734,6 +739,7 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Mark->HealthFromRows = Saved.HealthFromRows;
 			Mark->HealthShare = Saved.HealthShare;
 			Mark->DamageShare = Saved.DamageShare;
+			Mark->RaisedAtRarityStep = Saved.RaisedAtRarityStep;
 			Mark->ReserveSharedBetween = Saved.ReserveSharedBetween;
 		}
 	}

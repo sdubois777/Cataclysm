@@ -38,6 +38,7 @@
 // For who commands a killer, so The Swarm hears a kill by one of this
 // character's minions. The demonic tree rework of 2026-11-24.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // The Shadow's Afterimage and Shadow Clone, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -150,8 +151,6 @@ float ACataclysmPlayerCharacter::CapsuleRadiusCm()
 
 const TCHAR* ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat =
 	TEXT("movement_speed_reduction_suppressed");
-const TCHAR* ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat =
-	TEXT("crowd_control_ends_when_its_applier_dies");
 
 const TCHAR* ACataclysmPlayerCharacter::BodyMeshPath =
 	TEXT("/Game/Characters/Mannequins/Meshes/"
@@ -1050,7 +1049,7 @@ void ACataclysmPlayerCharacter::ApplyMovementSpeed(float MetresPerSecond)
 	}
 
 	Movement->MaxWalkSpeed = MetresPerSecond * CentimetresPerMetre;
-	bSkillUseSlowInTheWalkSpeed = false;
+	UseShareInTheWalkSpeed = 1.0f;
 }
 
 void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved)
@@ -1063,16 +1062,29 @@ void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPe
 	// LAST, AFTER EVERY INCREASE AND EVERY OTHER SLOW. The owner's ruling of 2026-12-06: a final multiplier.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	const bool bSlowed = !bSlowRemoved && Cataclysm && Cataclysm->IsSlowedBySkillUse();
-	ApplyMovementSpeed(bSlowed ? MetresPerSecond * SkillUseMovementSpeedShare : MetresPerSecond);
-	bSkillUseSlowInTheWalkSpeed = bSlowed && GetCharacterMovement() != nullptr;
+	float Share = 1.0f;
+	if (!bSlowRemoved)
+	{
+		// A HELD SWING'S OWN SHARE FIRST, and whether a use is counted is not asked then: a movement skill's press ends the
+		// count and leaves the swing held.
+		const float HeldPercent = UCataclysmStrikeSkill::HeldWalkPercentOn(this);
+		if (HeldPercent > 0.0f)
+		{
+			Share = HeldPercent / 100.0f;
+		}
+		else if (Cataclysm && Cataclysm->IsSlowedBySkillUse())
+		{
+			Share = SkillUseMovementSpeedShare;
+		}
+	}
+	ApplyMovementSpeed(MetresPerSecond * Share);
+	UseShareInTheWalkSpeed = GetCharacterMovement() ? Share : 1.0f;
 }
 
 float ACataclysmPlayerCharacter::WalkSpeedToKeepPaceWithCm() const
 {
-	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT WHEN IT IS IN IT. The share is a constant above nought.
-	const float Now = Super::WalkSpeedToKeepPaceWithCm();
-	return bSkillUseSlowInTheWalkSpeed ? Now / SkillUseMovementSpeedShare : Now;
+	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT. The share is above nought: 1, the constant, or a row's figure.
+	return Super::WalkSpeedToKeepPaceWithCm() / UseShareInTheWalkSpeed;
 }
 
 void ACataclysmPlayerCharacter::OnMovementSpeedChanged(const FOnAttributeChangeData& Data)
@@ -1428,6 +1440,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
+	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
+	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
+	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
+	if (const ACataclysmEnemyCharacter* Struck = Cast<ACataclysmEnemyCharacter>(Notice.Target); Struck && Struck->IsBoss())
+	{
+		Acting->NoteMoveDecayRestarted();
+	}
+
 	// AND FERVOUR FOR A BLOW CREDITED TO THIS CHARACTER: the Berserker's Frenzy, "all melee hits generate 2 additional
 	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's tags. The Berserker's states, 2026-11-25. A
 	// FOLLOWER'S BLOW UNDER CONDUIT PAYS IT TOO since 2026-12-20, read with the tags of what the blow physically is.
@@ -1496,6 +1516,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// slice C4d2 (2026-11-25). After the hit's own rows, so the kill's rows act on a hit already heard. A follower's hit
 	// credited here under Conduit counts (2026-12-20).
 	UCataclysmFervour::CountAHitOnABoss(Acting, Notice.Target);
+
+	// AND THE CHARACTER'S MINIONS NEAR THE ENEMY STRIKE IT TOO, once this hit's damage is written: Strength in Numbers, the
+	// Necromancer's tree edit of 2026-12-21. A follower's hit credited here under Conduit counts, as it does for every other
+	// rule above, BUT NOT ONE OF THOSE STRIKES: they "never set off more of them".
+	if (!Notice.bStrikeWithTheSummoner)
+	{
+		UCataclysmNecromancerArmy::NoteYourHit(this, Notice.Target);
+	}
 }
 
 void ACataclysmPlayerCharacter::OnSkillWasUsed(
@@ -1979,13 +2007,17 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// `UCataclysmFervour::GainOnEnemyDeathNearby` holds the ten the sentence
 		// states. 100 centimetres to the metre.
 		//
+		// AND, FOR A KILL OF ONE OF ITS MINIONS FURTHER AWAY, the Necromancer's own half: "or to one of your minions"
+		// (the owner's tree edit of 2026-12-21).
+		//
 		// NOT FOR A KILL CREDITED TO THIS CHARACTER WHILE COLD BLOOD'S SKILL ENCHANTMENT TAKES ITS KILLS FOR TIME, "your
 		// kills give no Fervour" (DTH-SW-P-4, 2026-12-21). A death somebody else made near it still pays.
 		if (IsAnEnemysDeath(this, Notice)
 			&& !(bCreditedAsAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(Acting)))
 		{
 			UCataclysmFervour::GainOnEnemyDeathNearby(
-				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f);
+				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f,
+				UCataclysmCombatEvents::IsAKillByAFollowerOf(this, Notice));
 		}
 	}
 
@@ -1994,9 +2026,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 	// returns for a death this character did not cause. `UCataclysmRemains::HearDeath` asks the team itself.
 	UCataclysmRemains::HearDeath(this, Notice);
 
-	// THIS CHARACTER HAS TO BE THE KILLER. The node says "when YOU kill the
-	// enemy that applied it", so a creature dying to anything else changes
-	// nothing here.
+	// THIS CHARACTER HAS TO BE THE KILLER for what is left: the node below says
+	// "Killing an enemy".
 	if (Notice.Killer != this || !Notice.Victim)
 	{
 		return;
@@ -2009,67 +2040,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		return;
 	}
 
-	// ASKED THROUGH THE STAT PIPELINE WITH THE ATTRIBUTE AS THE FALLBACK, the
-	// way every flag in this project is read. This row carries no condition
-	// today, so the attribute would answer correctly -- but a read off the
-	// attribute is what has failed four times here when a row later gained one,
-	// and the fallback makes the pipeline read cost nothing.
-	const float Ends = Cataclysm->StatForSkill(
-		FName(CrowdControlEndsWhenItsApplierDiesStat), FGameplayTagContainer(),
-		Cataclysm->GetNumericAttribute(
-			UCataclysmCombatAttributeSet::
-				GetCrowdControlEndsWhenItsApplierDiesAttribute()));
-	if (Ends > 0.0f)
-	{
-		EndCrowdControlAppliedBy(Notice.Victim);
-	}
-
-	// AND A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
+	// A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
 	// `Ravager_basic_d_c1` Wrung Out: "Killing an enemy spends 5 Fervour to
 	// restore 1% of your maximum health per point."
-	//
-	// THE CLAUSE ABOVE RETURNED EARLY UNTIL THIS WAS ADDED, and that early
-	// return is exactly what would have silenced this: every kill by a
-	// character without Nothing Moves You returned before reaching it. The two
-	// rules are independent -- one ends a stun, the other restores health --
-	// so neither may stop the other from running.
 	//
 	// ITS RETURN VALUE IS DROPPED. Zero is the ordinary answer for every
 	// character in the game, and it is returned for tests.
 	UCataclysmFervour::RestoreHealthOnKill(Cataclysm);
-}
-
-void ACataclysmPlayerCharacter::EndCrowdControlAppliedBy(const AActor* Applier)
-{
-	UCataclysmAbilitySystemComponent* Cataclysm =
-		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	if (!Cataclysm || !Applier)
-	{
-		return;
-	}
-
-	// THE STUN TAG AND NOT THE IMMUNITY TAG. `ApplyStun` applies both: the
-	// stun, which is done TO this character, and a StunImmune tag which
-	// protects it from being stunned again for five seconds. Ending the second
-	// would leave the character re-stunnable sooner than before, which is the
-	// opposite of what the node promises.
-	FGameplayTagContainer Wanted;
-	Wanted.AddTag(UCataclysmSkillEffects::StunnedTag());
-
-	// THE INSTIGATOR IS COMPARED AND THAT IS THE WHOLE RULE. Without it this
-	// would end every stun on the character, including ones applied by enemies
-	// still alive and never touched -- a far larger node than the sentence.
-	for (const FActiveGameplayEffectHandle& Handle :
-		 Cataclysm->GetActiveEffects(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Wanted)))
-	{
-		const FActiveGameplayEffect* Effect =
-			Cataclysm->GetActiveGameplayEffect(Handle);
-		if (Effect && Effect->Spec.GetContext().GetInstigator() == Applier)
-		{
-			Cataclysm->RemoveActiveGameplayEffect(Handle);
-		}
-	}
 }
 
 void ACataclysmPlayerCharacter::OnCrippleChanged(const FGameplayTag /*Tag*/, int32 /*NewCount*/)
@@ -3779,7 +3756,7 @@ void ACataclysmPlayerCharacter::InitAbilityActorInfo()
 	ActionEventHandle = ASC->OnActionEvent.AddUObject(
 		this, &ACataclysmPlayerCharacter::OnActionEvent);
 
-	// AND A DEATH ANYWHERE REACHES NOTHING MOVES YOU. Issue #1515. Bound here
+	// AND A DEATH ANYWHERE REACHES `OnSomethingDied`. Issue #1515. Bound here
 	// with the attribute delegates because it is the same kind of thing: an
 	// event this character has to notice, which no attribute write announces.
 	//

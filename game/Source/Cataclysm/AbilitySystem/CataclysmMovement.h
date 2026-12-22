@@ -193,7 +193,7 @@ public:
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
 	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
-	 * Cuts and the Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * Cuts, the Lunge enchantment and Searing Hook's (DEM-FST-H-1), through `PlaceBesideInSight`; Emberpierce's step from behind, through
 	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
 	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
 	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival

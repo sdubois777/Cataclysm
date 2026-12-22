@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmCharacterBase.h"
 
@@ -37,6 +38,17 @@ bool UCataclysmSilence::ApplySilence(AActor* Instigator, AActor* Target, float S
 	Seconds = UCataclysmSkillEffects::HeldSecondsAfterCrowdControlResistance(Target, Seconds);
 	if (Seconds <= 0.0f)
 	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+
+	// AND A TARGET IMMUNE TO IT IS NOT SILENCED, in a pin's order: the resistance first, then the immunity, whose refusal
+	// is told to the one it would have silenced. The owner's Necromancer tree edit of 2026-12-21: "no crowd control can be
+	// applied to you" (Ringed in Bone, as the Ravager's Unstoppable and the Bulwark's Immovable Object say). Until then a
+	// silence was the one hold that asked the resistance alone, so an immunity did not stop it.
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Silence")))
+	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 

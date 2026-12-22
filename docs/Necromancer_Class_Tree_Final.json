@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Deaths around you generate Fervour: 1 each time an enemy dies within 10 metres of you or to one of your minions. While you have this, Fervour does not decay, so what you hold is held until you spend it or your minions reserve it.",
+        "description": "Deaths around you generate Fervour: 1 each time an enemy dies within 10 metres of you or to one of your minions. Your Fervour decays only if another class of yours makes it decay.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -353,7 +353,7 @@
       "data": {
         "kind": "basic",
         "name": "Reforged",
-        "description": "Using a summon skill when your Fervour has no room for another permanent minion restores 10% per point of the health of your most wounded permanent minion, rather than raising nothing.",
+        "description": "A skill that raises permanent minions costs no Fervour when too much of your Fervour is reserved to pay for it. With no room for another, it restores 10% per point of the maximum health of your most wounded permanent minion.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -441,7 +441,7 @@
       "data": {
         "kind": "basic",
         "name": "Many Made One",
-        "description": "Your Abomination rises sooner: each point takes 2 off the percentage of a floor's starting creatures you must kill, from 50% down to 34% at 8 points.",
+        "description": "Your permanent minions and your Abomination have +2% increased health per point. Your Abomination rises sooner: each point takes 2 off the percentage of a floor's starting creatures you must kill, from 50% down to 34% at 8 points.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -639,7 +639,7 @@
       "data": {
         "kind": "keystone",
         "name": "Grave Pact",
-        "description": "Your minions take 30% less damage.",
+        "description": "When damage would kill one of your permanent minions, the minion nearest to it that has a lifespan, within 8 metres, dies instead, and the permanent one is restored to 30% of its maximum health.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -661,7 +661,7 @@
       "data": {
         "kind": "keystone",
         "name": "Lit Fuse",
-        "description": "Your weapon skills that land on one of your own minions detonate it, whatever kind it is.",
+        "description": "Your weapon skills that land on one of your own minions detonate it, whatever kind it is, except a thrall, the Abomination or the Bone Colossus. Your basic attack does not.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -683,7 +683,7 @@
       "data": {
         "kind": "basic",
         "name": "Made Room",
-        "description": "A minion of yours that is released to make room for another detonates as it goes, with the radius and damage of the skill that raised it. Your minions' detonations have +2% increased area and deal +2% increased damage per point.",
+        "description": "A minion of yours that is released to make room for a thrall or your Abomination detonates as it goes, with the radius and damage of the summon skill that raised it, or for three times its own hit if no summon skill did. A thrall, the Abomination or the Bone Colossus only disappears. Your minions' detonations have +2% increased area and deal +2% increased damage per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -837,7 +837,7 @@
       "data": {
         "kind": "basic",
         "name": "Ripened",
-        "description": "A minion of yours whose lifespan ends without being detonated has a 10% chance per point to explode anyway, for full damage, so at 10 points every one does.",
+        "description": "A minion of yours whose lifespan ends without being detonated has a 10% chance per point to explode for three times its own hit, so at 10 points every one does. This explosion is no detonation.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -903,7 +903,7 @@
       "data": {
         "kind": "keystone",
         "name": "Mass Grave",
-        "description": "Detonating a minion detonates every other minion of yours within 3 metres, each for 40% damage.",
+        "description": "Detonating a minion detonates every other minion of yours within 3 metres, each for 40% damage. Those set off no others. Thralls, the Abomination and the Bone Colossus never detonate.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1013,7 +1013,7 @@
       "data": {
         "kind": "basic",
         "name": "Mantle of Bone",
-        "description": "Your weapon skills that land on remains detonate them, dealing 0.5% per point of the dead creature's maximum health to enemies within 3 metres. +0.5% increased Armor per point for each creature's remains within 6 metres of you, up to 10.",
+        "description": "Your weapon skills that land on remains detonate them, dealing 0.5% per point of the dead creature's maximum health to enemies within 3 metres. Your basic attack does not. +0.5% increased Armor per point for each creature's remains within 6 metres of you, up to 10.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 12
@@ -1145,7 +1145,7 @@
       "data": {
         "kind": "basic",
         "name": "Festering",
-        "description": "Detonated remains deal +2% increased damage per point for each ailment their creature died with.",
+        "description": "Your weapon skills that land on remains detonate them, dealing 0.25% per point of the dead creature's maximum health to enemies within 3 metres. Your basic attack does not. Detonated remains deal +2% increased damage per point for each ailment their creature died with.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1189,7 +1189,7 @@
       "data": {
         "kind": "keystone",
         "name": "Grave Robber",
-        "description": "Raising a minion on remains refunds 5 Fervour: you gain 5, on top of the 3 Bone Fuse gives for the raise.",
+        "description": "Minions raised on an Elite's, Legendary's or Herald's remains have that rarity's size and extra health and damage, and reserve 1.5, 2 or 3 times the Fervour. A Boss counts as a Herald. The nearest remains you have room for are used; their tag shows the rarity.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1241,15 +1241,15 @@
         "options": [
           {
             "name": "The Restless Dead",
-            "description": "Enemies you or your minions kill have a chance to rise on their own as weak skeletons for 8 seconds, each with a quarter of a husk's health and damage. Each reserves 3 Fervour, so your pool is the limit and there is no separate cap."
+            "description": "Enemies you or your minions kill have a 20% chance to rise on their own as weak skeletons for 8 seconds, each with a quarter of a husk's health and damage. Each reserves 3 Fervour, so your pool is the limit and there is no separate cap."
           },
           {
             "name": "Bone Colossus",
-            "description": "One giant you feed remains to over a floor; it grows with each creature's remains and shrinks when hurt."
+            "description": "Dead creatures leave remains. The next remains rise as one giant minion that reserves 20 Fervour until it dies or you leave the floor, if your Fervour has room for it. Remains that land within 6 metres of it are consumed and raise its health, a rarer creature's more. Its size and damage follow its health."
           },
           {
             "name": "Strength in Numbers",
-            "description": "1% more damage and 1% less damage taken for each minion alive, up to 20."
+            "description": "When you hit an enemy, each of your minions within 10 metres of it strikes it too, at most once a second each, for 25% of the damage of that minion's own hits. These strikes count as the minions' own hits and kills and never set off more of them."
           }
         ],
         "selectedOption": null,
@@ -1280,15 +1280,15 @@
         "options": [
           {
             "name": "Grave Swap",
-            "description": "Your movement skill can swap places with any of your minions, so your army is your escape route."
+            "description": "Aim your Movement skill within 2 metres of a minion of yours, in range and in sight, and you swap places with it. Movement skills that run for a set time or return to a mark, such as Wraithwalk and Grave Return, do not swap."
           },
           {
             "name": "Living Bombs",
-            "description": "Your minions run at the nearest enemy and detonate on contact, and each detonation has a 50% chance to raise a husk that lasts 8 seconds where it went off."
+            "description": "Your minions, except thralls, the Abomination and the Bone Colossus, run at the nearest enemy and detonate on contact. Each detonation has a 50% chance to raise a husk that lasts 8 seconds where it went off, if your Fervour has room for it."
           },
           {
             "name": "Gathering Dark",
-            "description": "Your skills gain 2% area for each minion alive."
+            "description": "Your Heavy skills start from you or from a minion of yours within 15 metres, whichever is nearest to where you aim, and do not detonate that minion. All your skills gain 2% area for each minion you have."
           }
         ],
         "selectedOption": null,
@@ -1323,11 +1323,11 @@
           },
           {
             "name": "Shared Flesh",
-            "description": "Damage you take is split evenly between you and your minions."
+            "description": "Each hit you take is split evenly between you and your minions. Damage over time is not split."
           },
           {
             "name": "Bound Bones",
-            "description": "Each minion gains 5% of your maximum health for every other minion alive."
+            "description": "Each hit one of your minions takes, up to that minion's maximum health, is divided among all your minions in proportion to their maximum health. Damage over time is not divided."
           }
         ],
         "selectedOption": null,
@@ -1366,7 +1366,7 @@
           },
           {
             "name": "The Horde Ascendant",
-            "description": "Whenever you cast a skill, every minion within 10 metres casts it too, at 10% of its damage."
+            "description": "Whenever you cast a skill, every minion of yours within 10 metres of you casts it too, at 10% of its damage. They do not copy your basic attack, skills that move you, summons, gadgets, auras, buffs, channelled or charged skills, or skills that cost health, need a condition or disarm you. A copy detonates none of your minions."
           }
         ],
         "selectedOption": null,
@@ -1455,7 +1455,7 @@
       "data": {
         "kind": "basic",
         "name": "Shielding Ranks",
-        "description": "+1% increased Damage Reduction per point while five or more of your minions are within 6 metres of you.",
+        "description": "+1% Damage Reduction per point while five or more of your minions are within 6 metres of you.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -1521,7 +1521,7 @@
       "data": {
         "kind": "keystone",
         "name": "Bone Armour",
-        "description": "Each minion you have alive gives you 1% less damage taken, up to 20%.",
+        "description": "A hit of more than 10% of your maximum health, counted before your defences, is taken for you by your nearest minion within 6 metres that can. Each minion can do this once every 20 seconds, all of them together once every 4 seconds.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1565,7 +1565,7 @@
       "data": {
         "kind": "basic",
         "name": "Death Ward",
-        "description": "+2% increased Damage Reduction per point for 3 seconds after one of your minions dies within 6 metres of you.",
+        "description": "+2% Damage Reduction per point for 3 seconds after one of your minions dies within 6 metres of you.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1587,7 +1587,7 @@
       "data": {
         "kind": "basic",
         "name": "Bone Knit",
-        "description": "+3% increased Health Regeneration per point while one of your minions has died in the last 3 seconds.",
+        "description": "You regenerate 0.25% of your maximum health each second per point while one of your minions has died in the last 3 seconds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1609,7 +1609,7 @@
       "data": {
         "kind": "keystone",
         "name": "Marrow Feast",
-        "description": "When one of your minions dies or is detonated, you recover 1% of your maximum health, up to 10% each second.",
+        "description": "When one of your minions dies or is detonated, you recover 1% of your maximum health.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1631,7 +1631,7 @@
       "data": {
         "kind": "basic",
         "name": "Steadfast Among Them",
-        "description": "+2% increased Crowd Control Resistance per point, doubled while five or more of your minions are within 6 metres of you.",
+        "description": "+2 Crowd Control Resistance per point, doubled while five or more of your minions are within 6 metres of you.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1675,7 +1675,7 @@
       "data": {
         "kind": "keystone",
         "name": "Ringed in Bone",
-        "description": "While five or more of your minions are within 6 metres of you, you cannot be stunned, slowed or knocked back.",
+        "description": "While five or more of your minions are within 6 metres of you, nothing lowers your Movement Speed except using a skill, and no crowd control can be applied to you.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

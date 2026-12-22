@@ -7397,10 +7397,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourDecayRowTest,
  * which is the node's flat. `UCataclysmFervour` asks the stat with a fallback of
  * nought, so a character with no decay keeps none: twice nothing.
  *
- * AND THE OTHER TWO KINDS OF DECAY SINCE 2026-12-21, the Bulwark's and the
- * Berserker's out of combat and the Soul Collector's and the Shadow's after a
- * kill. Until then the enchantment had a row for the Ravager's alone, and cost
- * the other four classes nothing.
+ * AND THE OTHER THREE KINDS OF DECAY SINCE 2026-12-21, the Bulwark's and the
+ * Berserker's out of combat, the Soul Collector's and the Shadow's after a kill
+ * and the Singularity's after a move. Until then the enchantment had a row for
+ * the Ravager's alone, and cost the other classes nothing.
  */
 bool FCataclysmFervourDecayRowTest::RunTest(const FString&)
 {
@@ -7412,7 +7412,8 @@ bool FCataclysmFervourDecayRowTest::RunTest(const FString&)
 	}
 	for (const TCHAR* Stat : {UCataclysmFervour::DecayPerSecondStat,
 							  FCataclysmWarFervour::OutOfCombatDecayPerSecondStat,
-							  UCataclysmFervour::KillDecayPerSecondStat})
+							  UCataclysmFervour::KillDecayPerSecondStat,
+							  UCataclysmFervour::MoveDecayPerSecondStat})
 	{
 		const FName Decay(Stat);
 		TestEqual(*FString::Printf(TEXT("%s: a node's 5 a second decays at 10"), Stat),
@@ -7429,7 +7430,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoFervourDecayRowsTest,
 
 /**
  * "Your Fervour does not decay out of combat", 2026-12-21: a row for each of the
- * three kinds of decay. Until then it had the Ravager's alone, with no
+ * four kinds of decay. Until then it had the Ravager's alone, with no
  * condition, so that class's Fervour did not decay in a fight either.
  *
  * THE DECAY OUT OF COMBAT IS READ OUT OF COMBAT ALONE, so its row has no
@@ -7453,14 +7454,18 @@ bool FCataclysmNoFervourDecayRowsTest::RunTest(const FString&)
 		5.0f, 0.0001f);
 	TestEqual(TEXT("and so does the decay after a kill"), OfFiveASecond(UCataclysmFervour::KillDecayPerSecondStat),
 		5.0f, 0.0001f);
+	TestEqual(TEXT("and the Singularity's, after a move"), OfFiveASecond(UCataclysmFervour::MoveDecayPerSecondStat),
+		5.0f, 0.0001f);
 
 	Worn.World->TimeSeconds += UCataclysmAbilitySystemComponent::CombatLapseSeconds + 1.0f;
 	TestEqual(TEXT("out of combat the Ravager's decay is gone"), OfFiveASecond(UCataclysmFervour::DecayPerSecondStat),
 		0.0f, 0.0001f);
 	TestEqual(TEXT("the decay after a kill is gone"), OfFiveASecond(UCataclysmFervour::KillDecayPerSecondStat), 0.0f,
 		0.0001f);
-	TestEqual(TEXT("and so is the Bulwark's and the Berserker's"),
+	TestEqual(TEXT("so is the Bulwark's and the Berserker's"),
 		OfFiveASecond(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat), 0.0f, 0.0001f);
+	TestEqual(TEXT("and so is the Singularity's"), OfFiveASecond(UCataclysmFervour::MoveDecayPerSecondStat), 0.0f,
+		0.0001f);
 	return true;
 }
 

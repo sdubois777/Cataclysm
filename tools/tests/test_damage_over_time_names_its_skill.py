@@ -51,11 +51,14 @@ _EXPLOSION = ("a minion's explosion's burn: every explosion is one a passive set
               "(judgement 2), since issue #2787 removed Summon Imp's cap explosion, the one that credited the skill")
 _SIPHON = ("the Soul Collector's Siphon, a passive tree's rule and no skill: damage a passive adds credits nothing "
            "(judgement 2, 2026-11-19); the Death trees' slice C2, 2026-11-25")
+_WADE_IN = ("the Ravager's Wade In, a passive tree's rule and no skill: damage a passive adds credits nothing "
+            "(judgement 2, 2026-11-19); the owner's Ravager tree edit, 2026-12-21")
 
 #: The calls that name neither a skill nor a row, by rule, each with its reason.
 CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
-    # `ExplodeAsOneOf` holds what `Explode` held, since the shotgun stat (2026-12-05) gave an explosion a group.
-    ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::ExplodeAsOneOf", "ApplyBurn", 0): _EXPLOSION,
+    # `BurstOfItsOwn` holds what `Explode` held: `ExplodeAsOneOf` since the shotgun stat (2026-12-05) gave an explosion a
+    # group, and this since a detonation sizes it too (the Necromancer tree edit, 2026-12-21).
+    ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::BurstOfItsOwn", "ApplyBurn", 0): _EXPLOSION,
     # PLAGUE PIT, the Necromancer's keystone, a passive tree's rule and no skill: an ailment a creature died with,
     # passed from its detonated remains to each enemy the blast strikes. The Death finish's slice D, 2026-11-26.
     ("AbilitySystem/CataclysmRemains.cpp", "UCataclysmRemains::Detonate", "UCataclysmAilments::Apply", 0):
@@ -103,6 +106,7 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
      "UCataclysmAilments::Apply", 0): _CREATURE + "; a dungeon modifier at a creature's death",
     ("AbilitySystem/CataclysmSiphon.cpp", "FCataclysmSiphon::DrainOnce", DAMAGE_OVER_TIME_DELIVERY, 0): _SIPHON,
     ("AbilitySystem/CataclysmSiphon.cpp", "FCataclysmSiphon::NecrosisOnce", "UCataclysmAilments::Apply", 0): _SIPHON,
+    ("AbilitySystem/CataclysmWadeIn.cpp", "FCataclysmWadeIn::Step", DAMAGE_OVER_TIME_DELIVERY, 0): _WADE_IN,
     **{("Dungeon/CataclysmDungeonGameMode.cpp", f"ACataclysmDungeonGameMode::{step}", DAMAGE_OVER_TIME_DELIVERY, 0): _FLOOR
        for step in ("StepPlagueConvergence", "StepRawSewage", "StepSwarmOfLocusts", "StepInfestedHoard",
                     "StepFunerealProcession", "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",

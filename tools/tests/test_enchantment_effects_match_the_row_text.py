@@ -1407,7 +1407,9 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1028 OVER 818 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE
 #: (`tools/apply_code_built_rows_batch13_2026_12_21.py`, 2026-12-21): seven enchantments, one effect row each but
 #: Flashpoint's two.
-AUTHORED_ROWS = 1028
+#: AND 1030 OVER THE SAME 818 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): the two Fervour decay enchantments gain a
+#: row for its kind of decay.
+AUTHORED_ROWS = 1030
 AUTHORED_ENCHANTMENTS = 818
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
@@ -1428,7 +1430,8 @@ AUTHORED_ENCHANTMENTS = 818
 #: from 33, issue #1833: experience_gain removed.
 #: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
 #: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
-REMOVED_ROWS = 36
+#: AND 37 SINCE THE SINGULARITY'S TREE THE SAME DAY brought a fourth kind.
+REMOVED_ROWS = 37
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's

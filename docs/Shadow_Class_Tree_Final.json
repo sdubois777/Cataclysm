@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Kills generate Fervour: 10 for each enemy you kill, 25 for each Elite or stronger enemy you kill, and 2 for each critical strike you land. While you have this, Fervour drains at 10 per second once 4 seconds have passed since your last kill.",
+        "description": "Kills generate Fervour: 10 for each enemy you kill, 25 for each Elite or stronger enemy you kill, and 2 for each critical strike you land. While you have this, Fervour decays at 10 per second once 4 seconds have passed since your last kill.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -265,7 +265,7 @@
       "data": {
         "kind": "keystone",
         "name": "Momentum",
-        "description": "Fervour begins to drain 6 seconds after your last kill, rather than 4.",
+        "description": "Fervour begins to decay 6 seconds after your last kill, rather than 4.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -837,7 +837,7 @@
       "data": {
         "kind": "basic",
         "name": "Siege of One",
-        "description": "While you have hit a Boss in the last 2 seconds, Fervour drains 8% slower per point.",
+        "description": "While you have hit a Boss in the last 2 seconds, Fervour decays 8% slower per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

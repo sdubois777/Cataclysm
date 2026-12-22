@@ -559,6 +559,15 @@ public:
 	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
 
 	/**
+	 * Make this a lance a minion that `Parent` detonated drives, just after `Fire` (Marrow Lance's skill enchantment,
+	 * DTH-STF-H-1, 2026-12-21): it carries what `Parent` carried when it was fired, as a split does, and detonates none of
+	 * its caster's minions. A WHOLE LANCE OTHERWISE, so it splinters where it ends when a row says so.
+	 *
+	 * @param bMayStrikeWhomItStruck  false, and it never strikes what `Parent` struck; true for a skill that can shotgun
+	 */
+	void BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck);
+
+	/**
 	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
 	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
 	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
@@ -1181,11 +1190,18 @@ public:
 	/**
 	 * Where the use that fired this was cast from, when that was not its firer's own place: read while
 	 * `bStrikesFromAPoint` is set. Ruled 2026-10-14, for a gadget's copy of its summoner's skill: the firer is the
-	 * summoner and the shot leaves the gadget. Set by `UCataclysmProjectileSkill` just after `Fire`. Only whether a
-	 * contact is FROM BEHIND reads it; everything else a contact does is the firer's, as for any shot.
+	 * summoner and the shot leaves the gadget. So for a use that starts from a minion (Gathering Dark, 2026-12-21). Set by
+	 * the skill that fires it, just after `Fire`. Whether a contact is FROM BEHIND and how far off the target is are asked
+	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
 	FVector StrikesFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The body its use started from (`UCataclysmSkillTemplate::StartsFrom`), which what it sets off on its path leaves
+	 * standing. Kept by the shot, because it finishes after its use has ended.
+	 */
+	TWeakObjectPtr<AActor> StartedFrom;
 
 	/**
 	 * The ailment the firing row's `Ailment=` names, copied when it is fired, or empty. Laid on what it lands on beside
@@ -1518,6 +1534,9 @@ private:
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** What a projectile fired because `Parent` stopped takes from it: the figures `Parent` was fired with, and its use. */
+	void CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent);
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;

@@ -119,6 +119,38 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsRetaliation = false;
 
 	/**
+	 * Whether this blow is a minion's detonation: a hit of its caster's own skill, struck from where a minion of the
+	 * caster's went off. The caster is the attacker and is credited with the kill, so without this nothing on a death says
+	 * that a minion made it. The effect is stamped with `UCataclysmSkillEffects::MinionsDetonationDataName`, the record of
+	 * the blow keeps it as `FCataclysmLastBlow::bAMinionsDetonation`, and the death notice carries it.
+	 *
+	 * SET IN ONE PLACE: `ACataclysmMinion::ExplodeSetOffBy`. A minion no summon skill raised bursts in its own name and
+	 * needs none. It changes nothing about how the blow resolves. The Necromancer tree edit's change 9, 2026-12-21.
+	 */
+	bool bIsAMinionsDetonation = false;
+
+	/**
+	 * Whether this blow is a minion's part of a hit on another minion, which Bound Bones divided. Such a part is not divided
+	 * again. The effect is stamped with `UCataclysmSkillEffects::PartOfADividedHitDataName`, which
+	 * `UCataclysmVitalAttributeSet` reads before it asks `UCataclysmNecromancerArmy::OwnPartOfADividedHit`.
+	 *
+	 * SET IN ONE PLACE: `UCataclysmNecromancerArmy::SendDividedHits`. The Necromancer tree edit's change 6, 2026-12-21.
+	 */
+	bool bIsAPartOfADividedHit = false;
+
+	/**
+	 * Whether this blow is a minion's strike at an enemy its summoner hit: Strength in Numbers, "These strikes count as the
+	 * minions' own hits and kills and never set off more of them". Under Conduit such a blow is the summoner's hit too, and
+	 * this is what keeps it from setting off the next. Stamped with
+	 * `UCataclysmSkillEffects::StrikeWithTheSummonerDataName`; the hit announcement carries it as
+	 * `FCataclysmHitNotice::bStrikeWithTheSummoner`.
+	 *
+	 * SET IN TWO PLACES, both for `UCataclysmNecromancerArmy::StrikeWithYou`: `ACataclysmMinion::DeliverBlowTo` for a
+	 * minion's blow, and that function itself for a thrall's. The Necromancer tree edit's change 4, 2026-12-21.
+	 */
+	bool bIsAStrikeWithTheSummoner = false;
+
+	/**
 	 * This blow cannot kill the player: when it would take the player's health to nought it leaves 1 instead. A minion,
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
@@ -241,7 +273,8 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	/**
 	 * Whether this blow applies none of its STRIKER's on-hit enemy modifiers: Infernal Brand, Withering Blows, Touch
 	 * of Nothing, Mortal Reminder and Haunt. Set by `ACataclysmPsykerCharacter::PulseSteadyDamage` for Psychic
-	 * Pressure and the pillar beams. Ruled by the coordinating session on 2026-12-05, by issue #2874's reasoning that a
+	 * Pressure and the pillar beams, and by `UCataclysmNecromancerArmy::SendDividedHits` for a part of a hit on another
+	 * minion (2026-12-21). Ruled by the coordinating session on 2026-12-05, by issue #2874's reasoning that a
 	 * tick is not a hit: steady damage is not a blow a player can answer. The owner's fight of 2026-12-05 died to five
 	 * Infernal Brand explosions of 560 whose stacks were 2.2-health beams, two or three a second.
 	 *
@@ -803,7 +836,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * summoner and the blow is struck from the gadget. THE DISTANCE TO THE TARGET IS MEASURED FROM HERE, by
 	 * `ApplyHit` for the attacker's own lookups and, through the effect's stamp
 	 * `UCataclysmSkillEffects::StruckFromXDataName` and its two siblings, by the hit announcement and by the
-	 * defender's reading, so all three still agree about one strike. See `MetresFromWhereItWasStruck`.
+	 * defender's reading, so all three still agree about one strike. See `MetresFromWhereItWasStruck`. AND WHETHER IT IS
+	 * STRUCK FROM BEHIND, for a row that asks (`TargetStruckFromBehind`), since 2026-12-21. A blow of a use that starts from
+	 * a minion is struck from the minion the same way (`UCataclysmSkillTemplate::StartsFrom`).
 	 */
 	bool bStruckFromAPoint = false;
 	FVector StruckFromPoint = FVector::ZeroVector;
@@ -858,12 +893,13 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TWeakObjectPtr<AActor> CastBy;
 
 	/**
-	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. THREE WRITERS: a buried weapon's
+	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. ITS WRITERS: a buried weapon's
 	 * leap, whose throwing use ended long before it (`UCataclysmBuriedWeapon::LeapFromDying`, with its own `SkillTags`);
 	 * and a projectile whose firing skill has gone since it was fired, a trap's rack axe landing after the trap's one-use
 	 * grant was removed (`ACataclysmProjectile::HitOne` and `StrikeTheWearerInItsBlast`, with the projectile's own
 	 * `SkillTags`, and only when `FiringSkill` is stale); AND, SINCE ISSUE #2683, a ground zone's sweep whose skill has
-	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
+	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`); AND, SINCE 2026-12-21, the burst of a wound a strike left whose
+	 * skill has gone (`UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
 	 * the throwing skill's tags", as a cast's blow's kill carries its skill's; and #2475 under the same N1.
 	 * `ApplyDirectDamage` hands them, for this blow's effect alone, to `UCataclysmCombatEvents::NoteBlow`, which keeps a
 	 * copy on the struck character's record of its last blow, which the death notice names as
@@ -896,7 +932,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	/**
 	 * The row of the skill this blow is a blow of, captured while the skill object was there, FOR A BLOW WHOSE SKILL
 	 * OBJECT MAY HAVE GONE: a projectile's (`ACataclysmProjectile::FiringSkillRow`), a ground zone's sweep
-	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap. Issue #2764, slice 2a. The row beside
+	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap, the burst of a wound a strike left. Issue #2764, slice 2a. The row beside
 	 * `SkillTagsWithNoSkill`, and for the same reason: a one-use grant -- a skill gadget's or a trap's cast -- is removed
 	 * after the use, while its shot, its ground and its axe go on. `ApplyHit` reads it, through `UCataclysmSkillLevels::
 	 * DamageFactorFor` and `RowOfBlow`, only when `Skill` names no levelling skill, so a blow whose skill is there is
@@ -1193,7 +1229,7 @@ public:
 	 *
 	 * - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
 	 * - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`). Half the follower's hit as it
-	 *   was sent, with no weapon sub-type of the commander's, as the hit had none.
+	 *   was sent, dealt by the follower as a blow of its own.
 	 * - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): `StrikeOnceMore` that many times, never for
 	 *   an extra strike, until the target or the follower is dead.
 	 *
@@ -2022,6 +2058,25 @@ public:
 									  float MetresMovedBeforeBlow = -1.0f,
 									  float ExtraIncreases = 0.0f);
 
+	/**
+	 * What damage over time of a character's own comes to before it meets anybody, for the two things that deal it by
+	 * themselves and not as an effect laid on an enemy: the ground a skill leaves (`UCataclysmSkillTemplate::LeaveZoneAlong`,
+	 * whose own expression this was until 2026-12-21) and Wade In (`FCataclysmWadeIn`).
+	 *
+	 * `SkillHitWithNoTarget` at `DamagePercent` with the `dot_damage` increases in its bracket, then the buffs on the
+	 * character (`ModifiedDamage`), then `dot_damage`'s "more" on the whole. The owner's ruling of 2026-12-09: "burning
+	 * ground would be dot", and "If it's something you can apply/inflict/etc then increasing your damage should also
+	 * increase the damage of that thing".
+	 *
+	 * @param Tags  what the rows are asked with: `Keyword.DoT`, and no delivery tag, so a row for melee, ranged, projectile
+	 *              or spell damage does not raise it
+	 * @param ExtraIncreases  a fraction added in the same bracket, for a caller with an increase of its own
+	 */
+	static float DamageOverTimeWithNoTarget(const UAbilitySystemComponent* Source,
+											const FGameplayTagContainer& Tags,
+											float DamagePercent,
+											float ExtraIncreases = 0.0f);
+
 	/** The two tags that make a skill's hit area damage. */
 	static const TCHAR* PointBlankAreaTagName;
 	static const TCHAR* AuraAreaTagName;
@@ -2558,6 +2613,22 @@ public:
 	static const TCHAR* RetaliationDataName;
 
 	/**
+	 * The name an effect is stamped under when its blow is a minion's detonation, with any value above nought. A plain name
+	 * and no gameplay tag, as `RetaliationDataName` is. Read by `UCataclysmCombatEvents::NoteBlow`. See
+	 * `FCataclysmHitDelivery::bIsAMinionsDetonation`.
+	 */
+	static const TCHAR* MinionsDetonationDataName;
+
+	/**
+	 * The name an effect is stamped under when its blow is a part of a hit Bound Bones divided, with any value above nought.
+	 * A plain name and no gameplay tag, as `RetaliationDataName` is. See `FCataclysmHitDelivery::bIsAPartOfADividedHit`.
+	 */
+	static const TCHAR* PartOfADividedHitDataName;
+
+	/** The stamp `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner` leaves on the effect (Strength in Numbers). */
+	static const TCHAR* StrikeWithTheSummonerDataName;
+
+	/**
 	 * The name an effect is stamped under when its blow cannot be evaded, with any value above nought. Ruled
 	 * 2026-10-07. A plain name and no gameplay tag, as `ConsequenceOfADeathDataName` is. Read by
 	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` before the blow is resolved. See
@@ -2933,7 +3004,7 @@ public:
 	 *
 	 * KNOCKBACK ONLY, NOT A PULL, A DRAG OR A LAUNCH. Ruled 2026-09-25 under the
 	 * owner's delegation: the sentence names knockback, and Unstoppable's wider
-	 * sentence covers the rest through crowd control resistance. So it is read
+	 * sentence covers the rest through `immune_to_crowd_control`. So it is read
 	 * in `ApplyKnockback` and not in the displacement body the four share.
 	 *
 	 * ASKED THROUGH `StatForSkill`, NOT READ OFF AN ATTRIBUTE, because the row
@@ -3101,19 +3172,19 @@ public:
 	 * Whether `Instigator` may not apply crowd control to `Target` because the
 	 * target's health is above the instigator's ceiling.
 	 *
-	 * WHAT COUNTS AS CROWD CONTROL HERE IS WHAT THE IMMUNITY COVERS IN CODE,
-	 * ruled 2026-10-07: the effects that ask
-	 * `UCataclysmSkillTemplate::IsImmuneTo`, which a row writing
+	 * WHAT COUNTS AS CROWD CONTROL HERE IS WHAT THE IMMUNITY COVERED IN CODE
+	 * WHEN IT WAS RULED, 2026-10-07: the effects that asked
+	 * `UCataclysmSkillTemplate::IsImmuneTo` then, which a row writing
 	 * `Immune=CrowdControl` answers for. There are four questions and seven
 	 * functions: `ApplyStun` ("Stun"), `ApplyKnockdown` ("Knockdown"),
 	 * `UCataclysmFear::ApplyFear` ("Fear"), and the displacement body
 	 * ("Displacement") that `ApplyKnockback`, `ApplyPushAside`, `ApplyPull`
 	 * and `ApplyLaunch` all move a target through. Each asks this before any
-	 * of its other rules.
+	 * of its other rules. A silence and a taunt ask it too, ruled 2026-10-17.
 	 *
 	 * A STAGGER, A PIN AND MADNESS DO NOT ASK IT, AND A SLOW ASKS IT ELSEWHERE.
-	 * `IsImmuneTo`'s own header names Slow, Pin and Madness. Pin and Madness
-	 * are still asked by no code. Slow is asked since 2026-11-25 (the
+	 * A pin asks the immunity since 2026-12-18 and Madness since 2026-12-21, and
+	 * neither was given this ceiling. Slow is asked since 2026-11-25 (the
 	 * coordinating session's ruling that an actor immune to Slow ignores every
 	 * movement reduction) by the code that works out a walking speed --
 	 * `ACataclysmPlayerCharacter::RefreshMovementSpeed` and
@@ -3244,6 +3315,28 @@ public:
 							   bool bKnockdownIsDesigned);
 
 	/**
+	 * Keep a knocked down `Target` on the floor `Seconds` longer, once each time it is knocked down: Molten Crush's skill
+	 * enchantment (`UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat`, DEM-HAM-H-5, 2026-12-21).
+	 *
+	 * WHAT SHORTENS A KNOCKDOWN SHORTENS THIS: the target's crowd control resistance, and a row of the instigator's that
+	 * refuses to hold a target above a share of its health; and what lengthens one, the instigator's debuff duration and the
+	 * target's own, lengthens it. The running effect is moved, not laid anew, so nothing waiting for it to end sees it end.
+	 *
+	 * AND THE IMMUNITY LASTS AS MUCH LONGER, a judgement of the building session: the 5 seconds run from the start of a hold
+	 * and leave the target the rest of them to act, which the design document names as what the longest stun is capped for.
+	 * Without this, a 3 second knockdown kept down 2 more would leave none, and the next could follow at once.
+	 *
+	 * ONCE EACH KNOCKDOWN, by whichever strike comes first and whether or not anything was added: the knockdown is noted on
+	 * the target (`UCataclysmAbilitySystemComponent::KnockdownKeptLonger`), and one laid later is another.
+	 *
+	 * @return whether it stays down longer. False for one that is standing, or already kept longer, or fully resistant.
+	 */
+	static bool KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds);
+
+	/** Whether this actor is on the floor by a knockdown `KeepKnockedDownLonger` has not been asked to lengthen yet. */
+	static bool IsKnockedDownAndNotKeptLonger(const AActor* Actor);
+
+	/**
 	 * Hold a target where it stands for a duration, and optionally make it take
 	 * more damage while held.
 	 *
@@ -3277,7 +3370,7 @@ public:
 	 * session on 2026-12-18 for consistency, so a player does not find by testing
 	 * that Unyielding stops some pins and not others. Immunity is
 	 * `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")`, which
-	 * `immune_to_crowd_control` answers for every effect; a refusal for immunity
+	 * `immune_to_crowd_control` answers for every effect; either refusal
 	 * is noted as a refused crowd control, as a stun's is. A resistance below a
 	 * hundred shortens the pin, through `HeldSecondsAfterCrowdControlResistance`,
 	 * as it shortens a stun, a knockdown, a fear, a silence and a taunt: 50 holds
@@ -3712,12 +3805,46 @@ public:
 	/**
 	 * Tell the character a crowd control effect landed on, or was refused by its immunity, that it happened, naming
 	 * whose act it was. Raises `crowd_control_taken` or `crowd_control_refused` on it, with that character as the event's
-	 * own (`UCataclysmAbilitySystemComponent::NoteCrowdControlReceived`). The War trees' slice E1 (2026-11-27), for
+	 * own (`UCataclysmAbilitySystemComponent::NoteCrowdControlReceived`). A refusal of the character's own act, or of a
+	 * dungeon rule's, names nobody. Since the Ravager's tree edit of 2026-12-21 (Nothing Moves You) every
+	 * refusal by an immunity is told: a fear's, a taunt's, what `KnockbackSuppressedStat` stops, and what 100 or more crowd
+	 * control resistance stops. The War trees' slice E1 (2026-11-27), for
 	 * Iron Mind, Dead Weight (R27) and Immovable Object (R4). Called beside every `NoteCrowdControlApplied`: the stun,
 	 * the knockdown, the four displacements, a fear, a silence and a taunt; and where the stun, the knockdown, the
-	 * displacements and the stagger are refused by an immunity.
+	 * displacements, the stagger, the pin, the silence and Madness are refused by an immunity.
 	 */
 	static void NoteCrowdControlReceived(const AActor* Instigator, AActor* Target, bool bRefused);
+
+	/**
+	 * Tell the character whose act it was that it moved `Target`, when `Target` is its enemy. "Move an enemy" of the
+	 * Singularity's tree (2026-12-21; the design document, section IV): a pull, a push or a knockdown, a steady pull
+	 * included. What that pays, and how often, is `UCataclysmAbilitySystemComponent::NoteEnemyMoved`'s.
+	 *
+	 * CALLED WHERE ONE HAS LANDED: the knockback, the push aside, the pull, the knockdown, a patch's steady pull
+	 * (`ACataclysmGroundZone::PullStep`) and a chain's drag (`ACataclysmTether`). NOT A LAUNCH, which staggers nobody
+	 * either, and not a change of places.
+	 *
+	 * AN ENEMY KILLED BY THE BLOW THAT MOVES IT COUNTS, because its body is moved all the same. So the two sides are
+	 * compared by `UCataclysmTeams::AttitudeBetween`: `UCataclysmTargeting::IsHostileTo` answers no for a corpse. A
+	 * CREATURE NOTHING CAN MOVE never counts, though a shove on it lands (`CataclysmDisplace`).
+	 *
+	 * ON `UCataclysmCombatEvents::AttackerOf`, as `crowd_control` is: a minion's pull is the minion's own, and its
+	 * summoner's only under the Ritualist keystone Conduit.
+	 */
+	static void NoteEnemyMoved(AActor* Instigator, AActor* Target);
+
+	/**
+	 * The same for an enemy that already stands where a pull would put it. It counts, unless it would have refused the
+	 * pull. For a caller that leaves such an enemy out of its pull, and for `ApplyPullFrom` itself.
+	 */
+	static void NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target);
+
+	/**
+	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
+	 * ceiling a drawback of the instigator's sets, and one immune to displacement, which 100 or more crowd control
+	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
+	 */
+	static bool RefusesToBeMoved(const AActor* Instigator, const AActor* Target);
 
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();

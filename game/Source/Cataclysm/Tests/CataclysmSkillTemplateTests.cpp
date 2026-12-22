@@ -11147,8 +11147,8 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestFalse(TEXT("nothing is being held before the press"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+	TestFalse(TEXT("nothing stops the walk before the press"),
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	const float Before = Enemy.Health();
 
@@ -11167,7 +11167,7 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 	// tests run with no player controller -- so what is covered is that the
 	// question it asks has the right answer.
 	TestTrue(TEXT("and the movement gate is told so"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	const int32 Caught = Swing->ReleaseTheSwing();
 
@@ -11181,8 +11181,8 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 	TestEqual(TEXT("and that percent is what the enemy actually took"),
 		Before - Enemy.Health(), 100.0f, 0.01f);
 
-	TestFalse(TEXT("and nothing is being held any more"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+	TestFalse(TEXT("and nothing stops the walk any more"),
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	return true;
 }
@@ -11916,7 +11916,7 @@ bool FCataclysmUnchargedStrikeUnaffectedTest::RunTest(const FString&)
 	TestEqual(TEXT("and swings in the same frame"), Cleave->SwingsMade, 1);
 	TestFalse(TEXT("and nothing is being held"), Cleave->IsHoldingASwing());
 	TestFalse(TEXT("and the movement gate is not told to root anybody"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 	TestEqual(TEXT("and the enemy took the Heavy slot's 250%"),
 		Before - Enemy.Health(), 250.0f, 0.01f);
 

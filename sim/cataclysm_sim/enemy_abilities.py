@@ -118,7 +118,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # The Void Fist's Rip Away, whose blow gives a share of its
                # damage back as health, joined the same day. No enemy ability
                # uses it.
-               "LifeLeech"),
+               "LifeLeech",
+               # The Void Wand's Silence, whose blow leaves what it hit only its
+               # basic attack, and the Void Whip's Crack Together, whose pull
+               # draws to the farthest enemy hit, joined the same day. No enemy
+               # ability uses either.
+               "SilenceSeconds", "PullsToFarthest"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -249,7 +254,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # The Void Spear's Vanishing Point, a blink that draws what it
                  # struck to the place it left, joined on 2026-12-21. No enemy
                  # ability uses it.
-                 "PullsToStart"),
+                 "PullsToStart",
+                 # The Void Wand's Step Between, a blink that silences, and the
+                 # Void Whip's Dragged Under, one that takes the enemies near it
+                 # along, joined the same day. No enemy ability uses either.
+                 "SilenceSeconds", "TakesEnemiesAlong"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -282,8 +291,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's
     # Death Warrant. No enemy ability states it.
     # `RisesAs` joined the same day (N5, Death Rattle). No enemy ability uses it.
+    # `FearSeconds` joined on 2026-12-21 (the Void Wand's Dread Whisper). No
+    # enemy ability uses it: a creature that frightens states its own figure.
     "Debuff": ("Range", "Radius", "MaxTargets", "Duration",
-               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs"),
+               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs", "FearSeconds"),
 }
 
 #: Riders any shape may carry, from the same section of the design document.

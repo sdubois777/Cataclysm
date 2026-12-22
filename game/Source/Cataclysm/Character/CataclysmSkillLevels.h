@@ -146,7 +146,8 @@ public:
 	 * the thralls it took (`ACataclysmEnemyCharacter::TakenBySkillRow`) and the minions it summoned
 	 * (`ACataclysmMinion::SummoningSkillRow`), each to the skill's `UCataclysmSummonSkill::FervourReserveOfOne`, a
 	 * thrall's for its own rarity (the owner's ruling of 2026-11-24, "Reserve grows with rarity") and a minion's shared
-	 * between as many as when it rose (`UCataclysmArmyMark::ReserveSharedBetween`, 2026-12-21); and
+	 * between as many as when it rose (`UCataclysmArmyMark::ReserveSharedBetween`, 2026-12-21), for the rarity it took from
+	 * the remains it was raised on (Grave Robber, the same day); and
 	 * each skill gadget and skill trap standing for a slot that holds the skill, to
 	 * `ACataclysmMinion::SkillGadgetReserveFor` or `SkillTrapReserveFor`. A level
 	 * never raises a reserve, so a re-price only ever frees room; a reserve already lower is kept. Nothing happens when

@@ -25,7 +25,7 @@ NEIGHBOUR = ("Fist", "Death", "Heavy", "Septic Hook")
 AT = {column: index for index, column in enumerate(script.SKILL_COLUMNS, start=1)}
 SLOTS = ("Support", "Heavy", "Ultimate", "Movement", "Special")
 #: The weapons whose five rows the script writes.
-WEAPONS = ("Fist", "Spear")
+WEAPONS = ("Fist", "Spear", "Wand", "Whip")
 
 
 @pytest.fixture

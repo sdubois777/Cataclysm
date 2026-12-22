@@ -25,6 +25,7 @@ import reapply_every_point_pays_workbook as batch  # noqa: E402
 import without_the_berserker_tree_edit  # noqa: E402
 import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch as without  # noqa: E402
+import without_the_necromancer_tree_edit  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
 DOCS = REPO_ROOT / "docs"
@@ -106,8 +107,9 @@ def test_lingering_rot_ground_outlasts_the_first_damage_sweep():
 @pytest.mark.parametrize("sentence", batch.SENTENCES, ids=lambda each: each.node)
 def test_the_tree_files_hold_the_new_sentences(sentence):
     text = (DOCS / batch.tree_file(sentence.tree)).read_text(encoding="utf-8")
-    # CRIMSON TIDE'S was put in another order by the owner's Berserker tree edit of 2026-12-21.
-    now = without_the_berserker_tree_edit.sentence_now(sentence.after)
+    # CRIMSON TIDE'S was put in another order by the owner's Berserker tree edit of 2026-12-21, and MANTLE OF BONE'S gained
+    # "Your basic attack does not." by the owner's Necromancer tree edit of the same day.
+    now = without_the_necromancer_tree_edit.sentence_now(without_the_berserker_tree_edit.sentence_now(sentence.after))
     assert text.count(f'"description": "{now}"') == 1
     assert f'"description": "{sentence.before}"' not in text
 

@@ -809,8 +809,8 @@ public:
 	 * The minion damage taken reduction affix: a summoner's per cent, summed over every item that rolls it, by which
 	 * each of its minions' blows taken is cut. 2026-12-19, the coordinating session's ruling: "Minions take 16% reduced
 	 * damage" from each item, the rolls summed and the sum capped at `MinionDamageTakenReductionCap`, so several items
-	 * cannot stack towards immunity. A factor of its own, (1 - capped sum / 100), multiplying with Grave Pact's "more"
-	 * and the increases on `minion_damage_taken` (a judgement). A positive stat and not a negative increase because an
+	 * cannot stack towards immunity. A factor of its own, (1 - capped sum / 100), multiplying with the increases and
+	 * the "more" rows on `minion_damage_taken` (a judgement). A positive stat and not a negative increase because an
 	 * affix rolls whole numbers of at least 1 (issue #2883).
 	 */
 	static const TCHAR* MinionDamageTakenReductionStat;
