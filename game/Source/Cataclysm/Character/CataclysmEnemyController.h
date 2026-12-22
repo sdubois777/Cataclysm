@@ -670,6 +670,26 @@ public:
 	ECataclysmBrainAction Think();
 
 	/**
+	 * Whether this brain noticing `Target`, having had no target, starts a fight, which is one of the moments the run is
+	 * saved at. Three rules, ruled by the coordinating session on 2026-12-21; `docs/Save_System_Design.md` section 6 has
+	 * them and why.
+	 *
+	 * A BOSS'S FIGHT ALWAYS STARTS ONE, whoever else is fighting, because leaving a losing boss fight by closing the game
+	 * is what the frequent saving is there to stop. A boss is a Gatekeeper of any kind, a Cataclysm arena's boss, or any
+	 * creature at the Boss rung or above. NOTICING ONE OF THE PLAYER'S MINIONS COUNTS AS WELL: a boss that turns from a
+	 * minion to the player never had no target, so that turn is not a notice and would otherwise go unsaved. One the
+	 * player commands is not a boss here.
+	 *
+	 * A PLAYER'S FIGHT STARTS when nobody else was fighting that player. ANY OTHER FIGHT -- a creature and a minion --
+	 * starts when nobody at all was fighting. So a pack that notices the player saves once and not once a creature, and
+	 * a creature that notices the player while the player's minions fight others is still saved at that moment.
+	 *
+	 * EVERY BRAIN IN THE WORLD IS ASKED, the player's minions' included, because they are driven by this class too. One
+	 * whose body or target is dead is not fighting: it holds its target only until its next pass.
+	 */
+	bool StartsAFight(const AActor* Target) const;
+
+	/**
 	 * Where to wander to next, or false if this character cannot pick a point.
 	 *
 	 * SEPARATE FROM THE STATE MACHINE ON PURPOSE, the same split
@@ -1238,9 +1258,22 @@ private:
 	 * WHY A GAP BETWEEN THE TWO DISTANCES: a minion that turned back at one distance would turn again the moment it
 	 * crossed it, running back and forth, which Last Epoch patched out of its minions in Season 3 (`docs/DECISIONS.md`).
 	 *
+	 * ONE THAT CANNOT GET BACK ATTACKS WHAT IS BESIDE IT, issue #3024: see `AttackWhileHeldOnTheWayBack`.
+	 *
 	 * @return true when the leash acted this pass and `LastAction` says what it did
 	 */
 	bool LeashToCommander(ACataclysmCharacterBase* Driven);
+
+	/**
+	 * A returning minion that has not moved `LeashHeldCm` in `LeashHeldSeconds` attacks the nearest enemy in its reach,
+	 * its basic attack only, while the walk back stays asked for. It stops as soon as it has moved that far.
+	 *
+	 * WHY. Issue #3024, the owner, 2026-12-02: "My skelly mages seem to be dumb and get stuck staring at walls for entire
+	 * floors." A returning minion notices nobody, and one shut in by enemies cannot walk either. In the owner's logs of
+	 * 2026-12-18 to 2026-12-21 a returning minion stood for four seconds or more 68 times, the longest 67 s, and an
+	 * enemy struck it in 67 of them.
+	 */
+	void AttackWhileHeldOnTheWayBack(ACataclysmCharacterBase* Driven);
 
 	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
 	bool bGuideMoveAccepted = true;
@@ -1282,6 +1315,27 @@ private:
 	float LeashProgressSince = 0.0f;
 	float LeashProgressFromCm = 0.0f;
 	bool bLeashNotClosingSaid = false;
+
+	/** A returning minion is held when it has not moved this far in this long. See `AttackWhileHeldOnTheWayBack`. */
+	static constexpr float LeashHeldSeconds = 1.0f;
+	static constexpr float LeashHeldCm = 100.0f;
+
+	/** Where a returning minion was when it last got a metre further, when that was, and whether its line was said. */
+	FVector LeashHeldFrom = FVector::ZeroVector;
+	float LeashHeldSince = 0.0f;
+	bool bLeashHeldSaid = false;
+
+	/** Starts the held clock again from `Where`. */
+	void NoteLeashProgressFrom(const FVector& Where);
+
+	/** The nearest living enemy `IsInReach` of `Driven` that it has a clear shot at, or null. */
+	static AActor* NearestEnemyInReach(const ACataclysmCharacterBase* Driven);
+
+	/**
+	 * Its ordinary attack at `Target`, when its attack interval has passed: the end of `Think`, and what a held minion
+	 * does on its way back. It neither turns nor stops the creature.
+	 */
+	ECataclysmBrainAction OrderTheOrdinaryAttack(ACataclysmCharacterBase* Driven, AActor* Target);
 
 	/** Writes one leash line, `Lead` first, with every field the two lines carry. */
 	void ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander, float DistanceCm,

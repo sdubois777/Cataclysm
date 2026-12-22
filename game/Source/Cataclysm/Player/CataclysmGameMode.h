@@ -547,6 +547,26 @@ public:
 	/** The same with the mode in hand; see `GearRarityTierFor`. */
 	static int32 GearRollsFor(const ACataclysmGameMode* Mode);
 
+	/**
+	 * The attack damage an Imp a creature calls during play is given, before its rung's scale: what `SetAttackDamage`
+	 * is handed. Issue #3040: the Gatekeeper's Call the Damned spawned its Imps with none, so they hit for nothing.
+	 *
+	 * THE SANDBOX'S FIXED FIGURE HERE, `ImpAttackDamage`, the one the sandbox's own Imps are given, because the sandbox
+	 * has no floors (ruled 2026-10-30). `ACataclysmDungeonGameMode` overrides it with what its floor builds an Imp of
+	 * that rung with, as `ApplyDesignedStats` does. Virtual for `DropsAreChaotic`'s reason: a test world has no
+	 * authority game mode, so the caller finds the mode itself and asks it. A TAKEN Gatekeeper's Imps are given the thrall
+	 * rule's figure instead (`UCataclysmEnemyStrength::ThrallFiguresFor`); the Gatekeeper decides that, not the mode.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpAttackDamage; }
+
+	/**
+	 * The health an Imp a creature calls during play is given, before its rung's scale: what `SetHealth` is handed.
+	 * Issue #3040; the owner, 2026-12-02: "Scale their health too." The same shape as `CalledImpAttackDamage`: the
+	 * sandbox's fixed `ImpHealth` here, the one the sandbox's own Imps are given, and on a dungeon floor what the floor
+	 * builds an Imp of that rung with. A TAKEN Gatekeeper's Imps are given the thrall rule's figure instead.
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpHealth; }
+
 	// ----------------------------------------------------------------------
 	// WHICH ENCOUNTER THE SANDBOX IS. Issue #525.
 	//

@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -128,3 +130,5 @@ bool FCataclysmGroundOnlySkillsStayDirectTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

@@ -413,6 +413,19 @@ CATACLYSM_TEST(FCataclysmSkillGadgetBasicClickTest,
 	TestNull(TEXT("a press on the floor places no basic gadget"),
 		Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::BasicAttack));
 
+	// AND ONE THAT WOULD ATTACK TOWARD THE CURSOR, WERE THE SLOT NOT CONVERTED, NEITHER SWINGS NOR PLACES. Issue #2949.
+	// The cursor 20 m away, well past the margin round the enemy, with the stand-still key held.
+	const float BeforeTheGround = Rig.Controller->LastSwingSecondsForTest();
+	Rig.Controller->PointCursorForTest(nullptr, FVector(0.0f, 20.0f * M, 0.0f));
+	Rig.Controller->HoldStandStillForTest(true);
+	Rig.Controller->PressOnTheWorldForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("converted, a press on open ground with the stand-still key held starts no swing"),
+		Rig.Controller->LastSwingSecondsForTest(), BeforeTheGround, 0.0001f);
+	TestNull(TEXT("and places no basic gadget"), Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::BasicAttack));
+	Rig.Controller->HoldStandStillForTest(false);
+	Rig.Controller->ForgetCursorForTest();
+
 	const float SwungAt = Rig.Controller->LastSwingSecondsForTest();
 	const float EnemyBefore = BasicGadgetHealthOf(Enemy);
 	const FVector Feet = Rig.Player->GetActorLocation();

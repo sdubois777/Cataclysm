@@ -4,6 +4,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -76,13 +77,13 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 	{
 		return false;
 	}
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(NexusMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(NexusMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
-			   TEXT("Void Nexus art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
-					"but the main checkout, which alone has the ParagonMinions pack."),
-			   NexusMeshPath);
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(NexusMeshPath), LogCataclysm, Warning,
+				TEXT("Void Nexus art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
+					 "but the main checkout, which alone has the ParagonMinions pack."),
+				NexusMeshPath);
 		return false;
 	}
 	MeshComponent->SetSkeletalMesh(Body);

@@ -112,11 +112,11 @@ python tools/unreal_build.py tests --processes 1   # the whole suite in one edit
 ```
 
 **The whole suite runs in 4 editors at once; a narrower `--prefix` runs in one.** `prove_cpp_guard` is unchanged: its
-tests run in one editor too. On 2026-12-21 the 8,108 tests took 357 s and 385 s in four editors, with the processor 52%
-and 60% busy, and about 23 minutes in one; other sessions were working during all three. Fewer editors start when less
-than 30,800 MB of memory is free, and the run says so. `--processes 1` runs the whole suite in one editor, and
-`--processes N` sets the count for any prefix; more than 4 has not been measured. A whole run that passed, on commit
-`4851beb2e`, ended:
+tests run in one editor too. On 2026-12-21 whole runs took 357 s and 385 s in four editors, with the processor 52% and
+60% busy, and about 23 minutes in one; other sessions were working during all three. The run of 357 s failed, because it
+ran 8 of the 8,108 tests twice. Fewer editors start when less than 30,800 MB of memory is free, and the run says so.
+`--processes 1` runs the whole suite in one editor, and `--processes N` sets the count for any prefix; more than 4 has
+not been measured. A whole run that passed, on commit `4851beb2e`, ended:
 
 ```
 Process 1 of 4: 1881 tests performed, 1881 succeeded, 0 failed. 356 s, at most 4,973 MB.
@@ -131,9 +131,9 @@ Declared: 8108 tests in the tree at 4851beb2e; 8108 performed, gap 0; every decl
 
 **A last line that starts with `FAILED:` says why a run failed, and the exit code is 1.** The run fails when an editor
 crashes or never starts, and when a test that the source declares or the engine lists did not run exactly once, though
-every test passed. **When a test fails, run it alone before you look for its fault**
-(`--prefix <its full name>`): the engine charges an error it logs to whichever test is running, so a file two editors
-write can fail a test that has nothing to do with it.
+every test passed. That holds in one editor too, and for the tests a narrower `--prefix` names. **When a test fails, run
+it alone before you look for its fault** (`--prefix <its full name>`): the engine charges an error it logs to whichever
+test is running, so a file two editors write can fail a test that has nothing to do with it.
 
 `tools/unreal_parallel.py` divides the tests by the times in `tools/unreal_test_times.json`. Each editor has its own
 log and its own `game/Saved_Tests<n>` folder, which a clean run deletes and a failed one keeps. The logs are joined into

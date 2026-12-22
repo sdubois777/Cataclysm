@@ -31,6 +31,10 @@ the mesh `Meshes/Prime_Helix` and the clips `Idle`, `Death` and `Hitreact_Fwd`, 
 `Animations`. Its material folder holds three materials, which the game tints through their own parameters. Its size, 480 cm
 tall and 648 cm wide, was worked out from the bounds stored in the mesh file and has not been measured in the editor.
 
+**Start the editor again after adding a creature's pack.** Since 2026-12-21 a body that is not on the disk is searched for
+once and not again until the editor or the game is closed (`CataclysmArtLookup`), so an editor that created the creature
+before its pack was there goes on showing the placeholder cylinder.
+
 One more free Paragon pack, `ParagonGreystone/`, plays War's Cataclysm boss, the Warlord (`docs/Proposal_War_Cataclysm_Boss.md`,
 the owner's pick of 2026-12-09): the White Tiger body `Skins/WhiteTiger/Meshes/Greystone_WhiteTiger`, its helm
 `SM_Greystone_TigerHelm`, the clips in `Greystone/Animations`, and the Deflect effect `P_Greystone_Deflect_Looping`.

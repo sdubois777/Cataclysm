@@ -23,7 +23,7 @@
       "asset": "DT_CityUpgrades",
       "csv": "CityUpgrades.csv",
       "rows": 24,
-      "csv_sha256": "931a59c907313246d17f3894c33ba848d46446af94c409ca196a414f2fcb7a3c"
+      "csv_sha256": "9ce0851455a702d8442e9615ce9352999ff75d58f3a44498f45e51d400f672e9"
     },
     {
       "asset": "DT_ClassStats",
@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 995,
-      "csv_sha256": "6c9a8d07343efda0dae43fabb34bf81292109f87a6373c142c4bd274871f9952"
+      "rows": 1016,
+      "csv_sha256": "1acc46e73ee2e35250df9a24bf3359c058f0ad9530142f7c0d91731a1e55d0fc"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -94,8 +94,8 @@
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 596,
-      "csv_sha256": "2e2c367892e674133805dd9c4401f1efd62fa281b1ebcf179ce8726696bbcb41"
+      "rows": 610,
+      "csv_sha256": "28437fee9daca50d9830d3ba20940086f5743070bc7f39b5267a72755cfd9fa7"
     },
     {
       "asset": "DT_EnemyArchetypes",
@@ -113,7 +113,7 @@
       "asset": "DT_EnemyModifiers",
       "csv": "EnemyModifiers.csv",
       "rows": 80,
-      "csv_sha256": "566ec9de4b1e0eb29c0f867c05c35e854666e85c81048e2308bf3a084665d520"
+      "csv_sha256": "deac4f3d3529edc94fc7ff53b438f6f8ef3c398fb81425d6d2288b1b7048d870"
     },
     {
       "asset": "DT_EnemyRarities",

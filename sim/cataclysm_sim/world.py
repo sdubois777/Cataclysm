@@ -91,7 +91,9 @@ class City:
     # VOID STACKS, since 2026-10-18: each ordinary Void dungeon whose timer runs
     # out on this city adds 1 to 3 (`Simulation._void_stacks_for`), and at
     # `TuningConfig.void_stacks_to_erase` the city is erased. A city that falls
-    # with fewer can be retaken, and retaking it clears them. Until that day a
+    # with fewer can be retaken, and retaking it clears them. While it stands,
+    # clearing one of the Void's dungeons on it takes some off, since 2026-12-21
+    # (`Simulation._void_stacks_a_clear_removes`). Until 2026-10-18 a
     # city was "doomed" the moment any Void dungeon landed on it, and erased by
     # whatever then felled it.
     void_stacks: int = 0

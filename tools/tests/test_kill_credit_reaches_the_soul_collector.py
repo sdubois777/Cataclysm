@@ -50,7 +50,9 @@ def test_a_followers_kill_is_credited_only_for_a_death_this_character_did_not_ma
     body = bodies(HANDLER)["ACataclysmPlayerCharacter::OnSomethingDied"]
     guarded = re.search(
         r"if \( ?Notice\.Killer != this && Notice\.Victim ?\) "
-        r"\{ UCataclysmFervour::CreditAFollowersKill\( ?Acting, this, Notice ?\); \}", body)
+        # SINCE COLD BLOOD'S SKILL ENCHANTMENT (DTH-SW-P-4, 2026-12-21) whether it was credited is kept, for the payment
+        # on a death near the character that the same block makes later.
+        r"\{ bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill\( ?Acting, this, Notice ?\); \}", body)
     assert guarded, "a follower's kill must be credited only for a death this character did not make"
     assert body.count("UCataclysmFervour::CreditAFollowersKill(") == 1
 

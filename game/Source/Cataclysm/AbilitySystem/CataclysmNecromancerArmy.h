@@ -61,8 +61,9 @@ public:
 
 	/**
 	 * The share of its type row's health and blow it was raised with: a husk raised at a share of a husk's figures
-	 * (`RaiseHusk`), so a change reaches it at that share. One for every other minion. A save does not keep them, so a
-	 * loaded risen husk takes a later change whole; it lasts seconds.
+	 * (`RaiseHusk`), or what a summon skill raises at a share (`UCataclysmSummonSkill::SummonHealthAndDamageStat`), so a
+	 * change reaches it at that share. One for every other minion. A save keeps both since 2026-12-21: a permanent
+	 * minion raised at a share outlives a load, where a risen husk lasts seconds.
 	 */
 	float HealthShare = 1.0f;
 	float DamageShare = 1.0f;
@@ -361,6 +362,14 @@ public:
 	 * @return what rose, or null
 	 */
 	static ACataclysmMinion* EnemyDied(AActor* Dying);
+
+	/**
+	 * Set what has just risen to a share of its type row's maximum health and of its own blow, full of health, and keep
+	 * the two shares on its army mark, so a later change to its row's figures reaches it at the share it was raised with.
+	 * `RaiseHusk` and `UCataclysmSummonSkill::RecordTheSkillOn` call it, once, as the body rises. A health share of nought
+	 * or less, and a blow share below nought, leave that figure alone.
+	 */
+	static void RaiseAtAShareOfItsRow(ACataclysmMinion* Risen, float HealthShare, float DamageShare);
 
 	/**
 	 * Raise Shallow Graves' husk for `Commander` at `Where`, if its pool can hold the husk's reserve. Its health and blow

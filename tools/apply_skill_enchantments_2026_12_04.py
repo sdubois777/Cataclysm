@@ -149,6 +149,19 @@ def _rows_where(sheet, column: int, key: object) -> list[int]:
     return [row for row in range(2, sheet.max_row + 1) if sheet.cell(row, column).value == key]
 
 
+def effect_rows_of(sheet, headers: dict[str, int], key: str, effects) -> list[int]:
+    """The effect rows of the enchantment `key` that a script writing `effects` wrote: every one, less a row that only
+    changes the skill's tags when none of `effects` does.
+
+    A later script may add such a row to an enchantment already on the sheet, as the one for issue #3265 does to four
+    (2026-12-21). The script that wrote the enchantment still asks whether its own rows stand, and that one is not its.
+    """
+    columns = [headers[name] for name in ("Adds Tags", "Removes Tags") if name in headers]
+    writes_one = any(dict(effect).get(name) for effect in effects for name in ("Adds Tags", "Removes Tags"))
+    return [row for row in _rows_where(sheet, headers["Enchantment"], key)
+            if writes_one or all(sheet.cell(row, column).value in (None, "") for column in columns)]
+
+
 def _row_after_the_last(sheet, column: int, reserved: set[int], empty_columns: tuple[int, ...]) -> int:
     """The first row after the last one holding something in `column`, not already taken by this run.
 
@@ -199,7 +212,7 @@ def _effects(book, plan: _Plan) -> None:
     key = headers["Enchantment"]
     taken: set[int] = set()
     for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, key, each.key)
+        found = effect_rows_of(sheet, headers, each.key, (each.effect,))
         if len(found) > 1:
             raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}, not 1. Nothing was written")
         if found:

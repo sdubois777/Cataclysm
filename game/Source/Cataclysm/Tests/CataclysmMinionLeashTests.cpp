@@ -16,6 +16,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
@@ -906,6 +907,317 @@ bool FCataclysmMinionLeashBelowTheMarginTest::RunTest(const FString&)
 			 Leashed.Brain->CurrentTarget.Get() == Enemy);
 	TestEqual(FString::Printf(TEXT("**and walks at 1.25 times the walk, %.1f cm/s**"), Walk * 1.25f),
 			  Leashed.MinionSpeed(), Walk * 1.25f, 0.01f);
+	return true;
+}
+
+/**
+ * A minion that cannot get back attacks what is beside it. Issue #3024.
+ *
+ * THE OWNER, 2026-12-02, verbatim: "My skelly mages seem to be dumb and get stuck staring at walls for entire floors.
+ * Something with their pathing isn't working right." In the owner's logs of 2026-12-18 to 2026-12-21 a minion on its way
+ * back to its player stood for four seconds or more 68 times, and an enemy struck it in 67 of them. A returning minion
+ * notices nobody, so one shut in by enemies neither walked nor fought.
+ *
+ * THESE TESTS DO NOT SHOW A MINION BLOCKED BY BODIES: no automation test here ticks a walk. A minion that is not moved
+ * between two thinking passes is what a blocked one looks like to its brain.
+ */
+namespace CataclysmMinionLeashTest
+{
+	/** Longer than the second a returning minion must stand before it attacks, and shorter than two of them. */
+	constexpr double PastTheHeldSecond = 1.1;
+
+	/** Breaks the minion off its player: one thinking pass past 20 m. Whether it is then walking back. */
+	bool BreakOff(FAutomationTestBase& Test, const ACataclysmEnemyController* Brain, ECataclysmBrainAction Action)
+	{
+		return Test.TestEqual(*FString::Printf(TEXT("set-up: past 20 m, it walks back (%s)"), *ActionName(Action)),
+							  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning))
+			&& Test.TestTrue(TEXT("set-up: and its brain says so"), Brain->IsReturningToCommander());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldAttacksTest,
+	"Cataclysm.MinionHeldBack.AMinionThatCannotMoveOnItsWayBackAttacksTheMonsterBesideItUntilItCan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An Imp 25 m from its player, a monster 1.5 m from it, inside its 2 m reach. Half a second without moving: it attacks
+ * nobody. A second: it attacks the monster, and is still walking back. Moved a metre and a half: it attacks nobody again,
+ * though its attack interval has passed.
+ */
+bool FCataclysmMinionHeldAttacksTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FLeashed Leashed = SpawnLeashed(*this, World, 25.0f);
+	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 1.5f) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a monster 1.5 m from the minion"), Enemy)
+		|| !TestTrue(TEXT("set-up: within its reach"), ACataclysmEnemyController::IsInReach(Leashed.Minion, Enemy))
+		|| !BreakOff(*this, Leashed.Brain, Leashed.Brain->Think()))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += 0.5;
+	Leashed.Brain->Think();
+	TestEqual(TEXT("half a second without moving, it has attacked nobody"), Leashed.Brain->AttacksOrdered, 0);
+
+	World->TimeSeconds += PastTheHeldSecond - 0.5;
+	const ECataclysmBrainAction Held = Leashed.Brain->Think();
+	TestEqual(TEXT("**after a second without moving, it attacks the monster beside it**"),
+			  Leashed.Brain->AttacksOrdered, 1);
+	TestEqual(FString::Printf(TEXT("and that is what it is doing (%s)"), *ActionName(Held)), static_cast<int32>(Held),
+			  static_cast<int32>(ECataclysmBrainAction::Attacking));
+	TestTrue(TEXT("**and it is still on its way back**"), Leashed.Brain->IsReturningToCommander());
+	TestNull(TEXT("having chosen nobody to go after"), Leashed.Brain->CurrentTarget.Get());
+
+	World->TimeSeconds += PastTheHeldSecond;
+	Leashed.Brain->Think();
+	TestEqual(TEXT("still held, it attacks again when its attack interval has passed"), Leashed.Brain->AttacksOrdered, 2);
+
+	World->TimeSeconds += PastTheHeldSecond;
+	Leashed.MoveMinionTo(23.5f);
+	Enemy->SetActorLocation(Leashed.Minion->GetActorLocation() + FVector(0.0f, 1.5f * M, 0.0f));
+	const ECataclysmBrainAction Free = Leashed.Brain->Think();
+	TestEqual(TEXT("**once it has moved a metre it attacks nobody, the monster still beside it**"),
+			  Leashed.Brain->AttacksOrdered, 2);
+	TestEqual(FString::Printf(TEXT("and only walks back (%s)"), *ActionName(Free)), static_cast<int32>(Free),
+			  static_cast<int32>(ECataclysmBrainAction::Returning));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldMovingTest,
+	"Cataclysm.MinionHeldBack.AMinionGettingBackAttacksNobodyOnTheWay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL. The leash is unchanged for a minion that can walk: an Imp moved 1.5 m closer every half second for three
+ * seconds, a monster always 1.5 m from it, attacks nobody.
+ */
+bool FCataclysmMinionHeldMovingTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FLeashed Leashed = SpawnLeashed(*this, World, 25.0f);
+	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 1.5f) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a monster 1.5 m from the minion"), Enemy)
+		|| !BreakOff(*this, Leashed.Brain, Leashed.Brain->Think()))
+	{
+		return false;
+	}
+
+	for (int32 Step = 1; Step <= 6; ++Step)
+	{
+		World->TimeSeconds += 0.5;
+		Leashed.MoveMinionTo(25.0f - 1.5f * Step);
+		Enemy->SetActorLocation(Leashed.Minion->GetActorLocation() + FVector(0.0f, 1.5f * M, 0.0f));
+		Leashed.Brain->Think();
+	}
+	TestTrue(TEXT("set-up: 16 m off, it is still on its way back"), Leashed.Brain->IsReturningToCommander());
+	TestEqual(TEXT("**three seconds of walking past monsters, and it attacked none**"), Leashed.Brain->AttacksOrdered, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldAloneTest,
+	"Cataclysm.MinionHeldBack.AMinionHeldWithNobodyInReachOnlyWalksBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** CONTROL. An Imp that does not move for five seconds, the nearest monster 4 m off and out of its 2 m reach. */
+bool FCataclysmMinionHeldAloneTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FLeashed Leashed = SpawnLeashed(*this, World, 25.0f);
+	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 4.0f) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a monster 4 m from the minion"), Enemy)
+		|| !BreakOff(*this, Leashed.Brain, Leashed.Brain->Think()))
+	{
+		return false;
+	}
+
+	ECataclysmBrainAction Action = ECataclysmBrainAction::Idle;
+	for (int32 Pass = 0; Pass < 5; ++Pass)
+	{
+		World->TimeSeconds += 1.0;
+		Action = Leashed.Brain->Think();
+	}
+	TestEqual(TEXT("**with nobody in its reach it attacks nobody**"), Leashed.Brain->AttacksOrdered, 0);
+	TestEqual(FString::Printf(TEXT("and walks back (%s)"), *ActionName(Action)), static_cast<int32>(Action),
+			  static_cast<int32>(ECataclysmBrainAction::Returning));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldMageTest,
+	"Cataclysm.MinionHeldBack.ASkeletalMageThatCannotMoveOnItsWayBackCastsAtAnEnemySixMetresAway",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The owner's own case: Bone Choir's Skeletal Mage, 25 m off, an enemy 6 m from it and within its 9 m reach. */
+bool FCataclysmMinionHeldMageTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FLeashed Mage = SpawnLeashed(*this, World, 25.0f, TEXT("SkeletalMage"));
+	ACataclysmEnemyCharacter* Enemy = Mage.IsComplete() ? SpawnEnemyBeside(World, Mage.Minion, 6.0f) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an enemy 6 m from the mage"), Enemy)
+		|| !BreakOff(*this, Mage.Brain, Mage.Brain->Think()))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += PastTheHeldSecond;
+	Mage.Brain->Think();
+	TestEqual(TEXT("**after a second without moving, the mage casts at the enemy**"), Mage.Brain->AttacksOrdered, 1);
+	TestTrue(TEXT("and is still on its way back"), Mage.Brain->IsReturningToCommander());
+	return true;
+}
+
+namespace CataclysmMinionLeashTest
+{
+	/** A commander at the origin, a Succubus it has taken 25 m off, walking back to it, and a monster 6 m from her. */
+	struct FHeldThrall
+	{
+		ACataclysmEnemyCharacter* Commander = nullptr;
+		ACataclysmSuccubusCharacter* Thrall = nullptr;
+		ACataclysmEnemyCharacter* Enemy = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
+	};
+
+	/** Spawns them. False, having said which, when a part of it failed. */
+	bool SpawnHeldThrall(FAutomationTestBase& Test, UWorld* World, FHeldThrall& Out)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Out.Commander = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		// FACING THE MONSTER, +Y of it: nothing here ticks a turn, and Soulfire is not begun until it faces its target.
+		Out.Thrall = World->SpawnActor<ACataclysmSuccubusCharacter>(ACataclysmSuccubusCharacter::StaticClass(),
+			FVector(25.0f * M, 0.0f, 0.0f), FRotator(0.0f, 90.0f, 0.0f), Params);
+		if (!Test.TestNotNull(TEXT("set-up: a commander"), Out.Commander)
+			|| !Test.TestNotNull(TEXT("set-up: a Succubus"), Out.Thrall))
+		{
+			return false;
+		}
+		Out.Commander->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Out.Thrall->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Out.Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(ACataclysmEnemyCharacter::StaticClass(),
+			FVector(25.0f * M, 6.0f * M, 0.0f), FRotator::ZeroRotator, Params);
+		Out.Brain = Cast<ACataclysmEnemyController>(Out.Thrall->GetController());
+		if (!Test.TestNotNull(TEXT("set-up: a monster 6 m from it"), Out.Enemy)
+			|| !Test.TestNotNull(TEXT("set-up: its brain"), Out.Brain))
+		{
+			return false;
+		}
+		Out.Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Out.Enemy->SetHealth(100000.0f);
+		return Test.TestTrue(TEXT("set-up: the commander takes it"),
+							 UCataclysmCommand::Subjugate(Out.Commander, Out.Thrall))
+			&& BreakOff(Test, Out.Brain, Out.Brain->Think());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldThrallTest,
+	"Cataclysm.MinionHeldBack.ATakenSuccubusThatCannotMoveOnItsWayBackFiresTheBoltItBegan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A thrall whose basic attack is a wind-up. A Succubus taken by a commander, 25 m from it, a monster 6 m from it: after a
+ * second without moving it begins Soulfire, its basic attack and not its Wither, goes on winding up on the next pass
+ * rather than being walked out of it, and fires.
+ */
+bool FCataclysmMinionHeldThrallTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FHeldThrall Held;
+	if (!SpawnHeldThrall(*this, World, Held))
+	{
+		return false;
+	}
+	const ACataclysmSuccubusCharacter* Thrall = Held.Thrall;
+	ACataclysmEnemyController* Brain = Held.Brain;
+
+	World->TimeSeconds += PastTheHeldSecond;
+	ECataclysmBrainAction Action = Brain->Think();
+	if (!TestEqual(FString::Printf(TEXT("**after a second without moving, it begins an attack** (%s)"), *ActionName(Action)),
+				   static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::WindingUp)))
+	{
+		return false;
+	}
+	const TArray<FCataclysmEnemyAbility> Abilities = Thrall->EnemyAbilities();
+	TestTrue(TEXT("and it is its basic attack"),
+			 Abilities.IsValidIndex(Brain->WindingUpAbility) && Abilities[Brain->WindingUpAbility].bIsBasicAttack);
+
+	World->TimeSeconds += 0.25;
+	Action = Brain->Think();
+	TestEqual(FString::Printf(TEXT("**on the next pass it is still winding up, not walked out of it** (%s)"),
+							  *ActionName(Action)),
+			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::WindingUp));
+	TestEqual(TEXT("and has fired nothing yet"), Brain->AbilitiesUsed, 0);
+
+	World->TimeSeconds += 0.3;
+	Brain->Think();
+	TestEqual(TEXT("**and when the wind-up is over it fires**"), Brain->AbilitiesUsed, 1);
+	TestTrue(TEXT("still on its way back"), Brain->IsReturningToCommander());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldThrallQuarryTest,
+	"Cataclysm.MinionHeldBack.ATakenSuccubusHeldBesideItsCommandersQuarryCastsAgainSoonerAndDoesNotSwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The same Succubus, the monster marked as its commander's Quarry, which makes it attack that monster 1.3 times as often.
+ * It fires, and once that shorter interval has passed and its ordinary one has not, it begins its next Soulfire. Written
+ * first, before the change it asks for: its abilities waited for the ordinary interval and its plain attack for the
+ * shorter one, so it struck a blow at a monster 6 m away in place of the bolt.
+ */
+bool FCataclysmMinionHeldThrallQuarryTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FHeldThrall Held;
+	if (!SpawnHeldThrall(*this, World, Held)
+		|| !TestTrue(TEXT("set-up: the commander's Quarry mark lands on the monster"),
+					 UCataclysmSkillEffects::ApplyNamedEffect(Held.Commander, Held.Enemy, UCataclysmCommand::QuarryTag(),
+															  /*DurationSeconds=*/60.0f, /*Magnitude=*/0.0f, NAME_None)))
+	{
+		return false;
+	}
+	const float Ordinary = Held.Thrall->SecondsBetweenAttacks();
+	const float Hurried = Ordinary * UCataclysmCommand::AttackIntervalScaleFor(Held.Thrall, Held.Enemy);
+	if (!TestTrue(FString::Printf(TEXT("set-up: it attacks the marked monster every %.2f s and any other every %.2f s"),
+								  Hurried, Ordinary),
+				  Hurried > 0.0f && Hurried < 0.9f * Ordinary))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += PastTheHeldSecond;
+	Held.Brain->Think();
+	World->TimeSeconds += ACataclysmSuccubusCharacter::SoulfireWindUpSeconds + 0.05f;
+	Held.Brain->Think();
+	if (!TestEqual(TEXT("set-up: it has fired once"), Held.Brain->AbilitiesUsed, 1))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += 0.5f * (Hurried + Ordinary);
+	const ECataclysmBrainAction Action = Held.Brain->Think();
+	TestEqual(FString::Printf(TEXT("**half way between the two intervals it begins its next bolt** (%s)"),
+							  *ActionName(Action)),
+			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::WindingUp));
+	TestEqual(TEXT("**and has struck no plain blow**"), Held.Brain->AttacksOrdered, 0);
 	return true;
 }
 

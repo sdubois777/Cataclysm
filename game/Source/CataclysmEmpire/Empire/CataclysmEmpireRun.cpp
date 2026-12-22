@@ -2044,6 +2044,8 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		? Dungeon->SubType : ECataclysmDungeonSubType::None;
 	// AND WHETHER SCOUT PARTIES DISCOVERED IT (issue #2741 slice 9, V16).
 	const bool bBonus = Dungeon != nullptr && Dungeon->bBonus;
+	// AND HOW MANY VOID STACKS ITS CLEAR TAKES OFF ITS CITY, none for a dungeon the Void did not send (2026-12-21).
+	const int32 VoidStacksCleared = Dungeon != nullptr ? Dungeon->VoidStacksItsClearRemoves() : 0;
 	LastBonusDungeonAdded = INDEX_NONE;
 
 	// A CATACLYSM BOSS'S CLEAR STOPS THE CATACLYSMS OF ITS ARENAS AND EARNS ITS SHARE OF THE POINTS, both read before
@@ -2222,6 +2224,17 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 				City->Defence = FMath::Min(Max, Map->DefenceOf(*City) + Max * Restored);
 			}
 		}
+	}
+
+	// AND CLEARING ONE OF THE VOID'S DUNGEONS TAKES ITS STACKS OFF THE CITY, since 2026-12-21, the owner's decision: 1
+	// for an ordinary Void dungeon, 3 for a Hollow, never below none, and only while the city stands. A dungeon that
+	// leaves through `RemoveDungeon` was not cleared and takes none off, as it pays nothing.
+	//
+	// BEFORE THE DAYS THE WALK OWED ARE RUN, as everything here is, so a Void dungeon that hits the same city in those
+	// days adds its stacks to the lowered count. `Simulation._finish_current` does it before `_settle_owed` too.
+	if (Map != nullptr && VoidStacksCleared > 0)
+	{
+		Map->RemoveVoidStacks(CityId, VoidStacksCleared);
 	}
 
 	// AND THE WARLORD: "When you clear a dungeon, 15% chance to instantly remove another dungeon in the same city."

@@ -3,12 +3,12 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const UDataTable* UCataclysmEnemyRarity::LoadEnemyRarityTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_EnemyRarities.DT_EnemyRarities"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EnemyRarities.DT_EnemyRarities"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:

@@ -800,6 +800,19 @@ bool UCataclysmEmpireMap::AddVoidStacks(int32 CityId, int32 Stacks)
 	return Fall(CityId);
 }
 
+int32 UCataclysmEmpireMap::RemoveVoidStacks(int32 CityId, int32 Stacks)
+{
+	FCataclysmCity* City = FindMutable(CityId);
+	if (City == nullptr || City->bFallen)
+	{
+		return 0;
+	}
+
+	const int32 Removed = FMath::Clamp(Stacks, 0, City->VoidStacks);
+	City->VoidStacks -= Removed;
+	return Removed;
+}
+
 bool UCataclysmEmpireMap::LeaveEdict(int32 CityId, FName Edict, int32 Today)
 {
 	FCataclysmCity* City = FindMutable(CityId);
