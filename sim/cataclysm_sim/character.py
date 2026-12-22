@@ -387,8 +387,8 @@ class ClassDefinition:
         return self.scaling(stat).at(level)
 
 
-#: The stat line with nothing overridden. Useful on its own for the 21 classes
-#: that have no design yet.
+#: The stat line with nothing overridden. Useful on its own for a class that has
+#: no stat line of its own in `classes.py`.
 GENERIC = ClassDefinition(name="Generic")
 
 

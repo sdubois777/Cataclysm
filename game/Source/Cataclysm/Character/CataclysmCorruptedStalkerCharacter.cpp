@@ -104,9 +104,11 @@ namespace
 	 * `WearTheBuild`'s `SkillsFor` finds the weapon's five rows and the type's Aura.
 	 *
 	 * ON THE SHARED `Default` CLASS LINE AND WITH NO PASSIVES, by the coordinating session's reading of the owner's
-	 * answer of 2026-10-25 ("a class or passives only where designed"): `ClassStats.csv` has lines only for the three
-	 * Demonic classes, and only they have trees, so no class line or node is invented for the six. The class each was
-	 * drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
+	 * answer of 2026-10-25 ("a class or passives only where designed"): on 2026-11-17 `ClassStats.csv` had lines only for
+	 * the three Demonic classes, and only they had trees, so no class line or node was invented for the six. The class
+	 * each was drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
+	 * TWO OF THOSE CLASSES HAVE LINES SINCE: the Shadow (2026-11-26, with its tree) and the Singularity (2026-12-21,
+	 * without one). Their entries still stand on `Default`, as the decisions entry of 2026-11-17 has them.
 	 *
 	 * KAEDRIC'S EIGHTEEN PIECES, WITH THE ENTRY'S OWN WEAPON, under the owner's delegation of unstated numbers: the same
 	 * armour, rings and jewellery, so every entry is built from one shape of gear and only the weapon differs. Copied
