@@ -200,6 +200,7 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 
 	for (const bool bByItsOwnDevour : {false, true})
 	{
+		bool bAnswered = false;
 		FNexusFight Fight(*this);
 		FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/false);
 		ACataclysmDungeonGameMode* Mode = Boss ? GiveTheRoomADungeon(*this, Fight) : nullptr;
@@ -222,10 +223,12 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 		Fight.GiveThePlayerHealth();
 		if (bByItsOwnDevour)
 		{
-			Events->OnHit.AddLambda([&Fight, Boss](const FCataclysmHitNotice&)
+			// ONCE, AND SAID BEFORE THE BLOW: the answer is a hit too, and is heard here while the Nexus still lives.
+			Events->OnHit.AddLambda([&Fight, &bAnswered, Boss](const FCataclysmHitNotice&)
 									{
-										if (!UCataclysmSkillEffects::IsDead(Boss))
+										if (!bAnswered)
 										{
+											bAnswered = true;
 											KillTheNexus(Fight.Player, Boss);
 										}
 									});
