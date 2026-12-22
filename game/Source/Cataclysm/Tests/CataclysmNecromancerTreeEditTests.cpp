@@ -38,10 +38,13 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmSkillLevels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -57,9 +60,10 @@
  * The Necromancer's passive tree, edited on 2026-12-21: the changes the owner approved that day with "Yes, all five".
  * `docs/DECISIONS.md` carries the changes and the judgements made while building them.
  *
- * EVERY ROW BY HAND, so each mechanism is measured on its own and none of these waits on the passive effect table; what
- * the real rows say is read by `tools/tests/test_necromancer_tree_edit_scripts.py`. Every case carries a control: the
- * same scene without the row, or the neighbour the sentence leaves out.
+ * EVERY ROW BY HAND, so each mechanism is measured on its own and none of these waits on the passive effect table. The last
+ * test reads the real rows from the table the game loads, and `tools/tests/test_necromancer_tree_edit_scripts.py` reads
+ * them in the file it is made from. Every case carries a control: the same scene without the row, or the neighbour the
+ * sentence leaves out.
  */
 namespace CataclysmNecromancerTreeEditTest
 {
@@ -2959,6 +2963,108 @@ bool FCataclysmTreeEditRemainsWeaponSkillTest::RunTest(const FString&)
 	HitBy(Fallen, Near.Actor, 2000.0f);
 	TestEqual(TEXT("**for 2% of the dead creature's 100,000**"), ToTheBlast, Near.Lost() - ToTheBlast,
 			  ToTheBlast * 0.001f + 0.01f);
+	return true;
+}
+
+// ==========================================================================
+// The real rows
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditRealRowsTest,
+	"Cataclysm.NecromancerTreeEdit.TheTableTheGameLoadsHoldsTheEditsRows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE REAL ROWS, in the table the game loads. Each node and capstone option the edit rewrote holds the rows below and no
+ * other: how many it holds, and of each the stat (or, for Marrow Feast, the action), the kind, the value, the tag it
+ * requires, the condition with its figure and reach, and the scale with its step.
+ */
+bool FCataclysmTreeEditRealRowsTest::RunTest(const FString&)
+{
+	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
+	if (!TestNotNull(TEXT("set-up: the passive effects table"), Effects))
+	{
+		return false;
+	}
+	struct FWanted
+	{
+		const TCHAR* Node;
+		int32 Option;
+		const TCHAR* StatOrAction;
+		const TCHAR* Kind;
+		float Value;
+		const TCHAR* Tags = TEXT("");
+		const TCHAR* Condition = TEXT("");
+		float ConditionValue = 0.0f;
+		float Reach = -1.0f;
+		const TCHAR* Scale = TEXT("");
+		float Step = 0.0f;
+	};
+	const TCHAR* None = TEXT("");
+	const TCHAR* Flat = TEXT("flat");
+	const TCHAR* Five = TEXT("minions_in_reach_at_least");
+	const TCHAR* Near = TEXT("minion_death_in_reach_within_seconds");
+	const FWanted Wanted[] = {
+		{TEXT("Necromancer_basic_spine_000"), 0, TEXT("fervour_on_enemy_death_nearby"), Flat, 1.0f},
+		{TEXT("Necromancer_basic_spine_000"), 0, TEXT("fervour_on_far_enemy_death_to_a_minion"), Flat, 1.0f},
+		{TEXT("Necromancer_keystone_lg_kC"), 0, TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"), Flat, 30.0f},
+		{TEXT("Necromancer_basic_lg_d0"), 0, TEXT("abomination_kill_percent_less"), Flat, 2.0f},
+		{TEXT("Necromancer_basic_lg_d0"), 0, TEXT("minion_health"), TEXT("increased"), 2.0f, TEXT("Minion.Permanent")},
+		{TEXT("Necromancer_basic_lg_d0"), 0, TEXT("minion_health"), TEXT("increased"), 2.0f, TEXT("Minion.Abomination")},
+		{TEXT("Necromancer_keystone_os_kB"), 0, TEXT("minion_on_remains_takes_rarity"), Flat, 1.0f},
+		{TEXT("Necromancer_basic_os_c0"), 0, TEXT("remains_detonation_increased_per_ailment"), Flat, 2.0f},
+		{TEXT("Necromancer_basic_os_c0"), 0, TEXT("weapon_skills_detonate_remains"), Flat, 1.0f},
+		{TEXT("Necromancer_basic_os_c0"), 0, TEXT("remains_detonation_percent_of_maximum_health"), Flat, 0.25f},
+		{TEXT("Necromancer_keystone_gr_kA"), 0, TEXT("minion_takes_hits_above_health_percent"), Flat, 10.0f},
+		{TEXT("Necromancer_keystone_gr_kB"), 0, TEXT("health"), None, 1.0f},
+		{TEXT("Necromancer_keystone_gr_kC"), 0, TEXT("immune_to_crowd_control"), Flat, 1.0f, None, Five, 5.0f, 6.0f},
+		{TEXT("Necromancer_keystone_gr_kC"), 0, TEXT("immune_to_slow"), Flat, 1.0f, None, Five, 5.0f, 6.0f},
+		{TEXT("Necromancer_basic_gr_a0"), 0, TEXT("damage_reduction"), Flat, 1.0f, None, Five, 5.0f, 6.0f},
+		{TEXT("Necromancer_basic_gr_b1"), 0, TEXT("damage_reduction"), Flat, 2.0f, None, Near, 3.0f, 6.0f},
+		{TEXT("Necromancer_basic_gr_c0"), 0, TEXT("crowd_control_resistance"), Flat, 2.0f},
+		{TEXT("Necromancer_basic_gr_c0"), 0, TEXT("crowd_control_resistance"), Flat, 2.0f, None, Five, 5.0f, 6.0f},
+		{TEXT("Necromancer_basic_gr_b2"), 0, TEXT("health_regen"), Flat, 0.01f, None, TEXT("seconds_after_minion_death"), 3.0f,
+		 -1.0f, TEXT("max_health"), 4.0f},
+		{TEXT("Necromancer_capstone_25"), 3, TEXT("minions_strike_what_you_hit_percent"), Flat, 25.0f},
+		{TEXT("Necromancer_capstone_50"), 3, TEXT("area_of_effect"), TEXT("increased"), 2.0f, None, None, 0.0f, -1.0f,
+		 TEXT("minions_held"), 1.0f},
+		{TEXT("Necromancer_capstone_50"), 3, TEXT("skill_starts_from_a_minion_within_metres"), Flat, 15.0f, TEXT("Slot.Heavy")},
+		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_hits_divided_among_minions"), Flat, 1.0f},
+	};
+
+	const auto AsLine = [](const FString& StatOrAction, const FString& Kind, float Value, const FString& RowTags,
+						   const FString& Condition, float ConditionValue, float Reach, const FString& Scale, float Step)
+	{
+		return FString::Printf(TEXT("%s | %s | %g | %s | %s %g within %g | %s %g"), *StatOrAction, *Kind, Value, *RowTags,
+							   *Condition, ConditionValue, Reach, *Scale, Step);
+	};
+	TMap<FString, TArray<FString>> Expected;
+	for (const FWanted& Each : Wanted)
+	{
+		Expected.FindOrAdd(FString::Printf(TEXT("%s option %d"), Each.Node, Each.Option))
+			.Add(AsLine(Each.StatOrAction, Each.Kind, Each.Value, Each.Tags, Each.Condition, Each.ConditionValue, Each.Reach,
+						Each.Scale, Each.Step));
+	}
+	for (TPair<FString, TArray<FString>>& Each : Expected)
+	{
+		FString Node;
+		FString Option;
+		Each.Key.Split(TEXT(" option "), &Node, &Option);
+		TArray<FString> Held;
+		for (const FCataclysmPassiveEffectRow* Effect : UCataclysmPassiveTree::EffectsFor(Effects, FName(*Node)))
+		{
+			if (Effect->Option == FCString::Atoi(*Option))
+			{
+				Held.Add(AsLine(Effect->Stat.IsEmpty() ? Effect->Action : Effect->Stat, Effect->ValueKind,
+								Effect->ValuePerPoint, Effect->RequiredTags, Effect->Condition, Effect->ConditionValue,
+								Effect->ReachMetres, Effect->Scale, Effect->ScaleStep));
+			}
+		}
+		Held.Sort();
+		Each.Value.Sort();
+		TestEqual(*Each.Key, FString::Join(Held, TEXT("\n")), FString::Join(Each.Value, TEXT("\n")));
+	}
+	TestEqual(TEXT("15 nodes and options"), Expected.Num(), 15);
 	return true;
 }
 

@@ -32,7 +32,8 @@
  * The Necromancer's ranks of the dead (the Death trees' slice C6d1, 2026-11-25, as ruled): rows that hold while some
  * of the character's own minions stand within reach, Ringed in Bone's immunity to slows read where every slow check
  * reads it, a minion's landed blow announced to its summoner as `minion_hit`, Grave Cold's damage against an enemy
- * carrying Necrosis, Hasty Dead's walk and Grave Pact's damage taken.
+ * carrying Necrosis, Hasty Dead's walk, and what a summoner's `minion_damage_taken` leaves of a blow on its minions:
+ * Grave Pact's row until the tree edit of 2026-12-21, Called to Heel's since.
  */
 
 namespace CataclysmMinionRanksTest
@@ -496,16 +497,16 @@ bool FCataclysmMinionRanksHastyDeadTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksGravePactTest,
-	"Cataclysm.MinionRanks.GravePactMakesTheSummonersMinionsTakeThirtyPercentLess",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksDamageTakenTest,
+	"Cataclysm.MinionRanks.ASummonersRowMakesItsMinionsTakeThirtyPercentLess",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Grave Pact: `minion_damage_taken` 30 less, read where a blow's damage taken is multiplied. The same enemy strikes
+ * A row of `minion_damage_taken`, 30 less, read where a blow's damage taken is multiplied. The same enemy strikes
  * the same Imp twice through `UCataclysmSkillEffects::ApplyHit`, without and with the row: the second costs 0.7 of
  * the first. The enemy cannot critically strike, and a blow the Imp evades is struck again.
  */
-bool FCataclysmMinionRanksGravePactTest::RunTest(const FString&)
+bool FCataclysmMinionRanksDamageTakenTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionRanksTest;
 
@@ -553,7 +554,7 @@ bool FCataclysmMinionRanksGravePactTest::RunTest(const FString&)
 	Summoner.AbilitySystem->SetStatInputs(MoveTemp(Lines));
 	const float With = LandedLoss();
 
-	AddInfo(FString::Printf(TEXT("GRAVE PACT: the Imp lost %.3f without the row, %.3f with it"), Without, With));
+	AddInfo(FString::Printf(TEXT("MINION DAMAGE TAKEN: the Imp lost %.3f without the row, %.3f with it"), Without, With));
 	if (!TestTrue(TEXT("set-up: the blow hurt the Imp"), Without > 0.0f))
 	{
 		return false;
@@ -586,12 +587,13 @@ bool FCataclysmMinionRanksRealRowsTest::RunTest(const FString&)
 	const FExpected Expected[] = {
 		{TEXT("Necromancer_basic_spine_005"), TEXT("max_health"), TEXT("increased"), 1.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_spine_005"), TEXT("armor"), TEXT("increased"), 1.0f, TEXT("minions_in_reach_at_least"), 3.0f},
-		{TEXT("Necromancer_basic_gr_a0"), TEXT("damage_reduction"), TEXT("increased"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
+		{TEXT("Necromancer_basic_gr_a0"), TEXT("damage_reduction"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
+		{TEXT("Necromancer_keystone_gr_kC"), TEXT("immune_to_crowd_control"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
 		{TEXT("Necromancer_keystone_gr_kC"), TEXT("immune_to_slow"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
 		{TEXT("Necromancer_keystone_spine_002"), TEXT("minion_damage"), TEXT("more"), 15.0f, TEXT("target_carries_necrosis"), 0.0f},
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_attack_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_movement_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_keystone_lg_kC"), TEXT("minion_damage_taken"), TEXT("more"), -30.0f, TEXT(""), 0.0f},
+		{TEXT("Necromancer_keystone_lg_kC"), TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"), TEXT("flat"), 30.0f, TEXT(""), 0.0f},
 		// COLD HANDS AND GRAVE COLD lay Necrosis through the minion's own chance since 2026-12-06 (the owner: "oh, yeah
 		// those should be moved to minion chance"), no longer an `apply_status` row on `minion_hit`.
 		{TEXT("Necromancer_basic_spine_004"), TEXT("minion_necrosis_chance"), TEXT("flat"), 4.0f, TEXT(""), 0.0f},

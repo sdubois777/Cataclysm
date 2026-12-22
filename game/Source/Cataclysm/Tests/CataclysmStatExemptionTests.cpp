@@ -21966,7 +21966,7 @@ namespace CataclysmStatExemptionTest
 					   Threat->ThreatOf(Player, Held).AgainstPlayer, 20.0f, 0.001f);
 	}
 
-	/** `minion_damage_taken`, read by `UCataclysmDamageCalculation`'s step 6a (Grave Pact). */
+	/** `minion_damage_taken`, read by `UCataclysmDamageCalculation`'s step 6a (Called to Heel). */
 	void ProbeMinionDamageTaken(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();

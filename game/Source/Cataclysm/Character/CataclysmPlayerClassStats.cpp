@@ -527,7 +527,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("cripple_and_weaken_duration"),
 		// Increases, read by UCataclysmCommand::AttackIntervalScaleFor.
 		TEXT("minion_attack_speed"),
-		// And the Necromancer's Hasty Dead, Grave Pact and Ringed in Bone, the Death trees' slice C6d1: a commanded
+		// And the Necromancer's Hasty Dead, Called to Heel and Ringed in Bone, the Death trees' slice C6d1: a commanded
 		// follower's walk speed (UCataclysmCommand), what a commanded defender takes of a blow
 		// (UCataclysmDamageCalculation), and whether the character is immune to slows
 		// (UCataclysmSkillTemplate::IsImmuneTo). No attribute and no base.

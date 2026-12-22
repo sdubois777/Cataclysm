@@ -139,8 +139,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossDeathEventTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * P1, as ruled: an Imp killed raises `minion_death` on its summoner once, and the clock starts. Bone Knit's row,
- * `health_regen` 3 under `seconds_after_minion_death` 3, by hand. CONTROL: before the death the row is worth nothing
+ * P1, as ruled: an Imp killed raises `minion_death` on its summoner once, and the clock starts. Bone Knit's condition
+ * by hand, on a row of `health_regen` 3 under `seconds_after_minion_death` 3 (its own gives a share of maximum health). CONTROL: before the death the row is worth nothing
  * and no event was raised; a second write at nought on the dead Imp raises nothing more.
  */
 bool FCataclysmMinionLossDeathEventTest::RunTest(const FString&)
@@ -651,14 +651,15 @@ bool FCataclysmMinionLossRealRowsTest::RunTest(const FString&)
 	};
 	const FExpected Expected[] = {
 		{TEXT("Necromancer_basic_gr_b1"), 0, TEXT("damage_reduction"), 2.0f, TEXT("minion_death_in_reach_within_seconds"), 3.0f},
-		{TEXT("Necromancer_basic_gr_b2"), 0, TEXT("health_regen"), 3.0f, TEXT("seconds_after_minion_death"), 3.0f},
+		// 0.01 for every 4 of maximum health, 0.25% of it, since the tree edit of 2026-12-21; it was 3% increased.
+		{TEXT("Necromancer_basic_gr_b2"), 0, TEXT("health_regen"), 0.01f, TEXT("seconds_after_minion_death"), 3.0f},
 		{TEXT("Necromancer_keystone_gr_kB"), 0, TEXT("health"), 1.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_gr_stem2"), 0, TEXT("minion_attack_speed"), 3.0f, TEXT("hit_took_at_least_percent_of_max_health"), 5.0f},
 		{TEXT("Necromancer_basic_gr_stem1"), 0, TEXT("minion_damage"), 2.0f, TEXT("minion_within_metres_of_you"), 10.0f},
 		// 0.125% a point since the "every point pays" batch (2026-12-20); it was 1% at 8 points only.
 		{TEXT("Necromancer_basic_gr_b0"), 0, TEXT("minion_damage_leeched_to_you_percent"), 0.125f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_capstone_200"), 2, TEXT("minion_cannot_die_above_health_percent"), 50.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_health_percent_of_yours_per_other_minion"), 5.0f, TEXT(""), 0.0f},
+		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_hits_divided_among_minions"), 1.0f, TEXT(""), 0.0f},
 	};
 	for (const FExpected& Want : Expected)
 	{
@@ -679,7 +680,8 @@ bool FCataclysmMinionLossRealRowsTest::RunTest(const FString&)
 			if (bAction)
 			{
 				TestEqual(*(Label + TEXT(": on minion_death")), Effect->ActionEvent, FString(TEXT("minion_death")));
-				TestEqual(*(Label + TEXT(": at most ten times a second")), Effect->TriggerCooldown, 0.1f, 0.001f);
+				// NO WAIT, so ten minions that die together pay ten times. A wait of 0.1 let one of them pay until 2026-12-21.
+				TestEqual(*(Label + TEXT(": with no wait between two")), Effect->TriggerCooldown, 0.0f, 0.001f);
 			}
 		}
 		TestEqual(*FString::Printf(TEXT("%s %s: one row"), Want.Node, Want.StatOrAction), Found, 1);
