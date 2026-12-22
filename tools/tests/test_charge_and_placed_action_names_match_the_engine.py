@@ -1627,8 +1627,10 @@ def test_a_used_up_traps_shot_landing_and_held_back_swing_look_for_its_wearer_by
                      r"SwingReachCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
     assert "WearerInSphere(World, Wearer, CastFrom, Apex, RadiusCm, UsedUpCastBy);" in blast
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
-    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\),\s*"
-                     r"ExplosionRadiusCm \* UCataclysmSecondSelf::AreaMultiplierFor\(this\)\)\)", minion)
+    # The sphere's radius is worked out once above the call since a detonation sizes an explosion too (the Necromancer
+    # tree edit, 2026-12-21), so the call hands `BlastCm`.
+    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\), BlastCm\)\)",
+                     minion)
 
 
 def test_a_minions_and_a_thralls_blow_raise_minion_hit_on_the_commander() -> None:
