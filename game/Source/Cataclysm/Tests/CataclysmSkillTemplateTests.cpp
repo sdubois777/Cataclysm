@@ -356,13 +356,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillWalkedDistanceTest,
  * Issue #41, slice 2.
  *
  * WHAT THIS GUARDS, AND IT IS THE WHOLE REASON THE PER-BLOW VALUE EXISTS.
- * `CommitAndBegin` reads the character's walk since its own last attack into
- * `LastMetresMovedBeforeUse`, and THEN clears the tally by noting the attack.
- * `HitTargets` copies that field onto every blow. Reverse those two lines and
- * the field is always zero -- so the Ravager capstone option Headlong, "your
- * first melee attack after moving 5 metres deals 50% increased damage", would
- * never fire, and nothing would say so. The build succeeds, every other test in
- * this slice passes, and the feature does nothing in play.
+ * `CommitAndBegin` reads the character's walk since its own last melee attack
+ * into `LastMetresMovedBeforeUse`, and THEN clears the tally. Reverse those two
+ * and the field is always zero -- so the Ravager capstone option Headlong, "each
+ * melee attack reaches 1 metre further for every 2 metres you have moved on foot
+ * since your last one", would never lengthen anything, and nothing would say so.
  *
  * IT READS WHAT THE SKILL RECORDED, the way the health-cost test above reads
  * `LastHealthCostPercentOfMaximum` after a real activation, rather than
@@ -385,6 +383,7 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 		AddError(TEXT("Could not grant the strike."));
 		return false;
 	}
+	Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
 
 	// NOTHING RECORDED UNTIL IT IS USED, which is what -1 means. Zero cannot be
 	// the sentinel: a skill used by a character that had not walked a step
@@ -392,10 +391,10 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 	TestTrue(TEXT("an unused skill has recorded no distance"),
 			 Strike->LastMetresMovedBeforeUse < 0.0f);
 
-	// TEN METRES WALKED SINCE ITS OWN LAST ATTACK.
+	// TEN METRES WALKED SINCE ITS OWN LAST MELEE ATTACK.
 	Caster.AbilitySystem->NoteMovedMetres(10.0f);
 	TestEqual(TEXT("the tally holds the walk before the attack"),
-			  Caster.AbilitySystem->MetresMovedSinceOwnAttack(), 10.0f, 0.01f);
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 10.0f, 0.01f);
 
 	TestTrue(TEXT("It activates"), Activate(Caster, Strike));
 
@@ -408,47 +407,22 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 	// makes the NEXT attack the first one after moving. Without this assertion a
 	// version that read the distance and never cleared it would pass.
 	TestEqual(TEXT("and the attack cleared the tally"),
-			  Caster.AbilitySystem->MetresMovedSinceOwnAttack(), 0.0f, 0.01f);
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 0.0f, 0.01f);
 
-	// AND THE RECORDED DISTANCE IS WHAT A CONDITION READS. Headlong asks for
-	// five metres; ten satisfies it and nothing does not. Asked through the same
-	// call the damage path uses, so this is the number a blow would be scaled
-	// by rather than a restatement of the field above.
-	FCataclysmStatModifier Headlong;
-	Headlong.Bucket = ECataclysmStatBucket::Increased;
-	Headlong.Source = ECataclysmModifierSource::PassiveKeystone;
-	Headlong.Value = 50.0f;
-	Headlong.Condition = ECataclysmStatCondition::MetresMovedBeforeAttack;
-	Headlong.ConditionValue = 5.0f;
-
-	FCataclysmStatInputs Inputs;
-	Inputs.Base = 0.0f;
-	Inputs.Modifiers.Add(Headlong);
-
-	TMap<FName, FCataclysmStatInputs> Stats;
-	Stats.Add(FName(TEXT("attack_damage")), Inputs);
-	Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
-
-	const FGameplayTagContainer NoTags;
-
-	TestEqual(TEXT("ten metres recorded is +50% damage"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, Strike->LastMetresMovedBeforeUse),
-			  0.5f, 0.0001f);
-
-	// A DISTANCE OF NOTHING IS A REAL ANSWER AND FAILS THE CONDITION, which is
-	// what a blow would carry if the read moved after the reset.
-	TestEqual(TEXT("a distance of nothing is worth nothing"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, 0.0f),
-			  0.0f, 0.0001f);
-
-	// AND AN UNKNOWN DISTANCE IS REFUSED TOO, so a caller that measured nothing
-	// does not get the bonus by default.
-	TestEqual(TEXT("and an unknown distance is refused"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, -1.0f),
-			  0.0f, 0.0001f);
+	// A SPELL BETWEEN TWO MELEE ATTACKS LEAVES THE TALLY: "since your last one" is
+	// said of melee attacks.
+	UCataclysmStrikeSkill* NotMelee = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Support, TEXT("Radius=4; Angle=360"));
+	if (!TestNotNull(TEXT("a strike that is not a melee attack"), NotMelee))
+	{
+		return false;
+	}
+	Caster.AbilitySystem->EndSkillsInUse();
+	Caster.AbilitySystem->NoteMovedMetres(6.0f);
+	TestTrue(TEXT("the other skill activates"), Activate(Caster, NotMelee));
+	TestEqual(TEXT("it is told the six metres"), NotMelee->LastMetresMovedBeforeUse, 6.0f, 0.01f);
+	TestEqual(TEXT("and leaves them for the next melee attack"),
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 6.0f, 0.01f);
 
 	return true;
 }
@@ -29790,9 +29764,9 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	UCataclysmMovement::SampleStep(Wearer);
 	UCataclysmMovement::SampleStep(Control);
 	World->TimeSeconds = 105.0f;
-	const float WearerMetresBefore = WearerSystem->MetresMovedSinceOwnAttack();
+	const float WearerMetresBefore = WearerSystem->MetresMovedSinceMeleeAttack();
 	const float WearerTotalBefore = WearerSystem->MetresWalkedTotal();
-	const float ControlMetresBefore = ControlSystem->MetresMovedSinceOwnAttack();
+	const float ControlMetresBefore = ControlSystem->MetresMovedSinceMeleeAttack();
 	const float ControlTotalBefore = ControlSystem->MetresWalkedTotal();
 	if (!TestTrue(TEXT("set-up: the sampler has seen both, and neither is moving"),
 				  WearerSystem->HasSampledLocation() && ControlSystem->HasSampledLocation()
@@ -29812,7 +29786,7 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	TestTrue(TEXT("control: a character put 4 metres away by hand is seen as moving by the sampler's next step"),
 			 ControlSystem->IsMoving());
 	TestEqual(TEXT("control: and has 4 metres more since its own attack"),
-			  ControlSystem->MetresMovedSinceOwnAttack() - ControlMetresBefore, 4.0f, 0.01f);
+			  ControlSystem->MetresMovedSinceMeleeAttack() - ControlMetresBefore, 4.0f, 0.01f);
 	TestEqual(TEXT("control: and 4 metres more in total"), ControlSystem->MetresWalkedTotal() - ControlTotalBefore,
 			  4.0f, 0.01f);
 	TestEqual(TEXT("control: and its clock is back at nought"), ControlSystem->SecondsSinceMoved(), 0.0f, 0.01f);
@@ -29837,7 +29811,7 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	UCataclysmMovement::SampleStep(Wearer);
 	TestFalse(TEXT("the sampler's next step does not see the wearer as moving"), WearerSystem->IsMoving());
 	TestEqual(TEXT("and adds no metres since its own attack"),
-			  WearerSystem->MetresMovedSinceOwnAttack() - WearerMetresBefore, 0.0f, 0.001f);
+			  WearerSystem->MetresMovedSinceMeleeAttack() - WearerMetresBefore, 0.0f, 0.001f);
 	TestEqual(TEXT("and no metres in total"), WearerSystem->MetresWalkedTotal() - WearerTotalBefore, 0.0f, 0.001f);
 	TestEqual(TEXT("and its clock is still at nought"), WearerSystem->SecondsSinceMoved(), 0.0f, 0.01f);
 	return true;

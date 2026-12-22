@@ -21,6 +21,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmReadyUltimate.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -187,10 +188,10 @@ namespace CataclysmSetBonusDemonKingTenTest
 
 	/**
 	 * A player holding the made-up rows, at full health, and a creature 3 m off to strike it. With
-	 * `NothingStopsItEvery` above nought, the player also holds Nothing Stops It's two figures: that interval, and 2 s
-	 * of no damage. False, with a failed set-up assertion, when anything could not be built.
+	 * `bNothingStopsIt`, the player also holds Nothing Stops It's two figures, 3 s of no damage the second, and an
+	 * Ultimate that is ready. False, with a failed set-up assertion, when anything could not be built.
 	 */
-	bool Build(FAutomationTestBase& Test, UWorld* World, FDemonKingScene& Out, float NothingStopsItEvery = 0.0f)
+	bool Build(FAutomationTestBase& Test, UWorld* World, FDemonKingScene& Out, bool bNothingStopsIt = false)
 	{
 		FMade Made;
 		if (!Make(Test, Made))
@@ -220,10 +221,14 @@ namespace CataclysmSetBonusDemonKingTenTest
 		AddLine(Lines, Made, UCataclysmAbilitySystemComponent::LethalHitReprieveKillRarityStat, 0.0f);
 		AddLine(Lines, Made, TEXT("crit_chance"), OwnCritChance);
 		AddLine(Lines, Made, TEXT("crit_multiplier"), OwnCritMultiplier);
-		if (NothingStopsItEvery > 0.0f)
+		if (bNothingStopsIt)
 		{
-			AddFlatLine(Lines, UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat, NothingStopsItEvery);
-			AddFlatLine(Lines, UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat, 2.0f);
+			AddFlatLine(Lines, UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat, 1.0f);
+			AddFlatLine(Lines, UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat, 3.0f);
+			if (!Test.TestNotNull(TEXT("set-up: an Ultimate"), CataclysmReadyUltimate::Give(Out.System, Out.Player)))
+			{
+				return false;
+			}
 		}
 		Out.System->SetStatInputs(MoveTemp(Lines));
 		Out.System->SetPoolActions(MoveTemp(Made.Actions));
@@ -662,11 +667,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonKingTenNothingStopsItTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q6 (a) and Q3 (a). The wearer also holds Nothing Stops It, at an interval of 3 s and 2 s of no damage. THE CONTROL
- * IS THE TWO FIGURES IN THE RAGE: Nothing Stops It's interval reads its own 3 and the reprieve's its own 10, so
- * neither adds to the other. The first blow is saved by Nothing Stops It: one health, no sentence, no critical strike.
- * 2.1 s on, its window over and its clock not ready, the second blow is reprieved: one health, a sentence, the
- * critical strike. 3.1 s after that Nothing Stops It is ready again, and the step still makes the death.
+ * Q6 (a) and Q3 (a). The wearer also holds Nothing Stops It, with 3 s of no damage and an Ultimate that is ready. THE
+ * CONTROL IS THE TWO FIGURES IN THE RAGE: Nothing Stops It's flag reads its own 1 and the reprieve's interval its own
+ * 10, so neither adds to the other. The first blow is saved by Nothing Stops It: one health, no sentence, no critical
+ * strike, and the Ultimate is used. 3.1 s on, its window over and the Ultimate on cooldown, the second blow is
+ * reprieved: one health, a sentence, the critical strike. With the cooldown then taken away Nothing Stops It is ready
+ * again, and the step still makes the death.
  */
 bool FCataclysmDemonKingTenNothingStopsItTest::RunTest(const FString&)
 {
@@ -678,25 +684,25 @@ bool FCataclysmDemonKingTenNothingStopsItTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	FDemonKingScene Scene;
-	if (!Build(*this, World, Scene, /*NothingStopsItEvery=*/3.0f))
+	if (!Build(*this, World, Scene, /*bNothingStopsIt=*/true))
 	{
 		return false;
 	}
 	SetHealth(Scene, InTheRage);
-	TestEqual(TEXT("control: in the Rage Nothing Stops It's interval is its own 3"),
-			  Figure(Scene, UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat), 3.0f, 0.001f);
+	TestEqual(TEXT("control: in the Rage Nothing Stops It's flag is its own 1"),
+			  Figure(Scene, UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat), 1.0f, 0.001f);
 	TestEqual(TEXT("control: and the reprieve's is its own 10"),
 			  Figure(Scene, UCataclysmAbilitySystemComponent::LethalHitReprieveEverySecondsStat), 10.0f, 0.001f);
 	const float Chance = Figure(Scene, TEXT("crit_chance"));
 
 	Strike(Scene);
 	TestEqual(TEXT("the first blow leaves one health"), HealthOf(Scene), 1.0f, 0.01f);
-	TestFalse(TEXT("and Nothing Stops It saved it: its clock is spent"), Scene.System->MaySurviveLethalHit());
+	TestTrue(TEXT("and Nothing Stops It saved it: the Ultimate is used"), Scene.System->UseTheUltimateOwed());
 	TestFalse(TEXT("and no sentence runs"), Scene.System->IsUnderDeathSentence());
 	TestEqual(TEXT("and the chance is the wearer's own"), Figure(Scene, TEXT("crit_chance")), Chance, 0.001f);
 
-	World->TimeSeconds += 2.0f + Either;
-	if (!TestFalse(TEXT("set-up: 2.1 s on Nothing Stops It's window has ended"), Scene.System->IsDamageImmune()))
+	World->TimeSeconds += 3.0f + Either;
+	if (!TestFalse(TEXT("set-up: 3.1 s on Nothing Stops It's window has ended"), Scene.System->IsDamageImmune()))
 	{
 		return false;
 	}
@@ -707,7 +713,11 @@ bool FCataclysmDemonKingTenNothingStopsItTest::RunTest(const FString&)
 			  Chance + CritPoints, 0.001f);
 
 	World->TimeSeconds += ReprieveSeconds + Either;
-	TestTrue(TEXT("control: 3.1 s later Nothing Stops It is ready again"), Scene.System->MaySurviveLethalHit());
+	Scene.System->EndRunningBuffs();
+	Scene.System->RemoveActiveEffectsWithGrantedTags(
+		FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Ultimate)));
+	TestTrue(TEXT("control: with its cooldown gone Nothing Stops It is ready again"),
+			 Scene.System->UltimateReadyForALethalHit() == ECataclysmAbilitySlot::Ultimate);
 	TestTrue(TEXT("and the step still makes the death"), Scene.System->CarryOutDueDeathSentence());
 	TestEqual(TEXT("health is nought"), HealthOf(Scene), 0.0f, 0.01f);
 	TestTrue(TEXT("and the wearer is dead"), IsDead(Scene));

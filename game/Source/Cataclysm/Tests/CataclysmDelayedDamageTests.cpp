@@ -19,6 +19,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmReadyUltimate.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -1119,9 +1120,9 @@ bool FCataclysmDelayedDamageTextTest::RunTest(const FString&)
  * The two saves from a lethal blow judge the blow after the delayed share is taken off. Ruled 2026-10-13 by the
  * coordinating session under the owner's delegation: a save is never spent on a blow that would not have killed.
  *
- * THE TWO SAVES. Nothing Stops It, the Ravager's Final Onslaught option, held as its two stats: it cuts a hit that
- * would empty health to leave one point, and spends its twenty seconds and opens two seconds in which no damage is
- * taken. And a worn row that heals as health falls below a share of its maximum, Archon's Aegis, held as one action
+ * THE TWO SAVES. Nothing Stops It, the Ravager's third choice at 200 points, held as its two stats beside an Ultimate
+ * that is ready: it cuts a hit that would empty health to leave one point, uses the Ultimate and opens three seconds in
+ * which no damage is taken. And a worn row that heals as health falls below a share of its maximum, Archon's Aegis, held as one action
  * built by hand as `CataclysmHealthThresholdTests.cpp` builds it: it cuts a blow that would empty health to leave
  * one point, and the fall to that point is what fires the heal and spends the row's cooldown.
  *
@@ -1146,7 +1147,7 @@ namespace CataclysmDelayedDamageSaveTest
 	const TCHAR* const HealTriggerKey = TEXT("A_row:health:health_falls_below");
 
 	/**
-	 * Nothing Stops It, saved once every 20 seconds and then 2 of nothing, as `CataclysmLethalHitTests.cpp` holds
+	 * Nothing Stops It with a ready Ultimate, and then 3 seconds of nothing, as `CataclysmLethalHitTests.cpp` holds
 	 * it: two flat figures from a keystone. And the delayed-damage row at 50% over 4 seconds when asked, as
 	 * `WearTheRow` writes it.
 	 *
@@ -1165,8 +1166,9 @@ namespace CataclysmDelayedDamageSaveTest
 			Line.Base = 0.0f;
 			Line.Modifiers = {Flat};
 		};
-		Add(FSystem::LethalHitSurvivedEverySecondsStat, 20.0f, ECataclysmModifierSource::PassiveKeystone);
-		Add(FSystem::ImmuneAfterLethalHitSecondsStat, 2.0f, ECataclysmModifierSource::PassiveKeystone);
+		CataclysmReadyUltimate::Give(Taker.AbilitySystem, Taker.Actor);
+		Add(FSystem::LethalHitUsesUltimateStat, 1.0f, ECataclysmModifierSource::PassiveKeystone);
+		Add(FSystem::ImmuneAfterLethalHitSecondsStat, 3.0f, ECataclysmModifierSource::PassiveKeystone);
 		if (bWithTheRow)
 		{
 			Add(FDelayed::SharePercentStat, 50.0f, ECataclysmModifierSource::Enchantment);
@@ -1267,13 +1269,12 @@ bool FCataclysmDelayedDamageNothingStopsItNotSpentTest::RunTest(const FString&)
 	Both.SetHealth(Whole * 0.8f);
 
 	// THE FIRST CONTROL: the same blow on a holder of the save alone spends the save, as it always has.
-	const float StruckAt = World->GetTimeSeconds();
 	Strike(Attacker, SaveOnly.Actor, BlowDamage);
 	bool bControls = TestEqual(TEXT("control: with the save alone the blow leaves one point of health"),
 							   SaveOnly.Health(), 1.0f, Tolerance);
-	bControls &= TestEqual(TEXT("control: and the save is spent, its next twenty seconds away"),
-						   SaveOnly.AbilitySystem->LethalHitSurvivalAllowedAt() - StruckAt, 20.0f, Tolerance);
-	bControls &= TestTrue(TEXT("control: and its two seconds of no damage are open"),
+	bControls &= TestTrue(TEXT("control: and the save is spent: the Ultimate is to be used"),
+						  SaveOnly.AbilitySystem->UltimateOwedForALethalHit() == ECataclysmAbilitySlot::Ultimate);
+	bControls &= TestTrue(TEXT("control: and its three seconds of no damage are open"),
 						  SaveOnly.AbilitySystem->IsDamageImmune());
 
 	// THE SECOND CONTROL: the same blow on a wearer of the row alone leaves it alive, owing half of the whole blow.
@@ -1291,9 +1292,9 @@ bool FCataclysmDelayedDamageNothingStopsItNotSpentTest::RunTest(const FString&)
 	// THE HOLDER OF BOTH: the blow less its share would not have killed, so the save is not spent, and the blow is
 	// taken as the wearer of the row alone took it.
 	const float BothAtOnce = Strike(Attacker, Both.Actor, BlowDamage);
-	TestTrue(TEXT("with both, the save is not spent: no lethal hit has been survived"),
-			 Both.AbilitySystem->LethalHitSurvivalAllowedAt() < 0.0f);
-	TestFalse(TEXT("with both, no two seconds of no damage are opened"), Both.AbilitySystem->IsDamageImmune());
+	TestTrue(TEXT("with both, the save is not spent: no Ultimate is to be used"),
+			 Both.AbilitySystem->UltimateOwedForALethalHit() == ECataclysmAbilitySlot::None);
+	TestFalse(TEXT("with both, no three seconds of no damage are opened"), Both.AbilitySystem->IsDamageImmune());
 	TestEqual(TEXT("with both, the blow lands at once as it did on the wearer of the row alone"), BothAtOnce,
 			  RowOnlyAtOnce, Tolerance);
 	TestEqual(TEXT("with both, the health left is what the wearer of the row alone was left"), Both.Health(),
@@ -1458,14 +1459,13 @@ bool FCataclysmDelayedDamageSavedBlowDelaysNothingTest::RunTest(const FString&)
 			return false;
 		}
 
-		const float StruckAt = World->GetTimeSeconds();
 		Strike(Attacker, Both.Actor, BlowDamage);
 		TestEqual(TEXT("with Nothing Stops It and the row, the blow leaves one point of health"), Both.Health(), 1.0f,
 				  Tolerance);
 		TestEqual(TEXT("with Nothing Stops It and the row, nothing of the saved blow is owed"), Both.Owed(), 0.0f, 0.0f);
-		TestEqual(TEXT("with Nothing Stops It and the row, the save is spent, its next twenty seconds away"),
-				  Both.AbilitySystem->LethalHitSurvivalAllowedAt() - StruckAt, 20.0f, Tolerance);
-		TestTrue(TEXT("with Nothing Stops It and the row, the two seconds of no damage are open"),
+		TestTrue(TEXT("with Nothing Stops It and the row, the save is spent: the Ultimate is to be used"),
+				 Both.AbilitySystem->UltimateOwedForALethalHit() == ECataclysmAbilitySlot::Ultimate);
+		TestTrue(TEXT("with Nothing Stops It and the row, the three seconds of no damage are open"),
 				 Both.AbilitySystem->IsDamageImmune());
 	}
 
