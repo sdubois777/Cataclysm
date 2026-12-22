@@ -143,32 +143,32 @@ public:
 	static const TCHAR* NexusMeshPath;
 	static const TCHAR* NexusAnimationFolder;
 
-	/** Each attack's clip in that folder, by the attack's index: chosen from what the pack's effects beside each are. */
+	/** Each attack's clip in that folder, by the attack's index. */
 	static const TCHAR* const AttackClipNames[AttackCount];
 
 	/**
-	 * How far into each of those clips the blow is, in seconds. GUESSES: `tools/measure_prime_helix_clips.py` measures
-	 * them in the editor and has not been run.
+	 * How far into each of those clips the blow is, in seconds, read off where its hands are in what
+	 * `tools/measure_prime_helix_clips.py` printed in the editor on 2026-12-21.
 	 */
 	static const float AttackClipStrikeSeconds[AttackCount];
 
 	/** What Devour is, as gameplay tags: an area no step aside evades, and no blow of its fists, as the Death Soulfall. */
 	static const TCHAR* DevourTags;
 
-	/** Devour's clip, and how far into it the blow is: as much a guess as those above. */
+	/** Devour's clip, and how far into it its arms, held low before it, fly apart: measured as those above. */
 	static const TCHAR* DevourClipName;
-	static constexpr float DevourClipStrikeSeconds = 1.7f;
+	static constexpr float DevourClipStrikeSeconds = 1.4f;
 
 	/** The clip of its phase change, a roar. */
 	static const TCHAR* RoarClipName;
 
 	/**
-	 * THE MESH IS MADE ABOUT 480 cm TALL AND 648 cm WIDE, so it is drawn at 0.6 of that before its rarity grows it. On the
+	 * THE MESH IS MADE 480 cm TALL AND 648 cm WIDE, so it is drawn at 0.6 of that before its rarity grows it. On the
 	 * Cataclysm Boss rung, 2.48832 times, it stands about 7.2 m tall, near the Gatekeeper's 7.7 m and the Psyker's 7.1 m,
 	 * and 9.7 m across its spread arms. JUDGEMENT: larger, and the player behind it is hidden from the camera.
 	 *
-	 * THE SIZE IS WORKED OUT FROM THE MESH FILE'S OWN BOX (647.6 x 292.4 x 372.1 cm, whose height is 0.775 of a body's
-	 * in two meshes that were measured in the editor). It has not been measured in the editor itself.
+	 * THE SIZE IS THE MESH'S OWN BOX AS THE EDITOR GIVES IT, 647.6 x 292.4 x 480.1 cm, printed on 2026-12-21 by
+	 * `tools/measure_prime_helix_clips.py`.
 	 */
 	static constexpr float NexusMeshScale = 0.6f;
 
@@ -207,7 +207,7 @@ public:
 	 * THE DARK LAYER OVER EVERY PART BUT ITS EYE, in the see-through material an Echo of the Past is drawn with
 	 * (`GhostMaterialPath`). The first pictures of it, 2026-12-21, showed silver arms: the metal of its limbs is a fixed
 	 * number in the pack's material, which no parameter reaches. A tenth of the light on the metal comes through the
-	 * layer, and at the body's outline none. JUDGEMENT, both: worked out on those pictures and not yet looked at.
+	 * layer, and at the body's outline none. JUDGEMENT, both: worked out on those pictures and kept after the next.
 	 */
 	static const TCHAR* LayerColourHex;
 	static constexpr float LayerOpacity = 0.9f;

@@ -408,6 +408,7 @@ public:
 	 *                           7 m one shows several, rather than fine noise.
 	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
 	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
+	 *                           A wedge of ground does not fade at all.
 	 */
 	static constexpr float HazardIntensity = 4.0f;
 	static constexpr float HazardDimIntensity = 0.3f;

@@ -27,11 +27,12 @@ as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`Par
 
 The Void's Cataclysm boss, the Void Nexus, wears `ParagonMinions/Characters/Minions/Prime_Helix`, a golem of the Minions
 pack that also dresses the Imp and the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
-the mesh `Meshes/Prime_Helix` and the clips `Idle`, `Death` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right` in
-`Animations`. Its material folder holds three materials, which the game tints through their own parameters. The metal of its
-limbs is a fixed number in `M_Prime_Helix_Limbs_02`, so the game also draws its own `Effects/M_EchoGhost` over every part
-but the eye, as a dark layer. Its size, 480 cm tall and 648 cm wide, was worked out from the bounds stored in the mesh file
-and has not been measured in the editor.
+the mesh `Meshes/Prime_Helix` and, in `Animations`, the clips `Idle`, `Death`, `Attack_Special_1`, `_2` and `_3`,
+`Primary_Fire`, `Spawn` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right`. Its material folder holds three materials, which
+the game tints through their own parameters. The metal of its limbs is a fixed number in `M_Prime_Helix_Limbs_02`, so the
+game also draws its own `Effects/M_EchoGhost` over every part but the eye, as a dark layer. Its size, 480 cm tall and 648 cm
+wide, and the moment each attack's clip strikes were read in the editor by `tools/measure_prime_helix_clips.py` on
+2026-12-21.
 
 **Start the editor again after adding a creature's pack.** Since 2026-12-21 a body that is not on the disk is searched for
 once and not again until the editor or the game is closed (`CataclysmArtLookup`), so an editor that created the creature

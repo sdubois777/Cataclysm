@@ -25,6 +25,8 @@
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
@@ -935,6 +937,14 @@ bool FCataclysmGroundWedgeTest::RunTest(const FString&)
 					 && Drawn->WindUpSeconds == 0.0f && Drawn->GetLifeSpan() == 0.0f);
 		TestTrue(TEXT("**in its owner's damage type's colour**"), bKnown && Drawn->HazardColour.Equals(Primary, 0.001f));
 		TestTrue(TEXT("**turned the way it points**"), Drawn->GetActorForwardVector().Y > 0.9999);
+		// ITS OUTER TENTH BURNS AS THE REST DOES, and a circle's pattern fades there.
+		const UMaterialInstanceDynamic* const Paint =
+			Drawn->GetConePatch() ? Cast<UMaterialInstanceDynamic>(Drawn->GetConePatch()->GetMaterial(0)) : nullptr;
+		FLinearColor EdgeScale(-1.0f, -1.0f, -1.0f, -1.0f);
+		TestTrue(TEXT("**and at full strength to its far edge**"),
+				 Drawn->bHazardDrawnWithItsOwnMaterial && Paint
+					 && Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("EdgeScale")), EdgeScale)
+					 && EdgeScale.R == 0.0f && EdgeScale.G == 0.0f);
 	}
 	const TWeakObjectPtr<ACataclysmGroundZone> Ground = Wedge;
 	const TWeakObjectPtr<ACataclysmTelegraphMarker> Picture = Drawn;
