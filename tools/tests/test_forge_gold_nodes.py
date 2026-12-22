@@ -123,10 +123,13 @@ def test_every_plan_applies_the_pricing_after_its_price_and_before_its_refusal()
         signature = flat(forge[match.start():forge.index("{", match.start())]).rstrip().replace(
             "int64 GoldHeld, int32 KnownTier, ", "int64 GoldHeld, ")
         # THE PRICING LAST, or before the empire tree's crafting costs (#2741's crafting group, slices C1 and C2), its
-        # roll nodes (slice C3) or the tier learned (crafting slice 3, issue #2919).
+        # roll nodes (slice C3), which the crystals an added hybrid takes may follow (issue #2915), or the tier learned
+        # (crafting slice 3, issue #2919).
         assert signature.endswith(("int64 GoldHeld, const FCataclysmForgePricing& Pricing)",
                                    "int64 GoldHeld, const FCataclysmForgePricing& Pricing, const FCataclysmForgeCosts& Costs)",
                                    "int64 GoldHeld, const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls)",
+                                   "int64 GoldHeld, const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls, "
+                                   "int32 PotencyCrystalsHeld)",
                                    "int64 GoldHeld, const FCataclysmForgePricing& Pricing, int32 KnownTier)")
                                   ), f"{name}: {signature[-80:]}"
         declared = re.search(rf"static \w+ {name}\([^;]*\);", header.replace("int64 GoldHeld, int32 KnownTier, ", "int64 GoldHeld, "))
@@ -136,6 +139,8 @@ def test_every_plan_applies_the_pricing_after_its_price_and_before_its_refusal()
              "FCataclysmForgeCosts());",
              "const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(), const FCataclysmForgeRolls& Rolls = "
              "FCataclysmForgeRolls());",
+             "const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(), const FCataclysmForgeRolls& Rolls = "
+             "FCataclysmForgeRolls(), int32 PotencyCrystalsHeld = 0);",
              "const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(), int32 KnownTier = "
              "UCataclysmItemValues::MaxAffixTier);")), f"{name}'s default is not no discount"
         text = flat(body(forge, f"UCataclysmForge::{name}("))
@@ -175,9 +180,10 @@ def test_every_plan_and_options_call_the_game_makes_passes_a_pricing() -> None:
         # THE EMPIRE TREE'S CRAFTING COSTS MAY FOLLOW THE PRICING (slices C1 and C2); the pricing is still checked.
         if ", CostsFor(WorldContext, Target," in arguments:
             arguments = arguments[:arguments.rindex(", CostsFor(WorldContext, Target,")]
-        # AND THE EMPIRE TREE'S ROLL NODES (slice C3), or the tier learned (crafting slice 3, issue #2919), after the
-        # pricing, which is still checked.
-        for after in (", RollsFor(WorldContext)", ", Known"):
+        # AND THE EMPIRE TREE'S ROLL NODES (slice C3), which the crystals held may follow (issue #2915), or the tier
+        # learned (crafting slice 3, issue #2919), after the pricing, which is still checked.
+        for after in (", Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::PotencyCrystalRow))",
+                      ", RollsFor(WorldContext)", ", Known"):
             if arguments.endswith(after):
                 arguments = arguments[:-len(after)]
         assert arguments.endswith((", PricingFor(WorldContext, Target)", ", CombinePricingFor(WorldContext, Level - 1)",

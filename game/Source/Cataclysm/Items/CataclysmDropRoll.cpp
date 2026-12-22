@@ -2599,14 +2599,10 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 			// is no tier below 1. Raised after the draw rather than drawn from a smaller
 			// range, so no extra number is taken from the stream and every seeded drop keeps
 			// its base, its affixes and their rolls. `loot.roll_item` does the same.
-			if (const FCataclysmAffixRow* Row = AffixTable != nullptr
-					? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"),
-															  /*bWarnIfMissing=*/false)
-					: nullptr;
-				Row != nullptr && Row->AffixKind.Equals(TEXT("Hybrid"), ESearchCase::IgnoreCase))
-			{
-				Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestHybridTier);
-			}
+			const FCataclysmAffixRow* Row = AffixTable != nullptr
+				? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"), /*bWarnIfMissing=*/false)
+				: nullptr;
+			Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestTierOf(Row));
 			Rolled.Roll = Stream.FRand();
 			Rolled.DamageTypes = Candidate.DamageTypes;
 			OutItem.Affixes.Add(MoveTemp(Rolled));

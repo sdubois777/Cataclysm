@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same rules were run.
+- **Adding a hybrid takes 1 day of the run, where adding a plain affix and raising it to tier 3 by hand takes 3.** It is 6
+  forge days, and the run spends a fifth of them, rounded, and at least one. Three crafts of 1, 2 and 3 forge days cost the
+  run a day each.
+- **The add row's words are longer** ("Add a learned affix (adds at tier 1, a hybrid at tier 3)…") and wrap onto a second
+  line. Nobody has seen it on the screen, and nobody has played it.
+
+**WHAT WAS WRONG.** A hybrid at tier N grants each half at that half's tier N - 2, and there is no tier below 1, so a
+hybrid at tier 1 or 2 is worth exactly what it is at tier 3 (the entry of 2026-11-25). The drop has raised a hybrid to
+tier 3 since then. The forge did not:
+- since 2026-12-16 it adds every chosen affix at tier 1, so a hybrid cost what any affix costs and was worth its tier 3 at
+  once, and the raises from 1 to 2 and from 2 to 3 then took a Potency Crystal, gold and days each and changed nothing;
+- a shift keeps the tier of the affix it replaces, so an affix at tier 1 or 2 could become a hybrid at that tier;
+- the empire tree's Rough Draft gives its affix at the best tier a drop can carry, which is tier 2 on a tier 1 run.
+
+**THE RULING.** The coordinating session, 2026-12-21: "A, the full price of tier 3 (35 residue, 6 days, 750 gold, 1
+Schematic Fragments, 2 Potency Crystals). One price for one result."
+
+**WHAT CHANGED.**
+- **One function says the lowest tier an affix is made at**, `UCataclysmItemValues::LowestTierOf`: 3 for a hybrid, 1 for
+  every other. The drop, the chosen-affix craft, the shift, Rough Draft and the read of a save all ask it.
+- **The chosen-affix craft** adds a hybrid at tier 3 for the addition and the raises from 1 to 2 and from 2 to 3 together:
+  5 + 10 + 20 residue, 1 + 2 + 3 forge days, three times 250 gold before residue and tier scale it, one Schematic
+  Fragments and two Potency Crystals. It is one craft, so its gold and days read the piece's residue once, before it. The
+  forge's row names both materials with what is held, and the first press's question names both.
+- **Affix Shifting** never turns an affix below tier 3 into a hybrid, and its question says so. **A JUDGEMENT:** the other
+  way, lifting the result to tier 3, would have sold two raises for a shift's price. From tier 3 up a shift draws hybrids
+  as before.
+- **Rough Draft** gives a hybrid at tier 3 at the least, as a drop does.
+- **What is saved.** A hybrid stored below tier 3, and a hybrid learned below tier 3, are lifted to 3 when a character's or
+  an account's record is read, in the walk that points old affix names at their current rows. No value on any character
+  changes. What changes is the tier the screens show and the merchant pays for, and that the next raise goes from 3 to 4.
+
+**THE EARLIER RULING ON SAVES IS KEPT IN EFFECT.** On 2026-11-25 the coordinating session ruled that a hybrid saved at tier
+1 or 2 "is read as tier 3 with no save step", and a step rewriting stored tiers was not chosen. There is still no save step
+and no new save version: the record is corrected in memory as it is read, as renamed affixes are, and the file changes only
+when the game next writes it. Lifting it in the one place it is read means the screens, the merchant, dismantling and the
+raise, which read the stored tier, need no rule of their own.
+
+**WHAT DID NOT CHANGE.** The Crafting sheet still says of the chosen-affix craft "always added at tier 1", and so does
+`game/Data/ForgeOperations.csv`, which is generated from it. No code reads those words. The sheet's sentence waits for the
+next change to the workbook.
+
+---
+
 ## 2026-12-21 — A weapon drops with, and the forge adds, only a damage type that has skills written for that weapon type; a weapon that already carries another keeps it
 
 **SAID FIRST.**

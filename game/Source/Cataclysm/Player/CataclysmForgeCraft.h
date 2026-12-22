@@ -306,10 +306,10 @@ public:
 	//~ Adding a chosen affix, and shifting an affix to another stat. Issue #47, slice F2.
 
 	/**
-	 * What adding the affix `AffixRow` to the item at a target would take now, always at tier 1, its roll drawn for the
-	 * run's day (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the affix's place), against the known
-	 * tier the character playing has learned for it. With no run the draw is for day 0 of no mask; the craft itself is
-	 * then refused.
+	 * What adding the affix `AffixRow` to the item at a target would take now, always at its lowest tier, 1 and 3 for a
+	 * hybrid, its roll drawn for the run's day (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the
+	 * affix's place), against the known tier the character playing has learned for it. With no run the draw is for day 0
+	 * of no mask; the craft itself is then refused.
 	 */
 	static FCataclysmForgeAffixChange AddAffixPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
 													  FName AffixRow);
@@ -321,7 +321,8 @@ public:
 	/**
 	 * Add the learned affix `AffixRow` to the item at a target at tier 1, carried or worn: Schematic Fragments leave the
 	 * bag, the item gains the affix with the roll drawn for the run's day and is one rarity higher, it carries 5 residue,
-	 * and the day passes. Refused for an affix not learned. Asks about the threshold as `SocketGem` does.
+	 * and the day passes. A HYBRID IS ADDED AT TIER 3 and takes two Potency Crystals, 35 residue and three times the gold
+	 * as well (issue #2915). Refused for an affix not learned. Asks about the threshold as `SocketGem` does.
 	 */
 	static ECataclysmForgeResult AddAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target, FName AffixRow,
 										  bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,

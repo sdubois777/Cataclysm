@@ -885,7 +885,7 @@ FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor(const UObject* 
 		*Item, AffixRow, Seed, AffixTable, BaseTable,
 		Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::SchematicFragmentsRow)), GoldTierOf(WorldContext),
 		GoldHeldIn(WorldContext), KnownAffixTierFor(WorldContext, AffixRow), PricingFor(WorldContext, Target),
-		RollsFor(WorldContext));
+		RollsFor(WorldContext), Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::PotencyCrystalRow)));
 }
 
 FCataclysmForgeAffixChange UCataclysmForgeCraft::ShiftAffixPlanFor(const UObject* WorldContext,
@@ -962,8 +962,10 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoAffixChange(const UObject* WorldCo
 		OutMessage = Effect.Refusal;
 		return ECataclysmForgeResult::Refused;
 	}
-	const FCataclysmForgeCraftStep Step = ForgeStepOf(Target, Plan.Material, 1, Plan.Gold, Effect,
-													  Plan.bShift ? TEXT("Shifting an affix of") : TEXT("Adding an affix to"));
+	FCataclysmForgeCraftStep Step = ForgeStepOf(Target, Plan.Material, 1, Plan.Gold, Effect,
+												Plan.bShift ? TEXT("Shifting an affix of") : TEXT("Adding an affix to"));
+	// A HYBRID'S CRYSTALS AFTER THE FRAGMENTS AND BEFORE THE OPTIONS', the order the question names them in (issue #2915).
+	Step.Materials.Insert(UCataclysmForge::CrystalsOf(Plan), 1);
 	FCataclysmForgeAffixChange Done = Plan;
 	Done.ResidueAfter = Step.ResidueAfter;
 	Done.Days = Step.Days;

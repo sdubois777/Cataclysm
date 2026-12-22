@@ -267,6 +267,12 @@ struct FCataclysmForgeRowCost
 	int32 MaterialCount = 0;
 	int32 MaterialHeld = 0;
 
+	/** A second material, how many and how many are held; none for every craft but a hybrid's addition, which takes
+	 *  Potency Crystals beside its Schematic Fragments (issue #2915). */
+	FName SecondMaterial;
+	int32 SecondCount = 0;
+	int32 SecondHeld = 0;
+
 	/** The gold and the days of the run it costs, with the options chosen. */
 	int64 Gold = 0;
 	int32 Days = 0;
@@ -442,7 +448,8 @@ public:
 	 */
 	static TArray<FCataclysmForgePreviewRow> CraftPreviewFor(const FString& Label, const FCataclysmForgeRowCost& Cost);
 
-	/** What a craft costs, as the preview writes it: "1 Potency Crystal, 2,600 gold, 3 days"; "nothing; no days pass". */
+	/** What a craft costs, as the preview writes it: "1 Potency Crystal, 2,600 gold, 3 days"; "nothing; no days pass". A
+	 *  second material follows the first. */
 	static FString CostWords(const FCataclysmForgeRowCost& Cost);
 
 	/**
@@ -501,7 +508,8 @@ public:
 
 	//~ AN ACTION ROW'S COLUMNS, as the mocks draw them (crafting screen slice 2b). Each is empty for a row with no cost.
 
-	/** "2 x Stone +5 (3)" for more than one, "Corrupted Mote (14)" for one: the material's name and the count held. */
+	/** "2 x Stone +5 (3)" for more than one, "Corrupted Mote (14)" for one: the material's name and the count held. A second
+	 *  material is on a line of its own, since the column is no wider than one name. */
 	static FString RowMaterialText(const FCataclysmForgeRowCost& Cost);
 
 	/** The gold, grouped as the game shows numbers: "1,740". */
@@ -615,7 +623,7 @@ public:
 	/**
 	 * The add row's button: pressed, it opens the add-an-affix list in the actions column; the confirm adds the affix
 	 * chosen there. Its Previous and Next steps went on 2026-12-18 (the owner's request, the mock's one row), and its
-	 * tier buttons with crafting slice 3 (issue #2919), which adds every chosen affix at tier 1.
+	 * tier buttons with crafting slice 3 (issue #2919), which adds every chosen affix at its lowest tier.
 	 */
 	static FName AddAffixButtonName();
 
@@ -623,17 +631,18 @@ public:
 	static TArray<FCataclysmForgeAffixChangeAction> ShiftActionsFor(const FCataclysmItem& Item);
 
 	/**
-	 * THE ADD ROW, one, when the piece has a free slot of the four: "Add a learned affix (adds at tier 1)...", or, once
-	 * `Addable[Chosen]` was chosen from the list, "Add a learned affix: Flat armor (adds at tier 1)...". `Chosen` is
-	 * INDEX_NONE while nothing is chosen. `Addable` is what the character has learned that the piece can take (crafting
-	 * slice 3, issue #2919); the row is offered with it empty too, greyed by its cost with `AddAffixNothingLearnedText`.
+	 * THE ADD ROW, one, when the piece has a free slot of the four: "Add a learned affix (adds at tier 1, a hybrid at tier
+	 * 3)...", or, once `Addable[Chosen]` was chosen from the list, "Add a learned affix: Flat armor (adds at tier 1)...".
+	 * `Chosen` is INDEX_NONE while nothing is chosen. `Addable` is what the character has learned that the piece can take
+	 * (crafting slice 3, issue #2919); the row is offered with it empty too, greyed by its cost with
+	 * `AddAffixNothingLearnedText`.
 	 */
 	static TArray<FCataclysmForgeAffixChangeAction> AddAffixActionsFor(const FCataclysmItem& Item,
 																		const TArray<FName>& Addable, int32 Chosen,
 																		const UDataTable* AffixTable);
 
-	/** The add row's words: with no affix chosen yet (`ChosenName` empty), and with one. */
-	static FString AddAffixRowLabel(const FString& ChosenName);
+	/** The add row's words: with no affix chosen yet (`ChosenName` empty), and with one and the tier it is added at. */
+	static FString AddAffixRowLabel(const FString& ChosenName, int32 Tier);
 
 	/** Why nothing can be added for a piece with a free slot: "No affix you have learned fits that piece. ..." */
 	static FString AddAffixNothingLearnedText();
@@ -654,7 +663,7 @@ public:
 	static FName AddAffixChoiceButtonNameFor(FName Affix);
 	static bool AddAffixChoiceForButton(FName ButtonName, FName& OutAffix);
 
-	/** The note of a learned, addable affix in the list: "learned up to tier 3". It is added at tier 1. */
+	/** The note of a learned, addable affix in the list: "learned up to tier 3". It is added at its lowest tier. */
 	static FString AddAffixLearnedNote(int32 KnownTier);
 
 	/**

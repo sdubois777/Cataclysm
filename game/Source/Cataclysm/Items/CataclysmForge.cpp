@@ -438,7 +438,10 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 		{
 			FCataclysmRolledAffix Added;
 			Added.Affix = Drawn.Affix;
-			Added.Tier = UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier);
+			// AND A HYBRID AT TIER 3 AT THE LEAST, as a drop's is (issue #2915): a tier 1 run's best is tier 2.
+			Added.Tier = FMath::Max(UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier),
+									UCataclysmItemValues::LowestTierOf(AffixTable->FindRow<FCataclysmAffixRow>(
+										Drawn.Affix, TEXT("UCataclysmForge::AffixNodesOn"), /*bWarnIfMissing=*/false)));
 			Added.Roll = Stream.FRand();
 			Added.DamageTypes = Drawn.DamageTypes;
 			Changed.RoughDraftAffix = Added;
@@ -1416,12 +1419,20 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 																  const UDataTable* AffixTable, const UDataTable* BaseTable,
 																  int32 FragmentsHeld, int32 DifficultyTier, int64 GoldHeld,
 																  int32 KnownTier,
-	const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls)
+	const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls, int32 PotencyCrystalsHeld)
 {
+	const FCataclysmAffixRow* Row = AffixTable != nullptr && !AffixRow.IsNone()
+		? AffixTable->FindRow<FCataclysmAffixRow>(AffixRow, TEXT("UCataclysmForge::DeterministicAffixOf"),
+												  /*bWarnIfMissing=*/false)
+		: nullptr;
 	FCataclysmForgeAffixChange Out;
 	Out.Affix = Item.Affixes.Num();
 	Out.ToRow = AffixRow;
-	Out.Tier = AddedAffixTier; // ALWAYS TIER 1 (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16).
+	// ALWAYS AT ITS LOWEST TIER: 1 (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16), and 3 for a hybrid,
+	// which has no tier 1 or 2, with a Potency Crystal for each of the two raises that would have led there (issue #2915).
+	Out.Tier = UCataclysmItemValues::LowestTierOf(Row);
+	Out.PotencyCrystals = Out.Tier - 1;
+	Out.PotencyCrystalsHeld = FMath::Max(0, PotencyCrystalsHeld);
 	Out.Material = FName(SchematicFragmentsRow);
 	Out.MaterialHeld = FMath::Max(0, FragmentsHeld);
 	Out.ResidueBefore = Item.Residue;
@@ -1445,10 +1456,6 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		Out.Refusal = TEXT("That piece holds four affixes.");
 		return Out;
 	}
-	const FCataclysmAffixRow* Row = AffixTable != nullptr && !AffixRow.IsNone()
-		? AffixTable->FindRow<FCataclysmAffixRow>(AffixRow, TEXT("UCataclysmForge::DeterministicAffixOf"),
-												  /*bWarnIfMissing=*/false)
-		: nullptr;
 	if (Row == nullptr || !AddableAffixesFor(Item, AffixTable, BaseTable).Contains(AffixRow))
 	{
 		Out.Refusal = FString::Printf(TEXT("%s cannot be added to that piece."), *AffixNameOf(AffixRow, AffixTable));
@@ -1458,10 +1465,21 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	// ADDING AN AFFIX PROMOTES A PIECE WITH NO ENCHANTMENT, by the definition of rarity; with one, the enchantment count
 	// decides and the rarity stays.
 	UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity);
-	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Out.Tier);
-	Out.Days = DaysFor(Item.Residue, FMath::Min(Out.Tier, DeterministicAffixMaxBaseDays));
+	float Added = DeterministicAffixResidue;
+	int32 BaseDays = DeterministicAffixBaseDays;
 	Out.Gold = GoldFor(BaseGoldOf(DeterministicAffixOperationRow, GoldPerCraftDay), Item.Residue, DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
+	// AND FOR A HYBRID THE RAISES FROM 1 TO 2 AND FROM 2 TO 3, as `AffixWorkOf` charges each, on the residue this one craft
+	// begins with (issue #2915).
+	for (int32 FromTier = 1; FromTier < Out.Tier; ++FromTier)
+	{
+		Added += UpgradeAffixTierResiduePerTier * static_cast<float>(FromTier);
+		BaseDays += FromTier + 1;
+		Out.Gold += Pricing.Apply(GoldFor(BaseGoldOf(UpgradeAffixTierOperationRow, GoldPerCraftDay), Item.Residue, DifficultyTier),
+								  FName(PotencyCrystalRow));
+	}
+	Out.ResidueAfter = Item.Residue + Added;
+	Out.Days = DaysFor(Item.Residue, BaseDays);
 
 	// THE DRAW: a resistance family's damage types among those the piece does not hold, as `CandidatesFor` draws them,
 	// then the roll in the tier, as a drop draws it (Q11).
@@ -1481,8 +1499,9 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	Out.Roll = Rolls.Shape(Stream.FRand(), Seed); // #2741's crafting slice C3: the empire tree's roll nodes.
 
 	// ONLY A LEARNED AFFIX (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): "The chosen-affix craft
-	// offers learned affixes only, and adds them at tier 1".
-	if (KnownTier < 1)
+	// offers learned affixes only, and adds them at tier 1". A learned hybrid is learned to tier 3 at the least, since no
+	// piece holds one below it.
+	if (KnownTier < Out.Tier)
 	{
 		Out.Refusal = FString::Printf(TEXT("You have not learned %s. Dismantling a piece that has it teaches it."),
 									  *AffixNameOf(AffixRow, AffixTable));
@@ -1493,12 +1512,29 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		Out.Refusal = TEXT("Adding an affix takes Schematic Fragments; 0 held.");
 		return Out;
 	}
+	if (Out.PotencyCrystalsHeld < Out.PotencyCrystals)
+	{
+		Out.Refusal = FString::Printf(TEXT("%s starts at tier %d, so adding it takes %d Potency Crystals; %d held."),
+									  *AffixNameOf(AffixRow, AffixTable), Out.Tier, Out.PotencyCrystals,
+									  Out.PotencyCrystalsHeld);
+		return Out;
+	}
 	if (Out.GoldHeld < Out.Gold)
 	{
 		Out.Refusal = GoldRefusal(TEXT("Adding an affix"), Out.Gold, Out.GoldHeld);
 		return Out;
 	}
 	Out.bPossible = true;
+	return Out;
+}
+
+TArray<FCataclysmForgeMaterialTake> UCataclysmForge::CrystalsOf(const FCataclysmForgeAffixChange& Plan)
+{
+	TArray<FCataclysmForgeMaterialTake> Out;
+	if (Plan.PotencyCrystals > 0)
+	{
+		Out.Add({FName(PotencyCrystalRow), Plan.PotencyCrystals});
+	}
 	return Out;
 }
 
@@ -1557,8 +1593,9 @@ FCataclysmForgeAffixChange UCataclysmForge::AffixShiftOf(const FCataclysmItem& I
 	}
 
 	// THE DRAW: the drop's pool for the slot and the affix's own position, its resistance types drawn as a drop draws
-	// them, less the affix's own row and any candidate of a stat group the piece holds, the affix's own groups among
-	// them (Q3); then one of what is left, evenly.
+	// them, less the affix's own row, any whose lowest tier is above the tier kept -- a hybrid, for an affix below tier 3
+	// (issue #2915) -- and any candidate of a stat group the piece holds, the affix's own groups among them (Q3); then one
+	// of what is left, evenly.
 	FRandomStream Stream(Seed);
 	TArray<FCataclysmAffixCandidate> Candidates;
 	UCataclysmDropRoll::CandidatesFor(AffixTable, Slot, FromRow->Position, Stream, Candidates);
@@ -1571,7 +1608,7 @@ FCataclysmForgeAffixChange UCataclysmForge::AffixShiftOf(const FCataclysmItem& I
 			? nullptr
 			: AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("UCataclysmForge::AffixShiftOf"),
 													  /*bWarnIfMissing=*/false);
-		if (Row == nullptr)
+		if (Row == nullptr || UCataclysmItemValues::LowestTierOf(Row) > Rolled.Tier)
 		{
 			continue;
 		}
@@ -1621,14 +1658,21 @@ FString UCataclysmForge::AffixChangeQuestion(const FCataclysmForgeAffixChange& P
 										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bShift)
 	{
+		// WHAT IT CANNOT DRAW IS SAID, so nobody spends crystals waiting for it (issue #2915).
+		const FString NoHybrid = Plan.Tier < UCataclysmItemValues::LowestHybridTier
+			? FString::Printf(TEXT(", never a hybrid: those start at tier %d"), UCataclysmItemValues::LowestHybridTier)
+			: FString();
 		return FString::Printf(TEXT("Press again to shift affix %d, %s, to another stat, keeping tier %d and its roll: one "
-									"Crystal of Instability, %s; the new stat is drawn."),
-							   Plan.Affix + 1, *AffixNameOf(Plan.FromRow, AffixTable), Plan.Tier, *Cost);
+									"Crystal of Instability, %s; the new stat is drawn%s."),
+							   Plan.Affix + 1, *AffixNameOf(Plan.FromRow, AffixTable), Plan.Tier, *Cost, *NoHybrid);
 	}
-	return FString::Printf(TEXT("Press again to add %s at tier %d as affix %d, making the piece %s: Schematic Fragments, %s; "
-								"its roll is drawn in the tier."),
+	const FString Crystals = Plan.PotencyCrystals > 0
+		? FString::Printf(TEXT(" and %d Potency Crystals"), Plan.PotencyCrystals)
+		: FString();
+	return FString::Printf(TEXT("Press again to add %s at tier %d as affix %d, making the piece %s: Schematic Fragments%s, "
+								"%s; its roll is drawn in the tier."),
 						   *AffixNameOf(Plan.ToRow, AffixTable), Plan.Tier, Plan.Affix + 1,
-						   *UCataclysmGems::RarityName(Plan.ToRarity), *Cost);
+						   *UCataclysmGems::RarityName(Plan.ToRarity), *Crystals, *Cost);
 }
 
 FName UCataclysmForge::MaterialFor(ECataclysmForgeDamageTypeCraft Craft)

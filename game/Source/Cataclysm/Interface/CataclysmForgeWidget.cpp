@@ -197,7 +197,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			}
 		}
 		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
-		// the character has learned, always at tier 1. Issue #47, slice F2; crafting slice 3, issue #2919.
+		// the character has learned, always at its lowest tier. Issue #47, slice F2; crafting slice 3, issue #2919.
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 		AddableAffixes = UCataclysmForgeCraft::LearnedAddableAffixesFor(Context(), *Item);
 		// THE AFFIX CHOSEN FROM THE LIST STAYS CHOSEN while the piece can still take it (2026-12-18); until one is, the
@@ -2012,9 +2012,12 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		{
 			PendingSocketAction = ButtonName;
 			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
+			// EVERY MATERIAL THE CRAFT TAKES AFTER ITS OWN: a hybrid's Potency Crystals, then the options' (issue #2915).
+			TArray<FCataclysmForgeMaterialTake> AfterItsOwn = UCataclysmForge::CrystalsOf(Plan);
+			AfterItsOwn.Append(Effect.Materials);
 			Message = UCataclysmForge::AffixChangeQuestion(Plan, AffixTable)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
-				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
+				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, AfterItsOwn)
 				+ UCataclysmForge::OptionsQuestion(Effect, Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days)
 				+ UCataclysmForge::CostsText(Effect, Plan.ResidueBefore)
 				+ UCataclysmForgeCraft::AffixNodesTextFor(Context(), /*bDrawsARoll=*/!Plan.bShift)
@@ -2844,6 +2847,12 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 		const auto Quote = QuoteAffixChange(AffixChange, AddingFor(AffixChange));
 		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
 			   Quote.Effect.Days);
+		for (const FCataclysmForgeMaterialTake& Crystals : UCataclysmForge::CrystalsOf(Quote.Plan))
+		{
+			Cost.SecondMaterial = Crystals.Material;
+			Cost.SecondCount = Crystals.Count;
+			Cost.SecondHeld = Quote.Plan.PotencyCrystalsHeld;
+		}
 		// THE ADD ROW WITH NOTHING LEARNED THAT FITS IS GREYED WITH WHY (2026-12-18): its press says the same.
 		if (!AffixChange.bShift && AddableAffixes.IsEmpty())
 		{

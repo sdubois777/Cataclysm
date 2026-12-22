@@ -245,7 +245,7 @@ struct FCataclysmForgeAffixChange
 	/** The damage types a resistance affix covers after, drawn as a drop draws them; empty for every other kind. */
 	TArray<FName> ToDamageTypes;
 
-	/** The tier and roll after: a shift keeps both; an addition takes the tier chosen and a roll drawn in it. */
+	/** The tier and roll after: a shift keeps both; an addition is made at the affix's lowest tier, its roll drawn in it. */
 	int32 Tier = 0;
 	float Roll = 0.0f;
 
@@ -257,6 +257,13 @@ struct FCataclysmForgeAffixChange
 	/** The material it consumes, one of it, and how many are held. */
 	FName Material;
 	int32 MaterialHeld = 0;
+
+	/**
+	 * The Potency Crystals it consumes beside that, and how many are held: one for each tier above 1 an addition is made
+	 * at, so two for a hybrid and none for every other addition and for a shift. Issue #2915.
+	 */
+	int32 PotencyCrystals = 0;
+	int32 PotencyCrystalsHeld = 0;
 
 	/** The item's residue before the craft, and after it adds its own. */
 	float ResidueBefore = 0.0f;
@@ -1123,18 +1130,21 @@ public:
 	//
 	// THE CRAFTING SHEET'S OPERATIONS ROWS, `game/Data/ForgeOperations.csv`: "Deterministic Affix | Schematic Fragments |
 	// 5 CR | 1", Base Gold 250, "Guaranteed Affix: one the player has learned, always added at tier 1." (crafting slice 3,
-	// issue #2919; "5 CR per tier of affix | 1 day per tier of affix. (Max of 8)" until then); and "Affix
+	// issue #2919; "5 CR per tier of affix | 1 day per tier of affix. (Max of 8)" until then; a hybrid is added at tier
+	// 3 since issue #2915, which the sheet does not say yet); and "Affix
 	// Shifting (Stat Type) | Crystal of Instability | 15 CR | 1", Base Gold 250, "Rerolls stat type ... Can't be used on
 	// enchantments.", through `DaysFor` and `GoldFor` as every craft.
 	//
-	// AN ADDITION takes the affix the player CHOOSES, among those learned and always at tier 1 since crafting slice 3
-	// (issue #2919; the tier was chosen, T1 to T7, under Q8 until then), among the affixes a drop could put on
+	// AN ADDITION takes the affix the player CHOOSES, among those learned and always at its lowest tier, 1 since crafting
+	// slice 3 (issue #2919; the tier was chosen, T1 to T7, under Q8 until then) and 3 for a hybrid, which has no tier 1 or
+	// 2 (issue #2915), at the price of the addition and the two raises together; among the affixes a drop could put on
 	// the piece's slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn within the
 	// tier (Q11). It needs a free affix slot of the four; enchantments have slots of their own since 2026-12-09, so a
 	// Legendary made before then, with three affixes, takes a fourth. It promotes a piece with no enchantment one rarity,
 	// as the design's "Adding an affix promotes the piece" says; an enchanted piece keeps its rarity. No limit on how
 	// many a piece takes (Q9). A SHIFT draws a new affix from the same position's pool, never the affix it was and never
-	// one of a group the piece holds (Q3), and KEEPS ITS TIER AND ROLL (Q4); a resistance's damage types are drawn again,
+	// one of a group the piece holds (Q3), and KEEPS ITS TIER AND ROLL (Q4), so an affix below tier 3 never becomes a
+	// hybrid (issue #2915); a resistance's damage types are drawn again,
 	// as a drop draws them (Q5). Both draws are seeded from the item, the run's mask and the day, as a reroll's is.
 
 	/** The rows of the materials the two consume, one each: `game/Data/CraftingMaterials.csv`. */
@@ -1145,18 +1155,10 @@ public:
 	static const TCHAR* DeterministicAffixOperationRow;
 	static const TCHAR* AffixShiftingOperationRow;
 
-	/** The residue an addition adds for each tier of the affix added, 5; always at tier 1 since crafting slice 3. */
-	static constexpr float DeterministicAffixResiduePerTier = 5.0f;
-
-	/** An addition's base days are the affix's tier, at most 8; always tier 1, so 1 day, since crafting slice 3. */
-	static constexpr int32 DeterministicAffixMaxBaseDays = 8;
-
-	/**
-	 * THE TIER EVERY CHOSEN AFFIX IS ADDED AT, 1: "you can't just go from t1 to t7. You should always have to go from t1
-	 * in order all the way up" (the owner, 2026-12-16; crafting slice 3, issue #2919). So an addition's residue is 5 and
-	 * its base days 1 by the two constants above.
-	 */
-	static constexpr int32 AddedAffixTier = 1;
+	/** The residue an addition at tier 1 adds and its base days, the sheet's CR impact and Base Days. A hybrid's adds the
+	 *  two raises' to them (`DeterministicAffixOf`). */
+	static constexpr float DeterministicAffixResidue = 5.0f;
+	static constexpr int32 DeterministicAffixBaseDays = 1;
 
 	/** The residue a shift adds and its base days, the sheet's CR impact and Base Days. */
 	static constexpr float AffixShiftingResidue = 15.0f;
@@ -1188,26 +1190,39 @@ public:
 	static int32 AffixCraftSeed(const FCataclysmItem& Item, int32 Salt, int32 Index, int32 WalkSeedMask, int32 Day);
 
 	/**
-	 * What adding the affix `AffixRow` to the item takes, against the Schematic Fragments held, ALWAYS AT TIER 1
-	 * (`AddedAffixTier`): the owner's ruling of 2026-12-16 that tiers are crafted in order, so an affix is added at tier 1
-	 * and raised one tier at a time (crafting slice 3, issue #2919). The roll, and a resistance family's damage types among
-	 * those the item does not hold, are drawn from a stream of `Seed`.
+	 * What adding the affix `AffixRow` to the item takes, against the Schematic Fragments held, ALWAYS AT THE AFFIX'S
+	 * LOWEST TIER (`UCataclysmItemValues::LowestTierOf`), which is 1: "you can't just go from t1 to t7. You should always
+	 * have to go from t1 in order all the way up" (the owner, 2026-12-16; crafting slice 3, issue #2919). The roll, and a
+	 * resistance family's damage types among those the item does not hold, are drawn from a stream of `Seed`.
+	 *
+	 * A HYBRID HAS NO TIER 1 OR 2, SO IT IS ADDED AT TIER 3 AND PAYS FOR ALL THREE STEPS: the addition and the raises from
+	 * 1 to 2 and from 2 to 3, so 35 residue, 6 base days, 750 gold at no residue, one Schematic Fragments and two Potency
+	 * Crystals (the coordinating session, 2026-12-21, issue #2915: "One price for one result"). It is one craft, so its
+	 * gold and days read the item's residue once, before it. Until then it was added at tier 1 for the price of any
+	 * affix, was worth its tier 3 all the same, and the two raises after it changed nothing.
 	 *
 	 * REFUSED for no item, a base not found, no free affix slot of the four, an affix the item cannot take (not on its
-	 * slot, or of a stat group it holds), an affix not learned (`KnownTier` below 1), no Schematic Fragments, and too
-	 * little gold. `UCataclysmForgeCraft::AddAffixPlanFor` passes the learned record's `KnownTier`.
+	 * slot, or of a stat group it holds), an affix not learned to that tier (`KnownTier`), no Schematic Fragments, too few
+	 * Potency Crystals for a hybrid, and too little gold. `UCataclysmForgeCraft::AddAffixPlanFor` passes the learned
+	 * record's `KnownTier` and the crystals held.
 	 */
 	static FCataclysmForgeAffixChange DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Seed,
 														   const UDataTable* AffixTable, const UDataTable* BaseTable,
 														   int32 FragmentsHeld, int32 DifficultyTier, int64 GoldHeld,
 														   int32 KnownTier,
 		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(),
-		const FCataclysmForgeRolls& Rolls = FCataclysmForgeRolls());
+		const FCataclysmForgeRolls& Rolls = FCataclysmForgeRolls(), int32 PotencyCrystalsHeld = 0);
+
+	/** The Potency Crystals an addition takes beside its own material, as the craft and the question take them: one entry,
+	 *  or none for an addition at tier 1 and for a shift. Issue #2915. */
+	static TArray<FCataclysmForgeMaterialTake> CrystalsOf(const FCataclysmForgeAffixChange& Plan);
 
 	/**
 	 * What shifting the item's affix `Affix` to another stat takes, against the Crystals of Instability held. The new
 	 * affix, and its damage types, are drawn from a stream of `Seed` among `UCataclysmDropRoll::CandidatesFor` of the
-	 * slot and the affix's position, less the affix's own row and any candidate of a stat group the item holds.
+	 * slot and the affix's position, less the affix's own row, any candidate of a stat group the item holds, and any whose
+	 * lowest tier is above the affix's own: a shift keeps the tier, so an affix below tier 3 never becomes a hybrid. A
+	 * JUDGEMENT of issue #2915: lifting it to tier 3 instead would have sold two raises for a shift's price.
 	 *
 	 * REFUSED for no item, a base not found, no such affix, no other affix able to take its place, no Crystal of
 	 * Instability, and too little gold.
@@ -1221,10 +1236,13 @@ public:
 	static FString AffixNameOf(FName AffixRow, const UDataTable* AffixTable);
 
 	/**
-	 * What the first press of one says, before the second does it: "Press again to add Flat armor at tier 3 as affix 2,
-	 * making the piece Quality: Schematic Fragments, 450 gold, residue 40 to 55, 3 days of the run; its roll is drawn in
+	 * What the first press of one says, before the second does it: "Press again to add Flat armor at tier 1 as affix 2,
+	 * making the piece Quality: Schematic Fragments, 450 gold, residue 40 to 45, 1 day of the run; its roll is drawn in
 	 * the tier." or "Press again to shift affix 1, Flat evasion, to another stat, keeping tier 2 and its roll: one Crystal
 	 * of Instability, 450 gold, residue 40 to 55, 1 day of the run; the new stat is drawn."
+	 *
+	 * A hybrid's addition names its crystals, "Schematic Fragments and 2 Potency Crystals"; a shift of an affix below tier
+	 * 3 ends "the new stat is drawn, never a hybrid: those start at tier 3." Issue #2915.
 	 */
 	static FString AffixChangeQuestion(const FCataclysmForgeAffixChange& Plan, const UDataTable* AffixTable);
 

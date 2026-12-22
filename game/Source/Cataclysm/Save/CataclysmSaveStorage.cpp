@@ -8,6 +8,7 @@
 #include "HAL/PlatformProcess.h"
 #include "Dom/JsonObject.h"
 #include "Items/CataclysmAffixRenames.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "JsonObjectConverter.h"
 #include "Kismet/GameplayStatics.h"
@@ -329,6 +330,10 @@ UCataclysmSaveRecord* FCataclysmSaveStorage::FromJson(
 	// AND EVERY AFFIX NAME IS POINTED AT ITS CURRENT ROW: each rolled affix, and the learned affixes' keys. Fervour
 	// slice B, 2026-12-18. See `FCataclysmAffixRenames`.
 	FCataclysmAffixRenames::RenameIn(Loaded);
+
+	// AND EVERY HYBRID STORED BELOW TIER 3 IS LIFTED TO IT, the lowest tier a hybrid has, since the forge made them at
+	// tier 1 until issue #2915. Its value was read at tier 3 already. After the renames, which put its row's name right.
+	FCataclysmAffixRenames::LiftHybridsIn(Loaded, UCataclysmDropRoll::LoadAffixTable());
 
 	// THE VERSION IS NOT STAMPED ON AFTERWARDS. It is read out of the record like
 	// every other field, so a build where the version field stopped being

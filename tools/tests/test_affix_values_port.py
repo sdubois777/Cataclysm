@@ -125,9 +125,11 @@ def test_the_games_rule_is_the_simulations_rule():
 
 
 def test_a_dropped_hybrid_rolls_tier_three_at_the_least_in_the_game():
-    code = _code(DROP_ROLL.read_text(encoding="utf-8"))
-    assert re.search(r"Rolled\.Tier = FMath::Max\(Rolled\.Tier, UCataclysmItemValues::LowestHybridTier\)",
-                     code)
+    # THROUGH THE ONE RULE THE FORGE AND THE READ OF A SAVE ASK TOO, since issue #2915.
+    drop = _code(DROP_ROLL.read_text(encoding="utf-8"))
+    assert "Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestTierOf(Row));" in drop
+    lowest = _code(_body(CPP.read_text(encoding="utf-8"), "int32 UCataclysmItemValues::LowestTierOf("))
+    assert re.search(r'AffixKind\.Equals\(TEXT\("Hybrid"\), ESearchCase::IgnoreCase\) \? LowestHybridTier : 1;', lowest)
 
 
 def test_the_rule_gives_the_approved_proposals_figures():
