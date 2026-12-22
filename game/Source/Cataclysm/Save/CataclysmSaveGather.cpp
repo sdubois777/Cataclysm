@@ -80,6 +80,9 @@ FCataclysmSavedCreature FCataclysmSaveGather::CreatureFrom(
 	Saved.RarityStep = Creature.RarityStep;
 	Saved.ModifierRows = Creature.ModifierRows;
 	Saved.bRisenFromTheDead = Creature.bRisenFromTheDead;
+	Saved.bHasSplit = Creature.VoidModifierState.bHasSplit;
+	Saved.bIsASplitHalf = Creature.VoidModifierState.bIsASplitHalf;
+	Saved.SplitHalfHealthAdded = Creature.VoidModifierState.AddedMaxHealth;
 	Saved.AttackDamage = Creature.GetStartingAttackDamage();
 	Saved.StartingHealth = Creature.GetStartingMaxHealth();
 	Saved.Armour = Creature.GetStartingArmour();

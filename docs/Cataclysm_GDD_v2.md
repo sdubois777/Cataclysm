@@ -317,7 +317,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 ### **Game Start**
 
-**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic, Death and War — are drawn while a tier needs no more than those: a character's first three are those three in a random order, and a tier that needs a fourth adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet"; on 2026-12-03 the owner, asked whether War should count as built now, chose "Count War as built now". A War dungeon is filled with War's own creatures, in squads led by a Centurion (`docs/Proposal_War_Creatures.md`; placed since 2026-12-12), dealing War damage. A run saved before that keeps the Cataclysms it was saved with; a character's next new run draws from the new list, because the order is worked out from the character's seed and the built list when a run begins.
+**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic, Death, War and The Void — are drawn while a tier needs no more than those: a character's first four are those four in a random order, and a tier that needs a fifth adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). The Void joined them on 2026-12-22; its dungeons hold its own Rift Duelists and Voidlings beside Demonic creatures, dealing Void damage. War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet"; on 2026-12-03 the owner, asked whether War should count as built now, chose "Count War as built now". A War dungeon is filled with War's own creatures, in squads led by a Centurion (`docs/Proposal_War_Creatures.md`; placed since 2026-12-12), dealing War damage. A run saved before a Cataclysm joined the list keeps the Cataclysms it was saved with, and so does the run after it: a loss replays them, and a win adds the first of the character's order on the new list that the won run did not face.
 
   
 
@@ -6319,6 +6319,29 @@ This is the opposite of dungeon modifiers, which do carry a score. That differen
 
   
 
+### **The Void's enemy modifiers**
+
+All nine work since 2026-12-22. Touch of Nothing is the ninth; its sentence says all of it. A creature that takes no
+hostile action does none of them. When one dies or is taken as a thrall, its field and its echoes end, and a rift or a
+patch it left stays for its own time, as Lingering Decay's zones do. A Gatekeeper and a Cataclysm's own boss
+never draw Void Twin, because each is the only one of its kind on its floor.
+
+| Modifier | What it does |
+|---|---|
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life: a Common of its kind stands beside it and each has half of the health that was left. The copy pays nothing |
+| Void Rift | Every 6 seconds, with a player within 20 metres, a 2 metre circle is drawn at the player's feet. A second later a rift opens there for 5 seconds and deals half of one of its hits each second |
+| Nullification Field | A 4 metre ring stands round it for 4 seconds, then is gone for 4. Inside it a player can use only the basic attack |
+| Crawling Insanity | Its hits inflict madness for 3 seconds, inside the 5 second limit that stun and fear share |
+| Echoes of the Void | 25% of the health taken from it is dealt back to whoever took it 3 seconds later, as Void damage their defences reduce. It cannot kill the player |
+| All Consuming | Its hits lay Void Splinter at the strength of 2 stacks: 2% of current health each second for 4 seconds |
+| Corrupted | Every 5 seconds, with a player within 20 metres, it leaves a 3 metre patch at its feet for 10 seconds: a tenth of one of its hits each second, and only the basic attack in it |
+| Event Horizon | At its death a hole stands for 5 seconds. Every drop within 6 metres is drawn to it and destroyed when it closes. Nothing but a drop is touched |
+
+**A maddened player with no living minion can use only the basic attack**, whatever maddened them. With a minion, the
+minion turns on them. `docs/DECISIONS.md`, 2026-12-22.
+
+  
+
 ### **How an enemy's rarity is shown**
 
 **A rarity above Common is said in a word over the creature: Elite, Legendary,
@@ -8432,7 +8455,7 @@ add are about one in fifteen of its depth.
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the
   0.053 are fitted to that one character (`docs/DECISIONS.md`, 2026-12-18). The five: ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
-  the fight's length. It holds in every arena of all three Cataclysms, at both rungs. So Death's boss, now the Gatekeeper
+  the fight's length. It holds in every arena of every Cataclysm, at both rungs. So Death's boss, now the Gatekeeper
   of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
   Gatekeeper's fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the

@@ -3214,7 +3214,7 @@ public:
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
 	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
-	 * 2026-12-21 (five from tier 3 until then). Every arena of all three Cataclysms, at both rungs.
+	 * 2026-12-21 (five from tier 3 until then). Every arena of every Cataclysm, at both rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3248,7 +3248,7 @@ public:
 	/**
 	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
 	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
-	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
+	 * every Cataclysm, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
 	 *
@@ -3955,6 +3955,13 @@ public:
 	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
 	 */
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/**
+	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that
+	 * the enemy modifier Void Twin splits. Beside it and not on its cell, because `Living` still stands there. Null for a
+	 * kind this dungeon does not place, and with no floor. 2026-12-22.
+	 */
+	ACataclysmEnemyCharacter* PlaceACommonBeside(const ACataclysmEnemyCharacter& Living);
 
 	/**
 	 * Every voidling that clings to the player taken off, as standing in light takes them. For a room whose light is not

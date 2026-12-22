@@ -138,11 +138,10 @@ bool FCataclysmDrawTierHigherTest::RunTest(const FString& Parameters)
  * were picked because the Python copy of the generator gives them different tier 3 lists: Celestial, Death, Void and
  * Void, Demonic, Death. Prints "TWO CHARACTERS".
  *
- * TIER 4 SINCE THE PROJECT OWNER'S RULING OF 2026-11-26, which put the built Cataclysms first in every draw
- * (`UCataclysmRoster::Built`). With two built (Demonic and Death, War having been taken off the list the same day), by
- * the Python copy the two tier 4 lists are Death, Demonic, Celestial, Void and Demonic, Death, Void, Chaos -- different
- * names, not only a different order. With three built they were Death, Demonic, War, Celestial and Demonic, Death,
- * War, Void.
+ * TIER 5 SINCE THE VOID JOINED THE BUILT CATACLYSMS (`UCataclysmRoster::Built`) ON 2026-12-22, one tier past the four that
+ * every draw puts first: at tier 4 every character faces the same four, in its own order. By the Python copy the two tier 5
+ * lists are Death, Void, Demonic, War, Celestial and Void, Demonic, Death, War, Chaos -- different names, not only a
+ * different order. It was tier 4 from 2026-11-26, with two and then three built.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDrawTwoCharactersTest,
 	"Cataclysm.CataclysmDraw.TwoCharactersWithDifferentSeedsCanFaceDifferentCataclysms",
@@ -154,15 +153,15 @@ bool FCataclysmDrawTwoCharactersTest::RunTest(const FString& Parameters)
 
 	UCataclysmGameInstance* Instance = NewObject<UCataclysmGameInstance>();
 	const FString Seven = NamesOfRun(Instance->BeginACharactersEmpireRun(/*Seed*/ 5, /*CataclysmOrderSeed*/ 7,
-																		 ECataclysmSurgeMode::Static, 0, /*Tier*/ 4));
+																		 ECataclysmSurgeMode::Static, 0, /*Tier*/ 5));
 	const FString Eight = NamesOfRun(Instance->BeginACharactersEmpireRun(/*Seed*/ 5, /*CataclysmOrderSeed*/ 8,
-																		 ECataclysmSurgeMode::Static, 0, /*Tier*/ 4));
+																		 ECataclysmSurgeMode::Static, 0, /*Tier*/ 5));
 
-	AddInfo(FString::Printf(TEXT("TWO CHARACTERS: on run seed 5 at tier 4, the character of seed 7 [%s], of seed 8 [%s]"),
+	AddInfo(FString::Printf(TEXT("TWO CHARACTERS: on run seed 5 at tier 5, the character of seed 7 [%s], of seed 8 [%s]"),
 							*Seven, *Eight));
 
-	TestTrue(TEXT("the character of seed 7 faces its own draw"), Seven == NamesOf(UCataclysmRoster::ActiveFor(7, 4)));
-	TestTrue(TEXT("the character of seed 8 faces its own draw"), Eight == NamesOf(UCataclysmRoster::ActiveFor(8, 4)));
+	TestTrue(TEXT("the character of seed 7 faces its own draw"), Seven == NamesOf(UCataclysmRoster::ActiveFor(7, 5)));
+	TestTrue(TEXT("the character of seed 8 faces its own draw"), Eight == NamesOf(UCataclysmRoster::ActiveFor(8, 5)));
 	TestTrue(TEXT("the two characters face different Cataclysms"), Seven != Eight);
 	return true;
 }

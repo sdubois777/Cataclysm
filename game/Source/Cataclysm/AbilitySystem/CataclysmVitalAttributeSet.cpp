@@ -3551,6 +3551,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// the hit left; and a Haunting copy's resistance cut.
 						UCataclysmEnemyModifiers::MortalReminderOnHit(Striker, GetOwningActor());
 						UCataclysmEnemyModifiers::HauntOnHit(Striker, GetOwningActor());
+						// AND VOID'S CRAWLING INSANITY AND ALL CONSUMING, by the same rule. 2026-12-22.
+						FCataclysmVoidModifiers::OnHit(Striker, CataclysmDefendingBody(*this));
 					}
 					// AND DEATH'S FUNERAL PYRE, by the same rule, 2026-11-24, which is the other way round: THIS character
 					// was hit, so it is asked whether this character raises a pyre at whoever struck.
@@ -3570,6 +3572,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// write above really took from this character's health, measured across it, so an overkill, a
 				// sigil's hold and a delayed share are all left out. 2026-11-24, ahead of its window.
 				UCataclysmEnemyModifiers::TetherOnHealthLost(CataclysmDefendingBody(*this), Striker, TakenFromHealth);
+
+				// AND VOID'S ECHOES OF THE VOID, on the same figure and for the same reason, "the health you take from
+				// it"; and Void's Voidlings, on a hit only, "one hit takes more than 10%". 2026-12-22.
+				FCataclysmVoidModifiers::OnHealthLost(CataclysmDefendingBody(*this), Striker, TakenFromHealth,
+													  /*bAHit=*/!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse);
 			}
 
 			// EVERY CHANCE TO APPLY AN AILMENT THE BLOW CARRIED IS ROLLED HERE,

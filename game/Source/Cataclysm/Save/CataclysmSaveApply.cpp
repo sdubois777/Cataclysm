@@ -302,8 +302,20 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// said until then that neither scaled the other.
 	Creature->SetRarityStep(Saved.RarityStep);
 	Creature->ModifierRows = Saved.ModifierRows;
+	// VOID TWIN WAS CALLED VOIDLINGS until 2026-12-22. A row's key is made from its name, so an older save holds the old one.
+	for (FName& Row : Creature->ModifierRows)
+	{
+		if (Row == FName(TEXT("Void_Voidlings")))
+		{
+			Row = FName(FCataclysmVoidModifiers::VoidTwinRow);
+		}
+	}
 	// A RISEN CREATURE STILL PAYS NOTHING WHEN IT DIES AGAIN, the owner's decision of 2026-09-17.
 	Creature->bRisenFromTheDead = Saved.bRisenFromTheDead;
+	// AND ONE THAT SPLIT IN TWO DOES NOT SPLIT AGAIN. 2026-12-22.
+	Creature->VoidModifierState.bHasSplit = Saved.bHasSplit;
+	Creature->VoidModifierState.bIsASplitHalf = Saved.bIsASplitHalf;
+	Creature->VoidModifierState.AddedMaxHealth = Saved.SplitHalfHealthAdded;
 
 	// ITS ATTACK DAMAGE, which nothing put back until #753's Group 2. BEFORE THE MAXIMUMS AND VITALS: `SetAttackDamage`
 	// runs `ApplyStartingAttributes`, which rewrites the maximum and the health from the creature's figures, and the

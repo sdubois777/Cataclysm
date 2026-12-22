@@ -7,6 +7,8 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Interface/CataclysmCombatOverlay.h"
@@ -252,6 +254,24 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		}
 	}
 
+	// AND WHAT LEAVES ONLY THE BASIC ATTACK, by the function a refused press asks. The Void's enemy modifiers, 2026-12-22.
+	const ACataclysmCharacterBase* Affected = Cast<ACataclysmCharacterBase>(Actor);
+	switch (FCataclysmVoidModifiers::LockOn(Actor))
+	{
+	case ECataclysmVoidLock::NullificationField:
+		AddText(Debuffs, TEXT("Nullification Field: basic attack only"), true, AbilitySystem, nullptr);
+		break;
+	case ECataclysmVoidLock::CorruptedGround:
+		AddText(Debuffs, TEXT("Corrupted ground: basic attack only"), true, AbilitySystem, nullptr);
+		break;
+	case ECataclysmVoidLock::Madness:
+		AddText(Debuffs, TEXT("No minion to turn on you: basic attack only"), true, AbilitySystem,
+				TEXT("Status.Debuff.Madness"));
+		break;
+	case ECataclysmVoidLock::None:
+		break;
+	}
+
 	// WHAT IS TAKING HEALTH: each damage over time, then Forced March, then the delayed damage still owed.
 	for (const FGameplayTag& Tag : InNameOrder(DoTTags))
 	{
@@ -267,6 +287,25 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		Debuffs.Add(March);
 	}
 	AddText(Debuffs, Overlay::OwedTextFor(Actor), true, AbilitySystem, nullptr);
+	if (Affected && Affected->VoidEffectsOnIt.bInAVoidRift)
+	{
+		AddText(Debuffs, TEXT("Void Rift"), true, AbilitySystem, nullptr);
+	}
+	// AND WHAT ECHOES OF THE VOID WILL STILL DEAL, before defences, with the seconds to the next of them.
+	if (Affected && !Affected->VoidEffectsOnIt.Echoes.IsEmpty())
+	{
+		FCataclysmPlayerEffect Echoing;
+		float Owed = 0.0f;
+		Echoing.SecondsLeft = FCataclysmVoidModifiers::EchoDelaySeconds;
+		for (const FCataclysmVoidEcho& One : Affected->VoidEffectsOnIt.Echoes)
+		{
+			Owed += One.Damage;
+			Echoing.SecondsLeft = FMath::Min(Echoing.SecondsLeft, One.SecondsLeft);
+		}
+		Echoing.Name = FString::Printf(TEXT("Echoes of the Void %d"), FMath::RoundToInt(Owed));
+		Echoing.bDebuff = true;
+		Debuffs.Add(Echoing);
+	}
 
 	// THE REST: the named debuffs the line above the bars named before, in the order it named them, then every other
 	// named debuff, then The Nihil's Embrace's loss.

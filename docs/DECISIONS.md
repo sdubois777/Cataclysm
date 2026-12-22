@@ -2,6 +2,104 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Void's eight enemy modifiers do what they say: Void Twin, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
+
+**SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Of the Void's nine enemy
+modifiers only Touch of Nothing did anything before; creatures drew the other eight and the panel named them.
+
+**THE OWNER, 2026-12-22, "Yes, as written"**, to a page that described the eight and asked three questions. So Nullification Field
+stands for 4 seconds and is gone for 4; an echo cannot kill the player; and Event Horizon destroys every drop within 6 metres, the
+pieces a boss always drops included.
+
+| Modifier | What it does | Where the figure or the shape comes from |
+| :-- | :-- | :-- |
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life. A Common of its kind stands beside it, and each has half of the health that was left. The copy pays nothing | Diablo IV's Splitter makes "2 non-Elite mobs of the same type". Sharing the health, so that the fight is not longer, is a judgement |
+| Void Rift | Every 6 s, with a player within 20 m: a 2 m circle at the player's feet, and 1 s later a rift there for 5 s, half of one of its hits a second | Diablo III's Desecrator and Poison Enchanted, World of Warcraft's Void Zone; 6 s and 20 m are Artillery Barrage's |
+| Nullification Field | A 4 m ring round it for 4 s, then none for 4 s. Inside it only the basic attack works | A judgement. A ring that never went away would leave a melee character the basic attack for the whole fight |
+| Crawling Insanity | Its hits madden for 3 s, inside the 5 s limit stun and fear share | The status row's 3 s; the limit is the rule of 2026-09-25 |
+| Echoes of the Void | 25% of the health taken from it comes back to whoever took it, 3 s later, as Void damage their defences reduce | The row's two figures. Of health lost and not of the blow, as Soul Tether is |
+| All Consuming | Its hits lay Void Splinter at the strength of two: 2% of current health a second for 4 s, renewed by the next hit | The row's two stacks and the ailment's own 1% and 4 s |
+| Corrupted | Every 5 s, with a player within 20 m: a 3 m patch at its feet for 10 s, a tenth of one of its hits a second, and only the basic attack works in it | Lingering Decay's three figures; Hellfire Aura deals 9% |
+| Event Horizon | At its death a hole for 5 s. Every drop within 6 m is drawn to it and destroyed when it closes | The row's 5 s; 6 m is every enemy aura's reach. Dungeon Crawl's jellies and NetHack's gelatinous cube destroy items on the floor |
+
+**EVENT HORIZON NEVER TOUCHES WHAT THE PLAYER NEEDS TO GO ON:** it takes drops, and the way out, a chest, a shrine and whatever a
+floor's rule waits for are not drops.
+
+**RULES THAT HOLD FOR ALL EIGHT.** A creature that takes no hostile action does none of them (issue #1680). They are the creature's
+own: a player wearing a dead creature's modifiers (issue #2899) is not lent them, as War's are not.
+
+**FIVE CHOICES OF THE BUILDING SESSION.**
+- **The ground a creature left stays for its own time when the creature dies or is taken as a thrall:** a rift and a corrupted
+  patch, with their damage and the patch's lock. That is what the older modifiers' ground does: Lingering Decay's zones stay for
+  their 10 seconds and Funeral Pyre's pyres still explode. Its field, a circle no rift has opened in yet, and its echoes end.
+- **Madness on a player has one meaning, whatever laid it.** A maddened player with no living minion has only the basic attack. So this
+  now also holds after an Insanity Burst that maddened, if the last minion dies before the madness ends.
+- **Damage over time counts for an echo and not for the split.** The sentences say "the health you take from it" and "one hit".
+- **An echo goes to whoever dealt the damage**, so a minion takes the echo of its own blows.
+- **No Gatekeeper and no Cataclysm's own boss draws Void Twin.** Split, it would stand twice on its floor, and the floor's rules know
+  their boss by its kind. It draws another modifier in its place, so its panel never names one that does nothing.
+
+**THE FIRST WAS CALLED VOIDLINGS.** The owner renamed it on 2026-12-22 ("Void Twin"), because the Void has a creature called the
+Voidling. A save from before holds the old row key, `Void_Voidlings`, and it is read as `Void_Void_Twin`.
+
+**SENTENCES.** Five modifiers' sentences and the status row Void Rift changed (`tools/reapply_void_enemy_modifiers_workbook.py`).
+`tools/tests/test_void_enemy_modifiers_match_their_rows.py` holds the figures against them.
+
+**NOT PROVED.**
+- Whether All Consuming beside a character's own Void stacks lowers health faster than leech can follow at tier 1.
+- Whether Corrupted and Void Rift on one creature leave a player enough free ground.
+- Whether echoes are too strong on bosses. By the model at tier 8, before defences, all echoes of one creature's life add up to 11% of the
+  reference character's health for an Elite, 71% for a Boss and 136% for a Cataclysm Boss.
+- The modifiers' clocks, fields, rifts, patches and echoes are not saved: a creature restored from a save starts its clocks again.
+  Whether it has split is saved, so it splits once in its life across a load too.
+
+---
+
+## 2026-12-22 — The Void is one of the Cataclysms a character meets first: Demonic, Death, War and the Void
+
+**SAID FIRST.** Nobody has played a campaign against it. Its caster who pulls is not built, because the owner has yet to add the model
+"Paragon: Gideon", and Demonic creatures fill the places the Void has no creature of its own for.
+
+**WHY NOW.** The owner asked for the rest of the Void on 2026-12-22, and this is step 7b of the Void plan they approved on 2026-12-21.
+It waited for the Void's boss, its room, its two creatures and the rule that removes void stacks. All of them are in. The rule is
+the owner's of 2026-11-26: "yeah only draw the ones that are built."
+
+**WHAT A CAMPAIGN DOES NOW.**
+
+| Campaign | The Cataclysms it faces |
+| :-- | :-- |
+| A new character, tier 1 | Demonic, Death, War or the Void, one chance in four each. It was one in three without the Void |
+| A new character, tier 4 | All four, in the character's own order. The fourth was one of the five that are not built |
+| Tier 5 and above | The four, then one that is not built for each tier more |
+| A campaign saved before this | The ones it was saved with |
+| The one after it, when it is lost | The same ones again |
+| The one after it, when it is won | The same ones, and the first of the character's order now that it did not face |
+
+The character's order still comes from its seed alone. The four are shuffled among themselves exactly as before, so taking the Void
+out of a character's order leaves Demonic, Death and War in the order they had.
+
+**ONE PRICE MOVES.** Skills are priced by how many of a floor's creatures are heavily armoured. The Rift Duelist and the Voidling, both
+light, now count: 5 of 16 and not 5 of 14. War's Sundering Arc, which deals 20% more to heavily armoured enemies, goes from 307% to
+309% weapon damage (`tools/apply_void_joins_the_first_draw_2026_12_22.py`). No other skill moves. The list of creatures not yet met,
+`NOT_YET_ON_A_FLOOR`, is empty and is gone, and so is the script of 2026-12-12 that wrote the figures at 5 of 14.
+
+**WHICH TESTS NAMED THE OLD DRAW.** The tests that begin a campaign to measure something else hold the list of 2026-11-26 and do not
+move. Changed: `Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathWarAndTheVoid` (its name and its count),
+`Cataclysm.CataclysmDraw.TwoCharactersWithDifferentSeedsCanFaceDifferentCataclysms` (tier 5, because at tier 4 every character now
+faces the same four), and the Python tests of the drawn order in `sim/tests` and `tools/tests`.
+
+**MEASURED IN THE SIMULATION, NOT IN THE GAME,** on 2026-12-22 with this change: tier 1, the way of playing `triage`, no upgrade
+tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about as often as Death, and more often than Demonic and War.
+
+| Cataclysm | Campaigns won | Cities lost on average |
+|---|---|---|
+| Demonic | 34.0% (give or take 2.1) | 2.09 |
+| Death | 52.75% (give or take 2.2) | 0.58 |
+| War | 12.7% (give or take 1.5) | 19.77 |
+| The Void | 54.65% (give or take 2.2) | 2.53 |
+
+---
+
 ## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the owner's approved page. The third stage, how an area

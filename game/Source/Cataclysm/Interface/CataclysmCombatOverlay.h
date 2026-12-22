@@ -940,6 +940,13 @@ public:
 	static FString WarModifierTextFor(const AActor* Actor);
 
 	/**
+	 * What the Void's enemy modifiers have done to a creature, in words, or empty: "Split" (the second half of one that
+	 * split) and "Nullification Field" (its field stands now). 2026-12-22. What they do to the player is in the player's
+	 * list of effects (`UCataclysmPlayerEffects`).
+	 */
+	static FString VoidModifierTextFor(const AActor* Actor);
+
+	/**
 	 * "Second Self" under the health bar of the minion or thrall A Second Self
 	 * chose, or empty. Issue #1515. First on the line, for "Harbinger"'s reason:
 	 * it says what the creature is. Nothing else on screen marks a minion.

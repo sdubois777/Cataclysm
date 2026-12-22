@@ -959,6 +959,11 @@ void ACataclysmGroundZone::AlsoHealItsOwner(float Scale)
 	OwnersRegenerationScale = FMath::Max(1.0f, Scale);
 }
 
+void ACataclysmGroundZone::BelongToTheFloor()
+{
+	SetOwner(ACataclysmFloorHazardSource::ForFloor(GetWorld()));
+}
+
 bool ACataclysmGroundZone::Covers(const FVector& Point) const
 {
 	// THE SAME TEST THE SWEEP MAKES, and deliberately the same one:
