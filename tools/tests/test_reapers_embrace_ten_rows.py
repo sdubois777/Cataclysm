@@ -184,7 +184,8 @@ def test_the_engine_reads_the_soul_strike_stacks_by_the_six_pieces_event():
 
 def test_the_execute_and_the_cull_share_one_execution():
     """C1, read from the C++: `KillIfLeftBelow` is called by both and holds
-    the one `ReduceHealthDirectly`. THE CONTROL is the execute's trigger
+    the one `ReduceHealthDirectly`. The execute calls it through
+    `ExecuteWithNoRow`, which The Maw's eating calls too (2026-12-22). THE CONTROL is the execute's trigger
     cooldown, which only the execute starts."""
     source = ASC.read_text(encoding="utf-8")
     kill = body_of(source,
@@ -197,7 +198,11 @@ def test_the_execute_and_the_cull_share_one_execution():
     assert "ReduceHealthDirectly(By, Struck, Health);" in kill
     assert "ReduceHealthDirectly" not in execute
     assert "ReduceHealthDirectly" not in cull
-    assert "KillIfLeftBelow(By, Asked.BelowPercent)" in execute
+    assert "ExecuteWithNoRow(By, Asked.BelowPercent)" in execute
+    with_no_row = body_of(
+        source, "bool UCataclysmAbilitySystemComponent::ExecuteWithNoRow(")
+    assert "KillIfLeftBelow(By, BelowPercent)" in with_no_row
+    assert "ReduceHealthDirectly" not in with_no_row
     assert "KillIfLeftBelow(By, Asked.BelowPercent)" in cull
     assert "NoteExecuteMade" in execute
     assert "NoteExecuteMade" not in cull
