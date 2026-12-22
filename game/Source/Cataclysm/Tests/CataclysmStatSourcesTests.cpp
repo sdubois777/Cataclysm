@@ -50,6 +50,16 @@ namespace CataclysmStatSourcesTest
 	const TCHAR* const ActsAfterTheSum = TEXT("a limit or an effect on you acts after this");
 	const TCHAR* const OnlyInsideADungeon = TEXT("only while you are inside a dungeon");
 
+	/** A weapon of that base at `GearLevel`, carrying Demonic. */
+	FCataclysmItem WeaponAt(const TCHAR* Base, int32 GearLevel)
+	{
+		FCataclysmItem Out;
+		Out.Base = FName(Base);
+		Out.GearLevel = GearLevel;
+		Out.DamageTypes = {FName(TEXT("Demonic"))};
+		return Out;
+	}
+
 	struct FSheetCharacter
 	{
 		explicit FSheetCharacter(UWorld* World)
@@ -77,12 +87,16 @@ namespace CataclysmStatSourcesTest
 		/** The stats of a level 10 Ravager with 8 Constitution, 3 points in Thick Hide, a Greataxe and `Head`. */
 		void Wear(const FCataclysmItem& Head) const
 		{
-			FCataclysmItem Greataxe;
-			Greataxe.Base = FName(TEXT("Weapon_Greataxe"));
-			Greataxe.DamageTypes = {FName(TEXT("Demonic"))};
+			WearAll({TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Head, Head),
+					 TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Weapon1,
+															   WeaponAt(TEXT("Weapon_Greataxe"), 0))});
+		}
+
+		/** The same character wearing `Worn` and nothing else. */
+		void WearAll(const TArray<TPair<ECataclysmGearSlot, FCataclysmItem>>& Worn) const
+		{
 			UCataclysmEquipmentComponent* Wardrobe = NewObject<UCataclysmEquipmentComponent>(GetTransientPackage());
-			Wardrobe->RestoreWornGear({TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Head, Head),
-									   TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Weapon1, Greataxe)});
+			Wardrobe->RestoreWornGear(Worn);
 
 			FCataclysmPlayerBuild Build;
 			Build.Level = 10;
@@ -264,6 +278,71 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesUpgradeTest,
 	return true;
 }
 
+/** Attack damage is the last row of the Offence group: both weapons together, and what each one's upgrades added. */
+CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesWeaponsTest,
+	"Cataclysm.StatSources.AttackDamageIsARowThatAddsBothWeapons")
+{
+	using namespace CataclysmStatSourcesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FString Damage = UCataclysmItemModifiers::AttackDamageStat;
+	for (const ECataclysmSheetGroup Group : UCataclysmCharacterSheetLayout::Groups())
+	{
+		TArray<FString> Expected = UCataclysmCharacterSheetLayout::StatsIn(Group);
+		if (Group == ECataclysmSheetGroup::Offence)
+		{
+			Expected.Add(Damage);
+		}
+		TestTrue(*FString::Printf(TEXT("the rows of %s are its stats, and attack damage last in Offence alone"),
+								  *UCataclysmCharacterSheetLayout::HeadingFor(Group)),
+				 UCataclysmCharacterSheetLayout::RowsIn(Group) == Expected);
+	}
+
+	using FWorn = TPair<ECataclysmGearSlot, FCataclysmItem>;
+	const FCataclysmItem AxeAtFour = WeaponAt(TEXT("Weapon_Axe"), 4);
+	const FCataclysmItem Sword = WeaponAt(TEXT("Weapon_Sword"), 0);
+	const FSheetCharacter Both(World);
+	const FSheetCharacter AxeAlone(World);
+	const FSheetCharacter AxeAsFound(World);
+	const FSheetCharacter SwordAlone(World);
+	Both.WearAll({FWorn(ECataclysmGearSlot::Weapon1, AxeAtFour), FWorn(ECataclysmGearSlot::Weapon2, Sword)});
+	AxeAlone.WearAll({FWorn(ECataclysmGearSlot::Weapon1, AxeAtFour)});
+	AxeAsFound.WearAll({FWorn(ECataclysmGearSlot::Weapon1, WeaponAt(TEXT("Weapon_Axe"), 0))});
+	SwordAlone.WearAll({FWorn(ECataclysmGearSlot::Weapon1, Sword)});
+
+	auto Figure = [&Damage](const FSheetCharacter& Who)
+	{
+		return UCataclysmCharacterSheetLayout::FigureFor(Damage, Who.AbilitySystem);
+	};
+	const FCataclysmStatModifier* FromAxe = AxeAlone.Recorded(*Damage, ECataclysmModifierSource::GearImplicit);
+	const FCataclysmStatModifier* FromAxeAsFound =
+		AxeAsFound.Recorded(*Damage, ECataclysmModifierSource::GearImplicit);
+	const FCataclysmStatModifier* FromSword = SwordAlone.Recorded(*Damage, ECataclysmModifierSource::GearImplicit);
+	if (!TestTrue(TEXT("set-up: each weapon gives attack damage"), FromAxe && FromAxeAsFound && FromSword))
+	{
+		return false;
+	}
+	TestTrue(TEXT("THE UPGRADES RAISE THE ROW'S FIGURE"), Figure(AxeAlone) > Figure(AxeAsFound));
+	TestEqual(TEXT("TWO WEAPONS COUNT TOGETHER"), Figure(Both), Figure(AxeAlone) + Figure(SwordAlone), 0.05f);
+
+	const TArray<FString> Lines = Both.Hover(Damage);
+	AddInfo(FString::Join(Lines, TEXT(" | ")));
+	TestEqual(TEXT("one line for the Axe, with what its upgrades added"), LineWith(Lines, TEXT(" from your Axe")),
+			  FString::Printf(TEXT("+%s from your Axe +4 (+%s before its upgrades)"), *Plain(FromAxe->Value),
+							  *Plain(FromAxeAsFound->Value)));
+	TestEqual(TEXT("and one for the Sword"), LineWith(Lines, TEXT(" from your Sword")),
+			  FString::Printf(TEXT("+%s from your Sword"), *Plain(FromSword->Value)));
+	TestTrue(TEXT("the row itself says that two weapons count together"),
+			 UCataclysmCharacterSheetLayout::LineFor(Damage, Both.AbilitySystem, 1)
+				 .Note.Contains(TEXT("Two weapons count together")));
+	return true;
+}
+
 /** A modifier for certain skills or for a certain moment is not in the figure, and the text lists it apart. */
 CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesLeftOutTest,
 	"Cataclysm.StatSources.WhatTheFigureLeavesOutIsListedApart")
@@ -344,7 +423,12 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesSumTest,
 	const FSheetCharacter Character(World);
 	Character.Wear(HelmAt(5));
 	int32 Summed = 0;
-	for (const FString& Stat : UCataclysmCharacterSheetLayout::SheetStats())
+	TArray<FString> Rows;
+	for (const ECataclysmSheetGroup Group : UCataclysmCharacterSheetLayout::Groups())
+	{
+		Rows.Append(UCataclysmCharacterSheetLayout::RowsIn(Group));
+	}
+	for (const FString& Stat : Rows)
 	{
 		const TArray<FString> Lines = Character.Hover(Stat);
 		TestEqual(*FString::Printf(TEXT("%s opens with the row's name and figure"), *Stat), Lines[0],
@@ -449,7 +533,7 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesSheetTest,
 				  UCataclysmCharacterSheetLayout::HeadingFor(Group));
 		TestEqual(*FString::Printf(TEXT("and hovering it says nothing (%d)"), Index), Sheet->RowToolTip(Index), FString());
 		++Index;
-		for (const FString& Stat : UCataclysmCharacterSheetLayout::StatsIn(Group))
+		for (const FString& Stat : UCataclysmCharacterSheetLayout::RowsIn(Group))
 		{
 			TestEqual(*FString::Printf(TEXT("hovering %s says where it comes from"), *Stat), Sheet->RowToolTip(Index),
 					  UCataclysmCharacterSheetLayout::SourcesTooltipFor(Stat, Character.AbilitySystem));

@@ -15,8 +15,8 @@ class UPanelWidget;
 class UTextBlock;
 
 /**
- * What the character actually has: 46 stats, and the eight attributes a player
- * spends points into.
+ * What the character actually has: 46 stats and its attack damage, and the eight
+ * attributes a player spends points into.
  *
  * WHY IT EXISTS. Nothing in this game showed a player a single stat. Not
  * health, not armour, not resistance, and not the difficulty tier's resistance
@@ -194,9 +194,9 @@ protected:
 	TObjectPtr<UPanelWidget> AttributeBox;
 
 	/**
-	 * Where the 46 stat rows and the five headings go.
+	 * Where the stat rows and the five headings go: the 46 stats and attack damage.
 	 *
-	 * A SCROLL BOX IN THE BLUEPRINT, because 51 lines do not fit a window. This
+	 * A SCROLL BOX IN THE BLUEPRINT, because 52 lines do not fit a window. This
 	 * is typed as the general panel so that whoever opens the designer may
 	 * change it to a vertical box or a wrap box without breaking the bind.
 	 */

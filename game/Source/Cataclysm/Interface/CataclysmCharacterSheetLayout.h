@@ -103,8 +103,8 @@ struct CATACLYSM_API FCataclysmStatLine
  * automation test `Cataclysm.Attributes.CharacterSheetIsComplete` counts the
  * attribute sets against that number and names every attribute deliberately
  * left off. Sixteen attributes carry a comment saying in as many words that
- * they are NOT on the character sheet. This class reads the same 46 and adds
- * nothing, so a stat cannot appear on the screen that the model does not model.
+ * they are NOT on the character sheet. This class reads the same 46, and one row
+ * more stands beside them since 2026-12-21: attack damage (`RowsIn`).
  * `tools/tests/test_the_character_sheet_shows_the_model_stats.py` fails if the
  * two lists ever disagree.
  *
@@ -180,6 +180,15 @@ public:
 	/** All 46, in group order. */
 	static const TArray<FString>& SheetStats();
 
+	/**
+	 * The stats one group's rows show, in order: `StatsIn`'s, and attack damage after the last of the Offence group's.
+	 *
+	 * ATTACK DAMAGE IS NOT ONE OF THE 46, because it is the weapon's and not the character's. It has a row since
+	 * 2026-12-21, the coordinating session's ruling, because a weapon's upgrades raise it and nothing else on the screen
+	 * showed that they did. `SheetStats` leaves it out, so the item comparison says what it said, the hit included.
+	 */
+	static TArray<FString> RowsIn(ECataclysmSheetGroup Group);
+
 	/** What a player calls one stat. "armor" becomes "Armour". */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Character")
 	static FString NameFor(const FString& Stat);
@@ -235,7 +244,7 @@ public:
 	/** What gave one modifier on `Stat`, in a player's words: "your Helm +5", "the passive Thick Hide". */
 	static FString SourceWords(const FString& Stat, const FCataclysmStatModifier& Modifier);
 
-	/** Every row in one group. */
+	/** Every row in one group: one line for each stat of `RowsIn`. */
 	static TArray<FCataclysmStatLine> LinesIn(ECataclysmSheetGroup Group,
 											  const UAbilitySystemComponent* ASC,
 											  int32 DifficultyTier);

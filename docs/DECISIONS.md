@@ -2,13 +2,11 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — Hovering a stat on the character sheet lists where it comes from; the sheet's cooldown reduction is the share a cooldown really loses
+## 2026-12-21 — Hovering a stat on the character sheet lists where it comes from; attack damage has a line there; the sheet's cooldown reduction is the share a cooldown really loses
 
 **SAID FIRST.**
 - **Nobody has played it, and no picture of the text has been taken yet.** What was run is in the pull request.
-- **A weapon's damage cannot be checked there.** Attack damage is not a line of the sheet, by the design's own table ("The
-  equipped weapon: attack speed, and off this sheet, attack range and attack damage"). So neither a weapon's upgrades nor
-  the empire upgrade tree's increase to attack damage shows there. The tree's equal increase to spell damage does.
+- **The attack damage line is the coordinating session's ruling of 2026-12-21, not the owner's.**
 
 **WHY.** The owner asked twice for a way to see it: "Verify for me that the + upgrades I did to my equipment actually
 increased the stats" (2026-11-19) and "verify my empire passive tree is actually applying" (2026-12-03). The sheet showed
@@ -25,6 +23,14 @@ one figure for each stat and nothing of what made it.
   tree can raise. Inside one the tree is a line like any other, the sum of its nodes.
 - When a limit or an effect changes the stat after the sum, the text says so and gives the figure held.
 - A dungeon rule and a running skill are named by kind and not by name.
+
+**ATTACK DAMAGE HAS A LINE, LAST IN THE OFFENCE GROUP**, with the same hover text. Ruled by the coordinating session, because
+the owner asked on 2026-11-19 to verify that the upgrades raise the stats, and for a weapon this line is the only place where
+a player can see it. The design's table said "off this sheet, attack range and attack damage"; it now keeps only attack
+range off. The simulation's list of 46 stats is unchanged, and the item comparison, which reads that list, says what it said.
+- **One figure is true for both hands.** The game adds both weapons' damage into one stat, and every skill deals a percentage
+  of that stat (`UCataclysmSkillEffects::WeaponDamageOf`). No code that prices a hit reads one weapon alone, so the ruling's
+  other form, "124 / 98", is not needed. The line says "Two weapons count together, whichever skill you use."
 
 **THE SHAPE, AND WHY.** Each modifier (`FCataclysmStatModifier`) now carries the data row that gave it, the item it is on,
 that item's upgrade level, and its value at +0. Nothing is worked out from these four. They are row names and not words, and

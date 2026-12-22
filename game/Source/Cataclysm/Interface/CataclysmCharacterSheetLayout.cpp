@@ -245,6 +245,16 @@ const TArray<FString>& UCataclysmCharacterSheetLayout::SheetStats()
 	return All;
 }
 
+TArray<FString> UCataclysmCharacterSheetLayout::RowsIn(ECataclysmSheetGroup Group)
+{
+	TArray<FString> Rows = StatsIn(Group);
+	if (Group == ECataclysmSheetGroup::Offence)
+	{
+		Rows.Add(UCataclysmItemModifiers::AttackDamageStat);
+	}
+	return Rows;
+}
+
 FString UCataclysmCharacterSheetLayout::KillsLine(int32 RunKills, int32 LifetimeKills)
 {
 	return FString::Printf(TEXT("Kills this run %d   Kills %d"), RunKills, LifetimeKills);
@@ -324,6 +334,7 @@ FString UCataclysmCharacterSheetLayout::NameFor(const FString& Stat)
 		{TEXT("penetration"), TEXT("Resistance penetration")},
 		{TEXT("armor_penetration"), TEXT("Armour penetration")},
 		{TEXT("spell_damage"), TEXT("Spell damage")},
+		{UCataclysmItemModifiers::AttackDamageStat, TEXT("Attack damage")},
 
 		{TEXT("movement_speed"), TEXT("Movement speed")},
 		{TEXT("cooldown_reduction"), TEXT("Cooldown reduction")},
@@ -577,6 +588,15 @@ FCataclysmStatLine UCataclysmCharacterSheetLayout::LineFor(
 				: FString());
 	}
 
+	// ONE FIGURE FOR BOTH HANDS, AND THAT IS WHAT EVERY SKILL USES: the game adds the two weapons' damage into this one
+	// stat, and a skill deals its percentage of it (`UCataclysmSkillEffects::WeaponDamageOf`). No skill reads one hand's.
+	if (Stat == UCataclysmItemModifiers::AttackDamageStat)
+	{
+		return FCataclysmStatLine(
+			Name, Number(ReadStat(ASC, Stat)),
+			TEXT("Every skill deals a percentage of this. Two weapons count together, whichever skill you use."));
+	}
+
 	if (Stat == TEXT("attack_speed"))
 	{
 		return FCataclysmStatLine(
@@ -724,7 +744,7 @@ TArray<FCataclysmStatLine> UCataclysmCharacterSheetLayout::LinesIn(
 {
 	TArray<FCataclysmStatLine> Lines;
 
-	for (const FString& Stat : StatsIn(Group))
+	for (const FString& Stat : RowsIn(Group))
 	{
 		Lines.Add(LineFor(Stat, ASC, DifficultyTier));
 	}
@@ -1057,9 +1077,11 @@ namespace
 			return TEXT("Base: none");
 		}
 		// THE TWO NO CLASS GIVES (`UCataclysmEquipmentComponent::StatBasesFromWeapons`). Critical strike chance is the
-		// skill's, the same figure for every skill, and a character holding no weapon has none.
+		// skill's, the same figure for every skill, and a character holding no weapon has none. ATTACK DAMAGE HAS A BASE
+		// ONLY WHILE THE WEAPON STANDS IN THE GROUND: a weapon's damage is an amount added, and no class gives any.
 		const TCHAR* From = Stat == UCataclysmItemModifiers::AttackSpeedStat ? TEXT("your weapon")
 			: Stat == UCataclysmItemModifiers::CritChanceStat				   ? TEXT("the skill you use")
+			: Stat == UCataclysmItemModifiers::AttackDamageStat				   ? TEXT("your bare hands")
 																			   : TEXT("your class and level");
 		return FString::Printf(TEXT("Base: %s from %s"), *InStatUnit(Stat, Base), From);
 	}

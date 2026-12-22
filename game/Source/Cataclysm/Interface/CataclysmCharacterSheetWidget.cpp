@@ -177,7 +177,7 @@ void UCataclysmCharacterSheetWidget::WriteStatRows()
 		AddRow(UCataclysmCharacterSheetLayout::HeadingFor(Group), /*bIsHeading*/ true);
 
 		// ONE LINE FOR EACH STAT OF THE GROUP, IN ITS ORDER, and where that stat comes from on hover. 2026-12-21.
-		const TArray<FString>& Stats = UCataclysmCharacterSheetLayout::StatsIn(Group);
+		const TArray<FString> Stats = UCataclysmCharacterSheetLayout::RowsIn(Group);
 		const TArray<FCataclysmStatLine> Lines = UCataclysmCharacterSheetLayout::LinesIn(Group, ASC, Tier);
 		for (int32 Index = 0; Index < Lines.Num(); ++Index)
 		{
