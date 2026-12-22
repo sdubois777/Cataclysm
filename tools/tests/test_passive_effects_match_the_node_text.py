@@ -2150,8 +2150,9 @@ CONDITION_WORDS = {
 
     # "while you have not attacked in the last 3 seconds" is the only wording in
     # the trees, and "not attacked" is unique to it.
-    # AND THE AVATAR OF MADNESS' "while no enemy has hit you in the last 3 seconds" (Quiet Corner).
-    "not_attacked_for_seconds": (("not attacked", "no enemy has hit you in the last"), "{value:g} second"),
+    "not_attacked_for_seconds": ("not attacked", "{value:g} second"),
+    # THE OTHER WAY ROUND, the Avatar of Madness' Quiet Corner: "while no enemy has hit you in the last 3 seconds".
+    "not_hit_for_seconds": ("no enemy has hit you in the last", "{value:g} second"),
 
     # THE FIRST PREDICATE THAT COMPARES A DISTANCE. Standing Apart, the
     # Ritualist's 100-point capstone third option, reads "You take 25% less

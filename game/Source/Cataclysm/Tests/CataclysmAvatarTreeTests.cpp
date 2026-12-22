@@ -172,9 +172,13 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarMadnessLastsTest,
 	TestTrue(TEXT("set-up: it goes mad"), Madden(Player, Enemy, /*Magnitude=*/3.0f));
 	TestEqual(TEXT("**a madness from a chance of 300% lasts 3 seconds**"), SecondsOf(Enemy), 3.0f, 0.01f);
 	Calm(Enemy);
-	Player.System->SetNumericAttributeBase(NodeCombat::GetMadnessChanceAttribute(), 300.0f);
+	// ITS STAT LINE, WHICH A HIT READS, AND NOT THE ATTRIBUTE BESIDE IT.
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(FName(TEXT("madness_chance"))).Base = 300.0f;
+	Player.System->SetStatInputs(MoveTemp(Lines));
 	Player.Hit(Enemy, SingularityMelee);
 	TestEqual(TEXT("**and so does a hit's**"), SecondsOf(Enemy), 3.0f, 0.01f);
+	Player.Take({{TEXT("AvatarofMadness_basic_spine_000"), 1, 0}});
 
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

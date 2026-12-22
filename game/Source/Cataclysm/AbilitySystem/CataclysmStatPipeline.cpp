@@ -226,6 +226,7 @@ namespace
 		{ TEXT("seconds_after_enemy_maddened"), ECataclysmStatCondition::WithinSecondsOfEnemyMaddened },
 		{ TEXT("mad_enemy_near"),               ECataclysmStatCondition::MadEnemyNear },
 		{ TEXT("target_has_another_enemy_within_metres"), ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres },
+		{ TEXT("not_hit_for_seconds"),          ECataclysmStatCondition::NotHitForSeconds },
 	};
 
 	struct FNamedStatScale
@@ -709,6 +710,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::GadgetReprievedBelowFullHealth:
 	case C::GadgetFellBelowQuarterWithinSeconds:
 	case C::NotAttackedForSeconds:
+	case C::NotHitForSeconds:
 	case C::MovedWithinSeconds:
 	case C::InCombat:
 	case C::OutOfCombat:
@@ -1453,6 +1455,10 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::WithinSecondsOfEnemyMaddened:
 		return State.SecondsSinceEnemyMaddened >= 0.0f && State.SecondsSinceEnemyMaddened <= Value;
+
+	case ECataclysmStatCondition::NotHitForSeconds:
+		// NEGATIVE IS "NEVER HIT", which is not hit in the last seconds either.
+		return State.SecondsSinceHitTaken < 0.0f || State.SecondsSinceHitTaken >= Value;
 
 	case ECataclysmStatCondition::MadEnemyNear:
 		return State.MadEnemiesNear > 0;
@@ -3031,7 +3037,8 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	// the silent failure the checks above exist for.
 	if ((Modifier.Condition == ECataclysmStatCondition::StationaryForSeconds
 			|| Modifier.Condition == ECataclysmStatCondition::PlayerStationaryForSeconds
-			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds)
+			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds
+			|| Modifier.Condition == ECataclysmStatCondition::NotHitForSeconds)
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(
