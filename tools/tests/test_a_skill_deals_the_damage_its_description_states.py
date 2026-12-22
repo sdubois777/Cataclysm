@@ -73,6 +73,9 @@ NOT_THE_BLOW = {
     # Haymaker's 100% is an extra dealt when the target is thrown into a wall,
     # on top of the blow, rather than the blow itself.
     "Haymaker",
+    # Under Its Skin (2026-12-22): 400% to 900% is what the enemy its user was inside takes, `MinDamagePercent` and
+    # `MaxDamagePercent`. Its Damage Percent is the 300% that every other enemy takes.
+    "Under Its Skin",
 }
 
 

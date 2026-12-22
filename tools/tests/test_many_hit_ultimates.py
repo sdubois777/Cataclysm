@@ -66,7 +66,11 @@ def strikes_and_seconds(params: dict[str, str]) -> tuple[int, float]:
 
 
 def test_these_are_the_skills_priced_as_one_hit():
-    assert set(IN_ALL) == skill_costs.PRICED_AS_ONE_HIT == {skill.name for skill in script.SKILLS} | {"Many Arms"}
+    # AND UNDER ITS SKIN, one blow that grows with the time held: 900% after 2 seconds is 450% for every second. Its two
+    # figures are held by `test_void_skill_keys.py`.
+    others = skill_costs.PRICED_AS_ONE_HIT - {"Under Its Skin"}
+    assert "Under Its Skin" in skill_costs.PRICED_AS_ONE_HIT
+    assert set(IN_ALL) == others == {skill.name for skill in script.SKILLS} | {"Many Arms"}
 
 
 @pytest.mark.parametrize("name", sorted(IN_ALL))

@@ -26,7 +26,7 @@ entry, the research and every judgement; the short form:
 - DEBUFF: mana 3 a second of EffectDuration, x 1.5 over an area; cooldown EffectDuration.
 - SUMMON or DEPLOYABLE: mana 20 + 4 a minion, cooldown Duration.
 - ULTIMATE: mana 150 x V / 800, cooldown 20 x V / 800 held to 12 to 40 s, against the slot's reference of a 400% hit
-  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. The eleven that keep their
+  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. The twelve that keep their
   user from attacking are priced as ONE hit of the slot's 400% over their reach, plus half their ground
   (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
 - EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
@@ -111,9 +111,11 @@ TRAP_FIGURES: dict[str, tuple[int, float]] = {
 #: as many enemies at once. A flicker states no Radius, so it is priced as reaching one enemy. Many Arms was written under
 #: the ruling and the other ten since 2026-12-22 (`tools/apply_many_hit_ultimates_2026_12_22.py`); the last three strike
 #: once, and their seconds are a wind-up or a ride.
+#: UNDER ITS SKIN (`Void_Dagger_Ultimate`, 2026-12-22) strikes once too, with two figures. The owner's sentence says 150
+#: mana and 20 seconds, which is this rule's answer for its 6 m.
 PRICED_AS_ONE_HIT = frozenset({
     "Many Arms", "Everywhere at Once", "Danse Macabre", "Bladestorm", "Annihilator", "Pyroclasm", "Pandemic",
-    "Whirlwind of Steel", "The Whole Weight", "Worldbreaker", "Pale Rider",
+    "Whirlwind of Steel", "The Whole Weight", "Worldbreaker", "Pale Rider", "Under Its Skin",
 })
 
 #: The shapes that place or grant something rather than hit, which count one hit only when the row states a damage

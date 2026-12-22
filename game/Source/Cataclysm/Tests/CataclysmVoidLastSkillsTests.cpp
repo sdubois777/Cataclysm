@@ -22,12 +22,15 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
@@ -35,9 +38,10 @@
 /**
  * THE LAST VOID WEAPON SKILLS, PLAYED (2026-12-21): the Fist's and the Spear's in the group
  * `Cataclysm.VoidFistAndSpear`, the Wand's and the Whip's in `Cataclysm.VoidWandWhipDagger`. The Staff's and the
- * Warhammer's are in `CataclysmVoidSkillCodeTests.cpp`. Every test but the ones of the row keys grants a row of the
- * game's own table and uses it, so the table has to be rebuilt from `game/Data/WeaponSkills.csv` before they run. NO
- * TEST STATES A DAMAGE FIGURE OF A ROW but the ones that read the table: the others compare blows with one another.
+ * Warhammer's are in `CataclysmVoidSkillCodeTests.cpp`. AND THE DAGGER'S IN `Cataclysm.VoidDagger` (2026-12-22). Every
+ * test but the ones of the row keys grants a row of the game's own table and uses it, so the table has to be rebuilt
+ * from `game/Data/WeaponSkills.csv` before they run. NO TEST STATES A DAMAGE FIGURE OF A ROW but the ones that read the
+ * table: the others compare blows with one another.
  */
 namespace CataclysmVoidLastSkillsTest
 {
@@ -1856,6 +1860,622 @@ bool FCataclysmVoidWhipSnatchTest::RunTest(const FString&)
 	TestTrue(TEXT("1.7 seconds on both are still held"), Held(North) && Held(Boss));
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestFalse(TEXT("and 2.3 seconds on neither is"), Held(North) || Held(Boss));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE DAGGER, 2026-12-22
+// ---------------------------------------------------------------------------
+
+namespace CataclysmVoidLastSkillsTest
+{
+	/** Let go of `Skill`'s key, as the ability system tells a running skill its key came up. */
+	void LastVoidLetGo(UCataclysmMovementSkill* Skill)
+	{
+		Skill->InputReleased(Skill->GetCurrentAbilitySpecHandle(), Skill->GetCurrentActorInfo(),
+							 Skill->GetCurrentActivationInfo());
+	}
+
+	/** `Who` turned to face along -X, toward a fighter who stands west of it. */
+	void LastVoidTurnWest(const FLastVoidCreature& Who)
+	{
+		Who.Actor->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f));
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerGivenTest,
+	"Cataclysm.VoidDagger.AVoidDaggerGivesItsFiveSkillsAndTheVoidsAuraAllOfThemBuilt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Dagger carrying Void gives the five skills its rows name and the Void's Aura, in the slots the owner's list of
+ * 2026-12-21 gives them, each with a template, a cell the game reads, and its own damage, cooldown and mana.
+ */
+bool FCataclysmVoidDaggerGivenTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	using ESlot = ECataclysmAbilitySlot;
+	using EShape = ECataclysmSkillShape;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("the weapon skill table loads"), Table))
+	{
+		return false;
+	}
+	const FLastVoidRow Expected[] = {
+		{TEXT("Dagger"), ESlot::Support, TEXT("Hollow Edge"), EShape::SelfBuff, -1.0f, 8.0f, 24.0f},
+		{TEXT("Dagger"), ESlot::Heavy, TEXT("Absent Cut"), EShape::Strike, 230.0f, 0.0f, 8.0f},
+		{TEXT("Dagger"), ESlot::Ultimate, TEXT("Under Its Skin"), EShape::Movement, 300.0f, 20.0f, 150.0f},
+		{TEXT("Dagger"), ESlot::Movement, TEXT("Slip Out"), EShape::Movement, -1.0f, 3.8f, 16.0f},
+		{TEXT("Dagger"), ESlot::Special, TEXT("Trade Places"), EShape::Movement, -1.0f, 4.4f, 16.0f},
+	};
+	TestEqual(TEXT("a Void Dagger gives five skills and the Aura"),
+			  UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Dagger"), TEXT("Void")).Num(), 6);
+	for (const FLastVoidRow& Each : Expected)
+	{
+		LastVoidRowIsGiven(*this, Table, Each);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerKeysTest,
+	"Cataclysm.VoidDagger.ItsThreeNewKeysAndItsNewModeAreReadAndABadValueOrAMissingPartnerIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `HitsAgainPercent`, `HitsAgainAfter`, `SwapsWithEnemy` and `Mode=Inside` read with no error and hold their figures,
+ * and a cell with none of them holds each one's nothing. Then every refusal, each said by its reason. The generator
+ * refuses the same cells: `tools/tests/test_void_skill_keys.py`.
+ */
+bool FCataclysmVoidDaggerKeysTest::RunTest(const FString&)
+{
+	const auto Reads = [this](const TCHAR* Cell)
+	{
+		FString Error;
+		const FCataclysmSkillShapeParams Params = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' reads with no error (%s)"), Cell, *Error), Error.IsEmpty());
+		return Params;
+	};
+	const FCataclysmSkillShapeParams Again = Reads(TEXT("Duration=8; HitsAgainPercent=30; HitsAgainAfter=1.5"));
+	TestEqual(TEXT("Hollow Edge repeats 30%"), Again.HitsAgainPercent, 30.0f, 0.001f);
+	TestEqual(TEXT("a second and a half later"), Again.HitsAgainAfterSeconds, 1.5f, 0.001f);
+	TestTrue(TEXT("Trade Places swaps with an enemy"),
+			 Reads(TEXT("Mode=Swap; Range=12; SwapsWithEnemy=1; Ailment=VoidSplinter")).bSwapsWithEnemy);
+	const FCataclysmSkillShapeParams Inside =
+		Reads(TEXT("Mode=Inside; Range=10; Radius=6; Duration=2; MinDamagePercent=400; MaxDamagePercent=900"));
+	TestTrue(TEXT("Under Its Skin goes inside"), Inside.MovementMode == ECataclysmMovementMode::Inside);
+	TestEqual(TEXT("for 400% at the least"), Inside.MinDamagePercent, 400.0f, 0.001f);
+	TestEqual(TEXT("and 900% at the most"), Inside.MaxDamagePercent, 900.0f, 0.001f);
+
+	TestEqual(TEXT("control: a buff with neither key repeats nothing"),
+			  Reads(TEXT("Duration=8")).HitsAgainPercent, 0.0f);
+	TestFalse(TEXT("control: a swap without the key is no enemy's"),
+			  Reads(TEXT("Mode=Swap; Range=12")).bSwapsWithEnemy);
+
+	struct FRefusal
+	{
+		const TCHAR* Cell;
+		const TCHAR* Says;
+	};
+	const TCHAR* const Together = TEXT("HitsAgainPercent and HitsAgainAfter are stated together");
+	const TCHAR* const Trade = TEXT("SwapsWithEnemy needs Mode=Swap and a Range above nought");
+	const TCHAR* const Stay =
+		TEXT("Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought");
+	const FRefusal Refused[] = {
+		{TEXT("Duration=8; HitsAgainPercent=0; HitsAgainAfter=1.5"), TEXT("HitsAgainPercent=0 must be above nought")},
+		{TEXT("Duration=8; HitsAgainPercent=30; HitsAgainAfter=0"), TEXT("HitsAgainAfter=0 must be above nought")},
+		{TEXT("Duration=8; HitsAgainPercent=30"), Together},
+		{TEXT("Duration=8; HitsAgainAfter=1.5"), Together},
+		{TEXT("Mode=Swap; Range=12; SwapsWithEnemy=2"), TEXT("SwapsWithEnemy=2 must be 1")},
+		{TEXT("Mode=Blink; Range=12; SwapsWithEnemy=1"), Trade},
+		{TEXT("Mode=Swap; SwapsWithEnemy=1"), Trade},
+		{TEXT("Mode=Inside; Range=10; Radius=6; MinDamagePercent=400; MaxDamagePercent=900"), Stay},
+		{TEXT("Mode=Inside; Range=10; Radius=6; Duration=2; MaxDamagePercent=900"), Stay},
+		{TEXT("Mode=Inside; Range=10; Radius=6; Duration=2; MinDamagePercent=400; MaxDamagePercent=300"), Stay},
+	};
+	for (const FRefusal& Each : Refused)
+	{
+		FString Error;
+		UCataclysmSkillShapes::ParseParams(Each.Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' is refused with '%s' (said '%s')"), Each.Cell, Each.Says, *Error),
+				 Error.Contains(Each.Says));
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerHollowEdgeTest,
+	"Cataclysm.VoidDagger.HollowEdgeLandsEachHitAgainASecondAndAHalfLaterForThreeTenthsAndOnlyOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Hollow Edge, on a player character, whose hits are announced as they are in play. While it runs a hit of 100% lands;
+ * 1.3 seconds later nothing more has, 1.7 seconds later three tenths of it has, and two seconds after that nothing
+ * else: the second hit does not repeat. THE CONTROLS: a hit before the buff, and one after its 8 seconds, land once.
+ */
+bool FCataclysmVoidDaggerHollowEdgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: a player"), State && Controller && Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	FLastVoidCreature Struck(World, FVector(3.0f * LastVoidMetre, 0.0f, 0.0f));
+	FCataclysmWeaponSkill Row;
+	if (!TestTrue(TEXT("set-up: the row is in the table"),
+				  System && UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(),
+															   FName(TEXT("Void_Dagger_Support")), Row)))
+	{
+		return false;
+	}
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+	const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+		UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Player);
+	FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmSelfBuffSkill* Skill = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+	const auto HitOnce = [&]()
+	{
+		System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 1000.0f);
+		return LastVoidPlainHit(Player, Struck.Actor, [&Struck]() { return Struck.Lost(); });
+	};
+
+	const float Before = HitOnce();
+	TestTrue(TEXT("set-up: a hit takes something"), Before > 100.0f);
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("control: before the buff a hit lands once"), Struck.Lost(), Before, 0.5f);
+
+	TestTrue(TEXT("it is used"), System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false));
+	const float Already = Struck.Lost();
+	const float Hit = HitOnce();
+	CataclysmTestWorld::RunClock(World, 1.3f);
+	TestEqual(TEXT("1.3 seconds on, the hit has not come again"), Struck.Lost() - Already, Hit, 0.5f);
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestEqual(TEXT("1.7 seconds on, it has, for 30% of it"), Struck.Lost() - Already, Hit * 1.3f, Hit * 0.01f);
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("and the second hit does not come again"), Struck.Lost() - Already, Hit * 1.3f, Hit * 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 4.6f);
+	TestFalse(TEXT("8.3 seconds on, the buff has ended"), Skill->IsActive());
+	const float AfterIt = Struck.Lost();
+	const float Late = HitOnce();
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("control: and a hit lands once again"), Struck.Lost() - AfterIt, Late, 0.5f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerAbsentCutTest,
+	"Cataclysm.VoidDagger.AbsentCutStabsOneEnemySplintersItAndTakesTwiceAsMuchFromBehind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Absent Cut: a creature 2 m ahead with its back to the fighter loses twice what one that faces its fighter loses, and
+ * both are splintered. THE CONTROL: a second creature in the stab's arc, a little farther off, is not struck.
+ */
+bool FCataclysmVoidDaggerAbsentCutTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FVector Elsewhere(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector Ahead(2.0f * LastVoidMetre, 0.0f, 0.0f);
+	FLastVoidFighter Behind(World, FVector::ZeroVector);
+	FLastVoidCreature Unaware(World, Ahead);
+	FLastVoidCreature Beside(World, FVector(2.2f * LastVoidMetre, 1.1f * LastVoidMetre, 0.0f));
+	FLastVoidFighter Before(World, Elsewhere);
+	FLastVoidCreature Facing(World, Elsewhere + Ahead);
+	LastVoidTurnWest(Facing);
+	UCataclysmStrikeSkill* FromBehind = Behind.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Dagger_Heavy"));
+	UCataclysmStrikeSkill* FromBefore = Before.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Dagger_Heavy"));
+	if (!TestTrue(TEXT("set-up: the row is granted twice"), FromBehind && FromBefore))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("one is used from behind"), Behind.UseAimedAt(FromBehind, Ahead));
+	TestTrue(TEXT("and one from the front"), Before.UseAimedAt(FromBefore, Elsewhere + Ahead));
+	TestTrue(TEXT("the one from the front takes something"), Facing.Lost() > 0.0f);
+	TestEqual(TEXT("the one from behind takes twice as much"), Unaware.Lost(), Facing.Lost() * 2.0f,
+			  Facing.Lost() * 0.01f);
+	TestTrue(TEXT("both are splintered"), Unaware.Carries(LastVoidSplinter) && Facing.Carries(LastVoidSplinter));
+	TestEqual(TEXT("control: the second enemy in the arc is not struck"), Beside.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerSlipOutTest,
+	"Cataclysm.VoidDagger.SlipOutRunsNineMetresThroughEnemiesUntargetableAndStrikesEachAsFromBehind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Slip Out: a fighter runs 9 m east through two creatures that face them. A third of a second in they are untargetable;
+ * at the end they stand 9 m away, can be targeted again, and each creature has been struck once. AS THOUGH FROM BEHIND:
+ * a second fighter, whose skill is given 100% more damage from behind, takes twice as much from a creature facing them
+ * too. THE CONTROL: a creature 4 m beside the path is not struck.
+ */
+bool FCataclysmVoidDaggerSlipOutTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FVector Elsewhere(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector End(9.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector FirstAt(3.0f * LastVoidMetre, 0.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature First(World, FirstAt);
+	FLastVoidCreature Second(World, FVector(6.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidCreature Aside(World, FVector(4.5f * LastVoidMetre, 4.0f * LastVoidMetre, 0.0f));
+	FLastVoidFighter Sharper(World, Elsewhere);
+	FLastVoidCreature Third(World, Elsewhere + FirstAt);
+	LastVoidTurnWest(First);
+	LastVoidTurnWest(Second);
+	LastVoidTurnWest(Third);
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Movement"));
+	UCataclysmMovementSkill* Doubled = Sharper.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Movement"));
+	if (!TestTrue(TEXT("set-up: the row is granted twice"), Skill && Doubled))
+	{
+		return false;
+	}
+	Doubled->Params.MoreDamageFromBehind = 100.0f;
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, End));
+	TestTrue(TEXT("and by the second fighter"), Sharper.UseAimedAt(Doubled, Elsewhere + End));
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestTrue(TEXT("while they run they cannot be targeted"), UCataclysmSkillEffects::IsUntargetable(User.Actor));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and at the end they can"), UCataclysmSkillEffects::IsUntargetable(User.Actor));
+	TestTrue(FString::Printf(TEXT("they stand 9 m away (%.0f cm off)"),
+							 FVector::Dist2D(User.Actor->GetActorLocation(), End)),
+			 FVector::Dist2D(User.Actor->GetActorLocation(), End) < 30.0f);
+	TestTrue(TEXT("the first enemy passed is struck"), First.Lost() > 0.0f);
+	TestEqual(TEXT("and the second as hard, once each"), Second.Lost(), First.Lost(), First.Lost() * 0.01f);
+	TestEqual(TEXT("each blow counts as from behind"), Third.Lost(), First.Lost() * 2.0f, First.Lost() * 0.02f);
+	TestEqual(TEXT("control: the enemy beside the path is not struck"), Aside.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerTradePlacesTest,
+	"Cataclysm.VoidDagger.TradePlacesSwapsWithTheEnemyNearestTheAimStrikesItAloneAndNeverTakesABossOrOneBehindAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Trade Places, aimed 9 m east: the creature that stands there and the fighter change places, and it is struck and
+ * splintered. THE CONTROLS: a creature 1.5 m from it is neither struck nor moved, and a boss nearer the aim is passed
+ * over. REFUSED, AND NOTHING PAID: with a boss alone in reach, and with the only creature behind a wall.
+ */
+bool FCataclysmVoidDaggerTradePlacesTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FVector Aim(9.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector ChosenAt(9.0f * LastVoidMetre, 1.0f * LastVoidMetre, 0.0f);
+	const FVector BossAt(9.0f * LastVoidMetre, -0.2f * LastVoidMetre, 0.0f);
+	const FVector BesideAt(9.0f * LastVoidMetre, 2.5f * LastVoidMetre, 0.0f);
+	const FVector WithABoss(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector WithAWall(0.0f, 160.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Chosen(World, ChosenAt);
+	FLastVoidCreature Boss(World, BossAt, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Beside(World, BesideAt);
+	FLastVoidFighter Refused(World, WithABoss);
+	FLastVoidCreature OnlyBoss(World, WithABoss + Aim, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidFighter Walled(World, WithAWall);
+	FLastVoidCreature Hidden(World, WithAWall + Aim);
+	LastVoidWall(World, WithAWall + Aim * 0.5f, FVector(20.0f, 6.0f * LastVoidMetre, 3.0f * LastVoidMetre));
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Special"));
+	UCataclysmMovementSkill* OnABoss = Refused.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Special"));
+	UCataclysmMovementSkill* PastAWall = Walled.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Special"));
+	if (!TestTrue(TEXT("set-up: the row is granted three times"), Skill && OnABoss && PastAWall))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Aim));
+	TestTrue(FString::Printf(TEXT("its user stands where the enemy stood (%.0f cm off)"),
+							 FVector::Dist2D(User.Actor->GetActorLocation(), ChosenAt)),
+			 FVector::Dist2D(User.Actor->GetActorLocation(), ChosenAt) < 5.0f);
+	TestEqual(TEXT("and the enemy where its user stood"), Chosen.From(FVector::ZeroVector), 0.0f, 5.0f);
+	TestTrue(TEXT("it is struck"), Chosen.Lost() > 0.0f);
+	TestTrue(TEXT("and splintered"), Chosen.Carries(LastVoidSplinter));
+	TestEqual(TEXT("control: the enemy beside it is not struck"), Beside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Beside.From(BesideAt), 0.0f, 1.0f);
+	TestEqual(TEXT("control: the boss nearer the aim is not struck"), Boss.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Boss.From(BossAt), 0.0f, 1.0f);
+
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
+	const auto IsRefused = [&](const FLastVoidFighter& Who, UCataclysmMovementSkill* Tried, const TCHAR* Why)
+	{
+		const float Held = Who.System->GetNumericAttribute(Mana);
+		TestFalse(FString::Printf(TEXT("%s, it is refused"), Why), Who.Use(Tried));
+		TestEqual(FString::Printf(TEXT("%s, nothing is paid"), Why),
+				  Who.System->GetNumericAttribute(Mana), Held, 0.01f);
+		TestFalse(FString::Printf(TEXT("%s, no cooldown runs"), Why), Who.WaitsFor(ECataclysmAbilitySlot::Special));
+	};
+	IsRefused(Refused, OnABoss, TEXT("with a boss alone in reach"));
+	TestEqual(TEXT("and the boss stays"), OnlyBoss.From(WithABoss + Aim), 0.0f, 1.0f);
+	IsRefused(Walled, PastAWall, TEXT("with the only enemy behind a wall"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideHeldTest,
+	"Cataclysm.VoidDagger.UnderItsSkinHeldTwoSecondsHidesItsUserInsideAndCutsOutThroughTheBackForNineHundredPercent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Under Its Skin, the key held to the end. A boss 6 m east faces the fighter, a creature stands 4 m from the boss and
+ * one 8 m from it. PRESSED: mana and Fervour are paid, the fighter is inside the boss, hidden, counted as sinking
+ * (which refuses a step and every other skill), and a blow at them takes nothing; no cooldown runs. The boss steps 2 m
+ * aside and they go with it. AFTER 2 SECONDS they stand behind it, seen and touchable, the cooldown runs, the boss has
+ * lost three times what the creature beside it lost (900% and 300%), and the farther one nothing.
+ */
+bool FCataclysmVoidDaggerInsideHeldTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FVector HostAt(6.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector StepsTo = HostAt + FVector(0.0f, 2.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Host(World, HostAt, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Near(World, StepsTo + FVector(0.0f, 4.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Far(World, StepsTo + FVector(0.0f, -8.0f * LastVoidMetre, 0.0f));
+	LastVoidTurnWest(Host);
+	Near.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const auto Holds = [&User](const FGameplayAttribute& Pool) { return User.System->GetNumericAttribute(Pool); };
+	const float Mana = Holds(UCataclysmVitalAttributeSet::GetManaAttribute());
+	const float Fervour = Holds(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+	const auto BlowTakes = [&]()
+	{
+		return LastVoidPlainHit(Near.Actor, User.Actor, [&User]() { return 100000.0f - User.Health(); });
+	};
+
+	TestTrue(TEXT("it is pressed"), User.Use(Skill));
+	TestTrue(TEXT("its mana is paid at the press"),
+			 Holds(UCataclysmVitalAttributeSet::GetManaAttribute()) < Mana - 100.0f);
+	TestTrue(TEXT("and its Fervour"),
+			 Holds(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) < Fervour - 40.0f);
+	TestTrue(TEXT("its user is inside the boss"), Skill->IsInside() && Skill->InsideOf() == Host.Actor);
+	TestTrue(TEXT("where the boss stands"), FVector::Dist2D(User.Actor->GetActorLocation(), HostAt) < 5.0f);
+	TestTrue(TEXT("hidden"), User.Actor->IsHidden());
+	TestTrue(TEXT("and counted as sinking"), UCataclysmMovementSkill::IsSinking(User.Actor));
+	TestEqual(TEXT("a blow at them takes nothing"), BlowTakes(), 0.0f, 0.01f);
+
+	Host.Actor->SetActorLocation(StepsTo);
+	CataclysmTestWorld::RunClock(World, 1.8f);
+	TestTrue(TEXT("1.8 seconds on they are still inside"), Skill->IsInside());
+	TestTrue(FString::Printf(TEXT("and have gone with it (%.0f cm off)"),
+							 FVector::Dist2D(User.Actor->GetActorLocation(), Host.Actor->GetActorLocation())),
+			 FVector::Dist2D(User.Actor->GetActorLocation(), Host.Actor->GetActorLocation()) < 5.0f);
+	TestFalse(TEXT("and no cooldown runs yet"), User.WaitsFor(ECataclysmAbilitySlot::Ultimate));
+	TestEqual(TEXT("and nobody is struck yet"), Host.Lost() + Near.Lost(), 0.0f, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestFalse(TEXT("2.2 seconds on they are out"), Skill->IsInside() || Skill->IsActive());
+	TestFalse(TEXT("seen"), User.Actor->IsHidden());
+	TestFalse(TEXT("and no longer counted as sinking"), UCataclysmMovementSkill::IsSinking(User.Actor));
+	TestTrue(FString::Printf(TEXT("behind the boss, which faces west (%.0f cm east of it)"),
+							 User.Actor->GetActorLocation().X - Host.Actor->GetActorLocation().X),
+			 User.Actor->GetActorLocation().X > Host.Actor->GetActorLocation().X + 50.0f);
+	TestTrue(TEXT("the cooldown runs now"), User.WaitsFor(ECataclysmAbilitySlot::Ultimate));
+	TestTrue(TEXT("the enemy 4 m from the boss is struck"), Near.Lost() > 0.0f);
+	TestEqual(TEXT("and the boss for three times as much"), Host.Lost(), Near.Lost() * 3.0f, Near.Lost() * 0.03f);
+	TestEqual(TEXT("control: the enemy 8 m from it is not struck"), Far.Lost(), 0.0f, 0.01f);
+	TestTrue(TEXT("control: a blow at them takes something again"), BlowTakes() > 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideLetGoTest,
+	"Cataclysm.VoidDagger.UnderItsSkinLetGoSoonerTakesLessAndIsAlwaysABlowFromBehind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Under Its Skin let go at once takes 400% of the enemy it was inside, against the 300% of the one beside it; let go a
+ * second later, 650%. ALWAYS FROM BEHIND: with 100% more damage from behind given to the skill, let go at once takes
+ * 800%, and so it does with a wall at the enemy's back, where the fighter comes out before it. A START NO KEY MADE,
+ * which nothing could let go of, comes out at once for 400%.
+ */
+bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	struct FTry
+	{
+		const TCHAR* What;
+		float HeldSeconds;
+		float FromBehind;
+		bool bNoKey;
+		bool bWallAtItsBack;
+		float Percent;
+	};
+	const FTry Tries[] = {
+		{TEXT("let go at once"), 0.0f, 0.0f, false, false, 400.0f},
+		{TEXT("let go after a second"), 1.0f, 0.0f, false, false, 650.0f},
+		{TEXT("let go at once with twice the damage from behind"), 0.0f, 100.0f, false, false, 800.0f},
+		{TEXT("the same with a wall at its back"), 0.0f, 100.0f, false, true, 800.0f},
+		{TEXT("started by no key"), 0.0f, 0.0f, true, false, 400.0f},
+	};
+	int32 Place = 0;
+	for (const FTry& Each : Tries)
+	{
+		const FVector Here(0.0f, 80.0f * LastVoidMetre * Place++, 0.0f);
+		const FVector HostAt = Here + FVector(6.0f * LastVoidMetre, 0.0f, 0.0f);
+		FLastVoidFighter User(World, Here);
+		FLastVoidCreature Host(World, HostAt);
+		// EAST OF IT AND FACING WEST, so the fighter, who comes out on the host's east side, stands before it.
+		FLastVoidCreature Near(World, HostAt + FVector(4.0f * LastVoidMetre, 3.0f * LastVoidMetre, 0.0f));
+		LastVoidTurnWest(Host);
+		LastVoidTurnWest(Near);
+		if (Each.bWallAtItsBack)
+		{
+			// 4 m DEEP AND 4 m WIDE, from 60 cm behind its middle, so there is no room there.
+			LastVoidWall(World, HostAt + FVector(260.0f, 0.0f, 0.0f), FVector(200.0f, 200.0f, 3.0f * LastVoidMetre));
+		}
+		UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+		{
+			return false;
+		}
+		Skill->Params.MoreDamageFromBehind = Each.FromBehind;
+		TestTrue(FString::Printf(TEXT("%s: it is used"), Each.What),
+				 Each.bNoKey ? User.UseAimedAt(Skill, HostAt) : User.Use(Skill));
+		if (!Each.bNoKey)
+		{
+			TestTrue(FString::Printf(TEXT("%s: its user is inside"), Each.What), Skill->IsInside());
+			CataclysmTestWorld::RunClock(World, Each.HeldSeconds);
+			LastVoidLetGo(Skill);
+		}
+		TestFalse(FString::Printf(TEXT("%s: its user is out"), Each.What), Skill->IsInside() || Skill->IsActive());
+		TestTrue(FString::Printf(TEXT("%s: the enemy beside is struck"), Each.What), Near.Lost() > 0.0f);
+		TestEqual(FString::Printf(TEXT("set-up: %s: its user came out behind the enemy"), Each.What),
+				  UCataclysmSkillEffects::IsBehind(User.Actor, Host.Actor), !Each.bWallAtItsBack);
+		const float Percent = Near.Lost() > 0.0f ? Host.Lost() / Near.Lost() * 300.0f : 0.0f;
+		TestEqual(FString::Printf(TEXT("%s: per cent taken of the enemy it was inside"), Each.What), Percent,
+				  Each.Percent, 20.0f);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideCutShortTest,
+	"Cataclysm.VoidDagger.UnderItsSkinIsRefusedWithNobodyInReachAndADeadHostOrACancelLetsItsUserOutOnCooldown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * REFUSED, AND NOTHING PAID, with the only enemy 14 m away. THE HOST KILLED BY SOMEBODY ELSE a half second in: the
+ * fighter comes out, the enemy beside it is struck, and the cooldown runs. CANCELLED, as a stun or a death cancels it:
+ * the fighter comes out, seen and touchable, nobody is struck, and the cooldown runs, for the use was paid at the
+ * press.
+ */
+bool FCataclysmVoidDaggerInsideCutShortTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidLastSkillsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FVector WithADeath(0.0f, 80.0f * LastVoidMetre, 0.0f);
+	const FVector WithACancel(0.0f, 160.0f * LastVoidMetre, 0.0f);
+	const FVector HostAt(6.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector Beside(6.0f * LastVoidMetre, 4.0f * LastVoidMetre, 0.0f);
+	FLastVoidFighter Alone(World, FVector::ZeroVector);
+	FLastVoidCreature TooFar(World, FVector(14.0f * LastVoidMetre, 0.0f, 0.0f));
+	FLastVoidFighter Outliving(World, WithADeath);
+	FLastVoidFighter Killer(World, WithADeath + FVector(6.0f * LastVoidMetre, -20.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Dying(World, WithADeath + HostAt);
+	FLastVoidCreature Mourner(World, WithADeath + Beside);
+	FLastVoidFighter Cancelled(World, WithACancel);
+	FLastVoidCreature Host(World, WithACancel + HostAt);
+	FLastVoidCreature Witness(World, WithACancel + Beside);
+	UCataclysmMovementSkill* Nobody = Alone.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
+	UCataclysmMovementSkill* InTheDying = Outliving.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
+	UCataclysmMovementSkill* CutShort = Cancelled.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
+	if (!TestTrue(TEXT("set-up: the row is granted three times"), Nobody && InTheDying && CutShort))
+	{
+		return false;
+	}
+	const auto Mana = [](const FLastVoidFighter& Who)
+	{
+		return Who.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute());
+	};
+
+	const float Held = Mana(Alone);
+	TestFalse(TEXT("with nobody in reach it is refused"), Alone.Use(Nobody));
+	TestEqual(TEXT("and nothing is paid"), Mana(Alone), Held, 0.01f);
+	TestFalse(TEXT("and no cooldown runs"), Alone.WaitsFor(ECataclysmAbilitySlot::Ultimate));
+
+	TestTrue(TEXT("one is used on an enemy that will die"), Outliving.Use(InTheDying) && InTheDying->IsInside());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	Dying.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	UCataclysmSkillEffects::ApplyHit(Killer.Actor, Dying.Actor, /*DamagePercent=*/1000.0f);
+	CataclysmTestWorld::RunClock(World, 0.2f);
+	TestFalse(TEXT("when it dies its user comes out"), InTheDying->IsInside() || InTheDying->IsActive());
+	TestFalse(TEXT("seen"), Outliving.Actor->IsHidden());
+	TestTrue(TEXT("the enemy beside it is struck"), Mourner.Lost() > 0.0f);
+	TestTrue(TEXT("and the cooldown runs"), Outliving.WaitsFor(ECataclysmAbilitySlot::Ultimate));
+
+	TestTrue(TEXT("one is used and then cancelled"), Cancelled.Use(CutShort) && CutShort->IsInside());
+	Cancelled.System->CancelAbilityHandle(CutShort->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("its user is out"), CutShort->IsInside() || CutShort->IsActive());
+	TestFalse(TEXT("seen"), Cancelled.Actor->IsHidden());
+	TestFalse(TEXT("and touchable"), UCataclysmSkillEffects::IsUntargetable(Cancelled.Actor));
+	TestEqual(TEXT("nobody is struck"), Host.Lost() + Witness.Lost(), 0.0f, 0.01f);
+	TestTrue(TEXT("and the cooldown runs, for the use was paid"), Cancelled.WaitsFor(ECataclysmAbilitySlot::Ultimate));
 	return true;
 }
 

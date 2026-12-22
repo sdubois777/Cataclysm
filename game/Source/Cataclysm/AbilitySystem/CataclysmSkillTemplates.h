@@ -4642,7 +4642,7 @@ public:
 								 const FGameplayAbilityActivationInfo ActivationInfo,
 								 const FGameplayEventData* TriggerEventData) override;
 
-	/** A circling flicker starts no cooldown at its commit and starts it at its end. The owner, 2026-12-21. */
+	/** A circling flicker and a stay inside an enemy start their cooldown at their end. The owner, 2026-12-21. */
 	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
@@ -5400,10 +5400,41 @@ public:
 	/** Whether this skill has its character sunk right now. Read by tests and by `IsSinking`. */
 	bool IsSunk() const { return bSunk; }
 
-	/** Whether `Who` is sunk by a held leap right now: it takes no step and uses no other skill. */
+	/**
+	 * Whether `Who` is sunk by a held leap, or inside an enemy (`StepInside`), right now: it takes no step and uses no
+	 * other skill.
+	 */
 	static bool IsSinking(const AActor* Who);
 
-	/** The key came up: a sunk character bursts out. Nothing for every other movement skill. */
+	/**
+	 * UNDER ITS SKIN, `Mode=Inside` (2026-12-22, the owner's choice of 2026-12-21): "You step inside an enemy up to 10
+	 * m away, a boss too, and nothing can touch you there. The others crowd around it to get at you. Then you cut your
+	 * way out through its back."
+	 *
+	 * - The use is paid at the press; its cooldown starts when the character comes out, however it comes out.
+	 * - Inside, the character is hidden and untargetable as a sunk one is, goes where the enemy goes, takes no step and
+	 *   uses no other skill. Its body lets others pass, so the enemy still walks and the others reach it.
+	 * - It comes out when the key is let go, when `Duration` is up, or when the enemy dies or is gone: behind the
+	 *   enemy, where Shadow Step puts its user (`UCataclysmMovement::PlaceBehind`).
+	 * - THEN THE BLOWS: the enemy takes `MinDamagePercent` rising to `MaxDamagePercent` over `Duration`, always as a
+	 *   blow from behind, and every other enemy within `Radius` of it the row's own Damage Percent.
+	 * - A use no key made (a triggered skill) comes out at once, since nothing can let go of its key.
+	 */
+	bool IsInside() const { return bInside; }
+
+	/** The enemy it is inside, or null. */
+	AActor* InsideOf() const { return HostOfTheStay.Get(); }
+
+	/** The character comes out and strikes. Public so a test lets go of the key by calling it. */
+	void ComeOut();
+
+	/** The last coming out's blow on the enemy it was inside, in percent of weapon damage. Nought for one that died. */
+	float HostPercentDealt = 0.0f;
+
+	/** Whether this skill goes to an enemy (`Mode=Inside`, or `SwapsWithEnemy=1`) and `Self` has none it may go to. */
+	bool HasNoEnemyToGoTo(AActor* Self, const FCataclysmSkillShapeParams& Now) const;
+
+	/** The key came up: a sunk character bursts out, one inside an enemy comes out. Nothing for every other move. */
 	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle,
 							   const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) override;
@@ -6303,8 +6334,45 @@ private:
 	/** The press of a held leap: hide the character, make it untargetable, and wait for the key or the seconds. */
 	void BeginTheSink();
 
-	/** Bring the sunk character back into sight and take back the untargetable the sink added, and only that. */
+	/** Hide the character and give it one loose untargetable tag of this skill's own, for the sink and for the stay. */
+	void HideUntouchable();
+
+	/** Bring the character back into sight and take back the untargetable `HideUntouchable` added, and only that. */
 	void RiseFromTheSink();
+
+	/**
+	 * The enemies a skill that goes to one may choose, the nearest to the aim first: within the skill's range, in
+	 * sight, and neither untargetable (a diving Diver, a split Psyker) nor a floor's object rather than a creature (a
+	 * portal, a siege standard). `bToBeMoved` leaves out the ones that may not be moved: a boss, and one immune to
+	 * displacement.
+	 */
+	TArray<AActor*> EnemiesNearestTheAim(AActor* Self, bool bToBeMoved) const;
+
+	/** Goes into `Host`. See `IsInside`. */
+	void StepInside(AActor* Host);
+
+	/** Keeps the character where the enemy it is inside stands, and brings it out when that enemy is dead or gone. */
+	void FollowTheHost();
+
+	/** Ends the stay without a blow: behind the enemy, in sight, touchable and solid again. */
+	void LeaveTheHost();
+
+	/** Inside `HostOfTheStay`, from the press until it comes out. */
+	bool bInside = false;
+	TWeakObjectPtr<AActor> HostOfTheStay;
+
+	/** Where the enemy last stood, where the character went in from, and when. */
+	FVector HostStoodAt = FVector::ZeroVector;
+	FVector WentInFrom = FVector::ZeroVector;
+	double WentInAtSeconds = 0.0;
+
+	/** How the character's body met others before it went in, put back as it comes out. */
+	TEnumAsByte<ECollisionResponse> BodyMetPawnsWith = ECR_Block;
+
+	/** Brings it out when `Duration` is up, and follows the enemy until then. */
+	FTimerHandle StayTimer;
+	FTimerHandle FollowTimer;
+	static constexpr float FollowEverySeconds = 0.02f;
 
 	/**
 	 * Whether this use was paid for, so its end is a movement skill's end: set once `CommitAndBegin` succeeds in

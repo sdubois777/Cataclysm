@@ -53,7 +53,7 @@ def method_price(row: dict[str, str]) -> skill_costs.Price:
 
 def test_every_named_skill_outside_the_aura_slot_states_its_own_cost_and_cooldown():
     rows = named_rows()
-    assert len(rows) == 220, "the ruling's 190 and the Void's thirty; a new skill must state its own figures too"
+    assert len(rows) == 225, "the ruling's 190 and the Void's thirty-five; a new skill must state its own figures too"
     unstated = [row["SkillName"] for row in rows if float(row["ManaCost"]) < 0.0 or float(row["Cooldown"]) < 0.0]
     assert unstated == [], "these still take their slot's figure, which the ruling of 2026-12-03 ended"
 
@@ -74,7 +74,7 @@ def test_every_heavy_and_only_a_heavy_has_no_cooldown():
     none = {row["SkillName"] for row in named_rows() if float(row["Cooldown"]) == 0.0}
     heavies = {row["SkillName"] for row in named_rows() if row["Slot"] == "Heavy"}
     assert none == heavies
-    assert len(heavies) == 44
+    assert len(heavies) == 45
     assert {"Gut Wire", "Impaler"} <= heavies
 
 
@@ -241,7 +241,7 @@ def test_an_ultimate_that_keeps_its_user_busy_costs_what_one_hit_of_the_slots_da
     """The owner's ruling of 2026-12-21, for an Ultimate that strikes many times and keeps its user from attacking."""
     import apply_many_hit_ultimates_2026_12_22 as script
 
-    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms"} | {skill.name for skill in script.SKILLS}
+    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms", "Under Its Skin"} | {skill.name for skill in script.SKILLS}
     slots = skill_costs.slot_damage_percents()
     [row] = [row for row in named_rows() if row["SkillName"] == "Many Arms"]
     once = skill_costs.price("Any", "Ultimate", "Strike", 400.0, "Radius=8; Angle=360; ForcedMovement=Pull", slots)

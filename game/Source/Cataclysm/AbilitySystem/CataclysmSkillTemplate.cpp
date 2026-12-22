@@ -1225,7 +1225,8 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		}
 		return Params.Duration > 0.0f
 			&& (Params.MovementMode == ECataclysmMovementMode::Charge
-				|| Params.MovementMode == ECataclysmMovementMode::Flicker);
+				|| Params.MovementMode == ECataclysmMovementMode::Flicker
+				|| Params.MovementMode == ECataclysmMovementMode::Inside);
 	}
 	default:
 		return false;
@@ -1966,6 +1967,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 
 	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
 	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
+	// AND ONE INSIDE AN ENEMY THE SAME WAY (Under Its Skin, 2026-12-22), which `IsSinking` answers for as well.
 	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
 		return false;
@@ -2001,11 +2003,19 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	//
 	// THE MODE THE PLAYER'S ROWS LEAVE IT, asked now (issue #3098): a row may turn a stamped Swap into another mode,
 	// and this is decided before the use that would rebuild `Params`. No row sets Swap, so only a stamped one is asked.
-	if (StampedParamsOf().MovementMode == ECataclysmMovementMode::Swap
+	if (StampedParamsOf().MovementMode == ECataclysmMovementMode::Swap && !StampedParamsOf().bSwapsWithEnemy
 		&& CurrentParams(ActorInfo).MovementMode == ECataclysmMovementMode::Swap
 		&& UCataclysmCommand::ThingsCommandedInSightOf(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			   ScaledRangeCm()).IsEmpty())
+	{
+		return false;
+	}
+
+	// AND A MOVE THAT GOES TO AN ENEMY NEEDS ONE IT CAN GO TO, refused here for the same reason: the Void Dagger's
+	// Trade Places and Under Its Skin (2026-12-22).
+	if (const UCataclysmMovementSkill* Move = Cast<UCataclysmMovementSkill>(this);
+		Move && Move->HasNoEnemyToGoTo(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(), CurrentParams(ActorInfo)))
 	{
 		return false;
 	}
