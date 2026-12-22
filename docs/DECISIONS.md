@@ -10,8 +10,10 @@ Decisions made outside the Google Drive documents, newest first.
   No Room to Dodge, Bone on Bone, Toward the Middle, Cut Off, Pulled Short and Nothing to Hold. They are the second and the third
   stage, which wait for the owner's word.
 - **Nobody has played it.** Every number is a first guess. **Slingshot could be too strong.**
-- **What ran in Unreal before this was written**: the code of the event, of Fervour and of Slingshot, on rows written by hand, before
-  two other branches were joined to this one. The tests on the tables' own rows are written and none has run.
+- **What has run in Unreal**: 387 tests of 15 groups on 2026-12-22 at `59fa13112`, after two other branches were joined to this one.
+  384 passed. This tree has 25 tests, nine of them on the tables' own rows, and 24 passed. The one that failed, on Dead Centre, gave
+  its area skill a tag that no skill has; it is corrected and has not run again. The other two failures are in tests of the Ravager
+  tree's edit, which that branch corrects.
 
 **WHAT THE OWNER DECIDED.** 2026-12-21, 22:14, on `.claude/windows/tree_singularity_for_the_owner_2026-12-21.md`, a page of 82
 numbered lines and six questions: "I like the singularity tree, should be a fun playstyle". The coordinating session took this as
@@ -66,6 +68,14 @@ Answers 1, 3, 4 and 6 are about the later stages.
   on a row that shortens a cooldown, and at most 20.
 - **Warm Core (77) works outside of combat too**, because its sentence names none, and it counts each whole 100 of maximum health. The
   enchantment "Regenerate 1%-3% of your maximum HP per second" has both already.
+- **Dead Centre (55) reaches a skill whose blow is area damage**: one tagged `Type.AOE.PointBlank` or `Type.AOE.Aura`, as every area
+  skill of the Void is. Ten skills of other damage types leave ground behind and carry `Type.AOE.Persistent` alone. Their blow is a
+  direct hit, so Dead Centre gives it nothing, while Ground Gives Way (51) raises it.
+
+**FOUND, NOT CHANGED.** A critical roll asks its rows only with what the blow is: melee, ranged, a spell or area damage. Two nodes of
+other trees ask it for something else, and by the code neither gives anything on a hit: Blade on Arrival (Shadow, `basic_c_a2`, "for
+your movement skill") and Soul Shatter (Soul Collector, `basic_d_a1`, "Skills that spend Fervour"). This was read and not measured. A
+roll that also asks with the tags of the skill itself would answer both, and would make "area skills" one meaning for Dead Centre too.
 
 **RESEARCH.** None for what this stage builds: Fervour for each enemy moved, at most once a second for each, and a movement cooldown
 that each move shortens are the page's own, and all of it is judgement. The page names the games its other ideas come from. Those
