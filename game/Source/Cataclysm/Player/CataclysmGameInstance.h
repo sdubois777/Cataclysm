@@ -363,7 +363,8 @@ public:
 	 * and move to the next tier, or you lose and have to restart that tier".
 	 *
 	 * CALLED BY `ACataclysmDungeonGameMode::EndTheDungeonForADeath` for a death in an arena of the Cataclysm boss
-	 * dungeon, after `UCataclysmEmpireRun::LoseTheRun` and after the walk was left -- which ran none of its owed days,
+	 * dungeon, and for a death by the player's corrupted double in any dungeon (issue #2693), after
+	 * `UCataclysmEmpireRun::LoseTheRun` and after the walk was left -- which ran none of its owed days,
 	 * since a loss drops them. Does nothing, and answers null, when this instance holds no run or one that is not lost.
 	 *
 	 * IN THIS ORDER:
@@ -387,16 +388,21 @@ public:
 	 * `DeathProcessed` after this, which writes the run record -- the new run's, run kills included -- even when a run
 	 * record was written earlier in the frame; and the trip back to the capital that follows writes the character record
 	 * and the run record (`LeavingTheLevel`). The character record holds nothing a loss changes, except the order seed of
-	 * a character that had none, which that trip writes.
+	 * a character that had none and the Consumption mark the game mode takes off a character its double killed (issue
+	 * #2693), both of which that trip writes.
 	 *
 	 * @param Loser the player state of the character that died.
 	 * @param Writer the world's save writer, or null; read only for the identifier of a character with no seed.
 	 * @param Arena the arena the character died in, 1 for the first.
 	 * @param Arenas how many arenas the Cataclysm dungeon had.
+	 * @param bToTheDouble whether the player's corrupted double killed the character. Issue #2693.
+	 * @param Dungeon the dungeon's name for a death in one with no arenas, where `Arena` and `Arenas` are the floor and
+	 *                the floors; empty for the Cataclysm dungeon.
 	 * @return the run begun, or null when nothing was done.
 	 */
 	UCataclysmEmpireRun* BeginTheRunAfterALoss(ACataclysmPlayerState& Loser, UCataclysmSaveWriter* Writer, int32 Arena,
-											   int32 Arenas);
+											   int32 Arenas, bool bToTheDouble = false,
+											   const FString& Dungeon = FString());
 
 	/**
 	 * The run belonging to the game instance a world is part of, or null.

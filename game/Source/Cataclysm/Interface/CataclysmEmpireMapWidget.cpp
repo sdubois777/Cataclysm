@@ -622,8 +622,9 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 			LastHit = LastHit.IsEmpty() ? Lost : FString::Printf(TEXT("%s   %s"), *Lost, *LastHit);
 		}
 
+		const FString StillPast = UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(this, Run);
 		SurgeLabel->SetText(FText::FromString(FString::Printf(
-			TEXT("%s   Next surge in %d days, bringing %d.%s%s%s%s"),
+			TEXT("%s   Next surge in %d days, bringing %d.%s%s%s%s%s%s"),
 			*Threat,
 			// THE STATUS BAR'S WHOLE FIGURE, rounded up to the day the surge lands on, since 2026-12-21. This printed the
 			// fraction rounded to the nearest, and could show a day fewer than the status bar did.
@@ -634,7 +635,10 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 			// AND, ON A SECOND LINE, WHAT THE LAST WALK'S END DID: the clear's line after a clear, and what the days away
 			// did. Issue #2733 slice 3, ruled 2026-11-17 (Q6). A line break in this label rather than a new label, so
 			// no Widget Blueprint changes. See `UCataclysmEmpireMapLayout::ReturnLine`.
-			WalksEnd.IsEmpty() ? TEXT("") : TEXT("\n"), *WalksEnd)));
+			WalksEnd.IsEmpty() ? TEXT("") : TEXT("\n"), *WalksEnd,
+			// AND, ON A LINE OF ITS OWN, WHAT A LOSS TO THE CORRUPTED DOUBLE LEFT: a character still past the threshold.
+			// Issue #2693. See `UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn`.
+			StillPast.IsEmpty() ? TEXT("") : TEXT("\n"), *StillPast)));
 	}
 }
 

@@ -497,6 +497,13 @@ lost. The Last Stand is not built yet (issue #43).
 
   
 
+**Being killed by your corrupted double ends the run in the game since 2026-12-21 (issue
+[#2693](https://github.com/sdubois777/Cataclysm/issues/2693)), in any dungeon.** The next run begins at once at the same
+tier, against the same Cataclysms, and its map says who killed the character, on which floor of which dungeon. What
+counts as the double's kill is under "What crossing it does" in section VII.
+
+  
+
 **Ruled 2026-12-06, not yet built: the run is won when every active Cataclysm's boss is dead**, each in its own
 arena, in any order the player unlocks them. A Cataclysm whose boss is dead sends no more dungeons. See "How many
 Cataclysms must be finished to unlock the Cataclysm dungeon" in section XI.
@@ -4620,7 +4627,15 @@ This is deliberate. Party play scales enemy health and damage with the number of
 Whether anyone is actually consumed is decided by the party rule in section VIII: if at least one player leaves the dungeon alive, nobody is consumed. Leaving alive is a reprieve rather than a solution — residue is unchanged and the doubles return on the next dungeon. Only killing the double clears residue.
 
   - **If the player kills the double**, residue is set to zero on every equipped item. The character keeps its equipment and the run continues.
-  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run.
+  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run. The mark is taken off; the residue on the worn items stays, because only killing the double clears it. While the character is still past the threshold, the next item or craft that raises its residue asks the question again, and a yes marks it again; the empire map says so after the loss.
+
+  
+
+**What counts as killed by the double.** The double killed the player when its damage took the last of their health, however late it arrived: its own blows and skills, those of anything it commands, its damage over time even after the player has left its floor, any of its damage that the player's own items or passives turned into Bleeding or spread over time, and the player's own health debt or health costs within five seconds of the double taking health from them. A death sentence that an item gives in place of a killing blow counts for whoever dealt that blow. A death to anything else while the double hunts, a floor that drains health included, is an ordinary death, and so is one to damage left behind by a double the player has already killed.
+
+  
+
+**The player is warned on the screen.** Three times on every floor the double hunts: as the floor is entered, ten seconds before the double arrives, and as it arrives. The waves of a Horde dungeon in one arena count as one floor for this, as they do for the double's arrival. Each notice ends "If it kills you, the run is lost." The question asked before crossing the threshold and the floor's modifier panel say the same.
 
   
 

@@ -3539,6 +3539,8 @@ void UCataclysmAbilitySystemComponent::NoteLethalHitReprieved()
 	{
 		DeathSentenceDueAtSeconds = Now + Seconds;
 		DeathSentenceLiftingRarity = Rarity;
+		// WHOSE BLOW IT WAS, known here because this runs inside the write that took the health. Issue #2693.
+		bDeathSentenceIsTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	}
 
 	// AND THE EVENT THE CRITICAL STRIKE ROWS ARE GRANTED ON, LAST, so a row acting on it reads the window above.
@@ -3603,6 +3605,9 @@ bool UCataclysmAbilitySystemComponent::CarryOutDueDeathSentence()
 	// `UCataclysmVitalAttributeSet::PostAttributeBaseChange`, whose `NotifyIfHealthReachedZero` calls the avatar's
 	// `HandleDeath` once. NOT CALLED AGAIN HERE, because a player's `HandleDeath` notes the save trigger before its
 	// once-only guard, and a second call would write the death's save twice.
+	// AND THE DEATH IS WHOEVER'S BLOW WAS REPRIEVED, not the double's for having struck shortly before it. Issue #2693.
+	const FCataclysmHealthTakenBy TakenBy(this, bDeathSentenceIsTheDoubles ? ECataclysmHealthTaker::TheDouble
+																		  : ECataclysmHealthTaker::SomebodyElse);
 	SetNumericAttributeBase(Health, 0.0f);
 	return true;
 }
@@ -4232,6 +4237,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 		SetNumericAttributeBase(Owed, 0.0f);
 	}
 	ClearHealthDebtDue();
+
+	// AND WHEN THE CORRUPTED DOUBLE LAST TOOK HEALTH, which is asked only of a death. Issue #2693.
+	TheDoubleLastTookHealthAtSeconds = -1.0;
 
 	// AND THE DELAYED DAMAGE STILL TO BE DRAINED. Ruled 2026-10-12, for "25%-50% of damage taken is dealt over 4-8
 	// seconds": a death clears the store. HERE, WHERE THE HEALTH DEBT IS CLEARED, which is the revival and not the
@@ -10467,6 +10475,8 @@ bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Sec
 	Parcel.TakenAtSeconds = World->GetTimeSeconds();
 	Parcel.Seconds = Seconds;
 	Parcel.DungeonId = DungeonBeingWalked();
+	// AND WHETHER THE BLOW BEING TAKEN NOW IS THE CORRUPTED DOUBLE'S, since the parcel names nobody. Issue #2693.
+	Parcel.bTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	DelayedDamageParcels.Add(Parcel);
 	return true;
 }
@@ -10504,8 +10514,12 @@ float UCataclysmAbilitySystemComponent::DelayedDamageOwedBy(float Amount, float 
 	return SecondsSinceTaken <= 0.0f ? 0.0f : Amount * SecondsSinceTaken / Seconds;
 }
 
-float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
+float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDoubles)
 {
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = false;
+	}
 	const UWorld* World = GetWorld();
 	if (!World || DelayedDamageParcels.IsEmpty())
 	{
@@ -10537,6 +10551,10 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
 		{
 			Due += OwedByNow - Parcel.Paid;
 			Parcel.Paid = OwedByNow;
+			if (bOutTheDoubles && Parcel.bTheDoubles)
+			{
+				*bOutTheDoubles = true;
+			}
 		}
 		if (Parcel.Paid >= Parcel.Amount)
 		{

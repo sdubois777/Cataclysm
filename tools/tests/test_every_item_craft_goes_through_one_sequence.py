@@ -62,7 +62,7 @@ def shared() -> str:
 
 def test_the_one_sequence_keeps_the_order_every_copy_kept() -> None:
     text = shared()
-    steps = ["bCrosses = Now < Threshold && After >= Threshold;", "State->MarkByConsumption();",
+    steps = ["bCrosses = Crossing.Crosses();", "State->MarkByConsumption();",
              "if (!PayForTheCraft(WorldContext, Step.Gold, bGoldFromTheCharacter))",
              "if (!TakeMaterials(Inventory, Step.Materials, Taken))", "Hooks.TakeBeforeTheChange()",
              "if (!ChangeTheItem(Before, Changed, *Run, Refusal))", "Changed.Residue = Step.ResidueAfter;",

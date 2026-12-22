@@ -37,6 +37,7 @@
 // For how long a lasting harmful effect really runs on its target, which is
 // the target's own stat rather than the attacker's. Issue #1033.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
@@ -1892,6 +1893,8 @@ bool UCataclysmSkillEffects::ReduceHealthDirectly(AActor* Instigator,
 
 	FGameplayEffectContextHandle Context = Source->MakeEffectContext();
 	Context.AddInstigator(Instigator, Instigator);
+	// WHOSE LOSS THIS IS, for a player's death inside it: an execute by the corrupted double is the double's kill. #2693.
+	const FCataclysmHealthTakenBy TakenBy(Struck, Instigator);
 	Struck->ApplyGameplayEffectToSelf(Effect, /*Level=*/1.0f, Context);
 	return true;
 }
@@ -2397,6 +2400,11 @@ namespace
 		// other damage over time leaves it alone. Ruled by the coordinating session 2026-10-31: the denial has already
 		// happened, and a payout made longer would deal more than was denied. See `DeniedHealingDataName`.
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::DeniedHealingDataName), 1.0f);
+		// AND THE CORRUPTED DOUBLE'S WHEN THE NECROSIS WAS, which it is paid for. Issue #2693.
+		if (FCataclysmDoublesDamage::IsTheDoubles(Removal.ActiveEffect->Spec))
+		{
+			FCataclysmDoublesDamage::Stamp(Spec);
+		}
 		Carrier->ApplyGameplayEffectSpecToSelf(Spec);
 	}
 }
@@ -2657,6 +2665,10 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	{
 		Spec.SetSetByCallerMagnitude(FName(ConvertedDamageDataName), 1.0f);
 	}
+
+	// AND WHETHER IT IS THE PLAYER'S CORRUPTED DOUBLE'S, so a tick that lands after the double has left the world still
+	// says so. Issue #2693. Stamped on nothing else.
+	FCataclysmDoublesDamage::StampIfTheDoubles(Spec, Defender, Delivery.bIsConvertedDamage);
 
 	// AND WHETHER IT IS THE CONSEQUENCE OF A DEATH, which fires none of its dealer's on-hit rows. Ruled 2026-10-07.
 	if (Delivery.bIsConsequenceOfADeath)
@@ -4207,6 +4219,8 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		float Amount = 0.0f;
 		// The row the running effect credited, so the remaining damage paid at once credits the same skill. Slice 2a.
 		FName SkillRowToCredit;
+		// Whether the running effect was the player's corrupted double's, so its burst is too. Issue #2693.
+		bool bTheDoubles = false;
 	};
 	TArray<FBurst> Bursts;
 	TArray<FActiveGameplayEffectHandle> SpentBleeds;
@@ -4240,6 +4254,7 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		}
 		Burst.Handle = Handle;
 		Burst.Context = Active->Spec.GetContext();
+		Burst.bTheDoubles = FCataclysmDoublesDamage::IsTheDoubles(Active->Spec); // Issue #2693.
 		Active->Spec.GetAllAssetTags(Burst.AssetTags);
 		// AND THE ROW ITS TICKS CREDITED, which the burst credits: it is the damage those ticks would have dealt. Issue
 		// #2764, slice 2a, ruled by the coordinating session (judgement 2).
@@ -4277,6 +4292,10 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		FGameplayEffectSpec Spec(Effect, Burst.Context, /*Level=*/1.0f);
 		Spec.AppendDynamicAssetTags(Burst.AssetTags);
 		Spec.DynamicGrantedTags.AppendTags(Burst.GrantedTags);
+		if (Burst.bTheDoubles)
+		{
+			FCataclysmDoublesDamage::Stamp(Spec);
+		}
 		Defender->ApplyGameplayEffectSpecToSelf(Spec);
 	}
 	return Bursts.Num();

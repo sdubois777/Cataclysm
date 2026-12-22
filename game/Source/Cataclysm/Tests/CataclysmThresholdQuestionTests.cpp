@@ -144,7 +144,9 @@ bool FCataclysmThresholdQuestionOnlyACrossingAsks::RunTest(const FString& Parame
 {
 	using namespace CataclysmThresholdQuestionTest;
 
-	// Ruled 2026-11-01: only the crossing asks, from below the threshold to at or past it.
+	// Ruled 2026-11-01: only the crossing asks, from below the threshold to at or past it. These are two components with
+	// no character, so no mark is asked for; a character past the threshold with no mark is
+	// `Cataclysm.DoubleEndsTheRun.`'s (issue #2693).
 	TestFalse(TEXT("below it and still below it: not asked"),
 			  IsAsked(*this, TEXT("500 worn, 500 more"), Of(HelmBase, 500.0f), Of(BootsBase, 500.0f), 1));
 	TestFalse(TEXT("a swap from past it to below it: not asked"),
@@ -182,12 +184,12 @@ bool FCataclysmThresholdQuestionWordsAndWhatComesOff::RunTest(const FString& Par
 			  FString(TEXT("Wearing Iron Sabatons brings your Worn Residue to 2000, past this tier's Consumption "
 						   "Threshold of 1950. The character is marked. On entering the next dungeon floor, a corrupted "
 						   "double of the character is placed in the dungeon and hunts the player: same class, same "
-						   "level, same equipment, same skills.")));
+						   "level, same equipment, same skills. If the double kills the player, the run is lost.")));
 	TestEqual(TEXT("and an item with no name is 'this'"), UCataclysmWearing::ThresholdQuestion(FString(), Crossing),
 			  FString(TEXT("Wearing this brings your Worn Residue to 2000, past this tier's Consumption Threshold of "
 						   "1950. The character is marked. On entering the next dungeon floor, a corrupted double of the "
 						   "character is placed in the dungeon and hunts the player: same class, same level, same "
-						   "equipment, same skills.")));
+						   "equipment, same skills. If the double kills the player, the run is lost.")));
 
 	// WHAT COMES OFF IS SUBTRACTED: a two-handed weapon over two one-handed ones takes both off.
 	{

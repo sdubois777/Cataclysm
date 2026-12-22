@@ -867,7 +867,11 @@ public:
 	 * Cataclysm dungeon. This run replays tier 3 against Demonic, War and Death." The coordinating session's ruling R1
 	 * of 2026-12-04 on issue #3034: the next run's map says the last run was lost.
 	 *
-	 * READ FROM THE FOUR FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and the three beside it,
+	 * FOR A RUN LOST TO THE PLAYER'S CORRUPTED DOUBLE (issue #2693): "Run lost on day 40 at tier 2: killed by your
+	 * corrupted double on floor 3 of 12 of the Horde dungeon on Bulwark (1,2). This run replays tier 2 against Demonic
+	 * and War.", or, in the Cataclysm dungeon, "killed by your corrupted double in arena 2 of 3 of the Cataclysm dungeon".
+	 *
+	 * READ FROM THE FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and those beside it,
 	 * which `UCataclysmGameInstance::BeginTheRunAfterALoss` writes, and from the run's own list of Cataclysms, which
 	 * are the lost run's by name.
 	 *
@@ -876,4 +880,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FString LastRunLostLine(const UCataclysmEmpireRun* Run);
+
+	/**
+	 * After a run lost to the corrupted double, while the character playing is still past the Consumption Threshold with
+	 * no mark: "Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it brings
+	 * the double back." Ruled by the coordinating session on 2026-12-21 (issue #2693), so that nobody learns it by trying.
+	 *
+	 * READ FROM THE CHARACTER AS IT IS NOW, not as it was at the loss, so it goes once the residue is under the threshold
+	 * or the character is marked again. Empty otherwise.
+	 */
+	static FString StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run);
 };

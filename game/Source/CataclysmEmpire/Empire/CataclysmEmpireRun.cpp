@@ -222,6 +222,8 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastRunLostTier = 0;
 	LastRunLostArena = 0;
 	LastRunLostArenas = 0;
+	bLastRunLostToTheDouble = false;
+	LastRunLostDungeon.Reset();
 
 	Stream.Initialize(InSeed);
 
@@ -2352,8 +2354,11 @@ void UCataclysmEmpireRun::LoseTheRun()
 	OwedDays = 0; // A loss's: the walk's owed days are not run.
 }
 
-void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas)
+void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas, bool bToTheDouble,
+										  const FString& InDungeon)
 {
+	bLastRunLostToTheDouble = bToTheDouble;
+	LastRunLostDungeon = InDungeon;
 	LastRunLostDay = InDay;
 	LastRunLostTier = InTier;
 	LastRunLostArena = InArena;
