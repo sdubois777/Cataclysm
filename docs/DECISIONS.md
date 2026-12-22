@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet**, and nobody has played it.
+- **How much stronger each gets, below, is calculated and not measured.** What was measured is the fault: in three logs of the
+  practice fight against the Void Nexus its wedges burned the player every 1.21 to 1.28 seconds over half a minute, and
+  mostly 2 seconds apart while one wedge burned alone. It should have been every second.
+- **No figure changes.** The damage of one burn was right; the burns were too few.
+
+**THE FAULT.** Zones that share a record burn a target once a second between them, however many of them it stands in. A burn
+was refused when it came less than 0.999 seconds after the one before. But a zone looks for whom to burn in the first frame
+past each of its seconds, so its looks are a second apart give or take part of a frame. One that came a few thousandths of
+a second early was refused, and the next was a second later. No test saw it: a test's clock moves in twentieths of a
+second, which divide a second exactly.
+
+**WHAT CHANGED.** One function decides for every such record, `ACataclysmGroundZone::BurnIsDue`:
+- A burn may come up to a tenth of a second early.
+- The next second counts from when this burn was due, not from when it came. Otherwise many zones that look at different
+  moments could burn every 0.9 seconds between them. The coordinating session added this, 2026-12-21.
+
+**HOW MUCH STRONGER EACH GETS**, calculated for 30, 60 and 144 frames a second with frames of uneven length, on average:
+
+| How the target stands | Seconds between burns until now | From now | Damage |
+| :-- | :-: | :-: | :-: |
+| on one zone, or on several laid at the same moment | 1.45 to 1.55 | 1.00 | 45 to 55% more |
+| on two laid at different moments | 1.23 to 1.27 | 1.00 | 23 to 27% more |
+| on three | 1.15 to 1.18 | 1.00 | 15 to 18% more |
+| on ten | 1.05 to 1.06 | 1.00 | 5 to 6% more |
+
+**WHAT IT REACHES**, all that share such a record:
+- **The Void Nexus's burning wedges.** Its Erase now deals what the owner accepted, 40 for each second on it at tier 1.
+- **Six dungeon rules:** Infernal Rain, Singularity Wells, Hallowed Groundfall, Divine Wrath, Plague Harbingers and
+  Quarantine Breach. A minion standing on their ground is burned more often too.
+- **The player's ground that one use lays in several patches:** Earthquake's circle with its fissures (WAR-HAM-H-1), the
+  ground of a shot, a wave or a walk that turned on its way, Vesselstep's two patches with the enchantment that lets one follow
+  the creature, and the ground that one volley of a gadget leaves.
+
+Every other burning ground has no record, so it burned on every one of its seconds before and still does. That is the
+ground of the other three bosses and of nearly every skill.
+
+**JUDGEMENT, for the owner to change after playing.** The six dungeon rules keep the damage a second that was decided for
+them, so they get stronger. Lowering it would have kept what the player felt until now. Of the player's maximum health, a
+second takes:
+- 2% on Infernal Rain's and Hallowed Groundfall's ground;
+- 1% in a Singularity Well and on the ground of Plague Harbingers and Quarantine Breach;
+- **20% in Divine Wrath's beam.** Without any protection, whoever stays in it dies after 5 seconds and not after about 7.5.
+
+**TESTS.** Three in `Cataclysm.BurningGround.`, each asking a floor rule's record and one cast's. One zone, and two laid
+half a second apart, burn 20 times in 20 seconds at 0.033 seconds a frame, which does not divide a second. Ten zones laid a
+tenth of a second apart also burn 20 times and not 22.
+
+**NOT PROVED.** Whether any of the six rules is now too strong.
+
+---
+
 ## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
 
 **SAID FIRST.**
@@ -765,7 +820,8 @@ document and the code to the same figures on every pull request.
 
 **NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
 the first column of the table is worked out and not measured. In the practice fight's logs its burning wedge burns every
-1.2 to 2 seconds and not once a second; the cause is known and not corrected here.
+1.2 to 2 seconds and not once a second; the cause is known and not corrected here. (It is corrected by the entry of
+2026-12-22 on ground that burns once a second between its zones.)
 
 ---
 
