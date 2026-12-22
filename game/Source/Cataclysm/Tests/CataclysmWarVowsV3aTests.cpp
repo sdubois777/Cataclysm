@@ -475,7 +475,7 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aHandedOverTest,
 	TestEqual(TEXT("Eternal Hunger hands over health from nothing but leech"),
 			  Berserker.Stat(TEXT("health_recovered_only_from_leech")), 1.0f, 0.001f);
 	TestEqual(TEXT("and leech paid twelve times as fast, which is the three seconds in one quarter-second step"),
-			  Berserker.Stat(TEXT("leech_payout_rate")), 1100.0f, 0.001f);
+			  Berserker.Stat(TEXT("leech_payout_rate")), 1200.0f, 0.001f);
 	TestEqual(TEXT("and no overleech cap"),
 			  Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), 0.0f, 0.001f);
 	return true;

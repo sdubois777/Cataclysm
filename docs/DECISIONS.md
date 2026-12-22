@@ -62,7 +62,7 @@ accepted all three on 2026-12-21.
   their number: 4 at 100 maximum Fervour, 8 at 200. An attack that strikes nobody neither grants nor uses one, and an
   attack made after putting the two-handed weapon away ends them. The sentence says a counted attack adds no more.
 
-**JUDGEMENTS MADE WHILE BUILDING IT.**
+**JUDGEMENTS MADE WHILE BUILDING IT.** The coordinating session accepted each on 2026-12-21.
 - **Iron Will's payment is life leech**, so what multiplies the character's life leech multiplies it: Eternal Hunger
   doubles it, and Crimson Pact pays it, twice, only for a critical strike. The flat leech rows do not add to it. It
   answers hits, not damage over time or aura pulses.

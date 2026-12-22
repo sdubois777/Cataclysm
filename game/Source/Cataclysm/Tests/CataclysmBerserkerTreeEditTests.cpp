@@ -20,9 +20,11 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerClassStats.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Interface/CataclysmPlayerEffects.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -58,6 +60,20 @@ namespace CataclysmBerserkerTreeEditTest
 
 	/** The melee tag a War weapon skill carries, which the tree's melee rows ask for. */
 	FGameplayTagContainer BerserkerEditMelee() { return UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee")); }
+
+	/** The middle of the pit Cut and Run is tried against, in metres. */
+	constexpr float BerserkerEditPitX = 1.55f;
+	constexpr float BerserkerEditPitY = -0.9f;
+
+	/**
+	 * The life leech a level 100 Berserker has from its class alone, in per cent: 2.98 on 2026-12-21. A player holding any
+	 * node of the tree is a Berserker, so every hit here leeches it besides what the nodes give; one holding none is not.
+	 */
+	float BerserkerEditClassLeech()
+	{
+		return UCataclysmClassStats::BaseFor(UCataclysmPlayerClassStats::LoadTable(), TEXT("Berserker"), TEXT("life_leech"),
+											 100);
+	}
 
 	/** A possessed level 100 War player at the origin, its equipment and its ability system. */
 	struct FBerserkerEditPlayer
@@ -161,8 +177,12 @@ namespace CataclysmBerserkerTreeEditTest
 		/** One melee hit of the player's attack damage on `Target`. Answers what it took from health. */
 		float Strike(AActor* Target, FCataclysmDamageResult* OutResolved = nullptr) const
 		{
-			return UCataclysmSkillEffects::ApplyHit(Character, Target, /*DamagePercent=*/100.0f, BerserkerEditMelee(),
-													FCataclysmHitDelivery(), OutResolved);
+			// `ApplyHit` ANSWERS WHAT WAS SENT, before the target's own figures. Leech is paid on what landed.
+			FCataclysmDamageResult Own;
+			FCataclysmDamageResult& Resolved = OutResolved ? *OutResolved : Own;
+			UCataclysmSkillEffects::ApplyHit(Character, Target, /*DamagePercent=*/100.0f, BerserkerEditMelee(),
+											 FCataclysmHitDelivery(), &Resolved);
+			return Resolved.DealtToHealth;
 		}
 
 		/** A melee swing of 3 metres all the way round, granted as a skill, so `SwingOnce` begins a real attack. */
@@ -488,9 +508,10 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerIronWillTest,
 {
 	using namespace CataclysmBerserkerTreeEditTest;
 	// IRON WILL (Berserker_leech_002): "20% of the damage your hits deal beyond an enemy's remaining life is leeched as
-	// life. While you are leeching life, you cannot be stunned." A player with no other leech kills a creature of 100
-	// health with a blow of 5,000 and is owed 20% of what went past. THE CONTROLS: the same kill without the node owes
-	// nothing; a hit that does not kill, and a damage over time tick that does, owe nothing. THEN THE STUN: one is refused
+	// life. While you are leeching life, you cannot be stunned." A player with no leech but its class's kills a creature of
+	// 100 health with a blow of 5,000 and is owed 20% of what went past, besides the class's share of the 100. THE CONTROLS:
+	// the same kill by a player with no node owes nothing; a hit that does not kill, and a damage over time tick that does,
+	// owe the class's share alone. THEN THE STUN: one is refused
 	// while the leech is arriving, and takes hold 1.1 seconds after the last of it.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -536,16 +557,20 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerIronWillTest,
 												 /*bStunIsDesigned=*/true);
 	};
 
-	Kill(100000.0f, /*bTick=*/false);
-	TestEqual(TEXT("control: a hit that does not kill leeches nothing"), Player.LifeOwed(), 0.0f, 0.001f);
+	const float ClassShare = BerserkerEditClassLeech() / 100.0f;
+	const FCataclysmDamageResult Alive = Kill(100000.0f, /*bTick=*/false);
+	TestTrue(TEXT("set-up: the class leeches, and this hit leaves the creature alive"),
+			 ClassShare > 0.0f && Alive.DealtToHealth > 1000.0f && Alive.Overkill <= 0.0f);
+	TestEqual(TEXT("control: a hit that does not kill leeches the class's share alone"), Player.LifeOwed(),
+			  ClassShare * Alive.DealtToHealth, 0.05f);
 	const FCataclysmDamageResult Tick = Kill(100.0f, /*bTick=*/true);
 	TestTrue(TEXT("set-up: the tick goes past the creature's health"), Tick.Overkill > 1000.0f);
 	TestEqual(TEXT("control: a damage over time tick is not a hit, so its overkill leeches nothing"), Player.LifeOwed(),
-			  0.0f, 0.001f);
+			  ClassShare * Tick.DealtToHealth, 0.05f);
 
 	const FCataclysmDamageResult With = Kill(100.0f, /*bTick=*/false);
 	TestEqual(TEXT("**20% of what the hit dealt past the creature's life is owed as life**"), Player.LifeOwed(),
-			  0.2f * With.Overkill, 0.05f);
+			  ClassShare * With.DealtToHealth + 0.2f * With.Overkill, 0.05f);
 
 	Player.SetHealthShare(0.1f);
 	const float Before = Player.Health();
@@ -571,9 +596,9 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerVitalStrikesTest,
 	// VITAL STRIKES (Berserker_capstone_25, option 3): "Your attack at maximum Fervour is always a critical strike, and
 	// its life leech is increased by 1% for every 2 maximum Fervour you have." The critical strike roll is pinned at 99,
 	// which only a chance of 100 passes. A swing at maximum Fervour strikes three creatures, all three critically, and
-	// leeches half as much again at 100 maximum Fervour. THE CONTROLS: the same swing at half
-	// Fervour strikes none critically and leeches Bloodthirst's plain share, and so does one at maximum Fervour without
-	// the option.
+	// leeches half as much again at 100 maximum Fervour. THE CONTROLS: the same swing at half Fervour strikes none
+	// critically and leeches the plain share, which is the class's and Bloodthirst's 2%, and so does one at maximum Fervour
+	// without the option.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -611,6 +636,7 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerVitalStrikesTest,
 		return {Heard.Hits, Heard.Critical, Heard.Dealt > 0.0f ? 100.0f * Player.LifeOwed() / Heard.Dealt : -1.0f};
 	};
 
+	const float Plain = BerserkerEditClassLeech() + 2.0f;
 	Player.Take({{TEXT("Berserker_trunk_002"), 8, 0}});
 	const FSwung Without = SwingAt(1.0f);
 	if (!TestEqual(TEXT("set-up: a swing strikes all three"), Without.Hits, 3))
@@ -618,20 +644,21 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerVitalStrikesTest,
 		return false;
 	}
 	TestEqual(TEXT("control: without Vital Strikes none of the three is critical"), Without.Critical, 0);
-	TestEqual(TEXT("control: and Bloodthirst at 8 points leeches 2%"), Without.LeechPercent, 2.0f, 0.01f);
+	TestEqual(TEXT("control: and Bloodthirst at 8 points leeches 2% on top of the class's"), Without.LeechPercent, Plain,
+			  0.01f);
 
 	Player.Take({{TEXT("Berserker_trunk_002"), 8, 0}, {TEXT("Berserker_capstone_25"), 1, 3}});
 	const float Maximum = Player.System->MaximumClassResource();
 	const FSwung Half = SwingAt(0.5f);
 	TestEqual(TEXT("control: at half Fervour the swing strikes three"), Half.Hits, 3);
 	TestEqual(TEXT("control: none critically"), Half.Critical, 0);
-	TestEqual(TEXT("control: and leeches the plain 2%"), Half.LeechPercent, 2.0f, 0.01f);
+	TestEqual(TEXT("control: and leeches the plain share"), Half.LeechPercent, Plain, 0.01f);
 
 	const FSwung Full = SwingAt(1.0f);
 	TestEqual(TEXT("at maximum Fervour the swing strikes three"), Full.Hits, 3);
 	TestEqual(TEXT("**all three critically**"), Full.Critical, 3);
 	TestEqual(TEXT("**and leeches 1% more for every 2 maximum Fervour**"), Full.LeechPercent,
-			  2.0f * (1.0f + FMath::FloorToFloat(Maximum / 2.0f) / 100.0f), 0.01f);
+			  Plain * (1.0f + FMath::FloorToFloat(Maximum / 2.0f) / 100.0f), 0.01f);
 	return true;
 }
 
@@ -743,10 +770,10 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunTest,
 {
 	using namespace CataclysmBerserkerTreeEditTest;
 	// CUT AND RUN (Berserker_capstone_50, option 2): "Dual wield only. While in Frenzy, each enemy you kill moves you to
-	// the nearest other enemy you can see within 6 metres of it." Creatures along a line at 3, 7, 12 and 20 metres. Killing the first
-	// moves the player beside the second, 4 metres on, and takes nothing from it; killing the second moves the player on
-	// to the third, 5 metres past it; killing the third moves nobody, because the fourth stands 8 metres from it. THE
-	// CONTROL: the same first kill outside Frenzy moves nobody.
+	// the nearest other enemy you can see within 6 metres of it." Creatures along a line at 3, 7, 12 and 20 metres.
+	// Killing the first moves the player beside the second, 4 metres on, and takes nothing from it; killing the second
+	// moves the player on to the third, 5 metres past it; killing the third moves nobody, because the fourth stands 8
+	// metres from it. THE CONTROL: the same first kill outside Frenzy moves nobody.
 	const auto Run = [this](bool bInFrenzy) -> bool
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -818,10 +845,10 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunBlockedTest,
 {
 	using namespace CataclysmBerserkerTreeEditTest;
 	// "THE NEAREST OTHER ENEMY YOU CAN SEE", the Shadow's two checks, ruled by the coordinating session on 2026-12-21. The
-	// player at the origin kills a creature 3 metres ahead of it. The one nearest to the slain, 3 metres to its right, is
-	// behind a wall from the player: it is passed over for the one 4 metres to its left, and with no other the player
-	// stays where it was. THE CONTROL: with no wall the player goes to the nearest. AND A PIT, whose blocker sight passes
-	// over: the player goes to the creature beyond it and does not end inside the blocker.
+	// player at the origin kills a creature. The one nearest to the slain, 3 metres from it and 3 straight ahead of the
+	// player, is behind a wall: it is passed over for the one 4 metres from the slain, and with no other the player stays
+	// where it was. THE CONTROL: with no wall the player goes to the nearest. AND A PIT, whose blocker sight passes over,
+	// covering the place where that control ends: the player still goes to the creature and stands beside the pit.
 	enum class EBetween : uint8 { Nothing, Wall, Pit };
 	struct FEnded
 	{
@@ -848,14 +875,14 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunBlockedTest,
 		}
 		Player.Take({{TEXT("Berserker_dw_001"), 1, 0}, {TEXT("Berserker_capstone_50"), 1, 2}});
 		Player.FillFervour();
-		ACataclysmEnemyCharacter* Slain = BerserkerEditCreatureAt(World, 3.0f, 0.0f, 100.0f);
-		ACataclysmEnemyCharacter* Nearest = BerserkerEditCreatureAt(World, 3.0f, 3.0f, 100000.0f);
-		ACataclysmEnemyCharacter* Other = bAnother ? BerserkerEditCreatureAt(World, 3.0f, -4.0f, 100000.0f) : nullptr;
-		// A WALL HALF WAY TO THE NEAREST; A PIT WHOSE CORNER IS WHERE THE PLAYER WOULD ARRIVE BESIDE IT.
+		ACataclysmEnemyCharacter* Slain = BerserkerEditCreatureAt(World, 3.0f, 3.0f, 100.0f);
+		ACataclysmEnemyCharacter* Nearest = BerserkerEditCreatureAt(World, 3.0f, 0.0f, 100000.0f);
+		ACataclysmEnemyCharacter* Other = bAnother ? BerserkerEditCreatureAt(World, -1.0f, 3.0f, 100000.0f) : nullptr;
+		// A WALL HALF WAY TO THE NEAREST; A PIT WHOSE EDGE LIES JUST PAST THE LINE TO IT, so the way out is to the side.
 		const AActor* Obstacle = Between == EBetween::Wall
-			? BerserkerEditObstacleAt(World, 1.5f, 1.5f, FName(TEXT("BlockAll")))
+			? BerserkerEditObstacleAt(World, 1.5f, 0.0f, FName(TEXT("BlockAll")))
 			: Between == EBetween::Pit
-			? BerserkerEditObstacleAt(World, 1.6f, 1.6f, ACataclysmFloorObstacle::PitProfile)
+			? BerserkerEditObstacleAt(World, BerserkerEditPitX, BerserkerEditPitY, ACataclysmFloorObstacle::PitProfile)
 			: nullptr;
 		if (!TestTrue(TEXT("set-up: the creatures, and the obstacle when there is one"),
 					  Slain && Nearest && (Other || !bAnother) && (Obstacle || Between == EBetween::Nothing)))
@@ -886,11 +913,20 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunBlockedTest,
 	TestTrue(TEXT("control: with no wall the player stands beside the nearest"), Open.FromNearest < 2.0f);
 	TestTrue(TEXT("**one behind a wall is passed over for the next nearest**"), Walled.FromOther < 2.0f);
 	TestEqual(TEXT("**and with no other the player stays where it was**"), static_cast<float>(Alone.At.Size2D()), 0.0f, 1.0f);
-	const float PastX = FMath::Max(0.0f, static_cast<float>(FMath::Abs(Pitted.At.X - 160.0f)) - 100.0f);
-	const float PastY = FMath::Max(0.0f, static_cast<float>(FMath::Abs(Pitted.At.Y - 160.0f)) - 100.0f);
-	TestTrue(*FString::Printf(TEXT("**and it does not end inside a pit (%.1f cm from it, its body %.1f)**"),
-							  FMath::Sqrt(PastX * PastX + PastY * PastY), Pitted.BodyRadius),
-			 FMath::Sqrt(PastX * PastX + PastY * PastY) > Pitted.BodyRadius - 2.0f);
+	const auto FromPit = [](const FVector& At) -> float
+	{
+		const double PastX = FMath::Max(0.0, FMath::Abs(At.X - 100.0 * BerserkerEditPitX) - 100.0);
+		const double PastY = FMath::Max(0.0, FMath::Abs(At.Y - 100.0 * BerserkerEditPitY) - 100.0);
+		return static_cast<float>(FMath::Sqrt(PastX * PastX + PastY * PastY));
+	};
+	TestTrue(TEXT("control: the place it goes to with no pit there is inside where the pit is"),
+			 FromPit(Open.At) < Open.BodyRadius - 2.0f);
+	TestTrue(*FString::Printf(TEXT("**with the pit it goes to the creature all the same (%.2f m from it)**"),
+							  Pitted.FromNearest),
+			 Pitted.FromNearest < 2.0f);
+	TestTrue(*FString::Printf(TEXT("**and does not stand in the pit (%.1f cm from it, its body %.1f)**"), FromPit(Pitted.At),
+							  Pitted.BodyRadius),
+			 FromPit(Pitted.At) > Pitted.BodyRadius - 2.0f);
 	return true;
 }
 
@@ -903,8 +939,9 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCrimsonPactTest,
 {
 	using namespace CataclysmBerserkerTreeEditTest;
 	// CRIMSON PACT (Berserker_capstone_100, option 3): "Only your critical strikes leech life, and they leech twice as
-	// much." Bloodthirst at 8 points is 2% of a melee hit. THE CONTROL is the player holding Bloodthirst alone, whose hits
-	// leech 2% critical or not. With the option a plain hit starts no payment and a critical one owes 4%. AND RETALIATION,
+	// much." Bloodthirst at 8 points is 2% of a melee hit on top of the class's own. THE CONTROL is the player holding
+	// Bloodthirst alone, whose hits leech that sum critical or not. With the option a plain hit starts no payment and a
+	// critical one owes twice the sum. AND RETALIATION,
 	// which is never a critical strike, leeches nothing for a holder, asked of Feast's leech, which is not melee only.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -931,11 +968,13 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCrimsonPactTest,
 	};
 
 	Player.Take({{TEXT("Berserker_trunk_002"), 8, 0}});
-	TestEqual(TEXT("control: Bloodthirst alone leeches 2% of a plain hit"), LeechOf(false), 2.0f, 0.01f);
-	TestEqual(TEXT("control: and 2% of a critical one"), LeechOf(true), 2.0f, 0.01f);
+	const float Plain = BerserkerEditClassLeech() + 2.0f;
+	TestEqual(TEXT("control: Bloodthirst alone leeches 2% and the class's share of a plain hit"), LeechOf(false), Plain,
+			  0.01f);
+	TestEqual(TEXT("control: and the same of a critical one"), LeechOf(true), Plain, 0.01f);
 	Player.Take({{TEXT("Berserker_trunk_002"), 8, 0}, {TEXT("Berserker_capstone_100"), 1, 3}});
 	TestEqual(TEXT("**with Crimson Pact a plain hit leeches nothing**"), LeechOf(false), 0.0f, 0.001f);
-	TestEqual(TEXT("**and a critical one twice as much**"), LeechOf(true), 4.0f, 0.01f);
+	TestEqual(TEXT("**and a critical one twice as much**"), LeechOf(true), 2.0f * Plain, 0.01f);
 
 	const auto RetaliationLeech = [&Player]() -> float
 	{
@@ -945,7 +984,9 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCrimsonPactTest,
 		return Player.LifeOwed();
 	};
 	Player.Take({{TEXT("Berserker_leech_006"), 10, 0}});
-	TestTrue(TEXT("control: Feast's leech is paid on retaliation"), RetaliationLeech() > 1.0f);
+	const float FeastLeech = RetaliationLeech();
+	TestTrue(*FString::Printf(TEXT("control: Feast's leech is paid on retaliation, past the class's own (%.1f)"), FeastLeech),
+			 FeastLeech > 20.0f * BerserkerEditClassLeech());
 	Player.Take({{TEXT("Berserker_leech_006"), 10, 0}, {TEXT("Berserker_capstone_100"), 1, 3}});
 	TestEqual(TEXT("**and with Crimson Pact it is not**"), RetaliationLeech(), 0.0f, 0.001f);
 	return true;
@@ -958,8 +999,8 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerEternalHungerTest,
 	// ETERNAL HUNGER (Berserker_capstone_200, option 3): "Your life leech is doubled and applied instantly. You cannot
 	// recover life in any other way: regeneration, potions, healing and life on kill restore nothing, and neither do
 	// Undying, Crimson Tide or Feast." Each line is measured first on the same player without the option, THE CONTROL. A
-	// hit owes 4% where Bloodthirst alone owes 2%, and one quarter-second step pays all of it. Regeneration of 50 a
-	// second, a potion's heal and a plain heal restore nothing. Undying still leaves 1 health for all the Fervour, and
+	// hit owes twice what the class and Bloodthirst owe without it, and one quarter-second step pays all of it. A second of
+	// regeneration, a potion's heal and a plain heal restore nothing. Undying still leaves 1 health for all the Fervour, and
 	// restores none of the 50% it would.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -991,8 +1032,10 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerEternalHungerTest,
 		Player.ForgetLeech();
 		const float Dealt = Player.Strike(Struck);
 		const float Owed = Player.LifeOwed();
-		TestEqual(*FString::Printf(TEXT("%s: a hit leeches %d%% of what it dealt"), Who, bHungry ? 4 : 2),
-				  Dealt > 0.0f ? 100.0f * Owed / Dealt : -1.0f, bHungry ? 4.0f : 2.0f, 0.01f);
+		const float Plain = BerserkerEditClassLeech() + 2.0f;
+		TestEqual(*FString::Printf(TEXT("%s: a hit leeches %s"), Who,
+								   bHungry ? TEXT("twice the plain share") : TEXT("the plain share")),
+				  Dealt > 0.0f ? 100.0f * Owed / Dealt : -1.0f, bHungry ? 2.0f * Plain : Plain, 0.01f);
 		float Before = Player.Health();
 		UCataclysmLeech::PayOutStep(Player.Character, 0.25f);
 		TestEqual(*FString::Printf(TEXT("%s: one quarter-second step pays %s"), Who,
@@ -1018,7 +1061,6 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerEternalHungerTest,
 				TestTrue(*FString::Printf(TEXT("%s: %s restores life (%.2f)"), Who, What, Got), Got > 1.0f);
 			}
 		};
-		Player.System->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 50.0f);
 		Says(TEXT("a second of regeneration"), Restored([&Player]()
 		{
 			UCataclysmRegeneration::ApplyStep(Player.Character, 1.0f, 100.0f);
