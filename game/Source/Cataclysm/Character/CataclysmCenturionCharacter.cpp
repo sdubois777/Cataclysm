@@ -157,7 +157,7 @@ void ACataclysmCenturionCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 										  ReturnWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 
-void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& AimedAt)
+void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	if (!GetWorld())
 	{
@@ -169,6 +169,13 @@ void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* /*Target
 	}
 	else if (Index == ReturnAbility)
 	{
+		// NO SWORD THROWN MEANS NO PLACE TO RETURN TO: an echo of a dead Centurion (Echoes of the Past) whose last attack
+		// was the return makes it without ever having thrown. It arrives at its target's feet, as an echo of a Rift
+		// Duelist cuts there. Until 2026-12-22 it arrived at the middle of the map.
+		if (SwordGoneAtSeconds <= 0.0f)
+		{
+			SwordAt = Target ? FeetOf(Target) : AimedAt;
+		}
 		ReturnToTheSword();
 	}
 }
