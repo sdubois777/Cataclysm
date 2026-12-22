@@ -4586,6 +4586,25 @@ bool FCataclysmPassiveEndlessSpiteScalesWithFervourTest::RunTest(const FString&)
 			  FString(TEXT("class_resource_held")));
 	TestEqual(TEXT("ten points at a time"), Effects[0]->ScaleStep, 10.0f);
 
+	// A WEAPON THAT CARRIES WAR BESIDE DEMONIC, as the forge can make one. Points
+	// count only in the trees whose damage type a worn weapon carries, and Endless
+	// Spite is a node of a War tree: with the Demonic greataxe a character starts
+	// with, its points add nothing and the retaliation never grows.
+	TArray<FCataclysmItem> Worn = Equipment->WornWeapons();
+	if (!TestEqual(TEXT("set-up: the character wears one weapon"), Worn.Num(), 1))
+	{
+		return false;
+	}
+	Worn[0].DamageTypes = {FName(TEXT("Demonic")), FName(TEXT("War"))};
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	Equipment->EquipInto(Worn[0], ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+	if (!TestTrue(TEXT("set-up: and carries War"),
+				  State->CarriedDamageTypes().Contains(FName(TEXT("War")))))
+	{
+		return false;
+	}
+
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 6);
 	State->SetPassiveAllocation(Allocation, TArray<FName>());

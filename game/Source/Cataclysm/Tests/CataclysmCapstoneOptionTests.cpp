@@ -37,10 +37,11 @@ namespace CataclysmCapstoneOptionTest
 	 * Per tree, the options and rows counted. The options as on development cd6e3f81. The rows since the Demonic tree
 	 * rework (2026-11-24), as window tb-w1 checked them: Masochist 28 to 32 and Ravager 18 to 20, and Ritualist 18 to
 	 * 16, because the rework's pact options carry fewer rows (Ritualist_capstone_25's second and third options went
-	 * from two rows each to one).
+	 * from two rows each to one). MASOCHIST 32 TO 25 with the owner's tree edit of 2026-12-21: Stigmatic went from three
+	 * rows to one, Deficit from four to two, Glutton from two to one and Doctrine Made Flesh from three to one.
 	 */
 	constexpr int32 FewestOptions = 12;
-	constexpr int32 FewestMasochistRows = 32;
+	constexpr int32 FewestMasochistRows = 25;
 	constexpr int32 FewestRavagerRows = 20;
 	constexpr int32 FewestRitualistRows = 16;
 

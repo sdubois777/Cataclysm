@@ -95,6 +95,34 @@ namespace CataclysmMasochistTreeEditTest
 	};
 
 	/**
+	 * Makes every character a Masochist for as long as it is in scope, whatever it holds. A character is of the class it
+	 * holds most points in, and a Demonic one that holds none is a Ravager, with that class's armour and Life Leech.
+	 */
+	struct FMasochistEditClassPin
+	{
+		FMasochistEditClassPin() : Variable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PlayerClass")))
+		{
+			if (Variable)
+			{
+				Previous = Variable->GetString();
+				Variable->Set(TEXT("Masochist"), ECVF_SetByConsole);
+			}
+		}
+		~FMasochistEditClassPin()
+		{
+			if (Variable)
+			{
+				Variable->Set(*Previous, ECVF_SetByConsole);
+			}
+		}
+		FMasochistEditClassPin(const FMasochistEditClassPin&) = delete;
+		FMasochistEditClassPin& operator=(const FMasochistEditClassPin&) = delete;
+
+		IConsoleVariable* Variable = nullptr;
+		FString Previous;
+	};
+
+	/**
 	 * A possessed level 100 Masochist at the origin, holding the greataxe its creation choice gives it, whose 5% critical
 	 * strike chance the pinned roll of nought always beats.
 	 */
@@ -116,11 +144,12 @@ namespace CataclysmMasochistTreeEditTest
 			System = State->GetCataclysmAbilitySystemComponent();
 			Equipment = Character->GetEquipment();
 		}
-		bool IsUsable() const { return State && Character && System && Equipment; }
+		bool IsUsable() const { return AsMasochist.Variable && State && Character && System && Equipment; }
 
 		/**
-		 * Hold exactly these nodes, then stand at full health with no Fervour, no defence of its own against a blow, no
-		 * regeneration and an attack damage of `MasochistEditWeaponDamage`.
+		 * Hold exactly these nodes, then stand at full health with no Fervour, no evasion, no block, no regeneration and an
+		 * attack damage of `MasochistEditWeaponDamage`. THE CLASS'S ARMOUR STAYS: a blow asks the character's stat line for
+		 * it, which no attribute set here reaches, so the blows of `MasochistEditCreatureAt`'s creatures ignore armour.
 		 */
 		void Take(const TArray<FMasochistEditPick>& Picks) const
 		{
@@ -136,7 +165,6 @@ namespace CataclysmMasochistTreeEditTest
 			State->SetPassiveAllocation(Allocation, TArray<FName>());
 			Equipment->RefreshAttributes(System);
 			Set(Combat::GetAttackDamageAttribute(), MasochistEditWeaponDamage);
-			Set(Combat::GetArmorAttribute(), 0.0f);
 			Set(Combat::GetEvasionAttribute(), 0.0f);
 			Set(Combat::GetBlockChanceAttribute(), 0.0f);
 			Set(Vital::GetHealthRegenAttribute(), 0.0f);
@@ -246,6 +274,25 @@ namespace CataclysmMasochistTreeEditTest
 			return Worn == ECataclysmEquipResult::Equipped || Worn == ECataclysmEquipResult::Swapped;
 		}
 
+		/**
+		 * Has the worn greataxe carry this damage type beside its own, as the forge can make it. Points count only in the
+		 * trees whose damage type a worn weapon carries. `Take` after it, which counts the points.
+		 */
+		bool CarryAsWell(const TCHAR* DamageType) const
+		{
+			TArray<FCataclysmItem> Worn = Equipment->WornWeapons();
+			if (Worn.Num() != 1)
+			{
+				return false;
+			}
+			Worn[0].DamageTypes = State->CarriedDamageTypes();
+			Worn[0].DamageTypes.AddUnique(FName(DamageType));
+			FCataclysmItem Removed;
+			FCataclysmItem AlsoRemoved;
+			Equipment->EquipInto(Worn[0], ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+			return State->CarriedDamageTypes() == Worn[0].DamageTypes;
+		}
+
 		/** One hit of the player's whole attack damage on `Target`, with these tags. Answers what it took from health. */
 		float Strike(AActor* Target, const FGameplayTagContainer& Tags = FGameplayTagContainer()) const
 		{
@@ -255,6 +302,8 @@ namespace CataclysmMasochistTreeEditTest
 			return Resolved.DealtToHealth;
 		}
 
+		/** First, so that the character is a Masochist from its first refresh on. */
+		FMasochistEditClassPin AsMasochist;
 		ACataclysmPlayerState* State = nullptr;
 		ACataclysmPlayerCharacter* Character = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
@@ -270,7 +319,10 @@ namespace CataclysmMasochistTreeEditTest
 		World->TimeSeconds += Seconds;
 	}
 
-	/** A creature on the monsters' side this many metres along X and Y, with `Health`, no defences and no attack. */
+	/**
+	 * A creature on the monsters' side this many metres along X and Y, with `Health`, no defences and no attack. A blow made
+	 * in its name ignores armour, so it takes from a Masochist what the test says it deals.
+	 */
 	ACataclysmEnemyCharacter* MasochistEditCreatureAt(UWorld* World, float X, float Y, float Health = 100000.0f)
 	{
 		FActorSpawnParameters Spawn;
@@ -285,6 +337,7 @@ namespace CataclysmMasochistTreeEditTest
 			Made->SetAttackDamage(0.0f);
 			UAbilitySystemComponent* Its = Made->GetAbilitySystemComponent();
 			Its->SetNumericAttributeBase(Combat::GetArmorAttribute(), 0.0f);
+			Its->SetNumericAttributeBase(Combat::GetArmorPenetrationAttribute(), 100.0f);
 			Its->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
 			Its->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
 			Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
@@ -2523,7 +2576,9 @@ bool FCataclysmMasochistEditReciprocityLeechTest::RunTest(const FString&)
 	const CataclysmTestWorld::FScopedCritRoll EveryBlowThatMay(0.0f);
 	const FMasochistEditPlayer Player(World);
 	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 3.0f, 0.0f);
-	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr)
+		|| !TestTrue(TEXT("set-up: whose greataxe carries War as well, for a node of a War tree"),
+					 Player.CarryAsWell(TEXT("War"))))
 	{
 		return false;
 	}
