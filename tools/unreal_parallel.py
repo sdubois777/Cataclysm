@@ -60,12 +60,14 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 import unreal_build
 from unreal_build import TestOutcome
 
-#: How many editors a whole run starts when nobody says.
-DEFAULT_PROCESSES = 6
+#: How many editors a whole run starts when nobody says. NO MORE HAS BEEN MEASURED: a whole run in 4 took 357 s on
+#: 2026-12-21 against about 1,366 s in one, with the processor 52% busy on average and 77% at most.
+DEFAULT_PROCESSES = 4
 
 #: What one of those editors may use at its highest, and what is left for everything else on the desktop, in megabytes.
-#: `processes_that_fit` starts fewer editors when the machine has less free than they need.
-PROCESS_MEMORY_MB = 5_500
+#: `processes_that_fit` starts fewer editors when the machine has less free than they need. The four of that run used at
+#: most 4,848, 4,615, 5,199 and 6,143, and Windows had 18,027 left to give of the 38,107 free before it.
+PROCESS_MEMORY_MB = 6_200
 MEMORY_LEFT_FREE_MB = 6_000
 
 #: The seconds each slow test took, and the average of the rest. Written by `record-times`, below.

@@ -73,16 +73,29 @@ def test_a_name_that_is_the_start_of_another_stays_with_it() -> None:
     assert sorted(unit.names for unit in cut) == [names[:2], names[2:]], cut
 
 
-@pytest.mark.parametrize("processes", [2, 3, 5])
-def test_a_filter_that_is_inside_another_groups_name_does_not_run_that_groups_test_twice(processes: int) -> None:
-    """Eight tests of `Cataclysm.CreatureCataclysm.` ran in two editors on 2026-12-21: "Cataclysm.A" picked them too."""
-    names = (*SUITE, *ENDS_IN_CATACLYSM)
-    # One slow test, so the quick groups are left whole and "Cataclysm.A" is one of the filters.
-    times = Times(0.01, {"Cataclysm.Gamma.TestADoesItsWork": 5.0})
-    divided = shares("Cataclysm", names, times, processes)
-    assert "Cataclysm.A" in "+".join(share.filter for share in divided).split("+"), "or this tests nothing"
-    every = [name for share in divided for name in picked(share, names)]
-    assert sorted(every) == sorted(names)
+#: The tests that ran in two of the four editors of the whole run at commit 6410aded9, 2026-12-21: "Cataclysm.A",
+#: "Cataclysm.I" and "Cataclysm.T" are inside their names as well as "Cataclysm.Cr".
+RAN_TWICE = tuple("Cataclysm.CreatureCataclysm." + name for name in (
+    "ACreatureARuleRaisesInAWarDungeonDealsWar",
+    "ADeathDungeonsCreaturesDealDeathAndDrawOnlyDeathAndGenericModifiers",
+    "ADemonicDungeonsCreaturesStayDemonicAndDrawWhatTheyDrewBefore",
+    "AFallenCitysCreaturesTakeTheCataclysmThatFelledItsCity",
+    "InADeathDungeonSoulHarvestFeedsTheDungeonsOwnCreatures",
+    "TheBriefCarriesTheSenderAndDeathHasTheWraithWhereTheOthersHaveTheHellhound",
+    "TheCorruptedStalkerAndTheDoubleDealTheirBuildsDamageType",
+    "TheGatekeepersCalledImpsTakeItsCataclysm"))
+
+
+@pytest.mark.parametrize("processes", [2, 4])
+def test_the_eight_tests_that_ran_in_two_editors_run_in_one(processes: int) -> None:
+    others = ("Cataclysm.Archer.One", "Cataclysm.Imp.One", "Cataclysm.Town.One", "Cataclysm.Slow.One", "Cataclysm.Slow.Two")
+    # The slow tests leave every quick group whole, so "Cataclysm.A", "Cataclysm.I" and "Cataclysm.T" are filters.
+    times = Times(0.01, {"Cataclysm.Slow.One": 5.0, "Cataclysm.Slow.Two": 5.0})
+    divided = shares("Cataclysm", (*RAN_TWICE, *others), times, processes)
+    filters = "+".join(share.filter for share in divided).split("+")
+    assert {"Cataclysm.A", "Cataclysm.I", "Cataclysm.T"} <= set(filters), "or this tests nothing"
+    editors_running = {name: sum(name in picked(share, RAN_TWICE) for share in divided) for name in RAN_TWICE}
+    assert editors_running == dict.fromkeys(RAN_TWICE, 1)
 
 
 def test_a_narrower_prefix_runs_what_one_editor_would_run_for_it() -> None:
