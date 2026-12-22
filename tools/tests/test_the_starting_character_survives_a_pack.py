@@ -313,8 +313,8 @@ FLOOR_GAP_SECONDS = {5: 9.4, 10: 3.2}
 LOGGED_STRETCH_CREATURES = {5: 15, 10: 35}
 
 #: WHERE THE GAME LISTS THE GROUPS A FLOOR PLACES: `FCataclysmFloorPopulator::PackKinds`, each a kind, how many of it
-#: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith where the others have a
-#: Hellhound and a War dungeon none of them, since War places squads.
+#: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith and a Void dungeon a Rift
+#: Duelist where the others have a Hellhound, and a War dungeon none of them, since War places squads.
 FLOOR_POPULATION = SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp"
 #: WHAT A WAR DUNGEON'S FLOOR FIGHTS UNDER "kinds" WITHOUT "squads": the Demonic groups, which is also what the game
 #: places for a dungeon sent by no Cataclysm. A stand-in, kept so step A3's effect can be measured against it.
@@ -638,20 +638,23 @@ def creature_name(enumerator: str) -> str:
 def read_pack_kinds() -> dict[str, list[tuple[str, int, float]]]:
     """Cataclysm -> the groups a floor of its dungeon draws from, as (creature, how many, weight), read from
     `FCataclysmFloorPopulator::PackKinds` and `PackKindsFor`. "Demonic" holds `PackKinds()` itself, which the game
-    gives every Cataclysm but Death and War; "Death" holds it with Death's one swap; "War" holds `WAR_STAND_IN`'s."""
+    gives every Cataclysm but Death, the Void and War; "Death" and "Void" hold it with the one creature each swaps in
+    for the Hellhound; "War" holds `WAR_STAND_IN`'s."""
     text = FLOOR_POPULATION.read_text(encoding="utf-8")
     body = re.search(r"FCataclysmFloorPopulator::PackKinds\(\)\s*\{(.*?)\n\}", text, re.S)
     if body is None:
         raise ValueError(f"FCataclysmFloorPopulator::PackKinds was not found in {FLOOR_POPULATION}")
     kinds = [(creature_name(name), int(count), float(weight)) for name, count, weight in re.findall(
         r"\{\s*ECataclysmDungeonCreature::(\w+),\s*(\d+),\s*([\d.]+)f\s*\}", body.group(1))]
-    swap = re.search(r"Kind\.Creature == ECataclysmDungeonCreature::(\w+)\)\s*\{\s*"
-                     r"Kind\.Creature = ECataclysmDungeonCreature::(\w+);", text)
-    if not kinds or swap is None:
-        raise ValueError(f"the floor's groups or Death's swap could not be read from {FLOOR_POPULATION}")
-    was, now = creature_name(swap.group(1)), creature_name(swap.group(2))
-    death = [(now if name == was else name, count, weight) for name, count, weight in kinds]
-    return {"Demonic": kinds, "Death": death, "War": kinds if WAR_STAND_IN == "Demonic" else death}
+    swapped = re.search(r"Kind\.Creature == ECataclysmDungeonCreature::(\w+)\)\s*\{\s*Kind\.Creature = Instead;", text)
+    swaps = dict(re.findall(r"if \(Cataclysm == ECataclysmType::(\w+)\)\s*\{\s*static const TArray<FPackKind> \w+\s*=\s*"
+                            r"WithTheHellhoundsGroupGivenTo\(ECataclysmDungeonCreature::(\w+)\);", text))
+    if not kinds or swapped is None or set(swaps) != {"Death", "Void"}:
+        raise ValueError(f"the floor's groups, or Death's and the Void's swaps, could not be read from {FLOOR_POPULATION}")
+    was = creature_name(swapped.group(1))
+    own = {cataclysm: [(creature_name(now) if name == was else name, count, weight) for name, count, weight in kinds]
+           for cataclysm, now in swaps.items()}
+    return {"Demonic": kinds, **own, "War": kinds if WAR_STAND_IN == "Demonic" else own[WAR_STAND_IN]}
 
 
 def rarity_draw() -> list[tuple[str, float]]:
@@ -1999,7 +2002,7 @@ def one_creature(**figures) -> dict:
 def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
     """`FCataclysmFloorPopulator::PackKinds` read: one group a kind, every kind a creature the simulation knows, the
     Imps ten as the design's pack is, Death's groups the same but for the Wraith where the others have the Hellhound,
-    and War's the stand-in, which a War floor fights without "squads"."""
+    the Void's but for the Rift Duelist there, and War's the stand-in, which a War floor fights without "squads"."""
     from cataclysm_sim import enemy_stats as es
 
     groups = read_pack_kinds()
@@ -2008,9 +2011,11 @@ def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
     assert all(weight > 0.0 for _, _, weight in groups["Demonic"])
     for name in demonic:
         es.archetype(name)
-    death = {name: count for name, count, _ in groups["Death"]}
-    assert set(death) - set(demonic) == {"Wraith"} and set(demonic) - set(death) == {"Hellhound"}
-    assert death["Wraith"] == demonic["Hellhound"]
+    for cataclysm, own in (("Death", "Wraith"), ("Void", "Rift Duelist")):
+        es.archetype(own)
+        theirs = {name: count for name, count, _ in groups[cataclysm]}
+        assert set(theirs) - set(demonic) == {own} and set(demonic) - set(theirs) == {"Hellhound"}
+        assert theirs[own] == demonic["Hellhound"]
     assert groups["War"] == groups[WAR_STAND_IN]
 
 

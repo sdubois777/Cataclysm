@@ -719,6 +719,27 @@ ARCHETYPES: dict[str, Archetype] = {
             move_speed=4.6,
             resistance=25.0,
         ),
+        # THE VOID'S FIRST CREATURE OF ITS OWN, step 5a of the Void plan the owner approved on 2026-12-21 ("Circles to
+        # your side, rolls in and strikes twice"). It stands in the Hellhound's place in Void dungeons, as the Wraith
+        # does in Death's. Every figure is a judgement by analogy to an existing creature, to be moved by play.
+        Archetype(
+            name="Rift Duelist",
+            cataclysm="Void",
+            role="Flanker. Runs round to the player's side, rolls in and strikes twice",
+            # THE DIVER'S BUILD (judgement): a light creature whose defence is that it is seldom standing in front of
+            # the player. Health 0.80, armour 0.30 and damage 1.00 are the Diver's own.
+            health_share=0.80, damage_share=1.00, armor_share=0.30,
+            # 1.2 SECONDS (judgement): its cut runs 0.400 seconds and its kick 0.967, read from the clips on
+            # 2026-12-21, so each plays at its authored speed inside the interval. It allows a 0.7 metre marker, so an
+            # ordinary attack that reaches 1.2 metres goes unmarked.
+            attack_interval=1.2,
+            # The Wraith's: a duelist's blow is the one that finds the gap.
+            crit_chance=10.0, crit_multiplier=175.0,
+            # Faster than every class (the Ravager's 4.6), as the Legionary: a flanker that can be outrun is no flanker.
+            # A quarter of the way round a circle 4 metres from the player takes it 1.26 seconds.
+            move_speed=5.0, evasion=15.0,
+            resistance=10.0,
+        ),
     )
 }
 

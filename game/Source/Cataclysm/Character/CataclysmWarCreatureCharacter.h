@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Character/CataclysmWarFormation.h"
 #include "CataclysmWarCreatureCharacter.generated.h"
 
@@ -12,48 +12,22 @@ class ACataclysmTelegraphMarker;
 class UAnimSequence;
 
 /**
- * What every War creature shares: a Paragon hero's body worn in a chosen skin, its idle and jog, its ordinary swing
- * clips played in turn, its four hit reactions, its deaths, and an ability clip lined up so its blow falls as the
- * wind-up ends. Slice 1a of the War creatures plan, 2026-12-10 (`docs/Proposal_War_Creatures.md`, merged in #3194).
+ * What every War creature shares: a squad, the squad's formation, its leader's orders and what the leader's death does.
+ * Slices S1 to S4d of War creature squads, 2026-12-12 and 2026-12-13 (`docs/Proposal_War_Creatures.md`).
  *
- * WHY A BASE CLASS. Each creature dressed before this one carries its own copy of the same body, loop, one-shot and
- * wind-up code -- the Lich's is about 250 lines of its 563 -- and War has six creatures to dress. Each War creature
- * names its art and its abilities; this class does the rest. Later War slices (squads, formation, the leader's orders)
- * hang off this class too.
- *
- * WHAT A SUBCLASS SETS IN ITS CONSTRUCTOR: `CreatureLabel`, `BodyMeshPath` (the skin), `AnimationFolder`, the clip
- * names, `SwingStrikeSeconds` (one per swing clip), `AbilityClipNames` and `AbilityReleaseSeconds` (one of each per
- * entry of `EnemyAbilities`, in its order), the capsule, and `SetHitReactionClipsIn` after the folder. WHAT IT
- * OVERRIDES: `EnemyAbilities`, `UseEnemyAbility`, and `AttackTarget` when its ordinary attack is a swing
- * (`PlaySwingAt`) rather than an ability.
- *
- * AN ABILITY WHOSE MARKER IS NOT THE ONE ITS BRAIN WOULD DRAW (slice 1b, 2026-12-10): the Diver's dive marks where it
- * will land and the Centurion's return marks its sword, neither of which `ACataclysmEnemyController::AimPointFor`
- * knows. Such an ability sets `bDrawsNoMarker`, draws its own circle in `BeginEnemyAbilityWindUp` and hands it to
- * `MarkUntilTheStrike`, as the Psyker draws Hurled Ruin's; this class takes the circle away when the wind-up is given
- * up, and the subclass takes it away when its blow lands (`DismissOwnMarkers`).
- *
- * THE ART IS A PARAGON PACK, only in the main checkout (gitignored, as every pack is). Without it `ResolveBody` keeps
- * the placeholder cylinder and every rule still runs; the tests that check the body report a skipped half.
- * Every Paragon hero's hit reactions are ADDITIVE (`AAT_LocalSpaceBase` in each `.uasset`, read 2026-12-10), so the
- * body plays through `UCataclysmCreatureAnimInstance`, as the Succubus's does.
+ * ITS BODY AND ITS CLIPS ARE ITS BASE CLASS'S, `ACataclysmDressedCreatureCharacter`, where they moved from here on
+ * 2026-12-21 so that the Void's creatures can wear a body without being War creatures. That class says what a subclass
+ * sets in its constructor; a War creature may name an order clip and a hold clip as well. Each is a Paragon hero in a
+ * chosen skin (slice 1a, 2026-12-10), and every Paragon hero's hit reactions are ADDITIVE (`AAT_LocalSpaceBase` in each
+ * `.uasset`, read 2026-12-10).
  */
 UCLASS(Abstract)
-class CATACLYSM_API ACataclysmWarCreatureCharacter : public ACataclysmEnemyCharacter
+class CATACLYSM_API ACataclysmWarCreatureCharacter : public ACataclysmDressedCreatureCharacter
 {
 	GENERATED_BODY()
 
 public:
 	ACataclysmWarCreatureCharacter();
-
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaSeconds) override;
-	virtual bool IsPlayingAOneShot() const override;
-	virtual float PlayFlinchClip(UAnimSequence* Clip) override;
-	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
-
-	/** Loads the skin and the clips; false, keeping the placeholder cylinder, when the pack is not installed. */
-	bool ResolveBody(bool bIncludeAnimation = true);
 
 	/**
 	 * THE OTHER LIVING MEMBERS OF ITS SQUAD: the War creatures sharing its `PackGroup`, itself left out, empty when it
@@ -262,82 +236,8 @@ public:
 
 	virtual void HandleDeath() override;
 
-	/** Above this it is moving and jogs, below it it stands and idles. The Hellhound's figure, for its reason. */
-	static constexpr float MovingThresholdCmPerSecond = 10.0f;
-
-	/** Play rate floor and ceiling, the figures every creature clamps to. */
-	static constexpr float MinimumPlayRate = 0.2f;
-	static constexpr float MaximumPlayRate = 2.5f;
-
-	// ---- What it last did, for the tests ----------------------------------------------------------------------------
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<UAnimSequence> IdleAnimation;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<UAnimSequence> JogAnimation;
-
-	/** Its ordinary swings, played in turn. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TArray<TObjectPtr<UAnimSequence>> SwingAnimations;
-
-	/** One clip per entry of `EnemyAbilities`, in its order; a null entry for an ability with no clip. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TArray<TObjectPtr<UAnimSequence>> AbilityAnimations;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<UAnimSequence> CurrentLoopingAnimation;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<UAnimSequence> LastPlayedAnimation;
-
-	/** The rate the last one-shot played at; 0 when none played, which is every one-shot without the art. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	float LastPlayedRate = 0.0f;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	float OneShotEndsAtSeconds = 0.0f;
-
-	/** The ability whose clip waits to start, so its release lines up with the wind-up's end; -1 for none. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	int32 PendingWindUpAbility = -1;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	float WindUpBeganAtSeconds = 0.0f;
-
-	/** Which swing plays next. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	int32 NextSwing = 0;
-
-	/** The clip, release time and wind-up of an ability; a null clip for none. */
-	UAnimSequence* ClipFor(int32 Index, float& OutReleaseSeconds, float& OutWindUpSeconds) const;
-
-	/** What it is wearing: `BodyMeshPath`. For the tests and the log. */
-	const TCHAR* GetBodyMeshPath() const { return BodyMeshPath; }
-
-	/** When the swing `SwingIndex` connects, in seconds into its clip at its authored speed; zero for NOT MEASURED. */
-	float StrikeSecondsOfSwing(int32 SwingIndex) const;
-
-	/** The circles it drew itself for the wind-up under way and has not yet taken away. For the tests. */
-	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> OwnMarkers;
-
-	/** The ability those circles warn of; INDEX_NONE when there are none. */
-	int32 OwnMarkersAbility = INDEX_NONE;
-
-	/** Where an actor's feet are: its location, lowered by its capsule's half height when it has one. */
-	static FVector FeetOf(const AActor* Actor);
-
 protected:
 	// ---- What a subclass names, in its constructor -------------------------------------------------------------------
-
-	/** For log lines: "Shieldbearer", "Archer". */
-	const TCHAR* CreatureLabel = TEXT("War creature");
-
-	/** The skin: a skeletal mesh of the hero's own skeleton. Every Paragon skin is a mesh of its own. */
-	const TCHAR* BodyMeshPath = nullptr;
-
-	/** The hero's animation folder, which `ClipPathIn` joins to each clip name. */
-	const TCHAR* AnimationFolder = nullptr;
 
 	/**
 	 * The clip it plays when its squad's order is called (slice S4a): the leader's as it calls one, an Archer's as it
@@ -348,48 +248,11 @@ protected:
 	/** The clip a Shieldbearer plays as it begins to hold the line (slice S4b). Null for a creature with none. */
 	const TCHAR* HoldClipName = nullptr;
 
-	const TCHAR* IdleClipName = nullptr;
-	const TCHAR* JogClipName = nullptr;
-	TArray<const TCHAR*> SwingClipNames;
-	TArray<const TCHAR*> DeathClipNames;
+	/** Its share of a Volley, of an Advance, of a hold and of a Focus, each once it is due. */
+	virtual void StepItsOwnRules() override;
 
-	/**
-	 * When each swing of `SwingClipNames` connects, in seconds into its clip at its authored speed, in the same order:
-	 * measured by `tools/measure_attack_impact.py`'s three rules (`game/docs/enemy-source-assets.md`, "War's measured
-	 * strikes"). A missing entry, or zero, is NOT MEASURED, and that swing's blow lands at once (issue #783).
-	 */
-	TArray<float> SwingStrikeSeconds;
-
-	/** One per entry of `EnemyAbilities`, in its order; nullptr for an ability with no clip. */
-	TArray<const TCHAR*> AbilityClipNames;
-
-	/** When each ability clip releases its blow, in seconds into the clip at its authored speed. */
-	TArray<float> AbilityReleaseSeconds;
-
-	/** Half the capsule's height: the mesh is dropped by this so its feet stand on the capsule's bottom. */
-	float CapsuleHalfHeightCm = 90.4f;
-
-	// ---- What a subclass calls ---------------------------------------------------------------------------------------
-
-	/**
-	 * The ordinary attack as a swing: the next swing clip, fitted inside the attack interval, and the blow dealt to
-	 * `Target` when that clip strikes (`StrikeWhenTheSwingConnects`), at its own `SwingStrikeSeconds` divided by the
-	 * rate it plays at. A swing NOT MEASURED lands at once, as the Hellhound's and the Wraith's do until their clips are
-	 * read.
-	 */
-	void PlaySwingAt(AActor* Target);
-
-	/** Keeps `Marker`, a circle this creature drew for `Ability`'s wind-up, until the blow lands or the wind-up ends. */
-	void MarkUntilTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
-
-	/** Takes away every circle it drew itself. Called by a subclass as its blow lands. */
-	void DismissOwnMarkers();
-
-	/** Plays a clip once over the loop, never slower than authored, faster only to fit `HoldSeconds`; its length. */
-	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
-
-	/** Plays a clip once at exactly `Rate`; its length at that rate. */
-	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate);
+	/** The order clip and the hold clip. */
+	virtual void LoadItsOtherClips() override;
 
 private:
 	mutable TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> SquadmatesFound;
@@ -422,8 +285,4 @@ private:
 
 	/** Plays `OrderAnimation` once, when the pack is installed, and notes that it asked. */
 	void PlayOrderClip();
-
-	void UpdateLoopingAnimation();
-	void StartPendingWindUpClip();
-	void DropAbandonedOwnMarkers();
 };

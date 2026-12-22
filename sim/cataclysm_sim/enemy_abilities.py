@@ -929,6 +929,10 @@ ATTACK_REACH: dict[str, float] = {
     # 1.4 metre marker, so a swing of a metre or more would have to be marked
     # every time it swings. Under the one metre floor it is unmarked.
     "Centurion": 0.9,
+
+    # A sword's reach, as the Legionary's. The Void's first creature,
+    # 2026-12-21. A judgement.
+    "Rift Duelist": 1.2,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1973,6 +1977,36 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # Contact reach, one target, unmarked: see ATTACK_REACH for why a greatsword reaches no further.
             params={"Radius": 0.9, "Angle": 90, "MaxTargets": 1},
             note="A slow greatsword swing at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    # THE VOID'S FIRST CREATURE, step 5a of the Void plan, 2026-12-21: "Circles to your side, rolls in and strikes
+    # twice". The circling is how it walks before this attack, not an attack: `ACataclysmRiftDuelistCharacter::
+    # CirclePlaceFor` holds its distance and its time limit. Every figure is a judgement held to the Attack Telegraphs
+    # rules above; docs/DECISIONS.md names what was read about shipped games and what was not found.
+    "Rift Duelist": (
+        Ability(
+            name="Twin Cut",
+            shape="Movement",
+            slot="Movement",
+            # IT ROLLS INTO A CIRCLE MARKED WHERE THE PLAYER STOOD AND CUTS TWICE. The circle is 2.0 metres in radius,
+            # the Wing Flap's, so it is marked for 0.4 + 2.0 / 3.5 = 0.97 seconds, and the first cut lands as that
+            # ends. THE SECOND LANDS `Interval` LATER, IN THE SAME CIRCLE: with an interval and a duration the blow
+            # repeats, and the blows are 1 + Duration / Interval, as `tools/skill_costs.py` counts a player's spin.
+            # So the last of the two comes 1.47 seconds after the circle is drawn. Each is 60% of the creature's
+            # attack, 120% for a player who stands in both, against the Movement slot's 100% for one blow. The roll
+            # itself hurts nobody. 6 metres, the Legionary's lunge; six seconds, as that lunge's.
+            params={"Mode": "Leap", "Range": 6, "Radius": 2.0, "Duration": 0.5, "Interval": 0.5},
+            cooldown=6.0,
+            note="Rolls into a circle marked where the player stood, 2.0 metres in radius, and cuts everything in it "
+                 "twice, half a second apart.",
+        ),
+        Ability(
+            name="Quick Cut",
+            shape="Strike",
+            slot="Basic",
+            # A sword's reach, one target. Its 1.2 second interval allows a 0.7 metre marker, so it is unmarked.
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A cut of one sword, then a low kick, in turn, at whatever it stands against. Not telegraphed.",
         ),
     ),
 }
