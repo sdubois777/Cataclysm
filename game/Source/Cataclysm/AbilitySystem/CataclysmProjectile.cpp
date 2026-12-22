@@ -843,6 +843,8 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	CastBy = Parent.CastBy;
+	// AND OF THE SAME USE, for "one enemy per use" and for the cast of a gadget's volley its parent was (2026-12-21).
+	UseNumber = Parent.UseNumber;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
 
@@ -1410,6 +1412,16 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			LandedOnInItsUse->Add(Landed, NumberInItsUse);
 		}
 	}
+	// AND THE OTHER CASTS OF ITS VOLLEY, when a gadget's volley fired it, for a shot that deals nothing by design as well:
+	// `ApplyHit` tells them of one that deals damage. Not one that was evaded. 2026-12-21.
+	if (!Resolved.bEvaded)
+	{
+		if (UCataclysmAbilitySystemComponent* const Using =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Firer)))
+		{
+			Using->NoteStruckInItsVolley(UseNumber, Target);
+		}
+	}
 	if (Dealt > 0.0f)
 	{
 		++EnemiesHit;
@@ -1795,6 +1807,14 @@ void ACataclysmProjectile::JoinsAUse(
 
 bool ACataclysmProjectile::WasLandedOnByAnotherOfItsUse(AActor* Target) const
 {
+	// ANOTHER CAST OF ITS VOLLEY FIRST, because a shot fired alone holds no record of its own use. 2026-12-21.
+	const UCataclysmAbilitySystemComponent* const Using = UseNumber > 0 && Target
+		? Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(GetOwner()))
+		: nullptr;
+	if (Using && !Using->MayStrikeInItsVolley(UseNumber, Target))
+	{
+		return true;
+	}
 	if (!LandedOnInItsUse.IsValid() || !Target)
 	{
 		// Fired alone, which is every projectile of a user with no row and every creature's.

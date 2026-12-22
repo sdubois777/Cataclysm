@@ -19,6 +19,8 @@
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
 #include "AbilitySystem/CataclysmStacks.h"
+// For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
+#include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
 // forward-declares this class, so including it here does not make a circle.
 #include "AbilitySystem/CataclysmPotions.h"
@@ -33,7 +35,6 @@ struct FCataclysmEnchantmentEffectRow;
 class ACataclysmMinion;
 // CAT'S CRADLE'S SEEN WIRES, V5b2: pointers only.
 class ACataclysmDeviceWire;
-class UCataclysmDebuffSkill;
 
 /**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
@@ -5925,15 +5926,35 @@ public:
 
 
 	/**
-	 * Record that `Hex` is on this character as the effect `HexTag`, until that effect ends, and that burn ticks on it
-	 * splash: Hex of Cinders' skill enchantment (`UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat`, 2026-12-21).
-	 * The later of two hexes is the one kept. How long it holds is read from the effect as it was laid, so what lengthened
-	 * or shortened the hex on this character does the same here.
+	 * A hex on this character whose burn ticks splash: Hex of Cinders' skill enchantment
+	 * (`UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat`, 2026-12-21). WHAT THE SPLASH NEEDS OF THE SKILL AND NOT
+	 * THE SKILL ALONE: a cast made by a gadget or a free start is a skill object that is removed when its use ends
+	 * (`UCataclysmTriggeredSkill::Trigger`), and its hex lasts on.
 	 */
-	void NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex, const FGameplayTag& HexTag);
+	struct FSplashingHex
+	{
+		/** Whose hex it is: the splash is dealt in this character's name, and its rows say how large it is. */
+		TWeakObjectPtr<AActor> Hexer;
 
-	/** The hex above while it still holds: null once its time is up, its effect was taken off, or its skill has gone. */
-	UCataclysmDebuffSkill* HexThatSplashesBurnTicks() const;
+		/** The skill that laid it, so a kill names it while it is still there, and its tags and levelling row for after. */
+		TWeakObjectPtr<const UGameplayAbility> Skill;
+		FGameplayTagContainer SkillTags;
+		FName SkillRow;
+
+		/** The effect the hex is on this character, and the world second it ends at (`NoteHexThatSplashesBurnTicks`). */
+		FGameplayTag HexTag;
+		double UntilSeconds = 0.0;
+	};
+
+	/**
+	 * Record that `Hex` is on this character until its effect ends, and that burn ticks on it splash. The later of two
+	 * hexes is the one kept. How long it holds is read from the effect as it was laid, so what lengthened or shortened the
+	 * hex on this character does the same here.
+	 */
+	void NoteHexThatSplashesBurnTicks(const FSplashingHex& Hex);
+
+	/** The hex above while it still holds: null once its time is up or its effect was taken off. */
+	const FSplashingHex* HexThatSplashesBurnTicks() const;
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -6724,6 +6745,9 @@ public:
 	 *
 	 * RECORDS AS IT ANSWERS: the first call for a use names its enemy. So a caller asks only for a blow it is about
 	 * to deal.
+	 *
+	 * AND FALSE FOR AN ENEMY ANOTHER CAST OF THE USE'S VOLLEY HAS STRUCK, whoever holds the stat (`MayStrikeInItsVolley`,
+	 * 2026-12-21). Asked first, so such an enemy never becomes the one enemy of a use that may not strike it.
 	 */
 	bool MayStrikeInThisUse(int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags);
 
@@ -6746,6 +6770,28 @@ public:
 
 	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
 	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record that use `UseNumber` is `Cast` of a gadget's volley, so its blows ask the volley whom they may strike
+	 * (`FCataclysmVolley`, 2026-12-21). Called by `UCataclysmSkillTemplate::BeginANewUse`; nothing for a cast of no volley.
+	 *
+	 * KEPT HERE AND BY USE NUMBER because a blow may land when the gadget and the cast's own skill have both gone: a shot
+	 * carries its use's number and nothing else of it. KEPT FOR `CastsOfVolleysAreKeptSeconds`, not for a number of uses as
+	 * `EnemyStruckByUse` is: one volley begins as many uses at once as there are enemies in reach.
+	 */
+	void NoteCastOfAVolley(int32 UseNumber, const FCataclysmCastOfAVolley& Which);
+
+	/** Which cast of a gadget's volley use `UseNumber` is, or null when it is none. */
+	const FCataclysmCastOfAVolley* CastOfAVolley(int32 UseNumber) const;
+
+	/**
+	 * Whether a blow of use `UseNumber` may strike `Target` as far as its volley goes: false once another cast of the same
+	 * volley has struck it, true for every use that is no cast of a volley. Records nothing.
+	 */
+	bool MayStrikeInItsVolley(int32 UseNumber, const AActor* Target) const;
+
+	/** Note that a blow of use `UseNumber` landed on `Target`, for the other casts of its volley. Nothing with no volley. */
+	void NoteStruckInItsVolley(int32 UseNumber, const AActor* Target);
 
 	/**
 	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
@@ -7684,9 +7730,28 @@ public:
 	void DrainWaitingGadgetDeathCasts();
 
 	/**
+	 * THE GADGETS WHOSE VOLLEY WAITS FOR THE ABILITY LIST, 2026-12-21: Phalanx Stance has its caster's gadgets fire inside
+	 * its own activation, which locks the list, and every cast a gadget makes under the lock is refused (#2472). Held
+	 * weakly: one gone by then fires nothing.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> GadgetVolleysWaiting;
+
+	/**
+	 * Asked by `ACataclysmMinion::FireVolley` for a volley that casts a skill: while the list is locked, keep `Gadget`'s
+	 * volley for later and answer true, so nothing fires now; otherwise false.
+	 */
+	bool KeepGadgetVolleyWhileLocked(ACataclysmMinion* Gadget);
+
+	/**
+	 * Have each gadget kept above fire its volley, once, as its clock would: at depth nought, so its blows raise their
+	 * events. Nothing inside an event, while the list is locked, or with nobody kept.
+	 */
+	void DrainWaitingGadgetVolleys();
+
+	/**
 	 * Called after each `TryActivateAbility` this project makes, when an activation has ended: at depth nought and with
 	 * the list unlocked, drain what waited, in the order the death's own event drains it: the kept death casts, the
-	 * queued deaths, the set-off traps, the gadgets' shots.
+	 * queued deaths, the set-off traps, the gadgets' shots. And then the gadgets' volleys.
 	 */
 	void ActOnWhatWaitedForTheAbilityList();
 
@@ -8316,10 +8381,8 @@ protected:
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> EmpireTreeStatModifiers;
 
-	/** See `NoteHexThatSplashesBurnTicks`. The skill, its effect's tag, and the world second the effect ends at. */
-	TWeakObjectPtr<UCataclysmDebuffSkill> BurnTickHex;
-	FGameplayTag BurnTickHexTag;
-	double BurnTickHexUntil = 0.0;
+	/** See `NoteHexThatSplashesBurnTicks`. Its tag is none until one is recorded. */
+	FSplashingHex BurnTickHex;
 
 	/** One line a running self buff lays on a stat by name. The War weapon skills' W6 (issue #2972). */
 	struct FSkillBuffStatLine
@@ -8892,6 +8955,20 @@ protected:
 	 */
 	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
 	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/**
+	 * The uses that are casts of a gadget's volley, by use number, each with when it began, for `CastOfAVolley`. The old
+	 * ones go as a new one is noted, looked through once a second at most. A minute is longer than any blow that carries a
+	 * use number takes to land.
+	 */
+	struct FKeptCastOfAVolley
+	{
+		FCataclysmCastOfAVolley Which;
+		double BeganAtSeconds = 0.0;
+	};
+	TMap<int32, FKeptCastOfAVolley> CastsOfVolleys;
+	double CastsOfVolleysLookedThroughAtSeconds = 0.0;
+	static constexpr double CastsOfVolleysAreKeptSeconds = 60.0;
 
 	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
 	int32 CriticalRecordUse = 0;

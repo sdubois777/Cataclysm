@@ -3974,6 +3974,7 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 			Place = ThrownLandingWithin(ThrownCm);
 		}
 		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
+		PutInItsVolley(Placed);
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
 			Placed->WearOn(Self, WornRearmSeconds);
@@ -4041,7 +4042,10 @@ ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
 	// RESERVING NOTHING, still, after the Saboteur rework's slice (a) gave a trap skill's trap a reserve (2026-12-02):
 	// a left trap is a by-product of a move or a volley (Q5 of that approval), and Artillery Barrage states "Mines from
 	// this ability reserve no Fervour".
-	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
+	ACataclysmMinion* const Left =
+		ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
+	PutInItsVolley(Left);
+	return Left;
 }
 
 FVector UCataclysmSkillTemplate::AimPoint() const
@@ -4121,7 +4125,46 @@ void UCataclysmSkillTemplate::BeginANewUse()
 	UCataclysmAbilitySystemComponent* Using =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	UseNumber = Using ? Using->BeginAUse() : 0;
+	// AND WHICH CAST OF A GADGET'S VOLLEY IT IS, asked of who cast it: a gadget whose volley is being fired, or a trap such
+	// a cast placed. 2026-12-21. None for every other use.
+	if (const ACataclysmMinion* const CastBy = Using ? Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()) : nullptr)
+	{
+		Using->NoteCastOfAVolley(UseNumber, CastBy->CastOfAVolleyFor(UseNumber));
+	}
 	DrawThisUsesAimOffset();
+}
+
+bool UCataclysmSkillTemplate::IsACastOfAVolley() const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Using && Using->CastOfAVolley(UseNumber) != nullptr;
+}
+
+void UCataclysmSkillTemplate::LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost) const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Using || !Using->CastOfAVolley(UseNumber))
+	{
+		return;
+	}
+	Found.RemoveAll([this, Using](const AActor* One) { return !Using->MayStrikeInItsVolley(UseNumber, One); });
+	if (AtMost > 0 && Found.Num() > AtMost)
+	{
+		Found.SetNum(AtMost);
+	}
+}
+
+void UCataclysmSkillTemplate::PutInItsVolley(ACataclysmMinion* Trap) const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const FCataclysmCastOfAVolley* Which = Using ? Using->CastOfAVolley(UseNumber) : nullptr;
+	if (Trap && Which)
+	{
+		Trap->PlacedByACastOfAVolley = *Which;
+	}
 }
 
 bool UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice(const UAbilitySystemComponent* AbilitySystem,
@@ -4268,21 +4311,45 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 	// on is noted for the traps after it. "LANDS" IS `BlowLandedOn`: the blow was sent and not evaded, which is a
 	// projectile's rule (`ACataclysmProjectile::JoinsAUse`). Every other use, and a ring whose skill can shotgun, hits
 	// every target as before.
+	//
+	// AND A CAST OF A GADGET'S VOLLEY (`FCataclysmVolley`, 2026-12-21) by the same rule: an enemy another cast struck is
+	// left out, so it is not counted among those struck together. ONE THIS CAST'S BLOW LANDS ON IS NOTED BY
+	// `UCataclysmSkillEffects::ApplyDirectDamage`, which knows whom a use held to one enemy struck; a skill that deals
+	// nothing by design never reaches it, and is noted here.
 	const ACataclysmMinion* const CastingTrap = ACataclysmMinion::SkillTrapCasting(this);
 	FCataclysmStruckOnce* const Together = CastingTrap ? CastingTrap->WentOffTogetherWith.Get() : nullptr;
-	if (!Together)
+	UCataclysmAbilitySystemComponent* const Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const bool bOfAVolley = Using && Using->CastOfAVolley(UseNumber) != nullptr;
+	if (!Together && !bOfAVolley)
 	{
 		return HitEveryTarget(Targets, DamagePercent);
 	}
-	TArray<AActor*> NotYetStruck = Targets;
-	NotYetStruck.RemoveAll([Together](const AActor* One) { return !FCataclysmStruckOnce::MayStrike(Together, One); });
+	TArray<AActor*> NotYetStruck;
+	TArray<AActor*> LeftOut;
+	for (AActor* One : Targets)
+	{
+		const bool bMayStrike = FCataclysmStruckOnce::MayStrike(Together, One)
+			&& (!bOfAVolley || Using->MayStrikeInItsVolley(UseNumber, One));
+		(bMayStrike ? NotYetStruck : LeftOut).Add(One);
+	}
 	const float Dealt = HitEveryTarget(NotYetStruck, DamagePercent);
+	const bool bDealsNothing = (DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent()) <= 0.0f;
 	for (const AActor* One : NotYetStruck)
 	{
 		if (BlowLandedOn(One))
 		{
 			FCataclysmStruckOnce::NoteStruck(Together, One);
+			if (bOfAVolley && bDealsNothing)
+			{
+				Using->NoteStruckInItsVolley(UseNumber, One);
+			}
 		}
+	}
+	// AND NO BLOW LANDED ON ONE LEFT OUT, for what the caller lays after the blow on each it landed on.
+	for (const AActor* One : LeftOut)
+	{
+		EvadedLastBlow.AddUnique(One);
 	}
 	return Dealt;
 }
@@ -6537,6 +6604,18 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		/*MergesAs=*/MergeKeyFor(Source),
 		// AND THE CAST IT IS ONE PATCH OF, while `LeaveGroundStarAt` lays a star. None otherwise. 2026-12-10.
 		/*OneCast=*/LayingForOneCast);
+
+	// AND THE RECORD THE PATCHES OF ALL THE CASTS OF ITS VOLLEY SHARE, WHEN A GADGET'S VOLLEY CAST THIS USE (2026-12-21): an
+	// enemy standing in several is damaged once a second between them. BESIDE THE CAST'S OWN RECORD, not in its place, so
+	// patches of two casts still merge as any two casts' do, and the patches of one star still do not.
+	if (const UCataclysmAbilitySystemComponent* const Laying =
+			Zone ? Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()) : nullptr)
+	{
+		if (const FCataclysmCastOfAVolley* const Which = Laying->CastOfAVolley(UseNumber))
+		{
+			Zone->ItsVolleysSweeps = Which->Volley->Sweeps;
+		}
+	}
 
 	// AND THE GROUND CARRIES THE SKILL'S CURSE, IF IT NAMES ONE. The Wand's
 	// Foul Wake: "the ground you fled burns for 6 seconds and strips the Demonic

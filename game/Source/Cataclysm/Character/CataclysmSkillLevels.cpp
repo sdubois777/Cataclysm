@@ -109,9 +109,6 @@ void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holde
 			break;
 		}
 	}
-	// NOUGHT WHEN THE SKILL SUMMONS NOTHING, which leaves thralls and minions alone and still reaches the skill's
-	// gadgets and traps below.
-	const float Now = Maker ? Maker->FervourReserveOfOne() : 0.0f;
 	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Commander))
 	{
 		ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
@@ -120,8 +117,10 @@ void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holde
 		const bool bMadeByIt =
 			(Thrall && Thrall->TakenBySkillRow == SkillRow) || (Minion && Minion->SummoningSkillRow == SkillRow);
 		// A THRALL AT ITS OWN RARITY'S FIGURE, since the owner's ruling of 2026-11-24, "Reserve grows with rarity": the
-		// figure for a Common would cut a Herald's 90 to 30 at the skill's next level.
-		const float NowForIt = Thrall && Maker ? Maker->FervourReserveOfOne(nullptr, Thrall) : Now;
+		// figure for a Common would cut a Herald's 90 to 30 at the skill's next level. A MINION SHARING ITS RESERVE WITH AS
+		// MANY AS WHEN IT ROSE (2026-12-21): a Bone Reaper raised whole is not cut to half by the row for two worn since.
+		// NOUGHT WHEN THE SKILL SUMMONS NOTHING, which leaves both alone and still reaches its gadgets and traps below.
+		const float NowForIt = Maker && bMadeByIt ? Maker->FervourReserveOfOne(nullptr, Thrall, Minion) : 0.0f;
 		if (Body && bMadeByIt && NowForIt > 0.0f && Body->ReservedFervour > NowForIt)
 		{
 			Body->ReservedFervour = NowForIt;

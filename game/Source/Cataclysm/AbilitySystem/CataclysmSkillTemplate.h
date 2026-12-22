@@ -758,6 +758,22 @@ public:
 	 */
 	void BeginANewUse();
 
+	/** Whether this use is a cast of a gadget's volley (`FCataclysmVolley`, 2026-12-21). */
+	bool IsACastOfAVolley() const;
+
+	/**
+	 * Take out of `Found` everyone another cast of this use's volley has struck; then, with `AtMost` above nought, all but
+	 * the first `AtMost` of them. Nothing for a use that is no cast of a volley.
+	 *
+	 * ASKED OF WHAT A SEARCH FOUND, BEFORE THE USE DOES ANYTHING WITH IT, so an enemy left out is not counted among the
+	 * enemies struck together, its burn is not consumed and nothing is laid on it. A search that takes the nearest few is
+	 * made without its limit in a volley, and the limit is given here, so it takes the nearest it may still strike.
+	 */
+	void LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost = 0) const;
+
+	/** Give a trap this use placed the use's cast of a volley, for the blasts it will make. Nothing with no volley. */
+	void PutInItsVolley(ACataclysmMinion* Trap) const;
+
 	/**
 	 * Whether "You cannot use the same skill twice in a row" (D1-2) refuses this skill now: the user holds
 	 * `same_skill_twice_refused` for its tags and it is the last skill the user used. Never for the basic attack (Q1).
@@ -2026,7 +2042,8 @@ protected:
 	/**
 	 * `HitTargets`'s blows, to every one of `Targets`. `HitTargets` calls it with the enemies a trap's ring has not yet
 	 * struck, when this use is the cast of a trap of a ring set off together (`ACataclysmMinion::WentOffTogetherWith`,
-	 * the shotgun stat ruled 2026-12-05), and with every target otherwise.
+	 * the shotgun stat ruled 2026-12-05); with those no other cast of its volley has struck, when it is a cast of a
+	 * gadget's volley (`FCataclysmVolley`, 2026-12-21); and with every target otherwise.
 	 */
 	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
 
@@ -2099,6 +2116,9 @@ protected:
 	 * sends no blow, so nothing was evaded, so its curse and its shove still
 	 * land. Only an actual evasion answers false -- and the Nth attack of a
 	 * worn "every Nth attack" row, which lands no hit (issue #1833, phase 2).
+	 *
+	 * AND FALSE FOR ONE `HitTargets` LEFT OUT because another trap of its ring or another cast of its volley had struck it
+	 * (2026-12-21): the blow was kept from it, so what the blow carries is too.
 	 */
 	bool BlowLandedOn(const AActor* Target) const;
 

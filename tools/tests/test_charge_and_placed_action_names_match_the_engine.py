@@ -1565,7 +1565,8 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     nothing itself; a drain of its own, in an `ON_SCOPE_EXIT` declared before
     the queued deaths' so it runs after them, fires each recorded shot by
     `FireSkillGadgetAtTrapEnemy` at its "more", so the shot's blows are at
-    depth nought; the shot casts by the clock's own path, aimed at the enemy;
+    depth nought, and after them the volleys of gadgets that waited for an
+    activation (2026-12-21); the shot casts by the clock's own path, aimed at the enemy;
     and a trap's pull is made in `TriggerSkillTrap` BEFORE its cast starts.
     Read from the code with comments taken out by tracking `/* ... */` and
     `//` (R-c). THE CONTROL: the same reading finds layer 5's drain of set-off
@@ -1579,7 +1580,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     engine = code_without_comments(SOURCE)
     assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*\};\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*DrainWaitingGadgetVolleys\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
     assert re.search(r"if \(CountedToNth\(Action\) && QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)", engine)
     assert "Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);" in engine

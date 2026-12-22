@@ -472,11 +472,6 @@ INVENTORY = {
         "the aura's tags as the flat reduction beside it is; no attribute, so "
         'a negative row survives and nought is the fallback; held to 75 by '
         'ReservedAfterReductions. Ruled 2026-11-27',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
-     'FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f'):
-        "under Conduit, the commander's hits_strike_again (Flurry of the Dead, Final Cut's third option), "
-        "asked with what the minion's blow physically is; a stat with no attribute, so nought is the "
-        'fallback (ruled by the coordinating session 2026-12-20)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f'):
         "Conduit, asked of the top of a follower's chain of command for "
@@ -1927,7 +1922,7 @@ INVENTORY = {
         "skill enchantment, DTH-GAX-U-3, 2026-12-21), asked with the summon "
         "skill's tags whenever its reserve is; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
+     'FName(DebuffBurnTicksSplashPercentStat), HexTags, 0.0f'):
         "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
         "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
         "tags; the tick is a burn's and no blow of the hex's",

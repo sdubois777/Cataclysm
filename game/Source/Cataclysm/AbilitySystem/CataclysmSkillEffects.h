@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
+#include "Templates/Function.h"
 #include "CataclysmSkillEffects.generated.h"
 
 class UAbilitySystemComponent;
@@ -1184,6 +1185,29 @@ public:
 						  const FGameplayTagContainer& SkillTags = FGameplayTagContainer(),
 						  const FCataclysmHitDelivery& Delivery = FCataclysmHitDelivery(),
 						  FCataclysmDamageResult* OutResolved = nullptr);
+
+	/**
+	 * Under Conduit, what a hit of the commander's does once it has landed, for a follower's blow that landed: the project
+	 * owner's rulings of 2026-12-20, every on-hit effect of the commander's fires for it. Each reads the commander's stats
+	 * and running buffs; a follower holds none of its own.
+	 *
+	 * - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
+	 * - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`).
+	 * - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): `StrikeOnceMore` that many times, never for
+	 *   an extra strike, until the target or the follower is dead.
+	 *
+	 * ONE FUNCTION FOR A MINION'S OWN BLOW (`ACataclysmMinion::DeliverBlowTo`) AND A TAKEN ENEMY'S (`ApplyHit`), since
+	 * 2026-12-21: until then a taken enemy's hits did none of the three. THE CALLER ASKS WHETHER THE BLOW LANDED. Nothing
+	 * without Conduit, and nothing for a creature that follows nobody, which costs one `GetOwner`.
+	 *
+	 * NOT KNOWN HERE: which other enemies the same swing struck. Unchained Fury's chain leaves those out for a skill of the
+	 * wearer's; for the few creatures whose one swing or charge strikes several, a chain may fall on one of them.
+	 *
+	 * @param Blow        how it was delivered: melee, ranged or area, and whether it is itself an extra strike
+	 * @param HitAsDealt  the blow as it was sent, before the struck enemy's defences: what a chain deals half of
+	 */
+	static void SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target, const FCataclysmHitDelivery& Blow,
+												float HitAsDealt, bool bWasCritical, TFunctionRef<void()> StrikeOnceMore);
 
 	/**
 	 * What one hit of this size, from this caster, is worth after the caster's
