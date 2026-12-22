@@ -24,6 +24,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEventHorizon.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidModifiers.h"
@@ -911,6 +912,52 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierEndsWithItsCreatureTest,
 						 && VoidGroundIn(World, ECataclysmVoidGround::Corrupted).IsEmpty());
 		}
 	}
+	return true;
+}
+
+CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
+	"Cataclysm.VoidModifiers.AGatekeeperNeverDrawsVoidlingsSoNoBossStandsTwice")
+{
+	using namespace CataclysmVoidModifiersTest;
+	CATACLYSM_VOID_MODIFIER_WORLD();
+
+	// AT ONE RUNG AND ON THE SAME SEEDS, a Gatekeeper and a plain creature of the Void's draw their modifiers. THE CONTROL
+	// is the plain one, which draws Voidlings on some of them. Prints "VOIDLINGS DRAWN".
+	constexpr int32 Seeds = 60;
+	constexpr int32 LegendaryRung = 2;
+	int32 ByABoss = 0;
+	int32 ByAPlainOne = 0;
+	int32 BossesThatDrewTheirCount = 0;
+	const int32 Count = UCataclysmEnemyModifiers::CountForRarityStep(LegendaryRung);
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		for (const bool bBoss : {true, false})
+		{
+			const TSubclassOf<ACataclysmEnemyCharacter> Class =
+				bBoss ? ACataclysmGatekeeperCharacter::StaticClass() : ACataclysmEnemyCharacter::StaticClass();
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ACataclysmEnemyCharacter* Creature = World->SpawnActor<ACataclysmEnemyCharacter>(
+				Class, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+			if (!TestNotNull(TEXT("set-up: a creature"), Creature))
+			{
+				return false;
+			}
+			Creature->DamageType = Void::VoidType;
+			Creature->SetModifierSeedForTests(Seed);
+			Creature->SetRarityStep(LegendaryRung);
+			Creature->DrawModifiersForRarity();
+			const bool bDrew = Creature->ModifierRows.Contains(FName(Void::VoidlingsRow));
+			(bBoss ? ByABoss : ByAPlainOne) += bDrew ? 1 : 0;
+			BossesThatDrewTheirCount += bBoss && Creature->ModifierRows.Num() == Count ? 1 : 0;
+			Creature->Destroy();
+		}
+	}
+	AddInfo(FString::Printf(TEXT("VOIDLINGS DRAWN: %d of %d Gatekeepers, %d of %d plain creatures"), ByABoss, Seeds,
+							ByAPlainOne, Seeds));
+	TestEqual(TEXT("no Gatekeeper draws Voidlings"), ByABoss, 0);
+	TestEqual(TEXT("and each still draws its rung's count"), BossesThatDrewTheirCount, Seeds);
+	TestTrue(TEXT("CONTROL: a plain creature on the same seeds does"), ByAPlainOne > 0);
 	return true;
 }
 

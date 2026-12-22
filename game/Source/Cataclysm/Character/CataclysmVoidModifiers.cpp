@@ -44,7 +44,7 @@ namespace CataclysmVoidModifierParts
 	/** The ring's colour where the table of element colours has no row for the Void: the Psyker's own ring's. */
 	const TCHAR* const RingFallbackHex = TEXT("9B30FF");
 
-	/** Whether this creature carries the row and may act on it: alive, hostile by design, and nobody's thrall. */
+	/** Whether this creature carries the row and may act on it: hostile by design, and nobody's thrall. */
 	bool ActsOn(const ACataclysmEnemyCharacter* Creature, const TCHAR* Row)
 	{
 		return IsValid(Creature) && UCataclysmEnemyModifiers::Carries(Creature->ModifierRows, Row)

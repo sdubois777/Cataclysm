@@ -6322,7 +6322,8 @@ This is the opposite of dungeon modifiers, which do carry a score. That differen
 ### **The Void's enemy modifiers**
 
 All nine work since 2026-12-22. Touch of Nothing is the ninth; its sentence says all of it. A creature that takes no
-hostile action does none of them, and what one put down ends when it dies or is taken as a thrall.
+hostile action does none of them, and what one put down ends when it dies or is taken as a thrall. A Gatekeeper and a
+Cataclysm's own boss never draw Voidlings, because each is the only one of its kind on its floor.
 
 | Modifier | What it does |
 |---|---|

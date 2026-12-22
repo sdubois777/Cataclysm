@@ -73,12 +73,14 @@ floor's rule waits for are not drops.
 **RULES THAT HOLD FOR ALL EIGHT.** A creature that takes no hostile action does none of them (issue #1680). They are the creature's
 own: a player wearing a dead creature's modifiers (issue #2899) is not lent them, as War's are not.
 
-**FOUR CHOICES OF THE BUILDING SESSION.**
+**FIVE CHOICES OF THE BUILDING SESSION.**
 - **What a creature put down ends when it dies or is taken as a thrall:** its field, its rifts, its patches and its echoes.
 - **Madness on a player has one meaning, whatever laid it.** A maddened player with no living minion has only the basic attack. So this
   now also holds after an Insanity Burst that maddened, if the last minion dies before the madness ends.
 - **Damage over time counts for an echo and not for the split.** The sentences say "the health you take from it" and "one hit".
 - **An echo goes to whoever dealt the damage**, so a minion takes the echo of its own blows.
+- **No Gatekeeper and no Cataclysm's own boss draws Voidlings.** Split, it would stand twice on its floor, and the floor's rules know
+  their boss by its kind. It draws another modifier in its place, so its panel never names one that does nothing.
 
 **SENTENCES.** Five modifiers' sentences and the status row Void Rift changed (`tools/reapply_void_enemy_modifiers_workbook.py`).
 `tools/tests/test_void_enemy_modifiers_match_their_rows.py` holds the figures against them.

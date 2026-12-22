@@ -41,6 +41,7 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -2548,6 +2549,13 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	const UDataTable* ModifierTable = UCataclysmEnemyModifiers::LoadEnemyModifierTable();
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
+
+	// AND NO GATEKEEPER DRAWS VOIDLINGS, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
+	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
+	if (IsA<ACataclysmGatekeeperCharacter>())
+	{
+		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidlingsRow));
+	}
 	const TArray<FName> Drawn = UCataclysmEnemyModifiers::Draw(
 		ModifierTable, DamageType, Shortfall, Stream, NotToDraw);
 
