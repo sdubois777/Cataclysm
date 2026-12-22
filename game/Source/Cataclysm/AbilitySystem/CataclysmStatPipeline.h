@@ -2299,6 +2299,52 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	TargetInInnerHalfOfArea
 		UMETA(DisplayName = "Target In Inner Half Of Area"),
+
+	/**
+	 * The character struck is mad or frightened: the Avatar of Madness' "an enemy that is mad or frightened" (2026-12-22),
+	 * whoever made it so. IT TAKES NO VALUE: it names a state. False for a target nobody read, which refuses. Appended with
+	 * the eight below, so no other condition's value moves.
+	 */
+	TargetIsMadOrFrightened
+		UMETA(DisplayName = "Target Is Mad Or Frightened"),
+
+	/** The character struck is frightened, whoever frightened it. IT TAKES NO VALUE. The Avatar of Madness, 2026-12-22. */
+	TargetIsFrightened
+		UMETA(DisplayName = "Target Is Frightened"),
+
+	/** Whoever threw the blow is mad: "damage you take from mad enemies". IT TAKES NO VALUE. The Avatar of Madness. */
+	OpponentIsMad
+		UMETA(DisplayName = "Opponent Is Mad"),
+
+	/**
+	 * The character struck was struck by one of its own side at most `ConditionValue` seconds ago, as
+	 * `UCataclysmMadness::ReadABlow` counts such blows. Never, and a target nobody read, refuse. The Avatar of Madness.
+	 */
+	TargetStruckByAnEnemyWithinSeconds
+		UMETA(DisplayName = "Target Struck By An Enemy Within Seconds"),
+
+	/** The same of whoever threw the blow: "damage you take from enemies that another enemy hit". The Avatar of Madness. */
+	OpponentStruckByAnEnemyWithinSeconds
+		UMETA(DisplayName = "Opponent Struck By An Enemy Within Seconds"),
+
+	/** A madness or a fear ended on the character struck at most `ConditionValue` seconds ago. The Avatar of Madness. */
+	TargetMadnessOrFearEndedWithinSeconds
+		UMETA(DisplayName = "Target Madness Or Fear Ended Within Seconds"),
+
+	/**
+	 * The character maddened or frightened an enemy, or gave a Boss a stack of madness, at most `ConditionValue` seconds ago:
+	 * "for 4 seconds after you madden an enemy". Never refuses, and the window includes its last instant.
+	 */
+	WithinSecondsOfEnemyMaddened
+		UMETA(DisplayName = "Within Seconds Of Enemy Maddened"),
+
+	/** An enemy that is mad stands within 10 metres of the character (`UCataclysmMadness::MadEnemiesNear`). IT TAKES NO VALUE. */
+	MadEnemyNear
+		UMETA(DisplayName = "Mad Enemy Near"),
+
+	/** Another enemy stands within `ConditionValue` metres of the character struck. The Avatar of Madness' Close Quarters. */
+	TargetHasAnotherEnemyWithinMetres
+		UMETA(DisplayName = "Target Has Another Enemy Within Metres"),
 };
 
 /**
@@ -3410,6 +3456,17 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerPercentNearerTheCentreOfArea
 		UMETA(DisplayName = "Per Percent Nearer The Centre Of Area"),
+
+	/**
+	 * `Value` per enemy that is mad within 10 metres of the character, as `UCataclysmMadness::MadEnemiesNear` counts them: "for
+	 * each mad enemy within 10 metres of you, up to 4" (the Avatar of Madness, 2026-12-22). Appended.
+	 */
+	PerMadEnemyNear
+		UMETA(DisplayName = "Per Mad Enemy Near"),
+
+	/** `Value` per stack of madness the character struck holds: a Boss' under Broken Mind. The Avatar of Madness. Appended. */
+	PerTargetMadnessStack
+		UMETA(DisplayName = "Per Target Madness Stack"),
 };
 
 /**
@@ -3497,6 +3554,14 @@ struct CATACLYSM_API FCataclysmBlowContext
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bOpponentIsCrowdControlled = false;
+
+	/** The character on the other side of the blow is mad. See `ECataclysmStatCondition::OpponentIsMad`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bOpponentIsMad = false;
+
+	/** Seconds since one of its own side last struck it, or -1 for never or not known. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceOpponentStruckByAnEnemy = -1.0f;
 
 	/**
 	 * The debuffs the character on the other side of the blow is carrying, as
@@ -3804,6 +3869,14 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceEnemyMoved = -1.0f;
+
+	/** Seconds since the character last maddened or frightened an enemy. Negative means neither known nor ever. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceEnemyMaddened = -1.0f;
+
+	/** How many enemies within 10 metres are mad. Filled only when a row asks; 0 for none and for not read. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 MadEnemiesNear = 0;
 
 	/**
 	 * How much of the class resource the character is holding. Issue #980.
@@ -4583,6 +4656,26 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/** Whether the character struck stands in the inner half of the area struck. See `TargetInInnerHalfOfArea`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetInInnerHalfOfArea = false;
+
+	/**
+	 * What `UCataclysmMadness::ReadingOf` says of the character struck: whether it is mad, whether it is frightened, how long ago
+	 * one of its own side struck it and how long ago its madness or fear ended (-1 for never), and its stacks of madness.
+	 * Everything at "no" for a target nobody read. The Avatar of Madness, 2026-12-22.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bTargetIsMad = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bTargetIsFrightened = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceTargetStruckByAnEnemy = -1.0f;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceTargetMadnessEnded = -1.0f;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 TargetMadnessStacks = 0;
+
+	/** How far the enemy nearest to the character struck stands from it, in metres, or -1 for none and for not read. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float NearestOtherEnemyToTargetMetres = -1.0f;
 
 	/**
 	 * Whether the kill being acted on was an execute. The Death trees' slice C4d1 (2026-11-25). Filled by
@@ -6947,7 +7040,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirty-ninth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6965,7 +7058,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-FIVE OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
+	 * SIXTY-NINE OF THE HUNDRED-AND-THIRTY-EIGHT COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

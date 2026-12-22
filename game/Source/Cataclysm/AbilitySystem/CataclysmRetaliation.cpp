@@ -164,6 +164,18 @@ bool UCataclysmRetaliation::StrikesAsYourOwnHitsFor(const UAbilitySystemComponen
 
 namespace
 {
+	/** The payment's delivery for one of its targets: its ailment chances, with what rows about that target add. */
+	FCataclysmHitDelivery RetaliationDeliveryTo(const UAbilitySystemComponent* Defender, const FCataclysmHitDelivery& Delivery,
+												const AActor* Target)
+	{
+		FCataclysmHitDelivery Theirs = Delivery;
+		if (!Theirs.AilmentChances.IsEmpty())
+		{
+			UCataclysmAilments::AddWhatTheTargetGives(Defender, FGameplayTagContainer(), Target, Theirs.AilmentChances);
+		}
+		return Theirs;
+	}
+
 	/**
 	 * How every payment of the retaliation stat is delivered: for a blow taken (`Pay`) and as a pulse (`PayPulseFor`).
 	 * Asked once for the whole payment, so every target of a wave takes the same kind of blow.
@@ -330,8 +342,8 @@ float UCataclysmRetaliation::PayPulseFor(UAbilitySystemComponent* Defender, AAct
 		const float Before = HealthOfRetaliationTarget(Target);
 		// AND THORNWALL'S STACKS ON THIS TARGET, a multiplier of its own (V3a, 2026-11-25).
 		FCataclysmDamageResult Resolved;
-		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, Amount * TakenMultiplierOf(Target), Delivery,
-												  &Resolved);
+		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, Amount * TakenMultiplierOf(Target),
+												  RetaliationDeliveryTo(Defender, Delivery, Target), &Resolved);
 		const float Taken = FMath::Max(0.0f, Before - HealthOfRetaliationTarget(Target));
 		TakenAltogether += Taken;
 		TakenByCriticalStrikes += Resolved.bWasCritical ? Taken : 0.0f;
@@ -423,7 +435,7 @@ float UCataclysmRetaliation::Pay(UAbilitySystemComponent* Defender,
 		// what blocks stored included (V3a, ruled 2026-11-25).
 		FCataclysmDamageResult Resolved;
 		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, (Amount + Stored) * TakenMultiplierOf(Target),
-												  Delivery, &Resolved);
+												  RetaliationDeliveryTo(Defender, Delivery, Target), &Resolved);
 		Stored = 0.0f;
 		const float Taken =
 			FMath::Max(0.0f, Before - HealthOfRetaliationTarget(Target));

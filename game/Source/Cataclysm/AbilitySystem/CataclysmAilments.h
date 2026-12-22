@@ -34,8 +34,11 @@ enum class ECataclysmAilmentShape : uint8
 	 *  Its row says magnitude raises the reduction. */
 	StrongerWithMagnitude,
 
-	/** Madness, whose row says "Magnitude extends the duration". */
-	LongerWithMagnitude,
+	/**
+	 * Madness: the row's duration, whatever the chance was. The owner's answer of 2026-12-22 to "May gear make madness
+	 * longer than 3 seconds?": no. Until then a chance above 100% lengthened it.
+	 */
+	AtItsRowsDuration,
 
 	/**
 	 * Weaken: the same division as Cripple below -- the reduction up to the
@@ -276,10 +279,21 @@ public:
 	 * ASKED FOR RATHER THAN READ, through `StatForSkill`, so a row requiring a
 	 * tag or a state counts when it holds. The attribute is the fallback, which
 	 * is what an enemy and a character before its first refresh answer.
+	 *
+	 * @param Target  the enemy the blow strikes, for a row that asks about it (Bad Company and Wear It Down of the Avatar of
+	 *                Madness); null counts none of those rows
 	 */
 	static TMap<FName, float> ChancesFor(const UAbilitySystemComponent* Attacker,
 										 const FGameplayTagContainer& SkillTags,
-										 float SkillHealthCostPercent = -1.0f);
+										 float SkillHealthCostPercent = -1.0f,
+										 const AActor* Target = nullptr);
+
+	/**
+	 * Adds to chances that were asked with no enemy in hand what the rows that ask about `Target` give against it: a ground
+	 * zone takes its chances when it is laid, before anybody stands in it.
+	 */
+	static void AddWhatTheTargetGives(const UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags,
+									  const AActor* Target, TMap<FName, float>& Chances);
 
 	/**
 	 * What a summoner's minion has a chance to apply with its own blow, keyed as `ChancesFor` keys them, so

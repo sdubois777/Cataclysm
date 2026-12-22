@@ -301,6 +301,7 @@ ACataclysmGatekeeperCharacter::EnemyAbilities() const
 	Harvest.MaxRangeCm = SoulHarvestRadiusCm;
 	Harvest.CooldownSeconds = SoulHarvestCooldownSecondsInUse();
 	Harvest.WindUpSeconds = SoulHarvestWindUpSeconds;
+	Harvest.DamagePercent = SoulHarvestDamagePercent;
 	Harvest.Shape = ECataclysmSkillShape::Strike;
 	Harvest.bArcsOntoItsTarget = false;
 	Harvest.MarkerRadiusCm = SoulHarvestRadiusCm;
@@ -348,6 +349,7 @@ ACataclysmGatekeeperCharacter::EnemyAbilities() const
 	// A CIRCLE WHERE IT LANDS, NOT A LANE ALONG THE WAY, because it is lobbed.
 	// The gout rises over everything between and endangers only the ground it
 	// comes down on. Issue #459.
+	Soulfall.DamagePercent = SoulfallDamagePercent;
 	Soulfall.Shape = ECataclysmSkillShape::Projectile;
 	Soulfall.bArcsOntoItsTarget = true;
 	Soulfall.MarkerRadiusCm = SoulfallRadiusCm;
@@ -363,6 +365,7 @@ ACataclysmGatekeeperCharacter::EnemyAbilities() const
 	// second attack interval is the only thing spacing it out.
 	Cleave.CooldownSeconds = DreadCleaveCooldownSeconds;
 	Cleave.WindUpSeconds = DreadCleaveWindUpSeconds;
+	Cleave.DamagePercent = DreadCleaveDamagePercent;
 	Cleave.Shape = ECataclysmSkillShape::Strike;
 	Cleave.bArcsOntoItsTarget = false;
 	Cleave.MarkerRadiusCm = DreadCleaveRadiusCm;

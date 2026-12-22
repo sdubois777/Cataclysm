@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystem/CataclysmAbilitySet.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For the flinch's direction and refusal, which are reflected fields below. Issue #745.
 #include "Character/CataclysmHitReaction.h"
 #include "CataclysmEnemyCharacter.generated.h"
@@ -2479,9 +2480,11 @@ public:
 		// names attack speed and not movement. See `DarknessAttackSpeedMultiplier`.
 		//
 		// AND A CATACLYSM BOSS'S TIMED CONTRIBUTIONS, issue #3037 slice S4. See `ContributedAttackSpeedMultiplier`.
+		//
+		// AND THE AVATAR OF MADNESS' SHORT TEMPERS, on an enemy that is mad because of that character.
 		return DesignedSecondsBetweenAttacks()
 			/ (SpeedMultiplier() * FeastingMultiplier() * FMath::Max(0.01f, DarknessAttackSpeedMultiplier)
-			   * FMath::Max(0.01f, ContributedAttackSpeedMultiplier));
+			   * FMath::Max(0.01f, ContributedAttackSpeedMultiplier) * UCataclysmMadness::AttackSpeedMultiplierOf(this));
 	}
 
 	/**

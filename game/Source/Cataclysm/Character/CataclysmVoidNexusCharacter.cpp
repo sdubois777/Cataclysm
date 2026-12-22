@@ -201,6 +201,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() co
 	Erase.Phase = IsEraseDue() ? 1 : PhaseNeverReached;
 	Erase.MaxRangeCm = NexusReachCm;
 	Erase.WindUpSeconds = Fight::EraseWarningSeconds;
+	Erase.DamagePercent = Fight::EraseBurnPercent;
 	Erase.Shape = ECataclysmSkillShape::Strike;
 	// IT DRAWS ITS OWN, `BeginEnemyAbilityWindUp`: a slice of the room, and two of them late in the fight.
 	Erase.bDrawsNoMarker = true;
@@ -210,6 +211,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() co
 	Smash.Name = TEXT("Smash");
 	Smash.MaxRangeCm = Fight::SmashReachCm;
 	Smash.WindUpSeconds = bRound ? Fight::RoundSmashWarningSeconds : Fight::SmashWarningSeconds;
+	Smash.DamagePercent = Fight::SmashDamagePercent;
 	Smash.Shape = ECataclysmSkillShape::Strike;
 	Smash.MarkerRadiusCm = Fight::SmashReachCm;
 	Smash.ConeAngleDegrees = bRound ? 360.0f : Fight::SmashAngleDegrees;
@@ -221,6 +223,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() co
 	Shot.MinRangeCm = Fight::SmashReachCm;
 	Shot.MaxRangeCm = NexusReachCm;
 	Shot.WindUpSeconds = Fight::ShotWarningSeconds;
+	Shot.DamagePercent = Fight::ShotDamagePercent;
 	Shot.Shape = ECataclysmSkillShape::Projectile;
 	// AND IT DRAWS ITS OWN LANE, to the wall: the brain's ends where it aimed, and the ball goes on.
 	Shot.bDrawsNoMarker = true;

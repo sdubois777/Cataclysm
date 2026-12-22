@@ -5,6 +5,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -80,6 +81,7 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 		return false;
 	}
 	OpenTheSharedWindow(Instigator, Target);
+	UCataclysmMadness::NoteFrightened(Instigator, Target);
 
 	// AND IT IS CROWD CONTROL APPLIED, for the rows that read that event.
 	if (UCataclysmAbilitySystemComponent* Applier = Cast<UCataclysmAbilitySystemComponent>(

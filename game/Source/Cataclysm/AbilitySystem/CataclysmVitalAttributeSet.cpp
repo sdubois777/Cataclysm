@@ -60,6 +60,7 @@
 // apart from its own. Issue #975.
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -835,6 +836,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				Hit.Damage *= UCataclysmEnemyModifiers::UndyingWillDamageMultiplierFor(DeathCauser);
 			}
 
+			// EMPTY STARE OF THE AVATAR OF MADNESS: an enemy mad or frightened because of that character takes more damage,
+			// whoever deals it, ticks included. AND A BLOW BETWEEN ENEMIES, which Bad Blood and Drag Them Down raise.
+			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
+			FCataclysmMadnessBlow MadnessBlow =
+				UCataclysmMadness::ReadABlow(CataclysmDefendingBody(*this), Data.EffectSpec, Hit);
+
 			// AND WHETHER THE BLOW ITSELF SAYS IT CANNOT BE EVADED. Ruled 2026-10-07.
 			// `FCataclysmHitDelivery::bCannotBeEvaded` is stamped on the effect by
 			// `UCataclysmSkillEffects::ApplyTypedSpec`, and the one blow that sets it
@@ -884,6 +891,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// causer, outside the creature cast for the same reason.
 			Hit.bFromCrowdControlled = UCataclysmSkillEffects::IsCrowdControlled(
 				Data.EffectSpec.GetContext().GetEffectCauser());
+
+			// AND WHETHER IT IS MAD, AND HOW LONG AGO ONE OF ITS OWN SIDE STRUCK IT. The Avatar of Madness, 2026-12-22.
+			const FCataclysmMadnessReading StrikersMadness =
+				UCataclysmMadness::ReadingOf(Data.EffectSpec.GetContext().GetEffectCauser());
+			Hit.bFromMad = StrikersMadness.bMad;
+			Hit.SecondsSinceAttackerStruckByAnEnemy = StrikersMadness.SecondsSinceStruckByAnEnemy;
 
 			// AND WHICH DEBUFFS IT IS CARRYING, for "+2% increased Damage
 			// Reduction per point against enemies you have Weakened". Issue
@@ -2314,6 +2327,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// point, and a creature no damage reaches. ONE LINE AFTER ALL OF THEM rather than one in each, so a
 			// step added later is covered without having to know of this. A blow that deals nothing kills
 			// nothing.
+			UCataclysmMadness::LimitABlow(MadnessBlow, Resolved);
 			if (Resolved.DealtToHealth <= 0.0f || Resolved.DealtToHealth < GetHealth())
 			{
 				Resolved.Overkill = 0.0f;
@@ -2984,6 +2998,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				: TArray<AActor*>();
 			const float HealthBeforeTheWrite = GetHealth();
 			float TakenFromHealth = 0.0f;
+			UCataclysmMadness::BeforeTheHealthIsWritten(MadnessBlow, Outcome, bWouldKill && !bHeldAlive);
 
 			if (ToHealth > 0.0f)
 			{
@@ -3008,6 +3023,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					CataclysmCombatSummary::NoteCreatureHealthLost(this, TakenFromHealth);
 				}
 				NotifyIfHealthReachedZero();
+				UCataclysmMadness::AfterTheHealthIsWritten(MadnessBlow);
 				NotifyHealthChanged();
 
 				// AND THE EXECUTE THIS HIT'S ANNOUNCEMENT ASKED FOR, NOW THAT THE HIT'S DAMAGE IS WRITTEN. Ruled
@@ -3361,6 +3377,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// every character without `fervour_per_hit_taken`. Slice C, 2026-11-24.
 					FCataclysmWarFervour::GainOnHitTaken(Cataclysm);
 				}
+				// AND THE AVATAR OF MADNESS LOSES FERVOUR TO A HIT, a blocked one included. An aura's pulse is no hit.
+				if (!Outcome.bEvaded && !Outcome.bRefusedByImmunityToAttacker && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+				{
+					UCataclysmMadness::NoteHitTaken(
+						Cataclysm, UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()));
+				}
 
 				// AND A HIT THAT WAS TAKEN MAY MAKE ITS WEARER IMMUNE TO ITS DAMAGE TYPE FOR A TIME. Ruled
 				// 2026-10-12 under the owner's delegation, for "Shard of Anarchy (6-Piece Bonus): When you take
@@ -3635,6 +3657,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					/*bCritical=*/Outcome.bWasCritical,
 					/*HitOf=*/HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime));
 			}
+			UCataclysmMadness::AfterABlow(MadnessBlow, TakenFromHealth);
 
 			// A MELEE CRITICAL STRIKE MAY APPLY BLEEDING TO WHAT IT HIT.
 			// Issue #1032. The Masochist's Mutilation Mastery: "Your melee

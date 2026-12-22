@@ -1552,6 +1552,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceMeleeHitTaken = SecondsSinceMeleeHitTaken();
 	State.SecondsSinceCrowdControl = SecondsSinceCrowdControlApplied();
 	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
+	State.SecondsSinceEnemyMaddened = UCataclysmMadness::SecondsSinceMaddened(this);
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -2282,8 +2283,16 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 	// AND WHETHER A ROW SCALES BY THE CLASS RESOURCE'S MAXIMUM. The War vow options' second slice, 2026-11-25, Titan and
 	// Unbridled. Filled here for the movement speed reading's reason: the maximum is a pipeline pass of its own.
 	bool bWantsMaximumClassResource = false;
+	// AND WHETHER A ROW ASKS FOR THE MAD ENEMIES NEAR. The Avatar of Madness, 2026-12-22.
+	bool bWantsMadEnemies = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
+		if (Modifier.Condition == ECataclysmStatCondition::MadEnemyNear
+			|| Modifier.Condition2 == ECataclysmStatCondition::MadEnemyNear
+			|| Modifier.Scale == ECataclysmStatScale::PerMadEnemyNear)
+		{
+			bWantsMadEnemies = true;
+		}
 		if (Modifier.Scale == ECataclysmStatScale::PerPercentOfIncreasedMovementSpeed)
 		{
 			bWantsIncreasedMovementSpeed = true;
@@ -2329,6 +2338,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 				WidestMinions = FMath::Max(WidestMinions, Modifier.ReachMetres);
 			}
 		}
+	}
+
+	if (bWantsMadEnemies)
+	{
+		State.MadEnemiesNear = UCataclysmMadness::MadEnemiesNear(GetAvatarActor());
 	}
 
 	// THE CLASS RESOURCE'S MAXIMUM WITH ITS ROWS COUNTED, ONLY WHEN A ROW ASKS: Ragnarok's doubling, under "Two-handed
@@ -2587,6 +2601,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	bool bWantsNeighbours = false;
 	bool bWantsAlone = false;
 	bool bWantsInnerHalf = false;
+	bool bWantsMadness = false;
+	bool bWantsNearestOther = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
 		// BOTH CONDITIONS ASK, the second as the first does. Issue #1833, ruled
@@ -2707,6 +2723,16 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 				bWantsInnerHalf = true;
 				break;
+			// AND ITS MADNESS AND FEAR, AND WHO OF ITS OWN SIDE STANDS NEAREST: the Avatar of Madness (2026-12-22).
+			case ECataclysmStatCondition::TargetIsMadOrFrightened:
+			case ECataclysmStatCondition::TargetIsFrightened:
+			case ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds:
+			case ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds:
+				bWantsMadness = true;
+				break;
+			case ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres:
+				bWantsNearestOther = true;
+				break;
 			default:
 				break;
 			}
@@ -2739,6 +2765,12 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			bWantsInnerHalf = true;
 		}
 
+		// AND ITS STACKS OF MADNESS, which the same reading gives.
+		if (Modifier.Scale == ECataclysmStatScale::PerTargetMadnessStack)
+		{
+			bWantsMadness = true;
+		}
+
 		// EVERY FLAG DECLARED ABOVE IS IN THIS LIST AND THE ONE BELOW. The Death trees' slice C4c2 (2026-11-25) found
 		// three that were in neither -- the Siphon's of slice C2, the poison-or-bleed of C4a and its own near kill -- so
 		// a stat line whose only question about the target was one of them returned below before the fill, and the
@@ -2749,7 +2781,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		if (bWantsAilments && bWantsHealth && bWantsBoss && bWantsHistory && bWantsZone && bWantsSiphon
 			&& bWantsSilence && bWantsMoving && bWantsYourCurse && bWantsYourPoisonOrBleed && bWantsNearKill
 			&& bWantsBehind && bWantsMovementSkillHit && bWantsRarity && bWantsNecrosis && bWantsShadowMark
-			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf)
+			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf
+			&& bWantsMadness && bWantsNearestOther)
 		{
 			// NOTHING LEFT TO LEARN, so stop rather than walking the rest.
 			break;
@@ -2765,7 +2798,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		|| (!bWantsAilments && !bWantsHealth && !bWantsBoss && !bWantsHistory && !bWantsZone && !bWantsSiphon
 			&& !bWantsSilence && !bWantsMoving && !bWantsYourCurse && !bWantsYourPoisonOrBleed && !bWantsNearKill
 			&& !bWantsBehind && !bWantsMovementSkillHit && !bWantsRarity && !bWantsNecrosis && !bWantsShadowMark
-			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf))
+			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf
+			&& !bWantsMadness && !bWantsNearestOther))
 	{
 		return State;
 	}
@@ -2780,6 +2814,24 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	{
 		State.bTargetStandsAlone = UCataclysmNeighbours::RealCount(
 			State.AskingAbilitySystem->GetAvatarActor(), Target, UCataclysmNeighbours::AloneMetres) == 0;
+	}
+
+	// AND ITS MADNESS AND FEAR, AND THE ENEMY NEAREST TO IT (the Avatar of Madness, 2026-12-22).
+	if (bWantsMadness)
+	{
+		const FCataclysmMadnessReading Reading = UCataclysmMadness::ReadingOf(Target);
+		State.bTargetIsMad = Reading.bMad;
+		State.bTargetIsFrightened = Reading.bFrightened;
+		State.SecondsSinceTargetStruckByAnEnemy = Reading.SecondsSinceStruckByAnEnemy;
+		State.SecondsSinceTargetMadnessEnded = Reading.SecondsSinceEnded;
+		State.TargetMadnessStacks = Reading.Stacks;
+	}
+	if (bWantsNearestOther && State.AskingAbilitySystem)
+	{
+		TArray<float> Metres;
+		UCataclysmNeighbours::Around(State.AskingAbilitySystem->GetAvatarActor(), Target,
+									 UCataclysmMadness::MadEnemiesNearMetres, &Metres);
+		State.NearestOtherEnemyToTargetMetres = Metres.IsEmpty() ? -1.0f : Metres[0];
 	}
 
 	// AND WHERE IT STANDS IN THE AREA THE BLOW BEING PRICED STRIKES, which `ApplyHit` puts on the striker.
@@ -4491,6 +4543,10 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	EnemyMovedRowActedAtSeconds.Reset();
 	QueuedEnemiesMoved.Reset();
 	EnemyMoves = FCataclysmEnemyMoveState();
+	// AND WHAT THE AVATAR OF MADNESS HAD RUNNING. The watch on the two tags stands, or it would be set up twice.
+	const bool bMadnessIsWatched = Madness.bEndIsWatched;
+	Madness = FCataclysmMadnessState();
+	Madness.bEndIsWatched = bMadnessIsWatched;
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -13193,7 +13249,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 						// made twice and the worse result kept" (D2-5). The new-code drawbacks' slice 5.
 						if (bHitMayInflictAilments)
 						{
-							UCataclysmAilments::RollChancesOn(Chances, Roller, Target, /*DealtToHealth=*/-1.0f,
+							TMap<FName, float> AgainstIt = Chances;
+							UCataclysmAilments::AddWhatTheTargetGives(
+								this, EventTags ? *EventTags : FGameplayTagContainer(), Target, AgainstIt);
+							UCataclysmAilments::RollChancesOn(AgainstIt, Roller, Target, /*DealtToHealth=*/-1.0f,
 															  /*bIsBlunt=*/false, /*bCritical=*/false, /*Skill=*/nullptr,
 															  /*LaidByAMinion=*/nullptr, /*RolledForAHitOf=*/HitOfTheWearer);
 						}

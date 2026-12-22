@@ -511,6 +511,8 @@ FCataclysmBlowContext UCataclysmDamageCalculation::BlowContextFor(
 	Blow.OpponentRarityStep = Hit.AttackerRarityStep;
 	Blow.bOpponentIsStaggered = Hit.bFromStaggered;
 	Blow.bOpponentIsCrowdControlled = Hit.bFromCrowdControlled;
+	Blow.bOpponentIsMad = Hit.bFromMad;
+	Blow.SecondsSinceOpponentStruckByAnEnemy = Hit.SecondsSinceAttackerStruckByAnEnemy;
 
 	// AND HOW FAR APART THE TWO STOOD. A tick returned above with everything at
 	// its default, so it keeps -1 here and every predicate reading a distance

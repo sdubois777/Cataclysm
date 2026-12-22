@@ -69,6 +69,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 // For the flee step Compel's order asks. Issue #2560.
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
@@ -19276,6 +19277,7 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 		return false;
 	}
 
+	const FCataclysmMadnessCause Because(UCataclysmSkillLevels::RowThatLevels(Passing.Skill.Get()));
 	// ONE STILL CARRYING THE CURSE, the last taken first, so it goes on through the pack rather than round the first.
 	bool bAnybodyCarriesIt = false;
 	for (int32 Index = Passing.Taken.Num() - 1; Index >= 0; --Index)

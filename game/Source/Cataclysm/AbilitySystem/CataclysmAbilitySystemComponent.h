@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
 #include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
@@ -7037,6 +7038,9 @@ public:
 
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
+
+	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
+	FCataclysmMadnessState Madness;
 
 	/** What its nodes about the enemies near a struck one remember between hits. Kept by `UCataclysmNeighbourHits`. */
 	FCataclysmNeighbourHitState NeighbourHits;

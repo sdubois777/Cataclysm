@@ -519,6 +519,12 @@ public:
 										float MaxHealth);
 
 	/**
+	 * What stands above an enemy's health bar: its rarity, and the stacks of madness it holds ("Boss  Madness 3"). The Avatar of
+	 * Madness, 2026-12-22: "It shows above its health bar." Either may be empty or nought, and is then left out.
+	 */
+	static FString WordsAboveTheBar(const FString& RarityName, int32 MadnessStacks);
+
+	/**
 	 * Clear space between the top of a creature's health bar and the bottom of
 	 * the word over it, in pixels.
 	 *

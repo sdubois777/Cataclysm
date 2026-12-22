@@ -487,6 +487,14 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bFromCrowdControlled = false;
 
+	/** Whether whoever threw the blow is mad, read off the same causer. The Avatar of Madness, 2026-12-22. */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bFromMad = false;
+
+	/** Seconds since one of its own side last struck whoever threw the blow, or -1 for never and for not known. */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	float SecondsSinceAttackerStruckByAnEnemy = -1.0f;
+
 	/**
 	 * Which debuffs whoever threw the blow is carrying. Issue #1515.
 	 *
