@@ -928,12 +928,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditStrengthInNumbersTest,
  * it strikes it too, at most once a second each, for 25% of the damage of that minion's own hits. These strikes count as the
  * minions' own hits and kills and never set off more of them." A player hits a creature 20 metres off that has a guard at 5
  * metres, a Skeletal Mage at 9 and a thrall at 2, and also a guard at 12, a stunned imp and a turret beside it. Every blow
- * the creature takes is heard with who dealt it and what was sent. The first three strike once a second for a quarter of
- * their own blow. Of two creatures hit together a minion strikes the one nearest to it, and only that one, and the guard at
- * 12 metres from the first is 7.6 from the second and strikes that; for one that the player's own hit kills nobody uses its
- * turn. None of them decides anything by itself: what drives them is taken away. Under Conduit a guard's own blow sets the
- * strikes off and a strike does not, and neither does the half of one that Unchained Fury chains to another enemy. CONTROL:
- * with no row only the player's hit lands.
+ * the creature takes is heard with who dealt it and what was sent, but not the ticks of the burn that a thrall's blow
+ * leaves. The first three strike once a second for a quarter of their own blow. Of two creatures hit together a minion
+ * strikes the one nearest to it, and only that one, and the guard at 12 metres from the first is 7.6 from the second and
+ * strikes that; for one that the player's own hit kills nobody uses its turn. None of them decides anything by itself: what
+ * drives them is taken away. Under Conduit a guard's own blow sets the strikes off and a strike does not, and neither does
+ * the half of one that Unchained Fury chains to another enemy. CONTROL: with no row only the player's hit lands.
  */
 bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 {
@@ -972,14 +972,21 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the thrall is under command"),
 			 UCataclysmCommand::ThingsCommandedBy(Player.Actor).Contains(Taken.Actor));
 
-	// WHO STRUCK WHOM, AND FOR WHAT, in the order the blows landed.
+	// WHO STRUCK WHOM, AND FOR WHAT, in the order the blows landed. A TICK IS NO BLOW: a thrall sets alight what it strikes
+	// (Subjugate's row), and the fire's ticks, one a second, are announced in the thrall's name.
 	const TMap<const AActor*, FString> Names{{Player.Actor, TEXT("player")}, {Guard, TEXT("guard")},
 											 {Mage, TEXT("mage")}, {FarGuard, TEXT("far guard")}, {Stunned, TEXT("imp")},
 											 {Turret, TEXT("turret")}, {Taken.Actor, TEXT("thrall")}};
 	TArray<FString> Heard;
 	TMap<FString, float> Sent;
+	int32 Ticks = 0;
 	const FDelegateHandle Listening = Events->OnHit.AddLambda([&](const FCataclysmHitNotice& Notice)
 	{
+		if (Notice.bDamageOverTime)
+		{
+			++Ticks;
+			return;
+		}
 		if (Notice.Target == Struck.Actor || Notice.Target == Second.Actor)
 		{
 			const FString Name = Names.FindRef(Notice.DealtBy);
@@ -1091,6 +1098,7 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	Guard->DeliverBlowTo(Struck.Actor, 1.0f);
 	CataclysmTestWorld::RunClock(World, 0.1f);
 	TestTrue(TEXT("CONTROL: the half of a minion's own blow does"), AreHeard().Contains(TEXT("far guard on the second")));
+	AddInfo(FString::Printf(TEXT("STRENGTH IN NUMBERS: %d ticks of damage over time were heard and not counted."), Ticks));
 	Events->OnHit.Remove(Listening);
 	return true;
 }
