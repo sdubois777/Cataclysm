@@ -157,7 +157,9 @@ def test_nothing_moves_the_nexus_and_it_does_nothing_to_anybody_yet() -> None:
     assert "virtual bool NothingMovesIt() const override { return true; }" in nexus
     assert "virtual bool TakesNoHostileAction() const override { return true; }" in nexus
     move = body(code(MOVEMENT_CPP), "void UCataclysmMovement::MoveWithoutSticking(")
-    in_order(move, "Fixed->NothingMovesIt()", "return;", "SafeMoveUpdatedComponent(")
+    refused = re.search(r"Fixed->NothingMovesIt\(\)\s*\)\s*\{\s*return;", move)
+    assert refused, "a push no longer asks whether anything can move the creature"
+    assert refused.start() < move.index("SafeMoveUpdatedComponent("), "it is asked after the creature has moved"
 
 
 def test_a_campaign_keeps_the_gatekeeper_until_the_nexus_has_attacks() -> None:

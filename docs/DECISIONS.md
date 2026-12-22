@@ -2,6 +2,92 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Void Nexus has its room and its body, and a console command fights any Cataclysm's boss at any tier without touching the save
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has seen any of it.** Not whether the room reads as black, not whether the golem reads as black and purple, not
+  how much of the player a 7 metre boss hides.
+- **The boss has no attack yet.** It stands in the middle and turns to the player. A campaign that faces the Void still
+  fights the plain Gatekeeper, now in the new room.
+
+**THE OWNER, 2026-12-21.** Accepted with the Void plan, for the Void's Cataclysm boss:
+- The body is the owned golem, Prime Helix, larger, black and purple. It stands in the middle and never walks.
+- The room is round and black, made in code, with five seals at its edge.
+- The boss pulls the player slowly towards the middle for the whole fight. Erase marks a wedge of floor that hurts to stand
+  on for a time; the floor is never removed. Devour draws everything in, and the player survives by standing on a lit
+  seal, which is then dark for 90 seconds; two are always lit. Voidlings below 60% health, two wedges at once below 25%.
+
+A page of the fight was then put to the owner, and the owner took the coordinating session's picks for its three questions
+("Yes, all five", which counts two of another session's):
+1. Not on a lit seal when Devour ends: a hit for a third of maximum health, 85% on a critical strike. It does not kill a
+   player at full health.
+2. The constant pull is 1 metre a second.
+3. A voidling that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal.
+
+**None of those attacks is built here.** They are the next branches.
+
+**WHAT WAS BUILT.**
+- **The room** (`ECataclysmFloorLayout::CataclysmNexusRoom`): a round floor and a round wall 18 metres from the middle, 49
+  walkable cells, no pillar, and the five seals, each a circle 6 metres across drawn on the floor. The seals are drawn lit
+  and do nothing yet. `LayoutFor` gives it to the Void's arena.
+- **The body** (`ACataclysmVoidNexusCharacter`): a Gatekeeper with the golem's mesh and no attacks. Without the art pack it
+  is the placeholder cylinder.
+- **`Cataclysm.PracticeBoss <Cataclysm> <difficulty tier 1-8>`**, for all eight Cataclysms, and `Cataclysm.PracticeBoss
+  end`. The coordinating session asked for it, to work on every boss and to put the campaign-keeping part in a class of
+  its own for other commands.
+
+**HOW A PRACTICE FIGHT KEEPS THE CAMPAIGN** (`UCataclysmKeptCampaign`, which knows nothing of bosses).
+- The character and its run are written to disk first, a walk under way with its floor. If either write fails the command
+  refuses, nothing has changed and the level goes on saving.
+- From then on the level saves nothing. The fight's run is one that faces that Cataclysm alone at that tier.
+- When the boss dies, when the player dies, or on `end`, the character is loaded again from those two records: in the
+  dungeon it was walking, or in the capital. A fight begun on the sandbox floor of the dungeon level ends in the capital.
+- **It lasts as long as its level.** Leaving the level any other way, through the front end for example, also drops the
+  run, the gold and the empire points the fight gained, and the next level saves what it loads or makes. A quit or a
+  crash leaves the two records as they were written.
+- **There is no way from a level to the main menu in the game today**: the pause screen has Resume, the interface's size
+  and Quit to Desktop. The tests hand over what the front end's Continue and New hand over.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The room is 36 metres across, the Demonic boss's round room 44.** The player has to reach a lit seal in time and may
+   have no movement skill. By calculation, a player within 6 metres of the middle who walks straight at the nearer of two
+   lit seals at 4 metres a second, with the pull at 1, is on it within 4.9 seconds, wherever the two are. The boss's body
+   in the way is not counted.
+2. **The seals are 14.5 metres from the middle and 72 degrees apart**, the player arriving midway between two. Five is the
+   plan's number.
+3. **There are thin purple lines on the floor**: two rings round the middle, one at the wall, an arc between neighbouring
+   seals and a line from the middle to each. On a bare black floor a player could not see that they are being pulled.
+   They are at 29.6% brightness, under the design's 30% for ground.
+4. **The boss is about 7.2 metres tall and 9.7 across its arms** on the Cataclysm Boss rung, near the Gatekeeper's 7.7 and
+   the Psyker's 7.1. Worked out from the mesh file's own bounds, not measured in the editor.
+5. **Nothing pushes or pulls it**, by a skill or by ground that draws enemies in: the shove still lands and staggers, and
+   the whole distance counts as lost, as into a wall. It is the one exception to "a boss can be pushed", and the design
+   document says so. The other choice was to let it be pushed and walk back, which contradicts "never walks". Put to the
+   coordinating session, which had not answered when this was written.
+6. **A campaign keeps the plain Gatekeeper until the Nexus has its attacks**, because the Void can come up in a campaign
+   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. Put to the coordinating session
+   too, not answered when this was written.
+7. **A practice boss has none of what a campaign's ordinary dungeons add to its boss.** It has the tier's own multiples of
+   health and damage and rolls random modifiers. The boss at the end of a campaign is stronger.
+
+**RESEARCH.** The shape of the fight, a safe place that runs out, is Dimensius's Devour in World of Warcraft
+(method.gg, "Dimensius, the All-Devouring"); floor lost at health thresholds is Echo of Lilith's in Diablo IV (maxroll.gg);
+a ring the player must be inside when it goes off is the Elder's in Path of Exile (maxroll.gg). They settle that such a
+place needs at least 5 seconds to reach and not the 1 or 2 of an ordinary attack. The room's size, the seals' and the
+colours are this game's own.
+
+**TESTS.** Nineteen in `Cataclysm.VoidNexus.`: seven on the room and the body, one on the room's navigation mesh, five on
+what a practice fight is, and one for each way out of it: the boss dies, the player dies, the console stops it, the front
+end continues a character, the front end makes one, and another run is begun or a load asked for during it. Each of those
+six ends the fight's level, opens the next one, and checks that the campaign is as it was and that saving is on.
+`tools/tests/test_the_void_nexus_and_its_room.py` reads the source for the same on every pull request.
+
+**NOT PROVED.** A test cannot travel between levels, so that the game itself arrives in the level asked for has not been
+seen.
+
+---
+
 ## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
 
 **SAID FIRST.**
