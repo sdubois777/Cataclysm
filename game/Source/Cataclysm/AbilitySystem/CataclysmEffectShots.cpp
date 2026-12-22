@@ -66,7 +66,7 @@ namespace CataclysmEffectShots
 		float Scale = 1.0f;
 		FName DamageType;
 		float RightCm = BesideCm;
-		/** Settings of the effect by name, `Name=Number` in the line. */
+		/** Settings of the effect by name, `Name=Number` in the line. `Yaw` turns the whole effect. */
 		TMap<FName, float> Settings;
 		TWeakObjectPtr<UNiagaraSystem> System;
 	};
@@ -97,11 +97,15 @@ namespace CataclysmEffectShots
 			return nullptr;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, One.System.Get(), Pawn->GetActorLocation() + FVector(0.0f, One.RightCm, 0.0f), FRotator::ZeroRotator,
+			World, One.System.Get(), Pawn->GetActorLocation() + FVector(0.0f, One.RightCm, 0.0f),
+			FRotator(0.0f, One.Settings.FindRef(TEXT("Yaw")), 0.0f),
 			FVector(One.Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None, /*bPreCullCheck=*/false);
 		FLinearColor Primary;
 		FLinearColor Secondary;
-		if (Component && UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary))
+		// `Green` IS NO DAMAGE TYPE: a colour none of the effects has, to see where the setting reaches.
+		const bool bGreen = One.DamageType == TEXT("Green");
+		Primary = Secondary = FLinearColor(0.0f, 5.0f, 0.0f);
+		if (Component && (bGreen || UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary)))
 		{
 			Component->SetVariableLinearColor(FCataclysmSkillVisuals::PackColourParameter, Primary);
 			Component->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Primary);

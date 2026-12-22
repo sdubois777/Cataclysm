@@ -37,8 +37,11 @@ MOMENTS = (0.05, 0.15, 0.3, 0.5, 0.8, 1.2, 2.0, 3.5)
 CAMERA_CM, CAMERA_DEGREES = 800.0, 90.0
 #: How many effects each number of the V1 pack's folders holds.
 PACK = {1: 4, 2: 3, 3: 2, 4: 6, 5: 7, 6: 4, 7: 5, 8: 2}
-#: A pixel counts as part of the effect when a colour of it moved by more than this, of 255.
-SEEN = 24
+#: A block counts as part of the effect when its colours moved by more than this, of 255.
+SEEN = 14
+#: The side of one measured block, and the parts of a picture that are not the effect: the body and the interface.
+BLOCK = 20
+NOT_THE_EFFECT = ((880, 420, 1020, 660), (0, 940, 1920, 1080))
 #: The first run compiles every shader of the pack, so it is given long.
 MOST_SECONDS = 2700.0
 
@@ -86,19 +89,23 @@ def cm_per_pixel(width: int = WIDTH) -> float:
 
 
 def seen(picture: Image.Image, nothing: Image.Image) -> tuple[int, int, int, int] | None:
-    """The box around what differs, leaving out rows and columns with fewer than 4 such pixels, or None."""
+    """The box around what differs, or None.
+
+    MEASURED IN BLOCKS, each the mean of its pixels: compared pixel by pixel, the grain of the floor and one spark at the edge
+    made every effect as wide as the picture (seen 2026-12-22). A row or column with one such block alone is left out, and so
+    are the body, which moves as it stands, and the interface."""
     red, green, blue = ImageChops.difference(picture.convert("RGB"), nothing.convert("RGB")).split()
-    most = ImageChops.lighter(ImageChops.lighter(red, green), blue).point(lambda v: 255 if v > SEEN else 0)
-    # A row's mean is the share of it that differs, times 255.
-    share = 4 * 255 / most.width
-    rows = [y for y, v in enumerate(_means(most, (1, most.height))) if v >= share]
-    share = 4 * 255 / most.height
-    columns = [x for x, v in enumerate(_means(most, (most.width, 1))) if v >= share]
-    return (columns[0], rows[0], columns[-1] + 1, rows[-1] + 1) if rows and columns else None
-
-
-def _means(picture: Image.Image, size: tuple[int, int]) -> list[float]:
-    return list(picture.convert("F").resize(size, Image.Resampling.BOX).get_flattened_data())
+    most = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    for box in NOT_THE_EFFECT:
+        most.paste(0, box)
+    wide, tall = most.width // BLOCK, most.height // BLOCK
+    blocks = list(most.resize((wide, tall), Image.Resampling.BOX).get_flattened_data())
+    lit = [(at % wide, at // wide) for at, value in enumerate(blocks) if value > SEEN]
+    columns = [x for x in range(wide) if sum(one[0] == x for one in lit) > 1]
+    rows = [y for y in range(tall) if sum(one[1] == y for one in lit) > 1]
+    if not rows or not columns:
+        return None
+    return columns[0] * BLOCK, rows[0] * BLOCK, (columns[-1] + 1) * BLOCK, (rows[-1] + 1) * BLOCK
 
 
 def facts(log: str) -> dict[str, str]:

@@ -96,6 +96,8 @@ GLOW = {
 }
 # FROM ONE POINT TO ANOTHER, along the effect's own X, 400 cm long at scale one. The length follows the scale and the
 # thickness only a little, so a thrust of 2.5 m and a dash of 14 m are both as thick as a body is wide.
+# As many as a way of 14 m needs. A count worked out from the length drew the flames and lost the smoke and the embers
+# (seen 2026-12-22, not explained).
 THICK = f"pow({S}, 0.4)"
 WAY = {
     # The stroke itself: one bright line, gone at once.
@@ -104,17 +106,17 @@ WAY = {
                "size": f"float2({THICK}, {S})", "colour": "User.ElementColour.rgb * 7.0", "alpha": "1.0 - {age}",
                "grow": "1.0"},
     # Flames that lie along the way and are swept forward.
-    "Flames": {"material": "MI_FX_Flame", "burst": 26, "life": (0.3, 0.75), "wide": (46, 80), "tall": (120, 210),
+    "Flames": {"material": "MI_FX_Flame", "burst": 44, "life": (0.3, 0.75), "wide": (46, 80), "tall": (120, 210),
                "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 18.0, rand(25.0) - 15.0)",
                "speed": "float3(60.0 + rand(120.0), (rand(2.0) - 1.0) * 14.0, 10.0 + rand(25.0))", "follows": True,
-               "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (0.8 + rand(1.2))",
+               "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (0.6 + rand(1.0))",
                "alpha": "1.0 - {age} * {age}", "grow": "0.6 + 0.5 * {age}"},
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 14, "life": (0.6, 1.1), "wide": (100, 150), "tall": (100, 150),
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 24, "life": (0.6, 1.1), "wide": (100, 150), "tall": (100, 150),
               "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 15.0, rand(25.0) - 15.0)",
               "speed": "float3(20.0, 0.0, 20.0 + rand(20.0))", "follows": True, "size": THICK,
               "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "1.0 - {age} * {age}",
               "grow": "0.6 + 0.6 * {age}", "behind": True},
-    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.35, 1.0), "wide": (7, 11), "tall": (28, 48),
+    "Embers": {"material": "MI_FX_Ember", "burst": 50, "life": (0.35, 1.0), "wide": (7, 11), "tall": (28, 48),
                "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 20.0, rand(30.0) - 10.0)",
                "speed": "float3(60.0 + rand(160.0), (rand(2.0) - 1.0) * 90.0, 40.0 + rand(110.0))", "falls": -260,
                "follows": True, "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (5.0 + rand(5.0))",
