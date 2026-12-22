@@ -10,7 +10,7 @@ process still held the log open, and a guard proof window was lost each time.
 EVERY FILE HERE IS A TEMPORARY ONE. No test touches the real
 `game/Saved/Logs/Cataclysm.log`: another session's test run may be writing it.
 The test of `run_automation_tests` points `TEST_LOG` at a file under `tmp_path`
-and replaces the editor command and `subprocess.run`, so no editor starts.
+and replaces the editor command and `run_editor`, so no editor starts.
 
 HOW A FILE IS HELD OPEN. By this process, with `open()`. On Windows CPython's
 `open()` asks for read and write sharing and not for delete sharing, so while the
@@ -230,7 +230,7 @@ def test_run_automation_tests_waits_for_a_held_log_instead_of_crashing(
             "Name={AttributeDefaults}\n"
             "LogAutomationController: Display: ...Automation Test Queue Empty "
             "1 tests performed.\n", encoding="utf-8")
-    monkeypatch.setattr(unreal_build.subprocess, "run", editor)
+    monkeypatch.setattr(unreal_build, "run_editor", editor)
 
     handle = open(log, "a", encoding="utf-8")  # closed by the wait, or by the finally
     try:

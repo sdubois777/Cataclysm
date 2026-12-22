@@ -1099,6 +1099,15 @@ def test_editor_command(prefix: str, *, before: str = "") -> list[str]:
 test_editor_command.__test__ = False  # type: ignore[attr-defined]
 
 
+def run_editor(command: Sequence[str], timeout: float | None = None) -> None:
+    """Run one editor until it ends. Its output is thrown away: the results are in its log.
+
+    A FUNCTION OF ITS OWN SO THAT NO PYTHON TEST CAN START AN EDITOR: `tools/tests/conftest.py` replaces it, and
+    `unreal_parallel.start_editor`, with one that raises.
+    """
+    subprocess.run(command, capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+
+
 def run_automation_tests(prefix: str = "Cataclysm",
                          timeout: float | None = None,
                          *,
@@ -1121,9 +1130,7 @@ def run_automation_tests(prefix: str = "Cataclysm",
     TEST_LOG.parent.mkdir(parents=True, exist_ok=True)
     delete_when_released(TEST_LOG, wait=wait)
 
-    subprocess.run(
-        test_editor_command(prefix),
-        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+    run_editor(test_editor_command(prefix), timeout)
 
     if not TEST_LOG.is_file():
         raise RuntimeError(
@@ -2197,19 +2204,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command == "build":
         return 0
 
+    # IMPORTED HERE, because `unreal_parallel` imports this module.
+    import unreal_parallel
+
     declared = declared_tests()
     divided = division_for(arguments, declared)
     if len(divided) > 1:
-        # IMPORTED HERE, because `unreal_parallel` imports this module.
-        import unreal_parallel
         together = unreal_parallel.run(arguments.prefix, divided, declared)
         tests, log_text, problems = together.tests, together.text, together.problems
         saves_line, mcp_line = together.saves_line, together.mcp_line
     else:
-        tests, problems = run_automation_tests(arguments.prefix), ()
+        tests = run_automation_tests(arguments.prefix)
         # Read again from the log the run left, as `run_automation_tests` read it.
         log_text = TEST_LOG.read_text(encoding="utf-8", errors="replace") if TEST_LOG.is_file() else ""
         saves_line, mcp_line = test_saves_line(log_text), mcp_server_line(log_text)
+        # NOT OF A CRASHED RUN, which fails for that: every test it did not reach would be named as well.
+        problems = () if tests.crashed else unreal_parallel.coverage_problems(
+            arguments.prefix, declared, COMPLETED_PATH.findall(log_text))
     print(f"Tests: {tests.summary}")
     # AND EACH GROUP'S COUNT WHEN THE PREFIX NAMES SEVERAL, one line each, so one editor start can stand for a window's
     # groups run alone. Issue #2928 slice 6.
@@ -2251,7 +2262,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = mcp_failure(mcp_line)
     if started:
         print(started)
-    # WHAT ONLY A RUN IN SEVERAL EDITORS CAN GET WRONG: an editor that crashed, a test in no editor or in two.
+    # A TEST THAT DID NOT RUN, OR RAN TWICE, and what only a run in several editors can get wrong.
     for problem in problems:
         print(problem)
     return code

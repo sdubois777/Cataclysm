@@ -35,8 +35,8 @@ WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40%
 ## What makes a run fail that one editor could not get wrong
 
 - An editor that crashes, never starts, or performs no test. Its share is missing, so the whole run has no count.
-- A test that ran in no editor, or in two (`coverage_problems`). It is asked of the names the source declares AND of the
-  engine's own list of every test it holds, which the first editor prints. The second is what notices a test declared
+- A test that ran in no editor, or in two (`coverage_problems`; a run in one editor is held to it too). It is asked of
+  the names the source declares AND of the engine's own list of every test it holds, which the first editor prints. The second is what notices a test declared
   in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21, their macros having a digit in the name.
 - An editor that did not make its own Saved folder, so it shared one.
 """
@@ -402,22 +402,21 @@ class ParallelRun:
     problems: tuple[str, ...]
 
 
-def coverage_problems(asked_for: str, declared: Sequence[str], results: Sequence[ProcessResult]) -> list[str]:
-    """Why the editors together did not run each test `asked_for` names exactly once; empty when they did.
+def coverage_problems(asked_for: str, declared: Sequence[str], ran: Iterable[str],
+                      engine_list: Sequence[str] = ()) -> list[str]:
+    """Why a run did not perform each test `asked_for` names exactly once; empty when it did. `ran` holds the full name
+    of every test that finished, once for each time it did.
 
     TWO LISTS, BECAUSE EITHER CAN MISS A TEST. The declared names are read from the source, so they still hold a test
     the binaries were built without. The engine's list holds a test the source declares in a way nothing here reads,
-    which no editor would have been given and nothing else would mention.
+    which none of several editors would have been given and nothing else would mention. One editor needs only the
+    first: it runs every test the engine holds for the filter.
     """
     prefixes = unreal_build.split_prefixes(asked_for)
-    times_run = collections.Counter(name for result in results for name in result.ran)
-    engine_list = next((result.engine_list for result in results if result.engine_list is not None), None)
+    times_run = collections.Counter(ran)
 
     problems = []
-    if engine_list is None:
-        problems.append("FAILED: no process printed the engine's own list of its tests, so the run has not shown that "
-                        "it holds none that the source reader missed.")
-    for whose, names in (("the source declares", declared), ("the engine holds", engine_list or ())):
+    for whose, names in (("the source declares", declared), ("the engine holds", engine_list)):
         never = sorted(set(picked_by(names, prefixes)) - set(times_run))
         if never:
             problems.append(f"FAILED: {len(never)} {'test' if len(never) == 1 else 'tests'} {whose} ran in no process: "
@@ -519,7 +518,12 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
         if result.wrote_a_log and not result.made_its_saved_folder:
             problems.append(f"FAILED: process {result.number} made no {saved_folder(result.number).name} folder, so it "
                             "used game/Saved, which the other processes may have been using.")
-    problems += coverage_problems(prefix, declared, results)
+    engine_list = next((result.engine_list for result in results if result.engine_list is not None), None)
+    if engine_list is None:
+        problems.append("FAILED: no process printed the engine's own list of its tests, so the run has not shown that "
+                        "it holds none that the source reader missed.")
+    problems += coverage_problems(prefix, declared, [name for result in results for name in result.ran],
+                                  engine_list or ())
     outcome = ParallelRun(
         together(results), saves_together(results),
         next((line for result in results

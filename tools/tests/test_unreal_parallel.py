@@ -1,9 +1,9 @@
-"""A whole Unreal run in several editors runs every test exactly once, or fails and says which it did not.
+"""An Unreal run, in one editor or in several, runs every test exactly once, or fails and says which it did not.
 
-NO EDITOR STARTS HERE. `an_editor` stands in for one: it reads the command `unreal_parallel` would have started, picks
-the tests that command's filter names from a small suite, and writes the log and the Saved folder an editor would.
-`conftest.py` replaces the real `start_editor` with one that raises, for every Python test. The lines a stand-in writes
-have the shape of the 2026-12-21 whole run's log, except the engine's answer to `Automation List`.
+NO EDITOR STARTS HERE. `Editors` stands in for them: it reads the command that would have started one, picks the tests
+that command's filter names from a small suite, and writes the log and the Saved folder an editor would. `conftest.py`
+replaces what starts a real one with a function that raises, for every Python test. The lines a stand-in writes have the
+shape of the 2026-12-21 whole run's log, except the engine's answer to `Automation List`.
 """
 
 from __future__ import annotations
@@ -157,11 +157,14 @@ def result_lines(name: str, result: str = "Success") -> list[str]:
 
 
 class Editors:
-    """Stand-ins for the editors of one run. `change[number]` alters what editor `number` writes."""
+    """Stand-ins for the editors of one run. `change[number]` alters what editor `number` writes; the one editor of a run
+    in one is number 1."""
 
     def __init__(self, engine_holds=SUITE) -> None:
         self.engine_holds = tuple(engine_holds)
         self.commands: list[list[str]] = []
+        #: The filter of each run in one editor.
+        self.alone: list[str] = []
         self.change: dict[int, object] = {}
         self.no_log: set[int] = set()
         self.no_saved_folder: set[int] = set()
@@ -169,8 +172,21 @@ class Editors:
         self.never_end = False
 
     def start(self, command):
+        """In place of `unreal_parallel.start_editor`."""
         self.commands.append(list(command))
         number = len(self.commands)
+        if number not in self.no_log:
+            unreal_parallel.process_log(number).write_text(self.log(command, number), encoding="utf-8")
+        if number not in self.no_saved_folder:
+            unreal_parallel.saved_folder(number).mkdir(parents=True)
+        return self.Process(self, number)
+
+    def run_alone(self, command, timeout=None) -> None:
+        """In place of `unreal_build.run_editor`."""
+        self.alone.append(next(word for word in command if word.startswith("-ExecCmds=")).split("RunTests ")[1])
+        unreal_build.TEST_LOG.write_text(self.log(command, 1), encoding="utf-8")
+
+    def log(self, command, number: int) -> str:
         runs = next(word for word in command if word.startswith("-ExecCmds=")).split("RunTests ")
         names = engine_picks(self.engine_holds, runs[1])
         lines = ["Log file open, 12/21/26 11:34:03"]
@@ -184,11 +200,7 @@ class Editors:
                   f"LogAutomationCommandLine: Display: ...Automation Test Queue Empty {len(names)} tests performed."]
         if number in self.change:
             lines = self.change[number](lines)
-        if number not in self.no_log:
-            unreal_parallel.process_log(number).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        if number not in self.no_saved_folder:
-            unreal_parallel.saved_folder(number).mkdir(parents=True)
-        return self.Process(self, number)
+        return "\n".join(lines) + "\n"
 
     class Process:
         def __init__(self, editors: Editors, number: int) -> None:
@@ -210,6 +222,8 @@ def editors(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Editors:
     monkeypatch.setattr(unreal_build, "TEST_LOG", log)
     monkeypatch.setattr(unreal_build, "declared_tests", lambda: SUITE)
     monkeypatch.setattr(unreal_build, "current_commit", lambda: "0" * 9)
+    monkeypatch.setattr(unreal_build, "EDITOR_CMD", pathlib.Path(__file__))  # a file that is there
+    monkeypatch.setattr(unreal_build, "run_editor", these.run_alone)
     monkeypatch.setattr(unreal_parallel, "start_editor", these.start)
     monkeypatch.setattr(unreal_parallel, "free_memory_mb", lambda: None)
     return these
@@ -360,25 +374,59 @@ def test_the_editors_still_running_are_stopped_when_the_run_is(editors: Editors)
 
 
 # ---------------------------------------------------------------------------
-# One editor, as before
+# One editor
 # ---------------------------------------------------------------------------
 
-def test_the_whole_suite_runs_in_several_and_anything_narrower_in_one(editors: Editors, capsys, monkeypatch) -> None:
-    alone: list[str] = []
-
-    def one_editor(prefix: str = "Cataclysm") -> unreal_build.TestOutcome:
-        alone.append(prefix)
-        return unreal_build.TestOutcome(1, ("A",), ())
-
-    monkeypatch.setattr(unreal_build, "run_automation_tests", one_editor)
+def test_the_whole_suite_runs_in_several_and_anything_narrower_in_one(editors: Editors, capsys) -> None:
     command_line(capsys, "--prefix", "Cataclysm")
-    assert len(editors.commands) == unreal_parallel.DEFAULT_PROCESSES and not alone
+    assert len(editors.commands) == unreal_parallel.DEFAULT_PROCESSES and not editors.alone
     editors.commands.clear()
     command_line(capsys, "--processes", "1")
     command_line(capsys, "--prefix", "Cataclysm.Alpha.")
-    assert alone == ["Cataclysm", "Cataclysm.Alpha."] and not editors.commands
+    assert editors.alone == ["Cataclysm", "Cataclysm.Alpha."] and not editors.commands
     command_line(capsys, "--prefix", "Cataclysm.Alpha.", "--processes", "2")
-    assert len(editors.commands) == 2 and len(alone) == 2
+    assert len(editors.commands) == 2 and len(editors.alone) == 2
+
+
+@pytest.mark.parametrize("arguments, free_mb", [
+    (("--processes", "1"), None), (("--prefix", "Cataclysm"), 18_399), (("--prefix", "Cataclysm.Alpha."), None),
+], ids=["the whole suite", "the whole suite, for want of memory", "one group"])
+def test_one_editor_fails_the_run_when_a_declared_test_did_not_run(editors: Editors, capsys, monkeypatch, arguments,
+                                                                   free_mb) -> None:
+    """A test the binaries were built without. Every other test passes. CONTROLS: the same run passes once the editor
+    runs that test, and a group's run says nothing of a test outside the group."""
+    declared = (*SUITE, "Cataclysm.Alpha.WrittenAfterTheBuild")
+    monkeypatch.setattr(unreal_build, "declared_tests", lambda: declared)
+    monkeypatch.setattr(unreal_parallel, "free_memory_mb", lambda: free_mb)
+    code, printed = command_line(capsys, *arguments)
+    assert len(editors.alone) == 1 and not editors.commands, "or this is not a run in one editor"
+    assert code == 1 and " 0 failed" in printed, printed
+    assert ("FAILED: 1 test the source declares ran in no process: Cataclysm.Alpha.WrittenAfterTheBuild."
+            in printed), printed
+
+    editors.engine_holds = declared
+    code, printed = command_line(capsys, *arguments)
+    assert code == 0 and "FAILED" not in printed, printed
+
+    editors.engine_holds = SUITE
+    code, printed = command_line(capsys, "--prefix", "Cataclysm.Beta.")
+    assert code == 0 and "FAILED" not in printed, printed
+
+
+def test_one_editor_whose_total_is_higher_than_its_results_fails_the_run(editors: Editors, capsys) -> None:
+    """The engine's total counts a test whose "Test Completed" line is not in the log, so nothing says it passed."""
+    lost = SUITE[3]
+    editors.change[1] = lambda lines: [line for line in lines if not ("Completed" in line and f"Path={{{lost}}}" in line)]
+    code, printed = command_line(capsys, "--processes", "1")
+    assert "Tests: 24 tests performed, 23 succeeded, 0 failed" in printed, printed
+    assert code == 1 and f"FAILED: 1 test the source declares ran in no process: {lost}." in printed, printed
+
+
+def test_one_editor_that_crashed_is_not_said_to_have_missed_every_test_it_did_not_reach(editors: Editors, capsys) -> None:
+    editors.change[1] = lambda lines: lines[:-3]
+    code, printed = command_line(capsys, "--processes", "1")
+    assert code == 1 and "No test results were read" in printed, printed
+    assert "ran in no process" not in printed, printed
 
 
 def test_one_editor_is_started_exactly_as_before() -> None:
@@ -394,9 +442,14 @@ def test_a_guard_proof_runs_its_tests_in_one_editor() -> None:
         assert inspect.signature(proof).parameters["tester"].default is unreal_build.run_automation_tests
 
 
-def test_no_python_test_can_start_an_editor() -> None:
+def test_no_python_test_can_start_an_editor(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    """Neither of several nor the one of an ordinary run, which `run_automation_tests` starts."""
+    monkeypatch.setattr(unreal_build, "TEST_LOG", tmp_path / "Cataclysm.log")
+    monkeypatch.setattr(unreal_build, "EDITOR_CMD", pathlib.Path(__file__))
     with pytest.raises(AssertionError, match="started a real editor"):
         unreal_parallel.start_editor(["UnrealEditor-Cmd.exe"])
+    with pytest.raises(AssertionError, match="started a real editor"):
+        unreal_build.run_automation_tests("Cataclysm.Brute.")
 
 
 # ---------------------------------------------------------------------------
