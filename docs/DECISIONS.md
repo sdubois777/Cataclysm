@@ -48,6 +48,10 @@ and Worldbreaker (War Warhammer).
    control resistance slows the pull by its share, and a drawback that forbids crowd control on healthy enemies forbids it.
    An enemy inside two wells is drawn by the one whose centre is nearer. It staggers nobody.
 6. **Bosses are pulled by all four pulls and knocked down by none**, by the rules already written for both.
+7. **A gadget's copy of No Way Out or Fallen Moon drags to where the copy lands**, not to the gadget. A gadget's copy of a
+   skill that pulls to its user still drags to the gadget, the ruling of 2026-10-14.
+8. **Both pricing tools count Fault as two blows.** They give a pull the value they give any skill that moves its target,
+   and the well's steady pull none.
 
 **RULED THE SAME DAY FOR A LATER STEP.** On the chance that the Maw class eats a dropped item of Legendary rarity or higher
 for a permanent bonus, drafted at 1% and 3% with its whole tree: "I haven't seen the tree for the Maw, pretty sure that doesn't
