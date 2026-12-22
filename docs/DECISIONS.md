@@ -662,7 +662,8 @@ packaged game's log will show whether the count falls.
 
 **The fault.** A reading that is exactly on a step can be held as a hair under it, 9.999999 for 10, and rounding down
 then paid one step too few. **All 22 places** in the stat pipeline that count whole steps now go through one function that
-allows a ten-thousandth of a step.
+allows a ten-thousandth of a step, and never more than half a unit of what is counted: a ten-thousandth of a step of
+100,000 kills is 10 kills.
 
 ### Tests
 
