@@ -590,7 +590,8 @@ void UCataclysmNecromancerArmy::HealthStep(AActor* Character, bool bFillARise)
 	// as the minion asking, so First Among the Dead's condition is judged for it.
 	const float AtLevel = Mark->TypeBaseHealth
 		+ Mark->TypeHealthPerLevel * static_cast<float>(ACataclysmMinion::LevelOfSummonerFor(Minion->Summoner));
-	const float Wanted = AtLevel
+	// AND TIMES THE SHARE THE SKILL THAT DEPLOYED IT STATES, as `ACataclysmMinion::Spawn` takes it (issue #2927).
+	const float Wanted = AtLevel * Minion->DeployedHealthShare()
 		* UCataclysmCommand::SummonerMultiplierFor(Minion->Summoner, TEXT("minion_health"), Minion->TypeTags, Minion);
 	Mark->TypeHealth = AtLevel;
 	if (Wanted <= 0.0f || FMath::IsNearlyEqual(Wanted, Mark->HealthFromRows, 0.01f))

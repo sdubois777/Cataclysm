@@ -9,12 +9,14 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -26,6 +28,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -748,7 +751,7 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanLoadTest,
 }
 
 // ---------------------------------------------------------------------------
-// 9. The firing takes any list of extra bolts (#3267's place)
+// 9. The firing takes any list of extra bolts
 // ---------------------------------------------------------------------------
 
 CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanAnyListTest,
@@ -756,8 +759,8 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanAnyListTest,
 {
 	using namespace CataclysmBallistaFanTest;
 	// THE TEST BUILDS THE LIST, WITH NO STAT: two extra bolts at 0.5 and 0.25. They fly at -10 and +10 degrees and
-	// land 0.5 and 0.25 of a blow on the enemies on those lines. Issue #3267 adds its source to `ExtraBoltsOfAShot`
-	// and nothing here changes. And the angles further out: -20 and +20 for the third and fourth.
+	// land 0.5 and 0.25 of a blow on the enemies on those lines. And the angles further out: -20 and +20 for the third
+	// and fourth.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -1014,6 +1017,189 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanCarriedBlowTest,
 	TestEqual(TEXT("THE BOLT LANDS THE RAISED BLOW IT WAS FIRED WITH: three blows"), Landing, 3.0f * Scene.FanOneBlow,
 			  0.001f * Scene.FanOneBlow);
 	TestEqual(TEXT("CONTROL: a direct blow after the raise deals one"), Direct, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 14. Projectile count adds bolts (issue #3267)
+// ---------------------------------------------------------------------------
+
+CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanProjectileCountTest,
+	"Cataclysm.BallistaFan.ProjectileCountAddsAWholeBoltToBallistaAndBoltTurretAndToNoOtherMachine")
+{
+	using namespace CataclysmBallistaFanTest;
+	// THE OWNER, 2026-12-10: "Add machine bolts". `projectile_count` 2, requiring `Type.Projectile` as "Skills get +1-4 to
+	// projectile count" does. A ballista of Ballista and a Bolt Turret, each carrying its placing skill's row tags, get two
+	// extra bolts at the whole blow. Beside the fan's two the ballista has four, the fan's two at 0.6. A shot at a target 12
+	// metres east with an enemy on each side line takes one whole blow from each of the three.
+	// CONTROLS: with no such stat neither has an extra bolt; Iron Fortress's ballista and a Skeletal Mage, whose skills
+	// carry no `Type.Projectile`, get none, even from a row requiring no tag, as Soul Collector's capstone does.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FFanScene Scene = FanSceneIn(World);
+	if (!Scene.IsUsable(*this))
+	{
+		return false;
+	}
+	ACataclysmMinion* Turret = FanMachineAt(Scene.Player, FVector(0.0f, 20.0f * FanM, 0.0f), TEXT("BoltTurret"));
+	ACataclysmMinion* Fortress = FanMachineAt(Scene.Player, FVector(0.0f, 25.0f * FanM, 0.0f), TEXT("Ballista"));
+	ACataclysmMinion* Mage = FanMachineAt(Scene.Player, FVector(0.0f, 30.0f * FanM, 0.0f), TEXT("SkeletalMage"));
+	const auto Placed = [](ACataclysmMinion* Machine, FName Row)
+	{
+		FCataclysmWeaponSkill Skill;
+		if (!Machine || !UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Row, Skill))
+		{
+			return false;
+		}
+		Machine->SummoningSkillTags = Skill.Tags;
+		return true;
+	};
+	const FGameplayTag Projectile = FanTag(TEXT("Type.Projectile"));
+	if (!TestTrue(TEXT("set-up: a machine of each of the three skills, with its row's tags, and a Skeletal Mage"),
+				  Placed(Scene.Ballista, FanBallistaRow) && Placed(Turret, FName(TEXT("War_Crossbow_Special")))
+					  && Placed(Fortress, FanIronFortressRow) && Mage)
+		|| !TestTrue(TEXT("set-up: Ballista's row and Bolt Turret's carry Type.Projectile and Iron Fortress's does not"),
+					 Scene.Ballista->SummoningSkillTags.HasTagExact(Projectile)
+						 && Turret->SummoningSkillTags.HasTagExact(Projectile)
+						 && !Fortress->SummoningSkillTags.HasTagExact(Projectile))
+		|| !TestTrue(TEXT("set-up: each of the four fires its shot as a bolt"),
+					 Turret->BoltSpeedCmPerSecond > 0.0f && Fortress->BoltSpeedCmPerSecond > 0.0f
+						 && Mage->BoltSpeedCmPerSecond > 0.0f))
+	{
+		return false;
+	}
+	const auto Extras = [&]()
+	{
+		return FString::Printf(TEXT("%d %d %d %d"), Scene.Ballista->ExtraBoltsOfAShot().Num(),
+							   Turret->ExtraBoltsOfAShot().Num(), Fortress->ExtraBoltsOfAShot().Num(),
+							   Mage->ExtraBoltsOfAShot().Num());
+	};
+	TestEqual(TEXT("CONTROL: with no such stat, none has an extra bolt (Ballista, Bolt Turret, Iron Fortress, Mage)"),
+			  Extras(), FString(TEXT("0 0 0 0")));
+
+	const FGameplayTagContainer Scoped(Projectile);
+	FanHolds(Scene.Player, {{UCataclysmProjectileSkill::ProjectileCountStat, 2.0f}}, Scoped);
+	TestEqual(TEXT("**TWO MORE BOLTS FOR BALLISTA AND FOR BOLT TURRET**, and none for the other two"), Extras(),
+			  FString(TEXT("2 2 0 0")));
+	FanHolds(Scene.Player, {{UCataclysmProjectileSkill::ProjectileCountStat, 1.0f}});
+	TestEqual(TEXT("one from a row requiring no tag, and still none for the other two"), Extras(),
+			  FString(TEXT("1 1 0 0")));
+
+	FanHolds(Scene.Player, {{ACataclysmMinion::MachineExtraBoltsStat, 2.0f},
+							{ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f},
+							{UCataclysmProjectileSkill::ProjectileCountStat, 2.0f}});
+	const TArray<FCataclysmMachineExtraBolt> Both = Scene.Ballista->ExtraBoltsOfAShot();
+	if (TestEqual(TEXT("with the fan's row as well, four"), Both.Num(), 4))
+	{
+		TestEqual(TEXT("the fan's first at 0.6"), Both[0].DamageFactor, 0.6f, 0.001f);
+		TestEqual(TEXT("its second at 0.6"), Both[1].DamageFactor, 0.6f, 0.001f);
+		TestEqual(TEXT("projectile count's at a whole blow"), Both[2].DamageFactor, 1.0f, 0.001f);
+		TestEqual(TEXT("and its second"), Both[3].DamageFactor, 1.0f, 0.001f);
+	}
+
+	// AND A SHOT, through the attack its brain chooses.
+	FanHolds(Scene.Player, {{UCataclysmProjectileSkill::ProjectileCountStat, 2.0f}}, Scoped);
+	ACataclysmEnemyCharacter* Target = FanCreatureAt(World, FanAlong(0.0f, 12.0f));
+	ACataclysmEnemyCharacter* Right = FanCreatureAt(World, FanAlong(-10.0f, 8.0f));
+	ACataclysmEnemyCharacter* Left = FanCreatureAt(World, FanAlong(10.0f, 8.0f));
+	if (!TestTrue(TEXT("set-up: a target and an enemy on each side line"), Target && Right && Left))
+	{
+		return false;
+	}
+	const float RightBefore = FanHealthOf(Right);
+	const float LeftBefore = FanHealthOf(Left);
+	const float TargetTook = FanTakenBy(Target, [&]()
+	{
+		Scene.Ballista->AttackChosenByItsBrain(Target);
+		FanFlyAllOf(World, Scene.Ballista);
+	});
+	const float RightTook = RightBefore - FanHealthOf(Right);
+	const float LeftTook = LeftBefore - FanHealthOf(Left);
+	AddInfo(FString::Printf(TEXT("PROJECTILE COUNT 2: %d bolts; the target took %.3f, the side enemies %.3f and %.3f; one "
+								 "blow %.3f"),
+							Scene.Ballista->BoltsOfTheLastShot.Num(), TargetTook, RightTook, LeftTook, Scene.FanOneBlow));
+	TestEqual(TEXT("ONE SHOT FIRES THREE BOLTS"), Scene.Ballista->BoltsOfTheLastShot.Num(), 3);
+	TestEqual(TEXT("the target takes one blow"), TargetTook, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	TestEqual(TEXT("AND SO DOES THE ENEMY ON ONE SIDE LINE"), RightTook, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	TestEqual(TEXT("AND THE ONE ON THE OTHER"), LeftTook, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 15. Iron Fortress's half again as much health (issue #2927)
+// ---------------------------------------------------------------------------
+
+CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanFortressHealthTest,
+	"Cataclysm.BallistaFan.IronFortresssBallistaHasHalfAgainTheHealthOfBallistasAndKeepsItAsItIsReadAgainAndLoaded")
+{
+	using namespace CataclysmBallistaFanTest;
+	// "All deployed gadgets and traps from this ability ... have 50% increased HP": Iron Fortress's row states
+	// `HealthPercent=150`, which was recorded on the machine and applied by nothing until 2026-12-21. The player's own
+	// Ballista and Iron Fortress each place a ballista: the second's maximum is 1.5 times the first's, and it stands full.
+	// IT KEEPS IT when the army's step reads its health again with 40% increased minion health, and when it is saved, loaded
+	// and read again. CONTROL: the first's follows the same steps at its type's own health.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FFanPlayer Player = FanPlayerIn(World);
+	UCataclysmDeployableSkill* Ballista = Player.IsUsable() ? FanDeployableOfRow(Player.System, FanBallistaRow) : nullptr;
+	UCataclysmDeployableSkill* Fortress =
+		Player.IsUsable() ? FanDeployableOfRow(Player.System, FanIronFortressRow) : nullptr;
+	if (!TestTrue(TEXT("set-up: a player holding Ballista and Iron Fortress"), Ballista && Fortress))
+	{
+		return false;
+	}
+	ACataclysmMinion* Plain = Ballista->DeployOne(TEXT("Ballista"));
+	ACataclysmMinion* Strong = Fortress->DeployOne(TEXT("Ballista"));
+	if (!TestTrue(TEXT("set-up: each placed a ballista"), Plain && Strong))
+	{
+		return false;
+	}
+	const auto MostOf = [](const AActor* Actor)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : -1.0f;
+	};
+	const float PlainMost = MostOf(Plain);
+	const float StrongMost = MostOf(Strong);
+	if (!TestTrue(TEXT("set-up: Ballista's ballista has health"), PlainMost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**IRON FORTRESS'S HAS HALF AGAIN AS MUCH**"), StrongMost, 1.5f * PlainMost, 0.1f);
+	TestEqual(TEXT("and stands full"), FanHealthOf(Strong), StrongMost, 0.1f);
+
+	TMap<FName, FCataclysmStatInputs> Stats;
+	FCataclysmStatModifier Increase;
+	Increase.Bucket = ECataclysmStatBucket::Increased;
+	Increase.Source = ECataclysmModifierSource::GearAffix;
+	Increase.Value = 40.0f;
+	Stats.FindOrAdd(FName(TEXT("minion_health"))).Modifiers.Add(Increase);
+	Player.System->SetStatInputs(MoveTemp(Stats));
+	UCataclysmNecromancerArmy::HealthStep(Plain);
+	UCataclysmNecromancerArmy::HealthStep(Strong);
+	TestEqual(TEXT("CONTROL: read again at 40% increased minion health, Ballista's has 1.4 times its type's"),
+			  MostOf(Plain), 1.4f * PlainMost, 0.1f);
+	TestEqual(TEXT("AND IRON FORTRESS'S KEEPS ITS HALF AGAIN"), MostOf(Strong), 1.4f * 1.5f * PlainMost, 0.1f);
+
+	const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Strong);
+	ACataclysmMinion* Loaded = FCataclysmSaveApply::MinionInto(*World, Saved, *Player.Character);
+	if (!TestNotNull(TEXT("set-up: it came back from a save"), Loaded))
+	{
+		return false;
+	}
+	UCataclysmNecromancerArmy::HealthStep(Loaded);
+	AddInfo(FString::Printf(TEXT("HEALTH: Ballista's %.1f, Iron Fortress's %.1f; at 40%% increased %.1f and %.1f; loaded and "
+								 "read again %.1f"),
+							PlainMost, StrongMost, MostOf(Plain), MostOf(Strong), MostOf(Loaded)));
+	TestEqual(TEXT("AND LOADED FROM A SAVE AND READ AGAIN, IT STILL HAS IT"), MostOf(Loaded), 1.4f * 1.5f * PlainMost, 0.1f);
 	return true;
 }
 

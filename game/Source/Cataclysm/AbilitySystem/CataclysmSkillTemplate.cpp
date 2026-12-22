@@ -2989,14 +2989,26 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsAround(const FVector& Centre, f
 
 int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlong(const FVector& Start, const FVector& End, float HalfWidthCm)
 {
+	return DetonateOwnMinionsAlongPath({Start, End}, HalfWidthCm);
+}
+
+int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm)
+{
 	// EACH BODY MEASURED AT ITS CENTRE, as `UCataclysmTargeting::FindEnemiesInLine` measures an enemy.
 	if (HalfWidthCm <= 0.0f)
 	{
 		return 0;
 	}
-	return DetonateOwnMinionsWhere([&Start, &End, HalfWidthCm](const AActor& Minion)
+	return DetonateOwnMinionsWhere([&Path, HalfWidthCm](const AActor& Minion)
 	{
-		return UCataclysmTargeting::IsInLine(Start, End, Minion.GetActorLocation(), HalfWidthCm);
+		for (int32 Index = 1; Index < Path.Num(); ++Index)
+		{
+			if (UCataclysmTargeting::IsInLine(Path[Index - 1], Path[Index], Minion.GetActorLocation(), HalfWidthCm))
+			{
+				return true;
+			}
+		}
+		return false;
 	});
 }
 
@@ -3963,6 +3975,12 @@ FCataclysmWeaponSkill UCataclysmSkillTemplate::LeftTrapRowFrom(FCataclysmWeaponS
 		Blast.AilmentMagnitude = Source.TrapAilmentMagnitude > 0.0f ? Source.TrapAilmentMagnitude : 1.0f;
 	}
 	Row.Params = Blast;
+
+	// AND NONE OF THE DELIVERY TAGS (issue #3260, 2026-12-21), as the ground a skill leaves carries none: Grapple is a
+	// melee charge and the mine it leaves is not a melee blow. With the tag the blast spent what Nothing Wasted held for
+	// the player's next melee attack, and the rows naming melee raised it. `Type.Trap` stays, so a row naming traps reaches
+	// it. A trap a skill PLACES (`RowForItsTrap`, Gut Wire and Impaler) keeps the skill's tags: its blast is the skill.
+	Row.Tags = WithoutDeliveryTags(Row.Tags);
 	return Row;
 }
 
@@ -6134,6 +6152,20 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 
 	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
 						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+}
+
+void UCataclysmSkillTemplate::LeaveGroundAlongPath(const TArray<FVector>& Path)
+{
+	if (Path.Num() == 2)
+	{
+		LeaveGroundAlong(Path[0], Path[1]);
+		return;
+	}
+	TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, MakeShared<FCataclysmOneCastsSweeps>());
+	for (int32 Index = 1; Index < Path.Num(); ++Index)
+	{
+		LeaveGroundAlong(Path[Index - 1], Path[Index]);
+	}
 }
 
 TArray<ACataclysmGroundZone*> UCataclysmSkillTemplate::LeaveGroundStarAt(
