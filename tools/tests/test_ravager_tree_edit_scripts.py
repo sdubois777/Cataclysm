@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import apply_ravager_tree_edit_2026_12_21 as sentences  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 import reapply_ravager_tree_edit_workbook as rows  # noqa: E402
+import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 
 DOCS = REPO_ROOT / "docs"
 DATA = REPO_ROOT / "game" / "Data"
@@ -44,6 +45,9 @@ def _before() -> pathlib.Path:
     folder = pathlib.Path(tempfile.mkdtemp(prefix="before_the_ravager_tree_edit_"))
     for name in (BOOK, *sentences.WORDS):
         shutil.copyfile(DOCS / name, folder / name)
+    # THE SINGULARITY'S TREE CAME AFTER IT, the same day, and gave No Ground Given and Siege of One a row for each decay they
+    # lacked.
+    singularity_tree.take_out(folder / BOOK)
     sentences.take_out(folder / BOOK, folder)
     return folder
 
@@ -70,13 +74,17 @@ def test_the_generated_tables_hold_every_sentence():
 
 def test_the_generated_table_holds_the_edits_rows_and_no_other_on_those_nodes():
     held = _csv("PassiveEffects.csv")
+    # A NODE THE SINGULARITY'S TREE REWROTE SINCE HOLDS THAT SCRIPT'S ROWS: No Ground Given one more, Siege of One two.
+    since = {(node.key, node.option): node.rows for node in singularity_tree.ELSEWHERE}
+    assert since[("Ravager_keystone_d_kC", 0)][:3] == next(
+        node.rows for node in rows.NODES if node.key == "Ravager_keystone_d_kC")
     for node in rows.NODES:
         found = sorted((row["Stat"], row["Action"], float(row["ValuePerPoint"]), row["RequiredTags"], row["Condition"],
                         row["Scale"], int(row["ScaleMaxSteps"]), float(row["EventValue"]))
                        for row in held if (row["Node"], int(row["Option"] or 0)) == (node.key, node.option or 0))
         wanted = sorted((row.stat or "", row.action or "", float(row.value), row.tags or "", row.cond or "",
                          row.scale or "", int(row.cap or 0), float(row.event_value or 0))
-                        for row in node.rows)
+                        for row in since.get((node.key, node.option), node.rows))
         assert found == wanted, node.label
 
 

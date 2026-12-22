@@ -66,7 +66,9 @@ EFFECT_TABLES = (REPO_ROOT / "game" / "Data" / "EnchantmentEffects.csv",
 #: AND IT LEFT ON 2026-09-23, when its row landed with issue #1994.
 #: TWO JOINED AND LEFT THE SAME DAY in one change, `enemies_hit_at_most` and
 #: `opponent_is_crowd_controlled` for issue #1686, with their rows.
-BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {
+#: EMPTY SINCE 2026-12-21, and therefore written as `set()` rather than as
+#: braces, which with nothing inside would be an empty dict.
+BUILT_AHEAD_OF_THEIR_ROWS: set[str] = set(
     # `not_holding_shield` AND `while_crowd_controlled` WERE BUILT AHEAD BY THE WAR TREES' ENGINE SLICE E1 AND LEFT THE
     # SAME DAY (2026-11-27), when Flesh Fortress' (R16) and Dead Weight's (R27) rows were written in slices E3 and E2.
     # NOT BUILT AHEAD BUT LEFT BEHIND, since the Demonic tree rework the project
@@ -123,10 +125,9 @@ BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {
     # enemy is moving, your DoTs on them deal 20%-40% more damage". The data
     # commit on the same branch rewrites the row and takes this name out.
     # TAKEN OUT ON 2026-10-24 by that data commit: the row names it now.
-    # `seconds_after_enemy_moved` JOINED ON 2026-12-21: the Singularity's tree (Carried Along and Weight Behind It, "for
-    # 4 seconds after you move an enemy"), built ahead of its rows while the design workbook is with another session.
-    "seconds_after_enemy_moved",
-}
+    # `seconds_after_enemy_moved` JOINED AND LEFT ON 2026-12-21: the Singularity's tree (Carried Along and Weight Behind It,
+    # "for 4 seconds after you move an enemy"), built ahead of its rows while the design workbook was with another session.
+)
 
 #: A condition several enchantment effect rows name. The control.
 KNOWN_USED = "target_within_metres"
