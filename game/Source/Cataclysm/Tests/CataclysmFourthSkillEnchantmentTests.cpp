@@ -880,8 +880,11 @@ bool FCataclysmMoltenCrushOnTheDownedTest::RunTest(const FString&)
 			TestEqual(TEXT("with the whole 60% more"), First / Blow, 1.6f, 0.01f);
 			break;
 		default:
+		{
 			TestEqual(TEXT("set-up: the blow is evaded"), First, 0.0f, 0.01f);
 			TestEqual(TEXT("AN EVADED BLOW ADDS NOTHING"), DownAfter, 3.0f, 0.01f);
+			// IT STILL EVADES HALF OF WHAT STRIKES IT, so the next use needs a fixed roll of its own.
+			const CataclysmTestWorld::FScopedEvasionRoll Lands(100.0f);
 			if (!TestTrue(TEXT("set-up: Molten Crush is used again"), UseAfresh(User, Crush, ECataclysmAbilitySlot::Heavy)))
 			{
 				return false;
@@ -889,6 +892,7 @@ bool FCataclysmMoltenCrushOnTheDownedTest::RunTest(const FString&)
 			TestEqual(TEXT("and the next, which lands, still deals the 60% more"), LostBy(Target) / Blow, 1.6f, 0.01f);
 			TestEqual(TEXT("and still keeps it down"), SecondsLeftOf(Target, Down), 5.0f, 0.01f);
 			break;
+		}
 		}
 	}
 	return true;
