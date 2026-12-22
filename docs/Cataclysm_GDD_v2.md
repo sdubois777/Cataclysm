@@ -2269,6 +2269,10 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | Weaken | Reduces the enemy's damage by 20% for 5 seconds | The reduction, to a cap of 80%, then the duration |
 | Stun | The target cannot act for 0.75 seconds | The duration, to a cap of 3 seconds, and then nothing |
 
+**On an enemy, a Shred of any damage type lowers the one resistance it has.** An enemy has one resistance, which meets
+all damage. A target with a resistance for each damage type, such as the player's double or a Corrupted Stalker, loses
+the one the Shred names. The same holds for every effect that lowers a resistance, such as Battle Cry and Abyssal Aura.
+
 **An effect a creature applies is sized from that creature, not from this table.** The figures above are what a
 player applies. The Hellfire Aura enemy modifier burns whoever stands within 6 metres of its carrier for 9% of the
 carrier's weapon damage a second, so the burn grows with the tier, the ring, the floor and the creature, as the

@@ -3070,14 +3070,26 @@ public:
 	 * Issue #1833, ruled 2026-09-30 under the owner's delegation: "Debuff
 	 * effects you apply last 30%-60% longer" and Chronomancer's Time-Lock's
 	 * "All debuffs you apply to enemies now last 50% longer". Asked in
-	 * `ApplyTagForDuration` when the target is hostile to the instigator, and
-	 * summed with `dot_duration`'s increases in `DamageOverTimeNumbers`. No
-	 * gameplay attribute; it is in `StatsWithNoAttribute()`.
+	 * `SecondsLaidOn` when the target is hostile to the instigator, and summed
+	 * with `dot_duration`'s increases in `DamageOverTimeNumbers` and
+	 * `ApplyShareOfHealthOverTime`. No gameplay attribute; it is in
+	 * `StatsWithNoAttribute()`.
 	 */
 	static const TCHAR* DebuffDurationStat;
 
 	/** One plus the source's increases to `debuff_duration`, floored at nought. */
 	static float DebuffDurationMultiplierOf(const UAbilitySystemComponent* Source);
+
+	/**
+	 * How long an effect of `Seconds` lasts on `Target` when `Instigator` lays it: lengthened by the instigator's
+	 * `debuff_duration` if the target is its enemy, then by what the target's own rows do to `EffectTag`
+	 * (`UCataclysmDebuffs::DurationOn`).
+	 *
+	 * THE ONE ANSWER FOR EVERY EFFECT THAT IS NOT DAMAGE OVER TIME, first laid or refreshed. Until 2026-12-21 only
+	 * `ApplyTagForDuration` asked `debuff_duration`, so a debuff that lowers a figure -- Weaken, Shred, Withered Touch,
+	 * Abyssal Aura, Battle Cry -- and a pin that raises the damage taken were never lengthened by it.
+	 */
+	static float SecondsLaidOn(AActor* Instigator, AActor* Target, const FGameplayTag& EffectTag, float Seconds);
 
 	/**
 	 * Percentage points off the health above which this character cannot

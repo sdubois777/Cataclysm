@@ -2585,10 +2585,8 @@ TOptional<bool> UCataclysmEnemyModifiers::LayACopy(AActor* By, AActor* On, const
 		{
 			return false;
 		}
-		// THE CEILING STANDS AS LONG AS THE NAME DOES, by the same two multipliers `ApplyTagForDuration` has just used.
-		const float Lasts = UCataclysmDebuffs::DurationOn(
-			Reminded, Seconds * UCataclysmSkillEffects::DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(By)),
-			FGameplayTagContainer(Debuff));
+		// THE CEILING STANDS AS LONG AS THE NAME DOES.
+		const float Lasts = UCataclysmSkillEffects::SecondsLaidOn(By, On, Debuff, Seconds);
 		Reminded->MortalReminderCeiling =
 			Reminded->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
 		Reminded->MortalReminderEndsAtSeconds =

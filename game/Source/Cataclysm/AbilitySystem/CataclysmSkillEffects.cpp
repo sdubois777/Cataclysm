@@ -410,6 +410,29 @@ float UCataclysmSkillEffects::DebuffDurationMultiplierOf(const UAbilitySystemCom
 														 FGameplayTagContainer()))
 		: 1.0f;
 }
+
+float UCataclysmSkillEffects::SecondsLaidOn(AActor* Instigator, AActor* Target, const FGameplayTag& EffectTag,
+											float Seconds)
+{
+	// THE INSTIGATOR'S LENGTHENING FIRST, AND ONLY ON AN ENEMY. Issue #1833,
+	// `debuff_duration`: a tag a character puts on itself or on an ally is a
+	// buff or a state, and "debuffs you apply to enemies" is the sentence. Ruled
+	// 2026-09-30. `IsHostileTo` answers no for the instigator itself, so no
+	// separate "not the target" test is needed.
+	const float Lengthened = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+		? Seconds * DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator))
+		: Seconds;
+
+	// THEN THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS. Issue #1033.
+	// Two Masochist nodes lengthen the harmful effects on the character itself,
+	// because eleven nodes in that branch pay it for each one it carries.
+	//
+	// ASKED WITH THE EFFECT'S OWN TAG. Ruled 2026-10-06. A tag under the damage
+	// over time parent satisfies a row requiring that parent, as any child tag
+	// satisfies its parent.
+	return UCataclysmDebuffs::DurationOn(UCataclysmTargeting::AbilitySystemOf(Target), Lengthened,
+										 FGameplayTagContainer(EffectTag));
+}
 const TCHAR* UCataclysmSkillEffects::StaggerHealthCeilingStat =
 	TEXT("stagger_health_ceiling_reduction");
 const TCHAR* UCataclysmSkillEffects::StaggerRootSecondsStat =
@@ -3790,10 +3813,13 @@ bool UCataclysmSkillEffects::ApplyShareOfHealthOverTime(
 		return false;
 	}
 	const float SecondsPerTick = BaseSecondsPerTick / FrequencyScale;
+	// AND `debuff_duration` BESIDE `dot_duration`, IN ONE BUCKET, as `DamageOverTimeNumbers` has them for the other six.
+	// Until 2026-12-21 "debuffs you apply last longer" lengthened a burn and not a Void Splinter.
 	const float Duration = bScalesWithInstigator
-		? DurationSeconds * AsMultiplierForSkill(
+		? DurationSeconds * FMath::Max(0.0f, AsMultiplierForSkill(
 			  Source, UCataclysmCombatAttributeSet::GetDotDurationAttribute(),
 			  FName(TEXT("dot_duration")), AskedWith)
+			  + DebuffDurationMultiplierOf(Source) - 1.0f)
 		: DurationSeconds;
 
 	// AND THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS, as for every
@@ -5873,12 +5899,11 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	// carries no statement, so on such a target the newest pin replaces the
 	// running one as before. No figure can differ there, only the time left.
 	const float Stated = FMath::Max(0.0f, DamageTakenIncrease);
+	const float OnTarget = SecondsLaidOn(Instigator, Target, Pinned, DurationSeconds);
 	const FRunningApplication Running = RunningApplicationOf(Defender, Pinned);
 	if (Running.bFound && Running.Stated >= Stated)
 	{
-		RefreshRunningApplication(Defender, Running,
-			UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-										  FGameplayTagContainer(Pinned)));
+		RefreshRunningApplication(Defender, Running, OnTarget);
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s pinned %s again stating %.0f%%, and the running pin's "
 				 "%.0f%% stands."),
@@ -5897,9 +5922,6 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 		return ApplyTagForDuration(Instigator, Target, Pinned, DurationSeconds);
 	}
 
-	const float OnTarget =
-		UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-									  FGameplayTagContainer(Pinned));
 	if (OnTarget <= 0.0f)
 	{
 		return false;
@@ -6005,29 +6027,8 @@ bool UCataclysmSkillEffects::ApplyTagForDuration(
 		return false;
 	}
 
-	// AND THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS. Issue
-	// #1033. Two Masochist nodes lengthen the harmful effects on the
-	// character itself, because eleven nodes in that branch pay it for each
-	// one it carries. Unchanged for every other character in the game.
-	//
-	// ONE OF THE TWO PATHS THAT APPLY A LASTING EFFECT, and the other is
-	// `ApplyDamageOverTime`. Honouring one and not the other would lengthen a
-	// stun and not a burn, or the reverse, with nothing reporting it.
-	//
-	// AND THE INSTIGATOR'S LENGTHENING BEFORE IT. Issue #1833,
-	// `debuff_duration`. ONLY ON AN ENEMY: a tag a character puts on itself or
-	// on an ally is a buff or a state, and "debuffs you apply to enemies" is
-	// the sentence. Ruled 2026-09-30. `IsHostileTo` answers no for the
-	// instigator itself, so no separate "not the target" test is needed.
-	const float Lengthened = UCataclysmTargeting::IsHostileTo(Target, Instigator)
-		? DurationSeconds * DebuffDurationMultiplierOf(Source)
-		: DurationSeconds;
-	// ASKED WITH THE EFFECT'S OWN TAG. Ruled 2026-10-06. A tag under the damage
-	// over time parent satisfies a row requiring that parent, as any child tag
-	// satisfies its parent.
-	const float OnTarget =
-		UCataclysmDebuffs::DurationOn(Defender, Lengthened,
-									  FGameplayTagContainer(EffectTag));
+	// HOW LONG IT REALLY LASTS, by the instigator's stat and then the target's.
+	const float OnTarget = SecondsLaidOn(Instigator, Target, EffectTag, DurationSeconds);
 	if (OnTarget <= 0.0f)
 	{
 		// A DURATION THE TARGET'S STAT TOOK TO NOTHING APPLIES NOTHING, rather
@@ -6343,10 +6344,11 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 		{
 			Held.Add(Stat);
 		}
-		// A CREATURE HAS ONE RESISTANCE, WHICH MEETS EVERY TYPE, so an effect whose row names a player's eight lowers that
-		// one, once. Haunting's cut has read it so since 2026-11-24 (`EnemyModifiersApplyHauntingCut`). Until 2026-12-21
-		// a Battle Cry or an Abyssal Aura on a creature was its name and lowered nothing.
-		else if (DamageType.IsNone() && Stat.GetAttributeSetClass() == UCataclysmResistanceAttributeSet::StaticClass()
+		// A CREATURE HAS ONE RESISTANCE, WHICH MEETS EVERY TYPE, so an effect that names any of a player's eight lowers
+		// that one, once: a Battle Cry or an Abyssal Aura, whose rows name them, and a Shred of the type of the skill that
+		// lays it. Haunting's cut has read it so since 2026-11-24 (`EnemyModifiersApplyHauntingCut`). Until 2026-12-21
+		// each of these on a creature was its name and lowered nothing, and thirteen skills lay a Shred.
+		else if (Stat.GetAttributeSetClass() == UCataclysmResistanceAttributeSet::StaticClass()
 				 && Defender->HasAttributeSetForAttribute(OneForEveryType))
 		{
 			Held.AddUnique(OneForEveryType);
@@ -6382,12 +6384,13 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 	// 2026-10-13. Before the refresh below, so a weaker application records it.
 	UCataclysmDebuffs::NoteLaid(Instigator, Target, EffectTag, /*bIsASpreadCopy=*/false);
 
+	// THE SAME TIME WHETHER IT IS FIRST LAID OR REFRESHED.
+	const float OnTarget = SecondsLaidOn(Instigator, Target, EffectTag, DurationSeconds);
+
 	const FRunningApplication Running = RunningApplicationOf(Defender, EffectTag);
 	if (Running.bFound && Running.Stated >= Stated)
 	{
-		RefreshRunningApplication(Defender, Running,
-			UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-										  FGameplayTagContainer(EffectTag)));
+		RefreshRunningApplication(Defender, Running, OnTarget);
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s applied %s to %s stating %.0f, and the running one stating "
 				 "%.0f stands."),
@@ -6451,8 +6454,6 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 		Size = FMath::Clamp(Size, 0.0f, Most);
 	}
 
-	const float OnTarget = UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-														 FGameplayTagContainer(EffectTag));
 	if (OnTarget <= 0.0f)
 	{
 		return false;
