@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessFear.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -271,7 +272,8 @@ bool UCataclysmMadness::LeavesItsAuthorAlone(const AActor* Enemy)
 bool UCataclysmMadness::PassesOver(const AActor* Enemy, const AActor* Candidate)
 {
 	const UCataclysmAbilitySystemComponent* const Author = MadnessAuthorOf(Enemy);
-	return Author && Candidate && Author->GetAvatarActor() == Candidate && LeavesItsAuthorAlone(Enemy);
+	return (Author && Candidate && Author->GetAvatarActor() == Candidate && LeavesItsAuthorAlone(Enemy))
+		|| UCataclysmMadnessFear::DoesNotNotice(Enemy, Candidate);
 }
 
 AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
@@ -375,6 +377,7 @@ void UCataclysmMadness::NoteFrightened(AActor* Instigator, AActor* Target)
 	if (Author)
 	{
 		PayForMaddening(Author, Target);
+		UCataclysmMadnessFear::NoteFrightened(Author, Target);
 	}
 }
 

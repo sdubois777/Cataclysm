@@ -10,7 +10,9 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessFear.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "Character/CataclysmEnemyController.h"
 
 /**
@@ -40,6 +42,24 @@ namespace CataclysmAvatarTest
 		{
 			UCataclysmSkillEffects::RemoveEffectsGranting(Enemy, Each);
 		}
+	}
+
+	/** One step of the player's regeneration, which is the clock of what this tree does by itself. */
+	inline void StepOf(const FSingularityPlayer& Player)
+	{
+		UCataclysmRegeneration::ApplyStep(Player.Character, UCataclysmRegeneration::StepSeconds, 100.0f);
+	}
+
+	/** How many seconds this madness or fear still lasts, or nought. */
+	inline float SecondsLeftOf(const AActor* Enemy, const FGameplayTag& Tag)
+	{
+		float Most = 0.0f;
+		for (const float Left : UCataclysmTargeting::AbilitySystemOf(Enemy)->GetActiveEffectsTimeRemaining(
+				 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag))))
+		{
+			Most = FMath::Max(Most, Left);
+		}
+		return Most;
 	}
 
 	/** `Striker` lands one melee attack on `Struck` that deals its whole damage, 100 unless the test set another. */

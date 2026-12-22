@@ -421,6 +421,88 @@ namespace CataclysmAvatarStatTest
 				 return static_cast<float>(UCataclysmMadness::ReadingOf(Mad).Stacks);
 			 },
 			 0.0f, 1.0f, 0.0f},
+			// STEP 4: fear, and how madness shows.
+			{TEXT("frightened_enemy_frightens_others_within_metres"),
+			 TEXT("Paranoia: an enemy 1.4 metres from a frightened one is frightened"),
+			 {{TEXT("AvatarofMadness_keystone_b_kC"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* First = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 5.0f, 1.4f);
+				 Frighten(Player, First);
+				 StepOf(Player);
+				 return UCataclysmFear::IsFeared(Near) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds"),
+			 TEXT("Terror: a critical strike on a mad enemy frightens one 2.9 metres off"),
+			 {{TEXT("AvatarofMadness_keystone_c_kA"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedCritRoll AlwaysCritical(0.0f);
+				 ACataclysmEnemyCharacter* Mad = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 5.0f, 2.9f);
+				 Madden(Player, Mad);
+				 Player.Hit(Mad, SingularityMelee);
+				 CataclysmTestWorld::RunClock(World, 0.1f);
+				 return UCataclysmFear::IsFeared(Near) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("hit_turns_fear_into_madness"),
+			 TEXT("Fight, Not Flight: a frightened enemy that is hit goes mad"),
+			 {{TEXT("AvatarofMadness_keystone_c_kC"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 Frighten(Player, Enemy);
+				 Player.Hit(Enemy, SingularityMelee);
+				 CataclysmTestWorld::RunClock(World, 0.1f);
+				 return UCataclysmTeams::IsMaddened(Enemy) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("movement_skill_frightens_for_seconds"),
+			 TEXT("Slip Away: the Movement skill frightens an enemy 3.9 metres off"),
+			 {{TEXT("AvatarofMadness_keystone_d_kC"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 3.9f, 0.0f);
+				 Player.System->NoteMovementSkillUsed();
+				 return UCataclysmFear::IsFeared(Enemy) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("full_fervour_falls_per_second"),
+			 TEXT("Falling Further In: a second after it became full the bar has lost 10"),
+			 {{TEXT("AvatarofMadness_capstone_100"), 1, 1}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const float Full = Player.Get(NodeResource::GetMaxClassResourceAttribute());
+				 Player.SetFervour(Full);
+				 StepOf(Player);
+				 World->TimeSeconds += 1.0f;
+				 StepOf(Player);
+				 return Full - Player.Fervour();
+			 },
+			 0.0f, 10.0f, 0.01f},
+			{TEXT("frightens_instead_of_maddening_weapon_percent"),
+			 TEXT("Run: an enemy you would madden is frightened"),
+			 {{TEXT("AvatarofMadness_capstone_100"), 1, 2}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 Madden(Player, Enemy);
+				 return UCataclysmFear::IsFeared(Enemy) && !UCataclysmTeams::IsMaddened(Enemy) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("unnoticed_near_a_mad_enemy_after_seconds"),
+			 TEXT("One of Them: with a mad enemy near, one you have not hit attacks you: 1 for yes"),
+			 {{TEXT("AvatarofMadness_capstone_200"), 1, 3}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Sane = StrikerAt(World, 5.0f, 0.0f);
+				 Madden(Player, SingularityCreatureAt(World, -9.0f, 0.0f));
+				 return ChoiceOf(Sane) == Player.Character ? 1.0f : 0.0f;
+			 },
+			 1.0f, 0.0f, 0.0f},
 		};
 		return Cases;
 	}

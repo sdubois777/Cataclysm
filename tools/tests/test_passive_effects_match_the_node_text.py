@@ -944,7 +944,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
 #: 1460 SINCE THAT TREE'S STEP 2 (2026-12-22): one row for each of four keystones and four choices.
 #: 1470 SINCE ITS STEP 3 (2026-12-22): one row for each of five keystones and five choices.
-AUTHORED_ROWS = 1470
+#: 1477 SINCE ITS STEP 4 (2026-12-22): one row for each of four keystones and three choices.
+AUTHORED_ROWS = 1477
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1494,7 +1495,8 @@ AUTHORED_ROWS = 1470
 #: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
 #: AND 844 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): four keystones and three capstones.
 #: AND 850 SINCE ITS STEP 3 (2026-12-22): five keystones and the last capstone.
-AUTHORED_NODES = 850
+#: AND 854 SINCE ITS STEP 4 (2026-12-22): Paranoia, Terror, Fight, Not Flight and Slip Away.
+AUTHORED_NODES = 854
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1666,7 +1668,8 @@ AUTHORED_NODES = 850
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
 #: 124 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): Catching, Point the Finger, Flailing and Turned Inward.
 #: 129 SINCE ITS STEP 3 (2026-12-22): First Glance, Steady Voice, Folie à Deux, Nobody Spared and Laughing Last.
-AUTHORED_OPTIONS = 129
+#: 132 SINCE ITS STEP 4 (2026-12-22): Falling Further In, Run and One of Them.
+AUTHORED_OPTIONS = 132
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -3720,6 +3723,13 @@ VALUE_FORMS = {
     "madness_takes_a_second_enemy_within_metres": "within {value:g} metres that can be maddened goes mad with it",
     "madness_passes_on_within_metres": "passes to every enemy within {value:g} metres of it",
     "madness_stacks_for_every_enemy_needed": "{value:g} stacks are enough",
+    # ITS STEP 4: Paranoia, Terror, Slip Away, Falling Further In, Run, One of Them.
+    "frightened_enemy_frightens_others_within_metres": "comes within {value:g} metres of another enemy",
+    "critical_strike_on_a_mad_enemy_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "movement_skill_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "full_fervour_falls_per_second": "{value:g} in the first second",
+    "frightens_instead_of_maddening_weapon_percent": "take {value:g}% of your weapon damage each second",
+    "unnoticed_near_a_mad_enemy_after_seconds": "have not hit in the last {value:g} seconds",
     "mad_enemy_attack_speed": "attack {value:g}% faster",
     "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
@@ -3995,6 +4005,7 @@ VALUE_IN_WORDS = {
     ("AvatarofMadness_keystone_spine_003", "madness_at_full_fervour_also_maddens_nearest"): (
         "also reaches the two nearest enemies", 2.0),
     ("AvatarofMadness_capstone_25", "first_hit_maddens_the_strongest"): ("always goes mad", 1.0),
+    ("AvatarofMadness_keystone_c_kC", "hit_turns_fear_into_madness"): ("its fear becomes madness", 1.0),
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),

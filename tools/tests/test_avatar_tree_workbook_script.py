@@ -1,9 +1,8 @@
 """The Avatar of Madness' passive tree and class line: what `tools/reapply_avatar_tree_workbook.py` writes into the workbook.
 
 WHAT IS HELD. Each node the script names has that name in its tree. The workbook holds exactly the script's rows on them, the
-class's six stats and the sentence that a madness lasts 3 seconds. The nodes and options of the tree that still wait
-(`NO_ROW_YET`) have no row, and no other of its 82 is without one. On a copy the script writes once, and a stat somebody
-changed since is refused with nothing saved.
+class's six stats and the sentence that a madness lasts 3 seconds. Each of the tree's 82 nodes and options has a row. On a copy
+the script writes once, and a stat somebody changed since is refused with nothing saved.
 
 THE GAME'S HALF is in `game/Source/Cataclysm/Tests/CataclysmAvatarTreeTests.cpp` and `CataclysmAvatarNodeTests.cpp`.
 """
@@ -24,11 +23,6 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import reapply_avatar_tree_workbook as script  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
-
-#: THE NODES AND OPTIONS THAT DO NOTHING YET: four keystones and three choices, step 4.
-NO_ROW_YET = frozenset(
-    [(script.AVATAR + f"keystone_{which}", 0) for which in ("b_kC", "c_kA", "c_kC", "d_kC")]
-    + [(script.AVATAR + "capstone_100", 1), (script.AVATAR + "capstone_100", 2), (script.AVATAR + "capstone_200", 3)])
 
 
 def _csv(name: str) -> list[dict[str, str]]:
@@ -57,13 +51,13 @@ def test_the_repository_workbook_holds_every_row():
     assert script.apply(check_only=True) == ["every row of the Avatar of Madness is already written; nothing written"]
 
 
-def test_the_trees_82_lines_have_rows_or_are_listed_as_waiting():
+def test_each_of_the_trees_82_lines_has_a_row():
     lines = set(_names())
     held = {(row["Node"], int(row["Option"] or 0)) for row in _csv("PassiveEffects.csv")
             if row["Node"].startswith(script.AVATAR)}
-    assert (len(lines), len(held), len(NO_ROW_YET)) == (82, 75, 7)
+    assert (len(lines), len(held)) == (82, 82)
     assert held == {(node.key, node.option) for node in script.NODES}
-    assert lines - held == NO_ROW_YET
+    assert lines == held
 
 
 def test_the_class_has_the_six_stats_and_the_game_reads_them():

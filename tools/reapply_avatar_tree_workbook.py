@@ -86,6 +86,14 @@ NODES: tuple[Node, ...] = (
     Node(AVATAR + "capstone_50", "Folie à Deux", (R("madness_takes_a_second_enemy_within_metres", "flat", 6),), option=1),
     Node(AVATAR + "capstone_200", "Nobody Spared", (R("madness_passes_on_within_metres", "flat", 4),), option=1),
     Node(AVATAR + "capstone_200", "Laughing Last", (R("madness_stacks_for_every_enemy_needed", "flat", 3),), option=2),
+    # STEP 4: fear, and how madness shows. The other distances and seconds of these sentences are the game's.
+    Node(AVATAR + "keystone_b_kC", "Paranoia", (R("frightened_enemy_frightens_others_within_metres", "flat", 1.5),)),
+    Node(AVATAR + "keystone_c_kA", "Terror", (R("critical_strike_on_a_mad_enemy_frightens_for_seconds", "flat", 2),)),
+    Node(AVATAR + "keystone_c_kC", "Fight, Not Flight", (R("hit_turns_fear_into_madness", "flat", 1),)),
+    Node(AVATAR + "keystone_d_kC", "Slip Away", (R("movement_skill_frightens_for_seconds", "flat", 2),)),
+    Node(AVATAR + "capstone_100", "Falling Further In", (R("full_fervour_falls_per_second", "flat", 10),), option=1),
+    Node(AVATAR + "capstone_100", "Run", (R("frightens_instead_of_maddening_weapon_percent", "flat", 40),), option=2),
+    Node(AVATAR + "capstone_200", "One of Them", (R("unnoticed_near_a_mad_enemy_after_seconds", "flat", 4),), option=3),
 
     # FERVOUR, the first node: the chance, 5 for each enemy maddened or frightened, 1 for each blow between enemies, 1 for each
     # hit on a Boss and 5 lost to an enemy's hit. The seconds and "at most once a second" are the game's. A HIT-FIRED ACTION

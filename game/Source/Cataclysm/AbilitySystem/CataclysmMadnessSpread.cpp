@@ -8,7 +8,9 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessFear.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -176,7 +178,8 @@ void UCataclysmMadnessSpread::NoteMaddened(UCataclysmAbilitySystemComponent* Aut
 	const FName SkillRow = Theirs->Madness.SkillRow;
 	Pair(Author, Enemy);
 	if (const int32 Reaches = FMath::RoundToInt(StatOf(Author, DeliriumStat, Enemy));
-		Reaches > 0 && bAtFullFervour && !bSpreadByDelirium)
+		// "DELIRIUM THEN DOES NOTHING", with Falling Further In: the bar is falling from the moment it is full.
+		Reaches > 0 && bAtFullFervour && !bSpreadByDelirium && !UCataclysmMadnessFear::Falls(Author))
 	{
 		const TGuardValue<bool> Reaching(bSpreadByDelirium, true);
 		for (int32 Index = 0; Index < Reaches; ++Index)
@@ -209,7 +212,8 @@ void UCataclysmMadnessSpread::Pair(UCataclysmAbilitySystemComponent* Author, AAc
 	State.PairOne = Enemy;
 	State.PairOther = Other;
 	State.PairEndsAtSeconds = SpreadNow(Author) + PairSeconds;
-	if (!Madden(Author, Other, SkillRow, PairSeconds))
+	// WITH RUN THE OTHER IS FRIGHTENED INSTEAD, so there is no pair.
+	if (!Madden(Author, Other, SkillRow, PairSeconds) || !UCataclysmTeams::IsMaddened(Other))
 	{
 		State.PairOne = nullptr;
 		State.PairOther = nullptr;
@@ -273,7 +277,7 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	// A BLOW RETURNED FOR A BLOW TAKEN IS NO HIT OF THE CHARACTER'S, unless Reciprocity makes it strike as one.
 	if ((Notice.bRetaliation && !Notice.bReturnedAsAHit)
 		|| (StatOf(Hitter, FirstGlanceStat) <= 0.0f && StatOf(Hitter, SteadySecondsStat) <= 0.0f
-			&& StatOf(Hitter, NightmarePercentStat) <= 0.0f))
+			&& StatOf(Hitter, NightmarePercentStat) <= 0.0f && !UCataclysmMadnessFear::HearsHits(Hitter)))
 	{
 		return;
 	}
@@ -286,6 +290,8 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	Hit.bFirst = Notice.bFirstFromAttacker;
 	Hit.bCould = Could(Hitter, Notice.Target);
 	Hit.bWasMad = UCataclysmTeams::IsMaddened(Notice.Target);
+	Hit.bWasFrightened = UCataclysmFear::IsFeared(Notice.Target);
+	Hit.bCritical = Notice.bCritical;
 	if (!Hitter->MadnessSpread.bSettleIsDue)
 	{
 		// ON THE NEXT FRAME, when it is known whom one use struck and whom it killed.
@@ -298,6 +304,8 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 {
 	FCataclysmMadnessSpreadState& State = Hitter->MadnessSpread;
+	// FEAR FIRST (step 4): each enemy is judged by what it was as the hit landed, whatever the order of the hits.
+	UCataclysmMadnessFear::AfterHits(Hitter, State);
 	TArray<FCataclysmMadnessSpreadState::FHit> Hits = MoveTemp(State.Hits);
 	State.Hits.Reset();
 	State.bSettleIsDue = false;

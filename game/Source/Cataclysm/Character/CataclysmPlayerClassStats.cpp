@@ -2196,6 +2196,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("madness_takes_a_second_enemy_within_metres"),
 		TEXT("madness_passes_on_within_metres"),
 		TEXT("madness_stacks_for_every_enemy_needed"),
+		// AND STEP 4: fear, and how madness shows.
+		TEXT("frightened_enemy_frightens_others_within_metres"),
+		TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds"),
+		TEXT("hit_turns_fear_into_madness"),
+		TEXT("movement_skill_frightens_for_seconds"),
+		TEXT("full_fervour_falls_per_second"),
+		TEXT("frightens_instead_of_maddening_weapon_percent"),
+		TEXT("unnoticed_near_a_mad_enemy_after_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

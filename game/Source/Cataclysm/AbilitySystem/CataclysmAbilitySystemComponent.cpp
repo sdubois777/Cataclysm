@@ -7441,6 +7441,8 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillUsed()
 	}
 
 	ActOnEvent(FName(TEXT("movement_skill")));
+	// SLIP AWAY OF THE AVATAR OF MADNESS (2026-12-22): asked here, where the character still stands at the place it leaves.
+	UCataclysmMadnessFear::NoteMovementSkill(this);
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillUsed() const

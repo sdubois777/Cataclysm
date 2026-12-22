@@ -18,6 +18,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarStatsTest,
 	using namespace CataclysmAvatarStatTest;
 	TArray<const TCHAR*> Stats = UCataclysmMadness::Stats();
 	Stats.Append(UCataclysmMadnessSpread::Stats());
+	Stats.Append(UCataclysmMadnessFear::Stats());
 	TestEqual(TEXT("every stat has a case"), StatCases().Num(), Stats.Num());
 	for (const TCHAR* Stat : Stats)
 	{

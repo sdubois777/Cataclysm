@@ -32,8 +32,10 @@ struct FCataclysmMadnessSpreadState
 		/** It could go mad, or gain a stack, as the hit landed. */
 		bool bCould = false;
 
-		/** It was mad as the hit landed. */
+		/** It was mad, or frightened, as the hit landed. */
 		bool bWasMad = false;
+		bool bWasFrightened = false;
+		bool bCritical = false;
 	};
 	TArray<FHit> Hits;
 	bool bSettleIsDue = false;

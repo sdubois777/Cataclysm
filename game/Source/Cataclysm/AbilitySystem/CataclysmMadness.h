@@ -284,7 +284,7 @@ public:
 	/** Turned Inward: this enemy is mad and strikes only itself. */
 	static bool StrikesOnlyItself(const AActor* Enemy);
 
-	/** Not You: this enemy is mad because of `Candidate`, which it does not attack. */
+	/** This enemy does not attack `Candidate`: Not You for one that is mad because of it, One of Them for one that is not. */
 	static bool PassesOver(const AActor* Enemy, const AActor* Candidate);
 
 	/** Not You: this enemy is mad because of a character it does not attack. With nobody else to attack it stands still. */
@@ -301,10 +301,10 @@ public:
 
 	static float StatOf(const UCataclysmAbilitySystemComponent* System, const TCHAR* Stat, const AActor* Enemy = nullptr);
 
-private:
 	/** Whose doing something is that this actor did: the top of its chain of command, or itself. A player, or nobody. */
 	static UCataclysmAbilitySystemComponent* AuthorOf(AActor* Instigator);
 
+private:
 	static void WatchTheEnd(UCataclysmAbilitySystemComponent* Theirs);
 	static void Relieve(UCataclysmAbilitySystemComponent* Theirs);
 	static void AddWeaponDamage(FCataclysmMadnessBlow& Blow, float TakenFromHealth);

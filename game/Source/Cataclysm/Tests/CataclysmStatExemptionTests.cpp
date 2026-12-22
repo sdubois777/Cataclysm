@@ -25230,6 +25230,13 @@ namespace CataclysmStatExemptionTest
 			{TEXT("madness_takes_a_second_enemy_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_takes_a_second_enemy_within_metres")); }},
 			{TEXT("madness_passes_on_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_passes_on_within_metres")); }},
 			{TEXT("madness_stacks_for_every_enemy_needed"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_stacks_for_every_enemy_needed")); }},
+			{TEXT("frightened_enemy_frightens_others_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("frightened_enemy_frightens_others_within_metres")); }},
+			{TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds")); }},
+			{TEXT("hit_turns_fear_into_madness"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("hit_turns_fear_into_madness")); }},
+			{TEXT("movement_skill_frightens_for_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("movement_skill_frightens_for_seconds")); }},
+			{TEXT("full_fervour_falls_per_second"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("full_fervour_falls_per_second")); }},
+			{TEXT("frightens_instead_of_maddening_weapon_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("frightens_instead_of_maddening_weapon_percent")); }},
+			{TEXT("unnoticed_near_a_mad_enemy_after_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("unnoticed_near_a_mad_enemy_after_seconds")); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},

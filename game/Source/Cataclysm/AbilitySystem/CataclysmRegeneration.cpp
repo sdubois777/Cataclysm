@@ -913,6 +913,8 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 
 	// AND THE VOICES OF THE AVATAR OF MADNESS (2026-12-22): every 5 seconds the strongest enemy near goes mad.
 	UCataclysmMadnessSpread::Step(Character);
+	// AND ITS FEAR, AND THE FALL OF A FULL BAR (step 4).
+	UCataclysmMadnessFear::Step(Character);
 }
 
 const TCHAR* UCataclysmRegeneration::SharedBloodStat =

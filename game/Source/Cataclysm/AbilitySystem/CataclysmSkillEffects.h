@@ -4013,6 +4013,14 @@ public:
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();
 
+	/**
+	 * Start a madness whatever the 5 second rule says: Fight, Not Flight, whose fear stands inside it already, and Falling Further
+	 * In (the Avatar of Madness, step 4, 2026-12-22). An immunity still stops it. The caller leaves Bosses out.
+	 *
+	 * @param bOpensTheWindow  whether the 5 seconds begin with it. Not where a fear became the madness: they began with the fear
+	 */
+	static bool MaddenPastTheWindow(AActor* Instigator, AActor* Target, float Seconds, bool bOpensTheWindow);
+
 private:
 	/**
 	 * `ApplyNamedEffect` without the rules Madness takes. The public function asks
