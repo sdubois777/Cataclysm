@@ -47,6 +47,7 @@ namespace CataclysmStatSourcesTest
 	const FName Titan(TEXT("Gem_Of_The_Titan"));
 	const FName ThickHide(TEXT("Ravager_basic_spine_001"));
 	const TCHAR* const Armour = TEXT("armor");
+	const TCHAR* const MaximumHealth = TEXT("max_health");
 	const TCHAR* const ActsAfterTheSum = TEXT("a limit or an effect on you acts after this");
 	const TCHAR* const OnlyInsideADungeon = TEXT("only while you are inside a dungeon");
 
@@ -343,7 +344,10 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesWeaponsTest,
 	return true;
 }
 
-/** A modifier for certain skills or for a certain moment is not in the figure, and the text lists it apart. */
+/**
+ * A modifier for certain skills or for a certain moment is not in the figure, and the text lists it apart. When its moment
+ * has come the text counts it, for maximum health too, which the game writes again as the character's state changes.
+ */
 CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesLeftOutTest,
 	"Cataclysm.StatSources.WhatTheFigureLeavesOutIsListedApart")
 {
@@ -405,6 +409,42 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesLeftOutTest,
 	TestTrue(TEXT("hurt, it is counted"), HurtCounted != INDEX_NONE && HurtCounted < HurtSum);
 	TestTrue(TEXT("and the figure is higher"),
 			 UCataclysmCharacterSheetLayout::FigureFor(Armour, Character.AbilitySystem) > Full);
+
+	// MAXIMUM HEALTH, on a second character: the same 30 at half health, at full health and at a quarter of it, each time
+	// after what a step of play calls to write the maximum again.
+	const FSheetCharacter Frail(World);
+	FCataclysmStatModifier AtHalfHealth;
+	AtHalfHealth.Bucket = ECataclysmStatBucket::Increased;
+	AtHalfHealth.Source = ECataclysmModifierSource::SkillBuff;
+	AtHalfHealth.Value = 30.0f;
+	AtHalfHealth.Condition = ECataclysmStatCondition::HealthAtOrBelowPercent;
+	AtHalfHealth.ConditionValue = 50.0f;
+	if (!TestTrue(TEXT("set-up: the line on maximum health is laid"),
+				  Frail.AbilitySystem->AddSkillBuffStatLine(FName(MaximumHealth), AtHalfHealth) != 0))
+	{
+		return false;
+	}
+	Frail.Wear(HelmAt(0));
+	const auto LeaveHealthAt = [&Frail, &Health](float Share)
+	{
+		Frail.AbilitySystem->SetNumericAttributeBase(
+			Health, Share * Frail.AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		Frail.AbilitySystem->RefreshLiveMaximumHealth();
+	};
+	LeaveHealthAt(1.0f);
+	const float WholeFigure = UCataclysmCharacterSheetLayout::FigureFor(MaximumHealth, Frail.AbilitySystem);
+	const TArray<FString> Whole = Frail.Hover(MaximumHealth);
+	LeaveHealthAt(0.25f);
+	const float QuarterFigure = UCataclysmCharacterSheetLayout::FigureFor(MaximumHealth, Frail.AbilitySystem);
+	const TArray<FString> Quarter = Frail.Hover(MaximumHealth);
+	AddInfo(FString::Join(Quarter, TEXT(" | ")));
+	const int32 QuarterSum = Quarter.IndexOfByPredicate([](const FString& Line) { return Line.StartsWith(TEXT("Sum: ")); });
+	const int32 QuarterCounted = Quarter.IndexOfByKey(FString(TEXT("  30% increased from a skill running on you")));
+	TestTrue(TEXT("CONTROL: at full health the line on maximum health is listed apart"),
+			 Whole.Contains(FString(TEXT("  30% increased from a skill running on you, at certain moments only"))));
+	TestTrue(TEXT("CONTROL: at a quarter of it maximum health is higher"), QuarterFigure > WholeFigure);
+	TestTrue(TEXT("AND THERE THE TEXT COUNTS THE LINE"), QuarterCounted != INDEX_NONE && QuarterCounted < QuarterSum);
+	TestEqual(TEXT("and says of nothing that it acts after the sum"), LineWith(Quarter, ActsAfterTheSum), FString());
 	return true;
 }
 

@@ -221,7 +221,7 @@ protected:
 	 * How the rows this screen builds are drawn.
 	 *
 	 * FOUR PROPERTIES RATHER THAN A STYLE IN THE BLUEPRINT, and it is not a
-	 * shortcut. The 51 rows are made at run time, and a text block made in C++
+	 * shortcut. The 52 rows are made at run time, and a text block made in C++
 	 * carries the ENGINE's defaults -- 24 point black -- rather than anything
 	 * the designer set, because there is no placed widget for them to inherit
 	 * from. Exposing them here is what puts the look back in the Blueprint's

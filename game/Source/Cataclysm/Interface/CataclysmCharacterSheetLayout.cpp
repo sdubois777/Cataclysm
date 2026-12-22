@@ -1174,10 +1174,11 @@ FString UCataclysmCharacterSheetLayout::SourcesTooltipFor(const FString& Stat, c
 	TArray<FString> Lines;
 	Lines.Add(FString::Printf(TEXT("%s: %s"), *NameFor(Stat), *FigureText(Stat, Figure + AddedAfter)));
 
-	// THE MOMENT THE ROW'S FIGURE IS FOR: `FigureFor` reads a pool's maximum as the last refresh left it, worked out with
-	// no moment in hand, and every other stat with the character as it is now.
-	const bool bPool = Stat == TEXT("max_health") || Stat == TEXT("max_mana") || Stat == TEXT("max_energy_shield")
-		|| Stat == TEXT("class_resource");
+	// THE MOMENT THE ROW'S FIGURE IS FOR: `FigureFor` reads the mana, energy shield and class resource maxima as the last
+	// refresh left them, worked out with no moment in hand. Maximum health is written again with the character as it is now
+	// (`RefreshLiveMaximumHealth`), and every other stat is read so.
+	const bool bPool =
+		Stat == TEXT("max_mana") || Stat == TEXT("max_energy_shield") || Stat == TEXT("class_resource");
 	const FCataclysmStatConditions State =
 		Cataclysm && Inputs && !bPool ? Cataclysm->CurrentConditions() : FCataclysmStatConditions();
 

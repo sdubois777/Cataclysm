@@ -24,7 +24,7 @@
  *
  * WHAT THEY CANNOT CHECK, AND IT IS THE THING THAT MATTERS MOST. The automation
  * test command in `tools/unreal_build.py` passes `-nullrhi`, so nothing is drawn
- * and no test here can say whether the sheet is legible, whether 51 rows fit the
+ * and no test here can say whether the sheet is legible, whether 52 rows fit the
  * window, or whether a player can find the row they came for. **Somebody has to
  * look.** These cover what the sheet says: which stats are on it, what each row
  * reads, and the two figures that are wrong if they are copied straight out of

@@ -163,7 +163,7 @@ void UCataclysmCharacterSheetWidget::WriteStatRows()
 		return;
 	}
 
-	// EVERY ROW REPLACED RATHER THAN EDITED. The sheet is 51 lines and it is
+	// EVERY ROW REPLACED RATHER THAN EDITED. The sheet is 52 lines and it is
 	// rewritten only when the screen is opened, so there is nothing to gain from
 	// keeping the old ones and a real cost to getting the pairing wrong.
 	StatBox->ClearChildren();
