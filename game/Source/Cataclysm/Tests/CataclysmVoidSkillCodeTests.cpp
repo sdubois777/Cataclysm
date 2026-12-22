@@ -31,7 +31,8 @@
  * strike that lands again later (Fault), ground that draws enemies in (Gravity Well), and an area drawn where it lands.
  * See the decisions entry "The code for the Void Staff and Warhammer skills".
  *
- * THE CELLS ARE THE ONES STEP 1b WRITES INTO THE DESIGN WORKBOOK, held here because no row states them yet.
+ * THE CELLS ARE THE ROWS' OWN, typed here so a test drives the code whatever the table holds;
+ * `tools/tests/test_void_skill_keys.py` compares them with the rows.
  */
 namespace CataclysmVoidSkillCodeTest
 {

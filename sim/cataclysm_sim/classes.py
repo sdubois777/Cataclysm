@@ -343,9 +343,38 @@ WAR_CLASSES: dict[str, ClassDefinition] = {
     c.name: c for c in (BULWARK, BERSERKER, SABOTEUR)
 }
 
+# THE FIRST OF THE THREE VOID LINES, decided by the coordinating session on
+# 2026-12-21 under the owner's delegation of unstated numbers, and not played.
+# `tools/reapply_void_skills_workbook.py` writes the same numbers into the
+# workbook, which is authoritative; `docs/DECISIONS.md` has the reasons. The
+# Avatar of Madness and The Maw get theirs with their trees.
+#
+# "Manipulates gravity for area control." It stands beside the enemies it pulls
+# together and has no minions in front of it, so more health than the default and
+# some armor. The armor and the crowd control resistance are also what two nodes
+# of its tree increase. No damage reduction: five nodes of its tree add it flat.
+SINGULARITY = ClassDefinition(
+    name="Singularity",
+    overrides={
+        "max_health": Scaling(base=110.0, per_level=16.0),      # L100: 1,694
+        # The Saboteur's: between a fighter and a summoner.
+        "max_mana": Scaling(base=60.0, per_level=7.0),          # L100: 753
+        "armor": Scaling(base=20.0, per_level=2.5),             # L100: 267.5
+        "crowd_control_resistance": Scaling(base=5.0, per_level=0.1),  # L100: 14.9
+        # Area is what the class is about.
+        "area_of_effect": Scaling(base=110.0),
+        # Enemies come to it, so it walks less.
+        "movement_speed": Scaling(base=3.8),
+    },
+)
+
+VOID_CLASSES: dict[str, ClassDefinition] = {
+    c.name: c for c in (SINGULARITY,)
+}
+
 #: Every class that has a stat line, which is every class `Class Stats` in the
 #: design workbook names besides `Default`.
-CLASSES: dict[str, ClassDefinition] = {**DEMONIC_CLASSES, **DEATH_CLASSES, **WAR_CLASSES}
+CLASSES: dict[str, ClassDefinition] = {**DEMONIC_CLASSES, **DEATH_CLASSES, **WAR_CLASSES, **VOID_CLASSES}
 
 
 if __name__ == "__main__":
