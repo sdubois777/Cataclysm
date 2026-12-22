@@ -118,6 +118,9 @@ public:
 	 * respec's days (`UCataclysmEmpireMapLayout::TimersRunningOutText`), and the second what those days did when they did
 	 * anything (`UCataclysmGameInstance::CapitalDaysAccount`), as the forge's crafts do.
 	 *
+	 * A SECOND PRESS ON ANOTHER DAY OF THE RUN ASKS AGAIN, and opening the screen again cancels the first press, as on the
+	 * two screens of `FCataclysmRespecButton`. 2026-12-21.
+	 *
 	 * @return true only on the press that respecced
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|EmpireTree")
@@ -398,6 +401,9 @@ private:
 	FString LastRefusal;
 	FName LastTouched;
 	bool bAwaitingTheSecondRespecPress = false;
+
+	/** The run's day when the first press of Respec asked. */
+	int32 RespecAskedOnDay = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UDataTable> Nodes;

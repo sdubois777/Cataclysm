@@ -87,17 +87,18 @@ bool FCataclysmBuildRespec::Respec(ACataclysmPlayerState* State, ECataclysmBuild
 
 bool FCataclysmRespecButton::Press(ACataclysmPlayerState* State, FString& OutSaid)
 {
-	if (!bAwaitingTheSecondPress)
+	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(State, /*bStartIfNone*/ false);
+	const int32 Today = Run != nullptr ? Run->Day() : INDEX_NONE;
+	if (!bAwaitingTheSecondPress || Today != AskedOnDay)
 	{
 		// A RESPEC THE RULES REFUSE SAYS SO NOW and asks for no second press.
+		AskedOnDay = Today;
 		OutSaid = FCataclysmBuildRespec::RefusalFor(State, What);
 		bAwaitingTheSecondPress = OutSaid.IsEmpty();
 		if (bAwaitingTheSecondPress)
 		{
-			OutSaid = UCataclysmEmpireMapLayout::TimersRunningOutText(
-						  UCataclysmGameInstance::EmpireRunFor(State, /*bStartIfNone*/ false),
-						  FCataclysmBuildRespec::DaysFor(State))
-						  .TrimStart();
+			OutSaid =
+				UCataclysmEmpireMapLayout::TimersRunningOutText(Run, FCataclysmBuildRespec::DaysFor(State)).TrimStart();
 		}
 		return false;
 	}
