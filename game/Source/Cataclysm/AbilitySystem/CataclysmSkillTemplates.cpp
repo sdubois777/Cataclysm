@@ -1049,35 +1049,35 @@ bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow()
 	// "THE NEAREST OTHER ENEMY WITHIN 6 METERS": living, measured from the user's place along the floor, and none the
 	// swing sent a blow at (a judgement of the proposal).
 	const FVector Here = Self->GetActorLocation();
-	AActor* Next = nullptr;
-	double NearestCm = TNumericLimits<double>::Max();
+	TArray<AActor*> Others;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Here, ReachCm))
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || StruckThisSwing.Contains(Enemy))
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !StruckThisSwing.Contains(Enemy)
+			&& FVector::Dist2D(Here, Enemy->GetActorLocation()) <= ReachCm)
 		{
-			continue;
-		}
-		const double Cm = FVector::Dist2D(Here, Enemy->GetActorLocation());
-		if (Cm <= ReachCm && Cm < NearestCm)
-		{
-			Next = Enemy;
-			NearestCm = Cm;
+			Others.Add(Enemy);
 		}
 	}
-	if (!Next)
+	Others.StableSort([&Here](const AActor& A, const AActor& B)
 	{
-		return false;
-	}
+		return FVector::Dist2D(Here, A.GetActorLocation()) < FVector::Dist2D(Here, B.GetActorLocation());
+	});
 
-	// BEHIND IT, AS VEILSTEP'S CHAIN PUTS ITS USER (`UCataclysmMovementSkill::ChainOnce`), AND NOTED ONCE AS AN INSTANT
-	// MOVE, so the movement sampler does not count it as ground walked.
-	const FVector SelfWas = Self->GetActorLocation();
-	UCataclysmMovement::PlaceBehind(Self, Next);
-	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
-	MovedBehindLastSwing = Next;
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
-		   *Next->GetName());
-	return true;
+	// BEHIND THE NEAREST ONE THE USER MAY GO TO. The player pressed an attack and not a move, so a place in a chasm or out
+	// of a 1 On 1 arena is passed over for the next nearest, and with none the user stays (ruled by the coordinating
+	// session on 2026-12-21). The move is noted there, once, as an instant one, so the movement sampler does not count it
+	// as ground walked.
+	for (AActor* Next : Others)
+	{
+		if (UCataclysmMovement::PlaceBehindAutomatically(Self, Next))
+		{
+			MovedBehindLastSwing = Next;
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
+				   *Next->GetName());
+			return true;
+		}
+	}
+	return false;
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeFinalHitReachesStruckMetresStat =
@@ -9639,7 +9639,7 @@ void UCataclysmMovementSkill::PassThroughEnemies(bool bThrough)
 
 void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 {
-	// THE ONE STEP OUT, shared with Thousand Cuts' move (`UCataclysmMovement::StepOutOfEnemies`).
+	// THE ONE STEP OUT, shared with the library's own moves (`UCataclysmMovement::StepOutOfEnemies`).
 	AActor* Mover = Avatar();
 	if (Mover && UCataclysmMovement::StepOutOfEnemies(Mover, LineStart))
 	{
@@ -10828,8 +10828,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (SteppedBehind)
 	{
-		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, as Thousand Cuts puts the wearer beside one, since a
-		// sweep would stop against the creature it is going round.
+		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, since a sweep would stop against the creature it is
+		// going round.
 		UCataclysmMovement::PlaceBehind(Self, SteppedBehind);
 	}
 	else

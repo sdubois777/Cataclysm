@@ -7713,25 +7713,27 @@ float UCataclysmAbilitySystemComponent::LethalDoseLentBy(const UCataclysmAbility
 		: 0.0f;
 }
 
-AActor* UCataclysmAbilitySystemComponent::MarkedOrStrongestNear(float RadiusCm) const
+AActor* UCataclysmAbilitySystemComponent::MoveBesideTheStrongestNear(AActor* Self, const AActor* Slain,
+																	 bool bOwnMarkFirst)
 {
-	const AActor* Self = GetAvatarActor();
-	if (!Self)
+	TArray<AActor*> Choices =
+		UCataclysmDebuffs::EnemiesNearStrongestFirst(Self, Self, StrongestNearReachCm, {Slain});
+	if (bOwnMarkFirst)
 	{
-		return nullptr;
-	}
-	// THE WEARER'S OWN MARK FIRST, as Blade Echo's and Thousand Cuts' sentences say "(the enemy Deathmark marked, if
-	// you have Deathmark)", while it lives and is that near.
-	for (const TWeakObjectPtr<AActor>& Mark : ShadowMarks)
-	{
-		AActor* Marked = Mark.Get();
-		if (Marked && !UCataclysmSkillEffects::IsDead(Marked)
-			&& FVector::Dist(Self->GetActorLocation(), Marked->GetActorLocation()) <= RadiusCm)
+		// AND AMONG THE MARKED, AND AMONG THE REST, STILL THE STRONGEST FIRST.
+		Choices.StableSort([this](const AActor& A, const AActor& B)
 		{
-			return Marked;
+			return HoldsShadowMarkOn(&A) && !HoldsShadowMarkOn(&B);
+		});
+	}
+	for (AActor* Choice : Choices)
+	{
+		if (UCataclysmMovement::PlaceBesideInSight(Self, Choice))
+		{
+			return Choice;
 		}
 	}
-	return UCataclysmDebuffs::StrongestEnemyNear(Self, Self, RadiusCm);
+	return nullptr;
 }
 const TCHAR* UCataclysmAbilitySystemComponent::ExecuteTargetAction = TEXT("execute_target");
 const TCHAR* UCataclysmAbilitySystemComponent::TemporaryAbsorbAction = TEXT("temporary_absorb");
@@ -11162,15 +11164,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as the strike below is, so its own
 		// kill acts on none of the wearer's rows and cannot chain. SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20)
 		// neither prefers the wearer's own mark; only the Lunge enchantment's `dash_to_strongest_and_strike` still
-		// does, as its sentence says.
+		// does, as its sentence says. AND SINCE 2026-12-21 THE TWO THAT MOVE THE WEARER GO ONLY WHERE A MOVE THE PLAYER
+		// DID NOT CHOOSE MAY GO (`MoveBesideTheStrongestNear`), the checks Cut and Run makes below.
 		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear
 			|| Action.bDashToStrongestStrikeIfMarked)
 		{
 			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
 			const bool bMayAct = bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self);
-			AActor* Struck = !bMayAct ? nullptr
-				: Action.bDashToStrongestAndStrike ? MarkedOrStrongestNear(StrongestNearReachCm)
-				: UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm);
+			AActor* Struck =
+				bMayAct ? UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm) : nullptr;
 			// OR THE NEAREST LIVING ENEMY THAT NEAR, for `strike_nearest_near` (the War trees' engine slice E2,
 			// 2026-11-27). The sphere search answers nearest first; the event's own character, dead on a kill, is passed
 			// over.
@@ -11196,11 +11198,17 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				&& ChancePercentComesUp(Action.ChancePercent, HitOfTheWearer))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
-				NoteTriggerFired(Action);
+				// THE MOVE FIRST, AND THE STRIKE IS FOR THE ONE IT WENT TO. With no enemy it may go to, the wearer stays where
+				// it is and strikes nobody, and no wait begins.
 				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
-					UCataclysmMovement::PlaceBeside(Self, Struck);
+					Struck = MoveBesideTheStrongestNear(Self, EventTarget, Action.bDashToStrongestAndStrike);
+					if (!Struck)
+					{
+						continue;
+					}
 				}
+				NoteTriggerFired(Action);
 				// THOUSAND CUTS STRIKES ONLY AN ENEMY THE WEARER HAS MARKED, and has moved the wearer either way (J10
 				// (a)).
 				if (Action.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn(Struck))
@@ -12386,6 +12394,16 @@ static TAutoConsoleVariable<float> CVarTeleportRandomlyShare(
 	TEXT("With Cataclysm.TeleportRandomlyDegrees pinned, the share of the row's metres the wearer is moved, 0 to 1."),
 	ECVF_Default);
 
+/**
+ * With the direction pinned, how far round each draw of `TeleportTheWearerRandomly` after the first is turned from the
+ * one before, in degrees. Nought, the default, draws the pinned point every time, so a pinned point that fails leaves the
+ * character where it stands. A test of a point being drawn again sets it.
+ */
+static TAutoConsoleVariable<float> CVarTeleportRandomlyTurnDegrees(
+	TEXT("Cataclysm.TeleportRandomlyTurnDegrees"), 0.0f,
+	TEXT("With Cataclysm.TeleportRandomlyDegrees pinned, the degrees each later draw is turned from the one before."),
+	ECVF_Default);
+
 bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 {
 	AActor* Self = GetAvatarActor();
@@ -12410,87 +12428,88 @@ bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 
 	const FVector From = Self->GetActorLocation();
 	const float ReachCm = Metres * 100.0f;
-	FVector To = From;
-	bool bDrawn = false;
-
 	const float PinnedDegrees = CVarTeleportRandomlyDegrees.GetValueOnAnyThread();
-	if (PinnedDegrees >= 0.0f)
+	UNavigationSystemV1* Navigation =
+		PinnedDegrees >= 0.0f ? nullptr : FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+
+	// ONE POINT AT A TIME, AND THE FIRST THAT PASSES EVERY CHECK IS TAKEN. One that fails is thrown away and another is
+	// drawn, a fixed small number of times, and then the character stays. Ruled by the coordinating session on
+	// 2026-12-21; until then only a point past the metres was drawn again.
+	for (int32 Draw = 0; Draw < TeleportRandomlyDraws; ++Draw)
 	{
-		// PINNED FOR A TEST, AND TAKEN AS REACHABLE. Along the ground, at the character's own height.
-		const float Share = FMath::Clamp(CVarTeleportRandomlyShare.GetValueOnAnyThread(), 0.0f, 1.0f);
-		const float Radians = FMath::DegreesToRadians(PinnedDegrees);
-		To = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * (ReachCm * Share);
-		bDrawn = true;
-	}
-	else if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
-	{
-		// THE NAVIGATION SYSTEM'S ANSWER, as `ACataclysmEnemyController` asks it for a place to roam to: a point on
-		// the navigation mesh that a path exists to from here. NOT A const UWorld*, for the reason given there.
-		for (int32 Draw = 0; Draw < TeleportRandomlyDraws && !bDrawn; ++Draw)
+		FVector Fitted = From;
+		if (PinnedDegrees >= 0.0f)
 		{
+			// PINNED FOR A TEST, AND TAKEN AS REACHABLE. Along the ground, at the character's own height.
+			const float Share = FMath::Clamp(CVarTeleportRandomlyShare.GetValueOnAnyThread(), 0.0f, 1.0f);
+			const float Radians = FMath::DegreesToRadians(
+				PinnedDegrees + CVarTeleportRandomlyTurnDegrees.GetValueOnAnyThread() * static_cast<float>(Draw));
+			Fitted = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * (ReachCm * Share);
+		}
+		else
+		{
+			// THE NAVIGATION SYSTEM'S ANSWER, as `ACataclysmEnemyController` asks it for a place to roam to: a point on
+			// the navigation mesh that a path exists to from here. NOT A const UWorld* above, for the reason given there.
+			//
+			// WITH NO NAVIGATION SYSTEM, OR NO POINT IN REACH, THE CHARACTER STAYS PUT. No fallback to an unchecked point:
+			// a point nothing has said is reachable may be behind a wall or off the floor.
 			FNavLocation Reachable;
-			if (!Navigation->GetRandomReachablePointInRadius(From, ReachCm, Reachable))
+			if (!Navigation || !Navigation->GetRandomReachablePointInRadius(From, ReachCm, Reachable))
 			{
-				break;
+				return false;
 			}
 
 			// THE POINT IS ON THE GROUND AND THE CHARACTER'S PLACE IS ITS MIDDLE, so it stands half its own height
 			// above the point. AND NO FURTHER THAN THE ROW'S METRES ALONG THE GROUND: see `TeleportRandomlyDraws`.
-			const FVector Standing =
-				Reachable.Location + FVector(0.0f, 0.0f, Self->GetSimpleCollisionHalfHeight());
-			if (FVector::Dist2D(From, Standing) <= ReachCm)
+			Fitted = Reachable.Location + FVector(0.0f, 0.0f, Self->GetSimpleCollisionHalfHeight());
+			if (FVector::Dist2D(From, Fitted) > ReachCm)
 			{
-				To = Standing;
-				bDrawn = true;
+				continue;
 			}
 		}
+
+		// AND WHERE THE CHARACTER FITS. `FindTeleportSpot` moves the point out of anything that blocks the character's
+		// collision, by the little a point on the navigation mesh can sit inside the floor, and refuses a point it
+		// cannot make fit. A point it had to move past the row's metres is refused here.
+		//
+		// PAST THE METRES BY MORE THAN A HUNDREDTH OF A CENTIMETRE, AND NOT BY LESS. Corrected 2026-10-13. The pinned
+		// point is built from a cosine and a sine held as floats, and the two do not make a vector of length exactly
+		// one: at 90 degrees the cosine is -0.0000000437 and not nought, so a point pinned at the whole of 4 metres
+		// measures 400.0000000000004 centimetres from the character, and at 180 degrees a row of 2 metres measures
+		// 200.0000000000008. Compared with no allowance, both were past the metres and the character stayed put, which
+		// the first compiled run of the tests showed. Over every whole degree the excess is at most 0.00007 centimetres
+		// for the 20 metres the generator allows a row. The allowance is 0.01 centimetres, a tenth of a millimetre.
+		// IT APPLIES TO A POINT THE NAVIGATION SYSTEM GAVE AS WELL, after the fit: such a point may now stand up to a
+		// tenth of a millimetre past the row's metres.
+		//
+		// A POINT WITHIN ONE CENTIMETRE OF WHERE IT STANDS IS NO MOVE.
+		//
+		// AND THE PLAYER DID NOT CHOOSE THIS MOVE, so it never ends in a chasm and never takes them out of a 1 On 1 arena
+		// they are inside.
+		const double ReachAllowanceCm = 0.01;
+		if (!World->FindTeleportSpot(Self, Fitted, Self->GetActorRotation())
+			|| FVector::Dist2D(From, Fitted) > ReachCm + ReachAllowanceCm
+			|| FVector::DistSquared(From, Fitted) <= 1.0f
+			|| !UCataclysmMovement::AutomaticMoveMayEndAt(Self, Fitted))
+		{
+			continue;
+		}
+
+		// UNSWEPT AND UNCHECKED, as the dungeon's own relocations are: the fit was asked above, and a swept move would
+		// stop at whatever stands between the two points, which a teleport does not cross.
+		if (!Self->TeleportTo(Fitted, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true))
+		{
+			return false;
+		}
+
+		// AND IT IS NOT MOVEMENT, and the standing-still clock starts again, as for every instant relocation since
+		// issue #2388 (ruled 2026-10-24; until then this move left that clock alone). See `NoteRelocatedInstantly`.
+		NoteRelocatedInstantly(Self->GetActorLocation() - From);
+		return true;
 	}
 
-	// WITH NO NAVIGATION SYSTEM, OR NO POINT IN REACH, THE CHARACTER STAYS PUT. No fallback to an unchecked point: a
-	// point nothing has said is reachable may be behind a wall or off the floor.
-	if (!bDrawn)
-	{
-		return false;
-	}
-
-	// AND WHERE THE CHARACTER FITS. `FindTeleportSpot` moves the point out of anything that blocks the character's
-	// collision, by the little a point on the navigation mesh can sit inside the floor, and refuses a point it
-	// cannot make fit. A point it had to move past the row's metres is refused here.
-	//
-	// PAST THE METRES BY MORE THAN A HUNDREDTH OF A CENTIMETRE, AND NOT BY LESS. Corrected 2026-10-13. The pinned
-	// point is built from a cosine and a sine held as floats, and the two do not make a vector of length exactly
-	// one: at 90 degrees the cosine is -0.0000000437 and not nought, so a point pinned at the whole of 4 metres
-	// measures 400.0000000000004 centimetres from the character, and at 180 degrees a row of 2 metres measures
-	// 200.0000000000008. Compared with no allowance, both were past the metres and the character stayed put, which
-	// the first compiled run of the tests showed. Over every whole degree the excess is at most 0.00007 centimetres
-	// for the 20 metres the generator allows a row. The allowance is 0.01 centimetres, a tenth of a millimetre.
-	// IT APPLIES TO A POINT THE NAVIGATION SYSTEM GAVE AS WELL, after the fit: such a point may now stand up to a
-	// tenth of a millimetre past the row's metres.
-	const double ReachAllowanceCm = 0.01;
-	FVector Fitted = To;
-	if (!World->FindTeleportSpot(Self, Fitted, Self->GetActorRotation())
-		|| FVector::Dist2D(From, Fitted) > ReachCm + ReachAllowanceCm)
-	{
-		return false;
-	}
-
-	// A POINT WITHIN ONE CENTIMETRE OF WHERE IT STANDS IS NO MOVE, and starts no cooldown.
-	if (FVector::DistSquared(From, Fitted) <= 1.0f)
-	{
-		return false;
-	}
-
-	// UNSWEPT AND UNCHECKED, as the dungeon's own relocations are: the fit was asked above, and a swept move would
-	// stop at whatever stands between the two points, which a teleport does not cross.
-	if (!Self->TeleportTo(Fitted, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true))
-	{
-		return false;
-	}
-
-	// AND IT IS NOT MOVEMENT, and the standing-still clock starts again, as for every instant relocation since
-	// issue #2388 (ruled 2026-10-24; until then this move left that clock alone). See `NoteRelocatedInstantly`.
-	NoteRelocatedInstantly(Self->GetActorLocation() - From);
-	return true;
+	// NO DRAW PASSED, SO THE CHARACTER STAYS PUT.
+	return false;
 }
 
 bool UCataclysmAbilitySystemComponent::PoolActionAllowed(

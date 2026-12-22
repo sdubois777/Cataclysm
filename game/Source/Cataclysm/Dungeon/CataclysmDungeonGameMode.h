@@ -4041,9 +4041,10 @@ public:
 	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
 	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
 	 * the character's collision, and refused if that pushed it past the metres by more than
-	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
-	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
-	 * same.
+	 * `PhylacteryMoveExactToleranceCm`, or if the player would fall into a chasm there or leave a 1 On 1 arena it is
+	 * inside (`UCataclysmMovement::AutomaticMoveMayEndAt`, ruled 2026-12-21). `Cataclysm.PhylacteryDegrees` pins the first
+	 * direction for tests. With no navigation data, as in a test world, the exact points are tried in order unchecked by
+	 * navigation, and by every other check all the same.
 	 * Answers whether the player moved.
 	 */
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;

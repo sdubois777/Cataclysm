@@ -18281,12 +18281,16 @@ bool ACataclysmDungeonGameMode::MovePhylacteryRevived(ACataclysmPlayerCharacter*
 	}
 
 	// FITTED TO THE CHARACTER'S COLLISION, and refused if fitting pushed it past the metres by more than the tolerance.
-	// Unswept and unchecked, as a teleport is, and the standing-still clock starts again, as for every instant move.
+	// AND REFUSED IN A CHASM OR OUTSIDE A 1 ON 1 ARENA THE PLAYER IS INSIDE, as every move the player did not choose is
+	// (ruled by the coordinating session on 2026-12-21). A refused point is passed over for the next one below; the
+	// revival itself is never refused for it. Unswept and unchecked, as a teleport is, and the standing-still clock starts
+	// again, as for every instant move.
 	const auto MoveTo = [World, Player, &From, &Facing, ReachCm](const FVector& Standing)
 	{
 		FVector Fitted = Standing;
 		if (!World->FindTeleportSpot(Player, Fitted, Facing)
 			|| FVector::Dist2D(From, Fitted) > ReachCm + PhylacteryMoveExactToleranceCm
+			|| !UCataclysmMovement::AutomaticMoveMayEndAt(Player, Fitted)
 			|| !Player->TeleportTo(Fitted, Facing, /*bIsATest=*/false, /*bNoCheck=*/true))
 		{
 			return false;

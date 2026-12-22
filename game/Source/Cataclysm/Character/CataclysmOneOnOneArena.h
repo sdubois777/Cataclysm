@@ -16,9 +16,13 @@ class USceneComponent;
  * A WALL THAT STOPS BODIES AND NOTHING ELSE. Its segments block the pawn channel and ignore every other, so walking and
  * every movement skill that sweeps stop at it, both ways and for every character, while projectiles, spells and the
  * cursor pass through. The owner: "Trapped in the arena unless you have a movement ability that lets you move through
- * walls". A move that places its character without a sweep -- trading places with a minion, the grave swap, a step
- * behind or beside a creature, a row's random teleport -- crosses it, as it crosses any wall. NO LIST OF SKILLS: every
- * move answers by how it already moves.
+ * walls". A move that places its character without a sweep -- trading places with a minion, the grave swap, Shadow Step
+ * behind a creature -- crosses it, as it crosses any wall. NO LIST OF SKILLS: every move answers by how it already moves.
+ *
+ * BUT A MOVE THE PLAYER DID NOT CHOOSE NEVER TAKES THEM OUT, ruled by the coordinating session on 2026-12-21: one that
+ * places its character without a sweep asks `WouldBeLeft` first (`UCataclysmMovement::AutomaticMoveMayEndAt`, which names
+ * them). Until then a kill's or a stab's step beside or behind a creature, a row's random teleport and Phylactery's
+ * revival crossed it.
  *
  * NO MOVE-IGNORE BIT ON ITS SEGMENTS. A charge that passes through enemies sets the hostile-body bit in its capsule's
  * move-ignore mask (`ACataclysmCharacterBase::SetMovesThroughHostiles`), which only a body carrying that bit answers;

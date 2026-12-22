@@ -1,8 +1,9 @@
 """Every instant relocation in the game announces itself to the movement sampler (#2388).
 
 Nothing in the game called `NoteRelocatedInstantly` until issue #2388, so every
-teleport was counted as ground walked. Nineteen calls in seventeen functions now make
-it, through `UCataclysmMovement::NoteRelocatedInstantly`. Eight of them have no
+teleport was counted as ground walked. Twenty calls in seventeen functions now make
+it, through `UCataclysmMovement::NoteRelocatedInstantly`, and three moves of the
+library make it themselves. Eight of the first nineteen had no
 Unreal test of their own, by the coordinating session's ruling of 2026-10-24:
 the shared helper is the tested part. This file is what notices one of them
 stopping, and it is text and not a run, so it says only that the call is in the
@@ -47,9 +48,6 @@ SITES = (
     # AND QUARRY BRINGING THE CASTER'S CREATURES TO ITS MARK (DEM-STF-P-1, 2026-12-18). Its Unreal test checks where
     # they end (Cataclysm.DemonicDeliveryB3.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "int32 UCataclysmDebuffSkill::BringCommandedTo(", 1),
-    # AND EMBERPIERCE'S STAB FROM BEHIND PUTTING ITS USER BEHIND THE NEXT ENEMY (DEM-DAG-H-2, 2026-12-19). Its Unreal
-    # test checks where the user ends (Cataclysm.DemonicDeliveryB4.).
-    ("AbilitySystem/CataclysmSkillTemplates.cpp", "bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
     # MOVED FROM BringFollowersTo, WHICH NOW CALLS IT, by issue #3024 (2026-12-03): the placement is its own function so
     # a test on a floor with a navigation mesh can call it.
@@ -66,6 +64,11 @@ SITES = (
     ("Character/CataclysmDiverCharacter.cpp", "void ACataclysmDiverCharacter::LandTheDive(", 1),
     ("Character/CataclysmCenturionCharacter.cpp", "void ACataclysmCenturionCharacter::ReturnToTheSword(", 1),
 )
+
+#: The library's own moves that announce themselves, so that no caller does. Cut and Run, Thousand Cuts and the Lunge
+#: enchantment go by the second, and Emberpierce's step behind the next enemy (DEM-DAG-H-2) by the third, 2026-12-21.
+LIBRARY_SITES = ("void UCataclysmMovement::PlaceBeside(", "bool UCataclysmMovement::PlaceBesideInSight(",
+                 "bool UCataclysmMovement::PlaceBehindAutomatically(")
 
 #: The random teleport when hit calls the component's own function, not the library's.
 COMPONENT_SITE = ("AbilitySystem/CataclysmAbilitySystemComponent.cpp",
@@ -129,6 +132,13 @@ def test_each_instant_relocation_announces_itself(relative, signature, expected)
         "the movement sampler so, or the sampler counts it as ground walked. Issue #2388")
 
 
+@pytest.mark.parametrize("signature", LIBRARY_SITES)
+def test_each_move_of_the_library_that_no_caller_announces_does_so_itself(signature):
+    path = SOURCE / "AbilitySystem" / "CataclysmMovement.cpp"
+    assert calls_in(path, signature, "NoteRelocatedInstantly(Mover, From);") == 1, (
+        f"{signature} no longer tells the movement sampler, and its callers rely on it to. Issue #2388")
+
+
 def test_the_random_teleport_announces_itself_through_the_component():
     relative, signature, call = COMPONENT_SITE
     assert calls_in(SOURCE / relative, signature, call) == 1, (
@@ -136,10 +146,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-one, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 21
+    assert listed == 20
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":

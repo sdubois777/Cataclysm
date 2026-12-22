@@ -474,10 +474,13 @@ public:
 	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
 	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
 	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
-	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
-	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
-	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
-	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it, noted once as an instant relocation
+	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm and
+	 * never takes them out of a 1 On 1 arena they are inside (`UCataclysmMovement::PlaceBehindAutomatically`, ruled by the
+	 * coordinating session on 2026-12-21): an enemy whose place fails is passed over for the next nearest. A stab from
+	 * the front, an evaded stab, or no such enemy moves nobody, and the stab is what it is without the row. A step behind
+	 * the next enemy is this game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No
+	 * gameplay attribute.
 	 */
 	static const TCHAR* RearHitMovesBehindNextMetresStat;
 
@@ -489,8 +492,8 @@ public:
 
 	/**
 	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
-	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
-	 * Answers whether it moved the user.
+	 * put the user behind the nearest other living enemy within the row's reach that such a move may go to, and note it
+	 * as an instant relocation. Answers whether it moved the user.
 	 */
 	bool MoveBehindTheNextAfterARearBlow();
 

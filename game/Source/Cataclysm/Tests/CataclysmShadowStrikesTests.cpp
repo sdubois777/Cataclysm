@@ -17,9 +17,11 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmItem.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -29,9 +31,11 @@
  * The Shadow's kill strikes, Lethal Dose, and the Necromancer's Interpose and Guard the Master (the Death trees' slice
  * C6e, 2026-11-25, as ruled): Blade Echo and Thousand Cuts strike the strongest enemy within 10 metres, and Thousand
  * Cuts moves beside it first (Q6); since the Shadow tree's slice S5 (2026-12-20) neither prefers the wearer's mark,
- * Blade Echo is certain to Bleed a marked enemy and Thousand Cuts strikes only a marked one; a critical strike's Poison
- * or Bleed takes half the critical strike multiplier's increases (Q8); a hit is taken by the nearest minion within 3
- * metres on a roll (Q9); minions turn on the last enemy that hit their commander and deal more to it.
+ * Blade Echo is certain to Bleed a marked enemy and Thousand Cuts strikes only a marked one; and since 2026-12-21
+ * Thousand Cuts and the Lunge enchantment pass over an enemy that a move the player did not choose may not go to. A
+ * critical strike's Poison or Bleed takes half the critical strike multiplier's increases (Q8); a hit is taken by the
+ * nearest minion within 3 metres on a roll (Q9); minions turn on the last enemy that hit their commander and deal more to
+ * it.
  */
 
 namespace CataclysmShadowStrikesTest
@@ -100,6 +104,16 @@ namespace CataclysmShadowStrikesTest
 		return Action;
 	}
 
+	/** The Lunge enchantment's kill action: the same move, its wearer's own mark first, and a strike marked or not. */
+	FCataclysmPoolAction LungeStrike()
+	{
+		FCataclysmPoolAction Action = KillStrike(/*bDash=*/true);
+		Action.Pool = FName(UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction);
+		Action.bDashToStrongestStrikeIfMarked = false;
+		Action.bDashToStrongestAndStrike = true;
+		return Action;
+	}
+
 	/** One line per stat, each holding its rows. */
 	void Lines(UCataclysmAbilitySystemComponent* System,
 			   const TArray<TPair<const TCHAR*, FCataclysmStatModifier>>& Rows, float Base = 0.0f)
@@ -122,6 +136,110 @@ namespace CataclysmShadowStrikesTest
 		Made.Source = ECataclysmModifierSource::PassiveKeystone;
 		Made.Value = Value;
 		Made.Condition = Condition;
+		return Made;
+	}
+
+	/** What keeps the wearer from the creature its action would choose. */
+	enum class EKeptFrom : uint8 { Nothing, Arena, Wall };
+
+	/** What one kill did: how far the wearer went, which creature it stands beside, and what each lost. */
+	struct FKillMove
+	{
+		bool bUsable = false;
+		float WearerMovedCm = -1.0f;
+		bool bBesideChosen = false;
+		bool bBesideOther = false;
+		float ChosenLost = -1.0f;
+		float OtherLost = -1.0f;
+		/** Whether the action's wait of 5 seconds has begun. */
+		bool bWaiting = false;
+	};
+
+	/**
+	 * One kill, in a world of its own, by a wearer at the origin carrying `Action` with a wait of 5 seconds and `Marks`
+	 * Shadow marks. The creature the action would choose, of `ChosenHealth`, is marked first and stands 8 metres along X;
+	 * with `bOther` another of 5000 stands 6 metres along Y and takes the second mark if there is one. AN ARENA is 8 metres
+	 * round a point 2 metres against X: the wearer and the other are inside, and the chosen, 10 metres from that point, is
+	 * not. Its carrier is 20 metres off, past the action's reach and the marks'. A WALL stands half way to the chosen.
+	 */
+	FKillMove KillAndMove(FAutomationTestBase& Test, FCataclysmPoolAction Action, float ChosenHealth, int32 Marks,
+						  EKeptFrom KeptFrom, bool bOther)
+	{
+		FKillMove Made;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("world"), World))
+		{
+			return Made;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Wearer = WearerAt(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Chosen = CreatureAt(World, FVector(8.0f * M, 0, 0), ChosenHealth);
+		UCataclysmAbilitySystemComponent* System = SystemOf(Wearer);
+		if (!Test.TestNotNull(TEXT("set-up: a wearer and a creature"), Chosen ? System : nullptr))
+		{
+			return Made;
+		}
+		Lines(System, {{UCataclysmAbilitySystemComponent::ShadowMarksStat,
+						Row(ECataclysmStatBucket::Flat, static_cast<float>(Marks))}});
+		System->MaintainShadowMarks();
+		ACataclysmEnemyCharacter* Other = bOther ? CreatureAt(World, FVector(0, 6.0f * M, 0), 5000.0f) : nullptr;
+		System->MaintainShadowMarks();
+		if (!Test.TestTrue(TEXT("set-up: the other creature, and the marks"),
+						   (Other != nullptr) == bOther && System->HoldsShadowMarkOn(Chosen)
+							   && (!Other || System->HoldsShadowMarkOn(Other) == (Marks > 1))))
+		{
+			return Made;
+		}
+
+		if (KeptFrom == EKeptFrom::Arena)
+		{
+			ACataclysmEnemyCharacter* Carrier = CreatureAt(World, FVector(-20.0f * M, 0, 0));
+			if (!Test.TestNotNull(TEXT("set-up: the arena"), !Carrier ? nullptr
+									  : ACataclysmOneOnOneArena::Raise(Carrier, Wearer, FVector(-2.0f * M, 0, 0), 8.0f * M)))
+			{
+				return Made;
+			}
+		}
+		else if (KeptFrom == EKeptFrom::Wall)
+		{
+			const FVector HalfWay(4.0f * M, 0, 0);
+			AActor* Wall = World->SpawnActor<AActor>(HalfWay, FRotator::ZeroRotator);
+			if (!Test.TestNotNull(TEXT("set-up: the wall"), Wall))
+			{
+				return Made;
+			}
+			UBoxComponent* Body = NewObject<UBoxComponent>(Wall);
+			Body->InitBoxExtent(FVector(0.5f * M, 2.0f * M, 3.0f * M));
+			Body->SetCollisionProfileName(FName(TEXT("BlockAll")));
+			Wall->SetRootComponent(Body);
+			Body->RegisterComponent();
+			Wall->SetActorLocation(HalfWay);
+		}
+
+		const auto StandsBeside = [Wearer](const ACataclysmEnemyCharacter* Creature)
+		{
+			const float Apart = FVector::Dist2D(Wearer->GetActorLocation(), Creature->GetActorLocation());
+			const float Touching = Wearer->GetCapsuleComponent()->GetScaledCapsuleRadius()
+				+ Creature->GetCapsuleComponent()->GetScaledCapsuleRadius();
+			return Apart >= Touching - 0.5f && Apart <= Touching + 10.5f;
+		};
+		Action.TriggerCooldownSeconds = 5.0f;
+		System->SetPoolActions({Action});
+		const float ChosenWas = HealthOf(Chosen), OtherWas = Other ? HealthOf(Other) : 0.0f;
+		System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
+		Made.bUsable = true;
+		Made.WearerMovedCm = FVector::Dist2D(Wearer->GetActorLocation(), FVector::ZeroVector);
+		Made.bBesideChosen = StandsBeside(Chosen);
+		Made.bBesideOther = Other && StandsBeside(Other);
+		Made.ChosenLost = ChosenWas - HealthOf(Chosen);
+		Made.OtherLost = Other ? OtherWas - HealthOf(Other) : 0.0f;
+		Made.bWaiting = System->TriggerCoolingDown(Action.TriggerKey);
+		Test.AddInfo(FString::Printf(TEXT("KILL AND MOVE (%s%s): the wearer went %.0f cm; the chosen lost %.1f and the other "
+										  "%.1f"),
+									 KeptFrom == EKeptFrom::Arena ? TEXT("arena")
+										 : KeptFrom == EKeptFrom::Wall ? TEXT("wall") : TEXT("nothing between"),
+									 bOther ? TEXT("") : TEXT(", alone"), Made.WearerMovedCm, Made.ChosenLost,
+									 Made.OtherLost));
 		return Made;
 	}
 
@@ -294,6 +412,74 @@ bool FCataclysmShadowStrikesThousandCutsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesThousandCutsPassesOverTest,
+	"Cataclysm.ShadowStrikes.ThousandCutsPassesOverAnEnemyOutsideTheArenaOrOutOfSight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE PLAYER PRESSED NO MOVE, so Thousand Cuts never takes them out of a 1 On 1 arena they are inside, and takes them
+ * only to an enemy they can see, as Cut and Run does: ruled by the coordinating session on 2026-12-21. Two marked
+ * creatures, of 9000 and 5000. THE CONTROL, first: the stronger is gone to and struck, and the action's wait begins. With
+ * an arena that leaves the stronger outside, it is passed over for the weaker, inside; with no other the wearer does not
+ * move, strikes nobody, and no wait begins. With a wall in front of the stronger, the weaker again.
+ */
+bool FCataclysmShadowStrikesThousandCutsPassesOverTest::RunTest(const FString&)
+{
+	using namespace CataclysmShadowStrikesTest;
+
+	const FCataclysmPoolAction Cuts = KillStrike(/*bDash=*/true);
+	const FKillMove Open = KillAndMove(*this, Cuts, 9000.0f, /*Marks=*/2, EKeptFrom::Nothing, /*bOther=*/true);
+	const FKillMove Passed = KillAndMove(*this, Cuts, 9000.0f, /*Marks=*/2, EKeptFrom::Arena, /*bOther=*/true);
+	const FKillMove Alone = KillAndMove(*this, Cuts, 9000.0f, /*Marks=*/2, EKeptFrom::Arena, /*bOther=*/false);
+	const FKillMove Unseen = KillAndMove(*this, Cuts, 9000.0f, /*Marks=*/2, EKeptFrom::Wall, /*bOther=*/true);
+	if (!Open.bUsable || !Passed.bUsable || !Alone.bUsable || !Unseen.bUsable)
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: with nothing in the way the wearer goes beside the stronger"), Open.bBesideChosen);
+	TestTrue(TEXT("control: and strikes it"), Open.ChosenLost > 0.0f);
+	TestTrue(TEXT("control: and the action's wait begins"), Open.bWaiting);
+	TestTrue(TEXT("**one outside the arena is passed over for the next strongest, inside**"), Passed.bBesideOther);
+	TestTrue(TEXT("**which is the one struck**"), Passed.OtherLost > 0.0f);
+	TestEqual(TEXT("and the one outside is not"), Passed.ChosenLost, 0.0f, 0.001f);
+	TestEqual(TEXT("**with no other the wearer stays where it was**"), Alone.WearerMovedCm, 0.0f, 1.0f);
+	TestEqual(TEXT("and strikes nobody"), Alone.ChosenLost, 0.0f, 0.001f);
+	TestFalse(TEXT("and no wait begins"), Alone.bWaiting);
+	TestTrue(TEXT("**one behind a wall is passed over as well**"), Unseen.bBesideOther);
+	TestTrue(TEXT("and the next is struck"), Unseen.OtherLost > 0.0f);
+	TestEqual(TEXT("and the one behind the wall is not"), Unseen.ChosenLost, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesLungeMarkTest,
+	"Cataclysm.ShadowStrikes.TheLungeEnchantmentTriesItsOwnMarkFirstAndPassesOverItOutsideTheArena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Lunge enchantment's action, "the strongest enemy within 10 meters (the enemy Deathmark marked, if you have
+ * Deathmark)", which makes Thousand Cuts' move. A marked creature of 3000 and an unmarked one of 5000. THE CONTROL,
+ * first: the marked one is gone to and struck though the other is stronger. With an arena that leaves the marked one
+ * outside, it is passed over for the other, inside, which is struck without a mark.
+ */
+bool FCataclysmShadowStrikesLungeMarkTest::RunTest(const FString&)
+{
+	using namespace CataclysmShadowStrikesTest;
+
+	const FKillMove Open = KillAndMove(*this, LungeStrike(), 3000.0f, /*Marks=*/1, EKeptFrom::Nothing, /*bOther=*/true);
+	const FKillMove Passed = KillAndMove(*this, LungeStrike(), 3000.0f, /*Marks=*/1, EKeptFrom::Arena, /*bOther=*/true);
+	if (!Open.bUsable || !Passed.bUsable)
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: the wearer goes beside its own mark before a stronger creature"), Open.bBesideChosen);
+	TestTrue(TEXT("control: and strikes it"), Open.ChosenLost > 0.0f);
+	TestEqual(TEXT("control: and not the stronger"), Open.OtherLost, 0.0f, 0.001f);
+	TestTrue(TEXT("**the marked one outside the arena is passed over for the strongest inside**"), Passed.bBesideOther);
+	TestTrue(TEXT("**which is struck, marked or not**"), Passed.OtherLost > 0.0f);
+	TestEqual(TEXT("and the marked one is not"), Passed.ChosenLost, 0.0f, 0.001f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesLethalDoseTest,
 	"Cataclysm.ShadowStrikes.LethalDoseAddsItsShareToTheDamageOverTimeIncreases",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -405,8 +591,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLungeKillRowTest,
 /**
  * "When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have
  * Deathmark) and strike it for 100% of weapon damage", as its real row's actions, built by the walk equipping a helm
- * carrying it takes (issue #2882, PR 1). The action is Thousand Cuts' (`dash_to_strongest_and_strike`), whose mark and
- * reach the tests above prove; this proves the row carries it, at 100, and only for Lunge. A creature of 1000 health 3
+ * carrying it takes (issue #2882, PR 1). The action is `dash_to_strongest_and_strike`, whose mark
+ * `TheLungeEnchantmentTriesItsOwnMarkFirstAndPassesOverItOutsideTheArena` above proves; this proves its reach, and that
+ * the row carries it, at 100, and only for Lunge. A creature of 1000 health 3
  * metres away, one of 5000 at 8 metres and one of 9000 at 20, past the reach. THE CONTROL, first: a kill by another War
  * sword skill, which shares `Item.Weapon.Sword` and `Element.War` and differs in its slot, moves nobody and strikes
  * nothing. Then a Lunge kill moves the wearer beside the 5000 and strikes it, and neither of the others.

@@ -1513,7 +1513,11 @@ def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body()
                      r"false\)", debuffs)
     assert "static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;" in code_without_comments(
         SOURCE.parent / "CataclysmDebuffs.h")
-    assert re.search(r"if \(Rung > BestRung \|\| \(Rung == BestRung && Health > BestHealth\)\)", debuffs)
+    # THE HIGHER RUNG, THEN THE MORE HEALTH, THEN THE NEARER: a stable sort of a search that answers nearest first, and the
+    # strongest is the first of it. A sort since 2026-12-21, so that a move can pass over the first for the next.
+    assert re.search(r"Found\.StableSort\(\[\]\(const FStrength& A, const FStrength& B\)\s*\{\s*"
+                     r"return A\.Rung != B\.Rung \? A\.Rung > B\.Rung : A\.Health > B\.Health;\s*\}\);", debuffs)
+    assert "return Ordered.IsEmpty() ? nullptr : Ordered[0];" in debuffs
     header = code_without_comments(SOURCE.parent / "CataclysmDebuffs.h")
     assert "static constexpr float BloodDebtReachCm = 1000.0f;" in header
 
@@ -1889,8 +1893,8 @@ def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> No
 
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     """The Death trees' slice C6e (2026-11-25), as ruled (Q6, Q8, Q9). The two
-    kill actions are converted from their rows and strike the mark or the
-    strongest near, Thousand Cuts moving beside it first; a critical strike's
+    kill actions are converted from their rows and strike the strongest near,
+    Thousand Cuts moving beside the strongest it may go to first; a critical strike's
     flag reaches the ailment roll, which lends Lethal Dose's share for that
     application alone; Interpose re-deals the hit to the minion and takes it off
     the defender; and Guard the Master's choice comes after a Quarry order.
@@ -1900,11 +1904,12 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert "Action.bDashToStrongestAndStrike = Effect->Action.Equals(" in item
     engine = code_without_comments(SOURCE)
     # SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): Thousand Cuts' own action moves the wearer too, and only the Lunge
-    # enchantment's dash asks for the mark first.
+    # enchantment's dash asks for the mark first. SINCE 2026-12-21 both go to the strongest enemy a move the player did
+    # not choose may go to, and with none the wearer stays and strikes nobody.
     assert re.search(r"if \(Action\.bDashToStrongestAndStrike \|\| Action\.bDashToStrongestStrikeIfMarked\)\s*\{\s*"
-                     r"UCataclysmMovement::PlaceBeside\(Self, Struck\);\s*\}", engine)
-    assert re.search(r": Action\.bDashToStrongestAndStrike \? MarkedOrStrongestNear\(StrongestNearReachCm\)\s*"
-                     r": UCataclysmDebuffs::StrongestEnemyNear\(Self, Self, StrongestNearReachCm\);", engine)
+                     r"Struck = MoveBesideTheStrongestNear\(Self, EventTarget, Action\.bDashToStrongestAndStrike\);\s*"
+                     r"if \(!Struck\)\s*\{\s*continue;\s*\}\s*\}", engine)
+    assert re.search(r"if \(UCataclysmMovement::PlaceBesideInSight\(Self, Choice\)\)\s*\{\s*return Choice;\s*\}", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)

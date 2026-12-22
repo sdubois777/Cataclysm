@@ -6306,7 +6306,9 @@ struct CATACLYSM_API FCataclysmPoolAction
 
 	/**
 	 * The Lunge enchantment's move beside the strongest enemy within 10 metres, the wearer's own Shadow mark first if
-	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5.
+	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5. An
+	 * enemy the move may not go to is passed over for the next
+	 * (`UCataclysmAbilitySystemComponent::MoveBesideTheStrongestNear`), since 2026-12-21.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestAndStrike = false;
@@ -6315,7 +6317,7 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * Thousand Cuts since the Shadow tree's slice S5 (2026-12-20), "Each kill moves you straight to the strongest enemy
 	 * within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside the strongest
 	 * enemy within 10 metres, and struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10
-	 * (a)).
+	 * (a)). An enemy the move may not go to is passed over, as the Lunge enchantment's is above.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestStrikeIfMarked = false;

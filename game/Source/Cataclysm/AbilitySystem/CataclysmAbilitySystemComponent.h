@@ -2096,7 +2096,8 @@ public:
 	 *
 	 * MORE THAN ONE BECAUSE THE NAVIGATION SYSTEM'S ANSWER IS NOT HELD TO THE RADIUS ASKED. It picks a point in a
 	 * navigation polygon the circle reaches, and that point can lie outside the circle. A point further than the
-	 * row's metres is thrown away and another is asked for.
+	 * row's metres is thrown away and another is asked for. SINCE 2026-12-21 SO IS A POINT THAT FAILS ANY OTHER CHECK:
+	 * one the character does not fit at, one in a chasm, and one outside a 1 On 1 arena the character is inside.
 	 */
 	static constexpr int32 TeleportRandomlyDraws = 8;
 
@@ -2128,25 +2129,28 @@ public:
 	 * the ground than the metres given, and where `UWorld::FindTeleportSpot` says the character's collision fits
 	 * without overlapping anything that blocks it. A point that fails either is not used. So the character is never
 	 * put inside a wall, inside another character or off the navigation mesh. THE METRES ARE HELD TO WITHIN 0.01
-	 * CENTIMETRES, a tenth of a millimetre, after the fit: the function's comment at that comparison says why.
+	 * CENTIMETRES, a tenth of a millimetre, after the fit: the function's comment at that comparison says why. NOR IS IT
+	 * PUT IN A CHASM OR OUTSIDE A 1 ON 1 ARENA IT IS INSIDE (`UCataclysmMovement::AutomaticMoveMayEndAt`), ruled by the
+	 * coordinating session on 2026-12-21, since the player did not choose the move. A point that fails any of these is
+	 * thrown away and another is drawn, `TeleportRandomlyDraws` in all.
 	 *
 	 * IT STAYS PUT, and this returns false, when: the character is dead; the metres are nought or less; a movement
 	 * skill of the character's is running (a lasting charge or a Flicker between arrivals), because that skill
-	 * measures its own walk from where the character was; the world has no navigation system; the navigation system
-	 * finds no reachable point within the metres in `TeleportRandomlyDraws` draws; the point does not fit; or the
-	 * point is within one centimetre of where the character already stands.
+	 * measures its own walk from where the character was; the world has no navigation system, or that system finds no
+	 * reachable point; or no draw passes, a point within one centimetre of where the character already stands failing too.
 	 *
-	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, the character
-	 * is not marked as moving, and the clock `SecondsSinceMoved` reads is not touched. The place the movement
-	 * sampler last saw the character is moved by exactly what the character was moved by, so the sampler's next step
-	 * measures only what the character walked.
+	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, and the character
+	 * is not marked as moving. The place the movement sampler last saw the character is moved by exactly what the
+	 * character was moved by, so the sampler's next step measures only what the character walked. The standing-still
+	 * clock starts again, as for every instant relocation (`NoteRelocatedInstantly`, issue #2388).
 	 *
 	 * NOTHING ELSE IS MOVED OR ENDED. Followers and minions stay where they are. No skill is cancelled.
 	 *
 	 * FOR TESTS, `Cataclysm.TeleportRandomlyDegrees` at nought or above pins the direction, in degrees from the
 	 * world's X axis towards its Y axis, and `Cataclysm.TeleportRandomlyShare` then gives the distance as a share of
 	 * the metres, from 0 to 1. A PINNED POINT IS TAKEN AS REACHABLE and the navigation system is not asked, because
-	 * a world made for an automation test has none. The fit is still asked.
+	 * a world made for an automation test has none. Every other check is still made. Every draw is that same point unless
+	 * `Cataclysm.TeleportRandomlyTurnDegrees` turns each one from the one before.
 	 *
 	 * @param Metres  the furthest the character may be moved, along the ground
 	 * @return whether the character was moved
@@ -2623,7 +2627,10 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
-	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
+	/**
+	 * The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. Where each
+	 * may take the wearer: `MoveBesideTheStrongestNear`.
+	 */
 	static const TCHAR* DashToStrongestAndStrikeAction;
 	/**
 	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
@@ -2652,12 +2659,18 @@ public:
 	static constexpr float BladeEchoBleedChancePercent = 100.0f;
 
 	/**
-	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
-	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
-	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
-	 * longer do.
+	 * The move of Thousand Cuts and of the Lunge enchantment (`dash_to_strongest_and_strike`): `Self`, this character's
+	 * body, is put beside the strongest enemy within `StrongestNearReachCm` that a move it did not choose may go to: one
+	 * it can see, with room beside it, where it would neither fall into a chasm nor leave a 1 On 1 arena it is inside
+	 * (`UCataclysmMovement::PlaceBesideInSight`, Cut and Run's checks). One that fails is passed over for the next
+	 * strongest; `Slain` and the dead are never chosen. Answers that enemy, which is the one the row then strikes, or
+	 * null when none passes, and then nothing has moved. Ruled by the coordinating session on 2026-12-21.
+	 *
+	 * `bOwnMarkFirst` TRIES THE ENEMIES THIS CHARACTER HAS MARKED BEFORE THE REST. Only the Lunge enchantment asks for it:
+	 * its sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts'
+	 * no longer do since the Shadow tree's slice S5 (2026-12-20).
 	 */
-	AActor* MarkedOrStrongestNear(float RadiusCm) const;
+	AActor* MoveBesideTheStrongestNear(AActor* Self, const AActor* Slain, bool bOwnMarkFirst);
 
 	/**
 	 * The action that deals a direct hit to the other character of its event, with the value as a percentage of

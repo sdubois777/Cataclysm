@@ -80,10 +80,25 @@ accepted all three on 2026-12-21.
   Those in the Dark: "The point is that players who just spam their movement button to blaze through the floor are more
   likely to fall in". An enemy is passed over when the place beside it lies in the ring of a chasm a player can fall into,
   and when it stands outside an arena the player is inside. The next nearest is tried, and with none the player stays.
-  One function answers for every move the player did not choose, `UCataclysmMovement::AutomaticMoveMayEndAt`. Shadow Step
-  and the flicker do not ask it and are unchanged. Three older moves the player does not press a button for do not ask it
-  either: the Shadow's Thousand Cuts and an item row's random teleport, which the entry "1 On 1 is ruled" of 2026-12-03
-  lets cross the ring, and Emberpierce's step behind the next enemy after a blow from behind (DEM-DAG-H-2).
+  One function answers for every such move, `UCataclysmMovement::AutomaticMoveMayEndAt`.
+- **THE SAME RULE FOR THE OLDER MOVES OF ITS KIND**, ruled by the coordinating session on 2026-12-21, on the owner's
+  standing wish for rules with no exceptions a player has to find by testing: "A move the player did not press a button
+  for never ends in a chasm and never takes the player out of a 1 On 1 arena they are inside." **The owner did not rule
+  it and is to be told.** It is about what the player's own skills, nodes and items do; an enemy's or the floor's push or
+  pull is as it was. **It changes the entry "1 On 1 is ruled" of 2026-12-03**, whose list of moves that cross the ring
+  has "stepping beside a struck creature, and a row's random teleport": both now stay inside. Trading places, the grave
+  swap, Shadow Step, a flicker and a blink are buttons and are unchanged.
+
+  | Move | When a place fails |
+  |---|---|
+  | Thousand Cuts (Shadow, The Final Cut, option 1), and the enchantment "When your Lunge kills, you move beside the strongest enemy within 10 meters" | the enemy is passed over for the next strongest, the marked one first for Lunge; with none the player stays and strikes nobody. Both take the sight and the room check too, as Cut and Run does |
+  | Emberpierce from behind (DEM-DAG-H-2) | the enemy is passed over for the next nearest other one within 6 metres; with none the player stays. The stab is unchanged |
+  | "Teleport to a random location within 4 meters when hit" | another point is drawn, 8 draws in all; with none the player stays, and the row's wait does not begin, as before |
+  | Phylactery | the next of its eight directions is tried, then its nearest reachable points; with none the player is revived where they fell. The revival is never refused |
+
+  **Two more moves of this kind can still end in a chasm:** Soul Lash's "drags you to the farthest enemy it struck" and
+  Pyroclasm's "carries you 1.5 meters toward the nearest enemy". Both stop at a wall and at the ring, because they sweep.
+  `MarkedOrStrongestNear`, which only the Lunge enchantment used, is gone: `MoveBesideTheStrongestNear` chooses and moves.
 - **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
 - **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.
 
@@ -22830,7 +22845,9 @@ the nearest player comes within 6 m; its radius is 8 m; it forms once per carrie
 4. **The edge.** Walking stops at it, and so does every movement skill that travels or sweeps: a leap, a charge
    (including one that passes through enemies), a blink and a return to a mark. A move that places the player without
    checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
-   stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
+   stepping beside a struck creature, and a row's random teleport. (**Changed 2026-12-21:** a move the player did not
+   press a button for never takes them out, so the last two no longer cross it. That day's entry on the Berserker tree
+   names every such move.) The edge stops every creature both ways: the
    carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
    and a minion summoned while the player is inside appears beside the player, inside (Summon Imp, which raises its
    imp at the summoner, is tested; a summon that raises at a point it is aimed at was not checked against the ring).
@@ -22926,7 +22943,7 @@ else one is spawned after the ring stands, so a test of the edge is never also a
 | 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | a mark left 12 m east before the arena; the return from 5 m stops within 8 m, past 6.5 m |
 | 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the next step ends it and takes the ring away; the carrier keeps what it ate |
 | 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | put behind a creature 12 m east by `UCataclysmMovement::PlaceBehind`, Shadow Step's arrival, the player is outside and the arena ends |
-| 13 | `ARandomTeleportCanCrossTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends |
+| 13 | `ARandomTeleportCanCrossTheEdge`; since 2026-12-21 `ARandomTeleportNeverCrossesTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends. Since 2026-12-21 the player stays, or goes to the next point drawn that is inside, and the arena stands |
 | 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | the ring taken away at the death, before any step |
 | 15 | `ThePlayersDeathEndsTheArena` | the next step ends it and takes the ring away (addition d) |
 | 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature 12 m east |
