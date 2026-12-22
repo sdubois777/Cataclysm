@@ -909,6 +909,11 @@ ATTACK_REACH: dict[str, float] = {
     # A sword's reach, as the Legionary's. The Void's first creature,
     # 2026-12-21. A judgement.
     "Rift Duelist": 1.2,
+
+    # The Imp's reach, as every figure of a voidling is. The Void's second
+    # creature, 2026-12-21. It clings to the player from 1.5 metres, further
+    # than it bites, so its bite is mostly for the player's minions.
+    "Voidling": 1.32,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1986,6 +1991,22 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # A sword's reach, one target. Its 1.2 second interval allows a 0.7 metre marker, so it is unmarked.
             params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
             note="A cut of one sword, then a low kick, in turn, at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    # THE VOID'S SECOND CREATURE, step 5b of the Void plan, 2026-12-21: "a small voidling" that "runs at you and
+    # attaches, as the Void Parasite floor modifier already does". CLINGING IS NOT AN ABILITY OF THIS LIST: it has no
+    # blow, no cooldown and no marker, and the floor's own rule does it for every voidling, wherever it came from
+    # (`ACataclysmDungeonGameMode::StepVoidParasite`).
+    "Voidling": (
+        Ability(
+            name="Gnaw",
+            shape="Strike",
+            slot="Basic",
+            # The Imp's Rend: the same reach, one target. Its 0.9 second interval allows a 0.2 metre marker, so it is
+            # unmarked, as every bite of a swarm is.
+            params={"Radius": 1.32, "Angle": 90, "MaxTargets": 1},
+            note="A quick swipe at whatever it stands against. A voidling that comes within 1.5 metres of the player "
+                 "clings instead, so this is mostly for the player's minions. Not telegraphed.",
         ),
     ),
 }

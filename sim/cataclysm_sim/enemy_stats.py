@@ -740,6 +740,21 @@ ARCHETYPES: dict[str, Archetype] = {
             move_speed=5.0, evasion=15.0,
             resistance=10.0,
         ),
+        # THE VOID'S SECOND, step 5b of the Void plan the owner approved on 2026-12-21 ("a small voidling"). EVERY
+        # FIGURE IS THE IMP'S, by the ruling of 2026-09-25 that a voidling of the floor modifier Void Parasite has the
+        # Imp's health, brain and attack: it was an Imp then, and one creature now stands for both. What makes it
+        # dangerous is not its bite: within 1.5 metres of the player it clings, and each that clings takes 6% of the
+        # player's damage, resistances and movement speed until the player stands in light. The game holds those
+        # figures (`UCataclysmDungeonModifierEffects::VoidParasitePercentPerStack`), and no model reads them.
+        Archetype(
+            name="Voidling",
+            cataclysm="Void",
+            role="Small and fast. Runs at the player and clings, weakening them until they stand in light",
+            health_share=0.35, damage_share=0.45, armor_share=0.0,
+            attack_interval=0.9, move_speed=6.5, evasion=25.0,
+            resistance=0.0,
+            body_radius=0.30,
+        ),
     )
 }
 
