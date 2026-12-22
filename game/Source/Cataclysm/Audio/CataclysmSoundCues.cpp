@@ -33,7 +33,8 @@ static const FCataclysmSoundCue GCataclysmSoundTable[] = {
 	 TEXT("/Game/Vefects/Zap_VFX/Audio/SFX_Vefects_Zap_Medium_"), TEXT("01"),
 	 1.2f, -8.9f, 0.0f, 0.4f},
 
-	// An enemy begins a quick cast, which draws no marker: a bolt, and the Archer's and the Gunner's shots.
+	// An enemy winds up an attack that marked nothing on the ground as it began: a bolt, the Archer's and the Gunner's
+	// shots.
 	{TEXT("Telegraph_QuickCast"), ECataclysmSoundBus::Telegraph,
 	 TEXT("/Game/Vefects/Zap_VFX/Audio/SFX_Vefects_Zap_Small_"), TEXT("01"),
 	 1.0f, -9.9f, -4.0f, 0.3f},

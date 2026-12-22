@@ -9,13 +9,16 @@
 #include "Blueprint/WidgetTree.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Components/PanelWidget.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextBlock.h"
 #include "Engine/SkeletalMesh.h"
+#include "EngineUtils.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
@@ -64,6 +67,7 @@ namespace CataclysmSoundTest
 			{
 				Asked.Add(Cue.Name);
 				bLastHadAPlace = Where != nullptr;
+				LastPlace = Where ? *Where : FVector::ZeroVector;
 			};
 			Sounds->StartListening();
 		}
@@ -93,6 +97,7 @@ namespace CataclysmSoundTest
 		UCataclysmSounds* Sounds = nullptr;
 		TArray<FString> Asked;
 		bool bLastHadAPlace = false;
+		FVector LastPlace = FVector::ZeroVector;
 		bool bStartedByItself = false;
 	};
 
@@ -491,6 +496,122 @@ bool FCataclysmSoundQuickCastTest::RunTest(const FString&)
 			  static_cast<int32>(ACataclysmCorruptedSentinelCharacter::SiegeBoltAbility));
 	TestEqual(TEXT("one cast sound as it begins"), Room.Times(FCataclysmSoundCues::QuickCast), 1);
 	TestEqual(TEXT("and no marker sound"), Room.Times(FCataclysmSoundCues::GroundMarker), 0);
+	return true;
+}
+
+/** A Diver marks its own landing as its dive begins: one warning sound, the marker's, and no cast sound beside it. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundOwnMarkerTest, "Cataclysm.Sound.AnAttackThatMarksItsOwnGroundWarnsOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundOwnMarkerTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	FListening Room;
+	if (!TestTrue(TEXT("set-up: a player and a listener"), Room.IsUsable()))
+	{
+		return false;
+	}
+	FActorSpawnParameters Anywhere;
+	Anywhere.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmDiverCharacter* Diver = Room.World->SpawnActor<ACataclysmDiverCharacter>(
+		FVector(1500.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Anywhere);
+	// SOMETHING ON THE PLAYER'S SIDE 7 M FROM IT, which is inside the dive's range; the player is outside it.
+	ACataclysmBruteCharacter* Target = Room.AddBrute(FVector(20000.0f, 20000.0f, 0.0f));
+	ACataclysmEnemyController* Brain = Diver ? Cast<ACataclysmEnemyController>(Diver->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a Diver's brain"), Brain) || !TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+	Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Target->SetActorLocation(FVector(2200.0f, 0.0f, Target->GetActorLocation().Z));
+
+	TestEqual(TEXT("set-up: it winds up"), static_cast<int32>(Brain->Think()),
+			  static_cast<int32>(ECataclysmBrainAction::WindingUp));
+	TestEqual(TEXT("set-up: its dive"), Brain->WindingUpAbility, static_cast<int32>(ACataclysmDiverCharacter::DiveAbility));
+	TestEqual(TEXT("set-up: it drew its own circle"), Diver->OwnMarkers.Num(), 1);
+	TestEqual(TEXT("one marker sound"), Room.Times(FCataclysmSoundCues::GroundMarker), 1);
+	TestEqual(TEXT("and no cast sound"), Room.Times(FCataclysmSoundCues::QuickCast), 0);
+	return true;
+}
+
+/** An enemy out of earshot that marks the ground under the player is heard, from its own side and not from far away. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundFarWarningTest, "Cataclysm.Sound.AWarningIsHeardHoweverFarAwayTheEnemyStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundFarWarningTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	FListening Room;
+	ACataclysmBruteCharacter* Near = Room.IsUsable() ? Room.AddBrute(FVector(0.0f, 300.0f, 0.0f)) : nullptr;
+	ACataclysmBruteCharacter* Far =
+		Room.IsUsable() ? Room.AddBrute(FVector(UCataclysmSounds::EarshotCm + 500.0f, 0.0f, 0.0f)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a near Brute"), Near) || !TestNotNull(TEXT("set-up: a far Brute"), Far))
+	{
+		return false;
+	}
+	const FVector Player = Room.Player->GetActorLocation();
+
+	ACataclysmTelegraphMarker::ShowCircle(Far, Player, 200.0f, 1.0f);
+	TestEqual(TEXT("the far one's marker is heard"), Room.Times(FCataclysmSoundCues::GroundMarker), 1);
+	TestEqual(TEXT("from as far as a sound is at full volume"), FVector::Dist(Room.LastPlace, Player),
+			  static_cast<double>(UCataclysmSounds::FullVolumeCm), 1.0);
+	const FVector Heard = (Room.LastPlace - Player).GetSafeNormal();
+	const FVector Stands = (Far->GetActorLocation() - Player).GetSafeNormal();
+	TestTrue(TEXT("and from the side it stands on"), Heard.Equals(Stands, 0.001));
+
+	Room.World->TimeSeconds += 1.0;
+	ACataclysmTelegraphMarker::ShowCircle(Near, Player, 200.0f, 1.0f);
+	TestEqual(TEXT("the near one's is heard"), Room.Times(FCataclysmSoundCues::GroundMarker), 2);
+	TestTrue(TEXT("from where it stands"), Room.LastPlace.Equals(Near->GetActorLocation(), 1.0));
+	return true;
+}
+
+/** The ring round the fallen Psyker and Mirror Split's landing marks warn of no attack: they are drawn, and silent. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundNoAttackTest, "Cataclysm.Sound.AMarkThatWarnsOfNoAttackIsSilent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundNoAttackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	FListening Room;
+	if (!TestTrue(TEXT("set-up: a player and a listener"), Room.IsUsable()))
+	{
+		return false;
+	}
+	FActorSpawnParameters Anywhere;
+	Anywhere.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPsykerCharacter* Boss = Room.World->SpawnActor<ACataclysmPsykerCharacter>(
+		FVector(1000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Anywhere);
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Boss))
+	{
+		return false;
+	}
+	Boss->SetHealth(100000.0f);
+	const auto Marks = [&Room]()
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(Room.World); It; ++It)
+		{
+			++Count;
+		}
+		return Count;
+	};
+
+	const int32 BeforeTheFall = Marks();
+	TestTrue(TEXT("set-up: it rises"), Boss->Ascend());
+	TestTrue(TEXT("set-up: it falls"), Boss->BeginTheFall());
+	TestEqual(TEXT("set-up: the ring is drawn"), Marks() - BeforeTheFall, 1);
+	TestEqual(TEXT("and is silent"), Room.Times(FCataclysmSoundCues::GroundMarker), 0);
+
+	const int32 BeforeTheSplit = Marks();
+	TestTrue(TEXT("set-up: it splits"), Boss->BeginMirrorSplit());
+	TestEqual(TEXT("set-up: a ring and a line for each body"), Marks() - BeforeTheSplit,
+			  2 * ACataclysmPsykerCharacter::MirrorSplitBodyCount);
+	TestEqual(TEXT("and they are silent"), Room.Times(FCataclysmSoundCues::GroundMarker), 0);
+
+	// CONTROL: a circle of the same boss that does warn is heard.
+	ACataclysmTelegraphMarker::ShowCircle(Boss, FVector(500.0f, 0.0f, 0.0f), 200.0f, 1.0f);
+	TestEqual(TEXT("control: its attack's circle is heard"), Room.Times(FCataclysmSoundCues::GroundMarker), 1);
 	return true;
 }
 

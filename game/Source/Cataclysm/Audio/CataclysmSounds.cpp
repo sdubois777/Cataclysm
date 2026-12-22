@@ -315,13 +315,20 @@ void UCataclysmSounds::OnSkillUsed(const FCataclysmSkillUsedNotice& Notice)
 
 void UCataclysmSounds::OnWarning(const FCataclysmWarningNotice& Notice)
 {
-	// AN ENEMY'S ATTACK ONLY, FROM WHERE THE ENEMY STANDS, so that an attack from off the screen is heard from its side.
+	// AN ENEMY'S ATTACK ONLY.
+	const AActor* Body = PlayersBody();
 	if (!Notice.Source || !Notice.Source->IsA<ACataclysmEnemyCharacter>()
-		|| UCataclysmTeams::AttitudeBetween(Notice.Source, PlayersBody()) == ETeamAttitude::Friendly)
+		|| UCataclysmTeams::AttitudeBetween(Notice.Source, Body) == ETeamAttitude::Friendly)
 	{
 		return;
 	}
-	const FVector Where = Notice.Source->GetActorLocation();
+	// FROM THE ENEMY'S SIDE AND NEVER OUT OF EARSHOT: a boss can mark the ground under the player from across its arena.
+	// An enemy further away than `FullVolumeCm` is heard as though it stood that far away, in the same direction.
+	FVector Where = Notice.Source->GetActorLocation();
+	if (Body)
+	{
+		Where = Body->GetActorLocation() + (Where - Body->GetActorLocation()).GetClampedToMaxSize(FullVolumeCm);
+	}
 	const TCHAR* Name = Notice.bOnTheGround ? FCataclysmSoundCues::GroundMarker : FCataclysmSoundCues::QuickCast;
 	if (const FCataclysmSoundCue* Cue = FCataclysmSoundCues::Find(Name))
 	{

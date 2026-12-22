@@ -691,7 +691,7 @@ void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
 }
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
-	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds)
+	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds, const bool bWarnsOfAnAttack)
 {
 	// THE ONE METRE FLOOR, REFUSED HERE RATHER THAN BY EVERY CALLER. See the
 	// header: a marker smaller than the creature standing in it is not a
@@ -716,7 +716,10 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		TEXT("A telegraph circle of %.0f cm was drawn for %s for %.2f s."),
 		RadiusCm, *GetNameSafe(Caster), Seconds);
 
-	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	if (bWarnsOfAnAttack)
+	{
+		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	}
 	return Marker;
 }
 
@@ -809,7 +812,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowGroundHazard(AActor* O
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
-	float HalfWidthCm, float Seconds)
+	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
 {
 	if (HalfWidthCm < SmallestUsefulRadiusCm)
 	{
@@ -850,7 +853,10 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 			 "for %.2f s."),
 		Length, HalfWidthCm * 2.0f, *GetNameSafe(Caster), Seconds);
 
-	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	if (bWarnsOfAnAttack)
+	{
+		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	}
 	return Marker;
 }
 

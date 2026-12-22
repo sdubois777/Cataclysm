@@ -704,13 +704,17 @@ public:
 	static void NoteCleansed(AActor* Character);
 
 	/** Announces a warning as it is shown. Called by `ACataclysmTelegraphMarker`'s four warning shapes, and by
-	 *  `ACataclysmEnemyController::ShowWindUpMarker` for a quick cast. */
+	 *  `ACataclysmEnemyController` for a wind-up that marked nothing on the ground, a quick cast for example. */
 	static void NoteWarning(const AActor* Source, bool bOnTheGround);
 
 	/** How many of each have been sent in this world. Read by tests. */
 	uint32 HitsSent() const { return Hits; }
 	uint32 DeathsSent() const { return Deaths; }
 	uint32 SkillUsesSent() const { return SkillUses; }
+
+	/** Warnings on the ground so far, counted whether or not anything listens: what `ACataclysmEnemyController` reads to
+	 *  know whether a creature marked its own attack. */
+	uint32 GroundWarningsSent() const { return GroundWarnings; }
 
 private:
 	/** Do the work handed over, oldest first, unless a death is being announced. See `AfterThisDeathIsHeard`. */
@@ -722,6 +726,7 @@ private:
 	uint32 Hits = 0;
 	uint32 Deaths = 0;
 	uint32 SkillUses = 0;
+	uint32 GroundWarnings = 0;
 
 	/** How many death announcements are in progress, one inside another. See `AfterThisDeathIsHeard`. */
 	int32 DeathsBeingAnnounced = 0;

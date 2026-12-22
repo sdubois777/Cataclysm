@@ -14,8 +14,14 @@ Decisions made outside the Google Drive documents, newest first.
 - **What shows the warning announces it** (`UCataclysmCombatEvents::NoteWarning`): the marker as it is drawn, or the light
   of a quick cast. So a sound cannot begin at another moment than the sight, nor announce what is not shown, which is
   "The telegraph rule" of `docs/Cataclysm_GDD_v2.md`. An aura's ring and ground that already hurts announce nothing.
-- **Heard from where the enemy stands**, not from the marked ground, so that an attack from off the screen is heard from
-  its side.
+- **Heard from the enemy's side**, not from the marked ground, so that an attack from off the screen is heard from where it
+  comes. **It is heard however far away the enemy stands:** the arenas are longer than the 35 m past which other sounds are
+  not played, and a boss there marks the ground under the player. From further than 14 m it is placed 14 m away.
+- **One warning for one attack.** A creature that marks its own attack as it begins (the Diver's Dive, the Warlord's Volley)
+  makes the marker's sound alone. The cast sound is for an attack that marked nothing.
+- **The sound means that an attack is coming.** So the ring round the fallen Psyker, which shows how long it takes extra
+  damage, and Mirror Split's landing marks are silent (`bWarnsOfAnAttack`). The coordinating session ruled this point and
+  the two above it on 2026-12-21, after a reading of the branch found them.
 - **While one plays, every other bus is at half** (6 dB down), the low-health warning too: the design puts the telegraph
   first.
 - **Zaps and not the low booms of the shockwave pack.** The loud part of most of those is near 30 Hz, which small speakers
@@ -24,7 +30,9 @@ Decisions made outside the Google Drive documents, newest first.
   place.
 
 **NOT DONE.** The sound starts with the marker and does not last until the marker ends. The eight damage types have no
-sound of their own.
+sound of their own. **Four more marks that announce no coming strike still make the marker's sound:** the glow of a
+headstone about to raise a Risen, the ring round a Soul shard, the circle of 1 On 1, and the Volley's quarters when they are
+drawn only as it lands. Nobody has ruled on them.
 
 **WHERE.** `CataclysmSounds.cpp`, `CataclysmTelegraphMarker.cpp`, `CataclysmEnemyController.cpp`,
 `CataclysmCombatEvents.h`. Tests: `CataclysmSoundTests.cpp`. Issue #2817.

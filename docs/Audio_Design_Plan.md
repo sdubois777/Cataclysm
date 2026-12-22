@@ -206,7 +206,8 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
   (`FCataclysmSoundBuses`).
 - **Limits:** at most four sounds of one bus at once, one for `PlayerState` and
   `Music`, eight for `Telegraph`, which is more than its sounds can ask for, and each sound has a shortest time between two starts. A place more than
-  35 m from the player is not heard.
+  35 m from the player is not heard. **A warning always is:** from an enemy further
+  than 14 m away it is placed 14 m from the player, on that enemy's side.
 - **Loudness:** each file set is brought to its bus's level, 16 dB below full scale for
   `Telegraph` and `PlayerState` and 20 dB for the others, from its measured loudest
   tenth of a second.
@@ -241,7 +242,7 @@ files. A `Telegraph` file is longer than its figure and is faded out over that t
 | `Combat_Hit` | Combat | the player's own blow gets through | Vefects: `SFX_Vefects_Shockwave_` 04_500ms, 05_500ms, 07_500ms | 0.52 s | -6.7 dB | 0.08 s |
 | `Player_LowHealth` | PlayerState | health is below a fifth | ParagonKwang: `Kwang_Effort_BreathingLowHealth_` 01 | 7.47 s | -19.2 dB | 8.0 s |
 | `Telegraph_GroundMarker` | Telegraph | an enemy's attack is marked on the ground | Vefects: `SFX_Vefects_Zap_Medium_` 01 | 1.20 s | -8.9 dB | 0.4 s |
-| `Telegraph_QuickCast` | Telegraph | an enemy begins a quick cast, which draws no marker | Vefects: `SFX_Vefects_Zap_Small_` 01 | 1.00 s | -9.9 dB | 0.3 s |
+| `Telegraph_QuickCast` | Telegraph | an enemy begins an attack that marks nothing on the ground as it begins: a bolt, an arrow, a gunshot | Vefects: `SFX_Vefects_Zap_Small_` 01 | 1.00 s | -9.9 dB | 0.3 s |
 | `Voice_Brute_Attack` | Voice | that creature's ability lands | ParagonRampage: `Rampage_Effort_Attack_` 01, 03, 04 | 1.36 s | -13.8 dB | 1.2 s |
 | `Voice_Brute_Death` | Voice | that creature dies | ParagonRampage: `Rampage_Effort_Death_` 06, 07, 18 | 2.50 s | -9.6 dB | 0.25 s |
 | `Voice_AbyssalWarden_Attack` | Voice | that creature's ability lands | ParagonGrux: `Grux_Effort_Attack_` 01, 02, 03 | 1.96 s | -14.8 dB | 1.2 s |

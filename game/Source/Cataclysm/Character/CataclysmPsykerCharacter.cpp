@@ -639,7 +639,7 @@ bool ACataclysmPsykerCharacter::BeginTheFall()
 	const float FeetZ = GetActorLocation().Z
 		- (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
 	ACataclysmTelegraphMarker::ShowCircle(this, FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ),
-										  TheFallRingRadiusCm, TheFallSeconds);
+										  TheFallRingRadiusCm, TheFallSeconds, /*bWarnsOfAnAttack=*/false);
 
 	// AND ITS THIRD PHASE BEGINS, ON THE CONDUITS AND NOT ON HEALTH. Forward only, as every phase.
 	PhaseReached = FMath::Max(PhaseReached, 3);
@@ -1025,8 +1025,10 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 
 		// "A RING MARKER AT EACH LANDING POINT AND A LINE FROM THE PSYKER TO IT, FOR THE WHOLE JUMP".
 		const FVector PointFeet(Point.X, Point.Y, Point.Z - HalfHeightCm);
-		ACataclysmTelegraphMarker::ShowCircle(this, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
-		ACataclysmTelegraphMarker::ShowLine(this, FromFeet, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
+		ACataclysmTelegraphMarker::ShowCircle(this, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds,
+											  /*bWarnsOfAnAttack=*/false);
+		ACataclysmTelegraphMarker::ShowLine(this, FromFeet, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds,
+											/*bWarnsOfAnAttack=*/false);
 		SplitBodies.Add(Body);
 	}
 	SplitBodySeenDead.Init(false, SplitBodies.Num());
