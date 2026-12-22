@@ -465,16 +465,13 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 	// stated radius was read here until 2026-12-21, which was never too far while no Stalker's area was below 100 (Tamsin's
 	// is above it, by the Whip's implicit). The Shadow's line has 90, so Morwen would have started Reaping Hour, 8 m by its
 	// row, from as far as 8 m with a swing that reaches 7.2, and spent the Fervour of her one Ultimate a floor on nobody.
-	// WITH THE TAGS ITS WORN ENCHANTMENTS LEAVE THE SKILL, as the cast reads them: the double of a player whose Quench cuts
-	// a full circle holds an area skill, and its row has no area tag.
-	const auto RadiusItReachesCm = [Abilities](const FCataclysmWeaponSkill& Held)
+	const auto RadiusItReachesCm = [Abilities](const FCataclysmWeaponSkill& Held, const FGameplayTagContainer& EffectiveTags)
 	{
-		const FGameplayTagContainer Tags = UCataclysmAbilitySystemComponent::EffectiveTagsIn(Held.Tags, Abilities);
-		return Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
+		return EffectiveTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
 			? Held.Params.RadiusCm
 				* UCataclysmSkillEffects::AsMultiplierForSkill(
 					Abilities, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
-					FName(UCataclysmItemModifiers::AreaOfEffectStat), Tags)
+					FName(UCataclysmItemModifiers::AreaOfEffectStat), EffectiveTags)
 			: Held.Params.RadiusCm;
 	};
 
@@ -486,6 +483,12 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		Choice.WindUpSeconds = 0.0f;
 		const FCataclysmWeaponSkill* Skill = SkillIn(Slot);
 		const FCataclysmSkillSlotNumbers Numbers = UCataclysmSkillSlots::NumbersFor(SlotTable, Slot);
+
+		// ITS TAGS AS ITS WORN ENCHANTMENTS LEAVE THEM, as the cast reads them: the double of a player whose Quench cuts a full
+		// circle holds an area skill, and its row has no area tag. Its reach, its cooldown, its use time and what an aura
+		// holds back are asked with these.
+		const FGameplayTagContainer EffectiveTags = Skill
+			? UCataclysmAbilitySystemComponent::EffectiveTagsIn(Skill->Tags, Abilities) : FGameplayTagContainer();
 
 		// ITS MANA AT THE LEVEL `Trigger` GRANTS AT, which is the level a player's own grant is at too.
 		const float ManaCost = Skill
@@ -508,7 +511,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 			// against what its auras leave unreserved. Until then it waited for 30% of its mana, a rule removed with the
 			// drain ("Its aura reserves like the player's").
 			bMay = bMay && MaxMana > 0.0f
-				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, Skill->Tags);
+				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, EffectiveTags);
 			break;
 		case ECataclysmAbilitySlot::Support:
 			bMay = bMay && MaxHealth > 0.0f && Health < Effects::CorruptedStalkerSupportBelowHealthShare * MaxHealth;
@@ -519,18 +522,18 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 			break;
 		case ECataclysmAbilitySlot::Ultimate:
 			bMay = bMay && Fervour >= Numbers.FervourCost;
-			Farthest = Skill ? RadiusItReachesCm(*Skill) : 0.0f;
+			Farthest = Skill ? RadiusItReachesCm(*Skill, EffectiveTags) : 0.0f;
 			break;
 		default:
 			// A STRIKE REACHES ITS RADIUS, A SHOT ITS RANGE.
-			Farthest = Skill ? FMath::Max(RadiusItReachesCm(*Skill), Skill->Params.RangeCm) : 0.0f;
+			Farthest = Skill ? FMath::Max(RadiusItReachesCm(*Skill, EffectiveTags), Skill->Params.RangeCm) : 0.0f;
 			break;
 		}
 		Choice.MinRangeCm = bMay ? Nearest : 1.0f;
 		Choice.MaxRangeCm = bMay ? Farthest : 0.0f;
 		Choice.Shape = Skill ? Skill->Shape : ECataclysmSkillShape::None;
 		Choice.CooldownSeconds = Skill
-			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, Skill->Tags) : 0.0f;
+			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, EffectiveTags) : 0.0f;
 		// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, WAITS ITS USE TIME instead: its Use Time times this
 		// creature's own swing with the skill's tags, which its attack speed shortens. A judgement the coordinating
 		// session approved that day. Not the Aura, a toggle. Not through `CooldownAfterReduction`, whose Heavy clause
@@ -539,7 +542,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		{
 			const float UseTime = Skill->UseTime > 0.0f ? Skill->UseTime : Numbers.UseTime;
 			Choice.CooldownSeconds = UseTime * UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
-				Cast<const UCataclysmAbilitySystemComponent>(Abilities), Skill->Tags);
+				Cast<const UCataclysmAbilitySystemComponent>(Abilities), EffectiveTags);
 		}
 		Choices.Add(Choice);
 	}

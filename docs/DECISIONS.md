@@ -60,7 +60,8 @@ far while no entry had less than 100%. With 90%, Morwen would have started Reapi
 reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks 1.5
 meters between two looks, so against a player standing still this would have happened about every second time, by estimate and
 not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now, with the tags worn
-enchantments leave the skill, as the cast does. A radius that is not an area is read as before.
+enchantments leave the skill, as the cast does. A radius that is not an area is read as before. A skill's cooldown, its use time
+and the mana an aura holds back are asked with those tags too; until now they were asked with the row's own.
 
 **What that changes for others.** Tamsin's Whip increases area by itself, to 107% at tier 1 and 113% at tier 8, so Tamsin now starts
 Pandemonium from up to 12.8 to 13.6 meters, where it already reached, and not only from 12. The corrupted double has the same

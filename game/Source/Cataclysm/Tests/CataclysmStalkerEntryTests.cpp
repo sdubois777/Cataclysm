@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -521,7 +522,8 @@ bool FCataclysmStalkerEntriesChooseTest::RunTest(const FString& Parameters)
  *
  * THE CONTROLS: Morwen's Gravepoint has no area tag, so it stays at its stated reach; and Hesk, on the shared line's 100,
  * keeps The Lean Years at its stated radius. WITH AN AREA TAG FROM A WORN ENCHANTMENT Gravepoint follows her area too,
- * because the cast reads the tags the enchantments leave.
+ * because the cast reads the tags the enchantments leave. AND WITH A TAG THAT STAT ROWS ASK FOR, Hesk's cooldown, use time and
+ * aura follow those rows.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesReachTest,
 	"Cataclysm.StalkerEntries.AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches",
@@ -599,7 +601,60 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 			  Reaches(Morwen, Slot::Heavy), 2.25f * M, 0.5f);
 	Holder->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>());
 
-	// WHAT HER BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
+	// AND WHAT ELSE IS ASKED WITH THE TAGS: how long it waits for a skill again and what its aura holds back. One worn
+	// enchantment gives each of Hesk's skills a tag none of their rows has, and two stat rows ask for that tag: 100% increased
+	// attack speed, which halves a Special's cooldown and a Heavy's use time, and 50% less mana held back.
+	UCataclysmAbilitySystemComponent* Hesks = Cast<UCataclysmAbilitySystemComponent>(Hesk->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: Hesk's ability system"), Hesks))
+	{
+		return false;
+	}
+	const FGameplayTag Given =
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Keyword.Stagger")), /*ErrorIfNotFound=*/false);
+	const auto RowAskingForIt = [Given](ECataclysmStatBucket Bucket, float Value)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = Bucket;
+		Row.Value = Value;
+		Row.RequiredTags.AddTag(Given);
+		return Row;
+	};
+	TMap<FName, FCataclysmStatInputs> Stats;
+	Stats.Add(FName(TEXT("cooldown_reduction")));
+	FCataclysmStatInputs& AttackSpeed = Stats.Add(FName(TEXT("attack_speed")));
+	AttackSpeed.Base = 1.0f;
+	AttackSpeed.Modifiers.Add(RowAskingForIt(ECataclysmStatBucket::Increased, 100.0f));
+	Stats.Add(FName(UCataclysmCommand::ManaReservePercentLessStat))
+		.Modifiers.Add(RowAskingForIt(ECataclysmStatBucket::Flat, 50.0f));
+	Hesks->SetStatInputs(MoveTemp(Stats));
+	Hesks->HoldAuraReservation(Hesk, FGameplayAbilitySpecHandle(),
+							   Read(Hesk, Vital::GetMaxManaAttribute()) - 35.0f, /*bFromHealth=*/false);
+	FCataclysmSkillTagChange GivesTheTag;
+	GivesTheTag.RequiredTags.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Element.Famine")), /*ErrorIfNotFound=*/false));
+	GivesTheTag.Adds.AddTag(Given);
+	const TArray<FCataclysmEnemyAbility> Without = Hesk->EnemyAbilities();
+	Hesks->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>({GivesTheTag}));
+	const TArray<FCataclysmEnemyAbility> With = Hesk->EnemyAbilities();
+	const int32 TitheOfWant = ChoiceIndexOf(Slot::Special);
+	const int32 HollowCut = ChoiceIndexOf(Slot::Heavy);
+	const int32 GnawingWant = ChoiceIndexOf(Slot::Aura);
+	if (!TestEqual(TEXT("set-up: six choices without the tag"), Without.Num(), 6)
+		|| !TestEqual(TEXT("set-up: and with it"), With.Num(), 6))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: without the tag Tithe of Want's cooldown is its row's 6 s"),
+			  Without[TitheOfWant].CooldownSeconds, 6.0f, 0.01f);
+	TestEqual(TEXT("with it 3 s"), With[TitheOfWant].CooldownSeconds, 3.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: without it Hollow Cut waits its use time, 1.4 swings of 1 s"),
+			  Without[HollowCut].CooldownSeconds, 1.4f, 0.01f);
+	TestEqual(TEXT("with it 0.7 s"), With[HollowCut].CooldownSeconds, 0.7f, 0.01f);
+	TestEqual(TEXT("CONTROL: without it Gnawing Want holds back 50 and does not fit in the 35 mana left"),
+			  Without[GnawingWant].MaxRangeCm, 0.0f);
+	TestTrue(TEXT("with it it holds back 25 and fits"), With[GnawingWant].MaxRangeCm > 0.0f);
+
+	// WHAT MORWEN'S BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
 	Holder->HoldAuraReservation(Morwen, FGameplayAbilitySpecHandle(),
 								Read(Morwen, Vital::GetMaxManaAttribute()) - 10.0f, /*bFromHealth=*/false);
 	StalkerAt(Morwen, 0.2f, 1.0f, 100.0f);
