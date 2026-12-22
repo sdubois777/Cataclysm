@@ -204,7 +204,6 @@ namespace
 		{ TEXT("own_gadget_within_metres"),     ECataclysmStatCondition::OwnGadgetWithinMetres },
 		{ TEXT("target_not_yet_triggered_your_trap"), ECataclysmStatCondition::TargetNotYetTriggeredYourTrap },
 		{ TEXT("seconds_after_gadget_struck"),  ECataclysmStatCondition::WithinSecondsOfGadgetStruck },
-		{ TEXT("no_room_for_a_trap"),           ECataclysmStatCondition::NoRoomForATrap },
 		// THE SABOTEUR'S ROWS, 2026-11-25: Durable Modifications' 3% a point at or below half the pool.
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
 		// THE SINGULARITY'S CLOCK, 2026-12-21.
@@ -227,6 +226,7 @@ namespace
 		{ TEXT("carnage_stacks"),      ECataclysmStatScale::PerStackOfCarnage },
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
+		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -496,7 +496,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::InWrath:
 	case ECataclysmStatCondition::InFrenzy:
 	case ECataclysmStatCondition::TargetNotYetTriggeredYourTrap:
-	case ECataclysmStatCondition::NoRoomForATrap:
 	// AND THE WAR TREES' SLICE E1'S THREE (2026-11-27): an ailment the target carries, and whether a Shield is held.
 	case ECataclysmStatCondition::TargetCarriesBleed:
 	case ECataclysmStatCondition::HoldingShield:
@@ -638,11 +637,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::DualWieldingOutsideFrenzy:
 		return EOn::ClassResource;
 
-	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Whether the pool has room for another trap moves with the pool and
-	// with the reserves, which a trap placed or ended changes in the pool's own maximum; the nearest gadget's distance
-	// moves as the character walks, which nothing announces; and a gadget's hit is a window that closes on time.
-	case C::NoRoomForATrap:
-		return EOn::ClassResource;
+	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. The nearest gadget's distance moves as the character walks, which
+	// nothing announces; and a gadget's hit is a window that closes on time.
 	case C::OwnGadgetWithinMetres:
 		return EOn::Surroundings;
 	case C::WithinSecondsOfGadgetStruck:
@@ -1344,9 +1340,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::WithinSecondsOfGadgetStruck:
 		return State.SecondsSinceGadgetStruck >= 0.0f && State.SecondsSinceGadgetStruck <= Value;
-
-	case ECataclysmStatCondition::NoRoomForATrap:
-		return State.bNoRoomForATrap;
 
 	case ECataclysmStatCondition::TargetDamagedByYouWithinSeconds:
 		// Issue #1515. Known first, as above, then the two rules of every
@@ -2450,6 +2443,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// a Ritualist standing alone.
 	case ECataclysmStatScale::PerMinionHeld:
 		return StackedValue(Modifier, State.MinionsHeld);
+
+	// AND WITHOUT THE TRAPS AND GADGETS AMONG THEM, for the Ritualist's rows (2026-12-21).
+	case ECataclysmStatScale::PerMinionHeldBesidesDevices:
+		return StackedValue(Modifier, State.MinionsHeldBesidesDevices);
 
 	// MOTLEY HOST'S KINDS BEYOND THE FIRST, the Death line's finishing slice B (2026-11-26): a count, as minions held is.
 	case ECataclysmStatScale::PerMinionKindBeyondTheFirst:

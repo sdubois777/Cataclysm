@@ -1689,6 +1689,12 @@ INVENTORY = {
         "whether a thrown weapon that embeds stays in the hand (Sundering "
         "Throw's skill enchantment, WAR-GS-S-3, 2026-12-14), asked with the "
         "skill's tags where the throw ends; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(GadgetSkillsNeverWaitStat), Skill->SkillTags, 0.0f'):
+        "whether a skill that places a gadget may begin while another skill is "
+        "in use (Field Engineer at 4 points, the Saboteur tree edit, "
+        "2026-12-21), asked with the pressed skill's tags as its key is "
+        "pressed; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(CastDelayDoesNotHoldStat), SkillTags, 0.0f'):
         "whether a cast that holds its caster through its delay frees the "

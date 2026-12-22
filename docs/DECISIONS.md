@@ -246,6 +246,207 @@ zones laid a tenth of a second apart have to burn 20 times as well, and not 22.
 
 ---
 
+## 2026-12-21 — The Saboteur tree as the owner approved it: evading leaves copies of the last trap, the oldest traps make room for a new one, gadgets evade and strike with the player, a trap that stays waits 3 seconds, no trap skill slows, and every node that names traps or gadgets works for all of them
+
+**SAID FIRST.**
+- **Not built and not run in Unreal when this was written.** The compiler has read every changed C++ file without a
+  complaint. The Unreal tests are written and none has run: 29 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
+  `Cataclysm.SaboteurTreeEditRows.` and one in `Cataclysm.SkillGadgetVolley.`.
+- **Nobody has played it.** Every new number is a first guess, to tune in play. The page the owner read says so too.
+- The rows are written by `tools/reapply_saboteur_tree_edit_workbook.py` (30 nodes and options and two enchantments; the
+  Passive Effects sheet gains one row in all). The sentences are written by
+  `tools/apply_saboteur_tree_edit_2026_12_21.py` (26 in the Saboteur's tree file, 8 in the Ritualist's).
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/tree_saboteur_for_the_owner_2026-12-21.md`: "saboteur changes
+look good to me." That accepts its 28 lines and the recommended answer, (a), to each of its seven questions.
+1. Overwhelming Presence: the old traps disappear. They do not go off.
+2. No skill that places or leaves a trap slows its user, whatever the character.
+3. Combat Engineer: from 5 points a gadget's shots pass through walls.
+4. Mechanical Familiar: a hit that a gadget evades counts as one the player evaded in every tree and for enchantments.
+5. Steady Power gives 0.5%, not 4%.
+6. Coordinated Strike once in 3 seconds, Synchronized once a second, Efficient Design for at most 5 gadgets.
+7. The eight nodes and options of the Ritualist that count minions leave traps and gadgets out. The Ritualist's other
+   minion nodes go on helping both.
+
+**WHAT THE WORDS MEAN, the same in every node.** "A trap you placed" is any trap that a skill of the player's puts down,
+whether the skill's own row says so or an enchantment made the skill a trap. A copy is not placed, and nor is the trap that
+Scrap Mines leaves. Both are among the player's active traps.
+
+**WHAT CHANGED, NODE BY NODE.** The keys are written without `Saboteur_` and `basic_`.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Saturation (`trap_qty_003`) | 5% evasion for each active trap, up to 5 | each hit evaded leaves an armed copy of the last trap placed at the player's feet, once a second; a copy reserves 1 Fervour and stands 4 seconds. Traps from Ultimates and Movement skills do not count | `copy_last_trap` 4 on `dodge`, Trigger Cooldown 1 |
+| Overwhelming Presence (`keystone_trap_qty`) | while no trap fits, 50% more trap damage and twice the trigger radius | for a trap that does not fit, the oldest traps disappear until it does, and it deals 50% more. When that would not make enough room, none of them disappears | `trap_replaces_oldest_more_percent` 50 |
+| Mechanical Familiar (`keystone_gadget_deep_001`) | gadgets reserve 15% less and gain damage and health for the Fervour held | gadgets evade with the player's evasion chance, and a hit one of them evades counts as the player's, once a second | `gadgets_evade_with_your_evasion` 1 |
+| Army of One (`keystone_gadget_deep_002`) | 15% damage, 8% evasion and 15 maximum Fervour for each gadget | when a gadget hits, the player strikes the enemy nearest to them within 10 metres for 25% of that hit, once a second for each gadget | `strike_with_gadgets_percent` 25 |
+| Trail of Wire (`capstone_50`, 1) | the last trap was placed again, whole, where the movement began | a copy appears there, by the rule of Saturation's | `copy_last_trap` 4 on `movement_skill` |
+| Where They Fall (`capstone_200`, 1) | a copy of the last trap, an Ultimate's too | the same copy, never of an Ultimate's or a Movement skill's trap | `copy_last_trap` 4 on `kill`, Event Value 10 |
+| Scattershot (`trap_qty_004`) | the second trap was laid as a copy | it is placed as any trap is: it gives Fervour, and what answers placing a trap answers it. It never brings a third. Traps from Ultimates and Movement skills do not count | sentence and code |
+| Precision Placement (`keystone_trap_ql`) | one active trap | one PLACED trap. Its copies stand beside it and share its bonus, and so does the shot of a trap that Scrap Mines leaves. Iron Fortress's spike traps are placed traps | sentence and code |
+| Coordinated Strike (`gadget_deep_002`) | once a second | once in 3 seconds | Trigger Cooldown 3 |
+| Synchronized (`gadget_mid_003`) | a shot for every trap that went off | at most one shot a second | Trigger Cooldown 1 |
+| Efficient Design (`gadget_stem_003`) | 1% a point for every other gadget | for at most 5 of them | Scale Max Steps 5 |
+| Reinforced Housing (`trap_ql_002`) | a trap that stayed waited its arming time, which could be nothing, and each trigger dealt 1.2 times the last without a limit | it waits 3 seconds; each earlier trigger adds 20%, at most 100% | sentence and code |
+| Hair Trigger (`trunk_001`) | from 5 points traps arm at once | from 5 points 100% trap arming speed | `trap_arming_speed` 100, Min Points 5 |
+| Volatile Casing (`trap_stem_003`) | 0.1 seconds less arming a point for each other trap, down to 0.1 | 1% trap damage a point for each active trap, up to 10 | `minion_damage` 1, `Type.Trap`, scale `traps_active`, Scale Max Steps 10 |
+| Pressure Sensitive (`trap_mid_001`) | a 20% slow a point; a slow stops at 80%, which 4 points reach | 12% a point, 72% at 6 | `slow_for_seconds` 12 |
+| Steady Power (`gadget_sus_001`) | 4% damage a point for each Fervour above half | 0.5% | 0.5 in both damage rows |
+| Volatile Mixture (`trunk_007`) | the burning patch was in the sentence and not in the game | from 5 points each trap that goes off leaves one for 2 seconds | `trap_burning_patch_seconds` 2, Min Points 5 |
+| Death Ground (`trap_deep_002`) | the area its 6 points named was not in the game | from 6 points damage over time from traps lasts 50% longer | `dot_duration` 50, `Type.Trap`, Min Points 6 |
+| Reinforced Frame (`gadget_stem_002`) | its 10 Fervour for a gadget destroyed were never paid | paid from 5 points | `class_resource` 10 on `gadget_destroyed`, Min Points 5 |
+| Tinkerer (`trunk_008`) | its sixth point gave no health | 8%, 16% and 24% health at 6, 7 and 8 points | Per Point From 6 |
+| Field Engineer (`gadget_stem_001`) | its 4 points changed nothing: a skill that places a gadget waited for the skill in use, with the node or without | from 4 points a skill that places a gadget begins while another skill is in use | `gadget_skills_never_wait` 1, Min Points 4 |
+| Combat Engineer (`gadget_deep_001`) | range for every gadget, and walls stopped the shots that its 5 points said would pass | range for at most 5 gadgets; from 5 points the shots pass through walls | Scale Max Steps 5; `gadget_shots_pass_through_walls` 1, Min Points 5 |
+| Trapsmith (`trap_stem_001`) | its 4 points changed nothing: six trap skills slowed their user, with the node or without | from 4 points 10% movement speed for 2 seconds after placing a trap | `movement_speed` 10 on `trap_placed`, scale `own_stacks`, one stack of 2 seconds, Min Points 4 |
+| Bolted Together (`capstone_100`, 2) | the damage from Overcharge and the attack speed from Overclock added up in the one gadget | the larger figure of each stays | sentence and code |
+| Jury Rigged (`gadget_mid_007`), Overcautious (`gadget_mid_002`), Fervour (`trunk_000`) | sentences that left out or misstated what the game does | the sentences say it | text only |
+
+**SIXTEEN NODES WORKED FOR ONLY SOME TRAPS OR SOME GADGETS, AND NOW WORK FOR ALL OF THEM** (line 5 of the page).
+- Four knew only a trap that an enchantment makes, and not Gut Wire, Impaler, Bolt Trap, Proximity Mine or Snare Line: Trail
+  of Wire, Where They Fall, Scattershot and the bonus of Precision Placement.
+- Ten knew only a gadget that an enchantment makes, and a Bolt Turret or a Ballista not at all or only in part: Coordinated
+  Strike, Synchronized's shot, Power Surge, the faster move of Scrap and Rebuild, Efficient Design, the gadget half of Bag of
+  Tricks, Overcharge's damage, Overclock, and the damage and attack speed of Last Stand Protocol and Jury Rigged.
+- Two knew only those turrets: Symbiosis and the damage of Persistent Systems. Their rows were `minion_damage`. They are
+  `attack_damage` and `spell_damage` now, as Tinkerer's are, so they join a turret's other increases and no longer multiply
+  them.
+- Three enchantments had the same fault and are repaired with them: "Your gadgets reserve 15%-30% reduced Fervour", "For
+  every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal damage", and
+  "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy". The
+  third takes Synchronized's limit, and its sentence now ends "no more than once a second".
+- A fourth enchantment changes its sentence only: "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds
+  instead of being consumed". Every trap it keeps waits those 3 seconds, as one that Reinforced Housing keeps does. The
+  coordinating session accepted the words on 2026-12-22.
+- **Two kinds of trap are never "triggered"**, as before: a spike trap of Iron Fortress, which strikes every 3 seconds, and
+  the trap that Scrap Mines leaves, which fires once. What answers a triggered trap gives nothing for them.
+
+**THE RITUALIST'S EIGHT** ask a new scale, `minions_held_besides_devices`, and each sentence says "not counting traps and
+gadgets": Fervour, Attendant, Press the Advantage, Legion, Bound Servants, Wall of Servants, Set the Pack On and Hollow
+Crown. The scale `minions_held` stays for the Necromancer's rows and the enchantments. The death of a trap or a gadget still
+pays the Ritualist's 5 Fervour, and the sentence of the node Fervour says so.
+
+**EVERY CHARACTER: a skill that places or leaves a trap no longer slows its user.** Gut Wire, Impaler, Bolt Trap, Proximity
+Mine, Snare Line and Artillery Barrage slowed by 30%. The entry "A gadget, a summon and a self buff never slow the player" of
+2026-12-06 left the question of traps open, and this answers it.
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** Each goes with its
+generator name and its tests.
+- The stats `traps_arm_instantly` (Hair Trigger) and `trap_arming_seconds_less_per_other_trap` (Volatile Casing), and the
+  shortest arming time of 0.1 seconds, which only the second needed.
+- The condition `no_room_for_a_trap` (Overwhelming Presence).
+- The actions `place_last_trap_again` (Trail of Wire) and `copy_last_trap_at_kill` (Where They Fall). One action,
+  `copy_last_trap`, does the work of both.
+
+**OLDER ENTRIES THIS CHANGES.**
+- "The War trees' rulings pass (Q20)", 2026-11-24. Its sentence for Saturation (R21) is replaced.
+- "The Saboteur's trap timing", 2026-11-25. Hair Trigger does not arm at once any more, so the extra second of Delayed Fuse
+  counts beside it, and Volatile Casing does not shorten arming.
+- "The War vow options' fourth slice, first half (V4a)", 2026-11-25, which recorded that Trail of Wire repeats only an
+  enchantment's traps. It copies every trap that a skill places.
+- "The War passive trees, window 2", 2026-11-28, which gave Combat Engineer's 5 points no row because gadgets ignored
+  terrain. Their bolts became projectiles that a wall stops on 2026-12-14, so the row is needed and exists now.
+- "One active skill at a time", 2026-12-12. Field Engineer at 4 points is an exception to it.
+- The page says that a session decided on 2026-09-14, under the owner's delegation, that the Ritualist's minion nodes reach
+  traps and gadgets. That ends for the eight nodes and options that count minions, and stays for the others.
+- "The Saboteur rework, slice (a)", 2026-12-02, stands: Thin Air, and what each kind of trap and gadget reserves.
+
+**JUDGEMENTS MADE WHILE BUILDING IT**, by the building session. Nobody had ruled on them when this was written.
+- **A trap that stays (Reinforced Housing).**
+  - The 20% for each earlier trigger are added up and stop at 100%. That limit is a constant in the code and not a row.
+  - A trigger is counted before the trap's skill is cast, so an instant strike is priced as the trigger it is. It was priced
+    as the one before.
+  - While the nearest trap waits, Counterfire is answered by the next nearest. If the nearer end of a Cat's Cradle wire
+    waits, nothing answers there. A waiting trap also refuses the trigger that Calculated Chaos gives at 0 Fervour and those
+    of the enchantments that set off every trap.
+  - The end of Death by a Thousand Cuts still sets off a mine that waits, and spends it.
+  - A worn Snare Line's own "once every 3 seconds" is this same wait. Vanishing Trap's blades strike each enemy once by their
+    own sentence and never wait.
+  - A save keeps how often a trap has triggered and whether it already holds the extra reserve.
+- **Copies and second traps.**
+  - A copy that finds no room does not begin the row's wait.
+  - The exception for Ultimates and Movement skills goes by the slot the skill was made for, wherever the player put it, and
+    is asked again when the copy is laid. Such a trap is not remembered: the copy is made of the last trap before it.
+  - A copy of a worn Snare Line, and Scattershot's second one, stand on the ground.
+  - While "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds" is worn, Scattershot's
+    second wire and every copy keep their own record of whom they cut, as the first wire does.
+  - When a gadget's volley places a trap, Scattershot's second one belongs to the same cast of that volley, so an enemy takes
+    damage from only one cast of the volley there too.
+  - A copy does not take over the 50% of a trap that old traps made room for.
+  - Ruled by the coordinating session on 2026-12-22: the trap that Scrap Mines leaves of a gadget an enchantment makes takes
+    every row that names traps, as the one it leaves of a Bolt Turret did. Its hits also count as a trap's hits for the rows on
+    `deployable_hit`. Until then its cast did not carry `Type.Trap`.
+  - Which trap was placed last is not saved. After a load there is nothing to copy until a trap is placed.
+- **Old traps that make room (Overwhelming Presence, Precision Placement).**
+  - Traps go strictly by age, copies and worn traps included, and only those that reserve Fervour.
+  - Iron Fortress is one placing: each of its spike traps carries the 50%. Under Precision Placement it asks room for one
+    spike trap, because one stays.
+  - Scattershot's second trap never takes away the trap it is placed beside.
+  - Precision Placement takes the old trap away only when the new one can be placed. Its bonus counts how many traps the
+    maximum Fervour could hold when the trap is placed, each at what that trap reserves. A trap that Grapple or Vanishing
+    Trap leaves reserves nothing, so there the count uses what a trap of that slot would reserve.
+- **Gadgets.**
+  - A gadget evades as the player would evade the same hit: the player's chance with its limit of 60%, and every condition
+    judged on the player. Not for a dead player. It may evade every hit. Only what the player is told is limited, to one a
+    second for all gadgets together, and the player's own evades neither wait for that second nor begin it.
+  - Army of One's strike is a share of the gadget's finished hit, its critical strike included, before the defences of the
+    enemy the gadget hit. The enemy it strikes may evade or block it, and armour and resistances count. It is never critical
+    itself, and it brings no ailment, leech, Fervour or row. A kill it makes is the player's. Its second begins only when an
+    enemy was struck. A gadget made of several is one gadget.
+  - A Bolt Turret or a Ballista that a row asks to fire answers with its own blow, at once, at any distance and through
+    walls. An Effigy has no attack, so the next nearest gadget answers.
+  - A gadget made of several fires an asked shot at the row's damage with every attack in it.
+  - Each machine of Iron Fortress is asked for its reserve as what it is, so what lowers a gadget's reserve reaches its
+    ballistas and not its spike traps.
+  - Scrap and Rebuild shortens only a cooldown that moving a gadget began, not one that placing it began.
+  - Bolted Together keeps the larger damage of Overcharge and the larger attack speed of Overclock. All the health and all
+    the reserves are still added.
+- **Skills in use, walls and slows.**
+  - A gadget skill used during another skill plays no clip over it. Its own swing still keeps the other skills waiting, and
+    itself when it has no cooldown. It works during a channel.
+  - Whether a shot passes through walls is settled when it is fired and kept by what it splits into. The player's own shots
+    stop at walls as before.
+  - The slow asks whether a skill places or leaves a trap, not whether it carries the tag of a trap.
+  - Each spike trap of Iron Fortress now raises `trap_placed`, so Trapsmith's speed answers it, and so does "Placing a trap
+    generates a burst of evasion, granting 10%-20% evasion chance for 3 seconds". The page had suggested another event.
+- **The burning patch and the longer effects.**
+  - One patch each time a trap goes off, where its strike is centred or its cast is aimed, as wide as the strike and at least
+    1.5 metres in radius before area of effect. It deals 10% of the trap's hit each second. A skill that leaves ground of its
+    own keeps it and leaves no second one. A blade trap of Vanishing Trap leaves one for each enemy that sets it off.
+  - Iron Fortress's spike traps and the trap of Scrap Mines leave none, because nothing sets them off.
+  - Death Ground lengthens a trap's ailments and its ground. No other row that lengthens damage over time reaches any ground,
+    as before.
+- **Rows.** Reinforced Frame's 10 Fervour are paid once for a gadget, not once a point. Trapsmith's speed is one stack, so
+  placing traps quickly renews it and does not add it up.
+
+**WORKED OUT, NOT MEASURED.** An Impaler under a Boss goes off 7 times in its 20 seconds: 1 + 1.2 + 1.4 + 1.6 + 1.8 + 2 + 2 =
+11 times 212%, which is 2,332% of weapon damage, where it was 32,800%. Gut Wire comes to 3,168%. A trap arms in 0.5 seconds
+with Hair Trigger alone and in 1 second with Delayed Fuse beside it. With every node that speeds arming it arms in 0.24
+seconds, and in 0.5 with Delayed Fuse beside them.
+
+**RESEARCH.** The two passages of Path of Exile were read again on 2026-12-22, on poedb.tw/us/Saboteur. The page names no
+source for the lines that are not here.
+
+| Lines | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Copies: Saturation, Trail of Wire, Where They Fall | the owner's own option Where They Fall, approved on 2026-11-24 | 1 Fervour, 4 seconds, and that it needs room | one a second for Saturation, and the exception for Ultimates and Movement skills |
+| Overwhelming Presence | the owner's answer for a thrall with no room, "Replace the oldest" (2026-11-24). Path of Exile's Chain Reaction is nearer to the option the owner was offered and did not take: "When your Traps Trigger, your Traps within 2 metres also Trigger" | the oldest goes first | that they do not go off, and 50% |
+| Army of One | Path of Exile's Perfect Crime gives robots and lowers the damage of triggered spells by 30%. As the owner's page describes it, a spell also starts from each robot | devices and player acting from one event, for a smaller figure | turned round, so the gadget's hit brings the player's strike; 25%, 10 metres and once a second |
+
+**NOT PROVED.**
+- Nobody has played it, so nothing shows yet whether a build is too strong. The page marks six as ones that could be:
+  Saturation, Mechanical Familiar, Coordinated Strike, Reinforced Housing, Combat Engineer and Bolted Together. It names
+  turrets as a whole too, above all beside the Ritualist.
+- No test lays a copy where an enemy fell for a trap that a skill's own row places. Saturation's copy of one is tested.
+- Read in the code and not tested: the trap that Scrap Mines leaves of a Bolt Turret or a Ballista takes Precision Placement's
+  damage. The one it leaves of a gadget that an enchantment makes is tested.
+- Left out on purpose, as the page says: minions decide to attack only four times a second; Calculated Risk counts too little
+  evasion; "Each gadget on the battlefield doubles the damage of all your traps" has no limit; Iron Fortress's sentence does
+  not say how its spike traps act; Steady Power leaves out the Fervour that Chained Souls counts as held; Support Network and
+  Mobile Armory have no limit.
+
+---
+
 ## 2026-12-21 — The Masochist tree as the owner approved it: health you owe counts as missing, retaliation strikes as your own hits do, damage around you that is no hit, health costs that strike and shorten cooldowns, and a copied debuff does what its own text says
 
 **SAID FIRST.**

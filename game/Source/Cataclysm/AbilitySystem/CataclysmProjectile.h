@@ -1032,6 +1032,15 @@ public:
 	bool bBlockedByGeometry = false;
 
 	/**
+	 * WHETHER NO WALL STOPS IT: a gadget's shot, for a player who holds Combat Engineer's fifth point, "Your gadgets' shots
+	 * pass through walls" (the owner's approval of 2026-12-21, line 23). Decided as it is fired, by `Fire` for a machine's own
+	 * bolt and for every shot of the skill an enchantment's gadget casts, and by `ACataclysmMinion::LooseAWeaponBoltAt` for
+	 * the player's bolt a machine looses; and kept by what it splits into. Asked by `TraceStep`, so it reaches a skip's next
+	 * hop too. It ends at its range or on what it strikes, as a shot that meets no wall does.
+	 */
+	bool bPassesThroughWalls = false;
+
+	/**
 	 * The actor whose geometry stopped it, or null: for a shot that was not blocked, and for one whose blocker has
 	 * since gone. A round boss room's pillar counts the Psyker's blocks that stop on it this way. Issue #3037, P4 of
 	 * the Psyker's fight.

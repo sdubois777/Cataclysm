@@ -95,6 +95,8 @@
 // For drawing the area a self buff's taunt searched, Warcry's cone or circle (WAR-HAM-P-2, 2026-12-12).
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+// For the tag of a key's cooldown, asked before a gadget move begins one (Scrap and Rebuild, 2026-12-21).
+#include "AbilitySystem/CataclysmSkillSlots.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -148,11 +150,9 @@ namespace
 	 * at 30, Summon Imp at 10, and three deployables at 5 -- so the keystone
 	 * takes a thrall's to 25, an imp's to 5, and a deployable's to the floor.
 	 *
-	 * A THRALL'S AND AN IMP'S RESERVES ARE READ TODAY, A WAR DEPLOYABLE'S IS
-	 * NOT. Subjugate's check for room and Summon Imp's -- the imp's since issue
-	 * #2172 -- are the callers. Nothing reads what a War deployable reserves,
-	 * which is issue #1934's remaining half, so for those the reduction changes
-	 * nothing until something does, and no test can show it.
+	 * A WAR DEPLOYABLE'S IS READ TOO SINCE ISSUE #1934 (2026-11-25), through
+	 * `UCataclysmDeployableSkill::FervourReserveOfKind`, which asks with the
+	 * placed machine's own tags as well as the skill's.
 	 *
 	 * THE ARITHMETIC IS `UCataclysmCommand::ReserveFor` SINCE ISSUE #2787, which
 	 * every kind of minion now asks, the ones no skill makes included; this
@@ -14859,8 +14859,15 @@ void UCataclysmMovementSkill::FinishFlicker()
 
 float UCataclysmDeployableSkill::FervourReserveOfOne() const
 {
-	const AActor* Self = Avatar();
-	return Self ? FervourReserveFor(Self, Params, SkillTags, this) : 0.0f;
+	// THE MACHINE THE POP-UP NAMES, "Each gadget reserves N Fervour": one gadget of the set, and one of the set's first
+	// kind where the set holds no gadget.
+	const FCataclysmMinionSpawn* Named = Params.Minions.FindByPredicate(
+		[](const FCataclysmMinionSpawn& Kind) { return Kind.Count > 0 && ACataclysmMinion::TypeIsAGadget(Kind.Type); });
+	if (!Named)
+	{
+		Named = Params.Minions.FindByPredicate([](const FCataclysmMinionSpawn& Kind) { return Kind.Count > 0; });
+	}
+	return FervourReserveOfKind(Avatar(), Named ? Named->Type : FString());
 }
 
 float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const FString& TypeName) const
@@ -14869,6 +14876,16 @@ float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const 
 	{
 		return 0.0f;
 	}
+	// ASKED AS THE MACHINE IT PLACES: the skill's tags and the machine's own type row's, and `Type.Trap` only for a kind
+	// that is a trap. The Saboteur tree edit, 2026-12-21. Until then this asked with the skill's tags alone, which name no
+	// `Type.Gadget`, so Bag of Tricks, Efficient Design and "Your gadgets reserve 15%-30% reduced Fervour" lowered the
+	// reserve of a gadget an enchantment makes and not a Bolt Turret's or a Ballista's. Those two rows and an enchantment's
+	// are the whole of what names `Type.Gadget` here. IRON FORTRESS'S SKILL IS TAGGED `Type.Trap` because it places traps
+	// too, so its ballistas took what lowers a trap's reserve; each machine is asked as what it is now (a judgement).
+	FGameplayTagContainer Asked = SkillTags;
+	Asked.RemoveTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
+	Asked.AppendTags(ACataclysmMinion::TagsOfType(TypeName));
+
 	// A TRAP TAKES THE ROW'S TRAP FIGURE WHEN IT STATES ONE. The Saboteur rework's slice (a), approved 2026-12-02:
 	// Iron Fortress's ballistas stand until destroyed and reserve 20 each, its spike traps keep a trap's life and
 	// reserve 5 each. Levelled and reduced as the gadget figure is, through the same helper.
@@ -14876,19 +14893,37 @@ float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const 
 	{
 		FCataclysmSkillShapeParams ForATrap = Params;
 		ForATrap.FervourReserve = Params.TrapFervourReserve;
-		return FervourReserveFor(Self, ForATrap, SkillTags, this);
+		return FervourReserveFor(Self, ForATrap, Asked, this);
 	}
-	return FervourReserveFor(Self, Params, SkillTags, this);
+	return FervourReserveFor(Self, Params, Asked, this);
 }
 
 float UCataclysmDeployableSkill::FervourReserveOfSet(const AActor* Self) const
 {
+	const int32 MostActive = FMath::FloorToInt(ACataclysmMinion::TrapsMostActiveFor(Self));
+	int32 TrapsThatMayStand = MostActive > 0 ? MostActive : MAX_int32;
 	float Whole = 0.0f;
 	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
 	{
-		Whole += FervourReserveOfKind(Self, Kind.Type) * static_cast<float>(FMath::Max(0, Kind.Count));
+		int32 Count = FMath::Max(0, Kind.Count);
+		if (!ACataclysmMinion::TypeIsAGadget(Kind.Type))
+		{
+			Count = FMath::Min(Count, TrapsThatMayStand);
+			TrapsThatMayStand -= Count;
+		}
+		Whole += FervourReserveOfKind(Self, Kind.Type) * static_cast<float>(Count);
 	}
 	return Whole;
+}
+
+int32 UCataclysmDeployableSkill::TrapsInTheSet() const
+{
+	int32 Traps = 0;
+	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
+	{
+		Traps += ACataclysmMinion::TypeIsAGadget(Kind.Type) ? 0 : FMath::Max(0, Kind.Count);
+	}
+	return Traps;
 }
 
 bool UCataclysmDeployableSkill::MovesInsteadOfPlacing(const FGameplayAbilitySpecHandle Handle,
@@ -14907,7 +14942,8 @@ bool UCataclysmDeployableSkill::MovesInsteadOfPlacing(const FGameplayAbilitySpec
 	{
 		return false;
 	}
-	if (!UCataclysmCommand::HasRoomToReserve(Self, FervourReserveOfSet(Self)))
+	// THE OLDEST TRAPS MAKE ROOM BEFORE THE GADGETS MOVE, for a set that holds a trap (`ACataclysmMinion::RoomForTraps`).
+	if (!ACataclysmMinion::RoomForTraps(Self, FervourReserveOfSet(Self), TrapsInTheSet()).bFits)
 	{
 		return true;
 	}
@@ -14953,8 +14989,13 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	// issue #2787 ("that's limiting on its own"): a War machine reserves its row's Fervour, so it loses the count cap
 	// it kept while it reserved nothing. A machine that does not fit is refused, nothing is made and nothing is
 	// destroyed, as Summon Imp's is. `ActivateAbility` asks for a whole set before placing any of it.
+	//
+	// A SPIKE TRAP IS A TRAP YOU PLACED (the owner's approval of the Saboteur's changes, 2026-12-21): the oldest traps make
+	// room for it, and under Precision Placement it takes the one before it away, so Iron Fortress leaves its last.
+	const bool bATrap = !ACataclysmMinion::TypeIsAGadget(InTypeName);
 	const float Reserve = FervourReserveOfKind(Self, InTypeName);
-	if (!UCataclysmCommand::HasRoomToReserve(Self, Reserve))
+	const ACataclysmMinion::FTrapRoom Room = ACataclysmMinion::RoomForTraps(Self, Reserve, bATrap ? 1 : 0);
+	if (!Room.bFits)
 	{
 		bRefusedForRoom = true;
 		UE_LOG(LogCataclysm, Log,
@@ -14962,6 +15003,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			*SkillName, Reserve, *UCataclysmSkillTemplate::ReservedFervourByKindText(Self));
 		return nullptr;
 	}
+	Room.ClearTheWay();
 
 	// A GADGET WITH NO DURATION STANDS UNTIL IT IS DESTROYED, the owner's ruling from the playtest, built by the
 	// Saboteur rework's slice (a) (approved 2026-12-02): Bolt Turret, Ballista and Iron Fortress's ballistas state no
@@ -14974,7 +15016,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	// undesigned row got, before a gadget could stand.
 	const float Lifetime = Params.Duration > 0.0f
 		? Params.Duration
-		: (ACataclysmMinion::TypeIsAGadget(InTypeName) ? 0.0f : ACataclysmMinion::SkillTrapSeconds);
+		: (bATrap ? ACataclysmMinion::SkillTrapSeconds : 0.0f);
 
 	// A MACHINE THAT STANDS IS PLACED WITH A SECOND, TAKEN AWAY AT ONCE, as `ACataclysmMinion::PlaceSkillGadget` places
 	// its gadget: `ACataclysmMinion::Spawn` refuses a life span of nought, and the engine's `SetLifeSpan(0)` is "never
@@ -15037,16 +15079,24 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		Machine->bWidensSummonersSiphon = Params.bSiphonsAround;
 
 		// AND THE SABOTEUR'S FERVOUR FOR PLACING IT, "Placing a trap or a gadget generates Fervour". Slice C, 2026-11-24.
-		// A MACHINE THAT IS A TRAP earns the trap-placed rate and raises no event: `trap_placed` is the skill traps'
-		// event (`ACataclysmMinion::PlaceSkillTrap`), and a War trap never raised it, so raising it here would reach
-		// rows written for skill traps. EVERY OTHER MACHINE IS A GADGET (`ACataclysmMinion::IsGadget`): it raises the new
-		// `gadget_placed`, with its tags and itself, as `PlaceSkillGadget` does, and earns the gadget-placed rate.
+		// A MACHINE THAT IS A TRAP earns the trap-placed rate and raises `trap_placed` since 2026-12-21, with its tags and
+		// itself, as `ACataclysmMinion::TellOfATrapPlaced` raises it: "A trap you placed is any trap that a skill of yours puts
+		// down, whatever the skill" (the page the owner approved), so Trapsmith's movement speed answers a spike trap, and so
+		// does the enchantment "Placing a trap generates a burst of evasion". Until then a War trap raised none.
+		// EVERY OTHER MACHINE IS A GADGET (`ACataclysmMinion::IsGadget`): it raises `gadget_placed`, with its tags and
+		// itself, as `PlaceSkillGadget` does, and earns the gadget-placed rate.
 		if (UCataclysmAbilitySystemComponent* Theirs =
 				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
 		{
 			const FGameplayTagContainer MachineTags = Machine->TypeTags;
 			if (Machine->IsTrap())
 			{
+				// WHAT IT DEALS MORE FOR THE OLD TRAPS THAT MADE ROOM, its own or its set's, and Precision Placement's reading,
+				// as a skill trap's placing takes both. The Saboteur tree edit, 2026-12-21.
+				Machine->MadeRoomMorePercent = FMath::Max(Room.MorePercent, TrapsOfThisSetMorePercent);
+				Theirs->NoteTrapsMaximumFervourCouldHold(Reserve);
+				Theirs->ActOnEvent(FName(TEXT("trap_placed")), &MachineTags,
+								   /*EventAmount=*/0.0f, /*bLanded=*/true, Machine);
 				FCataclysmWarFervour::GainOnTrapPlaced(Theirs, MachineTags);
 				// AND ARMED AS IT IS PLACED, for `trap_armed`: a War trap has no arming step (Baited, V4a, ruled
 				// 2026-11-25).
@@ -15063,9 +15113,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			}
 
 			// AND `device_placed` FOR EITHER, a War trap included, a judgement: Razor Instincts says "after placing a trap
-			// or gadget", and `device_placed` is new, so no row written for skill traps alone can reach a War trap
-			// through it, which is the reason a War trap raises no `trap_placed`. The Saboteur's device conditions,
-			// 2026-11-25.
+			// or gadget". The Saboteur's device conditions, 2026-11-25.
 			Theirs->ActOnEvent(FName(TEXT("device_placed")), &MachineTags,
 							   /*EventAmount=*/0.0f, /*bLanded=*/true, Machine);
 		}
@@ -15095,7 +15143,16 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	if (MovesInsteadOfPlacing(Handle, ActorInfo))
 	{
 		bRefusedForRoom = true;
+		// AND THE COOLDOWN IT STARTS IS A GADGET MOVE'S, which Scrap and Rebuild shortens (2026-12-21). One that ran
+		// already, for a skill with a use to spare, was not started by this move and is not.
+		UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(ActorInfo->AbilitySystemComponent.Get());
+		const bool bRanAlready = Theirs && Theirs->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(Slot));
 		CommitAbilityCooldown(Handle, ActorInfo, ActivationInfo, /*ForceCooldown=*/false);
+		if (Theirs && !bRanAlready)
+		{
+			Theirs->NoteGadgetMoveBeganCooldown(Slot);
+		}
 		if (AActor* Mover = Avatar())
 		{
 			const FVector Aim = AimPoint();
@@ -15133,7 +15190,8 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	const float Whole = FervourReserveOfSet(Self);
 	// A SET OF TRAPS ALONE THAT CANNOT FIT, or a gadget set with no gadget standing to move, is refused as before: a
 	// gadget set with a gadget to move never reaches here (`MovesInsteadOfPlacing` above).
-	if (!UCataclysmCommand::HasRoomToReserve(Self, Whole))
+	const ACataclysmMinion::FTrapRoom Room = ACataclysmMinion::RoomForTraps(Self, Whole, TrapsInTheSet());
+	if (!Room.bFits)
 	{
 		bRefusedForRoom = true;
 		const UCataclysmAbilitySystemComponent* Pool =
@@ -15146,6 +15204,9 @@ void UCataclysmDeployableSkill::ActivateAbility(
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+	// THE OLD TRAPS GO FOR THE WHOLE SET, AND EVERY TRAP OF THE SET DEALS MORE FOR IT: the set is one placing (a judgement).
+	Room.ClearTheWay();
+	TGuardValue<float> MadeRoomForTheSet(TrapsOfThisSetMorePercent, Room.MorePercent);
 
 	// PUT DOWN WHERE IT WAS AIMED, WHICH IS THE POINT OF THE SHAPE. A deployable
 	// with no Range goes at the caster's feet, which is what a spike trap laid

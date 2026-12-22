@@ -2137,21 +2137,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Within Seconds Of Gadget Struck"),
 
 	/**
-	 * The character's Fervour has no room to reserve another skill trap. The Saboteur's device conditions, 2026-11-25:
-	 * Overwhelming Presence, as the passive order fixes the owner approved on 2026-11-24 reword it, "While your Fervour
-	 * has no room to reserve another trap, you deal 50% more trap damage and trap trigger radius is doubled".
-	 *
-	 * TRUE WHEN AT LEAST ONE SLOT IS CONVERTED INTO A SKILL TRAP AND NONE OF THEM COULD RESERVE ANOTHER
-	 * (`UCataclysmCommand::HasRoomToReserve` with `ACataclysmMinion::SkillTrapReserveFor`); false for a character with no
-	 * trap slot, which has no trap to place. FILLED ONLY WHEN A ROW ASKS, by `WithEnemiesInReach`, because it asks a
-	 * stat of every slot.
-	 *
-	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
-	 */
-	NoRoomForATrap
-		UMETA(DisplayName = "No Room For A Trap"),
-
-	/**
 	 * The class resource is AT OR BELOW that PERCENTAGE of its maximum: the complement of `ClassResourceAbovePercent`,
 	 * with its three clauses in the same order. The Saboteur's rows of 2026-11-25, for Durable Modifications' "+3% damage
 	 * reduction per point (multiplicative). At 4 points: This damage reduction is doubled while above 50% maximum
@@ -3375,6 +3360,15 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerSkillReady
 		UMETA(DisplayName = "Per Skill Ready"),
+
+	/**
+	 * `Value` per minion the character commands that is NEITHER A TRAP NOR A GADGET: the Ritualist's eight nodes and options
+	 * that grow with "each minion you have, not counting traps and gadgets" (the owner's answer of 2026-12-21 to question 7
+	 * of the Saboteur's changes). Every other `PerMinionHeld` row still counts traps and gadgets. Read from
+	 * `FCataclysmStatConditions::MinionsHeldBesidesDevices`. Appended, so no other scale's value moves.
+	 */
+	PerMinionHeldBesidesDevices
+		UMETA(DisplayName = "Per Minion Held Besides Traps And Gadgets"),
 };
 
 /**
@@ -4082,16 +4076,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/**
 	 * The Saboteur's device conditions, 2026-11-25. The distance in metres from the character to the nearest gadget it
 	 * commands, or -1 with none (`OwnGadgetWithinMetres`); the seconds since one of its gadgets took a landed blow, or -1
-	 * (`WithinSecondsOfGadgetStruck`); whether its Fervour has no room to reserve another skill trap, filled only when a
-	 * row asks (`NoRoomForATrap`); and whether the target's record of the asker's traps was read, and whether that target
+	 * (`WithinSecondsOfGadgetStruck`); and whether the target's record of the asker's traps was read, and whether that target
 	 * set off one other than the trap whose blow this is (`TargetNotYetTriggeredYourTrap`).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float MetresToNearestOwnGadget = -1.0f;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceGadgetStruck = -1.0f;
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bNoRoomForATrap = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetTrapHistoryKnown = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -4163,6 +4154,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * default is 0 and not the -1 the readings above use to mean "not asked".
 	 */
 	int32 MinionsHeld = 0;
+
+	/** How many of those are neither a trap nor a gadget. See `ECataclysmStatScale::PerMinionHeldBesidesDevices`. */
+	int32 MinionsHeldBesidesDevices = 0;
 
 	/**
 	 * How many kinds of minion those are, beyond the first. The Death line's finishing slice B (2026-11-26). See
@@ -5853,7 +5847,7 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bGadgetExplodes = false;
 
 	/**
-	 * The wearer's nearest skill gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
+	 * The wearer's nearest gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
 	 * enemy the wearer's own hit struck, at 1 + `Percent`/100 of its shot: `gadgets_attack_hit_enemy`, on `hit_dealt`.
 	 * Coordinated Strike, window 2. Never for a device's or a minion's blow.
 	 */
@@ -6475,22 +6469,19 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bTauntNearTrap = false;
 
 	/**
-	 * Set, this action PLACES THE LAST TRAP AGAIN where the movement began, armed at once: Trail of Wire, V4a,
-	 * 2026-11-25. On `movement_skill` only. See `UCataclysmAbilitySystemComponent::QueueLastTrapPlacedAgain`.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bPlaceLastTrapAgain = false;
-
-	/**
 	 * Set, this action ANSWERS AN EVADED BLOW with the wearer's traps and gadgets: Counterfire, V4b, 2026-11-25. On
 	 * `dodge` only. See `UCataclysmAbilitySystemComponent::QueueCounterfire`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bCounterfire = false;
 
-	/** Set, Where They Fall's copy on a kill (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopyAt`. */
+	/**
+	 * Set, a copy of the last trap placed, lasting `Percent` seconds: Saturation on `dodge`, Trail of Wire on
+	 * `movement_skill` and Where They Fall on `kill`, within `EventValue` metres of a device (V5a, 2026-11-25; one action
+	 * for the three since 2026-12-21). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopy`.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bCopyLastTrapAtKill = false;
+	bool bCopyLastTrap = false;
 
 	/** Set, Crossfire's repeats of a hit (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::RepeatFromDevices`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -6609,14 +6600,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNearestTrapOnly = false;
 
 	/**
-	 * Set, this action MAKES THE WEARER'S NEAREST STANDING SKILL GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
-	 * moving a pool: on `trap_triggered` and no other, the gadget casting its skill once, free, at that enemy, priced and
-	 * announced as its clock's cast, its clock unchanged. `Percent` is a "more" in per cent on that one shot, 100 for none;
+	 * Set, this action MAKES THE WEARER'S NEAREST STANDING GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
+	 * moving a pool: on `trap_triggered` and no other, a skill gadget casting its skill once, free, at that enemy, priced and
+	 * announced as its clock's cast, and a machine striking it with its own blow (since 2026-12-21), its clock unchanged.
+	 * `Percent` is a "more" in per cent on that one shot, 100 for none;
 	 * `EventValue` the metres from the trap the gadget must stand within, nought for any distance; `EveryNth`, when above
 	 * one, the count of the wearer's triggered traps it fires on, with no window (`CountWindowSeconds` nought). Ruled
 	 * 2026-10-22 (traps layer 6, J1 to J10), for "When a trap is triggered near an active gadget, the gadget fires an
-	 * immediate bonus shot at the triggering enemy" and "For every 3 traps triggered, your nearest gadget fires a massive
-	 * overcharged shot dealing 200%-400% of its normal damage". SKILL GADGETS ONLY (J2). See
+	 * immediate bonus shot at the triggering enemy, no more than once a second" and "For every 3 traps triggered, your
+	 * nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal damage". See
 	 * `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`.
 	 */
 	bool bGadgetFiresAtTrapEnemy = false;

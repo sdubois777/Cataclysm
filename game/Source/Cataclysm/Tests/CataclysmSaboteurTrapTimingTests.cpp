@@ -19,7 +19,10 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * THE SABOTEUR'S TRAP TIMING, the C1 plan, accepted as written by the coordinating session on 2026-11-25.
+ * THE SABOTEUR'S TRAP TIMING, the C1 plan, accepted as written by the coordinating session on 2026-11-25. Two of its nodes
+ * changed with the owner's approval of 2026-12-21: Hair Trigger gives arming speed where it armed a trap at once, and
+ * Volatile Casing gives trap damage where it shortened the arming of the player's other traps, so its test is gone from here
+ * and `Cataclysm.SaboteurTreeEditRows.` reads its row.
  *
  * WHAT IS EXERCISED THROUGH ITS REAL SITE: placing a skill trap (`ACataclysmMinion::PlaceSkillTrap`), its arming timer
  * and its quarter-second step, both driven by the world's clock (`CataclysmTestWorld::RunClock`), and the forced
@@ -173,13 +176,15 @@ CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingExactArmingTest,
 // Hair Trigger and Delayed Fuse's second
 // ---------------------------------------------------------------------------
 
-CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingInstantAndFuseTest,
-	"Cataclysm.SaboteurTrapTiming.HairTriggerArmsAtOnceAndBeatsDelayedFusesExtraSecond")
+CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingSpeedAndFuseTest,
+	"Cataclysm.SaboteurTrapTiming.HairTriggersArmingSpeedHalvesTheDelayAndDelayedFusesSecondCountsBesideIt")
 {
 	using namespace CataclysmSaboteurTrapTimingTest;
-	// FOUR TRAPS, EACH PLACED UNDER ITS OWN ROWS: THE CONTROL with none (1 s); Delayed Fuse's extra second (2 s);
-	// Hair Trigger's flag (armed at placing); and both, where the flag wins (the C1 plan's judgement, ruled). The clock
-	// then shows the fused one unarmed at 1.05 s and armed at 2.05 s.
+	// FOUR TRAPS, EACH PLACED UNDER ITS OWN ROWS: THE CONTROL with none (1 s); Delayed Fuse's extra second (2 s); Hair
+	// Trigger's 100% arming speed (0.5 s); and both, where the second is added before the speed divides it (1 s). The clock
+	// then shows the quick one armed at 0.7 s and none of the others, the plain one and the one under both armed at 1.15 s
+	// and the fused one not, and that one armed at 2.2 s. Until 2026-12-21 Hair Trigger armed a trap as it was placed, and
+	// Delayed Fuse's second did nothing beside it.
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -194,81 +199,32 @@ CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingInstantAndFuseTest,
 	ACataclysmMinion* Plain = Player.Place(3.0f);
 	Player.Holds({{ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f}});
 	ACataclysmMinion* Fused = Player.Place(6.0f);
-	Player.Holds({{ACataclysmMinion::TrapsArmInstantlyStat, 1.0f}});
-	ACataclysmMinion* Instant = Player.Place(9.0f);
-	Player.Holds({{ACataclysmMinion::TrapsArmInstantlyStat, 1.0f}, {ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f}});
+	Player.Holds({{ACataclysmMinion::TrapArmingSpeedStat, 100.0f, ECataclysmStatBucket::Increased}});
+	ACataclysmMinion* Quick = Player.Place(9.0f);
+	Player.Holds({{ACataclysmMinion::TrapArmingSpeedStat, 100.0f, ECataclysmStatBucket::Increased},
+				  {ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f}});
 	ACataclysmMinion* Both = Player.Place(12.0f);
-	if (!TestTrue(TEXT("set-up: the four traps are placed"), Plain && Fused && Instant && Both))
+	if (!TestTrue(TEXT("set-up: the four traps are placed"), Plain && Fused && Quick && Both))
 	{
 		return false;
 	}
 	TestFalse(TEXT("control: the plain trap is not armed at placing"), Plain->bSkillTrapArmed);
 	TestEqual(TEXT("control: it arms at an age of 1 s"), Plain->SkillTrapArmsAtAgeSeconds, 1.0f, 0.001f);
 	TestEqual(TEXT("Delayed Fuse's extra second: it arms at 2 s"), Fused->SkillTrapArmsAtAgeSeconds, 2.0f, 0.001f);
-	TestTrue(TEXT("Hair Trigger's flag: armed at placing"), Instant->bSkillTrapArmed);
-	TestTrue(TEXT("both held: armed at placing, the flag beating the extra second"), Both->bSkillTrapArmed);
+	TestFalse(TEXT("Hair Trigger's arming speed: not armed at placing"), Quick->bSkillTrapArmed);
+	TestEqual(TEXT("and armed at half a second"), Quick->SkillTrapArmsAtAgeSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("both held: (1 + 1) / 2, one second"), Both->SkillTrapArmsAtAgeSeconds, 1.0f, 0.001f);
 
-	CataclysmTestWorld::RunClock(World, 1.05f);
-	TestTrue(TEXT("1.05 s in, the plain trap is armed"), Plain->bSkillTrapArmed);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestTrue(TEXT("0.7 s in, the quick trap is armed"), Quick->bSkillTrapArmed);
+	TestFalse(TEXT("and none of the others: the plain one"), Plain->bSkillTrapArmed);
+	TestFalse(TEXT("nor the one under both"), Both->bSkillTrapArmed);
+	CataclysmTestWorld::RunClock(World, 0.45f);
+	TestTrue(TEXT("1.15 s in, the plain trap is armed"), Plain->bSkillTrapArmed);
+	TestTrue(TEXT("and the one under both"), Both->bSkillTrapArmed);
 	TestFalse(TEXT("and the fused one is not"), Fused->bSkillTrapArmed);
-	CataclysmTestWorld::RunClock(World, 1.0f);
-	TestTrue(TEXT("2.05 s in, the fused one is armed"), Fused->bSkillTrapArmed);
-	return true;
-}
-
-// ---------------------------------------------------------------------------
-// Volatile Casing
-// ---------------------------------------------------------------------------
-
-CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingVolatileCasingTest,
-	"Cataclysm.SaboteurTrapTiming.VolatileCasingShortensArmingForEachOtherTrapDownToATenthOfASecond")
-{
-	using namespace CataclysmSaboteurTrapTimingTest;
-	// FOUR TRAPS STANDING. THE CONTROL: a fifth placed with no row arms at 1 s, whatever stands. With 0.2 s less for each
-	// other trap, a sixth (five others) arms at 1 - 1.0, held at the floor of 0.1 s; with 0.15 s less, a seventh (six
-	// others) arms at 1 - 0.9 = 0.1 s by the sum; with 0.1 s less, an eighth (seven others) at 0.3 s. On the clock: the
-	// floored trap is armed 0.2 s in, well before the first quarter-second step, and the 0.3 s one is not. 0.2 AND NOT
-	// 0.15 (window war2-w1): a timer set before the manager first ticks is pending until that tick, so the 0.1 s timer
-	// falls due at exactly 0.15 s, and a timer fires only once the clock is past its time, not at it.
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FTrapTimingPlayer Player(World, FVector::ZeroVector);
-	if (!TestTrue(TEXT("set-up: a player who can place traps"), Player.IsUsable()))
-	{
-		return false;
-	}
-	for (int32 Index = 0; Index < 4; ++Index)
-	{
-		if (!TestNotNull(TEXT("set-up: a trap standing"), Player.Place(3.0f + 3.0f * Index)))
-		{
-			return false;
-		}
-	}
-	ACataclysmMinion* Plain = Player.Place(15.0f);
-	Player.Holds({{ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat, 0.2f}});
-	ACataclysmMinion* Floored = Player.Place(18.0f);
-	Player.Holds({{ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat, 0.15f}});
-	ACataclysmMinion* AtTheFloor = Player.Place(21.0f);
-	Player.Holds({{ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat, 0.1f}});
-	ACataclysmMinion* Shortened = Player.Place(24.0f);
-	if (!TestTrue(TEXT("set-up: the four traps are placed"), Plain && Floored && AtTheFloor && Shortened))
-	{
-		return false;
-	}
-	TestEqual(TEXT("control: with four others standing and no row, 1 s"), Plain->SkillTrapArmsAtAgeSeconds, 1.0f, 0.001f);
-	TestEqual(TEXT("0.2 s less for each of five others: held at the floor, 0.1 s"), Floored->SkillTrapArmsAtAgeSeconds,
-			  ACataclysmMinion::SkillTrapArmingFloorSeconds, 0.001f);
-	TestEqual(TEXT("0.15 s less for each of six others: 0.1 s"), AtTheFloor->SkillTrapArmsAtAgeSeconds, 0.1f, 0.001f);
-	TestEqual(TEXT("0.1 s less for each of seven others: 0.3 s"), Shortened->SkillTrapArmsAtAgeSeconds, 0.3f, 0.001f);
-
-	CataclysmTestWorld::RunClock(World, 0.2f);
-	TestTrue(TEXT("0.2 s in, the floored trap is armed"), Floored->bSkillTrapArmed);
-	TestFalse(TEXT("and the 0.3 s one is not"), Shortened->bSkillTrapArmed);
-	TestFalse(TEXT("control: nor the plain one"), Plain->bSkillTrapArmed);
+	CataclysmTestWorld::RunClock(World, 1.05f);
+	TestTrue(TEXT("2.2 s in, the fused one is armed"), Fused->bSkillTrapArmed);
 	return true;
 }
 
@@ -331,9 +287,9 @@ CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingRowsTest,
 	"Cataclysm.SaboteurTrapTiming.TheGeneratedRowsGiveEachFigureAtItsPoints")
 {
 	using namespace CataclysmSaboteurTrapTimingTest;
-	// THE GENERATED ROWS, judged by the pipeline with a trap's or a gadget's tag. Hair Trigger: no flag at 4 points (the
-	// control), the flag at 5. Hair Wire: no arming speed at 3 points (the control), 20% at 4. Volatile Casing: 0.1 s a
-	// point, 0.8 at 8. Minefield: 10% arming speed a point, 80% at 8. Field Engineer: 12% gadget attack speed a point,
+	// THE GENERATED ROWS, judged by the pipeline with a trap's or a gadget's tag. Hair Trigger: no arming speed at 4 points
+	// (the control), 100% at 5 and still 100% at 8, which is granted once. Hair Wire: no arming speed at 3 points (the
+	// control), 20% at 4. Minefield: 10% arming speed a point, 80% at 8. Field Engineer: 12% gadget attack speed a point,
 	// 96% at 8. Delayed Fuse at 6 points: 90% trap damage, one extra second, the flag.
 	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
 	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
@@ -349,8 +305,8 @@ CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingRowsTest,
 	};
 	const TArray<FNodeRows> Expected = {
 		{TEXT("Saboteur_basic_trunk_001"), 2}, {TEXT("Saboteur_basic_trap_stem_002"), 2},
-		{TEXT("Saboteur_basic_trap_stem_003"), 1}, {TEXT("Saboteur_basic_trap_qty_001"), 2},
-		{TEXT("Saboteur_basic_gadget_stem_001"), 1}, {TEXT("Saboteur_basic_trap_ql_003"), 3}};
+		{TEXT("Saboteur_basic_trap_qty_001"), 2}, {TEXT("Saboteur_basic_gadget_stem_001"), 2},
+		{TEXT("Saboteur_basic_trap_ql_003"), 3}};
 	for (const FNodeRows& Each : Expected)
 	{
 		const int32 Held = UCataclysmPassiveTree::EffectsFor(Effects, FName(Each.Node)).Num();
@@ -374,20 +330,18 @@ CATACLYSM_TRAP_TIMING_TEST(FCataclysmTrapTimingRowsTest,
 		return TrapTimingGenerated(Nodes, Effects, Node, Points, Stat, Tag).SumOfIncreases;
 	};
 
-	TestEqual(TEXT("control: Hair Trigger at 4 points, no flag"),
-			  Flat(TEXT("Saboteur_basic_trunk_001"), 4, ACataclysmMinion::TrapsArmInstantlyStat, Trap), 0.0f, 0.001f);
-	TestEqual(TEXT("Hair Trigger at 5 points, the flag"),
-			  Flat(TEXT("Saboteur_basic_trunk_001"), 5, ACataclysmMinion::TrapsArmInstantlyStat, Trap), 1.0f, 0.001f);
+	TestEqual(TEXT("control: Hair Trigger at 4 points, no arming speed"),
+			  Increases(TEXT("Saboteur_basic_trunk_001"), 4, ACataclysmMinion::TrapArmingSpeedStat, Trap), 0.0f, 0.001f);
+	TestEqual(TEXT("Hair Trigger at 5 points, 100% arming speed"),
+			  Increases(TEXT("Saboteur_basic_trunk_001"), 5, ACataclysmMinion::TrapArmingSpeedStat, Trap), 100.0f, 0.001f);
+	TestEqual(TEXT("and at 8 points still 100%"),
+			  Increases(TEXT("Saboteur_basic_trunk_001"), 8, ACataclysmMinion::TrapArmingSpeedStat, Trap), 100.0f, 0.001f);
 	TestEqual(TEXT("control: Hair Wire at 3 points, no arming speed"),
 			  Increases(TEXT("Saboteur_basic_trap_stem_002"), 3, ACataclysmMinion::TrapArmingSpeedStat, Trap), 0.0f,
 			  0.001f);
 	TestEqual(TEXT("Hair Wire at 4 points, 20% arming speed"),
 			  Increases(TEXT("Saboteur_basic_trap_stem_002"), 4, ACataclysmMinion::TrapArmingSpeedStat, Trap), 20.0f,
 			  0.001f);
-	TestEqual(TEXT("Volatile Casing at 8 points, 0.8 s less for each other trap"),
-			  Flat(TEXT("Saboteur_basic_trap_stem_003"), 8, ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat,
-				   Trap),
-			  0.8f, 0.001f);
 	TestEqual(TEXT("Minefield at 8 points, 80% arming speed"),
 			  Increases(TEXT("Saboteur_basic_trap_qty_001"), 8, ACataclysmMinion::TrapArmingSpeedStat, Trap), 80.0f,
 			  0.001f);

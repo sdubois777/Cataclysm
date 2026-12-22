@@ -529,6 +529,13 @@ public:
 	float TrapWornRearmSeconds() const;
 
 	/**
+	 * `trap_burning_patch_seconds`: how many seconds the burning patch of a trap that goes off stays (Volatile Mixture at 5
+	 * points; the Saboteur tree edit, 2026-12-21). Asked with the tags of the trap's cast by `LeaveTheTrapsBurningPatch`.
+	 * Nought is no patch. Flat; no gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TrapBurningPatchSecondsStat;
+
+	/**
 	 * `trap_cuts_each_for_seconds`: "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5
 	 * seconds" (Gut Wire's skill enchantment, WAR-DAG-H-2, accepted by the coordinating session 2026-12-21). Asked with the
 	 * skill's tags; flat; rows from several items ADD. Above nought, a use of a row stating `PlacesTrap=1` places a trap
@@ -1172,7 +1179,8 @@ public:
 	 * Whether a press of this skill slows its user: a skill on the basic attack, Heavy, Special or Ultimate slot, unless
 	 * it is an aura, a movement skill, a self buff, a summon or a deployable. A support never slows either. So only an
 	 * attack, a curse and a projectile skill slow: the owner's answer on issue #3197, 2026-12-06, "Yes, none of them
-	 * slow (Recommended)", for gadgets, summons and self buffs.
+	 * slow (Recommended)", for gadgets, summons and self buffs. AND NONE OF THOSE THAT PLACES OR LEAVES A TRAP since
+	 * 2026-12-21, for every character: the owner's approval of the Saboteur's changes, question 2, "No, none of them".
 	 */
 	bool SlowsWhileInUse() const;
 
@@ -1182,9 +1190,13 @@ public:
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
 	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
-	 * ASkillInUseBlocks`).
+	 * ASkillInUseBlocks`), but for one that places a gadget in the hands of a player who holds Field Engineer's fourth
+	 * point, which that function answers.
 	 */
 	bool NeverWaitsForAnotherSkill() const;
+
+	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
+	virtual bool PlacesAGadget() const { return false; }
 
 	/**
 	 * Whether this skill keeps the player's other skills waiting for as long as its ability runs, and not only for its
@@ -3178,16 +3190,32 @@ protected:
 	/**
 	 * Leave the zone a ROW gives this skill, at a point, if a row gives one. Ruled 2026-10-06.
 	 *
-	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts,
-	 * asked with this skill's own tags. Nought, which is every character with no such row, leaves nothing.
+	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts, or
+	 * `TrapBurningPatchSecondsStat`, asked with this skill's own tags. Nought, which is every character with no such
+	 * row, leaves nothing.
 	 *
 	 * A SKILL THAT STATES GROUND OF ITS OWN KEEPS IT AND GETS NONE FROM A ROW, whatever the row says.
 	 *
 	 * THE ZONE IS PRICED AND LEFT AS A SKILL'S OWN GROUND IS, by `LeaveZoneAlong`, so the duration row, the
 	 * only-one row and every row a zone reads reach it. It carries the skill's own damage type. It does not carry
 	 * the skill's curse or heal its owner: those are what one skill's designed ground does.
+	 *
+	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+
+	/**
+	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
+	 * burning patch for 2 seconds dealing 10% of their damage per second" (Volatile Mixture at 5 points; the Saboteur tree
+	 * edit, 2026-12-21). Called once, as a use begins, and nothing for every use that no trap casts.
+	 *
+	 * ONE EACH TIME A TRAP GOES OFF, WHATEVER IT CASTS: where a strike is centred, and otherwise where the cast is aimed,
+	 * which is the enemy that set the trap off, or the trap itself when none did. AS WIDE AS THE STRIKE, and never narrower
+	 * than a row's other zones. The rest is `LeaveRowZoneAt`'s: a skill that states ground of its own keeps that ground
+	 * instead. A TRAP THAT NOTHING SETS OFF LEAVES NONE: Iron Fortress's spike trap, which strikes by a clock, and the one
+	 * Scrap Mines leaves, which fires a gadget's shot. Judgements, in `docs/DECISIONS.md`.
+	 */
+	void LeaveTheTrapsBurningPatch();
 
 	/**
 	 * What `LeaveGroundAlong` and `LeaveRowZoneAt` both do once each has decided there is a zone to leave: price a

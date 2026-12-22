@@ -356,6 +356,24 @@ namespace
 	}
 
 	/**
+	 * WHOSE EVASION MEETS A BLOW ON `Defender`: its own, or, for a gadget of a player who holds Mechanical Familiar, that
+	 * PLAYER'S. Line 3 of the Saboteur's changes, approved by the owner on 2026-12-21: "Your gadgets evade hits with your own
+	 * evasion chance."
+	 *
+	 * THE PLAYER'S WHOLE EVASION STEP AND NOT ONE NUMBER, so a gadget evades what the player would evade of that same blow:
+	 * the rows about the blow ("Cannot evade melee attacks"), the rows about the player ("while you are moving"), the share
+	 * of it that area damage meets, the overwhelm and the cap of 60. A minion has no combat attribute set, so a gadget has
+	 * no evasion of its own that this could replace, and without the row it evades nothing, as before.
+	 */
+	const UAbilitySystemComponent* EvaderOf(const UAbilitySystemComponent* Defender)
+	{
+		const ACataclysmMinion* Gadget =
+			Defender ? Cast<const ACataclysmMinion>(Defender->GetAvatarActor()) : nullptr;
+		const UCataclysmAbilitySystemComponent* Players = Gadget ? Gadget->PlayerItEvadesAs() : nullptr;
+		return Players ? Players : Defender;
+	}
+
+	/**
 	 * What a commanded defender takes of a blow, from its commander's `minion_damage_taken`: Called to Heel, "Your
 	 * permanent minions take 3% reduced damage per point while they are within 8 metres of you" (built for Grave Pact in
 	 * the Death trees' slice C6d1, 2026-11-25, which has no such row since 2026-12-21). One plus its increases, times its
@@ -925,11 +943,17 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	// line's finishing slice E, 2026-11-26). Its row is `evasion_against_area_percent` 50 under `while_moving`, asked of
 	// the defender with the blow as evasion is, so the condition is the row's. Asked only for an area hit the step would
 	// otherwise refuse, so no roll is drawn for one without the row, and every other blow is as it was.
-	const float AreaShare = Hit.bIsArea && !Hit.bIsDamageOverTime && !Hit.bCannotBeEvaded && !Hit.bCannotBeMitigated && Combat
-		? FMath::Clamp(DefenderStat(Defender, EvasionAgainstAreaPercentStat, 0.0f, BlowOf(Hit)), 0.0f, 100.0f)
+	//
+	// AND BOTH FIGURES ARE THE PLAYER'S FOR A GADGET OF A PLAYER WHO HOLDS MECHANICAL FAMILIAR (2026-12-21). See `EvaderOf`.
+	const UAbilitySystemComponent* const Evader = EvaderOf(Defender);
+	const UCataclysmCombatAttributeSet* const EvadersCombat =
+		Evader == Defender ? Combat : Evader->GetSet<UCataclysmCombatAttributeSet>();
+	const float AreaShare =
+		Hit.bIsArea && !Hit.bIsDamageOverTime && !Hit.bCannotBeEvaded && !Hit.bCannotBeMitigated && EvadersCombat
+		? FMath::Clamp(DefenderStat(Evader, EvasionAgainstAreaPercentStat, 0.0f, BlowOf(Hit)), 0.0f, 100.0f)
 		: 0.0f;
 	if ((!Hit.bIsArea || AreaShare > 0.0f) && !Hit.bIsDamageOverTime && !Hit.bCannotBeEvaded && !Hit.bCannotBeMitigated
-		&& Combat)
+		&& EvadersCombat)
 	{
 		const float Roll = EvasionRoll >= 0.0f ? EvasionRoll
 											   : CataclysmPercentDraw::Draw();
@@ -949,7 +973,7 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// AN AREA HIT MEETS THE ROW'S SHARE OF THE WHOLE CHANCE, after the overwhelm and the cap: half of what a direct
 		// attack meets, so never above 30.
 		const float AreaFraction = Hit.bIsArea ? AreaShare / 100.0f : 1.0f;
-		if (Roll < AreaFraction * EvasionChanceMet(DefenderStat(Defender, TEXT("evasion"), Combat->GetEvasion(), BlowOf(Hit)),
+		if (Roll < AreaFraction * EvasionChanceMet(DefenderStat(Evader, TEXT("evasion"), EvadersCombat->GetEvasion(), BlowOf(Hit)),
 												   Hit.OverwhelmPoints))
 		{
 			Result.bEvaded = true;
@@ -1006,6 +1030,9 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	{
 		Damage *= FMath::Max(0.0f, Hit.NonCriticalDamagePercent) / 100.0f;
 	}
+
+	// AND THE HIT AS IT WAS STRUCK, KEPT BEFORE ANY DEFENCE MEETS IT, for the Army of One (2026-12-21).
+	Result.Struck = Damage;
 
 	// A TICK OF CONVERTED DAMAGE MEETS NONE OF STEPS 2 TO 6, NOR THE SLASHING BONUS AT STEP 9. Ruled by the
 	// coordinating session 2026-11-01, and by the project owner the same day: "No: stored total is fixed". The blow

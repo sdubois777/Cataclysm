@@ -6940,25 +6940,44 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	ACataclysmMinion* DeployOne(const FString& InTypeName);
 
-	/** What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. */
+	/**
+	 * What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. One
+	 * GADGET of the set, and one of the set's first kind where it holds none: the figure the skill's pop-up names.
+	 */
 	float FervourReserveOfOne() const;
 
 	/**
 	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a
-	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced as `FervourReserveOfOne`
-	 * is. The Saboteur rework's slice (a), approved 2026-12-02, for Iron Fortress's two kinds.
+	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced. The Saboteur rework's slice
+	 * (a), approved 2026-12-02, for Iron Fortress's two kinds. REDUCED BY THE ROWS THAT NAME THE MACHINE since 2026-12-21:
+	 * asked with the skill's tags and `ACataclysmMinion::TagsOfType` of the kind, so a row naming `Type.Gadget` reaches a
+	 * Bolt Turret as it reaches a gadget an enchantment makes, and one naming `Type.Trap` reaches a trap alone.
 	 */
 	float FervourReserveOfKind(const AActor* Self, const FString& TypeName) const;
 
-	/** What the whole set one use places reserves for `Self`: each kind's count times `FervourReserveOfKind`. */
+	/**
+	 * What the whole set one use places reserves for `Self`: each kind's count times `FervourReserveOfKind`. NO MORE TRAPS
+	 * THAN MAY STAND while Precision Placement's limit is held (`trap_most_active`): each trap of the set takes the one
+	 * before it away, so the set holds one trap's reserve in the end (a judgement of 2026-12-21).
+	 */
 	float FervourReserveOfSet(const AActor* Self) const;
+
+	/** How many machines of the set are traps: Iron Fortress's three spike traps. */
+	int32 TrapsInTheSet() const;
+
+	/**
+	 * What the traps of the set being placed deal more, in per cent, because the oldest standing traps made room for the
+	 * whole set: Overwhelming Presence, 2026-12-21. Held while `ActivateAbility` places the set and nought otherwise.
+	 */
+	float TrapsOfThisSetMorePercent = 0.0f;
 
 	/**
 	 * Whether any machine this skill places is a gadget (`ACataclysmMinion::TypeIsAGadget`). A use that cannot fit its
 	 * whole set's reserve then moves every gadget the caster commands to the aimed point instead, at the use's cost and
-	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move.
+	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move. Read too by
+	 * `UCataclysmAbilitySystemComponent::MayBeginBesideAnother`, for Field Engineer (2026-12-21).
 	 */
-	bool PlacesAGadget() const;
+	virtual bool PlacesAGadget() const override;
 
 	/** How many gadgets the last use moved instead of placing anything. Read by tests. */
 	int32 GadgetsMovedForWantOfRoom = 0;

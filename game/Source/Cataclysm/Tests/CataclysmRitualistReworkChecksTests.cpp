@@ -26,8 +26,8 @@
  * The four claims the Ritualist audit of 2026-11-24 asked to be measured before the reworked nodes state them to a
  * player, each in the shape of the row that rests on it. The rows are granted by hand, so each case varies one thing:
  *
- *   (a) a `minion_damage` row scaled by `minions_held` changes a minion's blow: Legion, and Set the Pack On's "more"
- *       under its condition, scaled.
+ *   (a) a `minion_damage` row scaled by the minions held (`minions_held_besides_devices` since 2026-12-21) changes a
+ *       minion's blow: Legion, and Set the Pack On's "more" under its condition, scaled.
  *   (b) a summoner's own `stationary_for_seconds` is judged on its minion's blow: Measured Words.
  *   (c) a spell's hit leeches energy shield through `energy_shield_leech` scoped to `Type.Spell`: Steady Hand.
  *   (d) under Conduit an enemy only a minion hit counts as one the summoner damaged: Conduit's reworded last clause;
@@ -156,7 +156,7 @@ bool FCataclysmReworkLegionTest::RunTest(const FString&)
 	FReworkCheckScopedActor Summoner(World, FVector::ZeroVector);
 	FReworkCheckScopedActor Target(World, FVector(4 * M, 0, 0));
 	FCataclysmStatModifier PerMinion = Row(ECataclysmStatBucket::Increased, 10.0f);
-	PerMinion.Scale = ECataclysmStatScale::PerMinionHeld;
+	PerMinion.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 	PerMinion.ScaleStep = 1.0f;
 	Summoner.Hold({{FName(TEXT("minion_damage")), PerMinion}});
 
@@ -203,7 +203,7 @@ bool FCataclysmReworkPackTest::RunTest(const FString&)
 	FCataclysmStatModifier Pack = Row(ECataclysmStatBucket::More, 3.0f);
 	Pack.Condition = ECataclysmStatCondition::TargetDamagedByYouWithinSeconds;
 	Pack.ConditionValue = 2.0f;
-	Pack.Scale = ECataclysmStatScale::PerMinionHeld;
+	Pack.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 	Pack.ScaleStep = 1.0f;
 	Summoner.Hold({{FName(TEXT("minion_damage")), Pack}});
 

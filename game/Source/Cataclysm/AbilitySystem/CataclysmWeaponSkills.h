@@ -118,6 +118,25 @@ struct CATACLYSM_API FCataclysmWeaponSkill
 };
 
 /**
+ * WHAT A TRAP A CHARACTER PLACED CASTS, enough to lay another of it: a trap of a converted slot by its slot, whose skill it
+ * reads when it goes off, and a trap that holds its own row (`ACataclysmMinion::PlaceRowTrap`) by that row. Kept as "the
+ * last trap you placed" for the Saboteur's copies (the owner's approval of 2026-12-21, lines 1, 6 and 7). Until then the
+ * slot alone was kept, so a Gut Wire, an Impaler or a Proximity Mine was never copied.
+ */
+struct CATACLYSM_API FCataclysmPlacedTrap
+{
+	/** The slot it was placed for, or `None` for no trap at all. */
+	ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
+
+	/** Whether it casts `OwnRow` rather than what its slot holds, and whether that row is the blast a move or a volley leaves. */
+	bool bCastsItsOwnRow = false;
+	bool bOwnRowIsALeftTrap = false;
+	FCataclysmWeaponSkill OwnRow;
+
+	bool IsSet() const { return Slot != ECataclysmAbilitySlot::None; }
+};
+
+/**
  * One saved choice of which pool skill sits on which key. Issue #837 layer 3.
  *
  * BY ROW AND BY SLOT NAME: the row is `FCataclysmWeaponSkill::RowName` and the save writes the enum by its name

@@ -329,7 +329,10 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # the keystones Communion of Pain, Flesh Craver, Doctrine of Pain, Exsanguinate and Blood Tithe, and the options Glutton
 # and Doctrine Made Flesh. The eighth is The Breaking Point's "more than once". Two gain it as ordinary English:
 # Stigmatic ("more than 10% of your maximum health", "a third less damage") and Flagellant ("no more than").
-STRINGS_CONTAINING_THE_WORD = 113
+# 118 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Saturation's, Mechanical Familiar's, Army of One's and
+# Synchronized's "no more than once a second", the word as ordinary English, and Coordinated Strike's "8% more damage per
+# point", a magnitude, so this count rises by five and the two below by one.
+STRINGS_CONTAINING_THE_WORD = 118
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -341,7 +344,9 @@ STRINGS_CONTAINING_THE_WORD = 113
 # 53 SINCE THE OWNER'S NECROMANCER TREE EDIT (the same day): Grave Pact's "30% less damage", Bone Armour's "1% less
 # damage taken" and Strength in Numbers' "1% more damage and 1% less damage taken" are gone.
 # 46 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): the seven that STRINGS_CONTAINING_THE_WORD names.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 46
+# 47 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike's "8% more damage", as
+# STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 47
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -434,7 +439,10 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # damage and 1% less damage taken"; no other option of that node uses the wording.
 # 25 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): The Third Vow. Its options Glutton ("1% more damage for every 10
 # Fervour") and Doctrine Made Flesh ("3% more damage") state no magnitude any more.
-NODES_RELYING_ON_THE_WIDENED_RULE = 25
+# 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike, whose gadget "also attacks that enemy for 8%
+# more damage per point". A separate multiplier: the approved sentence says "more", and the engine multiplies that one
+# attack by it.
+NODES_RELYING_ON_THE_WIDENED_RULE = 26
 
 
 def tree_path(tree_name: str) -> pathlib.Path:

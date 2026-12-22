@@ -7769,11 +7769,6 @@ CONDITIONS = {
     # `seconds_after_gadget_struck` with 2: within that many seconds of a gadget
     # the wearer commands taking a landed blow (the ruling: 2 seconds).
     "seconds_after_gadget_struck": (0.0, 60.0, "a number of seconds"),
-    # "While your Fervour has no room to reserve another trap" (Overwhelming
-    # Presence, as the passive order fixes of 2026-11-24 reword it) is
-    # `no_room_for_a_trap`: a slot converted into a skill trap, and none of them
-    # could reserve another. IT TAKES NO VALUE.
-    "no_room_for_a_trap": None,
 }
 
 #: The figures of the Soul Collector's four Fervour thresholds, in order: "while
@@ -7908,6 +7903,10 @@ SCALES = {
     # reserves 30 and an imp 10 against the Ritualist's 150. A step of ten
     # minions stays a sanity limit on what a row may state.
     "minions_held": (0.0, 10.0, "a number of minions"),
+    # THE SAME WITHOUT THE TRAPS AND GADGETS AMONG THEM: the Ritualist's "each
+    # minion you have, not counting traps and gadgets", the owner's answer of
+    # 2026-12-21 to question 7 of the Saboteur's changes.
+    "minions_held_besides_devices": (0.0, 10.0, "a number of minions, traps and gadgets not counted"),
     # MOTLEY HOST'S "for each kind of minion you have beyond the first", the
     # Death line's finishing slice B (2026-11-26): counted from the same list
     # as `minions_held`, each type row a kind and every thrall one kind.
@@ -8708,9 +8707,9 @@ def _per_point_from(raw, headers, index: int, node: str, min_points: int) -> int
     that many points and once. A number N from 1 up makes it pay its value once
     for every point from the Nth on, so Tempered Steel's "At 6 points: These
     bonuses are doubled while at maximum Fervour" is Min Points 6 and Per Point
-    From 1 (all of its points), and Tinkerer's "At 6 points: Gadgets remain
-    active 20% longer per point invested beyond 6" is Min Points 7 and Per Point
-    From 7 (the seventh point and the eighth).
+    From 1 (all of its points), and Tinkerer's "From 6 points: Your gadgets have
+    8% increased HP for the sixth point and each one after it" is Min Points 6
+    and Per Point From 6.
 
     IT NEEDS A THRESHOLD AND CANNOT START ABOVE IT. With no Min Points a row is
     already paid per point from the first, so the column would change nothing;
@@ -10323,12 +10322,20 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == COUNTERFIRE_ACTION
             # AND TITANFALL'S "once every 30 seconds" IS ITS OWN (2026-11-25).
             or action == TITANFALL_ACTION
+            # AND A COPY OF THE LAST TRAP: Saturation's "no more than once a
+            # second" (the Saboteur tree edit, 2026-12-21).
+            or action == COPY_LAST_TRAP_ACTION
             # AND THE THREE THE FOUR ROWS OF ISSUE #3201 USE, moved from the
             # player's death to a health line, which can be crossed again: each
             # states 60 seconds (2026-12-09). None takes one by default, since
             # none hangs on a hit-fired event.
             or action == GADGETS_CAST_NOW_ACTION or action == END_BUFFS_ACTION
             or action == TRIGGER_TRAPS_NEARBY_ACTION
+            # A GADGET'S SHOT AT A TRAP'S ENEMY MAY STATE ONE: "no more than
+            # once a second", the owner's approval of the Saboteur's changes,
+            # 2026-12-21. It takes none by default: no hit fires
+            # `trap_triggered`.
+            or action == GADGET_FIRES_AT_TRAP_ENEMY_ACTION
             # AN EXECUTE MAY STATE ONE, AND TAKES NONE BY DEFAULT: see
             # `ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`. The engine starts a
             # stated wait when an enemy is executed, and not when the roll
@@ -10499,16 +10506,6 @@ TAUNT_NEAR_TRAP_EVENTS = ("trap_armed",)
 MAX_TAUNT_NEAR_TRAP_METRES = 20.0
 MAX_TAUNT_NEAR_TRAP_SECONDS = 30.0
 
-#: The action that PLACES THE LAST SKILL TRAP AGAIN where the movement began,
-#: armed at once, through the ordinary placement. V4a, 2026-11-25: Trail of
-#: Wire, "Each time you use your movement skill, the last trap you placed is
-#: placed again where the movement began, armed at once". ON `movement_skill`
-#: ONLY. ITS VALUE IS 100, always, as a cooldown reset's is: the sentence states
-#: no chance. `UCataclysmAbilitySystemComponent::PlaceLastTrapAgainAction` holds
-#: the same name.
-PLACE_LAST_TRAP_AGAIN_ACTION = "place_last_trap_again"
-PLACE_LAST_TRAP_AGAIN_EVENTS = ("movement_skill",)
-
 #: The action that ANSWERS AN EVADED BLOW with the wearer's traps and gadgets:
 #: one for every Event Value of them, rounded down, the nearest the attacker
 #: first; a skill trap goes off, a skill gadget fires at the attacker at the
@@ -10523,16 +10520,22 @@ PLACE_LAST_TRAP_AGAIN_EVENTS = ("movement_skill",)
 COUNTERFIRE_ACTION = "counterfire"
 COUNTERFIRE_EVENTS = ("dodge",)
 
-#: The action that LEAVES A COPY OF THE LAST SKILL TRAP PLACED where an enemy
-#: the wearer killed fell, when one of the wearer's devices stands within its
-#: Event Value in metres: armed at once, reserving 1 Fervour, lasting the row's
-#: value in seconds. The War vow options' fifth slice, first half, V5a,
-#: 2026-11-25: Where They Fall. ON `kill` ONLY.
-#: `UCataclysmAbilitySystemComponent::CopyLastTrapAtKillAction` holds the name.
-COPY_LAST_TRAP_AT_KILL_ACTION = "copy_last_trap_at_kill"
-COPY_LAST_TRAP_AT_KILL_EVENTS = ("kill",)
-MAX_COPY_LAST_TRAP_AT_KILL_METRES = 20.0
-MAX_COPY_LAST_TRAP_AT_KILL_SECONDS = 30.0
+#: The action that LEAVES A COPY OF THE LAST TRAP PLACED, armed at once,
+#: reserving 1 Fervour and lasting the row's value in seconds. The owner's
+#: approval of the Saboteur's changes, 2026-12-21, one action for three nodes:
+#: - `dodge`, at the wearer's feet: Saturation, "Each hit you evade leaves at
+#:   your feet an armed copy of the last trap you placed, no more than once a
+#:   second", the second the row's Trigger Cooldown;
+#: - `movement_skill`, where the movement began: Trail of Wire;
+#: - `kill`, where an enemy the wearer killed fell, within the row's Event Value
+#:   in metres of a device of the wearer's: Where They Fall. The metres are
+#:   stated on this event and on no other.
+#: `UCataclysmAbilitySystemComponent::CopyLastTrapAction` holds the name.
+COPY_LAST_TRAP_ACTION = "copy_last_trap"
+COPY_LAST_TRAP_EVENTS = ("dodge", "movement_skill", "kill")
+COPY_LAST_TRAP_EVENTS_WITH_METRES = ("kill",)
+MAX_COPY_LAST_TRAP_METRES = 20.0
+MAX_COPY_LAST_TRAP_SECONDS = 30.0
 
 #: The action that REPEATS THE HIT DEALT from each of the wearer's devices
 #: within its Event Value in metres of the enemy struck, the nearest 15, at the
@@ -11029,9 +11032,9 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_frenzy_chain_action(index, who, action, event, fraction_of,
                                    kind, raw, headers)
         return
-    if action in (TAUNT_NEAR_TRAP_ACTION, PLACE_LAST_TRAP_AGAIN_ACTION,
-                  COUNTERFIRE_ACTION, COPY_LAST_TRAP_AT_KILL_ACTION,
-                  CROSSFIRE_ACTION, SCRAP_MINE_ACTION, TITANFALL_ACTION):
+    if action in (TAUNT_NEAR_TRAP_ACTION, COUNTERFIRE_ACTION,
+                  COPY_LAST_TRAP_ACTION, CROSSFIRE_ACTION,
+                  SCRAP_MINE_ACTION, TITANFALL_ACTION):
         _check_v4a_action(index, who, action, event, fraction_of, kind, raw,
                           headers)
         return
@@ -11582,8 +11585,9 @@ def _check_frenzy_chain_action(index: int, who: str, action: str,
 def _check_v4a_action(index: int, who: str, action: str, event: str,
                       fraction_of: str, kind: str, raw,
                       headers: dict[str, int]) -> None:
-    """Everything a Baited taunt row or a Trail of Wire row must say, and
-    everything it must not. The War vow options' fourth slice, V4a, 2026-11-25.
+    """Everything a Baited taunt row must say, and everything it must not, and
+    the same for the actions beside it that act on their own few events. The War
+    vow options' fourth slice, V4a, 2026-11-25.
     Each on its one event; the radius, the seconds and the value are checked
     where they are read. A fraction, a value kind and a scale each mean nothing
     here, so each is refused rather than dropped.
@@ -11591,11 +11595,11 @@ def _check_v4a_action(index: int, who: str, action: str, event: str,
     # AND COUNTERFIRE'S, ON `dodge`, since the fourth slice's second half,
     # V4b, the same day.
     events = {TAUNT_NEAR_TRAP_ACTION: TAUNT_NEAR_TRAP_EVENTS,
-              PLACE_LAST_TRAP_AGAIN_ACTION: PLACE_LAST_TRAP_AGAIN_EVENTS,
               COUNTERFIRE_ACTION: COUNTERFIRE_EVENTS,
-              # AND WHERE THEY FALL'S AND CROSSFIRE'S, V5a, the same day.
-              COPY_LAST_TRAP_AT_KILL_ACTION: COPY_LAST_TRAP_AT_KILL_EVENTS,
+              # AND CROSSFIRE'S, V5a, the same day.
               CROSSFIRE_ACTION: CROSSFIRE_EVENTS,
+              # AND THE COPY THE SABOTEUR'S THREE NODES SHARE, 2026-12-21.
+              COPY_LAST_TRAP_ACTION: COPY_LAST_TRAP_EVENTS,
               # AND SCRAP MINES', V5b1, the same day.
               SCRAP_MINE_ACTION: SCRAP_MINE_EVENTS,
               # AND TITANFALL'S, the same day.
@@ -12287,9 +12291,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != RETALIATION_PULSE_ACTION \
                 and action != FRENZY_CHAIN_ACTION \
                 and action != TAUNT_NEAR_TRAP_ACTION \
-                and action != PLACE_LAST_TRAP_AGAIN_ACTION \
                 and action != COUNTERFIRE_ACTION \
-                and action != COPY_LAST_TRAP_AT_KILL_ACTION \
+                and action != COPY_LAST_TRAP_ACTION \
                 and action != CROSSFIRE_ACTION \
                 and action != SCRAP_MINE_ACTION \
                 and action != TITANFALL_ACTION \
@@ -12736,8 +12739,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"pulse of {low:g} to {high:g} per cent. It is above 0 and up "
                 f"to {MAX_RETALIATION_PULSE_PERCENT:g}.")
 
-    # BAITED'S VALUE IS THE TAUNT'S SECONDS, above 0 and up to the bound; TRAIL
-    # OF WIRE'S IS 100, always. V4a, 2026-11-25.
+    # BAITED'S VALUE IS THE TAUNT'S SECONDS, above 0 and up to the bound. V4a,
+    # 2026-11-25.
     if action == TAUNT_NEAR_TRAP_ACTION:
         if not (0 < low <= MAX_TAUNT_NEAR_TRAP_SECONDS
                 and 0 < high <= MAX_TAUNT_NEAR_TRAP_SECONDS):
@@ -12745,8 +12748,6 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} taunts for {low:g} to "
                 f"{high:g} seconds. It is above 0 and up to "
                 f"{MAX_TAUNT_NEAR_TRAP_SECONDS:g}.")
-    # WHERE THEY FALL'S VALUE IS THE COPY'S SECONDS, AND CROSSFIRE'S A SHARE OF
-    # THE HIT, each above 0 and up to its bound. V5a, 2026-11-25.
     # TITANFALL'S VALUE IS ITS SECONDS UNKILLABLE, above 0 and up to the bound.
     # 2026-11-25.
     if action == TITANFALL_ACTION:
@@ -12764,15 +12765,24 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} leaves a scrap trap "
                 f"firing at {low:g} to {high:g} per cent. It is above 0 and up "
                 f"to {MAX_SCRAP_MINE_PERCENT:g}.")
-    if action in (COPY_LAST_TRAP_AT_KILL_ACTION, CROSSFIRE_ACTION):
-        bound = (MAX_COPY_LAST_TRAP_AT_KILL_SECONDS
-                 if action == COPY_LAST_TRAP_AT_KILL_ACTION
-                 else MAX_CROSSFIRE_PERCENT)
-        if not (0 < low <= bound and 0 < high <= bound):
+    # A TRAP'S COPY LASTS THE ROW'S VALUE IN SECONDS, above 0 and up to the
+    # bound. The Saboteur tree edit, 2026-12-21.
+    if action == COPY_LAST_TRAP_ACTION:
+        if not (0 < low <= MAX_COPY_LAST_TRAP_SECONDS
+                and 0 < high <= MAX_COPY_LAST_TRAP_SECONDS):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} leaves a copy of a "
+                f"trap lasting {low:g} to {high:g} seconds. It is above 0 and "
+                f"up to {MAX_COPY_LAST_TRAP_SECONDS:g}.")
+    # CROSSFIRE'S VALUE IS A SHARE OF THE HIT, above 0 and up to the bound. V5a,
+    # 2026-11-25.
+    if action == CROSSFIRE_ACTION:
+        if not (0 < low <= MAX_CROSSFIRE_PERCENT
+                and 0 < high <= MAX_CROSSFIRE_PERCENT):
             raise DataError(
                 f"Enchantment Effects row {index}: {name} acts as {action} with "
                 f"the value {low:g} to {high:g}. It is above 0 and up to "
-                f"{bound:g}.")
+                f"{MAX_CROSSFIRE_PERCENT:g}.")
 
     # COUNTERFIRE'S VALUE IS A SHARE OF A GADGET'S SHOT, above 0 and up to the
     # bound. V4b, 2026-11-25.
@@ -12783,12 +12793,6 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} answers with {low:g} "
                 f"to {high:g} per cent of a shot. It is above 0 and up to "
                 f"{MAX_COUNTERFIRE_PERCENT:g}.")
-    if action == PLACE_LAST_TRAP_AGAIN_ACTION:
-        if not (low == 100 and high == 100):
-            raise DataError(
-                f"Enchantment Effects row {index}: {name} places the last trap "
-                f"again with the value {low:g} to {high:g}. It is 100, always: "
-                f"the sentence states no chance.")
 
     # A FRENZY CHAIN'S VALUE IS A SHARE OF WHAT THE ATTACK SENT, above 0 and up
     # to the bound. V3b, 2026-11-25.
@@ -13643,22 +13647,36 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} leaves a scrap trap "
                 f"with a radius of {event_value:g} metres. It is above 0 and up "
                 f"to {MAX_SCRAP_MINE_METRES:g}.")
-    elif action in (COPY_LAST_TRAP_AT_KILL_ACTION, CROSSFIRE_ACTION):
-        # OR THE METRES FROM A DEVICE, required: Where They Fall's to the one
-        # killed, Crossfire's to the enemy struck. V5a, 2026-11-25.
-        bound = (MAX_COPY_LAST_TRAP_AT_KILL_METRES
-                 if action == COPY_LAST_TRAP_AT_KILL_ACTION
-                 else MAX_CROSSFIRE_METRES)
+    elif action == COPY_LAST_TRAP_ACTION \
+            and action_event in COPY_LAST_TRAP_EVENTS_WITH_METRES:
+        # OR THE METRES FROM A DEVICE TO THE ONE KILLED, required on `kill`.
+        # On the action's other events the copy appears where the wearer
+        # stands, so a figure there falls through to the refusal below. The
+        # Saboteur tree edit, 2026-12-21.
+        if not event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} leaves a copy of the "
+                f"last trap on {action_event} and states no Event Value. It is "
+                f"the metres from a device.")
+        event_value = number(event_value_text, "Event Value", index)
+        if not 0 < event_value <= MAX_COPY_LAST_TRAP_METRES:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} reaches "
+                f"{event_value:g} metres from a device. It is above 0 and up "
+                f"to {MAX_COPY_LAST_TRAP_METRES:g}.")
+    elif action == CROSSFIRE_ACTION:
+        # OR CROSSFIRE'S METRES FROM A DEVICE to the enemy struck, required.
+        # V5a, 2026-11-25.
         if not event_value_text:
             raise DataError(
                 f"Enchantment Effects row {index}: {name} acts as {action} and "
                 f"states no Event Value. It is the metres from a device.")
         event_value = number(event_value_text, "Event Value", index)
-        if not 0 < event_value <= bound:
+        if not 0 < event_value <= MAX_CROSSFIRE_METRES:
             raise DataError(
                 f"Enchantment Effects row {index}: {name} reaches "
                 f"{event_value:g} metres from a device. It is above 0 and up "
-                f"to {bound:g}.")
+                f"to {MAX_CROSSFIRE_METRES:g}.")
     elif action == COUNTERFIRE_ACTION:
         # OR COUNTERFIRE'S DEVICES FOR EACH ANSWER, required, a whole number
         # from 1 to the bound. V4b, 2026-11-25. See `COUNTERFIRE_ACTION`.
@@ -15181,11 +15199,6 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # blow `FCataclysmWarFervour::GainOnHitDealt` asks with the blow's skill tags
     # and no blow record. Each is probed in `CataclysmStatExemptionTests.cpp`'s
     # table of stats with no attribute.
-    # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Overwhelming Presence's
-    # "trap trigger radius is doubled", stated under `no_room_for_a_trap`.
-    # `ACataclysmMinion::SkillTrapTriggerRadiusCmFor` asks it with the trap's
-    # tags and no blow; probed in the table of conditioned stats.
-    "trap_trigger_radius": ASKER_PASSES_NOTHING_MORE,
     # SKULL SPLITTER, 2026-11-25: its percent a stack and its cost, each stated
     # under `in_wrath` and `wielding_two_handed_weapon`, asked by
     # `FCataclysmWarFervour::SkullSplitterOnCriticalStrike` with the crit's skill
@@ -19950,8 +19963,9 @@ def _check_slow_for_seconds_action(index: int, who: str, action: str,
 #: `TrapDamageToTriggeringEnemyStat`, `TrapTriggeringEnemyMaxHealthDamageStat`
 #: and `TrapDamageOverTimeShareStat` hold:
 #:
-#: - "Triggered traps have a 25%-50% chance to reset and rearm instead of being
-#:   consumed": a FLAT chance in per cent, rolled at every trigger (F1, F2);
+#: - "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds
+#:   instead of being consumed": a FLAT chance in per cent, rolled at every
+#:   trigger (F1, F2);
 #: - "Traps deal 100%-200% increased damage to the first enemy that triggers
 #:   them": an INCREASE on the blows of a trigger's cast on the enemy that set it
 #:   off, joined to the trap rows' increases (F4);
@@ -20451,22 +20465,24 @@ def _check_traps_nearby_action(index: int, who: str, action: str, event: str,
 
 
 #: The action of traps layer 6, ruled 2026-10-22 by the coordinating session
-#: (J1 to J10, J2 changed: skill gadgets only): THE WEARER'S NEAREST STANDING
-#: SKILL GADGET FIRES ONCE AT THE ENEMY THAT SET A TRAP OFF, casting its skill
-#: once, free, at that enemy, priced and announced as its clock's cast, its
-#: clock unchanged: "When a trap is triggered near an active gadget, the gadget
-#: fires an immediate bonus shot at the triggering enemy" and "For every 3 traps
-#: triggered, your nearest gadget fires a massive overcharged shot dealing
-#: 200%-400% of its normal damage". War's gadgets do not fire, by the no-War
-#: mandate. `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`
-#: holds the same name.
+#: (J1 to J10) and widened on 2026-12-21: THE WEARER'S NEAREST STANDING GADGET
+#: THAT CAN FIRE DOES SO ONCE AT THE ENEMY THAT SET A TRAP OFF. A skill gadget
+#: casts its skill once, free, at that enemy, priced and announced as its
+#: clock's cast, its clock unchanged; a Bolt Turret or a Ballista deals its
+#: own blow. "When a trap is triggered near an active gadget, the gadget
+#: fires an immediate bonus shot at the triggering enemy, no more than once a
+#: second" and "For every 3 traps triggered, your nearest gadget fires a massive
+#: overcharged shot dealing 200%-400% of its normal damage". Until 2026-12-21 a War machine did not fire
+#: (J2). `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction` holds
+#: the same name.
 #:
 #: THE VALUE IS A "MORE" IN PER CENT ON THAT ONE SHOT (J6): 100 the gadget's
 #: normal blow, 200 to 400 the overcharged shot. EVENT VALUE IS THE METRES FROM
 #: THE TRAP the gadget must stand within, 10 for "near" (J1), empty or nought for
 #: any distance (J5). EVERY NTH, when stated, is the count of the wearer's
-#: triggered traps it fires on, with no window (J4). NO TRIGGER COOLDOWN (J9),
-#: which `takes_a_trigger_cooldown` refuses for it.
+#: triggered traps it fires on, with no window (J4). A TRIGGER COOLDOWN ONLY
+#: WHERE THE ROW STATES ONE, "no more than once a second" (2026-12-21; J9 had
+#: refused one); an empty cell is none.
 GADGET_FIRES_AT_TRAP_ENEMY_ACTION = "gadget_fires_at_trap_enemy"
 
 #: The event it may hang on: a trap's triggering, which names the trap and the

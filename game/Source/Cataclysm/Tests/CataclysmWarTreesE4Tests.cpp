@@ -195,12 +195,13 @@ bool FCataclysmWarTreesE4LastSurpriseTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarTreesE4ReinforcedAndScrapTest,
-	"Cataclysm.WarTreesE4.ReinforcedHousingCompoundsEachTriggeringAndScrapAndRebuildCutsTheMoveCooldown",
+	"Cataclysm.WarTreesE4.ReinforcedHousingAddsAFifthForEachEarlierTriggeringAndScrapAndRebuildCutsTheMoveCooldown",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Reinforced Housing's "20% more damage than the last", read by `TrapDamageNamingTrap` with no trap row at all: 1 on a
- * trap's first triggering, 1.44 on its third. Scrap and Rebuild's cut: held for the next move with none running, and
+ * Reinforced Housing's "Each earlier trigger gives it 20% more damage, up to 100% more", read by `TrapDamageNamingTrap`
+ * with no trap row at all: 1 on a trap's first triggering, 1.4 on its third (until 2026-12-21 each multiplied the last,
+ * 1.44), 2 on its sixth and 2 still on its seventh. Scrap and Rebuild's cut: held for the next move with none running, and
  * taken off a running one with nothing held.
  */
 bool FCataclysmWarTreesE4ReinforcedAndScrapTest::RunTest(const FString&)
@@ -225,7 +226,11 @@ bool FCataclysmWarTreesE4ReinforcedAndScrapTest::RunTest(const FString&)
 	Player.System->TrapDamageNamingTrap(FGameplayTagContainer(), nullptr, Increases, More, nullptr, 1);
 	TestEqual(TEXT("with it, the first triggering is unchanged"), More, 1.0f, 0.0001f);
 	Player.System->TrapDamageNamingTrap(FGameplayTagContainer(), nullptr, Increases, More, nullptr, 3);
-	TestEqual(TEXT("and the third is 1.2 squared, 1.44"), More, 1.44f, 0.0001f);
+	TestEqual(TEXT("the third, with two earlier ones, is 1.4"), More, 1.4f, 0.0001f);
+	Player.System->TrapDamageNamingTrap(FGameplayTagContainer(), nullptr, Increases, More, nullptr, 6);
+	TestEqual(TEXT("the sixth, with five, is 2"), More, 2.0f, 0.0001f);
+	Player.System->TrapDamageNamingTrap(FGameplayTagContainer(), nullptr, Increases, More, nullptr, 7);
+	TestEqual(TEXT("and the seventh no more than that: up to 100% more"), More, 2.0f, 0.0001f);
 
 	Player.System->CutNextGadgetMoveCooldown(4.0f);
 	TestEqual(TEXT("no move cooldown running: the cut is held for the next"),

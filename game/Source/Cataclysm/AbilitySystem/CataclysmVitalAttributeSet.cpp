@@ -3240,6 +3240,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Cataclysm->NoteEvaded(
 						UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
 						Hit.bIsMelee);
+
+					// AND WHEN A GADGET EVADED IT WITH ITS PLAYER'S EVASION, THE PLAYER EVADED IT TOO: Mechanical Familiar, "A
+					// hit that one of them evades counts as one you evaded, no more than once a second" (2026-12-21).
+					if (const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+					{
+						if (UCataclysmAbilitySystemComponent* Players = Gadget->PlayerItEvadesAs())
+						{
+							Players->NoteEvadedByAGadget(
+								UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()), Hit.bIsMelee);
+						}
+					}
 				}
 
 				// AND WHETHER IT LANDED, which only a row's own stack asks. Issue

@@ -708,6 +708,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->MadeRoomMorePercent = Saved.MadeRoomMorePercent;
+	Minion->bIsATrapCopy = Saved.bIsATrapCopy;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
 	if (bOwnRowFound)
 	{
@@ -727,6 +729,10 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
 	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
 	{
+		// HOW OFTEN IT HAS GONE OFF BEFORE ITS ARMING BELOW, so one saved in its 3 seconds after a trigger still waits them
+		// out, and what Reinforced Housing holds on it, whose Fervour is in the extra reserve put back with every minion's.
+		Minion->SkillTrapTriggersMade = Saved.SkillTrapTriggersMade;
+		Minion->bReinforcedHousingHeld = Saved.bReinforcedHousingHeld;
 		if (Saved.bSkillTrapArmed)
 		{
 			// ARMED ALREADY, WITH NOTHING ANNOUNCED: `trap_armed` was raised when it armed, before the save.

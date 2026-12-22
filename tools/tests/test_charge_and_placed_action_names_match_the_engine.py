@@ -101,13 +101,14 @@ CONSTANTS = {
     "RetaliationPulseAction": "retaliation_pulse",
     # AND THOUSAND DEATHS' CHAIN, V3b, 2026-11-25.
     "FrenzyChainAction": "frenzy_chain",
-    # AND BAITED'S TAUNT AND TRAIL OF WIRE, V4a, 2026-11-25.
+    # AND BAITED'S TAUNT, V4a, 2026-11-25.
     "TauntEnemiesNearTrapAction": "taunt_enemies_near_trap",
-    "PlaceLastTrapAgainAction": "place_last_trap_again",
     # AND COUNTERFIRE, V4b, 2026-11-25.
     "CounterfireAction": "counterfire",
-    # AND WHERE THEY FALL AND CROSSFIRE, V5a, 2026-11-25.
-    "CopyLastTrapAtKillAction": "copy_last_trap_at_kill",
+    # AND CROSSFIRE, V5a, 2026-11-25, and the copy of the last trap that Saturation, Trail of Wire and Where They Fall share
+    # since the owner's approval of the Saboteur's changes, 2026-12-21. Until then Trail of Wire and Where They Fall had
+    # one name each.
+    "CopyLastTrapAction": "copy_last_trap",
     "CrossfireAction": "crossfire",
     # AND SCRAP MINES, V5b1, 2026-11-25.
     "ScrapMineAction": "scrap_mine",
@@ -282,9 +283,8 @@ def test_the_generator_accepts_exactly_the_frenzy_chain_name_the_engine_has() ->
 
 
 def test_the_generator_accepts_exactly_the_v4a_names_the_engine_has() -> None:
-    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited and Trail of Wire."""
+    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited."""
     assert gen.TAUNT_NEAR_TRAP_ACTION == engine_names()["TauntEnemiesNearTrapAction"]
-    assert gen.PLACE_LAST_TRAP_AGAIN_ACTION == engine_names()["PlaceLastTrapAgainAction"]
 
 
 def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> None:
@@ -293,8 +293,9 @@ def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> 
 
 
 def test_the_generator_accepts_exactly_the_v5a_names_the_engine_has() -> None:
-    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Where They Fall and Crossfire."""
-    assert gen.COPY_LAST_TRAP_AT_KILL_ACTION == engine_names()["CopyLastTrapAtKillAction"]
+    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Crossfire. And the copy of the last trap, which
+    Saturation, Trail of Wire and Where They Fall share since the Saboteur tree edit of 2026-12-21."""
+    assert gen.COPY_LAST_TRAP_ACTION == engine_names()["CopyLastTrapAction"]
     assert gen.CROSSFIRE_ACTION == engine_names()["CrossfireAction"]
 
 
@@ -1568,14 +1569,15 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
 
 
 def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_and_the_pull_comes_first() -> None:
-    """Ruled 2026-10-22 (traps layer 6, J1 to J10, J2 changed: skill gadgets
-    only). The generator's name is the engine's; the item recognises the row by
+    """Ruled 2026-10-22 (traps layer 6, J1 to J10) and, since 2026-12-21, for
+    every gadget that can fire. The generator's name is the engine's; the item recognises the row by
     its constant; the event loop COUNTS, then RECORDS the shot, and fires
     nothing itself; a drain of its own, in an `ON_SCOPE_EXIT` declared before
     the queued deaths' so it runs after them, fires each recorded shot by
-    `FireSkillGadgetAtTrapEnemy` at its "more", so the shot's blows are at
-    depth nought, and after them the volleys of gadgets that waited for an
-    activation (2026-12-21); the shot casts by the clock's own path, aimed at the enemy;
+    `FireSkillGadgetAtTrapEnemy` at its "more", or by `AnswerWithItsOwnBlow`
+    for a machine, so the shot's blows are at depth nought, and after them the
+    volleys of gadgets that waited for an activation (2026-12-21); the shot casts by
+    the clock's own path, aimed at the enemy;
     and a trap's pull is made in `TriggerSkillTrap` BEFORE its cast starts.
     Read from the code with comments taken out by tracking `/* ... */` and
     `//` (R-c). THE CONTROL: the same reading finds layer 5's drain of set-off
@@ -1593,6 +1595,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
     assert re.search(r"if \(CountedToNth\(Action\) && QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)", engine)
     assert "Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
+    assert "Shooter->AnswerWithItsOwnBlow(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
     # AND NOT WHILE AN ABILITY IS ACTIVATING (traps layer 6b, #2471): a grant under the engine's ability-list lock is
     # deferred and refused, and the shot would be lost.
     assert re.search(r"if \(PoolActionDepth > 0 \|\| bDrainingQueuedGadgetShotsAtTrapEnemies "

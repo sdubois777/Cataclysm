@@ -144,6 +144,11 @@ def test_the_four_slots_slow_and_an_aura_or_a_movement_skill_never_does() -> Non
     # The owner's answer on issue #3197, 2026-12-06: "Yes, none of them slow (Recommended)", for a gadget, a summon and a
     # self buff. An aura was exempt before.
     assert shapes == {"Aura", "SelfBuff", "Summon", "Deployable"}, f"the shapes that never slow are {sorted(shapes)}"
+    # AND NO SKILL THAT PLACES OR LEAVES A TRAP, whatever its shape, asked before the slot is: the owner's approval of
+    # 2026-12-21 of the Saboteur's changes, question 2, "No, none of them".
+    trap = slows.find("if (Params.bPlacesTrap || Params.LeavesATrap()) { return false; }")
+    assert exempt.end() <= trap < slows.index("ECataclysmAbilitySlot::"), (
+        "a skill that places or leaves a trap must be let off before the slot is asked")
     named = set(re.findall(r"ECataclysmAbilitySlot::(\w+)", slows))
     assert named == {"BasicAttack", "Heavy", "Special", "Ultimate"}, f"the slots that slow are {sorted(named)}"
     movement = squeeze(body(code(TEMPLATE_CPP), "bool UCataclysmSkillTemplate::IsAMovementSkill()", "the template"))

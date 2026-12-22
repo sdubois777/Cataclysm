@@ -208,11 +208,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsScalesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Saturation, "+5% evasion chance for each of your active traps, up to 5 traps": a cap of 5 steps on the modifier. THE
- * CONTROL is Crushing Presence's "+1 flat damage per point for every 1,000 Maximum HP", a scaled row with no cap, whose
- * modifier carries none. And the two scales the War rulings put on maximum health, at 1,000 and 5,000, and the
- * gadget count Army of One reads four times: its "+15% damage" is attack damage and spell damage, by the owner's
- * ruling of 2026-08-25 that plain damage on a passive node is both.
+ * Volatile Casing, "Your traps deal 1% increased damage per point for each trap you have active, up to 10": a cap of 10
+ * steps on the modifier. THE CONTROL is Crushing Presence's "+1 flat damage per point for every 1,000 Maximum HP", a scaled
+ * row with no cap, whose modifier carries none. And the two scales the War rulings put on maximum health, at 1,000 and
+ * 5,000, the gadget count Efficient Design reads, up to 5, and Symbiosis' seconds a gadget has stood, up to 20, on attack
+ * damage and on spell damage, which is how a gadget's damage reaches both its blows and the skills it casts. (Saturation's
+ * evasion and Army of One's four rows were read here until the owner's Saboteur tree edit of 2026-12-21 replaced them.)
  */
 bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 {
@@ -224,15 +225,15 @@ bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 		return false;
 	}
 
-	const TArray<FCataclysmStatModifier> Saturation =
-		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_trap_qty_003"), 1), TEXT("evasion"),
-			   ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Saturation: one evasion row"), Saturation.Num(), 1))
+	const TArray<FCataclysmStatModifier> Volatile =
+		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_trap_stem_003"), 3), TEXT("minion_damage"),
+			   ECataclysmStatBucket::Increased);
+	if (TestEqual(TEXT("Volatile Casing: one trap damage row"), Volatile.Num(), 1))
 	{
-		TestEqual(TEXT("5% evasion"), Saturation[0].Value, 5.0f, 0.001f);
-		TestTrue(TEXT("for each active trap"), Saturation[0].Scale == ECataclysmStatScale::PerTrapActive);
-		TestEqual(TEXT("one trap a step"), Saturation[0].ScaleStep, 1.0f, 0.001f);
-		TestEqual(TEXT("up to 5 traps"), Saturation[0].ScaleMaxSteps, 5);
+		TestEqual(TEXT("1% a point, 3 at 3 points"), Volatile[0].Value, 3.0f, 0.001f);
+		TestTrue(TEXT("for each active trap"), Volatile[0].Scale == ECataclysmStatScale::PerTrapActive);
+		TestEqual(TEXT("one trap a step"), Volatile[0].ScaleStep, 1.0f, 0.001f);
+		TestEqual(TEXT("up to 10 traps"), Volatile[0].ScaleMaxSteps, 10);
 	}
 
 	const TArray<FCataclysmStatModifier> Crushing =
@@ -269,25 +270,29 @@ bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 		TestEqual(TEXT("in steps of 1,000"), MeatShield[0].ScaleStep, 1000.0f, 0.001f);
 	}
 
-	const TMap<FName, TArray<FCataclysmStatModifier>> Army =
-		GrantedBy(Nodes, Effects, TEXT("Saboteur_keystone_gadget_deep_002"), 1);
-	struct FArmyRow
+	const TArray<FCataclysmStatModifier> Efficient =
+		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_gadget_stem_003"), 4), TEXT("minion_reserve_percent_less"),
+			   ECataclysmStatBucket::Flat);
+	if (TestEqual(TEXT("Efficient Design: one row that lowers a gadget's reserve"), Efficient.Num(), 1))
 	{
-		const TCHAR* Stat;
-		ECataclysmStatBucket Bucket;
-		float Value;
-	};
-	for (const FArmyRow& Each : {FArmyRow{TEXT("attack_damage"), ECataclysmStatBucket::Increased, 15.0f},
-								 FArmyRow{TEXT("spell_damage"), ECataclysmStatBucket::Increased, 15.0f},
-								 FArmyRow{TEXT("evasion"), ECataclysmStatBucket::Flat, 8.0f},
-								 FArmyRow{TEXT("class_resource"), ECataclysmStatBucket::Flat, 15.0f}})
+		TestEqual(TEXT("1% a point, 4 at 4 points"), Efficient[0].Value, 4.0f, 0.001f);
+		TestTrue(TEXT("for each active gadget"), Efficient[0].Scale == ECataclysmStatScale::PerGadgetActive);
+		TestEqual(TEXT("one gadget a step"), Efficient[0].ScaleStep, 1.0f, 0.001f);
+		TestEqual(TEXT("up to 5 gadgets"), Efficient[0].ScaleMaxSteps, 5);
+	}
+
+	const TMap<FName, TArray<FCataclysmStatModifier>> Symbiosis =
+		GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_gadget_sus_004"), 5);
+	for (const TCHAR* Stat : {TEXT("attack_damage"), TEXT("spell_damage")})
 	{
-		const TArray<FCataclysmStatModifier> Found = OnStat(Army, Each.Stat, Each.Bucket);
-		if (TestEqual(*FString::Printf(TEXT("Army of One: one %s row"), Each.Stat), Found.Num(), 1))
+		const TArray<FCataclysmStatModifier> Found = OnStat(Symbiosis, Stat, ECataclysmStatBucket::Increased);
+		if (TestEqual(*FString::Printf(TEXT("Symbiosis: one %s row"), Stat), Found.Num(), 1))
 		{
-			TestEqual(*FString::Printf(TEXT("Army of One's %s"), Each.Stat), Found[0].Value, Each.Value, 0.001f);
-			TestTrue(*FString::Printf(TEXT("Army of One's %s is for each active gadget"), Each.Stat),
-					 Found[0].Scale == ECataclysmStatScale::PerGadgetActive);
+			TestEqual(*FString::Printf(TEXT("Symbiosis' %s: 2%% a point, 10 at 5 points"), Stat), Found[0].Value, 10.0f,
+					  0.001f);
+			TestTrue(*FString::Printf(TEXT("Symbiosis' %s is for each second the gadget has stood"), Stat),
+					 Found[0].Scale == ECataclysmStatScale::PerSecondTheMinionHasBeenActive);
+			TestEqual(*FString::Printf(TEXT("Symbiosis' %s: up to 20 seconds"), Stat), Found[0].ScaleMaxSteps, 20);
 		}
 	}
 	return true;

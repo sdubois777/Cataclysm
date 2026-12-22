@@ -1507,8 +1507,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			? TWeakObjectPtr<const AActor>(SkillTrap)
 			: TWeakObjectPtr<const AActor>(NamedCastBy);
 		const int32 BlowsTriggering = SkillTrap ? SkillTrap->SkillTrapTriggersMade : SpentTrap.Triggering;
-		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap,
-										  BlowsTriggering);
+		// AND WHAT IT CARRIES FOR THE OLD TRAPS THAT MADE ROOM FOR IT (Overwhelming Presence, 2026-12-21).
+		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap, BlowsTriggering,
+										  SkillTrap ? SkillTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 	}
 	// AND A BLOW OF A TRAP'S CAST ON THE ENEMY THAT SET THAT TRIGGER OFF (traps layer 4, ruled 2026-10-21, F4 to F7), of a
 	// trap standing or used up, a late blow included, and no other enemy the cast strikes: "Traps deal 100%-200%
@@ -1967,6 +1968,12 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Result->bEvaded && !Result->bRefusedByImmunityToAttacker)
 	{
 		FCataclysmWarFervour::GainOnDeviceHit(MachinesPlayer, GadgetsTags);
+		// AND THE PLAYER STRIKES WITH THEIR GADGET, for the Army of One (2026-12-21), as a machine's own blow has them do in
+		// `ACataclysmMinion::DeliverBlowTo`. Not for a trap's blow.
+		if (GadgetsPlayer && SkillGadget)
+		{
+			SkillGadget->StrikeWithItsPlayer(Result->Struck);
+		}
 	}
 	return bDealt ? Sent : 0.0f;
 }
