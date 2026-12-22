@@ -11,7 +11,6 @@
 
 const TCHAR* UCataclysmEating::LimitPercentStat = TEXT("eating_limit_percent");
 const TCHAR* UCataclysmEating::ReachMetresStat = TEXT("eating_reach_metres");
-const TCHAR* UCataclysmEating::EnemyEatenEvent = TEXT("enemy_eaten");
 
 float UCataclysmEating::ReachMetres(const UCataclysmAbilitySystemComponent* Eater)
 {
