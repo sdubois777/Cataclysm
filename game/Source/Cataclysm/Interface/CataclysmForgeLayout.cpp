@@ -802,7 +802,7 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 FString UCataclysmForgeLayout::AddAffixRowLabel(const FString& ChosenName, int32 Tier)
 {
 	// THE MOCK'S ELLIPSIS, "opens a choice" (`1_forge.png`). The hybrid's tier is said before one is chosen, since it
-	// costs more than the row then shows (issue #2915).
+	// costs more than the row then shows, which is a plain affix's cost (issue #2915).
 	return ChosenName.IsEmpty()
 		? FString::Printf(TEXT("Add a learned affix (adds at tier 1, a hybrid at tier %d)\u2026"),
 						  UCataclysmItemValues::LowestHybridTier)

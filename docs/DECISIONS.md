@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A press on an enemy out of reach attacks from where the player stands while a movement key steers or Left Shift is held, a held attack goes on after its enemy's death, and three smaller faults found by reading
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The bent flight of Cinder Rush's
+  wave was worked out in a copy of the turning rule, not flown.
+- All five were found by other sessions reading today's earlier fixes, and not in play.
+
+**THE TWO RULINGS ON THE BASIC ATTACK** (the coordinating session, 2026-12-21, under the owner's delegation), both so that a
+press or a held button on an enemy does no less than the same one on open ground (issue #2949):
+- **A press on an enemy out of reach**, while a movement key steers or Left Shift is held, did nothing: the walk into reach
+  is ordered only without them, and a named target out of reach is not swung at. It now attacks toward the cursor from
+  where the player stands. An enemy in reach is still the target.
+- **An attack held on an enemy ended with that enemy's death.** Under keyboard movement, or with Left Shift held, it now
+  goes on toward the cursor. Under mouse movement without Left Shift it ends as before, so that the character does not
+  begin to walk by itself.
+
+**WHAT FOLLOWS FROM THEM, chosen while building:**
+- A click on an enemy let go of with Left Shift held orders no walk to it once the key is up.
+- An enemy that is gone because the floor changed counts as one that died: a button still held goes on toward the cursor
+  where a press on open ground attacks.
+- With the basic attack converted into a skill gadget or trap, neither rule attacks: only a press on an enemy places one.
+
+**THE THREE SMALLER FAULTS:**
+- **Cinder Rush sent ahead as a wave left its fire on a straight line** although a Singularity Well had bent the wave. The
+  trail now lies along the way the wave flew, as the ground of every other shot does since #3250.
+- **A bonus "for every 10, 50 or 100 armour" paid one step too few** when the armour is held a hair under a step: 200 armour
+  with 5% increased is held as 209.99998, and the reading was rounded down to a whole number before #2905's allowance was
+  applied. The reading itself is counted now.
+- **The forge's row "Add a learned affix" showed a hybrid's price**, or refused for missing Potency Crystals, before the
+  player had chosen an affix, although a plain one could be added for 250 gold. Until one is chosen it reads the first
+  plain affix the piece can take, and the first of all only when hybrids alone are learned (issue #2915).
+
+**Tests:** two in `Cataclysm.BasicReach.`, one in `Cataclysm.ShotPath.`, one in `Cataclysm.HybridTier.`, and the armour
+reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
+
+---
+
 ## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
 
 **SAID FIRST.**

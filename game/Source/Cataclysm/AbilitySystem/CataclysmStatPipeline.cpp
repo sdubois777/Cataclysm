@@ -2360,8 +2360,11 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return State.FloorsCleared < 0 ? 0.0f : StackedValue(Modifier, State.FloorsCleared);
 
 	case ECataclysmStatScale::PerPointOfArmor:
-		return State.Armor < 0.0f
-			? 0.0f : StackedValue(Modifier, FMath::FloorToInt32(State.Armor));
+		// THE READING ITSELF, NOT A WHOLE NUMBER OF IT: 200 armour with 5% increased is held as 209.99998, and rounded down
+		// first it lost the step it stands on. Issue #2905.
+		return State.Armor < 0.0f || Modifier.ScaleStep <= 0.0f
+			? 0.0f
+			: Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.Armor, Modifier.ScaleStep));
 
 	case ECataclysmStatScale::PerUniqueCataclysmBossDefeated:
 		return State.CataclysmBossesDefeated < 0

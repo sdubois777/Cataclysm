@@ -169,7 +169,7 @@ public:
 	 * The floor's texture disappearing under a marker was never caused by this
 	 * figure. It was caused by the light line below being a solid disc rather
 	 * than a line, which covered the whole marked area opaquely; see the
-	 * comment on ApplyRingShapes. With that fixed, 0.35 tints real floor.
+	 * comment on DrawAsRing. With that fixed, 0.35 tints real floor.
 	 *
 	 *     Cataclysm.Telegraph.FillOpacity 0.5
 	 *

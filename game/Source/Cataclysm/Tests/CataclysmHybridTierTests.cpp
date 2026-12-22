@@ -389,6 +389,87 @@ bool FCataclysmHybridTierScreenTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
+// H2b. What the add row costs before an affix is chosen.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHybridTierUnchosenRowTest,
+	"Cataclysm.HybridTier.BeforeOneIsChosenTheAddRowCostsAPlainAffixWhereOneIsLearned",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The helm, one Schematic Fragments and no Potency Crystal carried; a hybrid and a plain affix learned, the hybrid earlier
+ * in the table. Nothing is chosen: the add row can be done, for the fragments and 250 gold. While the row read the first of
+ * all, it was refused for missing crystals. CONTROL: with the hybrid alone learned, the row is refused and names them.
+ * Prints "ADD ROW, NOTHING CHOSEN".
+ */
+bool FCataclysmHybridTierUnchosenRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmHybridTierTest;
+	FHybridScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FName Agility(TEXT("Stat_Increased_agility"));
+	const FCataclysmItem Piece = Helm(2, 0.0f);
+	const int32 Cell = Scene.Bag()->AddItem(Piece);
+	Scene.Bag()->AddMaterial(FName(UCataclysmForge::SchematicFragmentsRow), 1);
+	Scene.State->SetOwnLearnedAffixTiers({{HealthAndShield, 3}, {Agility, 1}});
+	const TArray<FName> Learned = UCataclysmForgeCraft::LearnedAddableAffixesFor(Scene.World, Piece);
+	if (!TestTrue(TEXT("set-up: the helm can take both, the hybrid first"),
+				  Learned.Num() == 2 && Learned[0] == HealthAndShield && Learned[1] == Agility))
+	{
+		return false;
+	}
+
+	UCataclysmForgeWidget* Screen = NewObject<UCataclysmForgeWidget>();
+	if (!TestNotNull(TEXT("set-up: the screen was made"), Screen))
+	{
+		return false;
+	}
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	const auto AddRow = [this, Screen](const TCHAR* When) -> const FCataclysmCraftRow*
+	{
+		const FCataclysmCraftRow* Row = Screen->RowsShown().FindByPredicate(
+			[](const FCataclysmCraftRow& Each) { return Each.ButtonName == UCataclysmForgeLayout::AddAffixButtonName(); });
+		if (TestNotNull(FString::Printf(TEXT("the add row is shown, %s"), When), Row))
+		{
+			AddInfo(FString::Printf(TEXT("ADD ROW, NOTHING CHOSEN, %s: '%s'; materials '%s'; %lld gold; refusal '%s'"), When,
+									*Row->Label, *UCataclysmForgeLayout::RowMaterialText(Row->Cost).Replace(TEXT("\n"), TEXT(" / ")),
+									Row->Cost.Gold, *Row->Cost.Refusal));
+			TestTrue(FString::Printf(TEXT("and names no affix, %s"), When),
+					 Row->Label.StartsWith(TEXT("Add a learned affix (adds at tier 1, a hybrid at tier 3)")));
+		}
+		return Row;
+	};
+
+	const FCataclysmCraftRow* Row = AddRow(TEXT("both learned"));
+	if (!Row)
+	{
+		return false;
+	}
+	TestTrue(TEXT("**BEFORE ONE IS CHOSEN THE ROW CAN BE DONE**"), Row->Cost.bPossible);
+	TestEqual(TEXT("**for a plain affix's 250 gold**"), Row->Cost.Gold, static_cast<int64>(250));
+	TestEqual(TEXT("and its fragments, with no crystal"), UCataclysmForgeLayout::RowMaterialText(Row->Cost),
+			  FString(TEXT("Schematic Fragments (1)")));
+
+	Scene.State->SetOwnLearnedAffixTiers({{HealthAndShield, 3}});
+	Screen->RefreshDisplay();
+	const FCataclysmCraftRow* Alone = AddRow(TEXT("the hybrid alone learned"));
+	TestTrue(TEXT("CONTROL: with the hybrid alone learned the row is refused for its crystals"),
+			 Alone && !Alone->Cost.bPossible
+				 && Alone->Cost.Refusal.Contains(TEXT("adding it takes 2 Potency Crystals; 0 held")));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
 // H3. A saved hybrid below tier 3 is read as tier 3, wherever a record keeps one, and one raise then takes it to tier 4.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHybridTierSavedTest,

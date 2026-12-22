@@ -12747,8 +12747,9 @@ void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)
 	{
 		return;
 	}
-	// "AND LEAVES THE SAME TRAIL": the charge's own ground, from where the wave was sent to where it stopped.
-	LeaveGroundAlong(Wave->StartedAt, Wave->GetActorLocation());
+	// "AND LEAVES THE SAME TRAIL": the charge's own ground, along the way the wave flew, which a Singularity Well may have
+	// bent. Issue #3250.
+	LeaveGroundAlongPath(Wave->PathFlown());
 }
 
 void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)

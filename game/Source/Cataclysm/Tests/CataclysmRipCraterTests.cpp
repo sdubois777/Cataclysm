@@ -68,10 +68,10 @@ namespace CataclysmRipCraterTest
 	 * A Brute mid-throw with art it is certain to have.
 	 *
 	 * THE MESH AND MATERIAL ARE PUT ON AFTER ResolveBody, deliberately. Without
-	 * the Paragon pack ResolveBody leaves both null and UpdateRipCrater does
-	 * nothing, which is correct behaviour and is checked in its own test below.
-	 * Every other test wants a creature that can actually dig, so it is given
-	 * engine art.
+	 * the Paragon pack ResolveBody leaves the crater mesh null (the material is
+	 * the project's own and is there) and UpdateRipCrater does nothing, which is
+	 * correct behaviour and is checked in its own test below. Every other test
+	 * wants a creature that can actually dig, so it is given engine art.
 	 */
 	struct FRippingBrute
 	{

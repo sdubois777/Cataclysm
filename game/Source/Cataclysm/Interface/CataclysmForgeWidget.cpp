@@ -15,6 +15,8 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
+// An affix's row, for the tier it starts at, issue #2915.
+#include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmCraftActionRow.h"
 #include "Interface/CataclysmCraftCardRow.h"
@@ -201,12 +203,19 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 		AddableAffixes = UCataclysmForgeCraft::LearnedAddableAffixesFor(Context(), *Item);
 		// THE AFFIX CHOSEN FROM THE LIST STAYS CHOSEN while the piece can still take it (2026-12-18); until one is, the
-		// add row names none and its cost is read for the first the piece can take.
+		// add row names none and its cost is read for the first plain one the piece can take.
 		AddAffixChosen = AddAffixPicked.IsNone() ? INDEX_NONE : AddableAffixes.IndexOfByKey(AddAffixPicked);
 		if (AddAffixChosen == INDEX_NONE)
 		{
 			AddAffixPicked = NAME_None;
-			AddAffixChosen = 0;
+			// THE FIRST PLAIN ONE, since a hybrid costs more (issue #2915); the first of all when only hybrids are learned.
+			const auto StartsAtTierOne = [AffixTable](FName Each)
+			{
+				return UCataclysmItemValues::LowestTierOf(AffixTable->FindRow<FCataclysmAffixRow>(
+						   Each, TEXT("UCataclysmForgeWidget::RefreshDisplay"), /*bWarnIfMissing=*/false)) == 1;
+			};
+			AddAffixChosen =
+				FMath::Max(0, AffixTable != nullptr ? AddableAffixes.IndexOfByPredicate(StartsAtTierOne) : INDEX_NONE);
 		}
 		ShownAffixChangeActions = UCataclysmForgeLayout::ShiftActionsFor(*Item);
 		const TArray<FCataclysmForgeAffixChangeAction> AddRow = UCataclysmForgeLayout::AddAffixActionsFor(
@@ -1593,7 +1602,7 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	FCataclysmForgeTarget Target;
 	if (UCataclysmForgeLayout::TargetForButton(ButtonName, Target))
 	{
-		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix. Issue #47, slice F2.
+		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first plain affix (`RefreshDisplay`). Issue #47, slice F2.
 		if (!(bHasChosen && Target == ChosenTarget))
 		{
 			AddAffixChosen = 0;
