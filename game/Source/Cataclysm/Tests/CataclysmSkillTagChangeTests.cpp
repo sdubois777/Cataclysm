@@ -843,7 +843,7 @@ bool FCataclysmSkillTagChangeAreaRowsTest::RunTest(const FString&)
 		}
 		TestTrue(*FString::Printf(TEXT("WORN: %s HOLDS THE POINT-BLANK TAG. If not, DT_EnchantmentEffects is older than "
 									   "the CSV"), Each.Skill), Worn->SkillTags.HasTagExact(Area));
-		TestTrue(*FString::Printf(TEXT("worn: and keeps every tag of its row, with that one more"), Each.Skill),
+		TestTrue(*FString::Printf(TEXT("worn: and %s keeps every tag of its row, with that one more"), Each.Skill),
 				 Worn->SkillTags.HasAllExact(RowTags) && Worn->SkillTags.Num() == RowTags.Num() + 1);
 		TestTrue(*FString::Printf(TEXT("worn: a row scoped to the tag reaches %s"), Each.Skill),
 				 UCataclysmStatPipeline::ModifierApplies(OnAreas, Worn->SkillTagsForStats()));
