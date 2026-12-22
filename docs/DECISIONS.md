@@ -5,7 +5,8 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
 
 **SAID FIRST.**
-- **Not run in Unreal when this was written**, and nobody has played it.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+- **Nobody has played it.**
 - **The first figures given for this were wrong.** The Gunner's shot was said to come 1.72 seconds into its animation and the
   Centurion's sword to leave its hand after 1.25. The code calls both "a judgement, half the clip, until measured", and they
   were passed on as facts, to the owner's list too. Measured, they are 0.80 and 0.443. The coordinating session corrected its
@@ -79,7 +80,8 @@ compares every creature header's warnings with the animation times it states. Th
 
 ## 2026-12-21 — A player who cannot walk attacks an enemy out of reach from where they stand
 
-**SAID FIRST. Not run in Unreal when this was written**, and nobody has played it. Found by reading, not in play.
+**SAID FIRST. Nobody has played it.** Found by reading, not in play.
+**Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
 
 **The fault.** A press on an enemy out of reach walks the character into reach and then swings. A player who is pinned, or
 whom a skill of their own roots, is not walked, and nothing else was done for them: the press did nothing for as long as it
@@ -102,7 +104,10 @@ ground does, it attacks from where the player stands, and it attacks toward that
 
 ## 2026-12-21 — The Imps a taken Gatekeeper called come back on the player's side after a load
 
-**SAID FIRST.** Not run in Unreal when this was written, and nobody has played it. Found by reading, not in play.
+**SAID FIRST. Nobody has played it.** Found by reading, not in play.
+**Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+Its guard proofs failed exactly the tests predicted: a load that does not give a taken Gatekeeper's Imps back to the
+player.
 
 **WHAT WAS WRONG.** A taken Gatekeeper's Imps fight for the player and stay on the player's side after it dies. A save named
 only the creatures the player commands itself, so a load put the Imps back as enemies, on the list that holds the stairs
@@ -126,8 +131,10 @@ the save was the other way, and was not taken: a player would lose them by loadi
 ## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's; every Stalker and the corrupted double walk at their own build's movement speed; and a Stalker starts an area skill only where it reaches
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** Every figure below is worked out with the simulation's arithmetic and not
-  measured in the game.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: Stalkers walking at 6 metres a second and without an
+  acceleration, and a brain that reads the Ultimate's radius as its row states it.
+- **Every figure below is worked out with the simulation's arithmetic** and not measured in the game.
 - **Nobody has played it.** Nobody has seen on a screen the pose the Stalkers walked in, or its correction: both were read in the
   code.
 - **All seven Stalkers walk slower than before**, at 3.9 to 4.8 meters a second and not at 6, and the corrupted double walks at its
@@ -233,14 +240,16 @@ adds an area tag to a skill as an enchantment does. The walk has a group of its 
 the seven for its speed, and Morwen under a Cripple, with a changed stat and while nothing may lower it; the other has Morwen's
 brain chase a player and asks for an acceleration on every frame, with the engine's default as its control. The double's test in
 `Cataclysm.ConsumptionDouble.` asks for the player's speed, and `tools/tests/test_player_movement_speed.py` asks for the
-constructor's line. No Unreal test of these had run when this entry was written.
+constructor's line.
 
 ---
 
 ## 2026-12-21 — The Void Nexus devours: every 30 seconds it hits whoever is on no lit seal, and the seal used goes dark
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lit seal that stops neither the pull nor a Devour, and an Erase
+  that is never turned away from the last clear seal.
 - **Nobody has played any of it.** Not whether a flashing seal is seen in time from across the room, not whether arrows at
   five seals are too many. The moment its clip strikes was read off where its hands are in it, as its other clips' were;
   nobody has watched it against its hit.
@@ -319,9 +328,11 @@ the damage of the table is worked out and not measured.
 ## 2026-12-21 — A gadget that casts one of your skills casts it in a volley too, and each enemy takes the damage of one of those casts; under Conduit a taken enemy's hits set off what a minion's do; a copy of Hex of Cinders splashes burn ticks; a Bone Reaper keeps the share of the reserve it rose with
 
 **SAID FIRST.**
-- **Compiled file by file, with nothing built, and not run in Unreal when this entry was written.** What the runs print
-  is added here after they run. *Added after the first run,* of the branch that joins this one with seven others, at
-  `7e13487c2`: two of this change's tests failed. One found a fault in the game, the chained hit under point 2. The
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a shot and a curse that take an enemy another cast of the volley
+  took, a standing Reaper's reserve worked out by the rows worn now, and a copied Hex of Cinders that splashes nothing.
+- **In the first run**, of the branch that joins this one with seven others, at `7e13487c2`, two of this change's tests
+  failed. One found a fault in the game, the chained hit under point 2. The
   other, Phalanx Stance's, failed by its own set-up, which gave the player the row in a way that the stance's own grant
   undoes; an enchantment on worn gear is not given that way. Both are corrected.
 - **Nobody has played it.**
@@ -426,9 +437,10 @@ on, a curse, patches of ground, Phalanx Stance with traps, and the timed volley'
 ## 2026-12-21 — The Voidling, the Void's second creature: small and fast, it clings to the player and weakens them until they stand in light; a Void dungeon's floors place three together and have three lights of their own
 
 **SAID FIRST.**
-- **Run in Unreal once when this was written**, at 15fb49d05, which holds the second joined branch of that day as well: 166
-  tests, all passed, the 13 new ones among them. The whole Unreal suite had not run with it, and no guard proof had been
-  made.
+- **Run in Unreal alone first**, at 15fb49d05: 166 tests, all passed, the 13 new ones among them.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a stunned voidling that clings, a floor rule that picks one for a
+  part, and no light where a boss stands.
 - **Nobody has seen it.** A test loaded its body and its clips from the art pack and measured them; nothing was drawn in the
   game. A voidling that clings is not drawn on the player: it is gone from the floor, and the panel and an arrow say so.
 - **One judgement of 2026-09-25 is replaced**, the one that a voidling is an Imp carrying a flag ("Void Parasite: a creature
@@ -508,8 +520,10 @@ attacks are marked.
 ## 2026-12-21 — A held basic attack swings at the weapon's stated speed: a ranged one's use ends as the shot leaves the hand, and no interval is rounded up to a whole frame
 
 **SAID FIRST.**
-- **Not run in Unreal when this was written**, and nobody has played it. The shots a second below were worked out from the
-  item rows and the swing's clip, not measured.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a ranged basic attack that lasts until its shot has landed.
+- **Nobody has played it.** The shots a second below were worked out from the item rows and the swing's clip, not
+  measured.
 
 **WHAT WAS WRONG.** A ranged basic attack counted as in use until its shot had finished its flight, and no swing starts while
 the last use runs. So once the wind-up and the flight together took longer than the weapon's interval, a held attack fired
@@ -546,8 +560,9 @@ waits for the whole swing of a basic attack.
 ## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
-  run either. Until it has, the game does not hold these skills.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: Vanishing Point dragging to its user and not to the place they
+  left, Anchor drawing nobody to the enemy it holds, and Rip Away's own leech not added.
 - **Nobody has played it.** Every number is a first guess.
 - **Rip Away costs more than the price method answers**, 15 mana and 1.5 seconds where it answers 8 and 0.8. The list the owner
   accepted states the higher figures, because the method does not count the health the blow gives back.
@@ -629,7 +644,8 @@ a Void Spear give, what the two new parameters refuse, and what each of the ten 
 
 **SAID FIRST.**
 - **Nobody has played it, and both steps are first guesses** for the owner to tune after playing.
-- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: the time left adding nothing, and a part of an item rounded down.
 - **How often each step is reached is weak evidence**: walks drawn at random from floors played when there was no clock.
 
 **WHERE IT COMES FROM.** The last sentence of the design's row: "Rewards scale with clear speed." The scale was proposed by
@@ -683,7 +699,9 @@ the design document's.
 ## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lit seal that does not stop the pull, and a wedge of ground
+  that burns all the way round.
 - **Nobody has played any of it.** Pictures from the play camera, taken the same evening, show a burning wedge as bright
   purple fire, a lit seal under it as pale rings, and the next wedge's warning in red over it. They also showed the wedge
   fading to black over the last 1.8 metres before the wall, where it burns as the rest does. It is drawn at full strength to
@@ -746,7 +764,8 @@ wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus
 document and the code to the same figures on every pull request.
 
 **NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
-the first column of the table is worked out and not measured.
+the first column of the table is worked out and not measured. In the practice fight's logs its burning wedge burns every
+1.2 to 2 seconds and not once a second; the cause is known and not corrected here.
 
 ---
 
