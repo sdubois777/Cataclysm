@@ -1057,7 +1057,7 @@
       "data": {
         "kind": "keystone",
         "name": "Immovable Object",
-        "description": "While above 50% health, you are immune to crowd control. Each crowd control effect you are immune to this way deals damage equal to 3% of your Maximum HP to the enemy that applied it.",
+        "description": "While above 50% health, you are immune to crowd control. Each crowd control effect that any immunity of yours stops deals damage equal to 3% of your Maximum HP to the enemy that applied it.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
