@@ -20,11 +20,13 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameplayTagContainer.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 
 /**
@@ -93,6 +95,19 @@ namespace CataclysmVoidLastSkillsTest
 		}
 
 		float Health() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()); }
+
+		/**
+		 * Give it the component gear is worn on, wearing nothing, which writes its stat line as it writes a player's. A
+		 * buff's line on any stat but damage (`damage_taken`) reaches a character through that component alone. EACH
+		 * LINE LAID OR LIFTED WRITES THE WHOLE STAT LINE AGAIN, weapon damage and maximum health included, so a test
+		 * sets the figures it needs before each blow.
+		 */
+		void AddEquipment() const
+		{
+			UCataclysmEquipmentComponent* Equipment = NewObject<UCataclysmEquipmentComponent>(Actor);
+			Equipment->RegisterComponent();
+			Equipment->RefreshAttributes(System);
+		}
 
 		/** Give it a body a creature cannot walk through, as a player's is. */
 		void BlockBodies() const
@@ -277,6 +292,23 @@ namespace CataclysmVoidLastSkillsTest
 			}
 		}
 	}
+
+	/** The class line a stat line is written from, `Cataclysm.PlayerClass`, for as long as it is in scope. */
+	struct FLastVoidClassLine
+	{
+		explicit FLastVoidClassLine(const TCHAR* ClassName)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PlayerClass")))
+		{
+			check(Variable);
+			Previous = Variable->GetString();
+			Variable->Set(ClassName, ECVF_SetByConsole);
+		}
+
+		~FLastVoidClassLine() { Variable->Set(*Previous, ECVF_SetByConsole); }
+
+		IConsoleVariable* Variable = nullptr;
+		FString Previous;
+	};
 
 	/** One plain hit of `By` on `Struck` at 100% of its attack damage, and what `Lost` says it took. */
 	float LastVoidPlainHit(AActor* By, AActor* Struck, TFunctionRef<float()> Lost)
@@ -756,7 +788,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSpearLongDarkTest,
 /**
  * Long Dark: a creature stands 7 m from a fighter and another 4 m. With the buff the fighter's hit takes a quarter more
  * from the far one than before it, and the far one's hit takes a quarter less from the fighter. THE CONTROL: neither
- * figure moves for the creature 4 m away. Eight seconds later the far one's figures are what they were.
+ * figure moves for the creature 4 m away. Eight seconds later the far one's figures are what they were. The fighter
+ * carries the component gear is worn on, as a player does, and the class line that has no armour, evasion or block.
  */
 bool FCataclysmVoidSpearLongDarkTest::RunTest(const FString&)
 {
@@ -768,11 +801,13 @@ bool FCataclysmVoidSpearLongDarkTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
+	const FLastVoidClassLine NoDefences(TEXT("Default"));
 	FLastVoidFighter User(World, FVector::ZeroVector);
+	User.AddEquipment();
 	FLastVoidCreature Far(World, FVector(7.0f * LastVoidMetre, 0.0f, 0.0f));
 	FLastVoidCreature Near(World, FVector(0.0f, 4.0f * LastVoidMetre, 0.0f));
-	Far.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
-	Near.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	Far.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 20.0f);
+	Near.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 20.0f);
 	UCataclysmSelfBuffSkill* Skill = User.GrantRow<UCataclysmSelfBuffSkill>(TEXT("Void_Spear_Support"));
 	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
 	{
@@ -780,11 +815,14 @@ bool FCataclysmVoidSpearLongDarkTest::RunTest(const FString&)
 	}
 	const auto Deals = [&User](const FLastVoidCreature& To)
 	{
+		User.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
 		return LastVoidPlainHit(User.Actor, To.Actor, [&To]() { return To.Lost(); });
 	};
 	const auto Takes = [&User](const FLastVoidCreature& From)
 	{
-		return LastVoidPlainHit(From.Actor, User.Actor, [&User]() { return 100000.0f - User.Health(); });
+		User.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+				 User.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		return LastVoidPlainHit(From.Actor, User.Actor, [&User]() { return -User.Health(); });
 	};
 	const float ToFar = Deals(Far);
 	const float ToNear = Deals(Near);
@@ -871,10 +909,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSpearAxisTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Axis: a fighter throws it 10 m east. A creature 7 m beyond the point and a boss 7 m north of it are struck as it
- * lands; the ground then draws both 3 m nearer in the first second and 3 m more in the next. It hurts and slows whoever
- * stands in it, and is gone after six seconds. THE CONTROL: a creature 10 m south of the point is neither struck, drawn
- * nor hurt.
+ * Axis: a fighter throws it 10 m east. A creature 7 m south of the point and a boss 7 m north of it are struck as it
+ * lands; the ground then draws both 3 m nearer in the first second and 3 m more in the next, which leaves them 2 m
+ * apart, on either side of it, where their bodies do not meet. It hurts and slows whoever stands in it, and is gone
+ * after six seconds. THE CONTROL: a creature 10 m beyond the point is neither struck, drawn nor hurt.
  */
 bool FCataclysmVoidSpearAxisTest::RunTest(const FString&)
 {
@@ -887,11 +925,11 @@ bool FCataclysmVoidSpearAxisTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	const FVector Point(10.0f * LastVoidMetre, 0.0f, 0.0f);
-	const FVector OutsideAt = Point - FVector(0.0f, 10.0f * LastVoidMetre, 0.0f);
+	const FVector OutsideAt = Point + FVector(10.0f * LastVoidMetre, 0.0f, 0.0f);
+	const FVector SevenNorth(0.0f, 7.0f * LastVoidMetre, 0.0f);
 	FLastVoidFighter User(World, FVector::ZeroVector);
-	FLastVoidCreature Beyond(World, Point + FVector(7.0f * LastVoidMetre, 0.0f, 0.0f));
-	FLastVoidCreature Boss(World, Point + FVector(0.0f, 7.0f * LastVoidMetre, 0.0f),
-						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature South(World, Point - SevenNorth);
+	FLastVoidCreature Boss(World, Point + SevenNorth, ACataclysmEnemyCharacter::FirstBossRarityStep);
 	FLastVoidCreature Outside(World, OutsideAt);
 	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Spear_Ultimate"));
 	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
@@ -900,7 +938,7 @@ bool FCataclysmVoidSpearAxisTest::RunTest(const FString&)
 	}
 
 	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
-	TestTrue(TEXT("the creature and the boss are struck"), Beyond.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestTrue(TEXT("the creature and the boss are struck"), South.Lost() > 0.0f && Boss.Lost() > 0.0f);
 	ACataclysmGroundZone* Ground = LastVoidOnlyZoneOf(World, User.Actor);
 	if (!TestNotNull(TEXT("one patch of ground stands"), Ground))
 	{
@@ -908,17 +946,17 @@ bool FCataclysmVoidSpearAxisTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("at the point"), FVector::Dist2D(Ground->GetActorLocation(), Point) < 1.0f);
 	TestEqual(TEXT("two enemies are drawn in the first second"), Ground->PullStep(1.0f), 2);
-	TestEqual(TEXT("the creature 3 m nearer"), Beyond.From(Point), 4.0f * LastVoidMetre, 3.0f);
+	TestEqual(TEXT("the creature 3 m nearer"), South.From(Point), 4.0f * LastVoidMetre, 3.0f);
 	TestEqual(TEXT("and the boss too"), Boss.From(Point), 4.0f * LastVoidMetre, 3.0f);
 	Ground->PullStep(1.0f);
-	TestEqual(TEXT("and 3 m nearer again in the next"), Beyond.From(Point), 1.0f * LastVoidMetre, 3.0f);
+	TestEqual(TEXT("and 3 m nearer again in the next"), South.From(Point), 1.0f * LastVoidMetre, 3.0f);
 	TestEqual(TEXT("and the boss"), Boss.From(Point), 1.0f * LastVoidMetre, 3.0f);
 
-	const float AfterTheLanding = Beyond.Lost();
+	const float AfterTheLanding = South.Lost();
 	CataclysmTestWorld::RunClock(World, 1.1f);
-	TestTrue(TEXT("the ground hurts who stands in it"), Beyond.Lost() > AfterTheLanding);
+	TestTrue(TEXT("the ground hurts who stands in it"), South.Lost() > AfterTheLanding);
 	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
-	TestTrue(TEXT("and slows them"), Cripple.IsValid() && Beyond.System->HasMatchingGameplayTag(Cripple)
+	TestTrue(TEXT("and slows them"), Cripple.IsValid() && South.System->HasMatchingGameplayTag(Cripple)
 										 && Boss.System->HasMatchingGameplayTag(Cripple));
 	TestEqual(TEXT("control: the enemy 10 m from the point is neither struck nor hurt"), Outside.Lost(), 0.0f, 0.01f);
 	TestEqual(TEXT("control: nor drawn"), Outside.From(OutsideAt), 0.0f, 1.0f);
