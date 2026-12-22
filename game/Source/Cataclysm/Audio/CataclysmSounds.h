@@ -55,8 +55,9 @@ struct CATACLYSM_API FCataclysmSoundBuses
  * no creature knows that it exists.
  *
  * WHAT IT COSTS A FRAME. Nothing is loaded while a fight runs: every file in the table is asked for in the background
- * when the level begins, and a sound whose file is not there yet is skipped. `FCataclysmSoundLimiter` allows at most
- * four sounds of one bus at once, so a fight's size does not change how many are played.
+ * when the level begins, and a sound whose file is not there yet is skipped. The start of each file's sound data is kept in
+ * memory too, so the first play of a file does not wait for the disk. `FCataclysmSoundLimiter` allows only a few sounds of
+ * one bus at once, so a fight's size does not change how many are played.
  *
  * IT DOES NOT START BY ITSELF WHILE AUTOMATION TESTS RUN (`ShouldListen`), so no other test's world gains a listener. A
  * test of it calls `StartListening`.
@@ -79,6 +80,9 @@ public:
 
 	/** How much a combat or voice cue's pitch varies, either way, so that a repeated file is not the same sound. */
 	static constexpr float PitchVariation = 0.06f;
+
+	/** How long a combat sound takes to fade when a newer one takes its place, in seconds: long enough not to click. */
+	static constexpr float MakeRoomFadeSeconds = 0.03f;
 
 	/** How long the low-health warning takes to fade when health is back over the line, in seconds. */
 	static constexpr float WarningFadeSeconds = 0.3f;
@@ -137,6 +141,9 @@ private:
 	/** Asks for every file in the table that is on this machine, in the background. */
 	void LoadInTheBackground();
 
+	/** They are here: keeps the start of each one's sound data in memory, so that its first play is no later than others. */
+	void KeepTheirFirstMoments();
+
 	/** The body the player at this machine controls, or null. */
 	const AActor* PlayersBody() const;
 
@@ -149,6 +156,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Attenuation = nullptr;
+
+	/** The combat sounds now playing, by the limiter's number for each, so that the oldest can make room. */
+	TMap<uint32, TWeakObjectPtr<UAudioComponent>> CombatPlaying;
 
 	/** Whether the player has been warned and has been low ever since. */
 	bool bWarned = false;

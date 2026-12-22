@@ -1,8 +1,13 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Audio/CataclysmSoundCues.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 
 const TCHAR* FCataclysmSoundCues::Hit = TEXT("Combat_Hit");
+const TCHAR* FCataclysmSoundCues::SwingLight = TEXT("Combat_SwingLight");
+const TCHAR* FCataclysmSoundCues::SwingHeavy = TEXT("Combat_SwingHeavy");
+const TCHAR* FCataclysmSoundCues::Shot = TEXT("Combat_Shot");
+const TCHAR* FCataclysmSoundCues::SpellCast = TEXT("Combat_Cast");
 const TCHAR* FCataclysmSoundCues::LowHealth = TEXT("Player_LowHealth");
 const TCHAR* FCataclysmSoundCues::GroundMarker = TEXT("Telegraph_GroundMarker");
 const TCHAR* FCataclysmSoundCues::QuickCast = TEXT("Telegraph_QuickCast");
@@ -18,10 +23,26 @@ const TCHAR* FCataclysmSoundCues::QuickCast = TEXT("Telegraph_QuickCast");
  * Columns: name, bus, prefix, files, seconds, loudest dB, adjust dB, gap seconds. See `FCataclysmSoundCue`.
  */
 static const FCataclysmSoundCue GCataclysmSoundTable[] = {
-	// A blow of the player's lands. The three half-second shockwaves that begin at once (within 0.02 s).
+	// A blow of the player's lands. Loudest within 0.01 s of its start. Blows less than 0.05 s apart are one moment.
+	// THIS AND THE FOUR AFTER IT ARE THIS PROJECT'S OWN: tools/generate_sounds.py makes them.
 	{TEXT("Combat_Hit"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Vefects/Easy_Shockwaves_VFX/Audio/Waves/SFX_Vefects_Shockwave_"), TEXT("04_500ms 05_500ms 07_500ms"),
-	 0.52f, -6.7f, 0.0f, 0.08f},
+	 TEXT("/Game/Sounds/SFX_Hit_"), TEXT("01 02 03 04"),
+	 0.22f, -16.1f, 0.0f, 0.05f},
+
+	// The player uses a skill, whether it hits anything or not. Each at once, and with no least time between two, so that
+	// every use is heard. Quieter than the blow that follows. Which one: `FCataclysmSoundCues::UseOf`.
+	{TEXT("Combat_SwingLight"), ECataclysmSoundBus::Combat,
+	 TEXT("/Game/Sounds/SFX_SwingLight_"), TEXT("01 02 03"),
+	 0.24f, -13.9f, -6.0f, 0.0f},
+	{TEXT("Combat_SwingHeavy"), ECataclysmSoundBus::Combat,
+	 TEXT("/Game/Sounds/SFX_SwingHeavy_"), TEXT("01 02 03"),
+	 0.44f, -12.8f, -4.0f, 0.0f},
+	{TEXT("Combat_Shot"), ECataclysmSoundBus::Combat,
+	 TEXT("/Game/Sounds/SFX_Shot_"), TEXT("01 02 03"),
+	 0.20f, -15.0f, -4.0f, 0.0f},
+	{TEXT("Combat_Cast"), ECataclysmSoundBus::Combat,
+	 TEXT("/Game/Sounds/SFX_Cast_"), TEXT("01 02 03"),
+	 0.34f, -11.8f, -6.0f, 0.0f},
 
 	// The player is below a fifth of health: a hero's own low-health breathing, played again while it lasts.
 	{TEXT("Player_LowHealth"), ECataclysmSoundBus::PlayerState,
@@ -188,6 +209,32 @@ const FCataclysmSoundCue* FCataclysmSoundCues::VoiceFor(const FString& BodyMeshP
 		});
 }
 
+const FCataclysmSoundCue* FCataclysmSoundCues::UseOf(const FGameplayTagContainer& SkillTags, const FString& HeldWeapon)
+{
+	// TWO HANDS ON THE WEAPON, by the last word of its tag. A two-handed crossbow and a staff shoot or cast.
+	static const FString Heavy[] = {TEXT("Greatsword"), TEXT("Greataxe"), TEXT("Warhammer")};
+	const TCHAR* Name = SpellCast;
+	if (SkillTags.HasTag(UCataclysmDamageCalculation::MeleeTag()))
+	{
+		static const FString WeaponTag = TEXT("Item.Weapon.");
+		FString Weapon = HeldWeapon;
+		for (const FGameplayTag& Tag : SkillTags)
+		{
+			if (Tag.ToString().StartsWith(WeaponTag))
+			{
+				Weapon = Tag.ToString().RightChop(WeaponTag.Len());
+			}
+		}
+		Name = MakeArrayView(Heavy).Contains(Weapon) ? SwingHeavy : SwingLight;
+	}
+	else if (SkillTags.HasTag(UCataclysmDamageCalculation::ProjectileTag())
+		&& !SkillTags.HasTag(FGameplayTag::RequestGameplayTag(TEXT("Type.Spell"), /*ErrorIfNotFound=*/false)))
+	{
+		Name = Shot;
+	}
+	return Find(FName(Name));
+}
+
 TArray<FString> FCataclysmSoundCues::AllPackagePaths()
 {
 	TArray<FString> Paths;
@@ -211,12 +258,15 @@ int32 FCataclysmSoundLimiter::MostAtOnce(const ECataclysmSoundBus Bus)
 	case ECataclysmSoundBus::Telegraph:
 		// ENOUGH THAT NO WARNING IS EVER REFUSED FOR WANT OF A PLACE: only its own gap holds one back.
 		return 8;
+	case ECataclysmSoundBus::Combat:
+		// SIX: a swing beside a burst of blows. A full bus stops its oldest sound here and refuses none.
+		return 6;
 	default:
 		return 4;
 	}
 }
 
-bool FCataclysmSoundLimiter::TryStart(const FCataclysmSoundCue& Cue, const double Now)
+bool FCataclysmSoundLimiter::TryStart(const FCataclysmSoundCue& Cue, const double Now, FStarted* Out)
 {
 	if (const double* Last = LastStart.Find(&Cue); Last && Now - *Last < Cue.GapSeconds)
 	{
@@ -224,16 +274,37 @@ bool FCataclysmSoundLimiter::TryStart(const FCataclysmSoundCue& Cue, const doubl
 	}
 	Playing.RemoveAllSwap([Now](const FPlaying& Sound) { return Sound.EndsAt <= Now; });
 	int32 OnThisBus = 0;
+	uint32 OldestOfTheBus = 0;
+	uint32 OldestOfTheCue = 0;
 	for (const FPlaying& Sound : Playing)
 	{
-		OnThisBus += Sound.Cue->Bus == Cue.Bus ? 1 : 0;
+		if (Sound.Cue->Bus == Cue.Bus)
+		{
+			++OnThisBus;
+			// A SMALLER NUMBER BEGAN EARLIER.
+			OldestOfTheBus = OldestOfTheBus == 0 ? Sound.Id : FMath::Min(OldestOfTheBus, Sound.Id);
+			if (Sound.Cue == &Cue)
+			{
+				OldestOfTheCue = OldestOfTheCue == 0 ? Sound.Id : FMath::Min(OldestOfTheCue, Sound.Id);
+			}
+		}
 	}
+	uint32 Stop = 0;
 	if (OnThisBus >= MostAtOnce(Cue.Bus))
 	{
-		return false;
+		if (Cue.Bus != ECataclysmSoundBus::Combat)
+		{
+			return false;
+		}
+		Stop = OldestOfTheCue != 0 ? OldestOfTheCue : OldestOfTheBus;
+		Playing.RemoveAllSwap([Stop](const FPlaying& Sound) { return Sound.Id == Stop; });
 	}
 	LastStart.Add(&Cue, Now);
-	Playing.Add({&Cue, Now + Cue.Seconds});
+	Playing.Add({&Cue, Now + Cue.Seconds, ++LastId});
+	if (Out)
+	{
+		*Out = {LastId, Stop};
+	}
 	return true;
 }
 

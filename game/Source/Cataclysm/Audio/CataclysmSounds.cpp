@@ -20,6 +20,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/OutputDevice.h"
 #include "Misc/PackageName.h"
@@ -28,6 +29,7 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
+#include "Sound/SoundWave.h"
 
 namespace CataclysmSoundsDetail
 {
@@ -196,8 +198,25 @@ void UCataclysmSounds::LoadInTheBackground()
 		   Packages.Num());
 	if (!Here.IsEmpty())
 	{
-		Loaded = UAssetManager::GetStreamableManager().RequestAsyncLoad(Here);
+		Loaded = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+			Here, FStreamableDelegate::CreateUObject(this, &UCataclysmSounds::KeepTheirFirstMoments));
 	}
+}
+
+void UCataclysmSounds::KeepTheirFirstMoments()
+{
+	// A LOADED SOUND WAVE IS NOT YET A SOUND. The engine reads its data from the disk when it is first played, so the
+	// first play of each file came later than the rest.
+	int32 Kept = 0;
+	for (const FString& Package : FCataclysmSoundCues::AllPackagePaths())
+	{
+		if (USoundWave* Wave = Cast<USoundWave>(CataclysmSoundsDetail::AssetPath(Package).ResolveObject()))
+		{
+			Wave->RetainCompressedAudio();
+			++Kept;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("SOUNDS: the start of %d files is kept in memory."), Kept);
 }
 
 const AActor* UCataclysmSounds::PlayersBody() const
@@ -215,9 +234,15 @@ bool UCataclysmSounds::Ask(const FCataclysmSoundCue& Cue, const FVector* Where)
 		return false;
 	}
 	const UWorld* World = GetWorld();
-	if (!World || !Limiter.TryStart(Cue, World->GetTimeSeconds()))
+	FCataclysmSoundLimiter::FStarted Started;
+	if (!World || !Limiter.TryStart(Cue, World->GetTimeSeconds(), &Started))
 	{
 		return false;
+	}
+	TWeakObjectPtr<UAudioComponent> Oldest;
+	if (Started.Stop != 0 && CombatPlaying.RemoveAndCopyValue(Started.Stop, Oldest) && Oldest.IsValid())
+	{
+		Oldest->FadeOut(MakeRoomFadeSeconds, 0.0f);
 	}
 	if (PlayHookForTests)
 	{
@@ -228,6 +253,17 @@ bool UCataclysmSounds::Ask(const FCataclysmSoundCue& Cue, const FVector* Where)
 	if (Cue.Bus == ECataclysmSoundBus::PlayerState)
 	{
 		Warning = Playing;
+	}
+	if (Cue.Bus == ECataclysmSoundBus::Combat && Playing)
+	{
+		for (auto It = CombatPlaying.CreateIterator(); It; ++It)
+		{
+			if (!It.Value().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		CombatPlaying.Add(Started.Id, Playing);
 	}
 	return true;
 }
@@ -311,6 +347,18 @@ void UCataclysmSounds::OnDeath(const FCataclysmDeathNotice& Notice)
 
 void UCataclysmSounds::OnSkillUsed(const FCataclysmSkillUsedNotice& Notice)
 {
+	// THE PLAYER'S OWN SKILL, AS IT IS PAID FOR and before anything lands: the button is answered at once, hit or miss.
+	if (Notice.User && Notice.User == PlayersBody())
+	{
+		const UCataclysmEquipmentComponent* Worn = Notice.User->FindComponentByClass<UCataclysmEquipmentComponent>();
+		if (const FCataclysmSoundCue* Cue = FCataclysmSoundCues::UseOf(
+				Notice.SkillTags ? *Notice.SkillTags : FGameplayTagContainer(),
+				Worn ? Worn->EquippedWeaponType() : FString()))
+		{
+			Ask(*Cue, &Notice.Location);
+		}
+		return;
+	}
 	AskForVoice(Notice.User, Notice.Location, /*bDeath=*/false);
 }
 

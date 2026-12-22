@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The sounds of a fight come on time: every skill of the player's is heard as it is used, a blow that lands is never silent, and both sounds are our own
+
+**THE OWNER, 2026-12-22, playing:** "the sounds seem off, like delayed/not consistent on their timing."
+
+**SAID FIRST.** Nobody has heard the new sounds. They are calculated by a script, and the owner judges them by ear.
+
+**WHAT WAS WRONG,** from a replay of the sound rules over 30 minutes of the owner's own game log. It is a calculation and not
+a recording.
+- Only a blow that landed made a sound. A third of the attacks land nothing before the next one (Emberpierce: 33% of 1,206
+  uses), and those were silent.
+- 22% of the moments in which a blow landed were silent too: a sound held its place for 0.52 s, there were four places, and the
+  next one was refused.
+- Nothing answered the button. The first sound came when the blow landed: 0.16 s after an Emberpierce, 0.38 s after a Null Bolt.
+
+**WHAT WAS CHOSEN, AND WHY.** Judgements of the session that built it, within the coordinating session's work order.
+- **A sound as the skill is paid for,** by `UCataclysmCombatEvents::OnSkillUsed`. A press the cost or the cooldown refuses stays
+  silent. A free repeat is not a use and makes none; its blows do.
+- **Light or heavy goes by the weapon and not by the skill slot.** Emberpierce is a Heavy skill, and a dagger uses it about
+  three times a second.
+- **The oldest combat sound makes room, and the new one is never refused.** The oldest of the same kind first, so that blows do
+  not silence the swing beside them. Voices still refuse the fifth: one cut off in the middle is worse than one that is missing.
+- **Six combat sounds at once and not four,** for the swing beside a burst of blows. Each is at most 0.44 s long.
+- **Our own recordings.** No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
+  shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced.
+- **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
+  delayed the first plays is likely and was not measured.
+
+**NOT DONE.** What the player's followers and gadgets do makes no sound as it begins. The two warning zaps, from
+another pack of the same seller, are unchanged.
+
+**WHERE.** `game/Source/Cataclysm/Audio/`, `tools/generate_sounds.py`, `tools/generate_sound_assets.py`. Tests:
+`CataclysmSoundTests.cpp`, group `Cataclysm.SoundOnTime.`, and `tools/tests/test_generated_sounds.py`. Issue #2817.
+
+---
+
 ## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 229 skills with a shape draw what they drew
 
 **SAID FIRST.**

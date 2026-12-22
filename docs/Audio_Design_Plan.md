@@ -204,10 +204,22 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
   ability and no creature knows that it exists.
 - **The buses are engine sound classes made in C++**, with no asset
   (`FCataclysmSoundBuses`).
-- **Limits:** at most four sounds of one bus at once, one for `PlayerState` and
+- **Limits:** at most four sounds of one bus at once, six for `Combat`, one for `PlayerState` and
   `Music`, eight for `Telegraph`, which is more than its sounds can ask for, and each sound has a shortest time between two starts. A place more than
   35 m from the player is not heard. **A warning always is:** from an enemy further
   than 14 m away it is placed 14 m from the player, on that enemy's side.
+- **A full `Combat` bus refuses nothing** (2026-12-22): its oldest sound of the same kind
+  fades out in 0.03 s and the new one begins. Blows less than 0.05 s apart are one moment
+  and make one sound.
+- **Every skill of the player's is heard as it is used,** hit or miss, the basic attack
+  included, before anything lands. Which sound: a melee attack is a swing, heavy with a
+  greatsword, a greataxe or a warhammer; a projectile that is no spell is a shot; everything
+  else is a cast.
+- **The five `Combat` sounds are our own recordings,** made by `tools/generate_sounds.py`
+  and imported by `tools/generate_sound_assets.py`. A blow is loudest within 0.01 s of its
+  start.
+- **The start of every file's sound data is kept in memory** once the level has begun, so
+  that the first play of a file does not wait for the disk.
 - **Loudness:** each file set is brought to its bus's level, 16 dB below full scale for
   `Telegraph` and `PlayerState` and 20 dB for the others, from its measured loudest
   tenth of a second.
@@ -222,7 +234,7 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
 **Silent on purpose or for want of a sound:** the Imp, the Voidling and the Corrupted
 Sentinel (their pack has no sounds), the Rift Duelist (its pack has none either), the
 Wraith, the Lich and the Psyker (their packs have no voice),
-damage taken, class resource, ambience, loot, the empire and music.
+damage taken, a skill or an attack of a follower's as it begins, class resource, ambience, loot, the empire and music.
 
 - **While a telegraph sounds, the other five buses are at half**, 6 dB down.
 
@@ -240,7 +252,11 @@ files. A `Telegraph` file is longer than its figure and is faded out over that t
 
 | Sound | Bus | Asked for when | Files | Longest | Loudest | At least this long between two |
 | :-- | :-- | :-- | :-- | --: | --: | --: |
-| `Combat_Hit` | Combat | the player's own blow gets through | Vefects: `SFX_Vefects_Shockwave_` 04_500ms, 05_500ms, 07_500ms | 0.52 s | -6.7 dB | 0.08 s |
+| `Combat_Hit` | Combat | the player's own blow gets through | Sounds: `SFX_Hit_` 01, 02, 03, 04 | 0.22 s | -16.1 dB | 0.05 s |
+| `Combat_SwingLight` | Combat | the player uses a melee skill or attack, with any other weapon | Sounds: `SFX_SwingLight_` 01, 02, 03 | 0.24 s | -13.9 dB | none |
+| `Combat_SwingHeavy` | Combat | the same with a greatsword, a greataxe or a warhammer | Sounds: `SFX_SwingHeavy_` 01, 02, 03 | 0.44 s | -12.8 dB | none |
+| `Combat_Shot` | Combat | the player fires a projectile that is no spell | Sounds: `SFX_Shot_` 01, 02, 03 | 0.20 s | -15.0 dB | none |
+| `Combat_Cast` | Combat | the player uses any other skill | Sounds: `SFX_Cast_` 01, 02, 03 | 0.34 s | -11.8 dB | none |
 | `Player_LowHealth` | PlayerState | health is below a fifth | ParagonKwang: `Kwang_Effort_BreathingLowHealth_` 01 | 7.47 s | -19.2 dB | 8.0 s |
 | `Telegraph_GroundMarker` | Telegraph | an enemy's attack is marked on the ground | Vefects: `SFX_Vefects_Zap_Medium_` 01 | 1.20 s | -8.9 dB | 0.4 s |
 | `Telegraph_QuickCast` | Telegraph | an enemy begins an attack that marks nothing on the ground as it begins: a bolt, an arrow, a gunshot | Vefects: `SFX_Vefects_Zap_Small_` 01 | 1.00 s | -9.9 dB | 0.3 s |
