@@ -108,6 +108,9 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmSingularityTestPlayer.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
@@ -24435,6 +24438,147 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	/** Which stat of the Singularity's second stage a probe is about. */
+	enum class ESingularityMove : uint8
+	{
+		Crowd,
+		FervourOnFallingShort,
+		DamagePerMetreShort,
+		DamagePerNeighbour,
+		KnockDown,
+		HitPullsNeighbours,
+		KillPulls,
+		Slowed,
+		CannotBeMoved,
+		PushAway,
+		PushedIntoDamage,
+		ToTheStrongest,
+		BasicAttackPulls
+	};
+
+	/**
+	 * What a move of an enemy does, the Singularity's tree, stage 2 (2026-12-22): `UCataclysmEnemyMoves` and
+	 * `UCataclysmNeighbours` read these. The stat is given by the node that ships it, and the same moves are made without the
+	 * node first.
+	 */
+	void ProbeSingularityMove(FAutomationTestBase& Test, ESingularityMove Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		using FEffects = UCataclysmSkillEffects;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("lone_enemy_counts_as_a_crowd"), {TEXT("Singularity_keystone_c_kB"), 1, 0}},
+			{TEXT("fervour_on_a_move_falling_short"), {TEXT("Singularity_basic_c_a0"), 10, 0}},
+			{TEXT("weapon_damage_per_metre_a_move_falls_short"), {TEXT("Singularity_keystone_c_kA"), 1, 0}},
+			{TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"), {TEXT("Singularity_keystone_a_kA"), 1, 0}},
+			{TEXT("long_moves_knock_down_seconds"), {TEXT("Singularity_keystone_c_kC"), 1, 0}},
+			{TEXT("hit_pulls_neighbours_metres"), {TEXT("Singularity_keystone_spine_001"), 1, 0}},
+			{TEXT("kill_pulls_enemies_within_metres"), {TEXT("Singularity_keystone_b_kB"), 1, 0}},
+			{TEXT("moved_enemies_slowed_percent"), {TEXT("Singularity_keystone_spine_002"), 1, 0}},
+			{TEXT("cannot_be_moved"), {TEXT("Singularity_keystone_d_kA"), 1, 0}},
+			{TEXT("pulls_push_away"), {TEXT("Singularity_capstone_100"), 1, 1}},
+			{TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"), {TEXT("Singularity_capstone_100"), 1, 1}},
+			{TEXT("pulls_go_to_the_strongest"), {TEXT("Singularity_capstone_25"), 1, 2}},
+			{TEXT("hit_pulls_the_struck_metres"), {TEXT("Singularity_basic_spine_000"), 1, 0}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+
+		// A NUMBER THE STAT CHANGES, measured in a world of its own with the node held or not.
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+
+			// ONE ENEMY 5 METRES EAST AND ANOTHER BESIDE IT, a stronger one where a case needs that.
+			const bool bAlone = Which == ESingularityMove::Crowd;
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+			ACataclysmEnemyCharacter* Beside = bAlone ? nullptr
+				: Which == ESingularityMove::PushedIntoDamage
+				? SingularityCreatureAt(World, 5.0f + 2.0f * Enemy->GetSimpleCollisionRadius() / 100.0f + 0.5f, 0.0f)
+				: SingularityCreatureAt(World, 5.0f, 1.9f, Which == ESingularityMove::ToTheStrongest ? 1 : 0);
+			const FVector EnemyStood = Enemy->GetActorLocation();
+			const FVector BesideStood = Beside ? Beside->GetActorLocation() : FVector::ZeroVector;
+			const float Full = SingularityHealthOf(Enemy);
+			const auto Settle = [World] { CataclysmTestWorld::RunClock(World, 0.1f); };
+			const auto MovedCm = [](const AActor* Who, const FVector& From)
+			{
+				return static_cast<float>(FVector::Dist2D(Who->GetActorLocation(), From));
+			};
+			Player.SetFervour(0.0f);
+			switch (Which)
+			{
+			case ESingularityMove::Crowd:
+				return static_cast<float>(UCataclysmNeighbours::Count(Player.System, Enemy));
+			case ESingularityMove::FervourOnFallingShort:
+			case ESingularityMove::DamagePerMetreShort:
+				// THE SECOND PULL OF AN ENEMY INSIDE 5 SECONDS GOES HALF AS FAR, so it falls short.
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				return Which == ESingularityMove::FervourOnFallingShort ? Player.Fervour() : Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::DamagePerNeighbour:
+				FEffects::ApplyPull(Player.Character, Enemy, 20.0f);
+				Settle();
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::KnockDown:
+				FEffects::ApplyPull(Player.Character, Enemy, 400.0f);
+				Settle();
+				return FEffects::IsKnockedDown(Enemy) ? 1.0f : 0.0f;
+			case ESingularityMove::HitPullsNeighbours:
+				Player.Hit(Enemy, SingularityMelee);
+				Settle();
+				return MovedCm(Beside, BesideStood);
+			case ESingularityMove::KillPulls:
+				Enemy->SetHealth(1.0f);
+				Player.Hit(Enemy, SingularityMelee);
+				Settle();
+				return MovedCm(Beside, BesideStood);
+			case ESingularityMove::Slowed:
+				FEffects::ApplyPull(Player.Character, Enemy, 100.0f);
+				return 1.0f - Enemy->WalkSpeedMultiplierWithSlows();
+			case ESingularityMove::CannotBeMoved:
+				return FEffects::ApplyPull(Enemy, Player.Character, 100.0f) ? 0.0f : 1.0f;
+			case ESingularityMove::PushAway:
+				// HOW FAR EAST IT STANDS: a pull brings it nearer than the 5 metres and a push takes it past them.
+				FEffects::ApplyPull(Player.Character, Enemy, 100.0f);
+				return FMath::Max(0.0f, static_cast<float>(Enemy->GetActorLocation().X - EnemyStood.X));
+			case ESingularityMove::PushedIntoDamage:
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::ToTheStrongest:
+				// SIDEWAYS, toward the stronger one beside it; a pull toward the player goes straight west.
+				FEffects::ApplyPull(Player.Character, Enemy, 50.0f);
+				return static_cast<float>(FMath::Abs(Enemy->GetActorLocation().Y - EnemyStood.Y));
+			case ESingularityMove::BasicAttackPulls:
+				Player.Hit(Enemy, TEXT("Type.Strike, Type.Melee, Slot.Basic"));
+				Settle();
+				return MovedCm(Enemy, EnemyStood);
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24513,6 +24657,33 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
 			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
+			// AND WHAT A MOVE OF AN ENEMY DOES, THAT TREE'S SECOND STAGE (2026-12-22): one probe, told which stat.
+			{TEXT("lone_enemy_counts_as_a_crowd"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Crowd); }},
+			{TEXT("fervour_on_a_move_falling_short"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::FervourOnFallingShort); }},
+			{TEXT("weapon_damage_per_metre_a_move_falls_short"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::DamagePerMetreShort); }},
+			{TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::DamagePerNeighbour); }},
+			{TEXT("long_moves_knock_down_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::KnockDown); }},
+			{TEXT("hit_pulls_neighbours_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::HitPullsNeighbours); }},
+			{TEXT("kill_pulls_enemies_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::KillPulls); }},
+			{TEXT("moved_enemies_slowed_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Slowed); }},
+			{TEXT("cannot_be_moved"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::CannotBeMoved); }},
+			{TEXT("pulls_push_away"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::PushAway); }},
+			{TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::PushedIntoDamage); }},
+			{TEXT("pulls_go_to_the_strongest"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::ToTheStrongest); }},
+			{TEXT("hit_pulls_the_struck_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::BasicAttackPulls); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
