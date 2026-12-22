@@ -50,8 +50,8 @@ raised it (`ACataclysmDungeonGameMode::ClassToRestore`).
 **JUDGEMENTS OF THE WRITING SESSION, each labelled as one.**
 - **A voidling that flees in fear does not cling either.** A creature in fear makes no attack in this game, and one that ran
   from the player and clung to them on the way would be an exception to that.
-- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same minion in other
-  colours. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
+- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same pack's Dawn
+  minion at full size. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
 - **No floor rule picks a voidling for a part**: not as the floor's medic or its Commander, a leader of morale, a bearer of a
   Soul Chain or of a seal, a Plague Harbinger, the Plaguebearer or half of a Blood Bond. A voidling leaves the floor without
   dying when it clings, so a part that ends with its holder's death would not end, and what such a death pays could not be

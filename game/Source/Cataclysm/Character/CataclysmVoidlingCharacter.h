@@ -74,15 +74,18 @@ public:
 	// ---- Its body ------------------------------------------------------------------------------------------------------
 
 	/**
-	 * HOW LARGE THE BODY IS WORN, A JUDGEMENT: 0.7 of the 175.9 cm it was authored at, so it stands 123 cm. Below 0.68 the
+	 * HOW LARGE THE BODY IS WORN, A JUDGEMENT: 0.7 of the 171.5 cm it was authored at, so it stands 120 cm. Below 0.68 the
 	 * walk would need a rate above the ceiling every creature clamps to, and its feet would slide.
 	 */
 	static constexpr float VoidlingMeshScale = 0.7f;
 
-	/** Half the mesh's authored height, 87.95 cm (the Imp's body is the same mesh in other colours), at that size. */
+	/**
+	 * Half the height of the IMP'S mesh, 87.95 cm, at that size. This one was measured afterwards and is 4.4 cm shorter, so
+	 * the capsule is 3 cm taller than the body. The feet are on the capsule's bottom all the same.
+	 */
 	static constexpr float VoidlingCapsuleHalfHeight = 87.95f * VoidlingMeshScale;
 
-	/** The model's body radius, 0.30 m, the Imp's. Its shoulders, 63.5 cm across as authored, are 44.5 cm at this size. */
+	/** The model's body radius, 0.30 m, the Imp's. The Imp's shoulders, 63.5 cm across, would be 44.5 cm at this size. */
 	static constexpr float VoidlingCapsuleRadius = 30.0f;
 
 	/** `NonCombat_JogFwd_B`'s own ground speed at the size it was authored, the Imp's measurement of 2026-08-20. */
