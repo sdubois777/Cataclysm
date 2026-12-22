@@ -12,7 +12,7 @@
 /**
  * WHICH CLASS STAT LINE A CHARACTER STANDS ON, issue #932 (2026-11-27). `UCataclysmPlayerClassStats::ClassFor` against
  * the generated node table: no point and the creation damage type, the most points, a tie, and the console variable set
- * by hand. And the three War lines and the Singularity's are in the class table.
+ * by hand. And the three War lines, the Singularity's and the Avatar of Madness' are in the class table.
  */
 namespace CataclysmClassLineTest
 {
@@ -170,6 +170,52 @@ bool FCataclysmClassLineSingularityTest::RunTest(const FString&)
 		{TEXT("crowd_control_resistance"), 5.0f, 14.9f},
 		{TEXT("area_of_effect"), 110.0f, 110.0f},
 		{TEXT("movement_speed"), 3.8f, 3.8f},
+	};
+	for (const FFigure& Each : Figures)
+	{
+		TestEqual(FString::Printf(TEXT("its %s at level 1"), Each.Stat),
+				  UCataclysmClassStats::BaseFor(Table, Class, Each.Stat, 1), Each.AtLevelOne, 0.001f);
+		TestEqual(FString::Printf(TEXT("its %s at level 100"), Each.Stat),
+				  UCataclysmClassStats::BaseFor(Table, Class, Each.Stat, 100), Each.AtLevelHundred, 0.01f);
+	}
+	TestEqual(TEXT("control: its evasion is the Default line's"),
+			  UCataclysmClassStats::BaseFor(Table, Class, TEXT("evasion"), 100),
+			  UCataclysmClassStats::BaseFor(Table, UCataclysmClassStats::DefaultClassName, TEXT("evasion"), 100), 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmClassLineAvatarTest,
+	"Cataclysm.ClassLine.AnAvatarOfMadnessStandsOnItsOwnLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The second Void class (2026-12-22): one point in its tree gives a Void character its six stats, and the rest are the Default's. */
+bool FCataclysmClassLineAvatarTest::RunTest(const FString&)
+{
+	using namespace CataclysmClassLineTest;
+	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
+	const UDataTable* Table = UCataclysmPlayerClassStats::LoadTable();
+	if (!TestNotNull(TEXT("the passive node table loads"), Nodes) || !TestNotNull(TEXT("the class stat table loads"), Table))
+	{
+		return false;
+	}
+	const FScopedClassVariable Unset(TEXT(""));
+	const FString Class = UCataclysmPlayerClassStats::ClassFor(
+		Nodes, Spent({{TEXT("AvatarofMadness_basic_spine_000"), 1}}), FName(TEXT("Void")));
+	TestEqual(TEXT("a point in its tree makes it"), Class, FString(TEXT("Avatar of Madness")));
+
+	struct FFigure
+	{
+		const TCHAR* Stat;
+		float AtLevelOne;
+		float AtLevelHundred;
+	};
+	const FFigure Figures[] = {
+		{TEXT("max_health"), 80.0f, 1169.0f},
+		{TEXT("max_mana"), 80.0f, 1070.0f},
+		{TEXT("max_energy_shield"), 25.0f, 520.0f},
+		{TEXT("mana_regen"), 1.8f, 21.6f},
+		{TEXT("energy_shield_regen"), 5.0f, 104.0f},
+		{TEXT("movement_speed"), 4.2f, 4.2f},
 	};
 	for (const FFigure& Each : Figures)
 	{

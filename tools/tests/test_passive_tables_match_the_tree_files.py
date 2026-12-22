@@ -43,9 +43,9 @@ DOCS = REPO_ROOT / "docs"
 NODES_CSV = REPO_ROOT / "game" / "Data" / "PassiveNodes.csv"
 EDGES_CSV = REPO_ROOT / "game" / "Data" / "PassiveEdges.csv"
 
-#: The ten class trees that exist. The other fourteen are issue #24. The Ravager
+#: The eleven class trees that exist. The other thirteen are issue #24. The Ravager
 #: and the Ritualist were added on 2026-09-07 for issue #950, the three Death
-#: trees on 2026-11-24 and the Singularity on 2026-12-21.
+#: trees on 2026-11-24, the Singularity on 2026-12-21 and the Avatar of Madness a day later.
 #:
 #: THE GENERATOR'S OWN TUPLE AND NAMING, rather than a copy of them. "Soul
 #: Collector" is the first class whose name holds a space, which the file name
@@ -223,8 +223,8 @@ def test_capstone_options_are_carried_across(trees, node_rows):
                 if expected:
                     carried += 1
 
-    # NOT VACUOUS. Ten trees carry three options on each of four capstones,
-    # which is 120. Without this the test above would pass just as happily if the
+    # NOT VACUOUS. Eleven trees carry three options on each of four capstones,
+    # which is 132. Without this the test above would pass just as happily if the
     # generator wrote empty columns for every capstone in every tree.
     #
     # IT WAS 36 AND THREE TREES UNTIL 2026-09-07, when the Ravager and Ritualist
@@ -239,8 +239,9 @@ def test_capstone_options_are_carried_across(trees, node_rows):
     #
     # AND 108 AND NINE TREES UNTIL 2026-12-21, when the Singularity's tree
     # brought twelve.
-    assert carried == 120, (
-        f"{carried} capstone options were carried across, expected 120: ten "
+    # AND 120 AND TEN UNTIL 2026-12-22, with the Avatar of Madness'.
+    assert carried == 132, (
+        f"{carried} capstone options were carried across, expected 132: eleven "
         "trees with three options on each of four capstones."
     )
 

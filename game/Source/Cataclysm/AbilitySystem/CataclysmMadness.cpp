@@ -98,7 +98,8 @@ const TArray<const TCHAR*>& UCataclysmMadness::Stats()
 float UCataclysmMadness::StatOf(const UCataclysmAbilitySystemComponent* System, const TCHAR* Stat, const AActor* Enemy)
 {
 	return System ? System->StatForSkill(FName(Stat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f,
-										 -1.0f, false, Enemy)
+										 Enemy ? UCataclysmTargeting::MetresBetween(System->GetAvatarActor(), Enemy) : -1.0f,
+										 UCataclysmSkillEffects::IsStaggered(Enemy), Enemy)
 				  : 0.0f;
 }
 
@@ -202,6 +203,8 @@ void UCataclysmMadness::PayForMaddening(UCataclysmAbilitySystemComponent* Author
 			Author->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()) * Percent / 100.0f,
 			FGameplayTagContainer());
 	}
+	// AND THE EVENT ITS CLOCK `seconds_after_enemy_maddened` IS NAMED FOR, which any row may act on.
+	Author->ActOnEvent(FName(TEXT("enemy_maddened")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true, Enemy);
 }
 
 void UCataclysmMadness::NoteMaddened(AActor* Instigator, AActor* Target)

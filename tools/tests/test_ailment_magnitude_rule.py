@@ -317,13 +317,19 @@ class TestEveryEffectSaysWhatMagnitudeDoesToIt:
             assert scales, f"{effect} does not say what magnitude scales"
 
     def test_every_row_scales_damage_a_reduction_or_a_duration(self, section):
-        """The three shapes the design document allows, and no fourth.
+        """The three shapes the design document allows, and no fourth but Madness.
+
+        MADNESS SCALES NOTHING SINCE 2026-12-22, the owner's answer to "may gear
+        make madness longer than 3 seconds?".
 
         A row saying magnitude scales something else means either a new shape
         that the rule above it does not cover, or a typo.
         """
         allowed = ("the damage", "the reduction", "the duration", "the strength")
         for effect, (_, scales) in effect_table(section).items():
+            if effect == "Madness":
+                assert scales == "Nothing"
+                continue
             assert scales.lower().startswith(allowed), (
                 f"{effect} scales {scales!r}, which is none of {allowed}")
 

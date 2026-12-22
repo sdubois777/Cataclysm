@@ -120,7 +120,7 @@ class CATACLYSM_API UCataclysmMadness : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** The first node (`Avatar_of_Madness_start`): Fervour for each enemy maddened or frightened, and for each stack. */
+	/** The first node (`AvatarofMadness_basic_spine_000`): Fervour for each enemy maddened or frightened, and for each stack. */
 	static const TCHAR* FervourPerMaddenedStat;
 
 	/** The first node: Fervour for each blow between enemies, at most once a second for each enemy that strikes. */
@@ -157,7 +157,7 @@ public:
 	/** Empty Stare: how much more damage, from anybody, an enemy takes that is mad or frightened because of the character. */
 	static const TCHAR* DamageTakenStat;
 
-	/** Broken Mind (`Avatar_of_Madness_keystone_spine_001`): a Boss gains a stack where another enemy would go mad. */
+	/** Broken Mind (`AvatarofMadness_keystone_spine_001`): a Boss gains a stack where another enemy would go mad. */
 	static const TCHAR* BossStacksStat;
 	static constexpr int32 StacksToStrikeItself = 5;
 	static constexpr float SecondsBetweenStacks = 1.0f;

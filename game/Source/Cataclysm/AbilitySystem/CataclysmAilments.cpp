@@ -259,6 +259,8 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 	// state is missing from it.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(Attacker);
+	const float Metres = Target ? UCataclysmTargeting::MetresBetween(Attacker->GetAvatarActor(), Target) : -1.0f;
+	const bool bStaggered = UCataclysmSkillEffects::IsStaggered(Target);
 
 	for (const FCataclysmAilmentKind& Kind : EveryKind)
 	{
@@ -271,7 +273,7 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 		const float FromAttribute = Attacker->GetNumericAttribute(Attribute);
 		const float Chance = Cataclysm
 			? Cataclysm->StatForSkill(FName(Kind.Stat), SkillTags, FromAttribute,
-									  SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, -1.0f, false, Target)
+									  SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target)
 			: FromAttribute;
 
 		if (Chance > 0.0f)

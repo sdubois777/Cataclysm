@@ -48,6 +48,7 @@ namespace CataclysmStartingNodeDisplayTest
 			{TEXT("Necromancer"), TEXT("Necromancer_basic_spine_000")},
 			{TEXT("Shadow"), TEXT("Shadow_basic_spine_000")},
 			{TEXT("Singularity"), TEXT("Singularity_basic_spine_000")},
+			{TEXT("Avatar of Madness"), TEXT("AvatarofMadness_basic_spine_000")},
 		};
 		return Nodes;
 	}

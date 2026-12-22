@@ -2651,9 +2651,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// Collector's name holds a space, and the tree is named for the class as
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
 	//
-	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
+	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's, and ELEVEN since 2026-12-22, with the
+	// Avatar of Madness'.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 11);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2664,6 +2665,7 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
 	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
+	TestTrue(TEXT("Avatar of Madness"), Trees.Contains(TEXT("Avatar of Madness")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
@@ -3536,6 +3538,11 @@ namespace CataclysmPassiveConditionTest
 			// THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): two states of the character struck.
 			|| Name == TEXT("target_stands_alone")
 			|| Name == TEXT("target_in_inner_half_of_area")
+			// THE AVATAR OF MADNESS (the same day): madness and fear on the other character, and a mad enemy near this one.
+			|| Name == TEXT("target_is_mad_or_frightened")
+			|| Name == TEXT("target_is_frightened")
+			|| Name == TEXT("opponent_is_mad")
+			|| Name == TEXT("mad_enemy_near")
 			|| Name == TEXT("class_resource_at_maximum")
 			|| Name == TEXT("hit_is_melee_attack")
 			|| Name == TEXT("hit_is_ranged_attack")

@@ -70,3 +70,9 @@ Singularity_armor,Singularity,armor,20.0,2.5
 Singularity_crowd_control_resistance,Singularity,crowd_control_resistance,5.0,0.1
 Singularity_area_of_effect,Singularity,area_of_effect,110.0,0.0
 Singularity_movement_speed,Singularity,movement_speed,3.8,0.0
+Avatar_of_Madness_max_health,Avatar of Madness,max_health,80.0,11.0
+Avatar_of_Madness_max_mana,Avatar of Madness,max_mana,80.0,10.0
+Avatar_of_Madness_max_energy_shield,Avatar of Madness,max_energy_shield,25.0,5.0
+Avatar_of_Madness_mana_regen,Avatar of Madness,mana_regen,1.8,0.2
+Avatar_of_Madness_energy_shield_regen,Avatar of Madness,energy_shield_regen,5.0,1.0
+Avatar_of_Madness_movement_speed,Avatar of Madness,movement_speed,4.2,0.0
