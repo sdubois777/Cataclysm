@@ -140,6 +140,24 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	return EmpireRun;
 }
 
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginEmpireRunFacing(int32 Seed, const TArray<ECataclysmType>& Facing,
+																  int32 DifficultyTier)
+{
+	// READ BEFORE THE NEXT RUN REPLACES IT, as the run after a win reads them.
+	const UCataclysmEmpireRun* Replaced = EmpireRun.Get();
+	const UCataclysmSurgeScheduler* Kept = Replaced != nullptr ? Replaced->Surges.Get() : nullptr;
+	const ECataclysmSurgeMode Mode = Kept != nullptr ? Kept->Mode : ECataclysmSurgeMode::Static;
+	const int32 LethalityRung = Kept != nullptr ? Kept->LethalityRung : 0;
+	return BeginACharactersEmpireRunFacing(Seed, /*CataclysmOrderSeed=*/Seed, Mode, LethalityRung, DifficultyTier, Facing);
+}
+
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier)
+{
+	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	return BeginACharactersEmpireRunFacing(Seed, Seed, ECataclysmSurgeMode::Static, /*LethalityRung=*/0, Tier,
+										   {Cataclysm});
+}
+
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlayerState& Winner,
 																  UCataclysmSaveWriter* Writer)
 {
@@ -237,7 +255,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPlayerState& Loser,
 																   UCataclysmSaveWriter* Writer, int32 Arena,
-																   int32 Arenas)
+																   int32 Arenas, bool bToTheDouble,
+																   const FString& Dungeon)
 {
 	// ONLY A LOST RUN. Issue #3034.
 	const UCataclysmEmpireRun* Lost = EmpireRun.Get();
@@ -275,12 +294,14 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
 																LostCataclysms);
-	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas);
+	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas, bToTheDouble, Dungeon);
 
 	UE_LOG(LogCataclysm, Log,
-		   TEXT("Run lost on day %d at tier %d: the character died in arena %d of %d of the Cataclysm dungeon. The next "
-				"run replays tier %d, facing %d Cataclysms."),
-		   LostDay, Tier, Arena, Arenas, Tier, Next->ActiveCataclysms.Num());
+		   TEXT("Run lost on day %d at tier %d: the character %s %s %d of %d of %s. The next run replays tier %d, facing "
+				"%d Cataclysms."),
+		   LostDay, Tier, bToTheDouble ? TEXT("was killed by its corrupted double") : TEXT("died"),
+		   Dungeon.IsEmpty() ? TEXT("in arena") : TEXT("on floor"), Arena, Arenas,
+		   Dungeon.IsEmpty() ? TEXT("the Cataclysm dungeon") : *Dungeon, Tier, Next->ActiveCataclysms.Num());
 
 	// NO WRITE HERE: ruling R3 of 2026-12-04. See the declaration.
 	return Next;

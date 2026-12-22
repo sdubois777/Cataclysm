@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmPauseScreenWidget.h"
 #include "Cataclysm.h"
+#include "Audio/CataclysmSounds.h"
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Player/CataclysmGameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -40,6 +41,16 @@ namespace CataclysmPauseScreenLook
 	const FLinearColor ButtonNormal(0.20f, 0.18f, 0.15f, 1.0f);
 	const FLinearColor ButtonHovered(0.32f, 0.28f, 0.22f, 1.0f);
 	const FLinearColor ButtonPressed(0.13f, 0.12f, 0.10f, 1.0f);
+
+	/** The volume rows from the top. */
+	constexpr ECataclysmVolume Volumes[] = {ECataclysmVolume::Master, ECataclysmVolume::Combat, ECataclysmVolume::Voices};
+
+	static const TCHAR* VolumeWord(const ECataclysmVolume Volume)
+	{
+		return Volume == ECataclysmVolume::Master ? TEXT("Master")
+			: Volume == ECataclysmVolume::Combat  ? TEXT("Combat")
+												  : TEXT("Voices");
+	}
 }
 
 const TCHAR* UCataclysmPauseScreenWidget::TitleText = TEXT("Paused");
@@ -53,6 +64,8 @@ const TCHAR* UCataclysmPauseScreenWidget::LargerText = TEXT("Larger");
 const FName UCataclysmPauseScreenWidget::InterfaceSmallerButtonName(TEXT("PauseInterfaceSmaller"));
 const FName UCataclysmPauseScreenWidget::InterfaceLargerButtonName(TEXT("PauseInterfaceLarger"));
 const FName UCataclysmPauseScreenWidget::InterfaceSizeLineName(TEXT("PauseInterfaceSize"));
+const TCHAR* UCataclysmPauseScreenWidget::QuieterText = TEXT("Quieter");
+const TCHAR* UCataclysmPauseScreenWidget::LouderText = TEXT("Louder");
 TFunction<void(int32)> UCataclysmPauseScreenWidget::QuitHookForTests;
 
 void UCataclysmPauseScreenWidget::SetResumer(ACataclysmPlayerController* InResumer)
@@ -68,10 +81,47 @@ FString UCataclysmPauseScreenWidget::InterfaceSizeLine(const int32 Percent)
 void UCataclysmPauseScreenWidget::SetInterfaceSettings(UCataclysmGameUserSettings* InSettings)
 {
 	InterfaceSettings = InSettings;
-	if (InterfaceSizeText && InSettings)
+	RefreshSettingLines();
+}
+
+void UCataclysmPauseScreenWidget::RefreshSettingLines()
+{
+	const UCataclysmGameUserSettings* Settings = ResolveInterfaceSettings();
+	if (!Settings || !InterfaceSizeText)
 	{
-		InterfaceSizeText->SetText(FText::FromString(InterfaceSizeLine(InSettings->GetInterfaceSizePercent())));
+		return;
 	}
+	InterfaceSizeText->SetText(FText::FromString(InterfaceSizeLine(Settings->GetInterfaceSizePercent())));
+	for (const ECataclysmVolume Volume : CataclysmPauseScreenLook::Volumes)
+	{
+		VolumeTexts[static_cast<int32>(Volume)]->SetText(
+			FText::FromString(VolumeLine(Volume, Settings->GetVolumePercent(Volume))));
+	}
+}
+
+FName UCataclysmPauseScreenWidget::VolumeRowName(const ECataclysmVolume Volume, const TCHAR* Part)
+{
+	return FName(*FString::Printf(TEXT("Pause%sVolume%s"), CataclysmPauseScreenLook::VolumeWord(Volume), Part));
+}
+
+FString UCataclysmPauseScreenWidget::VolumeLine(const ECataclysmVolume Volume, const int32 Percent)
+{
+	return FString::Printf(TEXT("%s volume %d%%"), CataclysmPauseScreenLook::VolumeWord(Volume), Percent);
+}
+
+int32 UCataclysmPauseScreenWidget::PressVolume(const ECataclysmVolume Volume, const int32 Direction)
+{
+	UCataclysmGameUserSettings* Settings = ResolveInterfaceSettings();
+	if (!Settings)
+	{
+		return -1;
+	}
+	// APPLIED AND SAVED AT ONCE, as the size is.
+	const int32 Percent = Settings->StepVolume(Volume, Direction);
+	FCataclysmSoundBuses::ApplyVolumes(*Settings);
+	Settings->SaveVolumes();
+	RefreshSettingLines();
+	return Percent;
 }
 
 UCataclysmGameUserSettings* UCataclysmPauseScreenWidget::ResolveInterfaceSettings() const
@@ -101,10 +151,7 @@ int32 UCataclysmPauseScreenWidget::StepInterfaceSize(const int32 Direction)
 	const int32 Percent = Settings->StepInterfaceSize(Direction);
 	Settings->ApplyInterfaceSize();
 	Settings->SaveInterfaceSize();
-	if (InterfaceSizeText)
-	{
-		InterfaceSizeText->SetText(FText::FromString(InterfaceSizeLine(Percent)));
-	}
+	RefreshSettingLines();
 	return Percent;
 }
 
@@ -192,14 +239,29 @@ void UCataclysmPauseScreenWidget::NativeConstruct()
 		InterfaceLargerButton->OnClicked.RemoveAll(this);
 		InterfaceLargerButton->OnClicked.AddDynamic(this, &UCataclysmPauseScreenWidget::HandleInterfaceLargerClicked);
 	}
-	// THE LINE SAYS THE SIZE NOW, which may have changed since the screen was last shown.
-	if (InterfaceSizeText)
+	for (UButton* Button : QuieterButtons)
 	{
-		if (const UCataclysmGameUserSettings* Settings = ResolveInterfaceSettings())
-		{
-			InterfaceSizeText->SetText(FText::FromString(InterfaceSizeLine(Settings->GetInterfaceSizePercent())));
-		}
+		Button->OnClicked.RemoveAll(this);
 	}
+	for (UButton* Button : LouderButtons)
+	{
+		Button->OnClicked.RemoveAll(this);
+	}
+	if (!VolumeTexts.IsEmpty())
+	{
+		using ThisScreen = UCataclysmPauseScreenWidget;
+		constexpr int32 Master = static_cast<int32>(ECataclysmVolume::Master);
+		constexpr int32 Combat = static_cast<int32>(ECataclysmVolume::Combat);
+		constexpr int32 Voices = static_cast<int32>(ECataclysmVolume::Voices);
+		QuieterButtons[Master]->OnClicked.AddDynamic(this, &ThisScreen::HandleMasterQuieterClicked);
+		LouderButtons[Master]->OnClicked.AddDynamic(this, &ThisScreen::HandleMasterLouderClicked);
+		QuieterButtons[Combat]->OnClicked.AddDynamic(this, &ThisScreen::HandleCombatQuieterClicked);
+		LouderButtons[Combat]->OnClicked.AddDynamic(this, &ThisScreen::HandleCombatLouderClicked);
+		QuieterButtons[Voices]->OnClicked.AddDynamic(this, &ThisScreen::HandleVoicesQuieterClicked);
+		LouderButtons[Voices]->OnClicked.AddDynamic(this, &ThisScreen::HandleVoicesLouderClicked);
+	}
+	// THE LINES SAY WHAT IS SET NOW, which may have changed since the screen was last shown.
+	RefreshSettingLines();
 }
 
 FReply UCataclysmPauseScreenWidget::NativeOnMouseButtonDown(const FGeometry&, const FPointerEvent&)
@@ -229,6 +291,36 @@ void UCataclysmPauseScreenWidget::HandleInterfaceLargerClicked()
 	PressInterfaceLarger();
 }
 
+void UCataclysmPauseScreenWidget::HandleMasterQuieterClicked()
+{
+	PressVolume(ECataclysmVolume::Master, -1);
+}
+
+void UCataclysmPauseScreenWidget::HandleMasterLouderClicked()
+{
+	PressVolume(ECataclysmVolume::Master, 1);
+}
+
+void UCataclysmPauseScreenWidget::HandleCombatQuieterClicked()
+{
+	PressVolume(ECataclysmVolume::Combat, -1);
+}
+
+void UCataclysmPauseScreenWidget::HandleCombatLouderClicked()
+{
+	PressVolume(ECataclysmVolume::Combat, 1);
+}
+
+void UCataclysmPauseScreenWidget::HandleVoicesQuieterClicked()
+{
+	PressVolume(ECataclysmVolume::Voices, -1);
+}
+
+void UCataclysmPauseScreenWidget::HandleVoicesLouderClicked()
+{
+	PressVolume(ECataclysmVolume::Voices, 1);
+}
+
 UButton* UCataclysmPauseScreenWidget::AddButton(UVerticalBox* Column, const FName Name, const TCHAR* Label)
 {
 	namespace Look = CataclysmPauseScreenLook;
@@ -255,6 +347,32 @@ UButton* UCataclysmPauseScreenWidget::AddButton(UVerticalBox* Column, const FNam
 	ButtonSlot->SetHorizontalAlignment(HAlign_Fill);
 	ButtonSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
 	return Button;
+}
+
+UTextBlock* UCataclysmPauseScreenWidget::AddStepRow(UVerticalBox* Column, const FName RowName, UButton* Less,
+													const FName LineName, const FString& Line, UButton* More)
+{
+	namespace Look = CataclysmPauseScreenLook;
+
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
+	// THE BUTTONS ARE MADE BY `AddButton`, as Resume is, then moved from the column into the row, so all share one style.
+	Column->RemoveChild(Less);
+	Column->RemoveChild(More);
+	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), LineName);
+	Text->SetText(FText::FromString(Line));
+	Text->SetFontSize(Look::ButtonFontPx);
+	Text->SetColorAndOpacity(FSlateColor(UCataclysmInventoryScreen::InkColour()));
+	Text->SetJustification(ETextJustify::Center);
+	Row->AddChildToHorizontalBox(Less);
+	UHorizontalBoxSlot* LineSlot = Row->AddChildToHorizontalBox(Text);
+	LineSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	LineSlot->SetVerticalAlignment(VAlign_Center);
+	LineSlot->SetPadding(FMargin(Look::GapPx, 0.0f));
+	Row->AddChildToHorizontalBox(More);
+	UVerticalBoxSlot* RowSlot = Column->AddChildToVerticalBox(Row);
+	RowSlot->SetHorizontalAlignment(HAlign_Fill);
+	RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
+	return Text;
 }
 
 void UCataclysmPauseScreenWidget::BuildPauseTree()
@@ -296,30 +414,27 @@ void UCataclysmPauseScreenWidget::BuildPauseTree()
 	ResumeButton = AddButton(Column, ResumeButtonName, ResumeText);
 	QuitButton = AddButton(Column, QuitButtonName, QuitText);
 
-	// THE INTERFACE SIZE ROW, UNDER QUIT TO DESKTOP: Smaller, the line, Larger. The buttons are made as the two above
-	// are, then moved from the column into the row, so the three share one style.
-	UHorizontalBox* SizeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),
-																		  TEXT("PauseInterfaceSizeRow"));
+	// THE INTERFACE SIZE ROW, UNDER QUIT TO DESKTOP: Smaller, the line, Larger.
+	const UCataclysmGameUserSettings* Settings = ResolveInterfaceSettings();
 	InterfaceSmallerButton = AddButton(Column, InterfaceSmallerButtonName, SmallerText);
 	InterfaceLargerButton = AddButton(Column, InterfaceLargerButtonName, LargerText);
-	Column->RemoveChild(InterfaceSmallerButton);
-	Column->RemoveChild(InterfaceLargerButton);
-	InterfaceSizeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), InterfaceSizeLineName);
-	const UCataclysmGameUserSettings* Settings = ResolveInterfaceSettings();
-	InterfaceSizeText->SetText(FText::FromString(InterfaceSizeLine(
-		Settings ? Settings->GetInterfaceSizePercent() : UCataclysmGameUserSettings::DefaultInterfaceSizePercent)));
-	InterfaceSizeText->SetFontSize(Look::ButtonFontPx);
-	InterfaceSizeText->SetColorAndOpacity(FSlateColor(Ink));
-	InterfaceSizeText->SetJustification(ETextJustify::Center);
-	SizeRow->AddChildToHorizontalBox(InterfaceSmallerButton);
-	UHorizontalBoxSlot* LineSlot = SizeRow->AddChildToHorizontalBox(InterfaceSizeText);
-	LineSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	LineSlot->SetVerticalAlignment(VAlign_Center);
-	LineSlot->SetPadding(FMargin(Look::GapPx, 0.0f));
-	SizeRow->AddChildToHorizontalBox(InterfaceLargerButton);
-	UVerticalBoxSlot* RowSlot = Column->AddChildToVerticalBox(SizeRow);
-	RowSlot->SetHorizontalAlignment(HAlign_Fill);
-	RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
+	InterfaceSizeText = AddStepRow(
+		Column, TEXT("PauseInterfaceSizeRow"), InterfaceSmallerButton, InterfaceSizeLineName,
+		InterfaceSizeLine(Settings ? Settings->GetInterfaceSizePercent()
+								   : UCataclysmGameUserSettings::DefaultInterfaceSizePercent),
+		InterfaceLargerButton);
+
+	// THE THREE VOLUME ROWS UNDER IT: Quieter, the line, Louder.
+	for (const ECataclysmVolume Volume : Look::Volumes)
+	{
+		UButton* Quieter = AddButton(Column, VolumeRowName(Volume, TEXT("Quieter")), QuieterText);
+		UButton* Louder = AddButton(Column, VolumeRowName(Volume, TEXT("Louder")), LouderText);
+		QuieterButtons.Add(Quieter);
+		LouderButtons.Add(Louder);
+		VolumeTexts.Add(AddStepRow(Column, VolumeRowName(Volume, TEXT("Row")), Quieter,
+								   VolumeRowName(Volume, TEXT("Line")),
+								   VolumeLine(Volume, Settings ? Settings->GetVolumePercent(Volume) : 100), Louder));
+	}
 
 	FLinearColor Faint = Ink;
 	Faint.A = Look::HintOpacity;

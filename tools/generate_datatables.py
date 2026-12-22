@@ -955,7 +955,15 @@ SHAPE_PARAMS = {
                # THE VOID FIST'S RIP AWAY, 2026-12-21: this percent of what the
                # row's own blows deal comes back to their striker as health, as
                # life leech does (`check_void_skill_keys`).
-               "LifeLeech"},
+               "LifeLeech",
+               # THE VOID WAND'S SILENCE, 2026-12-21: what each blow lands on
+               # can use nothing but its basic attack for this many seconds,
+               # bosses too (`check_void_skill_keys`).
+               "SilenceSeconds",
+               # THE VOID WHIP'S CRACK TOGETHER, the same day: the Pull draws
+               # what the swing hit to the farthest enemy it hit, and not to
+               # its user (`check_void_skill_keys`).
+               "PullsToFarthest"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -1151,7 +1159,14 @@ SHAPE_PARAMS = {
                  # THE VOID SPEAR'S VANISHING POINT, 2026-12-21: a blink whose
                  # Pull draws what it struck to the place it LEFT, and not to
                  # where its user now stands (`check_void_skill_keys`).
-                 "PullsToStart"},
+                 "PullsToStart",
+                 # THE VOID WAND'S STEP BETWEEN, 2026-12-21, as on Strike.
+                 "SilenceSeconds",
+                 # THE VOID WHIP'S DRAGGED UNDER, the same day: a blink that
+                 # takes the enemies within its Radius of the place it left
+                 # along, and puts them round its user where it arrives
+                 # (`check_void_skill_keys`).
+                 "TakesEnemiesAlong"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1220,8 +1235,12 @@ SHAPE_PARAMS = {
     # `OnDeath=SpreadDebuff` beside it. `RisesAs` JOINED THE SAME DAY, N5: the
     # kind that rises from a creature dying under the curse, beside
     # `OnDeath=Rise` (Death Rattle's husk).
+    #
+    # `FearSeconds` JOINED ON 2026-12-21, the Void Wand's Dread Whisper: each
+    # enemy the curse lands on runs from its user for this many seconds
+    # (`check_void_skill_keys`).
     "Debuff": {"Range", "Radius", "MaxTargets", "Duration",
-               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs"},
+               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs", "FearSeconds"},
 }
 
 #: The movement modes, and what each one is.
@@ -1526,6 +1545,13 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     enemies, a `Speed` and a `Pierce` above nought: nothing else counts what it
     has passed.
 
+    AND FOUR WITH THE WAND AND THE WHIP. `SilenceSeconds` (Silence, Step
+    Between) and `FearSeconds` (Dread Whisper) are above nought.
+    `PullsToFarthest` (Crack Together) is a switch written 1 beside a
+    `ForcedMovement` naming Pull, on a strike that can hit more than one enemy.
+    `TakesEnemiesAlong` (Dragged Under) is a switch written 1 on a blink with a
+    `Radius` above nought: that is how near an enemy must stand to be taken.
+
     The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
     self buff's `KillsBelowPercent` excepted, which it cannot tell from a
     strike's; which shapes may state each key is `SHAPE_PARAMS` and
@@ -1536,10 +1562,10 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
 
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
-    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart"):
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
-    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds"):
         if key in params and number(key) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
 
@@ -1576,6 +1602,12 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
             number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
         raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "
                         f"shot flies through an enemy it could count")
+    if "PullsToFarthest" in params and (not pulls or number("MaxTargets") == 1.0):
+        raise DataError(f"{where}: PullsToFarthest needs a ForcedMovement naming Pull and more than one target, or there "
+                        f"is nobody to drag to the farthest")
+    if "TakesEnemiesAlong" in params and not (params.get("Mode") == "Blink" and number("Radius") > 0.0):
+        raise DataError(f"{where}: TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough "
+                        f"to be taken")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -5478,8 +5510,9 @@ def enemy_rarities(_book=None) -> list[dict]:
 # about the tree, and a screen that drew them would be drawing the editor.
 # --------------------------------------------------------------------------
 
-#: The nine class trees that exist: the three War, the three Demonic and, since
-#: 2026-11-24, the three Death. The other fifteen are issue #24.
+#: The ten class trees that exist: the three War, the three Demonic, since
+#: 2026-11-24 the three Death, and since 2026-12-21 the Singularity, the first
+#: of the Void's. The other fourteen are issue #24.
 #:
 #: EACH IS THE CLASS'S NAME AS THE GAME SPELLS IT, space included.
 #: `UCataclysmCharacterCreation::ClassesByDamageType` names the Death classes
@@ -5489,7 +5522,8 @@ def enemy_rarities(_book=None) -> list[dict]:
 #: "SoulCollector". The file name and the row names cannot hold the space; see
 #: `tree_file` and `tree_row_prefix`.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
-               "Ritualist", "Soul Collector", "Necromancer", "Shadow")
+               "Ritualist", "Soul Collector", "Necromancer", "Shadow",
+               "Singularity")
 
 #: How many options a capstone offers, from the design document: "Player chooses
 #: one of three options per tier." Fixed at three, which is why the options are
@@ -6897,6 +6931,12 @@ CONDITIONS = {
     # Applying a CC effect grants 10%-20% increased movement speed for 3 seconds: `seconds_after_crowd_control`.
     # Issue #1815. The character stunned, knocked down or displaced a character.
     "seconds_after_crowd_control": (0.0, 60.0, "a number of seconds"),
+    # "for 4 seconds after you move an enemy" is `seconds_after_enemy_moved`:
+    # the Singularity's Carried Along and Weight Behind It (2026-12-21). Stamped
+    # by `UCataclysmAbilitySystemComponent::NoteEnemyMoved` at every pull, push
+    # and knockdown of an enemy, a steady pull included; it derives the event
+    # `enemy_moved`, which is raised at most once a second for each enemy.
+    "seconds_after_enemy_moved": (0.0, 60.0, "a number of seconds"),
 
     # "a skill whose health cost is above 10% of your maximum health" is
     # `skill_health_cost_above` with 10. Issue #983.
@@ -10131,6 +10171,10 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The War trees' window 2, 2026-11-28. `gadget_ignored_hit` carries the
     # wearer's own gadget.
     "gadget_ignored_hit",
+    # The Singularity's tree, 2026-12-21. `enemy_moved` carries the enemy that was
+    # moved, which the blow that moved it may have killed; NO STRIKE ON IT IS
+    # RULED, as for `trap_triggered` above.
+    "enemy_moved",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -10865,7 +10909,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
     A SCALE IS NO LONGER REFUSED. It was while the game dropped it, because a
     pool action carried no scale. Since the new-code drawbacks' slice 3
     (2026-12-18) the game copies the row's scale, step and cap onto the pool
-    action and `ApplyPoolAction` multiplies the amount by it, as a stat's value
+    action and `ScaledByItsRow` multiplies the amount by it, as a stat's value
     is multiplied, so "for each X" can be written on a pool action. Ruled by the
     coordinating session as a general mechanism; its first row is "for each of
     your skills that is ready to use". `_condition_and_scale` checks the name
@@ -12044,7 +12088,7 @@ def refuse_skills_ready_off_a_timed_pool_action(sheet: str, index: int, who: str
                                                 action_event: str) -> None:
     """Refuse the scale `skills_ready` on any row but a timed pool action.
 
-    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ApplyPoolAction`, for a
+    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ScaledByItsRow`, for a
     pool action of this scale. Whether a skill is ready asks its activation
     test, which asks the character's stats, which are judged against the
     conditions; counting the ready skills among the conditions would call
@@ -13487,6 +13531,20 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                     f"Enchantment Effects row {index}: {name} reaches a death "
                     f"{event_value:g} metres away. It is 0, the 3 metres every "
                     f"such row reached before, up to {MAX_NEARBY_DEATH_METRES:g}.")
+    elif action_event == ENEMY_MOVED_EVENT and action in COOLDOWN_REDUCE_ACTIONS:
+        # OR HOW MANY ENEMIES A SECOND IT ACTS FOR, a whole number: empty or
+        # nought is every enemy. The Singularity's Slingshot, "for at most 5
+        # enemies a second" (2026-12-21). ON A COOLDOWN REDUCTION ONLY, because
+        # `UCataclysmAbilitySystemComponent::ActOnEvent` counts the enemies there
+        # and nowhere else; on any other action it is refused below.
+        if event_value_text:
+            event_value = number(event_value_text, "Event Value", index)
+            if (event_value != int(event_value)
+                    or not 0 <= event_value <= MAX_ENEMIES_MOVED_A_SECOND):
+                raise DataError(
+                    f"Enchantment Effects row {index}: {name} acts for "
+                    f"{event_value:g} enemies a second. It is a whole number, 0 "
+                    f"for every enemy, up to {MAX_ENEMIES_MOVED_A_SECOND}.")
     elif action == ROLL_SKILL_AILMENTS_ACTION:
         # OR THE RADIUS OF A ROLL WITH NO BLOW, in metres: empty or nought is
         # the event's other character alone. Issue #3098, Part 4(b).
@@ -15016,9 +15074,20 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "boss_ticks_pay_a_kill_every_seconds": ASKER_PASSES_A_HIT_DEALT,
     "boss_hits_counted_as_a_kill_every": ASKER_PASSES_A_HIT_DEALT,
     "fervour_kill_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE SINGULARITY'S GENERATOR (2026-12-21): the Fervour a move pays,
+    # asked with the enemy moved as the target
+    # (`UCataclysmFervour::GainOnEnemyMoved`), so Greater Mass' rarity row is
+    # judged; and its decay's rate, with the wearer's state alone
+    # (`UCataclysmFervour::MoveDecayStep`), for the enchantment "Your Fervour does
+    # not decay out of combat".
+    "fervour_per_enemy_moved": ASKER_PASSES_A_HIT_DEALT,
+    "fervour_move_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
     # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
     "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE BULWARK'S AND THE BERSERKER'S, the same way (`FCataclysmWarFervour::OutOfCombatDecayStep`), for Reaper's Due,
+    # "Fervour does not decay while a Boss is within 15 metres" (the Singularity's tree, 2026-12-21).
+    "fervour_decay_out_of_combat_per_second": ASKER_PASSES_NOTHING_MORE,
     # THE DEATH LINE'S FINISHING SLICE B (2026-11-26). A minion's health and the
     # damage it takes, each asked for that minion by the summoner's lookup with
     # the minion named, so First Among the Dead's and Called to Heel's conditions
@@ -15271,6 +15340,7 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
         "metres_moved_before_attack",
         "skill_health_cost_above",
         "target_within_metres",
+        "target_beyond_metres",
         "target_is_staggered",
     }) for stat in ("fervour_per_kill", "fervour_kill_decay_grace_seconds",
                     # AND THE FERVOUR A CRITICAL STRIKE PAYS, asked with the
@@ -15279,7 +15349,10 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
                     # AND PATIENT BLADE'S AND DEATH BY INCHES', asked with the
                     # Boss and nothing else (slice C4d2).
                     "boss_ticks_pay_a_kill_every_seconds",
-                    "boss_hits_counted_as_a_kill_every")},
+                    "boss_hits_counted_as_a_kill_every",
+                    # AND THE FERVOUR A MOVE PAYS, asked with the enemy moved and
+                    # nothing else (the Singularity's tree, 2026-12-21).
+                    "fervour_per_enemy_moved")},
 }
 
 
@@ -18354,8 +18427,16 @@ MAX_NEARBY_DEATH_METRES = 6.0
 SPENT_CLOCK = "seconds_after_fervour_spent"
 MAX_FERVOUR_SPENT_AT_ONCE = 1000.0
 
+#: The event a move of an enemy raises, the clock it stamps, and the most enemies
+#: a second an Event Value on it may allow: a bound for typing mistakes, the one
+#: sentence says 5. The Singularity's tree (2026-12-21).
+ENEMY_MOVED_EVENT = "enemy_moved"
+ENEMY_MOVED_CLOCK = "seconds_after_enemy_moved"
+MAX_ENEMIES_MOVED_A_SECOND = 20
+
 #: Each event whose own clock is stamped before its rows act, with that clock.
-EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK}
+EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
+                                     ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,

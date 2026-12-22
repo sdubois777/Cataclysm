@@ -701,6 +701,10 @@ public:
 	 * displacement is not moved, nor one above the health ceiling its owner's drawback sets on crowd control; crowd
 	 * control resistance slows the draw by its share. It staggers nobody and raises no crowd control event, because it
 	 * would raise one every frame.
+	 *
+	 * IT DOES COUNT AS MOVING EACH ENEMY IT DRAWS, one already at the centre included, for the Singularity's tree, which
+	 * pays at most once a second for each (`UCataclysmSkillEffects::NoteEnemyMoved`, 2026-12-21). The number answered
+	 * here is still how many it really moved.
 	 */
 	int32 PullStep(float StepSeconds);
 

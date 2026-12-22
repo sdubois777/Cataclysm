@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 
 #include "AbilitySystem/CataclysmParticleEffect.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AI/NavigationSystemBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -15,9 +16,11 @@
 #include "Dungeon/CataclysmArenaStands.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -113,6 +116,24 @@ namespace
 	static_assert(ACataclysmDungeonFloor::ColosseumCentreStoneRadiusCm
 					  < FCataclysmFloorGenerator::CataclysmColosseumWalkHalfWidthCm,
 				  "the colosseum's centre stone must lie inside its walkable ellipse");
+
+	// THE NEXUS ROOM'S SIZE AGAINST ITS PLAN'S: the furthest walkable cell centre is at least 2 m inside the wall, the
+	// next one out would not be, the outside of the wall is inside the floor's stated extent, and a seal's rim is inside
+	// the wall and beyond the rings that are drawn round the middle.
+	constexpr float NexusRoomCell = FCataclysmFloorGenerator::CellSizeCm;
+	static_assert(FCataclysmFloorGenerator::CataclysmNexusRoomRadiusCells * NexusRoomCell + 200.0f
+						  <= ACataclysmDungeonFloor::NexusRoomWallRadiusCm
+					  && (FCataclysmFloorGenerator::CataclysmNexusRoomRadiusCells + 1) * NexusRoomCell + 200.0f
+						  > ACataclysmDungeonFloor::NexusRoomWallRadiusCm,
+				  "the Nexus room's walkable cells must be every cell centre at least 2 m inside the wall");
+	static_assert(ACataclysmDungeonFloor::NexusRoomWallRadiusCm + ACataclysmDungeonFloor::WallThicknessCm
+					  <= FCataclysmFloorGenerator::CataclysmNexusRoomSide * NexusRoomCell * 0.5f,
+				  "the Nexus room's wall must be inside the floor's extent");
+	static_assert(ACataclysmDungeonFloor::NexusSealFromMiddleCm + ACataclysmNexusSeal::RadiusCm
+						  < ACataclysmDungeonFloor::NexusRoomWallRadiusCm
+					  && ACataclysmDungeonFloor::NexusSealFromMiddleCm - ACataclysmNexusSeal::RadiusCm
+						  > ACataclysmDungeonFloor::NexusOuterRingRadiusCm,
+				  "a seal must lie inside the Nexus room's wall and outside the rings round its middle");
 }
 
 const TCHAR* const ACataclysmDungeonFloor::GraveyardFrontPath =
@@ -123,6 +144,9 @@ const TCHAR* const ACataclysmDungeonFloor::GraveyardBierPath =
 	TEXT("/Game/ParagonSevarog/Characters/Maps/BackGroundAssets/SM_AssetPlatform.SM_AssetPlatform");
 const TCHAR* const ACataclysmDungeonFloor::GraveyardDoorwayGlowPath =
 	TEXT("/Game/RPGEnvironmentVFX/VFX/Niagara/NS_MagicalGlowRays.NS_MagicalGlowRays");
+
+const TCHAR* const ACataclysmDungeonFloor::NexusFloorColourHex = TEXT("06040A");
+const TCHAR* const ACataclysmDungeonFloor::NexusWallColourHex = TEXT("140A20");
 
 namespace
 {
@@ -278,6 +302,22 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 	// walkable: only what lies below it is filled. The pillars, actors of their own since P4 of the Psyker's fight, are
 	// taken off the mesh by their own navigation modifiers (`ACataclysmBreakablePillar`).
 	RoundRoom->bFillCollisionUnderneathForNavmesh = true;
+	// THE NEXUS ROOM'S LINES ARE DRAWN BEFORE THE ATTACKS' MARKERS, which are translucent as they are. Nothing else drawn
+	// by this component is translucent, so nothing else is sorted by it.
+	RoundRoom->SetTranslucentSortPriority(ACataclysmNexusSeal::DrawnBeforeMarkers);
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(
+		TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone"));
+	if (Stone.Succeeded())
+	{
+		NexusStone = Stone.Object;
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Marker(
+		TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker"));
+	if (Marker.Succeeded())
+	{
+		NexusLinePaint = Marker.Object;
+	}
 }
 
 int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
@@ -287,8 +327,9 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	{
 		return 0;
 	}
-	// NOR ARE THE COLOSSEUM'S OVAL WALL AND CENTRE STONE.
-	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmColosseum)
+	// NOR ARE THE COLOSSEUM'S OVAL WALL AND CENTRE STONE, NOR THE NEXUS ROOM'S WALL.
+	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmColosseum
+		|| InPlan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom)
 	{
 		return 0;
 	}
@@ -349,7 +390,8 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	}
 
 	// THE LAST FLOOR'S ROUND ROOM GOES TOO, and the navigation system is told, so a floor built after a boss room is
-	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it, and the colosseum's gates.
+	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it, the colosseum's gates and stands,
+	// and the Nexus room's seals.
 	if (RoundRoom && RoundRoom->GetNumSections() > 0)
 	{
 		RoundRoom->ClearAllMeshSections();
@@ -358,6 +400,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	DestroyRoundRoomPillars();
 	DestroyColosseumGates();
 	DestroyColosseumStands();
+	DestroyNexusSeals();
 	HideTheGraveyardDressing();
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
@@ -489,6 +532,12 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		return IsBuilt();
 	}
 
+	// THE VOID CATACLYSM'S NEXUS ROOM IS A ROUND BLACK FLOOR, A ROUND BLACK WALL, THE LINES ON THE FLOOR AND FIVE SEALS.
+	if (IsNexusRoom())
+	{
+		return BuildTheNexusRoom();
+	}
+
 	// THE DEATH CATACLYSM'S GRAVEYARD IS ONE GROUND BLOCK, FOUR WALLS AND A MAUSOLEUM, each a cube scaled to its exact
 	// size (`docs/Proposal_Death_Cataclysm_Boss.md`). The ground's top is at the actor's height and it reaches under the
 	// wall to the wall's outer faces, 44 m by 34 m. The walls at plus and minus X span the whole outer width, corners
@@ -595,6 +644,97 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	FNavigationSystem::UpdateComponentData(*Walls);
 
 	return IsBuilt();
+}
+
+bool ACataclysmDungeonFloor::BuildTheNexusRoom()
+{
+	if (!RoundRoom)
+	{
+		return false;
+	}
+
+	// THE FLOOR AND THE WALL, as the round boss room's are: the floor's top at the actor's height, reaching under the wall
+	// to its outer face.
+	const double Outer = NexusRoomWallRadiusCm + WallThicknessCm;
+	FCataclysmRoundMesh Disc;
+	CataclysmRoundMesh::AddCylinder(Disc, FVector::ZeroVector, Outer, -GroundThicknessCm, 0.0, NexusRoomSides,
+									/*bUnderside=*/true);
+	const FCataclysmRoundMesh Ring =
+		CataclysmRoundMesh::Ring(NexusRoomWallRadiusCm, Outer, 0.0, WallHeightCm, NexusRoomSides);
+
+	// THE LINES: the two rings round the middle, the one at the wall's foot, and for each seal the arc to the next one and
+	// the straight line to it from the middle, each stopping at a seal's rim.
+	FCataclysmRoundMesh Lines;
+	const double Half = NexusLineWidthCm * 0.5;
+	const double Lift = NexusLineHeightCm;
+	for (const double Radius : {NexusInnerRingRadiusCm, NexusOuterRingRadiusCm})
+	{
+		CataclysmRoundMesh::AddFlatArc(Lines, Radius - Half, Radius + Half, 0.0, 360.0, Lift, NexusRoomSides);
+	}
+	CataclysmRoundMesh::AddFlatArc(Lines, NexusRoomWallRadiusCm - NexusLineWidthCm, NexusRoomWallRadiusCm, 0.0, 360.0,
+								   Lift, NexusRoomSides);
+	const double SealHalfTurn =
+		FMath::RadiansToDegrees(2.0 * FMath::Asin(ACataclysmNexusSeal::RadiusCm / (2.0 * NexusSealFromMiddleCm)));
+	for (int32 Which = 0; Which < NexusSealCount; ++Which)
+	{
+		CataclysmRoundMesh::AddFlatArc(Lines, NexusSealFromMiddleCm - Half, NexusSealFromMiddleCm + Half,
+									   NexusSealBearingDegrees(Which) + SealHalfTurn,
+									   NexusSealBearingDegrees(Which + 1) - SealHalfTurn, Lift,
+									   NexusRoomSides / NexusSealCount);
+		const FVector ToTheSeal = NexusSealMiddle(Which) - GetActorLocation();
+		CataclysmRoundMesh::AddFlatLine(Lines, FVector::ZeroVector,
+										ToTheSeal.GetSafeNormal2D() * (NexusSealFromMiddleCm - ACataclysmNexusSeal::RadiusCm),
+										NexusLineWidthCm, Lift);
+	}
+
+	const TArray<FColor> NoColours;
+	const TArray<FProcMeshTangent> NoTangents;
+	RoundRoom->CreateMeshSection(NexusFloorSection, Disc.Positions, Disc.Triangles, Disc.Normals, Disc.UVs, NoColours,
+								 NoTangents, /*bCreateCollision=*/true);
+	RoundRoom->CreateMeshSection(NexusWallSection, Ring.Positions, Ring.Triangles, Ring.Normals, Ring.UVs, NoColours,
+								 NoTangents, /*bCreateCollision=*/true);
+	RoundRoom->CreateMeshSection(NexusLinesSection, Lines.Positions, Lines.Triangles, Lines.Normals, Lines.UVs, NoColours,
+								 NoTangents, /*bCreateCollision=*/false);
+
+	// BLACK, IN COLOURS OF ITS OWN rather than the cubes' materials the other rooms are drawn with.
+	const auto InStone = [this](int32 Section, const TCHAR* ColourHex)
+	{
+		if (UMaterialInstanceDynamic* Made = NexusStone ? UMaterialInstanceDynamic::Create(NexusStone, this) : nullptr)
+		{
+			Made->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColourHex)));
+			RoundRoom->SetMaterial(Section, Made);
+		}
+	};
+	InStone(NexusFloorSection, NexusFloorColourHex);
+	InStone(NexusWallSection, NexusWallColourHex);
+	if (UMaterialInstanceDynamic* Dim = NexusLinePaint ? UMaterialInstanceDynamic::Create(NexusLinePaint, this) : nullptr)
+	{
+		Dim->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(ACataclysmNexusSeal::ColourHex)));
+		Dim->SetScalarParameterValue(TEXT("Opacity"), NexusLineOpacity);
+		// DRAWN WHOLE, or the material's band test draws them transparent once the world clock runs.
+		ACataclysmTelegraphMarker::DrawWhole(Dim);
+		RoundRoom->SetMaterial(NexusLinesSection, Dim);
+	}
+
+	for (int32 Which = 0; Which < NexusSealCount; ++Which)
+	{
+		if (ACataclysmNexusSeal* Seal = ACataclysmNexusSeal::Raise(GetWorld(), *this, Which))
+		{
+			NexusSeals.Add(Seal);
+		}
+	}
+
+	FNavigationSystem::UpdateComponentData(*Ground);
+	FNavigationSystem::UpdateComponentData(*Walls);
+	FNavigationSystem::UpdateComponentData(*RoundRoom);
+	return IsBuilt();
+}
+
+FVector ACataclysmDungeonFloor::NexusSealMiddle(int32 Which) const
+{
+	const double Bearing = FMath::DegreesToRadians(NexusSealBearingDegrees(Which));
+	return GetActorLocation()
+		+ FVector(FMath::Cos(Bearing), FMath::Sin(Bearing), 0.0) * static_cast<double>(NexusSealFromMiddleCm);
 }
 
 bool ACataclysmDungeonFloor::BlockCell(FIntPoint Cell)
@@ -746,6 +886,11 @@ bool ACataclysmDungeonFloor::IsBuilt() const
 	{
 		return Plan.IsBuilt() && RoundRoomSectionCount() == ColosseumSectionsBuilt;
 	}
+	// AND THE NEXUS ROOM'S IS ITS ROUND FLOOR.
+	if (IsNexusRoom())
+	{
+		return Plan.IsBuilt() && RoundRoomSectionCount() == NexusSectionsBuilt;
+	}
 	return Plan.IsBuilt()
 		&& (IsRoundRoom() ? RoundRoomSectionCount() == RoundRoomSectionsBuilt : GroundBlockCount() > 0);
 }
@@ -859,6 +1004,31 @@ void ACataclysmDungeonFloor::DestroyColosseumStands()
 		}
 	}
 	ColosseumStands.Reset();
+}
+
+TArray<ACataclysmNexusSeal*> ACataclysmDungeonFloor::Seals() const
+{
+	TArray<ACataclysmNexusSeal*> Raised;
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : NexusSeals)
+	{
+		if (ACataclysmNexusSeal* One = Seal.Get(); IsValid(One))
+		{
+			Raised.Add(One);
+		}
+	}
+	return Raised;
+}
+
+void ACataclysmDungeonFloor::DestroyNexusSeals()
+{
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : NexusSeals)
+	{
+		if (ACataclysmNexusSeal* Raised = Seal.Get())
+		{
+			Raised->Destroy();
+		}
+	}
+	NexusSeals.Reset();
 }
 
 void ACataclysmDungeonFloor::DestroyRoundRoomPillars()
@@ -999,6 +1169,7 @@ void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		DestroyRoundRoomPillars();
 		DestroyColosseumGates();
 		DestroyColosseumStands();
+		DestroyNexusSeals();
 	}
 	Super::EndPlay(EndPlayReason);
 }

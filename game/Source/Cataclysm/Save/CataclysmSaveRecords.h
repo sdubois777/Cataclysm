@@ -681,6 +681,28 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> ConsumptionDoublePotionCharges;
 
+	/**
+	 * Whether the character in this record lies dead by its corrupted double's hand, which loses the run when it stands
+	 * back up. Issue #2693. True only in a record written between the killing blow and the character standing up: a load of
+	 * such a record runs the death again, and nothing else in it says who killed the character. NO VERSION RAISED: a file
+	 * without it reads as false, an ordinary death, which is what every such death was before.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bKilledByTheConsumptionDouble = false;
+
+	/**
+	 * A Timed dungeon's clock: whether it runs, the seconds left on it and every second it has been given. NO VERSION
+	 * RAISED: a walk saved before the clock existed reads as none given, and `ResumeEmpireDungeon` then starts one.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bTimedClockRuns = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsLeft = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsGiven = 0.0f;
+
 	/** The gold the walk's kills have dropped, and the gold picked up in it, which Cleanup Crew pays a tenth of the
 	 *  difference of at a clear. Issue #2741 slice 6b (B3). RUN RECORD VERSION 12: the upgrade step to version 12 (removed 2026-11-27) wrote 0 and 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
@@ -2893,6 +2915,18 @@ public:
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastRunLostArenas = 0;
+
+	/**
+	 * Whether the lost run ended because the player's corrupted double killed them, and the name of the dungeon it
+	 * happened in, empty for the Cataclysm dungeon: `UCataclysmEmpireRun::bLastRunLostToTheDouble` and
+	 * `LastRunLostDungeon`. Issue #2693. NO VERSION RAISED, for the reason above: a file without them reads as a loss in
+	 * an arena of the Cataclysm dungeon, which every loss was before.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bLastRunLostToTheDouble = false;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FString LastRunLostDungeon;
 
 	/**
 	 * What the last defeat in this run awarded in empire upgrade points: `UCataclysmEmpireRun::LastEmpirePointsAwarded`,

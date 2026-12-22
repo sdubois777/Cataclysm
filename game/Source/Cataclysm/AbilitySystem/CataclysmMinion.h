@@ -2557,7 +2557,8 @@ public:
 	/**
 	 * Walk at 1.25 times its summoner's walking speed now, or at `UncommandedWalkSpeedCmPerSecond` when there is no
 	 * summoner to read. Nothing for a minion that stays where it is put. Issue #2793, the owner's ruling of 2026-11-20:
-	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up."
+	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." Beside a summoner that
+	 * is walking, its summoner's own speed (`UCataclysmCommand::HeldToTheCommandersPace`, issue #3023).
 	 *
 	 * NO HASTE OR SLOW OF ITS OWN IS APPLIED, because none ever was: until this a summoned minion walked at its type's
 	 * speed, written once at the summoning. A thrall's own do apply; see `ACataclysmEnemyCharacter::RefreshWalkSpeed`.

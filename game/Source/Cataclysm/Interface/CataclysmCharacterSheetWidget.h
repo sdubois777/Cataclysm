@@ -5,16 +5,18 @@
 #include "Blueprint/UserWidget.h"
 #include "CoreMinimal.h"
 #include "Interface/CataclysmCharacterSheetLayout.h"
+#include "Player/CataclysmBuildRespec.h"
 #include "CataclysmCharacterSheetWidget.generated.h"
 
 class UAbilitySystemComponent;
+class UButton;
 class UCataclysmChoiceButton;
 class UPanelWidget;
 class UTextBlock;
 
 /**
- * What the character actually has: 46 stats, and the eight attributes a player
- * spends points into.
+ * What the character actually has: 46 stats and its attack damage, and the eight
+ * attributes a player spends points into.
  *
  * WHY IT EXISTS. Nothing in this game showed a player a single stat. Not
  * health, not armour, not resistance, and not the difficulty tier's resistance
@@ -25,7 +27,8 @@ class UTextBlock;
  * AND WHY IT SPENDS POINTS AS WELL AS SHOWING THEM. Until this screen,
  * `Cataclysm.SpendAttributePoint` was the only way to spend an attribute point
  * in this game. A player who levelled up could not act on it without opening
- * the console. Issue #50.
+ * the console. Issue #50. SINCE 2026-12-21 ITS RESPEC BUTTON GIVES THEM ALL BACK
+ * for days of the run (`PressRespec`).
  *
  * THE LAYOUT IS IN A WIDGET BLUEPRINT AND THE LOGIC IS HERE, which is what
  * `docs/DECISIONS.md` decided on 2026-08-24 and how every screen in this project
@@ -55,13 +58,7 @@ class UTextBlock;
  *     armor" (scoped to traps), "Your first hit against each enemy ignores all
  *     armor" (conditioned) and `Ravager_keystone_b_kA` (scoped and
  *     conditioned) -- apply where a hit is priced and not here. Issue #1252.
- *   - **It does not show where a stat came from.** A player can read that they
- *     have 40% critical strike chance and not which piece of gear supplied it.
- *     `UCataclysmStatPipeline` knows; nothing asks it. Issue #1233 does not ask
- *     for this and it is the obvious next thing.
- *   - **It cannot take a point back.** Respeccing is the Trainer's job in the
- *     capital, which does not exist. `ACataclysmPlayerState::ResetAttributePoints`
- *     is what it will call. Issue #48.
+ *   - **It cannot take one point back**, only all of them, as the design has it.
  *
  * C opens and closes it, in both control schemes, since 2026-11-19 (ruled by the
  * project owner, issue #2770), and so does `Cataclysm.CharacterSheet`; both call
@@ -88,6 +85,33 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Character")
 	void Refresh();
 
+	/**
+	 * Spend one point into an attribute, named as `FCataclysmAttributePoints::Names` names it, and rewrite the sheet.
+	 * What an attribute's button does. PUBLIC SO A TEST CAN PRESS IT, `UCataclysmPassiveTreeWidget::TouchNode`'s reason.
+	 *
+	 * @return false, spending nothing, when it was refused; `RefusalText` then says why
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Character")
+	bool SpendInto(const FString& Attribute);
+
+	/**
+	 * A press of the Respec button (`FCataclysmRespecButton`): the first asks, naming the days and the dungeons whose
+	 * timers run out within them; the second gives every attribute point back and takes the days off the run. Spending a
+	 * point, or closing the sheet, cancels it. `RefusalText` says what either has to say. 2026-12-21.
+	 *
+	 * @return true only on the press that respecced
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Character")
+	bool PressRespec();
+
+	/** Whether the Respec button is waiting for its second press. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Character")
+	bool IsAwaitingTheSecondRespecPress() const { return RespecPresses.IsAwaitingTheSecondPress(); }
+
+	/** What the Respec button says. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Character")
+	FText RespecText() const { return RespecPresses.Label(Points()); }
+
 	/** The character being shown, or null. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Character")
 	UAbilitySystemComponent* ShownAbilitySystem() const;
@@ -105,6 +129,9 @@ public:
 	 * seam for the same reason.
 	 */
 	void SetAbilitySystemForTests(UAbilitySystemComponent* ASC);
+
+	/** The player state to spend from and respec when there is no owning player, for the reason above. 2026-12-21. */
+	void SetPlayerStateForTests(class ACataclysmPlayerState* InState);
 
 	/**
 	 * The difficulty tier to work the armour and resistance rows out against.
@@ -124,10 +151,15 @@ public:
 	/** What one row says, or empty when there is no such row. */
 	FString RowText(int32 Index) const;
 
-	/** What the three labels say, for a test that cannot read the screen. */
+	/** What hovering one row says, or empty: for a heading, for a row the mouse cannot hit, and for no such row. */
+	FString RowToolTip(int32 Index) const;
+
+	/** What the two labels say, for a test that cannot read the screen. */
 	FString StatusText() const;
 	FString PointsText() const;
-	FString RefusalText() const;
+
+	/** Why the last click did nothing, or what the Respec button has to say; with or without a label to write it in. */
+	const FString& RefusalText() const { return LastRefusal; }
 
 protected:
 	/** The heading: which class, and what level. */
@@ -142,6 +174,14 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> RefusalLabel;
 
+	/** Gives every attribute point back for days of the run, on its second press. 2026-12-21. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> RespecButton;
+
+	/** What the Respec button says: its days, and whether it waits for a second press. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> RespecLabel;
+
 	/**
 	 * Where the eight attributes go, one button each.
 	 *
@@ -154,9 +194,9 @@ protected:
 	TObjectPtr<UPanelWidget> AttributeBox;
 
 	/**
-	 * Where the 46 stat rows and the five headings go.
+	 * Where the stat rows and the five headings go: the 46 stats and attack damage.
 	 *
-	 * A SCROLL BOX IN THE BLUEPRINT, because 51 lines do not fit a window. This
+	 * A SCROLL BOX IN THE BLUEPRINT, because 52 lines do not fit a window. This
 	 * is typed as the general panel so that whoever opens the designer may
 	 * change it to a vertical box or a wrap box without breaking the bind.
 	 */
@@ -181,7 +221,7 @@ protected:
 	 * How the rows this screen builds are drawn.
 	 *
 	 * FOUR PROPERTIES RATHER THAN A STYLE IN THE BLUEPRINT, and it is not a
-	 * shortcut. The 51 rows are made at run time, and a text block made in C++
+	 * shortcut. The 52 rows are made at run time, and a text block made in C++
 	 * carries the ENGINE's defaults -- 24 point black -- rather than anything
 	 * the designer set, because there is no placed widget for them to inherit
 	 * from. Exposing them here is what puts the look back in the Blueprint's
@@ -217,16 +257,26 @@ private:
 	void WriteStatus();
 
 	/** One row into `StatBox`, as a text block. */
-	void AddRow(const FString& Text, bool bIsHeading);
+	void AddRow(const FString& Text, bool bIsHeading, const FString& ToolTip = FString());
 
 	UFUNCTION()
 	void HandleAttributeClicked(FName Value);
+
+	/** Bound to the Respec button. */
+	UFUNCTION()
+	void HandleRespecClicked();
 
 	/** The attribute a button stands for, or empty. */
 	FString AttributeForButton(FName Value) const;
 
 	/** The player state holding the points, or null. */
 	class ACataclysmPlayerState* Points() const;
+
+	/** The Respec button's two presses. */
+	FCataclysmRespecButton RespecPresses = FCataclysmRespecButton(ECataclysmBuildRespec::AttributePoints);
+
+	/** What `RefusalLabel` says. */
+	FString LastRefusal;
 
 	/** One button per attribute, in the order `Names` gives them. */
 	UPROPERTY(Transient)
@@ -239,6 +289,10 @@ private:
 	/** The character supplied by a test. See `SetAbilitySystemForTests`. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAbilitySystemComponent> AbilitySystemForTests;
+
+	/** The player state supplied by a test. See `SetPlayerStateForTests`. */
+	UPROPERTY(Transient)
+	TObjectPtr<class ACataclysmPlayerState> PlayerStateForTests;
 
 	/** See `SetDifficultyTierForTests`. Zero means nothing was said. */
 	int32 DifficultyTierForTests = 0;

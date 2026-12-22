@@ -588,6 +588,13 @@ public:
 	static constexpr int32 LowestHybridTier = HybridTierDrop + 1;
 
 	/**
+	 * THE LOWEST TIER A ROW'S AFFIX IS MADE AT: `LowestHybridTier` for a hybrid, 1 for every other and for no row. The
+	 * drop, each craft that puts an affix on a piece and the read of a save ask this one function (issue #2915), so no
+	 * piece in play holds a hybrid below tier 3.
+	 */
+	static int32 LowestTierOf(const FCataclysmAffixRow* Row);
+
+	/**
 	 * AN EXALTED AFFIX IS WORTH ITS TIER'S MAXIMUM TIMES THIS, whatever its roll: the maximum at the piece's level and
 	 * hands, times 1.5, rounded once with a half going up. The owner's text: "all rolls to +50 of their max values"; the
 	 * owner chose "50% above max". Diablo IV's Greater Affix has the same shape: the maximum possible value plus 50%.
@@ -646,10 +653,11 @@ public:
 	 * One half of a hybrid at a hybrid tier: that half's own affix at tier
 	 * HybridTier - HybridTierDrop.
 	 *
-	 * A HYBRID SAVED AT TIER 1 OR 2 IS READ AS TIER 3, and is not migrated.
-	 * Such saves exist because the drop roll never bounded a hybrid's tier
-	 * before issue #2883; the coordinating session ruled on 2026-11-25 to
-	 * clamp when the value is read, with no save step.
+	 * A TIER BELOW 3 IS READ AS TIER 3, ruled by the coordinating session on
+	 * 2026-11-25 for pieces saved before issue #2883 bounded the drop. Since
+	 * issue #2915 nothing in play is below it: every maker starts a hybrid at
+	 * tier 3 (`LowestTierOf`), and a saved one below it is lifted as its record
+	 * is read (`FCataclysmAffixRenames::LiftHybridsIn`).
 	 */
 	static float HybridHalfValue(const FCataclysmAffixRow& Half, int32 HybridTier,
 								 float Roll, int32 GearLevel, bool bTwoHanded = false,

@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -24,7 +25,8 @@
 /**
  * Issue #3250: what a finished shot leaves burning, and the caster's own minions it sets off, lie along the way the shot
  * flew. Until 2026-12-21 both lay along the straight line from where it was fired to the furthest it got, which a shot
- * bent by a Singularity Well or turned by a glance never flew (`ACataclysmProjectile::PathFlown`).
+ * bent by a Singularity Well or turned by a glance never flew (`ACataclysmProjectile::PathFlown`). The trail of Cinder
+ * Rush sent ahead as a wave, which is a shot too, was found still straight the same day.
  *
  * EACH CASE HAS A WORLD OF ITS OWN, the user at the origin facing +X. Every projectile is stepped a sixtieth of a second at
  * a time. The points looked at are read off the flight as it happens, and not worked out beforehand, except the minions'
@@ -53,6 +55,13 @@ namespace CataclysmShotPathTest
 		TEXT("Range=11; Radius=1.2; Bounces=3; Returns=1; Speed=2000; Detonates=1");
 	constexpr const TCHAR* GlancingTags =
 		TEXT("Item.Weapon.Axe, Element.Demonic, Type.Projectile, Type.Ranged, Slot.Heavy");
+
+	/** Cinder Rush, the Demonic Fist's movement, without its burn, and the tags its skill enchantment's row names. */
+	constexpr const TCHAR* RushCell = TEXT("Mode=Charge; Range=10; Radius=2; Duration=1.1; Knockback=2; GroundRadius=2; "
+										   "GroundDuration=5; GroundPercent=20.0; Immune=CrowdControl");
+	constexpr const TCHAR* RushTags = TEXT("Item.Weapon.Fist, Element.Demonic, Type.Strike, Type.Melee, Keyword.Charge, "
+										   "Type.AOE.Persistent, Keyword.CC, Slot.Movement");
+	constexpr const TCHAR* RushRowTags = TEXT("Item.Weapon.Fist, Element.Demonic, Slot.Movement");
 
 	/** A character on `Team`'s side at `Where`, facing +X, with 1000 health. */
 	ACataclysmEnemyCharacter* BodyAt(UWorld* World, const FVector& Where, ECataclysmTeam Team)
@@ -95,9 +104,10 @@ namespace CataclysmShotPathTest
 		return Imp;
 	}
 
-	/** Fire a shot of this cell from `User` toward `Point`, and return it in the air, or null. */
-	ACataclysmProjectile* Throw(ACataclysmEnemyCharacter* User, ECataclysmAbilitySlot Slot, const TCHAR* Cell,
-								const TCHAR* Tags, const FVector& Point)
+	/** Give `User` a skill of class `T` with this cell, aimed at `Point`, and use it. The skill, or null if it was not used. */
+	template <typename T>
+	T* UseToward(ACataclysmEnemyCharacter* User, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags,
+				 const FVector& Point)
 	{
 		UCataclysmAbilitySystemComponent* System =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(User));
@@ -106,10 +116,9 @@ namespace CataclysmShotPathTest
 		{
 			return nullptr;
 		}
-		const FGameplayAbilitySpecHandle Handle =
-			System->GiveAbilityInSlot(UCataclysmProjectileSkill::StaticClass(), Slot, /*Level=*/1, User);
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/1, User);
 		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-		UCataclysmProjectileSkill* Skill = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
 		if (!Skill)
 		{
 			return nullptr;
@@ -119,7 +128,37 @@ namespace CataclysmShotPathTest
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
 		Skill->DamagePercentOverride = 100.0f;
 		Skill->ClickedTarget = There;
-		return System->TryActivateAbility(Handle) ? Skill->InFlight.Get() : nullptr;
+		return System->TryActivateAbility(Handle) ? Skill : nullptr;
+	}
+
+	/** Fire a shot of this cell from `User` toward `Point`, and return it in the air, or null. */
+	ACataclysmProjectile* Throw(ACataclysmEnemyCharacter* User, ECataclysmAbilitySlot Slot, const TCHAR* Cell,
+								const TCHAR* Tags, const FVector& Point)
+	{
+		const UCataclysmProjectileSkill* Skill = UseToward<UCataclysmProjectileSkill>(User, Slot, Cell, Tags, Point);
+		return Skill ? Skill->InFlight.Get() : nullptr;
+	}
+
+	/** Give `User` the line of Cinder Rush's skill enchantment, send the rush ahead along +X, and return the wave, or null. */
+	ACataclysmProjectile* SendCinderRushAhead(ACataclysmEnemyCharacter* User)
+	{
+		UCataclysmAbilitySystemComponent* System =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(User));
+		if (!System)
+		{
+			return nullptr;
+		}
+		FCataclysmStatModifier Line;
+		Line.Bucket = ECataclysmStatBucket::Flat;
+		Line.Source = ECataclysmModifierSource::Enchantment;
+		Line.Value = 1.0f;
+		Line.RequiredTags = UCataclysmSkillShapes::TagsFromCell(RushRowTags);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.Add(FName(UCataclysmMovementSkill::MovementSendsAWaveStat)).Modifiers.Add(Line);
+		System->SetStatInputs(MoveTemp(Inputs));
+		const UCataclysmMovementSkill* Rush = UseToward<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, RushCell, RushTags, FVector(20.0f * M, 0.0f, 0.0f));
+		return Rush ? Rush->LastWave.Get() : nullptr;
 	}
 
 	/** Step `Shot` until it ends, and answer everywhere it was, its start first. */
@@ -164,19 +203,84 @@ namespace CataclysmShotPathTest
 	/**
 	 * A zone that bends shots, beside a throw along +X: a Singularity Well's 3 metres, turning a shot by TWICE the well's
 	 * 120 degrees a second. At the well's own figure the bent way stands at most 1.6 m from the straight line, and the
-	 * ground is 1.5 m either side of the shot, so little of the one lies clear of the other; at twice, about 3 m.
+	 * ground is 1.5 m either side of the shot, so little of the one lies clear of the other; at twice, about 3 m. Another
+	 * place and figure for a slower shot, worked out in a copy of the turning rule: see the wave's test.
 	 */
-	ACataclysmGroundZone* BendingZone(UWorld* World)
+	ACataclysmGroundZone* BendingZone(UWorld* World, const FVector& Where = FVector(5.25f * M, 1.75f * M, 0.0f),
+									  float DegreesPerSecond = 240.0f)
 	{
-		const FVector Where(5.25f * M, 1.75f * M, 0.0f);
 		ATargetPoint* Owner = World->SpawnActor<ATargetPoint>(Where, FRotator::ZeroRotator);
 		ACataclysmGroundZone* Zone =
 			Owner ? ACataclysmGroundZone::Spawn(Owner, Where, 3.0f * M, /*Duration=*/60.0f, /*DamagePerTick=*/0.0f) : nullptr;
 		if (Zone)
 		{
-			Zone->SetProjectilePull(240.0f);
+			Zone->SetProjectilePull(DegreesPerSecond);
 		}
 		return Zone;
+	}
+
+	/**
+	 * What a shot stepped through `Places` left burning, `HalfWidthCm` either side of its way. EVERYWHERE IT FLEW BURNS. Of a
+	 * way a zone bent (`bBent`), the place furthest from the line between its two ends has ground, and the place on that line
+	 * furthest from the way has none. Of a straight one, one patch. False when the bend was too small to tell the two apart.
+	 */
+	bool GroundLiesAlongTheWay(FAutomationTestBase& Test, const TCHAR* Which, const ACataclysmProjectile* Shot,
+							   const TArray<FVector>& Places, const TArray<ACataclysmGroundZone*>& Ground, bool bBent,
+							   float HalfWidthCm)
+	{
+		const FVector First = Places[0];
+		const FVector Last = Places.Last();
+		FVector FurthestFlown = First;
+		for (const FVector& Place : Places)
+		{
+			if (OffTheLine(Place, First, Last) > OffTheLine(FurthestFlown, First, Last))
+			{
+				FurthestFlown = Place;
+			}
+		}
+		const auto OffTheWay = [&Places](const FVector& Point)
+		{
+			float Nearest = TNumericLimits<float>::Max();
+			for (int32 Index = 1; Index < Places.Num(); ++Index)
+			{
+				Nearest = FMath::Min(Nearest, OffTheLine(Point, Places[Index - 1], Places[Index]));
+			}
+			return Nearest;
+		};
+		FVector FurthestOnTheLine = First;
+		for (int32 Part = 0; Part <= 50; ++Part)
+		{
+			const FVector Point = FMath::Lerp(First, Last, Part / 50.0f);
+			if (OffTheWay(Point) > OffTheWay(FurthestOnTheLine))
+			{
+				FurthestOnTheLine = Point;
+			}
+		}
+		const int32 Unburned =
+			Places.FilterByPredicate([&Ground](const FVector& Place) { return Covering(Ground, Place) == 0; }).Num();
+		Test.AddInfo(FString::Printf(TEXT("%s: ended at (%.0f, %.0f) (%s); furthest it flew from the straight line %.0f cm; the "
+										  "straight line's furthest from it %.0f cm; %d patches; %d of %d places unburned"),
+									 Which, Last.X, Last.Y, Shot->WhyItStopped(), OffTheLine(FurthestFlown, First, Last),
+									 OffTheWay(FurthestOnTheLine), Ground.Num(), Unburned, Places.Num()));
+
+		Test.TestEqual(FString::Printf(TEXT("everywhere it flew burns, %s"), Which), Unburned, 0);
+		if (!bBent)
+		{
+			Test.TestEqual(TEXT("control: a straight shot leaves one patch"), Ground.Num(), 1);
+			return true;
+		}
+		const float WideCm = HalfWidthCm + 0.5f * M;
+		if (!Test.TestTrue(TEXT("set-up: the bend takes the shot further from the straight line than the ground is wide, and the "
+								"line from the shot"),
+						   OffTheLine(FurthestFlown, First, Last) > WideCm && OffTheWay(FurthestOnTheLine) > WideCm))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("**THE GROUND BURNS WHERE THE SHOT FLEW, AT ITS BEND**"), Covering(Ground, FurthestFlown) > 0);
+		Test.TestEqual(TEXT("**AND NOT ON THE STRAIGHT LINE IT NEVER FLEW**"), Covering(Ground, FurthestOnTheLine), 0);
+		Test.TestTrue(FString::Printf(TEXT("and one bend does not leave a patch for every step: %d"), Ground.Num()),
+					  Ground.Num() <= 8);
+		return true;
 	}
 }
 
@@ -214,59 +318,54 @@ bool FCataclysmShotPathBentGroundTest::RunTest(const FString&)
 			return false;
 		}
 		const TArray<FVector> Places = Fly(Shot);
-		const FVector First = Places[0];
-		const FVector Last = Places.Last();
-		const TArray<ACataclysmGroundZone*> Ground = ZonesOf(World, User);
-
-		FVector FurthestFlown = First;
-		for (const FVector& Place : Places)
-		{
-			if (OffTheLine(Place, First, Last) > OffTheLine(FurthestFlown, First, Last))
-			{
-				FurthestFlown = Place;
-			}
-		}
-		const auto OffTheWay = [&Places](const FVector& Point)
-		{
-			float Nearest = TNumericLimits<float>::Max();
-			for (int32 Index = 1; Index < Places.Num(); ++Index)
-			{
-				Nearest = FMath::Min(Nearest, OffTheLine(Point, Places[Index - 1], Places[Index]));
-			}
-			return Nearest;
-		};
-		FVector FurthestOnTheLine = First;
-		for (int32 Part = 0; Part <= 50; ++Part)
-		{
-			const FVector Point = FMath::Lerp(First, Last, Part / 50.0f);
-			if (OffTheWay(Point) > OffTheWay(FurthestOnTheLine))
-			{
-				FurthestOnTheLine = Point;
-			}
-		}
-		const int32 Unburned =
-			Places.FilterByPredicate([&Ground](const FVector& Place) { return Covering(Ground, Place) == 0; }).Num();
-		AddInfo(FString::Printf(TEXT("%s: ended at (%.0f, %.0f) (%s); furthest it flew from the straight line %.0f cm; the "
-									 "straight line's furthest from it %.0f cm; %d patches; %d of %d places unburned"),
-								Which, Last.X, Last.Y, Shot->WhyItStopped(), OffTheLine(FurthestFlown, First, Last),
-								OffTheWay(FurthestOnTheLine), Ground.Num(), Unburned, Places.Num()));
-
-		TestEqual(FString::Printf(TEXT("everywhere it flew burns, %s"), Which), Unburned, 0);
-		if (!bBent)
-		{
-			TestEqual(TEXT("control: a straight shot leaves one patch"), Ground.Num(), 1);
-			continue;
-		}
-		if (!TestTrue(TEXT("set-up: the bend takes the shot further from the straight line than the ground is wide, and the "
-						   "line from the shot"),
-					  OffTheLine(FurthestFlown, First, Last) > 2.0f * M && OffTheWay(FurthestOnTheLine) > 2.0f * M))
+		if (!GroundLiesAlongTheWay(*this, Which, Shot, Places, ZonesOf(World, User), bBent, 1.5f * M))
 		{
 			return false;
 		}
-		TestTrue(TEXT("**THE GROUND BURNS WHERE THE SHOT FLEW, AT ITS BEND**"), Covering(Ground, FurthestFlown) > 0);
-		TestEqual(TEXT("**AND NOT ON THE STRAIGHT LINE IT NEVER FLEW**"), Covering(Ground, FurthestOnTheLine), 0);
-		TestTrue(FString::Printf(TEXT("and one bend does not leave a patch for every step: %d"), Ground.Num()),
-				 Ground.Num() <= 8);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotPathBentWaveTest,
+	"Cataclysm.ShotPath.CinderRushsWaveBentByAWellLeavesItsTrailAlongTheWayItFlew",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Cinder Rush's skill enchantment sends the rush ahead as a wave that "leaves the same trail" (DEM-FST-M-4). Past a zone that
+ * bends it, the trail lies along the way it flew, as the ground of the shot above does; until 2026-12-21 it was one straight
+ * patch. The wave is half as fast as that shot and its ground is 2 m either side, so its zone stands at (4, 2) m and turns
+ * it by 180 degrees a second: worked out before the run, the way bends 3.2 m off the straight line. CONTROL, no zone: one
+ * patch along the straight line, as before.
+ */
+bool FCataclysmShotPathBentWaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmShotPathTest;
+
+	for (const bool bBent : {true, false})
+	{
+		const TCHAR* Which = bBent ? TEXT("the wave, bent") : TEXT("control, the wave straight");
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ACataclysmEnemyCharacter* User = BodyAt(World, FVector::ZeroVector, ECataclysmTeam::Players);
+		if (!TestNotNull(TEXT("set-up: a user"), User)
+			|| (bBent && !TestNotNull(TEXT("set-up: a zone"), BendingZone(World, FVector(4.0f * M, 2.0f * M, 0.0f), 180.0f))))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Wave = SendCinderRushAhead(User);
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the rush was sent ahead as a wave, %s"), Which), Wave))
+		{
+			return false;
+		}
+		const TArray<FVector> Places = Fly(Wave);
+		if (!GroundLiesAlongTheWay(*this, Which, Wave, Places, ZonesOf(World, User), bBent, 2.0f * M))
+		{
+			return false;
+		}
 	}
 	return true;
 }
@@ -298,8 +397,8 @@ bool FCataclysmShotPathGlancedMinionsTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* Near = BodyAt(World, FVector(6.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters);
 		ACataclysmEnemyCharacter* Aside = BodyAt(World, FVector(6.0f * M, 6.0f * M, 0.0f), ECataclysmTeam::Monsters);
 		const FVector BetweenTheEnds(2.4f * M, 2.9f * M, 0.0f);
-		// THE SHOT TURNS WHERE IT TOUCHES THE FIRST ENEMY, up to 1.5 m short of its centre, so its second leg is flown between
-		// 4.4 and 5.2 m along +X, and the minion on it stands at 5 m.
+		// THE SHOT TURNS WHERE IT TOUCHES THE FIRST ENEMY, at most 40 cm short of its centre, so its second leg runs from about
+		// 5.7 m along +X to the second enemy at 6 m, and the minion beside it stands at 5 m, 0.8 m from that leg.
 		ACataclysmMinion* OnTheFirstLeg = User ? ImpOf(User, FVector(3.0f * M, 0.0f, 0.0f)) : nullptr;
 		ACataclysmMinion* OnTheSecondLeg = User ? ImpOf(User, FVector(5.0f * M, 3.0f * M, 0.0f)) : nullptr;
 		ACataclysmMinion* OnTheLineBetween = User ? ImpOf(User, BetweenTheEnds) : nullptr;

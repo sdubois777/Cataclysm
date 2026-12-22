@@ -2110,8 +2110,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// does not reach, and nothing where no surface is found.
 	StandGadgetOnTheFloor(Minion, Location.Z);
 
-	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes a
-	// quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
+	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes up to
+	// a quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
 	// damage until then. It does nothing for anything that is not a gadget, and at an age of nought the drain is
 	// owed nothing and no volley's clock has come round; it is here for the window, and it records the maximum
 	// health the gadget was placed with.
@@ -2200,7 +2200,8 @@ void ACataclysmMinion::RefreshWalkSpeed()
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	const float Wanted = (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised;
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(
+		this, (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised);
 
 	// ONLY ON A CHANGE, as a creature's walking speed is written: a state that changes rarely, not a value recomputed.
 	if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, Wanted))
@@ -5827,10 +5828,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			continue;
 		}
 		// TO 1 M FROM THE TRAP, so bodies do not overlap; ONE ALREADY THAT NEAR STAYS, since a pull of nought would be
-		// a pull of the whole way.
+		// a pull of the whole way. It counts as moved for the Singularity's tree, as one standing at the end of any pull
+		// does (2026-12-21).
 		const float Gap = static_cast<float>(FVector::Dist2D(TrapPlace, Each->GetActorLocation()));
 		if (Gap <= SkillTrapPullsToCm + ReachAllowanceCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
 		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))

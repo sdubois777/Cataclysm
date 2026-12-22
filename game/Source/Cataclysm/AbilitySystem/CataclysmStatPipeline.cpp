@@ -207,6 +207,8 @@ namespace
 		{ TEXT("no_room_for_a_trap"),           ECataclysmStatCondition::NoRoomForATrap },
 		// THE SABOTEUR'S ROWS, 2026-11-25: Durable Modifications' 3% a point at or below half the pool.
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
+		// THE SINGULARITY'S CLOCK, 2026-12-21.
+		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
 	};
 
 	struct FNamedStatScale
@@ -668,6 +670,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfSpell:
 	case C::WithinSecondsOfMeleeHitTaken:
 	case C::WithinSecondsOfCrowdControl:
+	case C::WithinSecondsOfEnemyMoved:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -1026,6 +1029,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock. Issue #1815.
 		return State.SecondsSinceCrowdControl >= 0.0f
 			&& State.SecondsSinceCrowdControl <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyMoved:
+		// The same two rules as every clock.
+		return State.SecondsSinceEnemyMoved >= 0.0f
+			&& State.SecondsSinceEnemyMoved <= Value;
 
 	case ECataclysmStatCondition::SkillHealthCostAbovePercent:
 		// STRICTLY ABOVE, WHICH IS THE OPPOSITE BOUNDARY FROM EVERY OTHER
@@ -2369,8 +2377,11 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return State.FloorsCleared < 0 ? 0.0f : StackedValue(Modifier, State.FloorsCleared);
 
 	case ECataclysmStatScale::PerPointOfArmor:
-		return State.Armor < 0.0f
-			? 0.0f : StackedValue(Modifier, FMath::FloorToInt32(State.Armor));
+		// THE READING ITSELF, NOT A WHOLE NUMBER OF IT: 200 armour with 5% increased is held as 209.99998, and rounded down
+		// first it lost the step it stands on. Issue #2905.
+		return State.Armor < 0.0f || Modifier.ScaleStep <= 0.0f
+			? 0.0f
+			: Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.Armor, Modifier.ScaleStep));
 
 	case ECataclysmStatScale::PerUniqueCataclysmBossDefeated:
 		return State.CataclysmBossesDefeated < 0

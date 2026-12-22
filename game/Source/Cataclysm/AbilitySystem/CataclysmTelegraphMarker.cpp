@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
@@ -721,7 +722,7 @@ void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
 }
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
-	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds)
+	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds, const bool bWarnsOfAnAttack)
 {
 	// THE ONE METRE FLOOR, REFUSED HERE RATHER THAN BY EVERY CALLER. See the
 	// header: a marker smaller than the creature standing in it is not a
@@ -746,6 +747,10 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		TEXT("A telegraph circle of %.0f cm was drawn for %s for %.2f s."),
 		RadiusCm, *GetNameSafe(Caster), Seconds);
 
+	if (bWarnsOfAnAttack)
+	{
+		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	}
 	return Marker;
 }
 
@@ -838,7 +843,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowGroundHazard(AActor* O
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
-	float HalfWidthCm, float Seconds)
+	float HalfWidthCm, float Seconds, const bool bWarnsOfAnAttack)
 {
 	if (HalfWidthCm < SmallestUsefulRadiusCm)
 	{
@@ -879,6 +884,10 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 			 "for %.2f s."),
 		Length, HalfWidthCm * 2.0f, *GetNameSafe(Caster), Seconds);
 
+	if (bWarnsOfAnAttack)
+	{
+		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
+	}
 	return Marker;
 }
 
@@ -911,6 +920,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A telegraph cone of %.0f cm and %.0f degrees was drawn for %s for %.2f s."),
 		   RadiusCm, AngleDegrees, *GetNameSafe(Caster), Seconds);
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 
@@ -943,6 +953,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, 
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A reach area of %d rays, the longest %.0f cm, was drawn for %s for %.2f s."),
 		   ReachCm.Num(), Furthest, *GetNameSafe(Caster), Seconds);
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 

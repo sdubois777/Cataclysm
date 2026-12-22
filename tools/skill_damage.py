@@ -149,6 +149,7 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "PullsToStart": "read with ForcedMovement", "PullsNeighboursWithin": "read with ForcedMovement",
     "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
     "LifeLeech": "health for its user, not damage (judgement)",
+    "PullsToFarthest": "read with ForcedMovement",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
@@ -583,11 +584,15 @@ def scale_of(rows: list[Row], slot: str) -> float:
         * use_time_factor(row, slot_percent))
 
 
-#: Archetype rows no floor places yet, so not part of "the floor's creatures". EMPTY since War creature squads slice S1
-#: (2026-12-12) put War's six in War's squads: they count, which moved `HEAVILY_ARMOURED` from 3/8 to 5/14 (the
-#: Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it, by
-#: `tools/reapply_skill_damage_workbook.py`. Kept so a creature built before it is placed can be listed again.
-NOT_YET_ON_A_FLOOR: tuple[str, ...] = ()
+#: Archetype rows no floor of an ordinary run places yet, so not part of "the floor's creatures". War's six were here
+#: until War creature squads slice S1 (2026-12-12) put them in War's squads: they count, which moved `HEAVILY_ARMOURED`
+#: from 3/8 to 5/14 (the Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it,
+#: by `tools/reapply_skill_damage_workbook.py`.
+#: THE RIFT DUELIST IS HERE SINCE 2026-12-21, a judgement: only the console opens a Void dungeon, because the Void is not
+#: in `UCataclysmRoster::Built()`. Counted, it moves the share to 5/15 and one skill's price by one (Sundering Arc, 307
+#: to 308), which needs the design workbook. The step that lets an ordinary run face the Void takes it out of here and
+#: reprices once, with the Void's other creatures.
+NOT_YET_ON_A_FLOOR: tuple[str, ...] = ("Rift_Duelist",)
 
 
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:

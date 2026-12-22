@@ -226,9 +226,18 @@ public:
 	 *
 	 * A BASE FOR A THRALL, NOT ITS FINAL SPEED. Its own hastes and slows still multiply it, as they multiplied its
 	 * designed speed: see `ACataclysmEnemyCharacter::RefreshWalkSpeed`. A summoned minion has no such path and walks at
-	 * this figure (`ACataclysmMinion::RefreshWalkSpeed`).
+	 * this figure (`ACataclysmMinion::RefreshWalkSpeed`). Either is then held to `HeldToTheCommandersPace`, below.
 	 */
 	static float CommandedWalkSpeedCmPerSecond(const AActor* Follower);
+
+	/**
+	 * `WantedCmPerSecond`, but no faster than its commander's own walk while the follower keeps pace with it
+	 * (`ACataclysmEnemyController::IsKeepingPace`). Issue #3023, ruled by the coordinating session on 2026-12-21.
+	 *
+	 * ASKED LAST, AFTER THE FOLLOWER'S OWN HASTES AND AURAS: any speed above its goal's would carry it into the goal,
+	 * where it stops, and it would stop and set off again as it did before. What slows it still does.
+	 */
+	static float HeldToTheCommandersPace(const AActor* Follower, float WantedCmPerSecond);
 
 	/** The share of its commander's walking speed a commanded creature walks at. The owner's 1.25, issue #2793. */
 	static constexpr float CommandedWalkSpeedShareOfCommander = 1.25f;

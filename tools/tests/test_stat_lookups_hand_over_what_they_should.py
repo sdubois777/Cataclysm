@@ -1188,6 +1188,10 @@ INVENTORY = {
         "Iron Will's share of what a hit dealt past the enemy's life (the owner's Berserker tree edit, 2026-12-21), "
         "asked beside the three leeches with the same tags they are asked with",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(SingleHitCapPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Unbreaking's limit on one hit (the owner's Ravager tree edit, 2026-12-21), asked of the character struck, who has "
+        "no skill in hand; whether the striker is a Boss is asked beside it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), AssetTags, 0.0f'):
         "Vital Strikes' flag (the owner's Berserker tree edit, 2026-12-21), asked of the dealer as each blow's critical "
         "chance is set, with the blow's own tags as its critical chance is asked",
@@ -1294,6 +1298,10 @@ INVENTORY = {
         "tags alone: no row conditions it on the target yet, and one that does (DTH-WHP-M-6, only enemies with "
         "Necrosis) must hand the target, distance and stagger over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(MeleeHitsPullToWithinMetresStat), SkillTags, 0.0f'):
+        "how near a landed melee blow pulls its target (Overreach, the owner's Ravager tree edit of 2026-12-21), "
+        "asked with the skill's tags alone: the row carries no condition on the target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TrapThrownMetresStat), SkillTags, 0.0f'):
         "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
         "the use places the trap, before any blow exists",
@@ -1375,8 +1383,8 @@ INVENTORY = {
         'not a blow modifier',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(UCataclysmDebuffs::NowhereToRunMetresStat), FGameplayTagContainer(), 0.0f'):
-        "Nowhere to Run's radius as a no-decay radius, asked in the decay step "
-        'with no blow in hand',
+        "Nowhere to Run's radius as a no-decay radius, asked in each class's "
+        'decay step with no blow in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShoulderThrough.cpp',
      'FName(Stat), FGameplayTagContainer(), 0.0f'):
         "Shoulder Through's switch, asked of the walker every frame it walks, "
@@ -1530,8 +1538,12 @@ INVENTORY = {
         "Ground Down's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
-     'FName(GroundDownPercentStat), FGameplayTagContainer(), 0.0f'):
-        "Ground Down's share of a creature's speeds, read in the same step",
+     'FName(GroundDownPercentPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "Ground Down's share of a creature's speeds for each second it stays, "
+        'read in the same step',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
+     'FName(GroundDownMostPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the most Ground Down slows a creature by, read in the same step",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "
@@ -1596,10 +1608,6 @@ INVENTORY = {
      'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), AssetTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'the share a hit keeps when its critical roll fails, asked on '
         'the same terms as the critical multiplier beside it (issue #1686)',
-    ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',
-     'FName(CrowdControlEndsWhenItsApplierDiesStat), FGameplayTagContainer(), Cataclysm->GetNumericAttribute( UCataclysmCombatAttributeSet:: GetCrowdControlEndsWhenItsApplierDiesAttribute())'):
-        'a character sheet reading, which has no skill or target in '
-        'hand at all',
     ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',
      'FName(TEXT("movement_speed")), FGameplayTagContainer(), FromAttribute'):
         'a character sheet reading, which has no skill or target in '
@@ -2423,9 +2431,11 @@ INVENTORY = {
         "death is over and no blow or skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f'):
-        "Stoked's seconds added to the decay grace (the Ravager tree rework, "
-        "2026-11-24), asked in DecayStep on the regeneration step; time "
-        "passing is not a blow and no skill is in hand",
+        "Stoked's and Afterglow's seconds before each class's decay (the "
+        "Ravager tree rework, 2026-11-24, the owner's tree edit of 2026-12-21 "
+        "and the Singularity's tree of the same day), asked in "
+        "DecayStartsLaterBySeconds on the regeneration step and at a kill; "
+        "time passing is not a blow and no skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnFullStat), FGameplayTagContainer(), 0.0f'):
         "Second Wind's share of maximum health (the Ravager tree rework, "
@@ -2464,6 +2474,7 @@ INVENTORY = {
      'FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
         "Miser's Grip's floor for the kill decay, a share of the full bar "
         "(the Death trees' slice C6c, 2026-11-25), asked in KillDecayStep "
+        "and, since the Singularity's tree (2026-12-21), in MoveDecayStep, "
         "with the character's own state; no tags: it is the character's.",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
      'FName(UCataclysmFervour::DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
@@ -2480,12 +2491,41 @@ INVENTORY = {
         "Death trees' kill generator, 2026-11-24), asked in KillDecayStep "
         "on the regeneration step; time passing is not a blow and no skill "
         "is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyMovedStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the Fervour a moved enemy pays (the Singularity's tree, 2026-12-21), "
+        "asked in GainOnEnemyMoved with the enemy moved so Greater Mass's "
+        "rarity row is judged; a move is not a blow being priced, and it "
+        "pays whatever moved the enemy, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "the Fervour lost a second once the wait after the last move of an "
+        "enemy or hit on a Boss is over (the Singularity's tree, "
+        "2026-12-21), asked in MoveDecayStep on the regeneration step; time "
+        "passing is not a blow and no skill is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(MoveDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "the seconds of that wait (the Singularity's tree, 2026-12-21), "
+        "asked in MoveDecayStep on the regeneration step; time passing is "
+        "not a blow and no skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSiphon.cpp',
      'FName(Stat), FGameplayTagContainer(), 0.0f'):
         "every stat of the Soul Collector's Siphon (the Death trees' slice C2, "
         "2026-11-25), asked of its holder on the regeneration step and the "
         "once-a-second pulse; a step is not a blow, so no blow, no target and "
         "no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWadeIn.cpp',
+     'FName(MetresStat), FGameplayTagContainer(), 0.0f'):
+        "how near an enemy must stand for Wade In to damage it (the Ravager "
+        "tree edit, 2026-12-21), asked of its holder on the regeneration step "
+        "and for its line on screen; time passing is not a blow, so no blow, "
+        "no target and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWadeIn.cpp',
+     'FName(WeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the share of weapon damage Wade In deals each of them a second (the "
+        "Ravager tree edit, 2026-12-21); its row is scaled by the enemies "
+        "within 4 metres, which the character's own state counts, so no "
+        "blow, no target and no skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f'):
         "Thronged's Fervour off the Ultimate's cost (the Ravager tree "
@@ -2690,6 +2730,11 @@ TARGET_WITHOUT_THE_DISTANCE_OR_THE_STAGGER: dict[tuple[str, str], str] = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(KillDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Slain'):
         "asked at a kill, for the same reason as the Fervour the kill pays",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyMovedStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was moved: it is handed over for its rarity rung "
+        "(Greater Mass), and the generator refuses a row on this stat asking the "
+        "distance or the stagger (the Singularity's tree, 2026-12-21)",
 }
 
 

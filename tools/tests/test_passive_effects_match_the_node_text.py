@@ -914,7 +914,13 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1156 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21, `tools/reapply_berserker_tree_edit_workbook.py`): Iron Will,
 #: Vital Strikes and Crimson Pact each go from one row to two, Unstoppable from three to one, and Weaving, Thick Skin,
 #: Cut and Run and Eternal Hunger keep their counts.
-AUTHORED_ROWS = 1156
+#: 1160 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21, `tools/reapply_ravager_tree_edit_workbook.py`): Overreach and
+#: Ground Down each gain one, No Ground Given two (a decay stopped for each of the three stats that hold one) and the
+#: Shadow's Siege of One one, and Nothing Moves You goes from four to three; every other node rewritten keeps its count.
+#: 1245 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21, `tools/reapply_singularity_tree_workbook.py`): 76 rows on its
+#: 48 nodes that work, and nine on four nodes of other classes whose sentence speaks of Fervour decay in general and now
+#: reaches all four kinds of it: Battle Cry and Reaper's Due three each, Siege of One two and No Ground Given one.
+AUTHORED_ROWS = 1245
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1455,7 +1461,9 @@ AUTHORED_ROWS = 1156
 # 633 SINCE THE WAR TREES' ENGINE SLICES E2, E3 AND THE RIDERS (2026-11-27): 47 more nodes.
 #: AND TO 660 ON 2026-11-28, THE WAR TREES' WINDOW 2: the 27 Saboteur nodes of `E4_NODES` that had no row, on 633.
 #: AND 661, EVERY NODE, SINCE THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972, 2026-11-28) gave Colossus its row.
-AUTHORED_NODES = 661
+#: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
+#: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
+AUTHORED_NODES = 709
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1631,7 +1639,9 @@ AUTHORED_OPTIONS = 108
 #: between them, three options each.
 #: AND TO 72 ON 2026-11-25, when the Saboteur's twelve options, approved on
 #: 2026-11-24, were written into its four oaths (`tools/apply_war_vow_sentences_2026_11_25.py`).
-NAMED_OPTIONS = 108
+#: AND TO 120 ON 2026-12-21, when the Singularity's tree landed with twelve. None of its options has a row yet, so
+#: `AUTHORED_OPTIONS` does not move.
+NAMED_OPTIONS = 120
 
 #: How many nodes there are altogether, so the share is visible in the failure
 #: message rather than needing to be worked out.
@@ -1648,7 +1658,9 @@ NAMED_OPTIONS = 108
 #: 73 nodes, the Necromancer 72 and the Shadow 74. 660 until the owner's order
 #: fixes of the same day reached them and gave the Necromancer Many Made One,
 #: the Abomination half moved off Gathered Remains: 73.
-TOTAL_NODES = 661
+#:
+#: 661 UNTIL 2026-12-21, when the Singularity's tree landed with 74 nodes.
+TOTAL_NODES = 735
 
 
 def rows_of(path: pathlib.Path) -> list[dict]:
@@ -2233,7 +2245,17 @@ CONDITION_WORDS = {
 
     # BRUTE FORCE, the War riders of 2026-11-25: "+10% damage per point against
     # staggered enemies". The character struck is staggered.
-    "target_is_staggered": ("against staggered enemies", None),
+    # AND THE SINGULARITY'S "against Elite and stronger enemies while they are staggered" and "a staggered enemy's Armor".
+    "target_is_staggered": (("against staggered enemies", "while they are staggered", "a staggered enemy's armor"), None),
+    # THE SINGULARITY'S SIX, 2026-12-21: "for 4 seconds after you move an enemy" (Carried Along, Weight Behind It), "Damage
+    # Reduction ... against staggered enemies" (the enemy that strikes), "for hits that strike only one enemy", "enemies
+    # inside them take 1% increased damage from you" (the areas your skills leave), and "against ranged attacks and spells".
+    "seconds_after_enemy_moved": ("after you move an enemy", "{value:g} second"),
+    "opponent_is_staggered": ("against staggered enemies", None),
+    "enemies_hit_at_most": ("hits that strike only", {1.0: "hits that strike only one enemy"}),
+    "target_in_your_zone": ("areas your skills leave on the ground", None),
+    "hit_is_ranged_attack": ("against ranged attacks", None),
+    "hit_is_spell": ("ranged attacks and spells", None),
 
     # SET UPON, `Ritualist_basic_a_b0`, and SET THE PACK ON, the first option of
     # `Ritualist_capstone_100`: "enemies you have damaged in the last 2
@@ -2281,12 +2303,15 @@ CONDITION_WORDS = {
     # "while a Boss is within 15 metres", the value the rung. (Hunting Ground's
     # "While no enemy is within 20 metres", `no_enemy_in_reach`, was removed on
     # 2026-12-21, unused.)
-    "opponent_rarity_at_least": ("attacks from elite",
-                                 {1.0: "attacks from elite and stronger enemies"}),
+    # AND THE SINGULARITY'S "Damage Reduction per point against Elite and stronger enemies".
+    "opponent_rarity_at_least": (("attacks from elite", "damage reduction per point against elite"),
+                                 {1.0: "elite and stronger enemies"}),
     "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
                                  {1.0: "elite or stronger creature is within",
                                   4.0: "a boss is within"}),
-    "target_struck_by_your_movement_skill_within_seconds": ("your movement skill hits", "{value:g} second"),
+    # AND THE SINGULARITY'S "against enemies your Movement skill hit in the last 4 seconds".
+    "target_struck_by_your_movement_skill_within_seconds": (("your movement skill hits", "your movement skill hit in the last"),
+                                                            "{value:g} second"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25): Gravekeeper's Hide's
     # "while three or more of your minions are within 6 metres of you", and
     # Shielding Ranks', Steadfast Among Them's and Ringed in Bone's "five or
@@ -2379,7 +2404,8 @@ CONDITION_WORDS = {
                                 4.0: ("for a boss", "bosses take")}),
     # And the Shadow's Siege of One, "While you have hit a Boss in the last 2
     # seconds", the first passive row on this predicate.
-    "seconds_after_striking_a_boss": ("hit a boss in the last", "{value:g} second"),
+    # AND THE SINGULARITY'S "for 2 seconds after you hit a Boss".
+    "seconds_after_striking_a_boss": (("hit a boss in the last", "after you hit a boss"), "{value:g} second"),
     # And the window after a kill: Between the Dead and Killing Pace, "for 4
     # seconds after you kill", and Light Feet, "for 4 seconds after a kill".
     # AND SOUL TIDE'S "Kills within 2 seconds of each other", the Death trees'
@@ -2394,8 +2420,8 @@ CONDITION_WORDS = {
     "opponent_within_metres": ("enemies within", "{value:g} metres"),
     # The Shadow's Slow Death, "Against a Boss, ...", and Read the Giant,
     # "against Bosses".
-    # AND REAPER'S DUE'S "Each hit on a Boss", the Death trees' slice C6b3.
-    "target_is_boss": (("against a boss", "against bosses", "hit on a boss"), None),
+    # AND REAPER'S DUE'S "Each hit on a Boss", the Death trees' slice C6b3, and the Singularity's "Your hits on a Boss".
+    "target_is_boss": (("against a boss", "against bosses", "hit on a boss", "hits on a boss"), None),
     # The Shadow's Slipstream: "For 3 seconds after you evade a hit". The
     # predicate reads `Outcome.bEvaded`, which is an evasion. (Its words are on
     # `seconds_after_dodge` above, beside the War line's, since the bundle 3 merge.)
@@ -2890,8 +2916,9 @@ SCALE_WORDS = {
     # R22 to R25): "for every 1,000 Maximum HP" and "Each 1,000 Maximum HP", with
     # a thousands comma. A LIST of word sets, any one of which must be wholly
     # present, and a tuple of step forms, any one of which must appear.
+    # AND A SHARE, "0.25% of your maximum health" (Warm Core), checked with the value in `SCALES_STATED_AS_A_SHARE`.
     "max_health": ([("for every", "maximum health"), ("for every", "maximum hp"),
-                    ("each", "maximum hp")],
+                    ("each", "maximum hp"), ("% of your maximum health",)],
                    ("{value:g} maximum health", "{value:,g} maximum hp"), None),
     # THE SCALES SLICE D PUT ON A PASSIVE ROW FOR THE FIRST TIME, 2026-11-24.
     # Iron Constitution's "Gain HP equal to 10% of your Armor value" (1 for every
@@ -2988,6 +3015,9 @@ SCALE_WORDS = {
 #: options' third slice, second half (V3b, 2026-11-25).
 SCALES_STATED_AS_A_SHARE = {
     "current_health": "of your current hp",
+    # ONE NODE'S, by (node, scale): Warm Core's "You regenerate 0.25% of your maximum health each second" (2026-12-21), where
+    # the other rows on this scale say "for every 1,000 Maximum HP".
+    ("Singularity_basic_d_a2", "max_health"): "of your maximum health",
 }
 
 
@@ -3231,9 +3261,10 @@ def test_a_scale_matches_the_words_of_the_node_it_is_on(effects, nodes):
             continue
 
         # A SHARE OF A POOL, THE VALUE AND THE STEP TOGETHER. See `SCALES_STATED_AS_A_SHARE`.
-        if scale in SCALES_STATED_AS_A_SHARE:
+        share_of = SCALES_STATED_AS_A_SHARE.get((row["Node"], scale), SCALES_STATED_AS_A_SHARE.get(scale))
+        if share_of is not None:
             share = float(row["ValuePerPoint"]) * 100.0 / step
-            stated = f"{share:g}% {SCALES_STATED_AS_A_SHARE[scale]}"
+            stated = f"{share:g}% {share_of}"
             assert stated in words, (
                 f"{row['Node']} grants {row['ValuePerPoint']} for every {step:g} on the scale {scale!r}, which is "
                 f"{stated!r}, and the node says:\n    {described}")
@@ -3359,9 +3390,11 @@ VALUE_FORMS = {
     # "three or more minions" -- so it is exempted in `VALUE_IN_WORDS` instead.
     "minions_draw_nearby_enemies_metres": "{value:g} metres",
 
-    # "Your melee attacks reach 2 metres further than the skill states": a flat
-    # distance, written with its unit. Overreach, issue #1515.
+    # "Your melee attacks reach 2 metres further and pull each enemy they hit to
+    # within 2 metres of you": two flat distances, written with their unit.
+    # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
     "melee_reach_metres": "{value:g} metres",
+    "melee_hits_pull_to_within_metres": "to within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
     # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
@@ -3549,7 +3582,16 @@ VALUE_FORMS = {
                          "+{value:g} Fervour",
                          # SOUL TIDE, the Death trees' slice C4a (2026-11-25):
                          # "give 1 extra Fervour each".
-                         "give {value:g} extra Fervour"),
+                         "give {value:g} extra Fervour",
+                         # THE SINGULARITY'S "Each enemy you kill generates 0.5 Fervour per point".
+                         "enemy you kill generates {value:g} Fervour"),
+    # THE SINGULARITY'S OWN FERVOUR, 2026-12-21: "Each enemy you move ... generates 2 Fervour", "Each Elite or stronger
+    # enemy you move generates 0.5 more Fervour per point", "Fervour decays at 5 per second after 4 seconds without either".
+    "fervour_per_enemy_moved": ("generates {value:g} Fervour", "generates {value:g} more Fervour"),
+    "fervour_move_decay_per_second": "decays at {value:g} per second",
+    "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
+    # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
+    "stagger_root_seconds": "rooted for {value:g} second",
     # SLICE C4a (2026-11-25): Clean Kill's "restores 1% of your Maximum Health".
     "health_restored_on_critical_kill": ("restores {value:g}% of your Maximum Health",),
     # SLICE C4d1 (2026-11-25): the Shadow's starting node's "and 2 for each
@@ -3632,6 +3674,9 @@ VALUE_FORMS = {
     # (Sacrificial Ward). The singular matches the plural, as above.
     "minion_death_blast_radius_metres": "{value:g} metres",
     "enemies_near_slowed_within_metres": "{value:g} metres",
+    # AND WADE IN'S "each enemy within 4 metres of you takes", the owner's
+    # Ravager tree edit of 2026-12-21.
+    "enemies_near_damaged_within_metres": "{value:g} metres",
     "applied_cripple_and_weaken_held_within_metres": "{value:g} metres",
     "lethal_hit_survived_every_seconds": "{value:g} second",
     "damage_immunity_after_lethal_hit_seconds": "{value:g} second",
@@ -3859,7 +3904,12 @@ VALUE_IN_WORDS = {
     # REAPER'S DUE AND HUNTING GROUND, the Death trees' slice C6b3 (2026-11-25):
     # "Fervour does not decay" and "your Fervour does not drain", each a removal
     # of the kill decay while its condition holds.
+    # AND OF THE THREE OTHER KINDS OF DECAY SINCE 2026-12-21, as the coordinating session ruled for every sentence that
+    # speaks of decay in general (`test_apply_fervour_decay_rows.py`).
     ("SoulCollector_capstone_25", "fervour_kill_decay_per_second"): ("fervour does not decay", 1.0),
+    ("SoulCollector_capstone_25", "fervour_decay_per_second"): ("fervour does not decay", 1.0),
+    ("SoulCollector_capstone_25", "fervour_decay_out_of_combat_per_second"): ("fervour does not decay", 1.0),
+    ("SoulCollector_capstone_25", "fervour_move_decay_per_second"): ("fervour does not decay", 1.0),
     ("Shadow_keystone_spine_002", "fervour_kill_decay_per_second"): ("your fervour does not drain", 1.0),
     # DEATH SENTENCE'S BOSS HALF, the Death trees' slice C1 (2026-11-25):
     # "Bosses take double damage from you below 15%" is 100% more, in a word.
@@ -3897,8 +3947,11 @@ VALUE_IN_WORDS = {
     ("Bulwark_basic_jg_t1_001", "fervour_per_hit_taken"): ("is doubled", 100.0),
     ("Bulwark_basic_trunk_009", "fervour_drain_per_second", "", "flat"): ("reduces the drain rate to 2", -3.0),
     # Battle Cry's "Reduce your passive Fervour loss by 0.2 per point" (the War trees' data rows, 2026-11-27): 0.2 less
-    # of the decay out of combat, the Berserker's only passive loss.
+    # of the decay out of combat, the Berserker's own, and since 2026-12-21 of each other class's.
     ("Berserker_trunk_007", "fervour_decay_out_of_combat_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
+    ("Berserker_trunk_007", "fervour_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
+    ("Berserker_trunk_007", "fervour_kill_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
+    ("Berserker_trunk_007", "fervour_move_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     # Indomitable's "+2% of your total Block Chance is added as flat damage reduction" (the same): 0.02 for each 1%.
     ("Bulwark_basic_ic_final_001", "damage_reduction"): ("2% of your total block chance", 0.02),
     # Overkill's "lasts 2 seconds" (the same): the window of the overflow stacks, whose stat is named for the attack
@@ -4252,15 +4305,23 @@ VALUE_IN_WORDS = {
         ("your hits cannot be evaded", 1.0),
 
     # UNSTOPPABLE IS ONE SENTENCE AND TWO ROWS, so it appears twice with two
-    # different phrases from it. The stun, the shove and the knockdown are one
-    # stat at a hundred -- the knockdown since issue #1815 on 2026-09-17, which
-    # is why the sentence now names it -- and that is what "cannot" means for a
-    # stat that scales an amount;
-    # the slow is a separate flag because movement speed is not crowd control
-    # resistance and is resolved somewhere else entirely.
-    ("Ravager_keystone_spine_003", "crowd_control_resistance"):
-        ("cannot be stunned", 100.0),
-    # AND RINGED IN BONE'S, the same words under five or more minions within 6
+    # different phrases from it: a flag of one for the immunity, and one for the
+    # walking speed, which is resolved somewhere else entirely. NOTHING MOVES
+    # YOU SAYS BOTH IN THE SAME WORDS. The owner's Ravager tree edit of
+    # 2026-12-21.
+    ("Ravager_keystone_spine_003", "immune_to_crowd_control"):
+        ("no crowd control can be applied to you", 1.0),
+    ("Ravager_keystone_spine_003", "movement_speed_reduction_suppressed"):
+        ("nothing lowers your movement speed", 1.0),
+    ("Ravager_keystone_a_kB", "immune_to_crowd_control"):
+        ("no crowd control can be applied to you", 1.0),
+    ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed"):
+        ("nothing lowers your movement speed", 1.0),
+    # AND UNBREAKING'S LIMIT, "no single hit can take more than a quarter of
+    # your maximum health", which is 25 per cent of it. The same edit.
+    ("Ravager_keystone_a_kA", "single_hit_cap_percent_of_maximum_health"):
+        ("more than a quarter of your maximum health", 25.0),
+    # RINGED IN BONE'S CROWD CONTROL under five or more minions within 6
     # metres (the Death trees' slice C6d1, 2026-11-25). Its slow is the flag
     # `immune_to_slow`, read by `UCataclysmSkillTemplate::IsImmuneTo`.
     ("Necromancer_keystone_gr_kC", "crowd_control_resistance"):
@@ -4315,8 +4376,6 @@ VALUE_IN_WORDS = {
     # that carries the rule.
     ("Ritualist_basic_spine_000", "curse_death_raises_imp"):
         ("rises as a lesser imp that fights for you", 1.0),
-    ("Ravager_keystone_spine_003", "movement_speed_reduction_suppressed"):
-        ("slowed", 1.0),
     # THE SHADOW'S MARKS, the Death trees' slice C6e (2026-11-25): a count of
     # one each, Deathmark's "is marked" and Two Marks' "You mark two enemies".
     ("Shadow_keystone_b_kB", "death_marks_held"): ("the strongest enemy within 15 metres is marked", 1.0),
@@ -4367,22 +4426,6 @@ VALUE_IN_WORDS = {
     ("Necromancer_capstone_50", "minions_detonate_on_contact"): ("detonate on contact", 1.0),
     ("Necromancer_keystone_ch_kC", "fervour_on_minion_detonated_reserve_multiple"): ("equal to twice what it reserved", 2.0),
 
-    # FIFTY IS "HALF", by the arithmetic the resistance already uses:
-    # Amount x (1 - Resisted / 100). Its second clause, about an effect ending
-    # when its applier dies, is not this row: it is the node's second row,
-    # `crowd_control_ends_when_its_applier_dies`, read by the player's death
-    # handling. This comment said "not built yet" after that row was built.
-    ("Ravager_keystone_a_kB", "crowd_control_resistance"):
-        ("last half as long", 50.0),
-
-    # AND THE SAME NODE'S SECOND CLAUSE, WHICH IS A FLAG. Issue #1515. This
-    # is the first node in this list with TWO entries, because its one
-    # sentence carries two rules and they are two stats. The phrase here is
-    # the second clause and the one above is the first, so a reword that drops
-    # either still fails for that one alone.
-    ("Ravager_keystone_a_kB", "crowd_control_ends_when_its_applier_dies"):
-        ("ends entirely when you kill the enemy that applied it", 1.0),
-
     ("Ravager_keystone_d_kA", "movement_speed_reduction_suppressed"):
         ("cannot be reduced by any effect", 1.0),
 
@@ -4423,6 +4466,17 @@ VALUE_IN_WORDS = {
         ("at least a half circle", 180.0),
     ("Ravager_keystone_d_kC", "fervour_decay_per_second"):
         ("your fervour does not decay", 1.0),
+    # AND THE TWO OTHER DECAYS THE SAME SENTENCE STOPS, the Shadow's and the
+    # Soul Collector's, counted from the last kill, and the Bulwark's and the
+    # Berserker's, counted from the last combat: the owner's Ravager tree edit
+    # of 2026-12-21, question 6.
+    ("Ravager_keystone_d_kC", "fervour_kill_decay_per_second"):
+        ("your fervour does not decay", 1.0),
+    ("Ravager_keystone_d_kC", "fervour_decay_out_of_combat_per_second"):
+        ("your fervour does not decay", 1.0),
+    # AND THE SINGULARITY'S, counted from the last enemy it moved, with its tree the same day.
+    ("Ravager_keystone_d_kC", "fervour_move_decay_per_second"):
+        ("your fervour does not decay", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4431,15 +4485,6 @@ VALUE_IN_WORDS = {
     ("Ravager_basic_spine_006", "knockback_suppressed"):
         ("cannot be knocked back", 1.0),
 
-    # AND NOTHING MOVES YOU'S SECOND CLAUSE, keyed by its condition as well,
-    # because the keystone's first clause already holds the (node, stat) key for
-    # its flat 50: one stat, two rows, two phrases. See `in_words` below.
-    ("Ravager_keystone_a_kB", "crowd_control_resistance",
-     "class_resource_points_at_least"):
-        ("no crowd control can be applied", 100.0),
-    ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed",
-     "class_resource_points_at_least"):
-        ("no crowd control can be applied", 1.0),
     # THE SOUL COLLECTOR TREE'S SLICES 5 AND 8 (2026-12-20). Full Lantern's second clause, "Fervour reserved counts as
     # Fervour held", all of it, Chained Souls' stat at 100; and Spent Souls Rise's "Every 10 Fervour you spend creates
     # a Risen minion", one husk for each 10, the 10 written in `UCataclysmAbilitySystemComponent::NoteFervourSpent`.
@@ -4565,6 +4610,10 @@ ACTION_VALUE_FORMS = {
     "crossfire": ("at {value:g}% of its damage",),
     "titanfall": ("for {value:g} seconds",),
     "apply_status": ("{value:g}% chance",),
+    # IN AMONG THEM'S "a 4% chance to repeat at once at no cost" AND NOTHING MOVES YOU'S "stunned for 1 second", the
+    # owner's Ravager tree edit of 2026-12-21.
+    "repeat_skill": ("{value:g}% chance to repeat",),
+    "apply_status_seconds": ("for {value:g} second",),
     # Chain Reaction's "the nearest inactive trap within 8 meters" (the War trees' data rows, 2026-11-27): the radius.
     "trigger_traps_nearby": ("within {value:g} meters",),
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of
@@ -4594,7 +4643,9 @@ ACTION_VALUE_FORMS = {
                "restores {value:g} health per point",
                # AND PICKED CLEAN'S "restores 1% of your maximum health for every 3 points" (the Death finish's
                # slice D, 2026-11-26).
-               "restores {value:g}% of your maximum health"),
+               "restores {value:g}% of your maximum health",
+               # AND THE SINGULARITY'S "You regenerate 0.25% of your maximum health each second per point".
+               "regenerate {value:g}% of your maximum health each second"),
     "mana": ("{value:g}% of your maximum mana",),
     "energy_shield": ("{value:g}% of your Maximum Energy Shield",),
     "smite_nearby": ("{value:g}% of your weapon damage",),
@@ -4608,15 +4659,17 @@ ACTION_VALUE_FORMS = {
     # "takes 1 second for every 4 points off your movement skill's remaining
     # cooldown", one row at each step; Find the Rhythm since the owner's edit
     # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
+    # AND THE SINGULARITY'S SLINGSHOT, "takes 0.3 seconds off the remaining cooldown of your Movement skill".
     "cooldown_reduce_movement": ("takes {value:g} second for every",
-                                 "takes {value:g} seconds per point"),
+                                 "takes {value:g} seconds per point",
+                                 "takes {value:g} seconds off the remaining cooldown of your Movement skill"),
     # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
     # your Energy Shield recharge at once." The value is 1 and is not written.
     "shield_recharge_starts": ("starts your Energy Shield recharge at once",),
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
-    # Fervour" and Tear Loose's "to give you 1 Fervour".
-    "class_resource": ("{value:g} Fervour",),
+    # Fervour" and Tear Loose's "to give you 1 Fervour". AND THE SINGULARITY'S "Your hits on a Boss generate 1 each".
+    "class_resource": ("{value:g} Fervour", "generate {value:g} each"),
     # BLADE ECHO'S "for 100% weapon damage" (the Death trees' slice C6e).
     # AND GLEANING'S AND UNQUIET SOULS' "for 50% of your weapon damage" (the Soul Collector keystone rework).
     "strike_strongest_near": ("{value:g}% weapon damage", "{value:g}% of your weapon damage"),
@@ -4674,6 +4727,8 @@ ACTION_VALUE_IN_WORDS = {
         ("1 fervour per 2% of maximum hp leeched", 0.5),
     # HEMORRHAGE, R8 (the War trees' data rows, 2026-11-27): "at twice its normal strength", a Bleed of size 2.
     ("Bulwark_keystone_tw_t1", "apply_status_sized"): ("at twice its normal strength", 2.0),
+    # THE SINGULARITY'S "At 8 points: your Heavy skills stagger the enemies they hit", every one of them (2026-12-21).
+    ("Singularity_basic_c_c0", "apply_status"): ("your heavy skills stagger the enemies they hit", 100.0),
     # SYNCHRONIZED (the same): its gadget fires its normal blow (100) at the triggering enemy, and the nearest active
     # trap within 30 metres triggers. The 30 is a judgement; the sentence names no distance.
     ("Saboteur_basic_gadget_mid_003", "gadget_fires_at_trap_enemy"): ("immediately fires at the triggering enemy", 100.0),

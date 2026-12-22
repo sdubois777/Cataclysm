@@ -561,8 +561,8 @@ public:
 	static FString DeathmarkTextFor(const AActor* Actor);
 
 	/**
-	 * What is said under a creature's health bar while Ground Down slows it,
-	 * such as "Slowed -15%", or empty while nothing does. Issue #1515.
+	 * What is said under a creature's health bar while Ground Down or the Siphon
+	 * slows it, such as "Slowed -15%", or empty while neither does. Issue #1515.
 	 *
 	 * STATE ON THE CREATURE, like the armour removed, so nothing else on screen
 	 * would say it was there. Cripple is not said here: it is a tagged debuff,
@@ -1004,6 +1004,21 @@ public:
 	 * margin alone, which is the honest answer for something with no body.
 	 */
 	static float AnchorHeightFor(const AActor* Actor);
+
+	/**
+	 * Whether anything drawn over a creature can reach the screen, from where its anchor falls: `Projected` is what
+	 * `AHUD::Project(Anchor, false)` gives, X and Y in pixels and a depth that is 0 or less behind the camera.
+	 * `ReachPx` is how far above or below the anchor anything is drawn, `ACataclysmHUD::OverheadReach`.
+	 *
+	 * SO THAT NOTHING IS WORKED OUT FOR A CREATURE NOBODY CAN SEE. The bar, the name and the status line were worked out
+	 * and drawn for every creature on the floor, wherever it stood. In the frame benchmark's scene of 2026-12-21, with
+	 * about 220 creatures standing, the heads-up display took 5.7 of the game thread's 20.3 ms a frame, more than
+	 * anything else.
+	 *
+	 * NOTHING ON THE SCREEN CHANGES. Each is centred on the anchor, so one no wider than the screen still shows while its
+	 * anchor is up to half the screen's width outside; a status line naming several effects can be nearly that wide.
+	 */
+	static bool CanReachTheScreen(const FVector& Projected, const FVector2D& ScreenSize, float ReachPx);
 
 	/** How far up the screen a number has travelled, in pixels. */
 	static float RisePixelsFor(float Age);

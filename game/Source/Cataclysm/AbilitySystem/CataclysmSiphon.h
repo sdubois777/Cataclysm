@@ -21,7 +21,7 @@ class UCataclysmAbilitySystemComponent;
  *
  * WHAT A MEMBER CARRIES WHILE IT IS IN: a cut to what it deals (`siphon_enemies_deal_less_percent`, Sapping Cold and
  * Enfeeble), read by `UCataclysmDebuffs::DealLessPercentOn` as the coordinating session ruled; and a slow of movement
- * and attack speed (`siphon_enemy_slow_percent`, Sapping Cold) through `ACataclysmEnemyCharacter::NoteGroundDown`.
+ * and attack speed (`siphon_enemy_slow_percent`, Sapping Cold) through `ACataclysmEnemyCharacter::NoteBothSpeedsSlowed`.
  *
  * WHAT IS PAID ONCE A SECOND, as ruled on 2026-11-25 for the sentences that say "each second": Drain's Death damage
  * (`siphon_drain_weapon_percent`), Necrotic Siphon's chance of Necrosis (`siphon_necrosis_chance`) and Life Siphon's

@@ -250,27 +250,12 @@ public:
 	static const TCHAR* MovementSpeedReductionSuppressedStat;
 
 	/**
-	 * The stat name saying a crowd control effect on this character ends when
-	 * the enemy that applied it dies. Issue #1515.
-	 *
-	 * HERE FOR THE SAME REASON AS THE ONE ABOVE: this project keeps a
-	 * stat-name constant on the class that READS it, and
-	 * `EndCrowdControlAppliedBy` below is its only reader.
-	 */
-	static const TCHAR* CrowdControlEndsWhenItsApplierDiesStat;
-
-	/**
-	 * A character died somewhere. If this character killed it and holds Nothing
-	 * Moves You, every crowd control effect that dead character applied to this
-	 * one ends now. Issue #1515.
-	 *
-	 * A STUN IS WHAT THAT REACHES TODAY. Crowd control in this game is a stun
-	 * and displacement; displacement is instantaneous and has nothing to end.
-	 *
-	 * THE RE-STUN WINDOW IS LEFT ALONE. `ApplyStun` also applies a StunImmune
-	 * tag for five seconds, which is this character's PROTECTION rather than
-	 * something done to it. Ending that would leave them re-stunnable sooner,
-	 * which is the opposite of what the node promises.
+	 * A character died somewhere. Issue #1515. What this character's own kills
+	 * count, pay and set off happens here: the worn and passive rows on `kill`,
+	 * the Death classes' Fervour, the explosions, Follow Through's repeat, and the
+	 * health Long Hold and Wrung Out restore. So does what any enemy's death near
+	 * it does: the rows on `nearby_death`, Fed by the Fallen, and the
+	 * Necromancer's remains.
 	 */
 	void OnSomethingDied(const FCataclysmDeathNotice& Notice);
 
@@ -319,19 +304,6 @@ public:
 	 * near.
 	 */
 	static constexpr float NearbyDeathRadiusCm = 300.0f;
-
-	/**
-	 * End every crowd control effect on this character that the named actor
-	 * applied. Issue #1515.
-	 *
-	 * PUBLIC SO A TEST CAN DRIVE IT WITHOUT A DEATH, which is the same reason
-	 * `ApplyMovementSpeed` and `ApplyChosenClassStats` above are public. The
-	 * game reaches it only through `OnSomethingDied`.
-	 *
-	 * IT DOES NOT CHECK THE FLAG. The caller does, so a test can exercise the
-	 * removal and the gate separately rather than only together.
-	 */
-	void EndCrowdControlAppliedBy(const AActor* Applier);
 
 	/**
 	 * The character's health moved, so a bonus that depends on it may have come
@@ -548,6 +520,18 @@ public:
 	static FString SkillPoolNoticeFor(const FString& Weapon, int32 Built, int32 NotBuilt);
 
 	/**
+	 * Puts up a warning of the player's corrupted double, for `FCataclysmDoubleWarning::Seconds` from now, in place of any
+	 * that is up. Issue #2693. The dungeon game mode is the caller; the words are `FCataclysmDoubleWarning`'s.
+	 */
+	void PostDoubleWarning(const FString& Words);
+
+	/** The corrupted double's warning at a moment of the world's time, or empty when none is up. */
+	FString DoubleWarningAt(float WorldSeconds) const;
+
+	/** Whether `DoubleWarningAt` would answer one at that moment, without copying it. */
+	bool DoubleWarningIsUpAt(float WorldSeconds) const;
+
+	/**
 	 * What the character carries, and what it is wearing.
 	 *
 	 * ACCESSORS RATHER THAN MAKING THE COMPONENTS PUBLIC, because the
@@ -567,8 +551,9 @@ public:
 	 * exists to close (ruled 2026-11-02). An equip that then does not happen takes the mark back, unless the character
 	 * was marked already, and raises the trigger once more so the record says so too.
 	 *
-	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or was already past it, puts the item on
-	 * and marks nothing.
+	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or one a marked character already past it
+	 * makes, puts the item on and marks nothing. A character past it with NO mark, as one its double killed is, is marked
+	 * by the next equip that raises its residue (`FCataclysmThresholdCrossing::Crosses`, issue #2693).
 	 *
 	 * AND THE CROSSING CAPTURES THE BUILD THE DOUBLE WEARS, AFTER THE EQUIP (the owner's decision of 2026-11-02, O4: the
 	 * double is the character as it was at the crossing), keeps it on the player state beside the mark, and raises the
@@ -1302,6 +1287,10 @@ private:
 	/** The notice `SkillPoolNoticeAt` answers, and the world's time it was posted at, or -1. Issue #837 slice 2. */
 	FString SkillPoolNotice;
 	float SkillPoolNoticePostedAt = -1.0f;
+
+	/** The warning `DoubleWarningAt` answers, and the world's time it was posted at, or -1. Issue #2693. */
+	FString DoubleWarning;
+	float DoubleWarningPostedAt = -1.0f;
 
 	/**
 	 * After a change of gear's fill: counts the pool skills that were not in `PoolBefore` and sit on no key, and when

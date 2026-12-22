@@ -189,15 +189,36 @@ public:
 	static constexpr float DecayGraceSeconds = 3.0f;
 
 	/**
-	 * `fervour_decay_grace_seconds`: seconds ADDED to `DecayGraceSeconds` before
-	 * an out-of-contact character's Fervour starts to decay. The Ravager tree
-	 * rework of 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later
-	 * per point." Flat, a point a second; read in `DecayStep` through the
-	 * pipeline, with nought as the fallback. No gameplay attribute, so
+	 * `fervour_decay_grace_seconds`: seconds later that this character's Fervour
+	 * starts to decay, WHICHEVER CLASS'S DECAY IT IS. The Ravager tree rework of
+	 * 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later per
+	 * point." Flat, a point a second. No gameplay attribute, so
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
+	 *
+	 * READ BY ALL FOUR DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
+	 * (`NoteOwnKill`, which sets how long that one is held), the War classes'
+	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`) and the
+	 * Singularity's after a move (`MoveDecayStep`), whose Afterglow is the same
+	 * sentence and the same row. Until the owner's Ravager tree edit of
+	 * 2026-12-21 only the first read it, though the sentence says "your Fervour".
 	 */
 	static const TCHAR* DecayGraceSecondsStat;
+
+	/** What `DecayGraceSecondsStat` is worth to this character now: nought or more, so no row starts a decay sooner. */
+	static float DecayStartsLaterBySeconds(const UCataclysmAbilitySystemComponent* Cataclysm);
+
+	/**
+	 * Whether Nowhere to Run holds an enemy near this character now, for its "Your Fervour does not decay while any enemy
+	 * is held this way": every hostile within `UCataclysmDebuffs::NowhereToRunMetresStat` is held. False, with no search
+	 * of the world, for every character without the option.
+	 *
+	 * ASKED BY THE DEATH CLASSES', THE WAR CLASSES' AND THE SINGULARITY'S DECAYS, since 2026-12-21. The Ravager's own
+	 * `DecayStep` searches for bodies anyway, so it widens that search instead. NO CLOCK IS TOUCHED HERE: once the enemy
+	 * is gone, each decay goes on from its own last kill or last blow, and only the Ravager's counts from lost contact.
+	 */
+	static bool NowhereToRunHoldsAnEnemyNear(const ACataclysmCharacterBase* Character);
 
 	/**
 	 * `health_restored_on_fervour_full`: the share of maximum health, in
@@ -728,7 +749,9 @@ public:
 	 *
 	 * NOT THE RAVAGER'S `DecayPerSecondStat`. That one decays once nothing is in reach, and a Soul Collector holding it
 	 * would be drained by `DecayStep` whenever it stood alone for three seconds as well as by this. Two rules, two
-	 * stats, and a multiclassed character holding both loses Fervour to each when each says so.
+	 * stats, and a multiclassed character holding both loses Fervour to each when each says so. WHAT STOPS, SLOWS OR
+	 * DELAYS "YOUR FERVOUR" REACHES BOTH, and the War classes' and the Singularity's decays too, since 2026-12-21: No
+	 * Ground Given holds a row for each of the four stats, and all four ask Nowhere to Run and Stoked.
 	 */
 	static const TCHAR* KillDecayPerSecondStat;
 
@@ -736,8 +759,42 @@ public:
 	 * Seconds after a kill before that decay starts: `fervour_kill_decay_grace_seconds`, ASKED AT THE KILL WITH THE
 	 * SLAIN CREATURE AS THE TARGET, so "killing an Elite or stronger creature holds off the decay for 8 seconds rather
 	 * than 4" is a row under `target_rarity_at_least`, and the Shadow's Momentum ("2 seconds later") a flat row beside.
+	 * Stoked's seconds (`DecayGraceSecondsStat`) are added to it at the kill.
 	 */
 	static const TCHAR* KillDecayGraceSecondsStat;
+
+	//~ The Singularity's generator, 2026-12-21: Fervour for each enemy this character moves, and the decay that starts a
+	//~ grace after the last move of an enemy or hit on a Boss.
+
+	/**
+	 * Fervour one move of an enemy pays: `fervour_per_enemy_moved`. The Singularity's starting node, "each enemy you move
+	 * (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy", and
+	 * Greater Mass, 0.5 more a point for an Elite or stronger one: ASKED WITH THE ENEMY AS THE TARGET.
+	 *
+	 * THE STARTING NODE'S OTHER HALF, "your hits on a Boss generate 1 each", is an action row on `hit_dealt` under
+	 * `target_is_boss`, as the Soul Collector's Reaper's Due is.
+	 */
+	static const TCHAR* PerEnemyMovedStat;
+
+	/**
+	 * Fervour a second the Singularity's decay takes: `fervour_move_decay_per_second`, 5. A FOURTH DECAY AND ITS OWN STAT,
+	 * for the reason `KillDecayPerSecondStat` gives: a rule of its own about what holds it off.
+	 */
+	static const TCHAR* MoveDecayPerSecondStat;
+
+	/**
+	 * Seconds without a move of an enemy or a hit on a Boss before that decay starts: `fervour_move_decay_grace_seconds`,
+	 * 4. `DecayGraceSecondsStat` is added to it: Afterglow states it with the Ravager's Stoked's own sentence, "Your
+	 * Fervour starts to decay 1 second later per point", so the two are one stat.
+	 */
+	static const TCHAR* MoveDecayGraceSecondsStat;
+
+	/**
+	 * Pay the Fervour one move of `Enemy` is worth, and answer what arrived. Called by
+	 * `UCataclysmAbilitySystemComponent::NoteEnemyMoved`, which holds it to once a second for each enemy. SCALED BY HOW
+	 * FAST THE CLASS RESOURCE GENERATES (`GainStated`), so Inflow reaches it. Nothing for a character without the row.
+	 */
+	static float GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
 
 	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
@@ -1042,10 +1099,26 @@ public:
 	 * Blood), asked as `DecayStep` asks it. Added by the Death skills merge, obligation 3, as the coordinating session
 	 * ruled on 2026-11-24.
 	 *
+	 * NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR (`NowhereToRunHoldsAnEnemyNear`), the owner's Ravager tree edit of
+	 * 2026-12-21.
+	 *
 	 * @return how much Fervour really left, which is zero for a character with no rate, an empty pool, a hold not yet
 	 *         run out, and a creature holding a player build
 	 */
 	static float KillDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
+
+	/**
+	 * Take away the Fervour a step this long costs once the grace after the last move of an enemy or hit on a Boss has run
+	 * out, and answer what left. The Singularity's "Fervour decays at 5 per second after 4 seconds without either"
+	 * (2026-12-21). ITS OWN FUNCTION BESIDE `KillDecayStep`, for the reason `KillDecayPerSecondStat` gives, and what that
+	 * one asks before it takes anything this asks too: a creature holding a player build, a running buff that holds
+	 * Fervour, the floor, and Nowhere to Run.
+	 *
+	 * A CHARACTER THAT HAS DONE NEITHER YET IS NOT HELD, as one that has never killed is not.
+	 *
+	 * @return how much Fervour really left
+	 */
+	static float MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
 
 	/**
 	 * How much Fervour a health change of this size is worth.

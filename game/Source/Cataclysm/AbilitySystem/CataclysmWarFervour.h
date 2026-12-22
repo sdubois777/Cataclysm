@@ -131,10 +131,17 @@ public:
 	 * NOT THE RAVAGER'S `UCataclysmFervour::DecayStep`, whose grace is about an enemy standing near, not about combat.
 	 * The two are separate stats, so a character holding both rows meets both rules.
 	 *
+	 * STOKED STARTS IT LATER (`UCataclysmFervour::DecayStartsLaterBySeconds`) and NOWHERE TO RUN STOPS IT while it holds an
+	 * enemy near (`UCataclysmFervour::NowhereToRunHoldsAnEnemyNear`), as each does to the Ravager's own: both sentences say
+	 * "your Fervour". The owner's Ravager tree edit of 2026-12-21.
+	 *
 	 * NOR WHILE A RUNNING BUFF HOLDS FERVOUR: `UCataclysmSkillTemplate::ARunningBuffHoldsFervour` (the Sword's Cold
 	 * Blood, "while it lasts your Fervour does not decay"), asked after the out-of-combat refusal, as the Ravager's
 	 * decay asks it after its cheap refusals. Added by the Death skills merge (obligation 10), as agreed with the
 	 * coordinating session on 2026-11-24.
+	 *
+	 * WHAT IT TAKES IS NOTED (`UCataclysmAbilitySystemComponent::NoteFervourDecayed`), as every other decay's is, since
+	 * 2026-12-21: Unquiet Souls and Grave Patience count "every 5 Fervour you lose to decay".
 	 *
 	 * @return the change to the pool, nought or below
 	 */

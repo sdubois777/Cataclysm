@@ -62,9 +62,10 @@ public:
 	 * REFUSED, in this order, for: no time; an enemy whose health is above the
 	 * instigator's ceiling, `UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling`;
 	 * a duration crowd-control resistance
-	 * takes to nothing; a target inside the immunity window stun and knockdown
-	 * share; one holding `State.FearImmune`; one running a skill immune to "Fear";
-	 * a boss. A fear that lands opens that same immunity window.
+	 * takes to nothing; one holding `State.FearImmune`; one immune to "Fear"; a
+	 * target inside the immunity window stun and knockdown share; a boss. The
+	 * three between the ceiling and the window are immunities, and the target is
+	 * told of them. A fear that lands opens that same immunity window.
 	 *
 	 * @return whether the target is now feared
 	 */

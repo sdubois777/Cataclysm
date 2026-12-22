@@ -84,7 +84,7 @@ def function_body(text: str, signature: str) -> str:
 def test_the_heads_up_display_draws_it() -> None:
     hud = read(HUD_CPP)
 
-    assert "DrawRarityNames();" in hud, (
+    assert "DrawRarityNames(Overheads);" in hud, (
         "CataclysmHUD.cpp never calls DrawRarityNames, so an enemy's rarity is "
         "never drawn however it is decided. Issue #740.")
 

@@ -762,14 +762,13 @@ const TCHAR* UCataclysmAbilitySystemComponent::HealthReservedStat = TEXT("health
 const TCHAR* UCataclysmAbilitySystemComponent::HealthReservedPercentStat =
 	TEXT("health_reserved_percent");
 
-float UCataclysmAbilitySystemComponent::HealthReserved() const
+float UCataclysmAbilitySystemComponent::HealthReservedByRows() const
 {
 	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	if (!HasAttributeSetForAttribute(Maximum))
 	{
 		return 0.0f;
 	}
-	const float Whole = GetNumericAttribute(Maximum);
 
 	// ASKED WITH NO TAGS AND A FIGURE OF NOUGHT, so each is exactly what its rows
 	// add: the points summed, the share summed, each with the character's state,
@@ -778,14 +777,24 @@ float UCataclysmAbilitySystemComponent::HealthReserved() const
 		StatAppliedTo(FName(HealthReservedStat), FGameplayTagContainer(), 0.0f);
 	const float Share =
 		StatAppliedTo(FName(HealthReservedPercentStat), FGameplayTagContainer(), 0.0f);
+	return Points + GetNumericAttribute(Maximum) * Share / 100.0f;
+}
+
+float UCataclysmAbilitySystemComponent::HealthReserved() const
+{
+	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (!HasAttributeSetForAttribute(Maximum))
+	{
+		return 0.0f;
+	}
 
 	// AT LEAST ONE POINT STAYS UNRESERVED, so "99% reserved" on a small maximum,
 	// or four minions at 500 each, never leaves a character that cannot hold any
 	// health at all. A judgement under the owner's delegation, 2026-09-30.
 	// AND WHAT AURAS HOLD UNDER WATER TO BLOOD, ruled 2026-11-27: with no mana pool an aura reserves health, as every
 	// cost converts (`UCataclysmGameplayAbility::CostPool`). The same PERCENTAGE of maximum health since 2026-12-21.
-	return FMath::Clamp(Points + Whole * Share / 100.0f + HealthReservedByAuras(), 0.0f,
-						FMath::Max(0.0f, Whole - 1.0f));
+	return FMath::Clamp(HealthReservedByRows() + HealthReservedByAuras(), 0.0f,
+						FMath::Max(0.0f, GetNumericAttribute(Maximum) - 1.0f));
 }
 
 void UCataclysmAbilitySystemComponent::HoldAuraReservation(const UObject* Holder, FGameplayAbilitySpecHandle Handle,
@@ -945,7 +954,11 @@ int32 UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit()
 			continue;
 		}
 		// HEALTH KEEPS ONE POINT UNRESERVED, as `HealthReserved` holds it; mana may be reserved whole.
-		const float Room = GetNumericAttribute(Maximum) - (bFromHealth ? 1.0f : 0.0f);
+		// AND WHAT WORN ROWS RESERVE OF HEALTH IS NOT ROOM FOR AN AURA, ruled 2026-12-21 by the coordinating session:
+		// "80%-99% of your health is reserved" refused an aura switched on after it, and an aura already on stayed on
+		// beside it and left one point of health. Now both orders end with the aura off.
+		const float ByRows = bFromHealth ? HealthReservedByRows() : 0.0f;
+		const float Room = GetNumericAttribute(Maximum) - ByRows - (bFromHealth ? 1.0f : 0.0f);
 		while (SumOfAuraReservations(bFromHealth) > Room + KINDA_SMALL_NUMBER)
 		{
 			const int32 Newest = AuraReservations.FindLastByPredicate([bFromHealth](const FAuraReservation& Held)
@@ -962,9 +975,9 @@ int32 UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit()
 			// SAID, at `Log`, because nothing else on screen says why an aura went out. Ruled 2026-11-27.
 			UE_LOG(LogCataclysm, Log,
 				   TEXT("AURA LET GO: %s's %s no longer fits: its auras reserve %.1f %s with this one, of a maximum of "
-						"%.1f."),
+						"%.1f of which worn rows reserve %.1f."),
 				   *GetNameSafe(GetOwner()), *GetNameSafe(Held.Holder.Get()), SumOfAuraReservations(bFromHealth) + Held.Amount,
-				   bFromHealth ? TEXT("health") : TEXT("mana"), GetNumericAttribute(Maximum));
+				   bFromHealth ? TEXT("health") : TEXT("mana"), GetNumericAttribute(Maximum), ByRows);
 			CancelAbilityHandle(Held.Handle);
 			++Cancelled;
 		}
@@ -1521,6 +1534,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceSpell = SecondsSinceSpellCast();
 	State.SecondsSinceMeleeHitTaken = SecondsSinceMeleeHitTaken();
 	State.SecondsSinceCrowdControl = SecondsSinceCrowdControlApplied();
+	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -3539,6 +3553,8 @@ void UCataclysmAbilitySystemComponent::NoteLethalHitReprieved()
 	{
 		DeathSentenceDueAtSeconds = Now + Seconds;
 		DeathSentenceLiftingRarity = Rarity;
+		// WHOSE BLOW IT WAS, known here because this runs inside the write that took the health. Issue #2693.
+		bDeathSentenceIsTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	}
 
 	// AND THE EVENT THE CRITICAL STRIKE ROWS ARE GRANTED ON, LAST, so a row acting on it reads the window above.
@@ -3603,6 +3619,9 @@ bool UCataclysmAbilitySystemComponent::CarryOutDueDeathSentence()
 	// `UCataclysmVitalAttributeSet::PostAttributeBaseChange`, whose `NotifyIfHealthReachedZero` calls the avatar's
 	// `HandleDeath` once. NOT CALLED AGAIN HERE, because a player's `HandleDeath` notes the save trigger before its
 	// once-only guard, and a second call would write the death's save twice.
+	// AND THE DEATH IS WHOEVER'S BLOW WAS REPRIEVED, not the double's for having struck shortly before it. Issue #2693.
+	const FCataclysmHealthTakenBy TakenBy(this, bDeathSentenceIsTheDoubles ? ECataclysmHealthTaker::TheDouble
+																		  : ECataclysmHealthTaker::SomebodyElse);
 	SetNumericAttributeBase(Health, 0.0f);
 	return true;
 }
@@ -4233,6 +4252,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	}
 	ClearHealthDebtDue();
 
+	// AND WHEN THE CORRUPTED DOUBLE LAST TOOK HEALTH, which is asked only of a death. Issue #2693.
+	TheDoubleLastTookHealthAtSeconds = -1.0;
+
 	// AND THE DELAYED DAMAGE STILL TO BE DRAINED. Ruled 2026-10-12, for "25%-50% of damage taken is dealt over 4-8
 	// seconds": a death clears the store. HERE, WHERE THE HEALTH DEBT IS CLEARED, which is the revival and not the
 	// moment of death. Between the two nothing is drained: `UCataclysmDelayedDamage::DrainStep` skips a corpse.
@@ -4305,6 +4327,13 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastSpellAtSeconds = -1.0f;
 	LastMeleeHitTakenAtSeconds = -1.0f;
 	LastCrowdControlAtSeconds = -1.0f;
+	// AND WHAT THE SINGULARITY'S MOVES LEFT (2026-12-21): the two clocks, the second each enemy moved was waiting out, the
+	// second of each limited row, and any move still waiting for its event.
+	LastEnemyMovedAtSeconds = -1.0f;
+	LastMoveDecayRestartAtSeconds = -1.0f;
+	EnemyMovePaysAgainAtSeconds.Reset();
+	EnemyMovedRowActedAtSeconds.Reset();
+	QueuedEnemiesMoved.Reset();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7214,6 +7243,73 @@ float UCataclysmAbilitySystemComponent::SecondsSinceCrowdControlApplied() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastCrowdControlAtSeconds);
 }
 
+void UCataclysmAbilitySystemComponent::NoteEnemyMoved(AActor* Enemy)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Enemy)
+	{
+		return;
+	}
+
+	// BOTH CLOCKS FIRST, AND FOR EVERY MOVE: four seconds "after you move an enemy" are counted from the last move, not
+	// from the last one that paid.
+	const float Now = World->GetTimeSeconds();
+	LastEnemyMovedAtSeconds = Now;
+	NoteMoveDecayRestarted();
+
+	// THE REST AT MOST ONCE A SECOND FOR EACH ENEMY.
+	const TWeakObjectPtr<const AActor> Moved(Enemy);
+	if (const float* PaysAgainAt = EnemyMovePaysAgainAtSeconds.Find(Moved); PaysAgainAt && Now < *PaysAgainAt)
+	{
+		return;
+	}
+	// THE ENEMIES WHOSE SECOND IS OVER ARE LET GO, so the record holds one second of moves and not a floor of them.
+	for (auto Each = EnemyMovePaysAgainAtSeconds.CreateIterator(); Each; ++Each)
+	{
+		if (Now >= Each.Value())
+		{
+			Each.RemoveCurrent();
+		}
+	}
+	EnemyMovePaysAgainAtSeconds.Add(Moved, Now + EnemyMovePaysEverySeconds);
+
+	UCataclysmFervour::GainOnEnemyMoved(this, Enemy);
+
+	// AND THE EVENT, at once unless this character is acting on another: then after that one. See `PoolActionDepth`.
+	QueuedEnemiesMoved.Add(Enemy);
+	DrainQueuedEnemiesMoved();
+}
+
+float UCataclysmAbilitySystemComponent::SecondsSinceEnemyMoved() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || LastEnemyMovedAtSeconds < 0.0f)
+	{
+		return -1.0f;
+	}
+
+	return FMath::Max(0.0f, World->GetTimeSeconds() - LastEnemyMovedAtSeconds);
+}
+
+void UCataclysmAbilitySystemComponent::NoteMoveDecayRestarted()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		LastMoveDecayRestartAtSeconds = World->GetTimeSeconds();
+	}
+}
+
+float UCataclysmAbilitySystemComponent::SecondsSinceMoveDecayRestarted() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || LastMoveDecayRestartAtSeconds < 0.0f)
+	{
+		return -1.0f;
+	}
+
+	return FMath::Max(0.0f, World->GetTimeSeconds() - LastMoveDecayRestartAtSeconds);
+}
+
 namespace
 {
 	// THE FOUR POOL NAMES, spelled as `POOL_ACTIONS` in
@@ -8202,6 +8298,12 @@ namespace
 {
 	/** The event a health crossing raises. Issue #1833 group D part 2. */
 	const FName HealthFallsBelowEvent(TEXT("health_falls_below"));
+
+	/** The event a move of an enemy raises: `UCataclysmAbilitySystemComponent::NoteEnemyMoved`. */
+	const FName EnemyMovedEvent(TEXT("enemy_moved"));
+
+	/** The length of time an `enemy_moved` row's Event Value counts enemies in: "at most 5 enemies A SECOND". */
+	constexpr float EnemyMovedRowCountsSeconds = 1.0f;
 }
 
 float UCataclysmAbilitySystemComponent::HealthPercentNow() const
@@ -8227,12 +8329,42 @@ bool UCataclysmAbilitySystemComponent::EventThresholdCrossed(
 	{
 		return EventAmount <= (Action.EventValue > 0.0f ? Action.EventValue : NearbyDeathDefaultMetres);
 	}
+	// "FOR AT MOST 5 ENEMIES A SECOND": a row on `enemy_moved` with an Event Value acts for that many enemies in any one
+	// second, and with none for every enemy. The Singularity's Slingshot (2026-12-21).
+	if (Action.Event == EnemyMovedEvent && Action.EventValue > 0.0f)
+	{
+		const UWorld* World = GetWorld();
+		const TArray<float>* ActedAt = EnemyMovedRowActedAtSeconds.Find(Action.ResetKey);
+		if (!World || !ActedAt)
+		{
+			return true;
+		}
+		int32 InTheLastSecond = 0;
+		for (const float At : *ActedAt)
+		{
+			InTheLastSecond += World->GetTimeSeconds() - At < EnemyMovedRowCountsSeconds ? 1 : 0;
+		}
+		return InTheLastSecond < FMath::RoundToInt32(Action.EventValue);
+	}
 	if (Action.Event != HealthFallsBelowEvent)
 	{
 		return true;
 	}
 	return Action.EventValue > 0.0f && EventAmount >= Action.EventValue
 		&& HealthPercentNow() >= 0.0f && HealthPercentNow() < Action.EventValue;
+}
+
+void UCataclysmAbilitySystemComponent::NoteEnemyMovedRowActed(const FCataclysmPoolAction& Action)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Action.Event != EnemyMovedEvent || Action.EventValue <= 0.0f)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	TArray<float>& ActedAt = EnemyMovedRowActedAtSeconds.FindOrAdd(Action.ResetKey);
+	ActedAt.RemoveAll([Now](float At) { return Now - At >= EnemyMovedRowCountsSeconds; });
+	ActedAt.Add(Now);
 }
 
 void UCataclysmAbilitySystemComponent::NoteHealthForCrossing()
@@ -10524,6 +10656,8 @@ bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Sec
 	Parcel.TakenAtSeconds = World->GetTimeSeconds();
 	Parcel.Seconds = Seconds;
 	Parcel.DungeonId = DungeonBeingWalked();
+	// AND WHETHER THE BLOW BEING TAKEN NOW IS THE CORRUPTED DOUBLE'S, since the parcel names nobody. Issue #2693.
+	Parcel.bTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	DelayedDamageParcels.Add(Parcel);
 	return true;
 }
@@ -10561,8 +10695,12 @@ float UCataclysmAbilitySystemComponent::DelayedDamageOwedBy(float Amount, float 
 	return SecondsSinceTaken <= 0.0f ? 0.0f : Amount * SecondsSinceTaken / Seconds;
 }
 
-float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
+float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDoubles)
 {
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = false;
+	}
 	const UWorld* World = GetWorld();
 	if (!World || DelayedDamageParcels.IsEmpty())
 	{
@@ -10594,6 +10732,10 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
 		{
 			Due += OwedByNow - Parcel.Paid;
 			Parcel.Paid = OwedByNow;
+			if (bOutTheDoubles && Parcel.bTheDoubles)
+			{
+				*bOutTheDoubles = true;
+			}
 		}
 		if (Parcel.Paid >= Parcel.Amount)
 		{
@@ -10771,6 +10913,30 @@ void UCataclysmAbilitySystemComponent::DrainQueuedAfflictedDeaths()
 	}
 }
 
+void UCataclysmAbilitySystemComponent::DrainQueuedEnemiesMoved()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT: the event raised below ends by calling this again, which returns at once,
+	// and the loop takes up what that event's rows moved.
+	if (PoolActionDepth > 0 || bDrainingQueuedEnemiesMoved)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(bDrainingQueuedEnemiesMoved, true);
+	while (!QueuedEnemiesMoved.IsEmpty())
+	{
+		if (!GetAvatarActor())
+		{
+			// THE WEARER IS GONE: what waited is dropped, as a queued death is.
+			QueuedEnemiesMoved.Reset();
+			return;
+		}
+		// AN ENEMY GONE SINCE WAS MOVED ALL THE SAME, so its event is raised naming nobody.
+		const TWeakObjectPtr<const AActor> Next = QueuedEnemiesMoved[0];
+		QueuedEnemiesMoved.RemoveAt(0);
+		ActOnEvent(FName(TEXT("enemy_moved")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true, Next.Get());
+	}
+}
+
 /**
  * Whether a status a row names is an ailment of the ailment table: the stun, a random debuff and all five damage over
  * time draw from it, and a name of the table is one. Stagger and silence are not. For the two drawbacks that change the
@@ -10851,10 +11017,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		DrainWaitingGadgetVolleys();
 	};
 	// DECLARED BEFORE THE GUARD SO IT RUNS AFTER IT: the queued deaths are
-	// acted on once this call is at depth nought again, and then the traps a row chose to set off (traps layer 5).
+	// acted on once this call is at depth nought again, then the enemies a row's action moved, and then the traps a row
+	// chose to set off (traps layer 5).
 	ON_SCOPE_EXIT
 	{
 		DrainQueuedAfflictedDeaths();
+		DrainQueuedEnemiesMoved();
 		DrainQueuedSkillTrapSetOffs();
 	};
 	TGuardValue<int32> Depth(PoolActionDepth, 1);
@@ -10940,7 +11108,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.ResetKey);
-				ReduceCooldowns(Action, EventTags);
+				// ONE THAT SHORTENED A COOLDOWN COUNTS TOWARDS "AT MOST 5 ENEMIES A SECOND", and one that found none running
+				// does not: it took nothing off.
+				if (ReduceCooldowns(Action, EventTags) > 0)
+				{
+					NoteEnemyMovedRowActed(Action);
+				}
 				NoteTriggerFired(Action);
 			}
 			continue;
@@ -11776,20 +11949,22 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// A REPEAT OF THE SKILL JUST USED. Mechanism B2, ruled 2026-10-05. Only when the event names a skill, once
-		// per row per event, rolled against the row's value. ONE REPEAT FOR ONE USE: every row that passes is
-		// counted here, and what is kept is the highest share among them.
+		// per row per event, rolled against the row's value, or against that value for each enemy near the wearer when
+		// the row counts them (In Among Them, the owner's Ravager tree edit, 2026-12-21). ONE REPEAT FOR ONE USE: every
+		// row that passes is counted here, and what is kept is the highest share among them.
 		if (Action.bRepeatSkill)
 		{
 			if (bLanded && !SkillInHandName.IsNone() && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
+				const float Chance = ScaledByItsRow(Action, Action.Percent);
 				const float Pinned = CVarRepeatSkillRoll.GetValueOnAnyThread();
 				const float Roll =
 					CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, because `FRandRange` can return 100
 				// itself. Three authored rows state no chance and are written as 100. As a status row's is.
-				if (Action.Percent >= 100.0f || Roll < Action.Percent)
+				if (Chance >= 100.0f || Roll < Chance)
 				{
 					const float Share = Action.RepeatSharePercent / 100.0f;
 					if (PendingRepeatName.IsNone() || Share > PendingRepeatDamageShare)
@@ -13567,7 +13742,9 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmAbilitySystemComponent::He
 		{
 			for (const TPair<FName, FCataclysmStatModifier>& Laid : Buff.Lines)
 			{
-				ByStat.FindOrAdd(Laid.Key).Add(Laid.Value);
+				FCataclysmStatModifier& Line = ByStat.FindOrAdd(Laid.Key).Add_GetRef(Laid.Value);
+				// THE NAME ITS EFFECT ROWS CARRY, so the character sheet names the buff for both. 2026-12-21.
+				Line.GivenBy = FName(*RandomBuffEnchantmentName(Buff.Name));
 			}
 		}
 	}
@@ -14011,6 +14188,30 @@ float UCataclysmAbilitySystemComponent::ClassResourceGainScaled(
 	return Change * FMath::Max(0.0f, Percent) / 100.0f;
 }
 
+float UCataclysmAbilitySystemComponent::ScaledByItsRow(const FCataclysmPoolAction& Action, float Amount) const
+{
+	if (Action.Scale == ECataclysmStatScale::Fixed)
+	{
+		return Amount;
+	}
+	FCataclysmStatModifier PerStep;
+	PerStep.Value = Amount;
+	PerStep.Scale = Action.Scale;
+	PerStep.ScaleStep = Action.ScaleStep;
+	PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
+	FCataclysmStatConditions State = CurrentConditions();
+	if (Action.Scale == ECataclysmStatScale::PerSkillReady)
+	{
+		State.SkillsReady = CountSkillsReady();
+	}
+	else if (Action.Scale == ECataclysmStatScale::PerEnemyInReach)
+	{
+		PerStep.ReachMetres = Action.EventValue;
+		State = WithEnemiesInReach({PerStep}, State);
+	}
+	return UCataclysmStatPipeline::ScaledValue(PerStep, State);
+}
+
 void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	const FCataclysmPoolAction& Action, const FGameplayTagContainer* EventTags,
 	float EventAmount)
@@ -14117,23 +14318,8 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		Amount = Action.Percent;
 	}
 
-	// "FOR EACH X": the amount times the scale's count, by the pipeline's own `ScaledValue`, so a scaled pool action
-	// means what a scaled stat means, step and cap included. The new-code drawbacks' slice 3 (2026-12-18). THE READY
-	// SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`.
-	if (Action.Scale != ECataclysmStatScale::Fixed)
-	{
-		FCataclysmStatConditions State = CurrentConditions();
-		if (Action.Scale == ECataclysmStatScale::PerSkillReady)
-		{
-			State.SkillsReady = CountSkillsReady();
-		}
-		FCataclysmStatModifier PerStep;
-		PerStep.Value = Amount;
-		PerStep.Scale = Action.Scale;
-		PerStep.ScaleStep = Action.ScaleStep;
-		PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
-		Amount = UCataclysmStatPipeline::ScaledValue(PerStep, State);
-	}
+	// "FOR EACH X": the amount times the scale's count. The new-code drawbacks' slice 3 (2026-12-18).
+	Amount = ScaledByItsRow(Action, Amount);
 
 	// A ROW THAT GRANTS CLASS RESOURCE IS GENERATION TOO. Ruled 2026-10-07: the
 	// eighth place the pool is filled, beside the seven in `UCataclysmFervour`.
@@ -15244,9 +15430,10 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 		return;
 	}
 	// IN THE ORDER THE DEATH'S OWN EVENT ACTS WHEN THE LIST IS FREE: the death casts inside its row loop, then its two
-	// `ON_SCOPE_EXIT`s, the queued deaths and the set-off traps, and last the gadgets' shots.
+	// `ON_SCOPE_EXIT`s, the queued deaths, the moved enemies and the set-off traps, and last the gadgets' shots.
 	DrainWaitingGadgetDeathCasts();
 	DrainQueuedAfflictedDeaths();
+	DrainQueuedEnemiesMoved();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
 	// AND THE VOLLEYS THE ACTIVATION CALLED FOR, Phalanx Stance's. 2026-12-21.

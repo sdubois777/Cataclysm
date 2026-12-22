@@ -1835,17 +1835,21 @@ bool FCataclysmAvailableDamageTypesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE DESIGN DOCUMENT'S OWN TABLE, spot-checked at both ends of it. The
-	// Damage Types and Skill Availability table in docs/Cataclysm_GDD_v2.md
-	// gives a Shield three types and excludes Wand and Staff from War, which it
-	// says has no caster build.
+	// NOTHING OUTSIDE THE DESIGN DOCUMENT'S OWN TABLE, spot-checked at both ends
+	// of it. The Damage Types and Skill Availability table in
+	// docs/Cataclysm_GDD_v2.md gives a Shield three types and excludes Wand and
+	// Staff from War, which it says has no caster build. WHICH OF THE THREE a
+	// Shield can carry is whether a skill is written for it, since 2026-12-21:
+	// `Cataclysm.WrittenDamageTypes.` asks that.
 	const TArray<FName> Shield =
 		FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, TEXT("Shield"));
-	TestEqual(TEXT("a Shield carries three damage types"), Shield.Num(), 3);
 	TestTrue(TEXT("a Shield can carry War"), Shield.Contains(TEXT("War")));
-	TestTrue(TEXT("a Shield can carry Celestial"),
-		Shield.Contains(TEXT("Celestial")));
-	TestTrue(TEXT("a Shield can carry Chaos"), Shield.Contains(TEXT("Chaos")));
+	for (const FName& Each : Shield)
+	{
+		TestTrue(*FString::Printf(TEXT("%s is one of the three the design gives a Shield"),
+				*Each.ToString()),
+			Each == TEXT("War") || Each == TEXT("Celestial") || Each == TEXT("Chaos"));
+	}
 
 	const TArray<FName> Wand =
 		FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, TEXT("Wand"));
@@ -1853,15 +1857,18 @@ bool FCataclysmAvailableDamageTypesTest::RunTest(const FString& Parameters)
 
 	// THE AURAS DO NOT COUNT. Their weapon type is "All" because they apply
 	// whatever is held, and counting them would give every weapon all eight and
-	// erase the table. A Shield would read 8 rather than 3 if that went wrong.
+	// erase the table. A Shield would read 8 if that went wrong.
 	TestTrue(TEXT("no weapon reads as carrying every damage type"),
 		Shield.Num() < 8 && Wand.Num() < 8);
 
 	// AND THE ORDER IS THE CANONICAL ONE, so one seed rolls one weapon whatever
-	// order the rows happen to sit in.
+	// order the rows happen to sit in. A Greatsword, which has several.
+	const TArray<FName> Greatsword =
+		FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, TEXT("Greatsword"));
+	TestTrue(TEXT("set-up: a Greatsword can carry several"), Greatsword.Num() > 1);
 	const TArray<FName>& Canonical = UCataclysmItemModifiers::DamageTypeNames();
 	int32 Previous = -1;
-	for (const FName& Each : Shield)
+	for (const FName& Each : Greatsword)
 	{
 		const int32 Where = Canonical.IndexOfByKey(Each);
 		TestTrue(TEXT("the available types are in canonical order"),
@@ -1938,7 +1945,7 @@ bool FCataclysmRolledDamageTypesTest::RunTest(const FString& Parameters)
 			{
 				AddError(FString::Printf(
 					TEXT("a %s at tier %d carries %d damage types; it may carry 1 to "
-						 "%d (base limit %d, %d designed for a %s, no tier cap)"),
+						 "%d (base limit %d, %d with a skill for a %s, no tier cap)"),
 					*Row->BaseName, Tier, Item.DamageTypes.Num(), Most,
 					Row->MaxDamageTypes, Allowed.Num(), *Row->WeaponType));
 				return false;
@@ -1950,7 +1957,7 @@ bool FCataclysmRolledDamageTypesTest::RunTest(const FString& Parameters)
 				if (!Allowed.Contains(Each))
 				{
 					AddError(FString::Printf(
-						TEXT("a %s carries %s and no %s skill is designed for that "
+						TEXT("a %s carries %s and no %s skill is written for that "
 							 "damage type"), *Row->BaseName, *Each.ToString(),
 						*Row->WeaponType));
 					return false;
@@ -2013,7 +2020,7 @@ bool FCataclysmDamageTypeCapTest::RunTest(const FString& Parameters)
 	TwoHanded.WeaponType = TEXT("Greatsword");
 
 	// NO TIER CAPS IT, by the project owner's ruling of 2026-10-25: the base's
-	// own limit binds when enough types are designed. Until then a one-hander
+	// own limit binds when enough types are there. Until then a one-hander
 	// at tier 2 was held to 2 and a two-hander at tier 5 to 5. Mirrors
 	// max_damage_types() in sim/cataclysm_sim/affixes.py.
 	TestEqual(TEXT("a one-hander is held to its own 4, at any tier"),
@@ -2021,11 +2028,11 @@ bool FCataclysmDamageTypeCapTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a two-hander is held to its own 8, at any tier"),
 		FDrop::MaxDamageTypesFor(TwoHanded, 8), 8);
 
-	// AND HOW MANY TYPES EXIST FOR THE WEAPON IS THE SECOND LIMIT. A Greatsword
-	// has six designed, so a base limit of eight still cannot exceed six.
+	// AND HOW MANY TYPES THERE ARE FOR THE WEAPON IS THE SECOND LIMIT. The design
+	// gives a Greatsword six, so a base limit of eight cannot be reached.
 	const TArray<FName> ForAGreatsword =
 		FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, TEXT("Greatsword"));
-	TestEqual(TEXT("a Greatsword is held to what is designed for it"),
+	TestEqual(TEXT("a Greatsword is held to what it can carry"),
 		FDrop::MaxDamageTypesFor(TwoHanded, ForAGreatsword.Num()),
 		ForAGreatsword.Num());
 	TestTrue(TEXT("and that is fewer than its base limit of eight"),

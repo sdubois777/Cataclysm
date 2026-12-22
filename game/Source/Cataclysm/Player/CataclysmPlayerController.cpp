@@ -2538,12 +2538,7 @@ void ACataclysmPlayerController::PressOnTheWorld()
 	AActor* Enemy = EnemyAPressMeans();
 	PressOnAnEnemy(Enemy);
 
-	const UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
-	bPressAttacksTowardTheCursor = !Enemy && AbilitySystem
-		&& (bStandStill || !LeftButtonAlsoMoves())
-		&& !ANameIsUnderCursor()
-		&& !AbilitySystem->SlotIsASkillTrap(ECataclysmAbilitySlot::BasicAttack)
-		&& !AbilitySystem->SlotIsASkillGadget(ECataclysmAbilitySlot::BasicAttack);
+	bPressAttacksTowardTheCursor = !Enemy && APressOnOpenGroundAttacks() && !ANameIsUnderCursor();
 	if (!bPressAttacksTowardTheCursor)
 	{
 		return;
@@ -2590,6 +2585,14 @@ AActor* ACataclysmPlayerController::EnemyAPressMeans() const
 		}
 	}
 	return Nearest;
+}
+
+bool ACataclysmPlayerController::APressOnOpenGroundAttacks() const
+{
+	const UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
+	return AbilitySystem && (bStandStill || !LeftButtonAlsoMoves())
+		&& !AbilitySystem->SlotIsASkillTrap(ECataclysmAbilitySlot::BasicAttack)
+		&& !AbilitySystem->SlotIsASkillGadget(ECataclysmAbilitySlot::BasicAttack);
 }
 
 bool ACataclysmPlayerController::ANameIsUnderCursor() const
@@ -2778,7 +2781,10 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		// AND THE PLAYER GOES ON FOLLOWING IT UNTIL THE SWING. The owner, 2026-12-09: "one click on an enemy keeps
 		// following that enemy until it is in reach and the swing happens". Until then a released click walked to
 		// where the creature stood while the button was down, and stood there when it moved.
-		bFollowTheClickedEnemy = PendingAttack.IsValid();
+		//
+		// NOT AFTER A PRESS LET GO OF WITH THE STAND-STILL KEY HELD. It attacked from where the player stands, and a walk
+		// would otherwise begin by itself when that key is let go of. Issue #2949.
+		bFollowTheClickedEnemy = PendingAttack.IsValid() && !bStandStill;
 		return;
 	}
 
@@ -3259,22 +3265,26 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		return;
 	}
 
+	// NOTHING WAS CLICKED, OR IT IS GONE, OR IT HAS DIED. All three mean there is nothing left to walk to. A weak pointer
+	// answers the second for free. A creature that has died is finished with even though its corpse is an actor for as long
+	// as its death clip runs: without this the character would stand over the body swinging at it.
 	AActor* Target = PendingAttack.Get();
-	if (!Target)
+	if (!Target || UCataclysmSkillEffects::IsDead(Target))
 	{
-		// EITHER NOTHING WAS CLICKED OR IT IS GONE. Both mean there is nothing
-		// left to walk to, and a weak pointer answers the second for free.
-		PendingAttack = nullptr;
-		return;
-	}
-
-	// A CREATURE THAT HAS DIED IS FINISHED WITH, even though its corpse is an
-	// actor for as long as its death clip runs. Without this the character would
-	// stand over the body swinging at it.
-	if (UCataclysmSkillEffects::IsDead(Target))
-	{
+		const bool bThereWasOne = Target != nullptr || PendingAttack.IsStale();
 		PendingAttack = nullptr;
 		bFollowTheClickedEnemy = false;
+
+		// AN ATTACK STILL HELD ON IT GOES ON TOWARD THE CURSOR, WHERE A PRESS ON OPEN GROUND ATTACKS, and is one of those from
+		// here on: an attack held on open ground goes on too. Where such a press is a walk it ends, so that the character
+		// does not set off by itself. Ruled by the coordinating session on 2026-12-21. Issue #2949. `bThereWasOne` keeps out
+		// a press that placed the basic attack's trap or gadget, and one whose attack has already ended this way.
+		if (bThereWasOne && bPressBeganOnAnEnemy && APressOnOpenGroundAttacks())
+		{
+			bPressBeganOnAnEnemy = false;
+			bPressAttacksTowardTheCursor = true;
+			TrySwing(nullptr);
+		}
 		return;
 	}
 
@@ -3311,6 +3321,14 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		return;
 	}
 
+	// AND A PLAYER WHO STEERS OR STANDS STILL ATTACKS FROM WHERE THEY ARE, toward the cursor, as the same press on open
+	// ground does. Ruled by the coordinating session on 2026-12-21; until then the press did nothing. Issue #2949.
+	if (bPressBeganOnAnEnemy && (bSteeredByAKeyThisFrame || bStandStill))
+	{
+		TrySwing(nullptr);
+		return;
+	}
+
 	// TOO FAR. Walk toward it while the button is down, AND AFTER A RELEASED CLICK UNTIL THE SWING, re-aimed every
 	// frame at where it now stands (the owner, 2026-12-09). A move order the player gives afterwards is a new press,
 	// which ends the follow and the attack at the press (`PressOnAnEnemy`), so this never overrides one.
@@ -3327,6 +3345,11 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		++AttackWalksOrdered;
 		LastAttackWalkDestination = Target->GetActorLocation();
 	}
+}
+
+void ACataclysmPlayerController::SteerByAKeyForTest()
+{
+	Input_Move(FInputActionValue(FVector2D(1.0f, 0.0f)));
 }
 
 void ACataclysmPlayerController::UseControlSchemeForTest(UInputMappingContext* Scheme)

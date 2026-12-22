@@ -155,6 +155,12 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw every slot of the body `SetBodyMesh` laid in this material, for a mesh whose own cannot be used: the Brute's
+	 * rock, whose pack material does not compile for a packaged game (issue #2975). Null, or no mesh, changes nothing.
+	 */
+	void SetBodyMaterial(class UMaterialInterface* Material);
+
+	/**
 	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
 	 * `UCataclysmWeaponMeshes::ThrownFor`.
 	 *
@@ -374,7 +380,8 @@ public:
 	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
 	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
 	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
-	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". And
+	 * those of a skill whose own row states `MoreDamagePer` with `ScalingSource=Pierced`: Lance of Nothing, 2026-12-21.
 	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
 	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
 	 */

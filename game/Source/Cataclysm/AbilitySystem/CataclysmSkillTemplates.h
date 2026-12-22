@@ -1477,6 +1477,16 @@ private:
 	/** Soul Lash's move: the user toward the farthest of `Landed`, `PulledShortOfCm` short. See `StrikePullsYouToFarthestStat`. */
 	void PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed);
 
+	/**
+	 * The drag of a row stating `PullsToFarthest=1` (the Void Whip's Crack Together, 2026-12-21): every living enemy of
+	 * `Landed` but the farthest from the swing is pulled to where that one stood, by `StoodAt`, which holds each
+	 * enemy's place BEFORE the blow, so a farthest enemy the blow killed still says where the others go. The nearest to
+	 * that place goes first, so none is stopped by the body of one that has yet to go the same way. A pull like any
+	 * other (`UCataclysmSkillEffects::ApplyPullFrom`): a boss is drawn, and one immune to being moved is not.
+	 * @return how many moved
+	 */
+	int32 DragToTheFarthestOf(const TArray<AActor*>& Landed, const TMap<AActor*, FVector>& StoodAt);
+
 	/** Pyroclasm's move: the user `Cm` toward the nearest enemy within `CarriedTowardReachCm`. See `StrikeTurnsCarryYouMetresStat`. */
 	void CarryTheUserTowardTheNearest(float Cm);
 
@@ -2799,7 +2809,8 @@ private:
 	 * within the row's radius of the marked point to it, by the row's `ForcedMovementDistance` or the whole way when it
 	 * states none, and answer how many moved. IT STRIKES NOBODY: no damage, no hit event and no rider, so it is not
 	 * counted by a row about hits. Every pull rule applies (`UCataclysmSkillEffects::ApplyPullFrom`): the halving inside
-	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is.
+	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is, all but the Void Nexus,
+	 * which nothing moves.
 	 */
 	int32 PullToTheMarkedPoint();
 
@@ -3914,8 +3925,8 @@ public:
 	 * buff's tags. While a buff whose rows give it runs, and no more than these seconds after the character's last
 	 * Movement skill ended (`UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillEnded`), every hit it lands
 	 * counts as from behind wherever it stands: for the buff's own refund, for a skill's more damage from behind and for
-	 * every condition that asks it. Asked by `UCataclysmSkillEffects::IsBehind`. A hit landed DURING the move is judged by
-	 * where the character stands, since the sentence says "after". No gameplay attribute.
+	 * every condition that asks it. Asked by `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`. A hit landed DURING the
+	 * move is judged by where the character stands, since the sentence says "after". No gameplay attribute.
 	 */
 	static const TCHAR* BuffRearHitsAfterMovingSecondsStat;
 
@@ -5246,6 +5257,9 @@ public:
 	 */
 	static constexpr float CarriedDropCm = 200.0f;
 
+	/** How many spots round the mark `CarryEnemiesTo` tries for one enemy before it leaves it where it stands. */
+	static constexpr int32 CarriedSpotsTried = 8;
+
 	/** The enemies the last return carried, in the order they were put down. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> EnemiesCarried;
 
@@ -5832,8 +5846,11 @@ private:
 	void LeaveMarkAt(const FVector& At);
 
 	/**
-	 * Grave Return's carry (`MovementReturnCarriesMetresStat`): every enemy within the row's reach of `From` that may be
-	 * relocated is put `CarriedDropCm` from `To`, where a spot is free. Records them in `EnemiesCarried`.
+	 * Grave Return's carry (`MovementReturnCarriesMetresStat`), Soul Herd's (`MovementLeapCarriesMetresStat`) and,
+	 * since 2026-12-21, the Void Whip's Dragged Under's own (`TakesEnemiesAlong=1`, within its Radius): every enemy
+	 * within that reach of `From` that may be relocated is put `CarriedDropCm` from `To`, where a spot is free THAT
+	 * `To` CAN SEE. Until that day the spot could be behind a wall `To` stood beside, and so outside the room. An enemy
+	 * with no such spot stays where it is. Records those moved in `EnemiesCarried`.
 	 */
 	void CarryEnemiesTo(const FVector& From, const FVector& To);
 
@@ -7161,6 +7178,15 @@ public:
 	int32 BlowsTaken = 0;
 
 	/**
+	 * Whether an aura running on `Attacker` counts a hit it lands now as from behind: the aura's row states
+	 * `RearHitsSeconds` and no more than those have passed since this use of it began. Grave Shroud, "For the first 5
+	 * seconds every hit you land counts as from behind" (issue #2885, the owner's yes of 2026-12-21). THE HOLDER'S OWN HITS,
+	 * and not its minions', which strike for themselves. An aura ended early ends the window. Asked by
+	 * `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`.
+	 */
+	static bool StrikesFromBehindAsItBegins(const AActor* Attacker);
+
+	/**
 	 * `aura_set_on_enemy_within_metres`: SET THE AURA ON AN ENEMY within this many metres instead of on its caster. Living
 	 * Pyre's skill enchantment (DEM-FST-U-4, accepted by the coordinating session 2026-12-14), "Living Pyre can be set on
 	 * an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each
@@ -7398,6 +7424,9 @@ private:
 	void StopSharingImmunities();
 
 	bool bHeld = false;
+
+	/** The world's time when this use began, for `StrikesFromBehindAsItBegins`. */
+	double BeganAtSeconds = 0.0;
 
 	/**
 	 * Whether the key has come up since this activation started.

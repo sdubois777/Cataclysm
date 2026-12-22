@@ -1283,6 +1283,14 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmEmpireTree::PlayerStatModi
 	return Modifiers;
 }
 
+const TArray<FName>& UCataclysmEmpireTree::PlayerStats()
+{
+	static const TArray<FName> Stats = {
+		FName(TEXT("magic_find")), FName(TEXT("loot_quantity")), FName(TEXT("movement_speed")),
+		FName(TEXT("attack_damage")), FName(TEXT("spell_damage")), FName(TEXT("experience_gain"))};
+	return Stats;
+}
+
 TArray<FString> UCataclysmEmpireTree::BranchNames()
 {
 	// THE SOURCE FILE'S OWN ORDER: "Branches: Architect (NE), Explorer (SE), Treasury (SW), Artisan (NW)".

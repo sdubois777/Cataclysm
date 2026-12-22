@@ -1940,6 +1940,44 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 		   *GetNameSafe(Farthest));
 }
 
+int32 UCataclysmStrikeSkill::DragToTheFarthestOf(const TArray<AActor*>& Landed, const TMap<AActor*, FVector>& StoodAt)
+{
+	AActor* Self = Avatar();
+	const FVector From = CastOrigin();
+	const AActor* Farthest = nullptr;
+	FVector There = FVector::ZeroVector;
+	double FarthestCm = -1.0;
+	for (const AActor* Struck : Landed)
+	{
+		const FVector* Stood = StoodAt.Find(Struck);
+		const double Apart = Stood ? FVector::Dist2D(From, *Stood) : -1.0;
+		if (Apart > FarthestCm)
+		{
+			FarthestCm = Apart;
+			Farthest = Struck;
+			There = *Stood;
+		}
+	}
+	if (!Self || !Farthest)
+	{
+		return 0;
+	}
+
+	TArray<AActor*> Others = Landed;
+	Others.RemoveAll([Farthest](const AActor* Each)
+	{
+		return Each == Farthest || !IsValid(Each) || UCataclysmSkillEffects::IsDead(Each);
+	});
+	const auto Away = [&There](const AActor& Each) { return FVector::DistSquared2D(Each.GetActorLocation(), There); };
+	Others.Sort([&Away](const AActor& A, const AActor& B) { return Away(A) < Away(B); });
+	int32 Dragged = 0;
+	for (AActor* Each : Others)
+	{
+		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm) ? 1 : 0;
+	}
+	return Dragged;
+}
+
 const TCHAR* UCataclysmStrikeSkill::StrikeTurnsCarryYouMetresStat = TEXT("strike_turns_carry_you_metres");
 
 float UCataclysmStrikeSkill::TurnCarriesYouCm() const
@@ -2813,8 +2851,22 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	StruckTogether.Append(FromGround);
 	// AND A ROW THAT MOVES THE USER TOWARD WHAT WAS STRUCK LEAVES THE BLOW'S OWN PULL OUT, for this swing's blows (Soul
 	// Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14). See `StrikePullsYouToFarthestStat`.
+	//
+	// SO DOES ONE THAT DRAGS WHAT IT HITS TO THE FARTHEST OF THEM (`PullsToFarthest=1`, the Void Whip's Crack Together,
+	// 2026-12-21): who is farthest is known only when all are struck. Where each stands is noted now, before the blow.
 	const bool bPullsTheUser = PullsYouToTheFarthest();
-	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser);
+	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser || Params.bPullsToFarthest);
+	TMap<AActor*, FVector> StoodAt;
+	if (Params.bPullsToFarthest)
+	{
+		for (AActor* Target : Targets)
+		{
+			if (IsValid(Target))
+			{
+				StoodAt.Add(Target, Target->GetActorLocation());
+			}
+		}
+	}
 	// THE ATTACK IS BEGUN HERE FOR TOUCH OFF'S BURSTS TOO, on the enemies struck each once, so a shotgun's second burst
 	// on an enemy is not counted as a second enemy struck together.
 	const bool bBeganForTheUser =
@@ -2923,6 +2975,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		PullTheUserToTheFarthestOf(Landed);
 	}
 
+	// AND THE OTHERS GO TO THE FARTHEST OF THEM, WHEN THE ROW SAYS SO: "Everything it hits is dragged to the farthest
+	// enemy it hit" (the Void Whip's Crack Together, 2026-12-21).
+	if (Params.bPullsToFarthest)
+	{
+		DragToTheFarthestOf(Landed, StoodAt);
+	}
+
 	// AND IN THE SAME INSTANT THE CASTER'S OWN POISON, BLEED AND NECROSIS AROUND IT DEAL ALL THEY HAD LEFT, AND END, WHEN
 	// THE ROW SAYS SO. Issue #2885, the Death draft's N15, slice DS4: the Fist's Quietus, "deliver the quietus to one
 	// enemy for 400% weapon damage. In the same instant every Poison, Bleed and Necrosis you have laid on enemies within
@@ -2976,8 +3035,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 	// AND THE COOLDOWN COMES BACK IF THE SWING KILLED WHAT IT STRUCK, WHEN THE ROW SAYS SO. Issue #2885, the Death
 	// draft's N9, slice DS4, built for the Sword's Mercy Stroke, "if the stroke kills, the sword is ready to strike again
-	// at once". Mercy Stroke refunds its mana instead since 2026-12-16 (below), and no strike row states
-	// `RefundsCooldown` since then.
+	// at once". Mercy Stroke refunds its mana instead since 2026-12-16 (below); the Void Fist's Swallow states
+	// `RefundsCooldown=Self` since 2026-12-21, whose `KillsBelowPercent` kills before this is asked.
 	// Emberhaul's test at its arrival (`UCataclysmMovementSkill`), asked of the targets this swing struck and not of a
 	// death anywhere: dead, or at no health, whichever of the two its death path reached first. LAST, after everything
 	// the swing does, so a kill by its curse or its cash-in in the same instant counts as the stroke's. Nothing for a
@@ -4541,8 +4600,13 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// that returns.
 	Shot->ReturnDamagePercent = ReturnDamagePercentWithRows();
 
-	// AND THE MORE IT DEALS FOR EACH ENEMY IT HAS RUN THROUGH, when a row gives it (DEM-SPR-S-1, 2026-12-14).
-	Shot->MoreDamagePerEnemyPiercedPercent = MoreDamagePerEnemyPiercedWithRows();
+	// AND THE MORE IT DEALS FOR EACH ENEMY IT HAS RUN THROUGH, when a row gives it (DEM-SPR-S-1, 2026-12-14), and what the
+	// skill's own row states, `MoreDamagePer` beside `ScalingSource=Pierced` (the Void Spear's Lance of Nothing,
+	// 2026-12-21), the two added.
+	Shot->MoreDamagePerEnemyPiercedPercent = MoreDamagePerEnemyPiercedWithRows()
+		+ (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pierced"))
+			   ? FMath::Max(0.0f, Params.MoreDamagePer)
+			   : 0.0f);
 
 	// AND THE ONE ENEMY IT HOOKS, when a row makes it hook the farthest (DTH-WHP-S-7, 2026-12-12). None in the cone
 	// leaves the shot as it was.
@@ -9060,22 +9124,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 
 int32 UCataclysmSelfBuffSkill::PullTheNeighboursOf(const AActor* Struck, const FVector& Where)
 {
-	AActor* Holder = Avatar();
-	if (!Holder || Params.PullsNeighboursWithinCm <= 0.0f)
-	{
-		return 0;
-	}
-
-	int32 Pulled = 0;
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
-			 GetWorld(), Holder, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
-	{
-		if (Near != Struck
-			&& UCataclysmSkillEffects::ApplyPullFrom(Holder, Near, Where, Params.ForcedMovementDistanceCm))
-		{
-			++Pulled;
-		}
-	}
+	const int32 Pulled = DrawTheNeighboursTo(Avatar(), Struck, Where);
 	NeighboursPulled += Pulled;
 	return Pulled;
 }
@@ -11291,9 +11340,11 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 		//
 		// ONE ALREADY NEARER THAN THAT IS NOT MOVED. It must not reach `ApplyPull` at all: a distance of nought
 		// or less means the whole way there.
+		// IT COUNTS AS MOVED FOR THE SINGULARITY'S TREE, as one standing at the end of any pull does (2026-12-21).
 		const float GapCm = static_cast<float>(FVector::Dist2D(Near->GetActorLocation(), Here));
 		if (GapCm <= PullStandsAtCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Self, Near);
 			continue;
 		}
 
@@ -11466,8 +11517,10 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 	EnemiesCarried.Reset();
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
-	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode.
-	const float ReachCm = FMath::Max(ReturnCarriesCm(), LeapCarriesCm());
+	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode. OR THE SKILL'S OWN RADIUS, for a blink
+	// stating `TakesEnemiesAlong=1` (the Void Whip's Dragged Under, 2026-12-21).
+	const float ReachCm = FMath::Max3(ReturnCarriesCm(), LeapCarriesCm(),
+									  Params.bTakesEnemiesAlong ? ScaledRadiusCm() : 0.0f);
 	if (!Self || !World || ReachCm <= 0.0f)
 	{
 		return;
@@ -11495,9 +11548,24 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 		const double EnemyHalf = EnemyBody ? EnemyBody->GetCollisionShape().GetExtent().Z : 0.0;
 
 		// ITS FEET AT THE MARK'S FLOOR, as a trade puts each body's feet where the other's were (`FitInEachOthersPlaces`).
-		FVector Spot = To + Away.RotateAngleAxis(Step * Index, FVector::UpVector) * CarriedDropCm;
-		Spot.Z = To.Z - SelfHalf + EnemyHalf;
-		if (!World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation()))
+		//
+		// AND ON THE MARK'S SIDE OF EVERY WALL, since 2026-12-21: a blink often ends against one, and a spot behind it
+		// can be outside the room, where nobody reaches the enemy again. The next spot round the mark is tried, an
+		// eighth of a turn further each time, and an enemy for whom none will do stays where it stood.
+		FCollisionQueryParams Sight(SCENE_QUERY_STAT(CataclysmCarriedInSight), /*bInTraceComplex=*/false, Self);
+		Sight.AddIgnoredActor(Enemy);
+		FVector Spot = To;
+		bool bFound = false;
+		for (int32 Turn = 0; Turn < CarriedSpotsTried && !bFound; ++Turn)
+		{
+			const float Angle = Step * Index + 360.0f / CarriedSpotsTried * Turn;
+			Spot = To + Away.RotateAngleAxis(Angle, FVector::UpVector) * CarriedDropCm;
+			Spot.Z = To.Z - SelfHalf + EnemyHalf;
+			FHitResult Wall;
+			bFound = World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation())
+				&& !World->LineTraceSingleByChannel(Wall, To, Spot, ECC_Visibility, Sight);
+		}
+		if (!bFound)
 		{
 			continue;
 		}
@@ -12331,6 +12399,15 @@ void UCataclysmMovementSkill::ActivateAbility(
 		UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
 	}
 
+	// AND THE ENEMIES BESIDE THE POINT IT LEFT COME WITH IT, FOR A BLINK STATING `TakesEnemiesAlong=1` (the Void Whip's
+	// Dragged Under, 2026-12-21): "Enemies beside you are taken with you." ROUND WHERE IT ARRIVED and not where it
+	// aimed, so a move a wall stopped short still brings them to its user; and before the blow, which strikes them
+	// there.
+	if (Params.bTakesEnemiesAlong)
+	{
+		CarryEnemiesTo(Start, ArrivedAt);
+	}
+
 	// AND A TRAP AT THE POINT IT LEFT, WHEN THE ROW SAYS SO: the War weapon skills' shared piece A (issue #2972, slice
 	// WS3), Grapple's "leaving a trip mine at your departure point". AT `Start`, where the caster stood when the use was
 	// made, and NOT where it arrived. Placed now that the caster has gone, so the trap was never in the mover's way, and
@@ -12439,6 +12516,19 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else
 	{
+		// TO THE POINT IT LEFT, for a blink stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21): the
+		// blow's own Pull, aimed there for as long as the blow lands. THE ENEMY NEAREST THAT POINT FIRST, so none is stopped
+		// by the body of one that has yet to go the same way.
+		TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
+											   Params.bPullsToStart ? TOptional<FVector>(Start) : TOptional<FVector>());
+		if (Params.bPullsToStart)
+		{
+			Targets.Sort([&Start](const AActor& A, const AActor& B)
+			{
+				return FVector::DistSquared2D(A.GetActorLocation(), Start)
+					< FVector::DistSquared2D(B.GetActorLocation(), Start);
+			});
+		}
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
 	}
 	IgniteAroundConsumed(Consumed);
@@ -13803,8 +13893,9 @@ void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)
 	{
 		return;
 	}
-	// "AND LEAVES THE SAME TRAIL": the charge's own ground, from where the wave was sent to where it stopped.
-	LeaveGroundAlong(Wave->StartedAt, Wave->GetActorLocation());
+	// "AND LEAVES THE SAME TRAIL": the charge's own ground, along the way the wave flew, which a Singularity Well may have
+	// bent. Issue #3250.
+	LeaveGroundAlongPath(Wave->PathFlown());
 }
 
 void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
@@ -16452,6 +16543,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	bHeld = true;
+	BeganAtSeconds = World->GetTimeSeconds();
 	bEndedForLackOfMana = false;
 	Pulses = 0;
 
@@ -16543,6 +16635,29 @@ void UCataclysmAuraSkill::ActivateAbility(
 			FinishTimer, this, &UCataclysmAuraSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
 	}
+}
+
+bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Attacker));
+	const UWorld* World = Attacker ? Attacker->GetWorld() : nullptr;
+	if (!Mine || !World)
+	{
+		return false;
+	}
+	// EVERY RUNNING AURA, ASKED AFRESH, as `UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving` asks every running self
+	// buff: there is nothing to clear when one ends.
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		const UCataclysmAuraSkill* Aura = Spec.IsActive() ? Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Aura && Aura->bHeld && Aura->Params.RearHitsSeconds > 0.0f
+			&& World->GetTimeSeconds() - Aura->BeganAtSeconds <= Aura->Params.RearHitsSeconds)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem) const

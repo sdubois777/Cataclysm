@@ -65,6 +65,14 @@ def test_costs_are_ranked_by_their_mean(capture: bench.Capture) -> None:
         "Exclusive/GameThread/Animation", "Exclusive/GameThread/Physics"]
 
 
+def test_the_interfaces_parts_are_costs_and_its_count_of_creatures_is_not(tmp_path: pathlib.Path) -> None:
+    """`CataclysmHud/NearTheScreen` is a number of creatures, so among the costs it would read as milliseconds."""
+    header = HEADER + ",CataclysmHud/GameThread/StatusLines,CataclysmHud/NearTheScreen"
+    parts = bench.read_capture(write(tmp_path / "h.csv", [header, ",20,10,4,1,2,3,40"]))
+    assert [name for name, _, _ in bench.costs(parts)] == [
+        "CataclysmHud/GameThread/StatusLines", "Exclusive/GameThread/Animation"]
+
+
 def test_a_cost_met_in_few_frames_is_also_given_for_those_frames(capture: bench.Capture) -> None:
     """A save is in few frames, so its mean over all of them hides what it does to the ones it is in."""
     line = next(line for line in bench.report(capture).splitlines() if line.startswith("Exclusive/GameThread/Physics"))

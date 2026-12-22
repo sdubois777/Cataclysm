@@ -622,8 +622,10 @@ bool UCataclysmDebuffs::DoNotExpireOn(
 
 const TCHAR* UCataclysmDebuffs::GroundDownMetresStat =
 	TEXT("enemies_near_slowed_within_metres");
-const TCHAR* UCataclysmDebuffs::GroundDownPercentStat =
-	TEXT("enemies_near_slowed_percent");
+const TCHAR* UCataclysmDebuffs::GroundDownPercentPerSecondStat =
+	TEXT("enemies_near_slowed_percent_per_second");
+const TCHAR* UCataclysmDebuffs::GroundDownMostPercentStat =
+	TEXT("enemies_near_slowed_most_percent");
 
 int32 UCataclysmDebuffs::GroundDownStep(AActor* Character, float StepSeconds)
 {
@@ -643,25 +645,27 @@ int32 UCataclysmDebuffs::GroundDownStep(AActor* Character, float StepSeconds)
 
 	const float Metres = Mine->StatForSkill(
 		FName(GroundDownMetresStat), FGameplayTagContainer(), 0.0f);
-	const float Percent = Mine->StatForSkill(
-		FName(GroundDownPercentStat), FGameplayTagContainer(), 0.0f);
-	if (Metres <= 0.0f || Percent <= 0.0f)
+	const float PerSecond = Mine->StatForSkill(
+		FName(GroundDownPercentPerSecondStat), FGameplayTagContainer(), 0.0f);
+	const float Most = Mine->StatForSkill(
+		FName(GroundDownMostPercentStat), FGameplayTagContainer(), 0.0f);
+	if (Metres <= 0.0f || PerSecond <= 0.0f || Most <= 0.0f)
 	{
 		return 0;
 	}
 
 	const float Until = World->GetTimeSeconds() + GroundDownHeldSteps * StepSeconds;
-	int32 Slowed = 0;
+	int32 Near = 0;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
 			 World, Character, Character->GetActorLocation(), Metres * 100.0f))
 	{
 		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
 		{
-			Creature->NoteGroundDown(Percent, Until);
-			++Slowed;
+			Creature->NoteNearGroundDown(PerSecond, Most, Until);
+			++Near;
 		}
 	}
-	return Slowed;
+	return Near;
 }
 
 const TCHAR* UCataclysmDebuffs::NowhereToRunMetresStat =

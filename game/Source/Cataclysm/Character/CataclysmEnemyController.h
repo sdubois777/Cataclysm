@@ -217,6 +217,13 @@ enum class ECataclysmBrainAction : uint8
 	 * `FCataclysmWarFormationRules::DriftBeforeWalkingBackCm`, rather than chasing its target. Slice S3a. Appended.
 	 */
 	WalkingToItsPlace,
+
+	/**
+	 * Running round to its target's side before the attack it holds back until it is there, rather than chasing or
+	 * swinging: the Rift Duelist (`ACataclysmEnemyCharacter::CirclePlaceFor`). Step 5a of the Void plan, 2026-12-21.
+	 * Appended.
+	 */
+	Circling,
 };
 
 /**
@@ -388,7 +395,7 @@ public:
 	 * given how many possessions any enemy controller made before it IN THE SAME
 	 * WORLD. One count per world since issue #2827, so a creature's first think
 	 * no longer depends on what earlier tests possessed; see
-	 * `GCataclysmEnemyControllerPossessionsByWorld` in the `.cpp`.
+	 * `FCataclysmTimerSpread`, which keeps the count.
 	 *
 	 * WHAT WAS WRONG, ISSUE #1543. Every controller used to wait exactly
 	 * `ThinkIntervalSeconds` for its first pass. A Horde wave possessed all 139
@@ -466,8 +473,17 @@ public:
 	 * imp arriving is inside its own 15 m notice radius of anything the player
 	 * is standing near, so following delivers it into the next fight rather
 	 * than merely near the player.
+	 *
+	 * IT STOPS THERE ONLY WHILE ITS COMMANDER DOES NOT WALK. Beside one that walks it walks on: `IsKeepingPace`,
+	 * issue #3023.
 	 */
 	static constexpr float FollowDistanceCm = 300.0f;
+
+	/**
+	 * How near a follower comes to a goal that is walking, in centimetres, before it lets it get ahead again: just past
+	 * the 72 cm at which an Imp and the player touch. A judgement. Issue #3023; see `IsKeepingPace`.
+	 */
+	static constexpr float NearestToAWalkingGoalCm = 100.0f;
 
 	/**
 	 * Extra centimetres allowed on the reach test, so that "touching" counts as
@@ -931,6 +947,26 @@ public:
 	bool bLastFollowLed = false;
 
 	/**
+	 * Whether this follower walks WITH its goal rather than after it: its last follow found it within `FollowDistanceCm`
+	 * of a goal that its commander's walk is carrying along (`IsCarriedByTheWalk`). It then walks on at its commander's
+	 * own speed (`UCataclysmCommand::HeldToTheCommandersPace`) instead of stopping.
+	 *
+	 * ISSUE #3023, the owner, 2026-12-02: "The skelly mages and risen minions appear to do the same", of the Brutes'
+	 * "kinda stutter stepping". A follower is faster than its goal, so it caught it up, stopped, and set off again when
+	 * the goal was past `FollowDistanceCm`. Measured on 2026-12-21, following a player for 20 seconds: 13 stops, 105 of
+	 * 570 frames under half its speed. Ruled the same day by the coordinating session. It takes up its faster speed
+	 * again as soon as a follow finds it further off.
+	 */
+	bool IsKeepingPace() const { return bKeepingPace && LastAction == ECataclysmBrainAction::Following; }
+
+	/**
+	 * Whether `Commander`'s walk is carrying `Goal` along, and not toward `From`: its horizontal velocity is above
+	 * `LeadMovingShare` of its walking speed, and does not point within 60 degrees of straight at `From`. The goal is the
+	 * commander or its lead point, which move together. A follower the goal is coming to waits for it. Issue #3023.
+	 */
+	static bool IsCarriedByTheWalk(const AActor* Commander, const FVector& Goal, const FVector& From);
+
+	/**
 	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
 	 * pathfinding. Logged on the first refusal after a move that was accepted. Issue #3005. Read by tests.
 	 */
@@ -1022,6 +1058,23 @@ public:
 	 * target chose nothing; public so a test can ask it with the target it names.
 	 */
 	ECataclysmBrainAction SwingAtWhatIsInReach(class ACataclysmCharacterBase* Driven, AActor* Target);
+
+	/**
+	 * For a creature that circles its target before one of its attacks (`ACataclysmEnemyCharacter::CirclePlaceFor`):
+	 * sends it to the next place round them, facing the way it runs. Idle for a creature that is not circling, and
+	 * nothing is ordered. Asked by `Think` after `UseAbilitiesOn` chose nothing, so an attack no longer held back comes
+	 * first; public so a test can ask it with the target it names.
+	 */
+	ECataclysmBrainAction CircleRoundTo(class ACataclysmCharacterBase* Driven, AActor* Target);
+
+	/** Where `CircleRoundTo` last sent it. For the tests. */
+	FVector LastCirclePlace = FVector::ZeroVector;
+
+	/**
+	 * How near its next place counts as reached while it circles, in centimetres. It is sent a new place each thinking
+	 * pass, further round than it can run in one, so this only stops it treading on the spot at the last of them.
+	 */
+	static constexpr float CircleAcceptanceRadiusCm = 30.0f;
 
 	/** Whether that ability has finished cooling down. Read by tests. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
@@ -1240,8 +1293,11 @@ private:
 	 * be, and wandering a circle around where it was summoned instead is what
 	 * this replaces.
 	 *
-	 * WHILE A PLAYER MOVES IT WALKS TO THE LEAD POINT (`LeadPointFor`) INSTEAD, with the same acceptance distance, when
-	 * `bMayLead`. The leash passes false: a minion walking back goes to its commander, as issue #2998 ruled.
+	 * WHILE A PLAYER MOVES IT WALKS TO THE LEAD POINT (`LeadPointFor`) INSTEAD, with the same distances, when `bMayLead`.
+	 * The leash passes false: a minion walking back goes to its commander, as issue #2998 ruled.
+	 *
+	 * WITHIN `FollowDistanceCm` IT STOPS, unless its commander's walk is carrying the goal along (`IsCarriedByTheWalk`):
+	 * then it walks on beside it at its commander's own speed. Issue #3023; see `IsKeepingPace`.
 	 */
 	ECataclysmBrainAction FollowCommander(ACataclysmCharacterBase* Driven, bool bMayLead = true);
 
@@ -1289,6 +1345,9 @@ private:
 
 	/** True while the leash holds this brain's minion walking back. */
 	bool bReturningToCommander = false;
+
+	/** Whether the last follow was beside a goal its commander's walk carries along. See `IsKeepingPace`. */
+	bool bKeepingPace = false;
 
 	/**
 	 * THE LEASH'S TWO LOG LINES, issue #3024 and the owner's report of 2026-12-02 that minions stop moving after a

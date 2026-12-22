@@ -76,7 +76,8 @@ HEADLINE = (
 MEASURED = "CataclysmBenchmark/Measured"
 
 #: The columns that split a frame's cost. `Exclusive` counts no millisecond twice within one thread.
-COST_PREFIXES = ("Exclusive/", "GPU/", "CataclysmBenchmark/Driver")
+#: `CataclysmHud/GameThread/` is the interface's parts, which `Exclusive/GameThread/CataclysmHud` holds all together.
+COST_PREFIXES = ("Exclusive/", "GPU/", "CataclysmBenchmark/Driver", "CataclysmHud/GameThread/")
 
 #: Longer than any honest run, the first start's shader compiling included. This is the game and not a build, so
 #: stopping it leaves nothing holding a lock.

@@ -149,6 +149,14 @@ public:
 	int32 PendingWalkDungeonId = INDEX_NONE;
 
 	/**
+	 * A PRACTICE FIGHT ASKED FOR IN A LEVEL WITH NO FLOORS, carried to the dungeon level with the character as
+	 * `PendingWalkDungeonId` is, and cleared before it begins: whose boss, and at which difficulty tier. Tier 0 when none is
+	 * pending. See `ACataclysmGameMode::BeginPracticeFight`.
+	 */
+	ECataclysmType PendingPracticeCataclysm = ECataclysmType::None;
+	int32 PendingPracticeTier = 0;
+
+	/**
 	 * THE PLAY LOOP LOG'S ACCOUNT OF A WALK'S DAYS AWAY, carried from the dungeon level to the capital, which says it in
 	 * its arrival line and empties it (`FCataclysmPlayLoopLog::AwayAccount`). Built where the days' own reports still
 	 * exist: the run record keeps only their summary, and a dungeon the days resolved is no longer on the run. NOT SAVED:
@@ -266,12 +274,34 @@ public:
 		int32 LethalityRung = 0,
 		int32 DifficultyTier = 0);
 
+	/**
+	 * Throws away whatever run was in progress and starts one that faces exactly `Facing`, in its order, whatever the
+	 * character's seed would draw. FOR LOOKING AT ONE CATACLYSM: `Cataclysm.OpenDungeon` (`FCataclysmOpenDungeon`) is its
+	 * only caller, and nothing a player does in play reaches it.
+	 *
+	 * `DifficultyTier` IS AS IN `BeginEmpireRun`, 0 taking the tier the game is being played at. The tier still gives
+	 * every dungeon its count of modifiers when `Facing` names fewer Cataclysms than the tier's own count.
+	 *
+	 * THE ESCALATION AND THE LETHALITY ARE THE REPLACED RUN'S, as the run after a win keeps them; with none in progress,
+	 * the plain ones.
+	 */
+	UCataclysmEmpireRun* BeginEmpireRunFacing(int32 Seed, const TArray<ECataclysmType>& Facing, int32 DifficultyTier = 0);
+
+	/**
+	 * Replaces the run held with one that faces `Cataclysm` alone at `Tier`, for a practice fight. THE CALLER HAS KEPT THE
+	 * CHARACTER'S OWN RUN FIRST (`UCataclysmKeptCampaign::Keep`). Its seed is the clock's, so each fight's dungeon rolls its
+	 * own modifiers. Standard lethality, whatever the character's is: a run's rung decides surges, city slots and what a
+	 * death costs in days, and a practice fight reaches none of them.
+	 */
+	UCataclysmEmpireRun* BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier);
+
 private:
 	/**
 	 * `BeginACharactersEmpireRun`, facing `Facing` in its order rather than the character's draw at the tier
 	 * (`UCataclysmEmpireRun::BeginForCharacterFacing`): the run after a win and the run after a loss keep the Cataclysms
-	 * the character already faced. An empty `Facing` draws, which is how `BeginACharactersEmpireRun` calls it. Ruled
-	 * 2026-12-05. Private, since those two are its only other callers.
+	 * the character already faced, and a practice fight's run faces the one named. An empty `Facing` draws, which is how
+	 * `BeginACharactersEmpireRun` calls it. Ruled 2026-12-05. Private: its other callers are those three and
+	 * `BeginEmpireRunFacing`, all in this class.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,
@@ -333,7 +363,8 @@ public:
 	 * and move to the next tier, or you lose and have to restart that tier".
 	 *
 	 * CALLED BY `ACataclysmDungeonGameMode::EndTheDungeonForADeath` for a death in an arena of the Cataclysm boss
-	 * dungeon, after `UCataclysmEmpireRun::LoseTheRun` and after the walk was left -- which ran none of its owed days,
+	 * dungeon, and for a death by the player's corrupted double in any dungeon (issue #2693), after
+	 * `UCataclysmEmpireRun::LoseTheRun` and after the walk was left -- which ran none of its owed days,
 	 * since a loss drops them. Does nothing, and answers null, when this instance holds no run or one that is not lost.
 	 *
 	 * IN THIS ORDER:
@@ -357,16 +388,21 @@ public:
 	 * `DeathProcessed` after this, which writes the run record -- the new run's, run kills included -- even when a run
 	 * record was written earlier in the frame; and the trip back to the capital that follows writes the character record
 	 * and the run record (`LeavingTheLevel`). The character record holds nothing a loss changes, except the order seed of
-	 * a character that had none, which that trip writes.
+	 * a character that had none and the Consumption mark the game mode takes off a character its double killed (issue
+	 * #2693), both of which that trip writes.
 	 *
 	 * @param Loser the player state of the character that died.
 	 * @param Writer the world's save writer, or null; read only for the identifier of a character with no seed.
 	 * @param Arena the arena the character died in, 1 for the first.
 	 * @param Arenas how many arenas the Cataclysm dungeon had.
+	 * @param bToTheDouble whether the player's corrupted double killed the character. Issue #2693.
+	 * @param Dungeon the dungeon's name for a death in one with no arenas, where `Arena` and `Arenas` are the floor and
+	 *                the floors; empty for the Cataclysm dungeon.
 	 * @return the run begun, or null when nothing was done.
 	 */
 	UCataclysmEmpireRun* BeginTheRunAfterALoss(ACataclysmPlayerState& Loser, UCataclysmSaveWriter* Writer, int32 Arena,
-											   int32 Arenas);
+											   int32 Arenas, bool bToTheDouble = false,
+											   const FString& Dungeon = FString());
 
 	/**
 	 * The run belonging to the game instance a world is part of, or null.

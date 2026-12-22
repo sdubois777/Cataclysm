@@ -444,19 +444,22 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Pierced, Pinned or HealthMissing. The generator holds that closed list and
 	 * refuses anything else, so this is stored rather than validated again here.
 	 *
-	 * SEVEN OF THE ELEVEN ARE ACTED ON. `Burning`, `Kill` and `Pinned` by
+	 * EIGHT OF THE ELEVEN ARE ACTED ON. `Burning`, `Kill` and `Pinned` by
 	 * UCataclysmSelfBuffSkill -- the first and third counted once when the buff
 	 * goes up, the second counted forward as kills happen; `HealthMissing`,
 	 * `Consumed` and `Consume` by UCataclysmSkillTemplate::ScalingUnits, which is
 	 * asked once per blow; and `Bounce` by UCataclysmProjectileSkill, which
 	 * counts how far along a chain of glances a hit is.
 	 *
-	 * THE REMAINING FOUR -- Second, Meter, HitTaken and Pierced -- are read so
-	 * the design can state them and scale by nothing, which is the state
+	 * AND `Pierced` BY THE SHOT ITSELF SINCE 2026-12-21: each contact counts the enemies the shot has already landed on
+	 * (`UCataclysmProjectileSkill::FireOneOfTheUse`, `ACataclysmProjectile::HitOne`), the Void Spear's Lance of Nothing.
+	 *
+	 * THE REMAINING THREE -- Second, Meter and HitTaken -- are read so the
+	 * design can state them and scale by nothing, which is the state
 	 * StunSeconds is in and is recorded rather than hidden. A skill naming one
-	 * deals its plain damage. Three of the four belong to the Greatsword and
-	 * issue #1141 carries them. (That paragraph predates the counts some of them
-	 * since gained, and is kept as written.)
+	 * deals its plain damage. All three belong to the Greatsword and issue
+	 * #1141 carries them. (That paragraph predates the counts some of them
+	 * since gained, and but for `Pierced` is kept as written.)
 	 *
 	 * `Fervour` IS A TWELFTH, issue #2885 slice DS3, the Death draft's N7: the
 	 * Fervour held, read by a Strike's blow (`UCataclysmSkillTemplate::
@@ -1710,7 +1713,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float ArmourIgnoredPercent = 0.0f;
 
 	/**
-	 * `KillsBelowPercent=<percent>` on a Strike (slice WS4a, the WS4 plan's P10): a landed blow that leaves its target
+	 * `KillsBelowPercent=<percent>` on a Strike (slice WS4a, the WS4 plan's P10), or on a SelfBuff beside `EveryBlow=1`
+	 * for every blow its holder lands (the Void Fist's Appetite, 2026-12-21): a landed blow that leaves its target
 	 * alive and STRICTLY below that share of its maximum health kills it, through
 	 * `UCataclysmAbilitySystemComponent::KillIfLeftBelow`, which never kills a Boss or a Cataclysm Boss (reading 9,
 	 * ruled 2026-11-28: "Bosses are exempt, as they are from stun"). Judged AFTER the blow, as Path of Exile's Culling
@@ -1985,6 +1989,10 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * row's `ForcedMovementDistance`, and leaves the enemy struck where it is
 	 * (`UCataclysmSelfBuffSkill::PullTheNeighboursOf`). The Void Warhammer's Weight. Centimetres; nought for every row
 	 * that states none.
+	 *
+	 * AND BESIDE A `Speed` ON A PROJECTILE: each enemy the shot lands on is where every OTHER enemy within this distance
+	 * is drawn to, and is itself not pulled (`UCataclysmSkillTemplate::LayWhatALandedShotCarries`). The Void Spear's
+	 * Anchor.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float PullsNeighboursWithinCm = 0.0f;
@@ -2009,6 +2017,60 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float GroundPullCmPerSecond = 0.0f;
 
 	/**
+	 * THE LAST VOID WEAPON SKILLS (2026-12-21). `PullsToStart=1` on a Movement skill of `Mode=Blink`, beside a
+	 * `ForcedMovement` naming Pull: the Pull draws what the blink struck, at both its ends, to THE POINT IT BEGAN AT, and
+	 * not to its user, who has left that point (`UCataclysmSkillTemplate::PullsThisUseToward`). The Void Spear's Vanishing
+	 * Point. The parser refuses any figure but 1, and the key with another mode or with no Pull.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsToStart = false;
+
+	/**
+	 * `LifeLeech=<percent>` on a Strike: that percent of the damage the target of each of its blows takes comes back to
+	 * its user as life leech, beside what the user's own `life_leech` gives (`UCataclysmLeech::NoteHit`). The Void Fist's
+	 * Rip Away. Nought for every row that states none; the parser refuses nought or less, and above 100.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float LifeLeechPercent = 0.0f;
+
+	/**
+	 * THE VOID WAND'S AND THE VOID WHIP'S (2026-12-21), four keys. `SilenceSeconds=<seconds>` on a Strike or a Movement
+	 * skill: each enemy its blow lands on is silenced for this long, its basic attack left to it, a boss too
+	 * (`UCataclysmSilence::ApplySilence`, laid by `UCataclysmSkillTemplate::ApplyStatedHitMarksTo`). The Void Wand's
+	 * Silence and Step Between. Nought for every row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float SilenceSeconds = 0.0f;
+
+	/**
+	 * `FearSeconds=<seconds>` on a Debuff: each enemy its blow lands on runs from the skill's user for this long
+	 * (`UCataclysmFear::ApplyFear`, laid by the same function). Refused as every other fear is: by a boss, and by an
+	 * enemy stunned, knocked down or frightened in the last 5 seconds. The Void Wand's Dread Whisper. Nought for every
+	 * row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float FearSeconds = 0.0f;
+
+	/**
+	 * `PullsToFarthest=1` on a Strike, beside a `ForcedMovement` naming Pull: every enemy the swing landed on is drawn
+	 * to where the farthest of them stood as the swing struck, and that one stays
+	 * (`UCataclysmStrikeSkill::DragToTheFarthestOf`), in place of the blow's own Pull toward its user. The Void Whip's
+	 * Crack Together. The parser refuses any figure but 1, and the key with no Pull or with one target alone.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsToFarthest = false;
+
+	/**
+	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
+	 * blink left goes with its user and is put down round where the user arrived
+	 * (`UCataclysmMovementSkill::CarryEnemiesTo`), before the blow, which strikes them there. Never a boss, nor an
+	 * enemy immune to being moved: the blow strikes those where they stand. The Void Whip's Dragged Under. The parser
+	 * refuses any figure but 1, and the key with another mode or with no Radius.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTakesEnemiesAlong = false;
+
+	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or
 	 * in a ring round a self buff's caster (slice WS4c).
 	 */
@@ -2020,6 +2082,15 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	/** True when every blow the skill lands counts as struck from behind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bRearHits = false;
+
+	/**
+	 * `RearHitsSeconds=<seconds>` on an aura (issue #2885): for that long from its start, every hit its holder lands counts
+	 * as from behind, of any skill and wherever the holder stands. Grave Shroud's "For the first 5 seconds every hit you
+	 * land counts as from behind." `RearHits` above is about that skill's own blows. Nought for every row that states none;
+	 * the parser refuses nought or less. `UCataclysmAuraSkill::StrikesFromBehindAsItBegins`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float RearHitsSeconds = 0.0f;
 
 	/** True when the cell parsed with no unreadable entry. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
@@ -2084,9 +2155,14 @@ public:
 	 * by asking the tag vocabulary for each of the three in turn, so a caller
 	 * writing Effect=Cripple in a skill cell does not have to know the kind and
 	 * the sheet stays the single place it is decided.
+	 *
+	 * A TAG ONCE FOUND IS REMEMBERED, so a caller may ask for the same one in every frame. Issue #3032.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Shape")
 	static FGameplayTag StatusTagFor(const FString& EffectName);
+
+	/** How many times `StatusTagFor` has searched the tag list, which a name it remembers does not make it do. */
+	static int32 StatusTagSearchesForTests();
 
 	/**
 	 * Read a comma-separated Tags cell into a container.

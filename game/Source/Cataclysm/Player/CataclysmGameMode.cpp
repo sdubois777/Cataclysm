@@ -16,6 +16,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Interface/CataclysmCharacterSelectWidget.h"
 #include "Interface/CataclysmHUD.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
@@ -389,6 +390,23 @@ bool ACataclysmGameMode::TravelTo(const TCHAR* Map, int32 WalkDungeonId)
 		UGameplayStatics::OpenLevel(this, FName(Map));
 	}
 	return true;
+}
+
+FString ACataclysmGameMode::BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier)
+{
+	UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(this);
+	if (!Instance)
+	{
+		return TEXT("This level has no game instance of this project's, so nothing can carry the fight to a dungeon.");
+	}
+	Instance->PendingPracticeCataclysm = Cataclysm;
+	Instance->PendingPracticeTier = Tier;
+	if (!TravelTo(UCataclysmCharacterSelectWidget::DungeonMap)) // A practice fight's: to the level with the floors.
+	{
+		Instance->PendingPracticeTier = 0;
+		return TEXT("The character could not leave this level, so the fight did not begin. The log says why.");
+	}
+	return FString();
 }
 
 bool ACataclysmGameMode::BeginSavingThisRun()

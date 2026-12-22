@@ -116,6 +116,8 @@ public:
 	 *
 	 * THE ONE PLACE A SWEPT RELOCATION IS MADE. `tools/tests/test_swept_moves_go_through_the_one_that_does_not_stick.py`
 	 * fails on a plain swept `SetActorLocation` or `AddActorWorldOffset` anywhere else in the game's source.
+	 *
+	 * SO IT IS WHERE A CREATURE NOTHING CAN MOVE IS LEFT WHERE IT STANDS (`ACataclysmCharacterBase::NothingMovesIt`).
 	 */
 	static void MoveWithoutSticking(AActor* Actor, const FVector& Delta);
 

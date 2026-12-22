@@ -33,10 +33,10 @@
  * THE FORGE'S DETERMINISTIC AFFIX AND AFFIX SHIFTING. Issue #47, slice F2, ruled by the coordinating session on
  * 2026-11-22.
  *
- * The Crafting sheet's rows: Deterministic Affix, Schematic Fragments, 5 residue and one base day for each tier of the
- * affix added, Base Gold 250; Affix Shifting, a Crystal of Instability, 15 residue, 1 base day, Base Gold 250. An
- * addition takes the affix and tier chosen, needs a free slot of the four and promotes the piece one rarity; a shift
- * draws another affix from the same position's pool and keeps the tier and roll. Both draws come from the item, the
+ * The Crafting sheet's rows: Deterministic Affix, Schematic Fragments, 5 residue, one base day, Base Gold 250; Affix
+ * Shifting, a Crystal of Instability, 15 residue, 1 base day, Base Gold 250. An addition takes the affix chosen, at tier 1
+ * (a hybrid's, at tier 3, is `CataclysmHybridTierTests.cpp`'s), needs a free slot of the four and promotes the piece one
+ * rarity; a shift draws another affix from the same position's pool and keeps the tier and roll. Both draws come from the item, the
  * run's mask and the day. The scene is `CataclysmForgeAffixesTests.cpp`'s, copied into this file's namespace because
  * the module is built in unity files. The fixed figures were computed with the Python copy in
  * `tools/tests/test_the_forge_adds_and_shifts_affixes.py`.
@@ -382,7 +382,8 @@ bool FCataclysmForgeAffixChangeShiftTest::RunTest(const FString&)
 	TestTrue(TEXT("the rarity is kept"), Plan.FromRarity == Plan.ToRarity);
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::AffixChangeQuestion(Plan, Affixes),
 			  FString(TEXT("Press again to shift affix 1, Flat evasion, to another stat, keeping tier 2 and its roll: one "
-						   "Crystal of Instability, 450 gold, residue 40 to 55, 1 day of the run; the new stat is drawn.")));
+						   "Crystal of Instability, 450 gold, residue 40 to 55, 1 day of the run; the new stat is drawn, never "
+						   "a hybrid: those start at tier 3.")));
 	TestTrue(TEXT("the same seed draws the same"),
 			 UCataclysmForge::AffixShiftOf(Item, 0, Seed, Affixes, Bases, 1, 1, 1000000).ToRow == Plan.ToRow);
 	TestEqual(TEXT("no Crystal of Instability"), UCataclysmForge::AffixShiftOf(Item, 0, Seed, Affixes, Bases, 0, 1, 1000000).Refusal,
@@ -518,7 +519,7 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
 	AddInfo(FString::Printf(TEXT("NOTHING LEARNED: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
-	const FString AddRow = UCataclysmForgeLayout::AddAffixRowLabel(FString());
+	const FString AddRow = UCataclysmForgeLayout::AddAffixRowLabel(FString(), 1);
 	TestEqual(TEXT("CONTROL: nothing learned, the helm's shifts and the add row"), Labels(Screen->AffixChangeActionsShown()),
 			  Shifts + TEXT(" | ") + AddRow);
 	TestTrue(TEXT("and the detail says why"),
@@ -553,7 +554,7 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	Screen->ClickActionForTests(UCataclysmForgeLayout::AddAffixChoiceButtonNameFor(Regeneration));
 	TestFalse(TEXT("choosing closes the list"), Screen->IsAddAffixListOpen());
 	TestEqual(TEXT("the add row names it"), Labels(Screen->AffixChangeActionsShown()),
-			  Shifts + TEXT(" | ") + UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Flat energy shield regeneration")));
+			  Shifts + TEXT(" | ") + UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Flat energy shield regeneration"), 1));
 	TestTrue(TEXT("and the choice is its first press, which asks"),
 			 Screen->MessageText().StartsWith(TEXT("Press again to add Flat energy shield regeneration at tier 1 as affix 3")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->Affixes.Num(), 2);

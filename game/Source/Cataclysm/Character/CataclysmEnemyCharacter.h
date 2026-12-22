@@ -14,6 +14,7 @@ class UCataclysmVitalAttributeSet;
 class UCataclysmCombatAttributeSet;
 class UCataclysmAllResistanceAttributeSet;
 class UStaticMeshComponent;
+struct FAnimUpdateRateParameters;
 struct FCollisionQueryParams;
 
 /**
@@ -69,6 +70,20 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/**
+	 * A creature that is not drawn advances its animation in one frame out of this many, by the time of all of them, so
+	 * its clips keep their times. One that is drawn advances it every frame. Issue #3032.
+	 *
+	 * "DRAWN" IS THE ENGINE'S WORD FOR IT: the body or its shadow was in the picture within the last second. The engine
+	 * already worked out the bones of drawn creatures only; what is saved here is the advancing itself, for the rest of
+	 * the floor.
+	 *
+	 * NO RULE WAITS FOR A CLIP. A blow lands on a timer set from where the marker sits in the clip
+	 * (`UCataclysmSwingTiming`), so the figure changes no fight. A sound a clip carries can start up to three frames late
+	 * for a creature nobody sees. FOUR IS THE ENGINE'S OWN DEFAULT.
+	 */
+	static constexpr int32 HiddenAnimationEveryNthFrame = 4;
+
 	// ----------------------------------------------------------------------
 	// A charge: the Movement shape, executed
 	// ----------------------------------------------------------------------
@@ -110,6 +125,9 @@ public:
 	 *   Issue #625. It is a parameter rather than a constant here because it
 	 *   belongs to the ability, and the two designed charges are on different
 	 *   creatures.
+	 *
+	 * WITH NO DAMAGE AND NO SHOVE IT TOUCHES NOBODY: it only carries the body, as
+	 * the Rift Duelist's roll does. See `StepCharge`.
 	 */
 	void BeginCharge(const FVector& ToPoint, float SpeedCmPerSecond,
 					 float HalfWidthCm, float DamagePercent,
@@ -1787,6 +1805,16 @@ public:
 	virtual bool SwingsAtWhatIsInReach() const { return false; }
 
 	/**
+	 * Where it runs next to get round to `Target`'s side before an attack it holds back until it is there; false, with
+	 * nothing written, when it is not circling. Asked by its brain once each thinking pass, after its abilities and
+	 * before it would swing or chase (`ACataclysmEnemyController::CircleRoundTo`). Only the Rift Duelist circles, since
+	 * 2026-12-21: "Circles to your side, rolls in and strikes twice" (step 5a of the Void plan).
+	 *
+	 * NOT CONST: the first pass that answers true is when the circling begins, and the creature remembers it.
+	 */
+	virtual bool CirclePlaceFor(const AActor* /*Target*/, FVector& /*OutPlace*/) { return false; }
+
+	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
 	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss and, since slice
 	 * L4 of the War boss, by the Warlord, whose level tables are the ones designed. Not saved, as above.
@@ -1869,15 +1897,18 @@ public:
 	float WalkSpeedMultiplierWithSlows() const;
 
 	/**
-	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515:
-	 * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
-	 * reduced Attack Speed." It names BOTH stats, so it is a factor of
+	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515,
+	 * and since the owner's Ravager tree edit of 2026-12-21: "Each second an enemy
+	 * stays within 4 metres of you, it moves and attacks 3% slower, up to 30%. It
+	 * recovers when it leaves." It names BOTH stats, so it is a factor of
 	 * `SpeedMultiplier` above, by that function's own rule.
 	 *
 	 * A SEPARATE SLOW, SO IT MULTIPLIES with Cripple and Commander: a crippled
-	 * creature near the holder is at 0.7 x 0.85. That is the genre's shape --
+	 * creature slowed by 15% is at 0.7 x 0.85. That is the genre's shape --
 	 * Path of Exile's Hinder and Maim both apply, and Temporal Chains multiplies
-	 * with Chill. Ruled 2026-09-24.
+	 * with Chill. Ruled 2026-09-24. BUT NOT WITH THE SIPHON'S SLOW: the larger of
+	 * the two is the factor, as only the strongest Hinder takes effect in Path of
+	 * Exile. Ruled 2026-11-25.
 	 *
 	 * STATE ON THE CREATURE, NOT A TAG, so nothing counts it as a debuff.
 	 * `UCataclysmDebuffs::GroundDownStep` notes it on every creature within a
@@ -1886,16 +1917,25 @@ public:
 	float GroundDownMultiplier() const;
 
 	/**
-	 * Note that a holder of Ground Down has this creature within its radius, for
-	 * `Percent` until the world's clock reaches `UntilSeconds`.
+	 * Note that a holder of Ground Down has this creature within its radius until
+	 * the world's clock reaches `UntilSeconds`.
 	 *
-	 * SEVERAL HOLDERS DO NOT STACK: while one runs, the larger percent holds,
-	 * as only the strongest Hinder takes effect in Path of Exile. Ruled
-	 * 2026-09-24. The later end time is kept.
+	 * THE SECONDS ARE COUNTED HERE, from the first note without a break, so two
+	 * holders do not count them twice. WHOLE SECONDS: `PercentPerSecond` for each
+	 * one stayed, `MostPercent` at the most. Once `UntilSeconds` passes with no
+	 * further note the slow is gone, and the next note starts the count again.
 	 */
-	void NoteGroundDown(float Percent, float UntilSeconds);
+	void NoteNearGroundDown(float PercentPerSecond, float MostPercent, float UntilSeconds);
 
-	/** The share Ground Down takes off both speeds right now, 0 to 100. */
+	/**
+	 * Slow both speeds by `Percent` until the world's clock reaches
+	 * `UntilSeconds`: the Siphon's slow (Sapping Cold). While one runs, the larger
+	 * percent holds, and the later end time is kept. Ruled 2026-09-24.
+	 */
+	void NoteBothSpeedsSlowed(float Percent, float UntilSeconds);
+
+	/** The share Ground Down or the Siphon takes off both speeds right now, the
+	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;
 
 	/**
@@ -2417,9 +2457,15 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float DesignedWalkSpeedCmPerSecond = 0.0f;
 
-	/** Ground Down's share and when it ends, in world seconds. Issue #1515. */
-	float GroundDownPercent = 0.0f;
+	/** Ground Down: since when a holder has been near without a break, until when
+	 *  that counts, both in world seconds, and the slow it has reached. Issue #1515. */
+	float GroundDownSince = 0.0f;
 	float GroundDownUntil = -1.0f;
+	float GroundDownPercent = 0.0f;
+
+	/** The Siphon's slow of both speeds and when it ends, in world seconds. */
+	float BothSpeedsSlowedPercent = 0.0f;
+	float BothSpeedsSlowedUntil = -1.0f;
 
 	/**
 	 * Nowhere to Run's hold. Issue #1515. Who holds this creature, until when,
@@ -3035,7 +3081,7 @@ protected:
 	 *
 	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
 	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
-	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * (the War creatures and the Void's through `ACataclysmDressedCreatureCharacter::PlaySwingAt`).
 	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.
@@ -3205,6 +3251,9 @@ protected:
 	static constexpr float LongestChargeStepCm = 75.0f;
 
 private:
+	/** Sets how often a creature's body advances its animation, drawn and not. See `HiddenAnimationEveryNthFrame`. */
+	static void SetAnimationRates(FAnimUpdateRateParameters* Rates);
+
 	/** See `GetHealthRemovedBySkill`. Issue #2764. */
 	TMap<FName, float> HealthRemovedBySkill;
 

@@ -5943,10 +5943,10 @@ bool FCataclysmUncountedScalingSourceTest::RunTest(const FString&)
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
 
-	// SEVEN OF THE ELEVEN SOURCES ARE COUNTED BY NOTHING -- Kill, Second, Meter,
-	// HitTaken, Bounce, Pierced and Pinned. A skill naming one has to deal its
-	// plain damage rather than a figure taken from whatever happened to be to
-	// hand. The Greatsword's Buried Fire is a real row that does.
+	// `Second` IS COUNTED BY A PLANTED WEAPON AND BY A SELF BUFF, and here there
+	// is neither. The strike has to deal its plain damage rather than a figure
+	// taken from whatever happened to be to hand. The Greatsword's Buried Fire
+	// is a real row that names it.
 	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Heavy,
 		TEXT("Radius=6; Angle=360; Burn=1; MoreDamagePer=12; ScalingSource=Second"),

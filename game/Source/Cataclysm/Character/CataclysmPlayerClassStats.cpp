@@ -2101,6 +2101,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_kill"),
 		TEXT("fervour_kill_decay_per_second"),
 		TEXT("fervour_kill_decay_grace_seconds"),
+		// THE SINGULARITY'S GENERATOR, 2026-12-21, the same way: Fervour a move of an enemy pays, asked by
+		// UCataclysmFervour::GainOnEnemyMoved with that enemy as the target; the decay without one, and its grace, both
+		// asked by UCataclysmFervour::MoveDecayStep.
+		TEXT("fervour_per_enemy_moved"),
+		TEXT("fervour_move_decay_per_second"),
+		TEXT("fervour_move_decay_grace_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic
@@ -3175,25 +3181,14 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetArmorPenetrationSuppressedAttribute()},
 			{UCataclysmDamageCalculation::MeleeEvasionSuppressedStat,
 			 Combat::GetMeleeEvasionSuppressedAttribute()},
-			// AND THE ONE STAT THAT SERVES TWO MORE OF THEM. Issue #1515.
+			// AND THE ONE STAT THAT SERVES THREE MORE OF THEM. Issue #1515.
 			// `Ravager_keystone_d_kA` Relentless grants it always;
 			// `Ravager_keystone_spine_003` Unstoppable grants the same stat
-			// while an enemy is within four metres. The two differ only in
-			// their row's condition, so one entry here serves both.
+			// while an enemy is within four metres, and `Ravager_keystone_a_kB`
+			// Nothing Moves You at 50 or more Fervour. The three differ only in
+			// their row's condition, so one entry here serves them all.
 			{ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat,
 			 Combat::GetMovementSpeedReductionSuppressedAttribute()},
-			// AND THE SECOND CLAUSE OF NOTHING MOVES YOU. Issue #1515.
-			// `Ravager_keystone_a_kB#2` grants it: a stun ends outright when the
-			// character kills the enemy that applied it. A flag, like the five
-			// above -- zero or above zero, and nothing in between means anything.
-			//
-			// WITHOUT THIS ENTRY THE ROW WOULD BE DROPPED IN SILENCE. `ApplyTo`
-			// loops over THIS MAP rather than over the modifiers, so a node
-			// granting a stat missing from it applies nothing, reports nothing,
-			// and leaves the character exactly as if the node had never been
-			// bought. That is what `attack_speed` did for some time, issue #120.
-			{ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat,
-			 Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute()},
 		};
 	}();
 
@@ -3638,6 +3633,34 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		++Written;
 	}
 
+	// WHAT THE CHARACTER'S HEALTH IS NOW, BEFORE ANY MAXIMUM IS WRITTEN, so it can be given back below. 2026-12-21.
+	//
+	// PASS TWO WRITES A MAXIMUM HEALTH THAT IS NOT THE FINISHED ONE: the mana Water to Blood converts and the rows that
+	// read the character's state are added after it. `UCataclysmVitalAttributeSet::PostAttributeChange` lowers health to
+	// any lowered maximum (issue #2190), so health standing above the unfinished one was lost at every item changed and
+	// every point spent.
+	//
+	// ONLY UP TO THE FINISHED MAXIMUM, so a refresh that really lowers it still lowers health, and only for a character
+	// already in play, because one arriving is filled below.
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const float HealthBefore =
+		PoolFill == ECataclysmPoolFill::LeaveAsTheyAre && AbilitySystem->HasAttributeSetForAttribute(Health)
+			? AbilitySystem->GetNumericAttribute(Health)
+			: 0.0f;
+	const auto GiveBackHealth = [AbilitySystem, &Health, HealthBefore]()
+	{
+		if (HealthBefore <= 0.0f)
+		{
+			return;
+		}
+		const float Kept = FMath::Min(
+			HealthBefore, AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		if (AbilitySystem->GetNumericAttribute(Health) < Kept)
+		{
+			AbilitySystem->SetNumericAttributeBase(Health, Kept);
+		}
+	};
+
 	// PASS TWO: EVERY OTHER STAT, WITH WHAT THE ATTRIBUTES CONTRIBUTE.
 	const UDataTable* AttributeTable = LoadAttributeTable();
 
@@ -3900,7 +3923,13 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Live->SetConvertedManaToHealth(ConvertedToHealth);
+
+		// HEALTH IS GIVEN BACK ON BOTH SIDES OF IT: before, so a row that reads the share of health held reads the share
+		// the character had, and after, because the live maximum can be the higher of the two. BEFORE THE AURAS ARE ASKED,
+		// which hold health to what they leave.
+		GiveBackHealth();
 		Live->RefreshLiveMaximumHealth();
+		GiveBackHealth();
 
 		// AND WHAT HELD AURAS RESERVE IS ASKED AGAIN, ruled 2026-11-27 by the coordinating session: "reprice auras
 		// LIVE, as Fervour reserves are". Gear put on or taken off and a point spent move the reduction stats, up or

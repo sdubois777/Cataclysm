@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -99,11 +100,16 @@ float UCataclysmDelayedDamage::DrainStep(AActor* Character)
 	// WHAT EVERY PARCEL OWES FOR THE TIME SINCE THE STEP BEFORE, added together. The component reads the world's
 	// clock, forgets the parcels of a dungeon that is not the one walked now, and removes each parcel as its last
 	// part is taken.
-	const float Due = AbilitySystem->TakeDelayedDamageDue();
+	bool bTheDoubles = false;
+	const float Due = AbilitySystem->TakeDelayedDamageDue(&bTheDoubles);
 	if (Due <= 0.0f)
 	{
 		return 0.0f;
 	}
+
+	// WHOSE DAMAGE THIS STEP IS, FOR A DEATH INSIDE THE WRITES BELOW: the corrupted double's when any of it was. #2693.
+	const FCataclysmHealthTakenBy TakenBy(AbilitySystem, bTheDoubles ? ECataclysmHealthTaker::TheDouble
+																	 : ECataclysmHealthTaker::SomebodyElse);
 
 	const float Current = AbilitySystem->GetNumericAttribute(Health);
 	if (Due < Current)

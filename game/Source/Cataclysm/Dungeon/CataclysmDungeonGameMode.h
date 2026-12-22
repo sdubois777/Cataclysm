@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Templates/SubclassOf.h"
@@ -35,6 +36,9 @@ class UDataTable;
  * floor, the share of its health and its potion charges it carries to the next floor, and the creature. Leaving a
  * dungeon alive resets all of it but not the mark ("the doubles return on the next dungeon"); killing it resets it
  * too, so a later crossing brings a fresh double a minute into a floor (J4, accepted 2026-11-02).
+ *
+ * AND WHETHER IT KILLED THE PLAYER, from the killing blow until the character stands back up, when the run is lost. Saved
+ * with the walk, because a player who quits between the two loads the death again. Issue #2693.
  */
 struct FCataclysmDoubleHunt
 {
@@ -44,6 +48,10 @@ struct FCataclysmDoubleHunt
 	float HealthShare = 1.0f;
 	TArray<float> PotionCharges;
 	TWeakObjectPtr<ACataclysmConsumptionDoubleCharacter> Creature;
+	bool bKilledThePlayer = false;
+
+	/** Whether the player has been warned of it on this floor. Not saved, so a load warns again. Issue #2693. */
+	bool bWarnedThisFloor = false;
 };
 
 /**
@@ -142,9 +150,19 @@ public:
 	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
 	 * character goes back to is the next run's, begun at once at the same tier.
 	 *
+	 * A WALK MADE WHILE THE CAMPAIGN IS KEPT, a practice fight's, ends here as well, won or lost: the campaign is given
+	 * back in its place, and nothing is restocked or written (`UCataclysmKeptCampaign::GiveBack`).
+	 *
 	 * @return whether the trip began
 	 */
 	bool ReturnToTheCapital();
+
+	/**
+	 * Begin a practice fight on this level's floors, at once: see `ACataclysmGameMode::BeginPracticeFight`. In the middle
+	 * of a walk too, which goes on from where it was when the fight ends; and during a practice fight, which begins again as
+	 * asked.
+	 */
+	virtual FString BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier) override;
 
 	/**
 	 * Looks at the wave every `SecondsBetweenWaveChecks` and brings the next one
@@ -625,11 +643,27 @@ public:
 	bool EndTheDungeonForADeath();
 
 	/**
+	 * Keeps that the player's corrupted double killed them, for `EndTheDungeonForADeath` to lose the run by when the
+	 * character stands back up. Issue #2693. `ACataclysmPlayerCharacter::HandleDeath` is the caller, before the death's
+	 * save is written, when `FCataclysmDoublesDamage::IsKilling` says the damage was the double's.
+	 *
+	 * NOTHING FOR A PLAYER WHO IS NOT MARKED: killing the double clears the mark, and nothing it left behind loses the run.
+	 */
+	void NoteThePlayerKilledByTheDouble();
+
+	/** The clock of the Timed dungeon being walked. Not running in any other. See `FCataclysmTimedClock`. */
+	const FCataclysmTimedClock& ClockOfTheWalk() const { return TimedClock; }
+
+	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
+	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
+
+	/**
 	 * The words saying what the last death in a dungeon of the empire cost, from the run this game mode walks for:
 	 * `UCataclysmEmpireMapLayout::LastDeathLine`. Empty with no run, or no death in it. Issue #41, 2026-11-02.
 	 *
 	 * AFTER A DEATH THAT LOST THE RUN, the lost-run line of the run begun after it instead
 	 * (`UCataclysmEmpireMapLayout::LastRunLostLine`): the coordinating session's ruling R2 of 2026-12-04 on issue #3034.
+	 * AND AFTER A DEATH IN A PRACTICE FIGHT, that the fight is over and nothing of it is kept (`BeginPracticeFight`).
 	 *
 	 * HERE BECAUSE `ACataclysmPlayerCharacter::Revive` NEEDS THE RUN THIS GAME MODE USES, and a test world's run is
 	 * handed to the game mode through `SetEmpireRunForTests` rather than found on a game instance.
@@ -1759,13 +1793,17 @@ public:
 
 private:
 	/**
-	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon. Issue #3034.
-	 * Reads the arena died in (the floor being walked) and how many there were, marks the run lost
+	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon (issue #3034)
+	 * and, since issue #2693, for a death by the player's corrupted double in any dungeon.
+	 * Reads the arena or floor died in (the floor being walked) and how many there were, marks the run lost
 	 * (`UCataclysmEmpireRun::LoseTheRun`, which drops the walk's owed days), leaves the walk, says the play loop's line,
 	 * and hands over to `UCataclysmGameInstance::BeginTheRunAfterALoss`, which begins the next run at the same tier.
 	 * Answers true: the walk ended.
+	 *
+	 * A PLAYER THE DOUBLE KILLED IS CONSUMED, which takes the mark and the captured build off the character and leaves the
+	 * residue on its worn items: only killing the double clears that. The owner's decision of 2026-11-02 (O1).
 	 */
-	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon);
+	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble);
 
 	/** See `LastDeathLostTheRun`. */
 	bool bLastDeathLostTheRun = false;
@@ -3047,8 +3085,8 @@ public:
 
 	/**
 	 * Whether `Creature` is one that never moves: a floor source -- the Heavenly Core, a beacon, a bloom, a sarcophagus
-	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which none is
-	 * today. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
+	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which the Void Nexus
+	 * is. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
 	 *
 	 * A PLAYER CANNOT LEAD ONE ANYWHERE, so a floor rule that makes a creature unkillable where it stands makes one of
 	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The two rules that could,
@@ -3251,6 +3289,13 @@ public:
 	 * built with no empire behind it is the floor it always was.
 	 */
 	static TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassFor(ECataclysmType Cataclysm);
+
+	/**
+	 * The class of the boss this arena is given: `CataclysmBossClassFor`'s, except that THE VOID NEXUS STANDS ONLY WHILE
+	 * THE CAMPAIGN IS KEPT, as in a practice fight. It has no attack yet and a campaign can face the Void from tier 4, where
+	 * a boss that does nothing would be a win for nothing. This function goes when `CataclysmBossClassFor` names the Nexus.
+	 */
+	TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassHere() const;
 
 	/**
 	 * The class a saved creature comes back as in place of its archetype's, or null for its archetype's: the Cataclysm
@@ -4844,8 +4889,20 @@ private:
 	 */
 	void NoteDeathForTheConsumptionDouble(const struct FCataclysmDeathNotice& Notice);
 
+	/** A Timed dungeon's clock is given the seconds of the floor the walk is on, at the run's tier. */
+	void GiveTheTimedClockThisFloor();
+
+	/** A Timed dungeon's clock on every frame of play: the time off it, and the character's death at nought. */
+	void StepTheTimedClock(float DeltaSeconds);
+
+	/** A Timed dungeon's clock on every death: a second for a kill by the player or anything of theirs that pays. */
+	void NoteDeathForTheTimedClock(const struct FCataclysmDeathNotice& Notice);
+
 	/** The double's hunt, all of it, back to where a dungeon begins: leaving a dungeon, and killing the double. */
 	void ResetTheConsumptionDoubleHunt();
+
+	/** Puts a warning of the double on the player's screen. Nothing for empty words. See `FCataclysmDoubleWarning`. */
+	void WarnOfTheDouble(const FString& Words);
 
 	/**
 	 * Sets `bDoubleHuntsThisFloor` from the mark, as a floor is entered, and redraws the floor panel when it changed.
@@ -7071,6 +7128,9 @@ private:
 
 	/** The corrupted double's hunt. See `FCataclysmDoubleHunt`. Issue #2688. */
 	FCataclysmDoubleHunt DoubleHunt;
+
+	/** The walk's: the Timed dungeon's clock. */
+	FCataclysmTimedClock TimedClock;
 
 	/** See `ConsumptionDoubleHuntsThisFloor`. The floor's, set as it is entered. */
 	bool bDoubleHuntsThisFloor = false;
