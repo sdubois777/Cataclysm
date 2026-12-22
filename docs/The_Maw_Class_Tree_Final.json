@@ -1,0 +1,2568 @@
+{
+  "version": "1.0",
+  "metadata": {
+    "name": "The Maw Class Tree",
+    "description": "Void class: it eats weak enemies next to it and uses what is in its belly.",
+    "createdAt": "2026-12-22T17:56:01.000Z",
+    "updatedAt": "2026-12-22T17:56:01.000Z",
+    "pointBudget": 230
+  },
+  "viewport": {
+    "x": 1200.0,
+    "y": 200.0,
+    "zoom": 0.45
+  },
+  "nodes": [
+    {
+      "id": "basic_spine_000",
+      "position": {
+        "x": -1080.0,
+        "y": 0.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Fervour",
+        "description": "You eat an enemy within 3 metres when your hit kills it or leaves it below your eating limit, which is 15% of its health and never rises above 50%. A Boss cannot be eaten, and neither can an enemy that takes no damage at that moment. An enemy you eat stays in your belly as a meal for 10 seconds, and there is room for 10 meals. It generates 4 Fervour, or 8 for an Elite, 12 for a Legendary and 20 for a Herald. Your hits on a Boss generate 3 each, at most twice a second. While you have this, hunger takes 2 Fervour per second in a dungeon. Hunger is a decay of Fervour. Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_001",
+      "position": {
+        "x": -1046.8,
+        "y": -265.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Sharp Teeth",
+        "description": "+1% increased damage per point, and another +1% per point against enemies below 50% health.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_002",
+      "position": {
+        "x": -1046.8,
+        "y": 265.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Toward the Next",
+        "description": "+2% increased Movement Speed per point for 4 seconds after you eat an enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_003",
+      "position": {
+        "x": -1097.5,
+        "y": -504.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Broad Frame",
+        "description": "+1.5% increased Maximum Health per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_004",
+      "position": {
+        "x": -914.8,
+        "y": -818.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Full Weight",
+        "description": "+0.3% increased damage per point for each meal in your belly.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_005",
+      "position": {
+        "x": -1061.6,
+        "y": 576.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Particular Taste",
+        "description": "+0.1% chance per point to eat a dropped piece of Legendary or better gear, and +1% increased damage per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_006",
+      "position": {
+        "x": -633.9,
+        "y": -1050.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "To the Last Crumb",
+        "description": "+5% increased Fervour gained per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_007",
+      "position": {
+        "x": -767.3,
+        "y": 957.7
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Bigger Mouthful",
+        "description": "Your eating limit rises by 0.5% per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_008",
+      "position": {
+        "x": -292.2,
+        "y": -1172.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Warm Meal",
+        "description": "Each meal you digest restores 0.25% of your maximum health per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_009",
+      "position": {
+        "x": -330.9,
+        "y": 1161.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Used to Hunger",
+        "description": "Hunger takes 0.1 less Fervour per second per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_010",
+      "position": {
+        "x": 107.0,
+        "y": -1222.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Layer of Fat",
+        "description": "+0.15% Damage Reduction per point for each meal in your belly.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_001",
+      "position": {
+        "x": -907.5,
+        "y": -105.8
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Bigger Bites",
+        "description": "Your eating limit rises by 1% for every 10 Fervour you hold, up to 10%.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_002",
+      "position": {
+        "x": -1015.0,
+        "y": -907.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Rich Meat",
+        "description": "An Elite you eat becomes 2 separate meals in your belly, a Legendary 3 and a Herald 5.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_003",
+      "position": {
+        "x": 501.8,
+        "y": -1126.9
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Long Tongue",
+        "description": "An enemy that one of your skills is pulling is eaten as soon as it is below your eating limit, at any distance and without a hit. A single pull counts for 1 second.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem0",
+      "position": {
+        "x": -205.1,
+        "y": -1040.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Smell of Blood",
+        "description": "+2% increased damage per point against enemies below 50% health.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem1",
+      "position": {
+        "x": 73.1,
+        "y": -1032.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Quick Jaws",
+        "description": "+1% increased Attack Speed per point, and another +1% per point for 4 seconds after you eat an enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem2",
+      "position": {
+        "x": 378.1,
+        "y": -977.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "No Getting Up",
+        "description": "Enemies below 50% health deal 1.5% less damage to you per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a0",
+      "position": {
+        "x": -174.2,
+        "y": -883.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Soft Spot",
+        "description": "+1.5% Critical Strike Chance per point against enemies below 50% health.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a1",
+      "position": {
+        "x": -149.4,
+        "y": -758.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Shaken Apart",
+        "description": "+4% Critical Strike Multiplier per point for 4 seconds after you eat an enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a2",
+      "position": {
+        "x": -124.7,
+        "y": -632.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Drink It Down",
+        "description": "Each enemy you eat restores 0.5% of your maximum mana per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b0",
+      "position": {
+        "x": 92.7,
+        "y": -889.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Stretched Neck",
+        "description": "You can eat an enemy from 0.1 metres further away per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b1",
+      "position": {
+        "x": 92.1,
+        "y": -760.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "In Your Face",
+        "description": "+2% increased damage per point against enemies within 3 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b2",
+      "position": {
+        "x": 76.7,
+        "y": -633.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Floor Scraps",
+        "description": "Each enemy that dies within 5 metres of you restores 0.3% of your maximum health per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_c0",
+      "position": {
+        "x": 352.7,
+        "y": -828.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Eager Hands",
+        "description": "Each enemy you eat takes 0.05 seconds per point off the remaining cooldown of your other skills.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_c1",
+      "position": {
+        "x": 309.1,
+        "y": -694.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Table Manners",
+        "description": "+2% increased Cooldown Reduction per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kA",
+      "position": {
+        "x": -95.0,
+        "y": -481.9
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Second Helping",
+        "description": "Each enemy you eat raises your eating limit by 2%, up to 10%. This ends when you eat nothing for 3 seconds.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kB",
+      "position": {
+        "x": 58.2,
+        "y": -481.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Carrion",
+        "description": "You also eat every enemy that dies within 5 metres of you, whatever killed it. A Boss is never eaten.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kC",
+      "position": {
+        "x": 246.6,
+        "y": -554.0
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Five Courses",
+        "description": "Every fifth enemy you eat makes all your skills ready again, except your Ultimate.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem0",
+      "position": {
+        "x": -946.2,
+        "y": -493.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Hard Skin",
+        "description": "+2% increased Armor per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem1",
+      "position": {
+        "x": -771.7,
+        "y": -690.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Hard to Budge",
+        "description": "+1% Damage Reduction per point while there are at least 3 meals in your belly.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem2",
+      "position": {
+        "x": -541.3,
+        "y": -897.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Low to the Ground",
+        "description": "+4 Crowd Control Resistance per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a0",
+      "position": {
+        "x": -823.6,
+        "y": -395.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Acid",
+        "description": "+3% increased damage per point for 4 seconds after you digest a meal.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a1",
+      "position": {
+        "x": -713.7,
+        "y": -328.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Down to the Bone",
+        "description": "Each meal you digest generates 0.25 Fervour per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a2",
+      "position": {
+        "x": -597.4,
+        "y": -274.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Close Heat",
+        "description": "+2% increased damage per point against enemies within 4 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b0",
+      "position": {
+        "x": -656.8,
+        "y": -607.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Padding",
+        "description": "+0.5% increased Armor per point for each meal in your belly.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b1",
+      "position": {
+        "x": -562.8,
+        "y": -520.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Lying Heavy",
+        "description": "Meals stay in your belly 0.5 seconds longer per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b2",
+      "position": {
+        "x": -468.8,
+        "y": -433.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Steady Supply",
+        "description": "+0.05% Life Leech per point for each meal in your belly.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_c0",
+      "position": {
+        "x": -452.4,
+        "y": -778.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Strong Constitution",
+        "description": "Harmful effects on you last 4% less long per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_c1",
+      "position": {
+        "x": -370.8,
+        "y": -663.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Used to Poison",
+        "description": "+2 to all resistances per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kA",
+      "position": {
+        "x": -457.9,
+        "y": -210.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Bile",
+        "description": "Each meal you digest deals 50% of your weapon damage to every enemy within 4 metres of you. This is not a hit.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kB",
+      "position": {
+        "x": -356.0,
+        "y": -329.1
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Slow Stomach",
+        "description": "The time of your meals runs only while an enemy is within 10 metres of you.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kC",
+      "position": {
+        "x": -295.8,
+        "y": -529.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Iron Stomach",
+        "description": "Each enemy you eat removes the harmful effect that has been on you longest, and you cannot suffer that effect again for 5 seconds.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem0",
+      "position": {
+        "x": -946.2,
+        "y": 493.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Bigger Prey",
+        "description": "+3% increased damage per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem1",
+      "position": {
+        "x": -771.7,
+        "y": 690.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Worth the Trouble",
+        "description": "Each Elite or stronger enemy you eat generates 1 more Fervour per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem2",
+      "position": {
+        "x": -541.3,
+        "y": 897.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Wrestler",
+        "description": "+1% Damage Reduction per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a0",
+      "position": {
+        "x": -823.6,
+        "y": 395.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Taste for Gold",
+        "description": "+0.15% chance per point to eat a dropped piece of Legendary or better gear, and +1% Critical Strike Chance per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a1",
+      "position": {
+        "x": -713.7,
+        "y": 328.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Crack the Shell",
+        "description": "Your hits ignore 3% of the Armor of Elite and stronger enemies per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a2",
+      "position": {
+        "x": -597.4,
+        "y": 274.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Never Too Big",
+        "description": "+3% increased damage per point against Bosses.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b0",
+      "position": {
+        "x": -656.8,
+        "y": 607.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Locked Jaw",
+        "description": "+1% increased Attack Speed per point for 2 seconds after you hit a Boss.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b1",
+      "position": {
+        "x": -562.8,
+        "y": 520.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Long Fight",
+        "description": "+4% Critical Strike Multiplier per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b2",
+      "position": {
+        "x": -468.8,
+        "y": 433.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Red to the Wrists",
+        "description": "+0.5% Life Leech per point while an Elite or stronger enemy is within 15 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_c0",
+      "position": {
+        "x": -452.4,
+        "y": 778.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Loud Eater",
+        "description": "+2% increased damage per point for 6 seconds after you eat an Elite or stronger enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_c1",
+      "position": {
+        "x": -370.8,
+        "y": 663.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Nowhere Quick",
+        "description": "+3% increased damage per point against enemies that cannot move.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kA",
+      "position": {
+        "x": -457.9,
+        "y": 210.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Bite Through",
+        "description": "Each time you have taken 5% of a Boss's maximum health, you bite a piece off it. That counts as eating an Elite.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kB",
+      "position": {
+        "x": -356.0,
+        "y": 329.1
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Gnaw",
+        "description": "Your hits on an Elite or stronger enemy within 3 metres also take 3% of its maximum health, up to 100% of your weapon damage, at most once a second.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kC",
+      "position": {
+        "x": -295.8,
+        "y": 529.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "They Watched",
+        "description": "When you eat an Elite or stronger enemy, every other enemy within 8 metres is held for 2 seconds. A Boss is not.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_25",
+      "position": {
+        "x": -1700.0,
+        "y": 360.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "How You Feed",
+        "description": "Unlocks at 25 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Drawn Breath",
+            "description": "Enemies below your eating limit within 8 metres are drawn toward you, at 0.5 metres per second for each meal in your belly."
+          },
+          {
+            "name": "Spit It Out",
+            "description": "Each use of your Heavy skill spits your newest meal at the nearest enemy within 10 metres. It deals 150% of your weapon damage to every enemy within 2 metres of it, or 300% when the meal was an Elite or stronger. This is not a hit."
+          },
+          {
+            "name": "First Bite",
+            "description": "While your belly is empty, you can eat an enemy from up to 12 metres away, and when you do, you move to it at once."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 25
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_50",
+      "position": {
+        "x": -1700.0,
+        "y": 120.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "What the Belly Is For",
+        "description": "Unlocks at 50 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Something in the Way",
+            "description": "A hit that would take more than 10% of your maximum health destroys your newest meal instead and does nothing to you, at most once every 4 seconds."
+          },
+          {
+            "name": "Mouth in the Ground",
+            "description": "Where your area skills strike, a mouth opens for 2 seconds. You eat every enemy below your eating limit within 2 metres of its centre, without a hit."
+          },
+          {
+            "name": "Fast Stomach",
+            "description": "Meals last 3 seconds instead of 10, and everything that happens when you digest a meal happens twice."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 50
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_100",
+      "position": {
+        "x": -1700.0,
+        "y": -120.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "The Large Meal",
+        "description": "Unlocks at 100 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Everything at Once",
+            "description": "Your Ultimate first digests every meal in your belly at once, and deals 10% more damage for each of them."
+          },
+          {
+            "name": "Bite Off More",
+            "description": "At full Fervour your next hit on an Elite or stronger enemy within 3 metres spends all your Fervour and eats that enemy, whatever its health. A Boss takes 1,000% of your weapon damage instead."
+          },
+          {
+            "name": "Swallowed Pain",
+            "description": "Half of the damage of each hit you take is taken from your health over 4 seconds instead of at once. Each enemy you eat removes what is left of it."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 100
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_200",
+      "position": {
+        "x": -1700.0,
+        "y": -360.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "What You Have Become",
+        "description": "Unlocks at 200 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Jaws of the Abyss",
+            "description": "Each second you eat every enemy below your eating limit within 5 metres, without a hit. The limit rises by 1% for each meal in your belly."
+          },
+          {
+            "name": "All of It",
+            "description": "When there are 10 meals in your belly and an enemy is within 12 metres, you spit all of them out at once. Each deals 300% of your weapon damage to every enemy within 2 metres of where it lands. No enemy is hit by more than three. This is not a hit."
+          },
+          {
+            "name": "Ouroboros",
+            "description": "Hunger takes 2% of your maximum health per second instead of Fervour, and each second counts as digesting a meal. Hunger cannot kill you."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 200
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem0",
+      "position": {
+        "x": -205.1,
+        "y": 1040.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Always Moving",
+        "description": "+1% increased Movement Speed per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem1",
+      "position": {
+        "x": 39.1,
+        "y": 1040.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Gaunt",
+        "description": "+1% evasion chance per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem2",
+      "position": {
+        "x": 327.1,
+        "y": 988.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Growling Stomach",
+        "description": "+2% increased damage per point while you hold less than 30 Fervour.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a0",
+      "position": {
+        "x": -174.2,
+        "y": 883.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Coiled",
+        "description": "+3% increased Cooldown Reduction per point for your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a1",
+      "position": {
+        "x": -149.4,
+        "y": 758.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Landing Bite",
+        "description": "+2% increased damage per point for 3 seconds after you use your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a2",
+      "position": {
+        "x": -124.7,
+        "y": 632.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Hard Landing",
+        "description": "+1.5% Damage Reduction per point for 3 seconds after you use your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kA",
+      "position": {
+        "x": -95.0,
+        "y": 481.9
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Jaws First",
+        "description": "Where your Movement skill ends, you eat every enemy within 3 metres that is below your eating limit, without a hit. The limit is 15% higher for this.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b0",
+      "position": {
+        "x": 107.5,
+        "y": 887.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Nothing to Carry",
+        "description": "+2% increased Movement Speed per point while your belly is empty.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b1",
+      "position": {
+        "x": 92.1,
+        "y": 760.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Thin as a Rail",
+        "description": "+2% evasion chance per point while your belly is empty.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b2",
+      "position": {
+        "x": 76.7,
+        "y": 633.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Hollow",
+        "description": "+3% increased damage per point while your belly is empty.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kB",
+      "position": {
+        "x": 58.2,
+        "y": 481.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Lean",
+        "description": "While your belly is empty you pass through enemies, and nothing can lower your Movement Speed.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_c0",
+      "position": {
+        "x": 366.4,
+        "y": 822.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Do Not Touch",
+        "description": "+2% increased damage per point for 3 seconds after an enemy hits you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_c1",
+      "position": {
+        "x": 309.1,
+        "y": 694.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Come Closer",
+        "description": "+1.5% Damage Reduction per point against enemies within 3 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kC",
+      "position": {
+        "x": 246.6,
+        "y": 554.0
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Eat the Hand",
+        "description": "When an enemy below your eating limit hits you from within 3 metres, the hit does nothing and you eat that enemy.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    }
+  ],
+  "uiElements": [
+    {
+      "id": "ui_textLabel_frame_1",
+      "type": "ui_textLabel",
+      "position": {
+        "x": -60.0,
+        "y": 0.0
+      },
+      "zIndex": -1,
+      "dragHandle": ".ui-drag-handle",
+      "data": {
+        "kind": "ui_textLabel",
+        "color": "#e2e8f0",
+        "opacity": 0.7,
+        "text": "THE MAW",
+        "fontSize": 22
+      },
+      "measured": {
+        "width": 132,
+        "height": 33
+      },
+      "selected": false,
+      "dragging": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_1",
+      "source": "basic_spine_000",
+      "target": "basic_spine_001",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 1
+      },
+      "selected": false
+    },
+    {
+      "id": "e_2",
+      "source": "basic_spine_000",
+      "target": "basic_spine_002",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 1
+      },
+      "selected": false
+    },
+    {
+      "id": "e_3",
+      "source": "basic_spine_001",
+      "target": "basic_spine_003",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_4",
+      "source": "basic_spine_003",
+      "target": "basic_spine_004",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_5",
+      "source": "basic_spine_002",
+      "target": "basic_spine_005",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 3
+      },
+      "selected": false
+    },
+    {
+      "id": "e_6",
+      "source": "basic_spine_004",
+      "target": "basic_spine_006",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 5
+      },
+      "selected": false
+    },
+    {
+      "id": "e_7",
+      "source": "basic_spine_005",
+      "target": "basic_spine_007",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 5
+      },
+      "selected": false
+    },
+    {
+      "id": "e_8",
+      "source": "basic_spine_006",
+      "target": "basic_spine_008",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_9",
+      "source": "basic_spine_007",
+      "target": "basic_spine_009",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_10",
+      "source": "basic_spine_008",
+      "target": "basic_spine_010",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_11",
+      "source": "basic_spine_001",
+      "target": "keystone_spine_001",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 12
+      },
+      "selected": false
+    },
+    {
+      "id": "e_12",
+      "source": "basic_spine_004",
+      "target": "keystone_spine_002",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 10
+      },
+      "selected": false
+    },
+    {
+      "id": "e_13",
+      "source": "basic_spine_010",
+      "target": "keystone_spine_003",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_14",
+      "source": "basic_spine_008",
+      "target": "basic_a_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_15",
+      "source": "basic_a_stem0",
+      "target": "basic_a_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_16",
+      "source": "basic_a_stem1",
+      "target": "basic_a_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_17",
+      "source": "basic_a_stem1",
+      "target": "basic_a_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_18",
+      "source": "basic_a_a0",
+      "target": "basic_a_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_19",
+      "source": "basic_a_a1",
+      "target": "basic_a_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_20",
+      "source": "basic_a_stem1",
+      "target": "basic_a_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_21",
+      "source": "basic_a_b0",
+      "target": "basic_a_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_22",
+      "source": "basic_a_b1",
+      "target": "basic_a_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_23",
+      "source": "basic_a_stem2",
+      "target": "basic_a_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_24",
+      "source": "basic_a_c0",
+      "target": "basic_a_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_25",
+      "source": "basic_a_a2",
+      "target": "keystone_a_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_26",
+      "source": "basic_a_b2",
+      "target": "keystone_a_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_27",
+      "source": "basic_a_c1",
+      "target": "keystone_a_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_42",
+      "source": "basic_spine_001",
+      "target": "basic_b_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_43",
+      "source": "basic_b_stem0",
+      "target": "basic_b_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_44",
+      "source": "basic_b_stem1",
+      "target": "basic_b_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_45",
+      "source": "basic_b_stem1",
+      "target": "basic_b_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_46",
+      "source": "basic_b_a0",
+      "target": "basic_b_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_47",
+      "source": "basic_b_a1",
+      "target": "basic_b_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_48",
+      "source": "basic_b_stem1",
+      "target": "basic_b_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_49",
+      "source": "basic_b_b0",
+      "target": "basic_b_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_50",
+      "source": "basic_b_b1",
+      "target": "basic_b_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_51",
+      "source": "basic_b_stem2",
+      "target": "basic_b_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_52",
+      "source": "basic_b_c0",
+      "target": "basic_b_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_53",
+      "source": "basic_b_a2",
+      "target": "keystone_b_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_54",
+      "source": "basic_b_b2",
+      "target": "keystone_b_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_55",
+      "source": "basic_b_c1",
+      "target": "keystone_b_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_56",
+      "source": "basic_spine_002",
+      "target": "basic_c_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_57",
+      "source": "basic_c_stem0",
+      "target": "basic_c_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_58",
+      "source": "basic_c_stem1",
+      "target": "basic_c_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_59",
+      "source": "basic_c_stem1",
+      "target": "basic_c_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_60",
+      "source": "basic_c_a0",
+      "target": "basic_c_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_61",
+      "source": "basic_c_a1",
+      "target": "basic_c_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_62",
+      "source": "basic_c_stem1",
+      "target": "basic_c_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_63",
+      "source": "basic_c_b0",
+      "target": "basic_c_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_64",
+      "source": "basic_c_b1",
+      "target": "basic_c_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_65",
+      "source": "basic_c_stem2",
+      "target": "basic_c_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_66",
+      "source": "basic_c_c0",
+      "target": "basic_c_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_67",
+      "source": "basic_c_a2",
+      "target": "keystone_c_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_68",
+      "source": "basic_c_b2",
+      "target": "keystone_c_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_69",
+      "source": "basic_c_c1",
+      "target": "keystone_c_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_70",
+      "source": "basic_spine_009",
+      "target": "basic_d_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_71",
+      "source": "basic_d_stem0",
+      "target": "basic_d_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_72",
+      "source": "basic_d_stem1",
+      "target": "basic_d_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_73",
+      "source": "basic_d_stem1",
+      "target": "basic_d_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_74",
+      "source": "basic_d_stem2",
+      "target": "basic_d_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_75",
+      "source": "basic_d_stem2",
+      "target": "basic_d_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_76",
+      "source": "basic_d_a0",
+      "target": "basic_d_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_77",
+      "source": "basic_d_a1",
+      "target": "basic_d_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_78",
+      "source": "basic_d_a2",
+      "target": "keystone_d_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_79",
+      "source": "basic_d_b0",
+      "target": "basic_d_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_80",
+      "source": "basic_d_b1",
+      "target": "basic_d_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_81",
+      "source": "basic_d_b2",
+      "target": "keystone_d_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_82",
+      "source": "basic_d_c0",
+      "target": "basic_d_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_83",
+      "source": "basic_d_c1",
+      "target": "keystone_d_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    }
+  ]
+}

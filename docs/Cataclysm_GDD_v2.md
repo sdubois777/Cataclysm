@@ -987,7 +987,7 @@ Those seven figures are judgements under the owner's delegation of unstated numb
 
 **The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two examples: the Masochist's Bloodletting grants a flat amount per second while the character is at or below 50% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
 
-The ten generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and the Singularity's on 2026-12-21 with its own:
+The eleven generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, the Singularity's on 2026-12-21 and The Maw's on 2026-12-22 with their own:
 
   
 
@@ -1003,6 +1003,7 @@ The ten generators designed so far, one per class, each granted by that class's 
 | Necromancer (Death) | 1 each time an enemy dies within 10 metres of it or to one of its minions | Nothing. Fervour keeps its default of not decaying, which is what lets its minions reserve it |
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
 | Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds for each enemy | Fervour decays at 5 per second after 4 seconds without either |
+| The Maw (Void) | 4 for each enemy it eats, 8 for an Elite, 12 for a Legendary and 20 for a Herald, and 3 for each of its hits on a Boss, at most twice a second | Hunger takes 2 per second all the time in a dungeon, and nothing outside one |
 
   
 
@@ -1026,7 +1027,7 @@ The ten generators designed so far, one per class, each granted by that class's 
 
   
 
-The node graphs are the ten files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity, the first of the Void's. The other 14 class trees are not designed; issue #24 covers them.
+The node graphs are the eleven files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity and The Maw of the Void's. The other 13 class trees are not designed; issue #24 covers them.
 
   
 

@@ -1666,7 +1666,8 @@ AUTHORED_OPTIONS = 120
 #: 2026-11-24, were written into its four oaths (`tools/apply_war_vow_sentences_2026_11_25.py`).
 #: AND TO 120 ON 2026-12-21, when the Singularity's tree landed with twelve. None of its options has a row yet, so
 #: `AUTHORED_OPTIONS` does not move.
-NAMED_OPTIONS = 120
+#: AND TO 132 ON 2026-12-22, when The Maw's tree landed with twelve.
+NAMED_OPTIONS = 132
 
 #: How many nodes there are altogether, so the share is visible in the failure
 #: message rather than needing to be worked out.
@@ -1685,7 +1686,9 @@ NAMED_OPTIONS = 120
 #: the Abomination half moved off Gathered Remains: 73.
 #:
 #: 661 UNTIL 2026-12-21, when the Singularity's tree landed with 74 nodes.
-TOTAL_NODES = 735
+#:
+#: 735 UNTIL 2026-12-22, when The Maw's tree landed with 74 nodes.
+TOTAL_NODES = 809
 
 
 def rows_of(path: pathlib.Path) -> list[dict]:

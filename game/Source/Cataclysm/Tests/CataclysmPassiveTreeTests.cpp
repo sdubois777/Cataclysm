@@ -2652,8 +2652,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
 	//
 	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
+	//
+	// ELEVEN SINCE 2026-12-22, when The Maw's was added.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 11);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2664,6 +2666,7 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
 	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
+	TestTrue(TEXT("The Maw"), Trees.Contains(TEXT("The Maw")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
