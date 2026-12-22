@@ -295,19 +295,20 @@ public:
 
 	/**
 	 * What crossing the threshold does, in the design's words: `docs/Cataclysm_GDD_v2.md`, "What crossing it does",
-	 * its first two sentences word for word. Issue #2688 added it when the mark and the double became real.
+	 * its first three sentences word for word. Issue #2688 added it when the mark and the double became real, and issue
+	 * #2693 its third sentence, when being killed by the double began to end the run.
 	 */
 	static constexpr const TCHAR* ThresholdConsequence =
 		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "
-			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills.");
+			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills. If the "
+			 "double kills the player, the run is lost.");
 
 	/**
 	 * The question asked before an equip crosses the threshold, in one line.
 	 *
 	 * IT STATES THE TOTAL, THE THRESHOLD AND THE CONSEQUENCE, AND PROMISES NOTHING ELSE. Ruled 2026-11-01 that it
 	 * promises nothing that does not happen; the consequence, `ThresholdConsequence`, was added by issue #2688 once the
-	 * mark and the double that hunts a marked character existed. Being consumed is not mentioned: it does not exist
-	 * yet (#2693).
+	 * mark and the double that hunts a marked character existed, and by issue #2693 once a kill by it ended the run.
 	 */
 	static FString ThresholdQuestion(const FString& ItemName,
 									 const FCataclysmThresholdCrossing& Crossing);

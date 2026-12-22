@@ -12,6 +12,7 @@
 // For the last blow this character took, which a death reads to say who
 // dealt it. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For the kinds of stack this component keeps a count of. Issue #1002. The
@@ -6285,10 +6286,12 @@ public:
 	 * `UCataclysmDelayedDamage::DrainStep` writes the answer to health. Parcels of a dungeon that is not the one
 	 * walked now are removed and owe nothing, and a parcel is removed when its last part is taken.
 	 *
+	 * @param bOutTheDoubles whether any of what is due was taken from a blow of the player's corrupted double (#2693)
+	 *
 	 * BY THE WORLD'S CLOCK AND NOT BY THE LENGTH OF A STEP, through `DelayedDamageOwedBy`. So a step that arrives
 	 * late takes what the late time owes, and a parcel is empty at the first step at or after its seconds.
 	 */
-	float TakeDelayedDamageDue();
+	float TakeDelayedDamageDue(bool* bOutTheDoubles = nullptr);
 
 	/** Empty the store. A death does this. @return what was still owed, every dungeon's parcels counted */
 	float ClearDelayedDamage();
@@ -6988,6 +6991,15 @@ public:
 	{
 		LastBlow = MoveTemp(Blow);
 	}
+
+	/**
+	 * Who is taking this character's health now, and the world's seconds the corrupted double last took some, or -1. Issue
+	 * #2693. Written only by `FCataclysmHealthTakenBy`, for a player's character; read by `FCataclysmDoublesDamage`, for
+	 * whether a death is the double's. Not saved: a death's cause is saved with the walk
+	 * (`FCataclysmSavedWalk::bKilledByTheConsumptionDouble`).
+	 */
+	ECataclysmHealthTaker HealthTaker = ECataclysmHealthTaker::Nobody;
+	double TheDoubleLastTookHealthAtSeconds = -1.0;
 
 	/** The last blow that reached this character's health. */
 	const FCataclysmLastBlow& GetLastBlow() const
@@ -8810,6 +8822,8 @@ protected:
 		float Seconds = 0.0f;
 		/** `DungeonBeingWalked` as it was taken. */
 		int32 DungeonId = INDEX_NONE;
+		/** Whether the blow it was taken off was the player's corrupted double's. Issue #2693. */
+		bool bTheDoubles = false;
 	};
 
 	/**

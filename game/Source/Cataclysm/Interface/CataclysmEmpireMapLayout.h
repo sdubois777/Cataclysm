@@ -867,7 +867,11 @@ public:
 	 * Cataclysm dungeon. This run replays tier 3 against Demonic, War and Death." The coordinating session's ruling R1
 	 * of 2026-12-04 on issue #3034: the next run's map says the last run was lost.
 	 *
-	 * READ FROM THE FOUR FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and the three beside it,
+	 * FOR A RUN LOST TO THE PLAYER'S CORRUPTED DOUBLE (issue #2693): "Run lost on day 40 at tier 2: killed by your
+	 * corrupted double on floor 3 of 12 of the Horde dungeon on Bulwark (1,2). This run replays tier 2 against Demonic
+	 * and War.", or, in the Cataclysm dungeon, "killed by your corrupted double in arena 2 of 3 of the Cataclysm dungeon".
+	 *
+	 * READ FROM THE FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and those beside it,
 	 * which `UCataclysmGameInstance::BeginTheRunAfterALoss` writes, and from the run's own list of Cataclysms, which
 	 * are the lost run's by name.
 	 *

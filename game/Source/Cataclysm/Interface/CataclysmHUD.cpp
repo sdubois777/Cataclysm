@@ -135,6 +135,7 @@ void ACataclysmHUD::DrawHUD()
 	// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
 	DrawDeathCostNotice();
 	DrawSkillPoolNotice();
+	DrawDoubleWarning();
 
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
@@ -539,6 +540,28 @@ void ACataclysmHUD::DrawSkillPoolNotice()
 	const float Room = static_cast<float>(Canvas->SizeX) * SkillPoolNoticeWidthShare;
 	const float Scale = (Widest > Room && Widest > 0.0f) ? SkillPoolNoticeScale * Room / Widest : SkillPoolNoticeScale;
 	DrawTextCentred(Notice, FLinearColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * SkillPoolNoticeTopShare, Scale);
+}
+
+void ACataclysmHUD::DrawDoubleWarning()
+{
+	// NOTHING HERE DECIDES ANYTHING: when it is said is the dungeon game mode's, its words are `FCataclysmDoubleWarning`'s
+	// and whether it is still up is the pawn's. Issue #2693. Drawn as `DrawSkillPoolNotice` draws its own.
+	const ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetOwningPawn());
+	const UWorld* World = GetWorld();
+	if (Player == nullptr || World == nullptr || Canvas == nullptr)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	if (!Player->DoubleWarningIsUpAt(Now))
+	{
+		return;
+	}
+	const FString Warning = Player->DoubleWarningAt(Now);
+	const float Widest = static_cast<float>(MeasureTextCentred(Warning, 0.0f, 0.0f, DoubleWarningScale).GetSize().X);
+	const float Room = static_cast<float>(Canvas->SizeX) * DoubleWarningWidthShare;
+	const float Scale = (Widest > Room && Widest > 0.0f) ? DoubleWarningScale * Room / Widest : DoubleWarningScale;
+	DrawTextCentred(Warning, FLinearColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * DoubleWarningTopShare, Scale);
 }
 
 void ACataclysmHUD::DrawDeathCostNotice()

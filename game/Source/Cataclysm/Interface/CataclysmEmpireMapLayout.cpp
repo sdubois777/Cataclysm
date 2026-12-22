@@ -1284,9 +1284,15 @@ FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Ru
 		Against += Index == 0 ? Name : (Index == Count - 1 ? FString(TEXT(" and ")) : FString(TEXT(", "))) + Name;
 	}
 
-	return FString::Printf(TEXT("Run lost on day %d at tier %d: died in arena %d of %d of the Cataclysm dungeon. This "
-								"run replays tier %d against %s."),
-						   Run->LastRunLostDay, Run->LastRunLostTier, Run->LastRunLostArena, Run->LastRunLostArenas,
+	// WHERE: an arena of the Cataclysm dungeon, or a floor of a dungeon with a name, where only the corrupted double's kill
+	// loses a run. AND HOW, when it was the double. Issue #2693.
+	const FString Where = Run->LastRunLostDungeon.IsEmpty()
+		? FString::Printf(TEXT("in arena %d of %d of the Cataclysm dungeon"), Run->LastRunLostArena, Run->LastRunLostArenas)
+		: FString::Printf(TEXT("on floor %d of %d of %s"), Run->LastRunLostArena, Run->LastRunLostArenas,
+						  *Run->LastRunLostDungeon);
+	return FString::Printf(TEXT("Run lost on day %d at tier %d: %s %s. This run replays tier %d against %s."),
+						   Run->LastRunLostDay, Run->LastRunLostTier,
+						   Run->bLastRunLostToTheDouble ? TEXT("killed by your corrupted double") : TEXT("died"), *Where,
 						   Run->LastRunLostTier, *Against);
 }
 

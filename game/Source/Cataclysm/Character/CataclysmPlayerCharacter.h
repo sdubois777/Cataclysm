@@ -545,6 +545,18 @@ public:
 	static FString SkillPoolNoticeFor(const FString& Weapon, int32 Built, int32 NotBuilt);
 
 	/**
+	 * Puts up a warning of the player's corrupted double, for `FCataclysmDoubleWarning::Seconds` from now, in place of any
+	 * that is up. Issue #2693. The dungeon game mode is the caller; the words are `FCataclysmDoubleWarning`'s.
+	 */
+	void PostDoubleWarning(const FString& Words);
+
+	/** The corrupted double's warning at a moment of the world's time, or empty when none is up. */
+	FString DoubleWarningAt(float WorldSeconds) const;
+
+	/** Whether `DoubleWarningAt` would answer one at that moment, without copying it. */
+	bool DoubleWarningIsUpAt(float WorldSeconds) const;
+
+	/**
 	 * What the character carries, and what it is wearing.
 	 *
 	 * ACCESSORS RATHER THAN MAKING THE COMPONENTS PUBLIC, because the
@@ -1299,6 +1311,10 @@ private:
 	/** The notice `SkillPoolNoticeAt` answers, and the world's time it was posted at, or -1. Issue #837 slice 2. */
 	FString SkillPoolNotice;
 	float SkillPoolNoticePostedAt = -1.0f;
+
+	/** The warning `DoubleWarningAt` answers, and the world's time it was posted at, or -1. Issue #2693. */
+	FString DoubleWarning;
+	float DoubleWarningPostedAt = -1.0f;
 
 	/**
 	 * After a change of gear's fill: counts the pool skills that were not in `PoolBefore` and sit on no key, and when

@@ -1868,8 +1868,9 @@ public:
 	void NoteLastRunWon(int32 Day, int32 Tier, ECataclysmType Cataclysm, int32 PassivePoints);
 
 	/**
-	 * Whether the run was lost: the player died in an arena of the Cataclysm boss dungeon. Set only by `LoseTheRun`.
-	 * Issue #3034, slice S5 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+	 * Whether the run was lost: the player died in an arena of the Cataclysm boss dungeon (issue #3034, slice S5 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md`), or was killed by their corrupted double in any dungeon (issue #2693). Set
+	 * only by `LoseTheRun`.
 	 *
 	 * NOT SAVED, as `bWon` is not, for its reason: in play the lost run is replaced by the next one before anything is
 	 * written (`UCataclysmGameInstance::BeginTheRunAfterALoss`), so no record of a lost run is ever written. `Begin`
@@ -1883,7 +1884,7 @@ public:
 	int32 LostDay = 0;
 
 	/**
-	 * Ends the run as lost, the empire's half of a death in an arena of the Cataclysm boss dungeon: marks it lost on the
+	 * Ends the run as lost, the empire's half of a death that loses it (`bLost` lists them): marks it lost on the
 	 * day the walk had reached, and DROPS THE WALK'S OWED DAYS, as a win does, so `SettleDaysOwed` (which leaving the
 	 * dungeon runs next) finds none. The empire is discarded and the next run begins at once, so a day run here would
 	 * only let surges and resolves act on an empire nobody will play. Issue #3034, the coordinating session's ruling R6
@@ -1905,6 +1906,10 @@ public:
 	 *
 	 * SAVED, all four, in the run record WITH NO VERSION RAISED (the same ruling): a field missing from an older file
 	 * keeps its default, 0, which is "the run before was not lost".
+	 *
+	 * AND, SINCE ISSUE #2693, WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM AND THE DUNGEON'S NAME, saved the same
+	 * way. A loss to the double can come on any floor of any dungeon, so for one in a dungeon with no arenas the name is
+	 * set and the arena and the arenas below are the floor and how many floors the dungeon has.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LastRunLostDay = 0;
@@ -1912,6 +1917,14 @@ public:
 	/** The tier the lost run was played at, 1 to 8, which is also this run's; 0 when the run before was not lost. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LastRunLostTier = 0;
+
+	/** Whether the lost run ended because the player's corrupted double killed them. Issue #2693. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bLastRunLostToTheDouble = false;
+
+	/** The dungeon the player died in, or empty for the Cataclysm dungeon, whose arenas are counted instead. #2693. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	FString LastRunLostDungeon;
 
 	/** The arena the player died in, 1 for the first; 0 when the run before was not lost. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -1922,10 +1935,14 @@ public:
 	int32 LastRunLostArenas = 0;
 
 	/**
-	 * Keeps the four figures above, all at once, replacing whatever they held. `UCataclysmGameInstance::
+	 * Keeps the figures above, all at once, replacing whatever they held. `UCataclysmGameInstance::
 	 * BeginTheRunAfterALoss` is the caller, on the run it has just begun. Issue #3034.
+	 *
+	 * @param bToTheDouble whether the player's corrupted double killed them. Issue #2693.
+	 * @param Dungeon the dungeon's name, or empty for the Cataclysm dungeon
 	 */
-	void NoteLastRunLost(int32 Day, int32 Tier, int32 Arena, int32 Arenas);
+	void NoteLastRunLost(int32 Day, int32 Tier, int32 Arena, int32 Arenas, bool bToTheDouble = false,
+						 const FString& Dungeon = FString());
 
 	/**
 	 * How deep the Cataclysm boss dungeon is: its rolled floors plus one for

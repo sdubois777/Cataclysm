@@ -4224,6 +4224,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	}
 	ClearHealthDebtDue();
 
+	// AND WHEN THE CORRUPTED DOUBLE LAST TOOK HEALTH, which is asked only of a death. Issue #2693.
+	TheDoubleLastTookHealthAtSeconds = -1.0;
+
 	// AND THE DELAYED DAMAGE STILL TO BE DRAINED. Ruled 2026-10-12, for "25%-50% of damage taken is dealt over 4-8
 	// seconds": a death clears the store. HERE, WHERE THE HEALTH DEBT IS CLEARED, which is the revival and not the
 	// moment of death. Between the two nothing is drained: `UCataclysmDelayedDamage::DrainStep` skips a corpse.
@@ -10344,6 +10347,8 @@ bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Sec
 	Parcel.TakenAtSeconds = World->GetTimeSeconds();
 	Parcel.Seconds = Seconds;
 	Parcel.DungeonId = DungeonBeingWalked();
+	// AND WHETHER THE BLOW BEING TAKEN NOW IS THE CORRUPTED DOUBLE'S, since the parcel names nobody. Issue #2693.
+	Parcel.bTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	DelayedDamageParcels.Add(Parcel);
 	return true;
 }
@@ -10381,8 +10386,12 @@ float UCataclysmAbilitySystemComponent::DelayedDamageOwedBy(float Amount, float 
 	return SecondsSinceTaken <= 0.0f ? 0.0f : Amount * SecondsSinceTaken / Seconds;
 }
 
-float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
+float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDoubles)
 {
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = false;
+	}
 	const UWorld* World = GetWorld();
 	if (!World || DelayedDamageParcels.IsEmpty())
 	{
@@ -10414,6 +10423,10 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue()
 		{
 			Due += OwedByNow - Parcel.Paid;
 			Parcel.Paid = OwedByNow;
+			if (bOutTheDoubles && Parcel.bTheDoubles)
+			{
+				*bOutTheDoubles = true;
+			}
 		}
 		if (Parcel.Paid >= Parcel.Amount)
 		{

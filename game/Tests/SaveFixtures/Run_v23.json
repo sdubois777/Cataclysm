@@ -713,6 +713,7 @@
 			2.5,
 			0
 		],
+		"bKilledByTheConsumptionDouble": true,
 		"GoldDroppedThisWalk": 1234,
 		"GoldPickedUpThisWalk": 1000
 	},
@@ -797,6 +798,8 @@
 	"LastRunLostTier": 2,
 	"LastRunLostArena": 2,
 	"LastRunLostArenas": 3,
+	"bLastRunLostToTheDouble": true,
+	"LastRunLostDungeon": "the Horde dungeon on Bulwark (1,2)",
 	"LastEmpirePointsAwarded": 2.25,
 	"LastClearDay": 80,
 	"LastClearDungeonName": "the Horde dungeon on Bulwark (1,2)",
