@@ -14,7 +14,8 @@ Decisions made outside the Google Drive documents, newest first.
   which tests a filter picks. The engine's `.cpp` files are not in this install. The editors may share another file that
   no run has shown yet.
 
-**WHY.** The project owner asked on 2026-12-21 for the process to be faster. One Unreal run happens at a time on this
+**WHY.** The project owner asked on 2026-12-21 for continuous integration to be faster (the entry below on the Python
+suite), and the coordinating session asked for the same of the Unreal run. One Unreal run happens at a time on this
 desktop, so every branch waits for the whole run of the one before it.
 
 **WHAT WAS MEASURED.**
@@ -32,7 +33,7 @@ desktop, so every branch waits for the whole run of the one before it.
 | Question | Decision | Why |
 |---|---|---|
 | How to say which tests an editor runs | Pieces of names, cut from the declared names | The engine's command line holds 16,384 characters and the names are about 610,000 |
-| What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
+| What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
 | What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
 | A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
 | How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
