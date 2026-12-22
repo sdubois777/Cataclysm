@@ -6319,6 +6319,27 @@ This is the opposite of dungeon modifiers, which do carry a score. That differen
 
   
 
+### **The Void's enemy modifiers**
+
+All nine work since 2026-12-22. Touch of Nothing is the ninth; its sentence says all of it. A creature that takes no
+hostile action does none of them, and what one put down ends when it dies or is taken as a thrall.
+
+| Modifier | What it does |
+|---|---|
+| Voidlings | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life: a Common of its kind stands beside it and each has half of the health that was left. The copy pays nothing |
+| Void Rift | Every 6 seconds, with a player within 20 metres, a 2 metre circle is drawn at the player's feet. A second later a rift opens there for 5 seconds and deals half of one of its hits each second |
+| Nullification Field | A 4 metre ring stands round it for 4 seconds, then is gone for 4. Inside it a player can use only the basic attack |
+| Crawling Insanity | Its hits inflict madness for 3 seconds, inside the 5 second limit that stun and fear share |
+| Echoes of the Void | 25% of the health taken from it is dealt back to whoever took it 3 seconds later, as Void damage their defences reduce. It cannot kill the player |
+| All Consuming | Its hits lay Void Splinter at the strength of 2 stacks: 2% of current health each second for 4 seconds |
+| Corrupted | Every 5 seconds, with a player within 20 metres, it leaves a 3 metre patch at its feet for 10 seconds: a tenth of one of its hits each second, and only the basic attack in it |
+| Event Horizon | At its death a hole stands for 5 seconds. Every drop within 6 metres is drawn to it and destroyed when it closes. Nothing but a drop is touched |
+
+**A maddened player with no living minion can use only the basic attack**, whatever maddened them. With a minion, the
+minion turns on them. `docs/DECISIONS.md`, 2026-12-22.
+
+  
+
 ### **How an enemy's rarity is shown**
 
 **A rarity above Common is said in a word over the creature: Elite, Legendary,

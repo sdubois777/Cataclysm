@@ -60,12 +60,12 @@ Chaos_Anarchy_Aura,Chaos,Anarchy Aura,Randomly buff or debuff nearby allies and 
 Chaos_Mutating_Form,Chaos,Mutating Form,Gain a random new ability or attack every 5 seconds.
 Chaos_Temporal_Shifter,Chaos,Temporal Shifter,"This enemy's movement, cast, and attack speed will randomly increase or decrease every few seconds"
 Chaos_Mirror_Image,Chaos,Mirror Image,"Every time you hit this enemy, there is a 10% chance it swaps positions with you."
-Void_Voidlings,Void,Voidlings,Split into two copies when taking more than 10% health in damage.
+Void_Voidlings,Void,Voidlings,"The first time one hit takes more than 10% of its health, it splits in two. Each has half of the health that was left."
 Void_Void_Rift,Void,Void Rift,Enemies create small void zones that deal heavy damage over time to players who remain in them.
-Void_Nullification_Field,Void,Nullification Field,Nearby players are unable to use non basic attack abilities
-Void_Crawling_Insanity,Void,Crawling Insanity,Attacks inflict madness.
-Void_Echoes_of_the_Void,Void,Echoes of the Void,"After 3 seconds, reflect 25% of damage taken back to the player."
-Void_All_Consuming,Void,All Consuming,Inflict the player with 2 stacks of void splinter when hit.
+Void_Nullification_Field,Void,Nullification Field,Every 8 seconds a field stands around it for 4 seconds. Inside it you can only use your basic attack.
+Void_Crawling_Insanity,Void,Crawling Insanity,"Its attacks inflict madness for 3 seconds: your minions turn on you, or, if you have none, you can only use your basic attack."
+Void_Echoes_of_the_Void,Void,Echoes of the Void,"25% of the health you take from it is dealt back to you after 3 seconds. It cannot kill you, and it stops when the enemy dies."
+Void_All_Consuming,Void,All Consuming,Its attacks inflict 2 stacks of void splinter: 2% of your current health per second for 4 seconds.
 Void_Touch_of_Nothing,Void,Touch of Nothing,"Hitting a player applies a stack of Touch of Nothing. Anytime the player would gain any kind of buff, instead a stack is consumed to negate that buff completely."
 Void_Corrupted,Void,Corrupted,The enemy is slowly corrupting the ground around them. Standing in the corrupted ground will deal a small amount of damage over time and will also disable player abilities as long as they are standing in the corruption.
 Void_Event_Horizon,Void,Event Horizon,"When this enemy dies, it leaves a small black hole that lasts 5 seconds. It doesn't deal damage, but it sucks in all nearby loot and gold, destroying it if you don't pick it up fast enough."
