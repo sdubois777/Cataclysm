@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -129,7 +130,7 @@ namespace CataclysmSkillFilm
 			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)},
 			 FAct{PressSeconds + 0.3f, ESlot::None, FAt(0.0, 500.0), 0.9f},
 			 FAct{1.8f, ESlot::Special, FAt(0.0, -200.0)}});
-		Add({TEXT("everywhere_at_once"), 5.2f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
+		Add({TEXT("everywhere_at_once"), 5.2f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
 			{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
 			 FStand{FAt(-200.0, 380.0), 180.0f}},
 			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
@@ -290,9 +291,13 @@ namespace CataclysmSkillFilm
 				Quit(false, TEXT("an enemy could not be made"));
 				return false;
 			}
-			// IT STANDS STILL AND DOES NOT DIE, so both films of a skill show the same scene.
+			// IT STANDS STILL, DOES NOT DIE AND EVADES NOTHING, so both films of a skill show the same scene.
 			Enemy->DetachFromControllerPendingDestroy();
 			Enemy->SetHealth(100000000.0f);
+			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
+			{
+				Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			}
 			Run.Staged.Add(Enemy);
 		}
 		if (UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player))
