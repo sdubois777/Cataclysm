@@ -449,9 +449,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillGadgetVolleyCurseTest,
 
 /**
  * A Support gadget of Hex of Cinders, which deals no damage, for a player whose hex takes two enemies. Two stand side by
- * side at 4 and 5.5 m and one 8 m behind, all within the hex's 12. The volley's first cast takes the pair, so none is made
- * for the second of them; its other cast takes the one behind and, with nobody else left, no second. Each is hexed once.
- * Left out of nothing, the cast at the one behind would hex the nearest of the pair a second time.
+ * side at 4 and 5.5 m, one 8 m behind and one 9 m ahead, all within the hex's 12. The volley's first cast takes the pair, so
+ * none is made for the second of them; its other cast, at the one behind, leaves the pair out and takes the one 9 m ahead
+ * with it: two casts, and all four are hexed. Were the pair not left out, that cast would take the nearest of them, 12 m from
+ * the one behind and not 17, and a third cast would be made for the last. SO THE CASTS ARE COUNTED: a hex laid again on an
+ * enemy that carries it adds no effect, and a count of effects cannot tell.
  */
 bool FCataclysmSkillGadgetVolleyCurseTest::RunTest(const FString&)
 {
@@ -473,19 +475,23 @@ bool FCataclysmSkillGadgetVolleyCurseTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* First = VolleyTestEnemy(World, 4.0f, 0.0f);
 	ACataclysmEnemyCharacter* Second = VolleyTestEnemy(World, 5.5f, 0.0f);
 	ACataclysmEnemyCharacter* Behind = VolleyTestEnemy(World, -8.0f, 0.0f);
-	if (!Gadget || !TestTrue(TEXT("set-up: three enemies"), First && Second && Behind))
+	ACataclysmEnemyCharacter* Last = VolleyTestEnemy(World, 9.0f, 0.0f);
+	if (!Gadget || !TestTrue(TEXT("set-up: four enemies"), First && Second && Behind && Last))
 	{
 		return false;
 	}
 	const FVolleyTestEffectsLaid OnFirst(First);
 	const FVolleyTestEffectsLaid OnSecond(Second);
 	const FVolleyTestEffectsLaid OnBehind(Behind);
+	const FVolleyTestEffectsLaid OnLast(Last);
 
-	TestEqual(TEXT("THE VOLLEY CASTS TWICE FOR THREE ENEMIES, its first hex taking two"), Gadget->FireVolley(), 2);
-	AddInfo(FString::Printf(TEXT("VOLLEY curse: effects laid %d, %d, %d"), OnFirst.Count, OnSecond.Count, OnBehind.Count));
+	TestEqual(TEXT("THE VOLLEY CASTS TWICE FOR FOUR ENEMIES, no cast taking one the other took"), Gadget->FireVolley(), 2);
+	AddInfo(FString::Printf(TEXT("VOLLEY curse: effects laid %d, %d, %d, %d"), OnFirst.Count, OnSecond.Count,
+							OnBehind.Count, OnLast.Count));
 	TestTrue(TEXT("the one behind is hexed"), OnBehind.Count > 0);
-	TestEqual(TEXT("AND THE FIRST ONCE, as it is"), OnFirst.Count, OnBehind.Count);
-	TestEqual(TEXT("and the second once"), OnSecond.Count, OnBehind.Count);
+	TestEqual(TEXT("and as it is, the first"), OnFirst.Count, OnBehind.Count);
+	TestEqual(TEXT("the second"), OnSecond.Count, OnBehind.Count);
+	TestEqual(TEXT("and the last"), OnLast.Count, OnBehind.Count);
 	return true;
 }
 
