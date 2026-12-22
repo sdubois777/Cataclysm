@@ -1255,6 +1255,34 @@ FIntPoint ACataclysmDungeonFloor::CellOfWorld(FVector World) const
 					 FMath::RoundToInt(Offset.Y / Size + MiddleY));
 }
 
+FVector ACataclysmDungeonFloor::OutOfTheRock(const FVector& World) const
+{
+	const bool bCarvedFromItsSeed = Plan.Layout == ECataclysmFloorLayout::Halls
+		|| Plan.Layout == ECataclysmFloorLayout::Caverns || Plan.Layout == ECataclysmFloorLayout::Arena;
+	const FIntPoint Here = CellOfWorld(World);
+	if (!bCarvedFromItsSeed || Plan.IsFloor(Here) || IsAHiddenChamberCell(Here))
+	{
+		return World;
+	}
+	FVector Nearest = World;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] != ECataclysmFloorCell::Floor)
+		{
+			continue;
+		}
+		const FVector Middle = WorldOfCell(Plan.CellAt(Index));
+		const double Cm = FVector::Dist2D(Middle, World);
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = FVector(Middle.X, Middle.Y, World.Z);
+		}
+	}
+	return Nearest;
+}
+
 FVector ACataclysmDungeonFloor::NextCellTowardTheExit(const FVector& From) const
 {
 	const FIntPoint Here = CellOfWorld(From);

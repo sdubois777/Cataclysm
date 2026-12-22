@@ -1232,8 +1232,9 @@ public:
 	 * AND A DETONATION'S OWN TWO, since the finishing of the Death Cataclysm, slice C (2026-11-26): the summoner's
 	 * `minion_detonation_damage` and `minion_detonation_area` (`UCataclysmDetonation`), and `ShareOfFigure` of the whole,
 	 * which Mass Grave's chain passes as 0.4. Answers the figure the blast was worth before any defender, for Lingering
-	 * Rot's share: the largest it sent, or with nothing caught what it would have sent. Every detonation goes through
-	 * `UCataclysmDetonation::Detonate`, which calls this.
+	 * Rot's share: the largest it sent, or with nothing caught what it would have sent, both before the skill's level,
+	 * which the rot's ground counts itself (issue #3497). Every detonation goes through `UCataclysmDetonation::Detonate`,
+	 * which calls this.
 	 *
 	 * ALL OF THAT WITH NO SKILL AS WELL, since the Necromancer tree edit's change 7 (2026-12-21). Until then a minion no
 	 * summon skill raised -- a husk risen from a kill, Death Rattle's, a wisp of Soul Snare's -- fell back to `Explode`:

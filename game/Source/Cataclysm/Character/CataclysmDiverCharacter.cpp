@@ -132,6 +132,7 @@ void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	// WHERE THE TARGET STANDS NOW, on the floor: the circle is drawn there, it lands there and it strikes round there.
 	const FVector Feet = FeetOf(this);
 	DiveLandsAt = DiveLandingFor(Feet, Target ? FeetOf(Target) : Feet);
+	bDiveLandingIsFixed = true;
 	// ITS LIFESPAN A BACKSTOP THAT OUTLASTS THE LANDING by a thinking interval, as its brain's own markers' do; the
 	// landing takes it away (`LandTheDive`), and so does a wind-up given up (`DropAbandonedOwnMarkers`).
 	MarkUntilTheStrike(DiveAbility, ACataclysmTelegraphMarker::ShowCircle(
@@ -143,7 +144,7 @@ void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	UCataclysmSkillEffects::ApplyUntargetable(this, this, DiveWindUpSeconds);
 }
 
-void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& /*AimedAt*/)
+void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	if (!GetWorld())
 	{
@@ -151,6 +152,14 @@ void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, 
 	}
 	if (Index == DiveAbility)
 	{
+		// NO WIND-UP BEFORE IT MEANS NO LANDING FIXED: an echo of a dead Diver (Echoes of the Past) makes this one attack
+		// with none. It lands at its target's feet, where the circle would be, as an echo of a Rift Duelist cuts there.
+		// Until 2026-12-22 it landed at the middle of the map.
+		if (!bDiveLandingIsFixed)
+		{
+			DiveLandsAt = DiveLandingFor(FeetOf(this), Target ? FeetOf(Target) : AimedAt);
+		}
+		bDiveLandingIsFixed = false;
 		LandTheDive();
 	}
 	else if (Index == WingFlapAbility)

@@ -3351,6 +3351,7 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	// (the Necromancer's starting node, 2026-12-21).
 	Delivery.bIsAMinionsDetonation = true;
 	float Sent = 0.0f;
+	float Worth = 0.0f;
 	// ONE BLAST OF ITS SKILL'S GROUP (`UCataclysmSkillTemplate::DetonationsStruck`, the shotgun stat ruled 2026-12-05): an
 	// enemy another blast of the same landing struck is not struck by this one. Mass Grave's chain sets its minions off
 	// with the same skill, so they are of the same group. Null for a skill that can shotgun, or with no group open.
@@ -3368,6 +3369,10 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 				FCataclysmStruckOnce::NoteStruck(Group, Target);
 			}
 			Sent = FMath::Max(Sent, Landed);
+			// WITHOUT THE SKILL'S LEVEL, which `ApplyHit` put on a creature's hit and the ground left puts on it again.
+			// Issue #3497.
+			Worth = FMath::Max(Worth, Landed / static_cast<float>(UCataclysmSkillLevels::DamageFactorFor(
+												   SetOffBy, NAME_None, Caster, Target)));
 		}
 	}
 	UE_LOG(LogCataclysm, Display,
@@ -3377,9 +3382,10 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 		*SetOffBy->SkillName, Sent);
 
 	// WHAT IT WAS WORTH, for Lingering Rot's share: the largest the blast sent, and with nothing caught the figure it
-	// would have sent, priced by the caster's own modifiers as `ApplyHit` prices it, before any defender.
-	const float Figure = Sent > 0.0f
-		? Sent
+	// would have sent, priced by the caster's own modifiers as `ApplyHit` prices it, before any defender. BOTH BEFORE THE
+	// SKILL'S LEVEL, which the ground counts itself.
+	const float Figure = Worth > 0.0f
+		? Worth
 		: UCataclysmSkillEffects::ModifiedDamage(
 			  UCataclysmTargeting::AbilitySystemOf(Caster),
 			  UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Caster)) * Percent / 100.0f,

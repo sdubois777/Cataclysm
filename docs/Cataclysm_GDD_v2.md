@@ -4733,7 +4733,7 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 **More than one layout family carves that grid**, so floors differ by theme rather than all looking alike:
 
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
-  - **Caverns** — rounded chambers with no straight walls.
+  - **Caverns** — rounded chambers with no straight walls. Never more than 90% of the space inside its outer walls is open.
   - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
 
   
@@ -7956,7 +7956,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; 22 m whatever the bodies killed, and by the bodies killed at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
-| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, starting 1 m above the floor and flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
 | Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room, flying on past where the player stood to 44 m, the round room's width, unless the player, a wall or a stone pillar stops it first | 1, 2, 3 | Step aside from the shots, or break the pillars |
 

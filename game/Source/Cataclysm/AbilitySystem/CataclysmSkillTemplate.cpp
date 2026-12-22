@@ -6,6 +6,7 @@
 // For UCataclysmSelfBuffSkill, which is the one shape that reacts to a kill.
 // A base including its own subclass is confined to this .cpp; the header
 // knows nothing about it.
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 // For a weapon waiting on its thrower, buried by the thrower's next landed blow (DTH-WND-H-4).
@@ -2063,8 +2064,15 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 	// THE AVATAR'S WORLD AND NOT THE ABILITY'S. This runs before the ability is
 	// active, and an ability that has not been activated has no world of its
 	// own, so asking it would find nobody and refuse every conditional skill.
-	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
+	TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
 		Self->GetWorld(), Self, Self->GetActorLocation(), ReachCm);
+	// A MOVE GOES TO AN ENEMY THE GAME CHOOSES, AND NEVER TO ONE BEHIND A WALL (`UCataclysmMovementSkill::
+	// RequiredEnemyFrom`), so with no other in reach it is refused here and costs nothing. A skill that strikes round
+	// the caster goes nowhere and asks no sight. 2026-12-22.
+	if (Cast<UCataclysmMovementSkill>(this))
+	{
+		Nearby.RemoveAll([Self](const AActor* One) { return !UCataclysmMovement::CanSee(Self, One); });
+	}
 	if (Nearby.IsEmpty())
 	{
 		// UNLESS A ROW SENDS THE MOVE TO THE AIMED POINT WHEN NO ENEMY IS IN REACH: Emberhaul's skill enchantment

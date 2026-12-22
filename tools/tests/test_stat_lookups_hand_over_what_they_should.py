@@ -859,7 +859,7 @@ INVENTORY = {
         'target is needed; nought is the fallback because the stat has no '
         'attribute.',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), AssetTags, 0.0f'):
+     'FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), CriticalTags, 0.0f'):
         'the flag by which a critical strike deals no extra damage, the Edict '
         'of Humility (G7c), asked of the attacker with the blow\'s tags beside '
         'the critical multiplier; its only row carries no condition, so no '
@@ -1179,7 +1179,7 @@ INVENTORY = {
      'FName(BerserkingSpendsHalfStat), SkillTags, 0.0f'):
         "Berserker's Rage's flag, the same ask; its condition (a two-handed weapon) is the character's own state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_chance_past_cap_to_multiplier")), AssetTags, 0.0f'):
+     'FName(TEXT("crit_chance_past_cap_to_multiplier")), CriticalTags, 0.0f'):
         "Hair Trigger's flag, asked where a hit is priced with the skill's tags; it is stated under no condition",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmDamageCalculation::CriticalPenetrationStat), AssetTags, 0.0f, -1.0f, FCataclysmBlowContext(), '
@@ -1226,7 +1226,7 @@ INVENTORY = {
         "Unbreaking's limit on one hit (the owner's Ravager tree edit, 2026-12-21), asked of the character struck, who has "
         "no skill in hand; whether the striker is a Boss is asked beside it",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), AssetTags, 0.0f'):
+     'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), CriticalTags, 0.0f'):
         "Vital Strikes' flag (the owner's Berserker tree edit, 2026-12-21), asked of the dealer as each blow's critical "
         "chance is set, with the blow's own tags as its critical chance is asked",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
@@ -1630,17 +1630,17 @@ INVENTORY = {
         "a share of the maximum mana added to a skill's cost, issue #1833, "
         "with the skill's tags and no blow, as the cost it is added to",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_chance")), AssetTags, Offence->GetCritChance(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
+     'FName(TEXT("crit_chance")), CriticalTags, Offence->GetCritChance(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
         'a critical strike stat, handed the whole blow since issue '
         '#1992: the character struck (issue #1982), the distance to '
         'it and its stagger',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_multiplier")), AssetTags, Offence->GetCritMultiplier(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
+     'FName(TEXT("crit_multiplier")), CriticalTags, Offence->GetCritMultiplier(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
         'a critical strike stat, handed the whole blow since issue '
         '#1992: the character struck (issue #1982), the distance to '
         'it and its stagger',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), AssetTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
+     'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), CriticalTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'the share a hit keeps when its critical roll fails, asked on '
         'the same terms as the critical multiplier beside it (issue #1686)',
     ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',

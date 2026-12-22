@@ -103,6 +103,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FVector DiveLandsAt = FVector::ZeroVector;
 
+	/** Whether a wind-up has fixed `DiveLandsAt` for the dive under way. False again once it lands. */
+	bool bDiveLandingIsFixed = false;
+
 	/** How many the last dive struck. For the tests. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 LastDiveCaught = 0;
