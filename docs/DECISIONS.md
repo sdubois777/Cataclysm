@@ -2,6 +2,146 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Masochist tree as the owner approved it: health you owe counts as missing, retaliation strikes as your own hits do, damage around you that is no hit, health costs that strike and shorten cooldowns, and a copied debuff does what its own text says
+
+**SAID FIRST.**
+- **Not built and not run in Unreal when this was written.** The Unreal tests are written and none has run.
+- **Nobody has played it.** Every new number is a first guess. **These could be too strong:** Communion of Pain; Reciprocity; Deficit; Doctrine
+  Made Flesh with Ceaseless Penance; Water to Blood with The Last Drop and Mana Weaver's 10-piece bonus; Low Life with a Soul Collector tree.
+- **Thirteen skills are stronger in play than before, for every class**, because a Shred of the skill's own damage type now lowers an
+  ordinary enemy's resistance. They are named below, under "Two older faults".
+- **Deficit also counts against its holder.** At full health with a debt of more than half of it, Grave Touch enemies hit half again as hard,
+  three enchantment drawbacks trigger and Ceaseless Penance stops.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, 21:16, on `.claude/windows/tree_masochist_for_the_owner_2026-12-21.md`, a page of eighteen numbered
+changes, seven corrected sentences and five questions: "the massochist rework looks good." The page recommended (a) for each question. The
+coordinating session took this as (a) for all five, and told the owner so.
+1. Debt counts for every low-health effect, other trees and enchantments included, also against the player.
+2. Retaliation may critically strike and applies the player's ailments, for a holder of Reciprocity.
+3. Sanguine Ledger, Wounds That Feed, Flagellant and Low Life, which only gave or kept Fervour, are replaced by the page's four drafts.
+4. A mana cost paid from health is a health cost, for Water to Blood and for the three enchantments that do the same, with both of its limits.
+5. Damage a barrier takes gives Fervour, for every barrier, as damage to an energy shield has since 2026-11-24.
+
+Approved with the page: a stun always ends under Ceaseless Penance, and a copied debuff does what its own text says.
+
+**WHAT CHANGED, NODE BY NODE.** "Not a hit" means that it cannot critically strike, leech, apply ailments or provoke retaliation. WD is
+weapon damage.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Communion of Pain (`keystone_spine_001`) | 20% more damage at 100 or more Fervour | every second, Fervour gained above the maximum becomes a nova: 5% of WD for each, up to 100%, within 6 metres; not a hit | `overflow_nova_damage_per_fervour` 5 |
+| Reciprocity (`keystone_spine_003`) | 1% increased retaliation for each Fervour held | retaliation can critically strike and applies your ailments | `retaliation_strikes_as_your_own_hits` 1 |
+| Flesh Craver (`keystone_fc_kC`) | 30% more Fervour from health lost to damage | melee hits give back, as Life Leech, a quarter of the health enemy hits took since the last melee hit, over the last 5 seconds | `melee_hits_return_damage_taken_percent` 25 |
+| Doctrine of Pain (`keystone_fl_kB`) | 4% more damage for each debuff on you | every second, each enemy within 6 metres takes 15% of WD for each debuff on you that it also carries, up to 100%; not a hit | `aura_damage_per_shared_debuff` 15 |
+| Exsanguinate (`keystone_bt_kB`) | a skill that costs health deals 30% more damage | such a skill also strikes the three nearest enemies within 8 metres, 15% of WD for each 1% of maximum health it cost, up to 100% | `health_cost_strike_damage_per_percent` 15 |
+| Blood Tithe (`keystone_bt_kC`) | 30% more Fervour from health costs | each 10% of maximum health that skills have cost takes 1 second off the cooldown of every other skill | `health_cost_takes_off_cooldowns_seconds` 1 |
+| Stigmatic (`capstone_25`, 3) | 4% increased damage and health regeneration for each debuff on you | a hit that would take more than 10% of maximum health removes the oldest debuff a cleanse can remove and deals a third less, at most every 5 seconds | `debuff_spent_on_a_big_hit` 1 |
+| Deficit (`capstone_100`, 1) | 1% increased damage for every 2% of maximum health missing or owed | half of every health cost is owed, added to Deferred Payment's share; health owed counts as missing for everything that asks how low health is | `deferred_health_cost_share` 50, `health_owed_counts_as_missing` 1 |
+| Glutton (`capstone_100`, 2) | 1% more damage for every 10 Fervour held | healing without room, except health regeneration, fills a barrier of up to 1% of maximum health for every 5 Fervour held, lost 4 seconds after such healing stops | `healing_overflow_barrier_cap_percent` 1 for every 5 `class_resource_held` |
+| Doctrine Made Flesh (`capstone_100`, 3) | 3% more damage for each debuff on you, and that debuff deals 10% less | every second, every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds | `debuffs_copied_seconds` 2 |
+| Water to Blood (`capstone_25`, 1) | the health a skill took in place of mana was no health cost | it is a health cost like any other; refused when it would take the last health, or is above maximum health | no new row |
+| Deferred Payment (`basic_bt_a0`) | 10% of a health cost a point is taken later | the same, and 0.1% Damage Reduction a point for every 5% of maximum health owed | `damage_reduction` 0.1 for every 5 `health_owed` |
+| Rolling Debt (`basic_bt_a2`) | a later health cost delays what is owed | the same, and with The Reckoning the bleeding begins 0.5 seconds later a point | no new row |
+| Unstable Aura (`basic_ll_b2`) | its nova was a hit | not a hit; the damage stays | no new row |
+| Sanguine Ledger (`keystone_spine_002`) | healing never took Fervour below 50 | once every 20 seconds an Ultimate can be used with too little Fervour; each one short costs 1% of current health, a health cost like any other | `ultimate_fervour_shortfall_paid_from_health` 1 |
+| Wounds That Feed (`keystone_fc_kB`) | Life Leech removed no Fervour | every second, each enemy within 4 metres takes what Life Leech restored in that second, up to 100% of WD; not a hit | `leech_restored_harms_enemies_near` 1 |
+| Flagellant (`keystone_fl_kC`) | 5 Fervour a second for each debuff on you | when an enemy shares a debuff with you and your damage over time on it is enough to kill it, all of that is dealt at once, and no more than was left | `damage_over_time_dealt_at_once_when_it_would_kill` 1 |
+| Low Life (`keystone_ll_kC`) | 10 Fervour a second at or below 35% health | at or below 35% health the first 100 Fervour held count twice for everything that counts the Fervour held | `fervour_held_counts_twice_up_to` 100 under `health_at_or_below` 35 |
+| Ceaseless Penance (`capstone_50`, 3) | held every debuff above half health, a stun included | a stun always ends | no new row |
+
+**Sentences only**, each to say what the game does: Fervour, Deeper Cuts, The Breaking Point, The Edge, Beacon of Despair, Contagious Torment and
+Empathic Link, and the Ritualist's Broken Will.
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** `nova_damage_of_missing_health`, a nova of a
+share of the health a character is missing, and `fervour_floor_against_healing`, Sanguine Ledger's old floor; each with its reader and its
+tests. Thirteen more tests of `CataclysmPassiveTreeTests.cpp` measured old sentences on a real character and went with them. The conditions, scales
+and stats those sentences used are used by other rows, whose tests stay.
+
+**Files deleted:** `game/Source/Cataclysm/Tests/CataclysmNovaTests.cpp`, whose two tests that still hold moved to `CataclysmUnstableAuraTests.cpp`,
+and `game/Source/Cataclysm/Tests/CataclysmSanguineLedgerTests.cpp`.
+
+**TWO OLDER FAULTS, corrected on the same branch because the coordinating session asked for it.** Both were found while copied debuffs were built.
+- **A Shred of the skill's own damage type did nothing to an ordinary enemy.** An enemy has one resistance, which meets all damage, and the Shred
+  looked for the one that carries the type's name. It now lowers the one the enemy has. Thirteen skills lay such a Shred: Wraith Knife,
+  Septic Hook, Hex of Cinders, Soul Snare, Anathema, Foul Wake, Coin of Misrule, Hex of Discord, Sentence, Heaven's Verdict, Exposing Light,
+  Conflagration and Unreason. A target with a resistance for each type, such as the player's double or a Corrupted Stalker, loses the named one,
+  as before.
+- **"Debuffs you apply last longer" did not reach Weaken, Shred, Withered Touch, Abyssal Aura and Battle Cry, a pin that raises the damage taken, or
+  a Void Splinter.** It now reaches every debuff. A debuff that is laid again gets the longer time too, and never less than it had left.
+
+A third fault was in the way of Deficit: when Rock Bottom cleared a debt while it was draining, the rest of the debt was written back. It stays
+cleared now.
+
+**WHAT A PLAYER OF ANOTHER CLASS COULD NOTICE.**
+- **A copied Weaken, Shred, Abyssal Aura or Battle Cry was only a name and lowered nothing**, and a debuff whose text states no time was not copied.
+  Beacon of Despair, Contagious Torment, Empathic Link and Broken Will now pass on what the text says.
+- **All sources of the barrier share one barrier with one limit, the largest of theirs**: the enchantment "Overheal converts to a temporary shield",
+  the Berserker's Open Wounds and Thick Skin, and Glutton. Two of them could add up before, and Life Leech without room was counted for both.
+- **Six more rules count what Chained Souls and Full Lantern add to the Fervour held**: Carnage's stack at a kill, Colossus's cast, Blood for Blood,
+  the skills that count Fervour, the condition that Fervour is not above a figure, and the scale of Fervour above half the bar.
+- **With Crimson Pact, a critical retaliation lets Feeding Wound leech**, twice as much. Until now retaliation counted as not critical there.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **Damage that is not a hit** cannot be evaded or blocked, and no "when you hit" rule of the attacker answers it. The enemy's Armor and resistances
+  lower it. A kill by it is the player's kill. It is one mark on the damage, so a killing blow keeps it.
+- **Health counted (Deficit).** Conditions on health, Rock Bottom, The Breaking Point, everything that answers falling below a line, Grave Touch, the
+  hit survived above a share of health, a target's level, Eternal Army, the stagger and crowd control ceilings and the low-health sound read the
+  counted health. Costs, blows, healing, Point of No Return's limit, The Reckoning's comparison of debt and health, and the save read
+  real health. Owing more can cross a line of health; paying a debt crosses none, because health and debt fall together.
+- **On the screen:** the health bar draws the part that is owed in a shade of its own (`7A4A40`) and says "350 / 500, counts as 225". The
+  low-health sound stays above nought while the character lives. The Fervour bar says ", counts as N" while more counts than can be spent.
+- **Copied debuffs.** One resistance of an enemy stands for the eight when a debuff names them. A copied Haunting lowers it by 25. A copied Final
+  Curse and Soul Tether are a name only. Each debuff whose text states no time lasts a time chosen for its copy. Epidemic, Empathic Link and Broken
+  Will still pass Madness on, but not to a Boss or to an enemy that is immune to it. The copies are made before the other effects of the same second.
+- **Exsanguinate's strikes** cannot be evaded and carry none of the skill's tags.
+- **Blood Tithe** keeps what is left over of a cost for the next one, and cuts the cooldowns before Exsanguinate strikes. Its count and Flesh
+  Craver's record end with the character's death.
+- **Flesh Craver's quarter** is not raised by increases of Life Leech, and pays nothing while Life Leech is taken away.
+- **Stigmatic** measures the hit as the game's existing "big hit" does: all that got through, also what is more than the health left. A debuff laid again
+  counts as younger. The third comes off what would have been paid last. Nothing that answers a cleanse is told.
+- **Glutton:** the enchantment's shield is filled first. A shield with a time of its own takes no room beyond what the enchantment could hold.
+- **Rolling Debt's wait** begins anew each time the debt exceeds health again.
+- **Low Life:** the doubling comes beside Chained Souls' share and does not double that. Cold Blood is counted again each quarter second.
+- **Flagellant** is judged four times a second by the damage calculation itself, so resistances, a barrier and an energy shield count as they will.
+  An enemy that cannot die now keeps the damage over time. Bleeding counts nothing while its energy shield stands. Of a bonded creature only the
+  share that it keeps counts. A minion's damage over time is the minion's.
+- **Water to Blood and the three enchantments:** a free start that pays, a skill trap's press and each later throw of a held rack pay the moved cost as
+  a health cost too, and none of the other health costs of a use. The Last Drop is judged when the cost is paid. A share of current health is
+  taken of what the moved cost leaves, and the part of it that is owed still counts as there. A cost whose health went after it was checked
+  is cut, so it never takes the last health. "Maximum health" is the whole of it and not what auras leave.
+- **Sanguine Ledger:** the slot a skill was designed for decides what "your Ultimate" is. The 20 seconds begin only when health was used.
+  Requiem scales by the Fervour that was really spent.
+- **Reciprocity:** "your retaliation" is what the retaliation stat pays: for a blow taken, for a melee hit that is reflected, and as a pulse. Its
+  ailment chances are asked with no skill tags. It carries no weapon sub-type and leeches nothing by itself. It may use up a held "your
+  next hit is a critical strike". It is not repeated and is never an attack's first hit. The two drawbacks on the chance rolls of your hits reach
+  it; the ruling of 2026-12-18 left a returned blow out, and still does without this keystone. Blood for Blood, a block that is
+  reflected, explosions, Riposte and a creature's own strike back are not the retaliation stat and stay as they were.
+
+**RESEARCH.** The four pages were read again on 2026-12-22, before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Flesh Craver | Bloodborne's Regain: lost health is won back by attacking "within 5 seconds after being hit", and only for the last hit (bloodborne.wiki.fextralife.com/Regain) | that striking back returns health, and the 5 seconds | a quarter of it, for every hit in that time, and as Life Leech |
+| Exsanguinate | Path of Exile's Scold's Bridle: the mana spent on a skill is dealt to its user as physical damage (poedb.tw/us/Scolds_Bridle) | that a skill's cost can become damage | that the enemies take it and not the user, and every figure |
+| Blood Tithe | Diablo III Necromancer, Blood is Power: each 100% of maximum life lost in total takes 20% off all cooldowns (us.diablo3.blizzard.com/en-us/class/necromancer/passive/blood-is-power) | that health lost in total shortens cooldowns | health spent and not lost, 10% for 1 second, and not for the skill just used |
+| Deficit | Path of Exile's Coward's Legacy: "You count as on Low Life while you are Cursed with Vulnerability" (poedb.tw/us/Cowards_Legacy) | that something else than health can make you count as low on life | debt as the reason, by how much is owed. A note on that page says effects on reaching low life are not set off there; here they are, by answer 1 |
+| All the others | none | nothing | all of it. The nearest to Flagellant is this game's own enchantment "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining damage" |
+
+**THE DESIGN DOCUMENT** now names Reciprocity as an exception in the Retaliation section, says for what a debt counts under Deficit and that damage a
+barrier takes gives Fervour, says what the health bar, the Fervour bar and the skill bar show, and says that a Shred of any damage type lowers an
+enemy's one resistance. The table "What is a hit, stated for every source", in the entry of
+2026-12-16 on Thorns of Glass, has a line for damage that is not a hit. The conversion keystones stay two, The Reckoning and Point of No Return, and
+one option of each vow still grows with the Fervour held (Glutton at 100 points).
+
+**LEFT AS THEY ARE, and seen while building.** Two dungeon rules leave out some starts of a skill: under Desperate Measures a free start that pays and a
+skill trap's press cost nothing, and under the Edict of Abstinence neither of them pays the quarter from health. When a stronger application of a debuff
+replaces a running one, it gets only its own time.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. No strength is measured. How often enemies put debuffs on the player is not
+measured, and Doctrine of Pain, Stigmatic, Doctrine Made Flesh, Flagellant and Beacon of Despair depend on it.
+
+---
+
 ## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
 
 **SAID FIRST.**
@@ -11573,6 +11713,7 @@ Conflagration set off half of the reflected damage.
 | An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
 | A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
 | A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+| The Masochist's Unstable Aura, Communion of Pain, Doctrine of Pain and Wounds That Feed (added 2026-12-21) | **No** | Damage that is not a hit, by the owner's approval of the Masochist tree edit. Until then Unstable Aura's nova was one |
 
 **Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
 and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
