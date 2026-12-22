@@ -1259,7 +1259,7 @@ Singularity_keystone_b_kB#1,Singularity_keystone_b_kB,kill_pulls_enemies_within_
 Singularity_keystone_c_kA#1,Singularity_keystone_c_kA,weapon_damage_per_metre_a_move_falls_short,flat,25.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_keystone_c_kC#1,Singularity_keystone_c_kC,long_moves_knock_down_seconds,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_keystone_d_kA#1,Singularity_keystone_d_kA,cannot_be_moved,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
-Singularity_keystone_d_kA#2,Singularity_keystone_d_kA,damage_reduction,flat,1.0,,,0.0,class_resource_held,5.0,0,-1.0,0,25,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
+Singularity_keystone_d_kA#2,Singularity_keystone_d_kA,damage_taken,more,-1.0,,,0.0,class_resource_held,5.0,0,-1.0,0,25,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_c_a0#1,Singularity_basic_c_a0,fervour_on_a_move_falling_short,flat,0.5,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_capstone_25#1,Singularity_capstone_25,pulls_go_to_the_strongest,flat,1.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_capstone_100#1,Singularity_capstone_100,pulls_push_away,flat,1.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,

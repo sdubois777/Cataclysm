@@ -61,6 +61,9 @@ EXPRESSED_ANOTHER_WAY = {
     ("Singularity_keystone_c_kB", "0", "target_neighbours_at_least"):
         "A Crowd of One says what counts as a neighbour; its stat, lone_enemy_counts_as_a_crowd, raises the count the "
         "condition reads (UCataclysmNeighbours::Count, 2026-12-22)",
+    ("Singularity_keystone_a_kA", "0", "target_neighbours_at_least"):
+        "Crushed Together's 'for each other enemy within 2 metres of it' is a count that sizes its damage once the enemy "
+        "has stopped (UCataclysmEnemyMoves::Settle, 2026-12-22), not a condition on a stat",
     ("Singularity_keystone_c_kB", "0", "target_stands_alone"):
         "A Crowd of One's 'any enemy with no other enemy within 4 metres of it' is asked by the same function, "
         "UCataclysmNeighbours::CountsAsACrowd (2026-12-22)",

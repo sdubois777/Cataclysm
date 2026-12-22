@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
@@ -312,10 +313,10 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityDenseMatterTest,
 	// DENSE MATTER (Singularity_keystone_d_kA): "You cannot be pulled, pushed or knocked down, and you take 1% less damage for
 	// every 5 Fervour you hold, up to 25%."
 	ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 9.0f, 0.0f);
-	const auto Reduction = [&Player](float Fervour)
+	const auto Taken = [&Player](float Fervour)
 	{
 		Player.SetFervour(Fervour);
-		return Player.System->StatForSkill(FName(TEXT("damage_reduction")), FGameplayTagContainer(), 0.0f);
+		return Player.System->StatForSkill(FName(UCataclysmDamageCalculation::DamageTakenStat), FGameplayTagContainer(), 100.0f);
 	};
 	Player.Take({{TEXT("Singularity_basic_spine_000"), 1, 0}});
 	TestTrue(TEXT("control: without it a pull moves the player"), FEffects::ApplyPull(Enemy, Player.Character, 50.0f));
@@ -329,9 +330,9 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityDenseMatterTest,
 			  0.0f, 0.1f);
 	TestFalse(TEXT("**nor is it knocked down**"),
 			  FEffects::ApplyKnockdown(Enemy, Player.Character, 1.0f, 0.0f, /*bKnockdownIsDesigned=*/true));
-	const float WithNone = Reduction(0.0f);
-	TestEqual(TEXT("**50 Fervour: 10% less damage taken**"), Reduction(50.0f) - WithNone, 10.0f, 0.01f);
-	TestEqual(TEXT("**54 Fervour: no more than 50, whole fives only**"), Reduction(54.0f) - WithNone, 10.0f, 0.01f);
+	const float WithNone = Taken(0.0f);
+	TestEqual(TEXT("**50 Fervour: 10% less damage taken**"), Taken(50.0f) / WithNone, 0.9f, 0.001f);
+	TestEqual(TEXT("**54 Fervour: no more than 50, whole fives only**"), Taken(54.0f) / WithNone, 0.9f, 0.001f);
 	return true;
 }
 

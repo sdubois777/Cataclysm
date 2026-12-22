@@ -130,7 +130,7 @@ TREE: tuple[Node, ...] = (
     Node(SING + "keystone_c_kC", "Heavy Landing", (R("long_moves_knock_down_seconds", "flat", 1),)),
     Node(SING + "keystone_d_kA", "Dense Matter",
          (R("cannot_be_moved", "flat", 1),
-          R("damage_reduction", "flat", 1, scale=base.HELD, step=5, cap=25))),
+          R("damage_taken", "more", -1, scale=base.HELD, step=5, cap=25))),
     Node(SING + "basic_c_a0", "Pulled Short", (R("fervour_on_a_move_falling_short", "flat", 0.5),)),
     Node(SING + "capstone_25", "Heaviest Body", (R("pulls_go_to_the_strongest", "flat", 1),), option=2),
     Node(SING + "capstone_100", "Inversion",

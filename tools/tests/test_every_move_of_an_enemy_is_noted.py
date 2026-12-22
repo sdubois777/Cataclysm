@@ -55,6 +55,10 @@ LEAVES_ONE_ALREADY_THERE = {
     "UCataclysmSkillTemplate::LayTheLandedBlowsHolds": "TooFarCm > 1.0f",
 }
 
+#: What notes a move: the call itself, and the two helpers that make it, one for a pull or a push that has ended and one for
+#: a step of a steady one. `test_the_two_helpers_note_the_move_themselves` holds them to it.
+NOTES_A_MOVE = re.compile(r"\b(?:NoteEnemyMoved|CataclysmSkillEffectsEndAMove|NoteSteadyMove)\(")
+
 #: A member function's definition, which this project writes from the first column.
 DEFINITION = re.compile(r"^(?!\s)(?:[\w:<>,]+[*&]?\s+)+[*&]?(\w+::~?\w+)\(", re.M)
 
@@ -101,11 +105,19 @@ def test_the_reader_finds_the_functions_it_is_about(bodies):
 
 def test_every_function_that_displaces_somebody_notes_the_move_or_is_listed(bodies):
     silent = {name for name in displacing(bodies) | MOVES_WITHOUT_DISPLACING
-              if "NoteEnemyMoved(" not in bodies[name]}
+              if not NOTES_A_MOVE.search(bodies[name])}
     assert silent == set(NOT_A_MOVE), (
         f"these move an enemy and do not say so: {sorted(silent - set(NOT_A_MOVE))}; these are listed as no move and "
         f"either note one or displace nobody now: {sorted(set(NOT_A_MOVE) - silent)}. A pull, a push or a knockdown "
         "calls UCataclysmSkillEffects::NoteEnemyMoved; anything else goes into NOT_A_MOVE with its reason")
+
+
+def test_the_two_helpers_note_the_move_themselves(bodies):
+    assert "NoteEnemyMoved(" in bodies["UCataclysmSkillEffects::NoteSteadyMove"]
+    # THE OTHER IS A FREE FUNCTION IN AN UNNAMED NAMESPACE, which the reader above does not list, so it is read here.
+    code = code_only((GAME / "AbilitySystem" / "CataclysmSkillEffects.cpp").read_text(encoding="utf-8-sig"))
+    body = code[code.index("void CataclysmSkillEffectsEndAMove("):]
+    assert "UCataclysmSkillEffects::NoteEnemyMoved(Instigator, Target)" in body[:body.index("\n\t}\n")]
 
 
 def test_a_pull_that_leaves_an_enemy_near_enough_notes_it(bodies):
@@ -123,7 +135,7 @@ def test_no_other_pull_measures_the_gap_and_skips(bodies):
     """A caller that shortens a pull to a gap less a constant, or to how much too far off the enemy stands, is one that may
     skip somebody. Each is named above."""
     callers = {name for name, body in bodies.items()
-               if re.search(r"\bApplyPull(?:From)?\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*\))", body)}
+               if re.search(r"\bApplyPull(?:From)?\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*[,)])", body)}
     assert callers == set(LEAVES_ONE_ALREADY_THERE) - {"UCataclysmSkillEffects::ApplyPullFrom"}, sorted(callers)
 
 

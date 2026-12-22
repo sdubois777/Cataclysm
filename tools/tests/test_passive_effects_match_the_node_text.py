@@ -1642,7 +1642,8 @@ AUTHORED_NODES = 727
 #: War line's 72 less the 36 both had.
 #: AND TO 108 ON 2026-11-26, THE DEATH LINE'S FINISHING BUNDLE, every slice: C's two, E's four, D's two, A's
 #: one and B's four, on 95.
-AUTHORED_OPTIONS = 108
+#: AND TO 110 ON 2026-12-22, the Singularity's stage 2: Heaviest Body and Inversion.
+AUTHORED_OPTIONS = 110
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -3417,6 +3418,12 @@ VALUE_FORMS = {
     # within 2 metres of you": two flat distances, written with their unit.
     # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
     "melee_reach_metres": "{value:g} metres",
+
+    # WHAT A MOVE OF AN ENEMY DOES, the Singularity's stage 2 (2026-12-22).
+    "hit_pulls_neighbours_metres": "up to {value:g} metres",
+    "kill_pulls_enemies_within_metres": "within {value:g} metres",
+    "long_moves_knock_down_seconds": "knocked down for {value:g} second",
+    "fervour_on_a_move_falling_short": "{value:g} Fervour",
     "melee_hits_pull_to_within_metres": "to within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
