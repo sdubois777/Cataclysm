@@ -12,7 +12,7 @@
 /**
  * WHICH CLASS STAT LINE A CHARACTER STANDS ON, issue #932 (2026-11-27). `UCataclysmPlayerClassStats::ClassFor` against
  * the generated node table: no point and the creation damage type, the most points, a tie, and the console variable set
- * by hand. And the three War lines are in the class table.
+ * by hand. And the three War lines and the Singularity's are in the class table.
  */
 namespace CataclysmClassLineTest
 {
@@ -130,6 +130,57 @@ bool FCataclysmClassLineWarLinesTest::RunTest(const FString&)
 	TestEqual(TEXT("control: the Default line's is 100"),
 			  UCataclysmClassStats::BaseFor(Table, UCataclysmClassStats::DefaultClassName, TEXT("max_health"), 1),
 			  100.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmClassLineSingularityTest,
+	"Cataclysm.ClassLine.AVoidCharacterWithNoPointStandsOnTheSingularitysOwnLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The first Void class with stats of its own (2026-12-21): a Void character who has spent no point is a Singularity, and
+ * the six stats its row gives are the row's at level 1 and at level 100. THE CONTROL: evasion, which it is given no figure
+ * for, is the Default line's.
+ */
+bool FCataclysmClassLineSingularityTest::RunTest(const FString&)
+{
+	using namespace CataclysmClassLineTest;
+	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
+	const UDataTable* Table = UCataclysmPlayerClassStats::LoadTable();
+	if (!TestNotNull(TEXT("the passive node table loads"), Nodes)
+		|| !TestNotNull(TEXT("the class stat table loads"), Table))
+	{
+		return false;
+	}
+	const FScopedClassVariable Unset(TEXT(""));
+	const FString Class =
+		UCataclysmPlayerClassStats::ClassFor(Nodes, FCataclysmPassiveAllocation(), FName(TEXT("Void")));
+	TestEqual(TEXT("Void with no point is the Singularity"), Class, FString(TEXT("Singularity")));
+
+	struct FFigure
+	{
+		const TCHAR* Stat;
+		float AtLevelOne;
+		float AtLevelHundred;
+	};
+	const FFigure Figures[] = {
+		{TEXT("max_health"), 110.0f, 1694.0f},
+		{TEXT("max_mana"), 60.0f, 753.0f},
+		{TEXT("armor"), 20.0f, 267.5f},
+		{TEXT("crowd_control_resistance"), 5.0f, 14.9f},
+		{TEXT("area_of_effect"), 110.0f, 110.0f},
+		{TEXT("movement_speed"), 3.8f, 3.8f},
+	};
+	for (const FFigure& Each : Figures)
+	{
+		TestEqual(FString::Printf(TEXT("its %s at level 1"), Each.Stat),
+				  UCataclysmClassStats::BaseFor(Table, Class, Each.Stat, 1), Each.AtLevelOne, 0.001f);
+		TestEqual(FString::Printf(TEXT("its %s at level 100"), Each.Stat),
+				  UCataclysmClassStats::BaseFor(Table, Class, Each.Stat, 100), Each.AtLevelHundred, 0.01f);
+	}
+	TestEqual(TEXT("control: its evasion is the Default line's"),
+			  UCataclysmClassStats::BaseFor(Table, Class, TEXT("evasion"), 100),
+			  UCataclysmClassStats::BaseFor(Table, UCataclysmClassStats::DefaultClassName, TEXT("evasion"), 100), 0.001f);
 	return true;
 }
 
