@@ -788,7 +788,12 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 	TArray<FString> Costs;
 	if (Slot.FervourCost > 0.0f)
 	{
-		Costs.Add(FString::Printf(TEXT("%d Fervour"), Whole(Slot.FervourCost)));
+		// AND WHAT OF IT A USE NOW WOULD PAY FOR WITH HEALTH, Sanguine Ledger: "50 Fervour (30 of it as 30% of current health)".
+		const FString AsHealth = Slot.FervourPaidFromHealth > 0.0f
+			? FString::Printf(TEXT(" (%d of it as %d%% of current health)"), Whole(Slot.FervourPaidFromHealth),
+							  Whole(Slot.FervourPaidFromHealth * UCataclysmGameplayAbility::HealthPercentForEachFervourShort))
+			: FString();
+		Costs.Add(FString::Printf(TEXT("%d Fervour%s"), Whole(Slot.FervourCost), *AsHealth));
 	}
 	if (Slot.HealthCostPercent > 0.0f)
 	{
@@ -1093,6 +1098,7 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 
 		// AND THE FERVOUR, THE SAME QUESTION `CheckCost` ASKS FIRST. Issue #1478.
 		Box.FervourCost = Ability->FervourCostFor(Abilities);
+		Box.FervourPaidFromHealth = Ability->FervourShortfallPaidFromHealth(Abilities, Box.FervourCost);
 		// AND THE REST OF WHAT THE POP-UP'S COST LINE NAMES, from the press's own functions. Issue #2801.
 		Box.bCostPaidFromHealth =
 			UCataclysmGameplayAbility::CostPool(Abilities) == UCataclysmVitalAttributeSet::GetHealthAttribute();
@@ -1128,8 +1134,8 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 			Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
 			Box.bPressPlacesAGadget = bAnyGadget;
 		}
-		Box.bShortOfFervour =
-			!UCataclysmGameplayAbility::FervourCovers(Abilities, Box.FervourCost);
+		Box.bShortOfFervour = Box.FervourPaidFromHealth <= 0.0f
+			&& !UCataclysmGameplayAbility::FervourCovers(Abilities, Box.FervourCost);
 		Box.bAffordable = Box.bAffordable && !Box.bShortOfFervour;
 
 		// AND A TOGGLED AURA'S RESERVATION, the question its own `CheckCost` asks. Ruled 2026-11-27: switching it on

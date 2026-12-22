@@ -547,7 +547,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkUnquietSoulsTest,
 
 /**
  * Unquiet Souls: "Every 5 Fervour you lose to decay strikes the strongest enemy within 10 metres for 40% of your weapon
- * damage." Decay is recorded through `NoteFervourDecayed`, which both decays call. THE CONTROL: 4 decayed strikes
+ * damage." Decay is recorded through `NoteFervourDecayed`, which each decay calls. THE CONTROL: 4 decayed strikes
  * nothing; the fifth makes 5 and the creature 5 metres away is struck.
  */
 bool FCataclysmSoulCollectorReworkUnquietSoulsTest::RunTest(const FString&)

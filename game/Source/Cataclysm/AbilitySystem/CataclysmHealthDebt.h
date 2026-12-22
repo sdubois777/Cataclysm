@@ -38,8 +38,8 @@ class UAbilitySystemComponent;
  *
  * FIVE PLACES TOUCH IT AND NO MORE.
  *
- *   deferring   `UCataclysmSkillTemplate::PayHealthCost`, which is the one place
- *               a health cost is worked out. It also extends an outstanding debt
+ *   deferring   `UCataclysmSkillTemplate::TakeHealthCost`, which is the one place
+ *               a health cost is taken. It also extends an outstanding debt
  *               there, because paying is what extends it.
  *   settling    `ACataclysmCharacterBase::RegenerationStep`, the per-character
  *               timer that already runs regeneration and leech. The lethal check
@@ -87,6 +87,38 @@ public:
 	static const TCHAR* ClearedOnDroppingLowStat;
 
 	/**
+	 * Whether health this character owes counts as missing for every rule that asks how low its health is. Zero for no.
+	 * Deficit, the owner's Masochist tree edit of 2026-12-21. Read through `HealthCounted` and nowhere else.
+	 */
+	static const TCHAR* OwedCountsAsMissingStat;
+
+	/**
+	 * THE HEALTH THIS CHARACTER COUNTS AS HAVING, and the one function every rule that asks how low health is reads: its
+	 * health, less what it owes while a row states `OwedCountsAsMissingStat`, and never below 0. For any other character,
+	 * an enemy included, it is the health itself.
+	 *
+	 * READ BY the conditions and scales of every row (`CurrentConditions`), the rows on a fall below a share of maximum
+	 * health, Rock Bottom's and The Breaking Point's lines, Grave Touch, the hits survived above a share of health, a
+	 * skill that grows with missing health, every reading of a target's health level, the low-health sound and the
+	 * player's health bar. The owner's answer of 2026-12-21 was "everything", and that it also counts against the player.
+	 *
+	 * NOT READ BY what asks something else: what a blow or a cost takes, how far healing may go (Point of No Return's
+	 * limit included), and The Reckoning's comparison of the debt with the health left.
+	 */
+	static float HealthCounted(const UAbilitySystemComponent* AbilitySystem);
+
+	/** `HealthCounted` as a percentage of maximum health, 0 to 100. Below 0 for a character with no maximum health. */
+	static float HealthCountedPercent(const UAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Tell the rules on a health line that the level may have moved: The Breaking Point's, Rock Bottom's, and the worn
+	 * rows on a fall below a share of health. Called for every write of health
+	 * (`UCataclysmVitalAttributeSet::NotifyHealthChanged`) and for every change of what is owed
+	 * (`UCataclysmClassResourceAttributeSet::PostAttributeChange`), because either moves `HealthCounted`.
+	 */
+	static void NoteHealthLevelMoved(UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * How long a deferred cost waits before it falls due.
 	 *
 	 * THREE SECONDS, WHICH THE DESIGN STATES OUTRIGHT. Deferred Payment: "It is
@@ -112,6 +144,9 @@ public:
 	 * Compound Interest pays more the larger the debt is. Issue #996 carries the
 	 * question, the genre precedent and the recommendation the project owner was
 	 * asked to confirm.
+	 *
+	 * AND THE LATEST THE RECKONING'S BLEEDING MAY BEGIN after the debt came to exceed health, since 2026-12-21. See
+	 * `DrainWhileDebtExceedsHealth`.
 	 */
 	static constexpr float MaxDelayExtensionSeconds = 3.0f;
 
@@ -307,6 +342,11 @@ public:
 	 * STRICTLY GREATER, BECAUSE THE DESIGN WRITES "EXCEEDS". A debt exactly
 	 * equal to current health drains nothing.
 	 *
+	 * ROLLING DEBT MAKES IT BEGIN LATER, 0.5 seconds for each point: "With The
+	 * Reckoning, you begin to bleed out 0.5 seconds later per point." The owner's
+	 * Masochist tree edit, 2026-12-21. Counted from the moment the debt came to
+	 * exceed health, and anew each time it does.
+	 *
 	 * ONLY FOR A CHARACTER CARRYING THE RECKONING, and only that node's debt
 	 * behaves this way. An ordinary deferred debt drains through `DrainIfDue`
 	 * above and takes health to nothing if that is all there is.
@@ -360,6 +400,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Health Debt")
 	static float AmountUnpayable(float Charge, float CurrentHealth,
 								 float LeastHealthLeft);
+
+	/**
+	 * The largest cost of which no more than `Health` is taken at once, the share this character owes instead taken off it.
+	 * WITHOUT LIMIT for one that owes the whole of every cost, and for one whose unpayable cost becomes debt (Rock Bottom).
+	 * For a mana cost paid from health, which never takes the last health: the owner's Masochist tree edit of 2026-12-21.
+	 */
+	static float LargestCostTakenFrom(const UAbilitySystemComponent* AbilitySystem, float Health);
 
 	/**
 	 * Clear what this character owes, because its health has just dropped low.

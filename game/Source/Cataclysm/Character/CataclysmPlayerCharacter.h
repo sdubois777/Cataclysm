@@ -96,7 +96,8 @@ public:
 	 *
 	 * The design and the simulation state movement speed in metres per second;
 	 * UCharacterMovementComponent walks in centimetres per second. The factor is
-	 * applied in ApplyMovementSpeed and nowhere else.
+	 * applied in ApplyMovementSpeed, and for a creature holding a player's build
+	 * in ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed.
 	 */
 	static constexpr float CentimetresPerMetre = 100.0f;
 
@@ -162,8 +163,11 @@ public:
 
 	/**
 	 * Writes a walking speed, in metres per second, with the skill-use slow applied last when a use is slowing this
-	 * character and `bSlowRemoved` is false, and records whether it was applied, for `WalkSpeedToKeepPaceWithCm`. The
+	 * character and `bSlowRemoved` is false, and records what share it left, for `WalkSpeedToKeepPaceWithCm`. The
 	 * one writer `RefreshMovementSpeed` uses. A non-positive speed is refused, as `ApplyMovementSpeed` refuses it.
+	 *
+	 * A HELD SWING THAT A ROW LETS ITS USER WALK WITH STATES THE SHARE ITSELF, in place of the use's, for as long as it is
+	 * held: Backswing's skill enchantment, 30% (`UCataclysmStrikeSkill::HoldWalkSpeedPercentStat`, DEM-GS-H-2, 2026-12-21).
 	 */
 	void ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved);
 
@@ -196,6 +200,23 @@ public:
 	 * "two places" once and the number has moved three times.
 	 */
 	void RefreshMovementSpeed();
+
+	/**
+	 * How fast a body holding a player's build walks, in metres a second, by its own stat line: its class's figure with its
+	 * gear and its passives, every condition judged now. WHAT OTHERS LAY ON IT IS NOT IN IT: Cripple, Wither, an aura's
+	 * share and the skill-use slow are the caller's to multiply.
+	 *
+	 * SHARED WITH THE CREATURES THAT WEAR A PLAYER'S BUILD, the Corrupted Stalker and the corrupted double, since the owner
+	 * ruled on 2026-12-21 that each walks at its own build's movement speed
+	 * (`ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed`). These were `RefreshMovementSpeed`'s own steps, moved out so
+	 * that the player and its copies run the same code, as the player's look and swing were (issues #2806 and #2811). THE
+	 * PLAYER'S SPEED IS UNCHANGED.
+	 *
+	 * @param Holder              the ability system holding the build's stat line
+	 * @param bNothingMayReduceIt leaves out every row that lowers the stat and keeps every row that raises it: for a holder
+	 *                            immune to Slow, or with `MovementSpeedReductionSuppressedStat` above nought
+	 */
+	static float MovementSpeedOf(const UCataclysmAbilitySystemComponent& Holder, bool bNothingMayReduceIt);
 
 	/**
 	 * Whether the movement speed could have changed since it was last asked for
@@ -247,27 +268,12 @@ public:
 	static const TCHAR* MovementSpeedReductionSuppressedStat;
 
 	/**
-	 * The stat name saying a crowd control effect on this character ends when
-	 * the enemy that applied it dies. Issue #1515.
-	 *
-	 * HERE FOR THE SAME REASON AS THE ONE ABOVE: this project keeps a
-	 * stat-name constant on the class that READS it, and
-	 * `EndCrowdControlAppliedBy` below is its only reader.
-	 */
-	static const TCHAR* CrowdControlEndsWhenItsApplierDiesStat;
-
-	/**
-	 * A character died somewhere. If this character killed it and holds Nothing
-	 * Moves You, every crowd control effect that dead character applied to this
-	 * one ends now. Issue #1515.
-	 *
-	 * A STUN IS WHAT THAT REACHES TODAY. Crowd control in this game is a stun
-	 * and displacement; displacement is instantaneous and has nothing to end.
-	 *
-	 * THE RE-STUN WINDOW IS LEFT ALONE. `ApplyStun` also applies a StunImmune
-	 * tag for five seconds, which is this character's PROTECTION rather than
-	 * something done to it. Ending that would leave them re-stunnable sooner,
-	 * which is the opposite of what the node promises.
+	 * A character died somewhere. Issue #1515. What this character's own kills
+	 * count, pay and set off happens here: the worn and passive rows on `kill`,
+	 * the Death classes' Fervour, the explosions, Follow Through's repeat, and the
+	 * health Long Hold and Wrung Out restore. So does what any enemy's death near
+	 * it does: the rows on `nearby_death`, Fed by the Fallen, and the
+	 * Necromancer's remains.
 	 */
 	void OnSomethingDied(const FCataclysmDeathNotice& Notice);
 
@@ -316,19 +322,6 @@ public:
 	 * near.
 	 */
 	static constexpr float NearbyDeathRadiusCm = 300.0f;
-
-	/**
-	 * End every crowd control effect on this character that the named actor
-	 * applied. Issue #1515.
-	 *
-	 * PUBLIC SO A TEST CAN DRIVE IT WITHOUT A DEATH, which is the same reason
-	 * `ApplyMovementSpeed` and `ApplyChosenClassStats` above are public. The
-	 * game reaches it only through `OnSomethingDied`.
-	 *
-	 * IT DOES NOT CHECK THE FLAG. The caller does, so a test can exercise the
-	 * removal and the gate separately rather than only together.
-	 */
-	void EndCrowdControlAppliedBy(const AActor* Applier);
 
 	/**
 	 * The character's health moved, so a bonus that depends on it may have come
@@ -1207,11 +1200,11 @@ private:
 	FDelegateHandle SkillUseSlowChangedHandle;
 
 	/**
-	 * Set, the walking speed on the movement component has the skill-use slow in it. Written by
-	 * `ApplyWalkSpeedWithTheSkillUseSlow` and cleared by every `ApplyMovementSpeed`, so the speed before the slow is
+	 * The share the skill-use slow left of the walking speed on the movement component: 1 with none in it. Written by
+	 * `ApplyWalkSpeedWithTheSkillUseSlow` and set back to 1 by every `ApplyMovementSpeed`, so the speed before the slow is
 	 * worked out from the speed now and not kept beside it, where a direct write of the speed would leave it stale.
 	 */
-	bool bSkillUseSlowInTheWalkSpeed = false;
+	float UseShareInTheWalkSpeed = 1.0f;
 
 	/** Re-asks for the movement speed when the class resource pool or its
 	 *  maximum moves, so a bonus conditioned on the pool being full reaches the

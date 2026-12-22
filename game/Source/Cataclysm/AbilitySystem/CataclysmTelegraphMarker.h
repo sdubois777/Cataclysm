@@ -280,6 +280,13 @@ public:
 													   float RadiusCm, const FLinearColor& Colour);
 
 	/**
+	 * The same for a wedge of ground: `AngleDegrees` wide and `RadiusCm` long from `Apex` toward `Facing`. Built for the
+	 * Void Nexus's Erase, 2026-12-21. Refused where `ShowCone` refuses, which draws the warning before it.
+	 */
+	static ACataclysmTelegraphMarker* ShowWedgeHazard(AActor* Owner, const FVector& Apex, const FVector& Facing,
+													  float RadiusCm, float AngleDegrees, const FLinearColor& Colour);
+
+	/**
 	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
 	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
 	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
@@ -332,6 +339,13 @@ public:
 	 * @return false, and nothing changed, for any marker but a plain circle, or with no material to paint with
 	 */
 	bool PaintWarningIn(const FLinearColor& Colour);
+
+	/**
+	 * Draws this marker under whatever is drawn on the floor at a higher sort priority than `SortPriority`; every marker is
+	 * drawn at 0 until this moves it. Built for the Void Nexus's Devour, 2026-12-21, whose mark covers the whole floor of
+	 * its room and must not cover the lit seals, where it hits nobody.
+	 */
+	void DrawAtPriority(int32 SortPriority);
 
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
@@ -394,6 +408,7 @@ public:
 	 *                           7 m one shows several, rather than fine noise.
 	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
 	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
+	 *                           A wedge of ground does not fade at all.
 	 */
 	static constexpr float HazardIntensity = 4.0f;
 	static constexpr float HazardDimIntensity = 0.3f;
@@ -595,6 +610,9 @@ protected:
 
 	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
 	bool PaintTheHazard();
+
+	/** The mesh this marker's ground is drawn with: a cone's and a reach area's is their own fan. */
+	class UMeshComponent* FillMesh() const;
 
 	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
 	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not

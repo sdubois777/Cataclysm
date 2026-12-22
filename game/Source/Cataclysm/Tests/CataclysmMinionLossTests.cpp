@@ -28,8 +28,9 @@
 /**
  * When the Necromancer's minions die, and when he is hurt (the Death trees' slice C6d2, 2026-11-25, as ruled): a
  * follower killed raises `minion_death` on its commander and starts the two clocks on it (Bone Knit, Death Ward);
- * Marrow Feast heals on each death at most ten times a second; Avenging Dead's stack is granted only by a hit that
- * took enough of maximum health; Marshal's damage by the minion's distance; Shared Leech, Eternal Army and Bound Bones.
+ * Marrow Feast heals on each death, however many at once; Avenging Dead's stack is granted only by a hit that
+ * took enough of maximum health; Marshal's damage by the minion's distance; Shared Leech and Eternal Army. Bound Bones,
+ * measured here until the tree edit of 2026-12-21, is another rule since: `CataclysmNecromancerTreeEditTests.cpp`.
  */
 
 namespace CataclysmMinionLossTest
@@ -139,8 +140,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossDeathEventTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * P1, as ruled: an Imp killed raises `minion_death` on its summoner once, and the clock starts. Bone Knit's row,
- * `health_regen` 3 under `seconds_after_minion_death` 3, by hand. CONTROL: before the death the row is worth nothing
+ * P1, as ruled: an Imp killed raises `minion_death` on its summoner once, and the clock starts. Bone Knit's condition
+ * by hand, on a row of `health_regen` 3 under `seconds_after_minion_death` 3 (its own gives a share of maximum health). CONTROL: before the death the row is worth nothing
  * and no event was raised; a second write at nought on the dead Imp raises nothing more.
  */
 bool FCataclysmMinionLossDeathEventTest::RunTest(const FString&)
@@ -236,13 +237,15 @@ bool FCataclysmMinionLossDeathWardTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossMarrowFeastTest,
-	"Cataclysm.MinionLoss.MarrowFeastHealsOnePercentForEachDeathAtMostTenTimesASecond",
+	"Cataclysm.MinionLoss.MarrowFeastHealsOnePercentForEachDeathHoweverManyAtOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Marrow Feast's row by hand: a `health` action of 1% of maximum on `minion_death`, trigger cooldown 0.1 seconds (Q3:
- * "up to 10% each second"). The summoner at half of 10,000; two Imps killed in the same instant heal it once, 100, not
- * 200. A third killed 0.2 seconds later heals it again.
+ * Marrow Feast's row by hand: a `health` action of 1% of maximum on `minion_death`, with no trigger cooldown: "When one of
+ * your minions dies or is detonated, you recover 1% of your maximum health." The summoner at half of 10,000; two Imps
+ * killed in the same instant heal it twice, 200, and a third 0.2 seconds later heals it again. The owner took the limit
+ * away on 2026-12-21. CONTROL: the row with the 0.1 seconds it had until then ("up to 10% each second") heals once for
+ * the two, 100.
  */
 bool FCataclysmMinionLossMarrowFeastTest::RunTest(const FString&)
 {
@@ -255,36 +258,45 @@ bool FCataclysmMinionLossMarrowFeastTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FMinionLossSummoner Summoner(World);
-	Summoner.SetHealthShare(0.5f);
-	FCataclysmPoolAction Heal;
-	Heal.Event = FName(TEXT("minion_death"));
-	Heal.Pool = FName(TEXT("health"));
-	Heal.Percent = 1.0f;
-	Heal.Base = ECataclysmPoolActionBase::Maximum;
-	Heal.TriggerCooldownSeconds = 0.1f;
-	Heal.TriggerKey = FName(TEXT("Passive_marrow_feast:minion_death"));
-	Summoner.AbilitySystem->SetPoolActions({Heal});
-
-	ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
-	ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
-	ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
-	if (!TestNotNull(TEXT("set-up: three Imps"), First && Second ? Third : nullptr))
+	/** What two deaths in one instant heal, and what a third 0.2 seconds later does; -1 for a set-up that failed. */
+	const auto Heals = [World](float Cooldown)
 	{
-		return false;
-	}
-	const float Start = Summoner.Health();
-	WriteHealthAtNought(First);
-	WriteHealthAtNought(Second);
-	const float AfterTwo = Summoner.Health();
-	CataclysmTestWorld::RunClock(World, 0.2f);
-	WriteHealthAtNought(Third);
-	const float AfterThree = Summoner.Health();
+		FMinionLossSummoner Summoner(World);
+		Summoner.SetHealthShare(0.5f);
+		FCataclysmPoolAction Heal;
+		Heal.Event = FName(TEXT("minion_death"));
+		Heal.Pool = FName(TEXT("health"));
+		Heal.Percent = 1.0f;
+		Heal.Base = ECataclysmPoolActionBase::Maximum;
+		Heal.TriggerCooldownSeconds = Cooldown;
+		Heal.TriggerKey = FName(TEXT("Passive_marrow_feast:minion_death"));
+		Summoner.AbilitySystem->SetPoolActions({Heal});
 
-	AddInfo(FString::Printf(TEXT("MARROW FEAST: %.1f -> %.1f after two deaths at once -> %.1f after a third 0.2 s later"),
-							Start, AfterTwo, AfterThree));
-	TestEqual(TEXT("two deaths in the same instant heal once, 1% of 10,000"), AfterTwo - Start, 100.0f, 0.01f);
-	TestEqual(TEXT("and a third 0.2 seconds later heals again"), AfterThree - AfterTwo, 100.0f, 0.01f);
+		ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
+		ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
+		ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
+		if (!First || !Second || !Third)
+		{
+			return TPair<float, float>(-1.0f, -1.0f);
+		}
+		const float Start = Summoner.Health();
+		WriteHealthAtNought(First);
+		WriteHealthAtNought(Second);
+		const float AfterTwo = Summoner.Health();
+		CataclysmTestWorld::RunClock(World, 0.2f);
+		WriteHealthAtNought(Third);
+		return TPair<float, float>(AfterTwo - Start, Summoner.Health() - AfterTwo);
+	};
+	const TPair<float, float> NoLimit = Heals(0.0f);
+	const TPair<float, float> TenASecond = Heals(0.1f);
+
+	AddInfo(FString::Printf(TEXT("MARROW FEAST: two deaths at once heal %.1f and a third 0.2 s later %.1f; with a wait of "
+								 "0.1 s, %.1f and %.1f"),
+							NoLimit.Key, NoLimit.Value, TenASecond.Key, TenASecond.Value));
+	TestEqual(TEXT("**two deaths in the same instant heal twice, 2% of 10,000**"), NoLimit.Key, 200.0f, 0.01f);
+	TestEqual(TEXT("and a third 0.2 seconds later heals again"), NoLimit.Value, 100.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: with a wait of 0.1 seconds the two heal once"), TenASecond.Key, 100.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: and the third again"), TenASecond.Value, 100.0f, 0.01f);
 	return true;
 }
 
@@ -567,56 +579,6 @@ bool FCataclysmMinionLossEternalArmyTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossBoundBonesTest,
-	"Cataclysm.MinionLoss.BoundBonesRecountsTheHealthAsMinionsComeAndGo",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Bound Bones by hand: `minion_health_percent_of_yours_per_other_minion` 5, a summoner of 10,000 maximum health. With
- * three Imps, a step gives the first 1,000 more maximum health; a second step changes nothing; with one of the others
- * killed, a step takes 500 back and its health is held within the new maximum.
- */
-bool FCataclysmMinionLossBoundBonesTest::RunTest(const FString&)
-{
-	using namespace CataclysmMinionLossTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	FMinionLossSummoner Summoner(World);
-	Summoner.Lines({{UCataclysmRegeneration::BoundBonesStat, Row(ECataclysmStatBucket::Flat, 5.0f)}});
-	ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
-	ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
-	ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
-	UAbilitySystemComponent* FirstSystem = UCataclysmTargeting::AbilitySystemOf(First);
-	if (!TestNotNull(TEXT("set-up: three Imps"), Second && Third ? FirstSystem : nullptr))
-	{
-		return false;
-	}
-	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-	const float Start = FirstSystem->GetNumericAttribute(MaxHealth);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float WithTwoOthers = FirstSystem->GetNumericAttribute(MaxHealth);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float AgainWithTwo = FirstSystem->GetNumericAttribute(MaxHealth);
-	WriteHealthAtNought(Third);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float WithOneOther = FirstSystem->GetNumericAttribute(MaxHealth);
-
-	AddInfo(FString::Printf(TEXT("BOUND BONES: maximum %.1f -> %.1f with two others -> %.1f again -> %.1f with one"),
-							Start, WithTwoOthers, AgainWithTwo, WithOneOther));
-	TestEqual(TEXT("two others: 5% of 10,000 each, 1,000 more"), WithTwoOthers - Start, 1000.0f, 0.01f);
-	TestEqual(TEXT("a second step with the same count changes nothing"), AgainWithTwo, WithTwoOthers, 0.01f);
-	TestEqual(TEXT("one other killed: 500 taken back"), WithOneOther - Start, 500.0f, 0.01f);
-	TestTrue(TEXT("and its health is within the new maximum"), FirstSystem->GetNumericAttribute(Health) <= WithOneOther);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossRealRowsTest,
 	"Cataclysm.MinionLoss.TheEightNodesRowsAreTheirSentences",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -640,14 +602,15 @@ bool FCataclysmMinionLossRealRowsTest::RunTest(const FString&)
 	};
 	const FExpected Expected[] = {
 		{TEXT("Necromancer_basic_gr_b1"), 0, TEXT("damage_reduction"), 2.0f, TEXT("minion_death_in_reach_within_seconds"), 3.0f},
-		{TEXT("Necromancer_basic_gr_b2"), 0, TEXT("health_regen"), 3.0f, TEXT("seconds_after_minion_death"), 3.0f},
+		// 0.01 for every 4 of maximum health, 0.25% of it, since the tree edit of 2026-12-21; it was 3% increased.
+		{TEXT("Necromancer_basic_gr_b2"), 0, TEXT("health_regen"), 0.01f, TEXT("seconds_after_minion_death"), 3.0f},
 		{TEXT("Necromancer_keystone_gr_kB"), 0, TEXT("health"), 1.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_gr_stem2"), 0, TEXT("minion_attack_speed"), 3.0f, TEXT("hit_took_at_least_percent_of_max_health"), 5.0f},
 		{TEXT("Necromancer_basic_gr_stem1"), 0, TEXT("minion_damage"), 2.0f, TEXT("minion_within_metres_of_you"), 10.0f},
 		// 0.125% a point since the "every point pays" batch (2026-12-20); it was 1% at 8 points only.
 		{TEXT("Necromancer_basic_gr_b0"), 0, TEXT("minion_damage_leeched_to_you_percent"), 0.125f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_capstone_200"), 2, TEXT("minion_cannot_die_above_health_percent"), 50.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_health_percent_of_yours_per_other_minion"), 5.0f, TEXT(""), 0.0f},
+		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_hits_divided_among_minions"), 1.0f, TEXT(""), 0.0f},
 	};
 	for (const FExpected& Want : Expected)
 	{
@@ -668,7 +631,8 @@ bool FCataclysmMinionLossRealRowsTest::RunTest(const FString&)
 			if (bAction)
 			{
 				TestEqual(*(Label + TEXT(": on minion_death")), Effect->ActionEvent, FString(TEXT("minion_death")));
-				TestEqual(*(Label + TEXT(": at most ten times a second")), Effect->TriggerCooldown, 0.1f, 0.001f);
+				// NO WAIT, so ten minions that die together pay ten times. A wait of 0.1 let one of them pay until 2026-12-21.
+				TestEqual(*(Label + TEXT(": with no wait between two")), Effect->TriggerCooldown, 0.0f, 0.001f);
 			}
 		}
 		TestEqual(*FString::Printf(TEXT("%s %s: one row"), Want.Node, Want.StatOrAction), Found, 1);

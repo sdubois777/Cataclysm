@@ -146,7 +146,10 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "Duration": "part of the spread", "Interval": "part of the spread",
     "StrikesAgainAfter": "part of the spread, as a second hit",
     "PullsToLandingPoint": "read with ForcedMovement", "PullsAtDelayStart": "read with ForcedMovement",
+    "PullsToStart": "read with ForcedMovement", "PullsNeighboursWithin": "read with ForcedMovement",
     "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
+    "LifeLeech": "health for its user, not damage (judgement)",
+    "PullsToFarthest": "read with ForcedMovement",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
@@ -367,6 +370,13 @@ def terms(row: Row, cooldown: float, status: dict[str, dict[str, str]]) -> Terms
         average = sum(sc.number(params, "IncreasedDamagePer") / 100.0 * k for k in range(targets)) / targets
         t.c *= (1.0 + REFERENCE_INCREASED + average) / (1.0 + REFERENCE_INCREASED)
         why.append("more per bounce")
+    if source == "Pierced":
+        # A SHOT THAT STRIKES EACH ENEMY HARDER THAN THE ONE BEFORE: Lance of Nothing, 2026-12-21. The spread counts
+        # the enemy first struck and `PIERCE_COUNTED_AT_MOST` more, so the average is over those: five enemies at 20%
+        # each take 1.4 times what the first takes.
+        struck = int(1 + min(sc.number(params, "Pierce"), sc.PIERCE_COUNTED_AT_MOST))
+        t.c *= sum(1.0 + sc.number(params, "MoreDamagePer") / 100.0 * k for k in range(struck)) / struck
+        why.append("more per enemy passed")
     if source == "Fervour":
         bonus = 1.0 + sc.number(params, "MoreDamagePer") / 100.0 * FERVOUR_HELD
         t.c *= min(bonus, ratio) if ratio else bonus
@@ -578,11 +588,11 @@ def scale_of(rows: list[Row], slot: str) -> float:
 #: until War creature squads slice S1 (2026-12-12) put them in War's squads: they count, which moved `HEAVILY_ARMOURED`
 #: from 3/8 to 5/14 (the Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it,
 #: by `tools/reapply_skill_damage_workbook.py`.
-#: THE RIFT DUELIST IS HERE SINCE 2026-12-21, a judgement: only the console opens a Void dungeon, because the Void is not
-#: in `UCataclysmRoster::Built()`. Counted, it moves the share to 5/15 and one skill's price by one (Sundering Arc, 307
-#: to 308), which needs the design workbook. The step that lets an ordinary run face the Void takes it out of here and
+#: THE VOID'S TWO ARE HERE SINCE 2026-12-21, a judgement: only the console opens a Void dungeon, because the Void is not
+#: in `UCataclysmRoster::Built()`. Counted, they move the share to 5/16 and one skill's price by two (Sundering Arc, 307
+#: to 309), which needs the design workbook. The step that lets an ordinary run face the Void takes them out of here and
 #: reprices once, with the Void's other creatures.
-NOT_YET_ON_A_FLOOR: tuple[str, ...] = ("Rift_Duelist",)
+NOT_YET_ON_A_FLOOR: tuple[str, ...] = ("Rift_Duelist", "Voidling")
 
 
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:

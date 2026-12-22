@@ -117,6 +117,17 @@ public:
 	/** When the swing `SwingIndex` connects, in seconds into its clip at its authored speed; zero for NOT MEASURED. */
 	float StrikeSecondsOfSwing(int32 SwingIndex) const;
 
+	/** How large its body is worn, 1 for the size it was authored at. For the tests. */
+	float GetBodyScale() const { return BodyScale; }
+
+	/**
+	 * The rate its jog plays at now. ONE, ITS AUTHORED SPEED, for a jog whose stride was not measured, which is every
+	 * creature of this class but the Voidling. For one that was, what makes its feet cover the ground it really walks:
+	 * its designed speed over its stride at the size it is worn, held between `MinimumPlayRate` and `MaximumPlayRate`,
+	 * and a commander's or a charge's speed while it has one (`JogPlayRateAtItsWalkingSpeed`), as the Imp's.
+	 */
+	float JogPlayRateNow() const;
+
 	/** The circles it drew itself for the wind-up under way and has not yet taken away. For the tests. */
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> OwnMarkers;
 
@@ -156,8 +167,30 @@ protected:
 	/** When each ability clip releases its blow, in seconds into the clip at its authored speed. */
 	TArray<float> AbilityReleaseSeconds;
 
+	/**
+	 * THE ABILITIES IT STANDS STILL FOR, as indices into `EnemyAbilities`: once such a blow has landed, what is left of its
+	 * clip ends as soon as the creature walks, so it does not slide over the floor in the end of a shot. Since 2026-12-21,
+	 * when these clips were lined up by their measured moments and began to run for up to 2.6 seconds after the blow. NOT
+	 * FOR AN ABILITY THAT CARRIES THE CREATURE, a dive or a lunge, whose clip would end in the middle of it. The clip of one
+	 * not named here runs to its end.
+	 */
+	TArray<int32> AbilitiesItStandsFor;
+
 	/** Half the capsule's height: the mesh is dropped by this so its feet stand on the capsule's bottom. */
 	float CapsuleHalfHeightCm = 90.4f;
+
+	/**
+	 * How large the body is worn, 1 for the size it was authored at. The Voidling's alone is not 1 (2026-12-21). THE
+	 * CAPSULE IS NOT SCALED BY IT: a subclass that wears its body smaller states the smaller capsule too, and
+	 * `CapsuleHalfHeightCm` with it.
+	 */
+	float BodyScale = 1.0f;
+
+	/**
+	 * How fast the jog clip's own feet carry it at the size it was authored, in cm a second, measured by
+	 * `tools/measure_animation_stride.py`. Zero is NOT MEASURED, and that jog plays at its authored speed.
+	 */
+	float AuthoredJogSpeedCmPerSecond = 0.0f;
 
 	// ---- What a subclass overrides -----------------------------------------------------------------------------------
 
@@ -203,6 +236,7 @@ protected:
 
 private:
 	void UpdateLoopingAnimation();
+	bool WalksOutOfTheClip() const;
 	void StartPendingWindUpClip();
 	void DropAbandonedOwnMarkers();
 };

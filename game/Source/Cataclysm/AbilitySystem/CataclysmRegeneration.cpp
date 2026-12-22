@@ -5,7 +5,6 @@
 // gameplay attribute it was folded into. Issue #1038.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
-#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // For the Necrosis tag, whose carrier is healed by nothing. Issue #920.
 #include "AbilitySystem/CataclysmDebuffs.h"
@@ -402,15 +401,17 @@ void UCataclysmRegeneration::TopUp(UAbilitySystemComponent& AbilitySystem,
 				Cast<UCataclysmAbilitySystemComponent>(&AbilitySystem))
 		{
 			const float Room = Ceiling > 0.0f ? FMath::Max(0.0f, Ceiling - Current) : 0.0f;
-			Overhealed->NoteOverheal(Gain - FMath::Min(Gain, Room));
+			const float NoRoomFor = Gain - FMath::Min(Gain, Room);
+			const float Kept = Overhealed->NoteOverheal(NoRoomFor);
 
-			// AND A LEECH PAYMENT IS NOTED, WITH WHAT DID NOT FIT, for Open Wounds' "Life leech can overheal you" (built
-			// in the War vow options' third slice, V3a, 2026-11-25). LEECH ONLY, known by the tag `UCataclysmLeech` hands
-			// over; nothing for a character without the node but the payment's time, which `IsLeechingLife` reads.
+			// AND A LEECH PAYMENT IS NOTED, WITH WHAT DID NOT FIT AND WAS NOT KEPT ABOVE, for Open Wounds' "Life leech can
+			// overheal you" (built in the War vow options' third slice, V3a, 2026-11-25). LEECH ONLY, known by the tag
+			// `UCataclysmLeech` hands over; nothing for a character without the node but the payment's time, which
+			// `IsLeechingLife` reads.
 			const FGameplayTag Leech = UCataclysmFervour::LeechTag();
 			if (Leech.IsValid() && Healing.HasTag(Leech))
 			{
-				Overhealed->NoteLeechHealed(Gain - FMath::Min(Gain, Room));
+				Overhealed->NoteLeechHealed(NoRoomFor - Kept);
 			}
 		}
 	}
@@ -667,9 +668,8 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	// A bonus carrying a condition or a scale is never folded into a gameplay
 	// attribute -- it would be stale the moment the character's state moved --
 	// so reading the attribute answered the base rate for ever and nothing
-	// reported it. The Masochist's Stigmatic capstone option, "each debuff on
-	// you grants 4% increased health regeneration", is the first node to need
-	// this and would have done nothing without it.
+	// reported it. The rows that raise health regeneration for each debuff the
+	// character carries would do nothing without it.
 	//
 	// THE ATTRIBUTE IS THE FALLBACK, NOT ZERO, and that difference matters.
 	// `UCataclysmFervour::GainPerSecondStep` passes zero because nothing else
@@ -899,7 +899,6 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	}
 
 	SharedBloodStep(Character, SecondsInStep, /*bFill=*/false);
-	BoundBonesStep(Character);
 
 	// AND THE SHADOW'S MARKS ARE KEPT UP: the Death trees' slice C6e (2026-11-25).
 	if (UCataclysmAbilitySystemComponent* Marker = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
@@ -908,61 +907,12 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	}
 
 	// AND THE NECROMANCER'S ARMY: a permanent minion's live health, Mending Dead and Master's Edge on a thrall (the Death
-	// line's finishing slice B, 2026-11-26). After Bound Bones, whose figure it leaves where it is.
+	// line's finishing slice B, 2026-11-26).
 	UCataclysmNecromancerArmy::Step(Character, SecondsInStep);
 }
 
 const TCHAR* UCataclysmRegeneration::SharedBloodStat =
 	TEXT("minion_energy_shield_percent_of_yours");
-
-const TCHAR* UCataclysmRegeneration::BoundBonesStat =
-	TEXT("minion_health_percent_of_yours_per_other_minion");
-
-void UCataclysmRegeneration::BoundBonesStep(AActor* Character)
-{
-	const AActor* Commander = UCataclysmCommand::CommanderOf(Character);
-	const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Character);
-	if (!Commander || (AsMinion && AsMinion->IsDeployable()) || UCataclysmSkillEffects::IsDead(Character))
-	{
-		return;
-	}
-	const UCataclysmAbilitySystemComponent* Theirs =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-	UCataclysmAbilitySystemComponent* Mine =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
-	if (!Theirs || !Mine || !Mine->GetSet<UCataclysmVitalAttributeSet>())
-	{
-		return;
-	}
-
-	// THE OTHER FOLLOWERS ALIVE, gadgets and traps left out; `ThingsCommandedBy` leaves out the dead and this one.
-	int32 Others = 0;
-	for (const AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Commander))
-	{
-		const ACataclysmMinion* Machine = Cast<ACataclysmMinion>(Follower);
-		Others += (Follower != Character && (!Machine || !Machine->IsDeployable())) ? 1 : 0;
-	}
-	const float Percent = Theirs->StatForSkill(FName(BoundBonesStat), FGameplayTagContainer(), 0.0f);
-	const float TheirMaximum = Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-	const float Added = FMath::Max(0.0f, TheirMaximum * FMath::Max(0.0f, Percent) / 100.0f * Others);
-	const float Change = Added - Mine->BoundBonesHealthAdded;
-	if (FMath::IsNearlyZero(Change))
-	{
-		return;
-	}
-
-	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-	const float NewMaximum = FMath::Max(1.0f, Mine->GetNumericAttribute(MaxHealth) + Change);
-	Mine->BoundBonesHealthAdded = Added;
-	Mine->SetNumericAttributeBase(MaxHealth, NewMaximum);
-	// A RISE IS GAINED AS HEALTH TOO, so "gains 5% of your maximum health" is health the minion has; a fall is held at
-	// the new maximum and never kills.
-	const float NewHealth = Change > 0.0f
-		? Mine->GetNumericAttribute(Health) + Change
-		: FMath::Min(Mine->GetNumericAttribute(Health), NewMaximum);
-	Mine->SetNumericAttributeBase(Health, FMath::Clamp(NewHealth, 1.0f, NewMaximum));
-}
 
 void UCataclysmRegeneration::SharedBloodStep(AActor* Character, float SecondsInStep,
 											  bool bFill)

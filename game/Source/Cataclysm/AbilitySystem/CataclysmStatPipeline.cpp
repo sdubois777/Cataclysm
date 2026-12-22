@@ -206,6 +206,8 @@ namespace
 		{ TEXT("seconds_after_gadget_struck"),  ECataclysmStatCondition::WithinSecondsOfGadgetStruck },
 		// THE SABOTEUR'S ROWS, 2026-11-25: Durable Modifications' 3% a point at or below half the pool.
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
+		// THE SINGULARITY'S CLOCK, 2026-12-21.
+		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
 	};
 
 	struct FNamedStatScale
@@ -664,6 +666,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfSpell:
 	case C::WithinSecondsOfMeleeHitTaken:
 	case C::WithinSecondsOfCrowdControl:
+	case C::WithinSecondsOfEnemyMoved:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -1022,6 +1025,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock. Issue #1815.
 		return State.SecondsSinceCrowdControl >= 0.0f
 			&& State.SecondsSinceCrowdControl <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyMoved:
+		// The same two rules as every clock.
+		return State.SecondsSinceEnemyMoved >= 0.0f
+			&& State.SecondsSinceEnemyMoved <= Value;
 
 	case ECataclysmStatCondition::SkillHealthCostAbovePercent:
 		// STRICTLY ABOVE, WHICH IS THE OPPOSITE BOUNDARY FROM EVERY OTHER
@@ -1869,10 +1877,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::ClassResourceAtOrBelowPercent:
 		// THE COMPLEMENT OF THE ONE ABOVE, WITH ITS THREE CLAUSES. The Saboteur's rows, 2026-11-25. Known, able to hold
-		// something, and then at or below: with the one above, every known share is exactly one of the two.
+		// something, and then at or below: with the one above, every known share is exactly one of the two. THE FERVOUR
+		// COUNTED AS HELD, as the one above reads, since 2026-12-21: reading the pool alone, both held for a share between.
 		return State.ClassResourceHeld >= 0.0f
 			&& State.ClassResourceMaximum > 0.0f
-			&& (State.ClassResourceHeld / State.ClassResourceMaximum) * 100.0f
+			&& (UCataclysmStatPipeline::FervourHeldCounted(State) / State.ClassResourceMaximum) * 100.0f
 				   <= Value;
 
 	case ECataclysmStatCondition::ClassResourcePointsAtLeast:
@@ -2521,7 +2530,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			break;
 		case ECataclysmStatScale::PerPointOfClassResourceAboveHalf:
 			Reading = State.ClassResourceHeld >= 0.0f && State.ClassResourceMaximum > 0.0f
-				? FMath::Max(0.0f, State.ClassResourceHeld - State.ClassResourceMaximum * 0.5f)
+				? FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - State.ClassResourceMaximum * 0.5f)
 				: -1.0f;
 			break;
 		case ECataclysmStatScale::PerPercentOfEvasion:

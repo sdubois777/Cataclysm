@@ -5009,7 +5009,7 @@ class TestEnchantmentEffects:
     def test_an_action_row_may_carry_a_scale(self, tmp_path):
         # THIS WAS A REFUSAL AND IS NOW A PERMISSION. It was refused while the
         # game dropped a scale on a pool action. Since the new-code drawbacks'
-        # slice 3 (2026-12-18) `ApplyPoolAction` multiplies the amount by it,
+        # slice 3 (2026-12-18) `ScaledByItsRow` multiplies the amount by it,
         # so the row's scale, step and cap are carried through.
         out = gen.enchantment_effects(self.book(tmp_path, [self.action_row(
             {"Scale": "momentum_stacks", "Scale Step": 1})]))
@@ -8158,7 +8158,7 @@ class TestABurnThatEndsByTimeMayExplode:
             gen.DOT_EXPLODES_AT_EXPIRY_CHANCE_STAT)
         (burn,) = re.findall(
             r'FGameplayTag UCataclysmSkillEffects::BurnTag\(\)\s*\{.*?'
-            r'FName\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
+            r'FCataclysmNamedTag Named\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
         assert gen.EXPLODING_AILMENT_TAGS == (burn,) == (self.BURN,)
 
     def test_every_wrong_shape_is_refused_by_its_own_sentence(self, tmp_path):

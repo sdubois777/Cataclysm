@@ -103,11 +103,17 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
         "Alien5Remake/Animations",
         ("Anim_Gethit1_Alien5Remake", "Anim_Gethit1_Alien5Remake",
          "Anim_Gethit2_Alien5Remake", "Anim_Gethit2_Alien5Remake")),
+    # ITS SECOND, step 5b (2026-12-21): the Imp's clips, which are made for
+    # the skeleton its own body names too.
+    "Voidling": (
+        "ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee",
+        ("HitReact_Front", "HitReact_Back", "HitReact_Left", "HitReact_Right")),
 }
 
 #: The creatures whose body, one-shot and flinch code is their shared base class's,
-#: `ACataclysmDressedCreatureCharacter`; each names only its own clips. War's six and the Void's first.
-DRESSED_BY_THE_SHARED_CLASS = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion", "RiftDuelist"}
+#: `ACataclysmDressedCreatureCharacter`; each names only its own clips. War's six and the Void's two.
+DRESSED_BY_THE_SHARED_CLASS = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion", "RiftDuelist",
+                               "Voidling"}
 
 #: How each creature is named in the asset record's table.
 RECORD_NAMES = {
@@ -126,6 +132,7 @@ RECORD_NAMES = {
     "Diver": "The Diver",
     "Centurion": "The Centurion",
     "RiftDuelist": "The Rift Duelist",
+    "Voidling": "The Voidling",
 }
 
 #: The function each creature's one-shots all pass through. Two creatures play a
@@ -147,6 +154,7 @@ ONE_SHOT = {
     "Diver": "PlayOneShotAtRate",
     "Centurion": "PlayOneShotAtRate",
     "RiftDuelist": "PlayOneShotAtRate",
+    "Voidling": "PlayOneShotAtRate",
 }
 
 LITERAL = re.compile(r'TEXT\(\s*((?:"[^"]*"\s*)+)\)')

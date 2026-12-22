@@ -435,9 +435,9 @@ bool UCataclysmStacks::NoteEnemyKilled(AActor* Killer)
 
 	// STRICTLY ABOVE 75, BECAUSE THE DESIGN WRITES "above 75 Fervour". Issue
 	// #1004. A character sitting exactly on 75 gains nothing, which is the same
-	// boundary Grand Tithe draws for a health cost.
-	if (AbilitySystem->GetNumericAttribute(Resource)
-		<= CarnageClassResourceAbove)
+	// boundary Grand Tithe draws for a health cost. THE FERVOUR COUNTED AS HELD,
+	// since 2026-12-21: Low Life counts the first 100 twice.
+	if (AbilitySystem->FervourCountedAsHeld() <= CarnageClassResourceAbove)
 	{
 		return false;
 	}

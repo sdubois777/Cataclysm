@@ -127,6 +127,40 @@ bool FCataclysmFervourCountedReadingsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourCountedOtherReadingsTest,
+	"Cataclysm.FervourCounted.TheComplementOfAboveAndTheScaleAboveHalfCountItToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * 50 held of a bar of 100 with 20 counted beside it: 70 is not at or below 60%, so exactly one of "above 60%" and "at or
+ * below 60%" stands, and the scale above half the bar counts 2 tens. THE CONTROL for each is the 50 alone. The owner's
+ * Masochist tree edit, 2026-12-21: both read the pool alone until then.
+ */
+bool FCataclysmFervourCountedOtherReadingsTest::RunTest(const FString&)
+{
+	using namespace CataclysmFervourCountedTest;
+	using C = ECataclysmStatCondition;
+
+	const FCataclysmStatConditions Counted = HoldingFiftyWithFortyBack(20.0f);
+	const FCataclysmStatConditions Plain = HoldingFiftyWithFortyBack(0.0f);
+	const FCataclysmStatModifier AtOrBelow = RowUnderCondition(C::ClassResourceAtOrBelowPercent, 60.0f);
+	const FCataclysmStatModifier Above = RowUnderCondition(C::ClassResourceAbovePercent, 60.0f);
+	TestEqual(TEXT("70 counted is above 60%"), FinalUnder(Above, Counted), 150.0f, 0.01f);
+	TestEqual(TEXT("and so not at or below it"), FinalUnder(AtOrBelow, Counted), 100.0f, 0.01f);
+	TestEqual(TEXT("control: 50 is not above 60%"), FinalUnder(Above, Plain), 100.0f, 0.01f);
+	TestEqual(TEXT("control: and so at or below it"), FinalUnder(AtOrBelow, Plain), 150.0f, 0.01f);
+
+	FCataclysmStatModifier PerTenAboveHalf;
+	PerTenAboveHalf.Bucket = ECataclysmStatBucket::Increased;
+	PerTenAboveHalf.Source = ECataclysmModifierSource::PassiveKeystone;
+	PerTenAboveHalf.Value = 1.0f;
+	PerTenAboveHalf.Scale = ECataclysmStatScale::PerPointOfClassResourceAboveHalf;
+	PerTenAboveHalf.ScaleStep = 10.0f;
+	TestEqual(TEXT("the scale above half counts 2 tens of 70"), FinalUnder(PerTenAboveHalf, Counted), 102.0f, 0.01f);
+	TestEqual(TEXT("control: none of 50"), FinalUnder(PerTenAboveHalf, Plain), 100.0f, 0.01f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourCountedShareTest,
 	"Cataclysm.FervourCounted.ChainedSoulsShareIsItsPercentOfWhatIsHeldBack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

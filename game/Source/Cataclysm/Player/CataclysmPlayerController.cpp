@@ -462,7 +462,9 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	// skill may be holding them still. The Greatsword's Backswing is "you cannot
 	// move while holding" and its The Whole Weight "you cannot move, act or be
 	// healed", so while either is drawn back the character stands where it is.
-	// Issue #1141.
+	// Issue #1141. UNLESS A ROW LETS IT WALK, which `HoldStopsWalking` asks:
+	// Backswing's skill enchantment, "You can walk at 30% speed while holding
+	// Backswing" (DEM-GS-H-2, 2026-12-21).
 	//
 	// THE THIRD AND THE FOURTH BELONG TOGETHER, though one is a skill moving the
 	// player and the other a skill rooting them. Both are things the player
@@ -519,7 +521,7 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	return IsPawnStunned() || IsPawnPinned()
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmMovementSkill::IsSinking(GetPawn())
-		|| UCataclysmStrikeSkill::IsHoldingASwing(GetPawn())
+		|| UCataclysmStrikeSkill::HoldStopsWalking(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
 }
@@ -537,6 +539,10 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	if (!bThePlayersFrameActs)
 	{
 		++PausedInputFramesCount; // Read by tests: `PausedInputFramesSeen`.
+		// THE PAUSE SET TO WHAT IS WANTED, HERE BECAUSE THE ENGINE DOES NOT RUN `PlayerTick` ON A PAUSED FRAME. A screen's own
+		// Close button (the forge's, the merchant's, the empire tree's) only takes the screen away, so until 2026-12-21 a
+		// dungeon stayed paused after it with no screen open. This frame is still a paused one; the game runs from the next.
+		ApplyThePause();
 		if (UCataclysmAbilitySystemComponent* PausedAbilities = GetCataclysmAbilitySystem())
 		{
 			PausedAbilities->ClearAbilityInput();
@@ -837,8 +843,8 @@ int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed
 
 void ACataclysmPlayerController::PlayerTick(const float DeltaTime)
 {
-	// FIRST, so the frame's input is read with the pause as it now stands: a screen closed by its own button last frame
-	// lets this frame's input act. The header says why every frame.
+	// FIRST, so the frame's input is read with the pause as it now stands: a screen opened last frame pauses this one. A
+	// paused frame does not come here: `PostProcessInput` makes the same call there.
 	ApplyThePause();
 	// BEFORE THE ENGINE'S TICK, whose input step runs `ProcessAbilityInput`, so a press made here starts its skill this
 	// frame, as a key's does.
@@ -1357,11 +1363,13 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 	// STUN CHECK. Ruled 2026-10-16 (S7): placing is free and nothing refuses it,
 	// a stun included; only the gadget's cast can be refused. A slot that is not
 	// converted answers false and goes on below as before.
-	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1).
+	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1),
+	// and which says whether the key's gadget or trap is put down at a minion (Gathering Dark, 2026-12-21).
+	FVector Aim;
+	const FVector* const AimAt = AimPointUnderCursor(Aim) ? &Aim : nullptr;
 	if (UCataclysmAbilitySystemComponent* Placing = GetCataclysmAbilitySystem())
 	{
-		FVector Aim;
-		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimPointUnderCursor(Aim) ? &Aim : nullptr))
+		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimAt))
 		{
 			return;
 		}
@@ -1376,7 +1384,7 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
-		ASC->AbilityInputTagPressed(SlotTag);
+		ASC->AbilityInputTagPressed(SlotTag, AimAt);
 	}
 }
 
@@ -3187,7 +3195,7 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 	return IsValid(Target) && TrySwing(Target);
 }
 
-bool ACataclysmPlayerController::TrySwing(AActor* Target)
+bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 {
 	APawn* ControlledPawn = GetPawn();
 	UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
@@ -3214,8 +3222,9 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 		return false;
 	}
 
-	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949.
-	if (Target && !UCataclysmBasicAttack::TargetIsInReach(
+	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949. Nor does one made on the spot
+	// by a player who cannot walk into reach.
+	if (Target && !bOnTheSpot && !UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
 			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
 	{
@@ -3231,9 +3240,8 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 	// weapon or gaining an attack speed affix takes effect on the next swing
 	// rather than on the next possession -- which is what the timer did too.
 	const float Now = World->GetTimeSeconds();
-	if (!UCataclysmBasicAttack::IntervalHasPassed(
-			LastSwingSeconds, Now,
-			UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem)))
+	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem);
+	if (!UCataclysmBasicAttack::IntervalHasPassed(LastSwingSeconds, Now, Interval))
 	{
 		return false;
 	}
@@ -3249,7 +3257,15 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 	// RECORDED ONLY WHEN A SWING ACTUALLY STARTED. Writing it on every attempt
 	// would let a refused activation -- no basic attack granted, or the previous
 	// swing still running -- push the next allowed swing further away.
-	LastSwingSeconds = Now;
+	//
+	// AS OF WHEN IT WAS DUE, IF THAT WAS WITHIN THIS FRAME. A swing can only start as a frame begins, so counting the next
+	// interval from that frame rounded every interval of a held attack up to a whole number of frames, and the player got
+	// less than the stated attack speed: the more, the faster the weapon and the slower the machine. Ruled 2026-12-21: "The
+	// stated attack speed is what the player gets." The repeating timer that swung before issue #1187 carried what was left
+	// over the same way. A SWING DUE IN AN EARLIER FRAME, because nothing was held or something else kept it waiting, is
+	// counted from now, so no swing is ever owed.
+	const float DueAt = LastSwingSeconds + Interval;
+	LastSwingSeconds = Now - DueAt <= World->GetDeltaSeconds() ? DueAt : Now;
 	return true;
 }
 
@@ -3324,6 +3340,17 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	if (bPressBeganOnAnEnemy && (bSteeredByAKeyThisFrame || bStandStill))
 	{
 		TrySwing(nullptr);
+		return;
+	}
+
+	// AND SO DOES A PLAYER WHO CANNOT WALK BUT CAN FIGHT, TOWARD THE ENEMY PRESSED ON: one who is pinned, or whom War's
+	// Fortify or Fortress roots. No walk into reach is ordered for them below, so until 2026-12-21 the press did nothing for
+	// as long as that lasted, 10 seconds for Fortify. Ruled by the coordinating session on that day. Aimed at the enemy
+	// wherever the cursor goes next, as a swing at one in reach is. A STUN AND A FEAR ARE REFUSED BY THE SWING ITSELF, and a
+	// skill that holds or carries the player keeps it waiting. The target is kept, so the walk begins once they may walk.
+	if (bPressBeganOnAnEnemy && PawnCannotWalk())
+	{
+		TrySwing(Target, /*bOnTheSpot=*/true);
 		return;
 	}
 

@@ -118,8 +118,13 @@ public:
 	 * fails on a plain swept `SetActorLocation` or `AddActorWorldOffset` anywhere else in the game's source.
 	 *
 	 * SO IT IS WHERE A CREATURE NOTHING CAN MOVE IS LEFT WHERE IT STANDS (`ACataclysmCharacterBase::NothingMovesIt`).
+	 *
+	 * @return whether something that is not a body stopped it short: a wall, a pillar, ground that rises. A movement
+	 * skill asks, so that what its arrival does is done where it really ended (2026-12-21). FALSE WHEN A BODY STOPPED
+	 * IT, a creature's or a character's: a charge that stops against the first enemy still strikes the whole line it
+	 * was aimed along.
 	 */
-	static void MoveWithoutSticking(AActor* Actor, const FVector& Delta);
+	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta);
 
 	/**
 	 * A mover whose capsule overlaps a living hostile creature is put back along the line toward `LineStart`, in steps
@@ -159,9 +164,9 @@ public:
 	/**
 	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where
 	 * it stood, so it stands beside the creature. Noted as an instant relocation. Ruled for Thousand Cuts (Q6), which
-	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this,
-	 * and so does `PlaceBehind`'s mover when there is no room behind. IT CHECKS NOTHING, so a move the player did not
-	 * choose never goes by it.
+	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this;
+	 * `PlaceBehind`'s mover goes to the same place when there is no room behind, and is not noted there. IT CHECKS NOTHING,
+	 * so a move the player did not choose never goes by it.
 	 */
 	static void PlaceBeside(AActor* Mover, const AActor* Creature);
 
@@ -193,7 +198,7 @@ public:
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
 	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
-	 * Cuts and the Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * Cuts, the Lunge enchantment and Searing Hook's (DEM-FST-H-1), through `PlaceBesideInSight`; Emberpierce's step from behind, through
 	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
 	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
 	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival
@@ -211,9 +216,9 @@ public:
 
 	/**
 	 * Shadow Step's move: the mover is put at `SpotBehind`, unswept; then, if a wall leaves no room there, at the nearest
-	 * place the world finds it room (`UWorld::FindTeleportSpot`), and failing that beside the creature (`PlaceBeside`);
-	 * then out of any OTHER enemy's body, further behind; and turned to face the creature. NOT noted as an instant
-	 * relocation here: the movement skill that calls it notes it, once.
+	 * place the world finds it room (`UWorld::FindTeleportSpot`), and failing that beside the creature, where `PlaceBeside`
+	 * puts a mover; then out of any OTHER enemy's body, further behind; and turned to face the creature. NOT noted as an
+	 * instant relocation here, wherever it ends: the movement skill that calls it notes it, once.
 	 */
 	static void PlaceBehind(AActor* Mover, const AActor* Creature);
 

@@ -126,19 +126,24 @@ def test_a_caster_and_a_brawler_of_the_same_rarity_share_only_their_score():
         assert getattr(succubus, stat) != getattr(brute, stat), stat
 
 
+#: THE ONE PAIR THAT SHARES EVERY FIGURE ON PURPOSE. A voidling was an Imp with a mark on it from the ruling of 2026-09-25
+#: until 2026-12-21, when it got a row of its own (docs/DECISIONS.md), and it is as strong as before.
+AS_STRONG_ON_PURPOSE = {("Imp", "Voidling")}
+
+
 def test_no_two_archetypes_are_the_same_creature():
     """The anti-collapse guard. Individual values may coincide; whole archetypes
-    may not, or one of them is a duplicate nobody noticed."""
+    may not, or one of them is a duplicate nobody noticed. A pair named above
+    that no longer coincides fails too, so the exception goes when its reason does."""
     def fingerprint(k: es.Archetype) -> tuple:
         return (k.health_share, k.damage_share, k.armor_share,
                 k.energy_shield_fraction, k.attack_interval, k.crit_chance,
                 k.crit_multiplier, k.move_speed, k.evasion, k.resistance)
 
-    seen: dict[tuple, str] = {}
-    for kind in es.ARCHETYPES.values():
-        key = fingerprint(kind)
-        assert key not in seen, f"{kind.name} is identical to {seen.get(key)}"
-        seen[key] = kind.name
+    kinds = sorted(es.ARCHETYPES.values(), key=lambda k: k.name)
+    identical = {(one.name, other.name) for index, one in enumerate(kinds) for other in kinds[index + 1:]
+                 if fingerprint(one) == fingerprint(other)}
+    assert identical == AS_STRONG_ON_PURPOSE
 
 
 # --------------------------------------------------------------------------

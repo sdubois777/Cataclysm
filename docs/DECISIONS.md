@@ -195,10 +195,1715 @@ source for the lines that are not here.
 
 ---
 
+## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a burn that may come only a thousandth of a second early, as
+  before.
+- **Nobody has played it.**
+- **How much stronger each gets, below, is calculated and not measured.** What was measured is the fault: in three logs of the
+  practice fight against the Void Nexus its wedges burned the player every 1.21 to 1.28 seconds over half a minute, and
+  mostly 2 seconds apart while one wedge burned alone. It should have been every second.
+- **No figure changes.** The damage of one burn was right; the burns were too few.
+
+**THE FAULT.** Zones that share a record burn a target once a second between them, however many of them it stands in. A burn
+was refused when it came less than 0.999 seconds after the one before. But a zone looks for whom to burn in the first frame
+past each of its seconds, so its looks are a second apart give or take part of a frame. One that came a few thousandths of
+a second early was refused, and the next was a second later. No test saw it: a test's clock moves in twentieths of a
+second, which divide a second exactly.
+
+**WHAT CHANGED.** One function decides for every such record, `ACataclysmGroundZone::BurnIsDue`:
+- A burn may come up to a tenth of a second early.
+- The next second counts from when this burn was due, not from when it came. Otherwise many zones that look at different
+  moments could burn every 0.9 seconds between them. The coordinating session added this, 2026-12-21.
+
+**HOW MUCH STRONGER EACH GETS**, calculated for 30, 60 and 144 frames a second with frames of uneven length, on average:
+
+| How the target stands | Seconds between burns until now | From now | Damage |
+| :-- | :-: | :-: | :-: |
+| on one zone, or on several laid at the same moment | 1.45 to 1.55 | 1.00 | 45 to 55% more |
+| on two laid at different moments | 1.23 to 1.27 | 1.00 | 23 to 27% more |
+| on three | 1.15 to 1.18 | 1.00 | 15 to 18% more |
+| on ten | 1.05 to 1.06 | 1.00 | 5 to 6% more |
+
+**WHAT IT REACHES**, all that share such a record:
+- **The Void Nexus's burning wedges.** Its Erase now deals what the owner accepted, 40 for each second on it at tier 1.
+- **Six dungeon rules:** Infernal Rain, Singularity Wells, Hallowed Groundfall, Divine Wrath, Plague Harbingers and
+  Quarantine Breach. A minion standing on their ground is burned more often too.
+- **The player's ground that one use lays in several patches:** Earthquake's circle with its fissures (WAR-HAM-H-1), the
+  ground of a shot, a wave or a walk that turned on its way, Vesselstep's two patches with the enchantment that lets one follow
+  the creature, and the ground that one volley of a gadget leaves.
+
+Every other burning ground has no record, so it burned on every one of its seconds before and still does. That is the
+ground of the other three bosses and of nearly every skill.
+
+**JUDGEMENT, for the owner to change after playing.** The six dungeon rules keep the damage a second that was decided for
+them, so they get stronger. Lowering it would have kept what the player felt until now. Of the player's maximum health, a
+second takes:
+- 2% on Infernal Rain's and Hallowed Groundfall's ground;
+- 1% in a Singularity Well and on the ground of Plague Harbingers and Quarantine Breach;
+- **20% in Divine Wrath's beam.** Without any protection, whoever stays in it dies after 5 seconds and not after about 7.5.
+
+**TESTS.** Three in `Cataclysm.BurningGround.`, each asking a floor rule's record and one cast's. One zone, and two laid
+half a second apart, have to burn 20 times in 20.5 seconds at 0.033 seconds a frame, which does not divide a second. Ten
+zones laid a tenth of a second apart have to burn 20 times as well, and not 22.
+
+**NOT PROVED.** Whether any of the six rules is now too strong.
+
+---
+
+## 2026-12-21 — The Masochist tree as the owner approved it: health you owe counts as missing, retaliation strikes as your own hits do, damage around you that is no hit, health costs that strike and shorten cooldowns, and a copied debuff does what its own text says
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a debt that Rock Bottom clears while it drains counted from
+  before that write, a returned blow that is never its dealer's hit, and a debuff that lowers a figure laid for its own
+  seconds.
+- **Nobody has played it.** Every new number is a first guess. **These could be too strong:** Communion of Pain; Reciprocity; Deficit; Doctrine
+  Made Flesh with Ceaseless Penance; Water to Blood with The Last Drop and Mana Weaver's 10-piece bonus; Low Life with a Soul Collector tree.
+- **Thirteen skills are stronger in play than before, for every class**, because a Shred of the skill's own damage type now lowers an
+  ordinary enemy's resistance. They are named below, under "Two older faults".
+- **Deficit also counts against its holder.** At full health with a debt of more than half of it, Grave Touch enemies hit half again as hard,
+  three enchantment drawbacks trigger and Ceaseless Penance stops.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, 21:16, on `.claude/windows/tree_masochist_for_the_owner_2026-12-21.md`, a page of eighteen numbered
+changes, seven corrected sentences and five questions: "the massochist rework looks good." The page recommended (a) for each question. The
+coordinating session took this as (a) for all five, and told the owner so.
+1. Debt counts for every low-health effect, other trees and enchantments included, also against the player.
+2. Retaliation may critically strike and applies the player's ailments, for a holder of Reciprocity.
+3. Sanguine Ledger, Wounds That Feed, Flagellant and Low Life, which only gave or kept Fervour, are replaced by the page's four drafts.
+4. A mana cost paid from health is a health cost, for Water to Blood and for the three enchantments that do the same, with both of its limits.
+5. Damage a barrier takes gives Fervour, for every barrier, as damage to an energy shield has since 2026-11-24.
+
+Approved with the page: a stun always ends under Ceaseless Penance, and a copied debuff does what its own text says.
+
+**WHAT CHANGED, NODE BY NODE.** "Not a hit" means that it cannot critically strike, leech, apply ailments or provoke retaliation. WD is
+weapon damage.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Communion of Pain (`keystone_spine_001`) | 20% more damage at 100 or more Fervour | every second, Fervour gained above the maximum becomes a nova: 5% of WD for each, up to 100%, within 6 metres; not a hit | `overflow_nova_damage_per_fervour` 5 |
+| Reciprocity (`keystone_spine_003`) | 1% increased retaliation for each Fervour held | retaliation can critically strike and applies your ailments | `retaliation_strikes_as_your_own_hits` 1 |
+| Flesh Craver (`keystone_fc_kC`) | 30% more Fervour from health lost to damage | melee hits give back, as Life Leech, a quarter of the health enemy hits took since the last melee hit, over the last 5 seconds | `melee_hits_return_damage_taken_percent` 25 |
+| Doctrine of Pain (`keystone_fl_kB`) | 4% more damage for each debuff on you | every second, each enemy within 6 metres takes 15% of WD for each debuff on you that it also carries, up to 100%; not a hit | `aura_damage_per_shared_debuff` 15 |
+| Exsanguinate (`keystone_bt_kB`) | a skill that costs health deals 30% more damage | such a skill also strikes the three nearest enemies within 8 metres, 15% of WD for each 1% of maximum health it cost, up to 100% | `health_cost_strike_damage_per_percent` 15 |
+| Blood Tithe (`keystone_bt_kC`) | 30% more Fervour from health costs | each 10% of maximum health that skills have cost takes 1 second off the cooldown of every other skill | `health_cost_takes_off_cooldowns_seconds` 1 |
+| Stigmatic (`capstone_25`, 3) | 4% increased damage and health regeneration for each debuff on you | a hit that would take more than 10% of maximum health removes the oldest debuff a cleanse can remove and deals a third less, at most every 5 seconds | `debuff_spent_on_a_big_hit` 1 |
+| Deficit (`capstone_100`, 1) | 1% increased damage for every 2% of maximum health missing or owed | half of every health cost is owed, added to Deferred Payment's share; health owed counts as missing for everything that asks how low health is | `deferred_health_cost_share` 50, `health_owed_counts_as_missing` 1 |
+| Glutton (`capstone_100`, 2) | 1% more damage for every 10 Fervour held | healing without room, except health regeneration, fills a barrier of up to 1% of maximum health for every 5 Fervour held, lost 4 seconds after such healing stops | `healing_overflow_barrier_cap_percent` 1 for every 5 `class_resource_held` |
+| Doctrine Made Flesh (`capstone_100`, 3) | 3% more damage for each debuff on you, and that debuff deals 10% less | every second, every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds | `debuffs_copied_seconds` 2 |
+| Water to Blood (`capstone_25`, 1) | the health a skill took in place of mana was no health cost | it is a health cost like any other; refused when it would take the last health, or is above maximum health | no new row |
+| Deferred Payment (`basic_bt_a0`) | 10% of a health cost a point is taken later | the same, and 0.1% Damage Reduction a point for every 5% of maximum health owed | `damage_reduction` 0.1 for every 5 `health_owed` |
+| Rolling Debt (`basic_bt_a2`) | a later health cost delays what is owed | the same, and with The Reckoning the bleeding begins 0.5 seconds later a point | no new row |
+| Unstable Aura (`basic_ll_b2`) | its nova was a hit | not a hit; the damage stays | no new row |
+| Sanguine Ledger (`keystone_spine_002`) | healing never took Fervour below 50 | once every 20 seconds an Ultimate can be used with too little Fervour; each one short costs 1% of current health, a health cost like any other | `ultimate_fervour_shortfall_paid_from_health` 1 |
+| Wounds That Feed (`keystone_fc_kB`) | Life Leech removed no Fervour | every second, each enemy within 4 metres takes what Life Leech restored in that second, up to 100% of WD; not a hit | `leech_restored_harms_enemies_near` 1 |
+| Flagellant (`keystone_fl_kC`) | 5 Fervour a second for each debuff on you | when an enemy shares a debuff with you and your damage over time on it is enough to kill it, all of that is dealt at once, and no more than was left | `damage_over_time_dealt_at_once_when_it_would_kill` 1 |
+| Low Life (`keystone_ll_kC`) | 10 Fervour a second at or below 35% health | at or below 35% health the first 100 Fervour held count twice for everything that counts the Fervour held | `fervour_held_counts_twice_up_to` 100 under `health_at_or_below` 35 |
+| Ceaseless Penance (`capstone_50`, 3) | held every debuff above half health, a stun included | a stun always ends | no new row |
+
+**Sentences only**, each to say what the game does: Fervour, Deeper Cuts, The Breaking Point, The Edge, Beacon of Despair, Contagious Torment and
+Empathic Link, and the Ritualist's Broken Will.
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** `nova_damage_of_missing_health`, a nova of a
+share of the health a character is missing, and `fervour_floor_against_healing`, Sanguine Ledger's old floor; each with its reader and its
+tests. Thirteen more tests of `CataclysmPassiveTreeTests.cpp` measured old sentences on a real character and went with them. The conditions, scales
+and stats those sentences used are used by other rows, whose tests stay.
+
+**Files deleted:** `game/Source/Cataclysm/Tests/CataclysmNovaTests.cpp`, whose two tests that still hold moved to `CataclysmUnstableAuraTests.cpp`,
+and `game/Source/Cataclysm/Tests/CataclysmSanguineLedgerTests.cpp`.
+
+**TWO OLDER FAULTS, corrected on the same branch because the coordinating session asked for it.** Both were found while copied debuffs were built.
+- **A Shred of the skill's own damage type did nothing to an ordinary enemy.** An enemy has one resistance, which meets all damage, and the Shred
+  looked for the one that carries the type's name. It now lowers the one the enemy has. Thirteen skills lay such a Shred: Wraith Knife,
+  Septic Hook, Hex of Cinders, Soul Snare, Anathema, Foul Wake, Coin of Misrule, Hex of Discord, Sentence, Heaven's Verdict, Exposing Light,
+  Conflagration and Unreason. A target with a resistance for each type, such as the player's double or a Corrupted Stalker, loses the named one,
+  as before.
+- **"Debuffs you apply last longer" did not reach Weaken, Shred, Withered Touch, Abyssal Aura and Battle Cry, a pin that raises the damage taken, or
+  a Void Splinter.** It now reaches every debuff. A debuff that is laid again gets the longer time too, and never less than it had left.
+
+A third fault was in the way of Deficit: when Rock Bottom cleared a debt while it was draining, the rest of the debt was written back. It stays
+cleared now.
+
+**WHAT A PLAYER OF ANOTHER CLASS COULD NOTICE.**
+- **A copied Weaken, Shred, Abyssal Aura or Battle Cry was only a name and lowered nothing**, and a debuff whose text states no time was not copied.
+  Beacon of Despair, Contagious Torment, Empathic Link and Broken Will now pass on what the text says.
+- **All sources of the barrier share one barrier with one limit, the largest of theirs**: the enchantment "Overheal converts to a temporary shield",
+  the Berserker's Open Wounds and Thick Skin, and Glutton. Two of them could add up before, and Life Leech without room was counted for both.
+- **Six more rules count what Chained Souls and Full Lantern add to the Fervour held**: Carnage's stack at a kill, Colossus's cast, Blood for Blood,
+  the skills that count Fervour, the condition that Fervour is not above a figure, and the scale of Fervour above half the bar.
+- **With Crimson Pact, a critical retaliation lets Feeding Wound leech**, twice as much. Until now retaliation counted as not critical there.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **Damage that is not a hit** cannot be evaded or blocked, and no "when you hit" rule of the attacker answers it. The enemy's Armor and resistances
+  lower it. A kill by it is the player's kill. It is one mark on the damage, so a killing blow keeps it.
+- **Health counted (Deficit).** Conditions on health, Rock Bottom, The Breaking Point, everything that answers falling below a line, Grave Touch, the
+  hit survived above a share of health, a target's level, Eternal Army, the stagger and crowd control ceilings and the low-health sound read the
+  counted health. Costs, blows, healing, Point of No Return's limit, The Reckoning's comparison of debt and health, and the save read
+  real health. Owing more can cross a line of health; paying a debt crosses none, because health and debt fall together.
+- **On the screen:** the health bar draws the part that is owed in a shade of its own (`7A4A40`) and says "350 / 500, counts as 225". The
+  low-health sound stays above nought while the character lives. The Fervour bar says ", counts as N" while more counts than can be spent.
+- **Copied debuffs.** One resistance of an enemy stands for the eight when a debuff names them. A copied Haunting lowers it by 25. A copied Final
+  Curse and Soul Tether are a name only. Each debuff whose text states no time lasts a time chosen for its copy. Epidemic, Empathic Link and Broken
+  Will still pass Madness on, but not to a Boss or to an enemy that is immune to it. The copies are made before the other effects of the same second.
+- **Exsanguinate's strikes** cannot be evaded and carry none of the skill's tags.
+- **Blood Tithe** keeps what is left over of a cost for the next one, and cuts the cooldowns before Exsanguinate strikes. Its count and Flesh
+  Craver's record end with the character's death.
+- **Flesh Craver's quarter** is not raised by increases of Life Leech, and pays nothing while Life Leech is taken away.
+- **Stigmatic** measures the hit as the game's existing "big hit" does: all that got through, also what is more than the health left. A debuff laid again
+  counts as younger. The third comes off what would have been paid last. Nothing that answers a cleanse is told.
+- **Glutton:** the enchantment's shield is filled first. A shield with a time of its own takes no room beyond what the enchantment could hold.
+- **Rolling Debt's wait** begins anew each time the debt exceeds health again.
+- **Low Life:** the doubling comes beside Chained Souls' share and does not double that. Cold Blood is counted again each quarter second.
+- **Flagellant** is judged four times a second by the damage calculation itself, so resistances, a barrier and an energy shield count as they will.
+  An enemy that cannot die now keeps the damage over time. Bleeding counts nothing while its energy shield stands. Of a bonded creature only the
+  share that it keeps counts. A minion's damage over time is the minion's.
+- **Water to Blood and the three enchantments:** a free start that pays, a skill trap's press and each later throw of a held rack pay the moved cost as
+  a health cost too, and none of the other health costs of a use. The Last Drop is judged when the cost is paid. A share of current health is
+  taken of what the moved cost leaves, and the part of it that is owed still counts as there. A cost whose health went after it was checked
+  is cut, so it never takes the last health. "Maximum health" is the whole of it and not what auras leave.
+- **Sanguine Ledger:** the slot a skill was designed for decides what "your Ultimate" is. The 20 seconds begin only when health was used.
+  Requiem scales by the Fervour that was really spent.
+- **Reciprocity:** "your retaliation" is what the retaliation stat pays: for a blow taken, for a melee hit that is reflected, and as a pulse. Its
+  ailment chances are asked with no skill tags. It carries no weapon sub-type and leeches nothing by itself. It may use up a held "your
+  next hit is a critical strike". It is not repeated and is never an attack's first hit. The two drawbacks on the chance rolls of your hits reach
+  it; the ruling of 2026-12-18 left a returned blow out, and still does without this keystone. Blood for Blood, a block that is
+  reflected, explosions, Riposte and a creature's own strike back are not the retaliation stat and stay as they were.
+
+**RESEARCH.** The four pages were read again on 2026-12-22, before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Flesh Craver | Bloodborne's Regain: lost health is won back by attacking "within 5 seconds after being hit", and only for the last hit (bloodborne.wiki.fextralife.com/Regain) | that striking back returns health, and the 5 seconds | a quarter of it, for every hit in that time, and as Life Leech |
+| Exsanguinate | Path of Exile's Scold's Bridle: the mana spent on a skill is dealt to its user as physical damage (poedb.tw/us/Scolds_Bridle) | that a skill's cost can become damage | that the enemies take it and not the user, and every figure |
+| Blood Tithe | Diablo III Necromancer, Blood is Power: each 100% of maximum life lost in total takes 20% off all cooldowns (us.diablo3.blizzard.com/en-us/class/necromancer/passive/blood-is-power) | that health lost in total shortens cooldowns | health spent and not lost, 10% for 1 second, and not for the skill just used |
+| Deficit | Path of Exile's Coward's Legacy: "You count as on Low Life while you are Cursed with Vulnerability" (poedb.tw/us/Cowards_Legacy) | that something else than health can make you count as low on life | debt as the reason, by how much is owed. A note on that page says effects on reaching low life are not set off there; here they are, by answer 1 |
+| All the others | none | nothing | all of it. The nearest to Flagellant is this game's own enchantment "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining damage" |
+
+**THE DESIGN DOCUMENT** now names Reciprocity as an exception in the Retaliation section, says for what a debt counts under Deficit and that damage a
+barrier takes gives Fervour, says what the health bar, the Fervour bar and the skill bar show, and says that a Shred of any damage type lowers an
+enemy's one resistance. The table "What is a hit, stated for every source", in the entry of
+2026-12-16 on Thorns of Glass, has a line for damage that is not a hit. The conversion keystones stay two, The Reckoning and Point of No Return, and
+one option of each vow still grows with the Fervour held (Glutton at 100 points).
+
+**LEFT AS THEY ARE, and seen while building.** Two dungeon rules leave out some starts of a skill: under Desperate Measures a free start that pays and a
+skill trap's press cost nothing, and under the Edict of Abstinence neither of them pays the quarter from health. When a stronger application of a debuff
+replaces a running one, it gets only its own time.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. No strength is measured. How often enemies put debuffs on the player is not
+measured, and Doctrine of Pain, Stigmatic, Doctrine Made Flesh, Flagellant and Beacon of Despair depend on it.
+
+---
+
+## 2026-12-21 — The Necromancer tree as the owner approved it: minions with a lifespan die for the ones you keep, a minion raised on a rare enemy's remains takes its rarity, minions take heavy hits for you, strike what you hit and share their own hits, Heavy skills start from a minion, and the health each minion had for every other one goes
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: Grave Pact with a minion that dies instead from twice as far
+  away, the chained half of a minion's strike setting off more strikes, and a strike that carries you to an enemy
+  starting from the minion nearest the cursor.
+- **Nobody has played it.** Every new number is a first guess. The page said of **Grave Robber, Bone Armour, Gathering Dark and Bound
+  Bones** that they could be too strong.
+- **Two changes also take something away.** With 20 minions, Bone Armour and Strength in Numbers each lowered the damage you take by
+  20%, and Strength in Numbers gave 20% more damage. Both are gone.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, about 21:26, on `.claude/windows/tree_necromancer_for_the_owner_2026-12-21.md`, a page of
+twenty-four numbered changes and five questions: "Yes, all five". The coordinating session took this as the page's recommended answer
+to each question and as yes to all twenty-four changes.
+1. Made Room: only its sentence is made true. No summon skill releases minions.
+2. Gathering Dark: Heavy skills may start from a minion.
+3. Grave Robber: a stronger minion reserves 1.5, 2 or 3 times the Fervour, as a thrall of that rarity does.
+4. Marrow Feast: no limit on the healing.
+5. Festering: weapon skills that land on remains detonate them by themselves.
+
+**WHAT CHANGED, NODE BY NODE.** "Permanent minions" are Barrow Guards, Bone Reapers, Skeletal Mages and thralls. A minion "with a
+lifespan" lasts a set time. The Abomination and the Bone Colossus are neither.
+
+| # | Node | Was | Is | Rows |
+|---|---|---|---|---|
+| 1 | Grave Pact (`keystone_lg_kC`) | minions took 30% less damage | when damage would kill a permanent minion, the nearest one with a lifespan within 8 metres dies instead, and the permanent one is restored to 30% of its maximum health | `another_minion_dies_for_a_permanent_one_restoring_percent` 30 in place of `minion_damage_taken` 30 less |
+| 2 | Grave Robber (`keystone_os_kB`) | raising on remains gave 5 Fervour | the minion has the size, health and damage of the rarity that died there, for 1.5, 2 or 3 times the Fervour; a Boss counts as a Herald | `minion_on_remains_takes_rarity` 1 in place of 5 Fervour on `minion_raised_on_remains` |
+| 3 | Bone Armour (`keystone_gr_kA`) | 1% less damage taken for each minion, up to 20 | a hit of more than 10% of maximum health is taken by the nearest minion within 6 metres that can: each once in 20 seconds, all together once in 4 | `minion_takes_hits_above_health_percent` 10 in place of `damage_taken` 1 less for each minion |
+| 4 | Strength in Numbers (`capstone_25`, 3) | 1% more damage and 1% less damage taken for each minion, up to 20 | each minion within 10 metres of an enemy you hit strikes it too, once a second each, for 25% of its own hit | `minions_strike_what_you_hit_percent` 25 in place of three rows |
+| 5 | Gathering Dark (`capstone_50`, 3) | 2% area for each minion | the same, and Heavy skills start from you or from a minion within 15 metres, whichever is nearest to where you aim, and do not detonate it | `skill_starts_from_a_minion_within_metres` 15 for `Slot.Heavy`, beside the old row |
+| 6 | Bound Bones (`capstone_100`, 3) | each minion had 5% of your maximum health for every other minion | each hit on a minion, up to its maximum health, is divided among all your minions by their maximum health | `minion_hits_divided_among_minions` 1 in place of the old row |
+| 7 | Made Room (`basic_ch_stem1`) | the minions the Abomination releases did not detonate, and the nodes about detonations did nothing for a minion no summon skill raised | they do; a minion no summon skill raised detonates for three times its own hit | code |
+| 8 | Marrow Feast (`keystone_gr_kB`) | 1% of maximum health for a minion's death, at most once in 0.1 seconds | for every death and detonation | the row's wait goes |
+| 9 | Fervour (`basic_spine_000`) | an enemy your minion killed more than 10 metres from you gave nothing | it gives 1 | `fervour_on_far_enemy_death_to_a_minion` 1, beside the old row |
+| 10 | Shielding Ranks (`basic_gr_a0`), Death Ward (`basic_gr_b1`), Steadfast Among Them (`basic_gr_c0`) | raised what the character already had by 1%, 2% and 2% a point | add 1, 2 and 2 points | `increased` becomes `flat` |
+| 11 | Bone Knit (`basic_gr_b2`) | 3% increased Health Regeneration a point | 0.25% of maximum health each second a point | `health_regen` 0.01 for every 4 `max_health`, flat |
+| 12 | Many Made One (`basic_lg_d0`) | only let the Abomination rise sooner | also 2% increased health a point for permanent minions and the Abomination | `minion_health` 2 increased, one row for `Minion.Permanent` and one for the new tag `Minion.Abomination` |
+| 13 | Reforged (`basic_lg_stem1`) | healed when a summon skill had no room, but the skills it was for were refused because their Fervour was reserved | such a skill costs no Fervour when too much is reserved to pay for it | code |
+| 14 | Ringed in Bone (`keystone_gr_kC`) | 100 Crowd Control Resistance, which the tree's drawback lowers | an immunity | `immune_to_crowd_control` 1 in place of `crowd_control_resistance` 100 |
+| Question 5 | Festering (`basic_os_c0`) | changed what detonated remains do and detonated none | weapon skills that land on remains detonate them for 0.25% a point of the dead creature's maximum health | `weapon_skills_detonate_remains` 1 and `remains_detonation_percent_of_maximum_health` 0.25 |
+| 19 | The Horde Ascendant (`capstone_200`, 3) | a minion's copy of Gravebell or Marrow Lance detonated your minions | a copy detonates none of them; the sentence names what is not copied | code |
+| 23 | Mantle of Bone (`basic_os_a0`) | the basic attack detonated remains too | only weapon skills do | code |
+
+**Sentences only** (15 to 18, 20 to 22, 24), each to say what the game does: The Restless Dead, Bone Colossus, Grave Swap, Shared Flesh,
+Lit Fuse, Mass Grave, Living Bombs and Ripened. The Restless Dead's chance, 20%, is stated for the first time.
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** The health each minion had for
+every other minion: the stat `minion_health_percent_of_yours_per_other_minion`, its reader, what each minion remembered of it, and its
+tests.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **1, Grave Pact.** Every death of a permanent minion is answered, however its health reached nought, so one that the Ritualist's
+  Sacrificial Ward would spend is saved too. "Nearest" and 8 metres are measured from the minion that would die. It is asked after
+  Eternal Army. The one that dies instead is killed by nobody, and its death pays every node on a minion's death. A thrall is saved
+  and never dies for another. Giants and machines take no part.
+- **2, Grave Robber.** The minion gets no armour, which the sentence does not name. The remains' tag names the rarity only for a holder
+  of the node. The minion's reach grows with its body. Its reserve keeps the multiple when the skill gains a level and through a save.
+  With remains that all cost too much, the minion rises as usual, not on remains. Exhume's skill enchantment, two Bone Reapers for one
+  reserve, and the rarity's multiple both apply.
+- **3, Bone Armour.** A hit is everything that is not damage over time, a returned blow included. It is measured against maximum health
+  without the energy shield, and is asked after Interpose. Its damage type does not go with it, as with Interpose and Shared Flesh. The
+  two clocks are not saved.
+- **4, Strength in Numbers.** The strikes come when your hit's damage has been written, so a strike never takes a kill your own hit makes,
+  and a hit that kills uses nobody's turn. Of several enemies hit together each minion strikes the one nearest to it. No line of sight is
+  asked. A strike is a hit and no attack, so nothing that happens once for each attack is set off. A thrall strikes at once, without its
+  swing. The Abomination and the Bone Colossus strike, machines do not. **Under Conduit** a minion's ordinary hit is yours and sets the
+  others off (the owner's rulings of 2026-12-20); a strike does not, and neither does the half of one that Unchained Fury chains to
+  another enemy.
+- **5, Gathering Dark.** Thralls and giants count as minions to start from, machines do not. Fifteen metres is measured from you, "nearest
+  to where you aim" along the ground, and a tie is yours. The minion is chosen at the press and followed until the blow lands; if it is
+  gone by then, the blow lands from where it stood at the press. A swing that is held chooses when it is let go. You still turn, swing
+  and pay. What a skill measures from you is measured from the minion: its reach, its pull and push, "from behind", the ground it leaves
+  and the trap it places. The body a use starts from is never detonated by that use, whichever rule chose it. **Four skill enchantments
+  meet it:** Compel's, Armor Piercing Bolt's and Mercy Stroke's choose their own minion or gadget first, and Searing Hook, carried to the
+  enemy that last hit you, starts from whoever stands nearest to that enemy. A second use an item grants chooses anew by the same aim.
+  Follow Through's repeat starts where the use it repeats did. An item that turns the Heavy key into a trap or a gadget puts it at the
+  minion. The Ravager's Overreach still pulls to you.
+- **6, Bound Bones.** The others' parts arrive at the end of the frame, and one attacker's hits of a frame are joined into one: an area
+  attack on 45 husks then strikes each twice and not forty-five times, and took 8.73 ms in the run named above. The striker's on-hit
+  effects reach only the minion it struck. A lone minion's hit counts only up to its maximum health too. A thrall's own creatures take no
+  part.
+- **7, Made Room.** The coming follower's room is kept as a figure while the released minions detonate, so a husk raised by one of the
+  blasts cannot take it. A creature that is being taken is held alive meanwhile, which extends the owner's ruling of 2026-11-22 ("it
+  should still take them even if it would kill"). An enemy is struck by one of the detonations that go off together (the ruling of
+  2026-12-05), and each minion goes off once.
+- **9, Fervour.** Gadgets, traps and a thrall's own creatures count as "one of your minions" here. The ground Lingering Rot leaves does not.
+  This builds what the entry on the Necromancer's first rows left out: "A minion's kill farther away than that is not built".
+- **10, 11.** The rows were shares of the little the character already had. The figures are the old ones, as points.
+- **12, Many Made One.** The Abomination has a tag of its own, so that this 2% joins its other increases in one sum, and Standing Army's
+  and Lone Revenant's rows, which name permanent minions, still do not reach it.
+- **13, Reforged.** A pool that could hold the cost and is not full enough pays as ever: only reserved Fervour makes the skill free. A use
+  that raised at least one minion heals nothing.
+- **14, Ringed in Bone.** An immunity stops a silence and Madness since this branch's commit `e562cdde8`. Cripple and Wither still land.
+- **19 and 23.** A copy that any other actor casts, a gadget's or a set minion's too, detonates none of your minions, as under Lit Fuse
+  already. The basic attack leaves remains alone as Lit Fuse leaves your minions alone.
+
+**WITH OTHER TREES.** A hit a minion takes for you (3) does not reach you, so it does not start the Bulwark's Titanfall; with 6 it is then
+divided among all your minions. A minion that dies for another (1) sets off the Ritualist's Dominion, Shared Ruin and Every One Bursts.
+**Shared Ruin with 2 could be too strong**: a dying minion deals 20% of its maximum health to everything within 4 metres.
+
+**RESEARCH.** The page's sources. Four pages were read again on 2026-12-22. Blizzard's page answered "not found" that day; what it said is
+what the session that wrote the page read there on 2026-12-21.
+
+| # | Source | Settled by it | Judgement |
+|---|---|---|---|
+| 1 | Path of Exile 2's Wooden Wall: 30% of damage from hits is taken from your nearest totem's life before yours (poe2db.tw/us/Warbringer); and this game's Sacrificial Ward | that what you summon may lose life in another's place | a whole death for a whole death, 8 metres, and 30% |
+| 2 | Path of Exile's Raise Spectre: a spectre keeps the abilities of the creature that died, and **not** its rarity (poedb.tw/us/Raise_Spectre) | that what you raise on may matter | the rarity, its price, and the Boss as a Herald |
+| 3 | Path of Exile's Bone Armour: 70% of damage from hits is taken from a buff on you and your minions, up to a fixed amount (poedb.tw/us/Bone_Armour) | bone in front of the caster takes hits first | a minion as what takes it, whole hits above 10%, 20 and 4 seconds |
+| 5 | Path of Exile's Perfect Crime: "Your Triggered Spells Trigger twice, once from each Triggerbot's location" (poedb.tw/us/Saboteur) | that a skill may start from what you command | Heavy skills only, one start, 15 metres |
+| 8 | Diablo III's Final Service (us.diablo3.blizzard.com/en-us/class/necromancer/passive): it heals 10% of life for each minion | healing for each minion lost, with no limit | 1% |
+| 4, 6, 7, 13 | none | nothing | all of it |
+
+**THE DESIGN DOCUMENT** now names the minions you have as this tree's core count, says that the Grave limb adds to damage reduction and
+crowd control resistance and does not multiply them, and names Ringed in Bone where it says what "nothing lowers your Movement Speed" means.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How often a hit takes more than 10% of a Necromancer's health, how
+many minions stand near what they hit, and what a minion raised on a Herald's remains does to a floor are not measured. The figures on
+the page are worked out from the tables and not from play.
+
+---
+
+## 2026-12-21 — A character's body parts go to the physics scene once a frame, in the pose of that frame, and a jump takes them along at once
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a jump that leaves the body parts behind until the physics step,
+  and the engine's switch off.
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+
+**WHY.** The body parts are the arms, legs and tail that a model's physics asset gives it, about 15 for each creature of
+the frame benchmark's scene. A round area hits a character that it touches at the capsule or at one of them. In the
+scene, recorded once on 2026-12-21 without a window, with about 220 creatures standing, handing the parts to the physics
+scene took 2.6 ms of the game thread in a frame of 21.8 ms: 2.1 ms for 211 new poses and 0.5 ms for 49 moves. Issue #3032
+asks for a steady 60 frames a second, which is 16.67 ms a frame.
+
+**WHAT CHANGED.** The parts of all characters now wait for the physics step of the frame and are handed over there
+together. It is the engine's own switch, `bDeferKinematicBoneUpdate`, set in `ACataclysmCharacterBase::BeginPlay` for the
+player, the minions and the creatures alike. It is set only in a world that steps its physics. The automation tests' worlds
+do not, except the new tests', so the other tests run without it.
+
+**THE POSE HAS TO BE FINISHED FIRST.** As the engine ships, a pose may be finished after the physics step, and its parts
+then wait for the step of the next frame. This change first left that as it was, and its own test failed: in a world with one
+creature, arms and legs stood in the pose of the frame before in 29 of 30 frames, up to 47.5 cm away. One line in
+`game/Config/DefaultEngine.ini`, `tick.AnimationDelaysEndGroup=0`, tells the engine to finish every pose before the step. Run
+on 2026-12-22 with the line, without it and with it again, the test passed, failed and passed. The line reaches every
+animated model of the game, so all 415 tests of the thirteen groups that play animations or ask a model where a bone is ran
+each time: no other test changed.
+
+The game thread waits for a pose that is not finished yet. In 121 frames recorded before the change, with about 220
+creatures, it would not have waited at all: every one of the 26,677 poses was finished at least 0.97 ms before the step.
+With few creatures it may wait. The coordinating session's decision: a pose that is one frame late is not accepted for a
+saving of at most 2.6 ms, so without this line the change is not made.
+
+**A JUMP IS HANDED OVER AT ONCE.** `ACataclysmCharacterBase::BringBodyPartsAlong` looks after every move how far the parts
+are behind, and brings them along when it is more than half a metre (`BodyPartsMayLagCm`). Half a metre is a judgement:
+more than one step of the fastest designed walk at 20 frames a second (the Hellhound's 750 cm a second make 37.5 cm). A
+jump shorter than that waits like a step. The rule goes by the distance because a blink and several bosses move a character
+far without telling the engine that it is a teleport.
+
+**WHAT IT DOES IN PLAY.** Between a step and the physics step of the same frame, a round area can find an arm or a leg
+where it was before the step. That is the part of the frame in which the player's key presses are read and projectiles
+fly. The difference is one step: at 60 frames a second 12.5 cm for the fastest designed walk, 33 cm for the Warlord's
+charge, and never more than half a metre. A turn on the spot and a new pose wait as well, whatever their size, so in that
+part of the frame a hand or a tail can be found where it was before them. What runs on a timer comes after the physics step
+and finds every part where the body is. The capsule, by which lines, cones and walking go, is not touched.
+
+**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsOnceAFrame` (1 unless it is set) lets the same
+package be played without this change. It goes out of the code when the gain is measured, and the change with it, the line
+in the settings file included, if it gains nothing.
+
+**IF THE GAME EVER HAS RAGDOLLS**, this has to be looked at again. The public project ALS-Refactored
+(`Source/ALS/Private/AlsCharacter.cpp`, read 2026-12-21) leaves the same switch off, because a body that becomes a ragdoll
+then does not take over the character's speed. This game has none.
+
+**TESTS**, in a world whose physics steps every frame, with the game's own search and a sphere of 3 cm at the part that
+stands out farthest:
+- `Cataclysm.BodyParts.AStepWaitsForThePhysicsStepOfTheFrame`
+- `Cataclysm.BodyParts.AfterEveryFrameASearchFindsThePartWhereTheBodyIs`: thirty frames, falling and swinging its arms, with
+  another clip from the middle on. This is the one that failed.
+- `Cataclysm.BodyParts.AJumpTakesThePartsAlongAtOnce`: a plain move and a teleport of 5 m, and steps that add up.
+
+`tools/tests/test_a_pose_is_finished_before_the_physics_step.py` reads the settings file, because GitHub runs no Unreal test.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`, `game/Config/DefaultEngine.ini`.
+
+---
+
+## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+- **Nobody has played it.**
+- **The first figures given for this were wrong.** The Gunner's shot was said to come 1.72 seconds into its animation and the
+  Centurion's sword to leave its hand after 1.25. The code calls both "a judgement, half the clip, until measured", and they
+  were passed on as facts, to the owner's list too. Measured, they are 0.80 and 0.443. The coordinating session corrected its
+  ruling and the list the same day.
+- **Five of the attacks below now begin with the creature standing still for a quarter of a second or more**, because an
+  animation is never slowed and starts late instead. How long is in the table. Nobody has looked at it.
+
+**THE RULINGS.** The coordinating session, 2026-12-21, under the owner's delegation:
+- The design's sentence "A wind-up is at least as long as the animation that shows it" holds for The Eleven, so its warning
+  is 0.80 seconds. The sentence was written for the Brute's rock throw, earlier the same day.
+- The sword throw's warning stays 0.97 seconds. It is already longer than the animation takes to the throw.
+- The other moments that the code takes as half a clip are measured in the same change, and corrected where the measured one
+  differs by more than a tenth of a second and the warning does not change by it.
+
+**The Hellhound's charge is the one exception to the design's sentence.** It was to follow it as well, until an older answer
+of the owner was found. On 2026-11-21 the owner, asked about the area attacks, both charges included, said: "Keep them as they
+are" (issue #2808). The coordinating session: no ruling of its own replaces an owner's own answer. The design names the
+exception beside the rule. The longer warning would also have made the Hellhound charge less often, only from 8.5 to 10
+metres away and not from 6.2, because its shortest charge is what it could walk while it winds up.
+
+**WHAT CHANGED.** In seconds. "Early" is how long before the blow a player had already seen it in the animation:
+
+| Attack | Its moment was | Measured | Its warning | Played at | Early, before | The creature stands first |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| the Gunner's The Eleven | 1.717 | 0.800 | 0.80, was 0.69 | 1.0, was 2.5 | 0.37 | 0, as before |
+| the Centurion's Sword Throw | 1.25 | 0.443 | 0.97 | 1.0, was 1.29 | 0.63 | 0.53, was 0 |
+| the Centurion's Return to the Sword | 0.583 | 0.333 | 0.97 | 1.0 | 0.25 | 0.64, was 0.39 |
+| the Gunner's Spread Shot | 0.617 | 0.167 | none, a 0.5 cast | 1.0, was 1.23 | 0.37 | 0.33, was 0 |
+| the Diver's Wing Flap | 0.967 | 0.278 | 0.97 | 1.0 | 0.69 | 0.69, was 0 |
+| the Lich's Grave Burst | 1.2 | 1.007 | 1.26 | 1.0 | 0.19 | 0.25, was 0.06 |
+
+Now each blow falls as its animation shows it. The Gatekeeper already stands for 0.69 seconds before it swings its hammer, for
+the same reason.
+
+**LEFT AS THEY ARE:**
+
+| Attack | Its moment in the code | Measured | Why it is left |
+| :-- | :-: | :-: | :-- |
+| the Archer's arrow | 0.3 | 0.033 at the latest | its clip begins with the bow drawn and lets the string go at once, so the creature would stand for 0.47 seconds and shoot without a sign. Today the drawn bow is seen 0.3 seconds before the arrow leaves |
+| the Lich's Grave Bolt, and the grave-risen's blow, the same clip | 0.5 | 0.43 to 0.50 | under a tenth of a second |
+| the Lich's Raise the Fallen | 2.0 | 0.78 | its wind-up is as long as this moment, so the time to interrupt it would change |
+
+**HOW THEY WERE MEASURED.** From the art packs' files, with no editor, by a script that is not in the repository. It applies
+the three rules of `tools/measure_attack_impact.py`, and gave the recorded moments of six clips that the editor had measured.
+For the Gunner's two shots the rules do not agree, so the moment is the last one before the gun is thrown back. For the return
+it is the frame the sword is back in the Centurion's hand. `game/docs/enemy-source-assets.md` has a line for each.
+
+**ONE ADDITION THAT WAS NOT RULED: WHAT IS LEFT OF A CLIP GIVES WAY TO WALKING.** At its own speed The Eleven's animation runs
+on for 2.63 seconds after the shot, where it was 0.69, and the Gunner kneels in most of it. The throw's runs on for 2.06, the
+Wing Flap's for 1.66, the Spread Shot's for 1.07 and the return's for 0.83. A creature that walked would have slid over the
+floor in it. For these five it now ends as soon as the creature walks, once the blow has landed, as the Rift Duelist's cut
+does (`AbilitiesItStandsFor` in `CataclysmDressedCreatureCharacter.h`). Other creatures' animations run to their end as before.
+
+**ATTACKS THAT STILL BREAK THE SENTENCE, OR MAY, NOT CHANGED HERE.** Read from the constants in the code, not looked at in
+play:
+
+| Attack | Its animation | Its warning | Played at | Is it too fast? |
+| :-- | :-: | :-: | :-: | :-- |
+| the Void's Rift Duelist, Twin Cut: the roll | 1.967 | 0.9714 | 2.02 | yes |
+| the same: its first cut, at the end of the roll | 0.568 to the blow | the last 0.227 | 2.50 | yes |
+| the Gatekeeper's Soulfall | 1.8333, the whole clip | 1.2571 | 1.46 | not known: the blow's moment is not recorded |
+| the Gatekeeper's Soul Harvest | 2.6333, the whole clip | 2.0 | 1.32 | not known, as above |
+| the Wraith's Soul Grab | 2.292, the whole clip | 1.54 | 1.49 | not known, as above |
+
+**Tests:** `Cataclysm.WarnedAsShown.`, two: The Eleven is fired when its new warning ends and not before, and walking ends
+what is left of the clips named above and of no others. `test_no_marked_attack_is_warned_of_for_less_time_than_its_animation_takes_to_the_blow`
+compares every creature header's warnings with the animation times it states. The measured moments are compared with the table in
+`game/docs/enemy-source-assets.md`. `Cataclysm.QuickCast.` holds the Hellhound's 0.83.
+
+---
+
+## 2026-12-21 — A player who cannot walk attacks an enemy out of reach from where they stand
+
+**SAID FIRST. Nobody has played it.** Found by reading, not in play.
+**Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+
+**The fault.** A press on an enemy out of reach walks the character into reach and then swings. A player who is pinned, or
+whom a skill of their own roots, is not walked, and nothing else was done for them: the press did nothing for as long as it
+lasted. **War's Fortify, on the two-handed crossbow, roots the player for 10 seconds so that they can shoot**, and with it
+running a press on an enemy past the crossbow's reach fired nothing. Fortress, on the shield, roots for 5.
+
+**The rule** (the coordinating session, 2026-12-21, under the owner's delegation): the press does what a press on open
+ground does, it attacks from where the player stands, and it attacks toward that enemy.
+
+**What follows from it:**
+- The attack goes toward the enemy pressed on wherever the cursor goes next, as a swing at an enemy in reach does. While a
+  movement key steers or Left Shift is held it goes toward the cursor, as ruled earlier the same day.
+- The enemy stays the target. Once the player may walk again, the walk into reach begins, with the button still down or
+  after a click: a click on an enemy follows it until the swing in reach (the owner, 2026-12-09).
+- A stunned or feared player still cannot attack, and a player whom a running skill holds or carries waits for its end.
+
+**Tests:** `Cataclysm.RootedPress.`, one: pinned, and rooted by the line Fortify lays.
+
+---
+
+## 2026-12-21 — The Imps a taken Gatekeeper called come back on the player's side after a load
+
+**SAID FIRST. Nobody has played it.** Found by reading, not in play.
+**Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+Its guard proofs failed exactly the tests predicted: a load that does not give a taken Gatekeeper's Imps back to the
+player.
+
+**WHAT WAS WRONG.** A taken Gatekeeper's Imps fight for the player and stay on the player's side after it dies. A save named
+only the creatures the player commands itself, so a load put the Imps back as enemies, on the list that holds the stairs
+shut, and beside a Gatekeeper that did not count them.
+
+**WHAT CHANGED.**
+- A saved creature says whether it follows a thrall, and which saved creature that is: `bFollowsAThrall` and
+  `CommandersRecord`, new, -1 when that one is dead. No version step: a file without them reads "follows none", and its
+  creature comes back as it did before.
+- **A load puts such a creature on the player's side, off the floor's list, paying nothing for its death.** Its Gatekeeper
+  has it again, and counts it toward the six it may have alive. The dead Gatekeeper's belong to nobody, as before the save.
+
+**A JUDGEMENT OF THE COORDINATING SESSION**, 2026-12-21, on the recommendation in the list of faults. The owner's "Keep them
+(Recommended)" of 2026-12-04 was about the player's own minions, gadgets and traps; this follows it. Leaving the Imps out of
+the save was the other way, and was not taken: a player would lose them by loading.
+
+**Tests:** `Cataclysm.ThrallFollowerSave.`, one, through a save and a load; the example run file holds both fields.
+
+---
+
+## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's; every Stalker and the corrupted double walk at their own build's movement speed; and a Stalker starts an area skill only where it reaches
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: Stalkers walking at 6 metres a second and without an
+  acceleration, and a brain that reads the Ultimate's radius as its row states it.
+- **Every figure below is worked out with the simulation's arithmetic** and not measured in the game.
+- **Nobody has played it.** Nobody has seen on a screen the pose the Stalkers walked in, or its correction: both were read in the
+  code.
+- **All seven Stalkers walk slower than before**, at 3.9 to 4.8 meters a second and not at 6, and the corrupted double walks at its
+  player's speed. The part on walking, below, has the figures.
+- **What sets a Stalker beside a Boss was fitted to Kaedric**, the Demonic one, and stays: the eight health multipliers and the
+  eight damage multipliers.
+
+**WHY.** The owner's answer of 2026-10-25 is that an entry carries "a class or passives only where designed". On 2026-11-17, when
+six of the seven were written, none of their classes had stats, so all six stood on the shared default line. The Shadow has had
+stats since 2026-11-26 and the Singularity since today. The coordinating session applied the rule to both on 2026-12-21. **Class
+stats only, no passive points:** Morwen's points in the Shadow's tree are a later piece, and the Singularity has no tree yet. The
+Virion, the Vampire, the Nephilim and the Agent of Chaos have no stats, so the other four entries keep the default line.
+
+**WHAT CHANGES, at the level each difficulty tier gives them.** Health is what the player meets, after the tier's multiplier.
+
+| Tier, level | Morwen's health | Ysolde's health | Ysolde's armor |
+|---|---|---|---|
+| 1, level 12 | 340 to 323 | 340 to 351 | 1,354 to 1,424 |
+| 2, level 25 | 951 to 894 | 951 to 985 | 1,666 to 1,794 |
+| 3, level 38 | 1,448 to 1,355 | 1,448 to 1,500 | 2,092 to 2,292 |
+| 4, level 50 | 2,140 to 2,001 | 2,140 to 2,216 | 2,551 to 2,826 |
+| 5, level 62 | 3,163 to 2,960 | 3,163 to 3,272 | 3,221 to 3,590 |
+| 6, level 75 | 5,557 to 5,222 | 5,557 to 5,734 | 4,110 to 4,592 |
+| 7, level 88 | 6,908 to 6,472 | 6,908 to 7,139 | 4,558 to 5,137 |
+| 8, level 100 | 7,724 to 7,220 | 7,724 to 7,989 | 5,087 to 5,772 |
+
+| Other stat | Before, both | Morwen | Ysolde |
+|---|---|---|---|
+| Armor | the table above | unchanged | the table above |
+| Critical strike multiplier, tier 1 and 8 | 166% and 178% | 176% and 188% | unchanged |
+| Area of effect | 100% | 90% | 110% |
+| Maximum mana, tier 1 and 8 | 151 and 704 | unchanged | 172 and 813 |
+| Crowd control resistance, tier 1 and 8 | 0 | unchanged | 6.1 and 14.9 |
+
+- **Morwen** has 5% to 7% less health and is killed that much sooner. The Ultimate, Reaping Hour, reaches 7.2 meters and not 8, the
+  aura, Pall of Ending, 9 and not 10, and Grave Shroud 3.6 and not 4. The other skills are not areas and keep their reach.
+- **Ysolde** has 3% to 4% more health and 5% to 13% more armor, and takes 7% to 10% longer to kill. The Ultimate, Collapse, reaches
+  11 meters and not 10, the aura, Undertow, 8.8 and not 8, Fall Inward 5.5 and not 5, and Erasure 3.85 and not 3.5. Dark Star is
+  not an area skill and keeps its 4 meters.
+
+**HOW THE FIGURES WERE WORKED OUT.** The simulation's count of a Stalker's eighteen pieces (`_stalker_pieces` in
+`sim/cataclysm_sim/fight.py`), with the entry's own weapon in place of the Greataxe and without Kaedric's passive points, every affix
+at half its range, on the class line at the tier's level. The same arithmetic with Kaedric's weapon, class and points gives the
+simulation's own Kaedric exactly, and that one is within 1.8% of the health and 4.4% of the armor the game measured at every tier
+on 2026-11-25. In the game each affix is rolled, so one Stalker differs from another. "Longer to kill" is the reference
+character's hit against both lines, without the Stalker's potions.
+
+**THEY WALK AT THEIR OWN BUILD'S MOVEMENT SPEED.** The class lines give a movement speed, and until now only the player's character
+walked at it. No code set a Stalker's, so all seven, and the corrupted double, walked at Unreal's own default, 6 meters a second,
+faster than any class walks before gear. The coordinating session put this to the project owner and recommended the build's own
+speed; the owner's answer on 2026-12-21 was "Yes, both", to this and to one other question.
+
+| Stalker | Class line | Walks at, by its class | With its boots at tiers 1 and 2, 3 to 6, 7 and 8 |
+|---|---|---|---|
+| Kaedric | Ravager | 4.6 | 4.74, 4.78, 4.83 |
+| Morwen | Shadow | 4.4 | 4.53, 4.58, 4.62 |
+| Oswin, Hesk, Aurel, Tamsin | the shared default | 4.0 | 4.12, 4.16, 4.20 |
+| Ysolde | Singularity | 3.8 | 3.91, 3.95, 3.99 |
+
+- Meters a second. The boots every Stalker wears, Sabatons, give 3%, 4% or 5% increased movement speed.
+- **The corrupted double walks at the player's own speed**: the class's, the worn gear's and the passives'. It does not carry what a
+  floor's rule or the empire tree lays on the player, which is so for its other stats too.
+- **What this means in play:** a player whose movement speed is higher than the Stalker's can walk away from it, and until now
+  nobody could at a class's own speed. It still has its Movement skill to close a distance.
+- **What slows or speeds up any creature does the same to these**, by the same rules, and a stat that changes during the fight is
+  followed on the next frame. The slow of 30% a player has while a skill is in use is not applied to them: no creature has it.
+- **In the code:** `ACataclysmPlayerCharacter::MovementSpeedOf` is the player's own calculation, moved out of
+  `RefreshMovementSpeed` so that both run the same lines; the player's speed is unchanged.
+  `ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed` gives the result to the creature's rule as its designed speed.
+
+**THEY WALKED IN THEIR STANDING POSE, corrected here.** A Stalker plays the player's animation Blueprint, `ABP_Unarmed`, since issue
+#2806. That plays its run only while the movement component reports an acceleration, and a brain's walk along a path reported none:
+the cause of issue #1174, corrected there for the player alone. The same line now stands in the Stalker's constructor, and the
+double is derived from the Stalker. It also makes the body brake over about 15 cm at the end of a walk and not stop at once. No
+other creature plays the player's Blueprint. The Brute and the Abyssal Warden have Blueprints of their own, which were not read
+for this.
+
+**A FAULT THE SHADOW'S LINE WOULD HAVE MADE, corrected here.** A Stalker's brain took the radius a skill's row states as the
+distance to start it from. The swing reaches that radius times the area of effect, for a skill that is an area. That was never too
+far while no entry had less than 100%. With 90%, Morwen would have started Reaping Hour from up to 8 meters away with a swing that
+reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks
+about 1.1 meters between two looks, so against a player standing still this would have happened about seven times in ten, by
+estimate and not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now, with the tags worn
+enchantments leave the skill, as the cast does. A radius that is not an area is read as before. A skill's cooldown, its use time
+and the mana an aura holds back are asked with those tags too; until now they were asked with the row's own.
+
+**What that changes for others.** Tamsin's Whip increases area by itself, to 107% at tier 1 and 113% at tier 8, so Tamsin now starts
+Pandemonium from up to 12.8 to 13.6 meters, where it already reached, and not only from 12. The corrupted double has the same
+brain, so a double of a Shadow, a Ritualist, a Saboteur or a Singularity, or of a player wearing increased area, starts its area
+skills where they reach too. The other four Stalkers have 100% and change nothing.
+
+**One case starts too far since this change, and is left as it is:** the double of a Soul Collector with points in Gathered Weight,
+"+1% increased Area of Effect per point for every 40 Fervour you hold". A cast takes its Fervour, 50 for an Ultimate, before the
+swing is measured, so the swing can reach less far than the brain counted. With all six points and no other area of effect the
+double starts it up to 12% too far, for Reaping Hour about one meter.
+
+**Tests.** `tools/tests/test_stalker_kit_rows.py` holds the rule both ways round: an entry names the class it was drafted as exactly
+when `game/Data/ClassStats.csv` has a line for it, so a class that gets its stats later fails this check until its Stalker has them.
+**In Unreal**, in `Cataclysm.StalkerEntries.` (`CataclysmStalkerEntryTests.cpp`): the test on the six entries names each one's class
+line and looks it up in the table (its name now ends in `ItsClassLineAndNoPassives`), and a new one,
+`AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches`, compares the distance the brain uses with what a cast by hand hits, and
+adds an area tag to a skill as an enchantment does. The walk has a group of its own, `Cataclysm.StalkerWalk.`: one test asks each of
+the seven for its speed, and Morwen under a Cripple, with a changed stat and while nothing may lower it; the other has Morwen's
+brain chase a player and asks for an acceleration on every frame, with the engine's default as its control. The double's test in
+`Cataclysm.ConsumptionDouble.` asks for the player's speed, and `tools/tests/test_player_movement_speed.py` asks for the
+constructor's line.
+
+---
+
+## 2026-12-21 — The Void Nexus devours: every 30 seconds it hits whoever is on no lit seal, and the seal used goes dark
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lit seal that stops neither the pull nor a Devour, and an Erase
+  that is never turned away from the last clear seal.
+- **Nobody has played any of it.** Not whether a flashing seal is seen in time from across the room, not whether arrows at
+  five seals are too many. The moment its clip strikes was read off where its hands are in it, as its other clips' were;
+  nobody has watched it against its hit.
+- **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
+  mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and the pictures of a fight, taken
+  the same evening, show neither.
+- **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
+
+**THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| Devour | 241 (604) | 5 s of flashing seals, then the 2 s drag | every 30 s | the whole room but the lit seals |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter::StepDevour`, its figures and its clock in `FCataclysmVoidNexusFight`).
+- **Devour.** For 5 seconds the lit seals flash. For 2 more everything in the room is dragged towards the middle, the
+  player's minions and other creatures too, and the whole floor is marked red under the seals. Then every enemy of the boss
+  that is not on a lit seal is hit once. The boss rests for 3 seconds.
+- **The seals go dark one by one.** The one the player stands on goes dark, or the lit one nearest them if they stand on
+  none, and is lit again at the third Devour after. So 4 are lit after the first, 3 after the second and 2 from then on. A
+  dark seal is ordinary floor: it stops no pull, no drag and no hit.
+- **An Erase always leaves one lit seal clear.** When it would burn every lit seal still clear at the next Devour, it is
+  turned by the fewest degrees that spare one, at most 31.7. It is marked where it will burn.
+- **The boss bar counts down**, "Devour in 12", after the boss's name.
+- **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
+  is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
+- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
+  the voidlings are built.
+- **A dark purple layer lies over its body, all but its eye.** The metal of its limbs has a fixed silver in the pack's
+  material, which no parameter reaches. A tenth of the light on the metal comes through the layer. The lines on its limbs
+  glow stronger under it, so that what comes through is about what the pack ships.
+- **The steps of the way out are away while it stands**, neither drawn nor solid. They have its cell, the middle one. Its
+  wedges, rings and shots begin on the floor found under it, which was the top of the steps, 60 cm up. They are drawn again
+  when it dies, and not solid then either, so a player who stands against its body is neither lifted nor held.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The drag is 3.5 metres a second**, the speed of the Death boss's Harvest. The page gives its 2 seconds and no speed.
+   Every character walks at least 4 to begin with, so one who is late still gains ground on it.
+2. **The whole floor is marked red while it drags.** The rule of every Cataclysm boss is that each attack is marked for 1 to
+   2 seconds, and the flashing seals mark the safe places and not the dangerous one.
+3. **A seal flashes twice a second**, as a swell and not a blink. The accessibility standard WCAG 2.2 allows three.
+4. **It begins no attack in the 1.6 seconds before the warning**, which is its longest own warning, so a player does not have
+   to leave a Smash and go to a seal at once. Its brain acts every quarter of a second, so an attack begun at the last moment
+   lands up to 0.15 seconds after the first flash. A Black Shot already in the air flies on.
+5. **A dark seal is its lines, very faint.** A player can see where a seal will be lit again.
+6. **A roar that falls due while it drags is played after the hit**, so that the clip that shows when it hits is not cut.
+7. **The layer is `#1E1030` at nine tenths.** Both were worked out on the pictures of the silver body and kept after the
+   next ones.
+
+**WALKING, WORKED OUT AND NOT PLAYED.** Whichever two seals are lit, a player who does nothing for 0.3 seconds after the
+first flash and then walks to the nearer, round the boss's body, is on it before it hits: from anywhere within 6 metres of
+the middle at 4 metres a second, in 5.2 of the 7 seconds; from anywhere in the room at 5.92, in 4.9. At 4 metres a second it
+is not enough from the wall across the room, as the page says. Burning ground in the way is not counted.
+
+**RESEARCH.** Two of the page's three sources bear on this half. Dimensius's Devour in World of Warcraft (method.gg) is
+survived by standing in the right place, and those places run out. The Elder's ring in Path of Exile (maxroll.gg) explodes
+after about 9 seconds and the player must be inside it. They settle that a safe place is given more time to reach than an
+ordinary attack to leave, and that it may be used up. The seconds, the speed and the number of seals are this game's own.
+
+**TESTS.** Eleven in `Cataclysm.VoidNexusDevour.`: the clock and the count on the boss bar; that a lit seal can be reached,
+from every place for every two that can be lit; that no Erase burns the last clear seal, for every set of seals and every
+third degree, and the same in the fight with one wedge and with two; what a seal shows; the warning, the drag and the hit;
+a lit seal and a dark one; six Devours in a row; the arrows; its death in a Devour; and the two roars. The minute with its
+own brain in `Cataclysm.VoidNexusFight.` now runs through one Devour and into the drag of the next, and a thirteenth test
+there has the steps away under it, back at its death, and as ever under War's boss. The layer is in the test of its body.
+`tools/tests/test_the_void_nexus_devours.py` holds the design document, this table and the code to the same figures on every
+pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
+the damage of the table is worked out and not measured.
+
+---
+
+## 2026-12-22 — The Singularity's passive tree as the owner approved it, the first of three stages: moving an enemy becomes an event that pays, and 48 of the tree's 82 lines work
+
+**SAID FIRST.**
+- **34 of the 82 numbered lines do nothing yet**, and the game says so on each: "(not built yet: it does nothing)". They are the
+  keystones 1 to 14, the twelve choices at 25, 50, 100 and 200 points, and eight small nodes: Shoulder to Shoulder, Packed Tight,
+  No Room to Dodge, Bone on Bone, Toward the Middle, Cut Off, Pulled Short and Nothing to Hold. They are the second and the third
+  stage, which wait for the owner's word.
+- **Nobody has played it.** Every number is a first guess. **Slingshot could be too strong.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: the same enemy paying again after 0.4 seconds, Fervour lost to
+  the Bulwark's and the Berserker's decay paying nothing, and Overreach not counting an enemy that already stands within
+  its 2 metres.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, 22:14, on `.claude/windows/tree_singularity_for_the_owner_2026-12-21.md`, a page of 82
+numbered lines and six questions: "I like the singularity tree, should be a fun playstyle". The coordinating session took this as
+yes to every line, with the page's recommended answer to each question:
+1. The pulls that nodes of this tree add stand outside the rule that a second pull within 5 seconds goes half as far.
+2. A steady pull moves each enemy inside it once a second.
+3. Crushed Together deals its damage by the pull itself.
+4. Heavy Centre stays as written, and Pressed Too Close gets the page's new effect.
+5. Each hit on a Boss gives 1 Fervour.
+6. One Body and Black Star keep their strength until they have been played.
+
+Answers 1, 3, 4 and 6 are about the later stages.
+
+**WHAT CHANGED.**
+- **The tree**: 74 nodes and 440 points, `docs/Singularity_Class_Tree_Final.json`. The links and the points are the Ravager's, the
+  shape is a spiral. It opens with a Void weapon.
+- **An event, "you moved an enemy".** The knockback, the push aside, the pull, the knockdown, a steady pull and a chain's drag tell
+  whoever caused them (`UCataclysmSkillEffects::NoteEnemyMoved`). That character's ability system counts each enemy at most once a
+  second and raises `enemy_moved`, on which a row can act.
+- **A Python check reads every function that moves somebody** and fails for one that neither tells of the move nor stands in its list
+  with a reason (`tools/tests/test_every_move_of_an_enemy_is_noted.py`). **A skill that leaves an enemy out of its pull because it is
+  near enough already has to call `UCataclysmSkillEffects::NoteEnemyAlreadyThere`.**
+- **Ysolde the Starless, the Corrupted Stalker on the Singularity's stats, has no point in this tree**, as Morwen has none in the
+  Shadow's. The entry of 2026-12-21 on those two says that the Singularity has no tree yet; from this change on it has one.
+
+| Node | Rows |
+|---|---|
+| Fervour (28) | `fervour_per_enemy_moved` 2; the action `class_resource` 1 on `hit_dealt` under `target_is_boss`; `fervour_move_decay_per_second` 5; `fervour_move_decay_grace_seconds` 4 |
+| Greater Mass (36) | `fervour_per_enemy_moved` 0.5 a point under `target_rarity_at_least` 1 |
+| Carried Along (30), Weight Behind It (31) | `movement_speed`, and `attack_damage` with `spell_damage`, each 2 a point under `seconds_after_enemy_moved` 4 |
+| Afterglow (37) | `fervour_decay_grace_seconds` 1 a point |
+| Everything Feeds It (49) | the action `health` 0.05 a point on `enemy_moved` |
+| Slingshot (15) | the action `cooldown_reduce_movement` 0.3 on `enemy_moved`, Event Value 5 |
+| the other 41 small nodes that work | rows of stats and conditions the game already had |
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **An enemy killed by the blow that moves it counts**, because its body is moved all the same.
+- **A chain that drags two enemies back together counts for each of them**, also for one that is immune to displacement, because the
+  chain asks neither end and drags it too.
+- **An enemy that stands exactly on the centre of a push is not moved and does not count**: a push has no direction there.
+- **The enemy that others are drawn to does not count.** Crack Together, Anchor and Weight pull a pack toward one of its own members;
+  each of the others is moved and that one is not.
+- **An enemy already within the 2 metres of the Ravager's Overreach counts**, as one that stands at the end of any other pull does.
+- **A follower's pull is the follower's own**, and its commander's only under the Ritualist's Conduit: the Wraith's Soul Grab
+  included, also on an enemy that already stands beside the Wraith.
+- **Not a move, beside the Trade Places and Dragged Under the page names**: a launch, Grave Return's carry, Grave Swap, Vesselstep's
+  trade and Pale Stride's swap.
+- **A hit on a Boss starts the wait before the decay again** exactly when it gives Fervour: a hit that lands, and no damage over time.
+- **Slingshot's limit of 5 counts only enemies whose move shortened the cooldown**, in any one second.
+- **A move that a row's own action makes counts too**, and its event is raised after the event that caused it has ended.
+- **A row that acts on `enemy_moved` may not strike**, because a strike can move somebody. A limit of enemies a second can stand only
+  on a row that shortens a cooldown, and at most 20.
+- **Warm Core (77) works outside of combat too**, because its sentence names none, and it counts each whole 100 of maximum health. The
+  enchantment "Regenerate 1%-3% of your maximum HP per second" has both already.
+- **Dead Centre (55) reaches a skill whose blow is area damage**: one tagged `Type.AOE.PointBlank` or `Type.AOE.Aura`, as every area
+  skill of the Void is. Ten skills of other damage types leave ground behind and carry `Type.AOE.Persistent` alone. Their blow is a
+  direct hit, so Dead Centre gives it nothing, while Ground Gives Way (51) raises it.
+
+**FOUND, NOT CHANGED.** A critical roll asks its rows only with what the blow is: melee, ranged, a spell or area damage. Two nodes of
+other trees ask it for something else, and by the code neither gives anything on a hit: Blade on Arrival (Shadow, `basic_c_a2`, "for
+your movement skill") and Soul Shatter (Soul Collector, `basic_d_a1`, "Skills that spend Fervour"). This was read and not measured. A
+roll that also asks with the tags of the skill itself would answer both, and would make "area skills" one meaning for Dead Centre too.
+
+**RESEARCH.** None for what this stage builds: Fervour for each enemy moved, at most once a second for each, and a movement cooldown
+that each move shortens are the page's own, and all of it is judgement. The page names the games its other ideas come from. Those
+ideas are keystones and choices of the later stages, and their pages are read again before those are built.
+
+**THE DESIGN DOCUMENT** says in section IV what "move an enemy" means, once for every node, and now also that the enemy others are
+drawn to does not count. Its table of Fervour generators has a row for the Singularity.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How much Fervour a pack gives in a real dungeon, how often
+Slingshot makes the Movement skill ready, and how strong a full build is beside another class are not measured.
+
+---
+
+## 2026-12-22 — One sentence about the decay of Fervour means the same for every class: what stops it, slows it, delays it or pays for it holds for all four kinds of decay
+
+**WHAT WAS DECIDED.** By the coordinating session on 2026-12-21, under the owner's rule of 2026-12-16 that a player must not have to
+find an exception by testing. A character whose weapon carries several damage types can hold several classes' Fervour, and each
+empties the one bar by its own rule. A sentence that says "Fervour" and names no class holds for each of them. A class's own starting
+node, and a sentence that changes that class's own number, stay with the class.
+
+**THE FOUR KINDS OF DECAY.**
+
+| Whose | When it runs | Rate a second | Stat |
+|---|---|---|---|
+| the Ravager's | 3 seconds after the last enemy within 4 metres | 5 | `fervour_decay_per_second` |
+| the Soul Collector's, the Shadow's | 4 seconds after your last kill | 5, 10 | `fervour_kill_decay_per_second` |
+| the Bulwark's, the Berserker's | 3 seconds out of combat | 5, 10 | `fervour_decay_out_of_combat_per_second` |
+| the Singularity's | 4 seconds after you moved an enemy or hit a Boss | 5 | `fervour_move_decay_per_second` |
+
+**THE SENTENCES THAT NAME NO CLASS, AND HOW EACH REACHES ALL FOUR.**
+
+| Sentence | How |
+|---|---|
+| No Ground Given (Ravager, `keystone_d_kC`), Reaper's Due (Soul Collector, `capstone_25`, option 2), Battle Cry (Berserker, `trunk_007`), Siege of One (Shadow, `basic_b_c1`) | a row for each of the four rates |
+| the enchantments "Your Fervour does not decay out of combat" and "Your Fervour decays twice as fast" | a row for each of the four rates |
+| Stoked (Ravager, `basic_spine_009`), Afterglow (Singularity, `basic_spine_009`) | one stat, `fervour_decay_grace_seconds`, that each decay asks |
+| Nowhere to Run (Ravager, `capstone_200`, option 1) | the code of each decay asks it |
+| **Grave Patience (Soul Collector, `basic_spine_004`) and Unquiet Souls (Soul Collector, `keystone_spine_002`)** | the code of each decay notes what it took, and every 5 noted raise the event both act on |
+| Cold Blood, the Death Sword's Buff | the code of each decay asks whether a buff that holds Fervour runs |
+
+**WHAT IS NEW IN IT.** Nine rows: two for Siege of One, three each for Reaper's Due and Battle Cry, and one for No Ground Given.
+Fervour lost to the Bulwark's and the Berserker's decay now pays Grave Patience and Unquiet Souls; until this change only Fervour lost
+to the Ravager's and to the one after a kill did. **This replaces a sentence of the Ravager tree's entry of 2026-12-21**, that Siege
+of One has no row for the decay out of combat. It has one now. A Boss struck in the last 2 seconds is combat, so that row changes
+nothing today; it stands so that the rule has no exception.
+
+**THE SENTENCES THAT STAY WITH THEIR CLASS**: the starting nodes; Battle Scars (Bulwark, `basic_trunk_005`), "2.5 per second rather than
+5"; and Momentum (Shadow, `keystone_spine_001`), "6 seconds after your last kill, rather than 4".
+
+**A CHECK HOLDS THE RULE.** `tools/tests/test_apply_fervour_decay_rows.py` finds every sentence of a passive node and of an enchantment
+that speaks of decay, and fails for one that has no row for one of the rates and does not stand in its list with a reason. A fifth kind
+of decay fails it until every such sentence has a row for it.
+
+**FOUND, NOT CHANGED.**
+- The starting nodes of the Ritualist and the Necromancer say "While you have this, Fervour does not decay", and the Saboteur's says
+  that it does not decay on its own. That is not true for a character that also holds one of the four.
+- The four decays are four functions that repeat the same steps.
+- The stat `fervour_decay_floor_percent` is asked by the decays and no row states it.
+
+**NOT PROVED.** Nobody has played a character with two of these decays.
+
+---
+
+## 2026-12-22 — Ten more skill enchantments, a second one for each of ten Heavy skills: Sundering Arc strikes one armoured enemy for everyone in it, Gut Wire is not used up, Molten Crush keeps an enemy down, Emberpierce's wound bursts, Molten Cleave swings from its slag, Searing Hook goes to whoever hit you, Soul Lash moves Necrosis, Backswing walks, Compel's lance arcs on, Marrow Lance's minions drive lances (rows batch 14); and the chained half of a follower's hit is the follower's own blow
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lance that a detonated minion drives detonating minions too,
+  Molten Crush keeping one knockdown longer at every blow, and the wearer dealing the chained half of a follower's hit.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The coordinating session accepted the ten and ruled the two corrections on 2026-12-21. The owner was not asked about
+  any of them.** What follows "Decided while building" is the building session's judgement. The coordinating session
+  accepted those it was told of on 2026-12-22, which the text names.
+- **Six of the ten sentences are not the pool's old ones.** The table gives them as they are now, and
+  `docs/Skill_Enchantments.md` keeps each old one.
+
+**What this is.** Each of these ten Heavy skills had one enchantment an item could roll. The owner prefers enchantments
+that change how a skill is delivered, so the coordinating session took a second one for each from a proposal of the same
+day (`skill_enchantments_batch4_2026-12-21.md` in the sessions' shared notes).
+
+| Pool ID | Sentence, verbatim | Stat and value | Scope tags | Weight |
+|---|---|---|---|---|
+| WAR-GAX-H-6 | When a heavily armoured enemy stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it | `strike_onto_one_armoured_percent_per_other` 25 | `Item.Weapon.Greataxe, Element.War, Slot.Heavy` | 3 |
+| WAR-DAG-H-2 | Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds | `trap_cuts_each_for_seconds` 5 | `Item.Weapon.Dagger, Element.War, Slot.Heavy` | 3 |
+| DEM-HAM-H-5 | Molten Crush on an enemy that is knocked down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down | `strike_more_to_the_downed_percent` 60; `strike_keeps_down_longer_seconds` 2 | `Item.Weapon.Warhammer, Element.Demonic, Slot.Heavy` | 3 |
+| DEM-DAG-H-1 | The wound Emberpierce leaves bursts 2 seconds later for 60%-80% of the stab's damage in a 2.5 meter radius | `strike_wound_bursts_percent` 60-80; `strike_wound_burst_metres` 2.5 | `Item.Weapon.Dagger, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-GAX-H-6 | Molten Cleave also swings from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach | `strike_from_own_ground_metres` 8; `strike_from_own_ground_percent` 50 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-FST-H-1 | Searing Hook strikes the enemy that last hit you, if you can see it within 10 meters, carrying you to it | `strike_carries_you_to_last_striker_metres` 10 | `Item.Weapon.Fist, Element.Demonic, Slot.Heavy` | 3 |
+| DTH-WHP-H-7 | Your Soul Lash tears your Necrosis out of the first enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters | `strike_moves_necrosis_metres` 4 | `Item.Weapon.Whip, Element.Death, Slot.Heavy` | 3 |
+| DEM-GS-H-2 | You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds | `hold_walk_speed_percent` 30; `shape_charge_time` 1 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Heavy` | 3 |
+| DEM-STF-H-2 | Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them | `projectile_arcs_on_to` 2-3; `projectile_arcs_on_metres` 6 | `Item.Weapon.Staff, Element.Demonic, Slot.Heavy` | 2 |
+| DTH-STF-H-1 | Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those lances detonate no more minions | `detonated_minions_lance_metres` 8 | `Item.Weapon.Staff, Element.Death, Slot.Heavy` | 1 |
+
+Every row is `flat`, and rows on several items add. Fourteen stats are new. `shape_charge_time` exists and adds to the
+skill's own 2 seconds. **The workbook rows** were written on 2026-12-22 by
+`tools/apply_code_built_rows_batch14_2026_12_22.py`, on top of the Singularity's: 10 positive enchantments and 15 effect
+rows.
+
+**What each does, and what its sentence does not state.**
+
+- **Sundering Arc.** Of several heavily armoured enemies the nearest is struck, and the others count as "other enemies".
+  The count has no upper limit: 25% for each is always less than the whole blow each would have taken. "Heavily
+  armoured" is the test the skill's own 20% more asks, and the two multiply. *Decided while building:* allies that
+  another row strikes with this skill, and enemies a row strikes behind you, are struck as usual.
+- **Gut Wire.** The 5 seconds run from placing. Without the row a wire waits 20 seconds and is used up by its first
+  enemy. "Traps do not expire" does not lengthen it, as it does not lengthen Vanishing Trap's blade trap, whose code
+  this is. Worn with the row that has it cut every enemy within 1 meter, each cut takes those this wire has not cut yet.
+  *Decided while building:* each cut counts as a trap going off. A save keeps that a wire stands for each enemy once.
+  *Not reached:* a trap placed by a slot another row turned into a trap.
+- **Molten Crush.** A knockdown from any source counts. "Once each time" was added because the hammer swings often
+  enough to keep one enemy on the floor without end. The next blow on the same knockdown is an ordinary one and knocks
+  it back. Crowd control resistance shortens the 2 seconds, and a boss cannot be knocked down. *Decided while building,
+  and to be looked at when it is played:* the 5 seconds of immunity after a knockdown last as much longer as the
+  knockdown. They run from its start, and leave the enemy the rest of them to act, which the design names as the reason
+  for them. A 3 second knockdown kept 2 seconds longer would otherwise be followed by the next one at once.
+- **Emberpierce.** It bursts where the stabbed enemy then stands, or where it died, and strikes that enemy too. It is a
+  hit of the skill's own for that share of the stab, the 40% from behind included, so it sets alight and can be a
+  critical strike. Two stabs leave two wounds and an evaded one none. *Decided while building:* area of effect widens
+  the 2.5 meters. The burst leaves no wound and pays nothing that a use is paid for the enemies it hits. Nothing bursts
+  once its user is dead or on another floor.
+- **Molten Cleave.** Every patch an earlier cleave left swings the cleave's own 4 meters and 120 degrees from its
+  middle, the way the player points. An enemy takes one blow a swing: the cleave's own where it stands in it, otherwise
+  one at 50%, however many patches reach it. Those swings leave no slag. Without that rule an enemy between three
+  patches would take 250%. *Decided while building:* an enemy that evaded the cleave was reached by it. Patches that
+  merged are one. The 8 meters are not widened by area of effect.
+- **Searing Hook.** "Hit" means what it means for taking a hit: a blow that landed, and no damage over time and no pulse
+  of an aura. There is no time limit. The user is put beside that enemy by the function every move without a movement
+  button uses, so in sight, never over a chasm and never out of a 1 On 1 arena. With no such enemy the hook is thrown
+  ahead. *Decided while building:* if the enemy has moved out of reach when the blow connects, the user is carried to it
+  again. A hook cast from a gadget or a trap carries nobody.
+- **Soul Lash.** The coordinating session's sentence says what the new Necrosis is twice of: the lash's own, never what
+  was torn out, so two enemies struck by turns do not double it without end. Any skill of the user's may have laid the
+  one torn out. The lash's own is laid on the first enemy afterwards. *Decided while building:* an enemy the lash kills
+  is torn from too. With no other enemy within 4 meters that can be given one, nothing is torn out. An evaded lash tears
+  nothing out.
+- **Backswing.** The swing grows from 191% to 382% over 3 seconds instead of 2, so 2 seconds give 318%. A stagger still
+  loses it. It goes where the cursor points when it is let go. *Decided while building:* the 30% stands in place of the
+  70% of walking speed that using a skill leaves, and is not multiplied with it. It lasts for the whole hold. What
+  removes the slow of a use ("your movement speed cannot be reduced") removes this one too.
+- **Compel.** The lance goes from the first enemy it struck to the nearest not yet struck within 6 meters, and on from
+  that one, at full damage and with the burn. The creatures the player commands are dealt out one after the other among
+  everyone the lance struck, and an enemy that has died is passed over. With nobody at the aimed point nothing arcs and
+  nobody is ordered. *Decided while building:* all of them are struck in one attack, so what counts enemies struck
+  together counts them. No sight is asked for an arc, as for the skills that bounce. A use held to one enemy arcs to
+  nobody. The arcs detonate nothing. The 6 meters are not widened by area of effect.
+- **Marrow Lance.** The pool's old sentence sent the lances on in the same direction. The minions stand on the lance's
+  own line, where it has struck everyone already, and one use strikes an enemy with one projectile at most (2026-10-12).
+  Aimed at the nearest enemy no lance has struck, each opens a new direction. Each passes through everyone on its 8
+  meters at the skill's full damage and with its Necrosis. With no enemy within 8 meters that minion drives none. They
+  detonate nothing, as the rings of Mass Grave do not, or one cast would use up the whole army. *Decided while
+  building:* they splinter where they end when the skill's other enchantment is worn, by the owner's words of
+  2026-12-05, "When possible, they should combine" (accepted 2026-12-22). An enemy on the way of a lance already driven
+  counts as taken. A minion that Mass Grave's ring detonates away from the lance's line drives none.
+
+**Correction 1: the chained half of a follower's hit.** Under Conduit a follower's melee hit counts as a hit of the
+wearer's, and Unchained Fury carries half of a hit on to a second enemy. The wearer dealt that half, with the wearer's
+critical chance, penetration and leech. Ruled by the coordinating session: the half does what the follower's own blow
+does, at half the figure. Its leech heals the follower, by the owner's words of 2026-12-20: "Leech is also an on hit
+effect, but it shouldn't heal you, it should heal your minions." Two things follow, both accepted on 2026-12-22. The
+follower deals the half, so what strikes back answers the follower and not the wearer; the hit and a kill are still the
+wearer's under Conduit. A taken enemy's half has that enemy's own critical chance and penetration, as its swing has, and
+a summoned minion's has neither. The half lays no burn of an imp's and no taunt of a Warhound's, and is not carried on
+again.
+
+**Correction 2: Whisper of Madness.** "Your Whisper of Madness passes to one more enemy every 2 seconds" asked the skill
+object when the 2 seconds were over. A gadget's cast and a free repeat are made by a skill given for that one use and
+taken away as it ends, so theirs passed nothing on. The use now keeps what it lays. Every other timer in the two files
+of skill templates that outlives a use was looked at once; none needs this.
+
+**The research,** read 2026-12-21. It settles that each shape is a shipped one. The metres, percentages and seconds are
+the pool's.
+
+- **Gut Wire.** Path of Exile's Seismic Trap stays 4 seconds once triggered and strikes every 0.9
+  (`poedb.tw/us/Seismic_Trap`). Diablo 3's Caltrops stay 6 seconds
+  (`us.diablo3.blizzard.com/en-us/class/demon-hunter/active/caltrops`).
+- **Backswing.** Path of Exile 2's Perfect Strike is charged while moving, with 70% less movement speed
+  (`poe2db.tw/us/Perfect_Strike`). The 30% is that figure.
+- **Emberpierce.** Path of Exile's Infernal Blow marks the enemy struck, which explodes when the mark ends or it dies,
+  within 2.4 metres (`poedb.tw/us/Infernal_Blow`).
+- **Molten Cleave.** In Path of Exile 2 another slam on a Volcanic Fissure sets off a second strike along it for 70%
+  less damage (`poe2db.tw/us/Volcanic_Fissure`).
+- **Searing Hook.** Diablo 3's Fists of Thunder has "Teleport to your target"
+  (`us.diablo3.blizzard.com/en-us/class/monk/active/fists-of-thunder`).
+- **Compel.** Path of Exile's Arc chains to 4 to 7 more enemies (`poedb.tw/us/Arc`). Diablo 3's Sacrifice sends every
+  dog at the target at once (`us.diablo3.blizzard.com/en-us/class/witch-doctor/active/sacrifice`).
+- **Marrow Lance.** Diablo 3's Corpse Lance sends lances from the corpses near you at the enemy you aim at
+  (`us.diablo3.blizzard.com/en-us/class/necromancer/active/corpse-lance`).
+- **Sundering Arc, Molten Crush and Soul Lash.** No precedent was read. The three are judged from this game alone.
+
+**The tests.** `CataclysmFourthSkillEnchantmentTests.cpp` holds one for each of the ten under
+`Cataclysm.FourthSkillEnchantment.`, each with a lane that has no row as its control. The step of a player who walks
+while holding is not tested, because no player controller runs in an automation test; the permission and the speed are.
+The two corrections have one test each, in `Cataclysm.ConduitEveryHit.` and `Cataclysm.FirstSkillEnchantment.`. Two more
+hold the save. `tools/tests/test_fourth_skill_enchantments_batch_4.py` holds the parts Python can see, and
+`tools/tests/test_apply_code_built_rows_batch14.py` the workbook rows.
+
+---
+
+## 2026-12-21 — A leap, a blink, a return or a charge that a wall stops short strikes where it really ends, and puts the enemies it carries down there: a fault corrected, not a new rule
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a move that never says that a wall stopped it.
+- **Nobody has played it**, and nobody had reported the fault: it was found by reading the code while the Void's blinks were
+  built.
+- **A move that no wall stops strikes whom it always struck.** So does a charge that stops against an enemy's body.
+
+**WHAT WAS WRONG.** The move itself stops at a wall, as the design says ("a wall still stops it", section XI). Whom the arrival strikes
+was looked for before the move, round the point aimed at. So with a wall on the way, an enemy behind the wall was struck, where the
+character never came, and an enemy standing beside the character was not. The enemies that Soul Herd's and Grave Return's enchantments
+carry along were set down round the point aimed at too, out of the character's sight.
+
+**WHAT IS DONE NOW**, by order of the coordinating session, for all of them the same way. When a wall stopped the move, everything the
+arrival does is done where the character stands.
+
+| The move | Done where it really ended | What stays where it began |
+|---|---|---|
+| Leap | The circle it strikes, and the enemies Soul Herd carries | The circle of a leap that an enchantment sends backward |
+| Blink | The circle at its arrival | The circle at the point it left |
+| Return | The circle it strikes, and the enemies Grave Return carries | nothing |
+| Charge that arrives at once | The line it strikes ends there | nothing |
+
+The allies that an area skill strikes too, and the minions that a landing explodes, are looked for in the same circle or on the same
+line. Three enchantments strike the enemy they go to even when the circle does not reach it, and that ends at a wall as well:
+- **Pale Vault's**, which goes over an enemy and lands 3 meters past it. Stopped before that enemy, it went over nobody: no 50% more,
+  and the enemy is struck only when the circle reaches it.
+- **Savage Leap's**, which leaps on to the next enemy, and **Flashpoint's**, which charges on to the next burning one. The next enemy is
+  struck only when the circle, or the line, reaches it from where the wall stopped the character.
+
+**JUDGEMENTS, each labelled as one.**
+1. **A wall is everything that stops the move and is no creature's or character's body**: a pillar, the edge of a pit and ground that
+   rises count as well.
+2. **A vault has gone over its enemy when it ends within its own 3 meters of that enemy with no wall between.** An enemy with its back
+   to a wall is so still vaulted, though there is no room to land behind it.
+
+**LEFT AS IT IS.**
+- **A wall is no cover inside the circle or beside the line.** An enemy behind a wall and within the skill's radius of where the
+  character stands is struck, as before. The searches these moves use (`FindEnemiesInSphere`, `FindEnemiesInLine`) ask for no wall.
+- **A charge that an enemy's body stops strikes its whole line as it was aimed**, also when a wall stands farther along that line.
+- **These moves still choose an enemy behind a wall**: Flashpoint, Pale Stride, Emberhaul and Nail Down, which need an enemy to go to,
+  and the three enchantments above. The character now stops at the wall and strikes what stands on the way it covered. A flicker and
+  Shadow Step pass such an enemy over, by the ruling of 2026-12-19 that an enemy behind a wall is not arrived at. Whether these should
+  as well is not decided here.
+- **Moves this never concerned:** a charge that runs for a time strikes as it goes, a blink that flies lands where its flight ended, and
+  the trades of place, Shadow Step and the flickers are put in place rather than stopped by anything.
+
+**HOW.** `UCataclysmMovement::MoveWithoutSticking` answers whether something other than a body stopped the move.
+`UCataclysmMovementSkill::ActivateAbility` looks for whom it strikes before the move, as ever, and again after it only on that answer.
+`LeapOnOnce` and `DartOnTo` do the same for a move that goes on.
+
+**Tests.** Three in `Cataclysm.MoveStoppedByAWall.` (`CataclysmMovesStoppedByAWallTests.cpp`), each with a wall and, as its control,
+without one: a leap, a blink, a return, a charge and a backward leap past three enemies; the enemies that Soul Herd and Grave Return
+carry; and a vault, a leap and a charge that go on, whose enemy stands behind the wall.
+`tools/tests/test_swept_moves_go_through_the_one_that_does_not_stick.py` finds a sweep that asks what it hit as well, the form the
+helper now has.
+
+---
+
+## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: 100 Crowd Control Resistance counting as no immunity, an attack
+  that already moves its enemy pulling it as well, and In Among Them's chance staying the same however many enemies are
+  near.
+- **Nobody has played it.** Every new number is a first guess. **In Among Them and Wade In could be too strong.**
+- **Unbreaking also takes something away.** With three enemies near, every hit and all damage over time was 15% smaller. Now
+  only what one hit takes above a quarter of maximum health is cut, so a hit of less than about 29% of it takes more than before.
+- **It needs the Necromancer tree's commit `e562cdde8` of the same day**, by which an immunity stops a silence and Madness.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, about 20:54, on `.claude/windows/tree_ravager_for_the_owner_2026-12-21.md`, a page of
+seventeen numbered changes and six questions: "The changes to the berzerker tree look good. I don't see any changes recommended
+for the capstone options however." The page sent to them was the Ravager's. The coordinating session took this as yes to all
+seventeen, with the page's recommended answer to each question, and told the owner so.
+1. A Boss's hits stay without a limit, as the owner chose on 2026-12-12 ("No cap, readable attacks").
+2. Immunity to crowd control also stops Madness, in every tree.
+3. Overreach pulls every enemy it hits.
+4. In Among Them repeats the melee basic attack and melee Heavy skills, and nothing else.
+5. Ground Down changes, though its old sentence worked.
+6. No Ground Given, Nowhere to Run, Stoked and Siege of One reach every class's Fervour decay.
+
+Five capstone options are as they were: Never Lets Go, Headlong, Long Hold, Thronged and Both Hands Full.
+
+**WHAT CHANGED, NODE BY NODE.** "Near" is within 4 metres.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Unbreaking (`keystone_a_kA`) | 15% less damage taken with three or more enemies near | with them near, no single hit takes more than a quarter of maximum health, unless a Boss deals it | `single_hit_cap_percent_of_maximum_health` 25 under `enemies_in_reach_at_least` 3 |
+| Nothing Moves You (`keystone_a_kB`) | crowd control lasts half as long and ends when you kill its applier; at 50 Fervour none lands and nothing slows you | the same at 50 Fervour; at any Fervour, an enemy whose crowd control an immunity of yours stopped is stunned for 1 second, unless it is a Boss | `immune_to_crowd_control` 1 and `movement_speed_reduction_suppressed` 1 under `class_resource_points_at_least` 50; the action `apply_status_seconds` 1, Stun, on `crowd_control_refused` |
+| Unstoppable (`keystone_spine_003`) | 100 Crowd Control Resistance while an enemy is near | an immunity while an enemy is near | `immune_to_crowd_control` 1 in place of `crowd_control_resistance` 100 |
+| Overreach (`keystone_b_kC`) | melee attacks reach 2 metres further | and pull each enemy they hit to within 2 metres | `melee_hits_pull_to_within_metres` 2 beside `melee_reach_metres` 2 |
+| In Among Them (`keystone_d_kB`) | 2% more damage for each enemy near | for each enemy near, a 4% chance that a melee basic attack or melee Heavy skill repeats at no cost, up to 40% | the action `repeat_skill` 4 on `attack_use`, one row for each of the two slots, scaled by `enemies_in_reach` up to 10, Event Value 4 |
+| Wade In (`capstone_25`, 1) | 2% more attack damage and 3% increased armour for each enemy near | every second each enemy near takes 5% of weapon damage for each enemy near, up to 50% | `enemies_near_damaged_within_metres` 4; `enemies_near_damaged_weapon_percent` 5 scaled by `enemies_in_reach` up to 10 |
+| Ground Down (`capstone_100`, 1) | an enemy near moves and attacks 15% slower | 3% slower for each second it stays, up to 30% | `enemies_near_slowed_percent_per_second` 3 and `enemies_near_slowed_most_percent` 30 in place of `enemies_near_slowed_percent` 15 |
+| No Ground Given (`keystone_d_kC`), Nowhere to Run (`capstone_200`, 1), Stoked (`basic_spine_009`) | acted on the Ravager's own decay | act on all three decays | No Ground Given gains a `removed` row for each of the other two; the other nodes are code |
+| Siege of One (Shadow, `basic_b_c1`) | slowed the Shadow's own decay | slows the Ravager's as well | `fervour_decay_per_second` -8 increased |
+| Follow Through (`keystone_b_kB`) | also repeated the three Ultimates that move you, and attacks that hold you in place | repeats neither | code; the sentence says it |
+
+The three decays are the Ravager's (`fervour_decay_per_second`), the Soul Collector's and the Shadow's after a kill
+(`fervour_kill_decay_per_second`), and the Bulwark's and the Berserker's out of combat (`fervour_decay_out_of_combat_per_second`).
+Siege of One has no row for the last: a Boss struck in the last 2 seconds is combat, so that decay is not running.
+
+**Sentences only**, each to say what the game does: Rendering Blows, Nothing Wasted, Shoulder Through and Nothing Stops It; the
+Bulwark's Immovable Object ("that any immunity of yours stops"); and the Shadow's Fervour, Momentum and Siege of One, where
+"drains" is now "decays".
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** Crowd control that ends when
+you kill whoever applied it: the stat `crowd_control_ends_when_its_applier_dies`, its attribute, its reader and its tests. And
+`enemies_near_slowed_percent`, which only Ground Down's old row held.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **100 or more Crowd Control Resistance is an immunity everywhere**, answered by the function that answers every other immunity
+  (`UCataclysmSkillTemplate::IsImmuneTo`). So it also stops Madness, and a skill that carries its target or trades places with it.
+  A lower resistance does not shorten Madness. Two effects are left out: a stagger, which resistance does not shorten (ruled
+  2026-09-23), and a slow, which is no crowd control.
+- **An immunity is asked before the 5 second window** by a stun, a knockdown and a fear, so what it stops inside that window is
+  answered as well. The stun that answers obeys the window and the Boss rule itself.
+- **Nobody is stunned or struck when no enemy did it:** for the character's own act, and for a dungeon rule's (Insanity Bursts,
+  Funereal Procession). Ground that draws the character steadily is not answered either, because the design document says a steady
+  pull is no displacement in this sense.
+- **Unbreaking counts what reaches health**, not what the energy shield took, and before Unbroken moves a share to Fervour. Damage
+  over time and an aura's pulse are not hits. A hit can still kill a character who holds less than a quarter.
+- **Overreach pulls toward the character** wherever the blow was cast, so a trap's blow and a gadget's copy pull to the character
+  too. The distance is between the two middles, along the ground. An enemy already within 2 metres is neither moved nor staggered. A
+  Boss is pulled as by any pull. An attack that also pins or knocks down pulls first.
+- **In Among Them counts the enemies at the moment of the use**, and its chance is a roll of its own beside an enchantment's. One
+  attack still gets one repeat. Follow Through can repeat it once more after a kill.
+- **Wade In deals Demonic damage, as area damage**, priced as the ground a skill leaves is: damage over time increases raise it and
+  increases for melee do not. It is worked out again each second, once for all the enemies of that second, who are counted from middle
+  to middle. It cannot strike critically, applies no ailment by chance, provokes no retaliation, leeches as other damage over time
+  does, and leaves "your first hit against each enemy" unused. A holder who died starts again from nought.
+- **Ground Down counts whole seconds.** The slow ends 0.75 seconds after the enemy has left, and starts from nothing when it comes
+  back. Several holders near count once. Beside the Soul Collector's Siphon the larger slow holds, each on its own time.
+- **Stoked's seconds are added where each decay starts**: 1 more second for each point after a kill for the Soul Collector and the
+  Shadow, and after combat has ended for the Bulwark and the Berserker. Drains go on as they did: Wrath's, Frenzy's and Steeled
+  Resolve's are no decay.
+- **A channel does not hold the character in place**, so Follow Through still repeats Pyroclasm, Pandemic and Annihilator.
+
+**RESEARCH.** Every page was read again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Nothing Moves You | Diablo III Barbarian, Juggernaut: a stun, freeze, fear or immobilize cast on you has a chance to give back 20% of your maximum life (us.diablo3.blizzard.com/en-us/class/barbarian/passive/juggernaut) | that a crowd control used on you can be answered | a stun as the answer, its 1 second, and only for what an immunity stopped |
+| Overreach | Path of Exile's gloves Empire's Grasp: "Knockback direction is reversed" (poedb.tw/us/Empires_Grasp) | that a hit may move an enemy the other way | a pull to within 2 metres on every melee hit, and none for an attack that moves enemies already |
+| In Among Them | Path of Exile's Multistrike Support: supported melee attacks repeat twice, and it cannot support a travel or a channelling skill (poedb.tw/us/Multistrike_Support) | that a melee attack may repeat, and that a move is left out | a chance for each enemy near, 4% and 40%, and the two kinds of skill |
+| Wade In | Path of Exile's Righteous Fire: it burns nearby enemies each second, by your own maximum life and energy shield (poedb.tw/us/Righteous_Fire) | damage over time to what stands near you | weapon damage as its measure, 5% for each enemy near, and 50% |
+| Unbreaking, Ground Down | none | nothing | all of it |
+
+**THE DESIGN DOCUMENT** now says, beside the rule against stunning without end, what an immunity to crowd control stops and that it can
+be answered, and names Nothing Moves You under "Cannot be reduced".
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How hard enemies hit at tiers 3 to 8, how often three of them
+stand near a Ravager, and how often creatures use crowd control are not measured.
+
+---
+
+## 2026-12-21 — The ten Void skills of the Wand and the Whip: two skills that silence, one that frightens, a lash that drags everything to the farthest enemy it hit, and a blink that takes the enemies beside its user along
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: Crack Together dragging nobody to the farthest enemy it struck,
+  and an enemy taken along set down behind a wall.
+- **Nobody has played it.** Every number is a first guess.
+- **Many Arms is the first Ultimate built under the owner's rule for Ultimates with many hits**: nine lashes of 200%, so 1,800% to
+  one enemy, for 234 mana and 31.3 seconds. The older Ultimates which the same answer changes are not changed here.
+- **A copy of Many Arms that a trap, a gadget or an enchantment makes strikes nine times for 200% too**, by reading the code and not
+  by play. The page the owner answered gives such a copy about 400% in all. That part is not built.
+- **Many Arms lashes nine times and not eight**, as the list the owner read said: once at the press, then every half second for
+  4 seconds. War's Whirlwind of Steel, which has the same length and the same interval, also swings nine times. More attack speed
+  gives more lashes in the same time, as it does for every skill that spins.
+- **Dread Whisper does not frighten the same enemy twice in a row.** It is ready again after 3 seconds, and an enemy that was
+  stunned, knocked down or frightened cannot be again for 5. The second whisper strikes it and it does not run.
+- **Two skill enchantments of the Death trees change a little**, judgement 6.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "Void skills: Dagger - the ultimate seems to
+be basically the same thing as the death dagger ultimate everywhere at once. Ultimates with multiple hits - I came across this issue
+for the death dagger ultimate, when an ultimate hits a bunch of times, we've pre nerfed its damage. So what ends up happening is your
+ultimate does basically nothing, which feels pretty bad considering the cost. Seeing "Many Arms" made me think of this. The rest
+seems good". So nine of these ten are written as listed. Many Arms' damage and price come from the owner's second answer.
+
+**THE OWNER'S RULING ON ULTIMATES WITH MANY HITS, 2026-12-21, 22:39:** "Yes, all four", the first choice of each of four questions
+on a page of the coordinating session. What it says for this skill: an Ultimate that strikes many times and keeps its user from
+attacking deals 450% for every second it lasts, to an enemy that takes every strike, and it costs as much as one hit of 400% that
+reaches as many enemies at once.
+- **The damage.** Many Arms lasts 4 seconds, so 1,800%: nine lashes of 200%.
+- **The price.** One hit of 400%, times 2.5 for its 8 meters and times 1.25 because it drags what it hits, is a value of 1,250. That
+  is 234 mana and 31.3 seconds. `tools/skill_costs.py` answers it for the rows named in `PRICED_AS_ONE_HIT`, which holds Many Arms
+  alone. With each lash counted, Many Arms would stand at the method's limits, 300 mana and 40 seconds.
+- **The two choices not taken** would each have made it nine lashes of 135%: 300% a second for every such Ultimate, or 300% for those
+  whose every strike hits everyone in reach and 450% for those that share their strikes among the enemies.
+- **450 is a judgement of that page**, by its own words a first guess: about one and a half times what a Heavy deals to one enemy in
+  the same time.
+- **What the page compared, read again the same evening.** Path of Exile: [Vaal Cyclone](https://poedb.tw/us/Vaal_Cyclone) deals
+  220.8% of base damage where [Cyclone](https://poedb.tw/us/Cyclone) deals 150%, at the same attack speed, so 1.5 times;
+  [Vaal Flicker Strike](https://poedb.tw/us/Vaal_Flicker_Strike) deals 362.6% at 300% attack speed where
+  [Flicker Strike](https://poedb.tw/us/Flicker_Strike) deals 408.9% at 120%, so 2.2 times if nothing but those figures counts (gem
+  level 20). Diablo III: [Seven-Sided Strike](https://us.diablo3.blizzard.com/en-us/class/monk/active/sevensided-strike) deals 5,677% over
+  seven strikes, [Falling Sword](https://us.diablo3.blizzard.com/en-us/class/crusader/active/falling-sword) 1,700% in one landing, and
+  each has a cooldown of 30 seconds. Diablo IV raised [Lacerate](https://diablo4.wiki.fextralife.com/Lacerate), ten strikes in about 2
+  seconds, from 600% to 900% (a fan page, on patch 3.3.0).
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py`, which wrote the Fist's and the Spear's ten rows, fills ten more.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Unmaking | Wand, Support | A curse on an enemy up to 14 meters away and up to 5 more within 4 meters of it. For 8 seconds each takes 15% increased damage from all sources and deals 20% less | none | 8 s | 36 |
+| Null Bolt | Wand, Heavy | A bolt through every enemy up to 14 meters ahead. Each loses 1% of its current health a second for 4 seconds | 151% | none | 9 |
+| Silence | Wand, Ultimate | Strikes every enemy within 12 meters and silences each for 4 seconds: it can use no ability but its basic attack | 350% | 21.9 s | 164 |
+| Step Between | Wand, Movement | A blink of up to 10 meters. Every enemy within 3 meters of either end is struck and silenced for 1.5 seconds | 100% | 4 s | 16 |
+| Dread Whisper | Wand, Special | Strikes an enemy up to 14 meters away and up to 3 more within 4 meters of it. Each runs from the player for 3 seconds | 150% | 3 s | 14 |
+| Grasping Dark | Whip, Support | For 8 seconds every enemy within 5 meters is made 40% slower each second and loses 1% of its current health a second for 4 seconds | none | 8 s | 24 |
+| Crack Together | Whip, Heavy | A narrow cone of 5 meters. Every enemy struck is dragged to the farthest one struck and loses 1% of its current health a second for 4 seconds | 224% | none | 9 |
+| Many Arms | Whip, Ultimate | For 4 seconds every enemy within 8 meters is struck every half second, and each time it is dragged closer to the player: 2 meters, then 1, then half a meter, and so on | 200% a lash | 31.3 s | 234 |
+| Dragged Under | Whip, Movement | A blink of up to 12 meters. Every enemy within 3 meters is taken along and set down around the player. Every enemy within 3 meters of either end is struck | 100% | 4.4 s | 16 |
+| Snatch | Whip, Special | Every enemy within 3 meters of a point up to 14 meters away is struck, dragged to it, held there for 2 seconds, and loses 1% of its current health a second for 4 seconds | 150% | 1.4 s | 14 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**THE CODE.** Five of the ten needed some. Four parameters of a row are new. The generator and the game refuse each where it could
+do nothing.
+
+| Parameter | What it does | For |
+|---|---|---|
+| `SilenceSeconds=<seconds>` | On a Strike or a Movement skill: each enemy the blow lands on is silenced for that long | Silence, Step Between |
+| `FearSeconds=<seconds>` | On a Debuff: each enemy the blow lands on runs from the skill's user for that long | Dread Whisper |
+| `PullsToFarthest=1` | On a Strike that pulls: it drags what it struck to where the farthest of them stood | Crack Together |
+| `TakesEnemiesAlong=1` | On a blink with a radius: the enemies within it of the place it began arrive with its user | Dragged Under |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Null Bolt takes 1.2 times a basic attack, and one of Crack Together 1.3 times.** The first is Malefice's, the
+   Demonic Wand's Heavy, the second Soul Lash's, the Death Whip's. The list did not state them. The accepted mana and damage follow
+   from them.
+2. **Crack Together measures who is farthest from the middle of the player to the middle of each enemy, as the lash strikes.** The
+   farthest one stays. If the blow kills it, the others are still dragged to where it stood. The rule that a second pull inside 5
+   seconds goes half as far applies, so a second lash at once drags the same enemies half the way. So does a second Snatch at once.
+3. **Each lash of Many Arms drags toward where the player stands at that lash.**
+4. **Dragged Under sets the enemies down 2 meters from the player**, spread evenly around, the first on the far side. Two skill
+   enchantments already do it so. It is no pull: nothing is halved, and it does not shorten a pull that follows.
+5. **An enemy for whom there is no room around the place of arrival stays where it was**, and is struck there. So does a boss, and
+   so does an enemy that nothing can displace.
+6. **An enemy is never put down behind a wall.** A blink often ends against one. Up to eight spots around the player are tried for
+   each enemy, and one counts only when the player's place can see it. The two skill enchantments that carry enemies the same way
+   get this rule too: Grave Return's ("every enemy within 4 meters of where you left is dragged with you") and Soul Herd's ("drags
+   every enemy within 6 meters of where you leave along with you"). By reading the code, and not by play, both could put an enemy
+   behind a wall until now, where nobody could reach it again.
+7. **Grasping Dark carries the tag of a debuff and not that of a buff.** It gives its user nothing, so what lengthens or strengthens
+   the user's buffs does not reach it.
+8. **The Wand's five skills are spells and the Whip's Snatch is a ranged attack**, as the other damage types' are.
+9. **Bosses:** Silence and Step Between silence them, Unmaking weakens them, Crack Together, Many Arms and Snatch drag them, and
+   Snatch holds them. Dread Whisper strikes one and does not frighten it, and Dragged Under leaves one where it stands. These are
+   the rules already written for a silence, a pull, a hold, a fear and a relocation.
+
+**WHAT IT MEETS.** The Null Emperor set's six pieces gain one stack for each hit on a silenced enemy, whoever silenced it. So both of
+the Wand's silences fill it.
+
+**FOUND ON THE WAY.** A move that a wall stops short struck round the point it was aimed at, and Soul Herd's enchantment set its
+enemies down there. Corrected in the entry above this one.
+
+**No other genre research for this entry.** Apart from the ruling on Many Arms it adds no formula: the silence, the fear, the pulls,
+the hold and the relocation are rules this game already has, and every figure is a row's.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes. `tools/tests/test_skill_costs.py` holds that Many Arms costs what that one hit costs, that no other row
+is priced so, and that its lashes come to 450% for every second. **In Unreal**, the twelve tests of
+`Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`) read the ten rows from the game's own table: what a Void Wand
+and a Void Whip give, what the four new parameters refuse, and what each of the ten skills does. One test of
+`Cataclysm.DeathDelivery.` plays judgement 6 on Grave Return: with a wall behind the shade the enemy lands on the shade's side of it.
+
+---
+
+## 2026-12-21 — A gadget that casts one of your skills casts it in a volley too, and each enemy takes the damage of one of those casts; under Conduit a taken enemy's hits set off what a minion's do; a copy of Hex of Cinders splashes burn ticks; a Bone Reaper keeps the share of the reserve it rose with
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a shot and a curse that take an enemy another cast of the volley
+  took, a standing Reaper's reserve worked out by the rows worn now, and a copied Hex of Cinders that splashes nothing.
+- **In the first run**, of the branch that joins this one with seven others, at `7e13487c2`, two of this change's tests
+  failed. One found a fault in the game, the chained hit under point 2. The
+  other, Phalanx Stance's, failed by its own set-up, which gave the player the row in a way that the stance's own grant
+  undoes; an enchantment on worn gear is not given that way. Both are corrected.
+- **Nobody has played it.**
+- **The coordinating session ruled or accepted every point here on 2026-12-21. The owner was not asked about any of
+  them.** Where a point is the building session's own, it says so.
+- **The first point is the one a player will notice:** a gadget that did nothing in a volley now casts its skill, once
+  for each enemy it can reach.
+
+**What this is.** A session that read this day's first skill enchantments against their own sentences found three places
+where the code did less than the sentence says, or priced something wrongly, and the building session found a fourth.
+The coordinating session ruled that all four are to change. No sentence on an item changes.
+
+**1. The volley of a gadget that casts a skill.** Two rows have a gadget fire at every enemy it can reach at once:
+"Gadgets fire at all enemies within range simultaneously once every 5-8 seconds" (`gadget_volley_every_seconds`,
+2026-10-13), and Phalanx Stance's "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
+range at once" (`buff_gadgets_volley_metres`, 2026-12-21). A slot converted into a gadget casts the player's own skill
+on a clock (2026-10-16). Its own blow deals nothing, so its volley dealt nothing. The rule, as it was accepted:
+
+> When a volley comes round, or Phalanx Stance calls one, a gadget that casts one of your skills casts it at full damage
+> at every enemy within that skill's reach, one cast for each enemy that no earlier cast of the same volley has already
+> damaged; its own casting clock is not moved.
+>
+> An enemy takes damage from only one cast of a volley, the first whose blow lands on it: the shots of the other casts
+> fly on through it, their blasts and curses leave it out, and where patches of ground from several casts overlap it
+> takes the damage of one patch.
+
+The second sentence is there because an area skill cast at ten enemies near each other would otherwise strike each of
+them ten times. A volley has no limit on how many casts it makes, because no text tells the player of one. What follows
+from the two sentences:
+
+- **A volley is one gadget's.** An enemy that two gadgets reach takes one cast from each. A gadget that the Saboteur's
+  Bolted Together joined to another keeps a record for each of the two, so an enemy takes one cast from each there too.
+- **The blow that lands decides, not the aim.** An evaded blow leaves the enemy to the next cast. A skill that deals no
+  damage by design, such as a hex, counts for whom it takes. A skill that strikes a limited number of enemies passes
+  over those another cast struck and takes the next ones.
+- **Ground.** An enemy standing in patches from several casts of one volley is damaged by one of them at a time, once a
+  second, as in the patches of one Earthquake (2026-12-10); when it steps out of one patch into another, that one
+  damages it. So the owner's words of 2026-12-05 on ground still hold: "They damage things on their frequency for
+  however long something stands on them". The ground is counted apart from the blows, so an enemy that a cast's blow
+  struck is damaged by the ground as well.
+- **Traps.** Each cast of a skill that places a trap places one. The traps of one volley share one record: an enemy that
+  one of them struck walks through the others, and they stay for the next enemy. Each reserves its Fervour, as every
+  trap does, until the pool has no room for another.
+- **The "can shotgun" rows do not lift it.** Their sentences speak of "everything one use sends out at once", and a
+  volley is several uses.
+- **A self buff is not cast in a volley,** since there is no enemy to cast it at.
+- **Phalanx Stance's volley is fired as the press ends and not inside it,** in the same frame, because the game refuses
+  to start one skill while another is starting.
+- *Decided while building:* the rule holds for an ally and for the character as well, for a row that has a gadget's
+  blasts strike them. A shot that splits off from another belongs to the same cast. And an enemy that is left out of a
+  blow gets nothing the blow carries, such as a stun or a curse; that is new for every group whose parts strike an enemy
+  once (2026-12-05), the ring of traps of Death by a Thousand Cuts among them.
+- **What the rule does not reach:** a weapon left in the ground that leaps on later, minions of the player that a cast
+  detonates, and a curse that passes on by itself later. Each may still strike an enemy that another cast struck.
+
+**2. A taken enemy's hits under Conduit.** The Ritualist's Conduit keystone counts the damage of the player's minions as
+the player's, and the owner ruled on 2026-12-20 that every on-hit effect fires for it. An enemy taken with Subjugate is
+one of those minions, but its hits did not call Carrion Crows, did not chain by Unchained Fury and did not strike again
+by Flurry of the Dead: a creature's blow is dealt by another function than a summoned minion's. Both now call the same
+one (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). *Known limit:* a Wraith's swing at three enemies, and a
+creature's charge, deal their blows one after another, so the chain of the first may reach an enemy the same swing
+strikes next. *Corrected after the first run:* the half of a follower's hit that Unchained Fury carries to a second
+enemy is dealt in the player's name, so it gained the bonus of the player's own weapon, a Greataxe's 10% more damage to
+health, and landed 55 for a hit of 100. The hit itself has no such bonus, and the decision of 2026-12-05 applies it
+once, "to the blow the weapon dealt". The half of a follower's hit now carries none: a taken enemy's, and a summoned
+minion's, whose hits have chained since the change of 2026-12-20.
+
+**3. A copy of Hex of Cinders (DEM-WND-P-6).** "Each burn tick on a hexed enemy splashes 20% of its damage to enemies
+within 3 meters". An enemy the hex was copied to is a hexed enemy, and its burn ticks now splash as well, for as long as
+the copy lasts: by Malefice, by a curse that passes to others when its holder dies (Anathema, Death Warrant, Quarry), or
+by a passive that passes debuffs on. The splash is dealt in the name of the character whose hex it was, and that
+character's rows say how large it is at each tick. A hex that a gadget or a free repeat cast splashes too. It did not
+before: the game takes such a skill away as its use ends, and the hexed enemy kept only a reference to the skill.
+
+**4. A Bone Reaper's reserve (DTH-GAX-U-3).** "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less
+health and damage". When a skill gains a level, what each minion it raised reserves is worked out again (issue
+[#2802](https://github.com/sdubois777/Cataclysm/issues/2802)), and that was done with the rows worn at that moment. So a
+Reaper raised whole before the row was worn fell to half its reserve at Exhume's next level, and one of two stopped
+falling once the row came off. Each Reaper now keeps between how many its reserve was shared when it rose, and a new
+level divides by that. A save keeps it (`FCataclysmSavedMinion::ReserveSharedBetween`), with no new version of the
+record, as for the two shares of 2026-12-21: a file without it reads as one.
+
+**The research.** None was done for this change. The volley's second sentence is the owner's rule of 2026-12-05,
+"anything that sends multiple projectiles/explosions/fissures/etc can only hit the same target once", carried from one
+use to one volley, and the sources are in that entry, headed "What one use sends out at once strikes each enemy once".
+The other three points make a rule already written reach a case it left out.
+
+**What moved to make room.** The part of a minion's blow that sets off its commander's effects under Conduit is now one
+function that both kinds of minion call. A hexed enemy keeps what the splash needs of the hex, its caster, tags and
+levelling row among it, and no longer the skill alone.
+
+**The tests.** `Cataclysm.SkillGadgetVolley.`, six in `CataclysmSkillGadgetVolleyTests.cpp`: a strike, a shot that flies
+on, a curse, patches of ground, Phalanx Stance with traps, and the timed volley's clock.
+`Cataclysm.ConduitEveryHit.UnderConduitATakenEnemysHitCallsTheCrowsChainsAndStrikesAgain`. In
+`Cataclysm.SecondSkillEnchantment.`, `ACopyOfHexOfCindersSplashesBurnTicksTooAndSoDoesAHexWhoseSkillIsGone` and
+`ABoneReaperKeepsTheShareOfTheReserveItRoseWithWhenExhumeGainsALevel`. Two save tests are extended:
+`Cataclysm.SaveLoad.APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark` and
+`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`.
+
+---
+
+## 2026-12-21 — The Voidling, the Void's second creature: small and fast, it clings to the player and weakens them until they stand in light; a Void dungeon's floors place three together and have three lights of their own
+
+**SAID FIRST.**
+- **Run in Unreal alone first**, at 15fb49d05: 166 tests, all passed, the 13 new ones among them.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a stunned voidling that clings, a floor rule that picks one for a
+  part, and no light where a boss stands.
+- **Nobody has seen it.** A test loaded its body and its clips from the art pack and measured them; nothing was drawn in the
+  game. A voidling that clings is not drawn on the player: it is gone from the floor, and the panel and an arrow say so.
+- **One judgement of 2026-09-25 is replaced**, the one that a voidling is an Imp carrying a flag ("Void Parasite: a creature
+  the player kills leaves a voidling one time in ten", below). It is a creature of its own now, and that flag is gone.
+
+**THE PLAN.** Step 5b of the Void plan the project owner approved on 2026-12-21. On how many creatures the Void has: "Three,
+and Demonic creatures fill the rest", one of them "a small voidling". On this one: "Runs at you and attaches, as the Void
+Parasite floor modifier already does", in the body of a Dusk lane minion of the owned Paragon Minions pack.
+
+**RULINGS OF THE COORDINATING SESSION, 2026-12-21.**
+1. **One rule for every voidling, wherever it came from**: a floor's own group, Void Parasite's kill or a boss's room. Within
+   150 cm of the player it clings: it leaves the floor, and each one takes 6% of the player's damage, of their resistances
+   and of their movement speed, five at most, until the player stands in light. Those figures are the rulings of 2026-09-25
+   and have not moved. New is what stops one: **a stunned or frozen voidling does not cling, nor does one that fights for the
+   player.**
+2. **A Void dungeon's floor has one more kind of group, three voidlings**, about one group in six. Every other kind stays, and
+   none gives up its place.
+3. **A Void dungeon's floor has three lights**, the number Shadowy Enemies uses, **and one more at the stairs where a boss
+   stands.** A floor with Void Parasite keeps its single one, and that row's sentence says so since the same day: "these are
+   rare: this modifier puts only one on each floor". **Any light does both jobs**: it takes voidlings off the player, and it
+   lets one of Shadowy Enemies' creatures be harmed.
+
+**WHY IT IS A CLASS OF ITS OWN NOW.** The judgement of 2026-09-25 gave one reason against that: a class deriving from the Imp
+would name the Imp's row, and a saved Imp could then come back as a voidling. This one has a row of its own, `Voidling`, and
+does not derive from the Imp, so the reason no longer holds. It has every figure of the Imp's, as before. A voidling in a save
+from before this change is recorded under the Imp's row, and comes back as this creature by the mark that says which rule
+raised it (`ACataclysmDungeonGameMode::ClassToRestore`).
+
+**WHAT SHIPPED GAMES SETTLED, read again 2026-12-21.** The shape, and none of the figures.
+- **A weakness that light takes off is an accepted shape.** Path of Exile, Delve: "Stepping into a lit area clears the debuff",
+  and it takes every stack at once. https://poedb.tw/us/Darkness
+- **So is a marked place to stand in while the fight goes on.** World of Warcraft, Yogg-Saron: a Sanity Well gives back 20%
+  sanity every 2 seconds to whoever stands in it, and halves the damage they deal meanwhile. Here the light takes everything
+  off in one step and costs only the way to it. https://warcraft.wiki.gg/wiki/Yogg-Saron_(tactics)
+- **So are small enemies that hang on to the player until something is done about them.** Warframe: "Rolling shakes off certain
+  enemies or projectiles that cling to the player". https://wiki.warframe.com/w/Maneuvers
+- **Not found:** one small enemy that does all of this, that clings, weakens and is taken off by standing in a place. The 6%,
+  the five, the three lights and the groups of three are therefore this game's own, to be moved by play.
+
+**JUDGEMENTS OF THE WRITING SESSION, each labelled as one.**
+- **A voidling that flees in fear does not cling either.** A creature in fear makes no attack in this game, and one that ran
+  from the player and clung to them on the way would be an exception to that.
+- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same pack's Dawn
+  minion at full size. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
+- **No floor rule picks a voidling for a part**: not as the floor's medic or its Commander, a leader of morale, a bearer of a
+  Soul Chain or of a seal, a Plague Harbinger, the Plaguebearer or half of a Blood Bond. A voidling leaves the floor without
+  dying when it clings, so a part that ends with its holder's death would not end, and what such a death pays could not be
+  earned.
+- **No lights in a Cataclysm's arena**, which holds its boss and nothing else, **and none beside Shadowy Enemies' own**, which
+  are as many and stand by the same rule.
+- **While any voidling clings and the nearest light is off the screen, an arrow at the screen's edge points to it**, in a
+  straight line and not along the way there. The panel's line on them is shown on any floor, not only on one with Void
+  Parasite.
+
+**ONE CONSEQUENCE TO LOOK AT IN PLAY.** A voidling of the floor's own groups that reaches the player pays no experience and
+drops nothing, because it did not die, and that holds for a rare one too. One of the floor's own that is killed pays as any
+creature of its rarity does. Three of every twenty creatures the groups of a Void floor bring are voidlings. If players find
+that they lose too much that way, a voidling could pay when light takes it off. Nobody has asked for that.
+
+**NOT COUNTED IN THE SKILL PRICES YET**, like the Rift Duelist and for the reason its entry of the same day gives. With both counted,
+the heavily armoured creatures are 5 of 16 and Sundering Arc's price goes from 307 to 309; no other price moves. The step that
+adds the Void to the finished Cataclysms counts both.
+
+**FOR THE VOID'S BOSS ROOM**, which another branch builds: `ACataclysmDungeonGameMode::RaiseAVoidling(Where)` puts one voidling
+on the floor, which comes for the player from anywhere and pays nothing, and `TakeTheVoidlingsOff(Why)` takes every one off
+the player.
+
+**Tests.** `Cataclysm.Voidling.` (13), and `tools/tests/test_the_voidling_matches_the_model.py`, which holds the creature's
+figures in the simulation, the C++ class, the table row and the design document to one another, and the design document's
+sentences on clinging and on lights to the figures of the rule.
+
+**Design document.** The Voidling has a subsection beside the other designed creatures, and its row in the table that says which
+attacks are marked.
+
+---
+
+## 2026-12-21 — A held basic attack swings at the weapon's stated speed: a ranged one's use ends as the shot leaves the hand, and no interval is rounded up to a whole frame
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a ranged basic attack that lasts until its shot has landed.
+- **Nobody has played it.** The shots a second below were worked out from the item rows and the swing's clip, not
+  measured.
+
+**WHAT WAS WRONG.** A ranged basic attack counted as in use until its shot had finished its flight, and no swing starts while
+the last use runs. So once the wind-up and the flight together took longer than the weapon's interval, a held attack fired
+more slowly than the weapon states, and attack speed stopped paying. A Two-Handed Crossbow, whose bolt flies 12 m at 18 m a
+second, comes to about 1.0 shot a second where 1.3 are stated, and to about 1.1 where 50% increased attack speed states 1.95.
+
+**THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: "For the basic attack only, the use ends
+as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player gets."
+
+**WHAT CHANGED.**
+- **The use of a player's own ranged basic attack is over as its shots leave the hand**, one or several.
+- **What a shot leaves where it ends is left all the same**: its ground, the zone a worn row gives it, the explosions of the
+  minions on its line, the curses it spreads. It is left as part of the use that fired the shot, though the next has begun by
+  then: priced with the charges that use spent, and counted as that use's by "each of your skills hits at most one enemy per
+  use". A split shot now carries its parent's use too.
+- **A hit during a wind-up can cut that swing short although an earlier shot is still in the air.** What a hit cannot take is
+  a projectile that has left, and this swing's has not.
+- **A basic attack started in the player's name keeps the old end**: a trap's, a gadget's, an afterimage's, a Stalker's. Each
+  is an ability of its own that is removed when its use ends, and no swing waits for it.
+
+- **A held attack's interval is no longer rounded up to a whole number of frames, melee and ranged alike.** A swing starts
+  in the first frame after it is due, and the next one was counted from that frame. It is now counted from when the swing was
+  due, if that was within the frame. At 60 frames a second and 2.7 attacks a second the old count comes to 2.61; at 20 frames
+  to 2.5. Found while building this, under the same sentence of the ruling. A swing due earlier than that, because nothing
+  was held, is counted from the frame it starts in, so none is ever owed.
+
+**WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
+waits for the whole swing of a basic attack.
+
+**Tests:** `Cataclysm.BasicAttackPace.`, six.
+
+---
+
+## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: Vanishing Point dragging to its user and not to the place they
+  left, Anchor drawing nobody to the enemy it holds, and Rip Away's own leech not added.
+- **Nobody has played it.** Every number is a first guess.
+- **Rip Away costs more than the price method answers**, 15 mana and 1.5 seconds where it answers 8 and 0.8. The list the owner
+  accepted states the higher figures, because the method does not count the health the blow gives back.
+- **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "The rest seems good", after naming two
+Ultimates of the Dagger and the Whip, which are not in this entry. So these ten are written as listed.
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py` fills ten rows of the Weapon Skills sheet, which until now named only a
+weapon, the damage type and a slot.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Appetite | Fist, Support | For 8 seconds an enemy that the player's hit leaves below 10% of its health dies. A boss does not; the player's hits deal 10% more damage to a boss instead | none | 8 s | 24 |
+| Beckon | Fist, Heavy | Strikes one enemy up to 5 meters away, drags it 3 meters closer, and it loses 1% of its current health a second for 4 seconds | 268% | none | 10 |
+| Swallow | Fist, Ultimate | One blow on one enemy. Left below 25% of its health it dies, a boss excepted. If it dies, the cooldown is over at once | 400% | 12 s | 75 |
+| Pounce | Fist, Movement | A leap of up to 8 meters. Every enemy within 2.5 meters of the landing is struck and held in place for 2 seconds | 100% | 3.6 s | 17 |
+| Rip Away | Fist, Special | One blow on one enemy. 20% of the damage it takes comes back as health over 3 seconds | 150% | 1.5 s | 15 |
+| Long Dark | Spear, Support | For 8 seconds enemies more than 5 meters away take 25% more damage from the player's hits, and the player takes 25% less from them | none | 8 s | 24 |
+| Lance of Nothing | Spear, Heavy | A line through every enemy up to 14 meters ahead. Each takes 20% more for every enemy struck before it, up to 100% more | 137% to 274% | none | 11 |
+| Axis | Spear, Ultimate | Strikes every enemy within 8 meters of a point up to 12 meters away. For 6 seconds the ground there draws them to that point at a steady 3 meters a second, hurts them and makes them 40% slower | 300%, then 50% a second | 28.1 s | 211 |
+| Vanishing Point | Spear, Movement | A blink of up to 10 meters. Every enemy within 5 meters of either end is struck and dragged to the place the player left | 100% | 4 s | 21 |
+| Anchor | Spear, Special | Strikes the first enemy within 14 meters and holds it for 2 seconds. Every other enemy within 4 meters of it is dragged to it | 150% | 0.9 s | 9 |
+
+An Ultimate also costs 50 Fervour, the slot's figure. Swallow gives its cooldown back and neither its mana nor its Fervour.
+
+**THE CODE.** Five of the ten needed some. Two parameters of a row are new, and three work on another kind of skill than before.
+The generator and the game refuse each where it could do nothing.
+
+| Parameter | What is new | For |
+|---|---|---|
+| `LifeLeech=<percent>` | New, on a Strike: that percent of what its blow took comes back as life leech | Rip Away |
+| `PullsToStart=1` | New, on a blink that pulls: it drags to the point the blink began at | Vanishing Point |
+| `PullsNeighboursWithin=<metres>` | Also on a shot that flies: the enemy it lands on is where the others are dragged to | Anchor |
+| `ScalingSource=Pierced` with `MoreDamagePer` | Was accepted, and nothing in the game counted it | Lance of Nothing |
+| `KillsBelowPercent=<percent>` | Also on a self buff that works on every hit. The game already did it; the generator refused it | Appetite |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Beckon takes 1.4 times a basic attack, and one of Lance of Nothing 1.5 times.** The first is Septic Hook's, the
+   Death Fist's Heavy, the second Impale's, the Demonic Spear's. The accepted mana and damage follow from them.
+2. **Rip Away's 20% is added to the character's own life leech**, and what raises, lowers or removes that leech does the same to
+   it. It is paid over 3 seconds from the hit and counts only the damage the enemy took, as all leech does.
+3. **Rip Away is not a healing skill.** It carries no tag under `Stat.Recovery`, because the owner's healing skills are Living
+   Pyre and Blood Pyre alone (2026-10-09).
+4. **Anchor's drag is not a hit.** The enemies dragged take no damage from it. The one enemy it lands on is not dragged. If the
+   shot kills that enemy, the others are dragged to where it fell, as Weight does.
+5. **Vanishing Point drags all the way**, up to 15 meters, and the rule that a second pull inside 5 seconds goes half as far
+   applies to it. Its cooldown is 4 seconds, so a second blink at once drags the same enemies half the way. An enemy passes
+   the player's own body on the way, which can stand between it and that place, and the enemy nearest the place goes first.
+6. **Lance of Nothing counts five enemies at most.** That is what "up to 100% more" is at 20% each, and the same limit that a
+   skill enchantment of the Demonic Spear's Skewer already has. With that enchantment on another skill the two do not meet.
+7. **Appetite works on hits.** Damage over time that leaves an enemy below 10% does not kill it, and neither does a minion's
+   blow. The next hit does.
+8. **Long Dark measures from the middle of the player to the middle of the enemy, at the moment of the hit.** A hit that a
+   gadget repeats is measured from the gadget, as for every row that asks a distance.
+9. **Bosses:** Beckon, Vanishing Point, Anchor and Axis drag them, Pounce and Anchor hold them, and Appetite and Swallow do not
+   kill them. These are the rules already written for a pull, for a hold and for a kill.
+10. **The two values the Heavy skills are priced by stay where they were**, judgement 7 of the entry on the Staff's and the
+    Warhammer's skills.
+
+**THE MAW.** Its own planned rule eats an enemy below 15% of its health, and Appetite's 10% is added to it: 25%. The design
+document says so where it describes the class. Nothing of it is built, because the class has no tree.
+
+**No genre research for this entry.** It adds no formula: the leech, the kill below a share of health, the pulls and the hold
+are rules this game already has, and every figure is a row's.
+
+**CORRECTED ON THE WAY.** A comment in `CataclysmSkillShape.h` listed `Pierced` among the things a row may count and nothing
+reads.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes and that the script refuses a cell somebody else changed. **In Unreal**, the twelve tests of
+`Cataclysm.VoidFistAndSpear.` (`CataclysmVoidLastSkillsTests.cpp`) read the ten rows from the game's own table: what a Void Fist and
+a Void Spear give, what the two new parameters refuse, and what each of the ten skills does.
+
+---
+
+## 2026-12-21 — The more time is left on a Timed dungeon's clock, the more items its last boss is sure to drop: half as many again from 25%, twice as many from 50%
+
+**SAID FIRST.**
+- **Nobody has played it, and both steps are first guesses** for the owner to tune after playing.
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: the time left adding nothing, and a part of an item rounded down.
+- **How often each step is reached is weak evidence**: walks drawn at random from floors played when there was no clock.
+
+**WHERE IT COMES FROM.** The last sentence of the design's row: "Rewards scale with clear speed." The scale was proposed by
+this session and ruled by the coordinating session the same day.
+
+**THE RULE.** The boss of a dungeon's last floor is sure to drop 2 items and one more for every 10 floors (issue #3047). In a
+Timed dungeon the share of all the time given that is left as it dies adds to those:
+
+| Time left | Items it is sure to drop | 5 to 9 floors | 10 to 19 | 20 to 29 |
+|---|---|---|---|---|
+| Under 25% | As in any dungeon | 2 | 3 | 4 |
+| 25% or more | Half as many again, rounded up | 3 | 5 | 6 |
+| 50% or more | Twice as many | 4 | 6 | 8 |
+
+- The added items are one rarity below the tier's best, so a dungeon's best items still come from its depth.
+- Nothing else changes: not the boss's other drops, gold, experience or any other kill.
+- The time given is every floor's seconds and every kill's, so a kill counts for the share as it does for the clock.
+- A line under the clock says how many items the boss would be sure to drop now, and the text shown before entering states
+  the scale in that dungeon's own numbers. The player has nothing to find out by testing.
+- A Cataclysm's boss dungeon has no clock, so it has no such scale.
+- A dungeon of one floor has no boss, and the Explorer upgrade can leave a dungeon only one. The text shown before entering
+  says that there is no boss and that the clock runs until the player leaves, and no line is drawn under the clock.
+- A Timed walk saved before the clock was built is given the seconds of the floor it is loaded on and no more, so its share
+  is of those alone and can be high. It can happen only to a walk that was under way then.
+
+**WHY A SHARE AND NOT SECONDS.** A dungeon of 30 floors gives far more seconds than one of 6, and tier 8 fewer than tier 1.
+A share asks the same of both.
+
+**WHY 25% AND 50%.** World of Warcraft's timed dungeons have the same shape, a second step at 20% of the time left and a
+third at 40% (Warcraft Wiki, "Mythic+"; Maxroll, "Mythic dungeon mechanics"). Its clock gives no time for a kill. Here a kill
+from level 6 gives 1 second and took 0.8, so more time is left over and the steps stand higher. In 4,000 walks of 6 floors
+drawn from the measured floors, at tier 1's figures:
+
+| Character | Ran out | Under 25% left | 25 to 50% | 50% or more |
+|---|---|---|---|---|
+| Level 1 to 5 | 17% | 29% | 48% | 7% |
+| Level 6 to 24 | 6% | 3% | 27% | 65% |
+
+So a character from level 6 mostly gets twice as many at tier 1. Nothing was measured above tier 2, where each floor gives
+less.
+
+**THE SIMULATION IS UNCHANGED.** It has no Timed clock. `loot.guaranteed_boss_drops` still copies what the boss is sure to
+drop in any dungeon, and that did not change.
+
+**TESTS.** Two more in `Cataclysm.TimedDungeon.`: `AQuarterAndAHalfOfTheTimeLeftAddItems` and
+`TheTimeLeftAsTheLastBossDiesDecidesItsItems`. `tools/tests/test_the_timed_clock_is_the_design.py` holds both steps against
+the design document's.
+
+---
+
+## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight
+
+**SAID FIRST.**
+- **Run in Unreal, joined with seven other parts, at `e5c4fa7d8`:** 8,440 tests performed, 8,440 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lit seal that does not stop the pull, and a wedge of ground
+  that burns all the way round.
+- **Nobody has played any of it.** Pictures from the play camera, taken the same evening, show a burning wedge as bright
+  purple fire, a lit seal under it as pale rings, and the next wedge's warning in red over it. They also showed the wedge
+  fading to black over the last 1.8 metres before the wall, where it burns as the rest does. It is drawn at full strength to
+  the wall now, and no picture has been taken since.
+- **Nobody has watched its clips against its hits.** The moment each clip strikes was read off where the golem's hands are,
+  which `tools/measure_prime_helix_clips.py` printed in the editor the same evening.
+- **Half of the fight is not here:** Devour, the seals going dark, the page's "one lit seal is always left clear" by Erase,
+  which matters once Devour is there, the arrows at the screen's edge that point to the lit seals, the roar at 60% health,
+  and the voidlings that begin with it. A campaign that faces the Void still fights the plain Gatekeeper in this room.
+
+**THE OWNER, 2026-12-21**, read a page of the whole fight and accepted it with the coordinating session's picks for its
+three questions ("Yes, all five", which counts two of another session's). The figures below are that page's.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| The pull | none | always on | always | the whole room, 1 metre a second |
+| Smash | 60 (151) | 1.1 s, all round 1.6 s | every 3 s, near it | 6 metres |
+| Black Shot | 30 (75) | 1.0 s, then its flight | every 3 s, further away | to the wall |
+| Erase | 40 for each second on it | 1.5 s | three times in 30 s | from the middle to the wall |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter`, its figures in `FCataclysmVoidNexusFight`).
+- **The pull** draws the player towards the middle from their first action until the boss dies. Standing on a seal stops it.
+- **Smash** hits a third of a circle in front of it, and every third Smash hits all the way round it.
+- **Black Shot** is one ball a metre above the floor, 2 metres across, at 10 metres a second, down a marked lane to the wall.
+- **Erase** marks a tenth of the room on the player, a wedge from the middle to the wall, that then burns whoever stands on
+  it for 30 seconds. The floor is never removed.
+- **At a quarter of its health** it roars for 2.5 seconds, taking 90% less damage as every boss does in a phase change, and
+  from then each Erase marks a second wedge straight across the room from the first.
+- **A wedge of ground**, as a kind of ground any attack can leave (`ACataclysmGroundZone::SpawnWedge`), found and drawn as
+  the same slice.
+
+**THE COORDINATING SESSION RULED, 2026-12-21:** nothing pushes or pulls the Void Nexus; and a campaign that draws the Void
+keeps the plain Gatekeeper in the new room until the Nexus's whole fight is in.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **A seal is drawn nearly white, `#EFE4FF`, and no longer in the Void's purple.** Ground that burns is drawn in the colour
+   of its damage type, which for this boss is that purple. The safe place and the dangerous one were the same colour.
+2. **An Erase falls due 1.5, 9.5 and 17.5 seconds into every 30 of the fight** and is the next attack begun, so up to 3.75
+   seconds later. The rest of the 30 is kept for Devour. Three wedges burn at a time, and four for a moment when a new one
+   lands before the one from a round earlier is out.
+3. **A player in two wedges burns once a second and not twice.**
+4. **An attack begins 1.9 seconds after the one before it landed.** With the warning that is the page's "every 3 seconds".
+5. **Being pulled counts as moving**, for a rule that asks whether a character moved. Ground that draws a player in already
+   counts so on a dungeon's floor. On a seal the player stands still.
+6. **When it dies, its wedges and its warnings go at once.** A Black Shot already in the air flies on.
+7. **A silence stops Erase and nothing else.** Smash and Black Shot are its basic attack, one near and one far.
+
+**RESEARCH.** One of the page's three sources bears on this half: Echo of Lilith in Diablo IV (maxroll.gg) destroys parts of
+its arena at health thresholds, 6 seconds after she breaks them. It settles that floor may be lost as a boss weakens and
+that the loss is shown first. No source gave a figure for a steady pull or for a burning wedge. The figures are this game's
+own: every warning and reach follows the project's walk-out rule, by which a player at 5.92 metres a second who does
+nothing for 0.3 seconds can still walk out.
+
+**TESTS.** Twelve in `Cataclysm.VoidNexusFight.`: when an Erase falls due; every attack marked for 1 to 2 seconds and left
+in time from every 5 centimetres of the room, pulled all the while; the pull, and the seal that stops it; each of the three
+attacks on its own; two wedges over one body; the roar; its death; a minute of the fight chosen by its own brain; and the
+wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus_fights.py` holds this table, the design
+document and the code to the same figures on every pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
+the first column of the table is worked out and not measured. In the practice fight's logs its burning wedge burns every
+1.2 to 2 seconds and not once a second; the cause is known and not corrected here. (It is corrected by the entry of
+2026-12-22 on ground that burns once a second between its zones.)
+
+---
+
 ## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Grave Shroud's five seconds never asked about.
+- **Nobody has played it.**
 - The sentence and the parameter of the row `Death_Dagger_Support` are on a branch of their own,
   `docs/grave-shroud-sentence`, because the design workbook cannot be merged. Both branches land together.
 
@@ -222,8 +1927,10 @@ that act on the aura stay as they are.
 ## 2026-12-21 — A press on an enemy out of reach attacks from where the player stands while a movement key steers or Left Shift is held, a held attack goes on after its enemy's death, and three smaller faults found by reading
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The bent flight of Cinder Rush's
-  wave was worked out in a copy of the turning rule, not flown.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
+- **Nobody has played it.**
+- The bent flight of Cinder Rush's wave was worked out in a copy of the turning rule, not flown.
 - All five were found by other sessions reading today's earlier fixes, and not in play.
 
 **THE TWO RULINGS ON THE BASIC ATTACK** (the coordinating session, 2026-12-21, under the owner's delegation), both so that a
@@ -260,9 +1967,11 @@ reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
 
 **SAID FIRST.**
 - **Nobody has played it, and every figure is a first guess** for the owner to tune after playing.
-- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: seconds left that do not carry over, a clock that runs out and
+  kills nobody, and a loaded walk with no seconds left.
 - **Nothing was measured above tier 2.** The figures for tiers 3 to 8 continue a straight line and nothing supports them.
-- **The third sentence of the design's row, "Rewards scale with clear speed", is not built here.** It is the next change.
+- **The third sentence of the design's row, "Rewards scale with clear speed", is not built here.** The entry above builds it.
 
 **WHERE IT COMES FROM.** The design's row: "Failing the time limit is treated as dying. Killing enemies adds time. Rewards
 scale with clear speed." The owner, 2026-12-21, as the coordinating session passed it on: running out counts as a death, as
@@ -439,7 +2148,9 @@ new names: `FourAurasFitTheMaximumAndAFifthDoesNot` and `AFallingMaximumLetsNoAu
 ## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a minion that never keeps the player's pace.
+- **Nobody has played it.**
 - **Two figures are judgements**: a minion comes no nearer than 1 metre to a player who is walking, and a player whose walk
   points within 60 degrees of straight at the minion is one the minion waits for.
 - **A minion can still stop, once, after the player turns sharply**: a turn brings the player nearer to it, and within 1
@@ -451,7 +2162,8 @@ Brute has no slow frame on a floor with a navigation mesh. The minion's half was
 `Cataclysm.SteadyWalk.AMinionFollowingAWalkingPlayerIsMeasuredFrameByFrame` in the joint run of 2026-12-21: a Skeletal
 Mage following a player at 400 cm/s for 20 seconds stopped **13 times, and 105 of 570 frames were under half its speed**.
 A minion walks at 1.25 times its player's speed (the owner's ruling of 2026-11-20), so it caught the player up, stopped 3
-metres from it, and set off again when the player had gone on.
+metres from it, and set off again when the player had gone on. **With the rule below, the same walk had no slow frame in 576**
+(the second joined run of 2026-12-21).
 
 **THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: within 3 metres of the place it is
 walking to, while that place moves, a minion walks at its player's own speed, and at 1.25 times again once it falls behind.
@@ -475,9 +2187,11 @@ the minion as its control, and holds the second run to a third of the control's 
 ## 2026-12-21 — An Unreal window is run by one tool from registration files, for one branch or for several joined ones, and stops at the first difference from what was registered
 
 **SAID FIRST.**
-- **The tool has not run a window with Unreal yet.** Its first use is to be the second joined window. Its tests put a
-  stand-in in the place of the build, of the test run and of the list of running programs. What was tried on real material
-  is under EVIDENCE.
+- **Its first window with Unreal was the second joined one, on 2026-12-21**, with 17 registrations of twelve parts. Its
+  tests put a stand-in in the place of the build, of the test run and of the list of running programs.
+- **What that window showed of the tool, and is corrected:** after a failed whole run it refused to start again, because it
+  took that run's `Saved_Tests` folders for left-overs. It kept only the first words of some lines that tests print. It took
+  another session's compile check for a build, and did not start.
 - **It cannot name every group a change can break.** In the first joined window two tests of `Cataclysm.Enchantments.`
   failed only in the whole run. No registration had named that group, and `--check` does not propose it.
 - **It does not make one branch's window shorter.** It makes several branches cost about the window of one.
@@ -587,8 +2301,9 @@ drawn only as it lands. Nobody has ruled on them.
 ## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** The editor step that rebuilds `DT_WeaponSkills` and `DT_ClassStats` from
-  the tables had not run either. Until it has, the game holds neither the skills nor the class line.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Fold Space striking only where the player arrives, a skill that
+  pulls and knocks nobody down, and Shard Rain throwing at the farthest enemy instead of the nearest.
 - **Nobody has played it.** Every number of a skill and of the class is a first guess.
 - **The Singularity has no passive tree yet.** A character stands on its line and has nothing of the class to spend points on.
 - **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
@@ -677,7 +2392,7 @@ script refuses a cell somebody else changed, and that the simulation holds the s
 document names every Ultimate whose knockdown is longer than every stun. **In Unreal**, the six tests of
 `Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
 Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
-Singularity's figures at levels 1 and 100. They had not run when this entry was written.
+Singularity's figures at levels 1 and 100. They passed in the joined run named at the top of this entry.
 
 ---
 
@@ -727,8 +2442,9 @@ table to the game's.
 ## 2026-12-21 — The Brute's rock throw is warned of for as long as its animation lasts, 1.67 seconds instead of 1, and the rock is drawn in the project's own stone (issues #416, #2975)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The Python checks of the same
-  figures were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
+- **Nobody has played it.**
 - **The rock becomes easier to avoid.** A player has two thirds of a second more to walk out of the circle. The rock's
   damage, its 12 second cooldown and its flight are unchanged.
 - **The rock's colour, 6B6159, a dark warm grey, is a judgement.** Nobody has seen it.
@@ -764,6 +2480,16 @@ looked at in play. Whether they follow the same rule is asked of the coordinatin
 The Gatekeeper's Soulfall and Soul Harvest play whole clips of 1.833 and 2.633 seconds inside warnings of 1.257 and 2.0.
 When the blow falls inside those clips is not recorded, so whether they are too fast is not known.
 
+*Corrected and answered the same day. The Gunner's and the Centurion's figures in this table are half of each clip, which the
+code took until somebody measured them. Measured, they are 0.80, 0.443 and 0.167 seconds, so only The Eleven was warned of for
+less time than its animation takes. The Hellhound's charge is the rule's one exception, by the owner's own answer. See
+"Creatures' blows fall when their animations show them".*
+
+**TWO ANSWERS OF THE OWNER WERE READ FOR THIS THROW.** On 2026-08-09, from playing it, that the arms move too fast (above). On
+2026-11-21, when the throw was 1.0 second, asked whether the area attacks should become quicker: "Keep them as they are" (issue
+#2808). The coordinating session, 2026-12-21: the longer warning answers the first, and the second answered another question.
+It tells the owner so with the merge. If they want 1.0 back, it is one commit.
+
 **WHAT WAS WRONG WITH THE ROCK.** Its material came with the art pack, and four of its texture nodes name no texture, so it
 does not compile for a packaged game (the packaging log of 2026-11-28, and again of 2026-12-21). A packaged game drew the
 rock, and the hole it came out of, in the engine's default material.
@@ -779,7 +2505,9 @@ names the pack's material if anything cooks it; what matters is that nothing dra
 
 **SAID FIRST.**
 - **Nobody has played it.**
-- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: the double's damage over time no longer known as its own, a saved
+  death that does not say who dealt it, and a character past the threshold with no mark that is never asked again.
 - **The snapshot written to the shared library of corrupted characters, which the design also calls being consumed, is not
   part of this.** Nor is the rule for a party, that nobody is consumed when one player leaves alive: there are no parties
   yet ([#56](https://github.com/sdubois777/Cataclysm/issues/56)).
@@ -1005,7 +2733,8 @@ game's, and `tools/tests/test_a_skills_level_lowers_its_costs.py` checks which f
 ## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same rules were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
 - **Adding a hybrid takes 1 day of the run, where adding a plain affix and raising it to tier 3 by hand takes 3.** It is 6
   forge days, and the run spends a fifth of them, rounded, and at least one. Three crafts of 1, 2 and 3 forge days cost the
   run a day each.
@@ -1086,8 +2815,9 @@ for forty frames not drawn and thirteen drawn. What it looks like is not checked
 ## 2026-12-21 — The Rift Duelist, the Void's first creature: it runs round to its target's side, rolls into a marked circle and cuts it twice; and `Cataclysm.OpenDungeon`, a console line that walks a dungeon of one Cataclysm at any difficulty tier
 
 **SAID FIRST.**
-- **Not built in Unreal when this was written.** Python tests that read the source had passed. No automation test had run,
-  and the table the game reads the creature's figures from had not been made again from `game/Data/EnemyArchetypes.csv`.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: the roll harming whom it passes, a stun that ends the attack only
+  a quarter of a second later, and a circle that stays on the floor when its creature dies.
 - **Nobody has seen the creature.** Its clips were read from the art pack's files, with no editor and nothing drawn in the
   game.
 - **Every figure of it is a judgement**, taken from this game's own light creatures where one fits. The research below
@@ -1189,9 +2919,11 @@ marked attacks.
 ## 2026-12-21 — The Void Nexus has its room and its body, and a console command fights any Cataclysm's boss at any tier without touching the save
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Nobody has seen any of it.** Not whether the room reads as black, not whether the golem reads as black and purple, not
-  how much of the player a 7 metre boss hides.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a boss that a push can move, the plain round room in place of its
+  own, and what was played in a practice fight going on into the next level.
+- **Nobody had seen any of it when this entry was written.** Pictures taken the same evening showed the golem mostly
+  silver and standing on the steps of the way out. Both are corrected with its fight, in the entries above.
 - **The boss has no attack yet.** It stands in the middle and turns to the player. A campaign that faces the Void still
   fights the plain Gatekeeper, now in the new room.
 
@@ -1246,15 +2978,15 @@ A page of the fight was then put to the owner, and the owner took the coordinati
    seals and a line from the middle to each. On a bare black floor a player could not see that they are being pulled.
    They are at 29.6% brightness, under the design's 30% for ground.
 4. **The boss is about 7.2 metres tall and 9.7 across its arms** on the Cataclysm Boss rung, near the Gatekeeper's 7.7 and
-   the Psyker's 7.1. Worked out from the mesh file's own bounds, not measured in the editor.
+   the Psyker's 7.1. Worked out from the mesh file's own bounds; the editor read the same ones the same evening.
 5. **Nothing pushes or pulls it**, by a skill or by ground that draws enemies in: the shove still lands and staggers. It is
    the one exception to "a boss can be pushed", and the design document says so. The other choice was to let it be pushed
    and walk back, which contradicts "never walks". **And it has hit no wall**: a skill that pays for a knockback into a
    wall, the War Fist's Haymaker with another 100% weapon damage for one, pays nothing against it. That is the coordinating
    session's ruling of 2026-12-21; before it the shove counted as stopped by a wall and always paid.
 6. **A campaign keeps the plain Gatekeeper until the Nexus has its attacks**, because the Void can come up in a campaign
-   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. Put to the coordinating session
-   too, not answered when this was written.
+   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. The coordinating session accepted
+   this and the fifth on 2026-12-21, after this was written.
 7. **A practice boss has none of what a campaign's ordinary dungeons add to its boss.** It has the tier's own multiples of
    health and damage and rolls random modifiers. The boss at the end of a campaign is stronger.
 
@@ -1278,7 +3010,9 @@ seen.
 ## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Quietus's added damage being a critical strike, Impaler's circle
+  growing past 5 metres, and Impale laying a new pin before the spear is torn out.
 - **Nobody has played it.** No item rolled with these rows has been seen in a game.
 - **One point departs from a sentence of the design, and the enchantment says so.** Flashpoint's added darts pass through
   enemy bodies, and the design says a charge does not. The reason is under Flashpoint below.
@@ -1569,7 +3303,8 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
 ## 2026-12-21 — A weapon drops with, and the forge adds, only a damage type that has skills written for that weapon type; a weapon that already carries another keeps it
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a weapon carrying a type that has no skill.
 - **A Shield and a two-handed Crossbow now drop with War and nothing else**, because War is the only damage type with
   skills for either. The enchantment "This weapon has 2-4 damage types" therefore adds nothing on those two, and reaches
   no more than 2 on an Axe, a Crossbow, a Staff or a Wand, until more skills are written.
@@ -1778,7 +3513,8 @@ the round trip. The older scripts that wrote the four enchantments leave a later
 ## 2026-12-21 — Character creation offers a damage type only when a skill is written for it with the chosen weapon; one the weapon can never carry is still listed greyed, and a saved character keeps the pair it has
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
 - **It is about the creation screen and the console command only.** A dropped weapon, the forge and an item's tooltip
   still count a damage type whether or not its skills are written, so a weapon found later can still carry a type that
   gives its holder no skill. That is a question put to the coordinating session, not answered when this was written.
@@ -1889,9 +3625,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 - **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
   other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
   that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
-  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it; a copy
-  of the hex on another enemy (by Malefice, Anathema or a passive) does not splash. As every other blow of damage over
-  time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage does.
+  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it, and for
+  an enemy the hex is copied to (by Malefice, Anathema or a passive), for as long as the copy is. As every other blow of
+  damage over time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage
+  does.
 - **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
   bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
   this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
@@ -1910,8 +3647,8 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
   rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
   reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
   row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
-  too, and are added to it. A Reaper raised before the row was worn is re-priced as one of two when Exhume gains a level
-  while the row is worn.
+  too, and are added to it. When Exhume gains a level, each Reaper's reserve is worked out again with the share it rose
+  with: the whole for one raised before the row was worn, half for one of two, whatever is worn then.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
@@ -1921,10 +3658,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
 Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
 under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
-which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
-not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
-The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
-keep the right share of the reserve. This change does neither.
+which they now pay. The coordinating session accepted both that day; the owner was not asked. As first built, a copy of the
+hex did not splash, and a Reaper raised before the row was worn was priced as one of two at Exhume's next level. The same
+session ruled that both were to change, and a later change of this day did it: the entry headed "A gadget that casts one of
+your skills casts it in a volley too". The two points above say what the code does since then.
 
 **The research,** read 2026-12-21.
 
@@ -1957,7 +3694,9 @@ is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds 
 ## 2026-12-21 — The Berserker tree as the owner approved it: critical strikes build a barrier, Iron Will leeches from overkill, an attack at maximum Fervour is always critical, Unstoppable counts the next attacks as at maximum Fervour, Eternal Hunger leaves leech as the only recovery of life, and three unused mechanisms go
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal when this was written.** The Unreal tests are written and none has been compiled.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Unstoppable's counted attacks not counting as at maximum Fervour,
+  Vital Strikes making only the first blow critical, and a chasm that does not stop a move the player did not choose.
 - **The design workbook holds the edit's rows**, written by `tools/reapply_berserker_tree_edit_workbook.py`: the Passive
   Effects sheet goes from 1155 rows to 1156.
 - **Nobody has played it.**
@@ -2138,9 +3877,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Phalanx Stance (WAR-SPR-P-1).** One volley, at the cast, after the stance's damage and health are on the gadgets.
   Each gadget within 10 metres attacks every enemy within its own reach once, through the volley a Machinist's gadgets
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
-  creature is not a gadget and does not either. A gadget that casts one of the character's skills deals nothing in the
-  volley, because its own blow is nought. The 10 metres are not widened by area of effect, as the stance's own
-  ally radius is not.
+  creature is not a gadget and does not either. A gadget that casts one of the character's skills casts it at every enemy
+  within that skill's reach, and each enemy takes the damage of one of those casts. The 10 metres are not widened by area
+  of effect, as the stance's own ally radius is not.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
   28 metres are the whole charge, its own 14 included. A charge that has rebounded off a wall or is drifting back is not
@@ -2167,9 +3906,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
 Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
 creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
-sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
-the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
-session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
+sentence says; the coordinating session accepted it that day, and the owner was not asked. As first built, a gadget
+casting one of the character's skills dealt nothing in the volley. The same session ruled that such a gadget is to cast its
+skill, and a later change of this day did it: the entry headed "A gadget that casts one of your skills casts it in a volley
+too". The point above says what the code does since then.
 
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:
@@ -11392,6 +13132,7 @@ Conflagration set off half of the reflected damage.
 | An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
 | A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
 | A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+| The Masochist's Unstable Aura, Communion of Pain, Doctrine of Pain and Wounds That Feed (added 2026-12-21) | **No** | Damage that is not a hit, by the owner's approval of the Masochist tree edit. Until then Unstable Aura's nova was one |
 
 **Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
 and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
@@ -20932,7 +22673,7 @@ It replaces, for menu screens in a dungeon, the rule the entry of 2026-11-24 kep
 
 `ApplyThePause` sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says: **paused while the pause screen is up, while a resumed walk is held for its first press (#2970), or while a menu screen is open in a dungeon**, and running when none holds. It is the only `SetPause` in the controller; `tools/tests/test_menu_screens_pause_the_dungeon.py` holds that.
 
-- **It runs every frame**, from `PlayerTick`, which the engine calls on paused frames too. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
+- **It runs every frame**, from `PlayerTick` and, since 2026-12-21, from `PostProcessInput` on a paused frame. The engine does not call `PlayerTick` on a paused frame; this entry said it did, and a dungeon could stay paused after a screen's own Close button. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
 - **It also runs as `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` finish**, so each takes effect at once. Before this, `ResumeTheGame` and `ReleaseTheHold` each unpaused directly and would have let the game run under an open inventory.
 - **Esc decides by whether the pause screen is up, not by whether the game is paused.** `EscapeDoes`'s truth table is unchanged; its second fact was `IsPaused()` and is `IsPauseScreenWanted()`. Read the old way, Esc in a dungeon with the inventory open would "resume" a game the inventory still held, and leave the inventory open.
 

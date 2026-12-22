@@ -31,6 +31,7 @@
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
+#include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
@@ -39,6 +40,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -779,6 +781,83 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleWarningsTest,
 	Beat(Mode, BeatsFor(20.0f));
 	TestEqual(TEXT("and while it stands nothing is said again"), Scene.WarningNow(), FString());
 	AddInfo(TEXT("WARNED: ") + Said);
+	return true;
+}
+
+/**
+ * IN A PRACTICE FIGHT THE DOUBLE'S TEXTS PROMISE NO LOST RUN, because one is not lost there, and no cleared mark, because
+ * nothing of the fight is kept. One scene, two hunted floors: floor 2 as a campaign's, THE CONTROL, whose three notices and
+ * two panel lines name both; then the campaign is kept, as `Cataclysm.PracticeBoss` keeps it, and floor 3's name neither
+ * and still say when it comes and that it is there. Found by reading the joined branch of 2026-12-21. Prints "PRACTICE
+ * DOUBLE".
+ */
+CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPracticeDoubleTextsTest,
+	"Cataclysm.PracticeDouble.ItsWarningsAndTheFloorPanelPromiseNoLostRunInAPracticeFight")
+{
+	using namespace CataclysmDoubleEndsTheRunTest;
+	using Words = FCataclysmDoubleWarning;
+
+	FDoubleRunScene Scene;
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	const auto PanelLine = [Mode]
+	{
+		return Mode->LiveCountsForTheFloor().FindRef(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey));
+	};
+	/** The three notices and the panel's two lines on a hunted floor, in the order they are read. */
+	const auto TextsOf = [&](int32 Floor, float ArrivesAt)
+	{
+		TArray<FString> Read;
+		if (!TestTrue(FString::Printf(TEXT("set-up: floor %d was reached"), Floor), Mode->GoToFloor(Floor)))
+		{
+			return Read;
+		}
+		Mode->ClearFloorEnemies();
+		Beat(Mode, 1);
+		Read.Add(Scene.WarningNow());
+		Read.Add(PanelLine());
+		Beat(Mode, BeatsFor(ArrivesAt - Words::SecondsBefore) - 1);
+		Read.Add(Scene.WarningNow());
+		Beat(Mode, BeatsFor(Words::SecondsBefore));
+		TestNotNull(FString::Printf(TEXT("set-up: on floor %d the double came"), Floor), Mode->ConsumptionDoubleOnTheFloor());
+		Read.Add(Scene.WarningNow());
+		Read.Add(PanelLine());
+		AddInfo(FString::Printf(TEXT("PRACTICE DOUBLE, floor %d: '%s'"), Floor, *FString::Join(Read, TEXT("', '"))));
+		return Read;
+	};
+	const auto Compare = [this](const TCHAR* Where, const TArray<FString>& Read, const TArray<FString>& Expected)
+	{
+		if (TestEqual(FString::Printf(TEXT("%s: texts read"), Where), Read.Num(), Expected.Num()))
+		{
+			for (int32 Index = 0; Index < Read.Num(); ++Index)
+			{
+				TestEqual(FString::Printf(TEXT("%s, text %d"), Where, Index + 1), Read[Index], Expected[Index]);
+			}
+		}
+	};
+
+	Mark(Scene);
+	Compare(TEXT("CONTROL, a campaign's floor"), TextsOf(2, Effects::CorruptedStalkerFirstFloorSeconds), {
+		Words::HuntsThisFloor(),
+		TEXT("it comes 60 seconds into the floor; if it kills you, the run is lost"),
+		Words::ArrivesIn(10.0f),
+		Words::IsOnThisFloor(),
+		TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your worn residue")});
+
+	UCataclysmKeptCampaign* Kept = UCataclysmKeptCampaign::In(Scene.World);
+	if (!TestTrue(TEXT("set-up: the campaign is kept, as a practice fight keeps it"), Kept && Kept->Keep()))
+	{
+		return false;
+	}
+	Compare(TEXT("A PRACTICE FIGHT"), TextsOf(3, Effects::CorruptedStalkerFollowSeconds), {
+		TEXT("Your corrupted double hunts this floor."),
+		TEXT("it comes 30 seconds into the floor"),
+		TEXT("Your corrupted double arrives in 10 seconds."),
+		TEXT("Your corrupted double is on this floor."),
+		TEXT("it is on this floor")});
 	return true;
 }
 

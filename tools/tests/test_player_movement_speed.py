@@ -38,6 +38,8 @@ PLAYER_HEADER = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
                  / "CataclysmPlayerCharacter.h")
 PLAYER_CPP = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
               / "CataclysmPlayerCharacter.cpp")
+STALKER_CPP = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
+               / "CataclysmCorruptedStalkerCharacter.cpp")
 COMBAT_CPP = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
               / "CataclysmCombatAttributeSet.cpp")
 CLASS_STATS_CSV = REPO_ROOT / "game" / "Data" / "ClassStats.csv"
@@ -264,3 +266,21 @@ def test_a_clicked_walk_is_driven_by_acceleration() -> None:
         f"plays its idle pose while the character slides to the point. "
         f"Issue #1174."
     )
+
+
+def test_a_players_copy_walked_by_its_brain_is_driven_by_acceleration() -> None:
+    """The Corrupted Stalker and the corrupted double walk a path as the player
+    walks a clicked one, and play the same `ABP_Unarmed`, so they need the same
+    line in their constructor or they travel in the standing pose. The double
+    is derived from the Stalker and has no line of its own. 2026-12-21; the
+    Unreal test, `Cataclysm.StalkerWalk.`, does not run on a pull request."""
+    code = re.sub(r"/\*.*?\*/", " ", source(STALKER_CPP), flags=re.DOTALL)
+    code = re.sub(r"//[^\n]*", " ", code)
+    start = code.index("ACataclysmCorruptedStalkerCharacter::ACataclysmCorruptedStalkerCharacter()")
+    constructor = code[start:code.index("\n}\n", start)]
+
+    setting = r"GetNavMovementProperties\(\)\s*->\s*bUseAccelerationForPaths\s*=\s*(\w+)\s*;"
+    assert re.findall(setting, constructor) == ["true"], (
+        "the Corrupted Stalker's constructor no longer sets bUseAccelerationForPaths to true, so a Stalker its brain "
+        "walks has no acceleration and ABP_Unarmed plays its standing pose while it travels")
+    assert len(re.findall(setting, code)) == 1, "the setting is written a second time outside the constructor"

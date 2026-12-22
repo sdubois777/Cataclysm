@@ -156,9 +156,17 @@ struct CATACLYSM_API FCataclysmHitNotice
 	/**
 	 * Whether the blow is one returned for a blow taken: a retaliation payment, a reflected melee hit, or a share of a
 	 * blocked blow paid back. Issue #2749 (B1). See `FCataclysmHitDelivery::bIsRetaliation`. Read by the player's hit
-	 * log (`FCataclysmHitLog`) only, so a reflected blow is not reported as an attack the creature made.
+	 * log (`FCataclysmHitLog`), so a reflected blow is not reported as an attack the creature made; by the sound of a hit
+	 * landing; and by the player's own rows about an attack (`ACataclysmPlayerCharacter::OnSomethingWasHit`).
 	 */
 	bool bRetaliation = false;
+
+	/**
+	 * Whether that returned blow strikes as its dealer's own hits do: the retaliation of a holder of the Masochist's
+	 * Reciprocity, the owner's edit of 2026-12-21. Never true without `bRetaliation`. See
+	 * `UCataclysmSkillEffects::IsReturnedAsAHit`.
+	 */
+	bool bReturnedAsAHit = false;
 
 	/**
 	 * Whether the target emptied the blow because it has become immune to this attacker's damage. Ruled
@@ -175,10 +183,24 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExplosionAtAnAilmentsEnd = false;
 
 	/**
+	 * Whether the damage is not a hit: one of the Masochist tree's novas, since the owner's edit of 2026-12-21. See
+	 * `FCataclysmHitDelivery::bIsNotAHit`. The attacker and the kill credit are as for any blow; the player's on-hit rows
+	 * and the sound of a hit landing read this and act on none of it. THE DUNGEON GAME MODE'S FLOOR RULES DO NOT READ IT,
+	 * as they do not read `bShareOfDamageDoneToAnAlly` below.
+	 */
+	bool bNotAHit = false;
+
+	/**
 	 * Whether the blow is one of Flurry of the Dead's extra strikes. It fires its attacker's on-hit effects as any hit
 	 * does, by the project owner's ruling of 2026-11-26. See `FCataclysmHitDelivery::bIsAnExtraStrike`.
 	 */
 	bool bExtraStrike = false;
+
+	/**
+	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
+	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
+	 */
+	bool bStrikeWithTheSummoner = false;
 
 	/**
 	 * Whether the blow is a wearer's share of what another blow did to an ally beside it, and not a blow its attacker
@@ -349,6 +371,13 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	 * Fervour reads it through the kill handler's mark. The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool bByAnExecute = false;
+
+	/**
+	 * Whether the killing blow was a minion's detonation: a hit of the killer's own skill, struck from where a minion of
+	 * its went off (`FCataclysmHitDelivery::bIsAMinionsDetonation`). `Killer` is the skill's character then, so nothing
+	 * else here says that a minion made the kill. Read by `UCataclysmCombatEvents::IsAKillByAFollowerOf`. 2026-12-21.
+	 */
+	bool bByAMinionsDetonation = false;
 };
 
 /**
@@ -462,6 +491,9 @@ struct CATACLYSM_API FCataclysmLastBlow
 
 	/** Whether it was a blow returned for a blow taken (a Thorns of Glass strike-back among them). The same line. */
 	bool bRetaliation = false;
+
+	/** Whether it was a minion's detonation, handed to the death notice as `bByAMinionsDetonation`. 2026-12-21. */
+	bool bAMinionsDetonation = false;
 
 	bool IsOnRecord() const { return WorldSeconds >= 0.0; }
 };
@@ -609,6 +641,16 @@ public:
 	 * holds the list of who asks.
 	 */
 	static bool IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy);
+
+	/**
+	 * Whether something that fights for `Commander` made this kill: a minion, a machine, a thrall or a thrall's own
+	 * creature, whether or not Conduit credits its blows to the character; and a minion's detonation, which is a hit of the
+	 * character's own skill struck from the minion's body.
+	 *
+	 * THE COUNTERPART OF `Notice.Killer == Commander`, which a follower's kill answers only under Conduit and a detonation
+	 * always does. For "an enemy dies to one of your minions" (the Necromancer's starting node, 2026-12-21).
+	 */
+	static bool IsAKillByAFollowerOf(const AActor* Commander, const FCataclysmDeathNotice& Notice);
 
 	/**
 	 * The delivery tags a follower's blow is matched by, for the commander's rows and stat lookups only: `Type.AOE`

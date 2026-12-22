@@ -1138,6 +1138,61 @@ CATACLYSM_TEST(FCataclysmGadgetShotSurvivesTheChainTest,
 	return true;
 }
 
+// ==========================================================================
+// The Singularity's tree (2026-12-21): what a trap's pull counts as moved. IN THIS FILE FOR ITS RIG, and in that tree's
+// group.
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmSingularityTrapPullTest,
+	"Cataclysm.SingularityTree.ATrapsPullCountsTheEnemyItPullsAndOneAlreadyNearEnoughToBeLeftWhereItStands")
+{
+	using namespace CataclysmGadgetShotAndPullTest;
+
+	// ONE PLAYER HOLDING A DEMONIC DAGGER WITH THE HEAVY TRAP FLAG AND THE PULL AT 5 M: a trap 20 m north, an enemy 2.8 m
+	// east of it, one 0.9 m west, inside the metre the pull stops at, and one 6.5 m north of it, beyond the pull.
+	FGadgetShotPullWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	if (!TestNotNull(TEXT("set-up: the critical strike roll is pinned at 100"), NeverCritical.Variable))
+	{
+		return false;
+	}
+	FGadgetShotPullRig Pulling(World, FVector::ZeroVector, TEXT("Dagger"));
+	if (!Pulling.IsUsable(*this))
+	{
+		return false;
+	}
+	Pulling.Holds({GadgetShotPullHeavyTrapFlag(), GadgetShotPullRadius(5.0f)});
+	const FVector TrapAt(0.0f, 20.0f * M, 0.0f);
+	ACataclysmMinion* Trap = GadgetShotPullPlaceTrap(*this, Pulling, TrapAt);
+	if (!Trap)
+	{
+		return false;
+	}
+	GadgetShotPullPass(World, 1.25f);
+	GadgetShotPullStep(Trap);
+	ACataclysmEnemyCharacter* Pulled = GadgetShotPullEnemy(World, TrapAt + FVector(2.8f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Near = GadgetShotPullEnemy(World, TrapAt + FVector(-0.9f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Beyond = GadgetShotPullEnemy(World, TrapAt + FVector(0.0f, 6.5f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: the trap is armed and three enemies stand"),
+				  Trap->bSkillTrapArmed && Pulled && Near && Beyond))
+	{
+		return false;
+	}
+	FGadgetShotPullEventCount Moves(Pulling.System, TEXT("enemy_moved"));
+	GadgetShotPullStep(Trap);
+	TestEqual(TEXT("control: the trap triggered once"), Trap->SkillTrapTriggersMade, 1);
+	TestEqual(TEXT("control: the first was pulled to 1 m"), GadgetShotPullFloorDistance(Pulled, TrapAt),
+			  ACataclysmMinion::SkillTrapPullsToCm, 1.0f);
+	TestEqual(TEXT("control: the second stands where it stood"), GadgetShotPullFloorDistance(Near, TrapAt), 0.9f * M, 1.0f);
+	TestEqual(TEXT("both count as moved, and the one beyond does not"), Moves.Count, 2);
+	return true;
+}
+
 #undef CATACLYSM_TEST
 
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For asking the defender for a stat instead of reading its attribute. #1022.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -12,7 +13,7 @@
 // For the share of its summoner's armour and resistances a minion takes: who
 // the minion is, whose it is, and whether that character still lives.
 #include "AbilitySystem/CataclysmMinion.h"
-// For a commanded defender's damage taken from its commander, Grave Pact. The Death trees' slice C6d1.
+// For a commanded defender's damage taken from its commander, Called to Heel. The Death trees' slice C6d1.
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -373,9 +374,10 @@ namespace
 	}
 
 	/**
-	 * What a commanded defender takes of a blow, from its commander's `minion_damage_taken`: Grave Pact, "Your minions
-	 * take 30% less damage", the Death trees' slice C6d1 (2026-11-25). One plus its increases, times its more rows, with
-	 * the follower's own tags, as every minion stat is read; 1 for anything nobody commands.
+	 * What a commanded defender takes of a blow, from its commander's `minion_damage_taken`: Called to Heel, "Your
+	 * permanent minions take 3% reduced damage per point while they are within 8 metres of you" (built for Grave Pact in
+	 * the Death trees' slice C6d1, 2026-11-25, which has no such row since 2026-12-21). One plus its increases, times its
+	 * more rows, with the follower's own tags, as every minion stat is read; 1 for anything nobody commands.
 	 */
 	float MinionDamageTakenFactor(const UAbilitySystemComponent* Defender)
 	{
@@ -553,81 +555,84 @@ const TCHAR* UCataclysmDamageCalculation::SkillCritChanceDataTagName =
 const TCHAR* UCataclysmDamageCalculation::ElementIsForColourOnlyTagName =
 	TEXT("Data.ElementIsForColourOnly");
 
-namespace
-{
-	/**
-	 * Requested by name rather than declared natively, for the same reason
-	 * UCataclysmSkillEffects::BurnTag is: a native declaration would create the
-	 * tag whether or not the vocabulary still lists it, which hides exactly the
-	 * disagreement worth catching. `CataclysmDamageTypeTests.cpp` checks each of
-	 * these is valid, because an invalid one would silently stop a property
-	 * travelling and every test that did not look would still pass.
-	 */
-	FGameplayTag TagNamed(const TCHAR* Name)
-	{
-		return UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(Name), /*ErrorIfNotFound=*/false);
-	}
-}
+// THE TWELVE TAGS BELOW ARE REQUESTED BY NAME RATHER THAN DECLARED NATIVELY, for
+// the same reason UCataclysmSkillEffects::BurnTag is: a native declaration would
+// create the tag whether or not the vocabulary still lists it, which hides
+// exactly the disagreement worth catching. `CataclysmDamageTypeTests.cpp` checks
+// each of these is valid, because an invalid one would silently stop a property
+// travelling and every test that did not look would still pass. Each is searched
+// for once and then kept (`FCataclysmNamedTag`).
 
 FGameplayTag UCataclysmDamageCalculation::AreaDamageTag()
 {
-	return TagNamed(AreaDamageTagName);
+	static const FCataclysmNamedTag Named(AreaDamageTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::DamageOverTimeTag()
 {
-	return TagNamed(DamageOverTimeTagName);
+	static const FCataclysmNamedTag Named(DamageOverTimeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::MeleeTag()
 {
-	return TagNamed(MeleeTagName);
+	static const FCataclysmNamedTag Named(MeleeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::RangedTag()
 {
-	return TagNamed(RangedTagName);
+	static const FCataclysmNamedTag Named(RangedTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::ProjectileTag()
 {
-	return TagNamed(ProjectileTagName);
+	static const FCataclysmNamedTag Named(ProjectileTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoCriticalStrikeTag()
 {
-	return TagNamed(NoCriticalStrikeTagName);
+	static const FCataclysmNamedTag Named(NoCriticalStrikeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoPenetrationTag()
 {
-	return TagNamed(NoPenetrationTagName);
+	static const FCataclysmNamedTag Named(NoPenetrationTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoWeaponSubTypeTag()
 {
-	return TagNamed(NoWeaponSubTypeTagName);
+	static const FCataclysmNamedTag Named(NoWeaponSubTypeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoLeechTag()
 {
-	return TagNamed(NoLeechTagName);
+	static const FCataclysmNamedTag Named(NoLeechTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoRetaliationTag()
 {
-	return TagNamed(NoRetaliationTagName);
+	static const FCataclysmNamedTag Named(NoRetaliationTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::ElementIsForColourOnlyTag()
 {
-	return TagNamed(ElementIsForColourOnlyTagName);
+	static const FCataclysmNamedTag Named(ElementIsForColourOnlyTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::SkillCritChanceDataTag()
 {
-	return TagNamed(SkillCritChanceDataTagName);
+	static const FCataclysmNamedTag Named(SkillCritChanceDataTagName);
+	return Named.Get();
 }
 
 FGameplayAttribute UCataclysmDamageCalculation::ResistanceAttributeFor(
@@ -1360,8 +1365,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// still asked with none.
 		//
 		// FLOORED AT NOTHING RATHER THAN CLAMPED AT BOTH ENDS. There is no
-		// ceiling: taking more damage is a real thing for a node to grant and
-		// Communion of Pain grants it. A NEGATIVE would turn a hit into healing,
+		// ceiling: taking more damage is a real thing for a row to grant, and
+		// drawbacks grant it. A NEGATIVE would turn a hit into healing,
 		// which no sentence in the design asks for, so the floor is here rather
 		// than left to the sum of a future set of reductions.
 		//
@@ -1477,8 +1482,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		}
 	}
 
-	// 6a. A COMMANDED DEFENDER'S SHARE FROM ITS COMMANDER, Grave Pact (the Death trees' slice C6d1): "Your minions take
-	// 30% less damage". A STEP OF ITS OWN AND NOT INSIDE STEP 6, which runs only for a defender with a combat set: an
+	// 6a. A COMMANDED DEFENDER'S SHARE FROM ITS COMMANDER (the Death trees' slice C6d1): Called to Heel, "Your permanent
+	// minions take 3% reduced damage per point". A STEP OF ITS OWN AND NOT INSIDE STEP 6, which runs only for a defender with a combat set: an
 	// Imp has none, and window death3-w2 found the share never applied to one. The same two rules as step 6: only a blow
 	// that meets defences, and a blow that cannot be mitigated is not lowered by it (ruled 2026-10-12).
 	if (bMeetsDefences)
@@ -1678,7 +1683,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// Convert what the shield stopped back into raw damage, so neither the
 		// magic bonus nor the defender's stat destroys more raw damage than the
 		// hit contained.
-		Damage = FMath::Max(0.0f, Damage - Result.AbsorbedByShield / ShieldTakes);
+		Result.StoppedByShield = Result.AbsorbedByShield / ShieldTakes;
+		Damage = FMath::Max(0.0f, Damage - Result.StoppedByShield);
 	}
 
 	// 9. Health takes the remainder.

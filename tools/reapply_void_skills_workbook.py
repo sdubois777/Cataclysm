@@ -170,11 +170,12 @@ CLASS_STATS: tuple[tuple[str, str, float, float], ...] = (
 )
 
 
-def plan_skills(sheet) -> list[Write]:
-    """The Weapon Skills cells still to write, each into a row the sheet already has."""
+def plan_skills(sheet, rows: tuple[VoidSkill, ...] = ROWS) -> list[Write]:
+    """The Weapon Skills cells still to write for `rows`, each into a row the sheet already has. The last Void skills'
+    script (`tools/reapply_void_last_skills_workbook.py`) passes its own."""
     at = death.header_of(sheet, SKILL_COLUMNS)
     writes = []
-    for skill in ROWS:
+    for skill in rows:
         found = [row[0].row for row in sheet.iter_rows(min_row=2)
                  if (row[at[death.WEAPON] - 1].value, row[at[death.DAMAGE] - 1].value, row[at[death.SLOT] - 1].value)
                  == (skill.weapon, DAMAGE_TYPE, skill.slot)]

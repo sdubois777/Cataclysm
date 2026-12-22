@@ -81,6 +81,10 @@ EXPRESSED_ANOTHER_WAY = {
         "Interpose's 'one of your minions within 3 metres of you' is the reach the game searches for the minion that "
         "takes the hit (UCataclysmAbilitySystemComponent::InterposeReachCm), not a condition on a stat (the Death "
         "trees' slice C6e)",
+    ("Necromancer_capstone_25", "3", "minion_within_metres_of_you"):
+        "Strength in Numbers' 'each of your minions within 10 metres of it' is the reach round the enemy struck that the "
+        "game searches for the minions that strike it (UCataclysmNecromancerArmy::StrikesWithYouReachCm), not a "
+        "condition on a stat (the owner's Necromancer tree edit, 2026-12-21)",
     ("Necromancer_capstone_200", "2", "health_above"):
         "Eternal Army's 'while you are above 50% health' is the commander's health share its stat "
         "minion_cannot_die_above_health_percent 50 compares, read where a follower's health reaches nought "
@@ -174,6 +178,21 @@ EXPRESSED_ANOTHER_WAY = {
     ("Shadow_keystone_b_kC", "0", "target_rarity_at_least"):
         "Death by Inches' 'counts as killing an Elite or stronger enemy' is met by the Boss's own rung, the kill "
         "credited against the Boss itself, as ruled (Q7 b) in the Death trees' slice C4d2",
+    # THE SINGULARITY'S TREE, stage 1 (2026-12-21).
+    ("Singularity_basic_b_b0", "0", "target_rarity_is"):
+        "What They Weighed's 'Each enemy you kill' names every kill, not a rarity: one fervour_per_kill row with no "
+        "condition",
+    ("Singularity_basic_b_b1", "0", "target_rarity_is"):
+        "What Is Left's 'Each enemy you kill' names every kill, not a rarity: mana on the kill event with no condition",
+    ("Singularity_basic_b_b2", "0", "target_within_metres"):
+        "The Gap It Left's 'within 4 metres of an enemy you killed' is a distance from the killed enemy and not from you, "
+        "target_near_your_kill_within_seconds",
+    ("Singularity_basic_c_a2", "0", "target_rarity_at_least"):
+        "One to Face's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
+    ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
+        "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
+        "taken, attacker_beyond_metres",
     ("SoulCollector_basic_b_a0", "0", "seconds_after_kill"):
         "Kill Chain's 'within 2 seconds of each other' is its stacks' 2-second life (own_stacks, StackSeconds 2)",
     ("SoulCollector_basic_c_b0", "0", "target_in_your_siphon"):
@@ -182,6 +201,14 @@ EXPRESSED_ANOTHER_WAY = {
         "the node that makes the Siphon, siphon_radius_metres",
     ("Masochist_capstone_25", "1", "skill_health_cost_above"):
         "'costs health' is what mana_pool_becomes_health does",
+    # THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
+    ("Masochist_basic_spine_007", "0", "skill_health_cost_above"):
+        "Deeper Cuts' 'Your basic attack never costs health' says what the added cost leaves out, not a condition on it",
+    ("Masochist_keystone_bt_kB", "0", "skill_health_cost_above"):
+        "Exsanguinate's 'When a skill costs health' is judged where the cost is paid "
+        "(UCataclysmAbilitySystemComponent::NoteHealthCostPaid), and what it strikes for grows with the cost",
+    ("Masochist_keystone_ll_kC", "0", "class_resource_at_maximum"):
+        "Low Life's 'when your Fervour is full' is one of the two things the second count does not change",
     ("Ritualist_capstone_25", "3", "target_carries_your_curse"):
         "curse_death_extra_imps is read on the death of an enemy carrying the curse",
     ("SoulCollector_basic_d_stem0", "0", "seconds_after_fervour_spent"):

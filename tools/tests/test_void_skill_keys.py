@@ -1,8 +1,10 @@
-"""The five shape parameters of the first Void weapon skills, on the generator's side. 2026-12-21.
+"""The shape parameters of the Void weapon skills, on the generator's side. 2026-12-21.
 
 The Void plan's step 1a, accepted by the coordinating session on 2026-12-21 under the owner's words that day on the ten
 drafted skills: "those skills look like they're gonna be a lot of fun". The rows came with step 1b the same day. The cells
 below are typed by hand here and in the Unreal test file, and one test holds both copies equal to the rows.
+
+The first ten skills, of the Staff and the Warhammer, brought five:
 
 - `PullsToLandingPoint=1` on a Projectile: the row's Pull draws toward where the area lands (No Way Out).
 - `PullsAtDelayStart=1` beside it: the Pull is made as the `CastDelay` begins and not again at the landing (Fallen Moon).
@@ -11,7 +13,25 @@ below are typed by hand here and in the Unreal test file, and one test holds bot
 - `GroundPullSpeed=<metres a second>` on any shape that leaves ground: the ground draws in whoever stands in it (Gravity
   Well).
 
-EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal group `Cataclysm.VoidSkillCode`.
+The ten of the Fist and the Spear, the same evening, brought two and gave three older ones to another kind of skill:
+
+- `PullsToStart=1` on a blink: the row's Pull draws toward where the move began (Vanishing Point).
+- `LifeLeech=<percent>` on a Strike: that share of what its blow took comes back to its user (Rip Away).
+- `PullsNeighboursWithin` on a flying Projectile: the enemy it lands on draws its neighbours (Anchor).
+- `KillsBelowPercent` on a self buff whose riders go with every blow (Appetite).
+- `ScalingSource=Pierced` beside `MoreDamagePer`: each contact counts the enemies its shot has landed on (Lance of
+  Nothing). No row stated it until then, and nothing in the game counted it.
+
+The ten of the Wand and the Whip, the same evening, brought four:
+
+- `SilenceSeconds=<seconds>` on a Strike or a move: what the blow lands on is left its basic attack alone (Silence, Step
+  Between).
+- `FearSeconds=<seconds>` on a curse: what it lands on runs from its user (Dread Whisper).
+- `PullsToFarthest=1` on a Strike: the row's Pull draws toward the farthest enemy the swing hit (Crack Together).
+- `TakesEnemiesAlong=1` on a blink: the enemies beside the point it left come along (Dragged Under).
+
+EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal groups `Cataclysm.VoidSkillCode`,
+`Cataclysm.VoidFistAndSpear` and `Cataclysm.VoidWandWhipDagger`.
 """
 
 from __future__ import annotations
@@ -49,21 +69,61 @@ GRAVITY_WELL = ("Range=14; Radius=5; Speed=0; GroundRadius=5; GroundDuration=6; 
 CELLS = {"No Way Out": NO_WAY_OUT, "Fallen Moon": FALLEN_MOON, "Weight": WEIGHT, "Fault": FAULT,
          "Gravity Well": GRAVITY_WELL}
 
-#: The keys this change added, and the shapes allowed to state each. None for a rider, which every shape may state.
+VANISHING_POINT = "Mode=Blink; Range=10; Radius=5; ForcedMovement=Pull; PullsToStart=1"
+RIP_AWAY = "Radius=2.5; Angle=60; MaxTargets=1; LifeLeech=20"
+ANCHOR = ("Range=14; Radius=0.5; Speed=2400; ForcedMovement=Pull, Pin; ForcedMovementDuration=2; "
+          "PullsNeighboursWithin=4")
+APPETITE = "Duration=8; EveryBlow=1; KillsBelowPercent=10; Grants=damage:more:10:when=target_is_boss"
+LANCE_OF_NOTHING = "Range=14; Radius=1; Pierce=99; Speed=2600; MoreDamagePer=20; ScalingSource=Pierced"
+
+#: The five cells of the Fist and the Spear that needed code. The Unreal tests of these play the rows themselves.
+FIST_AND_SPEAR_CELLS = {"Vanishing Point": VANISHING_POINT, "Rip Away": RIP_AWAY, "Anchor": ANCHOR,
+                        "Appetite": APPETITE, "Lance of Nothing": LANCE_OF_NOTHING}
+
+SILENCE = "Radius=12; Angle=360; SilenceSeconds=4"
+STEP_BETWEEN = "Mode=Blink; Range=10; Radius=3; SilenceSeconds=1.5"
+DREAD_WHISPER = "Range=14; Radius=4; MaxTargets=4; FearSeconds=3"
+CRACK_TOGETHER = "Radius=5; Angle=45; Ailment=VoidSplinter; ForcedMovement=Pull; PullsToFarthest=1"
+DRAGGED_UNDER = "Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"
+
+#: The five cells of the Wand and the Whip that needed code.
+WAND_AND_WHIP_CELLS = {"Silence": SILENCE, "Step Between": STEP_BETWEEN, "Dread Whisper": DREAD_WHISPER,
+                       "Crack Together": CRACK_TOGETHER, "Dragged Under": DRAGGED_UNDER}
+
+#: The keys these changes added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
     "PullsToLandingPoint": {"Projectile"},
     "PullsAtDelayStart": {"Projectile"},
-    "PullsNeighboursWithin": {"SelfBuff"},
+    "PullsNeighboursWithin": {"SelfBuff", "Projectile"},
     "StrikesAgainAfter": {"Strike"},
     "GroundPullSpeed": None,
+    "PullsToStart": {"Movement"},
+    "LifeLeech": {"Strike"},
+    "SilenceSeconds": {"Strike", "Movement"},
+    "FearSeconds": {"Debuff"},
+    "PullsToFarthest": {"Strike"},
+    "TakesEnemiesAlong": {"Movement"},
 }
 
 PULLED = "Range=14; Radius=10; Speed=0; ForcedMovement=Pull"
 GROUND = "Radius=5; GroundRadius=5; GroundDuration=6; GroundPercent=16.7"
+BLINK = "Mode=Blink; Range=10; Radius=5"
+CURSE = "Range=14; Radius=4; MaxTargets=4"
+SHOT = "Range=14; Radius=1; Speed=2600"
+
+NEIGHBOURS_NEED = "PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought"
+FARTHEST_NEEDS = "PullsToFarthest needs a ForcedMovement naming Pull and more than one target"
+ALONG_NEEDS = "TakesEnemiesAlong needs Mode=Blink and a Radius above nought"
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
     return gen.parse_shape_params(text, shape, WHERE)
+
+
+def cells_of_the_table(names) -> dict[str, str]:
+    """The Shape Params of each named skill, from the generated table."""
+    with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8", newline="") as handle:
+        return {row["SkillName"]: row["ShapeParams"] for row in csv.DictReader(handle) if row["SkillName"] in names}
 
 
 def refused(text: str, shape: str) -> str:
@@ -78,6 +138,16 @@ def refused(text: str, shape: str) -> str:
     (WEIGHT, "SelfBuff", "PullsNeighboursWithin", "4"),
     (FAULT, "Strike", "StrikesAgainAfter", "1"),
     (GRAVITY_WELL, "Projectile", "GroundPullSpeed", "1.2"),
+    (VANISHING_POINT, "Movement", "PullsToStart", "1"),
+    (RIP_AWAY, "Strike", "LifeLeech", "20"),
+    (ANCHOR, "Projectile", "PullsNeighboursWithin", "4"),
+    (APPETITE, "SelfBuff", "KillsBelowPercent", "10"),
+    (LANCE_OF_NOTHING, "Projectile", "ScalingSource", "Pierced"),
+    (SILENCE, "Strike", "SilenceSeconds", "4"),
+    (STEP_BETWEEN, "Movement", "SilenceSeconds", "1.5"),
+    (DREAD_WHISPER, "Debuff", "FearSeconds", "3"),
+    (CRACK_TOGETHER, "Strike", "PullsToFarthest", "1"),
+    (DRAGGED_UNDER, "Movement", "TakesEnemiesAlong", "1"),
 ])
 def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
     assert parse(text, shape)[key] == value
@@ -85,13 +155,16 @@ def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
 
 def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
     """Three copies: the generated table, this file, and the Unreal tests, which build each skill from their own."""
-    with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8", newline="") as handle:
-        table = {row["SkillName"]: row["ShapeParams"] for row in csv.DictReader(handle) if row["SkillName"] in CELLS}
-    assert table == CELLS
+    assert cells_of_the_table(CELLS) == CELLS
     source = UNREAL_TESTS.read_text(encoding="utf-8")
     for name, cell in CELLS.items():
         [typed] = re.findall(rf"const TCHAR\* const {name.replace(' ', '')}Cell =(.*?)\);", source, re.DOTALL)
         assert "".join(re.findall(r'"([^"]*)"', typed)) == cell, name
+
+
+@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS], ids=["Fist and Spear", "Wand and Whip"])
+def test_the_five_cells_of_each_later_pair_of_weapons_here_are_the_rows_own(cells):
+    assert cells_of_the_table(cells) == cells
 
 
 @pytest.mark.parametrize(("text", "shape", "says"), [
@@ -116,14 +189,39 @@ def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
      "PullsToLandingPoint needs an area placed at the aim"),
     (f"{PULLED}; PullsToLandingPoint=1; PullsAtDelayStart=1", "Projectile", "PullsAtDelayStart needs"),
     (f"{PULLED}; CastDelay=1; PullsAtDelayStart=1", "Projectile", "PullsAtDelayStart needs"),
-    ("Duration=8; ForcedMovement=Pull; PullsNeighboursWithin=4", "SelfBuff", "PullsNeighboursWithin needs EveryBlow=1"),
-    ("Duration=8; EveryBlow=1; ForcedMovement=Knockdown; PullsNeighboursWithin=4", "SelfBuff",
-     "PullsNeighboursWithin needs EveryBlow=1"),
+    ("Duration=8; ForcedMovement=Pull; PullsNeighboursWithin=4", "SelfBuff", NEIGHBOURS_NEED),
+    ("Duration=8; EveryBlow=1; ForcedMovement=Knockdown; PullsNeighboursWithin=4", "SelfBuff", NEIGHBOURS_NEED),
+    ("Range=14; Radius=1; Speed=0; ForcedMovement=Pull; PullsNeighboursWithin=4", "Projectile", NEIGHBOURS_NEED),
+    ("Range=14; Radius=1; Speed=2400; ForcedMovement=Pin; ForcedMovementDuration=2; PullsNeighboursWithin=4",
+     "Projectile", NEIGHBOURS_NEED),
     ("Radius=4; Duration=3; Interval=0.5; StrikesAgainAfter=1", "Strike", "StrikesAgainAfter repeats one blow"),
     ("Radius=4; Angle=360; PlacesTrap=1; StrikesAgainAfter=1", "Strike", "StrikesAgainAfter repeats one blow"),
     ("Radius=5; GroundPullSpeed=1.2", "Projectile", "GroundPullSpeed needs a GroundRadius"),
     ("Radius=5; GroundRadius=5; GroundDuration=6; GroundPullSpeed=1.2", "Projectile",
      "GroundPullSpeed needs a GroundRadius"),
+    # The Fist's and the Spear's.
+    (f"{BLINK}; ForcedMovement=Pull; PullsToStart=2", "Movement", "PullsToStart=2 must be 1"),
+    (f"{BLINK}; PullsToStart=1", "Movement", "PullsToStart needs Mode=Blink and a ForcedMovement naming Pull"),
+    ("Mode=Leap; Range=10; Radius=5; ForcedMovement=Pull; PullsToStart=1", "Movement",
+     "PullsToStart needs Mode=Blink and a ForcedMovement naming Pull"),
+    ("Radius=2.5; LifeLeech=0", "Strike", "LifeLeech=0 must be above nought and at most 100"),
+    ("Radius=2.5; LifeLeech=101", "Strike", "LifeLeech=101 must be above nought and at most 100"),
+    ("Duration=8; KillsBelowPercent=10", "SelfBuff", "KillsBelowPercent needs EveryBlow=1"),
+    (f"{SHOT}; MoreDamagePer=20; ScalingSource=Pierced", "Projectile", "ScalingSource=Pierced needs a MoreDamagePer"),
+    (f"{SHOT}; Pierce=99; ScalingSource=Pierced", "Projectile", "ScalingSource=Pierced needs a MoreDamagePer"),
+    ("Range=14; Radius=1; Speed=0; Pierce=99; MoreDamagePer=20; ScalingSource=Pierced", "Projectile",
+     "ScalingSource=Pierced needs a MoreDamagePer"),
+    # The Wand's and the Whip's.
+    ("Radius=12; SilenceSeconds=0", "Strike", "SilenceSeconds=0 must be above nought"),
+    (f"{BLINK}; SilenceSeconds=-1", "Movement", "SilenceSeconds=-1 must be above nought"),
+    (f"{CURSE}; FearSeconds=0", "Debuff", "FearSeconds=0 must be above nought"),
+    ("Radius=5; ForcedMovement=Pull; PullsToFarthest=2", "Strike", "PullsToFarthest=2 must be 1"),
+    ("Radius=5; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    ("Radius=5; ForcedMovement=Knockdown; ForcedMovementDuration=2; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    ("Radius=5; MaxTargets=1; ForcedMovement=Pull; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    (f"{BLINK}; TakesEnemiesAlong=0", "Movement", "TakesEnemiesAlong=0 must be 1"),
+    ("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
+    ("Mode=Blink; Range=10; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
 ])
 def test_a_bad_value_or_a_missing_partner_is_refused_with_the_reason(text, shape, says):
     assert says in refused(text, shape)
@@ -134,7 +232,11 @@ def test_the_controls_of_the_refusals_are_accepted_without_the_new_keys():
     for text, shape in ((PULLED, "Projectile"), (f"{PULLED}; CastDelay=1", "Projectile"),
                         ("Range=14; Radius=1; Speed=1800; ForcedMovement=Pull", "Projectile"),
                         ("Duration=8; EveryBlow=1; ForcedMovement=Pull", "SelfBuff"),
-                        ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile")):
+                        (f"{BLINK}; ForcedMovement=Pull", "Movement"), ("Radius=2.5", "Strike"),
+                        ("Duration=8", "SelfBuff"), (f"{SHOT}; Pierce=99", "Projectile"),
+                        ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile"),
+                        (CURSE, "Debuff"), ("Radius=5; MaxTargets=1; ForcedMovement=Pull", "Strike"),
+                        ("Mode=Leap; Range=10; Radius=5", "Movement"), ("Mode=Blink; Range=10", "Movement")):
         assert not NEW_KEYS.keys() & parse(text, shape).keys()
 
 
@@ -169,10 +271,21 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
                     "PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for it to aim",
                     "PullsToLandingPoint needs an area placed at the aim",
                     "PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought",
-                    "PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow pulls anything",
+                    NEIGHBOURS_NEED, "PullsToStart=%s must be 1", "LifeLeech=%s must be above nought and at most 100",
+                    "PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled to where the move",
+                    "ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought",
+                    "SilenceSeconds=%s must be above nought", "FearSeconds=%s must be above nought",
+                    "PullsToFarthest=%s must be 1", "TakesEnemiesAlong=%s must be 1", FARTHEST_NEEDS, ALONG_NEEDS,
                     "StrikesAgainAfter repeats one blow",
                     "GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought"):
         assert refusal in source, f"{PARSER.name} no longer refuses with '{refusal}'"
+
+
+def test_a_curse_that_frightens_is_priced_by_how_long_its_fear_lasts():
+    """Dread Whisper states no `EffectDuration`, so its cooldown and its mana are those of its 3 seconds of fear, over an
+    area: 3 seconds and 3 x 3 x 1.5 = 13.5 mana, which rounds up."""
+    price = sc.price("Dread Whisper", "Special", "Debuff", 150.0, DREAD_WHISPER, {"Special": 150.0})
+    assert (price.rule, price.mana, price.cooldown) == ("debuff", 14, 3.0)
 
 
 def test_a_strike_that_lands_again_is_priced_as_two_blows():

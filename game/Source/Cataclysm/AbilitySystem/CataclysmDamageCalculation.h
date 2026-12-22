@@ -215,7 +215,7 @@ struct CATACLYSM_API FCataclysmIncomingHit
 
 	/**
 	 * Whether this blow is able to critically strike: not a damage over time tick, and not a blow tagged
-	 * `NoCriticalStrikeTag` (a minion's, retaliation, the echo of a plain hit). Set where the chance is set, in
+	 * `NoCriticalStrikeTag` (a minion's, retaliation without Reciprocity, the echo of a plain hit). Set where the chance is set, in
 	 * `UCataclysmVitalAttributeSet`, and read there again by the spending of a held charge: only a blow able to crit
 	 * spends one (ruled 2026-12-18), so a tick landing while a charge is held leaves it in place.
 	 */
@@ -280,6 +280,10 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	 *
 	 * `Resolve` NEVER BLOCKS IT, nor a tick: "block chance has no cap. And doesn't stop dots" (the owner, 2026-12-21),
 	 * read under the same ruling, so a block answers hits only.
+	 *
+	 * AND DAMAGE ITS DEALER RELEASED AS NOT A HIT, since the owner's Masochist tree edit of 2026-12-21: the four novas of
+	 * that tree are stamped `UCataclysmSkillEffects::NotAHitDataName` and are treated here exactly as an aura's pulse is.
+	 * One field for both, so every reader that leaves a pulse out leaves these out too.
 	 *
 	 * FILLED BY `UCataclysmVitalAttributeSet` where it fills `bIsDamageOverTime`.
 	 */
@@ -628,6 +632,14 @@ struct CATACLYSM_API FCataclysmDamageResult
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
 	float AbsorbedByShield = 0.0f;
 
+	/**
+	 * The DAMAGE the energy shield stopped, which is less than the shield lost when it loses more than it stops: a magic
+	 * weapon's bonus against shields, or a row that makes the shield take more. What `UCataclysmSkillEffects::
+	 * DealAtOnceWhatWouldKill` adds up, because only damage can be added to damage.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
+	float StoppedByShield = 0.0f;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
 	float DealtToHealth = 0.0f;
 
@@ -818,8 +830,8 @@ public:
 	 * The minion damage taken reduction affix: a summoner's per cent, summed over every item that rolls it, by which
 	 * each of its minions' blows taken is cut. 2026-12-19, the coordinating session's ruling: "Minions take 16% reduced
 	 * damage" from each item, the rolls summed and the sum capped at `MinionDamageTakenReductionCap`, so several items
-	 * cannot stack towards immunity. A factor of its own, (1 - capped sum / 100), multiplying with Grave Pact's "more"
-	 * and the increases on `minion_damage_taken` (a judgement). A positive stat and not a negative increase because an
+	 * cannot stack towards immunity. A factor of its own, (1 - capped sum / 100), multiplying with the increases and
+	 * the "more" rows on `minion_damage_taken` (a judgement). A positive stat and not a negative increase because an
 	 * affix rolls whole numbers of at least 1 (issue #2883).
 	 */
 	static const TCHAR* MinionDamageTakenReductionStat;

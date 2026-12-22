@@ -380,7 +380,8 @@ public:
 	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
 	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
 	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
-	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". And
+	 * those of a skill whose own row states `MoreDamagePer` with `ScalingSource=Pierced`: Lance of Nothing, 2026-12-21.
 	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
 	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
 	 */
@@ -556,6 +557,15 @@ public:
 	 * not return. Ruled by the coordinating session 2026-12-09 (judgements A, C and D).
 	 */
 	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
+
+	/**
+	 * Make this a lance a minion that `Parent` detonated drives, just after `Fire` (Marrow Lance's skill enchantment,
+	 * DTH-STF-H-1, 2026-12-21): it carries what `Parent` carried when it was fired, as a split does, and detonates none of
+	 * its caster's minions. A WHOLE LANCE OTHERWISE, so it splinters where it ends when a row says so.
+	 *
+	 * @param bMayStrikeWhomItStruck  false, and it never strikes what `Parent` struck; true for a skill that can shotgun
+	 */
+	void BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck);
 
 	/**
 	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
@@ -1106,7 +1116,14 @@ public:
 	void JoinsAUse(const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>& InLandedOnInItsUse,
 				   int32 InNumberInItsUse);
 
-	/** Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone. */
+	/**
+	 * Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone.
+	 *
+	 * AND WHETHER ANOTHER CAST OF ITS VOLLEY HAS STRUCK THIS ENEMY, when a gadget's volley fired it (`FCataclysmVolley`,
+	 * 2026-12-21): asked of the firer by this projectile's `UseNumber`, so it holds after the gadget and the cast's own
+	 * skill have gone. Every place that leaves an enemy to another shot of the use leaves one to another cast as well. NOT
+	 * LIFTED BY `bShotguns`, whose rows speak of what one use sends out.
+	 */
 	bool WasLandedOnByAnotherOfItsUse(AActor* Target) const;
 
 	/** This projectile's number among those its use fired. Nought for one fired alone. Read by tests. */
@@ -1182,11 +1199,18 @@ public:
 	/**
 	 * Where the use that fired this was cast from, when that was not its firer's own place: read while
 	 * `bStrikesFromAPoint` is set. Ruled 2026-10-14, for a gadget's copy of its summoner's skill: the firer is the
-	 * summoner and the shot leaves the gadget. Set by `UCataclysmProjectileSkill` just after `Fire`. Only whether a
-	 * contact is FROM BEHIND reads it; everything else a contact does is the firer's, as for any shot.
+	 * summoner and the shot leaves the gadget. So for a use that starts from a minion (Gathering Dark, 2026-12-21). Set by
+	 * the skill that fires it, just after `Fire`. Whether a contact is FROM BEHIND and how far off the target is are asked
+	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
 	FVector StrikesFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The body its use started from (`UCataclysmSkillTemplate::StartsFrom`), which what it sets off on its path leaves
+	 * standing. Kept by the shot, because it finishes after its use has ended.
+	 */
+	TWeakObjectPtr<AActor> StartedFrom;
 
 	/**
 	 * The ailment the firing row's `Ailment=` names, copied when it is fired, or empty. Laid on what it lands on beside
@@ -1519,6 +1543,9 @@ private:
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** What a projectile fired because `Parent` stopped takes from it: the figures `Parent` was fired with, and its use. */
+	void CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent);
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;

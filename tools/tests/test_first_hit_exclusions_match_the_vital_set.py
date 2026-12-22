@@ -3,16 +3,16 @@
 "Your first hit against each enemy deals no damage", the new-code drawbacks' slice 6 (D2-2), 2026-12-18.
 `UCataclysmSkillEffects::ApplyHit` refuses the wearer's first hit on an enemy and marks the enemy itself, because the
 refused blow never reaches `UCataclysmVitalAttributeSet`, where every other blow that gets through is marked
-(`NoteStruckBy`). The vital set leaves six kinds of blow unmarked, each ruled there; the drawback must leave the same six
-alone, or a blow the vital set would not count as a first hit would use the wearer's first hit up, or the reverse.
+(`NoteStruckBy`). The vital set leaves seven kinds of blow unmarked, each ruled there; the drawback must leave the same
+seven alone, or a blow the vital set would not count as a first hit would use the wearer's first hit up, or the reverse.
 
 The two lists are read in different forms: the vital set reads stamps on the effect (`bARowsAnswerToAnEvent` and its
 siblings, set from them just above), and `ApplyHit` reads the delivery the stamps are written from, through
 `FCataclysmHitDelivery::MayMarkItsTarget`. The coordinating session ruled on 2026-12-18 (F3) that the two stay apart and
-this test keeps them equal. `PAIRS` says which delivery field each vital-set name is stamped from. A seventh exclusion
+this test keeps them equal. `PAIRS` says which delivery field each vital-set name is stamped from. An eighth exclusion
 added to either side, or one removed, fails here until the other side and `PAIRS` say the same.
 
-WHAT IT DOES NOT CHECK: that each vital-set name is really read from the stamp its delivery field writes. Those six are
+WHAT IT DOES NOT CHECK: that each vital-set name is really read from the stamp its delivery field writes. Those seven are
 each defined a few lines above the expression this reads, and each names its stamp.
 
 Comments are stripped first, so a comment naming a flag cannot stand in for reading it.
@@ -31,6 +31,8 @@ PAIRS = {
     "bShareOfAnAllysDamage": "bIsAShareOfDamageDoneToAnAlly",
     "bAreaSkillShareOnAnAlly": "AreaSkillShareOnAnAllyPercent",
     "Hit.bIsConvertedDamage": "bIsConvertedDamage",
+    # The novas of the Masochist tree: "It is not a hit." The owner's edit of 2026-12-21.
+    "bNotAHit": "bIsNotAHit",
 }
 
 
@@ -59,11 +61,11 @@ def _delivery_names() -> set[str]:
     return set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", found[0])) - {"return"}
 
 
-def test_the_vital_set_leaves_exactly_the_six_blows_unmarked() -> None:
+def test_the_vital_set_leaves_exactly_the_seven_blows_unmarked() -> None:
     assert _vital_set_names() == set(PAIRS)
 
 
-def test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from() -> None:
+def test_may_mark_its_target_reads_exactly_the_seven_fields_they_are_stamped_from() -> None:
     assert _delivery_names() == set(PAIRS.values())
 
 

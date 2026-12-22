@@ -20,7 +20,9 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_ravager_tree_edit_2026_12_21 as ravager_edit  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
+import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -107,6 +109,8 @@ def test_every_node_had_no_row_before_this_script():
         # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REWROTE holds that edit's.
         if node in without_the_berserker_tree_edit.REPLACED_NODES:
             wanted = without_the_berserker_tree_edit.rows_now(node)
+        # AND BATTLE CRY, which the Singularity's tree (the same day) gave a row for each class's Fervour decay.
+        wanted = {each.key: each.rows for each in singularity_tree.ELSEWHERE}.get(node, wanted)
         # AND ONE THE OWNER'S SABOTEUR TREE EDIT (the same day) REWROTE holds that edit's.
         if node in without_the_saboteur_tree_edit.REPLACED_NODES:
             wanted = without_the_saboteur_tree_edit.rows_now(node)
@@ -214,6 +218,8 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
         # AND THE OWNER'S BULWARK, BERSERKER AND SABOTEUR TREE EDITS' (2026-12-21) where they rewrote one.
         now = without_the_bulwark_tree_edit.sentence_now(without_the_saboteur_rework.sentence_now(each.after))
         now = without_the_berserker_tree_edit.sentence_now(now)
+        # AND THE RAVAGER TREE EDIT'S (the same day), which rewrote Immovable Object's in the Bulwark's file (R4).
+        now = dict(ravager_edit.WORDS.get(f"{each.tree}_Class_Tree_Final.json", ())).get(now, now)
         now = without_the_saboteur_tree_edit.sentence_now(now)
         assert described[f"{each.tree}_{each.node}"] == now, each.ruling
 

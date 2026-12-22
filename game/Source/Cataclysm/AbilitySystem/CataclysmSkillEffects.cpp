@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For the reach every spread of an ailment has.
 #include "AbilitySystem/CataclysmContagion.h"
 // For the chances to apply an ailment that a blow carries. Issue #899.
@@ -41,6 +42,7 @@
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 // A taunt is crowd control, as a silence is. Warlord's Will's six-piece, ruled 2026-10-18 (B).
@@ -60,9 +62,12 @@
 #include "AbilitySystem/CataclysmWoundBurst.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
+// For whether a character, or a dungeon rule, applied a crowd control that was refused.
+#include "Character/CataclysmCharacterBase.h"
 // For the boss check in ApplyStun: boss-ness lives on the enemy as its rarity
 // step, so rule three has to ask the enemy class. Issue #395.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 // For a Corrupted Stalker's damage over time, which takes the multiplier its hits carry. Issue #2749.
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 // For a skill's level: the factor its blows get, and the health they remove credited to it. Issue #2764.
@@ -78,6 +83,7 @@
 #include "GameplayTagsManager.h"
 // For the console variable that pins the roll of an ailment exploding at its end. Ruled 2026-10-13.
 #include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -409,6 +415,29 @@ float UCataclysmSkillEffects::DebuffDurationMultiplierOf(const UAbilitySystemCom
 														 FGameplayTagContainer()))
 		: 1.0f;
 }
+
+float UCataclysmSkillEffects::SecondsLaidOn(AActor* Instigator, AActor* Target, const FGameplayTag& EffectTag,
+											float Seconds)
+{
+	// THE INSTIGATOR'S LENGTHENING FIRST, AND ONLY ON AN ENEMY. Issue #1833,
+	// `debuff_duration`: a tag a character puts on itself or on an ally is a
+	// buff or a state, and "debuffs you apply to enemies" is the sentence. Ruled
+	// 2026-09-30. `IsHostileTo` answers no for the instigator itself, so no
+	// separate "not the target" test is needed.
+	const float Lengthened = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+		? Seconds * DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator))
+		: Seconds;
+
+	// THEN THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS. Issue #1033.
+	// Two Masochist nodes lengthen the harmful effects on the character itself,
+	// because eleven nodes in that branch pay it for each one it carries.
+	//
+	// ASKED WITH THE EFFECT'S OWN TAG. Ruled 2026-10-06. A tag under the damage
+	// over time parent satisfies a row requiring that parent, as any child tag
+	// satisfies its parent.
+	return UCataclysmDebuffs::DurationOn(UCataclysmTargeting::AbilitySystemOf(Target), Lengthened,
+										 FGameplayTagContainer(EffectTag));
+}
 const TCHAR* UCataclysmSkillEffects::StaggerHealthCeilingStat =
 	TEXT("stagger_health_ceiling_reduction");
 const TCHAR* UCataclysmSkillEffects::StaggerRootSecondsStat =
@@ -432,6 +461,9 @@ const TCHAR* UCataclysmSkillEffects::PricedCriticalDataName = TEXT("Cataclysm.Pr
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
+const TCHAR* UCataclysmSkillEffects::MinionsDetonationDataName = TEXT("Cataclysm.MinionsDetonation");
+const TCHAR* UCataclysmSkillEffects::PartOfADividedHitDataName = TEXT("Cataclysm.PartOfADividedHit");
+const TCHAR* UCataclysmSkillEffects::StrikeWithTheSummonerDataName = TEXT("Cataclysm.StrikeWithTheSummoner");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
 const TCHAR* UCataclysmSkillEffects::CannotKillThePlayerDataName = TEXT("Cataclysm.CannotKillThePlayer");
@@ -483,8 +515,8 @@ float UCataclysmSkillEffects::WeaponDamageOf(const UAbilitySystemComponent* Abil
 
 FGameplayTag UCataclysmSkillEffects::SpellTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(SpellTagName), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(SpellTagName);
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsSpell(const FGameplayTagContainer& SkillTags)
@@ -646,10 +678,11 @@ namespace
 	 */
 	FGameplayTagContainer SkillEffectsTagsNamingGadgets()
 	{
+		static const FCataclysmNamedTag NamedDeployable(TEXT("Type.Deployable"));
+		static const FCataclysmNamedTag NamedGadget(TEXT("Type.Gadget"));
 		FGameplayTagContainer Named;
-		for (const TCHAR* Name : {TEXT("Type.Deployable"), TEXT("Type.Gadget")})
+		for (const FGameplayTag& Tag : {NamedDeployable.Get(), NamedGadget.Get()})
 		{
-			const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Name), /*ErrorIfNotFound=*/false);
 			if (Tag.IsValid())
 			{
 				Named.AddTag(Tag);
@@ -755,6 +788,22 @@ float UCataclysmSkillEffects::SkillHitWithNoTarget(
 	return (WeaponPart * DamagePercent / 100.0f + SpellParts.Added)
 		* (1.0f + IncreasesForSkill(Source, SkillTags, SkillHealthCostPercent, MetresMovedBeforeBlow)
 		   + SpellParts.WholeHitIncreases + ExtraIncreases);
+}
+
+float UCataclysmSkillEffects::DamageOverTimeWithNoTarget(
+	const UAbilitySystemComponent* Source, const FGameplayTagContainer& Tags, float DamagePercent, float ExtraIncreases)
+{
+	const UCataclysmAbilitySystemComponent* const Own = Cast<const UCataclysmAbilitySystemComponent>(Source);
+	const FName DotDamage(TEXT("dot_damage"));
+	const float DotIncreases = Own ? Own->IncreasesForStat(DotDamage, Tags) : 0.0f;
+	// `AsMultiplierForSkill` answers the stat's whole figure over 100: one plus its increases, times its "more". Its
+	// "more" alone is that over the first.
+	const float DotMore =
+		AsMultiplierForSkill(Source, UCataclysmCombatAttributeSet::GetDotDamageAttribute(), DotDamage, Tags)
+		/ FMath::Max(1.0f + DotIncreases, UE_KINDA_SMALL_NUMBER);
+	const float Priced = SkillHitWithNoTarget(Source, Tags, DamagePercent, /*SkillHealthCostPercent=*/-1.0f,
+											  /*MetresMovedBeforeBlow=*/-1.0f, ExtraIncreases + DotIncreases);
+	return ModifiedDamage(Source, Priced, Tags) * FMath::Max(0.0f, DotMore);
 }
 
 float UCataclysmSkillEffects::DamageAgainstTypeOf(
@@ -999,6 +1048,47 @@ namespace CataclysmSkillEffectsLevels
 	}
 }
 
+void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target,
+															  const FCataclysmHitDelivery& Blow, float HitAsDealt,
+															  bool bWasCritical, TFunctionRef<void()> StrikeOnceMore)
+{
+	AActor* const Commander = UCataclysmCommand::CommanderCountedFor(Follower);
+	const UAbilitySystemComponent* const Commanders = UCataclysmTargeting::AbilitySystemOf(Commander);
+	if (!Commanders || !IsValid(Target))
+	{
+		return;
+	}
+	if (bWasCritical)
+	{
+		UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
+	}
+	// AN EXTRA STRIKE CHAINS NOTHING AND STRIKES NOTHING AGAIN, as one of the commander's own.
+	if (Blow.bIsAnExtraStrike)
+	{
+		return;
+	}
+	const FGameplayTagContainer AsTags =
+		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
+	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
+	{
+		// THE HALF IS A BLOW OF THE FOLLOWER'S OWN, melee where the hit said it was. A TAKEN ENEMY'S MAY CRITICALLY STRIKE
+		// AND PENETRATE BY ITS OWN FIGURES, as its own swing may; a summoned minion's swing may do neither.
+		FCataclysmHitDelivery AsItsOwn = ACataclysmMinion::OwnBlowDelivery(Follower);
+		AsItsOwn.bIsMelee = Blow.bIsMelee;
+		AsItsOwn.bCannotCriticallyStrike = Cast<ACataclysmMinion>(Follower) != nullptr;
+		AsItsOwn.bCannotPenetrate = AsItsOwn.bCannotCriticallyStrike;
+		// AND THE HALF OF A STRIKE WITH THE SUMMONER SETS OFF NO MORE OF THEM, as that strike sets off none.
+		AsItsOwn.bIsAStrikeWithTheSummoner = Blow.bIsAStrikeWithTheSummoner;
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr, &AsItsOwn);
+	}
+	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
+	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);
+	for (int32 Strike = 0; Strike < Times && !IsDead(Target) && !IsDead(Follower); ++Strike)
+	{
+		StrikeOnceMore();
+	}
+}
+
 float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 									   float DamagePercent,
 									   const FGameplayTagContainer& SkillTags,
@@ -1057,6 +1147,24 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		return 0.0f;
 	}
 
+	// WHERE THE BLOW IS STRUCK FROM, for a row that asks while it is priced whether its target is struck from behind
+	// (`TargetStruckFromBehind`): from the place the blow states, as the skill's own "more damage from behind" is asked, and
+	// not from where the striker stands. 2026-12-21. Put back after, because one hit can set off another.
+	UCataclysmAbilitySystemComponent* const Pricing = Cast<UCataclysmAbilitySystemComponent>(Source);
+	const TOptional<FVector> StrikingFromBefore = Pricing ? Pricing->StrikingFrom() : TOptional<FVector>();
+	if (Pricing)
+	{
+		Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? TOptional<FVector>(Delivery.StruckFromPoint)
+															: TOptional<FVector>());
+	}
+	ON_SCOPE_EXIT
+	{
+		if (Pricing)
+		{
+			Pricing->SetStrikingFrom(StrikingFromBefore);
+		}
+	};
+
 	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a blow of
 	// a use that has already struck another enemy is not dealt. NOT A TICK: damage over time is not a hit. NOT A BLOW ON
 	// ANYTHING BUT AN ENEMY: a use's share of its blow on an ally and its blast on its own wearer carry its number,
@@ -1064,11 +1172,18 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// the caller as a blow that landed on nothing, which every caller reads from `bEvaded` (see
 	// `UCataclysmSkillTemplate::HitEveryTarget`), so it lays no ailment, burn or mark either; no announcement is made,
 	// because nothing reached the target.
-	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	//
+	// AND "AN ENEMY TAKES DAMAGE FROM ONLY ONE CAST OF A VOLLEY" (`FCataclysmVolley`, 2026-12-21), refused the same way.
+	// THAT ONE IS ASKED OF AN ALLY AND OF THE CASTER TOO, a judgement of the writing session: a row that has a gadget's
+	// blasts strike its own wearer would else strike them once for every enemy in the gadget's reach.
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime)
 	{
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			if (!Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags))
+			const bool bMayStrike = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+				? Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags)
+				: Striker->MayStrikeInItsVolley(Delivery.UseNumber, Target);
+			if (!bMayStrike)
 			{
 				if (OutResolved)
 				{
@@ -1299,9 +1414,8 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// `MoreForSkill` is 1 for a character whose "more" modifiers on attack
 	// damage are all unconditional, because those are already in the attribute.
 	// It is larger than 1 by exactly the ones the attribute could not carry,
-	// which depend on the skill or on the character's state: Communion of
-	// Pain's 20% more at full Fervour, Doctrine of Pain's 4% more for each
-	// debuff. Before this line none of them reached an attack.
+	// which depend on the skill or on the character's state: Vessel Unbroken's
+	// 5% more for each debuff. Before this line none of them reached an attack.
 	//
 	// ON THE WEAPON'S PART AND NOT ON THE SPELL DAMAGE ADDED BELOW. That part
 	// comes from `SkillEffectsSpellDamagePartsOf`, which asks for spell damage as
@@ -1747,6 +1861,23 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		{
 			UCataclysmShadowImages::StrikeAgain(Instigator, Target, PercentAsAsked, SkillTags, Delivery);
 		}
+		// AND A TAKEN ENEMY'S HIT SETS OFF THE SAME THREE OF ITS COMMANDER'S, UNDER CONDUIT, as a summoned minion's blow does
+		// (ruled by the coordinating session 2026-12-21). The three above asked the instigator, and a taken enemy holds none
+		// of them. The crows' filter: a blow it struck and landed, one of its own extra strikes let through.
+		if (bDealt && !Landed->bEvaded && !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly
+			&& !Arrived.bIsDamageOverTime && !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation
+			&& !Arrived.bIsAnExplosionAtAnAilmentsEnd && !Arrived.bIsAShareOfDamageDoneToAnAlly
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			SetOffTheCommandersOnHitEffects(Instigator, Target, Arrived, Sent, Landed->bWasCritical, [&]()
+			{
+				// THIS HIT AGAIN, WHOLE, MARKED AS `UCataclysmShadowImages::StrikeAgain` MARKS ONE.
+				FCataclysmHitDelivery Again = Delivery;
+				Again.bIsARowsAnswerToAnEvent = true;
+				Again.bIsAnExtraStrike = true;
+				ApplyHit(Instigator, Target, PercentAsAsked, SkillTags, Again);
+			});
+		}
 		return bDealt ? Sent : 0.0f;
 	}
 	// AND A LATE BLOW OF A TRAP ALREADY USED UP IS ANNOUNCED AS THE TRAP'S, with the tags it was kept with (ruled
@@ -2037,6 +2168,12 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
 			Striker->NoteBlowOfAUse(Delivery.UseNumber, Target, Resolver->GetLastResolvedHit().bWasCritical);
+			// AND, FOR A CAST OF A GADGET'S VOLLEY, THAT IT STRUCK THIS ONE, so no other cast of that volley does. Not an
+			// evaded blow, which leaves the enemy to the next cast. 2026-12-21.
+			if (!Resolver->GetLastResolvedHit().bEvaded)
+			{
+				Striker->NoteStruckInItsVolley(Delivery.UseNumber, Target);
+			}
 		}
 	}
 
@@ -2110,6 +2247,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 
 const TCHAR* UCataclysmSkillEffects::DotExplodesAtExpiryChanceStat = TEXT("dot_explodes_at_expiry_chance");
 const TCHAR* UCataclysmSkillEffects::ExplosionAtAnAilmentsEndDataName = TEXT("Cataclysm.ExplosionAtAnAilmentsEnd");
+const TCHAR* UCataclysmSkillEffects::NotAHitDataName = TEXT("Cataclysm.NotAHit");
 const TCHAR* UCataclysmSkillEffects::ExtraStrikeDataName = TEXT("Cataclysm.ExtraStrike");
 const TCHAR* UCataclysmSkillEffects::AppliesNoOnHitModifiersDataName = TEXT("Cataclysm.AppliesNoOnHitModifiers");
 
@@ -2442,10 +2580,33 @@ bool UCataclysmSkillEffects::IsAreaDamage(const FGameplayTagContainer& SkillTags
 	return false;
 }
 
+bool UCataclysmSkillEffects::IsStampedNotAHit(const FGameplayEffectSpec& Spec)
+{
+	return Spec.GetSetByCallerMagnitude(FName(NotAHitDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+}
+
+bool UCataclysmSkillEffects::IsReturnedAsAHit(const FGameplayEffectSpec& Spec)
+{
+	if (Spec.GetSetByCallerMagnitude(FName(RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) <= 0.0f)
+	{
+		return false;
+	}
+	FGameplayTagContainer Marks;
+	Spec.GetAllAssetTags(Marks);
+	return !Marks.HasTag(UCataclysmDamageCalculation::NoCriticalStrikeTag());
+}
+
 bool UCataclysmSkillEffects::IsAnAurasPulse(const FGameplayEffectContextHandle& Context)
 {
 	// THE INSTANCE AND NOT THE CLASS, as the hit notices read it: see `FCataclysmHitDelivery::Skill`.
 	return Cast<const UCataclysmAuraSkill>(Context.GetAbilityInstance_NotReplicated()) != nullptr;
+}
+
+float UCataclysmSkillEffects::LifeLeechOfTheSkill(const FGameplayEffectContextHandle& Context)
+{
+	const UCataclysmSkillTemplate* Skill =
+		Cast<const UCataclysmSkillTemplate>(Context.GetAbilityInstance_NotReplicated());
+	return Skill ? FMath::Max(0.0f, Skill->Params.LifeLeechPercent) : 0.0f;
 }
 
 FName UCataclysmSkillEffects::DamageTypeOf(const AActor* Attacker)
@@ -2690,6 +2851,25 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 		Spec.SetSetByCallerMagnitude(FName(RetaliationDataName), 1.0f);
 	}
 
+	// AND WHETHER IT IS A MINION'S DETONATION, which the record of the blow keeps for a death it causes. 2026-12-21. Not
+	// stamped when false, so every other blow is as it was.
+	if (Delivery.bIsAMinionsDetonation)
+	{
+		Spec.SetSetByCallerMagnitude(FName(MinionsDetonationDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS A PART OF A HIT BOUND BONES DIVIDED, which the minion that takes it does not divide again. 2026-12-21.
+	if (Delivery.bIsAPartOfADividedHit)
+	{
+		Spec.SetSetByCallerMagnitude(FName(PartOfADividedHitDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS A MINION'S STRIKE AT AN ENEMY ITS SUMMONER HIT, which sets off no more of them. 2026-12-21.
+	if (Delivery.bIsAStrikeWithTheSummoner)
+	{
+		Spec.SetSetByCallerMagnitude(FName(StrikeWithTheSummonerDataName), 1.0f);
+	}
+
 	// AND WHETHER IT CANNOT BE EVADED, which the target reads before it rolls its evasion. Ruled 2026-10-07.
 	if (Delivery.bCannotBeEvaded)
 	{
@@ -2729,6 +2909,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsAnExplosionAtAnAilmentsEnd)
 	{
 		Spec.SetSetByCallerMagnitude(FName(ExplosionAtAnAilmentsEndDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS NOT A HIT AT ALL, which sets off nothing that a hit sets off, on either side. The owner's
+	// Masochist tree edit, 2026-12-21. Not stamped when false, so every other blow is as it was.
+	if (Delivery.bIsNotAHit)
+	{
+		Spec.SetSetByCallerMagnitude(FName(NotAHitDataName), 1.0f);
 	}
 
 	// AND WHETHER IT IS ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES, which fires on-hit effects as any hit does (the
@@ -3783,10 +3970,13 @@ bool UCataclysmSkillEffects::ApplyShareOfHealthOverTime(
 		return false;
 	}
 	const float SecondsPerTick = BaseSecondsPerTick / FrequencyScale;
+	// AND `debuff_duration` BESIDE `dot_duration`, IN ONE BUCKET, as `DamageOverTimeNumbers` has them for the other six.
+	// Until 2026-12-21 "debuffs you apply last longer" lengthened a burn and not a Void Splinter.
 	const float Duration = bScalesWithInstigator
-		? DurationSeconds * AsMultiplierForSkill(
+		? DurationSeconds * FMath::Max(0.0f, AsMultiplierForSkill(
 			  Source, UCataclysmCombatAttributeSet::GetDotDurationAttribute(),
 			  FName(TEXT("dot_duration")), AskedWith)
+			  + DebuffDurationMultiplierOf(Source) - 1.0f)
 		: DurationSeconds;
 
 	// AND THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS, as for every
@@ -4204,10 +4394,86 @@ bool UCataclysmSkillEffects::ApplySpreadCopy(AActor* Applier, AActor* Target,
 							   Running.Ailment, /*bScalesWithInstigator=*/false);
 }
 
+const TCHAR* UCataclysmSkillEffects::DamageOverTimeDealtAtOnceStat =
+	TEXT("damage_over_time_dealt_at_once_when_it_would_kill");
+
+FCataclysmDamageResult* UCataclysmSkillEffects::AnswerTo = nullptr;
+
+int32 UCataclysmSkillEffects::DealAtOnceWhatWouldKill(AActor* Carrier)
+{
+	UCataclysmAbilitySystemComponent* Defender =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Carrier));
+	const float Health =
+		Defender ? Defender->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
+	if (Health <= 0.0f)
+	{
+		return 0;
+	}
+
+	TArray<AActor*> Appliers;
+	for (const FActiveGameplayEffectHandle& Handle : Defender->GetActiveEffects(FGameplayEffectQuery()))
+	{
+		const FActiveGameplayEffect* Active = Defender->GetActiveGameplayEffect(Handle);
+		AActor* Applier = Active ? Active->Spec.GetContext().GetInstigator() : nullptr;
+		if (Applier && RemainingDamageOverTime(Defender, Handle) > 0.0f)
+		{
+			Appliers.AddUnique(Applier);
+		}
+	}
+
+	for (AActor* Applier : Appliers)
+	{
+		const UCataclysmAbilitySystemComponent* Own =
+			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Applier));
+		if (!Own || !UCataclysmTargeting::IsHostileTo(Carrier, Applier)
+			|| Own->StatForSkill(FName(DamageOverTimeDealtAtOnceStat), FGameplayTagContainer(), 0.0f) <= 0.0f
+			|| UCataclysmDebuffs::CountSharedWith(Own, Carrier) <= 0)
+		{
+			continue;
+		}
+
+		// ONE THAT CANNOT DIE NOW IS LEFT ALONE, or it would live on with the damage over time gone.
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Carrier);
+		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Carrier);
+		if (Defender->IsDamageImmune() || Defender->IsImmuneToDamageOf(Own) || (Creature && Creature->TakesNoDamage())
+			|| (Body && Body->HealthItCannotFallBelow() > 0.0f) || UCataclysmEnemyModifiers::IsPhasedOut(Carrier)
+			|| UCataclysmEnemyModifiers::IsProtectedBySigil(Carrier) || UCataclysmCommand::IsHeldAliveForATake(Carrier))
+		{
+			continue;
+		}
+
+		// WHAT IT WOULD COME TO, asked of the damage code itself, so that this and the damage cannot disagree. Each effect
+		// is asked alone and meets the whole of the shield, so what the shield and an absorb stop is added up in damage and
+		// taken off once. A bonded creature keeps only its share of what reaches health.
+		TArray<FCataclysmDamageResult> Asked;
+		DealRemainingDamageOverTime(Applier, Carrier, 100.0f, FGameplayTag(), /*bEndEach=*/false, &Asked);
+		float Through = 0.0f;
+		float StoppedOnce = FMath::Max(0.0f, Defender->TemporaryAbsorbHeld());
+		float StoppedForEachPointOfShield = 0.0f;
+		for (const FCataclysmDamageResult& One : Asked)
+		{
+			Through += One.AbsorbedByTemporary + One.StoppedByShield + One.DealtToHealth + One.Overkill;
+			if (One.AbsorbedByShield > 0.0f)
+			{
+				StoppedForEachPointOfShield = One.StoppedByShield / One.AbsorbedByShield;
+			}
+		}
+		StoppedOnce += StoppedForEachPointOfShield
+			* Defender->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute());
+		if ((Through - StoppedOnce) * UCataclysmEnemyModifiers::ShareOfDamageKept(Carrier) < Health)
+		{
+			continue;
+		}
+		return DealRemainingDamageOverTime(Applier, Carrier, 100.0f, FGameplayTag(), /*bEndEach=*/true);
+	}
+	return 0;
+}
+
 int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, AActor* Target,
 														  float Percent,
 														  const FGameplayTag& OnlyGranting,
-														  bool bEndEach)
+														  bool bEndEach,
+														  TArray<FCataclysmDamageResult>* OnlyAsked)
 {
 	UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Owner || !Defender || Percent <= 0.0f)
@@ -4253,7 +4519,8 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 			// it ends each damage over time, so only the payment is skipped. Found by asking again by the timer alone:
 			// an effect with ticks left there and none held to its movement is exactly such a bleed. NOT COUNTED in
 			// what this returns, which is the bursts paid.
-			if (bEndEach && RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) > 0.0f)
+			if (bEndEach && !OnlyAsked
+				&& RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) > 0.0f)
 			{
 				SpentBleeds.Add(Handle);
 			}
@@ -4279,7 +4546,7 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 
 	for (const FBurst& Burst : Bursts)
 	{
-		if (bEndEach)
+		if (bEndEach && !OnlyAsked)
 		{
 			Defender->RemoveActiveGameplayEffect(Burst.Handle);
 		}
@@ -4303,9 +4570,17 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		{
 			FCataclysmDoublesDamage::Stamp(Spec);
 		}
+		if (OnlyAsked)
+		{
+			FCataclysmDamageResult Answer;
+			const TGuardValue<FCataclysmDamageResult*> Asking(AnswerTo, &Answer);
+			Defender->ApplyGameplayEffectSpecToSelf(Spec);
+			OnlyAsked->Add(Answer);
+			continue;
+		}
 		Defender->ApplyGameplayEffectSpecToSelf(Spec);
 	}
-	return Bursts.Num();
+	return OnlyAsked ? 0 : Bursts.Num();
 }
 
 FGameplayTag UCataclysmSkillEffects::BurnTag()
@@ -4313,9 +4588,10 @@ FGameplayTag UCataclysmSkillEffects::BurnTag()
 	// Requested by name rather than declared as a native tag, for the same
 	// reason CataclysmAbilitySlots requests the slot tags by name: a native
 	// declaration would create the tag whether or not the workbook still lists
-	// it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Burn")), /*ErrorIfNotFound=*/false);
+	// it, hiding exactly the disagreement that matters. Searched for once and then
+	// kept, as every function here that answers with one tag keeps its own.
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Burn"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::ApplyBurn(AActor* Instigator, AActor* Target,
@@ -4398,32 +4674,32 @@ FGameplayTag UCataclysmSkillEffects::StunnedTag()
 	// Requested by name rather than declared natively, for the reason BurnTag
 	// gives: a native declaration would create the tag whether or not the
 	// workbook still lists it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Stunned")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Stunned"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::StunImmuneTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.StunImmune")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.StunImmune"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::KnockedDownTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.KnockedDown")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.KnockedDown"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::PinnedTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Pinned")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Pinned"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::StaggeredTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Staggered")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Staggered"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsStunned(const AActor* Actor)
@@ -4503,8 +4779,8 @@ FGameplayTag UCataclysmSkillEffects::UntargetableTag()
 	// Requested by name rather than declared natively, for the reason `BurnTag`
 	// gives: a native declaration would create the tag whether or not the
 	// workbook still lists it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Untargetable")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Untargetable"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::ApplyUntargetable(AActor* Instigator,
@@ -4689,23 +4965,16 @@ namespace
 			return false;
 		}
 
-		// AND THE TARGET'S CROWD CONTROL RESISTANCE SHORTENS THE MOVE, at 100
-		// stopping it entirely. Since 2026-09-05; before it the stat did
-		// nothing about being shoved at all.
+		// AND THE TARGET'S CROWD CONTROL RESISTANCE SHORTENS THE MOVE. Since
+		// 2026-09-05; before it the stat did nothing about being shoved at all.
+		// SOMETHING IS ALWAYS LEFT OF IT HERE, because a resistance of 100 or
+		// more is an immunity and refused the move above.
 		//
 		// HERE RATHER THAN IN THE FOUR VERBS ABOVE, for the reason the
 		// immunity check gives: a knockback, a pull, a drag and a launch are
 		// one body with four directions and this is that body.
-		//
-		// BEFORE THE DIMINISHING-RETURNS SHARE, so a fully resisted shove does
-		// not spend the target's window, which is what the immunity check
-		// above is placed early for.
 		const float Reach = UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
 			Target, Offset.Size());
-		if (Reach <= 0.0f)
-		{
-			return false;
-		}
 		const FVector Resisted = Offset.GetSafeNormal() * Reach;
 
 		float Share = 1.0f;
@@ -4847,7 +5116,16 @@ void UCataclysmSkillEffects::NoteCrowdControlReceived(const AActor* Instigator, 
 	if (UCataclysmAbilitySystemComponent* Taking =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target)))
 	{
-		Taking->NoteCrowdControlReceived(UCataclysmCombatEvents::AttackerOf(const_cast<AActor*>(Instigator)), bRefused);
+		AActor* By = UCataclysmCombatEvents::AttackerOf(const_cast<AActor*>(Instigator));
+		// A REFUSAL IS ANSWERED ON "THAT ENEMY" (Nothing Moves You) OR "THE ENEMY THAT APPLIED IT" (Immovable Object), so it
+		// names nobody when there is no such enemy: for the character's own act, and for a dungeon rule's, whose source
+		// (`ACataclysmFloorHazardSource`) has an ability system and is no character, so a stun would mark it and count as
+		// crowd control the character applied. The Ravager's tree edit of 2026-12-21.
+		if (bRefused && (By == Target || !Cast<ACataclysmCharacterBase>(By)))
+		{
+			By = nullptr;
+		}
+		Taking->NoteCrowdControlReceived(By, bRefused);
 	}
 }
 
@@ -4895,18 +5173,10 @@ bool UCataclysmSkillEffects::ApplyStagger(AActor* Instigator, AActor* Target,
 			return ApplyTagForDuration(Instigator, Target, StaggeredTag(), Seconds);
 		}
 
-		const float MaxHealth = Struck->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		const float Health = Struck->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetHealthAttribute());
-		if (MaxHealth > 0.0f)
+		// Below nought for a target with no maximum health, which no ceiling refuses.
+		if (UCataclysmHealthDebt::HealthCountedPercent(Struck) > 100.0f - Reduction)
 		{
-			const float Percent =
-				FMath::Clamp(Health / MaxHealth * 100.0f, 0.0f, 100.0f);
-			if (Percent > 100.0f - Reduction)
-			{
-				return false;
-			}
+			return false;
 		}
 	}
 
@@ -4994,6 +5264,38 @@ namespace
 	}
 }
 
+void UCataclysmSkillEffects::NoteEnemyMoved(AActor* Instigator, AActor* Target)
+{
+	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+	if (!IsValid(Target) || (Fixed && Fixed->NothingMovesIt()))
+	{
+		return;
+	}
+	AActor* Owner = UCataclysmCombatEvents::AttackerOf(Instigator);
+	UCataclysmAbilitySystemComponent* Mover =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Owner));
+	if (Mover && UCataclysmTeams::AttitudeBetween(Owner, Target) == ETeamAttitude::Hostile)
+	{
+		Mover->NoteEnemyMoved(Target);
+	}
+}
+
+void UCataclysmSkillEffects::NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target)
+{
+	if (!RefusesToBeMoved(Instigator, Target))
+	{
+		NoteEnemyMoved(Instigator, Target);
+	}
+}
+
+bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AActor* Target)
+{
+	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+	return (Fixed && Fixed->NothingMovesIt())
+		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
+}
+
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
 											float DistanceCm, bool* bOutStoppedShort)
 {
@@ -5039,7 +5341,8 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 	// A TARGET THAT CANNOT BE KNOCKED BACK IS NOT MOVED, AND NOT STAGGERED
 	// EITHER. Issue #1755, Set Stance. Asked of the target through the pipeline
 	// so a row that holds only while an enemy is near reaches it, and before the
-	// displacement so a refused shove spends none of the target's window.
+	// displacement so a refused shove spends none of the target's window. AND IT
+	// IS TOLD, as every immunity's refusal is, since 2026-12-21.
 	if (const UCataclysmAbilitySystemComponent* Held =
 			Cast<UCataclysmAbilitySystemComponent>(
 				UCataclysmTargeting::AbilitySystemOf(Target)))
@@ -5047,6 +5350,7 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 		if (Held->StatForSkill(FName(KnockbackSuppressedStat),
 							   FGameplayTagContainer(), 0.0f) > 0.0f)
 		{
+			NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 			return false;
 		}
 	}
@@ -5062,6 +5366,7 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 	// resistance took to nothing, returned above and staggers nothing.
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5083,7 +5388,7 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 	// AND A TARGET THAT CANNOT BE KNOCKED BACK IS NOT PUSHED ASIDE EITHER, as `ApplyKnockbackFrom` asks (issue #1755, Set
 	// Stance), before the displacement so a refused push spends none of the target's window. Added 2026-12-13 with the
 	// charges' knock aside, ruled by the coordinating session; until then a Cinder Rush wave pushed a Set Stance target
-	// aside.
+	// aside. It is told as that refusal is.
 	if (const UCataclysmAbilitySystemComponent* Held =
 			Cast<UCataclysmAbilitySystemComponent>(
 				UCataclysmTargeting::AbilitySystemOf(Target)))
@@ -5091,6 +5396,7 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 		if (Held->StatForSkill(FName(KnockbackSuppressedStat),
 							   FGameplayTagContainer(), 0.0f) > 0.0f)
 		{
+			NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 			return false;
 		}
 	}
@@ -5104,6 +5410,7 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 	}
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5136,7 +5443,10 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	if (Toward.IsNearlyZero())
 	{
 		// Already standing on the instigator, which is where a pull would put
-		// it. Nothing to do, and no direction to do it in.
+		// it. Nothing to do, and no direction to do it in. IT COUNTS AS MOVED FOR
+		// THE SINGULARITY'S TREE all the same, so a pull pays for an enemy at its
+		// end point as for one a step beside it (2026-12-21).
+		NoteEnemyAlreadyThere(Instigator, Target);
 		return false;
 	}
 
@@ -5161,6 +5471,7 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	// caster has moved, so it staggers too.
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5189,15 +5500,8 @@ bool UCataclysmSkillEffects::ApplyLaunch(AActor* Instigator, AActor* Target,
 
 FGameplayTag UCataclysmSkillEffects::DeadTag()
 {
-	// REMEMBERED ONCE FOUND, because `IsDead` is asked many times for each creature in every frame. Issue #3032. Still
-	// asked for by name, for the reason `BurnTag` gives. Every caller is on the game thread.
-	static FGameplayTag Dead;
-	if (!Dead.IsValid())
-	{
-		Dead = UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
-	}
-	return Dead;
+	static const FCataclysmNamedTag Named(TEXT("State.Dead"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsDead(const AActor* Actor)
@@ -5433,11 +5737,11 @@ float UCataclysmSkillEffects::AfterCrowdControlResistance(const AActor* Target,
 	}
 
 	// ASKED THROUGH THE STAT PIPELINE RATHER THAN READ OFF THE ATTRIBUTE, so a
-	// CONDITIONED row can reach it. Issue #1515. `Ravager_keystone_spine_003`
-	// Unstoppable grants this stat only "while an enemy is within 4 metres of
-	// you", and a conditioned row is never folded into a gameplay attribute --
-	// so reading the attribute would report the base for ever and the node would
-	// do nothing. Same defect, same repair, as evasion in #1784 and the
+	// CONDITIONED row can reach it. Issue #1515. `Necromancer_basic_gr_c0`
+	// Steadfast Among Them doubles what it adds to this stat only while five
+	// minions are within 6 metres, and a conditioned row is never folded into a
+	// gameplay attribute -- so reading the attribute would leave that half out
+	// for ever. Same defect, same repair, as evasion in #1784 and the
 	// regeneration rates in #1038.
 	//
 	// THE ATTRIBUTE IS THE FALLBACK, so nothing changes for a target the
@@ -5562,19 +5866,9 @@ bool UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(
 		return false;
 	}
 
-	const float CeilingMaxHealth = Controlled->GetNumericAttribute(MaxHealthAttribute);
-	if (CeilingMaxHealth <= 0.0f)
-	{
-		return false;
-	}
-
-	// ABOVE, NOT AT: a target at exactly the ceiling can be controlled.
-	const float HealthPercent = FMath::Clamp(
-		Controlled->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetHealthAttribute())
-			/ CeilingMaxHealth * 100.0f,
-		0.0f, 100.0f);
-	return HealthPercent > 100.0f - CeilingReduction;
+	// ABOVE, NOT AT: a target at exactly the ceiling can be controlled. Below nought for a target with no maximum
+	// health, which no ceiling refuses.
+	return UCataclysmHealthDebt::HealthCountedPercent(Controlled) > 100.0f - CeilingReduction;
 }
 
 bool UCataclysmSkillEffects::ApplyStun(AActor* Instigator, AActor* Target,
@@ -5610,30 +5904,34 @@ bool UCataclysmSkillEffects::ApplyStun(AActor* Instigator, AActor* Target,
 	DurationSeconds = HeldSecondsAfterCrowdControlResistance(Target, DurationSeconds);
 	if (DurationSeconds <= 0.0f)
 	{
-		return false;
-	}
-
-	// RULE TWO: A STUNNED TARGET CANNOT BE STUNNED AGAIN FOR FIVE SECONDS.
-	// Checked first because it is the cheapest and because it applies to every
-	// stun, designed or incidental. A designed stun does not escape it: that is
-	// the whole reason the Brute's Stomp has a five second cooldown rather than
-	// a cooldown from the Heavy slot's one-to-four second band.
-	if (HasTag(Target, StunImmuneTag()))
-	{
+		// 100 OR MORE IS AN IMMUNITY, so the character refused it, as below. Since 2026-12-21.
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 
 	// AND A SKILL THE TARGET IS RUNNING MAY REFUSE IT OUTRIGHT. Section VI of
 	// the design document sanctions skill-stated immunity, and a row writing
-	// `Immune=Stun` or `Immune=CrowdControl` says so.
+	// `Immune=Stun` or `Immune=CrowdControl` says so. So may a node or an item.
 	//
-	// BESIDE THE WINDOW ABOVE RATHER THAN BELOW THE DAMAGE THRESHOLD, because
+	// ABOVE THE DAMAGE THRESHOLD, because
 	// it applies to a designed one as much as to an incidental one: "cannot be
-	// stunned" is not a question about how hard the blow was.
+	// stunned" is not a question about how hard the blow was. AND ABOVE THE FIVE
+	// SECOND WINDOW, since the Ravager's tree edit of 2026-12-21, so that a stun
+	// an immunity stops inside that window is answered as any other is.
 	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Stun")))
 	{
 		// AND THE CHARACTER IMMUNE TO IT REFUSED IT, the War trees' slice E1 (2026-11-27).
 		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+
+	// RULE TWO: A STUNNED TARGET CANNOT BE STUNNED AGAIN FOR FIVE SECONDS.
+	// It applies to every
+	// stun, designed or incidental. A designed stun does not escape it: that is
+	// the whole reason the Brute's Stomp has a five second cooldown rather than
+	// a cooldown from the Heavy slot's one-to-four second band.
+	if (HasTag(Target, StunImmuneTag()))
+	{
 		return false;
 	}
 
@@ -5741,6 +6039,20 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	DurationSeconds = HeldSecondsAfterCrowdControlResistance(Target, DurationSeconds);
 	if (DurationSeconds <= 0.0f)
 	{
+		// 100 OR MORE IS AN IMMUNITY, so the character refused it, as a stun's is.
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+
+	// AND A SKILL THE TARGET IS RUNNING MAY REFUSE IT OUTRIGHT. Section VI of
+	// the design document sanctions skill-stated immunity, and a row writing
+	// `Immune=Knockdown` or `Immune=CrowdControl` says so. So may a node or an
+	// item. ABOVE THE WINDOW AND THE DAMAGE THRESHOLD, for the reasons
+	// `ApplyStun` gives.
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Knockdown")))
+	{
+		// AND THE CHARACTER IMMUNE TO IT REFUSED IT, the War trees' slice E1 (2026-11-27).
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 
@@ -5757,20 +6069,6 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	// stunned -- which is only true because both read and write this one tag.
 	if (HasTag(Target, StunImmuneTag()))
 	{
-		return false;
-	}
-
-	// AND A SKILL THE TARGET IS RUNNING MAY REFUSE IT OUTRIGHT. Section VI of
-	// the design document sanctions skill-stated immunity, and a row writing
-	// `Immune=Knockdown` or `Immune=CrowdControl` says so.
-	//
-	// BESIDE THE WINDOW ABOVE RATHER THAN BELOW THE DAMAGE THRESHOLD, because
-	// it applies to a designed one as much as to an incidental one: "cannot be knocked
-	// down" is not a question about how hard the blow was.
-	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Knockdown")))
-	{
-		// AND THE CHARACTER IMMUNE TO IT REFUSED IT, the War trees' slice E1 (2026-11-27).
-		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 
@@ -5827,6 +6125,51 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	ApplyStagger(Instigator, Target);
 
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
+	return true;
+}
+
+bool UCataclysmSkillEffects::IsKnockedDownAndNotKeptLonger(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	return Running.bFound && Running.Handle != Theirs->KnockdownKeptLonger;
+}
+
+bool UCataclysmSkillEffects::KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	if (!Running.bFound || Running.Handle == Theirs->KnockdownKeptLonger)
+	{
+		return false;
+	}
+	// ONCE EACH KNOCKDOWN, WHATEVER COMES OF IT: noted before anything below may refuse.
+	Theirs->KnockdownKeptLonger = Running.Handle;
+
+	// THE REFUSAL AND THE SHARES `ApplyKnockdown` AND `ApplyTagForDuration` GIVE A KNOCKDOWN, in their order. The header
+	// says why none of the anti-stun-lock rules is asked: this is no second hold.
+	if (Seconds <= 0.0f || CrowdControlRefusedByHealthCeiling(Instigator, Target))
+	{
+		return false;
+	}
+	float Longer = HeldSecondsAfterCrowdControlResistance(Target, Seconds);
+	if (UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		Longer *= DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator));
+	}
+	Longer = UCataclysmDebuffs::DurationOn(Theirs, Longer, FGameplayTagContainer(KnockedDownTag()));
+	if (Longer <= 0.0f)
+	{
+		return false;
+	}
+
+	// BOTH RUNNING EFFECTS MOVED BY AS MUCH, the hold and the immunity it opened. One with no end is left as it is.
+	RefreshRunningApplication(Theirs, Running, Running.SecondsLeft + Longer);
+	const FRunningApplication Immune = RunningApplicationOf(Theirs, StunImmuneTag());
+	RefreshRunningApplication(Theirs, Immune, Immune.SecondsLeft + Longer);
 	return true;
 }
 
@@ -5859,12 +6202,13 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 
 	// THE TARGET'S CROWD CONTROL RESISTANCE SHORTENS IT, AND AT 100 IT DOES NOT LAND AT ALL, by whatever applies the
 	// pin, as a stun, a knockdown, a fear, a silence and a taunt are shortened. And a target immune to a pin is not
-	// pinned; that refusal is noted as a refused crowd control, as a stun's is. Ruled by the coordinating session
+	// pinned; either refusal is noted as a refused crowd control, as a stun's is. Ruled by the coordinating session
 	// 2026-12-18, so every pin obeys what the root after a stagger alone asked before, and is shortened as every other
 	// hold is. The header says why. In the stun's order: the resistance first, then the immunity.
 	DurationSeconds = HeldSecondsAfterCrowdControlResistance(Target, DurationSeconds);
 	if (DurationSeconds <= 0.0f)
 	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
@@ -5884,12 +6228,11 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	// carries no statement, so on such a target the newest pin replaces the
 	// running one as before. No figure can differ there, only the time left.
 	const float Stated = FMath::Max(0.0f, DamageTakenIncrease);
+	const float OnTarget = SecondsLaidOn(Instigator, Target, Pinned, DurationSeconds);
 	const FRunningApplication Running = RunningApplicationOf(Defender, Pinned);
 	if (Running.bFound && Running.Stated >= Stated)
 	{
-		RefreshRunningApplication(Defender, Running,
-			UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-										  FGameplayTagContainer(Pinned)));
+		RefreshRunningApplication(Defender, Running, OnTarget);
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s pinned %s again stating %.0f%%, and the running pin's "
 				 "%.0f%% stands."),
@@ -5908,9 +6251,6 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 		return ApplyTagForDuration(Instigator, Target, Pinned, DurationSeconds);
 	}
 
-	const float OnTarget =
-		UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-									  FGameplayTagContainer(Pinned));
 	if (OnTarget <= 0.0f)
 	{
 		return false;
@@ -6016,29 +6356,8 @@ bool UCataclysmSkillEffects::ApplyTagForDuration(
 		return false;
 	}
 
-	// AND THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS. Issue
-	// #1033. Two Masochist nodes lengthen the harmful effects on the
-	// character itself, because eleven nodes in that branch pay it for each
-	// one it carries. Unchanged for every other character in the game.
-	//
-	// ONE OF THE TWO PATHS THAT APPLY A LASTING EFFECT, and the other is
-	// `ApplyDamageOverTime`. Honouring one and not the other would lengthen a
-	// stun and not a burn, or the reverse, with nothing reporting it.
-	//
-	// AND THE INSTIGATOR'S LENGTHENING BEFORE IT. Issue #1833,
-	// `debuff_duration`. ONLY ON AN ENEMY: a tag a character puts on itself or
-	// on an ally is a buff or a state, and "debuffs you apply to enemies" is
-	// the sentence. Ruled 2026-09-30. `IsHostileTo` answers no for the
-	// instigator itself, so no separate "not the target" test is needed.
-	const float Lengthened = UCataclysmTargeting::IsHostileTo(Target, Instigator)
-		? DurationSeconds * DebuffDurationMultiplierOf(Source)
-		: DurationSeconds;
-	// ASKED WITH THE EFFECT'S OWN TAG. Ruled 2026-10-06. A tag under the damage
-	// over time parent satisfies a row requiring that parent, as any child tag
-	// satisfies its parent.
-	const float OnTarget =
-		UCataclysmDebuffs::DurationOn(Defender, Lengthened,
-									  FGameplayTagContainer(EffectTag));
+	// HOW LONG IT REALLY LASTS, by the instigator's stat and then the target's.
+	const float OnTarget = SecondsLaidOn(Instigator, Target, EffectTag, DurationSeconds);
 	if (OnTarget <= 0.0f)
 	{
 		// A DURATION THE TARGET'S STAT TOOK TO NOTHING APPLIES NOTHING, rather
@@ -6282,6 +6601,14 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	{
 		return false;
 	}
+	// AND AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
+	// also stop Madness?", so that "no crowd control can be applied to you" needs no exception. The refusal is told to the
+	// one it would have maddened, as a stun's is.
+	if (bMadness && UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Madness")))
+	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
 	const bool bApplied = ApplyNamedEffectOnly(Instigator, Target, EffectTag, DurationSeconds,
 											   Magnitude, DamageType);
 	if (bMadness && bApplied)
@@ -6347,11 +6674,21 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 	// all still takes the tag, so a curse is never silently refused for want of
 	// a stat it does not carry.
 	TArray<FGameplayAttribute> Held;
+	const FGameplayAttribute OneForEveryType = UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute();
 	for (const FGameplayAttribute& Stat : Stats)
 	{
 		if (Defender->HasAttributeSetForAttribute(Stat))
 		{
 			Held.Add(Stat);
+		}
+		// A CREATURE HAS ONE RESISTANCE, WHICH MEETS EVERY TYPE, so an effect that names any of a player's eight lowers
+		// that one, once: a Battle Cry or an Abyssal Aura, whose rows name them, and a Shred of the type of the skill that
+		// lays it. Haunting's cut has read it so since 2026-11-24 (`EnemyModifiersApplyHauntingCut`). Until 2026-12-21
+		// each of these on a creature was its name and lowered nothing, and thirteen skills lay a Shred.
+		else if (Stat.GetAttributeSetClass() == UCataclysmResistanceAttributeSet::StaticClass()
+				 && Defender->HasAttributeSetForAttribute(OneForEveryType))
+		{
+			Held.AddUnique(OneForEveryType);
 		}
 	}
 
@@ -6384,12 +6721,13 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 	// 2026-10-13. Before the refresh below, so a weaker application records it.
 	UCataclysmDebuffs::NoteLaid(Instigator, Target, EffectTag, /*bIsASpreadCopy=*/false);
 
+	// THE SAME TIME WHETHER IT IS FIRST LAID OR REFRESHED.
+	const float OnTarget = SecondsLaidOn(Instigator, Target, EffectTag, DurationSeconds);
+
 	const FRunningApplication Running = RunningApplicationOf(Defender, EffectTag);
 	if (Running.bFound && Running.Stated >= Stated)
 	{
-		RefreshRunningApplication(Defender, Running,
-			UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-										  FGameplayTagContainer(EffectTag)));
+		RefreshRunningApplication(Defender, Running, OnTarget);
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s applied %s to %s stating %.0f, and the running one stating "
 				 "%.0f stands."),
@@ -6453,8 +6791,6 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 		Size = FMath::Clamp(Size, 0.0f, Most);
 	}
 
-	const float OnTarget = UCataclysmDebuffs::DurationOn(Defender, DurationSeconds,
-														 FGameplayTagContainer(EffectTag));
 	if (OnTarget <= 0.0f)
 	{
 		return false;
@@ -6637,6 +6973,8 @@ int32 UCataclysmSkillEffects::CopyDebuffsTo(
 								 /*Magnitude=*/0.0f, DamageType))
 			{
 				++Applied;
+				// AND A COPY OF A HEX WHOSE BURN TICKS SPLASH SPLASHES THEM TOO (DEM-WND-P-6, ruled 2026-12-21).
+				UCataclysmDebuffSkill::CarryTheSplashTo(From, Recipient, Curse);
 			}
 		}
 	}

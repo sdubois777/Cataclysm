@@ -85,6 +85,18 @@ def test_a_stall_names_the_cost_that_was_above_its_usual(capture: bench.Capture)
     assert over[0] == ("Exclusive/GameThread/Animation", 20.0)
 
 
+@pytest.mark.parametrize("late", [0, 1])
+def test_a_stall_names_the_costs_of_its_own_frame(tmp_path: pathlib.Path, late: int) -> None:
+    """Unreal 5.8 writes a frame's length one row below its costs; a version that does not is read rightly too."""
+    animation = [10.0, 12.0, 80.0, 12.0, 12.0, 10.0]
+    # A LENGTH IS ITS FRAME'S COSTS AND A LITTLE MORE. One row late, the first is the time before the recording began.
+    lengths = [2000.0] * late + [cost + 0.2 for cost in animation]
+    rows = [f",{length},9,4,1,{cost}" for length, cost in zip(lengths, animation, strict=False)]
+    read = bench.read_capture(write(tmp_path / "l.csv", [HEADER, *rows]))
+    assert read.column("FrameTime") == [cost + 0.2 for cost in animation][:len(animation) - late]
+    assert bench.stalls(read) == [(2, 80.2, [("Exclusive/GameThread/Animation", 68.0)])]
+
+
 def test_a_comparison_gives_the_change_and_its_share(tmp_path: pathlib.Path) -> None:
     before = bench.read_capture(write(tmp_path / "b.csv", [HEADER, ",20,10,4,1,2", ",20,10,4,1,2"]))
     after = bench.read_capture(write(tmp_path / "c.csv", [HEADER, ",15,10,4,1,1", ",15,10,4,1,1"]))

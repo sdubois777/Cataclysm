@@ -539,9 +539,10 @@ SOURCE_DIR = REPO_ROOT / "game" / "Source" / "Cataclysm"
 #: into `UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn`, so the
 #: Greatsword's Gravebell can give it from a strike (issue #2885, the Death
 #: draft's N4); both call it, so this reads the one body they share.
+#: `OrderEveryCommandedStrikeOn` hands its one enemy to this one since 2026-12-21, when Compel's lance may strike several.
 RULE_STRIKES = [
     ("AbilitySystem/CataclysmSkillTemplate.cpp",
-     "int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn(", "\n}"),
+     "int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(", "\n}"),
 ]
 
 

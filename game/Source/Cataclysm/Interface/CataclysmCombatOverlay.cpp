@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmCombatOverlay.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -13,6 +14,7 @@
 // For asking whether this character can move Fervour at all. Issue #954.
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmRisenImps.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
@@ -29,6 +31,7 @@
 #include "Character/CataclysmChorusSourceCharacter.h"
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmVeinCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmCarcassCharacter.h"
@@ -77,6 +80,7 @@ const TCHAR* UCataclysmCombatOverlay::BarBackingHex = TEXT("0A0F12");
 const TCHAR* UCataclysmCombatOverlay::HealthFillHex = TEXT("C0392B");
 const TCHAR* UCataclysmCombatOverlay::FollowerHealthFillHex = TEXT("3FA34D");
 const TCHAR* UCataclysmCombatOverlay::HealthReservedHex = TEXT("4A1712");
+const TCHAR* UCataclysmCombatOverlay::HealthOwedHex = TEXT("7A4A40");
 const TCHAR* UCataclysmCombatOverlay::ShieldFillHex = TEXT("4FA3E3");
 const TCHAR* UCataclysmCombatOverlay::TemporaryAbsorbFillHex = TEXT("E8D9A0");
 const TCHAR* UCataclysmCombatOverlay::ManaFillHex = TEXT("2E4FC0");
@@ -468,6 +472,15 @@ FString UCataclysmCombatOverlay::PoolTextFor(float Current, float Maximum)
 						   FMath::RoundToInt(Maximum));
 }
 
+FString UCataclysmCombatOverlay::CountsAsTextFor(float Current, float Counted)
+{
+	// The rule of `PoolTextFor`: what is above nought never reads nought. Two figures that read the same say nothing.
+	const auto Figure = [](float Value) { return Value > 0.0f ? FMath::Max(1, FMath::RoundToInt(Value)) : 0; };
+	return Counted < 0.0f || Figure(Counted) == Figure(Current)
+		? FString()
+		: FString::Printf(TEXT(", counts as %d"), Figure(Counted));
+}
+
 float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
 {
 	if (Maximum <= 0.0f)
@@ -652,10 +665,13 @@ FString UCataclysmCombatOverlay::SilencedTextFor(const AActor* Actor)
 
 namespace
 {
-	/** `Word` while a living actor holds the tag named `TagName`, else empty. Issue #2379. */
-	FString WordWhileHeld(const AActor* Actor, const TCHAR* TagName, const TCHAR* Word)
+	/**
+	 * `Word` while a living actor holds the tag `Named`, else empty. Issue #2379. Each caller keeps its named tag in a
+	 * static, because the line over a creature asks for every word in every frame. Issue #3032.
+	 */
+	FString WordWhileHeld(const AActor* Actor, const FCataclysmNamedTag& Named, const TCHAR* Word)
 	{
-		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(TagName), /*ErrorIfNotFound=*/false);
+		const FGameplayTag Tag = Named.Get();
 		return Tag.IsValid() && UCataclysmSkillEffects::HasTag(Actor, Tag) && !UCataclysmSkillEffects::IsDead(Actor)
 			? FString(Word)
 			: FString();
@@ -664,29 +680,34 @@ namespace
 
 FString UCataclysmCombatOverlay::CrippledTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Cripple"), TEXT("Crippled"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Cripple"));
+	return WordWhileHeld(Actor, Named, TEXT("Crippled"));
 }
 
 FString UCataclysmCombatOverlay::WeakenedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Weaken"), TEXT("Weakened"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Weaken"));
+	return WordWhileHeld(Actor, Named, TEXT("Weakened"));
 }
 
 FString UCataclysmCombatOverlay::ShreddedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Shred"), TEXT("Shredded"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Shred"));
+	return WordWhileHeld(Actor, Named, TEXT("Shredded"));
 }
 
 FString UCataclysmCombatOverlay::StunnedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("State.Stunned"), TEXT("Stunned"));
+	static const FCataclysmNamedTag Named(TEXT("State.Stunned"));
+	return WordWhileHeld(Actor, Named, TEXT("Stunned"));
 }
 
 FString UCataclysmCombatOverlay::WitheringTextFor(const AActor* Actor)
 {
 	// THE STATUS AND THE COUNT, BOTH. The status lasts exactly as long as the count does, but a count with no
 	// status (cleared some other way) or a status with no count shows nothing rather than a misleading figure.
-	if (WordWhileHeld(Actor, TEXT("Status.Debuff.Withering"), TEXT("Withering")).IsEmpty())
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Withering"));
+	if (WordWhileHeld(Actor, Named, TEXT("Withering")).IsEmpty())
 	{
 		return FString();
 	}
@@ -706,7 +727,8 @@ FString UCataclysmCombatOverlay::InfernalBrandTextFor(const AActor* Actor)
 	// TEXT, THE BARE NAME STAYS WHILE THE STATUS IS HELD WITH NO STACK: an explosion spends the stacks and leaves the
 	// status for the rest of its eight seconds, and before this text the effects list named that status, so a spent
 	// brand keeps the name it was shown with (`Cataclysm.PlayerEffects.PastEightTheRestAreCountedAsMore`).
-	const FString Word = WordWhileHeld(Actor, TEXT("Status.Debuff.InfernalBrand"), TEXT("Infernal Brand"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.InfernalBrand"));
+	const FString Word = WordWhileHeld(Actor, Named, TEXT("Infernal Brand"));
 	if (Word.IsEmpty())
 	{
 		return FString();
@@ -724,13 +746,15 @@ FString UCataclysmCombatOverlay::InfernalBrandTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::WitheredTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Wither"), TEXT("Withered"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Wither"));
+	return WordWhileHeld(Actor, Named, TEXT("Withered"));
 }
 
 FString UCataclysmCombatOverlay::TouchOfNothingTextFor(const AActor* Actor)
 {
 	// THE STATUS AND THE COUNT, BOTH, as Withering's text asks.
-	if (WordWhileHeld(Actor, TEXT("Status.Debuff.TouchofNothing"), TEXT("Touch of Nothing")).IsEmpty())
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.TouchofNothing"));
+	if (WordWhileHeld(Actor, Named, TEXT("Touch of Nothing")).IsEmpty())
 	{
 		return FString();
 	}
@@ -963,8 +987,7 @@ FString UCataclysmCombatOverlay::VeinTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 {
-	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
-	return Enemy && Enemy->bIsAVoidling && !UCataclysmSkillEffects::IsDead(Actor)
+	return Actor && Actor->IsA<ACataclysmVoidlingCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
 		? FString(TEXT("Voidling"))
 		: FString();
 }
@@ -1363,6 +1386,18 @@ float UCataclysmCombatOverlay::HealthReservedOf(const AActor* Actor)
 	return Reserving ? Reserving->HealthReserved() : 0.0f;
 }
 
+float UCataclysmCombatOverlay::HealthCountedOf(const AActor* Actor)
+{
+	return VitalsSetOf(Actor) ? UCataclysmHealthDebt::HealthCounted(UCataclysmTargeting::AbilitySystemOf(Actor)) : -1.0f;
+}
+
+float UCataclysmCombatOverlay::FervourCountedOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Holding =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Holding && Holding->GetSet<UCataclysmClassResourceAttributeSet>() ? Holding->FervourCountedAsHeld() : -1.0f;
+}
+
 float UCataclysmCombatOverlay::ManaReservedOf(const AActor* Actor)
 {
 	const UCataclysmAbilitySystemComponent* Reserving =
@@ -1387,7 +1422,7 @@ float UCataclysmCombatOverlay::AbsorbSegmentFractionFor(float Absorb, float MaxS
 }
 
 FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart,
-												  bool bCriticalStrikesFillIt)
+												  bool bBarrier)
 {
 	if (Absorb <= 0.0f)
 	{
@@ -1401,9 +1436,9 @@ FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield,
 	TArray<FString> Parts;
 	if (Leech >= AbsorbPartFloor)
 	{
-		// "BARRIER" ONCE CRITICAL STRIKES FILL IT TOO (Thick Skin, 2026-12-21), the word its sentence uses.
-		Parts.Add(FString::Printf(TEXT("%d %s"), FigureFor(Leech),
-								  bCriticalStrikesFillIt ? TEXT("barrier") : TEXT("overleech")));
+		// "BARRIER" ONCE CRITICAL STRIKES OR HEALING WITHOUT ROOM FILL IT TOO (Thick Skin and Glutton, 2026-12-21), the
+		// word their sentences use.
+		Parts.Add(FString::Printf(TEXT("%d %s"), FigureFor(Leech), bBarrier ? TEXT("barrier") : TEXT("overleech")));
 	}
 	if (Rest >= AbsorbPartFloor || Parts.IsEmpty())
 	{
@@ -1442,7 +1477,8 @@ namespace CataclysmAbsorbPopup
 TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent,
 															  float MaxHealth, float LeechDecayPercentPerSecond,
 															  const FString& LeechSource,
-															  float CriticalStrikeKeepsItSeconds)
+															  float CriticalStrikeKeepsItSeconds,
+															  float HealingKeepsItSeconds)
 {
 	TArray<FString> Lines;
 	if (Absorb <= 0.0f)
@@ -1456,28 +1492,55 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	{
 		// ITS CAP, WHEN ONE IS KNOWN: the largest row's per cent of the whole maximum health, as `NoteLeechHealed` caps it.
 		const float Cap = MaxHealth * LeechCapPercent / 100.0f;
-		FString Source = LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource;
-		// ONE BARRIER WITH TWO SOURCES (Thick Skin and Open Wounds, 2026-12-21): both are named when both can fill it, and
-		// what a player of only Thick Skin holds never says "overleech". A decay row is held with every cap row, so its
-		// figure says whether leech can fill it.
+		// ONE BARRIER WITH THREE SOURCES (Thick Skin, Glutton and Open Wounds, 2026-12-21): each that can fill it is named,
+		// and what a player without Open Wounds holds never says "overleech". A decay row is held with every cap row, so
+		// its figure says whether leech can fill it.
 		const bool bCriticalStrikesFillIt = CriticalStrikeKeepsItSeconds > 0.0f;
-		const bool bLeechFillsIt = !bCriticalStrikesFillIt || LeechDecayPercentPerSecond > 0.0f;
+		const bool bHealingFillsIt = HealingKeepsItSeconds > 0.0f;
+		const bool bBarrier = bCriticalStrikesFillIt || bHealingFillsIt;
+		const bool bLeechFillsIt = !bBarrier || LeechDecayPercentPerSecond > 0.0f;
+		TArray<FString> Sources;
 		if (bCriticalStrikesFillIt)
 		{
-			Source = bLeechFillsIt ? FString::Printf(TEXT("your critical strikes and %s"), *Source)
-								   : FString(TEXT("your critical strikes"));
+			Sources.Add(TEXT("your critical strikes"));
 		}
-		const TCHAR* Named = bCriticalStrikesFillIt ? TEXT("Barrier") : TEXT("Overleech");
+		if (bHealingFillsIt)
+		{
+			Sources.Add(TEXT("healing you have no room for"));
+		}
+		if (bLeechFillsIt)
+		{
+			Sources.Add(LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource);
+		}
+		const FString LastSource = Sources.Pop();
+		const FString Source = Sources.IsEmpty()
+			? LastSource
+			: FString::Printf(TEXT("%s and %s"), *FString::Join(Sources, TEXT(", ")), *LastSource);
+		const TCHAR* Named = bBarrier ? TEXT("Barrier") : TEXT("Overleech");
 		Lines.Add(LeechCapPercent > 0.0f && MaxHealth > 0.0f
 			? FString::Printf(TEXT("%s from %s: %d of at most %d (%s of maximum health)"), Named, *Source,
 							  FigureFor(Leech), FigureFor(Cap), *CataclysmAbsorbPopup::PercentText(LeechCapPercent))
 			: FString::Printf(TEXT("%s from %s: %d"), Named, *Source, FigureFor(Leech)));
+		// WITH ONE OF THE TWO ALONE, all of it goes when its seconds end. ELSE each keeps all of it for its own seconds, and
+		// a line below says what happens after them.
+		const bool bOneAlone = bCriticalStrikesFillIt != bHealingFillsIt && !bLeechFillsIt;
 		if (bCriticalStrikesFillIt)
 		{
 			const FString Kept = FString::SanitizeFloat(CriticalStrikeKeepsItSeconds, 0);
-			Lines.Add(bLeechFillsIt
-				? FString::Printf(TEXT("None of it is lost for %s seconds after a critical strike"), *Kept)
-				: FString::Printf(TEXT("All of it is lost %s seconds after your last critical strike"), *Kept));
+			Lines.Add(bOneAlone
+				? FString::Printf(TEXT("All of it is lost %s seconds after your last critical strike"), *Kept)
+				: FString::Printf(TEXT("None of it is lost for %s seconds after a critical strike"), *Kept));
+		}
+		if (bHealingFillsIt)
+		{
+			const FString Kept = FString::SanitizeFloat(HealingKeepsItSeconds, 0);
+			Lines.Add(bOneAlone
+				? FString::Printf(TEXT("All of it is lost %s seconds after the last such healing"), *Kept)
+				: FString::Printf(TEXT("None of it is lost for %s seconds after such healing"), *Kept));
+		}
+		if (bCriticalStrikesFillIt && bHealingFillsIt && !bLeechFillsIt)
+		{
+			Lines.Add(TEXT("Then all of it is lost at once"));
 		}
 		if (LeechDecayPercentPerSecond > 0.0f)
 		{
@@ -1533,7 +1596,7 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
 		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor), Absorbing->BarrierCapPercent(), MaxHealth,
 		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)),
 		LeechAbsorbOf(Actor) >= AbsorbPartFloor ? LeechAbsorbSourceOf(Actor) : FString(),
-		Absorbing->CriticalStrikeBarrierSeconds());
+		Absorbing->CriticalStrikeBarrierSeconds(), Absorbing->HealingBarrierSeconds());
 }
 
 bool UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(const AActor* Actor)
@@ -1541,6 +1604,13 @@ bool UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(const AActor* Acto
 	const UCataclysmAbilitySystemComponent* Absorbing =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
 	return Absorbing && Absorbing->CriticalStrikeBarrierSeconds() > 0.0f;
+}
+
+bool UCataclysmCombatOverlay::HealingFillsTheBarrierOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Absorbing && Absorbing->HealingBarrierSeconds() > 0.0f;
 }
 
 bool UCataclysmCombatOverlay::IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height)

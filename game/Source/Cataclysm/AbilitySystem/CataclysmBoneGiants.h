@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "TimerManager.h"
 #include "CataclysmBoneGiants.generated.h"
@@ -57,7 +58,8 @@ struct FCataclysmGiantsOfAPlayer
  *     "Route the Bone Colossus and the Abomination through ReserveFor, so reductions reach them"), asked with its type's
  *     tags, which carry no `Minion.Permanent`, so Lone Revenant's "more" still does not reach it; the player's followers are released oldest first (`UCataclysmCommand::ReleasableOldestFirst`)
  *     until it fits. When it could not fit with all of them gone, nothing is released and it does not rise; it is asked
- *     again at the next kill.
+ *     again at the next kill. UNDER MADE ROOM EACH DETONATES AS IT GOES, since 2026-12-21, as those a take releases do:
+ *     one loop does both (`UCataclysmCommand::ReleaseOldestUntil`).
  *   - LONE REVENANT (slice B's flag, read through `UCataclysmNecromancerArmy::LoneRevenantHeld`): 400% more health and
  *     damage.
  *   - GONE WHEN THE FLOOR CHANGES (`EndTheFloor`); it stays through a kept Horde arena's waves. Killed, it does not rise
@@ -105,6 +107,15 @@ public:
 	static const TCHAR* AbominationRisesStat;
 	static const TCHAR* AbominationKillPercentLessStat;
 	static const TCHAR* BoneColossusStat;
+
+	/**
+	 * The tag the Abomination alone carries, put on it as it rises, for Many Made One: "Your permanent minions and your
+	 * Abomination have +2% increased health per point". Its row for the Abomination requires this tag and its row for the
+	 * rest requires `Minion.Permanent`, which the Abomination does not carry, so Standing Army's and Lone Revenant's rows
+	 * reach it no more than before. The Bone Colossus, a giant of the same type, carries neither. 2026-12-21.
+	 */
+	static const TCHAR* AbominationTagName;
+	static FGameplayTag AbominationTag();
 
 	/** The sentence's numbers. */
 	static constexpr float AbominationKillPercent = 50.0f;

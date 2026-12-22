@@ -65,7 +65,7 @@ public:
 	 * lower a character's health and only the first is a gameplay effect:
 	 *
 	 *   a blow                a gameplay effect on the Damage meta attribute
-	 *   a health cost         `UCataclysmSkillTemplate::PayHealthCost`
+	 *   a health cost         `UCataclysmSkillTemplate::TakeHealthCost`
 	 *   a debt draining out   `UCataclysmHealthDebt::DrainIfDue`
 	 *
 	 * The last two call `UAbilitySystemComponent::ApplyModToAttribute`, so a
@@ -113,6 +113,14 @@ public:
 	 * Read in `NotifyIfHealthReachedZero`.
 	 */
 	static constexpr const TCHAR* MinionCannotDieAboveHealthPercentStat = TEXT("minion_cannot_die_above_health_percent");
+
+	/**
+	 * Unbreaking's limit (`Ravager_keystone_a_kA`, the owner's Ravager tree edit of 2026-12-21): "While three or more
+	 * enemies are within 4 metres of you, no single hit can take more than a quarter of your maximum health. A Boss's
+	 * hits are not limited." The most one hit takes from health, in per cent of maximum health. Nought means no limit.
+	 * Read in `PostGameplayEffectExecute`, where what a hit takes from health is settled.
+	 */
+	static constexpr const TCHAR* SingleHitCapPercentStat = TEXT("single_hit_cap_percent_of_maximum_health");
 
 protected:
 

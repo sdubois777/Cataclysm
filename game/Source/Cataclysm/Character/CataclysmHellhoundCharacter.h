@@ -229,6 +229,12 @@ public:
 	 * `wind_up_seconds` in the model. 0.4 + 1.5 / 3.5 is 0.8286, which both
 	 * round to 0.83. The same figure the Abyssal Warden's charge uses, because
 	 * it draws a lane of the same width.
+	 *
+	 * SHORTER THAN ITS CLIP, WHICH IS 1.1333 SECONDS, AND MEANT TO BE. It is the
+	 * one exception to that subsection's rule that a wind-up is at least as long
+	 * as the animation that shows it: the owner answered "Keep them as they are"
+	 * on 2026-11-21 when asked about the area attacks, both charges included,
+	 * issue #2808. Ruled 2026-12-21.
 	 */
 	static constexpr float HellrushWindUpSeconds = 0.83f;
 

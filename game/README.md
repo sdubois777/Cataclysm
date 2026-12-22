@@ -46,6 +46,20 @@ A clean build of both targets takes about 90 seconds on the reference machine
 (Ryzen 7 9800X3D, 32 GB, RTX 3070). That will grow substantially as real code
 lands.
 
+**To find compile faults without a build**, run one of these from the repository
+root. Neither takes the Unreal lock, so another session may be using the engine:
+
+```
+python tools/compile_check.py          # what this branch changes since it left origin/development
+python tools/compile_check.py --all    # every file; some minutes
+```
+
+It makes the generated headers, puts the source files into the groups
+UnrealBuildTool would make, and has the compiler read each group without writing
+anything. It needs one checkout on the machine that has been built, for its
+compiler options. **It does not check linking**: a function that is declared, called
+and never written passes.
+
 ## Module layout
 
 Three modules, split so that the strategy layer stays testable on its own and
@@ -121,7 +135,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Sixteen characters have art. Everything else is an engine primitive.** The
+- **Seventeen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -136,7 +150,9 @@ by `git add` with no error and no warning. Guarded by
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
   (slice L1a, 2026-12-11; the helm is provisional). The Void Nexus, the Void
   Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
-  black and purple (2026-12-21). The count is of character classes
+  black and purple, and the Void's Voidling wears that pack's melee lane minion
+  in its Dusk colours, smaller than the Imp's (steps 6 and 5b of the Void plan,
+  2026-12-21). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,

@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_death_remains_workbook as rows  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
+import without_the_necromancer_tree_edit  # noqa: E402
 
 # THE WORKBOOK WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, which rewrote rows this script wrote;
 # `without_the_every_point_pays_batch.py` says why.
@@ -50,7 +51,10 @@ def _sentence(node: str, option: int = 0) -> str:
         return without_the_every_point_pays_batch.sentence_before(node)
     with open(NODES_CSV, encoding="utf-8", newline="") as handle:
         (row,) = [row for row in csv.DictReader(handle) if row["Name"] == node]
-    return row["Description"] if option == 0 else row[f"Option{option}Description"]
+    # AND THE WORDS BEFORE THE OWNER'S TREE EDIT OF 2026-12-21, which rewrote Grave Robber's, Many Made One's, Festering's
+    # and the Bone Colossus vow's; `without_the_necromancer_tree_edit.py` says why.
+    return without_the_necromancer_tree_edit.sentence_before(
+        row["Description"] if option == 0 else row[f"Option{option}Description"])
 
 
 def test_every_ossuary_node_has_rows_and_so_do_many_made_one_and_the_two_vows():
@@ -146,6 +150,9 @@ def test_the_generated_csv_holds_the_rows():
             held = 1
             if node in without_the_every_point_pays_batch.REPLACED:
                 held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
+            # NOR IS GRAVE ROBBER'S FERVOUR, which the owner's tree edit of 2026-12-21 replaced.
+            if without_the_necromancer_tree_edit.replaced(node, row.option or 0, row):
+                held = 0
             assert written.count(key) == held, key
 
 
@@ -217,6 +224,10 @@ def test_every_weapon_skills_landing_detonates_remains_before_the_minions_rule()
     body = _code(_function_body(SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp",
                                 "int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere("))
     assert "UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());" in body
+    # NOT FOR THE BASIC ATTACK (Mantle of Bone and Festering, the owner's tree edit of 2026-12-21).
+    flat = re.sub(r"\s+", " ", body)
+    assert ("if (Slot != ECataclysmAbilitySlot::BasicAttack) { UCataclysmRemains::DetonateWhere(Self, IsInside,"
+            " DetonationsStruck.Get()); }") in flat
     # SLICE C'S RULE FOR THE MINIONS IS `DetonatesOwnMinions()`, the row's key or Lit Fuse; it asked
     # `Params.bDetonates` itself before the bundle (2026-11-26) joined the two slices.
     assert body.index("UCataclysmRemains::DetonateWhere") < body.index("DetonatesOwnMinions()")
@@ -225,12 +236,18 @@ def test_every_weapon_skills_landing_detonates_remains_before_the_minions_rule()
 def test_a_summon_chooses_its_remains_before_the_reserve_and_raises_on_them_after_holding_it():
     body = _code(_function_body(SOURCE / "AbilitySystem" / "CataclysmSkillTemplates.cpp",
                                 "ACataclysmMinion* UCataclysmSummonSkill::SummonOne()"))
-    choose = body.index("UCataclysmRemains::ChooseToRaiseOn(Self, RiftLocation)")
-    lowered = body.index("UCataclysmRemains::ReserveOnRemains(Self, Reserve)")
-    room = body.index("UCataclysmCommand::HasRoomToReserve(Self, Reserve)")
-    held = body.index("UCataclysmCommand::HoldReserve(Self, Minion, Reserve")
-    raised = body.index("UCataclysmRemains::RaiseOn(Self, Minion, RisesOn)")
-    assert choose < lowered < room < held < raised
+    flat = re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", body))
+    # EACH REMAINS IS ASKED WHETHER ITS OWN RAISE FITS, since Grave Robber (2026-12-21) prices a raise by the dead's rarity:
+    # Bone-Bound's reduction of the figure that rarity gives.
+    lowered = flat.index("return UCataclysmRemains::ReserveOnRemains( Self, FervourReserveFor(Self, Params, SkillTags, this,"
+                         " nullptr, UCataclysmRemains::RarityTakenFrom(Self, Remains)));")
+    choose = flat.index("UCataclysmRemains::ChooseToRaiseOn( Self, RiftLocation,")
+    fits = flat.index("UCataclysmCommand::HasRoomToReserve(Self, ReserveOn(Each))")
+    usual = flat.index("const float Reserve = RisesOn ? ReserveOn(RisesOn) : FervourReserveFor(Self, Params, SkillTags, this);")
+    room = flat.index("UCataclysmCommand::HasRoomToReserve(Self, Reserve)")
+    held = flat.index("UCataclysmCommand::HoldReserve(Self, Minion, Reserve")
+    raised = flat.index("UCataclysmRemains::RaiseOn(Self, Minion, RisesOn)")
+    assert lowered < choose < fits < usual < room < held < raised
 
 
 def test_the_floor_population_notes_what_the_floor_started_with_on_a_carved_arena_only():

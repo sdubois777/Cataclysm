@@ -148,8 +148,29 @@ void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float Damag
 	}
 }
 
+namespace
+{
+	/**
+	 * What multiplies this character's life leech for one hit: its increases and its more multipliers, or nought when a
+	 * row removes its life leech. One for a character with no row on it. For the leech that is not the character's own
+	 * stat: Iron Will's share of overkill, and what a skill's row states.
+	 */
+	float WhatMultipliesLifeLeech(const UCataclysmAbilitySystemComponent& Leecher, const FGameplayTagContainer& SkillTags)
+	{
+		FCataclysmStatBreakdown LifeLeech;
+		if (!Leecher.StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech))
+		{
+			return 1.0f;
+		}
+		return LifeLeech.RemovedCount > 0
+			? 0.0f
+			: FMath::Max(0.0f, 1.0f + LifeLeech.SumOfIncreases / 100.0f) * LifeLeech.MoreMultiplier;
+	}
+}
+
 void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
-							  float DamageTaken, const FGameplayTagContainer& SkillTags, float Overkill)
+							  float DamageTaken, const FGameplayTagContainer& SkillTags, float Overkill,
+							  float SkillsOwnPercent)
 {
 	if (DamageTaken <= 0.0f)
 	{
@@ -204,9 +225,13 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 		return Cataclysm->StatForSkill(FName(Stat), SkillTags, FromAttribute);
 	};
 
+	// AND THE LIFE LEECH THE SKILL'S OWN ROW STATES, beside the character's (the Void Fist's Rip Away, 2026-12-21).
+	const float OfTheSkill =
+		SkillsOwnPercent > 0.0f ? SkillsOwnPercent * WhatMultipliesLifeLeech(*Cataclysm, SkillTags) : 0.0f;
+
 	const FSource Sources[] = {
 		{ECataclysmLeechPool::Health,
-		 Asked(TEXT("life_leech"), Vitals->GetLifeLeech())},
+		 Asked(TEXT("life_leech"), Vitals->GetLifeLeech()) + OfTheSkill},
 		{ECataclysmLeechPool::Mana,
 		 Asked(TEXT("mana_leech"), Vitals->GetManaLeech())},
 		{ECataclysmLeechPool::EnergyShield,
@@ -239,15 +264,7 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 		Overkill > 0.0f ? Cataclysm->StatForSkill(FName(OverkillLeechedStat), SkillTags, 0.0f) : 0.0f;
 	if (OverkillShare > 0.0f)
 	{
-		float Multiplier = 1.0f;
-		FCataclysmStatBreakdown LifeLeech;
-		if (Cataclysm->StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech))
-		{
-			Multiplier = LifeLeech.RemovedCount > 0
-				? 0.0f
-				: FMath::Max(0.0f, 1.0f + LifeLeech.SumOfIncreases / 100.0f) * LifeLeech.MoreMultiplier;
-		}
-		const float Amount = AmountFrom(Overkill, OverkillShare * Multiplier);
+		const float Amount = AmountFrom(Overkill, OverkillShare * WhatMultipliesLifeLeech(*Cataclysm, SkillTags));
 		if (Amount > 0.0f)
 		{
 			FCataclysmLeechPayment FromOverkill;
@@ -259,8 +276,56 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 	}
 }
 
+const TCHAR* UCataclysmLeech::MeleeHitsReturnDamageTakenStat = TEXT("melee_hits_return_damage_taken_percent");
+
+void UCataclysmLeech::NoteHealthTakenByAnEnemysHit(UCataclysmAbilitySystemComponent& Struck, float HealthTaken)
+{
+	const UWorld* World = Struck.GetWorld();
+	if (World && HealthTaken > 0.0f)
+	{
+		const float Now = World->GetTimeSeconds();
+		Struck.HealthTakenByEnemyHits.RemoveAll([Now](const TPair<float, float>& Taken)
+			{ return Now - Taken.Key > DamageReturnedWithinSeconds; });
+		Struck.HealthTakenByEnemyHits.Emplace(Now, HealthTaken);
+	}
+}
+
+float UCataclysmLeech::ReturnDamageTaken(UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags)
+{
+	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(Attacker);
+	const UWorld* World = Cataclysm ? Cataclysm->GetWorld() : nullptr;
+	if (!World || Cataclysm->HealthTakenByEnemyHits.IsEmpty())
+	{
+		return 0.0f;
+	}
+
+	const float Now = World->GetTimeSeconds();
+	float Taken = 0.0f;
+	for (const TPair<float, float>& Each : Cataclysm->HealthTakenByEnemyHits)
+	{
+		Taken += Now - Each.Key <= DamageReturnedWithinSeconds ? Each.Value : 0.0f;
+	}
+	// FORGOTTEN WHETHER OR NOT ANYTHING IS OWED: the next melee hit counts from this one.
+	Cataclysm->HealthTakenByEnemyHits.Reset();
+
+	const float Owed = AmountFrom(Taken,
+		Cataclysm->StatForSkill(FName(MeleeHitsReturnDamageTakenStat), FGameplayTagContainer(), 0.0f));
+	FCataclysmStatBreakdown LifeLeech;
+	if (Owed <= 0.0f
+		|| (Cataclysm->StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech) && LifeLeech.RemovedCount > 0))
+	{
+		return 0.0f;
+	}
+	FCataclysmLeechPayment Payment;
+	Payment.Pool = ECataclysmLeechPool::Health;
+	Payment.Remaining = Owed;
+	Payment.SecondsLeft = PayoutSecondsFor(Cataclysm);
+	Cataclysm->AddLeechPayment(Payment);
+	return Owed;
+}
+
 void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
-									  float DamageDealt)
+									  float DamageDealt, bool bCritical)
 {
 	if (DamageDealt <= 0.0f)
 	{
@@ -299,11 +364,11 @@ void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
 	// retaliation. That is a behavioural disagreement, not only a comment going
 	// stale, and it is exactly what "the two paths have to agree" forbids.
 	//
-	// AS A BLOW THAT WAS NOT CRITICAL, because retaliation never is. Crimson Pact's "Only your critical strikes leech
-	// life" (the owner's Berserker tree edit, 2026-12-21) therefore leaves this leech nothing. Until then no blow was in
-	// hand here, so a row asking "was not critical" was refused and retaliation would have leeched as if the node were
-	// not taken. A row asking "was critical" is refused either way.
-	const int32 WasCritical = Cataclysm->SetHitBeingAnnouncedCritical(0);
+	// AS A BLOW THAT WAS CRITICAL OR WAS NOT, for Crimson Pact's "Only your critical strikes leech life" (the owner's
+	// Berserker tree edit, 2026-12-21), which leaves this leech nothing unless Reciprocity let the retaliation strike
+	// critically. Until that node no blow was in hand here, so a row asking "was not critical" was refused and retaliation
+	// would have leeched as if the node were not taken.
+	const int32 WasCritical = Cataclysm->SetHitBeingAnnouncedCritical(bCritical ? 1 : 0);
 	ON_SCOPE_EXIT { Cataclysm->SetHitBeingAnnouncedCritical(WasCritical); };
 	const float Amount = AmountFrom(
 		DamageDealt,
@@ -374,6 +439,8 @@ void UCataclysmLeech::PayOutStep(AActor* Character, float SecondsInStep)
 				// round -- "healing from Life Leech does not remove Fervour" --
 				// and carrying nothing cannot answer that, because a future
 				// healing source would carry nothing too and be caught by it.
+				// That keystone reads otherwise since 2026-12-21; the overheal of
+				// leech and the two drawbacks on healing read the tag still.
 				//
 				// HEALTH ONLY, LIKE THE FERVOUR RULE IT FEEDS. Mana and the
 				// energy shield have nothing to do with Fervour, and the two
@@ -381,11 +448,15 @@ void UCataclysmLeech::PayOutStep(AActor* Character, float SecondsInStep)
 				FGameplayTagContainer Leech;
 				Leech.AddTag(UCataclysmFervour::LeechTag());
 
+				const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+				const float Before = AbilitySystem->GetNumericAttribute(Health);
 				UCataclysmRegeneration::TopUp(
-					*AbilitySystem,
-					UCataclysmVitalAttributeSet::GetHealthAttribute(),
+					*AbilitySystem, Health,
 					UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Paid,
 					Leech);
+				// WHAT IT RESTORED AND NOT WHAT IT OFFERED: leech with no room restores nothing. For Wounds That Feed.
+				AbilitySystem->HealthLeechedThisSecond +=
+					FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(Health) - Before);
 				break;
 			}
 			case ECataclysmLeechPool::Mana:

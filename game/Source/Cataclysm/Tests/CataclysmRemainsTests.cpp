@@ -418,7 +418,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsRaiseTest,
 /**
  * Gravefinder at 2 points chooses the nearest of the character's own remains within 2 m of where a minion rises, and
  * no other's; a minion raised on them carries `Minion.RaisedOnRemains`, its health raised by Raised on Bones' real
- * rows at 6 points; the remains are consumed; Bone Fuse's and Grave Robber's real rows pay their Fervour.
+ * rows at 6 points; the remains are consumed; Bone Fuse's real row pays its Fervour, and Grave Robber, which paid 5 more
+ * until the tree edit of 2026-12-21, pays none and leaves a minion on a Common creature's remains as it is.
  * CONTROLS: remains 2.5 m off and another player's remains 0.5 m off are not chosen; before the raise the minion has
  * no tag.
  */
@@ -435,11 +436,10 @@ bool FCataclysmRemainsRaiseTest::RunTest(const FString&)
 	}
 	Player.Hold({{BoneFuse, 1}, {Gravefinder, 2}, {RaisedOnBones, 6}, {GraveRobber, 1}});
 	const float FuseFervour = RowValue(TEXT("Necromancer_basic_os_stem0#2"));
-	const float RobberFervour = RowValue(TEXT("Necromancer_keystone_os_kB#1"));
 	const float BonesPercent = RowValue(TEXT("Necromancer_basic_os_stem2#2"));
 	ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, FVector(8 * M, 8 * M, 0));
 	if (!TestNotNull(TEXT("set-up: a creature"), Dead) || !TestTrue(TEXT("set-up: the rows"), FuseFervour > 0.0f
-			&& RobberFervour > 0.0f && BonesPercent > 0.0f))
+			&& BonesPercent > 0.0f))
 	{
 		return false;
 	}
@@ -479,8 +479,8 @@ bool FCataclysmRemainsRaiseTest::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: the remains not chosen are still there"), IsValid(Far) && IsValid(Foreign));
 	TestEqual(TEXT("its health raised by Raised on Bones' 6 points of 5% increased"),
 			  RemainsMaximumHealthOf(Raised), HealthBefore * (Without + BonesPercent * 6.0f / 100.0f) / Without, 0.5f);
-	TestEqual(TEXT("and Bone Fuse's and Grave Robber's Fervour paid, 3 and 5"), Player.Fervour() - FervourBefore,
-			  FuseFervour + RobberFervour, 0.01f);
+	TestEqual(TEXT("and Bone Fuse's Fervour paid, 3, with none for Grave Robber"), Player.Fervour() - FervourBefore,
+			  FuseFervour, 0.01f);
 	return true;
 }
 
@@ -557,8 +557,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsMantleTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Mantle of Bone's and Festering's real rows at 12 and 8 points: a detonation deals 6% of the creature's maximum health,
- * 16% more for each ailment it died with; only the character's own remains inside the area go off; an enemy within 3 m
+ * Mantle of Bone's and Festering's real rows at 12 and 8 points: a detonation deals 6% and 2% of the creature's maximum
+ * health (Festering's own share is the tree edit's of 2026-12-21), 16% more for each ailment it died with; only the character's own remains inside the area go off; an enemy within 3 m
  * of them is struck and one 4 m off is not; the remains are consumed and Picked Clean's event is raised. CONTROLS: the
  * same area with the starting node alone detonates nothing; another player's remains inside it stay.
  */
@@ -579,8 +579,9 @@ bool FCataclysmRemainsMantleTest::RunTest(const FString&)
 	// 0.5% A POINT SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), where it was 1% for every 2 points: 6% at 12 either way.
 	const float PerPoint = RowValue(TEXT("Necromancer_basic_os_a0#2"));
 	const float PerAilment = RowValue(TEXT("Necromancer_basic_os_c0#1")) * 8.0f;
+	const float FesteringPerPoint = RowValue(TEXT("Necromancer_basic_os_c0#3"));
 	if (!TestNotNull(TEXT("set-up: creatures"), Dead) || !TestNotNull(TEXT("set-up"), Within)
-		|| !TestNotNull(TEXT("set-up"), Beyond) || !TestTrue(TEXT("set-up: the rows"), PerPoint > 0 && PerAilment > 0))
+		|| !TestNotNull(TEXT("set-up"), Beyond) || !TestTrue(TEXT("set-up: the rows"), PerPoint > 0 && PerAilment > 0 && FesteringPerPoint > 0))
 	{
 		return false;
 	}
@@ -599,7 +600,8 @@ bool FCataclysmRemainsMantleTest::RunTest(const FString&)
 	const int32 Plain = UCataclysmRemains::DetonateWhere(Player.Character, Everything);
 
 	Player.Hold({{MantleOfBone, 12}, {Festering, 8}});
-	const float Expected = Own->MaximumHealth * PerPoint * 12.0f / 100.0f * (1.0f + PerAilment * 2.0f / 100.0f);
+	const float Expected = Own->MaximumHealth * (PerPoint * 12.0f + FesteringPerPoint * 8.0f) / 100.0f
+		* (1.0f + PerAilment * 2.0f / 100.0f);
 	const float Stated = UCataclysmRemains::DetonationDamage(Player.Character, Own);
 	const float WithinBefore = RemainsHealthOf(Within);
 	const float BeyondBefore = RemainsHealthOf(Beyond);
@@ -607,7 +609,7 @@ bool FCataclysmRemainsMantleTest::RunTest(const FString&)
 	const int32 Detonated = UCataclysmRemains::DetonateWhere(Player.Character, Everything);
 
 	TestEqual(TEXT("CONTROL: without Mantle of Bone nothing is detonated"), Plain, 0);
-	TestEqual(TEXT("a detonation deals 6% of the creature's maximum health, 16% more for each of its two ailments"),
+	TestEqual(TEXT("a detonation deals 6% and 2% of the creature's maximum health, 16% more for each of its two ailments"),
 			  Stated, Expected, 0.01f);
 	TestEqual(TEXT("with Mantle of Bone the character's own remains go off, and only they"), Detonated, 1);
 	TestFalse(TEXT("they are consumed"), IsValid(Own));

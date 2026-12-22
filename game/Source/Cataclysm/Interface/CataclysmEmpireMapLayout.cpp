@@ -315,7 +315,7 @@ FString UCataclysmEmpireMapLayout::ClockPartFor(const UCataclysmEmpireRun* Run, 
 {
 	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
 	return Dungeon != nullptr && FCataclysmTimedClock::HasOne(*Dungeon)
-		? FCataclysmTimedClock::HowItWorks(Run->DifficultyTier)
+		? FCataclysmTimedClock::HowItWorks(Run->DifficultyTier, Dungeon->Floors)
 		: FString();
 }
 

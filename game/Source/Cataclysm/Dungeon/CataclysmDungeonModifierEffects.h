@@ -3865,25 +3865,29 @@ public:
 	 *
 	 * "Every enemy you kill has a chance to spawn a parasitic voidling. If the voidling reaches you, it
 	 * will attach to you and siphon your power, reducing your damage, resistances, and movement speed.
-	 * The voidling can be removed by standing in a "light" zone, but these are rare."
+	 * The voidling can be removed by standing in a "light" zone, but these are rare: this modifier puts
+	 * only one on each floor."
 	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25. The row states no
+	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25. The row states no other
 	 * figure; every figure here is a play-test value:
 	 * - A CREATURE THE PLAYER KILLS HAS `VoidParasiteChancePercent` OF LEAVING A VOIDLING where it died,
 	 *   the kill read as Demon Prince reads it. A floor source, and a death that pays nothing -- a
 	 *   voidling's own among them -- leaves none.
-	 * - A VOIDLING IS AN IMP AT COMMON, "Voidling" under its bar, keeping the Imp's attack. It pays
-	 *   nothing, is raised by the rule and is not one of the floor's creatures. Killed first, it
-	 *   attaches nothing.
-	 * - WITHIN `VoidParasiteAttachCm` OF THE PLAYER ON A BEAT IT ATTACHES: it is gone, and the player
-	 *   carries one more stack, at most `VoidParasiteMostStacks`.
+	 * - A VOIDLING IS `ACataclysmVoidlingCharacter` AT COMMON, "Voidling" under its bar, with the Imp's
+	 *   figures (an Imp with a mark on it until 2026-12-21). One this rule leaves pays nothing and is not
+	 *   one of the floor's creatures. Killed first, it attaches nothing.
+	 * - WITHIN `VoidParasiteAttachCm` OF THE PLAYER ON A BEAT IT ATTACHES, unless something stops it acting,
+	 *   it flees or it fights for the player (`ACataclysmVoidlingCharacter::MayClingTo`): it is gone, and the
+	 *   player carries one more stack, at most `VoidParasiteMostStacks`. EVERY VOIDLING DOES THIS, on any
+	 *   floor and wherever it came from, since step 5b of the Void plan.
 	 * - EACH STACK TAKES `VoidParasitePercentPerStack` OFF ATTACK DAMAGE AND SPELL DAMAGE, as "more"
 	 *   multipliers as the enchantment "You deal 20%-35% less damage" writes them; OFF ALL EIGHT
 	 *   RESISTANCES in the form The Nihil's Embrace and Chaos Touched use, a More-bucket multiplier, so
 	 *   six per cent OF the resistance and not six points of it; AND OFF MOVEMENT SPEED.
 	 * - ONE LIGHT ZONE A FLOOR, `VoidParasiteLightRadiusCm` across the radius, at least
 	 *   `EternalChorusApartCm` from the entrance, visible and doing no damage. Standing in it clears every
-	 *   stack. It stays. A Horde arena has one, kept for its waves.
+	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM, Shadowy
+	 *   Enemies' among them; a Void floor without this row has `VoidFloorLightZonesPerFloor` of its own.
 	 * - STACKS CLEAR WHEN THE FLOOR ENDS; a Horde arena keeps them for its waves.
 	 */
 	static const TCHAR* VoidParasiteKey;
@@ -7336,6 +7340,17 @@ public:
 	static constexpr int32 ShadowyEnemiesLightZonesPerFloor = 3;
 	static constexpr float ShadowyEnemiesLightRadiusCm = 400.0f;
 	static constexpr float ShadowyEnemiesFireExposureSeconds = 4.0f;
+
+	/**
+	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring: as many as Shadowy
+	 * Enemies puts on a floor, and one more at the stairs where a boss stands, as that row does. A FLOOR WITH VOID
+	 * PARASITE KEEPS ITS ONE, because its words are that they are rare. The coordinating session's ruling of 2026-12-21
+	 * (step 5b of the Void plan); a play-test value.
+	 */
+	static constexpr int32 VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;
+
+	static_assert(VoidFloorLightZonesPerFloor > VoidParasiteLightZonesPerFloor,
+		"Void Parasite calls its light rare, and a Void floor without it has no more.");
 
 	static_assert(TrialOfEnduranceDamageMultiplier == 2.0f && TrialOfEnduranceResistanceMultiplier == 2.0f,
 		"The row says doubled damage and resistances.");

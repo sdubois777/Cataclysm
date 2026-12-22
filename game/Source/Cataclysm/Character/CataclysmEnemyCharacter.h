@@ -1897,15 +1897,18 @@ public:
 	float WalkSpeedMultiplierWithSlows() const;
 
 	/**
-	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515:
-	 * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
-	 * reduced Attack Speed." It names BOTH stats, so it is a factor of
+	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515,
+	 * and since the owner's Ravager tree edit of 2026-12-21: "Each second an enemy
+	 * stays within 4 metres of you, it moves and attacks 3% slower, up to 30%. It
+	 * recovers when it leaves." It names BOTH stats, so it is a factor of
 	 * `SpeedMultiplier` above, by that function's own rule.
 	 *
 	 * A SEPARATE SLOW, SO IT MULTIPLIES with Cripple and Commander: a crippled
-	 * creature near the holder is at 0.7 x 0.85. That is the genre's shape --
+	 * creature slowed by 15% is at 0.7 x 0.85. That is the genre's shape --
 	 * Path of Exile's Hinder and Maim both apply, and Temporal Chains multiplies
-	 * with Chill. Ruled 2026-09-24.
+	 * with Chill. Ruled 2026-09-24. BUT NOT WITH THE SIPHON'S SLOW: the larger of
+	 * the two is the factor, as only the strongest Hinder takes effect in Path of
+	 * Exile. Ruled 2026-11-25.
 	 *
 	 * STATE ON THE CREATURE, NOT A TAG, so nothing counts it as a debuff.
 	 * `UCataclysmDebuffs::GroundDownStep` notes it on every creature within a
@@ -1914,16 +1917,25 @@ public:
 	float GroundDownMultiplier() const;
 
 	/**
-	 * Note that a holder of Ground Down has this creature within its radius, for
-	 * `Percent` until the world's clock reaches `UntilSeconds`.
+	 * Note that a holder of Ground Down has this creature within its radius until
+	 * the world's clock reaches `UntilSeconds`.
 	 *
-	 * SEVERAL HOLDERS DO NOT STACK: while one runs, the larger percent holds,
-	 * as only the strongest Hinder takes effect in Path of Exile. Ruled
-	 * 2026-09-24. The later end time is kept.
+	 * THE SECONDS ARE COUNTED HERE, from the first note without a break, so two
+	 * holders do not count them twice. WHOLE SECONDS: `PercentPerSecond` for each
+	 * one stayed, `MostPercent` at the most. Once `UntilSeconds` passes with no
+	 * further note the slow is gone, and the next note starts the count again.
 	 */
-	void NoteGroundDown(float Percent, float UntilSeconds);
+	void NoteNearGroundDown(float PercentPerSecond, float MostPercent, float UntilSeconds);
 
-	/** The share Ground Down takes off both speeds right now, 0 to 100. */
+	/**
+	 * Slow both speeds by `Percent` until the world's clock reaches
+	 * `UntilSeconds`: the Siphon's slow (Sapping Cold). While one runs, the larger
+	 * percent holds, and the later end time is kept. Ruled 2026-09-24.
+	 */
+	void NoteBothSpeedsSlowed(float Percent, float UntilSeconds);
+
+	/** The share Ground Down or the Siphon takes off both speeds right now, the
+	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;
 
 	/**
@@ -1989,19 +2001,6 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsVengefulWraith = false;
-
-	/**
-	 * Whether this creature is a voidling of the Void Parasite floor rule: an Imp that comes for the player
-	 * and attaches on reaching them. Issues #1820 and #41. It puts "Voidling" under the health bar.
-	 *
-	 * A FLAG ON AN IMP AND NOT A CLASS OF ITS OWN. A class deriving from the Imp would name the Imp's
-	 * archetype row, and `FCataclysmSaveApply::ClassForArchetype` gives a saved archetype to the first
-	 * class that claims it, so a saved Imp could have come back as a voidling. The flag keeps the Imp's
-	 * brain, attack and figures from `SpawnPlacedCreature` and leaves that map alone. Permanent, for the
-	 * reason `bIsVengefulWraith` gives.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	bool bIsAVoidling = false;
 
 	/**
 	 * Whether this creature is the Vampire Lord an obsidian sarcophagus let out, under the Obsidian
@@ -2441,13 +2440,22 @@ public:
 	 * creature, because every creature already sets `MaxWalkSpeed` in its own
 	 * constructor and a second copy of that number would be one that could
 	 * disagree. Zero until BeginPlay has run.
+	 *
+	 * BUT A CREATURE HOLDING A PLAYER'S BUILD NAMES NO SPEED OF ITS OWN and writes this on every frame from its build's
+	 * movement speed, since 2026-12-21: `ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed`.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float DesignedWalkSpeedCmPerSecond = 0.0f;
 
-	/** Ground Down's share and when it ends, in world seconds. Issue #1515. */
-	float GroundDownPercent = 0.0f;
+	/** Ground Down: since when a holder has been near without a break, until when
+	 *  that counts, both in world seconds, and the slow it has reached. Issue #1515. */
+	float GroundDownSince = 0.0f;
 	float GroundDownUntil = -1.0f;
+	float GroundDownPercent = 0.0f;
+
+	/** The Siphon's slow of both speeds and when it ends, in world seconds. */
+	float BothSpeedsSlowedPercent = 0.0f;
+	float BothSpeedsSlowedUntil = -1.0f;
 
 	/**
 	 * Nowhere to Run's hold. Issue #1515. Who holds this creature, until when,

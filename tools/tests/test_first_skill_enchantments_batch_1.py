@@ -102,7 +102,9 @@ def test_every_rear_hit_judged_from_a_place_also_asks_the_attackers_own_skills()
     behind = effects.split("bool UCataclysmSkillEffects::IsBehind(", 1)[1].split("\n}", 1)[0]
     assert "if (CountsEveryHitAsFromBehind(Attacker))" in behind, behind
     template = (ABILITIES / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
-    judged = dict(re.findall(r"IsBehindFrom\(FreeRepeatOrigin, (\w+)\)\s*(.{0,80})", template, flags=re.S))
+    # FROM `CastOrigin()` FOR WHAT A USE STRIKES, since 2026-12-21: a use may start from a minion as well (Gathering Dark).
+    judged = dict(re.findall(r"IsBehindFrom\((?:FreeRepeatOrigin|CastOrigin\(\)), (\w+)\)\s*(.{0,80})", template,
+                             flags=re.S))
     assert sorted(judged) == ["Ally", "Target", "Wearer"], judged
     assert asks in judged["Target"] and asks in judged["Ally"], judged
     assert asks not in judged["Wearer"], judged

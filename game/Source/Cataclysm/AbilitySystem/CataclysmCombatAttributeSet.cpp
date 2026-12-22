@@ -123,7 +123,6 @@ UCataclysmCombatAttributeSet::UCataclysmCombatAttributeSet()
 	InitArmorPenetrationSuppressed(0.0f);
 	InitMeleeEvasionSuppressed(0.0f);
 	InitMovementSpeedReductionSuppressed(0.0f);
-	InitCrowdControlEndsWhenItsApplierDies(0.0f);
 
 	// AND DAMAGE OVER TIME HURTS EVERY CHARACTER UNLESS ONE CAPSTONE OPTION
 	// SAYS OTHERWISE. Issue #1039. The Masochist's Vessel Unbroken is its only
@@ -139,10 +138,6 @@ UCataclysmCombatAttributeSet::UCataclysmCombatAttributeSet()
 	InitRetaliationRadiusMetres(0.0f);
 	InitRetaliationLeeches(0.0f);
 
-	// AND NO CHARACTER RELEASES A NOVA UNLESS ONE PASSIVE NODE SAYS SO. Issue
-	// #1050. The Masochist's Unstable Aura is its only source, and this stays
-	// zero even for a character holding it, because that row carries a health
-	// condition and a conditional bonus is never folded into an attribute.
 	// AND A LASTING EFFECT RUNS FOR ITS NORMAL TIME. Issue #1033. A hundred
 	// means unchanged, the same as the two damage-taken stats below; a base of
 	// zero would end every stun and every burn in the game the instant it
@@ -156,8 +151,6 @@ UCataclysmCombatAttributeSet::UCataclysmCombatAttributeSet()
 	// conditional bonus is never folded into an attribute.
 	InitDebuffsDoNotExpire(0.0f);
 	InitSkillLocked(0.0f);
-
-	InitNovaDamageOfMissingHealth(0.0f);
 
 	// BOTH ZERO, AND ZERO MEANS THE CHARACTER DOES NOT HOLD THE NODE.
 	// Issues #1057 and #1058. Beacon of Despair and Contagious Torment are
@@ -251,7 +244,6 @@ void UCataclysmCombatAttributeSet::GetLifetimeReplicatedProps(
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, ArmorPenetrationSuppressed);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, MeleeEvasionSuppressed);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, MovementSpeedReductionSuppressed);
-	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, CrowdControlEndsWhenItsApplierDies);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DamageTaken);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DamageOverTimeTaken);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DebuffDamageSuppressed);
@@ -260,7 +252,6 @@ void UCataclysmCombatAttributeSet::GetLifetimeReplicatedProps(
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DebuffDurationTaken);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DebuffsDoNotExpire);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, SkillLocked);
-	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, NovaDamageOfMissingHealth);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, AuraDebuffDuration);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DebuffSpreadChance);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, DeathSpreadChance);
@@ -458,13 +449,11 @@ TArray<FGameplayAttribute> UCataclysmCombatAttributeSet::GetAllAttributes()
 		GetArmorPenetrationSuppressedAttribute(),
 		GetMeleeEvasionSuppressedAttribute(),
 		GetMovementSpeedReductionSuppressedAttribute(),
-		GetCrowdControlEndsWhenItsApplierDiesAttribute(),
 		GetDamageTakenAttribute(), GetDamageOverTimeTakenAttribute(),
 		GetDebuffDamageSuppressedAttribute(),
 		GetRetaliationRadiusMetresAttribute(), GetRetaliationLeechesAttribute(),
 		GetDebuffDurationTakenAttribute(), GetDebuffsDoNotExpireAttribute(),
 		GetSkillLockedAttribute(),
-		GetNovaDamageOfMissingHealthAttribute(),
 		GetAuraDebuffDurationAttribute(), GetDebuffSpreadChanceAttribute(),
 		GetDeathSpreadChanceAttribute(), GetDamageVsSharedDebuffAttribute(),
 		GetMagicFindAttribute(), GetLootQuantityAttribute(),
@@ -527,7 +516,6 @@ CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, ManaRegenRestoresShield)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, ArmorPenetrationSuppressed)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, MeleeEvasionSuppressed)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, MovementSpeedReductionSuppressed)
-CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, CrowdControlEndsWhenItsApplierDies)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DamageTaken)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DamageOverTimeTaken)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DebuffDamageSuppressed)
@@ -536,7 +524,6 @@ CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, RetaliationLeeches)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DebuffDurationTaken)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DebuffsDoNotExpire)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, SkillLocked)
-CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, NovaDamageOfMissingHealth)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, AuraDebuffDuration)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DebuffSpreadChance)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, DeathSpreadChance)

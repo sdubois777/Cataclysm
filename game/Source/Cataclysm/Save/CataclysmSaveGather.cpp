@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -183,6 +184,7 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	{
 		Saved.SkillTrapOwnRow = Minion.SkillTrapOwnRow.RowName;
 		Saved.bSkillTrapOwnRowIsALeftTrap = Minion.bSkillTrapOwnRowIsALeftTrap;
+		Saved.bSkillTrapStaysForEach = Minion.bSkillTrapStaysForEach;
 	}
 
 	for (const ACataclysmMinion::FBoltedAttack& Attack : Minion.BoltedAttacks)
@@ -218,6 +220,8 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 		Saved.HealthFromRows = Mark->HealthFromRows;
 		Saved.HealthShare = Mark->HealthShare;
 		Saved.DamageShare = Mark->DamageShare;
+		Saved.RaisedAtRarityStep = Mark->RaisedAtRarityStep;
+		Saved.ReserveSharedBetween = Mark->ReserveSharedBetween;
 	}
 	return Saved;
 }
@@ -312,6 +316,8 @@ FCataclysmSavedFloor FCataclysmSaveGather::FloorFrom(const UWorld& World,
 	UWorld* Mutable = const_cast<UWorld*>(&World);
 	const ACataclysmDungeonGameMode* DungeonMode = ACataclysmDungeonGameMode::InWorld(Mutable);
 
+	// THE CREATURE EACH RECORD WAS MADE FROM, in the records' order, for the second pass below.
+	TArray<const AActor*> Written;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(Mutable); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Creature = *It;
@@ -382,6 +388,22 @@ FCataclysmSavedFloor FCataclysmSaveGather::FloorFrom(const UWorld& World,
 			Record.RaisedGroup = RaisedGroup;
 		}
 		Saved.Creatures.Add(Record);
+		Written.Add(Creature);
+	}
+
+	// AND WHO FOLLOWS A THRALL: a creature on the player's side that the player does not command itself, as the Imps a
+	// taken Gatekeeper calls are. AFTER EVERY CREATURE HAS ITS PLACE, because a follower may be met before the
+	// one it follows. NOT ONE A RULE RAISED, which its rule puts back by its tag.
+	const ACataclysmPlayerCharacter* Player = CharacterIn(World);
+	for (int32 Index = 0; Player && Index < Written.Num(); ++Index)
+	{
+		FCataclysmSavedCreature& Record = Saved.Creatures[Index];
+		if (!Record.bCommandedByThePlayer && Record.RaisedBy.IsNone()
+			&& UCataclysmTeams::TeamOf(Written[Index]) == UCataclysmTeams::TeamOf(Player))
+		{
+			Record.bFollowsAThrall = true;
+			Record.CommandersRecord = Written.IndexOfByKey(UCataclysmCommand::CommanderOf(Written[Index]));
+		}
 	}
 
 	for (TActorIterator<ACataclysmDroppedItem> It(Mutable); It; ++It)

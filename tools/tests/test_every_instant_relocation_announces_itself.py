@@ -1,7 +1,7 @@
 """Every instant relocation in the game announces itself to the movement sampler (#2388).
 
 Nothing in the game called `NoteRelocatedInstantly` until issue #2388, so every
-teleport was counted as ground walked. Twenty-one calls in eighteen functions now make
+teleport was counted as ground walked. Twenty-two calls in nineteen functions now make
 it, through `UCataclysmMovement::NoteRelocatedInstantly`, and three moves of the
 library make it themselves. Eight of the first nineteen had no
 Unreal test of their own, by the coordinating session's ruling of 2026-10-24:
@@ -34,6 +34,9 @@ SITES = (
     # AND GRAVE RETURN CARRYING ENEMIES TO ITS MARK (DTH-WND-M-6, 2026-12-14). Its Unreal test checks where they end
     # (Cataclysm.DeathDelivery.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::CarryEnemiesTo(", 1),
+    # AND THE SAME ENEMIES PUT BACK WHEN A WALL STOPPED THE MOVE SHORT, before they are carried to where it ended
+    # (2026-12-21). Its Unreal test checks where they end (Cataclysm.MoveStoppedByAWall.).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::PutTheCarriedBack(", 1),
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::FlickerOnce(", 1),
     # AND VEILSTEP'S CHAIN, each step behind the next enemy (DTH-DAG-M-6, 2026-12-13). Its Unreal test checks where the
     # chain ends (Cataclysm.VeilstepChain.).
@@ -149,10 +152,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-one, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-two, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 21
+    assert listed == 22
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":

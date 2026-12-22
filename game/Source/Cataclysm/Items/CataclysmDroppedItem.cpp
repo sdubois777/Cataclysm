@@ -974,7 +974,8 @@ void UCataclysmDropSpawner::GuaranteedBossDrops(int32 Floors, bool bLastFloor, i
 }
 
 int32 UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(UWorld* World, int32 Floors, bool bLastFloor,
-															  const FVector& At, FRandomStream& Stream, bool bMarked)
+															  const FVector& At, FRandomStream& Stream, bool bMarked,
+															  int32 MoreOneRungBelow)
 {
 	if (!World)
 	{
@@ -983,6 +984,7 @@ int32 UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(UWorld* World, int
 	int32 AtTheBest = 0;
 	int32 OneRungBelow = 0;
 	GuaranteedBossDrops(Floors, bLastFloor, AtTheBest, OneRungBelow);
+	OneRungBelow += FMath::Max(0, MoreOneRungBelow); // Rolled last, so the items every dungeon gives are as they were.
 
 	// EACH AT EXACTLY ITS RARITY: that rarity as both the lowest and the highest the roll may give, so neither rolls
 	// rarer, and each arrives at its own gate (`RollItem`), which for the tier's best and below is where

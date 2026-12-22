@@ -25,6 +25,8 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
@@ -33,6 +35,7 @@
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerClassStats.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -2399,6 +2402,166 @@ bool FCataclysmThrallSaveRoundTripTest::RunTest(const FString&)
 			  LevelTenFactor, 1.0e-5f);
 	TestTrue(TEXT("CONTROL: the creature beside it names no skill"), Other->TakenBySkillRow.IsNone());
 	TestEqual(TEXT("CONTROL: and carries a factor of 1"), Other->TakenLevelFactorOnCreatures, 1.0f);
+	return true;
+}
+
+/**
+ * THE IMPS A TAKEN GATEKEEPER CALLED COME BACK ON THE PLAYER'S SIDE. Until 2026-12-21 a save named only the creatures the
+ * player commands itself, so a load put these Imps back as the player's enemies, on the list that holds the stairs shut.
+ *
+ * Two Gatekeepers are taken on a dungeon's second floor and each calls its Imps; then the second dies. After a save, and
+ * a load in another world, every Imp is on the player's side, is not one of the floor's enemies and pays nothing. The
+ * living Gatekeeper's belong to it again and count toward the most it may have alive, so its next two calls bring it to
+ * that number and no further. The dead one's belong to nobody, as before the save. One Imp is hurt first, and comes back
+ * as hurt as it was.
+ *
+ * THE CONTROL: the floor's own creatures come back on its list, as many as stood there. Prints "THRALL FOLLOWERS LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallFollowerSaveTest,
+	"Cataclysm.ThrallFollowerSave.ATakenGatekeepersImpsComeBackOnThePlayersSide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmThrallFollowerSaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	constexpr float HurtTo = 7.0f;
+	constexpr int32 ACall = Gatekeeper_t::CallTheDamnedCount;
+	constexpr int32 MostAlive = Gatekeeper_t::CallTheDamnedMaxAlive;
+	const auto Call = [](Gatekeeper_t& One)
+	{
+		One.UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, One.GetActorLocation());
+	};
+
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+									   ECataclysmType::None, [&](FDungeonScene& Scene)
+	{
+		const auto Take = [&Scene](float AlongCm) -> Gatekeeper_t*
+		{
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Gatekeeper_t* One = Scene.Base.World->SpawnActor<Gatekeeper_t>(
+				Gatekeeper_t::StaticClass(), Scene.Base.Character->GetActorLocation() + FVector(AlongCm, 0.0f, 0.0f),
+				FRotator::ZeroRotator, Spawn);
+			return One && UCataclysmCommand::Subjugate(Scene.Base.Character, One) ? One : nullptr;
+		};
+		Gatekeeper_t* Lives = Take(300.0f);
+		Gatekeeper_t* Dies = Take(-300.0f);
+		if (!TestNotNull(TEXT("set-up: the player took a Gatekeeper"), Lives)
+			|| !TestNotNull(TEXT("set-up: and another"), Dies))
+		{
+			return false;
+		}
+		Call(*Lives);
+		Call(*Dies);
+		if (!TestEqual(TEXT("set-up: the first called its Imps"), Lives->ImpsStillAlive(), ACall)
+			|| !TestEqual(TEXT("set-up: and the second"), Dies->ImpsStillAlive(), ACall))
+		{
+			return false;
+		}
+		ACataclysmImpCharacter* Hurt = Lives->CalledImps[0].Get();
+		if (UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Hurt))
+		{
+			Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), HurtTo);
+		}
+		UCataclysmSkillEffects::ReduceHealthDirectly(Dies, Dies, 1.0e9f);
+		return TestEqual(TEXT("set-up: one Imp of the first was hurt"), Hurt ? HealthOfActor(*Hurt) : -1.0f, HurtTo, 0.01f)
+			&& TestTrue(TEXT("set-up: the second Gatekeeper died"), UCataclysmSkillEffects::IsDead(Dies))
+			&& TestFalse(TEXT("set-up: and the first did not"), UCataclysmSkillEffects::IsDead(Lives));
+	});
+	if (!bSaved
+		|| !TestEqual(TEXT("set-up: the save holds the floor's creatures, the living Gatekeeper and every Imp"),
+					  Saved.CreaturesSaved, Saved.StandingWhenSaved + 1 + 2 * ACall))
+	{
+		return false;
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																			 Saved.CharacterId);
+
+	Gatekeeper_t* Loaded = nullptr;
+	int32 Taken = 0;
+	for (TActorIterator<Gatekeeper_t> It(Scene.Base.World); It; ++It)
+	{
+		if (IsValid(*It) && UCataclysmCommand::CommanderOf(*It) == Scene.Base.Character)
+		{
+			Loaded = *It;
+			++Taken;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the load put the character and its run back"),
+				   static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded))
+		|| !TestEqual(TEXT("set-up: and the one living Gatekeeper, the player's"), Taken, 1) || Loaded == nullptr)
+	{
+		return false;
+	}
+
+	/** The world's Imps on the player's side: of the loaded Gatekeeper, of nobody, and what each is to the floor. */
+	struct FImps
+	{
+		int32 OfTheGatekeeper = 0;
+		int32 OfNobody = 0;
+		int32 Hostile = 0;
+		int32 OnTheFloorsList = 0;
+		int32 Paying = 0;
+		int32 AsHurt = 0;
+	};
+	const auto Count = [&Scene, Loaded, HurtTo]()
+	{
+		FImps Out;
+		for (TActorIterator<ACataclysmImpCharacter> It(Scene.Base.World); It; ++It)
+		{
+			ACataclysmImpCharacter* Imp = *It;
+			if (!IsValid(Imp) || UCataclysmTeams::TeamOf(Imp) != UCataclysmTeams::TeamOf(Scene.Base.Character))
+			{
+				continue;
+			}
+			const AActor* Commander = UCataclysmCommand::CommanderOf(Imp);
+			Out.OfTheGatekeeper += Commander == Loaded ? 1 : 0;
+			Out.OfNobody += Commander == nullptr ? 1 : 0;
+			Out.Hostile += UCataclysmTargeting::IsHostileTo(Imp, Scene.Base.Character) ? 1 : 0;
+			Out.OnTheFloorsList += Scene.Mode->FloorEnemies.Contains(Imp) ? 1 : 0;
+			Out.Paying += Imp->PaysForItsDeath() ? 1 : 0;
+			Out.AsHurt += FMath::IsNearlyEqual(HealthOfActor(*Imp), HurtTo, 0.01f) ? 1 : 0;
+		}
+		return Out;
+	};
+	const FImps Back = Count();
+	const int32 FloorsOwn = UnruledStanding(*Scene.Mode).Num();
+	Call(*Loaded);
+	const int32 AfterOne = Count().OfTheGatekeeper;
+	Call(*Loaded);
+	const int32 AfterTwo = Count().OfTheGatekeeper;
+
+	AddInfo(FString::Printf(TEXT("THRALL FOLLOWERS LOAD: %s (%s); on the player's side %d Imps of its Gatekeeper and %d of "
+								 "nobody, %d hostile, %d on the floor's list, %d paying, %d as hurt as it was; the floor's "
+								 "own %d of %d; %d after one more call, %d after two"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Back.OfTheGatekeeper, Back.OfNobody,
+							Back.Hostile, Back.OnTheFloorsList, Back.Paying, Back.AsHurt, FloorsOwn,
+							Saved.StandingWhenSaved, AfterOne, AfterTwo));
+
+	TestEqual(TEXT("**the living Gatekeeper's Imps are on the player's side and its own**"), Back.OfTheGatekeeper, ACall);
+	TestEqual(TEXT("**the dead one's are on the player's side and nobody's**"), Back.OfNobody, ACall);
+	TestEqual(TEXT("none is hostile to the player"), Back.Hostile, 0);
+	TestEqual(TEXT("none is on the list that holds the stairs shut"), Back.OnTheFloorsList, 0);
+	TestEqual(TEXT("and none pays for its death"), Back.Paying, 0);
+	TestEqual(TEXT("the hurt one came back as hurt as it was"), Back.AsHurt, 1);
+	TestEqual(TEXT("CONTROL: the floor's own creatures, and no more, are on its list"), FloorsOwn,
+			  Saved.StandingWhenSaved);
+	TestEqual(TEXT("its next call adds up to the most alive, those that came back counted"), AfterOne, MostAlive);
+	TestEqual(TEXT("and one more adds none"), AfterTwo, MostAlive);
 	return true;
 }
 
@@ -8870,7 +9033,10 @@ bool FCataclysmSaveLoadVoidlingsTest::RunTest(const FString&)
 				return Player && Victim && KillOnTheFloor(*this, *Player, Victim, TEXT("a creature to leave a voidling"));
 			},
 			[](const ACataclysmDungeonGameMode& Mode) { return Mode.VoidlingsNow(); },
-			[](const ACataclysmEnemyCharacter& One) { return One.bIsAVoidling && One.bDiesUnpaid; },
+			[](const ACataclysmEnemyCharacter& One)
+			{
+				return One.IsA<ACataclysmVoidlingCharacter>() && One.bDiesUnpaid;
+			},
 			[this](ACataclysmDungeonGameMode& Mode, int32)
 			{
 				int32 OnTheList = 0;
@@ -14401,7 +14567,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
  * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
  * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
  * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
- * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too. CONTROL: the same record put back with
+ * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`), and as one of two sharing a reserve: the two shares, its
+ * blow and between how many its reserve is shared come back too, and so does the rarity it took from the remains it was
+ * raised on (Grave Robber). CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
  * by 60% of its whole type health again, the share it was raised at. That is why the mark's fields are saved. Prints
  * "ARMY MARK LOAD".
@@ -14443,12 +14611,14 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 			return false;
 		}
 		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Guard, 0.6f, 0.6f);
+		UCataclysmArmyMark::On(Guard)->RaisedAtRarityStep = 3;
 		SavedBlow = Guard->OwnDamagePerHit;
 		if (!TestTrue(TEXT("set-up: raised at a share of its row, which its mark keeps"),
 					  Mark->HealthShare == 0.6f && Mark->DamageShare == 0.6f && SavedBlow > 0.0f))
 		{
 			return false;
 		}
+		UCataclysmArmyMark::On(Guard)->ReserveSharedBetween = 2.0f;
 		HurtMinionTo(*Guard, 0.7f);
 		UCataclysmCommand::HoldReserve(&Player, Guard, 10.0f);
 		GuardAt = Guard->GetActorLocation();
@@ -14528,7 +14698,9 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	TestEqual(TEXT("and the part its summoner's rows gave"), Mark->HealthFromRows, SavedFromRows, 0.01f);
 	TestEqual(TEXT("and the share of its row's health it was raised with"), Mark->HealthShare, 0.6f, 0.001f);
 	TestEqual(TEXT("and of its blow"), Mark->DamageShare, 0.6f, 0.001f);
+	TestEqual(TEXT("and the rarity its remains gave it, which prices its reserve"), Mark->RaisedAtRarityStep, 3);
 	TestEqual(TEXT("which is the blow it had"), Guard->OwnDamagePerHit, SavedBlow, 0.01f);
+	TestEqual(TEXT("and between how many its reserve is shared"), Mark->ReserveSharedBetween, 2.0f, 0.001f);
 	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
 	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
 	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))
@@ -14703,6 +14875,100 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSkillShape::Strike));
 	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
 	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapStandingForEachLoadTest,
+	"Cataclysm.SaveLoad.ATrapStandingForEachEnemyOnceComesBackStandingForEachOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A GUT WIRE THAT IS NOT USED UP (its skill enchantment, WAR-DAG-H-2, 2026-12-21) stands for every enemy once, which the
+ * row it casts does not say: `FCataclysmSavedMinion::bSkillTrapStaysForEach` is written with the wire and read back. Two
+ * wires are put back, one with the key and one without, and one enemy stands on each. The first goes off, still stands, and
+ * does not go off at that enemy again; CONTROL, the second goes off and is used up. Prints "TRAP STANDING FOR EACH".
+ */
+bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	const FVector At = Scene.Character->GetActorLocation();
+	FCataclysmSavedMinion StaysSaved;
+	StaysSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	// WITH ITS TYPE'S TAGS, as the game writes them into every save: a minion is a trap by them (`ACataclysmMinion::IsTrap`),
+	// and one put back without them never goes off.
+	for (const FGameplayTag& Tag : ACataclysmMinion::TagsOfType(StaysSaved.TypeName))
+	{
+		StaysSaved.TypeTags.Add(Tag.GetTagName());
+	}
+	StaysSaved.Location = At + FVector(800.0f, 0.0f, 0.0f);
+	StaysSaved.MaxHealth = 50.0f;
+	StaysSaved.Health = 50.0f;
+	StaysSaved.LifeSecondsLeft = 4.0f;
+	StaysSaved.ReservedFervour = 5.0f;
+	StaysSaved.SkillTrapSlot = ECataclysmAbilitySlot::Heavy;
+	StaysSaved.bSkillTrapArmed = true;
+	StaysSaved.bSkillTrapCastsItsOwnRow = true;
+	StaysSaved.SkillTrapOwnRow = FName(TEXT("War_Dagger_Heavy"));
+	StaysSaved.bSkillTrapStaysForEach = true;
+	FCataclysmSavedMinion OnceSaved = StaysSaved;
+	OnceSaved.Location = At + FVector(-800.0f, 0.0f, 0.0f);
+	OnceSaved.bSkillTrapStaysForEach = false;
+
+	ACataclysmMinion* Stays = FCataclysmSaveApply::MinionInto(*Scene.World, StaysSaved, *Scene.Character);
+	ACataclysmMinion* Once = FCataclysmSaveApply::MinionInto(*Scene.World, OnceSaved, *Scene.Character);
+	if (!TestNotNull(TEXT("the wire that stays came back"), Stays) || !TestNotNull(TEXT("CONTROL: and the other"), Once))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: both are traps that cast a skill"), Stays->IsSkillTrap() && Once->IsSkillTrap());
+	TestTrue(TEXT("IT STANDS FOR EACH ENEMY ONCE"), Stays->SkillTrapStrikesEachEnemyOnce());
+	TestTrue(TEXT("and a save written now says so"), FCataclysmSaveGather::MinionFrom(*Stays).bSkillTrapStaysForEach);
+	TestFalse(TEXT("CONTROL: the other does not"), Once->SkillTrapStrikesEachEnemyOnce());
+	TestFalse(TEXT("CONTROL: nor does its save say so"), FCataclysmSaveGather::MinionFrom(*Once).bSkillTrapStaysForEach);
+
+	// ONE ENEMY ON EACH, SPAWNED AFTER THE LOAD, and each wire stepped by hand: a test world runs no quarter-second step.
+	for (const ACataclysmMinion* Trap : {Stays, Once})
+	{
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Trap->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+			FRotator::ZeroRotator, Always);
+		if (!TestNotNull(TEXT("set-up: an enemy on the wire"), Enemy))
+		{
+			return false;
+		}
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(100000.0f);
+	}
+	const bool bStaysWentOff = Stays->StepSkillTrap();
+	const bool bStaysStands = !Stays->IsActorBeingDestroyed();
+	const bool bStaysWentOffAgain = bStaysStands && Stays->StepSkillTrap();
+	const bool bOnceWentOff = Once->StepSkillTrap();
+	const bool bOnceStands = !Once->IsActorBeingDestroyed();
+	AddInfo(FString::Printf(TEXT("TRAP STANDING FOR EACH: with the key it went off %d, stands %d, went off at the same enemy "
+								 "again %d; without it it went off %d, stands %d"),
+							bStaysWentOff ? 1 : 0, bStaysStands ? 1 : 0, bStaysWentOffAgain ? 1 : 0, bOnceWentOff ? 1 : 0,
+							bOnceStands ? 1 : 0));
+	TestTrue(TEXT("the wire that stays goes off at the enemy on it"), bStaysWentOff);
+	TestTrue(TEXT("AND STILL STANDS"), bStaysStands);
+	TestFalse(TEXT("and does not go off at that enemy again"), bStaysWentOffAgain);
+	TestTrue(TEXT("CONTROL: the other goes off as well"), bOnceWentOff);
+	TestFalse(TEXT("CONTROL: and is used up"), bOnceStands);
 	return true;
 }
 

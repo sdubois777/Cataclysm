@@ -840,7 +840,9 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// `apply_code_built_rows_batch12_2026_12_21`): fourteen rows, none of them a set's. PREDICTED, not yet measured.
 	// 575 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE (2026-12-21,
 	// `apply_code_built_rows_batch13_2026_12_21`): seven rows, none of them a set's. PREDICTED, not yet measured.
-	TestEqual(TEXT("as measured: 575"), List.Num(), 575);
+	// 585 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE (2026-12-22,
+	// `apply_code_built_rows_batch14_2026_12_22`): ten rows, none of them a set's. PREDICTED, not yet measured.
+	TestEqual(TEXT("as measured: 585"), List.Num(), 585);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.

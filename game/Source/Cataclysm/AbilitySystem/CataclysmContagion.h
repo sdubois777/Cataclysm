@@ -48,22 +48,20 @@ struct FCataclysmBlastRead
  * enemies standing within six metres. One fires because three seconds passed and
  * the other because something ticked; everything after that is shared.
  *
- * IT IS THE FIRST THING IN THE GAME THAT PUTS A NAMED STATUS EFFECT ON ANYBODY.
- * `game/Data/StatusEffects.csv` has described 52 effects since the data pipeline
- * was built and burning, bleeding and stunning are the only three anything ever
- * applied, each through a function that names it in C++.
+ * A COPY IS AS STRONG AS THE DEBUFF'S OWN TEXT SAYS, since the owner's Masochist
+ * tree edit of 2026-12-21. Until then a copied Weaken, Shred, Battle Cry or
+ * Abyssal Aura was only its name and lowered nothing, and a debuff whose row
+ * states no time, such as Infernal Brand, was not copied at all. `SpreadOne` says
+ * how each kind is laid. A debuff written for a player (Infernal Brand,
+ * Withering, Touch of Nothing, Beguiling, Soul Tether, Final Curse) is copied as
+ * its name: it does nothing to an enemy, and it is a debuff that enemy carries.
  *
- * WHAT CAN ACTUALLY SPREAD TODAY IS BLEEDING AND BURNING, and that is a fact
- * about the rest of the game rather than a limit here. Two things narrow it:
- *
- *   what a character can CARRY   `UCataclysmDebuffs::DebuffRootNames` admits
- *                                `Keyword.DoT` and `State.Stunned`, because
- *                                nothing in the game puts a `Status.` effect on
- *                                a player yet. Issue #899 is the eleven affixes
- *                                that would.
- *   what a row STATES            `UCataclysmSkillEffects::StatusEffectNumbers`
- *                                refuses a row with no duration, and 41 of the
- *                                52 state neither a duration nor an amount.
+ * MADNESS PASSES FROM A DYING ENEMY AND NEVER FROM THE CHARACTER ITSELF, the
+ * same edit: Beacon of Despair, Contagious Torment and Doctrine Made Flesh say
+ * "except a stun or Madness" (`EveryGivable`), and Empathic Link, Broken Will and
+ * the dungeon rule Epidemic name the stun alone. Where it passes, the two rules
+ * of Madness are asked (`UCataclysmSkillEffects::ApplyNamedEffect`): never a boss,
+ * and never an enemy the shared window protects.
  *
  * A STUN DOES NOT PASS ON. A stunned character carries `State.Stunned`, and no
  * row of the status effect table has a name that reduces to `Stunned` -- the row
@@ -98,12 +96,16 @@ public:
 	 *
 	 * IT PICKS THE APPLIER FROM WHAT THE ROW STATES rather than from which tag
 	 * branch it came out of. A row with a per-tick amount is a damage over time
-	 * effect and goes through `ApplyDamageOverTime`; a row with a duration and no
-	 * amount is a debuff whose magnitude this project has no hook for yet and
-	 * goes through `ApplyTagForDuration`, which is what that function exists for.
-	 * Six rows are the first kind and five are the second. A row stating a share
-	 * of the target's current health, which only Void Splinter's does, goes
-	 * through `ApplyShareOfHealthOverTime`. Issue #915.
+	 * effect and goes through `ApplyDamageOverTime`; a row stating a share of the
+	 * target's current health, which only Void Splinter's does, goes through
+	 * `ApplyShareOfHealthOverTime` (issue #915). Four debuffs are laid in code by a
+	 * creature's modifier and are laid here by `UCataclysmEnemyModifiers::
+	 * LayACopy`. Every other one goes through `ApplyNamedEffect`, which moves what
+	 * the row says it moves, by the row's own strength, and lays the name alone for
+	 * a row that moves nothing. Until 2026-12-21 all of those were names alone.
+	 *
+	 * HOW LONG IT LASTS: what the caller states, else the row's own time, else as
+	 * long as the game lays that debuff (`UCataclysmEnemyModifiers::SecondsOfACopy`).
 	 *
 	 * THE TAG IT GRANTS IS THE ONE PASSED IN, not one worked out from the row.
 	 * The two are the same effect under different branches -- `Status.DoT.Bleed` and
@@ -114,12 +116,15 @@ public:
 	 *                              on top of the row's stated duration. Zero for
 	 *                              Contagious Torment, whose sentence says
 	 *                              nothing about duration.
-	 * @return false when the tag names no row, the row states nothing usable, or
-	 *         either actor has no ability system
+	 * @param StatedSeconds  how long the copy lasts when the node says so itself
+	 *                       (Doctrine Made Flesh's "for 2 seconds"), or 0
+	 * @return false when the tag names no row, or either actor has no ability
+	 *         system, or the target may not be given it
 	 */
 	static bool SpreadOne(AActor* Instigator, AActor* Target,
 						  const FGameplayTag& EffectTag,
-						  float ExtraDurationPercent = 0.0f);
+						  float ExtraDurationPercent = 0.0f,
+						  float StatedSeconds = 0.0f);
 
 	/**
 	 * One of the debuffs this character carries that could be put on somebody
@@ -162,6 +167,27 @@ public:
 	static TArray<FGameplayTag> EverySpreadable(
 		const UAbilitySystemComponent* Carrier);
 
+	/**
+	 * What a character may give to an enemy of the debuffs it carries itself: `EverySpreadable` without Madness, which
+	 * the sentences of Beacon of Despair, Contagious Torment and Doctrine Made Flesh except beside the stun (the owner's
+	 * Masochist tree edit of 2026-12-21). `PickSpreadable` chooses from this list.
+	 */
+	static TArray<FGameplayTag> EveryGivable(const UAbilitySystemComponent* Carrier);
+
+	// --- Doctrine Made Flesh ---------------------------------------------------
+
+	/** The stat naming how many seconds the copies last. Above zero means the capstone option is held. */
+	static const TCHAR* CopiedSecondsStat;
+
+	/**
+	 * Doctrine Made Flesh, the Masochist's capstone at 100 points: "Every second, every debuff on you except a stun or
+	 * Madness is also put on each enemy within 6 metres, for 2 seconds." Called once a second by
+	 * `ACataclysmCharacterBase::RegenerationStep`.
+	 *
+	 * @return how many copies landed, over every enemy
+	 */
+	static int32 CopyEveryDebuff(AActor* Character);
+
 	// --- Beacon of Despair ----------------------------------------------------
 
 	/**
@@ -171,7 +197,7 @@ public:
 	 * IT IS ALSO WHAT SAYS THE CHARACTER HOLDS THE NODE. Zero means no points,
 	 * because the node cannot be held at zero points, so `AuraStep` can refuse
 	 * every character in the game with one read and never touch the clock. That
-	 * is the shape `UCataclysmNova::DamageStat` already uses.
+	 * is the shape `UCataclysmNova::WeaponDamageStat` already uses.
 	 */
 	static const TCHAR* AuraDurationStat;
 

@@ -47,8 +47,8 @@ class UCataclysmAbilitySystemComponent;
  * Withering was added (#1722): Feasting is granted inside `NoteDamageTaken`, on
  * the same resolved hit as Blood Offering.
  *
- *   Sanguine Momentum  `UCataclysmSkillTemplate::PayHealthCost`, the one place
- *                      a health cost is worked out
+ *   Sanguine Momentum  `UCataclysmSkillTemplate::TakeHealthCost`, the one place
+ *                      a health cost is taken
  *   Blood Offering     `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`,
  *                      the one place a resolved hit is known about, which also
  *                      grants Carnage to a character holding Carnivore

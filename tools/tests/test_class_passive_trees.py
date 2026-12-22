@@ -107,8 +107,12 @@ GDD = DOCS / "Cataclysm_GDD_v2.md"
 #: Necromancer and the Shadow, which the project owner approved that day. "Soul
 #: Collector" is the first class name holding a space; its file is
 #: `Soul_Collector_Class_Tree_Final.json`, which `tree_path` spells.
+#:
+#: THE SINGULARITY JOINED ON 2026-12-21, the first Void class with a tree,
+#: approved by the project owner that day.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
-               "Ritualist", "Soul Collector", "Necromancer", "Shadow")
+               "Ritualist", "Soul Collector", "Necromancer", "Shadow",
+               "Singularity")
 
 #: The tree issue #63 added, and the one the Phase 1 vertical slice needs.
 DEMONIC_TREE = "Masochist"
@@ -312,18 +316,37 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
 # 106 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's "Attacks counted this way do not add more", the
 # word as ordinary English, so only this count rises.
-# 111 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Saturation's, Mechanical Familiar's, Army of One's and
+# 105 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's "2% more Attack Damage" and In Among Them's "2% more
+# damage" are gone with their sentences, and Shoulder Through's says "no more than once a second", ordinary English.
+# 119 SINCE THE SINGULARITY'S TREE (the same day): 14 of its strings hold the word. Five are magnitudes: the keystones
+# Collapsing Star, Heavy Centre and Dense Matter, and the options Binary and Fixed Star. The other nine are ordinary
+# English, such as "three or more enemies" and "more than 6 metres from you".
+# 119 STILL AFTER THE OWNER'S NECROMANCER TREE EDIT (the same day): of six rewritten strings three keep the word in
+# "five or more of your minions"; Grave Pact, Bone Armour and Strength in Numbers lose a magnitude each, and Bone
+# Armour ("A hit of more than 10%"), Strength in Numbers ("never set off more of them") and the Bone Colossus vow ("a
+# rarer creature's more") hold it as ordinary English.
+# 113 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): eight strings lose the word. Seven of them held a magnitude:
+# the keystones Communion of Pain, Flesh Craver, Doctrine of Pain, Exsanguinate and Blood Tithe, and the options Glutton
+# and Doctrine Made Flesh. The eighth is The Breaking Point's "more than once". Two gain it as ordinary English:
+# Stigmatic ("more than 10% of your maximum health", "a third less damage") and Flagellant ("no more than").
+# 118 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Saturation's, Mechanical Familiar's, Army of One's and
 # Synchronized's "no more than once a second", the word as ordinary English, and Coordinated Strike's "8% more damage per
 # point", a magnitude, so this count rises by five and the two below by one.
-STRINGS_CONTAINING_THE_WORD = 111
+STRINGS_CONTAINING_THE_WORD = 118
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
 # 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
 # STRINGS_CONTAINING_THE_WORD says.
-# 55 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Coordinated Strike's "8% more damage", as
+# 51 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's and In Among Them's, as that line says, and Unbreaking's
+# "15% less damage", whose new sentence still says "three or more enemies".
+# 56 SINCE THE SINGULARITY'S TREE (the same day): its five, as STRINGS_CONTAINING_THE_WORD says.
+# 53 SINCE THE OWNER'S NECROMANCER TREE EDIT (the same day): Grave Pact's "30% less damage", Bone Armour's "1% less
+# damage taken" and Strength in Numbers' "1% more damage and 1% less damage taken" are gone.
+# 46 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): the seven that STRINGS_CONTAINING_THE_WORD names.
+# 47 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike's "8% more damage", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 55
+STRINGS_USING_IT_AS_A_MAGNITUDE = 47
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -409,7 +432,14 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the Bulwark's Second Oath, for its option Titan's Blood, "you
 # have 10% more Maximum HP, up to 50% more" for every 10 seconds in combat. A separate multiplier: the approved sentence
 # says "more", and its row is a More of 10 on maximum health a step.
-# 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Coordinated Strike, whose gadget "also attacks that enemy for 8%
+# 27 SINCE THE SINGULARITY'S TREE (2026-12-21): two of its choices, by the sentences the owner approved. The Second
+# Collapse, for Binary's two strikes of "35% less damage" each, and The Third Collapse, for Fixed Star's "30% more
+# damage from you".
+# 26 SINCE THE OWNER'S NECROMANCER TREE EDIT (the same day): the First Rite's Strength in Numbers no longer says "1% more
+# damage and 1% less damage taken"; no other option of that node uses the wording.
+# 25 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): The Third Vow. Its options Glutton ("1% more damage for every 10
+# Fervour") and Doctrine Made Flesh ("3% more damage") state no magnitude any more.
+# 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike, whose gadget "also attacks that enemy for 8%
 # more damage per point". A separate multiplier: the approved sentence says "more", and the engine multiplies that one
 # attack by it.
 NODES_RELYING_ON_THE_WIDENED_RULE = 26
@@ -920,9 +950,9 @@ def test_anguish_has_the_two_generators_the_owner_decided_on(demonic):
         "the Fervour node no longer says the resource is generated by health "
         "lost to damage. That is one of the two generators the project owner "
         "decided on. See DECISION 4 in docs/DECISIONS.md, 2026-08-04.")
-    assert "spent as an ability cost" in rule, (
+    assert "spent on a skill's cost" in rule, (
         "the Fervour node no longer says the resource is generated by health "
-        "spent as an ability cost. That is the second of the two generators "
+        "spent on a skill's cost. That is the second of the two generators "
         "the project owner decided on, and it is the half that makes the "
         "resource different from Bulwark's Resolve. See DECISION 4 in "
         "docs/DECISIONS.md, 2026-08-04.")
@@ -931,7 +961,11 @@ def test_anguish_has_the_two_generators_the_owner_decided_on(demonic):
 def test_both_generators_can_be_developed_separately_in_the_tree(demonic):
     """The other half of DECISION 4: "the passive tree decides which one a
     build leans on". Two generators nothing can scale separately is one
-    generator with extra words, so the tree has to carry nodes for each."""
+    generator with extra words, so the tree has to carry nodes for each.
+
+    ONE NODE FOR THE COST SINCE THE OWNER'S EDIT OF 2026-12-21. Blood Tithe
+    scaled it too and now shortens cooldowns for what skills cost; Flesh Craver
+    left the other list the same way, which still holds two."""
     descriptions = [" ".join(n["data"]["description"].split())
                     for n in demonic["nodes"]]
     from_damage = [d for d in descriptions
@@ -942,10 +976,10 @@ def test_both_generators_can_be_developed_separately_in_the_tree(demonic):
         "fewer than two nodes scale the Fervour gained from health lost to "
         "damage. DECISION 4 requires the tree to be what decides which "
         "generator a build leans on.")
-    assert len(from_cost) >= 2, (
-        "fewer than two nodes scale the Fervour gained from health spent as "
-        "an ability cost. DECISION 4 requires the tree to be what decides "
-        "which generator a build leans on.")
+    assert len(from_cost) >= 1, (
+        "no node scales the Fervour gained from health spent as an ability "
+        "cost. DECISION 4 requires the tree to be what decides which "
+        "generator a build leans on.")
 
 
 def test_the_tree_says_what_decays_anguish(demonic):
@@ -969,13 +1003,13 @@ def test_the_tree_says_what_decays_anguish(demonic):
     """
     unlock = next(n for n in demonic["nodes"] if n["data"]["name"] == "Fervour")
     rule = " ".join(unlock["data"]["description"].split())
-    assert "healing removes Fervour at the same rate" in rule, (
+    assert "healing, health regeneration included, removes" in rule, (
         "the Masochist's Fervour node no longer says what empties the resource "
         "for this "
         "class. Healing does, at 1 Fervour per 1% of maximum health restored. "
         "Fervour does not decay on its own, so without this rule a Masochist's "
         "bar would sit at maximum forever.")
-    assert "1 per 1% of maximum health restored" in rule, (
+    assert "1 Fervour for each 1% of maximum health restored" in rule, (
         "the Masochist's Fervour node no longer states the rate at which healing "
         "removes "
         "Fervour. It is the same rate losing health grants it, which is what "
@@ -1182,6 +1216,29 @@ def test_no_death_vow_promises_a_stat_this_game_does_not_have():
             for text in texts:
                 assert "cast speed" not in text.lower(), (
                     f"{tree_name}/{body['name']} promises cast speed: {text!r}")
+
+
+# ---------------------------------------------------------------------------
+# The first Void tree, added 2026-12-21
+# ---------------------------------------------------------------------------
+
+def test_the_first_void_tree_exists_under_its_class_name():
+    """The Void's other two classes have no tree yet, so a Void character's points go here or nowhere."""
+    assert load("Singularity")["metadata"]["name"] == "Singularity Class Tree"
+
+
+def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
+    """Both ways it fills and its one way it empties, as `test_the_new_generators_say_both_how_they_fill_and_what_
+    they_empty` asks of the Ravager. The same figures stand in the design document's generator table, so both are
+    read here: a change to one alone fails."""
+    text = [n["data"]["description"] for n in load("Singularity")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert "generates 2 Fervour, at most once a second for each enemy" in text, text
+    assert "Your hits on a Boss generate 1 each" in text, text
+    assert "decays at 5 per second after 4 seconds without either" in text, text
+
+    document = " ".join(GDD.read_text(encoding="utf-8").split())
+    assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
+            "of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

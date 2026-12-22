@@ -3,6 +3,7 @@
 #include "Audio/CataclysmSounds.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmLowHealthRelief.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -290,10 +291,10 @@ UAudioComponent* UCataclysmSounds::Play(const FCataclysmSoundCue& Cue, const FVe
 void UCataclysmSounds::OnHit(const FCataclysmHitNotice& Notice)
 {
 	// THE PLAYER'S OWN BLOWS THAT GOT THROUGH, and not what follows from one: a tick, a blow returned, the explosion of
-	// a death or of an ailment's end. `Attacker` is the player for a follower's blow too when Conduit credits it to them.
+	// a death or of an ailment's end, or damage that is not a hit. `Attacker` is the player for a follower's blow too when Conduit credits it to them.
 	const AActor* Body = PlayersBody();
 	if (!Body || Notice.Attacker != Body || Notice.Target == Body || Notice.Landed <= 0.0f || Notice.bDamageOverTime
-		|| Notice.bRetaliation || Notice.bConsequenceOfADeath || Notice.bExplosionAtAnAilmentsEnd)
+		|| Notice.bRetaliation || Notice.bConsequenceOfADeath || Notice.bExplosionAtAnAilmentsEnd || Notice.bNotAHit)
 	{
 		return;
 	}
@@ -387,7 +388,10 @@ void UCataclysmSounds::Tick(const float DeltaTime)
 	const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(PlayersBody());
 	if (const UAbilitySystemComponent* System = Body ? Body->GetAbilitySystemComponent() : nullptr)
 	{
-		NoteHealth(System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
+		// THE HEALTH THE CHARACTER COUNTS AS HAVING, as the health bar shows it (Deficit, 2026-12-21). Kept above
+		// nought while it lives, because nought tells `NoteHealth` that it is dead.
+		const float Held = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		NoteHealth(Held > 0.0f ? FMath::Max(UCataclysmHealthDebt::HealthCounted(System), UE_KINDA_SMALL_NUMBER) : 0.0f,
 				   System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 	}
 }

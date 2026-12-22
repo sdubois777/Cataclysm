@@ -924,6 +924,11 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 	TestEqual(TEXT("and which modifier it is"), Boss.ModifierRows[0],
 		FName(TEXT("Demonic_Hellfire_Aura")));
 	TestEqual(TEXT("where the boss was standing"), Boss.Location, FVector(1250.5, -640.25, 96.0));
+	// AND WHOM IT FOLLOWS, since 2026-12-21: the thrall beside it, the second of the two. Neither value is the default.
+	TestTrue(TEXT("that it follows a thrall"), Boss.bFollowsAThrall);
+	TestEqual(TEXT("and which record that thrall is"), Boss.CommandersRecord, 1);
+	TestTrue(TEXT("CONTROL: the second creature is a thrall"), Read->Floor.Creatures[1].bCommandedByThePlayer);
+	TestFalse(TEXT("CONTROL: and follows none"), Read->Floor.Creatures[1].bFollowsAThrall);
 
 	if (Read->Floor.Characters.Num() != 1)
 	{
@@ -1581,13 +1586,14 @@ bool FCataclysmSaveRunFileWithoutMinions::RunTest(const FString&)
 }
 
 /**
- * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE. `HealthShare` and
- * `DamageShare` were added on 2026-12-21 for Exhume's skill enchantment (DTH-GAX-U-3), whose two Bone Reapers stand at 60%
- * of each, WITHOUT raising the run record's version, under the ruling the test above gives. So the owner's save may lack
- * both. What a later level or item adds to a loaded minion is multiplied by its share
- * (`UCataclysmNecromancerArmy`), so a share read as nought would let it gain nothing.
+ * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE, RESERVING FOR ITSELF
+ * ALONE. `HealthShare`, `DamageShare` and `ReserveSharedBetween` were added on 2026-12-21 for Exhume's skill enchantment
+ * (DTH-GAX-U-3), whose two Bone Reapers stand at 60% of each and share one reserve, WITHOUT raising the run record's
+ * version, under the ruling the test above gives. So the owner's save may lack all three. What a later level or item adds
+ * to a loaded minion is multiplied by its share (`UCataclysmNecromancerArmy`), so a share read as nought would let it gain
+ * nothing; and its reserve at its skill's next level is divided by the third (`UCataclysmSkillLevels::RepriceReservesOf`).
  *
- * Built as the test above builds its older file: from the committed one, with the two keys taken out.
+ * Built as the test above builds its older file: from the committed one, with the three keys taken out.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutMinionShares,
 	"Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole",
@@ -1619,19 +1625,22 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 		return false;
 	}
 
-	// THE CONTROL. The committed file must hold both shares, neither of them 1, or the wholes below would pass for the
-	// wrong reason.
+	// THE CONTROL. The committed file must hold all three, none of them 1, or the ones below would pass for the wrong
+	// reason.
 	double Health = 1.0;
 	double Damage = 1.0;
-	if (!TestTrue(TEXT("CONTROL: the committed file holds both shares"),
+	double Between = 1.0;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds all three"),
 				  (*Minion)->TryGetNumberField(TEXT("HealthShare"), Health)
-					  && (*Minion)->TryGetNumberField(TEXT("DamageShare"), Damage))
-		|| !TestTrue(TEXT("CONTROL: and neither is a whole"), Health < 1.0 && Damage < 1.0))
+					  && (*Minion)->TryGetNumberField(TEXT("DamageShare"), Damage)
+					  && (*Minion)->TryGetNumberField(TEXT("ReserveSharedBetween"), Between))
+		|| !TestTrue(TEXT("CONTROL: and none is a whole"), Health < 1.0 && Damage < 1.0 && Between > 1.0))
 	{
 		return false;
 	}
 	(*Minion)->RemoveField(TEXT("HealthShare"));
 	(*Minion)->RemoveField(TEXT("DamageShare"));
+	(*Minion)->RemoveField(TEXT("ReserveSharedBetween"));
 
 	FString Older;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
@@ -1641,7 +1650,8 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 		return false;
 	}
 	if (!TestFalse(TEXT("the older shape really is missing the health share"), Older.Contains(TEXT("\"HealthShare\"")))
-		|| !TestFalse(TEXT("and the damage share"), Older.Contains(TEXT("\"DamageShare\""))))
+		|| !TestFalse(TEXT("and the damage share"), Older.Contains(TEXT("\"DamageShare\"")))
+		|| !TestFalse(TEXT("and how many share its reserve"), Older.Contains(TEXT("\"ReserveSharedBetween\""))))
 	{
 		return false;
 	}
@@ -1662,10 +1672,83 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
 	TestEqual(TEXT("**THE MINION'S HEALTH SHARE IS WHOLE**"), Read->Floor.Minions[0].HealthShare, 1.0f);
 	TestEqual(TEXT("**AND ITS DAMAGE SHARE**"), Read->Floor.Minions[0].DamageShare, 1.0f);
+	TestEqual(TEXT("**AND ITS RESERVE IS ITS OWN**"), Read->Floor.Minions[0].ReserveSharedBetween, 1.0f);
 
 	// AND NOTHING ELSE OF THE MINION WAS LOST WITH THEM.
 	TestEqual(TEXT("its health still reads"), Read->Floor.Minions[0].Health, 140.5f);
 	TestEqual(TEXT("and what its blow deals"), Read->Floor.Minions[0].OwnDamagePerHit, 18.25f);
+	return true;
+}
+
+/**
+ * A RUN FILE WHOSE TRAP HAS NO `bSkillTrapStaysForEach` STILL LOADS, and the trap is one that is used up. The key came with
+ * Gut Wire's skill enchantment (WAR-DAG-H-2, 2026-12-21), after version 23 files were written without it.
+ *
+ * Built as the test above builds its older file: from the committed one, with the one key taken out.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutATrapStandingForEach,
+	"Cataclysm.SaveRecords.ARunFileWithoutATrapsStandingForEachLoadsItAsUsedUpOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutATrapStandingForEach::RunTest(const FString&)
+{
+	const TCHAR* const Key = TEXT("bSkillTrapStaysForEach");
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	const TSharedPtr<FJsonObject>* Minion = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor) || Floor == nullptr || !Floor->IsValid()
+		|| !(*Floor)->TryGetArrayField(TEXT("Minions"), Minions) || Minions == nullptr || Minions->Num() != 1
+		|| !(*Minions)[0].IsValid() || !(*Minions)[0]->TryGetObject(Minion) || Minion == nullptr || !Minion->IsValid())
+	{
+		AddError(TEXT("Run_v23.json does not hold one minion on its floor, so this test would prove nothing"));
+		return false;
+	}
+
+	// THE CONTROL. The committed file must hold the key, as true, or the false below would pass for the wrong reason.
+	bool bHeld = false;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds the key"), (*Minion)->TryGetBoolField(Key, bHeld))
+		|| !TestTrue(TEXT("CONTROL: as true"), bHeld))
+	{
+		return false;
+	}
+	(*Minion)->RemoveField(Key);
+
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestTrue(TEXT("set-up: the file without the key was written back to text"),
+				  FJsonSerializer::Serialize(Json.ToSharedRef(), Writer))
+		|| !TestFalse(TEXT("the older shape really is missing the key"), Older.Contains(Key)))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(
+		FCataclysmSaveStorage::FromJson(Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result,
+										Message));
+	AddInfo(FString::Printf(TEXT("RUN FILE WITHOUT A TRAP'S STANDING FOR EACH: %s -- %s"),
+							FCataclysmSaveStorage::Describe(Result), *Message));
+	if (!TestNotNull(TEXT("a run file without the key still loads"), Read)
+		|| !TestEqual(TEXT("with its minion"), Read->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and nothing was refused"), static_cast<int32>(Result),
+			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
+	TestFalse(TEXT("**THE TRAP IS ONE THAT IS USED UP**"), Read->Floor.Minions[0].bSkillTrapStaysForEach);
+
+	// AND NOTHING ELSE OF THE MINION WAS LOST WITH IT.
+	TestTrue(TEXT("it still casts its own row"), Read->Floor.Minions[0].bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("and its health still reads"), Read->Floor.Minions[0].Health, 140.5f);
 	return true;
 }
 

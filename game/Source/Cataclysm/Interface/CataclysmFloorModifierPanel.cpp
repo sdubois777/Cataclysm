@@ -49,15 +49,12 @@ void UCataclysmFloorModifierPanel::Redraw()
 {
 	if (HeadingLabel != nullptr)
 	{
-		// THE MODIFIERS ONLY: the corrupted double's line is no modifier, and nor is the Cataclysm Boss's or a Rift's.
-		// Issues #2688, #1324 and #51.
+		// THE MODIFIERS ONLY: the corrupted double's line is no modifier, and nor is the Cataclysm Boss's, a Rift's, a boss
+		// floor's Boss or the voidlings'. Issues #2688, #1324, #51 and #3047.
 		int32 Modifiers = 0;
 		for (const FCataclysmFloorModifierLine& Line : Lines)
 		{
-			Modifiers += (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars
-						  || Line.bIsTheFloorBoss)
-				? 0
-				: 1;
+			Modifiers += Line.IsALineOfItsOwn() ? 0 : 1;
 		}
 		HeadingLabel->SetText(FText::FromString(
 			UCataclysmFloorModifierPanelLayout::HeadingFor(FloorNumber, Modifiers)));
@@ -79,8 +76,7 @@ void UCataclysmFloorModifierPanel::Redraw()
 
 	for (const FCataclysmFloorModifierLine& Line : Lines)
 	{
-		const bool bDim = !Line.bIsTheConsumptionDouble && !Line.bIsTheCataclysmBoss && !Line.bIsTheRiftAltars
-			&& !Line.bIsTheFloorBoss
+		const bool bDim = !Line.IsALineOfItsOwn()
 			&& (Line.Built == ECataclysmModifierBuilt::NotBuilt || !Line.bIsARow);
 		AddRow(UCataclysmFloorModifierPanelLayout::NameLineFor(Line), NameFontSize, bDim);
 		if (!Line.Description.IsEmpty())
