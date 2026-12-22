@@ -229,8 +229,8 @@ it just doesn't fire." A press attacked only with the cursor exactly on a creatu
 any other press did nothing.
 
 **The rules, the same for every weapon.**
-1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. The
-   name of a drop or of a floor object under the cursor is taken first.
+1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. With
+   the cursor beside an enemy and not on it, the name of a drop or of a floor object under the cursor is taken first.
 2. Under keyboard movement a press on open ground attacks toward the cursor, and holding the button keeps attacking toward
    wherever the cursor then points.
 3. Under mouse movement a press on open ground is still a walk. With the stand-still key held it attacks toward the
@@ -259,7 +259,18 @@ within a metre of one of them. War's shield line stands 1.5 m from centre to cen
 walk begun on open ground and dragged there still steers through.
 
 **A held attack ends by itself** when a menu screen opens, the game pauses, the player dies or the controller lets go of
-the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one.
+the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one. If the button is
+still down when the game runs again after a pause, the engine reports a new press and the attack starts again, as it
+already did for a held skill key.
+
+**Two faults in this were found by reading it a second time, before it was compiled.**
+- A mouse button let go of while a screen held the pause was never reported to the engine (`InputKey` had taken it since
+  2026-12-13), which counted it as still down. When the screen closed, the engine reported a new press. With this change
+  that would have been an endless attack toward the cursor. The release now goes on to the engine. It was already a fault
+  for the right button, whose skill was used by itself until the button was pressed and let go of again.
+- On the first paused frame the engine reports a held button's action as completed, and the controller read that as the
+  player letting go: an attack held on an enemy became a click on it, and the character went on to it after the pause. It
+  now ends the attack.
 
 ### A charge lane, a cone sweep and a reach area show their whole edge from the start (#553)
 
@@ -299,13 +310,19 @@ allows a ten-thousandth of a step.
 
 ### Tests
 
-Six new, and two extended. `Cataclysm.HeldTables.`, one: every table is held after it is loaded. `Cataclysm.StatPipeline.`,
-one: a reading a hair under a step counts as on it. `Cataclysm.BasicReach.`, three: a press beside an enemy; a press on open
-ground under keyboard movement; the same under mouse movement, with and without the stand-still key. The basic gadget's
-click test also presses open ground. `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn
-round its edge, opaque at a clock of 100 seconds, above the floor, and nowhere inside; the test of the designed colours now
-reads a lane's strips. **The tests are told where the cursor is; the trace that finds it in play, and the walk
-a press orders, are not driven.**
+Eleven new, and two extended.
+- `Cataclysm.HeldTables.`, one: every table is held after it is loaded.
+- `Cataclysm.StatPipeline.`, one: a reading a hair under a step counts as on it.
+- `Cataclysm.BasicReach.`, six: a press beside an enemy; a press on open ground under keyboard movement; the same under
+  mouse movement, with and without the stand-still key; a press between two enemies 2.5 m apart; a held attack ended by a
+  screen, a pause and the player's death; and a click on an enemy beside a screen already open.
+- `Cataclysm.Pause.`, two, with real keys: a mouse button let go of while a screen pauses the dungeon; and an attack held
+  on an enemy as the game pauses.
+- `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn round its edge, opaque at a clock of
+  100 seconds, above the floor, and nowhere inside.
+- The basic gadget's click test also presses open ground, and the test of the designed colours now reads a lane's strips.
+
+**The tests are told where the cursor is; the trace that finds it in play, and the walk a press orders, are not driven.**
 
 ---
 
@@ -331,7 +348,9 @@ Singularity Well, left its fire on a line it never flew.
 **What was built.** The shot records each corner of its flight (`ACataclysmProjectile::PathFlown`). One patch is laid along
 each straight piece, and a minion within the shot's width of any piece is set off once. The patches of one shot damage an
 enemy once a second between them, through the rule the patches of one cast already follow, so an enemy standing where two
-pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before.
+pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before. **Only the damage is
+shared.** An enchantment that gives the ground an ailment or a stagger lays it from each piece; a second one of either only
+refreshes the first.
 
 **The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
 has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
@@ -379,8 +398,9 @@ in a row are drawn on all sides. The first is still drawn where the player aimed
 
 ### Tests
 
-Seven new: `Cataclysm.ShotPath.`, three (a pierced shot bent by a well burns where it flew and not on the straight line; a
-glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second); two in
+Eight new: `Cataclysm.ShotPath.`, four (a pierced shot bent by a well burns where it flew and not on the straight line; a
+glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second; a shot
+that flies on past where it turned, to a thrower ahead of it, burns that part too); two in
 `Cataclysm.BallistaFan.`; one in `Cataclysm.WarSkills.` with Impaler as its control; one in `Cataclysm.Effects.` with a cone
 as its control. **The last reads the direction the slash was asked for. No test can see it drawn.**
 
@@ -416,12 +436,13 @@ as built.**
 
 **Its basic attack only.** A thrall whose basic attack is an ability with a wind-up (a Succubus's Soulfire) begins that
 and is no longer walked out of it. A charge, a leap or any other ability is not used, because it would carry on after a
-way had opened.
+way had opened. Beside its commander's Quarry, which it attacks 1.3 times as often, it casts at that rate.
 
-**Tests**, `Cataclysm.MinionHeldBack.`, five: a held Imp attacks after a second and stops once it has moved; a walking one
+**Tests**, `Cataclysm.MinionHeldBack.`, six: a held Imp attacks after a second and stops once it has moved; a walking one
 attacks nobody (control); one held with nobody in reach only walks back (control); a held Skeletal Mage casts at an enemy
-six metres off; a held Succubus thrall fires the bolt it began. **No test here blocks a minion with bodies.** A minion
-that is not moved between two thinking passes is what a blocked one looks like to its brain.
+six metres off; a held Succubus thrall fires the bolt it began; and beside its commander's Quarry she begins the next one
+sooner and strikes no plain blow. **No test here blocks a minion with bodies.** A minion that is not moved between two
+thinking passes is what a blocked one looks like to its brain.
 
 ### The Gatekeeper's called Imps hit, and have an Imp's health (#3040)
 
@@ -494,7 +515,7 @@ and fails on the next one.
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
-- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **Nobody has played it.** What was run is under EVIDENCE.
 - **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
   "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
   (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
@@ -552,15 +573,32 @@ drawback the player chose to wear.
 - `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
 - `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
 
-Their run and the guard proofs are recorded in the pull request.
+Measured on 2026-12-21 at `983e97499`, the commit that holds the rebuilt `DT_EnemyModifiers`:
+- `Cataclysm.ThornsOfGlass.`: "19 tests performed, 19 succeeded, 0 failed". `Cataclysm.AnswersHitsOnly.`: "10 tests
+  performed, 10 succeeded, 0 failed".
+- The whole suite, in four editors: "8123 tests performed, 8123 succeeded, 0 failed", of which 104 skipped part of what
+  they check, none of them in those two groups; "8123 performed, gap 0".
+- Three guard proofs. In each, exactly the tests predicted failed with the break in, and all 19 passed with it out:
+
+| What was broken | Tests that failed |
+|---|---|
+| The strike-back is not marked `bCannotKillThePlayer` | 5: the first, third, fourth, sixth and seventh above |
+| The save asks for any body rather than the player | 1: `AMinionCanStillBeKilledByAStrikeBack` |
+| The blow is turned into bleeding and delayed like any other | 2: the sixth and seventh above |
+
+**NOT PROVED.** No guard proof covers the ailment half; its test's control is an ordinary blow by the same creature, which
+does lay a bleed. No test covers the drawback under KNOWN AND LEFT.
 
 ---
 
 ## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
 
 **SAID FIRST.**
-- **Nobody has played it, and it has not yet been built or run in Unreal.** Its results belong here once it has run, and
-  not before.
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21**, in one window with the entry below, which holds the counts and the times.
+- **The guard proof.** With the order of arrival taken out of `SortSoonestFirst`, `Cataclysm.TiedDungeons.` failed all
+  three of its tests; with it back, all three passed. In that broken build the city screen listed the three tied dungeons
+  last arrival first, the upgrade removed the second to arrive, and the cleanse left the first standing.
 - **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
   same days left. Before that a tie was rare.
 
@@ -590,9 +628,27 @@ quarter of four, and the cleanse's half of three.
 ## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
 
 **SAID FIRST.**
-- **Nobody has played it, and it has not yet been built or run in Unreal.** The Unreal window (a build,
-  `Cataclysm.WholeDayWalk.` and three guard proofs, then the whole run) is registered and waits its turn on the build
-  machine. Its results belong here once it has run, and not before.
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21, at e43b66fe8**, in one window for this entry and the one above. Every step
+  matched what was registered before it:
+
+  | Step | Result | Time |
+  |---|---|---|
+  | Full build | 111 files compiled | 7 min 5 s |
+  | Ten test groups | "263 tests performed, 263 succeeded, 0 failed" | 3 min 47 s |
+  | Three guard proofs | each failed exactly the tests predicted, and passed once restored | 2 min 46 s |
+  | Whole run, four editors | "8116 tests performed, 8116 succeeded, 0 failed", "1470 written and deleted, 0 left behind", every declared test reported | 6 min 58 s |
+
+  104 of those tests skipped part of what they check.
+- **The guard proofs of this entry.** The third is in the entry above.
+  - The walk and a new timer left unrounded, in one build: `AReducedWalkIsRoundedToTheNearestWholeDay`,
+    `NoWalkFigureReachesTheScreenWithAFraction` and `ARolledTimerIsWholeAndTheScreenShowsTheDayItBites` failed. 14,198 of
+    14,520 walks had a fraction, and 24 of 40 timers showed a day other than the one they bit on.
+  - Every floor charged the walk's days divided by its floors, rounded up:
+    `EveryFloorIsChargedWholeDaysAndAWalkSpendsTheFigureShown` and `AWalkReducedBelowADayStillCostsOne` failed.
+- **Python, on this desktop:** the 617 test files that read this branch or development's changes, at 96cc3b923: 11,560
+  passed, 10 skipped, 0 failed. e43b66fe8 adds the parallel Unreal test tool to that commit. The tests that read what it
+  added were stopped before they finished, so the pull request's own run is the first of the two together.
 - **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
   the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
   day 12. A fraction of a half or more bites on the same day as before.
@@ -624,7 +680,8 @@ because `FMath::RoundToFloat` is the floor of the figure plus a half.
   on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
   now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
 - **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
-  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
+  the upgrades that remove the soonest dungeons took tied dungeons in an order nothing stated. The entry above changes
+  that, in the same pull request.
 - The map's walk text prints whole days; its surge label reads the status bar's whole figure
   (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
 - **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
