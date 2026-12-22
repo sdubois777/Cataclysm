@@ -32,6 +32,10 @@ charge, and never more than half a metre. A turn on the spot waits as well, what
 found where it was before the turn. What runs on a timer comes after the physics step and finds every part where the body
 is. The capsule, by which lines, cones and walking go, is not touched.
 
+**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsOnceAFrame` (1 unless it is set) lets the same
+package be played without this change. It goes out of the code when the gain is measured, and the change with it if it
+gains nothing.
+
 **IF THE GAME EVER HAS RAGDOLLS**, this has to be looked at again. The public project ALS-Refactored
 (`Source/ALS/Private/AlsCharacter.cpp`, read 2026-12-21) leaves the same switch off, because a body that becomes a ragdoll
 then does not take over the character's speed. This game has none.

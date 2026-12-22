@@ -16,6 +16,7 @@
 #include "Engine/EngineTypes.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -204,6 +205,20 @@ bool FCataclysmBodyPartStepTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("a minion's parts wait too"), Minion->GetMesh()->bDeferKinematicBoneUpdate);
 		TestTrue(TEXT("and the player's"), Player->GetMesh()->bDeferKinematicBoneUpdate);
+	}
+
+	// THE SWITCH OF THE MEASURING RUN, which goes out of the code together with this check when the run is made.
+	IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.BodyPartsOnceAFrame"));
+	if (TestNotNull(TEXT("set-up: the switch"), Switch))
+	{
+		ON_SCOPE_EXIT { Switch->Set(1, ECVF_SetByConsole); };
+		Switch->Set(0, ECVF_SetByConsole);
+		const ACataclysmEnemyCharacter* Without =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-5000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (TestNotNull(TEXT("set-up: a creature made while the switch is off"), Without))
+		{
+			TestFalse(TEXT("its parts do not wait"), Without->GetMesh()->bDeferKinematicBoneUpdate);
+		}
 	}
 
 	UWorld* Unstepped = CataclysmTestWorld::MakeWorldThatHasBegunPlay();

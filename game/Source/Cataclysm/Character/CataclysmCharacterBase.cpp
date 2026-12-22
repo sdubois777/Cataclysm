@@ -47,6 +47,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
@@ -109,6 +110,16 @@ void ACataclysmCharacterBase::BringBodyPartsAlong(USceneComponent* /*MovedCompon
 	}
 }
 
+/**
+ * FOR ONE MEASURING RUN ONLY, so that the same package can be played with the hand-over once a frame and without it. Issue
+ * #3032. It goes out of the code when the gain is measured. Read when a character begins play.
+ */
+static TAutoConsoleVariable<int32> CVarBodyPartsOnceAFrame(
+	TEXT("Cataclysm.BodyPartsOnceAFrame"), 1,
+	TEXT("1: the body parts of a character that begins play from now on go to the physics scene once a frame. "
+		 "0: after every move and every pose. For one measuring run of issue #3032."),
+	ECVF_Default);
+
 void ACataclysmCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
@@ -123,7 +134,8 @@ void ACataclysmCharacterBase::BeginPlay()
 	// ONLY IN A WORLD THAT STEPS ITS PHYSICS, as the game's does. In one that does not, which is almost every automation
 	// test's, the parts would wait for a step that never comes.
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (MeshComponent && GetWorld() && GetWorld()->bShouldSimulatePhysics)
+	if (MeshComponent && GetWorld() && GetWorld()->bShouldSimulatePhysics
+		&& CVarBodyPartsOnceAFrame.GetValueOnGameThread() != 0)
 	{
 		MeshComponent->bDeferKinematicBoneUpdate = true;
 		MeshComponent->TransformUpdated.AddUObject(this, &ACataclysmCharacterBase::BringBodyPartsAlong);
