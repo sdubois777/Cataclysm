@@ -746,8 +746,10 @@ void ACataclysmProjectile::NoteStep(const FVector& From, const FVector& To)
 	if (!Way.IsNearlyZero())
 	{
 		// A CORNER WHERE THIS STEP GOES ANOTHER WAY THAN THE LAST. The first step of all is no corner: there is no way
-		// before it.
-		if (!LastStepsWay.IsNearlyZero() && !Way.Equals(LastStepsWay, UE_KINDA_SMALL_NUMBER))
+		// before it. AND WHERE THE WAY BACK BEGINS, whichever way that goes: a thrower who has got ahead of the shot on
+		// its own line is reached by flying on.
+		if ((bReturning && CornersBack.IsEmpty())
+			|| (!LastStepsWay.IsNearlyZero() && !Way.Equals(LastStepsWay, UE_KINDA_SMALL_NUMBER)))
 		{
 			(bReturning ? CornersBack : CornersOut).Add(From);
 		}
