@@ -3608,6 +3608,13 @@ public:
 	float HealthReserved() const;
 
 	/**
+	 * The part of `HealthReserved` that worn rows ask for: the points summed and the percentage of maximum health,
+	 * before the point that always stays unreserved is held back. Nothing an aura holds is in it.
+	 * `ReleaseAurasThatNoLongerFit` takes it off the room auras have under Water to Blood. 2026-12-21.
+	 */
+	float HealthReservedByRows() const;
+
+	/**
 	 * The most health this character may hold: maximum health less what is
 	 * reserved. Issue #1833. Every heal stops here -- `UCataclysmRegeneration::TopUp`
 	 * holds its ceiling to it -- and `HoldHealthToUnreserved` brings health
@@ -3680,6 +3687,8 @@ public:
 	 * When the held auras reserve more than the maximum now holds -- a reduction taken off, an increase put on --
 	 * cancel the most recently switched on until the rest fit. The design's draft, section 3 item 5, accepted
 	 * 2026-11-27. NOT WHEN THE MAXIMUM FALLS, since 2026-12-21: each hold is a percentage of it and falls with it.
+	 * UNDER WATER TO BLOOD WHAT WORN ROWS RESERVE OF HEALTH COMES OFF THE ROOM, since 2026-12-21, as it does when an
+	 * aura switches on: so an aura and "80%-99% of your health is reserved" give one result in either order.
 	 * Called by `RepriceAuraReservations` only, once every hold is asked again. Answers how many it cancelled.
 	 */
 	int32 ReleaseAurasThatNoLongerFit();

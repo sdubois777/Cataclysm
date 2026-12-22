@@ -338,4 +338,71 @@ bool FCataclysmAuraPercentEnchantmentTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraPercentReservedHealthRowTest,
+	"Cataclysm.AuraPercent.UnderWaterToBloodAnAuraAndARowReservingHealthEndTheSameInEitherOrder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Of 1,000 health an aura holds 250 and one point always stays unreserved, so rows may reserve 749 beside it. Rows that
+ * reserve 800 -- 80% of it, or 800 points, which is what "each minion reserves 100-500 hp" adds up to -- leave no room:
+ * worn first, they refuse the aura; put on with the aura already on, they let it go. Either way the health they leave
+ * is 200. CONTROL: 70% leaves room, and the aura stays on in both orders with 50 health unreserved.
+ */
+bool FCataclysmAuraPercentReservedHealthRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmAuraPercentTest;
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	struct FCase
+	{
+		const TCHAR* Stat;
+		float Value;
+		bool bFits;
+	};
+	const FCase Cases[] = {
+		{UCataclysmAbilitySystemComponent::HealthReservedPercentStat, 80.0f, false},
+		{UCataclysmAbilitySystemComponent::HealthReservedStat, 800.0f, false},
+		{UCataclysmAbilitySystemComponent::HealthReservedPercentStat, 70.0f, true},
+	};
+	for (const FCase& Case : Cases)
+	{
+		for (const bool bRowFirst : {true, false})
+		{
+			const FString Which = FString::Printf(TEXT("%s %.0f, %s first: "), Case.Stat, Case.Value,
+												  bRowFirst ? TEXT("the row") : TEXT("the aura"));
+			FAuraPercentCaster Caster(World);
+			UCataclysmAuraSkill* Aura = Caster.Grant(ECataclysmAbilitySlot::Aura);
+			if (!TestNotNull(Which + TEXT("set-up: an aura"), Aura))
+			{
+				return false;
+			}
+			const auto Wear = [&Caster, &Case](bool bRow)
+			{
+				TMap<FName, FCataclysmStatInputs> Lines;
+				Lines.Add(FName(UCataclysmSkillTemplate::ManaPoolBecomesHealthStat), LineOf(FlatRow(1.0f)));
+				if (bRow)
+				{
+					Lines.Add(FName(Case.Stat), LineOf(FlatRow(Case.Value)));
+				}
+				Caster.System->SetStatInputs(MoveTemp(Lines));
+			};
+			Wear(bRowFirst);
+			Caster.Pool(Vital::GetMaxManaAttribute(), Vital::GetManaAttribute(), 0.0f);
+
+			const bool bSwitchedOn = Caster.SwitchOn(Aura);
+			TestEqual(Which + TEXT("the aura switches on when there is room"), bSwitchedOn, !bRowFirst || Case.bFits);
+			if (!bRowFirst)
+			{
+				TestEqual(Which + TEXT("set-up: it holds 250"), Aura->ReservedNow(), 250.0f, 0.001f);
+				Wear(true);
+			}
+			TestEqual(Which + TEXT("whether the aura is on"), Aura->IsHeld(), Case.bFits);
+			TestEqual(Which + TEXT("the health left unreserved"), Caster.System->UnreservedMaximumHealth(),
+					  Case.bFits ? 50.0f : 200.0f, 0.01f);
+		}
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

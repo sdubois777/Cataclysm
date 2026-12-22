@@ -762,14 +762,13 @@ const TCHAR* UCataclysmAbilitySystemComponent::HealthReservedStat = TEXT("health
 const TCHAR* UCataclysmAbilitySystemComponent::HealthReservedPercentStat =
 	TEXT("health_reserved_percent");
 
-float UCataclysmAbilitySystemComponent::HealthReserved() const
+float UCataclysmAbilitySystemComponent::HealthReservedByRows() const
 {
 	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	if (!HasAttributeSetForAttribute(Maximum))
 	{
 		return 0.0f;
 	}
-	const float Whole = GetNumericAttribute(Maximum);
 
 	// ASKED WITH NO TAGS AND A FIGURE OF NOUGHT, so each is exactly what its rows
 	// add: the points summed, the share summed, each with the character's state,
@@ -778,14 +777,24 @@ float UCataclysmAbilitySystemComponent::HealthReserved() const
 		StatAppliedTo(FName(HealthReservedStat), FGameplayTagContainer(), 0.0f);
 	const float Share =
 		StatAppliedTo(FName(HealthReservedPercentStat), FGameplayTagContainer(), 0.0f);
+	return Points + GetNumericAttribute(Maximum) * Share / 100.0f;
+}
+
+float UCataclysmAbilitySystemComponent::HealthReserved() const
+{
+	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (!HasAttributeSetForAttribute(Maximum))
+	{
+		return 0.0f;
+	}
 
 	// AT LEAST ONE POINT STAYS UNRESERVED, so "99% reserved" on a small maximum,
 	// or four minions at 500 each, never leaves a character that cannot hold any
 	// health at all. A judgement under the owner's delegation, 2026-09-30.
 	// AND WHAT AURAS HOLD UNDER WATER TO BLOOD, ruled 2026-11-27: with no mana pool an aura reserves health, as every
 	// cost converts (`UCataclysmGameplayAbility::CostPool`). The same PERCENTAGE of maximum health since 2026-12-21.
-	return FMath::Clamp(Points + Whole * Share / 100.0f + HealthReservedByAuras(), 0.0f,
-						FMath::Max(0.0f, Whole - 1.0f));
+	return FMath::Clamp(HealthReservedByRows() + HealthReservedByAuras(), 0.0f,
+						FMath::Max(0.0f, GetNumericAttribute(Maximum) - 1.0f));
 }
 
 void UCataclysmAbilitySystemComponent::HoldAuraReservation(const UObject* Holder, FGameplayAbilitySpecHandle Handle,
@@ -945,7 +954,11 @@ int32 UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit()
 			continue;
 		}
 		// HEALTH KEEPS ONE POINT UNRESERVED, as `HealthReserved` holds it; mana may be reserved whole.
-		const float Room = GetNumericAttribute(Maximum) - (bFromHealth ? 1.0f : 0.0f);
+		// AND WHAT WORN ROWS RESERVE OF HEALTH IS NOT ROOM FOR AN AURA, ruled 2026-12-21 by the coordinating session:
+		// "80%-99% of your health is reserved" refused an aura switched on after it, and an aura already on stayed on
+		// beside it and left one point of health. Now both orders end with the aura off.
+		const float ByRows = bFromHealth ? HealthReservedByRows() : 0.0f;
+		const float Room = GetNumericAttribute(Maximum) - ByRows - (bFromHealth ? 1.0f : 0.0f);
 		while (SumOfAuraReservations(bFromHealth) > Room + KINDA_SMALL_NUMBER)
 		{
 			const int32 Newest = AuraReservations.FindLastByPredicate([bFromHealth](const FAuraReservation& Held)
@@ -962,9 +975,9 @@ int32 UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit()
 			// SAID, at `Log`, because nothing else on screen says why an aura went out. Ruled 2026-11-27.
 			UE_LOG(LogCataclysm, Log,
 				   TEXT("AURA LET GO: %s's %s no longer fits: its auras reserve %.1f %s with this one, of a maximum of "
-						"%.1f."),
+						"%.1f of which worn rows reserve %.1f."),
 				   *GetNameSafe(GetOwner()), *GetNameSafe(Held.Holder.Get()), SumOfAuraReservations(bFromHealth) + Held.Amount,
-				   bFromHealth ? TEXT("health") : TEXT("mana"), GetNumericAttribute(Maximum));
+				   bFromHealth ? TEXT("health") : TEXT("mana"), GetNumericAttribute(Maximum), ByRows);
 			CancelAbilityHandle(Held.Handle);
 			++Cancelled;
 		}

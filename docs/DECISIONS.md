@@ -53,6 +53,10 @@ character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, wh
   reaches it there. A falling maximum lets no aura go; an increase to a reservation that no longer fits still does, newest first.
 - **Four auras at skill level 1 come to the whole maximum and fit**, with the same rounding allowance the letting-go uses. Under
   Water to Blood the fourth does not: one point of health stays unreserved.
+- **Under Water to Blood, health that worn rows reserve is not room for an aura, in either order.** "80%-99% of your health is
+  reserved" already refused an aura switched on after it; an aura already on stayed on beside it and left one point of
+  health. Now putting the row on lets the newest aura go, as an increase to a reservation does. The same for "Each minion
+  reserves 100-500 hp". Ruled 2026-12-21 by the coordinating session: the same result in both orders.
 - **Two orders changed, which only a percentage needs.** `UCataclysmPlayerClassStats::ApplyTo` no longer asks the auras in the
   middle of a refresh, before Water to Blood's mana has been added to maximum health: asked there, every refresh cut the
   health of a character holding an aura. And the regeneration step asks the auras before it holds health to what they leave.
@@ -63,7 +67,7 @@ character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, wh
   coordinating session: the dungeon modifier `Void_Void_Parasite` now ends "but these are rare: this modifier puts only one on
   each floor." Only the words after "rare" are new.
 
-**TESTS.** `Cataclysm.AuraPercent.`, new, five tests (`CataclysmAuraPercentTests.cpp`). In `Cataclysm.AuraReservation.`, two tests have
+**TESTS.** `Cataclysm.AuraPercent.`, new, six tests (`CataclysmAuraPercentTests.cpp`). In `Cataclysm.AuraReservation.`, two tests have
 new names: `FourAurasFitTheMaximumAndAFifthDoesNot` and `AFallingMaximumLetsNoAuraGoAndAnIncreaseThatNoLongerFitsLetsTheNewestGo`.
 `tools/tests/test_apply_aura_percentage.py`, new, and the simulation's tests in `sim/tests/test_skill_slots.py`.
 
