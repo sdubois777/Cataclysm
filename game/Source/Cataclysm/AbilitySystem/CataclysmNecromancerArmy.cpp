@@ -634,8 +634,8 @@ void UCataclysmNecromancerArmy::HealthStep(AActor* Character, bool bFillARise)
 		return;
 	}
 
-	// ONLY THE DIFFERENCE IS WRITTEN, as Bound Bones writes its own, so what another rule added stays; at the share of its
-	// row a risen minion was raised with.
+	// ONLY THE DIFFERENCE IS WRITTEN, so what another rule added stays; at the share of its row a risen minion was raised
+	// with.
 	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
 	const float Change = (Wanted - Mark->HealthFromRows) * Mark->HealthShare;

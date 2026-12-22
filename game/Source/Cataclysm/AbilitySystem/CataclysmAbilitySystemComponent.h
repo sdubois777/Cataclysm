@@ -6530,13 +6530,6 @@ public:
 	TArray<FDividedHit> DividedHits;
 
 	/**
-	 * What Bound Bones last added to this follower's maximum health, so `UCataclysmRegeneration::BoundBonesStep` writes
-	 * only the difference when the count of followers changes. The Death trees' slice C6d2 (2026-11-25). 0 on
-	 * everything that follows nobody.
-	 */
-	float BoundBonesHealthAdded = 0.0f;
-
-	/**
 	 * THE SHADOW'S DEATHMARK AND TWO MARKS, the Death trees' slice C6e (2026-11-25), as ruled (Q5): "The strongest enemy
 	 * within 15 metres is marked ... When it dies, the mark moves to the strongest enemy within 10 metres." A mark of
 	 * this character's own, kept on it, separate from War's Deathmark (which marks whatever War crits, for everyone).

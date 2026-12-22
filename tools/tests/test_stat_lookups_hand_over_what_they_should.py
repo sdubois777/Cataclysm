@@ -1059,11 +1059,6 @@ INVENTORY = {
         "Shared Flesh's flag (the Death line's finishing slice B), asked of the "
         "defender before the hit resolves, as Interpose's chance is; a flag of "
         "the defender's, not the blow's",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
-     'FName(BoundBonesStat), FGameplayTagContainer(), 0.0f'):
-        "the commander's share of maximum health per other follower (the Death "
-        "trees' slice C6d2, Bound Bones), asked each regeneration step, which "
-        "is a clock rather than a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(MinionCannotDieAboveHealthPercentStat), FGameplayTagContainer(), 0.0f'):
         "the commander's health share above which a follower does not die (the "

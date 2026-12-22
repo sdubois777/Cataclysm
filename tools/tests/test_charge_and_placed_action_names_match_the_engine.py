@@ -1777,13 +1777,12 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
                      r"\s*Outcome\.bBlocked\);", vitals)
 
 
-def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
+def test_marshal_and_shared_leech_are_read_where_they_act() -> None:
     """The Death trees' slice C6d2 (2026-11-25). Marshal: a minion's blow and
     explosion and a thrall's blow and explosion name the minion to the
     summoner's lookup, which fills its distance. Shared Leech: beside the leech
-    a blow pays its dealer, the same figure to the dealer's commander. Bound
-    Bones: every regeneration step, after Shared Blood's. Read from the code
-    with comments taken out."""
+    a blow pays its dealer, the same figure to the dealer's commander. Read
+    from the code with comments taken out."""
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
     assert re.search(r'SummonerMultiplierAgainst\(Summoner, TEXT\("minion_damage"\), Target, TypeTags,\s*this\)', minion)
     assert re.search(r'SummonerMultiplierFor\(Summoner, TEXT\("minion_damage"\), TypeTags, this\)', minion)
@@ -1800,8 +1799,6 @@ def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
     # (issue #895), so inside it the share never paid. Only converted damage is left out.
     assert re.search(r"UCataclysmLeech::NoteHit\([^;]*;\s*\}\s*if \(!Hit\.bIsConvertedDamage\)\s*\{\s*"
                      r"UCataclysmLeech::NoteMinionHit\(", vitals)
-    regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*BoundBonesStep\(Character\);", regeneration)
 
 
 def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
@@ -1810,7 +1807,8 @@ def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
     begins and before its own `HandleDeath`, and asked of the marker by
     `WithTargetState`. Read from the code with comments taken out."""
     regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"BoundBonesStep\(Character\);\s*if \(UCataclysmAbilitySystemComponent\* Marker = "
+    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*"
+                     r"if \(UCataclysmAbilitySystemComponent\* Marker = "
                      r"Cast<UCataclysmAbilitySystemComponent>\(AbilitySystem\)\)\s*\{\s*Marker->MaintainShadowMarks\(\);",
                      regeneration)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")

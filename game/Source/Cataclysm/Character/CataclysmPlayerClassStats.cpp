@@ -2133,9 +2133,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And its Eternal Army: the per cent of the commander's health above which a follower does not die. Read by
 		// UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero. No attribute and no base.
 		TEXT("minion_cannot_die_above_health_percent"),
-		// And its Bound Bones: the per cent of the commander's maximum health each follower gains for every other one
-		// alive. Read by UCataclysmRegeneration::BoundBonesStep. No attribute and no base.
-		TEXT("minion_health_percent_of_yours_per_other_minion"),
 		// And the Necromancer's army, the Death line's finishing slice B (2026-11-26): Reforged's heal, Master's Edge's
 		// share of the commander's critical strike, Will Not Stay Down's chance, Mending Dead's regeneration, Bone Lord's
 		// extra raises, Carrion Host's and Harvest of the Host's chance, Second Death's flag, The Restless Dead's chance,

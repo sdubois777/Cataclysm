@@ -29,7 +29,8 @@
  * When the Necromancer's minions die, and when he is hurt (the Death trees' slice C6d2, 2026-11-25, as ruled): a
  * follower killed raises `minion_death` on its commander and starts the two clocks on it (Bone Knit, Death Ward);
  * Marrow Feast heals on each death, however many at once; Avenging Dead's stack is granted only by a hit that
- * took enough of maximum health; Marshal's damage by the minion's distance; Shared Leech, Eternal Army and Bound Bones.
+ * took enough of maximum health; Marshal's damage by the minion's distance; Shared Leech and Eternal Army. Bound Bones,
+ * measured here until the tree edit of 2026-12-21, is another rule since: `CataclysmNecromancerTreeEditTests.cpp`.
  */
 
 namespace CataclysmMinionLossTest
@@ -575,56 +576,6 @@ bool FCataclysmMinionLossEternalArmyTest::RunTest(const FString&)
 	TestEqual(TEXT("and raises no minion_death"), DeathsAtSixty, 0);
 	TestTrue(TEXT("CONTROL: at exactly 50%, \"above\" is strict, so it dies"), bDeadAtFifty);
 	TestTrue(TEXT("CONTROL: and at 40% it dies"), bDeadAtForty);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossBoundBonesTest,
-	"Cataclysm.MinionLoss.BoundBonesRecountsTheHealthAsMinionsComeAndGo",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Bound Bones by hand: `minion_health_percent_of_yours_per_other_minion` 5, a summoner of 10,000 maximum health. With
- * three Imps, a step gives the first 1,000 more maximum health; a second step changes nothing; with one of the others
- * killed, a step takes 500 back and its health is held within the new maximum.
- */
-bool FCataclysmMinionLossBoundBonesTest::RunTest(const FString&)
-{
-	using namespace CataclysmMinionLossTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	FMinionLossSummoner Summoner(World);
-	Summoner.Lines({{UCataclysmRegeneration::BoundBonesStat, Row(ECataclysmStatBucket::Flat, 5.0f)}});
-	ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
-	ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
-	ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
-	UAbilitySystemComponent* FirstSystem = UCataclysmTargeting::AbilitySystemOf(First);
-	if (!TestNotNull(TEXT("set-up: three Imps"), Second && Third ? FirstSystem : nullptr))
-	{
-		return false;
-	}
-	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-	const float Start = FirstSystem->GetNumericAttribute(MaxHealth);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float WithTwoOthers = FirstSystem->GetNumericAttribute(MaxHealth);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float AgainWithTwo = FirstSystem->GetNumericAttribute(MaxHealth);
-	WriteHealthAtNought(Third);
-	UCataclysmRegeneration::BoundBonesStep(First);
-	const float WithOneOther = FirstSystem->GetNumericAttribute(MaxHealth);
-
-	AddInfo(FString::Printf(TEXT("BOUND BONES: maximum %.1f -> %.1f with two others -> %.1f again -> %.1f with one"),
-							Start, WithTwoOthers, AgainWithTwo, WithOneOther));
-	TestEqual(TEXT("two others: 5% of 10,000 each, 1,000 more"), WithTwoOthers - Start, 1000.0f, 0.01f);
-	TestEqual(TEXT("a second step with the same count changes nothing"), AgainWithTwo, WithTwoOthers, 0.01f);
-	TestEqual(TEXT("one other killed: 500 taken back"), WithOneOther - Start, 500.0f, 0.01f);
-	TestTrue(TEXT("and its health is within the new maximum"), FirstSystem->GetNumericAttribute(Health) <= WithOneOther);
 	return true;
 }
 

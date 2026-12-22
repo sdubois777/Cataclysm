@@ -20399,46 +20399,6 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("and is left at 1 health"), LeftWithTheRow, 1.0f, 0.001f);
 	}
 
-	void ProbeMinionHealthPercentOfYoursPerOtherMinion(FAutomationTestBase& Test)
-	{
-		// `minion_health_percent_of_yours_per_other_minion`, read by `UCataclysmRegeneration::BoundBonesStep`: the
-		// Necromancer's Bound Bones, the Death trees' slice C6d2 (2026-11-25). A summoner of 10,000 maximum health with
-		// three Imps. THE CONTROL: with no row a step adds nothing. With 5, the first Imp gains 5% of 10,000 for each of
-		// the other two, 1,000, to its maximum and to its health.
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Summoner(World, /*AttackDamage=*/0.0f);
-		Summoner.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), TargetHealthPool);
-		AtHealthShare(Summoner, 1.0f);
-		TArray<ACataclysmMinion*> Imps;
-		for (int32 Index = 0; Index < 3; ++Index)
-		{
-			Imps.Add(ACataclysmMinion::Spawn(Summoner.Actor, FVector(3.0f * M, (Index - 1) * 3.0f * M, 0),
-											 /*Lifetime=*/20.0f, /*bBurns=*/false, TEXT("Imp")));
-		}
-		UAbilitySystemComponent* First = UCataclysmTargeting::AbilitySystemOf(Imps[0]);
-		if (!Test.TestNotNull(TEXT("minion_health_percent_of_yours_per_other_minion: three Imps"),
-							  Imps[1] && Imps[2] ? First : nullptr))
-		{
-			return;
-		}
-		const float MaximumBefore = First->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-		const float HealthBefore = First->GetNumericAttribute(Vital::GetHealthAttribute());
-		UCataclysmRegeneration::BoundBonesStep(Imps[0]);
-		const float MaximumWithNoRow = First->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-		GrantFlatLines(Summoner, {{UCataclysmRegeneration::BoundBonesStat, 5.0f}});
-		UCataclysmRegeneration::BoundBonesStep(Imps[0]);
-		Test.TestEqual(TEXT("control: with no row a step adds nothing"), MaximumWithNoRow, MaximumBefore, 0.01f);
-		Test.TestEqual(TEXT("with 5, 1,000 for the two others, so BoundBonesStep really reads it"),
-					   First->GetNumericAttribute(Vital::GetMaxHealthAttribute()), MaximumBefore + 1000.0f, 0.01f);
-		Test.TestEqual(TEXT("and gained as health"), First->GetNumericAttribute(Vital::GetHealthAttribute()),
-					   HealthBefore + 1000.0f, 0.01f);
-	}
-
 	void ProbeDeathMarksHeld(FAutomationTestBase& Test)
 	{
 		// `death_marks_held`, read by `UCataclysmAbilitySystemComponent::MaintainShadowMarks`: the Shadow's Deathmark,
@@ -24338,7 +24298,6 @@ namespace CataclysmStatExemptionTest
 			// AND THE DEATH TREES' SLICE C6d2's SHARED LEECH (2026-11-25).
 			{TEXT("minion_damage_leeched_to_you_percent"), &ProbeMinionDamageLeechedToYou},
 			{TEXT("minion_cannot_die_above_health_percent"), &ProbeMinionCannotDieAboveHealthPercent},
-			{TEXT("minion_health_percent_of_yours_per_other_minion"), &ProbeMinionHealthPercentOfYoursPerOtherMinion},
 			// AND THE DEATH TREES' SLICE C6e's DEATHMARK (2026-11-25).
 			{TEXT("death_marks_held"), &ProbeDeathMarksHeld},
 			{TEXT("fervour_overflow_attack_speed_seconds"), &ProbeOverflowAttackSpeedSeconds},
