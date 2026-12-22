@@ -52,7 +52,7 @@ namespace CataclysmSingularityCrowdTest
 		{
 			if (Variable)
 			{
-				Variable->Set(Roll, ECVF_SetByCode);
+				Variable->Set(Roll, ECVF_SetByConsole);
 			}
 		}
 		IConsoleVariable* Variable;

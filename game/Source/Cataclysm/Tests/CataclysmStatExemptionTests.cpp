@@ -24830,12 +24830,12 @@ namespace CataclysmStatExemptionTest
 				IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PressedTooCloseRoll"));
 				if (Roll)
 				{
-					Roll->Set(0.0f, ECVF_SetByCode);
+					Roll->Set(0.0f, ECVF_SetByConsole);
 				}
 				UCataclysmSkillEffects::ApplyDirectDamage(Enemy, Player.Character, 40.0f, FCataclysmHitDelivery());
 				if (Roll)
 				{
-					Roll->Set(-1.0f, ECVF_SetByCode);
+					Roll->Set(-1.0f, ECVF_SetByConsole);
 				}
 				return Full - SingularityHealthOf(Near);
 			}

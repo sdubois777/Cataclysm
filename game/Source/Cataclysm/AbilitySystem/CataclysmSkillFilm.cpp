@@ -306,6 +306,7 @@ namespace CataclysmSkillFilm
 				UCataclysmVitalAttributeSet::GetManaAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
 			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
+			const FCataclysmFervourSource FervourLogSource(Abilities, TEXT("the film of the skills"));
 			Abilities->SetNumericAttributeBase(
 				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
