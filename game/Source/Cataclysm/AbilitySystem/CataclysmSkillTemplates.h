@@ -7638,8 +7638,8 @@ private:
 
 	/**
 	 * Demonic's Conflagration, 2026-11-25 ("Go with A"): a burning enemy that died inside the ring passes its burn on.
-	 * Bound to `UCataclysmCombatEvents::OnDeath` while the aura runs and a row states `BurnPassesOnDeath`, or the Void's
-	 * Feeding Dark's `DeathHealthPercent`, which a death inside any of the aura's rings pays.
+	 * Bound to `UCataclysmCombatEvents::OnDeath` while the aura runs and a row states `BurnPassesOnDeath`, or the
+	 * Void's Feeding Dark's `DeathHealthPercent`, which a death inside any of the aura's rings pays.
 	 */
 	void OnSomeoneDied(const struct FCataclysmDeathNotice& Notice);
 

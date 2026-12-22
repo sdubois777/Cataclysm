@@ -233,8 +233,8 @@ public:
 												   const FString& DamageType);
 
 	/**
-	 * Every named skill of a damage type a player can hold, on every weapon type and the weapon-independent rows, in table
-	 * order. A Corrupted Stalker's own (`StalkersOwn`) are left out.
+	 * Every named skill of a damage type a player can hold, on every weapon type and the weapon-independent rows, in
+	 * table order. A Corrupted Stalker's own (`StalkersOwn`) are left out.
 	 *
 	 * NOT WHAT A CHARACTER HOLDS: `SkillsFor` answers that, for one weapon. This is the whole list a damage type has,
 	 * which is what `Chaos_Wild_Magic` draws from. A row with no skill name or no readable slot is left out, as

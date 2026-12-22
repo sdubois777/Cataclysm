@@ -1962,14 +1962,15 @@ public:
 	 * The Void aura Feeding Dark, 2026-12-22: "The same happens each time a Boss within it has lost 2% of its maximum
 	 * health." How many whole steps of `StepPercent` this Boss has now lost and nothing has been paid for.
 	 *
-	 * `HealthPercentNow` is its share of health now, and `bLostInside` whether what it lost since the last call was lost
-	 * inside the aura; when it was not, the loss is noted and pays nothing. NEVER TWICE FOR THE SAME SHARE: only health
-	 * below the lowest share noted yet counts, so a Boss that heals pays again only once it is below that. What is less
-	 * than a step is kept for the next one. KEPT ON THE CREATURE, so switching the aura off and on changes nothing.
+	 * `HealthPercentNow` is its share of health now, and `bLostInside` whether what it lost since the last call was
+	 * lost inside the aura; when it was not, the loss is noted and pays nothing. NEVER TWICE FOR THE SAME SHARE: only
+	 * health below the lowest share noted yet counts, so a Boss that heals pays again only once it is below that.
+	 * What is less than a step is kept for the next one. KEPT ON THE CREATURE, so switching the aura off and on
+	 * changes nothing.
 	 */
 	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
 
-	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved with the floor. */
+	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;
 
 	/** The share Ground Down or the Siphon takes off both speeds right now, the

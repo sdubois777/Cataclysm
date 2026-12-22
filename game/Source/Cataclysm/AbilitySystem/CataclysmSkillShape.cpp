@@ -2012,8 +2012,8 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		+ (Params.BossHealthStepPercent > 0.0f ? 1 : 0);
 	if (FeedingKeys != 0 && FeedingKeys != 3)
 	{
-		Fail(TEXT("DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together: what a death "
-				  "pays and how much a Boss loses for the same"));
+		Fail(TEXT("DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together: what a "
+				  "death pays and how much a Boss loses for the same"));
 	}
 
 	if (!Params.bValid && OutError)

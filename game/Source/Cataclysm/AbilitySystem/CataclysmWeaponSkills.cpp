@@ -223,12 +223,13 @@ TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::SkillsOfDamageType(const U
 	return Found;
 }
 
-TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::WithAStalkersOwn(const UDataTable* Table, const FString& DamageType,
-																		TArray<FCataclysmWeaponSkill> Kit)
+TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::WithAStalkersOwn(
+	const UDataTable* Table, const FString& DamageType, TArray<FCataclysmWeaponSkill> Kit)
 {
 	for (const FCataclysmWeaponSkill& Own : SkillsFor(Table, StalkersOwn, DamageType))
 	{
-		// `SkillsFor` ADDS THE DAMAGE TYPE'S AURA BESIDE A WEAPON'S ROWS, which is the player's and not the Stalker's own.
+		// `SkillsFor` ADDS THE DAMAGE TYPE'S AURA BESIDE A WEAPON'S ROWS, which is the player's and not the Stalker's
+		// own.
 		if (!Own.WeaponType.Equals(StalkersOwn, ESearchCase::IgnoreCase))
 		{
 			continue;

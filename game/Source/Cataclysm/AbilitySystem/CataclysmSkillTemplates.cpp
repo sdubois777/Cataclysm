@@ -17821,21 +17821,22 @@ void UCataclysmAuraSkill::Feed(int32 Times)
 	const float Given =
 		RestoreAsAHealingSkill(*Mine, Maximum * MoreEffective(Params.DeathHealthPercent) / 100.0f * Times);
 
-	// "AND THE REMAINING COOLDOWNS OF YOUR SKILLS BECOME 0.5 SECONDS SHORTER": every skill's, on a key or off it, through
-	// the same reduction a row's `cooldown_reduce_all` makes. `Percent` holds the seconds.
+	// "AND THE REMAINING COOLDOWNS OF YOUR SKILLS BECOME 0.5 SECONDS SHORTER": every skill's, on a key or off it,
+	// through the same reduction a row's `cooldown_reduce_all` makes. `Percent` holds the seconds.
 	FCataclysmPoolAction Shorter;
 	Shorter.CooldownReduce = ECataclysmCooldownReset::All;
 	Shorter.Percent = MoreEffective(Params.DeathCooldownSeconds) * Times;
 	Mine->ReduceCooldowns(Shorter);
 
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %d times: %.1f health and %.2f seconds off every cooldown."), *SkillName,
-		   Times, Given, Shorter.Percent);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %d times: %.1f health and %.2f seconds off every cooldown."),
+		   *SkillName, Times, Given, Shorter.Percent);
 }
 
 TArray<AActor*> UCataclysmAuraSkill::EnemiesInsideAnyRing()
 {
 	const AActor* Self = Avatar();
-	TArray<AActor*> Inside = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, PulseCentre(), ScaledRadiusCm());
+	TArray<AActor*> Inside =
+		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, PulseCentre(), ScaledRadiusCm());
 	for (const AActor* Follower : FollowersWithARing())
 	{
 		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Follower->GetActorLocation(),
@@ -17878,7 +17879,8 @@ int32 UCataclysmAuraSkill::NoteWhatBossesLost(const TArray<AActor*>& InsideNow)
 			continue;
 		}
 		// ONLY WHAT IT LOST WHILE INSIDE: a Boss that has just come in is measured now and pays from here on.
-		Times += Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy), Params.BossHealthStepPercent);
+		Times += Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy),
+												Params.BossHealthStepPercent);
 		Now.Add(Enemy);
 	}
 	BossesInside = MoveTemp(Now);
@@ -18214,8 +18216,8 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 	const bool bInMyRing = FellWithin(RingCentre());
 
 	// AND FEEDS THE CASTER, ONCE HOWEVER MANY RINGS IT FELL IN, a follower's among them (Hive Mind; the coordinating
-	// session's ruling of 2026-12-21). A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow is
-	// part of.
+	// session's ruling of 2026-12-21). A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow
+	// is part of.
 	if (Params.DeathHealthPercent > 0.0f
 		&& (bInMyRing || FollowersWithARing().ContainsByPredicate([&FellWithin](const AActor* Follower)
 			{ return FellWithin(Follower->GetActorLocation()); })))
