@@ -2213,7 +2213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     divided = division_for(arguments, declared)
     if len(divided) > 1:
         together = unreal_parallel.run(arguments.prefix, divided, declared)
-        tests, log_text, problems = together.tests, together.text, list(together.problems)
+        tests, log_text, problems = together.tests, together.text, together.problems
         saves_line, mcp_line = together.saves_line, together.mcp_line
     else:
         tests = run_automation_tests(arguments.prefix)
@@ -2221,7 +2221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         log_text = TEST_LOG.read_text(encoding="utf-8", errors="replace") if TEST_LOG.is_file() else ""
         saves_line, mcp_line = test_saves_line(log_text), mcp_server_line(log_text)
         # NOT OF A CRASHED RUN, which fails for that: every test it did not reach would be named as well.
-        problems = [] if tests.crashed else unreal_parallel.coverage_problems(
+        problems = () if tests.crashed else unreal_parallel.coverage_problems(
             arguments.prefix, declared, COMPLETED_PATH.findall(log_text))
     print(f"Tests: {tests.summary}")
     # AND EACH GROUP'S COUNT WHEN THE PREFIX NAMES SEVERAL, one line each, so one editor start can stand for a window's
@@ -2230,9 +2230,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(prefixes) > 1:
         for group in group_results(log_text, prefixes):
             print(group.summary)
-            # ASKED FOR ALONE IT WOULD FAIL, because a run that performs no test does. A misspelt or renamed group.
-            if not group.performed and not tests.crashed:
-                problems.append(f"FAILED: the group {group.prefix} ran no test.")
     # WHAT THE TESTS' SAVE SLOTS CAME TO, beside the result. Printed since #2658; part of the exit code since #2673
     # (`saves_failure`).
     print(saves_line)

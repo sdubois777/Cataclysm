@@ -13,8 +13,8 @@ a time on this desktop, so every branch waits for it. In four editors the same d
 
 THE ENGINE TAKES PIECES OF NAMES, NOT A LIST OF TESTS THAT WOULD FIT. Its command line holds 16,384 characters
 (`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about 610,000
-characters. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap enough
-to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
+characters. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap
+enough to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
 
 A FILTER PICKS EVERY TEST WHOSE NAME HOLDS IT ANYWHERE (`picked_by`), so "Cataclysm.A" picks tests of
 `Cataclysm.CreatureCataclysm.` as well. Units that pick each other's tests are made one unit (`joined`).
@@ -431,6 +431,11 @@ def coverage_problems(asked_for: str, declared: Sequence[str], ran: Iterable[str
          "declared more than once in the source, where the engine keeps one test for a name")
     if asked_for == unreal_build.WHOLE_SUITE:
         fail(set(declared) - set(named), f"the source declares without \"{asked_for}\" in the name, which no run picks")
+    # A GROUP THAT IS MISSPELT, OR WAS RENAMED. Asked for alone it fails, because a run that performs no test does. Beside
+    # other groups it was one line with a 0 in it.
+    for prefix in prefixes if len(prefixes) > 1 else ():
+        if not picked_by((*declared, *times_run), [prefix]):
+            problems.append(f"FAILED: no test has \"{prefix}\" in its name, so that group ran none.")
     return problems
 
 

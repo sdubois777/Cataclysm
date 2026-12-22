@@ -323,10 +323,13 @@ def test_a_declared_name_no_whole_run_picks_fails_the_run(editors: Editors, caps
 
 @pytest.mark.parametrize("processes", ["2", "1"])
 def test_a_group_of_several_that_ran_no_test_fails_the_run(editors: Editors, capsys, processes) -> None:
-    """A misspelt group. Asked for alone it fails too, because the run performs nothing."""
+    """A misspelt group. Asked for alone it fails too, because the run performs nothing. What the editors saved is kept,
+    as after every failed run."""
     code, printed = command_line(capsys, "--processes", processes, "--prefix", "Cataclysm.Alpha.+Cataclysm.Nowhere.")
     assert "Group Cataclysm.Alpha.: 9 tests performed, 9 succeeded, 0 failed\n" in printed, printed
-    assert code == 1 and "FAILED: the group Cataclysm.Nowhere. ran no test.\n" in printed, printed
+    assert 'FAILED: no test has "Cataclysm.Nowhere." in its name, so that group ran none.\n' in printed, printed
+    assert code == 1
+    assert unreal_parallel.saved_folder(1).is_dir() == (processes == "2")
     editors.commands.clear()
     code, printed = command_line(capsys, "--processes", processes, "--prefix", "Cataclysm.Alpha.+Cataclysm.Beta.")
     assert code == 0 and "FAILED" not in printed, printed
@@ -566,7 +569,8 @@ def test_no_python_test_can_start_an_editor(monkeypatch: pytest.MonkeyPatch, tmp
 #: The patterns that are not read from an editor's kept lines: four read the build's output or the C++ source, one reads
 #: a line already found, and one reads the time at the start of a line. EVERY OTHER PATTERN IS HELD TO `READ_LINES`.
 #: A new one that belongs here is added here; any other needs its line below and its text in `READ_LINES`.
-NOT_READ_FROM_THE_KEPT_LINES = {"COMPILE_LINE", "RESULT_LINE", "ACTION_COUNT", "DECLARED_TEST", "TEST_SAVES_PARTS", "STAMP"}
+NOT_READ_FROM_THE_KEPT_LINES = {
+    "COMPILE_LINE", "RESULT_LINE", "ACTION_COUNT", "DECLARED_TEST", "TEST_SAVES_PARTS", "STAMP"}
 
 
 def test_every_line_a_reader_wants_is_kept(editors: Editors) -> None:
