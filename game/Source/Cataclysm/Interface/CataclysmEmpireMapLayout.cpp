@@ -10,11 +10,16 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmHoard.h"
+#include "Items/CataclysmWearing.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
@@ -304,6 +309,14 @@ FString UCataclysmEmpireMapLayout::WalkPartFor(const UCataclysmEmpireRun* Run, i
 {
 	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
 	return Dungeon != nullptr ? WalkDaysShown(Run->EffectiveWalkDaysFor(*Dungeon)) : FString();
+}
+
+FString UCataclysmEmpireMapLayout::ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+	return Dungeon != nullptr && FCataclysmTimedClock::HasOne(*Dungeon)
+		? FCataclysmTimedClock::HowItWorks(Run->DifficultyTier)
+		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ProgressLine(const UCataclysmEmpireRun* Run)
@@ -855,6 +868,11 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		? FString()
 		: FString::Printf(TEXT(" (%s)"), *FString::Join(Marks, TEXT(", ")));
 
+	// A TIMED BOSS DUNGEON HAS NO CLOCK (`FCataclysmTimedClock::HasOne`), and says so.
+	const FString NoClock = Boss->SubType == ECataclysmDungeonSubType::Timed
+		? FString(TEXT(" It is Timed, but a boss dungeon has no clock."))
+		: FString();
+
 	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked. AND EACH
 	// ARENA'S BOSS AND WHAT IT HAS TAKEN, in the order they are fought, since slice S7 (`ArenaBossLine`), so the player
 	// can see it before entering.
@@ -874,9 +892,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 			: FString();
 		return FString::Printf(
 			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each Cataclysm its death stops, %s. %s It stands on "
-				 "no city and never resolves. Walk, under this box, enters it.%s"),
+				 "no city and never resolves.%s Walk, under this box, enters it.%s"),
 			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
-			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *Next);
+			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *NoClock, *Next);
 	}
 
 	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
@@ -903,9 +921,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 	// one figure of days it has.
 	return FString::Printf(
 		TEXT("The Cataclysm boss dungeon%s: %d floor%s, %s, %s. Every ordinary dungeon defeated adds a floor. It stands "
-			 "on no city and never resolves. Walk, under this box, enters it."),
+			 "on no city and never resolves.%s Walk, under this box, enters it."),
 		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart,
-		*WalkPartFor(Run, Boss->DungeonId));
+		*WalkPartFor(Run, Boss->DungeonId), *NoClock);
 }
 
 // A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: a unity build joins this file to others, and an anonymous namespace is
@@ -1284,10 +1302,32 @@ FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Ru
 		Against += Index == 0 ? Name : (Index == Count - 1 ? FString(TEXT(" and ")) : FString(TEXT(", "))) + Name;
 	}
 
-	return FString::Printf(TEXT("Run lost on day %d at tier %d: died in arena %d of %d of the Cataclysm dungeon. This "
-								"run replays tier %d against %s."),
-						   Run->LastRunLostDay, Run->LastRunLostTier, Run->LastRunLostArena, Run->LastRunLostArenas,
+	// WHERE: an arena of the Cataclysm dungeon, or a floor of a dungeon with a name, where only the corrupted double's kill
+	// loses a run. AND HOW, when it was the double. Issue #2693.
+	const FString Where = Run->LastRunLostDungeon.IsEmpty()
+		? FString::Printf(TEXT("in arena %d of %d of the Cataclysm dungeon"), Run->LastRunLostArena, Run->LastRunLostArenas)
+		: FString::Printf(TEXT("on floor %d of %d of %s"), Run->LastRunLostArena, Run->LastRunLostArenas,
+						  *Run->LastRunLostDungeon);
+	return FString::Printf(TEXT("Run lost on day %d at tier %d: %s %s. This run replays tier %d against %s."),
+						   Run->LastRunLostDay, Run->LastRunLostTier,
+						   Run->bLastRunLostToTheDouble ? TEXT("killed by your corrupted double") : TEXT("died"), *Where,
 						   Run->LastRunLostTier, *Against);
+}
+
+FString UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run)
+{
+	if (Run == nullptr || !Run->bLastRunLostToTheDouble)
+	{
+		return FString();
+	}
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const ACataclysmPlayerCharacter* Player =
+		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	return Player && UCataclysmWearing::StandsPastTheThresholdUnmarked(Player->GetEquipment())
+		? FString(TEXT("Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it "
+					   "brings the double back."))
+		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ScoreText(int32 Score)

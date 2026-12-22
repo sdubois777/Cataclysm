@@ -14,6 +14,7 @@ class UCataclysmVitalAttributeSet;
 class UCataclysmCombatAttributeSet;
 class UCataclysmAllResistanceAttributeSet;
 class UStaticMeshComponent;
+struct FAnimUpdateRateParameters;
 struct FCollisionQueryParams;
 
 /**
@@ -69,6 +70,20 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/**
+	 * A creature that is not drawn advances its animation in one frame out of this many, by the time of all of them, so
+	 * its clips keep their times. One that is drawn advances it every frame. Issue #3032.
+	 *
+	 * "DRAWN" IS THE ENGINE'S WORD FOR IT: the body or its shadow was in the picture within the last second. The engine
+	 * already worked out the bones of drawn creatures only; what is saved here is the advancing itself, for the rest of
+	 * the floor.
+	 *
+	 * NO RULE WAITS FOR A CLIP. A blow lands on a timer set from where the marker sits in the clip
+	 * (`UCataclysmSwingTiming`), so the figure changes no fight. A sound a clip carries can start up to three frames late
+	 * for a creature nobody sees. FOUR IS THE ENGINE'S OWN DEFAULT.
+	 */
+	static constexpr int32 HiddenAnimationEveryNthFrame = 4;
+
 	// ----------------------------------------------------------------------
 	// A charge: the Movement shape, executed
 	// ----------------------------------------------------------------------
@@ -110,6 +125,9 @@ public:
 	 *   Issue #625. It is a parameter rather than a constant here because it
 	 *   belongs to the ability, and the two designed charges are on different
 	 *   creatures.
+	 *
+	 * WITH NO DAMAGE AND NO SHOVE IT TOUCHES NOBODY: it only carries the body, as
+	 * the Rift Duelist's roll does. See `StepCharge`.
 	 */
 	void BeginCharge(const FVector& ToPoint, float SpeedCmPerSecond,
 					 float HalfWidthCm, float DamagePercent,
@@ -1787,6 +1805,16 @@ public:
 	virtual bool SwingsAtWhatIsInReach() const { return false; }
 
 	/**
+	 * Where it runs next to get round to `Target`'s side before an attack it holds back until it is there; false, with
+	 * nothing written, when it is not circling. Asked by its brain once each thinking pass, after its abilities and
+	 * before it would swing or chase (`ACataclysmEnemyController::CircleRoundTo`). Only the Rift Duelist circles, since
+	 * 2026-12-21: "Circles to your side, rolls in and strikes twice" (step 5a of the Void plan).
+	 *
+	 * NOT CONST: the first pass that answers true is when the circling begins, and the creature remembers it.
+	 */
+	virtual bool CirclePlaceFor(const AActor* /*Target*/, FVector& /*OutPlace*/) { return false; }
+
+	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
 	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss and, since slice
 	 * L4 of the War boss, by the Warlord, whose level tables are the ones designed. Not saved, as above.
@@ -3035,7 +3063,7 @@ protected:
 	 *
 	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
 	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
-	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * (the War creatures and the Void's through `ACataclysmDressedCreatureCharacter::PlaySwingAt`).
 	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.
@@ -3205,6 +3233,9 @@ protected:
 	static constexpr float LongestChargeStepCm = 75.0f;
 
 private:
+	/** Sets how often a creature's body advances its animation, drawn and not. See `HiddenAnimationEveryNthFrame`. */
+	static void SetAnimationRates(FAnimUpdateRateParameters* Rates);
+
 	/** See `GetHealthRemovedBySkill`. Issue #2764. */
 	TMap<FName, float> HealthRemovedBySkill;
 

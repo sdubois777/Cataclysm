@@ -232,6 +232,15 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bNextHitCriticalChargeHeld = false;
 
 	/**
+	 * Whether a row of the attacker's makes every blow of the attack in hand a critical strike: Vital Strikes, "Your
+	 * attack at maximum Fervour is always a critical strike" (the owner's Berserker tree edit, 2026-12-21). The chance is
+	 * raised to the attacker's ceiling, as a held charge raises it, and such a blow spends no held charge: it did not
+	 * need one. See `UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat`.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bCriticalByARowOfTheAttack = false;
+
+	/**
 	 * What share of itself this hit keeps if its critical roll fails, as a
 	 * percentage. Issue #1686. 100 changes nothing, which is every hit that
 	 * never asks: a creature's, a minion's, retaliation and a tick. See

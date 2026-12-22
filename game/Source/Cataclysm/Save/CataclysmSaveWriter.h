@@ -110,11 +110,15 @@ public:
 	 * AND THEN IT STOPS: the run and the character it held are forgotten, so `IsWriting` answers false and no clock,
 	 * creature or item in the level being left can write over the hand-over before the level changes.
 	 *
+	 * OR WITH THE FLOOR IT IS ON, for a campaign kept in the middle of a walk (`UCataclysmKeptCampaign::Keep`): the run
+	 * record then holds the walk whole, as the writes during play do, and the load that gives it back resumes it.
+	 *
+	 * @param bWithItsFloor  whether the run record keeps the dungeon, the floor and what stands on it
 	 * @return the character the records hold; invalid, with the writer still writing, when it was not writing or
 	 *         either record could not be written. A caller must not travel then: the next level would load an older
 	 *         record, and the character would lose what it did since.
 	 */
-	FGuid HandOver();
+	FGuid HandOver(bool bWithItsFloor = false);
 
 	/** Whether this writer handed its character over to another level, and so writes nothing more. For a test. */
 	bool HasHandedOver() const { return bHandedOver; }

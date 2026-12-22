@@ -215,8 +215,8 @@ public:
 	 *
 	 * IT IS CHECKED WHEN THE ABILITY IS CHOSEN, NOT WHEN IT LANDS, and that is
 	 * deliberate rather than an omission. `ACataclysmEnemyController` reads it in
-	 * `ChooseAbility`; the wind-up then runs for a second, during which a player
-	 * walking at 400 cm/s can close four metres. Letting the throw land where it
+	 * `ChooseAbility`; the wind-up then runs for 1.67 seconds, during which a
+	 * player walking at 400 cm/s can close six metres. Letting the throw land where it
 	 * was marked is the rule `docs/DECISIONS.md` states for every telegraphed
 	 * attack, and a player who walks inside the minimum range has dodged it.
 	 *
@@ -251,11 +251,9 @@ public:
 	 * seconds, within rounding of the 1.4 the design carried between #465 and
 	 * #474, so the longest throw is unchanged and only the short ones move.
 	 *
-	 * WHAT IS GIVEN UP. The player's window to move is the 1 second wind-up plus
-	 * the flight, so it is no longer constant: about 1.6 seconds at short range
-	 * against 2.4 at maximum range. The marker still promises the place and the
-	 * wind-up is unchanged, and at short range the player is inside the Brute's
-	 * melee reach with other things to react to.
+	 * WHAT IS GIVEN UP. The player's window to move is the 1.67 second wind-up
+	 * plus the flight, so it is not constant: about 2.4 seconds at the shortest
+	 * throw against 3.1 at maximum range.
 	 *
 	 * THE SPEED CEILING STILL HOLDS. The rock must not outrun the slowest
 	 * projectile any player skill uses, the Succubus's Soulfire at 1200. A lob
@@ -281,8 +279,16 @@ public:
 	 */
 	static constexpr float RockThrowCooldownSeconds = 12.0f;
 
-	/** Seconds of telegraph. 0.4 + 2.1 / 3.5. */
-	static constexpr float RockThrowWindUpSeconds = 1.0f;
+	/**
+	 * Seconds of telegraph: as long as the animation that shows it, from the first frame of the rip to the rock leaving
+	 * the hand, 1.1333 + 0.539. Issue #416, ruled by the coordinating session on 2026-12-21.
+	 *
+	 * IT WAS 1.0, what the walk-out rule (0.4 + Radius / 3.5) gives a 2.1 metre circle, so the whole rip and throw was
+	 * played 1.67 times as fast as it was made. The project owner, 2026-08-09: "oh, his arms do move too fast. It looks
+	 * like he's throwing the rock super fast but then it comes out much slower than expected." The design's rule since:
+	 * a wind-up is at least as long as the animation that shows it.
+	 */
+	static constexpr float RockThrowWindUpSeconds = 1.67f;
 
 	/** Percent of its damage one rock deals. The Special slot's 150%. */
 	static constexpr float RockThrowDamagePercent = 150.0f;
@@ -500,17 +506,36 @@ public:
 	float RockThrowApexCmFor(const FVector& LandsAt) const;
 
 	/**
-	 * The rock's own material, taken off the rock mesh.
+	 * The stone the rock is drawn in, and its colour.
 	 *
-	 * CARRIED SEPARATELY BECAUSE THE THING THAT WEARS IT HAS NONE OF ITS OWN.
-	 * The rip crater mesh ships with /Engine/EngineMaterials/WorldGridMaterial,
-	 * the engine's grey checkerboard placeholder, and the rock it is a hole for
-	 * has a real one, M_Rock_To_Throw.
+	 * THE PROJECT'S OWN, NOT THE PACK'S. The pack's M_Rock_To_Throw names textures that did not ship with it, so it does
+	 * not compile for a packaged game, which drew the rock and the hole in the engine's default material. Issue #2975.
+	 * This is the material the Warlord turns to stone in, painted a dark warm grey: a judgement, and nobody has seen it.
+	 */
+	static const TCHAR* RockMaterialPath;
+	static const TCHAR* RockColourHex;
+
+	/** `RockMaterialPath`, loaded with the class. */
+	UPROPERTY()
+	TObjectPtr<class UMaterialInterface> RockStone;
+
+	/**
+	 * `RockStone` painted `RockColourHex`: what the rock in the hand, the thrown rock and the hole it came out of are
+	 * drawn in. Made by ResolveBody, with or without the Paragon pack. Read by tests.
 	 *
-	 * Null without the Paragon pack. Read by tests.
+	 * THE HOLE NEEDS ONE WHATEVER THE ROCK WEARS: its mesh ships with /Engine/EngineMaterials/WorldGridMaterial, the
+	 * engine's grey checkerboard.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UMaterialInterface> RockMaterial;
+
+	/**
+	 * Put `RockMesh` in the creature's hand, as wide as the thrown one, drawn in `RockMaterial`.
+	 *
+	 * ResolveBody calls it once the mesh is loaded. Public so a test can call it with an engine mesh: a worktree has no
+	 * art pack.
+	 */
+	void DressTheCarriedRock();
 
 	/**
 	 * The hole the rock was torn out of.
@@ -523,8 +548,7 @@ public:
 	 * IT CARRIES THE CHECKERBOARD TOO, like the five fragments before it.
 	 * Measured 2026-08-08 and recorded in `game/docs/enemy-source-assets.md`:
 	 * `SM_Rampage_Rock_Rip_Crater` has `/Engine/EngineMaterials/WorldGridMaterial`
-	 * assigned. So it wears `RockMaterial`, from the rock that came out of it,
-	 * exactly as the fragments do.
+	 * assigned. So it wears `RockMaterial`, as the rock that came out of it does.
 	 */
 	static const TCHAR* RockCraterMeshPath;
 
@@ -595,8 +619,8 @@ public:
 	 *
 	 * THIS IS THE SECOND OF ISSUE #432'S DECISIONS -- when the hole appears. Not
 	 * at the start of the wind-up, or it is there before anything has dug it.
-	 * The clip is compressed by `MontageRateFor`, so the wall-clock moment is
-	 * this divided by the rate. See RipReachesGroundAtSeconds.
+	 * The wall-clock moment is this divided by the rate `MontageRateFor` plays
+	 * the montage at. See RipReachesGroundAtSeconds.
 	 */
 	static constexpr float RipReachesGroundSeconds = 0.2644f;
 
@@ -737,13 +761,11 @@ public:
 	 * than the attack lands, the answer is to start it later rather than to slow
 	 * it down -- see MontageDelaySecondsFor.
 	 *
-	 * COMPRESSION IS STILL NEEDED THE OTHER WAY, and the rock throw needs a lot of
-	 * it. Tearing the rock out takes 1.133 seconds and the throwing arm does not
-	 * reach the top of its arc until 0.539 seconds into the clip after that, so
-	 * the rock does not leave the creature's hand until 1.672 seconds. Its
-	 * telegraph gives it 1.000. There is no way to show all of that in the time
-	 * the design allows, so it plays at 1.67 and looks hurried. That is a design
-	 * question rather than a bug in this arithmetic, and it is issue #416.
+	 * COMPRESSION IS FOR A MONTAGE LONGER THAN ITS TELEGRAPH, and neither ability
+	 * has one now. The rock throw did until issue #416: the rock leaves the hand
+	 * 1.672 seconds in (1.133 to tear it out, 0.539 into the clip after that) and
+	 * its telegraph gave it 1.000, so it played at 1.67 and looked hurried. Its
+	 * telegraph is 1.67 seconds now, so it plays as it was made.
 	 */
 	static float MontageRateFor(float ImpactSeconds, float LandsAtSeconds);
 

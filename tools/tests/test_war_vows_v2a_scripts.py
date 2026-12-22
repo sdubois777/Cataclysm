@@ -23,11 +23,21 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v2a_workbook as rows  # noqa: E402
+import without_the_berserker_tree_edit  # noqa: E402
+import without_the_bulwark_tree_edit  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+
+#: THE REAL WORKBOOK WITH THE OWNER'S BULWARK AND BERSERKER TREE EDITS (2026-12-21) TAKEN OUT: the Berserker's rewrote
+#: Unstoppable's rows, which this script wrote, and the script refuses an option holding rows it did
+#: not write (`without_the_bulwark_tree_edit.workbook` says why).
+def _workbook() -> pathlib.Path:
+    return without_the_bulwark_tree_edit.workbook()
+
+
 #: Every row the script lists, the two it took over included. 10 until V2b took over Ragnarok's option the same day
 #: (`tools/reapply_war_vows_v2b_workbook.py`, whose tests now hold Ragnarok's rows).
 ROW_COUNT = 8
@@ -89,7 +99,7 @@ def test_opportunist_resets_the_movement_skill_on_entering_frenzy():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -105,7 +115,9 @@ def test_the_generated_csv_holds_the_rows():
         for row in wanted:
             key = (node, row.stat or "", row.kind, float(row.value), float(row.option or 0), row.cond or "",
                    row.scale or "", float(row.step or 0), row.action or "", row.action_event or "")
-            assert written.count(key) == 1, key
+            # A ROW THE OWNER'S BERSERKER TREE EDIT (2026-12-21) REPLACED IS GONE, held rather than skipped.
+            gone = without_the_berserker_tree_edit.replaced(node, int(row.option or 0), row)
+            assert written.count(key) == (0 if gone else 1), key
 
 
 # ---------------------------------------------------------------------------
@@ -115,7 +127,7 @@ def test_the_generated_csv_holds_the_rows():
 def _workbook_without(tmp_path, keep_the_first_slices: bool) -> pathlib.Path:
     """A copy of the workbook with this script's rows taken out: all ten, or only the seven it added."""
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]
@@ -200,5 +212,7 @@ def test_the_control_another_stat_scaled_by_the_maximum_is_read(tmp_path):
 def test_the_two_scales_are_the_generators():
     assert gen.SCALES["max_class_resource"][1] == 1000.0
     assert gen.SCALES["block_chance"][1] == 100.0
-    assert gen.CONDITIONED_STATS_WITH_AN_ASKER["pin_suppressed"] == gen.ASKER_PASSES_NOTHING_MORE
+    # `pin_suppressed` WAS ONE OF THESE until the owner's Berserker tree edit of 2026-12-21 took away its only row,
+    # Unstoppable's, and the stat with it.
+    assert "pin_suppressed" not in gen.CONDITIONED_STATS_WITH_AN_ASKER
     assert gen.CONDITIONED_STATS_WITH_AN_ASKER["class_resource"] == gen.ASKER_PASSES_NOTHING_MORE

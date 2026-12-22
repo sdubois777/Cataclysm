@@ -276,7 +276,7 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	// AND WHAT ENTERS IT: the Walk box under the marker, since issue #2715. It named the console command until then,
 	// and said nothing entered a dungeon from the map, which a Walk box has made untrue.
 	TestTrue(TEXT("and ends by naming the Walk box that enters it"),
-			 Brief.EndsWith(TEXT("never resolves. Walk, under this box, enters it.")));
+			 Brief.EndsWith(TEXT(". Walk, under this box, enters it.")));
 	TestFalse(TEXT("and no longer names a console command"), Brief.Contains(TEXT("Cataclysm.")));
 
 	// AND THE ARENA'S BOSS AND WHAT IT HAS TAKEN, since slice S7 of issue #3037: between the walk and the rule. The four

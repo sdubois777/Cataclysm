@@ -2256,7 +2256,8 @@ bool FCataclysmClassPointsHandedAllocationTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Player.State->ResetPassivePoints();
+	FString Refused;
+	TestTrue(TEXT("respec: it is not refused"), Player.State->ResetPassivePoints(Refused));
 	TestEqual(TEXT("respec: nothing is spent"),
 			  Player.State->GetPassiveAllocation().Total(), 0);
 	TestEqual(TEXT("respec: the record is nought"),
@@ -3661,6 +3662,8 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("blow_was_critical")
 			|| Name == TEXT("blow_was_not_critical")
 			|| Name == TEXT("while_crowd_controlled")
+			// IRON WILL'S "WHILE YOU ARE LEECHING LIFE", the owner's Berserker tree edit (2026-12-21): a state.
+			|| Name == TEXT("leeching_life")
 			|| Name == TEXT("dual_wielding_outside_frenzy")
 			|| Name == TEXT("hit_taken_was_unblocked")
 			|| Name == TEXT("gadget_reprieved_below_full_health");
@@ -7009,9 +7012,9 @@ bool FCataclysmPassiveDeficitOnARealCharacterTest::RunTest(const FString&)
 	// Ten whole steps of 2% either way. Owing exactly 20% read as 9 steps in window
 	// tb-w1 (2026-11-25), once the Demonic tree rework had changed this
 	// character's maximum health to 678.72: the owed share is worked out in
-	// floats, came out a hair under 20, and the step count floors it with no
-	// tolerance. That is the pipeline's, not this option's, and issue #2905
-	// carries it; this test checks the sentence, so it reads it off the boundary.
+	// floats, came out a hair under 20, and the step count floored it with no
+	// tolerance until issue #2905 gave it one on 2026-12-21. This test checks the
+	// sentence and not the rounding, so it still reads it off the boundary.
 	AbilitySystem->SetNumericAttributeBase(Resource::GetHealthOwedAttribute(),
 										   Maximum * 0.21f);
 	AddInfo(FString::Printf(TEXT("DEFICIT OWED: %.4f of a maximum %.4f, read as %.4f%% owed; the sum of increases "
@@ -20277,7 +20280,7 @@ bool FCataclysmOneClassRespecFreesTest::RunTest(const FString&)
 		return false;
 	}
 
-	State->ResetPassivePoints();
+	TestTrue(TEXT("the respec is not refused"), State->ResetPassivePoints(Reason));
 
 	Reason.Empty();
 	TestTrue(TEXT("after a respec Masochist takes a point"),

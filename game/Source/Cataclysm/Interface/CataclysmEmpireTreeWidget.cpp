@@ -355,8 +355,11 @@ bool UCataclysmEmpireTreeWidget::PressRespec()
 {
 	// A PURCHASE BEING ASKED ABOUT IS CANCELLED by this press, as by any other.
 	ConfirmingPurchaseOf = NAME_None;
-	if (!bAwaitingTheSecondRespecPress)
+	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false);
+	const int32 Today = Run != nullptr ? Run->Day() : INDEX_NONE;
+	if (!bAwaitingTheSecondRespecPress || Today != RespecAskedOnDay)
 	{
+		RespecAskedOnDay = Today;
 		// A RESPEC THE RULES WOULD REFUSE SAYS SO NOW, and asks for no second press: during a walk, with nothing spent or
 		// chosen, with no run to take the days from, or with no tree.
 		FCataclysmHeldEmpireTree Tree;
@@ -476,6 +479,14 @@ void UCataclysmEmpireTreeWidget::NativeConstruct()
 	if (CloseButton)
 	{
 		CloseButton->OnClicked.AddUniqueDynamic(this, &UCataclysmEmpireTreeWidget::HandleCloseClicked);
+	}
+
+	// A RESPEC BEING ASKED ABOUT WHEN THE SCREEN WAS CLOSED IS NOT STILL ASKED when it opens, as on the class tree screen and
+	// the character sheet.
+	if (bAwaitingTheSecondRespecPress)
+	{
+		bAwaitingTheSecondRespecPress = false;
+		LastRefusal.Reset();
 	}
 
 	// THE FIRST VIEW, the whole tree, when none was chosen: the tree as the owner built it.

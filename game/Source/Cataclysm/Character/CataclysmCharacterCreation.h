@@ -149,10 +149,13 @@ public:
 	/**
 	 * The damage types this weapon type may carry, in the design's order.
 	 *
-	 * READ OFF THE WEAPON SKILL MATRIX rather than off the document's table,
-	 * because since issue #857 the matrix is what decides what a weapon can
-	 * carry -- `UCataclysmDropRoll::RollDamageTypes` draws a dropped weapon's
-	 * types from it. Two answers to one question is how they drift.
+	 * READ OFF THE WEAPON SKILL MATRIX rather than off the document's table: it
+	 * holds a row for every pair the design allows, and a test compares the two.
+	 *
+	 * EVERY PAIR THE DESIGN ALLOWS, WRITTEN OR NOT, which is wider than what a drop
+	 * draws from (`UCataclysmDropRoll::DamageTypesAvailableTo`, those with a skill).
+	 * The creator lists a type the weapon can never carry greyed and leaves an
+	 * unwritten one off, so it has to tell the two apart.
 	 *
 	 * @return empty for a weapon type the matrix does not name
 	 */
@@ -181,10 +184,9 @@ public:
 	 *
 	 * WHY A SCREEN SHOWS THIS. A pairing the design allows is not the same as a
 	 * pairing that has been designed: `game/Data/WeaponSkills.csv` carries a row
-	 * for every legal combination, and most of them have no skill name yet,
-	 * because writing them is issues #62 and #836. A player who picks Sword and
-	 * Celestial today gets a character with no skills at all, and the creator
-	 * should say so before they choose rather than after.
+	 * for every legal combination, and many of them have no skill name yet. A
+	 * pairing that counts 0 is not offered at all since 2026-12-21
+	 * (`RefusalFor`): the character made from it had only its basic attack.
 	 *
 	 * COUNTED BY `UCataclysmWeaponSkills::SkillsFor`, THE FUNCTION THE WEAPON
 	 * SLOTS GRANT FROM, and not by matching rows here. The sixth skill is the
@@ -228,8 +230,8 @@ public:
 	 * difference between a choice and a coin toss.
 	 *
 	 * STATED HERE RATHER THAN READ FROM A TABLE, because no table holds it.
-	 * `game/Data/ClassStats.csv` names only the four classes that have a stat
-	 * line and says nothing about damage types. The design document's "Classes
+	 * `game/Data/ClassStats.csv` names only the classes that have a stat line of
+	 * their own and says nothing about damage types. The design document's "Classes
 	 * by Damage Type" section is the only statement of it, and
 	 * `tools/tests/test_character_creation_matches_the_design.py` compares this
 	 * list against that section so the two cannot drift.
@@ -292,8 +294,14 @@ public:
 	 * Why this choice cannot be confirmed, or empty when it can be.
 	 *
 	 * A REASON RATHER THAN A BOOLEAN, so the screen and the console command can
-	 * both say which of the three refusals it was: nothing chosen yet, a weapon
-	 * type the creator does not offer, or a pairing the design does not allow.
+	 * both say which of the four refusals it was: nothing chosen yet, a weapon
+	 * type the creator does not offer, a pairing the design does not allow, or a
+	 * pairing no skill is written for yet. The last was ruled by the
+	 * coordinating session on 2026-12-21; until then such a pairing was taken,
+	 * and the character made from it had only its basic attack.
+	 *
+	 * ONLY A CHOICE BEING MADE IS JUDGED. A character saved with a pairing this
+	 * refuses still loads with it (`ACataclysmPlayerState::SetCreationChoice`).
 	 */
 	static FString RefusalFor(const UDataTable* WeaponSkillTable,
 							  const UDataTable* BaseTable,

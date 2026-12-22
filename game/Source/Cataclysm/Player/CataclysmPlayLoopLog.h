@@ -114,8 +114,12 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/** A death that ended a walk. */
 	static FString DeathLine(int32 DungeonId, int32 Floor, int32 Floors, int32 DaysTheDeathCost);
 
-	/** A death in an arena of the Cataclysm boss dungeon, which lost the run. Issue #3034. */
-	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier);
+	/**
+	 * A death that lost the run: in an arena of the Cataclysm boss dungeon (issue #3034), or by the player's corrupted
+	 * double on any floor of any dungeon (issue #2693).
+	 */
+	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble = false,
+							   bool bInAnArena = true);
 
 	/**
 	 * The gold a walk picked up and the balance it left, said at the walk's end after the clear's or the death's line:
@@ -233,6 +237,16 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 * `ACataclysmPlayerState::ResetAttributePoints`.
 	 */
 	static FString AttributeResetLine(int32 PointsBack, int32 Unspent);
+
+	/**
+	 * The class passives or the attribute points respecced for days of the run: "respecced the class passives: 26 points
+	 * back, 26 to spend; it cost 5 days, day 12 to day 17". Said by `FCataclysmBuildRespec::Respec`, after the days have
+	 * passed and the points are back. The console's two free resets say the lines above. 2026-12-21.
+	 *
+	 * @param What "class passives" or "attribute points"
+	 */
+	static FString BuildRespecLine(const FString& What, int32 PointsBack, int32 ToSpend, int32 Days, int32 DayFrom,
+								   int32 DayTo);
 
 	/**
 	 * A skill put on a key: "put Molten Cleave in the Heavy slot". Said by `ACataclysmPlayerState::ChooseSkill`, which

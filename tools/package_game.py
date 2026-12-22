@@ -286,13 +286,52 @@ def is_cooked(content_path: str, settings: PackagingSettings) -> bool:
                for folder in settings.directories)
 
 
+#: The game's table of sounds, and the editor module that hands every file in it
+#: to the cooker one at a time. A hero's sound folder holds hundreds of files the
+#: game never plays, so its folder is not in DefaultGame.ini.
+SOUND_TABLE = pathlib.PurePosixPath("Source/Cataclysm/Audio/CataclysmSoundCues.cpp")
+SOUND_COOK_HOOK = pathlib.PurePosixPath("Source/CataclysmEditor/CataclysmEditor.cpp")
+
+#: One row's opening: the cue's name, its bus, the start its files share, and
+#: what each file has after that.
+SOUND_ROW = re.compile(r'\{TEXT\("(\w+)"\),\s*ECataclysmSoundBus::\w+,\s*'
+                       r'TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)')
+
+
+def sound_files(game_dir: pathlib.Path) -> dict[str, list[str]]:
+    """Every sound the game can play, by name, with its files' package paths."""
+    table = game_dir / SOUND_TABLE
+    if not table.is_file():
+        return {}
+    return {name: [prefix + ending for ending in endings.split()]
+            for name, prefix, endings in SOUND_ROW.findall(table.read_text(encoding="utf-8"))}
+
+
+def sounds_are_cooked_by_the_hook(game_dir: pathlib.Path) -> bool:
+    """Whether the editor module still gives the cooker the sound table's files."""
+    hook = game_dir / SOUND_COOK_HOOK
+    text = hook.read_text(encoding="utf-8") if hook.is_file() else ""
+    return "FDelegates::ModifyCook.Add" in text and "FCataclysmSoundCues::AllPackagePaths()" in text
+
+
+def missing_sounds(game_dir: pathlib.Path) -> list[str]:
+    """Files the sound table names that are not in this checkout's Content. A
+    game packaged without one plays nothing there and says so nowhere."""
+    content = game_dir / "Content"
+    return [f"{path} ({name})" for name, paths in sound_files(game_dir).items() for path in paths
+            if not content.joinpath(*path.split("/")[2:]).with_suffix(".uasset").is_file()]
+
+
 def uncovered_paths(game_dir: pathlib.Path,
                     settings: PackagingSettings | None = None) -> dict[str, list[str]]:
-    """Every swept path the config does not cook, with where each is named."""
+    """Every swept path the package would not hold, with where each is named.
+    The sound table's own paths are held by the cook hook, not by the config."""
     if settings is None:
         settings = read_settings(game_dir)
+    hooked = f"{SOUND_TABLE}:" if sounds_are_cooked_by_the_hook(game_dir) else None
     return {path: where for path, where in swept_paths(game_dir).items()
-            if not is_cooked(path, settings)}
+            if not is_cooked(path, settings)
+            and not (hooked and all(place.startswith(hooked) for place in where))}
 
 
 def read_settings(game_dir: pathlib.Path) -> PackagingSettings:
@@ -527,6 +566,8 @@ def preflight(game_dir: pathlib.Path) -> list[str]:
         problems.append(f"DirectoriesToAlwaysCook lists {folder}, which does not exist.")
     for game_map in missing_maps(game_dir, settings):
         problems.append(f"MapsToCook lists {game_map}, which has no .umap.")
+    for sound in missing_sounds(game_dir):
+        problems.append(f"The sound table names {sound}, which has no .uasset.")
     if not settings.maps:
         problems.append("DefaultGame.ini lists no MapsToCook.")
     return problems

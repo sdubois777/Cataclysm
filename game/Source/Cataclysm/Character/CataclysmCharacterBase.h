@@ -9,6 +9,7 @@
 #include "GenericTeamAgentInterface.h"
 #include "CataclysmCharacterBase.generated.h"
 
+class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
@@ -473,6 +474,18 @@ public:
 	virtual bool StaysWhereItIsPut() const { return false; }
 
 	/**
+	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
+	 *
+	 * ONE CREATURE SAYS SO, the Void Nexus, "which stands in the middle and never walks" (the owner, 2026-12-21). A shove
+	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, and that is no wall: a
+	 * skill that hurts who it knocks into one does not. Asked where every such move is made,
+	 * `UCataclysmMovement::MoveWithoutSticking`, and where a shove says that a wall stopped it.
+	 *
+	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
+	 */
+	virtual bool NothingMovesIt() const { return false; }
+
+	/**
 	 * True when this character must start no hostile action at all.
 	 *
 	 * WHAT IT STOPS, AND WHERE. Its own swing and its abilities, refused in
@@ -488,11 +501,13 @@ public:
 	 * creature that cannot be safely hit is a different thing from one that
 	 * attacks. Issue #1680 records that reading.
 	 *
-	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR EVERY CREATURE
-	 * BUT FOUR. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer
-	 * and an echo of Echoes of the Past say otherwise
-	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). This comment said
-	 * "but one" until issue #2740, two rules after it had stopped being true.
+	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR NEARLY EVERY
+	 * CREATURE. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer,
+	 * an echo of Echoes of the Past and a Cataclysm's boss still waiting for the
+	 * player's first action say otherwise
+	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). So do the Psyker, the
+	 * Death boss and its Risen at moments of their own fights, and the Void
+	 * Nexus always, because it has no attack yet.
 	 *
 	 * NOT AN ATTACK A RULE ORDERS. The game mode makes an echo's one attack
 	 * (`StrikeAsARuleOrders`, `UseEnemyAbility`), and neither asks this.
@@ -808,6 +823,15 @@ public:
 	 */
 	bool IsRegenerating() const;
 
+	/** Seconds until this character's next `RegenerationStep`, from the world's timer manager, or -1 with none. For tests. */
+	float SecondsUntilNextStep() const;
+
+	/**
+	 * What gives each character the first delay of its `RegenerationStep`, so that creatures made in one frame do not take
+	 * every step in one frame. Public for the tests, whose worlds keep the steps together (`CataclysmTestWorld.h`).
+	 */
+	static FCataclysmTimerSpread& FirstSteps();
+
 	/**
 	 * The point this character was frightened away from. Written by
 	 * `UCataclysmFear::ApplyFear` and read while `State.Feared` lasts; meaningless
@@ -910,7 +934,7 @@ protected:
 	 */
 	virtual void OnHealthRegenerated(float Restored) {}
 
-	/** Fires every UCataclysmRegeneration::StepSeconds while alive. */
+	/** Fires every UCataclysmRegeneration::StepSeconds while alive, the first time after a delay from `FirstSteps`. */
 	FTimerHandle RegenerationTimer;
 
 	/**

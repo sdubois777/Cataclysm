@@ -12,6 +12,7 @@
 // For the last blow this character took, which a death reads to say who
 // dealt it. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For the kinds of stack this component keeps a count of. Issue #1002. The
@@ -703,8 +704,15 @@ public:
 		return StatInputs.Find(Stat);
 	}
 
-	/** Written by UCataclysmPlayerClassStats::ApplyTo, once for every refresh. */
-	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs)
+	/**
+	 * Written by UCataclysmPlayerClassStats::ApplyTo, once for every refresh.
+	 *
+	 * @param bRepriceAuras  false only for `ApplyTo`, which stores the line BEFORE it writes the last of the maxima and
+	 *        asks the auras again itself afterwards. An aura reserves a percentage of a maximum (issue #3021), so asked
+	 *        in between, one held from health under Water to Blood read a maximum without the mana that option adds,
+	 *        and `HoldHealthToUnreserved` cut current health to it on every refresh.
+	 */
+	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs, bool bRepriceAuras = true)
 	{
 		StatInputs = MoveTemp(Inputs);
 		// AND EVERY MINION OF ITS RE-READS ITS FIGURES AT ITS NEXT STEP (the minions-update-live slice, step 3).
@@ -713,8 +721,11 @@ public:
 		// trees' slice E1 (2026-11-27).
 		NoteWhatTheRowsAsk();
 		// AND A HELD AURA'S RESERVATION FOLLOWS THE NEW LINE AT ONCE, ruled 2026-11-27 ("reprice auras LIVE"). Nothing
-		// for a component holding no aura. `UCataclysmPlayerClassStats::ApplyTo` asks again once both maxima are written.
-		RepriceAuraReservations();
+		// for a component holding no aura.
+		if (bRepriceAuras)
+		{
+			RepriceAuraReservations();
+		}
 	}
 
 	/**
@@ -1573,7 +1584,7 @@ public:
 		DamageCut,
 		RetaliationTaken,
 		// THE WAR TREES' ENGINE SLICE E2 (2026-11-27): issue #964's mark, "the target takes +3% increased damage per
-		// point from all sources" (Open Wound, Marked Territory), read at the damage taken step with the Deathmark;
+		// point from all sources" (Gash, Marked Territory), read at the damage taken step with the Deathmark;
 		DamageTaken,
 		// and Rend's "reduces the target's damage reduction by 1% per point", taken from its damage reduction.
 		DamageReductionRemoved,
@@ -2097,7 +2108,8 @@ public:
 	 *
 	 * MORE THAN ONE BECAUSE THE NAVIGATION SYSTEM'S ANSWER IS NOT HELD TO THE RADIUS ASKED. It picks a point in a
 	 * navigation polygon the circle reaches, and that point can lie outside the circle. A point further than the
-	 * row's metres is thrown away and another is asked for.
+	 * row's metres is thrown away and another is asked for. SINCE 2026-12-21 SO IS A POINT THAT FAILS ANY OTHER CHECK:
+	 * one the character does not fit at, one in a chasm, and one outside a 1 On 1 arena the character is inside.
 	 */
 	static constexpr int32 TeleportRandomlyDraws = 8;
 
@@ -2129,25 +2141,28 @@ public:
 	 * the ground than the metres given, and where `UWorld::FindTeleportSpot` says the character's collision fits
 	 * without overlapping anything that blocks it. A point that fails either is not used. So the character is never
 	 * put inside a wall, inside another character or off the navigation mesh. THE METRES ARE HELD TO WITHIN 0.01
-	 * CENTIMETRES, a tenth of a millimetre, after the fit: the function's comment at that comparison says why.
+	 * CENTIMETRES, a tenth of a millimetre, after the fit: the function's comment at that comparison says why. NOR IS IT
+	 * PUT IN A CHASM OR OUTSIDE A 1 ON 1 ARENA IT IS INSIDE (`UCataclysmMovement::AutomaticMoveMayEndAt`), ruled by the
+	 * coordinating session on 2026-12-21, since the player did not choose the move. A point that fails any of these is
+	 * thrown away and another is drawn, `TeleportRandomlyDraws` in all.
 	 *
 	 * IT STAYS PUT, and this returns false, when: the character is dead; the metres are nought or less; a movement
 	 * skill of the character's is running (a lasting charge or a Flicker between arrivals), because that skill
-	 * measures its own walk from where the character was; the world has no navigation system; the navigation system
-	 * finds no reachable point within the metres in `TeleportRandomlyDraws` draws; the point does not fit; or the
-	 * point is within one centimetre of where the character already stands.
+	 * measures its own walk from where the character was; the world has no navigation system, or that system finds no
+	 * reachable point; or no draw passes, a point within one centimetre of where the character already stands failing too.
 	 *
-	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, the character
-	 * is not marked as moving, and the clock `SecondsSinceMoved` reads is not touched. The place the movement
-	 * sampler last saw the character is moved by exactly what the character was moved by, so the sampler's next step
-	 * measures only what the character walked.
+	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, and the character
+	 * is not marked as moving. The place the movement sampler last saw the character is moved by exactly what the
+	 * character was moved by, so the sampler's next step measures only what the character walked. The standing-still
+	 * clock starts again, as for every instant relocation (`NoteRelocatedInstantly`, issue #2388).
 	 *
 	 * NOTHING ELSE IS MOVED OR ENDED. Followers and minions stay where they are. No skill is cancelled.
 	 *
 	 * FOR TESTS, `Cataclysm.TeleportRandomlyDegrees` at nought or above pins the direction, in degrees from the
 	 * world's X axis towards its Y axis, and `Cataclysm.TeleportRandomlyShare` then gives the distance as a share of
 	 * the metres, from 0 to 1. A PINNED POINT IS TAKEN AS REACHABLE and the navigation system is not asked, because
-	 * a world made for an automation test has none. The fit is still asked.
+	 * a world made for an automation test has none. Every other check is still made. Every draw is that same point unless
+	 * `Cataclysm.TeleportRandomlyTurnDegrees` turns each one from the one before.
 	 *
 	 * @param Metres  the furthest the character may be moved, along the ground
 	 * @return whether the character was moved
@@ -2624,14 +2639,30 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
-	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
+	/**
+	 * The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. Where each
+	 * may take the wearer: `MoveBesideTheStrongestNear`.
+	 */
 	static const TCHAR* DashToStrongestAndStrikeAction;
 	/**
-	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
-	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy it can see within
+	 * 10 metres on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
 	 * in `tools/generate_datatables.py`.
 	 */
 	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
+
+	/**
+	 * Cut and Run's, the owner's Berserker tree edit of 2026-12-21: a move beside the living enemy it can see nearest to the one
+	 * slain, within the row's value in metres of it, and no hit. `MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION` in
+	 * `tools/generate_datatables.py`. See `FCataclysmPoolAction::bMoveToNearestOfTheSlain`.
+	 */
+	static const TCHAR* MoveToNearestOfTheSlainAction;
+
+	/**
+	 * Thick Skin's, the same edit: a critical strike adds to the wearer's barrier. `CRITICAL_STRIKE_BARRIER_ACTION` in
+	 * `tools/generate_datatables.py`. See `FCataclysmPoolAction::bCriticalStrikeBarrier`.
+	 */
+	static const TCHAR* CriticalStrikeBarrierAction;
 
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
@@ -2640,12 +2671,18 @@ public:
 	static constexpr float BladeEchoBleedChancePercent = 100.0f;
 
 	/**
-	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
-	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
-	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
-	 * longer do.
+	 * The move of Thousand Cuts and of the Lunge enchantment (`dash_to_strongest_and_strike`): `Self`, this character's
+	 * body, is put beside the strongest enemy within `StrongestNearReachCm` that a move it did not choose may go to: one
+	 * it can see, with room beside it, where it would neither fall into a chasm nor leave a 1 On 1 arena it is inside
+	 * (`UCataclysmMovement::PlaceBesideInSight`, Cut and Run's checks). One that fails is passed over for the next
+	 * strongest; `Slain` and the dead are never chosen. Answers that enemy, which is the one the row then strikes, or
+	 * null when none passes, and then nothing has moved. Ruled by the coordinating session on 2026-12-21.
+	 *
+	 * `bOwnMarkFirst` TRIES THE ENEMIES THIS CHARACTER HAS MARKED BEFORE THE REST. Only the Lunge enchantment asks for it:
+	 * its sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts'
+	 * no longer do since the Shadow tree's slice S5 (2026-12-20).
 	 */
-	AActor* MarkedOrStrongestNear(float RadiusCm) const;
+	AActor* MoveBesideTheStrongestNear(AActor* Self, const AActor* Slain, bool bOwnMarkFirst);
 
 	/**
 	 * The action that deals a direct hit to the other character of its event, with the value as a percentage of
@@ -3165,28 +3202,26 @@ public:
 	float TemporaryAbsorbHeld() const { return TemporaryAbsorb; }
 
 	/**
-	 * Eternal Hunger, the War vow options' third slice, V3a, 2026-11-25: "Life leech can heal you up to 100% above your
-	 * Maximum HP. Health above your maximum decays at 1% of your Maximum HP per second while you are not leeching, and
-	 * damage you take removes it first." Ruled that day: what a leech payment offers beyond what fits is held in the
-	 * temporary absorb, which damage already removes first, up to this stat's per cent of maximum health. LEECH ONLY:
-	 * regeneration and every other heal do not overflow into it.
+	 * Open Wounds, "Life leech can overheal you up to 30% above your Maximum HP": what a leech payment offers beyond what
+	 * fits is held in the temporary absorb, which damage already removes first, up to this stat's per cent of maximum
+	 * health. Built for Eternal Hunger (V3a, 2026-11-25), which the owner's Berserker tree edit of 2026-12-21 gave
+	 * another sentence. LEECH ONLY: regeneration and every other heal do not overflow into it.
 	 *
 	 * A FLAT STAT WITH NO GAMEPLAY ATTRIBUTE AND NO BASE, asked with no tags. Nought, which is every character without
-	 * the option, adds nothing.
+	 * the node, adds nothing.
 	 */
 	static const TCHAR* LeechOverhealAbsorbCapStat;
 
 	/**
-	 * The per cent of maximum health a second Eternal Hunger's part of the absorb loses while its wearer is not leeching.
-	 * V3a, 2026-11-25: 1, "a judgement, play-test". A flat stat with no gameplay attribute, asked with no tags.
+	 * The per cent of maximum health a second the barrier loses while its wearer is not leeching: Open Wounds' 1. V3a,
+	 * 2026-11-25, "a judgement, play-test". A flat stat with no gameplay attribute, asked with no tags.
 	 */
 	static const TCHAR* LeechOverhealAbsorbDecayStat;
 
 	/**
 	 * The LARGEST of one stat's rows, each judged alone with this character's state, rather than their sum; nought with
-	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says a character with Open
-	 * Wounds (30%) and Eternal Hunger (100%) heals up to 100% above its maximum, not 130%, and decays at 1% a second,
-	 * not 2%.
+	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says two rows allow the larger
+	 * and never the sum. (It was ruled for Open Wounds beside Eternal Hunger, whose rows went on 2026-12-21.)
 	 */
 	float LargestOfItsRows(FName Stat) const;
 
@@ -3198,23 +3233,90 @@ public:
 
 	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
-	 * ceiling (nought when it all fitted). Notes the payment's time, which `DecayLeechAbsorb` reads, and adds the
-	 * overheal to the temporary absorb, counted as Eternal Hunger's part, to no more than `LeechOverhealAbsorbCapStat`
-	 * per cent of maximum health in that part. Called from `UCataclysmRegeneration::TopUp` for a heal of health
-	 * carrying the leech tag, and from nowhere else outside a test.
+	 * ceiling (nought when it all fitted). Notes the payment's time, which `IsLeechingLife` reads, and, for a character
+	 * holding `LeechOverhealAbsorbCapStat` (Open Wounds), adds the overheal to the barrier, to no more than
+	 * `BarrierCapPercent` of maximum health. Called from `UCataclysmRegeneration::TopUp` for a heal of health carrying the
+	 * leech tag, and from nowhere else outside a test.
 	 */
 	void NoteLeechHealed(float Overheal);
 
 	/**
-	 * Eternal Hunger's part of the temporary absorb loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a
-	 * second, for `Seconds`, when no leech payment has healed this character in the last second ("not leeching", ruled
-	 * 2026-11-25). ONLY THAT PART: a shield another source granted is not drained (ruled the same day). Called at each
-	 * regeneration step.
+	 * What time does to the barrier, for `Seconds`. Called at each regeneration step. ONLY THE BARRIER: a shield another
+	 * source granted is not drained (ruled 2026-11-25).
+	 *
+	 * ONE BARRIER WITH TWO SOURCES, the owner's answer of 2026-12-21 (Berserker tree edit): Thick Skin's critical strikes
+	 * and Open Wounds' overleech fill one store, and it is kept while either source keeps it.
+	 * - What stands above `BarrierCapPercent` is lost first, at once: a source was taken off.
+	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost.
+	 * - After that, with no row letting leech fill it, all of it is lost at once: "The barrier is lost 4 seconds after
+	 *   your last critical strike."
+	 * - After that, with Open Wounds, it loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a second while
+	 *   this character is not leeching life (`IsLeechingLife`), ruled 2026-11-25.
 	 */
 	void DecayLeechAbsorb(float Seconds);
 
-	/** Eternal Hunger's part of the temporary absorb now. Never more than the whole absorb. */
+	/** The barrier's part of the temporary absorb now. Never more than the whole absorb. */
 	float LeechAbsorbHeld() const { return LeechAbsorb; }
+
+	/**
+	 * A critical strike of this character's landed while it holds Thick Skin's row, `Row`: adds the row's per cent of
+	 * maximum health to the barrier, up to `BarrierCapPercent`, and stamps the time, which `DecayLeechAbsorb` reads. The
+	 * time is stamped at the cap too, since the barrier is kept by striking and not by filling it. The owner's Berserker
+	 * tree edit, 2026-12-21. Called by `ApplyPoolAction`.
+	 */
+	void AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row);
+
+	/**
+	 * The most the barrier may hold, in per cent of maximum health: THE LARGER of the two sources' caps, never their sum
+	 * (the owner's answer of 2026-12-21). Open Wounds' is the largest `LeechOverhealAbsorbCapStat` row; Thick Skin's is
+	 * its row's Event Value. Whichever source is adding, it may fill the barrier to this.
+	 */
+	float BarrierCapPercent() const;
+
+	/** How long a critical strike keeps the barrier, in seconds: the held Thick Skin row's, or nought without one. */
+	float CriticalStrikeBarrierSeconds() const;
+
+	/**
+	 * Whether this character is LEECHING LIFE: a leech payment of life arrived in the last second, whether or not it
+	 * fitted (ruled 2026-11-25 for Open Wounds' "when you are not leeching"; Iron Will's "While you are leeching life"
+	 * reads the same since 2026-12-21).
+	 */
+	bool IsLeechingLife() const;
+
+	/**
+	 * Unstoppable, the owner's Berserker tree edit of 2026-12-21: "After an attack at maximum Fervour, your next attacks
+	 * also count as attacks at maximum Fervour: one for every 25 maximum Fervour you have. Attacks counted this way do
+	 * not add more." HOW MANY, whole ones; nought is no such row. Asked with the attack's tags at an attack that began
+	 * with a full pool. No gameplay attribute and no base.
+	 */
+	static const TCHAR* AttacksCountedAtFullFervourStat;
+
+	/**
+	 * An attack that struck somebody began with the pool really full: SETS how many attacks after it count as at maximum
+	 * Fervour. Set and never added to, so attacks at a full pool one after another never store more than the row gives.
+	 * Called by `UCataclysmSkillTemplate::BeginAttackOn`, after its own attack was judged.
+	 */
+	void GrantAttacksCountedAtFullFervour(const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * Take one counted attack for an attack beginning WITHOUT a full pool. True when it now counts as at maximum Fervour.
+	 * An attack the row does not reach (its two-handed weapon put away) loses the rest instead.
+	 */
+	bool TakeAttackCountedAtFullFervour(const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * How many attacks still to come count as at maximum Fervour: nought when the row no longer reaches this character
+	 * (its two-handed weapon put away). Shown in the player's list of effects.
+	 */
+	int32 AttacksCountedAtFullFervourLeft(const FGameplayTagContainer& SkillTags = FGameplayTagContainer()) const;
+
+	/**
+	 * Vital Strikes' flag, the same edit: above nought, every blow of this character's able to be a critical strike is
+	 * one. Its row stands under `attack_at_full_fervour`, so it holds for the blows of such an attack alone. Read where a
+	 * blow's critical strike chance is taken (`UCataclysmVitalAttributeSet`), which raises the chance to its ceiling as a
+	 * held charge does and spends no charge. No gameplay attribute and no base.
+	 */
+	static const TCHAR* EveryBlowIsCriticalStat;
 
 	/** The shield rate this character's last regeneration step gave it, per
 	 *  second, which Shared Blood's minions share. Issue #1515. */
@@ -3507,6 +3609,13 @@ public:
 	float HealthReserved() const;
 
 	/**
+	 * The part of `HealthReserved` that worn rows ask for: the points summed and the percentage of maximum health,
+	 * before the point that always stays unreserved is held back. Nothing an aura holds is in it.
+	 * `ReleaseAurasThatNoLongerFit` takes it off the room auras have under Water to Blood. 2026-12-21.
+	 */
+	float HealthReservedByRows() const;
+
+	/**
 	 * The most health this character may hold: maximum health less what is
 	 * reserved. Issue #1833. Every heal stops here -- `UCataclysmRegeneration::TopUp`
 	 * holds its ceiling to it -- and `HoldHealthToUnreserved` brings health
@@ -3576,9 +3685,12 @@ public:
 	void HoldManaToUnreserved();
 
 	/**
-	 * When the held auras reserve more than the maximum now holds -- a passive point taken back, a buff ending --
+	 * When the held auras reserve more than the maximum now holds -- a reduction taken off, an increase put on --
 	 * cancel the most recently switched on until the rest fit. The design's draft, section 3 item 5, accepted
-	 * 2026-11-27. Called by the regeneration step each second. Answers how many it cancelled.
+	 * 2026-11-27. NOT WHEN THE MAXIMUM FALLS, since 2026-12-21: each hold is a percentage of it and falls with it.
+	 * UNDER WATER TO BLOOD WHAT WORN ROWS RESERVE OF HEALTH COMES OFF THE ROOM, since 2026-12-21, as it does when an
+	 * aura switches on: so an aura and "80%-99% of your health is reserved" give one result in either order.
+	 * Called by `RepriceAuraReservations` only, once every hold is asked again. Answers how many it cancelled.
 	 */
 	int32 ReleaseAurasThatNoLongerFit();
 
@@ -3586,9 +3698,10 @@ public:
 	 * Ask every held aura its reservation again (`UCataclysmGameplayAbility::ManaReservationFor`), then let go of any
 	 * that no longer fit the whole maximum (`ReleaseAurasThatNoLongerFit`), then hold mana and health to what is left
 	 * unreserved. Ruled 2026-11-27 by the coordinating session: "reprice auras LIVE, as Fervour reserves are". A skill
-	 * level gained and a change to the reduction stats, up or down, move a held aura's reservation at once. An aura stays
-	 * on while its reservation fits the whole maximum, with current mana held to the new ceiling; one that would exceed
-	 * it switches off, with a log line. A hold whose holder is no ability keeps its amount. Answers how many were let go.
+	 * level gained and a change to the reduction stats, up or down, move a held aura's reservation at once, and so does
+	 * a change to the maximum it is a percentage of (issue #3021), within the second the regeneration step takes. An
+	 * aura stays on while its reservation fits the whole maximum, with current mana held to the new ceiling; one that
+	 * would exceed it switches off, with a log line. A hold whose holder is no ability keeps its amount. Answers how many were let go.
 	 */
 	int32 RepriceAuraReservations();
 
@@ -6297,10 +6410,12 @@ public:
 	 * `UCataclysmDelayedDamage::DrainStep` writes the answer to health. Parcels of a dungeon that is not the one
 	 * walked now are removed and owe nothing, and a parcel is removed when its last part is taken.
 	 *
+	 * @param bOutTheDoubles whether any of what is due was taken from a blow of the player's corrupted double (#2693)
+	 *
 	 * BY THE WORLD'S CLOCK AND NOT BY THE LENGTH OF A STEP, through `DelayedDamageOwedBy`. So a step that arrives
 	 * late takes what the late time owes, and a parcel is empty at the first step at or after its seconds.
 	 */
-	float TakeDelayedDamageDue();
+	float TakeDelayedDamageDue(bool* bOutTheDoubles = nullptr);
 
 	/** Empty the store. A death does this. @return what was still owed, every dungeon's parcels counted */
 	float ClearDelayedDamage();
@@ -7000,6 +7115,15 @@ public:
 	{
 		LastBlow = MoveTemp(Blow);
 	}
+
+	/**
+	 * Who is taking this character's health now, and the world's seconds the corrupted double last took some, or -1. Issue
+	 * #2693. Written only by `FCataclysmHealthTakenBy`, for a player's character; read by `FCataclysmDoublesDamage`, for
+	 * whether a death is the double's. Not saved: a death's cause is saved with the walk
+	 * (`FCataclysmSavedWalk::bKilledByTheConsumptionDouble`).
+	 */
+	ECataclysmHealthTaker HealthTaker = ECataclysmHealthTaker::Nobody;
+	double TheDoubleLastTookHealthAtSeconds = -1.0;
 
 	/** The last blow that reached this character's health. */
 	const FCataclysmLastBlow& GetLastBlow() const
@@ -7956,10 +8080,16 @@ protected:
 	/** The temporary absorb, separate from the energy shield. See `GrantTemporaryAbsorb`. */
 	float TemporaryAbsorb = 0.0f;
 
-	/** Eternal Hunger's part of `TemporaryAbsorb`. See `NoteLeechHealed`. V3a, 2026-11-25. */
+	/** The barrier: the part of `TemporaryAbsorb` leech overheal and Thick Skin fill. See `DecayLeechAbsorb`. */
 	float LeechAbsorb = 0.0f;
 
-	/** When a leech payment last healed this character, or below nought for never. See `DecayLeechAbsorb`. */
+	/** When a critical strike last kept the barrier, or below nought for never. See `AddCriticalStrikeBarrier`. */
+	float LastCriticalStrikeBarrierAtSeconds = -1.0f;
+
+	/** See `AttacksCountedAtFullFervourLeft`. The owner's Berserker tree edit, 2026-12-21. */
+	int32 AttacksCountedAtFullFervour = 0;
+
+	/** When a leech payment last healed this character, or below nought for never. See `IsLeechingLife`. */
 	float LastLeechHealedAtSeconds = -1.0f;
 
 	/** Whether retaliation is being paid for a big hit now. See `IsPayingForABigHit`. V3a, 2026-11-25. */
@@ -8041,13 +8171,10 @@ protected:
 	void StrikeDueEchoes();
 
 	/**
-	 * Whether some row in `StatInputs` is scaled by `increased_max_health`, set by `NoteWhatTheRowsAsk` whenever the
-	 * inputs are written. `CurrentConditions` sums the increases only then, because it runs on every stat asked. The War
-	 * trees' slice E1 (2026-11-27).
+	 * Whether some row in `StatInputs` is scaled by `max_health_from_other_sources` (Colossus, R3), set by
+	 * `NoteWhatTheRowsAsk` whenever the inputs are written. `CurrentConditions` works the reading out only then, because
+	 * it runs on every stat asked. The War trees' slice E3 (2026-11-27).
 	 */
-	bool bSomeRowAsksIncreasedMaximumHealth = false;
-
-	/** The same for `max_health_from_other_sources` (Colossus, R3). The War trees' slice E3 (2026-11-27). */
 	bool bSomeRowAsksMaximumHealthFromOtherSources = false;
 
 	/** The same for `evasion_before_removal` (Calculated Risk) and `trap_kinds_active` (Hair Wire Expertise). Window 2. */
@@ -8071,7 +8198,7 @@ protected:
 	/** The class resource spent in the last 5 seconds. */
 	float FervourSpentRecently() const;
 
-	/** Sets `bSomeRowAsksIncreasedMaximumHealth` and `bSomeRowAsksMaximumHealthFromOtherSources` from `StatInputs`. */
+	/** Sets each `bSomeRowAsks...` flag above from `StatInputs`. */
 	void NoteWhatTheRowsAsk();
 
 	/** See `LastShieldRechargeRate`. */
@@ -8827,6 +8954,8 @@ protected:
 		float Seconds = 0.0f;
 		/** `DungeonBeingWalked` as it was taken. */
 		int32 DungeonId = INDEX_NONE;
+		/** Whether the blow it was taken off was the player's corrupted double's. Issue #2693. */
+		bool bTheDoubles = false;
 	};
 
 	/**
@@ -8961,6 +9090,9 @@ protected:
 	float LethalHitReprieveNextAllowedSeconds = -1.0f;
 	float DeathSentenceDueAtSeconds = -1.0f;
 	int32 DeathSentenceLiftingRarity = 0;
+
+	/** Whether the blow the running death sentence stands in for was the corrupted double's. Issue #2693. */
+	bool bDeathSentenceIsTheDoubles = false;
 
 	/**
 	 * Until when, in world seconds, this character takes no damage of each damage type. Ruled 2026-10-12. A type

@@ -47,6 +47,11 @@ NUMBER_WORDS = {
     12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
 }
 
+#: How a weapon skill's sentence says it knocks a target DOWN, which holds the
+#: target and does not shove it: "knocked down", "knocking them down", "knocking
+#: each down". One pattern for every test below that reads those sentences.
+KNOCKS_DOWN = r"knock\w*\s+(?:(?:them|enemies|each)\s+)?down"
+
 
 def defender(**kwargs) -> dm.Defender:
     kwargs.setdefault("health", MAX_HEALTH)
@@ -760,7 +765,7 @@ class TestTheDisplacementRuleMatchesTheSkillTable:
         are a skill preventing displacement rather than applying it; "knocking
         their weapon aside" was Flaying Lash's disarm, which the War weapon
         skills' slice WS4a reworded to a Weaken (issue #2972), so no row says it
-        now and its exclusion below matches nothing; "knocked down" is the
+        now and its exclusion below matches nothing; `KNOCKS_DOWN` is the
         knockdown, which the rule above covers instead.
         """
         import re
@@ -775,8 +780,7 @@ class TestTheDisplacementRuleMatchesTheSkillTable:
                     continue
                 if re.search(r"their weapon", after, re.I):
                     continue
-                if re.search(r"^knock\w*\s+(?:them\s+|enemies\s+)?down",
-                             after, re.I):
+                if re.match(KNOCKS_DOWN, after, re.I):
                     continue
                 out[row["SkillName"]] = row["Slot"]
                 break
@@ -913,7 +917,7 @@ class TestTheDocumentMatchesTheSkillTable:
 
     def test_some_skill_actually_knocks_down(self):
         """Guards every test below from passing on an empty set."""
-        assert self._durations(r"knocked down for ([\d.]+) second"), (
+        assert self._durations(KNOCKS_DOWN + r" for ([\d.]+) second"), (
             "no skill in game/Data/WeaponSkills.csv knocks down any more, so "
             "the knockdown half of the anti-stun-lock rule covers nothing. "
             "Either a skill was renamed or the rule can be simplified.")
@@ -930,10 +934,10 @@ class TestTheDocumentMatchesTheSkillTable:
         skills (issue #2885) brought Open Grave's 1 second and Last Toll's 1.5,
         no longer than Shield Bash's 1.5 second stun. The rule covers them as it
         covers a stun of the same length, and the document says so beside the
-        two Ultimates; the shortest is still held to the 0.75 second floor by
-        the test below.
+        Ultimates; the shortest is still held to the 0.75 second floor by the
+        test below.
         """
-        knockdowns = self._durations(r"knocked down for ([\d.]+) second")
+        knockdowns = self._durations(KNOCKS_DOWN + r" for ([\d.]+) second")
         stuns = self._durations(r"stun\w*[^.]*?for ([\d.]+) second")
         assert stuns, "no skill states a stun duration any more"
         assert max(knockdowns.values()) > max(stuns.values()), (
@@ -942,10 +946,42 @@ class TestTheDocumentMatchesTheSkillTable:
             "must be covered by the anti-stun-lock rule because it is the "
             "longest hold in the game. That is no longer true. Issue #297.")
 
+    def test_the_document_names_every_ultimate_whose_knockdown_outlasts_the_stuns(
+            self, gdd):
+        """The document lists them, and a list in prose goes stale silently: it
+        named two until 2026-12-21, when the table held four and the two Void
+        Ultimates made six. Read from the cell and not from the sentence,
+        because The Gathering's says "cannot rise for 2 seconds"."""
+        import re
+
+        longest_stun = max(self._durations(
+            r"stun\w*[^.]*?for ([\d.]+) second").values())
+        outlasting = {}
+        for row in self._skills():
+            cell = dict(part.split("=", 1) for part in
+                        (row["ShapeParams"] or "").replace("; ", ";").split(";")
+                        if "=" in part)
+            seconds = float(cell.get("ForcedMovementDuration", 0))
+            if (row["Slot"] == "Ultimate" and seconds > longest_stun
+                    and "Knockdown" in cell.get("ForcedMovement", "")):
+                outlasting[row["SkillName"]] = seconds
+        assert outlasting, "no Ultimate knocks down for longer than a stun"
+
+        said = re.search(r"([A-Z]\w+) Ultimates knock down for longer than every "
+                         r"stun any skill grants.*?(?=\. )", unwrapped(gdd))
+        assert said, "the document no longer lists the longest knockdowns"
+        count = len(outlasting)
+        assert said.group(1).lower() == NUMBER_WORDS.get(count, str(count)), (
+            f"the document says {said.group(1)} and the table has {outlasting}")
+        missing = [name for name in outlasting if name not in said.group(0)]
+        assert not missing, (
+            f"docs/Cataclysm_GDD_v2.md lists the Ultimates whose knockdown is "
+            f"longer than every stun and does not name {missing}.")
+
     def test_no_knockdown_is_shorter_than_the_blunt_sub_type_stun(self):
         """0.75s is the shortest designed hold. A knockdown under it would be a
         different kind of effect and would need its own paragraph."""
-        knockdowns = self._durations(r"knocked down for ([\d.]+) second")
+        knockdowns = self._durations(KNOCKS_DOWN + r" for ([\d.]+) second")
         assert min(knockdowns.values()) >= dm.INCIDENTAL_STUN_SECONDS
 
     def test_displacement_and_knockdown_are_different_skills(self):
@@ -953,7 +989,7 @@ class TestTheDocumentMatchesTheSkillTable:
         import re
 
         both = [row["SkillName"] for row in self._skills()
-                if re.search(r"knocked down for", row["SkillDescription"], re.I)
+                if re.search(KNOCKS_DOWN + " for", row["SkillDescription"], re.I)
                 and re.search(r"knock\w*\s+(?:them\s+|enemies\s+)?back",
                               row["SkillDescription"], re.I)]
         assert not both, (

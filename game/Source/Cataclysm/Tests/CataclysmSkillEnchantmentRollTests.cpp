@@ -139,6 +139,10 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * The same cause: more rows share those bands' frequencies. RECORDED FROM THE RUN, NOT PREDICTED: each line is
 	 * the value the narrow run on `ca7d0a5c8` printed as the one it drew. Every negative, the other
 	 * 31 pairs and the three chests are unchanged.
+	 *
+	 * THREE POSITIVES CHANGED 2026-12-21, for the seven rows of `apply_code_built_rows_batch13_2026_12_21`: pairs 7, 12
+	 * and 22. The same cause: more rows share those bands' frequencies. THESE THREE WERE WORKED OUT with a copy of the
+	 * draw in Python, not read from a run. Every negative and the other 33 pairs are unchanged.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
@@ -154,12 +158,12 @@ namespace CataclysmSkillEnchantmentRollTest
 			// by name (`OutCandidates.Sort(FNameLexicalLess())`), and the new name sorts after "When your energy
 			// shield..." where the old one sorted before it, so the same random number lands on the energy shield row.
 			TEXT("Chest|20261204|2|Positive_When_your_energy_shield_fully_recharges_release|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
-			TEXT("Chest|20261204|3|Positive_You_take_20_40_less_damage_from_spells|Negative_You_have_20_less_hp"),
+			TEXT("Chest|20261204|3|Positive_Your_energy_shield_recharges_30_60_faster|Negative_You_have_20_less_hp"),
 			TEXT("Chest|7331|0|Positive_Damage_absorbed_by_your_energy_shield_is_convert|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
 			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
 			TEXT("Chest|7331|2|Positive_Critical_strikes_restore_2_4_of_your_maximum_H|Negative_You_have_10_20_less_chance_to_evade"),
 			TEXT("Chest|7331|3|Positive_Each_resource_or_charge_consumed_restores_1_3|Negative_Staggered_enemies_deal_15_30_increased_damage"),
-			TEXT("Weapon|2882|0|Positive_Your_special_ability_is_converted_into_a_deploya|Negative_Lose_5_15_attack_speed"),
+			TEXT("Weapon|2882|0|Positive_Your_special_ability_has_20_40_increased_area|Negative_Lose_5_15_attack_speed"),
 			TEXT("Weapon|2882|1|Positive_Your_aura_also_applies_its_effect_to_all_allies|Negative_Your_persistent_AOE_zones_apply_their_effects_to"),
 			TEXT("Weapon|2882|2|Positive_Poisoned_enemies_deal_2_4_less_damage|Negative_Your_melee_attacks_deal_10_30_less_damage"),
 			TEXT("Weapon|2882|3|Positive_Skills_get_1_4_to_projectile_count|Negative_Each_consecutive_hit_against_the_same_enemy_deal"),
@@ -169,7 +173,7 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Weapon|20261204|3|Positive_Bleed_you_apply_lasts_50_100_longer|Negative_You_cannot_move_while_channeling_any_skill"),
 			TEXT("Weapon|7331|0|Positive_Debuff_effects_you_apply_last_30_60_longer|Negative_Persistent_AOE_zones_also_damage_you_if_you_stan"),
 			TEXT("Weapon|7331|1|Positive_Traps_apply_a_20_35_slow_to_triggered_enemies|Negative_Every_10th_attack_deals_no_damage"),
-			TEXT("Weapon|7331|2|Positive_Consuming_a_resource_stack_or_charge_grants_5_1|Negative_Taking_a_hit_reduces_your_damage_by_5_10_for_3"),
+			TEXT("Weapon|7331|2|Positive_Critical_strikes_apply_a_random_DoT_to_the_targe|Negative_Taking_a_hit_reduces_your_damage_by_5_10_for_3"),
 			TEXT("Weapon|7331|3|Positive_Gadgets_deal_20_40_increased_damage|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
 			TEXT("Belt|2882|0|Positive_Your_spells_cost_10_20_less_mana|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
 			TEXT("Belt|2882|1|Positive_You_take_5_20_less_damage_from_melee_attacks|Negative_Your_minions_have_20_50_less_hp"),

@@ -964,13 +964,13 @@ bool FCataclysmTooltipWeaponDamageTypes::RunTest(const FString& Parameters)
 		Bare.ContainsByPredicate([](const FString& Line) { return Line.IsEmpty(); }));
 
 	// THE CEILING IS WHAT IT CAN REACH, NOT WHAT ITS BASE STATES. This is the
-	// whole point of the line. Every two-handed base states 8 and not one has 8
-	// damage types designed for it, so printing the base's own figure would tell
-	// a player a Greataxe can hold twice what it can. Issue #875 is whether the
+	// whole point of the line. Every two-handed base states 8 and the design gives
+	// none of them all eight, so printing the base's own figure would tell a player
+	// a Greataxe can hold more than twice what it can. Issue #875 is whether the
 	// design intends that; either way the number shown has to be reachable.
 	const int32 Designed = UCataclysmDropRoll::DamageTypesAvailableTo(
 		UCataclysmWeaponSkills::LoadGeneratedTable(), Greataxe->WeaponType).Num();
-	TestTrue(TEXT("a Greataxe really does have fewer designed than its base states"),
+	TestTrue(TEXT("a Greataxe really can carry fewer than its base states"),
 		Designed < Greataxe->MaxDamageTypes);
 
 	TestTrue(FString::Printf(TEXT("it states the ceiling it can reach: %s"),

@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/SphereComponent.h"
@@ -31,7 +32,9 @@
  * strike that lands again later (Fault), ground that draws enemies in (Gravity Well), and an area drawn where it lands.
  * See the decisions entry "The code for the Void Staff and Warhammer skills".
  *
- * THE CELLS ARE THE ONES STEP 1b WRITES INTO THE DESIGN WORKBOOK, held here because no row states them yet.
+ * THE CELLS ARE THE ROWS' OWN, typed here so a test drives the code whatever the table holds;
+ * `tools/tests/test_void_skill_keys.py` compares them with the rows. THE GROUP `Cataclysm.VoidSkillRows.` AT THE END grants
+ * the rows of the game's own table instead.
  */
 namespace CataclysmVoidSkillCodeTest
 {
@@ -866,6 +869,381 @@ bool FCataclysmVoidSkillCodeLandingDrawnTest::RunTest(const FString&)
 			  0);
 	TestEqual(TEXT("control: nor a shot as it is fired"),
 			  AsksWhenUsed(ECataclysmAbilitySlot::Support, TEXT("Range=14; Radius=1; Speed=1800"), TEXT("A shot")), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE ROWS THEMSELVES (2026-12-21, step 1b). The tests from here on grant the rows of the game's own table, so they
+// need `DT_WeaponSkills` rebuilt from `game/Data/WeaponSkills.csv`. The five skills that needed code are tested above
+// with the same cells; these are the table and the five that needed none.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmVoidSkillCodeTest
+{
+	/** The row `RowName` of the game's own table, granted to `Who` in the slot it is written for, or null. */
+	template <typename T>
+	T* GrantVoidRow(const FVoidFighter& Who, const TCHAR* RowName)
+	{
+		FCataclysmWeaponSkill Row;
+		if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(RowName), Row))
+		{
+			return nullptr;
+		}
+		T* Skill = Who.Grant<T>(UCataclysmWeaponSkills::DesignedSlotOf(Row), FString(), Row.Name);
+		if (Skill)
+		{
+			UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+		}
+		return Skill;
+	}
+
+	/** Fly every projectile in `World` to its end, at 60 steps a second. */
+	void VoidFlyEveryShot(UWorld* World)
+	{
+		TArray<ACataclysmProjectile*> InTheAir;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (!It->IsActorBeingDestroyed())
+			{
+				InTheAir.Add(*It);
+			}
+		}
+		for (ACataclysmProjectile* Shot : InTheAir)
+		{
+			for (int32 Frame = 0; Frame < 120 && IsValid(Shot) && !Shot->bFinished; ++Frame)
+			{
+				Shot->Step(1.0f / 60.0f);
+			}
+		}
+	}
+
+	/** Whether `Creature` carries the tag a skill's cell calls `TagName`. */
+	bool VoidCarries(const FVoidCreature& Creature, const TCHAR* TagName)
+	{
+		const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(TagName);
+		return !Tags.IsEmpty() && Creature.System->HasAllMatchingGameplayTags(Tags);
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsGivenTest,
+	"Cataclysm.VoidSkillRows.AVoidStaffAndAVoidWarhammerEachGiveTheirFiveSkillsAndTheVoidsAuraAllOfThemBuilt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A weapon carrying Void gives the skills its rows name: five and the Void's Aura for each of the two, in the slots the
+ * list of 2026-12-21 gives them, each with a template, a cell the game reads, and its own damage, cooldown and mana (-1
+ * is the slot's figure). THE CONTROL: a Void Sword, a pairing the design does not have, gives none.
+ */
+bool FCataclysmVoidSkillRowsGivenTest::RunTest(const FString&)
+{
+	using ESlot = ECataclysmAbilitySlot;
+	using EShape = ECataclysmSkillShape;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("the weapon skill table loads"), Table))
+	{
+		return false;
+	}
+	struct FExpected
+	{
+		const TCHAR* Weapon;
+		ESlot Slot;
+		const TCHAR* Name;
+		EShape Shape;
+		float DamagePercent;
+		float Cooldown;
+		float ManaCost;
+	};
+	const FExpected Expected[] = {
+		{TEXT("Staff"), ESlot::Support, TEXT("Gravity Well"), EShape::Projectile, -1.0f, 6.0f, 27.0f},
+		{TEXT("Staff"), ESlot::Heavy, TEXT("Crush"), EShape::Projectile, 211.0f, 0.0f, 12.0f},
+		{TEXT("Staff"), ESlot::Ultimate, TEXT("No Way Out"), EShape::Projectile, 350.0f, 27.3f, 205.0f},
+		{TEXT("Staff"), ESlot::Movement, TEXT("Fold Space"), EShape::Movement, -1.0f, 4.4f, 21.0f},
+		{TEXT("Staff"), ESlot::Special, TEXT("Shard Rain"), EShape::Projectile, 25.0f, 1.0f, 10.0f},
+		{TEXT("Warhammer"), ESlot::Support, TEXT("Weight"), EShape::SelfBuff, -1.0f, 8.0f, 24.0f},
+		{TEXT("Warhammer"), ESlot::Heavy, TEXT("Fault"), EShape::Strike, 135.0f, 0.0f, 17.0f},
+		{TEXT("Warhammer"), ESlot::Ultimate, TEXT("Fallen Moon"), EShape::Projectile, 450.0f, 28.1f, 211.0f},
+		{TEXT("Warhammer"), ESlot::Movement, TEXT("Gravity Drop"), EShape::Movement, -1.0f, 3.8f, 21.0f},
+		{TEXT("Warhammer"), ESlot::Special, TEXT("Dent"), EShape::Strike, 100.0f, 1.5f, 15.0f},
+	};
+	for (const TCHAR* Weapon : {TEXT("Staff"), TEXT("Warhammer")})
+	{
+		TestEqual(FString::Printf(TEXT("a Void %s gives five skills and the Aura"), Weapon),
+				  UCataclysmWeaponSkills::SkillsFor(Table, Weapon, TEXT("Void")).Num(), 6);
+	}
+	for (const FExpected& Each : Expected)
+	{
+		const TArray<FCataclysmWeaponSkill> Given = UCataclysmWeaponSkills::SkillsFor(Table, Each.Weapon, TEXT("Void"));
+		const FCataclysmWeaponSkill* Skill = Given.FindByPredicate(
+			[&Each](const FCataclysmWeaponSkill& One) { return One.Name == Each.Name; });
+		if (!TestNotNull(FString::Printf(TEXT("a Void %s gives %s"), Each.Weapon, Each.Name), Skill))
+		{
+			continue;
+		}
+		TestTrue(FString::Printf(TEXT("%s is in its slot"), Each.Name),
+				 UCataclysmWeaponSkills::DesignedSlotOf(*Skill) == Each.Slot);
+		TestTrue(FString::Printf(TEXT("%s has its shape, which has a template"), Each.Name),
+				 Skill->Shape == Each.Shape && UCataclysmWeaponSkills::IsBuilt(*Skill));
+		TestTrue(FString::Printf(TEXT("%s's cell is read"), Each.Name), Skill->Params.bValid);
+		TestEqual(FString::Printf(TEXT("%s's damage"), Each.Name), Skill->DamagePercent, Each.DamagePercent, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s's cooldown"), Each.Name), Skill->Cooldown, Each.Cooldown, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s's mana"), Each.Name), Skill->ManaCost, Each.ManaCost, 0.01f);
+	}
+	TestEqual(TEXT("control: a Void Sword, a pairing the design does not have, gives none"),
+			  UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Sword"), TEXT("Void")).Num(), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsFoldSpaceTest,
+	"Cataclysm.VoidSkillRows.FoldSpaceStrikesRoundBothEndsAndDragsEachEnemyThreeMetresTowardWhereItsUserArrived",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Fold Space, the first blink that drags. A fighter uses the row aimed 12 m east. A creature 3 m north of where they left
+ * and a boss 4 m north of where they arrive are struck, and each ends 3 m nearer the ARRIVAL. A creature half way, 6 m
+ * from both ends, is neither struck nor moved.
+ */
+bool FCataclysmVoidSkillRowsFoldSpaceTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidSkillCodeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Arrival(12.0f * VoidMetre, 0.0f, 0.0f);
+	const FVector HalfWayAt(6.0f * VoidMetre, 0.0f, 0.0f);
+	FVoidFighter User(World, FVector::ZeroVector);
+	FVoidCreature LeftBehind(World, FVector(0.0f, 3.0f * VoidMetre, 0.0f));
+	FVoidCreature Boss(World, Arrival + FVector(0.0f, 4.0f * VoidMetre, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FVoidCreature HalfWay(World, HalfWayAt);
+	UCataclysmMovementSkill* Skill = GrantVoidRow<UCataclysmMovementSkill>(User, TEXT("Void_Staff_Movement"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+	const float LeftBehindWas = LeftBehind.From(Arrival);
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Arrival));
+	TestTrue(FString::Printf(TEXT("its user arrives 12 m away (%.0f cm short)"),
+							 FVector::Dist2D(User.Actor->GetActorLocation(), Arrival)),
+			 FVector::Dist2D(User.Actor->GetActorLocation(), Arrival) < 5.0f);
+	TestTrue(TEXT("the enemy where they left is struck"), LeftBehind.Lost() > 0.0f);
+	TestTrue(TEXT("and the boss where they arrived"), Boss.Lost() > 0.0f);
+	TestEqual(TEXT("the enemy where they left is dragged 3 m toward the arrival"), LeftBehind.From(Arrival),
+			  LeftBehindWas - 3.0f * VoidMetre, 5.0f);
+	TestEqual(TEXT("and so is the boss"), Boss.From(Arrival), 1.0f * VoidMetre, 5.0f);
+	TestEqual(TEXT("control: the enemy half way is not struck"), HalfWay.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), HalfWay.From(HalfWayAt), 0.0f, 1.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsGravityDropTest,
+	"Cataclysm.VoidSkillRows.GravityDropDragsWhatItLandsNearTwoMetresInAndKnocksItDownForASecondAndABossIsOnlyDragged",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Gravity Drop, the first movement skill that both drags and knocks down. A fighter leaps 9 m east. A creature 4 m north
+ * of the landing and a boss 4 m south of it are struck and dragged 2 m in; the creature is knocked down and the boss is
+ * not. 1.2 seconds later the creature stands again. A creature 6.5 m beyond the landing and one beside where the fighter
+ * LEFT are neither struck nor moved.
+ */
+bool FCataclysmVoidSkillRowsGravityDropTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidSkillCodeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Landing(9.0f * VoidMetre, 0.0f, 0.0f);
+	const FVector BesideTheStart(0.0f, 2.0f * VoidMetre, 0.0f);
+	FVoidFighter User(World, FVector::ZeroVector);
+	FVoidCreature North(World, Landing + FVector(0.0f, 4.0f * VoidMetre, 0.0f));
+	FVoidCreature Boss(World, Landing - FVector(0.0f, 4.0f * VoidMetre, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FVoidCreature Beyond(World, Landing + FVector(6.5f * VoidMetre, 0.0f, 0.0f));
+	FVoidCreature LeftBehind(World, BesideTheStart);
+	UCataclysmMovementSkill* Skill = GrantVoidRow<UCataclysmMovementSkill>(User, TEXT("Void_Warhammer_Movement"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Landing));
+	TestTrue(TEXT("its user lands 9 m away"), FVector::Dist2D(User.Actor->GetActorLocation(), Landing) < 5.0f);
+	TestTrue(TEXT("the creature and the boss are struck"), North.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestEqual(TEXT("the creature is dragged 2 m in"), North.From(Landing), 2.0f * VoidMetre, 5.0f);
+	TestEqual(TEXT("and so is the boss"), Boss.From(Landing), 2.0f * VoidMetre, 5.0f);
+	TestTrue(TEXT("the creature is knocked down"), North.IsDown());
+	TestFalse(TEXT("and the boss is not"), Boss.IsDown());
+	TestEqual(TEXT("control: an enemy 6.5 m from the landing is not struck"), Beyond.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor one where the leap began"), LeftBehind.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: which is not moved"), LeftBehind.From(BesideTheStart), 0.0f, 1.0f);
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestFalse(TEXT("1.2 seconds later the creature stands again"), North.IsDown());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsShardRainTest,
+	"Cataclysm.VoidSkillRows.ShardRainLoosesEightShardsInTwoSecondsEachAtTheEnemyNearestThenAndSplintersIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Shard Rain: one shard at once and one each quarter of a second, eight in all. Creatures stand 4 m east and 8 m north of
+ * the fighter. The first four shards strike the nearer one and splinter it, and leave the farther one alone. The nearer is
+ * then taken out of range, and the other four strike and splinter the farther. After two seconds there is no ninth.
+ */
+bool FCataclysmVoidSkillRowsShardRainTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidSkillCodeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const TCHAR* const Splinter = TEXT("Keyword.DoT.VoidSplinter");
+	FVoidFighter User(World, FVector::ZeroVector);
+	FVoidCreature Near(World, FVector(4.0f * VoidMetre, 0.0f, 0.0f));
+	FVoidCreature Far(World, FVector(0.0f, 8.0f * VoidMetre, 0.0f));
+	UCataclysmProjectileSkill* Skill = GrantVoidRow<UCataclysmProjectileSkill>(User, TEXT("Void_Staff_Special"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Near.Actor->GetActorLocation()));
+	TestEqual(TEXT("the first shard goes at once"), Skill->ThrowsMade, 1);
+	// A TWENTIETH OF A SECOND MORE THAN THE THROWS NEED, so none is counted on the edge of its moment.
+	CataclysmTestWorld::RunClock(World, 0.8f);
+	TestEqual(TEXT("four shards in eight tenths of a second"), Skill->ThrowsMade, 4);
+	VoidFlyEveryShot(World);
+	TestTrue(TEXT("they strike the nearer enemy"), Near.Lost() > 0.0f);
+	TestTrue(TEXT("and splinter it"), VoidCarries(Near, Splinter));
+	TestEqual(TEXT("and leave the farther one alone"), Far.Lost(), 0.0f, 0.01f);
+
+	Near.Actor->SetActorLocation(FVector(60.0f * VoidMetre, 0.0f, 0.0f));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	VoidFlyEveryShot(World);
+	TestEqual(TEXT("eight shards after 1.8 seconds"), Skill->ThrowsMade, 8);
+	TestTrue(TEXT("the last four strike the enemy that is nearest now"), Far.Lost() > 0.0f);
+	TestTrue(TEXT("and splinter it too"), VoidCarries(Far, Splinter));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestEqual(TEXT("and there is no ninth"), Skill->ThrowsMade, 8);
+	TestFalse(TEXT("the use is over"), Skill->IsActive());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsDentTest,
+	"Cataclysm.VoidSkillRows.DentMakesWhatItStrikesTakeATenthMoreAndItsGroundHurtsAndSlowsWhoeverStandsInItForFiveSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Dent: a creature 3 m east is struck and takes 10% more; one 6 m west is left alone. The ground stands where the fighter
+ * stood. A creature set down in it after the blow is hurt and slowed within 1.1 seconds and takes no more than before:
+ * the rise belongs to the blow. 5.3 seconds after the use the rise and the ground are both gone.
+ */
+bool FCataclysmVoidSkillRowsDentTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidSkillCodeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const auto TakesMore = [](const FVoidCreature& Creature)
+	{
+		return UCataclysmAbilitySystemComponent::PlacedDamageTakenPercentOn(Creature.System);
+	};
+	FVoidFighter User(World, FVector::ZeroVector);
+	FVoidCreature Struck(World, FVector(3.0f * VoidMetre, 0.0f, 0.0f));
+	FVoidCreature Outside(World, FVector(-6.0f * VoidMetre, 0.0f, 0.0f));
+	FVoidCreature WalksIn(World, FVector(0.0f, 30.0f * VoidMetre, 0.0f));
+	UCataclysmStrikeSkill* Skill = GrantVoidRow<UCataclysmStrikeSkill>(User, TEXT("Void_Warhammer_Special"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Struck.Actor->GetActorLocation()));
+	TestTrue(TEXT("the enemy 3 m away is struck"), Struck.Lost() > 0.0f);
+	TestEqual(TEXT("and takes 10% more"), TakesMore(Struck), 10.0f, 0.01f);
+	TestEqual(TEXT("control: the one 6 m away is not struck"), Outside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: and takes what it took"), TakesMore(Outside), 0.0f, 0.01f);
+	const ACataclysmGroundZone* Ground = VoidOnlyZoneOf(World, User.Actor);
+	if (!TestNotNull(TEXT("one patch of ground stands"), Ground))
+	{
+		return false;
+	}
+	TestTrue(TEXT("round where they stood"), FVector::Dist2D(Ground->GetActorLocation(), FVector::ZeroVector) < 1.0f);
+
+	WalksIn.Actor->SetActorLocation(FVector(0.0f, 2.0f * VoidMetre, 0.0f));
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	TestTrue(TEXT("the ground hurts who walks in"), WalksIn.Lost() > 0.0f);
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	TestTrue(TEXT("and slows them"), Cripple.IsValid() && WalksIn.System->HasMatchingGameplayTag(Cripple));
+	TestEqual(TEXT("and does not make them take more"), TakesMore(WalksIn), 0.0f, 0.01f);
+	CataclysmTestWorld::RunClock(World, 4.2f);
+	TestEqual(TEXT("5.3 seconds after the use the struck enemy takes what it took"), TakesMore(Struck), 0.0f, 0.01f);
+	TestNull(TEXT("and the ground is gone"), VoidOnlyZoneOf(World, User.Actor));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillRowsCrushTest,
+	"Cataclysm.VoidSkillRows.CrushStrikesWhoeverStandsWithinTwoAndAHalfMetresOfItsPointAndKnocksThemDownWhereTheyStand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Crush: a fighter aims it 10 m east. A creature 2 m north of the point is struck and knocked down, a boss 2 m south of it
+ * struck and not knocked down, and neither is moved. A creature 4.5 m beyond the point is not struck.
+ */
+bool FCataclysmVoidSkillRowsCrushTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidSkillCodeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point(10.0f * VoidMetre, 0.0f, 0.0f);
+	FVoidFighter User(World, FVector::ZeroVector);
+	FVoidCreature North(World, Point + FVector(0.0f, 2.0f * VoidMetre, 0.0f));
+	FVoidCreature Boss(World, Point - FVector(0.0f, 2.0f * VoidMetre, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FVoidCreature Outside(World, Point + FVector(4.5f * VoidMetre, 0.0f, 0.0f));
+	UCataclysmProjectileSkill* Skill = GrantVoidRow<UCataclysmProjectileSkill>(User, TEXT("Void_Staff_Heavy"));
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("the creature and the boss are struck"), North.Lost() > 0.0f && Boss.Lost() > 0.0f);
+	TestTrue(TEXT("the creature is knocked down"), North.IsDown());
+	TestFalse(TEXT("and the boss is not"), Boss.IsDown());
+	TestEqual(TEXT("the creature is not moved"), North.From(Point), 2.0f * VoidMetre, 1.0f);
+	TestEqual(TEXT("nor the boss"), Boss.From(Point), 2.0f * VoidMetre, 1.0f);
+	TestEqual(TEXT("control: one 4.5 m from the point is not struck"), Outside.Lost(), 0.0f, 0.01f);
 	return true;
 }
 

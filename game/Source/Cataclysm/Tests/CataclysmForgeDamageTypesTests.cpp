@@ -24,6 +24,7 @@
 #include "DayClock/CataclysmDayClock.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmWrittenSkillsTestTable.h"
 
 /**
  * THE FORGE'S THREE DAMAGE-TYPE CRAFTS. Issue #47, slice F4, ruled by the coordinating session on 2026-11-22.
@@ -31,10 +32,15 @@
  * The Crafting sheet's rows: Infuse Random Damage Type, an Elemental Cinder, 10 residue, 1 base day, Base Gold 250;
  * Infuse Specific Damage Type, a Sovereign Ingot, 50 residue, 5 base days, Base Gold 1,250; Change Damage Type, a
  * Prismatic Catalyst, 20 residue, 0 base days, Base Gold 250. Weapons only; the two infusions refused at the drop's
- * maximum, a change working at it; a drawn type drawn among those designed for the weapon's type that it lacks, from the
- * item, the run's mask and the day; the weapon made at creation refused (issue #2845). The scene is
+ * maximum, a change working at it; a drawn type drawn among those with a skill for the weapon's type that it lacks, from
+ * the item, the run's mask and the day; the weapon made at creation refused (issue #2845). The scene is
  * `CataclysmForgeAffixesTests.cpp`'s, copied into this file's namespace because the module is built in unity files.
  * The fixed figures were computed with the Python copy in `tools/tests/test_the_forge_changes_damage_types.py`.
+ *
+ * TWO SKILL TABLES. The rule's fixed figures are asked of a copy of the game's table in which every pair the design allows
+ * has a skill (`CataclysmWrittenSkillsTestTable`), so a sword has its seven types and a shield its three whatever is
+ * written today. The craft and the screen read the game's own, where a sword has skills for Demonic and Famine beside the
+ * War and Death it carries.
  */
 namespace CataclysmForgeDamageTypesTest
 {
@@ -45,6 +51,13 @@ namespace CataclysmForgeDamageTypesTest
 	const FName Death(TEXT("Death"));
 	const FName Demonic(TEXT("Demonic"));
 	const FName Void(TEXT("Void"));
+
+	/** The game's skill table with every pair the design allows written, or null when it did not load. */
+	const UDataTable* EverySkillWritten()
+	{
+		const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+		return Skills ? CataclysmWrittenSkillsTestTable::EveryPairWritten(Skills) : nullptr;
+	}
 
 	/** THE FIXED SWORD: one-handed, gear level 3, War and Death of the seven designed for a sword, residue 40. */
 	FCataclysmItem Sword(float Residue = 40.0f, const TArray<FName>& Types = {FName(TEXT("War")), FName(TEXT("Death"))})
@@ -170,7 +183,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesRandomTest,
 bool FCataclysmForgeDamageTypesRandomTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeDamageTypesTest;
-	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Skills = EverySkillWritten();
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	if (!TestNotNull(TEXT("set-up: the weapon skill table"), Skills) || !TestNotNull(TEXT("set-up: the base table"), Bases))
 	{
@@ -249,7 +262,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesDrawTest,
 bool FCataclysmForgeDamageTypesDrawTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeDamageTypesTest;
-	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Skills = EverySkillWritten();
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	if (!TestNotNull(TEXT("set-up: the weapon skill table"), Skills) || !TestNotNull(TEXT("set-up: the base table"), Bases))
 	{
@@ -310,7 +323,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesSpecificTest,
 bool FCataclysmForgeDamageTypesSpecificTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeDamageTypesTest;
-	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Skills = EverySkillWritten();
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	if (!TestNotNull(TEXT("set-up: the weapon skill table"), Skills) || !TestNotNull(TEXT("set-up: the base table"), Bases))
 	{
@@ -386,7 +399,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesChangeTest,
 bool FCataclysmForgeDamageTypesChangeTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeDamageTypesTest;
-	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Skills = EverySkillWritten();
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	if (!TestNotNull(TEXT("set-up: the weapon skill table"), Skills) || !TestNotNull(TEXT("set-up: the base table"), Bases))
 	{
@@ -411,7 +424,7 @@ bool FCataclysmForgeDamageTypesChangeTest::RunTest(const FString&)
 											   Bases, 1, 1, 1000000).bPossible);
 	TestEqual(TEXT("a shield holding every type designed for it"),
 			  UCataclysmForge::DamageTypeWorkOf(FullShield(), Change, War, 1, Skills, Bases, 1, 1, 1000000).Refusal,
-			  FString(TEXT("That weapon carries every damage type designed for it.")));
+			  FString(TEXT("No other damage type has skills for that weapon.")));
 	TestEqual(TEXT("a type it does not carry"),
 			  UCataclysmForge::DamageTypeWorkOf(Item, Change, Void, 1, Skills, Bases, 1, 1, 1000000).Refusal,
 			  FString(TEXT("That weapon does not carry Void.")));
@@ -470,7 +483,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesScreenTest,
 bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeDamageTypesTest;
-	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Skills = EverySkillWritten();
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	if (!TestNotNull(TEXT("set-up: the weapon skill table"), Skills) || !TestNotNull(TEXT("set-up: the base table"), Bases))
 	{
@@ -556,17 +569,17 @@ bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
 	TestEqual(TEXT("the chosen sword shows four damage-type buttons"), Screen->DamageTypeActionsShown().Num(), 4);
 	TestTrue(TEXT("and its types in the detail"), Screen->DetailText().Contains(TEXT("Damage types: War, Death; 2 of at most 4.")));
-	// THE CHOOSER'S PRESS OPENS THE LIST ON THE ENCHANTER TAB; CELESTIAL CHOSEN THERE IS THE FIRST PRESS.
+	// THE CHOOSER'S PRESS OPENS THE LIST ON THE ENCHANTER TAB; DEMONIC CHOSEN THERE IS THE FIRST PRESS.
 	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
 	Screen->ClickDamageTypeActionForTests(UCataclysmForgeLayout::InfuseChosenTypeButtonName());
 	TestTrue(TEXT("the chooser opens the list"), Screen->IsDamageTypeListOpen());
-	Screen->ClickActionForTests(UCataclysmForgeLayout::DamageTypeChoiceButtonNameFor(FName(TEXT("Celestial"))));
-	TestTrue(TEXT("the first press asks"), Screen->MessageText().StartsWith(TEXT("Press again to infuse Celestial")));
+	Screen->ClickActionForTests(UCataclysmForgeLayout::DamageTypeChoiceButtonNameFor(Demonic));
+	TestTrue(TEXT("the first press asks"), Screen->MessageText().StartsWith(TEXT("Press again to infuse Demonic")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->DamageTypes.Num(), 2);
 	Screen->ConfirmForTests();
 	AddInfo(FString::Printf(TEXT("SCREEN INFUSED: %s; %s"), *TypesOf(*Scene.Bag()->ItemAt(Cell)), *Screen->MessageText()));
-	TestEqual(TEXT("the second press does it"), TypesOf(*Scene.Bag()->ItemAt(Cell)), FString(TEXT("War, Death, Celestial")));
-	TestTrue(TEXT("and says so"), Screen->MessageText().StartsWith(TEXT("The weapon carries Celestial now.")));
+	TestEqual(TEXT("the second press does it"), TypesOf(*Scene.Bag()->ItemAt(Cell)), FString(TEXT("War, Death, Demonic")));
+	TestTrue(TEXT("and says so"), Screen->MessageText().StartsWith(TEXT("The weapon carries Demonic now.")));
 	return true;
 }
 
@@ -594,7 +607,7 @@ bool FCataclysmForgeDamageTypesThresholdTest::RunTest(const FString&)
 
 	const float Threshold =
 		UCataclysmEquipmentComponent::ConsumptionThresholdFor(ACataclysmGameMode::DifficultyTierIn(Scene.World));
-	// A SWORD WORN 60 BELOW THE THRESHOLD: infusing Celestial's 50 stays below it, then infusing Demonic's 50 takes it past.
+	// A SWORD WORN 60 BELOW THE THRESHOLD: infusing Famine's 50 stays below it, then infusing Demonic's 50 takes it past.
 	// Both chosen, so no draw can make the second ask for a type the first added.
 	const ECataclysmGearSlot Hand = Wear(Scene, Sword(Threshold - 60.0f - Scene.Worn()->WornResidue()));
 	if (!TestTrue(TEXT("set-up: the sword is worn"), Scene.Worn()->EquippedAt(Hand) != nullptr))
@@ -607,8 +620,8 @@ bool FCataclysmForgeDamageTypesThresholdTest::RunTest(const FString&)
 	FString Message;
 	const ECataclysmForgeResult Below = UCataclysmForgeCraft::CraftDamageType(
 		Scene.World, FCataclysmForgeTarget::Worn(Hand), ECataclysmForgeDamageTypeCraft::InfuseSpecific,
-		FName(TEXT("Celestial")), false, Done, Message);
-	TestEqual(TEXT("CONTROL: infusing Celestial, which stays below, is done at once"), static_cast<int32>(Below),
+		FName(TEXT("Famine")), false, Done, Message);
+	TestEqual(TEXT("CONTROL: infusing Famine, which stays below, is done at once"), static_cast<int32>(Below),
 			  static_cast<int32>(ECataclysmForgeResult::Done));
 	TestFalse(TEXT("CONTROL: and does not mark the character"), Scene.State->IsMarkedByConsumption());
 

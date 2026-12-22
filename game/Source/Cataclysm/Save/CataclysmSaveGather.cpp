@@ -594,6 +594,8 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	Record.LastRunLostTier = Run.LastRunLostTier;
 	Record.LastRunLostArena = Run.LastRunLostArena;
 	Record.LastRunLostArenas = Run.LastRunLostArenas;
+	Record.bLastRunLostToTheDouble = Run.bLastRunLostToTheDouble; // Issue #2693, with the dungeon's name.
+	Record.LastRunLostDungeon = Run.LastRunLostDungeon;
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), for the
 	// map a walk's end returns to.
 	Record.LastEmpirePointsAwarded = Run.LastEmpirePointsAwarded;

@@ -333,35 +333,53 @@ float UCataclysmDebuffs::BleedLeftLaidBy(const AActor* Carrier, const AActor* Ap
 AActor* UCataclysmDebuffs::StrongestEnemyNear(const AActor* Of, const AActor* Asker, float RadiusCm,
 											 const TArray<const AActor*>& Excluding)
 {
+	const TArray<AActor*> Ordered = EnemiesNearStrongestFirst(Of, Asker, RadiusCm, Excluding);
+	return Ordered.IsEmpty() ? nullptr : Ordered[0];
+}
+
+TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
+															 const TArray<const AActor*>& Excluding)
+{
+	struct FStrength
+	{
+		AActor* Enemy = nullptr;
+		int32 Rung = -1;
+		float Health = 0.0f;
+	};
+	TArray<FStrength> Found;
 	const UWorld* World = Of ? Of->GetWorld() : nullptr;
-	if (!World || !Asker)
+	if (World && Asker)
 	{
-		return nullptr;
-	}
-	AActor* Strongest = nullptr;
-	int32 BestRung = -2;
-	float BestHealth = -1.0f;
-	// NEAREST FIRST, so a tie on rung and health keeps the nearer.
-	for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
-	{
-		// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the Death
-		// trees' slice C6e).
-		if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+		for (AActor* Candidate :
+			 UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
 		{
-			continue;
-		}
-		const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Candidate);
-		const int32 Rung = Enemy ? Enemy->RarityStep : -1;
-		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Candidate);
-		const float Health = Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
-		if (Rung > BestRung || (Rung == BestRung && Health > BestHealth))
-		{
-			Strongest = Candidate;
-			BestRung = Rung;
-			BestHealth = Health;
+			// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the
+			// Death trees' slice C6e).
+			if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+			{
+				continue;
+			}
+			const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Candidate);
+			const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Candidate);
+			FStrength& Each = Found.AddDefaulted_GetRef();
+			Each.Enemy = Candidate;
+			Each.Rung = Enemy ? Enemy->RarityStep : -1;
+			Each.Health =
+				Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
 		}
 	}
-	return Strongest;
+	// THE SEARCH ANSWERS NEAREST FIRST AND A STABLE SORT KEEPS THAT ORDER, so a tie on rung and health keeps the nearer.
+	Found.StableSort([](const FStrength& A, const FStrength& B)
+	{
+		return A.Rung != B.Rung ? A.Rung > B.Rung : A.Health > B.Health;
+	});
+	TArray<AActor*> Ordered;
+	Ordered.Reserve(Found.Num());
+	for (const FStrength& Each : Found)
+	{
+		Ordered.Add(Each.Enemy);
+	}
+	return Ordered;
 }
 
 bool UCataclysmDebuffs::PassBleedLeftToStrongest(AActor* Applier, AActor* Dead, float Seconds)

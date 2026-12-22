@@ -95,8 +95,10 @@ EXPRESSED_ANOTHER_WAY = {
         "condition (the final bundle's Bulwark kill Fervour, 2026-11-26)",
     ("Berserker_capstone_25", "2", "dual_wielding"):
         "entering Frenzy is the event; Frenzy begins only for a dual-wielding character (frenzy_on_full_fervour)",
-    ("Berserker_capstone_50", "2", "dual_wielding"):
-        "in_frenzy, which only a dual-wielding character enters",
+    # CUT AND RUN, the owner's Berserker tree edit of 2026-12-21. Its row carries `dual_wielding` itself.
+    ("Berserker_capstone_50", "2", "target_rarity_is"):
+        "Cut and Run's 'each enemy you kill' names every kill, not a rarity: its move acts on the kill event under "
+        "in_frenzy and dual_wielding",
     ("Berserker_capstone_100", "2", "dual_wielding"):
         "in_frenzy, which only a dual-wielding character enters",
     ("Berserker_dw_014", "0", "dual_wielding"):

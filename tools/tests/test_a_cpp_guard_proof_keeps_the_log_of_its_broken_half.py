@@ -94,6 +94,21 @@ def test_the_broken_halfs_log_is_kept_after_the_restored_run_overwrites_it(proof
     assert result.break_log.name.endswith("-Cataclysm.BossFloor-break.log"), result.break_log.name
 
 
+def test_the_log_of_many_joined_groups_is_kept_under_a_name_a_file_can_have(proof_files) -> None:
+    """The copy was named after the whole filter. Ten groups joined with "+" made a name of 282 characters where a file may
+    have 255, so on 2026-12-21 a proof of several branches at once would have lost the log of its broken half."""
+    tester = WritesTheLog(proof_files["log"], (BROKEN_LOG, TestOutcome(2, ("a",), ("ConeIsGone",))),
+                          (RESTORED_LOG, TestOutcome(2, ("a", "ConeIsGone"), ())))
+    builds = iter([compiled(), compiled()])
+    result = prove_cpp_guard({"Thing.cpp": lambda text: text.replace("250.0f", "0.0f")},
+                             test_prefix="+".join(f"Cataclysm.TheGroupOfBranch{number:02d}." for number in range(12)),
+                             builder=lambda target: next(builds), tester=tester)
+
+    assert result.break_log is not None, "the broken half's log was not kept"
+    assert result.break_log.read_text(encoding="utf-8") == BROKEN_LOG
+    assert "-Cataclysm.TheGroupOfBranch00." in result.break_log.name, "the name begins with the filter still"
+
+
 def test_the_summary_names_the_kept_log(proof_files) -> None:
     result = prove(proof_files, WritesTheLog(
         proof_files["log"],

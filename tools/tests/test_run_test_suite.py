@@ -155,8 +155,7 @@ def last_job_problems(text: str) -> list[str]:
     The workflow is read as text, because nothing that reads YAML is installed for the tests."""
     jobs = {job.split(":")[0]: job for job in re.split(r"^  (?=[\w-]+:$)", text.split("\njobs:\n")[1], flags=re.M) if job}
     last = next(job for job in jobs.values() if "\n    name: Simulation checks\n" in job)
-    others = [name for name, job in jobs.items()
-              if job is not last and "\n    if: github.event_name == 'workflow_dispatch'\n" not in job]
+    others = [name for name, job in jobs.items() if job is not last and "\n    if: inputs.balance_sweep\n" not in job]
     results = " ".join(f"${{{{ needs.{name}.result }}}}" for name in others)
     wanted = {
         "waits for every other job": f"\n    needs: [{', '.join(others)}]\n",
@@ -188,6 +187,16 @@ def test_a_last_job_that_could_pass_beside_a_failure_is_noticed(old, new, said) 
     text = WORKFLOW.read_text(encoding="utf-8")
     assert text.count(old) == 1
     assert last_job_problems(text.replace(old, new)) == said
+
+
+def test_a_run_started_by_hand_makes_the_balance_sweep_only_when_told_to() -> None:
+    """A run that made it every time ended as cancelled, because whoever wanted only the tests cancelled the sweep."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    asked = text.split("\n  workflow_dispatch:\n")[1].split("\nconcurrency:\n")[0]
+    assert re.findall(r"^      (\w+):$", asked, re.M) == ["balance_sweep"]
+    assert re.findall(r"^        (type|default): (.+)$", asked, re.M) == [("type", "boolean"), ("default", "false")]
+    sweep = text.split("\n  balance-sweep:\n")[1]
+    assert re.findall(r"^    if: (.+)$", sweep, re.M) == ["inputs.balance_sweep"] and "experiments.py" in sweep
 
 
 def test_a_test_file_nobody_listed_is_given_to_one_process() -> None:

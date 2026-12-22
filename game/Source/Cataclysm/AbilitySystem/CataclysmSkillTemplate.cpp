@@ -1156,7 +1156,7 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 			return true;
 		}
 		// AND A LEAP THAT LEAPS ON FROM ENEMY TO ENEMY, as that chain does (Savage Leap's skill enchantment, WAR-GAX-M-1,
-		// 2026-12-19).
+		// 2026-12-19), and a charge that carries on so (Flashpoint's, DEM-SW-M-1, 2026-12-21).
 		if (Move && Move->LeapsOnFromEnemyToEnemy())
 		{
 			return true;
@@ -2133,7 +2133,7 @@ int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer, const AActor* Victim)
 		else if (UCataclysmMovementSkill* Move =
 					 Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
 		{
-			Told += Move->NoteADeathWhileItRuns() ? 1 : 0;
+			Told += Move->NoteADeathWhileItRuns(Victim) ? 1 : 0;
 		}
 	}
 
@@ -3091,6 +3091,7 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 	const TArray<AActor*>& Targets)
 {
 	TArray<AActor*> Consumed;
+	FiresTakenForTheBlow.Reset();
 	if (!Params.bConsumeBurn || Targets.IsEmpty())
 	{
 		return Consumed;
@@ -3117,6 +3118,7 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 		if (UCataclysmSkillEffects::RemoveEffectsGranting(Target, Burn) > 0)
 		{
 			Consumed.Add(Target);
+			FiresTakenForTheBlow.Add(Target);
 		}
 	}
 
@@ -3128,6 +3130,11 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 	}
 
 	return Consumed;
+}
+
+bool UCataclysmSkillTemplate::SpendAFireTakenFrom(const AActor* Target) const
+{
+	return Target && FiresTakenForTheBlow.RemoveSingle(Target) > 0;
 }
 
 bool UCataclysmSkillTemplate::BurstsAreItsHits() const
@@ -3825,13 +3832,24 @@ bool UCataclysmSkillTemplate::BeginAttackOn(const TArray<AActor*>& Targets)
 	if (UCataclysmAbilitySystemComponent* Attacking =
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
-		const bool bFull = Attacking->IsClassResourceFull();
+		const bool bPoolFull = Attacking->IsClassResourceFull();
+		// OR IT IS ONE OF THE ATTACKS UNSTOPPABLE COUNTS AS SUCH, the owner's Berserker tree edit of 2026-12-21: "your
+		// next attacks also count as attacks at maximum Fervour". Taken only by an attack that struck somebody and only
+		// when the pool is not full by itself, so an attack at a full pool never uses one up.
+		const bool bStruckSomebody = Targets.Num() > 0;
+		const bool bFull = bPoolFull || (bStruckSomebody && Attacking->TakeAttackCountedAtFullFervour(SkillTags));
 		Attacking->SetAttackBeganAtFullFervour(bFull);
 		// AND THE ATTACK'S FIRST LANDED BLOW IS STILL TO COME, for `first_hit_of_an_attack` (Seismic Slam, 2026-12-18).
 		Attacking->SetAttacksFirstHitPending(true);
 		if (bFull)
 		{
 			Attacking->ActOnEvent(FName(TEXT("attack_at_full_fervour")), &SkillTags);
+		}
+		// AND ONLY A POOL THAT WAS REALLY FULL GRANTS MORE OF THEM: "Attacks counted this way do not add more", or the
+		// first would keep every attack after it at maximum Fervour for ever.
+		if (bPoolFull && bStruckSomebody)
+		{
+			Attacking->GrantAttacksCountedAtFullFervour(SkillTags);
 		}
 	}
 
@@ -3889,7 +3907,7 @@ FVector UCataclysmSkillTemplate::CastOrigin() const
 	{
 		return FreeRepeatOrigin;
 	}
-	// AND THE CREATURE A ROW CASTS THIS USE THROUGH, while it stands (DEM-STF-H-6, 2026-12-18). See `CastThrough`.
+	// AND THE CREATURE OR GADGET A ROW CASTS THIS USE THROUGH, while it stands (DEM-STF-H-6, 2026-12-18). See `CastThrough`.
 	if (const AActor* Through = CastThrough.Get())
 	{
 		return Through->GetActorLocation();
@@ -4439,11 +4457,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// depending on which way each creature happened to turn.
 		//
 		// MEASURED FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy strikes from the gadget's place.
-		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE BUFF COUNTS ITS HITS AFTER A MOVE AS FROM BEHIND (DEM-DAG-P-2);
-		// a use cast from another place asks that beside the place.
+		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE OWN SKILL COUNTS ITS EVERY HIT AS FROM BEHIND (Slipstream's row
+		// after a move, Grave Shroud's first seconds); a use cast from another place asks that beside the place.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Target)
-										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
+										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Target));
 
 		// AND A ROW MAY ASK FOR MORE DAMAGE WHEN IT IS. The Dagger's Emberpierce:
@@ -4780,7 +4798,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 		// what the blow is worth where the ally stands, and not a rider.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Ally)
-										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
+										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Ally));
 		const float PercentThisBlow =
 			bFromBehind && Params.MoreDamageFromBehind > 0.0f
@@ -5258,6 +5276,7 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 {
 	AilmentsCashedIn = 0;
+	DamageCashedIn = 0.0f;
 	AActor* Self = Avatar();
 	if (!Self || Params.CashInRadiusCm <= 0.0f)
 	{
@@ -5284,13 +5303,26 @@ int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 	// THE ROW'S OWN RADIUS, NOT WIDENED BY AREA OF EFFECT, a judgement of slice DS4: the sentence's "within 10 meters"
 	// is a reach that decides whose ailments are cashed, as a taunt's radius is the row's own (C3), not an area the blow
 	// strikes. Every enemy in it, with no limit on how many, as the precedent's "on nearby enemies" has none.
+	// WHAT IT ALL TOOK IS KEPT, for a row that deals a share of it to the enemy struck (Quietus's skill enchantment,
+	// DTH-FST-U-1, 2026-12-21): each enemy's health and energy shield before its ailments are cashed in, less what it has
+	// after. So no damage past an enemy's last point is counted, and an enemy the cash-in killed and removed counts for all it
+	// had.
+	const auto HealthAndShieldOf = [](const AActor* Who) -> float
+	{
+		const UAbilitySystemComponent* Its = IsValid(Who) ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr;
+		return Its ? FMath::Max(0.0f, Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()))
+				+ FMath::Max(0.0f, Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute()))
+				   : 0.0f;
+	};
 	for (AActor* Ailing : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Centre, Params.CashInRadiusCm))
 	{
+		const float Had = HealthAndShieldOf(Ailing);
 		for (const FGameplayTag& Granting : CashedInTags)
 		{
 			AilmentsCashedIn += UCataclysmSkillEffects::DealRemainingDamageOverTime(
 				Self, Ailing, /*Percent=*/100.0f, Granting, /*bEndEach=*/true);
 		}
+		DamageCashedIn += FMath::Max(0.0f, Had - HealthAndShieldOf(Ailing));
 	}
 
 	if (AilmentsCashedIn > 0)
@@ -5728,7 +5760,9 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 			/*bKnockdownIsDesigned=*/true);
 	}
 
-	if (!Names(TEXT("Pin")))
+	// AND NO PIN ON AN ENEMY A ROW TEARS THE WEAPON OUT OF INSTEAD (Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21): see
+	// `LeavesThePinOff`.
+	if (!Names(TEXT("Pin")) || LeavesThePinOff(Target))
 	{
 		return false;
 	}

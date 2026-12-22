@@ -103,8 +103,8 @@ struct CATACLYSM_API FCataclysmStatLine
  * automation test `Cataclysm.Attributes.CharacterSheetIsComplete` counts the
  * attribute sets against that number and names every attribute deliberately
  * left off. Sixteen attributes carry a comment saying in as many words that
- * they are NOT on the character sheet. This class reads the same 46 and adds
- * nothing, so a stat cannot appear on the screen that the model does not model.
+ * they are NOT on the character sheet. This class reads the same 46, and one row
+ * more stands beside them since 2026-12-21: attack damage (`RowsIn`).
  * `tools/tests/test_the_character_sheet_shows_the_model_stats.py` fails if the
  * two lists ever disagree.
  *
@@ -180,6 +180,15 @@ public:
 	/** All 46, in group order. */
 	static const TArray<FString>& SheetStats();
 
+	/**
+	 * The stats one group's rows show, in order: `StatsIn`'s, and attack damage after the last of the Offence group's.
+	 *
+	 * ATTACK DAMAGE IS NOT ONE OF THE 46, because it is the weapon's and not the character's. It has a row since
+	 * 2026-12-21, the coordinating session's ruling, because a weapon's upgrades raise it and nothing else on the screen
+	 * showed that they did. `SheetStats` leaves it out, so the item comparison says what it said, the hit included.
+	 */
+	static TArray<FString> RowsIn(ECataclysmSheetGroup Group);
+
 	/** What a player calls one stat. "armor" becomes "Armour". */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Character")
 	static FString NameFor(const FString& Stat);
@@ -217,7 +226,25 @@ public:
 	/** A figure as the sheet writes it: with a percent sign for a percentage stat, plain otherwise, and no unit. */
 	static FString FigureText(const FString& Stat, float Figure);
 
-	/** Every row in one group. */
+	/**
+	 * What hovering a row of the sheet says: the figure, its base, every modifier counted in it with what gives it, and the
+	 * sum. 2026-12-21, for the owner's two questions: whether the empire upgrade tree is applied (2026-12-03), and whether
+	 * an item's upgrades raised the stats (2026-11-19).
+	 *
+	 * WORKED OUT FROM WHAT THE LAST REFRESH RECORDED (`UCataclysmAbilitySystemComponent::GetStatInputs`), through the
+	 * same pipeline and for the same moment as the row's own figure, so the sum is the figure. Where it is not -- a limit,
+	 * a debuff written onto the attribute -- the text says that something acts after the sum.
+	 *
+	 * AN ITEM'S LINE NAMES ITS UPGRADE LEVEL AND WHAT IT WOULD GIVE AT +0. A MODIFIER THE FIGURE LEAVES OUT, because it is
+	 * for certain skills or a certain moment, is listed apart. A STAT THE EMPIRE UPGRADE TREE CAN RAISE says that the tree
+	 * counts only inside a dungeon, unless a line of the tree's is already there.
+	 */
+	static FString SourcesTooltipFor(const FString& Stat, const UAbilitySystemComponent* ASC);
+
+	/** What gave one modifier on `Stat`, in a player's words: "your Helm +5", "the passive Thick Hide". */
+	static FString SourceWords(const FString& Stat, const FCataclysmStatModifier& Modifier);
+
+	/** Every row in one group: one line for each stat of `RowsIn`. */
 	static TArray<FCataclysmStatLine> LinesIn(ECataclysmSheetGroup Group,
 											  const UAbilitySystemComponent* ASC,
 											  int32 DifficultyTier);

@@ -300,10 +300,11 @@ public:
 	 * `ForcedMovementDuration`, because the duration it does state belongs to the
 	 * self buff. Thicket, Break the World and Crater all state one.
 	 *
-	 * TWO SECONDS IS THE SHORTER OF THE TWO KNOCKDOWNS THE DESIGN NAMES.
-	 * Section VI of `docs/Cataclysm_GDD_v2.md`: "Two Ultimates knock down --
-	 * Warlord's Decree for 2 seconds and Cataclysm for 3." A fissure is a
-	 * Support skill's leftover rather than an Ultimate, so it takes the shorter.
+	 * TWO SECONDS IS THE SHORTER OF THE TWO LENGTHS THE DESIGN NAMES for an
+	 * Ultimate that knocks down for longer than every stun: 2 seconds, and
+	 * Worldbreaker's 3 (section VI of `docs/Cataclysm_GDD_v2.md`). A fissure is
+	 * a Support skill's leftover rather than an Ultimate, so it takes the
+	 * shorter.
 	 */
 	static constexpr float DefaultHoldSeconds = 2.0f;
 

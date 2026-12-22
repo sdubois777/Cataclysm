@@ -17,6 +17,7 @@
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -176,14 +177,14 @@ namespace CataclysmCreationTest
 	 *  THE SAME HELPER `CataclysmLootStatsTest` USES, and for the same reason:
 	 *  `AController::Possess` rather than `APawn::PossessedBy`, because only the
 	 *  first tells the controller which pawn it has. */
-	ACataclysmPlayerCharacter* SpawnPossessedPlayer(UWorld* World)
+	ACataclysmPlayerCharacter* SpawnPossessedPlayer(UWorld* World,
+												   const FVector& At = FVector::ZeroVector)
 	{
 		ACataclysmPlayerState* PlayerState =
 			World->SpawnActor<ACataclysmPlayerState>();
 		APlayerController* Controller = World->SpawnActor<APlayerController>();
 		ACataclysmPlayerCharacter* Character =
-			World->SpawnActor<ACataclysmPlayerCharacter>(
-				FVector::ZeroVector, FRotator::ZeroRotator);
+			World->SpawnActor<ACataclysmPlayerCharacter>(At, FRotator::ZeroRotator);
 
 		if (!PlayerState || !Controller || !Character)
 		{
@@ -335,9 +336,8 @@ bool FCataclysmCreationCountsDesignedSkillsTest::RunTest(const FString&)
 	}
 
 	// A ROW WITH NO SKILL NAME IS A PAIRING THE DESIGN ALLOWS AND NOBODY HAS
-	// WRITTEN. Most legal pairings in the real matrix are like that, so a player
-	// picking one gets a character that cannot do anything, and the screen says
-	// so before they choose. Issues #62 and #836.
+	// WRITTEN. A pairing that counts 0 is not offered by the creator:
+	// `ADamageTypeWithNoSkillWrittenForTheWeaponIsNotOffered`.
 	//
 	// FOUR, AND THE FOURTH IS WAR'S AURA ON THE `All` ROW. Three of the Sword's
 	// five War rows are written; counting only rows that name the Sword gave 3,
@@ -569,9 +569,9 @@ bool FCataclysmCreationClassesPerDamageTypeTest::RunTest(const FString&)
 	// a repeat here is a copying mistake rather than a design.
 	TestEqual(TEXT("twenty-four distinct classes"), EveryClass.Num(), 24);
 
-	// THE VERTICAL SLICE'S OWN THREE, BY NAME, because they are the three that
-	// have stat lines in `game/Data/ClassStats.csv` and the ones a change to
-	// this list is most likely to be about.
+	// THE VERTICAL SLICE'S OWN THREE, BY NAME, and in their order: the first is
+	// the class a new Demonic character stands on before it spends a point
+	// (`UCataclysmPlayerClassStats::ClassFor`).
 	const TArray<FName>& Demonic =
 		UCataclysmCharacterCreation::ClassesFor(FName(TEXT("Demonic")));
 	TestEqual(TEXT("Demonic unlocks the Ravager first"), Demonic[0],
@@ -635,22 +635,164 @@ bool FCataclysmCreationScreenDropsAnImpossibleDamageTypeTest::RunTest(const FStr
 	TestTrue(TEXT("and the refusal asks for a damage type"),
 			 Screen->RefusalText().ToString().Contains(TEXT("damage type")));
 
-	// A DAMAGE TYPE THE NEW WEAPON DOES CARRY IS KEPT. The rule is "drop what
-	// cannot be carried", not "drop it every time".
-	TestTrue(TEXT("Death is available on a Staff"),
-			 Screen->ChooseDamageType(FName(TEXT("Death"))));
-	TestTrue(TEXT("and a Sword carries Death too"),
-			 Screen->ChooseWeaponType(FName(TEXT("Sword"))));
-	TestEqual(TEXT("so Death was kept across the change"),
-			  Screen->GetChoice().DamageType, FName(TEXT("Death")));
+	// A DAMAGE TYPE THE NEW WEAPON CAN START WITH IS KEPT. The rule is "drop
+	// what cannot be chosen", not "drop it every time".
+	TestTrue(TEXT("Demonic is available on a Staff"),
+			 Screen->ChooseDamageType(FName(TEXT("Demonic"))));
+	TestTrue(TEXT("and a Greataxe has Demonic skills too"),
+			 Screen->ChooseWeaponType(FName(TEXT("Greataxe"))));
+	TestEqual(TEXT("so Demonic was kept across the change"),
+			  Screen->GetChoice().DamageType, FName(TEXT("Demonic")));
 
 	// THE SHIELD IS NOT OFFERED, so the screen refuses it before any table is
 	// consulted about damage types.
 	TestFalse(TEXT("the screen will not take a Shield"),
 			  Screen->ChooseWeaponType(FName(TEXT("Shield"))));
-	TestEqual(TEXT("and the Sword is still chosen"),
-			  Screen->GetChoice().WeaponType, FName(TEXT("Sword")));
+	TestEqual(TEXT("and the Greataxe is still chosen"),
+			  Screen->GetChoice().WeaponType, FName(TEXT("Greataxe")));
 
+	return true;
+}
+
+/**
+ * A damage type the chosen weapon carries and no skill is written for is left off the list, cannot be chosen, and is
+ * refused with its own sentence. Ruled by the coordinating session on 2026-12-21: "hide the choice, do not show it
+ * disabled". Until then the button was there and could be pressed, and the character made from it had only its basic
+ * attack: 40 of the 77 pairs the creator offered.
+ *
+ * IN THE TABLE ABOVE a Sword carries War, with three skills written, and Death, with none; a Staff carries Death with one.
+ * So the same damage type is hidden on one weapon and offered on the other. Prints "CREATION HIDES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreationHidesATypeWithNoSkillTest,
+	"Cataclysm.Creation.ADamageTypeWithNoSkillWrittenForTheWeaponIsNotOffered",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreationHidesATypeWithNoSkillTest::RunTest(const FString&)
+{
+	using namespace CataclysmCreationTest;
+
+	UDataTable* Skills = MakeWeaponSkillTable(*this);
+	UDataTable* Bases = MakeItemBaseTable(*this);
+	if (!Skills || !Bases)
+	{
+		return false;
+	}
+
+	const FName Sword(TEXT("Sword"));
+	const FName Staff(TEXT("Staff"));
+	const FName War(TEXT("War"));
+	const FName Death(TEXT("Death"));
+	const FName Void(TEXT("Void"));
+
+	UCataclysmCharacterCreationWidget* Screen = NewObject<UCataclysmCharacterCreationWidget>();
+	Screen->SetTables(Skills, Bases);
+	const TArray<FName> BeforeAWeapon = Screen->OfferedDamageTypes();
+
+	TestTrue(TEXT("set-up: a Staff can be chosen"), Screen->ChooseWeaponType(Staff));
+	const TArray<FName> OnAStaff = Screen->OfferedDamageTypes();
+	TestTrue(TEXT("CONTROL: a Staff has a Death skill, so Death can be chosen on it"), Screen->ChooseDamageType(Death));
+
+	TestTrue(TEXT("set-up: then a Sword"), Screen->ChooseWeaponType(Sword));
+	const TArray<FName> OnASword = Screen->OfferedDamageTypes();
+	const FName KeptOnTheSword = Screen->GetChoice().DamageType;
+	const bool bDeathTaken = Screen->ChooseDamageType(Death);
+	const bool bWarTaken = Screen->ChooseDamageType(War);
+	const TArray<FName> AfterWar = Screen->OfferedDamageTypes();
+
+	const FString DeathRefusal =
+		UCataclysmCharacterCreation::RefusalFor(Skills, Bases, Choose(TEXT("Sword"), TEXT("Death")));
+	const FString VoidRefusal =
+		UCataclysmCharacterCreation::RefusalFor(Skills, Bases, Choose(TEXT("Sword"), TEXT("Void")));
+
+	const auto Joined = [](const TArray<FName>& Names)
+	{
+		return FString::JoinBy(Names, TEXT(" "), [](const FName& Name) { return Name.ToString(); });
+	};
+	AddInfo(FString::Printf(TEXT("CREATION HIDES: no weapon [%s]; Staff [%s]; Sword [%s]; Death on a Sword %s, '%s'; Void on a "
+								 "Sword '%s'"),
+							*Joined(BeforeAWeapon), *Joined(OnAStaff), *Joined(OnASword),
+							bDeathTaken ? TEXT("TAKEN") : TEXT("not taken"), *DeathRefusal, *VoidRefusal));
+
+	TestEqual(TEXT("with no weapon chosen all eight are listed"), BeforeAWeapon.Num(), 8);
+	TestTrue(TEXT("CONTROL: a Staff has a Death skill, so Death is listed for it"), OnAStaff.Contains(Death));
+	TestFalse(TEXT("**A SWORD CARRIES DEATH AND HAS NO DEATH SKILL, SO DEATH IS NOT LISTED**"), OnASword.Contains(Death));
+	TestTrue(TEXT("CONTROL: War, with skills, is listed"), OnASword.Contains(War));
+
+	// A TYPE THE WEAPON CAN NEVER CARRY IS STILL LISTED AND CANNOT BE PRESSED, as it was: it says something about the
+	// weapon, where a type nobody has written skills for says something about how much of the game is made.
+	TestTrue(TEXT("a type a Sword can never carry is still listed"), OnASword.Contains(Void));
+	TestFalse(TEXT("and cannot be chosen"), Screen->DamageTypeIsAvailable(Void));
+
+	TestEqual(TEXT("the Death chosen on the Staff was let go when the Sword was chosen"), KeptOnTheSword, FName(NAME_None));
+	TestFalse(TEXT("**AND DEATH CANNOT BE CHOSEN ON THE SWORD BY ANY OTHER ROUTE**"), bDeathTaken);
+	TestTrue(TEXT("CONTROL: War can"), bWarTaken);
+
+	// THE SCREEN REBUILDS A LIST THAT CHANGED, and a list may not be rebuilt from inside a press on one of its own
+	// buttons (`FillChoicePanel`). So choosing a damage type may never change which damage types are listed.
+	TestTrue(TEXT("choosing a damage type leaves the list as it was"), AfterWar == OnASword);
+
+	TestTrue(TEXT("the refusal says no skill is written"), DeathRefusal.Contains(TEXT("no skills are written")));
+	TestTrue(TEXT("CONTROL: a type it can never carry keeps its own sentence"), VoidRefusal.Contains(TEXT("cannot carry")));
+	return true;
+}
+
+/**
+ * On the tables the game ships, every pair the creator lets a player choose has a skill written, every weapon type has a
+ * damage type to choose, and every damage type has a weapon. So no button leads to a character with only its basic
+ * attack, and no weapon leads to an empty list. Prints "CREATION OFFERS", one line a weapon.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreationEveryOfferHasASkillTest,
+	"Cataclysm.Creation.EveryPairAPlayerCanChooseHasASkillAndEveryWeaponHasAPair",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreationEveryOfferHasASkillTest::RunTest(const FString&)
+{
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("set-up: the item base table loads"), Bases))
+	{
+		return false;
+	}
+
+	UCataclysmCharacterCreationWidget* Screen = NewObject<UCataclysmCharacterCreationWidget>();
+	Screen->SetTables(Skills, Bases);
+	const TArray<FName> Weapons = Screen->OfferedWeaponTypes();
+	TestTrue(TEXT("set-up: some weapon types are offered"), Weapons.Num() > 0);
+
+	TSet<FName> TypesWithAWeapon;
+	int32 Pairs = 0;
+	int32 WithNoSkill = 0;
+	for (const FName& Weapon : Weapons)
+	{
+		Screen->ChooseWeaponType(Weapon);
+		const TArray<FName> Listed = Screen->OfferedDamageTypes();
+		TArray<FString> Choosable;
+		TArray<FString> Greyed;
+		for (const FName& Type : Listed)
+		{
+			if (!Screen->DamageTypeIsAvailable(Type))
+			{
+				Greyed.Add(Type.ToString());
+				continue;
+			}
+			const int32 Written = UCataclysmCharacterCreation::DesignedSkillCount(Skills, Weapon, Type);
+			Choosable.Add(FString::Printf(TEXT("%s %d"), *Type.ToString(), Written));
+			TypesWithAWeapon.Add(Type);
+			++Pairs;
+			WithNoSkill += Written == 0 ? 1 : 0;
+		}
+
+		AddInfo(FString::Printf(TEXT("CREATION OFFERS: %s: %s; greyed: %s; not listed: %d"), *Weapon.ToString(),
+								*FString::Join(Choosable, TEXT(", ")), *FString::Join(Greyed, TEXT(", ")),
+								UCataclysmItemModifiers::DamageTypeNames().Num() - Listed.Num()));
+		TestTrue(*FString::Printf(TEXT("%s has a damage type to choose"), *Weapon.ToString()), Choosable.Num() > 0);
+	}
+
+	TestTrue(TEXT("some pair can be chosen"), Pairs > 0);
+	TestEqual(TEXT("**NO PAIR THAT CAN BE CHOSEN HAS NO SKILL WRITTEN**"), WithNoSkill, 0);
+	TestEqual(TEXT("and every damage type can be chosen on some weapon"), TypesWithAWeapon.Num(),
+			  UCataclysmItemModifiers::DamageTypeNames().Num());
 	return true;
 }
 
@@ -684,10 +826,12 @@ bool FCataclysmCreationScreenSaysWhatIsUnlockedTest::RunTest(const FString&)
 	TestTrue(TEXT("the Ritualist is named"), Unlocked.Contains(TEXT("Ritualist")));
 	TestTrue(TEXT("the Masochist is named"), Unlocked.Contains(TEXT("Masochist")));
 
-	// ALL EIGHT DAMAGE TYPES ARE ALWAYS SHOWN, whatever is chosen. Only which
-	// of them can be TAKEN moves, which is what teaches a player the
-	// relationship between a weapon and a damage type.
-	TestEqual(TEXT("all eight are offered"), Screen->OfferedDamageTypes().Num(), 8);
+	// THE TYPES A STAFF CAN NEVER CARRY ARE LISTED BESIDE THE TWO IT CAN START
+	// WITH, which is what teaches a player the relationship between a weapon and
+	// a damage type. The one kind left off the list is a type the weapon carries
+	// and no skill is written for, and a Staff has none of those here:
+	// `ADamageTypeWithNoSkillWrittenForTheWeaponIsNotOffered`.
+	TestEqual(TEXT("all eight are listed"), Screen->OfferedDamageTypes().Num(), 8);
 
 	return true;
 }
@@ -772,6 +916,15 @@ bool FCataclysmCreationPlayerStateRefusesAnIllegalPairTest::RunTest(const FStrin
 	TestEqual(TEXT("and War with it"), State->GetChosenDamageType(),
 			  FName(TEXT("War")));
 
+	// AND SO IS A PAIR NO SKILL IS WRITTEN FOR, which a Sword does carry.
+	TestFalse(TEXT("a Sword carrying Death, with no skill written, is refused"),
+			  State->ChooseAtCreation(Skills, Bases, FName(TEXT("Sword")),
+									  FName(TEXT("Death")), Reason));
+	TestTrue(TEXT("and the reason says no skills are written"),
+			 Reason.Contains(TEXT("no skills are written")));
+	TestEqual(TEXT("and War is still what was chosen"),
+			  State->GetChosenDamageType(), FName(TEXT("War")));
+
 	// A SAVED CHOICE IS PUT BACK WITHOUT BEING JUDGED, which is the difference
 	// between loading a record and making a choice. A record holds whatever was
 	// last written to it, and refusing it would load a different character.
@@ -838,6 +991,94 @@ bool FCataclysmCreationReachesTheSaveRecordTest::RunTest(const FString&)
 	TestEqual(TEXT("and the chosen damage type"), Record->StartingDamageType,
 			  FName(TEXT("Death")));
 
+	return true;
+}
+
+/**
+ * A character saved with a pair the creator no longer offers loads with that pair, its weapon still in hand and still
+ * carrying the damage type. The coordinating session's ruling of 2026-12-21: "a saved character must still load". Until
+ * that day the creator let a player choose such a pair, so characters hold one.
+ *
+ * ON THE REAL TABLES, with the first pair of theirs that has no skill written, because that is what such a save holds.
+ * When every pair has skills written there is nothing to check, and the test says so. Prints "CREATION OLD PAIR LOADED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreationOldPairStillLoadsTest,
+	"Cataclysm.Creation.ACharacterSavedWithAPairNoLongerOfferedStillLoadsWithIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreationOldPairStillLoadsTest::RunTest(const FString&)
+{
+	using namespace CataclysmCreationTest;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("set-up: the item base table loads"), Bases))
+	{
+		return false;
+	}
+
+	FCataclysmCreationChoice Old;
+	for (const FName& Weapon : UCataclysmCharacterCreation::StartingWeaponTypes(Bases))
+	{
+		for (const FName& Type : UCataclysmCharacterCreation::DamageTypesFor(Skills, Weapon))
+		{
+			if (!Old.IsComplete() && UCataclysmCharacterCreation::DesignedSkillCount(Skills, Weapon, Type) == 0)
+			{
+				Old.WeaponType = Weapon;
+				Old.DamageType = Type;
+			}
+		}
+	}
+	if (!Old.IsComplete())
+	{
+		AddInfo(TEXT("CREATION OLD PAIR LOADED: every pair has a skill written, so no save can hold a pair the creator "
+					 "does not offer. Nothing to check."));
+		return true;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Saved = SpawnPossessedPlayer(World);
+	ACataclysmPlayerCharacter* Loaded = SpawnPossessedPlayer(World, FVector(2000.0f, 0.0f, 0.0f));
+	ACataclysmPlayerState* SavedState = Saved ? Saved->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	ACataclysmPlayerState* LoadedState = Loaded ? Loaded->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	if (!TestNotNull(TEXT("set-up: the character to save has a player state"), SavedState)
+		|| !TestNotNull(TEXT("set-up: so does the character to load into"), LoadedState))
+	{
+		return false;
+	}
+
+	// AS THE NEW CHARACTER SCREEN'S CHARACTER IS MADE (`ACataclysmGameMode::MakeThePendingCharacter`): the pair put on the
+	// player state unjudged, then the weapon put in hand.
+	SavedState->SetCreationChoice(Old.WeaponType, Old.DamageType);
+	Saved->ApplyCreationChoice();
+	UCataclysmCharacterSave* Record = NewObject<UCataclysmCharacterSave>();
+	int32 SkillsRefused = 0;
+	FString Why;
+	if (!TestTrue(TEXT("set-up: the character is gathered"), FCataclysmSaveGather::CharacterFrom(*Saved, *Record))
+		|| !TestFalse(TEXT("CONTROL: the second character holds another pair before the load"),
+					  LoadedState->GetCreationChoice() == Old)
+		|| !TestTrue(TEXT("**THE RECORD LOADS**"),
+					 FCataclysmSaveApply::CharacterInto(*Record, *Loaded, SkillsRefused, Why)))
+	{
+		AddInfo(FString::Printf(TEXT("CREATION OLD PAIR LOADED: stopped before the end; the load said '%s'"), *Why));
+		return false;
+	}
+
+	const FCataclysmItem* Held = Loaded->GetEquipment()->EquippedAt(ECataclysmGearSlot::Weapon1);
+	AddInfo(FString::Printf(
+		TEXT("CREATION OLD PAIR LOADED: %s and %s, refused at creation with '%s'; loaded %s and %s, holding %s carrying %s"),
+		*Old.WeaponType.ToString(), *Old.DamageType.ToString(),
+		*UCataclysmCharacterCreation::RefusalFor(Skills, Bases, Old), *LoadedState->GetChosenWeaponType().ToString(),
+		*LoadedState->GetChosenDamageType().ToString(), *Loaded->GetEquipment()->EquippedWeaponType(),
+		Held ? *FString::JoinBy(Held->DamageTypes, TEXT(" "), [](const FName& Name) { return Name.ToString(); })
+			 : TEXT("nothing")));
+
+	TestFalse(TEXT("CONTROL: the creator refuses this pair"), UCataclysmCharacterCreation::IsLegalChoice(Skills, Bases, Old));
+	TestTrue(TEXT("**THE LOADED CHARACTER HOLDS THE PAIR IT WAS SAVED WITH**"), LoadedState->GetCreationChoice() == Old);
+	TestEqual(TEXT("its weapon is in hand"), Loaded->GetEquipment()->EquippedWeaponType(), Old.WeaponType.ToString());
+	TestTrue(TEXT("and carries the damage type"), Held && Held->DamageTypes.Contains(Old.DamageType));
 	return true;
 }
 

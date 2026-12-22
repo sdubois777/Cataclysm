@@ -1360,7 +1360,7 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 			// Berserker's Deathmark, 2026-11-25): from every attacker, minions and allies included (question 3), as the
 			// rider beside it is.
 			+ UCataclysmAbilitySystemComponent::DeathmarkPercentOn(Defender)
-			// AND ISSUE #964'S MARK, "the target takes +3% increased damage per point from all sources" (Open Wound,
+			// AND ISSUE #964'S MARK, "the target takes +3% increased damage per point from all sources" (Gash,
 			// Marked Territory), the stacks placed on it summed, the same way (the War trees' engine slice E2).
 			+ UCataclysmAbilitySystemComponent::PlacedDamageTakenPercentOn(Defender)) / 100.0f;
 		Damage *= DamageTakenFactor;

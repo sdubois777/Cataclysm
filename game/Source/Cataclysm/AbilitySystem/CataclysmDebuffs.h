@@ -310,6 +310,13 @@ public:
 	static AActor* StrongestEnemyNear(const AActor* Of, const AActor* Asker, float RadiusCm,
 									  const TArray<const AActor*>& Excluding = TArray<const AActor*>());
 
+	/**
+	 * Every enemy `StrongestEnemyNear` chooses among, in the order it chooses by, the strongest first. For a move that
+	 * passes over an enemy it may not go to (Thousand Cuts and the Lunge enchantment, 2026-12-21).
+	 */
+	static TArray<AActor*> EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
+													 const TArray<const AActor*>& Excluding = TArray<const AActor*>());
+
 	/** How far Blood Debt looks from the body: "the strongest enemy within 10 metres". */
 	static constexpr float BloodDebtReachCm = 1000.0f;
 

@@ -1132,12 +1132,13 @@ public:
 	/**
 	 * A press of the left button on the world, from the point where the interface has been ruled out, exactly as play
 	 * runs it, for automation tests: which enemy the press means, and what a press that means none does. Issue #2949. A
-	 * test world has no cursor, so give one first with `PointCursorForTest`. And the stand-still key held or let go; the
-	 * control scheme to use, which play takes from `DefaultMappingContext`; and whether that scheme walks on this button.
-	 * Nothing in the game calls these.
+	 * test world has no cursor, so give one first with `PointCursorForTest`. And the stand-still key held or let go; a
+	 * movement key down for one frame, to be called before that frame; the control scheme to use, which play takes from
+	 * `DefaultMappingContext`; and whether that scheme walks on this button. Nothing in the game calls these.
 	 */
 	void PressOnTheWorldForTest() { PressOnTheWorld(); }
 	void HoldStandStillForTest(bool bHeld) { bHeld ? Input_StandStillStarted() : Input_StandStillReleased(); }
+	void SteerByAKeyForTest();
 	void UseControlSchemeForTest(UInputMappingContext* Scheme);
 	bool LeftButtonAlsoMovesForTest() const { return LeftButtonAlsoMoves(); }
 
@@ -1290,8 +1291,20 @@ private:
 	 * can be clicked from anywhere on screen, the character has to be within the
 	 * basic attack's reach to hit it, and arriving is not an event anything here
 	 * is told about. Runs every frame from `PostProcessInput`.
+	 *
+	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, both ruled by the coordinating session on 2026-12-21 (issue
+	 * #2949): on an enemy out of reach, a player who steers with the keys or holds the stand-still key attacks toward the
+	 * cursor from where they are; and when the enemy dies, the attack goes on toward the cursor where a press on open
+	 * ground attacks (`APressOnOpenGroundAttacks`), and ends where it does not.
 	 */
 	void UpdatePendingAttack();
+
+	/**
+	 * Whether a press on open ground attacks toward the cursor now: under keyboard movement, or with the stand-still key
+	 * held, and only while the basic attack is not converted into a skill trap or gadget. Issue #2949. Asked at such a
+	 * press, and when the enemy an attack is held on dies.
+	 */
+	bool APressOnOpenGroundAttacks() const;
 
 	/**
 	 * End the attack the held left button is making, whether it began on an enemy or on open ground: nothing more is
@@ -1303,7 +1316,7 @@ private:
 	 * the attack starts again then, as a held skill key's does. THE WINDOW LOSING FOCUS NEEDS NO CALL: the engine lets go
 	 * of every key then (`UInputSettings::bShouldFlushPressedKeysOnViewportFocusLost`, on by default and not changed by
 	 * this project), which is a release. NOR DOES A NEW FLOOR OF THE SAME DUNGEON: the button is still down and its
-	 * release still arrives, and an enemy held on is gone with its floor.
+	 * release still arrives. An enemy held on is gone with its floor, which is as good as dead (`UpdatePendingAttack`).
 	 */
 	void EndTheHeldAttack();
 
@@ -1540,8 +1553,8 @@ private:
 	/**
 	 * Whether a released click on `PendingAttack` is still followed: the walk toward it is re-aimed every frame until a
 	 * swing starts. The owner, 2026-12-09: "one click on an enemy keeps following that enemy until it is in reach and
-	 * the swing happens". Set on the release of a press on an enemy; cleared by a swing, by any new press
-	 * (`PressOnAnEnemy`), and when the creature dies.
+	 * the swing happens". Set on the release of a press on an enemy, unless the stand-still key is held then; cleared by a
+	 * swing, by any new press (`PressOnAnEnemy`), and when the creature dies or is gone.
 	 */
 	bool bFollowTheClickedEnemy = false;
 
@@ -1567,11 +1580,15 @@ private:
 	 * drags the cursor off it has ordered an attack, not a walk, and asking
 	 * again each frame would turn the attack into a move the moment the creature
 	 * stepped aside.
+	 *
+	 * AND CLEARED WHEN THAT ENEMY DIES, where the attack goes on toward the cursor (`UpdatePendingAttack`): the press is
+	 * one on open ground from then on.
 	 */
 	bool bPressBeganOnAnEnemy = false;
 
 	/**
-	 * True while the left button is held after a press on open ground that attacks toward the cursor. Issue #2949.
+	 * True while the left button is held after a press on open ground that attacks toward the cursor, or after one on an
+	 * enemy that has died since. Issue #2949.
 	 * DECIDED AT THE PRESS AND REMEMBERED, for `bPressBeganOnAnEnemy`'s reason: letting go of the stand-still key while
 	 * the button is held must not turn the attack into a walk. `UpdatePendingAttack` swings again whenever the weapon is
 	 * ready, each time toward where the cursor then points; the button's release ends it, and so does `EndTheHeldAttack`.

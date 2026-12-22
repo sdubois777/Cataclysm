@@ -174,7 +174,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantCraftTest,
  *   - imprinting an enchantment costs 500 and adds 500: it breaks even;
  *   - adding an affix (Deterministic Affix) costs 250 and adds 100: it loses 150, like an affix tier. CRAFTING SLICE 3
  *     (issue #2919) made it so: the owner ruled on 2026-12-16 that the chosen-affix craft always adds at tier 1. Until
- *     then it could add at any tier for the same 250, and gained 50 to 450 gold at tiers 3 to 7.
+ *     then it could add at any tier for the same 250, and gained 50 to 450 gold at tiers 3 to 7. A hybrid, which starts at
+ *     tier 3, costs 750 and adds 300 (issue #2915; `CataclysmHybridTierTests.cpp`).
  * Residue raises every cost, the empire tree's forge nodes lower it (by up to 75%), and from tier 2 the forge's gold
  * scales with the tier while the price does not. docs/DECISIONS.md, 2026-12-17, records those cases.
  */

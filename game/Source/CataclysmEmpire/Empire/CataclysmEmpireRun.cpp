@@ -222,6 +222,8 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastRunLostTier = 0;
 	LastRunLostArena = 0;
 	LastRunLostArenas = 0;
+	bLastRunLostToTheDouble = false;
+	LastRunLostDungeon.Reset();
 
 	Stream.Initialize(InSeed);
 
@@ -627,6 +629,21 @@ void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 		Dungeons.Add(Dungeon);
 		NextDungeonId = FMath::Max(NextDungeonId, Dungeon.DungeonId + 1);
 	}
+}
+
+int32 UCataclysmEmpireRun::OpenTheBossForPractice(ECataclysmType Cataclysm)
+{
+	if (!LivingCataclysms().Contains(Cataclysm))
+	{
+		return INDEX_NONE;
+	}
+	QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) = QuestObjectivesToFinish(Cataclysm);
+	OpenCataclysmDungeonIfEarned();
+	const FCataclysmDungeon* Opened = Dungeons.FindByPredicate([Cataclysm](const FCataclysmDungeon& Standing)
+	{
+		return Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Contains(Cataclysm);
+	});
+	return Opened != nullptr ? Opened->DungeonId : INDEX_NONE;
 }
 
 void UCataclysmEmpireRun::DeepenCataclysmDungeon()
@@ -2337,8 +2354,11 @@ void UCataclysmEmpireRun::LoseTheRun()
 	OwedDays = 0; // A loss's: the walk's owed days are not run.
 }
 
-void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas)
+void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas, bool bToTheDouble,
+										  const FString& InDungeon)
 {
+	bLastRunLostToTheDouble = bToTheDouble;
+	LastRunLostDungeon = InDungeon;
 	LastRunLostDay = InDay;
 	LastRunLostTier = InTier;
 	LastRunLostArena = InArena;

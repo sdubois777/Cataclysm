@@ -2021,6 +2021,15 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bRearHits = false;
 
+	/**
+	 * `RearHitsSeconds=<seconds>` on an aura (issue #2885): for that long from its start, every hit its holder lands counts
+	 * as from behind, of any skill and wherever the holder stands. Grave Shroud's "For the first 5 seconds every hit you
+	 * land counts as from behind." `RearHits` above is about that skill's own blows. Nought for every row that states none;
+	 * the parser refuses nought or less. `UCataclysmAuraSkill::StrikesFromBehindAsItBegins`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float RearHitsSeconds = 0.0f;
+
 	/** True when the cell parsed with no unreadable entry. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bValid = true;
@@ -2084,9 +2093,14 @@ public:
 	 * by asking the tag vocabulary for each of the three in turn, so a caller
 	 * writing Effect=Cripple in a skill cell does not have to know the kind and
 	 * the sheet stays the single place it is decided.
+	 *
+	 * A TAG ONCE FOUND IS REMEMBERED, so a caller may ask for the same one in every frame. Issue #3032.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Shape")
 	static FGameplayTag StatusTagFor(const FString& EffectName);
+
+	/** How many times `StatusTagFor` has searched the tag list, which a name it remembers does not make it do. */
+	static int32 StatusTagSearchesForTests();
 
 	/**
 	 * Read a comma-separated Tags cell into a container.

@@ -37,6 +37,7 @@
 // For how long a lasting harmful effect really runs on its target, which is
 // the target's own stat rather than the attacker's. Issue #1033.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
@@ -420,8 +421,6 @@ const TCHAR* UCataclysmSkillEffects::CrowdControlResistanceStat =
 	TEXT("crowd_control_resistance");
 const TCHAR* UCataclysmSkillEffects::KnockbackSuppressedStat =
 	TEXT("knockback_suppressed");
-const TCHAR* UCataclysmSkillEffects::PinSuppressedStat =
-	TEXT("pin_suppressed");
 
 const TCHAR* UCataclysmSkillEffects::BurnRowName = TEXT("DoT_Burn");
 const TCHAR* UCataclysmSkillEffects::BleedRowName = TEXT("DoT_Bleed");
@@ -1894,6 +1893,8 @@ bool UCataclysmSkillEffects::ReduceHealthDirectly(AActor* Instigator,
 
 	FGameplayEffectContextHandle Context = Source->MakeEffectContext();
 	Context.AddInstigator(Instigator, Instigator);
+	// WHOSE LOSS THIS IS, for a player's death inside it: an execute by the corrupted double is the double's kill. #2693.
+	const FCataclysmHealthTakenBy TakenBy(Struck, Instigator);
 	Struck->ApplyGameplayEffectToSelf(Effect, /*Level=*/1.0f, Context);
 	return true;
 }
@@ -2399,6 +2400,11 @@ namespace
 		// other damage over time leaves it alone. Ruled by the coordinating session 2026-10-31: the denial has already
 		// happened, and a payout made longer would deal more than was denied. See `DeniedHealingDataName`.
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::DeniedHealingDataName), 1.0f);
+		// AND THE CORRUPTED DOUBLE'S WHEN THE NECROSIS WAS, which it is paid for. Issue #2693.
+		if (FCataclysmDoublesDamage::IsTheDoubles(Removal.ActiveEffect->Spec))
+		{
+			FCataclysmDoublesDamage::Stamp(Spec);
+		}
 		Carrier->ApplyGameplayEffectSpecToSelf(Spec);
 	}
 }
@@ -2659,6 +2665,10 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	{
 		Spec.SetSetByCallerMagnitude(FName(ConvertedDamageDataName), 1.0f);
 	}
+
+	// AND WHETHER IT IS THE PLAYER'S CORRUPTED DOUBLE'S, so a tick that lands after the double has left the world still
+	// says so. Issue #2693. Stamped on nothing else.
+	FCataclysmDoublesDamage::StampIfTheDoubles(Spec, Defender, Delivery.bIsConvertedDamage);
 
 	// AND WHETHER IT IS THE CONSEQUENCE OF A DEATH, which fires none of its dealer's on-hit rows. Ruled 2026-10-07.
 	if (Delivery.bIsConsequenceOfADeath)
@@ -4209,6 +4219,8 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		float Amount = 0.0f;
 		// The row the running effect credited, so the remaining damage paid at once credits the same skill. Slice 2a.
 		FName SkillRowToCredit;
+		// Whether the running effect was the player's corrupted double's, so its burst is too. Issue #2693.
+		bool bTheDoubles = false;
 	};
 	TArray<FBurst> Bursts;
 	TArray<FActiveGameplayEffectHandle> SpentBleeds;
@@ -4242,6 +4254,7 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		}
 		Burst.Handle = Handle;
 		Burst.Context = Active->Spec.GetContext();
+		Burst.bTheDoubles = FCataclysmDoublesDamage::IsTheDoubles(Active->Spec); // Issue #2693.
 		Active->Spec.GetAllAssetTags(Burst.AssetTags);
 		// AND THE ROW ITS TICKS CREDITED, which the burst credits: it is the damage those ticks would have dealt. Issue
 		// #2764, slice 2a, ruled by the coordinating session (judgement 2).
@@ -4279,6 +4292,10 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		FGameplayEffectSpec Spec(Effect, Burst.Context, /*Level=*/1.0f);
 		Spec.AppendDynamicAssetTags(Burst.AssetTags);
 		Spec.DynamicGrantedTags.AppendTags(Burst.GrantedTags);
+		if (Burst.bTheDoubles)
+		{
+			FCataclysmDoublesDamage::Stamp(Spec);
+		}
 		Defender->ApplyGameplayEffectSpecToSelf(Spec);
 	}
 	return Bursts.Num();
@@ -4526,10 +4543,9 @@ bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
 		return false;
 	}
 
-	// OR WHEREVER THE ATTACKER STANDS, WHEN A BUFF OF ITS OWN SAYS SO: Slipstream's skill enchantment, "every hit you
-	// land in the 1 second after a movement skill counts as from behind" (DEM-DAG-P-2, 2026-12-21). HERE, because
-	// every question of who struck from behind is asked through this one function.
-	if (UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker))
+	// OR WHEREVER THE ATTACKER STANDS, WHEN A SKILL OF ITS OWN SAYS SO. HERE, because every question of who struck from
+	// behind is asked through this one function.
+	if (CountsEveryHitAsFromBehind(Attacker))
 	{
 		return true;
 	}
@@ -4537,6 +4553,12 @@ bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
 	// FROM THE ATTACKER'S OWN PLACE, through the one body below. Ruled
 	// 2026-10-14; see `IsBehindFrom`.
 	return IsBehindFrom(Attacker->GetActorLocation(), Target);
+}
+
+bool UCataclysmSkillEffects::CountsEveryHitAsFromBehind(const AActor* Attacker)
+{
+	return UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker)
+		|| UCataclysmAuraSkill::StrikesFromBehindAsItBegins(Attacker);
 }
 
 bool UCataclysmSkillEffects::IsBehindFrom(const FVector& AttackerAt,
@@ -4699,10 +4721,13 @@ namespace
 		// asked to only when a blocking hit stopped it -- a wall, a pillar, another body that blocks, or ground rising
 		// too steeply -- so a shortfall of more than `StoppedShortToleranceCm` along the floor is that hit. Measured
 		// along the floor because `MoveWithoutSticking` may lift a character out of the floor by a little first.
+		// EXCEPT A TARGET NOTHING CAN MOVE, the Void Nexus: it covered no ground and hit no wall. Ruled 2026-12-21.
 		if (bOutStoppedShort)
 		{
+			const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
 			const double Covered = FVector::Dist2D(Before, Target->GetActorLocation());
-			*bOutStoppedShort = Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
+			*bOutStoppedShort = !(Fixed && Fixed->NothingMovesIt())
+				&& Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
 		}
 
 		// DISPLACEMENT DONE TO A CREATURE IS NOT ITS OWN MOVEMENT, so Nowhere to
@@ -5157,8 +5182,15 @@ bool UCataclysmSkillEffects::ApplyLaunch(AActor* Instigator, AActor* Target,
 
 FGameplayTag UCataclysmSkillEffects::DeadTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
+	// REMEMBERED ONCE FOUND, because `IsDead` is asked many times for each creature in every frame. Issue #3032. Still
+	// asked for by name, for the reason `BurnTag` gives. Every caller is on the game thread.
+	static FGameplayTag Dead;
+	if (!Dead.IsValid())
+	{
+		Dead = UGameplayTagsManager::Get().RequestGameplayTag(
+			FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
+	}
+	return Dead;
 }
 
 bool UCataclysmSkillEffects::IsDead(const AActor* Actor)
@@ -5832,17 +5864,6 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	{
 		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
-	}
-
-	// A TARGET THAT CANNOT BE ROOTED IS NOT PINNED, and keeps whatever pin it already carries. The War vow options'
-	// second slice, 2026-11-25: Unstoppable's "you cannot be ... rooted", with a pin counted as the root. Asked of the
-	// target through the pipeline, as `ApplyKnockback` asks its flag, and before anything is applied.
-	if (const UCataclysmAbilitySystemComponent* Held = Cast<UCataclysmAbilitySystemComponent>(Defender))
-	{
-		if (Held->StatForSkill(FName(PinSuppressedStat), FGameplayTagContainer(), 0.0f) > 0.0f)
-		{
-			return false;
-		}
 	}
 
 	// THE STRONGEST APPLICATION WINS, which the project owner ruled on

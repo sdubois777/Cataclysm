@@ -635,6 +635,13 @@ public:
 	static FString EnchantmentNameFor(FName Node, int32 Option);
 
 	/**
+	 * What a player calls the node, or the chosen option, that `EnchantmentName` was made from: `EnchantmentNameFor` read
+	 * back, an action row's `_From` and `_Row` endings left off. Empty for a name no passive row makes. For the character
+	 * sheet's stat text, 2026-12-21.
+	 */
+	static FString PlayerNameFor(FName EnchantmentName, const UDataTable* NodeTable);
+
+	/**
 	 * The start of every passive row's enchantment name, `Passive_`, and so of its action rows' trigger keys. No
 	 * enchantment begins so (see above). Read to tell a passive node's row from an item's: the overkill explosion's
 	 * radius, the Death trees' slice C4c1 (2026-11-25).
@@ -673,7 +680,7 @@ public:
 	 * THE LARGEST AND NOT THE SUM, because a stat read with `LargestOfItsRows` grants its largest row. A caller that
 	 * reads a stat summed must not use this.
 	 *
-	 * AN OPTION ROW IS NAMED BY ITS OPTION ("Eternal Hunger"), any other by its node ("Open Wounds"); an option with no
+	 * AN OPTION ROW IS NAMED BY ITS OPTION ("Ragnarok"), any other by its node ("Open Wounds"); an option with no
 	 * name falls back to its node's. Two rows of the same value: the first counted keeps it.
 	 */
 	static FString LargestRowSourceFor(

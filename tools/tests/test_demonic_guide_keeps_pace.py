@@ -96,7 +96,9 @@ def test_a_guides_walk_comes_before_and_in_place_of_the_designed_speed() -> None
     # commander's pace instead; the multipliers then apply to that base. The guide's branch comes before both.
     designed = refresh.find("const float Base = WalkSpeedBaseCmPerSecond(DesignedWalkSpeedCmPerSecond);")
     # SINCE 2026-11-25 THE MULTIPLIERS ARE ONE CALL, which also drops every slow for a creature immune to Slow.
-    multiplied = refresh.find("const float Wanted = Base * WalkSpeedMultiplierWithSlows();")
+    # SINCE 2026-12-21 THE WHOLE IS HELD TO ITS COMMANDER'S PACE BESIDE A WALKING ONE (issue #3023), after the multipliers.
+    multiplied = refresh.find(
+        "const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(this, Base * WalkSpeedMultiplierWithSlows());")
     assert -1 < guide < designed < multiplied, (
         "a guide's walk speed is not applied before the designed speed, a commander's pace and their multipliers")
     branch = refresh[guide:refresh.index("}", refresh.index("return;", guide)) + 1]

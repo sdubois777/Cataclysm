@@ -29,6 +29,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_berserker_tree_edit_2026_12_21 as berserker_tree_edit  # noqa: E402
 import apply_bulwark_tree_edit_2026_12_21 as bulwark_tree_edit  # noqa: E402
 import reapply_every_point_pays_workbook as batch  # noqa: E402
 
@@ -45,8 +46,10 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE OWNER'S BULWARK TREE EDIT OF 2026-12-21 FIRST, the latest of all: it rewrote Bulwark rows and sentences the War
-    # trees' rows and vows scripts wrote, and every copy of this kind starts from this one.
+    # THE OWNER'S BERSERKER TREE EDIT OF 2026-12-21 FIRST, the latest of all, and the Bulwark's of the same day next: they
+    # rewrote rows and sentences the War trees' rows and vows scripts wrote, and every copy of this kind starts from this
+    # one.
+    berserker_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     bulwark_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     batch.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     return folder

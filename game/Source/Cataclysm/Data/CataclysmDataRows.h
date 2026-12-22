@@ -1454,8 +1454,9 @@ struct FCataclysmSkillSlotRow : public FTableRowBase
 	float ManaCost = 0.0f;
 
 	/**
-	 * Maximum mana a skill of this slot holds while it is on, at skill level 1, AT EVERY CHARACTER LEVEL. 50 on the
-	 * Aura and nought elsewhere. Ruled 2026-11-27 under the owner's choice "Reserve, don't drain"; until then the
+	 * The PERCENT of its holder's maximum mana a skill of this slot holds while it is on, at skill level 1. 25 on the
+	 * Aura and nought elsewhere. Points of mana, 50, until 2026-12-21 (issue #3021, the owner's "% of your maximum
+	 * mana"). Reserved since 2026-11-27 under the owner's choice "Reserve, don't drain"; until then the
 	 * Aura drained 20 mana a second. Lowered by the skill's own level and the holder's reductions
 	 * (`UCataclysmCommand::ManaReserveFor`).
 	 */

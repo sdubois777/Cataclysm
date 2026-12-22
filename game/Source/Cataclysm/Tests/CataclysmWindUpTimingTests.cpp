@@ -97,8 +97,9 @@ bool FCataclysmWindUpLandsAtItsOwnLength::RunTest(const FString&)
 	using namespace CataclysmWindUpTimingTest;
 
 	// THE TWO CASES ISSUE #413 WAS ABOUT. The stomp's 1.4 seconds sits between two
-	// thinking passes and landed on the later, at 1.5. The rock throw's 1.0 sits
-	// exactly on one and landed at 1.00 or 1.25 by a coin toss.
+	// thinking passes and landed on the later, at 1.5. The rock throw's, 1.0 until
+	// issue #416 made it 1.67, sat exactly on one and landed at 1.00 or 1.25 by a
+	// coin toss.
 	struct FCase
 	{
 		const TCHAR* What;

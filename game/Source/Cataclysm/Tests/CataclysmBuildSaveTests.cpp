@@ -345,7 +345,7 @@ bool FCataclysmBuildSaveResetTest::RunTest(const FString&)
 	}
 
 	const int32 Before = Scene.Writer->WritesStarted();
-	Scene.State->ResetPassivePoints();
+	Scene.State->ResetPassivePoints(Reason);
 	Scene.State->ResetAttributePoints();
 	const int32 Writes = Scene.Writer->WritesStarted() - Before;
 	const UCataclysmCharacterSave* Read = ReadTheCharacterSlot(*Scene.Writer);

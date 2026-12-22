@@ -2995,6 +2995,15 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "the player is within {n} metres, the Centurion can return",),
     ("Centurion", "Centurion", "Return to the Sword", "Radius"): (
         "a circle {n} metres round the sword",),
+    # The Void's first creature of its own, step 5a of the Void plan (2026-12-21).
+    ("Rift Duelist", "Rift Duelist", "Twin Cut", "Range"): (
+        "the player is within {n} metres and facing it",),
+    ("Rift Duelist", "Rift Duelist", "Twin Cut", "Radius"): (
+        "A circle {n} metres in radius is marked",),
+    ("Rift Duelist", "Rift Duelist", "Twin Cut", "cooldown"): (
+        "The Twin Cut is ready again every {n} seconds",),
+    ("Rift Duelist", "Rift Duelist", "Quick Cut", "Radius"): (
+        "kicks low, in turn, at {n} metres every",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",
@@ -3027,7 +3036,7 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "its own {n} metre throwing range"),
     ("Brute", "Brute", "Rip and Toss", "Radius"): (
         "the marked circle's {n} metre radius",
-        "Radius {n} metres is set by the animation"),
+        "Radius {n} metres is well under the Stomp's"),
     ("Brute", "Brute", "Rip and Toss", "cooldown"): (
         "its own {n} second cooldown would allow",
         "A {n} second cooldown means one throw",
