@@ -347,11 +347,11 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesSumTest,
 	for (const FString& Stat : UCataclysmCharacterSheetLayout::SheetStats())
 	{
 		const TArray<FString> Lines = Character.Hover(Stat);
-		TestEqual(FString::Printf(TEXT("%s opens with the row's name and figure"), *Stat), Lines[0],
+		TestEqual(*FString::Printf(TEXT("%s opens with the row's name and figure"), *Stat), Lines[0],
 				  FString::Printf(TEXT("%s: %s"), *UCataclysmCharacterSheetLayout::NameFor(Stat),
 								  *UCataclysmCharacterSheetLayout::FigureText(
 									  Stat, UCataclysmCharacterSheetLayout::FigureFor(Stat, Character.AbilitySystem))));
-		TestEqual(FString::Printf(TEXT("%s: nothing acts after the sum, so the sum is the figure"), *Stat),
+		TestEqual(*FString::Printf(TEXT("%s: nothing acts after the sum, so the sum is the figure"), *Stat),
 				  LineWith(Lines, ActsAfterTheSum), FString());
 		Summed += LineWith(Lines, TEXT("Sum: ")).IsEmpty() ? 0 : 1;
 	}
@@ -445,13 +445,13 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesSheetTest,
 	int32 Index = 0;
 	for (const ECataclysmSheetGroup Group : UCataclysmCharacterSheetLayout::Groups())
 	{
-		TestEqual(FString::Printf(TEXT("row %d is a heading"), Index), Sheet->RowText(Index),
+		TestEqual(*FString::Printf(TEXT("row %d is a heading"), Index), Sheet->RowText(Index),
 				  UCataclysmCharacterSheetLayout::HeadingFor(Group));
-		TestEqual(FString::Printf(TEXT("and hovering it says nothing (%d)"), Index), Sheet->RowToolTip(Index), FString());
+		TestEqual(*FString::Printf(TEXT("and hovering it says nothing (%d)"), Index), Sheet->RowToolTip(Index), FString());
 		++Index;
 		for (const FString& Stat : UCataclysmCharacterSheetLayout::StatsIn(Group))
 		{
-			TestEqual(FString::Printf(TEXT("hovering %s says where it comes from"), *Stat), Sheet->RowToolTip(Index),
+			TestEqual(*FString::Printf(TEXT("hovering %s says where it comes from"), *Stat), Sheet->RowToolTip(Index),
 					  UCataclysmCharacterSheetLayout::SourcesTooltipFor(Stat, Character.AbilitySystem));
 			++Index;
 		}

@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Hovering a stat on the character sheet lists where it comes from; the sheet's cooldown reduction is the share a cooldown really loses
+
+**SAID FIRST.**
+- **Nobody has played it, and no picture of the text has been taken yet.** What was run is in the pull request.
+- **A weapon's damage cannot be checked there.** Attack damage is not a line of the sheet, by the design's own table ("The
+  equipped weapon: attack speed, and off this sheet, attack range and attack damage"). So neither a weapon's upgrades nor
+  the empire upgrade tree's increase to attack damage shows there. The tree's equal increase to spell damage does.
+
+**WHY.** The owner asked twice for a way to see it: "Verify for me that the + upgrades I did to my equipment actually
+increased the stats" (2026-11-19) and "verify my empire passive tree is actually applying" (2026-12-03). The sheet showed
+one figure for each stat and nothing of what made it.
+
+**WHAT THE TEXT SAYS**, the building session's judgement, which the owner can change:
+- The base and what gives it; then the amounts added, the increases, and the multipliers, one line for each source, with
+  its amount; then the sum as it is worked out.
+- **An item's line names its upgrade level and what the item would give at +0**, for its base's own stat and its affixes.
+  A gem's line does not: an upgrade does not raise a gem.
+- **What the figure leaves out is listed apart**, at most eight lines and then a count: a bonus for certain skills only, or
+  at certain moments only. It is judged for the same moment as the figure beside it.
+- **The empire upgrade tree raises a character only inside a dungeon**, so outside one the text says that on each stat the
+  tree can raise. Inside one the tree is a line like any other, the sum of its nodes.
+- When a limit or an effect changes the stat after the sum, the text says so and gives the figure held.
+- A dungeon rule and a running skill are named by kind and not by name.
+
+**THE SHAPE, AND WHY.** Each modifier (`FCataclysmStatModifier`) now carries the data row that gave it, the item it is on,
+that item's upgrade level, and its value at +0. Nothing is worked out from these four. They are row names and not words, and
+`UCataclysmCharacterSheetLayout::SourcesTooltipFor` makes the words when the sheet is drawn. The text is worked out from
+what the last stat refresh recorded, through the same pipeline as the figure, so it cannot be a second calculation that
+disagrees with the first.
+
+**THE FAULT CORRECTED WITH IT: COOLDOWN REDUCTION IS HELD IN PERCENTAGE POINTS.** 12 stands for a 12% affix, as in every
+other percentage stat of the sheet, and a cooldown is divided by 1 plus a hundredth of it
+(`UCataclysmGameplayAbility::CooldownAfterReduction`). The sheet, the attribute hover text and the item comparison read the
+12 as if it were 12 times the cooldown, so one 12% affix was shown as 92.3% where cooldowns were 10.7% shorter. Real
+cooldowns were right all along. The attribute's own comment gave the wrong unit and is corrected. It was found by reading;
+nobody reported it.
+
+---
+
 ## 2026-12-21 — The class passives and the attribute points can be respecced for days of the run; a respec that would leave a two-handed weapon with nowhere to go is refused; a point spent on the character sheet changes its stat at once
 
 **SAID FIRST.**

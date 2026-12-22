@@ -1300,6 +1300,10 @@ A character has 46 stats, grouped the way the gameplay tag list groups its Stat 
 
   
 
+**Hovering a stat says where it comes from**: its base, every item, gem, enchantment, attribute, passive, running skill, dungeon rule and empire upgrade tree line that is counted in it, each with its amount, and the sum. An upgraded item's line also says what that item would give at +0. What the figure leaves out, because it is for certain skills or for certain moments, is listed apart. The empire upgrade tree raises a character only inside a dungeon, and the text says so on each stat the tree can raise.
+
+  
+
 The tag list also has entries for defence against melee, ranged and spell damage. Those are **scopes that modifiers target**, not separate lines on the sheet. An enchantment reading "you cannot evade or block melee attacks" targets a scope; it does not describe a stat a character has.
 
   

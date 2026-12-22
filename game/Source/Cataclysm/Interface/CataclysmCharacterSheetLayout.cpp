@@ -1056,13 +1056,12 @@ namespace
 		{
 			return TEXT("Base: none");
 		}
-		// THE TWO THE WEAPON GIVES (`UCataclysmEquipmentComponent::StatBasesFromWeapons`). ATTACK DAMAGE HAS A BASE ONLY
-		// WHILE THE WEAPON STANDS IN THE GROUND: a weapon's damage is an amount added, and no class gives any.
-		const bool bWeapons = Stat == UCataclysmItemModifiers::AttackSpeedStat || Stat == UCataclysmItemModifiers::CritChanceStat;
-		return FString::Printf(TEXT("Base: %s from %s"), *InStatUnit(Stat, Base),
-							   bWeapons ? TEXT("your weapon")
-								   : Stat == UCataclysmItemModifiers::AttackDamageStat ? TEXT("your bare hands")
-								   : TEXT("your class and level"));
+		// THE TWO NO CLASS GIVES (`UCataclysmEquipmentComponent::StatBasesFromWeapons`). Critical strike chance is the
+		// skill's, the same figure for every skill, and a character holding no weapon has none.
+		const TCHAR* From = Stat == UCataclysmItemModifiers::AttackSpeedStat ? TEXT("your weapon")
+			: Stat == UCataclysmItemModifiers::CritChanceStat				   ? TEXT("the skill you use")
+																			   : TEXT("your class and level");
+		return FString::Printf(TEXT("Base: %s from %s"), *InStatUnit(Stat, Base), From);
 	}
 }
 

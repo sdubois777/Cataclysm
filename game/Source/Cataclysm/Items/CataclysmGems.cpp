@@ -267,7 +267,8 @@ void UCataclysmGems::AddSocketedGems(const FCataclysmItem& Item, const UDataTabl
 			continue;
 		}
 		// THE VALUE TIMES THE PIECE'S OWN GEM EFFECT, BEFORE ITS BUCKET (Q3).
-		if (AddGemModifier(*Row, Socket.GemRarity, Totals, Effect))
+		const bool bAdded = AddGemModifier(*Row, Socket.GemRarity, Totals, Effect);
+		if (bAdded)
 		{
 			// AND WHICH GEM IT IS AND WHAT IT IS IN, for the character sheet's text. 2026-12-21.
 			FCataclysmStatModifier& Added = Totals.FindChecked(FName(*Row->Stat)).Last();
