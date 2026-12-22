@@ -92,7 +92,10 @@ script refuses a cell somebody else changed, and that the simulation holds the s
 `sim/tests/test_death_classes.py` compares the design document's new class table with the simulation.
 `tools/tests/test_void_skill_keys.py` now holds the cells typed in it and in the Unreal tests equal to the rows.
 `sim/tests/test_anti_stun_lock.py` now reads "knocking each down" as a knockdown and not as a push, and holds that the design
-document names every Ultimate whose knockdown is longer than every stun.
+document names every Ultimate whose knockdown is longer than every stun. **In Unreal**, the six tests of
+`Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
+Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
+Singularity's figures at levels 1 and 100. They had not run when this entry was written.
 
 ---
 
