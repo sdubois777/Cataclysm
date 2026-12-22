@@ -2,6 +2,114 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on to the next burning enemies, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4; built in code with their workbook rows waiting
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Code only.** No item can roll these seven yet. Another session holds the design workbook, and their rows are written
+  after it is done.
+- **Nobody has played it.**
+- **One point departs from a sentence of the design.** Flashpoint's added darts pass through enemy bodies, and the design
+  says a charge does not. The reason is under Flashpoint below.
+- **Two sentences are changed and one is new.** Searing Lash's read "Searing Lash cracks back the other way at once for 30%
+  less damage", and Tether's had no "up to". Armor Piercing Bolt's was not in the pool; it is there now as WAR-XB-H-8.
+
+**What this is.** On `af05a214e` each of these seven skills had exactly one enchantment, and none of the seven changes whom
+the skill reaches or where it starts: five are an ailment's chance, one resets a cooldown and one removes armour. The
+owner prefers enchantments that change how a skill is delivered, so the coordinating session gave each of the seven a
+second one, "one delivery change each", from a proposal of the same day
+(`.claude/windows/skill_enchantments_batch3_2026-12-21.md`).
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-SW-M-1 | Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each | `movement_leap_chain_reach_metres`; with `movement_leap_chain_leaps` 2-3 | 8 | `Item.Weapon.Sword, Element.Demonic, Slot.Movement` | 1 |
+| WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | `trap_blast_grows_metres_per_second` | 0.5 | `Item.Weapon.Spear, Element.War, Slot.Heavy` | 2 |
+| DEM-SPR-H-4 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | `strike_tears_out_of_pinned_percent` | 150-250 | `Item.Weapon.Spear, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-WHP-S-2 | Tether binds up to 3-4 enemies into one burning web instead of 2 | `tether_most_enemies` | 3-4 | `Item.Weapon.Whip, Element.Demonic, Slot.Special` | 2 |
+| DTH-FST-U-1 | Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in dealt; that added damage cannot be a critical strike | `cash_in_dealt_to_struck_percent` | 30-50 | `Item.Weapon.Fist, Element.Death, Slot.Ultimate` | 1 |
+| DEM-WHP-H-5 | Searing Lash cracks behind you as well, for 70% of its damage | `strike_cracks_back_percent` | 70 | `Item.Weapon.Whip, Element.Demonic, Slot.Heavy` | 3 |
+| WAR-XB-H-8 | Your Armor Piercing Bolt is fired from your gadget nearest your aim, if one stands, and flies 14 meters from there | `projectile_fired_from_a_gadget` | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Heavy` | 3 |
+
+Every row is `flat`. Six stats are new: four add over several items, `projectile_fired_from_a_gadget` is a yes when above
+nought, and of rows of `tether_most_enemies` the largest counts, because each states a total. Flashpoint reuses Savage
+Leap's two stats, which until now acted on a leap only.
+
+**What each does, and what its sentence does not state.** Each point was in the proposal the coordinating session accepted
+on 2026-12-21, or is its ruling, except what follows "Decided while building", which is the building session's judgement.
+
+- **Flashpoint (DEM-SW-M-1).** After its first burst it darts to the nearest burning enemy within 8 metres of the character
+  that no burst of this use has struck, and bursts as the first dart does: it puts out the fires within 3 metres of the
+  line it ran, strikes everything there at the full figure and sets it alight. It stops when there is no such enemy or its
+  2-3 are spent. One press, one cooldown, one mana cost. No enemy is struck twice unless the skill can shotgun, as for
+  Savage Leap. *Decided while building:* the added darts pass through enemy bodies. The design says "A Leap and a Blink
+  clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`). The enemy just struck usually stands between
+  the character and the next one, and a move stopped by it would reach nobody, so the sentence would be false in most
+  packs. The first dart is unchanged. The darts are 0.3 seconds apart, less with attack speed, and the character's other
+  skills wait until the last, both as for Savage Leap; what the first arrival leaves on the ground is not repeated.
+- **Impaler (WAR-SPR-H-2).** Counted without steps from the moment the trap is armed, so the skill's 2 metres are 5 after 6
+  seconds. A trap armed again counts again from 2. Area of effect then widens what it has grown to. The 1.5 metres that set
+  it off do not grow. The game draws no circle for a waiting trap, so the player sees the size only when the spikes erupt.
+  *Decided while building:* a trap set off before it is armed has the skill's own circle, and a trap loaded from a save
+  counts from the load, because a save keeps whether a trap was armed and not since when.
+- **Impale (DEM-SPR-H-4).** Ruled: "Any pin counts, Nail Down's included, so the two skills work together. The press still
+  lands its own blow; it does not pin again on that press." *Decided while building:* the blow lands first, then the tear,
+  and then the pin ends, so the enemy torn from takes the tear with whatever its pin adds. The tear strikes every enemy
+  within 3 metres of the pinned one, itself among them, once, as an area hit of the skill, so area of effect widens it; it
+  lays no burn and no pin. An evaded blow tears nothing out and leaves the pin, by the owner's rule that an evaded blow
+  applies nothing it carries. An enemy the blow killed is still torn from.
+- **Quietus (DTH-FST-U-1).** What its cash-in dealt is what the ailments took from every enemy within 10 metres, the struck
+  one among them, energy shield included and nothing past an enemy's last point. The share is one more hit on the enemy
+  struck, if that enemy still lives and the strike was not evaded. It meets that enemy's armour and resistances, is no
+  critical strike and leeches nothing. *Decided while building:* the character's own modifiers are not applied to it a second
+  time, since the ailments already had them, and it carries no weapon sub-type; the skill is credited with it; and if
+  another row has widened the strike to several enemies, the nearest living one takes it.
+- **Searing Lash (DEM-WHP-H-5).** The lash's own 5 metres and 45 degrees turned round behind the character, in the same
+  attack. An enemy there is struck for 70% and set alight, and an enemy the lash itself reaches is struck once, at the full
+  figure. Reaping Arc's two stats for a strike behind exist, and they strike the whole half circle there. With them the
+  crack behind would be four times as wide as the one in front, so this row has a stat of its own on the same code.
+- **Armor Piercing Bolt (WAR-XB-H-8).** It is the character's own shot, at its own damage and its own 14 metres; only its
+  start moves. The gadget is the one nearest the aimed point, at any distance from the character, and with none standing the
+  bolt is fired from the character. A turret or a ballista is a gadget and a trap is not. *Decided while building:* a skill
+  another row turned into a gadget is one too.
+- **Tether (DEM-WHP-S-2).** Ruled: "It still binds two when only two are there. One line between each pair; when one dies
+  only its own lines go." So three enemies have 3 lines and four have 6. Each is an ordinary tether: it holds its two within
+  5 metres for 8 seconds and sets alight what touches it.
+
+**What was left out.** Impale was proposed with DEM-SPR-H-3, which spreads its pin to the enemies around; the coordinating
+session ruled it a repeat of Nail Down's built row, which pins up to 3 more. Two pool lines are marked as covered, by the
+same ruling: Flashpoint's DEM-SW-M-4, because its blow already takes every enemy within 3 metres of the whole line it ran,
+and Impaler's WAR-SPR-H-5, because Proximity Mine's built row already throws a War trap to a place.
+
+**The research,** read 2026-12-21.
+
+- **Flashpoint.** Path of Exile's Vaal Flicker Strike "repeatedly teleports to enemies and hits them"
+  (`poedb.tw/us/Vaal_Flicker_Strike`). It settles that one press striking enemy after enemy is a shipped shape. Burning
+  enemies only, the 8 metres and the 2-3 are the pool's.
+- **Impaler.** Path of Exile's Cleave of Rage gains "+0.1 metres to Radius per 5 Rage" (`poedb.tw/us/Cleave_of_Rage`), so an
+  area that grows with something counted is a shipped shape. Its Explosive Trap does not grow with waiting
+  (`poedb.tw/us/Explosive_Trap`), and no source was found for a trap that does.
+- **Impale.** Path of Exile 2's Fragmentation Rounds "consumes Freeze on enemies Hit to trigger a secondary explosion at
+  their location", 2 metres wide in radius (`poe2db.tw/us/Fragmentation_Rounds`). It settles the shape: a hit that ends a
+  hold and strikes around the enemy held.
+- **Tether.** Diablo 3's Entangling Shot "entangles up to 2 enemies", and its rune Chain Gang makes it "up to 4 enemies"
+  (`us.diablo3.blizzard.com/en-us/class/demon-hunter/active/entangling-shot`). It settles "up to", and a step from 2 to 4.
+- **Armor Piercing Bolt.** With Diablo 3's Marauder set "Sentries fire a Hatred Spender when you do"
+  (`maxroll.gg/d3/guides/marauder-sentry-demon-hunter-guide/2`). There the machine's shot is added to the player's; here
+  the player's one shot starts at the machine.
+- **Quietus and Searing Lash.** No precedent was read. The page tried for a skill that takes all of a bleed at once (Diablo
+  4's Rupture, `www.purediablo.com/diablo4/Rupture`) describes it without that now, and two searches found no swing that
+  also strikes behind its user.
+
+**What moved to make room.** The cash-in (`UCataclysmSkillTemplate::CashInOwnAilmentsAround`) now records what it dealt.
+Tether binds its enemies pair by pair, which for two is the one line it always bound. The code that casts Compel through a
+creature also takes a gadget alone, and the code of Reaping Arc's strike behind also takes the swing's own reach and arc.
+
+**The tests,** in `CataclysmThirdSkillEnchantmentTests.cpp` under `Cataclysm.ThirdSkillEnchantment.`, one per row, each with
+a lane that has no row as its control. The six new stats are in the lists every stat is registered in.
+`tools/tests/test_third_skill_enchantments_batch_3.py` holds the parts Python can see.
+
+---
+
 ## 2026-12-21 — Fourteen skill enchantments get their workbook rows, twelve of them for skills no item could enchant, so every War, Death and Demonic skill and aura has at least one an item can roll (rows batch 12); and four that make a skill strike an area tag it so; Infernal Sacrifice's sentence says what it does
 
 **SAID FIRST.**

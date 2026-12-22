@@ -1434,6 +1434,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// CataclysmSkillTemplates.cpp with the skill's tags: "Exhume raises 2 Bone Reapers for the Fervour of one"
 		// (DTH-GAX-U-3).
 		TEXT("summon_reserve_shared_with"),
+		// The percent of a strike's figure the enemies straight behind the user are struck for as well, read by
+		// UCataclysmStrikeSkill::CracksBackPercent: "Searing Lash cracks behind you as well, for 70% of its damage"
+		// (DEM-WHP-H-5).
+		TEXT("strike_cracks_back_percent"),
+		// The percent of weapon damage a strike's weapon deals around an enemy that was already pinned as it is torn out,
+		// read by UCataclysmStrikeSkill::TearsOutOfPinnedPercent: "Impaling an enemy that is already pinned tears the spear
+		// out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin" (DEM-SPR-H-4).
+		TEXT("strike_tears_out_of_pinned_percent"),
+		// The percent of all a cash-in dealt that the enemy struck loses as well, read by
+		// UCataclysmStrikeSkill::CashInDealtToStruckPercent: "Quietus's strike also deals the enemy you strike 30%-50% of
+		// everything its cash-in dealt; that added damage cannot be a critical strike" (DTH-FST-U-1).
+		TEXT("cash_in_dealt_to_struck_percent"),
+		// How many metres a skill's circle grows for each second its trap stood armed, read by
+		// ACataclysmMinion::TrapBlastGrowsCmPerSecondFor with the tags of the skill the trap casts: "Your Impaler's spike
+		// circle grows by 0.5 meters for each second it waits armed, up to 5 meters" (WAR-SPR-H-2).
+		TEXT("trap_blast_grows_metres_per_second"),
+		// Whether a projectile skill is fired from the player's gadget nearest the aim, read by
+		// UCataclysmProjectileSkill::FiredFromAGadgetWithRows: "Your Armor Piercing Bolt is fired from your gadget nearest
+		// your aim, if one stands, and flies 14 meters from there".
+		TEXT("projectile_fired_from_a_gadget"),
+		// The most enemies a tether binds, a total of which the largest row counts, read by
+		// UCataclysmProjectileSkill::TetherMostEnemies: "Tether binds up to 3-4 enemies into one burning web instead of 2"
+		// (DEM-WHP-S-2).
+		TEXT("tether_most_enemies"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

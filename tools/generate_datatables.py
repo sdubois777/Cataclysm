@@ -17560,6 +17560,15 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
     "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
     "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
+    # The third batch, 2026-12-21: a second enchantment for skills that had one (DEM-WHP-H-5, DEM-SPR-H-4, DTH-FST-U-1,
+    # WAR-SPR-H-2, DEM-WHP-S-2, and Armor Piercing Bolt's WAR-XB-H-8). DEM-SW-M-1 reuses the two
+    # `movement_leap_chain_` stats listed above.
+    "strike_cracks_back_percent": CodeBuiltStat(above=0.0),
+    "strike_tears_out_of_pinned_percent": CodeBuiltStat(above=0.0),
+    "cash_in_dealt_to_struck_percent": CodeBuiltStat(above=0.0),
+    "trap_blast_grows_metres_per_second": CodeBuiltStat(above=0.0),
+    "projectile_fired_from_a_gadget": CodeBuiltStat(exactly=1.0),
+    "tether_most_enemies": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
