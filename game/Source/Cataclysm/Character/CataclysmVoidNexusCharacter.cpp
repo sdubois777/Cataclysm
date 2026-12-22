@@ -3,7 +3,6 @@
 #include "Character/CataclysmVoidNexusCharacter.h"
 
 #include "AbilitySystem/CataclysmGroundZone.h"
-#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -20,7 +19,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
-#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -330,8 +328,8 @@ void ACataclysmVoidNexusCharacter::DrawThemIn(float DeltaSeconds)
 	const bool bDevouring = DevourNow() == Fight::EDevour::Drag;
 	const float Speed = bDevouring ? Fight::DevourDragCmPerSecond : Fight::PullCmPerSecond;
 
-	// THROUGH EACH BODY'S OWN SWEEP, as the Death boss's Harvest pulls: the boss's body and the wall hold it, and no
-	// immunity to a knockback is asked, because this is the ground moving and not a blow.
+	// THROUGH EACH BODY'S OWN SWEEP, so the boss's body and the wall hold it, and by the one step every steady pull makes:
+	// an immunity to crowd control stops it. The project owner, 2026-12-22: "Immunity stops them".
 	for (TActorIterator<ACataclysmCharacterBase> It(GetWorld()); It; ++It)
 	{
 		ACataclysmCharacterBase* One = *It;
@@ -340,9 +338,7 @@ void ACataclysmVoidNexusCharacter::DrawThemIn(float DeltaSeconds)
 		{
 			continue;
 		}
-		const FVector From = One->GetActorLocation();
-		const FVector To = FCataclysmGraveHarvest::MovedTowards(From, GetActorLocation(), Speed, DeltaSeconds);
-		UCataclysmMovement::MoveWithoutSticking(One, To - From);
+		UCataclysmSkillEffects::DrawSteadily(this, One, GetActorLocation(), Speed * DeltaSeconds);
 	}
 }
 

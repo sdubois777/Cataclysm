@@ -50824,12 +50824,14 @@ bool FCataclysmWellsPullTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a player outside every well is not drawn"),
 			  FVector::Dist2D(Player.Character->GetActorLocation(), Start), 0.0, 0.5);
 
-	// INSIDE IT, 250 CM FROM ITS CENTRE: DRAWN 30 CM TOWARD IT, ALONG THE LINE TO IT.
+	// INSIDE IT, 250 CM FROM ITS CENTRE: DRAWN 30 CM TOWARD IT, ALONG THE LINE TO IT, less what the crowd control resistance
+	// of the player's class takes.
 	const FVector Inside = Start + FVector(150.0f, 0.0f, 0.0f);
 	StandThePlayerAt(Player, Inside);
 	Beat(Mode, 1);
 	const FVector After = Player.Character->GetActorLocation();
-	TestEqual(TEXT("drawn 30 cm toward the centre in a beat"), After.X - Inside.X, 30.0, 0.5);
+	TestEqual(TEXT("drawn 30 cm toward the centre in a beat, less their resistance's share"), After.X - Inside.X,
+			  static_cast<double>(UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f)), 0.5);
 	TestEqual(TEXT("and only toward it"), After.Y - Inside.Y, 0.0, 0.5);
 	return true;
 }
@@ -50869,18 +50871,18 @@ bool FCataclysmWellsPullHoldsTest::RunTest(const FString& Parameters)
 	}
 	StandThePlayerAt(Player, Centre - FVector(290.0f, 0.0f, 0.0f));
 
-	// NOT HALVED BY DIMINISHING RETURNS: EIGHT BEATS IN A ROW, EACH THE WHOLE 30 CM.
+	// NOT HALVED BY DIMINISHING RETURNS: EIGHT BEATS IN A ROW, EACH THE WHOLE 30 CM less their resistance's share.
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
 		const float Before = FVector::Dist2D(Player.Character->GetActorLocation(), Centre);
 		Beat(Mode, 1);
 		const float Now = FVector::Dist2D(Player.Character->GetActorLocation(), Centre);
 		TestEqual(FString::Printf(TEXT("beat %d draws the whole 30 cm (%.1f to %.1f)"), Index + 1, Before, Now),
-				  Before - Now, 30.0f, 0.5f);
+				  Before - Now, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f), 0.5f);
 	}
 
-	// AND IT STOPS AT THE CENTRE: 50 CM LEFT, TWO MORE BEATS, AND NEVER PAST IT.
-	Beat(Mode, 2);
+	// AND IT STOPS AT THE CENTRE: SOME 50 CM LEFT, FOUR MORE BEATS, AND NEVER PAST IT.
+	Beat(Mode, 4);
 	TestEqual(TEXT("at the centre"), FVector::Dist2D(Player.Character->GetActorLocation(), Centre), 0.0, 0.5);
 	Beat(Mode, 4);
 	TestEqual(TEXT("and still there, not drawn past it"),
@@ -64831,6 +64833,60 @@ bool FCataclysmStillnessBesideWellsTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestEqual(TEXT("CONTROL: once its 3 seconds have run, the well's slow alone again"), WalkingSpeedOf(Player),
 			  FullSpeed * WellShare, 0.05f);
+	return true;
+}
+
+/**
+ * A player immune to crowd control is not drawn by a well, and is still slowed by it, which is no crowd control. The project
+ * owner, 2026-12-22: "Immunity stops them". CONTROL: with the immunity taken back, the next beat draws them.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWellsPullImmuneTest,
+	"Cataclysm.SteadyPull.AnImmunePlayerIsNotDrawnByASingularityWellAndIsStillSlowed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWellsPullImmuneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AWellsFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	const FIntPoint Cell = ThreeFloorCellsAlongX(Mode->CurrentFloor->GetPlan());
+	if (!TestTrue(TEXT("set-up: three floor cells along X"), Cell.X >= 0))
+	{
+		return false;
+	}
+	const FVector Centre = CellAtThePlayersHeight(Mode, Player, Cell + FIntPoint(1, 0));
+	if (!TestNotNull(TEXT("set-up: a well placed"), Mode->PlaceASingularityWellAt(Centre, 0.0f)))
+	{
+		return false;
+	}
+	const float FullSpeed = WalkingSpeedOf(Player);
+	Player.AbilitySystem->GrantImmunity(FName(TEXT("CrowdControl")), Mode, 600.0f);
+	const FVector Inside = Centre - FVector(250.0f, 0.0f, 0.0f);
+	StandThePlayerAt(Player, Inside);
+	Beat(Mode, 4);
+	TestEqual(TEXT("**an immune player is not drawn in four beats**"),
+			  FVector::Dist2D(Player.Character->GetActorLocation(), Inside), 0.0, 0.5);
+	TestEqual(TEXT("**and is still slowed**"), WalkingSpeedOf(Player),
+			  FullSpeed * (1.0f - Effects::SingularityWellsSlowPercent / 100.0f), 0.05f);
+
+	Player.AbilitySystem->RevokeImmunitiesFrom(Mode);
+	Beat(Mode, 1);
+	TestEqual(TEXT("CONTROL: an ordinary one is drawn in the next"),
+			  FVector::Dist2D(Player.Character->GetActorLocation(), Inside),
+			  static_cast<double>(UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f)), 0.5);
 	return true;
 }
 

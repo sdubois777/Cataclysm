@@ -170,6 +170,12 @@ namespace CataclysmVoidNexusTest
 			Player->SetActorLocation(Standing(*Player, Room.At(Bearing, Along, 0.0)));
 		}
 
+		/** What a steady pull of `Cm` moves the player: their class's crowd control resistance shortens it. */
+		double Pulled(double Cm) const
+		{
+			return UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player, static_cast<float>(Cm));
+		}
+
 		/** How far the player is from the middle, along the floor. */
 		double PlayersDistance() const
 		{

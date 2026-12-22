@@ -246,7 +246,7 @@ private:
 
 	/**
 	 * One frame of its drawing things in: every living player at the pull's speed, or while a Devour drags every living
-	 * body in the room at the drag's. Nobody who stands on a lit seal.
+	 * body in the room at the drag's. Nobody who stands on a lit seal, and nobody immune to crowd control.
 	 */
 	void DrawThemIn(float DeltaSeconds);
 

@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — An immunity to crowd control stops every steady pull on the player, and crowd control resistance slows it: the Void Nexus, the Death boss's Harvest and Reaping, and the wells of a Void dungeon
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it.**
+- **It makes parts of two boss fights easier for an immune player.** The Void Nexus's pull is on for the whole fight, and an
+  immune player walks freely in it and is not dragged before a Devour's hit. The hits themselves do not change.
+
+**THE OWNER, 2026-12-22**, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
+
+**WHY IT WAS ASKED.** The design document already said that an immunity to crowd control stops every kind of it, a pull among
+them, and that a steady pull is stopped by an immunity and slowed by resistance. A skill's own ground did both. These four pulls
+asked neither, and moved a player whose passive says "no crowd control can be applied to you".
+
+**WHAT CHANGED.** `UCataclysmSkillEffects::DrawSteadily` is the one step of every steady pull: it asks the immunity, shortens the
+step by crowd control resistance, never passes the centre, and is not halved by the diminishing-distance rule. The ground of a
+skill, the wells, the Harvest, the Reaping and the Void Nexus all make their step there.
+
+**ONE CONSEQUENCE.** Six classes begin with 3 to 10 crowd control resistance and gain more by level, so these pulls are now that
+much slower on them: a pull of 1 meter a second on a class with 5 is 0.95.
+
+**STILL TRUE.** A well slows an immune player, because a slow is not crowd control. The Harvest still draws the Risen as it did.
+
+**RESEARCH.** None: it applies a rule the design document already has.
+
+**TESTS.** Four in `Cataclysm.SteadyPull.`, one for each pull, each with an immune player who has to stay where they are and an
+ordinary one who has to be moved. The older tests that measure these pulls now expect the distance less the player's resistance.
+`tools/tests/test_an_immunity_stops_every_steady_pull.py` reads the five callers and the design document on every pull request.
+
+---
+
 ## 2026-12-22 — A campaign's Void arena has the Void Nexus: a save keeps its clock and its dark seals, and its loot is moved off the way out
 
 **SAID FIRST.**

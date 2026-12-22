@@ -5289,6 +5289,26 @@ bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AA
 		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
 }
 
+bool UCataclysmSkillEffects::DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm)
+{
+	if (!IsValid(Target) || RefusesToBeMoved(Puller, Target))
+	{
+		return false;
+	}
+	FVector Toward = Centre - Target->GetActorLocation();
+	Toward.Z = 0.0;
+	const float Away = static_cast<float>(Toward.Size());
+
+	// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved on every frame. THE STEP IS SHORTENED BY
+	// RESISTANCE AND THEN HELD TO THE GAP, so nobody is drawn past the centre and out of the far side.
+	if (Away > 1.0f)
+	{
+		const float Step = FMath::Min(Away, ShoveAfterCrowdControlResistance(Target, StepCm));
+		UCataclysmMovement::MoveWithoutSticking(Target, Toward / Away * Step);
+	}
+	return true;
+}
+
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
 											float DistanceCm, bool* bOutStoppedShort)
 {

@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
-#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -472,23 +471,15 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 			continue;
 		}
 		const FVector Stands = Enemy->GetActorLocation();
-		FVector Toward = Middle - Stands;
-		Toward.Z = 0.0;
-		const float Away = static_cast<float>(Toward.Size());
-		if (AnotherPullIsNearer(Stands) || UCataclysmSkillEffects::RefusesToBeMoved(Source, Enemy))
+		if (AnotherPullIsNearer(Stands)
+			|| !UCataclysmSkillEffects::DrawSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds))
 		{
 			continue;
 		}
 
-		// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved and noted as moved on every frame.
-		if (Away > 1.0f)
+		// ONE WITHIN A CENTIMETRE OF THE CENTRE WAS NOT MOVED, and is not noted as displaced.
+		if (FVector::Dist2D(Stands, Middle) > 1.0)
 		{
-			// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
-			// nobody is drawn past the centre and out of the far side.
-			const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
-													Enemy, EnemyPullPerSecond * StepSeconds));
-			UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
-
 			// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
 			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
 			{
