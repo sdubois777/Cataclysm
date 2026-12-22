@@ -68,6 +68,7 @@
 // For the flee step Compel's order asks. Issue #2560.
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
 // For the drawn mark of a return skill (Echo), 2026-12-12.
@@ -3113,12 +3114,32 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14. AND EACH SWING OF A SPIN FURTHER ROUND THAN THE
 	// LAST, so a strike that hits on every side is seen on every side (issue #813).
-	UCataclysmStrikeEffect::PlayAt(Self, Apex,
+	//
+	// OR THE SKILL'S OWN EFFECTS IN ITS PLACE (2026-12-22): one line as long as the swing reaches, toward the first enemy
+	// it struck or the way it was aimed, and one on each enemy its blow landed on.
+	if (DrawsItsOwnEffects())
+	{
+		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
+		Way.Z = 0.0f;
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex + Way.GetSafeNormal() * ScaledRadiusCm());
+		for (const AActor* Target : Targets)
+		{
+			if (BlowLandedOn(Target))
+			{
+				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Target->GetActorLocation(), Target->GetActorLocation(),
+								  Target);
+			}
+		}
+	}
+	else
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Apex,
 								   UCataclysmStrikeEffect::DirectionOfSwing(AimDirection(), SwingsMade,
 																			ArcDegrees() >= 360.0f),
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());
+	}
 
 	// AND BEHIND, FOR A SWING A ROW CRACKS THERE AS WELL (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21).
 	if (CracksBack > 0.0f)
@@ -7788,6 +7809,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND A ROW THAT SETS THE BUFF ON AN ENEMY SETS IT THERE, for the buff's whole time (Hemlock, DTH-FST-P-3).
 	SetOnTheAimedEnemy();
 
+	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
+	FCataclysmSkillVisuals::EndLasting(LastingEffects);
+	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, SkillRow, TypeItsEffectsAreDrawnAs());
+
 	if (UWorld* World = Self->GetWorld())
 	{
 		// HELD AS AN AURA, IT HAS NO FINISH (DEM-GAX-P-5, 2026-12-19): it holds the Aura slot's reservation from now until
@@ -7888,6 +7913,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// AND THE FERVOUR IS NO LONGER FOLLOWED, FIRST, for the same reason: a binding left on the pool would put the
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
+	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	RevokeIncrease();
 	// AND THE BANNER IS TAKEN DOWN FIRST, so nothing lays a grant again after the grants are lifted (WAR-GS-P-2).
 	TakeDownTheBanner();
@@ -9104,6 +9130,10 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		&& RefundCooldown())
 	{
 		++CooldownsReturned;
+		if (const AActor* Holder = Avatar())
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+		}
 	}
 
 	// AND A ROW LAYING ITS RIDERS WITH EVERY BLOW LAYS THEM ON WHAT THIS ONE HIT. Issue #2885, the Death draft's N17,
@@ -11947,6 +11977,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 		DeathsDuringTheFlicker = 0;
 		FreshCirclesGathered = 0;
 
+		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Start, Start, Self);
+
 		// "NOTHING CAN TOUCH YOU BETWEEN ARRIVALS", FOR THE WHOLE DURATION. It
 		// is applied whether or not anything was found: the row pays for the
 		// four seconds of safety as much as for the blows, and a flicker cast
@@ -12522,6 +12554,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 		FindWhoIsStruck();
 	}
 
+	// ITS OWN EFFECTS, once it is known where it ended: at both places and between them (2026-12-22).
+	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Start, ArrivedAt, Self);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Way, Start, ArrivedAt, Self);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
+
 	// AND A TRADE SAYS WHO WENT WHERE, so a playtest's log shows whether the two exchanged places. Issue #2792:
 	// the owner's log held a cost line for each of 18 casts and nothing that said where anyone ended.
 	if (Params.MovementMode == ECataclysmMovementMode::Swap && SwappedWith)
@@ -13026,6 +13063,7 @@ void UCataclysmMovementSkill::FlickerOnce()
 		TArray<AActor*> One;
 		One.Add(Next);
 		HitScaled(One, TArray<AActor*>());
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Next->GetActorLocation(), Next->GetActorLocation(), Next);
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
 		if (bThroughEnemies)
 		{
@@ -14838,6 +14876,11 @@ void UCataclysmMovementSkill::FinishFlicker()
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' made %d arrivals among %d enemies."),
 		*SkillName, Arrivals, FlickerCircuit.Num());
+
+	if (const AActor* Self = Avatar())
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Self->GetActorLocation(), Self->GetActorLocation(), Self);
+	}
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
