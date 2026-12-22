@@ -641,6 +641,15 @@ void UCataclysmCombatEvents::NoteWarning(const AActor* Source, const bool bOnThe
 	}
 }
 
+void UCataclysmCombatEvents::NoteCreatureBeginsAttack(const AActor* Creature)
+{
+	UCataclysmCombatEvents* Events = Creature ? In(Creature->GetWorld()) : nullptr;
+	if (Events)
+	{
+		Events->OnCreatureBeginsAttack.Broadcast(Creature);
+	}
+}
+
 void UCataclysmCombatEvents::NoteCleansed(AActor* Character)
 {
 	UCataclysmCombatEvents* Events = Character ? In(Character->GetWorld()) : nullptr;

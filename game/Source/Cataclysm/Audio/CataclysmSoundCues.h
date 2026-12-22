@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 
 /**
  * The six buses of `docs/Audio_Design_Plan.md` section 2, in its priority order, first to last. `Master` holds all six.
@@ -61,6 +62,10 @@ struct FCataclysmSoundCue
 struct CATACLYSM_API FCataclysmSoundCues
 {
 	static const TCHAR* Hit;
+	static const TCHAR* SwingLight;
+	static const TCHAR* SwingHeavy;
+	static const TCHAR* Shot;
+	static const TCHAR* SpellCast;
 	static const TCHAR* LowHealth;
 	static const TCHAR* GroundMarker;
 	static const TCHAR* QuickCast;
@@ -82,6 +87,14 @@ struct CATACLYSM_API FCataclysmSoundCues
 	 */
 	static const FCataclysmSoundCue* VoiceFor(const FString& BodyMeshPath, bool bDeath);
 
+	/**
+	 * What a skill of the player's sounds like as it is used, by the skill's own tags: a melee attack is a swing, heavy
+	 * with a greatsword, a greataxe or a warhammer and light with anything else; a projectile that is no spell is a shot;
+	 * and everything else is a cast. `HeldWeapon` is asked only for a skill whose tags name no weapon, which is the basic
+	 * attack. BY THE WEAPON AND NOT BY THE SLOT: a dagger's Heavy skill is used three times a second.
+	 */
+	static const FCataclysmSoundCue* UseOf(const FGameplayTagContainer& SkillTags, const FString& HeldWeapon);
+
 	/** Every package path in the table, each once. The cooker is given this list (CataclysmEditor.cpp). */
 	static TArray<FString> AllPackagePaths();
 };
@@ -89,11 +102,28 @@ struct CATACLYSM_API FCataclysmSoundCues
 /** Decides whether a cue may start now: how often one cue repeats, and how many of one bus sound at once. */
 struct CATACLYSM_API FCataclysmSoundLimiter
 {
+	/** What came of a start that was allowed. */
+	struct FStarted
+	{
+		/** Names this start, for the caller to keep beside what it plays. Never nought. */
+		uint32 Id = 0;
+
+		/** The start whose sound must be stopped to make room, or nought. */
+		uint32 Stop = 0;
+	};
+
 	/** The most sounds of one bus at once. */
 	static int32 MostAtOnce(ECataclysmSoundBus Bus);
 
-	/** Whether the cue may start at `Now`, in seconds. Yes also records that it did. */
-	bool TryStart(const FCataclysmSoundCue& Cue, double Now);
+	/**
+	 * Whether the cue may start at `Now`, in seconds. Yes also records that it did.
+	 *
+	 * ON `Combat` A FULL BUS REFUSES NOTHING: the oldest sound of the same cue gives its place up, or the oldest of the bus
+	 * when there is none, and `Out->Stop` names it. Until 2026-12-22 the new one was refused, and by a replay of
+	 * the owner's log of that day 22% of the moments in which a blow landed had no sound. The other buses refuse, as before: a voice cut
+	 * off in the middle is worse than one that is missing.
+	 */
+	bool TryStart(const FCataclysmSoundCue& Cue, double Now, FStarted* Out = nullptr);
 
 	/** The cue was stopped at `Now`: its place is free, and it may start again after `Seconds` whatever its gap. */
 	void Stopped(const FCataclysmSoundCue& Cue, double Now, double Seconds);
@@ -105,8 +135,10 @@ private:
 	{
 		const FCataclysmSoundCue* Cue;
 		double EndsAt;
+		uint32 Id;
 	};
 
 	TMap<const FCataclysmSoundCue*, double> LastStart;
 	TArray<FPlaying> Playing;
+	uint32 LastId = 0;
 };

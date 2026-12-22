@@ -480,6 +480,9 @@ HOOKS = {
             "UCataclysmCombatEvents::NoteCreatureAbility":
                 "announcing a creature's ability with no wind-up as a "
                 "skill used, issue #41",
+            "UCataclysmCombatEvents::NoteCreatureBeginsAttack":
+                "announcing a creature beginning an attack, wound up or not, "
+                "which its voice begins with, issue #2817",
             "UCataclysmCombatEvents::NoteWarning":
                 "announcing a wound-up attack that marked nothing on the "
                 "ground, which plays the cast sound, issue #2817",
