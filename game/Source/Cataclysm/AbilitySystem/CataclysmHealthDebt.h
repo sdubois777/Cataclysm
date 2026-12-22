@@ -38,8 +38,8 @@ class UAbilitySystemComponent;
  *
  * FIVE PLACES TOUCH IT AND NO MORE.
  *
- *   deferring   `UCataclysmSkillTemplate::PayHealthCost`, which is the one place
- *               a health cost is worked out. It also extends an outstanding debt
+ *   deferring   `UCataclysmSkillTemplate::TakeHealthCost`, which is the one place
+ *               a health cost is taken. It also extends an outstanding debt
  *               there, because paying is what extends it.
  *   settling    `ACataclysmCharacterBase::RegenerationStep`, the per-character
  *               timer that already runs regeneration and leech. The lethal check
@@ -400,6 +400,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Health Debt")
 	static float AmountUnpayable(float Charge, float CurrentHealth,
 								 float LeastHealthLeft);
+
+	/**
+	 * The largest cost of which no more than `Health` is taken at once, the share this character owes instead taken off it.
+	 * WITHOUT LIMIT for one that owes the whole of every cost, and for one whose unpayable cost becomes debt (Rock Bottom).
+	 * For a mana cost paid from health, which never takes the last health: the owner's Masochist tree edit of 2026-12-21.
+	 */
+	static float LargestCostTakenFrom(const UAbilitySystemComponent* AbilitySystem, float Health);
 
 	/**
 	 * Clear what this character owes, because its health has just dropped low.

@@ -620,6 +620,7 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 	FCataclysmSkillBarSlot Box;
 	Box.bFilled = true;
 	Box.FervourCost = Priced->FervourCostFor(Abilities);
+	Box.FervourPaidFromHealth = Priced->FervourShortfallPaidFromHealth(Abilities, Box.FervourCost);
 	Box.ManaCost = Priced->ManaCostFor(Abilities);
 	Box.bCostPaidFromHealth =
 		UCataclysmGameplayAbility::CostPool(Abilities) == UCataclysmVitalAttributeSet::GetHealthAttribute();

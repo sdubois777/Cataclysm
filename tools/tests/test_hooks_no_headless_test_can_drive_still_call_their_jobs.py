@@ -716,7 +716,7 @@ DEATHS_THAT_MUST_BE_LOGGED = [
      "owed",
      "a character killed by owing more health than it had"),
     (ABILITY_SYSTEM / "CataclysmSkillTemplate.cpp", "void",
-     "UCataclysmSkillTemplate::PayHealthCost",
+     "UCataclysmSkillTemplate::TakeHealthCost",
      "cost %.1f health",
      "deferred",
      "what a skill charged in health, and how much of it was put off"),

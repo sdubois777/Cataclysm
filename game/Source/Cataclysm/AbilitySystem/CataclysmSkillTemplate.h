@@ -611,7 +611,8 @@ public:
 	 * What this skill cost the last time it was used, as a percentage of the
 	 * character's maximum health. Issue #983.
 	 *
-	 * WRITTEN BY `PayHealthCost` AND READ WHEN A BLOW IS DEALT. The Masochist's
+	 * WRITTEN BY `PayHealthCost` (and by `PayTheCostMovedOntoHealth`, for the two
+	 * starts that pay and are no use) AND READ WHEN A BLOW IS DEALT. The Masochist's
 	 * Grand Tithe node asks about "a skill whose health cost is above 10% of
 	 * your maximum health", and nothing anywhere recorded what a skill had cost.
 	 *
@@ -3077,6 +3078,14 @@ public:
 											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None,
 											   TSharedPtr<FCataclysmOneCastsSweeps> OneCast = nullptr);
 
+	/**
+	 * Take from health what the last commit moved onto it, the mana cost health pays for and an Ultimate's missing Fervour,
+	 * AND NOTHING ELSE A USE'S HEALTH COST HOLDS. For the two starts that pay a skill's cost and are no use of it, so that
+	 * never reach `PayHealthCost`: a free start that pays (`bFreeRepeatPaysCost`) and a skill trap's press. Public for the
+	 * press, which `UCataclysmAbilitySystemComponent` makes. The owner's Masochist tree edit of 2026-12-21, changes 11, 15.
+	 */
+	void PayTheCostMovedOntoHealth(UAbilitySystemComponent* AbilitySystem);
+
 protected:
 
 	/**
@@ -3113,7 +3122,8 @@ protected:
 	 * Take the health this cast costs, and generate Fervour from it.
 	 *
 	 * TWO COSTS, MEASURED AGAINST DIFFERENT THINGS, AND THAT IS DELIBERATE.
-	 * Issue #970.
+	 * Issue #970. AND BEFORE BOTH, a mana cost this character pays from health,
+	 * an amount (`ManaCostMovedOntoHealthThisCast`), since 2026-12-21.
 	 *
 	 *   the SKILL's own `HealthCostPercent` is a share of CURRENT health, which
 	 *   is what makes it self-limiting: each cast costs less than the last, so
@@ -3138,6 +3148,19 @@ protected:
 	 * nothing.
 	 */
 	void PayHealthCost();
+
+	/**
+	 * Take `Cost` from health, or owe the part this character owes, and tell every rule that asks about a health cost.
+	 * WHAT EVERY PAYER OF A HEALTH COST ENDS IN: `PayHealthCost` for a use, `PayTheCostMovedOntoHealth`, and each later
+	 * throw of a held rack (`UCataclysmProjectileSkill::PayForAHeldThrow`). One call is one payment.
+	 */
+	void TakeHealthCost(UAbilitySystemComponent* AbilitySystem, float Cost);
+
+	/**
+	 * What the last commit moved onto health of the mana cost (`ManaCostMovedOntoHealthThisCast`), and `Percent` of the
+	 * current health that leaves. NEITHER TAKES THE LAST HEALTH: see `LeastHealthAfterCurrentHealthCost`.
+	 */
+	float CostFromCurrentHealth(const UAbilitySystemComponent* AbilitySystem, float Percent) const;
 
 	/**
 	 * What this character adds to every skill's health cost, as a percentage of

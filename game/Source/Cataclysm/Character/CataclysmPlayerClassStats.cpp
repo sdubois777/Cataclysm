@@ -2430,6 +2430,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_held_counts_twice_up_to"),
 		// Flagellant, read by UCataclysmSkillEffects::DealAtOnceWhatWouldKill. Above nought means held.
 		TEXT("damage_over_time_dealt_at_once_when_it_would_kill"),
+		// Sanguine Ledger, read by UCataclysmGameplayAbility::FervourShortfallPaidFromHealth. Above nought means held.
+		TEXT("ultimate_fervour_shortfall_paid_from_health"),
 	};
 	return Stats;
 }

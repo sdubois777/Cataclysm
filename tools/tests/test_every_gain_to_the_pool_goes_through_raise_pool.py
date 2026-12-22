@@ -47,7 +47,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     ("game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp", "UCataclysmRegeneration::TopUp"): (
         1, "a top-up of a pool other than the class resource; the class resource goes through RaisePool"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility::ApplyCost"): (
-        2, "a skill's Fervour cost and its charged Fervour, both negative changes"),
+        1, "a skill's Fervour cost, a negative change; a cost paid from health is taken by `TakeHealthCost` since the "
+           "owner's Masochist tree edit of 2026-12-21"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility::ApplyCooldown"): (
         1, "Fervour borrowed for a cooldown, a negative change"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp",
@@ -83,7 +84,7 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         1, "Persistent Systems' regeneration, a gadget's health"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::StepUnreservedSkillTrap"): (
         1, "Calculated Chaos's drain, taken from the pool"),
-    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::PayHealthCost"): (
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::TakeHealthCost"): (
         1, "health, not the pool"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::PayManaOnHitTo"): (
         1, "mana, not the pool"),

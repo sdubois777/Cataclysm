@@ -14793,13 +14793,18 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	// THE PRESS IS THE SKILL USE (T19): THE COST PAID AND THE COOLDOWN STARTED by the skill's own two calls, which a
 	// commit makes, and the skill-used notice sent, so `skill_use` is raised for the press. The trap's cast later is a
 	// free start and raises none. WHAT A USE DOES BESIDES, AND THE PRESS DOES NOT: a health cost (a skill with one is
-	// never cast by a trap), the next-use charges, the Nth-attack count and the windows a use opens.
+	// never cast by a trap), the next-use charges, the Nth-attack count and the windows a use opens. But what this
+	// character pays from health IN PLACE of the skill's own cost is that cost, and is taken last, as a use takes it.
 	const FGameplayAbilityActivationInfo Activation;
 	Ability->ApplyCost(Handle, Info, Activation);
 	Ability->ApplyCooldown(Handle, Info, Activation);
 	const FVector At = Placed->GetActorLocation();
 	UCataclysmCombatEvents::NoteSkillUsed(Player, Ability->DisplayedName(), Ability->SkillTagsForStats(), Slot, &At,
 										  /*bHasCooldown=*/Ability->GetBaseCooldown() > 0.0f);
+	if (UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability))
+	{
+		Pressed->PayTheCostMovedOntoHealth(this);
+	}
 	return true;
 }
 

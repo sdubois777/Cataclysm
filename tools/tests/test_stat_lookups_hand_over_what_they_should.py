@@ -922,6 +922,10 @@ INVENTORY = {
      'FName(DamageOverTimeDealtAtOnceStat), FGameplayTagContainer(), 0.0f'):
         "Flagellant's switch, asked of whoever laid the damage over time; it is "
         'for all of it together, so no one ailment is asked with',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
+     'FName(FervourShortfallPaidFromHealthStat), FGameplayTagContainer(), 0.0f'):
+        "Sanguine Ledger's switch, asked before a use is paid for; the skill's "
+        'slot has already said that it is the Ultimate, so no tag is asked with',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
      'FName(OverflowDamagePerFervourStat), FGameplayTagContainer(), 0.0f'):
         "what a second's overflow of Fervour deals, Communion of Pain; no "

@@ -641,6 +641,14 @@ float UCataclysmHealthDebt::AmountUnpayable(float Charge, float CurrentHealth,
 	return FMath::Max(0.0f, Charge - Available);
 }
 
+float UCataclysmHealthDebt::LargestCostTakenFrom(const UAbilitySystemComponent* AbilitySystem, float Health)
+{
+	const float ShareTakenAtOnce = 1.0f - DeferredSharePercent(AbilitySystem) / 100.0f;
+	return ShareTakenAtOnce <= 0.0f || UnpayableBecomesDebt(AbilitySystem)
+		? TNumericLimits<float>::Max()
+		: FMath::Max(0.0f, Health) / ShareTakenAtOnce;
+}
+
 float UCataclysmHealthDebt::ClearOnDroppingLow(AActor* Character)
 {
 	if (!Character)

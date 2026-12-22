@@ -3916,7 +3916,7 @@ public:
 	 * had happened. `CurrentConditions` turns this timestamp into the seconds
 	 * since, and the pipeline compares that against the node's window.
 	 *
-	 * CALLED FROM `UCataclysmSkillTemplate::PayHealthCost` AND NOWHERE ELSE,
+	 * CALLED FROM `UCataclysmSkillTemplate::TakeHealthCost` AND NOWHERE ELSE,
 	 * because that is the one place a health cost is taken. If a second place
 	 * ever charges health it has to call this too, and a bonus that silently
 	 * never opened its window is what would otherwise happen.

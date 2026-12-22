@@ -86,7 +86,7 @@ struct FCataclysmDeathNotice;
  *   damage    `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, in the
  *             branch where the Damage meta attribute has been resolved and the
  *             amounts that reached health and the energy shield are known
- *   cost      `UCataclysmSkillTemplate::PayHealthCost`
+ *   cost      `UCataclysmSkillTemplate::TakeHealthCost`
  *   healing   `UCataclysmRegeneration::TopUp`, which is the one place both
  *             health regeneration and life leech restore health through
  */

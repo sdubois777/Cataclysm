@@ -65,7 +65,7 @@ public:
 	 * lower a character's health and only the first is a gameplay effect:
 	 *
 	 *   a blow                a gameplay effect on the Damage meta attribute
-	 *   a health cost         `UCataclysmSkillTemplate::PayHealthCost`
+	 *   a health cost         `UCataclysmSkillTemplate::TakeHealthCost`
 	 *   a debt draining out   `UCataclysmHealthDebt::DrainIfDue`
 	 *
 	 * The last two call `UAbilitySystemComponent::ApplyModToAttribute`, so a
