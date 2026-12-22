@@ -9458,14 +9458,21 @@ float UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent() const
 UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::CountingBurningHits(const AActor* Attacker, const AActor* Target,
 																	  const UGameplayAbility* Skill)
 {
-	// THE CHEAPEST QUESTION FIRST: nearly every hit in the game is on something that is not burning. AN AURA'S PULSE IS NOT A
-	// HIT (the owner, 2026-12-21), and is told by the skill that made it, as `UCataclysmSkillEffects::IsAnAurasPulse` tells it.
-	if (!UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag()) || Cast<UCataclysmAuraSkill>(Skill)
-		|| !UCataclysmTargeting::IsHostileTo(Target, Attacker))
+	// THE CHEAPEST QUESTION FIRST: nearly every hit in the game is on something that is not burning. OR ON ONE WHOSE FIRE THIS
+	// VERY BLOW'S SKILL HAS JUST PUT OUT, which it does before the blow lands (`UCataclysmSkillTemplate::ConsumeBurnFrom`).
+	// AN AURA'S PULSE IS NOT A HIT (the owner, 2026-12-21), and is told by the skill that made it, as
+	// `UCataclysmSkillEffects::IsAnAurasPulse` tells it.
+	const UCataclysmSkillTemplate* By = Cast<UCataclysmSkillTemplate>(Skill);
+	const bool bBurned = UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag())
+		|| (By && By->SpendAFireTakenFrom(Target));
+	if (!bBurned || Cast<UCataclysmAuraSkill>(Skill) || !UCataclysmTargeting::IsHostileTo(Target, Attacker))
 	{
 		return nullptr;
 	}
-	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Attacker);
+	// AND THE HIT OF A FOLLOWER WHOSE HITS COUNT AS ITS COMMANDER'S IS COUNTED BY THE COMMANDER'S BUFF: the Ritualist's
+	// Conduit, by the project owner's ruling of 2026-12-20 that every on-hit effect of the commander's fires for it.
+	const AActor* CountedAs = UCataclysmCommand::CommanderCountedFor(Attacker);
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(CountedAs ? CountedAs : Attacker);
 	if (!Mine)
 	{
 		return nullptr;
@@ -11452,10 +11459,25 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// AND A SWAP LEAVES ONE TOO, for the reason the blink does and with the same
 	// wording behind it. Vesselstep: "leaving both burning for 4 seconds". The
 	// point left behind stops being the caster's position the moment it arrives.
+	//
+	// THE TWO PATCHES OF A TRADE WHOSE GROUND FOLLOWS THE CREATURE ARE ONE CAST'S, as the patches of Earthquake's star are
+	// (`LeaveGroundStarAt`): neither merges into the other, and "only one persistent AOE" ends neither. Without this the
+	// patch at the arrival took the place of the one told to follow whenever the creature had stood within the patch's 3
+	// metres, and commanded creatures walk about that near. An enemy in both is burned once a second between them, as by the
+	// one merged patch. A use without the row lays them as it always has.
+	TSharedPtr<FCataclysmOneCastsSweeps> BothEnds = LayingForOneCast;
+	if (SwapGroundFollowsPartner())
+	{
+		BothEnds = MakeShared<FCataclysmOneCastsSweeps>();
+	}
 	if (Params.MovementMode == ECataclysmMovementMode::Blink
 		|| Params.MovementMode == ECataclysmMovementMode::Swap)
 	{
-		ACataclysmGroundZone* Left = LeaveGroundAt(Start);
+		ACataclysmGroundZone* Left = nullptr;
+		{
+			TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
+			Left = LeaveGroundAt(Start);
+		}
 
 		// AND IT GOES WITH THE CREATURE THAT NOW STANDS THERE, WHEN A ROW SAYS SO (DEM-STF-M-6, 2026-12-21).
 		if (Left && SwapGroundFollowsPartner())
@@ -11727,6 +11749,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else
 	{
+		// ONE CAST'S WITH THE PATCH AT THE START, when that one follows the creature. See `BothEnds`.
+		TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
 		LeaveGroundAt(ArrivedAt);
 	}
 
@@ -12151,7 +12175,7 @@ bool UCataclysmMovementSkill::GatherAFreshCircle(const FVector& Around)
 	return true;
 }
 
-bool UCataclysmMovementSkill::NoteADeathWhileItRuns()
+bool UCataclysmMovementSkill::NoteADeathWhileItRuns(const AActor* Victim)
 {
 	if (!IsActive() || Params.MovementMode != ECataclysmMovementMode::Flicker
 		|| !UCataclysmKillFervour::CountsTheDeathsWhileItRuns(Params))
@@ -12167,7 +12191,9 @@ bool UCataclysmMovementSkill::NoteADeathWhileItRuns()
 	// for every death heard of while it runs, whether or not the dance's ceiling has been reached.
 	if (Params.KillFervour > 0.0f && Self)
 	{
-		UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Self), Params.KillFervour, /*bForAKill=*/true);
+		// WHOEVER KILLED IT, and a kill's payment only when it is the dancer's kill (Cold Blood, DTH-SW-P-4).
+		UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Self), Params.KillFervour,
+									  /*bForAKill=*/UCataclysmKillFervour::IsCreditedTo(Victim, Self));
 	}
 
 	// "AND ADDS HALF A SECOND TO IT, UP TO 8 SECONDS IN ALL." Issue #2885, N10. The stop timer is reset to what is left

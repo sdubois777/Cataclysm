@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -332,6 +333,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAshenEdgeThirdHitTest,
  * is out, and B, within Ashen Edge's 4 m of A, is alight; C still burns. A fourth swing, at A which no longer burns, deals
  * what the first did and is not counted; nor are a tick and a retaliation on C, which are not such hits. LANE 1, CONTROL,
  * no row: the third hit deals what the first did, A still burns and B does not.
+ *
+ * FOUR MORE LANES, all with the row, A set alight before each hit: the third deals half more and leaves no fire. A swing
+ * that puts the fire out itself before it lands, as Quench does, and one at A when it does not burn counts nothing. The
+ * user's Imp, and an enemy the user has taken, under the Ritualist's Conduit keystone, which makes their hits the user's.
+ * CONTROL, the Imp without Conduit: its three blows deal the same, none is counted and A burns on.
  */
 bool FCataclysmAshenEdgeThirdHitTest::RunTest(const FString&)
 {
@@ -416,6 +422,112 @@ bool FCataclysmAshenEdgeThirdHitTest::RunTest(const FString&)
 			TestEqual(TEXT("a hit on an enemy that does not burn deals its plain damage"), Fourth / First, 1.0f, 0.01f);
 			TestEqual(TEXT("and is not counted"), Edge->BurningHitsCounted, 0);
 		}
+	}
+
+	struct FStriker
+	{
+		const TCHAR* What;
+		bool bQuenches;
+		bool bTaken;
+		bool bCounts;
+	};
+	const FStriker Strikers[] = {
+		{TEXT("a swing that puts the fire out itself"), true, false, true},
+		{TEXT("the user's Imp under Conduit"), false, false, true},
+		{TEXT("an enemy the user has taken, under Conduit"), false, true, true},
+		{TEXT("control: the user's Imp without Conduit"), false, false, false},
+	};
+	for (int32 Which = 0; Which < static_cast<int32>(UE_ARRAY_COUNT(Strikers)); ++Which)
+	{
+		const FStriker& Striker = Strikers[Which];
+		const bool bConduit = Striker.bCounts && !Striker.bQuenches;
+		const FVector Origin(0.0f, LaneApart * (2 + Which), 0.0f);
+		const FVector Beside = Origin + FVector(1.0f * M, 1.0f * M, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* A = EnemyAt(World, Origin + FVector(2.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and an enemy"), User && A))
+		{
+			return false;
+		}
+		Wear(User, {{UCataclysmSelfBuffSkill::BuffThirdBurningHitConsumesStat, 50.0f, AshenEdgeRowTags},
+					{TEXT("minion_hits_count_as_yours"), bConduit ? 1.0f : 0.0f}});
+		UCataclysmSelfBuffSkill* Edge = Grant<UCataclysmSelfBuffSkill>(
+			User, ECataclysmAbilitySlot::Support, AshenEdgeCell, AshenEdgeTags, TEXT("Ashen Edge"));
+		UCataclysmStrikeSkill* Quench = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Angle=60; MaxTargets=1; ConsumeBurn=1"),
+			TEXT("Type.Melee, Slot.Heavy"), TEXT("A swing that puts fires out"), 100.0f);
+		ACataclysmMinion* Imp = nullptr;
+		ACataclysmEnemyCharacter* Taken = nullptr;
+		if (Striker.bTaken)
+		{
+			Taken = EnemyAt(World, Beside);
+			if (!TestTrue(TEXT("set-up: the user takes an enemy"), Taken && UCataclysmCommand::Subjugate(User, Taken)))
+			{
+				return false;
+			}
+			Taken->SetAttackDamage(100.0f);
+		}
+		else if (!Striker.bQuenches)
+		{
+			Imp = ACataclysmMinion::Spawn(User, Beside, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Imp"));
+		}
+		const AActor* Follower = Taken ? static_cast<const AActor*>(Taken) : static_cast<const AActor*>(Imp);
+		if (!TestTrue(TEXT("set-up: Ashen Edge goes up, and somebody to strike"),
+					  Edge && Quench && (Follower || Striker.bQuenches) && Use(User, Edge) && Edge->IsActive())
+			|| !TestEqual(TEXT("set-up: whether the follower's blows count as the user's"),
+						  UCataclysmCommand::BlowsCountAsTheCommanders(Follower), bConduit))
+		{
+			return false;
+		}
+		const auto Strike = [&]()
+		{
+			const float Before = LostBy(A);
+			if (Taken)
+			{
+				UCataclysmSkillEffects::ApplyHit(Taken, A, 100.0f);
+			}
+			else if (Imp)
+			{
+				Imp->AttackTarget(A);
+			}
+			else
+			{
+				TestEqual(TEXT("set-up: the swing strikes one"), Quench->SwingOnce(), 1);
+			}
+			return LostBy(A) - Before;
+		};
+		const auto AlightThenStruck = [&]()
+		{
+			TestTrue(TEXT("set-up: the enemy burns"), (Burns(A) || SetAlight(User, A)) && Burns(A));
+			return Strike();
+		};
+
+		const float First = AlightThenStruck();
+		TestEqual(TEXT("whether the first hit left the fire burning"), Burns(A), !Striker.bQuenches);
+		float OnNoFire = 0.0f;
+		if (Striker.bQuenches)
+		{
+			OnNoFire = Strike();
+			TestEqual(TEXT("A HIT THAT PUTS THE FIRE OUT ITSELF COUNTS, and the next, on no fire, does not"),
+					  Edge->BurningHitsCounted, 1);
+		}
+		const float Second = AlightThenStruck();
+		const int32 Counted = Edge->BurningHitsCounted;
+		const float Third = AlightThenStruck();
+		AddInfo(FString::Printf(TEXT("ASHEN EDGE, %s: hits %.2f, %.2f, %.2f, on no fire %.2f; counted %d before the third, "
+									 "%d after; the enemy burns %d"),
+								Striker.What, First, Second, Third, OnNoFire, Counted, Edge->BurningHitsCounted, Burns(A)));
+		if (!TestTrue(TEXT("set-up: the hits land"), First > 0.0f && Second > 0.0f))
+		{
+			return false;
+		}
+		TestEqual(*FString::Printf(TEXT("OF THE FIRST TWO HITS ON A BURNING ENEMY, THIS MANY ARE COUNTED: %s"), Striker.What),
+				  Counted, Striker.bCounts ? 2 : 0);
+		TestEqual(*FString::Printf(TEXT("THE THIRD AGAINST THE FIRST: %s"), Striker.What), Third / First,
+				  Striker.bCounts ? 1.5f : 1.0f, 0.01f);
+		TestEqual(*FString::Printf(TEXT("whether the enemy burns after the third: %s"), Striker.What), Burns(A),
+				  !Striker.bCounts);
+		TestEqual(TEXT("and the count stands at nought"), Edge->BurningHitsCounted, 0);
 	}
 	return true;
 }
@@ -596,6 +708,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColdBloodKillsAddTimeTest,
  * own payment for a kill pays nothing and adds nothing, and one not for a kill is paid; a row that takes Fervour on a kill
  * still takes it. Six more kills stop at 12 seconds, and it ends then, after which a kill pays again. LANE 1, CONTROL, no
  * row: the kill pays its 10 and Cold Blood ends after 6 seconds.
+ *
+ * IN BOTH, A WEAPON BURIED IN A HOST THAT PAYS 2 FOR ITS DEATH, as Hungering Soul's does whoever killed the host: with the
+ * row a host the player killed pays nothing, one an ally killed pays its 2, and one the player's own Imp killed pays its
+ * 2 until a row makes its followers' kills the player's, and nothing after. CONTROL: without the row every one pays.
  */
 bool FCataclysmColdBloodKillsAddTimeTest::RunTest(const FString&)
 {
@@ -669,6 +785,47 @@ bool FCataclysmColdBloodKillsAddTimeTest::RunTest(const FString&)
 		TestEqual(TEXT("and what one pays for something else is paid"), UCataclysmFervour::GainStated(System, 5.0f), 5.0f,
 				  0.01f);
 
+		// A PAYMENT FOR A DEATH WHOEVER DEALT IT. Each host stands by itself 20 m off, so its weapon reaches nobody else.
+		ACataclysmEnemyCharacter* Ally = UserAt(World, FVector(-3.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Player, FVector(0.0f, -3.0f * M, 0.0f), /*Lifetime=*/600.0f,
+														/*bBurns=*/false, TEXT("Imp"));
+		if (!TestTrue(TEXT("set-up: an ally and an Imp"), Ally && Imp))
+		{
+			return false;
+		}
+		const auto PaidForAHostKilledBy = [&](AActor* Killer, float Along)
+		{
+			ACataclysmEnemyCharacter* Host = EnemyAt(World, FVector(-20.0f * M, Along * M, 0.0f));
+			UCataclysmBuriedWeapon* Soul =
+				Host ? UCataclysmBuriedWeapon::BuryIn(Host, Player, /*RangeCm=*/50.0f, /*InDamagePercent=*/100.0f,
+													  FGameplayTagContainer(), /*bInBurns=*/false)
+					 : nullptr;
+			if (!TestNotNull(TEXT("set-up: a weapon buried in a host"), Soul))
+			{
+				return -1.0f;
+			}
+			Soul->KillFervour = 2.0f;
+			UCataclysmSkillEffects::ApplyDirectDamage(Killer, Host, 10.0f);
+			TestTrue(TEXT("set-up: the host's last blow is the killer's"),
+					 SystemOf(Host)->GetLastBlow().Attacker.Get() == Killer);
+			const float Held = FervourOf(Player);
+			UCataclysmBuriedWeapon::LeapFromDying(Host);
+			return FervourOf(Player) - Held;
+		};
+		TestEqual(bRow ? TEXT("A MARK'S PAYMENT FOR A KILL OF THE PLAYER'S OWN IS TAKEN TOO")
+					   : TEXT("control: without the row a mark pays for the player's own kill"),
+				  PaidForAHostKilledBy(Player, 0.0f), bRow ? 0.0f : 2.0f, 0.01f);
+		TestEqual(TEXT("ONE FOR A KILL AN ALLY MADE IS PAID"), PaidForAHostKilledBy(Ally, 10.0f), 2.0f, 0.01f);
+		TestEqual(TEXT("AND ONE FOR A KILL OF AN IMP WHOSE KILLS ARE ITS OWN"), PaidForAHostKilledBy(Imp, 20.0f), 2.0f,
+				  0.01f);
+		WearOnAPlayer(Player, {{UCataclysmFervour::FollowerKillsCountAsYoursStat, 1.0f}});
+		TestEqual(bRow ? TEXT("AND NOT ONE FOR AN IMP'S KILL THAT COUNTS AS THE PLAYER'S")
+					   : TEXT("control: without the row that one pays too"),
+				  PaidForAHostKilledBy(Imp, 30.0f), bRow ? 0.0f : 2.0f, 0.01f);
+		TestEqual(TEXT("none of which adds a second"), ColdBlood->TotalDuration, bRow ? 7.0f : 6.0f, 0.01f);
+		// GONE BEFORE THE CLOCK RUNS BELOW, so it attacks nobody.
+		Imp->Destroy();
+
 		Pays.Percent = -4.0f;
 		System->SetPoolActions({Pays});
 		Before = FervourOf(Player);
@@ -704,8 +861,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExhumeTwoReapersTest,
 /**
  * TWO LANES FOR EACH OF THREE CHARACTERS. FIRST LANE, CONTROL, none of Exhume's rows: used on an enemy 3 m away it raises
  * one Bone Reaper, whose health, blow and reserve, and what the enemy lost, are kept. SECOND LANE, with the three rows:
- * two rise, each at 60% of that health and blow, the health standing after the commander's health step; between them they
- * reserve what the one did, each half of it; and the enemy lost what it lost before, struck once and not once for each.
+ * two rise, each at 60% of that health and blow, the health standing after each Reaper's own health step; between them they
+ * reserve what the one did, each half of it; and the enemy lost what it lost before, struck once and not once for each. A
+ * row of 50% increased minion health worn after they rose then reaches each at the same 60%.
  *
  * THE THREE CHARACTERS DIFFER IN WHAT ELSE LOWERS A MINION'S RESERVE (ruled 2026-12-21: "exactly what one reserves, also
  * with another source of less reserve"). One has nothing else, and the Reaper raised without the rows reserves the skill's
@@ -770,7 +928,11 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		UCataclysmNecromancerArmy::HealthStep(User);
+		// THE LIVE HEALTH STEP IS A FOLLOWER'S, so each Reaper is given it, as the quarter-second step gives it.
+		for (ACataclysmMinion* Reaper : Exhume->Minions)
+		{
+			UCataclysmNecromancerArmy::HealthStep(Reaper);
+		}
 		float Reserved = 0.0f;
 		for (const ACataclysmMinion* Reaper : Exhume->Minions)
 		{
@@ -805,6 +967,13 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 			TestEqual(TEXT("and so does the commander, counted over everything it commands"),
 					  UCataclysmCommand::ReservedFervourOf(User), OneReserve, 0.001f);
 			TestEqual(TEXT("AND THE ENEMY IS HEWN ONCE"), LostBy(Hewn), HewnFor, 0.01f);
+			Wear(User, {Character.Else, {TEXT("minion_health"), 50.0f, TEXT(""), ECataclysmStatBucket::Increased}});
+			for (ACataclysmMinion* Reaper : Exhume->Minions)
+			{
+				UCataclysmNecromancerArmy::HealthStep(Reaper);
+				TestEqual(TEXT("AND A LATER MINION HEALTH ROW REACHES IT AT THE SAME SHARE: 60% OF 150%"),
+						  Read(Reaper, UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) / WholeHealth, 0.9f, 0.001f);
+			}
 		}
 		else
 		{

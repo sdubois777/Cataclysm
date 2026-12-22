@@ -2133,7 +2133,7 @@ int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer, const AActor* Victim)
 		else if (UCataclysmMovementSkill* Move =
 					 Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
 		{
-			Told += Move->NoteADeathWhileItRuns() ? 1 : 0;
+			Told += Move->NoteADeathWhileItRuns(Victim) ? 1 : 0;
 		}
 	}
 
@@ -3091,6 +3091,7 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 	const TArray<AActor*>& Targets)
 {
 	TArray<AActor*> Consumed;
+	FiresTakenForTheBlow.Reset();
 	if (!Params.bConsumeBurn || Targets.IsEmpty())
 	{
 		return Consumed;
@@ -3117,6 +3118,7 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 		if (UCataclysmSkillEffects::RemoveEffectsGranting(Target, Burn) > 0)
 		{
 			Consumed.Add(Target);
+			FiresTakenForTheBlow.Add(Target);
 		}
 	}
 
@@ -3128,6 +3130,11 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 	}
 
 	return Consumed;
+}
+
+bool UCataclysmSkillTemplate::SpendAFireTakenFrom(const AActor* Target) const
+{
+	return Target && FiresTakenForTheBlow.RemoveSingle(Target) > 0;
 }
 
 bool UCataclysmSkillTemplate::BurstsAreItsHits() const
