@@ -913,7 +913,8 @@ packaged game's log will show whether the count falls.
 
 **The fault.** A reading that is exactly on a step can be held as a hair under it, 9.999999 for 10, and rounding down
 then paid one step too few. **All 22 places** in the stat pipeline that count whole steps now go through one function that
-allows a ten-thousandth of a step.
+allows a ten-thousandth of a step, and never more than half a unit of what is counted: a ten-thousandth of a step of
+100,000 kills is 10 kills.
 
 ### Tests
 
@@ -1365,13 +1366,23 @@ desktop, so every branch waits for the whole run of the one before it.
 | What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
 | What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
 | A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
+| A run in one editor, and a narrower prefix | The declared names are compared with the tests that ran there too | Less than 18,400 MB of free memory makes the plain command run in one editor by itself, and a declared test that did not run then left the exit code at 0. A review the same day found it |
+| The code an editor ends with | Any other than 0 fails the run | An editor that crashes after its last test has every result in its log, so nothing else shows it; the same review. Measured the same day: an editor with 12 failed tests of 815 ended with 0, and so did two whose 285 tests all passed |
+| Names that cannot all run | A name declared more than once, a declared name without `Cataclysm` in it, and a group of several that ran no test each fail the run | The same review: a test never ran, and the exit code was 0 |
 | How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
-| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and each editor takes about 28 seconds to reach its first test |
+| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and an editor takes about 15 seconds to reach its first test when it starts alone, 16 to 30 when four start together |
 | Making single tests faster | None changed | None could be made faster by a change that is plainly equivalent and stays out of game code |
+
+**A SENTENCE IN THE TEXT OF #3489 MISLEADS.** It says that up to about 500 s of the run in one editor passed before log
+lines about Paragon art that is not on the disk, and that each creature looks for the missing files again. Counted again
+from the same log, it is 396 s before 671,976 such lines. That is the time from each line back to the line before it. It
+also holds the rest of creating the creature and the test's own work, so it is no estimate of what looking for the files
+costs. That had not been measured when this was written.
 
 **Affects:** the new `tools/unreal_parallel.py`, `tools/unreal_test_times.json` and
 `tools/tests/test_unreal_parallel.py`; `tools/unreal_build.py` (the `tests` command, `--processes`, the declared count,
-the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an editor; `CLAUDE.md`; `.gitignore`.
+the `Group` lines); `tools/tests/conftest.py`, so that no Python test can start an editor that runs the automation tests;
+`CLAUDE.md`; `.gitignore`.
 
 ---
 

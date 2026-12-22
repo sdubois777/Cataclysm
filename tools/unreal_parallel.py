@@ -1,8 +1,7 @@
 """Run the automation tests in several headless editors at once, and show that every test ran exactly once.
 
-WHY. A whole run in one editor took 23 to 25 minutes on 2026-12-21 (8,103 and 8,108 tests), nearly all of it on one
-processor core of eight, and one Unreal run happens at a time on this desktop, so every branch waits for it. In four
-editors the same day it took 6 to 6.5 minutes.
+WHY. A whole run in one editor took 23 to 25 minutes on 2026-12-21 (8,103 and 8,108 tests), and one Unreal run happens at
+a time on this desktop, so every branch waits for it. In four editors the same day it took 6 to 6.5 minutes.
 
     python tools/unreal_build.py tests                    # the whole suite, in several editors
     python tools/unreal_build.py tests --processes 1      # the whole suite in one editor, as it was before
@@ -13,9 +12,9 @@ editors the same day it took 6 to 6.5 minutes.
 ## How the tests are divided
 
 THE ENGINE TAKES PIECES OF NAMES, NOT A LIST OF TESTS THAT WOULD FIT. Its command line holds 16,384 characters
-(`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about half a
-million. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap enough
-to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
+(`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about 610,000
+characters. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap
+enough to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
 
 A FILTER PICKS EVERY TEST WHOSE NAME HOLDS IT ANYWHERE (`picked_by`), so "Cataclysm.A" picks tests of
 `Cataclysm.CreatureCataclysm.` as well. Units that pick each other's tests are made one unit (`joined`).
@@ -32,19 +31,23 @@ WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40%
 | The asset registry's cache in `game/Intermediate`, which every editor writes | `NO_ASSET_CACHE_WRITE`: read only |
 | The MCP server's port | `unreal_build.MCP_SERVER_OFF`, as in every test editor |
 
-## What makes a run fail that one editor could not get wrong
+## What makes a run fail though every test that ran passed
 
 - An editor that crashes, never starts, or performs no test. Its share is missing, so the whole run has no count.
+- An editor that ends with another code than 0 (`unreal_build.exit_failure`). It crashed after its last test.
 - A test that ran in no editor, or in two (`coverage_problems`). It is asked of the names the source declares AND of the
   engine's own list of every test it holds, which the first editor prints. The second is what notices a test declared
   in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21, their macros having a digit in the name.
 - An editor that did not make its own Saved folder, so it shared one.
+
+A run in one editor is held to the second, and to the third for the names the source declares.
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import ctypes
 import dataclasses
 import datetime
@@ -67,7 +70,7 @@ DEFAULT_PROCESSES = 4
 
 #: What one of those editors may use at its highest, and what is left for everything else on the desktop, in megabytes.
 #: `processes_that_fit` starts fewer editors when the machine has less free than they need. The eight of those two runs
-#: used at most 4,615 to 6,143. Windows had 18,027 left to give of 38,107 in the first and 14,145 of 38,391 in the second,
+#: used at most 4,615 to 6,143. Windows had 18,027 left to give of 38,107 in the first and 14,145 of 35,645 in the second,
 #: other programs' use included.
 PROCESS_MEMORY_MB = 6_200
 MEMORY_LEFT_FREE_MB = 6_000
@@ -334,6 +337,8 @@ class ProcessResult:
 
     number: int
     seconds: float
+    #: What it ended with (`unreal_build.exit_failure`).
+    exit_code: int
     #: The log's lines that anything reads (`READ_LINES`); empty when the editor wrote no log.
     text: str
     wrote_a_log: bool
@@ -402,30 +407,39 @@ class ParallelRun:
     problems: tuple[str, ...]
 
 
-def coverage_problems(asked_for: str, declared: Sequence[str], results: Sequence[ProcessResult]) -> list[str]:
-    """Why the editors together did not run each test `asked_for` names exactly once; empty when they did.
+def coverage_problems(asked_for: str, declared: Sequence[str], ran: Iterable[str],
+                      engine_list: Sequence[str] = ()) -> list[str]:
+    """Why a run did not perform each test `asked_for` names exactly once; empty when it did. `ran` holds the full name
+    of every test that finished, once for each time it did.
 
     TWO LISTS, BECAUSE EITHER CAN MISS A TEST. The declared names are read from the source, so they still hold a test
     the binaries were built without. The engine's list holds a test the source declares in a way nothing here reads,
-    which no editor would have been given and nothing else would mention.
+    which none of several editors would have been given and nothing else would mention. One editor needs only the
+    first: it runs every test the engine holds for the filter.
     """
     prefixes = unreal_build.split_prefixes(asked_for)
-    times_run = collections.Counter(name for result in results for name in result.ran)
-    engine_list = next((result.engine_list for result in results if result.engine_list is not None), None)
-
+    times_run = collections.Counter(ran)
+    named = picked_by(declared, prefixes)
     problems = []
-    if engine_list is None:
-        problems.append("FAILED: no process printed the engine's own list of its tests, so the run has not shown that "
-                        "it holds none that the source reader missed.")
-    for whose, names in (("the source declares", declared), ("the engine holds", engine_list or ())):
-        never = sorted(set(picked_by(names, prefixes)) - set(times_run))
-        if never:
-            problems.append(f"FAILED: {len(never)} {'test' if len(never) == 1 else 'tests'} {whose} ran in no process: "
-                            f"{some_of(never)}.")
-    twice = sorted(name for name, count in times_run.items() if count > 1)
-    if twice:
-        problems.append(f"FAILED: {len(twice)} {'test' if len(twice) == 1 else 'tests'} ran more than once: "
-                        f"{some_of(twice)}.")
+
+    def fail(names: Iterable[str], why: str) -> None:
+        if some := sorted(names):
+            problems.append(f"FAILED: {len(some)} {'test' if len(some) == 1 else 'tests'} {why}: {some_of(some)}.")
+
+    fail(set(named) - set(times_run), "the source declares ran in no process")
+    fail(set(picked_by(engine_list, prefixes)) - set(times_run), "the engine holds ran in no process")
+    fail((name for name, count in times_run.items() if count > 1), "ran more than once")
+    # THE ENGINE KEEPS ONE TEST FOR A NAME, as far as its headers and the lists it logs show. The other never runs, and
+    # the name is among those that did.
+    fail((name for name, count in collections.Counter(named).items() if count > 1),
+         "declared more than once in the source, where the engine keeps one test for a name")
+    if asked_for == unreal_build.WHOLE_SUITE:
+        fail(set(declared) - set(named), f"the source declares without \"{asked_for}\" in the name, which no run picks")
+    # A GROUP THAT IS MISSPELT, OR WAS RENAMED. Asked for alone it fails, because a run that performs no test does. Beside
+    # other groups it was one line with a 0 in it.
+    for prefix in prefixes if len(prefixes) > 1 else ():
+        if not picked_by((*declared, *times_run), [prefix]):
+            problems.append(f"FAILED: no test has \"{prefix}\" in its name, so that group ran none.")
     return problems
 
 
@@ -455,7 +469,7 @@ def saves_together(results: Sequence[ProcessResult]) -> str:
         written += int(parts.group(1))
         left += int(parts.group(2))
         if parts.group(3):
-            names.append(f"{parts.group(3)} (in {saved_folder(result.number).name})")
+            names.append(f"{parts.group(3)} (in game/{saved_folder(result.number).name}/SaveGames)")
     return f"Test saves: {written} written and deleted, {left} left behind" + (": " + ", ".join(names) if names else "")
 
 
@@ -478,33 +492,41 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
 
     began = time.monotonic()
     running: dict[int, subprocess.Popen] = {}
-    took: dict[int, float] = {}
-    try:
-        for number, share in zip(numbers, divided, strict=True):
-            print(f"Process {number} of {len(divided)}: {len(share.names)} tests, recorded as {share.seconds:.0f} s.",
-                  flush=True)
-            running[number] = start(editor_command(number, share))
-        while True:
-            for number, editor in running.items():
-                if number not in took and editor.poll() is not None:
-                    took[number] = time.monotonic() - began
-            if len(took) == len(running):
-                break
-            wait(0.5)
-    finally:
-        # STOPPED IF THIS IS, as `subprocess.run` does for the one editor of an ordinary run.
-        for number, editor in running.items():
-            if number not in took:
-                editor.kill()
-
+    #: The seconds each editor took and the code it ended with, for those that have ended.
+    ended: dict[int, tuple[float, int]] = {}
     results = []
+    # OPEN FROM BEFORE THE FIRST EDITOR STARTS, though nothing is written to it until the last has ended. The one editor
+    # of an ordinary run holds this file while it runs, so another run in the same worktree waits for it and is refused
+    # (`unreal_build.delete_when_released`). These editors write to logs of their own, so without this such a run
+    # started, held the file itself, and the join below failed.
     with unreal_build.TEST_LOG.open("wb") as joined:
+        try:
+            for number, share in zip(numbers, divided, strict=True):
+                print(f"Process {number} of {len(divided)}: {len(share.names)} tests, recorded as "
+                      f"{share.seconds:.0f} s.", flush=True)
+                running[number] = start(editor_command(number, share))
+            while True:
+                for number, editor in running.items():
+                    if number not in ended and (code := editor.poll()) is not None:
+                        ended[number] = time.monotonic() - began, code
+                if len(ended) == len(running):
+                    break
+                wait(0.5)
+        finally:
+            # STOPPED IF THIS IS, as `subprocess.run` does for the one editor of an ordinary run.
+            for number, editor in running.items():
+                if number not in ended:
+                    editor.kill()
+
         for number in numbers:
             wrote = process_log(number).is_file()
-            results.append(ProcessResult(number, took[number], read_log(number, joined) if wrote else "", wrote,
+            results.append(ProcessResult(number, *ended[number], read_log(number, joined) if wrote else "", wrote,
                                          saved_folder(number).is_dir()))
     for number in numbers:
-        process_log(number).unlink(missing_ok=True)
+        # ONE ANOTHER PROCESS STILL HOLDS IS LEFT, not waited for and not a reason to lose the results (issue #2459 is
+        # about such a log): `Cataclysm.log` has its content by now, and the next run deletes it before it starts.
+        with contextlib.suppress(PermissionError):
+            process_log(number).unlink(missing_ok=True)
     for result in results:
         print(result.summary(len(results)), flush=True)
 
@@ -516,10 +538,17 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
             problems.append(f"FAILED: process {result.number} never said how many tests it performed, so it crashed or "
                             f"ran none; {len(result.ran)} finished. Its part of {unreal_build.TEST_LOG.name} starts at "
                             f"\"==== The log of test process {result.number}\".")
+        if ended_badly := unreal_build.exit_failure(result.exit_code, f"process {result.number}"):
+            problems.append(ended_badly)
         if result.wrote_a_log and not result.made_its_saved_folder:
             problems.append(f"FAILED: process {result.number} made no {saved_folder(result.number).name} folder, so it "
                             "used game/Saved, which the other processes may have been using.")
-    problems += coverage_problems(prefix, declared, results)
+    engine_list = next((result.engine_list for result in results if result.engine_list is not None), None)
+    if engine_list is None:
+        problems.append("FAILED: no process printed the engine's own list of its tests, so the run has not shown that "
+                        "it holds none that the source reader missed.")
+    problems += coverage_problems(prefix, declared, [name for result in results for name in result.ran],
+                                  engine_list or ())
     outcome = ParallelRun(
         together(results), saves_together(results),
         next((line for result in results

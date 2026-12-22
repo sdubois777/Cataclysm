@@ -345,10 +345,16 @@ namespace
 	 * A READING THAT IS A HAIR UNDER A WHOLE STEP COUNTS AS ON IT. Issue #2905: the readings are worked out in floats, so a
 	 * fifth of a maximum health can read 19.999998%, and steps of 2 then gave 9 and not 10. The hair is a ten-thousandth of
 	 * a step, far more than a float is out by and far less than any player could see.
+	 *
+	 * AND NEVER MORE THAN HALF A UNIT of what is counted: a row that counts kills has steps of 100,000, a ten-thousandth of
+	 * that is 10 kills, and 99,999 kills then paid the step. The division is made in doubles, so that half a unit is not
+	 * lost on a large count.
 	 */
 	float CataclysmWholeSteps(float Reading, float Step)
 	{
-		return FMath::FloorToFloat(Reading / Step + UE_KINDA_SMALL_NUMBER);
+		const double Hair = FMath::Min(0.0001 * static_cast<double>(Step), 0.5);
+		return static_cast<float>(
+			FMath::FloorToDouble((static_cast<double>(Reading) + Hair) / static_cast<double>(Step)));
 	}
 }
 

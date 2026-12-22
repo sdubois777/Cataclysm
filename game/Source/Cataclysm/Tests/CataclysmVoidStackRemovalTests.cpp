@@ -131,8 +131,8 @@ bool FCataclysmVoidStackRemovalOrdinaryTest::RunTest(const FString& Parameters)
 	const FCataclysmCity* City = Run->Map->Find(Outposts[0]);
 	const FCataclysmCity* Other = Run->Map->Find(Outposts[1]);
 
-	// 15 FLOORS, THE DEEPEST AN OUTPOST ROLLS, WHOSE TIMER WOULD ADD 3: the clear still takes 1.
-	Place(*Run, 9701, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 15);
+	// 10 FLOORS, THE DEEPEST AN OUTPOST ROLLS, WHOSE TIMER WOULD ADD 3: the clear still takes 1.
+	Place(*Run, 9701, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 10);
 	Place(*Run, 9702, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 8);
 	Place(*Run, 9703, ECataclysmDungeonType::Basic, ECataclysmType::Death, Outposts[0], NeverDays, 8);
 	Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& Each) { return Each.DungeonId == 9702; })->bBonus = true;
@@ -224,9 +224,10 @@ bool FCataclysmVoidStackRemovalSavesTest::RunTest(const FString& Parameters)
 	for (UCataclysmEmpireRun* Each : { Cleared, Left })
 	{
 		Each->Map->AddVoidStacks(Outposts[0], 9);
-		// 8 FLOORS, THE FIRST THIRD OF AN OUTPOST'S RANGE, ADD ONE STACK. The second's timer runs out tomorrow.
-		Place(*Each, 9721, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 8);
-		Place(*Each, 9722, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], 1.0f, 8);
+		// 6 FLOORS, THE TOP OF THE FIRST THIRD OF AN OUTPOST'S 5 TO 10, ADD ONE STACK. The second's timer runs out
+		// tomorrow.
+		Place(*Each, 9721, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 6);
+		Place(*Each, 9722, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], 1.0f, 6);
 	}
 	if (!TestEqual(TEXT("set-up: the timer adds one stack"), Cleared->FindDungeon(9722)->VoidStacksItAdds(), 1))
 	{
@@ -310,7 +311,7 @@ bool FCataclysmVoidStackRemovalFallenTest::RunTest(const FString& Parameters)
 	Run->Map->AddVoidStacks(Outposts[1], 9);
 	Place(*Run, 9741, ECataclysmDungeonType::Basic, ECataclysmType::None, Outposts[0], 1.0f, 20);
 	Run->Dungeons.Last().DefenceDamage = 1000000.0f;
-	Place(*Run, 9742, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[1], 1.0f, 8);
+	Place(*Run, 9742, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[1], 1.0f, 6);
 	Run->AdvanceDay();
 
 	const FCataclysmCity* Fallen = Run->Map->Find(Outposts[0]);

@@ -161,6 +161,7 @@ namespace CataclysmVoidSkillCodeTest
 			Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 			Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
 			Set(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute(), 0.0f);
+			Began = Health();
 			// ITS BRAIN TAKEN AWAY, or it would walk and swing while a test runs the clock.
 			Actor->DetachFromControllerPendingDestroy();
 		}
@@ -180,7 +181,8 @@ namespace CataclysmVoidSkillCodeTest
 
 		float Health() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()); }
 
-		float Lost() const { return 100000.0f - Health(); }
+		/** What it has lost of what it began with, which for a boss is not 100,000: its rarity multiplies its health. */
+		float Lost() const { return Began - Health(); }
 
 		/** How far from `Point` it stands, along the floor. */
 		float From(const FVector& Point) const
@@ -189,6 +191,9 @@ namespace CataclysmVoidSkillCodeTest
 		}
 
 		bool IsDown() const { return UCataclysmSkillEffects::IsKnockedDown(Actor); }
+
+		/** Its health once it was made. */
+		float Began = 0.0f;
 
 		ACataclysmEnemyCharacter* Actor = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
