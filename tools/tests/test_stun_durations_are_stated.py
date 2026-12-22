@@ -153,6 +153,25 @@ MINION_CHANCE_TO_APPLY = {
     ("Affixes", "Stat_Flat_minion_chance_to_stun"): ("Affixes", "Ailment_Chance_to_stun"),
 }
 
+#: Rows that PASS ON a stun the character applied some other way, as (table, row
+#: key).
+#:
+#: WHY THEY NEED AN EXEMPTION, a fourth reason. The Singularity's Common Fate
+#: (2026-12-21) reads "When you slow, hold, silence, stun, frighten or knock down
+#: an enemy, every other enemy within 2 metres of it suffers the same." How long
+#: that stun lasts is what the first enemy suffers, so the node has no length of
+#: its own to state, and any number written there would be wrong for every stun
+#: but one.
+#:
+#: THIS IS NOT A HOLE. `test_a_row_that_passes_a_stun_on_says_it_is_the_same_one`
+#: below requires each of these to say so in words.
+PASSES_ON_A_STUN = {
+    ("PassiveNodes", "Singularity_keystone_a_kC"),
+}
+
+#: What a row that passes a stun on has to say in place of a duration.
+THE_SAME_ONE = re.compile(r"\bsuffers the same\b", re.IGNORECASE)
+
 #: What a definition row has to say in place of a duration.
 FROM_THE_SOURCE = re.compile(
     r"stated by whatever applies it|a stated number of seconds",
@@ -354,8 +373,10 @@ def test_everything_that_applies_a_stun_states_how_long():
 
     DEFINITION ROWS ARE EXEMPT, and only the two named in DEFINITIONS. See the
     comment there for why, and for the test that stops the exemption being a
-    hole."""
-    exempt = DEFINITIONS | CHANCE_TO_APPLY | set(MINION_CHANCE_TO_APPLY)
+    hole. SO ARE the rows in CHANCE_TO_APPLY, MINION_CHANCE_TO_APPLY and
+    PASSES_ON_A_STUN, each for the reason given beside it and each with a test of
+    its own."""
+    exempt = DEFINITIONS | CHANCE_TO_APPLY | set(MINION_CHANCE_TO_APPLY) | PASSES_ON_A_STUN
     sentences = enchantment_sentences()
     built = {row["Name"]: row for row in rows_of("EnchantmentEffects")}
     nodes = node_sentences()
@@ -661,6 +682,23 @@ def test_a_skill_that_only_grants_immunity_needs_no_duration():
         "test and the IMMUNITY patterns above can go; until then its absence "
         "means the wording changed and the classifier no longer recognises it, "
         "which would make those rows fail the duration rule for no reason.")
+
+
+@pytest.mark.parametrize(("table", "key"), sorted(PASSES_ON_A_STUN))
+def test_a_row_that_passes_a_stun_on_says_it_is_the_same_one(table, key):
+    """What stops PASSES_ON_A_STUN being a way to say nothing. The row has to exist,
+    to be seen as applying a stun, and to say that the enemies it reaches suffer
+    THE SAME, which is what makes the length the first stun's. "Every other enemy
+    within 2 metres of it is stunned too" would leave a reader asking for how
+    long."""
+    row = next((text for t, k, text in stun_rows() if (t, k) == (table, key)), None)
+    assert row is not None, (
+        f"game/Data/{table}.csv has no row {key} that applies a stun, so its "
+        f"exemption in PASSES_ON_A_STUN should go.")
+    assert THE_SAME_ONE.search(row), (
+        f"{key} is exempt from stating a stun duration because it passes on a "
+        f"stun applied some other way, and it does not say the enemies it "
+        f"reaches suffer the same.")
 
 
 @pytest.mark.parametrize(("table", "key"), sorted(MINION_CHANCE_TO_APPLY))

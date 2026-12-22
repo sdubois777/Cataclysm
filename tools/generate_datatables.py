@@ -5432,8 +5432,9 @@ def enemy_rarities(_book=None) -> list[dict]:
 # about the tree, and a screen that drew them would be drawing the editor.
 # --------------------------------------------------------------------------
 
-#: The nine class trees that exist: the three War, the three Demonic and, since
-#: 2026-11-24, the three Death. The other fifteen are issue #24.
+#: The ten class trees that exist: the three War, the three Demonic, since
+#: 2026-11-24 the three Death, and since 2026-12-21 the Singularity, the first
+#: of the Void's. The other fourteen are issue #24.
 #:
 #: EACH IS THE CLASS'S NAME AS THE GAME SPELLS IT, space included.
 #: `UCataclysmCharacterCreation::ClassesByDamageType` names the Death classes
@@ -5443,7 +5444,8 @@ def enemy_rarities(_book=None) -> list[dict]:
 #: "SoulCollector". The file name and the row names cannot hold the space; see
 #: `tree_file` and `tree_row_prefix`.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
-               "Ritualist", "Soul Collector", "Necromancer", "Shadow")
+               "Ritualist", "Soul Collector", "Necromancer", "Shadow",
+               "Singularity")
 
 #: How many options a capstone offers, from the design document: "Player chooses
 #: one of three options per tier." Fixed at three, which is why the options are

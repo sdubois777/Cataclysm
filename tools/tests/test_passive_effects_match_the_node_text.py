@@ -1631,7 +1631,9 @@ AUTHORED_OPTIONS = 108
 #: between them, three options each.
 #: AND TO 72 ON 2026-11-25, when the Saboteur's twelve options, approved on
 #: 2026-11-24, were written into its four oaths (`tools/apply_war_vow_sentences_2026_11_25.py`).
-NAMED_OPTIONS = 108
+#: AND TO 120 ON 2026-12-21, when the Singularity's tree landed with twelve. None of its options has a row yet, so
+#: `AUTHORED_OPTIONS` does not move.
+NAMED_OPTIONS = 120
 
 #: How many nodes there are altogether, so the share is visible in the failure
 #: message rather than needing to be worked out.
@@ -1648,7 +1650,9 @@ NAMED_OPTIONS = 108
 #: 73 nodes, the Necromancer 72 and the Shadow 74. 660 until the owner's order
 #: fixes of the same day reached them and gave the Necromancer Many Made One,
 #: the Abomination half moved off Gathered Remains: 73.
-TOTAL_NODES = 661
+#:
+#: 661 UNTIL 2026-12-21, when the Singularity's tree landed with 74 nodes.
+TOTAL_NODES = 735
 
 
 def rows_of(path: pathlib.Path) -> list[dict]:

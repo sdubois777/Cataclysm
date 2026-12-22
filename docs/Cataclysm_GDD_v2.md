@@ -961,7 +961,7 @@ Those seven figures are judgements under the owner's delegation of unstated numb
 
 **The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two do. The Masochist's Low Life keystone grants a flat amount per second while the character is at or below 35% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
 
-The nine generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and none of the three is built in code yet:
+The ten generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and the Singularity's on 2026-12-21 with its own:
 
   
 
@@ -976,6 +976,7 @@ The nine generators designed so far, one per class, each granted by that class's
 | Soul Collector (Death) | 1 for each enemy it kills, 3 for an Elite, 5 for a Legendary, 8 for a Herald and 15 for a Boss. Enemies its minions, gadgets and traps kill count as its kills, for its Fervour and for every node of its tree that asks about a kill | Fervour decays at 5 per second once 4 seconds have passed since its last kill, or 8 seconds after it kills an Elite or stronger creature, so a pause between kills empties it |
 | Necromancer (Death) | 1 each time an enemy dies within 10 metres of it or to one of its minions | Nothing. Fervour keeps its default of not decaying, which is what lets its minions reserve it |
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
+| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |
 
   
 
@@ -995,7 +996,7 @@ The nine generators designed so far, one per class, each granted by that class's
 
   
 
-The node graphs are `docs/Masochist_Class_Tree_Final.json`, `docs/Ravager_Class_Tree_Final.json` and `docs/Ritualist_Class_Tree_Final.json`, which is all three Demonic classes and so all three the vertical slice ships. The other 19 class trees are not designed; issue #24 covers them.
+The node graphs are the ten files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity, the first of the Void's. The other 14 class trees are not designed; issue #24 covers them.
 
   
 
@@ -1106,7 +1107,7 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 
 | Class | Identity |
 | :-: | :-: |
-| Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies and allies. |
+| Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies. |
 | Avatar of Madness | Induces madness and psychic confusion. Distorts perceptions and drives enemies to hallucination, paranoia, and fear. |
 | The Maw | Consumes items and enemies for Attribute points. Rarity of consumed entity determines the reward. |
 
@@ -3035,6 +3036,14 @@ of its uses.
   
 
 **A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it.
+
+  
+
+**The pulls that four nodes of the Singularity's tree add are the second exception.** Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21. The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
+
+  
+
+**"Move an enemy" is one thing with one count.** The Singularity's tree pays for it, and the words mean the same on every node: a pull, a push or a knockdown, a steady pull included. Each enemy counts at most once a second, however many pulls, pushes and knockdowns reach it. It counts when a wall stops the enemy at once, when the enemy already stands where the pull goes, and when the blow that moves the enemy also kills it, because its body is moved all the same. A chain that drags two enemies back together counts for each enemy it drags. An enemy that refuses the movement does not count: one that is immune to displacement, one whose crowd control resistance leaves no distance, the Void Nexus for a pull or a push, and any enemy for a knockdown that a Boss's immunity, the damage threshold or the 5 second window refused. A launch is not one of the three and does not count, for the reason it does not stagger. Changing places with an enemy (Trade Places) and taking one along (Dragged Under) do not count either.
 
   
 

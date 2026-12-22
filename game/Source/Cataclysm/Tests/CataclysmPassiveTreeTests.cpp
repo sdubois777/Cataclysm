@@ -2648,8 +2648,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// NINE SINCE 2026-11-24, when the three Death trees were added. The Soul
 	// Collector's name holds a space, and the tree is named for the class as
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
+	//
+	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 9);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2659,6 +2661,7 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Soul Collector"), Trees.Contains(TEXT("Soul Collector")));
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
+	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
