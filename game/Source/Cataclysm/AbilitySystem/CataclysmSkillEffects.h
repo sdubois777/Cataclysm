@@ -1760,6 +1760,13 @@ public:
 	static bool IsAnAurasPulse(const FGameplayEffectContextHandle& Context);
 
 	/**
+	 * The percent of what a blow took that the skill which dealt it leeches of its own, its row's `LifeLeech`: the Void
+	 * Fist's Rip Away, 2026-12-21. Read off the blow's context as `IsAnAurasPulse` reads the skill's shape. Nought for a
+	 * skill whose row states none, and for a blow no skill dealt.
+	 */
+	static float LifeLeechOfTheSkill(const FGameplayEffectContextHandle& Context);
+
+	/**
 	 * Whether this skill is a spell, which decides whether spell damage applies.
 	 *
 	 * BY THE TAG ON THE SKILL, which is how Path of Exile scopes the same stat:

@@ -2451,6 +2451,13 @@ bool UCataclysmSkillEffects::IsAnAurasPulse(const FGameplayEffectContextHandle& 
 	return Cast<const UCataclysmAuraSkill>(Context.GetAbilityInstance_NotReplicated()) != nullptr;
 }
 
+float UCataclysmSkillEffects::LifeLeechOfTheSkill(const FGameplayEffectContextHandle& Context)
+{
+	const UCataclysmSkillTemplate* Skill =
+		Cast<const UCataclysmSkillTemplate>(Context.GetAbilityInstance_NotReplicated());
+	return Skill ? FMath::Max(0.0f, Skill->Params.LifeLeechPercent) : 0.0f;
+}
+
 FName UCataclysmSkillEffects::DamageTypeOf(const AActor* Attacker)
 {
 	// ONLY AN ENEMY'S DAMAGE IS TYPED. The project owner settled this on

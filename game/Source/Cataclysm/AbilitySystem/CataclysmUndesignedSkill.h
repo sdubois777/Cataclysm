@@ -16,9 +16,9 @@
  * reaches something, and swapping weapons visibly changes what is granted, which
  * is the part of issue #36 that can be built and tested today.
  *
- * UNDESIGNED SKILLS: 0. NAMED SKILLS: 208. Those are how many rows of
+ * UNDESIGNED SKILLS: 0. NAMED SKILLS: 218. Those are how many rows of
  * `game/Data/WeaponSkills.csv` carry a skill name and no shape, and how many
- * carry a name at all. The other 208 do have a shape and its parameters -- 56
+ * carry a name at all. The other 218 do have a shape and its parameters -- 56
  * Demonic, 61 War (War's Aura, Blood and Iron, since 2026-11-25, 19 more since the War weapon skills' slice WS1,
  * issue #2972, 2026-11-28, and Recoil Dash, Blood Frenzy, Battle Rage, Cavalry Charge, Haymaker, Sundering Throw,
  * Warcry and Sundering Arc since slice WS2, and Bolt Trap, Proximity Mine, Snare Line, Impaler and Gut Wire since slice
@@ -30,7 +30,7 @@
  * Corrupted Stalker's six kits, one
  * weapon's five rows and the Aura for each of Death, Pestilence, Famine,
  * Celestial, Chaos and Void, and since issue #2885 forty-five more Death rows,
- * and since 2026-12-21 ten Void rows, the Staff's five and the Warhammer's five
+ * and since 2026-12-21 twenty Void rows, the Staff's, the Warhammer's, the Fist's and the Spear's five each
  * -- and are built as real abilities rather than by this class. (This said "the
  * other 58 ... 51 Demonic" until #2580, when 63 were already shaped, 54 of 153
  * until #2885, 87 of 198 after its first slice, 77 after its second, 68 after
