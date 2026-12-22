@@ -5,7 +5,7 @@
 
 Each is a second enchantment for a Heavy skill of the War, Death or Demonic element that had one: Sundering Arc, Gut
 Wire, Molten Crush, Emberpierce, Molten Cleave, Searing Hook, Soul Lash, Backswing, Compel and Marrow Lance. All ten were
-built in code on 2026-12-21 (`docs/DECISIONS.md`, 2026-12-21, "Ten more skill enchantments").
+built in code on 2026-12-21 (`docs/DECISIONS.md`, 2026-12-22, "Ten more skill enchantments").
 
 WHAT EACH ROW IS, read rather than chosen: the sentence and the weight are the pool row's own ("Wt") in
 `docs/Skill_Enchantments.md`; the stats, the values and the scope are the ones that entry records. No condition, no
