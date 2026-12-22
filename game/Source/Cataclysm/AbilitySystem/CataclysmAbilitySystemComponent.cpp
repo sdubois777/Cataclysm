@@ -13603,11 +13603,10 @@ void UCataclysmAbilitySystemComponent::RefreshWornStatLine()
 	}
 }
 
-void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex,
-																   const FGameplayTag& HexTag)
+void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(const FSplashingHex& Hex)
 {
 	const UWorld* World = GetWorld();
-	if (!Hex || !World || !HexTag.IsValid())
+	if (!Hex.Hexer.IsValid() || !World || !Hex.HexTag.IsValid())
 	{
 		return;
 	}
@@ -13615,7 +13614,7 @@ void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDe
 	// character's own have both been met by then. The longest of the effects granting the tag, as a cooldown is read.
 	float Left = 0.0f;
 	for (const float Each : GetActiveEffectsTimeRemaining(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(HexTag))))
+			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Hex.HexTag))))
 	{
 		Left = FMath::Max(Left, Each);
 	}
@@ -13624,18 +13623,18 @@ void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDe
 		return;
 	}
 	BurnTickHex = Hex;
-	BurnTickHexTag = HexTag;
-	BurnTickHexUntil = World->GetTimeSeconds() + Left;
+	BurnTickHex.UntilSeconds = World->GetTimeSeconds() + Left;
 }
 
-UCataclysmDebuffSkill* UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
+const UCataclysmAbilitySystemComponent::FSplashingHex*
+UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
 {
 	const UWorld* World = GetWorld();
 	// BOTH THE CLOCK AND THE TAG: a hex cleansed early has lost its tag, and one that ran out while something else's Shred
 	// still stands has run out of time.
-	return World && BurnTickHex.IsValid() && World->GetTimeSeconds() <= BurnTickHexUntil
-			&& HasMatchingGameplayTag(BurnTickHexTag)
-		? BurnTickHex.Get()
+	return World && BurnTickHex.HexTag.IsValid() && World->GetTimeSeconds() <= BurnTickHex.UntilSeconds
+			&& HasMatchingGameplayTag(BurnTickHex.HexTag)
+		? &BurnTickHex
 		: nullptr;
 }
 

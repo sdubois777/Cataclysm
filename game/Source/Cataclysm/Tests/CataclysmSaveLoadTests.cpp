@@ -14401,7 +14401,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
  * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
  * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
  * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
- * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too. CONTROL: the same record put back with
+ * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`), and as one of two sharing a reserve: the two shares, its blow
+ * and between how many its reserve is shared come back too. CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
  * by 60% of its whole type health again, the share it was raised at. That is why the mark's fields are saved. Prints
  * "ARMY MARK LOAD".
@@ -14449,6 +14450,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		UCataclysmArmyMark::On(Guard)->ReserveSharedBetween = 2.0f;
 		HurtMinionTo(*Guard, 0.7f);
 		UCataclysmCommand::HoldReserve(&Player, Guard, 10.0f);
 		GuardAt = Guard->GetActorLocation();
@@ -14529,6 +14531,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	TestEqual(TEXT("and the share of its row's health it was raised with"), Mark->HealthShare, 0.6f, 0.001f);
 	TestEqual(TEXT("and of its blow"), Mark->DamageShare, 0.6f, 0.001f);
 	TestEqual(TEXT("which is the blow it had"), Guard->OwnDamagePerHit, SavedBlow, 0.01f);
+	TestEqual(TEXT("and between how many its reserve is shared"), Mark->ReserveSharedBetween, 2.0f, 0.001f);
 	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
 	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
 	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))

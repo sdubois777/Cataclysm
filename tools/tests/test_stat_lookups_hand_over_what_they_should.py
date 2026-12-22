@@ -1922,7 +1922,7 @@ INVENTORY = {
         "skill enchantment, DTH-GAX-U-3, 2026-12-21), asked with the summon "
         "skill's tags whenever its reserve is; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
+     'FName(DebuffBurnTicksSplashPercentStat), HexTags, 0.0f'):
         "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
         "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
         "tags; the tick is a burn's and no blow of the hex's",

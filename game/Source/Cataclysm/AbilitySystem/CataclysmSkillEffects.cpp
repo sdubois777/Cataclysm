@@ -6659,6 +6659,8 @@ int32 UCataclysmSkillEffects::CopyDebuffsTo(
 								 /*Magnitude=*/0.0f, DamageType))
 			{
 				++Applied;
+				// AND A COPY OF A HEX WHOSE BURN TICKS SPLASH SPLASHES THEM TOO (DEM-WND-P-6, ruled 2026-12-21).
+				UCataclysmDebuffSkill::CarryTheSplashTo(From, Recipient, Curse);
 			}
 		}
 	}

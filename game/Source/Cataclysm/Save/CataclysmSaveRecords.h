@@ -1358,6 +1358,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float DamageShare = 1.0f;
+
+	/**
+	 * Between how many the Fervour one of its skill's reserves was shared as it rose (`UCataclysmArmyMark::
+	 * ReserveSharedBetween`), so a level its skill gains after a load prices it as one before does. No version of its own,
+	 * as the two shares above: a file written before it (2026-12-21) reads as 1, and a reserve already lower is kept.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ReserveSharedBetween = 1.0f;
 };
 
 USTRUCT(BlueprintType)

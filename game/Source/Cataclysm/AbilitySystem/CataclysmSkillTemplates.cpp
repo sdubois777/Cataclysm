@@ -112,6 +112,22 @@
 namespace
 {
 	/**
+	 * Between how many the Fervour one minion of a skill with these tags reserves is shared for this character NOW: one,
+	 * and one more for each `UCataclysmSummonSkill::SummonReserveSharedWithStat` its rows give, Exhume's skill enchantment
+	 * (DTH-GAX-U-3, 2026-12-21). A minion already standing keeps what this was as it rose
+	 * (`UCataclysmArmyMark::ReserveSharedBetween`).
+	 */
+	float ReserveSharedBetweenNow(const AActor* Self, const FGameplayTagContainer& SkillTags)
+	{
+		const UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self));
+		const float More = Theirs
+			? FMath::Max(0.0f, Theirs->StatForSkill(FName(UCataclysmSummonSkill::SummonReserveSharedWithStat), SkillTags, 0.0f))
+			: 0.0f;
+		return 1.0f + More;
+	}
+
+	/**
 	 * What one minion of this skill reserves for this character, in Fervour.
 	 * Issue #1718.
 	 *
@@ -156,12 +172,16 @@ namespace
 	 * nothing" and returns true for every thrall, so a reduction reaching the
 	 * whole reserve would remove the army limit rather than lower it. Crowned
 	 * alone takes a deployable's 5 to zero before the floor.
+	 *
+	 * @param SharedBetween  between how many the figure is shared, or nought to ask the rows worn now
+	 *                       (`ReserveSharedBetweenNow`)
 	 */
 	float FervourReserveFor(const AActor* Self,
 							const FCataclysmSkillShapeParams& Params,
 							const FGameplayTagContainer& SkillTags,
 							const UGameplayAbility* Skill,
-							const AActor* Taken = nullptr)
+							const AActor* Taken = nullptr,
+							float SharedBetween = 0.0f)
 	{
 		// THE SKILL'S LEVEL FIRST, ON ITS STATED FIGURE, AND THE COMMANDER'S REDUCTIONS AFTER. Issue #2802.
 		//
@@ -177,12 +197,7 @@ namespace
 			UCataclysmNecromancerArmy::TagsOfARaise(SkillTags, Params.bPermanent || Params.bPossess));
 		// AND DIVIDED LAST, AFTER EVERY REDUCTION, THE FLOOR AND HIVE MIND'S ADDITION, WHEN A ROW SAYS SO MANY MORE SHARE
 		// IT: Exhume's "2 Bone Reapers for the Fervour of one". See `UCataclysmSummonSkill::SummonReserveSharedWithStat`.
-		const UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self));
-		const float More = Theirs
-			? FMath::Max(0.0f, Theirs->StatForSkill(FName(UCataclysmSummonSkill::SummonReserveSharedWithStat), SkillTags, 0.0f))
-			: 0.0f;
-		return OnesOwn / (1.0f + More);
+		return OnesOwn / (SharedBetween >= 1.0f ? SharedBetween : ReserveSharedBetweenNow(Self, SkillTags));
 	}
 }
 
@@ -14404,9 +14419,13 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 	return Minion;
 }
 
-float UCataclysmSummonSkill::FervourReserveOfOne(const AActor* Commander, const AActor* Taken) const
+float UCataclysmSummonSkill::FervourReserveOfOne(const AActor* Commander, const AActor* Taken,
+												 const ACataclysmMinion* Standing) const
 {
-	return FervourReserveFor(Commander ? Commander : Avatar(), Params, SkillTags, this, Taken);
+	// ONE ALREADY STANDING IS SHARED AS IT WAS WHEN IT ROSE. One with no mark was raised whole.
+	const UCataclysmArmyMark* const Mark = UCataclysmArmyMark::Of(Standing);
+	const float SharedBetween = Standing ? (Mark ? FMath::Max(1.0f, Mark->ReserveSharedBetween) : 1.0f) : 0.0f;
+	return FervourReserveFor(Commander ? Commander : Avatar(), Params, SkillTags, this, Taken, SharedBetween);
 }
 
 const TCHAR* UCataclysmSummonSkill::SummonHealthAndDamageStat = TEXT("summon_health_and_damage");
@@ -14452,6 +14471,16 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	if (!FMath::IsNearlyEqual(Share, 1.0f))
 	{
 		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Minion, Share, Share);
+	}
+
+	// AND BETWEEN HOW MANY ITS RESERVE IS SHARED, kept for the day its skill gains a level (2026-12-21): it is then priced
+	// again as one of so many, whatever is worn by then. See `SummonReserveSharedWithStat`.
+	if (const float Between = ReserveSharedBetweenNow(Avatar(), SkillTags); Between > 1.0f)
+	{
+		if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion))
+		{
+			Mark->ReserveSharedBetween = Between;
+		}
 	}
 
 	// AND WHETHER IT ROSE FROM THE DEAD, which a Death summon skill's minion did and Second Death asks (slice B).
@@ -17218,11 +17247,16 @@ const TCHAR* UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat = TEXT("deb
 
 float UCataclysmDebuffSkill::BurnTickSplashPercent() const
 {
-	// ASKED WITH THE SKILL'S OWN TAGS: the row names Hex of Cinders' tag set. NEVER BELOW NOUGHT. ASKED OF THE AVATAR'S
-	// ABILITY SYSTEM, because a tick asks it long after the use has ended.
-	const UCataclysmAbilitySystemComponent* Mine =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
-	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f)) : 0.0f;
+	return BurnTickSplashPercentOf(Avatar(), SkillTags);
+}
+
+float UCataclysmDebuffSkill::BurnTickSplashPercentOf(const AActor* Hexer, const FGameplayTagContainer& HexTags)
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Hex of Cinders' tag set. NEVER BELOW NOUGHT. ASKED OF THE HEXER'S
+	// ABILITY SYSTEM, because a tick asks it long after the use has ended, when the skill itself may have gone.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Hexer));
+	return Theirs ? FMath::Max(0.0f, Theirs->StatForSkill(FName(DebuffBurnTicksSplashPercentStat), HexTags, 0.0f)) : 0.0f;
 }
 
 void UCataclysmDebuffSkill::MarkForBurnTickSplashes(AActor* Target, const FGameplayTag& HexTag)
@@ -17234,7 +17268,28 @@ void UCataclysmDebuffSkill::MarkForBurnTickSplashes(AActor* Target, const FGamep
 	if (UCataclysmAbilitySystemComponent* Theirs =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target)))
 	{
-		Theirs->NoteHexThatSplashesBurnTicks(this, HexTag);
+		UCataclysmAbilitySystemComponent::FSplashingHex Hex;
+		Hex.Hexer = Avatar();
+		Hex.Skill = this;
+		Hex.SkillTags = SkillTags;
+		Hex.SkillRow = UCataclysmSkillLevels::RowThatLevels(this);
+		Hex.HexTag = HexTag;
+		Theirs->NoteHexThatSplashesBurnTicks(Hex);
+	}
+}
+
+void UCataclysmDebuffSkill::CarryTheSplashTo(const AActor* From, AActor* To, const FGameplayTag& Curse)
+{
+	const UCataclysmAbilitySystemComponent* Carrying =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(From));
+	UCataclysmAbilitySystemComponent* Receiving =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(To));
+	const UCataclysmAbilitySystemComponent::FSplashingHex* Hex =
+		Carrying && Receiving && Carrying != Receiving ? Carrying->HexThatSplashesBurnTicks() : nullptr;
+	// ONLY THE CURSE THE HEX IS: a Cripple copied from the same enemy is no hex. The copy's own time is read as it is noted.
+	if (Hex && Hex->HexTag == Curse)
+	{
+		Receiving->NoteHexThatSplashesBurnTicks(*Hex);
 	}
 }
 
@@ -17242,9 +17297,16 @@ int32 UCataclysmDebuffSkill::SplashABurnTick(AActor* Carrier, float Took)
 {
 	const UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Carrier));
-	UCataclysmDebuffSkill* Hex = Theirs && Took > 0.0f ? Theirs->HexThatSplashesBurnTicks() : nullptr;
-	AActor* Hexer = Hex ? Hex->Avatar() : nullptr;
-	const float Splash = Hexer ? Took * Hex->BurnTickSplashPercent() / 100.0f : 0.0f;
+	const UCataclysmAbilitySystemComponent::FSplashingHex* Holding =
+		Theirs && Took > 0.0f ? Theirs->HexThatSplashesBurnTicks() : nullptr;
+	if (!Holding)
+	{
+		return 0;
+	}
+	// A COPY OF THE RECORD, since what a splash sets off may lay another hex on this enemy before the last blow is dealt.
+	const UCataclysmAbilitySystemComponent::FSplashingHex Hex = *Holding;
+	AActor* Hexer = Hex.Hexer.Get();
+	const float Splash = Hexer ? Took * BurnTickSplashPercentOf(Hexer, Hex.SkillTags) / 100.0f : 0.0f;
 	if (Splash <= 0.0f || UCataclysmSkillEffects::IsDead(Hexer))
 	{
 		return 0;
@@ -17261,9 +17323,14 @@ int32 UCataclysmDebuffSkill::SplashABurnTick(AActor* Carrier, float Took)
 	Delivery.bCarriesNoWeaponSubType = true;
 	Delivery.bCannotLeech = true;
 	Delivery.bCarriesNoAilmentChance = true;
-	Delivery.Skill = Hex;
-	// AND THE HEX EARNS WHAT ITS SPLASH TAKES, as a zone's sweep earns for the skill that laid it.
-	Delivery.SkillRowToCredit = UCataclysmSkillLevels::RowThatLevels(Hex);
+	Delivery.Skill = Hex.Skill;
+	// AND THE HEX EARNS WHAT ITS SPLASH TAKES, as a zone's sweep earns for the skill that laid it, AND A KILL CARRIES ITS
+	// TAGS WHEN THE SKILL HAS GONE, as a zone's does (issue #2683).
+	Delivery.SkillRowToCredit = Hex.SkillRow;
+	if (!Hex.Skill.IsValid() && !Hex.SkillTags.IsEmpty())
+	{
+		Delivery.SkillTagsWithNoSkill = &Hex.SkillTags;
+	}
 
 	int32 Splashed = 0;
 	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(Carrier->GetWorld(), Hexer, Carrier->GetActorLocation(),

@@ -3622,7 +3622,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// splashes 20% of its damage to enemies within 3 meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6,
 			// 2026-12-21). WHAT THE TICK TOOK, the energy shield's part and the temporary absorb's included: an energy
 			// shield absorbs a burn (issue #2014). THE SPLASH GRANTS NO BURN TAG, so it never reaches this line for the
-			// enemy it lands on. The hexer's skill is asked for its share now; nothing for an enemy carrying no such hex.
+			// enemy it lands on. The hexer's rows are asked for the share now; nothing for an enemy carrying no such hex.
 			if (Hit.bIsDamageOverTime && Hit.DamageOverTimeTags.HasTag(UCataclysmSkillEffects::BurnTag()))
 			{
 				UCataclysmDebuffSkill::SplashABurnTick(
