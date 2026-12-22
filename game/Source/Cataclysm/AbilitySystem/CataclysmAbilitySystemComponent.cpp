@@ -4787,6 +4787,21 @@ void UCataclysmAbilitySystemComponent::NoteEvaded(const AActor* Attacker, bool b
 	ActOnEvent(FName(TEXT("dodge")), &KindOfBlow, /*EventAmount=*/0.0f, /*bLanded=*/true, Attacker);
 }
 
+bool UCataclysmAbilitySystemComponent::NoteEvadedByAGadget(const AActor* Attacker, bool bMelee)
+{
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	if (!World
+		|| (LastGadgetEvadeCountedAtSeconds >= 0.0
+			&& Now - LastGadgetEvadeCountedAtSeconds < GadgetEvadeCountsEverySeconds - UE_KINDA_SMALL_NUMBER))
+	{
+		return false;
+	}
+	LastGadgetEvadeCountedAtSeconds = Now;
+	NoteEvaded(Attacker, bMelee);
+	return true;
+}
+
 float UCataclysmAbilitySystemComponent::SecondsSinceEvaded() const
 {
 	const UWorld* World = GetWorld();
@@ -8168,6 +8183,29 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		UCataclysmSkillEffects::ApplyHit(Self, Target, Due[Index].Percent, Due[Index].Tags, Echo);
 	}
 }
+
+void UCataclysmAbilitySystemComponent::StrikeSettingOffNothing(AActor* Target, float Damage, FName BlowName)
+{
+	AActor* const Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	if (!Self || !Target || Damage <= 0.0f)
+	{
+		return;
+	}
+	// AS AN ECHO IS STRUCK (`StrikeDueEchoes`): at depth one, so no row acts on the hit or on its kill, and marked, so what
+	// listens to this character's hits raises no event and pays no Fervour for it.
+	TGuardValue<int32> NoRows(PoolActionDepth, PoolActionDepth + 1);
+	TGuardValue<bool> Echoing(bStrikingAnEcho, true);
+	FCataclysmHitDelivery Strike;
+	Strike.bIsARowsAnswerToAnEvent = true;
+	Strike.bCannotCriticallyStrike = true;
+	Strike.bCarriesNoWeaponSubType = true;
+	Strike.bCarriesNoAilmentChance = true;
+	Strike.bCannotLeech = true;
+	Strike.bCannotBeRetaliatedAgainst = true;
+	Strike.BlowName = BlowName;
+	UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Damage, Strike);
+}
+
 const TCHAR* UCataclysmAbilitySystemComponent::ExecuteNearbyBelowAction =
 	TEXT("execute_nearby_below");
 const TCHAR* UCataclysmAbilitySystemComponent::RetaliationPulseAction =

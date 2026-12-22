@@ -602,6 +602,15 @@ struct CATACLYSM_API FCataclysmDamageResult
 	bool bWasCritical = false;
 
 	/**
+	 * THE HIT AS IT WAS STRUCK: what was sent, with its critical strike or its non-critical share in it, before the first of
+	 * the defender's steps took anything off. Nought for an evaded hit. Read by the Army of One, "you also strike the enemy
+	 * nearest to you ... for 25% of that hit's damage" (`ACataclysmMinion::StrikeWithItsPlayer`, 2026-12-21): a share of
+	 * this meets one enemy's defences, where a share of what the first enemy took would have met two enemies'.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
+	float Struck = 0.0f;
+
+	/**
 	 * What the defender's TEMPORARY ABSORB took of the blow. The project owner, 2026-10-07: it is separate from the
 	 * energy shield. Taken before the mana, the energy shield and health, from every kind of damage, a bleed tick
 	 * included. See step 6b of `UCataclysmDamageCalculation::Resolve` and

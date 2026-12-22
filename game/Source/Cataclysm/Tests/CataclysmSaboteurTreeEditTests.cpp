@@ -10,11 +10,13 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -404,6 +406,47 @@ namespace CataclysmSaboteurTreeEditTest
 		}
 		IConsoleVariable* Variable = nullptr;
 	};
+
+	/** What a blow of 10 of `Thrower`'s, direct or of area damage, takes from `Struck`. */
+	float TreeEditTakenByABlow(AActor* Thrower, AActor* Struck, bool bArea = false)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Struck);
+		if (!Its)
+		{
+			return -1.0f;
+		}
+		const float Before = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		FCataclysmHitDelivery Blow;
+		Blow.bIsArea = bArea;
+		UCataclysmSkillEffects::ApplyDirectDamage(Thrower, Struck, 10.0f, Blow);
+		return Before - Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	}
+
+	/** How many times one event is raised on a player while this is alive. */
+	struct FTreeEditEventCount
+	{
+		FTreeEditEventCount(const FTreeEditPlayer& Player, const TCHAR* InEvent) : System(Player.System), Event(InEvent)
+		{
+			Handle = System->OnActionEvent.AddLambda([this](FName Raised) { Count += Raised == Event ? 1 : 0; });
+		}
+		~FTreeEditEventCount() { System->OnActionEvent.Remove(Handle); }
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		FName Event;
+		int32 Count = 0;
+		FDelegateHandle Handle;
+	};
+
+	/** A row giving `Points` Fervour on `Event`. */
+	FCataclysmPoolAction TreeEditFervourOn(const TCHAR* Event, float Points)
+	{
+		FCataclysmPoolAction Row;
+		Row.Event = FName(Event);
+		Row.Pool = FName(TEXT("class_resource"));
+		Row.Base = ECataclysmPoolActionBase::Points;
+		Row.Percent = Points;
+		Row.TriggerKey = FName(*FString::Printf(TEXT("SaboteurTreeEditTest:class_resource:%s"), Event));
+		return Row;
+	}
 
 	/** What `Trap`, set off by `Measure`, takes from it. */
 	float TreeEditTrapBlowOf(ACataclysmMinion* Trap, ACataclysmEnemyCharacter* Measure)
@@ -1750,6 +1793,190 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTrapsGroundTest,
 	}
 	Roomy->MadeRoomMorePercent = 50.0f;
 	TestEqual(TEXT("and that of a trap old traps made room for 1.5 times"), GroundOf(Roomy), 1.5f * First, 0.01f * First);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 3. Mechanical Familiar: "Your gadgets evade hits with your own evasion chance"
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditFamiliarTest,
+	"Cataclysm.SaboteurTreeEdit.AGadgetEvadesWithThePlayersEvasionAndItsEvadeIsThePlayersNoMoreThanOnceASecond")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// TWO PLAYERS 200 M APART, each with 40% evasion and a Bolt Turret; the first has a second turret and Mechanical Familiar.
+	// A creature throws blows of 10 at them with the evasion roll pinned to 30, which 40% evades and 20% does not. BOTH OF
+	// THE FIRST PLAYER'S TURRETS EVADE at one moment and the player's `dodge` event is raised once; half a second later the
+	// player evades a blow themselves, which is raised too; and half a second after that the second turret's evade is raised,
+	// so the player's own did not start the turrets' second. THE CONTROLS: a blow of area damage, which no player evades
+	// without a row of their own, lands on the turret; at 20% the direct one lands on it as well; the second player's turret
+	// takes it at 40%; and a trap is no gadget.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(30.0f);
+	const FVector Away(200.0f * TreeEditMetre, 0.0f, 0.0f);
+	const FVector North(0.0f, 5.0f * TreeEditMetre, 0.0f);
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FTreeEditPlayer Plain(In.World, Away);
+	ACataclysmEnemyCharacter* Thrower = TreeEditCreature(In.World, FVector(3.0f * TreeEditMetre, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: the evasion roll is pinned"), Roll.Variable)
+		|| !TestTrue(TEXT("set-up: two players and a creature"), Player.IsUsable() && Plain.IsUsable() && Thrower))
+	{
+		return false;
+	}
+	Player.Holds({{ACataclysmMinion::GadgetsEvadeWithYourEvasionStat, 1.0f}});
+	Player.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 40.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 40.0f);
+	ACataclysmMinion* First = TreeEditTurret(Player, North);
+	ACataclysmMinion* Second = TreeEditTurret(Player, 2.0f * North);
+	ACataclysmMinion* Plains = TreeEditTurret(Plain, Away + North);
+	const ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, 3.0f * North);
+	if (!TestTrue(TEXT("set-up: three turrets and a trap"), First && Second && Plains && Wire))
+	{
+		return false;
+	}
+
+	FTreeEditEventCount Evaded(Player, TEXT("dodge"));
+	FTreeEditEventCount PlainEvaded(Plain, TEXT("dodge"));
+	TestEqual(TEXT("a roll of 30 is evaded by a turret whose player has 40%"), TreeEditTakenByABlow(Thrower, First), 0.0f);
+	TestEqual(TEXT("and the player evaded a hit"), Evaded.Count, 1);
+	TestEqual(TEXT("the other turret evades at the same moment"), TreeEditTakenByABlow(Thrower, Second), 0.0f);
+	TestEqual(TEXT("which is not counted within a second of the first"), Evaded.Count, 1);
+
+	TreeEditPass(In.World, 0.5f);
+	TestEqual(TEXT("half a second later the player evades a blow themselves"), TreeEditTakenByABlow(Thrower, Player.Character),
+			  0.0f);
+	TestEqual(TEXT("which is counted as ever"), Evaded.Count, 2);
+	TreeEditPass(In.World, 0.5f);
+	TestEqual(TEXT("and a second after the first turret's evade the other evades again"), TreeEditTakenByABlow(Thrower, Second),
+			  0.0f);
+	TestEqual(TEXT("which is counted"), Evaded.Count, 3);
+
+	TestTrue(TEXT("control: area damage lands on the turret"), TreeEditTakenByABlow(Thrower, First, /*bArea=*/true) > 0.0f);
+	Player.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 20.0f);
+	TestTrue(TEXT("control: at 20% the direct blow lands on it"), TreeEditTakenByABlow(Thrower, First) > 0.0f);
+	TestTrue(TEXT("control: without Mechanical Familiar it lands at 40%"), TreeEditTakenByABlow(Thrower, Plains) > 0.0f);
+	TestTrue(TEXT("neither landed blow is an evade of either player's"), Evaded.Count == 3 && PlainEvaded.Count == 0);
+	TestTrue(TEXT("a turret evades as its player, and a trap, which is no gadget, as nobody"),
+			 First->PlayerItEvadesAs() == Player.System && Wire->PlayerItEvadesAs() == nullptr);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 4. The Army of One: "you also strike the enemy nearest to you ... for 25% of that hit's damage"
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditArmyOfOneTest,
+	"Cataclysm.SaboteurTreeEdit.AGadgetsHitBringsItsPlayersStrikeForAQuarterOfItOnceASecondForEachGadget")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// A PLAYER WITH THE ARMY OF ONE, an enemy 5 m and one 8 m from them, and 40 m north two Bolt Turrets and a third enemy.
+	// EVERYTHING THAT CAN BE A CRITICAL STRIKE IS ONE (a chance of 100 and a roll of 0), so a strike that rolled for one
+	// would be more than a quarter. The player also holds a row paying 7 Fervour for a hit they deal and one for a kill, which
+	// a strike must not fire. ONE TURRET'S HIT takes a quarter of itself from the nearest enemy and nothing from the next; its
+	// second hit at that moment takes nothing; THE OTHER TURRET'S takes its own quarter; and a second later the first's does
+	// again. A strike that kills pays nothing. With nobody within 10 m of the player nothing is struck and no wait begins. AND
+	// AN ENCHANTMENT'S GADGET, which casts the player's skill, brings a strike as a machine does. THE CONTROLS: a trap going
+	// off beside the third enemy brings none, and a blow of the player's own pays the 7.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedCritRoll AlwaysCritical(0.0f);
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FVector North(0.0f, 40.0f * TreeEditMetre, 0.0f);
+	const FVector South(0.0f, -40.0f * TreeEditMetre, 0.0f);
+	const FVector East(3.0f * TreeEditMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Near = TreeEditCreature(In.World, FVector(5.0f * TreeEditMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Next = TreeEditCreature(In.World, FVector(-8.0f * TreeEditMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Theirs = TreeEditCreature(In.World, North + East);
+	ACataclysmEnemyCharacter* Southern = TreeEditCreature(In.World, South + East);
+	if (!TestTrue(TEXT("set-up: a player and four creatures"), Player.IsUsable() && Near && Next && Theirs && Southern))
+	{
+		return false;
+	}
+	// THE WHIP FIRST, whose Heavy skill the enchantment's gadget casts below: a weapon's figures would replace these.
+	Player.Slots->SetDamageType(TEXT("Demonic"));
+	Player.Slots->EquipWeaponType(TEXT("Whip"));
+	Player.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	Player.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 100.0f);
+	Player.Pool(200.0f, 0.0f);
+	Player.Holds({{ACataclysmMinion::StrikeWithGadgetsPercentStat, 25.0f},
+				  {UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, 1.0f, ECataclysmStatBucket::Flat,
+				   TEXT("Slot.Heavy")}});
+	Player.Acts({TreeEditFervourOn(TEXT("hit_dealt"), 7.0f), TreeEditFervourOn(TEXT("kill"), 7.0f)});
+	ACataclysmMinion* First = TreeEditTurret(Player, North);
+	ACataclysmMinion* Second = TreeEditTurret(Player, North - East);
+	ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, North + East);
+	if (!TestTrue(TEXT("set-up: two turrets and a trap"), First && Second && Wire))
+	{
+		return false;
+	}
+
+	const float Blow = TreeEditBlowOf(First, Theirs);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the turret's hit takes %.2f"), Blow), Blow > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the enemy nearest to the player loses a quarter of it"), TreeEditTakenFrom(Near), 0.25f * Blow,
+			  0.001f * Blow);
+	TestEqual(TEXT("and the next one nothing"), TreeEditTakenFrom(Next), 0.0f);
+	TreeEditBlowOf(First, Theirs);
+	TestEqual(TEXT("the same turret's next hit within the second brings nothing"), TreeEditTakenFrom(Near), 0.25f * Blow,
+			  0.001f * Blow);
+	TreeEditBlowOf(Second, Theirs);
+	TestEqual(TEXT("and the other turret's brings its own quarter"), TreeEditTakenFrom(Near), 0.5f * Blow, 0.001f * Blow);
+	TreeEditPass(In.World, ACataclysmMinion::StrikeWithGadgetsEverySeconds);
+	TreeEditBlowOf(First, Theirs);
+	TestEqual(TEXT("and a second later the first turret's does again"), TreeEditTakenFrom(Near), 0.75f * Blow,
+			  0.001f * Blow);
+	TestEqual(TEXT("no strike was a hit the player's rows answer"), Player.Fervour(), 0.0f);
+
+	// A STRIKE THAT KILLS: the nearest enemy is left with less than a strike takes.
+	Near->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	TreeEditPass(In.World, ACataclysmMinion::StrikeWithGadgetsEverySeconds);
+	TreeEditBlowOf(First, Theirs);
+	TestTrue(TEXT("a strike may kill"), UCataclysmSkillEffects::IsDead(Near));
+	TestEqual(TEXT("and the kill fires no row of the player's"), Player.Fervour(), 0.0f);
+
+	// NOBODY WITHIN 10 METRES: nothing is struck, and the turret's next hit is answered at once when somebody is.
+	Next->SetActorLocation(FVector(-15.0f * TreeEditMetre, 0.0f, 0.0f));
+	TreeEditPass(In.World, ACataclysmMinion::StrikeWithGadgetsEverySeconds);
+	TreeEditBlowOf(First, Theirs);
+	TestEqual(TEXT("with nobody within 10 metres nothing is struck"), TreeEditTakenFrom(Next), 0.0f);
+	Next->SetActorLocation(FVector(-8.0f * TreeEditMetre, 0.0f, 0.0f));
+	TreeEditBlowOf(First, Theirs);
+	TestEqual(TEXT("and no wait had begun"), TreeEditTakenFrom(Next), 0.25f * Blow, 0.001f * Blow);
+
+	// CONTROL: A TRAP IS NO GADGET.
+	TreeEditPass(In.World, ACataclysmMinion::StrikeWithGadgetsEverySeconds);
+	const float ByStrikes = TreeEditTakenFrom(Next);
+	TestTrue(TEXT("control: the trap's blow lands"), TreeEditTrapBlowOf(Wire, Theirs) > 0.0f);
+	TestEqual(TEXT("control: and brings no strike"), TreeEditTakenFrom(Next), ByStrikes);
+
+	// AND AN ENCHANTMENT'S GADGET, whose hits are blows of the player's skill cast from it.
+	ACataclysmMinion* Casting = ACataclysmMinion::PlaceSkillGadget(Player.Character, ECataclysmAbilitySlot::Heavy, South);
+	if (!TestNotNull(TEXT("set-up: a gadget casting the whip's Heavy skill"), Casting))
+	{
+		return false;
+	}
+	Player.Acts({});
+	TreeEditStep(Casting);
+	const float Cast = TreeEditTakenFrom(Southern);
+	if (TestTrue(*FString::Printf(TEXT("set-up: its cast takes %.2f"), Cast), Cast > 0.0f))
+	{
+		TestEqual(TEXT("a quarter of it is struck too"), TreeEditTakenFrom(Next) - ByStrikes, 0.25f * Cast, 0.001f * Cast);
+	}
+
+	// CONTROL: the row that no strike fired is fired by a blow of the player's own.
+	Player.Acts({TreeEditFervourOn(TEXT("hit_dealt"), 7.0f)});
+	const float Held = Player.Fervour();
+	TreeEditTakenByABlow(Player.Character, Next);
+	TestEqual(TEXT("control: a hit of the player's own pays the row"), Player.Fervour() - Held, 7.0f, 0.001f);
 	return true;
 }
 

@@ -330,6 +330,45 @@ public:
 	static const TCHAR* GadgetPowerSurgeStat;
 
 	/**
+	 * MECHANICAL FAMILIAR, "Your gadgets evade hits with your own evasion chance. A hit that one of them evades counts as one
+	 * you evaded, no more than once a second" (the owner's approval of 2026-12-21, line 3). `gadgets_evade_with_your_evasion`
+	 * above nought is held. See `EvaderOf` in CataclysmDamageCalculation.cpp, and
+	 * `UCataclysmAbilitySystemComponent::NoteEvadedByAGadget`.
+	 */
+	static const TCHAR* GadgetsEvadeWithYourEvasionStat;
+
+	/**
+	 * The ability system of the player whose evasion meets a blow on this gadget, or null: for anything that is no gadget,
+	 * for a player who does not hold the row, and for one who is gone or dead, as a dead summoner's armour and resistance
+	 * reach no minion either (`InheritedDefencesOf`).
+	 */
+	class UCataclysmAbilitySystemComponent* PlayerItEvadesAs() const;
+
+	/**
+	 * THE ARMY OF ONE, "When one of your gadgets hits an enemy, you also strike the enemy nearest to you, within 10 metres,
+	 * for 25% of that hit's damage, no more than once a second for each gadget. This strike sets off no other effect" (the
+	 * owner's approval of 2026-12-21, line 4). `strike_with_gadgets_percent` is the per cent, flat; nought is no strike.
+	 */
+	static const TCHAR* StrikeWithGadgetsPercentStat;
+	static constexpr float StrikeWithGadgetsReachCm = 1000.0f;
+	static constexpr float StrikeWithGadgetsEverySeconds = 1.0f;
+
+	/**
+	 * A hit of this gadget's has landed on an enemy, struck for `Struck` (`FCataclysmDamageResult::Struck`): its player
+	 * strikes the living enemy nearest to them for their share of it, through
+	 * `UCataclysmAbilitySystemComponent::StrikeSettingOffNothing`. Called where a gadget's landed hit earns its player
+	 * Fervour, for a machine's own blow and for the cast of an enchantment's gadget alike.
+	 *
+	 * THE SECOND IS THIS GADGET'S, and a gadget others are bolted onto is one gadget. IT STARTS ONLY WHEN THE PLAYER STRUCK:
+	 * with no enemy within 10 metres of them the next hit may be answered at once. Returns whether the player struck. Const,
+	 * with the time of the last strike `mutable`, because a cast's blow knows its gadget as const, as a trap's does.
+	 */
+	bool StrikeWithItsPlayer(float Struck) const;
+
+	/** When this gadget's player last struck with it, in world seconds; below nought for never. */
+	mutable double LastStruckWithItsPlayerAtSeconds = -1.0;
+
+	/**
 	 * Redundant Systems: whether this gadget ignores the hit in hand, rolled against its summoner's
 	 * `gadget_ignore_hit_chance` (the roll pinned by `Cataclysm.GadgetIgnoreRoll`). An ignored hit raises
 	 * `gadget_ignored_hit` on the summoner, naming this gadget. Window 2 (2026-11-28).
@@ -411,8 +450,12 @@ public:
 	/** The fall below a quarter, Power Surge and Persistent Systems' regeneration, run by `GadgetStep`. */
 	void StepGadgetReadings(float StepSeconds);
 
+	/** Overcharge's Fervour. Of two gadgets bolted together the larger figure stays: see `AbsorbGadget`. */
 	float EmpoweredFervour = 0.0f;
-	/** Overclock's Fervour, reserved whole at the placing since slice (b); the name kept from when it was drained. */
+	/**
+	 * Overclock's Fervour, reserved whole at the placing since slice (b); the name kept from when it was drained. The
+	 * larger of two when bolted, as above.
+	 */
 	float OverclockFervourDrained = 0.0f;
 	float FellBelowQuarterAtSeconds = -1.0f;
 	bool bWasBelowQuarter = false;
@@ -1956,6 +1999,7 @@ public:
 	 * joins this one's; this one's maximum and current health each gain its; its reserve moves here, so this one holds
 	 * both until it dies; this one's life becomes the later of the two, and one that never expires stays so; and
 	 * `Absorbed` is destroyed, which raises no `gadget_destroyed` (only a death does), so it leaves no scrap trap.
+	 * OVERCHARGE'S AND OVERCLOCK'S FERVOUR ARE NOT ADDED (2026-12-21): the larger of the two figures stays.
 	 */
 	void AbsorbGadget(ACataclysmMinion* Absorbed);
 

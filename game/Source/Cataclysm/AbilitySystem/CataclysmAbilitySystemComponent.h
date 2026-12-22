@@ -5175,6 +5175,26 @@ public:
 	 */
 	void NoteEvaded(const AActor* Attacker, bool bMelee);
 
+	/**
+	 * A gadget of this player's evaded a blow with the player's own evasion, so the player evaded it: Mechanical Familiar,
+	 * "A hit that one of them evades counts as one you evaded, no more than once a second" (2026-12-21). `NoteEvaded` for it,
+	 * so everything that answers an evaded hit answers this one, the drawbacks that answer one included.
+	 *
+	 * ONE SECOND FOR ALL OF THIS PLAYER'S GADGETS TOGETHER, a judgement: the sentence counts what the player evaded. THE
+	 * PLAYER'S OWN EVADES ARE NOT HELD BACK BY IT AND DO NOT START IT. Returns whether it was counted.
+	 */
+	bool NoteEvadedByAGadget(const AActor* Attacker, bool bMelee);
+	static constexpr float GadgetEvadeCountsEverySeconds = 1.0f;
+
+	/**
+	 * Strike `Target` for `Damage`, a figure already priced, SETTING OFF NO OTHER EFFECT: no row of this character's answers
+	 * the hit or a kill it makes, it earns no Fervour, leeches nothing, lays no ailment and is not retaliated against, and it
+	 * is never a critical strike. The Army of One's strike (2026-12-21). It is otherwise a hit of this character's: the enemy
+	 * may evade and block it, its armour and resistance meet it, this character's penetration counts, and an enemy it kills
+	 * is this character's kill for experience and loot. `BlowName` is what the hit log calls it.
+	 */
+	void StrikeSettingOffNothing(AActor* Target, float Damage, FName BlowName);
+
 	/** How long ago that was, in seconds, or -1 if it has never happened. */
 	float SecondsSinceEvaded() const;
 
@@ -8770,6 +8790,9 @@ protected:
 	 * Negative means never, as above.
 	 */
 	float LastEvadeAtSeconds = -1.0f;
+
+	/** When a gadget's evade was last counted as this character's, in world seconds, or -1. See `NoteEvadedByAGadget`. */
+	double LastGadgetEvadeCountedAtSeconds = -1.0;
 
 	/**
 	 * When this character was last hit, in world seconds: a blow evaded or landed, never a damage-over-time tick or an

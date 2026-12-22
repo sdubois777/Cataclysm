@@ -2289,6 +2289,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("gadget_ignore_hit_chance"),
 		TEXT("coordinated_strike_all_gadgets"),
 		TEXT("gadget_power_surge"),
+		// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, read off the summoner by ACataclysmMinion too (the Saboteur tree
+		// edit, 2026-12-21).
+		TEXT("gadgets_evade_with_your_evasion"),
+		TEXT("strike_with_gadgets_percent"),
 		TEXT("trap_copy_on_place_chance"),
 		TEXT("trap_reuse_fervour_cost"),
 		TEXT("trap_reuse_fervour_cost_less"),

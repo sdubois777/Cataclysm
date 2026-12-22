@@ -1834,6 +1834,12 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Result->bEvaded && !Result->bRefusedByImmunityToAttacker)
 	{
 		FCataclysmWarFervour::GainOnDeviceHit(MachinesPlayer, GadgetsTags);
+		// AND THE PLAYER STRIKES WITH THEIR GADGET, for the Army of One (2026-12-21), as a machine's own blow has them do in
+		// `ACataclysmMinion::DeliverBlowTo`. Not for a trap's blow.
+		if (GadgetsPlayer && SkillGadget)
+		{
+			SkillGadget->StrikeWithItsPlayer(Result->Struck);
+		}
 	}
 	return bDealt ? Sent : 0.0f;
 }

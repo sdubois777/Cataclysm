@@ -23094,6 +23094,59 @@ namespace CataclysmStatExemptionTest
 			TEXT("CoordinatedStrikeReachesEveryGadgetFor"));
 	}
 
+	/** Mechanical Familiar's `gadgets_evade_with_your_evasion`, read by `ACataclysmMinion::PlayerItEvadesAs`: nobody's for a
+	 * gadget of a summoner without it, and the summoner's own with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetsEvadeWithYourEvasion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetsEvadeWithYourEvasionStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadgets_evade_with_your_evasion: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestTrue(TEXT("a gadget of a summoner without gadgets_evade_with_your_evasion evades as nobody"),
+					  Unheld->PlayerItEvadesAs() == nullptr);
+		Test.TestTrue(TEXT("one of a summoner holding it evades as the summoner, so PlayerItEvadesAs really reads it"),
+					  Held->PlayerItEvadesAs() == Holding.AbilitySystem);
+	}
+
+	/** The Army of One's `strike_with_gadgets_percent`, read by `ACataclysmMinion::StrikeWithItsPlayer`: a gadget's hit brings
+	 * no strike of its summoner's without it, and one with 25. The Saboteur tree edit, 2026-12-21. */
+	void ProbeStrikeWithGadgetsPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Summoner = nullptr;
+		ACataclysmEnemyCharacter* Near = nullptr;
+		if (!AVeilPair(Test, World, /*Metres=*/8.0f, Summoner, Near))
+		{
+			return;
+		}
+		Near->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		const ACataclysmMinion* Gadget = SpawnWindowTwoGadget(Summoner);
+		if (!Test.TestNotNull(TEXT("strike_with_gadgets_percent: a gadget"), Gadget))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("without strike_with_gadgets_percent a gadget's hit brings no strike"),
+					   Gadget->StrikeWithItsPlayer(100.0f));
+		GrantFlats(Summoner, {{FName(ACataclysmMinion::StrikeWithGadgetsPercentStat), 25.0f}});
+		Test.TestTrue(TEXT("with 25 it does, so StrikeWithItsPlayer really reads it"), Gadget->StrikeWithItsPlayer(100.0f));
+	}
+
 	void ProbeGadgetPowerSurge(FAutomationTestBase& Test)
 	{
 		ProbeWindowTwoReader(Test, ACataclysmMinion::GadgetPowerSurgeStat, 1.0f, 1.0f,
@@ -23808,6 +23861,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("gadget_ignore_hit_chance"), &ProbeGadgetIgnoreHitChance},
 			{TEXT("coordinated_strike_all_gadgets"), &ProbeCoordinatedStrikeAllGadgets},
 			{TEXT("gadget_power_surge"), &ProbeGadgetPowerSurge},
+			// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("gadgets_evade_with_your_evasion"), &ProbeGadgetsEvadeWithYourEvasion},
+			{TEXT("strike_with_gadgets_percent"), &ProbeStrikeWithGadgetsPercent},
 			{TEXT("trap_copy_on_place_chance"), &ProbeTrapCopyOnPlaceChance},
 			{TEXT("trap_reuse_fervour_cost"), &ProbeTrapReuseFervourCost},
 			{TEXT("trap_reuse_fervour_cost_less"), &ProbeTrapReuseFervourCostLess},

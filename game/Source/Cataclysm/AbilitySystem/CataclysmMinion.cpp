@@ -581,6 +581,8 @@ const TCHAR* ACataclysmMinion::GadgetRegenPercentAboveHalfStat = TEXT("gadget_re
 const TCHAR* ACataclysmMinion::GadgetIgnoreHitChanceStat = TEXT("gadget_ignore_hit_chance");
 const TCHAR* ACataclysmMinion::CoordinatedStrikeAllGadgetsStat = TEXT("coordinated_strike_all_gadgets");
 const TCHAR* ACataclysmMinion::GadgetPowerSurgeStat = TEXT("gadget_power_surge");
+const TCHAR* ACataclysmMinion::GadgetsEvadeWithYourEvasionStat = TEXT("gadgets_evade_with_your_evasion");
+const TCHAR* ACataclysmMinion::StrikeWithGadgetsPercentStat = TEXT("strike_with_gadgets_percent");
 const TCHAR* ACataclysmMinion::TrapCopyOnPlaceChanceStat = TEXT("trap_copy_on_place_chance");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostStat = TEXT("trap_reuse_fervour_cost");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostLessStat = TEXT("trap_reuse_fervour_cost_less");
@@ -719,6 +721,44 @@ bool ACataclysmMinion::RollToIgnoreAHit()
 		Theirs->ActOnEvent(FName(TEXT("gadget_ignored_hit")), &TypeTags, /*EventAmount=*/0.0f, /*bLanded=*/true, this);
 	}
 	return true;
+}
+
+UCataclysmAbilitySystemComponent* ACataclysmMinion::PlayerItEvadesAs() const
+{
+	// NOUGHT FOR ANYTHING THAT IS NO GADGET, before the summoner is asked anything: see `SummonersGadgetStat`.
+	return SummonersGadgetStat(GadgetsEvadeWithYourEvasionStat) > 0.0f && !UCataclysmSkillEffects::IsDead(Summoner)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner))
+		: nullptr;
+}
+
+bool ACataclysmMinion::StrikeWithItsPlayer(float Struck) const
+{
+	const UWorld* const World = GetWorld();
+	const float Percent = Struck > 0.0f && World ? SummonersGadgetStat(StrikeWithGadgetsPercentStat) : 0.0f;
+	if (Percent <= 0.0f || UCataclysmSkillEffects::IsDead(Summoner))
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (LastStruckWithItsPlayerAtSeconds >= 0.0
+		&& Now - LastStruckWithItsPlayerAtSeconds < StrikeWithGadgetsEverySeconds - UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	// THE NEAREST TO THE PLAYER, NOT TO THE GADGET, and the enemy the gadget hit may be it.
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, Summoner->GetActorLocation(),
+																  StrikeWithGadgetsReachCm))
+	{
+		if (Theirs && Enemy && !UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			LastStruckWithItsPlayerAtSeconds = Now;
+			Theirs->StrikeSettingOffNothing(Enemy, Struck * Percent / 100.0f, FName(TEXT("Army of One")));
+			return true;
+		}
+	}
+	return false;
 }
 
 void ACataclysmMinion::FillGadgetReadings(FCataclysmStatConditions& State) const
@@ -2433,6 +2473,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			if (!Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 			{
 				FCataclysmWarFervour::GainOnDeviceHit(Theirs, TypeTags);
+				// AND ITS PLAYER STRIKES WITH IT, for the Army of One (2026-12-21). A gadget's alone: a spike trap is none.
+				StrikeWithItsPlayer(Resolved.Struck);
 			}
 		}
 	}
@@ -4506,10 +4548,13 @@ void ACataclysmMinion::AbsorbGadget(ACataclysmMinion* Absorbed)
 	Absorbed->ReservedFervour = 0.0f;
 	Absorbed->ExtraReservedFervour = 0.0f;
 
-	// AND WHAT ITS RESERVE PAID FOR (slice (b)): Overcharge's and Overclock's Fervour, which this one's damage and attack
-	// speed read. Its health needs nothing more: the empowered maximum was added above.
-	EmpoweredFervour += Absorbed->EmpoweredFervour;
-	OverclockFervourDrained += Absorbed->OverclockFervourDrained;
+	// WHAT THE RESERVES PAID FOR COUNTS ONCE, though both are held: "The damage from Overcharge and the attack speed from
+	// Overclock count only once" (line 25 of the Saboteur's changes, approved 2026-12-21). THE LARGER FIGURE STAYS, a
+	// judgement, so bolting never lowers what the gadget standing had. Until then the two were added, so five bolted Bolt
+	// Turrets, which fire five attacks already, fired each of them with five times Overcharge's damage as well. The HEALTH
+	// Overcharge gave is added with the rest, above: the sentence adds health together.
+	EmpoweredFervour = FMath::Max(EmpoweredFervour, Absorbed->EmpoweredFervour);
+	OverclockFervourDrained = FMath::Max(OverclockFervourDrained, Absorbed->OverclockFervourDrained);
 
 	// THE LATER OF THE TWO LIVES (BT4), so bolting never shortens one. Nought is "never expires".
 	const float MyLife = GetLifeSpan();
