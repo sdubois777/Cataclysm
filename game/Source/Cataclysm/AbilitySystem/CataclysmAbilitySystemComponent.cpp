@@ -4036,13 +4036,19 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	Ended.BuffsEnded = EndRunningAbilitiesOf(UCataclysmSelfBuffSkill::StaticClass());
 
 	// AND WHAT A BUFF LEFT ON ITS HOLDER AS IT ENDED, the ending just above included: Grim Reach's short grip
-	// (DTH-SPR-P-4, 2026-12-21) is a temporary figure like any other, so a death takes it off.
+	// (DTH-SPR-P-4, 2026-12-21) is a temporary figure like any other, so a death takes it off. COLLECTED FIRST, as the
+	// running skills are, because taking a line off refreshes the whole stat line while the list is being walked.
+	TArray<UCataclysmSelfBuffSkill*> Buffs;
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
 		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
 		{
-			Buff->LetTheShortGripGo();
+			Buffs.Add(Buff);
 		}
+	}
+	for (UCataclysmSelfBuffSkill* Buff : Buffs)
+	{
+		Buff->LetTheShortGripGo();
 	}
 
 	// A DEATH LEAVES RUNNING AURAS ALONE. An aura is its own skill class and not a self buff. Until issue #3201

@@ -14400,7 +14400,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
 /**
  * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
  * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
- * four fields, and the mark's health rule (`HealthStep`) then changes nothing. CONTROL: the same record put back with
+ * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
+ * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too. CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
  * by its whole type health again. That is why the mark's fields are saved. Prints "ARMY MARK LOAD".
  */
@@ -14415,6 +14416,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	bool bSavedKeptLive = false;
 	float SavedTypeHealth = -1.0f;
 	float SavedFromRows = -1.0f;
+	float SavedBlow = -1.0f;
 	FSavedInADungeon Saved;
 	ON_SCOPE_EXIT { Saved.Forget(); };
 	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
@@ -14436,6 +14438,13 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 		if (!TestNotNull(TEXT("set-up: it carries an army mark"), Mark)
 			|| !TestTrue(TEXT("set-up: whose health is kept live"), Mark->bHealthKeptLive)
 			|| !TestTrue(TEXT("set-up: and which says it rose from the dead"), Mark->bRaisedFromTheDead))
+		{
+			return false;
+		}
+		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Guard, 0.6f, 0.6f);
+		SavedBlow = Guard->OwnDamagePerHit;
+		if (!TestTrue(TEXT("set-up: raised at a share of its row, which its mark keeps"),
+					  Mark->HealthShare == 0.6f && Mark->DamageShare == 0.6f && SavedBlow > 0.0f))
 		{
 			return false;
 		}
@@ -14516,6 +14525,9 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	TestEqual(TEXT("and that its health is kept live"), Mark->bHealthKeptLive, bSavedKeptLive);
 	TestEqual(TEXT("from the type health it had"), Mark->TypeHealth, SavedTypeHealth, 0.01f);
 	TestEqual(TEXT("and the part its summoner's rows gave"), Mark->HealthFromRows, SavedFromRows, 0.01f);
+	TestEqual(TEXT("and the share of its row's health it was raised with"), Mark->HealthShare, 0.6f, 0.001f);
+	TestEqual(TEXT("and of its blow"), Mark->DamageShare, 0.6f, 0.001f);
+	TestEqual(TEXT("which is the blow it had"), Guard->OwnDamagePerHit, SavedBlow, 0.01f);
 	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
 	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
 	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))

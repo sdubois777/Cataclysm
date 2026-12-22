@@ -2,6 +2,97 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Six more skill enchantments for skills that had none an item could roll: Ashen Edge's third hit consumes the fire, Hex of Cinders' burn ticks splash, Blood Frenzy bleeds the enemies around, Cold Blood takes kills for time, Exhume raises two weaker Reapers, Grim Reach's grip slides back; built in code with their workbook rows waiting
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Code only.** No workbook row gives any of these yet, so no item can roll them.
+- **Nobody has played it.**
+- **Exhume's sentence is changed, and the change is not ruled.** The pool read "Exhume raises 2 Bone Reapers, each with
+  40% less health and damage". Each Reaper reserves 15 Fervour of its own, so the sentence hid a second reserve. It now
+  reads "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage", and a third row
+  halves the reserve. The coordinating session was asked on 2026-12-21; the other answer is two whole reserves, which
+  drops that one row and the added words and changes no code.
+
+**What this is.** The other six of the twelve skills that had no enchantment an item could roll on `5ce232722`, after
+the entry below. When both batches' rows are written, every War, Death and Demonic skill and aura has at least one.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-SW-P-1 | While Ashen Edge lasts, every third hit you land on a burning enemy consumes its fire for 50% more damage | `buff_third_burning_hit_consumes_more_percent` | 50 | `Item.Weapon.Sword, Element.Demonic, Slot.Support` | 2 |
+| DEM-WND-P-6 | Each burn tick on a hexed enemy splashes 20% of its damage to enemies within 3 meters | `debuff_burn_ticks_splash_percent` | 20 | `Item.Weapon.Wand, Element.Demonic, Slot.Support` | 2 |
+| WAR-GAX-P-1 | Casting Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres | action `roll_skill_ailments` on `skill_use`, Bleed, 15 metres | 100 | `Item.Weapon.Greataxe, Element.War, Slot.Support` | 2 |
+| DTH-SW-P-4 | While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12 seconds | `buff_kills_add_seconds_not_fervour` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Support` | 3 |
+| DTH-GAX-U-3 | Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage | `summon_health_and_damage`, `more`; with `shape_count` 1 and `minion_reserve_percent_less` 50 | -40 | `Item.Weapon.Greataxe, Element.Death, Slot.Ultimate` | 2 |
+| DTH-SPR-P-4 | When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40% faster | `buff_end_quick_short_grip_seconds` | 5 | `Item.Weapon.Spear, Element.Death, Slot.Support` | 3 |
+
+Five stats are new. Four are `flat` rows that add. `summon_health_and_damage` is worked on a base of 100, so its row is
+`more` and two such rows multiply; the generator refuses it as `flat`, unscoped, at nought, or at -100 and below. The
+action `roll_skill_ailments` has been in the game since 2026-12-05 with no row using it, and this is its first. The
+generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius.
+
+**What each row does, and the figures its sentence does not state.** Every point below is the building session's
+judgement; none has been ruled, except where a ruling is named.
+
+- **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
+  enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
+  skills, basic attacks, projectiles and extra strikes. Damage over time and aura pulses are not hits (the owner,
+  2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow, or an explosion at a death or
+  an ailment's end. The third deals 50% more, a `more`, then removes every burn on that enemy, one the same hit has just
+  laid by its own chance included, and starts the count again. What it consumed then sets alight the enemies within Ashen
+  Edge's own 4 metres, as the skill already says of any fire consumed while it lasts. A burn the skill's own sentence
+  lays after its hit is a new fire and stays.
+- **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
+  other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
+  that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
+  modifiers, which the tick already had. It holds for every enemy the use hexed, spread ones included, for as long as
+  the hex is on them. As every other blow of damage over time does, a splash that reaches health spreads debuffs for a
+  character whose passive says debuff damage does.
+- **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
+  bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
+  this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
+  was built to.
+- **Cold Blood (DTH-SW-P-4).** The 12 seconds are the whole buff, its own 6 included. "Your kills give no Fervour" is
+  read as every payment for a kill credited to the character: the class's own, a skill's or a passive's for a kill, a
+  row on the `kill` event, and what pays for an enemy dying near it when the character is the killer. An enemy killed
+  near the character by somebody else still pays that last one. A row that spends Fervour on a kill still spends it.
+  Every kill credited to the character adds the second, a minion's made its own included.
+- **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
+  character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
+  which now keeps both shares. The 400% blow is struck once.
+- **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
+  attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
+  every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
+  A second end inside the 5 seconds starts them again and lays nothing twice. Casting Grim Reach again inside them does
+  not end them, so for what is left of them its reach is 1 metre more and not 3. A death clears them.
+
+**The research,** read 2026-12-21.
+
+- **Ashen Edge.** Path of Exile 2's Elemental Discharge support has a hit consume an ignite and answers with a burst of
+  fire damage sized by it, in 2 metres (`poe2db.tw/us/Elemental_Discharge`). It settles that a hit putting a fire out
+  for a payoff is a shipped shape. The third hit, the 50% and the spread are this game's.
+- **Hex of Cinders.** Path of Exile's Ignite Proliferation support spreads the ignite itself to enemies within 1.4 to 2
+  metres (`poedb.tw/us/Ignite_Proliferation_Support`). A share of each tick with nothing set alight is this game's, and
+  no source was found for it.
+- **Blood Frenzy.** Path of Exile's Infernal Cry puts a debuff on the enemies around the caster as it is shouted
+  (`poedb.tw/us/Infernal_Cry`). It settles that a shout may afflict everybody near it. The 15 metres are the skill's.
+- **Cold Blood.** Diablo 3's Archon makes each kill strengthen the form for the rest of its time
+  (`us.diablo3.blizzard.com/en-us/class/wizard/active/archon`); that page names no lengthening. No source was read for
+  a buff its kills lengthen.
+- **Exhume and Grim Reach.** No precedent was read. The pages tried for a summon that becomes two weaker ones (Last
+  Epoch's Bone Golem) did not answer, and none was looked for a buff that leaves a second phase.
+
+**What moved to make room.** The part of Shallow Graves' husk raise that set its share of health and blow is now
+`UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow`, which both call; the part of a consumed fire that sets others alight
+is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsumed`. Neither changes what it did.
+
+**The tests,** in `CataclysmSecondSkillEnchantmentTests.cpp` under `Cataclysm.SecondSkillEnchantment.`, one per row,
+each with a lane that has no row as its control, and one existing save test extended
+(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
+in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+
+---
+
 ## 2026-12-21 — Six skill enchantments for skills that had none an item could roll: Slipstream's rear hits after a move, Vesselstep's ground follows the creature, The Gathering gathers at the aim, Whisper of Madness spreads, Phalanx Stance has its gadgets fire, Pale Rider's kills lengthen the charge; built in code with their workbook rows waiting
 
 **SAID FIRST.**
