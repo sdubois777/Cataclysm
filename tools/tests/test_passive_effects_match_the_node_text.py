@@ -942,7 +942,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
 #: AND 1403 WITH ITS STEP 2, THE BELLY (the same day): 34 rows on 23 lines, two of them on the starting node.
-AUTHORED_ROWS = 1403
+#: AND 1418 WITH ITS STEP 3, THE OTHER KEYSTONES AND CHOICES: 15 rows on 14 lines, two of them on Lean.
+AUTHORED_ROWS = 1418
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1490,7 +1491,8 @@ AUTHORED_ROWS = 1403
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
 #: AND 799 WITH ITS STEP 2, THE BELLY: twelve small nodes, three keystones and the four choices.
-AUTHORED_NODES = 799
+#: AND 809 WITH ITS STEP 3: the other ten keystones. The choices of the tree had a row already.
+AUTHORED_NODES = 809
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1662,7 +1664,8 @@ AUTHORED_NODES = 799
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
 #: AND TO 128 WITH THE MAW'S BELLY (the same day): its three at 25 points, Fast Stomach, Everything at Once and its three at
 #: 200.
-AUTHORED_OPTIONS = 128
+#: AND TO 132 WITH ITS STEP 3: Something in the Way, Mouth in the Ground, Bite Off More and Swallowed Pain.
+AUTHORED_OPTIONS = 132
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -3696,6 +3699,16 @@ VALUE_FORMS = {
     "eating_reach_on_an_empty_belly_metres": "up to {value:g} metres away",
     "eats_without_a_hit_within_metres": "within {value:g} metres, without a hit",
     "hunger_takes_health_percent_per_second": "takes {value:g}% of your maximum health per second",
+    # AND ITS OTHER KEYSTONES AND CHOICES (the same day).
+    "eats_the_dead_within_metres": "dies within {value:g} metres of you",
+    "eating_removes_oldest_debuff_seconds": "again for {value:g} seconds",
+    "boss_health_percent_per_bite": "taken {value:g}% of a Boss's maximum health",
+    "gnaw_percent_of_maximum_health": "take {value:g}% of its maximum health",
+    "eating_an_elite_holds_others_seconds": "held for {value:g} seconds",
+    "eats_where_a_move_ends_within_metres": "every enemy within {value:g} metres",
+    "eats_who_hits_within_metres": "from within {value:g} metres",
+    "meal_stops_a_large_hit_every_seconds": "once every {value:g} seconds",
+    "area_skills_open_mouths_seconds": "opens for {value:g} seconds",
     "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
     # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
     "stagger_root_seconds": "rooted for {value:g} second",
@@ -3959,6 +3972,12 @@ VALUE_IN_WORDS = {
     ("TheMaw_capstone_50", "meal_seconds"): ("3 seconds instead of 10", -7.0),
     ("TheMaw_capstone_50", "meals_digest_twice"): ("happens twice", 1.0),
     ("TheMaw_capstone_100", "ultimate_digests_every_meal"): ("first digests every meal in your belly at once", 1.0),
+    ("TheMaw_keystone_spine_003", "pulled_enemies_are_eaten_seconds"): ("a single pull counts for 1 second", 1.0),
+    ("TheMaw_keystone_a_kC", "enemies_eaten_per_skills_ready"): ("every fifth enemy you eat", 5.0),
+    ("TheMaw_keystone_d_kB", "walks_through_enemies"): ("you pass through enemies", 1.0),
+    ("TheMaw_keystone_d_kB", "movement_speed_reduction_suppressed"): ("nothing can lower your movement speed", 1.0),
+    ("TheMaw_capstone_100", "full_fervour_bite_weapon_damage"): ("1,000% of your weapon damage", 1000.0),
+    ("TheMaw_capstone_100", "hit_damage_swallowed_percent"): ("half of the damage of each hit you take", 50.0),
     # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),

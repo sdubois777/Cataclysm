@@ -127,6 +127,11 @@ HOOKS = {
                 "what a Maw does by itself: All of It, Jaws of the Abyss and "
                 "Drawn Breath (the same step). Without the call none of the "
                 "three does anything",
+            "UCataclysmMawPrey::Step":
+                "what a Maw's skills have pulled, the mouths its area skills "
+                "opened and its walking through enemies (The Maw's tree, step "
+                "3, 2026-12-22). Without the call Long Tongue and Mouth in the "
+                "Ground eat nobody and Lean opens no way",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "

@@ -1154,7 +1154,9 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 
   
 
-**The tree is built in four steps**, and the first is built: eating, the limit, hunger, the class's stats, the two keystones that only raise the limit, and the 43 small nodes that ask nothing of the belly. The belly with its meals, the other keystones and choices, and the gear come after it. Until then those sentences stand in the tree and do nothing.
+**Its other keystones and choices are other ways to eat, large prey, and defence.** An enemy is also eaten without a hit: while a skill pulls it (Long Tongue), when it dies within 5 metres (Carrion), where a Movement skill ends (Jaws First), where an area skill has struck (Mouth in the Ground), and when it strikes the character while it is weak enough (Eat the Hand). An enemy that cannot be eaten outright still feeds: each 5% of a Boss's maximum health is a piece that counts as an Elite eaten (Bite Through), and a full bar eats an Elite or stronger enemy whatever its health (Bite Off More). A meal can stop a large hit (Something in the Way), and half of a hit can be put off and forgotten by eating (Swallowed Pain).
+
+**The tree is built in four steps**, and three are built: eating, the limit, hunger and the class's stats; the belly with its meals; and the other keystones and choices. The gear comes after them. Until then the sentence about eating pieces of gear, in three of the small nodes, does nothing.
 
   
 

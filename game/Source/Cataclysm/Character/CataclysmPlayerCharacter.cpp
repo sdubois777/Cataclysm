@@ -1418,7 +1418,7 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		UCataclysmEating::AskToEat(Acting, Notice.Target);
 		// AND WHAT A HIT ON LARGE PREY DOES BESIDES: Bite Off More and Gnaw. After the request, which the first of them replaces.
-		UCataclysmMawPrey::NoteHit(Acting, Notice.Target, EventTags);
+		UCataclysmMawPrey::NoteHit(Acting, Notice.Target, Notice.DealtToHealth, EventTags);
 	}
 	// AND WHAT AN ATTACK SENT, HELD WHILE THE EVENT'S ROWS ACT, for Thousand Deaths' chain (V3b, 2026-11-25): "your
 	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT AN

@@ -149,7 +149,8 @@ int32 UCataclysmMawPrey::NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater
 	return New;
 }
 
-void UCataclysmMawPrey::NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor* Struck, const FGameplayTagContainer* SkillTags)
+void UCataclysmMawPrey::NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor* Struck, float ToHealth,
+								const FGameplayTagContainer* SkillTags)
 {
 	const ACataclysmEnemyCharacter* Large = Eater ? MawPreyLarge(Struck) : nullptr;
 	AActor* Self = Large ? Eater->GetAvatarActor() : nullptr;
@@ -197,13 +198,20 @@ void UCataclysmMawPrey::NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor*
 	}
 
 	// GNAW: "also take 3% of its maximum health, up to 100% of your weapon damage, at most once a second". One clock for the
-	// character. Not a hit.
+	// character. Not a hit. NOT WHEN THIS HIT EATS THE ENEMY ANYWAY: this is before the hit's own damage is written, so Gnaw would
+	// kill it first and take the meal away.
+	const float Whole = FMath::Max(1.0f, Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+	const float LeftPercent =
+		100.0f * (Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) - ToHealth) / Whole;
+	if (Theirs->Eating.Asked.By.Get() == Self && LeftPercent < Theirs->Eating.Asked.BelowPercent)
+	{
+		return;
+	}
 	const FName Clock(GnawPercentStat);
 	if (const float Percent = MawPreyStat(Eater, GnawPercentStat); Percent > 0.0f && !Eater->TriggerCoolingDown(Clock))
 	{
 		Eater->StartWait(Clock, GnawEverySeconds);
-		const float OfItsHealth =
-			Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * Percent / 100.0f;
+		const float OfItsHealth = Whole * Percent / 100.0f;
 		UCataclysmSkillEffects::ApplyDirectDamage(
 			Self, Struck,
 			FMath::Min(OfItsHealth, UCataclysmNova::AmountFromWeaponDamage(GnawMostWeaponPercent, Weapon)),

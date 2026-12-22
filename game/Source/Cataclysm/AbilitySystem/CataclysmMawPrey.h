@@ -143,8 +143,12 @@ public:
 	 */
 	static int32 NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater, const AActor* Struck, float Damage);
 
-	/** A hit of this character's landed on `Struck`: Bite Off More and Gnaw. After `UCataclysmEating::AskToEat`. */
-	static void NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor* Struck, const FGameplayTagContainer* SkillTags);
+	/**
+	 * A hit of this character's lands on `Struck` and is about to take `ToHealth` from its health: Bite Off More and Gnaw. After
+	 * `UCataclysmEating::AskToEat`.
+	 */
+	static void NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor* Struck, float ToHealth,
+						const FGameplayTagContainer* SkillTags);
 
 	/** This character has eaten `Enemy`: They Watched, Iron Stomach, Swallowed Pain and Five Courses. */
 	static void NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy);

@@ -238,6 +238,19 @@ EXPRESSED_ANOTHER_WAY = {
         "All of It's 'when there are 10 meals in your belly' is asked before they are spat out (UCataclysmBelly::SpitAll)",
     ("TheMaw_capstone_25", "3", "belly_empty"):
         "First Bite's 'while your belly is empty' is asked where the reach is worked out (UCataclysmEating::ReachMetres)",
+    # AND ITS STEP 3, THE OTHER KEYSTONES AND CHOICES (the same day).
+    ("TheMaw_capstone_100", "2", "target_rarity_at_least"):
+        "Bite Off More's 'an Elite or stronger enemy' is asked where the hit is heard (UCataclysmMawPrey::NoteHit)",
+    ("TheMaw_capstone_50", "2", "target_neighbours_at_least"):
+        "Mouth in the Ground's 'within 2 metres of its centre' is how wide a mouth eats (UCataclysmMawPrey::Step)",
+    ("TheMaw_capstone_50", "2", "target_health_below"):
+        "Mouth in the Ground's 'every enemy below your eating limit' is what eating asks (UCataclysmEating::EatOutright)",
+    ("TheMaw_keystone_c_kB", "0", "target_rarity_at_least"):
+        "Gnaw's 'an Elite or stronger enemy' is asked where the hit is heard (UCataclysmMawPrey::NoteHit)",
+    ("TheMaw_keystone_c_kC", "0", "target_rarity_at_least"):
+        "They Watched's 'an Elite or stronger enemy' is the one eaten (UCataclysmMawPrey::NoteEaten)",
+    ("TheMaw_keystone_d_kC", "0", "target_health_below"):
+        "Eat the Hand's 'an enemy below your eating limit' is what eating asks (UCataclysmMawPrey::TurnsTheHitAside)",
     ("TheMaw_keystone_spine_002", "0", "meals_held_at_least"):
         "Rich Meat's '2 separate meals in your belly' is what an Elite becomes, a figure and no condition",
     ("Singularity_capstone_50", "1", "target_neighbours_at_least"):

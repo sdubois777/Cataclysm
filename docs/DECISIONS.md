@@ -2,6 +2,47 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw's other keystones and choices, the third of four steps: five more ways to eat, pieces bitten off a Boss, and three defences, so all 74 of the tree's nodes work but for the gear
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left is the gear
+(step 4), which is half of the sentence of three small nodes.
+
+**WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
+First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15
+rows; `PassiveEffects.csv` holds 1,418 from 1,403. No new condition, scale or event: each row is a switch or a distance that one rules file
+reads, `CataclysmMawPrey`.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A skill pulls (3) by a pull, or by ground it leaves that draws enemies in.** A push does not count, nor does Drawn Breath, which is a
+  choice of this tree and no skill. The one second begins again at each moment of a steady pull. While it runs, a hit eats that enemy from
+  any distance too.
+- **Carrion (5) eats a dead body once.** The kill still belongs to whoever made it: a companion's kill stays the companion's, and the Maw
+  gets the meal and the Fervour of eating.
+- **Five Courses (6) counts a piece bitten off a Boss**, because that counts as eating an Elite. It also returns every charge of a skill
+  that has several, as every other reset does.
+- **Iron Stomach (9) takes the whole effect**, all of its stacks. A harmful effect is what a cleanse takes off, a stun and a fear among them,
+  and the one longest on the character is the one laid or renewed longest ago.
+- **Bite Through (10) counts everything the character takes from the Boss's health**, damage over time and damage that is no hit included. A
+  Boss has twenty pieces however often it heals. A piece is worth an Elite everywhere: its Fervour, its meals with Rich Meat, They Watched and
+  the nodes that ask for an Elite eaten. First Bite moves nobody for it.
+- **Gnaw (11) has one clock for the character and not one for each enemy.** When the same hit eats the enemy, Gnaw does nothing, so it never
+  takes a meal away. Its damage helps the hit to bring an enemy below the limit.
+- **Lean (14) lets the character walk out of an enemy it stands in** when the belly stops being empty. Until then it still passes.
+- **Eat the Hand (15) is asked before Something in the Way (19)**, so no meal is spent on a hit that is eaten anyway. A character has only one
+  of the choices at 50 points, but it can hold both of these.
+- **"Would take more than 10%" (19) is what gets through armor and resistances**, the energy shield's part included. A meal destroyed so is
+  not digested. Neither of the two stops damage over time.
+- **A mouth (20) opens at the centre of each place the skill strikes**, and one that opens within half a metre of an open one keeps that one
+  open. A skill that strikes one place ten times a second leaves one mouth.
+- **Bite Off More (23) is ready from the moment the bar is full until a hit uses it.** Hunger takes from a full bar within a quarter of a
+  second, so "at full Fervour" asked at the hit alone would hardly ever hold in a dungeon. The screen says "Bite ready" beside the belly. A
+  Berserker's Berserking that spends the same bar on the same attack pays for both. The 1,000% on a Boss is no hit.
+- **Swallowed Pain (24) forgets only what it put off itself.** What an enchantment or another tree put off stays owed.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the first entry below. They settle no number here.
+
+---
+
 ## 2026-12-22 — The Maw's belly, the second of four steps: an enemy eaten is a meal for 10 seconds, ten find room, and 60 of the tree's 74 nodes work, with eight of the twelve options of its four choices
 
 **SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left are the
@@ -38,10 +79,10 @@ want an empty belly. So every one of the 55 small nodes works, but for the gear 
 - **First Bite moves the player with the check a teleport makes for room.** Where there is none the enemy is eaten and the player stays.
 - **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
   drawn, because it cannot be eaten.
-- **What slows or stops the decay of Fervour does not touch Ouroboros**: it takes health, and those sentences speak of Fervour. It is no
-  damage and no cost, it stops at 1 health, and like hunger it does nothing outside a dungeon.
-- **Fast Stomach's "twice" holds for Ouroboros's seconds too**, as the page says of the pair.
-- **A Masochist gains no Fervour from Ouroboros**, for the same reason: it is neither damage nor a cost.
+
+**AND THREE THINGS THE PAGE ITSELF SAYS OF OUROBOROS**, so they are no judgements: what slows or stops the decay of Fervour does not touch
+it, for it takes health; it is neither damage nor a cost, so a Masochist gains no Fervour from it; and Fast Stomach's "twice" holds for its
+seconds too. It stops at 1 health, and like hunger it does nothing outside a dungeon.
 
 **NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
 digested or spat out. They settle no number here.

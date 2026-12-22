@@ -2620,6 +2620,12 @@ INVENTORY = {
         "the share of maximum health Ouroboros makes hunger take a second "
         "(the same step), asked in HungerStep on the regeneration step; no "
         "blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMawPrey.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "every figure of The Maw's other keystones and choices but Mouth in "
+        "the Ground's, which asks with the striking skill's tags (the tree's "
+        "step 3, 2026-12-22). The character's own switches and distances: no "
+        "row of theirs asks a blow, a target or a skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         "the Fervour lost a second once the wait after the last move of an "
