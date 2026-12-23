@@ -174,7 +174,7 @@ def export(folder, path, names):
                                  use_mesh_modifiers=False, primary_bone_axis="Y", secondary_bone_axis="X", armature_nodetype="NULL", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
         print("SM1 file", name, "triangles", one.triangles(), "bones", len(bones.data.bones), "size", np.ptp(one.open, 0).round(1))
     hinge = body_shapes.jaw_hinge(joints) * (1, -1, 1)
-    known = {"tall": shapes.HEIGHTS, "sockets": shapes.sockets(joints), "jaw_hinge": [round(float(k), 3) for k in hinge]}
+    known = {"tall": shapes.HEIGHTS, "sockets": shapes.sockets(joints), "jaw_hinge": [round(float(k), 3) for k in hinge], "scythe": shapes.scythe_places(joints)}
     (folder / "servant_places.json").write_text(json.dumps(known, indent=1), encoding="utf-8")
 
 

@@ -349,14 +349,32 @@ def husk(joints) -> Body:
     return _finished(parts, rng)
 
 
+def shaft_line(joints, x):
+    """The middle of the scythe's crooked shaft, `x` centimetres from the right hand toward the blade."""
+    where, way, out = grip(joints)
+    x = np.asarray(x, float)
+
+    def bow(x):
+        return 5.0 * np.sin((x + 58) / 159 * TAU) + 1.2 * np.sin(x / 9)
+
+    return where + x[..., None] * way + (bow(x) - bow(0.0))[..., None] * out
+
+
+def scythe_places(joints) -> dict[str, list[float]]:
+    """For who draws its movements, in the standing pose as Unreal counts: where the hands go, where the shaft runs and how the blade lies."""
+    _, way, out = grip(joints)
+    side, tilt = np.cross(way, out), np.radians(BLADE_TILT)
+    spots = {"right_hand": shaft_line(joints, 0.0), "left_hand_wide": shaft_line(joints, 44.0), "left_hand_near": shaft_line(joints, 26.0), "handle_below": shaft_line(joints, -36.0) + 11 * out + 2 * way, "blade_root": shaft_line(joints, 101.0) - 3 * way}
+    ways = {"shaft_toward_blade": way, "blade_root_to_tip": out, "blade_cuts_toward": -(np.cos(tilt) * way + np.sin(tilt) * side), "blade_flat_side_up": np.sin(tilt) * way - np.cos(tilt) * side}
+    return {name: [round(float(k), 3) for k in value * (1, -1, 1)] for name, value in (spots | ways).items()}
+
+
 def scythe(joints) -> list[Body]:
     """In the right hand, 2.6 metres when the body is 2.9 tall: a crooked shaft with a handle, a broad blade eaten by rust and ground pale at its edge."""
-    where, way, out = grip(joints)
+    _, way, out = grip(joints)
     parts = []
     x = np.array((-58.0, -36, -12, 10, 34, 60, 84, 101))
-    bow = 5.0 * np.sin((x + 58) / 159 * TAU) + 1.2 * np.sin(x / 9)
-    bow -= np.interp(0.0, x, bow)
-    line = where + x[:, None] * way + bow[:, None] * out
+    line = shaft_line(joints, x)
     parts.append(hung(hose(line, np.array((1.5, 1.6, 1.45, 1.5, 1.6, 1.5, 1.7, 1.9)), 7, BOXES["wood"], np.linspace(0.02, 0.98, 8), v=(0.05, 0.4)), "hand_r"))
     parts.append(hung(hose(np.array((line[1], line[1] + 6 * out + 1.5 * way, line[1] + 11 * out + 2 * way)), np.array((1.2, 1.0, 1.3)), 5, BOXES["horn"], np.array((0.1, 0.3, 0.5))), "hand_r"))
     head, side = line[-1] - 3 * way, np.cross(way, out)

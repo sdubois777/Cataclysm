@@ -117,6 +117,17 @@ def test_the_camera_above_sees_the_flat_side_of_the_reapers_blade(made):
     assert 0.55 < along_shaft < 0.75  # the sine of 33 and of 49 degrees; nought is a blade seen from its edge
 
 
+def test_who_draws_the_reaper_is_told_where_the_shaft_and_the_blade_really_are(made):
+    one, told = made["BoneReaper"], {k: np.array(p) * (1, -1, 1) for k, p in shapes.scythe_places(a_figure()).items()}
+    held = one.open[one.part == bodies.BONES.index("hand_r")]
+    for hand in ("right_hand", "left_hand_near", "left_hand_wide", "handle_below", "blade_root"):
+        assert np.linalg.norm(held - told[hand], axis=1).min() < 14  # the shaft has a ring of corners every 22 to 26 cm
+    corners, ways = blade(made)
+    up = np.abs(ways @ told["blade_flat_side_up"]).sum() / np.linalg.norm(ways, axis=1).sum()
+    assert up > 0.95
+    assert np.dot(corners.mean(0) - told["blade_root"], told["blade_root_to_tip"]) > 20
+
+
 def test_the_reapers_blade_is_broad_at_its_root(made):
     _, _, out = shapes.grip(a_figure())
     corners, _ = blade(made)
