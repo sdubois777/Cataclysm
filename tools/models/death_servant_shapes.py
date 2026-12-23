@@ -224,8 +224,21 @@ def shoulder_cloth(solid, side, reach, behind, ahead, rng) -> Body:
     return shared(one, np.array(BONES)[first], np.array(BONES)[second], share)
 
 
-def bundle(start, end, many, ring, thick, bone, rng, long=26.0, over=0.10) -> list[Body]:
-    """The thigh bones of several dead tied into one limb: each is as long as a man's is on the grown Reaper, half of them sit high and half low."""
+def knobbed(one: Body, sides, broken=False) -> Body:
+    """The ends of a long bone made round: its last rings drawn in and its tips pushed out. A broken one has only its first."""
+    for ring, tip, way in ((slice(0, sides), -2, -1), (slice(-2 - sides, -2), -1, 1))[: 1 if broken else 2]:
+        middle = one.open[ring].mean(0)
+        one.open[ring] = middle + (one.open[ring] - middle) * (1, 0.74, 0.74)
+        one.open[tip] = middle + np.array((4.2 * way, 0, 0))
+    one.shut = one.open
+    return one
+
+
+def bundle(start, end, many, ring, thick, bone, rng, long=26.0, over=0.10, snap=-1) -> list[Body]:
+    """The thigh bones of several dead tied into one limb: each is as long as a man's is on the grown Reaper, half of them sit high and half low.
+
+    `snap` is the one that broke off short; the one after it lies across the others.
+    """
     start, end = np.asarray(start, float), np.asarray(end, float)
     way = end - start
     whole = np.linalg.norm(way)
@@ -233,20 +246,25 @@ def bundle(start, end, many, ring, thick, bone, rng, long=26.0, over=0.10) -> li
     one = np.cross(way, (0.3, 0.5, 0.8))
     one /= np.linalg.norm(one)
     two, parts = np.cross(way, one), []
-    share = min(long / whole, 1.0 + over)
+    whole_share = min(long / whole, 1.0 + over)
     for k in range(many):
+        share = whole_share * rng.uniform(0.80, 1.0)
+        cross = 0.95 if snap >= 0 and k == snap + 1 else 0.0
         a = TAU * (k * 0.5 + 0.5 * (k // 2) / max(many // 2, 1)) + rng.uniform(-0.35, 0.35)
         low = (-over if k % 2 else 1 + over - share) + rng.uniform(-0.05, 0.05)
         ends = []
-        for at_, lean in ((low, rng.uniform(-0.4, 0.4)), (low + share, rng.uniform(-0.4, 0.4))):
-            narrow = ring * (1.0 - 0.18 * rng.random())
+        for at_, lean in ((low, rng.uniform(-0.4, 0.4) - cross), (low + share, rng.uniform(-0.4, 0.4) + cross)):
+            narrow = ring * (1.0 + 0.45 * (cross > 0) - 0.18 * rng.random())
             ends.append(start + way * whole * at_ + narrow * (np.cos(a + lean) * one + np.sin(a + lean) * two))
         if rng.random() < 0.5:
             ends = ends[::-1]
-        shaft = graves.between(long_bone(k % 3, 5, (-4.0, 2.0, 10, 28, 74, 88, 96, 102.5)), *ends, thick * rng.uniform(0.9, 1.1), np.cos(a) * one + np.sin(a) * two)
+        stops = (-4.0, 2.0, 10, 28, 46, 66) if k == snap else (-4.0, 2.0, 10, 28, 74, 88, 96, 102.5)
+        shaft = graves.between(knobbed(long_bone(k % 3, 5, stops), 5, k == snap), *ends, thick * rng.uniform(0.9, 1.1), np.cos(a) * one + np.sin(a) * two)
+        if k == snap:
+            snapped(shaft, np.array(ends[0]) + (np.array(ends[1]) - ends[0]) * np.array((0.46, 0.66))[:, None], 5, 3.1 * thick, rng)
         parts.append(hung(moved(shaft), bone))
         # NO TWO BONES ARE OF ONE TONE: they come from different graves.
-        parts[-1].fold[:] = (0.10, 0.46, 0.24, 0.66, 0.34)[(k * 2 + many) % 5] + rng.uniform(-0.06, 0.06)
+        parts[-1].fold[:] = (0.30, 0.60, 0.44, 0.76, 0.52)[(k * 2 + many) % 5] + rng.uniform(-0.06, 0.06)
     middle = start + way * whole * np.linspace(-0.03, 1.03, 6)[:, None]
     core = hose(middle, ring * rng.uniform(0.86, 1.22, (6, 7)), 7, BOXES["hide"], np.linspace(0.05, 0.75, 6), v=(0.05, 0.75))
     core.fold[:] = 0.50
@@ -623,10 +641,10 @@ def bone_reaper(joints) -> Body:
     """Put together from many dead. Its chests, its two backbones and the earth in them are volumes: `death_servant_masses.py`."""
     rng = np.random.default_rng(4103)
     j, bare = joints, np.random.default_rng(4003)
-    skull = body_head(j, bare, 20.0)
+    skull = body_head(j, bare, 6.0, 7.0)
     for one in skull:
         one.fold[:] = np.maximum(one.fold, 0.12)
-    parts = [moved(join([numbered(one, k, rng) for k, one in enumerate([*skull, *(piece for s in "lr" for piece in (*foot(j, s, bare, 1.35), *hand(j, s, 1.0, 1.45 if s == "r" else 1.15)))])]))]
+    parts = [moved(join([numbered(one, k, rng) for k, one in enumerate([*skull, *(piece for s in "lr" for piece in (*foot(j, s, bare, 1.35, (0.75, 1.15, 0.0, 1.05) if s == "l" else (1.05, 0.6, 1.2, 0.8)), *hand(j, s, 1.0, 1.45 if s == "r" else 1.15)))])]))]
     parts[0].along[:] = 0
     grime(parts[0])
     low = np.isin(parts[0].part, [BONES.index(f"{b}_{s}") for b in ("foot", "ball") for s in "lr"])
@@ -636,10 +654,11 @@ def bone_reaper(joints) -> Body:
         heavy = 1.42 if s == "r" else 0.92
         parts += bundle(j[f"upperarm_{s}"] + at(-side * 1.0, 0, 0.5), j[f"lowerarm_{s}"], 7 if s == "r" else 4, 3.1 * heavy, 0.52, f"upperarm_{s}", rng, 21.0, 0.16)
         parts += bundle(j[f"lowerarm_{s}"], j[f"hand_{s}"], 6 if s == "r" else 3, 2.5 * heavy, 0.48, f"lowerarm_{s}", rng, 21.0, 0.10)
-        parts += bundle(j[f"thigh_{s}"] + at(0, 0, 1.0), j[f"calf_{s}"], 7, 6.6 if s == "r" else 5.6, 0.68, f"thigh_{s}", rng, 27.0, 0.06)
+        parts += bundle(j[f"thigh_{s}"] + at(0, 0, 1.0), j[f"calf_{s}"], 7, 6.6 if s == "r" else 5.6, 0.68, f"thigh_{s}", rng, 29.0, 0.06, 2 if s == "l" else 4)
         parts += bundle(j[f"calf_{s}"], j[f"foot_{s}"] + at(0, 0, 1.0), 5, 4.3 if s == "r" else 5.0, 0.66, f"calf_{s}", rng, 26.0, 0.05)
         parts.append(lump(j[f"lowerarm_{s}"], 5.6 * heavy, rng, f"lowerarm_{s}"))
-        parts.append(lump(j[f"foot_{s}"] + at(0, 0.5, -1.5), 6.4, rng, f"foot_{s}"))
+        for ahead, up, size in ((0.5, -1.5, 6.4), (6.0, -4.6, 4.2)):
+            parts.append(lump(j[f"foot_{s}"] + at(side * 0.8, ahead, up), size, rng, f"foot_{s}"))
     # A SKULL FOR A KNEECAP on the left, earth in the right knee.
     parts.append(dead_skull(j["calf_l"] + at(0.8, 4.6, 1.0), at(0.25, 1, 0.12), 0.62, "calf_l", roll=9))
     parts.append(lump(j["calf_r"] + at(0, 1.5, 0), 8.0, rng, "calf_r"))

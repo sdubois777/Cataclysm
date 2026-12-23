@@ -85,8 +85,8 @@ def nearest(joints, z, names):
     return found
 
 
-def head(joints, rng, open_=9.0) -> list[Body]:
-    """The skull, broken in at the back, and its jaw let down by so many degrees."""
+def head(joints, rng, open_=9.0, askew=0.0) -> list[Body]:
+    """The skull, broken in at the back, and its jaw let down by so many degrees and hanging lower at its left by `askew`."""
     to_front = np.array(((0, 1.0, 0), (-1.0, 0, 0), (0, 0, 1.0)))
     middle = joints["head"] + at(*SKULL)
     round_ = np.array((-180, -145, -112, -84, -62, -46, -33, -20, -9, 0, 9, 20, 33, 46, 62, 84, 112, 145), float)
@@ -119,7 +119,9 @@ def head(joints, rng, open_=9.0) -> list[Body]:
     t = np.radians(open_)
     hinge = np.array(HINGE)
     lower = placed(lower, np.eye(3), -hinge)
-    lower = placed(lower, np.array(((np.cos(t), 0, np.sin(t)), (0, 1, 0), (-np.sin(t), 0, np.cos(t)))), hinge)
+    lower = placed(lower, np.array(((np.cos(t), 0, np.sin(t)), (0, 1, 0), (-np.sin(t), 0, np.cos(t)))), 0 * hinge)
+    t = np.radians(askew)
+    lower = placed(lower, np.array(((np.cos(t), np.sin(t), 0), (-np.sin(t), np.cos(t), 0), (0, 0, 1))) @ np.array(((1, 0, 0), (0, np.cos(t), np.sin(t)), (0, -np.sin(t), np.cos(t)))), hinge)
     parts.append(placed(lower, to_front, middle))
     return [hung(one, "head") for one in parts]
 
@@ -221,7 +223,8 @@ def hips(joints, rng, stout, lean=1.0) -> list[Body]:
     return parts
 
 
-def foot(joints, s, rng, lean=1.0) -> list[Body]:
+def foot(joints, s, rng, lean=1.0, toes=(1.0, 1.0, 1.0, 1.0)) -> list[Body]:
+    """`toes`: how long each is against its own usual length; 0 where one has broken off."""
     parts, side = [], 1 if s == "l" else -1
     j = {name[:-2]: place for name, place in joints.items() if name.endswith(f"_{s}")}
     ankle = j["foot"]
@@ -234,10 +237,11 @@ def foot(joints, s, rng, lean=1.0) -> list[Body]:
     across = np.array((-ahead[1], ahead[0], 0)) * side
     across *= np.sign(across[0] * side)
     for k, wide in enumerate((-3.3, -1.1, 1.1, 3.2)):
-        long = (7.2, 7.4, 6.4, 5.0)[k]
+        long = (7.2, 7.4, 6.4, 5.0)[k] * toes[k]
         line = np.array([ankle + ahead * 3.6 + across * wide * 0.45, ankle + ahead * 9 + across * wide * 0.8, ball + across * wide - ahead * (k * 0.8), ball + across * wide * 1.08 + ahead * long * 0.55, ball + across * wide * 1.1 + ahead * long])
         line[:, 2] = (ankle[2] - 3.6, 4.0, 1.5, 1.9 + rng.uniform(0, 0.5), 0.8)
-        one = rod(line, np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55)) * lean, f"foot_{s}", 4, 0.3)
+        kept = 5 if toes[k] else 3
+        one = rod(line[:kept], np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55))[:kept] * lean * toes[k] ** 0.5 if toes[k] else np.array((1.2, 0.8, 0.75)) * lean, f"foot_{s}", 4, 0.3)
         far = (one.open - ball) @ ahead
         parts.append(hung(one, [f"ball_{s}" if f > -0.8 - k * 0.8 else f"foot_{s}" for f in far]))
     return parts

@@ -185,7 +185,7 @@ def reaper_masses(joints) -> list[Mass]:
     f = Field((-34, -28, 92), (34, 34, 164), 0.62)
     for place, turn, size, broken in CAGES:
         a_cage(f, at(*place), turned(*turn), size, broken, rng)
-    out.append(Mass("chests", f, "bone", 2500, "spine_05", 0.0, 0.3))
+    out.append(Mass("chests", f, "bone", 2460, "spine_05", 0.0, 0.3))
     f = Field((-28, -22, 96), (28, 30, 160), 0.9)
     for place, turn, size, _ in CAGES:
         f.add(Ball(at(*place), np.array((12.2, 8.6, 13.0)) * size, (0, 0, turn[0])), 4.0)

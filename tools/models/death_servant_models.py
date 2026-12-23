@@ -297,6 +297,13 @@ def look(folder, path, names):
         kit.picture(folder / f"servants_game_{floor}.png", (2560, 1440) if len(names) > 2 else (3840, 2160), None if len(names) > 2 else (0.30, 0.30, 0.70, 0.88))
 
 
+#: How the pictures of these bodies were judged: what the game's material should do with the darkness in the corners and in the third picture.
+DARKNESS = {
+    "corner_blue": "0 is clean, 1 is a deep fold or black earth: multiply the colour by 1 - 0.9 * blue",
+    "picture_green": "the shade in cracks: multiply the colour by 0.25 at 0, by 1 from 0.8 up, and straight between",
+}
+
+
 def export(folder, path, names):
     for name in names or shapes.MODELS:
         kit.fresh_scene()
@@ -306,8 +313,16 @@ def export(folder, path, names):
         bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE",
                                  use_mesh_modifiers=False, primary_bone_axis="Y", secondary_bone_axis="X", armature_nodetype="NULL", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
         print("SM1 file", name, "triangles", one.triangles(), "bones", len(bones.data.bones), "size", np.ptp(one.open, 0).round(1))
+    for one in folder.glob("servant_*.png"):  # taken at 2048, for the game 1024
+        picture = bpy.data.images.load(str(one))
+        picture.colorspace_settings.name = "sRGB" if one.stem.endswith("colour") else "Non-Color"
+        if picture.size[0] > 1024:
+            picture.scale(1024, 1024)
+            picture.filepath_raw, picture.file_format = str(one), "PNG"
+            picture.save()
+        print("SM1 picture", one.name, tuple(picture.size), one.stat().st_size)
     hinge = body_shapes.jaw_hinge(joints) * (1, -1, 1)
-    known = {"tall": shapes.HEIGHTS, "sockets": shapes.sockets(joints), "jaw_hinge": [round(float(k), 3) for k in hinge], "scythe": shapes.scythe_places(joints)}
+    known = {"tall": shapes.HEIGHTS, "sockets": shapes.sockets(joints), "jaw_hinge": [round(float(k), 3) for k in hinge], "scythe": shapes.scythe_places(joints), "darkness": DARKNESS}
     (folder / "servant_places.json").write_text(json.dumps(known, indent=1), encoding="utf-8")
 
 

@@ -1,7 +1,7 @@
 """Brings the four bodies of `death_servant_models.py` into the game's files. Run inside the Unreal editor, by `tools/run_editor_python.py`.
 
 It reads the folder named by `CATACLYSM_MODEL_FOLDER` and writes into `/Game/Models/DeathServants`: the three pictures and one skeletal mesh
-for each servant, on the player's own skeleton `SK_Mannequin`, so that every clip made for the player can be played on them. It makes NO
+for each servant whose file is there, on the player's own skeleton `SK_Mannequin`, so that every clip made for the player can be played on them. It makes NO
 MATERIAL; the red, green and blue of a corner and its second picture place are explained in `death_body_shapes.py`.
 """
 
@@ -50,7 +50,7 @@ def main():
     if not skeleton or not physics:
         raise RuntimeError("the player's skeleton or its physics parts are missing")
     shared.pictures("servant", "Death_Servants", "rough_shade_cover")
-    for name in SERVANTS:
+    for name in (k for k in SERVANTS if pathlib.Path(shared.FOLDER, f"{k}.fbx").exists()):
         body(name, skeleton, physics)
     shared.say("done")
 
