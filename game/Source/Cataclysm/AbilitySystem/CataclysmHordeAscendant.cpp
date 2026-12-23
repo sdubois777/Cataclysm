@@ -85,8 +85,10 @@ int32 UCataclysmHordeAscendant::EveryFollowerNearCasts(AActor* Player, const FCa
 		}
 		if (!Target)
 		{
-			AActor* const* const Near =
-				UCataclysmTargeting::FindEnemiesInSphere(Player->GetWorld(), Player, From, SkillReachCm).FindByPredicate(Reaches);
+			// THE LIST IS KEPT WHILE IT IS LOOKED THROUGH: what `FindByPredicate` answers points into it.
+			const TArray<AActor*> InReach =
+				UCataclysmTargeting::FindEnemiesInSphere(Player->GetWorld(), Player, From, SkillReachCm);
+			AActor* const* const Near = InReach.FindByPredicate(Reaches);
 			Target = Near ? *Near : nullptr;
 		}
 		if (!Target)
