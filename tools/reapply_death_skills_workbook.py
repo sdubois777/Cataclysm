@@ -123,6 +123,9 @@ SKILL_COLUMNS = (WEAPON, DAMAGE, SLOT, NAME, DESCRIPTION, TAGS, SHAPE, PARAMS, C
 #: The weapons Death gained with issue #2885. Their rows did not exist, so they are appended rather than found.
 NEW_WEAPONS = frozenset({"Crossbow"})
 
+#: FIVE OF THE CELLS BELOW ARE AS `tools/reapply_bug_batch_10_workbook.py` LEFT THEM, 2026-12-23: the tags of Nightshade,
+#: Grasping Dead, Death Rattle and Soul Snare hold `Type.AOE.PointBlank`, and Open Grave says 10 metres.
+
 #: What the Tags cell of a pre-existing Death row held before issue #2885. Every other cell of those 40 rows was empty,
 #: and so was this one for the 35 rows not named here.
 TAGS_BEFORE = {("Sword", slot): "Item.Weapon.Sword, Element.Death"
@@ -329,7 +332,7 @@ ROWS: tuple[DeathRow, ...] = (
          'seconds each is Crippled, moving and attacking 20% slower, and any that dies while it rattles '
          'rises at once as a husk, the same husk Shallow Graves raises, that fights for you and turns the '
          'enemies around it on itself. Each husk lasts 8 seconds and reserves Fervour while it stands.'),
-        ('Item.Weapon.Greataxe, Element.Death, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, '
+        ('Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, '
          'Type.Ranged, Keyword.CC'),
         'Debuff',
         # `RisesAs=Husk` IS SLICE DS3'S, a judgement recorded in docs/DECISIONS.md: the approved cell stated
@@ -361,7 +364,7 @@ ROWS: tuple[DeathRow, ...] = (
         damage=400, fervour=15, mana=75, cooldown=12, needs=('N1', 'N2')),
     DeathRow(
         'Greataxe', 'Movement', 'Open Grave',
-        ('Leap to a point up to 9 meters away and break the ground open into a grave 5 meters across. '
+        ('Leap to a point up to 9 meters away and break the ground open into a grave 10 meters across. '
          'Everything caught is knocked down for 1 second and has to climb out: enemies in the grave cannot'
          ' charge or leap. Every minion of yours inside it explodes.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, Type.AOE.Persistent, Keyword.Stagger, '
@@ -383,7 +386,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Staff', 'Support', 'Grasping Dead',
         ('Hands of the dead claw up out of the ground at a point up to 14 meters away and seize every '
          'enemy within 5 meters of it, holding each where it stands for 2 seconds.'),
-        ('Item.Weapon.Staff, Element.Death, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged, Type.Projectile'),
+        ('Item.Weapon.Staff, Element.Death, Type.AOE.PointBlank, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged, Type.Projectile'),
         'Projectile',
         ('Range=14; Radius=5; Pierce=0; Speed=0; ForcedMovement=Pin; ForcedMovementDuration=2'),
         mana=9, cooldown=2, needs=()),
@@ -435,7 +438,7 @@ ROWS: tuple[DeathRow, ...] = (
          'seconds their Death resistance is cut by 15, and any that dies snared lets loose a wisp, the '
          'same wisp Grave Mouth tears free, that hurls itself at the nearest enemy and fights for you for '
          '4 seconds.'),
-        ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.Debuff, Stat.Defense.Resist, Type.Minion, '
+        ('Item.Weapon.Wand, Element.Death, Type.AOE.PointBlank, Type.Spell, Type.Debuff, Stat.Defense.Resist, Type.Minion, '
          'Keyword.Summon, Trigger.OnDeath, Type.Ranged'),
         'Debuff',
         # `RisesAs=Wisp` as Death Rattle's `RisesAs=Husk`. AND IT NEEDS N12 AS WELL AS N5, found in slice DS3: its wisp is
@@ -526,7 +529,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Fist', 'Special', 'Nightshade',
         ('Flick a vial of nightshade at a point up to 12 meters away. Everything within 2 meters of where '
          'it breaks is Poisoned and Crippled, moving and attacking 20% slower for 4 seconds.'),
-        ('Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged, Keyword.CC'),
+        ('Item.Weapon.Fist, Element.Death, Type.AOE.PointBlank, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged, Keyword.CC'),
         'Projectile',
         ('Range=12; Radius=2; Speed=2000; LandsAtAim=1; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
          'EffectDuration=4'),

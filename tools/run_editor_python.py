@@ -77,6 +77,7 @@ import subprocess
 import sys
 
 from unreal_build import (
+    BELOW_NORMAL,
     EDITOR_CMD,
     ENGINE_ROOT,
     GAME_DIR,
@@ -372,7 +373,8 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
          # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
          # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
          MCP_SERVER_OFF, *([ALLOW_RENDERING] if allow_rendering else [])],
-        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False,
+        creationflags=BELOW_NORMAL)
 
     # BEFORE THE LOG IS JUDGED, so that a run which started the editor, dirtied
     # the tree and then failed still reports what it dirtied. That is the case

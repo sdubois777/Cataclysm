@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmCreatureMovement.h"
 // For the walking speed a commanded creature takes from its commander. Issue #2793.
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -91,7 +92,9 @@ const TCHAR* ACataclysmEnemyCharacter::BasicAttackTags =
 const TCHAR* ACataclysmEnemyCharacter::ChargeTags =
 	TEXT("Type.Strike, Type.Melee, Keyword.Charge, Keyword.Stagger");
 
-ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
+ACataclysmEnemyCharacter::ACataclysmEnemyCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCataclysmCreatureMovement>(
+		  ACharacter::CharacterMovementComponentName))
 {
 	// Every enemy is on the Monsters side, so no skill of one enemy's can hit
 	// another. The exception the design asks for -- Madness, where "the enemy
@@ -1683,14 +1686,16 @@ float ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows() const
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	if (UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")))
-	{
-		return CommanderMultiplier() * (bWalkSpeedFollowsACommander ? 1.0f : WraithMultiplier()) * Raised;
-	}
+	const float Raises =
+		SpeedRaisesWithWraithFactor(bWalkSpeedFollowsACommander ? 1.0f : WraithMultiplier()) * Raised;
 	const float Reduced = 1.0f
 		- FMath::Clamp(Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementReduced) : 0.0f,
 					   0.0f, 99.0f) / 100.0f;
-	return WalkSpeedMultiplier() * AilmentWalkMultiplier() * Reduced * Raised;
+	const float Slows = SpeedSlows() * AilmentWalkMultiplier() * Reduced;
+
+	// THE IMMUNITY IS ASKED FOR ONLY WHEN SOMETHING SLOWS IT. Issue #3032. This runs in every frame for every creature, and
+	// that question searches its stats up to four times and walks its abilities. With no slow the answer changes nothing.
+	return Slows >= 1.0f || UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")) ? Raises : Raises * Slows;
 }
 
 void ACataclysmEnemyCharacter::RefreshWalkSpeed()
@@ -2722,11 +2727,33 @@ void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMax
 	}
 }
 
+ACataclysmEnemyCharacter::FFiguresWrittenOnce::FFiguresWrittenOnce(ACataclysmEnemyCharacter& InCreature)
+	: Creature(InCreature)
+{
+	++Creature.FiguresHeldBack;
+}
+
+ACataclysmEnemyCharacter::FFiguresWrittenOnce::~FFiguresWrittenOnce()
+{
+	if (--Creature.FiguresHeldBack == 0 && Creature.bFiguresWaitToBeWritten)
+	{
+		Creature.bFiguresWaitToBeWritten = false;
+		Creature.ApplyStartingAttributes(TEXT("FFiguresWrittenOnce"));
+	}
+}
+
 void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool bCallerPutsHealthBack)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.
 	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
 	{
+		return;
+	}
+
+	// AND NOT YET, WHILE A CALLER SETS SEVERAL FIGURES IN A ROW: it is run once when the last is set.
+	if (FiguresHeldBack > 0 && !bCallerPutsHealthBack)
+	{
+		bFiguresWaitToBeWritten = true;
 		return;
 	}
 

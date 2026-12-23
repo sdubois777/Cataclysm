@@ -13,10 +13,26 @@ namespace CataclysmSkillMovementsFile
 	TAutoConsoleVariable<int32> CVarSkillMovements(
 		TEXT("Cataclysm.SkillMovements"), 1,
 		TEXT("1: a skill with movements of its own makes them. 0: it moves as every skill moved before, to compare the two."));
+
+	FCataclysmSkillMovements::FScopedTestRows* TestRows = nullptr;
+}
+
+FCataclysmSkillMovements::FScopedTestRows::FScopedTestRows(TArray<FCataclysmSkillMovement>&& InRows) : Rows(MoveTemp(InRows))
+{
+	CataclysmSkillMovementsFile::TestRows = this;
+}
+
+FCataclysmSkillMovements::FScopedTestRows::~FScopedTestRows()
+{
+	CataclysmSkillMovementsFile::TestRows = nullptr;
 }
 
 TConstArrayView<FCataclysmSkillMovement> FCataclysmSkillMovements::Table()
 {
+	if (CataclysmSkillMovementsFile::TestRows)
+	{
+		return CataclysmSkillMovementsFile::TestRows->Rows;
+	}
 	// ONE ARRAY FOR EACH DAMAGE TYPE, joined once. A type's file is named in `CataclysmSkillMovementRows.h`.
 	static const TArray<FCataclysmSkillMovement> All = []
 	{

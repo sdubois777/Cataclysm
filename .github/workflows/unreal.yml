@@ -76,10 +76,12 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Windows, X64, unreal-windows]
-    # A FULL BUILD, NOT AN INCREMENTAL ONE, THE FIRST TIME. The runner starts
-    # from a fresh checkout with no build intermediates, so the first run
-    # compiles everything. Later runs reuse the runner's work directory and are
-    # much shorter. 90 minutes is generous on purpose: a job that fails on its
+    # A FULL BUILD, NOT AN INCREMENTAL ONE, THE FIRST TIME, and after a run that
+    # did not pass or an engine that changed: see "Keep the last build". Every
+    # other run compiles what the pull request changed. This said so before
+    # 2026-12-23 as well and it was not true: the checkout deleted the last
+    # build, and every run compiled all 131 actions.
+    # 90 minutes is generous on purpose: a job that fails on its
     # own timeout teaches nobody anything, and this one does not gate anything
     # that is waiting.
     timeout-minutes: 90
@@ -89,6 +91,9 @@ jobs:
           # The whole history, so the step below can find the merge base with
           # the base branch. The default shallow checkout of one commit cannot.
           fetch-depth: 0
+          # NOT ITS OWN CLEANING, which is `git clean -ffdx` and deletes the
+          # last build. "Keep the last build" below cleans everything else.
+          clean: false
 
       # ------------------------------------------------------------------
       # DECIDE WHETHER THE BUILD IS NEEDED. Pull requests only; a push or a
@@ -148,6 +153,49 @@ jobs:
           exit /b 0
 
       # ------------------------------------------------------------------
+      # KEEP THE LAST BUILD, since 2026-12-23. Everything git does not track is
+      # deleted except game/Intermediate and game/Binaries, and those two are
+      # deleted whole unless the last build of this folder PASSED WITH THIS
+      # ENGINE. The last step of the job says that it did, by a copy of the
+      # engine's Build.version, which holds its changelist. The copy is deleted
+      # before anything is built, so a run that fails or is cancelled halfway
+      # leaves none and the next one builds everything.
+      #
+      # NO Makefile.bin IS KEPT. With an old one UnrealBuildTool can leave a NEW
+      # .cpp file out of the build, and the check would pass although that file
+      # does not compile. Without one it looks for the files again, which takes
+      # seconds.
+      #
+      # A file git changes in the checkout gets the time of the checkout, which
+      # is later than the last build, so UnrealBuildTool compiles it.
+      #
+      # The GIT_CONFIG_* variables are the ones "Decide whether the build is
+      # needed" explains.
+      # ------------------------------------------------------------------
+      - name: Keep the last build
+        if: github.event_name != 'pull_request' || steps.scope.outputs.build == 'true'
+        shell: cmd
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: "*"
+        run: |
+          git clean -ffdx -e game/Intermediate -e game/Binaries
+          if errorlevel 1 exit /b 1
+          fc /b "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\Build.version" game\Intermediate\passed_with_engine.version >nul 2>nul
+          if errorlevel 1 (
+            echo The last build here did not pass, or not with this engine: building everything.
+            if exist game\Intermediate rmdir /s /q game\Intermediate
+            if exist game\Binaries rmdir /s /q game\Binaries
+          ) else (
+            echo The last build here passed with this engine: building what changed since.
+            del /q game\Intermediate\passed_with_engine.version
+            del /s /q game\Intermediate\Build\Makefile.bin
+          )
+          if exist game\Intermediate\passed_with_engine.version exit /b 1
+          exit /b 0
+
+      # ------------------------------------------------------------------
       # WHY THIS CALLS Build.bat RATHER THAN tools/unreal_build.py.
       #
       # The wrapper is better and this job used it first. It failed, twice
@@ -177,8 +225,45 @@ jobs:
         if: github.event_name != 'pull_request' || steps.scope.outputs.build == 'true'
         shell: cmd
         working-directory: game
+        # BELOW NORMAL PRIORITY, which the compilers inherit, so a game the owner plays on this desktop gets the processor
+        # first. The runner is a service, so nothing outside this step can lower it.
+        # AND ONLY THE UPPER HALF OF THE 16 LOGICAL PROCESSORS WHILE THE GAME RUNS: priority alone was not enough. On
+        # 2026-12-23 the game ran at 34 frames a second beside four test editors of lower priority, and at 76 beside a
+        # compile. Asked once, as the compile starts. The packaged game's step below does the same.
         run: |
-          "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
+          set CORES=FFFF
+          tasklist /fi "imagename eq Cataclysm.exe" /nh | "%SystemRoot%\System32\find.exe" /i "Cataclysm.exe" >nul && set CORES=FF00
+          start "" /b /wait /belownormal /affinity %CORES% cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
+
+      # ------------------------------------------------------------------
+      # THE PACKAGED GAME AS WELL, since 2026-12-23. Pull request 3507 passed
+      # the step above and every Unreal test, and then stopped the owner's
+      # package with a compile error: it called an engine function that stands
+      # inside #if WITH_EDITOR. The editor target always has those functions.
+      # This target never has, and it links, so a function whose body only the
+      # editor has is found too.
+      #
+      # IN THE SAME JOB, so "Game compiles" stays the one required check.
+      # Built with Unreal 5.9 the game holds none of the files in Tests/.
+      # COST: 1 min 29 s for everything in it and the link, with the engine's
+      # precompiled header already there (a worktree on this machine,
+      # 2026-12-23). On this runner: not measured yet.
+      # ------------------------------------------------------------------
+      - name: Compile the packaged game's target
+        if: github.event_name != 'pull_request' || steps.scope.outputs.build == 'true'
+        shell: cmd
+        working-directory: game
+        run: |
+          set CORES=FFFF
+          tasklist /fi "imagename eq Cataclysm.exe" /nh | "%SystemRoot%\System32\find.exe" /i "Cataclysm.exe" >nul && set CORES=FF00
+          start "" /b /wait /belownormal /affinity %CORES% cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
+
+      # Only after both targets compiled. "Keep the last build" reads it.
+      - name: Say that this build may be kept
+        if: github.event_name != 'pull_request' || steps.scope.outputs.build == 'true'
+        shell: cmd
+        run: |
+          copy /y "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\Build.version" game\Intermediate\passed_with_engine.version
 
       # Ends the log with something a person can read at a glance rather than
       # the tail of a build log. `if: always()` so it still reports after a
@@ -189,3 +274,4 @@ jobs:
         shell: cmd
         run: |
           dir game\Binaries\Win64\UnrealEditor-Cataclysm*.dll 2>nul || echo No Cataclysm module libraries were produced.
+          dir game\Binaries\Win64\Cataclysm.exe 2>nul || echo No packaged game program was produced.

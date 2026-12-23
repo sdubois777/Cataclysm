@@ -74,6 +74,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
 // For the drawn mark of a return skill (Echo), 2026-12-12.
@@ -251,6 +252,19 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// A GADGET'S AURA OF BURNING GROUND LAYS THE GROUND AND SWINGS AT NOBODY (Echo's, 2026-12-23), and the gadget is handed
+	// the patch: it lays the next one in time and takes this one away when it falls. See `ACataclysmMinion::AsItsAura`.
+	if (Params.bOnlyItsGround)
+	{
+		ACataclysmGroundZone* const Laid = LeaveGroundAt(CastOrigin());
+		if (ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()))
+		{
+			Gadget->TakeItsAurasGround(Laid);
+		}
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	TimesStruckInTurn.Reset();
 
 	// NO ENEMY HAS BEEN FOUND PINNED BY THIS USE YET, AND THE WEAPON TORN OUT OF NONE (Impale's skill enchantment,
@@ -390,8 +404,12 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	ShowTheStrikeToCome();
 	WhenTheSwingConnects([this]()
 	{
+		// WHAT SHOWED WHERE THIS BLOW FALLS IS OVER AS IT DOES.
+		FCataclysmSkillVisuals::EndLasting(StrikeToCome);
+
 		// A ROW THAT LEAVES ITS WEAPON IN THE GROUND NEVER SWINGS. The
 		// Greatsword's Buried Fire: "drive the greatsword into the ground and
 		// leave it there." Everything below this assumes a blow that lands now
@@ -582,6 +600,8 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			UCataclysmBasicAttack::AttackSpeedRatioFor(
 				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats(),
 				Self));
+		// AND TWICE AS MANY FOR A USE MADE TWICE (2026-12-23).
+		SpinInterval = IntervalWhenMadeTwice(SpinInterval, Params.Duration, /*bOneAtOnce=*/true);
 		SpinRepeatsMade = 0;
 		World->GetTimerManager().SetTimer(
 			RepeatTimer, this, &UCataclysmStrikeSkill::Repeat,
@@ -601,10 +621,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 
 void UCataclysmStrikeSkill::StrikeAgainLater()
 {
-	AActor* Self = Avatar();
-	UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
-	UWorld* World = GetWorld();
-	if (Params.StrikesAgainAfterSeconds <= 0.0f || !Self || !Mine || !World)
+	if (Params.StrikesAgainAfterSeconds <= 0.0f)
 	{
 		return;
 	}
@@ -615,26 +632,37 @@ void UCataclysmStrikeSkill::StrikeAgainLater()
 
 	FCataclysmUseFigures Figures = FiguresOfThisUse();
 	Figures.bReachesToTheBodyEdge = bLastSwingReachedTheBodyEdge;
-	const FVector Where = LastSwingApex;
-	const FVector Aim = Where + AimDirection() * FMath::Max(SwingReachCm(), 100.0f);
-	// AND AS WIDE: a use that was itself a free start at a share of its area strikes again at that share.
-	const float AreaShare = bFreeRepeat ? FreeRepeatRadiusShare : 1.0f;
-	const TWeakObjectPtr<AActor> Striker(Self);
+	StrikeOnceMoreLater(Again, Figures, LastSwingApex,
+						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), Params.StrikesAgainAfterSeconds);
+}
 
-	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer an ability holds as the ability
-	// ends, and this use ends with its swing.
-	FTimerHandle Unheld;
-	World->GetTimerManager().SetTimer(Unheld, FTimerDelegate::CreateWeakLambda(Mine, [Striker, Again, Figures, Where, Aim, AreaShare]()
+void UCataclysmStrikeSkill::StrikeASecondTime(float BlowPercent)
+{
+	const float RowPercent = GetDamagePercent();
+	if (MadeTwiceShare <= 0.0f || BlowPercent <= 0.0f || RowPercent <= 0.0f)
 	{
-		AActor* const Player = Striker.Get();
-		if (!Player || UCataclysmSkillEffects::IsDead(Player))
-		{
-			return;
-		}
-		UCataclysmTriggeredSkill::Trigger(Player, Again, Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
-										  /*CastFrom=*/&Where, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
-										  /*LaterBlowOf=*/&Figures);
-	}), Params.StrikesAgainAfterSeconds, /*bLoop=*/false);
+		return;
+	}
+	FCataclysmWeaponSkill Again = RowForItsTrap();
+	FCataclysmSkillShapeParams& Its = Again.Params;
+	Its.ChargeTime = 0.0f;
+	Its.ChargeBreaksOn.Reset();
+	Its.HoldForbids.Reset();
+	Its.Duration = 0.0f;
+	Its.Interval = 0.0f;
+	Its.FinalHitPercent = 0.0f;
+	Its.GroundRadiusCm = 0.0f;
+	Its.GroundDuration = 0.0f;
+	// THE FIRST BLOW'S OWN FIGURE, what the hold and the hits taken made of it included, as a multiplier on the row's.
+	Its.ScalingSource.Reset();
+	Its.MoreDamagePer = 0.0f;
+	Its.MinDamagePercent = 0.0f;
+	Its.MaxDamagePercent = 0.0f;
+	FCataclysmUseFigures Figures = FiguresOfThisUse();
+	Figures.MoreMultiplier *= MadeTwiceShare * BlowPercent / RowPercent;
+	Figures.bReachesToTheBodyEdge = bLastSwingReachedTheBodyEdge;
+	StrikeOnceMoreLater(Again, Figures, LastSwingApex,
+						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), SecondsToASecondBlow);
 }
 
 int32 UCataclysmStrikeSkill::RepeatsInTheSpin() const
@@ -1891,11 +1919,37 @@ void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Fac
 		WaveStruck.Add(Struck);
 	}
 	bWaveTravelling = true;
+	DrawTheWave();
 
 	World->GetTimerManager().SetTimer(WaveTimer, this, &UCataclysmStrikeSkill::TravelTheWave, WaveTickSeconds,
 									  /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent a wave on from %.0fcm to %.0fcm, for %.1f%%."), *SkillName,
 		   WaveFromCm, WaveToCm, WavePercent);
+}
+
+void UCataclysmStrikeSkill::DrawTheWave() const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	const FName Row = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wave)
+		? LooksAs()
+		: FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type);
+	const FVector Toward = WaveApex + WaveFacing.GetSafeNormal2D() * WaveToCm;
+	if (!FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::Wave))
+	{
+		DrawASweep(WaveApex, Toward, WaveToCm, /*bAllRound=*/WaveArcDegrees > 180.0f);
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = WaveApex;
+	Place.Toward = Toward;
+	Place.RadiusCm = WaveToCm;
+	Place.Seconds = FMath::Max(0.0f, WaveToCm - WaveFromCm) / WaveSpeedCmPerSecond;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	FCataclysmSkillVisuals::Play(Avatar(), Row, ECataclysmVisualMoment::Wave, Type, Place);
 }
 
 void UCataclysmStrikeSkill::TravelTheWave()
@@ -1928,9 +1982,18 @@ void UCataclysmStrikeSkill::TravelTheWave()
 	{
 		// THE WAVE'S SHARE OF THE SWING'S FIGURE, and what the swing's blow carries on each it landed on.
 		HitTargets(Reached, WavePercent);
+		TArray<AActor*> Landed;
 		for (AActor* Target : Reached)
 		{
 			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				Landed.Add(Target);
+			}
+		}
+		DrawOnTheStruck(Landed, WaveApex);
+		for (AActor* Target : Landed)
+		{
+			if (IsValid(Target))
 			{
 				ApplyNamedEffectsTo(Target);
 			}
@@ -2218,6 +2281,7 @@ void UCataclysmStrikeSkill::ThrowABladeBeyondReach(float Cm, float Percent)
 	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a blade that never touches it strikes nobody.
 	Blade->StrikeOnly(Chosen);
 	Blade->bDetonatesWhenItStops = false;
+	FCataclysmSkillVisuals::BeginFlight(Self, *Blade, LooksAs(), TypeItsEffectsAreDrawnAs(), Blade->BodyRadiusCm, CastingDevice() != nullptr);
 	BladesThrownThisUse.Add(Blade);
 	ThrownAtThisUse.Add(Chosen);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw a blade at %s, %.0fcm away."), *SkillName, *GetNameSafe(Chosen),
@@ -2318,6 +2382,44 @@ FVector UCataclysmStrikeSkill::SwingApex()
 	return InReach[0]->GetActorLocation();
 }
 
+void UCataclysmStrikeSkill::ShowTheStrikeToCome()
+{
+	const AActor* const Self = Avatar();
+	// NOT FOR A WEAPON DRIVEN INTO THE GROUND, which strikes nothing.
+	if (!Self || Params.bDisarmsUntilRecalled || !DrawsItsOwnEffects()
+		|| !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cast))
+	{
+		return;
+	}
+	// WHERE THE SWING WOULD BE MADE NOW. It is asked again at the blow, which writes both of these itself.
+	FVector Apex;
+	{
+		TGuardValue<bool> Centred(bCentredOnAnEnemy, bCentredOnAnEnemy);
+		TGuardValue<TWeakObjectPtr<AActor>> On(LastEnemyCastOn, LastEnemyCastOn);
+		Apex = SwingApex();
+	}
+	// THE MIDDLE OF WHAT IT STRIKES: half way along its line or before the user, and round where it is made for a strike on every side.
+	const float ReachCm = SwingReachCm();
+	const float LengthCm = Params.StrikeLineCm > 0.0f ? Params.StrikeLineCm : ArcDegrees() >= 360.0f ? 0.0f : ReachCm;
+	const FVector Aim = AimDirection().GetSafeNormal2D();
+	FCataclysmVisualPlace Place;
+	Place.At = Apex + Aim * LengthCm * 0.5;
+	Place.Toward = Apex + Aim * FMath::Max(LengthCm, ReachCm);
+	Place.RadiusCm = ReachCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	Place.Seconds = SecondsUntilTheSwingConnects();
+	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
+	if (Place.Seconds > 0.0f)
+	{
+		StrikeToCome = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Cast, Place);
+	}
+	else
+	{
+		// A TRAP'S OR A GADGET'S FALLS NOW, so it is shown once and goes by itself.
+		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Cast, TypeItsEffectsAreDrawnAs(), Place);
+	}
+}
+
 void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 {
 	AActor* Self = Avatar();
@@ -2367,6 +2469,7 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	Shot->StrikesFromPoint = From;
 	Shot->CastBy = FreeRepeatCastBy;
 	Shot->StartedFrom = StartsFrom.Body;
+	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), Shot->BodyRadiusCm, CastingDevice() != nullptr);
 
 	// AND A THROW THAT COMES BACK SETS OFF THE THROWER'S MINIONS ON ITS PATH AND ORDERS THE COMMAND STRIKE WHEN IT IS
 	// BACK, as the swing it replaces does in its arc (DTH-GS-H-2). See `FinishTheReturningThrow`.
@@ -2395,7 +2498,7 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 
 	// AND A WEAPON A ROW LODGES STAYS IN THE WOUND, AND THIS SKILL WAITS FOR IT: DTH-DAG-H-6, ruled 2026-12-12 (b). FROM
 	// THE THROW, so a throw that strikes nothing still waits ("cannot be used again until it returns"), and ONLY THE
-	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice at once", DTH-DAG-H-7, a gadget's copy) throws without
+	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice", DTH-DAG-H-7, a gadget's copy) throws without
 	// lodging, and `CanActivateAbility` does not refuse it. A judgement of the building session, so the two rows combine
 	// (the owner's rule of 2026-12-05, "When possible, they should combine").
 	// AND A WEAPON A ROW DROPS LIES WHERE THE THROW FINISHED, TO BE WALKED OVER: WAR-AXE-H-7, accepted 2026-12-13. Only
@@ -3327,12 +3430,18 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		Way.Z = 0.0f;
 		// AT THE ENEMY ITSELF when each is struck in its turn: the stroke begins as far before it as a sword reaches, because
 		// an effect sized by its length would else be as wide as the search. And nothing for a swing that finds nobody.
-		if (bOneInTurn)
+		//
+		// AND THE BURST OF AN IMAGE, for Echo cast by a trap or a gadget (2026-12-23): nobody swings.
+		if (Params.bBurstsAsAnImage)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Apex, Apex);
+		}
+		else if (bOneInTurn)
 		{
 			if (!Targets.IsEmpty() && Targets[0])
 			{
 				const FVector There = Targets[0]->GetActorLocation();
-				DrawItsOwnEffects(ECataclysmVisualMoment::Way, There - Way.GetClampedToMaxSize(OneInTurnDrawnCm), There);
+				DrawItsOwnEffects(ECataclysmVisualMoment::Way, There - Way.GetClampedToMaxSize(OneInTurnDrawnCm), There, Targets[0]);
 			}
 		}
 		// AND THE GREATER BLOW A SPIN ENDS WITH, for a skill that has a look for it (Pyroclasm).
@@ -3340,7 +3449,6 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		{
 			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
 							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
-							  // AND WHO IT IS, for a look that takes hold of that one: the Void's arms and mouths.
 							  bAtOneEnemy ? Targets[0] : nullptr);
 		}
 		if (Widened > 0.0f)
@@ -3531,6 +3639,7 @@ void UCataclysmStrikeSkill::Finish()
 		MakeItsOwnMovement(ECataclysmMovementPart::End);
 		TGuardValue<bool> Final(bSwingingTheFinalHit, true);
 		SwingOnce(Params.FinalHitPercent);
+		StrikeASecondTime(Params.FinalHitPercent);
 	}
 	StruckThisSpin.Reset();
 
@@ -3754,6 +3863,7 @@ int32 UCataclysmStrikeSkill::ReleaseTheSwing()
 	// WHERE IT STARTS IS CHOSEN NOW, by where the player aims as it is let go. See `ChooseWhereItStarts`.
 	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
+	StrikeASecondTime(ReleasedAtPercent);
 
 	// AND THE BURNING GROUND, THE SAME WAY AN ORDINARY STRIKE LEAVES IT. Neither
 	// held row states any today, so this is inert for both; leaving it out would
@@ -3793,6 +3903,7 @@ void UCataclysmStrikeSkill::LetTheHoldFinish()
 	// AND WHERE IT STARTS IS CHOSEN NOW, as for one let go sooner.
 	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
+	StrikeASecondTime(ReleasedAtPercent);
 
 	if (Avatar())
 	{
@@ -4775,7 +4886,9 @@ float UCataclysmProjectileSkill::SkipRadiusCm() const
 	const UCataclysmAbilitySystemComponent* Mine = Info
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
+	// AS WIDE AS THE SKILL'S AREA OF EFFECT MAKES IT, as every other circle a skill strikes (2026-12-23).
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileSkipRadiusMetresStat), SkillTags, 0.0f)) * 100.0f
+					  * AreaOfEffectMultiplier()
 				: 0.0f;
 }
 
@@ -5640,6 +5753,17 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		};
 		FiredThisUse.Reset();
 		AlsoInFlight.Reset();
+
+		// AND THE SAME BLOW ONCE MORE, WITHOUT THE DELAY THAT HOLDS ITS USER, for a use made twice: Worldbreaker (2026-12-23).
+		if (MadeTwiceShare > 0.0f)
+		{
+			FCataclysmWeaponSkill Again = RowForItsTrap();
+			Again.Params.CastDelaySeconds = 0.0f;
+			Again.Params.bHoldsDuringDelay = false;
+			FCataclysmUseFigures Figures = FiguresOfThisUse();
+			Figures.MoreMultiplier *= MadeTwiceShare;
+			StrikeOnceMoreLater(Again, Figures, Origin, Destination, SecondsToASecondBlow);
+		}
 
 		// THROUGH `FireOneOfTheUse`, AS EVERY PROJECTILE OF A USE IS FIRED: the fan's below, a rack's and a split's. It tells
 		// the shot where its use was cast from and by whom, the use's Fervour record, its glances and its split, which
@@ -6535,6 +6659,18 @@ bool UCataclysmProjectileSkill::GoToTheShot()
 	Self->TeleportTo(Spot, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
 	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
 	bWentToTheShot = true;
+	{
+		// SEEN WHERE THE USER STOOD AND WHERE IT IS NOW, as a blink is. AS LARGE AS THE BODY: what the skill's radius says is the weapon's.
+		const FVector SelfIs = Self->GetActorLocation();
+		FCataclysmVisualPlace Place;
+		Place.Body = Self;
+		Place.At = SelfWas;
+		Place.Toward = SelfIs;
+		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Leave, TypeItsEffectsAreDrawnAs(), Place);
+		Place.At = SelfIs;
+		Place.Toward = SelfIs + (SelfIs - SelfWas).GetSafeNormal2D() * 100.0;
+		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Arrive, TypeItsEffectsAreDrawnAs(), Place);
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' took %s to its projectile at (%.0f, %.0f) and caught it."), *SkillName,
 		   *GetNameSafe(Self), Spot.X, Spot.Y);
 
@@ -8173,6 +8309,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND A ROW STATING A WALL RAISES IT NOW, ONCE (slice WS4d, P13): the War Shield's Shield Wall.
 	WallThisCast = nullptr;
 	RaiseItsWall();
+	DrawWhoItShelters();
 
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
@@ -8223,7 +8360,8 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	const ACataclysmMinion* const Giver = CastingDevice();
-	if (Giver && Self && DrawsItsOwnEffects())
+	// NOT YET FOR ONE A GADGET HOLDS ROUND ITSELF (`bHeldByItsGadget`): what shows it is the gadget's ring.
+	if (Giver && Self && DrawsItsOwnEffects() && !Params.bHeldByItsGadget)
 	{
 		// GIVEN BY A TRAP OR A GADGET (2026-12-23): it is stamped out of the ground where that casts it, and runs from there to the user, whose
 		// own body and weapon show nothing but its arrival.
@@ -8246,6 +8384,11 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	{
 		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
 		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs()));
+		// AND ITS STANCE, for a buff that runs out. NOT FOR ONE HELD AS AN AURA, which stays on for as long as the player likes.
+		if (!bHoldsAsAura)
+		{
+			HoldItsMovement();
+		}
 	}
 	SizeItsFlames();
 	if (const ACharacter* const Glowing = Cast<ACharacter>(Self);
@@ -8257,10 +8400,18 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 
 	if (UWorld* World = Self->GetWorld())
 	{
+		// A GADGET'S AURA RUNS FOR AS LONG AS THE GADGET HOLDS THE PLAYER, and has no finish either (2026-12-23). It reserves
+		// nothing: the gadget has its own reserve.
+		if (Params.bHeldByItsGadget)
+		{
+			World->GetTimerManager().SetTimer(
+				GadgetHoldTimer, this, &UCataclysmSelfBuffSkill::EndWhenItsGadgetLetsGo,
+				GadgetHoldCheckEverySeconds, /*bLoop=*/true);
+		}
 		// HELD AS AN AURA, IT HAS NO FINISH (DEM-GAX-P-5, 2026-12-19): it holds the Aura slot's reservation from now until
 		// it is turned off, as `UCataclysmAuraSkill::ActivateAbility` holds one, and takes its burning count again every
 		// second. `CheckCost` has already found the room. The timed buff otherwise, as before.
-		if (bHoldsAsAura)
+		else if (bHoldsAsAura)
 		{
 			bHeldAsAura = true;
 			bKeyReleasedSinceHeld = false;
@@ -8404,6 +8555,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 
 		// AND NOTHING ASKS WHETHER THE CASTER MOVED (WAR-2HXB-P-4).
 		World->GetTimerManager().ClearTimer(MovedCheckTimer);
+
+		// NOR WHETHER ITS GADGET STILL HOLDS THEM (2026-12-23).
+		World->GetTimerManager().ClearTimer(GadgetHoldTimer);
 	}
 	ClearCuts();
 
@@ -8442,6 +8596,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
+
+	// AFTER THE BASE, WHICH STOPS EVERY TIMER OF THE ABILITY'S: its allies are let go by now, and its wall may stand on.
+	DrawWhoItShelters();
 }
 
 void UCataclysmSelfBuffSkill::Finish()
@@ -8700,7 +8857,9 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 
 		SecondsHeld = 0;
 	}
-	else
+	// AND A GADGET'S AURA, WHICH HAS NO END, GROWS NO FURTHER THAN A WHOLE USE OF THE SKILL WOULD (2026-12-23): Unbroken's ten
+	// seconds, 50%. A judgement: the aura may stand for a whole fight, and 5% a second with no end would outgrow everything.
+	else if (!Params.bHeldByItsGadget || SecondsHeld + 1 <= FMath::RoundToInt(TotalDuration))
 	{
 		++SecondsHeld;
 	}
@@ -9566,6 +9725,11 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 			{
 				Stored -= Spend;
 				StoreSpent += Spend;
+				if (DrawsItsOwnEffects())
+				{
+					const float Ceiling = StoreCeiling();
+					FCataclysmSkillVisuals::PlaySpent(*Self, *Target, LooksAs(), TypeItsEffectsAreDrawnAs(), Ceiling > 0.0f ? Spend / Ceiling : 1.0f);
+				}
 
 				UE_LOG(LogCataclysm, Verbose,
 					TEXT("'%s' spent %.1f of its store on '%s', leaving %.1f."),
@@ -9602,6 +9766,16 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 		}
+	}
+
+	// AND ONCE FOR EACH ATTACK THAT LANDS, for a buff that asks for no kind of blow and has a look for it (War's Combat Stance, 2026-12-23):
+	// an attack on five enemies tells this five times.
+	if (const AActor* const Holder = Avatar(); Holder && !RequiresCondition(TEXT("RearHit"))
+		&& (!SpendingSkillNow || AttackShownOf != SpendingSkillNow || AttackShownInUse != SpendingUseNow))
+	{
+		AttackShownOf = SpendingSkillNow;
+		AttackShownInUse = SpendingUseNow;
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 	}
 
 	// AND A ROW LAYING ITS RIDERS WITH EVERY BLOW LAYS THEM ON WHAT THIS ONE HIT. Issue #2885, the Death draft's N17,
@@ -9843,6 +10017,16 @@ void UCataclysmSelfBuffSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Han
 		return;
 	}
 	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+}
+
+void UCataclysmSelfBuffSkill::EndWhenItsGadgetLetsGo()
+{
+	const ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	if (IsActive() && (!Gadget || !Gadget->HoldsInItsAura(Avatar(), SkillRow)))
+	{
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' ended: its gadget no longer holds its user."), *SkillName);
+		Finish();
+	}
 }
 
 void UCataclysmSelfBuffSkill::EndIfMoved()
@@ -10106,11 +10290,19 @@ void UCataclysmSelfBuffSkill::NoteBlockedByHolder(UCataclysmAbilitySystemCompone
 			continue;
 		}
 
+		if (const AActor* const Guarding = Buff->Avatar())
+		{
+			const FVector Stands = Guarding->GetActorLocation();
+			Buff->DrawItsOwnEffects(ECataclysmVisualMoment::Blocked, Stands,
+									IsValid(Attacker) ? Attacker->GetActorLocation() : Stands + Guarding->GetActorForwardVector() * 100.0, Guarding);
+		}
+
 		// BRACED GUARD: "Damage blocked during this time is stored and added to your next attack as bonus damage up to a
 		// cap of 200% weapon damage". The cap measured now, as the store fills, by the buff's own `StoreCeiling`.
 		if (Buff->Params.bStoresBlockedDamage)
 		{
-			Holder->StoreBlockedDamageForNextAttack(DamageBlocked, Buff->StoreCeiling(), Buff->StoreSpreadOverHits());
+			Holder->StoreBlockedDamageForNextAttack(DamageBlocked, Buff->StoreCeiling(), Buff->StoreSpreadOverHits(), Buff->LooksAs(),
+													Buff->TypeItsEffectsAreDrawnAs());
 		}
 
 		// FORTRESS: "every blocked hit is reflected back at the attacker for 500% of the blocked damage". The delivery of
@@ -10471,6 +10663,101 @@ ACataclysmGroundZone* UCataclysmSelfBuffSkill::CloudLaidThisCast() const
 ACataclysmTerrain* UCataclysmSelfBuffSkill::WallRaisedThisCast() const
 {
 	return WallThisCast.Get();
+}
+
+namespace
+{
+	/** Ends what is shown on each of these that does not stay. */
+	void EndOnWhoeverLeft(TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>>& Shown, TFunctionRef<bool(AActor*)> Stays)
+	{
+		for (auto It = Shown.CreateIterator(); It; ++It)
+		{
+			AActor* const One = It.Key().Get();
+			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || !Stays(One))
+			{
+				FCataclysmSkillVisuals::EndLasting(It.Value());
+				It.RemoveCurrent();
+			}
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::DrawWhoItShelters()
+{
+	AActor* const Self = Avatar();
+	UWorld* const World = GetWorld();
+	const ACataclysmTerrain* const Wall = WallThisCast.Get();
+	TArray<AActor*> Now;
+	bool bMayChange = false;
+	if (Self && World && !Params.bHeldByItsGadget && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
+	{
+		for (const FHelpedAtTheCast& Helped : HelpedAtTheCast)
+		{
+			if (AActor* const Ally = Helped.Ally.Get())
+			{
+				Now.AddUnique(Ally);
+			}
+		}
+		bMayChange = !Now.IsEmpty();
+		if (Wall && Wall->ShelterLessPercent > 0.0f)
+		{
+			// BEHIND IT NOW, as the wall itself would say of a blow from straight ahead.
+			bMayChange = true;
+			const auto IsBehind = [Wall](const AActor* One)
+			{
+				return Wall->Shelters(One, One->GetActorLocation() + Wall->ShelterFront * 10000.0);
+			};
+			TArray<AActor*> Near = UCataclysmTargeting::FindAlliesInSphere(
+				World, Self, Wall->GetActorLocation(), Params.TerrainSizeCm + WallHalfRingLengthCm() + WallShelterDepthCm);
+			Near.Add(Self);
+			for (AActor* const One : Near)
+			{
+				if (IsValid(One) && IsBehind(One))
+				{
+					Now.AddUnique(One);
+				}
+			}
+		}
+	}
+	EndOnWhoeverLeft(ShownOnItsSide, [&Now](AActor* One) { return Now.Contains(One); });
+	if (Self)
+	{
+		const FVector Here = Self->GetActorLocation();
+		Now.StableSort([&Here](const AActor& One, const AActor& Other)
+		{
+			return FVector::DistSquared2D(One.GetActorLocation(), Here) < FVector::DistSquared2D(Other.GetActorLocation(), Here);
+		});
+	}
+	for (AActor* const One : Now)
+	{
+		if (ShownOnItsSide.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
+		{
+			break;
+		}
+		if (!ShownOnItsSide.Contains(One) && !UCataclysmSkillEffects::IsDead(One))
+		{
+			ShownOnItsSide.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Sheltered));
+		}
+	}
+	if (World)
+	{
+		FTimerManager& Timers = World->GetTimerManager();
+		if (!bMayChange)
+		{
+			Timers.ClearTimer(ShelterDrawTimer);
+		}
+		else if (!Timers.IsTimerActive(ShelterDrawTimer))
+		{
+			Timers.SetTimer(ShelterDrawTimer, this, &UCataclysmSelfBuffSkill::DrawWhoItShelters, ShelterDrawnEverySeconds, /*bLoop=*/true);
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec)
+{
+	// NOBODY ASKS ANY MORE ONCE THE SKILL IS GONE, though its wall may stand.
+	EndOnWhoeverLeft(ShownOnItsSide, [](AActor*) { return false; });
+	Super::OnRemoveAbility(ActorInfo, Spec);
 }
 
 void UCataclysmSelfBuffSkill::RaiseItsWall()
@@ -11192,6 +11479,7 @@ void UCataclysmSelfBuffSkill::TendTheBanner()
 		}
 	}
 	AlliesHelpedAtCast = HelpedAtTheCast.Num();
+	DrawWhoItShelters();
 }
 
 void UCataclysmSelfBuffSkill::TakeDownTheBanner()
@@ -11413,7 +11701,9 @@ bool UCataclysmMovementSkill::LeapsBackward() const
 
 bool UCataclysmMovementSkill::TakesTimeInTheAir() const
 {
-	return Params.MovementMode == ECataclysmMovementMode::Leap && Cast<ACataclysmPlayerCharacter>(Avatar()) && !bFreeRepeatHasOrigin
+	const bool bLeapsOrDarts = Params.MovementMode == ECataclysmMovementMode::Leap
+		|| (Params.MovementMode == ECataclysmMovementMode::Charge && Params.Duration <= 0.0f);
+	return bLeapsOrDarts && Cast<ACataclysmPlayerCharacter>(Avatar()) && !bFreeRepeatHasOrigin
 		&& FreeRepeatCastBy.IsExplicitlyNull() && !bBurstingFromTheSink && !UsedForALethalHitFrom.IsSet();
 }
 
@@ -11476,11 +11766,21 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		return false;
 	}
 
-	// MOVED NOW, by the move every leap makes: through enemies, stopped by a wall, and out of any body it ends inside.
-	PassThroughEnemies(true);
+	// MOVED NOW, by the move every leap makes: through enemies, stopped by a wall, and out of any body it ends inside. A CHARGE ONLY WHEN
+	// IT PASSES THROUGH ENEMIES (`ActivateAbility` says when); another stops at the first body on its way, as before.
+	const bool bCharges = Params.MovementMode == ECataclysmMovementMode::Charge;
+	const bool bThrough = !bCharges || Params.bPassesThroughEnemies || PassesThroughEnemies() || GoesForwardThroughEnemiesFor(Self, SkillTags);
+	ChargesAt = bCharges ? RequiredEnemyFrom(From) : nullptr;
+	if (bThrough)
+	{
+		PassThroughEnemies(true);
+	}
 	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From);
-	PassThroughEnemies(false);
-	StepOutOfEnemies(From);
+	if (bThrough)
+	{
+		PassThroughEnemies(false);
+		StepOutOfEnemies(From);
+	}
 	LeapLandsAt = Self->GetActorLocation();
 	ArrivedAt = LeapLandsAt;
 	FlightStart = From;
@@ -11496,11 +11796,31 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 
 	// DRAWN FROM THE FIRST FRAME, so the landing draws only its own.
 	bFlightIsDrawn = true;
-	DrawTheDeparture(From, LeapLandsAt);
-	Self->FlyTheBodyHereFrom(From, Seconds, Ploughs() ? 0.0f : LeapHighestCm);
+	if (bCharges)
+	{
+		// THE BODY LOOKS WHERE IT RUNS, which is not where the player points when the row goes to an enemy.
+		const FVector Way = LeapLandsAt - From;
+		if (Way.Size2D() > 1.0)
+		{
+			Self->SetActorRotation(FRotator(0.0, Way.Rotation().Yaw, 0.0));
+		}
+		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, LeapLandsAt, Self);
+		FCataclysmSkillVisuals::EndLasting(FlightEffects);
+		FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried);
+	}
+	else
+	{
+		DrawTheDeparture(From, LeapLandsAt);
+	}
+	Self->FlyTheBodyHereFrom(From, Seconds, (bCharges || Ploughs()) ? 0.0f : LeapHighestCm);
 	MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
+	if (bCharges)
+	{
+		// OR IN THE WAY A WALKED CHARGE RUNS, for a skill that has that movement and none of its own for the way.
+		HoldItsMovement();
+	}
 	// ITS WEAPON IS HOTTEST AS IT LANDS. The glow laid at the press is for a leap that strikes at once, and this one takes its place.
-	if (FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects() && !TheUsersBodyStaysOut())
+	if (FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects() && !bFreeRepeatHasOrigin)
 	{
 		WeaponGlow = FCataclysmSkillBodies::HeatWeapon(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Seconds);
 	}
@@ -11542,6 +11862,7 @@ void UCataclysmMovementSkill::LandTheLeap()
 	{
 		Self->LandTheBody();
 	}
+	FCataclysmSkillVisuals::EndLasting(FlightEffects);
 	// A LEAP THAT GOES ON FROM ENEMY TO ENEMY keeps the others waiting to its end, as before.
 	if (Mine && !ItsWholeRunBlocksOtherSkills())
 	{
@@ -11564,11 +11885,21 @@ void UCataclysmMovementSkill::LandTheLeap()
 			Mine->SaveThePress(Handle);
 		}
 	}
+	// AND WHAT FOLLOWS THE USE STARTS, now that its blow has fallen, as behind a swing (`WhenTheSwingConnects`).
+	if (Mine)
+	{
+		Mine->StartWhatFollowsTheUse();
+	}
 }
 
 void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVector& To)
 {
 	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, To, Avatar());
+	DrawTheWay(From, To);
+}
+
+void UCataclysmMovementSkill::DrawTheWay(const FVector& From, const FVector& To)
+{
 	// THE LINE BETWEEN THEM STOPS SHORT OF THE BODY that came out, or its fire lies over it.
 	const FVector Back = From - To;
 	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From,
@@ -12485,6 +12816,29 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 	return AimedPointWithin(ScaledRangeCm());
 }
 
+AActor* UCataclysmMovementSkill::EnemyHookedFrom(const FVector& Start) const
+{
+	const AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+	// A CURSOR ON AN ENEMY AIMS AT THAT ENEMY'S OWN PLACE (`ACataclysmPlayerController::AimPointUnderCursor`), so the enemy
+	// aimed at is the one whose body holds the point, the nearest to it when two do.
+	const FVector Aim = AimPoint();
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Aim, Params.StunRadiusCm))
+	{
+		const float Body = UCataclysmTargeting::BodyRadiusOf(Near);
+		const FVector At = Near->GetActorLocation();
+		if (FVector::Dist2D(At, Aim) <= Body && FVector::Dist2D(At, Start) - Body <= ScaledRangeCm()
+			&& UCataclysmMovement::CanSee(Self, Near))
+		{
+			return Near;
+		}
+	}
+	return nullptr;
+}
+
 AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 {
 	const bool bToBurning = RequiresCondition(TEXT("Burning"));
@@ -12785,7 +13139,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (UWorld* World = GetWorld(); World && bRunsOn)
 		{
 			// MORE ARRIVALS IN THE SAME LENGTH WITH MORE ATTACK SPEED, read once here (attack speed's intervals).
-			SecondsBetweenArrivals = ScaledByAttackSpeed(Params.Interval);
+			// AND TWICE AS MANY FOR A USE MADE TWICE (2026-12-23).
+			SecondsBetweenArrivals = IntervalWhenMadeTwice(ScaledByAttackSpeed(Params.Interval), Params.Duration,
+														   /*bOneAtOnce=*/true);
 			World->GetTimerManager().SetTimer(
 				FlickerTimer, this, &UCataclysmMovementSkill::FlickerOnce,
 				SecondsBetweenArrivals, /*bLoop=*/true,
@@ -12899,8 +13255,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND A VAULT GOES OVER THE ENEMY AIMED AT, WHEN A ROW SAYS SO (Pale Vault's skill enchantment, DTH-SPR-M-4,
 	// 2026-12-14): it lands past the enemy on the line from where it began. See `MovementVaultsOverMetresStat`.
-	// THE LANDING OF A LEAP THAT TOOK ITS TIME WENT OVER WHOM IT CHOSE AT THE PRESS.
-	const bool bLandsALeap = bLandingFromTheFlight && Params.MovementMode == ECataclysmMovementMode::Leap;
+	// THE LANDING OF A LEAP THAT TOOK ITS TIME WENT OVER WHOM IT CHOSE AT THE PRESS. True at the end of a charge that took its time as well
+	// (`LeapSeconds`), which vaults over nobody: everything but a blink's flight, whose character is moved as it flies.
+	const bool bLandsALeap = bLandingFromTheFlight && Params.MovementMode != ECataclysmMovementMode::Blink;
 	AActor* const WentOver = bLandsALeap ? VaultedOver.Get() : nullptr;
 	VaultedOver.Reset();
 	AActor* Vaulted = nullptr;
@@ -13092,7 +13449,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// `MovementBlinkFliesSecondsStat`.
 	//
 	// AND A PLAYER'S LEAP IS SEEN TO LEAP, here for the same reasons (2026-12-23): everything below runs as it lands
-	// (`LandTheLeap`), round the point it was aimed at. See `LeapSeconds`.
+	// (`LandTheLeap`), round the point it was aimed at. SO IS A CHARGE THAT ARRIVES ONCE SEEN TO RUN. See `LeapSeconds`.
 	if (bLandingFromTheFlight)
 	{
 		End = bLandsALeap ? FlightAimedAt : Self->GetActorLocation();
@@ -13118,6 +13475,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		CarryEnemiesTo(Start, End);
 	}
 
+	// WHOM THE MOVE HOOKED, for a row whose stun is only for that enemy (`StunTargets`, Whip Swing, 2026-12-23). Asked before the
+	// move, since the aim is measured from where it began; whom Shadow Step went behind was aimed at as well.
+	TWeakObjectPtr<AActor> Hooked;
+	if (Params.StunRadiusCm > 0.0f && Params.StunTargets > 0)
+	{
+		Hooked = SteppedBehind ? SteppedBehind : EnemyHookedFrom(Start);
+	}
+
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
@@ -13126,12 +13491,38 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		Targets.Reset();
 		Allies.Reset();
+		// AND WHOM A STUN HELD TO A RADIUS REACHES, round where the move ends: everyone there, or of a row stating
+		// `StunTargets` only the enemy it hooked. See `StunReaches`.
+		StunnedByThisMove.Reset();
+		if (Params.StunRadiusCm > 0.0f)
+		{
+			for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, End, Params.StunRadiusCm))
+			{
+				if (Params.StunTargets <= 0 || Hooked == Near)
+				{
+					StunnedByThisMove.Add(Near);
+				}
+			}
+		}
 		switch (Params.MovementMode)
 		{
 		case ECataclysmMovementMode::Charge:
 			// "Barrelling through any enemies in your path": everything on the line.
 			Targets = UCataclysmTargeting::FindEnemiesInLine(
 				GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
+			// AND WHOM IT WENT TO FIRST OF ALL, although that enemy walked on while it ran. See `ChargesAt`.
+			if (AActor* const Chosen = bLandsALeap ? ChargesAt.Get() : nullptr;
+				Chosen && !UCataclysmSkillEffects::IsDead(Chosen)
+				&& FVector::Dist2D(Chosen->GetActorLocation(), End) <= ScaledRadiusCm() + MayHaveWalkedOnCm
+				&& UCataclysmMovement::CanSee(Self, Chosen))
+			{
+				Targets.Remove(Chosen);
+				Targets.Insert(Chosen, 0);
+				if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
+				{
+					Targets.SetNum(Params.MaxTargets);
+				}
+			}
 			break;
 
 		case ECataclysmMovementMode::Swap:
@@ -13353,10 +13744,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 
 	// ITS OWN EFFECTS, once it is known where it ended: at both places and between them (2026-12-22).
-	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew.
+	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew. A CHARGE THAT RAN HAS DRAWN ITS BEGINNING ALONE.
 	if (!bLandingFromTheFlight || !bFlightIsDrawn)
 	{
 		DrawTheDeparture(Start, ArrivedAt);
+	}
+	else if (Params.MovementMode == ECataclysmMovementMode::Charge)
+	{
+		DrawTheWay(Start, ArrivedAt);
 	}
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
 	MakeItsOwnMovement(ECataclysmMovementPart::End);
@@ -13671,7 +14066,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND THE TERRAIN, WHERE IT LANDED. The Warhammer's Crater is the only
 	// Movement row that leaves any: "Rise and fall on a point up to 9 meters
-	// away, breaking the ground open into a pit 5 meters across."
+	// away, breaking the ground open into a pit 10 meters across."
 	//
 	// AT THE ARRIVAL AND NOT ALONG THE RUN, for every mode. A pit is a hole
 	// where the hammer came down, and no movement row leaves a wall -- which is
@@ -13712,8 +14107,8 @@ bool UCataclysmMovementSkill::ChainAnotherRush()
 	{
 		return false;
 	}
-	World->GetTimerManager().SetTimer(RushTimer, this, &UCataclysmMovementSkill::RushAgain, SecondsBetweenRushes,
-									  /*bLoop=*/false);
+	World->GetTimerManager().SetTimer(RushTimer, this, &UCataclysmMovementSkill::RushAgain,
+									  bLandingFromTheFlight ? SecondsAfterARushThatRan : SecondsBetweenRushes, /*bLoop=*/false);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' rushed %d of %d; the next follows while the key is held."), *SkillName,
 		   RushesMade, RushesWhileHeld());
 	return true;
@@ -13740,6 +14135,15 @@ bool UCataclysmMovementSkill::OpenTheReturnWindow(const FVector& From)
 	}
 	bMayReturn = true;
 	ReturnTo = From;
+	// SEEN FOR AS LONG AS A PRESS GOES BACK THERE, as a mark that a skill leaves is.
+	if (AActor* const Self = Avatar())
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = From;
+		Place.Body = Self;
+		FCataclysmSkillVisuals::EndLasting(MarkOfTheReturn);
+		MarkOfTheReturn = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Mark, Place);
+	}
 	bKeyReleasedSinceTheLeap = bKeyCameUpInTheAir;
 	bKeyCameUpInTheAir = false;
 
@@ -13814,6 +14218,9 @@ void UCataclysmMovementSkill::LeapBack()
 	const FVector Here = Self->GetActorLocation();
 	Self->TeleportTo(FVector(ReturnTo.X, ReturnTo.Y, Here.Z), Self->GetActorRotation(), /*bIsATest=*/false,
 					 /*bNoCheck=*/true);
+	const FVector There = Self->GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Here, There, Self);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Back, There, There + (There - Here).GetSafeNormal2D() * 100.0, Self);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' leapt %s back %.0f cm to where it began."), *SkillName, *GetNameSafe(Self),
 		   FVector::Dist2D(Here, ReturnTo));
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
@@ -15414,6 +15821,11 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 	World->GetTimerManager().SetTimer(
 		StopTimer, this, &UCataclysmMovementSkill::FinishAdvance,
 		Params.Duration, /*bLoop=*/false);
+
+	// AND HOW IT RUNS, for as long as it does, however it ends (`BeABodyAgain` in `EndAbility`): what goes along with the user, and its body.
+	FCataclysmSkillVisuals::EndLasting(FlightEffects);
+	FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried);
+	HoldItsMovement();
 }
 
 const TCHAR* UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat = TEXT("blink_leaves_a_decoy_seconds");
@@ -15566,6 +15978,7 @@ void UCataclysmMovementSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(RushTimer);
 	}
 	bMayReturn = false;
+	FCataclysmSkillVisuals::EndLasting(MarkOfTheReturn);
 	bKeyReleasedSinceTheLeap = false;
 	bRushKeyHeld = false;
 	// AND A FLIGHT CUT SHORT IS OVER WHERE IT IS: its timers are cleared above, its force by the engine as a walk's is, and
@@ -15577,6 +15990,12 @@ void UCataclysmMovementSkill::EndAbility(
 	{
 		bInTheAir = false;
 		bPressedAgainInTheAir = false;
+		// WHAT WAITED FOR ITS BLOW GOES WITH IT, as with every blow that is given up.
+		if (UCataclysmAbilitySystemComponent* const Mine =
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+		{
+			Mine->DropWhatFollowsTheUse();
+		}
 		if (ACataclysmPlayerCharacter* const Leaper = Cast<ACataclysmPlayerCharacter>(Avatar()))
 		{
 			Leaper->LandTheBody();
@@ -15894,6 +16313,18 @@ void UCataclysmMovementSkill::FinishAdvance()
 	// Ruled 2026-10-07.
 	ExplodeAtBothEnds(WalkStart, ArrivedAt);
 	PullNearbyToWhereItArrived();
+
+	// AND EVERYTHING ON THE WAY IS STRUCK ONCE MORE, for a use made twice: Pale Rider (2026-12-23). AS A DEVICE CASTS THE
+	// CHARGE, one blow on the whole line and nobody moved, at the skill's own figure and as long as the way it went.
+	if (const float WayCm = static_cast<float>(FVector::Dist2D(WalkStart, ArrivedAt)); MadeTwiceShare > 0.0f && WayCm > 1.0f)
+	{
+		FCataclysmWeaponSkill Again = ACataclysmMinion::AsADeviceCasts(RowForItsTrap());
+		Again.DamagePercent = DamagePercentOverride;
+		Again.Params.StrikeLineCm = WayCm;
+		FCataclysmUseFigures Figures = FiguresOfThisUse();
+		Figures.MoreMultiplier *= MadeTwiceShare;
+		StrikeOnceMoreLater(Again, Figures, WalkStart, ArrivedAt, SecondsToASecondBlow);
+	}
 
 	// AND THEN BACK TO WHERE IT BEGAN, WHEN A ROW SAYS SO. See `MovementDriftsBackStat`.
 	if (DriftsBack() && BeginDriftBack())
@@ -16311,6 +16742,17 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		{
 			Machine->SetLifeSpan(0.0f);
 		}
+		// ONE THAT STANDS ON A RING IS NOT LEFT INSIDE A WALL OR A BODY: the nearest free place, which `FindTeleportSpot`
+		// gives unchanged when the place is free. One with none near keeps its place.
+		if (Params.RingRadiusCm > 0.0f)
+		{
+			FVector Free = DeployLocation;
+			if (Machine->GetWorld()->FindTeleportSpot(Machine, Free, Machine->GetActorRotation())
+				&& FVector::Dist2D(Free, DeployLocation) <= MostOffTheRingCm)
+			{
+				Machine->SetActorLocation(Free, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
 		Deployed.Add(Machine);
 
 		// THE ROW AND THE LEVEL FACTOR OF THE SKILL THAT PLACED IT, READ NOW, ONCE, as Summon Imp records them on an imp
@@ -16332,8 +16774,9 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
 		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its
 		// `Effect=Bleed`, which until the Saboteur rework's slice (a), 2026-12-02, reached nothing. The only Deployable
-		// row stating an `Effect` then. Nothing a Deployable skill does itself reads the cell: it hits nobody.
-		if (!Params.Effect.IsEmpty())
+		// row stating an `Effect` then. Nothing a Deployable skill does itself reads the cell: it hits nobody. OR A PIN,
+		// which Ballista's row states (2026-12-23).
+		if (!Params.Effect.IsEmpty() || !Params.ForcedMovement.IsEmpty())
 		{
 			TeachTheRowsEffectsTo(Machine);
 		}
@@ -16504,10 +16947,18 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// is the same number said twice; multiplying them would deploy one turret
 	// per turret and quietly double anything that stated both.
 	int32 Placed = 0;
+	int32 Place = 0;
+	const FVector Centre = DeployLocation;
 	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
 	{
-		for (int32 Index = 0; Index < Kind.Count; ++Index)
+		for (int32 Index = 0; Index < Kind.Count; ++Index, ++Place)
 		{
+			// ROUND THE PLACE RATHER THAN ALL ON IT, for a row that states a ring: Iron Fortress, "arranged around your
+			// position" (2026-12-23). Until then its five stood on one point.
+			if (Params.RingRadiusCm > 0.0f)
+			{
+				DeployLocation = PlaceOnTheRing(Centre, Place, Machines);
+			}
 			if (DeployOne(Kind.Type))
 			{
 				++Placed;
@@ -16542,6 +16993,14 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// list of what is out, and the cap only works if the same instance is used
 	// next time, which InstancedPerActor guarantees.
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+FVector UCataclysmDeployableSkill::PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const
+{
+	const float Step = 360.0f / static_cast<float>(FMath::Max(1, Count));
+	const float ToTheFirst = -0.5f * Step * static_cast<float>((Params.Minions.IsEmpty() ? 1 : Params.Minions[0].Count) - 1);
+	const FVector Way = AimDirection().RotateAngleAxis(ToTheFirst + Step * static_cast<float>(Index), FVector::UpVector);
+	return LaidFrom(Centre, Way, Params.RingRadiusCm);
 }
 
 const TCHAR* UCataclysmDeployableSkill::DeployablePressAgainRecallsStat = TEXT("deployable_press_again_recalls");
@@ -18212,7 +18671,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	PulsesMade = 0;
-	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
+	const float Period = SecondsBetweenPulses();
 	World->GetTimerManager().SetTimer(
 		PulseTimer, this, &UCataclysmAuraSkill::PulseTick,
 		Period, /*bLoop=*/true, /*InFirstDelay=*/Period);
@@ -18237,6 +18696,84 @@ void UCataclysmAuraSkill::ActivateAbility(
 			Params.Duration, /*bLoop=*/false);
 	}
 	DrawItsRings();
+	DrawWhoIsInside();
+}
+
+void UCataclysmAuraSkill::DrawWhoIsInside()
+{
+	AActor* const Self = Avatar();
+	if (!bHeld || !Self || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+	{
+		// FOR AS LONG AS IT CARRIES WHAT THE AURA LAYS, outside as well and after the aura is over, and for as long as it is inside one that
+		// lays nothing. An enemy that wears it gets no second one, and one it could not be laid on gets none.
+		TArray<AActor*> Inside = EnemiesInsideAnyRing();
+		const TArray<FGameplayTag> Laid = WhatItsBlowsLeave();
+		const auto Carries = [&Laid](const AActor* One)
+		{
+			return Laid.ContainsByPredicate([One](const FGameplayTag& Each) { return UCataclysmSkillEffects::HasTag(One, Each); });
+		};
+		EndOnWhoeverLeft(ShownOnEnemies, [&](AActor* One) { return Laid.IsEmpty() ? Inside.Contains(One) : Carries(One); });
+		const FVector Centre = PulseCentre();
+		Inside.StableSort([&Centre](const AActor& One, const AActor& Other)
+		{
+			return FVector::DistSquared2D(One.GetActorLocation(), Centre) < FVector::DistSquared2D(Other.GetActorLocation(), Centre);
+		});
+		for (AActor* const One : Inside)
+		{
+			if (ShownOnEnemies.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				break;
+			}
+			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || ShownOnEnemies.Contains(One) || (!Laid.IsEmpty() && !Carries(One)))
+			{
+				continue;
+			}
+			if (Laid.IsEmpty())
+			{
+				ShownOnEnemies.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), Type, ECataclysmVisualMoment::Cursed));
+			}
+			else
+			{
+				// THIS ONE ENDS BY ITSELF with what it carries, so nothing is kept but whose it is.
+				FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid, ECataclysmVisualMoment::Cursed);
+				ShownOnEnemies.Add(One);
+			}
+		}
+	}
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
+	{
+		// WHOM IT HELPS (`HelpAlliesInside`): the user while it stands inside, and every ally inside that takes help from allies.
+		const FVector Centre = RingCentre();
+		TArray<AActor*> Inside;
+		if (FVector::Dist2D(Self->GetActorLocation(), Centre) <= ScaledRadiusCm())
+		{
+			Inside.Add(Self);
+		}
+		for (AActor* const Ally : UCataclysmTargeting::FindAlliesInSphere(GetWorld(), Self, Centre, ScaledRadiusCm()))
+		{
+			if (IsValid(Ally) && !UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(Ally))
+			{
+				Inside.AddUnique(Ally);
+			}
+		}
+		EndOnWhoeverLeft(ShownOnItsSide, [&](AActor* One) { return Inside.Contains(One); });
+		for (AActor* const One : Inside)
+		{
+			if (ShownOnItsSide.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
+			{
+				break;
+			}
+			if (!ShownOnItsSide.Contains(One) && !UCataclysmSkillEffects::IsDead(One))
+			{
+				ShownOnItsSide.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), Type, ECataclysmVisualMoment::Sheltered));
+			}
+		}
+	}
 }
 
 void UCataclysmAuraSkill::DrawItsRings()
@@ -18287,6 +18824,9 @@ void UCataclysmAuraSkill::EndItsRings()
 	}
 	RingsDrawn.Reset();
 	FCataclysmSkillVisuals::EndLasting(RingAtAPlace);
+	const auto Nobody = [](AActor*) { return false; };
+	EndOnWhoeverLeft(ShownOnEnemies, Nobody);
+	EndOnWhoeverLeft(ShownOnItsSide, Nobody);
 }
 
 bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
@@ -18620,6 +19160,10 @@ AActor* UCataclysmAuraSkill::StrikeTheMostArmoured()
 		TGuardValue<FString> Bleeds(Params.Ailment, FString(TEXT("Bleed")));
 		TGuardValue<float> Always(Params.AilmentChancePercent, 100.0f);
 		HitTargets(TArray<AActor*>{Chosen}, MoreEffective(Percent));
+	}
+	if (IsValid(Chosen) && BlowLandedOn(Chosen))
+	{
+		DrawOnTheStruck(TArray<AActor*>{Chosen}, Centre);
 	}
 	++MostArmouredStrikes;
 	LastMostArmouredStruck = Chosen;
@@ -19508,12 +20052,20 @@ void UCataclysmAuraSkill::PulseTick()
 	BeginANewUse();
 	Pulse();
 	DrawItsRings();
+	DrawWhoIsInside();
 }
 
 int32 UCataclysmAuraSkill::PulsesInItsDuration() const
 {
-	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
-	return Params.Duration > 0.0f ? FMath::FloorToInt(Params.Duration / Period + UE_KINDA_SMALL_NUMBER) : 0;
+	return Params.Duration > 0.0f
+		? FMath::FloorToInt(Params.Duration / SecondsBetweenPulses() + UE_KINDA_SMALL_NUMBER)
+		: 0;
+}
+
+float UCataclysmAuraSkill::SecondsBetweenPulses() const
+{
+	// WHAT ONE PULSE DEALS STAYS A WHOLE `Interval`'S WORTH (`Pulse`), so twice as many pulses deal twice as much.
+	return IntervalWhenMadeTwice(Params.Interval > 0.0f ? Params.Interval : 1.0f, Params.Duration, /*bOneAtOnce=*/false);
 }
 
 void UCataclysmAuraSkill::Finish()

@@ -60,7 +60,8 @@ namespace CataclysmWarDeliveryThreeTest
 	constexpr const TCHAR* VanishingTrapRowTags = TEXT("Item.Weapon.Dagger, Element.War, Slot.Movement");
 
 	constexpr const TCHAR* IronFortressCell =
-		TEXT("Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5; HealthPercent=150");
+		TEXT("Minions=Ballista:2, SpikeTrap:3; RingRadius=2.5; FervourReserve=20; TrapFervourReserve=5; "
+			 "HealthPercent=150");
 	constexpr const TCHAR* IronFortressTags = TEXT("Item.Weapon.Spear, Element.War, Type.Deployable, Type.Minion, "
 												   "Stat.Offense.Global, Keyword.CC, Type.Trap, Slot.Ultimate");
 	constexpr const TCHAR* IronFortressRowTags = TEXT("Item.Weapon.Spear, Element.War, Slot.Ultimate");
@@ -458,7 +459,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIronFortressPressAgainTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Iron Fortress placed at the player's feet with a cooldown of 5 s, and the player then stands 10 m north. LANE 0, the
+ * Iron Fortress placed round the player with a cooldown of 5 s, and the player then stands 10 m north. LANE 0, the
  * row: the use is still running; one ballista is brought to half its health; the key is let go and pressed: both
  * ballistas stand on a 1.5 m ring round the player at full health, the three spike traps stand where they were, the
  * same five things stand, and the cooldown left is what it was. Once the cooldown is ready the use ends. LANE 1, the

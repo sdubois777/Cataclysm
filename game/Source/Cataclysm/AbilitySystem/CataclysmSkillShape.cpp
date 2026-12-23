@@ -622,6 +622,35 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.StunSeconds = Number;
 		}
+		else if (Key.Equals(TEXT("StunRadius"), ESearchCase::IgnoreCase))
+		{
+			// WHOM A MOVE STUNS, 2026-12-23. Refused at nought or less, which would stun nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("StunRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.StunRadiusCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("StunTargets"), ESearchCase::IgnoreCase))
+		{
+			if (Number < 1.0f || Number != FMath::FloorToFloat(Number))
+			{
+				Fail(FString::Printf(TEXT("StunTargets=%s must be a whole number of 1 or more"), *Value));
+				continue;
+			}
+			Params.StunTargets = FMath::FloorToInt(Number);
+		}
+		else if (Key.Equals(TEXT("BlockedDamageWithin"), ESearchCase::IgnoreCase))
+		{
+			// SHIELD BASH'S BONUS AFTER A BLOCK, 2026-12-23. Refused at nought or less, a bonus nothing could earn.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("BlockedDamageWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.BlockedDamageWithinSeconds = Number;
+		}
 		else if (Key.Equals(TEXT("FinalHitPercent"), ESearchCase::IgnoreCase))
 		{
 			Params.FinalHitPercent = Number;
@@ -1168,6 +1197,25 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 				continue;
 			}
 			Params.TrapArmingSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("LaidAsWire"), ESearchCase::IgnoreCase))
+		{
+			// GUT WIRE'S LINE, 2026-12-23. A switch written 1, for the reason `PlacesTrap` is.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("LaidAsWire=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTrapIsAWire = true;
+		}
+		else if (Key.Equals(TEXT("LaidAhead"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("LaidAhead=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.TrapLaidAheadCm = Number * ToCm;
 		}
 		else if (Key.Equals(TEXT("LeavesTrapAtDeparture"), ESearchCase::IgnoreCase))
 		{
@@ -1786,6 +1834,24 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("TriggerRadius and ArmingSeconds need PlacesTrap=1 or a trap the row leaves, or no trap reads them"));
 	}
+	// A WIRE AND A PLACE AHEAD ARE READ ONLY OF THE TRAP THE USE PLACES, and a wire is as long as its `TriggerRadius` says.
+	if (!Params.bPlacesTrap && (Params.bTrapIsAWire || Params.TrapLaidAheadCm > 0.0f))
+	{
+		Fail(TEXT("LaidAsWire and LaidAhead need PlacesTrap=1, or no trap reads them"));
+	}
+	if (Params.bTrapIsAWire && Params.TrapTriggerRadiusCm <= 0.0f)
+	{
+		Fail(TEXT("LaidAsWire needs a TriggerRadius above nought: the wire reaches that far to each side"));
+	}
+	// WHOM A STUN REACHES, OF A ROW THAT STUNS.
+	if (Params.StunRadiusCm > 0.0f && Params.StunSeconds <= 0.0f)
+	{
+		Fail(TEXT("StunRadius needs a StunSeconds above nought, or there is no stun to hold to it"));
+	}
+	if (Params.StunTargets > 0 && Params.StunRadiusCm <= 0.0f)
+	{
+		Fail(TEXT("StunTargets needs a StunRadius above nought, or nothing reads it"));
+	}
 
 	// A TRAP THE ROW LEAVES, AND THE RACK THAT SCATTERS (slice WS3), each asked here after every entry for the reason the
 	// two above are: the cell may state them in any order. `check_a_left_trap_and_a_delay` in
@@ -1898,9 +1964,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("LeavesTrapsInARing needs a RingRadius above nought, or every trap lies on the one point"));
 	}
-	if (Params.LeavesTrapsInARing <= 0 && Params.RingRadiusCm > 0.0f)
+	if (Params.LeavesTrapsInARing <= 0 && Params.Minions.IsEmpty() && Params.RingRadiusCm > 0.0f)
 	{
-		Fail(TEXT("RingRadius needs LeavesTrapsInARing, or no ring is laid"));
+		Fail(TEXT("RingRadius needs LeavesTrapsInARing, or Minions a Deployable stands on it, or no ring is laid"));
 	}
 	if (Params.LeavesTrapsInARing > 0 && (Params.bLeavesTrapAtDeparture || Params.bLeavesTrapWhereItLands))
 	{

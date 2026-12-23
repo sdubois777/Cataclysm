@@ -156,10 +156,10 @@ SKILL_ENCHANTMENTS = (
         "WAR-SHD-H-4", "Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of "
         "the hit to every enemy in it", 2, SHIELD_BASH,
         (_action("smite_line_by_hit", "first_hit_of_an_attack", 60, 80, event_value=6),)),
-    # A repeat at once, at the same aim, at the row's Damage Share; "twice" states the repeat's 100. Earthquake's own
+    # A repeat after the first blow lands (until 2026-12-23 at once), at the same aim, at the row's Damage Share; "twice" states the repeat's 100. Earthquake's own
     # ground is left again by the repeat.
     SkillEnchantment(
-        "WAR-HAM-H-2", "Your Earthquake strikes twice at once, the second strike dealing 50% of its damage", 2,
+        "WAR-HAM-H-2", "Your Earthquake strikes twice, the second strike dealing 50% of its damage", 2,
         EARTHQUAKE,
         (_action("repeat_skill", "skill_use", 100, damage_share=50),)),
     # FIRST ENCHANTMENT ON `smite_nearby_of_recent_damage_taken`: a share of all the damage taken in the last 5 seconds,
@@ -180,9 +180,9 @@ SKILL_ENCHANTMENTS = (
         SHOCKWAVE_LEAP,
         (_flat("zone_at_impact_seconds", 4, 6),)),
     # DEATH
-    # A repeat at once, at the full share, and both stabs 25% less: the less-damage rows carry the same scope.
+    # A repeat after the first blow lands (until 2026-12-23 at once), at the full share, and both stabs 25% less: the less-damage rows carry the same scope.
     SkillEnchantment(
-        "DTH-DAG-H-7", "Gravepoint strikes twice at once, but deals 25% less damage", 2, GRAVEPOINT,
+        "DTH-DAG-H-7", "Gravepoint strikes twice, but deals 25% less damage", 2, GRAVEPOINT,
         (_action("repeat_skill", "skill_use", 100), *_less_damage(25))),
     SkillEnchantment(
         "DTH-GAX-H-8", "Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds", 4, GRIM_SWATH,

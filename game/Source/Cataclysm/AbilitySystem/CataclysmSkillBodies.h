@@ -46,6 +46,9 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType);
 	static constexpr float GhostSeconds = 0.9f;
 
+	/** How long after such a figure appears it strikes, so that the copy's blow falls then. Nought when there is none to strike. */
+	static float GhostStrikesInSeconds(const class ACataclysmPlayerCharacter& Of, FName SkillRow);
+
 	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
 	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);
 	static void Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden);
