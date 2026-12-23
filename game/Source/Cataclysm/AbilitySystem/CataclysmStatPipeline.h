@@ -1371,7 +1371,10 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Mana Below Percent"),
 
 	/**
-	 * No blow of the asking character's has yet got through to the target.
+	 * No HIT of the asking character's has yet got through to the target, and the
+	 * blow being priced is a hit (`FCataclysmHitDelivery::IsAHitOfItsDealer`,
+	 * one meaning for every "first hit" since 2026-12-23): a tick of damage over
+	 * time and a blow returned neither use the first hit up nor have its bonus.
 	 * Issue #1815: "Your first hit against each enemy deals 100%-300% bonus
 	 * damage" and "Your first hit against each enemy ignores all armor".
 	 *
@@ -1593,11 +1596,11 @@ enum class ECataclysmStatCondition : uint8
 	 * seconds after first being hit gain 20%-40% increased damage", which is a
 	 * value of 5 on a `damage_taken` row.
 	 *
-	 * "FIRST STRUCK" IS THE FIRST BLOW OF THIS CHARACTER'S TO GET THROUGH TO IT,
-	 * the blow `UCataclysmAbilitySystemComponent::NoteStruckBy` answers true
-	 * for: a damage over time tick counts, and a blow that is a row's answer to
-	 * an event or the consequence of a death does not. An opponent this
-	 * character has never struck refuses whatever the value.
+	 * "FIRST STRUCK" IS THE FIRST HIT OF THIS CHARACTER'S TO GET THROUGH TO IT,
+	 * the one `UCataclysmAbilitySystemComponent::NoteStruckBy` answers true for:
+	 * no damage over time tick (ruled 2026-12-23), no blow returned, no row's
+	 * answer to an event and no consequence of a death. An opponent this
+	 * character has never hit refuses whatever the value.
 	 *
 	 * AT LEAST, the comparison `InCombatForSeconds`, `StationaryForSeconds` and
 	 * `NotAttackedForSeconds` make: exactly 5 seconds after the first blow
@@ -4882,7 +4885,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetStrikeHistoryKnown = false;
 
-	/** Whether a blow of the asker's has got through to the target. */
+	/** Whether a hit of the asker's has got through to the target, or the blow in hand is no hit. See `TargetNotYetStruckByYou`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetStruckByYou = false;
 

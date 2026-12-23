@@ -1035,6 +1035,17 @@ struct CATACLYSM_API FCataclysmHitDelivery
 			&& !bIsNotAHit;
 	}
 
+	/**
+	 * Whether this blow is a HIT of its dealer's as the rows about a hit mean it: one that sets off the dealer's on-hit rows.
+	 * No tick of damage over time, none of the seven blows above, and no blow returned for a blow taken unless Reciprocity
+	 * makes it strike as a hit. ONE MEANING FOR EVERY "FIRST HIT", ruled by the coordinating session on 2026-12-23. The
+	 * struck side reads the same from the effect's stamps: `IsAHitOfItsDealer` in `CataclysmVitalAttributeSet.cpp`.
+	 */
+	bool IsAHitOfItsDealer() const
+	{
+		return !bIsDamageOverTime && MayMarkItsTarget() && (!bIsRetaliation || !bCannotCriticallyStrike);
+	}
+
 	/** A hit that covers ground rather than touching one target. */
 	static FCataclysmHitDelivery Area()
 	{

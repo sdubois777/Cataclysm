@@ -2998,7 +2998,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 				Cast<const UCataclysmAbilitySystemComponent>(
 					UCataclysmTargeting::AbilitySystemOf(Target)))
 		{
-			State.bTargetStruckByYou = Struck->WasStruckBy(State.AskingAbilitySystem);
+			// A BLOW THAT IS NO HIT IS NEVER THE FIRST HIT, whether or not one has landed (`FPricingABlow`, 2026-12-23).
+			const UCataclysmAbilitySystemComponent* const Dealing =
+				Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
+			State.bTargetStruckByYou =
+				Struck->WasHitBy(State.AskingAbilitySystem) || (Dealing && Dealing->bBlowInHandIsNoHit);
 			State.bTargetCritByYou =
 				Struck->WasCriticallyStruckBy(State.AskingAbilitySystem);
 			State.SecondsSinceStruckByYou =
@@ -7331,15 +7335,15 @@ void UCataclysmAbilitySystemComponent::ReceivePlacedStack(FName Key,
 }
 
 bool UCataclysmAbilitySystemComponent::NoteStruckBy(
-	const UAbilitySystemComponent* Striker, bool bCritical)
+	const UAbilitySystemComponent* Striker, bool bCritical, bool bAHit)
 {
 	if (!Striker)
 	{
 		return false;
 	}
-	// ASKED BEFORE THE WRITE BELOW, so the answer is about the blows before this
-	// one. Issue #1833 group E part 1.
-	const bool bFirst = !StruckBy.Contains(Striker);
+	// ASKED BEFORE THE WRITE BELOW, so the answer is about the hits before this
+	// one. Issue #1833 group E part 1. ONLY A HIT IS ONE, since 2026-12-23.
+	const bool bFirst = bAHit && !FirstStruckBy.Contains(Striker);
 	// WITH THE TIME, which Set Upon reads. Issue #1515. A later blow from the
 	// same striker overwrites it, so the entry is always the most recent.
 	const UWorld* World = GetWorld();
@@ -7363,8 +7367,10 @@ bool UCataclysmAbilitySystemComponent::NoteStruckBy(
 	// when this blow is the one that begins the striker's combat the striker
 	// still reads as out of combat here and the time is written; the combat
 	// then begins at this same world time, and the time stands from then on.
+	//
+	// AND ONLY A HIT WRITES IT, as only a hit is a first hit (2026-12-23).
 	const float* Engaged = EngagedBy.Find(Striker);
-	if (!Engaged || !EngagementStands(*Engaged, Striker, Now))
+	if (bAHit && (!Engaged || !EngagementStands(*Engaged, Striker, Now)))
 	{
 		EngagedBy.Add(Striker, Now);
 	}
@@ -7375,10 +7381,10 @@ bool UCataclysmAbilitySystemComponent::NoteStruckBy(
 	return bFirst;
 }
 
-bool UCataclysmAbilitySystemComponent::WasStruckBy(
+bool UCataclysmAbilitySystemComponent::WasHitBy(
 	const UAbilitySystemComponent* Striker) const
 {
-	return Striker && StruckBy.Contains(Striker);
+	return Striker && FirstStruckBy.Contains(Striker);
 }
 
 bool UCataclysmAbilitySystemComponent::WasCriticallyStruckBy(

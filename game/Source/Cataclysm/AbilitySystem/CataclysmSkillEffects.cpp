@@ -1212,17 +1212,15 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// enemy, so it is not that enemy's first hit.
 	//
 	// THE WEARER'S OWN HITS ONLY, read on the instigator's own ability system. A minion's blow is the minion's, so it is
-	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"); a tick is not a hit, and a ground zone's
-	// pulse is dealt by `ApplyDirectDamage` and never reaches this function. Those still mark the enemy where they get
-	// through, in `UCataclysmVitalAttributeSet`, under `UCataclysmCombatEvents::AttackerOf`, which is the key this asks
-	// with.
+	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"). A tick, which a ground zone's sweep is, and a
+	// blow returned are no hits: they are dealt, and they leave the first hit unused (ruled 2026-12-23). The key this asks
+	// with is `UCataclysmCombatEvents::AttackerOf`, under which `UCataclysmVitalAttributeSet` writes the first hit down.
 	//
 	// THE REFUSED HIT SETS NOTHING OFF (ruled 2026-12-18, Q5 and F1): no damage, no announcement, no ailment, no on-hit
 	// row. So no `first_hit_dealt` is raised and no "first hit" row ever acts for the wearer: the first hit is the one
 	// refused. It writes the same records any first blow writes, never as a critical (F2), and reports itself to the
 	// caller as a blow that landed on nothing, as the one-enemy check above does.
-	if (!Delivery.bIsDamageOverTime && Delivery.MayMarkItsTarget()
-		&& UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	if (Delivery.IsAHitOfItsDealer() && UCataclysmTargeting::IsHostileTo(Target, Instigator))
 	{
 		const UCataclysmAbilitySystemComponent* Wearer = Cast<UCataclysmAbilitySystemComponent>(Source);
 		UCataclysmAbilitySystemComponent* Struck = Cast<UCataclysmAbilitySystemComponent>(Defender);
@@ -1230,7 +1228,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			UCataclysmTargeting::AbilitySystemOf(UCataclysmCombatEvents::AttackerOf(Instigator));
 		if (Wearer && Struck && StrikerKey
 			&& Wearer->StatForSkill(FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f) > 0.0f
-			&& !Struck->WasStruckBy(StrikerKey))
+			&& !Struck->WasHitBy(StrikerKey))
 		{
 			Struck->NoteStruckBy(StrikerKey, /*bCritical=*/false);
 			if (OutResolved)
@@ -1240,6 +1238,10 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			return 0.0f;
 		}
 	}
+
+	// AND WHILE THIS BLOW IS PRICED ITS DEALER KNOWS WHETHER IT IS A HIT, so that no "first hit" row raises one that is none.
+	const UCataclysmAbilitySystemComponent::FPricingABlow WhetherAHit(
+		Cast<UCataclysmAbilitySystemComponent>(Source), Delivery.IsAHitOfItsDealer());
 
 	// AND A LEVELLED SKILL'S BLOW ON A CREATURE IS WORTH ITS LEVEL'S PERCENTAGE. Issue #2764, ruled 2026-11-19: each
 	// skill level multiplies the skill's damage percentage by 1.0567, and the percentage multiplies the weapon part of

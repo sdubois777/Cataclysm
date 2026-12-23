@@ -69,11 +69,36 @@ def test_may_mark_its_target_reads_exactly_the_seven_fields_they_are_stamped_fro
     assert _delivery_names() == set(PAIRS.values())
 
 
-def test_apply_hit_asks_may_mark_its_target_before_it_refuses_a_first_hit() -> None:
+def test_apply_hit_asks_whether_it_is_a_hit_before_it_refuses_a_first_hit() -> None:
     text = _source("CataclysmSkillEffects.cpp")
     check = text.index("FirstHitDealsNoDamageStat), SkillTags")
-    asked = text.rfind("Delivery.MayMarkItsTarget()", 0, check)
+    asked = text.rfind("Delivery.IsAHitOfItsDealer()", 0, check)
     # IN THE SAME GUARD: the call comes before the stat is read, with no other block's return between them.
     assert asked != -1 and "return" not in text[asked:check], (
-        "the first-hit check no longer asks MayMarkItsTarget, so it can refuse a blow the vital set would not mark"
+        "the first-hit check no longer asks IsAHitOfItsDealer, so it can refuse a blow the vital set would not count"
     )
+
+
+def test_both_sides_leave_the_same_blows_out_of_what_a_hit_is() -> None:
+    """ONE MEANING OF A FIRST HIT, ruled 2026-12-23: the delivery and the effect's stamps say the same."""
+    header = _source("CataclysmSkillEffects.h")
+    delivery = re.findall(r"bool\s+IsAHitOfItsDealer\(\)\s*const\s*\{(.*?)\}", header, flags=re.DOTALL)
+    assert len(delivery) == 1
+    for name in ("!bIsDamageOverTime", "MayMarkItsTarget()", "!bIsRetaliation || !bCannotCriticallyStrike"):
+        assert name in delivery[0], name
+    vital = _source("CataclysmVitalAttributeSet.cpp")
+    start = vital.index("bool IsAHitOfItsDealer(")
+    body = vital[start : vital.index("\n\t}\n", start)]
+    for name in (
+        "Hit.bIsDamageOverTime",
+        "Hit.bIsConvertedDamage",
+        "IsStampedNotAHit",
+        "UCataclysmAllyDamageShare::IsAShare",
+        "UCataclysmAreaShareOnAllies::IsAShare",
+        "ConsequenceOfADeathDataName",
+        "RowsAnswerToAnEventDataName",
+        "ExplosionAtAnAilmentsEndDataName",
+        "RetaliationDataName",
+        "IsReturnedAsAHit",
+    ):
+        assert name in body, name

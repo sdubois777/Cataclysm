@@ -2,6 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — "First hit" means one thing everywhere, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading
+
+**SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
+session's own and can be changed.
+
+**THE FIRST HIT AGAINST AN ENEMY IS A HIT**, by the definition that decides whether a blow sets off the character's on-hit rows. This REPLACES
+ruling R2 of 2026-10-12, "A tick counts as the first hit". The reason, as ruled: "the sentence says "hit", and a player should not have to find out
+by testing that a burn has used it up."
+- **What is no first hit:** a tick of damage over time, which every sweep of burning ground is; a blow returned for a blow taken, unless
+  Reciprocity makes it strike as a hit; what a row deals in answer to an event; the consequence of a death; an ailment's explosion at its end;
+  damage that is stated to be no hit; a share struck at an ally; an echo of Phantom Blades. None of these uses the first hit up, and none has its
+  bonus: no tick on an enemy never hit is raised or ignores armor.
+- **An aura's pulse is a first hit**, because it sets the on-hit rows off. A judgement on the wording of the ruling, "a pulse that is no hit".
+- **It holds for all of them:** the five enchantments "Your first hit against each enemy", the drawback "deals no damage", Onset, The First Cut,
+  First Glance, the enemies that become immune 15 seconds after your first hit, and what enemies deal more 5 seconds after it. First Glance's
+  own exception of 2026-12-22 is gone. One of Them and Point the Finger keep the page's own meaning of a hit, which leaves an aura's pulse out.
+- **What did not change:** "damaged by you in the last 2 seconds" and the like still count every blow, ticks included.
+
+**THE SKILL SCREEN** priced each skill on an object nobody holds, and two questions about a buff held as an aura asked that object for its owner. The
+engine wrote an error with the whole call stack once per start, which stopped the game for 0.65 seconds. They now use the character they are
+handed. The screen says of an aura and of a buff held as one what it reserves, and that it has no cooldown.
+
+**A TRAP WORN AT THE BELT** (Snare Line) was not saved as worn, so after a load it stood on the floor as an ordinary trap. It is worn again. And it
+follows the player in every frame, where it moved four times a second.
+
+**THE CORRUPTED STALKER** is left out of the classes a save puts back by their row, because the dungeon raises it again itself. That ends a warning in
+the log at each load; nothing in play changes.
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
@@ -146901,7 +146929,7 @@ Each was ruled on 2026-10-12 by the coordinating session under the owner's deleg
 | | Ruling | Where it is |
 | :-- | :-- | :-- |
 | R1 | Keep the time of each striker's first hit beside the latest. | `UCataclysmAbilitySystemComponent::FirstStruckBy`, written by `NoteStruckBy` only on the call that answers true, and read by `SecondsSinceFirstStruckBy`. |
-| R2 | A tick counts as the first hit. | Nothing new: `NoteStruckBy` is called for a tick as for a hit, at the one place in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` that calls it. |
+| R2 | A tick counts as the first hit. REPLACED on 2026-12-23: only a hit does. | Nothing new: `NoteStruckBy` is called for a tick as for a hit, at the one place in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` that calls it. |
 | R3 | A row's answer to an event and the consequence of a death do not start the clock. | Nothing new: that same place skips `NoteStruckBy` for both stamps, so neither record is written. |
 | R4 | The record is cleared where the existing one is cleared. | `ClearWhatDeathEnds`, one line after `StruckBy.Reset()`. |
 | R5 | One new opponent condition on a blow taken: the opponent was first struck by you at least N seconds ago. | `ECataclysmStatCondition::OpponentFirstStruckByYouSecondsAgo`, named `opponent_first_struck_by_you_seconds_ago`, judged in `UCataclysmStatPipeline::ConditionHolds` on `FCataclysmBlowContext::SecondsSinceYouFirstStruckOpponent`. |

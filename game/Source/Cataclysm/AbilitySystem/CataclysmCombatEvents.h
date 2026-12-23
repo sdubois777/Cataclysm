@@ -125,7 +125,7 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bEvaded = false;
 
 	/**
-	 * Whether this is the first blow of the attacker's to get through to the
+	 * Whether this is the first HIT of the attacker's to get through to the
 	 * target: `UCataclysmAbilitySystemComponent::NoteStruckBy`'s answer, which
 	 * is written before the blow is announced and so cannot be asked of the
 	 * target afterwards. Issue #1833 group E part 1, `first_hit_dealt`.

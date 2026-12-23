@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -138,12 +139,12 @@ namespace CataclysmFirstHitAndReachTest
 		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
 	}
 
-	/** Whether `Struck` holds a blow of `Wearer`'s as having got through to it. */
+	/** Whether `Struck` holds a hit of `Wearer`'s as having got through to it: the first hit on it is used up. */
 	bool Marked(const AActor* Struck, const FWearer& Wearer)
 	{
 		const UCataclysmAbilitySystemComponent* System =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Struck));
-		return System && System->WasStruckBy(Wearer.AbilitySystem);
+		return System && System->WasHitBy(Wearer.AbilitySystem);
 	}
 
 	/** A world with begun play and an announcer, critical strikes and evasion pinned off for the caller's scope. */
@@ -350,7 +351,7 @@ bool FCataclysmFirstHitStrikeTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstHitMarkedByTickTest,
-	"Cataclysm.FirstHitAndReach.ATickOrADirectBlowOfTheWearersMarksTheEnemySoTheFirstHitIsDealt",
+	"Cataclysm.FirstHitAndReach.ATickAndABlowReturnedLeaveTheFirstHitUnusedAndADirectBlowUsesItUp",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmFirstHitMarkedByTickTest::RunTest(const FString&)
@@ -368,26 +369,105 @@ bool FCataclysmFirstHitMarkedByTickTest::RunTest(const FString&)
 	FWearer Wearer(World);
 	ACataclysmEnemyCharacter* Ticked = CreatureAt(World, FVector(2 * M, 0, 0));
 	ACataclysmEnemyCharacter* Pulsed = CreatureAt(World, FVector(-2 * M, 0, 0));
-	if (!TestTrue(TEXT("set-up: the wearer and two creatures"), Wearer.IsComplete() && Ticked && Pulsed))
+	ACataclysmEnemyCharacter* Answered = CreatureAt(World, FVector(0, 2 * M, 0));
+	if (!TestTrue(TEXT("set-up: the wearer and three creatures"), Wearer.IsComplete() && Ticked && Pulsed && Answered))
 	{
 		return false;
 	}
 	Hold(Wearer.AbilitySystem, {{FirstHit, 1.0f}});
 
-	// A TICK IS NOT A HIT (Q6), so it is dealt, and it marks the enemy where it gets through.
+	// A TICK IS NOT A HIT (Q6), so it is dealt, and since 2026-12-23 it leaves the first hit unused.
 	FCataclysmDamageResult Resolved;
 	FCataclysmHitDelivery Tick;
 	Tick.bIsDamageOverTime = true;
 	TestTrue(TEXT("a tick of the wearer's is dealt"), Wearer.Hit(Ticked, Resolved, Tick) > 0.0f);
-	TestTrue(TEXT("and marks the enemy"), Marked(Ticked, Wearer));
-	TestTrue(TEXT("so the wearer's first hit on it is dealt"), Wearer.Hit(Ticked, Resolved) > 0.0f);
+	TestFalse(TEXT("**and does not use the first hit up**"), Marked(Ticked, Wearer));
+	TestEqual(TEXT("**so the wearer's first hit on it is the one refused**"), Wearer.Hit(Ticked, Resolved), 0.0f, 0.001f);
+	TestTrue(TEXT("and the next is dealt"), Wearer.Hit(Ticked, Resolved) > 0.0f);
 
-	// A DIRECT BLOW, AS A GROUND ZONE'S PULSE IS DEALT (`ApplyDirectDamage`), never reaches `ApplyHit`.
+	// NOR IS A BLOW RETURNED FOR A BLOW TAKEN, unless Reciprocity makes it strike as a hit, which leaves it able to crit.
+	FCataclysmHitDelivery Returned;
+	Returned.bIsRetaliation = true;
+	Returned.bCannotCriticallyStrike = true;
+	TestTrue(TEXT("a blow returned is dealt"), Wearer.Hit(Answered, Resolved, Returned) > 0.0f);
+	TestFalse(TEXT("**and does not use the first hit up**"), Marked(Answered, Wearer));
+	Returned.bCannotCriticallyStrike = false;
+	TestEqual(TEXT("**one that strikes as a hit is a first hit, and is refused**"), Wearer.Hit(Answered, Resolved, Returned),
+			  0.0f, 0.001f);
+	TestTrue(TEXT("and uses it up"), Marked(Answered, Wearer));
+
+	// A DIRECT BLOW (`ApplyDirectDamage`), as a minion's is under Conduit, never reaches `ApplyHit`.
 	const float PulsedBefore = HealthOf(Pulsed);
 	UCataclysmSkillEffects::ApplyDirectDamage(Wearer.Character, Pulsed, 50.0f);
 	TestTrue(TEXT("a direct blow of the wearer's takes health"), HealthOf(Pulsed) < PulsedBefore - 0.01f);
 	TestTrue(TEXT("and marks the enemy"), Marked(Pulsed, Wearer));
 	TestTrue(TEXT("so the wearer's first hit on it is dealt"), Wearer.Hit(Pulsed, Resolved) > 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstHitBonusIsAHitsTest,
+	"Cataclysm.FirstHitAndReach.NoTickAndNoBlowReturnedHasTheFirstHitsBonusAndTheHitAfterThemHasIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your first hit against each enemy in a combat ignores all resistances", as its row is written: 100 penetration while the
+ * target is not yet struck. The creature resists half of everything.
+ */
+bool FCataclysmFirstHitBonusIsAHitsTest::RunTest(const FString&)
+{
+	using namespace CataclysmFirstHitAndReachTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	UWorld* World = MakeWorld();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FWearer Wearer(World);
+	ACataclysmEnemyCharacter* Enemy = CreatureAt(World, FVector(2 * M, 0, 0));
+	if (!TestTrue(TEXT("set-up: the wearer and a creature"), Wearer.IsComplete() && Enemy))
+	{
+		return false;
+	}
+	Enemy->GetAbilitySystemComponent()->SetNumericAttributeBase(
+		UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 50.0f);
+
+	FCataclysmHitDelivery Hit;
+	FCataclysmHitDelivery Tick;
+	Tick.bIsDamageOverTime = true;
+	FCataclysmHitDelivery Returned;
+	Returned.bIsRetaliation = true;
+	Returned.bCannotCriticallyStrike = true;
+	const auto Takes = [&Wearer, Enemy](const FCataclysmHitDelivery& Delivery)
+	{
+		const float Before = HealthOf(Enemy);
+		UCataclysmSkillEffects::ApplyDirectDamage(Wearer.Character, Enemy, 100.0f, Delivery);
+		return Before - HealthOf(Enemy);
+	};
+	const float PlainTick = Takes(Tick);
+	const float PlainReturned = Takes(Returned);
+	if (!TestTrue(TEXT("set-up: each is resisted, and neither used the first hit up"),
+				  PlainTick > 0.0f && PlainTick < 90.0f && PlainReturned > 0.0f && !Marked(Enemy, Wearer)))
+	{
+		return false;
+	}
+
+	FCataclysmStatModifier Row;
+	Row.Bucket = ECataclysmStatBucket::Flat;
+	Row.Source = ECataclysmModifierSource::Enchantment;
+	Row.Value = 100.0f;
+	Row.Condition = ECataclysmStatCondition::TargetNotYetStruckByYou;
+	TMap<FName, FCataclysmStatInputs> Inputs;
+	Inputs.FindOrAdd(FName(TEXT("penetration"))).Modifiers = {Row};
+	Wearer.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+
+	TestEqual(TEXT("**a tick on an enemy never hit takes no more with the row**"), Takes(Tick), PlainTick, 0.01f);
+	TestEqual(TEXT("**nor does a blow returned**"), Takes(Returned), PlainReturned, 0.01f);
+	const float First = Takes(Hit);
+	const float Second = Takes(Hit);
+	TestTrue(*FString::Printf(TEXT("**the first hit after them has the bonus** (%.1f, the second %.1f)"), First, Second),
+			 First > Second + 1.0f);
 	return true;
 }
 
@@ -549,7 +629,7 @@ bool FCataclysmFirstHitAnnouncedTest::RunTest(const FString&)
 
 	// WHY NO "FIRST HIT" ROW EVER ACTS FOR THE WEARER (F1): the refused blow is not announced, so no `first_hit_dealt`
 	// is raised for it, and the next blow's announcement says it is not the wearer's first on that enemy. A row on
-	// `target_not_yet_struck_by_you` reads the same record (`WasStruckBy`), which the first test shows is written.
+	// `target_not_yet_struck_by_you` reads the same record (`WasHitBy`), which the first test shows is written.
 	// CONTROL: a plain player's first blow is announced as its first.
 	struct FHeard
 	{
