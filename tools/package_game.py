@@ -322,6 +322,33 @@ def missing_sounds(game_dir: pathlib.Path) -> list[str]:
             if not content.joinpath(*path.split("/")[2:]).with_suffix(".uasset").is_file()]
 
 
+#: The Reaper's black skin: four materials of a folder of four skins, named one at a time in the creature's own file and
+#: given to the cooker by the same hook. Issue #3502.
+REAPER_SKIN = pathlib.PurePosixPath("Source/Cataclysm/Character/CataclysmWraithCharacter.cpp")
+SKIN_LIST = re.compile(r"::ReaperSkinPaths\(\)\s*\{(.*?)\n\}", re.S)
+
+
+def reaper_skin(game_dir: pathlib.Path) -> list[str]:
+    """The Reaper's materials, as the game names them."""
+    source = game_dir / REAPER_SKIN
+    named = SKIN_LIST.search(source.read_text(encoding="utf-8")) if source.is_file() else None
+    return re.findall(r'TEXT\("(/Game/[^"]+)"\)', named.group(1)) if named else []
+
+
+def reaper_skin_is_cooked_by_the_hook(game_dir: pathlib.Path) -> bool:
+    """Whether the editor module still gives the cooker the Reaper's materials."""
+    hook = game_dir / SOUND_COOK_HOOK
+    text = hook.read_text(encoding="utf-8") if hook.is_file() else ""
+    return ("FDelegates::ModifyCook.Add" in text and "ACataclysmWraithCharacter::ReaperSkinPaths()" in text
+            and "Add(Rules, Skin," in text)
+
+
+def missing_reaper_skin(game_dir: pathlib.Path) -> list[str]:
+    """The Reaper's materials that are not in this checkout's Content."""
+    return [path for path in reaper_skin(game_dir)
+            if not (game_dir / "Content").joinpath(*package_of(path).split("/")[2:]).with_suffix(".uasset").is_file()]
+
+
 #: The table of the movements the player's skills make, whose rows are written with a macro for each place clips come from.
 MOVEMENT_TABLE = pathlib.PurePosixPath("Source/Cataclysm/AbilitySystem/CataclysmSkillMovements.cpp")
 MOVEMENT_MACRO = re.compile(r'^#define (\w+)\(Clip\) TEXT\("([^"]+)" Clip "[^"]*" Clip\)', re.MULTILINE)
@@ -354,12 +381,13 @@ def missing_movements(game_dir: pathlib.Path) -> list[str]:
 def uncovered_paths(game_dir: pathlib.Path,
                     settings: PackagingSettings | None = None) -> dict[str, list[str]]:
     """Every swept path the package would not hold, with where each is named.
-    The sound table's own paths are held by the cook hook, not by the config."""
+    The sound table's own paths and the Reaper's skin are held by the cook hook, not by the config."""
     if settings is None:
         settings = read_settings(game_dir)
     hooked = f"{SOUND_TABLE}:" if sounds_are_cooked_by_the_hook(game_dir) else None
+    skin = set(reaper_skin(game_dir)) if reaper_skin_is_cooked_by_the_hook(game_dir) else set()
     return {path: where for path, where in swept_paths(game_dir).items()
-            if not is_cooked(path, settings)
+            if not is_cooked(path, settings) and path not in skin
             and not (hooked and all(place.startswith(hooked) for place in where))}
 
 
@@ -597,6 +625,8 @@ def preflight(game_dir: pathlib.Path) -> list[str]:
         problems.append(f"MapsToCook lists {game_map}, which has no .umap.")
     for sound in missing_sounds(game_dir):
         problems.append(f"The sound table names {sound}, which has no .uasset.")
+    for material in missing_reaper_skin(game_dir):
+        problems.append(f"The Reaper's skin names {material}, which has no .uasset.")
     for clip in missing_movements(game_dir):
         problems.append(f"The movement table names {clip}, which has no .uasset. The clips taken from hero packs are not in "
                         f"git; build, and then make them in this checkout: {MAKE_MOVEMENTS}")

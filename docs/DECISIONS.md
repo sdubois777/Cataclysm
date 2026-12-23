@@ -2,6 +2,111 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
+
+**SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.
+
+**SIX ULTIMATES GO OFF AS A TRAP AND AS A GADGET.** Pyroclasm, Annihilator, Pandemic, Everywhere at Once, Danse Macabre and Pale Rider could be
+made into one, the key said so, and nothing was ever cast: three are channels and three move their user, and a device refuses both. Ruled by
+the coordinating session on 2026-12-23:
+- **A copy never holds or moves the player**, and does not make them untouchable. While it runs the player uses other skills.
+- **A copy deals about 400% weapon damage in all**, the owner's rule for every copy of an Ultimate that strikes many times. It already held for
+  the others, Many Arms and Whirlwind of Steel too; what earlier entries say of a full Many Arms from a trap is out of date.
+- **A trap's copy runs to its end**, though the trap is used up as it starts. **A gadget destroyed in the middle ends its copy**, without a
+  closing blow. **The end of the floor ends both.** So it is for a device's rack of throws too, Butcher's Bill's thirty axes for one.
+- **What each does in place of moving its user, judgements.** The three spins strike round the place they are cast from. The two flickers strike
+  13 times in 4 seconds, one enemy a strike, the one struck least so far and then the nearest, within 10 metres and never through a wall; a
+  death does not lengthen the dance. Pale Rider is one blow along the 14 metres it would have ridden, from the device toward its enemy.
+- **A gadget or a Tyrant's Minion casts a flicker's copy only at an enemy no wall hides**, a flicker bolted onto another gadget included. With none in sight nothing is cast, and the cast
+  stays ready. **A flicker's copy sets off none of a Necromancer's remains**, as the player's own flicker sets off none.
+- **A Tyrant's Minion casts them too**, because it refuses what a skill gadget refuses. A summon and The Whole Weight, which is held before it
+  lands, are still refused, and Wild Magic and repeats still leave all six out.
+
+**THE BRUTE CHASES AT 3.3 METRES A SECOND** (issue #417), not 5.0. That was judged against a player who ran at 6.0; the classes walk at 3.5, 4.0
+and 4.6, so nobody could walk away from it.
+
+**THE WORDS ABOUT A NODE STAND IN A COLUMN BESIDE THE TREE**, in the passive tree and the empire tree (issue #1080). Each line of a capstone's
+options used to take height from the tree, which shrank as they opened. The question before a capstone is bought stays in view when the text
+is scrolled; it takes at most half the column and scrolls by itself when it is longer, as a respec's warning can be. The text of another node
+begins at its top. A node's name stands to the left of its mark where the panel's right edge would cut it off, and the name of a capstone's
+taken option stays whole inside the panel while its capstone is in view.
+
+**CREATURES.**
+- **The Psyker and the Warlord walk out of the rest of an attack** when they walk, and no longer slide in it.
+- **The Archer draws her bow before the arrow leaves.** Her clip begins with the string let go; its second half plays first now. Her wind-up
+  is still 0.5 s.
+- **The attacks of the Warlord, the Gatekeeper and the Death boss are marked on the floor.** Each begins its fight on the steps of the way out,
+  so an attack begun there was marked 60 cm up. In all four boss rooms the steps are away until the boss is dead, as the Void Nexus's were.
+- **The steps do not take a player who stood on them when the boss died until they step off, and none of its loot lies within their reach.**
+  Ruled 2026-12-23, for every arena and all four bosses, and for the hoard's loot too. A load asks the same of a player who was saved on them,
+  and of one saved on the stairwell of a cleared Horde arena.
+- **A stun stops a charge at once**, not at the creature's next decision up to 0.25 s later.
+
+**RULES THAT MISSED A CASE.**
+- **A timed aura always makes its last pulse.** Seven of them made it or not by chance: Living Pyre pulsed five times or six.
+- **Three immunities to crowd control hold against the drawback that makes it last longer**: the enchantment for being below 30% HP, the Demon
+  King's Regalia's 6-piece bonus and Wearer of the Dead. They were 100 resistance, which the drawback lowers to 30 to 60. As
+  with the Ravager's, the Necromancer's and the Bulwark's, the immunity also refuses slows and staggers, which 100 resistance did not. While it
+  holds nothing lowers movement speed, a drawback on gear included; only the slowdown from using a skill stays.
+- **A floor whose Commander runs away under Morale Break has another**, so March of Progress still has armour to earn there; a Commander that was
+  killed is not replaced, after a load either. **A Plague Harbinger that runs away takes its trail with it**.
+- **Withered Touch on the player** also lowers Orbit's damage, that of the nodes that hurt moved enemies, the Avatar of Madness' Run, the Soul
+  Collector's drain through the Siphon, and what a blow between enemies deals of the player's weapon damage. Ruled 2026-12-23, so that no share
+  of the player's weapon damage is left out. **Reap Again** keeps a held rack of
+  throws off its cooldown. **Calculated Risk** counts evasion that a condition gives now. **Conflagration** passes a burn on from a death in a
+  minion's ring too.
+
+**WORDS.** Exposing Light, Miasma, Unreason and Gnawing Want say that they reserve mana; no aura has drained any since 2026-11-27. The mouse can
+rest on the character sheet's status line, so the power score explains itself.
+
+**QUENCH'S 241% IS RIGHT.** `tools/reapply_skill_damage_workbook.py --check` said 247: it did not hand over a Heavy's use time, which its
+damage has needed since 2026-12-16. No number changed.
+
+---
+
+## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and six smaller corrections
+
+**SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The
+Reaper' is indistinguishable from other wraiths. I'm pretty sure there's an all black skin we can use for it, and then give it like an icy
+blue death glow so you can actually tell when it's near you."
+
+**THE REAPER** wears the Wraith pack's fourth skin on body, armour, helm and scythe; no other Wraith does. Over it lies a light of our own on
+its outline, and round it stand a light behind the helm, thin mist at its feet and a pale light on the ground that reaches 4.5 m, further than
+its scythe. The coordinating session's judgements: cold and quiet, no flame; every warning on the ground is drawn above it.
+**COST**, one Reaper, 1920 x 1080 on the owner's PC, 600 frames with it and 600 without: 0.26 ms of graphics time and 0.015 ms of the game's.
+Measured with a sixth part, sinking motes of frost, that was then taken out.
+**THE EFFECT'S LAST PART MAKES NOTHING, AND STAYS.** The editor's tool leaves the last part a script adds uncompiled: white, not placed and never
+fading. On film a line of white shapes stood behind a Reaper that walked; no still picture had shown it.
+**IT IS NEVER LEFT OUT TO SAVE TIME.** `NS_Reaper_Glow` is the first effect of the type `FXT_MustBeSeen`: the owner asked for it "so you can
+actually tell when it's near you", and there is one Reaper at a time.
+**ITS PICTURES ARE LOADED BEFORE IT APPEARS.** Everything it appears with is asked for in the background on its floor's first beat, ten
+seconds before, by the rule of 2026-12-22 that no use waits for its picture.
+**IT IS IN THE PACKAGE.** The skin is named in code only, so the cook is told of it, and a test fails when it would be missing.
+
+**AN ATTACK STRIKES WHEN IT IS SEEN TO.** The moment is the one at which the weapon is fastest, measured on the clips' files.
+- **The Diver's and the Centurion's ordinary blows** landed as the swing began. Now 0.39 and 0.32 s, and 0.17 to 0.22 s, into it.
+- **The Gatekeeper's Soulfall and Soul Harvest** were seen to strike 1.1 and 1.4 s before their blows. THE CLIP WAITS AND THE BLOW STAYS:
+  Soulfall's warning lasts exactly as long as the walk out of its area needs, 0.4 s + radius / 3.5, and Soul Harvest's is already shorter
+  than that (2.0 s, the ceiling, against 2.26 s), so neither blow may come sooner.
+- **NOT DONE: the Wraith's Soul Grab.** Its pack's shop page has not been read for whether its files may be opened, so it is not measured.
+
+**THE REST.**
+- **A creature that walks does not slide in what is left of an attack's clip**: now also the Shieldbearer after its Wide Swing, the Lich
+  after a spell, and the Gatekeeper and the Grave Gatekeeper after an attack with a warning.
+- **An attack held on an enemy ends when that enemy comes over to the player's side.** The character kept walking after it and
+  struck nothing.
+- **A creature taken in the middle of its swing does not strike the player it now fights for.** Its blow is dropped at the take. A creature
+  gone mad still strikes, its own side.
+- **In a practice fight the question before the Consumption Threshold says "the practice fight is over"**, not "the run is lost".
+- **Iron Fortress says how its spike traps act**: they strike an enemy beside them every 3.1 seconds and nothing triggers them. No number
+  changed.
+- **The old hit sound, `Combat_HitShockwave`, is gone**, as the entry of 2026-12-22 said the loser would be.
+
+**LOOKED FOR AND NOT FOUND: a melee basic attack that running buffs do not hear.** Every one that lands is counted once, melee and ranged alike
+(`Cataclysm.BasicReach.ABasicAttackThatLandsIsABlowForARunningBuff`). Slipstream answers only a blow from behind.
+
+---
+
 ## 2026-12-22 — Every skill has a finished effect and a movement that fit it, and no stand-ins; how the 56 Demonic skills are meant to look
 
 **SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects and movements of their own, and
@@ -474,7 +579,7 @@ a recording.
 - **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
   no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
   shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
-  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed (it was the old one, removed 2026-12-23).
 - **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
   delayed the first plays is likely and was not measured.
 

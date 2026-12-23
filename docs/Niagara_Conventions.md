@@ -461,6 +461,9 @@ default. Only systems on a named list may use it, and adding one is a decision t
 record. It exists so that "this must never disappear" is an explicit choice
 rather than the accident of forgetting to set an effect type.
 
+**The named list:** `NS_Reaper_Glow`, the light round the Reaper. A player must see it coming, there is one at a time, and
+`docs/DECISIONS.md` records it, 2026-12-23.
+
 **A SHAPE WITH TWO CASTERS TAKES `FXT_Enemy`.** The first four names split by who
 casts, and section 5's whole argument is that a shape does not belong to a
 caster. Where one asset serves both -- `NS_Proj_Body` is fired by ten designed

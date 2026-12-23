@@ -1318,6 +1318,21 @@ public:
 	/** Each enemy a swing of this use landed on before its final hit, for `StrikeFinalHitReachesStruckMetresStat`. */
 	TSet<TWeakObjectPtr<AActor>> StruckThisSpin;
 
+	/** How wide a blow at one enemy struck in its turn is drawn, for a skill with no effects of its own: 1.5 m. */
+	static constexpr float OneInTurnDrawnCm = 150.0f;
+
+	/** How often this use has struck each enemy, for `FCataclysmSkillShapeParams::bStrikesOneInTurn`. */
+	TMap<TWeakObjectPtr<AActor>, int32> TimesStruckInTurn;
+
+	/**
+	 * Whether no wall stands between `From` and `Enemy`, at the enemy's own height, because a trap lies on the floor. `Device`
+	 * and `User` are no wall. Asked before a device casts a skill that strikes one enemy in turn, and at each of its strikes.
+	 */
+	static bool NoWallHides(const AActor* Enemy, const FVector& From, const AActor* Device, const AActor* User);
+
+	/** Whose turn it is among `Found`, nearest first: the one struck the fewest times that no wall hides from `From`. */
+	AActor* WhoseTurnItIs(const TArray<AActor*>& Found, const FVector& From) const;
+
 	/** True while this use's final hit is being swung (`Finish`). */
 	bool bSwingingTheFinalHit = false;
 
@@ -7582,10 +7597,19 @@ public:
 	 */
 	float MoreEffective(float Figure) const;
 
+	/**
+	 * A timed aura's end, with the pulse due at that same moment made first if its timer has not made it: the engine does not
+	 * say which of two timers due together runs first. Public so a test can end one before its last pulse.
+	 */
+	void Finish();
+
+	/** How many pulses its clock has made since it was switched on, and how many a timed one makes; nought for a toggled one. */
+	int32 PulsesMade = 0;
+	int32 PulsesInItsDuration() const;
+
 private:
 	/** Pulse's return value is for tests; a timer can only call a void. */
 	void PulseTick();
-	void Finish();
 
 	/**
 	 * Give the bonus to allies standing inside, and take it back from those who

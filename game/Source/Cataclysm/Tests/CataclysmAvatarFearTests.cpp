@@ -255,6 +255,15 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarRunTest,
 	QuarterSecond(Player);
 	TestFalse(TEXT("set-up: its fear is over"), Afraid(Enemy));
 	TestEqual(TEXT("control: after it nothing"), TakenFrom(Enemy, OneMoreSecond), 0.0f, 0.001f);
+	const FGameplayTag Withered = UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch"));
+	Calm(Enemy);
+	TestTrue(TEXT("set-up: the player carries Withered Touch"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Enemy, Player.Character, Withered, 60.0f));
+	Madden(Player, Enemy);
+	TestTrue(TEXT("set-up: frightened again"), Afraid(Enemy));
+	TestEqual(TEXT("**under Withered Touch it takes 80% of that**"), TakenFrom(Enemy, OneMoreSecond), OneSecond * 0.8f,
+			  OneSecond * 0.001f);
+	UCataclysmSkillEffects::RemoveEffectsGranting(Player.Character, Withered);
 	Madden(Player, Boss);
 	TestTrue(TEXT("**a Boss gains its stack all the same**"),
 			 UCataclysmMadness::ReadingOf(Boss).Stacks == 1 && !Afraid(Boss));

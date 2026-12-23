@@ -530,8 +530,9 @@ public:
 	 *  wind-up, so it fills it without being sped up hard. */
 	static const TCHAR* CleaveAnimationName;
 
-	/** Soulfall. `Soul_Siphon`, 1.8333 seconds, played across the 1.2571 second
-	 *  wind-up at a rate of 1.4584. A different clip from the sweep, because a
+	/** Soulfall. `Soul_Siphon`, 1.8333 seconds, at its authored speed: it starts
+	 *  1.005 seconds into the 1.2571 second wind-up, so that its strike meets the
+	 *  blow (`SoulfallStrikeSeconds`). A different clip from the sweep, because a
 	 *  lob and a hammer swing should not look the same. */
 	static const TCHAR* SoulfallAnimationName;
 
@@ -539,8 +540,9 @@ public:
 	 *  fit**, so it plays at its authored speed across its own length. */
 	static const TCHAR* CallAnimationName;
 
-	/** Soul Harvest. `Ultimate_Swing_120fps`, 2.6333 seconds, played across the
-	 *  2.0 second wind-up at a rate of 1.3167. The pack also ships
+	/** Soul Harvest. `Ultimate_Swing_120fps`, 2.6333 seconds, at its authored
+	 *  speed: it starts 1.177 seconds into the 2.0 second wind-up, so that its
+	 *  strike meets the blow (`SoulHarvestStrikeSeconds`). The pack also ships
 	 *  `Ultimate_Targeting` at 0.8667 and a hold loop at 2.2333, which is the
 	 *  start-hold-release a long telegraph wants; using all three is issue
 	 *  #779. */
@@ -607,6 +609,22 @@ public:
 	 */
 	static float CleavePlayRate();
 	static float CleaveDelaySeconds();
+
+	/**
+	 * When Soulfall's lob and Soul Harvest's swing strike, in seconds into their clips: when the hammer is fastest, by the rules
+	 * of `tools/measure_attack_impact.py` on the clips' own files, 2026-12-23. Until then each clip was stretched over its
+	 * wind-up, and its strike was seen 1.1 and 1.4 seconds before the blow.
+	 *
+	 * THE CLIP WAITS AND THE BLOW IS NOT MOVED. Soulfall's wind-up is exactly as long as the walk out of its area needs, and
+	 * Soul Harvest's, held at the 2.0 second ceiling, is already 0.26 seconds shorter than that, so neither blow may come
+	 * sooner. Ruled by the coordinating session, 2026-12-23.
+	 */
+	static constexpr float SoulfallStrikeSeconds = 0.252f;
+	static constexpr float SoulHarvestStrikeSeconds = 0.823f;
+
+	/** The rate a wind-up's clip plays at, and how long after the wind-up begins it starts, so that its strike meets the blow. */
+	static float WindUpPlayRate(int32 Ability);
+	static float WindUpDelaySeconds(int32 Ability);
 
 	/** Which ability's clip is waiting to start, or -1 for none. Read by tests. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -708,6 +726,11 @@ public:
 	 *  means nothing is playing. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
+
+	/** Whether the clip playing is an attack's whose rest ends once the creature walks after the blow: a wind-up's, and the
+	 *  Warlord's later swings. False for every other clip: a phase change, a call, a hit reaction, the Psyker's Dive. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bWindUpsClipPlays = false;
 
 	/** One clip a one-shot started: which, at what world second, and at what rate. */
 	struct FStartedClip

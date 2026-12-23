@@ -281,7 +281,49 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
 	void FitToTree();
 
+	/**
+	 * Move two texts out from under a tree into a column beside it, `TextColumnWidth` wide: `AlwaysSeen` at its top, at most
+	 * `AlwaysSeenMostHeight` high, and `Scrolled` in what is left. Each scrolls by itself when it is longer: a respec's warning
+	 * names every dungeon whose time runs out meanwhile, which can be more lines than the column has. The empire tree's
+	 * screen uses it too. Issue #1080: under the tree, every line of a capstone's options was height taken from the tree, so
+	 * it shrank as they opened.
+	 *
+	 * BEFORE THE SCREEN IS FIRST DRAWN, so from `NativeOnInitialized`: a panel already drawn does not show such a change.
+	 * False, and nothing moved, when `Tree` does not stand in a vertical box, which is how the two Blueprints place it.
+	 */
+	static bool PutTextBesideTheTree(class UWidget* Tree, class UWidget* AlwaysSeen, class UWidget* Scrolled);
+
+	/**
+	 * Show `Scrolled`, a text `PutTextBesideTheTree` placed, from its first line when it describes something else than last
+	 * time: a scroll box keeps its place when its text changes, so another capstone's options would open part way down.
+	 * `What` names what it describes now and `Last` what it described before, which this keeps. Nothing for the same thing,
+	 * so pressing an option leaves the reader where they are.
+	 */
+	static void ShowFromTheTopWhenItIsAnother(class UWidget* Scrolled, const FString& What, FString& Last);
+
+	/**
+	 * Put a taken option's name under its capstone's mark, moved sideways where an edge of the panel would cut it off while
+	 * the mark is in the panel. The empire tree's screen uses it too.
+	 */
+	static void PlaceNameUnderAMark(class UTextBlock& Name, const FVector2D& MarkCentre, const FVector2D& MarkSize,
+									double PanelWidth);
+
+	/**
+	 * Put a node's name beside its mark: to the right, or to the left where the panel's right edge would cut it off, since
+	 * the panel draws nothing outside itself. The empire tree's screen uses it too.
+	 */
+	static void PlaceNameBesideAMark(class UTextBlock& Name, const FVector2D& MarkCentre, const FVector2D& MarkSize,
+									 double PanelWidth);
+
+	/** How wide that column is, and how far from the tree, in the units of a 1080 screen. */
+	static constexpr float TextColumnWidth = 400.0f;
+	static constexpr float TextColumnGap = 24.0f;
+
+	/** The most height the text that is always seen takes: about half the column at the largest interface size, 150%. */
+	static constexpr float AlwaysSeenMostHeight = 240.0f;
+
 	//~ UUserWidget
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
 
 	/**
@@ -290,8 +332,8 @@ public:
 	 *
 	 * THE ONLY THING ON THIS SCREEN THAT NEEDS A FRAME. Everything else happens
 	 * because a player clicked, and a panel's size changes without anybody
-	 * clicking: the description label below it grows with the text put in it,
-	 * and a window can be resized. `FitToTree` used to run when a different tree
+	 * clicking: a window can be resized, and until issue #1080 the description
+	 * stood below the tree and took height from it. `FitToTree` used to run when a different tree
 	 * was shown and at no other time, so the graph kept a zoom that no longer
 	 * fitted and the panel, which clips to its own bounds, hid whatever fell
 	 * outside -- buttons included, which cannot then be pressed.
@@ -472,7 +514,7 @@ private:
 	 * Bound to every node button's hover.
 	 *
 	 * READING A NODE MUST NOT COST A POINT. A node is far too small at a
-	 * fitted zoom to hold its own description, so the description under the
+	 * fitted zoom to hold its own description, so the description beside the
 	 * tree follows the cursor instead. Spending stays on the click.
 	 */
 	UFUNCTION()
@@ -532,6 +574,12 @@ private:
 
 	/** The last node a spend was tried on, so its description can be shown. */
 	FName LastTouched;
+
+	/** What the description described last, for `ShowFromTheTopWhenItIsAnother`. */
+	FString LastDescribed;
+
+	/** And what the refusal's text said last. */
+	FString LastRefusalShown;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UDataTable> Nodes;

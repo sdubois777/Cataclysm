@@ -20,6 +20,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveRecords.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -3027,6 +3028,71 @@ bool FCataclysmDungeonModeHordeClearSendsTheReaperAwayTest::RunTest(const FStrin
 		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	}
 	TestNull(TEXT("**a minute later still no Reaper in the cleared arena**"), Mode->TheReaperOnTheFloor());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeStairwellAfterALoadTest,
+	"Cataclysm.DungeonMode.AClearedHordeArenasStairwellWaitsForAPlayerWhoWasSavedOnIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The player was taken out of the dungeon by the first look after the load, with the arena's loot still on the floor. */
+bool FCataclysmDungeonModeHordeStairwellAfterALoadTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/*Seed=*/5150);
+	Run->AdvanceDay();
+	ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: a player with a controller"), PlayerState && Controller && Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(PlayerState);
+	Controller->Possess(Player);
+	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/0);
+	if (!Mode || !KillTheWaveAndTick(*this, Mode)
+		|| !TestTrue(TEXT("set-up: the arena is cleared and its stairwell stands"),
+					 Mode->bHordeArenaCleared && IsValid(Mode->Stairs)))
+	{
+		return false;
+	}
+	const int32 DungeonId = Mode->EmpireDungeonId;
+
+	// AS A LOAD DOES IT: the floor's rules come back while the player stands elsewhere, and the player's own place last.
+	const auto StandFromTheStairwell = [Mode, Player](float Cm)
+	{
+		Player->SetActorLocation(Mode->Stairs->GetActorLocation() + FVector(Cm, 0.0f, 100.0f), /*bSweep=*/false, nullptr,
+								 ETeleportType::TeleportPhysics);
+	};
+	StandFromTheStairwell(ACataclysmDungeonStairs::ReachCm + 600.0f);
+	Mode->Stairs->LookForThePlayer();
+	TestFalse(TEXT("CONTROL: before the load it waits for nobody to step off"), Mode->Stairs->WaitsForThePlayerToLeave());
+	Mode->RestoreFloorRuleState(Mode->FloorRuleStateNow());
+	if (!TestTrue(TEXT("set-up: the arena loads cleared, with a stairwell"),
+				  Mode->bHordeArenaCleared && IsValid(Mode->Stairs)))
+	{
+		return false;
+	}
+	StandFromTheStairwell(0.0f);
+	TestTrue(TEXT("set-up: the player stands on it"), Mode->Stairs->IsWithinReach(Player->GetActorLocation()));
+	TestTrue(TEXT("**the stairwell waits for them to step off**"), Mode->Stairs->WaitsForThePlayerToLeave());
+	TestFalse(TEXT("**and a look does not take them**"), Mode->Stairs->LookForThePlayer());
+	TestEqual(TEXT("so they are still in the dungeon"), Mode->EmpireDungeonId, DungeonId);
+	StandFromTheStairwell(ACataclysmDungeonStairs::ReachCm + 100.0f);
+	TestFalse(TEXT("a look finds them off it"), Mode->Stairs->LookForThePlayer());
+	TestFalse(TEXT("**and from then on it takes them**"), Mode->Stairs->WaitsForThePlayerToLeave());
 	return true;
 }
 

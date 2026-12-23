@@ -846,6 +846,11 @@ bool FCataclysmWardenChargeStopsWhenStunned::RunTest(const FString&)
 		return false;
 	}
 
+	// BEFORE ITS BRAIN HAS THOUGHT AGAIN, in the very next frame of the charge.
+	Warden->AdvanceCharge(1.0f / 60.0f);
+	TestFalse(TEXT("**the next frame ends the charge**"), Warden->IsCharging());
+	TestTrue(TEXT("**and does not move it**"), Warden->GetActorLocation().Equals(StoppedAt, 1.0f));
+
 	const ECataclysmBrainAction Action = Brain->Think();
 
 	TestEqual(TEXT("the brain reports it is stunned, not charging"),

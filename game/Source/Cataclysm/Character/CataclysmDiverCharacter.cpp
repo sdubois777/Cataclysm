@@ -39,8 +39,7 @@ ACataclysmDiverCharacter::ACataclysmDiverCharacter()
 	JogClipName = TEXT("Jog_Fwd");
 	// 1.400 s each, inside the 1.1 s interval only at 1.27 times their authored speed, under the 2.5 ceiling.
 	SwingClipNames = {TEXT("Primary_Attack_A_Fast"), TEXT("Primary_Attack_B_Fast")};
-	// NOT MEASURED: neither of these two has been read for the moment it connects, so each cut lands at once.
-	SwingStrikeSeconds = {};
+	SwingStrikeSeconds = {BladeCutAStrikeSeconds, BladeCutBStrikeSeconds};
 	// 1.567 s, its one death.
 	DeathClipNames = {TEXT("Death_Fwd")};
 	// IN THE ORDER OF `EnemyAbilities`: `RMB_Rise` (1.000 s) for the dive's wind-up, `E_Ability_Wing_Flap` (1.933 s).

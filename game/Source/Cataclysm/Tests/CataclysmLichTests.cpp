@@ -11,6 +11,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -18,6 +19,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -223,6 +225,51 @@ CATACLYSM_LICH_TEST(FCataclysmLichBoltTest,
 	Lich->UseEnemyAbility(ACataclysmLichCharacter::GraveBoltAbility, Target, Target->GetActorLocation());
 	TestNotNull(TEXT("Grave Bolt fired a projectile"), Lich->LastShotFired.Get());
 	TestEqual(TEXT("and raised nothing"), Lich->LastRaised, 0);
+	return true;
+}
+
+/**
+ * Until 2026-12-23 a Lich that walked before its spell's clip had ended slid over the floor in it.
+ */
+CATACLYSM_LICH_TEST(FCataclysmLichWalksOutOfItsSpellTest,
+	"Cataclysm.Lich.ItWalksOutOfASpellsClipInsteadOfSlidingInIt")
+{
+	using namespace CataclysmLichTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmLichCharacter* Lich = SpawnLich(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Lich ? Cast<ACataclysmEnemyController>(Lich->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("one with its brain"), Brain))
+	{
+		return false;
+	}
+	// THE CLIPS ARE EMPTY ONES MADE HERE, so this needs no art pack: the rule asks which clip plays and never looks inside it.
+	UAnimSequence* Spell = NewObject<UAnimSequence>(Lich);
+	UAnimSequence* Flinch = NewObject<UAnimSequence>(Lich);
+	Lich->GraveBoltAnimation = Spell;
+	const auto EndsWhen = [&](UAnimSequence* Playing, float WalkCm, int32 WindingUp)
+	{
+		Lich->LastPlayedAnimation = Playing;
+		Lich->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
+		Lich->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Brain->WindingUpAbility = WindingUp;
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f; // OR ITS OWN STEP LANDS IT AT ONCE.
+		Lich->Tick(0.0f);
+		return Lich->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: standing still, it plays its clip to the end"), EndsWhen(Spell, 0.0f, INDEX_NONE));
+	TestFalse(TEXT("CONTROL: pushed while it still winds up, the clip goes on"), EndsWhen(Spell, 200.0f, ACataclysmLichCharacter::GraveBoltAbility));
+	TestFalse(TEXT("CONTROL: a hit reaction is left alone"), EndsWhen(Flinch, 200.0f, INDEX_NONE));
+	TestTrue(TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS"), EndsWhen(Spell, 200.0f, INDEX_NONE));
+	Lich->GraveBurstAnimation = Flinch;
+	TestTrue(TEXT("and so for Grave Burst's"), EndsWhen(Flinch, 200.0f, INDEX_NONE));
+	Lich->GraveBurstAnimation = nullptr;
+	Lich->RaiseAnimation = Flinch;
+	TestTrue(TEXT("and for Raise the Fallen's"), EndsWhen(Flinch, 200.0f, INDEX_NONE));
 	return true;
 }
 

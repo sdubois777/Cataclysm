@@ -3239,4 +3239,55 @@ bool FCataclysmPsykerCollapseIsTheTableAtEverySize::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerWalksOutOfItsAttacks,
+	"Cataclysm.Psyker.ItWalksOutOfMindLashAndHurledRuinInsteadOfSlidingInThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** About 1.1 seconds of Mind Lash's clip and 1.8 of Hurled Ruin's are left after the blow. */
+bool FCataclysmPsykerWalksOutOfItsAttacks::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("a Psyker with its brain"), Brain))
+	{
+		return false;
+	}
+	const auto EndsWhen = [&](float WalkCm, int32 WindingUp)
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
+		Boss->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Brain->WindingUpAbility = WindingUp;
+		Boss->UpdateLoopingAnimation();
+		Brain->WindingUpAbility = INDEX_NONE;
+		Boss->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	for (const int32 Ability : {Psyker_t::MindLashAbility, Psyker_t::HurledRuinAbility})
+	{
+		const FString Which = FString::Printf(TEXT("ability %d: "), Ability);
+		Boss->BeginEnemyAbilityWindUp(Ability, nullptr);
+		Brain->WindingUpAbility = Ability;
+		// JUST BEFORE THE BLOW, when its clip has begun, and the brain not yet asked to land it.
+		World->TimeSeconds += (Ability == Psyker_t::MindLashAbility ? Psyker_t::MindLashWindUpSeconds
+																   : Psyker_t::HurledRuinWindUpSeconds) - 0.01f;
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f;
+		Boss->Tick(0.0f);
+		TestTrue(*(Which + TEXT("set-up: its clip has begun")), Boss->bWindUpsClipPlays);
+		TestFalse(*(Which + TEXT("CONTROL: pushed while it still winds up, the clip goes on")), EndsWhen(200.0f, Ability));
+		TestFalse(*(Which + TEXT("CONTROL: standing still, it plays the clip to its end")), EndsWhen(0.0f, INDEX_NONE));
+		TestTrue(*(Which + TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS")), EndsWhen(200.0f, INDEX_NONE));
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

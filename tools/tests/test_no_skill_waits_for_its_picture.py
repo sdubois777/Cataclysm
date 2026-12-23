@@ -45,6 +45,21 @@ def test_the_enemies_marked_ground_is_asked_for_early() -> None:
     assert "ACataclysmTelegraphMarker::HazardMaterialPath" in early
 
 
+def test_the_reaper_does_not_stop_the_fight_it_appears_in() -> None:
+    """It appears ten seconds into a floor. Its files are asked for on the floor's first beat, and every one of them."""
+    mode = code(REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp")
+    step = mode[mode.index("::StepTheReaper()"):mode.index("::RaiseTheReaper()")]
+    ask = "FCataclysmReadyAssets::LoadAhead(ACataclysmWraithCharacter::WhatTheReaperAppearsWith()"
+    assert ask in step and step.index(ask) < step.index("TheReaperSecondsOnFloor +=")
+    wraith = code(REPO_ROOT / "game/Source/Cataclysm/Character/CataclysmWraithCharacter.cpp")
+    start = wraith.index("::WhatTheReaperAppearsWith()")
+    asked = wraith[start:wraith.index("\n}", start)]
+    loaded = set(re.findall(r"(?:TryLoad|FSoftObjectPath|Load)\((\w+Path)\)", wraith))
+    assert len(loaded) >= 14, loaded
+    assert not {name for name in loaded if name not in asked}, "the Reaper loads a file nobody asked for early"
+    assert "ReaperSkinPaths()" in asked and "HitReactionClipPaths" in asked
+
+
 def test_a_weapon_that_comes_into_the_hand_asks_for_its_skills_files() -> None:
     slots = code(REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp")
     assert "FCataclysmSkillVisuals::LoadAhead(Looks" in slots

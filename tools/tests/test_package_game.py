@@ -568,3 +568,18 @@ def test_the_editor_module_is_not_in_the_game_target():
     project = json.loads((GAME_DIR / "Cataclysm.uproject").read_text(encoding="utf-8"))
     (editor,) = [m for m in project["Modules"] if m["Name"] == "CataclysmEditor"]
     assert editor["Type"] == "Editor"
+
+
+def test_the_reapers_skin_is_in_the_package_only_while_the_hook_adds_it(tmp_path):
+    """Issue #3502. Without its black skin the Reaper looks like every other Wraith, and nothing in the package says so."""
+    skin = package_game.reaper_skin(GAME_DIR)
+    assert sorted(path.rsplit("_", 1)[-1] for path in skin) == ["Armor", "Body", "Helm2", "Weapon1"]
+    for name in (package_game.REAPER_SKIN, package_game.SOUND_COOK_HOOK):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text((GAME_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+    settings = package_game.PackagingSettings(directories=("/Game/Wraith/Mesh", "/Game/Wraith/Animation", "/Game/Effects"), maps=())
+    assert not set(skin) & set(package_game.uncovered_paths(tmp_path, settings))
+    hook = tmp_path / package_game.SOUND_COOK_HOOK
+    hook.write_text(hook.read_text(encoding="utf-8").replace("Add(Rules, Skin,", "Leave(Rules, Skin,"), encoding="utf-8")
+    assert set(skin) <= set(package_game.uncovered_paths(tmp_path, settings))
+    assert package_game.missing_reaper_skin(tmp_path) == skin

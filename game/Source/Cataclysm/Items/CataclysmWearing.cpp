@@ -17,6 +17,7 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmKeptCampaign.h"
 
 ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 	UCataclysmInventoryComponent* Inventory,
@@ -587,6 +588,7 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingOf(
 	const APawn* Wearer = Cast<APawn>(Equipment->GetOwner());
 	const ACataclysmPlayerState* State = Wearer ? Wearer->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 	Crossing.bUnmarked = State && !State->IsMarkedByConsumption();
+	Crossing.bPracticeFight = UCataclysmKeptCampaign::IsKeptIn(Equipment);
 	return Crossing;
 }
 
@@ -620,7 +622,8 @@ FString UCataclysmWearing::ThresholdQuestion(const FString& ItemName,
 	return FString::Printf(
 		TEXT("Wearing %s brings your Worn Residue to %d, past this tier's Consumption Threshold of %d. %s"),
 		ItemName.IsEmpty() ? TEXT("this") : *ItemName, FMath::RoundToInt(Crossing.After),
-		FMath::RoundToInt(Crossing.Threshold), ThresholdConsequence);
+		FMath::RoundToInt(Crossing.Threshold),
+		Crossing.bPracticeFight ? ThresholdConsequenceInPractice : ThresholdConsequence);
 }
 
 FString UCataclysmWearing::Explain(ECataclysmWearResult Result)

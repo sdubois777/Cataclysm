@@ -532,33 +532,24 @@ ARCHETYPES: dict[str, Archetype] = {
             # slowest Demonic class, so anything under that can be got behind
             # by every build. Issue #351.
             turn_rate_degrees=180.0,
-            # It lumbers at 2.5 while it has seen nothing and commits at 5.0
-            # once it has. Set by the project owner on 2026-08-07 by playing it,
-            # after a Brute that chased at its patrol speed was reported as
-            # barely a threat.
+            # It lumbers at 2.5 while it has seen nothing and commits at 3.3
+            # once it has.
             #
-            # IT IS NOW FASTER THAN THE PLAYER, AND THAT IS NOT WHAT WAS
-            # JUDGED. When 5.0 was chosen, ACataclysmPlayerCharacter never
-            # assigned MaxWalkSpeed and the player ran at Unreal's default of
-            # 6.0 metres per second, so 5.0 left a 1.0 margin in the player's
-            # favour: they could break away, but only by committing to it,
-            # which is what playing it was reported to feel like. Issue #391
-            # fixed that on 2026-08-08 and the player now walks at the 4.0 the
-            # class stat data gives, so the same 5.0 is a 1.0 margin AGAINST
-            # them and this creature cannot be walked away from at all.
+            # SLOWER THAN EVERY CLASS, whose slowest, the Ritualist, walks at
+            # 3.5: a player can walk away from it, and its thrown rock answers
+            # one who does. Issue #417, 2026-12-23. It was 5.0 from 2026-08-07,
+            # set by the project owner by playing it against a player who ran at
+            # 6.0; since issue #391 the player walks at 4.0, and nobody could
+            # walk away from it.
             #
-            # SCALING IT DOWN IS NOT ENOUGH. ABP_Brute chooses the four-legged
-            # chase gait above 3.75 metres per second, so the usable window
-            # against a 4.0 player is 3.75 to 4.0; and the Ritualist is
-            # designed at 3.5, which no chase speed that triggers that gait can
-            # be escaped by. That is a design question rather than arithmetic
-            # and it is issue #417.
+            # IT KEEPS ITS FOUR-LEGGED RUN. ABP_Brute chooses that gait above
+            # 2.9 metres per second, 3.75 until the same change.
             #
             # "CAN BE OUTMANOEUVRED" HOLDS EITHER WAY, through the turn rate
             # rather than through footspeed. A player circling at the Brute's
             # reach sweeps 223 degrees per second and it turns at 180, so it can
             # be got behind by every build exactly as before.
-            chase_speed=5.0,
+            chase_speed=3.3,
         ),
         Archetype(
             name="Corrupted Sentinel",
@@ -645,7 +636,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # SequenceLength on 2026-12-10, so each plays at its authored speed inside the interval.
             attack_interval=1.4,
             # 4.6, THE FASTEST CLASS'S OWN SPEED (judgement): a melee creature slower than every class could be walked
-            # away from and never fought, which `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses for any
+            # away from and never fought, which `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses for any
             # enemy without an answer of its own. A slow line that holds its ground belongs to the formation slice,
             # where a squad moves together; until then it walks as fast as the fastest player.
             move_speed=4.6,
@@ -713,7 +704,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # authored speed.
             attack_interval=1.6,
             # 4.6, THE FASTEST CLASS'S OWN SPEED, AND NOT THE PLAN'S 3.5, for the Shieldbearer's reason above:
-            # `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
+            # `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
             # Its sword throw and the appearance at the sword close ground as well; a leader that moves at its
             # squad's pace belongs to the formation slice.
             move_speed=4.6,

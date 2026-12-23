@@ -4153,7 +4153,7 @@ VALUE_IN_WORDS = {
     ("SoulCollector_capstone_200", "max_health"): ("gives you its modifiers", 50.0),
     ("SoulCollector_capstone_200", "crit_chance"): ("gives you its modifiers", 100.0),
     ("SoulCollector_capstone_200", "life_leech"): ("gives you its modifiers", 10.0),
-    ("SoulCollector_capstone_200", "crowd_control_resistance"): ("gives you its modifiers", 100.0),
+    ("SoulCollector_capstone_200", "immune_to_crowd_control"): ("gives you its modifiers", 1.0),
     ("SoulCollector_capstone_200", "relentless_regeneration_held"): ("gives you its modifiers", 1.0),
     # OPENING STRIKE, the Death trees' slice C6b1 (2026-11-25): "is a critical
     # strike" is a crit chance of 100, held under the ceiling, as Overpowered's is.

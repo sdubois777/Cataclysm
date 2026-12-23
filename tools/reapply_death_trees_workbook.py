@@ -1125,7 +1125,8 @@ NODES = tuple(
 #: - The Second Vow's option 3, UNSPENT (was Death's Focus's +1% crit chance per 20 Fervour held): "When you spend
 #:   Fervour there is a 15% chance to regain the full amount", read by `NoteFervourSpent`.
 #: - The Final Vow's option 1, WEARER OF THE DEAD: its five worn rows unchanged, and the gate "While above 100 Fervour",
-#:   read by `HoldsTheFervourToWearModifiers` at the kill.
+#:   read by `HoldsTheFervourToWearModifiers` at the kill. The fourth row is the immunity itself since 2026-12-23 (bug
+#:   batch 9): as 100 resistance, the drawback that makes crowd control last longer lowered it.
 SOUL_COLLECTOR_SECOND_VOW: tuple[Node, ...] = (
     Node(SC + "capstone_50", "Death's Focus",
          (R("crit_chance", "flat", 100, cond="class_resource_points_above", cond_value=100),
@@ -1141,11 +1142,17 @@ SOUL_COLLECTOR_SECOND_VOW: tuple[Node, ...] = (
          (R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
           R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
           R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
-          R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+          R("immune_to_crowd_control", "flat", 1, cond="wearing_enemy_modifier", cond_value=4),
           R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5),
           R("wear_modifiers_above_fervour_points", "flat", 100)),
          option=1,
          before=((R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
+                  R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
+                  R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
+                  R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+                  R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5),
+                  R("wear_modifiers_above_fervour_points", "flat", 100)),
+                 (R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
                   R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
                   R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
                   R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),

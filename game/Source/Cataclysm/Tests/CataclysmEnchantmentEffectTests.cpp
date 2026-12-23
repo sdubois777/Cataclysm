@@ -3579,15 +3579,10 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	using namespace CataclysmEnchantmentEffectTest;
 
 	// "While below 30% HP you are immune to crowd control" IS
-	// `crowd_control_resistance`, flat 100, under `health_below` 30. Ruled
-	// 2026-09-17 under the project owner's delegation. At 100
-	// `UCataclysmSkillEffects::AfterCrowdControlResistance` lets nothing land,
-	// which is the one place this game lets a stat reach immunity -- the owner's
-	// choice of 2026-09-05.
-	//
-	// THE KNOCKDOWN HALF IS ONLY TRUE SINCE A KNOCKDOWN READ THE STAT, issue
-	// #1815 again. Until then this row would have left a low-health wearer on the
-	// floor while saying it was immune, which is why the row waited for it.
+	// `immune_to_crowd_control`, flat 1, under `health_below` 30, since 2026-12-23.
+	// It was `crowd_control_resistance`, flat 100, and the drawback "CC effects
+	// applied to you last 40%-70% longer" is -40 to -70 of that stat, which left
+	// 30 to 60 and stopped nothing. SO THE FIRST WEARER CARRIES THAT DRAWBACK.
 	//
 	// TWO WEARERS, BECAUSE A HOLD THAT LANDS OPENS A FIVE SECOND WINDOW that
 	// refuses the next one. The low-health assertions come first and land
@@ -3617,7 +3612,7 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Wearer.Equipment->Equip(
-		Carrying(TEXT("Head_Helm"), CrowdControlImmunity, DrawbackWithNoEffect),
+		Carrying(TEXT("Head_Helm"), CrowdControlImmunity, TEXT("Negative_CC_effects_applied_to_you_last_40_70_longer")),
 		Removed, AlsoRemoved, Slot);
 	Wearer.Equipment->RefreshAttributes(&ASC);
 
@@ -3625,12 +3620,16 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	GivePools(ASC, /*Health=*/200.0f, /*MaxHealth=*/1000.0f);
 
 	const FCataclysmStatModifier* FromRow =
+		TheEnchantmentModifierOn(ASC, TEXT("immune_to_crowd_control"));
+	const FCataclysmStatModifier* FromTheDrawback =
 		TheEnchantmentModifierOn(ASC, TEXT("crowd_control_resistance"));
+	TestTrue(TEXT("set-up: the drawback lowers the resistance by 40 or more"),
+			 FromTheDrawback && FromTheDrawback->Value <= -40.0f);
 	if (!FromRow)
 	{
 		AddError(FString::Printf(
 			TEXT("Wearing %s did not put exactly one enchantment modifier on "
-				 "crowd control resistance. DT_EnchantmentEffects may be older "
+				 "the immunity to crowd control. DT_EnchantmentEffects may be older "
 				 "than the row: run  python tools/run_editor_python.py "
 				 "tools/generate_datatable_assets.py"),
 			CrowdControlImmunity));
@@ -3638,7 +3637,7 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	}
 	TestEqual(TEXT("the row arrived as a flat value"), FromRow->Bucket,
 			  ECataclysmStatBucket::Flat);
-	TestEqual(TEXT("of a hundred"), FromRow->Value, 100.0f, 0.001f);
+	TestEqual(TEXT("of one, which is on"), FromRow->Value, 1.0f, 0.001f);
 	TestEqual(TEXT("under a health threshold"), FromRow->Condition,
 			  ECataclysmStatCondition::HealthBelowPercent);
 	TestEqual(TEXT("of thirty per cent"), FromRow->ConditionValue, 30.0f, 0.001f);
@@ -11806,14 +11805,12 @@ bool FCataclysmDemonKingsRegaliaRowTest::RunTest(const FString&)
 	const auto Immunity = [&Wearer]()
 	{
 		return Wearer.AbilitySystem->StatForSkill(
-			FName(TEXT("crowd_control_resistance")), FGameplayTagContainer(), 0.0f);
+			FName(TEXT("immune_to_crowd_control")), FGameplayTagContainer(), 0.0f);
 	};
 
-	// THE WEARER'S OWN RESISTANCE FIRST, with no stack held. The refresh gives it
-	// a crowd_control_resistance line of its own -- 7.85 when this test was
-	// written -- and the first run of this test assumed none. Asserting that no
-	// stack is held when the base is read stops a stack hiding inside it, which
-	// would let every "+100" check below pass while measuring nothing.
+	// AN IMMUNITY AND NOT 100 RESISTANCE since 2026-12-23, so no drawback that lowers the resistance takes it away.
+	// WHAT THE WEARER HAS FIRST, with no stack held. Asserting that no stack is held when the base is read stops a stack
+	// hiding inside it, which would let every check below pass while measuring nothing.
 	int32 StacksAtFull = -1;
 	for (const FCataclysmPoolAction& Action : Wearer.AbilitySystem->GetPoolActions())
 	{
@@ -11829,17 +11826,18 @@ bool FCataclysmDemonKingsRegaliaRowTest::RunTest(const FString&)
 	const float Base = Immunity();
 
 	SetHealth(Wearer.AbilitySystem, 1000.0f, 200.0f);
-	TestEqual(TEXT("falling below 25%: immune, 100 above its own"), Immunity(), Base + 100.0f, 0.01f);
+	TestEqual(TEXT("falling below 25%: immune"), Immunity(), Base + 1.0f, 0.01f);
+	TestTrue(TEXT("**and a stun is refused**"), UCataclysmSkillTemplate::IsImmuneTo(Wearer.Actor, TEXT("Stun")));
 	World->TimeSeconds += 11.0f;
 	TestEqual(TEXT("eleven seconds later: lapsed to its own"), Immunity(), Base, 0.01f);
+	TestFalse(TEXT("**and a stun is refused no longer**"), UCataclysmSkillTemplate::IsImmuneTo(Wearer.Actor, TEXT("Stun")));
 	SetHealth(Wearer.AbilitySystem, 1000.0f, 800.0f);
 	SetHealth(Wearer.AbilitySystem, 1000.0f, 200.0f);
 	TestEqual(TEXT("a second fall inside five minutes: nothing added"), Immunity(), Base, 0.01f);
 	World->TimeSeconds += 300.0f;
 	SetHealth(Wearer.AbilitySystem, 1000.0f, 800.0f);
 	SetHealth(Wearer.AbilitySystem, 1000.0f, 200.0f);
-	TestEqual(TEXT("after five minutes: immune again, 100 above its own"),
-		Immunity(), Base + 100.0f, 0.01f);
+	TestEqual(TEXT("after five minutes: immune again"), Immunity(), Base + 1.0f, 0.01f);
 	return true;
 }
 
@@ -23832,7 +23830,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRandomBuffDemonicRageTest,
 
 /**
  * "When your health falls below 25%, you become immune to crowd control and deal 100% more damage for 10 seconds."
- * The buff wears Demon King's Regalia's three six-piece rows under its own name: 100 crowd control resistance and 100
+ * The buff wears Demon King's Regalia's three six-piece rows under its own name: an immunity to crowd control and 100
  * more attack and spell damage, own stacks on `health_falls_below` 25 lasting 10 seconds, Trigger Cooldown 300.
  * Measured as that set's test measures it, through a bare wearer's health written by hand.
  *
@@ -23845,24 +23843,20 @@ bool FCataclysmRandomBuffDemonicRageTest::RunTest(const FString&)
 	using namespace CataclysmRandomBuffRowsTest;
 	using CataclysmHealthThresholdRowTest::SetHealth;
 	const TCHAR* const Buff = TEXT("Demonic Rage");
-	const FName Resistance(TEXT("crowd_control_resistance"));
+	const FName Immunity(TEXT("immune_to_crowd_control"));
 	const FName AttackDamage(UCataclysmItemModifiers::AttackDamageStat);
 	const FName SpellDamage(TEXT("spell_damage"));
 
 	struct FReadings
 	{
-		float Resistance = 0.0f;
+		float Immunity = 0.0f;
 		float Attack = 1.0f;
 		float Spell = 1.0f;
 	};
 	const auto Read = [&](const UCataclysmAbilitySystemComponent* Of)
 	{
 		FReadings Out;
-		// THE ATTRIBUTE AS THE FALLBACK, as `StatForSkill` asks: with 0, a reading taken before any refresh recorded
-		// the line hid the class's own resistance (the Ravager's 5 and 0.15 a level, 7.85 here), and window t122w
-		// stopped on that 7.85.
-		Out.Resistance = Of->StatForSkill(Resistance, FGameplayTagContainer(),
-			Of->GetNumericAttribute(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute()));
+		Out.Immunity = Of->StatForSkill(Immunity, FGameplayTagContainer(), 0.0f);
 		Out.Attack = Of->MultiplierForStatAgainst(AttackDamage, FGameplayTagContainer(), /*Target=*/nullptr);
 		Out.Spell = Of->MultiplierForStatAgainst(SpellDamage, FGameplayTagContainer(), /*Target=*/nullptr);
 		return Out;
@@ -23886,8 +23880,8 @@ bool FCataclysmRandomBuffDemonicRageTest::RunTest(const FString&)
 		const FReadings Before = Read(System);
 		SetHealth(System, 1000.0f, 200.0f);
 		const FReadings FellWithNoBuff = Read(System);
-		TestEqual(*FString::Printf(TEXT("control, %s: with no buff, a fall below 25%% adds no resistance"), Which),
-			FellWithNoBuff.Resistance, Before.Resistance, 0.01f);
+		TestEqual(*FString::Printf(TEXT("control, %s: with no buff, a fall below 25%% gives no immunity"), Which),
+			FellWithNoBuff.Immunity, Before.Immunity, 0.01f);
 		TestEqual(*FString::Printf(TEXT("control, %s: and multiplies no attack damage"), Which),
 			FellWithNoBuff.Attack, Before.Attack, 0.0001f);
 		TestEqual(*FString::Printf(TEXT("control, %s: and the wearer holds no action of the buff's"), Which),
@@ -23906,13 +23900,12 @@ bool FCataclysmRandomBuffDemonicRageTest::RunTest(const FString&)
 		// HELD: THREE TENTHS IS NOT BELOW A QUARTER, AND TWO TENTHS IS.
 		SetHealth(System, 1000.0f, 300.0f);
 		const FReadings AtThreeTenths = Read(System);
-		TestEqual(*FString::Printf(TEXT("control, %s: held, health at 30%% adds no resistance"), Which),
-			AtThreeTenths.Resistance, Before.Resistance, 0.01f);
+		TestEqual(*FString::Printf(TEXT("control, %s: held, health at 30%% gives no immunity"), Which),
+			AtThreeTenths.Immunity, Before.Immunity, 0.01f);
 		SetHealth(System, 1000.0f, 200.0f);
 		const FReadings Fallen = Read(System);
-		TestEqual(*FString::Printf(TEXT("%s: held, a fall below 25%% gives 100 crowd control resistance. If not, "
-			"DT_EnchantmentEffects may be older than the rows"), Which), Fallen.Resistance - Before.Resistance, 100.0f,
-			0.01f);
+		TestEqual(*FString::Printf(TEXT("%s: held, a fall below 25%% makes the wearer immune to crowd control. If not, "
+			"DT_EnchantmentEffects may be older than the rows"), Which), Fallen.Immunity - Before.Immunity, 1.0f, 0.01f);
 		TestEqual(*FString::Printf(TEXT("%s: and twice the attack damage"), Which), Fallen.Attack / Before.Attack, 2.0f,
 			0.0001f);
 		TestEqual(*FString::Printf(TEXT("%s: and twice the spell damage"), Which), Fallen.Spell / Before.Spell, 2.0f,
@@ -23922,11 +23915,11 @@ bool FCataclysmRandomBuffDemonicRageTest::RunTest(const FString&)
 		{
 			// FOR 10 SECONDS, inside the buff's 30.
 			World->TimeSeconds = DrawnAt + 1.0 + 9.5;
-			TestEqual(TEXT("9.5 seconds after the fall the resistance is still held"),
-				Read(System).Resistance - Before.Resistance, 100.0f, 0.01f);
+			TestEqual(TEXT("9.5 seconds after the fall the immunity is still held"),
+				Read(System).Immunity - Before.Immunity, 1.0f, 0.01f);
 			World->TimeSeconds = DrawnAt + 1.0 + 10.5;
 			const FReadings Lapsed = Read(System);
-			TestEqual(TEXT("10.5 seconds after the fall it has lapsed"), Lapsed.Resistance, Before.Resistance, 0.01f);
+			TestEqual(TEXT("10.5 seconds after the fall it has lapsed"), Lapsed.Immunity, Before.Immunity, 0.01f);
 			TestEqual(TEXT("and so has the doubled attack damage"), Lapsed.Attack, Before.Attack, 0.0001f);
 			continue;
 		}
@@ -23936,8 +23929,8 @@ bool FCataclysmRandomBuffDemonicRageTest::RunTest(const FString&)
 		TestTrue(TEXT("once its 30 seconds have passed the wearer holds no buff"), System->HeldRandomBuff().IsNone());
 		TestEqual(TEXT("and no action of the buff's"), ActionsOfTheBuff(System, Buff), 0);
 		const FReadings Ended = Read(System);
-		TestEqual(TEXT("5.5 seconds after the fall, the buff ended: no resistance added"), Ended.Resistance,
-			Before.Resistance, 0.01f);
+		TestEqual(TEXT("5.5 seconds after the fall, the buff ended: no immunity"), Ended.Immunity,
+			Before.Immunity, 0.01f);
 		TestEqual(TEXT("and no attack damage multiplied"), Ended.Attack, Before.Attack, 0.0001f);
 		TestEqual(TEXT("and no spell damage multiplied"), Ended.Spell, Before.Spell, 0.0001f);
 	}

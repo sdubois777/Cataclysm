@@ -12,7 +12,9 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -581,6 +583,15 @@ CATACLYSM_STAT_SOURCES_TEST(FCataclysmStatSourcesSheetTest,
 		}
 	}
 	TestEqual(TEXT("CONTROL: that was every row"), Index, Sheet->RowCount());
+
+	// AND THE STATUS LINE, whose hover text is the power score's four terms: until 2026-12-23 the mouse passed through it.
+	const UTextBlock* const Status = Cast<UTextBlock>(Sheet->WidgetTree->FindWidget(TEXT("StatusLabel")));
+	if (TestNotNull(TEXT("set-up: the sheet has its status line"), Status))
+	{
+		TestFalse(TEXT("set-up: which has a hover text"), Status->GetToolTipText().IsEmpty());
+		TestTrue(TEXT("THE MOUSE CAN REST ON THE STATUS LINE, so its hover text shows"),
+				 Status->GetVisibility() == ESlateVisibility::Visible);
+	}
 	return true;
 }
 

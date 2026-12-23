@@ -249,6 +249,67 @@ bool FCataclysmHiveMindDamageTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHiveMindBurnPassesTest,
+	"Cataclysm.HiveMind.ABurningEnemyThatDiesInAMinionsRingPassesItsBurnOnOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An aura of 5 m that passes a dead enemy's burn to the nearest within 4 m, Conflagration's rule. A burning enemy dies 30 m from
+ * the user, 2 m from each of two minions; another stands 3 m from it, 6 m from the minions. With Hive Mind the other burns,
+ * and one burn has passed though the body lay in two rings. CONTROL, no Hive Mind: it does not.
+ */
+bool FCataclysmHiveMindBurnPassesTest::RunTest(const FString&)
+{
+	using namespace CataclysmHiveMindTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	for (const bool bHiveMind : {true, false})
+	{
+		const FVector Origin(0.0f, bHiveMind ? 0.0f : LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = BodyAt(World, Origin, ECataclysmTeam::Players);
+		ACataclysmEnemyCharacter* Dying = BodyAt(World, Origin + FVector(30.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		ACataclysmEnemyCharacter* Other = BodyAt(World, Origin + FVector(33.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && Dying && Other))
+		{
+			return false;
+		}
+		ACataclysmMinion* First = MinionAt(User, Origin + FVector(28.0f * M, 1.0f * M, 0.0f));
+		ACataclysmMinion* Second = MinionAt(User, Origin + FVector(28.0f * M, -1.0f * M, 0.0f));
+		StillMinion(First);
+		StillMinion(Second);
+		HoldHiveMind(User, bHiveMind);
+		UCataclysmAuraSkill* Aura = AuraOn(User, TEXT("Radius=5; Interval=1; BurnPassesOnDeath=4"), 0.0f);
+		if (!TestTrue(TEXT("set-up: two minions and the aura"), First && Second && Aura))
+		{
+			return false;
+		}
+		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+		UCataclysmSkillEffects::ApplyBurn(User, Dying, 100.0f, /*bScalesWithInstigator=*/true, /*bBurnIsDesigned=*/true);
+		TestTrue(TEXT("set-up: the one burns and the other does not"),
+				 UCataclysmSkillEffects::HasTag(Dying, Burn) && !UCataclysmSkillEffects::HasTag(Other, Burn));
+		TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::MarkDead(Dying));
+		if (bHiveMind)
+		{
+			TestTrue(TEXT("ITS BURN PASSES ON THOUGH ONLY THE MINIONS' RINGS REACH IT"), UCataclysmSkillEffects::HasTag(Other, Burn));
+			TestEqual(TEXT("once, though it lay in two rings"), Aura->BurnsPassedOn, 1);
+		}
+		else
+		{
+			TestFalse(TEXT("CONTROL: without Hive Mind it does not"), UCataclysmSkillEffects::HasTag(Other, Burn));
+		}
+		if (UCataclysmAbilitySystemComponent* System = SystemOf(User))
+		{
+			System->CancelAbilityHandle(Aura->GetCurrentAbilitySpecHandle());
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHiveMindShredTest,
 	"Cataclysm.HiveMind.AnEnemyInsideThreeRingsOfAShredAuraCarriesOneShredAtItsOwnStrength",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
