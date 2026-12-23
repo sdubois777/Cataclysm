@@ -486,7 +486,7 @@ against swings of 2,423 to 2,865 cm/s, Feng Mao's at 13 cm/s against cuts of 10,
 | Shieldbearer | `Primary_Melee_C_slow` | 0.394 s | peak speed and furthest reach agree |
 | Shieldbearer | `Primary_Melee_D_slow` | **not measured** | the three rules disagree by 0.178 s. **Not played**: dropped from the swings on 2026-12-10 rather than judged by eye |
 | Shieldbearer | `Q_swing_B` (the Wide Swing) | 0.355 s | peak speed and furthest reach agree. It replaced 1.55 s, half the clip, slice 1a's placeholder |
-| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now. Read from the file on 2026-12-21: the clip begins with the bow drawn, its string is let go within the first 0.033 s, and it is drawn again from 0.27 to 0.40 s |
+| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. Read from the file on 2026-12-21: the clip begins with the bow drawn, its string is let go within the first 0.033 s, and it is drawn again from 0.267 to 0.40 s. So it is begun at 0.267 s and the arrow leaves as it reaches its end, 0.333 s later; then it goes on from its beginning. Until 2026-12-23 the arrow left at 0.3 s |
 | Legionary | `Melee_A_Fast` | 0.126 s | peak speed and furthest reach agree |
 | Legionary | `Melee_B_Fast` | 0.271 s | peak speed and furthest reach agree |
 | Legionary | `Melee_C_Fast` | 0.120 s | peak speed and furthest reach agree |

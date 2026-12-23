@@ -37,6 +37,7 @@ ACataclysmArcherCharacter::ACataclysmArcherCharacter()
 	// 0.600 s, the shortest of its three shots, so a shot every second fits.
 	AbilityClipNames = {TEXT("Primary_Fire_Fast")};
 	AbilityReleaseSeconds = {ArrowReleaseSeconds};
+	AbilityStartSeconds = {ArrowDrawBeginsSeconds};
 	CapsuleHalfHeightCm = ArcherCapsuleHalfHeight;
 	// FOUR SIDES, FOUR CLIPS, 0.600 to 0.667 s and additive.
 	SetHitReactionClipsIn(AnimationFolderPath, TEXT("HitReact_Fwd"), TEXT("HitReact_Bwd"), TEXT("HitReact_Left"),
