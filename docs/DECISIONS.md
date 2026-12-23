@@ -2,6 +2,261 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
+
+**SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
+that eating gear is rare and permanent is the owner's rule of 2026-12-21.
+
+**WHAT WORKS NOW:** "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points"
+on the starting node, +0.1% for each point in Particular Taste (33) and +0.15% in Taste for Gold (64). Legendary 1 point, Mythical 2,
+Ascendant 3, Cataclysmic 4, all in one random attribute of the eight. The points count only while The Maw is the character's class for Void,
+stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,504 from 1,501. The rule is
+`UCataclysmMawGear`.
+
+**JUDGEMENTS**, the building session's.
+- **A drop is what the game makes: from a creature, a reward or a chest, and the last boss's hoard.** What a player puts on the floor, and
+  what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten. What a Corrupted Stalker wore has
+  no enchantment and so is never Legendary; nothing asks about it.
+- **A floor that is built again from a saved walk feeds nobody**, though it lays its piles and its special creatures' gear out anew. Otherwise
+  leaving the game and coming back would roll the same pieces a second time, and the points are for ever.
+- **A piece that is eaten counts as given.** What promises one piece, as the hidden chamber's reward does, gives no other in its place.
+- **Pieces that a boss always drops can be eaten too**, because "each dropped piece" names no exception.
+- **The rarity is that of the piece as it drops.** A crafting material and a gem are no gear.
+- **The line stays on screen for 8 seconds**, as long as the line about the cost of a death. Several pieces are named one after the other.
+- **The points are not the player's to spend.** They go into their attribute at once and lower or raise nothing of the level's points. The
+  character sheet says "ferocity 2 + 7 eaten".
+- **The saved character's version stays 19**: a character saved before has eaten nothing, which is the default of the new field.
+- **The double that Consumption raises has them** when they counted at that moment, because it is made from the player's build.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The page's own sources are named in the first entry of the four.
+
+---
+
+## 2026-12-22 — The Maw's other keystones and choices, the third of four steps: five more ways to eat, pieces bitten off a Boss, and three defences, so all 74 of the tree's nodes work but for the gear
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What this step leaves is the
+gear (step 4), which is part of the sentence of three small nodes.
+
+**WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
+First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15
+rows; `PassiveEffects.csv` holds 1,501 from 1,486. No new condition, scale or event: each row is a switch or a distance that one rules file
+reads, `CataclysmMawPrey`.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A skill pulls (3) by a pull, or by ground it leaves that draws enemies in.** A push does not count, nor does Drawn Breath, which is a
+  choice of this tree and no skill. The one second begins again at each moment of a steady pull. While it runs, a hit eats that enemy from
+  any distance too.
+- **The line of a tether pulls (3) while it drags its two enemies.** The coordinating session's ruling of 2026-12-22. An enemy that its line
+  holds without dragging is not pulled.
+- **Carrion (5) eats a dead body once.** The kill still belongs to whoever made it: a companion's kill stays the companion's, and the Maw
+  gets the meal and the Fervour of eating.
+- **Five Courses (6) counts a piece bitten off a Boss**, because that counts as eating an Elite. It also returns every charge of a skill
+  that has several, as every other reset does.
+- **Iron Stomach (9) takes the whole effect**, all of its stacks. A harmful effect is what a cleanse takes off, a stun and a fear among them,
+  and the one longest on the character is the one laid or renewed longest ago.
+- **Bite Through (10) counts everything the character takes from the Boss's health**, damage over time and damage that is no hit included. A
+  Boss has twenty pieces however often it heals. A piece is worth an Elite everywhere: its Fervour, its meals with Rich Meat, They Watched and
+  the nodes that ask for an Elite eaten. First Bite moves nobody for it. Damage that a Boss does not lose, because it is held at a share of
+  its health until something else happens, bites nothing off.
+- **Gnaw (11) has one clock for the character and not one for each enemy.** When the same hit eats the enemy, Gnaw does nothing, so it never
+  takes a meal away. Its damage helps the hit to bring an enemy below the limit.
+- **Lean (14) lets the character walk out of an enemy it stands in** when the belly stops being empty. Until then it still passes.
+- **Eat the Hand (15) is asked before Something in the Way (19)**, so no meal is spent on a hit that is eaten anyway. A character has only one
+  of the choices at 50 points, but it can hold both of these.
+- **"Would take more than 10%" (19) is what gets through armor and resistances**, the energy shield's part included. A meal destroyed so is
+  not digested. Neither of the two stops damage over time.
+- **A mouth (20) opens at the centre of each place the skill strikes**, and one that opens within half a metre of an open one keeps that one
+  open. A skill that strikes one place ten times a second leaves one mouth.
+- **Bite Off More (23) is ready from the moment the bar is full until a hit uses it.** Hunger takes from a full bar within a quarter of a
+  second, so "at full Fervour" asked at the hit alone would hardly ever hold in a dungeon. The screen says "Bite ready" beside the belly. A
+  Berserker's Berserking that spends the same bar on the same attack pays for both; when that attack strikes nobody it can eat, the bite is
+  spent with it and does not wait for a later one. The 1,000% on a Boss is no hit.
+- **A hit that was turned lays nothing either**: no stun, knockdown, shove, fear or silence, no harmful effect and no damage over time. For
+  Eat the Hand (15) the page says "the hit does nothing", and the coordinating session ruled on 2026-12-22 that this means all of it.
+  Something in the Way (19) is built the same.
+- **Withered Touch lowers what these two deal, as it lowers the character's other damage**: Gnaw's share of weapon damage, and the 1,000%.
+  Gnaw's 3% of the enemy's own health stays.
+- **Swallowed Pain (24) forgets only what it put off itself.** What an enchantment or another tree put off stays owed.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the first entry below. They settle no number here.
+
+---
+
+## 2026-12-22 — The Maw's belly, the second of four steps: an enemy eaten is a meal for 10 seconds, ten find room, and 60 of the tree's 74 nodes work, with eight of the twelve options of its four choices
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left are the
+other keystones and choices (step 3) and the gear (step 4).
+
+**WHAT IT IS.** Each enemy eaten goes into the belly as one meal and stays 10 seconds, each meal with its own time. There is room for 10;
+when there is no room, the oldest is digested at once. The number stands on screen beside the Fervour, with the seconds until the next
+is digested. A meal that is spat out is not digested, and dying empties the belly without digesting.
+
+**WHAT WORKS NOW:** Rich Meat (2), Bile (7), Slow Stomach (8), Drawn Breath (16), Spit It Out (17), First Bite (18), Fast Stomach (21),
+Everything at Once (22), Jaws of the Abyss (25), All of It (26), Ouroboros (27) and the twelve small nodes that count meals, digest them or
+want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,486 from 1,452.
+
+**THREE NEW CONDITIONS A ROW MAY ASK**, each refused when the belly is not known.
+- `seconds_after_meal_digested`, a number of seconds: the character digested a meal at most that long ago. It also names the event
+  `meal_digested`, raised once for each meal digested.
+- `meals_held_at_least`, a number of meals from 1 to 10: that many are in the belly now.
+- `belly_empty`, no number: none is.
+
+**AND TWO NEW SCALES:** `meals_held`, the meals in the belly, and `meals_digested_by_ultimate`, those the last Ultimate digested first.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A meal's time is counted down every quarter of a second**, the step of all regeneration. So it is digested at most a quarter of a second
+  late.
+- **"Elite or stronger" is the enemy's rarity when it was eaten**, and with Rich Meat each of its meals keeps it.
+- **Everything at Once digests before the Ultimate's first damage, and the 10% for each meal hold until the next Ultimate is used**,
+  because an Ultimate may deal its damage for many seconds.
+- **An increase that digesting starts is there for that same Ultimate**, because the meals are digested first.
+- **All of It sends one meal at each of the nearest enemies in turn**, and round again until the ten are gone. With one enemy alone it takes
+  three and seven are lost, as "no enemy is hit by more than three" says. Two that stand within 2 metres of each other share theirs.
+- **It happens by itself**, whenever the belly is full and an enemy is within 12 metres.
+- **Jaws of the Abyss and Bile strike what they kill as the player's kill.** Jaws eats it, so it is a meal and pays Fervour; what Bile kills
+  is not eaten.
+- **While the belly is empty, First Bite moves the player to every enemy eaten at most 12 metres away, however it was eaten.** The
+  coordinating session's ruling of 2026-12-22. One eaten further away, by a pull or a mouth in the ground, moves nobody.
+- **It moves nobody through a wall, over a chasm or out of the ring of a 1 On 1**, and not where there is no room, by the check a teleport
+  makes. The enemy is eaten all the same and the player stays.
+- **Spit It Out and All of It choose only enemies in the character's sight.** One behind a wall is passed over, and with nobody else near the
+  meals stay in the belly. What splashes, and what Bile and Jaws of the Abyss strike, asks for no sight, as before.
+- **Withered Touch lowers Bile, Spit It Out and All of It**, because they are the character's own damage.
+- **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
+  drawn, because it cannot be eaten.
+
+**AND THREE THINGS THE PAGE ITSELF SAYS OF OUROBOROS**, so they are no judgements: what slows or stops the decay of Fervour does not touch
+it, for it takes health; it is neither damage nor a cost, so a Masochist gains no Fervour from it; and Fast Stomach's "twice" holds for its
+seconds too. It stops at 1 health, and like hunger it does nothing outside a dungeon.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
+digested or spat out. They settle no number here.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the last of four steps: fear, and the choices that change how madness shows, and each of its 82 lines works
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22, whose page marks
+Falling Further In and One of Them "could be too strong".
+
+**WHAT WORKS NOW**, by the page's numbers: Paranoia (9), Terror (10), Fight, Not Flight (12), Slip Away (15), Falling Further In
+(22), Run (23) and One of Them (27). Each is one row, asked by `UCataclysmMadnessFear`.
+
+**DECIDED ON THE WAY:**
+- **The 5 seconds in which an enemy refuses another fear or madness hold for Paranoia, Terror, Slip Away and Run.** Two things pass
+  them by, because their sentences say so: Fight, Not Flight, whose fear began them, and Falling Further In. Fight, Not Flight does
+  not begin them anew, so fear and madness together stay inside the 3 of 5 seconds.
+- **Whom a frightened enemy runs from:** the character with Terror and Run, the place left with Slip Away, and with Paranoia what
+  the first one runs from.
+- **Fight, Not Flight and Terror look at the hits of one frame on the next frame**, each enemy judged by what it was as the hit
+  landed. So a swing that causes a fear does not use that fear up, whatever the order in which it hits.
+- **Paranoia is asked four times a second**, and an enemy frightened by it passes the fear on in the next of those steps. The fear of
+  the whole group is over when the first one's is.
+- **"For as long" and "for the time its fear has left" are exact:** increased duration of debuffs lengthens neither. It lengthens
+  the 2 seconds of Terror and Slip Away, as it does any fear.
+- **The 4 metres of Slip Away and the 10 of Falling Further In and of The Voices reach an enemy whose body they touch**, as any area does. The 1.5 of
+  Paranoia and the 3 of Terror are from the middle of one enemy to the middle of the other, as each count of neighbours is.
+- **Run hurts after half a second of the fear and then each second**, so a fear of 3 seconds is hurt three times. A fear that began
+  anew counts anew. What a minion frightens counts as frightened by the character.
+- **With Run no madness starts, so nothing passes one on**: Folie à Deux makes no pair and Delirium spreads nothing.
+- **Falling Further In takes 10 Fervour in the first second, 15 in the second, 20 in the third**, evenly over each. A bar of 100 is
+  empty in the fifth second. Spending Fervour while it falls empties it sooner. An enemy that leaves the 10 metres comes to itself
+  half a second later. It begins the 5 seconds for each enemy it maddens.
+- **An enemy that is frightened when Falling Further In begins, or while it lasts, loses its fear and goes mad.** Otherwise it would
+  run and attack nobody, though the sentence says it is mad.
+- **Run frightens only whom the character could madden**, so it does not frighten the Reaper. Another fear still does.
+- **"Have not hit" in One of Them** means a blow or a projectile of a skill or of the basic attack, as the page says. No tick, no
+  pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it a hit.
+- **Slip Away frightens at the place the character moves from in the moment it moves.** Every Movement skill is paid for in that
+  moment. The first use of a skill that leaves a shade to return to moves nobody, is not paid for and frightens nobody.
+- **The character's death ends the fall**, and with it whom it had frightened is forgotten.
+- **One of Them hides the character from a taunt of its own too**, as Not You does. An enemy that has begun an attack still finishes
+  it. The Reaper still attacks: it chooses nobody else.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, seven rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the third of four steps: madness that spreads and madness that needs no roll, and 75 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seven lines
+still do nothing: four keystones and three choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Delirium (3), Contagious (7), Shared Nightmare (8), The Voices (11), Look Too Long
+(14), First Glance (16), Steady Voice (17), Folie à Deux (19), Nobody Spared (25) and Laughing Last (26). Each is one row, asked
+by `UCataclysmMadnessSpread`.
+
+**DECIDED ON THE WAY:**
+- **"The strongest"** is the highest rarity, then the most health now, then the nearest, as everywhere in the game. A Boss that
+  can gain a stack stands on the highest rarities, so "a Boss is chosen first" needs no rule of its own.
+- **Hits that belong together** are those of one use of a skill in one frame; a hit of no skill goes with the others the same
+  actor dealt in that frame. They are looked at on the next frame, when it is known whom they killed. So a shot that pierces
+  decides anew for each frame in which it hits somebody.
+- **"Have never hit before" in First Glance** means a blow or a projectile of a skill or of the basic attack, as the page says. An
+  enemy that only a tick, a pulse of an aura or a blow returned has reached is still one never hit. THE RULING OF 2026-10-12 THAT A TICK
+  COUNTS AS THE FIRST HIT stays for the rows it was made for: the page of this tree says what a hit is, and that counts here.
+- **A wall stands in the way of every madness for which the game picks one enemy:** Delirium, Contagious, The Voices, Folie à Deux
+  and the first node's hit that kills. The one behind the wall is passed over for the next. Nobody Spared reaches all within its 4
+  metres, walls or not, as every area does.
+- **A certain hit of Steady Voice that kills all it strikes maddens the nearest enemy within 6 metres instead**, if the first node
+  is taken, and uses its 2 seconds, as the first node's own hit does.
+- **"At full Fervour" in Delirium** is as full as the bar can be: what a thrall or an imp holds back is no part of it.
+- **The character's death ends the pair of Folie à Deux and the three waits.** A hit in the moment of the death maddens nobody.
+- **First Glance counts every hit credited to the character**, a trap's and a gadget's too. One that goes mad by the hit's own
+  chance has done what the sentence says, and nobody else is chosen.
+- **Steady Voice ends the chance of the character's own hits.** A minion's own chance to madden stays: "your hits".
+- **Shared Nightmare deals half of what the hit sent**, a critical strike included, and each enemy that takes it meets it with its
+  own armour and resistance, as the Singularity's Shared Burden does.
+- **Folie à Deux: the two attack only each other**, a taunt included. When one dies the other is itself again, and after 10
+  seconds both are. The first one's madness is lengthened to 10 seconds, which is no second madness and pays nothing.
+- **Nobody Spared passes a madness only while it lasts:** an enemy that died or came back to itself within the second passes
+  none.
+- **Laughing Last:** a madness that takes hold gives no stack; only one that is refused does, at most one a second.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, ten rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the second of four steps: what follows a mad enemy's blow and whom a mad enemy attacks, and 65 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seventeen
+lines still do nothing: nine keystones and eight choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Every Hand (4), Sweet Relief (5), Mob Rule (6), Not You (13), Catching (18), Point the
+Finger (20), Flailing (21) and Turned Inward (24). Each is one row, asked by `UCataclysmMadness`.
+
+**WHOM AN ENEMY ATTACKS**, the first of these that applies:
+1. Turned Inward: a mad enemy stands and strikes itself. One whose ordinary attack is a shot takes what that shot deals.
+2. Whoever taunts it. **Not You stands above a taunt by the character itself**: "mad enemies do not attack you" has no exception.
+3. Point the Finger for a mad enemy, Mob Rule for one that is not mad.
+4. The nearest, as before. With Not You a mad enemy passes over the character, and stands still when nobody else is near.
+
+**DECIDED ON THE WAY:**
+- **An attack already begun still lands** where it was aimed, as every attack of an enemy does whose target changes.
+- **Mob Rule: the first mad enemy keeps the group it drew** until its madness is over. Two mad enemies side by side would
+  otherwise pull the same group from one to the other with each blow.
+- **Flailing: one attack counts as one blow**, though it hits several at the same moment, so those near the mad enemy are struck
+  once for it. They take 60% of what the blow was worth before the armour of the one it was meant for. A blow of a mad enemy on
+  the character or on a minion strikes those near it too, because the sentence says "each blow".
+- **A mad enemy with Grave Touch hits half again harder below half health, and Flailing asks that of each enemy near for itself.**
+  One near at full health takes 60% of what the blow is worth without Grave Touch.
+- **The last enemy the character hit, for Point the Finger**, is the last one a blow or a projectile of a skill or of the basic attack
+  struck. A tick does not turn the mad enemies, and neither does a blow returned for a blow taken, unless Reciprocity makes it a hit.
+- **A Boss with an energy shield loses at most 5% of its maximum health to one strike on itself**, shield and health together and what
+  Every Hand adds included, as one without a shield does.
+- **An enemy whose ordinary attack is a shot uses its stacks up when it strikes itself** (Turned Inward with Laughing Last), as one with a
+  melee attack does.
+- **What Flailing strikes is itself a blow between enemies:** it pays Fervour, counts for Sweet Relief and draws for Mob Rule.
+- **Sweet Relief takes its half past armour and resistance**, because the sentence names an amount and not a hit. It is no blow
+  between enemies, so it pays no Fervour. It counts for the skill that caused the madness, and with Whose Kill as the character's
+  kill.
+- **Damage that says "this is not a hit" is no blow between enemies.** The first step's text left that open.
+- **An enemy Catching maddens is maddened by the character**, so it pays as any other, and by the skill that maddened the first.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, eight rows more.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.
@@ -26,8 +281,8 @@ The other 25 lines are in the tree and do nothing yet: thirteen keystones and th
 **THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
 `opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
 `target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near`,
-`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`. The event
-`enemy_maddened` is raised for each madness, fear or stack that pays.
+`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`.
+(An event `enemy_maddened` stood here until step 4 of this tree. No row answered it, so it is gone.)
 
 **DECIDED ON THE WAY, each so that no sentence has an exception:**
 - **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did

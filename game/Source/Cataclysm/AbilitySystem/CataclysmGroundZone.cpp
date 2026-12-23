@@ -255,6 +255,32 @@ ACataclysmGroundZone* ACataclysmGroundZone::SpawnPull(AActor* Owner, const FVect
 	return Zone;
 }
 
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds,
+													  FName DrawnAs)
+{
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || RadiusCm <= 0.0f || Seconds <= 0.0f)
+	{
+		return nullptr;
+	}
+	// IN TWO STEPS, as `SpawnAlong` says why.
+	const FTransform Placed(FRotator::ZeroRotator, Where);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Placed, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = RadiusCm;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->bIsNotAPersistentArea = true;
+	Zone->DrawnAsType = DrawnAs;
+	Zone->SetLifeSpan(Seconds);
+	Zone->FinishSpawning(Placed);
+	return Zone;
+}
+
 void ACataclysmGroundZone::BeginPlay()
 {
 	Super::BeginPlay();
@@ -537,6 +563,11 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
 		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
 		UCataclysmSkillEffects::NoteSteadyMove(Source, Enemy, bAway, bAgainstAWallOrAnEnemy);
+		if (!bAway)
+		{
+			// LONG TONGUE OF THE MAW'S TREE (2026-12-22): ground that a skill left and that draws enemies in is that skill pulling.
+			UCataclysmMawPrey::NotePulled(Source, Enemy);
+		}
 	}
 	return Moved;
 }

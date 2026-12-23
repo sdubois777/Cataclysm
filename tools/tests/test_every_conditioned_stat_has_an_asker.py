@@ -155,7 +155,8 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # `fervour_hunger_decay_per_second`, for that same enchantment.
     # 63 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): `madness_chance` (Bad Company, Wear It Down),
     # `fervour_per_enemy_maddened` (Great Minds, Taste of Fear) and `enemy_blow_damage` (Drag Them Down).
-    assert sizes["ConditionedProbes"] == 63, sizes
+    # 65 WITH THE REST OF THE MAW'S TREE, THE SAME DAY: `meals_per_enemy_eaten` (Rich Meat) and `walks_through_enemies` (Lean).
+    assert sizes["ConditionedProbes"] == 65, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes

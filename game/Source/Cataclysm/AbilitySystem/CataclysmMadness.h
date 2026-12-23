@@ -6,6 +6,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmMadness.generated.h"
 
+class ACataclysmCharacterBase;
 class UCataclysmAbilitySystemComponent;
 struct FCataclysmDamageResult;
 struct FCataclysmIncomingHit;
@@ -26,6 +27,19 @@ struct FCataclysmMadnessState
 	/** Whose doing its fear is. Read only while it is frightened. */
 	TWeakObjectPtr<UCataclysmAbilitySystemComponent> FrightenedBy;
 
+	/**
+	 * When each character last HIT it: a blow or a projectile of a skill or of the basic attack, as the tree's page says "hit". No
+	 * tick, no pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it strike as a hit.
+	 */
+	struct FHitBy
+	{
+		float LastAtSeconds = -1.0f;
+
+		/** That hit was that character's first on it, and First Glance has not asked yet. */
+		bool bWasTheFirst = false;
+	};
+	TMap<TWeakObjectPtr<const UCataclysmAbilitySystemComponent>, FHitBy> HitBy;
+
 	/** When its last madness or fear ended, and when a blow between enemies last hit it. Below nought is never. */
 	float EndedAtSeconds = -1.0f;
 	float StruckByAnEnemyAtSeconds = -1.0f;
@@ -38,6 +52,16 @@ struct FCataclysmMadnessState
 
 	/** How many of its next attacks also strike it: one for every full count of stacks. */
 	int32 AttacksThatStrikeItself = 0;
+
+	/** What its own blows took from other enemies while it was mad: Sweet Relief takes a share of it when the madness ends. */
+	float DealtToOthers = 0.0f;
+
+	/** The mad enemy that Mob Rule makes it attack, and since when. */
+	TWeakObjectPtr<AActor> DrawnTo;
+	float DrawnAtSeconds = -1.0f;
+
+	/** When a blow of its own last struck the enemies near it as well (Flailing). */
+	float LastFlailedAtSeconds = -1.0f;
 
 	/** Whether the end of its madness and fear is watched. Once for each ability system. */
 	bool bEndIsWatched = false;
@@ -57,6 +81,12 @@ struct FCataclysmMadnessState
 
 	/** When an enemy's hit takes Fervour again. */
 	float FervourTakenAgainAtSeconds = -1.0f;
+
+	/** When Shared Nightmare may hurt this enemy again. */
+	float NightmareAgainAtSeconds = -1.0f;
+
+	/** The last enemy this character hit: Point the Finger sends the mad ones at it. */
+	TWeakObjectPtr<AActor> LastEnemyHit;
 };
 
 /** One blow between enemies while the struck enemy's attribute set works it out. Empty for every other damage. */
@@ -76,6 +106,21 @@ struct FCataclysmMadnessBlow
 
 	/** It landed and took something, from health or from a pool. */
 	bool bLanded = false;
+
+	/** It is no blow but what the end of a madness takes (Sweet Relief): it pays nothing, and is never raised. */
+	bool bIsRelief = false;
+
+	/** Flailing dealt it: nothing is added to it, and it does not flail or madden. */
+	bool bIsAFlail = false;
+
+	/** Whose doing the striker's own madness is, when it is mad and struck somebody else, the character included. */
+	TWeakObjectPtr<UCataclysmAbilitySystemComponent> StrikersMadnessBy;
+
+	/** What the blow was worth before anything of this tree or of the struck one's defences changed it. */
+	float OwnDamage = 0.0f;
+
+	/** What it took from the energy shield and from health together, which is what `HealthLimit` counts. */
+	float Took = 0.0f;
 };
 
 /** What a stat line asks about the enemy in hand. */
@@ -164,6 +209,28 @@ public:
 	static constexpr float StrikesItselfTimes = 3.0f;
 	static constexpr float StrikesItselfForAtMostPercentOfMaximumHealth = 5.0f;
 
+	/** Sweet Relief: how much of what its blows dealt to other enemies an enemy takes when its madness ends, in percent. */
+	static const TCHAR* ReliefPercentStat;
+
+	/** Mob Rule: an enemy that a mad one strikes, and those within so many metres of it, attack the mad one. */
+	static const TCHAR* MobWithinMetresStat;
+
+	/** Not You: enemies mad because of the character do not attack it. */
+	static const TCHAR* LeavesYouAloneStat;
+
+	/** Catching: the chance of each blow of a mad enemy to madden the enemy it strikes, in percent. */
+	static const TCHAR* CatchingChanceStat;
+
+	/** Point the Finger: mad enemies within so many metres of the character attack the last enemy it hit. */
+	static const TCHAR* PointsWithinMetresStat;
+
+	/** Flailing: what a blow of a mad enemy also deals to everybody else within `FlailsWithinMetres` of it, in percent. */
+	static const TCHAR* FlailingPercentStat;
+	static constexpr float FlailsWithinMetres = 2.5f;
+
+	/** Turned Inward: mad enemies strike themselves instead of anyone else. */
+	static const TCHAR* TurnedInwardStat;
+
 	/** Whose Kill: an enemy that dies from a blow between enemies counts as the character's kill. */
 	static const TCHAR* KillsAreYoursStat;
 
@@ -190,8 +257,8 @@ public:
 	static void NoteMaddened(AActor* Instigator, AActor* Target);
 	static void NoteFrightened(AActor* Instigator, AActor* Target);
 
-	/** Told by `ApplyNamedEffect` when a Boss refused a madness. */
-	static void NoteRefusedByABoss(AActor* Instigator, AActor* Boss);
+	/** Told by `ApplyNamedEffect` when a Boss, or an enemy inside the 5 seconds, refused a madness. */
+	static void NoteRefused(AActor* Instigator, AActor* Enemy);
 
 	/** How fast this enemy attacks because of who maddened it: 1 for every other. */
 	static float AttackSpeedMultiplierOf(const AActor* Enemy);
@@ -225,17 +292,46 @@ public:
 	static void AfterTheHealthIsWritten(const FCataclysmMadnessBlow& Blow);
 
 	/** Pays for the blow and adds what nodes add to it, once everything else about it is done. */
-	static void AfterABlow(FCataclysmMadnessBlow& Blow, float TakenFromHealth);
+	static void AfterABlow(FCataclysmMadnessBlow& Blow);
+
+	/** A hit (see `FCataclysmMadnessState::FHitBy`) got through to `Struck`: it is the last enemy that whoever struck it hit. */
+	static void NoteEnemyHit(AActor* Striker, AActor* Struck);
+
+	/** How long ago `By` last hit this enemy, or below nought for never. */
+	static float SecondsSinceHitBy(const AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
+
+	/** Whether the hit that has just landed was the first `By` ever landed on this enemy. Answers yes once for each hit. */
+	static bool TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
+
+	/** Turned Inward: this enemy is mad and strikes only itself. */
+	static bool StrikesOnlyItself(const AActor* Enemy);
+
+	/** This enemy does not attack `Candidate`: Not You for one that is mad because of it, One of Them for one that is not. */
+	static bool PassesOver(const AActor* Enemy, const AActor* Candidate);
+
+	/** Not You: this enemy is mad because of a character it does not attack. With nobody else to attack it stands still. */
+	static bool LeavesItsAuthorAlone(const AActor* Enemy);
+
+	/**
+	 * Whom this enemy attacks whatever stands nearer, or null for its own choice: the other of the two of Folie à Deux, which
+	 * outranks a taunt; for a mad one whom Point the Finger names; for one that is not mad the mad enemy Mob Rule draws it to.
+	 */
+	static AActor* TargetForcedOn(const ACataclysmCharacterBase* Enemy);
 
 	/** An enemy's hit has landed on this character: it may take Fervour. */
 	static void NoteHitTaken(UCataclysmAbilitySystemComponent* Struck, const AActor* Striker);
 
 	static float StatOf(const UCataclysmAbilitySystemComponent* System, const TCHAR* Stat, const AActor* Enemy = nullptr);
 
-private:
 	/** Whose doing something is that this actor did: the top of its chain of command, or itself. A player, or nobody. */
 	static UCataclysmAbilitySystemComponent* AuthorOf(AActor* Instigator);
 
+private:
 	static void WatchTheEnd(UCataclysmAbilitySystemComponent* Theirs);
+	static void Relieve(UCataclysmAbilitySystemComponent* Theirs);
+	static void AddWeaponDamage(FCataclysmMadnessBlow& Blow);
+	static void PayForABlow(const FCataclysmMadnessBlow& Blow);
+	static void DrawTheMob(const FCataclysmMadnessBlow& Blow);
+	static void Flail(const FCataclysmMadnessBlow& Blow);
 	static void PayForMaddening(UCataclysmAbilitySystemComponent* Author, AActor* Enemy);
 };

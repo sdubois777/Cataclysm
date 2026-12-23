@@ -10,6 +10,10 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessFear.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
+#include "Character/CataclysmEnemyController.h"
 
 /**
  * What the tests of the Avatar of Madness' passive tree share. The player and the creatures are the Singularity's tests': they
@@ -40,6 +44,34 @@ namespace CataclysmAvatarTest
 		}
 	}
 
+	/** One step of the player's regeneration, which is the clock of what this tree does by itself. */
+	inline void StepOf(const FSingularityPlayer& Player)
+	{
+		UCataclysmRegeneration::ApplyStep(Player.Character, UCataclysmRegeneration::StepSeconds, 100.0f);
+	}
+
+	/**
+	 * Let a quarter of a second pass and make one step. The clock AND the timers, so that an effect ends when its time is over;
+	 * in steps a float holds exactly, so that four of these are one second and not a little less.
+	 */
+	inline void QuarterSecond(const FSingularityPlayer& Player)
+	{
+		CataclysmTestWorld::RunClock(Player.Character->GetWorld(), 0.25f, 0.0625f);
+		StepOf(Player);
+	}
+
+	/** How many seconds this madness or fear still lasts, or nought. */
+	inline float SecondsLeftOf(const AActor* Enemy, const FGameplayTag& Tag)
+	{
+		float Most = 0.0f;
+		for (const float Left : UCataclysmTargeting::AbilitySystemOf(Enemy)->GetActiveEffectsTimeRemaining(
+				 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag))))
+		{
+			Most = FMath::Max(Most, Left);
+		}
+		return Most;
+	}
+
 	/** `Striker` lands one melee attack on `Struck` that deals its whole damage, 100 unless the test set another. */
 	inline FCataclysmDamageResult Strikes(ACataclysmEnemyCharacter* Striker, AActor* Struck)
 	{
@@ -58,6 +90,29 @@ namespace CataclysmAvatarTest
 		return Made;
 	}
 
+	/** Give a creature its brain back, which `SingularityCreatureAt` takes away. Nothing ticks it: a test asks it. */
+	inline ACataclysmEnemyController* BrainOf(ACataclysmEnemyCharacter* Creature)
+	{
+		if (!Creature->GetController())
+		{
+			Creature->SpawnDefaultController();
+		}
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Creature->GetController());
+		check(Brain);
+		return Brain;
+	}
+
+	/** Whom it would attack now, or null. */
+	inline AActor* ChoiceOf(ACataclysmEnemyCharacter* Creature) { return BrainOf(Creature)->ChooseTarget(); }
+
+	/** What `Act` takes from this creature's health. */
+	inline float TakenFrom(const ACataclysmEnemyCharacter* Creature, TFunctionRef<void()> Act)
+	{
+		const float Before = SingularityHealthOf(Creature);
+		Act();
+		return Before - SingularityHealthOf(Creature);
+	}
+
 	/** What `Act` adds to the Fervour of a player who held 50 before it. */
 	inline float Gained(const FSingularityPlayer& Player, TFunctionRef<void()> Act)
 	{
@@ -65,6 +120,31 @@ namespace CataclysmAvatarTest
 		Act();
 		return Player.Fervour() - 50.0f;
 	}
+
+	/** A world, a level 100 player at its middle, and no evasion and no critical strikes. */
+	struct FAvatarScene
+	{
+		explicit FAvatarScene(FAutomationTestBase& Test)
+			: NeverEvaded(100.0f), NeverCritical(100.0f), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), Player(World)
+		{
+			bReady = Test.TestNotNull(TEXT("a world"), World) && Player.IsReady(Test);
+		}
+		~FAvatarScene()
+		{
+			if (World)
+			{
+				World->DestroyWorld(false);
+			}
+		}
+
+		void Wait(float Seconds) const { World->TimeSeconds += Seconds; }
+
+		const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded;
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical;
+		UWorld* World;
+		const FSingularityPlayer Player;
+		bool bReady = false;
+	};
 }
 
 /** One test of these files: its class, its name, and its body after it. */

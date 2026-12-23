@@ -35,6 +35,9 @@ class UAbilitySystemComponent;
  * begin only when the last enemy is gone. `UCataclysmAbilitySystemComponent::DamageThatWouldBeHeldBack` and the functions
  * after it keep it; it is taken, drained and cleared at the same places as the parcels.
  *
+ * AND A THIRD THE SAME DAY, The Maw's Swallowed Pain: "Half of the damage of each hit you take is taken from your health
+ * over 4 seconds instead of at once. Each enemy you eat removes what is left of it." Parcels, marked as its own.
+ *
  * FOUR PLACES TOUCH IT.
  *
  *   taking     `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, where a blow's damage reaches health after
@@ -111,11 +114,13 @@ public:
 	 *
 	 * @param OutSeconds when given, the seconds the row states, and nought when the share was not asked for
 	 * @param OutHeldBack when given, the part Long Hold holds back; the rest of the answer is a parcel's
+	 * @param OutSwallowed when given, the part The Maw's Swallowed Pain takes over four seconds, in a parcel of its own
 	 * @return how much `DelayShare` would take off and hold, never more than `ToHealth`
 	 */
 	static float ShareThatWouldBeDelayed(UAbilitySystemComponent* AbilitySystem, float ToHealth,
 										 bool bIsDamageOverTime, bool bIsAnAurasPulse = false,
-										 float* OutSeconds = nullptr, float* OutHeldBack = nullptr);
+										 float* OutSeconds = nullptr, float* OutHeldBack = nullptr,
+										 float* OutSwallowed = nullptr);
 
 	/**
 	 * Drain what the character's parcels owe by now out of its health. Called every regeneration step.

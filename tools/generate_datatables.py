@@ -7003,6 +7003,15 @@ CONDITIONS = {
     "ate_an_elite_within_seconds": (0.0, 60.0, "a number of seconds"),
     "opponent_health_below": (0.0, 100.0, "a percentage of maximum health"),
     "target_cannot_move": None,
+    # AND ITS BELLY'S THREE, the tree's step 2. "For 4 seconds after you digest a
+    # meal" is `seconds_after_meal_digested`, stamped by
+    # `UCataclysmBelly::NoteDigested`; it derives the event `meal_digested`,
+    # raised for each meal. "While there are at least 3 meals in your belly" is
+    # `meals_held_at_least`; the belly has room for 10. "While your belly is
+    # empty" is `belly_empty`.
+    "seconds_after_meal_digested": (0.0, 60.0, "a number of seconds"),
+    "meals_held_at_least": (1.0, 10.0, "a number of meals"),
+    "belly_empty": None,
     # ITS TREE'S STAGE 2 (2026-12-22): "an enemy that has another enemy within 2
     # metres of it" and "two or more other enemies" are
     # `target_neighbours_at_least` with 1 and 2; "an enemy with no other enemy
@@ -8009,6 +8018,11 @@ SCALES = {
     # to 10 enemies", and Life Siphon's and Living Harvest's "each enemy in your
     # Siphon". Read from the character's own record, as `minions_held` is.
     "enemies_in_siphon": (0.0, 10.0, "a number of enemies"),
+    # THE MEALS IN THE MAW'S BELLY, "for each meal in your belly", and those that
+    # its Ultimate digested first, "10% more damage for each of them" (2026-12-22).
+    # The belly has room for 10, `UCataclysmBelly::MostMeals`.
+    "meals_held": (0.0, 10.0, "a number of meals"),
+    "meals_digested_by_ultimate": (0.0, 10.0, "a number of meals"),
 
     # "for each Fervour threshold you are at or above" is
     # `fervour_thresholds_reached` with a step of 1: the Soul Collector's Steady
@@ -10303,9 +10317,6 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The Maw's tree, 2026-12-22. `enemy_eaten` carries the enemy eaten, which is
     # dead: nothing a row may strike.
     "enemy_eaten",
-    # The Avatar of Madness' tree, 2026-12-22. `enemy_maddened` carries the enemy
-    # that went mad or took fright, and NO STRIKE ON IT IS RULED either.
-    "enemy_maddened",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -10555,6 +10566,11 @@ FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 #: the two cannot drift apart. Issue #1833 argued for one vocabulary serving
 #: both.
 ACTION_EVENT_PREFIX = "seconds_after_"
+
+#: THE CLOCKS NO EVENT STANDS BEHIND: the game keeps the time and raises nothing,
+#: so an action row on that name would do nothing and is refused. The Avatar of
+#: Madness' tree (2026-12-22): no row acts when an enemy is maddened.
+CLOCKS_WITHOUT_AN_EVENT = ("seconds_after_enemy_maddened",)
 
 #: The event of a row that grants on a clock rather than on something that
 #: happened: "Every 10 seconds gain a stack of momentum". Issue #1833, timed
@@ -11024,7 +11040,7 @@ def action_events() -> set[str]:
     have no clock to derive from.
     """
     return {name[len(ACTION_EVENT_PREFIX):] for name in CONDITIONS
-            if name.startswith(ACTION_EVENT_PREFIX)} | set(ACTION_ONLY_EVENTS)
+            if name.startswith(ACTION_EVENT_PREFIX) and name not in CLOCKS_WITHOUT_AN_EVENT} | set(ACTION_ONLY_EVENTS)
 
 def granting_events() -> set[str]:
     """Every event a row may grant or act on: the ones the game fires by
@@ -14794,6 +14810,9 @@ STATS_WITH_AN_ASKER = frozenset({
     # Helping). Asked at every hit by `UCataclysmEating::LimitPercent` through `StatForSkill`;
     # `ProbeScaledEatingLimitPercent` measures it.
     "eating_limit_percent",
+    # AND DRAWN BREATH'S SPEED, scaled by the meals in the belly. Asked by `UCataclysmBelly::DrawPrey` through
+    # `StatForSkill`; `ProbeScaledPreyDrawnMetresPerSecond` measures it.
+    "prey_drawn_metres_per_second",
     # THE WAR TREES' SLICE E1 (2026-11-27): block chance scaled by the Fervour held (Resolve to Steel), the enemies in
     # reach (Living Fortress) and its own stacks (Unyielding Guard). Asked at the block step by
     # `UCataclysmDamageCalculation::Resolve` through `StatForSkill` with every reading; `ProbeScaledBlockChance`
@@ -15260,6 +15279,8 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # (`UCataclysmFervour::GainOnEnemyEaten`), so the rarity rows of its starting node are judged; and hunger's rate, with
     # the wearer's state alone (`UCataclysmFervour::HungerStep`).
     "fervour_per_enemy_eaten": ASKER_PASSES_A_HIT_DEALT,
+    # AND HOW MANY MEALS IT BECOMES, asked the same way (`UCataclysmBelly::TakeIn`), for Rich Meat's rarities.
+    "meals_per_enemy_eaten": ASKER_PASSES_A_HIT_DEALT,
     "fervour_hunger_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # AND THE AVATAR OF MADNESS (2026-12-22): the chance to madden, asked with the enemy struck as the target
     # (`UCataclysmAilments::ChancesFor`), for Bad Company and Wear It Down; the Fervour a madness or a fear pays, asked with
@@ -15466,6 +15487,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "mana_pool_becomes_health": ASKER_PASSES_NOTHING_MORE,
     "movement_speed": ASKER_PASSES_NOTHING_MORE,
     "movement_speed_reduction_suppressed": ASKER_PASSES_NOTHING_MORE,
+    # WHETHER THE CHARACTER WALKS THROUGH ENEMIES (The Maw's Lean, "while your
+    # belly is empty", 2026-12-22). Asked by `UCataclysmMawPrey::Step` each
+    # regeneration step through `StatForSkill`, with nothing in hand.
+    "walks_through_enemies": ASKER_PASSES_NOTHING_MORE,
     # ADDED 2026-11-24 FOR THE MASOCHIST TREE REWORK. Unstable Aura's share of
     # weapon damage, under `health_at_or_below` 50, asked by `UCataclysmNova::Step`
     # with the wearer's state and no tags (its probe is in `Probes`). And
@@ -15546,7 +15571,8 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
                     # enemy and nothing else (2026-12-22).
                     "madness_chance",
                     "fervour_per_enemy_maddened",
-                    "enemy_blow_damage")},
+                    "enemy_blow_damage",
+                    "meals_per_enemy_eaten")},
 }
 
 
@@ -18633,13 +18659,14 @@ MAX_ENEMIES_MOVED_A_SECOND = 20
 #: The event an enemy eaten raises and the clock it stamps. The Maw's tree (2026-12-22).
 ENEMY_EATEN_EVENT = "enemy_eaten"
 ENEMY_EATEN_CLOCK = "seconds_after_enemy_eaten"
+MEAL_DIGESTED_EVENT = "meal_digested"
+MEAL_DIGESTED_CLOCK = "seconds_after_meal_digested"
 
 #: Each event whose own clock is stamped before its rows act, with that clock.
 EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
                                      ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK,
                                      ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK,
-                                     # The Avatar of Madness' tree (2026-12-22).
-                                     "enemy_maddened": "seconds_after_enemy_maddened"}
+                                     MEAL_DIGESTED_EVENT: MEAL_DIGESTED_CLOCK}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,

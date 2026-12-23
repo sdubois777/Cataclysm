@@ -214,6 +214,9 @@ public:
 	 */
 	static const FCataclysmAilmentKind* KindNamed(const FString& Ailment);
 
+	/** Rolls one chance to madden `Target`, as a hit's chance is rolled, in the name of `By`. Whether it went mad. */
+	static bool MaddenByChance(AActor* By, AActor* Target, float Chance);
+
 	/**
 	 * The ailment a skill row's `Ailment=` key names, or null. Issue #2580, [N1]. A key's value cannot carry a space,
 	 * so the row writes `VoidSplinter` where the affix sheet writes "Void Splinter": compared with every space taken out

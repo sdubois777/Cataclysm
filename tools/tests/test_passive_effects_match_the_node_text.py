@@ -942,7 +942,14 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
 #: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
-AUTHORED_ROWS = 1452
+#: AND 1486 WITH THE MAW'S STEP 2, THE BELLY (the same day): 34 rows on 23 lines, two of them on the starting node.
+#: AND 1501 WITH ITS STEP 3, THE OTHER KEYSTONES AND CHOICES: 15 rows on 14 lines, two of them on Lean.
+#: AND 1504 WITH ITS STEP 4, THE GEAR: a row more on the starting node, Particular Taste and Taste for Gold.
+#: 1460 SINCE THAT TREE'S STEP 2 (2026-12-22): one row for each of four keystones and four choices.
+#: 1470 SINCE ITS STEP 3 (2026-12-22): one row for each of five keystones and five choices.
+#: 1477 SINCE ITS STEP 4 (2026-12-22): one row for each of four keystones and three choices.
+#: 1529 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_ROWS = 1529
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1490,7 +1497,13 @@ AUTHORED_ROWS = 1452
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
 #: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
-AUTHORED_NODES = 837
+#: AND 856 WITH THE MAW'S STEP 2, THE BELLY: twelve small nodes, three keystones and the four choices.
+#: AND 866 WITH ITS STEP 3: the other ten keystones. The choices of the tree had a row already.
+#: AND 844 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): four keystones and three capstones.
+#: AND 850 SINCE ITS STEP 3 (2026-12-22): five keystones and the last capstone.
+#: AND 854 SINCE ITS STEP 4 (2026-12-22): Paranoia, Terror, Fight, Not Flight and Slip Away.
+#: 883 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_NODES = 883
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1660,7 +1673,14 @@ AUTHORED_NODES = 837
 #: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
 #: Satellite.
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
-AUTHORED_OPTIONS = 120
+#: AND TO 128 WITH THE MAW'S BELLY (the same day): its three at 25 points, Fast Stomach, Everything at Once and its three at
+#: 200.
+#: AND TO 132 WITH ITS STEP 3: Something in the Way, Mouth in the Ground, Bite Off More and Swallowed Pain.
+#: 124 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): Catching, Point the Finger, Flailing and Turned Inward.
+#: 129 SINCE ITS STEP 3 (2026-12-22): First Glance, Steady Voice, Folie à Deux, Nobody Spared and Laughing Last.
+#: 132 SINCE ITS STEP 4 (2026-12-22): Falling Further In, Run and One of Them.
+#: 144 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_OPTIONS = 144
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -2299,6 +2319,10 @@ CONDITION_WORDS = {
     "seconds_after_enemy_maddened": ("after you madden or frighten an enemy", "{value:g} second"),
     "mad_enemy_near": ("while a mad enemy is within 10 metres of you", None),
     "target_has_another_enemy_within_metres": ("has another enemy within", "within {value:g} metres of it"),
+    # AND THE MAW'S BELLY'S THREE, THE SAME DAY: Acid, Hard to Budge, and the four about an empty belly.
+    "seconds_after_meal_digested": ("after you digest a meal", "{value:g} second"),
+    "meals_held_at_least": ("meals in your belly", "at least {value:g} meals"),
+    "belly_empty": ("while your belly is empty", None),
     # AND ITS STAGE 2'S THREE, 2026-12-22.
     "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
     "target_stands_alone": ("no other enemy within 4 metres of it", None),
@@ -2447,10 +2471,11 @@ CONDITION_WORDS = {
     # for a Herald and 15 for a Boss", one row a rung, and "Elite or stronger" or
     # "Elite and stronger" for rung 1 and up.
     # AND THE MAW'S "It generates 4 Fervour, or 8 for an Elite, ..." (2026-12-22), whose first figure is for a Common enemy.
+    # AND ITS RICH MEAT'S "An Elite you eat becomes 2 separate meals in your belly, a Legendary 3 and a Herald 5".
     "target_rarity_is": (("each enemy you kill", "for an elite", "for a legendary",
-                          "for a herald"),
-                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: "for an elite",
-                          2.0: "for a legendary", 3.0: "for a herald"}),
+                          "for a herald", "an elite you eat becomes"),
+                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: ("for an elite", "an elite you eat"),
+                          2.0: ("for a legendary", "a legendary 3"), 3.0: ("for a herald", "a herald 5")}),
     # AND DEATH SENTENCE'S "Bosses take double damage from you", its second condition, which this check reads since
     # the War line's riders (the bundle 3 merge, 2026-11-25).
     "target_rarity_at_least": (("elite or stronger", "elite and stronger", "for a boss", "bosses take"),
@@ -2875,6 +2900,9 @@ SCALE_WORDS = {
     # each say "each enemy in your Siphon", and count single enemies, so the
     # step is 1. Their caps ("up to 10 enemies") are the rows' Scale Max Steps.
     "enemies_in_siphon": (("each enemy in your siphon",), None, None),
+    # THE MEALS IN THE MAW'S BELLY (2026-12-22), and those its Ultimate digested: "10% more damage for each of them".
+    "meals_held": (("each meal in your belly",), None, None),
+    "meals_digested_by_ultimate": (("each of them",), None, None),
     # THE FERVOUR THRESHOLDS REACHED, the Death trees' slice C3d (2026-11-25):
     # Steady Count's "for each Fervour threshold you are at or above".
     "fervour_thresholds_reached": (("each fervour threshold",), None, None),
@@ -3700,6 +3728,27 @@ VALUE_FORMS = {
     "fervour_per_death_by_an_enemys_blow": "generates {value:g} Fervour",
     "enemy_blow_damage": "deal {value:g}% increased damage",
     "enemy_blow_weapon_percent": "deals {value:g}% of your weapon damage",
+    # ITS STEP 2: Mob Rule, Catching, Point the Finger and Flailing.
+    "mad_blow_draws_enemies_within_metres": "every other enemy within {value:g} metres of it",
+    "mad_blow_madness_chance": "a {value:g}% chance to madden the enemy it strikes",
+    "mad_enemies_attack_your_last_hit_within_metres": "within {value:g} metres of you attack the last enemy you hit",
+    "mad_blow_also_strikes_near_percent": "for {value:g}% of its own damage",
+    # ITS STEP 3: Contagious, Shared Nightmare, The Voices, Look Too Long, Steady Voice, Folie à Deux, Nobody Spared, Laughing Last.
+    "mad_enemy_death_maddens_nearest_within_metres": "the nearest enemy within {value:g} metres that can be maddened goes mad",
+    "hit_on_a_mad_enemy_hurts_the_others_percent": "takes {value:g}% of that hit's damage",
+    "strongest_enemy_goes_mad_every_seconds": "Every {value:g} seconds the strongest enemy",
+    "enemy_that_hits_you_goes_mad_every_seconds": "at most one every {value:g} seconds",
+    "hit_maddens_the_strongest_every_seconds": "once every {value:g} seconds, your next hit maddens the strongest enemy",
+    "madness_takes_a_second_enemy_within_metres": "within {value:g} metres that can be maddened goes mad with it",
+    "madness_passes_on_within_metres": "passes to every enemy within {value:g} metres of it",
+    "madness_stacks_for_every_enemy_needed": "{value:g} stacks are enough",
+    # ITS STEP 4: Paranoia, Terror, Slip Away, Falling Further In, Run, One of Them.
+    "frightened_enemy_frightens_others_within_metres": "comes within {value:g} metres of another enemy",
+    "critical_strike_on_a_mad_enemy_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "movement_skill_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "full_fervour_falls_per_second": "{value:g} in the first second",
+    "frightens_instead_of_maddening_weapon_percent": "take {value:g}% of your weapon damage each second",
+    "unnoticed_near_a_mad_enemy_after_seconds": "have not hit in the last {value:g} seconds",
     "mad_enemy_attack_speed": "attack {value:g}% faster",
     "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
@@ -3711,6 +3760,23 @@ VALUE_FORMS = {
     "fervour_per_enemy_eaten": ("generates {value:g} Fervour", ", or {value:g} for", ", {value:g} for", "and {value:g} for",
                                 "generates {value:g} more Fervour"),
     "fervour_hunger_decay_per_second": "takes {value:g} Fervour per second",
+    # AND ITS BELLY'S (2026-12-22). What is not named here is a share of weapon damage, in per cent.
+    "meal_seconds": ("as a meal for {value:g} seconds", "{value:g} seconds longer"),
+    "meal_time_runs_near_enemies_metres": "within {value:g} metres of you",
+    "prey_drawn_metres_per_second": "at {value:g} metres per second",
+    "eating_reach_on_an_empty_belly_metres": "up to {value:g} metres away",
+    "eats_without_a_hit_within_metres": "within {value:g} metres, without a hit",
+    "hunger_takes_health_percent_per_second": "takes {value:g}% of your maximum health per second",
+    # AND ITS OTHER KEYSTONES AND CHOICES (the same day).
+    "eats_the_dead_within_metres": "dies within {value:g} metres of you",
+    "eating_removes_oldest_debuff_seconds": "again for {value:g} seconds",
+    "boss_health_percent_per_bite": "taken {value:g}% of a Boss's maximum health",
+    "gnaw_percent_of_maximum_health": "take {value:g}% of its maximum health",
+    "eating_an_elite_holds_others_seconds": "held for {value:g} seconds",
+    "eats_where_a_move_ends_within_metres": "every enemy within {value:g} metres",
+    "eats_who_hits_within_metres": "from within {value:g} metres",
+    "meal_stops_a_large_hit_every_seconds": "once every {value:g} seconds",
+    "area_skills_open_mouths_seconds": "opens for {value:g} seconds",
     "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
     # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
     "stagger_root_seconds": "rooted for {value:g} second",
@@ -3965,10 +4031,32 @@ EVERY_RESISTANCE = [f"resistance_{kind}" for kind in
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # THE MAW'S BELLY (2026-12-22). Rich Meat's rows are what comes ON TOP of the one meal every enemy eaten is, so each is
+    # named by its rung; Fast Stomach's is what it takes off the 10 seconds.
+    ("TheMaw_basic_spine_000", "meals_per_enemy_eaten"): ("stays in your belly as a meal", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 1"): ("becomes 2 separate meals", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 2"): ("a legendary 3", 2.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 3"): ("a herald 5", 4.0),
+    ("TheMaw_capstone_50", "meal_seconds"): ("3 seconds instead of 10", -7.0),
+    ("TheMaw_capstone_50", "meals_digest_twice"): ("happens twice", 1.0),
+    ("TheMaw_capstone_100", "ultimate_digests_every_meal"): ("first digests every meal in your belly at once", 1.0),
+    ("TheMaw_keystone_spine_003", "pulled_enemies_are_eaten_seconds"): ("a single pull counts for 1 second", 1.0),
+    ("TheMaw_keystone_a_kC", "enemies_eaten_per_skills_ready"): ("every fifth enemy you eat", 5.0),
+    ("TheMaw_keystone_d_kB", "walks_through_enemies"): ("you pass through enemies", 1.0),
+    ("TheMaw_keystone_d_kB", "movement_speed_reduction_suppressed"): ("nothing can lower your movement speed", 1.0),
+    ("TheMaw_capstone_100", "full_fervour_bite_weapon_damage"): ("1,000% of your weapon damage", 1000.0),
+    ("TheMaw_capstone_100", "hit_damage_swallowed_percent"): ("half of the damage of each hit you take", 50.0),
     # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
     # THE AVATAR OF MADNESS' TWO SWITCHES, 2026-12-22.
     ("AvatarofMadness_keystone_spine_001", "boss_gains_madness_stacks"): ("it gains a stack instead", 1.0),
     ("AvatarofMadness_keystone_spine_002", "blows_between_enemies_are_your_kills"): ("counts as your kill", 1.0),
+    ("AvatarofMadness_keystone_a_kB", "madness_end_returns_damage_percent"): ("half of the damage its own blows dealt", 50.0),
+    ("AvatarofMadness_keystone_d_kA", "mad_enemies_do_not_attack_you"): ("mad enemies do not attack you", 1.0),
+    ("AvatarofMadness_capstone_100", "mad_enemies_strike_themselves"): ("mad enemies strike themselves", 1.0),
+    ("AvatarofMadness_keystone_spine_003", "madness_at_full_fervour_also_maddens_nearest"): (
+        "also reaches the two nearest enemies", 2.0),
+    ("AvatarofMadness_capstone_25", "first_hit_maddens_the_strongest"): ("always goes mad", 1.0),
+    ("AvatarofMadness_keystone_c_kC", "hit_turns_fear_into_madness"): ("its fear becomes madness", 1.0),
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
@@ -4700,6 +4788,11 @@ def in_words(row: dict):
     by_option = VALUE_IN_WORDS.get((row["Node"], f"option {row.get('Option') or '0'}", row["Stat"]))
     if by_option:
         return by_option
+    # AND BY THE CONDITION'S OWN VALUE, for rows of one stat that differ only in it: Rich Meat's three rarities (2026-12-22).
+    by_value = VALUE_IN_WORDS.get((row["Node"], row["Stat"],
+                                   f"{row['Condition'].strip()} = {float(row.get('ConditionValue') or 0):g}"))
+    if by_value:
+        return by_value
     return (VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
                                 row["ValueKind"].strip().lower(), min_points))
             or VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
@@ -5240,6 +5333,8 @@ TAKES_AWAY = ("reduce", "less", "fewer", "lower", "removed by")
 #: A node that takes something away in other words, by node. Weaving (R12, 2026-11-27): "each stack you gain costs 3
 #: Fervour", a class_resource row of -3.
 TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour",
+                             # THE MAW'S FAST STOMACH (2026-12-22): "Meals last 3 seconds instead of 10".
+                             "TheMaw_capstone_50": "3 seconds instead of 10",
                              # SHIELD OATH, the owner's Bulwark tree edit of 2026-12-21: a block "removes half as much".
                              "Bulwark_capstone_25": "removes half as much",
                              # BATTLE SCARS, the same edit: Fervour "decays at 2.5 per second rather than 5".

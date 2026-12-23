@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -242,6 +243,13 @@ FCataclysmAreaStrike::~FCataclysmAreaStrike()
 			UCataclysmAreaStrikes::KeepDrawing(Striker, There, MetresPerSecond);
 		}
 	}
+	// AND MOUTH IN THE GROUND OF THE MAW'S TREE, at each place struck (2026-12-22).
+	TArray<FVector> Mouths(Struck->Centres);
+	if (bHasSecond)
+	{
+		Mouths.Add(SecondStoodAt);
+	}
+	UCataclysmMawPrey::OpenMouths(Striker, Mouths, Skill.SkillTags);
 	Skill.BeginToCircle(*Struck, Percent, MostEnemies);
 }
 

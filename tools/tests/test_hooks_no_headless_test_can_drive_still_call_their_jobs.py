@@ -118,6 +118,20 @@ HOOKS = {
                 "(The Maw's tree, 2026-12-22). Without the call its pool "
                 "never empties by itself, while its test, which calls the "
                 "step directly, still passes",
+            "UCataclysmBelly::Step":
+                "the time of the meals in a Maw's belly, and the digesting of "
+                "those whose time is over (The Maw's tree, step 2, "
+                "2026-12-22). Without the call no meal is ever digested by "
+                "itself",
+            "UCataclysmBelly::ActStep":
+                "what a Maw does by itself: All of It, Jaws of the Abyss and "
+                "Drawn Breath (the same step). Without the call none of the "
+                "three does anything",
+            "UCataclysmMawPrey::Step":
+                "what a Maw's skills have pulled, the mouths its area skills "
+                "opened and its walking through enemies (The Maw's tree, step "
+                "3, 2026-12-22). Without the call Long Tongue and Mouth in the "
+                "Ground eat nobody and Lean opens no way",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "
@@ -271,6 +285,9 @@ HOOKS = {
             "UCataclysmSkillTemplate::NoteKill":
                 "telling the killer's running skills that it killed something, "
                 "which is what feeds the Axe's Butcher's Heat, issue #37",
+            "UCataclysmMadnessSpread::NoteDeath":
+                "a mad enemy's death maddening the nearest (Contagious) and ending the madness of the other of the two "
+                "that fight only each other (Folie a Deux), 2026-12-22",
             "UCataclysmEnemyModifiers::NoteDeathOfACarrier":
                 "Death's Final Curse cursing the player, a creature Shadow Step hid "
                 "being shown as it falls, and one Spectral Shift had out of existence "

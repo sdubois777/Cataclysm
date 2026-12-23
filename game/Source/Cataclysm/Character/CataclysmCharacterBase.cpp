@@ -42,6 +42,8 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 // WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
 #include "AbilitySystem/CataclysmWadeIn.h"
+#include "AbilitySystem/CataclysmBelly.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
@@ -385,6 +387,15 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// AND THE MAW'S HUNGER, 2026-12-22: 2 a second all the time in a dungeon. Nought for every character without that
 		// class's starting node.
 		UCataclysmFervour::HungerStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+		// AND ITS BELLY, whose meals each have a time of their own. Nothing for a character holding none.
+		if (UCataclysmAbilitySystemComponent* Eater =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this)))
+		{
+			UCataclysmBelly::Step(Eater, UCataclysmRegeneration::StepSeconds);
+			UCataclysmBelly::ActStep(Eater, UCataclysmRegeneration::StepSeconds);
+			// AND THE REST OF ITS TREE: what a skill has pulled, the open mouths, and walking through enemies.
+			UCataclysmMawPrey::Step(Eater);
+		}
 
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
@@ -756,6 +767,12 @@ void ACataclysmCharacterBase::RefreshPassThroughBody()
 	const bool bHostile = OwnBit == 0 && TeamId == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
 	Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);
 	Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));
+	// WHICH ENDS A MOVE'S PASSING THROUGH ENEMIES, as it always did, but not a walk's.
+	bMovesThroughHostiles = false;
+	if (bWalksThroughHostiles)
+	{
+		WriteMovesThroughHostiles();
+	}
 
 	// AND A BODY THAT PASSES THROUGH EVERY OTHER, BOTH WAYS, which the bits cannot say: a creature carries no bit, so no
 	// bit lets a creature through. A swept move is blocked only when both bodies block each other's channel, so a
@@ -769,8 +786,21 @@ void ACataclysmCharacterBase::RefreshPassThroughBody()
 
 void ACataclysmCharacterBase::SetMovesThroughHostiles(bool bThrough)
 {
+	bMovesThroughHostiles = bThrough;
+	WriteMovesThroughHostiles();
+}
+
+void ACataclysmCharacterBase::SetWalksThroughHostiles(bool bThrough)
+{
+	bWalksThroughHostiles = bThrough;
+	WriteMovesThroughHostiles();
+}
+
+void ACataclysmCharacterBase::WriteMovesThroughHostiles()
+{
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{
+		const bool bThrough = bMovesThroughHostiles || bWalksThroughHostiles;
 		Capsule->SetMoveIgnoreMask(
 			MovesThroughMaskFor(PassThroughBodyMaskBit()) | (bThrough ? HostileBodyMaskBit : static_cast<uint8>(0)));
 	}

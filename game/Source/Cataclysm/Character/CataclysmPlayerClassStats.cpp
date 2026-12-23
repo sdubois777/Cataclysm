@@ -2120,6 +2120,42 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("eating_reach_metres"),
 		TEXT("fervour_per_enemy_eaten"),
 		TEXT("fervour_hunger_decay_per_second"),
+		// AND ITS BELLY, 2026-12-22, all asked by UCataclysmBelly: how long a meal stays and how many an enemy eaten becomes
+		// (with that enemy as the target), how near an enemy must be for their time to run, what a meal digested deals
+		// around the character, and whether digesting counts twice. No attribute and no base.
+		TEXT("meal_seconds"),
+		TEXT("meals_per_enemy_eaten"),
+		TEXT("meal_time_runs_near_enemies_metres"),
+		TEXT("weapon_damage_per_meal_digested"),
+		TEXT("meals_digest_twice"),
+		// AND ITS CHOICES: Drawn Breath, Spit It Out, First Bite, Everything at Once, Jaws of the Abyss and All of It, all asked
+		// by UCataclysmBelly; and Ouroboros, asked by UCataclysmFervour::HungerStep.
+		TEXT("prey_drawn_metres_per_second"),
+		TEXT("weapon_damage_of_a_meal_spat_by_heavy"),
+		TEXT("eating_reach_on_an_empty_belly_metres"),
+		TEXT("ultimate_digests_every_meal"),
+		TEXT("eats_without_a_hit_within_metres"),
+		TEXT("weapon_damage_of_each_meal_of_a_full_belly"),
+		TEXT("hunger_takes_health_percent_per_second"),
+		// AND ITS OTHER KEYSTONES AND CHOICES, 2026-12-22, all asked by UCataclysmMawPrey: Long Tongue, Carrion, Five Courses, Iron
+		// Stomach, Bite Through, Gnaw, They Watched, Jaws First, Lean, Eat the Hand, Something in the Way, Mouth in the Ground,
+		// Bite Off More and Swallowed Pain. No attribute and no base.
+		TEXT("pulled_enemies_are_eaten_seconds"),
+		TEXT("eats_the_dead_within_metres"),
+		TEXT("enemies_eaten_per_skills_ready"),
+		TEXT("eating_removes_oldest_debuff_seconds"),
+		TEXT("boss_health_percent_per_bite"),
+		TEXT("gnaw_percent_of_maximum_health"),
+		TEXT("eating_an_elite_holds_others_seconds"),
+		TEXT("eats_where_a_move_ends_within_metres"),
+		TEXT("walks_through_enemies"),
+		TEXT("eats_who_hits_within_metres"),
+		TEXT("meal_stops_a_large_hit_every_seconds"),
+		TEXT("area_skills_open_mouths_seconds"),
+		TEXT("full_fervour_bite_weapon_damage"),
+		TEXT("hit_damage_swallowed_percent"),
+		// AND THE CHANCE TO EAT A DROPPED PIECE OF GEAR, asked by UCataclysmMawGear::ChancePercent (step 4). No base.
+		TEXT("eats_dropped_gear_percent"),
 		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),
@@ -2177,6 +2213,33 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("mad_enemy_damage_taken"),
 		TEXT("boss_gains_madness_stacks"),
 		TEXT("blows_between_enemies_are_your_kills"),
+		// AND STEP 2: what follows a mad enemy's blow, and whom a mad enemy attacks.
+		TEXT("madness_end_returns_damage_percent"),
+		TEXT("mad_blow_draws_enemies_within_metres"),
+		TEXT("mad_enemies_do_not_attack_you"),
+		TEXT("mad_blow_madness_chance"),
+		TEXT("mad_enemies_attack_your_last_hit_within_metres"),
+		TEXT("mad_blow_also_strikes_near_percent"),
+		TEXT("mad_enemies_strike_themselves"),
+		// AND STEP 3: madness that spreads, and madness that needs no roll.
+		TEXT("madness_at_full_fervour_also_maddens_nearest"),
+		TEXT("mad_enemy_death_maddens_nearest_within_metres"),
+		TEXT("hit_on_a_mad_enemy_hurts_the_others_percent"),
+		TEXT("strongest_enemy_goes_mad_every_seconds"),
+		TEXT("enemy_that_hits_you_goes_mad_every_seconds"),
+		TEXT("first_hit_maddens_the_strongest"),
+		TEXT("hit_maddens_the_strongest_every_seconds"),
+		TEXT("madness_takes_a_second_enemy_within_metres"),
+		TEXT("madness_passes_on_within_metres"),
+		TEXT("madness_stacks_for_every_enemy_needed"),
+		// AND STEP 4: fear, and how madness shows.
+		TEXT("frightened_enemy_frightens_others_within_metres"),
+		TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds"),
+		TEXT("hit_turns_fear_into_madness"),
+		TEXT("movement_skill_frightens_for_seconds"),
+		TEXT("full_fervour_falls_per_second"),
+		TEXT("frightens_instead_of_maddening_weapon_percent"),
+		TEXT("unnoticed_near_a_mad_enemy_after_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

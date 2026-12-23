@@ -60,6 +60,10 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
     # of the hit is named by `FCataclysmMadnessCause`, and the blows between enemies that follow are credited to it.
     ("AbilitySystem/CataclysmAilments.cpp", "PassAKillingHitsMadnessOn", "UCataclysmAilments::Apply", 0):
         "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
+    # AND EACH MADNESS A NODE OF THAT TREE STARTS OR PASSES ON, step 3. The row of the hit or of the madness it came from is
+    # handed in and named the same way; The Voices and Look Too Long have no hit and name none.
+    ("AbilitySystem/CataclysmMadnessSpread.cpp", "UCataclysmMadnessSpread::Madden", "UCataclysmAilments::Apply", 0):
+        "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
     # `BurstOfItsOwn` holds what `Explode` held: `ExplodeAsOneOf` since the shotgun stat (2026-12-05) gave an explosion a
     # group, and this since a detonation sizes it too (the Necromancer tree edit, 2026-12-21).
     ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::BurstOfItsOwn", "ApplyBurn", 0): _EXPLOSION,

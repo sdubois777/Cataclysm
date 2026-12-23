@@ -1148,13 +1148,17 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 
 **The Maw eats an enemy within 3 metres when its hit kills it or leaves it below the eating limit, 15% of its health.** An eaten enemy dies, is the player's kill and drops its loot. Everything that raises the limit is added together, and it never goes above 50%. A Boss cannot be eaten, and neither can an enemy that takes no damage at that moment. Damage over time is not a hit, and a minion's blow is not the player's hit unless Conduit makes it count as theirs. The distance is measured from the character. An enemy behind an energy shield is eaten too, when a hit finds its health below the limit.
 
+**What The Maw eats stays in its belly as a meal for 10 seconds, each meal with its own time, and there is room for 10.** A meal is digested when its time is over, or at once when a new one finds no room; the oldest goes first. The screen shows the number and when the next one is digested. A meal that is spat out is not digested. Digesting by itself gives nothing: nodes pay health, Fervour, damage and a short increase for each meal digested, other nodes make the character tougher and stronger for each meal held, and a third group pays while the belly is empty. What a meal deals, by Bile, Spit It Out or All of It, is not a hit, and an enemy it kills is the player's kill but is not eaten. Spit It Out and All of It choose only enemies the character can see. While the belly is empty, First Bite moves the character to each enemy it eats up to 12 metres away, but not through a wall, over a chasm or out of the ring of a 1 On 1. Dying empties the belly and digests nothing.
+
   
 
 **The Maw's own rule and the Void Fist's Appetite add up.** Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. An enemy that another effect of a hit kills below a share of its own, as Swallow, Death Sentence and Reaper's Edge do, is eaten as well when it is within reach, because the hit killed it.
 
   
 
-**The tree is built in four steps**, and the first is built: eating, the limit, hunger, the class's stats, the two keystones that only raise the limit, and the 43 small nodes that ask nothing of the belly. The belly with its meals, the other keystones and choices, and the gear come after it. Until then those sentences stand in the tree and do nothing.
+**Its other keystones and choices are other ways to eat, large prey, and defence.** An enemy is also eaten without a hit: while a skill pulls it (Long Tongue), when it dies within 5 metres (Carrion), where a Movement skill ends (Jaws First), where an area skill has struck (Mouth in the Ground), and when it strikes the character while it is weak enough (Eat the Hand). An enemy that cannot be eaten outright still feeds: each 5% of a Boss's maximum health is a piece that counts as an Elite eaten (Bite Through), and a full bar eats an Elite or stronger enemy whatever its health (Bite Off More). A meal can stop a large hit (Something in the Way); a hit stopped so, or by Eat the Hand, lays no stun, no shove and no harmful effect either. And half of a hit can be put off and forgotten by eating (Swallowed Pain).
+
+**The Maw also eats gear, for ever.** Each piece of Legendary or better gear that drops has a 1.5% chance to be eaten before it reaches the floor, 4% with both nodes that raise it (Particular Taste and Taste for Gold). It gives points in one random attribute: a Legendary piece 1, a Mythical 2, an Ascendant 3 and a Cataclysmic 4. The screen names the piece and the attribute. What a creature, a reward or the last boss's hoard drops can be eaten; what a player puts down cannot, and neither can what a floor lays out again when a saved walk is taken up. The points count only while The Maw is the character's Void class, but they are never lost: a reset of the attributes does not touch them, and the character sheet shows them apart from those spent.
 
   
 
@@ -3064,7 +3068,14 @@ of its uses.
 a Boss, the Boss gains one stack, at most one a second. At 5 stacks they are used up, and the Boss's next attack also
 strikes the Boss itself for three times that attack's damage, whether or not it hits anybody, but for at most 5% of its
 maximum health. It still attacks the player: nothing holds it out of its own fight. The number of stacks stands above its
-health bar.
+health bar. With Laughing Last an enemy that is no Boss gains stacks too while it refuses a madness, 3 stacks are enough for
+all of them, and only a Boss has the limit of 5%.
+
+  
+
+**"The strongest enemy" is the one of the highest rarity, then the one with the most health now, then the nearest.** The Avatar
+of Madness' Voices, First Glance and Steady Voice each madden it without a roll. With Broken Mind or Laughing Last that is a
+Boss, when one is among them and can gain a stack.
 
   
 
@@ -3076,13 +3087,30 @@ one is your kill only with Whose Kill, and it is then a kill without a skill: no
 
   
 
+**Five things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
+mad enemy strikes itself and nobody else. Else each of the two enemies of Folie à Deux attacks the other. Else it attacks whoever
+taunts it. Else a mad enemy attacks whom Point the Finger names,
+and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
+chooses the character, not even one that taunts it, and it stands still when nobody else is near. With One of Them the same holds
+for an enemy that is not mad, while a mad one is within 10 metres of the character and the character has not hit it for 4 seconds;
+a Boss still attacks. An attack already begun still lands where it was aimed.
+
+**In that tree the character has "hit" an enemy when a blow or a projectile of a skill or of the basic attack struck it.** A tick of
+damage over time, a pulse of an aura and a blow returned for a blow taken are no hits; with Reciprocity a returned blow is one.
+
+**No madness that picks one enemy goes through a wall.** Delirium, Contagious, The Voices, Folie à Deux and the starting node's hit
+that kills each pass over an enemy behind one. Nobody Spared reaches every enemy within its 4 metres, walls or not.
+
+  
+
 **A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
-"increased duration". Only a choice of the Avatar of Madness' tree that says so does. The project owner, 2026-12-22. **The
+"increased duration". Only a choice of the Avatar of Madness' tree that says so does: Folie à Deux for two enemies, and Falling
+Further In, which keeps every enemy within 10 metres mad until the character's Fervour is empty. The project owner, 2026-12-22. **The
 Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.
 
   
 
-**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once.
+**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once. **With the Avatar of Madness' Fight, Not Flight a hit on a feared enemy turns the fear into a madness for the time the fear had left**; the 5 seconds go on as they began. With its Run each madness the character would cause is a fear instead.
 
   
 

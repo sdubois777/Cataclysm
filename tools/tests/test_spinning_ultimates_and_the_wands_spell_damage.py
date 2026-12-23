@@ -217,7 +217,7 @@ def test_the_rolled_spell_damage_affix_exists_and_no_hybrid_affix_has_a_spell_ha
 def test_the_ritualists_fifteen_spell_damage_rows_stand_alone_and_every_other_spell_row_is_half_of_a_pair():
     """THE RULING NAMES THE RITUALIST'S FIFTEEN, read one at a time on 2026-12-02: each is a sentence of its own about
     spell damage ("+2% increased Spell Damage per point", some with a condition or a second sentence about something
-    that is not attack damage). The other 112 passive spell damage increases are each the spell half of a node's
+    that is not attack damage). The other 115 passive spell damage increases are each the spell half of a node's
     "increased damage", whose attack half the same node writes in the same option. 77 until the owner's edit of the
     Soul Collector tree on 2026-12-19: Kill Chain's four steps became one row a point (3 fewer), Sapping Cold's three
     (2 fewer), and Claimed's damage became "more". 71 until the owner's edit of the Shadow tree on 2026-12-20, slice
@@ -226,9 +226,10 @@ def test_the_ritualists_fifteen_spell_damage_rows_stand_alone_and_every_other_sp
     Masochist tree the same day: Deficit's two pairs and Stigmatic's one are gone with their sentences. 80 until
     the Singularity's tree, stage 2, on 2026-12-22: Shoulder to Shoulder, Packed Tight, Toward the Middle and Cut Off.
     84 until The Maw's tree, step 1, the same day: thirteen on twelve nodes, Sharp Teeth holding two.
-    97 until the Avatar of Madness' tree, step 1, the same day: fifteen on fourteen nodes, Unease holding two."""
+    97 until the Avatar of Madness' tree, step 1, the same day: fifteen on fourteen nodes, Unease holding two.
+    112 until The Maw's step 2, the belly: Full Weight, Acid and Hollow."""
     alone, paired = spell_increases_by_whether_they_stand_alone(read(PASSIVE_EFFECTS), "Node", ("Option",))
-    assert len(alone) == 15 and len(paired) == 112, (len(alone), len(paired))
+    assert len(alone) == 15 and len(paired) == 115, (len(alone), len(paired))
     assert all(row["Node"].startswith("Ritualist_") for row in alone)
     nodes = {row["Name"]: row for row in read(PASSIVE_NODES)}
     for row in alone:

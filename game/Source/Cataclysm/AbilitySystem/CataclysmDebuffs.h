@@ -197,7 +197,7 @@ public:
 	 * laid or renewed longest ago. IT IS NOT ANNOUNCED AS A CLEANSE, so the stacks a floor rule clears at a cleanse stay.
 	 * Both are judgements.
 	 */
-	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem);
+	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem, FGameplayTagContainer* OutRemoved = nullptr);
 
 	/**
 	 * Cleanse a character: every timed effect on it that grants a tag under `DebuffRoots` and that somebody else put

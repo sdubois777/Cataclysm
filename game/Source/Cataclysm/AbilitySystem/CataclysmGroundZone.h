@@ -197,6 +197,12 @@ public:
 	static ACataclysmGroundZone* SpawnPull(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, float CmPerSecond,
 										   bool bSeen, const FVector& Facing = FVector::ForwardVector, float Degrees = 360.0f);
 
+	/**
+	 * Ground that is only drawn: it deals nothing, slows nobody, pulls nobody and is none of its owner's persistent areas. The
+	 * Maw's Mouth in the Ground shows with it where a mouth is open (2026-12-22); what is eaten there is `UCataclysmMawPrey`'s.
+	 */
+	static ACataclysmGroundZone* SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, FName DrawnAs);
+
 	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
 	UPROPERTY(Transient)
 	bool bIsDrawn = true;

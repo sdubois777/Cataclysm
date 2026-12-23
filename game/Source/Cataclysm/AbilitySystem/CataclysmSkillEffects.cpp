@@ -5340,6 +5340,11 @@ namespace
 		Move.bStoodAsTheHeaviest = bStoodAsTheHeaviest;
 		Move.bAgainstAWallOrAnEnemy =
 			Moved.bStoppedShort && CataclysmSkillEffectsIsAWallOrAnEnemy(Instigator, Moved.StoppedBy.Get());
+		if (!bPush)
+		{
+			// LONG TONGUE OF THE MAW'S TREE (2026-12-22).
+			UCataclysmMawPrey::NotePulled(Instigator, Target);
+		}
 		UCataclysmEnemyMoves::NoteMove(CataclysmSkillEffectsMoverOf(Instigator, Target), Move);
 	}
 
@@ -5363,6 +5368,7 @@ void UCataclysmSkillEffects::NoteEnemyAlreadyThere(AActor* Instigator, AActor* T
 	if (!RefusesToBeMoved(Instigator, Target))
 	{
 		NoteEnemyMoved(Instigator, Target);
+		UCataclysmMawPrey::NotePulled(Instigator, Target);
 		// AND IT IS A PULL OF NO LENGTH, which reached its end: Crushed Together counts the enemies near it all the same.
 		FCataclysmEnemyMove Move;
 		Move.Enemy = Target;
@@ -5999,6 +6005,12 @@ float UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
 bool UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(
 	const AActor* Instigator, const AActor* Target)
 {
+	// AND WHAT AN ATTACK LAYS BESIDE A HIT THAT THE MAW TURNED ASIDE (2026-12-22), asked here because every stun, shove,
+	// knockdown, fear, silence and taunt asks this first.
+	if (UCataclysmMawPrey::TurnedAHitOf(Target, Instigator))
+	{
+		return true;
+	}
 	const UCataclysmAbilitySystemComponent* Applier =
 		Cast<UCataclysmAbilitySystemComponent>(
 			UCataclysmTargeting::AbilitySystemOf(Instigator));
@@ -6818,26 +6830,41 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	const bool bMadness = EffectTag.IsValid() && EffectTag == UCataclysmTeams::MadnessTag();
 	if (bMadness && UCataclysmFear::RefusedByTheRedirectionRules(Target))
 	{
-		// BROKEN MIND: where another enemy would go mad, a Boss gains a stack.
-		UCataclysmMadness::NoteRefusedByABoss(Instigator, Target);
+		// BROKEN MIND: where another enemy would go mad, a Boss gains a stack. With Laughing Last every enemy does.
+		UCataclysmMadness::NoteRefused(Instigator, Target);
 		return false;
 	}
-	// AND AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
+	// RUN OF THE AVATAR OF MADNESS (2026-12-22): "each enemy you would madden is frightened instead, for as long".
+	if (bool bFrightened = false;
+		bMadness && UCataclysmMadnessFear::FrightensInstead(Instigator, Target, DurationSeconds, bFrightened))
+	{
+		return bFrightened;
+	}
+	return bMadness ? MaddenPastTheWindow(Instigator, Target, DurationSeconds, /*bOpensTheWindow=*/true)
+					: ApplyNamedEffectOnly(Instigator, Target, EffectTag, DurationSeconds, Magnitude, DamageType);
+}
+
+bool UCataclysmSkillEffects::MaddenPastTheWindow(AActor* Instigator, AActor* Target, float Seconds, bool bOpensTheWindow)
+{
+	// AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
 	// also stop Madness?", so that "no crowd control can be applied to you" needs no exception. The refusal is told to the
 	// one it would have maddened, as a stun's is.
-	if (bMadness && UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Madness")))
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Madness")))
 	{
 		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
-	const bool bApplied = ApplyNamedEffectOnly(Instigator, Target, EffectTag, DurationSeconds,
-											   Magnitude, DamageType);
-	if (bMadness && bApplied)
+	// NO MAGNITUDE AND NO DAMAGE TYPE: a madness has a length and nothing else.
+	if (!ApplyNamedEffectOnly(Instigator, Target, UCataclysmTeams::MadnessTag(), Seconds, 0.0f, NAME_None))
+	{
+		return false;
+	}
+	if (bOpensTheWindow)
 	{
 		UCataclysmFear::OpenTheSharedWindow(Instigator, Target);
-		UCataclysmMadness::NoteMaddened(Instigator, Target);
 	}
-	return bApplied;
+	UCataclysmMadness::NoteMaddened(Instigator, Target);
+	return true;
 }
 
 bool UCataclysmSkillEffects::ApplyNamedEffectOnly(

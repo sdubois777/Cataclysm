@@ -132,7 +132,7 @@ def test_focus_is_asked_directly_after_the_taunt_and_before_every_other_choice()
     # THE RULED PLACE (2026-12-13): after the taunt, before the arena boss's line, the Quarry order, the threat table
     # and the search. Each needle is a code line, not a comment.
     body = choose_target_body()
-    taunt = body.index("if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven))")
+    taunt = body.index("if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven); Taunter && ")
     focus = body.index("if (AActor* Focused = Obeying->FocusedTarget())")
     boss = body.index("ArenaBoss && ArenaBoss->bIsACataclysmArenaBoss)")
     quarry = body.index("if (AActor* Ordered = UCataclysmCommand::OrderedTargetFor(Driven))")

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmSilence.h"
 // For the target a gadget takes when its summoner's row says the most health. Ruled 2026-10-13.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -355,7 +356,13 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		return nullptr;
 	}
 
-	if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven))
+	// THE TWO OF FOLIE À DEUX "ATTACK ONLY EACH OTHER", a taunt or not. The Avatar of Madness, 2026-12-22.
+	if (AActor* Opponent = UCataclysmMadnessSpread::OpponentOf(Driven))
+	{
+		return Opponent;
+	}
+	// AND NOT YOU HOLDS AGAINST A TAUNT TOO: "mad enemies do not attack you" holds for the character that taunts one.
+	if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven); Taunter && !UCataclysmMadness::PassesOver(Driven, Taunter))
 	{
 		return Taunter;
 	}
@@ -369,6 +376,13 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		{
 			return Focused;
 		}
+	}
+
+	// AND WHOM THE AVATAR OF MADNESS MAKES IT ATTACK, wherever it stands: Point the Finger for a mad enemy, Mob Rule for one
+	// that is not. Below a taunt, as an order is. Null for every other creature. 2026-12-22.
+	if (AActor* Forced = UCataclysmMadness::TargetForcedOn(Driven))
+	{
+		return Forced;
 	}
 
 	// A CATACLYSM ARENA BOSS TAKES THE PLAYER, BELOW A TAUNT AND ABOVE EVERYTHING ELSE. The project owner, 2026-12-05:
@@ -1147,6 +1161,16 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// TURNED INWARD OF THE AVATAR OF MADNESS: a mad enemy stands and strikes itself, and nobody else. Below a wind-up already
+	// running, which lands as every attack begun does. 2026-12-22.
+	if (UCataclysmMadness::StrikesOnlyItself(Driven))
+	{
+		CurrentTarget = nullptr;
+		bHasRoamTarget = false;
+		StopMovement();
+		return OrderTheOrdinaryAttack(Driven, Driven);
+	}
+
 	AActor* Target = ChooseTarget();
 
 	// A FLOOR RULE'S HUNGRY CREATURE WALKS TO THE NEAREST DROP WITHIN REACH AND EATS IT BEFORE IT CHASES THE PLAYER,
@@ -1197,6 +1221,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	{
 		UCataclysmSaveWriter::NoteTriggerIn(GetWorld(),
 											ECataclysmSaveTrigger::FightStarted);
+	}
+
+	if (!Target && UCataclysmMadness::LeavesItsAuthorAlone(Driven))
+	{
+		// NOT YOU: "with nobody else near, a mad enemy stands still".
+		bHasRoamTarget = false;
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
 	}
 
 	if (!Target)
@@ -1517,7 +1550,14 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 		// THE ATTACK ITS BRAIN CHOSE, which is `AttackTarget` for every creature but a minion that fires its shot as a
 		// bolt (Ballista's fan, ruled by the coordinating session 2026-12-10; the Skeletal Mage's bolts, 2026-12-16).
-		Driven->AttackChosenByItsBrain(Target);
+		if (ACataclysmEnemyCharacter* Inward = Target == Driven ? Cast<ACataclysmEnemyCharacter>(Driven) : nullptr)
+		{
+			Inward->StrikeItself();
+		}
+		else
+		{
+			Driven->AttackChosenByItsBrain(Target);
+		}
 		// RECORDED FOR ECHOES OF THE PAST: its last attack was the ordinary one.
 		if (ACataclysmEnemyCharacter* Recorded = Cast<ACataclysmEnemyCharacter>(Driven))
 		{
@@ -2159,7 +2199,8 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 	{
 		return ECataclysmBrainAction::Idle;
 	}
-	AActor* Near = NearestOtherWithinBasicReach(Driven, Target);
+	// ONE WHOSE TARGET IS FORCED ON IT ATTACKS THAT ALONE (the Avatar of Madness, 2026-12-22).
+	AActor* Near = UCataclysmMadness::TargetForcedOn(Driven) ? nullptr : NearestOtherWithinBasicReach(Driven, Target);
 	if (!Near)
 	{
 		return ECataclysmBrainAction::Idle;
@@ -2221,7 +2262,7 @@ AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysm
 	{
 		// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS IS NOT SWUNG AT BY THAT PACK (DEM-STF-U-5, 2026-12-19).
 		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other)
-			|| ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other))
+			|| ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other) || UCataclysmMadness::PassesOver(Driven, Other))
 		{
 			continue;
 		}
