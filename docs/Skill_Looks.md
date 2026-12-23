@@ -158,3 +158,151 @@ owner has not read those yet.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Conflagration** | A low ring of hellfire burns around you; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
+
+## Void
+
+Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
+questions). The lines for the enchantments of these skills are in the document of the skill
+enchantments, not here. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
+violet light only at edges and deep inside, teeth of pale bone. No pink flesh, and no red, because
+red is for warnings.
+
+**The owner's three answers:**
+
+- **The horror is on the hands and the weapon only, and only while a skill runs.** The whole body
+  changes only for the moment of Pounce and Under Its Skin.
+- **As strong as the lines say, with black slime in place of blood and flesh.**
+- **A hole has real depth only where it stays:** Gravity Well, Dent, and the enchantments "a hole
+  remains" of Collapse and "out of a point" of Many Arms. Everything else moves, cracks or darkens
+  the floor and leaves it whole. Dragged Under's hole is flat and dark.
+
+**No warning is ever hidden.** A solid form stays below the waist, or stands for at most 0.6 seconds
+and never over more than a third of a warning. Where a tall one stands between the camera and a
+warning or an enemy, it is dissolved in fine dots, so that one sees through it.
+
+**Only a skill that grows with area of effect grows in its picture.** What is drawn is as large as
+what is struck, at every size.
+
+### Seven forms, each with one meaning
+
+| Form | What it looks like | What it tells you |
+|---|---|---|
+| **Threads** | Thin, wet black strings, stretched from an enemy to a place; they shorten. | This enemy is dragged, and where to. |
+| **Tear** | A slit in the air with wet black edges and violet light behind; it closes like an eyelid. | Something was cut, or someone went through. |
+| **Hole** | A round black throat in the floor, with folds going down and violet light far below. | This ground stays for a while. |
+| **Arm** | Thick, black and wet, with suckers, as thick as a leg. | It grips or holds. Small ones round the ankles: this enemy is slowed. |
+| **Eye** | Violet, with a slit, as on the Voidling. It looks at the enemy it means. | Watched, cursed or aimed at. |
+| **Mouth** | Rings of bone teeth, one behind the other down into the throat, without a face. | It eats: a large bite of damage, or a kill. |
+| **Shards** | Black splinters stuck in the body, violet veins around them. | This enemy has the Void Splinter. |
+
+### Greatsword
+
+It swallows.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A long, thin black arc with a violet edge; a few drops of slime fly off. | In turn: a slanting cut down, a rising cut from the other side. |
+| **Swallowed Light** | Eyes open along the blade, one after another, the more damage it stores. Each hit you land closes one. | Holds the flat of the blade before the chest, then fights on. |
+| **Erasure** | The swing leaves one wide tear in the air, which closes from both ends. | One level cut with both hands, from far back. |
+| **Collapse** | The light goes out from the edge inward; the floor bends toward you like cloth; threads drag everyone into one heap. | Drives the sword into the floor and is bent down over it. |
+| **Fall Inward** | You fall as a black drop with a violet tail; the floor dips where you land. | Curls up around the sword in the air, lands on one knee. |
+| **Dark Star** | A slow, heavy ball of black slime, light bending around it. It turns inside out and bursts; threads pull toward you. | Swings the sword slowly and lets the ball roll off its point. |
+
+### Dagger
+
+You are not where they strike.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A short black scratch in the air, gone at once. | In turn: short, quick cuts, each different from the one before. |
+| **Hollow Edge** | Only the dagger's outline is left, dark inside. Each wound closes, then tears open again from within, 1.5 seconds later. | Draws the blade across the open palm. |
+| **Absent Cut** | The stab leaves a small hole through the body, which closes. From behind it is twice as wide, with an eye in it. | One short stab, close to the enemy, elbow high. |
+| **Under Its Skin** | You slip into the enemy as black slime. It swells, and eyes open all over its skin, more the longer you stay. Then its back splits and slime flies to all sides. | Dives in head first; climbs out blade first. |
+| **Slip Out** | You are a long black smear with one violet line where your eyes are. Each enemy you pass has a cut in its back. | Runs bent low, turning the shoulders past each body. |
+| **Trade Places** | Two tears open at the same moment, behind you and behind the enemy, and turn over like doors. | Steps backward into one, comes out of the other with a stab. |
+
+### Spear
+
+Far away is where you want them.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A thin, straight black streak, and one drop of slime at its end. | In turn: a thrust at chest height, a lower thrust with a half step. |
+| **Long Dark** | The floor turns dark from 5 meters outward. Enemies out there have a faint violet outline. | Turns once and draws the circle on the floor with the point. |
+| **Lance of Nothing** | A dark line runs ahead: a very long, narrow tear, which opens wider at every enemy it passes. | A long lunge with both hands. |
+| **Axis** | Black flesh climbs up the standing spear to a tall column with eyes. The floor turns slowly around it; threads and small arms hold the enemies. | Leans far back, then throws the spear steeply down. |
+| **Vanishing Point** | You shrink to one violet point. All threads run into it; then it goes out. | Pulls in the arms and is gone; opens them again at the other place. |
+| **Anchor** | The spear has hooks of bone. In the enemy, arms grow from its shaft and wrap it; threads drag the others there. | A flat throw from the hip. |
+
+### Fist
+
+It eats.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | No arc. A small black splash at the knuckles. | In turn: a straight punch, a short hook with the other hand. |
+| **Appetite** | Your hands turn black, with a small mouth in each palm. A weak enemy is gone in one bite. | Opens both hands and spreads the fingers. |
+| **Beckon** | Your forearm becomes an arm of the Void, shoots out 5 meters, wraps the enemy and tears it back. | Reaches out with an open hand, then pulls the elbow back hard. |
+| **Swallow** | A mouth as tall as the enemy opens from your fist and closes over it. If the enemy lives, it is spat out with the marks of the teeth. | Pulls both hands apart like jaws, then claps them shut. |
+| **Pounce** | Black slime covers you like an animal's back. Where you land, small arms come up and hold the enemies' feet. | Leaps with both hands forward and lands on all fours. |
+| **Rip Away** | A long black strip tears out of the enemy, crawls up your arm and sinks in. | Hooks the fingers in and tears sideways. |
+
+### Wand
+
+It takes things away.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A small, fast black drop with a violet core and a short tail of slime. | In turn: a flick of the wrist outward, a flick back across the body. |
+| **Unmaking** | A large eye opens above each cursed enemy and looks down at it. The enemy's edges crumble to black dust. | Draws a half circle upward, like lifting an eyelid. |
+| **Null Bolt** | A ball without any light, as large as a head. Everything it passes is dark for a moment. | Thrusts the wand forward with a straight arm. |
+| **Silence** | For a blink all dust in the circle stands still. Then black skin grows over every enemy's mouth and stays for 4 seconds. | Spreads one arm wide and closes the hand. |
+| **Step Between** | You go through a tall tear like a curtain; many eyes look out of it. The enemies near get the black skin over the mouth, for a shorter time. | Turns sideways and steps through the slit. |
+| **Dread Whisper** | A small mouth opens in the air at each enemy's ear. Its shadow rises behind it, tall and with teeth; it runs. | Bends forward and whispers behind the hand. |
+
+### Staff
+
+It bends the place itself.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A slow black ball in a ring of bent light; it ends by falling into itself. | In turn: pushes the staff's head forward, swings it up from below. |
+| **Gravity Well** | A hole, and around it the floor flows slowly inward like thick slime, with dust and small stones. Small arms at the ankles. | Points the staff down and stirs once. |
+| **Crush** | A large, half clear black ball appears around the enemies and shrinks to the size of a fist, pressing them to the floor. | Presses staff and free hand together. |
+| **No Way Out** | Walls of black skin rise at the edge, fold over everyone like a closing sack, and drop together in the middle. | Spreads both arms, then claps them together. |
+| **Fold Space** | The floor between the two places folds up like paper, and you are across. The enemies slide down the fold on threads. | One long step, the staff held level. |
+| **Shard Rain** | Black shards like broken glass come up behind your shoulder, one after another, and stay stuck in the enemies. | Holds the staff upright; the free hand sends each one off. |
+
+### Whip
+
+The lash is an arm.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | The lash is a thin black arm with a bone claw at its tip. | In turn: cracks it overhead, cracks it from the side, low. |
+| **Grasping Dark** | Many arms as high as the waist come out of the floor, feel around and grab whoever is near. | Lets the lash sink into the floor and lifts the empty hand. |
+| **Crack Together** | The lash splits into several, wraps every enemy struck, and slams them against the farthest. | Swings wide and jerks the handle sideways. |
+| **Many Arms** | Arms twice as tall as you burst out in a ring and beat down, a different one each time. | Stands in the middle; both hands lead the arms like a conductor. |
+| **Dragged Under** | One thick arm takes you round the waist and pulls you into a hole, which closes; at the other place it sets you down. | Goes down feet first with raised arms; arrives crouching. |
+| **Snatch** | A ring of arms comes up around the point and closes like the fingers of a hand. | Strikes the lash into the floor in front. |
+
+### Warhammer
+
+Everything becomes heavy.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | No arc. The floor gives way a little under the blow, with a short splash of black. | In turn: a heavy swing down from the right, a short swing up from the left. |
+| **Weight** | The hammer's head becomes a large black lump that drips. At each blow, threads pull the neighbours in. | Sinks into the knees as the hammer grows heavy. |
+| **Fault** | Deep, crooked cracks run out from you to all sides, as far as the blow reaches. Eyes open in them, and one second later something below strikes the floor again. | One slam straight down from overhead. |
+| **Fallen Moon** | A shadow grows on the floor. A black moon full of holes comes down and opens one huge eye just before it lands. | Raises the hammer to the sky and pulls it down. |
+| **Gravity Drop** | You rise slowly, stop for a moment, then fall much too fast. The floor sinks in rings. | Leaps with the legs drawn up; the hammer goes down first and pulls the body after it. |
+| **Dent** | A smooth, round hollow, as if a giant ball had been pressed in; black slime at the bottom. No broken stone, so it is not Crater. | Sets the hammer's head down and leans on it with full weight. |
+
+### Aura
+
+For every weapon.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
