@@ -96,6 +96,32 @@ else
 Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
 return To - P;
 """
+#: THE HOLE FALLS OPEN FROM ITS MIDDLE and closes to it. `Shape` is its depth and how wide it is. It lies one centimetre over the floor and
+#: its edge stays under three, because an enemy's warning is drawn over that height and must never be covered.
+THROAT = AGE + """
+float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
+float r = saturate(t / 0.22) - 1;
+float Open = saturate(1 + 2.4 * r * r * r + 1.4 * r * r) * smoothstep(0.0, 0.4, Left);
+float R = 0.5 * Shape.y * Open * (1 + 0.012 * sin(Now * 2.3 + Seed * 9));
+float Jag = 1 + 0.05 * sin(Turn * 3 + Seed * 40) + 0.03 * sin(Turn * 7 + Seed * 23);
+float3 To;
+if (UV.y < 1.5)
+{
+    float b = UV.y * 6.2831853;
+    float Fat = Shape.y * 0.055 * (0.3 + 0.7 * Open) * (1 + 0.5 * sin(Turn * 9 + Seed * 20) * sin(Turn * 14 + Now * 0.8)) * saturate(Open * 8);
+    Bent = normalize(float3(c * cos(b), -s * cos(b), 1.4 * sin(b)));
+    To = float3(c, -s, 0) * (R * Jag + Fat * (cos(b) + 0.35)) + float3(0, 0, 0.6 + min(0.35 * Fat, 1.9) * sin(b));
+    On = float2(UV.y, UV.x * max(round(Shape.y / 14), 3));
+}
+else
+{
+    To = float3(c, -s, 0) * R * Jag * (3 - UV.y) + float3(0, 0, 1);
+    Bent = float3(0, 0, 1);
+    On = To.xy;
+}
+Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + clamp(Shape.x, 0, 1000) / 1000, R);
+return To - P;
+"""
 #: THREADS HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out, tighten, and their end at the enemy
 #: slides to the other end, faster and faster. `Shape` is the way's length and how thick a string is.
 PULL = AGE + """
@@ -177,6 +203,33 @@ if (Told.z > 0.5)
 }
 return Skins;
 """
+#: THE DEPTH IS DRAWN, the floor stays whole: from each pixel the look goes on into a round shaft until it meets the wall or the ground. The
+#: model stands unturned, so the world's directions are its own.
+HOLE_SKIN = WET + """
+if (Told.z > 0.5)
+{
+    float Depth = (Told.z - 1) * 1000, R = max(Told.w * 1.1, 1);
+    float3 D = -V;
+    D.z = min(D.z, -0.05);
+    float a = max(dot(D.xy, D.xy), 0.0001), b = dot(On, D.xy), Far = (sqrt(max(b * b + a * (R * R - dot(On, On)), 0)) - b) / a;
+    float Down = -D.z * Far;
+    bool Ground = Down > Depth;
+    if (Ground) { Far = -Depth / D.z; Down = Depth; }
+    float2 At = On + D.xy * Far;
+    float3 Q = float3(At, Down);
+    float2 Gx = float2(length(DDX(Q)) / 110, 0), Gy = float2(0, length(DDY(Q)) / 110);
+    // FOLDS GO DOWN THE WALL, turning a little, and are swallowed slowly.
+    float2 U = Ground ? At / 90 + Now * float2(0.03, 0.05) : float2((atan2(At.y, At.x) / 6.2831853 + Down * 0.0008) * 5, Down / 150 - Now * 0.09);
+    float f = Noise.SampleGrad(NoiseSampler, U, Gx, Gy).r, g = Noise.SampleGrad(NoiseSampler, U * 3 + 0.37, Gx * 3, Gy * 3).r;
+    float Fold = saturate(f * 1.3 - 0.15 + 0.35 * (g - 0.5)), Near = exp(-Down / max(R, 40)), Low = Depth > 1 ? saturate(Down / Depth) : 0;
+    Glow = Violet * (Ground ? 0.55 + 1.3 * f * f : 0.75 * pow(Low, 2.6) * (0.25 + 1.2 * Fold)) * saturate(Depth / 60)
+        + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.22 * saturate(Depth / 60);
+    Skins = float3(0.012, 0.009, 0.016) * Fold * Near;
+    Skin = float3(0, 0, 1);
+    Rough = 0.9;
+}
+return Skins;
+"""
 THREAD_SKIN = WET + """
 return Skins;
 """
@@ -188,7 +241,7 @@ float Root = 1 - smoothstep(0.25, 0.62, Told.z);
 Glow += Violet * Root * (0.55 + 0.35 * sin(Now * 3.1 + Told.w * 6.28) + 4 * exp(-9 * Told.y));
 return Skins * 0.6;
 """
-FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
+FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
 
 
 def turned(g, source, to_the_world: bool):

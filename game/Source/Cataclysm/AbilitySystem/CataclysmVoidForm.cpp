@@ -26,7 +26,7 @@ namespace CataclysmVoidFormFile
 	constexpr FFiles Files[] = {
 		{TEXT("/Game/Effects/Meshes/SM_Void_Threads.SM_Void_Threads"), TEXT("/Game/Effects/Materials/M_Void_Threads.M_Void_Threads")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Tear.SM_Void_Tear"), TEXT("/Game/Effects/Materials/M_Void_Tear.M_Void_Tear")},
-		{nullptr, nullptr},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Hole.SM_Void_Hole"), TEXT("/Game/Effects/Materials/M_Void_Hole.M_Void_Hole")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
 		{nullptr, nullptr},
 		{nullptr, nullptr},
@@ -78,6 +78,11 @@ namespace CataclysmVoidFormFile
 		if (CataclysmEffectPlacement::FloorSurfaceUnder(&World, At, FloorZ))
 		{
 			At.Z = FloorZ;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Hole)
+		{
+			// UNTURNED: its material takes the world's directions for its own.
+			return FTransform(At);
 		}
 		return FTransform(
 			FRotationMatrix::MakeFromXZ((Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector), FVector::UpVector)

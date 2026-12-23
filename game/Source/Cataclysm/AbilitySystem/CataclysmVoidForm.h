@@ -44,7 +44,8 @@ struct FCataclysmVoidFormAsk
 	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth or the body with shards is. */
 	float SizeCm = 30.0f;
 
-	/** How long an arm or a tear is, how high the body with shards is. Threads take the way between their two places. */
+	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
+	 *  dark). Threads take the way between their two places. */
 	float LengthCm = 200.0f;
 
 	/** From its first moment to its last. NOUGHT STAYS UNTIL `Close`. */

@@ -43,6 +43,11 @@ def _grid(points, rows: int, columns: int, first: int):
     return [tuple((points[i][0], points[i][1], i) for i in face) for face in made]
 
 
+def _other_side(faces):
+    """The same triangles, their front on the other side."""
+    return [face[::-1] for face in faces]
+
+
 def arm() -> list[tuple[Corner, Corner, Corner]]:
     points: list = []
     for ring in range(RINGS + 1):
@@ -97,7 +102,24 @@ def tear() -> list[tuple[Corner, Corner, Corner]]:
             turn, left = step / ROUND * math.tau, 1 - row / INWARD
             x, z = edge(turn)
             points.append(((x * left, -14 * (1 - left ** 2), z * left), (step / ROUND, 2 + row / INWARD)))
-    return faces + _grid(points, INWARD, ROUND, first)
+    return _other_side(faces + _grid(points, INWARD, ROUND, first))
+
+
+def hole() -> list[tuple[Corner, Corner, Corner]]:
+    """The tear laid on its back and made round: a wet edge, and a flat disc in which the material draws the depth."""
+    points: list = []
+    for row in range(EDGE + 1):
+        for step in range(ROUND + 1):
+            turn, about = step / ROUND * math.tau, row / EDGE * math.tau
+            out = 50 + 3 * math.cos(about)
+            points.append(((out * math.cos(turn), -out * math.sin(turn), 1.2 * math.sin(about)), (step / ROUND, row / EDGE)))
+    faces = _grid(points, EDGE, ROUND, 0)
+    first = len(points)
+    for row in range(2):
+        for step in range(ROUND + 1):
+            turn = step / ROUND * math.tau
+            points.append(((50 * (1 - row) * math.cos(turn), -50 * (1 - row) * math.sin(turn), 0), (step / ROUND, 2 + row)))
+    return _other_side(faces + _grid(points, 1, ROUND, first))
 
 
 def threads() -> list[tuple[Corner, Corner, Corner]]:
@@ -145,4 +167,4 @@ def normal(face) -> tuple[float, float, float]:
     return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
 
 
-SHAPES = {"SM_Void_Arm": arm, "SM_Void_Tear": tear, "SM_Void_Threads": threads, "SM_Void_Shards": shards}
+SHAPES = {"SM_Void_Arm": arm, "SM_Void_Tear": tear, "SM_Void_Hole": hole, "SM_Void_Threads": threads, "SM_Void_Shards": shards}

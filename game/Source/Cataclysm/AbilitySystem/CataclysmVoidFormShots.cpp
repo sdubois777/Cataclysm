@@ -59,10 +59,11 @@ namespace CataclysmVoidFormShots
 	constexpr int32 FramesPerSecond = 60;
 	constexpr int32 FramesPerPicture = 2;
 	constexpr float SettleSeconds = 0.7f;
-	constexpr float TakeSeconds = 5.0f;
+	constexpr float TakeSeconds = 6.6f;
 	constexpr float RestSeconds = 0.6f;
 	constexpr float TearAtSeconds = 1.9f;
 	constexpr float ThreadsAtSeconds = 3.2f;
+	constexpr float HolesAtSeconds = 5.0f;
 	constexpr float CostSeconds = 2.5f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -369,6 +370,23 @@ namespace CataclysmVoidFormShots
 			SayWhere(Run, TEXT("threads"), Asks[0].Toward, Asks[0].At);
 			SayWhere(Run, TEXT("shards"), Asks[2].At - FVector(0.0, 30.0, 50.0), Asks[2].At + FVector(0.0, 30.0, 50.0));
 		}
+		if (Frame == FMath::RoundToInt(HolesAtSeconds * FramesPerSecond))
+		{
+			// A DEEP ONE HALF UNDER THE WARNING'S EDGE, which must stay whole over it, and a small flat one.
+			TArray<FCataclysmVoidFormAsk> Asks;
+			for (const bool bDeep : {true, false})
+			{
+				FCataclysmVoidFormAsk& Ask = Asks.AddDefaulted_GetRef();
+				Ask.Form = ECataclysmVoidForm::Hole;
+				Ask.At = Spot(Run, bDeep ? FVector2D(-60.0, 130.0) : FVector2D(-170.0, -60.0));
+				Ask.SizeCm = bDeep ? 220.0f : 90.0f;
+				Ask.LengthCm = bDeep ? 420.0f : 0.0f;
+				Ask.Seconds = 1.5f;
+			}
+			ShowForms(Run, Asks);
+			SayWhere(Run, TEXT("hole"), Asks[0].At - FVector(110.0, 110.0, 0.0), Asks[0].At + FVector(110.0, 110.0, 0.0));
+			SayWhere(Run, TEXT("hole_flat"), Asks[1].At - FVector(45.0, 45.0, 0.0), Asks[1].At + FVector(45.0, 45.0, 0.0));
+		}
 	}
 
 	/** Answers whether there is more to measure. */
@@ -434,7 +452,7 @@ namespace CataclysmVoidFormShots
 				Run.Middle = OpenGround(*GameMode->CurrentFloor);
 				Run.bReady = true;
 				const ECataclysmVoidForm Forms[] = {ECataclysmVoidForm::Arm, ECataclysmVoidForm::Tear, ECataclysmVoidForm::Threads,
-													 ECataclysmVoidForm::Shards};
+													 ECataclysmVoidForm::Shards, ECataclysmVoidForm::Hole};
 				FCataclysmReadyAssets::LoadAhead(ACataclysmVoidForm::FilesOf(Forms), /*bWait=*/true);
 				return Stage(Run);
 			}

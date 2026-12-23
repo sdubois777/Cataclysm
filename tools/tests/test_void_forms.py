@@ -61,7 +61,7 @@ def test_a_shape_has_no_hole_but_an_arms_foot(name):
         foot = [edge for edge in open_ones if edge[0][0] == edge[1][0] == 0]
         assert len(foot) == shapes.SIDES
         assert len(open_ones) - len(foot) == 2 * 2 * shapes.SUCKERS * shapes.CUP_SIDES
-    elif name == "SM_Void_Tear":
+    elif name in ("SM_Void_Tear", "SM_Void_Hole"):
         # The light behind the slit ends at the wet edge's middle line.
         assert len(open_ones) == shapes.ROUND
     else:
@@ -83,6 +83,22 @@ def test_an_arm_has_the_layout_a_model_can_take_the_place_of():
     assert max(abs(y) for x, y, _ in corners if x == 0) == pytest.approx(10, abs=0.5)
     cups = [at for face in shapes.arm() for at, on, _ in face if on[0] >= 2]
     assert cups and all(z < 0 for _, _, z in cups)
+
+
+@pytest.mark.parametrize(("name", "axis"), [("SM_Void_Tear", 1), ("SM_Void_Hole", 2)])
+def test_a_tear_and_a_hole_turn_their_front_to_the_camera(name, axis):
+    # THE ENGINE TURNS THE LIGHT ROUND on the back of a face, and does not draw the hole's back at all.
+    whole = [face for face in shapes.SHAPES[name]() if len({tuple(round(one, 3) for one in at) for at, _, _ in face}) == 3]
+    inside = [face for face in whole if all(on[1] >= 2 for _, on, _ in face)]
+    top = [face for face in whole if all(0.01 < on[1] < 0.49 for _, on, _ in face)]
+    assert inside and top
+    assert all(shapes.normal(face)[axis] > 0 for face in inside + top)
+
+
+def test_a_hole_stays_under_an_enemys_warning():
+    # AN ENEMY'S WARNING is drawn up to four centimetres over the floor and must never be covered.
+    low, most = map(float, re.search(r"float3\(0, 0, ([\d.]+) \+ min\(0\.35 \* Fat, ([\d.]+)\)", SCRIPT).groups())
+    assert low + most < float(re.search(r"MarkerThicknessCm = ([\d.]+)f;", (ABILITY / "CataclysmTelegraphMarker.h").read_text(encoding="utf-8"))[1])
 
 
 def test_a_form_that_changes_nothing_measures_nothing():
