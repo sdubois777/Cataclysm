@@ -51,10 +51,10 @@ def bring(source, name, options=None, factory=None):
     return made
 
 
-def pictures():
+def pictures(thing="voidling", title="Voidling"):
     out = {}
     for name in ("colour", "normal", "rough_shade_glow"):
-        made = bring(f"{FOLDER}/voidling_{name}.png", f"T_Voidling_{name}")
+        made = bring(f"{FOLDER}/{thing}_{name}.png", f"T_{title}_{name}")
         made.set_editor_property("srgb", name == "colour")
         kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, "rough_shade_glow": unreal.TextureCompressionSettings.TC_MASKS}
         made.set_editor_property("compression_settings", kind.get(name, unreal.TextureCompressionSettings.TC_DEFAULT))
@@ -63,12 +63,12 @@ def pictures():
     return out
 
 
-def material(made):
-    path = f"{HERE}/M_Voidling"
+def material(made, title="Voidling", moves=5.0):
+    path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
-    m = tools.create_asset("M_Voidling", HERE, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property("used_with_skeletal_mesh", True)
+    m = tools.create_asset(f"M_{title}", HERE, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", title == "Voidling")
 
     def node(kind, **settings):
         one = edit.create_material_expression(m, getattr(unreal, f"MaterialExpression{kind}"), -600, 0)
@@ -106,7 +106,7 @@ def material(made):
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.
     corner, clock = node("VertexColor"), node("Time")
-    sway = node("ScalarParameter", parameter_name="Sway", default_value=5.0)
+    sway = node("ScalarParameter", parameter_name="Sway", default_value=moves)
 
     def wave(speed, share):
         begins = two("Multiply", corner, number(share), "G")
@@ -209,4 +209,5 @@ def main():
     say("done")
 
 
-main()
+if __name__ == "__main__":
+    main()

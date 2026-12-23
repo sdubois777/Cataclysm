@@ -44,7 +44,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, more: list[str]) -> tuple[int
     given = " ".join(f'"{one}"' for one in more)
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmBodyFilm={folder.as_posix()}" {given}')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

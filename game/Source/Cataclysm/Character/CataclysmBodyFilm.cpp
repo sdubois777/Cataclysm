@@ -24,6 +24,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -46,9 +47,6 @@
 #include "PhysicsEngine/PhysicsConstraintTemplate.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "Player/CataclysmPlayerState.h"
-#include "RenderTimer.h"
-#include "RHI.h"
-#include "RHIGlobals.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
@@ -495,9 +493,13 @@ namespace CataclysmBodyFilm
 		if (++Run.Frame > FramesBeforeMeasuring)
 		{
 			Run.Whole.Add(static_cast<float>(FApp::GetDeltaTime() * 1000.0));
-			Run.Game.Add(FPlatformTime::ToMilliseconds(GGameThreadTime));
-			Run.Render.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
-			Run.Graphics.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+			// WHAT `stat unit` SHOWS, before it is smoothed. `OnTheVoidsFloor` switches it on: it is filled only while drawn.
+			if (const FStatUnitData* Times = GEngine->GameViewport ? GEngine->GameViewport->GetStatUnitData() : nullptr)
+			{
+				Run.Game.Add(Times->RawGameThreadTime);
+				Run.Render.Add(Times->RawRenderThreadTime);
+				Run.Graphics.Add(Times->RawGPUFrameTime[0]);
+			}
 		}
 		if (Run.Frame < FramesBeforeMeasuring + MeasuredFrames)
 		{
@@ -568,6 +570,10 @@ namespace CataclysmBodyFilm
 				UE_LOG(LogCataclysm, Warning, TEXT("BODY FILM: the player holds nothing: %s"), *Refused);
 			}
 			GEngine->Exec(&World, TEXT("Cataclysm.OpenDungeon Void 1 547 yes"));
+			if (Run.bMeasure)
+			{
+				GEngine->Exec(&World, TEXT("stat unit"));
+			}
 			return false;
 		}
 		if (GameMode.DungeonCataclysm != ECataclysmType::Void)
