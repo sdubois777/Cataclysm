@@ -80,5 +80,12 @@ def test_the_picture_run_measures_each_sign_while_it_is_there():
             # BEFORE THE FIRST OF ITS ENDINGS BEGINS, and once it has come.
             closing = moves.CLOSING["Plates"] if name.startswith("plates") else 0.9
             assert begin + 0.4 <= kind.measured[name] <= begin + float(seconds) - closing + 0.01, name
+        # THE STRIPE AND THE KNEE are no models: each is put on by a call of its own, and stands until its time is over.
+        for call, name in (("FCataclysmWarPaint::Stripe", "stripe"), ("ApplyStun", "knee")):
+            lasts = re.search(rf"{call}\([^;{{]*?([\d.]+)f", body)
+            if lasts:
+                assert f'SayWhere(TEXT("{name}")' in body
+                found.add(name)
+                assert begin + 0.4 <= kind.measured[name] <= begin + float(lasts[1]), name
     assert found == set(kind.measured) and len(kind.moments) % 3 == 0
     assert kind.before < min(begins.values()) and max(kind.moments) < float(re.search(r"Moments, ([\d.]+)f", said)[1])

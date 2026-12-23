@@ -123,18 +123,17 @@ def material(name: str):
     return made
 
 
-def stripe() -> None:
-    """The chalk-white stripe, a second material over a body's own."""
-    replace(f"{fx.MATERIALS}/M_War_Stripe")
-    made = fx.create("M_War_Stripe", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+def layer(name: str, words: str, numbers: dict, asks) -> None:
+    """A second material over a body's own or a weapon's: the chalk-white stripe, and the dents in the shield."""
+    replace(f"{fx.MATERIALS}/M_War_{name}")
+    made = fx.create(f"M_War_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     # LIT BY THE ROOM, or white chalk would shine in the dark. What it costs has to be measured.
     for key, value in {"used_with_skeletal_mesh": True, "tangent_space_normal": False, "blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT,
                        "translucency_lighting_mode": unreal.TranslucencyLightingMode.TLM_SURFACE}.items():
         fx.set_and_check(made, key, value)
     g = fx.Graph(made)
-    asked = {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value) for key, value in moves.STRIPE_NUMBERS.items()}
-    look = code(g, moves.STRIPE, asked | {
-        "Now": g.node(unreal.MaterialExpressionTime), "P": carried(g, g.node(unreal.MaterialExpressionPreSkinnedPosition)),
+    asked = {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value) for key, value in numbers.items()}
+    look = code(g, words, asked | asks(g) | {
         "N": g.node(unreal.MaterialExpressionVertexNormalWS),
         "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=found(f"{fx.TEXTURES}/T_FX_Noise"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)},
         KINDS[3], tuple((key, KINDS[many]) for key, many in moves.SKIN_GIVES.items()))
@@ -147,8 +146,21 @@ def stripe() -> None:
     fx.save(made)
 
 
+def of_the_stripe(g) -> dict:
+    return {"Now": g.node(unreal.MaterialExpressionTime), "P": carried(g, g.node(unreal.MaterialExpressionPreSkinnedPosition))}
+
+
+def of_the_dents(g) -> dict:
+    ways = {key: g.node(unreal.MaterialExpressionVectorParameter, parameter_name=key, default_value=unreal.LinearColor(*value, 0.0))
+            for key, value in moves.DENTS_WAYS.items()}
+    return ways | {"AcrossW": turned(g, ways["Across"], True), "UpW": turned(g, ways["Up"], True),
+                   "P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                               local_origin=unreal.LocalPositionOrigin.INSTANCE)}
+
+
 def build() -> None:
-    stripe()
+    layer("Stripe", moves.STRIPE, moves.STRIPE_NUMBERS, of_the_stripe)
+    layer("Dents", moves.DENTS, moves.DENTS_NUMBERS, of_the_dents)
     for name, (models, *_) in moves.ALL.items():
         look = material(name)
         for each in models:
@@ -157,7 +169,7 @@ def build() -> None:
             for side in ("positive_bounds_extension", "negative_bounds_extension"):
                 shape.set_editor_property(side, unreal.Vector(moves.REACH, moves.REACH, moves.REACH))
             fx.save(shape)
-    unreal.log(f"Built {len(moves.ALL)} materials and the chalk stripe for {sum(len(models) for models, *_ in moves.ALL.values())} models of War's signs and gear.")
+    unreal.log(f"Built {len(moves.ALL)} materials, the chalk stripe and the shield's dents for {sum(len(models) for models, *_ in moves.ALL.values())} models of War's signs and gear.")
 
 
 if __name__ == "__main__":

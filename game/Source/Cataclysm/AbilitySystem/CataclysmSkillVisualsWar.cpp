@@ -5,8 +5,6 @@
 /**
  * THE EFFECTS OF THE WAR SKILLS, 2026-12-23: steel, brown earth, short sparks, and dark drops that are gone within two seconds. Nothing glows. What a
  * skill puts onto a body or into a hand is a model and stands in `CataclysmWarLooks.cpp`; both belong to one look.
- *
- * Braced Guard and Fortress have no rows yet: what they show at a blocked blow needs a moment that no skill draws so far.
  */
 namespace CataclysmSkillVisualsWarFile
 {
@@ -41,6 +39,13 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr const TCHAR* Ploughs = TEXT("/Game/Effects/Systems/Skills/NS_War_Ploughs.NS_War_Ploughs");
 	constexpr const TCHAR* Heaped = TEXT("/Game/Effects/Systems/Skills/NS_War_Heaped.NS_War_Heaped");
 	constexpr const TCHAR* Beat = TEXT("/Game/Effects/Systems/Skills/NS_War_Beat.NS_War_Beat");
+	constexpr const TCHAR* Stop = TEXT("/Game/Effects/Systems/Skills/NS_War_Stop.NS_War_Stop");
+	constexpr const TCHAR* Burst = TEXT("/Game/Effects/Systems/Skills/NS_War_Burst.NS_War_Burst");
+	constexpr const TCHAR* Flung = TEXT("/Game/Effects/Systems/Skills/NS_War_Flung.NS_War_Flung");
+	constexpr const TCHAR* Shed = TEXT("/Game/Effects/Systems/Skills/NS_War_Shed.NS_War_Shed");
+	constexpr const TCHAR* Splinters = TEXT("/Game/Effects/Systems/Skills/NS_War_Splinters.NS_War_Splinters");
+	constexpr const TCHAR* Grit = TEXT("/Game/Effects/Systems/Skills/NS_War_Grit.NS_War_Grit");
+	constexpr const TCHAR* Slam = TEXT("/Game/Effects/Systems/Skills/NS_War_Slam.NS_War_Slam");
 
 	// HOW LARGE EACH IS AT SCALE ONE: what it is built with in that script.
 	constexpr float BodyCm = 180.0f;
@@ -55,6 +60,8 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr float PullRadiusCm = 500.0f;
 	constexpr float WaveRadiusCm = 1500.0f;
 	constexpr float BeatRadiusCm = 1000.0f;
+	constexpr float ShedRadiusCm = 600.0f;
+	constexpr float AheadLengthCm = 600.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE SWORD, a trained hand. Its basic attack is seen several times a second: a narrow, bright arc and a few white sparks.
@@ -64,10 +71,13 @@ namespace CataclysmSkillVisualsWarFile
 		// Combat Stance: the blade is slapped on the small shield, and at each attack sparks jump from its rim.
 		{TEXT("War_Sword_Support"), EMoment::While, Rim, ESize::Body, BodyCm, 2},
 		{TEXT("War_Sword_Support"), EMoment::Hit, Rim, ESize::Body, BodyCm, 3},
+		{TEXT("War_Sword_Support"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 2},
+		{TEXT("War_Sword_Support"), EMoment::AllRound, Rim, ESize::Body, BodyCm, 2},
 
 		// Rending Strike: right through, and torn free again. The plates that hang and the cut are models.
 		{TEXT("War_Sword_Heavy"), EMoment::Way, Thrust, ESize::Length, ThrustLengthCm, 2},
 		{TEXT("War_Sword_Heavy"), EMoment::Hit, Torn, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Sword_Heavy"), EMoment::LineAhead, Splinters, ESize::Length, AheadLengthCm, 4},
 		{TEXT("War_Sword_Heavy"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Bladestorm: one torn wheel of steel for each turn.
@@ -86,7 +96,19 @@ namespace CataclysmSkillVisualsWarFile
 		{TEXT("War_Sword_Special"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Sword_Special"), EMoment::Wound, Drags, ESize::Body, BodyCm, StruckAtOnce},
 
-		// THE SHIELD. Shield Bash: the rim under the chin.
+		// THE SHIELD. Braced Guard: each blow stops dead, and the next hit lets go what they left.
+		{TEXT("War_Shield_Support"), EMoment::Blocked, Stop, ESize::Body, BodyCm, 6},
+		{TEXT("War_Shield_Support"), EMoment::Spent, Burst, ESize::Body, BodyCm, StruckAtOnce},
+
+		// Fortress: the ring of shields is a model; each blow stops dead and goes back as scraps.
+		{TEXT("War_Shield_Ultimate"), EMoment::While, Rammed, ESize::Body, BodyCm, 2},
+		{TEXT("War_Shield_Ultimate"), EMoment::Blocked, Stop, ESize::Body, BodyCm, 6},
+		{TEXT("War_Shield_Ultimate"), EMoment::Blocked, Flung, ESize::Body, BodyCm, 6},
+		{TEXT("War_Shield_Ultimate"), EMoment::AllRound, Shed, ESize::Radius, ShedRadiusCm, 2},
+
+		// Shield Bash: the rim under the chin. Thrown, the shield draws a streak.
+		{TEXT("War_Shield_Heavy"), EMoment::LineAhead, Grit, ESize::Length, AheadLengthCm, 2},
+		{TEXT("War_Shield_Heavy"), EMoment::Flight, Flies, ESize::Body, BodyCm, 4},
 		{TEXT("War_Shield_Heavy"), EMoment::Hit, Bash, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Shield Charge: earth sprays from under the edge as long as it runs, and the heap bursts over each enemy and at the end. The heap is a model.
@@ -96,10 +118,12 @@ namespace CataclysmSkillVisualsWarFile
 
 		// Shield Wall: the edge is rammed into the floor. The wall itself is `FCataclysmMinionBodies::ShieldWall`.
 		{TEXT("War_Shield_Special"), EMoment::While, Rammed, ESize::Body, BodyCm, 2},
+		{TEXT("War_Shield_Special"), EMoment::AllRound, Jump, ESize::Radius, JumpRadiusCm, 2},
 
 		// BLOOD AND IRON: two stamps, and then the floor jumps out to its whole reach.
 		{TEXT("War_All_Aura"), EMoment::Cast, Jump, ESize::Radius, JumpRadiusCm, 2},
 		{TEXT("War_All_Aura"), EMoment::While, Beat, ESize::Radius, BeatRadiusCm, 6},
+		{TEXT("War_All_Aura"), EMoment::Hit, Slam, ESize::Body, BodyCm, 3},
 
 		// WHAT ANY TRAP OR GADGET SHOWS ITSELF, whatever War skill it holds.
 		{TEXT("War_Device"), EMoment::DeviceStrikes, DeviceStrike, ESize::Body, BodyCm, StruckAtOnce},

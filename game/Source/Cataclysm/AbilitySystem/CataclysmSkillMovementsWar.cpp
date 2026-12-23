@@ -4,9 +4,6 @@
 
 /**
  * THE MOVEMENTS OF WAR'S SKILLS: a soldier at work, short, planted, no spin for show. `docs/Skill_Looks.md`, "War", says what each shows.
- *
- * NOT HERE YET: Braced Guard, Fortress and Shield Charge, whose clips are made (`PM_Own_Shield_Brace`, `_Behind`, `_Plant`, `_Stand`, `_Run`, `_Heave`)
- * and need a movement held for as long as the skill lasts.
  */
 namespace CataclysmSkillMovementsWarFile
 {
@@ -34,8 +31,9 @@ namespace CataclysmSkillMovementsWarFile
 		{TEXT("War_Sword_Ultimate"), EPart::Again, OURS("Sword_Whirl_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 		{TEXT("War_Sword_Ultimate"), EPart::Again, OURS("Sword_Whirl_High"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 
-		// Lunge: its thrust. The strides before it (`PM_Own_Sword_Stride`) have no time: this charge arrives in the moment it begins.
-		{TEXT("War_Sword_Movement"), EPart::End, OURS("Sword_Thrust"), EGoes::NotAcross, 0.05f},
+		// Lunge: three low strides in the time the charge takes, and the thrust, which connects as it arrives.
+		{TEXT("War_Sword_Movement"), EPart::Air, OURS("Sword_Stride"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("War_Sword_Movement"), EPart::End, OURS("Sword_Thrust"), EGoes::NotAcross, 0.1f},
 
 		// Skirmish: the free hand hurls the short sword, the long one stays low.
 		{TEXT("War_Sword_Special"), EPart::Start, OURS("Sword_Hurl"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
@@ -46,7 +44,19 @@ namespace CataclysmSkillMovementsWarFile
 		{TEXT("War_Sword_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
 		{TEXT("War_Sword_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
 
-		// THE SHIELD. Shield Bash: a stamping step, and the rim driven up from the knee.
+		// THE SHIELD. Braced Guard: pulled in, shoulder and knee behind it, and held so.
+		{TEXT("War_Shield_Support"), EPart::Start, OURS("Shield_Brace"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("War_Shield_Support"), EPart::Held, OURS("Shield_Behind"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Fortress: two stamps, the hips sink, and no step more.
+		{TEXT("War_Shield_Ultimate"), EPart::Start, OURS("Shield_Plant"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("War_Shield_Ultimate"), EPart::Held, OURS("Shield_Stand"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Shield Charge: bent behind the shield for as long as the run lasts, and the heave at its end.
+		{TEXT("War_Shield_Movement"), EPart::Held, OURS("Shield_Run"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+		{TEXT("War_Shield_Movement"), EPart::End, OURS("Shield_Heave"), EGoes::NotAcross},
+
+		// Shield Bash: a stamping step, and the rim driven up from the knee.
 		{TEXT("War_Shield_Heavy"), EPart::Start, OURS("Shield_Rise"), EGoes::NotAcross},
 
 		// Shield Wall: the rim rammed into the floor, a kick to the left and a kick to the right.

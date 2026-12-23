@@ -4,10 +4,19 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmWarPaint.h"
 #include "AbilitySystem/CataclysmWarSign.h"
+#include "Cataclysm.h"
+#include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
-/** What the picture run shows of War: those of its signs that are models (`CataclysmWarSign.h`), on the enemies and on the player. */
+/** What the picture run shows of War: its signs, on the enemies and on the player. EACH IS ON A PALE IMP AND ON A DARK
+ * SOLDIER BESIDE IT, because what is white is lost on the first and what is brown on the second (the coordinating session, 2026-12-23). */
 namespace CataclysmWarSignShots
 {
 	using namespace CataclysmModelLookShots;
@@ -28,9 +37,51 @@ namespace CataclysmWarSignShots
 		return Shown.IsEmpty() ? nullptr : Shown[0];
 	}
 
+	/** The three enemies and the follower stand there already; each soldier comes after them, further from the middle than its Imp. */
+	constexpr int32 FirstSoldier = 4;
+	constexpr double SoldierFurtherCm = 130.0;
+
+	FVector2D SoldierAt(int32 Which)
+	{
+		return EnemiesAt[Which] + FVector2D(0.0, EnemiesAt[Which].Y < 0.0 ? -SoldierFurtherCm : SoldierFurtherCm);
+	}
+
+	/** Once for the whole run. */
+	void StandTheSoldiers(FStage& Stage)
+	{
+		if (Stage.Staged.Num() > FirstSoldier)
+		{
+			return;
+		}
+		// WITHOUT A FOLLOWER its place is kept, so that the soldiers' numbers hold.
+		Stage.Staged.SetNum(FirstSoldier);
+		const float HalfHeight = GetDefault<ACataclysmLegionaryCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		FActorSpawnParameters Parameters;
+		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		for (int32 Which = 0; Which < UE_ARRAY_COUNT(EnemiesAt); ++Which)
+		{
+			ACataclysmEnemyCharacter* Soldier = Stage.World->SpawnActor<ACataclysmLegionaryCharacter>(
+				ACataclysmLegionaryCharacter::StaticClass(), Stage.Spot(SoldierAt(Which), HalfHeight), (-FVector(SoldierAt(Which), 0.0)).Rotation(), Parameters);
+			if (Soldier)
+			{
+				Soldier->DetachFromControllerPendingDestroy();
+				Soldier->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Soldier->SetHealth(100000000.0f);
+			}
+			if (!Soldier || !Soldier->GetMesh()->GetSkeletalMeshAsset())
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: a soldier of War has no body here; its pack has to be copied into this tree"));
+			}
+			Stage.Staged.Add(Soldier);
+		}
+	}
+
 	void OnEnemy(FStage& Stage, int32 Which, ECataclysmWarSign Sign, int32 Steps, float Seconds)
 	{
-		Stage.Expect(Put(Stage, Stage.Staged[Which].Get(), Sign, Steps, Seconds), TEXT("War's signs"));
+		for (const int32 One : {Which, FirstSoldier + Which})
+		{
+			Stage.Expect(Put(Stage, Stage.Staged[One].Get(), Sign, Steps, Seconds), TEXT("War's signs"));
+		}
 	}
 
 	/** Where on the picture a sign on one of the three enemies is: at the legs, or above them. */
@@ -42,6 +93,7 @@ namespace CataclysmWarSignShots
 
 	void First(FStage& Stage)
 	{
+		StandTheSoldiers(Stage);
 		OnEnemy(Stage, 0, ECataclysmWarSign::Plates, 8, 2.8f);
 		SayWhere(TEXT("plates"), Stage, 0, false);
 		OnEnemy(Stage, 1, ECataclysmWarSign::Earth, 1, 2.8f);
@@ -77,6 +129,32 @@ namespace CataclysmWarSignShots
 		SayWhere(TEXT("plates_three"), Stage, 2, false);
 	}
 
+	/** Those that are no models: the stripe of chalk, and the knee of whoever is stunned. */
+	void Fourth(FStage& Stage)
+	{
+		for (const int32 One : {0, FirstSoldier})
+		{
+			const AActor* On = Stage.Staged[One].Get();
+			if (!On || !FCataclysmWarPaint::Stripe(*On, 2.4f))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: the stripe of chalk could not be put on; has its material been made?"));
+			}
+		}
+		SayWhere(TEXT("stripe"), Stage, 0, false);
+		for (const int32 One : {1, FirstSoldier + 1})
+		{
+			if (AActor* On = Stage.Staged[One].Get())
+			{
+				// IT DOES NOT TAKE where one was stunned seconds ago, which the next floor's scene is late enough for.
+				if (!UCataclysmSkillEffects::ApplyStun(Stage.Player.Get(), On, 2.4f, 1.0f, /*bStunIsDesigned=*/true))
+				{
+					UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: %s could not be stunned"), *On->GetName());
+				}
+			}
+		}
+		SayWhere(TEXT("knee"), Stage, 1, false);
+	}
+
 	/** As much as twelve enemies wear at worst, four times over on each of the three that stand here. */
 	void Costliest(FStage& Stage)
 	{
@@ -102,12 +180,14 @@ namespace CataclysmWarSignShots
 		{
 			All.Add(static_cast<ECataclysmWarSign>(Index));
 		}
-		return FCataclysmWarSigns::FilesOf(All);
+		TArray<FString> Its = FCataclysmWarSigns::FilesOf(All);
+		Its.Add(FCataclysmWarPaint::StripeFile());
+		return Its;
 	}
 
-	const FMoment Moments[] = {{0.2f, &First}, {3.2f, &Second}, {6.0f, &Third}};
+	const FMoment Moments[] = {{0.2f, &First}, {3.2f, &Second}, {6.0f, &Third}, {8.8f, &Fourth}};
 
-	const FAdds Wars(FList{TEXT("War"), &Files, Moments, 9.0f, &Costliest, TEXT("clay to the hips, eight plates and leather, twelve times"), &ClayToTheHips,
+	const FAdds Wars(FList{TEXT("War"), &Files, Moments, 12.0f, &Costliest, TEXT("clay to the hips, eight plates and leather, twelve times"), &ClayToTheHips,
 						   TEXT("clay to the hips, four looks")});
 }
 

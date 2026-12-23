@@ -267,6 +267,37 @@ Glow = Skins * Lift;
 return Skins;
 """
 STRIPE_NUMBERS = {"Middle": 128.0, "Half": 19.0, "WideCm": 12.0, "From": 0.0, "Ends": 1.0e9, "Lift": 0.05}
+#: BRACED GUARD: a layer over the player's own shield. Its dents lie where these are, across and up as a share of the shield's half, with their size as a
+#: share of its narrower half. Worked out in the shield's own measures, because that model belongs to a pack and nothing of it is made here.
+DENTS = """
+const float3 Where_[6] = {float3(-0.24, 0.30, 0.30), float3(0.33, 0.06, 0.25), float3(-0.10, -0.34, 0.28), float3(0.20, 0.46, 0.20),
+                          float3(-0.46, -0.04, 0.21), float3(0.36, -0.36, 0.23)};
+float2 Half_ = max(float2(Wide, High), 1.0);
+float3 From_ = P - Middle;
+float2 At = float2(dot(From_, Across), dot(From_, Up));
+float A = Noise.Sample(NoiseSampler, At / 47 + 0.3).r, B = Noise.Sample(NoiseSampler, At / 9 + 0.7).r;
+float Bowl = 0, Rim = 0;
+float2 Leans = 0;
+[loop] for (int i = 0; i < 6; ++i)
+{
+    if (i + 0.5 > Dents) break;
+    float2 Off = (At - Where_[i].xy * Half_) / (min(Half_.x, Half_.y) * Where_[i].z) + (float2(A, B) - 0.5) * 0.35;
+    float Far = length(Off), In = saturate(1 - Far * Far);
+    Bowl = max(Bowl, In);
+    Leans += Off * 4 * In;
+    Rim = max(Rim, smoothstep(0.80, 0.97, Far) * smoothstep(1.16, 1.00, Far));
+}
+// THE METAL IS DRIVEN IN: it leans toward the middle of each dent, and its edge is scraped bare.
+Skin = normalize(N - 0.55 * (AcrossW * Leans.x + UpW * Leans.y));
+Cover = saturate(max(smoothstep(0.02, 0.30, Bowl) * 0.82, Rim * lerp(0.35, 0.9, B)));
+Rough = lerp(0.52, 0.30, Rim);
+Metal = 0.85;
+float3 Skins = lerp(lerp(float3(0.16, 0.15, 0.14), float3(0.07, 0.065, 0.06), Bowl), float3(0.50, 0.48, 0.45), Rim) * lerp(0.75, 1.15, B);
+Glow = Skins * Lift;
+return Skins;
+"""
+DENTS_NUMBERS = {"Wide": 40.0, "High": 40.0, "Dents": 0.0, "Lift": 0.03}
+DENTS_WAYS = {"Middle": (0.0, 0.0, 0.0), "Across": (1.0, 0.0, 0.0), "Up": (0.0, 0.0, 1.0)}
 #: The sign: the models it is put on, what moves it, its skin, whether both sides are drawn.
 SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, False), "Earth": (("EarthShin", "EarthThigh"), EARTH, SKIN, False),
          "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND_LEATHER, LEATHER_SKIN, True),

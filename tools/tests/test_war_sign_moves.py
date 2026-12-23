@@ -52,29 +52,33 @@ float4 main(float4 At : SV_Position) : SV_Target
 """
 
 
-def stripe():
-    asks = {"P": 3, "N": 3, "Now": 1} | dict.fromkeys(moves.STRIPE_NUMBERS, 1)
+LAYERS = {"Stripe": (moves.STRIPE, {"P": 3, "N": 3, "Now": 1} | dict.fromkeys(moves.STRIPE_NUMBERS, 1)),
+          "Dents": (moves.DENTS, {"P": 3, "N": 3, "AcrossW": 3, "UpW": 3} | dict.fromkeys(moves.DENTS_NUMBERS, 1) | dict.fromkeys(moves.DENTS_WAYS, 3))}
+
+
+def layer(name):
+    its, asks = LAYERS[name]
     return BEGIN + f"""
 cbuffer All {{ {' '.join(f'{kind(many)} In{what};' for what, many in asks.items())} }};
 Texture2D InNoise; SamplerState InNoiseSampler;
-{function('Stripe', moves.STRIPE, asks, moves.SKIN_GIVES, ('Noise',))}
+{function('Layer', its, asks, moves.SKIN_GIVES, ('Noise',))}
 float4 main(float4 At : SV_Position) : SV_Target
 {{
     Told_ Parameters = {{ At }};
     float3 Glow, Skin; float Rough, Metal, Cover;
-    float3 a = Stripe(Parameters, {', '.join('In' + what for what in asks)}, InNoise, InNoiseSampler, Glow, Skin, Rough, Metal, Cover);
+    float3 a = Layer(Parameters, {', '.join('In' + what for what in asks)}, InNoise, InNoiseSampler, Glow, Skin, Rough, Metal, Cover);
     return float4(a + Glow + Skin, Rough + Metal + Cover);
 }}
 """
 
 
-@pytest.mark.parametrize("name", [*moves.ALL, "Stripe"])
+@pytest.mark.parametrize("name", [*moves.ALL, *LAYERS])
 def test_the_words_compile(name, tmp_path):
     compilers = sorted(KITS.glob("*/x64/dxc.exe"))
     if not compilers:
         pytest.skip(f"no dxc.exe under {KITS}")
     file = tmp_path / f"{name}.hlsl"
-    file.write_text(stripe() if name == "Stripe" else words(name), encoding="utf-8")
+    file.write_text(layer(name) if name in LAYERS else words(name), encoding="utf-8")
     ran = subprocess.run([str(compilers[-1]), "-T", "ps_6_0", "-E", "main", "-WX", "-Fo", str(tmp_path / "out"), str(file)], capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stderr[:3000]
 

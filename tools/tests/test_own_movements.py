@@ -1,5 +1,6 @@
 """The arithmetic of the clips we make ourselves (`tools/own_movements.py`), on a body of straight limbs."""
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -76,6 +77,20 @@ def test_a_clip_begins_and_ends_standing(name):
         at = own.pose(base, parents, clip["keys"], second, BLADE)
         for bone in base:
             assert own.size(own.less(at[bone][0], base[bone][0])) < 0.6, f"{name} at {second}: {bone} is not where it stands"
+
+
+def test_a_clip_that_is_held_ends_as_it_begins():
+    """The game repeats it for as long as the skill lasts (`ECataclysmMovementPart::Held`), so a different end would be seen as a jerk each time."""
+    base, parents = body()
+    folder = Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "AbilitySystem"
+    held = {f"PM_Own_{name}" for file in folder.glob("CataclysmSkillMovements*.cpp")
+            for name in re.findall(r'EPart::Held, OURS\("(\w+)"\)', file.read_text(encoding="utf-8"))}
+    assert held, "no clip is held, so this reads the tables wrongly"
+    for name in sorted(held):
+        first, last = (own.pose(base, parents, CLIPS[name]["keys"], second, BLADE) for second in (0.0, CLIPS[name]["seconds"]))
+        for bone in base:
+            assert own.size(own.less(first[bone][0], last[bone][0])) < 0.05, f"{name}: {bone} ends elsewhere"
+            assert abs(own.dot(first[bone][1], last[bone][1])) > 0.99999, f"{name}: {bone} ends turned"
 
 
 @pytest.mark.parametrize("name", CLIPS)

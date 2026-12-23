@@ -654,6 +654,8 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 
 | Enchantment | What it changes |
 |---|---|
+| Your Braced Guard's store is spread over your next 3 non-spell hits, a third on each, instead of riding one | looks: dust and iron chips burst from each of your next three hits, fewer at each, instead of all at one. |
+| When your Fortress ends, it strikes every enemy within 6 meters for 40%-60% of all the damage you took during it | looks: the ring of shields flies apart, 6 meters out, with dust and bent iron scraps. |
 | Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in it | looks: a low wall of grit, as wide as the shield, shoots 6 meters ahead. |
 | Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does | looks: your shield itself flies from enemy to enemy, and at each one dust and sparks are knocked out as at the bash. |
 | Your Shield Bash strikes again 0.5 seconds later for 50%-70% of the damage it dealt | looks: half a second later the same clang of sparks and dust comes out of the enemy again. |

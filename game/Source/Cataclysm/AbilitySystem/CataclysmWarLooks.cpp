@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmWarLooks.h"
 
+#include "AbilitySystem/CataclysmWarPaint.h"
 #include "Components/StaticMeshComponent.h"
 
 namespace CataclysmWarLooksFile
@@ -29,8 +30,11 @@ namespace CataclysmWarLooksFile
 		{TEXT("War_Sword_Special"), EMoment::Wound, ESign::StuckSword, 1},
 		// CRIPPLED BY 30 PERCENT: clods to the knees, as the page says.
 		{TEXT("War_Sword_Special"), EMoment::Wound, ESign::Earth, 2},
-		// THE AURA: `While` is on whoever carries it, `Cursed` on an enemy inside it.
-		{TEXT("War_All_Aura"), EMoment::While, ESign::BannerCloth, 1},
+		// THE USER'S SIDE wears cloth inside the aura, near Fortress and behind Shield Wall.
+		{TEXT("War_All_Aura"), EMoment::Sheltered, ESign::BannerCloth, 1},
+		{TEXT("War_Shield_Ultimate"), EMoment::Sheltered, ESign::BannerCloth, 1},
+		{TEXT("War_Shield_Special"), EMoment::Sheltered, ESign::BannerCloth, 1},
+		// AND ON AN ENEMY INSIDE THE AURA.
 		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Plates, 2},
 		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Earth, 1},
 	};
@@ -59,6 +63,11 @@ namespace CataclysmWarLooksFile
 		// BLADESTORM'S ENCHANTMENT throws the same short swords.
 		{TEXT("War_Sword_Ultimate"), EMoment::Flight, TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"),
 		 TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade"), 0.0f, false, 4.0f, 0.9f, false},
+		// FORTRESS: eight shields round the user. At its end they fall over where they stand, or, with the enchantment, fly as far as it strikes.
+		{TEXT("War_Shield_Ultimate"), EMoment::While, TEXT("/Game/Effects/Meshes/SM_War_RingOfShields.SM_War_RingOfShields"),
+		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 0.0f, 1.1f, true},
+		{TEXT("War_Shield_Ultimate"), EMoment::AllRound, TEXT("/Game/Effects/Meshes/SM_War_RingOfShields.SM_War_RingOfShields"),
+		 TEXT("/Game/Effects/Materials/M_War_Ring.M_War_Ring"), 0.0f, true, 600.0f, 1.1f, true},
 		// SHIELD CHARGE: the heap reaches its height in the second the run lasts, and collapses where the run ended.
 		{TEXT("War_Shield_Movement"), EMoment::Carried, TEXT("/Game/Effects/Meshes/SM_War_Heap.SM_War_Heap"),
 		 TEXT("/Game/Effects/Materials/M_War_Heap.M_War_Heap"), 52.0f, true, 1.0f, 1.9f, true},
@@ -85,8 +94,18 @@ namespace CataclysmWarLooksFile
 	/** Long enough ago that nothing of it still moves into its place. */
 	constexpr float SettledSeconds = -10.0f;
 
+	/** BRACED GUARD: each blow it takes leaves a dent in the shield. */
+	bool Dents(FName SkillRow, TOptional<EMoment> Moment)
+	{
+		return SkillRow == FName(TEXT("War_Shield_Support")) && (!Moment || *Moment == EMoment::Blocked);
+	}
+
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
+		if (Dents(SkillRow, Moment))
+		{
+			return true;
+		}
 		const auto Is = [&](const auto& Row) { return SkillRow == FName(Row.SkillRow) && (!Moment || *Moment == Row.Moment); };
 		for (const FRow& Row : Signs)
 		{
@@ -123,6 +142,10 @@ namespace CataclysmWarLooksFile
 				Files.AddUnique(Row.Model);
 				Files.AddUnique(Row.Material);
 			}
+		}
+		if (Dents(SkillRow, {}))
+		{
+			Files.Add(FCataclysmWarPaint::DentsFile());
 		}
 		return Files;
 	}
@@ -170,6 +193,11 @@ namespace CataclysmWarLooksFile
 	 */
 	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
 	{
+		if (Dents(SkillRow, Moment))
+		{
+			FCataclysmWarPaint::Dent(User);
+			return;
+		}
 		USceneComponent* const On = User.GetRootComponent();
 		for (const FGear& Row : Gear)
 		{

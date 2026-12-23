@@ -49,7 +49,8 @@ CATACLYSM_WAR_LOOKS_TEST(FCataclysmWarLooksKindTest, "Cataclysm.WarLooks.EachSki
 	TestTrue(TEXT("War's is one of the kinds the game asks"), FCataclysmOtherLook::All().Contains(&Look));
 	int32 Skills = 0;
 	for (const TCHAR* Skill : {TEXT("War_Sword_Support"), TEXT("War_Sword_Heavy"), TEXT("War_Sword_Ultimate"), TEXT("War_Sword_Special"),
-							   TEXT("War_Shield_Movement"), TEXT("War_All_Aura")})
+							   TEXT("War_Shield_Movement"), TEXT("War_Shield_Ultimate"), TEXT("War_Shield_Special"), TEXT("War_Shield_Support"),
+							   TEXT("War_All_Aura")})
 	{
 		++Skills;
 		TestTrue(*FString::Printf(TEXT("%s shows models"), Skill), Look.Has(FName(Skill), {}));
@@ -57,7 +58,7 @@ CATACLYSM_WAR_LOOKS_TEST(FCataclysmWarLooksKindTest, "Cataclysm.WarLooks.EachSki
 		TestTrue(*FString::Printf(TEXT("%s has effects as well"), Skill), FCataclysmSkillVisuals::Table().ContainsByPredicate(
 			[Skill](const FCataclysmSkillVisual& Row) { return FName(Row.SkillRow) == FName(Skill); }));
 	}
-	TestEqual(TEXT("six were asked"), Skills, 6);
+	TestEqual(TEXT("nine were asked"), Skills, 9);
 	TestFalse(TEXT("no skill of another damage type does"), Look.Has(FName(TEXT("Demonic_Dagger_Heavy")), {}));
 	TestFalse(TEXT("nor does a basic attack"), Look.Has(FName(TEXT("War_Sword_Basic")), {}));
 	TestFalse(TEXT("nor one of these at another moment"), Look.Has(FName(TEXT("War_Sword_Heavy")), ECataclysmVisualMoment::Way));
