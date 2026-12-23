@@ -576,6 +576,14 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
+	// AS FULL AS THE HEALTH THE BLOW GAINS FROM IS EMPTY (Searing Hook: "bigger when you are wounded").
+	if (Moment == ECataclysmVisualMoment::Way && UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HealthMissing")))
+	{
+		const UAbilitySystemComponent* const Mine = GetAbilitySystemComponentFromActorInfo();
+		const float Most = Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+		const float Now = Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
+		Place.Strength = Most > 0.0f ? FMath::Clamp(1.0f - Now / Most, 0.0f, 1.0f) : 0.0f;
+	}
 	// THE USER'S BODY DOES NOTHING when a device casts it, so what is drawn on that body as it does is the device's.
 	const bool bTheDeviceDoesIt = Device && Moment == ECataclysmVisualMoment::Cast;
 	if (!bTheDeviceDoesIt)
@@ -6716,6 +6724,17 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 				continue;
 			}
 			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ChainedHit, Delivery);
+			// AND WHERE THE TWO MET (2026-12-23): out of the one struck, the way the thrown one came.
+			if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ThrownInto))
+			{
+				const FVector Way = (Other->GetActorLocation() - StruckFrom[Each]).GetSafeNormal2D();
+				DrawItsOwnEffects(ECataclysmVisualMoment::ThrownInto, StruckFrom[Each], StruckFrom[Each] + Way * SeenPastTheMeetingCm, Other);
+			}
+			else
+			{
+				FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::StruckAgain, Other->GetActorLocation(), StruckFrom[Each], 0.0f, Other,
+														 TypeItsEffectsAreDrawnAs());
+			}
 			++ThrownIntoOthersStruck;
 			++StruckByThisChain;
 			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw %s into %s for %.0f."), *SkillName, *GetNameSafe(Mover),

@@ -76,7 +76,9 @@ def test_every_number_inside_rand_has_a_point(spec):
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
-                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds"}
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds",
+                     *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
+                                                         "HeldFire", "Comet"))}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -95,7 +97,12 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Slam_Demonic", "NS_Settle_Demonic"),
             # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
             ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
-            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
+            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"),
+            # The Axe and the Fist: what flies or stays on a body has its flash where it strikes, and what an enchantment adds has the skill's.
+            *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Whirl", "Lodged", "Cord", "Hook", "Wedge", "Skid", "Coal", "Streak")),
+            ("NS_Chop_Demonic", "NS_Nick_Demonic"), ("NS_Rack_Demonic", "NS_Nick_Demonic"), ("NS_Butcher_Demonic", "NS_Chop_Demonic", "NS_Nick_Demonic"),
+            ("NS_KillCut_Demonic", "NS_Streak_Demonic", "NS_Bite_Demonic"), ("NS_Pyre_Demonic", "NS_Body_Glow"), ("NS_Blood_Demonic", "NS_Splash_Demonic"),
+            ("NS_TallFire_Demonic", "NS_Splash_Demonic"), ("NS_HeldFire_Demonic", "NS_Body_Glow"), ("NS_Comet_Demonic", "NS_Slam_Demonic"))
 ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
@@ -154,8 +161,8 @@ def drawn_by_radius():
         no_skill = row.endswith(("_Device", "_AnyStrike"))
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=") for part in shapes[row].split(";")) if not no_skill else {}
-        # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m and the ring's 5 m, which the effects are made at.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "LeftBehind") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

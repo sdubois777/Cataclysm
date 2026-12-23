@@ -1557,6 +1557,12 @@ public:
 	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
 	static constexpr double SeenAsDraggedCm = 30.0;
 
+	/** From how far a skill has to put its user for the way there to be drawn, in cm: less is a step the body makes anyway. */
+	static constexpr double SeenAsAStepCm = 100.0;
+
+	/** How far past where two enemies met the look of their meeting points, in cm: it only has to give a direction. */
+	static constexpr double SeenPastTheMeetingCm = 100.0;
+
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 

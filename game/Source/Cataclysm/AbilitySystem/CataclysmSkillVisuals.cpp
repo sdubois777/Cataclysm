@@ -682,13 +682,13 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulder
 	return Lasting;
 }
 
-void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm,
-										 bool bFromADevice)
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
+																	   float StrikesToEachSideCm, bool bFromADevice)
 {
 	const bool bHas = CataclysmSkillVisualsFile::HasAt(SkillRow, ECataclysmVisualMoment::Flight);
 	if (!User || !bHas || !Shot.GetRootComponent() || !HasOwn(SkillRow))
 	{
-		return;
+		return {};
 	}
 	// WHAT EVERY SHOT IS DRAWN WITH GOES ONLY ONCE THIS SKILL'S OWN HAS BEGUN: with too many in the air it may not, and then the shot
 	// keeps the usual one. Listed first, because its own joins the same components.
@@ -698,12 +698,13 @@ void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName Skill
 					 StrikesToEachSideCm, bFromADevice);
 	if (!Own.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
 	{
-		return;
+		return Own;
 	}
 	for (UNiagaraComponent* One : Usual)
 	{
 		One->DestroyComponent();
 	}
+	return Own;
 }
 
 float FCataclysmSkillVisuals::SpentTimesAsLarge(float ShareOfWhatItHolds)

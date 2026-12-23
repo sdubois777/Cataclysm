@@ -300,6 +300,7 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		{TEXT("Demonic_Greataxe_Movement"), 0.35f, 0.5f, false},
 		{TEXT("Demonic_Greataxe_Ultimate"), 0.2f, 0.6f, true},
 		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
+		{TEXT("Demonic_Axe_Support"), 0.0f, 0.6f, true},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{

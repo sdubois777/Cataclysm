@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -2379,10 +2380,17 @@ void ACataclysmProjectile::CarryBy(const FVector& Delta)
 	}
 }
 
+bool ACataclysmProjectile::HasComeBack() const
+{
+	return bFinished
+		&& (StopReason == CataclysmProjectileStopReasons::CameBack || StopReason == CataclysmProjectileStopReasons::RecalledToTheHand);
+}
+
 void ACataclysmProjectile::SetDownWhatItCarries()
 {
 	AActor* Firer = Carried.Get();
 	Carried.Reset();
+	FCataclysmSkillVisuals::EndLasting(CarriedLooks);
 	if (!Firer)
 	{
 		return;

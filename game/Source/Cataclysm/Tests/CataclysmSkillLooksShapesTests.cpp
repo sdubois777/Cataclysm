@@ -32,6 +32,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
@@ -1454,6 +1455,278 @@ bool FCataclysmLooksAddedStepTest::RunTest(const FString&)
 	if (TestTrue(TEXT("**THE STRIKE AT THE MOST ARMOURED IS SEEN**"), Struck.Num() >= 1))
 	{
 		TestTrue(TEXT("on that enemy"), Struck[0].Body.Get() == Next);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THE DEMONIC AXE AND FIST, AND SEVEN ENCHANTMENTS OF THE OTHER THREE WEAPONS, 2026-12-23. These read the shipped table and give no rows.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksHeldRackTest, "Cataclysm.SkillLooksShapes.TheAxesOfAHeldRackBurnHotterTheLongerItIsHeldAndThoseOfAnOrdinaryOneDoNot")
+
+bool FCataclysmLooksHeldRackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bHeld : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const TCHAR* const Bill = TEXT("Demonic_Axe_Ultimate");
+		FUser User(World, TEXT("Axe"));
+		if (bHeld && User.System)
+		{
+			Wears(User, {{UCataclysmProjectileSkill::RackHeldManaPerThrowStat, 3.0f}});
+		}
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Bill) : nullptr;
+		if (!TestTrue(TEXT("set-up: Butcher's Bill and an enemy"), Skill && EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f)))
+			|| !TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(6.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		if (!TestTrue(TEXT("each axe has its tail of flame"), AskedOf(Answer, Bill, EMoment::Flight).Num() >= 5)
+			|| !TestTrue(TEXT("set-up: and each was told how hot it is"), Answer.Strengths.Num() >= 5))
+		{
+			return false;
+		}
+		TestEqual(TEXT("the first as they are made"), Answer.Strengths[0], 0.0f, 0.001f);
+		if (bHeld)
+		{
+			TestTrue(TEXT("**HELD, THE LAST BURNS HOTTER**"), Answer.Strengths.Last() > 0.15f);
+		}
+		else
+		{
+			TestEqual(TEXT("**THE LAST OF AN ORDINARY RACK AS THE FIRST**"), FMath::Max(Answer.Strengths), 0.0f, 0.001f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksAtAPlaceTest, "Cataclysm.SkillLooksShapes.AnAxeThrownAtAPlaceStrikesStoneAndOneThrownAtAnEnemyStrikesThat")
+
+/** Emberhaul, with the row that lets it go to the aimed place, and an enemy in reach or none. */
+bool FCataclysmLooksAtAPlaceTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bEnemy : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const TCHAR* const Haul = TEXT("Demonic_Axe_Movement");
+		FUser User(World, TEXT("Axe"));
+		if (User.System)
+		{
+			Wears(User, {{UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat, 1.0f}});
+		}
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Haul) : nullptr;
+		if (bEnemy)
+		{
+			EnemyAt(World, FVector(8.0f * M, 0.0f, 0.0f));
+		}
+		if (!TestTrue(TEXT("set-up: Emberhaul is used"), Skill && User.UseAimedAt(*Skill, FVector(8.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(TEXT("the cord is seen once"), AskedOf(Answer, Haul, EMoment::Leave).Num(), 1);
+		TestEqual(bEnemy ? TEXT("no stone beside an enemy") : TEXT("**STONE WHERE NOBODY STOOD**"), AskedOf(Answer, Haul, EMoment::AtAPlace).Num(), bEnemy ? 0 : 1);
+		TestEqual(bEnemy ? TEXT("**THE ENEMY IS STRUCK**") : TEXT("and no wound"), AskedOf(Answer, Haul, EMoment::Hit).Num(), bEnemy ? 1 : 0);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksCutTest, "Cataclysm.SkillLooksShapes.ABurningCutLiesWhereAnEnemyFellAndRunsIntoWhoWalksOverIt")
+
+bool FCataclysmLooksCutTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Heats = TEXT("Demonic_Axe_Support");
+	FUser User(World, TEXT("Axe"));
+	if (User.System)
+	{
+		Wears(User, {{UCataclysmSelfBuffSkill::KillDropsACutSecondsStat, 5.0f}});
+	}
+	UCataclysmSelfBuffSkill* Skill = User.System ? Cast<UCataclysmSelfBuffSkill>(User.Learn(Heats)) : nullptr;
+	const ACataclysmEnemyCharacter* Fallen = EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Butcher's Heat is used"), Skill && Fallen && User.UseAimedAt(*Skill, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	Skill->NoteKillOf(Fallen);
+	const auto Lies = AskedOf(Answer, Heats, EMoment::LeftBehind);
+	if (TestEqual(TEXT("**A CUT LIES THERE**"), Lies.Num(), 1))
+	{
+		TestTrue(TEXT("where the enemy fell"), FVector::Dist2D(Lies[0].At, Fallen->GetActorLocation()) < 1.0f);
+		TestEqual(TEXT("smaller than its ring"), Lies[0].DrawnCm, UCataclysmSelfBuffSkill::CutDrawnCm, 0.1f);
+	}
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("CONTROL: far from it nothing runs"), AskedOf(Answer, Heats, EMoment::Step).Num(), 0);
+	User.Character->SetActorLocation(FVector(5.0f * M, 0.0f, 0.0f));
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	const auto Runs = AskedOf(Answer, Heats, EMoment::Step);
+	if (TestEqual(TEXT("**AND RUNS INTO THE USER**"), Runs.Num(), 1))
+	{
+		TestTrue(TEXT("from the cut"), FVector::Dist2D(Runs[0].At, Fallen->GetActorLocation()) < 1.0f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSevenTest, "Cataclysm.SkillLooksShapes.EnchantmentsOfTheDaggerTheGreataxeAndTheWarhammerAreSeenAndNotWithoutThem")
+
+/** Slipstream, Burning Wrath held, Molten Crush, Crater and Everywhere at Once: each once with its row and once without. */
+bool FCataclysmLooksSevenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bRow : {false, true})
+	{
+		const int32 Seen = bRow ? 1 : 0;
+		const auto With = [&](const TCHAR* Weapon, const TCHAR* Skill, const TCHAR* Stat, float Value, ECataclysmStatBucket Bucket, TFunctionRef<void(FUser&, UWorld*, UCataclysmSkillTemplate&)> Then,
+							  EMoment Moment, const TCHAR* What, bool bAtLeast = false)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			FUser User(World, Weapon);
+			if (bRow && User.System)
+			{
+				FCataclysmStatModifier Worn;
+				Worn.Bucket = Bucket;
+				Worn.Source = ECataclysmModifierSource::Enchantment;
+				Worn.Value = Value;
+				TMap<FName, FCataclysmStatInputs> Lines;
+				Lines.FindOrAdd(FName(Stat)).Modifiers.Add(Worn);
+				User.System->SetStatInputs(MoveTemp(Lines));
+			}
+			UCataclysmSkillTemplate* Made = User.System ? User.Learn(Skill) : nullptr;
+			if (!TestNotNull(*FString::Printf(TEXT("set-up: %s"), Skill), Made))
+			{
+				return;
+			}
+			Then(User, World, *Made);
+			const int32 Found = AskedOf(Answer, Skill, Moment).Num();
+			TestTrue(*FString::Printf(TEXT("**%s** %s: seen %d times"), What, bRow ? TEXT("with its row") : TEXT("without it"), Found),
+					 bRow && bAtLeast ? Found >= 1 : Found == Seen);
+		};
+		const auto Use = [this](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill, const FVector& At, float Seconds)
+		{
+			TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(Skill, At));
+			CataclysmTestWorld::RunClock(World, Seconds);
+		};
+		With(TEXT("Dagger"), TEXT("Demonic_Dagger_Support"), UCataclysmSelfBuffSkill::BuffRearHitsAfterMovingSecondsStat, 1.0f, ECataclysmStatBucket::Flat,
+			 [&](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill)
+			 {
+				 Use(User, World, Skill, FVector(M, 0.0f, 0.0f), 1.0f);
+				 User.System->NoteMovementSkillEnded();
+			 }, EMoment::Arrive, TEXT("FLAMES OFF THE BODY AFTER A MOVEMENT SKILL"));
+		With(TEXT("Greataxe"), TEXT("Demonic_Greataxe_Support"), UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, ECataclysmStatBucket::Flat,
+			 [&](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill) { Use(User, World, Skill, FVector(M, 0.0f, 0.0f), 1.0f); }, EMoment::HeldOn,
+			 TEXT("FIRE ROUND WHO HOLDS BURNING WRATH"));
+		With(TEXT("Warhammer"), TEXT("Demonic_Warhammer_Heavy"), UCataclysmSkillTemplate::KnockbackThrowsIntoOthersPercentStat, 50.0f, ECataclysmStatBucket::Flat,
+			 [&](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill)
+			 {
+				 EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+				 EnemyAt(World, FVector(5.0f * M, 0.0f, 0.0f));
+				 Use(User, World, Skill, FVector(2.0f * M, 0.0f, 0.0f), 2.0f);
+			 }, EMoment::ThrownInto, TEXT("WHERE TWO THROWN ENEMIES MEET"), /*bAtLeast=*/true);
+		// THE ENCHANTMENT'S ROW DOUBLES THE RANGE: from 9 metres to 18.
+		With(TEXT("Warhammer"), TEXT("Demonic_Warhammer_Movement"), UCataclysmSkillTemplate::SkillRangeStat, 1.0f, ECataclysmStatBucket::Increased,
+			 [&](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill) { Use(User, World, Skill, FVector(8.0f * M, 0.0f, 0.0f), 1.5f); }, EMoment::Carried,
+			 TEXT("FIRE BEHIND THE LONG LEAP"));
+		With(TEXT("Dagger"), TEXT("Demonic_Dagger_Ultimate"), UCataclysmMovementSkill::FlickerArrivesNearestAimStat, 1.0f, ECataclysmStatBucket::Flat,
+			 [&](FUser& User, UWorld* World, UCataclysmSkillTemplate& Skill)
+			 {
+				 EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f));
+				 EnemyAt(World, FVector(-6.0f * M, 0.0f, 0.0f));
+				 Use(User, World, Skill, FVector(6.0f * M, 0.0f, 0.0f), 1.0f);
+			 }, EMoment::Step, TEXT("A LINE TO WHERE THE PLAYER POINTS"), /*bAtLeast=*/true);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksWoundedTest, "Cataclysm.SkillLooksShapes.ABlowThatGainsFromMissingHealthIsDrawnAsFullAsMuchIsMissing")
+
+/** Searing Hook, unhurt and with a quarter of the health left. */
+bool FCataclysmLooksWoundedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const float Left : {1.0f, 0.25f})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const TCHAR* const Hook = TEXT("Demonic_Fist_Heavy");
+		FUser User(World, TEXT("Fist"));
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Hook) : nullptr;
+		if (!TestTrue(TEXT("set-up: Searing Hook and an enemy"), Skill && EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		const float Most = User.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		User.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Most * Left);
+		TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(1.5f * M, 0.0f, 0.0f)));
+		CataclysmTestWorld::RunClock(World, 1.5f);
+		const auto Ways = AskedOf(Answer, Hook, EMoment::Way);
+		if (TestEqual(TEXT("its half circle, once"), Ways.Num(), 1))
+		{
+			// A LITTLE HEALTH COMES BACK during the swing.
+			TestEqual(TEXT("**AS FULL AS THE HEALTH IS EMPTY**"), Ways[0].Strength, 1.0f - Left, 0.05f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksWaveAloneTest, "Cataclysm.SkillLooksShapes.ARushSentAheadIsAWedgeThatFliesAloneAndARunOneBeforeTheBody")
+
+bool FCataclysmLooksWaveAloneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	for (const bool bSent : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		const TCHAR* const Rush = TEXT("Demonic_Fist_Movement");
+		FUser User(World, TEXT("Fist"));
+		if (bSent && User.System)
+		{
+			Wears(User, {{UCataclysmMovementSkill::MovementSendsAWaveStat, 1.0f}});
+		}
+		UCataclysmMovementSkill* Skill = User.System ? Cast<UCataclysmMovementSkill>(User.Learn(Rush)) : nullptr;
+		if (!TestTrue(TEXT("set-up: Cinder Rush is used"), Skill && User.UseAimedAt(*Skill, FVector(10.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.3f);
+		TestEqual(bSent ? TEXT("**THE WEDGE FLIES**") : TEXT("nothing flies"), AskedOf(Answer, Rush, EMoment::Flight).Num(), bSent ? 1 : 0);
+		TestEqual(bSent ? TEXT("and none is before the body") : TEXT("**THE WEDGE IS BEFORE THE BODY**"), AskedOf(Answer, Rush, EMoment::Carried).Num(), bSent ? 0 : 1);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLodgedTest, "Cataclysm.SkillLooksShapes.AWeaponInABodyHasItsStrikingPartThereAndItsGripOutside")
+
+/** A weapon 80 cm long whose far end is at the mesh's +Z, thrown along X. */
+bool FCataclysmLooksLodgedTest::RunTest(const FString&)
+{
+	const FBoxSphereBounds Bounds(FVector(0.0, 0.0, 40.0), FVector(15.0, 3.0, 40.0), 45.0);
+	const FVector Where(100.0, 50.0, 120.0);
+	for (const TCHAR* const Base : {TEXT("Weapon_Axe"), TEXT("Weapon_Dagger")})
+	{
+		// WITHOUT A TABLE no row turns the grip, and the base's name alone says whether it has a point.
+		const FTransform Sits = UCataclysmWeaponMeshes::LodgedFor(nullptr, FName(Base), Bounds, 1.5f, Where, FVector::ForwardVector);
+		const FVector Strikes = Sits.TransformPosition(UCataclysmWeaponMeshes::StrikingPart(nullptr, FName(Base), Bounds));
+		const FVector Grip = Sits.TransformPosition(FVector::ZeroVector);
+		TestTrue(*FString::Printf(TEXT("%s: **what strikes is at the wound** (%s)"), Base, *Strikes.ToString()), Strikes.Equals(Where, 0.1));
+		TestTrue(*FString::Printf(TEXT("%s: the grip is on the side it came from (%s)"), Base, *Grip.ToString()), Grip.X < Where.X - 20.0);
+		TestTrue(*FString::Printf(TEXT("%s: at its own size"), Base), Sits.GetScale3D().Equals(FVector(1.5), 1.0e-4));
+		TestEqual(*FString::Printf(TEXT("%s: an axe's haft hangs down and a blade's hilt stands up"), Base), Grip.Z > Where.Z, FCString::Strstr(Base, TEXT("Dagger")) != nullptr);
 	}
 	return true;
 }

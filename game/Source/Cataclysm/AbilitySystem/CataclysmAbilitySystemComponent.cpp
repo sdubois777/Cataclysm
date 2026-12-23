@@ -7657,6 +7657,9 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillEnded()
 	// JAWS FIRST OF THE MAW'S TREE EATS WHERE IT ENDED (2026-12-22), and then the rows hear that it did.
 	UCataclysmMawPrey::NoteMovementSkillEnded(this);
 
+	// AND FLAMES STREAM OFF THE USER for the second in which each hit counts as from behind (Slipstream's skill enchantment, 2026-12-23).
+	UCataclysmSelfBuffSkill::ShowItStrikesFromBehindNow(GetAvatarActor());
+
 	ActOnEvent(FName(TEXT("movement_skill_ends")));
 }
 
@@ -12500,9 +12503,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				}
 				else
 				{
-					UCataclysmSkillEffects::DealRemainingDamageOverTime(
-						Self, const_cast<AActor*>(EventTarget), Action.Percent,
-						Action.Ailment, /*bEndEach=*/false);
+					// AND SEEN (2026-12-23): what it still had to suffer bursts out of it.
+					const FVector Stood = EventTarget->GetActorLocation();
+					if (UCataclysmSkillEffects::DealRemainingDamageOverTime(
+							Self, const_cast<AActor*>(EventTarget), Action.Percent, Action.Ailment, /*bEndEach=*/false) > 0)
+					{
+						FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, Stood, Stood, PaidAtOnceSeenCm);
+					}
 				}
 				NoteTriggerFired(Action);
 			}
