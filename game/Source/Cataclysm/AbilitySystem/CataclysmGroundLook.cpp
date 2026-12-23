@@ -13,6 +13,9 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "TimerManager.h"
 
 namespace CataclysmGroundLookFile
@@ -26,6 +29,8 @@ namespace CataclysmGroundLookFile
 	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
 	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
+	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
+	constexpr float SettleRadiusCm = 500.0f;
 	constexpr const TCHAR* RockPaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
 	/** Each one metre high, its foot about half a metre across. */
 	const TCHAR* const RockShapes[] = {
@@ -34,11 +39,11 @@ namespace CataclysmGroundLookFile
 
 	/** THE DEPTHS WERE LOOKED AT, 2026-12-23: 80 cm carries from the game's camera, and at 140 a small pit's walls show stripes. */
 	constexpr FCataclysmGroundLookRow Rows[] = {
-		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 16, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Ultimate"), Bowl, 110.0f, 30, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 36, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Ultimate"), Bowl, 110.0f, 60, 0.0f, 0.0f},
 		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f},
 		{TEXT("Demonic_Warhammer_Special"), nullptr, 0.0f, 0, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 6, 150.0f, 2.5f},
+		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 9, 150.0f, 2.5f},
 		// NO STONES FLY: "rocks only for the Warhammer" (the approved page).
 		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 0, 0.0f, 0.0f, LavaBubbles},
 		{TEXT("Demonic_Greataxe_Heavy"), Slag, 25.0f, 0, 0.0f, 0.0f, LavaBubbles},
@@ -99,6 +104,7 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			Files.Add(Row->GroundSystem);
 		}
+		Files.Add(Settle);
 		if (!Row->Material || Row->Stones > 0)
 		{
 			Files.Add(RockPaint);
@@ -155,6 +161,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 	}
 	Drawn->RegisterComponent();
 	Made->Decal = Drawn;
+	Made->Settles.Add({OnTheFloor, RadiusCm});
 	if (Row->Stones > 0)
 	{
 		Made->ThrowStones(Row->Stones, RadiusCm);
@@ -267,7 +274,8 @@ ACataclysmGroundLook* ACataclysmGroundLook::Raise(AActor& User, FName SkillRow, 
 			const float Late = WholeCm > 0.0f ? RidgeRunsSeconds * (GoneCm + AtCm) / WholeCm : 0.0f;
 			// LOWER BESIDE THE USER: rocks of the full height hid the player from the camera (seen 2026-12-23).
 			const float HighCm = Lot.FRandRange(LowestRockCm, HighestRockCm)
-				* FMath::GetMappedRangeValueClamped(FVector2f(0.0f, FullHeightAfterCm), FVector2f(0.35f, 1.0f), GoneCm + AtCm);
+				* FMath::GetMappedRangeValueClamped(FVector2f(0.0f, FullHeightAfterCm), FVector2f(0.35f, 1.0f),
+													static_cast<float>(FVector::Dist2D(Near + Along * AtCm, OnTheFloor)));
 			const float Wide = Lot.FRandRange(1.8f, 2.6f);
 			// THE TALL ONES STAND ON THE LINE and lean to one side of it and the other.
 			const float Leans = (Index % 2 ? 1.0f : -1.0f) * Lot.FRandRange(2.0f, 11.0f);
@@ -290,6 +298,8 @@ ACataclysmGroundLook* ACataclysmGroundLook::Raise(AActor& User, FName SkillRow, 
 			}
 		}
 		GoneCm += LongCm;
+		Made->Settles.Add({Near + Along * LongCm * 0.25, LongCm * 0.25f});
+		Made->Settles.Add({Near + Along * LongCm * 0.75, LongCm * 0.25f});
 	}
 	Made->PaintTheRocks(DamageType);
 	return Made;
@@ -302,11 +312,13 @@ void ACataclysmGroundLook::ThrowStones(int32 Count, float RadiusCm)
 	{
 		const float Turn = UE_TWO_PI * (Index + Lot.FRandRange(-0.4f, 0.4f)) / Count;
 		const FVector Out(FMath::Cos(Turn), FMath::Sin(Turn), 0.0);
-		const float UpCmASecond = Lot.FRandRange(360.0f, 760.0f);
+		// ALL HAVE LANDED WITHIN 0.7 SECONDS.
+		const float UpCmASecond = Lot.FRandRange(190.0f, 320.0f);
 		const float FliesSeconds = 2.0f * UpCmASecond / 980.0f;
-		// TO THE EDGE AND A LITTLE PAST IT, from halfway out.
-		const float LandsCm = RadiusCm * Lot.FRandRange(0.8f, 1.2f);
-		const float Size = Lot.FRandRange(0.16f, 0.42f);
+		// ONE IN NINE IS LARGE and falls near; most are small and fly to the edge and a little past it.
+		const bool bLarge = Index % 9 == 0;
+		const float LandsCm = RadiusCm * (bLarge ? Lot.FRandRange(0.6f, 0.85f) : Lot.FRandRange(0.7f, 1.25f));
+		const float Size = bLarge ? Lot.FRandRange(0.24f, 0.36f) : 0.05f + 0.13f * FMath::Square(Lot.FRand());
 		const FQuat Lies = FRotator(Lot.FRandRange(60.0f, 110.0f), Lot.FRandRange(0.0f, 360.0f), 0.0f).Quaternion();
 		AddRock(FTransform(Lies, GetActorLocation() + Out * LandsCm, FVector(Size * 1.5, Size * 1.5, Size)),
 				Lot.FRandRange(0.0f, 0.06f), 0.0f,
@@ -335,7 +347,7 @@ void ACataclysmGroundLook::AddRock(const FTransform& Where, float LateSeconds, f
 	// FROM THIS ACTOR: a component that is not in the world yet does not know where it stands, and a place in the world given to it
 	// comes out twice as far away.
 	const int32 Added = Rocks[Shape]->AddInstance(Where.GetRelativeTransform(GetActorTransform()), /*bWorldSpace=*/false);
-	const float Told[] = {LateSeconds, RisesCm, 0.0f, static_cast<float>(ThrownAt.X), static_cast<float>(ThrownAt.Y),
+	const float Told[] = {LateSeconds, RisesCm, Lot.FRand(), static_cast<float>(ThrownAt.X), static_cast<float>(ThrownAt.Y),
 						  static_cast<float>(ThrownAt.Z)};
 	Rocks[Shape]->SetCustomData(Added, MakeArrayView(Told), /*bMarkRenderStateDirty=*/false);
 }
@@ -396,6 +408,21 @@ void ACataclysmGroundLook::Close()
 		if (Paint)
 		{
 			Paint->SetScalarParameterValue(CataclysmGroundLookFile::ClosesAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
+		}
+	}
+	// LOW DUST AND CRUMBS where it shuts.
+	if (UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(CataclysmGroundLookFile::Settle))
+	{
+		for (const FSettles& One : Settles)
+		{
+			UNiagaraComponent* Dust = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				GetWorld(), System, One.At, FRotator::ZeroRotator, FVector(One.RadiusCm / CataclysmGroundLookFile::SettleRadiusCm),
+				/*bAutoDestroy=*/true, /*bAutoActivate=*/false);
+			if (Dust)
+			{
+				Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
+				Dust->Activate(/*bReset=*/true);
+			}
 		}
 	}
 	SetLifeSpan(ClosingSeconds);

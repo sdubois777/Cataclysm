@@ -34,6 +34,7 @@
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For a skill gadget's clock, its skill and which skills it may cast. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -5992,6 +5993,11 @@ int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& P
 	{
 		KeepTheSkillTrapNearest(Unarmed, Place);
 	}
+	// THE SHOCKWAVE ITSELF, as far as it arms (2026-12-23). Not for the row that arms the nearest one only, which names none.
+	if (!bNearestOnly)
+	{
+		FCataclysmSkillVisuals::PlayForADevice(Player, ECataclysmVisualMoment::DeviceWave, Place, Place, RadiusCm);
+	}
 	for (ACataclysmMinion* Each : Unarmed)
 	{
 		// AS IF ITS ARMING TIME HAD PASSED, AND DRAWN ARMED (H2). Its life span and the cap as they were. AND `trap_armed`
@@ -6000,6 +6006,10 @@ int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& P
 		Each->bSkillTrapArmed = true;
 		Each->SkillTrapArmsAtAgeSeconds = FMath::Min(Each->SkillTrapArmsAtAgeSeconds, Each->GetGameTimeSinceCreation());
 		Each->ShowSkillTrapTint();
+		if (!bNearestOnly)
+		{
+			FCataclysmSkillVisuals::PlayForADevice(Player, ECataclysmVisualMoment::DeviceFlares, Each->GetActorLocation(), Each->GetActorLocation(), 0.0f, 0.6f);
+		}
 		Each->AnnounceTrapArmed();
 	}
 	return Unarmed.Num();
@@ -6170,6 +6180,8 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 	const FVector TrapPlace = GetActorLocation();
 	int32 Pulled = 0;
 	const TArray<AActor*> Caught = HostilesWithin(PullRadiusCm);
+	// SEEN BEFORE THE SKILL GOES OFF: streaks that run in to the trap from as far as it draws (2026-12-23).
+	FCataclysmSkillVisuals::PlayForADevice(Player, ECataclysmVisualMoment::DevicePulls, TrapPlace, TrapPlace, PullRadiusCm);
 	// BEFORE THE TRAP'S SKILL STRIKES, so Inversion of the Singularity's tree leaves it a pull (2026-12-22).
 	FCataclysmPullRules Rules;
 	Rules.bStaysAPull = true;

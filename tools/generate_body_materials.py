@@ -1,6 +1,6 @@
 """Build the materials that change the look of a body itself: made of embers, a glow on its outline, and a weapon that is hot.
 
-    python tools/run_editor_python.py tools/generate_body_materials.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_body_materials.py
 
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It builds the one that has no
 file: remove `M_FX_BodyEmbers.uasset`, `M_FX_BodyHeat.uasset` or `M_FX_WeaponHeat.uasset` from `game/Content/Effects/Materials/` and run it again.
@@ -12,7 +12,8 @@ burning edge, and what is left sinks to the floor.
 M_FX_BodyHeat: laid over the body's own material. Light on the outline only, so that the body stays to be seen: strong at `StartedAt`
 and thin half a second later.
 M_FX_WeaponHeat: laid over a weapon's own material. Its striking end, `HotCm` long up to `EndZ` on the weapon's own up axis, begins to
-glow at `StartedAt`, is hottest at `HottestAt` and cools from `CoolsAt` on. `White` 1 is white heat, 0 the damage type's colour.
+glow at `StartedAt`, is hottest at `HottestAt` and cools from `CoolsAt` on. It stays dark iron with the heat in thin lines;
+`White` 1 makes the middle of a line pale, 0 leaves it the damage type's colour.
 """
 from __future__ import annotations
 
@@ -112,13 +113,15 @@ float Heat = Up * Up * (1 - smoothstep(0.0, 0.4, Now - CoolsAt));
 float In = 1 - abs(P.z - EndZ) / HotCm;
 float Rough = Noise.Sample(NoiseSampler, P.xz / 26 + float2(0, Now * 0.11)).r * 0.6 + Noise.Sample(NoiseSampler, P.yz / 13).r * 0.4;
 float Here = smoothstep(0.0, 0.55, In + 0.35 * (Rough - 0.5) - 0.45 * (1 - Heat)) * Heat;
-float Hot = Here * (0.7 + 0.6 * Rough);
-Cover = saturate(Here * 1.15) * 0.94;
-float3 Warm = Colour * (1.2 + 5 * Hot);
-// WHITE ONLY WHERE IT FACES THE EYE, and orange round its edges: all white it was a flat blot without a shape (seen 2026-12-23).
+// DARK IRON WITH THE HEAT IN THIN LINES: a head that glowed all over looked drawn (the owner on the film, 2026-12-23). The lines widen as it comes
+// down and are thin again a tenth of a second after the blow.
+float Lines = 1 - abs(2 * Noise.Sample(NoiseSampler, P.xz / 15 + 0.31).r - 1), Others = 1 - abs(2 * Noise.Sample(NoiseSampler, P.yz / 11 + 0.67).r - 1);
+float Wide = Heat * (0.55 + 0.45 * exp(-9 * max(Now - HottestAt, 0)));
+float Line = max(smoothstep(0.93 - 0.22 * Wide, 0.99, Lines), 0.8 * smoothstep(0.94 - 0.18 * Wide, 0.99, Others)) * Here;
 float Faces = saturate(dot(normalize(N), normalize(V)));
-return lerp(Warm * (0.35 + 0.65 * Faces), float3(1.0, 0.84, 0.62) * (1.2 + 2.6 * Hot * Rough),
-            White * smoothstep(0.4, 0.95, Hot) * smoothstep(0.25, 0.85, Faces));
+Cover = saturate(max(Here * 0.55, Line));
+float3 Iron = float3(0.010, 0.009, 0.009) * (0.4 + Rough) + Colour * Colour * 0.35 * Here * (1 - Faces);
+return lerp(Iron, Colour * (0.6 + 3.2 * Line) + float3(1.0, 0.7, 0.35) * 2.2 * White * smoothstep(0.7, 1.0, Line) * Wide, Line);
 """
 
 

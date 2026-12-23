@@ -1,6 +1,6 @@
 """Build what the Warhammer's and the Greataxe's skills break out of the ground: pit, bowl, crack, lava, slag, burnt floor and rocks. Runs inside the editor:
 
-    python tools/run_editor_python.py tools/generate_ground_looks.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_ground_looks.py
 
 It makes the pictures (`ground_pictures.py`) in a temporary folder, imports them and builds
 - `M_FX_BrokenGround`, a decal whose material follows the line of sight down into the height picture, so that flat floor looks broken
@@ -10,7 +10,9 @@ It replaces what it built before, and builds a sprite material that is new in `g
 `CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the rest from the time, so nothing is
 told to them each frame.
 """
+import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,22 +31,25 @@ ROCK = "T_Ground_Rock"
 SAME_PICTURE = {"Lava": "Pit"}
 #: What `CataclysmGroundLook.cpp` sets. `Spread` is how long the break takes to reach the edge, `Steps` how finely the sight is followed.
 SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0, "Lava": 0.0,
-           "Char": 0.0}
-#: `Char` blackens the broken stone.
+           "Char": 0.0, "Stays": 0.14, "Cools": 1.0, "Even": 0.0, "Shines": 1.0}
+#: `Char` blackens the broken stone. `Stays` is what is left of the heat for as long as the ground is open, `Cools` how fast it gets there.
+#: `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
 #: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
 LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0},
-         "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42}, "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35},
-         "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85}}
+         "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
+         "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
+         "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
 GROUND = """
 float Age = max(Now - BornAt, 0), Closing = Now - ClosesAt;
-float Closed = smoothstep(0.25, 1.05, Closing);
 float Grow = 1.7 * saturate(Age / Spread);
 Cover = 0; N = float3(0, 0, 1); Glow = 0;
 float Out = length(UV - 0.5) / 0.4;
 if (Out > Grow || Out > 1.56) return 0;
+// IT CLOSES FROM THE RIM TO THE MIDDLE, each crack narrowing until it is shut: the depth is taken away, never the cover.
+float Shut = smoothstep(0.0, 0.75, Closing - 0.55 * (1 - saturate(Out)));
 // THE DECAL'S AXES, turned round by `Turn`, lie along the floor.
 float2 Across = float2(cos(Turn), sin(Turn)), Down = float2(-Across.y, Across.x);
-float Deep = DepthCm * max(0.02, smoothstep(-0.05, 0.16, Age) * (1 - Closed));
+float Deep = DepthCm * max(0.02, smoothstep(-0.05, 0.16, Age));
 float2 Along = -V.xy / max(V.z, 0.25) * Deep / (2.5 * RadiusCm);
 float2 Shift = float2(dot(Along, Across), dot(Along, Down));
 // LAVA RISES FROM THE BOTTOM and stands level: the sight goes no deeper than it. When the ground closes it sinks away.
@@ -54,56 +59,85 @@ float Before = 0, After = 1;
 [loop] for (int i = 1; i <= int(Steps); ++i)
 {
     float At = i / Steps;
-    if (min(A.SampleLevel(ASampler, UV + Shift * At, 0).r, Level) <= At) { After = At; break; }
+    if (min(A.SampleLevel(ASampler, UV + Shift * At, 0).r - Shut, Level) <= At) { After = At; break; }
     Before = At;
 }
 [loop] for (int k = 0; k < 5; ++k)
 {
     float Mid = 0.5 * (Before + After);
-    if (min(A.SampleLevel(ASampler, UV + Shift * Mid, 0).r, Level) <= Mid) After = Mid; else Before = Mid;
+    if (min(A.SampleLevel(ASampler, UV + Shift * Mid, 0).r - Shut, Level) <= Mid) After = Mid; else Before = Mid;
 }
 float2 Q = UV + Shift * After;
 float4 a = A.SampleLevel(ASampler, Q, 0), b = B.SampleLevel(BSampler, Q, 0);
-float There = a.a * (1 - smoothstep(Grow - 0.18, Grow, Out)) * (1 - smoothstep(0.8, 1.4, Closing));
-// WHITE HOT AS IT BREAKS, then an ember's glow that is never quite still; it goes out before the stone rises.
-float Hot = (1 + 3 * exp(-5 * Age)) * (1 - smoothstep(0.0, 0.5, Closing)) * (0.88 + 0.12 * sin(Now * 2.6 + Q.x * 23 + Q.y * 17));
-float Own = smoothstep(0.05, 0.6, a.r);
-float Dim = (0.12 + 0.88 * b.b) * (1 - 0.85 * smoothstep(0.1, 0.95, a.r));
-float3 Stone = float3(0.105, 0.085, 0.075) * (0.45 + 1.3 * a.b) * (1 - Char);
-Cover = 1 - (1 - Own) * Dim;
-float3 Base = Stone * Own * Dim / max(Cover, 0.001);
-Cover *= There;
-float2 Slope = (b.rg - 0.5) * 16 * Deep / RadiusCm;
+float Low = a.r, High = saturate(a.r - Shut), Still = 1 - Shut;
+float Front = 1 - smoothstep(Grow - 0.18, Grow, Out);
+// THE STONE'S OWN SURFACE, 90 cm across and once more 40: broken faces are rough, and no two are lit alike.
+float2 W = Q * RadiusCm / 150;
+float2 Fine = W * 4.2, Finer = W * 9.4 + 0.37;
+float4 q = Crust.SampleLevel(CrustSampler, Fine, 1), q2 = Crust.SampleLevel(CrustSampler, Finer, 1);
+const float Aside = 0.006;
+float2 Rough = float2(Crust.SampleLevel(CrustSampler, Fine + float2(Aside, 0), 1).r - q.r, Crust.SampleLevel(CrustSampler, Fine + float2(0, Aside), 1).r - q.r) * 4.5
+    + float2(Crust.SampleLevel(CrustSampler, Finer + float2(Aside, 0), 1).r - q2.r, Crust.SampleLevel(CrustSampler, Finer + float2(0, Aside), 1).r - q2.r) * 3;
+// THE HEAT LIES DEEP: none in the upper half of a wall, all of it where the blow came down, a half at half the radius, none at the rim.
+float Falls = Even > 0 ? 1 : (Out < 0.5 ? lerp(1.0, 0.6, Out / 0.5) : (Out < 0.75 ? lerp(0.6, 0.15, (Out - 0.5) / 0.25) : lerp(0.15, 0.0, saturate((Out - 0.75) / 0.2))));
+float Lot = Noise.SampleLevel(NoiseSampler, Q * 3.1 + Turn, 0).r;
+float Heat = saturate(pow(a.g, 1.2) * 1.2) * lerp(smoothstep(0.35, 0.8, Low), 1, Even) * Falls;
+// A CRUST GROWS OVER IT within half a second; what stays open are thin uneven veins.
+float Veins = smoothstep(0.10, 0.65, q.g) * (0.45 + 0.8 * Lot) + 0.6 * smoothstep(0.25, 0.85, q2.g) * smoothstep(0.4, 0.7, Lot) + 0.10 * (1.1 - q.b);
+float Bare = lerp(1, saturate(Veins), smoothstep(0.08, 0.45, Age));
+// IT COOLS: about a half after 0.4 seconds, a third after one, a twentieth after three; from its edges inward, and each place at its own speed.
+float s = max(Age - 0.1, 0) * (0.7 + 0.7 * Lot) * (1.5 - 0.6 * Heat) * Cools;
+float Alive = 1 - smoothstep(0.0, 0.7, Closing);
+float Left = max(exp(-0.35 * s) / (1 + 2 * s), Stays * (1 - 0.8 * smoothstep(0.15, 0.7, Out) * (1 - Even))) * (0.9 + 0.1 * sin(Now * (2.0 + 2.5 * Lot) + Lot * 40)) * Alive;
+float T = Heat * Bare * Left;
+// WHAT THE MELT LIGHTS AND CHARS, 40 cm round it: the picture of the heat once more, small and soft.
+float Around = saturate((A.SampleLevel(ASampler, Q, 4.6).g + A.SampleLevel(ASampler, Q, 5.6).g) * 1.6) * Falls * (Even > 0 ? 0.6 : 1);
+float Soot = 0.72 * smoothstep(0.03, 0.45, Around) * smoothstep(0.0, 0.2, Age) * (1 - smoothstep(1.5, 3.3, Closing));
+float Own = a.a * lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)) * Still;
+float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - 0.85 * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a), Still);
+Dim = lerp(1, Dim, saturate(a.a * 1.5));
+// THE FLOOR'S OWN COLOUR SHOWS THROUGH, darker; the broken stone is a plain dark grey, hardly warmer.
+float Light = (0.25 + 1.25 * a.b) * (0.35 + 0.95 * q.b * (0.55 + 0.45 * q2.b));
+float3 Stone = float3(0.088, 0.083, 0.078) * Light * (1 - Char) * (1 - 0.8 * Soot);
+Cover = 1 - (1 - Own) * (1 - Soot) * Dim;
+float3 Base = (Stone * Own * Dim + float3(0.006, 0.005, 0.005) * (1 - Own) * Soot) / max(Cover, 0.001);
+float2 Slope = (b.rg - 0.5) * 16 * Deep / RadiusCm * Still + Rough * Own * smoothstep(0.02, 0.14, High);
 N = normalize(float3(Slope.x * Across + Slope.y * Down, 1));
-Glow = pow(a.g, 1.6) * Hot * There * Fire * float3(2.6, 1.85, 1.1);
+float Warm = Around * pow(Left, 1.2) * (0.25 + Light) * (0.45 + 1.3 * (1 - N.z));
 if (Lava > 0)
 {
     // THE POOL: a dark crust of broken plates, the rocks' own picture, that drifts slowly, with the melt between them, hottest where the
     // heat wanders and along the shore.
-    float2 W = Q * RadiusCm / 150;
     float Bend = Noise.SampleLevel(NoiseSampler, W * 0.6 + float2(Now * 0.021, 0), 0).r;
     float n = Noise.SampleLevel(NoiseSampler, W * 0.45 + float2(0, 0.37 - Now * 0.03) + Bend * 0.3, 0).r;
     float2 Drift = float2(Now * 0.012, Now * -0.008);
-    float4 q = Crust.SampleLevel(CrustSampler, W * 0.62 + Drift + (float2(Bend, n) - 0.6) * 0.3, 0);
-    float4 q2 = Crust.SampleLevel(CrustSampler, W * 1.7 + Drift * 1.6 + (float2(n, Bend) - 0.6) * 0.2, 0);
-    float Shore = a.r + (q2.r - 0.5) * 0.1;
-    float Pool = smoothstep(Level - 0.012, Level + 0.008, Shore) * There;
-    float Heat = smoothstep(0.36, 0.78, n), Rim = 1 - smoothstep(0.0, 0.07, Shore - Level);
-    float Melt = 0.003 + smoothstep(0.12, 0.75, q.g) * (0.3 + 1.1 * Heat) + smoothstep(0.3, 0.9, q2.g) * 0.5 * Heat * Heat + 0.5 * Rim * Rim
-        + 0.25 * smoothstep(0.6, 0.88, Heat * (1.1 - q.b)) + 2.0 * exp(-3 * Age) * q.b * q2.b;
-    float Alive = 1 - smoothstep(0.0, 0.7, Closing);
-    Glow = lerp(Glow, Melt * Alive * Fire * float3(2.9, 1.9, 1.0), Pool);
-    Base = lerp(Base, float3(0.016, 0.013, 0.012) * (0.15 + 1.2 * q.b * (0.5 + 0.5 * q2.b)), Pool);
-    Cover = max(Cover, Pool);
-    N = normalize(lerp(N, float3((q.r - 0.5) * 0.6, (q2.r - 0.5) * 0.5, 1), Pool));
+    float4 c = Crust.SampleLevel(CrustSampler, W * 0.62 + Drift + (float2(Bend, n) - 0.6) * 0.3, 0);
+    float4 c2 = Crust.SampleLevel(CrustSampler, W * 1.7 + Drift * 1.6 + (float2(n, Bend) - 0.6) * 0.2, 0);
+    float Shore = Low + (c2.r - 0.5) * 0.1;
+    float Pool = smoothstep(Level - 0.012, Level + 0.008, Shore) * a.a;
+    float Hot = smoothstep(0.36, 0.78, n), Rim = 1 - smoothstep(0.0, 0.07, Shore - Level);
+    float Melt = 0.003 + smoothstep(0.12, 0.75, c.g) * (0.3 + 1.1 * Hot) + smoothstep(0.3, 0.9, c2.g) * 0.5 * Hot * Hot + Shines * Rim * Rim
+        + 0.25 * smoothstep(0.6, 0.88, Hot * (1.1 - c.b));
+    Melt = lerp(saturate(0.35 + c.b * c2.b), Melt, smoothstep(0.1, 0.5, Age));
+    T = lerp(T * Shines, saturate(Melt) * Left, Pool);
+    Base = lerp(Base, float3(0.016, 0.013, 0.012) * (0.15 + 1.2 * c.b * (0.5 + 0.5 * c2.b)), Pool * Still);
+    Cover = max(Cover, Pool * Still);
+    Warm *= 1 - Pool;
+    N = normalize(lerp(N, float3((c.r - 0.5) * 0.6, (c2.r - 0.5) * 0.5, 1), Pool));
 }
+// BY HEAT: black, dark red, red, orange, and pale yellow only in the hottest. NEVER WEAKER BY COVER: over bare floor it turned pink.
+T = saturate(T);
+Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, T) * (0.3 + T) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, T), 1.5)
+    + lerp(Fire, 1, 0.25) * 4 * smoothstep(0.86, 1.0, T) + Fire * float3(0.26, 0.22, 0.2) * Warm;
+Cover = max(Cover, smoothstep(0.0, 0.12, T)) * Front;
 return Base;
 """
 #: ONE FOR ALL ROCKS. `Its.x`: how late it comes, in seconds. `Its.y`: how far it rises, in cm, or 0 for one that is thrown, and then
-#: `Fly` is the speed it leaves with; it lands where its instance stands. A sunk one is gone below the floor.
+#: `Fly` is the speed it leaves with; it bounces once and lies where its instance stands. `Its.z`, 0 to 1, is its own lot. A sunk one is gone below the floor.
 MOVES = """
-float t = max(Now - BornAt - Its.x, 0), Closing = Now - ClosesAt - Its.x * 0.5;
-float Sinks = smoothstep(0.0, 0.9, Closing);
+float t = max(Now - BornAt - Its.x, 0), Closing = Now - ClosesAt - (Its.y > 0 ? Its.x * 3 : Its.z * 0.6);
+// ONE AFTER ANOTHER.
+float Sinks = smoothstep(0.0, 0.55, Closing);
 float3 Off = 0;
 if (Its.y > 0)
 {
@@ -115,10 +149,10 @@ if (Its.y > 0)
 }
 else
 {
-    float Lands = max(Fly.z / 490, 0.05), f = min(t, Lands);
-    Off = float3(Fly.xy * (f - Lands), Fly.z * f - 490 * f * f);
+    float Lands = max(Fly.z / 490, 0.05), f = min(t, Lands), Hop = Lands * 0.28, h = clamp(t - Lands, 0, Hop);
+    Off = float3(Fly.xy * (f - Lands + 0.35 * (h - Hop)), Fly.z * f - 490 * f * f + 490 * h * (Hop - h));
     // IT TUMBLES until it lies.
-    float a = (Lands - f) * 9, c = cos(a), s = sin(a);
+    float a = (Lands - f) * 11 + (Hop - h) * 6, c = cos(a), s = sin(a);
     float3 Axis = normalize(float3(-Fly.y, Fly.x, 1));
     Off += P * c + cross(Axis, P) * s + Axis * dot(Axis, P) * (1 - c) - P;
     Off.z -= 60 * Sinks + (t <= 0 ? 300 : 0);
@@ -147,11 +181,14 @@ float Area = dot(Px, A);
 Bent = normalize(abs(Area) * N - 9 * sign(Area) * (Hx * A + Hy * B) + N * 0.0000001);
 float Open = c.b * (0.5 + 0.5 * f.b);
 float Age = max(Now - BornAt - Its.x, 0);
-float Hot = (0.75 + 2.5 * exp(-3 * Age)) * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
-// FIRE IN ITS CRACKS, most at the foot, and none at the top.
-float Foot = 1 - smoothstep(0.05, 0.62, UV.y);
-Glow = (pow(c.g, 1.5) * Foot + 0.5 * (1 - smoothstep(0.0, 0.2, UV.y)) * (1.2 - Open)) * Hot * Fire * float3(2.6, 1.85, 1.1);
-return float3(0.062, 0.052, 0.046) * (0.3 + 1.6 * Open) * (0.4 + 0.6 * smoothstep(0.0, 0.5, UV.y));
+// ITS CRACKS STILL GLOW, thin and dull: on a rock that rose, at the foot, dark red after a second; on one that was thrown, on one in three, cold after
+// half a second. Nothing else of it glows.
+float Foot = 1 - smoothstep(0.03, 0.5, UV.y);
+float Heat = Its.y > 0 ? Foot * lerp(1.0, 0.22, smoothstep(0.15, 1.2, Age)) * (1 - 0.6 * smoothstep(1.2, 3.0, Age))
+    : (Its.z > 0.66 ? 0.62 * (1 - smoothstep(0.1, 0.5, Age)) : 0);
+float Hot = saturate(smoothstep(0.15, 0.85, c.g) * Heat) * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
+Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, Hot) * (0.3 + Hot) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, Hot), 1.5);
+return float3(0.066, 0.062, 0.058) * (0.22 + 1.6 * Open) * (0.4 + 0.6 * smoothstep(0.0, 0.5, UV.y));
 """
 
 
@@ -167,6 +204,10 @@ def pictures() -> dict[str, unreal.Texture2D]:
                           text=True, check=False)
     if made.returncode:
         fx.stop(f"the pictures were not made: {made.stderr[-600:]}")
+    # PICTURES MADE ELSEWHERE take the place of these, where there are some.
+    for own in sorted(pathlib.Path(os.environ.get("CATACLYSM_GROUND_PICTURES", folder)).glob("T_Ground_*.png")):
+        if own.parent != folder:
+            shutil.copy(own, folder / own.name)
     names = [f"T_Ground_{look}_{letter}" for look in LOOKS if look not in SAME_PICTURE for letter in "AB"] + [ROCK]
     tasks = []
     for name in names:

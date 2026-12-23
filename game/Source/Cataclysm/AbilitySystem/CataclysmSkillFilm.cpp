@@ -19,10 +19,13 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "DrawDebugHelpers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "UnrealClient.h"
@@ -123,7 +126,31 @@ namespace CataclysmSkillFilm
 		FVector2D WarningAt = FVector2D::ZeroVector;
 		TArray<FStand> Enemies;
 		TArray<FAct> Acts;
+		/** The enchantment the user wears in it, a row of `game/Data/EnchantmentsPositive.csv`, or null. */
+		const TCHAR* Wears = nullptr;
+		/** How many gems of 50% area of effect are in that helm. */
+		int32 AreaGems = 0;
+		/** The skill whose true reach is drawn as a thin ring on the floor round `RingAt`, or none. */
+		ECataclysmAbilitySlot RingOf = ECataclysmAbilitySlot::None;
+		FVector2D RingAt = FVector2D::ZeroVector;
 	};
+
+	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */
+	void AddAtThreeSizes(TArray<FTake>& All, const TCHAR* What, FTake Take, std::initializer_list<FStand> Enemies,
+						 std::initializer_list<FAct> Acts)
+	{
+		static TArray<TUniquePtr<FString>> Names;
+		for (const int32 Gems : {0, 1, 2})
+		{
+			Names.Add(MakeUnique<FString>(FString::Printf(TEXT("area_%s_%d"), What, 100 + 50 * Gems)));
+			FTake One = Take;
+			One.Name = **Names.Last();
+			One.AreaGems = Gems;
+			One.Enemies = Enemies;
+			One.Acts = Acts;
+			All.Add(MoveTemp(One));
+		}
+	}
 
 	/** RIGHT IN THE PICTURE IS +Y. The scenes of one weapon: `-CataclysmSkillFilmWeapon=`, the Dagger without it. */
 	TArray<FTake> Takes(const FString& Weapon)
@@ -131,11 +158,23 @@ namespace CataclysmSkillFilm
 		using ESlot = ECataclysmAbilitySlot;
 		using FAt = FVector2D;
 		TArray<FTake> All;
-		const auto Add = [&All](FTake Take, std::initializer_list<FStand> Enemies, std::initializer_list<FAct> Acts)
+		const auto Add = [&All](FTake Take, std::initializer_list<FStand> Enemies, std::initializer_list<FAct> Acts,
+								const TCHAR* Wears = nullptr)
 		{
 			Take.Enemies = Enemies;
 			Take.Acts = Acts;
+			Take.Wears = Wears;
 			All.Add(MoveTemp(Take));
+		};
+		// ONE ENEMY AND THE SKILL'S REACH AS A RING, at three sizes.
+		const auto Sized = [&All](const TCHAR* What, float Seconds, ESlot Slot, FAt From, FAt Ring, FAt Aim)
+		{
+			FTake Take;
+			Take.Seconds = Seconds;
+			Take.PlayerAt = From;
+			Take.RingOf = Slot;
+			Take.RingAt = Ring;
+			AddAtThreeSizes(All, What, Take, {FStand{Ring + FAt(0.0, 190.0), -90.0f}}, {FAct{PressSeconds, Slot, Aim}});
 		};
 		if (Weapon == TEXT("Warhammer"))
 		{
@@ -163,6 +202,42 @@ namespace CataclysmSkillFilm
 				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
 			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
 				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_cracks"), 4.6f, FAt(0.0, -160.0), FAt(0.0, 200.0)},
+				{FStand{FAt(0.0, 0.0), -90.0f}, FStand{FAt(40.0, 200.0), -90.0f}, FStand{FAt(-40.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}},
+				TEXT("Positive_Groundbreaker_s_fissures_run_as_5_meter_cracks_i"));
+			Add({TEXT("worn_bowls"), 5.4f, FAt(0.0, -700.0), FAt(0.0, 200.0)},
+				{FStand{FAt(60.0, -200.0), -90.0f}, FStand{FAt(-150.0, 100.0), -90.0f}, FStand{FAt(250.0, 900.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 0.0)}, FAct{1.7f, ESlot::None, FAt(0.0, 4000.0), 2.2f}},
+				TEXT("Positive_Break_the_World_opens_three_6_meter_bowls_one_af"));
+			Add({TEXT("worn_ring"), 4.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(0.0, 180.0), -90.0f}, FStand{FAt(-160.0, -60.0), 0.0f}, FStand{FAt(700.0, 100.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 180.0)}},
+				TEXT("Positive_Upthrust_raises_a_5_meter_ring_of_rock_around_yo"));
+			// PLACED BY A TRAP OR A GADGET.
+			Add({TEXT("trap_support"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_support_ability_is_converted_into_a_placeab"));
+			Add({TEXT("gadget_heavy"), 4.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 60.0), 180.0f}, FStand{FAt(-60.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_heavy_attack_is_converted_into_a_deployable"));
+			Add({TEXT("trap_ultimate"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 1.2f}},
+				TEXT("Positive_Your_ultimate_ability_is_converted_into_a_placea"));
+			// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself.
+			Sized(TEXT("break_the_world"), 2.2f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+			Sized(TEXT("crater"), 2.4f, ESlot::Movement, FAt(0.0, -420.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
+			Sized(TEXT("upthrust"), 2.2f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, -450.0), FAt(0.0, 190.0));
+			// TWELVE STRUCK AT ONCE, timed.
+			Add({TEXT("cost_twelve"), 5.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
+				{FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
+				 FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
+				 FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}},
+				{});
 			// NOT FILMED BUT TIMED: the same place without the bowl, which fills the picture, and with it.
 			Add({TEXT("cost_without"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
 			Add({TEXT("cost_with"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
@@ -195,6 +270,43 @@ namespace CataclysmSkillFilm
 				 FAct{5.4f, ESlot::BasicAttack}});
 			Add({TEXT("basic"), 3.4f, FAt(0.0, -140.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
 				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+			Add({TEXT("worn_own_slag"), 5.4f, FAt(0.0, -220.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 40.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+				 FStand{FAt(-60.0, 430.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{1.5f, ESlot::None, FAt(-4000.0, -220.0), 0.7f},
+				 FAct{3.0f, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Molten_Cleave_also_swings_from_every_patch_of_it"));
+			Add({TEXT("worn_slag_line"), 5.0f, FAt(0.0, -350.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, -100.0), -90.0f}, FStand{FAt(-60.0, 200.0), -90.0f}, FStand{FAt(60.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}},
+				TEXT("Positive_Molten_Cleave_throws_its_slag_forward_as_an_8_me"));
+			Add({TEXT("worn_thrown_plunge"), 5.0f, FAt(0.0, -550.0), FAt(120.0, 250.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(30.0, -250.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 100.0)}},
+				TEXT("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y"));
+			Add({TEXT("worn_carried"), 4.6f, FAt(0.0, -600.0), FAt(100.0, 200.0)},
+				{FStand{FAt(20.0, -150.0), -90.0f}, FStand{FAt(-20.0, 120.0), -90.0f}, FStand{FAt(30.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}},
+				TEXT("Positive_Emberhurl_carries_you_with_the_greataxe_you_tra"));
+			Add({TEXT("worn_travelling_spin"), 5.0f, FAt(0.0, -450.0), FAt(250.0, -350.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-150.0, 250.0), 0.0f}, FStand{FAt(0.0, 420.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}},
+				TEXT("Positive_Each_turn_of_Pyroclasm_carries_you_1_5_meters_to"));
+			// PLACED BY A TRAP OR A GADGET.
+			Add({TEXT("trap_heavy"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
+			Add({TEXT("gadget_special"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 160.0), 180.0f}, FStand{FAt(60.0, 480.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_special_ability_is_converted_into_a_deploya"));
+			// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself. Emberhurl's ring is the width of its line.
+			Sized(TEXT("cleave"), 1.8f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+			Sized(TEXT("pyroclasm"), 4.2f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+			Sized(TEXT("plunge"), 2.2f, ESlot::Movement, FAt(0.0, -420.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
+			Sized(TEXT("emberhurl"), 1.8f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 			Add({TEXT("cost_without"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
 			Add({TEXT("cost_with"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
@@ -222,6 +334,49 @@ namespace CataclysmSkillFilm
 		Add({TEXT("slipstream"), 3.4f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
 			 FAct{1.8f, ESlot::Heavy, FAt(0.0, 150.0)}, FAct{2.6f, ESlot::None, FAt(0.0, -300.0), 0.9f}});
+		// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
+		Add({TEXT("worn_flight"), 2.9f, FAt(0.0, -420.0), FAt(0.0, 190.0)},
+			{FStand{FAt(20.0, -120.0), -90.0f}, FStand{FAt(-30.0, 130.0), -90.0f}, FStand{FAt(260.0, 330.0), 180.0f}},
+			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 420.0)}},
+			TEXT("Positive_Ashwalk_becomes_a_1_second_flight_as_ash_you_ar"));
+		Add({TEXT("worn_wound"), 3.8f, FAt(0.0, -80.0), FAt(0.0, 60.0)},
+			{FStand{FAt(0.0, 60.0), -90.0f}, FStand{FAt(170.0, 150.0), 180.0f}, FStand{FAt(-150.0, 160.0), 0.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 60.0)}},
+			TEXT("Positive_The_wound_Emberpierce_leaves_bursts_2_seconds_la"));
+		// THEY LOOK AWAY, so that the stab comes from behind.
+		Add({TEXT("worn_behind"), 2.6f, FAt(0.0, -200.0), FAt(0.0, 60.0)},
+			{FStand{FAt(0.0, -60.0), 90.0f}, FStand{FAt(260.0, 180.0), -90.0f}, FStand{FAt(-300.0, 420.0), 90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, -60.0)}},
+			TEXT("Positive_An_Emberpierce_from_behind_moves_you_behind_the"));
+		Add({TEXT("worn_echo"), 3.4f, FAt(0.0, -260.0), FAt(0.0, -200.0)},
+			{FStand{FAt(160.0, 200.0), 180.0f}, FStand{FAt(-150.0, 330.0), 0.0f}},
+			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 260.0)}, FAct{1.9f, ESlot::Special, FAt(0.0, 260.0)}},
+			TEXT("Positive_Echo_places_its_after_image_where_you_aim_up_to"));
+		// PLACED BY A TRAP OR A GADGET: the user sets it down and walks away, and it strikes from where it stands.
+		Add({TEXT("trap_heavy"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+			{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
+		Add({TEXT("gadget_basic"), 4.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+			{FStand{FAt(170.0, 60.0), 180.0f}, FStand{FAt(-60.0, 380.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_basic_attack_is_converted_into_a_deployable"));
+		// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself.
+		{
+			FTake Take;
+			Take.Seconds = 1.9f;
+			Take.PlayerAt = FAt(0.0, -420.0);
+			Take.RingOf = ESlot::Movement;
+			Take.RingAt = FAt(0.0, 200.0);
+			AddAtThreeSizes(All, TEXT("ashwalk"), Take, {FStand{FAt(0.0, 330.0), -90.0f}}, {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 200.0)}});
+			Take.Seconds = 2.8f;
+			Take.PlayerAt = FAt(0.0, 0.0);
+			Take.RingOf = ESlot::Special;
+			Take.RingAt = FAt(0.0, 0.0);
+			AddAtThreeSizes(All, TEXT("echo"), Take, {FStand{FAt(0.0, 190.0), -90.0f}},
+							{FAct{PressSeconds, ESlot::Special, FAt(0.0, 190.0)}, FAct{0.6f, ESlot::None, FAt(0.0, -4000.0), 0.6f},
+							 FAct{1.5f, ESlot::Special, FAt(0.0, 0.0)}});
+		}
 		// SIDEWAYS ALONG A ROW OF ENEMIES, BACK THE OTHER WAY, and then away from them, striking at the nearest all the time.
 		Add({TEXT("walking"), 3.8f, FAt(-200.0, -60.0), FAt(0.0, 70.0)},
 			{FStand{FAt(-200.0, 70.0), -90.0f}, FStand{FAt(0.0, 70.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
@@ -433,6 +588,39 @@ namespace CataclysmSkillFilm
 		}
 		if (UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player))
 		{
+			// ON A HELM AND WITHOUT A DRAWBACK, or none at all, through the game's own equipping.
+			if (UCataclysmEquipmentComponent* Worn = Player.GetEquipment())
+			{
+				FCataclysmItem Off;
+				Worn->Unequip(ECataclysmGearSlot::Head, Off);
+				if (Take.Wears || Take.AreaGems > 0)
+				{
+					FCataclysmItem Helm;
+					Helm.Base = FName(TEXT("Head_Helm"));
+					if (Take.Wears)
+					{
+						FCataclysmRolledEnchantment Rolled;
+						Rolled.Positive = FName(Take.Wears);
+						Helm.Enchantments.Add(Rolled);
+						Helm.EnchantmentCount = 1;
+					}
+					for (int32 Index = 0; Index < Take.AreaGems; ++Index)
+					{
+						FCataclysmSocket& Socket = Helm.Sockets.AddDefaulted_GetRef();
+						Socket.Gem = FName(TEXT("Gem_Of_Area"));
+						Socket.GemRarity = ECataclysmRarity::Legendary;
+					}
+					FCataclysmItem AlsoOff;
+					ECataclysmGearSlot Into = ECataclysmGearSlot::Count;
+					const ECataclysmEquipResult Result = Worn->Equip(Helm, Off, AlsoOff, Into);
+					if (Result != ECataclysmEquipResult::Equipped && Result != ECataclysmEquipResult::Swapped)
+					{
+						Quit(false, FString::Printf(TEXT("the helm of %s could not be worn"), Take.Name));
+						return false;
+					}
+				}
+				Worn->RefreshAttributes(Abilities);
+			}
 			Abilities->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetManaAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
@@ -466,6 +654,78 @@ namespace CataclysmSkillFilm
 			Arm->TargetArmLength = Player.GetTargetCameraDistance();
 		}
 		return true;
+	}
+
+	/** How far the skill in this slot strikes now, or nought. */
+	float ReachOf(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player);
+		for (const FGameplayAbilitySpec& Spec : Abilities ? Abilities->GetActivatableAbilities() : TArray<FGameplayAbilitySpec>())
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->Slot == Slot)
+			{
+				return Skill->ScaledRadiusCm();
+			}
+		}
+		return 0.0f;
+	}
+
+	/**
+	 * What twelve struck enemies cost that show it in one frame: the time to begin them, and the frames of the half second after against the
+	 * half second before. For the sparks of a hammer's blow, and for Emberpierce's fire with its wound.
+	 */
+	void TimeTwelve(FRun& Run, int32 Frame, int32 ASecond)
+	{
+		static TArray<float> Game, Card;
+		if (Frame == 1 && !GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
+		{
+			GEngine->Exec(Run.World.Get(), TEXT("stat unit"));
+		}
+		const TPair<const TCHAR*, int32> Rows[] = {{TEXT("Demonic_Warhammer_Ultimate"), 2 * ASecond}, {TEXT("Demonic_Dagger_Heavy"), 4 * ASecond}};
+		const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData();
+		for (const TPair<const TCHAR*, int32>& Row : Rows)
+		{
+			const int32 Since = Frame - Row.Value;
+			if (!Times || FMath::Abs(Since) > ASecond / 2)
+			{
+				continue;
+			}
+			const FName Skill(Row.Key);
+			if (Since == 0)
+			{
+				const double Before = FPlatformTime::Seconds();
+				for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
+				{
+					if (One.IsValid())
+					{
+						FCataclysmVisualPlace Place;
+						Place.At = Place.Toward = One->GetActorLocation();
+						Place.Body = One.Get();
+						FCataclysmSkillVisuals::Play(Run.Player.Get(), Skill, ECataclysmVisualMoment::Hit, TEXT("Demonic"), Place);
+						FCataclysmSkillVisuals::BeginWound(*Run.Player, *One, Skill, TEXT("Demonic"), Run.Player->GetActorLocation());
+					}
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s, %d struck: begun in %.3f ms of the game thread"), Row.Key,
+					   Run.bFilming ? TEXT("second") : TEXT("first"), Run.Staged.Num(), (FPlatformTime::Seconds() - Before) * 1000.0);
+			}
+			// TWO FRAMES LEFT OUT, because the times are those of the frames before.
+			if (Since < 0 || Since > 2)
+			{
+				Game.Add(Times->RawGameThreadTime);
+				Card.Add(Times->RawGPUFrameTime[0]);
+			}
+			if ((Since == -1 || Since == ASecond / 2) && !Game.IsEmpty())
+			{
+				Game.Sort();
+				Card.Sort();
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s, %s: median %.3f ms of the game thread, %.3f ms of the graphics card"),
+					   Row.Key, Run.bFilming ? TEXT("second") : TEXT("first"), Since < 0 ? TEXT("before") : TEXT("after"), Game[Game.Num() / 2],
+					   Card[Card.Num() / 2]);
+				Game.Reset();
+				Card.Reset();
+			}
+		}
 	}
 
 	ACataclysmEnemyCharacter* NearestStaged(const FRun& Run, const FVector& From)
@@ -683,6 +943,18 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			if (const float ReachCm = Take.RingOf != ECataclysmAbilitySlot::None ? ReachOf(*Run.Player, Take.RingOf) : 0.0f; ReachCm > 0.0f)
+			{
+				DrawDebugCircle(World, Spot(Run, Take.RingAt, 6.0f), ReachCm, 128, FColor(90, 220, 255), /*bPersistentLines=*/false,
+								/*LifeTime=*/-1.0f, SDPG_World, /*Thickness=*/4.0f, FVector::XAxisVector, FVector::YAxisVector,
+								/*bDrawAxis=*/false);
+			}
+			if (FCString::Strcmp(Take.Name, TEXT("cost_twelve")) == 0)
+			{
+				TimeTwelve(Run, Frame, ASecond);
+				++Run.Frame;
+				return true;
+			}
 			if (FCString::Strncmp(Take.Name, TEXT("cost"), 4) == 0)
 			{
 				// AFTER THREE SECONDS, when the dust has gone and the broken ground lies there.

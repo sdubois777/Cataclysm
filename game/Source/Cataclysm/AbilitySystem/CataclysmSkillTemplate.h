@@ -2128,6 +2128,9 @@ protected:
 	/** Whether that is another place than the avatar's own. */
 	bool StartsElsewhere() const { return bFreeRepeatHasOrigin || StartsFrom.IsSet(); }
 
+	/** The trap or gadget, or other minion, that casts this use, or null: then the user's own body shows nothing of it (2026-12-23). */
+	const ACataclysmMinion* CastingDevice() const;
+
 	/** Have this use start from `Body`, or from the avatar for null. See `StartsFrom`. */
 	void StartFrom(AActor* Body);
 
@@ -3487,6 +3490,9 @@ protected:
 	 * @param SizeFraction  what share of the row's size a round kind's radius is: 1 but for a crack, which is narrower
 	 */
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
+
+	/** `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once. */
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck) const;
 
 	/**
 	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the

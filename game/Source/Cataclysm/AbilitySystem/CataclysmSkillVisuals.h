@@ -36,6 +36,37 @@ enum class ECataclysmVisualMoment : uint8
 	Flight,
 	/** The last blow of a skill that ends with a greater one. */
 	Finish,
+	// THE REST ARE ASKED FOR ONLY BY A SKILL ENCHANTMENT (`docs/Skill_Looks.md` lists what each looks like).
+	/** On the user's body, which is not drawn, for as long as a blink flies. */
+	Carried,
+	/** On what a blink that flies crosses. */
+	Crossed,
+	/** Along the line of a step the user takes in no time, or of what flies from the user to a place it puts something. */
+	Step,
+	/** On what a blow left a wound in that will burst, for the two seconds before it does. */
+	Fester,
+	/** Where such a wound bursts. */
+	Rupture,
+	/** Round the user where the ground rises as a ring. */
+	Round,
+	// AND THOSE OF A TRAP OR A GADGET THAT CASTS THE SKILL, 2026-12-23: the user makes no movement then, so the device has to show it. All
+	// but the first are rows of `Device`, whatever the skill is.
+	/** Where a device gives the user a buff that the user would have stamped out of the ground. */
+	Stamp,
+	/** At a device that strikes with a skill whose own look is only on what it struck, toward that. */
+	DeviceStrikes,
+	/** At a gadget whose shot is a greater one, and on what that struck. */
+	DeviceFlares,
+	/** Round a trap that draws enemies in. */
+	DevicePulls,
+	/** Round a trap whose shockwave arms others, as far as it goes. */
+	DeviceWave,
+	/** Where an enemy that a trap killed bursts, as far as that strikes. */
+	DeviceBursts,
+	/** Along the line from a device to the user it gives a buff. */
+	DeviceGives,
+	/** On the user as that arrives. */
+	DeviceGiven,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -49,7 +80,7 @@ enum class ECataclysmVisualSize : uint8
 	Body,
 };
 
-/** One effect of one skill. The rows are in `CataclysmSkillVisuals.cpp`. */
+/** One effect of one skill. The rows are in `CataclysmSkillVisuals<type>.cpp`, one file for each damage type. */
 struct FCataclysmSkillVisual
 {
 	/** The row of `game/Data/WeaponSkills.csv`. */
@@ -78,21 +109,35 @@ struct FCataclysmVisualPlace
 	bool bFromTheLeft = false;
 	/** Whether the left hand struck: left and right change places, and what rose still rises. */
 	bool bMirrored = false;
+	/** For what is sized by a body: a blow that does several times its damage is drawn larger. */
+	float TimesAsLarge = 1.0f;
+	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
+	bool bFromADevice = false;
 };
 
 /**
  * THE EFFECTS A SKILL HAS OF ITS OWN, in place of the burst and the swing every skill draws. Begun 2026-12-22 with the
  * Demonic Dagger's five as a sample.
  *
- * ALL OR NOTHING FOR ONE SKILL. A skill draws these only when every effect its rows name loads. The bought pack's files
- * are not in git, so a checkout without the pack draws what it drew before (`UCataclysmCastEffect`,
+ * ALL OR NOTHING FOR ONE SKILL. A skill draws these only when every effect its rows name loads; until then it draws what
+ * it drew before (`UCataclysmCastEffect`,
  * `UCataclysmStrikeEffect`), and so does every skill with no row here.
  *
- * THE PACK'S EFFECTS ARE PLAYED AS THEY ARE. Its licence is why: nothing here opens or changes one. Only the
- * settings the pack offers from outside are set.
+ * EVERY ONE IS OUR OWN since 2026-12-23, made by `tools/generate_skill_effects.py`. An effect of a bought pack may be named
+ * here too, but then it is played as it is: its licence allows nobody to open or change one.
  */
 struct CATACLYSM_API FCataclysmSkillVisuals
 {
+	/** What the rows of the looks any trap or gadget has are under. */
+	static const TCHAR* const Device;
+
+	/** Draws one of those, in the colours of the user's damage type. Nothing until its effects are loaded. */
+	static void PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+							   float RadiusCm = 0.0f, float TimesAsLarge = 1.0f, const AActor* Body = nullptr);
+
+	/** Whether a skill has a look for this moment. */
+	static bool HasFor(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** Every row of the table. */
 	static TConstArrayView<FCataclysmSkillVisual> Table();
 
@@ -115,6 +160,13 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static void LoadAhead(TConstArrayView<FName> SkillRows, bool bWait);
 
+	/**
+	 * How many of the oldest of an effect end so that one more may begin, given the frames in which those playing began, oldest first.
+	 * `INDEX_NONE` WHEN ONE OF THOSE BEGAN IN THIS FRAME: then the new one does not begin, because a blow draws the nearest it struck first
+	 * and a farther one must not take a nearer one's place.
+	 */
+	static int32 HowManyToEnd(TConstArrayView<uint64> BeganInFrame, int32 MostAtOnce, uint64 ThisFrame);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
@@ -134,16 +186,17 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
-		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector);
+		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f);
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
 	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
 
-	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without. */
-	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType);
+	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
+	 *  As wide as it strikes to each side, for one that is sized by a radius. */
+	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f);
 
 	/** Puts a skill's `Wound` effects on an enemy, one of each, and takes each off once the enemy no longer burns. */
-	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType);
+	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom);
 
 	/** Lets each fade out, and empties the list. */
 	static void EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting);
@@ -157,6 +210,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		FVector At = FVector::ZeroVector;
 		FVector Toward = FVector::ZeroVector;
 		float Scale = 1.0f;
+		/** What the scale is counted by, and that times the size at scale one: how large it is drawn, in centimetres. */
+		ECataclysmVisualSize Size = ECataclysmVisualSize::Radius;
+		float DrawnCm = 0.0f;
 		/** Which way the effect was turned. */
 		float Yaw = 0.0f;
 		FName DamageType;

@@ -11,6 +11,8 @@ enum class ECataclysmMovementPart : uint8
 {
 	/** As the use begins. A strike's blow waits for this clip's marker. */
 	Start,
+	/** The way through the air of a leap, fitted to the time it takes (`UCataclysmMovementSkill::LeapSeconds`). */
+	Air,
 	/** At each strike of a skill that strikes many times. Several rows are played in turn. */
 	Again,
 	/** As a skill that carried the user somewhere, or that lasted, has ended. */
@@ -41,7 +43,7 @@ enum class ECataclysmMovementHand : uint8
 	Both,
 };
 
-/** One movement of one skill. The rows are in `CataclysmSkillMovements.cpp`. */
+/** One movement of one skill. The rows are in `CataclysmSkillMovements<type>.cpp`, one file for each damage type. */
 struct FCataclysmSkillMovement
 {
 	/** The row of `game/Data/WeaponSkills.csv`. */

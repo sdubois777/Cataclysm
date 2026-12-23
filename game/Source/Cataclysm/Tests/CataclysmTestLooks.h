@@ -17,6 +17,11 @@ namespace CataclysmTestLooks
 	/** Whether a name in the table of effects or of movements is a designed skill's row, or a basic attack's own name. */
 	inline bool IsADesignedName(const FString& Name)
 	{
+		// WHAT ANY TRAP OR GADGET SHOWS is under this name and no skill's.
+		if (Name == TEXT("Device"))
+		{
+			return true;
+		}
 		TArray<FString> Parts;
 		Name.ParseIntoArray(Parts, TEXT("_"));
 		if (Parts.Num() < 3)

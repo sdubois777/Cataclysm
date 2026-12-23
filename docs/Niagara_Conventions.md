@@ -324,7 +324,8 @@ rather than technique.
    way: `Color`, set by its own type before the effect starts, moved nothing in any of
    the nine that have it (2026-12-22). They carry no effect type of
    ours, so `FCataclysmSkillVisuals` (`CataclysmSkillVisuals.h`) limits how many of
-   each play at once.
+   each play at once. **No skill plays one since 2026-12-23**: their size does not follow
+   the scale they are spawned with, and what is drawn has to be as large as what is struck.
 
 ---
 

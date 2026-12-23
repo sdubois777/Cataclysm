@@ -64,6 +64,92 @@ damage has needed since 2026-12-16. No number changed.
 
 ---
 
+## 2026-12-23 — A skill cast by a trap or a gadget is drawn at the device and never on the player, and the Echo Chamber's copy is made by a figure of embers
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23): a device's cast drew parts of itself on the player's own body, blade and hands, a buff given by a
+device looked like one the player had cast, a trap's pull and the shockwave that arms traps drew nothing, and an overcharged shot looked like any other.
+
+**RULED by the coordinating session**, to which the owner left it with "go with your recommendation":
+- **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
+  from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
+- **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
+- **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
+  the only thing on the body.
+- **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.
+- **A trap that pulls first** shows streaks that run in from as far as it pulls; **a shockwave** runs along the floor as far as it arms, and each
+  trap it arms flares.
+- **The player bends down** and sets the trap or gadget on the floor, in 0.7 seconds. The device stands from the first moment: a use never waits
+  for its picture.
+- **The Echo Chamber's copy** is made by a figure of embers that stands where the player stands, turned the copy's way, and makes the skill's own movement.
+
+It holds for skills that have effects of their own. What a device shows itself is in the damage type's colours but has one shape for every type.
+
+---
+
+## 2026-12-23 — The Warhammer and the Greataxe look less drawn: the glow lies deep, cools and lights the stone; and both have movements of their own
+
+**SAID FIRST.** Nobody has played it. The numbers are starting values taken from pictures and films, and the picture decides.
+
+**THE OWNER** on the film of both weapons: "The warhammer skills look alright, a little too cartoony I think?" The measure is Path of Exile 2 and
+Diablo IV (2026-12-22). What made it look drawn was one flat orange that lay at every height, never cooled and lit nothing.
+
+**THE GLOW.** Broken ground glows only where it is deep, hottest under the blow and not at all at the rim. A dark crust grows over it within half a
+second, and thin uneven veins stay open. It cools from its edges inward, each place at its own speed; while the ground still hurts, a dark red
+line stays. Its colour follows its heat: black, dark red, red, orange, and pale yellow only in the hottest. The stone beside it is charred and
+lit by it, and lamps without shadows follow the same cooling.
+
+**WHAT FLIES AND WHAT STAYS.** Stones are dark, one in three with a dull seam that is cold after half a second; all have landed within 0.7
+seconds, bounce once, and sink one after another. Dust stays low and slow, smoke is thin and dark, and small flames burn on for two seconds.
+The ground closes from its rim inward.
+
+**MOVEMENTS.** The Warhammer has seven and the Greataxe nine, made by us from key poses (`tools/own_movements.py`), both hands on the shaft.
+Pyroclasm turns the body once for each of its blows, so it turns faster
+with a higher attack speed.
+
+**A LEAP IS SEEN TO LEAP: 0.3 SECONDS IN THE AIR.** Ruled by the coordinating session, not by the owner, from the owner's "I don't want a character that's
+standing still doing nothing". Until now a leap put the character at its end in the frame of the press. It holds for every skill whose row says
+`Mode=Leap`, of every Cataclysm, when a player's own body makes it.
+- **The blow comes at the end**, once, and strikes whoever stands there then; an enemy that walked out in time is not struck. Attack speed
+  shortens the leap as it shortens a swing. Damage, reach and price are unchanged.
+- **The character is moved at the press**, as before, and only the drawn body and the camera fly. So nothing in the air can leave it in a wall
+  or over a hole. The price of it: what strikes the landing place strikes the character in those 0.3 seconds, and what strikes the way does not.
+- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too.
+- **At once, as before:** a leap cast by a trap, a gadget or a follower, a burst out of the ground, a leap a lethal hit makes, one that steps behind
+  an enemy or trades places, the leap back that a row gives, and the leaps a row chains after the first.
+
+---
+
+## 2026-12-23 — What a skill draws is as large as what it strikes at any area of effect, every enemy struck shows it, and a skill's enchantments have looks of their own
+
+**SAID FIRST.** Nobody has played it. It is built for the Dagger, the Warhammer and the Greataxe; the other weapons get it with their effects.
+Casts from traps and gadgets and widened sweeps follow.
+
+**ASKED BY THE OWNER** after the film of the Dagger ("The dagger vid looked great"): the enchantments of the skills, skills that a trap or a
+gadget casts, and "aoe scaling from just the base aoe stat". The coordinating session had the code read for each case and ruled as follows.
+
+**AREA OF EFFECT.** What carries an area tag grows, drawn and struck alike.
+- **Upthrust's ridge grows in length** with area of effect, as its ring does: 15 meters at 150 percent. It strikes farther with more area, and
+  the rock stood only as far as the 10 meters of its row. Shield Wall has no area tag and stays as it is.
+- **Emberhurl's axe and its wheel of fire grow** with the width of the line they strike. Enemies 3 meters to the side were struck at 200
+  percent by an axe that passed 1.5 meters from them.
+- **Break the World's bowl stays** when only the reach of melee attacks is longer; its shock and its dust run as far as the blow strikes.
+- **Echo's return has a burst of our own.** The bought one stayed 3 meters wide at every size. No skill plays an effect of that pack
+  (V1 - Combat VFX) now, so the packaged game no longer carries it.
+- **Fire that lies on the floor starts on the floor** at every size. Ashwalk's and Echo's ring of fire was placed from the body's middle and sank
+  as it grew, Echo's 47 cm deep at 100 percent.
+
+**EVERY ENEMY STRUCK SHOWS IT, up to twelve of one blow, the nearest to the player first.** Only the last three or four did. When more are struck
+than that, the farthest are left out and not the nearest.
+
+**MOLTEN CRUSH'S GLOW ENDS WHEN ITS BLOW IS GIVEN UP**, and with a weapon in each hand the head that strikes glows.
+
+**ENCHANTMENTS.** From now on a weapon's working enchantments belong to its effects. `docs/Skill_Looks.md` has one line for each: how it looks, or
+why it looks the same. A test compares that list with `game/Data/EnchantmentEffects.csv`, so that none is forgotten.
+
+---
+
 ## 2026-12-23 — The Warhammer breaks the ground and the Greataxe burns it: both draw effects of their own, and whoever Upthrust throws up comes down beside its ridge
 
 **SAID FIRST.** Nobody has played it. The movements of both weapons are not made: they wait until the owner has seen the Dagger's on film. The

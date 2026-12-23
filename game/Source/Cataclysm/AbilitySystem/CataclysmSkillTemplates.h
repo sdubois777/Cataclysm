@@ -2316,7 +2316,7 @@ public:
 	 * Infernal Plunge's thrown greataxe (DEM-GAX-M-6, 2026-12-13). Nothing for a null shot, tags that throw no weapon,
 	 * or a mesh that did not load.
 	 */
-	static void DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags, FName Row);
+	static void DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags, FName Row, float TimesAsLarge = 1.0f);
 
 	/**
 	 * The bases whose projectile skills throw the weapon itself. Skirmish and Sundering Throw (the Sword and the
@@ -4955,6 +4955,34 @@ public:
 	/** The seconds a row's `MovementBlinkFliesSecondsStat` makes this skill's blink a flight: nought, not a blink, or none. */
 	float FliesForSecondsWithRows() const;
 
+	/**
+	 * A PLAYER'S LEAP TAKES THIS LONG, at normal attack speed, and its blow comes at the end. The coordinating session's ruling of
+	 * 2026-12-23, from the owner's "I don't want a character that's standing still": until then a leap put the character
+	 * where it landed in the frame of the press, and nobody saw one. EVERY `Mode=Leap`, of every damage type.
+	 *
+	 * THE CHARACTER IS MOVED AT THE PRESS, as it always was, and only the drawn body and the camera fly
+	 * (`ACataclysmPlayerCharacter::FlyTheBodyHereFrom`), so nothing that happens in the air leaves it in a wall or over a hole.
+	 * What strikes characters where it lands strikes it in the air too. Everything else the skill does, its blow, its
+	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that;
+	 * a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
+	 *
+	 * AT ONCE, AS BEFORE: a leap cast by a trap, a gadget or a follower, which has no body to fly; a burst from the sink; one
+	 * a lethal hit makes; one that steps behind an enemy or trades places; and the leaps a row chains after the first.
+	 */
+	static constexpr float LeapSeconds = 0.3f;
+
+	/** How high the drawn body goes. A leap that ploughs along the ground (`Ploughs`) stays on it. */
+	static constexpr float LeapHighestCm = 190.0f;
+
+	/** Whether this use is a leap that takes `LeapSeconds`: a leap a player's own body makes. */
+	bool TakesTimeInTheAir() const;
+
+	/** Whether `Who` is in the air of a leap now. */
+	static bool IsInTheAir(const AActor* Who);
+
+	/** True from the press of such a leap until its blow. Read by tests. */
+	bool bInTheAir = false;
+
 	/** True from the start of a blink's flight until it lands. Read by tests. */
 	bool bFlying = false;
 
@@ -6352,6 +6380,23 @@ private:
 	 */
 	bool bLandingFromTheFlight = false;
 
+	/** Move the character to where the leap lands, and have the body fly there. False when this leap takes no time. */
+	bool BeginTheLeap(const FVector& From, const FVector& To);
+
+	/** The leap's end: its activation again for everything but the move, neither committing nor paying. */
+	void LandTheLeap();
+
+	/** What is drawn where a move began and along its way. */
+	void DrawTheDeparture(const FVector& From, const FVector& To);
+
+	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
+	FVector LeapLandsAt = FVector::ZeroVector;
+	bool bLeapMetAWall = false;
+
+	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
+	bool bKeyCameUpInTheAir = false;
+	bool bPressedAgainInTheAir = false;
+
 	/**
 	 * Begin a blink's flight from `From` to `To` over `Seconds`: through enemy bodies, untargetable, moved by a root motion
 	 * force, striking each enemy crossed once each `SecondsPerAdvanceStep`. False, and nothing begun, when the two points
@@ -6364,6 +6409,25 @@ private:
 
 	/** The end of a flight: its last step, the force taken off, the bodies solid again, and the use run to its landing. */
 	void LandTheFlight();
+
+	/**
+	 * What a flight looks like, for a skill with effects of its own: the body falls to ash where it leaves and is not drawn, a cloud
+	 * flies in its place, and `FormsAgainSeconds` before the end the body begins to form in it.
+	 */
+	void TurnToAsh(const FVector& From, const FVector& To, float Seconds);
+	void BeginToForm();
+
+	/** The body as it was, on every way out of a flight. */
+	void BeABodyAgain();
+
+	static constexpr float FormsAgainSeconds = 0.35f;
+
+	/** Whether this flight drew its beginning, so that its landing does not draw it again. */
+	bool bFlightIsDrawn = false;
+	FTimerHandle FormsTimer;
+	TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenForTheFlight;
+	TArray<TWeakObjectPtr<class UFXSystemComponent>> FlightEffects;
+	TWeakObjectPtr<class UPoseableMeshComponent> FormingBody;
 
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
 	bool ChainAnotherRush();
