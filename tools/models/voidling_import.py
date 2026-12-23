@@ -76,6 +76,10 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
         if not edit.connect_material_expressions(a, pin, b, into):
             raise RuntimeError(f"no link from {a.get_name()} '{pin}' to {b.get_name()} '{into}'")
 
+    def out(a, pin, what):
+        if not edit.connect_material_property(a, pin, what):
+            raise RuntimeError(f"no link from {a.get_name()} '{pin}' to {what}")
+
     def two(kind, a, b, a_pin="", b_pin=""):
         one = node(kind)
         link(a, a_pin, one, "A")
@@ -131,18 +135,19 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
                       transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
         link(node("WorldPosition"), "", inside, "")
         lumps = node("Noise", scale=0.16, levels=3, output_min=0.0, output_max=1.0)
-        link(inside, "", lumps, "Position")
+        # NO NAME MEANS THE FIRST INPUT, the position. The engine names it after the kind of position it takes.
+        link(inside, "", lumps, "")
         left = two("Subtract", two("Add", lumps, number(0.5)), two("Multiply", since("DriedAt", 1.0, 0.75), number(1.2)))
-        edit.connect_material_property(left, "", into.MP_OPACITY_MASK)
-    edit.connect_material_property(skin, "", into.MP_BASE_COLOR)
-    edit.connect_material_property(normal, "RGB", into.MP_NORMAL)
-    edit.connect_material_property(rough, rough_pin, into.MP_ROUGHNESS)
-    edit.connect_material_property(rest, "G", into.MP_AMBIENT_OCCLUSION)
+        out(left, "", into.MP_OPACITY_MASK)
+    out(skin, "", into.MP_BASE_COLOR)
+    out(normal, "RGB", into.MP_NORMAL)
+    out(rough, rough_pin, into.MP_ROUGHNESS)
+    out(rest, "G", into.MP_AMBIENT_OCCLUSION)
     violet = node("Constant3Vector", constant=unreal.LinearColor(0.36, 0.09, 1.0, 1.0))
     glow = node("ScalarParameter", parameter_name="Glow", default_value=6.0)
     # THE LIGHT GOES OUT when it dies, and when it dries.
     glow = two("Multiply", glow, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 0.7)))
-    edit.connect_material_property(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
+    out(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.
     corner = node("VertexColor")
@@ -158,7 +163,7 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
 
     flat = two("AppendVector", wave(0.55, 1.0), wave(0.41, 3.0))
     whole = two("AppendVector", flat, wave(0.73, 2.0))
-    edit.connect_material_property(two("Multiply", two("Multiply", whole, sway), corner, "", "R"), "", into.MP_WORLD_POSITION_OFFSET)
+    out(two("Multiply", two("Multiply", whole, sway), corner, "", "R"), "", into.MP_WORLD_POSITION_OFFSET)
     edit.recompile_material(m)
     assets.save_loaded_asset(m)
     return m
