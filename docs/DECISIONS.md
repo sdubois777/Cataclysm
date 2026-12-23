@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
+
+**SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.
+
+**SIX ULTIMATES GO OFF AS A TRAP AND AS A GADGET.** Pyroclasm, Annihilator, Pandemic, Everywhere at Once, Danse Macabre and Pale Rider could be
+made into one, the key said so, and nothing was ever cast: three are channels and three move their user, and a device refuses both. Ruled by
+the coordinating session on 2026-12-23:
+- **A copy never holds or moves the player**, and does not make them untouchable. While it runs the player uses other skills.
+- **A copy deals about 400% weapon damage in all**, the owner's rule for every copy of an Ultimate that strikes many times. It already held for
+  the others, Many Arms and Whirlwind of Steel too; what earlier entries say of a full Many Arms from a trap is out of date.
+- **A trap's copy runs to its end**, though the trap is used up as it starts. **A gadget destroyed in the middle ends its copy**, without a
+  closing blow. **The end of the floor ends both.** So it is for a device's rack of throws too, Butcher's Bill's thirty axes for one.
+- **What each does in place of moving its user, judgements.** The three spins strike round the place they are cast from. The two flickers strike
+  13 times in 4 seconds, one enemy a strike, the one struck least so far and then the nearest, within 10 metres and never through a wall; a
+  death does not lengthen the dance. Pale Rider is one blow along the 14 metres it would have ridden, from the device toward its enemy.
+- **A Tyrant's Minion casts them too**, because it refuses what a skill gadget refuses. A summon and The Whole Weight, which is held before it
+  lands, are still refused, and Wild Magic and repeats still leave all six out.
+
+**THE BRUTE CHASES AT 3.3 METRES A SECOND** (issue #417), not 5.0. That was judged against a player who ran at 6.0; the classes walk at 3.5, 4.0
+and 4.6, so nobody could walk away from it.
+
+**THE WORDS ABOUT A NODE STAND IN A COLUMN BESIDE THE TREE**, in the passive tree and the empire tree (issue #1080). Each line of a capstone's
+options used to take height from the tree, which shrank as they opened. The question before a capstone is bought stays in view when the text
+is scrolled. A node's name stands to the left of its mark where the panel's right edge would cut it off.
+
+**CREATURES.**
+- **The Psyker and the Warlord walk out of the rest of an attack** when they walk, and no longer slide in it.
+- **The Archer draws her bow before the arrow leaves.** Her clip begins with the string let go; its second half plays first now. Her wind-up
+  is still 0.5 s.
+- **The attacks of the Warlord, the Gatekeeper and the Death boss are marked on the floor.** Each begins its fight on the steps of the way out,
+  so an attack begun there was marked 60 cm up. In all four boss rooms the steps are away until the boss is dead, as the Void Nexus's were.
+- **A stun stops a charge at once**, not at the creature's next decision up to 0.25 s later.
+
+**RULES THAT MISSED A CASE.**
+- **A timed aura always makes its last pulse.** Seven of them made it or not by chance: Living Pyre pulsed five times or six.
+- **Three immunities to crowd control hold against the drawback that makes it last longer**: the enchantment for being below 30% HP, the Demon
+  King's Regalia's 6-piece bonus and Wearer of the Dead. They were 100 resistance, which the drawback lowers to 30 to 60. As
+  with the Ravager's, the Necromancer's and the Bulwark's, the immunity also refuses slows and staggers, which 100 resistance did not.
+- **A floor whose Commander runs away under Morale Break has another**, so March of Progress still has armour to earn there; and **a Plague
+  Harbinger that runs away takes its trail with it**.
+- **Withered Touch on the player** also lowers Orbit's damage and that of the nodes that hurt moved enemies. **Reap Again** keeps a held rack of
+  throws off its cooldown. **Calculated Risk** counts evasion that a condition gives now. **Conflagration** passes a burn on from a death in a
+  minion's ring too.
+
+**WORDS.** Exposing Light, Miasma, Unreason and Gnawing Want say that they reserve mana; no aura has drained any since 2026-11-27. The mouse can
+rest on the character sheet's status line, so the power score explains itself.
+
+**QUENCH'S 241% IS RIGHT.** `tools/reapply_skill_damage_workbook.py --check` said 247: it did not hand over a Heavy's use time, which its
+damage has needed since 2026-12-16. No number changed.
+
+---
+
 ## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and six smaller corrections
 
 **SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The

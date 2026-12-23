@@ -636,7 +636,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # SequenceLength on 2026-12-10, so each plays at its authored speed inside the interval.
             attack_interval=1.4,
             # 4.6, THE FASTEST CLASS'S OWN SPEED (judgement): a melee creature slower than every class could be walked
-            # away from and never fought, which `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses for any
+            # away from and never fought, which `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses for any
             # enemy without an answer of its own. A slow line that holds its ground belongs to the formation slice,
             # where a squad moves together; until then it walks as fast as the fastest player.
             move_speed=4.6,
@@ -704,7 +704,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # authored speed.
             attack_interval=1.6,
             # 4.6, THE FASTEST CLASS'S OWN SPEED, AND NOT THE PLAN'S 3.5, for the Shieldbearer's reason above:
-            # `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
+            # `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
             # Its sword throw and the appearance at the sword close ground as well; a leader that moves at its
             # squad's pace belongs to the formation slice.
             move_speed=4.6,

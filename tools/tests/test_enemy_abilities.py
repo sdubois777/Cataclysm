@@ -2051,12 +2051,12 @@ def test_the_warden_ability_table_matches_the_data(warden_section,
 MELEE_REACH_CEILING_METRES = 2.0
 
 
-def test_exactly_two_melee_enemies_cannot_catch_the_player():
-    """The reason the Warden has a charge and the Gatekeeper a mortar.
+def test_exactly_three_melee_enemies_cannot_catch_the_player():
+    """The reason the Warden has a charge, the Gatekeeper a mortar and the Brute a rock.
 
     RECOMPUTED ACROSS EVERY ENEMY, because the claim in the Warden's subsection
-    is that these two are the only ones, and the two answers exist because of
-    it. A third enemy joining this list without its own answer would be one the
+    is that these three are the only ones, and the three answers exist because of
+    it. A fourth enemy joining this list without its own answer would be one the
     player walks away from and never fights.
 
     MELEE, WHICH IS THE WORD THIS TEST ADDED. A first version of this checked

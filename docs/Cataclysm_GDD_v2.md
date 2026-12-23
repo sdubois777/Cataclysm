@@ -7499,7 +7499,7 @@ Three things. Everything else above is read off `game/Data/WeaponSkills.csv`, `g
 
   
 
-**The Abyssal Warden is the hardest thing in the slice to hurt, and one of two melee enemies that cannot catch anybody — the other is the Gatekeeper, whose answer is a mortar where this one's is a charge.** Those two facts are its whole design. It has three abilities: a swing it uses constantly, a charge that closes the gap it cannot close on foot, and a ring at its feet that is the largest telegraph in the game.
+**The Abyssal Warden is the hardest thing in the slice to hurt, and one of three melee enemies that cannot catch anybody — the others are the Gatekeeper, whose answer is a mortar, and the Brute, whose answer is a thrown rock, where this one's is a charge.** Those two facts are its whole design. It has three abilities: a swing it uses constantly, a charge that closes the gap it cannot close on foot, and a ring at its feet that is the largest telegraph in the game.
 
   
 
