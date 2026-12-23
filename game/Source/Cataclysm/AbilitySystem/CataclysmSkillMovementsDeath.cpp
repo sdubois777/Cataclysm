@@ -45,6 +45,33 @@ namespace CataclysmSkillMovementsDeathFile
 		{TEXT("Death_Dagger_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
 		{TEXT("Death_Dagger_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
 		{TEXT("Death_Dagger_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+
+		// PALL OF ENDING, with every weapon: the open free hand lowered slowly, palm down.
+		{TEXT("Death_All_Aura"), EPart::Start, OURS("Pall_Lower"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// THE GREATAXE, ALWAYS IN BOTH HANDS. The basic attack: a level swing, and one back with a turn of the hips.
+		{TEXT("Death_Greataxe_Basic"), EPart::Start, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greataxe_Basic"), EPart::Start, OURS("Axe_Back"), EGoes::FromTheLeft, 0.0f, 0.0f, EHand::Both},
+
+		// Death Rattle: the axe held up and shaken once, hard.
+		{TEXT("Death_Greataxe_Support"), EPart::Start, OURS("Axe_Shake"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Grim Swath: mown as with a scythe, the weight going from one leg to the other.
+		{TEXT("Death_Greataxe_Heavy"), EPart::Start, OURS("Axe_Mow"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+
+		// Exhume: straight down through the enemy, then hauled up hand over hand.
+		{TEXT("Death_Greataxe_Ultimate"), EPart::Start, OURS("Axe_Haul"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Open Grave: upright through the air as on a grave's edge, and the axe driven into the floor.
+		{TEXT("Death_Greataxe_Movement"), EPart::Air, OURS("Axe_Upright"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greataxe_Movement"), EPart::End, OURS("Axe_Grave"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+
+		// Shallow Graves: the axe's head knocks on the floor.
+		{TEXT("Death_Greataxe_Special"), EPart::Start, OURS("Axe_Knock"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS to a whole circle. To half of one its own swings go far enough.
+		{TEXT("Death_Greataxe_Basic"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Greataxe_Heavy"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};
 #undef COUNTESS
 #undef OURS

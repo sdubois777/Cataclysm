@@ -83,6 +83,20 @@ def widened(half: float, run: float, count: int, ends: bool) -> dict:
     }
 
 
+def swath(burst: int, half: float, run: float, nearest: float, farthest: float, high: str, speed: str, **more) -> dict:
+    """What lies all over a swing's whole field, not only at its edge, and comes as the blade passes: from the right to the left."""
+    share = f"frac({NUMBER} * 0.618034)"
+    turn, far = f"((0.5 - {share}) * {2 * half:.4f})", f"({nearest} + {farthest - nearest} * sqrt(frac({NUMBER} * 0.754878)))"
+    way = f"float3(sin({turn}), -cos({turn}), 0.0)"
+    return {"burst": burst, "follows": True, "at": f"float3(cos({turn}), sin({turn}), 0.0) * {far} + " + effects.on_the_floor(high),
+            "speed": speed.replace("WAY", way)} | more | {"alpha": f"(Particles.Age < {share} * {run} ? 0.0 : 1.0) * ({more['alpha']})"}
+
+
+#: Dead straw: grey with a little yellow left in it.
+STRAW = "lerp(float3(0.085, 0.078, 0.060), float3(0.230, 0.212, 0.165), rand(1.0))"
+#: Half of Grim Swath's angle of 160 degrees, and how long its blade takes: `FCataclysmDeathGraves::MowsInSeconds`.
+MOWN_HALF, MOWN_RUN = 1.3963, 0.12
+
 SYSTEMS = {
     # THE DAGGER'S. The basic cut is made for 150 cm, as the others are, and level, because the game turns it half round for a cut from the left.
     "NS_Death_Cut": {
@@ -183,6 +197,99 @@ SYSTEMS = {
                   "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 1.4", "alpha": "1.0 - 0.2 * {age}", "grow": "1.0 - 0.1 * {age}"},
         "Dust": dust(14, (0.4, 0.7), (20, 34), f"float3({ALONG} * 380.0, 0.0, 0.0)", "float3(60.0, (rand(2.0) - 1.0) * 20.0, 0.0)",
                      f"(Particles.Age < {ALONG} * 0.26 ? 0.0 : 0.5) * (1.0 - {{age}})", falls=-90, follows=True, size=THICK),
+    },
+    # THE GREATAXE'S. The basic swing is made for 240 cm: a wide dull grey arc with a thin cold edge, and dry dust that falls out of it.
+    "NS_Death_Hew": {
+        "Shade": edge(176.0, 1.05, 0.07, 0.13, 74.0, "float3(0.052, 0.052, 0.055)", 30, behind=True),
+        "Edge": edge(210.0, 1.05, 0.07, 0.1, 12.0, f"{COLD} * 1.2", 34),
+        "Dust": effects.rising(effects.torn(18, 190.0, 1.0, 0.07, 40.0, 190.0, material="MI_FX_Dust", life=(0.4, 0.75), wide=(34, 60), tall=(28, 50), drag=2.4,
+                                            falls=-170, tilt=180, colour=DUST, alpha="0.6 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True), "rand(20.0)"),
+    },
+    # DEATH RATTLE, 500 cm: grey rime creeps over the floor from the middle to the edge, and dry powder jumps up along that.
+    "NS_Death_Rattle": {
+        "Creeps": dust(54, (0.6, 0.95), (70, 120), f"{OUT} * (40.0 + rand(60.0)) + " + effects.on_the_floor("9.0"), f"{OUT} * (980.0 + rand(420.0))",
+                       "0.45 * (1.0 - {age})", drag=2.7, colour=RIME),
+        "Crust": {"material": DROP, "burst": 90, "life": (0.9, 1.5), "wide": (8, 20), "tall": (6, 15), "at": f"{OUT} * (60.0 + rand(425.0)) + float3(0, 0, 1)",
+                  "floor": True, "tilt": 180, "colour": RIME, "alpha": "0.8 * min(1.0, {age} * 9.0) * (1.0 - {age} * {age} * {age})", "grow": f"0.4 + 0.6 * {EASE}",
+                  "behind": True},
+        "Rim": dust(44, (0.45, 0.7), (40, 66), f"{OUT} * (472.0 + rand(24.0)) + " + effects.on_the_floor("8.0"), f"{OUT} * 10.0 + float3(0.0, 0.0, 30.0 + rand(40.0))",
+                    "0.5 * sin({age} * 3.14159)", colour=RIME, after=0.24, falls=-120),
+    },
+    # AN ENEMY IS DRAGGED along X, 200 cm: two furrows of dust behind its heels.
+    "NS_Death_Drag": {
+        "Heels": dust(18, (0.35, 0.65), (34, 58), f"float3({ALONG} * 190.0, (rand(1.0) > 0.5 ? 13.0 : -13.0), 0.0) + " + effects.on_the_floor("9.0"),
+                      "float3(-60.0 - rand(60.0), (rand(2.0) - 1.0) * 30.0, 20.0 + rand(30.0))", "0.6 * (1.0 - {age})", follows=True, drag=2.0, falls=-90, size=THICK),
+        "Grit": earth(16, (0.3, 0.5), f"float3({ALONG} * 190.0, (rand(2.0) - 1.0) * 18.0, 0.0) + " + effects.on_the_floor("5.0"),
+                      "float3(-40.0 - rand(120.0), (rand(2.0) - 1.0) * 70.0, 70.0 + rand(110.0))", follows=True, wide=(3, 7), tall=(3, 8), size=THICK),
+    },
+    # AN ENEMY DIED UNDER THE RATTLE: its body crumbles from the top down, and what rises there comes out of its dust. For a body 180 cm high.
+    "NS_Death_Crumble": {
+        "Falls": dust(30, (0.5, 0.95), (40, 72), f"{OUT} * rand(22.0) + float3(0.0, 0.0, -80.0 + 165.0 * {ALONG})", f"{OUT} * rand(28.0)", "0.75 * (1.0 - {age})",
+                      drag=0.8, falls=-330),
+        "Bits": {"material": "MI_FX_Chunk", "burst": 34, "life": (0.5, 0.85), "wide": (3, 8), "tall": (5, 14), "at": f"{OUT} * rand(20.0) + float3(0.0, 0.0, -75.0 + 155.0 * {ALONG})",
+                 "speed": f"{OUT} * (15.0 + rand(50.0)) + float3(0.0, 0.0, rand(40.0))", "falls": -700, "tilt": 180, "spin": 300, "colour": BONE,
+                 "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+    },
+    # GRIM SWATH, 400 cm: the blade goes low through the grass from the right to the left, and what it cut falls the same way.
+    "NS_Death_Swath": {
+        "Edge": edge(378.0, MOWN_HALF, MOWN_RUN, 0.12, 14.0, f"{COLD} * 1.2", 48) | {
+            "at": effects.sweep(378.0, MOWN_HALF, MOWN_RUN, 0.12, 14.0, COLD, 48)["at"] + f" + float3(0.0, 0.0, 20.0 - User.Floor / {S})"},
+        "Shade": edge(320.0, MOWN_HALF, MOWN_RUN, 0.16, 92.0, "float3(0.044, 0.044, 0.046)", 44, behind=True) | {
+            "at": effects.sweep(320.0, MOWN_HALF, MOWN_RUN, 0.16, 92.0, COLD, 44)["at"] + f" + float3(0.0, 0.0, 16.0 - User.Floor / {S})"},
+        "Stalks": swath(110, MOWN_HALF, MOWN_RUN, 60.0, 385.0, "24.0 + rand(26.0)", "WAY * (70.0 + rand(210.0)) + float3(0.0, 0.0, 50.0 + rand(120.0))", material=DROP,
+                        life=(0.55, 0.95), wide=(1.6, 3.0), tall=(18, 40), falls=-430, drag=0.9, tilt=180, spin=260, colour=STRAW, alpha="1.0 - {age} * {age} * {age} * {age}",
+                        grow="1.0 - 0.1 * {age}"),
+        "Dust": swath(24, MOWN_HALF, MOWN_RUN, 80.0, 380.0, "14.0", "WAY * (90.0 + rand(120.0)) + float3(0.0, 0.0, 15.0 + rand(30.0))", material="MI_FX_Dust",
+                      life=(0.5, 0.9), wide=(60, 105), tall=(44, 78), drag=2.4, tilt=180, colour=DUST, alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True),
+    },
+    # EXHUME'S CUT, 400 cm along X: it splits the floor from the user's feet to the enemy, and earth jumps up along the line.
+    "NS_Death_Split": {
+        "Earth": earth(56, (0.45, 0.85), f"float3({ALONG} * 390.0, (rand(2.0) - 1.0) * 9.0, 0.0) + " + effects.on_the_floor("6.0"),
+                       "float3(30.0 + rand(60.0), (rand(2.0) - 1.0) * 130.0, 190.0 + rand(290.0))", follows=True, size=THICK,
+                       alpha=f"(Particles.Age < {ALONG} * 0.09 ? 0.0 : 1.0) * (1.0 - {{age}} * {{age}} * {{age}} * {{age}})"),
+        "Dust": dust(20, (0.5, 0.95), (56, 96), f"float3({ALONG} * 390.0, 0.0, 0.0) + " + effects.on_the_floor("16.0"),
+                     "float3(20.0, (rand(2.0) - 1.0) * 120.0, 30.0 + rand(60.0))", f"(Particles.Age < {ALONG} * 0.09 ? 0.0 : 0.65) * (1.0 - {{age}})", follows=True, drag=2.4,
+                     size=THICK),
+        "Line": {"material": EDGE, "burst": 10, "life": (0.26, 0.26), "wide": (10, 10), "tall": (120, 120),
+                 "at": f"float3(20.0 + {ALONG} * 350.0, (rand(2.0) - 1.0) * 3.0, 0.0) + " + effects.on_the_floor("4.0"), "speed": "float3(5.0, 0.0, 0.0)", "follows": True,
+                 "along": True, "size": THICK, "colour": f"{COLD} * 1.1", "alpha": f"(Particles.Age < {ALONG} * 0.09 ? 0.0 : 1.0) * (1.0 - {{age}})", "grow": "1.0 - 0.3 * {age}"},
+    },
+    # OPEN GRAVE, 500 cm: the floor falls in. Dust is pressed up out of the hole, most along its rim, and earth runs down after it.
+    "NS_Death_Collapse": {
+        "Pressed": dust(52, (0.6, 1.15), (110, 190), f"{OUT} * (250.0 + rand(215.0)) + " + effects.on_the_floor("22.0"),
+                        f"{OUT} * (-40.0 + rand(120.0)) + float3(0.0, 0.0, 130.0 + rand(230.0))", "0.7 * (1.0 - {age})", drag=2.0, falls=-210, after=0.08),
+        "Rim": earth(74, (0.4, 0.75), f"{OUT} * (440.0 + rand(50.0)) + " + effects.on_the_floor("6.0"), f"{OUT} * (-60.0 - rand(190.0)) + float3(0.0, 0.0, 60.0 + rand(170.0))",
+                     wide=(7, 19), tall=(8, 23)),
+        "Grains": {"material": DROP, "burst": 70, "life": (0.5, 0.9), "wide": (3, 7), "tall": (5, 11), "at": f"{OUT} * (120.0 + rand(340.0)) + " + effects.on_the_floor("8.0"),
+                   "speed": f"{OUT} * (rand(160.0) - 60.0) + float3(0.0, 0.0, 210.0 + rand(330.0))", "falls": -900, "tilt": 180, "colour": DUST,
+                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+    },
+    # AND AS IT FILLS, 500 cm: earth runs in from the rim and the dust of it lies down. The ground closes over 3.5 seconds.
+    "NS_Death_Fills": {
+        "Runs": earth(90, (0.5, 0.9), f"{OUT} * (400.0 + rand(90.0)) + " + effects.on_the_floor("4.0"), f"{OUT} * (-150.0 - rand(260.0)) + float3(0.0, 0.0, 20.0 + rand(60.0))",
+                      wide=(5, 14), tall=(6, 16), drag=0.9),
+        "Lies": dust(34, (1.2, 2.2), (120, 210), f"{OUT} * rand(430.0) + " + effects.on_the_floor("26.0"), f"{OUT} * rand(40.0) + float3(0.0, 0.0, 30.0 + rand(50.0))",
+                     "0.45 * sin({age} * 3.14159)", drag=1.2, falls=-40, after=0.4),
+    },
+    # THE USER SPRINGS OFF a floor that crumbles, or knocks on it with the axe's head. For a body 180 cm high, close round its feet.
+    "NS_Death_Crumbs": {
+        "Earth": earth(18, (0.3, 0.55), f"{OUT} * (12.0 + rand(26.0)) + " + effects.on_the_floor("5.0"), f"{OUT} * (50.0 + rand(120.0)) + float3(0.0, 0.0, 80.0 + rand(150.0))",
+                       wide=(4, 10), tall=(4, 11)),
+        "Dust": dust(9, (0.4, 0.75), (46, 80), f"{OUT} * 18.0 + " + effects.on_the_floor("13.0"), f"{OUT} * (130.0 + rand(70.0))", "0.55 * (1.0 - {age})", drag=2.8),
+    },
+    # A SILENCED ENEMY'S MOUTH IS FULL OF DRY EARTH, which trickles out until it may speak again. For a body 180 cm high, X toward the user.
+    "NS_Death_Mouth": {
+        "Trickles": {"material": DROP, "rate": 34, "life": (0.5, 0.62), "wide": (3, 6), "tall": (5, 10), "at": "float3(4.0 + rand(5.0), (rand(2.0) - 1.0) * 3.5, 44.0 + rand(3.0))",
+                     "speed": "float3(14.0 + rand(22.0), (rand(2.0) - 1.0) * 9.0, 0.0)", "falls": -620, "follows": True, "tilt": 180, "colour": EARTH,
+                     "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": {"material": "MI_FX_Dust", "rate": 6, "life": (0.5, 0.8), "wide": (16, 28), "tall": (14, 24), "at": "float3(9.0, 0.0, 40.0)",
+                 "speed": "float3(18.0, 0.0, -10.0)", "falls": -120, "follows": True, "tilt": 180, "colour": DUST, "alpha": "0.5 * (1.0 - {age})",
+                 "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
+    },
+    # PALL OF ENDING, 1000 cm, on whoever carries it: thin dust lies close over the floor and moves slowly outward. Its floor is a decal.
+    "NS_Death_Pall": {
+        "Lies": {"material": "MI_FX_Dust", "rate": 13, "life": (1.6, 2.8), "wide": (130, 230), "tall": (60, 105), "at": f"{OUT} * (150.0 + rand(790.0)) + " + effects.on_the_floor("18.0"),
+                 "speed": f"{OUT} * (20.0 + rand(35.0))", "tilt": 14, "colour": RIME, "alpha": "0.16 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}"},
     },
     # ANY STRIKE THAT WAS WIDENED, 250 cm.
     "NS_Death_Sweep_Half": widened(1.5708, 0.1, 30, True),

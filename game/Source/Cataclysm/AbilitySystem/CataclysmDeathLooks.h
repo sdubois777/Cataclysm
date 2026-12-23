@@ -84,12 +84,19 @@ struct FCataclysmDeathLook
 	const TCHAR* AndMaterial = nullptr;
 	/** For one that is shown once. */
 	float Seconds = 2.0f;
+	/** A second sign the same function shows. */
+	ECataclysmDeathSign AndSign = ECataclysmDeathSign::Count;
 };
 
 /** DEATH'S LOOKS MADE OF MODELS AND OF BODIES, asked for beside the effects of the table at the same moments. */
 struct CATACLYSM_API FCataclysmDeathLooks
 {
 	static TConstArrayView<FCataclysmDeathLook> Rows();
+	/**
+	 * ONE OF DEATH'S OWN DEAD BURSTS, whatever set it off: drawn together for a blink, then bone splinters as far as it strikes, and one small cold light.
+	 * Nothing for a minion of another kind.
+	 */
+	static void ShowABurst(const AActor& Minion, const FString& Kind, const FVector& At, float RadiusCm);
 	/** What `FCataclysmOtherLook::All` lists. */
 	static const FCataclysmOtherLook Look;
 };

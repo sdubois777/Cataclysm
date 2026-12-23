@@ -1,13 +1,22 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmLodgedWeapon.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTerrain.h"
+#include "AbilitySystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/DecalComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -49,6 +58,19 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr const TCHAR* DeathDeviceGift = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Gift.NS_Death_Device_Gift");
 	constexpr const TCHAR* DeathDeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_Death_Device_Given.NS_Death_Device_Given");
 	constexpr const TCHAR* DeathBurst = TEXT("/Game/Effects/Systems/Skills/NS_Death_Burst.NS_Death_Burst");
+	constexpr const TCHAR* DeathPall = TEXT("/Game/Effects/Systems/Skills/NS_Death_Pall.NS_Death_Pall");
+	constexpr const TCHAR* DeathHew = TEXT("/Game/Effects/Systems/Skills/NS_Death_Hew.NS_Death_Hew");
+	constexpr const TCHAR* DeathRattle = TEXT("/Game/Effects/Systems/Skills/NS_Death_Rattle.NS_Death_Rattle");
+	constexpr const TCHAR* DeathDrag = TEXT("/Game/Effects/Systems/Skills/NS_Death_Drag.NS_Death_Drag");
+	constexpr const TCHAR* DeathCrumble = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumble.NS_Death_Crumble");
+	constexpr const TCHAR* DeathSwath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Swath.NS_Death_Swath");
+	constexpr const TCHAR* DeathSplit = TEXT("/Game/Effects/Systems/Skills/NS_Death_Split.NS_Death_Split");
+	constexpr const TCHAR* DeathCollapse = TEXT("/Game/Effects/Systems/Skills/NS_Death_Collapse.NS_Death_Collapse");
+	constexpr const TCHAR* DeathCrumbs = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumbs.NS_Death_Crumbs");
+	constexpr const TCHAR* DeathMouth = TEXT("/Game/Effects/Systems/Skills/NS_Death_Mouth.NS_Death_Mouth");
+	constexpr const TCHAR* DeathEarth = TEXT("/Game/Effects/Systems/Skills/NS_Death_Earth.NS_Death_Earth");
+	constexpr const TCHAR* DeathBreath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Breath.NS_Death_Breath");
+	constexpr const TCHAR* DeathRimeOff = TEXT("/Game/Effects/Systems/Skills/NS_Death_Rime_Off.NS_Death_Rime_Off");
 
 	// HOW LARGE EACH IS AT SCALE ONE, as `tools/generate_death_effects.py` builds it.
 	constexpr float BodyCm = 180.0f;
@@ -62,12 +84,24 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr float PullCm = 500.0f;
 	constexpr float WaveCm = 1500.0f;
 	constexpr float BurstCm = 100.0f;
+	constexpr float PallCm = 1000.0f;
+	constexpr float HewCm = 240.0f;
+	constexpr float RattleCm = 500.0f;
+	constexpr float DragCm = 200.0f;
+	constexpr float SwathCm = 400.0f;
+	constexpr float SplitCm = 400.0f;
+	constexpr float CollapseCm = 500.0f;
+	constexpr float BreathCm = 400.0f;
 
 	/** The game asks for none of these names itself: they are where this file keeps effects that it plays when a look calls for them. */
 	constexpr EMoment OutOfTheChest = EMoment::Finish;
 	constexpr EMoment SecondWound = EMoment::Fester;
 	constexpr EMoment WeaponFliesBack = EMoment::Step;
 	constexpr EMoment DustFromTheHem = EMoment::Round;
+	constexpr EMoment RimeOnTheFloor = EMoment::Round;
+	constexpr EMoment RimeCracksOff = EMoment::Rupture;
+	constexpr EMoment BreathToTheUser = EMoment::Rupture;
+	constexpr EMoment EarthInTheMouth = EMoment::Fester;
 
 	const FName Death(TEXT("Death"));
 
@@ -108,7 +142,45 @@ namespace CataclysmSkillVisualsDeathFile
 		});
 	}
 
-	/** Linen on the arms until this enemy is no longer weakened. ASKED BY ITSELF, because the rot of the same blow lasts longer. */
+	/** Which linen each enemy wears. ONE SET FOR EACH, however many skills have weakened it. */
+	TMap<TWeakObjectPtr<const AActor>, TArray<TWeakObjectPtr<ACataclysmModelLook>>>& Wearing()
+	{
+		static TMap<TWeakObjectPtr<const AActor>, TArray<TWeakObjectPtr<ACataclysmModelLook>>> All;
+		return All;
+	}
+
+	bool WearsLinen(const AActor& Enemy)
+	{
+		const TArray<TWeakObjectPtr<ACataclysmModelLook>>* Its = Wearing().Find(&Enemy);
+		return Its && Its->ContainsByPredicate([](const TWeakObjectPtr<ACataclysmModelLook>& One) { return One.IsValid() && !One->IsEnding(); });
+	}
+
+	void PutLinenOn(const AActor& User, const ACharacter& Enemy, ACataclysmDeathShown& Shown)
+	{
+		if (WearsLinen(Enemy))
+		{
+			return;
+		}
+		for (auto It = Wearing().CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		TArray<TWeakObjectPtr<ACataclysmModelLook>>& Its = Wearing().FindOrAdd(&Enemy);
+		Its.Reset();
+		for (ACataclysmModelLook* One : FCataclysmDeathSigns::LinenOnTheArmsOf(User, Enemy, 0.0f))
+		{
+			Shown.Add(One);
+			Its.Add(One);
+		}
+	}
+
+	/**
+	 * Linen on the arms until this enemy is no longer weakened. ASKED BY ITSELF, because the rot of the same blow lasts longer; and put on again
+	 * when the look of another skill took its own away and this one's still weakens.
+	 */
 	void LinenWhileWeakened(const FScene& Scene)
 	{
 		ACharacter* Enemy = EnemyOf(Scene);
@@ -116,23 +188,29 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		TArray<TWeakObjectPtr<ACataclysmModelLook>> Linen;
-		for (ACataclysmModelLook* One : FCataclysmDeathSigns::LinenOnTheArmsOf(Scene.User, *Enemy, 0.0f))
+		PutLinenOn(Scene.User, *Enemy, Scene.Shown);
+		Scene.Shown.Every(0.2f, [Who = TWeakObjectPtr<ACharacter>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User)](ACataclysmDeathShown& Shown)
 		{
-			Scene.Shown.Add(One);
-			Linen.Add(One);
-		}
-		Scene.Shown.Every(0.2f, [Linen, Who = TWeakObjectPtr<AActor>(Enemy)](ACataclysmDeathShown&)
-		{
-			if (Who.IsValid() && UCataclysmSkillEffects::HasTag(Who.Get(), UCataclysmDebuffs::WeakenTag()))
+			if (!Who.IsValid())
 			{
 				return;
 			}
-			for (const TWeakObjectPtr<ACataclysmModelLook>& One : Linen)
+			if (UCataclysmSkillEffects::HasTag(Who.Get(), UCataclysmDebuffs::WeakenTag()))
 			{
-				if (One.IsValid())
+				if (Whose.IsValid())
 				{
-					One->Close();
+					PutLinenOn(*Whose, *Who, Shown);
+				}
+				return;
+			}
+			if (const TArray<TWeakObjectPtr<ACataclysmModelLook>>* Its = Wearing().Find(Who.Get()))
+			{
+				for (const TWeakObjectPtr<ACataclysmModelLook>& One : *Its)
+				{
+					if (One.IsValid())
+					{
+						One->Close();
+					}
 				}
 			}
 		});
@@ -380,6 +458,383 @@ namespace CataclysmSkillVisualsDeathFile
 		}
 	}
 
+	// ---------------------------------------------------------------- the Greataxe
+
+	/** The rusted bell round the neck of one of the user's own dead. ITS BODY MAY COME LATER than the minion does, while its files are read. */
+	void BellAtTheThroat(const FScene& Scene)
+	{
+		const auto Hang = [](const AActor& Wearer, ACataclysmDeathShown& Shown)
+		{
+			const ACharacter* Its = Cast<ACharacter>(&Wearer);
+			USkeletalMeshComponent* Body = Its ? Its->GetMesh() : nullptr;
+			if (Body && Body->GetSkeletalMeshAsset() && Shown.Signs() == 0)
+			{
+				Shown.Add(FCataclysmDeathGraves::BellOn(Wearer, *Body, 0.0f));
+			}
+		};
+		const USceneComponent* On = Scene.Shown.On();
+		if (!On || !On->GetOwner())
+		{
+			return;
+		}
+		Hang(*On->GetOwner(), Scene.Shown);
+		if (Scene.Shown.Signs() == 0)
+		{
+			Scene.Shown.Every(0.25f, [Hang](ACataclysmDeathShown& Shown)
+			{
+				const USceneComponent* Now = Shown.On();
+				if (Now && Now->GetOwner())
+				{
+					Hang(*Now->GetOwner(), Shown);
+				}
+			});
+		}
+	}
+
+	/** Rime over the floor as wide as the rattle reaches. `At` IS THE FIRST ENEMY IT TOOK, round which the skill counts its radius. */
+	void RimeOver(const FScene& Scene, const FVector& At)
+	{
+		FCataclysmVisualPlace Floor;
+		Floor.At = Floor.Toward = At;
+		Floor.RadiusCm = Scene.Place.RadiusCm;
+		Floor.bFromADevice = Scene.Place.bFromADevice;
+		FCataclysmSkillVisuals::Play(&Scene.User, Scene.SkillRow, RimeOnTheFloor, Death, Floor);
+	}
+
+	void Rattles(const FScene& Scene)
+	{
+		RimeOver(Scene, Scene.Place.Toward);
+	}
+
+	/** CAST BY A TRAP OR A GADGET THE SHAKING OF THE AXE IS NOT ASKED FOR, so the rime comes with the first enemy it takes in a frame. */
+	void RattlesFromADevice(const FScene& Scene)
+	{
+		static uint64 LastFrame = 0;
+		if (Scene.Place.bFromADevice && Scene.Place.Body && LastFrame != GFrameCounter)
+		{
+			LastFrame = GFrameCounter;
+			RimeOver(Scene, Scene.Place.Body->GetActorLocation());
+		}
+	}
+
+	/** The string of bones round its neck and rime at its feet, for as long as it carries the curse. */
+	void Rattled(const FScene& Scene)
+	{
+		/** What the skill's own row states (`game/Data/WeaponSkills.csv`). */
+		constexpr float SlowedByPercent = 20.0f;
+		ACharacter* Enemy = EnemyOf(Scene);
+		if (!Enemy)
+		{
+			return;
+		}
+		Scene.Shown.Add(FCataclysmDeathGraves::StringRound(Scene.User, *Enemy, 0.0f));
+		USkeletalMeshComponent* Body = Enemy->GetMesh();
+		if (!Body)
+		{
+			return;
+		}
+		FCataclysmDeathSigns::Rime(*Body, FCataclysmDeathSigns::RimeFor(SlowedByPercent), 0.0f);
+		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<USkeletalMeshComponent>(Body), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow]
+		{
+			const AActor* Wearer = Its.IsValid() ? Its->GetOwner() : nullptr;
+			if (!Wearer)
+			{
+				return;
+			}
+			FCataclysmDeathSigns::EndRime(*Its);
+			if (Whose.IsValid() && !UCataclysmSkillEffects::IsDead(Wearer))
+			{
+				FCataclysmVisualPlace Legs;
+				Legs.At = Legs.Toward = Wearer->GetActorLocation();
+				Legs.Body = Wearer;
+				FCataclysmSkillVisuals::Play(Whose.Get(), Row, RimeCracksOff, Death, Legs);
+			}
+		});
+	}
+
+	/** Its enchantment: the strings pull tight and drag their wearers. */
+	void DraggedByTheNeck(const FScene& Scene)
+	{
+		if (const ACharacter* Enemy = EnemyOf(Scene))
+		{
+			const FVector To = Enemy->GetActorLocation() + (Scene.Place.Toward - Scene.Place.At);
+			Scene.Shown.Add(FCataclysmDeathGraves::StringRound(Scene.User, *Enemy, 0.55f, &To));
+		}
+	}
+
+	/** The grass that stands before a user until the axe comes. */
+	TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& Standing()
+	{
+		static TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>> All;
+		return All;
+	}
+
+	/** Half of the 160 degrees Grim Swath states. */
+	constexpr float SwathHalfDegrees = 80.0f;
+
+	/** TALLER THE MORE FERVOUR THE USER HOLDS, because each makes the blow stronger: from the shin to the hip. */
+	float GrassFor(const AActor& User)
+	{
+		constexpr float LowCm = 38.0f;
+		constexpr float HighCm = 98.0f;
+		float Share = 0.0f;
+		if (const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(const_cast<AActor*>(&User)))
+		{
+			const float Most = Its->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+			Share = Most > 0.0f ? Its->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) / Most : 0.0f;
+		}
+		return FMath::Lerp(LowCm, HighCm, FMath::Clamp(Share, 0.0f, 1.0f));
+	}
+
+	/** As the swing begins, dead grass shoots up as far as it will reach. */
+	void GrassStands(const FScene& Scene)
+	{
+		TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& All = Standing();
+		for (auto It = All.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid() || !It.Value().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		if (ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Scene.Place.At, Scene.Place.Toward, Scene.Place.RadiusCm, SwathHalfDegrees,
+																		   GrassFor(Scene.User), 0.0f))
+		{
+			Scene.Shown.Add(Grass);
+			All.Add(&Scene.User, Grass);
+		}
+	}
+
+	/** And as it lands, the axe goes through that. WHAT NOBODY SAW GROW stands there already: a trap's, a copy's, and every one while the swing's
+	 *  beginning is not asked for. */
+	void GrassIsMown(const FScene& Scene)
+	{
+		constexpr float StubbleStandsSeconds = 1.1f;
+		ACataclysmModelLook* Grass = nullptr;
+		if (!Scene.Place.bFromADevice)
+		{
+			TWeakObjectPtr<ACataclysmModelLook> Before;
+			Standing().RemoveAndCopyValue(&Scene.User, Before);
+			Grass = Before.IsValid() && !Before->IsEnding() ? Before.Get() : nullptr;
+		}
+		if (!Grass)
+		{
+			const float Reach = static_cast<float>(FVector::Dist2D(Scene.Place.At, Scene.Place.Toward));
+			Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Scene.Place.At, Scene.Place.Toward, Reach, SwathHalfDegrees, GrassFor(Scene.User), StubbleStandsSeconds,
+													   /*bStandsAlready=*/true);
+		}
+		if (Grass)
+		{
+			FCataclysmDeathGraves::Mow(*Grass);
+			Scene.Shown.Add(Grass);
+		}
+	}
+
+	/** Who dies of it gives its breath to the user: "Every enemy it kills gives you 2 more Fervour". */
+	void BreathOfTheKilled(const FScene& Scene)
+	{
+		const ACharacter* Enemy = EnemyOf(Scene);
+		if (!Enemy)
+		{
+			return;
+		}
+		const auto Breathe = [Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice](const AActor& User, const FVector& From)
+		{
+			FCataclysmVisualPlace Way;
+			Way.At = From;
+			Way.Toward = User.GetActorLocation();
+			Way.bFromADevice = bDevice;
+			FCataclysmSkillVisuals::Play(&User, Row, BreathToTheUser, Death, Way);
+		};
+		const FVector From = Enemy->GetActorLocation() + FVector(0.0, 0.0, 30.0);
+		if (UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			Breathe(Scene.User, From);
+			return;
+		}
+		// THE DEATH MAY BE COUNTED A MOMENT AFTER THE BLOW IS DRAWN.
+		Scene.Shown.Every(0.05f, [Breathe, From, Who = TWeakObjectPtr<const AActor>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User), bDone = false](
+									 ACataclysmDeathShown&) mutable
+		{
+			if (!bDone && Whose.IsValid() && (!Who.IsValid() || UCataclysmSkillEffects::IsDead(Who.Get())))
+			{
+				bDone = true;
+				Breathe(*Whose, From);
+			}
+		});
+	}
+
+	/** Its enchantment: ground frozen black with short grey stubble, as wide as it burns those who stand on it. */
+	void FrozenGround(const FScene& Scene)
+	{
+		constexpr float StubbleCm = 15.0f;
+		const float Wide = Scene.Place.RadiusCm;
+		Scene.Shown.Add(FCataclysmDeathGraves::Earth(Scene.User, Scene.Place.At, Scene.Place.At + FVector::ForwardVector, Wide * 2.0f, Wide * 2.0f, /*bFrozen=*/true, 0.0f));
+		Scene.Shown.Add(FCataclysmDeathGraves::GrassOn(Scene.User, Scene.Place.At, Wide, StubbleCm, 0.0f));
+	}
+
+	/** Where one of the user's own dead climbs out: a grave as long as its body, its foot toward the user. NOT DEEP, like all but three of Death's. */
+	void GraveUnder(const FScene& Scene)
+	{
+		constexpr double LongShare = 1.12;
+		constexpr double WideShare = 0.48;
+		constexpr float OpenSeconds = 2.8f;
+		const double High = HeightOf(Scene.Place.Body);
+		const FVector Toward = Scene.User.GetActorLocation();
+		Scene.Shown.Add(FCataclysmDeathGraves::Earth(Scene.User, Scene.Place.At, FVector::Dist2D(Toward, Scene.Place.At) > 20.0 ? Toward : Scene.Place.At + FVector::ForwardVector,
+													 static_cast<float>(High * LongShare), static_cast<float>(High * WideShare), /*bFrozen=*/false, OpenSeconds));
+	}
+
+	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP OR A GADGET: the user's hands do nothing then. */
+	void HauledUpOnAChain(const FScene& Scene)
+	{
+		constexpr float HaulsSeconds = 1.25f;
+		const ACharacter* User = Cast<ACharacter>(&Scene.User);
+		const USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
+		if (!Body || Scene.Place.bFromADevice)
+		{
+			return;
+		}
+		const FName Hand(TEXT("hand_l"));
+		const FVector At = Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetBoneLocation(Hand) : User->GetActorLocation() + User->GetActorForwardVector() * 35.0;
+		Scene.Shown.Add(FCataclysmDeathGraves::ChainFrom(Scene.User, Scene.Place.At, At, HaulsSeconds));
+	}
+
+	/** Open Grave: coffins lean out of its walls until it fills. THEY GO WITH THE PIT, however long that stays. */
+	void CoffinsInTheWalls(const FScene& Scene)
+	{
+		/** For one that no terrain keeps open: what `ACataclysmGroundLook::OpenForAWhile` gives it. */
+		constexpr float ForAWhileSeconds = 1.6f;
+		constexpr double SamePlaceCm = 120.0;
+		ACataclysmTerrain* Pit = nullptr;
+		double Nearest = SamePlaceCm;
+		for (TActorIterator<ACataclysmTerrain> It(&Scene.World); It; ++It)
+		{
+			const double Far = FVector::Dist2D(It->GetActorLocation(), Scene.Place.At);
+			if (IsValid(*It) && Far < Nearest)
+			{
+				Nearest = Far;
+				Pit = *It;
+			}
+		}
+		FCataclysmModelHold Holds;
+		Holds.On = Pit ? Pit->GetRootComponent() : nullptr;
+		// NOT HELD BY THIS LOOK, which ends after its own two seconds.
+		FCataclysmDeathGraves::CoffinsRound(Scene.User, Scene.Place.At, Scene.Place.RadiusCm, Pit ? 0.0f : ForAWhileSeconds, Holds);
+	}
+
+	/** Its enchantment: dry earth fills the mouth of whoever is silenced, and trickles out until it may speak again. */
+	void MouthFullOfEarth(const FScene& Scene)
+	{
+		ACharacter* Enemy = EnemyOf(Scene);
+		if (!Enemy)
+		{
+			return;
+		}
+		// THE SILENCE MAY BE LAID AFTER THE BLOW IS DRAWN.
+		Scene.Shown.Every(0.05f, [Who = TWeakObjectPtr<AActor>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDone = false](
+									 ACataclysmDeathShown&) mutable
+		{
+			if (!bDone && Who.IsValid() && Whose.IsValid() && UCataclysmSkillEffects::HasTag(Who.Get(), UCataclysmSilence::SilencedTag()))
+			{
+				bDone = true;
+				FCataclysmSkillVisuals::BeginWound(*Whose, *Who, Row, Death, Whose->GetActorLocation(), {UCataclysmSilence::SilencedTag()}, EarthInTheMouth);
+			}
+		});
+	}
+
+	// ---------------------------------------------------------------- every weapon's aura
+
+	/**
+	 * Pall of Ending: a floor without colour that goes with whoever carries it, dull weapons on the user's side, and linen on the enemies that it
+	 * weakens. WHO IS INSIDE IS ASKED HERE, four times a second. A MINION THAT CARRIES IT has a banner, and nothing of it is at the user then.
+	 */
+	void Pall(const FScene& Scene)
+	{
+		constexpr float AskEverySeconds = 0.25f;
+		USceneComponent* On = Scene.Shown.On();
+		AActor* Carrier = On ? On->GetOwner() : nullptr;
+		const AActor* Commander = Carrier ? UCataclysmCommand::CommanderOf(Carrier) : nullptr;
+		const TWeakObjectPtr<const AActor> Leader = Commander ? Commander : &Scene.User;
+		if (Commander)
+		{
+			Scene.Shown.Add(FCataclysmDeathGraves::BannerOn(Scene.User, *Carrier, 0.0f));
+		}
+		const TWeakObjectPtr<UDecalComponent> Floor = FCataclysmDeathGraves::GreyFloor(Scene.World, On, Scene.Place.At, Scene.Place.RadiusCm);
+
+		const TSharedRef<TSet<TWeakObjectPtr<ACharacter>>> Dulled = MakeShared<TSet<TWeakObjectPtr<ACharacter>>>();
+		const auto Ask = [Dulled, Leader, Row = Scene.SkillRow, Radius = Scene.Place.RadiusCm, At = Scene.Place.At](ACataclysmDeathShown& Shown)
+		{
+			const AActor* Its = Leader.Get();
+			if (!Its)
+			{
+				return;
+			}
+			const USceneComponent* Now = Shown.On();
+			const FVector Middle = Now ? Now->GetComponentLocation() : At;
+			TArray<AActor*> Side = UCataclysmCommand::ThingsCommandedBy(Its);
+			Side.Insert(const_cast<AActor*>(Its), 0);
+			TSet<TWeakObjectPtr<ACharacter>> Inside;
+			for (AActor* One : Side)
+			{
+				ACharacter* Friend = Cast<ACharacter>(One);
+				if (Friend && Inside.Num() < ACataclysmModelLook::MostEnemies && FVector::Dist2D(Friend->GetActorLocation(), Middle) <= Radius)
+				{
+					Inside.Add(Friend);
+					if (FCataclysmDeathSigns::Dull(*Friend))
+					{
+						Dulled->Add(Friend);
+					}
+				}
+			}
+			for (auto It = Dulled->CreateIterator(); It; ++It)
+			{
+				if (!It->IsValid() || !Inside.Contains(*It))
+				{
+					if (It->IsValid())
+					{
+						FCataclysmDeathSigns::EndDull(**It);
+					}
+					It.RemoveCurrent();
+				}
+			}
+			// THE LINEN IS NO PART OF THIS LOOK: it hangs there until five seconds after the enemy left, or after the aura ended.
+			TArray<AActor*> Enemies = UCataclysmTargeting::FindEnemiesInSphere(Its->GetWorld(), const_cast<AActor*>(Its), Middle, Radius);
+			int32 Dressed = 0;
+			for (AActor* Enemy : Enemies)
+			{
+				if (!IsValid(Enemy) || !UCataclysmSkillEffects::HasTag(Enemy, UCataclysmDebuffs::WeakenTag()))
+				{
+					continue;
+				}
+				if (++Dressed > ACataclysmModelLook::MostEnemies)
+				{
+					break;
+				}
+				if (!WearsLinen(*Enemy))
+				{
+					FCataclysmSkillVisuals::BeginWound(*Its, *Enemy, Row, Death, Middle, {UCataclysmDebuffs::WeakenTag()});
+				}
+			}
+		};
+		Ask(Scene.Shown);
+		Scene.Shown.Every(AskEverySeconds, Ask);
+		Scene.Shown.AtTheEnd([Dulled, Floor]
+		{
+			for (const TWeakObjectPtr<ACharacter>& One : *Dulled)
+			{
+				if (One.IsValid())
+				{
+					FCataclysmDeathSigns::EndDull(*One);
+				}
+			}
+			if (Floor.IsValid())
+			{
+				FCataclysmDeathGraves::LetTheFloorBe(*Floor);
+			}
+		});
+	}
+
 	constexpr FCataclysmSkillVisual Effects[] = {
 		{TEXT("Death_Dagger_Basic"), EMoment::Way, DeathCut, ESize::Length, CutCm, 6},
 		{TEXT("Death_Dagger_Basic"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
@@ -407,6 +862,38 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Dagger_Special"), EMoment::Flight, DeathWake, ESize::Radius, WakeCm, 8},
 		{TEXT("Death_Dagger_Special"), EMoment::Hit, DeathLoose, ESize::Body, BodyCm, StruckAtOnce},
 
+		{TEXT("Death_Greataxe_Basic"), EMoment::Way, DeathHew, ESize::Length, HewCm, 4},
+		{TEXT("Death_Greataxe_Basic"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+
+		// Death Rattle.
+		{TEXT("Death_Greataxe_Support"), RimeOnTheFloor, DeathRattle, ESize::Radius, RattleCm, 3},
+		{TEXT("Death_Greataxe_Support"), EMoment::Dragged, DeathDrag, ESize::Length, DragCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Support"), EMoment::Rises, DeathCrumble, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Support"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
+
+		// Grim Swath.
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Way, DeathSwath, ESize::Length, SwathCm, 4},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Heavy"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, StruckAtOnce},
+
+		// Exhume. The cut comes down through the enemy and runs on into the floor.
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Way, DeathSplit, ESize::Length, SplitCm, 3},
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Hit, DeathReaped, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 4},
+
+		// Open Grave.
+		{TEXT("Death_Greataxe_Movement"), EMoment::Leave, DeathCrumbs, ESize::Body, BodyCm, 3},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, DeathCollapse, ESize::Radius, CollapseCm, 3},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Movement"), EarthInTheMouth, DeathMouth, ESize::Body, BodyCm, StruckAtOnce},
+
+		// Shallow Graves.
+		{TEXT("Death_Greataxe_Special"), EMoment::Cast, DeathCrumbs, ESize::Body, BodyCm, 3},
+		{TEXT("Death_Greataxe_Special"), EMoment::Rises, DeathEarth, ESize::Body, BodyCm, 8},
+
+		// Pall of Ending. Dust breathes out over the floor to its edge, each second as it weakens.
+		{TEXT("Death_All_Aura"), EMoment::While, DeathPall, ESize::Radius, PallCm, 8},
+
 		// WHAT ANY TRAP OR GADGET SHOWS that casts a skill of Death's, and any strike that was widened.
 		{TEXT("Death_Device"), EMoment::DeviceStrikes, DeathDeviceStrike, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Device"), EMoment::DeviceFlares, DeathDeviceFlare, ESize::Body, BodyCm, 6},
@@ -419,8 +906,8 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_AnyStrike"), EMoment::AllRound, DeathSweepRound, ESize::Radius, SweepCm, 6},
 	};
 
-	// FOUR OF THESE WAIT FOR A CALL in the shared code (2026-12-23): an aura's `Cursed`, a shot's `Hit` and `Wound`, and `Leave` and `Arrive` of the
-	// step to the knife.
+	// SIX OF THESE WAIT FOR A CALL in the shared code (2026-12-23): an aura's `Cursed`, a shot's `Hit` and `Wound`, `Leave` and `Arrive` of the
+	// step to the knife, `Cast` as a strike's swing begins, and `Open` for the ground an enchantment leaves.
 	const FCataclysmDeathLook Signs[] = {
 		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Linen, FCataclysmDeathSigns::EdgeMaterial},
 		{TEXT("Death_Dagger_Support"), EMoment::Cursed, &ShroudedRot, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
@@ -435,6 +922,23 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Dagger_Special"), EMoment::Leave, &ClothDrops, ESign::Cloth},
 		{TEXT("Death_Dagger_Special"), EMoment::Arrive, &ClothRises, ESign::Cloth},
 		{TEXT("Death_Dagger_Special"), EMoment::Wound, &SoulOut, ESign::Count, FCataclysmDeathSigns::SoulMaterial},
+		{TEXT("Death_Greataxe_Support"), EMoment::Cast, &Rattles},
+		{TEXT("Death_Greataxe_Support"), EMoment::Hit, &RattlesFromADevice},
+		{TEXT("Death_Greataxe_Support"), EMoment::Cursed, &Rattled, ESign::String, FCataclysmDeathSigns::BodyMaterial},
+		{TEXT("Death_Greataxe_Support"), EMoment::Dragged, &DraggedByTheNeck, ESign::String},
+		{TEXT("Death_Greataxe_Support"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Cast, &GrassStands, ESign::Grass},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Way, &GrassIsMown, ESign::Grass},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Open, &FrozenGround, ESign::Earth, nullptr, nullptr, 0.0f, ESign::Grass},
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
+		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &HauledUpOnAChain, ESign::Chain},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, &CoffinsInTheWalls, ESign::Coffin},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, &MouthFullOfEarth, ESign::Count, nullptr, nullptr, 0.5f},
+		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
+		{TEXT("Death_Greataxe_Special"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
+		{TEXT("Death_All_Aura"), EMoment::While, &Pall, ESign::Banner, FCataclysmDeathSigns::PallMaterial, FCataclysmDeathSigns::DullMaterial},
+		{TEXT("Death_All_Aura"), EMoment::Wound, &LinenWhileWeakened, ESign::Linen, FCataclysmDeathSigns::PoleMaterial},
 		{TEXT("Death_Device"), EMoment::DeviceStrikes, &ArmOutOfADevice, ESign::Arm, FCataclysmDeathSigns::CopyMaterial},
 	};
 }

@@ -25,6 +25,16 @@ SPADE = {**NOTHING, "pelvis": (0.0, 8.0, -20.0), "chest_turn": 6.0, "lean": 26.0
          "blade": (0.0, 0.1, -1.0), "foot_l": (4.0, 4.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)}
 
 CLIPS = {
+    # Pall of Ending, with every weapon: lowers the open free hand slowly, palm down, and walks on. Nothing below the hips, and the weapon's hand
+    # is not asked for.
+    "PM_Own_Pall_Lower": {"seconds": 1.2, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **AT_THE_SIDE},
+        {"at": 0.28, "chest_turn": 8.0, "lean": -1.0, "by_key_l": 1.0, "hand_l": (30.0, 40.0, 128.0)},
+        {"at": 0.4, "chest_turn": 8.0, "lean": -1.0, "by_key_l": 1.0, "hand_l": (31.0, 42.0, 127.0)},
+        {"at": 0.86, "chest_turn": 2.0, "lean": 4.0, "by_key_l": 1.0, "hand_l": (32.0, 34.0, 97.0)},
+        {"at": 0.98, "chest_turn": 2.0, "lean": 4.0, "by_key_l": 1.0, "hand_l": (32.0, 33.0, 96.0)},
+        {"at": 1.2, **NOTHING, **AT_THE_SIDE},
+    ]},
     # Grave Shroud: throws the linen over one shoulder with the free hand and walks on, back straight. Nothing below the hips.
     "PM_Own_Dagger_Shroud": {"seconds": 0.8, "strike": None, "keys": [
         {"at": 0.0, **NOTHING, **AT_THE_SIDE},

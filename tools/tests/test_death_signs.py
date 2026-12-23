@@ -7,10 +7,12 @@ import re
 import sys
 from unittest import mock
 
+import numpy as np
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import death_ground_pictures as PITS  # noqa: E402, N812
 
 SCRIPT = (ROOT / "tools" / "generate_death_signs.py").read_text(encoding="utf-8")
 
@@ -34,7 +36,9 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in DE
 def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     signs = re.findall(r'"(\w+)": \("SM_Death_(\w+)", ([A-Z]+), (\w+), (True|False)\)', SCRIPT)
     assert [(name, model) for name, model, *_ in signs] == [
-        ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm")]
+        ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
+        ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
+        ("Banner", "linen")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -43,9 +47,9 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour"))
-        assert f"{skin} = " + ('"""' if name == "Hour" else "DRY") in SCRIPT
-    assert SCRIPT.count("Of.b > 0.5") == 2, "linen and burial cloth are torn by their picture"
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner"))
+        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth") else "DRY") in SCRIPT
+    assert SCRIPT.count("Of.b > 0.5") == 3, "linen, burial cloth and grass are cut out by their picture"
 
 
 def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_cuts():
@@ -111,7 +115,8 @@ def test_death_has_no_fire_and_no_flash():
 
 def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
-    assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake"}
+    assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
+                     "NS_Death_Pall"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 
@@ -120,7 +125,11 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     header, code, shots = ((folder / name).read_text(encoding="utf-8")
                            for name in ("CataclysmDeathSign.h", "CataclysmDeathSign.cpp", "CataclysmDeathSignShots.cpp"))
     signs = re.findall(r'"(\w+)": \("SM_Death_', SCRIPT)
-    assert re.findall(r"Meshes/SM_Death_(\w+)\.", code) == re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\)\},", code) == signs
+    files, others = (code[code.index(f"{table}[] = "):].split("};")[0] for table in ("FFiles Files", "FOther Others"))
+    assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
+    # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
+    built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 6
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
@@ -131,7 +140,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
     assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
     # EVERY SYSTEM IS IN A PICTURE OR BELONGS TO A SKILL, and none that is not made.
-    rows = (folder / "CataclysmSkillVisualsDeath.cpp").read_text(encoding="utf-8")
+    rows = "".join((folder / name).read_text(encoding="utf-8") for name in ("CataclysmSkillVisualsDeath.cpp", "CataclysmDeathGround.cpp"))
     assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots + rows)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
 
 
@@ -149,3 +158,39 @@ def test_a_row_says_the_size_its_effect_is_made_at():
             for out, more in re.findall(r"^float3\(cos\(6\.2832 \* .*?\) \* \(([\d.]+) \+ rand\(([\d.]+)\)\)", spec.get("at", "")):
                 farthest = max(farthest, float(out) + float(more))
         assert farthest <= made * 1.02, (systems[effect], farthest, made)
+
+
+def test_the_axe_mows_the_grass_as_fast_as_its_edge_is_drawn():
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.h").read_text(encoding="utf-8")
+    assert float(re.search(r"MowsInSeconds = ([\d.]+)f;", header)[1]) == DEATH.MOWN_RUN
+    # ITS ANGLE IS THE SKILL'S OWN: half of 160 degrees.
+    skills = (ROOT / "game/Data/WeaponSkills.csv").read_text(encoding="utf-8")
+    angle = float(re.search(r"^Death_Greataxe_Heavy,.*?Angle=(\d+)", skills, re.MULTILINE)[1])
+    assert abs(DEATH.MOWN_HALF - np.radians(angle) / 2) < 0.001
+    # THE GAME TELLS THE GRASS WHEN: a parameter that only the grass has.
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.cpp").read_text(encoding="utf-8")
+    assert 'Mown(TEXT("Mown"))' in code and 'TOLD = {"Grass": {"Mown": ' in SCRIPT and "Mown.x" in SCRIPT and "Mown.y" in SCRIPT
+
+
+def test_open_graves_pit_reaches_its_rim_and_is_as_deep_as_the_game_draws_it():
+    """The only one of Death's grounds with depth so far. WHAT LOOKS FALLEN IN is what is struck, to within a seventh of its radius."""
+    a, b, radius, deep = PITS.everything()["OpenGrave"]
+    x, y = PITS.grid(a.shape[0])
+    far = np.hypot(x, y)
+    assert a[far < 0.80, 0].min() > 0.25 and a[far > 1.08, 0].max() < 0.02
+    assert a[..., 1].max() == 0, "nothing of Death's glows"
+    edge = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
+    assert edge[:, 3].max() == 0 and edge[:, 0].max() == 0 and b.shape == a.shape
+    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGround.cpp").read_text(encoding="utf-8")
+    assert re.findall(r'"Death_Greataxe_Movement"\), OpenGrave, ([\d.]+)f, 0,', rows) == [f"{deep:.1f}"] and radius == 500.0
+    script = (ROOT / "tools/generate_death_grounds.py").read_text(encoding="utf-8")
+    assert set(re.findall(r"MI_Death_Ground_(\w+)\.", rows)) == set(PITS.everything()) == set(re.findall(r'"(\w+)": \{"Spread"', script))
+
+
+def test_the_pall_reaches_as_far_as_its_aura_and_hangs_as_a_banner():
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.h").read_text(encoding="utf-8")
+    reach = float(re.search(r"FloorReach = ([\d.]+)f;", header)[1])
+    assert f'"Reach": {reach}' in SCRIPT
+    # THE TWO WORDS THE BANNER CHANGES in the linen's own shader are there to be changed.
+    hangs = SCRIPT.split('HANG = AGE + """')[1].split('"""')[0]
+    assert hangs.count("Level = normalize(East)") == 1 and hangs.count("Shape.y * 1.25") == 1

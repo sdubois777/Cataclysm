@@ -26,6 +26,21 @@ enum class ECataclysmDeathSign : uint8
 	Hour,
 	/** A bony arm that breaks out of a trap or a gadget, strikes once and falls apart. `FCataclysmDeathSigns::ArmOutOf` puts the weapon in its fist. */
 	Arm,
+	// THE REST ARE PLACED BY `FCataclysmDeathGraves`, because each is many pieces or hangs on a body.
+	/** Large old bones on a string round an enemy's neck. */
+	String,
+	/** Dead grass that the axe mows. Three tufts. */
+	Grass,
+	/** A rusted chain out of a grave. */
+	Chain,
+	/** What sticks out of a grave's walls: three coffins and two lids. */
+	Coffin,
+	/** The rusted bell round a husk's neck. */
+	Bell,
+	/** Torn black earth on the floor, or earth frozen black. */
+	Earth,
+	/** A torn grey banner. */
+	Banner,
 	Count
 };
 
@@ -104,6 +119,10 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static void PaleEdge(const ACharacter& Body, float Seconds);
 	static void EndPaleEdge(const ACharacter& Body);
 
+	/** What this body holds is dull black until `EndDull`. False when it holds nothing, or is dull already. */
+	static bool Dull(const ACharacter& Body);
+	static void EndDull(const ACharacter& Body);
+
 	/** How far up rime climbs, as a share of the body's height: the ankles for a slow by less than 30%, the knees by less than 50%, else
 	 *  the hips. Nought for none. */
 	static float RimeFor(float SlowPercent);
@@ -125,16 +144,23 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static const TCHAR* const BodyMaterial;
 	static const TCHAR* const SoulMaterial;
 	static const TCHAR* const EdgeMaterial;
+	static const TCHAR* const DullMaterial;
+	/** A banner's pole and bar, on the game's own spear. */
+	static const TCHAR* const PoleMaterial;
+	/** The floor without colour, a decal. */
+	static const TCHAR* const PallMaterial;
 	/** Of the copy of a weapon in the bony arm's fist. */
 	static const TCHAR* const CopyMaterial;
 	/** Under which name the pale edge lies on a weapon. */
 	static const FName OnTheEdge;
+	static const FName Dulled;
 
 	/** The files these signs are drawn with, for `FCataclysmReadyAssets`. Rime and rot need `BodyMaterial`. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmDeathSign> Signs);
 
-	/** The model of a sign, or null for none. */
-	static const TCHAR* ModelOf(ECataclysmDeathSign Sign);
+	/** The model of a sign, or null for none. Of one that has several, the first is nought and any other number is one of them. */
+	static const TCHAR* ModelOf(ECataclysmDeathSign Sign, int32 Which = 0);
+	static const TCHAR* MaterialOf(ECataclysmDeathSign Sign);
 
 	/** How long rime takes to climb, and how long rime and rot take to go. The material holds the same numbers. */
 	static constexpr float RimeClimbsSeconds = 0.35f;

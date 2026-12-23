@@ -541,6 +541,24 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Veilstep takes you behind the enemy you aim at within 12 meters, if you can see it | same look, because the second cloth rises where you come out, which is then behind the enemy. |
 | Casting Wraith Knife again while it is out takes you to the knife | looks: a black cloth drops empty where you stood, and another rises with you under it where the knife is. |
 
+### Death Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on | looks: the strings of bones pull tight round their necks and drag them by the head, and two furrows of dust run behind their heels. |
+| Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds | looks: round your feet lies a patch of black frozen earth with short grey stubble, as wide as it chills, until it is over. |
+| Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | looks: a low curved line of dust and falling grass runs on from where the axe stopped, as far as it strikes. |
+| Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage | looks: the floor opens in two places and a chain runs out of each grave to your hand; the two that rise are smaller. |
+| Open Grave's landing always Silences every enemy it strikes for 1 second | looks: dry earth fills the mouth of every enemy it strikes and trickles out until they may speak again. |
+| Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | looks: a small heap of black earth marks where you sprang off, and falls flat as you land on it. |
+| Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | looks: a narrow grave breaks open under the feet of each enemy, and the husk in it holds its ankles. |
+
+### Death, every weapon's aura
+
+| Enchantment | What it changes |
+|---|---|
+| Your Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider | looks: the grey floor leaves you and goes with the minion, wider; a torn grey banner hangs behind its shoulders. |
+
 ### Demonic Dagger
 
 | Enchantment | What it changes |

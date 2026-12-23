@@ -181,6 +181,7 @@ namespace CataclysmDeathLooksFile
 				continue;
 			}
 			Signs.AddUnique(Row.Sign);
+			Signs.AddUnique(Row.AndSign);
 			for (const TCHAR* Material : {Row.Material, Row.AndMaterial})
 			{
 				if (Material)
@@ -231,6 +232,16 @@ namespace CataclysmDeathLooksFile
 
 const FCataclysmOtherLook FCataclysmDeathLooks::Look = {&CataclysmDeathLooksFile::Has, &CataclysmDeathLooksFile::FilesOf, &CataclysmDeathLooksFile::Play,
 														&CataclysmDeathLooksFile::Begin, &CataclysmDeathLooksFile::End};
+
+void FCataclysmDeathLooks::ShowABurst(const AActor& Minion, const FString& Kind, const FVector& At, float RadiusCm)
+{
+	// THE NAMES OF `game/Data/MinionTypes.csv`: its rows state no damage type.
+	static const TSet<FString> OurDead = {TEXT("Shade"), TEXT("Husk"), TEXT("BarrowGuard"), TEXT("BoneReaper"), TEXT("SkeletalMage"), TEXT("Wisp"), TEXT("Effigy")};
+	if (OurDead.Contains(Kind))
+	{
+		FCataclysmSkillVisuals::PlayForADevice(&Minion, ECataclysmVisualMoment::DeviceBursts, At, At, RadiusCm, 1.0f, nullptr, FName(TEXT("Death")));
+	}
+}
 
 TConstArrayView<FCataclysmDeathLook> FCataclysmDeathLooks::Rows()
 {

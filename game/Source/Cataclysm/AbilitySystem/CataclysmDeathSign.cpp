@@ -21,8 +21,12 @@ const FName FCataclysmDeathSigns::OnTheBody(TEXT("DeathOnTheBody"));
 const TCHAR* const FCataclysmDeathSigns::BodyMaterial = TEXT("/Game/Effects/Materials/M_Death_Body.M_Death_Body");
 const TCHAR* const FCataclysmDeathSigns::SoulMaterial = TEXT("/Game/Effects/Materials/M_Death_Soul.M_Death_Soul");
 const TCHAR* const FCataclysmDeathSigns::EdgeMaterial = TEXT("/Game/Effects/Materials/M_Death_Edge.M_Death_Edge");
+const TCHAR* const FCataclysmDeathSigns::DullMaterial = TEXT("/Game/Effects/Materials/M_Death_Dull.M_Death_Dull");
+const TCHAR* const FCataclysmDeathSigns::PoleMaterial = TEXT("/Game/Effects/Materials/M_Death_Pole.M_Death_Pole");
+const TCHAR* const FCataclysmDeathSigns::PallMaterial = TEXT("/Game/Effects/Materials/M_Death_Pall.M_Death_Pall");
 const TCHAR* const FCataclysmDeathSigns::CopyMaterial = TEXT("/Game/Effects/Materials/M_Death_Copy.M_Death_Copy");
 const FName FCataclysmDeathSigns::OnTheEdge(TEXT("DeathOnTheEdge"));
+const FName FCataclysmDeathSigns::Dulled(TEXT("DeathDulled"));
 
 namespace CataclysmDeathSignFile
 {
@@ -40,8 +44,30 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Knife.SM_Death_Knife"), TEXT("/Game/Effects/Materials/M_Death_Knife.M_Death_Knife")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Hour.SM_Death_Hour"), TEXT("/Game/Effects/Materials/M_Death_Hour.M_Death_Hour")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Arm.SM_Death_Arm"), TEXT("/Game/Effects/Materials/M_Death_Arm.M_Death_Arm")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_String.SM_Death_String"), TEXT("/Game/Effects/Materials/M_Death_String.M_Death_String")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Grass.SM_Death_Grass"), TEXT("/Game/Effects/Materials/M_Death_Grass.M_Death_Grass")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Chain.SM_Death_Chain"), TEXT("/Game/Effects/Materials/M_Death_Chain.M_Death_Chain")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Coffin.SM_Death_Coffin"), TEXT("/Game/Effects/Materials/M_Death_Coffin.M_Death_Coffin")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Bell.SM_Death_Bell"), TEXT("/Game/Effects/Materials/M_Death_Bell.M_Death_Bell")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Earth.SM_Death_Earth"), TEXT("/Game/Effects/Materials/M_Death_Earth.M_Death_Earth")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Banner.SM_Death_Banner"), TEXT("/Game/Effects/Materials/M_Death_Banner.M_Death_Banner")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
+
+	/** The other models of a sign, drawn with that sign's material. */
+	struct FOther
+	{
+		ECataclysmDeathSign Sign;
+		const TCHAR* Model;
+	};
+	constexpr FOther Others[] = {
+		{ECataclysmDeathSign::Grass, TEXT("/Game/Effects/Meshes/SM_Death_Grass_2.SM_Death_Grass_2")},
+		{ECataclysmDeathSign::Grass, TEXT("/Game/Effects/Meshes/SM_Death_Grass_3.SM_Death_Grass_3")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Open.SM_Death_Coffin_Open")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_End.SM_Death_Coffin_End")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid.SM_Death_Coffin_Lid")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid_2.SM_Death_Coffin_Lid_2")},
+	};
 
 	/** A time that never comes. */
 	constexpr float Never = 1.0e9f;
@@ -191,9 +217,26 @@ namespace CataclysmDeathSignFile
 	}
 }
 
-const TCHAR* FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign Sign)
+const TCHAR* FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign Sign, int32 Which)
 {
-	return Sign < ECataclysmDeathSign::Count ? CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Model : nullptr;
+	if (Sign >= ECataclysmDeathSign::Count)
+	{
+		return nullptr;
+	}
+	TArray<const TCHAR*, TInlineAllocator<8>> All{CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Model};
+	for (const CataclysmDeathSignFile::FOther& Other : CataclysmDeathSignFile::Others)
+	{
+		if (Other.Sign == Sign)
+		{
+			All.Add(Other.Model);
+		}
+	}
+	return All[FMath::Abs(Which) % All.Num()];
+}
+
+const TCHAR* FCataclysmDeathSigns::MaterialOf(ECataclysmDeathSign Sign)
+{
+	return Sign < ECataclysmDeathSign::Count ? CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Material : nullptr;
 }
 
 TArray<FString> FCataclysmDeathSigns::FilesOf(TConstArrayView<ECataclysmDeathSign> Signs)
@@ -204,7 +247,14 @@ TArray<FString> FCataclysmDeathSigns::FilesOf(TConstArrayView<ECataclysmDeathSig
 		if (const TCHAR* Model = ModelOf(Sign))
 		{
 			Files.AddUnique(Model);
-			Files.AddUnique(CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Material);
+			Files.AddUnique(MaterialOf(Sign));
+			for (const CataclysmDeathSignFile::FOther& Other : CataclysmDeathSignFile::Others)
+			{
+				if (Other.Sign == Sign)
+				{
+					Files.AddUnique(Other.Model);
+				}
+			}
 		}
 	}
 	return Files;
@@ -477,6 +527,48 @@ void FCataclysmDeathSigns::EndPaleEdge(const ACharacter& Body)
 			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now);
 			CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, *Paint);
 		}
+	}
+}
+
+bool FCataclysmDeathSigns::Dull(const ACharacter& Body)
+{
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(DullMaterial);
+	const UWorld* World = Body.GetWorld();
+	bool bAny = false;
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		if (!Material || !World || UCataclysmBodyLayers::Has(*Weapon, Dulled))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+			bAny = true;
+		}
+	}
+	return bAny;
+}
+
+void FCataclysmDeathSigns::EndDull(const ACharacter& Body)
+{
+	/** As long as the material takes to go. */
+	constexpr float GoesSeconds = 0.4f;
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(DullMaterial);
+	UWorld* World = Body.GetWorld();
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		if (!Material || !World || !UCataclysmBodyLayers::Has(*Weapon, Dulled))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(World->GetTimeSeconds()));
+		}
+		FTimerHandle Then;
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon] { UCataclysmBodyLayers::TakeOff(*Weapon, Dulled); }),
+										  GoesSeconds, /*bLoop=*/false);
 	}
 }
 
