@@ -326,12 +326,18 @@ def linen(seed=1, rows=18, columns=4) -> Body:
     return join(made)
 
 
+def frayed(at, size):
+    """Places turned and shaken, so that a hole made of noise is ragged and does not lie square to the threads."""
+    turned_ = at @ np.array(((0.81, 0.59, 0), (-0.59, 0.81, 0), (0.3, 0.2, 1.0))) + (0, 0, 3.3)
+    return turned_ + 0.45 * size * np.stack((noise(at, size * 0.55, 201), noise(at, size * 0.55, 202), 0 * at[..., 0]), -1)
+
+
 def cloth_cover(u, v):
     """Where the burial cloth is, 0 to 1, for places on it from 0 to 1: a ragged hem, slits torn in from it, and moth holes."""
     at = np.stack((u * 200, v * 200, 0 * u), -1)
     inward = 200 * np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
     corner = 200 * np.minimum(np.hypot(np.minimum(u, 1 - u), np.minimum(v, 1 - v)), 0.5)
-    hem = 5.5 + 5.0 * noise(at, 23, 3) + 2.6 * noise(at, 7, 4) + 1.2 * noise(at, 2.2, 5)
+    hem = 8.0 + 9.0 * noise(at, 37, 3) + 2.6 * noise(at, 7, 4) + 1.2 * noise(at, 2.2, 5)
     cover = np.minimum(inward - hem, corner - 11 - 5 * noise(at, 9, 6))
     rng = np.random.default_rng(77)
     around = np.stack((u - 0.5, v - 0.5), -1) * 200
@@ -340,10 +346,14 @@ def cloth_cover(u, v):
         out = np.array((np.cos(turn), np.sin(turn)))
         edge, long, wide = 100 / np.abs(out).max(), rng.uniform(16, 52), rng.uniform(1.6, 5.0)
         t = around @ out - (edge - long)
-        aside = around @ (-out[1], out[0]) - 5 * noise(at, 19, 30 + k) - 1.5 * noise(at, 4, 60 + k)
-        cover = np.where(t > 0, np.minimum(cover, np.abs(aside) - wide * (t / long) ** 0.8), cover)
-    holes = noise(at, 11, 9) + 0.35 * noise(at, 3.4, 10)
-    return np.minimum(cover, (0.80 - holes) * 9)
+        aside = around @ (-out[1], out[0])
+        # Only the places beside this slit are worked out: over the whole cloth it took a minute and a half.
+        near = (t > 0) & (np.abs(aside) < 22)
+        aside = aside[near] - 5 * noise(at[near], 19, 30 + k) - 1.5 * noise(at[near], 4, 60 + k)
+        cover[near] = np.minimum(cover[near], np.abs(aside) - wide * (t[near] / long) ** 0.8)
+    lie = frayed(at, 9)
+    holes = noise(lie, 12, 9) + 0.40 * noise(lie, 4.0, 10)
+    return np.minimum(cover, (0.86 - holes) * 9)
 
 
 def linen_cover(u, v):
@@ -358,11 +368,12 @@ def linen_cover(u, v):
     cover = np.minimum(np.minimum(*edges), end * 0.5)
     for q, (piece, side, where, deep) in enumerate(((0, 1, 38, 4.5), (0, -1, 66, 5.0), (1, -1, 27, 3.5), (1, 1, 58, 4.8), (2, 1, 47, 5.5), (2, -1, 74, 4.0))):
         # A TEAR runs in from the side and a little down.
-        inside = side * x + deep
+        inside = side * x - 3.6 + deep
         slant = down - where - 0.7 * inside - 1.2 * noise(at, 2.5, 40 + q)
         cover = np.where((k == piece) & (inside > 0), np.minimum(cover, np.abs(slant) - 0.42 * inside), cover)
-    holes = noise(at * (1, 0.45, 1), 3.0, 27) + 0.3 * noise(at, 1.1, 28)
-    cover = np.minimum(cover, (0.86 - holes) * 4)
+    lie = frayed(at * (1, 0.55, 1), 2.6)
+    holes = noise(lie, 3.4, 27) + 0.4 * noise(lie, 1.2, 28)
+    cover = np.minimum(cover, (0.90 - holes) * 4)
     # LOOSE THREADS hang where the cloth is gone.
     thread = 0.10 - np.abs((x * 1.15 + 0.5 * noise(at * (0, 1, 0) + (0, 0, 9), 8, 29)) % 1.0 - 0.5) + 0.0
     kept = (np.minimum(*edges) > -0.35) & (end > -9 * np.abs(noise(at * (1, 0, 0), 1.0, 31)) - 1)
@@ -501,7 +512,7 @@ def _welded_with_jaw(one: Body) -> Body:
 LINKS, IRON_LONG = 6, 48.0  # links in a metre of chain; how many centimetres of bar the picture holds
 
 
-def link(number=0, sides=5, steps=9) -> Body:
+def link(number=0, sides=4, steps=12) -> Body:
     """One link of a heavy chain, 20 cm long, along X; every second one lies flat."""
     rng = np.random.default_rng(number + 2900)
     a = TAU * (np.arange(steps) + 0.5) / steps
@@ -752,11 +763,11 @@ def fine_knife(across=300, down=2200):
     scratches = ridges(smooth * (0.25, 1.0, 1.0) @ np.array(((0.94, 0.34, 0), (-0.34, 0.94, 0), (0, 0, 1))), 0.5, 84, 3)
     pits = np.clip(noise(smooth, 0.55, 85) + 0.5 * noise(smooth, 1.6, 86) - 0.45, 0, 1)
     edge_near = np.exp(-t / 0.10) * blade
-    lift = np.where(bound, 0.16 * wound**0.7 - 0.20 * edge + 0.03 * weave, np.where(knob, 0.12 * noise(smooth, 1.1, 87), 0.05 * hammered + 0.02 * (scratches - 0.6) - 0.16 * pits))
+    lift = np.where(bound, 0.16 * wound**0.7 - 0.20 * edge + 0.03 * weave, np.where(knob, 0.12 * noise(smooth, 1.1, 87), 0.09 * hammered + 0.05 * (scratches - 0.6) - 0.24 * pits))
     corners = knife_place(x, t, lift)
     faces = _open_grid(down, across)
     return corners, faces, {"open": np.where(bound, 1 - 0.85 * edge, np.clip(1 - 1.3 * pits, 0, 1)), "rim": np.where(bound, step(weave, 0, 0.6), np.maximum(edge_near, 0.5 * step(scratches, 0.75, 0.95))),
-                            "iron": blade * (1 - bound), "tip": knob.astype(float), "wet": np.clip(pits * 3 + step(noise(smooth, 6, 88), 0.1, 0.5) * 0.6, 0, 1)}
+                            "iron": blade * (1 - bound), "tip": knob.astype(float), "wet": np.clip(pits * 3 + step(noise(smooth, 5, 88) + 0.5 * noise(smooth, 1.5, 89), -0.1, 0.5) * 0.9 + 0.7 * np.exp(-(((x + 7) / 4.5) ** 2)), 0, 1)}
 
 
 def _open_grid(rows, columns):
@@ -805,7 +816,7 @@ def fine_face(across=900, down=1500):
     wrinkles = ridges(smooth * (1, 1, 1.8), 2.6, 103, 3)
     fine_ = ridges(smooth, 0.8, 104, 2)
     brow = np.exp(-(((z - 14) / 5) ** 2)) * np.abs(np.sin(z * 1.35 + 1.5 * noise(smooth, 6, 105)))
-    torn = step(noise(smooth, 4.2, 106) + 0.4 * noise(smooth, 1.4, 107), 0.48, 0.54)
+    torn = step(noise(smooth, 3.6, 106) + 0.6 * noise(smooth, 1.3, 107) + 0.3 * noise(smooth, 0.5, 108), 0.62, 0.86)
     lift = -0.42 * near_mouth * (1 - pull) - 0.22 * circles - 0.30 * (1 - wrinkles) - 0.10 * (1 - fine_) - 0.22 * brow - 0.30 * torn
     corners = face_place(a, z, lift, True)
     sockets = np.exp(-(((np.abs(y) - 5.2) / 2.75) ** 2) - ((z - 3.6) / 2.45) ** 2) * front
@@ -855,10 +866,10 @@ def fine_linen(across=700, down=2000):
     weave = 0.5 * np.sin(x * TAU / 0.42 + 0.8 * noise(at, 3, 121)) + 0.5 * np.sin(z * TAU / 0.55 + 0.8 * noise(at, 3, 122))
     crease = ridges(at * (1, 0.35, 1), 3.6, 123, 3)
     slub = np.clip(noise(at * (0.12, 1, 1), 0.5, 124), 0, 1) + np.clip(noise(at * (1, 0.12, 1), 0.5, 125), 0, 1)
-    corners = np.stack((x, 0.45 * (crease - 0.6) + 0.045 * weave + 0.05 * slub, z), -1)
+    corners = np.stack((x, 0.60 * (crease - 0.6) + 0.022 * weave + 0.07 * slub, z), -1)
     frayed = np.exp(-np.clip(cover, 0, 9) / 0.5)
     stain = np.clip(step(noise(at, 11, 126) + 0.3 * noise(at, 3, 127), 0.05, 0.5) + 0.8 * step(-z, 55, 95), 0, 1)
-    return corners, _open_grid(down, across), {"open": np.clip(1 - 1.2 * np.clip(0.55 - crease, 0, 1) + 0.12 * weave, 0, 1), "rim": np.clip(step(crease, 0.7, 0.95) + 0.5 * frayed, 0, 1), "wet": stain,
+    return corners, _open_grid(down, across), {"open": np.clip(1 - 1.2 * np.clip(0.55 - crease, 0, 1) + 0.05 * weave, 0, 1), "rim": np.clip(step(crease, 0.7, 0.95) + 0.5 * frayed, 0, 1), "wet": stain,
                                                 "edge": np.clip(0.5 + 2.5 * cover, 0, 1)}
 
 
@@ -879,7 +890,7 @@ def fine_cloth(many=1100):
     threads = noise(at * (1, 0.08, 1), 0.8, 134) + noise(at * (0.08, 1, 1), 0.8, 135)
     corners = np.stack((at[:, 0] - 100, at[:, 1] - 100, 1.9 * (crease - 0.6) + 0.55 * (small - 0.6) + 0.10 * threads), -1)
     frayed = np.exp(-np.clip(cover, 0, 30) / 2.2)
-    dust = np.clip(step(crease, 0.70, 0.92) * 0.8 + 0.5 * step(noise(at, 24, 136), 0.1, 0.6), 0, 1)
+    dust = np.clip(step(crease, 0.62, 0.90) * 0.9 + 0.75 * step(noise(at, 24, 136) + 0.4 * noise(at, 6, 137), 0.0, 0.6), 0, 1)
     return corners, _open_grid(many, many), {"open": np.clip(1 - 1.1 * np.clip(0.5 - crease, 0, 1), 0, 1), "rim": np.clip(0.5 * step(small, 0.7, 0.95) + 0.6 * frayed + 0.3 * np.clip(threads, 0, 1), 0, 1), "wet": dust,
                                              "edge": np.clip(0.5 + 0.8 * cover, 0, 1)}
 

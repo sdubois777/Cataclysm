@@ -39,7 +39,7 @@ def rusted():
     n = kit.Nodes("fine_rusted")
     fine, wide = n.noise(0.5, 6, 0.65), n.noise(3.2, 5, 0.6)
     metal = n.mix((0.040, 0.037, 0.035), (0.125, 0.120, 0.115), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.3, 1.0)))
-    rust = n.mix((0.060, 0.026, 0.013), (0.165, 0.078, 0.036), n.fit(n.math("ADD", n.math("MULTIPLY", fine, 0.5), n.math("MULTIPLY", wide, 0.5)), 0.38, 0.62))
+    rust = n.mix((0.048, 0.027, 0.018), (0.118, 0.066, 0.040), n.fit(n.math("ADD", n.math("MULTIPLY", fine, 0.5), n.math("MULTIPLY", wide, 0.5)), 0.38, 0.62))
     n.set(Base_Color=n.mix((0.012, 0.008, 0.006), n.mix(metal, rust, n.layer("iron")), n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.66, 0.92), Normal=n.bump(fine, 0.05), **THERE)
     return n.material
 
@@ -63,7 +63,7 @@ def dead_skin():
     colour = n.mix((0.135, 0.128, 0.112), (0.265, 0.255, 0.225), n.fit(wide, 0.34, 0.66))
     colour = n.mix(colour, (0.400, 0.385, 0.335), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.45, 1.0)))
     colour = n.mix(colour, (0.085, 0.078, 0.070), n.math("MULTIPLY", n.layer("wet"), 0.75))
-    colour = n.mix(colour, (0.070, 0.050, 0.036), n.math("MULTIPLY", n.layer("inside"), 0.8))
+    colour = n.mix(colour, (0.082, 0.066, 0.052), n.math("MULTIPLY", n.layer("inside"), 0.75))
     colour = n.mix(colour, (0.090, 0.085, 0.078), n.fit(n.noise(1.6, 5), 0.56, 0.72, 0, 0.6))
     n.set(Base_Color=n.mix((0.006, 0.005, 0.005), colour, n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.70, 0.90), Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.05), **THERE)
     return n.material
@@ -73,9 +73,9 @@ def pale_blade():
     """The Wraith Knife: a dull pale edge that is not quite iron, a grip of bound linen, a knob and a guard of bone."""
     n = kit.Nodes("fine_pale_blade")
     fine, wide = n.noise(0.5, 6, 0.65, (0.3, 1, 1)), n.noise(6, 5, 0.6)
-    blade = n.mix((0.150, 0.152, 0.150), (0.330, 0.332, 0.322), n.fit(wide, 0.32, 0.68))
-    blade = n.mix(blade, (0.560, 0.560, 0.540), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.4, 1.0)))
-    blade = n.mix(blade, (0.105, 0.088, 0.066), n.math("MULTIPLY", n.layer("wet"), n.fit(n.noise(1.4, 5), 0.38, 0.62, 0.1, 0.85)))
+    blade = n.mix((0.080, 0.081, 0.080), (0.215, 0.215, 0.207), n.fit(wide, 0.32, 0.68))
+    blade = n.mix(blade, (0.470, 0.468, 0.445), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.4, 1.0)))
+    blade = n.mix(blade, (0.105, 0.088, 0.066), n.math("MULTIPLY", n.layer("wet"), n.fit(n.noise(1.4, 5), 0.34, 0.60, 0.15, 0.92)))
     linen = n.mix((0.085, 0.080, 0.070), (0.215, 0.205, 0.180), n.fit(n.noise(1.2, 5), 0.34, 0.66))
     bone = n.mix((0.200, 0.155, 0.095), (0.420, 0.365, 0.262), n.fit(wide, 0.32, 0.66))
     colour = n.mix(n.mix(linen, blade, n.layer("iron")), bone, n.layer("tip"))
@@ -93,8 +93,8 @@ def pairs():
         return shapes.sheet(place(round_[None], rows[:, None]), rows[:, None], around, box, True)
 
     bone = tube(lambda a, t: shapes.bone_place(a, shapes.BONE_FROM + (shapes.BONE_TO - shapes.BONE_FROM) * t), "shaft")
-    linen = ((0.110, 0.106, 0.097), (0.245, 0.238, 0.220), (0.085, 0.066, 0.046), (0.330, 0.322, 0.300))
-    black = ((0.0065, 0.0065, 0.0070), (0.0190, 0.0185, 0.0185), (0.060, 0.056, 0.050), (0.080, 0.076, 0.070))
+    linen = ((0.200, 0.190, 0.168), (0.400, 0.385, 0.345), (0.130, 0.100, 0.068), (0.500, 0.485, 0.440))
+    black = ((0.0090, 0.0088, 0.0090), (0.0250, 0.0240, 0.0235), (0.088, 0.081, 0.070), (0.200, 0.188, 0.166))
     rope = ((0.085, 0.078, 0.064), (0.205, 0.190, 0.158), (0.060, 0.047, 0.033), (0.300, 0.282, 0.240))
     yield "cloth", shapes.fine_cloth(), grey_cloth(*black), shapes.placed(shapes.burial_cloth(), np.eye(3)), 4.5
     yield "face", shapes.fine_face(), dead_skin(), shapes.face_skin(), 3.0
