@@ -5,7 +5,9 @@ looking at it: `tools/effect_shots.py`.
 """
 from __future__ import annotations
 
+import csv
 import importlib.util
+import math
 import pathlib
 import re
 import sys
@@ -14,7 +16,8 @@ from unittest import mock
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLAYED = (ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillVisuals.cpp").read_text(encoding="utf-8")
+PLAYED = "".join(path.read_text(encoding="utf-8") for path in
+                 sorted((ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem").glob("CataclysmSkillVisuals*.cpp")))
 
 
 def tables(name: str):
@@ -73,7 +76,7 @@ def test_every_number_inside_rand_has_a_point(spec):
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
-                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic"}
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -84,7 +87,12 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # The Greataxe: every blow opens the small hit where it lands, and lava begins under the plunge.
             *((name, "NS_Nick_Demonic") for name in ("NS_Hew_Demonic", "NS_Cleave_Demonic", "NS_Wheel_Demonic", "NS_Flight_Demonic")),
             ("NS_Body_Glow", "NS_Flare_Demonic", "NS_Blaze_Demonic"), ("NS_Plunge_Demonic", "NS_Lava_Demonic"),
-            ("NS_Blast_Demonic", "NS_Blazing_Demonic"), ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
+            ("NS_Blast_Demonic", "NS_Blazing_Demonic"),
+            # Broken ground shuts under low dust, the last of what the slam began.
+            ("NS_Slam_Demonic", "NS_Settle_Demonic"),
+            # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
+            ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
+            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
 ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
@@ -104,6 +112,65 @@ def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left():
         height = spec["at"].rsplit(",", 1)[1].rstrip(") ").replace(EFFECTS.SHARE, "share")
         low, high = (eval(height, {"share": share}) for share in (0.0, 1.0))
         assert low == -high and low < 0
+
+
+class Place(tuple):
+    """As much of the engine's `float3` as the positions use."""
+
+    def __add__(self, other):
+        return Place(a + b for a, b in zip(self, other, strict=True))
+
+    def __sub__(self, other):
+        return Place(a - b for a, b in zip(self, other, strict=True))
+
+    def __mul__(self, by):
+        return Place(a * by for a in self)
+
+
+def lowest(spec: dict, scale: float, floor: float) -> float:
+    """How far above the floor a particle begins at the least."""
+    said = EFFECTS.place_of(spec)
+    for name, number in ((EFFECTS.NUMBER, "7.0"), (EFFECTS.S, str(scale)), ("User.Floor", str(floor))):
+        said = said.replace(name, number)
+    heights = []
+    for most in (False, True):
+        names = {"float3": lambda *of: Place(map(float, of)), "rand": lambda of, most=most: of if most else 0.0, "cos": math.cos, "sin": math.sin,
+                 "frac": lambda of: of % 1.0, "pow": pow, "sqrt": math.sqrt}
+        heights.append(eval(said, {"__builtins__": {}}, names)[2] + floor)
+    return min(heights)
+
+
+def drawn_by_radius():
+    """Each effect the game sizes by a radius, with the largest scale it is drawn at: twice what its row says, for 200 percent area of effect."""
+    base = {name: float(cm) for name, cm in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", PLAYED)}
+    system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', PLAYED))
+    with open(ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8-sig", newline="") as file:
+        shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
+    for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', PLAYED):
+        said = dict(part.strip().split("=") for part in shapes[row].split(";"))
+        # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m and the ring's 5 m, which the effects are made at.
+        metres = base[size] / 100.0 if moment in ("Rupture", "Round") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        yield system[effect], 100.0 * metres / base[size]
+
+
+def test_what_is_made_to_lie_on_the_floor_never_begins_below_it():
+    """At 100, 150 and 200 percent area of effect. Echo's ring of fire stood 47 cm deep at 100 and 190 at 200 (2026-12-23)."""
+    drawn = list(drawn_by_radius())
+    assert len(drawn) >= 10
+    for system, scale in drawn:
+        for area in (1.0, 1.5, 2.0):
+            # A BODY'S MIDDLE, AND A TRAP'S, which stands lower.
+            for floor in (96.0, 30.0):
+                for name, spec in EFFECTS.SYSTEMS[system].items():
+                    if "User.Floor" in EFFECTS.place_of(spec) or floor == 96.0:
+                        assert lowest(spec, scale * area, floor) >= -0.1, (system, name, scale * area, floor)
+
+
+def test_the_check_of_the_floor_sees_a_ring_that_sinks():
+    assert lowest({"at": "float3(0, 0, -62.0)"}, 1.5, 96.0) == pytest.approx(3.0)
+    assert lowest({"at": "float3(0, 0, -62.0)"}, 2.31, 96.0) == pytest.approx(-47.2, abs=0.1)
+    twice = {"at": EFFECTS.on_the_floor("2.0"), "floor": True}
+    assert lowest(twice, 1.0, 96.0) == pytest.approx(-94.0)
 
 
 def test_the_game_plays_only_systems_the_script_builds():

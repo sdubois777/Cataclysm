@@ -457,7 +457,9 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
 		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
 		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
-		if (Pressed && !Pressed->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Handle))
+		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, a movement skill and an aura too: 0.3 seconds (2026-12-23).
+		if (Pressed && ASkillInUseBlocks(Handle)
+			&& (!Pressed->NeverWaitsForAnotherSkill() || UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())))
 		{
 			if (SavedPress != Handle)
 			{

@@ -822,7 +822,7 @@ void ACataclysmTerrain::DrawCrack()
 	PaintAndShow(Crack);
 }
 
-void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType)
+void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm)
 {
 	AActor* User = GetOwner();
 	if (!User || !Looks.IsEmpty() || !ACataclysmGroundLook::RowFor(SkillRow) || !FCataclysmSkillVisuals::HasOwn(SkillRow))
@@ -866,14 +866,15 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType)
 		}
 	}
 	// AND WHAT BURSTS OUT OF IT. From a little above the floor, because the search for the floor looks down from there.
-	if (RingRadiusCm <= 0.0f)
-	{
-		FCataclysmVisualPlace Place;
-		Place.At = Near + FVector(0.0, 0.0, 50.0);
-		Place.Toward = Place.At + Along;
-		Place.RadiusCm = RadiusCm;
-		FCataclysmSkillVisuals::Play(User, SkillRow, ECataclysmVisualMoment::Ground, DamageType, Place);
-	}
+	FCataclysmVisualPlace Place;
+	Place.At = Near + FVector(0.0, 0.0, 50.0);
+	// A RING'S FIRST PIECE STANDS AT THE WORLD'S X (`BuildWallRing`), whichever way its user faces, and its dust runs round with the rocks.
+	const bool bRing = RingRadiusCm > 0.0f;
+	Place.Toward = Place.At
+		+ (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * FMath::Max(Along.Size(), static_cast<double>(BlowReachCm)));
+	Place.RadiusCm = bRing ? RingRadiusCm : FMath::Max(RadiusCm, BlowReachCm);
+	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
+								 Place);
 }
 
 void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)

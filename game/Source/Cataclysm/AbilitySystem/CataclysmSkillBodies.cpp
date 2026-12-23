@@ -4,7 +4,9 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -37,7 +39,10 @@ namespace CataclysmSkillBodiesFile
 		}
 	}
 
-	/** The copy, on `On`, placed as if the character stood with its middle at `On`'s location. */
+	/**
+	 * The copy, on `On`, placed as if the character stood with its middle at `On`'s location. `FallsIn` above nought: it falls to ash
+	 * within that many seconds. Below nought: it is ash now and forms within that many.
+	 */
 	UPoseableMeshComponent* Copy(AActor& On, const ACharacter& Of, FName DamageType, float FallsIn)
 	{
 		USkeletalMeshComponent* Theirs = Of.GetMesh();
@@ -61,9 +66,12 @@ namespace CataclysmSkillBodiesFile
 		Colour(*Paint, DamageType);
 		const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 		Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(On.GetActorLocation().Z) - Half);
-		if (FallsIn > 0.0f)
+		if (FallsIn != 0.0f)
 		{
-			Paint->SetScalarParameterValue(TEXT("FallsAt"), On.GetWorld()->GetTimeSeconds());
+			// BACKWARD WHEN IT FORMS: the material reads how much has fallen as (now - FallsAt) / FallsIn, which goes from one to
+			// nought when the first lies ahead and the second is negative.
+			Paint->SetScalarParameterValue(TEXT("FallsAt"),
+										   static_cast<float>(On.GetWorld()->GetTimeSeconds()) + FMath::Max(0.0f, -FallsIn));
 			Paint->SetScalarParameterValue(TEXT("FallsIn"), FallsIn);
 		}
 		for (int32 Slot = 0; Slot < Look->GetNumMaterials(); ++Slot)
@@ -103,6 +111,39 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 		return nullptr;
 	}
 	return Ash;
+}
+
+TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const ACharacter& Body)
+{
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> Hidden;
+	TInlineComponentArray<UMeshComponent*> Parts(&Body);
+	for (UMeshComponent* Part : Parts)
+	{
+		// WHAT IS NOT DRAWN ANYWAY IS LEFT ALONE, so that showing the rest again never shows it.
+		if (Part && Part->IsVisible() && !Part->bHiddenInGame)
+		{
+			Part->SetHiddenInGame(true);
+			Hidden.Add(Part);
+		}
+	}
+	return Hidden;
+}
+
+void FCataclysmSkillBodies::Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden)
+{
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Part : Hidden)
+	{
+		if (Part.IsValid())
+		{
+			Part->SetHiddenInGame(false);
+		}
+	}
+	Hidden.Reset();
+}
+
+UPoseableMeshComponent* FCataclysmSkillBodies::FormAgain(ACharacter& Body, FName DamageType, float Seconds)
+{
+	return Seconds > 0.0f ? CataclysmSkillBodiesFile::Copy(Body, Body, DamageType, -Seconds) : nullptr;
 }
 
 bool FCataclysmSkillBodies::Heats(FName SkillRow)
@@ -157,13 +198,25 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 	return nullptr;
 }
 
-UStaticMeshComponent* FCataclysmSkillBodies::WeaponInTheHand(const ACharacter& Body)
+namespace CataclysmSkillBodiesFile
 {
-	static const FName InTheHand(TEXT("RightHandWeapon"));
-	TInlineComponentArray<UStaticMeshComponent*> All(&Body);
-	UStaticMeshComponent** Found =
-		All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == InTheHand && One->GetStaticMesh(); });
-	return Found ? *Found : nullptr;
+	UStaticMeshComponent* HeldIn(const ACharacter& Body, FName Hand)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> All(&Body);
+		UStaticMeshComponent** Found =
+			All.FindByPredicate([Hand](const UStaticMeshComponent* One) { return One->GetFName() == Hand && One->GetStaticMesh(); });
+		return Found ? *Found : nullptr;
+	}
+
+	const FName RightHand(TEXT("RightHandWeapon"));
+	const FName LeftHand(TEXT("LeftHandWeapon"));
+}
+
+UStaticMeshComponent* FCataclysmSkillBodies::WeaponInTheHand(const ACharacter& Body, FName SkillRow)
+{
+	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(&Body);
+	return CataclysmSkillBodiesFile::HeldIn(Body, Player && Player->StrikesFromTheLeft(SkillRow) ? CataclysmSkillBodiesFile::LeftHand
+																								 : CataclysmSkillBodiesFile::RightHand);
 }
 
 float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
@@ -177,7 +230,7 @@ float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
 void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
 {
 	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
-	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body) : nullptr;
+	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, SkillRow) : nullptr;
 	UWorld* World = Body.GetWorld();
 	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
 	if (!Material)
@@ -214,20 +267,23 @@ void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, F
 
 void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body)
 {
-	UStaticMeshComponent* Weapon = WeaponInTheHand(Body);
-	UMaterialInstanceDynamic* Paint = Weapon ? Cast<UMaterialInstanceDynamic>(Weapon->GetOverlayMaterial()) : nullptr;
 	UWorld* World = Body.GetWorld();
-	if (!Paint || !World || Paint->Parent != FCataclysmReadyAssets::Find(WeaponHeatPath))
+	for (const FName Hand : {CataclysmSkillBodiesFile::RightHand, CataclysmSkillBodiesFile::LeftHand})
 	{
-		return;
-	}
-	Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(World->GetTimeSeconds()));
-	FTimerHandle Gone;
-	World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
-	{
-		if (Weapon->GetOverlayMaterial() == Paint)
+		UStaticMeshComponent* Weapon = CataclysmSkillBodiesFile::HeldIn(Body, Hand);
+		UMaterialInstanceDynamic* Paint = Weapon ? Cast<UMaterialInstanceDynamic>(Weapon->GetOverlayMaterial()) : nullptr;
+		if (!Paint || !World || Paint->Parent != FCataclysmReadyAssets::Find(WeaponHeatPath))
 		{
-			Weapon->SetOverlayMaterial(nullptr);
+			continue;
 		}
-	}), CoolsInSeconds, /*bLoop=*/false);
+		Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(World->GetTimeSeconds()));
+		FTimerHandle Gone;
+		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
+		{
+			if (Weapon->GetOverlayMaterial() == Paint)
+			{
+				Weapon->SetOverlayMaterial(nullptr);
+			}
+		}), CoolsInSeconds, /*bLoop=*/false);
+	}
 }

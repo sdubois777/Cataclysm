@@ -12,12 +12,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
-TABLES = {"effect": SOURCE / "CataclysmSkillVisuals.cpp", "movement": SOURCE / "CataclysmSkillMovements.cpp"}
+#: One file for each damage type, `CataclysmSkillVisualsDemonic.cpp` the first.
+TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMovements*.cpp"}
 
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
-#: owner's rule was read to cover those too. The Warhammer's six and the Greataxe's six have their effects since 2026-12-23. ONLY EVER LOWER THESE, in the
+#: owner's rule was read to cover those too. The Warhammer's six and the Greataxe's six have both since 2026-12-23. ONLY EVER LOWER THESE, in the
 #: change that shortens the list.
-AT_MOST = {"effect": 260, "movement": 272}
+AT_MOST = {"effect": 260, "movement": 260}
 
 
 def rows_of(name):
@@ -34,7 +35,8 @@ def built_skills():
 
 
 def with_one(kind):
-    return set(re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', TABLES[kind].read_text(encoding="utf-8")))
+    text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES[kind])))
+    return set(re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text))
 
 
 def waiting(kind):
@@ -44,10 +46,10 @@ def waiting(kind):
 @pytest.mark.parametrize("kind", TABLES)
 def test_every_built_skill_has_one_or_waits_for_one(kind):
     have, wait = with_one(kind), waiting(kind)
-    assert have, f"no {kind} row was found in {TABLES[kind].name}: this check reads nothing"
+    assert have, f"no {kind} row was found in {TABLES[kind]}: this check reads nothing"
     assert len(wait) == len(set(wait)), f"a skill stands twice on the list of those that wait for a {kind}"
     neither = [name for name in built_skills() if name not in have and name not in wait]
-    assert not neither, f"these skills have no {kind} of their own: {neither}. Give each one in {TABLES[kind].name}."
+    assert not neither, f"these skills have no {kind} of their own: {neither}. Give each one in {TABLES[kind]}."
     both = sorted(have & set(wait))
     assert not both, f"these have a {kind} and still stand on the waiting list; take them off: {both}"
     unknown = sorted((have | set(wait)) - set(built_skills()))
@@ -57,3 +59,25 @@ def test_every_built_skill_has_one_or_waits_for_one(kind):
 @pytest.mark.parametrize("kind", TABLES)
 def test_the_waiting_list_only_gets_shorter(kind):
     assert len(waiting(kind)) <= AT_MOST[kind], f"a skill was added to the list of those that wait for a {kind}; make it one instead"
+
+
+def enchantments_of_skills_with_effects():
+    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own."""
+    asked = {}
+    for skill in with_one("effect"):
+        damage, rest = skill.split("_", 1)
+        weapon, slot = rest.rsplit("_", 1)
+        asked[skill] = {f"Item.Weapon.{weapon.replace('_', '')}", f"Element.{damage}", f"Slot.{slot}"}
+    return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
+            if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
+
+
+def test_every_enchantment_of_a_skill_with_effects_says_what_it_looks_like():
+    """The coordinator's rule of 2026-12-23, after the owner asked whether the effects were tried with the enchantments that change a skill."""
+    texts = {row["Name"]: row["Effect"] for name in ("EnchantmentsPositive.csv", "EnchantmentsNegative.csv") for row in rows_of(name)}
+    section = (ROOT / "docs/Skill_Looks.md").read_text(encoding="utf-8").split("## What the skill enchantments change", 1)[1]
+    lines = dict(re.findall(r"^\| (.+?) \| (looks: .{20,}|same look, because .{20,}) \|$", section, re.MULTILINE))
+    wanted = {texts[name] for name in enchantments_of_skills_with_effects()}
+    assert len(wanted) >= 20, "this check reads nothing"
+    assert not wanted - set(lines), f"docs/Skill_Looks.md does not say what these look like: {sorted(wanted - set(lines))}"
+    assert not set(lines) - wanted, f"docs/Skill_Looks.md describes these, which no skill with effects has: {sorted(set(lines) - wanted)}"

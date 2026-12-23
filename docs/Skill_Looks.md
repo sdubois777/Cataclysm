@@ -25,13 +25,16 @@ each effect and each movement is built to; it does not say which are built.**
 ## Demonic
 
 Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
-lines and three questions). The lines named "Basic attack" came later that day, because
-a weapon's basic attack is what a player does most and the rule covers it too; the
-owner has not read those yet.
+lines and three questions). The lines named "Basic attack" came later, because a
+weapon's basic attack is what a player does most and the rule covers it too. The owner
+approved those on 2026-12-23: "the rulings and the basic attacks look good".
 
 **For all of them:**
 
 - On every enemy that burns, small flames stay for as long as it burns.
+- **A basic attack is quieter and shorter than any skill**, about 0.7 to 0.8 seconds
+  for one blow. Its two movements take turns, so that holding the button does not
+  repeat one blow.
 - **How much of the floor looks broken.** The floor stays flat to walk on; a pit is
   a picture with depth in it. Pits, open cracks and rocks belong to the Warhammer
   only. The Greataxe's Infernal Plunge opens the ground for its lava. All other
@@ -57,6 +60,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | No arc. Where it hits, a short thump of dust and a few glowing splinters; the floor stays whole. | In turn: a heavy swing down from the right shoulder, then a short swing back up from the left hip. |
 | **Groundbreaker** | Each blow splits the floor under the enemy: a jagged crack with glowing edges, open for 6 seconds. | Stamps one foot and lifts the hammer; then normal blows. |
 | **Molten Crush** | The hammer's head glows white; where it lands, molten drops spray forward over the enemies and the floor cracks. | Swings overhead and down with both hands. |
 | **Break the World** | The floor looks broken into slabs and sunken like a wide bowl; fire shows between the slabs for 12 seconds. | Rises onto the toes, then falls into one huge blow. |
@@ -67,6 +71,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A short, thick arc of fire, with sparks that fall to the floor. | In turn: a chop down from above the shoulder, then a cut across from the other side. |
 | **Butcher's Heat** | Dark red heat rises from your arms and the axe; every kill makes it higher and brighter. | Shakes the arms loose and grips the axe harder. |
 | **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and catches the axe when it returns. |
 | **Butcher's Bill** | Thirty burning axes fly out to all sides, turning, each with a short tail of flame. | Throws without a pause, left and right in turn. |
@@ -77,6 +82,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | No arc. A small, hard flash at the knuckles where the punch lands. | In turn: a straight punch, then a short hook with the other hand. |
 | **Martyr's Ember** | A coal glows in your chest, brighter with the pain it stores; every hit you land lets some fire out. | Crosses both arms over the chest and tightens. |
 | **Searing Hook** | The burning fist draws a half circle of fire, bigger when wounded; the enemy flies back with sparks. | Winds up low and throws one wide hook. |
 | **Living Pyre** | Your whole body burns; flames reach out to the full circle and rise higher with every hit you take. | Throws the arms wide, head back, then fights on burning. |
@@ -87,6 +93,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A wide, dark red arc with a ragged edge; sparks spray out to the side. | In turn: a level swing with both hands, then the swing back, with a turn of the hips. |
 | **Burning Wrath** | Flames break out of the axe and your shoulders, larger for every enemy that burns near you. | Beats the axe against the chest and roars. |
 | **Molten Cleave** | A wide cut that throws molten metal; behind it a curved line of slag glows on the ground. | One level swing with both hands. |
 | **Pyroclasm** | You are the middle of a turning wheel of fire; the ground catches fire; the last blow bursts outward. | Spins with the axe held out, ends in a heavy blow. |
@@ -97,6 +104,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
 | **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
@@ -107,6 +115,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A thin, straight streak of heat along the thrust, and one spark at its end. | In turn: a quick thrust at chest height, then a lower thrust with a half step. |
 | **Impale** | The spear goes through and stays in the enemy; fire runs slowly down its shaft for 4 seconds. | Lunges with a long thrust and lets go of the spear. |
 | **Nail Down** | A long streak of fire along your run; at its end the spear nails the enemy into cracked, burning ground. | Runs with the spear level, then stabs down. |
 | **Skewer** | The spear flies through all of them; one burning bar holds the whole line together until someone dies. | Takes a step and throws overarm. |
@@ -117,6 +126,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A slow, round ball of dark red fire with smoke behind it; it goes out with a soft puff. | In turn: pushes the head of the staff forward, then swings the head up from below. |
 | **Quarry** | Three burning claw marks hang over the enemy; when it dies they jump to the next one. | Points the staff at the enemy like an order. |
 | **Compel** | A straight, thin lance of hellfire joins staff and enemy; your creatures' blows land there with the same fire. | Thrusts the staff forward with both hands. |
 | **Subjugate** | Burning chains wrap the enemy; if it becomes yours, they sink into its skin and keep glowing. | Holds the staff out and slowly closes the free hand. |
@@ -127,6 +137,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A narrow, bright arc, longer than the Dagger's, and a few sparks. | In turn: a cut from the right, then a cut back from the left. |
 | **Ashen Edge** | The blade turns to grey ash with a glowing edge; fire you consume leaps on to the enemies beside. | Draws the free hand along the blade. |
 | **Quench** | The cut pulls the flames off the enemies into the blade with steam; then the arc burns anew. | One level cut across the front. |
 | **Extinction** | Every fire goes out in the same moment, one dark blink; then each of those enemies bursts white. | Raises the sword and turns its point down hard. |
@@ -137,6 +148,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A small, fast, thin spark of dark fire with a short thread of smoke. | In turn: a flick of the wrist outward, then a flick back across the body. |
 | **Hex of Cinders** | Burning letters circle the enemy and close on it; its skin cracks into glowing flakes. | Draws a quick sign in the air. |
 | **Malefice** | A thin, crooked bolt of dark fire; from the enemy it hits, black threads carry its curses to two others. | Flicks the wand from the wrist. |
 | **Anathema** | Burning letters fall from above onto every enemy and brand it; the branded ones' eyes glow red. | Lifts both arms, then tears them down. |
@@ -147,6 +159,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A thin line of fire runs out along the lash and ends in one small, bright snap. | In turn: cracks it overhead, then cracks it from the side, low. |
 | **Coil of Embers** | The burning whip circles your body in slow coils and snaps out at everyone who comes close. | Swings the whip around the body and keeps walking. |
 | **Searing Lash** | One long, curved line of fire cracks out 5 metres and ends in a bright snap. | Swings the arm back and cracks the whip. |
 | **The Gathering** | Many burning cords shoot out to all sides, wrap the enemies and drag them into a smoking heap. | Turns once, then pulls with both arms. |
@@ -158,3 +171,44 @@ owner has not read those yet.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Conflagration** | A low ring of hellfire burns around you; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
+
+## What the skill enchantments change
+
+One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,
+or "same look, because" and why nothing is. A weapon's enchantments belong to the work on its effects.
+`tools/tests/test_every_skill_has_its_look.py` compares this list with `game/Data/EnchantmentEffects.csv`.
+
+### Demonic Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| An Emberpierce from behind moves you behind the nearest other enemy you can see within 6 meters | looks: a short streak of ash and embers runs from where you stood to where you stand. |
+| The wound Emberpierce leaves bursts 2 seconds later for 60%-80% of the stab's damage in a 2.5 meter radius | looks: the wound glows and smokes for the 2 seconds, larger and faster toward the end; then fire is torn out of the enemy to all sides, as far as it strikes. |
+| Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you cross | looks: your body falls to ash at the start, with the fire there; a dark cloud of ash with fire in it flies the way; each enemy it crosses catches fire; your body forms again as it lands. |
+| Echo places its after-image where you aim, up to 10 meters away, instead of where you stand | looks: the burning image stands where you aim, and a streak of ash runs from you to it. |
+| While Slipstream lasts, every hit you land in the 1 second after a movement skill counts as from behind | same look, because a hit that counts as from behind flares as one from behind does. |
+| Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | same look, because only the order of the arrivals changes. |
+
+### Demonic Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Molten Cleave also swings from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach | looks: out of every patch of slag the same wide cut of molten metal swings, at the same moment as yours. |
+| Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | looks: the glowing slag lies in a straight line ahead of you instead of along the cut. |
+| Infernal Plunge throws the greataxe instead of you: it lands at the aimed point within 12 meters with the same slam and lava, and you stay where you are | looks: the greataxe flies as a burning wheel and comes down in the trail of fire you would have come down in; the lava opens under it. |
+| Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | same look, because the burning wheel is the same; you are carried along with it. |
+| Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | same look, because it is the same fire on the axe and the shoulders, for as long as you hold it. |
+| Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | same look, because the wheel of fire is drawn round you at every turn, wherever you are. |
+| Pyroclasm's hits have a 15%-25% chance to stagger | same look, because a staggered enemy shows it itself. |
+
+### Demonic Warhammer
+
+| Enchantment | What it changes |
+|---|---|
+| Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | same look, because the thrown enemies are what you see, and each blow shows its sparks. |
+| Molten Crush on an enemy that is knocked down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down | same look, because it is the same blow, only heavier. |
+| Crater leaps up to 18 meters and lands for 60% more damage, but costs 10% of your current health | same look, because it is the same leap and the same crater, only farther away. |
+| Enemies Upthrust throws are knocked down for 1-2 seconds | same look, because the enemies that stay down are what you see. |
+| Upthrust raises a 5 meter ring of rock around you instead of a line | looks: the rocks break out one after another in a circle round you, with the same dust and sparks at each. |
+| Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
+| Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |

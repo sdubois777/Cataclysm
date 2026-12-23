@@ -1,6 +1,6 @@
 """Import the effect pictures and build the materials our own skill effects are drawn with.
 
-    python tools/run_editor_python.py tools/generate_effect_materials.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_effect_materials.py
 
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It only builds from
 nothing: remove what it says exists (`game/Content/Effects/Materials/M_FX_*`, `MI_FX_*` and

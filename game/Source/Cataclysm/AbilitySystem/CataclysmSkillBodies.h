@@ -7,6 +7,7 @@
 class AActor;
 class ACharacter;
 class UPoseableMeshComponent;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 
 /**
@@ -26,6 +27,13 @@ struct CATACLYSM_API FCataclysmSkillBodies
 
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
+
+	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
+	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);
+	static void Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden);
+
+	/** A copy of `Body` on itself that forms out of ash within `Seconds`, from the feet up. Null as `StandIn`. */
+	static UPoseableMeshComponent* FormAgain(ACharacter& Body, FName DamageType, float Seconds);
 
 	/** Whether this skill lays a glow on its user for as long as it lasts. */
 	static bool Heats(FName SkillRow);
@@ -54,11 +62,11 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand. */
 	static void HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
 
-	/** The weapon that glows for as long as a skill lasts cools now. */
+	/** What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. */
 	static void CoolWeapon(const ACharacter& Body);
 
-	/** What `Body` holds in its right hand, or null. */
-	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body);
+	/** What `Body` holds in its right hand, or in its left when that is the hand that strikes with this skill; or null. */
+	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body, FName SkillRow = NAME_None);
 
 	/** Where along the weapon's own up axis its striking end lies, from the hand. Negative for one that is held upside down. */
 	static float StrikingEndCm(const UStaticMeshComponent& Weapon);

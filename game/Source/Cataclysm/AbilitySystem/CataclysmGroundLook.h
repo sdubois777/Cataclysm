@@ -80,14 +80,16 @@ public:
 	static ACataclysmGroundLook* Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor, TConstArrayView<FTransform> Walls,
 									   FName DamageType);
 
-	/** The glow goes out, the stone rises back or the rocks sink, and the cracks fade: `ClosingSeconds` in all. Then it is gone. */
+	/** The glow goes out, the cracks narrow from the rim to the middle until they are shut, or the rocks sink one after another, and dust lies
+	 *  over it: `ClosingSeconds` in all. Then it is gone. */
 	void Close();
 
 	bool IsClosing() const { return bClosing; }
 	const UDecalComponent* Broken() const { return Decal; }
 	int32 RockCount() const;
 
-	static constexpr float ClosingSeconds = 1.5f;
+	/** Shut after 1.3 seconds; a stain of soot stays two seconds longer. */
+	static constexpr float ClosingSeconds = 3.5f;
 	/** Half the decal's width for a radius of 1: the pictures leave a border round the broken ground (`tools/ground_pictures.py`). */
 	static constexpr float PictureReach = 1.25f;
 	/** The box is this thin either way, so that it lies on the floor and hardly touches the feet that stand on it. */
@@ -111,6 +113,14 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** Where dust rises as it shuts, and how wide. */
+	struct FSettles
+	{
+		FVector At;
+		float RadiusCm;
+	};
+	TArray<FSettles> Settles;
 
 	bool bClosing = false;
 };

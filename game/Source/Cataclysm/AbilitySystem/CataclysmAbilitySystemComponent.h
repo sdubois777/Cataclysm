@@ -7441,6 +7441,15 @@ public:
 		return SavedPress;
 	}
 
+	/** Save a press of `Handle` to be tried when nothing keeps it waiting. The press saved already stays. */
+	void SaveThePress(FGameplayAbilitySpecHandle Handle)
+	{
+		if (!SavedPress.IsValid())
+		{
+			SavedPress = Handle;
+		}
+	}
+
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
 	void ForgetTheSavedPress();
 

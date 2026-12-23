@@ -3479,6 +3479,9 @@ protected:
 	 */
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
+	/** `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once. */
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck) const;
+
 	/**
 	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the
 	 * World's bowls (`UCataclysmStrikeSkill::SlamOpensBowlsInALineStat`), which count as ONE area (ruled 2026-12-19).

@@ -221,4 +221,61 @@ bool FCataclysmGroundLookLavaTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookRingTest, "Cataclysm.GroundLook.ARingOfRockStandsAllRoundAndItsDustRunsRoundWithIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Upthrust's skill enchantment raises a ring of 5 m round its user instead of a line. */
+bool FCataclysmGroundLookRingTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	// TURNED ASIDE, because the first piece of a ring stands at the world's X however its user is turned.
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator(0.0f, 70.0f, 0.0f));
+	ACataclysmTerrain* Ring = ACataclysmTerrain::SpawnWallRing(User, FVector::ZeroVector, 500.0f, 8.0f, 1.0f);
+	if (!TestNotNull(TEXT("set-up: a ring is raised"), Ring))
+	{
+		return false;
+	}
+	Ring->WearTheLookOf(FName(TEXT("Demonic_Warhammer_Special")), Demonic);
+	const ACataclysmGroundLook* Look = OnlyLookOf(*this, *Ring);
+	if (!Look)
+	{
+		return false;
+	}
+	int32 Quarter[4] = {};
+	float Tallest[4] = {};
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Shapes(Look);
+	for (const UInstancedStaticMeshComponent* Shape : Shapes)
+	{
+		for (int32 Index = 0; Index < Shape->GetInstanceCount(); ++Index)
+		{
+			FTransform Where;
+			Shape->GetInstanceTransform(Index, Where, /*bWorldSpace=*/true);
+			const int32 In = (Where.GetLocation().X > 0.0 ? 1 : 0) + (Where.GetLocation().Y > 0.0 ? 2 : 0);
+			++Quarter[In];
+			Tallest[In] = FMath::Max(Tallest[In], static_cast<float>(Where.GetScale3D().Z));
+		}
+	}
+	for (int32 In = 0; In < 4; ++In)
+	{
+		TestTrue(*FString::Printf(TEXT("rocks on every side: %d in quarter %d"), Quarter[In], In), Quarter[In] >= 15);
+		TestTrue(*FString::Printf(TEXT("AS TALL ON EVERY SIDE: %.2f"), Tallest[In]),
+				 Tallest[In] > 0.7f * FMath::Max3(Tallest[0], Tallest[1], FMath::Max(Tallest[2], Tallest[3])));
+	}
+	const auto Asked = [&Answer](ECataclysmVisualMoment Moment)
+	{
+		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	};
+	TestEqual(TEXT("no dust along a line"), Asked(ECataclysmVisualMoment::Ground).Num(), 0);
+	const TArray<FCataclysmSkillVisuals::FAsked> Dust = Asked(ECataclysmVisualMoment::Round);
+	if (TestEqual(TEXT("ITS DUST, ALL ROUND"), Dust.Num(), 1))
+	{
+		TestEqual(TEXT("as large as the ring"), Dust[0].Scale, 1.0f, 0.01f);
+		TestEqual(TEXT("and it begins where the first rock rises"), Dust[0].Yaw, 0.0f, 0.1f);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

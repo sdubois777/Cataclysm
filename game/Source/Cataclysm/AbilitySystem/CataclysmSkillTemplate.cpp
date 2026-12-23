@@ -440,6 +440,32 @@ bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
 	return FCataclysmSkillVisuals::HasOwn(LooksAs());
 }
 
+void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FVector From = Self->GetActorLocation();
+	TArray<const AActor*> Nearest;
+	for (const AActor* One : Struck)
+	{
+		if (IsValid(One))
+		{
+			Nearest.Add(One);
+		}
+	}
+	Nearest.StableSort([&From](const AActor& One, const AActor& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), From) < FVector::DistSquared2D(Other.GetActorLocation(), From);
+	});
+	for (const AActor* One : Nearest)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation(), One);
+	}
+}
+
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 												const AActor* Body) const
 {
@@ -1315,7 +1341,8 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		return CastDelayHoldsItsCaster();
 	case ECataclysmSkillShape::Movement:
 	{
-		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts. AND A FLICKER
+		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts, but a player's
+		// leap, which keeps the others waiting only until it lands (`UCataclysmMovementSkill::BeginTheLeap`). AND A FLICKER
 		// THAT CHAINS FROM ENEMY TO ENEMY, which runs for its steps however long its row states (Veilstep's skill
 		// enchantment, DTH-DAG-M-6, ruled 2026-12-13). A charge sending a wave ends in the frame it fires, and states a
 		// duration, so it is excluded by name (DEM-FST-M-4, ruled 2026-12-13).
@@ -1659,8 +1686,9 @@ void UCataclysmSkillTemplate::EndAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
-	// A WEAPON THAT GLOWED FOR AS LONG AS THE SKILL LASTED COOLS NOW, however it ended.
-	if (const FCataclysmSkillBodies::FWeaponHeat* Heat = FCataclysmSkillBodies::WeaponHeatOf(LooksAs()); Heat && Heat->bForAsLongAsItLasts)
+	// A WEAPON THAT GLOWED FOR AS LONG AS THE SKILL LASTED COOLS NOW, however it ended. AND ONE HEATED FOR A BLOW THAT IS GIVEN UP.
+	if (const FCataclysmSkillBodies::FWeaponHeat* Heat = FCataclysmSkillBodies::WeaponHeatOf(LooksAs());
+		Heat && (Heat->bForAsLongAsItLasts || (bWasCancelled && IsWaitingForTheSwingToConnect())))
 	{
 		if (const ACharacter* const Holder = Cast<ACharacter>(Avatar()))
 		{
@@ -7076,8 +7104,9 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	// node saying "+15% area of effect" has no reason to widen a patch of fire
 	// and leave a thicket of spears the size the sheet wrote.
 	//
-	// A WALL IS NOT WIDENED BY IT, because its size is a length rather than a
-	// radius and its two ends are handed in already. `ACataclysmTerrain::Spawn`
+	// A WALL IS NOT WIDENED BY IT HERE, because its size is a length rather than a
+	// radius and its two ends are handed in already: Upthrust's caller has lengthened
+	// its ridge by it, and Shield Wall, which carries no area tag, has not. `ACataclysmTerrain::Spawn`
 	// reads the length off those ends and ignores the size for a wall.
 	//
 	// AND NARROWED FOR A CRACK by the share its caller passes (DEM-HAM-P-3, 2026-12-12); 1 for every other caller.
@@ -7116,7 +7145,11 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	{
 		// WHOM THE BLOW THREW UP COMES DOWN BESIDE THE WALL, never on it (ruled 2026-12-23).
 		Terrain->SetBesideTheWall(ThrownByThisBlow);
-		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs());
+		// THE DUST RUNS AS FAR AS THE BLOW STRIKES, further than the ground breaks for a longer melee reach (the coordinating
+		// session's ruling of 2026-12-23). NOT FOR A SHARE OF THE TERRAIN: each of three bowls is struck as wide as it is.
+		const bool bUnderTheWholeBlow = SizeFraction == 1.0f
+			&& (Kind == ECataclysmTerrainKind::Pit || Kind == ECataclysmTerrainKind::Wall);
+		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs(), bUnderTheWholeBlow ? ScaledRadiusCm() : 0.0f);
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);
