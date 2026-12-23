@@ -102,7 +102,12 @@ standing still doing nothing". Until now a leap put the character at its end in 
   shortens the leap as it shortens a swing. Damage, reach and price are unchanged.
 - **The character is moved at the press**, as before, and only the drawn body and the camera fly. So nothing in the air can leave it in a wall
   or over a hole. The price of it: what strikes the landing place strikes the character in those 0.3 seconds, and what strikes the way does not.
-- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too.
+- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too, and one that places a trap or a gadget. The
+  latest press counts, the leap's own key like any other. In the middle of another skill's swing a trap or a gadget is still placed at once, and
+  the body then goes on with its swing instead of bending down.
+- **Stairs and rifts wait until the leap has landed.** A player who is put somewhere else in the air all the same strikes nobody; one who is
+  pushed strikes where the push ends.
+- **A stun or a death in the air does not end the leap:** its blow falls. A hit under a row that cancels skills does end it.
 - **At once, as before:** a leap cast by a trap, a gadget or a follower, a burst out of the ground, a leap a lethal hit makes, one that steps behind
   an enemy or trades places, the leap back that a row gives, and the leaps a row chains after the first.
 

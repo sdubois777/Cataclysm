@@ -11429,6 +11429,23 @@ bool UCataclysmMovementSkill::IsInTheAir(const AActor* Who)
 	return false;
 }
 
+void UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(const AActor* Who)
+{
+	UAbilitySystemComponent* const AbilitySystem =
+		Cast<ACataclysmPlayerCharacter>(Who) ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr;
+	if (!AbilitySystem)
+	{
+		return;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		if (UCataclysmMovementSkill* const Running = Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr)
+		{
+			Running->bPressedAgainInTheAir = false;
+		}
+	}
+}
+
 bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& To)
 {
 	ACataclysmPlayerCharacter* const Self = Cast<ACataclysmPlayerCharacter>(Avatar());
@@ -11451,6 +11468,7 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	bInTheAir = true;
 	bKeyCameUpInTheAir = false;
 	bPressedAgainInTheAir = false;
+	TeleportedBeforeTheLeap = Self->TimesTeleported();
 	if (UCharacterMovementComponent* const Moves = Self->GetCharacterMovement())
 	{
 		Moves->StopMovementImmediately();
@@ -11461,6 +11479,11 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	DrawTheDeparture(From, LeapLandsAt);
 	Self->FlyTheBodyHereFrom(From, Seconds, Ploughs() ? 0.0f : LeapHighestCm);
 	MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
+	// ITS WEAPON IS HOTTEST AS IT LANDS. The glow laid at the press is for a leap that strikes at once, and this one takes its place.
+	if (FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects() && !TheUsersBodyStaysOut())
+	{
+		WeaponGlow = FCataclysmSkillBodies::HeatWeapon(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Seconds);
+	}
 
 	// THE PLAYER'S OTHER SKILLS WAIT UNTIL IT LANDS, and no longer: Open Grave's leap back runs on for seconds after that.
 	// Never for a free start, as `NoteNobodyLeftToStrike`.
@@ -11482,8 +11505,17 @@ void UCataclysmMovementSkill::LandTheLeap()
 	{
 		return;
 	}
-	bInTheAir = false;
 	const FGameplayAbilitySpecHandle Handle = GetCurrentAbilitySpecHandle();
+	// PUT SOMEWHERE ELSE IN THE AIR, on another floor perhaps: there is nothing to land on where it was going, and its blow belongs to no
+	// other place. A push is no such thing, and its blow lands where the character does.
+	if (const ACataclysmPlayerCharacter* const Leaper = Cast<ACataclysmPlayerCharacter>(Avatar());
+		Leaper && Leaper->TimesTeleported() != TeleportedBeforeTheLeap)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' was put somewhere else in the air and strikes nobody."), *SkillName);
+		EndAbility(Handle, GetCurrentActorInfo(), GetCurrentActivationInfo(), true, /*bWasCancelled=*/true);
+		return;
+	}
+	bInTheAir = false;
 	UCataclysmAbilitySystemComponent* const Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	if (ACataclysmPlayerCharacter* const Self = Cast<ACataclysmPlayerCharacter>(Avatar()))
@@ -12880,7 +12912,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if (Params.MovementMode != ECataclysmMovementMode::Recall
 		&& Params.MovementMode != ECataclysmMovementMode::Swap
 		&& !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))
-		&& !SteppedBehind && !Vaulted && RolledDirection(RolledWay))
+		&& !SteppedBehind && !Vaulted
+		// NOT AGAIN AT A LANDING: the way was rolled at the press, and a second roll could only differ from where the body flew.
+		&& !bLandingFromTheFlight && RolledDirection(RolledWay))
 	{
 		End = Start + RolledWay * FVector::Dist2D(Start, End);
 	}
@@ -13247,8 +13281,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (bLandsALeap)
 	{
-		// MOVED AT THE PRESS (`BeginTheLeap`). A PUSH IN THE AIR moved the character since, and its blow lands where it does.
-		bStoppedByAWall = bLeapMetAWall || !Self->GetActorLocation().Equals(LeapLandsAt, 1.0);
+		// MOVED AT THE PRESS (`BeginTheLeap`). A PUSH IN THE AIR moved the character since, and its blow lands where it does. ALONG THE
+		// GROUND ONLY: a character that has settled on ground a little higher or lower was not stopped by anything.
+		bStoppedByAWall = bLeapMetAWall || FVector::Dist2D(Self->GetActorLocation(), LeapLandsAt) > 10.0;
 	}
 	else
 	{
@@ -13286,8 +13321,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 			CarryEnemiesTo(Start, End);
 		}
 		// A VAULT THE WALL STOPPED BEFORE ITS ENEMY WENT OVER NOBODY. A whole one lands `VaultsOverCm` past the enemy,
-		// so one that ends farther from it than that, or with the wall between the two, never reached it.
-		if (Vaulted && (FVector::Dist2D(End, Vaulted->GetActorLocation()) > VaultsOverCm()
+		// so one that ends farther from it than that, or with the wall between the two, never reached it. NOT ASKED OF A LEAP THAT ONLY
+		// A PUSH MOVED: it went over its enemy, which may have walked on since.
+		if (Vaulted && (!bLandsALeap || bLeapMetAWall) && (FVector::Dist2D(End, Vaulted->GetActorLocation()) > VaultsOverCm()
 						|| !UCataclysmMovement::CanSee(Self, Vaulted)))
 		{
 			Vaulted = nullptr;
@@ -13722,7 +13758,17 @@ void UCataclysmMovementSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 {
 	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
 	// A KEY HELD DOWN IS PRESSED AGAIN EVERY FRAME, so only one that came up in the air counts. See `LandTheLeap`.
-	bPressedAgainInTheAir |= bInTheAir && bKeyCameUpInTheAir;
+	// THE LATEST PRESS IS THE ONE KEPT (the owner, 2026-12-12), so this one takes the place of a press saved before it.
+	if (bInTheAir && bKeyCameUpInTheAir)
+	{
+		bPressedAgainInTheAir = true;
+		bKeyCameUpInTheAir = false;
+		if (UCataclysmAbilitySystemComponent* const Mine =
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+		{
+			Mine->ForgetTheSavedPress();
+		}
+	}
 
 	// A LEAP'S RETURN (DTH-GAX-M-5, 2026-12-14), and only a press made after the key came up. See
 	// `MovementReturnsWithinSecondsStat`.
@@ -15514,6 +15560,11 @@ void UCataclysmMovementSkill::EndAbility(
 		if (ACataclysmPlayerCharacter* const Leaper = Cast<ACataclysmPlayerCharacter>(Avatar()))
 		{
 			Leaper->LandTheBody();
+			Leaper->StopTheMovement(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds);
+			if (WeaponGlow)
+			{
+				FCataclysmSkillBodies::CoolWeapon(*Leaper, WeaponGlow);
+			}
 		}
 	}
 

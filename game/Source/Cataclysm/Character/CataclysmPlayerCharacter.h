@@ -825,6 +825,15 @@ public:
 	 */
 	void HoldTheSwingRaised(float Seconds);
 
+	/** Ends the movement now playing, in either hand's slot. */
+	void StopTheMovement(float BlendOutSeconds);
+
+	/** A body in the air of a leap stands where it was put: the next floor, the other end of a rift. */
+	virtual void TeleportSucceeded(bool bIsATest) override;
+
+	/** How often this character has been put somewhere else. A leap asks it at its end: see `UCataclysmMovementSkill::LandTheLeap`. */
+	int32 TimesTeleported() const { return TeleportsMade; }
+
 	/** How much of the time before the strike has passed when it stops: the weapon is at its highest about then in the clips made here. */
 	static constexpr float RaisedAtShare = 0.6f;
 
@@ -1366,6 +1375,8 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	int32 TeleportsMade = 0;
 
 	/** One frame of `FlyTheBodyHereFrom`. */
 	void DrawTheBodyInTheAir();

@@ -591,7 +591,9 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	{
 		return false;
 	}
-	const float Rate = AttackClipPlayRate(Length, SwingSeconds, UseTime);
+	// A MOVEMENT IN THE AIR ENDS WHEN THE LEAP DOES, however slow the attack: its last pose is the blow's.
+	const bool bInTheAir = Part == ECataclysmMovementPart::Air && SwingSeconds > 0.0f;
+	const float Rate = bInTheAir ? Length / SwingSeconds : AttackClipPlayRate(Length, SwingSeconds, UseTime);
 	if (bBegins)
 	{
 		// A CUT THAT LEAVES THE CLIP'S MARKER OUT HAS NONE, and connects in its middle as every unmarked clip does.
@@ -615,11 +617,31 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		LastStrikeBeganAt = Now;
 	}
 	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
-	// usual blending at the very end.
+	// usual blending, which is over at the clip's end. IN THE AIR IT BEGINS ONLY AT THE END: over a leap's 0.3 seconds the usual one
+	// would begin after 0.05 and the weapon would be back at the side when the blow falls.
 	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, bLastMovementWasTheLefts ? LeftHandSlotName : AttackSlotName,
 													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
-													Until < Whole ? Whole - Until : -1.0f, Movement->From);
+													Until < Whole ? Whole - Until : bInTheAir ? 0.0f : -1.0f, Movement->From);
 	return true;
+}
+
+void ACataclysmPlayerCharacter::StopTheMovement(float BlendOutSeconds)
+{
+	if (UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		AnimInstance->StopSlotAnimation(BlendOutSeconds, AttackSlotName);
+		AnimInstance->StopSlotAnimation(BlendOutSeconds, LeftHandSlotName);
+	}
+}
+
+void ACataclysmPlayerCharacter::TeleportSucceeded(bool bIsATest)
+{
+	Super::TeleportSucceeded(bIsATest);
+	if (!bIsATest)
+	{
+		++TeleportsMade;
+		LandTheBody();
+	}
 }
 
 void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)

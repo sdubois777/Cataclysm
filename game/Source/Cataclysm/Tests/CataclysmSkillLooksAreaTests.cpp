@@ -298,6 +298,47 @@ bool FCataclysmSkillLooksCutShortTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksLeapHeatTest, "Cataclysm.SkillLooksArea.ALeapingAxeIsHottestAsItLandsAndCoolsWhenTheLeapIsCutShort",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillLooksLeapHeatTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FWearer User(World, TEXT("Greataxe"), 0);
+	UCataclysmMovementSkill* Plunge = Cast<UCataclysmMovementSkill>(User.System ? User.Learn(TEXT("Demonic_Greataxe_Movement")) : nullptr);
+	UStaticMeshComponent* Axe = nullptr;
+	if (User.Character)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> All(User.Character);
+		UStaticMeshComponent** Found =
+			All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == TEXT("RightHandWeapon"); });
+		Axe = Found ? *Found : nullptr;
+	}
+	if (!TestTrue(TEXT("set-up"), Plunge && Axe))
+	{
+		return false;
+	}
+	Axe->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	const float Lands = static_cast<float>(World->GetTimeSeconds()) + Plunge->ScaledByAttackSpeed(UCataclysmMovementSkill::LeapSeconds);
+	TestTrue(TEXT("it is used"), User.UseAimedAt(*Plunge, FVector(6.0f * M, 0.0f, 0.0f)));
+	const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Axe->GetOverlayMaterial());
+	float Hottest = 0.0f;
+	if (!TestTrue(TEXT("set-up: it is in the air and its axe is heated"), Plunge->bInTheAir && Paint))
+	{
+		return false;
+	}
+	TestTrue(TEXT("THE AXE IS HOTTEST AS IT LANDS"), Paint->GetScalarParameterValue(TEXT("HottestAt"), Hottest)
+			 && FMath::IsNearlyEqual(Hottest, Lands, 0.02f));
+	User.System->CancelAllAbilities();
+	float Cools = 0.0f;
+	TestTrue(TEXT("AND COOLS AT ONCE WHEN THE LEAP IS CUT SHORT"), Paint->GetScalarParameterValue(TEXT("CoolsAt"), Cools)
+			 && FMath::IsNearlyEqual(Cools, static_cast<float>(World->GetTimeSeconds()), 0.02f));
+	return true;
+}
+
 namespace CataclysmSkillLooksAreaTest
 {
 	/** Worn rows on every skill, as the items or the nodes would build them. */

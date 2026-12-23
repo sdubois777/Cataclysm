@@ -43,6 +43,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
@@ -14075,7 +14076,9 @@ void ACataclysmDungeonGameMode::StepRealityRifts(
 		// A STEP INTO A PAIRED RIFT, THE RIFTS OPEN: carried to the other of its pair, on its cell, as the player is
 		// put at the entrance: unswept, so no wall between stops it. Then the rifts rest, so the player is not carried
 		// straight back.
-		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f; ++Index)
+		// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here. The next beat carries the player.
+		const bool bInTheAir = UCataclysmMovementSkill::IsInTheAir(Player);
+		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f && !bInTheAir; ++Index)
 		{
 			const ACataclysmGroundZone* Rift = RealityRiftZones[Index].Get();
 			if (!Rift || !Rift->Covers(Feet))
@@ -14274,7 +14277,8 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		bRealityChamberRiftArmed = true;
 		return;
 	}
-	if (!bRealityChamberRiftArmed)
+	// NOR IN THE AIR OF A LEAP, as with the pairs.
+	if (!bRealityChamberRiftArmed || UCataclysmMovementSkill::IsInTheAir(Player))
 	{
 		return;
 	}
