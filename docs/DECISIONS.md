@@ -121,6 +121,22 @@ are no open judgements any more:
 
 ---
 
+## 2026-12-23 — The words under a creature's bar may come a tenth of a second late, and the display stops repeating work
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** In the fixed fight on Unreal Engine 5.9 the heads-up display took 3.3 to 3.4 milliseconds of each frame, more than any other single
+part.
+
+**THE ONE THING A PLAYER COULD SEE.** What stands under a creature's bar is asked for ten times a second for each creature, not in every frame.
+Ruled by the coordinating session on 2026-12-23: a word may come up to a tenth of a second late, but **a stun, a knockdown and a death show at
+once**, and **everything on the player's own bars and pools stays up to date in every frame**. The line itself is drawn in every frame.
+
+**WHAT NO PLAYER SHOULD SEE.** A text's black outline is drawn in one call in place of eight, at the same eight places. A text is measured once at each
+size. The skills are read once a frame, and what only the pop-up over a skill's box says is read only while a pop-up is shown.
+
+---
+
 ## 2026-12-23 — The project is built with Unreal Engine 5.9
 
 **SAID FIRST.** The owner played the trial package of 2026-12-22 for about 25 minutes, not this commit. The continuous integration runner had
