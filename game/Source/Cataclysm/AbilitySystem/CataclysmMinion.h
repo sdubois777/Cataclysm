@@ -3145,10 +3145,10 @@ private:
 	void ShowAurasImage(const FCataclysmWeaponSkill& Skill);
 
 	/** A ring of `ReachCm` lies round this gadget, in the skill's colour. */
-	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float ReachCm);
+	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm);
 
 	/** Whether an enemy within `ReachCm` of this minion burns now. */
-	bool AnEnemyBurnsWithin(float ReachCm) const;
+	bool AnEnemyBurnsWithin(float WithinCm) const;
 
 	/**
 	 * Whether a self buff cast from here would be granted now: the player within 8 m (S13), wherever they are for a trap that

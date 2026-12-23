@@ -1882,7 +1882,7 @@ void ACataclysmMinion::ShowAurasImage(const FCataclysmWeaponSkill& Skill)
 	}
 }
 
-void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float ReachCm)
+void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm)
 {
 	const FVector Lies = CataclysmEffectPlacement::OnTheFloor(GetWorld(), GetActorLocation());
 	if (ACataclysmTelegraphMarker* const Ring = AurasRing.Get())
@@ -1895,7 +1895,7 @@ void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float R
 	const FString Hex = UCataclysmElementVisuals::ColoursFor(TypeDrawnFor(Summoner.Get(), Skill), Primary, Secondary)
 		? Primary.ToFColor(/*bSRGB=*/true).ToHex().Left(6)
 		: FString(TEXT("FF7A1A"));
-	AurasRing = ACataclysmTelegraphMarker::ShowAuraRing(this, Lies, ReachCm, *Hex);
+	AurasRing = ACataclysmTelegraphMarker::ShowAuraRing(this, Lies, WithinCm, *Hex);
 }
 
 void ACataclysmMinion::EndItsAura()
@@ -1927,10 +1927,10 @@ void ACataclysmMinion::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-bool ACataclysmMinion::AnEnemyBurnsWithin(float ReachCm) const
+bool ACataclysmMinion::AnEnemyBurnsWithin(float WithinCm) const
 {
-	return ReachCm > 0.0f
-		&& HostilesWithin(ReachCm).ContainsByPredicate([](const AActor* Each) { return Burns(Each); });
+	return WithinCm > 0.0f
+		&& HostilesWithin(WithinCm).ContainsByPredicate([](const AActor* Each) { return Burns(Each); });
 }
 
 bool ACataclysmMinion::MayGiveTheBuff(const AActor* Player, const UCataclysmAbilitySystemComponent& Theirs,
