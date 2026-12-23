@@ -6,7 +6,8 @@ NOT RUN YET (2026-12-23). `--allow-rendering` is required from 5.9: without a re
 `tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. It
 puts its materials on copies of them in `/Game/Effects/Meshes`, so run this again after every such import.
 
-It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, and for every sign in `SIGNS` its material `M_Death_*`, and replaces
+It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, `M_Death_Soul`, the same model once more, pale and pulled half out of its body,
+`M_Death_Edge`, laid over the weapon in the hand, `M_Death_Copy`, a rusted copy of that weapon, and for every sign in `SIGNS` its material `M_Death_*`, and replaces
 what it built before. The game is to place the signs as it places the Void's forms: each is told once when it comes, how long it lasts and how
 large it is, and its material works out the rest from the time. The seven numbers are the same: late, seconds, its own number, length, size,
 bend, see through.
@@ -31,7 +32,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
 from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # noqa: E402
 
-FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT4
+FOUR, TWO = unreal.CustomMaterialOutputType.CMOT_FLOAT4, unreal.CustomMaterialOutputType.CMOT_FLOAT2
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.10}
 MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
 
@@ -109,6 +110,111 @@ Bent = Level * Bent.x + Square * Bent.y + Up * Bent.z;
 Told = float4(See, t, Down, Gone);
 return To - P;
 """
+#: A BURIAL CLOTH LIES OVER A BODY or over nobody: over the head, down from the shoulders in folds, and what is longer than the body is tall lies
+#: round its feet. `Shape` is how far the hem reaches when it lies flat, how tall the body is, and what it does: 0 drops empty, 1 rises over
+#: the user and is thrown off to the user's left. THE HEM REACHES AS FAR AS IT CUTS, for any area.
+DRAPE = AGE + """
+bool Rises = Shape.z > 0.5;
+float Reach = Shape.x, Off = 0, Top = 0;
+if (Rises)
+    Top = Shape.y * lerp(0.55, 1.03, smoothstep(0.0, 0.16, t));
+else
+    Top = Shape.y * (1 - pow(saturate(t / 0.26), 2));
+float2 Flat = P.xy / 100;
+float3 Spot[3];
+[loop] for (int i = 0; i < 3; ++i)
+{
+    float2 q = Flat + (i == 1 ? float2(0.03, 0) : i == 2 ? float2(0, 0.03) : float2(0, 0));
+    float Far = max(length(q), 0.0001), Turn = atan2(q.y, q.x);
+    // THE HEM LIES IN A CIRCLE, though the cloth is square: it is to show how far the blow goes.
+    float Along = Reach * lerp(max(abs(q.x), abs(q.y)), Far * 0.83, 0.25);
+    float Crumples = 0.5 + 0.5 * sin(q.x * 9 + 2.2 * sin(q.y * 5 + Seed * 7)) * sin(q.y * 8 + 2.5 * sin(q.x * 4.3 + Seed * 11));
+    float2 Way = q / Far;
+    // OVER THE HEAD, over the shoulders, then nearly straight down.
+    float Head = min(Along, 12), Neck = clamp(Along - 12, 0, 30), Hangs = max(Along - 42, 0);
+    float Out = Head + Neck * 0.52 + Hangs * 0.13, Down = Head * 0.25 + Neck * 0.85 + Hangs * 0.99;
+    float Folds = smoothstep(16, 80, Down);
+    Out += Folds * (5.5 * sin(Turn * 6 + Seed * 6.3) + 2.5 * sin(Turn * 13 + Seed * 21) + 2.0 * sin(Now * 5 + Turn * 3));
+    // WHAT IS LONGER THAN THE BODY lies on the floor, crumpled.
+    float Lies = max(Down - max(Top - 1.5, 0), 0);
+    Out += Lies * 0.84;
+    float Heap = min(Lies, 20) * 0.55 * Crumples * lerp(1, 0.7, saturate(t * 2));
+    Out += min(Lies, 20) * 0.5 * (Crumples - 0.5);
+    float High = max(Top - Down, 1.5) + Heap;
+    if (Rises)
+    {
+        // THE HAND TAKES THE TOP FIRST and the hem follows. It opens over the floor beside the user.
+        float g = saturate((t - 0.2 - 0.10 * Far) / 0.34), e = g * g * (3 - 2 * g);
+        High = lerp(High, 1.5 + 20 * Crumples * (1 - 0.6 * Far), e * e) + 34 * sin(3.14159 * g) * (1 - 0.4 * Far);
+        Out = lerp(Out, Along * (0.36 + 0.08 * Crumples), e);
+        Spot[i] = float3(Way * Out, High) - float3(0, 1, 0) * e * (70 + 0.35 * Reach);
+        Off = max(Off, e);
+    }
+    else
+        Spot[i] = float3(Way * Out, High);
+}
+Bent = normalize(cross(Spot[1] - Spot[0], Spot[2] - Spot[0]) + float3(0, 0, 0.0001)) * (N.z < 0 ? -1 : 1);
+Told = float4(See, t, max(abs(Flat.x), abs(Flat.y)), saturate((ClosingSeconds - Left) / ClosingSeconds));
+return Spot[0] - P;
+"""
+#: THE WRAITH KNIFE points along X. Its blade is drawn as it is and trembles a little. `Shape` is its length.
+FLY = AGE + """
+float Large = Shape.x / 70, Roll = 0.22 * sin(Now * 23 + Seed * 6.3), c = cos(Roll), s = sin(Roll);
+float3 To = float3(P.x, P.y * c - P.z * s, P.y * s + P.z * c) * Large;
+Bent = float3(N.x, N.y * c - N.z * s, N.y * s + N.z * c);
+// HOW NEAR THE EDGE: the back of the blade is never farther from its middle than 2 cm, the edge up to 5.7.
+Told = float4(See, t, P.x > -7 ? saturate((abs(P.y) - 2.3) / 2.6) : 0, saturate((ClosingSeconds - Left) / ClosingSeconds));
+return To - P;
+"""
+#: AN ENEMY'S SHADOW TURNS ON THE FLOOR LIKE THE HAND OF A CLOCK, in beats, comes to a stop along X and cuts. Its middle is under the enemy. `Shape`
+#: is its length, its width, and when it stops; 0 stands there at once and only cuts. IT IS THE SHADOW OF A BODY: feet, shoulders, head, and beyond
+#: them a point.
+HOUR = AGE + """
+float u = saturate((P.x + 100) / 200), v = P.y / 100;
+float Turns = Shape.z > 0 ? saturate(t / Shape.z) : 1, Beat = Turns * 10;
+// EACH BEAT WAITS AND THEN JUMPS, and the last ones come faster, so that it is seen to stop.
+float Went = min((floor(Beat) + smoothstep(0.45, 0.9, frac(Beat))) / 10, 1);
+float Angle = -5.4 * (1 - Went) * (Seed > 0.5 ? 1 : -1), c = cos(Angle), s = sin(Angle);
+float Broad = lerp(0.45, 1, smoothstep(0.02, 0.22, u)) * lerp(1, 0.34, smoothstep(0.36, 0.44, u));
+Broad = u > 0.44 ? lerp(0.34, 0.62, sin(3.14159 * saturate((u - 0.44) / 0.18))) * (1 - smoothstep(0.60, 1.0, u)) + 0.02 : Broad;
+float Long = Shape.x * lerp(0.45, 1, smoothstep(0, 0.5, Turns));
+float2 Lies = float2(u * Long, v * Broad * Shape.y * 0.5);
+Bent = float3(0, 0, N.z < 0 ? -1 : 1);
+// SINCE IT STOPPED, and how far out.
+Told = float4(See, t, u, t - Shape.z);
+return float3(Lies.x * c - Lies.y * s, Lies.x * s + Lies.y * c, 1.4) - P;
+"""
+#: A BONY ARM BREAKS OUT of a trap or a gadget, strikes once along X with what it holds, and falls apart. `HEWS` is its turn, which the weapon in its
+#: fist has too: `A` runs up the arm, `B` along the weapon. It is up 0.10 seconds after it began and has struck at 0.21. `Shape.x` is its length.
+HEWS = AGE + """
+float Large = Shape.x / 116, Hew = pow(saturate((t - 0.10) / 0.11), 2), After = max(t - 0.21, 0);
+float Angle = lerp(1.95, 0.30, Hew) + 0.16 * sin(After * 46) * exp(-After * 16), c = cos(Angle), s = sin(Angle);
+float3 A = float3(c, 0, s), B = float3(s, 0, -c), Grip = A * 111 * Large - float3(0, 0, (1 - smoothstep(0.0, 0.10, t)) * Shape.x);
+float Since = max(t - 0.42, 0), Gone = saturate(Since / 0.45);
+"""
+#: `Shape.y` is how high over the floor it comes out.
+ARM = HEWS + """
+// ITS BONES LET GO OF EACH OTHER, the fingers first, and lie where they fall.
+float k = floor(Piece.y);
+float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
+float Falls = max(Since - (k < 3 ? 0.06 : 0) - 0.05 * Lot.x, 0);
+float3 To = A * (P.x - 111) * Large + float3(0, 1, 0) * P.y * Large + B * P.z * Large + Grip;
+To += float3((Lot.x - 0.5) * 90, (Lot.y - 0.5) * 120, 0) * Falls;
+To.z = max(To.z - 490 * Falls * Falls, min(To.z, 2 + 3 * Lot.z - Shape.y));
+Bent = A * N.x + float3(0, 1, 0) * N.y + B * N.z;
+Told = float4(See, t, 0, saturate((Since - 0.15) / 0.35));
+return To - P;
+"""
+#: THE COPY OF THE WEAPON IN ITS FIST, on the weapon's own model. `Shape.y` is where the hand holds that, `Shape.z` how many times as large it is drawn,
+#: below nought when its striking end is the lower one. Its own number says which of its two sides is the wide one.
+COPY = HEWS + """
+float Up = (P.z - Shape.y) * Shape.z, Size = abs(Shape.z);
+float2 Sides = Seed < 0.5 ? P.xy : P.yx, Way = Seed < 0.5 ? N.xy : N.yx;
+float3 To = Grip + B * Up + A * Sides.x * Size + float3(0, 1, 0) * Sides.y * Size - float3(0, 0, 490 * Since * Since);
+Bent = B * N.z * sign(Shape.z) + A * Way.x + float3(0, 1, 0) * Way.y;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
 DRY = """
@@ -136,6 +242,57 @@ float Threads = 0.5 + 0.5 * sin(UV.x * 520);
 Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
+"""
+CLOTH_SKIN = DRY + """
+// NEARLY BLACK, with old grave dust in its folds and along its hem, or it would be a hole in a dark floor. It goes to threads.
+float Hem = smoothstep(0.80, 0.98, Told.z + (Grain - 0.5) * 0.2);
+Skins = lerp(Skins * 0.30, Skins * 0.95, saturate(0.75 * Hem + 0.25 * smoothstep(0.55, 0.8, Grain)));
+float Threads = 0.5 + 0.5 * sin(UV.x * 900);
+Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+KNIFE_SKIN = DRY + """
+// PALE, and only its edge is cold. It is eaten away from its worn places.
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Skins *= 1.25;
+Glow = Skins * (Lift + 0.10) + float3(0.42, 0.62, 0.72) * Told.z * 0.9;
+return Skins;
+"""
+ARM_SKIN = DRY + """
+Skins = lerp(Skins, float3(0.018, 0.014, 0.011), 0.7 * smoothstep(0.42, 0.62, Grain));
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: RUSTED THROUGH: pits and scales of old iron. IT HAS NO PICTURE OF ITS OWN, because the model is any weapon's.
+COPY_SKIN = """
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+float Grain = Noise.Sample(NoiseSampler, UV * 3).r, Fine = Noise.Sample(NoiseSampler, UV * 11 + 0.3).r;
+Cover = Told.x > Dots || Told.y <= 0 || Grain < Told.w * 1.05 || Grain * 0.7 + Fine * 0.3 < 0.24 ? 0 : 1;
+Skin = normalize(N + 0.0001);
+Rough = 0.9;
+float3 Skins = lerp(float3(0.040, 0.026, 0.016), float3(0.105, 0.100, 0.090), smoothstep(0.45, 0.75, Grain * 0.6 + Fine * 0.4));
+Glow = Skins * Lift;
+return Skins;
+"""
+#: A SHADOW, so nothing is lit: black, the floor seen through a third of it, and a thin pale rim, without which it is not seen on a black floor.
+HOUR_SKIN = """
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+// HOW FAR TO THE SIDE, from -1 to 1: the cloth's picture lies in the first half of the shared one, both ways.
+float Since = Told.w, u = Told.z, Across = UV.y * 4 - 1;
+float Grain = Noise.Sample(NoiseSampler, float2(u * 1.4, Across * 0.35)).r;
+// THE RIM lies along its outer edge.
+float Edge = smoothstep(0.80, 0.97, abs(Across) + (Grain - 0.5) * 0.12);
+// THE CUT runs back along it from the point to the enemy in a tenth of a second.
+float Runs = Since > 0 ? 1 - saturate(Since / 0.10) : 2, Cut = Since > 0 && Since < 0.22 ? smoothstep(0.24, 0.0, abs(u - Runs)) * smoothstep(0.75, 0.1, abs(Across)) : 0;
+// THEN IT BREAKS UP from its point inward.
+float Goes = saturate((Since - 0.14) / 0.42);
+Cover = Told.y > 0 && Dots > Told.x && Dots < 0.72 + 0.28 * max(Edge, Cut) && Grain > Goes * (0.55 + 0.75 * u) ? 1 : 0;
+Skin = normalize(N + 0.0001);
+Rough = 1;
+Glow = float3(0.42, 0.60, 0.70) * (0.10 * Edge * (Since > 0 ? 1 - Goes : 1) + 2.2 * Cut);
+return float3(0.001, 0.001, 0.0012);
 """
 #: RIME AND GREY ROT, laid over an enemy's own material: one material for both, because a body has one place for such a layer. Everything is measured
 #: on the body AS ITS MODEL WAS MADE, before its bones move it, so that the rime stays on the shin that is lifted and the rot stays at its wound.
@@ -189,10 +346,44 @@ float3 Skins = lerp(RotColour, RimeColour, On);
 Glow = Skins * Lift;
 return Skins;
 """
+#: A SOUL HANGS HALF OUT OF ITS BODY: the same model on the same bones, drawn once more and pulled out from the hips up, toward `Away`, swaying. It is
+#: seen most where it is seen from the side. When it is let go it snaps back in.
+SOUL_MOVES = """
+float Up = saturate((P.z - Bottom) / max(Tall, 1)), t = max(Now - BornAt, 0);
+float Pull = 1 - pow(1 - saturate(t / 0.32), 3), Back = saturate((Now - ClosesAt) / 0.16);
+Pull = Pull * (1 + 0.10 * sin(Now * 1.9) * saturate(t)) * (1 - Back * Back);
+float Part = smoothstep(0.42, 1.0, Up);
+float3 Side = float3(-Away.y, Away.x, 0) * 0.16 * sin(Now * 2.3 - Up * 4);
+Told = float2(smoothstep(0.40, 0.62, Up), Pull);
+return ((Away + Side) * 0.36 + float3(0, 0, 0.14)) * World * Part * Pull;
+"""
+SOUL_LOOK = """
+float2 At = float2(P.x + P.y * 0.6, P.z * 0.45) / 60;
+float Strings = Noise.Sample(NoiseSampler, At + float2(0, -Now * 0.16)).r, Wisps = Noise.Sample(NoiseSampler, At * 2.7 + float2(0.3, -Now * 0.31)).r;
+float Rim = pow(1 - saturate(abs(dot(normalize(N), normalize(Camera)))), 1.6);
+Cover = saturate(Told.x * saturate(Told.y * 1.5) * (0.10 + 0.80 * Rim) * (0.35 + 0.95 * Strings * (0.5 + Wisps)));
+return Ice * (0.16 + 0.42 * Rim) + 0.05;
+"""
+#: A BLADE'S EDGE IS PALE: laid over the weapon in the hand. `Middle` and `Across` are measured on its own model, `Half` is half its width.
+EDGE_LOOK = """
+float Off = abs(dot(P - Middle, Across)) / max(Half, 0.1), Far = (P.z - Hand) / (Ends - Hand);
+float Grain = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z) / 24 + float2(0, Now * 0.05)).r;
+float On = 1 - pow(1 - saturate((Now - BornAt) / 0.25), 2);
+float Goes = saturate((Now - ClosesAt) / 0.3);
+// FROM THE HAND TO THE POINT it runs along the edge, and it goes the same way.
+float Edge = smoothstep(0.50, 0.85, Off + (Grain - 0.5) * 0.18) * smoothstep(0.16, 0.30, Far) * step(Far, On * 1.05) * step(Goes * 1.05, Far);
+Cover = Edge * 0.85;
+return Ice * 0.75 + 0.18;
+"""
 BODY_SCALARS = {"Bottom": 0.0, "Tall": 180.0, "RimeWas": 0.0, "RimeTo": 0.0, "RimeFrom": 0.0, "RimeEnds": NEVER, "RotCm": 0.0, "RotFrom": 0.0,
                 "RotEnds": NEVER, "Lift": 0.06}
 #: The model it is put on, what moves it, its skin, and whether both sides are drawn.
-SIGNS = {"Bones": ("SM_Death_bones", RISE, BONE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True)}
+SIGNS = {"Bones": ("SM_Death_bones", RISE, BONE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True),
+         "Cloth": ("SM_Death_burial_cloth", DRAPE, CLOTH_SKIN, True), "Knife": ("SM_Death_wraith_knife", FLY, KNIFE_SKIN, False),
+         "Hour": ("SM_Death_burial_cloth", HOUR, HOUR_SKIN, True), "Arm": ("SM_Death_bony_arm", ARM, ARM_SKIN, False)}
+#: What a soul and a pale edge are told, and what they are when nobody tells them.
+SOUL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Bottom": 0.0, "Tall": 180.0, "World": 180.0}
+EDGE_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Hand": 0.0, "Ends": 60.0, "Half": 3.0}
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
 
 
@@ -289,6 +480,58 @@ def body(noise) -> None:
     fx.save(made)
 
 
+def unlit(name: str, usage: str = ""):
+    """A material that gives its own light and is laid over another, and its graph."""
+    replace(f"{fx.MATERIALS}/M_Death_{name}")
+    made = fx.create(f"M_Death_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    if usage:
+        fx.set_and_check(made, usage, True)
+    fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    fx.set_and_check(made, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    return made, fx.Graph(made)
+
+
+def direction(g, name: str, value):
+    """Three of a colour parameter's four numbers."""
+    told = g.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value, 0.0))
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(told, only, "")
+    return only
+
+
+def scalars(g, asked: dict) -> dict:
+    return {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value) for name, value in asked.items()}
+
+
+def soul(noise) -> None:
+    made, g = unlit("Soul", "used_with_skeletal_mesh")
+    told, now = scalars(g, SOUL_SCALARS), g.node(unreal.MaterialExpressionTime)
+    place = g.node(unreal.MaterialExpressionPreSkinnedPosition)
+    moved = code(g, SOUL_MOVES, told | {"P": place, "Now": now, "Away": direction(g, "Away", (1.0, 0.0, 0.0))}, THREE, (("Told", TWO),))
+    look = code(g, SOUL_LOOK, {
+        "P": carried(g, place), "Told": carried(g, (moved, "Told")), "Now": now, "N": g.node(unreal.MaterialExpressionPixelNormalWS),
+        "Camera": g.node(unreal.MaterialExpressionCameraVectorWS), "Ice": direction(g, "ElementColour", (0.55, 0.80, 0.95)),
+        "Noise": picture(g, noise, "MASKS")}, THREE, (("Cover", ONE),))
+    g.out((moved, "return"), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    g.out((look, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out((look, "Cover"), unreal.MaterialProperty.MP_OPACITY)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
+def edge(noise) -> None:
+    made, g = unlit("Edge")
+    look = code(g, EDGE_LOOK, scalars(g, EDGE_SCALARS) | {
+        "P": carried(g, g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                               local_origin=unreal.LocalPositionOrigin.INSTANCE)),
+        "Now": g.node(unreal.MaterialExpressionTime), "Middle": direction(g, "Middle", (0.0, 0.0, 0.0)), "Across": direction(g, "Across", (1.0, 0.0, 0.0)),
+        "Ice": direction(g, "ElementColour", (0.55, 0.80, 0.95)), "Noise": picture(g, noise, "MASKS")}, THREE, (("Cover", ONE),))
+    g.out((look, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out((look, "Cover"), unreal.MaterialProperty.MP_OPACITY)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def dress(name: str, model: str, look) -> None:
     """A copy of the model beside the other effects' models, which is where the game looks and what the packaged game takes with it."""
     found(f"{MODELS}/{model}")
@@ -308,8 +551,12 @@ def build() -> None:
     noise = found(f"{fx.TEXTURES}/T_FX_Noise")
     for name, (shape, moves, skin, both_sides) in SIGNS.items():
         dress(name, shape, material(name, moves, skin, both_sides, noise))
+    # ON NO MODEL OF OURS: the game puts it on a copy of the weapon that the user holds.
+    material("Copy", COPY, COPY_SKIN, True, noise)
     body(noise)
-    unreal.log(f"Built {len(SIGNS)} of Death's signs, and the rime and rot of a body.")
+    soul(noise)
+    edge(noise)
+    unreal.log(f"Built {len(SIGNS)} of Death's signs, the rime and rot of a body, a soul that hangs out of one, and a blade's pale edge.")
 
 
 if __name__ == "__main__":

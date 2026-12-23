@@ -33,13 +33,44 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in DE
 
 def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     signs = re.findall(r'"(\w+)": \("SM_Death_(\w+)", ([A-Z]+), (\w+), (True|False)\)', SCRIPT)
-    assert [(name, model) for name, model, *_ in signs] == [("Bones", "bones"), ("Linen", "linen")]
-    for _, _, moves, skin, _ in signs:
-        begins = SCRIPT.index(f'{moves} = AGE + """')
-        assert "min(floor(Piece.y), 2)" in SCRIPT[begins:SCRIPT.index("return To - P;", begins)]
-        assert f"{skin} = DRY" in SCRIPT
-    # CLOTH IS SEEN FROM BOTH SIDES AND TORN BY ITS PICTURE; bone is not.
-    assert [both for *_, both in signs] == ["False", "True"] and SCRIPT.count("Of.b > 0.5") == 1
+    assert [(name, model) for name, model, *_ in signs] == [
+        ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm")]
+    for name, _, moves, skin, both in signs:
+        begins = SCRIPT.index(f'{moves} = ')
+        text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
+        # EVERY ONE SAYS where its corners go, which way they face, and what its skin has to know.
+        assert "return " in text and "Bent = " in text and "Told = float4(See, t, " in text, name
+        if name in ("Bones", "Linen"):
+            assert "min(floor(Piece.y), 2)" in text
+        # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour"))
+        assert f"{skin} = " + ('"""' if name == "Hour" else "DRY") in SCRIPT
+    assert SCRIPT.count("Of.b > 0.5") == 2, "linen and burial cloth are torn by their picture"
+
+
+def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_cuts():
+    assert "t - Shape.z);" in SCRIPT and "float Long = Shape.x" in SCRIPT
+    # AT THE EDGE OF THE SQUARE, a quarter by the corner: 0.75 + 0.25 * 0.83 = 0.96 of the reach, and the folds on the floor add the rest.
+    assert "Reach * lerp(max(abs(q.x), abs(q.y)), Far * 0.83, 0.25)" in SCRIPT
+
+
+def test_the_arm_and_the_weapon_in_its_fist_turn_together_and_strike_when_the_game_says():
+    assert re.findall(r"^(\w+) = HEWS", SCRIPT, re.MULTILINE) == ["ARM", "COPY"]
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.h").read_text(encoding="utf-8")
+    struck = float(re.search(r"ArmStruckAfterSeconds = ([\d.]+)f;", header)[1])
+    begins, takes = map(float, re.search(r"Hew = pow\(saturate\(\(t - ([\d.]+)\) / ([\d.]+)\), 2\)", SCRIPT).groups())
+    assert begins + takes == pytest.approx(struck)
+    assert f"max(t - {struck}, 0)" in SCRIPT
+
+
+def test_a_soul_and_a_pale_edge_go_in_the_time_the_game_waits():
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.h").read_text(encoding="utf-8")
+    seconds = dict(re.findall(r"constexpr float (\w+)Seconds = ([\d.]+)f;", header))
+    assert f"(Now - ClosesAt) / {seconds['SoulGoes']})" in SCRIPT and f"(Now - ClosesAt) / {seconds['EdgeGoes']})" in SCRIPT
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.cpp").read_text(encoding="utf-8")
+    for table, more in (("SOUL_SCALARS", {"Away"}), ("EDGE_SCALARS", {"Middle", "Across"})):
+        for name in {*re.findall(r'"(\w+)": ', re.search(table + r" = \{(.*?)\}", SCRIPT)[1]), *more}:
+            assert re.search(rf'TEXT\("{name}"\)|ACataclysmModelLook::{name}', code), f"the game never tells the material {name}"
 
 
 def test_the_linen_hangs_to_the_worlds_floor_and_not_to_the_arms():
@@ -80,7 +111,7 @@ def test_death_has_no_fire_and_no_flash():
 
 def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
-    assert lasts == {"NS_Death_Poison", "NS_Death_Blood"}
+    assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 
@@ -90,6 +121,8 @@ def test_the_game_and_the_script_agree_on_names_and_times():
                            for name in ("CataclysmDeathSign.h", "CataclysmDeathSign.cpp", "CataclysmDeathSignShots.cpp"))
     signs = re.findall(r'"(\w+)": \("SM_Death_', SCRIPT)
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", code) == re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\)\},", code) == signs
+    for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
+        assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
     told = set(re.findall(r'const FName (\w+)\(TEXT\("\1"\)\);', code))
     assert told - {"Wound"} == set(re.findall(r'"(\w+)": ', SCRIPT[SCRIPT.index("BODY_SCALARS = "):SCRIPT.index("#: The model it is put on")])) - {"Lift"}
@@ -97,5 +130,22 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert f"(Now - RimeFrom) / {seconds['RimeClimbs']})" in SCRIPT
     assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
     assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
-    # EVERY SYSTEM IS IN A PICTURE, and none that is not made.
-    assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
+    # EVERY SYSTEM IS IN A PICTURE OR BELONGS TO A SKILL, and none that is not made.
+    rows = (folder / "CataclysmSkillVisualsDeath.cpp").read_text(encoding="utf-8")
+    assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots + rows)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
+
+
+def test_a_row_says_the_size_its_effect_is_made_at():
+    """What a skill strikes is drawn as wide as it strikes only when both say the same number."""
+    rows = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDeath.cpp").read_text(encoding="utf-8")
+    systems = dict(re.findall(r'TCHAR\* (\w+) = TEXT\("[\w/]+/(\w+)\.', rows))
+    sizes = {name: float(value) for name, value in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", rows)}
+    drawn = re.findall(r'\{TEXT\("\w+"\), [\w:]+, (\w+), ESize::Radius, (\w+), ', rows)
+    assert len(drawn) >= 9
+    for effect, size in drawn:
+        made, farthest = sizes[size], 0.0
+        for spec in DEATH.SYSTEMS[systems[effect]].values():
+            # HOW FAR OUT A PARTICLE MAY STAND as it is made, when it is made on a ring.
+            for out, more in re.findall(r"^float3\(cos\(6\.2832 \* .*?\) \* \(([\d.]+) \+ rand\(([\d.]+)\)\)", spec.get("at", "")):
+                farthest = max(farthest, float(out) + float(more))
+        assert farthest <= made * 1.02, (systems[effect], farthest, made)

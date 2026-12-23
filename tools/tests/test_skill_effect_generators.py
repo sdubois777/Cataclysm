@@ -34,6 +34,9 @@ MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
+    DEATH = tables("generate_death_effects")
+#: Every system the scripts build that skills play. Death's own emitters are judged in `test_death_signs.py`.
+PLAYABLE = {**EFFECTS.SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
             for system, emitters in {**EFFECTS.SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
             for name, spec in emitters.items()]
@@ -165,7 +168,7 @@ def test_what_is_made_to_lie_on_the_floor_never_begins_below_it():
         for area in (1.0, 1.5, 2.0):
             # A BODY'S MIDDLE, AND A TRAP'S, which stands lower.
             for floor in (96.0, 30.0):
-                for name, spec in EFFECTS.SYSTEMS[system].items():
+                for name, spec in PLAYABLE[system].items():
                     if "User.Floor" in EFFECTS.place_of(spec) or floor == 96.0:
                         assert lowest(spec, scale * area, floor) >= -0.1, (system, name, scale * area, floor)
 
@@ -178,7 +181,7 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 
 
 def test_the_game_plays_only_systems_the_script_builds():
-    built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
+    built = {f"{EFFECTS.FOLDER}/{name}" for name in PLAYABLE}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 

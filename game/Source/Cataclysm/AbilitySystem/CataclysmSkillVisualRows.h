@@ -4,6 +4,8 @@
 
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
+struct FCataclysmDeathLook;
+
 /** The rows of `FCataclysmSkillVisuals::Table`, one file for each damage type: `CataclysmSkillVisuals<type>.cpp`. */
 namespace CataclysmSkillVisualRows
 {
@@ -14,4 +16,8 @@ namespace CataclysmSkillVisualRows
 	constexpr int32 StruckAtOnce = 12;
 
 	TConstArrayView<FCataclysmSkillVisual> Demonic();
+	TConstArrayView<FCataclysmSkillVisual> Death();
+
+	/** What Death shows beside them, made of models and of bodies (`CataclysmDeathLooks.h`). */
+	TConstArrayView<FCataclysmDeathLook> DeathSigns();
 }

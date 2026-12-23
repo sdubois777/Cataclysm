@@ -529,6 +529,18 @@ One line for each working enchantment of a skill that has effects of its own (`C
 or "same look, because" and why nothing is. A weapon's enchantments belong to the work on its effects.
 `tools/tests/test_every_skill_has_its_look.py` compares this list with `game/Data/EnchantmentEffects.csv`.
 
+### Death Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| When Grave Shroud ends, every Necrosis you have on enemies within 5 meters deals all its remaining damage at once | looks: as the linen drops off you, every grey wound near you falls to dust at the same moment. |
+| Gravepoint strikes twice at once, but deals 25% less damage | looks: a pale second hand and dagger stab beside yours; the enemy has two wounds side by side, and earth runs out of both. |
+| Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more if it faces away; the dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds later | looks: the dagger flies and stands in the enemy, black earth running out beside it; after 4 seconds it tears out, and a thin pale line with dust flies back to your hand. |
+| Reaping Hour can be cast on the enemy you aim at within 20 meters: the shadows strike 8 meters around it instead of around you | looks: the shadows of the enemies round the one you aim at turn and cut, and dust jumps up along the circle round it; at your own feet nothing happens. |
+| Veilstep steps from enemy to enemy instead: it strikes 3-4 enemies within 6 meters of each other in turn, each from behind, and leaves you behind the last | looks: one cloth drops empty where you began; at each enemy another opens behind it with you under it and is thrown off, close round your body. |
+| Veilstep takes you behind the enemy you aim at within 12 meters, if you can see it | same look, because the second cloth rises where you come out, which is then behind the enemy. |
+| Casting Wraith Knife again while it is out takes you to the knife | looks: a black cloth drops empty where you stood, and another rises with you under it where the knife is. |
+
 ### Demonic Dagger
 
 | Enchantment | What it changes |
