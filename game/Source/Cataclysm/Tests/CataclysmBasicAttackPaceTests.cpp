@@ -294,7 +294,7 @@ namespace CataclysmBasicAttackPaceTest
 /**
  * HELD FOR SIX SECONDS AT OPEN GROUND, EACH RANGED WEAPON FIRES AT ITS STATED SPEED, though each shot flies its whole range
  * and is still in the air as the next swing begins. At twice the weapon's own speed, as a player with 100% increased
- * attack speed attacks, and the Two-Handed Crossbow at its own as well, whose bolt flies 12 m at 18 m a second. NO SWING
+ * attack speed attacks, and the Two-Handed Crossbow at its own as well, whose bolt flies 14 m at 18 m a second. NO SWING
  * COMES SOONER than the interval, and none later than the frame it falls in. THE CONTROL is the Whip, whose swing never
  * waited for anything: measured the same way it answers the same. Prints "PACE HELD".
  */

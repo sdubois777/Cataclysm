@@ -2,6 +2,53 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Ranged basic attacks reach 12 and 14 metres, and an enemy struck from afar goes after whoever struck it
+
+**SAID FIRST.** Nobody has played it. **An enemy that loses sight of the player no longer stops at once: it goes on for five seconds.** That is felt in
+every fight and not only by ranged characters. Walls still do not hide anybody, because the sight cone is not built.
+
+**The owner's wish**, issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948): ranged basic attacks should reach farther. The figures are
+the coordinating session's.
+
+| Weapon | Until now | Now | Against the 8 m from the middle of a 16:9 screen to its side edge |
+| :-- | :-- | :-- | :-- |
+| Staff | 7.2 m | 12 m | 1.5 times |
+| Wand | 8.4 m | 12 m | 1.5 times |
+| Crossbow | 10 m | 14 m | 1.75 times |
+| Two-Handed Crossbow | 12 m | 14 m | 1.75 times; its bolt stays the wider one |
+
+14 m stays the longest range any player attack has (Emberbolt, Hellbrand).
+
+**Research, read twice by the coordinating session.**
+- Path of Exile: a projectile flies at most 150 units, and the side edge of the screen is about 85 away, 1.8 times
+  (https://poedb.tw/us/markdown_raw?oldid=3669, the page carries no date).
+- Diablo III: Hungering Arrow, a basic skill, reaches 90 yards (https://maxroll.gg/d3/guides/god-ha-demon-hunter-guide); the whole length of the
+  screen is 100 yards (https://www.escapistmagazine.com/?p=58438). About 1.8 times.
+- Against too much: Blizzard corrected Rapid Fire with one ring in Diablo IV because it killed enemies off the screen
+  (https://news.blizzard.com/en-us/article/24140806/diablo-iv-patch-notes-1-3-1-5, under 1.4.2 there).
+- NOT FOUND: whether one-handed weapons reach less far than two-handed ones in those games, and any developer's word on a monster that is struck from
+  farther away than it notices. Players of Path of Exile 2 and Last Epoch say a hit provokes it; a player of Titan Quest says those near it come too.
+  **So the difference between 12 and 14 metres is our judgement.**
+
+**THE ENEMY THAT IS STRUCK.** Most enemies notice from 10 to 14 metres, so a longer reach alone would have let a player kill enemies that never move.
+The owner had ruled the answer on 2026-12-06 (issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188)), and this is the part the reach
+needs; `docs/Cataclysm_GDD_v2.md`, "How an enemy notices the player", has the rule and the coordinating session's five rulings of this day.
+
+- **Built:** an enemy that loses anything to damage notices whoever dealt it, calls the enemies within 6 metres that have a clear line to it, and goes
+  on for 5 seconds after the last damage, or after the last moment somebody hostile was within its notice distance.
+- **Not built, the rest of #3188:** the 120 degree cone, the 3 metre ring, walls, and so the "in its line of sight" half of forgetting.
+- **For whom not:** the Reaper and a Cataclysm arena's boss, which choose the player by rules of their own; a gadget, which stays where it is put; and
+  the player's minions and thralls, which choose by the player's threat table.
+
+**Judgements made while building it.**
+- **A blow that kills calls too.** Otherwise killing a group one by one, each with one blow, would bring nobody.
+- **The latest attacker is the one gone after** when several strike from afar.
+- **Damage that took nothing does not count**: an evaded blow, or one an immunity stopped. Damage a shield took does.
+- **A taunter, an order's target and what only a squadmate of War sees make nobody call**, unless they are within the enemy's own notice distance.
+- **Nothing of it is saved.** A floor that is loaded starts with enemies that have noticed nobody.
+
+---
+
 ## 2026-12-23 — A bleed always ticks, and deals double damage while its target moves; nine Heavy skills state one to four points more or less for it
 
 **SAID FIRST.** Nobody has played it. **A bleed on the PLAYER doubles while the player walks too**, which is most of the time in a fight. Path of

@@ -2461,18 +2461,22 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 | Greatsword | Strike | 2.7 m | 140° |
 | Whip | Strike | 3 m | 45° |
 | Spear | Strike | 3.3 m | 40° |
-| Staff | Projectile | 7.2 m | — |
-| Wand | Projectile | 8.4 m | — |
-| Crossbow | Projectile | 10 m | — |
-| 2H Crossbow | Projectile | 12 m | — |
+| Staff | Projectile | 12 m | — |
+| Wand | Projectile | 12 m | — |
+| Crossbow | Projectile | 14 m | — |
+| 2H Crossbow | Projectile | 14 m | — |
 
   
 
-**Every one of these is exactly 0.6 times that weapon's designed Heavy reach, for the ten weapons that have a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
+**Each melee reach is exactly 0.6 times that weapon's designed Heavy reach, for the eight melee weapons that had a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
 
   
 
-**Three of the thirteen could not be checked that way and are judgements**: the Spear, the Crossbow and the 2H Crossbow have no designed Heavy attack of any shape anywhere in the matrix.
+**The Spear's could not be checked that way and is a judgement**: it had no designed Heavy attack of any shape when its reach was chosen.
+
+  
+
+**The four ranged reaches are 12 and 14 metres since 2026-12-23** (issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948)); they were 7.2, 8.4, 10 and 12. From the middle of a 16:9 screen to its side edge is 8 metres, so a Staff's or a Wand's shot reaches 1.5 times that and a Crossbow's 1.75 times. Path of Exile and Diablo III let a basic shot fly about 1.8 times it. 14 metres is the longest range any player attack reaches. An enemy struck from beyond its own notice distance goes after the attacker ("How an enemy notices the player").
 
   
 
@@ -6788,7 +6792,7 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
-**Ruled 2026-12-06, not yet built.** Today every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Ruled 2026-12-06, built in part on 2026-12-23.** BUILT, with the ranged weapons' longer reach: being hit, the call and the five seconds before it forgets. NOT YET BUILT: the cone, the 3 metre ring and walls; until then every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
   
 
@@ -6800,7 +6804,13 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
-- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Today an enemy drops its target at once and remembers nothing.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Until sight is built, the line of sight has no part in it.
+- **What the ruling left open, decided by the coordinating session on 2026-12-23:**
+  - any damage somebody hostile deals counts as being hit, a tick of burning or poison too, and every further damage starts the 5 seconds anew;
+  - the attacker is the minion or thrall that dealt the damage; for a trap, a gadget, burning ground and every other device it is the player;
+  - as long as nothing hostile is within its notice distance the enemy goes after the attacker, and once something is, it chooses the nearest;
+  - only an enemy that saw somebody itself, or was struck itself, calls, once, at the moment it notices; one that was called calls nobody;
+  - while the player has vanished nothing chooses them, and if that ends within the 5 seconds the enemy goes after them.
 - **Who keeps the radius, whichever way it faces:**
   - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
   - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;

@@ -1,4 +1,5 @@
-"""The bleeding rule of bug batch 12 in the workbook, 2026-12-23, issue #2929. `docs/DECISIONS.md` has the entry.
+"""Bug batch 12 in the workbook, 2026-12-23: the bleeding rule (issue #2929) and the ranged weapons' reach (#2948).
+`docs/DECISIONS.md` has an entry for each.
 
     python tools/reapply_bug_batch_12_workbook.py            # write, then run tools/generate_datatables.py
     python tools/reapply_bug_batch_12_workbook.py --check    # say what would change, write nothing
@@ -15,6 +16,7 @@ WHAT IT WRITES:
   because a bleed is worth more: nine skills, by one to four points of about 300. Two of them lay no bleed (Searing Lash
   and Wild Lash): the method keeps two skills from stating one figure, and theirs move with it. ASKED OF THE METHOD AND NOT WRITTEN HERE,
   so a joined workbook with more Heavy skills gets the figures of its own rows.
+- ITEM BASES, BASIC SHAPE PARAMS of the Staff, the Wand and the two Crossbows: how far their basic attack reaches.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file back
 and refuses if any other cell changed. Run on a workbook that already holds the edit, it finds nothing to write.
@@ -46,6 +48,14 @@ TEXTS = (
     ("Weapon Skills", "Rush 12 meters through everything in your way,",
      "A Bleed hurts only while its victim moves, so whatever chases you pays for it.",
      "A Bleed deals double damage while its victim moves, so whatever chases you pays more for it."),
+)
+
+#: How far each ranged weapon's basic attack reaches: (the base's name, the words before, the words after).
+REACHES = (
+    ("Staff", "Range=7.2;", "Range=12;"),
+    ("Wand", "Range=8.4;", "Range=12;"),
+    ("Crossbow", "Range=10;", "Range=14;"),
+    ("Two-Handed Crossbow", "Range=12;", "Range=14;"),
 )
 
 #: What the damage method counted for a bleed's movement until this change: half its ticks, and none doubled.
@@ -99,6 +109,19 @@ def plan(book) -> dict[tuple[str, int, int], object]:
         if text.count(old) != 1:
             raise ApplyError(f"{name} holds neither text: {text}")
         writes[name, cells[0].row, cells[0].column] = text.replace(old, new)
+
+    sheet = book["Item Bases"]
+    at = columns(sheet)
+    for base, old, new in REACHES:
+        rows_of_it = [row for row in range(2, sheet.max_row + 1) if sheet.cell(row, at["Base Name"]).value == base]
+        if len(rows_of_it) != 1:
+            raise ApplyError(f"Item Bases has {len(rows_of_it)} rows called {base!r}")
+        cell = sheet.cell(rows_of_it[0], at["Basic Shape Params"])
+        if cell.value.startswith(new):
+            continue
+        if not cell.value.startswith(old):
+            raise ApplyError(f"{base} reaches neither {old} nor {new}: {cell.value}")
+        writes["Item Bases", cell.row, cell.column] = new + cell.value[len(old):]
 
     sheet = book["Weapon Skills"]
     at = columns(sheet)
