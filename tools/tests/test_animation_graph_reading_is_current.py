@@ -22,7 +22,7 @@ THE EVENT GRAPH IS COVERED TOO, as of issue #430. `bChasing` and `bMoving` are
 not conditions that arrive from nowhere: the event graph computes each by
 comparing the pawn's ground speed against a number, and those two numbers decide
 when the Brute changes posture. They had never been read out of the asset. The
-375 cm/s gait threshold existed only as a literal in
+gait threshold existed only as a literal in
 `test_brute_matches_the_model.py`, written down because somebody had once opened
 the graph and looked.
 """
@@ -131,7 +131,7 @@ def test_the_gait_threshold_was_read_out_of_the_asset(brute) -> None:
     """The number the whole of issue #417 argues about.
 
     THE FAILURE THIS EXISTS FOR is somebody opening ABP_Brute, changing the
-    comparison from 375 to something else, and every test in the repository
+    comparison from 290 to something else, and every test in the repository
     carrying on -- because until issue #430 the only copy of that number was a
     literal in a Python file that nothing checked against the asset.
 

@@ -303,7 +303,7 @@ coordinating session accepted the faster rate the same day. Until then the
 interval was 2.0 and the rate 1.20, the gentlest scaling in the project. The pack
 has nothing shorter — its unrooted alternatives are 2.80. The Succubus's interval
 went from 2.6 to 1.0 on the same day; its 0.90 second clip still fits as authored. For comparison the Brute
-plays its walk at 1.11, its chase at 1.43 and its rip-and-throw montage at 1.00
+plays its walk at 1.11, its chase at 0.94 and its rip-and-throw montage at 1.00
 (1.67 until issue #416 made that attack's wind-up as long as its animation).
 
 **There is no gap between one shot and the next.** 2.40 ÷ 2.40 is exactly
@@ -574,9 +574,10 @@ apart.
 `Jog_Quad_Fwd` is the all-fours stance, and that is the point of choosing it: it
 reads as having noticed the player through posture as well as pace.
 
-**The Brute does speed up while chasing**, from 250 to 500 cm/s, which is a
+**The Brute does speed up while chasing**, from 250 to 330 cm/s, which is a
 designed figure in `sim/cataclysm_sim/enemy_stats.py` rather than an animation
-one. So the chase animation plays at 500 ÷ 350 = **1.43**.
+one. So the chase animation plays at 330 ÷ 350 = **0.94**. It chased at 500 until
+issue #417, 2026-12-23.
 
 The 350 was set by eye on 2026-08-07. The measuring script says 304.5, and it
 also said 242.9 for the walking animation where the by-eye answer was 225 — it

@@ -175,20 +175,13 @@ def test_chase_speed_matches_in_centimetres() -> None:
     """The speed it moves at once it has noticed you, against the model.
 
     A SECOND SPEED, ADDED 2026-08-07. The Brute wanders at 2.5 metres per second
-    and commits at 5.0. Diablo II gives every monster both a `Velocity` and a
+    and commits at 3.3. Diablo II gives every monster both a `Velocity` and a
     `Runvelocity`, so this is an ordinary shape rather than an invention.
 
     WHY IT IS A DESIGN FIGURE AND NOT A TUNING VALUE: it decides whether the
     player can disengage at all, which is a statement about what fighting this
-    creature is like. See the note on `chase_speed` in enemy_stats.py, including
-    that since issue #391 landed the Brute is faster than the player rather than
-    slower, which is issue #417.
-
-    THIS TEST DELIBERATELY DOES NOT COMPARE IT AGAINST THE PLAYER. Doing so would
-    fail today, and it would be a failure with nothing to fix: no chase speed
-    satisfies both the 375 cm/s gait threshold inside ABP_Brute and being slower
-    than the Ritualist's designed 350. The assertion belongs in the change that
-    settles #417, not before it.
+    creature is like. The test after this one holds it below every class's walk,
+    which issue #417 settled.
     """
     archetype = brute_archetype()
 
@@ -199,6 +192,15 @@ def test_chase_speed_matches_in_centimetres() -> None:
         "ARCHETYPES['Brute'].chase_speed. The model is in metres per second and "
         "the engine is in centimetres per second."
     )
+
+
+def test_every_class_can_walk_away_from_it() -> None:
+    """Issue #417: it chased at 5.0 metres per second and the classes walk at 3.5,
+    4.0 and 4.6, so nobody could leave a fight with one."""
+    slowest_class = 3.5
+    assert brute_archetype().chase_speed < slowest_class, (
+        f"the Brute chases at {brute_archetype().chase_speed} metres per second and "
+        f"the Ritualist walks at {slowest_class}, so that class cannot walk away.")
 
 
 def test_it_commits_faster_than_it_patrols() -> None:
@@ -487,7 +489,7 @@ def test_the_notice_radius_lets_the_sandbox_brute_be_seen_wandering() -> None:
     1000 cm was set by playing on 2026-08-07. It replaced 700, which WAS derived
     -- `move_speed x attack_interval` -- and that derivation stopped being true
     the same day, twice: the attack interval moved to 1.6, and the Brute now
-    chases at 500 rather than the 250 the arithmetic used.
+    chases faster than the 250 the arithmetic used.
 
     WHAT IS STILL CHECKABLE is the thing the number has to do. The sandbox spawns
     the Brute `BruteDistanceCm` from the player start, so a notice radius at or
@@ -714,7 +716,7 @@ def test_the_chase_play_rate_matches_the_recorded_figure() -> None:
 
     WHY THIS EXISTS. Getting it wrong is what the project owner saw. The chase
     animation `Jog_Quad_Fwd` is treated as authored for 350 cm/s, set by eye,
-    and the Brute chases at 500. The first version shipped with the authored
+    and the Brute chased at 500 then. The first version shipped with the authored
     speed left at the Brute's own speed, so the play rate was 1.0 and the feet
     travelled 22% further than the ground -- reported as "it is like he isn't
     moving far enough within the animation".
@@ -793,14 +795,14 @@ def test_the_gait_threshold_sits_between_the_two_designed_speeds() -> None:
 
     WHY THIS IS A TEST. Choosing the gait moved out of C++ and into ABP_Brute on
     2026-08-08. The graph reads the creature's own ground speed and compares it
-    against 375 cm/s: below that it plays the two-legged wandering jog, above it
+    against 290 cm/s: below that it plays the two-legged wandering jog, above it
     the four-legged chase. That works only because the Brute really does move at
     two different speeds. If the wander and chase speeds were ever tuned to the
-    same side of 375, the Brute would use one gait for both states and nothing
+    same side of it, the Brute would use one gait for both states and nothing
     else would notice.
 
     THE THRESHOLD IS READ OUT OF THE ASSET NOW, not written here as a literal.
-    Until issue #430 it was a 375.0 typed into this file, believed because
+    It was 375.0 until issue #417, and until issue #430 it was typed into this file, believed because
     somebody had once opened the graph and looked at it; changing the comparison
     inside ABP_Brute would have left this and everything else passing.
     `tools/read_animation_graph.py` walks the event graph back from `Set

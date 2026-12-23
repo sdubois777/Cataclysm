@@ -2079,11 +2079,11 @@ def test_exactly_two_melee_enemies_cannot_catch_the_player():
         if max(kind.move_speed, kind.chase_speed) < fastest_class:
             cannot_catch.append(name)
 
-    assert cannot_catch == ["Abyssal Warden", "Gatekeeper"], (
+    assert sorted(cannot_catch) == ["Abyssal Warden", "Brute", "Gatekeeper"], (
         f"these designed melee enemies cannot catch the fastest Demonic class "
-        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly two "
-        "-- the Abyssal Warden, whose answer is its charge, and the "
-        "Gatekeeper, whose answer is its mortar. A new name here needs its own "
+        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly three "
+        "-- the Abyssal Warden, whose answer is its charge, the Brute, whose "
+        "answer is its thrown rock, and the Gatekeeper, whose answer is its mortar. A new name here needs its own "
         "answer or it can be walked away from and never fought.")
 
 
