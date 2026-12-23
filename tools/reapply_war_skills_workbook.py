@@ -346,10 +346,11 @@ ROWS: tuple[WarRow, ...] = (
                      "ForcedMovementDuration=2")),
     # GUT WIRE: "instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy
     # bleed damage and applies bleed at double its normal damage." Instantly arming is ArmingSeconds=0; double is W2's
-    # AilmentMagnitude=2. Placed at the feet, not "directly in front of you": every W8 trap is (a judgement).
+    # AilmentMagnitude=2. A wire a metre ahead since 2026-12-23 (`tools/reapply_bug_batch_10_workbook.py`); at the feet until
+    # then, as every other W8 trap is.
     WarRow("Dagger", "Heavy", "Strike",
-           "PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
-           "AilmentMagnitude=2", needs=("W8", "W2")),
+           "PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; "
+           "MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2", needs=("W8", "W2")),
     # ---- The rest of slice WS3: the owner's rulings of 2026-11-28 on the two Crossbow trap rows.
     # GRAPPLE ("Pull + mine (Rec.)"): the sentence becomes the ruling's, verbatim. "Pull yourself there" is a Charge that
     # arrives at once -- a straight swept move to the aimed point, the grappling line, striking what it crosses as every

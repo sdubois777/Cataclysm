@@ -86,7 +86,7 @@ def test_the_skills_hold_what_the_sentences_lean_on():
     assert _params(_skill("Upthrust"))["ForcedMovement"] == "Launch"
     # "every enemy it strikes": Tether's bolt binds two
     assert _params(_skill("Tether"))["TetherTargets"] == "2"
-    # "a second time at once": both repeats are skills a row may cast again -- not a self buff, no charge time, no
+    # "strikes twice": both repeats are skills a row may cast again -- not a self buff, no charge time, no
     # requirement (`UCataclysmTriggeredSkill::RepeatsFromARow`)
     for name in ("Earthquake", "Gravepoint"):
         params = _params(_skill(name))

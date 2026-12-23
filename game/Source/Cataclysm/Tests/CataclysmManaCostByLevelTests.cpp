@@ -248,6 +248,62 @@ bool FCataclysmManaCostByLevelShownTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
+// The bar read without what only its pop-up says, as the display reads it in a frame without one (issue #3032), draws the
+// same bar. It is here for this file's player, whose Staff grants skills with a cost and a level.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmManaCostByLevelBarAloneTest,
+	"Cataclysm.ManaCostByLevel.TheBarReadWithoutThePopUpsFactsIsTheSameBar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmManaCostByLevelBarAloneTest::RunTest(const FString&)
+{
+	using namespace CataclysmManaCostByLevelTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FManaPlayer Player = StaffPlayerIn(World);
+	if (!TestTrue(TEXT("set-up: a possessed player with a Staff's skills"), Player.IsUsable())
+		|| !PutAtLevel(*this, Player, Compel, 20))
+	{
+		return false;
+	}
+
+	const TArray<FCataclysmSkillBarSlot> Whole = UCataclysmSkillBar::Read(Player.Character);
+	const TArray<FCataclysmSkillBarSlot> Bar = UCataclysmSkillBar::Read(Player.Character, /*bWithThePopupsFacts=*/false);
+	TestEqual(TEXT("a box for every slot shown"), Whole.Num(), UCataclysmSkillBar::SlotsShown().Num());
+	if (!TestEqual(TEXT("and as many without the pop-up's facts"), Bar.Num(), Whole.Num()))
+	{
+		return false;
+	}
+	int32 Described = 0;
+	for (int32 Index = 0; Index < Whole.Num(); ++Index)
+	{
+		const FCataclysmSkillBarSlot& One = Bar[Index];
+		const FCataclysmSkillBarSlot& Other = Whole[Index];
+		const FString Which = FString::Printf(TEXT("box %d, \"%s\": "), Index, *Other.Name);
+		TestEqual(Which + TEXT("the key"), One.Key, Other.Key);
+		TestEqual(Which + TEXT("the name"), One.Name, Other.Name);
+		TestEqual(Which + TEXT("the level"), One.SkillLevel, Other.SkillLevel);
+		TestEqual(Which + TEXT("the level bar"), One.SkillLevelFraction, Other.SkillLevelFraction);
+		TestEqual(Which + TEXT("the mana cost"), One.ManaCost, Other.ManaCost);
+		TestEqual(Which + TEXT("the wait"), One.CooldownRemaining, Other.CooldownRemaining);
+		TestEqual(Which + TEXT("the uses held"), One.Charges, Other.Charges);
+		TestEqual(Which + TEXT("the most uses"), One.MaxCharges, Other.MaxCharges);
+		TestTrue(Which + TEXT("the colour, which says whether it can be used"),
+				 UCataclysmSkillBar::TintFor(One) == UCataclysmSkillBar::TintFor(Other));
+		TestTrue(Which + TEXT("no description is read"), One.Description.IsEmpty());
+		Described += Other.Description.IsEmpty() ? 0 : 1;
+	}
+	TestTrue(TEXT("control: read whole, at least one box has a description"), Described > 0);
+	TestEqual(TEXT("the lines the boxes ask for above the bar"), UCataclysmSkillBar::BoxNoticesLine(Bar),
+			  UCataclysmSkillBar::BoxNoticesLine(Whole));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
 // MC4. A row that halves mana costs halves the risen cost, and a skill nobody levels, the basic attack, stays free.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmManaCostByLevelReducedTest,

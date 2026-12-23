@@ -185,6 +185,23 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	float CritMultiplier = 150.0f;
 
 	/**
+	 * What part of `Damage`, from nought to 1, is left as it is by a critical strike and by `NonCriticalDamagePercent`: what
+	 * Shield Bash adds after a block (`FCataclysmHitDelivery::ShareNoCriticalChanges`, 2026-12-23). Every defence meets it.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	float ShareNoCriticalChanges = 0.0f;
+
+	/**
+	 * What a critical strike makes of the WHOLE hit, in per cent: `CritMultiplier` for every hit but one of which a part is
+	 * left as it is, and less for that one. For whoever repeats a critical hit from the whole of its figure.
+	 */
+	float CritMultiplierOfTheWhole() const
+	{
+		const float Unchanged = FMath::Clamp(ShareNoCriticalChanges, 0.0f, 1.0f);
+		return CritMultiplier * (1.0f - Unchanged) + 100.0f * Unchanged;
+	}
+
+	/**
 	 * Whether this hit is a critical strike whatever the roll, should it land: the blow says so itself, the echo of a
 	 * critical hit (`FCataclysmHitDelivery::bCertainCritical`, 2026-12-10). An evaded hit is never critical, as before:
 	 * the critical step is after evasion's early return.

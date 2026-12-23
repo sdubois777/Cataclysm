@@ -1595,7 +1595,8 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*DrainWaitingGadgetVolleys\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
-    assert re.search(r"if \(CountedToNth\(Action\) && QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)", engine)
+    assert re.search(r"if \(CountedToNth\(Action\)\)\s*\{\s*if \(QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)"
+                     r"\s*\{\s*NoteTriggerFired\(Action\);\s*\}\s*else\s*\{\s*KeepTheCountFull\(Action\);", engine)
     assert "Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
     assert "Shooter->AnswerWithItsOwnBlow(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
     # AND NOT WHILE AN ABILITY IS ACTIVATING (traps layer 6b, #2471): a grant under the engine's ability-list lock is

@@ -31,7 +31,8 @@ class CATACLYSM_API ACataclysmEnemyCharacter : public ACataclysmCharacterBase
 	GENERATED_BODY()
 
 public:
-	ACataclysmEnemyCharacter();
+	/** Its movement is a `UCataclysmCreatureMovement`, which keeps the ground it found while it stands still. */
+	ACataclysmEnemyCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
@@ -511,6 +512,27 @@ public:
 	 */
 	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"),
 								 bool bCallerPutsHealthBack = false);
+
+	/**
+	 * WHILE ONE OF THESE STANDS, `ApplyStartingAttributes` WRITES NOTHING, and as the last one goes it writes once, if
+	 * it was asked to. For a caller that sets several figures of one creature in a row: every setter ends by writing the
+	 * whole block, about twenty attributes, and only the last of those writes counts.
+	 *
+	 * FOR `ACataclysmDungeonGameMode::ApplyDesignedStats`, which set each creature of a floor with four or five such
+	 * writes. Measured 2026-12-21 at `4851beb2e`: they were 15.5% of the time of the 58 tests of `Cataclysm.DungeonMode.`.
+	 *
+	 * NOTHING BETWEEN MAY READ THE ATTRIBUTES, which still hold what they held before. The fields the setters store
+	 * are set at once, as ever. A call that puts health back afterwards (`bCallerPutsHealthBack`) is never held back.
+	 */
+	struct FFiguresWrittenOnce
+	{
+		explicit FFiguresWrittenOnce(ACataclysmEnemyCharacter& InCreature);
+		~FFiguresWrittenOnce();
+		FFiguresWrittenOnce(const FFiguresWrittenOnce&) = delete;
+		FFiguresWrittenOnce& operator=(const FFiguresWrittenOnce&) = delete;
+
+		ACataclysmEnemyCharacter& Creature;
+	};
 
 	/**
 	 * Multiplies this creature's maximum health from now on, and fills it. Issue #1715:
@@ -1896,9 +1918,17 @@ public:
 	/** `SpeedMultiplier`'s factors, with the wraith's given, so the list is written once. Issue #2793. */
 	float SpeedMultiplierWithWraithFactor(float WraithFactor) const
 	{
-		return CommanderMultiplier() * DrumsOfWarMultiplier() * CrippleMultiplier() * WraithFactor
-			* GroundDownMultiplier() * AilmentSlowMultiplier();
+		return SpeedRaisesWithWraithFactor(WraithFactor) * SpeedSlows();
 	}
+
+	/** Those of them that make it FASTER, never below 1. An immunity to slows leaves every one of them. */
+	float SpeedRaisesWithWraithFactor(float WraithFactor) const
+	{
+		return CommanderMultiplier() * DrumsOfWarMultiplier() * WraithFactor;
+	}
+
+	/** Those of them that make it SLOWER, never above 1. An immunity to slows drops every one of them from its walk. */
+	float SpeedSlows() const { return CrippleMultiplier() * GroundDownMultiplier() * AilmentSlowMultiplier(); }
 
 	/**
 	 * What rides on the ailments it carries takes off BOTH its speeds. Issue
@@ -1921,8 +1951,9 @@ public:
 	/**
 	 * What its walk is multiplied by: `WalkSpeedMultiplier` and `AilmentWalkMultiplier`, and what an aura holds on it
 	 * (War's Blood and Iron: an enemy's movement 15% slower, an ally's 15% faster). AN ACTOR IMMUNE TO SLOW IGNORES EVERY
-	 * MOVEMENT REDUCTION, the coordinating session's ruling of 2026-11-25: Cripple, Ground Down, an ailment's slows and
-	 * an aura's slow are dropped, and a commander's pace and the Vengeful Wraiths rule's, which are not slows, are kept.
+	 * MOVEMENT REDUCTION, the coordinating session's ruling of 2026-11-25, AND NOTHING ELSE, its ruling of 2026-12-23: an
+	 * immunity takes away only what makes slower, and every raise stays (`SpeedRaisesWithWraithFactor`, `SpeedSlows`). Until
+	 * then Drums of War's 50% was dropped with the slows.
 	 * The one place both walk writers (this class's `RefreshWalkSpeed` and the Brute's) ask.
 	 */
 	float WalkSpeedMultiplierWithSlows() const;
@@ -3274,6 +3305,12 @@ protected:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float StartingArmour = 0.0f;
+
+	/** How many `FFiguresWrittenOnce` hold this creature's figures back now. */
+	int32 FiguresHeldBack = 0;
+
+	/** Whether `ApplyStartingAttributes` was asked for while they were held back. */
+	bool bFiguresWaitToBeWritten = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Abilities")
 	TObjectPtr<UCataclysmAbilitySystemComponent> AbilitySystemComponent;

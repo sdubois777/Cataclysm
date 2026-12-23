@@ -18,6 +18,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
@@ -545,9 +546,8 @@ CATACLYSM_TEST(FCataclysmGadgetShotEveryThirdTest,
 
 	// ONE PLAYER HOLDING A DEMONIC WHIP WITH THE HEAVY TRAP FLAG, THE ULTIMATE GADGET FLAG AND THE SHOT ROW AT 300, ANY
 	// DISTANCE, EVERY THIRD TRAP. A skill gadget 50 m north of the player with a sturdy measure 3 m west of it; four traps,
-	// each with its enemy 2.5 m east of it: the first 20 m north of the gadget, the second 30 m north, the third 6 m east
-	// of the gadget (its enemy 8.5 m from the gadget, inside The Gathering's 14 m), the fourth 20 m south. Only the third's
-	// enemy and the measure stand within 14 m of the gadget.
+	// each with its enemy 2.5 m east of it, all within The Gathering's 14 m of the gadget: 10 m north, 7 m west and 7 m
+	// north, 6 m east, 10 m south. EACH ENEMY IS MADE JUST BEFORE ITS TRAP GOES OFF, so no shot hauls it away first.
 	FGadgetShotPullWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -569,8 +569,8 @@ CATACLYSM_TEST(FCataclysmGadgetShotEveryThirdTest,
 	Counting.System->SetPoolActions({EveryThird});
 
 	const FVector GadgetAt(0.0f, 50.0f * M, 0.0f);
-	const FVector TrapsAt[] = {GadgetAt + FVector(0.0f, 20.0f * M, 0.0f), GadgetAt + FVector(0.0f, 30.0f * M, 0.0f),
-							   GadgetAt + FVector(6.0f * M, 0.0f, 0.0f), GadgetAt + FVector(0.0f, -20.0f * M, 0.0f)};
+	const FVector TrapsAt[] = {GadgetAt + FVector(0.0f, 10.0f * M, 0.0f), GadgetAt + FVector(-7.0f * M, 7.0f * M, 0.0f),
+							   GadgetAt + FVector(6.0f * M, 0.0f, 0.0f), GadgetAt + FVector(0.0f, -10.0f * M, 0.0f)};
 	TArray<ACataclysmMinion*> Traps;
 	for (const FVector& At : TrapsAt)
 	{
@@ -610,23 +610,21 @@ CATACLYSM_TEST(FCataclysmGadgetShotEveryThirdTest,
 		return false;
 	}
 	const FVector East(2.5f * M, 0.0f, 0.0f);
-	for (int32 Index = 0; Index < 4; ++Index)
+	const auto GoesOff = [&](int32 Index)
 	{
-		if (!TestNotNull(*FString::Printf(TEXT("set-up: the enemy of trap %d"), Index + 1),
-				GadgetShotPullEnemy(World, TrapsAt[Index] + East)))
-		{
-			return false;
-		}
-	}
+		TestNotNull(*FString::Printf(TEXT("set-up: the enemy of trap %d"), Index + 1),
+					GadgetShotPullEnemy(World, TrapsAt[Index] + East));
+		GadgetShotPullStep(Traps[Index]);
+	};
 
 	// THE FIRST AND SECOND TRAPS TRIGGERED FIRE NOTHING; THE THIRD FIRES THE NEAREST GADGET, AT ANY DISTANCE (J4, J5).
-	GadgetShotPullStep(Traps[0]);
+	GoesOff(0);
 	TestEqual(TEXT("the first trap triggered"), Traps[0]->SkillTrapTriggersMade, 1);
 	TestEqual(TEXT("after the first, no shot"), Gadget->SkillGadgetTrapShotsMade, 0);
-	GadgetShotPullStep(Traps[1]);
+	GoesOff(1);
 	TestEqual(TEXT("the second trap triggered"), Traps[1]->SkillTrapTriggersMade, 1);
 	TestEqual(TEXT("after the second, no shot"), Gadget->SkillGadgetTrapShotsMade, 0);
-	GadgetShotPullStep(Traps[2]);
+	GoesOff(2);
 	TestEqual(TEXT("the third trap triggered"), Traps[2]->SkillTrapTriggersMade, 1);
 	TestEqual(TEXT("after the third, one shot (J4)"), Gadget->SkillGadgetTrapShotsMade, 1);
 
@@ -640,10 +638,141 @@ CATACLYSM_TEST(FCataclysmGadgetShotEveryThirdTest,
 		Overcharged, NormalBlow * Multiple, NormalBlow * Multiple * 0.001f);
 
 	// AND THE COUNT STARTS AGAIN (J4): the fourth is the first of the next three.
-	GadgetShotPullStep(Traps[3]);
+	GoesOff(3);
 	TestEqual(TEXT("the fourth trap triggered"), Traps[3]->SkillTrapTriggersMade, 1);
 	TestEqual(TEXT("after the fourth, still one shot: the count started again after the third"),
 		Gadget->SkillGadgetTrapShotsMade, 1);
+	return true;
+}
+
+// ==========================================================================
+// 47b. The rules of 2026-12-23: the nearest gadget whose skill REACHES the enemy, and with none the count of three stays
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmGadgetShotOnlyWhereItReachesTest,
+	"Cataclysm.Traps.TheNearestGadgetWhoseSkillReachesTheTrapsEnemyFiresAndWithNoneTheCountOfThreeIsKept")
+{
+	using namespace CataclysmGadgetShotAndPullTest;
+
+	// ONE PLAYER HOLDING A DEMONIC WHIP, ITS HEAVY AND ULTIMATE SLOTS GADGETS: a Heavy
+	// gadget (Searing Lash, 5 m) 50 m north, an Ultimate gadget (The Gathering, 14 m) 60 m north, and the shot row for every
+	// third trap at any distance. Traps of the Heavy slot's skill are placed before that slot is made a gadget's. THE THIRD
+	// TRAP'S ENEMY stands 30 m from both: no shot, and the count stays full. THE FOURTH'S stands 7.5 m from the Heavy gadget,
+	// which is the nearer of the two and does not reach it, and 13 m from the Ultimate gadget, which does.
+	FGadgetShotPullWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	FGadgetShotPullRig Rig(World, FVector::ZeroVector, TEXT("Whip"));
+	if (!Rig.IsUsable(*this))
+	{
+		return false;
+	}
+	Rig.Holds({GadgetShotPullHeavyTrapFlag(), GadgetShotPullGadgetFlag(TEXT("Slot.Ultimate"))});
+	const FVector HeavyAt(0.0f, 50.0f * M, 0.0f);
+	const FVector FarNorth(0.0f, 80.0f * M, 0.0f);
+	TArray<ACataclysmMinion*> Traps;
+	for (const FVector& At : {FarNorth + FVector(12.0f * M, 0, 0), FarNorth + FVector(24.0f * M, 0, 0),
+							  FarNorth + FVector(36.0f * M, 0, 0), HeavyAt + FVector(5.0f * M, 0, 0)})
+	{
+		ACataclysmMinion* Placed = GadgetShotPullPlaceTrap(*this, Rig, At);
+		if (!Placed)
+		{
+			return false;
+		}
+		Traps.Add(Placed);
+	}
+	ACataclysmMinion* Reaching =
+		GadgetShotPullPlaceGadget(*this, Rig, ECataclysmAbilitySlot::Ultimate, HeavyAt + FVector(0.0f, 10.0f * M, 0.0f));
+	Rig.Holds({GadgetShotPullHeavyTrapFlag(), GadgetShotPullGadgetFlag(TEXT("Slot.Heavy")),
+			   GadgetShotPullGadgetFlag(TEXT("Slot.Ultimate"))});
+	ACataclysmMinion* Nearer = GadgetShotPullPlaceGadget(*this, Rig, ECataclysmAbilitySlot::Heavy, HeavyAt);
+	if (!Reaching || !Nearer)
+	{
+		return false;
+	}
+	Rig.System->SetPoolActions({GadgetShotPullShotRow(300.0f, 0.0f, 3)});
+	const auto GoesOff = [&](int32 Index)
+	{
+		ACataclysmEnemyCharacter* Enemy =
+			GadgetShotPullEnemy(World, Traps[Index]->GetActorLocation() + FVector(2.5f * M, 0.0f, 0.0f));
+		return Enemy && Traps[Index]->TriggerSkillTrap(Enemy);
+	};
+	if (!TestTrue(TEXT("set-up: three traps go off far from both gadgets"), GoesOff(0) && GoesOff(1) && GoesOff(2)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the third trap's enemy is out of both gadgets' reach: the nearer fires nothing**"),
+			  Nearer->SkillGadgetTrapShotsMade, 0);
+	TestEqual(TEXT("nor does the other"), Reaching->SkillGadgetTrapShotsMade, 0);
+	TestTrue(TEXT("the fourth trap goes off"), GoesOff(3));
+	TestEqual(TEXT("**the count of three was kept, so the fourth trap's shot is fired by the gadget that reaches its enemy**"),
+			  Reaching->SkillGadgetTrapShotsMade, 1);
+	TestEqual(TEXT("**and not by the nearer one, whose skill falls short of it**"), Nearer->SkillGadgetTrapShotsMade, 0);
+	return true;
+}
+
+// ==========================================================================
+// 47c. The way a trap points (2026-12-23): through the enemy that set it off, or the way its player was aiming
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmTrapPointsTest,
+	"Cataclysm.Traps.ATrapsWallRunsThroughTheEnemyThatSetItOffAndWithNobodyNearTheWayThePlayerWasAimingWhenPlacingIt")
+{
+	using namespace CataclysmGadgetShotAndPullTest;
+
+	// A PLAYER FACING EAST HOLDING A DEMONIC WARHAMMER WHOSE SPECIAL, UPTHRUST, IS A TRAP: it breaks a wall of fire along a
+	// line of 10 m from where it is cast. TWO TRAPS PLACED WITH THE PLAYER AIMING NORTH, the first by a press. The first is set off with no enemy
+	// near: a creature 6 m north of it is struck and one 6 m east is not. The second by a creature 2 m west of it: one 6 m
+	// west, behind that creature, is struck, and one 6 m north is not.
+	FGadgetShotPullWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FGadgetShotPullRig Rig(World, FVector::ZeroVector, TEXT("Warhammer"));
+	if (!Rig.IsUsable(*this))
+	{
+		return false;
+	}
+	Rig.Holds({{FName(UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat), 1.0f, TEXT("Slot.Special")}});
+	const FVector East(6.0f * M, 0.0f, 0.0f);
+	const FVector North(0.0f, 6.0f * M, 0.0f);
+
+	Rig.Player->SetActorRotation(FRotator::ZeroRotator);
+	Rig.System->PressOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Special), &North);
+	TActorIterator<ACataclysmMinion> Pressed(World);
+	ACataclysmMinion* Alone = Pressed ? *Pressed : nullptr;
+	if (!TestNotNull(TEXT("set-up: a press placed a trap"), Alone))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* AimedWay = GadgetShotPullEnemy(World, Alone->GetActorLocation() + North);
+	ACataclysmEnemyCharacter* FacedWay = GadgetShotPullEnemy(World, Alone->GetActorLocation() + East);
+	Rig.Player->SetActorLocation(FVector(0.0f, -40.0f * M, 0.0f));
+	TestTrue(TEXT("the first trap goes off with no enemy near"), Alone->TriggerSkillTrap(nullptr));
+	TestTrue(*FString::Printf(TEXT("**its wall runs the way the player was aiming**: %.2f"), GadgetShotPullTakenFrom(AimedWay)),
+			 GadgetShotPullTakenFrom(AimedWay) > 1.0f);
+	TestEqual(TEXT("**and not the way the player faced**"), GadgetShotPullTakenFrom(FacedWay), 0.0f, 0.01f);
+
+	ACataclysmMinion* Set = ACataclysmMinion::PlaceSkillTrap(
+		Rig.Player, ECataclysmAbilitySlot::Special, FVector(100.0f * M, 0.0f, 0.0f), /*Beside=*/nullptr, &North);
+	if (!TestNotNull(TEXT("set-up: a second trap"), Set))
+	{
+		return false;
+	}
+	const FVector At = Set->GetActorLocation();
+	ACataclysmEnemyCharacter* Setter = GadgetShotPullEnemy(World, At - East / 3.0f);
+	ACataclysmEnemyCharacter* Behind = GadgetShotPullEnemy(World, At - East);
+	ACataclysmEnemyCharacter* Aside = GadgetShotPullEnemy(World, At + North);
+	TestTrue(TEXT("the second trap goes off"), Set->TriggerSkillTrap(Setter));
+	TestTrue(*FString::Printf(TEXT("**its wall runs from the trap through the enemy that set it off**: %.2f"),
+							  GadgetShotPullTakenFrom(Behind)), GadgetShotPullTakenFrom(Behind) > 1.0f);
+	TestEqual(TEXT("**and not the way the player was aiming**"), GadgetShotPullTakenFrom(Aside), 0.0f, 0.01f);
 	return true;
 }
 
@@ -657,8 +786,8 @@ CATACLYSM_TEST(FCataclysmGadgetShotCountEndsAtDeathTest,
 	using namespace CataclysmGadgetShotAndPullTest;
 
 	// ONE PLAYER HOLDING A DEMONIC WHIP WITH THE SHOT ROW AT 300, ANY DISTANCE, EVERY THIRD TRAP: a skill gadget 50 m north
-	// and five traps on a line north of it, 10 m apart from 20 m, each with its enemy 2.5 m east. Two traps go off, then
-	// what a death ends is ended as the respawn ends it (`ClearWhatDeathEnds`), then three more.
+	// and five traps on a half circle 10 m from it, each with its enemy 2.5 m east, within The Gathering's 14 m. Two traps
+	// go off, then what a death ends is ended as the respawn ends it (`ClearWhatDeathEnds`), then three more.
 	FGadgetShotPullWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -683,7 +812,7 @@ CATACLYSM_TEST(FCataclysmGadgetShotCountEndsAtDeathTest,
 	for (int32 Index = 0; Index < 5; ++Index)
 	{
 		ACataclysmMinion* Placed =
-			GadgetShotPullPlaceTrap(*this, Counting, GadgetAt + FVector(0.0f, (20.0f + 10.0f * Index) * M, 0.0f));
+			GadgetShotPullPlaceTrap(*this, Counting, GadgetAt + FVector(0.0f, 10.0f * M, 0.0f).RotateAngleAxis(45.0f * Index, FVector::UpVector));
 		if (!Placed)
 		{
 			return false;
@@ -737,7 +866,7 @@ CATACLYSM_TEST(FCataclysmTrapPullBeforeItsCastTest,
 	using namespace CataclysmGadgetShotAndPullTest;
 
 	// TWO PLAYERS 100 M APART HOLDING DEMONIC DAGGERS WITH THE HEAVY TRAP FLAG, whose Emberpierce strikes 2.5 m: a trap
-	// 20 m north with its enemy 2.8 m east of it, inside the 3 m that sets it off and outside the 2.5 m it strikes, and a
+	// 20 m north with its enemy 2.8 m east of it, inside the 3 m that sets it off and beyond the skill's own 2.5 m, and a
 	// bystander 6.5 m north of it. The control holds nothing else; the other the pull at 5 m.
 	FGadgetShotPullWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
@@ -790,12 +919,17 @@ CATACLYSM_TEST(FCataclysmTrapPullBeforeItsCastTest,
 	FGadgetShotPullEventCount PlainControls(Plain.System, TEXT("crowd_control"));
 	FGadgetShotPullEventCount RowControls(Pulling.System, TEXT("crowd_control"));
 
-	// THE CONTROL, READ FIRST: THE TRAP GOES OFF, AND ITS 2.5 M STRIKE DOES NOT REACH THE ENEMY 2.8 M AWAY THAT SET IT OFF.
+	// THE CONTROL, READ FIRST: THE TRAP GOES OFF, AND ITS STRIKE REACHES THE ENEMY 2.8 M AWAY THAT SET IT OFF, WHERE IT
+	// STANDS. Ruled 2026-12-23: a trap's cast reaches at least as far as its trigger radius. Until then this line read that
+	// the 2.5 m strike did not reach it.
 	GadgetShotPullStep(PlainTrap);
 	TestEqual(TEXT("control: the trap triggered once"), PlainTrap->SkillTrapTriggersMade, 1);
 	TestEqual(TEXT("control: its enemy still stands 2.8 m from the trap"),
 		GadgetShotPullFloorDistance(PlainSetter, TrapAt), 2.8f * M, 1.0f);
-	TestEqual(TEXT("control: so the 2.5 m strike did not reach it"), GadgetShotPullTakenFrom(PlainSetter), 0.0f, 0.01f);
+	TestTrue(*FString::Printf(TEXT("**control: and the skill of 2.5 m struck it there, as every trap's cast strikes the enemy "
+								   "that set it off**: %.2f"), GadgetShotPullTakenFrom(PlainSetter)),
+			 GadgetShotPullTakenFrom(PlainSetter) > 1.0f);
+	TestEqual(TEXT("control: the bystander 6.5 m away is not struck"), GadgetShotPullTakenFrom(PlainBeyond), 0.0f, 0.01f);
 	TestEqual(TEXT("control: no crowd control was applied"), PlainControls.Count, 0);
 
 	// THE ROW: THE ENEMY IS PULLED TO 1 M OF THE TRAP BEFORE ITS CAST, AND THE CAST STRIKES IT; THE ONE BEYOND STAYS.
@@ -896,7 +1030,7 @@ CATACLYSM_TEST(FCataclysmForcedTrapPullsAndCountsTest,
 
 	// THREE PLAYERS 100 M APART HOLDING DEMONIC WHIPS, EACH WITH THE HEAVY TRAP FLAG, THE ULTIMATE GADGET FLAG AND THE SHOT
 	// ROW AT 300, ANY DISTANCE, EVERY THIRD TRAP. Each: traps 20 m, 28 m and 36 m north, each enemy 2.8 m east of its own
-	// trap, and a skill gadget 64 m north, which no enemy stands within 14 m of. Only the first trap is
+	// trap, and a skill gadget 46 m north, whose 14 m reach the third enemy alone. Only the first trap is
 	// armed; the other two are set off by layer 5's "Traps trigger simultaneously" at 10 m, the second by the first and
 	// the third by the second. The lone player holds no chain row; the counting player the chain row; the pulling player
 	// the chain row and the pull at 5 m.
@@ -931,9 +1065,9 @@ CATACLYSM_TEST(FCataclysmForcedTrapPullsAndCountsTest,
 
 	const FVector TrapsAt[] = {FVector(0.0f, 20.0f * M, 0.0f), FVector(0.0f, 28.0f * M, 0.0f),
 							   FVector(0.0f, 36.0f * M, 0.0f)};
-	// 64 M NORTH, 28 M FROM THE THIRD ENEMY (traps layer 6b, #2471): no early shot's Gathering may haul the third enemy out
-	// of its trap's 3 m, so a skipped count shows as three shots in the counting line, not as one.
-	const FVector GadgetAt(0.0f, 64.0f * M, 0.0f);
+	// 46 M NORTH, 10 M FROM THE THIRD ENEMY AND 18 M FROM THE SECOND: since 2026-12-23 a gadget fires only at an enemy its
+	// skill reaches, and its Gathering must not haul the first two from where this test measures them.
+	const FVector GadgetAt(0.0f, 46.0f * M, 0.0f);
 	const FVector East(2.8f * M, 0.0f, 0.0f);
 	const FGadgetShotPullRig* Rigs[] = {&Lone, &Counting, &Pulling};
 	ACataclysmMinion* Firsts[3] = {};

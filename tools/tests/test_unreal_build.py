@@ -2076,3 +2076,42 @@ def test_the_tests_command_prints_a_group_line_for_each_prefix_joined_with_plus(
 
     module.main(["tests", "--prefix", "Cataclysm.Roster."])
     assert not [line for line in capsys.readouterr().out.splitlines() if line.startswith("Group ")]
+
+
+@pytest.mark.parametrize("what", ["a build", "one editor", "one of several editors", "an editor for a script", "a package"])
+def test_what_the_tools_start_runs_below_normal_priority(monkeypatch, tmp_path, what):
+    """A build or an editor must not take the processor from a game the owner plays. Nothing is started: the stand-in
+    records how it would have been."""
+    import package_game
+    import run_editor_python
+    import unreal_parallel
+
+    class Recorded(Exception):
+        pass
+
+    def start(command, *_, **words):
+        started.append(words.get("creationflags"))
+        raise Recorded
+
+    started: list[int | None] = []
+    monkeypatch.setattr(unreal_build, "BELOW_NORMAL", 0x4000)
+    monkeypatch.setattr(run_editor_python, "BELOW_NORMAL", 0x4000)
+    monkeypatch.setattr(run_editor_python, "check_preconditions", lambda: None)
+    monkeypatch.setattr(run_editor_python, "working_tree_state", lambda: {})
+    monkeypatch.setattr(run_editor_python, "RUN_LOG", tmp_path / "run.log")
+    script = tmp_path / "script.py"
+    script.write_text("", encoding="utf-8")
+    monkeypatch.setattr(subprocess, "run", start)
+    monkeypatch.setattr(subprocess, "Popen", start)
+    with pytest.raises(Recorded):
+        {"a build": lambda: unreal_build.run_build_once("T", "Win64", "Development", None),
+         "one editor": lambda: unreal_build.run_editor(["not an editor"]),
+         "one of several editors": lambda: unreal_parallel.start_editor(["not an editor"]),
+         "an editor for a script": lambda: run_editor_python.run(script),
+         "a package": lambda: package_game.run_uat(["not a package"], tmp_path / "uat.log", None, tmp_path)}[what]()
+    assert started == [0x4000]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="process priorities of Windows")
+def test_below_normal_is_what_windows_calls_it():
+    assert unreal_build.BELOW_NORMAL == 0x4000

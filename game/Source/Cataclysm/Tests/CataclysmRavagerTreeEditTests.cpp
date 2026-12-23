@@ -794,7 +794,7 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerInAmongThemTest,
 {
 	using namespace CataclysmRavagerTreeEditTest;
 	// IN AMONG THEM (Ravager_keystone_d_kB): "Each enemy within 4 metres of you gives your melee basic attack and melee
-	// Heavy skills a 4% chance to repeat at once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that
+	// Heavy skills a 4% chance to repeat at no cost, up to 40%. A repeat gives no further chance. Heavy skills that
 	// hold you in place never repeat." Each use is announced as a paid use is, with the roll held just under the chance and
 	// then at it. THE CONTROLS: the same uses with the only enemy 4.5 metres away and without the node, a ranged Heavy
 	// skill, a melee Special and a ranged basic attack.

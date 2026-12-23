@@ -4891,7 +4891,7 @@ ACTION_VALUE_FORMS = {
     "crossfire": ("at {value:g}% of its damage",),
     "titanfall": ("for {value:g} seconds",),
     "apply_status": ("{value:g}% chance",),
-    # IN AMONG THEM'S "a 4% chance to repeat at once at no cost" AND NOTHING MOVES YOU'S "stunned for 1 second", the
+    # IN AMONG THEM'S "a 4% chance to repeat at no cost" AND NOTHING MOVES YOU'S "stunned for 1 second", the
     # owner's Ravager tree edit of 2026-12-21.
     "repeat_skill": ("{value:g}% chance to repeat",),
     "apply_status_seconds": ("for {value:g} second",),
