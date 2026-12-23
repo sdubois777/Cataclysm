@@ -19,7 +19,7 @@
           "true_branch": {
             "clip": "Jog_Quad_Fwd",
             "node": "AnimGraphNode_SequencePlayer_2",
-            "play_rate": 1.428571
+            "play_rate": 0.942857
           }
         },
         {
@@ -58,7 +58,7 @@
         },
         {
           "computed_from": {
-            "Make Literal Float.Value": "375.0"
+            "Make Literal Float.Value": "290.0"
           },
           "node": "K2Node_VariableSet_11",
           "title": "Set bChasing",
@@ -79,13 +79,13 @@
         {
           "clip": "Jog_Quad_Fwd",
           "node": "AnimGraphNode_SequencePlayer_2",
-          "play_rate": 1.428571
+          "play_rate": 0.942857
         }
       ],
-      "sha256": "312bb4564aa90f89712badaee8252f9dbc3c1bd4e3ee428a3ca36132075f2ba0"
+      "sha256": "c5c1595f1564ecbaf55e7a9e130e0649dcdae732ee833147a719366108c9f066"
     }
   ],
-  "how_the_event_graph_is_read": "UEdGraph.Nodes is protected and AnimationBlueprintLibrary.GetNodesOfClass refuses anything that is not an AnimGraphNode, so neither of those is the door. BlueprintEditorLibrary.find_event_graph returns the graph and unreal.find_object(graph, name) returns a node inside it. Variable setters are found by scanning K2Node_VariableSet_N, and each is walked back through its input pins to the literals it is computed from. That is how the 375 cm/s gait threshold below was read out of the asset for the first time. See issue #430.",
+  "how_the_event_graph_is_read": "UEdGraph.Nodes is protected and AnimationBlueprintLibrary.GetNodesOfClass refuses anything that is not an AnimGraphNode, so neither of those is the door. BlueprintEditorLibrary.find_event_graph returns the graph and unreal.find_object(graph, name) returns a node inside it. Variable setters are found by scanning K2Node_VariableSet_N, and each is walked back through its input pins to the literals it is computed from. That is how the 290 cm/s gait threshold below was read out of the asset for the first time. See issue #430.",
   "the_flipped_boolean_sense": "A Blend Poses by bool node puts the TRUE pose on pin index 0 and the FALSE pose on pin 1, which is the opposite of how the node reads top to bottom. Both of ABP_Brute's were wired backwards on the strength of that. See issue #408.",
   "what_this_is": "Written by tools/read_animation_graph.py. What is wired to what inside each animation Blueprint, and the SHA-256 of the asset it was read from. tools/tests/test_animation_graph_reading_is_current.py fails when an asset has changed since. Regenerate with python tools/run_editor_python.py tools/read_animation_graph.py"
 }
