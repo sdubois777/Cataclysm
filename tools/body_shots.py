@@ -6,8 +6,8 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 once, without a window and without sound, with `-CataclysmBodyShots=<folder>` (`CataclysmBodyShots.cpp` says what is in each
 scene) and quits by itself. Only a game this script started is ever ended by it.
 
-IT WAITS WHILE SOMEBODY PLAYS: it starts nothing until `Cataclysm.exe` has not run for a minute. After a quarter of an hour of
-play it gives up and says so, because it holds Unreal while it waits.
+IT TAKES NOTHING WHILE SOMEBODY PLAYS: it looks for a minute whether `Cataclysm.exe` runs, and gives up the moment it does. It
+does not wait for the game to be closed, because Unreal is held meanwhile.
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: the floor in the pictures may wear a bought pack.
 """
@@ -26,7 +26,6 @@ MOST_SECONDS = 2700.0
 #: What `CataclysmBodyShots.cpp` saves of the scene `film`.
 PICTURES_A_SECOND = 30
 QUIET_SECONDS = 60.0
-MOST_SECONDS_OF_WAITING = 900.0
 
 
 def somebody_plays() -> bool:
@@ -34,14 +33,11 @@ def somebody_plays() -> bool:
     return "cataclysm.exe" in listed.stdout.lower()
 
 
-def wait_until_nobody_plays(plays=somebody_plays, now=time.monotonic, sleep=time.sleep) -> bool:
-    """True once `plays` has said no for a whole minute, and False when that took too long."""
-    began = quiet_since = now()
-    while now() - quiet_since < QUIET_SECONDS:
+def nobody_plays_for_a_minute(plays=somebody_plays, now=time.monotonic, sleep=time.sleep) -> bool:
+    began = now()
+    while now() - began < QUIET_SECONDS:
         if plays():
-            quiet_since = now()
-            if quiet_since - began > MOST_SECONDS_OF_WAITING:
-                return False
+            return False
         sleep(5)
     return True
 
@@ -73,7 +69,7 @@ def main(words: list[str]) -> int:
         print(f"{folder} is inside the repository.")
         return 2
     folder.mkdir(parents=True, exist_ok=True)
-    if not wait_until_nobody_plays():
+    if not nobody_plays_for_a_minute():
         print("Somebody plays the game: no pictures were taken. Start this again when it has been closed.")
         return 3
     lines = [line for line in play(root, folder, words[2] if len(words) == 3 else "").splitlines() if "BODY SHOTS" in line]
