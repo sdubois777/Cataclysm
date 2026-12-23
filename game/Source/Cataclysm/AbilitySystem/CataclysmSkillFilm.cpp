@@ -23,6 +23,8 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Components/DecalComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -119,6 +121,11 @@ namespace CataclysmSkillFilm
 		FVector2D WarningAt = FVector2D::ZeroVector;
 		TArray<FStand> Enemies;
 		TArray<FAct> Acts;
+		/** EXPERIMENT, 2026-12-23: a painted pit this deep and this wide round the middle. 0 for none. */
+		float PitDepthCm = 0.0f;
+		float PitRadiusCm = 500.0f;
+		/** When it begins to close. */
+		float PitClosesAt = 1000.0f;
 	};
 
 	/** RIGHT IN THE PICTURE IS +Y. */
@@ -161,6 +168,24 @@ namespace CataclysmSkillFilm
 			 FAct{2.5f, ESlot::None, FAt(-200.0, -4000.0), 1.2f},
 			 FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack},
 			 FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
+		// EXPERIMENT, 2026-12-23: THE WARHAMMER'S PIT, painted only. Enemies in its middle, on its slope, at its edge and outside.
+		const auto AddPit = [&All, &Add](const TCHAR* Name, float Seconds, float Depth, float Radius, float ClosesAt)
+		{
+			const float R = Radius;
+			Add({Name, Seconds, FAt(0.0, -1.5 * R), FAt(0.3 * R, 0.5 * R)},
+				{FStand{FAt(0.05 * R, 0.05 * R), 180.0f}, FStand{FAt(-0.3 * R, 0.42 * R), 180.0f}, FStand{FAt(0.45 * R, -0.35 * R), 180.0f},
+				 FStand{FAt(-0.45 * R, -0.5 * R), 180.0f}, FStand{FAt(0.1 * R, 0.95 * R), 180.0f}, FStand{FAt(0.2 * R, 1.45 * R), 180.0f}},
+				{FAct{1.6f, ESlot::None, FAt(0.0, 4000.0), 1.4f}});
+			All.Last().PitDepthCm = Depth;
+			All.Last().PitRadiusCm = Radius;
+			All.Last().PitClosesAt = ClosesAt;
+		};
+		AddPit(TEXT("pit_none"), 2.4f, 0.1f, 500.0f, 1000.0f);
+		AddPit(TEXT("pit_40"), 2.4f, 40.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("pit_80"), 2.4f, 80.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("pit_140"), 2.4f, 140.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("pit_small"), 2.4f, 60.0f, 250.0f, 1000.0f);
+		AddPit(TEXT("pit_whole"), 6.4f, 80.0f, 500.0f, 4.2f);
 		return All;
 	}
 
@@ -183,6 +208,8 @@ namespace CataclysmSkillFilm
 		/** Which modes are filmed. */
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
+		TWeakObjectPtr<AActor> Pit;
+		TWeakObjectPtr<UMaterialInstanceDynamic> PitLook;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -319,6 +346,50 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	/** EXPERIMENT, 2026-12-23: the painted pit at this second of the take. It breaks open in a tenth of a second and closes in 1.4. */
+	void DrawThePit(FRun& Run, const FTake& Take, float Seconds)
+	{
+		const float Age = Seconds - PressSeconds;
+		if (Take.PitDepthCm <= 0.0f || Age < 0.0f)
+		{
+			return;
+		}
+		if (!Run.Pit.IsValid())
+		{
+			UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_Pit.M_FX_Pit"));
+			AActor* Made = Run.World->SpawnActor<AActor>();
+			if (!Look || !Made)
+			{
+				Quit(false, TEXT("the pit's material is not there"));
+				return;
+			}
+			UDecalComponent* Drawn = NewObject<UDecalComponent>(Made);
+			Made->SetRootComponent(Drawn);
+			Drawn->RegisterComponent();
+			// A THIN BOX, so that it lies on the floor and hardly touches the feet that stand in it.
+			Drawn->DecalSize = FVector(4.0, Take.PitRadiusCm * 1.25, Take.PitRadiusCm * 1.25);
+			Drawn->SetWorldLocationAndRotation(Run.Middle, FRotator(-90.0f, 0.0f, 0.0f));
+			UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(Look, Made);
+			Drawn->SetDecalMaterial(Its);
+			Its->SetScalarParameterValue(TEXT("DepthCm"), Take.PitDepthCm);
+			Its->SetScalarParameterValue(TEXT("RadiusCm"), Take.PitRadiusCm);
+			Run.Pit = Made;
+			Run.PitLook = Its;
+			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM PIT: %s, the floor at %.1f, the box %s"), Take.Name, Run.Middle.Z,
+				   *Drawn->Bounds.GetBox().ToString());
+		}
+		if (UMaterialInstanceDynamic* Look = Run.PitLook.Get())
+		{
+			const float Closing = Seconds - Take.PitClosesAt;
+			const float Closed = FMath::SmoothStep(0.25f, 1.05f, Closing);
+			Look->SetScalarParameterValue(TEXT("Grow"), 1.7f * FMath::Clamp(Age / 0.12f, 0.0f, 1.0f));
+			Look->SetScalarParameterValue(TEXT("Open"), FMath::Max(0.02f, FMath::SmoothStep(-0.05f, 0.16f, Age) * (1.0f - Closed)));
+			// WHITE HOT AS IT BREAKS, then an ember's glow; the glow goes out before the slabs rise.
+			Look->SetScalarParameterValue(TEXT("Hot"), (1.0f + 3.0f * FMath::Exp(-5.0f * Age)) * (1.0f - FMath::SmoothStep(0.0f, 0.5f, Closing)));
+			Look->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(0.8f, 1.4f, Closing));
+		}
+	}
+
 	/** Puts everybody in their places. */
 	bool Stage(FRun& Run, const FTake& Take)
 	{
@@ -332,6 +403,11 @@ namespace CataclysmSkillFilm
 			}
 		}
 		Run.Staged.Reset();
+		if (AActor* Old = Run.Pit.Get())
+		{
+			Old->Destroy();
+		}
+		Run.Pit.Reset();
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
@@ -602,6 +678,7 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			DrawThePit(Run, Take, static_cast<float>(Frame) / ASecond);
 			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
 			if (Run.bFilming && Frame % 6 == 0)
 			{
@@ -619,7 +696,7 @@ namespace CataclysmSkillFilm
 			}
 		}
 		++Run.Frame;
-		if (Frame < Last + FMath::RoundToInt(RestSeconds * ASecond))
+		if (Frame < Last + FMath::RoundToInt((Take.PitDepthCm > 0.0f ? 0.2f : RestSeconds) * ASecond))
 		{
 			return true;
 		}
