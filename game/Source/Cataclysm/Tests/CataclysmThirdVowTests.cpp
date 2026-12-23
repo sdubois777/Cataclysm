@@ -22,6 +22,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -551,6 +552,79 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowSpentSoulsTest,
 	TestEqual(TEXT("a spend of 25 raises two more: the 5 left over is dropped"), Rig.Husks().Num(), 4);
 	Rig.System->NoteFervourSpent(9.0f);
 	TestEqual(TEXT("and a spend of 9 raises none"), Rig.Husks().Num(), 4);
+	return true;
+}
+
+/**
+ * A husk rises behind a creature and short of a wall. The node names no creature in the way (ruled 2026-12-23): sixteen
+ * husks, two for each of eight spends in random directions, all rise 1.5 m out with creatures standing all round. THE
+ * CONTROL: with a wall 1 m away on one side instead, some rise nearer.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowHusksPastCreaturesTest,
+	"Cataclysm.ThirdVow.SpentSoulsRaisesHusksBehindACreatureAndShortOfAWall")
+{
+	using namespace CataclysmThirdVowTest;
+	for (const bool bWall : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FThirdVowRig Rig(World);
+		if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+		{
+			return false;
+		}
+		Rig.WorkOutStats();
+		Rig.HoldFervour(100.0f);
+		Rig.Hold(UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (bWall)
+		{
+			AActor* Wall = World->SpawnActor<AActor>();
+			UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+			Solid->InitBoxExtent(FVector(20.0f, 500.0f, 200.0f));
+			Solid->SetCollisionProfileName(TEXT("BlockAll"));
+			Wall->SetRootComponent(Solid);
+			Solid->RegisterComponent();
+			Wall->SetActorLocation(FVector(120.0f, 0.0f, 0.0f));
+		}
+		else
+		{
+			// EIGHT OF THEM 75 CM AWAY, 57 cm apart and each wider than that, so every direction meets one. Not so far out that
+			// one stands where a husk is to rise.
+			for (int32 Each = 0; Each < 8; ++Each)
+			{
+				World->SpawnActor<ACataclysmEnemyCharacter>(
+					FRotator(0.0f, 45.0f * Each, 0.0f).RotateVector(FVector(75.0f, 0.0f, 0.0f)), FRotator::ZeroRotator, Params);
+			}
+		}
+
+		int32 Nearer = 0;
+		int32 Rose = 0;
+		for (int32 Spend = 0; Spend < 8; ++Spend)
+		{
+			Rig.System->NoteFervourSpent(20.0f);
+		}
+		for (const ACataclysmMinion* Husk : Rig.Husks())
+		{
+			++Rose;
+			Nearer += FVector::Dist2D(Husk->GetActorLocation(), Rig.Player->GetActorLocation()) < 140.0 ? 1 : 0;
+		}
+		TestTrue(TEXT("set-up: at least ten husks rose"), Rose >= 10);
+		if (bWall)
+		{
+			TestTrue(TEXT("CONTROL: a wall a metre away makes some rise nearer"), Nearer > 0);
+		}
+		else
+		{
+			TestEqual(TEXT("with creatures all round none rises nearer"), Nearer, 0);
+		}
+	}
 	return true;
 }
 

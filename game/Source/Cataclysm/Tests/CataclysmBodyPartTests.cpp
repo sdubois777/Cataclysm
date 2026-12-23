@@ -5,29 +5,40 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Animation/AnimSequence.h"
 #include "AssetCompilingManager.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
+#include "ReferenceSkeleton.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/SoftObjectPath.h"
+#include "UObject/UObjectIterator.h"
 
 /**
- * A character's body parts go to the physics scene once a frame, and a jump takes them along at once. Issue #3032.
+ * A character's arms, legs and tail can be struck without being in the physics scene. Issue #3032.
  *
- * WHAT IS CHECKED is what a round area finds, because the body parts are in the scene for nothing else that a skill does:
- * the game's own search with a sphere of 3 cm, at the part that stands out farthest. THE WORLD'S PHYSICS STEPS HERE, as in
- * the game. Other tests' worlds do not step it, and there a character's parts are handed over after every move, as before.
+ * WHAT IS CHECKED. The first test asks the new search and the physics scene the same thousands of questions, for every
+ * model a character of the game wears here. The others ask the game's own search with a sphere of 3 cm at the part that
+ * stands out farthest, where the capsule is not: in the frame a creature appears, is pulled, grows, dies or is destroyed,
+ * and in every frame of a swing.
  */
 namespace CataclysmBodyPartTest
 {
@@ -41,21 +52,16 @@ namespace CataclysmBodyPartTest
 		World->Tick(LEVELTICK_All, Frame);
 	}
 
-	/** The game's world steps its physics every frame. A test world does so only when it is told to. */
-	UWorld* MakeWorldWhosePhysicsSteps()
+	/** The mannequin, which is in git with its physics asset, so nothing that wears it depends on the Paragon art. */
+	USkeletalMesh* Mannequin()
 	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (World)
-		{
-			World->bShouldSimulatePhysics = true;
-		}
-		return World;
+		USkeletalMesh* Model = Cast<USkeletalMesh>(FSoftObjectPath(ACataclysmPlayerCharacter::BodyMeshPath).TryLoad());
+		// THE EDITOR MAKES A MODEL READY IN THE BACKGROUND, and one that is not ready has no body parts.
+		FAssetCompilingManager::Get().FinishAllCompilation();
+		return Model;
 	}
 
-	/**
-	 * A creature with real body parts, and another that looks for it with the game's own search. The parts are those of
-	 * the mannequin, which is in git with its physics asset, so nothing here depends on the Paragon art.
-	 */
+	/** A creature with real body parts, and another that looks for it with the game's own search. */
 	struct FDressed
 	{
 		ACataclysmEnemyCharacter* Creature = nullptr;
@@ -66,19 +72,19 @@ namespace CataclysmBodyPartTest
 		int32 OutermostBone = INDEX_NONE;
 		FVector MiddleInBone = FVector::ZeroVector;
 
-		explicit FDressed(UWorld* World)
+		/** NO FRAME PASSES HERE, so a creature is asked about in the frame it appears. */
+		explicit FDressed(UWorld* World, const FVector& Where = FVector::ZeroVector)
 		{
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			Creature = World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
-			Seeker = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(0.0f, 0.0f, 10000.0f), FRotator::ZeroRotator, Params);
-			USkeletalMesh* Model = Cast<USkeletalMesh>(FSoftObjectPath(ACataclysmPlayerCharacter::BodyMeshPath).TryLoad());
-			if (!Creature || !Seeker || !Model)
+			USkeletalMesh* Model = Mannequin();
+			Seeker = World->SpawnActor<ACataclysmEnemyCharacter>(Where + FVector(3000.0f, 0.0f, 0.0f), FRotator::ZeroRotator,
+																Params);
+			Creature = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator, Params);
+			if (!Creature || !Seeker || !Model || !Model->GetPhysicsAsset())
 			{
 				return;
 			}
-			// THE EDITOR MAKES A MODEL READY IN THE BACKGROUND, and one that is not ready has no body parts.
-			FAssetCompilingManager::Get().FinishAllCompilation();
 
 			// THE SEEKER FINDS ONLY THE OTHER SIDE, and a small capsule leaves nothing but a part to be found at a hand.
 			Creature->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
@@ -89,22 +95,22 @@ namespace CataclysmBodyPartTest
 			// NOTHING IS DRAWN IN A TEST, so the bones are asked for in every frame by hand.
 			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Body->bEnableUpdateRateOptimizations = false;
-			TickOnce(World);
 
-			float Farthest = 0.0f;
-			for (const FBodyInstance* Part : Body->Bodies)
+			double Farthest = 0.0;
+			for (const USkeletalBodySetup* Part : Model->GetPhysicsAsset()->SkeletalBodySetups)
 			{
-				if (!Part || !Part->IsValidBodyInstance() || Part->InstanceBoneIndex == INDEX_NONE)
+				const int32 Bone = Part ? Body->GetBoneIndex(Part->BoneName) : INDEX_NONE;
+				if (Bone == INDEX_NONE)
 				{
 					continue;
 				}
-				const FVector Middle = Part->GetBodyBounds().GetCenter();
-				const float Away = static_cast<float>(FVector::Dist2D(Middle, Creature->GetActorLocation()));
+				const FVector Middle = Part->AggGeom.CalcAABB(Body->GetBoneTransform(Bone)).GetCenter();
+				const double Away = FVector::Dist2D(Middle, Creature->GetActorLocation());
 				if (Away > Farthest)
 				{
 					Farthest = Away;
-					OutermostBone = Part->InstanceBoneIndex;
-					MiddleInBone = Body->GetBoneTransform(OutermostBone).InverseTransformPosition(Middle);
+					OutermostBone = Bone;
+					MiddleInBone = Body->GetBoneTransform(Bone).InverseTransformPosition(Middle);
 				}
 			}
 		}
@@ -118,63 +124,336 @@ namespace CataclysmBodyPartTest
 		/** Whether the search every round area uses finds the creature within 3 cm of a point. */
 		bool FoundAt(const FVector& Where) const
 		{
-			return UCataclysmTargeting::FindEnemiesInSphere(Creature->GetWorld(), Seeker, Where, 3.0f).Contains(Creature);
-		}
-
-		/** How far the part that is farthest behind is, in the physics scene, from where the body has it. */
-		float FarthestBehindCm() const
-		{
-			double Farthest = 0.0;
-			for (const FBodyInstance* Part : Body->Bodies)
-			{
-				if (Part && Part->IsValidBodyInstance() && Part->InstanceBoneIndex != INDEX_NONE)
-				{
-					const FVector InTheScene =
-						Part->GetUnrealWorldTransform(/*bWithProjection=*/true, /*bForceGlobalPose=*/true).GetLocation();
-					Farthest = FMath::Max(Farthest,
-						FVector::Dist(InTheScene, Body->GetBoneTransform(Part->InstanceBoneIndex).GetLocation()));
-				}
-			}
-			return static_cast<float>(Farthest);
-		}
-
-		/** Move it as code outside its movement component does, without saying that it is a teleport. */
-		void MoveBy(const FVector& Delta) const
-		{
-			Creature->SetActorLocation(Creature->GetActorLocation() + Delta);
+			return UCataclysmTargeting::FindEnemiesInSphere(Seeker->GetWorld(), Seeker, Where, 3.0f).Contains(Creature);
 		}
 
 		/** The set-up every test here needs: a body with parts, and one of them found where the capsule is not. */
 		bool IsReady(FAutomationTestBase& Test) const
 		{
 			if (!Test.TestNotNull(TEXT("set-up: a creature wearing the mannequin"), Body)
-				|| !Test.TestTrue(TEXT("set-up: the mannequin has more than ten body parts"), Body->Bodies.Num() > 10)
-				|| !Test.TestTrue(TEXT("set-up: one of them stands out"), OutermostBone != INDEX_NONE))
+				|| !Test.TestTrue(TEXT("set-up: one of its parts stands out"), OutermostBone != INDEX_NONE))
 			{
 				return false;
 			}
 			return Test.TestTrue(TEXT("set-up: it is more than 20 cm from the middle, so outside the capsule of 10 cm"),
 								 FVector::Dist2D(WhereItBelongs(), Creature->GetActorLocation()) > 20.0)
-				&& Test.TestTrue(TEXT("set-up: the search finds the creature at that part"), FoundAt(WhereItBelongs()))
-				&& Test.TestFalse(TEXT("set-up: and not two metres above it"),
+				&& Test.TestTrue(TEXT("in the frame it appears, the search finds the creature at that part"),
+								 FoundAt(WhereItBelongs()))
+				&& Test.TestFalse(TEXT("and not two metres above it"),
 								  FoundAt(WhereItBelongs() + FVector(0.0f, 0.0f, 200.0f)));
 		}
 	};
 }
 
-/**
- * The deferral itself. A step in the part of a frame in which creatures walk leaves the parts where they were, and the
- * frame's physics step brings them along. Every kind of character has it: a creature, a minion and the player.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodyPartStepTest,
-	"Cataclysm.BodyParts.AStepWaitsForThePhysicsStepOfTheFrame",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+#define CATACLYSM_BODY_PART_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString& Parameters)
 
-bool FCataclysmBodyPartStepTest::RunTest(const FString&)
+// `ApplyEditedComponentSpaceTransforms` is an editor's. These tests run in one; the packaged game only compiles them.
+#if WITH_EDITOR
+namespace CataclysmBodyPartTest
+{
+	/** What the comparison of one model came to. */
+	struct FBodyPartTally
+	{
+		int32 Spheres = 0;
+		int32 SpheresThatTouched = 0;
+		int32 Rays = 0;
+		int32 RaysThatMet = 0;
+		/** Questions within 0.1 cm of an edge, which the two sides answered differently. Counted and printed only. */
+		int32 AtAnEdge = 0;
+		int32 Wrong = 0;
+		double FarthestApartCm = 0.0;
+		/** The first wrong answer, in words. */
+		FString First;
+
+		void Note(const FString& What)
+		{
+			First = Wrong++ == 0 ? What : First;
+		}
+	};
+
+	/** Every model a character of this game wears here, each once: every class is put into a world and looked at. */
+	TArray<USkeletalMesh*> EveryModelWorn()
+	{
+		TArray<USkeletalMesh*> Models = {Mannequin()};
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Models;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		TArray<UClass*> Kinds;
+		for (TObjectIterator<UClass> It; It; ++It)
+		{
+			if (It->IsChildOf(ACataclysmEnemyCharacter::StaticClass()) && It->IsNative()
+				&& !It->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
+			{
+				Kinds.Add(*It);
+			}
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		for (UClass* Kind : Kinds)
+		{
+			ACataclysmEnemyCharacter* Made =
+				World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+			if (!Made)
+			{
+				continue;
+			}
+			USkeletalMesh* Model = Made->GetMesh()->GetSkeletalMeshAsset();
+			if (Model && Model->GetPhysicsAsset())
+			{
+				Models.AddUnique(Model);
+			}
+			Made->Destroy();
+		}
+		FAssetCompilingManager::Get().FinishAllCompilation();
+		return Models;
+	}
+
+	/**
+	 * A pose no clip has: every bone turned up to `Degrees` from where the model has it, and one in eight grown or shrunk by
+	 * up to a fifth. The parts lie across each other and point everywhere, which asks more of the shapes than a clip does.
+	 */
+	void PoseAtRandom(USkeletalMeshComponent* Body, float Degrees, FRandomStream& Random)
+	{
+		const FReferenceSkeleton& Bones = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+		const TArray<FTransform>& Rest = Bones.GetRefBonePose();
+		TArray<FTransform>& Pose = Body->GetEditableComponentSpaceTransforms();
+		for (int32 Bone = 0; Bone < Rest.Num() && Bone < Pose.Num(); ++Bone)
+		{
+			FTransform Local = Rest[Bone];
+			Local.SetRotation(Local.GetRotation()
+							  * FQuat(Random.VRand(), FMath::DegreesToRadians(Random.FRandRange(-Degrees, Degrees))));
+			if (Degrees > 0.0f && Bone > 0 && Random.RandHelper(8) == 0)
+			{
+				Local.SetScale3D(Local.GetScale3D() * Random.FRandRange(0.8f, 1.2f));
+			}
+			const int32 Parent = Bones.GetParentIndex(Bone);
+			Pose[Bone] = Parent == INDEX_NONE ? Local : Local * Pose[Parent];
+		}
+		// A GAME'S NEW POSE COMES WITH A NEW FRAME, and so does this one.
+		++GFrameCounter;
+		Body->ApplyEditedComponentSpaceTransforms();
+		Body->UpdateKinematicBonesToAnim(Body->GetComponentSpaceTransforms(), ETeleportType::TeleportPhysics,
+										 /*bNeedsSkinning=*/false, EAllowKinematicDeferral::DisallowDeferral);
+	}
+
+	/** The parts of the model that a sphere touches in the physics scene, by their place in the asset's list. */
+	TArray<int32> PartsTouchedInTheScene(const USkeletalMeshComponent* Body, const FVector& Centre, float RadiusCm)
+	{
+		TArray<int32> Touched;
+		for (int32 Index = 0; Index < Body->Bodies.Num(); ++Index)
+		{
+			const FBodyInstance* Part = Body->Bodies[Index];
+			if (Part && Part->IsValidBodyInstance()
+				&& Part->OverlapTest(Centre, FQuat::Identity, FCollisionShape::MakeSphere(RadiusCm)))
+			{
+				Touched.Add(Index);
+			}
+		}
+		return Touched;
+	}
+
+	/** Whether the physics scene's own search, the one the game used, finds this body in a sphere. */
+	bool TheSceneFinds(const USkeletalMeshComponent* Body, const FVector& Centre, float RadiusCm)
+	{
+		TArray<FOverlapResult> Overlaps;
+		Body->GetWorld()->OverlapMultiByObjectType(Overlaps, Centre, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+												   FCollisionShape::MakeSphere(RadiusCm));
+		return Overlaps.ContainsByPredicate([Body](const FOverlapResult& Each) { return Each.GetComponent() == Body; });
+	}
+
+	/** Where a ray first meets this body in the physics scene. The capsule is switched off, so nothing is before it. */
+	bool TheSceneMeets(const USkeletalMeshComponent* Body, const FVector& From, const FVector& To, FHitResult& Out)
+	{
+		return Body->GetWorld()->LineTraceSingleByObjectType(Out, From, To, FCollisionObjectQueryParams(ECC_Pawn))
+			&& Out.GetComponent() == Body;
+	}
+
+	void CompareSpheres(const USkeletalMeshComponent* Body, FCataclysmBodyShapes& Shapes, int32 Count, FRandomStream& Random,
+						FBodyPartTally& Tally)
+	{
+		const UPhysicsAsset* Asset = Body->GetPhysicsAsset();
+		for (int32 Each = 0; Each < Count; ++Each)
+		{
+			// NEAR THE EDGE OF ONE PART, where the two sides could differ: from inside it to a little outside.
+			const USkeletalBodySetup* Part = Asset->SkeletalBodySetups[Random.RandHelper(Asset->SkeletalBodySetups.Num())];
+			const int32 Bone = Body->GetBoneIndex(Part->BoneName);
+			if (Bone == INDEX_NONE)
+			{
+				continue;
+			}
+			const FBox Box = Part->AggGeom.CalcAABB(Body->GetBoneTransform(Bone));
+			const float RadiusCm = 3.0f * FMath::Pow(800.0f / 3.0f, Random.GetFraction());
+			const FVector Centre = Box.GetCenter()
+				+ Random.VRand() * (RadiusCm + Random.FRandRange(-0.3f, 1.1f) * Box.GetExtent().Size());
+
+			TArray<int32> New;
+			const bool bNew = Shapes.TouchedBySphere(*Body, Centre, RadiusCm, &New);
+			const TArray<int32> Old = PartsTouchedInTheScene(Body, Centre, RadiusCm);
+			++Tally.Spheres;
+			Tally.SpheresThatTouched += Old.IsEmpty() ? 0 : 1;
+			if (New == Old && bNew == TheSceneFinds(Body, Centre, RadiusCm)
+				&& bNew == Shapes.TouchedBySphere(*Body, Centre, RadiusCm))
+			{
+				continue;
+			}
+			if (PartsTouchedInTheScene(Body, Centre, RadiusCm - 0.1f) != PartsTouchedInTheScene(Body, Centre, RadiusCm + 0.1f))
+			{
+				++Tally.AtAnEdge;
+				continue;
+			}
+			Tally.Note(FString::Printf(TEXT("a sphere of %.2f cm at %s touches %d parts in the scene and %d now"), RadiusCm,
+									   *Centre.ToString(), Old.Num(), New.Num()));
+		}
+	}
+
+	void CompareRays(const USkeletalMeshComponent* Body, FCataclysmBodyShapes& Shapes, int32 Count, FRandomStream& Random,
+					 FBodyPartTally& Tally)
+	{
+		const UPhysicsAsset* Asset = Body->GetPhysicsAsset();
+		for (int32 Each = 0; Each < Count; ++Each)
+		{
+			const USkeletalBodySetup* Part = Asset->SkeletalBodySetups[Random.RandHelper(Asset->SkeletalBodySetups.Num())];
+			const int32 Bone = Body->GetBoneIndex(Part->BoneName);
+			if (Bone == INDEX_NONE)
+			{
+				continue;
+			}
+			const FBox Box = Part->AggGeom.CalcAABB(Body->GetBoneTransform(Bone));
+			const FVector Through = Box.GetCenter() + Random.VRand() * Box.GetExtent().Size() * Random.FRandRange(0.0f, 1.2f);
+			const FVector From = Through + Random.VRand() * 1500.0;
+			const FVector To = From + (Through - From) * 2.0;
+
+			FHitResult Old;
+			const bool bOld = TheSceneMeets(Body, From, To, Old);
+			float DistanceCm = 0.0f;
+			FVector Point = FVector::ZeroVector;
+			int32 Index = INDEX_NONE;
+			const bool bNew = Shapes.MetByRay(*Body, From, To, DistanceCm, Point, Index);
+			++Tally.Rays;
+			Tally.RaysThatMet += bOld ? 1 : 0;
+			const double ApartCm = bOld && bNew ? FVector::Dist(Old.ImpactPoint, Point) : 0.0;
+			const bool bSamePart = !bNew || Asset->SkeletalBodySetups[Index]->BoneName == Old.BoneName;
+			if (bOld == bNew && (!bNew || (bSamePart && ApartCm < 1.0)))
+			{
+				Tally.FarthestApartCm = FMath::Max(Tally.FarthestApartCm, ApartCm);
+				continue;
+			}
+
+			// AT AN EDGE when the same ray, moved by a tenth of a centimetre, gets another answer from the scene itself.
+			FVector Side, Up;
+			(To - From).GetSafeNormal().FindBestAxisVectors(Side, Up);
+			bool bEdge = false;
+			for (const FVector& Aside : {Side, -Side, Up, -Up})
+			{
+				FHitResult Beside;
+				const bool bBeside = TheSceneMeets(Body, From + Aside * 0.1, To + Aside * 0.1, Beside);
+				bEdge |= bBeside != bOld || (bBeside && Beside.BoneName != Old.BoneName)
+					|| (bBeside && FMath::Abs(Beside.Distance - Old.Distance) > 1.0f);
+			}
+			if (bEdge)
+			{
+				++Tally.AtAnEdge;
+				continue;
+			}
+			Tally.Note(FString::Printf(TEXT("a ray from %s to %s meets %s in the scene and %s now, %.3f cm apart"),
+									   *From.ToString(), *To.ToString(), bOld ? *Old.BoneName.ToString() : TEXT("nothing"),
+									   bNew ? *Asset->SkeletalBodySetups[Index]->BoneName.ToString() : TEXT("nothing"),
+									   ApartCm));
+		}
+	}
+}
+
+/**
+ * The heart of it: what the parts answer now is what the physics scene answered. For every model, in four poses and three
+ * sizes, the same spheres and rays are asked of both: the same creature, the same parts, and a ray's point within 1 cm.
+ * THE SCENE'S SIDE IS THE ENGINE'S OWN: the body gets its collision back for this test, so its parts are in the scene again.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartComparisonTest,
+	"Cataclysm.BodyParts.EveryModelIsStruckWhereThePhysicsSceneHadIt")
 {
 	using namespace CataclysmBodyPartTest;
 
-	UWorld* World = MakeWorldWhosePhysicsSteps();
+	const TArray<USkeletalMesh*> Models = EveryModelWorn();
+	int32 Compared = 0;
+	for (USkeletalMesh* Model : Models)
+	{
+		if (!TestNotNull(TEXT("set-up: a model"), Model))
+		{
+			continue;
+		}
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(4000.0f, -7000.0f, 300.0f), FRotator(0.0f, 37.0f, 0.0f));
+		UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(World);
+		FCataclysmBodyShapes* Shapes = Parts ? Parts->ShapesOf(Creature) : nullptr;
+		if (!TestNotNull(TEXT("set-up: a creature that is signed in"), Shapes))
+		{
+			return false;
+		}
+		Creature->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		USkeletalMeshComponent* Body = Creature->GetMesh();
+		Body->SetSkeletalMesh(Model);
+		Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s has its parts in the scene"), *Model->GetName()),
+					  Body->Bodies.Num() > 0 && Body->Bodies.Num() == Body->GetPhysicsAsset()->SkeletalBodySetups.Num()))
+		{
+			continue;
+		}
+
+		FRandomStream Random(3032 + Compared);
+		FBodyPartTally Tally;
+		for (const float Size : {1.0f, 0.7f, 1.9f})
+		{
+			Creature->SetActorScale3D(FVector(Size));
+			for (const float Degrees : {0.0f, 15.0f, 40.0f, 90.0f})
+			{
+				PoseAtRandom(Body, Degrees, Random);
+				CompareSpheres(Body, *Shapes, /*Count=*/170, Random, Tally);
+				CompareRays(Body, *Shapes, /*Count=*/42, Random, Tally);
+			}
+		}
+		++Compared;
+		AddInfo(FString::Printf(TEXT("BODY PARTS: %s, %d parts: %d spheres, %d of them touching; %d rays, %d of them meeting, ")
+								TEXT("at most %.4f cm apart; %d at an edge; %d wrong"),
+								*Model->GetName(), Body->Bodies.Num(), Tally.Spheres, Tally.SpheresThatTouched, Tally.Rays,
+								Tally.RaysThatMet, Tally.FarthestApartCm, Tally.AtAnEdge, Tally.Wrong));
+		TestEqual(FString::Printf(TEXT("%s: wrong answers, the first being: %s"), *Model->GetName(), *Tally.First),
+				  Tally.Wrong, 0);
+		TestTrue(FString::Printf(TEXT("%s: the questions were good ones, some touching and some not"), *Model->GetName()),
+				 Tally.SpheresThatTouched > Tally.Spheres / 10 && Tally.SpheresThatTouched < Tally.Spheres
+					 && Tally.RaysThatMet > Tally.Rays / 10 && Tally.RaysThatMet < Tally.Rays);
+		TestTrue(FString::Printf(TEXT("%s: fewer than one in fifty at an edge"), *Model->GetName()),
+				 Tally.AtAnEdge * 50 < Tally.Spheres + Tally.Rays);
+	}
+	TestTrue(TEXT("at least the mannequin was compared"), Compared > 0);
+	if (Compared < 5)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
+			TEXT("only %d models were compared, because the Paragon art is not here; the creatures' own are not checked"),
+			Compared));
+	}
+	return true;
+}
+#endif // WITH_EDITOR
+
+/** No character has a body part in the physics scene: neither a creature nor a minion nor the player. That is the saving. */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartNotInTheSceneTest,
+	"Cataclysm.BodyParts.NoCharacterHasABodyPartInThePhysicsScene")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("set-up: a world"), World))
 	{
 		return false;
@@ -186,74 +465,143 @@ bool FCataclysmBodyPartStepTest::RunTest(const FString&)
 	{
 		return false;
 	}
-
-	World->TickGroup = TG_PrePhysics;
-	Dressed.MoveBy(FVector(45.0f, 0.0f, 0.0f));
-	TestTrue(TEXT("after a step of 45 cm the body waits for the physics step"),
-			 Dressed.Body->DeferredKinematicUpdateIndex != INDEX_NONE);
-	TestEqual(TEXT("with its parts 45 cm behind"), Dressed.FarthestBehindCm(), 45.0f, 0.5f);
-
-	TickOnce(World);
-	TestTrue(TEXT("the physics step has taken it over"), Dressed.Body->DeferredKinematicUpdateIndex == INDEX_NONE);
-	TestTrue(TEXT("and no part is behind"), Dressed.FarthestBehindCm() < 0.1f);
-	TestTrue(TEXT("and the search finds the part where it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
-
 	const ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(FVector(5000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 	const ACataclysmPlayerCharacter* Player =
 		World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0f, 5000.0f, 0.0f), FRotator::ZeroRotator);
-	if (TestNotNull(TEXT("set-up: a minion"), Minion) && TestNotNull(TEXT("set-up: a player"), Player))
-	{
-		TestTrue(TEXT("a minion's parts wait too"), Minion->GetMesh()->bDeferKinematicBoneUpdate);
-		TestTrue(TEXT("and the player's"), Player->GetMesh()->bDeferKinematicBoneUpdate);
-	}
-
-	// THE SWITCH OF THE MEASURING RUN, which goes out of the code together with this check when the run is made.
-	IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.BodyPartsOnceAFrame"));
-	if (TestNotNull(TEXT("set-up: the switch"), Switch))
-	{
-		ON_SCOPE_EXIT { Switch->Set(1, ECVF_SetByConsole); };
-		Switch->Set(0, ECVF_SetByConsole);
-		const ACataclysmEnemyCharacter* Without =
-			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-5000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
-		if (TestNotNull(TEXT("set-up: a creature made while the switch is off"), Without))
-		{
-			TestFalse(TEXT("its parts do not wait"), Without->GetMesh()->bDeferKinematicBoneUpdate);
-		}
-	}
-
-	UWorld* Unstepped = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("set-up: a world that does not step its physics"), Unstepped))
+	if (!TestNotNull(TEXT("set-up: a minion"), Minion) || !TestNotNull(TEXT("set-up: a player"), Player))
 	{
 		return false;
 	}
-	ON_SCOPE_EXIT { Unstepped->DestroyWorld(false); };
-	const ACataclysmEnemyCharacter* There =
-		Unstepped->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
-	if (TestNotNull(TEXT("set-up: a creature in it"), There))
+	TestNotNull(TEXT("set-up: the player wears a model"), Player->GetMesh()->GetSkeletalMeshAsset());
+	for (const ACataclysmCharacterBase* Each : {static_cast<const ACataclysmCharacterBase*>(Dressed.Creature),
+											   static_cast<const ACataclysmCharacterBase*>(Minion),
+											   static_cast<const ACataclysmCharacterBase*>(Player)})
 	{
-		TestFalse(TEXT("nobody's parts wait there, because the step would never come"),
-				  There->GetMesh()->bDeferKinematicBoneUpdate);
+		TestEqual(FString::Printf(TEXT("%s has no part in the scene"), *Each->GetName()), Each->GetMesh()->Bodies.Num(), 0);
+		TestNotNull(FString::Printf(TEXT("and %s is signed in"), *Each->GetName()),
+					UCataclysmBodyParts::In(World)->ShapesOf(Each));
+		TestTrue(FString::Printf(TEXT("and %s keeps its capsule there"), *Each->GetName()),
+				 Each->GetCapsuleComponent()->IsQueryCollisionEnabled());
 	}
 	return true;
 }
 
 /**
- * What must not change: at the end of every frame, a search finds each part where the body is. The creature falls, which
- * its movement component does in every frame, and swings its arms, so both its place and its pose change. HALFWAY ANOTHER CLIP
- * BEGINS, because a pose changes most in the frame in which one does.
- *
- * IT NEEDS `tick.AnimationDelaysEndGroup=0` in `game/Config/DefaultEngine.ini`. Without that line the engine may finish a pose
- * after the physics step, and the parts are in the pose of the frame before.
+ * All in one frame, without a tick: a creature appears and is struck, is pulled, teleported, moved, grown, dies and is
+ * destroyed, and each time the search finds its hand where it is now, and nowhere else.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodyPartEveryFrameTest,
-	"Cataclysm.BodyParts.AfterEveryFrameASearchFindsThePartWhereTheBodyIs",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmBodyPartEveryFrameTest::RunTest(const FString&)
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartSameFrameTest,
+	"Cataclysm.BodyParts.WithinOneFrameAPartIsFoundWhereItIsNow")
 {
 	using namespace CataclysmBodyPartTest;
 
-	UWorld* World = MakeWorldWhosePhysicsSteps();
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const uint64 ThisFrame = GFrameCounter;
+
+	const FDressed Dressed(World);
+	if (!Dressed.IsReady(*this))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Creature = Dressed.Creature;
+
+	const auto IsHereNow = [&](const TCHAR* After, const FVector& Before)
+	{
+		TestTrue(FString::Printf(TEXT("set-up: its hand moved more than 25 cm after %s"), After),
+				 FVector::Dist(Before, Dressed.WhereItBelongs()) > 25.0);
+		TestTrue(FString::Printf(TEXT("after %s the search finds the part where it is now"), After),
+				 Dressed.FoundAt(Dressed.WhereItBelongs()));
+		TestFalse(FString::Printf(TEXT("and nothing where it was before %s"), After), Dressed.FoundAt(Before));
+	};
+
+	FVector Before = Dressed.WhereItBelongs();
+	TestTrue(TEXT("set-up: the pull moves it"), UCataclysmSkillEffects::ApplyPull(Dressed.Seeker, Creature, 500.0f));
+	IsHereNow(TEXT("a pull"), Before);
+
+	Before = Dressed.WhereItBelongs();
+	TestTrue(TEXT("set-up: it teleports"),
+			 Creature->TeleportTo(Creature->GetActorLocation() + FVector(0.0f, 500.0f, 0.0f), Creature->GetActorRotation(),
+								  /*bIsATest=*/false, /*bNoCheck=*/true));
+	IsHereNow(TEXT("a teleport"), Before);
+
+	Before = Dressed.WhereItBelongs();
+	Creature->SetActorLocation(Creature->GetActorLocation() + FVector(0.0f, 0.0f, 45.0f));
+	IsHereNow(TEXT("a step of 45 cm"), Before);
+
+	Before = Dressed.WhereItBelongs();
+	Creature->SetActorRotation(FRotator(0.0f, 90.0f, 0.0f));
+	IsHereNow(TEXT("a turn"), Before);
+
+	Before = Dressed.WhereItBelongs();
+	Creature->SetActorScale3D(FVector(3.0f));
+	TestTrue(TEXT("set-up: its hand moved out when it grew"), FVector::Dist(Before, Dressed.WhereItBelongs()) > 25.0);
+	TestTrue(TEXT("grown to three times its size, it is found where its hand is now"),
+			 Dressed.FoundAt(Dressed.WhereItBelongs()));
+
+	Creature->SetActorEnableCollision(false);
+	TestFalse(TEXT("with its collision off, as a dead one's is, it is not found"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+	Creature->SetActorEnableCollision(true);
+	TestTrue(TEXT("and with it on it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+
+	const FVector LastPlace = Dressed.WhereItBelongs();
+	TestTrue(TEXT("set-up: it is destroyed"), Creature->Destroy());
+	TestFalse(TEXT("a destroyed one is not found"), Dressed.FoundAt(LastPlace));
+	TestNull(TEXT("and it has signed out"), UCataclysmBodyParts::In(World)->ShapesOf(Creature));
+	TestEqual(TEXT("set-up: all of this was one frame"), GFrameCounter, ThisFrame);
+	return true;
+}
+
+/** A creature in a world that has not begun play is struck too, and a ray meets the nearer of two and stops at its end. */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartRayTest,
+	"Cataclysm.BodyParts.ARayMeetsTheNearerCreatureAlsoBeforePlayBegins")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasNotBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const FDressed Near(World);
+	const FDressed Far(World, FVector(0.0f, 1000.0f, 0.0f));
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(World);
+	if (!TestNotNull(TEXT("set-up: this world has the list"), Parts) || !TestNotNull(TEXT("set-up: one"), Near.Body)
+		|| !TestNotNull(TEXT("set-up: and another"), Far.Body))
+	{
+		return false;
+	}
+	TestTrue(TEXT("before play begins a part is touched"), Parts->Touches(Near.Creature, Near.WhereItBelongs(), 3.0f));
+
+	// THROUGH THE SAME HAND OF BOTH, which stand in the same pose ten metres apart along the ray.
+	const FVector Along(0.0f, 1.0f, 0.0f);
+	const FVector From = Near.WhereItBelongs() - Along * 1000.0;
+	TestTrue(TEXT("a ray through both meets the nearer"), Parts->FirstMetByRay(From, From + Along * 4000.0) == Near.Creature);
+	TestTrue(TEXT("and from the other side the other"),
+			 Parts->FirstMetByRay(From + Along * 4000.0, From) == Far.Creature);
+	TestNull(TEXT("one that ends before it meets nobody"), Parts->FirstMetByRay(From, From + Along * 500.0));
+	Near.Creature->SetActorEnableCollision(false);
+	TestTrue(TEXT("with the nearer one's collision off it meets the farther"),
+			 Parts->FirstMetByRay(From, From + Along * 4000.0) == Far.Creature);
+	return true;
+}
+
+/**
+ * At the end of every frame a search finds the outermost part where the body has it. The creature falls and swings its
+ * arms, so both its place and its pose change. HALFWAY ANOTHER CLIP BEGINS, because a pose changes most in that frame.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartEveryFrameTest,
+	"Cataclysm.BodyParts.AfterEveryFrameASearchFindsThePartWhereTheBodyIs")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("set-up: a world"), World))
 	{
 		return false;
@@ -284,7 +632,6 @@ bool FCataclysmBodyPartEveryFrameTest::RunTest(const FString&)
 	const FVector StartedAt = Dressed.Creature->GetActorLocation();
 	const FVector HeldAt = Dressed.WhereItBelongs() - StartedAt;
 	double SwungCm = 0.0;
-	float BehindCm = 0.0f;
 	int32 Found = 0;
 	for (int32 Index = 0; Index < Frames; ++Index)
 	{
@@ -295,69 +642,18 @@ bool FCataclysmBodyPartEveryFrameTest::RunTest(const FString&)
 		TickOnce(World);
 		const FVector Part = Dressed.WhereItBelongs();
 		SwungCm = FMath::Max(SwungCm, FVector::Dist(Part - Dressed.Creature->GetActorLocation(), HeldAt));
-		BehindCm = FMath::Max(BehindCm, Dressed.FarthestBehindCm());
 		Found += Dressed.FoundAt(Part) ? 1 : 0;
 	}
 	const double FellCm = StartedAt.Z - Dressed.Creature->GetActorLocation().Z;
-	AddInfo(FString::Printf(TEXT("BODY PARTS: in %d frames it fell %.0f cm and its outermost part swung %.0f cm; found in %d ")
-							TEXT("of them, and at most %.3f cm behind"), Frames, FellCm, SwungCm, Found, BehindCm));
+	AddInfo(FString::Printf(TEXT("BODY PARTS: in %d frames it fell %.0f cm and its outermost part swung %.0f cm; found in %d"),
+							Frames, FellCm, SwungCm, Found));
 
 	TestTrue(TEXT("set-up: it fell more than half a metre"), FellCm > 50.0);
 	TestTrue(TEXT("set-up: its outermost part swung more than 10 cm"), SwungCm > 10.0);
 	TestEqual(TEXT("after every frame the search finds the part where it is"), Found, Frames);
-	TestTrue(TEXT("and no part is behind"), BehindCm < 0.1f);
 	return true;
 }
 
-/**
- * The exception. A move of more than `BodyPartsMayLagCm` is handed over at once, in the part of a frame in which steps wait,
- * whether or not the code that moves the character calls it a teleport. Short steps that add up are handed over too.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodyPartJumpTest,
-	"Cataclysm.BodyParts.AJumpTakesThePartsAlongAtOnce",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmBodyPartJumpTest::RunTest(const FString&)
-{
-	using namespace CataclysmBodyPartTest;
-
-	UWorld* World = MakeWorldWhosePhysicsSteps();
-	if (!TestNotNull(TEXT("set-up: a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	const FDressed Dressed(World);
-	if (!Dressed.IsReady(*this))
-	{
-		return false;
-	}
-
-	World->TickGroup = TG_PrePhysics;
-	const FVector BeforeThePlainMove = Dressed.WhereItBelongs();
-	Dressed.MoveBy(FVector(500.0f, 0.0f, 0.0f));
-	TestTrue(TEXT("after a plain move of 5 m the search finds the part where it is now"),
-			 Dressed.FoundAt(Dressed.WhereItBelongs()));
-	TestFalse(TEXT("and nothing where it was"), Dressed.FoundAt(BeforeThePlainMove));
-
-	const FVector BeforeTheTeleport = Dressed.WhereItBelongs();
-	TestTrue(TEXT("set-up: it teleports"),
-			 Dressed.Creature->TeleportTo(Dressed.Creature->GetActorLocation() + FVector(0.0f, 500.0f, 0.0f),
-										  Dressed.Creature->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true));
-	TestTrue(TEXT("after a teleport too"), Dressed.FoundAt(Dressed.WhereItBelongs()));
-	TestFalse(TEXT("and nothing where it was then"), Dressed.FoundAt(BeforeTheTeleport));
-
-	float BehindCm = 0.0f;
-	for (int32 Index = 0; Index < 10; ++Index)
-	{
-		Dressed.MoveBy(FVector(45.0f, 0.0f, 0.0f));
-		BehindCm = FMath::Max(BehindCm, Dressed.FarthestBehindCm());
-	}
-	TestTrue(TEXT("ten steps of 45 cm without a physics step never leave a part more than half a metre behind"),
-			 BehindCm <= ACataclysmCharacterBase::BodyPartsMayLagCm);
-	TestTrue(TEXT("and a single one does wait"), BehindCm > 40.0f);
-	return true;
-}
+#undef CATACLYSM_BODY_PART_TEST
 
 #endif // WITH_AUTOMATION_TESTS

@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "Character/CataclysmBodyParts.h"
 // For the character that is nobody's target. Issue #2860.
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystemComponent.h"
@@ -312,13 +313,9 @@ TArray<AActor*> UCataclysmTargeting::Gather(
 		FCollisionObjectQueryParams(ECC_Pawn),
 		FCollisionShape::MakeSphere(SearchRadiusCm), Query);
 
-	// One entry per actor. A character overlaps on both its capsule and its
-	// mesh, so without this a single enemy is hit twice by one swing.
-	TSet<AActor*> Seen;
-	for (const FOverlapResult& Overlap : Overlaps)
+	// WHETHER THIS SEARCH TAKES A BODY IT REACHES.
+	const auto IsWanted = [&](AActor* Actor)
 	{
-		AActor* Actor = Overlap.GetActor();
-
 		// TAKING NO SIDE STILL REFUSES SCENERY AND THE DEAD, which is what
 		// MatchesAttitude asks first and what a bare `bEveryone` would have
 		// dropped along with the question of sides.
@@ -328,17 +325,35 @@ TArray<AActor*> UCataclysmTargeting::Gather(
 			? (IsValid(Actor) && AbilitySystemOf(Actor) != nullptr
 			   && !UCataclysmSkillEffects::IsDead(Actor) && !IsNeverATarget(Actor))
 			: MatchesAttitude(Actor, Instigator, Wanted);
+		return bWanted && Predicate(Actor->GetActorLocation());
+	};
 
-		if (!bWanted || Seen.Contains(Actor))
+	// One entry per actor, which may have more than one body in the scene; without this a single enemy could be hit
+	// twice by one swing.
+	TSet<AActor*> Seen;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		bool bSeen = false;
+		Seen.Add(Actor, &bSeen);
+		if (!bSeen && IsWanted(Actor))
 		{
-			continue;
+			Found.Add(Actor);
 		}
-		if (!Predicate(Actor->GetActorLocation()))
+	}
+
+	// AND THE CHARACTERS WHOSE CAPSULE IS OUTSIDE AND WHOSE ARM, LEG OR TAIL IS NOT. Issue #3032: the body parts are in no
+	// physics scene, so they are asked here. The exact test comes last, because it costs the most.
+	if (UCataclysmBodyParts* Parts = UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(World))
+	{
+		for (ACataclysmCharacterBase* Near : Parts->MayReachInto(Origin, SearchRadiusCm))
 		{
-			continue;
+			if (!Seen.Contains(Near) && (bEveryone || Near != Instigator) && IsWanted(Near)
+				&& Parts->Touches(Near, Origin, SearchRadiusCm))
+			{
+				Found.Add(Near);
+			}
 		}
-		Seen.Add(Actor);
-		Found.Add(Actor);
 	}
 
 	Found.Sort([&Origin](const AActor& A, const AActor& B)

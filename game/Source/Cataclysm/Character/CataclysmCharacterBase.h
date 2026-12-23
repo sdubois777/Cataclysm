@@ -646,6 +646,9 @@ public:
 	bool MovesThroughHostiles() const;
 
 	/**
+	 * ONLY WITH `Cataclysm.BodyPartsInTheScene 1`, the measuring run's switch: without it no part is in the physics scene and
+	 * none lags (`UCataclysmBodyParts`). It goes out with that run.
+	 *
 	 * How far a move may leave its body parts behind it in the physics scene, until the frame's physics step brings them up
 	 * to date: half a metre. Issue #3032.
 	 *
@@ -913,6 +916,11 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Its body parts can be struck from here on (`UCataclysmBodyParts`), before `BeginPlay` and in the frame it appears. */
+	virtual void PostRegisterAllComponents() override;
+	/** And no longer from here on. `Destroy` comes here before it returns. */
+	virtual void PostUnregisterAllComponents() override;
 
 	/**
 	 * Put the model at `BodyMeshPath` on this character's mesh component, if it

@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A creature's arms, legs and tail are struck where they are drawn, without being in the physics scene
+
+**SAID FIRST.** Nobody has played it, and what it saves is not measured when this is written. Issue #3032, a steady 60 frames a second.
+
+**WHAT WAS WRONG** (measured on 2026-12-23 in the test fight at 2560x1080): the body parts of every creature, about 15 each, were moved in the engine's
+physics scene in every frame. With them standing still a middle frame took 9.8 ms and not 13.3. Three searches read them, and nothing else on purpose:
+a round area, a blast that can strike its own wearer, and the description of the creature under the mouse.
+
+**RULED by the coordinating session:**
+- **The parts are in no physics scene.** Those three searches ask the parts of the creatures near them, with the engine's own shapes and its own two
+  tests. Capsules stay in the scene and are found as before.
+- **A search finds a part where it is drawn.** What the player sees is what is hit. Until now a part could lie up to half a metre behind its body within
+  a frame. A creature that appeared, was pulled or was teleported in this frame is found where it is now.
+- **A husk of Spent Souls Rise rises behind a creature.** The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the
+  way, but the capsules and arms of creatures cut the line short. Only walls do now.
+
+**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsInTheScene` (0 unless it is set) lets the same package be played the old way, for
+characters that begin play after it is set to 1. It goes out with that run, and `Cataclysm.BodyPartsOnceAFrame` is gone.
+
+---
+
 ## 2026-12-23 — A key that is held takes the place of no key that was tapped: "Save the latest press" means a press
 
 **SAID FIRST.** Nobody has played it. It carries out the owner's rule of 2026-12-12 and is no new rule.

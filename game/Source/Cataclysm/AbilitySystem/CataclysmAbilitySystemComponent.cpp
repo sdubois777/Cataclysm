@@ -6693,6 +6693,10 @@ int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
 	const float OutCm = 150.0f;
 	const float FirstDegrees = FMath::FRandRange(0.0f, 360.0f);
 	FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(SpentSoulsRise), /*bTraceComplex=*/false, Player);
+	// WALLS ONLY. The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the way.
+	// Until 2026-12-23 every character on the line stopped it too, with its capsule and with its arms.
+	FCollisionResponseParams PastCharacters;
+	PastCharacters.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 	int32 Rose = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -6700,7 +6704,7 @@ int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
 		FVector Where = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * OutCm;
 		// SHORT OF THE FIRST WALL ON THE WAY, half a metre back from it, so no husk rises inside one.
 		FHitResult Wall;
-		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring))
+		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring, PastCharacters))
 		{
 			Where = From + (Wall.Location - From).GetSafeNormal2D() * FMath::Max(0.0f, Wall.Distance - 50.0f);
 		}

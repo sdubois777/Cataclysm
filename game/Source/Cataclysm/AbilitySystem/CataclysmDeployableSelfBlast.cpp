@@ -6,6 +6,8 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmBodyParts.h"
+#include "Character/CataclysmCharacterBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -70,7 +72,10 @@ AActor* UCataclysmDeployableSelfBlast::WearerInSphere(const UWorld* World, AActo
 			return Wearer;
 		}
 	}
-	return nullptr;
+
+	// AND ITS BODY PARTS, as the enemy search asks them. Issue #3032: they are in no physics scene.
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(World);
+	return Parts && Parts->Touches(Cast<ACataclysmCharacterBase>(Wearer), Origin, RadiusCm) ? Wearer : nullptr;
 }
 
 AActor* UCataclysmDeployableSelfBlast::WearerInCone(const UWorld* World, AActor* Wearer, const AActor* CastFrom,

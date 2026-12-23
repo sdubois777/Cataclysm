@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Items/CataclysmMawGear.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -1783,16 +1784,33 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	Creatures.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 
 	FHitResult Hit;
-	if (!Player->GetHitResultUnderCursorForObjects(
-			Creatures, /*bTraceComplex=*/false, Hit))
+	const bool bCapsule = Player->GetHitResultUnderCursorForObjects(
+		Creatures, /*bTraceComplex=*/false, Hit);
+	AActor* Under = bCapsule ? Hit.GetActor() : nullptr;
+
+	// AND A BODY PART THAT IS NEARER THAN THAT CAPSULE. Issue #3032: the parts are in no physics scene, so the same ray
+	// asks them here, only as far as the capsule it met. Everybody's are asked, because the player's own body and a
+	// minion's cover the creature behind them, as they always did.
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	FVector From;
+	FVector Toward;
+	UCataclysmBodyParts* Parts =
+		UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(GetWorld());
+	if (Parts && Player->GetMousePosition(MouseX, MouseY)
+		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
-		return nullptr;
+		const float FarCm = bCapsule ? Hit.Distance : Player->HitResultTraceDistance;
+		if (ACataclysmCharacterBase* Nearer = Parts->FirstMetByRay(From, From + Toward * FarCm))
+		{
+			Under = Nearer;
+		}
 	}
 
 	// A MINION AND THE PLAYER ARE PAWNS TOO, and neither is described here: a
 	// minion has no rarity and no archetype, and the player's own health is on
 	// the frame already. The cast is what excludes them.
-	return Cast<ACataclysmEnemyCharacter>(Hit.GetActor());
+	return Cast<ACataclysmEnemyCharacter>(Under);
 }
 
 void ACataclysmHUD::DrawCreaturePanel()
