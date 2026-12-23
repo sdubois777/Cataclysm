@@ -226,10 +226,19 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesCastTest,
 
 			// WHAT ONE ENEMY TAKES IN ALL FROM A DEVICE'S COPY.
 			const FCataclysmWeaponSkill Copied = ACataclysmMinion::AsADeviceCasts(Rig.Ultimate);
-			UCataclysmStrikeSkill* Stamped = NewObject<UCataclysmStrikeSkill>(Rig.Player);
+			// GRANTED, because the share asks the character that holds the skill what its rows say.
+			const FGameplayAbilitySpecHandle Asked =
+				Rig.System->GiveAbility(FGameplayAbilitySpec(UCataclysmStrikeSkill::StaticClass(), 1));
+			const FGameplayAbilitySpec* Granted = Rig.System->FindAbilitySpecFromHandle(Asked);
+			UCataclysmStrikeSkill* Stamped = Granted ? Cast<UCataclysmStrikeSkill>(Granted->GetPrimaryInstance()) : nullptr;
+			if (!TestNotNull(TEXT("set-up: a strike to ask"), Stamped))
+			{
+				continue;
+			}
 			UCataclysmWeaponSkills::StampOnto(*Stamped, Copied);
 			TestEqual(FString::Printf(TEXT("**a device's %s deals 400%% in all**"), Each.Name),
 					  Stamped->PercentOneEnemyTakesInAll() * Stamped->ShareWhenMadeForItsUser(), 400.0f, 0.01f);
+			Rig.System->ClearAbility(Asked);
 
 			const FVector Stood = Rig.Player->GetActorLocation();
 			const float Before = HealthOf(Enemy);
