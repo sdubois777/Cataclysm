@@ -413,6 +413,17 @@ public:
 	void StopFacingTheAim();
 
 	/**
+	 * The swing breaks off now: its clip stops in either hand, blending out over
+	 * `UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`, and walking turns the body again. For a blow given up,
+	 * whatever gave it up (ruled 2026-12-23): until then only a movement skill's press stopped the clip, and a player whose
+	 * use a hit had ended swung on at nobody.
+	 */
+	void BreakOffTheSwing();
+
+	/** How many swings have broken off. For tests, whose worlds play no clip. */
+	int32 SwingsBrokenOff = 0;
+
+	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
 	 * Issue #1542. RightHandWeapon and LeftHandWeapon hang from the mesh's
 	 * HandGrip sockets, and registering them asks the mesh where those are. See

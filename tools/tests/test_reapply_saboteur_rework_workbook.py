@@ -65,15 +65,17 @@ def _csv(name: str) -> list[dict[str, str]]:
 def test_the_generated_weapon_skills_carry_the_rework():
     """The two Heavy traps' mana and cooldown are the Heavy script's of 2026-12-16 (every Heavy lost its cooldown, the
     traps included, by the owner's "Players shouldn't have to test and figure out every little thing"); the rest are
-    this rework's."""
+    this rework's, and what bug batch 10 of 2026-12-23 added to three of them: Ballista's pin, Iron Fortress's ring and
+    Gut Wire's line."""
     rows = {row["Name"]: row for row in _csv("WeaponSkills.csv")}
     later = {row.name: row for row in heavy.HEAVY_ROWS}
     for name, params in (("War_Crossbow_Special", "Count=1; Minions=BoltTurret:1; FervourReserve=15; Effect=Bleed"),
-                         ("War_Spear_Special", "Count=1; Minions=Ballista:1; FervourReserve=20"),
-                         ("War_Spear_Ultimate", "Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; "
+                         ("War_Spear_Special", "Count=1; Minions=Ballista:1; FervourReserve=20; ForcedMovement=Pin; "
+                                               "ForcedMovementDuration=1"),
+                         ("War_Spear_Ultimate", "Minions=Ballista:2, SpikeTrap:3; RingRadius=2.5; FervourReserve=20; "
                                                 "TrapFervourReserve=5; HealthPercent=150")):
         assert rows[name]["ShapeParams"] == params, name
-        assert "Duration=" not in rows[name]["ShapeParams"]
+        assert "; Duration=" not in f"; {rows[name]['ShapeParams']}", name
     for name, mana, cooldown in (("War_Dagger_Special", 8, 0.5),
                                  ("War_Dagger_Heavy", later["Gut Wire"].mana[1], later["Gut Wire"].cooldown[1]),
                                  ("War_Spear_Heavy", later["Impaler"].mana[1], later["Impaler"].cooldown[1]),

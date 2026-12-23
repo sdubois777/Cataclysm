@@ -102,7 +102,7 @@ SKILL_ENCHANTMENTS = (
         "Item.Weapon.Whip, Element.War, Slot.Special", "",
         (("Stat", "strike_arc_at_least_degrees"), ("Value Kind", "flat"), ("Value Low", 360), ("Value High", 360))),
     SkillEnchantment(
-        "DEM-SW-H-1", "Quench cuts twice: a second cut follows at once for 60% of the damage", 2,
+        "DEM-SW-H-1", "Quench cuts twice: a second cut follows for 60% of the damage", 2,
         "Item.Weapon.Sword, Element.Demonic, Slot.Heavy", "",
         (("Value Low", 100), ("Value High", 100), ("Action", "repeat_skill"), ("Action Event", "skill_use"),
          ("Damage Share", 60))),

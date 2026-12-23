@@ -842,4 +842,151 @@ bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillFollowersTest,
+	"Cataclysm.OneSkillAtATime.WhatFollowsAUseStartsOneAfterAnotherOnceItsBlowHasLandedAndAGivenUpBlowTakesItAlong",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ruled 2026-12-23, "a skill that goes off twice is seen twice". A Heavy strike whose blow waits 1 s (a worn row's
+ * `blow_delay_seconds`) is tapped and two repeats of it are asked for. Neither starts before the blow has landed; the first
+ * starts then and waits for its own blow a quarter of the first one's time (half, shared by two); the second starts when the
+ * first has landed. A blink pressed during a second Heavy's wait takes a repeat along that waits behind it, and the swing
+ * breaks off; so does a hit that ends the use (point 6 of the same note).
+ */
+bool FCataclysmOneSkillFollowersTest::RunTest(const FString&)
+{
+	using namespace CataclysmOneSkillAtATimeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FOneSkillPlayer P(World);
+	if (!TestTrue(TEXT("set-up: a possessed player with an ability system"), P.IsUsable()))
+	{
+		return false;
+	}
+	FCataclysmStatModifier Delay;
+	Delay.Bucket = ECataclysmStatBucket::Flat;
+	Delay.Source = ECataclysmModifierSource::Enchantment;
+	Delay.Value = 1.0f;
+	TMap<FName, FCataclysmStatInputs> Stats;
+	FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(UCataclysmSkillTemplate::BlowDelaySecondsStat));
+	Line.Base = 0.0f;
+	Line.Modifiers.Add(Delay);
+	P.System->SetStatInputs(MoveTemp(Stats));
+
+	const TCHAR* Melee = TEXT("Element.Demonic, Type.Melee");
+	UCataclysmStrikeSkill* Heavy =
+		P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Heavy"), Melee);
+	UCataclysmStrikeSkill* Special =
+		P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Special, StrikeParams, TEXT("Special"), Melee);
+	UCataclysmMovementSkill* Blink = P.Grant<UCataclysmMovementSkill>(
+		ECataclysmAbilitySlot::Movement, TEXT("Mode=Blink; Range=6"), TEXT("Blink"), TEXT("Element.Death, Slot.Movement"));
+	if (!TestTrue(TEXT("set-up: two strikes and a blink"), Heavy && Special && Blink))
+	{
+		return false;
+	}
+
+	FString Order;
+	const auto Follow = [&P, &Order, Melee](const TCHAR* Letter)
+	{
+		UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+		Next.Skill.Name = TEXT("Heavy");
+		Next.Skill.Shape = ECataclysmSkillShape::Strike;
+		Next.Skill.Slot = ECataclysmAbilitySlot::Heavy;
+		Next.Skill.Params = UCataclysmSkillShapes::ParseParams(StrikeParams);
+		Next.Skill.Tags = UCataclysmSkillShapes::TagsFromCell(Melee);
+		Next.Aim = P.Player->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f);
+		Next.Then = [&Order, Letter](bool bStarted) { Order += bStarted ? Letter : TEXT("-"); };
+		return P.System->CastAfterTheUse(MoveTemp(Next));
+	};
+	const auto RepeatWaiting = [&P, &Delay]() -> float
+	{
+		for (const FGameplayAbilitySpec& Spec : P.System->GetActivatableAbilities())
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->bFreeRepeat && Skill->IsWaitingForTheSwingToConnect())
+			{
+				// THE BODY'S SWING AND THE ROW'S SECOND, of which a repeat waits its share.
+				return P.Player->SecondsUntilTheSwingConnects() + Delay.Value * Skill->FreeRepeatTimeShare;
+			}
+		}
+		return 0.0f;
+	};
+
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: the Heavy's blow waits for its swing"), Heavy->IsWaitingForTheSwingToConnect()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first repeat is taken"), Follow(TEXT("a")));
+	TestTrue(TEXT("and the second"), Follow(TEXT("b")));
+	const float WholeWait = P.Player->SecondsUntilTheSwingConnects() + Delay.Value;
+	CataclysmTestWorld::RunClock(World, WholeWait - 0.2f);
+	TestEqual(TEXT("**before the blow has landed neither has started**"), Order, FString());
+	TestEqual(TEXT("and both wait"), P.System->WhatFollowsTheUseCount(), 2);
+
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestFalse(TEXT("control: the Heavy's blow has landed"), Heavy->IsWaitingForTheSwingToConnect());
+	TestEqual(TEXT("**then the first starts, and the second waits for it**"), Order, FString(TEXT("a")));
+	const float RepeatsWait = RepeatWaiting();
+	TestTrue(FString::Printf(TEXT("**its own blow waits, and no longer than half the time (%.3f of %.3f s)**"), RepeatsWait,
+							 WholeWait),
+			 RepeatsWait > 0.0f && RepeatsWait <= 0.5f * WholeWait);
+
+	CataclysmTestWorld::RunClock(World, RepeatsWait + 0.1f);
+	TestEqual(TEXT("**the second starts when the first has landed**"), Order, FString(TEXT("ab")));
+	TestEqual(TEXT("and nothing waits any more"), P.System->WhatFollowsTheUseCount(), 0);
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+
+	// A BLOW GIVEN UP.
+	Order.Reset();
+	const int32 BrokenOff = P.Player->SwingsBrokenOff;
+	P.Tap(ECataclysmAbilitySlot::Special);
+	if (!TestTrue(TEXT("set-up: the Special's blow waits for its swing"), Special->IsWaitingForTheSwingToConnect()))
+	{
+		return false;
+	}
+	Follow(TEXT("c"));
+	P.Tap(ECataclysmAbilitySlot::Movement);
+	TestFalse(TEXT("control: the blink ends the Special"), Special->IsActive());
+	TestEqual(TEXT("**what waited behind its blow is let go**"), Order, FString(TEXT("-")));
+	TestTrue(TEXT("**and the swing breaks off**"), P.Player->SwingsBrokenOff > BrokenOff);
+
+	// AND A HIT THAT ENDS THE USE, which cancels the skill itself and nothing else.
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+	Heavy->CooldownOverride = 0.0f;
+	P.System->RemoveActiveEffectsWithGrantedTags(
+		FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy)));
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: the Heavy's blow waits again"), Heavy->IsWaitingForTheSwingToConnect()))
+	{
+		return false;
+	}
+	const int32 BeforeTheHit = P.Player->SwingsBrokenOff;
+	P.System->CancelAbilityHandle(Heavy->GetCurrentAbilitySpecHandle());
+	TestEqual(TEXT("**a use a hit ends breaks its swing off as well**"), P.Player->SwingsBrokenOff, BeforeTheHit + 1);
+
+	// AND A SKILL TAKEN AWAY DURING ITS SWING, as a change of weapon does: its blow never lands (issue #3215).
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+	Order.Reset();
+	P.System->RemoveActiveEffectsWithGrantedTags(
+		FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy)));
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: the Heavy's blow waits a third time"), Heavy->IsWaitingForTheSwingToConnect()))
+	{
+		return false;
+	}
+	Follow(TEXT("d"));
+	P.System->ClearAbility(Heavy->GetCurrentAbilitySpecHandle());
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+	TestEqual(TEXT("**what waited behind the skill that was taken away is let go**"), Order, FString(TEXT("-")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

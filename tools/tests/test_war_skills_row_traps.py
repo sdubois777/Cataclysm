@@ -57,8 +57,8 @@ IMPALER_SENTENCE = ("Drive your spear into the ground with force, creating a spi
 #: `Type.Trap` in its place, nothing else. The generated table adds the slot tag at the end.
 SNARE_LINE_TAGS_BEFORE = "Item.Weapon.Whip, Element.War, Type.Deployable, Keyword.CC, Keyword.DoT.Bleed"
 SNARE_LINE_TAGS_AFTER = "Item.Weapon.Whip, Element.War, Type.Trap, Keyword.CC, Keyword.DoT.Bleed"
-GUT_WIRE = ("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
-            "AilmentMagnitude=2")
+GUT_WIRE = ("PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; "
+            "MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2")
 
 #: (row name, skill name, shape, cell, the constant in the Unreal tests, (weapon, slot), the pieces it needs)
 ROWS = (

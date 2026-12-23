@@ -63,8 +63,8 @@ namespace CataclysmFourthSkillEnchantmentTest
 
 	/** Gut Wire, the War Dagger's heavy, verbatim, and its 288%. */
 	constexpr const TCHAR* GutWireCell =
-		TEXT("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
-			 "AilmentMagnitude=2");
+		TEXT("PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; "
+			 "MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2");
 	constexpr const TCHAR* GutWireTags =
 		TEXT("Item.Weapon.Dagger, Element.War, Type.Strike, Type.Melee, Keyword.DoT.Bleed, Stat.Offense.Global, Type.Trap, "
 			 "Slot.Heavy");
@@ -603,7 +603,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGutWireStandsForEachTest,
 
 /**
  * "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds": `trap_cuts_each_for_seconds`,
- * 5. The wire is placed at the user's feet and armed at once; enemies within its 1.5 m cross it.
+ * 5. The wire is laid a metre ahead of its user, 1.25 m to each side, and armed at once; each enemy steps onto it.
  *
  * LANE 0, the row: A is cut, bleeds, and is not cut again while it stands there; B, coming next, is cut as A was; C comes
  * four seconds later and is cut; five seconds after it was placed the wire has gone, and the Fervour it reserved is free.
@@ -706,14 +706,14 @@ bool FCataclysmGutWireStandsForEachTest::RunTest(const FString&)
 
 		TestFalse(TEXT("AN ENEMY IT HAS CUT DOES NOT SET IT OFF AGAIN"), Trap->StepSkillTrap());
 		TestEqual(TEXT("and loses nothing more"), LostBy(A), OnA, 0.01f);
-		B = EnemyAt(World, Origin + FVector(0.0f, 1.2f * M, 0.0f));
+		B = EnemyAt(World, Origin + FVector(1.0f * M, 1.2f * M, 0.0f));
 		if (!TestTrue(TEXT("THE NEXT ENEMY SETS IT OFF"), B && Trap->StepSkillTrap()))
 		{
 			return false;
 		}
 		TestEqual(TEXT("and is cut as the first was"), LostBy(B) / Cut, 1.0f, 0.01f);
 		CataclysmTestWorld::RunClock(World, 4.0f);
-		ACataclysmEnemyCharacter* C = EnemyAt(World, Origin + FVector(0.0f, -1.2f * M, 0.0f));
+		ACataclysmEnemyCharacter* C = EnemyAt(World, Origin + FVector(1.0f * M, -1.2f * M, 0.0f));
 		if (!TestTrue(TEXT("four seconds later it still stands"), Stands_())
 			|| !TestTrue(TEXT("and a third enemy sets it off"), C && Trap->StepSkillTrap()))
 		{

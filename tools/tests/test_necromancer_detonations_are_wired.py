@@ -168,6 +168,6 @@ def test_a_summon_rolls_one_more_and_the_horde_ascendant_answers_a_skill_use():
     position(activated, "bExtraRaiseRolledThisUse = false;", "UCataclysmSummonSkill::ActivateAbility")
     used = body_of(PLAYER, "void ACataclysmPlayerCharacter::OnSkillWasUsed")
     asked = position(used, "UCataclysmHordeAscendant::Holds(this)", "OnSkillWasUsed")
-    cast = position(used, "UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed)", "OnSkillWasUsed")
+    cast = position(used, "UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used)", "OnSkillWasUsed")
     assert asked < cast
     assert "SetTimerForNextTick" in used[asked:cast], "the Horde Ascendant's casts are not made on the next tick"

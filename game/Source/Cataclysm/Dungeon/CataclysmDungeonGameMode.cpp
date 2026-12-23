@@ -18405,12 +18405,34 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	FCataclysmWeaponSkill Skill;
-	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill)
-		|| !UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim))
+	if (Drawn.IsNone() || !Theirs || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill))
 	{
 		return false;
 	}
+	UCataclysmAbilitySystemComponent::FFollowsTheUse Copy;
+	Copy.Skill = Skill;
+	Copy.Aim = EchoChamberPendingAim - Player->GetActorLocation();
+	Copy.bWithoutTheBody = true;
+	Copy.Then = [Mode = TWeakObjectPtr<ACataclysmDungeonGameMode>(this), Drawn, AimCm = EchoChamberPendingAimCm,
+				 RadiusCm = Skill.Params.RadiusCm](bool bStarted)
+	{
+		if (bStarted && Mode.IsValid())
+		{
+			Mode->NoteTheEchoChamberCopy(Drawn, AimCm, RadiusCm);
+		}
+	};
+	return Theirs->CastAfterTheUse(MoveTemp(Copy));
+}
+
+void ACataclysmDungeonGameMode::NoteTheEchoChamberCopy(FName Copied, float AimCm, float RadiusCm)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	++EchoChamberCopiesMade;
 
 	// "IT CAN ALSO HIT YOU, DEALING A SMALL AMOUNT OF DAMAGE": only when the player stands inside the copy's area,
@@ -18423,7 +18445,7 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	// player's whole attack damage line (#2234 path C) and a spell's spell damage (#2498), so it grew with every
 	// increase the player bought.
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Player);
-	if (AbilitySystem && Effects::EchoChamberHitsTheCaster(EchoChamberPendingAimCm, Skill.Params.RadiusCm))
+	if (AbilitySystem && Effects::EchoChamberHitsTheCaster(AimCm, RadiusCm))
 	{
 		const float MaximumHealth =
 			AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
@@ -18439,9 +18461,8 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 			++EchoChamberHitsOnThePlayer;
 		}
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Echo Chamber: copied %s on floor %d"), *Drawn.ToString(), FloorNumber);
+	UE_LOG(LogCataclysm, Log, TEXT("Echo Chamber: copied %s on floor %d"), *Copied.ToString(), FloorNumber);
 	RefreshFloorModifierPanel();
-	return true;
 }
 
 void ACataclysmDungeonGameMode::OnSkillWasUsed(const FCataclysmSkillUsedNotice& Notice)
@@ -18509,19 +18530,38 @@ bool ACataclysmDungeonGameMode::MakeTheWildMagicTrigger()
 			continue;
 		}
 
-		// THE WAIT IS SPENT ONLY BY A TRIGGER THAT HAPPENS: a skill that refuses itself, locked or forbidden by a
-		// held swing, costs the player nothing and the next use may roll.
-		if (!UCataclysmTriggeredSkill::Trigger(Player, Skill, WildMagicPendingAim))
+		// THE WAIT IS SPENT ONLY BY A TRIGGER THAT HAPPENS: a skill that refuses itself, locked or forbidden by a held swing,
+		// and one whose use was given up before its blow, costs the player nothing and the next use may roll. BEGUN AS IT IS
+		// HANDED OVER AND GIVEN BACK THEN, so no second one is drawn while this one waits for the use's blow.
+		UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+		if (!Theirs)
 		{
 			return false;
 		}
-		++WildMagicTriggered;
-		WildMagicLast = Drawn;
+		const float Before = WildMagicNextAllowedSeconds;
 		WildMagicNextAllowedSeconds =
 			static_cast<float>(World->GetTimeSeconds()) + UCataclysmDungeonModifierEffects::WildMagicSecondsBetweenTriggers;
-		UE_LOG(LogCataclysm, Log, TEXT("Wild Magic: triggered %s on floor %d"), *Drawn.ToString(), FloorNumber);
-		RefreshFloorModifierPanel();
-		return true;
+		UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+		Next.Skill = Skill;
+		Next.Aim = WildMagicPendingAim;
+		Next.Then = [this, Mode = TWeakObjectPtr<ACataclysmDungeonGameMode>(this), Drawn, Before](bool bStarted)
+		{
+			if (!Mode.IsValid())
+			{
+				return;
+			}
+			if (!bStarted)
+			{
+				WildMagicNextAllowedSeconds = Before;
+				return;
+			}
+			++WildMagicTriggered;
+			WildMagicLast = Drawn;
+			UE_LOG(LogCataclysm, Log, TEXT("Wild Magic: triggered %s on floor %d"), *Drawn.ToString(), FloorNumber);
+			RefreshFloorModifierPanel();
+		};
+		return Theirs->CastAfterTheUse(MoveTemp(Next));
 	}
 	return false;
 }
