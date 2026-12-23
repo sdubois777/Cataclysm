@@ -398,9 +398,17 @@ FBox2D ACataclysmHUD::MeasureTextCentred(const FString& Text, float CentreX,
 	// AND THE DISPLAY'S SCALE HERE TOO, `HudScaleDrawn`, so every caller's size stays its size at 1080 and 100%.
 	const float Sized = Scale * TextScale * HudScale;
 
-	float Width = 0.0f;
-	float Height = 0.0f;
-	GetTextSize(Text, Width, Height, Font, Sized);
+	// MEASURED ONCE AND KEPT, since issue #3032: see `FCataclysmTextSizes`. NOT WITHOUT A CANVAS, which measures
+	// nothing: that answer must not be kept.
+	const FVector2D Size = !Canvas ? FVector2D::ZeroVector : TextSizes.SizeOf(Text, Sized, [this, &Text, Font, Sized]()
+	{
+		float Wide = 0.0f;
+		float High = 0.0f;
+		GetTextSize(Text, Wide, High, Font, Sized);
+		return FVector2D(Wide, High);
+	});
+	const float Width = static_cast<float>(Size.X);
+	const float Height = static_cast<float>(Size.Y);
 
 	const float Left = CentreX - Width * 0.5f;
 
