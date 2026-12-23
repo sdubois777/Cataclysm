@@ -576,6 +576,7 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
+	Place.Strength = HowFullItsBlowIs();
 	// AS FULL AS THE HEALTH THE BLOW GAINS FROM IS EMPTY (Searing Hook: "bigger when you are wounded").
 	if (Moment == ECataclysmVisualMoment::Way && UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HealthMissing")))
 	{
@@ -613,9 +614,9 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		return;
 	}
-	if (Moment == ECataclysmVisualMoment::Way)
+	if (Moment == ECataclysmVisualMoment::Way && !IsAMovementSkill())
 	{
-		// AND THE FLOOR UNDER A HEAVY BLOW BREAKS, for a skill that leaves no terrain there (Molten Crush).
+		// AND THE FLOOR UNDER A HEAVY BLOW BREAKS, for a skill that leaves no terrain there (Molten Crush). A charge's opens where it ends.
 		ACataclysmGroundLook::OpenWhereItStruck(*Avatar(), LooksAs(), At, Toward, TypeItsEffectsAreDrawnAs());
 	}
 	if (Moment == ECataclysmVisualMoment::Leave && FCataclysmSkillBodies::FallsToAsh(LooksAs()))
@@ -631,6 +632,20 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs(),
 										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(),
 										   WhatItsBlowsLeave());
+		ShowWhatPins(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
+	}
+}
+
+void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const
+{
+	// NOT ON ONE THE WEAPON IS TORN OUT OF INSTEAD (`LeavesThePinOff`). AN ENEMY THAT CANNOT BE PINNED carries no such tag, so on it the look
+	// ends at the first time that is asked, a fifth of a second later.
+	const AActor* const Self = Avatar();
+	if (Self && PinSecondsStatedBy(Params) > 0.0f && !LeavesThePinOff(&Struck) && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Pinned))
+	{
+		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+		FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, MakeArrayView(&Pin, 1),
+										   ECataclysmVisualMoment::Pinned);
 	}
 }
 
@@ -687,6 +702,7 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
 	FCataclysmSkillVisuals::BeginWound(*Self, *Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), CameFrom, WhatItsBlowsLeave());
+	ShowWhatPins(*Struck, CameFrom);
 }
 
 void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
@@ -728,6 +744,21 @@ void UCataclysmSkillTemplate::HoldItsMovement()
 	}
 	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	bHoldsAMovement = Player && FCataclysmSkillMovements::HasOwn(LooksAs()) && Player->HoldSkillMovement(LooksAs());
+}
+
+void UCataclysmSkillTemplate::LetGoOfItsMovement(bool bGivenUp, bool bAlways)
+{
+	if (!bHoldsAMovement)
+	{
+		return;
+	}
+	bHoldsAMovement = false;
+	ACataclysmPlayerCharacter* const Holder = Cast<ACataclysmPlayerCharacter>(Avatar());
+	const bool bWasSeen = Holder && Holder->LetGoOfSkillMovement(LooksAs());
+	if ((bWasSeen || bAlways) && !bGivenUp)
+	{
+		MakeItsOwnMovement(ECataclysmMovementPart::End);
+	}
 }
 
 FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
@@ -1361,7 +1392,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		{
 			WeaponGlow = FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(),
 											  // A MOVEMENT SKILL PLAYS NO CLIP HERE, and what the character still holds is its last swing's.
-											  IsAMovementSkill() ? 0.0f : SecondsUntilTheSwingConnects());
+											  IsAMovementSkill() ? 0.0f : SecondsItsWeaponHeats());
 		}
 	}
 
@@ -2047,15 +2078,7 @@ void UCataclysmSkillTemplate::EndAbility(
 	// AND WHAT SHOWED WHERE ITS BLOW WOULD FALL GOES WITH A BLOW THAT IS GIVEN UP. The blow itself ends it otherwise.
 	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
 	// AND THE BODY IS LET GO OF. A skill that ran its time out rises from its stance, if that was what the body was doing.
-	if (bHoldsAMovement)
-	{
-		bHoldsAMovement = false;
-		ACataclysmPlayerCharacter* const Holder = Cast<ACataclysmPlayerCharacter>(Avatar());
-		if (Holder && Holder->LetGoOfSkillMovement(LooksAs()) && !bWasCancelled)
-		{
-			MakeItsOwnMovement(ECataclysmMovementPart::End);
-		}
-	}
+	LetGoOfItsMovement(bWasCancelled);
 
 	// A CANCELLED SKILL STRIKES NOTHING. That is one of the four things issue
 	// #1133 requires to still hold once damage moves later in time. Before that
@@ -5653,7 +5676,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// never held in it.
 	if (UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Release")))
 	{
-		UCataclysmPinnedLine::BindTogether(Pinned);
+		if (UCataclysmPinnedLine::BindTogether(Pinned) > 1 && Avatar())
+		{
+			const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+			FCataclysmSkillVisuals::BeginHeldLine(*Avatar(), Pinned, LooksAs(), TypeItsEffectsAreDrawnAs(), MakeArrayView(&Pin, 1));
+		}
 	}
 
 	// MANA ON HIT, WHICH ONLY THE BASIC ATTACK HAS. SkillSlots.csv gives the

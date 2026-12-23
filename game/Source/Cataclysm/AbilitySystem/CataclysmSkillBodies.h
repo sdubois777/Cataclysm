@@ -82,6 +82,16 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
 
 	/**
+	 * The same glow on the model of a weapon that is in nobody's hand: one that stands in the ground or in an enemy. `StrikingPart` is where that
+	 * lies in the model's own space (`UCataclysmWeaponMeshes::StrikingPart`), and `Part` how much of its length glows. The model keeps it.
+	 */
+	static class UMaterialInstanceDynamic* HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
+													  FName DamageType, float HottestInSeconds);
+
+	/** What `HeatAModel` laid on it cools from now on. */
+	static void CoolAModel(const UStaticMeshComponent& Model);
+
+	/**
 	 * What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. With `Only`, that glow and no
 	 * other; one that another lies over does not come back.
 	 */

@@ -332,6 +332,22 @@ namespace CataclysmSkillBodiesFile
 		return Glows;
 	}
 
+	/** The glow of a hot weapon on its model, at its hottest after so many seconds, and until then growing. */
+	UMaterialInstanceDynamic* LayTheGlowOn(UStaticMeshComponent& Model, UMaterialInterface& Material, float EndZ, float HotCm, float White,
+										   FName DamageType, float HottestInSeconds)
+	{
+		const float Now = static_cast<float>(Model.GetWorld()->GetTimeSeconds());
+		UMaterialInstanceDynamic* const Paint = UMaterialInstanceDynamic::Create(&Material, &Model);
+		Colour(*Paint, DamageType);
+		Paint->SetScalarParameterValue(TEXT("EndZ"), EndZ);
+		Paint->SetScalarParameterValue(TEXT("HotCm"), FMath::Max(HotCm, 1.0f));
+		Paint->SetScalarParameterValue(TEXT("White"), White);
+		Paint->SetScalarParameterValue(TEXT("StartedAt"), Now);
+		Paint->SetScalarParameterValue(TEXT("HottestAt"), Now + HottestInSeconds);
+		Model.SetOverlayMaterial(Paint);
+		return Paint;
+	}
+
 	/** Takes `Paint` off this weapon after `Seconds`, unless another glow lies on it by then, and shows again what lasts under it. */
 	void TakeOffAfter(UStaticMeshComponent& Weapon, UMaterialInstanceDynamic& Paint, float Seconds)
 	{
@@ -382,16 +398,10 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	}
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	const float Blow = Now + FMath::Max(BlowInSeconds, 0.08f);
-	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Weapon);
-	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
 	const float EndCm = StrikingEndCm(*Weapon);
 	const double Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
-	Paint->SetScalarParameterValue(TEXT("EndZ"), static_cast<float>(Hand) + EndCm);
-	Paint->SetScalarParameterValue(TEXT("HotCm"), FMath::Max(FMath::Abs(EndCm) * Row->Part, 1.0f));
-	Paint->SetScalarParameterValue(TEXT("White"), Row->White);
-	Paint->SetScalarParameterValue(TEXT("StartedAt"), Now);
-	Paint->SetScalarParameterValue(TEXT("HottestAt"), Blow);
-	Weapon->SetOverlayMaterial(Paint);
+	UMaterialInstanceDynamic* const Paint = CataclysmSkillBodiesFile::LayTheGlowOn(
+		*Weapon, *Material, static_cast<float>(Hand) + EndCm, FMath::Abs(EndCm) * Row->Part, Row->White, DamageType, Blow - Now);
 	if (Row->bForAsLongAsItLasts)
 	{
 		auto& Glows = CataclysmSkillBodiesFile::LastingGlows();
@@ -410,6 +420,25 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	Paint->SetScalarParameterValue(TEXT("CoolsAt"), Blow + 0.1f);
 	CataclysmSkillBodiesFile::TakeOffAfter(*Weapon, *Paint, Blow - Now + 0.1f + CoolsInSeconds);
 	return Paint;
+}
+
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
+															FName DamageType, float HottestInSeconds)
+{
+	UMaterialInterface* const Material = Model.GetWorld() ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
+	return Material ? CataclysmSkillBodiesFile::LayTheGlowOn(Model, *Material, static_cast<float>(StrikingPart.Z),
+															 FMath::Abs(static_cast<float>(StrikingPart.Z)) * Part, White, DamageType,
+															 FMath::Max(HottestInSeconds, 0.08f))
+					: nullptr;
+}
+
+void FCataclysmSkillBodies::CoolAModel(const UStaticMeshComponent& Model)
+{
+	UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Model.GetOverlayMaterial());
+	if (Paint && Model.GetWorld())
+	{
+		Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(Model.GetWorld()->GetTimeSeconds()));
+	}
 }
 
 void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body, const UMaterialInstanceDynamic* Only)

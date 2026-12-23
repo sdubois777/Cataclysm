@@ -1,4 +1,4 @@
-"""The clips of the Demonic Axe and Fist, from key poses as in `tools/own_movements.py`, which says what each figure means.
+"""The clips of the Demonic Axe, Fist, Greatsword and Spear, from key poses as in `tools/own_movements.py`, which says what each figure means.
 
 `tools/generate_own_movements.py` makes them. `docs/Skill_Looks.md` says what each must show. The one-handed axe is `Hatchet` here, because
 `PM_Own_Axe_...` are the greataxe's. The Fist's basic attack uses the punches in `tools/own_movements_void.py`, which are for everybody.
@@ -24,6 +24,29 @@ RUSHES = {"pelvis": (0.0, 6.0, -22.0), "hips_turn": -12.0, "chest_turn": -46.0, 
 #: Living Pyre: the arms thrown wide, the head back.
 WIDE_OPEN = {"pelvis": (0.0, 5.0, -10.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": -24.0, **ARMS, "hand_r": (-66.0, 6.0, 132.0),
              "hand_l": (66.0, 6.0, 132.0), "blade": (-0.8, 0.2, 0.5), "foot_l": (9.0, 6.0, 0.0), "foot_r": (-9.0, -6.0, 0.0)}
+
+BOTH = {"by_key_r": 1.0, "on_shaft": 1.0}
+#: A two-handed weapon carried across the body, as the warhammer is (`own_movements.CARRIED`). THE LEFT HAND IS ON THE SPEAR AHEAD OF THE RIGHT
+#: ONE and stays where it is while the right one drives the shaft through it, so `shaft_at` grows less as the spear goes forward.
+LONG = {"hand_r": (-28.0, 18.0, 104.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.1, 0.6, 0.8)}
+#: Unbroken: the feet wide, the knees bent, the greatsword upright before the chest.
+PLANTED = {"pelvis": (0.0, -2.0, -14.0), "hips_turn": 0.0, "chest_turn": 6.0, "lean": 8.0, **BOTH, "hand_r": (-6.0, 40.0, 108.0),
+           "blade": (0.05, 0.15, 1.0), "foot_l": (12.0, 10.0, 0.0), "foot_r": (-12.0, -8.0, 0.0)}
+#: Backswing: turned far to the right on bent knees, the greatsword behind the hip.
+DRAWN = {"pelvis": (-6.0, -12.0, -22.0), "hips_turn": -40.0, "chest_turn": -84.0, "lean": 14.0, **BOTH, "hand_r": (-50.0, -12.0, 100.0),
+         "blade": (-0.3, -1.0, 0.05), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)}
+#: The Whole Weight: the greatsword straight up over the head, the whole body stretched under it.
+RAISED = {"pelvis": (0.0, -4.0, -3.0), "hips_turn": -6.0, "chest_turn": -8.0, "lean": -12.0, **BOTH, "hand_r": (-8.0, 14.0, 188.0),
+          "blade": (0.0, -0.25, 1.0), "foot_l": (6.0, 22.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)}
+#: Inexorable: bent forward behind the lowered greatsword, its point ahead and near the floor.
+BEHIND_IT = {"pelvis": (0.0, 4.0, -20.0), "hips_turn": -4.0, "chest_turn": -10.0, "lean": 34.0, **BOTH, "hand_r": (-6.0, 54.0, 84.0),
+             "blade": (0.05, 1.0, -0.3)}
+#: Nail Down: running, the spear level at the hip.
+LEVELLED = {"pelvis": (0.0, 8.0, -20.0), "hips_turn": -14.0, "chest_turn": -24.0, "lean": 28.0, **BOTH, "hand_r": (-24.0, 18.0, 96.0),
+            "blade": (0.2, 1.0, 0.0), "shaft_at": 40.0}
+#: And as the run ends: the spear driven down through the enemy into the floor.
+NAILED = {"pelvis": (0.0, 12.0, -34.0), "hips_turn": 4.0, "chest_turn": 8.0, "lean": 44.0, **BOTH, "hand_r": (-6.0, 56.0, 96.0),
+          "blade": (0.05, 0.55, -0.85), "shaft_at": 26.0, "foot_l": (6.0, 36.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)}
 
 CLIPS = {
     # ------------------------------------------------------------------ THE AXE
@@ -206,5 +229,276 @@ CLIPS = {
          "hand_l": (42.0, -8.0, 104.0), "blade": (0.2, 0.2, 1.0), "foot_l": (4.0, 32.0, 0.0)},
         {"at": 0.7, "foot_l": (2.0, 15.0, 7.0)},
         {"at": 0.9, **NOTHING, **BARE},
+    ]},
+
+    # ------------------------------------------------------------------ THE GREATSWORD
+    # Basic attack, one: a long cut slanting down from the right shoulder to the left foot.
+    "PM_Own_Greatsword_Slant": {"seconds": 0.8, "strike": 0.3, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.15, "pelvis": (-3.0, -8.0, -4.0), "hips_turn": -20.0, "chest_turn": -48.0, "lean": -4.0, **BOTH, "hand_r": (-36.0, 0.0, 152.0),
+         "blade": (-0.4, -0.7, 0.6), "foot_l": (0.0, 8.0, 0.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 11.0, -14.0), "hips_turn": 8.0, "chest_turn": 16.0, "lean": 18.0, **BOTH, "hand_r": (-4.0, 64.0, 112.0),
+         "blade": (0.05, 1.0, 0.0), "foot_l": (4.0, 26.0, 0.0)},
+        {"at": 0.43, "pelvis": (3.0, 11.0, -20.0), "hips_turn": 24.0, "chest_turn": 56.0, "lean": 26.0, **BOTH, "hand_r": (30.0, 42.0, 78.0),
+         "blade": (0.8, 0.3, -0.45), "foot_l": (4.0, 26.0, 0.0)},
+        {"at": 0.8, **NOTHING, **LONG},
+    ]},
+    # Basic attack, two: back up from the left foot to above the right shoulder.
+    "PM_Own_Greatsword_Rise": {"seconds": 0.8, "strike": 0.3, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.15, "pelvis": (4.0, -4.0, -18.0), "hips_turn": 24.0, "chest_turn": 58.0, "lean": 20.0, **BOTH, "hand_r": (30.0, 26.0, 82.0),
+         "blade": (0.8, -0.1, -0.5), "foot_r": (0.0, 8.0, 0.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 10.0, -12.0), "hips_turn": -4.0, "chest_turn": -8.0, "lean": 8.0, **BOTH, "hand_r": (-6.0, 62.0, 112.0),
+         "blade": (0.0, 1.0, 0.05), "foot_r": (-2.0, 26.0, 0.0)},
+        {"at": 0.43, "pelvis": (-3.0, 8.0, -4.0), "hips_turn": -24.0, "chest_turn": -54.0, "lean": -6.0, **BOTH, "hand_r": (-44.0, 18.0, 154.0),
+         "blade": (-0.7, 0.1, 0.8), "foot_r": (-2.0, 26.0, 0.0)},
+        {"at": 0.8, **NOTHING, **LONG},
+    ]},
+    # Unbroken: the feet are set wide one after the other, and the greatsword comes upright before the chest.
+    "PM_Own_Greatsword_Plant": {"seconds": 0.6, "strike": None, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.12, "foot_l": (6.0, 5.0, 8.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.24, "pelvis": (0.0, 0.0, -4.0), "lean": 0.0, "foot_l": (12.0, 10.0, 0.0), "foot_r": (0.0, 0.0, 0.0), **BOTH, "hand_r": (-10.0, 40.0, 124.0),
+         "blade": (0.05, 0.1, 1.0)},
+        {"at": 0.34, "foot_r": (-6.0, -4.0, 8.0)},
+        {"at": 0.44, **PLANTED},
+        {"at": 0.6, **PLANTED},
+    ]},
+    # THE STANCE, over and over (`Held`): it breathes.
+    "PM_Own_Greatsword_Stand": {"seconds": 2.4, "strike": None, "comes_from_another": True, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **PLANTED},
+        {"at": 1.2, **NOTHING, **PLANTED, "pelvis": (0.0, -2.0, -12.5), "lean": 5.0, "hand_r": (-6.0, 40.0, 110.5)},
+        {"at": 2.4, **NOTHING, **PLANTED},
+    ]},
+    # And out of it, as the ten seconds end.
+    "PM_Own_Greatsword_Ease": {"seconds": 0.6, "strike": None, "comes_from_another": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **PLANTED},
+        {"at": 0.15, "foot_l": (6.0, 5.0, 6.0), "foot_r": (-12.0, -8.0, 0.0)},
+        {"at": 0.3, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-12.0, -8.0, 0.0)},
+        {"at": 0.45, "foot_r": (-6.0, -4.0, 6.0)},
+        {"at": 0.6, **NOTHING, **LONG},
+    ]},
+    # Backswing: turned away and the greatsword drawn far behind the hip.
+    "PM_Own_Greatsword_Draw": {"seconds": 0.5, "strike": None, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.14, "foot_l": (3.0, 14.0, 7.0), "foot_r": (-3.0, -6.0, 1.0)},
+        {"at": 0.3, **DRAWN},
+        {"at": 0.5, **DRAWN},
+    ]},
+    # HELD THERE, over and over: the body trembles with the strain.
+    "PM_Own_Greatsword_Drawn": {"seconds": 0.8, "strike": None, "comes_from_another": True, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **DRAWN},
+        {"at": 0.2, **NOTHING, **DRAWN, "chest_turn": -85.5, "hand_r": (-50.5, -13.0, 100.7)},
+        {"at": 0.4, **NOTHING, **DRAWN, "pelvis": (-6.0, -12.5, -22.7), "chest_turn": -84.5, "hand_r": (-50.0, -12.5, 99.4)},
+        {"at": 0.6, **NOTHING, **DRAWN, "chest_turn": -86.0, "hand_r": (-50.6, -13.2, 100.4)},
+        {"at": 0.8, **NOTHING, **DRAWN},
+    ]},
+    # AND LET GO: once across the whole front, the blow a tenth of a second after the hand opens.
+    "PM_Own_Greatsword_Loose": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "keys": [
+        {"at": 0.0, **NOTHING, **DRAWN},
+        {"at": 0.1, "through": True, "pelvis": (0.0, 18.0, -26.0), "hips_turn": 4.0, "chest_turn": 10.0, "lean": 22.0, **BOTH, "hand_r": (-4.0, 74.0, 94.0),
+         "blade": (-0.05, 1.0, 0.0), "foot_l": (6.0, 34.0, 1.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.24, "pelvis": (6.0, 20.0, -24.0), "hips_turn": 36.0, "chest_turn": 84.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 30.0, 104.0),
+         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.42, "pelvis": (6.0, 20.0, -24.0), "hips_turn": 36.0, "chest_turn": 86.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 28.0, 104.0),
+         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.64, "foot_l": (3.0, 20.0, 6.0), "foot_r": (-3.0, -6.0, 1.0)},
+        {"at": 0.9, **NOTHING, **LONG},
+    ]},
+    # A ROW THAT ANSWERS A STRIKER WHILE THE GREATSWORD IS HELD BACK: a short cut at that one, and back behind the hip.
+    "PM_Own_Greatsword_Answer": {"seconds": 0.4, "strike": 0.1, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, **DRAWN},
+        {"at": 0.1, "through": True, "pelvis": (-2.0, 0.0, -20.0), "hips_turn": -20.0, "chest_turn": -26.0, "lean": 14.0, **BOTH, "hand_r": (-22.0, 56.0, 108.0),
+         "blade": (-0.2, 1.0, 0.05), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.18, "pelvis": (-2.0, 0.0, -20.0), "hips_turn": -16.0, "chest_turn": -14.0, "lean": 14.0, **BOTH, "hand_r": (-8.0, 56.0, 108.0),
+         "blade": (0.4, 0.9, 0.1), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.4, **DRAWN},
+    ]},
+    # The Whole Weight: from the hip up over the head, slowly, as if it were too heavy.
+    "PM_Own_Greatsword_Raise": {"seconds": 0.8, "strike": None, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.2, "pelvis": (0.0, -4.0, -18.0), "chest_turn": 0.0, "lean": 18.0, **BOTH, "hand_r": (-10.0, 40.0, 88.0), "blade": (0.1, 0.9, 0.3),
+         "foot_l": (3.0, 11.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.32, "foot_l": (6.0, 22.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.45, "foot_r": (-4.0, -7.0, 6.0)},
+        {"at": 0.6, **RAISED},
+        {"at": 0.8, **RAISED},
+    ]},
+    # HELD THERE, over and over: it sinks a little and is pushed up again.
+    "PM_Own_Greatsword_Raised": {"seconds": 1.2, "strike": None, "comes_from_another": True, "goes_on": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **RAISED},
+        {"at": 0.5, **NOTHING, **RAISED, "pelvis": (0.0, -4.0, -6.0), "lean": -9.0, "hand_r": (-8.5, 14.0, 183.0)},
+        {"at": 0.75, **NOTHING, **RAISED, "pelvis": (0.0, -4.0, -5.0), "lean": -10.0, "hand_r": (-7.0, 13.0, 185.0)},
+        {"at": 1.2, **NOTHING, **RAISED},
+    ]},
+    # AND DOWN with the whole body, onto one knee.
+    "PM_Own_Greatsword_Fall": {"seconds": 1.2, "strike": 0.22, "comes_from_another": True, "keys": [
+        {"at": 0.0, **NOTHING, **RAISED},
+        {"at": 0.08, "pelvis": (0.0, 0.0, 0.0), "lean": -18.0, **BOTH, "hand_r": (-8.0, 8.0, 192.0), "blade": (0.0, -0.5, 0.9),
+         "foot_l": (6.0, 22.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)},
+        {"at": 0.22, "pelvis": (0.0, 14.0, -46.0), "hips_turn": 6.0, "chest_turn": 8.0, "lean": 50.0, **BOTH, "hand_r": (-4.0, 74.0, 46.0),
+         "blade": (0.0, 1.0, -0.3), "foot_l": (8.0, 38.0, 0.0), "foot_r": (-8.0, -22.0, 0.0)},
+        {"at": 0.62, "pelvis": (0.0, 14.0, -49.0), "hips_turn": 6.0, "chest_turn": 8.0, "lean": 53.0, **BOTH, "hand_r": (-4.0, 74.0, 42.0),
+         "blade": (0.0, 1.0, -0.28), "foot_l": (8.0, 38.0, 0.0), "foot_r": (-8.0, -22.0, 0.0)},
+        {"at": 0.92, "foot_l": (4.0, 18.0, 6.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 1.2, **NOTHING, **LONG},
+    ]},
+    # Inexorable: THE WHOLE RUN, two heavy strides, over and over (`Held`).
+    "PM_Own_Greatsword_Advance": {"seconds": 0.6, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 40.0, "keys": [
+        {"at": 0.0, **NOTHING, **BEHIND_IT, "foot_l": (2.0, 44.0, 4.0), "foot_r": (-2.0, -38.0, 12.0)},
+        {"at": 0.15, "pelvis": (0.0, 4.0, -27.0), "foot_l": (2.0, 4.0, 0.0), "foot_r": (-2.0, 0.0, 26.0)},
+        {"at": 0.3, "pelvis": (0.0, 4.0, -20.0), "chest_turn": -4.0, "foot_l": (2.0, -38.0, 12.0), "foot_r": (-2.0, 44.0, 4.0)},
+        {"at": 0.45, "pelvis": (0.0, 4.0, -27.0), "foot_l": (2.0, 0.0, 26.0), "foot_r": (-2.0, 4.0, 0.0)},
+        {"at": 0.6, **NOTHING, **BEHIND_IT, "foot_l": (2.0, 44.0, 4.0), "foot_r": (-2.0, -38.0, 12.0)},
+    ]},
+    # And as it ends: the feet catch, and the greatsword is flung up out of the way.
+    "PM_Own_Greatsword_Halt": {"seconds": 0.8, "strike": 0.1, "comes_from_another": True, "keys": [
+        {"at": 0.0, **NOTHING, **BEHIND_IT, "foot_l": (2.0, 30.0, 4.0), "foot_r": (-2.0, -20.0, 4.0)},
+        {"at": 0.1, "pelvis": (0.0, -4.0, -26.0), "chest_turn": 0.0, "lean": 12.0, **BOTH, "hand_r": (-6.0, 60.0, 96.0), "blade": (0.0, 1.0, 0.2),
+         "foot_l": (6.0, 34.0, 0.0), "foot_r": (-6.0, -14.0, 0.0)},
+        {"at": 0.26, "pelvis": (0.0, -8.0, -18.0), "chest_turn": -10.0, "lean": -8.0, **BOTH, "hand_r": (-14.0, 34.0, 146.0), "blade": (-0.2, 0.3, 1.0),
+         "foot_l": (6.0, 34.0, 0.0), "foot_r": (-6.0, -14.0, 0.0)},
+        {"at": 0.54, "foot_l": (3.0, 16.0, 6.0), "foot_r": (-3.0, -6.0, 1.0)},
+        {"at": 0.8, **NOTHING, **LONG},
+    ]},
+    # Buried Fire: lifted point down before the chest and driven into the floor with both hands. They let go of it there.
+    "PM_Own_Greatsword_Bury": {"seconds": 1.0, "strike": 0.4, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.24, "pelvis": (0.0, -4.0, 0.0), "lean": -12.0, **BOTH, "hand_r": (-6.0, 34.0, 168.0), "blade": (0.0, 0.3, -1.0),
+         "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 0.4, "pelvis": (0.0, 2.0, -40.0), "lean": 36.0, **BOTH, "hand_r": (-6.0, 50.0, 88.0), "blade": (0.0, 0.2, -1.0),
+         "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 0.58, "pelvis": (0.0, 2.0, -43.0), "lean": 38.0, **BOTH, "hand_r": (-6.0, 50.0, 84.0), "blade": (0.0, 0.2, -1.0),
+         "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 1.0, **NOTHING, **BARE},
+    ]},
+    # AND PULLED FREE: from a bent back up over the head in one pull. It goes to the hand from wherever it stands, so the pull is the same.
+    "PM_Own_Greatsword_Free": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 4.0, -36.0), "lean": 36.0, **BOTH, "hand_r": (-6.0, 48.0, 78.0), "hand_l": (6.0, 48.0, 66.0),
+         "blade": (0.0, 0.3, -1.0), "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.1, "through": True, "pelvis": (0.0, 0.0, -20.0), "lean": 8.0, **BOTH, "hand_r": (-8.0, 48.0, 124.0), "blade": (0.0, 0.8, -0.4),
+         "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.26, "pelvis": (0.0, -6.0, -2.0), "chest_turn": -14.0, "lean": -16.0, **BOTH, "hand_r": (-18.0, 18.0, 186.0), "blade": (-0.3, 0.1, 1.0),
+         "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.44, "pelvis": (0.0, -6.0, -3.0), "chest_turn": -14.0, "lean": -15.0, **BOTH, "hand_r": (-18.0, 18.0, 184.0), "blade": (-0.3, 0.1, 1.0),
+         "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.9, **NOTHING, **LONG},
+    ]},
+    # A STRIKE THAT IS WIDENED TO A WHOLE CIRCLE: once round, low, and the greatsword comes to rest. It strikes when half the turn is made.
+    "PM_Own_Greatsword_Round": {"seconds": 1.0, "strike": 0.36, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.16, "pelvis": (-4.0, -8.0, -14.0), "hips_turn": -30.0, "chest_turn": -70.0, "lean": 8.0, **BOTH, "hand_r": (-46.0, -4.0, 112.0),
+         "blade": (-0.5, -0.9, 0.1), "spins": 0.0},
+        {"at": 0.26, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.36, "pelvis": (0.0, -4.0, -15.0), "hips_turn": 0.0, "chest_turn": 10.0, "lean": 6.0, **BOTH, "hand_r": (0.0, 58.0, 112.0),
+         "blade": (0.1, 1.0, 0.0), "foot_l": (4.0, 10.0, 1.0), "foot_r": (-4.0, -10.0, 9.0), "spins": 180.0},
+        {"at": 0.46, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.56, "pelvis": (0.0, 2.0, -12.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 6.0, **BOTH, "hand_r": (10.0, 58.0, 112.0),
+         "blade": (0.4, 1.0, 0.05), "foot_l": (4.0, 10.0, 0.0), "foot_r": (-4.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 1.0, **NOTHING, **LONG, "spins": 360.0},
+    ]},
+
+    # ------------------------------------------------------------------ THE SPEAR
+    # Basic attack, one: a straight thrust at the chest, the right hand driving the shaft through the left one.
+    "PM_Own_Spear_Thrust": {"seconds": 0.7, "strike": 0.26, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
+        {"at": 0.13, "pelvis": (-2.0, -8.0, -10.0), "hips_turn": -26.0, "chest_turn": -50.0, "lean": 2.0, **BOTH, "hand_r": (-34.0, -12.0, 112.0),
+         "blade": (0.25, 1.0, 0.05), "shaft_at": 50.0, "foot_l": (0.0, 6.0, 0.0)},
+        {"at": 0.26, "pelvis": (0.0, 14.0, -16.0), "hips_turn": 2.0, "chest_turn": 8.0, "lean": 16.0, **BOTH, "hand_r": (-8.0, 60.0, 118.0),
+         "blade": (0.03, 1.0, 0.02), "shaft_at": 4.0, "foot_l": (4.0, 30.0, 0.0)},
+        {"at": 0.36, "pelvis": (0.0, 15.0, -17.0), "hips_turn": 2.0, "chest_turn": 9.0, "lean": 17.0, **BOTH, "hand_r": (-8.0, 62.0, 117.0),
+         "blade": (0.03, 1.0, 0.02), "shaft_at": 4.0, "foot_l": (4.0, 30.0, 0.0)},
+        {"at": 0.7, **NOTHING, **LONG, "shaft_at": 46.0},
+    ]},
+    # Basic attack, two: lower, at the belly, with half a step of the right foot.
+    "PM_Own_Spear_Low": {"seconds": 0.7, "strike": 0.26, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
+        {"at": 0.13, "pelvis": (-2.0, -8.0, -18.0), "hips_turn": -24.0, "chest_turn": -46.0, "lean": 12.0, **BOTH, "hand_r": (-34.0, -10.0, 96.0),
+         "blade": (0.25, 1.0, -0.05), "shaft_at": 50.0, "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "foot_r": (0.0, 13.0, 7.0)},
+        {"at": 0.26, "pelvis": (0.0, 12.0, -26.0), "hips_turn": 4.0, "chest_turn": 12.0, "lean": 26.0, **BOTH, "hand_r": (-6.0, 60.0, 92.0),
+         "blade": (0.03, 1.0, -0.12), "shaft_at": 4.0, "foot_r": (-2.0, 26.0, 0.0)},
+        {"at": 0.36, "pelvis": (0.0, 13.0, -27.0), "hips_turn": 4.0, "chest_turn": 13.0, "lean": 27.0, **BOTH, "hand_r": (-6.0, 62.0, 90.0),
+         "blade": (0.03, 1.0, -0.12), "shaft_at": 4.0, "foot_r": (-2.0, 26.0, 0.0)},
+        {"at": 0.54, "foot_r": (0.0, 12.0, 6.0)},
+        {"at": 0.7, **NOTHING, **LONG, "shaft_at": 46.0},
+    ]},
+    # Impale: a long lunge, held in the enemy, and both hands open and leave it there.
+    "PM_Own_Spear_Lunge": {"seconds": 1.1, "strike": 0.4, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
+        {"at": 0.22, "pelvis": (-4.0, -14.0, -20.0), "hips_turn": -34.0, "chest_turn": -66.0, "lean": 4.0, **BOTH, "hand_r": (-40.0, -26.0, 108.0),
+         "blade": (0.25, 1.0, 0.0), "shaft_at": 50.0, "foot_l": (0.0, 4.0, 0.0)},
+        {"at": 0.32, "foot_l": (4.0, 34.0, 8.0), "shaft_at": 8.0},
+        {"at": 0.4, "pelvis": (0.0, 26.0, -36.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 24.0, **BOTH, "hand_r": (-4.0, 84.0, 108.0),
+         "blade": (0.02, 1.0, 0.03), "shaft_at": 2.0, "foot_l": (6.0, 62.0, 0.0), "foot_r": (-4.0, -10.0, 0.0)},
+        {"at": 0.58, "pelvis": (0.0, 28.0, -37.0), "hips_turn": 8.0, "chest_turn": 18.0, "lean": 26.0, **BOTH, "hand_r": (-4.0, 86.0, 107.0),
+         "blade": (0.02, 1.0, 0.03), "shaft_at": 2.0, "foot_l": (6.0, 62.0, 0.0), "foot_r": (-4.0, -10.0, 0.0)},
+        {"at": 0.74, "pelvis": (0.0, 14.0, -22.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 6.0, **ARMS, "on_shaft": 0.0, "hand_r": (-34.0, 56.0, 112.0),
+         "hand_l": (34.0, 48.0, 108.0), "blade": (-0.2, 1.0, 0.2), "foot_l": (6.0, 62.0, 0.0), "foot_r": (-4.0, -10.0, 0.0)},
+        {"at": 0.9, "foot_l": (3.0, 28.0, 8.0), "foot_r": (-2.0, -5.0, 1.0)},
+        {"at": 1.1, **NOTHING, **LONG, "shaft_at": 46.0},
+    ]},
+    # Nail Down's way, 0.3 seconds: two long strides behind the level spear.
+    "PM_Own_Spear_Run": {"seconds": 0.3, "strike": None, "goes_on": True, "drags": True, "lifts": 45.0, "lands_with": "PM_Own_Spear_Nail", "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
+        {"at": 0.07, **LEVELLED, "foot_l": (2.0, 40.0, 8.0), "foot_r": (-2.0, -24.0, 6.0)},
+        {"at": 0.16, **LEVELLED, "pelvis": (0.0, 8.0, -24.0), "foot_l": (2.0, -24.0, 8.0), "foot_r": (-2.0, 26.0, 24.0)},
+        {"at": 0.22, **LEVELLED, "foot_l": (4.0, 10.0, 24.0), "foot_r": (-4.0, 10.0, 2.0)},
+        {"at": 0.3, **NAILED},
+    ]},
+    # And where the run ends: held down for a moment, and torn out again.
+    "PM_Own_Spear_Nail": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 4.0, -8.0), "lean": -4.0, **BOTH, "hand_r": (-10.0, 26.0, 156.0), "hand_l": (12.0, 40.0, 124.0),
+         "blade": (0.1, 0.7, -0.6), "shaft_at": 30.0, "foot_l": (4.0, 24.0, 4.0), "foot_r": (-6.0, -8.0, 0.0)},
+        {"at": 0.1, **NAILED},
+        {"at": 0.36, **NAILED, "pelvis": (0.0, 12.0, -37.0), "lean": 47.0, "hand_r": (-6.0, 56.0, 92.0)},
+        {"at": 0.54, "pelvis": (0.0, -4.0, -14.0), "hips_turn": -8.0, "chest_turn": -16.0, "lean": 2.0, **BOTH, "hand_r": (-20.0, 28.0, 126.0),
+         "blade": (0.15, 0.8, 0.2), "shaft_at": 38.0, "foot_l": (6.0, 36.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)},
+        {"at": 0.7, "foot_l": (3.0, 16.0, 7.0), "foot_r": (-4.0, -7.0, 1.0)},
+        {"at": 0.9, **NOTHING, **LONG, "shaft_at": 46.0},
+    ]},
+    # NAIL DOWN AS A VAULT, its skill enchantment: over the heads with the spear raised, and down with its point first. It ends as `_Nail` strikes.
+    "PM_Own_Spear_Vault": {"seconds": 0.3, "strike": None, "goes_on": True, "lands_with": "PM_Own_Spear_Nail", "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 40.0},
+        {"at": 0.1, "pelvis": (0.0, -2.0, -8.0), "chest_turn": -10.0, "lean": 4.0, **BOTH, "hand_r": (-18.0, 20.0, 150.0), "blade": (0.1, 0.8, 0.4),
+         "shaft_at": 34.0, "foot_l": (2.0, 8.0, 28.0), "foot_r": (-2.0, -16.0, 32.0)},
+        {"at": 0.2, "pelvis": (0.0, 2.0, -4.0), "chest_turn": -4.0, "lean": -8.0, **BOTH, "hand_r": (-10.0, 24.0, 176.0), "blade": (0.05, 0.7, -0.5),
+         "shaft_at": 28.0, "foot_l": (4.0, 8.0, 36.0), "foot_r": (-4.0, -20.0, 40.0)},
+        {"at": 0.3, **NAILED},
+    ]},
+    # Skewer: overarm, a long step into the throw.
+    "PM_Own_Spear_Throw": {"seconds": 1.0, "strike": 0.4, "both_feet": True, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.22, "pelvis": (-4.0, -14.0, -10.0), "hips_turn": -38.0, "chest_turn": -80.0, "lean": -12.0, **ARMS, "hand_r": (-34.0, -30.0, 162.0),
+         "hand_l": (10.0, 58.0, 146.0), "blade": (0.1, 1.0, 0.15), "foot_l": (0.0, 0.0, 0.0)},
+        {"at": 0.31, "foot_l": (4.0, 26.0, 9.0)},
+        {"at": 0.4, "through": True, "pelvis": (0.0, 24.0, -20.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 22.0, **ARMS, "hand_r": (-4.0, 88.0, 152.0),
+         "hand_l": (42.0, -2.0, 106.0), "blade": (0.0, 1.0, 0.0), "foot_l": (6.0, 48.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.54, "pelvis": (2.0, 27.0, -24.0), "hips_turn": 26.0, "chest_turn": 60.0, "lean": 36.0, **ARMS, "hand_r": (30.0, 66.0, 84.0),
+         "hand_l": (44.0, -18.0, 102.0), "blade": (0.4, 0.8, -0.3), "foot_l": (6.0, 48.0, 0.0), "foot_r": (-4.0, -4.0, 0.0)},
+        {"at": 0.76, "foot_l": (3.0, 22.0, 8.0), "foot_r": (-2.0, -2.0, 1.0)},
+        {"at": 1.0, **NOTHING, **LONG},
+    ]},
+    # Held Fast: the spear's foot set down hard beside the body, and a look to the right and to the left.
+    "PM_Own_Spear_Set": {"seconds": 1.3, "strike": None, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG},
+        {"at": 0.18, "pelvis": (0.0, 0.0, -2.0), "lean": -4.0, **ARMS, "hand_r": (-34.0, 32.0, 146.0), "hand_l": (28.0, 14.0, 102.0), "blade": (0.0, 0.05, 1.0)},
+        {"at": 0.3, "pelvis": (0.0, 2.0, -12.0), "lean": 8.0, **ARMS, "hand_r": (-34.0, 34.0, 110.0), "hand_l": (30.0, 12.0, 98.0), "blade": (0.0, 0.0, 1.0)},
+        {"at": 0.55, "pelvis": (0.0, 1.0, -8.0), "hips_turn": -10.0, "chest_turn": -30.0, "lean": 4.0, **ARMS, "hand_r": (-34.0, 34.0, 112.0),
+         "hand_l": (28.0, 20.0, 98.0), "blade": (0.0, 0.0, 1.0)},
+        {"at": 0.95, "pelvis": (0.0, 1.0, -8.0), "hips_turn": 12.0, "chest_turn": 36.0, "lean": 4.0, **ARMS, "hand_r": (-32.0, 36.0, 112.0),
+         "hand_l": (34.0, 0.0, 98.0), "blade": (0.0, 0.0, 1.0)},
+        {"at": 1.3, **NOTHING, **LONG},
+    ]},
+    # Thicket: lifted point down in both hands, and driven into the floor before the feet with the whole weight.
+    "PM_Own_Spear_Drive": {"seconds": 1.2, "strike": 0.46, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **LONG, "shaft_at": 30.0},
+        {"at": 0.28, "pelvis": (0.0, -4.0, 0.0), "lean": -14.0, **BOTH, "hand_r": (-10.0, 24.0, 184.0), "blade": (0.05, 0.3, -1.0), "shaft_at": 28.0,
+         "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.46, "pelvis": (0.0, 4.0, -46.0), "lean": 44.0, **BOTH, "hand_r": (-8.0, 50.0, 104.0), "blade": (0.03, 0.25, -1.0), "shaft_at": 28.0,
+         "foot_l": (10.0, 14.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},
+        {"at": 0.8, "pelvis": (0.0, 4.0, -49.0), "lean": 47.0, **BOTH, "hand_r": (-8.0, 50.0, 100.0), "blade": (0.03, 0.25, -1.0), "shaft_at": 28.0,
+         "foot_l": (10.0, 14.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},
+        {"at": 1.2, **NOTHING, **LONG, "shaft_at": 30.0},
     ]},
 }

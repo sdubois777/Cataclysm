@@ -1,0 +1,110 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "GameFramework/Actor.h"
+#include "CataclysmSkillModel.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+
+/** What an `ACataclysmSkillModel` is made of. */
+enum class ECataclysmSkillModel : uint8
+{
+	/** The user's own weapon a second time, in the enemy it holds there. Fire runs down its shaft from where it went in. */
+	WeaponInTheEnemy,
+	/** Up to forty of the user's weapons, point up out of the ground, the nearest first: over a circle, or along a line. */
+	WoodOfWeapons,
+	/** The same weapon once, slanting out of the floor where a shot came to rest, and hot for as long as the ground there burns. */
+	WeaponInTheGround,
+	/** Plates of dark stone with glowing cracks round the user's legs, from the feet up, as many as the strength says. */
+	StoneOnTheLegs,
+};
+
+/**
+ * THE LOOKS OF A SKILL THAT ARE MODELS AND NO PARTICLES (`FCataclysmOtherLook`): the spears of Impale, Nail Down and the Thicket, and the stone
+ * of Unbroken. Made for the Demonic Greatsword and Spear on 2026-12-23. A skill of any weapon and damage type may have a row, in the .cpp.
+ *
+ * ONLY A LOOK. It blocks nothing and strikes nothing. It ends with what keeps it: the pin, the terrain, the buff.
+ */
+UCLASS(NotBlueprintable)
+class CATACLYSM_API ACataclysmSkillModel : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmSkillModel();
+
+	/** The kind, as `FCataclysmOtherLook::All` lists it. */
+	static const FCataclysmOtherLook Look;
+
+	/** What a skill shows at a moment, or nothing. */
+	static TOptional<ECataclysmSkillModel> KindFor(FName SkillRow, ECataclysmVisualMoment Moment);
+
+	/** The most weapons in a wood, and the plates on a pair of legs. */
+	static constexpr int32 MostInAWood = 40;
+	static constexpr int32 MostPlates = 10;
+
+	/** Where the weapons of a wood stand, flat and from its middle: over a circle this wide, none nearer than a body needs. */
+	static TArray<FVector2D> PlacesInACircle(float RadiusCm);
+
+	/** How many plates of stone are on the legs at a strength from 0 to 1. The whole of it at 1, and one as soon as there is any. */
+	static int32 PlatesAt(float Strength);
+
+	int32 WeaponsStanding() const;
+	int32 PlatesOn() const { return PlatesWorn; }
+
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	static AActor* Begin(const AActor& User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType, const FCataclysmVisualPlace& Place,
+						 USceneComponent* On);
+	static bool EndIt(AActor& Shown);
+	static void Strengthen(AActor& Shown, float Strength);
+
+	bool PutInTheEnemy(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, AActor* Enemy);
+	bool StandInTheGround(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, const AActor& User);
+	bool RaiseAWood(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place);
+	bool GrowOnTheLegs(FName DamageType, const AActor& User);
+	void WearPlates(int32 Count);
+	void BreakOff(int32 Index, bool bShatters);
+
+	ECataclysmSkillModel Kind = ECataclysmSkillModel::WeaponInTheEnemy;
+	bool bEnding = false;
+
+	/** The weapon in the enemy. It is a part of that enemy, so it is gone when the enemy is. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Weapon;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Wood;
+
+	/** The paint of the wood or of the plates, one for all of them. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Paint;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Plates;
+
+	/** One for each plate: how far it has grown, from 0 to 1, and how it flies once it has broken off. */
+	struct FPlate
+	{
+		float Full = 0.0f;
+		float Scale = 1.0f;
+		FVector Speed = FVector::ZeroVector;
+		float FlownSeconds = -1.0f;
+	};
+	TArray<FPlate> PlateStates;
+	/** Where each sits on its bone, to put it back after it has fallen. */
+	TArray<FTransform> PlateSits;
+	TWeakObjectPtr<USkeletalMeshComponent> Legs;
+	int32 PlatesWorn = 0;
+	float FloorZ = 0.0f;
+};

@@ -185,6 +185,24 @@ public:
 	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
 	bool bHoldsAMovement = false;
 
+	/**
+	 * Lets go of that movement, once. `End` follows when the body was seen in it, or in any case with `bAlways`: a blow that the hold ends with
+	 * needs its movement also when another clip is playing at that moment. Not for a use that was given up.
+	 */
+	void LetGoOfItsMovement(bool bGivenUp, bool bAlways = false);
+
+	/** How long until the weapon in the hand is at its hottest, for a skill that heats it: until its blow, or for as long as it is held back. */
+	virtual float SecondsItsWeaponHeats() const { return SecondsUntilTheSwingConnects(); }
+
+	/**
+	 * How strong its blow is drawn, from 0 to 1 (`FCataclysmVisualPlace::Strength`), for a skill whose blow grows with something: with the time
+	 * it was held or stood in the ground, with the blows taken, with the way run. 1 for every other.
+	 */
+	virtual float HowFullItsBlowIs() const { return 1.0f; }
+
+	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
+
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
 

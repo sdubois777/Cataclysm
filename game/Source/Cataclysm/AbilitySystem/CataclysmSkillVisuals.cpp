@@ -19,6 +19,7 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmDropRoll.h"
@@ -784,6 +785,15 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
+	if (Moment == ECataclysmVisualMoment::Mad)
+	{
+		// OUT OF ITS EYES, which look the way it does.
+		const ACharacter* const Its = Cast<ACharacter>(&Struck);
+		const USkeletalMeshComponent* const Mesh = Its ? Its->GetMesh() : nullptr;
+		Place.At = Mesh && Mesh->DoesSocketExist(TEXT("head")) ? Mesh->GetSocketLocation(TEXT("head"))
+			: Struck.GetActorLocation() + FVector(0.0, 0.0, Struck.GetSimpleCollisionHalfHeight() * 0.8);
+		Place.Toward = Place.At + Struck.GetActorForwardVector();
+	}
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -842,6 +852,47 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
 		}
 	});
 	return Lasting;
+}
+
+void FCataclysmSkillVisuals::BeginOnTheMad(const AActor& By, AActor& Mad, FName SkillRow)
+{
+	// ITS SKILL'S DAMAGE TYPE IS THE FIRST WORD OF ITS ROW.
+	FString Type;
+	FString Rest;
+	SkillRow.ToString().Split(TEXT("_"), &Type, &Rest);
+	const FName Drawn = TypeOrOf(&By, Type.IsEmpty() ? NAME_None : FName(*Type));
+	const FName Row = ForType(AnyStrike, Drawn);
+	if (HasFor(Row, ECataclysmVisualMoment::Mad))
+	{
+		const FGameplayTag Its = UCataclysmTeams::MadnessTag();
+		BeginWound(By, Mad, Row, Drawn, By.GetActorLocation(), MakeArrayView(&Its, 1), ECataclysmVisualMoment::Mad);
+	}
+}
+
+void FCataclysmSkillVisuals::BeginHeldLine(const AActor& User, TConstArrayView<AActor*> Line, FName SkillRow, FName DamageType,
+										   TConstArrayView<FGameplayTag> KeptBy)
+{
+	AActor* const First = Line.Num() > 1 ? Line[0] : nullptr;
+	const AActor* const Last = Line.IsEmpty() ? nullptr : Line.Last();
+	UWorld* const World = User.GetWorld();
+	if (!World || !IsValid(First) || !IsValid(Last))
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = First->GetActorLocation();
+	Place.Toward = Last->GetActorLocation();
+	Place.Body = First;
+	TArray<TWeakObjectPtr<UObject>> Lasting = BeginStanding(User, SkillRow, DamageType, ECataclysmVisualMoment::HeldLine, Place);
+	Lasting.RemoveAll([](const TWeakObjectPtr<UObject>& One) { return !One.IsValid(); });
+	if (!Lasting.IsEmpty())
+	{
+		CataclysmSkillVisualsFile::EndWithWhatKeepsIt(*Lasting[0], *World, *First, KeptBy, [Lasting]()
+		{
+			TArray<TWeakObjectPtr<UObject>> Its = Lasting;
+			EndLasting(Its);
+		});
+	}
 }
 
 bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting)

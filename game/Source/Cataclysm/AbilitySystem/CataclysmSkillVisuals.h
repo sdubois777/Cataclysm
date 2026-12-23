@@ -137,6 +137,15 @@ enum class ECataclysmVisualMoment : uint8
 	ThrownInto,
 	/** On the user beside `While`, for as long as a buff that runs out for others is held as an aura. */
 	HeldOn,
+	// AND WHAT THE GREATSWORD AND THE SPEAR NEEDED, 2026-12-23.
+	/** On an enemy for as long as it is pinned, by whatever pinned it: what holds it there. */
+	Pinned,
+	/** Along the line from the first to the last of the enemies a shot pinned together, until that line is freed. */
+	HeldLine,
+	/** From the user to whoever struck it in melee and is cut for it while a swing is held. */
+	Answers,
+	/** At the head of an enemy for as long as it is mad, whatever skill made it so: one look for each damage type (`BeginOnTheMad`). */
+	Mad,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -330,6 +339,19 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
+
+	/**
+	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
+	 * more: whoever of a line dies frees all of it. Nothing for fewer than two.
+	 */
+	static void BeginHeldLine(const AActor& User, TConstArrayView<AActor*> Line, FName SkillRow, FName DamageType,
+							  TConstArrayView<FGameplayTag> KeptBy);
+
+	/**
+	 * Shows that this enemy has been driven mad, in the look its maddener's damage type has for that, until the madness ends. `SkillRow` is the
+	 * skill that did it, or none when it was a hit of the weapon's.
+	 */
+	static void BeginOnTheMad(const AActor& By, AActor& Mad, FName SkillRow);
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);

@@ -52,7 +52,7 @@ def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
 #: `drags`: that way goes along the ground, on the feet. `lifts`: how high a foot goes at most, in cm. `upright`: the weapon is not held as a shaft that points at what is struck.
 SAYS = {"seconds", "strike", "keys", "comes_from_another", "goes_on", "lands_with", "both_feet", "drags", "lifts", "upright"}
 LEAPS = {name: clip["lands_with"] for name, clip in CLIPS.items() if "lands_with" in clip}
-TWO_HANDED = sorted(name for name in CLIPS if "_Hammer_" in name or "_Axe_" in name)
+TWO_HANDED = sorted(name for name in CLIPS if any(f"_{weapon}_" in name for weapon in ("Hammer", "Axe", "Greatsword", "Spear")))
 
 
 def highest(name) -> tuple[float, float]:
@@ -160,7 +160,7 @@ def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
 
 @pytest.mark.parametrize("name", [name for name in TWO_HANDED if not CLIPS[name].get("upright")])
 def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
-    """The left hand is 17 cm from the right along the shaft in every frame after the first tenth of a second in which it holds on, and it
+    """The left hand is where the clip says (`shaft_at`) along the shaft in every frame after the first tenth of a second in which it holds on, and it
     holds on at the blow. In the first half of some clips it is still coming to the shaft."""
     base, parents = body()
     clip = CLIPS[name]
@@ -168,7 +168,7 @@ def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
     for second in [frame / 30.0 for frame in range(3, int(until * 30.0))] + [until]:
         at = own.pose(base, parents, clip["keys"], second, BLADE)
         shaft = own.turned(at["hand_r"][1], BLADE)
-        wanted = own.add(at["hand_r"][0], own.times(shaft, -17.0))
+        wanted = own.add(at["hand_r"][0], own.times(shaft, own.between(clip["keys"], "shaft_at", second)))
         if own.between(clip["keys"], "on_shaft", second) > 0.99:
             assert own.size(own.less(at["hand_l"][0], wanted)) < 6.0, f"{name} at {second}"
     assert own.between(clip["keys"], "on_shaft", until) == 1.0, f"{name}: the left hand has let go at the blow"

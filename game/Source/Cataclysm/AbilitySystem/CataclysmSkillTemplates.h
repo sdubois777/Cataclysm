@@ -1585,6 +1585,23 @@ private:
 	/** True between `BeginTheHold` and whatever ends the hold. */
 	bool bHolding = false;
 
+	/** What shows on the user and its weapon while the swing is held back, as full as the hold is, and what tells it that. */
+	TArray<TWeakObjectPtr<UObject>> HoldLooks;
+	FTimerHandle HoldLooksTimer;
+	void ShowHowFullTheHoldIs() const;
+
+	/** When the body begins to fall into the blow of a hold that runs its whole length, so that both meet. */
+	FTimerHandle BodyFallsTimer;
+
+	/** A figure of damage as a share of the way from the least a held swing lands for to the most, from 0 to 1. */
+	float ShareOfTheHold(float Percent) const;
+
+public:
+	virtual float SecondsItsWeaponHeats() const override;
+	virtual float HowFullItsBlowIs() const override;
+
+protected:
+
 	/** True while a cut `HoldCutsMeleeAttackersPercentStat` gives is struck, so a blow it brings back cuts nothing. */
 	bool bCuttingAMeleeAttacker = false;
 
@@ -4591,6 +4608,17 @@ private:
 	 */
 	void ShowHowFullItIs() const;
 
+	/** The same figure, or nothing for a buff that holds and counts nothing. */
+	TOptional<float> HowFullItIs() const;
+
+	virtual float HowFullItsBlowIs() const override { return HowFullItIs().Get(1.0f); }
+
+	/** How wide the floor breaks where a row's leap plants the user. */
+	static constexpr float StampsRadiusCm = 170.0f;
+
+	/** What this buff shows on an enemy that is held, begun again at every repeat; for one that acts on the pinned alone (Held Fast). */
+	void ShowOnThePinned(AActor& Held) const;
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 
@@ -5850,6 +5878,9 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	void AdvanceOneStep();
+
+	/** For a charge that is worth more with every metre, how much of twice its row's own way it has run: half when it runs that way out. */
+	virtual float HowFullItsBlowIs() const override;
 
 	/**
 	 * Whether a skill this character is running is walking it right now.

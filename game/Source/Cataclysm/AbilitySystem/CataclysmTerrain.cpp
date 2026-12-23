@@ -883,6 +883,7 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	Place.RadiusCm = bRing ? RingRadiusCm : bShorter ? BlowReachCm : FMath::Max(RadiusCm, BlowReachCm);
 	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
 								 Place);
+	StandingLooks = FCataclysmSkillVisuals::BeginStanding(*User, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
 }
 
 void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
@@ -1128,6 +1129,7 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 				Look->Close();
 			}
 		}
+		FCataclysmSkillVisuals::EndLasting(StandingLooks);
 	}
 
 	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.

@@ -71,7 +71,9 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSwingTiming.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
@@ -823,6 +825,13 @@ void UCataclysmStrikeSkill::TearTheWeaponOutOf(AActor* Pinned, const FVector& St
 		}
 	}
 	++TimesTornOut;
+	if (DrawsItsOwnEffects())
+	{
+		FCataclysmVisualPlace Torn;
+		Torn.At = Torn.Toward = At;
+		Torn.RadiusCm = TearsOutWithinCm * AreaOfEffectMultiplier();
+		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Rupture, TypeItsEffectsAreDrawnAs(), Torn);
+	}
 
 	// AND THE PIN ENDS, AFTER THE DAMAGE, so the enemy torn from took it with whatever its pin adds. THE WHOLE PIN: the
 	// effect goes, whoever laid it, with any increase it carried (`ReleasePin`).
@@ -3783,6 +3792,31 @@ void UCataclysmStrikeSkill::BeginTheHold()
 	// THE PRESS HAS WORKED THE WALKING SPEED OUT ALREADY, for a use that slows, and nothing was held then.
 	RefreshTheWalkForTheHold();
 
+	// AND WHAT IS SEEN OF IT (2026-12-23): a stance for as long as it is held, and what shows on the weapon grows with the hold.
+	AActor* const Self = Avatar();
+	if (World && Self && !bFreeRepeatHasOrigin && DrawsItsOwnEffects())
+	{
+		HoldLooks = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
+		HoldLooks.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs()));
+		ShowHowFullTheHoldIs();
+		World->GetTimerManager().SetTimer(HoldLooksTimer, this, &UCataclysmStrikeSkill::ShowHowFullTheHoldIs, 0.1f, /*bLoop=*/true);
+	}
+	HoldItsMovement();
+	if (const FCataclysmSkillMovement* const Falls =
+			bHoldsAMovement ? FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::End, 0) : nullptr)
+	{
+		// THE BODY BEGINS AS LONG BEFORE THE BLOW AS ITS CLIP TAKES TO IT. One let go sooner begins with its blow.
+		const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(FCataclysmSkillMovements::ClipAt(Falls->Path));
+		const float Sooner = FMath::Max(Marked - Falls->From, 0.0f);
+		if (World && Sooner > 0.0f && Params.ChargeTime > Sooner)
+		{
+			World->GetTimerManager().SetTimer(BodyFallsTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				LetGoOfItsMovement(/*bGivenUp=*/false, /*bAlways=*/true);
+			}), Params.ChargeTime - Sooner, /*bLoop=*/false);
+		}
+	}
+
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' is drawn back. It goes in %.1f seconds, or sooner if let "
 			 "go, for between %.0f%% and %.0f%%."),
@@ -3796,8 +3830,42 @@ void UCataclysmStrikeSkill::StopHolding()
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(HoldTimer);
+		World->GetTimerManager().ClearTimer(HoldLooksTimer);
+		World->GetTimerManager().ClearTimer(BodyFallsTimer);
 	}
+	FCataclysmSkillVisuals::EndLasting(HoldLooks);
 	RefreshTheWalkForTheHold();
+}
+
+float UCataclysmStrikeSkill::ShareOfTheHold(float Percent) const
+{
+	const float Least = Params.MinDamagePercent > 0.0f ? Params.MinDamagePercent : ScaledDamagePercent(0.0f);
+	const float Most = FMath::Max(Params.MaxDamagePercent, Least);
+	return Most > Least ? FMath::Clamp((Percent - Least) / (Most - Least), 0.0f, 1.0f) : 1.0f;
+}
+
+void UCataclysmStrikeSkill::ShowHowFullTheHoldIs() const
+{
+	FCataclysmSkillVisuals::SetStrength(HoldLooks, HowFullItsBlowIs());
+}
+
+float UCataclysmStrikeSkill::SecondsItsWeaponHeats() const
+{
+	return Params.ChargeTime > 0.0f ? Params.ChargeTime : Super::SecondsItsWeaponHeats();
+}
+
+float UCataclysmStrikeSkill::HowFullItsBlowIs() const
+{
+	if (Params.bDisarmsUntilRecalled && Params.GroundDuration > 0.0f)
+	{
+		const ACataclysmPlantedWeapon* const Sword = ACataclysmPlantedWeapon::HeldBy(Avatar());
+		return Sword ? FMath::Clamp(Sword->SecondsPlanted() / Params.GroundDuration, 0.0f, 1.0f) : 0.0f;
+	}
+	if (Params.ChargeTime <= 0.0f)
+	{
+		return Super::HowFullItsBlowIs();
+	}
+	return ShareOfTheHold(bHolding ? ChargedDamagePercent(SecondsOfHoldSoFar()) : ReleasedAtPercent);
 }
 
 void UCataclysmStrikeSkill::RefreshTheWalkForTheHold() const
@@ -3868,6 +3936,7 @@ int32 UCataclysmStrikeSkill::ReleaseTheSwing()
 	// `UCataclysmSkillEffects::MarkDead` -- so a swing that is still marked as
 	// held could be broken by the consequences of its own blow.
 	StopHolding();
+	LetGoOfItsMovement(/*bGivenUp=*/false, /*bAlways=*/true);
 
 	// WHERE IT STARTS IS CHOSEN NOW, by where the player aims as it is let go. See `ChooseWhereItStarts`.
 	ChooseWhereItStarts();
@@ -3908,6 +3977,8 @@ void UCataclysmStrikeSkill::LetTheHoldFinish()
 	ReleasedAtPercent = ChargedDamagePercent(Params.ChargeTime);
 
 	StopHolding();
+	// UNLESS IT HAS BEGUN TO FALL ALREADY, as it has in a game.
+	LetGoOfItsMovement(/*bGivenUp=*/false, /*bAlways=*/true);
 
 	// AND WHERE IT STARTS IS CHOSEN NOW, as for one let go sooner.
 	ChooseWhereItStarts();
@@ -3976,6 +4047,8 @@ void UCataclysmStrikeSkill::NoteBlowTakenWhileHolding(AActor* Striker, bool bWas
 	const float Percent = ChargedDamagePercent(SecondsOfHoldSoFar()) * Share / 100.0f;
 	{
 		TGuardValue<bool> Cutting(bCuttingAMeleeAttacker, true);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Answers, Self->GetActorLocation(), Striker->GetActorLocation(), Striker);
+		MakeItsOwnMovement(ECataclysmMovementPart::Again);
 		HitTargets({Striker}, Percent);
 	}
 	++MeleeAttackersCut;
@@ -4071,6 +4144,12 @@ ACataclysmPlantedWeapon* UCataclysmStrikeSkill::PlantTheWeapon()
 	if (!Sword)
 	{
 		return nullptr;
+	}
+
+	// AND IT IS SEEN STANDING THERE (2026-12-23), hotter and with more fire round it every second.
+	if (DrawsItsOwnEffects())
+	{
+		Sword->ShowAs(SkillTags, LooksAs(), TypeItsEffectsAreDrawnAs(), ScaledRadiusCm(), Params.GroundDuration);
 	}
 
 	// AND THE WINDOW STARTS. `GroundDuration` is the row's only ten and it is
@@ -4169,10 +4248,24 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 		}
 	}
 
-	UCataclysmStrikeEffect::PlayAt(Self, Where, AimDirection(),
-								   UCataclysmStrikeEffect::DamageTypeFor(
-									   Self, ElementTag()),
-								   ScaledRadiusCm());
+	if (DrawsItsOwnEffects())
+	{
+		// AS STRONG AS IT STOOD LONG, and with a row that calls it back, the way it flies to the hand.
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where);
+		if (RecallStrikesTheLineWithRows())
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Way, Where, Self->GetActorLocation());
+		}
+		TArray<AActor*> Landed = Caught;
+		Landed.RemoveAll([this](const AActor* One) { return !BlowLandedOn(One); });
+		DrawOnTheStruck(Landed, Where);
+		MakeItsOwnMovement(ECataclysmMovementPart::End);
+	}
+	else
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Where, AimDirection(), UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
+									   ScaledRadiusCm());
+	}
 
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' was pulled free after %.0f seconds and erupted on %d for "
@@ -5077,6 +5170,12 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 		// HOTTER THE LONGER A RACK IS HELD that an enchantment lets go on, and as they are made for every other.
 		FCataclysmSkillVisuals::SetStrength(
 			OnIt, bHeldRackThisUse ? FCataclysmSkillVisuals::StrengthOfACount(ThrowsMade, HeldThrowsHalfAsHot) : 0.0f);
+	}
+	else if (PierceWithRows() > 0)
+	{
+		// ITS TAIL GROWS WITH EACH ONE IT RUNS THROUGH, where a row makes each of those blows heavier than the last.
+		FCataclysmSkillVisuals::SetStrength(OnIt, 0.0f);
+		Shot->FlightLooks = OnIt;
 	}
 
 	// OR THE MODEL ITS LOB IS DRAWN AS, for the skills that have one (falling projectiles, part 3 of 3): Catapult
@@ -6879,7 +6978,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 					Line.Add(Held);
 				}
 			}
-			UCataclysmPinnedLine::BindTogether(Line);
+			if (UCataclysmPinnedLine::BindTogether(Line) > 1 && Avatar())
+			{
+				const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+				FCataclysmSkillVisuals::BeginHeldLine(*Avatar(), Line, LooksAs(), TypeItsEffectsAreDrawnAs(), MakeArrayView(&Pin, 1));
+			}
 		}
 
 		// AND THE AXE STAYS IN WHAT IT HIT, if the row says so. The Axe's
@@ -8195,6 +8298,15 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	}
 	LeaptToThisCast = Self->GetActorLocation();
 	StoodWhenItWentUp = LeaptToThisCast;
+	if (LeapCm > 0.0f && DrawsItsOwnEffects())
+	{
+		// SEEN AS A WAY THROUGH THE AIR AND A STAMP WHERE IT COMES DOWN (2026-12-23).
+		DrawItsOwnEffects(ECataclysmVisualMoment::Step, LeaptFromThisCast, LeaptToThisCast, Self);
+		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Ground))
+		{
+			DrawTheStrikeAt(LeaptToThisCast, StampsRadiusCm);
+		}
+	}
 
 	// Burning Wrath is "4% more damage for every enemy currently
 	// burning within 15 meters", so the count is taken once, when it goes up,
@@ -8546,6 +8658,11 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// AND THE FERVOUR IS NO LONGER FOLLOWED, FIRST, for the same reason: a binding left on the pool would put the
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
+	if (AActor* const Its = LastingEffects.IsEmpty() ? nullptr : Avatar(); Its && !bWasCancelled)
+	{
+		// ITS END, as strong as what is left of it.
+		DrawItsOwnEffects(ECataclysmVisualMoment::Finish, Its->GetActorLocation(), Its->GetActorLocation(), Its);
+	}
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	// ONLY THE GLOW THIS BUFF LAID: one that a trap or a gadget gave laid none, and the player's own may still be running.
 	if (const ACharacter* const Glowing = bHeatedTheBody ? Cast<ACharacter>(Avatar()) : nullptr)
@@ -8674,6 +8791,17 @@ float UCataclysmSelfBuffSkill::FlameSizeFor(int32 Units)
 	return 1.0f + FMath::Clamp(Units, 0, 8) * 0.12f;
 }
 
+void UCataclysmSelfBuffSkill::ShowOnThePinned(AActor& Held) const
+{
+	const AActor* const Self = Avatar();
+	if (Self && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Pinned))
+	{
+		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+		FCataclysmSkillVisuals::BeginWound(*Self, Held, LooksAs(), TypeItsEffectsAreDrawnAs(), Held.GetActorLocation(), MakeArrayView(&Pin, 1),
+										   ECataclysmVisualMoment::Pinned);
+	}
+}
+
 void UCataclysmSelfBuffSkill::SizeItsFlames()
 {
 	for (const TWeakObjectPtr<UObject>& One : LastingEffects)
@@ -8693,16 +8821,24 @@ void UCataclysmSelfBuffSkill::ShowHowFullItIs() const
 	{
 		return;
 	}
+	if (const TOptional<float> Full = HowFullItIs())
+	{
+		FCataclysmSkillVisuals::SetStrength(LastingEffects, Full.GetValue());
+	}
+}
+
+TOptional<float> UCataclysmSelfBuffSkill::HowFullItIs() const
+{
 	if (Params.StoresFromHitTaken > 0.0f)
 	{
 		const float Ceiling = StoreCeiling();
-		FCataclysmSkillVisuals::SetStrength(LastingEffects, Ceiling > 0.0f ? Stored / Ceiling : 0.0f);
+		return Ceiling > 0.0f ? Stored / Ceiling : 0.0f;
 	}
-	else if (const TArray<FString> Counted = UCataclysmShapeParamRows::ListWords(Params.ScalingSource); !Counted.IsEmpty())
+	if (const TArray<FString> Counted = UCataclysmShapeParamRows::ListWords(Params.ScalingSource); !Counted.IsEmpty())
 	{
-		const float FullAt = Counted.Contains(TEXT("Fervour")) ? 100.0f : 8.0f;
-		FCataclysmSkillVisuals::SetStrength(LastingEffects, static_cast<float>(UnitsGranted) / FullAt);
+		return static_cast<float>(UnitsGranted) / (Counted.Contains(TEXT("Fervour")) ? 100.0f : 8.0f);
 	}
+	return {};
 }
 
 void UCataclysmSelfBuffSkill::GrantIncrease()
@@ -9369,9 +9505,13 @@ void UCataclysmSelfBuffSkill::RepeatTick()
 	for (AActor* Nearby : UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, CastOrigin(), ScaledRadiusCm()))
 	{
-		if (bOnlyPinned && !UCataclysmSkillEffects::IsPinned(Nearby))
+		if (bOnlyPinned)
 		{
-			continue;
+			if (!UCataclysmSkillEffects::IsPinned(Nearby))
+			{
+				continue;
+			}
+			ShowOnThePinned(*Nearby);
 		}
 
 		// A DESIGNED BURN, because the row states `Burn` and this is its own
@@ -13896,6 +14036,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 		const FVector Ahead = (ArrivedAt - Start).GetSafeNormal2D() * BitesAheadCm;
 		DrawItsOwnEffects(ECataclysmVisualMoment::AtAPlace, ArrivedAt + Ahead, ArrivedAt + Ahead * 2.0, Self);
 	}
+	if (const FCataclysmGroundLookRow* const Ground = DrawsItsOwnEffects() ? ACataclysmGroundLook::RowFor(LooksAs()) : nullptr;
+		Ground && Ground->WhereItStruckRadiusCm > 0.0f)
+	{
+		// THE FLOOR UNDER EACH IT NAILED DOWN, and no more of them than are drawn at once anyway.
+		for (int32 Index = 0; Index < FMath::Min(Targets.Num(), CataclysmSkillVisualRows::StruckAtOnce); ++Index)
+		{
+			const FVector There = Targets[Index]->GetActorLocation();
+			ACataclysmGroundLook::OpenWhereItStruck(*Self, LooksAs(), There, There, TypeItsEffectsAreDrawnAs());
+		}
+	}
 	MakeItsOwnMovement(ECataclysmMovementPart::End);
 
 	// AND A TRADE SAYS WHO WENT WHERE, so a playtest's log shows whether the two exchanged places. Issue #2792:
@@ -16255,6 +16405,14 @@ void UCataclysmMovementSkill::StopKnockingAside()
 	bKnockAsideClearsTheLane = false;
 }
 
+float UCataclysmMovementSkill::HowFullItsBlowIs() const
+{
+	// HALF AT THE ROW'S OWN WAY, so that one an enchantment makes twice as long goes on growing.
+	return Params.RangeCm > 0.0f && UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Meter"))
+		? FMath::Clamp(WalkedCm / (2.0f * Params.RangeCm), 0.0f, 1.0f)
+		: Super::HowFullItsBlowIs();
+}
+
 void UCataclysmMovementSkill::AdvanceOneStep()
 {
 	AActor* Self = Avatar();
@@ -16279,6 +16437,10 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	WalkedCm += static_cast<float>(FVector::Dist2D(Before, After));
 	ArrivedAt = After;
 	++StepsTaken;
+	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Meter")))
+	{
+		FCataclysmSkillVisuals::SetStrength(FlightEffects, HowFullItsBlowIs());
+	}
 
 	// A STEERED WALK TURNS TOWARD THE AIM BEFORE THE SEARCH, so the direction the movement component carries the
 	// character on from here is the turned one. The search below covers the ground already walked, Before to After,
