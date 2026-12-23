@@ -1139,6 +1139,10 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		{
 			HitOne(Target);
 			StruckOnAGlance.Add(Target);
+			if (FliesOnFromOneItKilled(Target))
+			{
+				return false;
+			}
 			continue;
 		}
 
@@ -1242,8 +1246,7 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 			{
 				HitOne(Target);
 				StruckOnAGlance.Add(Target);
-				TGuardValue<float> Reach(BounceReachCm, FliesOnAfterAKillCm);
-				return !UCataclysmSkillEffects::IsDead(Target) || !GlanceOnwardFrom(Target->GetActorLocation());
+				return !FliesOnFromOneItKilled(Target);
 			}
 
 			// It stops here. The hit itself happens in Finish, which detonates
@@ -1253,6 +1256,13 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		}
 
 		HitOne(Target);
+
+		// AND ONE THAT PIERCES TURNS TO THE NEAREST FROM ONE IT KILLED, spending no pierce: both rows hold (Shard Rain with
+		// "Spells pierce through all enemies in their path", ruled by the coordinating session 2026-12-23).
+		if (FliesOnFromOneItKilled(Target))
+		{
+			return false;
+		}
 
 		// PIERCE IS HOW MANY IT PASSES THROUGH, SO IT STRIKES ONE MORE THAN THAT: the owner's ruling of 2026-12-06
 		// (issue #3206), "Passes through N", the reading the instant line search in `UCataclysmProjectileSkill::Land`
@@ -2051,22 +2061,42 @@ bool ACataclysmProjectile::IsUnsplintered(const AActor* Enemy)
 	return !Splinter.IsValid() || !UCataclysmDebuffs::TagsOnActor(Enemy).HasTag(Splinter);
 }
 
-AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
+bool ACataclysmProjectile::FliesOnFromOneItKilled(const AActor* Target)
 {
-	// THE SKILL'S OWN SEEK ALONE, FOR A SHOT THAT HAS ONE: another would turn it back to one it has splintered.
-	if (bSeeksUnsplintered)
+	if (FliesOnAfterAKillCm <= 0.0f || bReturning || !UCataclysmSkillEffects::IsDead(Target))
 	{
-		if (RemainingRangeCm > 0.0f)
+		return false;
+	}
+	TGuardValue<float> Reach(BounceReachCm, FliesOnAfterAKillCm);
+	return GlanceOnwardFrom(Target->GetActorLocation());
+}
+
+AActor* ACataclysmProjectile::NearestUnsplinteredAhead(const FVector& At) const
+{
+	if (RemainingRangeCm > 0.0f)
+	{
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, RemainingRangeCm))
 		{
-			for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, RemainingRangeCm))
+			if (IsUnsplintered(Candidate) && IsAheadAndStrikeable(Candidate, At, RemainingRangeCm))
 			{
-				if (IsUnsplintered(Candidate) && IsAheadAndStrikeable(Candidate, At, RemainingRangeCm))
-				{
-					return Candidate;
-				}
+				return Candidate;
 			}
 		}
-		return nullptr;
+	}
+	return nullptr;
+}
+
+AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
+{
+	// THE SKILL'S OWN SEEK FIRST, FOR A SHOT THAT HAS ONE. With nobody unsplintered ahead it turns as any other shot of its
+	// user's does (ruled by the coordinating session 2026-12-23), and like those only until it has struck.
+	if (bSeeksUnsplintered)
+	{
+		AActor* Clean = NearestUnsplinteredAhead(At);
+		if (Clean || !AlreadyHit.IsEmpty() || BouncesMade > 0)
+		{
+			return Clean;
+		}
 	}
 
 	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
@@ -2108,7 +2138,15 @@ bool ACataclysmProjectile::StillWorthSeeking(AActor* Enemy, const FVector& At) c
 {
 	if (bSeeksUnsplintered)
 	{
-		return IsUnsplintered(Enemy) && IsAheadAndStrikeable(Enemy, At, RemainingRangeCm);
+		if (IsUnsplintered(Enemy))
+		{
+			return IsAheadAndStrikeable(Enemy, At, RemainingRangeCm);
+		}
+		// A SPLINTERED ONE ONLY WHILE NOBODY UNSPLINTERED IS AHEAD, and only until it has struck.
+		if (!AlreadyHit.IsEmpty() || BouncesMade > 0 || NearestUnsplinteredAhead(At))
+		{
+			return false;
+		}
 	}
 	return (UCataclysmSkillEffects::CarriesACurse(Enemy)
 			&& IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksCursedWithinCm, RemainingRangeCm)))

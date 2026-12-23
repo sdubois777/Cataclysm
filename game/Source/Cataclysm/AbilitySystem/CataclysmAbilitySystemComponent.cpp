@@ -7291,6 +7291,18 @@ void UCataclysmAbilitySystemComponent::ReceivePlacedStack(FName Key,
 	Held.Kind = Kind;
 }
 
+bool UCataclysmAbilitySystemComponent::LengthenPlacedStack(FName Key, float Seconds)
+{
+	const UWorld* World = GetWorld();
+	FPlacedStack* Held = PlacedStacks.Find(Key);
+	if (!World || !Held || Held->Count <= 0 || World->GetTimeSeconds() - Held->GrantedAtSeconds > Held->WindowSeconds)
+	{
+		return false;
+	}
+	Held->WindowSeconds += FMath::Max(0.0f, Seconds);
+	return true;
+}
+
 bool UCataclysmAbilitySystemComponent::NoteStruckBy(
 	const UAbilitySystemComponent* Striker, bool bCritical)
 {
@@ -14763,6 +14775,15 @@ UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
 			&& HasMatchingGameplayTag(BurnTickHex.HexTag)
 		? &BurnTickHex
 		: nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::LengthenHexThatSplashesBurnTicks(const AActor* Hexer,
+																		const TArray<FGameplayTag>& Curses, float Seconds)
+{
+	if (HexThatSplashesBurnTicks() && BurnTickHex.Hexer.Get() == Hexer && Curses.Contains(BurnTickHex.HexTag))
+	{
+		BurnTickHex.UntilSeconds += Seconds;
+	}
 }
 
 int32 UCataclysmAbilitySystemComponent::AddSkillBuffStatLine(FName Stat, const FCataclysmStatModifier& Modifier)

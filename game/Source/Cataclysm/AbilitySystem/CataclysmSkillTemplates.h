@@ -551,10 +551,11 @@ public:
 
 	/**
 	 * `strike_also_cuts_splintered_within_metres`, `strike_also_cuts_splintered_percent` and `strike_also_cuts_splintered_most`:
-	 * "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each" (VOI-DAG-H-1,
-	 * approved by the owner 2026-12-23). After the blow, the nearest first, NOT WHOM THE SWING STRUCK, and whoever laid the
-	 * splinter. A hit of the skill's for that share of its percent, with none of what its row states: no new splinter, and not
-	 * the 100% more from behind, which belongs to the stab. No gameplay attribute.
+	 * "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each. The bonus from
+	 * behind counts only for the stab" (VOI-DAG-H-1, approved by the owner 2026-12-23). After the blow, the nearest first, NOT WHOM THE SWING STRUCK, and whoever laid the
+	 * splinter. A hit of the skill's for that share of its percent, WITH WHAT THE USE SPENT OR BOUGHT and none of what its row
+	 * states: no new splinter, and not the 100% more from behind ("The bonus from behind counts only for the stab", ruled the
+	 * same day). No gameplay attribute.
 	 */
 	static const TCHAR* StrikeAlsoCutsSplinteredWithinMetresStat;
 	static const TCHAR* StrikeAlsoCutsSplinteredPercentStat;
@@ -565,7 +566,7 @@ public:
 
 	/**
 	 * `kill_frightens_within_metres` and `kill_frightens_seconds`: "When Swallow kills, every other enemy within 8 meters runs
-	 * from you for 2 seconds" (VOI-FST-U-2, approved by the owner 2026-12-23). Asked of whom the swing struck, as the cooldown's
+	 * from you for 2 seconds. A Boss does not run" (VOI-FST-U-2, approved by the owner 2026-12-23). Asked of whom the swing struck, as the cooldown's
 	 * return is. Within that far of where the use is cast from, and away from there. An ordinary fear: a Boss does not run, and
 	 * nobody does who was stunned, knocked down or frightened in the last 5 seconds. No gameplay attribute.
 	 */
@@ -590,10 +591,10 @@ public:
 	void WatchForScreams(const TArray<AActor*>& Landed) const;
 
 	/**
-	 * `strike_lashes_added_by_deaths`: "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more"
+	 * `strike_lashes_added_by_deaths`: "Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more"
 	 * (VOI-WHP-U-2, approved by the owner 2026-12-23). For a strike that repeats: one more swing, and one more of its intervals,
-	 * for each enemy that dies within its reach while it runs, WHOEVER KILLS IT, up to the row's count. The half second is the
-	 * skill's stated interval, which attack speed shortens for the added lash as for the others. No gameplay attribute.
+	 * for each enemy that dies within its reach while it runs, WHOEVER KILLS IT, up to the row's count. The interval is the
+	 * skill's stated half second, which attack speed shortens for the added lash as for the others. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeLashesAddedByDeathsStat;
 
@@ -4223,6 +4224,14 @@ public:
 	 */
 	static float ShareEveryBlowKillsBelow(const UAbilitySystemComponent* AbilitySystem);
 
+	/**
+	 * The eater `Eater` ate `Eaten`, which still had `Health`: pass that on as a kill of each running buff that kills below a
+	 * share would, for a buff whose row says so (`KillBelowPassesHealthWithinMetresStat`). Called by `UCataclysmEating`, whose
+	 * limit holds that share and so eats before the buff could kill. Nothing for a buff with no such row.
+	 */
+	static void PassOnTheHealthOfTheEaten(const UAbilitySystemComponent* Eater, const AActor* Eaten, const FVector& Where,
+										  float Health);
+
 	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. */
 	void LengthenForAKill();
 
@@ -6156,8 +6165,9 @@ public:
 	static const TCHAR* MovementReadyAgainDraggingStat;
 	static const TCHAR* MovementReadyAgainTimesStat;
 
-	/** How many uses in a row have made this skill ready again. Read by tests. */
+	/** How many uses in a row have made this skill ready again, and when the last did. Read by tests. */
 	int32 ReadyAgainInARow = 0;
+	double ReadyAgainAtSeconds = 0.0;
 
 	/** Give the cooldown back for `Dragged` enemies, for `MovementReadyAgainDraggingStat`. Nothing with no row. */
 	void ReadyAgainFor(int32 Dragged);
@@ -7978,7 +7988,8 @@ public:
 	 * `aura_deaths_lengthen_support_seconds` and `aura_deaths_lengthen_support_most_seconds`: "Each death within Feeding Dark
 	 * also makes your running Support skill last 1 second longer, up to 8 seconds for each use" (VOI-ALL-A-2, approved by the
 	 * owner 2026-12-23). EVERY SUPPORT SKILL THAT RUNS ON ITS USER OR ON THE GROUND: a buff, a timed aura, a ground such as Gravity
-	 * Well's. NOT A CURSE ON AN ENEMY, whose use is over once it is laid (a judgement). No gameplay attribute.
+	 * Well's; AND EVERY CURSE OF THE USER'S SUPPORT SKILLS ON A LIVING ENEMY, with all its parts (`UCataclysmSupportCurses`, ruled
+	 * by the coordinating session 2026-12-23). ONCE FOR EACH ACTIVATION, an aura's pulses together. No gameplay attribute.
 	 */
 	static const TCHAR* AuraDeathsLengthenSupportSecondsStat;
 	static const TCHAR* AuraDeathsLengthenSupportMostSecondsStat;

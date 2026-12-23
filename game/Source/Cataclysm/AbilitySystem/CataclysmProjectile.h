@@ -1735,6 +1735,13 @@ private:
 	/** Whether `Enemy` carries no Void Splinter, for `bSeeksUnsplintered`. */
 	static bool IsUnsplintered(const AActor* Enemy);
 
+	/** The nearest enemy ahead of `At`, within the range left, that carries no Void Splinter. Null with none. */
+	AActor* NearestUnsplinteredAhead(const FVector& At) const;
+
+	/** When its blow killed `Target`, turn it to the nearest enemy within `FliesOnAfterAKillCm` of there, and say whether it
+	 *  turned. False for a shot with no such row, for one on its way back, and with nobody in reach. */
+	bool FliesOnFromOneItKilled(const AActor* Target);
+
 	/** Whether the enemy it is turning toward now is still one it would turn toward. */
 	bool StillWorthSeeking(AActor* Enemy, const FVector& At) const;
 };

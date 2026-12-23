@@ -1647,6 +1647,9 @@ public:
 	/** The same, saying which of the three the stack does. The form above places `ArmourRemoved` or `DamageCut`. */
 	void ReceivePlacedStack(FName Key, float PercentPerStack, float WindowSeconds, int32 Cap, EPlacedStackKind Kind);
 
+	/** Make the stacks held under `Key` last `Seconds` longer, and say whether any stand. */
+	bool LengthenPlacedStack(FName Key, float Seconds);
+
 	/**
 	 * Take one row's placed stacks off this character at once, whatever their window has left; nothing when none is
 	 * held under `Key`. The War weapon skills' slice WS4b (issue #2972): a self buff takes back what it laid on its allies
@@ -6218,6 +6221,9 @@ public:
 
 	/** The hex above while it still holds: null once its time is up or its effect was taken off. */
 	const FSplashingHex* HexThatSplashesBurnTicks() const;
+
+	/** Make that hex splash for `Seconds` longer, when it is `Hexer`'s and one of `Curses`, whose effect was lengthened. */
+	void LengthenHexThatSplashesBurnTicks(const AActor* Hexer, const TArray<FGameplayTag>& Curses, float Seconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice

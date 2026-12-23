@@ -552,6 +552,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// drawbacks' slice 1 (2026-12-18): D1-1 and D3-4. See `BeginANewUse`.
 	BeginANewUse();
 
+	// AND WITH NO SECOND ADDED BY A DEATH. Once for each activation and not in `BeginANewUse`, which an aura calls for each pulse.
+	SecondsAddedByDeaths = 0.0f;
+
 	// AND EVERY USE BEGINS HAVING SPENT NO FERVOUR, its last use's mark taken off before the commit reads the tags. The
 	// Death finish slice A (2026-11-26): the commit below adds what a cost takes (`FervourPaidThisCommit`), Soul Fuel adds
 	// its spend, and the mark goes back on after both for a use that spent any.
@@ -5859,12 +5862,7 @@ const TCHAR* UCataclysmSkillTemplate::FearDrawsToItsUserStat = TEXT("fear_draws_
 
 void UCataclysmSkillTemplate::LengthenedByADeath(float Seconds, float MostSeconds)
 {
-	// EACH USE ITS OWN COUNT, told apart by its number.
-	if (SecondsAddedInUse != UseNumber)
-	{
-		SecondsAddedInUse = UseNumber;
-		SecondsAddedByDeaths = 0.0f;
-	}
+	// EACH ACTIVATION ITS OWN COUNT, which `CommitAndBegin` starts.
 	const float Adds = FMath::Min(Seconds, MostSeconds - SecondsAddedByDeaths);
 	if (Adds > KINDA_SMALL_NUMBER)
 	{

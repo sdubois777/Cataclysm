@@ -7,8 +7,11 @@
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTether.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCharacterBase.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 
 UCataclysmCurseSpread* UCataclysmCurseSpread::MarkOn(AActor* Target,
@@ -140,6 +143,7 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 			Passed->SkillName = PayingSkill;
 			Passed->Curses = PayingCurses;
 		}
+		UCataclysmSupportCurses::PassOn(Dying, Next[0]);
 
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s died carrying a spreading curse; %d applications passed to "
@@ -208,8 +212,134 @@ AActor* UCataclysmCursePassedOn::PassFromDying(AActor* Dying)
 			System->ReceivePlacedStack(FName(*(Curse.SkillName + TEXT("_DamageTaken"))), Curse.DamageTakenPercent, Curse.Seconds,
 									   /*Cap=*/1, UCataclysmAbilitySystemComponent::EPlacedStackKind::DamageTaken);
 		}
-		MarkOn(Next, Curse, Curse.Seconds);
+		MarkOn(Next, Curse, UCataclysmSkillEffects::SecondsLaidOn(Caster, Next, Curse.Lays[0], Curse.Seconds));
+		UCataclysmSupportCurses::PassOn(Dying, Next, Curse.SkillName);
 		return Next;
 	}
 	return nullptr;
+}
+
+void UCataclysmSupportCurses::Note(AActor* Target, AActor* Caster, const FString& SkillName, const TArray<FGameplayTag>& Lays,
+								   ACataclysmTether* Tie, float SecondsAdded)
+{
+	const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Target);
+	if (!Theirs || !IsValid(Caster) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	UCataclysmSupportCurses* Held = Target->FindComponentByClass<UCataclysmSupportCurses>();
+	if (!Held)
+	{
+		Held = NewObject<UCataclysmSupportCurses>(Target);
+		Held->RegisterComponent();
+	}
+	FCataclysmSupportCurse* Its = Held->Laid.FindByPredicate([Caster, &SkillName](const FCataclysmSupportCurse& Each)
+	{
+		return Each.Caster.Get() == Caster && Each.SkillName == SkillName;
+	});
+	if (!Its)
+	{
+		Its = &Held->Laid.AddDefaulted_GetRef();
+		Its->Caster = Caster;
+		Its->SkillName = SkillName;
+	}
+	Its->Lays = Lays;
+	Its->Tie = Tie;
+	Its->SecondsAdded = SecondsAdded;
+	Its->Effects.Reset();
+	for (const FGameplayTag& Each : Lays)
+	{
+		if (!Each.IsValid())
+		{
+			continue;
+		}
+		for (const FActiveGameplayEffectHandle& Handle : Theirs->GetActiveEffects(
+				 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Each))))
+		{
+			const FActiveGameplayEffect* Active = Theirs->GetActiveGameplayEffect(Handle);
+			if (Active && Active->Spec.GetContext().GetInstigator() == Caster)
+			{
+				Its->Effects.AddUnique(Handle);
+			}
+		}
+	}
+}
+
+void UCataclysmSupportCurses::PassOn(const AActor* Dying, AActor* Next, const FString& OnlySkill)
+{
+	const UCataclysmSupportCurses* Held = IsValid(Dying) ? Dying->FindComponentByClass<UCataclysmSupportCurses>() : nullptr;
+	if (!Held || !IsValid(Next))
+	{
+		return;
+	}
+	const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Dying);
+	for (const FCataclysmSupportCurse& Each : Held->Laid)
+	{
+		const bool bStillThere = Theirs && Each.Effects.ContainsByPredicate([Theirs](const FActiveGameplayEffectHandle& Handle)
+		{
+			return Theirs->GetActiveGameplayEffect(Handle) != nullptr;
+		});
+		if (bStillThere && (OnlySkill.IsEmpty() || Each.SkillName == OnlySkill))
+		{
+			Note(Next, Each.Caster.Get(), Each.SkillName, Each.Lays, nullptr, Each.SecondsAdded);
+		}
+	}
+}
+
+void UCataclysmSupportCurses::LengthenAllOf(const AActor* Caster, float Seconds, float MostSeconds)
+{
+	UWorld* World = IsValid(Caster) ? Caster->GetWorld() : nullptr;
+	if (!World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	for (TActorIterator<ACataclysmCharacterBase> It(World); It; ++It)
+	{
+		AActor* Enemy = *It;
+		UCataclysmSupportCurses* Held = IsValid(Enemy) ? Enemy->FindComponentByClass<UCataclysmSupportCurses>() : nullptr;
+		UCataclysmAbilitySystemComponent* Theirs =
+			Held ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy)) : nullptr;
+		if (!Theirs || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		for (int32 Index = Held->Laid.Num() - 1; Index >= 0; --Index)
+		{
+			FCataclysmSupportCurse& Each = Held->Laid[Index];
+			const float Adds = FMath::Min(Seconds, MostSeconds - Each.SecondsAdded);
+			if (Each.Caster.Get() != Caster || Adds <= KINDA_SMALL_NUMBER)
+			{
+				continue;
+			}
+			// BY MOVING ITS START, as `UCataclysmSkillEffects` refreshes a running effect.
+			bool bStillThere = false;
+			for (const FActiveGameplayEffectHandle& Handle : Each.Effects)
+			{
+				if (Theirs->GetActiveGameplayEffect(Handle))
+				{
+					Theirs->ModifyActiveEffectStartTime(Handle, Adds);
+					bStillThere = true;
+				}
+			}
+			// THE KEYS `UCataclysmSkillTemplate::ApplyStatedHitMarksTo` PLACES THEM UNDER.
+			bStillThere |= Theirs->LengthenPlacedStack(FName(*(Each.SkillName + TEXT("_DamageTaken"))), Adds);
+			bStillThere |= Theirs->LengthenPlacedStack(FName(*(Each.SkillName + TEXT("_ArmourRemoved"))), Adds);
+			if (!bStillThere)
+			{
+				Held->Laid.RemoveAt(Index);
+				continue;
+			}
+			Each.SecondsAdded += Adds;
+			Theirs->LengthenHexThatSplashesBurnTicks(Caster, Each.Lays, Adds);
+			UCataclysmCursePassedOn* Mark = Enemy->FindComponentByClass<UCataclysmCursePassedOn>();
+			if (Mark && Mark->Holds() && Mark->Curse.Caster.Get() == Caster && Mark->Curse.SkillName == Each.SkillName)
+			{
+				Mark->HoldsUntil += Adds;
+			}
+			if (ACataclysmTether* Tie = Each.Tie.Get(); IsValid(Tie) && Tie->GetLifeSpan() > 0.0f)
+			{
+				Tie->SetLifeSpan(Tie->GetLifeSpan() + Adds);
+			}
+		}
+	}
 }

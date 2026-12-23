@@ -2893,9 +2893,8 @@ protected:
 	/** Make what is left of this running use last `Seconds` longer. Nothing for a shape that runs for no time of its own. */
 	virtual void LengthenWhatIsLeft(float Seconds) {}
 
-	/** What an aura's deaths have added to the use numbered `SecondsAddedInUse` (`LengthenedByADeath`). */
+	/** What an aura's deaths have added to this activation (`LengthenedByADeath`), every pulse of it together. */
 	float SecondsAddedByDeaths = 0.0f;
-	int32 SecondsAddedInUse = -1;
 
 	/** Deal the health `Killed` still had to the nearest other enemy, for `KillBelowPassesHealthWithinMetresStat`. */
 	void PassTheHealthLeftOn(AActor* Self, const AActor* Killed, const FVector& Where, float Health) const;

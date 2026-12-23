@@ -1837,8 +1837,16 @@ void UCataclysmStrikeSkill::AlsoCutTheSplintered(const TArray<AActor*>& StruckBy
 	{
 		Cut.SetNum(Most);
 	}
+	// WITH WHAT THE USE SPENT OR BOUGHT, AS THE STAB HAS IT, and struck from the same place (ruled by the coordinating session
+	// 2026-12-23). A stab that struck nobody bought nothing, and then the figure kept is an earlier strike's.
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
+	Delivery.IncreasedDamageBoughtPercent = StruckByTheSwing.IsEmpty() ? 0.0f : BoughtByTheLastStrike;
+	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
+	Delivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
+	Delivery.bStruckFromAPoint = StartsElsewhere();
+	Delivery.StruckFromPoint = CastOrigin();
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber;
 	for (AActor* Each : Cut)
@@ -9198,7 +9206,13 @@ void UCataclysmSelfBuffSkill::SwallowAShot()
 	{
 		return;
 	}
-	const FVector Centre = CastOrigin();
+	// ROUND WHOEVER HOLDS THE BUFF, whoever cast it, as its store bursts round them at its end.
+	const AActor* Holder = Avatar();
+	if (!Holder)
+	{
+		return;
+	}
+	const FVector Centre = Holder->GetActorLocation();
 	ACataclysmProjectile* Nearest = nullptr;
 	for (ACataclysmProjectile* Shot : EnemyShotsWithin(Centre, ReachCm))
 	{
@@ -11242,6 +11256,33 @@ float UCataclysmSelfBuffSkill::ShareEveryBlowKillsBelow(const UAbilitySystemComp
 		}
 	}
 	return Share;
+}
+
+void UCataclysmSelfBuffSkill::PassOnTheHealthOfTheEaten(const UAbilitySystemComponent* Eater, const AActor* Eaten,
+														 const FVector& Where, float Health)
+{
+	if (!Eater || Health <= 0.0f)
+	{
+		return;
+	}
+	// GATHERED FIRST: the damage passed on may kill, and what a death sets off may give or take a skill.
+	TArray<const UCataclysmSelfBuffSkill*> Kills;
+	for (const FGameplayAbilitySpec& Spec : Eater->GetActivatableAbilities())
+	{
+		const UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && Buff->Params.bEveryBlow && Buff->Params.KillsBelowPercent > 0.0f)
+		{
+			Kills.Add(Buff);
+		}
+	}
+	for (const UCataclysmSelfBuffSkill* Buff : Kills)
+	{
+		if (IsValid(Buff))
+		{
+			Buff->PassTheHealthLeftOn(Buff->Avatar(), Eaten, Where, Health);
+		}
+	}
 }
 
 void UCataclysmSelfBuffSkill::LengthenForAKill()
@@ -15604,12 +15645,23 @@ void UCataclysmMovementSkill::ReadyAgainFor(int32 Dragged)
 	{
 		return;
 	}
+	// "IN A ROW" IS OVER ONCE THE COOLDOWN IT GAVE BACK WOULD HAVE RUN OUT, ruled by the coordinating session 2026-12-23: a use
+	// after that is one it would have been ready for anyway.
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	if (ReadyAgainInARow > 0
+		&& Now - ReadyAgainAtSeconds
+			> CooldownAfterReduction(GetAbilitySystemComponentFromActorInfo(), GetBaseCooldown(), SkillTagsForStats()))
+	{
+		ReadyAgainInARow = 0;
+	}
 	if (Dragged < Needed || ReadyAgainInARow >= FMath::RoundToInt(FromWornRows(MovementReadyAgainTimesStat)))
 	{
 		ReadyAgainInARow = 0;
 		return;
 	}
 	++ReadyAgainInARow;
+	ReadyAgainAtSeconds = Now;
 	// ITS OWN COOLDOWN, AS A ROW STATING `RefundsCooldown=Self` GIVES IT BACK.
 	TGuardValue<FString> Named(Params.RefundsCooldown, TEXT("Self"));
 	RefundCooldown();
@@ -18940,6 +18992,8 @@ void UCataclysmAuraSkill::LengthenRunningSupport() const
 			Zone->LastFor(Zone->GetLifeSpan() + Adds);
 		}
 	}
+	// AND THE CURSES THEY LAID, WHOSE USE IS OVER TOO: Unmaking, and every other Support curse of the user's.
+	UCataclysmSupportCurses::LengthenAllOf(Avatar(), Seconds, Most);
 }
 
 void UCataclysmAuraSkill::Feed(int32 Times, int32 TimesByWounds)
@@ -19579,8 +19633,11 @@ void UCataclysmAuraSkill::PulseTick()
 
 int32 UCataclysmAuraSkill::PulsesInItsDuration() const
 {
+	// WITH THE SECONDS DEATHS HAVE ADDED (`LengthenedByADeath`), so a lengthened aura makes its last pulse as well.
 	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
-	return Params.Duration > 0.0f ? FMath::FloorToInt(Params.Duration / Period + UE_KINDA_SMALL_NUMBER) : 0;
+	return Params.Duration > 0.0f
+		? FMath::FloorToInt((Params.Duration + SecondsAddedByDeaths) / Period + UE_KINDA_SMALL_NUMBER)
+		: 0;
 }
 
 void UCataclysmAuraSkill::Finish()
@@ -19878,16 +19935,19 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		}
 
 		// AND THE TIES ARE BOUND, each for the curse's own time, with no burning line. See `DebuffTiesToNearestMetresStat`.
+		TMap<const AActor*, ACataclysmTether*> TieHeldBy;
 		if (!Ties.IsEmpty())
 		{
 			const TArray<FGameplayTag> Named = NamedEffectTags();
 			const float TieSeconds = Named.IsEmpty() ? 0.0f : AppliedEffectSeconds(Named[0]);
 			for (const TPair<AActor*, AActor*>& Tie : Ties)
 			{
+				// NOTED ON ITS FIRST END, below, when it is a Support skill's curse.
 				if (ACataclysmTether* Bound = ACataclysmTether::Bind(Caster, {Tie.Key, Tie.Value}, TieCm, TieSeconds,
 																	 /*LineHalfWidthCm=*/0.0f, /*BoundBy=*/this))
 				{
 					TiesBoundLastUse.Add(Bound);
+					TieHeldBy.Add(Tie.Key, Bound);
 				}
 			}
 		}
@@ -19900,6 +19960,16 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		BeginPassingOn(MarkedThisUse);
 		// OR AT THE DEATH OF WHOEVER CARRIES IT (Unmaking, 2026-12-23).
 		MarkToPassOnAtDeath(MarkedThisUse);
+		// AND A SUPPORT SKILL'S CURSE IS NOTED ON EACH WHO CARRIES IT, so deaths in the user's aura can lengthen it after this
+		// use is over (`UCataclysmAuraSkill::LengthenRunningSupport`).
+		if (SkillTags.HasTag(FGameplayTag::RequestGameplayTag(TEXT("Slot.Support"), /*ErrorIfNotFound=*/false)))
+		{
+			const TArray<FGameplayTag> Named = NamedEffectTags();
+			for (AActor* Target : Targets)
+			{
+				UCataclysmSupportCurses::Note(Target, Caster, SkillName, Named, TieHeldBy.FindRef(Target));
+			}
+		}
 
 		// AND THE CASTER'S CREATURES ARE BROUGHT TO EACH ENEMY THIS USE MARKED, for a row of `QuarryBringsCommandedStat`
 		// (Quarry, DEM-STF-P-1, 2026-12-18): here, where the skill lays the mark, and never where the mark jumps on its
@@ -20073,7 +20143,10 @@ void UCataclysmDebuffSkill::MarkToPassOnAtDeath(const TArray<AActor*>& Marked) c
 	Curse.DamageTakenPercent = Params.DamageTakenIncreasedSeconds > 0.0f ? Params.DamageTakenIncreasedPercent : 0.0f;
 	for (AActor* Each : Marked)
 	{
-		UCataclysmCursePassedOn::MarkOn(Each, Curse, AppliedEffectSeconds(Curse.Lays[0]) * CurseScaleOn(Each));
+		// FOR AS LONG AS THE CURSE ITSELF LASTS THERE, the user's debuff duration and the enemy's own stat included.
+		UCataclysmCursePassedOn::MarkOn(Each, Curse,
+			UCataclysmSkillEffects::SecondsLaidOn(Curse.Caster.Get(), Each, Curse.Lays[0],
+												  AppliedEffectSeconds(Curse.Lays[0]) * CurseScaleOn(Each)));
 	}
 }
 

@@ -4,8 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "GameplayTagContainer.h"
 #include "CataclysmCurseSpread.generated.h"
+
+class ACataclysmTether;
 
 /**
  * Marks a cursed creature as one whose curses pass on when it dies.
@@ -146,4 +149,46 @@ public:
 
 	FCataclysmCurseOfASkill Curse;
 	double HoldsUntil = 0.0;
+};
+
+/** One Support skill's curse as one enemy carries it: which running effects it is, and what deaths have added to it. */
+struct FCataclysmSupportCurse
+{
+	TWeakObjectPtr<AActor> Caster;
+	FString SkillName;
+	TArray<FGameplayTag> Lays;
+	TArray<FActiveGameplayEffectHandle> Effects;
+	TWeakObjectPtr<ACataclysmTether> Tie;
+	float SecondsAdded = 0.0f;
+};
+
+/**
+ * The Support curses an enemy carries, so they can be lengthened long after the use that laid them: "Each death within Feeding
+ * Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use" (VOI-ALL-A-2). Ruled by the
+ * coordinating session 2026-12-23: every Support curse of the user on living enemies, all its parts, by the same second.
+ *
+ * ITS PARTS: the effects the skill names; the increased damage taken it places beside them; the mark that passes it on at death;
+ * a hex's burn tick splashes; and the tie Entangle's enchantment binds. What rises from one who dies under a curse asks whether
+ * the curse is still there, so it needs nothing.
+ *
+ * THE EFFECTS BY THEIR HANDLES, so a curse that ran out or was cleansed is not taken for a later one of the same tag. A curse
+ * that passes to another enemy takes what was added along, because it is still the same use's.
+ */
+UCLASS(ClassGroup = (Cataclysm), meta = (BlueprintSpawnableComponent))
+class CATACLYSM_API UCataclysmSupportCurses : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Note that `Caster`'s Support skill `SkillName` has laid `Lays` on `Target`, in place of what it had laid there before. */
+	static void Note(AActor* Target, AActor* Caster, const FString& SkillName, const TArray<FGameplayTag>& Lays,
+					 ACataclysmTether* Tie = nullptr, float SecondsAdded = 0.0f);
+
+	/** `Next` has been given what `Dying` carried: note it there too. `OnlySkill` alone, or every one when it is empty. */
+	static void PassOn(const AActor* Dying, AActor* Next, const FString& OnlySkill = FString());
+
+	/** Make every Support curse of `Caster`'s on a living enemy last `Seconds` longer, each at most `MostSeconds` in all. */
+	static void LengthenAllOf(const AActor* Caster, float Seconds, float MostSeconds);
+
+	TArray<FCataclysmSupportCurse> Laid;
 };

@@ -111,7 +111,8 @@ public:
 	static bool DoesNotNotice(const AActor* Enemy, const AActor* Candidate);
 
 private:
-	static bool FrightenForExactly(AActor* Self, AActor* Enemy, float Seconds, const FVector& From);
+	static bool FrightenForExactly(AActor* Self, AActor* Enemy, float Seconds, const FVector& From, bool bDrawsIn = false,
+								   const AActor* DrawnTo = nullptr);
 	static float FearLeftOn(const AActor* Enemy);
 	static void FearSpreadsAndHurts(UCataclysmAbilitySystemComponent* Author);
 	static void Fall(UCataclysmAbilitySystemComponent* Author);
