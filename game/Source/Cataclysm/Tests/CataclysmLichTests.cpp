@@ -257,6 +257,7 @@ CATACLYSM_LICH_TEST(FCataclysmLichWalksOutOfItsSpellTest,
 		Lich->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
 		Lich->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
 		Brain->WindingUpAbility = WindingUp;
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f; // OR ITS OWN STEP LANDS IT AT ONCE.
 		Lich->Tick(0.0f);
 		return Lich->OneShotEndsAtSeconds <= 0.0f;
 	};

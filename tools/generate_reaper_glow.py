@@ -65,6 +65,9 @@ GLOW = {
                "alpha": f"0.4 * {SWELL}", "grow": "0.6 + 0.7 * {age}", "behind": True},
 }
 
+#: The effect's last part, which makes no particle (`system`).
+NOTHING = "Nothing"
+
 
 class Graph(fx.Graph):
     def scalar(self, name: str):
@@ -125,13 +128,11 @@ def system() -> None:
     made = System(SYSTEM)
     for name, spec in GLOW.items():
         made.emitter(name, spec)
-    # THE LAST EMITTER A SCRIPT ADDS IS LEFT NOT COMPILED (`generate_skill_effects.build`), and here one added and taken away
-    # again was not enough: the seventh, motes of frost, left white dots that never faded in a line behind a Reaper that
-    # walked. No still picture showed it (seen on film, 2026-12-23). So two are, and the film is looked at after a change.
-    for extra in ("Last", "AfterIt"):
-        made.emitter(extra, GLOW["Pool"])
-    for extra in ("AfterIt", "Last"):
-        effects.tool("RemoveEmitter", emitterToRemove=made.at(extra))
+    # THE LAST EMITTER A SCRIPT ADDS IS LEFT NOT COMPILED, white, not placed and never fading, and here taking a further one
+    # away again did not help (`generate_skill_effects.build` does that): on two films, 2026-12-23, whichever part was then the
+    # last stood as a line of white shapes behind a Reaper that walked. No still picture showed it. So the last one stays,
+    # and makes nothing.
+    made.emitter(NOTHING, {**GLOW["Pool"], "rate": 0.0})
     made.save()
 
 

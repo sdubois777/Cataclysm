@@ -995,6 +995,7 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmShieldbearerWalksOutOfItsWideSwingTest,
 		Shieldbearer->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
 		Shieldbearer->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
 		Brain->WindingUpAbility = WindingUp;
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f; // OR ITS OWN STEP LANDS IT AT ONCE.
 		Shieldbearer->Tick(0.0f);
 		return Shieldbearer->OneShotEndsAtSeconds <= 0.0f;
 	};

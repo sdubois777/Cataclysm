@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and four smaller corrections
+
+**SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The
+Reaper' is indistinguishable from other wraiths. I'm pretty sure there's an all black skin we can use for it, and then give it like an icy
+blue death glow so you can actually tell when it's near you."
+
+**THE REAPER** wears the Wraith pack's fourth skin on body, armour, helm and scythe; no other Wraith does. Over it lies a light of our own on
+its outline, and round it stand a light behind the helm, thin mist at its feet and a pale light on the ground that reaches 4.5 m, further than
+its scythe. The coordinating session's judgements: cold and quiet, no flame; every warning on the ground is drawn above it.
+**COST**, one Reaper, 1920 x 1080 on the owner's PC, 600 frames with it and 600 without: 0.26 ms of graphics time and 0.015 ms of the game's.
+Measured with a sixth part, sinking motes of frost, that was then taken out.
+**THE EFFECT'S LAST PART MAKES NOTHING, AND STAYS.** The editor's tool leaves the last part a script adds uncompiled: white, not placed and never
+fading. On film a line of white shapes stood behind a Reaper that walked; no still picture had shown it.
+**IT IS IN THE PACKAGE.** The skin is named in code only, so the cook is told of it, and a test fails when it would be missing.
+
+**AN ATTACK STRIKES WHEN IT IS SEEN TO.** The moment is the one at which the weapon is fastest, measured on the clips' files.
+- **The Diver's and the Centurion's ordinary blows** landed as the swing began. Now 0.39 and 0.32 s, and 0.17 to 0.22 s, into it.
+- **The Gatekeeper's Soulfall and Soul Harvest** were seen to strike 1.1 and 1.4 s before their blows. THE CLIP WAITS AND THE BLOW STAYS:
+  both warnings last exactly as long as the walk out of their area needs, 0.4 s + radius / 3.5, so a sooner blow would leave too little.
+- **NOT DONE: the Wraith's Soul Grab.** Its pack's shop page has not been read for whether its files may be opened, so it is not measured.
+
+**THE REST.**
+- **A creature that walks does not slide in what is left of an attack's clip**: now also the Shieldbearer after its Wide Swing and the Lich
+  after a spell.
+- **An attack held on an enemy ends when that enemy comes over to the player's side.** It went on against it.
+- **In a practice fight the question before the Consumption Threshold says "the practice fight is over"**, not "the run is lost".
+- **Iron Fortress says how its spike traps act**: they strike an enemy beside them every 3.1 seconds and nothing triggers them. No number
+  changed.
+- **The old hit sound, `Combat_HitShockwave`, is gone**, as the entry of 2026-12-22 said the loser would be.
+
+**LOOKED FOR AND NOT FOUND: a melee basic attack that running buffs do not hear.** Every one that lands is counted once, melee and ranged alike
+(`Cataclysm.BasicReach.ABasicAttackThatLandsIsABlowForARunningBuff`). Slipstream answers only a blow from behind.
+
+---
+
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
 
 **SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
@@ -393,7 +428,7 @@ a recording.
 - **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
   no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
   shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
-  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed (it was the old one, removed 2026-12-23).
 - **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
   delayed the first plays is likely and was not measured.
 
