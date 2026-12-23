@@ -16,6 +16,7 @@ class UStaticMeshComponent;
 class UCameraComponent;
 class UCataclysmEquipmentComponent;
 class UCataclysmInventoryComponent;
+class UCataclysmSkillTemplate;
 class UCataclysmWeaponSlotsComponent;
 class USpringArmComponent;
 struct FOnAttributeChangeData;
@@ -393,6 +394,13 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/**
+	 * Keep the body facing `Skill`'s aim until the blow it waits for has landed, while the legs walk where they walk.
+	 * Ruled 2026-12-22: before that, a walking player turned back to the way it walked before its blow landed. Called by
+	 * `UCataclysmSkillTemplate::WhenTheSwingConnects`; a later use takes the place of an earlier one.
+	 */
+	void FaceTheAimUntilTheBlowOf(UCataclysmSkillTemplate* Skill);
 
 	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
@@ -1267,6 +1275,12 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	/** Turn to the aim of the skill whose blow is waiting, or give the turning back to walking. Whether one is waiting. */
+	bool KeepFacingTheAim();
+
+	/** The skill whose aim the body faces until its blow. See `FaceTheAimUntilTheBlowOf`. */
+	TWeakObjectPtr<UCataclysmSkillTemplate> FacesTheAimOf;
 
 	/** The sight the camera was last darkened for, or 0. */
 	float SightDarknessRadius = 0.0f;

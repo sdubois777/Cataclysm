@@ -969,6 +969,7 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	const bool bFacesAnAim = KeepFacingTheAim();
 	const float Current = CameraBoom->TargetArmLength;
 
 	// Half a centimetre. FInterpTo approaches its target without ever arriving,
@@ -976,12 +977,39 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 	if (FMath::IsNearlyEqual(Current, TargetCameraDistance, 0.5f))
 	{
 		CameraBoom->TargetArmLength = TargetCameraDistance;
-		SetActorTickEnabled(false);
+		SetActorTickEnabled(bFacesAnAim);
 		return;
 	}
 
 	CameraBoom->TargetArmLength = FMath::FInterpTo(Current, TargetCameraDistance,
 		DeltaSeconds, CameraZoomInterpSpeed);
+}
+
+void ACataclysmPlayerCharacter::FaceTheAimUntilTheBlowOf(UCataclysmSkillTemplate* Skill)
+{
+	FacesTheAimOf = Skill;
+	// OFF, OR THE MOVEMENT COMPONENT TURNS A WALKING BODY BACK TO THE WAY IT WALKS between two ticks. `KeepFacingTheAim`
+	// switches it on again.
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	SetActorTickEnabled(true);
+}
+
+bool ACataclysmPlayerCharacter::KeepFacingTheAim()
+{
+	if (FacesTheAimOf.IsExplicitlyNull())
+	{
+		return false;
+	}
+	UCataclysmSkillTemplate* const Skill = FacesTheAimOf.Get();
+	if (Skill && Skill->IsWaitingForTheSwingToConnect() && !UCataclysmSkillEffects::IsDead(this))
+	{
+		Skill->FaceTheAim();
+		return true;
+	}
+	// THE BLOW HAS LANDED, OR ITS SKILL WAS CANCELLED OR IS GONE: walking turns the body again.
+	FacesTheAimOf.Reset();
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	return false;
 }
 
 void ACataclysmPlayerCharacter::ContinueFollowThrough()

@@ -1428,6 +1428,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingForTheSwingToConnect() const;
 
+	/** Turn the avatar's body to this use's aim, on the floor's plane. Nothing with no avatar. */
+	void FaceTheAim();
+
 	/**
 	 * The stat a worn row lengthens a skill's wind-up with, in seconds. Ruled
 	 * 2026-10-08, for "Point blank AOE skills have a 0.75-1.5 second cast delay
@@ -2074,6 +2077,9 @@ protected:
 	 * dealing its damage a second later.
 	 */
 	void WhenTheSwingConnects(TFunction<void()> Blow);
+
+	/** Whether this use turns a living player's body to its aim while its blow waits. Ruled 2026-12-22. */
+	bool TurnsItsPlayerUntilTheBlow() const;
 
 	/**
 	 * How long until the swing connects, from the character that is swinging.

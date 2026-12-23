@@ -46,6 +46,15 @@ an end. **A judgement, and the recommendation:** when the player walks, every sk
 because here the player walks on at 70% speed while a skill is in use (the owner, 2026-12-06); when the player stands, the whole body plays
 it. Path of Exile 2's planted feet would slide here. No source was found for how Diablo IV treats the legs.
 
+**THE BODY FACES THE AIM FROM THE PRESS UNTIL THE BLOW HAS LANDED, AND NO LONGER.** Ruled by the coordinating session on 2026-12-22. It
+completes the owner's decision of 2026-09-01, that a skill turns the character to what it is hitting: until now walking turned the body back
+within a few frames, before the blow landed. It is more than a picture:
+- What a strike leaves along the body's direction now lies the way the blow struck, also when the player walks: Molten Cleave's slag,
+  Earthquake's star, Upthrust's ridge and the bowls that open in a line.
+- A blow in the player's back is judged by the new facing too, without an exception.
+- The body follows the aim while the blow waits. It faces the cursor, not each enemy in turn, when a skill strikes many.
+- A skill whose blow waits for nothing, and a use cast from another place, hold nobody.
+
 ---
 
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works

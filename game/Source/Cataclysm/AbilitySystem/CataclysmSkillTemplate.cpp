@@ -944,19 +944,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// ACataclysmHellhoundCharacter uses a skill template and reaches this
 		// line every time it casts.
 		//
-		// NOT A LOCK. `bOrientRotationToMovement` is on, so a character that is
-		// walking is turned back toward its movement direction over the next few
-		// frames. Standing still, the facing stays. That is the behaviour the
-		// genre has: a glance toward the target rather than a snap that fights
-		// the player's movement.
-		const FVector Aim = AimDirection();
-		if (!Aim.IsNearlyZero())
-		{
-			FRotator Facing = Aim.Rotation();
-			Facing.Pitch = 0.0f;
-			Facing.Roll = 0.0f;
-			Self->SetActorRotation(Facing);
-		}
+		// AND A PLAYER'S BODY KEEPS FACING THE AIM UNTIL A BLOW THAT WAITS FOR ITS
+		// SWING HAS LANDED, walking or not: `WhenTheSwingConnects`, ruled
+		// 2026-12-22. Before that a walking player was turned back to the way it
+		// walked within a few frames and struck one way while facing another. A
+		// skill whose blow waits for nothing turns here and is held no longer.
+		FaceTheAim();
 
 		// A SKILL WITH EFFECTS OF ITS OWN DRAWS THOSE IN ITS PLACE, each at its moment (2026-12-22).
 		if (!DrawsItsOwnEffects())
@@ -1438,6 +1431,26 @@ float UCataclysmSkillTemplate::SwingWaitWithDelay(float WindUpSeconds, float Row
 	return WindUpSeconds + FMath::Max(0.0f, RowDelaySeconds);
 }
 
+void UCataclysmSkillTemplate::FaceTheAim()
+{
+	AActor* const Self = Avatar();
+	const FVector Aim = Self ? AimDirection() : FVector::ZeroVector;
+	if (!Aim.IsNearlyZero())
+	{
+		FRotator Facing = Aim.Rotation();
+		Facing.Pitch = 0.0f;
+		Facing.Roll = 0.0f;
+		Self->SetActorRotation(Facing);
+	}
+}
+
+bool UCataclysmSkillTemplate::TurnsItsPlayerUntilTheBlow() const
+{
+	// NOT A USE CAST FROM ANOTHER PLACE, which turned nobody when it began, and not a dead player's waiting blow, which
+	// still lands (issue #1549) and must not turn the body on the floor.
+	return !StartsElsewhere() && Cast<ACataclysmPlayerCharacter>(Avatar()) && !UCataclysmSkillEffects::IsDead(Avatar());
+}
+
 bool UCataclysmSkillTemplate::IsWaitingForTheSwingToConnect() const
 {
 	// ACTIVE INCLUDES A TIMER THAT HAS NOT STARTED COUNTING. A timer set in a
@@ -1499,6 +1512,13 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 	const FGameplayAbilityActorInfo* const HeldBy = GetCurrentActorInfo();
 	const TWeakObjectPtr<UAbilitySystemComponent> Holder = HeldBy ? HeldBy->AbilitySystemComponent.Get() : nullptr;
 	const FGameplayAbilitySpecHandle Held = GetCurrentAbilitySpecHandle();
+
+	// THE PLAYER'S BODY FACES THE AIM FROM THE PRESS UNTIL THIS BLOW, and no longer. Ruled 2026-12-22. The aim is asked
+	// again at the blow, so the body follows it and does not only keep the direction of the press.
+	if (TurnsItsPlayerUntilTheBlow())
+	{
+		CastChecked<ACataclysmPlayerCharacter>(Avatar())->FaceTheAimUntilTheBlowOf(this);
+	}
 	World->GetTimerManager().SetTimer(
 		SwingTimer,
 		FTimerDelegate::CreateWeakLambda(this, [this, Blow, Holder, Held]()
@@ -1517,6 +1537,12 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 				EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 						   GetCurrentActivationInfo(), true, true);
 				return;
+			}
+			// AT THE AIM IN THE MOMENT OF THE BLOW, so what the blow leaves on the ground along the body's direction (Molten
+			// Cleave's slag, Earthquake's star, Upthrust's ridge) lies the way the blow struck.
+			if (TurnsItsPlayerUntilTheBlow())
+			{
+				FaceTheAim();
 			}
 			Blow();
 		}),
