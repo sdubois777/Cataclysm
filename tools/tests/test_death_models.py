@@ -10,10 +10,11 @@ import pytest
 np = pytest.importorskip("numpy")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 
+import death_coffin_shapes as coffins  # noqa: E402
 import death_grave_shapes as graves  # noqa: E402
 import death_shapes as shapes  # noqa: E402
 
-MODELS = shapes.MODELS | graves.MODELS
+MODELS = shapes.MODELS | graves.MODELS | coffins.MODELS
 CLOSED = [name for name in MODELS if name not in ("linen", "burial_cloth", "face", "face_small") and not name.startswith("grass")]
 
 
@@ -201,3 +202,26 @@ def test_the_teeth_are_photographed_from_the_side_they_stand_out_on():
     for corners, them in ((fine, faces), (one.open, one.faces)):
         a, b, c = (corners[[face[k] for face in them]] for k in range(3))
         assert np.cross(b - a, c - a)[:, 0].min() > 0
+
+
+def test_the_carried_coffin_hangs_between_two_poles_that_stick_out_at_both_ends():
+    one = coffins.carried_coffin()
+    box = one.open[np.abs(one.open[:, 1]) < 37]
+    box = box[box[:, 2] > coffins.BOTTOM + 1]
+    assert 218 < np.ptp(box[:, 0]) < 232
+    for side in (-1, 1):
+        pole = one.open[(np.abs(one.open[:, 1] - side * coffins.APART) < 7) & (np.abs(one.open[:, 2]) < 6)]
+        assert pole[:, 0].min() < box[:, 0].min() - 50 and pole[:, 0].max() > box[:, 0].max() + 50
+        # NOUGHT is where the hands hold it.
+        ends = pole[np.abs(pole[:, 0]) > 125]
+        assert abs(ends[:, 2].mean()) < 1.5
+    # Nothing of the coffin is in the way of a hand on the pole.
+    assert np.abs(box[:, 1]).max() < coffins.APART - coffins.THICK
+
+
+def test_the_fallen_coffin_lies_on_the_floor_and_so_does_what_came_off():
+    one = coffins.fallen_coffin()
+    number = np.floor(one.phase)
+    assert -3 < one.open[:, 2].min() < 1
+    for piece in sorted(set(number))[-5:]:
+        assert -3 < one.open[number == piece, 2].min() < 3

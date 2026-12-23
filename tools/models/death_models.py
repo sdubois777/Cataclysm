@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
+import death_coffin_shapes as coffins  # noqa: E402
 import death_grave_shapes as graves  # noqa: E402
 import death_shapes as shapes  # noqa: E402
 import numpy as np  # noqa: E402
@@ -267,6 +268,15 @@ def show_grave(m):
     return (-60, 0, 40), [((-130, -330, 170), (-90, 40, 40), 58), ((60, -230, 70), (30, 0, 25), 52)]
 
 
+def show_coffin(m):
+    put(coffins.carried_coffin(), m, (-40, 150, 112), (0, 0, -8))
+    for x in (-128, 0, 128):
+        for side in (-1, 1):
+            kit.person(230.0, (-40 + x + 14 * side, 150 + 78 * side - 0.14 * x, 0), (0.05, 0.05, 0.05))
+    put(coffins.fallen_coffin(), m, (-20, -130, 0), (0, 0, 10))
+    return (-10, 10, 60), [((-260, -160, 260), (-40, 150, 115), 40), ((150, -60, 210), (-40, 150, 112), 40), ((-190, -370, 180), (-30, -130, 25), 40), ((210, -330, 230), (-10, -130, 25), 40)]
+
+
 def show_arm(m):
     for place, turn in (((-120, 30, 0), (0, -80, -70)), ((40, -60, 40), (0, 0, 20))):
         put(graves.arm(), m, place, turn)
@@ -276,7 +286,7 @@ def show_arm(m):
 
 
 SHOWS = {"loose": show_loose, "long": show_long, "linen": show_linen, "cloth": show_cloth, "face": show_face, "iron": show_iron, "knife": show_knife,
-         "neck": show_neck, "grave": show_grave, "arm": show_arm}
+         "neck": show_neck, "grave": show_grave, "coffin": show_coffin, "arm": show_arm}
 
 
 def look(folder, what):
@@ -300,7 +310,7 @@ def main():
     if what == "pictures":
         shared.pictures(folder, names, pairs, shapes.BOXES, "death", "rough_shade_cover")
     elif what == "export":
-        shared.export(folder, names, {name: make for name, (make, _) in (shapes.MODELS | graves.MODELS).items()}, shapes.further_places, shapes.corner_colours, "death_things")
+        shared.export(folder, names, {name: make for name, (make, _) in (shapes.MODELS | graves.MODELS | coffins.MODELS).items()}, shapes.further_places, shapes.corner_colours, "death_things")
     for name in (names or SHOWS) if what == "look" else ():
         look(folder, name)
 

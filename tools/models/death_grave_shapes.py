@@ -129,8 +129,11 @@ def grass(seed: int) -> Body:
 # coffins --------------------------------------------------------------------------------------------------------------------------------
 
 
-def plank(left, right, away, thick, rng, ends=(None, None), columns=4, number=0) -> Body:
-    """A board between two lines of points, its front looking `away`. An end may be torn: how far each column of it reaches past the line."""
+def plank(left, right, away, thick, rng, ends=(None, None), columns=4, number=0, u=None, box="wood", warp=0.35) -> Body:
+    """A board between two lines of points, its front looking `away`. An end may be torn: how far each column of it reaches past the line.
+
+    `u` says where in the picture each row lies; a board of more than a metre needs it, for the picture is only a metre long.
+    """
     left, right = np.asarray(left, float), np.asarray(right, float)
     away = np.asarray(away, float) / np.linalg.norm(away)
     share = np.linspace(0, 1, columns)
@@ -140,20 +143,20 @@ def plank(left, right, away, thick, rng, ends=(None, None), columns=4, number=0)
             way = front[row] - front[near]
             front[row] += way / np.linalg.norm(way, axis=1, keepdims=True) * np.asarray(reach, float)[:, None]
     # OLD WOOD WARPS: a little across and a little along.
-    front = front + away * (0.35 * np.sin(share * TAU * 0.5 + rng.uniform(0, 6))[None, :, None] + 0.35 * np.sin(np.linspace(0, 3, len(front)) + rng.uniform(0, 6))[:, None, None])
+    front = front + away * warp * (np.sin(share * TAU * 0.5 + rng.uniform(0, 6))[None, :, None] + np.sin(np.linspace(0, 3, len(front)) + rng.uniform(0, 6))[:, None, None])
     back = front - away * thick
     far = np.r_[0, np.cumsum(np.linalg.norm(np.diff((left + right) / 2, axis=0), axis=1))] / 100
     first = rng.uniform(0, max(0.02, 0.96 - far[-1]))
-    u = np.clip(first + far, 0, 1)
+    u = np.clip(first + far, 0, 1) if u is None else np.asarray(u, float)
     wide = np.linalg.norm(right - left, axis=1).max() / 50
     low = rng.uniform(0, max(0.01, 1 - wide))
     v = low + min(wide, 1 - low) * share
     way = front[-1].mean(0) - front[0].mean(0)
     side = (right - left).mean(0)
-    parts = [facing(front, u[:, None], v[None], "wood", away), facing(back, u[:, None], 1 - v[None], "wood", -away)]
+    parts = [facing(front, u[:, None], v[None], box, away), facing(back, u[:, None], 1 - v[None], box, -away)]
     for k, sign in ((0, -1), (-1, 1)):
-        parts.append(facing(np.stack((front[:, k], back[:, k]), 1), u[:, None], np.array((v[k], np.clip(v[k] + 0.05 * (1 if v[k] < 0.5 else -1), 0, 1)))[None], "wood", sign * side))
-        parts.append(facing(np.stack((front[k], back[k]), 1), np.array((u[k], np.clip(u[k] + 0.03 * (1 if u[k] < 0.5 else -1), 0, 1)))[None], v[:, None], "wood", sign * way))
+        parts.append(facing(np.stack((front[:, k], back[:, k]), 1), u[:, None], np.array((v[k], np.clip(v[k] + 0.05 * (1 if v[k] < 0.5 else -1), 0, 1)))[None], box, sign * side))
+        parts.append(facing(np.stack((front[k], back[k]), 1), np.array((u[k], np.clip(u[k] + 0.03 * (1 if u[k] < 0.5 else -1), 0, 1)))[None], v[:, None], box, sign * way))
     return numbered(join(parts), number, rng)
 
 
