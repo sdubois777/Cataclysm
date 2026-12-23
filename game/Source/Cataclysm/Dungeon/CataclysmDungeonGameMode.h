@@ -1510,12 +1510,27 @@ public:
 	/**
 	 * Moves every drop within `StairwellDropClearanceCm` of the stairs straight out to `StairwellDropMovedToCm`, onto a
 	 * floor cell, because the stairs take the player on contact: walking to pick it up would take them out of the dungeon
-	 * with the loot still on the floor. For a cleared Horde arena's stairwell and for the Void Nexus, which dies on the way
-	 * out. Issue #3205.
+	 * with the loot still on the floor. For a cleared Horde arena's stairwell and for a Cataclysm's boss, which begins its
+	 * fight on the way out. Issue #3205.
 	 *
 	 * @return how many were moved
 	 */
 	int32 MoveDropsOutOfTheStairsReach();
+
+	/**
+	 * When the player stands within the stairs' reach, the stairs ignore them until they have stepped off, because the
+	 * stairs take the player on contact. For stairs that open where the player may be standing: a cleared Horde arena's and
+	 * those under a Cataclysm's boss.
+	 *
+	 * @param Standing the player's pawn; the first player controller's when null
+	 */
+	void AskAPlayerOnTheStairsToStepOff(const APawn* Standing = nullptr);
+
+	/**
+	 * Told by a creature that has died, once everything it drops lies on the floor. When it is a Cataclysm's boss, what fell
+	 * on the way out is moved out of its reach: its own loot falls after its death is announced, and the hoard before.
+	 */
+	static void NoteTheLootHasFallen(const class ACataclysmEnemyCharacter& Dead);
 
 	/**
 	 * The cell a cleared Horde arena's stairwell stands on: the floor cell nearest the plan's middle that

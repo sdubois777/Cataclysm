@@ -622,6 +622,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// 2026-11-26). Beside the curses' rises, outside the killer's block, reading the last blow itself.
 	UCataclysmNecromancerArmy::EnemyDied(this);
 
+	// AND ALL IT DROPS LIES ON THE FLOOR NOW, which a Cataclysm's boss's way out asks to know.
+	ACataclysmDungeonGameMode::NoteTheLootHasFallen(*this);
+
 	// WHAT DYING LOOKS LIKE, AND HOW LONG THE BODY IS KEPT FOR IT. Before
 	// issue #522 a creature played nothing and was gone within a frame.
 	CorpseSeconds = PlayDeathAnimation();

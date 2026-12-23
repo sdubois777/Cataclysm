@@ -765,7 +765,9 @@ void UCataclysmMadness::AddWeaponDamage(FCataclysmMadnessBlow& Blow)
 	{
 		return;
 	}
-	const float Added = UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Author));
+	// LOWERED WHILE THE CHARACTER WHOSE WEAPON IT IS CARRIES WITHERED TOUCH, though the enemy deals it. Ruled 2026-12-23.
+	const float Added = UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Author))
+		* UCataclysmSkillEffects::KeptUnderWitheredTouch(Author->GetAvatarActor());
 	if (Blow.HealthLimit >= 0.0f)
 	{
 		Blow.HealthLimit = FMath::Max(0.0f, Blow.HealthLimit - Blow.Took);

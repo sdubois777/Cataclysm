@@ -17,6 +17,8 @@ the coordinating session on 2026-12-23:
 - **What each does in place of moving its user, judgements.** The three spins strike round the place they are cast from. The two flickers strike
   13 times in 4 seconds, one enemy a strike, the one struck least so far and then the nearest, within 10 metres and never through a wall; a
   death does not lengthen the dance. Pale Rider is one blow along the 14 metres it would have ridden, from the device toward its enemy.
+- **A gadget or a Tyrant's Minion casts a flicker's copy only at an enemy no wall hides.** With none in sight nothing is cast, and the cast
+  stays ready. **A flicker's copy sets off none of a Necromancer's remains**, as the player's own flicker sets off none.
 - **A Tyrant's Minion casts them too**, because it refuses what a skill gadget refuses. A summon and The Whole Weight, which is held before it
   lands, are still refused, and Wild Magic and repeats still leave all six out.
 
@@ -25,7 +27,9 @@ and 4.6, so nobody could walk away from it.
 
 **THE WORDS ABOUT A NODE STAND IN A COLUMN BESIDE THE TREE**, in the passive tree and the empire tree (issue #1080). Each line of a capstone's
 options used to take height from the tree, which shrank as they opened. The question before a capstone is bought stays in view when the text
-is scrolled. A node's name stands to the left of its mark where the panel's right edge would cut it off.
+is scrolled; it takes at most half the column and scrolls by itself when it is longer, as a respec's warning can be. The text of another node
+begins at its top. A node's name stands to the left of its mark where the panel's right edge would cut it off, and the name of a capstone's
+taken option stays whole inside the panel.
 
 **CREATURES.**
 - **The Psyker and the Warlord walk out of the rest of an attack** when they walk, and no longer slide in it.
@@ -33,16 +37,21 @@ is scrolled. A node's name stands to the left of its mark where the panel's righ
   is still 0.5 s.
 - **The attacks of the Warlord, the Gatekeeper and the Death boss are marked on the floor.** Each begins its fight on the steps of the way out,
   so an attack begun there was marked 60 cm up. In all four boss rooms the steps are away until the boss is dead, as the Void Nexus's were.
+- **The steps never take a player away from a dead boss's loot.** Ruled 2026-12-23, for every arena and all four bosses: a player who stands
+  where the steps come back has to step off first, and what the boss and the hoard dropped is moved out of the steps' reach.
 - **A stun stops a charge at once**, not at the creature's next decision up to 0.25 s later.
 
 **RULES THAT MISSED A CASE.**
 - **A timed aura always makes its last pulse.** Seven of them made it or not by chance: Living Pyre pulsed five times or six.
 - **Three immunities to crowd control hold against the drawback that makes it last longer**: the enchantment for being below 30% HP, the Demon
   King's Regalia's 6-piece bonus and Wearer of the Dead. They were 100 resistance, which the drawback lowers to 30 to 60. As
-  with the Ravager's, the Necromancer's and the Bulwark's, the immunity also refuses slows and staggers, which 100 resistance did not.
-- **A floor whose Commander runs away under Morale Break has another**, so March of Progress still has armour to earn there; and **a Plague
-  Harbinger that runs away takes its trail with it**.
-- **Withered Touch on the player** also lowers Orbit's damage and that of the nodes that hurt moved enemies. **Reap Again** keeps a held rack of
+  with the Ravager's, the Necromancer's and the Bulwark's, the immunity also refuses slows and staggers, which 100 resistance did not. While it
+  holds nothing lowers movement speed, a drawback on gear included; only the slowdown from using a skill stays.
+- **A floor whose Commander runs away under Morale Break has another**, so March of Progress still has armour to earn there; a Commander that was
+  killed is not replaced, after a load either. **A Plague Harbinger that runs away takes its trail with it**.
+- **Withered Touch on the player** also lowers Orbit's damage, that of the nodes that hurt moved enemies, the Avatar of Madness' Run, the Soul
+  Collector's drain through the Siphon, and what a blow between enemies deals of the player's weapon damage. Ruled 2026-12-23, so that no share
+  of the player's weapon damage is left out. **Reap Again** keeps a held rack of
   throws off its cooldown. **Calculated Risk** counts evasion that a condition gives now. **Conflagration** passes a burn on from a death in a
   minion's ring too.
 

@@ -27,7 +27,8 @@
  * does for the merchant. That many seconds after the command it makes the character level 30, spends ten class passive
  * points and ten attribute points, begins a run if none is being played and makes one of its dungeons due in three days.
  * Then, for each screen, it opens it and captures the button at rest, after the first press, and after the second, and last
- * the empire tree's screen once. Each
+ * the empire tree's screen once, and the Shadow's and the Necromancer's trees with an option of each capstone taken, whose
+ * names stand at the panel's left edge. Each
  * capture writes a "RESPEC SHOT n" line with the button's words and the screen's. It has no automated test: it is a
  * camera, and its captures are its check. IT SPENDS AND RESPECS FOR REAL, so use it in `L_Sandbox`, which saves nothing.
  */
@@ -152,6 +153,47 @@ namespace CataclysmRespecShots
 			FScreenshotRequest::RequestScreenshot(/*bInShowUI=*/true);
 			UE_LOG(LogCataclysm, Log, TEXT("RESPEC SHOT 7: the empire tree"));
 		});
+		// AND THE TWO CLASS TREES WHOSE CAPSTONES STAND IN THE LEFTMOST COLUMN, each with an option taken: is a name cut off?
+		After(19.0f, [World]()
+		{
+			ACataclysmPlayerController* Still = ControllerIn(World);
+			ACataclysmPlayerState* Theirs = Still ? Still->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+			if (!Theirs)
+			{
+				return;
+			}
+			FCataclysmPassiveAllocation Taken;
+			for (const TCHAR* Tree : { TEXT("Shadow"), TEXT("Necromancer") })
+			{
+				for (const int32 At : { 25, 50, 100, 200 })
+				{
+					const FName Capstone(*FString::Printf(TEXT("%s_capstone_%d"), Tree, At));
+					Taken.Add(Capstone, 1);
+					Taken.SetChosenOption(Capstone, FCString::Strcmp(Tree, TEXT("Shadow")) == 0 ? 2 : 3);
+				}
+			}
+			Theirs->SetPassiveAllocation(Taken, TArray<FName>());
+			Still->ToggleEmpireTree(); // Closes it.
+			Still->TogglePassiveTree();
+		});
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			const TCHAR* const Tree = Index == 0 ? TEXT("Shadow") : TEXT("Necromancer");
+			After(20.0f + 3.0f * Index, [World, Tree]()
+			{
+				if (UCataclysmPassiveTreeWidget* Screen = ScreenIn<UCataclysmPassiveTreeWidget>(World))
+				{
+					Screen->ShowTree(Tree);
+				}
+			});
+			After(22.0f + 3.0f * Index, [World, Tree, Index]()
+			{
+				const UCataclysmPassiveTreeWidget* Screen = ScreenIn<UCataclysmPassiveTreeWidget>(World);
+				FScreenshotRequest::RequestScreenshot(/*bInShowUI=*/true);
+				UE_LOG(LogCataclysm, Log, TEXT("RESPEC SHOT %d: %s"), 8 + Index,
+					   Screen ? *Words(Screen->TreeText()) : TEXT("the screen is not open"));
+			});
+		}
 	}
 }
 
@@ -173,7 +215,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmRespecShotsComm
 			World->GetTimerManager().SetTimer(
 				Opening, FTimerDelegate::CreateStatic(&CataclysmRespecShots::Begin, TWeakObjectPtr<UWorld>(World)), Start,
 				false);
-			Ar.Logf(TEXT("Respec shots: the first screen opens at %.1f s; 7 captures follow it in 17 real seconds."), Start);
+			Ar.Logf(TEXT("Respec shots: the first screen opens at %.1f s; 9 captures follow it in 25 real seconds."), Start);
 		}));
 
 #endif // !UE_BUILD_SHIPPING

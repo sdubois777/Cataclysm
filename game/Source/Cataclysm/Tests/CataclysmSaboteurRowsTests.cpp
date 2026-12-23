@@ -7,8 +7,12 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
@@ -221,6 +225,32 @@ CATACLYSM_SABOTEUR_ROWS_TEST(FCataclysmSaboteurRowsCalculatedRiskTest,
 	TestEqual(TEXT("BESIDE A GADGET SENTRY NETWORK'S 10% COUNTS TOO: 160"), GadgetDamage(), 160.0f, 0.01f);
 	TestEqual(TEXT("control: and the evasion itself stays nought"),
 			  Player.System->StatForSkill(FName(TEXT("evasion")), FGameplayTagContainer(), -1.0f), 0.0f, 0.001f);
+
+	// AND A CHARACTER IN THE AVATAR OF MADNESS' TREE AS WELL. Not Where You Stood at 4 points: 6% while a mad enemy is within
+	// 10 metres.
+	Allocation.Add(FName(TEXT("AvatarofMadness_basic_d_b1")), 4);
+	TMap<FName, FCataclysmStatInputs> InBothTrees;
+	for (const TPair<FName, TArray<FCataclysmStatModifier>>& Granted :
+		 UCataclysmPassiveTree::ModifiersFor(Allocation, UCataclysmPassiveTree::LoadNodeTable(),
+											 UCataclysmPassiveTree::LoadEffectTable(), {FName(TEXT("War")), FName(TEXT("Void"))}))
+	{
+		InBothTrees.FindOrAdd(Granted.Key).Modifiers = Granted.Value;
+	}
+	InBothTrees.FindOrAdd(FName(TEXT("evasion"))).Base = 10.0f;
+	InBothTrees.FindOrAdd(FName(TEXT("attack_damage"))).Base = 100.0f;
+	Player.System->SetStatInputs(MoveTemp(InBothTrees));
+	ACataclysmEnemyCharacter* Enemy =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-500.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: an enemy 5 metres away"), Enemy))
+	{
+		return false;
+	}
+	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	TestEqual(TEXT("control: with no enemy mad it is still 160"), GadgetDamage(), 160.0f, 0.01f);
+	TestTrue(TEXT("set-up: the enemy goes mad"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Player.Character, Enemy, UCataclysmTeams::MadnessTag(), 10.0f)
+				 && UCataclysmMadness::MadEnemiesNear(Player.Character) == 1);
+	TestEqual(TEXT("**AND THE 6% A MAD ENEMY NEAR GIVES COUNTS TOO: 178**"), GadgetDamage(), 178.0f, 0.01f);
 	return true;
 }
 

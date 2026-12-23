@@ -4114,6 +4114,32 @@ FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
 	return Best;
 }
 
+void ACataclysmDungeonGameMode::AskAPlayerOnTheStairsToStepOff(const APawn* Standing)
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
+	if (IsValid(Stairs) && Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+}
+
+void ACataclysmDungeonGameMode::NoteTheLootHasFallen(const ACataclysmEnemyCharacter& Dead)
+{
+	const UWorld* World = Dead.GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const TActorIterator<ACataclysmDungeonGameMode> Mode(World);
+	if (Mode && Mode->CataclysmBoss.Get() == &Dead)
+	{
+		const int32 Moved = Mode->MoveDropsOutOfTheStairsReach();
+		UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: %d of the boss's drops moved out of the stairs' reach"), Moved);
+	}
+}
+
 int32 ACataclysmDungeonGameMode::MoveDropsOutOfTheStairsReach()
 {
 	UWorld* World = GetWorld();
@@ -4178,14 +4204,7 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwel
 	const FVector Where = CurrentFloor->WorldOfCell(Cell);
 	Stairs->PlaceAt(Where);
 
-	// A PLAYER ALREADY STANDING THERE IS NOT TAKEN OUT, because the stairs take the player on contact: they step off,
-	// and the next time they step on, they leave.
-	const APlayerController* Controller = World->GetFirstPlayerController();
-	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
-	if (Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
-	{
-		Stairs->RequireThePlayerToLeaveFirst();
-	}
+	AskAPlayerOnTheStairsToStepOff(Standing);
 
 	// AND NO DROP IS LEFT WITHIN THE STAIRS' REACH, for the same reason.
 	const int32 Moved = MoveDropsOutOfTheStairsReach();
@@ -7793,6 +7812,9 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss died on floor %d; the stairs are open"),
 		   FloorNumber);
 	StandTheStairsClearOfTheBoss();
+	// A PLAYER WHO FOUGHT IT IN THE MIDDLE STANDS ON THE WAY OUT NOW, and would be taken from the boss's loot at the next
+	// look, a quarter of a second away. Its loot is moved once all of it has fallen: `NoteTheLootHasFallen`.
+	AskAPlayerOnTheStairsToStepOff();
 	RefreshFloorModifierPanel();
 
 	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,
@@ -20741,6 +20763,8 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
+	// MARCH OF PROGRESS: THIS FLOOR'S COMMANDER KILLED.
+	Out.bCommanderSlain = bMarchOfProgressCommanderSlain;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
 	if (FloorBrief.bWaveWalksIn)
 	{
@@ -21032,6 +21056,14 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		Nexus->GoOnFromASave(State.VoidNexusFightSeconds, State.VoidNexusDarkSeals);
 	}
 	StandTheStairsClearOfTheBoss();
+	// SAVED ON THE WAY OUT AFTER THE BOSS'S DEATH, THE PLAYER COMES BACK ON IT, so it waits for them to step off again. The
+	// player is not in their place yet, so it is asked whoever stands where; one who is elsewhere ends it at the first look.
+	if (IsTheCataclysmBossFloor() && CataclysmBossNow() == nullptr && IsValid(Stairs))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+	// AND WHETHER THIS FLOOR'S COMMANDER WAS KILLED, or one chosen after a Morale Break would pay for the floor again.
+	bMarchOfProgressCommanderSlain = State.bCommanderSlain;
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
 	// queued its wave again, and `FCataclysmSaveApply::DungeonFloorInto` cleared only what of it had arrived, so the

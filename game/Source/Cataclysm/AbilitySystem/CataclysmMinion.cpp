@@ -937,12 +937,22 @@ TArray<AActor*> ACataclysmMinion::HostilesWithin(float Reach) const
 	return Within;
 }
 
+TArray<AActor*> ACataclysmMinion::HostilesInSightWithin(float Reach) const
+{
+	TArray<AActor*> Within = HostilesWithin(Reach);
+	Within.RemoveAll([this](const AActor* Each)
+	{
+		return !UCataclysmStrikeSkill::NoWallHides(Each, GetActorLocation(), this, Summoner.Get());
+	});
+	return Within;
+}
+
 AActor* ACataclysmMinion::MostHealthWithinReach() const
 {
 	return MostHealthWithin(ReachCm);
 }
 
-AActor* ACataclysmMinion::MostHealthWithin(float Reach) const
+AActor* ACataclysmMinion::MostHealthWithin(float Reach, bool bOnlyInSight) const
 {
 	if (SummonersGadgetStat(GadgetsTargetMostHealthStat) <= 0.0f)
 	{
@@ -955,7 +965,7 @@ AActor* ACataclysmMinion::MostHealthWithin(float Reach) const
 	AActor* Most = nullptr;
 	float MostHealth = 0.0f;
 	double MostDistanceSquared = 0.0;
-	for (AActor* Each : HostilesWithin(Reach))
+	for (AActor* Each : bOnlyInSight ? HostilesInSightWithin(Reach) : HostilesWithin(Reach))
 	{
 		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Each);
 		const float Health =
@@ -1167,7 +1177,11 @@ TArray<AActor*> ACataclysmMinion::VolleyTargets() const
 	// WITHIN ITS SKILL'S REACH, as its own clock's cast aims (S4), and not its type row's.
 	FCataclysmWeaponSkill Skill;
 	const float Reach = SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) ? SkillGadgetReachCm(Skill) : 0.0f;
-	return Reach > 0.0f ? HostilesWithin(Reach) : TArray<AActor*>();
+	if (Reach <= 0.0f)
+	{
+		return TArray<AActor*>();
+	}
+	return AsADeviceCasts(Skill).Params.bStrikesOneInTurn ? HostilesInSightWithin(Reach) : HostilesWithin(Reach);
 }
 
 FCataclysmCastOfAVolley ACataclysmMinion::CastOfAVolleyFor(int32 UseNumber) const
@@ -4328,10 +4342,15 @@ bool ACataclysmMinion::StartPlayersSkillFromHere(AActor* Player, const FCataclys
 		// instead of the nearest", THE ONE HOLDING THE MOST HEALTH NOW WITHIN THAT SAME REACH (stack 2, item 4; S9).
 		// Null without the row, and null for anything that is not a gadget, a Tyrant's Minion included; then the
 		// nearest.
-		AActor* Target = MostHealthWithin(SkillReachCm);
+		//
+		// ONLY ONE NO WALL HIDES, for a skill that strikes one enemy in turn: its strikes pass over the others, and a cast at
+		// one of those would spend the device's wait on nobody. See `UCataclysmStrikeSkill::WhoseTurnItIs`.
+		const bool bOnlyInSight = Skill.Params.bStrikesOneInTurn;
+		AActor* Target = MostHealthWithin(SkillReachCm, bOnlyInSight);
 		if (!Target)
 		{
-			const TArray<AActor*> Within = HostilesWithin(SkillReachCm);
+			const TArray<AActor*> Within =
+				bOnlyInSight ? HostilesInSightWithin(SkillReachCm) : HostilesWithin(SkillReachCm);
 			Target = Within.IsEmpty() ? nullptr : Within[0];
 		}
 		if (!Target)

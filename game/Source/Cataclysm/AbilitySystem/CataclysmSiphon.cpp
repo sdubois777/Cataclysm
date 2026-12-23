@@ -186,7 +186,10 @@ float FCataclysmSiphon::DrainOnce(ACataclysmCharacterBase* Holder)
 	{
 		return 0.0f;
 	}
-	const float Base = UCataclysmSkillEffects::WeaponDamageOf(System) * Percent / 100.0f;
+	// WITHERED TOUCH ON THE HOLDER LOWERS IT, as every share of a character's weapon damage: once, here, because
+	// `ApplyDirectDamage` asks nothing about the curse. Ruled 2026-12-23.
+	const float Base = UCataclysmSkillEffects::WeaponDamageOf(System) * Percent / 100.0f
+		* UCataclysmSkillEffects::KeptUnderWitheredTouch(Holder);
 	if (Base <= 0.0f)
 	{
 		return 0.0f;

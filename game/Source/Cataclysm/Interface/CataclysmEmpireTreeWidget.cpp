@@ -536,10 +536,7 @@ void UCataclysmEmpireTreeWidget::RefreshDisplay()
 	{
 		RefusalLabel->SetText(RefusalText());
 	}
-	if (DescriptionLabel)
-	{
-		DescriptionLabel->SetText(DescriptionText());
-	}
+	ShowDescription();
 	if (RespecLabel)
 	{
 		RespecLabel->SetText(RespecText());
@@ -724,10 +721,19 @@ void UCataclysmEmpireTreeWidget::HandleNodeHovered(FName Node)
 	}
 	LastTouched = Node;
 	PlaceNodeName();
-	if (DescriptionLabel)
+	ShowDescription();
+}
+
+void UCataclysmEmpireTreeWidget::ShowDescription()
+{
+	if (!DescriptionLabel)
 	{
-		DescriptionLabel->SetText(DescriptionText());
+		return;
 	}
+	DescriptionLabel->SetText(DescriptionText());
+	// THE SAME TEXT WHETHER AN OPTION IS BEING CHOSEN OR NOT, so only another node begins at the top.
+	UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother(
+		DescriptionLabel, (ChoosingOptionFor.IsNone() ? LastTouched : ChoosingOptionFor).ToString(), LastDescribed);
 }
 
 void UCataclysmEmpireTreeWidget::HandleRespecClicked()
@@ -1129,11 +1135,8 @@ void UCataclysmEmpireTreeWidget::PlaceChosenOptionLabels()
 		const FString Caption = ChosenOptionCaptionFor(ChosenOptionLabelNodes[Index]);
 		Label->SetText(FText::FromString(Caption));
 		Label->SetVisibility(Caption.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(Label->Slot))
-		{
-			Placement->SetPosition(UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(NodeCentreOnPanel(*Row),
-																							MarkSizeOnPanel(*Row)));
-		}
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Label, NodeCentreOnPanel(*Row), MarkSizeOnPanel(*Row),
+														 CanvasSize().X);
 	}
 }
 

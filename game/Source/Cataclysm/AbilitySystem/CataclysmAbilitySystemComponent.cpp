@@ -2233,7 +2233,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 
 	// AND CALCULATED RISK'S "FOR EVERY 1% OF EVASION CHANCE YOU WOULD HAVE HAD FROM ALL SOURCES", LAST: the `evasion` line with
 	// its removal rows left out, ON THE READINGS IN HAND, so evasion that a condition or a count gives now is in it. Until
-	// 2026-12-23 it was evaluated with an empty state, and nine rows of the Saboteur's own tree gave it nothing. Not asked
+	// 2026-12-23 it was evaluated with an empty state, and seven rows of the Saboteur's own tree gave it nothing. Not asked
 	// for as a stat, because that would fill the conditions again.
 	if (bSomeRowAsksEvasionBeforeRemoval)
 	{
@@ -2249,9 +2249,22 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 				}
 			}
 		}
+		// AND WITH THE MAD ENEMIES NEAR COUNTED WHEN ONE OF ITS ROWS ASKS (the Avatar of Madness, for a character in both
+		// trees). COUNTED HERE and not by `WithEnemiesInReach`, which fills some of its readings by filling the conditions
+		// again and would come back to this place without end; the count itself asks no stat.
+		FCataclysmStatConditions ForEvasion = State;
+		if (Kept.ContainsByPredicate([](const FCataclysmStatModifier& Row)
+			{
+				return Row.Condition == ECataclysmStatCondition::MadEnemyNear
+					|| Row.Condition2 == ECataclysmStatCondition::MadEnemyNear
+					|| Row.Scale == ECataclysmStatScale::PerMadEnemyNear;
+			}))
+		{
+			ForEvasion.MadEnemiesNear = UCataclysmMadness::MadEnemiesNear(GetAvatarActor());
+		}
 		const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
 		State.EvasionBeforeRemoval = Line
-			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(), State).Final)
+			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(), ForEvasion).Final)
 			: (Combat ? Combat->GetEvasion() : 0.0f);
 	}
 	return State;

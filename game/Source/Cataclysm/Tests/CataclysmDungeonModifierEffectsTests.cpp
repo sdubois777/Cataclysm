@@ -44349,6 +44349,37 @@ bool FCataclysmMoraleBreakCommanderAndTrailTest::RunTest(const FString& Paramete
 	}
 	TestEqual(TEXT("**and the only trails left are those of Harbingers still here**"), Mode->PlagueHarbingerTrailPatches(),
 			  TheOthers);
+
+	// ONE COMMANDER A FLOOR, A LOAD INCLUDED: killed and paid for, saved, the floor built again as a load builds it, and
+	// asked to choose as the end of a flight asks. CONTROL: the same without the kill in the record chooses one.
+	TestFalse(TEXT("control: a save before the kill holds none"), Mode->FloorRuleStateNow().bCommanderSlain);
+	ACataclysmEnemyCharacter* const Second = Mode->TheFloorsCommander();
+	if (!Second || !KillIt(*this, Player, Second))
+	{
+		return false;
+	}
+	FCataclysmSavedFloorRuleState Saved = Mode->FloorRuleStateNow();
+	TestTrue(TEXT("**a save holds that this floor's Commander was killed**"), Saved.bCommanderSlain);
+	for (const bool bKillIsSaved : {true, false})
+	{
+		if (!TestTrue(TEXT("set-up: the floor is built again"), Mode->GoToFloor(2)))
+		{
+			return false;
+		}
+		// THE COMMANDER THE REBUILD CHOSE GOES AS A LOAD TAKES THE REBUILT CREATURES AWAY.
+		ACataclysmEnemyCharacter* const Rebuilt = Mode->TheFloorsCommander();
+		if (!TestNotNull(TEXT("set-up: the rebuilt floor has a Commander"), Rebuilt))
+		{
+			return false;
+		}
+		Rebuilt->Destroy();
+		Saved.bCommanderSlain = bKillIsSaved;
+		Mode->RestoreFloorRuleState(Saved);
+		Mode->ChooseTheFloorsCommander();
+		TestEqual(bKillIsSaved ? TEXT("**after a load the floor gets no second Commander**")
+							   : TEXT("CONTROL: with none killed it gets one"),
+				  Mode->TheFloorsCommander() == nullptr, bKillIsSaved);
+	}
 	return true;
 }
 

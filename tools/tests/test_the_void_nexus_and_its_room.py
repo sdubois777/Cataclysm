@@ -186,12 +186,17 @@ def test_a_save_keeps_the_nexuss_fight() -> None:
         mode, "FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow(")
     back = body(mode, "void ACataclysmDungeonGameMode::RestoreFloorRuleState(")
     in_order(back, "Nexus->GoOnFromASave(State.VoidNexusFightSeconds, State.VoidNexusDarkSeals);",
-             "StandTheStairsClearOfTheVoidNexus();")
+             "StandTheStairsClearOfTheBoss();")
 
 
-def test_its_loot_is_moved_off_the_way_out_once_all_of_it_has_fallen() -> None:
-    in_order(body(code(NEXUS_CPP), "void ACataclysmVoidNexusCharacter::HandleDeath("), "Super::HandleDeath();",
-             "Mode->MoveDropsOutOfTheStairsReach();")
+def test_a_bosss_loot_is_moved_off_the_way_out_once_all_of_it_has_fallen() -> None:
+    # FOR EVERY CATACLYSM'S BOSS since 2026-12-23, so in the creature's own death and not in the Nexus's.
+    in_order(body(code(SOURCE / "Cataclysm" / "Character" / "CataclysmEnemyCharacter.cpp"),
+                  "void ACataclysmEnemyCharacter::HandleDeath("),
+             "UCataclysmNecromancerArmy::EnemyDied(this);", "ACataclysmDungeonGameMode::NoteTheLootHasFallen(*this);")
+    fallen = body(code(MODE_CPP), "void ACataclysmDungeonGameMode::NoteTheLootHasFallen(")
+    in_order(fallen, "Mode->CataclysmBoss.Get() == &Dead", "Mode->MoveDropsOutOfTheStairsReach();")
+    assert "MoveDropsOutOfTheStairsReach" not in code(NEXUS_CPP), "the Void Nexus moves its loot a second time"
 
 
 def test_a_practice_fight_writes_the_campaign_first_and_its_end_gives_it_back() -> None:

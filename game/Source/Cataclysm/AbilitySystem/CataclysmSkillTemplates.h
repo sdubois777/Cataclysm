@@ -1324,6 +1324,12 @@ public:
 	/** How often this use has struck each enemy, for `FCataclysmSkillShapeParams::bStrikesOneInTurn`. */
 	TMap<TWeakObjectPtr<AActor>, int32> TimesStruckInTurn;
 
+	/**
+	 * Whether no wall stands between `From` and `Enemy`, at the enemy's own height, because a trap lies on the floor. `Device`
+	 * and `User` are no wall. Asked before a device casts a skill that strikes one enemy in turn, and at each of its strikes.
+	 */
+	static bool NoWallHides(const AActor* Enemy, const FVector& From, const AActor* Device, const AActor* User);
+
 	/** Whose turn it is among `Found`, nearest first: the one struck the fewest times that no wall hides from `From`. */
 	AActor* WhoseTurnItIs(const TArray<AActor*>& Found, const FVector& From) const;
 

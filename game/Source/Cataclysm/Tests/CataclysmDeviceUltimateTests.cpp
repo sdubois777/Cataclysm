@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -122,8 +123,8 @@ namespace CataclysmDeviceUltimateTest
 			}
 		}
 
-		/** The Ultimate slot becomes a trap or a gadget, by the stat the worn row grants. */
-		void Converts(const TCHAR* Stat) const
+		/** The Ultimate slot becomes a trap or a gadget, by the stat the worn row grants. `AndHolds` is a second stat, of 1. */
+		void Converts(const TCHAR* Stat, const TCHAR* AndHolds = nullptr) const
 		{
 			FCataclysmStatModifier Row;
 			Row.Bucket = ECataclysmStatBucket::Flat;
@@ -132,6 +133,11 @@ namespace CataclysmDeviceUltimateTest
 			Row.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Slot.Ultimate"), /*ErrorIfNotFound=*/false));
 			TMap<FName, FCataclysmStatInputs> Stats;
 			Stats.FindOrAdd(FName(Stat)).Modifiers.Add(Row);
+			if (AndHolds)
+			{
+				Row.RequiredTags.Reset();
+				Stats.FindOrAdd(FName(AndHolds)).Modifiers.Add(Row);
+			}
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -154,6 +160,47 @@ namespace CataclysmDeviceUltimateTest
 		FCataclysmWeaponSkill Ultimate;
 		bool bUsable = false;
 	};
+
+	/** What one blow of 400% weapon damage takes from a creature like the device's, by the same player. Or nought. */
+	float OneBlowOfFourHundred(FAutomationTestBase& Test, UWorld* World, const FRig& Rig)
+	{
+		const FVector At(60.0f * M, 30.0f * M, 0.0f);
+		ACataclysmEnemyCharacter* Like = EnemyAt(World, At + FVector(2.0f * M, 0.0f, 0.0f));
+		FCataclysmWeaponSkill Blow = Rig.Ultimate;
+		Blow.Shape = ECataclysmSkillShape::Strike;
+		Blow.Params = FCataclysmSkillShapeParams();
+		Blow.Params.RadiusCm = 5.0f * M;
+		Blow.Params.AngleDegrees = 360.0f;
+		Blow.DamagePercent = 400.0f;
+		if (!Test.TestTrue(TEXT("set-up: one blow of 400%"),
+						   Like && UCataclysmTriggeredSkill::Trigger(Rig.Player, Blow, Like->GetActorLocation(),
+																	 /*DamageShare=*/1.0f, /*bPaysCost=*/false, &At)))
+		{
+			return 0.0f;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const float Lost = 50000.0f - HealthOf(Like);
+		Like->Destroy();
+		return Lost;
+	}
+
+	/** A wall 3 metres wide and 40 centimetres thick, across the way east and west. */
+	AActor* WallAt(UWorld* World, const FVector& Where)
+	{
+		AActor* Wall = World->SpawnActor<AActor>();
+		if (Wall)
+		{
+			UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+			Solid->InitBoxExtent(FVector(20.0f, 150.0f, 400.0f));
+			Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Solid->SetCollisionObjectType(ECC_WorldStatic);
+			Solid->SetCollisionResponseToAllChannels(ECR_Block);
+			Wall->SetRootComponent(Solid);
+			Solid->RegisterComponent();
+			Wall->SetActorLocation(Where);
+		}
+		return Wall;
+	}
 
 	/** Cast the rig's Ultimate from a new gadget or a new trap at `At`, at `Enemy`; the device, or null with the reason. */
 	ACataclysmMinion* CastFrom(FAutomationTestBase& Test, const FRig& Rig, const TCHAR* Name, bool bTrap, const FVector& At,
@@ -241,6 +288,9 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesCastTest,
 			Rig.System->ClearAbility(Asked);
 
 			const FVector Stood = Rig.Player->GetActorLocation();
+			// ONLY FOR THE TWO THAT DEAL NOTHING BUT THEIR BLOWS: the other four burn, bleed, poison or leave ground as well.
+			const bool bOnlyBlows = Rig.Ultimate.Name == TEXT("Danse Macabre") || Rig.Ultimate.Name == TEXT("Pale Rider");
+			const float OneBlow = bOnlyBlows ? OneBlowOfFourHundred(*this, World, Rig) : 0.0f;
 			const float Before = HealthOf(Enemy);
 			if (!CastFrom(*this, Rig, Each.Name, bTrap, At, Enemy))
 			{
@@ -258,6 +308,12 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesCastTest,
 					  Rig.Player->GetActorLocation(), Stood, 0.1f);
 			TestTrue(FString::Printf(TEXT("**and it struck the enemy: %.1f lost**"), Before - HealthOf(Enemy)),
 					 HealthOf(Enemy) < Before);
+			if (bOnlyBlows && TestTrue(TEXT("set-up: one blow of 400% hurts"), OneBlow > 0.0f))
+			{
+				TestEqual(FString::Printf(TEXT("**what the %s's %s took is one blow of 400%%: %.1f and %.1f**"),
+										  bTrap ? TEXT("trap") : TEXT("gadget"), Each.Name, Before - HealthOf(Enemy), OneBlow),
+						  (Before - HealthOf(Enemy)) / OneBlow, 1.0f, 0.005f);
+			}
 			if (Each.Strikes > 1)
 			{
 				TestTrue(FString::Printf(TEXT("%s struck %d times, of %d and a closing blow"), Each.Name, Swings, Each.Strikes),
@@ -291,19 +347,11 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesWhomTest,
 	ACataclysmEnemyCharacter* Near = EnemyAt(World, At + FVector(2.0f * M, 0.0f, 0.0f));
 	ACataclysmEnemyCharacter* Far = EnemyAt(World, At + FVector(0.0f, 6.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* Hidden = EnemyAt(World, At + FVector(-4.0f * M, 0.0f, 0.0f));
-	AActor* Wall = World->SpawnActor<AActor>();
+	AActor* Wall = WallAt(World, At + FVector(-2.0f * M, 0.0f, 0.0f));
 	if (!TestTrue(TEXT("set-up: a player, three enemies and a wall"), Dancer.bUsable && Near && Far && Hidden && Wall))
 	{
 		return false;
 	}
-	UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
-	Solid->InitBoxExtent(FVector(20.0f, 150.0f, 400.0f));
-	Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Solid->SetCollisionObjectType(ECC_WorldStatic);
-	Solid->SetCollisionResponseToAllChannels(ECR_Block);
-	Wall->SetRootComponent(Solid);
-	Solid->RegisterComponent();
-	Wall->SetActorLocation(At + FVector(-2.0f * M, 0.0f, 0.0f));
 	if (!CastFrom(*this, Dancer, TEXT("Danse Macabre"), /*bTrap=*/false, At, Near))
 	{
 		return false;
@@ -335,6 +383,58 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesWhomTest,
 	TestEqual(TEXT("**and the one 13 m along it as hard**"), HealthOf(Last), HealthOf(First), 0.01f);
 	TestEqual(TEXT("one 5 m beside the line is not"), HealthOf(Beside), 50000.0f, 0.001f);
 	TestEqual(TEXT("nor one behind the trap"), HealthOf(Behind), 50000.0f, 0.001f);
+	const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
+	TestTrue(TEXT("**both on the line are Crippled**"), UCataclysmSkillEffects::HasTag(First, Cripple)
+			 && UCataclysmSkillEffects::HasTag(Last, Cripple));
+	TestFalse(TEXT("control: the one beside it is not"), UCataclysmSkillEffects::HasTag(Beside, Cripple));
+	return true;
+}
+
+// ==========================================================================
+// 2b. A flicker's copy is cast only at an enemy no wall hides, and with none a gadget keeps its cast
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmDeviceUltimatesWallTest,
+	"Cataclysm.DeviceUltimates.AGadgetHoldingAFlickerCastsAtNobodyBehindAWallAndWaitsWithItsCastReady")
+{
+	using namespace CataclysmDeviceUltimateTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FRig Rig(World, FVector::ZeroVector, TEXT("Death"), TEXT("Sword"));
+	const FVector At(0.0f, 30.0f * M, 0.0f);
+	ACataclysmEnemyCharacter* Hidden = EnemyAt(World, At + FVector(-4.0f * M, 0.0f, 0.0f));
+	AActor* Wall = WallAt(World, At + FVector(-2.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a player, an enemy and a wall"), Rig.bUsable && Hidden && Wall))
+	{
+		return false;
+	}
+	// AND THE ROW "Your gadgets prioritize the highest HP enemy within their range", so both choices are asked.
+	Rig.Converts(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, ACataclysmMinion::GadgetsTargetMostHealthStat);
+	ACataclysmMinion* Gadget = ACataclysmMinion::PlaceSkillGadget(Rig.Player, ECataclysmAbilitySlot::Ultimate, At);
+	if (!TestNotNull(TEXT("set-up: a gadget"), Gadget))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the enemy is within the skill's reach"),
+			 Gadget->MostHealthWithin(Gadget->SkillGadgetReachCm(Rig.Ultimate)) == Hidden);
+	TestFalse(TEXT("**with its only enemy behind a wall it casts nothing**"), Gadget->StepSkillGadget());
+	TestTrue(TEXT("**and a volley would be fired at nobody**"), Gadget->VolleyTargets().IsEmpty());
+	TestEqual(TEXT("no cast is counted"), Gadget->SkillGadgetCastsMade, 0);
+
+	// ONE IN SIGHT, further off and with less health: it is the one, and at once, because no wait was spent.
+	ACataclysmEnemyCharacter* Seen = EnemyAt(World, At + FVector(6.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a second enemy"), Seen))
+	{
+		return false;
+	}
+	Seen->SetHealth(20000.0f);
+	TestEqual(TEXT("**a volley would be fired at the one in sight**"), Gadget->VolleyTargets().Num(), 1);
+	TestTrue(TEXT("**and on the next step it casts**"), Gadget->StepSkillGadget());
+	TestTrue(TEXT("**at the one in sight**"), Gadget->LastSkillStartedAt.Get() == Seen);
 	return true;
 }
 

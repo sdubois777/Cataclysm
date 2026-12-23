@@ -630,7 +630,8 @@ public:
 	/**
 	 * Whom a volley of this gadget is fired at, nearest first: everybody within its reach, or within its skill's reach for a
 	 * gadget that casts one of its player's skills (`SkillGadgetReachCm`). Nobody for one whose skill has no reach to aim by
-	 * or may not be cast by a gadget, so its volley's clock never starts.
+	 * or may not be cast by a gadget, so its volley's clock never starts. None behind a wall for a skill that strikes one
+	 * enemy in turn.
 	 */
 	TArray<AActor*> VolleyTargets() const;
 
@@ -1039,14 +1040,17 @@ public:
 	 */
 	TArray<AActor*> HostilesWithin(float Reach) const;
 
+	/** Those of `HostilesWithin` no wall hides from here: whom a cast of a skill that strikes one enemy in turn can strike. */
+	TArray<AActor*> HostilesInSightWithin(float Reach) const;
+
 	/**
 	 * The enemy within `Reach` holding the most health now, or null: `MostHealthWithinReach` for any reach. Null for
 	 * everything that is not a gadget of a summoner holding `GadgetsTargetMostHealthStat`. CURRENT HEALTH, AS A
 	 * FIGURE, and of two holding the same the nearer, as there. `CastPlayersSkillFromHere` aims at it first, by the
 	 * skill's reach, so "Your gadgets prioritize the highest HP enemy within their range instead of the nearest"
-	 * reaches a skill gadget's cast (stack 1's judgement f, reversed).
+	 * reaches a skill gadget's cast (stack 1's judgement f, reversed). With `bOnlyInSight`, of those no wall hides.
 	 */
-	AActor* MostHealthWithin(float Reach) const;
+	AActor* MostHealthWithin(float Reach, bool bOnlyInSight = false) const;
 
 	/**
 	 * The skill gadget whose cast `Delivery` is a blow of, or null. THE GADGET THE DELIVERY CARRIES FIRST,
@@ -1691,8 +1695,9 @@ public:
 	 * Cast the commander's Ultimate once, now, from this Tyrant's Minion's place. T1-T5, T7.
 	 *
 	 * THE SKILL IS WHAT THE COMMANDER HOLDS IN `ECataclysmAbilitySlot::Ultimate` NOW (T2), refused as
-	 * `SkillGadgetMayCast` refuses (a shapeless skill, a movement skill, an aura, a summon or deployable, a held or
-	 * channelled skill, a planted weapon, a `Requires`, a health cost). AN ULTIMATE CONVERTED INTO A SKILL GADGET IS
+	 * `SkillGadgetMayCast` refuses (a shapeless skill, a movement skill that is no Ultimate, an aura, a summon or
+	 * deployable, a held skill, a planted weapon, a `Requires`, a health cost), and cast as `AsADeviceCasts` gives it. AN
+	 * ULTIMATE CONVERTED INTO A SKILL GADGET IS
 	 * STILL CAST (T3). A SELF BUFF follows the skill gadget's S13 (T4): granted only while the commander stands within
 	 * `SkillGadgetSelfBuffReachCm` of this minion, and not while one this minion granted still runs. EVERY OTHER SHAPE
 	 * is aimed at the nearest living enemy within `SkillGadgetReachCm` of this minion (T5); no target, no cast.

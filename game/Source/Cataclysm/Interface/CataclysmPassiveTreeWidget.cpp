@@ -330,12 +330,18 @@ bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, UWidget* A
 	}
 	UVerticalBox* const Stack = NewObject<UVerticalBox>(Owner);
 	Column->AddChild(Stack);
+	// THE WHEEL OVER EITHER TEXT NEVER ZOOMS THE TREE, not even at the text's end.
 	if (AlwaysSeen)
 	{
-		Stack->AddChildToVerticalBox(AlwaysSeen);
+		USizeBox* const AtMost = NewObject<USizeBox>(Owner);
+		AtMost->SetMaxDesiredHeight(AlwaysSeenMostHeight);
+		Stack->AddChildToVerticalBox(AtMost);
+		UScrollBox* const ItsLines = NewObject<UScrollBox>(Owner);
+		ItsLines->SetConsumeMouseWheel(EConsumeMouseWheel::Always);
+		AtMost->AddChild(ItsLines);
+		ItsLines->AddChild(AlwaysSeen);
 	}
 	UScrollBox* const Lines = NewObject<UScrollBox>(Owner);
-	// THE WHEEL OVER THE TEXT NEVER ZOOMS THE TREE, not even at the text's end.
 	Lines->SetConsumeMouseWheel(EConsumeMouseWheel::Always);
 	if (UVerticalBoxSlot* Placed = Stack->AddChildToVerticalBox(Lines))
 	{
@@ -346,6 +352,36 @@ bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, UWidget* A
 		Lines->AddChild(Scrolled);
 	}
 	return true;
+}
+
+void UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother(UWidget* Scrolled, const FString& What, FString& Last)
+{
+	if (What == Last)
+	{
+		return;
+	}
+	Last = What;
+	if (UScrollBox* const Lines = Scrolled ? Cast<UScrollBox>(Scrolled->GetParent()) : nullptr)
+	{
+		Lines->ScrollToStart();
+	}
+}
+
+void UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(UTextBlock& Name, const FVector2D& MarkCentre,
+													   const FVector2D& MarkSize, double PanelWidth)
+{
+	UCanvasPanelSlot* const Placement = Cast<UCanvasPanelSlot>(Name.Slot);
+	if (!Placement)
+	{
+		return;
+	}
+	// MEASURED NOW, as `PlaceNameBesideAMark` measures. HALF THE NAME STAYS ON EACH SIDE of its centre; one wider than the
+	// whole panel stands in the panel's middle.
+	Name.ForceLayoutPrepass();
+	const double Half = FMath::Min(Name.GetDesiredSize().X, PanelWidth) * 0.5;
+	const FVector2D Under = UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(MarkCentre, MarkSize);
+	Placement->SetAlignment(FVector2D(0.5, 0.0));
+	Placement->SetPosition(FVector2D(FMath::Clamp(Under.X, Half, PanelWidth - Half), Under.Y));
 }
 
 void UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(UTextBlock& Name, const FVector2D& MarkCentre,
@@ -483,6 +519,9 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 				: UCataclysmPassiveTree::ShortDescriptionOf(NodeTable(),
 															LastTouched,
 															UCataclysmPassiveTree::LoadEffectTable())));
+		ShowFromTheTopWhenItIsAnother(
+			DescriptionLabel, bDeciding ? TEXT("the options of ") + ChoosingOptionFor.ToString() : LastTouched.ToString(),
+			LastDescribed);
 	}
 }
 
@@ -888,6 +927,7 @@ void UCataclysmPassiveTreeWidget::HandleNodeHovered(FName Node)
 		DescriptionLabel->SetText(FText::FromString(
 			UCataclysmPassiveTree::ShortDescriptionOf(NodeTable(), Node,
 													  UCataclysmPassiveTree::LoadEffectTable())));
+		ShowFromTheTopWhenItIsAnother(DescriptionLabel, Node.ToString(), LastDescribed);
 	}
 }
 
@@ -1341,13 +1381,11 @@ void UCataclysmPassiveTreeWidget::PlaceChosenOptionLabels()
 		const FString Caption = ChosenOptionCaptionFor(Node);
 		Label->SetText(FText::FromString(Caption));
 		Label->SetVisibility(Caption.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(Label->Slot))
-		{
-			const FVector2D Centre = UCataclysmPassiveTreeLayout::ScreenPositionFor(
-				FVector2D(Row->PositionX, Row->PositionY), Focus, Zoom, CanvasSize());
-			Placement->SetPosition(UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(
-				Centre, UCataclysmPassiveTreeLayout::MarkSizeForNode(NodeTable(), Node) * BuiltMarkScale * Zoom));
-		}
+		const FVector2D Panel = CanvasSize();
+		PlaceNameUnderAMark(
+			*Label,
+			UCataclysmPassiveTreeLayout::ScreenPositionFor(FVector2D(Row->PositionX, Row->PositionY), Focus, Zoom, Panel),
+			UCataclysmPassiveTreeLayout::MarkSizeForNode(NodeTable(), Node) * BuiltMarkScale * Zoom, Panel.X);
 	}
 }
 

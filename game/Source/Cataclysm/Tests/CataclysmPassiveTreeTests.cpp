@@ -22512,10 +22512,51 @@ bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
 		TestEqual(TEXT("and as wide"), TwelveLines.X, OneLine.X, 0.5);
 
 		// THE QUESTION BEFORE A CAPSTONE IS BOUGHT IS IN THE REFUSAL'S LINE, and must not scroll away with the text.
-		const UWidget* const Refusal = Screen->WidgetTree->FindWidget(TEXT("RefusalLabel"));
-		TestTrue(TEXT("the long text scrolls"), Says->GetParent() && Says->GetParent()->IsA<UScrollBox>());
-		TestTrue(TEXT("AND THE REFUSAL DOES NOT SCROLL WITH IT"),
-				 Refusal && Refusal->GetParent() && !Refusal->GetParent()->IsA<UScrollBox>());
+		UTextBlock* const Refusal = Cast<UTextBlock>(Screen->WidgetTree->FindWidget(TEXT("RefusalLabel")));
+		UScrollBox* const Lines = Cast<UScrollBox>(Says->GetParent());
+		if (!TestNotNull(TEXT("the long text scrolls"), Lines) || !TestNotNull(TEXT("set-up: the refusal's text"), Refusal))
+		{
+			continue;
+		}
+		TestTrue(TEXT("AND THE REFUSAL DOES NOT SCROLL WITH IT"), Refusal->GetParent() && Refusal->GetParent() != Lines);
+
+		// THE REFUSAL OF MANY LINES, which a respec's warning is: it takes no height from the tree either, and leaves the text
+		// under it room.
+		FString Forty;
+		for (int32 Line = 1; Line <= 40; ++Line)
+		{
+			Forty += FString::Printf(TEXT("dungeon %d\n"), Line);
+		}
+		Refusal->SetText(FText::FromString(Forty));
+		TestEqual(TEXT("**THE TREE IS AS HIGH WITH A REFUSAL OF FORTY LINES**"),
+				  TreesSizeSaying(TEXT("one line")).Y, OneLine.Y, 0.5);
+		TestTrue(TEXT("CONTROL: forty lines are higher than the screen's half"), Refusal->GetDesiredSize().Y > 540.0f);
+		const FVector2D RefusalsRoom = SizeGivenTo(Drawn, FullScreen, Refusal->GetParent()->GetCachedWidget());
+		TestTrue(*FString::Printf(TEXT("**the refusal is given no more than its most height (%s)**"), *RefusalsRoom.ToString()),
+				 RefusalsRoom.Y > 100.0 && RefusalsRoom.Y <= UCataclysmPassiveTreeWidget::AlwaysSeenMostHeight + 0.5);
+		const FVector2D TextsRoom = SizeGivenTo(Drawn, FullScreen, Lines->GetCachedWidget());
+		TestTrue(*FString::Printf(TEXT("**and the description keeps room (%s)**"), *TextsRoom.ToString()), TextsRoom.Y > 200.0);
+		Refusal->SetText(FText::GetEmpty());
+
+		// ANOTHER NODE'S TEXT BEGINS AT ITS TOP, and the same one's stays where it was scrolled to.
+		UFunction* const Hovers = Screen->FindFunction(TEXT("HandleNodeHovered"));
+		if (TestNotNull(TEXT("set-up: what a cursor over a node calls"), Hovers))
+		{
+			const auto Hover = [Screen, Hovers](const TCHAR* Node)
+			{
+				FName Value(Node);
+				Screen->ProcessEvent(Hovers, &Value);
+			};
+			const bool bEmpire = FString(Path).Contains(TEXT("Empire"));
+			const TCHAR* const One = bEmpire ? TEXT("capstone_0000000m") : TEXT("Masochist_basic_spine_000");
+			const TCHAR* const Other = bEmpire ? TEXT("capstone_0000000n") : TEXT("Masochist_basic_spine_001");
+			Hover(One);
+			Lines->SetScrollOffset(50.0f);
+			Hover(One);
+			TestEqual(TEXT("CONTROL: the same node's text stays scrolled"), Lines->GetScrollOffset(), 50.0f, 0.1f);
+			Hover(Other);
+			TestEqual(TEXT("**ANOTHER NODE'S BEGINS AT THE TOP**"), Lines->GetScrollOffset(), 0.0f, 0.1f);
+		}
 
 		// A NAME THE PANEL'S RIGHT EDGE WOULD CUT OFF STANDS TO THE LEFT OF ITS MARK.
 		UTextBlock* const Name = NewObject<UTextBlock>(Screen);
@@ -22530,6 +22571,16 @@ bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
 		UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(*Name, FVector2D(OneLine.X - 60.0, 300.0), Mark, OneLine.X);
 		TestEqual(TEXT("**AT ITS RIGHT EDGE A NAME ENDS LEFT OF ITS MARK**"), Placement->GetPosition().X, OneLine.X - 88.0, 0.1);
 		TestEqual(TEXT("**and is not cut off**"), Placement->GetAlignment().X, 1.0, 0.01);
+
+		// A TAKEN OPTION'S NAME STANDS UNDER ITS CAPSTONE'S MARK, AND WHOLE INSIDE THE PANEL.
+		const double Half = Name->GetDesiredSize().X * 0.5;
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(OneLine.X * 0.5, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("CONTROL: in the middle its centre is the mark's"), Placement->GetPosition().X, OneLine.X * 0.5, 0.1);
+		TestEqual(TEXT("CONTROL: and it is centred there"), Placement->GetAlignment().X, 0.5, 0.01);
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(30.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("**AT THE LEFT EDGE IT BEGINS AT THE EDGE**"), Placement->GetPosition().X, Half, 0.1);
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(OneLine.X - 30.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("**AND AT THE RIGHT EDGE IT ENDS THERE**"), Placement->GetPosition().X, OneLine.X - Half, 0.1);
 	}
 	return true;
 }

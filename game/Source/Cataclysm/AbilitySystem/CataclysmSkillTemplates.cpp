@@ -3163,6 +3163,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// hits all around (`ThisUseHitsAllWithinCm`); a cone of 360 degrees is a ring.
 	// ASKED OF EVERY SWING since the finishing of the Death Cataclysm (2026-11-26): whether its minions go off is asked
 	// inside `DetonateOwnMinionsWhere` (the row's key, or Lit Fuse).
+	// NOT OF A STRIKE AT ONE ENEMY IN ITS TURN: it has no area, and the flicker it copies detonates nothing where it arrives.
+	if (!bOneInTurn)
 	{
 		const bool bAllAround = ThisUseHitsAllWithinCm > 0.0f;
 		const float Reach = bAllAround ? FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()) : SwingReachCm();
@@ -3250,20 +3252,28 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
 		Way.Z = 0.0f;
-		// TO THE ENEMY ITSELF when each is struck in its turn, and nothing for a swing that finds nobody.
-		if (!bOneInTurn || !Targets.IsEmpty())
+		// AT THE ENEMY ITSELF when each is struck in its turn: the stroke begins as far before it as a sword reaches, because
+		// an effect sized by its length would else be as wide as the search. And nothing for a swing that finds nobody.
+		if (!bOneInTurn)
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex,
-							  Apex + (bOneInTurn ? Way : bAlongALine ? AimDirection() * Params.StrikeLineCm
-													 : Way.GetSafeNormal() * ScaledRadiusCm()));
+							  Apex + (bAlongALine ? AimDirection() * Params.StrikeLineCm
+												  : Way.GetSafeNormal() * ScaledRadiusCm()));
+		}
+		else if (!Targets.IsEmpty() && Targets[0])
+		{
+			const FVector There = Targets[0]->GetActorLocation();
+			DrawItsOwnEffects(ECataclysmVisualMoment::Way, There - Way.GetClampedToMaxSize(OneInTurnDrawnCm), There);
 		}
 		// `Landed` AND NOT `BlowLandedOn`, whose record the blows since the swing's own have emptied.
 		for (const AActor* Target : Landed)
 		{
 			if (IsValid(Target))
 			{
-				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Target->GetActorLocation(), Target->GetActorLocation(),
-								  Target);
+				// AND WITH ONE IN TURN THE FIRE GOES ON PAST THE ENEMY, away from the device, as the flicker's goes away from
+				// the user.
+				const FVector There = Target->GetActorLocation();
+				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, bOneInTurn ? There + Way : There, Target);
 			}
 		}
 	}
@@ -3336,26 +3346,31 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	return Targets.Num();
 }
 
+bool UCataclysmStrikeSkill::NoWallHides(const AActor* Enemy, const FVector& From, const AActor* Device, const AActor* User)
+{
+	const UWorld* World = IsValid(Enemy) ? Enemy->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	// "THE ENEMIES YOU CAN SEE": what a flicker asks (`UCataclysmMovement::CanSee`), from the place it is cast from.
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmOneInTurnSight), /*bInTraceComplex=*/false, Enemy);
+	Query.AddIgnoredActor(Device);
+	Query.AddIgnoredActor(User);
+	const FVector There = Enemy->GetActorLocation();
+	FHitResult Blocked;
+	return !World->LineTraceSingleByChannel(Blocked, FVector(From.X, From.Y, There.Z), There, ECC_Visibility, Query);
+}
+
 AActor* UCataclysmStrikeSkill::WhoseTurnItIs(const TArray<AActor*>& Found, const FVector& From) const
 {
-	const UWorld* World = GetWorld();
 	AActor* Next = nullptr;
 	int32 Fewest = MAX_int32;
 	for (AActor* Enemy : Found)
 	{
 		const int32* const Times = IsValid(Enemy) ? TimesStruckInTurn.Find(Enemy) : nullptr;
-		if (!World || !IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || (Times ? *Times : 0) >= Fewest)
-		{
-			continue;
-		}
-		// "THE ENEMIES YOU CAN SEE": what a flicker asks (`UCataclysmMovement::CanSee`), from the place it is cast from and at
-		// the enemy's own height, because a trap lies on the floor. The device and the user are no wall.
-		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmOneInTurnSight), /*bInTraceComplex=*/false, Enemy);
-		Query.AddIgnoredActor(FreeRepeatCastBy.Get());
-		Query.AddIgnoredActor(Avatar());
-		const FVector There = Enemy->GetActorLocation();
-		FHitResult Blocked;
-		if (World->LineTraceSingleByChannel(Blocked, FVector(From.X, From.Y, There.Z), There, ECC_Visibility, Query))
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || (Times ? *Times : 0) >= Fewest
+			|| !NoWallHides(Enemy, From, FreeRepeatCastBy.Get(), Avatar()))
 		{
 			continue;
 		}
