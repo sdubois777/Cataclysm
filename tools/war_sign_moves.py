@@ -15,7 +15,7 @@ LOOSENS THE MODEL FROM THE BODY at the moment it closes it.
 """
 
 #: Seconds a sign still needs after it was told to go. As long as this the game keeps its model.
-CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Wound": 0.6, "Cut": 0.6}
+CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Leather": 0.6, "Cloth": 0.6, "Cut": 0.6}
 
 PIECES = """
 float t = Now - BornAt - When.x;
@@ -35,14 +35,15 @@ To = lerp(Hang, To, Shown > 0 ? 1 : 0);
 Told = float4(See, t, Far, max(Gone, 0));
 return To - P;
 """
-#: BROKEN PLATES. Shape: how many of the eight, how high the model's zero is above the floor in cm, how fast the body walks (0 to 1).
+#: BROKEN PLATES. Shape: how many of the eight, how high the model's zero is above the floor in cm, and which is the first that is shown: when a sign grows
+#: stronger, a second one shows only the plates that are new, and the first need not tear loose again.
 #: Each tears loose in 0.1 s, one after another, hangs by its upper edge and swings, less and less; at the end it falls and lies for 1 s.
 PLATES = PIECES + """
-t -= 0.03 * k;
-if (k > Shape.x - 0.5) Shown = 0;
+t -= 0.03 * (k - Shape.z);
+if (k > Shape.x - 0.5 || k < Shape.z - 0.5) Shown = 0;
 float Loose = saturate(t / 0.1), s = max(t, 0);
 // SMALLER THAN 0 IS OUTWARD at its lower end. It lay flat against the body, flies out too far, and comes to hang.
-float A = 0.5 * (1 - Loose) - Loose * (0.75 * exp(-4.5 * s) * cos(15 * s) + (0.05 + 0.22 * Shape.z) * sin(Now * (3 + 5 * Shape.z) + k * 2.1 + Seed * 6));
+float A = 0.5 * (1 - Loose) - Loose * (0.75 * exp(-4.5 * s) * cos(15 * s) + 0.09 * sin(Now * 3.6 + k * 2.1 + Seed * 6));
 // IT FALLS after a short, uneven wait, turns over as it falls, and lies flat.
 float g = max(Gone - 0.12 * (Lot.x + 0.5), 0), High = max(Shape.y - dot(Hang, Down) - 1, 1), Lands = sqrt(High / 490);
 float Drop = min(490 * g * g, High), Turned = min(g / Lands, 1);
@@ -54,10 +55,10 @@ To = Hang + L * C + cross(Beside, L) * S + Beside * dot(Beside, L) * (1 - C);
 Bent = N * C + cross(Beside, N) * S + Beside * dot(Beside, N) * (1 - C);
 To += Down * (Drop + 6 * smoothstep(Closing - 0.25, Closing, Gone)) + Way * Turned * (14 + 22 * Lot.z);
 """ + END
-#: EARTH ON THE LEGS. Shape: how many pieces, how high the model's zero is above the floor in cm, nothing.
+#: EARTH ON THE LEGS. Shape: how many pieces, how high the model's zero is above the floor in cm, the first piece that is shown.
 #: It packs on from below in 0.2 s, pressed flat a moment as it hits; at the end it crumbles down, the highest first.
 EARTH = PIECES + """
-if (k > Shape.x - 0.5) Shown = 0;
+if (k > Shape.x - 0.5 || k < Shape.z - 0.5) Shown = 0;
 t -= 0.004 * max(Hang.z, 0);
 float r = saturate(t / 0.09) - 1, Size = 1 + 2.6 * r * r * r + 1.6 * r * r;
 float g = max(Gone - 0.10 * (Lot.x + 0.5) - 0.0025 * max(50 - Hang.z, 0), 0);
@@ -90,7 +91,7 @@ else
     To.z = To.z * (1 - 0.7 * saturate(Gone / 0.4)) - 5 * smoothstep(Closing - 0.4, Closing, Gone);
 }
 """ + END
-#: LEATHER ENDS AND THE BANNER'S CLOTH. Shape: how long, 1 as it was made; how high the arm is above the floor in cm; how fast the body walks (0 to 1).
+#: LEATHER ENDS AND THE BANNER'S CLOTH. Shape: how long, 1 as it was made; how high the arm is above the floor in cm; how much wind (0 to 1).
 #: Wound on along the arm in 0.15 s; the ends run out, snap, and hang to the floor of the room whichever way the arm turns. At the end it slips off.
 WOUND = PIECES + """
 float Wind = saturate(t / 0.15), Off = saturate(Gone / 0.18);
@@ -107,7 +108,7 @@ else
     float Open = saturate((t - 0.10 - 0.03 * k) / 0.22), s = max(t - 0.3, 0);
     Open = Open * Open * (3 - 2 * Open);
     float d = max(-L.z, 0) * Shape.x * lerp(0.08, 1, Open);
-    // IT SNAPS TIGHT, then swings on less and less, each end to its own beat; walking makes it fly.
+    // IT SNAPS TIGHT, then swings on less and less, each end to its own beat; wind makes it fly.
     float Swing = 0.7 * exp(-3.2 * s) * cos(9 * s) * Open + (0.10 + 0.30 * Shape.z) * sin(Now * (1.9 + 3 * Shape.z) + Seed * 6.28 + k * 2.1);
     float3 Here = 0, Step = float3(0, 0, -1);
     float Lean = 0;
@@ -160,6 +161,9 @@ Cover = Told.x > Dots ? 0 : 1;
 Glow = Skins * Lift * (1 - 0.7 * Of.b);
 return Skins;
 """
+#: UNDYED HIDE is the inner side of leather, so that the loose ends are seen on a dark body.
+PALE = (0.21, 0.165, 0.115)
+LEATHER_SKIN = SKIN.replace("Metal = Of.b;", "if (Back < 0) Skins = float3(%s, %s, %s) * lerp(0.55, 1.1, saturate(Of.g * 2 - 0.9)) * Of.r;\nMetal = Of.b;" % PALE)
 #: The cut is dark and wet, red only in its depth. Red of the corner's colour says how deep.
 CUT_SKIN = """
 Skin = normalize(N);
@@ -173,10 +177,11 @@ return Skins;
 """
 #: The sign: the models it is put on, what moves it, its skin, whether both sides are drawn.
 SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, False), "Earth": (("EarthShin", "EarthThigh"), EARTH, SKIN, False),
-         "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Wound": (("LeatherEnds", "BannerStrips"), WOUND, SKIN, True),
+         "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND, LEATHER_SKIN, True),
+         "Cloth": (("BannerStrips",), WOUND, SKIN, True),
          "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
 #: How far a model may move out of its own box, in cm, so that it is not left out at the screen's edge.
-REACH = {"Plates": 150, "Earth": 70, "Iron": 170, "Wound": 130, "Cut": 5}
+REACH = {"Plates": 150, "Earth": 70, "Iron": 170, "Leather": 130, "Cloth": 130, "Cut": 5}
 #: What the moving words and the skins are handed, and what they give besides what they return.
 MOVE_ASKS = {"Piece": 2, "HangXY": 2, "HangZ": 2, "When": 3, "Shape": 3, "Now": 1, "BornAt": 1, "ClosesAt": 1, "Closing": 1, "See": 1, "P": 3, "Fall": 3,
              "East": 3, "N": 3}

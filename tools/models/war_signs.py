@@ -69,7 +69,7 @@ def slab(pile, middle, out, tall, wide, thick, surface, bulge=2.0):
     far[pile.rng.integers(n)] *= 0.55
     x, y = np.cos(a) * far * wide / 2, np.sin(a) * far * high / 2
     rings = []
-    for lift, share in ((-thick / 2, 0.97), (thick * 0.2, 1.0), (thick / 2, 0.84 if surface == "iron" else 0.90)):
+    for lift, share in ((-thick / 2, 0.97), (thick * 0.2, 1.0), (thick / 2, 0.88 if surface == "iron" else 0.90)):
         bent = -bulge * (x * share / (wide / 2)) ** 2
         rings.append(np.asarray(middle) + side * (x * share)[:, None] + up * (y * share)[:, None] + out * (lift + bent)[:, None])
     rings = np.array(rings)
@@ -84,9 +84,10 @@ def slab(pile, middle, out, tall, wide, thick, surface, bulge=2.0):
     flat = np.column_stack(((flat[:, 0] + pile.rng.uniform(0, 200)) / LONG_CM, low + (flat[:, 1] - flat[:, 1].min()) / LONG_CM))
     places = [flat[list(f)] for f in faces]
     if surface == "iron":
-        # THE BREAK IS BARE BRIGHT METAL, or a plate of dark iron is lost on a body of dark iron.
+        # THE BREAK IS BARE BRIGHT METAL IN PLACES, or a plate of dark iron is lost on a body of dark iron. All round it looked drawn on.
         bare = pile.strip("steel")[0] - low  # noqa: B005 -- a strip of the picture
-        places[:2 * n] = [a * (1, min(1.0, 11 / high_cm)) + (0, low * (1 - min(1.0, 11 / high_cm)) + bare) for a in places[:2 * n]]
+        places[:2 * n] = [a * (1, min(1.0, 11 / high_cm)) + (0, low * (1 - min(1.0, 11 / high_cm)) + bare) 
+                          if pile.rng.uniform() < 0.62 else a for a in places[:2 * n]]
     pile.add(corners, faces, places, wear=[1] * n + [1] * n + [0.25] * n + [0] * n)
 
 
@@ -216,6 +217,17 @@ def iron_in_the_floor(seed=441):
     return made
 
 
+def hanging(p, columns, s, laid, length, shade, wear):
+    """One face of a strip: its columns from left to right, each a row of points from above to below."""
+    many, rows = len(columns), len(s)
+    corners = np.stack(columns, 1).reshape(-1, 3)
+    faces = [(i * many + j, i * many + j + 1, (i + 1) * many + j + 1, (i + 1) * many + j) for i in range(rows - 1) for j in range(many - 1)]
+    u, low, v0, wide = laid
+    across = [float(np.linalg.norm(c[0] - columns[0][0]) / np.linalg.norm(columns[-1][0] - columns[0][0])) for c in columns]
+    uv = np.array([((u + length * s[i]) / LONG_CM, low + (v0 + wide * across[j]) / LONG_CM) for i in range(rows) for j in range(many)])
+    p.add(corners, faces, [uv[list(f)] for f in faces], np.repeat(s, many), wear=list(wear) * (rows - 1), shade=np.repeat(shade, many))
+
+
 def ends(name, surface, long, wide, seed, many=3, round_cm=5.2):
     """A band wound round an arm that lies along +x, 0 to 22 cm, and torn ends hanging from it to the floor. Piece 0 is the winding, 1 to 3 the ends."""
     p = Pieces(seed)
@@ -256,12 +268,15 @@ def ends(name, surface, long, wide, seed, many=3, round_cm=5.2):
         left[-1] -= (0, 0, 4.5)
         right[-1] += (0, 0, 2.0)
         middle[-1] += (0, 0, 6.5)
-        corners = np.stack((left, middle, right), 1).reshape(-1, 3)
-        faces = [(i * 3 + j, i * 3 + j + 1, (i + 1) * 3 + j + 1, (i + 1) * 3 + j) for i in range(rows - 1) for j in range(2)]
         low, tall = p.strip(surface)
         u, v0 = p.rng.uniform(0, 200), p.rng.uniform(0, max(tall - wide, 0))
-        uv = np.array([((u + length * s[i]) / LONG_CM, low + (v0 + min(wide, tall) * j / 2) / LONG_CM) for i in range(rows) for j in range(3)])
-        p.add(corners, faces, [uv[list(f)] for f in faces], np.repeat(s, 3), shade=np.repeat(np.clip(0.92 + 0.3 * s, 0, 1) if surface == "cloth" else 0.5 + 0.5 * s, 3))
+        if surface == "cloth":
+            hanging(p, (left, middle, right), s, (u, low, v0, min(wide, tall)), length, np.clip(0.92 + 0.3 * s, 0, 1), (0, 0))
+            continue
+        # LEATHER HAS LIGHT CUT EDGES AND A PALE, UNDYED INNER SIDE (its material gives it that), or it is lost on a dark body. One of the ends hangs with that side outward.
+        cut = 0.17
+        columns = (left, left + (middle - left) * 2 * cut, middle, right + (middle - right) * 2 * cut, right)
+        hanging(p, columns[::-1] if k == 1 else columns, s, (u, low, v0, min(wide, tall)), length, 0.5 + 0.5 * s, (1, 0, 0, 1))
     return {name: (p, ZERO)}
 
 
@@ -290,13 +305,13 @@ def signs():
     made = {}
     for k, kind in enumerate(("Iron", "Hide", "Shell")):
         made |= plates(kind, 401 + k)
-    return (made | earth_on_a_leg() | iron_in_the_floor() | ends("LeatherEnds", "leather", 58, 7.5, 461) | ends("BannerStrips", "cloth", 100, 18, 471, 2)
+    return (made | earth_on_a_leg() | iron_in_the_floor() | ends("LeatherEnds", "leather", 77, 8, 461) | ends("BannerStrips", "cloth", 100, 18, 471, 2)
             | open_cut())
 
 
 #: The most triangles each may have. Twelve enemies may carry one each, and the shin is there twice for each enemy.
 MOST = {"PlatesIron": 800, "PlatesHide": 800, "PlatesShell": 800, "EarthShin": 1200, "EarthThigh": 700, "IronBolt": 600, "IronStake": 600, "IronSpike": 600,
-        "LeatherEnds": 900, "BannerStrips": 500, "OpenCut": 150}
+        "LeatherEnds": 1100, "BannerStrips": 500, "OpenCut": 150}
 
 FRONT = -90
 #: The plain figures of the picture: where each stands and what it carries: a sign, where on the body, which way that turns (degrees about z), along
@@ -386,12 +401,14 @@ def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     folder = pathlib.Path(arguments[0]).resolve()
     sys.path.append(arguments[arguments.index("--kit") + 1])
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
     import war_machines as machines
+    import war_sign_moves as moves
     from blender_kit import Nodes, camera, fresh_scene, game_camera, person, use_graphics_card
 
     fresh_scene()
     war, cloth = machines.surface(folder), machines.surface(folder, True)
-    made_of = {"LeatherEnds": cloth, "BannerStrips": cloth, "OpenCut": wet()}
+    made_of = {"LeatherEnds": machines.surface(folder, True, moves.PALE), "BannerStrips": cloth, "OpenCut": wet()}
     for name, (pile, middle) in signs().items():
         thing = machines.build(name, pile, np.asarray(middle, float), made_of.get(name, war), sharp_at(name))
         told_apart(thing, pile)

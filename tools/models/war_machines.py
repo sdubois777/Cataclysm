@@ -276,8 +276,8 @@ def count():
 # From here on in Blender ---------------------------------------------------------------------------------------------
 
 
-def surface(folder, both_sides=False):
-    """The preview's material. In Unreal it is made anew from the same three pictures and the same corner colours."""
+def surface(folder, both_sides=False, inner=None):
+    """The preview's material; `inner` is the colour of the back of what is thin. In Unreal it is made anew from the same three pictures and the same corner colours."""
     import bpy
     from blender_kit import Nodes
 
@@ -307,7 +307,11 @@ def surface(folder, both_sides=False):
         n.put(multiply.inputs[k], v)
     wear = n.math("MULTIPLY", worn, n.fit(n.noise(5, 4), 0.42, 0.62))
     bright = n.mix((0.165, 0.128, 0.092), (0.27, 0.265, 0.26), metal)
-    n.set(Base_Color=n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62)), Metallic=metal,
+    shown_colour = n.mix(multiply.outputs[2], bright, n.math("MULTIPLY", wear, 0.62))
+    if inner:
+        grain = n.mix(tuple(0.45 * c for c in inner), inner, n.fit(n.noise(3, 4), 0.3, 0.6))
+        shown_colour = n.mix(shown_colour, grain, n.tree.nodes.new("ShaderNodeNewGeometry").outputs["Backfacing"])
+    n.set(Base_Color=shown_colour, Metallic=metal,
           Roughness=n.math("SUBTRACT", rough, n.math("MULTIPLY", wear, n.math("MULTIPLY", metal, 0.16))))
     turned = split(shown("normal", True))
     back = n.tree.nodes.new("ShaderNodeCombineColor")
