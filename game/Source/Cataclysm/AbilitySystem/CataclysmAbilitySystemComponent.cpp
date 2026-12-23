@@ -6022,8 +6022,9 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 	}
 }
 
-void UCataclysmAbilitySystemComponent::SaveThePress(const FGameplayAbilitySpecHandle& Handle)
+void UCataclysmAbilitySystemComponent::SaveTheLatestPress(const FGameplayAbilitySpecHandle& Handle)
 {
+	ForgetTheSavedPress();
 	SavedPress = Handle;
 }
 

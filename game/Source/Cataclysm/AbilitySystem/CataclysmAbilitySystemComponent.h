@@ -7564,8 +7564,11 @@ public:
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
 	void ForgetTheSavedPress();
 
-	/** Save the press of `Handle` as if it had to wait: a press that ended the use before it and begins the next. */
-	void SaveThePress(const FGameplayAbilitySpecHandle& Handle);
+	/**
+	 * Save the press of `Handle` made just now as if it had to wait, in place of any saved before it: a press that ended the use before it
+	 * and begins the next.
+	 */
+	void SaveTheLatestPress(const FGameplayAbilitySpecHandle& Handle);
 
 	/**
 	 * Whether the saved press's skill is still inside the delay between two uses of a skill with charges

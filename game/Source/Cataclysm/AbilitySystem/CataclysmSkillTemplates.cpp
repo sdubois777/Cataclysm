@@ -15729,7 +15729,7 @@ void UCataclysmMovementSkill::TradeBack()
 			EndAbility(Handle, GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 			if (bIsReady && Mine)
 			{
-				Mine->SaveThePress(Handle);
+				Mine->SaveTheLatestPress(Handle);
 			}
 		}
 		return;
