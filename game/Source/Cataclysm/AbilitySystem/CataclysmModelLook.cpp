@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmModelLook.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmModelLookStore.h"
 #include "AbilitySystem/CataclysmModelRing.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -14,6 +15,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
+#include "UObject/UObjectArray.h"
 
 const FName ACataclysmModelLook::BornAt(TEXT("BornAt"));
 const FName ACataclysmModelLook::ClosesAt(TEXT("ClosesAt"));
@@ -85,22 +87,8 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		Stands.SetLocation(Over(World, Stands.GetLocation(), Piece.OverTheFloorCm, Stands.GetLocation().Z));
 		return Stands;
 	};
-#if !UE_BUILD_SHIPPING
-	FWatch Watch;
-#endif
-	FActorSpawnParameters Parameters;
-	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	// NOT OWNED BY THE USER: a trap that is used up as it casts must not take it along.
-	ACataclysmModelLook* Made =
-		World->SpawnActor<ACataclysmModelLook>(StaticClass(), FTransform(Place(*First).GetLocation()), Parameters);
-	if (!Made)
-	{
-		return nullptr;
-	}
-	SPENT_ON(Actor);
-	Made->OverTheFloorCm = First->OverTheFloorCm;
-	Made->ClosingSeconds = Holds.ClosingSeconds;
-	Made->bStaysWhereItEnds = Holds.bStaysWhereItEnds;
+	TArray<FCataclysmModelKind> Kinds;
+	TArray<FToDraw> ToDraw;
 	float LongestSeconds = 0.0f;
 	bool bOneStays = false;
 	for (const FCataclysmModelPiece& Piece : Pieces)
@@ -109,24 +97,49 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent* Part = Made->PartFor(*FCataclysmReadyAssets::Get<UStaticMesh>(Piece.Model),
-															*FCataclysmReadyAssets::Get<UMaterialInterface>(Piece.Material), Piece.bCastsShadow);
-		// FROM THIS ACTOR: the component is not in the world yet and does not know where it stands.
-		const int32 Added = Part->AddInstance(Place(Piece).GetRelativeTransform(Made->GetActorTransform()), /*bWorldSpace=*/false);
-		const float Told[] = {Piece.LateSeconds, Piece.Seconds, Piece.Own.IsSet() ? *Piece.Own : FMath::FRand(), Piece.LengthCm,
-							  Piece.SizeCm, Piece.Bend, Piece.SeeThrough};
-		static_assert(UE_ARRAY_COUNT(Told) == NumbersEach);
-		Part->SetCustomData(Added, MakeArrayView(Told), /*bMarkRenderStateDirty=*/false);
+		const int32 Kind = Kinds.AddUnique({FCataclysmReadyAssets::Get<UStaticMesh>(Piece.Model), FCataclysmReadyAssets::Get<UMaterialInterface>(Piece.Material),
+											Piece.bCastsShadow});
+		ToDraw.Add({Kind, Place(Piece), {Piece.LateSeconds, Piece.Seconds, Piece.Own.IsSet() ? *Piece.Own : FMath::FRand(), Piece.LengthCm, Piece.SizeCm,
+										 Piece.Bend, Piece.SeeThrough}});
 		bOneStays |= Piece.Seconds <= 0.0f;
 		LongestSeconds = FMath::Max(LongestSeconds, Piece.LateSeconds + Piece.Seconds);
 	}
-	SPENT_ON(PartsAndPaints);
-	for (UInstancedStaticMeshComponent* Part : Made->Parts)
+#if !UE_BUILD_SHIPPING
+	FWatch Watch;
+#endif
+	const FTransform At(ToDraw[0].Stands.GetLocation());
+	UCataclysmModelLookStore* Store = World->GetSubsystem<UCataclysmModelLookStore>();
+	ACataclysmModelLook* Made = Store ? Store->Take(Kinds) : nullptr;
+	const bool bUsedAgain = Made != nullptr;
+	if (bUsedAgain)
 	{
-		// THE INSTANCES FIRST AND THE COMPONENT INTO THE WORLD AFTER, so that it is built once.
-		Part->RegisterComponent();
+		Made->SetActorTransform(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	SPENT_ON(IntoTheWorld);
+	else
+	{
+		FActorSpawnParameters Parameters;
+		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		// NOT OWNED BY THE USER: a trap that is used up as it casts must not take it along.
+		Made = World->SpawnActor<ACataclysmModelLook>(StaticClass(), At, Parameters);
+	}
+	if (!Made)
+	{
+		return nullptr;
+	}
+	SPENT_ON(Actor);
+	for (FToDraw& One : ToDraw)
+	{
+		// FROM THE FIRST, because it may walk on with a body before it is drawn.
+		One.Stands = One.Stands.GetRelativeTransform(At);
+	}
+	Made->Kinds = MoveTemp(Kinds);
+	Made->ToDraw = MoveTemp(ToDraw);
+	Made->Born = static_cast<float>(World->GetTimeSeconds());
+	Made->bEnding = false;
+	Made->OverTheFloorCm = First->OverTheFloorCm;
+	Made->ClosingSeconds = Holds.ClosingSeconds;
+	Made->bStaysWhereItEnds = Holds.bStaysWhereItEnds;
+	Made->SetActorHiddenInGame(Holds.On && Holds.On->GetOwner() && Holds.On->GetOwner()->IsHidden());
 	if (!bOneStays)
 	{
 		Made->SetLifeSpan(LongestSeconds + 0.1f);
@@ -136,7 +149,6 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		Made->AttachToComponent(Holds.On, FAttachmentTransformRules::KeepWorldTransform, Holds.Bone);
 		Made->HangsOn = Holds.On;
 		Made->bHungOnTheDead = UCataclysmSkillEffects::IsDead(Holds.On->GetOwner());
-		Made->SetActorHiddenInGame(Holds.On->GetOwner() && Holds.On->GetOwner()->IsHidden());
 		// ASKED, BECAUSE NOTHING TELLS IT: a body may die, be destroyed, be hidden, or lose the one component.
 		Made->GetWorldTimerManager().SetTimer(Made->Asking, Made, &ACataclysmModelLook::AskWhatItHangsOn, AskEverySeconds, /*bLoop=*/true);
 		if (Holds.bStaysWhereItEnds && !bOneStays)
@@ -147,42 +159,166 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		}
 	}
 	SPENT_ON(OntoTheBody);
+	if (bUsedAgain || !Store || Store->MayMakeNow())
+	{
+		Made->Draw();
+	}
+	else
+	{
+		Store->MakeLater(*Made);
+	}
 	return Made;
+}
+
+bool ACataclysmModelLook::IsMadeOf(TConstArrayView<FCataclysmModelKind> Others) const
+{
+	if (Parts.Num() != Others.Num() || Kinds.Num() != Others.Num())
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Others.Num(); ++Index)
+	{
+		if (!(Kinds[Index] == Others[Index]))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+void ACataclysmModelLook::Draw()
+{
+	if (!IsWaiting())
+	{
+		return;
+	}
+#if !UE_BUILD_SHIPPING
+	CataclysmModelLookFile::FWatch Watch;
+#endif
+	const bool bNew = Parts.IsEmpty();
+	if (bNew)
+	{
+		MakeParts();
+	}
+	for (UMaterialInstanceDynamic* Its : Paints)
+	{
+		if (!bNew)
+		{
+			Its->ClearParameterValues();
+		}
+		// WHEN IT WAS SHOWN, not when its turn came, so that it ends with the others of its strike.
+		Its->SetScalarParameterValue(BornAt, Born);
+		for (const TPair<FName, FLinearColor>& Colour : Colours)
+		{
+			Its->SetVectorParameterValue(Colour.Key, Colour.Value);
+		}
+	}
+	for (const FToDraw& One : ToDraw)
+	{
+		if (Parts.IsValidIndex(One.Kind))
+		{
+			UInstancedStaticMeshComponent* Part = Parts[One.Kind];
+			// FROM THIS ACTOR: a new component is not in the world yet and does not know where it stands.
+			const int32 Added = Part->AddInstance(One.Stands, /*bWorldSpace=*/false);
+			Part->SetCustomData(Added, MakeArrayView(One.Told), /*bMarkRenderStateDirty=*/false);
+		}
+	}
+	ToDraw.Reset();
+	SPENT_ON(PartsAndPaints);
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		if (Part->IsRegistered())
+		{
+			Part->UpdateBounds();
+			Part->MarkRenderStateDirty();
+		}
+		else
+		{
+			// THE INSTANCES FIRST AND THE COMPONENT INTO THE WORLD AFTER, so that it is built once.
+			Part->RegisterComponent();
+		}
+	}
+	SPENT_ON(IntoTheWorld);
 }
 #undef SPENT_ON
 
-UInstancedStaticMeshComponent* ACataclysmModelLook::PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow)
+void ACataclysmModelLook::LifeSpanExpired()
 {
+	UCataclysmModelLookStore* Store = GetWorld()->GetSubsystem<UCataclysmModelLookStore>();
+	// ONE THAT WAS NEVER DRAWN has nothing worth keeping.
+	if (Store && !IsWaiting() && !Parts.IsEmpty())
+	{
+		Store->Keep(*this);
+		return;
+	}
+	Super::LifeSpanExpired();
+}
+
+void ACataclysmModelLook::PutAway()
+{
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+	if (GetRootComponent()->GetAttachParent())
+	{
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	}
+	HangsOn.Reset();
+	bHungOnTheDead = false;
+	bEnding = true;
+	Times = {1.0f, 1.0f, 1.0f};
+	Dots = {};
+	Colours.Reset();
 	for (UInstancedStaticMeshComponent* Part : Parts)
 	{
-		const UMaterialInstanceDynamic* Its = Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0));
-		if (Part->GetStaticMesh() == &Model && Its && Its->Parent == &Material && Part->CastShadow == bCastsShadow)
+		Part->ClearInstances();
+		Part->MarkRenderStateDirty();
+	}
+	// WHAT OTHERS WROTE ON IT: whose it is, and which others are to end with it.
+	Tags.Reset();
+	SetOwner(nullptr);
+	for (AActor* Other : TArray<AActor*>(ObjectPtrDecay(Children)))
+	{
+		if (Other)
 		{
-			return Part;
+			Other->SetOwner(nullptr);
 		}
 	}
-	UInstancedStaticMeshComponent* Part = NewObject<UInstancedStaticMeshComponent>(this);
-	Part->SetupAttachment(GetRootComponent());
-	Part->SetStaticMesh(&Model);
-	// ONLY A LOOK: it stops nobody and nothing stands on it.
-	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Part->SetGenerateOverlapEvents(false);
-	Part->SetCanEverAffectNavigation(false);
-	Part->SetCastShadow(bCastsShadow);
-	// NOT IN THE LIGHTING OF THE ROOM, which knows a model only as it was made: an arm would stand there three metres upright before it has
-	// come out of the floor.
-	Part->SetAffectDistanceFieldLighting(false);
-	Part->SetAffectDynamicIndirectLighting(false);
-	Part->SetNumCustomDataFloats(NumbersEach);
-	UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(&Material, this);
-	Its->SetScalarParameterValue(BornAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
-	for (int32 Slot = 0; Slot < FMath::Max(1, Part->GetNumMaterials()); ++Slot)
+	GUObjectArray.ResetSerialNumber(this);
+}
+
+void ACataclysmModelLook::MakeParts()
+{
+	for (const FCataclysmModelKind& Kind : Kinds)
 	{
-		Part->SetMaterial(Slot, Its);
+		UStaticMesh* Model = Kind.Model.Get();
+		UMaterialInterface* Material = Kind.Material.Get();
+		if (!Model || !Material)
+		{
+			// GONE WHILE IT WAITED: then none of it is drawn, because the pieces find their parts by number.
+			Parts.Reset();
+			Paints.Reset();
+			return;
+		}
+		UInstancedStaticMeshComponent* Part = NewObject<UInstancedStaticMeshComponent>(this);
+		Part->SetupAttachment(GetRootComponent());
+		Part->SetStaticMesh(Model);
+		// ONLY A LOOK: it stops nobody and nothing stands on it.
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetCastShadow(Kind.bCastsShadow);
+		// NOT IN THE LIGHTING OF THE ROOM, which knows a model only as it was made: an arm would stand there three metres upright before it has
+		// come out of the floor.
+		Part->SetAffectDistanceFieldLighting(false);
+		Part->SetAffectDynamicIndirectLighting(false);
+		Part->SetNumCustomDataFloats(NumbersEach);
+		UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(Material, this);
+		for (int32 Slot = 0; Slot < FMath::Max(1, Part->GetNumMaterials()); ++Slot)
+		{
+			Part->SetMaterial(Slot, Its);
+		}
+		Paints.Add(Its);
+		Parts.Add(Part);
 	}
-	Paints.Add(Its);
-	Parts.Add(Part);
-	return Part;
 }
 
 TArray<AActor*> ACataclysmModelLook::NearestOf(TConstArrayView<AActor*> Struck, const FVector& StrikesAt)
@@ -219,6 +355,7 @@ void ACataclysmModelLook::GrowTo(float TimesAsLarge, float OverSeconds)
 	{
 		return;
 	}
+	Draw();
 	Times = {Times.Now, TimesAsLarge, Times.Now, GetWorld()->GetTimeSeconds(), OverSeconds};
 	BeginToStep();
 }
@@ -243,6 +380,7 @@ void ACataclysmModelLook::Close()
 	{
 		return;
 	}
+	Draw();
 	bEnding = true;
 	LetGo();
 	for (UMaterialInstanceDynamic* Its : Paints)
@@ -258,6 +396,7 @@ void ACataclysmModelLook::BreakIntoDots(float OverSeconds)
 	{
 		return;
 	}
+	Draw();
 	bEnding = true;
 	LetGo();
 	Dots = {0.0f, 1.0f, 0.0f, GetWorld()->GetTimeSeconds(), OverSeconds};
@@ -330,6 +469,11 @@ void ACataclysmModelLook::AskWhatItHangsOn()
 
 void ACataclysmModelLook::Paint(FName Parameter, const FLinearColor& Colour)
 {
+	if (IsWaiting())
+	{
+		Colours.Emplace(Parameter, Colour);
+		return;
+	}
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
 		Its->SetVectorParameterValue(Parameter, Colour);
@@ -338,6 +482,10 @@ void ACataclysmModelLook::Paint(FName Parameter, const FLinearColor& Colour)
 
 int32 ACataclysmModelLook::EndWithTheFloor(UWorld& World)
 {
+	if (UCataclysmModelLookStore* Store = World.GetSubsystem<UCataclysmModelLookStore>())
+	{
+		Store->Empty();
+	}
 	TArray<ACataclysmModelLook*> Going;
 	for (TActorIterator<ACataclysmModelLook> It(&World); It; ++It)
 	{
@@ -364,6 +512,8 @@ int32 ACataclysmModelLook::EndWithTheFloor(UWorld& World)
 
 const UInstancedStaticMeshComponent* ACataclysmModelLook::DrawnWith(const TCHAR* Model) const
 {
+	// DRAWN SOONER THAN ITS TURN, which changes nothing of what it is: whoever asks what it is drawn with is told.
+	const_cast<ACataclysmModelLook*>(this)->Draw();
 	for (const UInstancedStaticMeshComponent* Part : Parts)
 	{
 		if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName() == Model)

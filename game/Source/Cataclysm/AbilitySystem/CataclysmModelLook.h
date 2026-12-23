@@ -54,6 +54,19 @@ struct FCataclysmModelHold
 	bool bStaysWhereItEnds = false;
 };
 
+/** What one drawn thing of a look is made of. Those with the same are drawn together. */
+struct FCataclysmModelKind
+{
+	TWeakObjectPtr<UStaticMesh> Model;
+	TWeakObjectPtr<UMaterialInterface> Material;
+	bool bCastsShadow = false;
+
+	bool operator==(const FCataclysmModelKind& Other) const
+	{
+		return Model == Other.Model && Material == Other.Material && bCastsShadow == Other.bCastsShadow;
+	}
+};
+
 #if !UE_BUILD_SHIPPING
 /** WHERE THE TIME OF `Show` GOES, added up in milliseconds until it is set to nothing. Read by the picture run (`CataclysmModelLookShots.cpp`). */
 struct CATACLYSM_API FCataclysmModelLookSpent
@@ -78,7 +91,8 @@ struct CATACLYSM_API FCataclysmModelLookSpent
  *
  * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
  *
- * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left.
+ * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left. THEN IT IS
+ * KEPT FOR THE NEXT ONE OF ITS KIND (`CataclysmModelLookStore.h`), and every weak pointer to it is empty as if it had been destroyed.
  */
 UCLASS(NotBlueprintable)
 class CATACLYSM_API ACataclysmModelLook : public AActor
@@ -129,7 +143,7 @@ public:
 	 */
 	static int32 EndWithTheFloor(UWorld& World);
 
-	/** The component a model is drawn with, or null. Read by tests. */
+	/** The component a model is drawn with, or null. One that still waits for its turn is drawn now. Read by tests. */
 	const UInstancedStaticMeshComponent* DrawnWith(const TCHAR* Model) const;
 	/** How many of a model are drawn. Read by tests. */
 	int32 CountOf(const TCHAR* Model) const;
@@ -140,8 +154,20 @@ public:
 	static const FName BornAt;
 	static const FName ClosesAt;
 
+	// ---------------------------------------------------------------- for `UCataclysmModelLookStore` alone
+	/** Whether it was drawn with just these. */
+	bool IsMadeOf(TConstArrayView<FCataclysmModelKind> Others) const;
+	/** Whether it has been shown and not been drawn yet. */
+	bool IsWaiting() const { return !ToDraw.IsEmpty(); }
+	void Draw();
+	/** It shows nothing and hangs on nothing, belongs to nobody, and nobody's pointer finds it. */
+	void PutAway();
+
+protected:
+	virtual void LifeSpanExpired() override;
+
 private:
-	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow);
+	void MakeParts();
 	void AskWhatItHangsOn();
 	/** From now on it stays where it is, if it was made to. */
 	void LetGo();
@@ -153,8 +179,23 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
 
+	/** The material of each of those. */
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** What each of those is made of. */
+	TArray<FCataclysmModelKind> Kinds;
+
+	/** The pieces it was shown with, until they are drawn: which kind, where from its first one, and the numbers its material is told. */
+	struct FToDraw
+	{
+		int32 Kind = 0;
+		FTransform Stands;
+		float Told[NumbersEach] = {};
+	};
+	TArray<FToDraw> ToDraw;
+	float Born = 0.0f;
+	TArray<TPair<FName, FLinearColor>> Colours;
 
 	/** A number that goes from one value to another. */
 	struct FGoes

@@ -46,7 +46,7 @@ def test_every_name_the_game_sets_is_one_the_materials_read():
 
 def test_both_sides_agree_on_the_numbers_of_each_form():
     # THE ORDER IS THE MEANING: late, seconds, own number | length, size, bend | see through.
-    told = re.search(r"const float Told\[\] = \{(.*?)\};", LOOK, re.DOTALL)[1]
+    told = re.search(r"ToDraw\.Add\(\{Kind, Place\(Piece\), \{(.*?)\}\}\);", LOOK, re.DOTALL)[1]
     names = ["LateSeconds", "Seconds", "Own", "LengthCm", "SizeCm", "Bend", "SeeThrough"]
     assert list(dict.fromkeys(re.findall(r"Piece\.(\w+)", told))) == names
     # WHAT GROWS AND WHAT DISSOLVES is found by its place among them.
