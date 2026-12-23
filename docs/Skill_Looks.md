@@ -11,6 +11,11 @@ each effect and each movement is built to; it does not say which are built.**
   disagree, the sheet is right.
 - A skill's own text, in the Weapon Skills sheet, says what it does. When that
   changes, look at its line here.
+- **The hand that holds the skill's weapon strikes**: the right one for the first
+  weapon slot, the left one for the second. Two weapons of one type take turns, the
+  right one first, and begin again after two seconds without a strike. "Right hand"
+  in the tables means the hand of a single weapon. A movement of the whole body or of
+  both arms stays as it is. The damage does not change.
 - **A use never waits for its picture.** The effects and movements of a weapon's
   skills load when the weapon comes into the hand, and those of the weapon already
   held load before a level's first frame. A skill used before its own are there goes

@@ -69,6 +69,14 @@ change of weapon stopped the game for 0.36 to 0.41 seconds, because their effect
 - An enemy's warning on the ground is the exception: it must never be missing, so the game would wait for it. Its material loads early.
 - The aim is that no frame above 50 milliseconds comes from loading. Three fights measured in the editor's game kept it.
 
+**THE HAND THAT HOLDS THE WEAPON STRIKES.** Ruled by the coordinating session on 2026-12-23, for the basic attack and for every skill.
+- One weapon: its hand, the right one. Two different weapons: the hand of the weapon the skill belongs to; the basic attack is that of the
+  weapon chosen for it. Two of one type take turns, the right one first, and begin again after two seconds without a strike.
+- A Shield strikes only in its own skills. A movement of the whole body or of both arms stays as it is. The damage does not change.
+- No clip is copied for it. `ABP_Player` has a second slot between two mirrors, and `MDT_Player` says which bone is the other side of which.
+  The arc of light is drawn the other way round with the left hand.
+- It holds for a skill with a movement of its own. A skill that still makes the old punch makes it as before.
+
 **THE LEGS WALK ON.** The player plays `ABP_Player`, our copy of the engine template's `ABP_Unarmed`, made by
 `tools/generate_player_animation.py`. Standing, a clip moves the whole body; walking, only what is above the hips, with 0.15 seconds between
 the two. The Corrupted Stalker, the player's double, plays it too.
