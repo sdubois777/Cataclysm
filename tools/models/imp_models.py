@@ -191,13 +191,13 @@ def material(folder, tone="black", burn=1.0, served=0.0):
 
     colour = times(made["colour"], TONES[tone])
     lies = n.math("MULTIPLY", n.math("MAXIMUM", ash, n.math("MULTIPLY", served, n.fit(open_, 0.25, 0.7))), n.fit(shade, 0.35, 0.95, 0.15, 1.0))
-    colour = n.mix(colour, (0.36, 0.34, 0.32) if served else (0.150, 0.139, 0.130), n.math("MULTIPLY", n.math("MULTIPLY", lies, n.fit(held, 0, 1, 0.35 + 0.6 * served, 1.0)), 0.9))
+    colour = n.mix(colour, (0.27, 0.255, 0.24) if served else (0.150, 0.139, 0.130), n.math("MULTIPLY", n.math("MULTIPLY", lies, n.fit(held, 0, 1, 0.35 + 0.6 * served, 1.0)), 0.9))
     colour = n.mix((0.003, 0.002, 0.002), colour, n.fit(open_, 0.05, 0.6))
     glow = n.math("MULTIPLY", n.math("MULTIPLY", hot, 2.3), crack, clamp=True)
     glow = n.math("MULTIPLY", glow, n.math("SUBTRACT", 1.0, served))
     n.set(Base_Color=n.mix(colour, (0.01, 0.003, 0.001), glow), Roughness=rough, Normal=way.outputs[0], Specular_IOR_Level=0.35)
     ember = n.math("MULTIPLY", n.fit(known.outputs[1], 0.0, 0.15, 1.0, 0.0), served)
-    n.set(Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), glow), Emission_Strength=n.math("ADD", n.math("MULTIPLY", n.math("POWER", glow, 1.3), 3.0 * burn), n.math("MULTIPLY", ember, 2.0)))
+    n.set(Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), glow), Emission_Strength=n.math("ADD", n.math("MULTIPLY", n.math("POWER", glow, 1.3), 3.0 * burn), n.math("MULTIPLY", ember, 4.0)))
     return n.material
 
 
@@ -229,7 +229,7 @@ def look(folder, what):
 
 
 #: Where each of the ten stands, and which way it looks: 0 is towards the camera.
-PLACES = ((-205, 60, 35), (-120, -40, 15), (-60, 90, -20), (10, -90, -65), (45, 40, 10), (-175, -120, 80), (120, -30, -40), (95, 120, 160), (190, 60, -75), (-20, 190, 25))
+PLACES = ((-205, 60, 35), (-120, -40, 15), (-60, 90, -20), (10, -90, -65), (45, 40, 10), (-175, -120, 80), (120, -30, -40), (95, 120, 118), (190, 60, -75), (-20, 190, 25))
 
 
 def stand_all(folder, made, served=0.0, burn=1.0):
@@ -252,9 +252,13 @@ def look_pack(folder, what):
         for lamp in [k for k in bpy.data.objects if k.type == "LIGHT"]:
             bpy.data.objects.remove(lamp)
         stand_all(folder, made)
-        for place, watts in (((40, -10, 55), 90), ((-230, 150, 40), 60)):
-            kit.lamp(place, (0, 0, 40), 30, watts, (1.0, 0.42, 0.12)).data.shape = "DISK"
-        kit.background((0.20, 0.24, 0.40), 0.10)
+        for name, place, watts in (("one", (-70, -150, 170), 130), ("two", (130, 120, 200), 150), ("three", (-270, 140, 150), 80)):
+            light = bpy.data.lights.new(name, "POINT")
+            light.energy, light.color, light.shadow_soft_size = watts * 10000, (1.0, 0.42, 0.14), 12
+            lamp = bpy.data.objects.new(name, light)
+            lamp.location = place
+            bpy.context.scene.collection.objects.link(lamp)
+        kit.background((0.20, 0.24, 0.40), 0.30)
         kit.game_camera(800, (20, 20, 45))
         kit.picture(folder / "fire.png", (3200, 1800), (0.26, 0.24, 0.74, 0.76))
     if "own" in what:
@@ -266,6 +270,9 @@ def look_pack(folder, what):
             kit.person(place=(240, 0, 0))
             kit.game_camera(800, (0, 0, 45))
             kit.picture(folder / f"own_{floor}.png", (3200, 1800), (0.30, 0.34, 0.70, 0.66))
+            if floor == "dark":
+                kit.camera((-105, -230, 120), (-78, 0, 52), 34)
+                kit.picture(folder / "own_near.png", (1000, 1000))
 
 
 # the files for the game ---------------------------------------------------------------------------------------------------------

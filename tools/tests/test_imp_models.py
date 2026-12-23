@@ -83,3 +83,18 @@ def test_the_pictures_strips_do_not_overlap_and_the_bare_flesh_lies_below_the_cr
         assert 0 <= a and a + c <= 1 + 1e-9 and 0 <= b and b + d <= 1 + 1e-9
         for e, f, g, h in boxes[:k]:
             assert a + c <= e + 1e-9 or e + g <= a + 1e-9 or b + d <= f + 1e-9 or f + h <= b + 1e-9
+
+
+def test_the_burnt_skin_has_three_parts_a_calm_lighter_head_and_coals_that_burn_only_at_their_edges():
+    """The coordinator's two points of 2026-12-23: at most a third of the open back bright, and a head that is lighter and calmer than the body."""
+    parts = (pictures.CALM, pictures.BROKEN, pictures.COALS)
+    assert parts[0][0] == 0 and parts[-1][0] + parts[-1][2] == pytest.approx(1)
+    assert all(a[0] + a[2] == pytest.approx(b[0]) for a, b in zip(parts[:-1], parts[1:], strict=True))
+    _, colour, _, shade, heat = pictures.crust()
+    calm, broken, coals = ((slice(None), slice(round(x * pictures.SIZE), round((x + w) * pictures.SIZE))) for x, _, w, _ in parts)
+    assert 0.05 < np.mean(heat[coals] > 0.35) < 0.33
+    assert np.median(colour[calm]) > 1.2 * np.median(colour[broken])
+    # Dark cracks: how much of the picture they take.
+    assert np.mean(shade[calm] < 0.6) < 0.5 * np.mean(shade[broken] < 0.6)
+    # BETWEEN THE COALS it is black, not bright.
+    assert heat[coals][shade[coals] < 0.3].mean() < 0.2

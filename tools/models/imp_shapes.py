@@ -138,12 +138,13 @@ def _head(one: Imp, m: Made, rng):
     f, h = m.field, Head(one.head)
     jaw, size = h.long, h.size
     f.add(h.ball((0, -2.0, 3.2), (6.0, 7.0, 4.8)), 2.5, "head")
-    f.add(Tube(np.array((h(0, 2, 3.2), h(0, 9, 2.0), h(0, jaw - 3.5, 0.6))), np.array((4.4, 3.0, 2.5)) * size), 2.0, "head")
+    f.add(Tube(np.array((h(0, 2, 3.2), h(0, 9, 3.0), h(0, jaw - 2.5, 1.6))), np.array((4.4, 3.1, 2.7)) * size), 2.0, "head")
     f.add(h.ball((0, 5.0, 0.6), (4.8, 6.5, 2.4)), 1.6, "head")
     f.add(Cone(h(-2.2, jaw - 3, 1.2), h(2.2, jaw - 3, 1.0), 2.1 * size, 1.9 * size), 1.6, "head")
     for side in (1, -1):
         # THE BROW and the cheekbone stand far out over deep eye sockets.
-        f.add(Tube(np.array((h(side * 1.5, 10.5, 4.6), h(side * 4.6, 6.0, 7.6), h(side * 8.4, 0.5, 6.8))), np.array((1.3, 2.3, 1.6)) * size), 1.2, "head")
+        high, thick = rng.uniform(-0.9, 0.7), rng.uniform(0.8, 1.2)
+        f.add(Tube(np.array((h(side * 2.6, 8.6, 4.4), h(side * 5.0, 6.0, 6.6 + high), h(side * 8.4, 0.5, 6.4 + 0.5 * high))), np.array((1.0, 2.2 * thick, 1.7)) * size), 2.2, "head")
         f.add(Tube(np.array((h(side * 3.4, 10.5, 0.4), h(side * 8.0, 5.5, -0.2), h(side * 8.2, -2.5, 0.6))), np.array((1.3, 1.9, 1.7)) * size), 1.4, "head")
         torn = one.head == "torn_jaw" and side < 0
         f.add(Tube(np.array((h(side * 6.6, -3, 1.0), h.jaw(side * 6.6, 1.5), h.jaw(side * 5.6, 0.45 * jaw), h.jaw(side * 2.4, 0.96 * jaw))), np.array((2.2, 2.7, 2.3, 1.8)) * size), 1.8, "jaw")
@@ -280,11 +281,11 @@ def _split(m, rng, line, ahead, under):
         _plate(m, root, tip, rng.uniform(3.2, 4.8), _bone_at(i))
     way = np.arange(15, 33)
     trench = line[way] - under[way] * 5.0 + v(1, 0, 0) * (1.6 * np.sin(way * 0.8))[:, None]
-    m.field.cut(Tube(trench, np.interp(way, (15, 20, 26, 32), (1.5, 6.4, 8.0, 2.0))), 1.4)
+    m.field.cut(Tube(trench, np.interp(way, (15, 20, 26, 32), (2.0, 7.6, 9.2, 2.6))), 1.4)
     _coals(m, rng, [line[i] + under[i] * rng.uniform(1, 2.5) + v(s * rng.uniform(2.5, 6), 0, 0) for i in (20, 23, 26, 29) for s in (1, -1)])
-    _bars(m, rng, line, under, (18, 21, 24, 27, 30), 9.5)
-    m.hot.append((line[26] + under[26] * 1.0, 11.0, 1.0))
-    m.hot.append((line[20] - under[20] * 1.0, 8.0, 0.55))
+    _bars(m, rng, line, under, (18, 22, 26, 30), 10.0)
+    m.hot.append((line[26] + under[26] * 1.0, 13.0, 1.0))
+    m.hot.append((line[20] - under[20] * 1.0, 9.5, 0.75))
 
 
 def _coals(m, rng, places):
@@ -324,7 +325,7 @@ def _crater(m, rng, line, ahead, under):
 def _ribs_out(m, rng, line, ahead, under):
     """The ribs have been driven out through the back: long broken ends stand up in two uneven rows over a deep hollow."""
     way = np.arange(17, 31)
-    m.field.cut(Tube(line[way] - under[way] * 5.0 + v(1.5, 0, 0), np.interp(way, (17, 24, 30), (2.6, 8.0, 3.0))), 1.4)
+    m.field.cut(Tube(line[way] - under[way] * 5.0 + v(1.5, 0, 0), np.interp(way, (17, 24, 30), (3.4, 9.4, 4.0))), 1.4)
     _coals(m, rng, [line[i] + under[i] * rng.uniform(1, 2.5) + v(1.5 + s * rng.uniform(2.5, 5.5), 0, 0) for i in (20, 23, 26, 29) for s in (1, -1)])
     _bars(m, rng, line, under, (19, 23, 27), 9.0)
     for k in range(5):
@@ -337,7 +338,7 @@ def _ribs_out(m, rng, line, ahead, under):
             a = np.array((0.0, 0.35, 0.7, 1.0))[:, None]
             row = root - under[i] * long * a + v(side * 0.55 * long, 0, 0) * np.sin(a * 2.0) - ahead[i] * long * 0.35 * a**2
             m.field.add(Tube(row, np.array((2.5, 2.0, 1.6, 0.9)) * rng.uniform(0.9, 1.15)), 1.4, _bone_at(i))
-    m.hot.append((line[25] + under[25] * 1.0, 11.0, 1.0))
+    m.hot.append((line[25] + under[25] * 1.0, 13.5, 1.0))
 
 
 TAILS = {"stump": ((0, 21, 48), (2, 29, 46), (4, 36, 41)), "hook": ((0, 21, 49), (-3, 32, 44), (-7, 43, 36), (-4, 52, 35), (2, 55, 41)), "whip": ((0, 21, 49), (3, 33, 42), (9, 45, 30), (5, 58, 19), (-6, 67, 15))}
@@ -534,7 +535,7 @@ STAND = (("pelvis", "y", 5), ("spine_2", "y", 6), ("spine_3", "y", 5), ("neck", 
 def varied(stand, seed):
     """The same way of standing a little otherwise, so that a pack does not stand like soldiers. The feet stay where they are."""
     rng = np.random.default_rng(seed)
-    return stand + tuple((bone, axis, float(rng.uniform(-most, most))) for bone, axis, most in (("spine_2", "z", 9), ("spine_3", "y", 6), ("neck", "z", 14), ("neck", "x", 5), ("head", "y", 10), ("head", "z", 10), ("upperarm_l", "x", 16), ("upperarm_r", "x", 16), ("forearm_l", "x", 12), ("forearm_r", "x", 12)))
+    return stand + tuple((bone, axis, float(rng.uniform(-most, most))) for bone, axis, most in (("spine_2", "z", 9), ("spine_3", "y", 6), ("neck", "z", 20), ("neck", "x", 5), ("head", "y", 10), ("head", "z", 10), ("upperarm_l", "x", 16), ("upperarm_r", "x", 16), ("forearm_l", "x", 12), ("forearm_r", "x", 12)))
 
 
 def turned_over(stand):
