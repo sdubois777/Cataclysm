@@ -473,6 +473,35 @@ void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisual
 	Place.TimesAsLarge = TimesAsLarge;
 	Place.Body = Body;
 	Place.bFromADevice = true;
+	const FName Type = TypeOrOf(User, DamageType);
+	Play(User, ForType(Device, Type), Moment, Type, Place);
+}
+
+bool FCataclysmSkillVisuals::PlayForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+											  float RadiusCm, const AActor* Body, FName DamageType)
+{
+	const FName Type = TypeOrOf(User, DamageType);
+	const FName Row = ForType(AnyStrike, Type);
+	if (!User || !HasFor(Row, Moment))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.Body = Body;
+	Play(User, Row, Moment, Type, Place);
+	return true;
+}
+
+bool FCataclysmSkillVisuals::HasForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, FName DamageType)
+{
+	return User && HasFor(ForType(AnyStrike, TypeOrOf(User, DamageType)), Moment);
+}
+
+FName FCataclysmSkillVisuals::TypeOrOf(const AActor* User, FName DamageType)
+{
 	FName Type = DamageType.IsNone() ? UCataclysmCastEffect::DamageTypeFor(User, FGameplayTag()) : DamageType;
 	// A PLAYER HAS NO DAMAGE TYPE OF ITS OWN, so what no skill is known for has the colours of the weapon in its hand.
 	const APawn* const Pawn = Cast<APawn>(User);
@@ -481,7 +510,7 @@ void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisual
 		const TArray<FName> Worn = Player->WornWeaponDamageTypes();
 		Type = Worn.IsEmpty() ? NAME_None : Worn[0];
 	}
-	Play(User, ForType(Device, Type), Moment, Type, Place);
+	return Type;
 }
 
 bool FCataclysmSkillVisuals::HasFor(FName SkillRow, ECataclysmVisualMoment Moment)

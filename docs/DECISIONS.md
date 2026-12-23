@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A clone and an afterimage make their own swing, a creature in the player's body makes the player's movements, and explosions and repeated strikes are seen
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage and no reach. **It changes when two things
+strike**: a clone's and an afterimage's attack fell in the frame it began, and falls now when the figure's weapon lands, for a skill that has effects
+and a movement of its own. No attack is lost by it.
+
+**WHAT WAS MISSING.** A clone copied its maker's pose, so arcs of fire appeared before a body that stood or walked. An afterimage was gone in the frame
+in which its attack appeared. The corrupted double and the Corrupted Stalkers used the player's skills with the player's effects and an unarmed punch.
+Explosions that rows cause were not drawn at all; only the enemies they struck showed the general pale burst.
+
+**JUDGED by the session that builds the effects**; that the double takes the player's movements was ruled by the coordinating session the same day:
+- **An afterimage's attack is made by a figure of embers** where the image stood, as the copy an Echo Chamber makes. **A clone's is made by a figure
+  that looks as the player does**, and the clone is not drawn while it swings. That figure has the time between two of the clone's swings and no more,
+  so a clone strikes as often as before. When the clone walks on, the figure is gone.
+- **A creature that wears the player's body** plays the skill's own clip and its blow waits for that clip. Always with the right hand, also with a
+  weapon in each.
+- **Flurry of the Dead**: all strikes are dealt at once, as before, and shown 0.06 seconds apart, five at most.
+- **Phantom Blades**: the ghost of a blade is seen to cut the enemy as the echo strikes.
+- **Explosions** (a slain enemy's, overkill, an ailment's end, a contagion's end, both ends of a movement) burst as wide as they strike, with a small
+  mark on each enemy struck. **Crossfire**: a flash and sparks leave each device toward the enemy, and that shows one mark, not fifteen.
+- **Each stands in place of the general pale burst and never beside it.** A damage type without a look for one of these shows what it showed before.
+  Only Demonic has them. They use effects that were made already.
+- **Remains that burst** get only the marks on those struck: their look belongs to Death's.
+
+---
+
 ## 2026-12-23 — A skill a gadget holds round itself has a look of its own, and its buff is seen to arrive; a strike an item adds is drawn as the skill that was used
 
 **SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this is written. It changes no damage, no reach and no time.
@@ -173,7 +199,8 @@ device looked like one the player had cast, a trap's pull and the shockwave that
 - **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
   from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
 - **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
-- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows nothing on the player yet; the gadget's ring shows where it holds.
+- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows its arrival on the player each time they come into its circle.
+  This said that it showed nothing until the entry on the circle above was written the same day.
 - **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
   the only thing on the body.
 - **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.

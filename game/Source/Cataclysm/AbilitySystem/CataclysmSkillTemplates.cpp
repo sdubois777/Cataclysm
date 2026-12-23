@@ -12490,6 +12490,8 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 	const FVector Ends[] = {Began, Ended};
 	for (const FVector& BlastAt : Ends)
 	{
+		FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::Blast, BlastAt, BlastAt, BlastRadiusCm, nullptr,
+												 TypeItsEffectsAreDrawnAs());
 		for (AActor* InTheBlast : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, BlastAt, BlastRadiusCm))
 		{
 			if (!FCataclysmStruckOnce::MayStrike(BothEnds.Get(), InTheBlast))
@@ -12499,6 +12501,11 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 			if (UCataclysmSkillEffects::ApplyHit(Self, InTheBlast, Percent, SkillTags, BlastDelivery) > 0.0f)
 			{
 				FCataclysmStruckOnce::NoteStruck(BothEnds.Get(), InTheBlast);
+				if (DrawsItsOwnEffects())
+				{
+					FCataclysmSkillVisuals::PlayForAnyStrike(Self, ECataclysmVisualMoment::StruckAgain, InTheBlast->GetActorLocation(), BlastAt,
+															 0.0f, InTheBlast, TypeItsEffectsAreDrawnAs());
+				}
 			}
 		}
 	}

@@ -118,6 +118,13 @@ enum class ECataclysmVisualMoment : uint8
 	Back,
 	/** On ground the skill leaves because an enchantment says so, as wide as that is and for as long as it lies, in place of its flames. */
 	LeftBehind,
+	// AND WHAT FOLLOWS A BLOW WITHOUT A SKILL OF ITS OWN, 2026-12-23: rows of `AnyStrike`.
+	/** On an enemy that is struck again by the same hit, once for each time that is shown. */
+	StruckAgain,
+	/** On an enemy that the ghost of a blade strikes some time after the blow it repeats. */
+	Phantom,
+	/** Where something bursts because of a row: a slain enemy, one whose ailment ends, both ends of a movement. As far as that strikes. */
+	Blast,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -217,6 +224,19 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 							   float RadiusCm = 0.0f, float TimesAsLarge = 1.0f, const AActor* Body = nullptr,
 							   FName DamageType = NAME_None);
+
+	/**
+	 * Draws one that any strike may bring about (`AnyStrike`), of this damage type or of the user's own. With `Body`, on that body.
+	 * @return whether the type has a look for it; when not, what was drawn before goes on being drawn
+	 */
+	static bool PlayForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+								 float RadiusCm = 0.0f, const AActor* Body = nullptr, FName DamageType = NAME_None);
+
+	/** Whether it would. */
+	static bool HasForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, FName DamageType = NAME_None);
+
+	/** This damage type, or for none the user's own; a player has the type of the weapon in its hand. */
+	static FName TypeOrOf(const AActor* User, FName DamageType);
 
 	/** Whether a skill has a look for this moment. */
 	static bool HasFor(FName SkillRow, ECataclysmVisualMoment Moment);

@@ -181,4 +181,17 @@ public:
 	 * names, and the two cases are told apart only by this name.
 	 */
 	static FName LastDamageTypeAsked;
+
+	/** While one of these lives, a blow asks for no burst: whoever deals it draws what it looks like itself (2026-12-23). */
+	struct FDrawnOtherwise
+	{
+		explicit FDrawnOtherwise(bool bIs) : Guard(bDrawnOtherwise, bDrawnOtherwise || bIs) {}
+
+	private:
+		TGuardValue<bool> Guard;
+	};
+	static bool IsDrawnOtherwise() { return bDrawnOtherwise; }
+
+private:
+	static bool bDrawnOtherwise;
 };

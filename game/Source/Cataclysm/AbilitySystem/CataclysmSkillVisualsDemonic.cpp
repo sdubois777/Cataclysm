@@ -202,6 +202,9 @@ namespace CataclysmSkillVisualsDemonicFile
 		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened. SIX, as many as Molten Cleave's own arcs from its slag.
 		{TEXT("Demonic_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 6},
 		{TEXT("Demonic_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 6},
+		{TEXT("Demonic_AnyStrike"), EMoment::StruckAgain, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_AnyStrike"), EMoment::Phantom, DemonicGash, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_AnyStrike"), EMoment::Blast, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

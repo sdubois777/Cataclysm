@@ -232,6 +232,21 @@ skill may have a row of its own for it). The movements are the parts `Wide` and 
 | A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
 | A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
 
+## What a blow shows that no key was pressed for
+
+The same for every weapon of a damage type, like the table above (moments `StruckAgain`, `Phantom` and `Blast`). Each stands in place of the general
+pale burst.
+
+| What happens | What is seen |
+|---|---|
+| A clone of you attacks | It swings the weapon in your weapon's own movement, and strikes as the blade lands. |
+| An afterimage repeats your attack | A figure of embers makes that skill's movement where the image stood, and falls to ash. |
+| A creature in your body uses one of your skills (the corrupted double, a Corrupted Stalker) | It makes the movement you make, with the right hand. |
+| A hit strikes again (Flurry of the Dead) | Small cuts on the enemy, one after another at another place of its body, five at most. |
+| A phantom blade repeats a hit | One long cut through the enemy, a moment after the blow. |
+| Something explodes: an enemy you killed, an ailment's end, a contagion's end, both ends of a movement | A burst of dark fire as wide as it strikes, and a small mark on each enemy it struck. |
+| Your devices repeat a hit (Crossfire) | A flash and sparks leave each of them toward the enemy, and one mark on that. |
+
 ## What the skill enchantments change
 
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,

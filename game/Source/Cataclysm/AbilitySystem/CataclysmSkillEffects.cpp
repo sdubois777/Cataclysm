@@ -53,6 +53,8 @@
 // For Stigmata's self-burn, laid when its holder sets an enemy alight.
 #include "AbilitySystem/CataclysmStigmata.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 // For a swing drawn back, which a stagger and a death both lose. Issue #1141.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -2260,6 +2262,9 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 	// AND IT FIRES NONE OF THE KILLER'S ON-HIT ROWS, for the same reason. Ruled 2026-10-07.
 	Delivery.bIsConsequenceOfADeath = true;
 
+	// WHAT EACH ONE STRUCK SHOWS, when the damage type has a look for it: a small mark in place of the general burst (2026-12-23).
+	const bool bOwnLook = FCataclysmSkillVisuals::HasForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain);
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook);
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2278,6 +2283,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target);
 			++Struck;
 			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
 			if (OutLanded)
@@ -2375,6 +2381,9 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 	// the ailment's own ticks did when it was laid with none.
 	Delivery.DamageType = DamageType;
 
+	// THE BURST IS SEEN where the ailment ended, as wide as it strikes, and a small mark on each one struck in place of the general burst.
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
+		Applier, ECataclysmVisualMoment::Blast, At, At, ExplosionAtAnAilmentsEndRadiusCm, nullptr, DamageType));
 	int32 Struck = 0;
 	for (AActor* Target : Caught)
 	{
@@ -2385,6 +2394,8 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 		}
 		if (ApplyDirectDamage(Applier, Target, Damage, Delivery))
 		{
+			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target,
+													 DamageType);
 			++Struck;
 		}
 	}

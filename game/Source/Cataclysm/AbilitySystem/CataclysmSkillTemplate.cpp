@@ -573,7 +573,7 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.bFromADevice = Device != nullptr;
 	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
 	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
-	const ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
+	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
 	// THE USER'S BODY DOES NOTHING when a device casts it, so what is drawn on that body as it does is the device's.
@@ -702,8 +702,8 @@ void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose) const
 
 void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds) const
 {
-	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
-	if (Player && FCataclysmSkillMovements::HasOwn(LooksAs()))
+	ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
+	if (Player && Player->MakesSkillMovements() && FCataclysmSkillMovements::HasOwn(LooksAs()))
 	{
 		Player->PlaySkillMovement(LooksAs(), Part, FitSeconds);
 	}
@@ -1323,9 +1323,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 
 		// A MOVEMENT OF ITS OWN COMES FIRST, for every shape, and a skill that has some and none for its start moves nothing
 		// here (2026-12-22): see `FCataclysmSkillMovements`.
-		if (!bPlacedDuringAnother && FCataclysmSkillMovements::HasOwn(LooksAs()) && Cast<ACataclysmPlayerCharacter>(Self))
+		ACataclysmCharacterBase* const Moves = Cast<ACataclysmCharacterBase>(Self);
+		if (!bPlacedDuringAnother && Moves && Moves->MakesSkillMovements() && FCataclysmSkillMovements::HasOwn(LooksAs()))
 		{
-			CastChecked<ACataclysmPlayerCharacter>(Self)->PlaySkillMovement(
+			Moves->PlaySkillMovement(
 				LooksAs(), BeginsWithMovement(),
 				UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
 					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats()),
@@ -1423,7 +1424,7 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	const ACataclysmPlayerCharacter* const Copied = bMadeByAFigure ? Cast<ACataclysmPlayerCharacter>(Avatar()) : nullptr;
 	// UNLESS A FIGURE OF EMBERS SWINGS THERE: the blow falls when the figure strikes.
 	const float WindUp = Character ? Character->SecondsUntilTheSwingConnects()
-						 : Copied  ? FCataclysmSkillBodies::GhostStrikesInSeconds(*Copied, LooksAs())
+						 : Copied  ? FCataclysmSkillBodies::GhostStrikesInSeconds(*Copied, LooksAs(), FigureWithinSeconds)
 								   : 0.0f;
 
 	// AND THE CAST DELAY A WORN ROW ADDS, AT THIS ONE PLACE. Ruled 2026-10-08,
@@ -2189,6 +2190,7 @@ void UCataclysmSkillTemplate::EndAbility(
 	bFreeRepeatHasOrigin = false;
 	// AND THAT A FIGURE MADE IT, for the same reason.
 	bMadeByAFigure = false;
+	FigureWithinSeconds = 0.0f;
 	FreeRepeatFacing = FVector::ZeroVector;
 	FreeRepeatTimeShare = 1.0f;
 	// AND THE ACTOR IT WAS CAST FROM, ruled 2026-10-15, for the same reason.

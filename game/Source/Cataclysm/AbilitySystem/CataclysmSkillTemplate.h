@@ -172,6 +172,9 @@ public:
 	 */
 	bool bMadeByAFigure = false;
 
+	/** How long that figure has, when less than `GhostSeconds`; nought otherwise. */
+	float FigureWithinSeconds = 0.0f;
+
 	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;

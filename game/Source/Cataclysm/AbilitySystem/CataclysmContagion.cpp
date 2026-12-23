@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmContagion.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 
 // For asking a character what a stat is worth with its own state in hand,
 // rather than reading the attribute, and for the aura's interval.
@@ -610,6 +612,9 @@ int32 UCataclysmContagion::BlastAt(AActor* Wearer, const FCataclysmBlastRead& Re
 	// wearer is acting on an event, which answers nothing to a second event. The mark states the rule where
 	// that only happened to deliver it. See `FCataclysmHitDelivery::bIsConsequenceOfADeath`.
 	Delivery.bIsConsequenceOfADeath = true;
+	// SEEN WHERE THE DEAD ONE STOOD, as wide as it strikes (2026-12-23).
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
+		Wearer, ECataclysmVisualMoment::Blast, Read.Position, Read.Position, SpreadFromTheDyingMetres * CentimetresPerMetre));
 	for (AActor* Target : Caught)
 	{
 		// ONE THAT IS DEAD BY NOW IS NOT STRUCK. A death this blast causes does
@@ -620,7 +625,11 @@ int32 UCataclysmContagion::BlastAt(AActor* Wearer, const FCataclysmBlastRead& Re
 		{
 			continue;
 		}
-		UCataclysmSkillEffects::ApplyDirectDamage(Wearer, Target, Damage, Delivery);
+		if (UCataclysmSkillEffects::ApplyDirectDamage(Wearer, Target, Damage, Delivery))
+		{
+			FCataclysmSkillVisuals::PlayForAnyStrike(Wearer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), Read.Position,
+													 0.0f, Target);
+		}
 	}
 
 	// THEN THE COPIES, TO THOSE THE BLAST LEFT ALIVE, within the same reach.

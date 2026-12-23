@@ -72,12 +72,13 @@ public:
 	 * @param TimeShare  the share of its skill's use time it takes; see `UCataclysmSkillTemplate::FreeRepeatTimeShare`.
 	 * @param bMadeByAFigure  whether a figure of embers makes the movement in the character's place; see
 	 *                  `UCataclysmSkillTemplate::bMadeByAFigure`.
+	 * @param FigureWithinSeconds  the time that figure has, when less than a figure usually stands.
 	 */
 	static bool Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 						float DamageShare = 1.0f, bool bPaysCost = false, const FVector* CastFrom = nullptr,
 						AActor* CastBy = nullptr, float RadiusShare = 1.0f,
 						const FCataclysmUseFigures* LaterBlowOf = nullptr, const FVector* Facing = nullptr, float TimeShare = 1.0f,
-						bool bMadeByAFigure = false);
+						bool bMadeByAFigure = false, float FigureWithinSeconds = 0.0f);
 
 	/**
 	 * The generated skill row named `Named`, of `DamageType`, whatever weapon the character holds: the War weapon

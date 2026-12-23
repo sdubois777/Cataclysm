@@ -47,6 +47,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -8994,6 +8995,9 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		// AT DEPTH ONE, SO THE HIT IT RAISES FIRES NO ROW, and marked, so the hit notice pays no Fervour for it.
 		TGuardValue<int32> NoRows(PoolActionDepth, PoolActionDepth + 1);
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
+		// THE GHOST OF A BLADE is seen to strike it, where the damage type has one, in place of the general burst (2026-12-23).
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmSkillVisuals::PlayForAnyStrike(
+			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target));
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
 		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
@@ -10797,6 +10801,10 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		return ToA != ToB ? ToA < ToB : A.SpawnOrder < B.SpawnOrder;
 	});
 	int32 Repeated = 0;
+	// EACH DEVICE IS SEEN TO DO IT, a flash and sparks that leave it toward the enemy, with one mark on that in place of a general burst for
+	// each (2026-12-23).
+	const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(!Devices.IsEmpty() && FCataclysmSkillVisuals::PlayForAnyStrike(
+		Self, ECataclysmVisualMoment::StruckAgain, At, Devices[0]->GetActorLocation(), 0.0f, Struck));
 	for (const ACataclysmMinion* Device : Devices)
 	{
 		if (Repeated >= CrossfireMostDevices || UCataclysmSkillEffects::IsDead(Struck))
@@ -10807,6 +10815,9 @@ int32 UCataclysmAbilitySystemComponent::RepeatFromDevices(const FCataclysmPoolAc
 		FCataclysmHitDelivery Delivery;
 		Delivery.bStruckFromAPoint = true;
 		Delivery.StruckFromPoint = Device->GetActorLocation();
+		FCataclysmSkillVisuals::PlayForADevice(
+			Self, ECataclysmVisualMoment::DeviceStrikes,
+			Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5), At);
 		UCataclysmSkillEffects::ApplyDirectDamage(Self, const_cast<AActor*>(Struck), Share, Delivery);
 		++Repeated;
 	}
