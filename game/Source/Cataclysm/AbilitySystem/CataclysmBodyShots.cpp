@@ -52,7 +52,8 @@
  * a camera, and its pictures are its check. The way it finds its floor is `CataclysmReaperShots.cpp`'s.
  *
  * The scene `film` saves 30 pictures a second of machines being placed, striking, going off and ending. The scene `cost` saves
- * none: it logs the frame time of twenty Ballistas in a fight, with their bodies and with the plain cone in turn.
+ * none: it logs the frame time of twenty Ballistas in a fight, with their bodies and with the plain cone in turn; `cost_servants` that of
+ * Death's four servants, five of each, whose bodies have bones and clips.
  *
  * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the four rise, run to an enemy, strike it by their own brains and
  * fall apart. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
@@ -168,7 +169,8 @@ namespace CataclysmBodyShots
 				{TEXT("others"), Others},
 				{TEXT("things"), Things},
 				{TEXT("film"), Moving, 800.0f, /*bFilm=*/true},
-				{TEXT("cost"), {}, 1200.0f, false, /*bCost=*/true},
+				{TEXT("cost"), {Ballista}, 1200.0f, false, /*bCost=*/true},
+				{TEXT("cost_servants"), Servants, 1200.0f, false, /*bCost=*/true},
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
@@ -549,7 +551,7 @@ namespace CataclysmBodyShots
 	}
 
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
-	bool MeasureOneFrame(FRun& Run, int32 Since)
+	bool MeasureOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
 		const int32 Turn = Since / CostFrames;
 		const auto ShowUnit = [&Run](bool bShown)
@@ -564,9 +566,11 @@ namespace CataclysmBodyShots
 			for (int32 On = 0; On < 2; ++On)
 			{
 				const int32 Frames = FMath::Max(1, Run.Counted[On]);
-				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: cost of %d Ballistas in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
-					   CostMinions, On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0 * Run.GpuMs[On] / Frames,
+				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s, %d minions in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
+					   *Scene.Name, CostMinions, On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0 * Run.GpuMs[On] / Frames,
 					   1000.0 * Run.GameMs[On] / Frames, Run.Counted[On]);
+				Run.GpuMs[On] = Run.GameMs[On] = 0.0;
+				Run.Counted[On] = 0;
 			}
 			ShowUnit(false);
 			Run.Shown.Emplace(Run.Table);
@@ -584,7 +588,8 @@ namespace CataclysmBodyShots
 			}
 			for (int32 Index = 0; Index < CostMinions; ++Index)
 			{
-				Run.Staged.Add(Make(Run, {EMade::Minion, TEXT("War_Spear_Special"), TEXT("Ballista"),
+				const FStand& Each = Scene.Stands[Index % Scene.Stands.Num()];
+				Run.Staged.Add(Make(Run, {Each.Made, Each.Skill, Each.Name,
 										  FVector2D(-150.0 - 170.0 * (Index / 5), 170.0 * (Index % 5 - 2))}));
 			}
 		}
@@ -640,7 +645,7 @@ namespace CataclysmBodyShots
 		}
 		if (Scene.bFilm || Scene.bCost)
 		{
-			if (Run.Frame < Taken || (Scene.bFilm ? FilmOneFrame(Run, Scene, Run.Frame - Taken) : MeasureOneFrame(Run, Run.Frame - Taken)))
+			if (Run.Frame < Taken || (Scene.bFilm ? FilmOneFrame(Run, Scene, Run.Frame - Taken) : MeasureOneFrame(Run, Scene, Run.Frame - Taken)))
 			{
 				++Run.Frame;
 				return true;
