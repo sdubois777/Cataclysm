@@ -201,7 +201,8 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	const FVector Middle = 0.5 * (Body.Shoulders[0] + Body.Shoulders[1]);
 	const FVector Spine = (Middle - 0.5 * (Body.Hips[0] + Body.Hips[1])).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	// OF ONE THAT GOES ON FOUR LEGS the back is what the camera sees, so that is its front here.
-	const FVector Front = FMath::Abs(Spine | Body.Ahead) > 0.8 ? FVector::UpVector : Body.Ahead;
+	const bool bOnFourLegs = FMath::Abs(Spine | Body.Ahead) > 0.8;
+	const FVector Front = bOnFourLegs ? FVector::UpVector : Body.Ahead;
 	const double ChestTimes = Times(Body.Shoulders[0], Body.Shoulders[1], 2.0 * HalfShouldersCm);
 	const FVector From = Ask.From ? *Ask.From : Middle + Body.Ahead * 300.0;
 
@@ -275,7 +276,8 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	}
 	case ECataclysmWarSign::OpenCut:
 	{
-		const FVector Side = ((From - Middle) | Front) < 0.0 ? -Front : Front;
+		// NEVER ON THE BELLY of one that goes on four legs, however low the blow came from: the camera would not see it.
+		const FVector Side = !bOnFourLegs && ((From - Middle) | Front) < 0.0 ? -Front : Front;
 		const double Longs[] = {0.4, 0.67, 1.0};
 		Put(Cut, Standing(Middle - Spine * (20.0 * ChestTimes) + Side * (17.5 * ChestTimes) + (Spine ^ Side) * (3.0 * ChestTimes), Spine, Side, ChestTimes),
 			Body.Hold(Chest), Longs[FMath::Min(Ask.Steps, 3) - 1], 0.0, 0.0);

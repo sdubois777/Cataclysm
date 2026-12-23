@@ -50,6 +50,10 @@ KINDS = {
     "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
                   "mouth": 7.1, "eye": 7.1}),
+    # Three groups of signs, at 0.2, 3.2 and 6.0. Plates fall from 1.5 seconds before their end on, the rest from 0.6 to 0.9 before.
+    "War": Kind((0.27, 0.4, 0.8, 1.4, 1.8, 2.4, 3.27, 3.4, 3.8, 4.6, 5.3, 5.6, 6.07, 6.2, 6.6, 7.3, 7.8, 8.2),
+                {"plates": 1.2, "clay_ankles": 1.2, "bolt": 1.2, "leather": 4.6, "clay_hips": 4.6, "stake": 4.6, "cloth": 4.6, "cut": 6.8, "clay_knees": 6.8,
+                 "spike": 6.8, "cut_small": 6.8, "plates_three": 6.8}),
 }
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12

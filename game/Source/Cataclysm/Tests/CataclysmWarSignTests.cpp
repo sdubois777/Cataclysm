@@ -125,6 +125,32 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignBonesTest, "Cataclysm.WarSign.EachSitsO
 	return true;
 }
 
+CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignFourLegsTest, "Cataclysm.WarSign.OnABodyThatLiesLevelTheCutIsOnItsBack")
+{
+	using namespace CataclysmWarSignTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	// THE PLAYER'S BODY LAID LEVEL, its shoulders ahead of its hips, as those of one that goes on four legs are.
+	ACataclysmPlayerCharacter* Body = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 300.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("there is a body"), Body))
+	{
+		return false;
+	}
+	Body->GetMesh()->SetWorldRotation(FRotator(-90.0, 0.0, 0.0).Quaternion() * Body->GetMesh()->GetComponentQuat());
+	const FVector Shoulders = 0.5 * (Body->GetMesh()->GetSocketLocation(TEXT("upperarm_l")) + Body->GetMesh()->GetSocketLocation(TEXT("upperarm_r")));
+	const FVector Hips = 0.5 * (Body->GetMesh()->GetSocketLocation(TEXT("thigh_l")) + Body->GetMesh()->GetSocketLocation(TEXT("thigh_r")));
+	if (!TestTrue(TEXT("it lies level, shoulders ahead"), ((Shoulders - Hips).GetSafeNormal() | Body->GetActorForwardVector()) > 0.9))
+	{
+		return false;
+	}
+	FCataclysmWarSignAsk FromBelow = Ask(ECataclysmWarSign::OpenCut);
+	FromBelow.From = Shoulders + FVector(200.0, 0.0, -80.0);
+	const TArray<FCataclysmWarSigns::FPlaced> Cut = FCataclysmWarSigns::PlacesOn(*Body, FromBelow);
+	TestTrue(TEXT("a blow from below leaves the cut on its back all the same"),
+			 Cut.Num() == 1 && Cut[0].Piece.Stands.GetUnitAxis(EAxis::X).Z > 0.9 && Cut[0].Piece.Stands.GetLocation().Z > Shoulders.Z);
+	return true;
+}
+
 CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignNoBonesTest, "Cataclysm.WarSign.ABodyWithoutBonesShowsEveryOneAndALargeBodyLargerOnes")
 {
 	using namespace CataclysmWarSignTest;

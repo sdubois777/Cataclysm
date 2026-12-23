@@ -10,6 +10,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/models")]
+import model_look_shots as shots  # noqa: E402
 import war_sign_moves as moves  # noqa: E402
 import war_signs as signs  # noqa: E402
 
@@ -63,3 +64,18 @@ def test_the_game_keeps_each_sign_as_long_as_its_material_needs_to_end_it():
     assert set(found) == set(kinds) | {"others"}
     assert all(found[sign] == moves.CLOSING[kind] for sign, kind in kinds.items())
     assert {moves.CLOSING[kind] for kind in ("Leather", "Cloth", "Cut")} == {found["others"]}
+
+
+def test_the_picture_run_measures_each_sign_while_it_is_there():
+    said = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmWarSignShots.cpp").read_text(encoding="utf-8")
+    begins = {name: float(at) for at, name in re.findall(r"\{([\d.]+)f, &(\w+)\}", re.search(r"Moments\[\] = \{(.*?)\};", said)[1])}
+    kind, found = shots.KINDS["War"], set()
+    for scene, begin in begins.items():
+        body = re.search(rf"void {scene}\(FStage& Stage\)\n\t\{{(.*?)\n\t\}}", said, re.DOTALL)[1]
+        for seconds, name in re.findall(r"([\d.]+)f\)[^;]*;\s+(?:Stage\.)?SayWhere\(TEXT\(\"(\w+)\"\)", body):
+            found.add(name)
+            # BEFORE THE FIRST OF ITS ENDINGS BEGINS, and once it has come.
+            closing = moves.CLOSING["Plates"] if name.startswith("plates") else 0.9
+            assert begin + 0.4 <= kind.measured[name] <= begin + float(seconds) - closing + 0.01, name
+    assert found == set(kind.measured) and len(kind.moments) % 3 == 0
+    assert kind.before < min(begins.values()) and max(kind.moments) < float(re.search(r"Moments, ([\d.]+)f", said)[1])
