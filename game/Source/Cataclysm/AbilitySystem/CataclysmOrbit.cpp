@@ -101,7 +101,8 @@ void UCataclysmOrbit::Step(ACataclysmCharacterBase* Character)
 		SpendOne();
 		UCataclysmSkillEffects::ApplyDirectDamage(
 			Character, Nearest[0],
-			UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Holder)),
+			UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Holder))
+				* UCataclysmSkillEffects::KeptUnderWitheredTouch(Character),
 			FCataclysmHitDelivery::NotAHit(FName(TEXT("Orbit"))));
 	}
 }

@@ -1037,16 +1037,24 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerNothingMovesYouTest,
 			  Effects::ApplyKnockbackFrom(Player.Character, Player.Character, FVector(100.0f, 0.0f, 0.0f), 200.0f));
 	TestEqual(TEXT("**and does not stun the player, who is no enemy**"), RavagerEditStunLeftOn(Player.Character), 0.0f, 0.01f);
 
-	// AND THE BOOTS' "WHILE BELOW 30% HP YOU ARE IMMUNE TO CROWD CONTROL", which is a crowd control resistance of 100. A
-	// stagger is not shortened by resistance and lands.
+	// AND THE BOOTS' "WHILE BELOW 30% HP YOU ARE IMMUNE TO CROWD CONTROL", which stops every kind. Until 2026-12-23 it was a
+	// crowd control resistance of 100, which a stagger and a slow are not shortened by.
 	Kinds.Add({TEXT("a silence"), [](AActor* By, AActor* To) { return UCataclysmSilence::ApplySilence(By, To, 2.0f); }});
 	Player.Take({Node});
 	Expect(TEXT("control, no Fervour, the boots at full health"), {}, 0.0f);
 	Player.SetHealthShare(0.2f);
-	TArray<FString> ByResistance = AllKinds;
-	ByResistance.Remove(TEXT("a stagger"));
-	ByResistance.Add(TEXT("a silence"));
-	Expect(TEXT("**no Fervour, the boots at 20% health**"), ByResistance, 1.0f);
+	TArray<FString> ByTheBoots = AllKinds;
+	ByTheBoots.Add(TEXT("a silence"));
+	Expect(TEXT("**no Fervour, the boots at 20% health**"), ByTheBoots, 1.0f);
+	for (const TCHAR* Each : {TEXT("Madness"), TEXT("Stagger"), TEXT("Slow")})
+	{
+		TestTrue(*FString::Printf(TEXT("the boots are an immunity to %s"), Each),
+				 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, Each));
+	}
+
+	// AND A CROWD CONTROL RESISTANCE OF 100, from no row, IS NONE TO A STAGGER NOR TO A SLOW.
+	Player.SetHealthShare(1.0f);
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute(), 100.0f);
 	TestTrue(TEXT("a resistance of 100 is an immunity to Madness"),
 			 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Madness")));
 	TestFalse(TEXT("and none to a stagger"), UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stagger")));

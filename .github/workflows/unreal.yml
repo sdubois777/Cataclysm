@@ -178,7 +178,7 @@ jobs:
         shell: cmd
         working-directory: game
         run: |
-          "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
+          "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 
       # Ends the log with something a person can read at a glance rather than
       # the tail of a build log. `if: always()` so it still reports after a

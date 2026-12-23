@@ -505,7 +505,7 @@ CATACLYSM_WAR_VOWS_V2A_TEST(FCataclysmWarVowsV2aNotBuiltYetTest,
 	}
 	const FString Mark(TEXT(" (not built yet: it does nothing)"));
 
-	// THE DESCRIPTION UNDER THE TREE.
+	// THE DESCRIPTION BESIDE THE TREE.
 	TestEqual(TEXT("Colossus's words are marked"), FTree::ShortDescriptionOf(Nodes, Unbuilt, Effects),
 			  UnbuiltRow->Description + Mark);
 	TestEqual(TEXT("control: Wrath's are not"), FTree::ShortDescriptionOf(Nodes, Built, Effects), BuiltRow->Description);

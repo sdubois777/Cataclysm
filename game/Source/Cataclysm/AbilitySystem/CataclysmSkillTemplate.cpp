@@ -440,7 +440,7 @@ bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
 	return FCataclysmSkillVisuals::HasOwn(LooksAs());
 }
 
-void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck) const
+void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& Past) const
 {
 	const AActor* const Self = Avatar();
 	if (!Self || !DrawsItsOwnEffects())
@@ -462,7 +462,7 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck) c
 	});
 	for (const AActor* One : Nearest)
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation(), One);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
 	}
 }
 
@@ -688,6 +688,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// EVERY USE BEGINS HITTING WHAT ITS OWN SHAPE HITS. Written here and not below, because a free start skips the
 	// block that takes what a row rolled.
 	ThisUseHitsAllWithinCm = 0.0f;
+
+	// WHETHER A SKILL GADGET CAST IT, whose end ends a copy that still strikes or throws. See `ItsGadgetIsGone`.
+	const ACataclysmMinion* const DeviceCasting = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	bCastByASkillGadget = DeviceCasting && DeviceCasting->IsSkillGadget();
 
 	// AND FROM ITS USER, until its shape chooses otherwise (`ChooseWhereItStarts`). The last use's start is let go here and
 	// not as that use ended, because a hit its user took inside its own blow may have cancelled it there
@@ -4416,6 +4420,17 @@ AActor* UCataclysmSkillTemplate::Avatar() const
 const ACataclysmMinion* UCataclysmSkillTemplate::CastingDevice() const
 {
 	return bFreeRepeatHasOrigin ? Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()) : nullptr;
+}
+
+bool UCataclysmSkillTemplate::ItsGadgetIsGone() const
+{
+	if (!bCastByASkillGadget)
+	{
+		return false;
+	}
+	// A GADGET WHOSE SCRAP IS A TRAP NOW IS GONE TOO: it is the same actor and no gadget any more.
+	const ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	return !IsValid(Gadget) || UCataclysmSkillEffects::IsDead(Gadget) || !Gadget->IsSkillGadget();
 }
 
 FVector UCataclysmSkillTemplate::CastOrigin() const

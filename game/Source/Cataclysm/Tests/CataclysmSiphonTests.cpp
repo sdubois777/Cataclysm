@@ -9,6 +9,8 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSiphon.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -252,6 +254,10 @@ bool FCataclysmSiphonHungeringTest::RunTest(const FString&)
 			  0.01f);
 	System->SetNumericAttributeBase(Pool, 100.0f);
 	TestEqual(TEXT("and at 100 it sends 20"), FCataclysmSiphon::DrainOnce(Holder), 20.0f, 0.01f);
+	TestTrue(TEXT("set-up: the holder carries Withered Touch"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(
+				 Holder, Holder, UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch")), 60.0f));
+	TestEqual(TEXT("**under Withered Touch it sends 80% of that, 16**"), FCataclysmSiphon::DrainOnce(Holder), 16.0f, 0.01f);
 	return true;
 }
 

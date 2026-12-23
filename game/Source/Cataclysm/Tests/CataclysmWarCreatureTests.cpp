@@ -16,6 +16,8 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
@@ -440,6 +442,57 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmArcherDressedTest, "Cataclysm.Archer.ItWea
 		return true;
 	}
 	CheckWarCreatureIsDressed(*this, *Archer, /*Swings=*/0, /*AbilityClips=*/1, /*Deaths=*/2);
+	return true;
+}
+
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmArcherDrawsBeforeSheLoosesTest, "Cataclysm.Archer.SheDrawsHerBowFirstAndLoosesAtTheEndOfTheDraw")
+{
+	using namespace CataclysmWarCreatureTest;
+	using Archer_t = ACataclysmArcherCharacter;
+	// THE CLIP BEGINS WITH THE STRING LET GO, so what is played before the arrow leaves is its second half.
+	TestEqual(TEXT("the arrow leaves as the clip reaches its end"),
+			  Archer_t::ArrowDrawBeginsSeconds + Archer_t::ArrowReleaseSeconds, Archer_t::ArrowClipSeconds, 0.001f);
+	TestTrue(TEXT("and the draw is shorter than the wind-up, so it is played at its own speed"),
+			 Archer_t::ArrowReleaseSeconds < Archer_t::ArrowWindUpSeconds);
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Archer_t* Archer = SpawnWarCreature<Archer_t>(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Archer ? Cast<ACataclysmEnemyController>(Archer->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("an Archer with her brain"), Brain))
+	{
+		return false;
+	}
+	if (!Archer->ResolveBody(/*bIncludeAnimation=*/true))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sparrow pack is not present, so what was checked is the two times; the clip was not played."));
+		return true;
+	}
+	Archer->BeginEnemyAbilityWindUp(Archer_t::ArrowAbility, nullptr);
+	Brain->WindingUpAbility = Archer_t::ArrowAbility;
+	const float Waits = Archer_t::ArrowWindUpSeconds - Archer_t::ArrowReleaseSeconds;
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 10.0f;
+	World->TimeSeconds += Waits - 0.02f;
+	Archer->Tick(0.0f);
+	TestEqual(TEXT("CONTROL: just before the draw must begin, no clip has been begun"), Archer->LastPlayedRate, 0.0f);
+	World->TimeSeconds += 0.03f;
+	Archer->Tick(0.0f);
+	const UAnimInstance* Playing = Archer->GetMesh()->GetAnimInstance();
+	const UAnimMontage* Shot = Playing ? Playing->GetCurrentActiveMontage() : nullptr;
+	if (!TestNotNull(TEXT("her shot is playing"), Shot))
+	{
+		return false;
+	}
+	TestEqual(TEXT("at its own speed"), Archer->LastPlayedRate, 1.0f, 0.001f);
+	TestEqual(TEXT("the clip is as long as the header says, twice in a row"), Shot->GetPlayLength(),
+			  2.0f * Archer_t::ArrowClipSeconds, 0.002f);
+	TestEqual(TEXT("BEGUN WHERE SHE STARTS TO DRAW"), Playing->Montage_GetPosition(Shot), Archer_t::ArrowDrawBeginsSeconds, 0.001f);
+	TestEqual(TEXT("AND IT BLENDS OUT BEFORE SHE DRAWS A SECOND TIME"), Shot->BlendOutTriggerTime,
+			  Archer_t::ArrowClipSeconds - Archer_t::ArrowDrawBeginsSeconds, 0.002f);
 	return true;
 }
 

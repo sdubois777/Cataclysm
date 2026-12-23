@@ -342,6 +342,16 @@ def test_the_committed_workbook_holds_the_edit(tmp_path, the_share_of_that_day):
     assert script.check(workbook(tmp_path))
 
 
+def test_todays_workbook_holds_the_methods_figures(tmp_path):
+    """Read with each Heavy's Use Time and weapon, which the script did not hand over until 2026-12-23: it refused Quench's
+    right 241% for the 247% of a Quench with a cooldown."""
+    import shutil
+
+    import reapply_skill_damage_workbook as script
+
+    assert script.check(pathlib.Path(shutil.copy(script.WORKBOOK, tmp_path / "today.xlsx")))
+
+
 #: Cells put back to what they held before the ruling, on a copy: (sheet, skill or slot, column, value before).
 PUT_BACK = (
     ("Skill Slots", "Heavy", "Damage Lowest", 175),

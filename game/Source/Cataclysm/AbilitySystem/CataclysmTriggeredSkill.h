@@ -127,6 +127,13 @@ public:
 	static bool RepeatsFromARow(const FCataclysmWeaponSkill& Skill);
 
 	/**
+	 * End every strike and every rack of throws of the players of `World` that a trap or a gadget cast and that is still
+	 * running, with no closing blow: the floor it strikes on is gone. Ruled by the coordinating session 2026-12-23. A player's own strike goes on, and
+	 * so does a self buff a gadget gave, which is on the player. Returns how many ended.
+	 */
+	static int32 EndDevicesStrikes(UWorld& World);
+
+	/**
 	 * Makes the repeat a row action recorded on the character's ability system, and clears it: the skill of that
 	 * name, among the skills of every damage type the character carries (issue #837 layer 2), started free at the
 	 * recorded aim and share.

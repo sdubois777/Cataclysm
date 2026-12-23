@@ -70,8 +70,15 @@ public:
 	static_assert(ArrowWindUpSeconds == FCataclysmEnemyAbility::QuickCastSeconds,
 				  "The arrow is a quick cast and its wind-up is not the quick cast's.");
 	static constexpr float ArrowDamagePercent = 100.0f;
-	/** Seconds into `Primary_Fire_Fast` (0.600 s) at which the arrow is taken to leave. A judgement, half the clip. */
-	static constexpr float ArrowReleaseSeconds = 0.3f;
+	/**
+	 * `Primary_Fire_Fast` BEGINS WITH THE BOW DRAWN: read from the file on 2026-12-21, its string is let go within its first
+	 * 0.033 s and drawn again from 0.267 to 0.40 s. So it is begun where she starts to draw, and the arrow leaves at its end,
+	 * as it goes on from its beginning with the string let go. Until 2026-12-23 it was begun at its beginning and the arrow
+	 * left at 0.3 s, while she drew the next one.
+	 */
+	static constexpr float ArrowClipSeconds = 0.6f;
+	static constexpr float ArrowDrawBeginsSeconds = 0.267f;
+	static constexpr float ArrowReleaseSeconds = ArrowClipSeconds - ArrowDrawBeginsSeconds;
 	static const TCHAR* ArrowTags;
 
 	/** The arrow last loosed. For the tests. */

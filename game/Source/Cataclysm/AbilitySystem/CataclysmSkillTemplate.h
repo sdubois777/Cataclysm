@@ -229,6 +229,15 @@ public:
 	TWeakObjectPtr<AActor> FreeRepeatCastBy;
 
 	/**
+	 * Whether this use is a skill gadget's copy whose gadget no longer stands: "only a gadget destroyed in the middle ends
+	 * its copy", ruled by the coordinating session 2026-12-23. A trap is used up by the trigger that casts, so its copy runs on.
+	 */
+	bool ItsGadgetIsGone() const;
+
+	/** Whether a skill gadget cast this use. Written as it starts. */
+	bool bCastByASkillGadget = false;
+
+	/**
 	 * SET ON A FREE START THAT IS A LATER BLOW OF A USE ALREADY MADE, with that use's figures: Fault's second blow
 	 * (2026-12-21). Set by `UCataclysmTriggeredSkill::Trigger` when its caller gives the figures, and cleared when the
 	 * use ends. Two things read it. `CommitAndBegin` puts the figures in place of a free start's own. And
@@ -3498,8 +3507,12 @@ protected:
 	 */
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
-	/** `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once. */
-	void DrawOnTheStruck(TConstArrayView<AActor*> Struck) const;
+	/**
+	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once.
+	 *
+	 * @param Past  which way the effect goes on past each, or nought for away from the user
+	 */
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& Past = FVector::ZeroVector) const;
 
 	/**
 	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one

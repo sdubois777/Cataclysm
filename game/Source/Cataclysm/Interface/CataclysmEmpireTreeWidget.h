@@ -247,6 +247,7 @@ public:
 	FString NodeNameCaptionText() const;
 
 	//~ UUserWidget
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
@@ -400,6 +401,10 @@ private:
 	FString ShownBranch;
 	FString LastRefusal;
 	FName LastTouched;
+	/** What the description described last, for `UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother`. */
+	FString LastDescribed;
+	/** And what the refusal's text said last. */
+	FString LastRefusalShown;
 	bool bAwaitingTheSecondRespecPress = false;
 
 	/** The run's day when the first press of Respec asked. */
@@ -449,6 +454,9 @@ private:
 
 	/** Put the chosen option's name under each centre capstone's mark. */
 	void PlaceChosenOptionLabels();
+
+	/** Write the description of the node shown now, from its first line when it is another node. */
+	void ShowDescription();
 
 	/**
 	 * Whether the press being handled came from one of the list's own buttons, and whether the list must be rebuilt on

@@ -268,7 +268,7 @@ public:
 	 * Seconds between throws. Set by playing it on 2026-08-09, up from 5.
 	 *
 	 * THE APPROACH TIME IS THE FLOOR, NOT THE FIGURE. The Brute crosses its own
-	 * 10 metre throwing range in 2 seconds at its 5 metre per second chase
+	 * 10 metre throwing range in 3 seconds at its 3.3 metre per second chase
 	 * speed, so a cooldown under that would let it throw twice on the way in and
 	 * it would read as a ranged enemy rather than a bruiser with a rock.
 	 *
@@ -1180,31 +1180,20 @@ public:
 
 	/**
 	 * Centimetres per second once it has noticed the player.
-	 * enemy_stats.py, chase_speed=5.0 metres.
+	 * enemy_stats.py, chase_speed=3.3 metres.
 	 *
-	 * TWICE ITS PATROL SPEED, and that is the whole of what makes it a threat
-	 * rather than scenery. Set by the project owner on 2026-08-07 by playing
-	 * it: a Brute that chased at the 250 it wanders at could be walked away
-	 * from without thinking about it.
+	 * SLOWER THAN EVERY CLASS, whose slowest, the Ritualist, walks at 350, so a player can walk away from it, and its
+	 * thrown rock answers one who does. Issue #417, 2026-12-23. It was 500 from 2026-08-07, judged by the project owner
+	 * against a player who ran at 600; since issue #391 the player walks at 400, and nobody could walk away from it.
 	 *
-	 * IT IS NOW FASTER THAN THE PLAYER, AND THAT IS NOT WHAT WAS JUDGED. When
-	 * this figure was set, ACataclysmPlayerCharacter never assigned MaxWalkSpeed
-	 * and so ran at Unreal's default 600, which left 500 as a 100 cm/s margin in
-	 * the player's favour. Issue #391 fixed that: the player now walks at the
-	 * 400 the class stat data gives, so the same 500 is a 100 cm/s margin
-	 * AGAINST them and the Brute cannot be walked away from at all.
+	 * IT KEEPS ITS FOUR-LEGGED RUN: ABP_Brute chooses that gait above 290 cm/s, which was 375 until the same change. The
+	 * graph knows the speed only, so one that is slowed by more than 12% chases on two legs, and one hurried by 16% or more
+	 * wanders on four.
 	 *
-	 * IT IS NOT AS SIMPLE AS SCALING IT DOWN. ABP_Brute chooses the four-legged
-	 * chase gait above 375 cm/s, so the whole usable window against a 400 cm/s
-	 * player is 375 to 400; and the Ritualist is designed at 350, which no
-	 * chase speed above 375 can be escaped by. That is a design question rather
-	 * than arithmetic and it is issue #417.
-	 *
-	 * "Can be outmanoeuvred" is unaffected either way: it is a turn rate
-	 * property, and a player circling at this creature's reach sweeps 223
-	 * degrees per second against its 180.
+	 * "Can be outmanoeuvred" is unaffected: it is a turn rate property, and a player circling at this creature's reach
+	 * sweeps 223 degrees per second against its 180.
 	 */
-	static constexpr float DesignedChaseSpeedCmPerSecond = 500.0f;
+	static constexpr float DesignedChaseSpeedCmPerSecond = 330.0f;
 	//~ End designed numbers
 
 	/**
@@ -1219,7 +1208,7 @@ public:
 	 * this creature covers in one attack cycle -- move_speed x attack_interval,
 	 * 250 x 2.8. That arithmetic was tidy and it stopped being true twice over
 	 * on the same day: the attack interval moved to 1.6, which would make the
-	 * same formula give 400, and the Brute now chases at 500 rather than 250,
+	 * same formula give 400, and the Brute has chased faster than 250 since,
 	 * so "one attack cycle of walking" is not a distance it takes one attack
 	 * cycle to walk. A derivation that has to be rewritten every time an input
 	 * moves was never really the reason for the number.
@@ -1434,7 +1423,7 @@ public:
 	 * directly:
 	 *
 	 *     Jog_Biped_Fwd   1.111111   the wandering gait, 250 cm/s over 225
-	 *     Jog_Quad_Fwd    1.428571   the chasing gait,   500 cm/s over 350
+	 *     Jog_Quad_Fwd    0.942857   the chasing gait,   330 cm/s over 350
 	 *
 	 * 225 and 350 were both set by eye on 2026-08-07 by the project owner
 	 * watching the creature move, which is the right authority for them: the
@@ -1446,7 +1435,7 @@ public:
 	 * WHAT WAS LOST, SAID PLAINLY. The play rate used to follow the Brute's real
 	 * ground speed frame by frame; it is now a constant per clip. It differs only
 	 * while the creature is accelerating or stopping, because those are the only
-	 * moments its speed is neither 250 nor 500.
+	 * moments its speed is neither 250 nor 330.
 	 *
 	 * THE TWO NUMBERS ARE BACK IN TEXT, which they were not when this comment
 	 * was first written and which issue #406 was opened about.

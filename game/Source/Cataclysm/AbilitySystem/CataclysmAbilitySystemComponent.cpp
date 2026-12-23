@@ -2017,32 +2017,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// AND THE MAXIMUM HEALTH FROM OTHER SOURCES, only when some row asks, for `max_health_from_other_sources` (Colossus,
 	// R3). The War trees' slice E3 (2026-11-27). The line evaluated with an empty state, so no scaled row -- this scale's
 	// own included -- is in it.
-	// AND THE SABOTEUR'S READINGS, the War trees' window 2 (2026-11-28). Evasion before removal: the line with its
-	// removal rows left out, evaluated with an empty state, only when some row asks. The trap kinds: distinct slots among
-	// the traps standing, only when some row asks.
+	// AND THE SABOTEUR'S READINGS, the War trees' window 2 (2026-11-28). The trap kinds: distinct slots among the traps
+	// standing, only when some row asks. Evasion before removal is read at this function's end.
 	State.FervourSpentRecently = FervourSpentRecently();
-	if (bSomeRowAsksEvasionBeforeRemoval)
-	{
-		const FCataclysmStatInputs* Line = StatInputs.Find(FName(TEXT("evasion")));
-		TArray<FCataclysmStatModifier> Kept;
-		if (Line)
-		{
-			for (const FCataclysmStatModifier& Row : Line->Modifiers)
-			{
-				if (Row.Bucket != ECataclysmStatBucket::Removed)
-				{
-					Kept.Add(Row);
-				}
-			}
-		}
-		const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-		State.EvasionBeforeRemoval = Line
-			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(),
-																FCataclysmStatConditions())
-								   .Final)
-			: (Combat ? Combat->GetEvasion() : 0.0f);
-	}
-	// AND THE MAXIMUM ENERGY SHIELD BEFORE REMOVAL, the same reading of the `max_energy_shield` line, for For the Horde's
+	// AND THE MAXIMUM ENERGY SHIELD BEFORE REMOVAL: the `max_energy_shield` line with its removal rows left out, evaluated with
+	// an empty state, for For the Horde's
 	// "maximum Fervour equal to half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit
 	// of 2026-12-20). With no line, the attribute: nothing removed it.
 	if (bSomeRowAsksEnergyShieldBeforeRemoval)
@@ -2256,6 +2235,42 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// reading, as the thresholds' stats are, because the conditions are being filled and the stat names no condition.
 	State.bFervourHeldAddsDamage = StatWithNoReading(FName(UCataclysmFervour::FervourHeldAddsNoDamageStat)) <= 0.0f;
 
+	// AND CALCULATED RISK'S "FOR EVERY 1% OF EVASION CHANCE YOU WOULD HAVE HAD FROM ALL SOURCES", LAST: the `evasion` line with
+	// its removal rows left out, ON THE READINGS IN HAND, so evasion that a condition or a count gives now is in it. Until
+	// 2026-12-23 it was evaluated with an empty state, and seven rows of the Saboteur's own tree gave it nothing. Not asked
+	// for as a stat, because that would fill the conditions again.
+	if (bSomeRowAsksEvasionBeforeRemoval)
+	{
+		const FCataclysmStatInputs* Line = StatInputs.Find(FName(TEXT("evasion")));
+		TArray<FCataclysmStatModifier> Kept;
+		if (Line)
+		{
+			for (const FCataclysmStatModifier& Row : Line->Modifiers)
+			{
+				if (Row.Bucket != ECataclysmStatBucket::Removed)
+				{
+					Kept.Add(Row);
+				}
+			}
+		}
+		// AND WITH THE MAD ENEMIES NEAR COUNTED WHEN ONE OF ITS ROWS ASKS (the Avatar of Madness, for a character in both
+		// trees). COUNTED HERE and not by `WithEnemiesInReach`, which fills some of its readings by filling the conditions
+		// again and would come back to this place without end; the count itself asks no stat.
+		FCataclysmStatConditions ForEvasion = State;
+		if (Kept.ContainsByPredicate([](const FCataclysmStatModifier& Row)
+			{
+				return Row.Condition == ECataclysmStatCondition::MadEnemyNear
+					|| Row.Condition2 == ECataclysmStatCondition::MadEnemyNear
+					|| Row.Scale == ECataclysmStatScale::PerMadEnemyNear;
+			}))
+		{
+			ForEvasion.MadEnemiesNear = UCataclysmMadness::MadEnemiesNear(GetAvatarActor());
+		}
+		const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
+		State.EvasionBeforeRemoval = Line
+			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(), ForEvasion).Final)
+			: (Combat ? Combat->GetEvasion() : 0.0f);
+	}
 	return State;
 }
 
@@ -14298,7 +14313,7 @@ const TArray<UCataclysmAbilitySystemComponent::FRandomBuff>& UCataclysmAbilitySy
 
 		// "When your health falls below 25%, you become immune to crowd control and deal 100% more damage for 10
 		// seconds." Demon King's Regalia's three six-piece rows: while it is held, health falling below a quarter
-		// gives 100 crowd control resistance and 100 more attack and spell damage for 10 seconds, at most once in
+		// gives immunity to crowd control and 100 more attack and spell damage for 10 seconds, at most once in
 		// 300 seconds, the rows' cooldown, counted under the buff's own keys.
 		{
 			FRandomBuff Buff;

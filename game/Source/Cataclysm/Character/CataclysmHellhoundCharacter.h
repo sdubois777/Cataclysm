@@ -397,7 +397,7 @@ public:
 	 *
 	 * **SO THE PLAY RATE IS 750 / 302.6 = 2.478, WHICH IS ALMOST THE CEILING.**
 	 * Nothing else in the project comes near it: the Abyssal Warden needs 0.994
-	 * and the Brute 1.11 to walk and 1.43 to chase. This creature is designed to
+	 * and the Brute 1.11 to walk and 0.94 to chase. This creature is designed to
 	 * move at two and a half times the speed its only walking clip was drawn
 	 * for, so it will read as a sped-up film rather than as a running animal.
 	 *
