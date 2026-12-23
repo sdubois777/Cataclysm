@@ -76,7 +76,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, what: str, floor: str) -> str
     # ONE STRING: the value holds spaces, so its quotes must stand after "ExecCmds=", where the engine looks for them.
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'-ExecCmds="Cataclysm.EffectShots {what} {(folder / "list.txt").as_posix()} {folder.as_posix()}{FLOORS[floor]}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

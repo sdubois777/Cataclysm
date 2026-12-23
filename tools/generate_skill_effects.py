@@ -18,7 +18,7 @@ shrinks while everything else grows; something that runs outward and slows down;
 that only stood there and were eaten away looked flat beside the V1 pack (seen 2026-12-22).
 
 NS_Layer_Demonic reaches 100 cm from its middle, on a floor or on what was struck. NS_Way_Demonic runs 400 cm along its own X.
-NS_Cut_Demonic is an arc whose far side is 150 cm along its X, and NS_Nick_Demonic is made for a body 180 cm high.
+NS_Cut_Demonic is the arc of a blade's tip, 105 cm out, for a swing that reaches 150 cm along its X, and NS_Nick_Demonic is made for a body 180 cm high.
 NS_Body_Glow is made for a body 180 cm high, with its middle at the body's middle, and plays until the game stops it.
 `CataclysmSkillVisuals.cpp` holds these sizes. `User.Floor` says how far below the effect the floor lies.
 """
@@ -224,31 +224,31 @@ WAY = {
                "at": "float3(200, 0, 1)", "follows": True, "floor": True, "size": f"float2({THICK}, {S})", "colour": FIRE,
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
 }
-#: A BASIC ATTACK'S CUT: fifteen thin strokes on an arc 110 degrees wide, each beside the last, that appear from right to left as
+#: A BASIC ATTACK'S CUT: fifteen thin strokes on an arc 130 degrees wide, each beside the last, that appear from right to left as
 #: the blade passes. No light, no smoke and nothing on the ground, because it is seen several times a second.
 STROKES = 15
 SHARE = f"({NUMBER} / {STROKES - 1}.0)"
-TURN = f"((0.5 - {SHARE}) * 1.92)"
-CUT_AT = f"float3(cos({TURN}) * 146.0, sin({TURN}) * 146.0, 12.0 - {SHARE} * 24.0)"
+TURN = f"((0.5 - {SHARE}) * 2.27)"
+CUT_AT = f"float3(cos({TURN}) * 105.0, sin({TURN}) * 105.0, 45.0 - {SHARE} * 30.0)"
 CUT_ALONG = f"float3(sin({TURN}), -cos({TURN}), -0.15) * 5.0"
 CUT_THICK = f"float2({S} * (0.15 + 0.85 * sin({SHARE} * 3.14159)), {S})"
 CUT_SEEN = f"(Particles.Age < {SHARE} * 0.07 ? 0.0 : 1.0)"
 CUT = {
-    "Edge": {"material": "MI_FX_Slash", "burst": STROKES, "life": (0.2, 0.2), "wide": (9, 9), "tall": (62, 62), "at": CUT_AT,
-             "speed": CUT_ALONG, "follows": True, "along": True, "size": CUT_THICK, "colour": f"{FIRE} * 0.8 + 0.35",
+    "Edge": {"material": "MI_FX_Slash", "burst": STROKES, "life": (0.2, 0.2), "wide": (15, 15), "tall": (56, 56), "at": CUT_AT,
+             "speed": CUT_ALONG, "follows": True, "along": True, "size": CUT_THICK, "colour": f"{FIRE} * 2.2 + 0.9",
              "alpha": f"{CUT_SEEN} * (1.0 - {{age}})", "grow": "1.0 - 0.3 * {age}"},
-    "Heat": {"material": "MI_FX_Slash", "burst": STROKES, "life": (0.26, 0.26), "wide": (24, 24), "tall": (66, 66), "at": CUT_AT,
-             "speed": CUT_ALONG, "follows": True, "along": True, "size": CUT_THICK, "colour": f"{FIRE} * 0.45",
+    "Heat": {"material": "MI_FX_Slash", "burst": STROKES, "life": (0.26, 0.26), "wide": (42, 42), "tall": (66, 66), "at": CUT_AT,
+             "speed": CUT_ALONG, "follows": True, "along": True, "size": CUT_THICK, "colour": f"{FIRE} * 1.3",
              "alpha": f"{CUT_SEEN} * (1.0 - {{age}})", "grow": "1.0 - 0.2 * {age}", "behind": True},
 }
 #: WHERE IT STRUCK: a small flash and a few sparks.
 NICK = {
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (75, 75), "tall": (75, 75),
-              "at": "float3(0, 0, 15)", "colour": f"({FIRE} * 0.7 + 0.3) * 5.0", "alpha": "1.0 - 0.6 * {age}",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (150, 150), "tall": (150, 150),
+              "at": "float3(0, 0, 80)", "colour": f"({FIRE} * 0.8 + 0.2) * 5.0", "alpha": "1.0 - 0.6 * {age}",
               "grow": "1.0 - 0.6 * {age}"},
-    "Sparks": {"material": "MI_FX_Ember", "burst": 9, "life": (0.18, 0.4), "wide": (4, 7), "tall": (18, 36),
-               "at": f"{OUT} * 12.0 + float3(0, 0, 15)",
-               "speed": f"{OUT} * (110.0 + rand(230.0)) + float3(0, 0, 60.0 + rand(200.0))", "drag": 1.8, "falls": -800,
+    "Sparks": {"material": "MI_FX_Ember", "burst": 14, "life": (0.2, 0.45), "wide": (5, 9), "tall": (24, 48),
+               "at": f"{OUT} * 30.0 + float3(0, 0, 70)",
+               "speed": f"{OUT} * (180.0 + rand(260.0)) + float3(0, 0, 60.0 + rand(200.0))", "drag": 1.8, "falls": -800,
                "along": True, "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.7 * {age}"},
 }

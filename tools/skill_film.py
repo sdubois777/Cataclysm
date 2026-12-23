@@ -5,7 +5,7 @@
     python tools/skill_film.py show <worktree root> <a new or empty folder>    # one film: all of it, then all of it closer
 
 `show` plays every skill with its own effect and movement at the game's camera, and the player striking while it walks sideways and
-backward; then the same with the camera at half its distance. One MP4, `films/the_dagger.mp4`, of under a minute.
+backward; then the same with the camera as near as the wheel brings it. One MP4, `films/the_dagger.mp4`, of under a minute.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -168,7 +168,7 @@ def show(folder: pathlib.Path) -> bool:
     joined.mkdir(parents=True)
     count = 0
     for mode in SHOWN:
-        for take, name in (*TAKES.items(), (WALKING, "Striking while walking sideways and backward")):
+        for take, name in (*TAKES.items(), (WALKING, "Basic attack and Emberpierce, walking sideways and backward")):
             there = pictures(folder, mode, take)
             if not there or missing(there):
                 print(f"{take}, {mode}: {len(there)} pictures, {len(missing(there))} missing between. No film.")
