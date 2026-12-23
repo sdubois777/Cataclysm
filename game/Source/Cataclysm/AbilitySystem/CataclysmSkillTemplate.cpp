@@ -7046,7 +7046,7 @@ namespace
 		int32 Left = 0;
 
 		/** False once it holds nobody and flies on no more. */
-		bool Ask()
+		bool FliesOnAfterADeath()
 		{
 			AActor* const By = Thrower.Get();
 			// ONLY FROM ONE SEEN DEAD: one that is no more, without a death seen, was taken away and not killed.
@@ -7092,7 +7092,7 @@ void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
 	Pin->Held = Held;
 	Pin->At = Held->GetActorLocation();
 	constexpr float AskedEverySeconds = 0.05f;
-	FCataclysmUntilOver::Ask(*Mine, *World, AskedEverySeconds, [Pin]() { return Pin->Ask(); });
+	FCataclysmUntilOver::Ask(*Mine, *World, AskedEverySeconds, [Pin]() { return Pin->FliesOnAfterADeath(); });
 }
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const

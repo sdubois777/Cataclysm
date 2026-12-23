@@ -242681,7 +242681,9 @@ attack states more", while two Demonic Staff rows state
 `Range=15` and this log already calls 15 "the joint longest" in the 2026-08-04
 entry. Nothing in this decision exceeds 12 metres, so nothing here makes it worse.
 It is left as it stands because the Corrupted Sentinel's reach is derived from the
-14 figure and changing it is a separate decision.
+14 figure and changing it is a separate decision. **REWORDED 2026-12-23**, with the
+longer ranged reaches (issue #2948): the section now says "**14 metres**. No basic
+attack of the player reaches farther" and names the four skills that reach 15.
 
 ---
 

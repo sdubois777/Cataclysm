@@ -2142,6 +2142,16 @@ INVENTORY = {
         "2026-12-21), asked with the skill's tags at the press; no blow "
         "exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat), Held.Tags, 0.0f'):
+        "from how far the player's row lets a strike drag its one enemy "
+        "(Swallow's skill enchantment, 2026-12-23), asked with the tags of the "
+        "skill the gadget is about to cast; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(Stat), SkillTags, 0.0f'):
+        "`FromWornRows`, what the player's rows give one skill on one stat (the "
+        "Void's skill enchantments, 2026-12-23): figures of the use, stated "
+        "under no condition, asked with the skill's own tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
      'FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f'):
         "how fast a waiting trap's circle grows (Impaler's skill enchantment, "
         "WAR-SPR-H-2, 2026-12-21), asked of the trap's player with the tags "

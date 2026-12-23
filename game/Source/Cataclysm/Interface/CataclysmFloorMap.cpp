@@ -146,7 +146,9 @@ FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx
 
 float UCataclysmFloorMap::EdgeMarkReachPx()
 {
-	return FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080) * 0.5f + EdgeChevronPxAt1080 + 2.0f;
+	const float Largest = FMath::Max(FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080),
+									 ProcessionMarkerPxAt1080);
+	return Largest * 0.5f + EdgeChevronPxAt1080 + 2.0f;
 }
 
 FVector2D UCataclysmFloorMap::ScreenOf(const FVector2D& CellPosition, const FVector2D& PlayerCell,

@@ -321,7 +321,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Greatsword', 'Special', 'Wailing Host',
         ('Five wailing shades tear out of the ground at a point up to 10 meters away and hurl themselves '
          'at the nearest enemies, which pay them little attention. Each lasts 6 seconds and reserves '
-         'Fervour while it is out.'),
+         '3 Fervour while it is out.'),
         ('Item.Weapon.Greatsword, Element.Death, Type.Minion, Type.Summon, Keyword.Summon'),
         'Summon',
         ('Range=10; Radius=3; Count=5; Duration=6; Minions=Shade:5; FervourReserve=3'),
@@ -331,7 +331,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Rattle the bones of up to 8 enemies within 5 meters of a point up to 12 meters away. For 8 '
          'seconds each is Crippled, moving and attacking 20% slower, and any that dies while it rattles '
          'rises at once as a husk, the same husk Shallow Graves raises, that fights for you and turns the '
-         'enemies around it on itself. Each husk lasts 8 seconds and reserves Fervour while it stands.'),
+         'enemies around it on itself. Each husk lasts 8 seconds and reserves 3 Fervour while it stands.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, '
          'Type.Ranged, Keyword.CC'),
         'Debuff',
@@ -376,8 +376,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Greataxe', 'Special', 'Shallow Graves',
         ('Four husks claw out of shallow graves at a point up to 10 meters away and lurch at the nearest '
-         'enemies. Every enemy within 4 meters of a husk turns on it and attacks it until it falls; Bosses'
-         ' are not fooled. Each lasts 8 seconds and reserves Fervour while it stands.'),
+         'enemies. Every enemy within 4 meters of a husk turns on it and attacks it until it falls; Bosses '
+         'are not fooled. Each lasts 8 seconds and reserves 3 Fervour while it stands.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.Minion, Type.Summon, Keyword.Summon, Keyword.CC'),
         'Summon',
         ('Range=10; Radius=4; Count=4; Duration=8; Minions=Husk:4; FervourReserve=3; Taunts=1'),
@@ -424,8 +424,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Staff', 'Special', 'Grave Mouth',
         ('Tear open a grave-mouth at a point up to 12 meters away. For 4 seconds a wisp flies out of it '
-         'every half second, 8 in all, and hurls itself at the nearest enemy. When the grave closes, every'
-         ' wisp still out bursts at once. Each wisp lasts until the grave closes and reserves Fervour '
+         'every half second, 8 in all, and hurls itself at the nearest enemy. When the grave closes, every '
+         'wisp still out bursts at once. Each wisp lasts until the grave closes and reserves 2 Fervour '
          'while it is out.'),
         ('Item.Weapon.Staff, Element.Death, Type.Minion, Type.Summon, Keyword.Summon'),
         'Summon',
@@ -437,7 +437,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Snare the souls of up to 6 enemies within 4 meters of a point up to 14 meters away. For 10 '
          'seconds their Death resistance is cut by 15, and any that dies snared lets loose a wisp, the '
          'same wisp Grave Mouth tears free, that hurls itself at the nearest enemy and fights for you for '
-         '4 seconds.'),
+         '4 seconds. Each wisp reserves 2 Fervour while it is out.'),
         ('Item.Weapon.Wand, Element.Death, Type.AOE.PointBlank, Type.Spell, Type.Debuff, Stat.Defense.Resist, Type.Minion, '
          'Keyword.Summon, Trigger.OnDeath, Type.Ranged'),
         'Debuff',
@@ -555,9 +555,9 @@ ROWS: tuple[DeathRow, ...] = (
         damage=233, mana=16, cooldown=1.6, needs=()),
     DeathRow(
         'Whip', 'Ultimate', 'Last Toll',
-        ('Crack the whip in a ring 12 meters wide. Every enemy it catches is dragged to your feet for 350%'
-         ' weapon damage, given Necrosis and knocked down for 1.5 seconds, and every enemy it kills gives '
-         'you 5 Fervour.'),
+        ('Crack the whip in a ring 12 meters around you. Every enemy it catches is dragged to your feet '
+         'for 350% weapon damage, given Necrosis and knocked down for 1.5 seconds, and every enemy it '
+         'kills gives you 5 Fervour.'),
         ('Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, Type.AOE.PointBlank, Keyword.CC, '
          'Keyword.Stagger, Keyword.DoT.Necrosis, Stat.Resource.ClassResource, Trigger.OnKill'),
         'Strike',
