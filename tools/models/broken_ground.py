@@ -353,7 +353,8 @@ class Ground:
     def only_what_hangs_together(self):
         """A bit of crack out in the whole floor that touches no other is taken out: a break runs outward from the blow."""
         bit = self.down > 0.45
-        near = blurred(bit.astype(np.float32), 2) > 0.02
+        # A GAP OF HALF A CENTIMETRE is still seen as touching, one of two is not.
+        near = blurred(bit.astype(np.float32), 1) > 0.02
         found = near & (self.out < 0.2 * self.radius)
         while True:
             before = found.sum()
