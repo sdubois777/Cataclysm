@@ -85,8 +85,12 @@ def angle_about(axis, a, b):
 
 
 def between(keys, name, second):
-    """One figure of the key poses at a moment, eased in and out from key to key. A key that does not name it is passed over."""
+    """One figure of the key poses at a moment, eased in and out from key to key. A key that does not name it is passed over.
+
+    A KEY WITH `through` IS NOT STOPPED AT: a weapon that passes through the enemy is at its fastest there, and one that hits the floor is not.
+    """
     named = [(key["at"], key[name]) for key in keys if name in key]
+    fast = {key["at"] for key in keys if key.get("through")}
     if second <= named[0][0]:
         return named[0][1]
     for (at, was), (until, then) in zip(named, named[1:], strict=False):
@@ -94,7 +98,10 @@ def between(keys, name, second):
             part = (second - at) / (until - at)
             # A WHOLE TURN OF THE BODY goes on evenly, so that one clip of it can follow another.
             if name != "spins":
-                part = part * part * (3.0 - 2.0 * part)
+                eased = part * part * (3.0 - 2.0 * part)
+                eased += 1.5 * (part ** 3 - part ** 2) if until in fast else 0.0
+                eased += 1.5 * (part ** 3 - 2.0 * part ** 2 + part) if at in fast else 0.0
+                part = eased
             if isinstance(was, tuple):
                 return tuple(a + (b - a) * part for a, b in zip(was, then, strict=True))
             return was + (then - was) * part
@@ -252,6 +259,33 @@ CLIPS = {
         {"at": 0.70, "foot_r": (2.0, 40.0, 8.0)},
         {"at": 29 / 30, **NOTHING, "hand_r": (-30.0, 10.0, 95.0), "hand_l": (28.0, 5.0, 98.0), "blade": (0.0, 1.0, 0.3)},
     ]},
+    # A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS, 2026-12-23. To a half circle: the arm straight out, from far right to far left.
+    "PM_Own_Dagger_Sweep": {"seconds": 0.8, "strike": 0.3, "keys": [
+        {"at": 0.0, **NOTHING, "hand_r": (-30.0, 0.0, 95.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.0, 1.0, 0.3)},
+        {"at": 0.15, "pelvis": (-3.0, -5.0, -9.0), "hips_turn": -28.0, "chest_turn": -66.0, "lean": 8.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (-54.0, -10.0, 116.0), "hand_l": (4.0, 40.0, 118.0), "blade": (-0.8, -0.6, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.22, "foot_r": (0.0, 14.0, 6.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 10.0, -14.0), "hips_turn": 4.0, "chest_turn": 12.0, "lean": 14.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (-6.0, 74.0, 112.0), "hand_l": (36.0, 4.0, 108.0), "blade": (-0.1, 1.0, 0.0), "foot_r": (0.0, 28.0, 0.0)},
+        {"at": 0.44, "pelvis": (3.0, 10.0, -12.0), "hips_turn": 28.0, "chest_turn": 64.0, "lean": 10.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (48.0, 44.0, 114.0), "hand_l": (42.0, -26.0, 104.0), "blade": (0.95, 0.2, 0.0), "foot_r": (0.0, 28.0, 0.0)},
+        {"at": 0.62, "foot_r": (0.0, 14.0, 6.0)},
+        {"at": 0.8, **NOTHING, "hand_r": (-30.0, 0.0, 95.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.0, 1.0, 0.3)},
+    ]},
+    # AND TO A WHOLE CIRCLE: once round on the spot, low, both arms out. The blow falls when half the turn is made.
+    "PM_Own_Dagger_Round": {"seconds": 0.9, "strike": 0.3, "keys": [
+        {"at": 0.0, **NOTHING, "hand_r": (-30.0, 0.0, 95.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.0, 1.0, 0.3)},
+        {"at": 0.12, "pelvis": (-3.0, -5.0, -14.0), "hips_turn": -26.0, "chest_turn": -58.0, "lean": 10.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (-52.0, -6.0, 108.0), "hand_l": (6.0, 38.0, 114.0), "blade": (-0.8, -0.5, 0.0), "spins": 0.0},
+        {"at": 0.2, "foot_l": (4.0, 8.0, 9.0), "foot_r": (-4.0, -8.0, 1.0)},
+        {"at": 0.3, "pelvis": (0.0, 0.0, -18.0), "hips_turn": 8.0, "chest_turn": 16.0, "lean": 10.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (-26.0, 64.0, 106.0), "hand_l": (58.0, -8.0, 106.0), "blade": (-0.3, 1.0, 0.0), "foot_l": (4.0, 8.0, 1.0), "foot_r": (-4.0, -8.0, 9.0)},
+        {"at": 0.42, "foot_l": (4.0, 8.0, 9.0), "foot_r": (-4.0, -8.0, 1.0)},
+        {"at": 0.5, "pelvis": (0.0, 0.0, -16.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 8.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (-8.0, 66.0, 108.0), "hand_l": (54.0, -14.0, 106.0), "blade": (0.1, 1.0, 0.0), "foot_l": (4.0, 8.0, 0.0), "foot_r": (-4.0, -8.0, 0.0),
+         "spins": 360.0},
+        {"at": 0.9, **NOTHING, "hand_r": (-30.0, 0.0, 95.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.0, 1.0, 0.3), "spins": 360.0},
+    ]},
     # Slipstream: the hand comes up before the chest and the dagger is turned over from right to left and back. Nothing below the hips.
     "PM_Own_Dagger_Turn": {"seconds": 0.8, "strike": None, "keys": [
         {"at": 0.0, **NOTHING, "hand_r": (-28.0, 12.0, 105.0), "hand_l": (22.0, 12.0, 100.0), "blade": (-0.6, 1.0, 0.0)},
@@ -365,13 +399,38 @@ CLIPS = {
          "blade": (0.0, 0.15, 1.0), "foot_r": (-2.0, 20.0, 0.0)},
         {"at": 0.8, **NOTHING, **CARRIED},
     ]},
+    # A STRIKE THAT IS WIDENED TO A HALF CIRCLE: level at the height of the belly, the head leading, from far right to far left.
+    "PM_Own_Hammer_Sweep": {"seconds": 1.0, "strike": 0.4, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.22, "pelvis": (-5.0, -10.0, -14.0), "hips_turn": -36.0, "chest_turn": -80.0, "lean": 10.0, **HELD, "hand_r": (-50.0, -10.0, 104.0),
+         "blade": (-0.45, -0.95, 0.0), "foot_l": (0.0, 6.0, 0.0)},
+        {"at": 0.32, "foot_l": (4.0, 20.0, 6.0)},
+        {"at": 0.4, "through": True, "pelvis": (0.0, 14.0, -20.0), "hips_turn": 4.0, "chest_turn": 12.0, "lean": 18.0, **HELD, "hand_r": (-4.0, 66.0, 92.0),
+         "blade": (-0.05, 1.0, -0.04), "foot_l": (6.0, 36.0, 0.0)},
+        {"at": 0.56, "pelvis": (6.0, 13.0, -18.0), "hips_turn": 34.0, "chest_turn": 80.0, "lean": 12.0, **HELD, "hand_r": (44.0, 30.0, 104.0),
+         "blade": (0.9, -0.2, 0.1), "foot_l": (6.0, 36.0, 0.0)},
+        {"at": 0.76, "foot_l": (4.0, 18.0, 5.0)},
+        {"at": 1.0, **NOTHING, **CARRIED},
+    ]},
+    # AND TO A WHOLE CIRCLE: once round, the hammer pulling the body after it. It strikes when half the turn is made.
+    "PM_Own_Hammer_Round": {"seconds": 1.1, "strike": 0.4, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.18, "pelvis": (-4.0, -8.0, -16.0), "hips_turn": -30.0, "chest_turn": -70.0, "lean": 10.0, **HELD, "hand_r": (-46.0, -6.0, 100.0),
+         "blade": (-0.45, -0.9, 0.0), "spins": 0.0},
+        {"at": 0.29, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.4, **SPINNING, "foot_l": (4.0, 10.0, 1.0), "foot_r": (-4.0, -10.0, 9.0), "spins": 180.0},
+        {"at": 0.51, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.62, "pelvis": (0.0, 2.0, -16.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 10.0, **HELD, "hand_r": (10.0, 58.0, 100.0),
+         "blade": (0.3, 1.0, 0.0), "foot_l": (4.0, 10.0, 0.0), "foot_r": (-4.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 1.1, **NOTHING, **CARRIED, "spins": 360.0},
+    ]},
     # THE GREATAXE'S, 2026-12-23. 159 cm long, held 33 cm above its butt; the head is 73 to 126 cm from the right hand.
     # Basic attack, one: a level swing from the right with both hands, the hips turning with it.
     "PM_Own_Axe_Level": {"seconds": 0.8, "strike": 0.3, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.16, "pelvis": (-4.0, -6.0, -9.0), "hips_turn": -26.0, "chest_turn": -62.0, "lean": 6.0, **HELD, "hand_r": (-46.0, 0.0, 116.0),
          "blade": (-0.6, -0.8, 0.25), "foot_l": (0.0, 8.0, 0.0)},
-        {"at": 0.3, "pelvis": (0.0, 9.0, -14.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 14.0, **HELD, "hand_r": (-4.0, 60.0, 106.0),
+        {"at": 0.3, "through": True, "pelvis": (0.0, 9.0, -14.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 14.0, **HELD, "hand_r": (-4.0, 60.0, 106.0),
          "blade": (-0.05, 1.0, -0.06), "foot_l": (4.0, 24.0, 0.0)},
         {"at": 0.43, "pelvis": (4.0, 8.0, -12.0), "hips_turn": 26.0, "chest_turn": 60.0, "lean": 9.0, **HELD, "hand_r": (36.0, 36.0, 112.0),
          "blade": (0.9, 0.1, 0.12), "foot_l": (4.0, 24.0, 0.0)},
@@ -382,7 +441,7 @@ CLIPS = {
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.15, "pelvis": (4.0, -4.0, -11.0), "hips_turn": 24.0, "chest_turn": 60.0, "lean": 8.0, **HELD, "hand_r": (36.0, 24.0, 112.0),
          "blade": (0.9, -0.2, 0.1), "foot_r": (0.0, 8.0, 0.0)},
-        {"at": 0.3, "pelvis": (0.0, 9.0, -13.0), "hips_turn": -4.0, "chest_turn": -6.0, "lean": 12.0, **HELD, "hand_r": (-4.0, 60.0, 108.0),
+        {"at": 0.3, "through": True, "pelvis": (0.0, 9.0, -13.0), "hips_turn": -4.0, "chest_turn": -6.0, "lean": 12.0, **HELD, "hand_r": (-4.0, 60.0, 108.0),
          "blade": (0.05, 1.0, -0.04), "foot_r": (-2.0, 26.0, 0.0)},
         {"at": 0.43, "pelvis": (-4.0, 6.0, -9.0), "hips_turn": -26.0, "chest_turn": -58.0, "lean": 4.0, **HELD, "hand_r": (-48.0, 16.0, 122.0),
          "blade": (-0.9, -0.1, 0.25), "foot_r": (-2.0, 26.0, 0.0)},
@@ -394,7 +453,7 @@ CLIPS = {
         {"at": 0.26, "pelvis": (-6.0, -12.0, -20.0), "hips_turn": -40.0, "chest_turn": -88.0, "lean": 14.0, **HELD, "hand_r": (-50.0, -14.0, 98.0),
          "blade": (-0.2, -1.0, -0.1), "foot_l": (0.0, 6.0, 0.0)},
         {"at": 0.36, "foot_l": (4.0, 30.0, 7.0)},
-        {"at": 0.44, "pelvis": (0.0, 20.0, -30.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 26.0, **HELD, "hand_r": (-4.0, 78.0, 78.0),
+        {"at": 0.44, "through": True, "pelvis": (0.0, 20.0, -30.0), "hips_turn": 6.0, "chest_turn": 14.0, "lean": 26.0, **HELD, "hand_r": (-4.0, 78.0, 78.0),
          "blade": (-0.05, 1.0, -0.12), "foot_l": (6.0, 52.0, 0.0)},
         {"at": 0.6, "pelvis": (6.0, 20.0, -26.0), "hips_turn": 36.0, "chest_turn": 84.0, "lean": 18.0, **HELD, "hand_r": (44.0, 30.0, 96.0),
          "blade": (0.85, -0.3, 0.15), "foot_l": (6.0, 52.0, 0.0)},
@@ -420,6 +479,18 @@ CLIPS = {
         {"at": 0.38, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
         {"at": 0.5, "foot_l": (4.0, 10.0, 1.0), "foot_r": (-4.0, -10.0, 1.0)},
         {"at": 0.7, **SPINNING, "spins": 504.0},
+    ]},
+    # A STRIKE THAT IS WIDENED TO A WHOLE CIRCLE: once round, and the axe comes to rest. It strikes when half the turn is made.
+    "PM_Own_Axe_Round": {"seconds": 1.0, "strike": 0.36, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.16, "pelvis": (-4.0, -8.0, -16.0), "hips_turn": -30.0, "chest_turn": -70.0, "lean": 10.0, **HELD, "hand_r": (-46.0, -6.0, 104.0),
+         "blade": (-0.4, -0.9, 0.1), "spins": 0.0},
+        {"at": 0.26, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.36, **SPINNING, "foot_l": (4.0, 10.0, 1.0), "foot_r": (-4.0, -10.0, 9.0), "spins": 180.0},
+        {"at": 0.46, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
+        {"at": 0.56, "pelvis": (0.0, 2.0, -14.0), "hips_turn": 14.0, "chest_turn": 34.0, "lean": 8.0, **HELD, "hand_r": (10.0, 58.0, 108.0),
+         "blade": (0.3, 1.0, 0.0), "foot_l": (4.0, 10.0, 0.0), "foot_r": (-4.0, -10.0, 0.0), "spins": 360.0},
+        {"at": 1.0, **NOTHING, **CARRIED, "spins": 360.0},
     ]},
     # Its closing blow, out of the turn: up over the head and down. The part that is played begins just before it strikes.
     "PM_Own_Axe_Spin_End": {"seconds": 0.9, "strike": 0.12, "keys": [

@@ -17,6 +17,11 @@ enum class ECataclysmMovementPart : uint8
 	Again,
 	/** As a skill that carried the user somewhere, or that lasted, has ended. */
 	End,
+	// IN PLACE OF `Start`, 2026-12-23, for a strike that an enchantment or a node has widened. A skill with no row for it begins as always.
+	/** To half a circle before the user: a level sweep from far right to far left. */
+	Wide,
+	/** To a whole circle: once round on the spot. */
+	Round,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */

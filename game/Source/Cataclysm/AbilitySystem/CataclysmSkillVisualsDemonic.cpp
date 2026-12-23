@@ -15,6 +15,8 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DevicePull = TEXT("/Game/Effects/Systems/Skills/NS_Device_Pull.NS_Device_Pull");
 	constexpr const TCHAR* DeviceWave = TEXT("/Game/Effects/Systems/Skills/NS_Device_Wave.NS_Device_Wave");
 	constexpr const TCHAR* DeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_Device_Given.NS_Device_Given");
+	constexpr const TCHAR* SweepHalf = TEXT("/Game/Effects/Systems/Skills/NS_Sweep_Half.NS_Sweep_Half");
+	constexpr const TCHAR* SweepRound = TEXT("/Game/Effects/Systems/Skills/NS_Sweep_Round.NS_Sweep_Round");
 	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
 	constexpr const TCHAR* DemonicWay = TEXT("/Game/Effects/Systems/Skills/NS_Way_Demonic.NS_Way_Demonic");
 	constexpr const TCHAR* DemonicCut = TEXT("/Game/Effects/Systems/Skills/NS_Cut_Demonic.NS_Cut_Demonic");
@@ -77,6 +79,7 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float PullRadiusCm = 500.0f;
 	constexpr float WaveRadiusCm = 1500.0f;
 	constexpr float RingRadiusCm = 500.0f;
+	constexpr float SweepRadiusCm = 250.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
@@ -188,6 +191,9 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 		{TEXT("Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
 		{TEXT("Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
+		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened.
+		{TEXT("AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 4},
+		{TEXT("AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 4},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

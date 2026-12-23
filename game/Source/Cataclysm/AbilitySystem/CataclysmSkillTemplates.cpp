@@ -694,6 +694,20 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+float UCataclysmStrikeSkill::WidenedToDegrees(float SweptDegrees) const
+{
+	// A ROW THAT STATES 150 AND IS WIDENED TO 180 LOOKS THE SAME, so it takes 30 degrees more to be drawn as another strike.
+	const float Degrees = ThisUseHitsAllWithinCm > 0.0f ? 360.0f : SweptDegrees;
+	return Degrees >= 170.0f && Degrees > Params.AngleDegrees + 30.0f ? Degrees : 0.0f;
+}
+
+ECataclysmMovementPart UCataclysmStrikeSkill::BeginsWithMovement() const
+{
+	const float Degrees = WidenedToDegrees(ArcDegrees());
+	const ECataclysmMovementPart Part = Degrees >= 270.0f ? ECataclysmMovementPart::Round : ECataclysmMovementPart::Wide;
+	return Degrees > 0.0f && FCataclysmSkillMovements::Find(LooksAs(), Part, 0) ? Part : ECataclysmMovementPart::Start;
+}
+
 const TCHAR* UCataclysmStrikeSkill::StrikeLineMetresStat = TEXT("strike_line_metres");
 const TCHAR* UCataclysmStrikeSkill::PlantedWeaponRecallStrikesTheLineStat =
 	TEXT("planted_weapon_recall_strikes_the_line");
@@ -3236,11 +3250,23 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// it struck or the way it was aimed, and one on each enemy its blow landed on.
 	if (DrawsItsOwnEffects())
 	{
-		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
+		// A STRIKE WIDENED TO A HALF OR A WHOLE CIRCLE DRAWS THAT, toward the aim and as far as it reaches (2026-12-23), and its own line or
+		// arc with it only when that is an arc: a stab's line toward one of many would hide who else was struck. NOT ONE THAT STILL
+		// TAKES ONE ENEMY: its line goes to that enemy, wherever round the user it stands.
+		const float Widened = ThisUseHitsAllWithinCm > 0.0f || MostTargets != 1 ? WidenedToDegrees(SweptDegrees) : 0.0f;
+		const FVector Aimed = AimDirection();
+		FVector Way = Widened > 0.0f || Targets.IsEmpty() || !Targets[0] ? Aimed : Targets[0]->GetActorLocation() - Apex;
 		Way.Z = 0.0f;
 		// AND THE GREATER BLOW A SPIN ENDS WITH, for a skill that has a look for it (Pyroclasm).
-		DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
-						  Apex + Way.GetSafeNormal() * ScaledRadiusCm());
+		if (Widened <= 0.0f || Params.AngleDegrees >= 90.0f)
+		{
+			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
+							  Apex + Way.GetSafeNormal() * ScaledRadiusCm());
+		}
+		if (Widened > 0.0f)
+		{
+			DrawASweep(Apex, Apex + Aimed * 100.0f, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()), Widened >= 270.0f);
+		}
 		// `Landed` AND NOT `BlowLandedOn`, whose record the blows since the swing's own have emptied.
 		DrawOnTheStruck(Landed);
 	}
@@ -11899,6 +11925,7 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 
 	const FVector Here = Self->GetActorLocation();
 	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm);
+	FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DevicePulls, Here, Here, PullReachCm);
 	FCataclysmPullRules Rules;
 	Rules.bCatchesOthers = Nearby.Num() > 1;
 	for (AActor* Near : Nearby)
@@ -13206,7 +13233,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 		else
 		{
+			const FVector WouldStrike = End;
 			End = GatherBeforeTheStrike(End);
+			// WHERE HEAVIEST BODY MOVED IT, the landing's look too: what is drawn below is where the user came down.
+			if (FVector::DistSquared2D(WouldStrike, End) > FMath::Square(50.0))
+			{
+				DrawTheStrikeAt(End, ScaledRadiusCm());
+			}
 		}
 		if (bStrikesWhereItLeft)
 		{

@@ -174,18 +174,29 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FNam
 															  const FVector& Toward, FName DamageType)
 {
 	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
-	FVector At = From + (Toward - From).GetSafeNormal2D() * CataclysmGroundLookFile::StrikesAheadCm;
+	const FVector At = From + (Toward - From).GetSafeNormal2D() * CataclysmGroundLookFile::StrikesAheadCm;
+	return Row ? OpenUntilShut(User, SkillRow, At, Row->WhereItStruckRadiusCm, Row->WhereItStruckSeconds, DamageType) : nullptr;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType)
+{
+	return OpenUntilShut(User, SkillRow, At, RadiusCm, ForAWhileSeconds, DamageType);
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds,
+														  FName DamageType)
+{
 	float FloorZ = 0.0f;
-	if (!Row || Row->WhereItStruckRadiusCm <= 0.0f || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
+	if (RadiusCm <= 0.0f || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
 	{
 		return nullptr;
 	}
 	At.Z = FloorZ;
-	ACataclysmGroundLook* Made = Open(User, SkillRow, At, Row->WhereItStruckRadiusCm, DamageType);
+	ACataclysmGroundLook* Made = Open(User, SkillRow, At, RadiusCm, DamageType);
 	if (Made)
 	{
 		FTimerHandle Closes;
-		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Row->WhereItStruckSeconds, /*bLoop=*/false);
+		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Seconds, /*bLoop=*/false);
 	}
 	return Made;
 }

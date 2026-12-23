@@ -638,6 +638,28 @@ HEW = {
                           falls=-600, colour=f"{FIRE} * (3.0 + rand(5.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
                      "40.0 + rand(150.0)"),
 }
+#: A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS, made for 250 cm, 2026-12-23: to half a circle before the user, and to a whole one. Any
+#: weapon's strike may become one, so it shows how far and how wide it reaches and nothing of one skill. The whole one begins behind the user
+#: and goes round by their right, as the body turns.
+def widened(half: float, run: float, count: int, ends: bool) -> dict:
+    most = min(half, 3.0)
+    return {
+        "Body": fire_sweep(182.0, half, run, 0.16, (44, 84), (90, 180), f"{DARK_RED} * 0.42", count, 96.0, behind=True),
+        "Heat": fire_sweep(214.0, half, run, 0.12, (26, 48), (80, 150), f"{FIRE} * 0.55", count, 34.0),
+        "Edge": sweep(236.0, half, run, 0.09, 14.0, f"{DARK_RED} * 0.4 + {FIRE} * 0.35", count + 8, ends=ends),
+        "Rags": rising(torn(count, 205.0, most, run, 110.0, 280.0, material="MI_FX_FlameDeep", life=(0.16, 0.34), wide=(22, 46), tall=(56, 124),
+                            drag=3.5, colour=f"{FIRE} * 0.4", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(50.0)"),
+        "Sparks": rising(torn(count + 6, 238.0, most, run, 330.0, 420.0, material="MI_FX_Ember", life=(0.25, 0.6), wide=(5, 9), tall=(22, 46),
+                              drag=1.4, falls=-650, colour=f"{FIRE} * (3.5 + rand(6.0))", alpha="1.0 - {age} * {age}",
+                              grow="1.0 - 0.7 * {age}"), "40.0 + rand(170.0)"),
+        "Smoke": rising(torn(count // 4, 200.0, most, run, 50.0, 90.0, material="MI_FX_Smoke", after=0.06, life=(0.45, 0.8), wide=(80, 130),
+                             tall=(80, 130), colour=f"{ASH} * 0.7", alpha="0.35 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True),
+                        "25.0 + rand(30.0)"),
+    }
+
+
+SWEEP_HALF = widened(1.5708, 0.1, 34, True)
+SWEEP_ROUND = widened(3.1416, 0.18, 58, False)
 #: MOLTEN CLEAVE, made for 400 cm: a white edge inside a broad sheet of fire, and molten drops thrown far over the ones it struck.
 CLEAVE = {
     "Light": LAYER["Light"] | {"light": 620.0, "at": "float3(230, 0, 40)", "follows": True, "colour": f"{FIRE} * 26.0"},
@@ -995,7 +1017,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
            "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE,
            "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
-           "NS_Device_Given": DEVICE_GIVEN}
+           "NS_Device_Given": DEVICE_GIVEN, "NS_Sweep_Half": SWEEP_HALF, "NS_Sweep_Round": SWEEP_ROUND}
 
 
 def stop(why: str) -> None:

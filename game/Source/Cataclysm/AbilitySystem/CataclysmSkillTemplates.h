@@ -65,6 +65,12 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
+	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const override;
+
+	/** How wide this use strikes, in degrees, when that is a half or a whole circle and wider than its row says, else nought. */
+	float WidenedToDegrees(float SweptDegrees) const;
+
 	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
 	virtual bool AimsItsArea() const override
 	{

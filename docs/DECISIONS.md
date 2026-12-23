@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A strike that an enchantment or a node widens is drawn as the half or whole circle it strikes in, and the body turns with it
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23): a stab that struck in a full circle was still a stab with one line toward the nearest enemy,
+Binary's second strike and Satellite's four drew the plain burst of a skill without effects, Black Star's half-size strike burst as wide as before,
+Collapsing Star's pull drew nothing, and a blow that a drawback delays by a second came long after the weapon had come down.
+
+**RULED by the coordinating session**, to which the owner left it with "go with your recommendation": sweeps widened to a half and a full circle, hits on
+all sides, and the Singularity's rows are drawn as what they do. How each is drawn is a judgement of the building session:
+- **From 170 degrees, and at least 30 more than the skill's row states**, a strike is drawn as half a circle; from 270 as a whole one. It is as large
+  as the strike reaches and points where the player aims.
+- **One look and two movements for each weapon**, not one for each skill: what matters then is how far and how wide it strikes. A skill that is an arc
+  itself, 90 degrees or more, draws that too. A damage type may give a skill a look of its own for it.
+- **A strike that still takes one enemy draws no ring**: a ring says that everybody in it was struck.
+- **A strike at another place** draws the skill's own burst there. Ground it breaks there lies open for 1.2 seconds and holds nobody, because
+  the rules leave no terrain there.
+- **The raised weapon waits** for as long as a worn row delays the blow.
+
+---
+
 ## 2026-12-23 — A skill cast by a trap or a gadget is drawn at the device and never on the player, and the Echo Chamber's copy is made by a figure of embers
 
 **SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.

@@ -57,7 +57,7 @@ enum class ECataclysmVisualMoment : uint8
 	DeviceStrikes,
 	/** At a gadget whose shot is a greater one, and on what that struck. */
 	DeviceFlares,
-	/** Round a trap that draws enemies in. */
+	/** Round a trap that draws enemies in, and round every place a skill of the user's pulls them to before or as it strikes. */
 	DevicePulls,
 	/** Round a trap whose shockwave arms others, as far as it goes. */
 	DeviceWave,
@@ -67,6 +67,12 @@ enum class ECataclysmVisualMoment : uint8
 	DeviceGives,
 	/** On the user as that arrives. */
 	DeviceGiven,
+	// AND WHAT A STRIKE DRAWS THAT AN ENCHANTMENT OR A NODE HAS WIDENED, 2026-12-23: rows of `AnyStrike`, or of the skill itself when it has
+	// a look of its own for it.
+	/** Half a circle before the user, as far as it reaches. */
+	HalfRound,
+	/** A whole circle round where it is made. */
+	AllRound,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -131,7 +137,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** What the rows of the looks any trap or gadget has are under. */
 	static const TCHAR* const Device;
 
-	/** Draws one of those, in the colours of the user's damage type. Nothing until its effects are loaded. */
+	/** What the rows of the sweep any widened strike has are under. */
+	static const TCHAR* const AnyStrike;
+
+	/** Draws one of a device's, in the colours of the user's damage type. Nothing until its effects are loaded. */
 	static void PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 							   float RadiusCm = 0.0f, float TimesAsLarge = 1.0f, const AActor* Body = nullptr);
 

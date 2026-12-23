@@ -254,8 +254,9 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmDropRoll::GoldTableAssetPath};
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
 	// AND WHAT A TRAP OR A GADGET SHOWS, which any weapon's skill may become.
-	const FName Devices(Device);
-	Files.Append(FilesOf(MakeArrayView(&Devices, 1)));
+	// AND THE SWEEP OF A WIDENED STRIKE, which any weapon's may become.
+	const FName Common[] = {FName(Device), FName(AnyStrike)};
+	Files.Append(FilesOf(Common));
 	return Files;
 }
 
@@ -280,6 +281,7 @@ int32 FCataclysmSkillVisuals::HowManyToEnd(TConstArrayView<uint64> BeganInFrame,
 }
 
 const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
+const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
 
 void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 											float RadiusCm, float TimesAsLarge, const AActor* Body)

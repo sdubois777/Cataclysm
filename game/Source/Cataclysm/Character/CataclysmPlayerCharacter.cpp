@@ -571,7 +571,8 @@ FString ACataclysmPlayerCharacter::WeaponTypeOf(const FCataclysmItem* Weapon)
 bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds,
 												  float UseTime)
 {
-	if (Part == ECataclysmMovementPart::Start)
+	const bool bBegins = Part == ECataclysmMovementPart::Start || Part == ECataclysmMovementPart::Wide || Part == ECataclysmMovementPart::Round;
+	if (bBegins)
 	{
 		// NOUGHT UNLESS A CLIP BEGINS BELOW, so a blow never waits for the swing before it. Issue #1133.
 		SwingConnectsInSeconds = 0.0f;
@@ -591,7 +592,7 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		return false;
 	}
 	const float Rate = AttackClipPlayRate(Length, SwingSeconds, UseTime);
-	if (Part == ECataclysmMovementPart::Start)
+	if (bBegins)
 	{
 		// A CUT THAT LEAVES THE CLIP'S MARKER OUT HAS NONE, and connects in its middle as every unmarked clip does.
 		const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(Clip);
@@ -619,6 +620,37 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
 													Until < Whole ? Whole - Until : -1.0f, Movement->From);
 	return true;
+}
+
+void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)
+{
+	UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const FAnimMontageInstance* const Playing = AnimInstance ? AnimInstance->GetActiveMontageInstance() : nullptr;
+	if (Seconds <= 0.0f || SwingConnectsInSeconds <= 0.0f || !Playing || !Playing->Montage)
+	{
+		return;
+	}
+	// THIS SWING AND NO LATER ONE: each is played as a montage of its own. One that has been cut short is no longer active, and pausing or
+	// going on with it does nothing.
+	const TWeakObjectPtr<UAnimInstance> Body(AnimInstance);
+	const TWeakObjectPtr<UAnimMontage> Swing(Playing->Montage);
+	const float RaisedIn = SwingConnectsInSeconds * RaisedAtShare;
+	FTimerHandle Stops;
+	GetWorldTimerManager().SetTimer(Stops, FTimerDelegate::CreateWeakLambda(this, [Body, Swing]
+	{
+		if (Body.IsValid() && Swing.IsValid() && Body->Montage_IsActive(Swing.Get()))
+		{
+			Body->Montage_Pause(Swing.Get());
+		}
+	}), RaisedIn, /*bLoop=*/false);
+	FTimerHandle GoesOn;
+	GetWorldTimerManager().SetTimer(GoesOn, FTimerDelegate::CreateWeakLambda(this, [Body, Swing]
+	{
+		if (Body.IsValid() && Swing.IsValid() && Body->Montage_IsActive(Swing.Get()))
+		{
+			Body->Montage_Resume(Swing.Get());
+		}
+	}), RaisedIn + Seconds, /*bLoop=*/false);
 }
 
 bool ACataclysmPlayerCharacter::BladeCameFromTheLeft(FName SkillRow) const

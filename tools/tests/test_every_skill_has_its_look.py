@@ -36,8 +36,8 @@ def built_skills():
 
 def with_one(kind):
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES[kind])))
-    # WHAT ANY TRAP OR GADGET SHOWS stands under `Device`, which is no skill.
-    return set(re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text)) - {"Device"}
+    # WHAT ANY TRAP OR GADGET SHOWS stands under `Device`, and any widened strike's sweep under `AnyStrike`. Neither is a skill.
+    return set(re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text)) - {"Device", "AnyStrike"}
 
 
 def waiting(kind):

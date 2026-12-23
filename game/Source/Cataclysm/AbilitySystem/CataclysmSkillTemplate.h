@@ -3486,6 +3486,25 @@ protected:
 	void DrawOnTheStruck(TConstArrayView<AActor*> Struck) const;
 
 	/**
+	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one
+	 * round `At`. The skill's own look for it, or the one any strike has (`FCataclysmSkillVisuals::AnyStrike`).
+	 */
+	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
+
+	/**
+	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where
+	 * Heaviest Body moves one. What bursts out of the ground and the ground itself for a while, or what a landing draws, or a whole sweep.
+	 * Only the look. False, and nothing drawn, for a skill without effects of its own.
+	 */
+	bool DrawTheStrikeAt(const FVector& At, float RadiusCm) const;
+
+	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
+	/** The seconds a worn row puts before this blow (`BlowDelaySecondsStat`), nought for a later blow of a use. */
+	float SecondsARowDelaysTheBlow() const;
+
+	/**
 	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the
 	 * World's bowls (`UCataclysmStrikeSkill::SlamOpensBowlsInALineStat`), which count as ONE area (ruled 2026-12-19).
 	 * Empty for every other use, so every earlier terrain ends as before. Filled and emptied by the use that keeps them.

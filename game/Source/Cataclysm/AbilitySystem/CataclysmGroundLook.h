@@ -69,6 +69,10 @@ public:
 	static ACataclysmGroundLook* OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From, const FVector& Toward,
 												   FName DamageType);
 
+	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after `ForAWhileSeconds`. */
+	static ACataclysmGroundLook* OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType);
+	static constexpr float ForAWhileSeconds = 1.2f;
+
 	/**
 	 * Break the floor open under the burning ground a skill has just left, for a skill whose row says so: a pool as large as a round one,
 	 * or a curve along a line, bent away from `From`. It closes when that ground ends, however it ends.
@@ -96,6 +100,7 @@ public:
 	static constexpr float HalfThicknessCm = 4.0f;
 
 private:
+	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType);
 	static ACataclysmGroundLook* Make(AActor& User, FName SkillRow, const FVector& OnTheFloor);
 	/** Its own copy of a material, told when it opened and in which colour it burns. */
 	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);

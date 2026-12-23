@@ -89,6 +89,19 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Greataxe_Movement"), EPart::Air, OURS("Axe_Leap"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Demonic_Greataxe_Movement"), EPart::End, OURS("Axe_Bury"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
 
+		// A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS (2026-12-23): to half a circle a level sweep, to a whole one once round on the spot. The
+		// axe's own sweeps are half a circle already.
+		{TEXT("Demonic_Dagger_Basic"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Dagger_Basic"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Dagger_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Demonic_Dagger_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+		{TEXT("Demonic_Warhammer_Basic"), EPart::Wide, OURS("Hammer_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Warhammer_Basic"), EPart::Round, OURS("Hammer_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Warhammer_Heavy"), EPart::Wide, OURS("Hammer_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Warhammer_Heavy"), EPart::Round, OURS("Hammer_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greataxe_Basic"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Demonic_Greataxe_Heavy"), EPart::Round, OURS("Axe_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
 		// Emberhurl: once round, and thrown with both hands.
 		{TEXT("Demonic_Greataxe_Special"), EPart::Start, OURS("Axe_Throw"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 	};

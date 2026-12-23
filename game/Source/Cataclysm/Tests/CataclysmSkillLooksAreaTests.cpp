@@ -5,9 +5,12 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTerrain.h"
@@ -286,6 +289,152 @@ bool FCataclysmSkillLooksCutShortTest::RunTest(const FString&)
 			 && FMath::IsNearlyEqual(Cools, static_cast<float>(World->GetTimeSeconds()), 0.02f));
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestNull(TEXT("and is gone within its half second"), Hammer->GetOverlayMaterial());
+	return true;
+}
+
+namespace CataclysmSkillLooksAreaTest
+{
+	/** One worn row on every skill, as the item or the node would build it. */
+	void Wears(UCataclysmAbilitySystemComponent& System, const TCHAR* Stat, float Value)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Value;
+		TMap<FName, FCataclysmStatInputs> Stats;
+		FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers.Add(Row);
+		System.SetStatInputs(MoveTemp(Stats));
+	}
+
+	/** What a skill asked to be drawn, at a moment. */
+	TArray<FCataclysmSkillVisuals::FAsked> At(const FCataclysmSkillVisuals::FScopedTestAnswer& Answer, ECataclysmVisualMoment Moment)
+	{
+		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksWidenedTest,
+								 "Cataclysm.SkillLooksArea.AWidenedStrikeDrawsTheHalfOrWholeCircleItStrikesInAndTheBodyTurnsWithIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillLooksWidenedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	struct FCase
+	{
+		const TCHAR* Row;
+		const TCHAR* Stat;
+		float Value;
+		ECataclysmMovementPart Part;
+		int32 Halves, Wholes, Ways;
+	};
+	// EMBERPIERCE STILL TAKES ONE ENEMY WITH A FULL CIRCLE, so its line goes to that one and no ring is drawn, while the body turns.
+	// MOLTEN CLEAVE IS AN ARC ITSELF, so its own is drawn with the ring.
+	for (const FCase& Case : {FCase{TEXT("Demonic_Dagger_Heavy"), nullptr, 0.0f, ECataclysmMovementPart::Start, 0, 0, 1},
+							  FCase{TEXT("Demonic_Dagger_Heavy"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f, ECataclysmMovementPart::Wide, 1, 0, 0},
+							  FCase{TEXT("Demonic_Dagger_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 0, 1},
+							  FCase{TEXT("Demonic_Warhammer_Heavy"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f, ECataclysmMovementPart::Wide, 1, 0, 0},
+							  FCase{TEXT("Demonic_Warhammer_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 1, 0},
+							  FCase{TEXT("Demonic_Greataxe_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 1, 1}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		TArray<FString> Parts;
+		FString(Case.Row).ParseIntoArray(Parts, TEXT("_"));
+		FWearer User(World, Parts[1], 0);
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Case.Row) : nullptr;
+		const FString What = FString::Printf(TEXT("%s with %s"), Case.Row, Case.Stat ? Case.Stat : TEXT("nothing"));
+		if (!TestNotNull(*(What + TEXT(": set-up")), Skill))
+		{
+			continue;
+		}
+		if (Case.Stat)
+		{
+			Wears(*User.System, Case.Stat, Case.Value);
+		}
+		TestEqual(*(What + TEXT(": THE MOVEMENT IT BEGINS WITH")), static_cast<int32>(Skill->BeginsWithMovement()), static_cast<int32>(Case.Part));
+		// BEHIND THE USER, who aims along +X: only a full circle reaches it.
+		const FVector Behind(-1.5f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Behind);
+		TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, FVector(6.0f * M, 0.0f, 0.0f)));
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const bool bFull = Case.Part == ECataclysmMovementPart::Round;
+		TestEqual(*(What + TEXT(": set-up: whether the enemy behind is struck")), WasStruck(Enemy), bFull);
+		const TArray<FCataclysmSkillVisuals::FAsked> Halves = At(Answer, ECataclysmVisualMoment::HalfRound);
+		const TArray<FCataclysmSkillVisuals::FAsked> Wholes = At(Answer, ECataclysmVisualMoment::AllRound);
+		const TArray<FCataclysmSkillVisuals::FAsked> Ways = At(Answer, ECataclysmVisualMoment::Way);
+		TestEqual(*(What + TEXT(": HALF CIRCLES DRAWN")), Halves.Num(), Case.Halves);
+		TestEqual(*(What + TEXT(": WHOLE CIRCLES DRAWN")), Wholes.Num(), Case.Wholes);
+		TestEqual(*(What + TEXT(": ITS OWN LINE OR ARC")), Ways.Num(), Case.Ways);
+		for (const FCataclysmSkillVisuals::FAsked& One : Halves.IsEmpty() ? Wholes : Halves)
+		{
+			TestEqual(*(What + TEXT(": AS FAR AS IT REACHES")), One.DrawnCm, Skill->Params.RadiusCm, 1.0f);
+			TestTrue(*(What + TEXT(": TOWARD THE AIM")), (One.Toward - One.At).GetSafeNormal2D().X > 0.95);
+		}
+		if (bFull && Case.Halves + Case.Wholes == 0 && Ways.Num() == 1)
+		{
+			TestTrue(*(What + TEXT(": THE LINE GOES TO THE ONE STRUCK, BEHIND")), (Ways[0].Toward - Ways[0].At).GetSafeNormal2D().X < -0.95);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksElsewhereTest,
+								 "Cataclysm.SkillLooksArea.ASecondCentreAnAreaHalfAsWideAndAPullAreDrawnWhereTheyHappen",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The Singularity's capstones that change where and how wide an area skill strikes, on Crater, which breaks the ground. */
+bool FCataclysmSkillLooksElsewhereTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	const FVector Aim(6.0f * M, 0.0f, 0.0f);
+	const FVector Crowd(6.0f * M, 7.0f * M, 0.0f);
+	for (const TCHAR* Stat : {UCataclysmAreaStrikes::SecondCentreMetresStat, UCataclysmAreaStrikes::HalfAsWideStat})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FWearer User(World, TEXT("Warhammer"), 0);
+		UCataclysmSkillTemplate* Crater = User.System ? User.Learn(TEXT("Demonic_Warhammer_Movement")) : nullptr;
+		if (!TestNotNull(TEXT("set-up"), Crater))
+		{
+			return false;
+		}
+		const bool bSecond = FString(Stat) == UCataclysmAreaStrikes::SecondCentreMetresStat;
+		Wears(*User.System, Stat, bSecond ? 8.0f : 1.0f);
+		const float Reach = Crater->Params.RadiusCm;
+		// THREE TOGETHER BESIDE WHERE IT LANDS, or one in the part of the area that is given up.
+		for (const FVector& Each : bSecond ? TArray<FVector>{Crowd, Crowd + FVector(1.5f * M, 0.0f, 0.0f), Crowd - FVector(1.5f * M, 0.0f, 0.0f)}
+										   : TArray<FVector>{Aim + FVector(0.0f, Reach * 0.8f, 0.0f)})
+		{
+			EnemyAt(World, Each);
+		}
+		TestTrue(TEXT("it is used"), User.UseAimedAt(*Crater, Aim));
+		CataclysmTestWorld::RunClock(World, 1.6f);
+		const TArray<FCataclysmSkillVisuals::FAsked> Grounds = At(Answer, ECataclysmVisualMoment::Ground);
+		const TArray<FCataclysmSkillVisuals::FAsked> Pulls = At(Answer, ECataclysmVisualMoment::DevicePulls);
+		if (bSecond)
+		{
+			TestEqual(TEXT("TWO CENTRES: the ground bursts at each"), Grounds.Num(), 2);
+			TestTrue(TEXT("AND THE SECOND IS AT THE MOST CROWDED ENEMY, as wide as the first"),
+					 Grounds.ContainsByPredicate([&Crowd, Reach](const FCataclysmSkillVisuals::FAsked& One)
+					 {
+						 return FVector::Dist2D(One.At, Crowd) < 200.0 && FMath::IsNearlyEqual(One.DrawnCm, Reach, Reach * 0.02f);
+					 }));
+			TestEqual(TEXT("and nobody is pulled"), Pulls.Num(), 0);
+		}
+		else if (TestEqual(TEXT("HALF AS WIDE: one burst"), Grounds.Num(), 1))
+		{
+			TestEqual(TEXT("AS WIDE AS IT STRIKES NOW"), Grounds[0].DrawnCm, Reach * 0.5f, Reach * 0.02f);
+			if (TestEqual(TEXT("AND THE PULL IS SEEN"), Pulls.Num(), 1))
+			{
+				TestEqual(TEXT("from as far as it draws"), Pulls[0].DrawnCm, Reach, Reach * 0.02f);
+			}
+		}
+	}
 	return true;
 }
 

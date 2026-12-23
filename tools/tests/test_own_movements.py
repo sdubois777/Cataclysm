@@ -44,10 +44,10 @@ GOES_ON = {"PM_Own_Axe_Spin_Begin", "PM_Own_Axe_Spin", "PM_Own_Hammer_Leap", "PM
 #: A leap's way through the air, and the clip it lands with.
 LEAPS = {"PM_Own_Hammer_Leap": "PM_Own_Hammer_Land", "PM_Own_Axe_Leap": "PM_Own_Axe_Bury"}
 #: The clips that lift the left foot as well, or go up onto the toes.
-LEFT_FOOT = {name for name in own.CLIPS if "_Hammer_" in name or "_Axe_" in name}
+LEFT_FOOT = {name for name in own.CLIPS if "_Hammer_" in name or "_Axe_" in name or name.endswith("_Round")}
 #: Groundbreaker's stamp lifts it that high, in cm.
 HIGH = {"PM_Own_Hammer_Stamp": 35.0}
-TWO_HANDED = sorted(LEFT_FOOT)
+TWO_HANDED = sorted(name for name in LEFT_FOOT if "_Dagger_" not in name)
 
 
 @pytest.mark.parametrize("name", own.CLIPS)

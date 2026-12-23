@@ -186,6 +186,21 @@ for every skill, in the colours of its damage type (the rows named `Device` in `
 | A shockwave arms traps | A thin ring and dust run out as far as it arms; each trap it arms flares. |
 | The player places it | The body bends down and sets it on the floor with the left hand. |
 
+## What a widened strike and the Singularity's tree show
+
+The same for every weapon, in the colours of the damage type (the rows named `AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`; a skill may have
+a row of its own for it). The movements are the parts `Wide` and `Round` in `CataclysmSkillMovementsDemonic.cpp`.
+
+| What happens | What is seen |
+|---|---|
+| A strike is widened to half a circle | A level sweep of the weapon from far right to far left, and half a ring of dark fire as far as it reaches. |
+| A strike is widened to a whole circle, or one use hits all around you | The body turns once round on the spot with the weapon out, and a whole ring runs round as far as it reaches. |
+| The same for a strike that still takes one enemy | The body turns, and the skill's own line goes to the enemy it struck, wherever that stands. No ring, because nobody else is struck. |
+| An area skill strikes at a second centre, or circles you | The skill's own burst there, as wide as it strikes; ground that it breaks lies open for 1.2 seconds. |
+| An area skill strikes half as wide | Its burst is half as large. Terrain it leaves keeps its size, as the rules do. |
+| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes. |
+| A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
+
 ## What the skill enchantments change
 
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,

@@ -466,6 +466,51 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck) c
 	}
 }
 
+ECataclysmMovementPart UCataclysmSkillTemplate::BeginsWithMovement() const
+{
+	return ECataclysmMovementPart::Start;
+}
+
+void UCataclysmSkillTemplate::DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const
+{
+	const ECataclysmVisualMoment Moment = bAllRound ? ECataclysmVisualMoment::AllRound : ECataclysmVisualMoment::HalfRound;
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	FCataclysmSkillVisuals::Play(Avatar(), FCataclysmSkillVisuals::HasFor(LooksAs(), Moment) ? LooksAs() : FName(FCataclysmSkillVisuals::AnyStrike),
+								 Moment, TypeItsEffectsAreDrawnAs(), Place);
+}
+
+bool UCataclysmSkillTemplate::DrawTheStrikeAt(const FVector& At, float RadiusCm) const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = At;
+	Place.RadiusCm = RadiusCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	// NOT A WALL'S: what bursts out as one rises is drawn along its line, and there is no wall there.
+	const FCataclysmGroundLookRow* const Ground = ACataclysmGroundLook::RowFor(LooksAs());
+	const bool bBreaksTheGround = Ground && Ground->Material && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Ground);
+	if (bBreaksTheGround || FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), bBreaksTheGround ? ECataclysmVisualMoment::Ground : ECataclysmVisualMoment::Arrive,
+									 TypeItsEffectsAreDrawnAs(), Place);
+		if (bBreaksTheGround)
+		{
+			ACataclysmGroundLook::OpenForAWhile(*Avatar(), LooksAs(), At, RadiusCm, TypeItsEffectsAreDrawnAs());
+		}
+		return true;
+	}
+	DrawASweep(At, At, RadiusCm, /*bAllRound=*/true);
+	return true;
+}
+
 namespace
 {
 	/** A gadget's shot is drawn as a greater one from half as much damage again: the overcharged shot does two to four times it. */
@@ -1124,7 +1169,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		if (!bPlacedDuringAnother && FCataclysmSkillMovements::HasOwn(LooksAs()) && Cast<ACataclysmPlayerCharacter>(Self))
 		{
 			CastChecked<ACataclysmPlayerCharacter>(Self)->PlaySkillMovement(
-				LooksAs(), ECataclysmMovementPart::Start,
+				LooksAs(), BeginsWithMovement(),
 				UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
 					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats()),
 				GetUseTime());
@@ -1239,13 +1284,14 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	//
 	// NOT FOR A LATER BLOW OF A USE (Fault's second blow, 2026-12-21): the use has fired already, and its row states how
 	// long after the first blow the second lands.
+	return SwingWaitWithDelay(WindUp, SecondsARowDelaysTheBlow());
+}
+
+float UCataclysmSkillTemplate::SecondsARowDelaysTheBlow() const
+{
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	const float RowDelay = Mine && !bLaterBlowOfAUse
-		? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f)
-		: 0.0f;
-
-	return SwingWaitWithDelay(WindUp, RowDelay);
+	return Mine && !bLaterBlowOfAUse ? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f) : 0.0f;
 }
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
@@ -1640,6 +1686,11 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 	{
 		CastChecked<ACataclysmPlayerCharacter>(Avatar())
 			->FaceTheAimDuring(this, SecondsOfTheWholeSwing() + SkillUseSlowGraceSeconds);
+	}
+	// AND THE WEAPON STAYS RAISED FOR AS LONG AS A WORN ROW DELAYS THE BLOW, so that the body strikes when the blow does (2026-12-23).
+	if (ACataclysmPlayerCharacter* const Raised = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar()))
+	{
+		Raised->HoldTheSwingRaised(SecondsARowDelaysTheBlow());
 	}
 	World->GetTimerManager().SetTimer(
 		SwingTimer,
@@ -6956,15 +7007,27 @@ void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area
 	{
 		EndAttack();
 	}
+	TArray<AActor*> Landed;
 	for (AActor* Each : Found)
 	{
 		if (IsValid(Each) && BlowLandedOn(Each))
 		{
-			ApplyNamedEffectsTo(Each);
+			Landed.Add(Each);
 		}
 	}
-	UCataclysmStrikeEffect::PlayAt(Self, Centre, FVector::ForwardVector,
-								   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), Area.RadiusCm);
+	for (AActor* Each : Landed)
+	{
+		ApplyNamedEffectsTo(Each);
+	}
+	if (DrawTheStrikeAt(Centre, Area.RadiusCm))
+	{
+		DrawOnTheStruck(Landed);
+	}
+	else
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Centre, FVector::ForwardVector,
+									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), Area.RadiusCm);
+	}
 	EvadedLastBlow = EvadedBefore;
 }
 
@@ -7182,7 +7245,7 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 		// session's ruling of 2026-12-23). NOT FOR A SHARE OF THE TERRAIN: each of three bowls is struck as wide as it is.
 		const bool bUnderTheWholeBlow = SizeFraction == 1.0f
 			&& (Kind == ECataclysmTerrainKind::Pit || Kind == ECataclysmTerrainKind::Wall);
-		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs(), bUnderTheWholeBlow ? ScaledRadiusCm() : 0.0f);
+		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs(), bUnderTheWholeBlow ? ScaledRadiusCm() : 0.0f, StrikesHalfAsWide());
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);

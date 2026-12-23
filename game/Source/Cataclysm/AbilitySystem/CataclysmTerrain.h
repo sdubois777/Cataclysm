@@ -214,8 +214,9 @@ public:
 	 * Draw it as this skill's broken ground in place of the flat disc or the bare blocks, with what bursts out as it opens. The owner's
 	 * rule of 2026-12-22. ONLY THE LOOK: what it stops, trips and holds is unchanged. Nothing happens for a skill without a look.
 	 * What bursts out runs at least `BlowReachCm` far, as wide as the blow that broke the ground strikes. Nought: as far as the ground breaks.
+	 * And no farther than that when `bOnlyAsFarAsTheBlow`: Black Star halves the blow and not the ground.
 	 */
-	void WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm = 0.0f);
+	void WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm = 0.0f, bool bOnlyAsFarAsTheBlow = false);
 	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
 
 	/**

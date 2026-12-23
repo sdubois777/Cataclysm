@@ -822,7 +822,7 @@ void ACataclysmTerrain::DrawCrack()
 	PaintAndShow(Crack);
 }
 
-void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm)
+void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm, bool bOnlyAsFarAsTheBlow)
 {
 	AActor* User = GetOwner();
 	if (!User || !Looks.IsEmpty() || !ACataclysmGroundLook::RowFor(SkillRow) || !FCataclysmSkillVisuals::HasOwn(SkillRow))
@@ -872,7 +872,7 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	const bool bRing = RingRadiusCm > 0.0f;
 	Place.Toward = Place.At
 		+ (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * FMath::Max(Along.Size(), static_cast<double>(BlowReachCm)));
-	Place.RadiusCm = bRing ? RingRadiusCm : FMath::Max(RadiusCm, BlowReachCm);
+	Place.RadiusCm = bRing ? RingRadiusCm : bOnlyAsFarAsTheBlow && BlowReachCm > 0.0f ? BlowReachCm : FMath::Max(RadiusCm, BlowReachCm);
 	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
 								 Place);
 }

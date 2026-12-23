@@ -819,6 +819,15 @@ public:
 	 */
 	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
 
+	/**
+	 * Stops the swing now playing with the weapon raised and lets it go on `Seconds` later, for a blow that a worn row delays by as much
+	 * ("have a 0.75-1.5 second cast delay before firing"). Nothing for nought, or when no movement plays.
+	 */
+	void HoldTheSwingRaised(float Seconds);
+
+	/** How much of the time before the strike has passed when it stops: the weapon is at its highest about then in the clips made here. */
+	static constexpr float RaisedAtShare = 0.6f;
+
 	/** The first swing of a skill that has no movement of its own, or null. */
 	UAnimSequence* OrdinarySwing() const { return AttackAnimations.IsEmpty() ? nullptr : AttackAnimations[0].Get(); }
 

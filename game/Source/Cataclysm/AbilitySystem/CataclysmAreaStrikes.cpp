@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmCharacterBase.h"
@@ -60,7 +61,9 @@ FVector UCataclysmAreaStrikes::Gather(AActor* Striker, const FCataclysmStrikeRea
 
 	// THE WIDTH THE SKILL HAD BEFORE IT WAS HALVED is what "twice as wide" doubles, by the owner's page.
 	const float ItsOwnWidth = bHalfAsWide ? 1.0f / HalfWidth : 1.0f;
-	const TArray<AActor*> Found = Reach.EnemiesAt(Striker, bCollapses ? ItsOwnWidth * CollapseWidth : ItsOwnWidth);
+	const float Times = bCollapses ? ItsOwnWidth * CollapseWidth : ItsOwnWidth;
+	const TArray<AActor*> Found = Reach.EnemiesAt(Striker, Times);
+	bool bPulled = bCollapses;
 
 	// "AN AREA SKILL THAT PULLS BEFORE IT STRIKES THEN STRIKES THERE": Heaviest Body, when the pull catches another enemy too.
 	const AActor* const Heaviest = UCataclysmEnemyMoves::HeaviestNear(Striker, Reach.Centre);
@@ -93,6 +96,12 @@ FVector UCataclysmAreaStrikes::Gather(AActor* Striker, const FCataclysmStrikeRea
 			}
 		}
 		UCataclysmSkillEffects::ApplyPullFrom(Striker, Each, Reach.Centre, DistanceCm, Rules);
+		bPulled = true;
+	}
+	// AND THE PULL IS SEEN, as wide as it draws from (2026-12-23). Collapsing Star's always, because it spends a whole bar.
+	if (bPulled)
+	{
+		FCataclysmSkillVisuals::PlayForADevice(Striker, ECataclysmVisualMoment::DevicePulls, Reach.Centre, Reach.Centre, Reach.ReachCm * Times);
 	}
 	return Centre;
 }
