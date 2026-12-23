@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -422,6 +423,30 @@ void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
 	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
 }
 
+void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
+{
+	if (!Begun.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
+	{
+		return;
+	}
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
+	ShownAs = MoveTemp(Begun);
+	bIsDrawn = false;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings.Reset();
+}
+
+void ACataclysmGroundZone::ShowItsFlamesAgain()
+{
+	if (ShownAs.IsEmpty() || FCataclysmSkillVisuals::IsAnySeen(ShownAs))
+	{
+		return;
+	}
+	ShownAs.Reset();
+	bIsDrawn = true;
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+}
+
 void ACataclysmGroundZone::Redraw()
 {
 	// GROUND THAT CAN HURT THE PLAYER IS NOT REDRAWN: its marker lasts as long as it does. See
@@ -690,6 +715,17 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 			Look->MoveBy(Delta);
 		}
 	}
+	for (const TWeakObjectPtr<UObject>& One : ShownAs)
+	{
+		if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+		{
+			Effect->AddWorldOffset(Delta);
+		}
+		else if (AActor* const Model = Cast<AActor>(One.Get()))
+		{
+			Model->AddActorWorldOffset(Delta);
+		}
+	}
 
 	TravelledCm += Delta.Size();
 }
@@ -697,6 +733,7 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 void ACataclysmGroundZone::Sweep()
 {
 	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+	ShowItsFlamesAgain();
 
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
@@ -1017,6 +1054,8 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		UCataclysmGroundEffect::EndFor(Drawings);
 	}
+	// WHAT IT WAS SHOWN AS HAS NO TIME OF ITS OWN, so it ends here either way, and fades.
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
 
 	Drawings.Reset();
 

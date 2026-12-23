@@ -176,6 +176,12 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
 
+	/** What shows where this use's strike will fall, from the beginning of its swing until then. See `ECataclysmVisualMoment::Cast`. */
+	TArray<TWeakObjectPtr<UObject>> StrikeToCome;
+
+	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
+	bool bHoldsAMovement = false;
+
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
 
@@ -1517,11 +1523,38 @@ public:
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
+	/** Keeps the user's body in this skill's `ECataclysmMovementPart::Held` until the use ends. Nothing for a skill without one. */
+	void HoldItsMovement();
+
+	/**
+	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
+	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
+	 * AT MOST TWELVE IN ONE FRAME, as a blow's (`DrawOnTheStruck`). A shot's blast strikes the nearest first, so those are the ones.
+	 */
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const;
+	mutable double ShotsDrawnAtSeconds = -1.0;
+	mutable int32 ShotsDrawnThen = 0;
+
+	/**
+	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
+	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
+	 */
+	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
+
+	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
+	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
+
 	/**
 	 * What this skill's blows may leave on an enemy, as the tags it then carries: its burn, its stated ailment, its named effects. The effect
 	 * on a wound goes on for as long as one of them does.
 	 */
 	TArray<FGameplayTag> WhatItsBlowsLeave() const;
+
+	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
+	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
+	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
@@ -3628,6 +3661,9 @@ protected:
 	 * round `At`. The skill's own look for it, or the one any strike has (`FCataclysmSkillVisuals::AnyStrike`).
 	 */
 	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
+
+	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
 
 	/**
 	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where

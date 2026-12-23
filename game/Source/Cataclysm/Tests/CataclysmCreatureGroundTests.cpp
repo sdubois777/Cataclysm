@@ -34,6 +34,8 @@ namespace CataclysmCreatureGroundTest
 	{
 		explicit FStanding(UWorld* InWorld) : World(InWorld)
 		{
+			// THE ENGINE LETS NOBODY FALL IN A WORLD'S FIRST SECOND IN THE EDITOR (`UCharacterMovementComponent::StartFalling`).
+			CataclysmTestWorld::RunClock(World, 1.1f);
 			FCataclysmFloorRequest Request;
 			Request.DungeonSeed = 1;
 			Request.FloorNumber = 1;
