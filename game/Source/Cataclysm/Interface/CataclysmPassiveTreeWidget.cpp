@@ -311,9 +311,19 @@ bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, UWidget* A
 	}
 	UObject* const Owner = Tree->GetOuter();
 	UHorizontalBox* const Row = NewObject<UHorizontalBox>(Owner);
-	Body->ReplaceChildAt(Body->GetChildIndex(Tree), Row);
-	if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Row->Slot))
+	// OUT AND IN AGAIN AT THE SAME PLACE, with the margins and the alignment the tree had there. `ReplaceChildAt` does it in
+	// one call and exists in the editor alone: with it the packaged game did not compile (2026-12-23).
+	const UVerticalBoxSlot* const Had = Cast<UVerticalBoxSlot>(Tree->Slot);
+	const FMargin Margins = Had ? Had->GetPadding() : FMargin();
+	const EHorizontalAlignment Across = Had ? Had->GetHorizontalAlignment() : HAlign_Fill;
+	const EVerticalAlignment Down = Had ? Had->GetVerticalAlignment() : VAlign_Fill;
+	const int32 Place = Body->GetChildIndex(Tree);
+	Body->RemoveChildAt(Place);
+	if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Body->InsertChildAt(Place, Row)))
 	{
+		Placed->SetPadding(Margins);
+		Placed->SetHorizontalAlignment(Across);
+		Placed->SetVerticalAlignment(Down);
 		Placed->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
 	if (UHorizontalBoxSlot* Placed = Row->AddChildToHorizontalBox(Tree))

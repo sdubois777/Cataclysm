@@ -321,8 +321,18 @@ def script_outcome(log_text: str) -> str:
     return "unknown"
 
 
+#: THE ENGINE'S SWITCH THAT GIVES A COMMANDLET A RENDERER, added to the editor's command line only when a run asks for
+#: it (`--allow-rendering`). Unreal 5.9 refuses to compile a material in a commandlet without one:
+#: `MaterialEditingLibrary.recompile_material` raises "this editor has no renderer, so materials can't be compiled. Run
+#: without -nullrhi, or pass -AllowCommandletRendering to a commandlet." (measured on the 5.9 trial branch,
+#: 2026-12-17, building M_EchoGhost). The generators that build a material need it, and the skill effects have only been run with it; the other generators
+#: stay renderer-free so they start no GPU work. 5.8 declares the same switch (`IsAllowCommandletRendering`,
+#: CoreGlobals.h).
+ALLOW_RENDERING = "-AllowCommandletRendering"
+
+
 def run(script: pathlib.Path, timeout: float = 1800.0,
-        changes: list[tuple[str, str]] | None = None) -> str:
+        changes: list[tuple[str, str]] | None = None, allow_rendering: bool = False) -> str:
     """Run one script inside the editor and return what the log said.
 
     The log is deleted first, so a run that writes nothing cannot be mistaken for
@@ -332,6 +342,8 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
         changed. A list rather than a second return value so that callers which
         only want the log are unaffected, and so that a run which raises still
         leaves the caller holding what it dirtied before it failed.
+    @param allow_rendering  give the editor a renderer (`ALLOW_RENDERING`), which
+        a script that compiles a material needs.
     """
     check_preconditions()
 
@@ -359,7 +371,7 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
          "-unattended", "-nopause", "-nosplash",
          # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
          # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
-         MCP_SERVER_OFF],
+         MCP_SERVER_OFF, *([ALLOW_RENDERING] if allow_rendering else [])],
         capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
 
     # BEFORE THE LOG IS JUDGED, so that a run which started the editor, dirtied
@@ -404,6 +416,9 @@ def main(argv: list[str] | None = None) -> int:
                              "root or absolute")
     parser.add_argument("--timeout", type=float, default=1800.0,
                         help="seconds to wait for the editor (default 1800)")
+    parser.add_argument("--allow-rendering", action="store_true",
+                        help="give the editor a renderer (-AllowCommandletRendering); "
+                             "the material generators need it")
     args = parser.parse_args(argv)
 
     script = pathlib.Path(args.script)
@@ -412,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
 
     changes: list[tuple[str, str]] = []
     try:
-        run(script, timeout=args.timeout, changes=changes)
+        run(script, timeout=args.timeout, changes=changes, allow_rendering=args.allow_rendering)
     except CannotRunEditorScript as failure:
         # Not prefixed with "did not run": one of the three failures is a script
         # that ran and reported errors, and saying it did not run would be false.
