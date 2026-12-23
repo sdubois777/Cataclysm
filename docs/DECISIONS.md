@@ -24,6 +24,11 @@ the session that wrote the lines and accepted by the coordinating session.
 | Pounce | leaps on twice, and each landing holds | `movement_leap_chain_reach_metres` 8, `movement_leap_chain_leaps` 2 | each at 70% of the first, in the code |
 | Rip Away | the enemy goes mad | `madness_chance` 100 | 5 seconds between two madnesses, and no Boss |
 
+**NONE OF THEM REACHES A PLAYER BEFORE ITS LOOK IS IN THE GAME**, ruled by the coordinating session 2026-12-23, so that the rules
+can land before the pictures. The Enchantments sheet has a new column, "Waits For Its Look". A benefit marked `yes` there is rolled by no
+drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All seventeen are marked. The mark
+comes off row by row: `LOOK_IS_IN_THE_GAME` in `tools/apply_void_skill_enchantments_2026_12_23.py`.
+
 **ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
 in the sentences are the session's judgements; the coordinating session accepted those on Dark Star and Swallow the same day.
 
@@ -34,7 +39,7 @@ in the sentences are the session's judgements; the coordinating session accepted
 | Dark Star | hangs for 3 seconds and draws, then bursts; its use ends as it leaves the hand, so two can hang at once | `hangs_before_it_bursts_seconds` and the two of a hole |
 | Vanishing Point | drags to where its user arrives | `pulls_to_its_arrival` |
 | Beckon | drags the splintered 2 meters, but not the enemy it strikes | `strike_drags_the_splintered_within_metres`, `strike_drags_the_splintered_metres` |
-| Swallow | when nobody is within its own reach, takes the nearest enemy in its arc within 8 meters; a Boss is struck where it stands | `strike_drags_its_target_from_metres` |
+| Swallow | when nobody is within its own reach, takes the nearest enemy in its arc within 8 meters; a Boss is struck where it stands; its sentence says so | `strike_drags_its_target_from_metres` |
 | Crush | drags first, for 20% less damage | `projectile_drags_first_within_metres` |
 | Many Arms | at a point; the pull goes there too | `strike_cast_at_aim_metres`, as Warlord's Decree |
 | Snatch | brings them to its user | `pulls_to_its_user` |
@@ -43,8 +48,21 @@ in the sentences are the session's judgements; the coordinating session accepted
 
 **WHAT COUNTS FOR THE RULE OF FIVE SECONDS.** Each drag that happens at once does, so the same enemy dragged again within five seconds
 goes half as far. Ground that draws steadily (Collapse's hole, Dark Star's while it hangs, Dent's) does not, as Gravity Well's does
-not. None of the distances grows with area of effect. The Singularity's
+not. WEIGHT'S LAST DRAG STANDS OUTSIDE THE RULE, once for each use (ruled 2026-12-23): Weight's own blows drag the same enemies for eight
+seconds, so inside the rule the last drag moved them a few centimeters, and "dragged to your feet" was not true. None of the distances
+grows with area of effect. The Singularity's
 Inversion turns those of Beckon and Weight into pushes, and not those of Swallow, Crush and Snatch, which pull before they strike.
+
+**WHAT READING THE CODE CORRECTED THE SAME DAY**, before any player had them. Four readers and a checker read the seventeen, and the
+coordinating session ruled on what they found:
+
+- Snatch takes the enemies nearest its user first, so one standing in the way of another is not left where it stood.
+- Crush and Dark Star do what their lines say for a player whose spells pierce: Crush drags first, and the star stops at its point.
+- Many Arms cast by a gadget comes out of a point within 10 meters of the gadget. A gadget that casts Swallow reaches 8 meters.
+- Dark Star's second strike, which the Singularity's Binary gives, drags to its own center as the first does.
+- A star that hangs drags as it would have when its user changes weapon while it hangs.
+- With the Singularity's Heaviest Body, Crush strikes where the enemies were drawn to, and Snatch still brings them to its user.
+- The sentences of Swallow and Rip Away now say what a Boss does, as the page the owner approved said beside them.
 
 **THE NUMBERS** are first guesses. No number of these seventeen is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
 could be read, and none of these seventeen comes from it.

@@ -34,6 +34,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import apply_void_skill_enchantments_2026_12_23 as script  # noqa: E402
+import generate_datatables  # noqa: E402
 from apply_skill_enchantments_2026_12_04 import POSITIVES, WEIGHT  # noqa: E402
 from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
@@ -186,6 +187,59 @@ def test_the_effect_rows_are_written_as_ruled(taken_out):
     ]
     # EVERY OTHER CELL OF THEM IS EMPTY: no action, cooldown or tag is written.
     assert [name for row in own for name, index in headers.items() if name not in stated and row[index] is not None] == []
+
+
+def _marks(path: pathlib.Path) -> dict[str, object]:
+    """Each of the script's rows by its pool id, and what column M holds beside it."""
+    sheet = openpyxl.load_workbook(path)["Enchantments"]
+    by_sentence = {each.sentence: each.pool_id for each in script.ALL_ENCHANTMENTS}
+    return {by_sentence[sheet.cell(row, POSITIVES).value]: sheet.cell(row, script.LOOK).value
+            for row in range(2, sheet.max_row + 1) if sheet.cell(row, POSITIVES).value in by_sentence}
+
+
+def test_each_waits_for_its_look_until_the_script_says_it_is_in_the_game(taken_out, monkeypatch):
+    """Ruled 2026-12-23. The header and one mark for each row; a pool id in `LOOK_IS_IN_THE_GAME` loses its mark on the
+    next run and no other does; a second run writes nothing; an id the script does not write is refused."""
+    monkeypatch.setattr(script, "LOOK_IS_IN_THE_GAME", frozenset())
+    assert script.main(["--workbook", str(taken_out)]) == 0
+    assert openpyxl.load_workbook(taken_out)["Enchantments"].cell(1, script.LOOK).value == "Waits For Its Look"
+    every = {each.pool_id: "yes" for each in script.ALL_ENCHANTMENTS}
+    assert _marks(taken_out) == every
+
+    monkeypatch.setattr(script, "LOOK_IS_IN_THE_GAME", frozenset({"VOI-GS-S-1"}))
+    assert script.apply(taken_out)[-1] == "1 cell(s) written, and read back"
+    assert _marks(taken_out) == every | {"VOI-GS-S-1": None}
+    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
+
+    monkeypatch.setattr(script, "LOOK_IS_IN_THE_GAME", frozenset({"VOI-GS-S-9"}))
+    with pytest.raises(script.RulingError, match="VOI-GS-S-9"):
+        script.apply(taken_out)
+
+
+def test_the_generated_table_marks_exactly_the_rows_that_wait():
+    """`game/Data/EnchantmentsPositive.csv`, which the game's table is made from: True for this script's rows whose look is
+    not in the game, and for no other benefit; never for a drawback."""
+    def marked(name: str) -> set[str]:
+        with (REPO_ROOT / "game" / "Data" / name).open(encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        assert {row["WaitsForItsLook"] for row in rows} <= {"True", "False"}
+        return {row["Name"] for row in rows if row["WaitsForItsLook"] == "True"}
+
+    assert marked("EnchantmentsPositive.csv") == {each.key for each in script.ALL_ENCHANTMENTS
+                                                  if each.pool_id not in script.LOOK_IS_IN_THE_GAME}
+    assert marked("EnchantmentsNegative.csv") == set()
+
+
+@pytest.mark.parametrize("cell, said", [(None, "False"), ("", "False"), ("  ", "False"), ("yes", "True")])
+def test_the_generator_reads_the_mark(cell, said):
+    assert generate_datatables.waits_for_its_look(cell, 7) == said
+
+
+@pytest.mark.parametrize("cell", ["Yes", "no", "x", 1, True])
+def test_the_generator_refuses_a_mark_typed_another_way(cell):
+    """So that no slip of the keyboard lets a row reach a player."""
+    with pytest.raises(generate_datatables.DataError, match="row 7: Waits For Its Look"):
+        generate_datatables.waits_for_its_look(cell, 7)
 
 
 def test_no_other_sheet_is_written(taken_out):

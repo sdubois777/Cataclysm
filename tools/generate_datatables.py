@@ -2784,6 +2784,8 @@ def enchantments(book, negative: bool) -> list[dict]:
         kind = "Negative" if negative else "Positive"
         rolls_down = clean(raw[first + 4]) if len(raw) > first + 4 else ""
         set_cell = raw[set_column] if len(raw) > set_column else None
+        # A DRAWBACK HAS NO SUCH MARK: the column is the benefits' alone.
+        look_cell = raw[LOOK_COLUMN] if not negative and len(raw) > LOOK_COLUMN else None
         out.append({"Name": row_name(kind, text[:48]),
                     "Effect": text,
                     "EnchantmentType": clean(raw[first + 1]),
@@ -2793,7 +2795,8 @@ def enchantments(book, negative: bool) -> list[dict]:
                     "RollsDown": ",".join(
                         str(place) for place in
                         sorted(ranges_rolling_down(rolls_down, text, index))),
-                    "SetId": set_number(set_cell, index)})
+                    "SetId": set_number(set_cell, index),
+                    "WaitsForItsLook": waits_for_its_look(look_cell, index)})
     return unique(out, f"Enchantments ({'negative' if negative else 'positive'})")
 
 
@@ -2801,6 +2804,20 @@ def enchantments(book, negative: bool) -> list[dict]:
 #: the drawbacks. Issue #1443.
 SET_COLUMN_POSITIVE = 10
 SET_COLUMN_NEGATIVE = 11
+
+#: WHETHER A BENEFIT WAITS FOR ITS LOOK, column M, ruled by the coordinating session 2026-12-23: `yes` for one whose picture
+#: is not in the game yet, which no drop, no lesson and no forge then offers (`FCataclysmEnchantmentRow::WaitsForItsLook`).
+LOOK_COLUMN = 12
+
+
+def waits_for_its_look(cell, index: int) -> str:
+    """That cell as the table carries it: True for `yes`, False for an empty one, and nothing else is accepted, so a
+    mark typed another way does not let a row through."""
+    if cell is None or (isinstance(cell, str) and not cell.strip()):
+        return "False"
+    if cell != "yes":
+        raise DataError(f"Enchantments row {index}: Waits For Its Look is {cell!r}. Write yes, or leave it empty.")
+    return "True"
 
 
 def set_number(cell, index: int) -> str:

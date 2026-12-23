@@ -176,6 +176,11 @@ def suits_slot(row: dict, slot: str) -> bool:
     if row["EnchantmentType"].strip().lower() == "set":
         return False
 
+    # NOR IS A ROW THAT WAITS FOR ITS LOOK in any pool, ruled 2026-12-23 (`FCataclysmEnchantmentRow::WaitsForItsLook`):
+    # `EnchantmentCandidatesFor` and `EnchantmentRowsPerBand` both leave it out.
+    if row["WaitsForItsLook"] == "True":
+        return False
+
     # AND A SKILL-SPECIFIC ROW IS NOT IN A SLOT'S ORDINARY POOL, issue #2882: it is a candidate only on a weapon of its
     # own skill or a ring, at a weight read from what the item favours (`UCataclysmDropRoll::EnchantmentRowWeightOn`),
     # so on these counts' item -- one the draw is told nothing about -- it is not drawn at all.

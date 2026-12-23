@@ -483,6 +483,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
 		Projectile->ArmourIgnoredPercent = Firing->Params.ArmourIgnoredPercent;
 
+		// AND WHETHER ITS BURST PULLS TO ITS OWN MIDDLE, read now: the row may be off by the time it bursts.
+		Projectile->bPullsToWhereItBursts =
+			Firing->FromWornRows(UCataclysmSkillTemplate::PullsToWhereItBurstsStat) > 0.0f;
+
 		// AND THE USE THAT FIRED IT, for "Each of your skills hits at most one enemy per use" (D1-1). See `UseNumber`.
 		Projectile->UseNumber = Firing->UseNumber;
 
@@ -1619,12 +1623,22 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// and carrying damage. A pin is kept for the line `OnDeath=Release` binds when the shot finishes.
 			if (SpentMoreMultiplier > 0.0f)
 			{
-				if (const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get()))
-				{
-					// AND WHERE ITS BURST IS, WHEN THIS CONTACT IS PART OF ONE, for a row that pulls to it (Dark Star, 2026-12-23).
-					const TOptional<FVector> BurstsAt = BurstArea.IsSet() && !BurstArea->Centres.IsEmpty()
+				// AND WHERE ITS BURST IS, WHEN THIS CONTACT IS PART OF ONE THAT PULLS TO IT (Dark Star, 2026-12-23).
+				const TOptional<FVector> BurstsAt =
+					bPullsToWhereItBursts && BurstArea.IsSet() && !BurstArea->Centres.IsEmpty()
 						? TOptional<FVector>(BurstArea->Centres[0])
 						: TOptional<FVector>();
+				const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get());
+				// THE PULL IT CARRIES ITSELF, WHEN ITS SKILL IS GONE. See `ItsOwnPullCm`. As the skill makes it: to its middle the
+				// whole way, and otherwise its own distance toward the firer.
+				if (!Firing && ItsOwnPullCm.IsSet() && BurstArea.IsSet())
+				{
+					const FVector Toward = BurstsAt.Get(ItsOwnPullGoesTo.Get(Firer->GetActorLocation()));
+					UCataclysmSkillEffects::ApplyPullFrom(Firer, Target, Toward,
+														  BurstsAt.IsSet() ? 0.0f : ItsOwnPullCm.GetValue());
+				}
+				if (Firing)
+				{
 					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical, BurstsAt))
 					{
 						PinnedAlongItsFlight.AddUnique(Target);
