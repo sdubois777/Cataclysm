@@ -40,12 +40,32 @@ MEASURED = {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "thr
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12
 MOST_SECONDS = 2700.0
+#: The packaged game, which only somebody who plays has open: this script starts the editor's program. So long must it have been gone.
+PLAYED, GONE_SECONDS, LOOK_EVERY = "Cataclysm.exe", 60.0, 10.0
+
+
+def is_played() -> bool:
+    """Whether somebody has the game open. When Windows does not answer, it counts as open."""
+    asked = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {PLAYED}", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace")
+    return asked.returncode != 0 or PLAYED.lower() in asked.stdout.lower()
+
+
+def wait_until_nobody_plays() -> None:
+    """Always a whole minute, because whoever plays may be starting the game again just now."""
+    print(f"{time.strftime('%H:%M:%S')} the pictures wait until {PLAYED} has been gone for {GONE_SECONDS:.0f} seconds", flush=True)
+    gone = 0.0
+    while is_played() or gone < GONE_SECONDS:
+        gone = 0.0 if is_played() else gone + LOOK_EVERY
+        time.sleep(LOOK_EVERY)
+    print(f"{time.strftime('%H:%M:%S')} nobody plays: the pictures begin", flush=True)
 
 
 def play(root: pathlib.Path, folder: pathlib.Path) -> str:
     log = folder / "forms.log"
+    wait_until_nobody_plays()
+    # WITHOUT A WINDOW, so that nothing comes up in front of whoever sits at this machine.
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmVoidForms={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
