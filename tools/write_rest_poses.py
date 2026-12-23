@@ -26,7 +26,7 @@ BODIES = {
     "Player": ("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple", None),
     "Imp": (MINIONS + "Down_Minions/Meshes/Minion_Lane_Melee_Dawn", MINIONS + "Down_Minions/Animations/Melee"),
     "CorruptedSentinel": (MINIONS + "Down_Minions/Meshes/Minion_Lane_Siege_Dawn", MINIONS + "Down_Minions/Animations/Siege"),
-    "Voidling": (MINIONS + "Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk", MINIONS + "Dusk_Minions/Animations"),
+    "Voidling": (MINIONS + "Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk", None),
     "VoidNexus": (MINIONS + "Prime_Helix/Meshes/Prime_Helix", MINIONS + "Prime_Helix/Animations"),
     "Psyker": ("/Game/PsykerEpic/Mesh/SK_PsykerEpic", "/Game/PsykerEpic/Animations"),
     "RiftDuelist": ("/Game/Alien5Remake/Mesh/SK_Alien5Remake", "/Game/Alien5Remake/Animations"),

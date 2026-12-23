@@ -18,6 +18,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from war_machines_more import MORE, MOST_OF_MORE, iron_plates  # noqa: E402
 from war_parts import Pile, turn, unit  # noqa: E402
 
 UP, AHEAD, LEFT = (0, 0, 1), (1, 0, 0), (0, 1, 0)
@@ -50,11 +51,11 @@ def ballista(seed=11):
     for y in (-37.5, -15, 15, 37.5):
         head.beam([(x, y, z + 1.5), (x, y, z + 30)], 11, 6.5, LEFT, cut=1.0)
         for up in (z - 2.0, z + 33):
-            head.band((x, y, up), LEFT, 17, 8.6, 4.6, 0.8)
+            head.band((x, y, up), LEFT, 17, 8.6, 4.6, 0.8, nailed=(0, 1))
     for side in (-1, 1):
         y = side * 26.3
-        for k in range(6):
-            a = np.radians(60 * k + 20)
+        for k in range(5):
+            a = np.radians(72 * k + 20)
             b = a + np.radians(75)
             head.rope([(x + 3.5 * np.cos(a), y + 3.5 * np.sin(a), z + 1), (x + 2.6 * np.cos((a + b) / 2), y + 2.6 * np.sin((a + b) / 2), z + 15.5),
                        (x + 3.5 * np.cos(b), y + 3.5 * np.sin(b), z + 30)], 2.4, 6, count=5)
@@ -66,7 +67,7 @@ def ballista(seed=11):
         head.beam([root, elbow, tip], (8, 7.5, 4.6), (9, 8, 5), cut=1.1, every=12, chips=0.4)
         for share, size in ((0.34, 7.9), (0.62, 7.2), (0.9, 5.6)):
             middle = root + (elbow - root) * share * 2 if share < 0.5 else elbow + (tip - elbow) * (share * 2 - 1)
-            head.band(middle, (tip - elbow) if share >= 0.5 else (elbow - root), size, size + 0.8, 4, 0.55)
+            head.band(middle, (tip - elbow) if share >= 0.5 else (elbow - root), size, size + 0.8, 4, 0.55, nailed=(2,))
         head.coil(tip - unit(tip - elbow) * 1.5, tip - elbow, 4.5, 0, 3, 0.9, 4, 8, wide=(4.6, 5))
         head.rope([tip, (-12, side * 21, z + 14.5), (-36, side * 3, z + 13.8)], 1.25, 5, count=7, soft=0.1)
     # CLAW AND WINCH.
@@ -253,9 +254,14 @@ def gadget(seed=91):
     return {"frame": (frame, (0, 0, 0)), "arm": (arm, (0, 0, 40)), "weapon": (weapon, tuple(hand))}
 
 
-MACHINES = {"Ballista": ballista, "KnifePot": knife_pot, "BladeTrap": blade_trap, "Banner": banner, "Gadget": gadget}
+def plated_ballista():
+    """Iron Fortress's ballista: another copy of the same one, with riveted iron plates at the front and on both sides."""
+    return ballista(14) | {"plates": (iron_plates(), (0, 0, 49.5))}
+
+
+MACHINES = {"Ballista": ballista, "KnifePot": knife_pot, "BladeTrap": blade_trap, "Banner": banner, "Gadget": gadget, "PlatedBallista": plated_ballista} | MORE
 #: The most triangles each may have: a machine 8,000, a trap 3,000, a pot that lies about by the five 3,000 as well.
-MOST = {"Ballista": 8000, "KnifePot": 3000, "BladeTrap": 3000, "Banner": 8000, "Gadget": 8000}
+MOST = {"Ballista": 8000, "PlatedBallista": 8000, "KnifePot": 3000, "BladeTrap": 3000, "Banner": 8000, "Gadget": 8000} | MOST_OF_MORE
 
 
 def count():

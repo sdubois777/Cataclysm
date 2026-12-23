@@ -184,22 +184,33 @@ class Pile:
         """A forged bar or plate."""
         self.beam(points, wide, high, up, surface, surface, cut, every, rough, 0.12, **more)
 
-    def rivet(self, at, out, radius=1.1):
+    def sheet(self, middle, one, two, wide, high, thick=1.0, rivets=(3, 2), surface="iron"):
+        """A riveted plate: `one` and `two` are the directions of its width and its height. It shows its rivets on the side of `one` x `two`."""
+        middle, one, two = np.asarray(middle, float), unit(one), unit(two)
+        out = np.cross(one, two)
+        self.iron([middle - two * high / 2, middle + two * high / 2], wide, thick, out, 0.4, 24, 0.35, surface)
+        for i in range(rivets[0]):
+            for j in range(rivets[1]):
+                off = [(k / max(n - 1, 1) - 0.5) * (s - 5) for k, n, s in ((i, rivets[0], wide), (j, rivets[1], high))]
+                self.rivet(middle + one * off[0] + two * off[1] + out * thick / 2, out, 1.5, 3)
+
+    def rivet(self, at, out, radius=1.1, sides=5):
         out = unit(out)
         one = unit(np.cross(out, (0.3, 0.5, 0.81)))
-        a = np.arange(5) / 5 * 2 * np.pi + self.rng.uniform(0, 1)
+        a = np.arange(sides) / sides * 2 * np.pi + self.rng.uniform(0, 1)
         ring = np.cos(a)[:, None] * one + np.sin(a)[:, None] * np.cross(out, one)
         lean = out + self.rng.uniform(-0.12, 0.12, 3)
         head = np.asarray(at) + lean * radius * 0.6 + ring * radius * 0.6
-        # THIRTEEN TRIANGLES: there are more rivets on these machines than anything else, and their undersides are never seen.
+        # THIRTEEN TRIANGLES, and seven with three `sides` for plates that carry many: there are more rivets on these machines than anything
+        # else, and their undersides are never seen.
         first = self.count
-        self.loft([np.asarray(at) - out * 0.2 + ring * radius, head], "iron", wear=[1] * 5)
-        self.faces.append(tuple(range(first + 5, first + 10)))
+        self.loft([np.asarray(at) - out * 0.2 + ring * radius, head], "iron", wear=[1] * sides)
+        self.faces.append(tuple(range(first + sides, first + 2 * sides)))
         self.places.append(self.flat(head, "iron"))
-        self.colours.append(np.repeat(self.colours[-1][:1], 5, 0))
+        self.colours.append(np.repeat(self.colours[-1][:1], sides, 0))
 
-    def band(self, at, ahead, wide, high, long=5.0, thick=0.7, up=(0, 0, 1), rivets=1, surface="iron"):
-        """An iron band round a beam, with rivets on its four sides."""
+    def band(self, at, ahead, wide, high, long=5.0, thick=0.7, up=(0, 0, 1), rivets=1, surface="iron", nailed=(0, 1, 2, 3)):
+        """An iron band round a beam, with rivets on those of its four sides (two beside, above, below) that are `nailed`."""
         at = np.asarray(at, float) + unit(ahead) * self.rng.uniform(-0.5, 0.5)
         ahead, side, top = (a[0] for a in frames([at, at + unit(ahead)], up))
         tilt = self.rng.uniform(-0.05, 0.05)
@@ -209,7 +220,8 @@ class Pile:
             rings.append(at + ahead * along * long + (CUT[:, 0] * (wide / 2 + grow) + CUT[:, 2])[:, None] * side
                          + (CUT[:, 1] * (high / 2 + grow) + CUT[:, 3])[:, None] * top + (CUT[:, 0] * wide * tilt)[:, None] * ahead)
         self.loft(rings, surface, None, own_sides=True, wear=[0.5, 1] * 4)
-        for face, half, reach in ((side, wide, high), (-side, wide, high), (top, high, wide), (-top, high, wide)):
+        four = ((side, wide, high), (-side, wide, high), (top, high, wide), (-top, high, wide))
+        for face, half, reach in (four[k] for k in nailed):
             other = np.cross(ahead, face)
             for k in range(rivets):
                 off = (k + 0.5) / rivets - 0.5
