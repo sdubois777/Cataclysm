@@ -7,6 +7,7 @@
 #include "Tests/CataclysmAvatarTestPlayer.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmNova.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 
 /**
  * Step 4 of the Avatar of Madness' tree (2026-12-22): fear, and the choices that change how madness shows. The nodes by their
@@ -274,6 +275,9 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarOneOfThemTest,
 	TestTrue(TEXT("control: with nobody mad near it attacks you"), ChoiceOf(Sane) == Player.Character);
 	Madden(Player, Crazed);
 	TestTrue(TEXT("**with a mad enemy within 10 metres it does not**"), ChoiceOf(Sane) != Player.Character);
+	UCataclysmTaunt::ApplyTaunt(Player.Character, Sane, 1.0f);
+	TestTrue(TEXT("**not even when you taunt it**"),
+			 UCataclysmTaunt::TaunterOf(Sane) == Player.Character && ChoiceOf(Sane) != Player.Character);
 	TestTrue(TEXT("**a Boss still does**"), ChoiceOf(Boss) == Player.Character);
 	Crazed->SetActorLocation(FVector(-300.0f, 0.0f, 0.0f));
 	TestTrue(TEXT("**and so does the mad one**"), ChoiceOf(Crazed) == Player.Character);
