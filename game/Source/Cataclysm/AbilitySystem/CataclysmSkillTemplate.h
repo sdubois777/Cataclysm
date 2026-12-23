@@ -3495,6 +3495,9 @@ protected:
 	 */
 	TArray<TWeakObjectPtr<AActor>> TerrainKeptByThisUse;
 
+	/** Whom the blow just made threw up, for the wall about to rise under them. See `ACataclysmTerrain::SetBesideTheWall`. */
+	mutable TArray<TWeakObjectPtr<AActor>> ThrownByThisBlow;
+
 	/**
 	 * Take the health this cast costs, and generate Fervour from it.
 	 *

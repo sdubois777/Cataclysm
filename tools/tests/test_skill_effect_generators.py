@@ -72,14 +72,19 @@ def test_every_number_inside_rand_has_a_point(spec):
 
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
-    assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic"}
+    assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
 #: where it struck; an arrival of Everywhere at Once is its strokes and the fire behind them; Emberpierce's wound begins under its
 #: fire; Slipstream's thin glow has its flare; and ground begins to burn under Ashwalk's fire.
 TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_Demonic"),
-            ("NS_Layer_Demonic", "NS_Wound_Demonic"), ("NS_Body_Glow", "NS_Flare_Demonic"), ("NS_Low_Demonic", "NS_Ground_Demonic"))
+            ("NS_Layer_Demonic", "NS_Wound_Demonic"), ("NS_Body_Glow", "NS_Flare_Demonic"), ("NS_Low_Demonic", "NS_Ground_Demonic"),
+            # The Greataxe: every blow opens the small hit where it lands, and lava begins under the plunge.
+            *((name, "NS_Nick_Demonic") for name in ("NS_Hew_Demonic", "NS_Cleave_Demonic", "NS_Wheel_Demonic", "NS_Flight_Demonic")),
+            ("NS_Body_Glow", "NS_Flare_Demonic", "NS_Blaze_Demonic"), ("NS_Plunge_Demonic", "NS_Lava_Demonic"),
+            ("NS_Blast_Demonic", "NS_Blazing_Demonic"), ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
 ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 

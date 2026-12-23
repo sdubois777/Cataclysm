@@ -426,10 +426,18 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	const FName Dagger[] = {TEXT("Demonic_Dagger_Basic"), TEXT("Demonic_Dagger_Heavy"), TEXT("Demonic_Dagger_Movement"),
 							TEXT("Demonic_Dagger_Special"), TEXT("Demonic_Dagger_Support"), TEXT("Demonic_Dagger_Ultimate")};
 	const TArray<FString> Files = FCataclysmSkillVisuals::FilesOf(Dagger);
+	// AN EFFECT MAY BE SHARED: the Warhammer's blows open the Dagger's small hit on an enemy, so it is asked for with either.
+	TSet<FString> Daggers;
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path),
-				  FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+		if (FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")))
+		{
+			Daggers.Add(Visual.Path);
+		}
+	}
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path), Daggers.Contains(Visual.Path));
 	}
 	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
 	{
@@ -505,6 +513,37 @@ bool FCataclysmSkillVisualsBodiesTest::RunTest(const FString&)
 	TestNotNull(TEXT("SLIPSTREAM GLOWS ON THE BODY"), Player->GetMesh()->GetOverlayMaterial());
 	FCataclysmSkillBodies::EndHeat(*Player);
 	TestNull(TEXT("and the glow is taken off"), Player->GetMesh()->GetOverlayMaterial());
+	return true;
+}
+
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsPyroclasmTest,
+							 "Cataclysm.SkillVisuals.PyroclasmTurnsAtEveryBlowAndBurstsOnceAtTheLast")
+
+bool FCataclysmSkillVisualsPyroclasmTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillVisualsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FTestAnswer Answer(true);
+	ACataclysmEnemyCharacter* User = BodyAt(World, FVector::ZeroVector, ECataclysmTeam::Players);
+	UCataclysmStrikeSkill* Spin = User
+		? Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Ultimate, TEXT("Demonic_Greataxe_Ultimate"),
+									   TEXT("Radius=3.5; Angle=360; Burn=1; Duration=3; Interval=0.5; FinalHitPercent=300"))
+		: nullptr;
+	if (!TestTrue(TEXT("set-up"), User && Spin))
+	{
+		return false;
+	}
+	TestTrue(TEXT("it is used"), UseAimedAt(User, Spin, FVector(2.0f * M, 0.0f, 0.0f)));
+	CataclysmTestWorld::RunClock(World, 5.0f);
+	TestFalse(TEXT("set-up: it is over"), Spin->IsActive());
+	const TArray<FCataclysmSkillVisuals::FAsked> Turns = At(Answer, EMoment::Way);
+	const TArray<FCataclysmSkillVisuals::FAsked> Bursts = At(Answer, EMoment::Finish);
+	TestTrue(*FString::Printf(TEXT("the wheel turns at every blow, %d times"), Turns.Num()), Turns.Num() >= 6);
+	if (TestEqual(TEXT("AND BURSTS ONCE, WITH THE GREATER BLOW"), Bursts.Num(), 1) && !Turns.IsEmpty())
+	{
+		TestEqual(TEXT("as wide as it strikes"), static_cast<float>(FVector::Dist2D(Bursts[0].At, Bursts[0].Toward)), 3.5f * M, 1.0f);
+	}
 	return true;
 }
 

@@ -7,6 +7,7 @@
 class AActor;
 class ACharacter;
 class UPoseableMeshComponent;
+class UStaticMeshComponent;
 
 /**
  * WHAT A SKILL DOES TO THE LOOK OF A BODY ITSELF, which no particle can: a copy of it made of embers, a copy that falls to ash,
@@ -35,9 +36,39 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** The glow is taken off. */
 	static void EndHeat(const ACharacter& Body);
 
+	/**
+	 * How a skill heats the weapon in the hand: from the swing's beginning to its blow the striking end begins to glow, and it cools within
+	 * `CoolsInSeconds`. `White` is how far the glow goes beyond the damage type's own colour, from nought to one.
+	 */
+	struct FWeaponHeat
+	{
+		const TCHAR* SkillRow;
+		float White;
+		/** How much of the weapon glows, from its striking end, as a part of its length from the hand on. */
+		float Part;
+		/** Whether it stays hot for as long as the skill lasts and is then ended by the skill. */
+		bool bForAsLongAsItLasts;
+	};
+	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
+
+	/** The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand. */
+	static void HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+
+	/** The weapon that glows for as long as a skill lasts cools now. */
+	static void CoolWeapon(const ACharacter& Body);
+
+	/** What `Body` holds in its right hand, or null. */
+	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body);
+
+	/** Where along the weapon's own up axis its striking end lies, from the hand. Negative for one that is held upside down. */
+	static float StrikingEndCm(const UStaticMeshComponent& Weapon);
+
+	static constexpr float CoolsInSeconds = 0.45f;
+
 	static constexpr float AshSeconds = 0.8f;
 
-	/** The two materials. */
+	/** The materials. */
 	static constexpr const TCHAR* EmbersPath = TEXT("/Game/Effects/Materials/M_FX_BodyEmbers.M_FX_BodyEmbers");
+	static constexpr const TCHAR* WeaponHeatPath = TEXT("/Game/Effects/Materials/M_FX_WeaponHeat.M_FX_WeaponHeat");
 	static constexpr const TCHAR* HeatPath = TEXT("/Game/Effects/Materials/M_FX_BodyHeat.M_FX_BodyHeat");
 };

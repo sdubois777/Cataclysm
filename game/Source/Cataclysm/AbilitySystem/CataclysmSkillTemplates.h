@@ -4531,6 +4531,10 @@ private:
 	 */
 	int32 ScalingCount() const;
 
+	/** How large the fire on the user's weapon and shoulders is for so many units: a half more for four, and no larger after eight. */
+	static float FlameSizeFor(int32 Units);
+	void SizeItsFlames();
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 

@@ -17,15 +17,19 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "UnrealClient.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
@@ -51,7 +55,7 @@
 #endif
 
 /**
- * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays the Demonic Dagger's five skills on a dungeon floor by pressing their
+ * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays a Demonic weapon's five skills on a dungeon floor by pressing their
  * keys, saves a picture of every second frame, and quits. `tools/skill_film.py` starts it and joins the pictures into films.
  * Written 2026-12-22, because the owner judges these effects in movement.
  *
@@ -121,8 +125,8 @@ namespace CataclysmSkillFilm
 		TArray<FAct> Acts;
 	};
 
-	/** RIGHT IN THE PICTURE IS +Y. */
-	TArray<FTake> Takes()
+	/** RIGHT IN THE PICTURE IS +Y. The scenes of one weapon: `-CataclysmSkillFilmWeapon=`, the Dagger without it. */
+	TArray<FTake> Takes(const FString& Weapon)
 	{
 		using ESlot = ECataclysmAbilitySlot;
 		using FAt = FVector2D;
@@ -133,6 +137,71 @@ namespace CataclysmSkillFilm
 			Take.Acts = Acts;
 			All.Add(MoveTemp(Take));
 		};
+		if (Weapon == TEXT("Warhammer"))
+		{
+			// LONG ENOUGH TO SEE IT CLOSE: the pit lasts 8 seconds and closes in 1.4.
+			Add({TEXT("crater"), 10.6f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
+				 FStand{FAt(-230.0, -230.0), 180.0f}, FStand{FAt(30.0, 440.0), -90.0f}, FStand{FAt(100.0, 740.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}, FAct{4.5f, ESlot::None, FAt(0.0, 4000.0), 1.2f},
+				 FAct{6.0f, ESlot::None, FAt(0.0, -4000.0), 1.2f}});
+			Add({TEXT("break_the_world"), 15.0f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+				{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
+				 FStand{FAt(-200.0, 380.0), 180.0f}, FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(-380.0, 40.0), 0.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}, FAct{4.0f, ESlot::None, FAt(0.0, 4000.0), 1.2f},
+				 FAct{5.8f, ESlot::None, FAt(0.0, -4000.0), 1.2f}});
+			Add({TEXT("upthrust"), 10.4f, FAt(0.0, -450.0), FAt(200.0, 150.0)},
+				{FStand{FAt(20.0, -150.0), -90.0f}, FStand{FAt(-20.0, 120.0), -90.0f}, FStand{FAt(-250.0, 250.0), 0.0f},
+				 FStand{FAt(260.0, 60.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}});
+			Add({TEXT("groundbreaker"), 9.0f, FAt(0.0, -120.0), FAt(0.0, 200.0)},
+				{FStand{FAt(0.0, 40.0), -90.0f}, FStand{FAt(-20.0, 400.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack},
+				 FAct{3.0f, ESlot::None, FAt(0.0, 4000.0), 0.55f}, FAct{4.0f, ESlot::BasicAttack}});
+			Add({TEXT("molten_crush"), 4.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 10.0), -90.0f}, FStand{FAt(-120.0, 60.0), -90.0f}, FStand{FAt(130.0, 80.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			// NOT FILMED BUT TIMED: the same place without the bowl, which fills the picture, and with it.
+			Add({TEXT("cost_without"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
+			Add({TEXT("cost_with"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
+			return All;
+		}
+		if (Weapon == TEXT("Greataxe"))
+		{
+			Add({TEXT("molten_cleave"), 8.4f, FAt(0.0, -220.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 40.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+				 FStand{FAt(-60.0, 130.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("infernal_plunge"), 8.4f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
+				 FStand{FAt(-230.0, -230.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}, FAct{3.2f, ESlot::None, FAt(0.0, 4000.0), 1.2f}});
+			Add({TEXT("pyroclasm"), 7.0f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+				{FStand{FAt(250.0, -150.0), 0.0f}, FStand{FAt(-220.0, -150.0), 0.0f}, FStand{FAt(180.0, 200.0), 180.0f},
+				 FStand{FAt(-180.0, 230.0), 180.0f}, FStand{FAt(0.0, 260.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}});
+			Add({TEXT("emberhurl"), 7.0f, FAt(0.0, -550.0), FAt(100.0, 200.0)},
+				{FStand{FAt(20.0, -150.0), -90.0f}, FStand{FAt(-20.0, 120.0), -90.0f}, FStand{FAt(30.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}});
+			// FIRST SOMETHING MUST BURN: the flames are as large as the number of enemies on fire says.
+			Add({TEXT("burning_wrath"), 7.4f, FAt(0.0, -160.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 60.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+				 FStand{FAt(-60.0, 150.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::Support, FAt(0.0, 100.0)},
+				 FAct{3.0f, ESlot::None, FAt(0.0, -4000.0), 0.8f}, FAct{4.4f, ESlot::None, FAt(0.0, 4000.0), 0.7f},
+				 FAct{5.4f, ESlot::BasicAttack}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -140.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			Add({TEXT("cost_without"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
+			Add({TEXT("cost_with"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
+			Add({TEXT("cost_lava"), 4.5f, FAt(0.0, -300.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
+			return All;
+		}
 		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
 		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
@@ -149,7 +218,7 @@ namespace CataclysmSkillFilm
 			 FStand{FAt(-200.0, 380.0), 180.0f}},
 			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
 		// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
-		// EMBERPIERCE AND NOT THE BASIC ATTACK, which tells no running buff of its blows and gives nothing back.
+		// EMBERPIERCE STRIKES HERE. A basic attack from behind reports its blow to the buff in the same way.
 		Add({TEXT("slipstream"), 3.4f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
 			 FAct{1.8f, ESlot::Heavy, FAt(0.0, 150.0)}, FAct{2.6f, ESlot::None, FAt(0.0, -300.0), 0.9f}});
@@ -183,6 +252,7 @@ namespace CataclysmSkillFilm
 		/** Which modes are filmed. */
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
+		TArray<float> GpuMs;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -352,6 +422,8 @@ namespace CataclysmSkillFilm
 			}
 			// IT STANDS STILL, DOES NOT DIE AND EVADES NOTHING, so both films of a skill show the same scene.
 			Enemy->DetachFromControllerPendingDestroy();
+			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
+			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			Enemy->SetHealth(100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{
@@ -364,6 +436,14 @@ namespace CataclysmSkillFilm
 			Abilities->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetManaAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
+			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
+			for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+													 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+			{
+				const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
+				Abilities->RefillSkillCharges(Cools);
+				Abilities->RemoveActiveEffectsWithGrantedTags(Cools);
+			}
 			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
 			const FCataclysmFervourSource FervourLogSource(Abilities, TEXT("the film of the skills"));
 			Abilities->SetNumericAttributeBase(
@@ -490,13 +570,15 @@ namespace CataclysmSkillFilm
 		Run.World = &World;
 		Run.Player = &Player;
 		ACataclysmPlayerState* State = Player.GetPlayerState<ACataclysmPlayerState>();
+		FString Weapon = TEXT("Dagger");
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWeapon="), Weapon);
 		FString Refused;
 		if (!State
 			|| !State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
-										TEXT("Dagger"), TEXT("Demonic"), Refused)
+										*Weapon, TEXT("Demonic"), Refused)
 			|| !Player.ApplyCreationChoice())
 		{
-			Quit(false, FString::Printf(TEXT("the Demonic dagger was refused: %s"), *Refused));
+			Quit(false, FString::Printf(TEXT("the Demonic %s was refused: %s"), *Weapon, *Refused));
 			return false;
 		}
 		// A SECOND DAGGER, to see the left hand strike.
@@ -512,17 +594,16 @@ namespace CataclysmSkillFilm
 			Player.RefreshWeaponMeshes();
 		}
 		const TPair<ECataclysmAbilitySlot, const TCHAR*> Keys[] = {
-			{ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Dagger_Heavy")},
-			{ECataclysmAbilitySlot::Special, TEXT("Demonic_Dagger_Special")},
-			{ECataclysmAbilitySlot::Support, TEXT("Demonic_Dagger_Support")},
-			{ECataclysmAbilitySlot::Ultimate, TEXT("Demonic_Dagger_Ultimate")},
-			{ECataclysmAbilitySlot::Movement, TEXT("Demonic_Dagger_Movement")},
+			{ECataclysmAbilitySlot::Heavy, TEXT("Heavy")},		 {ECataclysmAbilitySlot::Special, TEXT("Special")},
+			{ECataclysmAbilitySlot::Support, TEXT("Support")},	 {ECataclysmAbilitySlot::Ultimate, TEXT("Ultimate")},
+			{ECataclysmAbilitySlot::Movement, TEXT("Movement")},
 		};
 		for (const TPair<ECataclysmAbilitySlot, const TCHAR*>& Key : Keys)
 		{
-			if (!State->AssignSkill(Key.Key, FName(Key.Value), Refused))
+			const FString Row = FString::Printf(TEXT("Demonic_%s_%s"), *Weapon, Key.Value);
+			if (!State->AssignSkill(Key.Key, FName(*Row), Refused))
 			{
-				Quit(false, FString::Printf(TEXT("%s was refused: %s"), Key.Value, *Refused));
+				Quit(false, FString::Printf(TEXT("%s was refused: %s"), *Row, *Refused));
 				return false;
 			}
 		}
@@ -530,7 +611,7 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
-		Run.Takes = Takes();
+		Run.Takes = Takes(Weapon);
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{
@@ -602,6 +683,59 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			if (FCString::Strncmp(Take.Name, TEXT("cost"), 4) == 0)
+			{
+				// AFTER THREE SECONDS, when the dust has gone and the broken ground lies there.
+				if (Frame == 1 && !GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
+				{
+					GEngine->Exec(World, TEXT("stat unit"));
+				}
+				// AND WHAT IT COSTS THE GAME TO BREAK THE GROUND ONCE, for each skill that does, the first time left out.
+				if (Frame == Last - 36 && FCString::Strcmp(Take.Name, TEXT("cost_with")) == 0)
+				{
+					for (const TCHAR* Slot : {TEXT("Movement"), TEXT("Ultimate"), TEXT("Support"), TEXT("Special")})
+					{
+						const FName Row(*FString::Printf(TEXT("Demonic_Warhammer_%s"), Slot));
+						double Ms = 0.0;
+						for (int32 Time = 0; Time < 11; ++Time)
+						{
+							const FTransform Wall(FQuat::Identity, Run.Middle, FVector(10.0, 1.0, 4.0));
+							const double Before = FPlatformTime::Seconds();
+							ACataclysmGroundLook* Look = FCString::Strcmp(Slot, TEXT("Special")) == 0
+								? ACataclysmGroundLook::Raise(*Run.Player, Row, Run.Middle, MakeArrayView(&Wall, 1), FName(TEXT("Demonic")))
+								: ACataclysmGroundLook::Open(*Run.Player, Row, Run.Middle, 200.0f, FName(TEXT("Demonic")));
+							Ms += Time > 0 ? (FPlatformTime::Seconds() - Before) * 1000.0 : 0.0;
+							if (Look)
+							{
+								Look->Destroy();
+							}
+						}
+						UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s breaks the ground once in %.3f ms of the game thread"),
+							   *Row.ToString(), Ms / 10.0);
+					}
+				}
+				// EVERY PASS BY NAME, once the times are taken.
+				if (Frame == Last - 30)
+				{
+					Set(TEXT("r.ProfileGPU.ShowUI"), TEXT("0"));
+					GEngine->Exec(World, TEXT("ProfileGPU"));
+				}
+				const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData();
+				if (Times && Frame > 3 * ASecond && Frame < Last - 40)
+				{
+					Run.GpuMs.Add(Times->RawGPUFrameTime[0]);
+				}
+				if (Frame == Last - 1 && !Run.GpuMs.IsEmpty())
+				{
+					Run.GpuMs.Sort();
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s: median %.3f ms of the graphics card, %d frames"),
+						   Take.Name, Run.bFilming ? TEXT("second") : TEXT("first"), Run.GpuMs[Run.GpuMs.Num() / 2],
+						   Run.GpuMs.Num());
+					Run.GpuMs.Reset();
+				}
+				++Run.Frame;
+				return true;
+			}
 			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
 			if (Run.bFilming && Frame % 6 == 0)
 			{

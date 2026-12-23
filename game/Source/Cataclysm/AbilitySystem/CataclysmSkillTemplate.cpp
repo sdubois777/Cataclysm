@@ -52,6 +52,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
 // For the floor a thrown trap lands on, `FloorSurfaceUnder` (WAR-DAG-S-3, 2026-12-09).
@@ -457,6 +458,11 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	if (!Self || !DrawsItsOwnEffects())
 	{
 		return;
+	}
+	if (Moment == ECataclysmVisualMoment::Way)
+	{
+		// AND THE FLOOR UNDER A HEAVY BLOW BREAKS, for a skill that leaves no terrain there (Molten Crush).
+		ACataclysmGroundLook::OpenWhereItStruck(*Avatar(), LooksAs(), At, Toward, TypeItsEffectsAreDrawnAs());
 	}
 	if (Moment == ECataclysmVisualMoment::Leave && FCataclysmSkillBodies::FallsToAsh(LooksAs()))
 	{
@@ -1086,6 +1092,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 				Character->PlayAttackAnimation();
 			}
 		}
+		// AND THE WEAPON BEGINS TO GLOW as it is raised, for a skill that heats it.
+		if (const ACharacter* const Holder = Cast<ACharacter>(Self);
+			Holder && !bPlacedDuringAnother && FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects())
+		{
+			FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(),
+											  // A MOVEMENT SKILL PLAYS NO CLIP HERE, and what the character still holds is its last swing's.
+											  IsAMovementSkill() ? 0.0f : SecondsUntilTheSwingConnects());
+		}
 	}
 
 	// AND THE SKILL-USE SLOW, the owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use. Here,
@@ -1649,6 +1663,15 @@ void UCataclysmSkillTemplate::EndAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
+	// A WEAPON THAT GLOWED FOR AS LONG AS THE SKILL LASTED COOLS NOW, however it ended.
+	if (const FCataclysmSkillBodies::FWeaponHeat* Heat = FCataclysmSkillBodies::WeaponHeatOf(LooksAs()); Heat && Heat->bForAsLongAsItLasts)
+	{
+		if (const ACharacter* const Holder = Cast<ACharacter>(Avatar()))
+		{
+			FCataclysmSkillBodies::CoolWeapon(*Holder);
+		}
+	}
+
 	// A CANCELLED SKILL STRIKES NOTHING. That is one of the four things issue
 	// #1133 requires to still hold once damage moves later in time. Before that
 	// issue a refused skill could not deal damage because the refusal and the
@@ -6380,8 +6403,11 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 
 	if (!bDisplacementsReplaced && Names(TEXT("Launch")))
 	{
-		UCataclysmSkillEffects::ApplyLaunch(Self, Target,
-											Params.ForcedMovementDistanceCm);
+		if (UCataclysmSkillEffects::ApplyLaunch(Self, Target, Params.ForcedMovementDistanceCm)
+			&& ACataclysmTerrain::KindFromCell(Params.Terrain) == ECataclysmTerrainKind::Wall)
+		{
+			ThrownByThisBlow.AddUnique(Target);
+		}
 	}
 
 	// THEN THE HOLDS. A knockdown is checked against all three anti-stun-lock
@@ -7103,10 +7129,14 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 
 	if (Terrain)
 	{
+		// WHOM THE BLOW THREW UP COMES DOWN BESIDE THE WALL, never on it (ruled 2026-12-23).
+		Terrain->SetBesideTheWall(ThrownByThisBlow);
+		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs());
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);
 	}
+	ThrownByThisBlow.Reset();
 
 	return Terrain;
 }
@@ -7145,8 +7175,14 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 		return nullptr;
 	}
 
-	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
-						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	ACataclysmGroundZone* const Zone = LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
+													  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	// AND WHAT THE BLOW DID TO THE FLOOR UNDER IT: slag or a pool of lava, for a skill that has a look for it.
+	if (Zone && Avatar())
+	{
+		ACataclysmGroundLook::OpenUnder(*Avatar(), LooksAs(), *Zone, CastOrigin(), TypeItsEffectsAreDrawnAs());
+	}
+	return Zone;
 }
 
 void UCataclysmSkillTemplate::LeaveGroundAlongPath(const TArray<FVector>& Path)

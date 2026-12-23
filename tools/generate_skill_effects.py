@@ -1,4 +1,4 @@
-"""Build our own twelve skill effects, one for each entry of `SYSTEMS`.
+"""Build our own skill effects, one for each entry of `SYSTEMS`.
 
     python tools/run_editor_python.py tools/generate_skill_effects.py
 
@@ -375,9 +375,352 @@ GROUND = {
               "at": f"{IN_THE_CIRCLE} + float3(0, 0, 40.0)", "speed": "float3(0.0, 0.0, 45.0 + rand(35.0))", "tilt": 180,
               "colour": f"{ASH} * 1.0", "alpha": "0.35 * (1.0 - {age})", "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
 }
+# THE WARHAMMER'S, 2026-12-23. ITS WEIGHT IS IN THE GROUND, so what flies is dust and stone, and fire only glows through it.
+# DARK PUFFS AND LIGHT ONES MIXED: dust of the floor's own colour could not be seen on a light floor (looked at, 2026-12-23).
+DUST_COLOUR = "lerp(float3(0.05, 0.04, 0.033), float3(0.27, 0.22, 0.18), rand(1.0))"
+
+
+def on_the_floor(high: str) -> str:
+    """So far above the floor, whatever the scale and however high the effect was started."""
+    return f"float3(0.0, 0.0, {high} - User.Floor / {S})"
+
+
+#: THE BASIC ATTACK, several times a second: a short thump of dust at the feet of what it struck, and a few glowing splinters. Made for a
+#: body 180 cm high.
+#: PAST THE BODY it struck: under it, from above, nothing would be seen.
+THUMP = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (260, 260), "tall": (200, 200),
+              "at": "float3(0, 0, 10)", "colour": f"({FIRE} * 0.7 + 0.3) * 4.0", "alpha": "1.0 - 0.6 * {age}",
+              "grow": "1.0 - 0.6 * {age}"},
+    "Puff": {"material": "MI_FX_Dust", "burst": 15, "life": (0.45, 0.85), "wide": (100, 165), "tall": (90, 145),
+             "at": f"{OUT} * 55.0 + " + on_the_floor("22.0"), "speed": f"{OUT} * (310.0 + rand(150.0)) + float3(0, 0, 20.0 + rand(30.0))",
+             "drag": 3.6, "tilt": 180, "colour": DUST_COLOUR, "alpha": "0.85 * (1.0 - {age})", "grow": f"0.45 + 0.75 * {EASE}"},
+    "Splinters": {"material": "MI_FX_Ember", "burst": 13, "life": (0.28, 0.55), "wide": (8, 14), "tall": (26, 52),
+                  "at": f"{OUT} * 40.0", "speed": f"{OUT} * (240.0 + rand(300.0)) + float3(0, 0, 90.0 + rand(200.0))", "drag": 1.4,
+                  "falls": -900, "along": True, "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
+                  "grow": "1.0 - 0.7 * {age}"},
+    "Chips": {"material": "MI_FX_Chunk", "burst": 7, "life": (0.35, 0.6), "wide": (9, 17), "tall": (13, 25),
+              "at": f"{OUT} * 25.0 + " + on_the_floor("15.0"), "speed": f"{OUT} * (170.0 + rand(190.0)) + float3(0, 0, 160.0 + rand(150.0))",
+              "falls": -980, "tilt": 180, "spin": 500, "colour": f"{FIRE} * 0.5", "alpha": "1.0 - {age} * {age} * {age}",
+              "grow": "1.0 - 0.3 * {age}"},
+}
+#: MOLTEN CRUSH, whose blow reaches 350 cm along X: a white blow, and molten drops that spray forward over the enemies in its 80 degrees.
+# PLACED IN THE DIRECTION THE EFFECT FACES (`follows`): without it the drops started north of the user, whichever way it struck.
+FAN = "((rand(2.0) - 1.0) * 0.66)"
+MOLTEN = {
+    "Scorch": {"follows": True, "material": "MI_FX_Scorch", "burst": 1, "after": 0.03, "life": (1.6, 1.6), "wide": (330, 330), "tall": (330, 330),
+               "at": "float3(150, 0, 2)", "floor": True, "colour": FIRE, "alpha": "1.0 - {age}", "grow": f"0.6 + 0.4 * {EASE}",
+               "behind": True},
+    "Flash": {"follows": True, "material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (420, 420), "tall": (300, 300),
+              "at": "float3(135, 0, -40)", "colour": f"({FIRE} * 0.4 + 0.6) * 11.0", "alpha": "1.0 - 0.6 * {age}",
+              "grow": "1.0 - 0.7 * {age}"},
+    "Light": {"follows": True, "light": 620.0, "burst": 1, "life": (0.5, 0.5), "wide": (1, 1), "tall": (1, 1), "at": "float3(150, 0, 30)",
+              "colour": f"{FIRE} * 26.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
+    # THE METAL ITSELF: heavy drops that stretch as they fly and fall among the enemies.
+    "Drops": {"follows": True, "material": "MI_FX_Ember", "burst": 30, "life": (0.45, 0.8), "wide": (16, 30), "tall": (42, 90),
+              "at": f"float3(125.0, 0.0, 0.0) + float3(0, {FAN} * 60.0, 0) + " + on_the_floor("25.0"),
+              "speed": "float3(400.0 + rand(680.0), (rand(2.0) - 1.0) * 400.0, 170.0 + rand(290.0))", "falls": -1050, "along": True,
+              "colour": f"({FIRE} * 0.85 + 0.15) * (6.0 + rand(7.0))", "alpha": "1.0 - {age} * {age} * {age}",
+              "grow": "1.0 - 0.45 * {age}"},
+    "Spray": {"follows": True, "material": "MI_FX_Ember", "burst": 70, "life": (0.3, 0.75), "wide": (4, 9), "tall": (18, 44),
+              "at": "float3(125.0, 0.0, 0.0) + " + on_the_floor("20.0"),
+              "speed": "float3(200.0 + rand(900.0), (rand(2.0) - 1.0) * 480.0, 90.0 + rand(420.0))", "drag": 0.8, "falls": -950,
+              "along": True, "colour": f"{FIRE} * (6.0 + rand(9.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+    # A SHEET OF FIRE thrown low out of the blow, over the floor.
+    "Splash": {"follows": True, "material": "MI_FX_Flame", "burst": 17, "life": (0.28, 0.5), "wide": (55, 90), "tall": (120, 210),
+               "at": "float3(140.0, 0.0, 0.0) + " + on_the_floor("30.0"),
+               "speed": "float3(560.0 + rand(620.0), (rand(2.0) - 1.0) * 560.0, 20.0 + rand(90.0))", "drag": 3.2, "along": True,
+               "colour": f"{FIRE} * (0.8 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+    "Dust": {"follows": True, "material": "MI_FX_Dust", "burst": 12, "after": 0.04, "life": (0.5, 1.0), "wide": (90, 150), "tall": (90, 150),
+             "at": f"float3(140.0, 0.0, 0.0) + {OUT} * 45.0 + " + on_the_floor("25.0"),
+             "speed": f"{OUT} * (150.0 + rand(130.0)) + float3(0, 0, 25.0 + rand(40.0))", "drag": 2.6, "tilt": 180,
+             "colour": DUST_COLOUR, "alpha": "0.75 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+}
+
+
+def slam(dust: int, sparks: int, tongues: int) -> dict:
+    """The ground bursts open in a circle of 500 cm: a low wall of dust runs outward, and fire shows below for a moment."""
+    return {
+        "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (760, 760), "tall": (420, 420),
+                  "at": on_the_floor("60.0"), "colour": f"({FIRE} * 0.6 + 0.4) * 8.0", "alpha": "1.0 - 0.6 * {age}",
+                  "grow": "1.0 - 0.7 * {age}"},
+        "Light": {"light": 1000.0, "burst": 1, "life": (0.7, 0.7), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("120.0"),
+                  "colour": f"{FIRE} * 24.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
+        "Wall": {"material": "MI_FX_Dust", "burst": dust, "life": (0.6, 1.25), "wide": (140, 230), "tall": (120, 190),
+                 "at": f"{OUT} * (170.0 + rand(90.0)) + " + on_the_floor("40.0"),
+                 "speed": f"{OUT} * (640.0 + rand(380.0)) + float3(0, 0, 30.0 + rand(70.0))", "drag": 2.7, "tilt": 180,
+                 "colour": f"{DUST_COLOUR} * (0.8 + rand(0.4))", "alpha": "0.9 * (1.0 - {age})", "grow": f"0.4 + 0.8 * {EASE}"},
+        "Haze": {"material": "MI_FX_Dust", "burst": dust // 2, "after": 0.1, "life": (1.1, 2.0), "wide": (200, 320), "tall": (160, 260),
+                 "at": f"{OUT} * rand(330.0) + " + on_the_floor("60.0"), "speed": f"{OUT} * 40.0 + float3(0, 0, 40.0 + rand(60.0))",
+                 "drag": 0.8, "tilt": 180, "colour": f"{DUST_COLOUR} * 0.8", "alpha": "0.4 * (1.0 - {age})",
+                 "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+        "Tongues": {"material": "MI_FX_Flame", "burst": tongues, "size": THICK, "life": (0.3, 0.65), "wide": (55, 95), "tall": (110, 210),
+                    "at": f"{OUT} * (40.0 + rand(260.0)) + " + on_the_floor("30.0"),
+                    "speed": f"{OUT} * (60.0 + rand(120.0)) + float3(0, 0, 200.0 + rand(260.0))", "drag": 2.0, "along": True,
+                    "colour": f"{FIRE} * (0.8 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.3 + 0.8 * {EASE}"},
+        "Sparks": {"material": "MI_FX_Ember", "burst": sparks, "size": THICK, "life": (0.5, 1.3), "wide": (5, 11), "tall": (22, 50),
+                   "at": f"{OUT} * rand(220.0) + " + on_the_floor("20.0"),
+                   "speed": f"{OUT} * (120.0 + rand(520.0)) + float3(0, 0, 220.0 + rand(560.0))", "drag": 1.0, "falls": -900,
+                   "along": True, "colour": f"{FIRE} * (6.0 + rand(9.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+        "Chips": {"material": "MI_FX_Chunk", "burst": 26, "size": THICK, "life": (0.6, 1.1), "wide": (10, 24), "tall": (14, 34),
+                  "at": f"{OUT} * (60.0 + rand(240.0)) + " + on_the_floor("15.0"),
+                  "speed": f"{OUT} * (120.0 + rand(330.0)) + float3(0, 0, 260.0 + rand(330.0))", "falls": -980, "tilt": 180, "spin": 540,
+                  "colour": f"{FIRE} * 0.4", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+    }
+
+
+SLAM = slam(26, 46, 12)
+#: BREAK THE WORLD covers six times the ground: more of everything, and embers that go on rising out of the bowl.
+COLLAPSE = slam(40, 90, 20) | {
+    "Embers": {"material": "MI_FX_Ember", "burst": 80, "after": 0.35, "life": (1.2, 3.2), "wide": (3, 6), "tall": (5, 10),
+               "at": f"{OUT} * rand(420.0) + " + on_the_floor("5.0"), "speed": f"{OUT} * rand(20.0) + float3(0, 0, 25.0 + rand(75.0))",
+               "drag": 0.3, "along": True, "colour": f"{FIRE} * (4.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}",
+               "grow": "1.0 - 0.6 * {age}"},
+}
+#: UPTHRUST'S RIDGE runs 1000 cm along X in 0.35 seconds, and the dust bursts out with each rock (`CataclysmGroundLook.cpp`).
+RISEN = f"(Particles.Age < {ALONG} * 0.35 ? 0.0 : 1.0)"
+RIDGE = {
+    # WHERE THE HAMMER CAME DOWN, before the first rock stands.
+    "Flash": {"follows": True, "material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (380, 380), "tall": (260, 260),
+              "at": "float3(40.0, 0.0, 0.0) + " + on_the_floor("40.0"), "colour": f"({FIRE} * 0.6 + 0.4) * 8.0",
+              "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Dust": {"follows": True, "material": "MI_FX_Dust", "burst": 34, "life": (0.8, 1.4), "wide": (110, 180), "tall": (110, 170),
+             "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 45.0, 0.0) + " + on_the_floor("35.0"),
+             "speed": "float3((rand(2.0) - 1.0) * 60.0, (rand(2.0) - 1.0) * 260.0, 30.0 + rand(80.0))", "drag": 2.2, "tilt": 180,
+             "colour": f"{DUST_COLOUR} * (0.8 + rand(0.4))", "alpha": f"0.85 * (1.0 - {{age}}) * {RISEN}",
+             "grow": f"0.5 + 0.7 * {EASE}"},
+    "Sparks": {"follows": True, "material": "MI_FX_Ember", "burst": 60, "life": (0.6, 1.2), "wide": (5, 10), "tall": (20, 44),
+               "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 40.0, 0.0) + " + on_the_floor("30.0"),
+               "speed": "float3((rand(2.0) - 1.0) * 130.0, (rand(2.0) - 1.0) * 260.0, 240.0 + rand(480.0))", "drag": 0.8, "falls": -850,
+               "along": True, "colour": f"{FIRE} * (6.0 + rand(8.0))", "alpha": f"(1.0 - {{age}} * {{age}}) * {RISEN}",
+               "grow": "1.0 - 0.7 * {age}"},
+    "Tongues": {"follows": True, "material": "MI_FX_Flame", "burst": 20, "life": (0.55, 0.85), "wide": (45, 75), "tall": (90, 160),
+                "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 50.0, 0.0) + " + on_the_floor("30.0"),
+                "speed": "float3(0.0, (rand(2.0) - 1.0) * 60.0, 60.0 + rand(150.0))", "drag": 1.6, "along": True,
+                "colour": f"{FIRE} * (0.8 + rand(0.5))", "alpha": f"(1.0 - {{age}}) * {RISEN}", "grow": f"0.35 + 0.7 * {EASE}"},
+}
+#: GROUNDBREAKER'S CRACK as it opens, made for 200 cm: small, because every blow makes one under everything it strikes.
+SPLIT = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (210, 210), "tall": (110, 110),
+              "at": on_the_floor("20.0"), "colour": f"({FIRE} * 0.8 + 0.2) * 5.0", "alpha": "1.0 - 0.6 * {age}",
+              "grow": "1.0 - 0.6 * {age}"},
+    "Puff": {"material": "MI_FX_Dust", "burst": 8, "life": (0.35, 0.7), "wide": (55, 95), "tall": (55, 95),
+             "at": f"{OUT} * (30.0 + rand(70.0)) + " + on_the_floor("18.0"), "speed": f"{OUT} * (110.0 + rand(90.0)) + float3(0, 0, 25.0)",
+             "drag": 3.0, "tilt": 180, "colour": DUST_COLOUR, "alpha": "0.75 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 16, "life": (0.35, 0.8), "wide": (4, 8), "tall": (14, 32),
+               "at": f"{OUT} * rand(110.0) + " + on_the_floor("8.0"),
+               "speed": f"{OUT} * rand(70.0) + float3(0, 0, 120.0 + rand(260.0))", "drag": 1.0, "falls": -500, "along": True,
+               "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+}
+#: THE GREATAXE'S, 2026-12-23: WIDE ARCS OF HEAVY FIRE. A sweep is `count` strokes side by side on an arc, `half` radians to each side of X at
+#: `reach` cm, that appear one after the other from the right to the left within `run` seconds; each then fades within `fades`.
+DARK_RED = f"{FIRE} * {FIRE} * float3(1.0, 0.5, 0.35)"
+
+
+def swept(count: int, half: float) -> tuple[str, str]:
+    share = f"({NUMBER} / {count - 1}.0)"
+    return share, f"((0.5 - {share}) * {2 * half:.4f})"
+
+
+def sweep(reach: float, half: float, run: float, fades: float, wide: float, colour: str, count: int = 24, lift: float = 0.0,
+          turned: float = 0.0, behind: bool = False, ends: bool = True) -> dict:
+    share, turn = swept(count, half)
+    turn = f"({turn} + {turned:.4f})"
+    long = 2 * half * reach / count * 5.0
+    thin = f"(0.2 + 0.8 * sqrt(sin({share} * 2.9 + 0.12)))" if ends else "1.0"
+    return {"material": "MI_FX_Slash", "burst": count, "life": (run + fades, run + fades), "wide": (wide, wide), "tall": (long, long),
+            "at": f"float3(cos({turn}) * {reach}, sin({turn}) * {reach}, {lift} - {share} * {2 * lift})",
+            "speed": f"float3(sin({turn}), -cos({turn}), 0.0) * 5.0", "follows": True, "along": True,
+            "size": f"float2({S} * {thin}, {S})", "colour": colour,
+            "alpha": f"(Particles.Age < {share} * {run} ? 0.0 : 1.0) * saturate(1.0 - (Particles.Age - {share} * {run}) / {fades}) * (1.0 - 0.1 * {{age}})",
+            "grow": "1.0 - 0.15 * {age}", "behind": behind}
+
+
+def fire_sweep(reach: float, half: float, run: float, fades: float, wide: tuple, long: tuple, colour: str, count: int = 48, loose: float = 60.0,
+               turned: float = 0.0, behind: bool = False) -> dict:
+    """A sweep of torn flames that overlap, no two alike: strokes of one kind side by side looked like beads (seen 2026-12-23)."""
+    share, turn = swept(count, half)
+    turn = f"({turn} + {turned:.4f})"
+    return {"material": "MI_FX_FlameDeep", "burst": count, "life": (run + fades * 0.7, run + fades), "wide": wide, "tall": long,
+            "at": f"float3(cos({turn}), sin({turn}), 0.0) * ({reach} + (rand(1.0) - 0.5) * {loose}) + float3(0.0, 0.0, rand(24.0) - 12.0)",
+            "speed": f"float3(sin({turn}), -cos({turn}), 0.0) * (60.0 + rand(120.0)) + float3(cos({turn}), sin({turn}), 0.0) * rand(60.0)",
+            "follows": True, "along": True, "drag": 2.0, "colour": colour,
+            "alpha": f"(Particles.Age < {share} * {run} ? 0.0 : 1.0) * saturate(1.15 - (Particles.Age - {share} * {run}) / {fades}) * "
+                     "(1.0 - 0.1 * {age})",
+            "grow": "1.0 - 0.3 * {age}", "behind": behind}
+
+
+def torn(burst: int, reach: float, half: float, run: float, out: float, along: float, **more) -> dict:
+    """What flies off the arc's outer edge as the axe passes: outward by `out` cm a second and on in the way of the swing by `along`."""
+    share = f"frac({NUMBER} * 0.618034)"
+    turn = f"((0.5 - {share}) * {2 * half:.4f})"
+    return {"burst": burst, "follows": True, "along": True,
+            "at": f"float3(cos({turn}), sin({turn}), 0.0) * ({reach} - 25.0 + rand(40.0)) + float3(0.0, 0.0, rand(30.0) - 15.0)",
+            "speed": f"float3(cos({turn}), sin({turn}), 0.0) * ({out} * (0.4 + rand(0.9))) + float3(sin({turn}), -cos({turn}), 0.0) * "
+                     f"({along} * (0.4 + rand(0.8))) + float3(0.0, 0.0, UPWARD)"} | more | {
+                "alpha": f"(Particles.Age < {share} * {run} ? 0.0 : 1.0) * ({more['alpha']})"}
+
+
+def rising(spec: dict, up: str) -> dict:
+    return spec | {"speed": spec["speed"].replace("UPWARD", up)}
+
+
+#: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, and sparks out to the side.
+HEW = {
+    "Body": fire_sweep(172.0, 1.05, 0.08, 0.2, (60, 95), (100, 170), f"{DARK_RED} * 0.42", 30, 46.0, behind=True),
+    "Edge": sweep(207.0, 1.05, 0.08, 0.16, 20.0, f"{DARK_RED} * 0.55 + {FIRE} * 0.12", 34),
+    "Rags": rising(torn(16, 205.0, 1.0, 0.08, 150.0, 260.0, material="MI_FX_FlameDeep", life=(0.18, 0.34), wide=(26, 44), tall=(60, 110),
+                        drag=3.5, colour=f"{DARK_RED} * 0.45", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(40.0)"),
+    "Sparks": rising(torn(22, 210.0, 1.0, 0.08, 330.0, 420.0, material="MI_FX_Ember", life=(0.22, 0.5), wide=(5, 9), tall=(22, 46), drag=1.4,
+                          falls=-600, colour=f"{FIRE} * (3.0 + rand(5.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
+                     "40.0 + rand(150.0)"),
+}
+#: MOLTEN CLEAVE, made for 400 cm: a white edge inside a broad sheet of fire, and molten drops thrown far over the ones it struck.
+CLEAVE = {
+    "Light": LAYER["Light"] | {"light": 620.0, "at": "float3(230, 0, 40)", "follows": True, "colour": f"{FIRE} * 26.0"},
+    "Sheet": fire_sweep(265.0, 1.05, 0.11, 0.36, (90, 150), (170, 290), f"{FIRE} * 0.8", 40, 110.0, behind=True),
+    "Heat": fire_sweep(322.0, 1.05, 0.11, 0.3, (60, 100), (130, 240), f"{FIRE} * 1.5", 44, 50.0),
+    "Edge": sweep(352.0, 1.05, 0.11, 0.2, 30.0, f"{FIRE} * 1.6 + 0.35", 40),
+    "Flames": rising(torn(30, 330.0, 1.0, 0.11, 230.0, 330.0, material="MI_FX_Flame", life=(0.3, 0.62), wide=(55, 95), tall=(120, 210),
+                          drag=3.2, colour=f"{FIRE} * (0.7 + rand(0.6))", alpha="1.0 - {age}", grow=f"0.4 + 0.75 * {EASE}"),
+                     "10.0 + rand(90.0)"),
+    "Drops": rising(torn(34, 345.0, 1.0, 0.11, 420.0, 300.0, material="MI_FX_Ember", life=(0.5, 0.9), wide=(15, 28), tall=(34, 74), falls=-1050,
+                         colour=f"({FIRE} * 0.85 + 0.15) * (6.0 + rand(7.0))", alpha="1.0 - {age} * {age} * {age}",
+                         grow="1.0 - 0.45 * {age}"), "120.0 + rand(270.0)"),
+    "Spray": rising(torn(70, 345.0, 1.0, 0.11, 520.0, 420.0, material="MI_FX_Ember", life=(0.3, 0.8), wide=(4, 9), tall=(18, 44), drag=0.9,
+                         falls=-850, colour=f"{FIRE} * (6.0 + rand(9.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
+                    "60.0 + rand(330.0)"),
+    "Smoke": rising(torn(12, 300.0, 0.95, 0.11, 60.0, 90.0, material="MI_FX_Smoke", after=0.1, life=(0.6, 1.1), wide=(120, 190), tall=(120, 190),
+                         colour=f"{ASH} * 1.0", alpha="0.6 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "40.0 + rand(40.0)"),
+}
+#: PYROCLASM'S WHEEL, made for 350 cm: two arms of fire that go round the user together, half a turn each, in the time to the next blow. The
+#: middle stays free, so that the user is seen.
+WHEEL_RUN = 0.4
+WHEEL = {
+    "Light": LAYER["Light"] | {"light": 560.0, "life": (0.6, 0.6), "at": "float3(0, 0, 60)", "colour": f"{FIRE} * 18.0",
+                               "alpha": "min(1.0, {age} * 6.0) * (1.0 - {age})"},
+    "SheetA": fire_sweep(212.0, 1.75, WHEEL_RUN, 0.34, (80, 140), (170, 290), f"{FIRE} * 0.8", 40, 110.0, behind=True),
+    "SheetB": fire_sweep(212.0, 1.75, WHEEL_RUN, 0.34, (80, 140), (170, 290), f"{FIRE} * 0.8", 40, 110.0, turned=3.14159, behind=True),
+    "HeatA": fire_sweep(282.0, 1.75, WHEEL_RUN, 0.26, (55, 95), (140, 250), f"{FIRE} * 1.5", 46, 46.0),
+    "HeatB": fire_sweep(282.0, 1.75, WHEEL_RUN, 0.26, (55, 95), (140, 250), f"{FIRE} * 1.5", 46, 46.0, turned=3.14159),
+    "EdgeA": sweep(312.0, 1.75, WHEEL_RUN, 0.16, 26.0, f"{FIRE} * 1.5 + 0.3", 44),
+    "EdgeB": sweep(312.0, 1.75, WHEEL_RUN, 0.16, 26.0, f"{FIRE} * 1.5 + 0.3", 44, turned=3.14159),
+    "Flames": rising(torn(38, 290.0, 3.14159, 0.35, 90.0, 520.0, material="MI_FX_Flame", life=(0.45, 0.75), wide=(50, 90), tall=(120, 220),
+                          drag=2.6, colour=f"{FIRE} * (0.7 + rand(0.5))", alpha="1.0 - {age}", grow=f"0.4 + 0.7 * {EASE}"),
+                     "10.0 + rand(120.0)"),
+    "Sparks": rising(torn(44, 305.0, 3.14159, 0.35, 260.0, 640.0, material="MI_FX_Ember", life=(0.45, 0.95), wide=(5, 9), tall=(24, 52), drag=1.2,
+                          falls=-500, colour=f"{FIRE} * (5.0 + rand(8.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
+                     "60.0 + rand(260.0)"),
+}
+#: ITS LAST BLOW: everything that turned flies outward.
+BLAST = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (900, 900), "tall": (620, 620), "at": "float3(0, 0, 0)",
+              "colour": f"({FIRE} * 0.7 + 0.3) * 7.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Light": LAYER["Light"] | {"light": 1000.0, "life": (0.7, 0.7), "at": "float3(0, 0, 80)", "colour": f"{FIRE} * 34.0"},
+    "Wall": {"material": "MI_FX_Flame", "burst": 44, "life": (0.4, 0.75), "wide": (85, 140), "tall": (170, 290), "at": f"{OUT} * 110.0 + float3(0, 0, -30.0 + rand(40.0))",
+             "speed": f"{OUT} * (780.0 + rand(420.0)) + float3(0, 0, 30.0 + rand(150.0))", "drag": 3.4, "along": True,
+             "colour": f"{FIRE} * (0.8 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.4 + 0.8 * {EASE}"},
+    "Rays": {"material": "MI_FX_Ember", "burst": 34, "life": (0.16, 0.36), "wide": (16, 30), "tall": (160, 320), "at": f"{OUT} * 90.0",
+             "speed": f"({OUT} + float3(0, 0, rand(0.35))) * (1100.0 + rand(700.0))", "drag": 3.5, "along": True,
+             "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 90, "life": (0.5, 1.2), "wide": (5, 10), "tall": (24, 54), "at": f"{OUT} * 100.0",
+               "speed": f"{OUT} * (300.0 + rand(800.0)) + float3(0, 0, 90.0 + rand(420.0))", "drag": 1.1, "falls": -800, "along": True,
+               "colour": f"{FIRE} * (6.0 + rand(9.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 20, "after": 0.14, "life": (0.7, 1.4), "wide": (170, 270), "tall": (170, 270),
+              "at": f"{OUT} * (190.0 + rand(120.0))", "speed": f"{OUT} * 130.0 + float3(0, 0, 40.0 + rand(60.0))", "drag": 1.0, "tilt": 180,
+              "colour": f"{ASH} * 1.0", "alpha": "0.7 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+}
+#: INFERNAL PLUNGE as it lands, made for 500 cm: the line it came down along, from high behind it, still burns, the top going out first;
+#: and the ground bursts.
+FELL = f"({ALONG})"
+PLUNGE = {
+    "Streak": {"follows": True, "material": "MI_FX_Slash", "burst": 3, "life": (0.28, 0.4), "wide": (110, 190), "tall": (760, 760),
+               "at": "float3(-190.0, 0.0, 270.0)", "speed": "float3(0.575, 0.0, -0.818) * 5.0", "along": True,
+               "colour": f"{FIRE} * 2.2 + 0.25", "alpha": "1.0 - {age}", "grow": "1.0 - 0.35 * {age}"},
+    "Trail": {"follows": True, "material": "MI_FX_Flame", "burst": 40, "life": (0.45, 0.95), "wide": (60, 115), "tall": (120, 230),
+              "at": f"float3(-390.0, 0.0, 555.0) * (1.0 - {FELL}) + float3(rand(50.0) - 25.0, rand(50.0) - 25.0, rand(40.0) - 40.0)",
+              "speed": "float3(rand(40.0) - 20.0, (rand(2.0) - 1.0) * 45.0, 50.0 + rand(110.0))", "drag": 1.5, "tilt": 18,
+              "colour": f"{FIRE} * (0.7 + rand(0.6))", "alpha": f"saturate((1.0 - {{age}}) * (0.5 + 1.0 * {FELL}))",
+              "grow": f"(0.5 + 0.6 * {FELL}) * (0.6 + 0.5 * {EASE})"},
+    "Cinders": {"follows": True, "material": "MI_FX_Ember", "burst": 50, "life": (0.5, 1.2), "wide": (5, 9), "tall": (16, 36),
+                "at": f"float3(-390.0, 0.0, 555.0) * (1.0 - {FELL}) + float3(rand(60.0) - 30.0, rand(60.0) - 30.0, 0.0)",
+                "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, rand(60.0) - 60.0)", "drag": 0.6, "falls": -160, "along": True,
+                "colour": f"{FIRE} * (5.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+} | slam(14, 80, 26)
+del PLUNGE["Chips"]
+#: THE THROWN AXE: a wheel of fire that lies flat and turns with it, and what it leaves behind in the air. Plays until the axe is back.
+FLIGHT = {
+    "Heat": {"material": "MI_FX_Glow", "rate": 10, "life": (0.2, 0.3), "wide": (330, 330), "tall": (200, 200), "at": "float3(0, 0, 0)",
+             "follows": True, "colour": f"{FIRE} * 1.1", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}", "behind": True},
+    "Light": {"light": 420.0, "rate": 12, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)", "follows": True,
+              "colour": f"{FIRE} * 9.0", "alpha": "sin({age} * 3.14159)", "grow": "1.0"},
+    "Wheel": {"material": "MI_FX_Flame", "rate": 130, "life": (0.12, 0.24), "wide": (34, 58), "tall": (90, 150), "at": f"{OUT} * (62.0 + rand(26.0))",
+              "speed": f"float3(sin({ROUND}), -cos({ROUND}), 0.0) * (520.0 + rand(200.0))", "follows": True, "drag": 1.0, "along": True,
+              "colour": f"{FIRE} * (1.0 + rand(0.7))", "alpha": "1.0 - {age}", "grow": "0.8 + 0.4 * {age}"},
+    "Tail": {"material": "MI_FX_Flame", "rate": 110, "life": (0.3, 0.65), "wide": (44, 82), "tall": (80, 150), "at": f"{OUT} * rand(60.0)",
+             "speed": f"{OUT} * (20.0 + rand(50.0)) + float3(0, 0, 30.0 + rand(80.0))", "drag": 1.5, "tilt": 25,
+             "colour": f"{FIRE} * (0.6 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    "Sparks": {"material": "MI_FX_Ember", "rate": 90, "life": (0.3, 0.7), "wide": (4, 8), "tall": (22, 46), "at": f"{OUT} * 75.0",
+               "speed": f"float3(sin({ROUND}), -cos({ROUND}), 0.0) * (260.0 + rand(330.0)) + float3(0, 0, 30.0 + rand(150.0))", "drag": 1.3,
+               "falls": -600, "along": True, "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}",
+               "grow": "1.0 - 0.7 * {age}"},
+}
+#: FIRE THAT BREAKS OUT of the axe's head and of each shoulder: it stays behind as they move. The game sizes it.
+BLAZE = {
+    "Catch": {"material": "MI_FX_Flame", "burst": 6, "life": (0.25, 0.45), "wide": (24, 40), "tall": (52, 92), "at": f"{OUT} * 8.0",
+              "speed": f"{OUT} * (40.0 + rand(50.0)) + float3(0, 0, 150.0 + rand(130.0))", "drag": 2.0, "tilt": 16,
+              "colour": f"{FIRE} * (0.9 + rand(0.4))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+    "Flames": {"material": "MI_FX_Flame", "rate": 28, "life": (0.25, 0.5), "wide": (13, 25), "tall": (28, 56),
+               "at": f"{OUT} * rand(8.0) + float3(0, 0, 8.0)", "speed": f"{OUT} * rand(14.0) + float3(0, 0, 45.0 + rand(60.0))", "drag": 1.0,
+               "tilt": 14, "colour": f"{FIRE} * (0.7 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Embers": {"material": "MI_FX_Ember", "rate": 12, "life": (0.5, 1.1), "wide": (3, 6), "tall": (9, 20), "at": f"{OUT} * rand(12.0)",
+               "speed": f"{OUT} * rand(40.0) + float3(0, 0, 60.0 + rand(130.0))", "drag": 0.7, "along": True,
+               "colour": f"{FIRE} * (4.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+}
+#: OVER LAVA AND SLAG, for as long as it lies there, made for a radius of 2 m like `GROUND`: bubbles that swell on it and burst, a few low
+#: flames, and heat. The lava itself is the ground's material (`generate_ground_looks.py`).
+IN_THE_POOL = f"{OUT} * (125.0 * sqrt(rand(1.0)))"
+LAVA = {
+    "Haze": {"material": "MI_FX_Glow", "rate": 2, "life": (1.0, 1.4), "wide": (380, 440), "tall": (190, 230), "at": "float3(0, 0, 20.0)",
+             "colour": f"{FIRE} * 0.05", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}", "behind": True},
+    "Bubbles": {"material": "MI_FX_Ring", "rate": 9, "size": THICK, "life": (0.45, 0.9), "wide": (22, 54), "tall": (22, 54),
+                "at": f"{IN_THE_POOL} + float3(0, 0, 4.0)", "floor": True, "colour": f"{FIRE} * 1.5 + 0.1",
+                "alpha": "min(1.0, {age} * 5.0) * (1.0 - {age} * {age} * {age} * {age})", "grow": f"0.25 + 0.75 * {EASE}"},
+    "Pops": {"material": "MI_FX_Ember", "rate": 15, "size": THICK, "life": (0.4, 0.8), "wide": (7, 14), "tall": (14, 32),
+             "at": f"{IN_THE_POOL} + float3(0, 0, 5.0)", "speed": f"{OUT} * (15.0 + rand(45.0)) + float3(0, 0, 90.0 + rand(110.0))", "falls": -420,
+             "along": True, "colour": f"({FIRE} * 0.9 + 0.1) * (4.0 + rand(6.0))", "alpha": "1.0 - {age} * {age} * {age}",
+             "grow": "1.0 - 0.5 * {age}"},
+    "Licks": {"material": "MI_FX_Flame", "rate": 10, "size": THICK, "life": (0.4, 0.8), "wide": (22, 40), "tall": (42, 78),
+              "at": f"{OUT} * (90.0 + 80.0 * rand(1.0)) + float3(0, 0, 12.0)", "speed": "float3(0.0, 0.0, 20.0 + rand(34.0))", "tilt": 12,
+              "colour": f"{FIRE} * (0.6 + rand(0.4))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.75 * {EASE}"},
+    "Embers": GROUND["Embers"] | {"rate": 10},
+    "Smoke": GROUND["Smoke"] | {"rate": 2},
+}
+
+
+def burning(flames: int, embers: int) -> dict:
+    """Ground that burns densely, made for a radius of 2 m like `GROUND`, whose few small flames are lost on a large circle."""
+    everywhere = f"{OUT} * (190.0 * sqrt(rand(1.0)))"
+    return {
+        "Cracks": GROUND["Cracks"] | {"rate": 2.2, "wide": (380, 380), "tall": (380, 380), "colour": f"{FIRE} * 0.7",
+                                      "at": f"{OUT} * rand(24.0) + float3(0, 0, 2)"},
+        "Flames": GROUND["Flames"] | {"rate": flames, "size": THICK, "wide": (30, 58), "tall": (60, 125), "at": f"{everywhere} + float3(0, 0, 20.0)",
+                                      "colour": f"{FIRE} * (0.7 + rand(0.5))"},
+        "Embers": GROUND["Embers"] | {"rate": embers, "size": THICK, "at": f"{everywhere} + float3(0, 0, 14.0)"},
+        "Smoke": GROUND["Smoke"] | {"rate": 4, "at": f"{everywhere} + float3(0, 0, 40.0)"},
+    }
+
+
+#: UNDER PYROCLASM, one circle of 5 m, and along the way of the thrown axe, many of 1.5 m in a line.
+BLAZING, TRAIL = burning(210, 40), burning(34, 8)
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY, "NS_Cut_Demonic": CUT,
            "NS_Nick_Demonic": NICK, "NS_Flare_Demonic": FLARE, "NS_Low_Demonic": LOW, "NS_Rend_Demonic": REND,
-           "NS_Gash_Demonic": GASH, "NS_Image_Demonic": IMAGE, "NS_Wound_Demonic": WOUND, "NS_Ground_Demonic": GROUND}
+           "NS_Gash_Demonic": GASH, "NS_Image_Demonic": IMAGE, "NS_Wound_Demonic": WOUND, "NS_Ground_Demonic": GROUND,
+           "NS_Thump_Demonic": THUMP, "NS_Molten_Demonic": MOLTEN, "NS_Slam_Demonic": SLAM, "NS_Collapse_Demonic": COLLAPSE,
+           "NS_Ridge_Demonic": RIDGE, "NS_Split_Demonic": SPLIT,
+           "NS_Hew_Demonic": HEW, "NS_Cleave_Demonic": CLEAVE, "NS_Wheel_Demonic": WHEEL, "NS_Blast_Demonic": BLAST,
+           "NS_Plunge_Demonic": PLUNGE, "NS_Flight_Demonic": FLIGHT, "NS_Blaze_Demonic": BLAZE, "NS_Lava_Demonic": LAVA,
+           "NS_Blazing_Demonic": BLAZING, "NS_Trail_Demonic": TRAIL}
 
 
 def stop(why: str) -> None:
