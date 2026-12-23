@@ -3528,6 +3528,9 @@ public:
 	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
 	TArray<TWeakObjectPtr<UObject>> LastingEffects;
 
+	/** Whether this use laid the glow on its user's body, and so takes it off. */
+	bool bHeatedTheBody = false;
+
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
 	 * a row stating `EveryBlow=1`. Issue #2885, the Death draft's N17, slice DS4. Read by tests.

@@ -166,6 +166,21 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * Whether a figure of embers makes this use's movement in the player's place: the copy a dungeon's Echo Chamber makes of a skill that has
+	 * effects of its own (2026-12-23). The player's body then neither turns nor moves for it and its weapon is not heated. NOTHING ELSE
+	 * DIFFERS: the copy starts where the player stands, waits as long as the swing it copies and reaches as far, which is why it is given
+	 * no origin. Set by `UCataclysmTriggeredSkill::Trigger`, cleared when the use ends.
+	 */
+	bool bMadeByAFigure = false;
+
+	/** Whether the user's own body does nothing for this use: a device casts it, or a figure makes the movement. */
+	bool TheUsersBodyStaysOut() const { return bFreeRepeatHasOrigin || bMadeByAFigure; }
+
+	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
+
+	/**
 	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
 	 *
 	 * - A row of the skill's own that names one: Compel's skill enchantment, "Compel can be cast through a creature you

@@ -8244,6 +8244,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		Glowing && !Giver && DrawsItsOwnEffects() && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
 		FCataclysmSkillBodies::Heat(*Glowing, TypeItsEffectsAreDrawnAs());
+		bHeatedTheBody = true;
 	}
 
 	if (UWorld* World = Self->GetWorld())
@@ -8347,10 +8348,12 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
-	if (const ACharacter* const Glowing = Cast<ACharacter>(Avatar()); Glowing && FCataclysmSkillBodies::Heats(LooksAs()))
+	// ONLY THE GLOW THIS BUFF LAID: one that a trap or a gadget gave laid none, and the player's own may still be running.
+	if (const ACharacter* const Glowing = bHeatedTheBody ? Cast<ACharacter>(Avatar()) : nullptr)
 	{
 		FCataclysmSkillBodies::EndHeat(*Glowing);
 	}
+	bHeatedTheBody = false;
 	RevokeIncrease();
 	// AND THE BANNER IS TAKEN DOWN FIRST, so nothing lays a grant again after the grants are lifted (WAR-GS-P-2).
 	TakeDownTheBanner();

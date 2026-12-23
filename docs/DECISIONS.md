@@ -69,6 +69,7 @@ device looked like one the player had cast, a trap's pull and the shockwave that
 - **The player bends down** and sets the trap or gadget on the floor, in 0.7 seconds. The device stands from the first moment: a use never waits
   for its picture.
 - **The Echo Chamber's copy** is made by a figure of embers that stands where the player stands, turned the copy's way, and makes the skill's own movement.
+  The player's body does not turn, does not move and its weapon is not heated for the copy.
 
 It holds for skills that have effects of their own. What a device shows itself is in the damage type's colours but has one shape for every type.
 

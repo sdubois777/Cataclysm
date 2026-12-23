@@ -18389,15 +18389,21 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	FCataclysmWeaponSkill Skill;
-	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill)
-		|| !UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim))
+	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill))
+	{
+		return false;
+	}
+	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes, and the player's own body goes on with what it
+	// does. For a skill that has effects of its own.
+	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
+	const bool bByAFigure = Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName);
+	if (!UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
+										   /*CastFrom=*/nullptr, /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr, bByAFigure))
 	{
 		return false;
 	}
 	++EchoChamberCopiesMade;
-	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes. For a skill that has effects of its own.
-	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
-	if (Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName))
+	if (bByAFigure)
 	{
 		FCataclysmSkillBodies::Ghost(*Body, EchoChamberPendingAim, Skill.RowName, FName(Skill.DamageType));
 	}

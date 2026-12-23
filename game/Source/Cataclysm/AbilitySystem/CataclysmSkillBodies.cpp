@@ -18,6 +18,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
+#include "UObject/ObjectKey.h"
 
 namespace CataclysmSkillBodiesFile
 {
@@ -279,6 +280,35 @@ namespace CataclysmSkillBodiesFile
 
 	const FName RightHand(TEXT("RightHandWeapon"));
 	const FName LeftHand(TEXT("LeftHandWeapon"));
+
+	/** The glows on each weapon that last as long as their skills, the newest last. Whoever laid one keeps it alive. */
+	TMap<TObjectKey<UStaticMeshComponent>, TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>>& LastingGlows()
+	{
+		static TMap<TObjectKey<UStaticMeshComponent>, TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>> Glows;
+		return Glows;
+	}
+
+	/** Takes `Paint` off this weapon after `Seconds`, unless another glow lies on it by then, and shows again what lasts under it. */
+	void TakeOffAfter(UStaticMeshComponent& Weapon, UMaterialInstanceDynamic& Paint, float Seconds)
+	{
+		FTimerHandle Gone;
+		Weapon.GetWorld()->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Weapon, [On = &Weapon, Off = &Paint]()
+		{
+			if (On->GetOverlayMaterial() != Off)
+			{
+				return;
+			}
+			UMaterialInstanceDynamic* Under = nullptr;
+			if (const TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>* const Lasting = LastingGlows().Find(On))
+			{
+				for (const TWeakObjectPtr<UMaterialInstanceDynamic>& One : *Lasting)
+				{
+					Under = One.IsValid() ? One.Get() : Under;
+				}
+			}
+			On->SetOverlayMaterial(Under);
+		}), Seconds, /*bLoop=*/false);
+	}
 }
 
 UStaticMeshComponent* FCataclysmSkillBodies::WeaponInTheHand(const ACharacter& Body, FName SkillRow)
@@ -296,7 +326,7 @@ float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
 	return static_cast<float>(Whole.Max.Z - Hand > Hand - Whole.Min.Z ? Whole.Max.Z - Hand : Whole.Min.Z - Hand);
 }
 
-void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
 {
 	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
 	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, SkillRow) : nullptr;
@@ -304,7 +334,7 @@ void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, F
 	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
 	if (!Material)
 	{
-		return;
+		return nullptr;
 	}
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	const float Blow = Now + FMath::Max(BlowInSeconds, 0.08f);
@@ -320,39 +350,42 @@ void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, F
 	Weapon->SetOverlayMaterial(Paint);
 	if (Row->bForAsLongAsItLasts)
 	{
-		return;
+		auto& Glows = CataclysmSkillBodiesFile::LastingGlows();
+		for (auto It = Glows.CreateIterator(); It; ++It)
+		{
+			// WEAPONS THAT ARE GONE, and glows whose skill ended without cooling them.
+			It.Value().RemoveAll([](const TWeakObjectPtr<UMaterialInstanceDynamic>& One) { return !One.IsValid(); });
+			if (It.Value().IsEmpty() || !It.Key().ResolveObjectPtr())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		Glows.FindOrAdd(Weapon).Add(Paint);
+		return Paint;
 	}
 	Paint->SetScalarParameterValue(TEXT("CoolsAt"), Blow + 0.1f);
-	FTimerHandle Gone;
-	World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
-	{
-		// UNLESS ANOTHER USE HAS HEATED IT AGAIN.
-		if (Weapon->GetOverlayMaterial() == Paint)
-		{
-			Weapon->SetOverlayMaterial(nullptr);
-		}
-	}), Blow - Now + 0.1f + CoolsInSeconds, /*bLoop=*/false);
+	CataclysmSkillBodiesFile::TakeOffAfter(*Weapon, *Paint, Blow - Now + 0.1f + CoolsInSeconds);
+	return Paint;
 }
 
-void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body)
+void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body, const UMaterialInstanceDynamic* Only)
 {
 	UWorld* World = Body.GetWorld();
 	for (const FName Hand : {CataclysmSkillBodiesFile::RightHand, CataclysmSkillBodiesFile::LeftHand})
 	{
 		UStaticMeshComponent* Weapon = CataclysmSkillBodiesFile::HeldIn(Body, Hand);
 		UMaterialInstanceDynamic* Paint = Weapon ? Cast<UMaterialInstanceDynamic>(Weapon->GetOverlayMaterial()) : nullptr;
-		if (!Paint || !World || Paint->Parent != FCataclysmReadyAssets::Find(WeaponHeatPath))
+		// WHAT COOLS LASTS NO LONGER, also when another glow lies over it now.
+		if (TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>* const Lasting =
+				Weapon ? CataclysmSkillBodiesFile::LastingGlows().Find(Weapon) : nullptr)
+		{
+			Lasting->RemoveAll([Only](const TWeakObjectPtr<UMaterialInstanceDynamic>& One) { return !Only || One.Get() == Only; });
+		}
+		if (!Paint || !World || Paint->Parent != FCataclysmReadyAssets::Find(WeaponHeatPath) || (Only && Paint != Only))
 		{
 			continue;
 		}
 		Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(World->GetTimeSeconds()));
-		FTimerHandle Gone;
-		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
-		{
-			if (Weapon->GetOverlayMaterial() == Paint)
-			{
-				Weapon->SetOverlayMaterial(nullptr);
-			}
-		}), CoolsInSeconds, /*bLoop=*/false);
+		CataclysmSkillBodiesFile::TakeOffAfter(*Weapon, *Paint, CoolsInSeconds);
 	}
 }
