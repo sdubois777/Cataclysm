@@ -333,7 +333,7 @@ def thing_material():
     stone = n.mix(stone, (0.165, 0.150, 0.135), dust)
     # THE FLESH STAINS THE STONE BESIDE IT.
     stone = n.mix(stone, (0.030, 0.012, 0.024), n.fit(flesh, 0.0, 0.35))
-    dark = n.mix((0.013, 0.009, 0.015), (0.060, 0.032, 0.056), n.fit(wide, 0.38, 0.66))
+    dark = n.mix((0.008, 0.006, 0.008), (0.032, 0.019, 0.026), n.fit(wide, 0.38, 0.66))
     sick = n.mix((0.34, 0.24, 0.23), (0.19, 0.07, 0.115), n.fit(n.noise(14, 4), 0.40, 0.64))
     veins = n.math("MULTIPLY", n.fit(n.cells(11), 0.055, 0.0), n.fit(n.noise(17, 2), 0.42, 0.58))
     sick = n.mix(sick, (0.08, 0.015, 0.08), n.math("MULTIPLY", veins, 0.85))
