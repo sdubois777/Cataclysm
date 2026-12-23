@@ -872,17 +872,87 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeStopsAtABodyTest, "Cataclysm.Leap.AChargeTha
 {
 	CATACLYSM_LEAP_WORLD();
 	ACataclysmEnemyCharacter* InTheWay = EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* StepsIn = EnemyAt(World, FVector(0.0f, 12.0f * M, 0.0f));
 	UCataclysmMovementSkill* Skill =
 		Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1"));
-	if (!TestTrue(TEXT("set-up: an enemy and a charge"), InTheWay && Skill)
+	if (!TestTrue(TEXT("set-up: two enemies and a charge"), InTheWay && StepsIn && Skill)
 		|| !TestTrue(TEXT("set-up: it is used and under way"), Leaper.Leap(Skill) && Skill->bInTheAir))
 	{
 		return false;
 	}
+	// ANOTHER STEPS IN BEHIND THE RUNNER, nearer to where it began: the line alone would strike that one.
+	StepsIn->SetActorLocation(FVector(1.5f * M, 0.5f * M, 0.0f));
 	TestTrue(TEXT("IT STOPS BEFORE THE ENEMY"), Leaper.Player->GetActorLocation().X > 2.0f * M && Leaper.Player->GetActorLocation().X < 4.0f * M);
 	TestEqual(TEXT("which is not struck yet"), LostBy(InTheWay), 0.0f);
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestTrue(TEXT("AND STRIKES IT AS IT ARRIVES"), LostBy(InTheWay) > 0.0f);
+	TestEqual(TEXT("AND NOT THE ONE THAT STEPPED IN BEHIND"), LostBy(StepsIn), 0.0f);
+	return true;
+}
+
+/** Reel's enchantment hauls the enemy aimed at in instead. With nobody aimed at, one that comes near the cursor during the run changes nothing. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeHaulTest, "Cataclysm.Leap.WhetherAChargeHaulsAnEnemyInInsteadIsDecidedAtThePress")
+{
+	for (const bool bAimedAt : {false, true})
+	{
+		CATACLYSM_LEAP_WORLD();
+		Leaper.Wears(UCataclysmMovementSkill::MovementHaulsTheEnemyInStat, 0.0f, ECataclysmStatBucket::Flat, 1.0f);
+		ACataclysmEnemyCharacter* OnTheWay = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Comes = EnemyAt(World, bAimedAt ? Landing : FVector(0.0f, 14.0f * M, 0.0f));
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+			ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=12; Radius=1.5; PassesThroughEnemies=1"));
+		if (!TestTrue(TEXT("set-up: two enemies and a charge"), OnTheWay && Comes && Skill)
+			|| !TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)))
+		{
+			return false;
+		}
+		if (bAimedAt)
+		{
+			TestTrue(TEXT("CONTROL: with an enemy aimed at the player stays where it stood"), Leaper.Player->GetActorLocation().Size2D() < 10.0);
+			continue;
+		}
+		TestTrue(TEXT("with nobody aimed at it runs"), Skill->bInTheAir && Leaper.FromLanding() < 0.5f * M);
+		const FVector CameTo = Landing + FVector(0.5f * M, 2.2f * M, 0.0f);
+		Comes->SetActorLocation(CameTo);
+		CataclysmTestWorld::RunClock(World, 0.6f);
+		TestTrue(TEXT("WHO CAME NEAR THE CURSOR IS NOT HAULED IN"), FVector::Dist2D(Comes->GetActorLocation(), CameTo) < 1.0);
+		TestTrue(TEXT("AND THE LINE IS STRUCK AS IT ARRIVES"), LostBy(OnTheWay) > 0.0f);
+	}
+	return true;
+}
+
+/** Flashpoint takes its target's fire on arrival. A fire that goes out while it runs counts as taken. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeBurnTest, "Cataclysm.Leap.AFireThatGoesOutWhileAChargeRunsToItCountsAsTaken")
+{
+	enum class ECase : uint8 { PaysNothingForIt, StillBurns, GoesOut };
+	float Lost[3] = {};
+	for (const ECase Case : {ECase::PaysNothingForIt, ECase::StillBurns, ECase::GoesOut})
+	{
+		CATACLYSM_LEAP_WORLD();
+		ACataclysmEnemyCharacter* Burning = EnemyAt(World, Landing);
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+			ECataclysmAbilitySlot::Movement, Case == ECase::PaysNothingForIt
+				? TEXT("Mode=Charge; Range=12; Radius=3; Requires=Burning; ConsumeBurn=1")
+				: TEXT("Mode=Charge; Range=12; Radius=3; Requires=Burning; ConsumeBurn=1; MoreDamagePer=100; ScalingSource=Consume"));
+		if (!TestTrue(TEXT("set-up: an enemy and a charge"), Burning && Skill))
+		{
+			return false;
+		}
+		UCataclysmSkillEffects::ApplyBurn(Leaper.Player, Burning, /*HitDamage=*/0.01f, /*bScalesWithInstigator=*/false, /*bBurnIsDesigned=*/true);
+		if (!TestTrue(TEXT("set-up: it burns"), UCataclysmSkillEffects::HasTag(Burning, UCataclysmSkillEffects::BurnTag()))
+			|| !TestTrue(TEXT("set-up: the charge is under way"), Leaper.Leap(Skill) && Skill->bInTheAir))
+		{
+			return false;
+		}
+		if (Case == ECase::GoesOut)
+		{
+			UCataclysmSkillEffects::RemoveEffectsGranting(Burning, UCataclysmSkillEffects::BurnTag());
+		}
+		CataclysmTestWorld::RunClock(World, 0.6f);
+		Lost[static_cast<int32>(Case)] = LostBy(Burning);
+	}
+	TestTrue(TEXT("CONTROL: a fire taken pays"), Lost[1] > Lost[0] * 1.5f && Lost[0] > 0.0f);
+	TestEqual(TEXT("ONE THAT WENT OUT MEANWHILE PAYS AS MUCH"), Lost[2], Lost[1], Lost[1] * 0.02f);
 	return true;
 }
 

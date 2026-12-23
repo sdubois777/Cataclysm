@@ -10673,7 +10673,8 @@ namespace
 		for (auto It = Shown.CreateIterator(); It; ++It)
 		{
 			AActor* const One = It.Key().Get();
-			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || !Stays(One))
+			// OR WEARS NOTHING ANY MORE, because none could begin or its own was ended for another: it is tried again.
+			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || !Stays(One) || !FCataclysmSkillVisuals::IsAnySeen(It.Value()))
 			{
 				FCataclysmSkillVisuals::EndLasting(It.Value());
 				It.RemoveCurrent();
@@ -11775,13 +11776,31 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	{
 		PassThroughEnemies(true);
 	}
-	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From);
+	FHitResult Met;
+	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met);
 	if (bThrough)
 	{
 		PassThroughEnemies(false);
 		StepOutOfEnemies(From);
 	}
+	if (bCharges && !bThrough && !ChargesAt.IsValid() && Met.bBlockingHit && UCataclysmTargeting::IsHostileTo(Met.GetActor(), Self))
+	{
+		ChargesAt = Met.GetActor();
+	}
 	LeapLandsAt = Self->GetActorLocation();
+	BurnedAtThePress.Reset();
+	if (bCharges && Params.bConsumeBurn)
+	{
+		TArray<AActor*> OnTheWay = UCataclysmTargeting::FindEnemiesInLine(World, Self, From, To, ScaledRadiusCm());
+		OnTheWay.AddUnique(ChargesAt.Get());
+		for (AActor* const One : OnTheWay)
+		{
+			if (One && UCataclysmSkillEffects::HasTag(One, UCataclysmSkillEffects::BurnTag()))
+			{
+				BurnedAtThePress.Add(One);
+			}
+		}
+	}
 	ArrivedAt = LeapLandsAt;
 	FlightStart = From;
 	FlightAimedAt = To;
@@ -11807,6 +11826,18 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, LeapLandsAt, Self);
 		FCataclysmSkillVisuals::EndLasting(FlightEffects);
 		FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried);
+		// ON THE BODY THAT RUNS and not on the character, which stands at the end already. Hung there while the body is still in its place.
+		for (const TWeakObjectPtr<UObject>& One : FlightEffects)
+		{
+			if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+			{
+				Effect->AttachToComponent(Self->GetMesh(), FAttachmentTransformRules::KeepWorldTransform);
+			}
+			else if (AActor* const Model = Cast<AActor>(One.Get()))
+			{
+				Model->AttachToComponent(Self->GetMesh(), FAttachmentTransformRules::KeepWorldTransform);
+			}
+		}
 	}
 	else
 	{
@@ -11814,7 +11845,7 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	}
 	Self->FlyTheBodyHereFrom(From, Seconds, (bCharges || Ploughs()) ? 0.0f : LeapHighestCm);
 	MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
-	if (bCharges)
+	if (bCharges && !FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Air, 0))
 	{
 		// OR IN THE WAY A WALKED CHARGE RUNS, for a skill that has that movement and none of its own for the way.
 		HoldItsMovement();
@@ -13200,8 +13231,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND A ROW MAY THROW THE WHIP AT AN AIMED ENEMY AND HAUL IT IN, THE CASTER STAYING PUT: Reel's skill enchantment,
 	// DEM-WHP-M-1, approved 2026-12-18. Paid for above, as the move is, and ended here in the frame it hauls. With no
-	// enemy aimed at, the use goes on below as an ordinary Reel.
-	if (AActor* Hauled = EnemyToHaulIn(Start))
+	// enemy aimed at, the use goes on below as an ordinary Reel. ASKED AT THE PRESS ALONE: one who comes near the cursor while the user runs
+	// changes nothing any more.
+	if (AActor* Hauled = bLandingFromTheFlight ? nullptr : EnemyToHaulIn(Start))
 	{
 		HaulTheLineIn(Start, Hauled);
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -13513,7 +13545,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 			// AND WHOM IT WENT TO FIRST OF ALL, although that enemy walked on while it ran. See `ChargesAt`.
 			if (AActor* const Chosen = bLandsALeap ? ChargesAt.Get() : nullptr;
 				Chosen && !UCataclysmSkillEffects::IsDead(Chosen)
-				&& FVector::Dist2D(Chosen->GetActorLocation(), End) <= ScaledRadiusCm() + MayHaveWalkedOnCm
+				&& FVector::Dist2D(Chosen->GetActorLocation(), Self->GetActorLocation()) <= ScaledRadiusCm() + MayHaveWalkedOnCm
 				&& UCataclysmMovement::CanSee(Self, Chosen))
 			{
 				Targets.Remove(Chosen);
@@ -13891,7 +13923,17 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// alight everything the burst catches". The blow that follows re-lights what
 	// it damages, so consuming and then hitting delivers both halves in order.
 	// Inert for a movement skill that does not state `ConsumeBurn`.
-	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
+	TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
+	// AND A FIRE THAT WENT OUT WHILE THE CHARGE RAN COUNTS AS TAKEN: it burned as the use was paid for. See `BurnedAtThePress`.
+	for (const TWeakObjectPtr<AActor>& Burned : BurnedAtThePress)
+	{
+		if (AActor* const One = bLandsALeap ? Burned.Get() : nullptr; One && Targets.Contains(One) && !Consumed.Contains(One))
+		{
+			Consumed.Add(One);
+			FiresTakenForTheBlow.Add(One);
+		}
+	}
+	BurnedAtThePress.Reset();
 
 	// A CHARGE'S BLOW IS TOLD HOW FAR THE CHARGE WENT: from where it began to
 	// where it arrived, along the ground, as a walked charge's tally is
@@ -18739,9 +18781,9 @@ void UCataclysmAuraSkill::DrawWhoIsInside()
 			}
 			else
 			{
-				// THIS ONE ENDS BY ITSELF with what it carries, so nothing is kept but whose it is.
-				FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid, ECataclysmVisualMoment::Cursed);
-				ShownOnEnemies.Add(One);
+				// THIS ONE ENDS BY ITSELF with what it carries, after the aura as well (`EndItsRings`).
+				ShownOnEnemies.Add(One, FCataclysmSkillVisuals::BeginWound(*Self, *One, LooksAs(), Type, One->GetActorLocation(), Laid,
+																		   ECataclysmVisualMoment::Cursed));
 			}
 		}
 	}
@@ -18825,7 +18867,11 @@ void UCataclysmAuraSkill::EndItsRings()
 	RingsDrawn.Reset();
 	FCataclysmSkillVisuals::EndLasting(RingAtAPlace);
 	const auto Nobody = [](AActor*) { return false; };
-	EndOnWhoeverLeft(ShownOnEnemies, Nobody);
+	if (WhatItsBlowsLeave().IsEmpty())
+	{
+		EndOnWhoeverLeft(ShownOnEnemies, Nobody);
+	}
+	ShownOnEnemies.Reset();
 	EndOnWhoeverLeft(ShownOnItsSide, Nobody);
 }
 

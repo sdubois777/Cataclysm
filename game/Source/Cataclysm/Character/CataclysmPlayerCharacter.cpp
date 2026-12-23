@@ -631,7 +631,7 @@ bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)
 	{
 		return false;
 	}
-	HeldMovements.Remove(SkillRow);
+	// ONCE FOR EACH THAT HOLDS IT: two skills may look as one, and the first to end must not take the stance from the other.
 	HeldMovements.Add(SkillRow);
 	GetWorldTimerManager().SetTimer(HeldMovementTimer, this, &ACataclysmPlayerCharacter::KeepTheHeldMovement,
 									HeldMovementAskedEverySeconds, /*bLoop=*/true);
@@ -641,7 +641,13 @@ bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)
 
 bool ACataclysmPlayerCharacter::LetGoOfSkillMovement(FName SkillRow)
 {
-	if (HeldMovements.Remove(SkillRow) == 0)
+	const int32 Its = HeldMovements.FindLast(SkillRow);
+	if (Its == INDEX_NONE)
+	{
+		return false;
+	}
+	HeldMovements.RemoveAt(Its);
+	if (HeldMovements.Contains(SkillRow))
 	{
 		return false;
 	}
