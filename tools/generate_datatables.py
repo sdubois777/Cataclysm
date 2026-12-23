@@ -10553,6 +10553,11 @@ FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 #: both.
 ACTION_EVENT_PREFIX = "seconds_after_"
 
+#: THE CLOCKS NO EVENT STANDS BEHIND: the game keeps the time and raises nothing,
+#: so an action row on that name would do nothing and is refused. The Avatar of
+#: Madness' tree (2026-12-22): no row acts when an enemy is maddened.
+CLOCKS_WITHOUT_AN_EVENT = ("seconds_after_enemy_maddened",)
+
 #: The event of a row that grants on a clock rather than on something that
 #: happened: "Every 10 seconds gain a stack of momentum". Issue #1833, timed
 #: grants. The row's Every Seconds is the period, counted only while the
@@ -11021,7 +11026,7 @@ def action_events() -> set[str]:
     have no clock to derive from.
     """
     return {name[len(ACTION_EVENT_PREFIX):] for name in CONDITIONS
-            if name.startswith(ACTION_EVENT_PREFIX)} | set(ACTION_ONLY_EVENTS)
+            if name.startswith(ACTION_EVENT_PREFIX) and name not in CLOCKS_WITHOUT_AN_EVENT} | set(ACTION_ONLY_EVENTS)
 
 def granting_events() -> set[str]:
     """Every event a row may grant or act on: the ones the game fires by
