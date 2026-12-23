@@ -628,13 +628,13 @@ def rising(spec: dict, up: str) -> dict:
     return spec | {"speed": spec["speed"].replace("UPWARD", up)}
 
 
-#: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, and sparks out to the side.
+#: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, gone 0.15 seconds after it began, and a few sparks out to the side.
 HEW = {
-    "Body": fire_sweep(172.0, 1.05, 0.07, 0.11, (50, 92), (70, 160), f"{DARK_RED} * 0.3", 30, 84.0, behind=True),
+    "Body": fire_sweep(172.0, 1.05, 0.07, 0.08, (50, 92), (70, 160), f"{DARK_RED} * 0.3", 30, 84.0, behind=True),
     "Edge": sweep(207.0, 1.05, 0.07, 0.08, 17.0, f"{DARK_RED} * 0.42 + {FIRE} * 0.08", 34),
-    "Rags": rising(torn(18, 180.0, 1.0, 0.07, 90.0, 260.0, material="MI_FX_FlameDeep", life=(0.12, 0.24), wide=(18, 40), tall=(44, 104),
+    "Rags": rising(torn(18, 180.0, 1.0, 0.07, 90.0, 260.0, material="MI_FX_FlameDeep", life=(0.1, 0.15), wide=(18, 40), tall=(44, 104),
                         drag=3.5, colour=f"{DARK_RED} * 0.34", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(40.0)"),
-    "Sparks": rising(torn(22, 210.0, 1.0, 0.08, 330.0, 420.0, material="MI_FX_Ember", life=(0.22, 0.5), wide=(5, 9), tall=(22, 46), drag=1.4,
+    "Sparks": rising(torn(22, 210.0, 1.0, 0.08, 330.0, 420.0, material="MI_FX_Ember", life=(0.15, 0.32), wide=(5, 9), tall=(22, 46), drag=1.4,
                           falls=-600, colour=f"{FIRE} * (3.0 + rand(5.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
                      "40.0 + rand(150.0)"),
 }
@@ -775,13 +775,13 @@ BLAZE = {
                "colour": f"{FIRE} * (4.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
 }
 #: OVER LAVA AND SLAG, for as long as it lies there, made for a radius of 2 m like `GROUND`: bubbles that swell on it and burst, a few low
-#: flames, and heat. The lava itself is the ground's material (`generate_ground_looks.py`).
+#: flames, and heat. THE BUBBLES ARE SOLID, bright in the middle: as rings they looked drawn (2026-12-23). The lava itself is the ground's material (`generate_ground_looks.py`).
 IN_THE_POOL = f"{OUT} * (125.0 * sqrt(rand(1.0)))"
 LAVA = {
     "Haze": {"material": "MI_FX_Glow", "rate": 2, "life": (1.0, 1.4), "wide": (380, 440), "tall": (190, 230), "at": "float3(0, 0, 20.0)",
              "colour": f"{FIRE} * 0.05", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}", "behind": True},
-    "Bubbles": {"material": "MI_FX_Ring", "rate": 9, "size": THICK, "life": (0.45, 0.9), "wide": (22, 54), "tall": (22, 54),
-                "at": f"{IN_THE_POOL} + float3(0, 0, 4.0)", "floor": True, "colour": f"{FIRE} * 1.5 + 0.1",
+    "Bubbles": {"material": "MI_FX_Ember", "rate": 9, "size": THICK, "life": (0.45, 0.9), "wide": (18, 40), "tall": (18, 40),
+                "at": f"{IN_THE_POOL} + float3(0, 0, 4.0)", "floor": True, "colour": f"{FIRE} * 2.2",
                 "alpha": "min(1.0, {age} * 5.0) * (1.0 - {age} * {age} * {age} * {age})", "grow": f"0.25 + 0.75 * {EASE}"},
     "Pops": {"material": "MI_FX_Ember", "rate": 15, "size": THICK, "life": (0.4, 0.8), "wide": (7, 14), "tall": (14, 32),
              "at": f"{IN_THE_POOL} + float3(0, 0, 5.0)", "speed": f"{OUT} * (15.0 + rand(45.0)) + float3(0, 0, 90.0 + rand(110.0))", "falls": -420,
