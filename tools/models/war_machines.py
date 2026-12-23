@@ -384,9 +384,14 @@ def dark_floor(seed=5):
     return bpy.data.objects
 
 
-#: Where each stands in the picture, and which way it looks, in degrees from +x.
-STAND = {"Ballista": ((-165, 5), -62), "Gadget": ((-10, 45), -118), "KnifePot": ((50, -50), -80), "BladeTrap": ((130, 25), -100),
-         "Banner": ((250, 30), -78)}
+#: Where each stands in its picture, which way it looks in degrees from +x, and in which of the three pictures it is.
+STAND = {
+    "Ballista": ((-165, 5), -62, "first"), "Gadget": ((-10, 45), -118, "first"), "KnifePot": ((50, -50), -80, "first"), "BladeTrap": ((130, 25), -100, "first"),
+    "Banner": ((250, 30), -78, "first"), "BoltTurret": ((-230, 60), -60, "second"), "SpikePost": ((-130, 70), -60, "second"),
+    "StakePlate": ((-10, 20), -70, "second"), "Mine": ((110, -20), 0, "second"), "Winch": ((230, 50), -60, "second"), "TripMine": ((-180, -90), -40, "second"),
+    "TailMine": ((-70, -90), 0, "second"), "BoltTrap": ((60, -110), -60, "second"), "TrapLid": ((180, -90), -80, "second"),
+    "PlatedBallista": ((-250, 60), -62, "third"), "ShieldWall": ((120, 40), -90, "third"), "StandingSword": ((60, -120), -150, "third"),
+    "DroppedAxe": ((-120, -110), -50, "third"), "GutWire": ((-220, -150), -90, "third"), "WhipPost": ((-330, -60), 60, "third")}
 
 
 def main():
@@ -410,6 +415,7 @@ def main():
 
     fresh_scene()
     material, cloth = surface(folder), surface(folder, True)
+    shown = {}
     for name in arguments or MACHINES:
         made = [build(f"{name}_{part}", pile, np.asarray(about, float), cloth if part == "cloth" else material)
                 for part, (pile, about) in MACHINES[name]().items()]
@@ -422,7 +428,8 @@ def main():
             bpy.ops.export_scene.fbx(filepath=str(folder / f"{thing.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
                                      mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
             thing.location = home
-        (x, y), degrees = STAND[name]
+        (x, y), degrees, sheet = STAND[name]
+        shown.setdefault(sheet, []).extend(made)
         whole = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(whole)
         for thing in made:
@@ -434,10 +441,13 @@ def main():
     background((0.55, 0.62, 0.75), 0.25)
     lamp((-420, -240, 560), (0, 0, 40), 160, 620, (1.0, 0.86, 0.70))
     lamp((520, 420, 420), (60, 0, 60), 220, 300, (0.62, 0.74, 1.0))
-    game_camera(800, (10, 0, 90))
-    taken("five_game", (2560, 1440))
-    camera((40, -560, 250), (22, 0, 78), 68)
-    taken("five_near", (2560, 1200))
+    for sheet, things in shown.items():
+        for thing in (one for all_of_one in shown.values() for one in all_of_one):
+            thing.hide_render = thing not in things
+        game_camera(800, (10, 0, 90))
+        taken(f"{sheet}_game", (2560, 1440))
+        camera((40, -560, 250), (22, 0, 78), 68)
+        taken(f"{sheet}_near", (2560, 1200))
 
 
 if __name__ == "__main__":

@@ -123,3 +123,17 @@ def test_the_same_seed_makes_the_same_machine(made):
     again = war_machines.MACHINES["KnifePot"]()
     for part, (pile, _) in again.items():
         assert np.array_equal(pile.done()[0], made["KnifePot"][part][0].done()[0])
+
+
+def test_every_part_that_opens_or_moves_exists_and_opens_in_half_a_second():
+    import war_machine_places as places
+
+    told = places.places()
+    assert set(told) == set(places.CLOSED) == set(places.FOR) == set(war_machines.MACHINES)
+    for name, machine in told.items():
+        parts = set(machine["parts"])
+        assert set(places.CLOSED[name]) <= parts and set(places.DOES.get(name, {})) <= parts, name
+        assert len(parts) <= 6, "the game's code holds up to six parts for one body"
+        for part in machine["parts"].values():
+            if part["opens"]:
+                assert part["opens"]["starts"] + part["opens"]["lasts"] <= 0.5 + 1e-9, name
