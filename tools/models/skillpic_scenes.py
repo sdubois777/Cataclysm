@@ -297,7 +297,7 @@ def straight_view(wide, at=(0, 0, 0), lean=0.0):
 
 
 def slipstream():
-    """A dagger turned to a reverse grip; thin heat lies along the arm and the edge."""
+    """A dagger turned to a reverse grip comes down on an enemy's back; thin heat lies along the arm and the edge."""
     way = np.array((-0.40, -0.10, -0.92))
     turn = pointing(way, 14)
     put_dagger(turn, (2, 0, 9), 1.0, lambda c: 1.0 * np.clip(1 - np.abs(c[:, 0] - np.interp(c[:, 2], (3, 11, 28, 37), (2.6, 3.6, 2.7, 0.2))) / 0.9, 0, 1) * (c[:, 2] > 7),
@@ -307,8 +307,16 @@ def slipstream():
     arm = pointing(-way, 158)
     solid("glove", glove, leather((0.075, 0.045, 0.030), (0.30, 0.20, 0.14)), (0.07, 1.5), arm, (2, 0, 9))
     solid("plates", plates, black_steel(2.0, (0.75, 0.70, 0.66)), (0.05, 1.8), arm, (2, 0, 9), lambda c: {"fuel_back": 0.8 * (c[:, 2] > 1) * (c[:, 0] < -8), "fuel_front": 0 * c[:, 0]})
-    lights((0, 0, 0), 60, 1.2)
-    straight_view(47, (-0.5, 0, -1.5))
+    # THE ENEMY has its back to us and does not see it coming.
+    dark = charred(2.4, 0, 0.05, (0.024, 0.021, 0.020), (0.12, 0.10, 0.09))
+    put_figure("hunched", dark, black_steel(0.9), None, _rotation((0, 0, 196)) * 0.40, (-19, 12, -76), 0.7, step=0.8, hood=False, cloak=False, bulk=1.2, horns=True)
+    wound = bpy.data.lights.new("wound", "POINT")
+    wound.energy, wound.color, wound.shadow_soft_size = 5e4, (1.0, 0.30, 0.05), 2
+    thing = bpy.data.objects.new("wound", wound)
+    thing.location = (-12, -4, -25)
+    bpy.context.scene.collection.objects.link(thing)
+    lights((0, 0, 0), 60, 1.3)
+    straight_view(57, (-8.2, 0, -7.0))
 
 
 def emberpierce():
@@ -415,7 +423,7 @@ def echo():
         eye.add(shapes.Ball((side * 3.4, -21.5, 163.6), (2.1, 1.4, 1.0), (0, side * 18, 0)), 0.1)
         solid("eye", eye, light_itself((1.0, 0.75, 0.4), 16))
     lights((0, 0, 145), 100, 1.8, key=0.55)
-    straight_view(104, (0, 0, 138), 4)
+    straight_view(108, (0, 0, 145), 4)
 
 
 def grid(low, high, step):
@@ -541,7 +549,7 @@ def crater():
     _, between, _, _ = shapes.near_piece(x + 20 * noise(at, 44, 41) + 8 * noise(at, 15, 42), y + 20 * noise(at, 44, 43) + 8 * noise(at, 15, 44), floor_)
     crust = np.clip(1 - between / 13, 0, 1)
     hot = pool * np.clip(0.22 + 0.9 * crust, 0, 1)
-    ground(x, y, z, broken_stone(15), hot=np.clip(hot, 0, 1), deep=np.clip((0.99 - s) / 0.22, 0, 1) * 0.62, fuel_back=0 * x, fuel_front=0.35 * (s < 0.36) * (crust > 0.7), gone=np.clip((r - 400) / 200, 0, 1))
+    ground(x, y, z, broken_stone(15), hot=np.clip(hot, 0, 1), deep=np.clip((0.99 - s) / 0.22, 0, 1) * 0.80, fuel_back=0 * x, fuel_front=0.35 * (s < 0.36) * (crust > 0.7), gone=np.clip((r - 400) / 200, 0, 1))
     many = 26
     b = rng.uniform(0.05, np.pi - 0.05, many)
     far, up = rng.uniform(90, 330, many), rng.uniform(70, 330, many)
@@ -549,7 +557,7 @@ def crater():
     put_rocks(rng, places, rng.uniform(9, 33, many) * np.linspace(1.15, 0.6, many), charred(22, 5, 0.07, (0.075, 0.066, 0.060), (0.26, 0.23, 0.21), None, 0.44), (1.0, 0.8, 0.7))
     lights((0, 0, 0), 560, 0.5, key=1.5)
     pit = bpy.data.lights.new("pit", "POINT")
-    pit.energy, pit.color, pit.shadow_soft_size = 1.0e7, (1.0, 0.27, 0.04), 60
+    pit.energy, pit.color, pit.shadow_soft_size = 3.5e6, (1.0, 0.27, 0.04), 60
     thing = bpy.data.objects.new("pit", pit)
     thing.location = (0, 0, -60)
     bpy.context.scene.collection.objects.link(thing)

@@ -15,6 +15,8 @@ import skillpic_fire as fire
 from PIL import Image
 
 SIZE = 256
+#: The size all of it is worked out at: twice the picture. Larger takes three times as long and shows nothing more.
+WORK = 512
 #: For each picture: the fires behind and in front (what `burn` takes; lengths are shares of the picture's width), how strong the thin line is,
 #: how much light spreads, the colour of the ground's own glow, where it lies (across, down, how wide) and how bright all of it is.
 DEFAULT = {"back": ({"tall": 0.42, "tongue": 0.045},), "front": ({"tall": 0.22, "tongue": 0.035},), "line": 1.0, "spread": 0.55, "haze": (0.30, 0.045, 0.008), "at": (0.5, 0.6, 0.42), "light": 1.0,
@@ -33,6 +35,12 @@ LOOKS = {
     "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
     "pall_of_ending": {"light": 1.35, "haze": (0.030, 0.060, 0.082), "at": (0.5, 0.80, 0.40), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
+
+
+def resized(a):
+    if a.shape[0] == WORK:
+        return a
+    return np.stack([np.asarray(Image.fromarray(a[..., k]).resize((WORK, WORK), Image.BOX if a.shape[0] > WORK else Image.BILINEAR)) for k in range(a.shape[2])], -1)
 
 
 def fires(source, wants, wide, seed, ramp):
@@ -60,8 +68,9 @@ def sparks(shape, many, light, seed):
         y, x = divmod(int(spot), shape[1])
         y -= int(rng.uniform(0, 0.12) * shape[0])
         small = rng.random() ** 2
-        long, r = (0.002 + 0.024 * small) * shape[0], (0.0016 + 0.0028 * small) * shape[0]
-        a = rng.uniform(-0.9, 0.9)
+        long, r = (0.002 + 0.017 * small) * shape[0], (0.0016 + 0.0028 * small) * shape[0]
+        # NO TWO CROSS, or they would look like letters: all lean nearly the same way.
+        a = 0.35 + rng.uniform(-0.15, 0.15)
         for t in np.linspace(-1, 1, 12):
             cy, cx = y - t * long * np.cos(a), x + t * long * np.sin(a)
             i0, j0 = int(cy - 3 * r), int(cx - 3 * r)
@@ -86,7 +95,7 @@ def finish(name, folder):
     look = {**DEFAULT, **LOOKS.get(name, {})}
     seed = sum(map(ord, name))
     with np.load(folder / f"{name}.npz") as given:
-        form, fuel = given["form"].astype(np.float32), given["fuel"].astype(np.float32)
+        form, fuel = resized(given["form"].astype(np.float32)), resized(given["fuel"].astype(np.float32))
     n = form.shape[0]
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
     ax, ay, wide = look["at"]
@@ -110,7 +119,16 @@ def finish(name, folder):
     shade = shade * (1 - 0.72 * np.clip(1 - y / 0.24, 0, 1) ** 1.2 * np.exp(-(((x - 0.5) / 0.42) ** 4)))
     for corner in (0, 1):
         shade = shade * (1 - 0.6 * np.exp(-(((x - corner) ** 2 + (y - 1) ** 2) / 0.20**2)))
-    picture = toned(light * shade[..., None])
+    light = light * shade[..., None]
+    # WHERE THE KEY IS WRITTEN nothing may be so bright that white letters are lost on it. The light itself is taken back, so that yellow
+    # becomes orange and not a dirty green.
+    here = np.clip((0.31 - y) / 0.05, 0, 1) * np.clip((0.44 - np.abs(x - 0.5)) / 0.08, 0, 1)
+    for _ in range(4):
+        shine = toned(light) ** 2.2 @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+        # SMOOTHED, or the brightest core of a flame would end up darker than its edge.
+        less = fire.blurred(np.minimum(1, 0.17 / np.maximum(shine, 1e-4)), n // 40)
+        light = light * (1 - here * (1 - less))[..., None]
+    picture = toned(light)
     small = np.asarray(Image.fromarray((picture * 255 + 0.5).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS), np.float32)
     small = np.clip(small + 0.45 * (small - fire.blurred(small, 1)), 0, 255)
     small[[0, -1]] = small[:, [0, -1]] = (8, 7, 7)

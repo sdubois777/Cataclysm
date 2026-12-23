@@ -38,8 +38,7 @@ def fitted(draw, text, high, wide):
 
 
 def written(draw, at, text, letters, ink=(255, 255, 255), anchor="mm"):
-    draw.text((at[0] + 1, at[1] + 1), text, (0, 0, 0), letters, anchor)
-    draw.text(at, text, ink, letters, anchor)
+    draw.text(at, text, ink, letters, anchor, stroke_width=1, stroke_fill=(0, 0, 0))
 
 
 def bar(folder, boxes, scale, waiting=False, grey=False):
@@ -73,7 +72,7 @@ def bar(folder, boxes, scale, waiting=False, grey=False):
 
 def sheet(folder, path):
     folder = pathlib.Path(folder)
-    out = Image.new("RGB", (1720, 1310), (30, 31, 35))
+    out = Image.new("RGB", (1720, 1184), (30, 31, 35))
     draw = ImageDraw.Draw(out)
     title, small = font(26), font(17)
     y = 16
