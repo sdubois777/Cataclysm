@@ -447,6 +447,9 @@ namespace CataclysmSkillFilm
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
 		TArray<float> GpuMs;
+		/** `-CataclysmSkillFilmCost`: no pictures are taken; each take's frames are timed instead, those of the half second it settles in too. */
+		bool bTiming = false;
+		TArray<float> GameMs;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -781,6 +784,61 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	/** The middle one of the five frames round `At`, so that one slow frame is not taken for the skill's. */
+	float MiddleOfFive(const TArray<float>& All, int32 At)
+	{
+		TArray<float> Five;
+		for (int32 Index = FMath::Max(0, At - 2); Index <= FMath::Min(All.Num() - 1, At + 2); ++Index)
+		{
+			Five.Add(All[Index]);
+		}
+		Five.Sort();
+		return Five.IsEmpty() ? 0.0f : Five[Five.Num() / 2];
+	}
+
+	/**
+	 * What a take costs at its worst moment, against the same scene in the half second before it begins. THE WORST FIVE FRAMES IN A ROW and
+	 * not a median of the whole: a skill's first moment is short and the dearest. Written once, in the round that would be filmed.
+	 */
+	void TimeATake(FRun& Run, const FTake& Take, int32 Frame, int32 Last, int32 ASecond)
+	{
+		if (Run.Frame == 0)
+		{
+			Run.GpuMs.Reset();
+			Run.GameMs.Reset();
+			if (!GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
+			{
+				GEngine->Exec(Run.World.Get(), TEXT("stat unit"));
+			}
+		}
+		const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData();
+		Run.GpuMs.Add(Times ? Times->RawGPUFrameTime[0] : 0.0f);
+		Run.GameMs.Add(Times ? Times->RawGameThreadTime : 0.0f);
+		if (Frame != Last - 1 || !Run.bFilming)
+		{
+			return;
+		}
+		// THE QUIET SCENE: the second half of the settling, before any key is pressed.
+		const int32 Began = ASecond / 2;
+		for (const TPair<const TCHAR*, const TArray<float>*>& One :
+			 {TPair<const TCHAR*, const TArray<float>*>(TEXT("graphics card"), &Run.GpuMs), TPair<const TCHAR*, const TArray<float>*>(TEXT("game thread"), &Run.GameMs)})
+		{
+			TArray<float> Quiet(One.Value->GetData() + Began / 2, Began - Began / 2);
+			Quiet.Sort();
+			const float Still = Quiet[Quiet.Num() / 2];
+			int32 Worst = Began;
+			float Single = 0.0f;
+			for (int32 At = Began; At < One.Value->Num(); ++At)
+			{
+				Single = FMath::Max(Single, (*One.Value)[At]);
+				Worst = MiddleOfFive(*One.Value, At) > MiddleOfFive(*One.Value, Worst) ? At : Worst;
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s, %s: %.3f ms more at its worst, %.2f s in; %.3f ms before it; one frame at most %.3f ms"),
+				   Take.Name, ModeNames[Run.Mode], One.Key, MiddleOfFive(*One.Value, Worst) - Still, static_cast<float>(Worst - Began) / ASecond, Still,
+				   Single);
+		}
+	}
+
 	ACataclysmEnemyCharacter* NearestStaged(const FRun& Run, const FVector& From)
 	{
 		ACataclysmEnemyCharacter* Nearest = nullptr;
@@ -993,6 +1051,11 @@ namespace CataclysmSkillFilm
 		const int32 Settling = ASecond / 2;
 		const int32 Frame = Run.Frame - Settling;
 		const int32 Last = FMath::RoundToInt(Take.Seconds * ASecond);
+		const bool bTimed = Run.bTiming && FCString::Strncmp(Take.Name, TEXT("cost"), 4) != 0;
+		if (bTimed && Frame < Last)
+		{
+			TimeATake(Run, Take, Frame, Last, ASecond);
+		}
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
@@ -1102,7 +1165,7 @@ namespace CataclysmSkillFilm
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
 			}
 			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
-			if (Run.bFilming && Frame % APicture == 0)
+			if (Run.bFilming && !bTimed && Frame % APicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(
 					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / APicture),
@@ -1128,6 +1191,7 @@ namespace CataclysmSkillFilm
 		GRun = MakeUnique<FRun>();
 		GRun->StartedAt = FPlatformTime::Seconds();
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilm="), GRun->Folder);
+		GRun->bTiming = FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmCost"));
 		FString Modes;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmModes="), Modes, /*bShouldStopOnSeparator=*/false))
 		{
