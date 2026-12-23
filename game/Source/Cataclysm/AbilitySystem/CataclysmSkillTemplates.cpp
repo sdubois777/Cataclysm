@@ -3339,7 +3339,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		else if (Widened <= 0.0f || Params.AngleDegrees >= 90.0f)
 		{
 			DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
-							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()));
+							  Apex + (bAlongALine ? Aimed * Params.StrikeLineCm : Way.GetSafeNormal() * ScaledRadiusCm()),
+							  // AND WHO IT IS, for a look that takes hold of that one: the Void's arms and mouths.
+							  bAtOneEnemy ? Targets[0] : nullptr);
 		}
 		if (Widened > 0.0f)
 		{

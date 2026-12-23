@@ -144,8 +144,8 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
 		}
-		// AN ARM OUT OF THE FLOOR stands there as a body does. Round an enemy's feet it is a sign on that enemy, and casts none.
-		Piece.bCastsShadow = Ask.Form == ECataclysmVoidForm::Arm && !Holds.On;
+		// AN ARM OUT OF THE FLOOR stands there as a body does. Out of a hand it is in the air. Round an enemy's feet it is a sign on that enemy, and casts none.
+		Piece.bCastsShadow = Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody && !Holds.On;
 		Piece.LateSeconds = Ask.LateSeconds;
 		Piece.Seconds = Ask.Seconds;
 		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.

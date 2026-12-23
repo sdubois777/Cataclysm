@@ -140,6 +140,12 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
+	/** Threads over the way an enemy is dragged, from where it stood to where it stands. */
+	void ThreadsOverTheWay(const FScene& Scene, FParts& Parts)
+	{
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.At, Scene.Place.Toward, 0.0f, 5.0f, 0.4f));
+	}
+
 	// ---------------------------------------------------------------- the Fist: it eats
 
 	/** Appetite: a small mouth in each palm. */
@@ -187,6 +193,16 @@ namespace CataclysmSkillVisualsVoidFile
 		// ITS TEETH ARE AT THE FAR END OF ITS DEPTH, so it reaches as far past the enemy as that is thick.
 		const float DeepCm = static_cast<float>(FMath::Clamp(FVector::Dist2D(Hand.At, There) + RadiusOf(Scene.Place.Body), 120.0, 340.0));
 		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Mouth, Hand.At, There, DeepCm, WideCm, 0.6f, -0.2f));
+	}
+
+	/** Appetite: one bite. A mouth as high as the enemy comes at it from the user and is shut in half a second. */
+	void OneBite(const FScene& Scene, FParts& Parts)
+	{
+		const AActor* Eaten = Scene.Place.Body;
+		const double Round = RadiusOf(Eaten);
+		const FVector ToTheUser = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, -Scene.User.GetActorForwardVector());
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Mouth, Scene.Place.At + ToTheUser * Round * 1.5, Scene.Place.At, static_cast<float>(Round * 2.5),
+												  static_cast<float>(FMath::Max(HeightOf(Eaten), Round * 3.0)), 0.5f, -0.1f));
 	}
 
 	/** Rip Away: one long strip out of the enemy, over the way to the hand, and into the arm. */
@@ -359,6 +375,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Fist_Basic"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Fist_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Fist_Ultimate"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Fist_Ultimate"), EMoment::Eaten, Burst, ESize::Body, 150.0f, 3},
 		{TEXT("Void_Fist_Movement"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 3},
 		{TEXT("Void_Fist_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 
@@ -380,7 +397,9 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_AnyStrike"), EMoment::AllRound, &AllRound, EForm::Tear},
 
 		{TEXT("Void_Fist_Support"), EMoment::While, &MouthsInThePalms, EForm::Mouth},
+		{TEXT("Void_Fist_Support"), EMoment::Eaten, &OneBite, EForm::Mouth},
 		{TEXT("Void_Fist_Heavy"), EMoment::Way, &OneThickArm, EForm::Arm},
+		{TEXT("Void_Fist_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Fist_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Fist_Ultimate"), EMoment::Way, &MouthOverTheEnemy, EForm::Mouth},
 		{TEXT("Void_Fist_Movement"), EMoment::Hit, &HoldTheFeet, EForm::Arm},
@@ -390,11 +409,14 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Support"), EMoment::While, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
 		{TEXT("Void_Whip_Support"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Heavy"), EMoment::Way, &ThreeLashes, EForm::Arm},
+		{TEXT("Void_Whip_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Whip_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Ultimate"), EMoment::Way, &RingBeatingOutward, EForm::Arm},
+		{TEXT("Void_Whip_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Whip_Movement"), EMoment::Leave, &PulledUnder, EForm::Hole, EForm::Arm},
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, &SetDown, EForm::Hole, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, &RingClosing, EForm::Arm},
+		{TEXT("Void_Whip_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Whip_Special"), EMoment::Hit, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 	};

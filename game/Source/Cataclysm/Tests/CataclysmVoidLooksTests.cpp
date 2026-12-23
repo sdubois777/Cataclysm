@@ -203,6 +203,44 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksEndTest, "Cataclysm.VoidLooks.AMout
 	return true;
 }
 
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksMostTest, "Cataclysm.VoidLooks.AtMostTwelveEnemiesWearOneAndTheOldestClosesFirst")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;
+	const auto Wound = [&](int32 Index) -> ACataclysmModelLook*
+	{
+		ACataclysmImpCharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0 * Index, 900.0, 96.0), FRotator::ZeroRotator);
+		if (!Enemy)
+		{
+			return nullptr;
+		}
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = Enemy->GetActorLocation();
+		Place.Body = Enemy;
+		return Cast<ACataclysmModelLook>(Look.Begin(*User, TEXT("Void_Fist_Heavy"), EMoment::Wound, TEXT("Void"), Place, Enemy->GetRootComponent()));
+	};
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TArray<ACataclysmModelLook*> Worn;
+	for (int32 Index = 0; Index < ACataclysmModelLook::MostEnemies; ++Index)
+	{
+		Worn.Add(Wound(Index));
+		if (!TestNotNull(TEXT("twelve in one frame are shown"), Worn.Last()))
+		{
+			return false;
+		}
+	}
+	TestNull(TEXT("THE THIRTEENTH OF THE SAME FRAME IS LEFT OUT"), Wound(12));
+	TestFalse(TEXT("and takes nobody's place"), Worn[0]->IsEnding());
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestNotNull(TEXT("one of a later frame is shown"), Wound(13));
+	TestTrue(TEXT("the oldest closes for it"), Worn[0]->IsEnding());
+	TestFalse(TEXT("and only that one"), Worn[1]->IsEnding());
+	return true;
+}
+
 #undef CATACLYSM_VOID_LOOKS_TEST
 
 #endif // WITH_AUTOMATION_TESTS

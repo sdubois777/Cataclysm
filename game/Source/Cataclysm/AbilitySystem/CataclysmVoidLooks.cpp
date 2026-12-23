@@ -15,9 +15,51 @@ namespace CataclysmVoidLooksFile
 	/** By this an actor is known for one of these, because other damage types show models too. */
 	const FName Mine(TEXT("VoidLook"));
 
+	/** Whether it is on an enemy, of which one use may reach forty. */
+	bool IsOnAnEnemy(EMoment Moment)
+	{
+		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten;
+	}
+
+	/** One that is shown, and since which frame. */
+	struct FShown
+	{
+		TWeakObjectPtr<ACataclysmModelLook> Look;
+		uint64 InFrame = 0;
+	};
+	TArray<FShown>& ShownOf(const FCataclysmVoidLook& Row)
+	{
+		static TMap<const FCataclysmVoidLook*, TArray<FShown>> All;
+		return All.FindOrAdd(&Row);
+	}
+
+	/** As for an effect: with twelve of one row on enemies the oldest closes, and none more comes when all twelve are of this frame. */
+	bool MakeRoomFor(const FCataclysmVoidLook& Row)
+	{
+		TArray<FShown>& Now = ShownOf(Row);
+		Now.RemoveAll([](const FShown& One) { return !One.Look.IsValid() || One.Look->IsEnding(); });
+		TArray<uint64> Began;
+		for (const FShown& One : Now)
+		{
+			Began.Add(One.InFrame);
+		}
+		const int32 Ends = FCataclysmSkillVisuals::HowManyToEnd(Began, ACataclysmModelLook::MostEnemies, GFrameCounter);
+		for (int32 Index = 0; Index < Ends; ++Index)
+		{
+			Now[Index].Look->Close();
+		}
+		Now.RemoveAt(0, FMath::Max(0, Ends));
+		return Ends != INDEX_NONE;
+	}
+
 	/** Shows everything one row says, and answers the first of it. The others belong to the first, so that they end with it. */
 	ACataclysmModelLook* ShowOne(const FCataclysmVoidLook& Row, const FCataclysmVoidScene& Scene)
 	{
+		const bool bCounts = IsOnAnEnemy(Row.Moment);
+		if (bCounts && !MakeRoomFor(Row))
+		{
+			return nullptr;
+		}
 		TArray<FCataclysmVoidPart> Parts;
 		Row.Compose(Scene, Parts);
 		ACataclysmModelLook* First = nullptr;
@@ -37,6 +79,10 @@ namespace CataclysmVoidLooksFile
 			{
 				First = Made;
 			}
+		}
+		if (bCounts && First)
+		{
+			ShownOf(Row).Add({First, GFrameCounter});
 		}
 		return First;
 	}
