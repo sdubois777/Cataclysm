@@ -338,6 +338,42 @@ size. The skills are read once a frame, and what only the pop-up over a skill's 
 
 ---
 
+## 2026-12-23 — A creature standing still keeps the ground it found
+
+**SAID FIRST.** Nobody has played it, no Unreal test had run on it when this was written, and what it saves is not measured. If the test fight shows
+no gain, it goes out again.
+
+**WHAT CHANGES.** The engine searches the ground under every walking character in every frame (issue #3032). A creature that has not moved now keeps
+the ground it found, when that ground is the dungeon floor's own. A creature that moved or was moved, changed its size or stands on anything else
+searches in the same frame as before, and so does every creature when the floor is built again, moved, removed or stops being solid.
+
+**ONE DIFFERENCE.** When something solid is raised where a creature stands, such as Upthrust's wall, the search that lets the engine push the creature
+out of it runs at most 0.2 seconds later than before: every standing creature searches again at least five times a second.
+
+**WHICH GROUND IS KEPT:** the floor's blocks, and the round or oval floor of a boss room. **WHICH IS NOT:** the hidden chamber, stairs, pillars, gates,
+stands, obstacles, raised walls, seals and another character. The player's character and summoned minions are not changed.
+
+**THE FLOOR IS NOT DECLARED FIXED,** which is how the engine itself would allow this. The creatures' movement decides it instead
+(`UCataclysmCreatureMovement`), so the drawing, the light and the walkable ground are made exactly as before.
+
+---
+
+## 2026-12-23 — An immunity to slows takes away only what makes a creature slower
+
+**SAID FIRST.** Nobody has played it, and no Unreal test had run on it when this was written.
+
+**THE RULE.** A creature immune to slows loses nothing that makes it faster. Ruled by the coordinating session on 2026-12-23. Its text on Drums of
+War says "Increases nearby allies move speed and attack speed by 50%", and until now a creature immune to slows walked without that 50%. Commander's
+increase, the Vengeful Wraiths rule's and an aura's were kept already, so Drums of War was the one exception.
+
+**WHAT RAISES:** Commander, Drums of War, the Vengeful Wraiths rule, an aura's faster walk. **WHAT SLOWS:** Cripple, Ground Down, the slow of both
+speeds, an ailment's two slows, an aura's slower walk.
+
+**THE IMMUNITY IS LOOKED UP ONLY WHILE SOMETHING SLOWS THE CREATURE.** It was looked up in every frame for every creature (issue #3032). With no slow
+the answer changes nothing, so no other speed changes. A test compares the old formula and the new one over 512 combinations.
+
+---
+
 ## 2026-12-23 — Unreal tests and builds wait less, and give way to a game being played
 
 **SAID FIRST.** Nobody has played it. What the changes save was not measured when this was written; the pull request holds the figures.
