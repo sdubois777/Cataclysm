@@ -133,6 +133,9 @@ struct FCataclysmThresholdCrossing
 	 */
 	bool bUnmarked = false;
 
+	/** Whether this is a practice fight, which costs no run (`UCataclysmKeptCampaign::IsKeptIn`). */
+	bool bPracticeFight = false;
+
 	/**
 	 * Whether the player is asked: below the threshold now, and at or past it
 	 * once it is on. ONLY THE CROSSING ASKS, a reading of the design's "would
@@ -343,6 +346,12 @@ public:
 		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "
 			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills. If the "
 			 "double kills the player, the run is lost.");
+
+	/** The same in a practice fight, whose double is as real but whose end costs no run: nothing of the fight is kept. */
+	static constexpr const TCHAR* ThresholdConsequenceInPractice =
+		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "
+			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills. If the "
+			 "double kills the player, the practice fight is over.");
 
 	/**
 	 * Whether the character wearing this stands at or past its tier's threshold with no mark, as one its double killed

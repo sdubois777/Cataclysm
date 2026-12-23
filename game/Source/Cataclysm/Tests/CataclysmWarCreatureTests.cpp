@@ -963,6 +963,53 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverWingFlapTest,
 	return true;
 }
 
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverAndCenturionSwingTest,
+	"Cataclysm.WarCreatures.TheDiversAndTheCenturionsBlowsLandWhenTheirSwingsConnect")
+{
+	using namespace CataclysmWarCreatureTest;
+	// UNTIL 2026-12-23 EACH BLOW LANDED AS ITS SWING BEGAN, before the player could see it. Every swing in turn, and once
+	// round to the first again. THE CONTROL is a hundredth of a second before each.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Swings = [this, World](ACataclysmDressedCreatureCharacter* Who, const FVector& At, const TArray<float>& Strikes)
+	{
+		ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, At + FVector(90.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a creature and its target"), Who && Target))
+		{
+			return;
+		}
+		Who->SetAttackDamage(50.0f);
+		for (int32 Swing = 0; Swing <= Strikes.Num(); ++Swing)
+		{
+			const FString Which = FString::Printf(TEXT("%s, swing %d"), *Who->GetClass()->GetName(), Swing + 1);
+			const float Before = WarCreatureTestHealthOf(Target);
+			Who->AttackTarget(Target);
+			TestEqual(*(Which + TEXT(": NOTHING LANDS AS IT BEGINS")), WarCreatureTestHealthOf(Target), Before, 0.01f);
+			const float Rate = Who->LastPlayedRate > 0.0f ? Who->LastPlayedRate : 1.0f;
+			const float Due = Strikes[Swing % Strikes.Num()] / Rate;
+			World->TimeSeconds += Due - 0.01;
+			TestFalse(*(Which + TEXT(": control: nor just before it connects")), Who->LandPendingBasicAttack());
+			World->TimeSeconds += 0.02;
+			TestTrue(*(Which + TEXT(": IT LANDS WHEN IT CONNECTS")), Who->LandPendingBasicAttack());
+			TestTrue(*(Which + TEXT(": and hurts")), WarCreatureTestHealthOf(Target) < Before);
+			World->TimeSeconds += 2.0;
+		}
+	};
+	using Diver = ACataclysmDiverCharacter;
+	using Centurion = ACataclysmCenturionCharacter;
+	const FVector Away(0.0f, 3000.0f, 0.0f);
+	Swings(SpawnWarCreature<Diver>(World, FVector::ZeroVector), FVector::ZeroVector,
+		   {Diver::BladeCutAStrikeSeconds, Diver::BladeCutBStrikeSeconds});
+	Swings(SpawnWarCreature<Centurion>(World, Away), Away,
+		   {Centurion::GreatswordAStrikeSeconds, Centurion::GreatswordBStrikeSeconds, Centurion::GreatswordCStrikeSeconds,
+			Centurion::GreatswordDStrikeSeconds});
+	return true;
+}
+
 CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverDressedTest, "Cataclysm.Diver.ItWearsSerathAndHidesThePlaceholder")
 {
 	using namespace CataclysmWarCreatureTest;

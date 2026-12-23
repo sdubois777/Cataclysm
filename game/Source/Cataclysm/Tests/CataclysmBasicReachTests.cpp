@@ -1932,12 +1932,14 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicAttackTellsBuffsTest,
 		}
 		return Granted;
 	};
-	const auto Fissures = [World]()
+	// BESIDE ONE PLAYER: an earlier player's fissure closes while a later one swings.
+	const auto Fissures = [World](const FVector& Home)
 	{
 		int32 Count = 0;
 		for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
 		{
-			Count += IsValid(*It) && It->Kind == ECataclysmTerrainKind::Fissure ? 1 : 0;
+			Count += IsValid(*It) && It->Kind == ECataclysmTerrainKind::Fissure
+				&& FVector::Dist2D(It->GetActorLocation(), Home) < 20.0f * M ? 1 : 0;
 		}
 		return Count;
 	};
@@ -1987,7 +1989,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicAttackTellsBuffsTest,
 			ReachLandEveryProjectile(World, Done);
 			return bConnected && ReachHealthOf(Enemy) < Before;
 		};
-		const auto Heard = [&]() { return This.bSlipstream ? Buff->CooldownsReturned : Fissures(); };
+		const auto Heard = [&]() { return This.bSlipstream ? Buff->CooldownsReturned : Fissures(Home); };
 
 		const int32 AtFirst = Heard();
 		if (!TestTrue(*FString::Printf(TEXT("set-up: a %s's click lands"), This.Weapon), ClickLands()))
@@ -2007,6 +2009,36 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicAttackTellsBuffsTest,
 		TestEqual(*FString::Printf(TEXT("A %s'S BASIC ATTACK IS A BLOW FOR THE RUNNING %s"), This.Weapon, *Buff->SkillName),
 				  Heard(), AtFirst + 1);
 	}
+	return true;
+}
+
+/**
+ * An attack held on an enemy that comes over to the player's side, as Dominion and the thrall skills bring one, ends as it
+ * does on one that dies. Until 2026-12-23 it stayed the target. THE CONTROL is the same held attack before it changes sides.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmHeldAttackOnAnAllyTest,
+	"Cataclysm.BasicReach.AnAttackHeldOnAnEnemyEndsWhenItFightsForThePlayer")
+{
+	using namespace CataclysmBasicReachTest;
+	FReachWorld Made;
+	if (!TestNotNull(TEXT("a world"), Made.World))
+	{
+		return false;
+	}
+	FReachRig Rig(Made.World, FVector::ZeroVector, TEXT("Sword"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(Made.World, FVector(1.2f * M, 0.0f, 0.0f));
+	if (!Rig.IsUsable(*this, TEXT("Sword"), Row, Basic) || !TestNotNull(TEXT("an enemy"), Enemy))
+	{
+		return false;
+	}
+	Rig.Controller->PressOnAnEnemyForTest(Enemy);
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestTrue(TEXT("CONTROL: held on an enemy, it stays the target"), Rig.Controller->PendingAttackForTest() == Enemy);
+	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestNull(TEXT("NOW ON THE PLAYER'S SIDE, IT IS NOT"), Rig.Controller->PendingAttackForTest());
 	return true;
 }
 

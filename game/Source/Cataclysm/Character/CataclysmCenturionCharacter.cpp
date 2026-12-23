@@ -49,8 +49,8 @@ ACataclysmCenturionCharacter::ACataclysmCenturionCharacter()
 	// 1.200, 1.267, 1.267 and 1.467 s, each inside the 1.6 s interval, so each plays at its authored speed.
 	SwingClipNames = {TEXT("PrimaryAttack_A_Slow"), TEXT("PrimaryAttack_B_Slow"), TEXT("PrimaryAttack_C_Slow"),
 					  TEXT("PrimaryAttack_D_Slow")};
-	// NOT MEASURED: none of these four has been read for the moment it connects, so each swing lands at once.
-	SwingStrikeSeconds = {};
+	SwingStrikeSeconds = {GreatswordAStrikeSeconds, GreatswordBStrikeSeconds, GreatswordCStrikeSeconds,
+						  GreatswordDStrikeSeconds};
 	// 2.167 s, its one death.
 	DeathClipNames = {TEXT("Death_Bwd")};
 	// IN THE ORDER OF `EnemyAbilities`: `Ability_Q_Catch` (1.167 s) and `Ability_Q_Throw` (2.500 s).

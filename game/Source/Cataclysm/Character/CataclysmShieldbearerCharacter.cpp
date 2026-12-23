@@ -42,6 +42,8 @@ ACataclysmShieldbearerCharacter::ACataclysmShieldbearerCharacter()
 	DeathClipNames = {TEXT("Death")};
 	AbilityClipNames = {TEXT("Q_swing_B")};
 	AbilityReleaseSeconds = {WideSwingReleaseSeconds};
+	// WHAT IS LEFT OF THE CLIP AFTER THE BLOW, up to 2.75 s, ends as soon as it walks.
+	AbilitiesItStandsFor = {WideSwingAbility};
 	CapsuleHalfHeightCm = ShieldbearerCapsuleHalfHeight;
 	// FOUR SIDES, FOUR CLIPS, each 1.167 s and additive.
 	SetHitReactionClipsIn(AnimationFolderPath, TEXT("HitReact_Front"), TEXT("HitReact_Back"), TEXT("HitReact_Left"),
