@@ -701,7 +701,7 @@ python tools/unreal_build.py build
 python tools/run_editor_python.py tools/generate_player_movements.py
 ```
 
-Without one of them its skill makes the old punch, and the game does not say so. `package_game.py` therefore refuses to start and
+Without one of them its skill makes the old punch, and the game does not say so. `tools/package_game.py` therefore refuses to start and
 names each clip that `CataclysmSkillMovements.cpp` asks for and that is missing.
 
 ## Measuring the frame rate
