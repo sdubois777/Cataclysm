@@ -892,7 +892,11 @@ def lid_place(turn, share, seed, lift=0.0, flat=0.0):
     side_way, up_way = side / round_, up / round_
     # THE FLESH IS THICK AT THE LID and folds once more behind it.
     thick = np.interp(share, (0, 0.10, 0.2, 0.30, 0.42, 0.55, 0.75, 1), (0.02, 0.05, 0.13, 0.17, 0.12, 0.17, 0.14, 0.06))
-    thick = thick * (1 + 0.26 * np.sin(2 * turn + p[0]) + 0.20 * np.sin(5 * turn + p[1]) + 0.13 * np.sin(9 * turn + p[2])) + lift
+    thick = thick * (1 + 0.26 * np.sin(2 * turn + p[0]) + 0.20 * np.sin(5 * turn + p[1]) + 0.13 * np.sin(9 * turn + p[2]))
+    # CREASES run from the lid outward at uneven places, and between them the flesh hangs in bags.
+    q = np.random.default_rng(seed + 21)
+    creases = np.stack((np.cumsum(q.uniform(0.35, 1.15, 9)), q.uniform(0.05, 0.12, 9), q.uniform(0.3, 1.0, 9)), 1)
+    thick = np.maximum(thick * (1 - 0.55 * Mouth.marks(turn, creases) * step(share, 0.18, 0.30)), 0.02) + lift
     b = np.radians(np.where(share < 0.2, out - (0.2 - share) * 40, out))
     r = 1 + thick
     point = np.stack((r * np.cos(b), r * np.sin(b) * side_way, r * np.sin(b) * up_way), -1)
@@ -972,7 +976,7 @@ def large_eye(seed: int, size=39.0) -> Body:
     """The eye that hangs in the air: ball, lids, the sack behind it, and short arms round its rim and at its back."""
     rng = np.random.default_rng(seed + 300)
     parts = [scaled(_ball(18, (12, 24, 36, 48, 62, 78, 98)), size)]
-    parts.append(scaled(_lids(26, (0.0, 0.1, 0.2, 0.26, 0.34, 0.42, 0.52, 0.64, 0.80, 1.0), seed), size))
+    parts.append(scaled(_lids(38, (0.0, 0.1, 0.2, 0.26, 0.34, 0.42, 0.52, 0.64, 0.80, 1.0), seed), size))
     count = 9
     for k in range(count):
         turn = 2 * np.pi * (k + rng.uniform(0.15, 0.85)) / count
