@@ -3487,6 +3487,7 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			Bolt->CarriesAMachinesBlow(this, AimedAt, Figures, Factor);
 			Bolt->JoinsAUse(Shot, Number);
 			BoltsOfTheLastShot.Add(Bolt);
+			UCataclysmMinionBodyComponent::Throws(*this, *Bolt);
 		}
 		return Bolt;
 	};

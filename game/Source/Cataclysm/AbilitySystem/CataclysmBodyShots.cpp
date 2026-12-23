@@ -16,6 +16,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -31,6 +32,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -45,12 +47,16 @@
 #endif
 
 /**
- * `-CataclysmBodyShots=<folder>`: DEVELOPMENT ONLY. Puts War's machines, the iron jaw and the lantern staff on a dungeon floor,
+ * `-CataclysmBodyShots=<folder>`: DEVELOPMENT ONLY. Puts War's machines, the iron jaw, the lantern staff and Death's servants on a dungeon floor,
  * saves pictures of them from the game's own camera, and quits. `tools/body_shots.py` starts it. It has no automated test: it is
  * a camera, and its pictures are its check. The way it finds its floor is `CataclysmReaperShots.cpp`'s.
  *
  * The scene `film` saves 30 pictures a second of machines being placed, striking, going off and ending. The scene `cost` saves
  * none: it logs the frame time of twenty Ballistas in a fight, with their bodies and with the plain cone in turn.
+ *
+ * THE SCENES `servants` AND `servants_5m` ARE A REAL FIGHT, filmed: the four rise, run to an enemy, strike it by their own brains and
+ * fall apart. THE GAME'S FLOOR IS BRIGHT GREY BLOCKS TODAY. The scenes `room` and those of the servants stand on the films' own stone
+ * (`/Game/Film`, made for the run by death-looks' generate_film_stone.py and not kept), the servants on that stone almost black.
  */
 namespace CataclysmBodyShots
 {
@@ -63,6 +69,11 @@ namespace CataclysmBodyShots
 	constexpr float StrikesAtSeconds[] = {1.4f, 2.4f};
 	constexpr float GoesOffAtSeconds = 3.0f;
 	constexpr float EndsAtSeconds = 4.2f;
+	/** The servants' fight: how long it is filmed, and when they end. */
+	constexpr float FightSeconds = 9.0f;
+	constexpr float FightEndsAtSeconds = 7.0f;
+	/** How bright the films' stone is as a dark floor. Its own number is 0.5. */
+	constexpr float DarkStone = 0.08f;
 	constexpr int32 CostTurns = 12;
 	constexpr int32 CostFrames = 300;
 	constexpr int32 CostFramesLeftOut = 120;
@@ -91,6 +102,14 @@ namespace CataclysmBodyShots
 		FVector2D At = FVector2D::ZeroVector;
 	};
 
+	enum class EStone : uint8
+	{
+		/** The floor and the walls as the game has them. */
+		AsTheyAre,
+		OurStone,
+		DarkStone,
+	};
+
 	struct FScene
 	{
 		FString Name;
@@ -98,6 +117,9 @@ namespace CataclysmBodyShots
 		float CameraCm = 800.0f;
 		bool bFilm = false;
 		bool bCost = false;
+		/** Filmed while what stands here fights an enemy by its own brain. */
+		bool bFight = false;
+		EStone Stone = EStone::AsTheyAre;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -137,12 +159,20 @@ namespace CataclysmBodyShots
 					   {EMade::Trap, TEXT("War_Dagger_Special"), War, FVector2D(20, 240)},
 					   {EMade::Trap, AnySkill, War, FVector2D(-190, 340)},
 					   {EMade::Trap, TEXT("War_Whip_Special"), War, FVector2D(-230, 0)}});
+		const TArray<FStand> Servants = {{EMade::Minion, nullptr, TEXT("BarrowGuard"), FVector2D(60, -330)},
+										 {EMade::Minion, nullptr, TEXT("BoneReaper"), FVector2D(190, -150)},
+										 {EMade::Minion, nullptr, TEXT("Husk"), FVector2D(-150, -180)},
+										 {EMade::Minion, nullptr, TEXT("SkeletalMage"), FVector2D(-190, -400)}};
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
 				{TEXT("things"), Things},
 				{TEXT("film"), Moving, 800.0f, /*bFilm=*/true},
 				{TEXT("cost"), {}, 1200.0f, false, /*bCost=*/true},
+				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
+				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::DarkStone},
+				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
+				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone},
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -156,6 +186,9 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<AActor>> Staged;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Enemy;
+		TWeakObjectPtr<ACataclysmDungeonFloor> Floor;
+		/** What the floor's parts wear in the game: the ground's and the walls'. */
+		TWeakObjectPtr<UMaterialInterface> OwnLooks[2];
 		TArray<FScene> Scenes;
 		/** The table with the bodies the game does not place yet, and what holds it. */
 		TArray<FCataclysmMinionBody> Table;
@@ -250,6 +283,9 @@ namespace CataclysmBodyShots
 			{
 				Run.World = World;
 				Run.Player = Player;
+				Run.Floor = GameMode->CurrentFloor;
+				Run.OwnLooks[0] = Run.Floor->Ground->GetMaterial(0);
+				Run.OwnLooks[1] = Run.Floor->Walls->GetMaterial(0);
 				Run.Middle = OpenGround(*GameMode->CurrentFloor);
 				return true;
 			}
@@ -378,6 +414,58 @@ namespace CataclysmBodyShots
 		Run.Staged.Reset();
 	}
 
+	/** What the floor and the walls wear in this scene. */
+	void LayTheStone(const FRun& Run, const FScene& Scene)
+	{
+		ACataclysmDungeonFloor* const Floor = Run.Floor.Get();
+		if (!Floor)
+		{
+			return;
+		}
+		UInstancedStaticMeshComponent* const Parts[2][2] = {{Floor->Ground, Floor->ChamberGround}, {Floor->Walls, Floor->ChamberWalls}};
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			UMaterialInterface* Look = Run.OwnLooks[Which].Get();
+			if (Scene.Stone != EStone::AsTheyAre)
+			{
+				const TCHAR* const File = Which == 0 ? TEXT("/Game/Film/M_Film_Floor.M_Film_Floor") : TEXT("/Game/Film/M_Film_Wall.M_Film_Wall");
+				UMaterialInterface* const Stone = LoadObject<UMaterialInterface>(nullptr, File);
+				UE_CLOG(!Stone, LogCataclysm, Error, TEXT("BODY SHOTS: %s stands on the game's own floor, because there is no %s"), *Scene.Name, File);
+				UMaterialInstanceDynamic* const Dark =
+					Stone && Scene.Stone == EStone::DarkStone ? UMaterialInstanceDynamic::Create(Stone, Floor) : nullptr;
+				if (Dark)
+				{
+					Dark->SetScalarParameterValue(TEXT("Bright"), DarkStone);
+				}
+				Look = Dark ? Dark : Stone ? Stone : Look;
+			}
+			for (UInstancedStaticMeshComponent* const Part : Parts[Which])
+			{
+				if (Part)
+				{
+					Part->SetMaterial(0, Look);
+				}
+			}
+		}
+	}
+
+	/** An enemy that does nothing and does not die. */
+	void PutTheEnemy(FRun& Run, const FVector& At)
+	{
+		if (Run.Enemy.IsValid())
+		{
+			Run.Enemy->Destroy();
+		}
+		FActorSpawnParameters Parameters;
+		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Run.Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(Run.Middle + At, FRotator::ZeroRotator, Parameters);
+		if (Run.Enemy.IsValid())
+		{
+			Run.Enemy->DetachFromControllerPendingDestroy();
+			Run.Enemy->SetHealth(1.0e9f);
+		}
+	}
+
 	void Stage(FRun& Run, const FScene& Scene)
 	{
 		ClearTheStage(Run);
@@ -412,6 +500,10 @@ namespace CataclysmBodyShots
 		{
 			// STAGED ANEW with every file at hand, so that their opening is filmed too.
 			Stage(Run, Scene);
+			if (Scene.bFight)
+			{
+				PutTheEnemy(Run, FVector(0.0, 300.0, 100.0));
+			}
 		}
 		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
 		for (int32 Index = 0; Index < Run.Staged.Num(); ++Index)
@@ -419,6 +511,15 @@ namespace CataclysmBodyShots
 			ACataclysmMinion* const Minion = Cast<ACataclysmMinion>(Run.Staged[Index].Get());
 			if (!Minion)
 			{
+				continue;
+			}
+			if (Scene.bFight)
+			{
+				// THEIR OWN BRAINS DO THE REST.
+				if (IsNow(FightEndsAtSeconds))
+				{
+					Minion->HandleDeath();
+				}
 				continue;
 			}
 			const bool bTrap = Scene.Stands[Index].Made == EMade::Trap;
@@ -441,10 +542,10 @@ namespace CataclysmBodyShots
 		}
 		if (Since % FramesPerFilmPicture == 0)
 		{
-			FScreenshotRequest::RequestScreenshot(Run.Folder / TEXT("film") / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
+			FScreenshotRequest::RequestScreenshot(Run.Folder / Scene.Name / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
 												  /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		}
-		return Since < FMath::RoundToInt(FilmSeconds * FramesPerSecond);
+		return Since < FMath::RoundToInt((Scene.bFight ? FightSeconds : FilmSeconds) * FramesPerSecond);
 	}
 
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
@@ -479,14 +580,7 @@ namespace CataclysmBodyShots
 			Run.Shown.Emplace(On ? TConstArrayView<FCataclysmMinionBody>(Run.Table) : TConstArrayView<FCataclysmMinionBody>());
 			if (!Run.Enemy.IsValid())
 			{
-				FActorSpawnParameters Parameters;
-				Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-				Run.Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(Run.Middle + FVector(350.0, 0.0, 100.0), FRotator::ZeroRotator, Parameters);
-				if (Run.Enemy.IsValid())
-				{
-					Run.Enemy->DetachFromControllerPendingDestroy();
-					Run.Enemy->SetHealth(1.0e9f);
-				}
+				PutTheEnemy(Run, FVector(350.0, 0.0, 100.0));
 			}
 			for (int32 Index = 0; Index < CostMinions; ++Index)
 			{
@@ -530,6 +624,7 @@ namespace CataclysmBodyShots
 		const FScene& Scene = Run.Scenes[Run.Scene];
 		if (Run.Frame == 0)
 		{
+			LayTheStone(Run, Scene);
 			Stage(Run, Scene);
 		}
 		const int32 Taken = FMath::RoundToInt(SettleSeconds * FramesPerSecond);
@@ -561,6 +656,11 @@ namespace CataclysmBodyShots
 			return true;
 		}
 		Run.Frame = 0;
+		if (Run.Enemy.IsValid())
+		{
+			// ONLY FOR THE SCENE IT WAS PUT THERE FOR.
+			Run.Enemy->Destroy();
+		}
 		if (++Run.Scene < Run.Scenes.Num())
 		{
 			return true;

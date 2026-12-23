@@ -2,8 +2,72 @@
 
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 
+/**
+ * Death's four servants. Their clips come from `tools/own_bodies_death.py`, and `tools/tests/test_own_bodies_death.py` holds these rows
+ * to it: the heights, the lengths, the pace of the feet and the place of the Mage's mouth. ONE WHOSE MESH IS NOT IN THE CONTENT YET keeps the
+ * plain cone until the file is there.
+ */
+#define CATACLYSM_SERVANT(Name) TEXT("/Game/Models/DeathServants/SK_" Name ".SK_" Name)
+#define CATACLYSM_SERVANT_CLIP(Name) TEXT("/Game/Models/DeathServants/Clips/AS_" Name ".AS_" Name)
+
+namespace CataclysmMinionBodiesDeathFile
+{
+	/** The height of the figure the meshes and the clips were made on. */
+	constexpr float MadeCm = 180.0f;
+	/** The pace the feet keep to the floor at: that of all four in `game/Data/MinionTypes.csv`. */
+	constexpr float FeetCmPerSecond = 440.0f;
+}
+
 TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::Death()
 {
-	// NO MODEL IS FINISHED YET, so these minions keep the plain cone.
-	return {};
+	using namespace CataclysmMinionBodiesDeathFile;
+	static const FCataclysmMinionBody Rows[] = {
+		{.TypeName = TEXT("BarrowGuard"),
+		 .Skeletal = CATACLYSM_SERVANT("BarrowGuard"),
+		 .Clips = {.Rises = CATACLYSM_SERVANT_CLIP("BarrowGuard_Rises"),
+				   .Waits = CATACLYSM_SERVANT_CLIP("BarrowGuard_Waits"),
+				   .Walks = CATACLYSM_SERVANT_CLIP("BarrowGuard_Runs"),
+				   .Strikes = CATACLYSM_SERVANT_CLIP("BarrowGuard_Strikes"),
+				   .FallsApart = CATACLYSM_SERVANT_CLIP("BarrowGuard_FallsApart"),
+				   .WalkMadeCmPerSecond = FeetCmPerSecond},
+		 .SkeletalSize = 205.0f / MadeCm,
+		 .EndSeconds = 0.6f},
+		// A RULE'S HUSKS ARE UP SOONER than those of Shallow Graves, which rise as long as the clip lasts.
+		{.TypeName = TEXT("Husk"),
+		 .Skeletal = CATACLYSM_SERVANT("Husk"),
+		 .Clips = {.Rises = CATACLYSM_SERVANT_CLIP("Husk_Rises"),
+				   .Waits = CATACLYSM_SERVANT_CLIP("Husk_Waits"),
+				   .Walks = CATACLYSM_SERVANT_CLIP("Husk_Lurches"),
+				   .Strikes = CATACLYSM_SERVANT_CLIP("Husk_Strikes"),
+				   .FallsApart = CATACLYSM_SERVANT_CLIP("Husk_FallsApart"),
+				   .WalkMadeCmPerSecond = FeetCmPerSecond,
+				   .RaisedRisesInSeconds = 0.6f},
+		 .SkeletalSize = 165.0f / MadeCm,
+		 .EndSeconds = 0.6f},
+		{.TypeName = TEXT("BoneReaper"),
+		 .Skeletal = CATACLYSM_SERVANT("BoneReaper"),
+		 .Clips = {.Rises = CATACLYSM_SERVANT_CLIP("BoneReaper_Rises"),
+				   .Waits = CATACLYSM_SERVANT_CLIP("BoneReaper_Waits"),
+				   .Walks = CATACLYSM_SERVANT_CLIP("BoneReaper_Strides"),
+				   .Strikes = CATACLYSM_SERVANT_CLIP("BoneReaper_Strikes"),
+				   .FallsApart = CATACLYSM_SERVANT_CLIP("BoneReaper_FallsApart"),
+				   .WalkMadeCmPerSecond = FeetCmPerSecond},
+		 .SkeletalSize = 290.0f / MadeCm,
+		 .EndSeconds = 0.9f},
+		{.TypeName = TEXT("SkeletalMage"),
+		 .Skeletal = CATACLYSM_SERVANT("SkeletalMage"),
+		 .Clips = {.Rises = CATACLYSM_SERVANT_CLIP("SkeletalMage_Rises"),
+				   .Waits = CATACLYSM_SERVANT_CLIP("SkeletalMage_Waits"),
+				   .Walks = CATACLYSM_SERVANT_CLIP("SkeletalMage_Walks"),
+				   .Strikes = CATACLYSM_SERVANT_CLIP("SkeletalMage_Throws"),
+				   .FallsApart = CATACLYSM_SERVANT_CLIP("SkeletalMage_FallsApart"),
+				   .WalkMadeCmPerSecond = FeetCmPerSecond},
+		 .SkeletalSize = 185.0f / MadeCm,
+		 .ThrowsFrom = FVector(58.0f, 0.0f, 146.0f),
+		 .EndSeconds = 0.6f},
+	};
+	return Rows;
 }
+
+#undef CATACLYSM_SERVANT
+#undef CATACLYSM_SERVANT_CLIP

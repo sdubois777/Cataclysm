@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
@@ -118,6 +119,18 @@ void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, cons
 	else
 	{
 		Shown->StrikeWithParts(Target);
+	}
+}
+
+void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
+{
+	// ON ITS LINE AFTER THIS MUCH FLIGHT, so that it meets even an enemy close by where it strikes.
+	constexpr float OnItsLineWithinCm = 250.0f;
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (Shown && Shown->Body && Shown->Skeletal && !Shown->bEnded && !Shown->Body->ThrowsFrom.IsZero())
+	{
+		const FRotator Looks(0.0f, Minion.GetActorRotation().Yaw, 0.0f);
+		Bolt.IsDrawnFrom(Shown->Foot() + Looks.RotateVector(Shown->Body->ThrowsFrom), OnItsLineWithinCm);
 	}
 }
 
@@ -389,7 +402,9 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 	Skeletal->SetGenerateOverlapEvents(false);
 	Skeletal->SetRelativeLocationAndRotation(
 		FVector(0.0f, 0.0f, -Owner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()), Body->SkeletalTurned);
+	Skeletal->SetRelativeScale3D(FVector(Body->SkeletalSize));
 	Skeletal->SetSkeletalMeshAsset(FCataclysmReadyAssets::Get<USkeletalMesh>(Body->Skeletal));
+	FCataclysmMinionBodies::TellTheMaterials(*Skeletal, FCataclysmMinionBodies::SeedNumber, OwnShare());
 	// NO POSE IS WORKED OUT THAT NOBODY SEES, and one far away less often.
 	Skeletal->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Skeletal->bEnableUpdateRateOptimizations = true;
@@ -398,12 +413,26 @@ void UCataclysmMinionBodyComponent::MakeSkeletal()
 		// A CLIP NEVER MOVES THE MINION: where it goes is its brain's.
 		Plays->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
 	}
-	UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Clip(Body->Clips.Waits), /*bLooping=*/true);
-	if (Pose.PlacedAt != FCataclysmBodyPose::Never)
+	PlayWhatItDoes();
+	UAnimSequence* const Rises = Clip(Body->Clips.Rises);
+	if (Rises && Pose.PlacedAt != FCataclysmBodyPose::Never)
 	{
-		UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Clip(Body->Clips.Rises), /*PlayRate=*/1.0f,
-													/*BlendInSeconds=*/0.0f);
+		const bool bRaised = Owner->RisenAtSeconds >= 0.0f && Body->Clips.RaisedRisesInSeconds > 0.0f;
+		UCataclysmCreatureAnimInstance::PlayOneShot(
+			Skeletal, Rises, bRaised ? Rises->GetPlayLength() / Body->Clips.RaisedRisesInSeconds : 1.0f, /*BlendInSeconds=*/0.0f);
 	}
+}
+
+void UCataclysmMinionBodyComponent::PlayWhatItDoes()
+{
+	UAnimSequence* const Loop = Clip(bWalks ? Body->Clips.Walks : Body->Clips.Waits);
+	UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Loop, /*bLooping=*/true, /*PlayRate=*/1.0f,
+											 Loop ? OwnShare() * Loop->GetPlayLength() : 0.0f);
+}
+
+float UCataclysmMinionBodyComponent::OwnShare() const
+{
+	return static_cast<float>(FMath::Frac(static_cast<double>(Minion()->SpawnOrder) * 0.6180339887498949));
 }
 
 void UCataclysmMinionBodyComponent::End(ECataclysmBodyEnd How)
@@ -578,8 +607,7 @@ void UCataclysmMinionBodyComponent::Step()
 		if (bNow != bWalks)
 		{
 			bWalks = bNow;
-			UCataclysmCreatureAnimInstance::PlayLoop(Skeletal, Clip(bWalks ? Body->Clips.Walks : Body->Clips.Waits),
-													 /*bLooping=*/true);
+			PlayWhatItDoes();
 		}
 		if (bWalks && Body->Clips.WalkMadeCmPerSecond > 0.0f)
 		{

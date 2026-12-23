@@ -31,10 +31,11 @@ protected:
 		Loop = Instance->LoopClip;
 		LoopRate = Instance->LoopRate;
 		bLoopLooping = Instance->bLoopLooping;
+		bBonesLeaveTheirPlaces = Instance->bBonesLeaveTheirPlaces;
 		if (Instance->LoopRequests != LoopRequestsSeen)
 		{
 			LoopRequestsSeen = Instance->LoopRequests;
-			LoopTime = 0.0f;
+			LoopTime = Instance->LoopStartSeconds;
 			DeltaTimeRecord = FDeltaTimeRecord();
 			MarkerTickRecord.Reset();
 		}
@@ -66,6 +67,11 @@ protected:
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
+		if (bBonesLeaveTheirPlaces)
+		{
+			// EACH TIME: the engine clears this whenever it makes its list of bones anew, as at a change of detail.
+			GetRequiredBones().SetDisableRetargeting(true);
+		}
 		// NO MONTAGE IN THE SLOT: the loop alone, as the slot node passes its source through.
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
@@ -113,6 +119,7 @@ private:
 	UAnimSequence* Loop = nullptr;
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
+	bool bBonesLeaveTheirPlaces = false;
 	int32 LoopRequestsSeen = 0;
 	float LoopTime = 0.0f;
 	FDeltaTimeRecord DeltaTimeRecord;
@@ -127,6 +134,14 @@ private:
 FAnimInstanceProxy* UCataclysmCreatureAnimInstance::CreateAnimInstanceProxy()
 {
 	return new FCataclysmCreatureAnimInstanceProxy(this);
+}
+
+void UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh)
+{
+	if (UCataclysmCreatureAnimInstance* const Instance = On(Mesh))
+	{
+		Instance->bBonesLeaveTheirPlaces = true;
+	}
 }
 
 UCataclysmCreatureAnimInstance* UCataclysmCreatureAnimInstance::UseOn(USkeletalMeshComponent* Mesh)
@@ -175,7 +190,7 @@ bool UCataclysmCreatureAnimInstance::RefuseAdditiveOnSingleNode(const USkeletalM
 }
 
 bool UCataclysmCreatureAnimInstance::PlayLoop(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, bool bLooping,
-											  float PlayRate)
+											  float PlayRate, float StartSeconds)
 {
 	if (!Mesh || !Clip)
 	{
@@ -191,6 +206,7 @@ bool UCataclysmCreatureAnimInstance::PlayLoop(USkeletalMeshComponent* Mesh, UAni
 		Instance->LoopClip = Clip;
 		Instance->LoopRate = PlayRate;
 		Instance->bLoopLooping = bLooping;
+		Instance->LoopStartSeconds = StartSeconds;
 		++Instance->LoopRequests;
 		return true;
 	}
@@ -198,6 +214,10 @@ bool UCataclysmCreatureAnimInstance::PlayLoop(USkeletalMeshComponent* Mesh, UAni
 	// THE ONE SINGLE-NODE CALL FOR LOOPS. `tools/tests/test_creature_clips_go_through_one_helper.py` holds it here.
 	Mesh->PlayAnimation(Clip, bLooping);
 	Mesh->SetPlayRate(PlayRate);
+	if (StartSeconds > 0.0f)
+	{
+		Mesh->SetPosition(StartSeconds, /*bFireNotifies=*/false);
+	}
 	return true;
 }
 

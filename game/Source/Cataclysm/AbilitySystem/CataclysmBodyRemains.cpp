@@ -148,7 +148,9 @@ ACataclysmBodyRemains* ACataclysmBodyRemains::TakeOver(const UCataclysmMinionBod
 		{
 			Fallen->SetMaterial(Slot, Bones->GetMaterial(Slot));
 		}
+		FCataclysmMinionBodies::TellTheMaterials(*Fallen, FCataclysmMinionBodies::FallsAtNumber, static_cast<float>(World->GetTimeSeconds()));
 		UCataclysmCreatureAnimInstance::UseOn(Fallen);
+		UCataclysmCreatureAnimInstance::LetBonesLeaveTheirPlaces(Fallen);
 		// ONE THAT EXPLODES HAS NO FALLING CLIP: it stops as it stands and is drawn together.
 		const TCHAR* const Path = How == ECataclysmBodyEnd::Explodes ? Body->Clips.Waits : Body->Clips.FallsApart;
 		if (UAnimSequence* const Clip = FCataclysmReadyAssets::Get<UAnimSequence>(Path))

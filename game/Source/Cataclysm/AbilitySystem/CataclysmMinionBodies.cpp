@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -454,6 +455,27 @@ UStaticMeshComponent* FCataclysmMinionBodies::MakePart(AActor& Owner, USceneComp
 		}
 	}
 	return Made;
+}
+
+const FName FCataclysmMinionBodies::SeedNumber(TEXT("Seed"));
+const FName FCataclysmMinionBodies::FallsAtNumber(TEXT("FallsAt"));
+
+void FCataclysmMinionBodies::TellTheMaterials(UMeshComponent& Shown, FName Number, float Is)
+{
+	for (int32 Slot = 0; Slot < Shown.GetNumMaterials(); ++Slot)
+	{
+		UMaterialInterface* const Paint = Shown.GetMaterial(Slot);
+		float Was = 0.0f;
+		if (!Paint || !Paint->GetScalarParameterValue(Number, Was))
+		{
+			continue;
+		}
+		UMaterialInstanceDynamic* const Own = Cast<UMaterialInstanceDynamic>(Paint);
+		if (UMaterialInstanceDynamic* const Told = Own ? Own : Shown.CreateDynamicMaterialInstance(Slot, Paint))
+		{
+			Told->SetScalarParameterValue(Number, Is);
+		}
+	}
 }
 
 FCataclysmMinionBodies::FScopedRows::FScopedRows(TConstArrayView<FCataclysmMinionBody> Rows)

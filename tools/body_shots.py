@@ -1,4 +1,4 @@
-"""Take pictures of War's machines, the iron jaw and the lantern staff on a dungeon floor, from the game's own camera.
+"""Take pictures of War's machines, the iron jaw, the lantern staff and Death's servants on a dungeon floor, from the game's own camera.
 
     python tools/body_shots.py <worktree root> <a new or empty folder> [scene+scene]
 
@@ -23,7 +23,7 @@ from effect_shots import EDITOR, outside_the_repository
 MAP = "/Game/Maps/L_Dungeon"
 WIDTH, HEIGHT = 1920, 1080
 MOST_SECONDS = 2700.0
-#: What `CataclysmBodyShots.cpp` saves of the scene `film`.
+#: What `CataclysmBodyShots.cpp` saves of a scene that is filmed, in a folder of the scene's name.
 PICTURES_A_SECOND = 30
 QUIET_SECONDS = 60.0
 
@@ -75,13 +75,12 @@ def main(words: list[str]) -> int:
     lines = [line for line in play(root, folder, words[2] if len(words) == 3 else "").splitlines() if "BODY SHOTS" in line]
     print("\n".join(lines))
     print("\n".join(str(one) for one in sorted(folder.glob("*.png"))))
-    pictures = sorted((folder / "film").glob("*.png"))
-    if pictures:
-        film = folder / "film.mp4"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(PICTURES_A_SECOND), "-i", str(folder / "film" / "%04d.png"),
+    for scene in sorted({one.parent for one in folder.glob("*/0000.png")}):
+        film = folder / f"{scene.name}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(PICTURES_A_SECOND), "-i", str(scene / "%04d.png"),
                         "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                         str(film)], check=True)
-        print(f"{film}: {len(pictures)} pictures, {film.stat().st_size / 1e6:.1f} MB")
+        print(f"{film}: {len(list(scene.glob('*.png')))} pictures, {film.stat().st_size / 1e6:.1f} MB")
     # A MINION WITHOUT ITS BODY IS AN ERROR IN THE LOG, and the picture is not the one that was asked for.
     return 0 if any("BODY SHOTS: done" in line for line in lines) and not any("Error:" in line for line in lines) else 1
 

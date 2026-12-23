@@ -11,7 +11,9 @@
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTerrain.h"
@@ -32,11 +34,13 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -110,6 +114,13 @@ namespace CataclysmMinionBodiesTest
 			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
 			 .Clips = {.Waits = Waits, .Walks = Walks, .Strikes = Strikes, .FallsApart = FallsApart,
 					   .WalkMadeCmPerSecond = 500.0f}},
+			{.TypeName = TEXT("Husk"),
+			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
+			 .Clips = {.Rises = Strikes, .Waits = Waits, .RaisedRisesInSeconds = 0.25f}},
+			{.TypeName = TEXT("SkeletalMage"),
+			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
+			 .Clips = {.Waits = Waits, .Strikes = Strikes},
+			 .ThrowsFrom = FVector(57.0f, 0.0f, 146.0f)},
 		};
 	}
 
@@ -237,8 +248,8 @@ namespace CataclysmMinionBodiesTest
 		return Test.TestTrue(TEXT("set-up: it shows a body"), Shown && Shown->GetBody()) ? Shown : nullptr;
 	}
 
-	/** What is wrong with a table, a line each. */
-	TArray<FString> FaultsOf(TConstArrayView<const FCataclysmMinionBody*> Rows)
+	/** What is wrong with a table, a line each. With `NotMadeYet`, a mesh with bones that is not in the content is named there and is no fault. */
+	TArray<FString> FaultsOf(TConstArrayView<const FCataclysmMinionBody*> Rows, TArray<FString>* NotMadeYet = nullptr)
 	{
 		TArray<FString> Faults;
 		TSet<FString> Keys;
@@ -283,7 +294,15 @@ namespace CataclysmMinionBodiesTest
 			}
 			for (const FString& File : FCataclysmMinionBodies::FilesOf(*Row))
 			{
-				if (!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(File)))
+				if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(File)))
+				{
+					continue;
+				}
+				if (NotMadeYet && Row->Skeletal && File == Row->Skeletal)
+				{
+					NotMadeYet->Add(Key);
+				}
+				else
 				{
 					Faults.Add(Key + TEXT(": there is no ") + File);
 				}
@@ -331,9 +350,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesTableIsWhole,
 bool FCataclysmBodiesTableIsWhole::RunTest(const FString&)
 {
 	using namespace CataclysmMinionBodiesTest;
-	for (const FString& Fault : FaultsOf(FCataclysmMinionBodies::All()))
+	TArray<FString> NotMadeYet;
+	for (const FString& Fault : FaultsOf(FCataclysmMinionBodies::All(), &NotMadeYet))
 	{
 		AddError(Fault);
+	}
+	if (!NotMadeYet.IsEmpty())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("these keep the plain cone, for their body with bones is not made yet: ") + FString::Join(NotMadeYet, TEXT(", ")));
 	}
 	// CONTROL: a table with one of each fault is told so.
 	const FCataclysmBodyPart TwoHeadsAndSlow[] = {{.Mesh = Cube, .Lasts = 0.6f, .Job = ECataclysmBodyPartJob::Head},
@@ -1181,6 +1205,163 @@ bool FCataclysmBodiesWalk::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesThrows,
+	"Cataclysm.MinionBodies.ABoltIsSeenToLeaveTheMouthAndFliesAsBefore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesThrows::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	ACataclysmMinion* const Mage = Here.MakeDressed(TEXT("SkeletalMage"));
+	ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(13.0f * M, 0.0f, 0.0f));
+	if (!ShownBy(*this, Mage) || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	StopBrain(*Mage);
+	StopBrain(*Enemy);
+	Mage->SetActorRotation(FRotator::ZeroRotator);
+	Mage->FireShotOfBolts(Enemy, {});
+	ACataclysmProjectile* const Bolt =
+		Mage->BoltsOfTheLastShot.IsEmpty() ? nullptr : Cast<ACataclysmProjectile>(Mage->BoltsOfTheLastShot[0].Get());
+	if (!TestNotNull(TEXT("set-up: it fires a bolt"), Bolt))
+	{
+		return false;
+	}
+	const FVector Middle = Mage->GetActorLocation();
+	const FVector Mouth = Middle + FVector(57.0f, 0.0f, 146.0f - Mage->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	TestTrue(TEXT("the bolt itself begins at the middle of the one that fires it"), Bolt->GetActorLocation().Equals(Middle, 0.5));
+	TestTrue(TEXT("and is seen at the mouth"), Bolt->PlaceholderBody->GetComponentLocation().Equals(Mouth, 0.5));
+
+	// BY HAND, A SIXTIETH OF A SECOND AT A TIME, until it has flown a metre and until it has flown three.
+	const auto FlyTo = [&](float Cm)
+	{
+		for (int32 Step = 0; Step < 60 && FVector::Dist(Middle, Bolt->GetActorLocation()) < Cm; ++Step)
+		{
+			Bolt->Step(1.0f / 60.0f);
+		}
+	};
+	FlyTo(1.0f * M);
+	const FVector Beside = Bolt->PlaceholderBody->GetComponentLocation() - Bolt->GetActorLocation();
+	TestTrue(TEXT("a metre on it is seen nearer to its line"), Beside.Size() > 1.0 && Beside.Size() < (Mouth - Middle).Size() - 10.0);
+	FlyTo(3.0f * M);
+	Bolt->Step(1.0f / 60.0f);
+	TestTrue(TEXT("three metres on it is seen where it is"),
+			 Bolt->PlaceholderBody->GetComponentLocation().Equals(Bolt->GetActorLocation(), 0.1));
+	TestTrue(TEXT("and it has flown straight at the enemy"),
+			 FMath::IsNearlyEqual(Bolt->GetActorLocation().Y, Middle.Y, 0.5) && FMath::IsNearlyEqual(Bolt->GetActorLocation().Z, Middle.Z, 0.5));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesTold,
+	"Cataclysm.MinionBodies.AMaterialThatAsksIsToldWhenItsBodyFallsApart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesTold::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	ACataclysmMinion* const Guard = Here.MakeDressed(TEXT("BarrowGuard"));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Guard);
+	UMaterialInterface* const Asks = LoadObject<UMaterialInterface>(nullptr, FCataclysmSkillBodies::EmbersPath);
+	if (!Shown || !TestNotNull(TEXT("set-up: a material with the number FallsAt"), Asks))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* const Figure = Shown->GetSkeletal();
+	if (!TestTrue(TEXT("set-up: a figure with two materials"), Figure && Figure->GetNumMaterials() >= 2))
+	{
+		return false;
+	}
+	UMaterialInterface* const DoesNotAsk = Figure->GetMaterial(1);
+	float Was = 0.0f;
+	TestFalse(TEXT("set-up: the second has no such number"), DoesNotAsk->GetScalarParameterValue(FCataclysmMinionBodies::FallsAtNumber, Was));
+	Figure->SetMaterial(0, Asks);
+	CataclysmTestWorld::RunClock(Here.World, 0.5f);
+	const float Now = static_cast<float>(Here.World->GetTimeSeconds());
+	Guard->HandleDeath();
+	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+	if (!TestEqual(TEXT("it leaves its remains"), Left.Num(), 1) || !TestNotNull(TEXT("with bones"), Left[0]->GetSkeletal()))
+	{
+		return false;
+	}
+	float Told = -1.0f;
+	TestTrue(TEXT("the material of the remains has the number"),
+			 Left[0]->GetSkeletal()->GetMaterial(0)->GetScalarParameterValue(FCataclysmMinionBodies::FallsAtNumber, Told));
+	TestEqual(TEXT("and it is the second in which it fell"), Told, Now, 0.001f);
+	TestTrue(TEXT("the other material is the one it was"), Left[0]->GetSkeletal()->GetMaterial(1) == DoesNotAsk);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesApart,
+	"Cataclysm.MinionBodies.TwoThatWaitSideBySideNeverMoveTogether",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesApart::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	TArray<const USkeletalMeshComponent*> Figures;
+	for (int32 Made = 0; Made < 3; ++Made)
+	{
+		const UCataclysmMinionBodyComponent* const Shown =
+			ShownBy(*this, Here.MakeDressed(TEXT("BarrowGuard"), FVector(5.0f * M, 3.0f * M * Made, 0.0f)));
+		if (!Shown)
+		{
+			return false;
+		}
+		Figures.Add(Shown->GetSkeletal());
+	}
+	for (int32 One = 0; One < Figures.Num(); ++One)
+	{
+		for (int32 Other = One + 1; Other < Figures.Num(); ++Other)
+		{
+			const UCataclysmCreatureAnimInstance* const A = UCataclysmCreatureAnimInstance::On(Figures[One]);
+			const UCataclysmCreatureAnimInstance* const B = UCataclysmCreatureAnimInstance::On(Figures[Other]);
+			if (!TestTrue(TEXT("set-up: both play a loop"), A && B && A->GetLoopClip() && A->GetLoopClip() == B->GetLoopClip()))
+			{
+				return false;
+			}
+			const float Length = A->GetLoopClip()->GetPlayLength();
+			const float Between = FMath::Abs(A->GetLoopStartSeconds() - B->GetLoopStartSeconds());
+			TestTrue(TEXT("a fifth of the clip or more lies between them"), FMath::Min(Between, Length - Between) > 0.2f * Length);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesRaised,
+	"Cataclysm.MinionBodies.OneThatARuleRaisedRisesInItsOwnTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesRaised::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	const auto RateOf = [&](bool bRaised, float& OutLength)
+	{
+		ACataclysmMinion* const Made = Here.Make(TEXT("Husk"), FVector(5.0f * M, bRaised ? 4.0f * M : 0.0f, 0.0f));
+		if (Made && bRaised)
+		{
+			// AS THE RULES DO, in the frame it is made in.
+			Made->RisenAtSeconds = static_cast<float>(Here.World->GetTimeSeconds());
+		}
+		Here.Run(0.05f);
+		const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Made);
+		const UAnimInstance* const Plays = Shown ? Shown->GetSkeletal()->GetAnimInstance() : nullptr;
+		const UAnimMontage* const Rising = Plays ? Plays->GetCurrentActiveMontage() : nullptr;
+		OutLength = Rising ? Rising->GetPlayLength() : 0.0f;
+		return Shown ? UCataclysmCreatureAnimInstance::OneShotPlayRate(Shown->GetSkeletal()) : 0.0f;
+	};
+	float Length = 0.0f;
+	TestEqual(TEXT("one a skill placed rises as its clip was made"), RateOf(/*bRaised=*/false, Length), 1.0f, 0.001f);
+	const float Raised = RateOf(/*bRaised=*/true, Length);
+	TestTrue(TEXT("set-up: its clip is longer than the time it has"), Length > 0.3f);
+	TestEqual(TEXT("one a rule raised is up in 0.25 s"), Length / FMath::Max(Raised, 0.001f), 0.25f, 0.005f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesStrike,
 	"Cataclysm.MinionBodies.AClipStrikesAsTheBlowLandsAndTheBlowNeverWaits",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -1392,6 +1573,62 @@ bool FCataclysmBodiesChangeNoRule::RunTest(const FString&)
 				TestEqual(FString::Printf(TEXT("%s, line %d"), Type, Index), Said[0][Index], Said[1][Index]);
 			}
 		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesComeApart,
+	"Cataclysm.MinionBodies.TheBonesOfDeathsServantsComeApartAsTheyFall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesComeApart::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	// THE GAME'S OWN ROWS, not the test's: whether a bone may leave its joint is said by the skeleton these meshes stand on.
+	TArray<FCataclysmMinionBody> Real;
+	for (const FCataclysmMinionBody* Row : FCataclysmMinionBodies::All())
+	{
+		Real.Add(*Row);
+	}
+	const FBodiesWorld Here;
+	const FCataclysmMinionBodies::FScopedRows Scoped(Real);
+	const auto HipToThigh = [](USkeletalMeshComponent& Figure)
+	{
+		Figure.TickAnimation(0.0f, /*bNeedsValidRootMotion=*/false);
+		Figure.RefreshBoneTransforms(nullptr);
+		return FVector::Dist(Figure.GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation(),
+							 Figure.GetSocketTransform(TEXT("thigh_l"), RTS_Component).GetLocation());
+	};
+	for (const TCHAR* const Servant : {TEXT("BarrowGuard"), TEXT("Husk"), TEXT("BoneReaper"), TEXT("SkeletalMage")})
+	{
+		const FCataclysmMinionBody* const Row = Real.FindByPredicate([Servant](const FCataclysmMinionBody& One) { return One.TypeName && FCString::Strcmp(One.TypeName, Servant) == 0; });
+		if (!TestTrue(FString::Printf(TEXT("%s has a row with bones"), Servant), Row && Row->Skeletal))
+		{
+			continue;
+		}
+		if (!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(FString(Row->Skeletal))))
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("the body of %s is not made yet"), Servant));
+			continue;
+		}
+		ACataclysmMinion* const Stands = Here.MakeDressed(Servant);
+		const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Stands);
+		if (!Shown || !TestNotNull(FString::Printf(TEXT("set-up: %s has bones"), Servant), Shown->GetSkeletal()))
+		{
+			return false;
+		}
+		// 10.2 CM IN THE SKELETON; 21 to 31 cm in the clips 0.3 s into the fall.
+		TestTrue(FString::Printf(TEXT("%s holds together while it stands"), Servant), HipToThigh(*Shown->GetSkeletal()) < 12.0);
+		Stands->HandleDeath();
+		const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+		if (!TestEqual(FString::Printf(TEXT("%s leaves its remains"), Servant), Left.Num(), 1) || !Left[0]->GetSkeletal())
+		{
+			return false;
+		}
+		Here.Run(0.3f);
+		const double Apart = HipToThigh(*Left[0]->GetSkeletal());
+		TestTrue(FString::Printf(TEXT("%s comes apart: the thigh is %.1f cm from the hip"), Servant, Apart), Apart > 18.0);
+		Left[0]->Destroy();
 	}
 	return true;
 }
