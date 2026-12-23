@@ -41,6 +41,12 @@ namespace CataclysmVoidFormFile
 	FTransform Stands(const UWorld& World, const FCataclysmVoidFormAsk& Ask)
 	{
 		const FVector& At = Ask.At;
+		if (Ask.Form == ECataclysmVoidForm::Tear && Ask.RoundDegrees > 0.0f)
+		{
+			// LYING, its middle on the side of its own +Z, and it runs open from the user's right to the left.
+			const FVector Inward = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+			return FTransform(FRotationMatrix::MakeFromZX(Inward, FVector::CrossProduct(FVector::UpVector, Inward)).ToQuat(), At);
+		}
 		if (Ask.Form == ECataclysmVoidForm::Tear)
 		{
 			// ALONG ITS LINE, AND ITS OPEN SIDE TO THE CAMERA as far as the line allows: seen from the edge a tear is a line.
@@ -58,6 +64,10 @@ namespace CataclysmVoidFormFile
 			const FVector Looks = ((Ask.Toward - Ask.At).GetSafeNormal() + Camera).GetSafeNormal(UE_SMALL_NUMBER, Camera);
 			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
+		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
+		{
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{
 			// TILTED UP: the camera looks steeply down, and of a mouth that looks level ahead it would see only the back.
@@ -70,11 +80,25 @@ namespace CataclysmVoidFormFile
 			// UNTURNED: a hole's material takes the world's directions for its own.
 			return FTransform(At);
 		}
+		if (Ask.bOutOfABody)
+		{
+			// AN ARM OUT OF A HAND begins a little higher than its way, by as much as it bends down on it on average (`BEND` in
+			// `tools/generate_void_forms.py`), so that its tip comes down where it was sent.
+			const FVector Way = (Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+			const FQuat Along = FRotationMatrix::MakeFromZX(Way, FVector::DownVector).ToQuat();
+			const float Higher = 0.12f + Ask.Bend / 2.4f;
+			return FTransform(Along * FQuat(FVector::YAxisVector, -Higher), At);
+		}
 		return FTransform(
 			FRotationMatrix::MakeFromXZ((Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector), FVector::UpVector)
 				.ToQuat(),
 			At);
 	}
+}
+
+FVector FCataclysmVoidForms::TowardTheCamera(const UWorld& World)
+{
+	return (-CataclysmVoidFormFile::CameraLooks(World)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
 }
 
 const TCHAR* FCataclysmVoidForms::ModelOf(ECataclysmVoidForm Form)
@@ -115,7 +139,7 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
 		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
 		Piece.Stands = Stands(*World, Ask);
-		if (Ask.Form == ECataclysmVoidForm::Arm || Ask.Form == ECataclysmVoidForm::Hole)
+		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole)
 		{
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
@@ -125,7 +149,8 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
 		Piece.LengthCm = Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
 		Piece.SizeCm = Ask.SizeCm;
-		Piece.Bend = Ask.Bend;
+		// WHAT A TEAR IS TOLD HERE IS HOW FAR ROUND IT RUNS.
+		Piece.Bend = Ask.Form == ECataclysmVoidForm::Tear ? FMath::DegreesToRadians(Ask.RoundDegrees) : Ask.Bend;
 		Piece.SeeThrough = Ask.SeeThrough;
 	}
 	ACataclysmModelLook* Made = ACataclysmModelLook::Show(User, Pieces, Holds);

@@ -56,6 +56,13 @@ struct FCataclysmVoidFormAsk
 
 	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
 	float SeeThrough = 0.0f;
+
+	/** IT GROWS OUT OF A BODY AND NOT OUT OF THE FLOOR: an arm out of a hand, which reaches to `Toward` itself, and a mouth in a palm, which
+	 *  looks exactly there. */
+	bool bOutOfABody = false;
+
+	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
+	float RoundDegrees = 0.0f;
 };
 
 /** THE VOID'S FORMS AS A LOOK MADE OF MODELS: which files each has, and where and which way round it stands. What a look can do while it lives,
@@ -73,6 +80,9 @@ struct CATACLYSM_API FCataclysmVoidForms
 
 	/** The files these forms are drawn with, for `FCataclysmReadyAssets`; none for a form that is not built. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmVoidForm> Forms);
+
+	/** The way from the ground to the game's camera, level. Its usual one when there is no camera. */
+	static FVector TowardTheCamera(const UWorld& World);
 
 	/** The model of a form, or null for one that is not built. */
 	static const TCHAR* ModelOf(ECataclysmVoidForm Form);

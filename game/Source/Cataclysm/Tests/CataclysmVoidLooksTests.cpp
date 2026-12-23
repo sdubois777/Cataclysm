@@ -1,0 +1,208 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmModelRing.h"
+#include "AbilitySystem/CataclysmVoidLooks.h"
+#include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestLooks.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * WHICH OF THE VOID'S FORMS A SKILL SHOWS, WHERE AND HOW LARGE (`CataclysmSkillVisualsVoid.cpp`), 2026-12-23. How it looks is judged in pictures.
+ */
+namespace CataclysmVoidLooksTest
+{
+	using EMoment = ECataclysmVisualMoment;
+
+	/** Every form a row says for a strike of this radius straight ahead at one enemy. */
+	TArray<FCataclysmVoidFormAsk> SaidBy(const FCataclysmVoidLook& Row, const AActor& User, const AActor* Enemy, float RadiusCm)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = User.GetActorLocation();
+		Place.Toward = Place.At + FVector(RadiusCm, 0.0, 0.0);
+		Place.RadiusCm = RadiusCm;
+		Place.Body = Enemy;
+		TArray<FCataclysmVoidPart> Parts;
+		Row.Compose({User, *User.GetWorld(), Place, Enemy ? Enemy->GetRootComponent() : nullptr}, Parts);
+		TArray<FCataclysmVoidFormAsk> All;
+		for (const FCataclysmVoidPart& Part : Parts)
+		{
+			All.Append(Part.Asks);
+		}
+		return All;
+	}
+
+	const FCataclysmVoidLook* RowOf(const TCHAR* Skill, EMoment Moment)
+	{
+		return FCataclysmVoidLooks::Rows().FindByPredicate(
+			[&](const FCataclysmVoidLook& One) { return FString(One.SkillRow) == Skill && One.Moment == Moment; });
+	}
+}
+
+#define CATACLYSM_VOID_LOOKS_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString&)
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.EveryRowSaysFormsThatHideNoWarning")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	// A PLAYER'S BODY, for the mouths in its palms.
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	const AActor* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(200.0, 0.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	for (const FCataclysmVoidLook& Row : FCataclysmVoidLooks::Rows())
+	{
+		const FString What = FString::Printf(TEXT("%s at moment %d"), Row.SkillRow, static_cast<int32>(Row.Moment));
+		TestTrue(*(What + TEXT(": it is a designed skill, or what any device or widened strike shows")), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
+		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, Enemy, 300.0f);
+		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
+		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound;
+		for (const FCataclysmVoidFormAsk& Ask : Said)
+		{
+			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);
+			TestTrue(*(What + TEXT(": it has a size")), Ask.SizeCm > 0.0f);
+			TestFalse(*(What + TEXT(": its place is a number")), Ask.At.ContainsNaN() || Ask.Toward.ContainsNaN());
+			TestTrue(*(What + TEXT(": ONLY WHAT LASTS IS WITHOUT A TIME")), Ask.Seconds > 0.0f || (bLasts && Row.AgainEverySeconds <= 0.0f));
+			// AN ARM THAT STANDS HIGHER THAN THE WAIST, and what is large in the air, is gone in 0.6 seconds.
+			const bool bTall = (Ask.Form == ECataclysmVoidForm::Arm && Ask.LengthCm > 160.0f) || Ask.Form == ECataclysmVoidForm::Tear
+				|| (Ask.Form == ECataclysmVoidForm::Mouth && Ask.SizeCm > 60.0f);
+			TestTrue(*(What + TEXT(": what is tall is gone in 0.6 seconds")), !bTall || Ask.LateSeconds + Ask.Seconds <= 0.601f);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAreaTest, "Cataclysm.VoidLooks.WhatIsDrawnGrowsWithTheArea")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User))
+	{
+		return false;
+	}
+	/** How far from the user a form begins, on average along the floor, when a strike has this radius. */
+	const auto Round = [User](const FCataclysmVoidLook& Row, float RadiusCm)
+	{
+		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, nullptr, RadiusCm);
+		double Sum = 0.0;
+		for (const FCataclysmVoidFormAsk& Ask : Said)
+		{
+			Sum += FVector::Dist2D(Ask.At, User->GetActorLocation());
+		}
+		return Said.IsEmpty() ? 0.0 : Sum / Said.Num();
+	};
+	const TPair<const TCHAR*, EMoment> Rings[] = {{TEXT("Void_Whip_Ultimate"), EMoment::Way}, {TEXT("Void_Whip_Special"), EMoment::Arrive},
+												  {TEXT("Void_AnyStrike"), EMoment::HalfRound}, {TEXT("Void_AnyStrike"), EMoment::AllRound}};
+	for (const TPair<const TCHAR*, EMoment>& Ring : Rings)
+	{
+		const FCataclysmVoidLook* Row = RowOf(Ring.Key, Ring.Value);
+		if (!TestNotNull(Ring.Key, Row))
+		{
+			continue;
+		}
+		const double Once = Round(*Row, 400.0f);
+		TestTrue(*FString::Printf(TEXT("%s: it stands in a ring"), Ring.Key), Once > 100.0);
+		TestEqual(*FString::Printf(TEXT("%s: half as wide again at 150 percent"), Ring.Key), Round(*Row, 600.0f), Once * 1.5, 1.0);
+		TestEqual(*FString::Printf(TEXT("%s: and twice as wide at 200"), Ring.Key), Round(*Row, 800.0f), Once * 2.0, 1.0);
+	}
+	// AND AN AURA'S ARMS COME UP INSIDE ITS CIRCLE, never beyond it.
+	if (const FCataclysmVoidLook* Row = RowOf(TEXT("Void_Whip_Support"), EMoment::While); TestNotNull(TEXT("Grasping Dark"), Row))
+	{
+		double Farthest = 0.0;
+		for (int32 Time = 0; Time < 40; ++Time)
+		{
+			for (const FCataclysmVoidFormAsk& Ask : SaidBy(*Row, *User, nullptr, 500.0f))
+			{
+				Farthest = FMath::Max(Farthest, FVector::Dist2D(Ask.At, User->GetActorLocation()));
+			}
+		}
+		TestTrue(*FString::Printf(TEXT("the farthest of two hundred arms stands %.0f cm away, inside the 500 and near its edge"), Farthest),
+				 Farthest <= 500.0 && Farthest > 400.0);
+	}
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRingTest, "Cataclysm.VoidLooks.ARingComesUpWhereTheBodyIsAndEndsWithIt")
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* Body = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 0.0, 100.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a body"), Body))
+	{
+		return false;
+	}
+	const TSharedRef<TArray<FVector>> Shown = MakeShared<TArray<FVector>>();
+	const TSharedRef<TArray<FVector>> AtAPlace = MakeShared<TArray<FVector>>();
+	const TWeakObjectPtr<ACataclysmModelRing> Ring =
+		ACataclysmModelRing::Begin(*World, Body->GetRootComponent(), FVector::ZeroVector, 0.5f, [Shown](const FVector& At) { Shown->Add(At); });
+	const FVector Place(700.0, 50.0, 20.0);
+	const TWeakObjectPtr<ACataclysmModelRing> Stays = ACataclysmModelRing::Begin(*World, nullptr, Place, 0.5f, [AtAPlace](const FVector& At) { AtAPlace->Add(At); });
+	if (!TestTrue(TEXT("both began"), Ring.IsValid() && Stays.IsValid()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the first come up at once"), Shown->Num(), 1);
+	Body->SetActorLocation(FVector(400.0, 0.0, 100.0));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestEqual(TEXT("half a second later the next"), Shown->Num(), 2);
+	TestTrue(TEXT("WHERE THE BODY IS BY THEN"), Shown->Last().Equals(Body->GetActorLocation(), 1.0) && !Shown->Last().Equals((*Shown)[0], 100.0));
+	TestTrue(TEXT("one at a place comes up at that place each time"), AtAPlace->Num() == 2 && AtAPlace->Last().Equals(Place, 0.1));
+	Body->Destroy();
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("it ends when its body is gone"), Ring.IsValid());
+	TestEqual(TEXT("and showed nothing more"), Shown->Num(), 2);
+	TestTrue(TEXT("CONTROL: the one at a place goes on"), Stays.IsValid() && AtAPlace->Num() == 3);
+	ACataclysmModelLook::EndWithTheFloor(*World);
+	TestFalse(TEXT("until the floor is left"), Stays.IsValid());
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksEndTest, "Cataclysm.VoidLooks.AMouthInEachPalmEndsTogetherAndAnothersLookIsLeftAlone")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = User->GetActorLocation();
+	Place.Body = User;
+	const FName Appetite(TEXT("Void_Fist_Support"));
+	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;
+	TestTrue(TEXT("Appetite has a look while it lasts"), Look.Has(Appetite, EMoment::While));
+	TestFalse(TEXT("CONTROL: and none as it arrives"), Look.Has(Appetite, EMoment::Arrive));
+	AActor* First = Look.Begin(*User, Appetite, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
+	const ACataclysmModelLook* Right = Cast<ACataclysmModelLook>(First);
+	if (!TestNotNull(TEXT("it is shown"), Right) || !TestEqual(TEXT("and the other hand's belongs to it"), Right->Children.Num(), 1))
+	{
+		return false;
+	}
+	const ACataclysmModelLook* Left = Cast<ACataclysmModelLook>(Right->Children[0]);
+	TestTrue(TEXT("they are in different places"), Left && !Left->GetActorLocation().Equals(Right->GetActorLocation(), 10.0));
+	TestFalse(TEXT("CONTROL: neither is ending"), Right->IsEnding() || (Left && Left->IsEnding()));
+	TestTrue(TEXT("it is ended"), Look.End(*First));
+	TestTrue(TEXT("both close"), Right->IsEnding() && Left && Left->IsEnding());
+	ACataclysmImpCharacter* Other = World->SpawnActor<ACataclysmImpCharacter>(FVector(900.0, 0.0, 96.0), FRotator::ZeroRotator);
+	TestTrue(TEXT("AN ACTOR OF ANOTHER KIND IS NOT ITS OWN"), Other && !Look.End(*Other));
+	return true;
+}
+
+#undef CATACLYSM_VOID_LOOKS_TEST
+
+#endif // WITH_AUTOMATION_TESTS

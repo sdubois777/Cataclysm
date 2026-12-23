@@ -46,7 +46,7 @@ namespace CataclysmSkillLooksAreaTest
 
 	struct FWearer
 	{
-		FWearer(UWorld* World, const FString& Weapon, int32 Gems)
+		FWearer(UWorld* World, const FString& Weapon, int32 Gems, const FString& DamageType = TEXT("Demonic"))
 		{
 			State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* Controller = World->SpawnActor<APlayerController>();
@@ -57,7 +57,7 @@ namespace CataclysmSkillLooksAreaTest
 			}
 			Controller->SetPlayerState(State);
 			Controller->Possess(Character);
-			State->SetCreationChoice(FName(*Weapon), FName(TEXT("Demonic")));
+			State->SetCreationChoice(FName(*Weapon), FName(*DamageType));
 			State->SetLevelAndExperience(100, 0);
 			System = State->GetCataclysmAbilitySystemComponent();
 			UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
@@ -67,7 +67,7 @@ namespace CataclysmSkillLooksAreaTest
 			}
 			FCataclysmItem Held;
 			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
-			Held.DamageTypes = {FName(TEXT("Demonic"))};
+			Held.DamageTypes = {FName(*DamageType)};
 			FCataclysmItem Off, AlsoOff;
 			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 			FCataclysmItem Helm;
@@ -87,7 +87,7 @@ namespace CataclysmSkillLooksAreaTest
 			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 200.0f);
 		}
 
-		/** The skill of the Demonic table with this row, as a weapon grants it. */
+		/** The skill with this row, as a weapon grants it. */
 		UCataclysmSkillTemplate* Learn(FName SkillRow) const
 		{
 			FCataclysmWeaponSkill Row;
@@ -166,7 +166,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 			ON_SCOPE_EXIT { World->DestroyWorld(false); };
 			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
-			FWearer User(World, Parts[1], Gems);
+			FWearer User(World, Parts[1], Gems, Parts[0]);
 			UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Row) : nullptr;
 			const FString What = FString::Printf(TEXT("%s at %d percent"), *Row.ToString(), 100 + 50 * Gems);
 			if (!TestNotNull(*(What + TEXT(": set-up: the skill")), Skill))
@@ -226,6 +226,11 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 
 			for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
 			{
+				// A LOOK MADE OF MODELS ON A WOUNDED ENEMY is as large as that enemy, and nothing says so but the look itself.
+				if (!One.Path && One.Moment == ECataclysmVisualMoment::Wound)
+				{
+					continue;
+				}
 				const bool bRadius = One.Size == ECataclysmVisualSize::Radius;
 				if (!bRadius && !(bStrike && One.Size == ECataclysmVisualSize::Length))
 				{
@@ -233,7 +238,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				}
 				++Circles;
 				const float Should = Reach > 0.0f && (bStrike || bMoves || bThrows) ? Reach : Skill->Params.TerrainSizeCm * Area;
-				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path), One.DrawnCm, Should,
+				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)

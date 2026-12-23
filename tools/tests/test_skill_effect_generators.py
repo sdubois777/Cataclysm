@@ -34,8 +34,11 @@ MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
+    VOID = tables("generate_void_effects")
+#: Every system the two scripts build that skills play.
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
-            for system, emitters in {**EFFECTS.SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
+            for system, emitters in {**SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
             for name, spec in emitters.items()]
 
 
@@ -52,7 +55,7 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -74,7 +77,7 @@ def test_every_number_inside_rand_has_a_point(spec):
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
+    lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic"}
 
@@ -93,17 +96,19 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Slam_Demonic", "NS_Settle_Demonic"),
             # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
             ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
-            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
-ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
+            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"),
+            # The Void: what a device gives runs over the floor to the user and up the legs.
+            ("NS_Void_Stain", "NS_Void_Climb"))
+ALONE = [(name,) for name in SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
 @pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
 def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(names):
     """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
-    emitters = [spec for name in names for spec in EFFECTS.SYSTEMS[name].values()]
+    emitters = [spec for name in names for spec in SYSTEMS[name].values()]
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
-    assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
+    assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke", VOID.FILM) for spec in emitters)
 
 
 def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left():
@@ -165,7 +170,7 @@ def test_what_is_made_to_lie_on_the_floor_never_begins_below_it():
         for area in (1.0, 1.5, 2.0):
             # A BODY'S MIDDLE, AND A TRAP'S, which stands lower.
             for floor in (96.0, 30.0):
-                for name, spec in EFFECTS.SYSTEMS[system].items():
+                for name, spec in SYSTEMS[system].items():
                     if "User.Floor" in EFFECTS.place_of(spec) or floor == 96.0:
                         assert lowest(spec, scale * area, floor) >= -0.1, (system, name, scale * area, floor)
 
@@ -178,7 +183,7 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 
 
 def test_the_game_plays_only_systems_the_script_builds():
-    built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
+    built = {f"{EFFECTS.FOLDER}/{name}" for name in SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 

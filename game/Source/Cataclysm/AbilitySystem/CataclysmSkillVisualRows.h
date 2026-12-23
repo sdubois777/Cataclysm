@@ -4,6 +4,8 @@
 
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
+struct FCataclysmVoidLook;
+
 /** The rows of `FCataclysmSkillVisuals::Table`, one file for each damage type: `CataclysmSkillVisuals<type>.cpp`. */
 namespace CataclysmSkillVisualRows
 {
@@ -14,4 +16,7 @@ namespace CataclysmSkillVisualRows
 	constexpr int32 StruckAtOnce = 12;
 
 	TConstArrayView<FCataclysmSkillVisual> Demonic();
+	TConstArrayView<FCataclysmSkillVisual> Void();
+	/** The Void's looks made of models, which stand in the same file. */
+	TConstArrayView<FCataclysmVoidLook> VoidForms();
 }

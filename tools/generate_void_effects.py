@@ -1,0 +1,178 @@
+"""Build the parts of the Void's looks that are sprites: thrown black slime, the stain on the floor, the ripple. Inside the editor:
+
+    python tools/run_editor_python.py --allow-rendering tools/generate_void_effects.py
+
+NOT RUN YET (2026-12-23). It runs after `tools/generate_effect_materials.py` and builds with the class of `tools/generate_skill_effects.py`, which says
+what each word of an emitter means. It builds what has no file: to build one anew, remove its `.uasset` and run it again.
+
+SLIME IS HEAVY, WET AND BLACK. It is torn off in strings, falls, and lies for a moment. The rules of the approved page (`docs/Skill_Looks.md`, "Void"):
+violet only as thin edges, no blood, no flesh and no red, which is for warnings. A sprite has no light on it, so a wet glint is a small pale spark of
+its own. Black alone is lost on a dark floor (seen on the pictures of the first forms' plan), so every splash has a few violet threads in it.
+
+ALL OF IT STAYS LOW OR IS GONE IN 0.6 SECONDS, but for spots on the floor, so that no warning is hidden.
+
+NS_Void_Splash is made for a body 180 cm high, has its middle at the body's middle, and flies off along its own -X: back toward whoever struck.
+NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 100 cm from its middle on the floor. NS_Void_Stain runs 400 cm along its own X on the floor. NS_Void_Ripple reaches 1,500 cm.
+NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import generate_effect_materials as fx  # noqa: E402
+import generate_skill_effects as effects  # noqa: E402
+
+ALONG, EASE, NUMBER, OUT, PASSED, S, THICK, VIOLET = (
+    effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.PASSED, effects.S, effects.THICK, effects.FIRE)
+
+#: OUR OWN INSTANCES of `M_FX_Sprite`: the shape, the noise, and what differs from its defaults. The slime covers what is behind it.
+DROP, CLOT, FILM = "MI_Void_Drop", "MI_Void_Clot", "MI_Void_Film"
+INSTANCES = {
+    # A DROP, drawn out along its way. A hard edge, or it would be smoke.
+    DROP: ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.2, "Heat": 1.2, "Cover": 1.0, "FadeNear": 1.0}),
+    # A TORN LUMP of it: the noise eats holes into it as it flies.
+    CLOT: ("T_FX_Soft", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 0.4, "NoiseAmount": 0.9, "Wobble": 0.4, "Softness": 0.12, "Heat": 1.0, "Cover": 1.0,
+                                       "FadeNear": 3.0}),
+    # AND WHAT LIES ON THE FLOOR.
+    FILM: ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.35, "NoiseSpeed": 0.12, "Wobble": 0.2, "Softness": 0.12, "Heat": 1.0, "Cover": 1.0,
+                                         "FadeNear": 0.5}),
+}
+
+SLIME = "lerp(float3(0.003, 0.0025, 0.005), float3(0.020, 0.016, 0.028), rand(1.0))"
+GLINT = "float3(0.55, 0.50, 0.66)"
+#: Half round to the side of -X, evenly spread, and how that side is thrown up.
+BACK = f"float3(-cos(({ALONG} - 0.5) * 2.6), sin(({ALONG} - 0.5) * 2.6), 0.0)"
+
+#: And to the side of +X, for what is spat at an enemy.
+AHEAD = BACK.replace("-cos", "cos")
+
+SYSTEMS = {
+    "NS_Void_Splash": {
+        # THE BLOW: a lump at once, larger than a fist, that tears apart within a tenth of a second.
+        "Clap": {"material": CLOT, "burst": 2, "life": (0.09, 0.12), "wide": (60, 78), "tall": (55, 72), "at": "float3(-16.0, 0.0, 18.0)", "tilt": 180,
+                 "colour": SLIME, "alpha": "1.0 - 0.8 * {age} * {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+        "Edge": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (120, 120), "tall": (105, 105), "at": "float3(-14.0, 0.0, 18.0)",
+                 "colour": f"{VIOLET} * 1.6", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}", "behind": True},
+        # STRINGS: what is torn off, long and thin.
+        "Strings": {"material": DROP, "burst": 11, "life": (0.16, 0.30), "wide": (7, 13), "tall": (55, 115), "at": f"{BACK} * 12.0 + float3(0.0, 0.0, 16.0)",
+                    "speed": f"({BACK} + float3(0.0, 0.0, 0.15 + rand(0.7))) * (260.0 + rand(260.0))", "drag": 3.4, "falls": -420, "along": True,
+                    "colour": SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.55 * {age}"},
+        "Lumps": {"material": CLOT, "burst": 9, "life": (0.3, 0.55), "wide": (14, 26), "tall": (14, 26), "at": f"{BACK} * 14.0 + float3(0.0, 0.0, 14.0)",
+                  "speed": f"{BACK} * (90.0 + rand(200.0)) + float3(0.0, 0.0, 90.0 + rand(170.0))", "drag": 0.8, "falls": -980, "tilt": 180, "spin": 360,
+                  "colour": SLIME, "alpha": "1.0 - 0.8 * {age} * {age}", "grow": "1.0 - 0.45 * {age}"},
+        "Glints": {"material": "MI_FX_Ember", "burst": 7, "life": (0.12, 0.28), "wide": (2, 4), "tall": (7, 15), "at": f"{BACK} * 16.0 + float3(0.0, 0.0, 18.0)",
+                   "speed": f"{BACK} * (150.0 + rand(220.0)) + float3(0.0, 0.0, 70.0 + rand(150.0))", "drag": 1.4, "falls": -900, "along": True,
+                   "colour": f"{GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Threads": {"material": "MI_FX_Ember", "burst": 5, "life": (0.14, 0.24), "wide": (3, 5), "tall": (45, 85), "at": f"{BACK} * 10.0 + float3(0.0, 0.0, 16.0)",
+                    "speed": f"({BACK} + float3(0.0, 0.0, rand(0.6))) * (240.0 + rand(240.0))", "drag": 3.4, "falls": -300, "along": True,
+                    "colour": f"{VIOLET} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+        "Spots": {"material": FILM, "burst": 6, "after": 0.28, "life": (0.6, 1.1), "wide": (14, 34), "tall": (12, 28), "at": f"{BACK} * (35.0 + rand(65.0)) + float3(0, 0, 1)",
+                  "floor": True, "tilt": 180, "colour": SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+    },
+    "NS_Void_Burst": {
+        # A CROWN OF SLIME, pressed outward along the floor as far as the blow reaches. Below the waist.
+        "Film": {"material": FILM, "burst": 1, "life": (0.8, 0.8), "wide": (190, 190), "tall": (190, 190), "at": "float3(0, 0, 1)", "floor": True, "tilt": 180,
+                 "colour": SLIME, "alpha": "1.0 - {age} * {age}", "grow": f"0.15 + 0.85 * {EASE}", "behind": True},
+        "Edge": {"material": "MI_FX_Ring", "burst": 1, "life": (0.24, 0.24), "wide": (205, 205), "tall": (205, 205), "at": "float3(0, 0, 1)", "floor": True,
+                 "colour": f"{VIOLET} * 0.8", "alpha": "0.8 * (1.0 - {age})", "grow": f"0.12 + 0.88 * {EASE}"},
+        "Clap": {"material": CLOT, "burst": 3, "life": (0.09, 0.12), "wide": (70, 95), "tall": (40, 55), "at": f"{OUT} * 14.0 + " + effects.on_the_floor("18.0"),
+                 "tilt": 180, "colour": SLIME, "alpha": "1.0 - 0.8 * {age}", "grow": f"0.4 + 0.8 * {EASE}"},
+        "Crown": {"material": CLOT, "burst": 26, "life": (0.24, 0.42), "wide": (20, 34), "tall": (28, 48), "at": f"{OUT} * 10.0 + " + effects.on_the_floor("12.0"),
+                  "speed": f"{OUT} * (250.0 + rand(60.0)) + float3(0.0, 0.0, 30.0 + rand(80.0))", "drag": 2.6, "falls": -420, "along": True, "colour": SLIME,
+                  "alpha": "1.0 - {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}"},
+        "Strings": {"material": DROP, "burst": 18, "life": (0.2, 0.34), "wide": (6, 11), "tall": (45, 90), "at": f"{OUT} * 14.0 + " + effects.on_the_floor("14.0"),
+                    "speed": f"{OUT} * (270.0 + rand(90.0)) + float3(0.0, 0.0, 40.0 + rand(120.0))", "drag": 2.6, "falls": -500, "along": True, "colour": SLIME,
+                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Glints": {"material": "MI_FX_Ember", "burst": 14, "life": (0.16, 0.34), "wide": (2, 4), "tall": (6, 13), "at": f"{OUT} * 18.0 + " + effects.on_the_floor("14.0"),
+                   "speed": f"{OUT} * (160.0 + rand(200.0)) + float3(0.0, 0.0, 60.0 + rand(120.0))", "drag": 2.0, "falls": -700, "along": True,
+                   "colour": f"{GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Spots": {"material": FILM, "burst": 12, "after": 0.24, "life": (0.6, 1.2), "wide": (10, 24), "tall": (9, 20), "at": f"{OUT} * (62.0 + rand(38.0)) + float3(0, 0, 1)",
+                  "floor": True, "tilt": 180, "colour": SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+    },
+    "NS_Void_Stain": {
+        # FROM THE DEVICE TO THE USER over the floor: patch after patch as it passes, and the last one gone within a second.
+        "Head": {"material": CLOT, "burst": 3, "life": (0.12, 0.12), "wide": (34, 46), "tall": (26, 34), "at": effects.on_the_floor("8.0"),
+                 "speed": "float3(3300.0, 0.0, 0.0)", "follows": True, "along": True, "size": f"float2({THICK}, {THICK})", "colour": SLIME,
+                 "alpha": "1.0 - 0.3 * {age}", "grow": "0.8 + 0.2 * {age}"},
+        "Patches": {"material": FILM, "burst": 34, "life": (0.45, 0.85), "wide": (40, 66), "tall": (30, 48),
+                    "at": f"float3({ALONG} * 400.0, (rand(2.0) - 1.0) * 9.0 * {effects.BESIDE}, 1.0)", "follows": True, "floor": True,
+                    "size": f"float2({THICK}, {THICK})", "colour": SLIME, "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})",
+                    "grow": f"0.35 + 0.65 * {EASE}", "behind": True},
+        "Glints": {"material": "MI_FX_Ember", "burst": 12, "life": (0.3, 0.5), "wide": (2, 4), "tall": (8, 16),
+                   "at": f"float3({ALONG} * 400.0, (rand(2.0) - 1.0) * 14.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("5.0"), "follows": True,
+                   "speed": "float3(rand(60.0), 0.0, 20.0 + rand(40.0))", "drag": 1.5, "along": True, "size": f"float2({THICK}, {THICK})",
+                   "colour": f"{VIOLET} * 1.2", "alpha": f"{PASSED} * (1.0 - {{age}})", "grow": "1.0 - 0.5 * {age}"},
+    },
+    "NS_Void_Ripple": {
+        # LOW AND FAST over the floor as far as the wave arms traps, out of one lump that bursts where it begins.
+        "Clap": {"material": CLOT, "burst": 3, "life": (0.09, 0.12), "wide": (130, 170), "tall": (70, 95), "at": f"{OUT} * 25.0 + " + effects.on_the_floor("30.0"),
+                 "tilt": 180, "colour": SLIME, "alpha": "1.0 - 0.8 * {age}", "grow": f"0.4 + 0.8 * {EASE}"},
+        "First": {"material": "MI_FX_Ring", "burst": 1, "life": (0.45, 0.45), "wide": (3060, 3060), "tall": (3060, 3060), "at": "float3(0, 0, 1)", "floor": True,
+                  "colour": "float3(0.010, 0.008, 0.014)", "alpha": "1.0 - 0.9 * {age} * {age}", "grow": f"0.03 + 0.97 * {EASE}"},
+        "Edge": {"material": "MI_FX_Ring", "burst": 1, "life": (0.45, 0.45), "wide": (3120, 3120), "tall": (3120, 3120), "at": "float3(0, 0, 2)", "floor": True,
+                 "colour": f"{VIOLET} * 0.35", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.03 + 0.97 * {EASE}", "behind": True},
+        "Lumps": {"material": CLOT, "burst": 60, "life": (0.3, 0.45), "wide": (22, 40), "tall": (26, 44), "at": f"{OUT} * 40.0 + " + effects.on_the_floor("8.0"),
+                  "speed": f"{OUT} * (5200.0 + rand(900.0)) + float3(0.0, 0.0, 20.0 + rand(40.0))", "drag": 3.6, "falls": -120, "along": True, "colour": SLIME,
+                  "alpha": "1.0 - {age}", "grow": f"0.6 + 0.4 * {EASE}"},
+    },
+    "NS_Void_Climb": {
+        # UP THE LEGS AND INTO THE BODY, and nothing is left on it: the horror stays on hands and weapon.
+        "Runs": {"material": CLOT, "burst": 16, "life": (0.3, 0.5), "wide": (13, 22), "tall": (30, 52), "at": f"{OUT} * 21.0 + float3(0.0, 0.0, -82.0)",
+                 "speed": f"{OUT} * -22.0 + float3(0.0, 0.0, 210.0 + rand(150.0))", "drag": 1.2, "follows": True, "along": True, "size": "1.0", "colour": SLIME,
+                 "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+        "Pool": {"material": FILM, "burst": 1, "life": (0.45, 0.45), "wide": (120, 120), "tall": (105, 105), "at": "float3(0, 0, 1)", "floor": True, "tilt": 180,
+                 "colour": SLIME, "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.85 * {age} * {age}", "behind": True},
+        "Sinks": {"material": "MI_FX_Ember", "burst": 8, "after": 0.18, "life": (0.16, 0.3), "wide": (3, 5), "tall": (22, 40), "at": f"{OUT} * 17.0 + float3(0.0, 0.0, -30.0 + rand(60.0))",
+                  "speed": f"{OUT} * -40.0 + float3(0.0, 0.0, 60.0)", "drag": 1.0, "follows": True, "along": True, "size": "1.0", "colour": f"{VIOLET} * 1.1",
+                  "alpha": "1.0 - {age}", "grow": "1.0 - 0.7 * {age}"},
+        "Beat": {"material": "MI_FX_Glow", "burst": 1, "after": 0.3, "life": (0.12, 0.12), "wide": (110, 110), "tall": (150, 150), "at": "float3(0.0, 0.0, 5.0)",
+                 "follows": True, "colour": f"{VIOLET} * 0.7", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}", "behind": True},
+    },
+}
+
+#: FROM A TRAP OR A GADGET TOWARD THE ENEMY: the same slime, thrown the other way, and nothing on the floor so far from it.
+SYSTEMS["NS_Void_Spit"] = {
+    name: {word: said.replace(BACK, AHEAD).replace("float3(-1", "float3(1") if isinstance(said, str) else said for word, said in spec.items()}
+    for name, spec in SYSTEMS["NS_Void_Splash"].items() if name != "Spots"}
+
+
+def instances() -> None:
+    parent = unreal.EditorAssetLibrary.load_asset(f"{fx.MATERIALS}/M_FX_Sprite") or fx.stop("M_FX_Sprite is not there")
+    for name, (shape, noise, numbers) in INSTANCES.items():
+        if unreal.EditorAssetLibrary.does_asset_exist(f"{fx.MATERIALS}/{name}"):
+            unreal.log(f"{name} is there already.")
+            continue
+        made = fx.create(name, fx.MATERIALS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        fx.LIBRARY.set_material_instance_parent(made, parent)
+        for parameter, picture in (("Shape", shape), ("Noise", noise)):
+            texture = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{picture}") or fx.stop(f"{picture} is not there")
+            fx.LIBRARY.set_material_instance_texture_parameter_value(made, parameter, texture)
+            if fx.LIBRARY.get_material_instance_texture_parameter_value(made, parameter) != texture:
+                fx.stop(f"{name}: {parameter} was not set")
+        for parameter, value in numbers.items():
+            fx.LIBRARY.set_material_instance_scalar_parameter_value(made, parameter, value)
+            if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(made, parameter) - value) > 0.0001:
+                fx.stop(f"{name}: {parameter} was not set")
+        fx.LIBRARY.update_material_instance(made)
+        fx.save(made)
+
+
+def build() -> None:
+    instances()
+    # THE CLASS BUILDS WHAT ITS OWN MODULE LISTS: its last look at a system and its way to leave no emitter half compiled are the same here.
+    effects.SYSTEMS = SYSTEMS
+    effects.build()
+
+
+if __name__ == "__main__":
+    try:
+        build()
+    except SystemExit:
+        raise
+    except Exception as error:  # noqa: BLE001 -- report and fail, do not hide
+        unreal.log_error(f"Building the Void's effects raised {type(error).__name__}: {error}")
+        sys.exit(1)

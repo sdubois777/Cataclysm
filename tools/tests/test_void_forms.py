@@ -54,7 +54,8 @@ def test_both_sides_agree_on_the_numbers_of_each_form():
     assert {name: names[int(at)] for name, at in places.items()} == {"Length": "LengthCm", "Size": "SizeCm", "SeeThrough": "SeeThrough"}
     # AND THE VOID HANDS EACH ON under its own name.
     for name in ("LateSeconds", "Seconds", "SizeCm", "Bend", "SeeThrough"):
-        assert f"Piece.{name} = Ask.{name};" in PLACED
+        # A TEAR IS TOLD HOW FAR ROUND IT RUNS where every other form is told its bend.
+        assert re.search(rf"Piece\.{name} = (?:Ask\.Form == ECataclysmVoidForm::Tear \? .*RoundDegrees\) : )?Ask\.{name};", PLACED)
     assert "Piece.LengthCm = " in PLACED
     assert "NumbersEach = 7" in LOOK_HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
     closing = re.search(r"ClosingSeconds = ([\d.]+)f;", LOOK_HEADER)[1]

@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmModelLook.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmModelRing.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -284,6 +285,14 @@ int32 ACataclysmModelLook::EndWithTheFloor(UWorld& World)
 	for (ACataclysmModelLook* One : Going)
 	{
 		One->Destroy();
+	}
+	// AND WHAT WOULD SHOW MORE OF THEM at a place of the floor that is left.
+	for (TActorIterator<ACataclysmModelRing> It(&World); It; ++It)
+	{
+		if (!It->GoesWithABody())
+		{
+			It->End();
+		}
 	}
 	return Going.Num();
 }
