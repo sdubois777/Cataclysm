@@ -22,7 +22,7 @@ Falling Further In and One of Them "could be too strong".
   the whole group is over when the first one's is.
 - **"For as long" and "for the time its fear has left" are exact:** increased duration of debuffs lengthens neither. It lengthens
   the 2 seconds of Terror and Slip Away, as it does any fear.
-- **The 4 metres of Slip Away and the 10 of Falling Further In reach an enemy whose body they touch**, as any area does. The 1.5 of
+- **The 4 metres of Slip Away and the 10 of Falling Further In and of The Voices reach an enemy whose body they touch**, as any area does. The 1.5 of
   Paranoia and the 3 of Terror are from the middle of one enemy to the middle of the other, as each count of neighbours is.
 - **Run hurts after half a second of the fear and then each second**, so a fear of 3 seconds is hurt three times. A fear that began
   anew counts anew. What a minion frightens counts as frightened by the character.

@@ -161,7 +161,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFallTest,
 	}
 	const FSingularityPlayer& Player = Scene.Player;
 	ACataclysmEnemyCharacter* Near = SingularityCreatureAt(Scene.World, 9.9f, 0.0f);
-	ACataclysmEnemyCharacter* Beyond = SingularityCreatureAt(Scene.World, 0.0f, 10.8f);
+	ACataclysmEnemyCharacter* Beyond = SingularityCreatureAt(Scene.World, 0.0f, 11.5f);
 	ACataclysmEnemyCharacter* Boss = SingularityCreatureAt(Scene.World, -5.0f, 0.0f, BossStep);
 	Player.Take({{Choice100, 1, 1}, {BrokenMindNode, 1, 0}});
 	const float Full = Player.Get(NodeResource::GetMaxClassResourceAttribute());
@@ -189,7 +189,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFallTest,
 	Player.SetFervour(Full);
 	StepOf(Player);
 	TestTrue(TEXT("**from the moment it is full every enemy within 10 metres is mad, whatever the 5 seconds say**"), Mad(Near));
-	TestFalse(TEXT("control: not one 10.8 metres off"), Mad(Beyond));
+	TestFalse(TEXT("control: not one 11.5 metres off"), Mad(Beyond));
 	TestTrue(TEXT("**a Boss is not, and gains a stack**"),
 			 !Mad(Boss) && UCataclysmMadness::ReadingOf(Boss).Stacks == 1);
 	TestEqual(TEXT("**no Fervour is gained while it falls**"), UCataclysmFervour::RaisePool(Player.System, 20.0f), 0.0f, 0.001f);

@@ -203,10 +203,11 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarWithoutARollTest,
 	Scene.Wait(4.9f);
 	Step();
 	TestFalse(TEXT("control: not again after 4.9 seconds"), IsMad(Elite) || IsMad(Common));
-	Elite->SetActorLocation(FVector(1010.0f, 0.0f, 0.0f));
+	// THE 10 METRES REACH A BODY'S NEAR SIDE, as any area does, so its middle stands well outside.
+	Elite->SetActorLocation(FVector(1150.0f, 0.0f, 0.0f));
 	Scene.Wait(0.2f);
 	Step();
-	TestTrue(TEXT("**after 5 seconds again, and one 10.1 metres off is not chosen**"), IsMad(Common) && !IsMad(Elite));
+	TestTrue(TEXT("**after 5 seconds again, and one 11.5 metres off is not chosen**"), IsMad(Common) && !IsMad(Elite));
 	CalmAll();
 	Player.Take({{TheVoices, 1, 0}, {BrokenMind, 1, 0}});
 	Scene.Wait(5.1f);
