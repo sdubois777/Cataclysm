@@ -20,7 +20,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_shapes as shapes  # noqa: E402
-import voidling_game  # noqa: E402
 
 bpy = kit.bpy
 SIZE = 2048
@@ -32,6 +31,7 @@ MODELS = {
     **{f"mouth_{k}": lambda k=k: shapes.mouth(shapes.SWALLOW, k) for k in (1, 2)},
     "mouth_edge": lambda: shapes.edge_teeth(1),
     **{f"eye_{k}": lambda k=k: shapes.large_eye(k) for k in (1, 2)},
+    **{f"eye_ground_{k}": lambda k=k: shapes.large_eye(k + 2, hangs=False) for k in (1, 2)},
     **{f"eye_small_{k}": lambda k=k: shapes.scaled(shapes.small_eye(k), 5.0) for k in (1, 2, 3)},
     **{f"arm_{k}": lambda k=k: shapes.arm(k) for k in (1, 2)},
     **{f"arm_small_{k}": lambda k=k: shapes.arm(k + 4, 50.0, 0.30, 6, 16) for k in (1, 2, 3)},
@@ -56,7 +56,7 @@ def black_skin(size=1.0):
     colour = n.mix(colour, (0.075, 0.064, 0.070), n.math("MULTIPLY", n.fit(open_, 0.86, 1.0), n.fit(fine, 0.56, 0.78, 0, 0.35)))
     veins = n.math("MULTIPLY", n.fit(n.cells(10 * size), 0.032, 0.0), n.fit(n.noise(14 * size, 3), 0.53, 0.66))
     colour = n.mix(colour, (0.020, 0.006, 0.046), n.math("MULTIPLY", veins, 0.9))
-    colour = n.mix(colour, (0.022, 0.006, 0.050), cup)
+    colour = n.mix(colour, (0.012, 0.005, 0.024), cup)
     # A SUCKER'S EDGE is the palest thing on an arm: it carries the arm on a dark floor.
     colour = n.mix(colour, (0.150, 0.130, 0.128), n.math("MULTIPLY", n.layer("edge"), n.fit(fine, 0.32, 0.66, 0.35, 1.0)))
     colour = n.mix(colour, (0.003, 0.002, 0.005), n.fit(open_, 0.62, 0.12))
@@ -64,10 +64,13 @@ def black_skin(size=1.0):
     patches = n.fit(n.noise(26 * size, 4, 0.6, (1, 1, 1), 0.8), 0.50, 0.60)
     shine = n.math("MAXIMUM", n.math("MULTIPLY", wet, n.fit(fine, 0.36, 0.56, 0.35, 1.0)), n.math("MULTIPLY", patches, 0.85))
     rough = n.mix(n.fit(fine, 0.3, 0.7, 0.50, 0.74), n.fit(fine, 0.3, 0.7, 0.10, 0.24), shine)
+    # In the corner of an eye the flesh is pale and wet.
+    corner = n.layer("corner")
+    colour, rough = n.mix(colour, (0.105, 0.088, 0.100), n.math("MULTIPLY", corner, 0.7)), n.mix(rough, (0.07,) * 3, corner)
     n.set(Base_Color=colour, Roughness=n.mix(rough, (0.70,) * 3, n.fit(open_, 0.55, 0.15)), Specular_IOR_Level=0.6)
     clouds = n.fit(n.noise(22 * size, 5, 0.6, (1, 1, 1), 1.5), 0.40, 0.66, 0.03, 1.0)
     glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.03))
-    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("ADD", glow, n.math("MULTIPLY", cup, 0.05)))
+    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("ADD", glow, n.math("MULTIPLY", cup, 0.02)))
     n.set(Normal=n.bump(veins, 0.35 * size, n.bump(n.noise(1.6 * size, 5, 0.6), 0.30 * size)))
     return n.material
 
@@ -101,11 +104,15 @@ def bone(light=1.0):
     colour = n.mix([x * light for x in (0.215, 0.135, 0.062)], [x * light for x in (0.66, 0.58, 0.43)], n.fit(along, 0.22, 0.66))
     colour = n.mix(colour, [x * light for x in (0.115, 0.070, 0.042)], n.fit(streaks, 0.50, 0.70, 0, 0.75))
     colour = n.mix(colour, [x * light for x in (0.20, 0.145, 0.090)], n.fit(stains, 0.52, 0.70, 0, 0.6))
-    edge = n.math("ADD", along, n.fit(streaks, 0.3, 0.7, -0.03, 0.03))
-    share = n.fit(edge, 0.150, 0.200)
-    colour = n.mix((0.012, 0.009, 0.013), colour, share)
-    n.set(Base_Color=colour, Roughness=n.math("ADD", n.fit(streaks, 0.3, 0.7, 0.20, 0.46), n.math("MULTIPLY", share, 0.06)), Emission_Strength=0.0)
-    n.set(Normal=n.bump(streaks, 0.010))
+    # THE GUM ends in a torn edge, and the bone just above it is dark.
+    ragged = n.noise(0.11, 4, 0.65)
+    edge = n.math("ADD", along, n.fit(ragged, 0.3, 0.7, -0.055, 0.055))
+    share = n.fit(edge, 0.205, 0.225)
+    colour = n.mix(n.mix((0.045, 0.024, 0.014), colour, 0.25), colour, n.fit(edge, 0.215, 0.30))
+    gum = n.mix((0.009, 0.007, 0.009), (0.034, 0.026, 0.031), n.fit(ragged, 0.36, 0.66))
+    wet = n.fit(n.noise(0.16, 3), 0.44, 0.58, 0.58, 0.14)
+    n.set(Base_Color=n.mix(gum, colour, share), Roughness=n.mix(wet, n.fit(streaks, 0.3, 0.7, 0.30, 0.55), share), Emission_Strength=0.0)
+    n.set(Normal=n.bump(streaks, 0.010, n.bump(share, -0.020)))
     return n.material
 
 
@@ -114,18 +121,30 @@ def eyeball():
     n = kit.Nodes("fine_eyeball")
     r, slit = n.layer("tip"), n.layer("slit")
     fibre, veins, fine = n.layer("fibre"), n.layer("vein"), n.noise(0.12, 5)
-    white = n.mix((0.115, 0.100, 0.120), (0.060, 0.050, 0.070), n.fit(fine, 0.35, 0.65))
-    white = n.mix(white, (0.030, 0.010, 0.075), n.math("MULTIPLY", veins, 0.9))
-    white = n.mix(white, (0.018, 0.010, 0.030), n.fit(r, 0.55, 0.95))
-    inside = n.fit(r, 0.52, 0.47)
-    iris = n.mix((0.028, 0.006, 0.10), (0.36, 0.14, 0.74), n.fit(fibre, 0.48, 0.80))
-    iris = n.mix(iris, (0.010, 0.003, 0.034), n.fit(r, 0.34, 0.50))
-    colour = n.mix(n.mix(white, iris, inside), (0.001, 0.001, 0.001), n.fit(slit, 1.06, 0.92))
-    n.set(Base_Color=colour, Roughness=0.05, Emission_Color=(1, 1, 1))
-    # THE LIGHT comes from round the slit and gets lost toward the iris's edge.
-    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.35), n.fit(r, 0.46, 0.08, 0.03, 0.75))
+    edge = shapes.IRIS / 90
+    # A SICK GREY-WHITE with dark vessels, dirtier toward the lids.
+    white = n.mix((0.33, 0.315, 0.285), (0.17, 0.155, 0.150), n.fit(fine, 0.35, 0.65))
+    white = n.mix(white, (0.035, 0.014, 0.048), n.math("MULTIPLY", veins, 0.92))
+    white = n.mix(white, (0.045, 0.035, 0.045), n.fit(r, edge + 0.08, edge + 0.42))
+    inside = n.fit(r, edge + 0.02, edge - 0.02)
+    iris = n.mix((0.022, 0.006, 0.070), (0.24, 0.105, 0.47), n.fit(fibre, 0.46, 0.78))
+    # DARK AT ITS RIM and once more round the slit.
+    iris = n.mix(iris, (0.005, 0.002, 0.016), n.fit(r, edge * 0.66, edge * 0.98))
+    colour = n.mix(n.mix(white, iris, inside), (0.001, 0.001, 0.001), n.fit(slit, 1.10, 0.92))
+    n.set(Base_Color=colour, Roughness=n.fit(fine, 0.3, 0.7, 0.05, 0.13), Emission_Color=(1, 1, 1))
+    # THE LIGHT comes from round the slit and gets lost long before the iris's edge.
+    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.5), n.fit(r, edge * 0.85, edge * 0.15, 0.0, 0.42))
     bright = n.math("MULTIPLY", bright, n.fit(fibre, 0.50, 0.82, 0.10, 1.0))
     n.set(Emission_Strength=n.math("MULTIPLY", inside, n.math("MULTIPLY", bright, n.fit(fine, 0.3, 0.7, 0.75, 1.0))))
+    return n.material
+
+
+def film():
+    """The thin second lid: dull grey-violet skin with vessels in it."""
+    n = kit.Nodes("fine_film")
+    veins, fine = n.layer("vein"), n.noise(0.10, 5)
+    colour = n.mix((0.085, 0.074, 0.092), (0.150, 0.132, 0.140), n.fit(fine, 0.34, 0.66))
+    n.set(Base_Color=n.mix(colour, (0.022, 0.009, 0.034), n.math("MULTIPLY", veins, 0.85)), Roughness=n.fit(fine, 0.3, 0.7, 0.12, 0.30), Emission_Strength=0.0)
     return n.material
 
 
@@ -157,9 +176,10 @@ def pairs():
     yield "plait", shapes.fine_plait(), grip(), shapes._rod(shapes.plait_place, "plait", np.linspace(0, 1, 120), 28), 0.35
     fine, faces, layers = shapes.fine_lids(1)
     yield "lids", (fine * 39, faces, layers), black_skin(0.45), shapes.scaled(shapes._lids(60, np.linspace(0, 1, 26), 1), 39), 4.0
+    yield "film", shapes.fine_film(), film(), shapes._film(40, 20), 0.03
     fine, faces, layers = shapes.fine_ball()
     yield "eyeball", (fine, faces, layers), eyeball(), shapes._ball(48, np.linspace(6, 104, 18)), 0.05
-    for ring, light in enumerate(voidling_game.BONE.values(), 1):
+    for ring, light in enumerate(shapes.TOOTH_LIGHT, 1):
         yield f"tooth_{ring}", shapes.fine_tooth(), bone(light), tooth_body(f"tooth_{ring}"), 0.03
 
 
@@ -178,7 +198,7 @@ def pictures(folder, only=()):
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
         high.location = move
-        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron", "wet", "fibre", "vein", "edge"):
+        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron", "wet", "fibre", "vein", "edge", "corner"):
             kit.paint(high, layer, layers.get(layer, np.zeros(len(corners))))
         high.data.materials.append(material)
         low = light_thing(f"light_{name}", light)
@@ -233,7 +253,7 @@ def pictures(folder, only=()):
 # a look at them -----------------------------------------------------------------------------------------------------------------
 
 
-def worn(folder, glow=1.7, edge=0.10):
+def worn(folder, glow=1.7, edge=0.02):
     """The pictures as the game's material shows them, with its violet light at the edges."""
     n = kit.Nodes("void_forms")
     made = {}
@@ -285,8 +305,9 @@ def stage(light):
     scene.render.threads_mode, scene.render.threads = "FIXED", 4
     floor = kit.new_mesh("floor", [(-3000, -3000, 0), (3000, -3000, 0), (3000, 3000, 0), (-3000, 3000, 0)], [(0, 1, 2, 3)], False)
     floor.data.materials.append(stone_floor(light))
-    kit.lamp((-260, -160, 620), (0, 0, 40), 220, 330, (1.0, 0.95, 0.9))
-    kit.lamp((330, 380, 420), (0, 0, 60), 160, 190, (0.72, 0.74, 1.0))
+    # ROUND AND SMALL, so that a wet ball does not mirror a white square.
+    for place, at, size, watts, colour in (((-260, -160, 620), (0, 0, 40), 90, 330, (1.0, 0.95, 0.9)), ((330, 380, 420), (0, 0, 60), 80, 190, (0.72, 0.74, 1.0))):
+        kit.lamp(place, at, size, watts, colour).data.shape = "DISK"
     kit.background((0.45, 0.45, 0.52), 0.24)
 
 
@@ -313,7 +334,7 @@ def show_mouth(material):
 
 def show_eye(material):
     for k, share in enumerate((1.0, 0.5, 0.0)):
-        put(shapes.large_eye(1 + k % 2), material, (-230 + 215 * k, 40, 150), -90 + 16 * (k - 1), 38, 0.85, share)
+        put(shapes.large_eye(1 + k % 3, hangs=k != 1), material, (-230 + 215 * k, 40, 150), -90 + 16 * (k - 1), 38, 0.85, share)
     for k in range(14):
         put(shapes.scaled(shapes.small_eye(1 + k % 3), 5.0), material, (-200 + 31 * k, -150 - 23 * (k * 7 % 4), 0), 40 * k, 0, 0.6 + 0.35 * (k * 5 % 4), (1, 1, 0.5, 0)[k % 4])
     return (0, -30, 60), [((-330, -330, 330), (-215, 40, 150), 34), ((-60, -330, 150), (-60, -170, 0), 34)]

@@ -1,16 +1,27 @@
-// How an eye of `skill_shapes.py` blinks and looks about, for a Custom node. It uses no time: `Open` is 1 wide open and 0 shut.
+// How an eye of `skill_shapes.py` blinks and looks about, for a Custom node. It uses no time: `Open` is 1 open and 0 shut.
 //
 // IN:  float3 P, N      the corner and its direction as modelled (PreSkinnedPosition, PreSkinnedNormal)
-//      float2 A         picture place 1: which part it is (0 flesh, 1 ball, 2 upper lid, 3 lower lid), and by how many degrees it turns
-//                       about the ball's middle until the eye is shut
+//      float2 A         picture place 1: which part it is (0 flesh, 1 ball, 2 upper lid, 3 lower lid, 4 the thin second lid under
+//                       them), and by how many degrees it turns about the ball's middle until the eye is shut
 //      float Open
-//      float2 Look      degrees up and degrees toward +Y; at most 35 each way
+//      float2 Look      degrees up and degrees toward +Y; at most 25 up or down and 35 to a side
 //      float LooksUp    0 for the large eye, which looks along +X; 1 for the small ones in a skin, which look along +Z
 // OUT: returns how far the corner moves; `Facing` is its new direction. Both in the model's own directions.
 float3 p = P, n = N;
 float a = radians(A.y) * (1 - Open), s = sin(a), c = cos(a);
-p.xz = float2(p.x * c + p.z * s, p.z * c - p.x * s);
-n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s);
+if (A.x > 3.5)
+{
+	// THE THIN LID comes from the side and is across before the thick ones meet.
+	a = radians(A.y) * saturate((1 - Open) * 1.6);
+	s = sin(a); c = cos(a);
+	p.xy = float2(p.x * c - p.y * s, p.y * c + p.x * s);
+	n.xy = float2(n.x * c - n.y * s, n.y * c + n.x * s);
+}
+else
+{
+	p.xz = float2(p.x * c + p.z * s, p.z * c - p.x * s);
+	n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s);
+}
 if (abs(A.x - 1) < 0.5)
 {
 	s = sin(radians(Look.x)); c = cos(radians(Look.x));

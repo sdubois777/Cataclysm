@@ -172,7 +172,7 @@ def test_only_the_ball_turns_when_an_eye_looks_aside(make, front, up):
     one = make(1)
     ball = np.nonzero(one.part == 1)[0]
     pupil = ball[one.open[ball, front].argmax()]
-    which = [pupil, *np.nonzero(one.part != 1)[0][::9]]
+    which = [pupil, *np.nonzero(one.part != 1)[0][::9]]  # the thin second lid is among them
     still, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2))
     risen, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2), Look=(30.0, 0.0))
     aside, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2), Look=(0.0, 30.0))
@@ -211,7 +211,7 @@ def test_a_tooths_corners_know_their_root_and_their_ring_and_the_flesh_knows_non
 def test_an_eyes_parts_are_told_apart_and_both_lids_meet():
     for make in (shapes.large_eye, shapes.small_eye):
         one = make(1)
-        assert set(one.part) == {0.0, 1.0, 2.0, 3.0}
+        assert set(one.part) == ({0.0, 1.0, 2.0, 3.0, 4.0} if make is shapes.large_eye else {0.0, 1.0, 2.0, 3.0})
         assert np.all(one.lid[one.part == 2] > 0) and np.all(one.lid[one.part == 3] < 0) and np.all(one.lid[one.part == 1] == 0)
         assert one.glow[one.part == 1].max() == 1 and one.glow[one.part != 1].max() == 0
 
@@ -336,6 +336,21 @@ def test_the_wand_is_forty_centimetres_and_no_two_parts_of_the_picture_overlap()
             assert x + wide <= a or a + c <= x or y + high <= b + 1e-9 or b + d <= y + 1e-9
 
 
+def test_the_thin_lid_hides_in_the_flesh_and_lies_over_the_iris_before_the_thick_lids_meet():
+    one = shapes.large_eye(1, 1.0)
+    film = one.part == 4
+    side = lambda at: np.degrees(np.arctan2(at[film, 1], at[film, 0]))  # noqa: E731
+    assert np.abs(side(one.open)).min() > 60
+    across = side(one.at(0.35))
+    assert across.min() < -shapes.IRIS and across.max() > shapes.IRIS
+    assert np.linalg.norm(one.at(0.35)[film], axis=1).min() > 1.0
+
+
+def test_an_eye_in_the_ground_has_no_strands_and_the_hanging_ones_are_of_different_length():
+    assert shapes.large_eye(1, hangs=False).triangles() < shapes.large_eye(1).triangles()
+    assert np.linalg.norm(shapes.large_eye(1, 1.0, False).open, axis=1).max() < 1.7
+
+
 def test_no_two_arms_of_a_ring_are_alike():
     thick = [shapes.arm_thickness(np.linspace(0, 0.9, 30), seed) for seed in (1, 2, 3, 4)]
     for a in range(4):
@@ -351,7 +366,7 @@ def _fine_mouth(around, down):
 FINE = {
     "mouth": (_fine_mouth, lambda: shapes.mouth_skin(shapes.Mouth(shapes.SWALLOW, 1))), "arm": (lambda a, d: shapes.fine_arm(1, a, d), lambda: shapes.arm(1)),
     "lids": (lambda a, d: shapes.fine_lids(1, 0.0, a, d), lambda: shapes._lids(30, np.linspace(0, 1, 20), 1)), "neck": (shapes.fine_neck, lambda: shapes.neck_skin(1, 12, 30)),
-    "ball": (shapes.fine_ball, lambda: shapes._ball(20, (10, 40, 80))), "tooth": (shapes.fine_tooth, lambda: shapes.body(*[shapes.tooth(6, (0, 0.2, 0.6))[k] for k in (0, 0, 1, 2)])),
+    "film": (lambda a, d: shapes.fine_film(a, d), lambda: shapes._film(12, 8)), "ball": (shapes.fine_ball, lambda: shapes._ball(20, (10, 40, 80))), "tooth": (shapes.fine_tooth, lambda: shapes.body(*[shapes.tooth(6, (0, 0.2, 0.6))[k] for k in (0, 0, 1, 2)])),
     "handle": (shapes.fine_handle, shapes.handle), "wand": (shapes.fine_wand, shapes.wand),
 }
 
