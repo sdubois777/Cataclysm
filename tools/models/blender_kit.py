@@ -49,7 +49,7 @@ def new_mesh(name, corners, faces, smooth=True):
 
 def quads_of(field):
     """The surface of a field: corner points and four-sided faces turned outward."""
-    grid = openvdb.FloatGrid(9.0)
+    grid = openvdb.FloatGrid(field.far)
     grid.copyFromArray(field.d.astype(np.float32))
     corners, faces = grid.convertToQuads(0.0)
     corners = corners * field.step + field.low

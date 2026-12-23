@@ -80,10 +80,11 @@ class Tube:
 
 
 class Field:
-    def __init__(self, low, high, step):
-        self.low, self.step = np.array(low, float), float(step)
+    def __init__(self, low, high, step, far=FAR):
+        """`far` is the furthest distance it keeps, and has to be more than half the widest `soft` two shapes are joined with."""
+        self.low, self.step, self.far = np.array(low, float), float(step), float(far)
         self.size = np.ceil((np.array(high, float) - self.low) / step).astype(int) + 1
-        self.d = np.full(self.size, FAR, np.float32)
+        self.d = np.full(self.size, self.far, np.float32)
         self.hung: list[tuple[object, str]] = []
 
     def _part(self, shape, reach):
@@ -99,7 +100,7 @@ class Field:
         cut, p = self._part(shape, soft + 3 * self.step)
         a, b = self.d[cut], shape(p)
         h = np.maximum(soft - np.abs(a - b), 0.0) / max(soft, 1e-6)
-        self.d[cut] = np.minimum(np.minimum(a, b) - h * h * soft * 0.25, FAR)
+        self.d[cut] = np.minimum(np.minimum(a, b) - h * h * soft * 0.25, self.far)
         if bone:
             self.hung.append((shape, bone))
         return self
@@ -141,7 +142,7 @@ class Field:
             d = float(self.at(p[None])[0])
             if d < 0.02:
                 return p, self.slope(p[None])[0]
-            go = max(min(d * 0.7, FAR * 0.5), 0.05)
+            go = max(min(d * 0.7, self.far * 0.5), 0.05)
             p, gone = p + u * go, gone + go
         raise ValueError(f"no surface from {start} towards {towards}")
 
