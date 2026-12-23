@@ -2,7 +2,7 @@
 
 `tools/generate_own_movements.py` makes them. The page of the Void's looks (`docs/Skill_Looks.md`, "Void") says what each must show. A clip that
 begins in another one's pose says `comes_from_another`, one that ends in the middle of a movement `goes_on`, and one that lifts or slides the
-left foot too `both_feet`; `tools/tests/test_own_movements.py` asks for these.
+left foot too `both_feet`; a leap names the clip it `lands_with`. `tools/tests/test_own_movements.py` asks for these.
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ CLIPS = {
         {"at": 1.2, **NOTHING, **BARE},
     ]},
     # Pounce through the air: gathered up, then both hands ahead and the legs trailing. A leap takes 0.3 seconds.
-    "PM_Own_Fist_Leap": {"seconds": 0.3, "strike": None, "both_feet": True, "goes_on": True, "keys": [
+    "PM_Own_Fist_Leap": {"seconds": 0.3, "strike": None, "both_feet": True, "goes_on": True, "lands_with": "PM_Own_Fist_Land", "keys": [
         {"at": 0.0, **NOTHING, **BARE},
         {"at": 0.08, "pelvis": (0.0, 0.0, -14.0), "lean": 36.0, **ARMS, "hand_r": (-22.0, 34.0, 112.0), "hand_l": (22.0, 34.0, 112.0),
          "blade": (0.0, 1.0, 0.2), "foot_l": (0.0, 6.0, 14.0), "foot_r": (0.0, -10.0, 12.0)},
