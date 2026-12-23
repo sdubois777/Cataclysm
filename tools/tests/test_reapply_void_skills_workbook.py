@@ -97,7 +97,10 @@ def test_it_refuses_a_class_figure_somebody_else_changed(book):
 def test_the_simulation_holds_the_same_class_figures():
     from cataclysm_sim.classes import VOID_CLASSES
 
+    # THE SINGULARITY'S ALONE. The other Void classes' lines are written by their trees' scripts, and
+    # `test_class_sheets_match_the_model.py` compares every class of the simulation with the workbook.
+    written = {name for name, *_ in script.CLASS_STATS}
+    assert written == {"Singularity"}
     held = {(name, stat): (scaling.base, scaling.per_level)
-            for name, line in VOID_CLASSES.items() for stat, scaling in line.overrides.items()
-            if name != "The Maw"}  # Written by its tree's script; `test_maw_tree_workbook_script.py` holds it.
+            for name, line in VOID_CLASSES.items() for stat, scaling in line.overrides.items() if name in written}
     assert held == {(name, stat): (base, gain) for name, stat, base, gain in script.CLASS_STATS}
