@@ -466,7 +466,8 @@ def colours(m: Made, corners, away, seed) -> np.ndarray:
     for place, far in m.cold:
         heat *= np.clip(np.linalg.norm(corners - place, axis=1) / far * 2 - 1, 0, 1)
     heat *= np.clip((0.80 - open_) * 2.6, 0, 1)  # what lies in the open has cooled
-    heat *= np.clip(0.72 + 0.75 * noise(corners, 6, seed + 3), 0.1, 1)
+    # UNEVEN: brightest deep in one place, dead in others and at the edges.
+    heat *= np.clip(0.50 + 1.15 * noise(corners, 7, seed + 3) + 0.35 * noise(corners, 2.6, seed + 4), 0.05, 1)
     skull = np.clip(1.5 - np.linalg.norm(corners - JOINTS["head"] - (0, -5, 5), axis=1) / 11, 0, 1)
     ash = np.clip(0.70 * away[:, 2] - 0.05 + 0.75 * noise(corners, 9, seed + 5) + 0.3 * noise(corners, 3, seed + 6) + 0.5 * skull, 0, 1) * np.clip(open_ * 1.4 - 0.2, 0, 1) * np.clip((corners[:, 2] - 8) / 40, 0.15, 1)
     # THE CRUST HAS HELD on the back, the skull and the heavy arm. On the inner sides, the belly and the legs most of it has come off.
@@ -513,6 +514,12 @@ LEGS = (("thigh_l", "x", -15), ("calf_l", "x", 2.5), ("foot_l", "x", 12.5), ("th
 #: How an imp stands whose right arm is the heavy one: bone, axis, degrees. Plus about X leans back, plus about Y tips to its right.
 STAND = (("pelvis", "y", 5), ("spine_2", "y", 6), ("spine_3", "y", 5), ("neck", "z", 10), ("head", "y", -14), ("head", "x", 6), ("upperarm_r", "x", -10), ("forearm_r", "x", -14), ("hand_r", "x", 26),
          ("upperarm_l", "y", -14), ("upperarm_l", "x", 14), ("forearm_l", "x", -20), ("hand_l", "x", -6), *LEGS)
+
+
+def varied(stand, seed):
+    """The same way of standing a little otherwise, so that a pack does not stand like soldiers. The feet stay where they are."""
+    rng = np.random.default_rng(seed)
+    return stand + tuple((bone, axis, float(rng.uniform(-most, most))) for bone, axis, most in (("spine_2", "z", 9), ("spine_3", "y", 6), ("neck", "z", 14), ("neck", "x", 7), ("head", "y", 14), ("upperarm_l", "x", 16), ("upperarm_r", "x", 16), ("forearm_l", "x", 12), ("forearm_r", "x", 12)))
 
 
 def turned_over(stand):

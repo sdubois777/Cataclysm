@@ -1,6 +1,9 @@
 """The Imp in Blender: light bodies out of the shapes, and a look at them.
 
-    python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- look <folder> [near|pack|fire] ...
+    python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- look <folder> [near|game|pack|fire|own] ...
+    python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- export <folder>
+
+`export` writes `Imp_1.fbx` to `Imp_10.fbx`, each on the joints of `imp_shapes.py`. The two lighter levels for the distance are Unreal's own work.
 
 The shapes are in `imp_shapes.py`, the pictures come from `imp_pictures.py` and have to lie in the folder already.
 """
@@ -19,9 +22,11 @@ import skill_models as shared  # noqa: E402
 from field import noise, ridges, spline  # noqa: E402
 
 bpy = kit.bpy
-#: How many triangles the skin has, near and at two distances, and how many sides and rows a horn, claw and tooth.
-LEVELS = (6200, 2600, 900)
-ROUND = {"horn": ((6, 7), (4, 4), (3, 3)), "claw": ((5, 4), (4, 3), (3, 2)), "tooth": ((4, 3), (3, 2), None), "eye": ((6, 3), (4, 3), None)}
+#: How many triangles the skin has, and how many sides and rows a horn, claw, tooth and eye.
+SKIN = 6200
+ROUND = {"horn": (6, 7), "claw": (5, 4), "tooth": (4, 3), "eye": (6, 3)}
+#: The pack: ten imps, drawn with this number.
+PACK = shapes.pack(10, 5)
 
 
 def light_skin(m, most):
@@ -130,18 +135,16 @@ def light_grown(one, sides, rows):
     return np.vstack(corners), faces, places
 
 
-def body(one: shapes.Imp, level=0):
+def body(one: shapes.Imp):
     """One imp in numbers: corners, faces, picture places, what the corners know, and the share of each bone."""
     m = shapes.made(one)
-    corners, faces, places, away = light_skin(m, LEVELS[level])
+    corners, faces, places, away = light_skin(m, SKIN)
     known, share = shapes.colours(m, corners, away, one.seed), shapes.weights(m, corners, faces)
     corners = corners + away * (1.1 * (known[:, 3:] - 0.5))  # the crust stands above the bare flesh
     all_corners, all_faces, all_places, all_known, all_share = [corners], [tuple(map(int, f)) for f in faces], [tuple(map(tuple, p)) for p in places], [known], [share]
     first = len(corners)
     for piece in m.grown:
-        how = ROUND[piece.kind][level]
-        if how is None:
-            continue
+        how = ROUND[piece.kind]
         points, quads, where = light_grown(piece, *how)
         out = points - np.repeat(points.reshape(how[1], how[0], 3).mean(1), how[0], 0)
         what = shapes.colours(m, points, out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9), one.seed)
@@ -260,9 +263,94 @@ def look(folder, what):
             kit.picture(folder / f"game_{floor}.png", (3840, 2160), (0.30, 0.36, 0.70, 0.66))
 
 
+#: Where each of the ten stands, and which way it looks: 0 is towards the camera.
+PLACES = ((-205, 60, 35), (-120, -40, 15), (-60, 90, -20), (10, -90, -65), (45, 40, 10), (-175, -120, 80), (120, -30, -40), (95, 120, 160), (190, 60, -75), (-20, 190, 25))
+
+
+def stand_all(folder, made, served=0.0, burn=1.0):
+    for k, ((one, numbers), (x, y, turn)) in enumerate(zip(made, PLACES, strict=False)):
+        put("imp", numbers, material(folder, one.tone, burn, served), shapes.varied(stand_of(one), one.seed), (x, y, 0), turn, 0.94 + 0.03 * (k * 7 % 5))
+
+
+def look_pack(folder, what):
+    made = [(one, body(one)) for one in PACK]
+    if "pack" in what:
+        for floor in ("dark", "light"):
+            shared.stage(floor == "light")
+            stand_all(folder, made)
+            kit.person(place=(265, -70, 0))
+            for far, part in ((800, (0.26, 0.24, 0.74, 0.76)), (500, (0.06, 0.05, 0.94, 0.95))):
+                kit.game_camera(far, (20, 20, 45))
+                kit.picture(folder / f"pack{far}_{floor}.png", (3200, 1800) if far == 800 else (1920, 1080), part)
+    if "fire" in what:
+        shared.stage(False)
+        for lamp in [k for k in bpy.data.objects if k.type == "LIGHT"]:
+            bpy.data.objects.remove(lamp)
+        stand_all(folder, made)
+        for place, watts in (((40, -10, 55), 90), ((-230, 150, 40), 60)):
+            kit.lamp(place, (0, 0, 40), 30, watts, (1.0, 0.42, 0.12)).data.shape = "DISK"
+        kit.background((0.20, 0.24, 0.40), 0.10)
+        kit.game_camera(800, (20, 20, 45))
+        kit.picture(folder / "fire.png", (3200, 1800), (0.26, 0.24, 0.74, 0.76))
+    if "own" in what:
+        for floor in ("dark", "light"):
+            shared.stage(floor == "light")
+            for k, served in enumerate((0.0, 1.0, 1.0, 0.0)):
+                one, numbers = made[(0, 0, 1, 1)[k]]
+                put("imp", numbers, material(folder, one.tone, 1.0, served), stand_of(one), (-190 + 115 * k, 0, 0), (20, 20, -15, -15)[k])
+            kit.person(place=(240, 0, 0))
+            kit.game_camera(800, (0, 0, 45))
+            kit.picture(folder / f"own_{floor}.png", (3200, 1800), (0.30, 0.34, 0.70, 0.66))
+
+
+# the files for the game ---------------------------------------------------------------------------------------------------------
+
+
+def rig():
+    """The joints as bones of Blender. Each bone points straight up, so all of them have the same directions and a movement can be written in the creature's own."""
+    data = bpy.data.armatures.new("root")
+    bones = bpy.data.objects.new("root", data)
+    bpy.context.scene.collection.objects.link(bones)
+    bpy.context.view_layer.objects.active = bones
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name in shapes.BONES[1:]:  # THE ROOT BONE is the armature itself
+        bone = data.edit_bones.new(name)
+        bone.head = shapes.JOINTS[name]
+        bone.tail = shapes.JOINTS[name] + (0, 0, 5)
+        above = shapes.parent(name)
+        if above != "root":
+            bone.parent = data.edit_bones[above]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return bones
+
+
+def export(folder, rest):
+    for k, one in enumerate(PACK, 1):
+        if rest and str(k) not in rest:
+            continue
+        kit.fresh_scene()
+        bones, numbers = rig(), body(one)
+        thing = put(f"Imp_{k}", numbers, kit.plain("imp", (0.1, 0.1, 0.1)))
+        for n, name in enumerate(shapes.BONES):
+            mine = numbers[4][:, n]
+            group = thing.vertex_groups.new(name=name) if name != "root" else None
+            for corner in np.flatnonzero(mine > 0) if group else ():
+                group.add([int(corner)], float(mine[corner]), "REPLACE")
+        thing.parent = bones
+        thing.modifiers.new("Armature", "ARMATURE").object = bones
+        bpy.ops.export_scene.fbx(filepath=str(folder / f"Imp_{k}.fbx"), object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE",
+                                 use_mesh_modifiers=False, primary_bone_axis="Y", secondary_bone_axis="X", armature_nodetype="NULL", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
+
+
 def main():
     what, folder, *rest = sys.argv[sys.argv.index("--") + 1 :]
-    {"look": look}[what](pathlib.Path(folder), rest)
+    folder = pathlib.Path(folder)
+    if what == "export":
+        export(folder, rest)
+    elif {"pack", "fire", "own"} & set(rest):
+        look_pack(folder, rest)
+    else:
+        look(folder, rest)
 
 
 if __name__ == "__main__":
