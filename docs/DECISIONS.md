@@ -2,6 +2,23 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A key that is held takes the place of no key that was tapped: "Save the latest press" means a press
+
+**SAID FIRST.** Nobody has played it. It carries out the owner's rule of 2026-12-12 and is no new rule.
+
+**WHAT WAS WRONG** (read out of the code, and seen in the owner's play of 2026-12-23): the owner chose "Save the latest press (Recommended)" for a press
+made while another skill is in use. A key that is held is reported as pressed on every frame, and each of those counted as the latest press. So a player
+who held one skill and tapped another during its swing saw the first one again and lost the tap: Restless Spirits held, Hungering Soul tapped, at 17:24:20
+and 17:40:15 of the play log. In the air of a leap the tap of a trap's key was lost the same way.
+
+**RULED by the coordinating session**, for every swing and for the air of a leap:
+- **A press that waits is replaced only by a key that has just gone down.**
+- **A key that is only held is kept when nothing else waits**, as before, so holding it goes on repeating its skill, and it never replaces a press.
+- So with one key held and another tapped, the tapped skill is next and the held one follows it.
+- A pause or a stun ends no hold: a key held across it is still the same press.
+
+---
+
 ## 2026-12-23 — Summons, auras, curses and placed devices have moments of their own to be drawn at, a summon waits for its body, and every damage type has its own looks for traps, widened strikes and broken ground
 
 **SAID FIRST.** Nobody has played it. No skill of these shapes has an effect when this is written, so nothing of it is seen in the game yet, apart
@@ -105,11 +122,13 @@ standing still doing nothing". Until now a leap put the character at its end in 
   shortens the leap as it shortens a swing. Damage, reach and price are unchanged.
 - **The character is moved at the press**, as before, and only the drawn body and the camera fly. So nothing in the air can leave it in a wall
   or over a hole. The price of it: what strikes the landing place strikes the character in those 0.3 seconds, and what strikes the way does not.
-- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too, and one that places a trap or a gadget. The
-  latest press counts, the leap's own key like any other. In the middle of another skill's swing a trap or a gadget is still placed at once, and
+- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too, one that places a trap or a gadget, and the second
+  press of a skill that is still running, such as the thrown knife that its thrower goes to. The latest press counts, the leap's own key like any
+  other; only the leap's own is answered by the leap. In the middle of another skill's swing a trap or a gadget is still placed at once, and
   the body then goes on with its swing instead of bending down.
-- **Stairs and rifts wait until the leap has landed.** A player who is put somewhere else in the air all the same strikes nobody; one who is
-  pushed strikes where the push ends.
+- **Stairs, rifts and a chasm wait until the leap has landed.** A player whom the dungeon puts at a floor's entrance in the air all the same
+  strikes nobody. One who is pushed, or moved by an item or a class of their own ("Teleport to a random location within 4 meters when hit"), strikes
+  where they then stand.
 - **A stun or a death in the air does not end the leap:** its blow falls. A hit under a row that cancels skills does end it.
 - **At once, as before:** a leap cast by a trap, a gadget or a follower, a burst out of the ground, a leap a lethal hit makes, one that steps behind
   an enemy or trades places, the leap back that a row gives, and the leaps a row chains after the first.

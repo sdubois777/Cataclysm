@@ -2385,6 +2385,11 @@ bool ACataclysmDungeonGameMode::PlaceAtEntrance(APawn* Pawn)
 
 	// AN INSTANT RELOCATION, not ground walked, and the standing-still clock starts again. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Pawn, Was);
+	// AND A LEAP UNDER WAY ENDS WITHOUT ITS BLOW. Stairs, rifts and a chasm wait for it to land, and this does not.
+	if (ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Pawn))
+	{
+		Player->NotePutOnAFloor();
+	}
 	return true;
 }
 
@@ -11398,8 +11403,9 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 
 	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
 	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here. The next beat takes the player.
 	FIntPoint Chasm(-1, -1);
-	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	if (!UCataclysmMovementSkill::IsInTheAir(Player) && APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
 	{
 		ThePlayerFellIntoAChasm(Player, Chasm);
 	}

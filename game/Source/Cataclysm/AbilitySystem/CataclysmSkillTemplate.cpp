@@ -611,6 +611,18 @@ TArray<FGameplayTag> UCataclysmSkillTemplate::WhatItsBlowsLeave() const
 	return Left;
 }
 
+bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm,
+											const FCataclysmPullRules& Rules) const
+{
+	const FVector Stood = IsValid(Pulled) ? Pulled->GetActorLocation() : FVector::ZeroVector;
+	const bool bPulled = UCataclysmSkillEffects::ApplyPullFrom(Puller, Pulled, Centre, DistanceCm, Rules);
+	if (IsValid(Pulled) && FVector::Dist2D(Stood, Pulled->GetActorLocation()) > SeenAsDraggedCm)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Dragged, Stood, Pulled->GetActorLocation(), Pulled);
+	}
+	return bPulled;
+}
+
 void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
 {
 	const TArray<FGameplayTag> Laid = NamedEffectTags();
@@ -5711,12 +5723,12 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
 	if (GatherCm > 0.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
+		PullAndShowIt(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
 											  PullRules());
 	}
 	else if (bRowPulls)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
+		PullAndShowIt(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
 	}
 	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
 	{
@@ -5742,7 +5754,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 		- PullToWithinCm;
 	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
+		PullAndShowIt(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
 	}
 	else if (PullToWithinCm > 0.0f)
 	{
@@ -5881,7 +5893,7 @@ int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor*
 	Rules.bCatchesOthers = Neighbours.Num() > 1;
 	for (AActor* Near : Neighbours)
 	{
-		if (UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
+		if (PullAndShowIt(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++Pulled;
 		}
@@ -6040,7 +6052,10 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 			Theirs,
 			UCataclysmEating::WouldEat(Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)), Target)
 				? Self : nullptr);
-		Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent);
+		if (Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Target->GetActorLocation(), CastOrigin(), Target);
+		}
 	}
 }
 
@@ -6503,7 +6518,7 @@ TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVecto
 	const FVector There = Heaviest->GetActorLocation();
 	for (AActor* Each : Caught)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
+		PullAndShowIt(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
 	}
 	bPulledFirst = true;
 	return There;
@@ -6555,7 +6570,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 			{
 				Body->IgnoreActorWhenMoving(Self, true);
 			}
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
+			PullAndShowIt(Self, Target, PullsThisUseToward.GetValue(),
 												  Params.ForcedMovementDistanceCm, Rules);
 			if (Body && !bIgnoredAlready)
 			{
@@ -6570,12 +6585,12 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		// that starts from a minion hauls it to the minion (Gathering Dark, 2026-12-21).
 		else if (Params.bPullsToLandingPoint)
 		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
+			PullAndShowIt(Self, Target, PullTowardAimPoint(),
 												  Params.ForcedMovementDistanceCm, Rules);
 		}
 		else
 		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
+			PullAndShowIt(Self, Target, CastOrigin(),
 												  Params.ForcedMovementDistanceCm, Rules);
 		}
 	}
