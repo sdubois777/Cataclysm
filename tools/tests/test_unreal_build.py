@@ -601,9 +601,8 @@ class TestARefusedRegistrationIsReported:
         own source is read and compared, and this fails on the upgrade that
         changes it rather than months later.
         """
-        source = pathlib.Path(
-            "C:/Program Files/Epic Games/UE_5.8/Engine/Source/Runtime/Core"
-            "/Private/Misc/AutomationTest.cpp")
+        source = (unreal_build.ENGINE_ROOT / "Engine" / "Source" / "Runtime" / "Core"
+                  / "Private" / "Misc" / "AutomationTest.cpp")
         if not source.is_file():
             pytest.skip(f"the engine source is not present at {source}")
 
