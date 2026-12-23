@@ -696,6 +696,8 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 
 void ACataclysmGroundZone::Sweep()
 {
+	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
 	AActor* Source = GetOwner();
@@ -1235,11 +1237,13 @@ void ACataclysmGroundZone::KeepTheSweepsOf(ACataclysmGroundZone* Earlier)
 	if (UWorld* World = GetWorld())
 	{
 		FTimerManager& Timers = World->GetTimerManager();
-		const float UntilItsNextSweep = Timers.GetTimerRemaining(Earlier->SweepTimer);
-		if (UntilItsNextSweep > 0.0f)
+		// ONE THAT IS DUE IN THIS VERY FRAME IS MADE IN THE NEXT, and not lost. Its timer answers nought or less then, and until
+		// 2026-12-23 this patch waited a whole tick instead: a gadget whose steps fell on the sweeps never swept at all.
+		// NOT WHEN THE EARLIER PATCH IS SWEEPING NOW: that sweep is being made, and the next is a tick away.
+		if (Timers.TimerExists(Earlier->SweepTimer) && !Earlier->bIsSweeping)
 		{
 			Timers.SetTimer(SweepTimer, this, &ACataclysmGroundZone::Sweep, TickSeconds, /*bLoop=*/true,
-							/*InFirstDelay=*/UntilItsNextSweep);
+							/*InFirstDelay=*/FMath::Max(Timers.GetTimerRemaining(Earlier->SweepTimer), UE_KINDA_SMALL_NUMBER));
 		}
 		Timers.ClearTimer(Earlier->SweepTimer);
 	}

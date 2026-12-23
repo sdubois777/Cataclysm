@@ -1063,6 +1063,9 @@ private:
 	/** A timed patch's lifetime is SetLifeSpan; the sweep needs its own timer. */
 	FTimerHandle SweepTimer;
 
+	/** True while `Sweep` runs, so `KeepTheSweepsOf` tells a sweep under way from one that is due and not yet made. */
+	bool bIsSweeping = false;
+
 	/**
 	 * The drawings this patch asked for, so it can end them if it is cut short.
 	 *

@@ -12,6 +12,7 @@
 // For Colossus's Earthquake, cast through the free start (the War weapon skills' slice WS1, issue #2972).
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "AbilitySystem/CataclysmSilence.h"
@@ -11787,6 +11788,17 @@ float UCataclysmAbilitySystemComponent::RemoveHeldBackDamageForAKill(const AActo
 
 bool UCataclysmAbilitySystemComponent::CastAfterTheUse(FFollowsTheUse&& Next)
 {
+	// A STUNNED, KNOCKED-DOWN OR FEARED CHARACTER IS REFUSED NOW, not when the blow it would wait behind has landed: the stun
+	// may be over by then, and the cast it refused would be made after all. The question `CanActivateAbility` asks.
+	const AActor* const Who = GetAvatarActor();
+	if (UCataclysmSkillEffects::CannotAct(Who) || UCataclysmFear::IsFeared(Who))
+	{
+		if (Next.Then)
+		{
+			Next.Then(false);
+		}
+		return false;
+	}
 	WhatFollows.Add(MoveTemp(Next));
 	StartWhatFollowsTheUse();
 	return !WhatFollows.IsEmpty() || bLastFollowerStarted;
