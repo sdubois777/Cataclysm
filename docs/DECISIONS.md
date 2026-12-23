@@ -91,6 +91,8 @@ of both skills.
 **CHECKED AND FOUND SETTLED, no change:** Withered Touch cuts the damage of an orbit and of an enemy moved against another since pull request
 3507; a timed aura makes the pulse that falls due as it ends (3507); Conflagration passes a burn on from a death in a follower's ring too (3499).
 
+---
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
