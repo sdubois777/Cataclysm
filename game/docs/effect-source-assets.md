@@ -23,7 +23,7 @@ Paragon skeletal meshes on exactly the same terms.
 | `SplineEffect2/` | 2026-08-22 | 63 MB | `SM_FractalElement`, the octahedron the projectile head is drawn as. Also spline-driven beam meshes and textures, for the `NS_Beam` shape that is not built |
 | `Vefects/` | 2026-08-22 | 356 MB | Two shockwave meshes and four materials: the ground shockwave on the hit burst, the ground ring, and the flare and heat haze on the cast burst. Three packs in one folder: Easy Shockwaves VFX, Free Fire and Zap VFX |
 | `Knife_light/` | 2026-08-22 | 41 MB | `SM_slash` and `MI_mid01`, the melee swing arc |
-| `V1_Pack/` | 2026-11-30, by the folder's date | 608 MB | "V1 - Combat VFX [Top-Down]". Its finished systems, played unchanged and never opened: the Demonic Dagger's skills (`CataclysmSkillVisuals.cpp`). `docs/Niagara_Conventions.md` section 3 says why this pack is the exception |
+| `V1_Pack/` | 2026-11-30, by the folder's date | 608 MB | "V1 - Combat VFX [Top-Down]". No skill plays one of its systems since 2026-12-23. Only `tools/effect_shots.py` plays them, unchanged and never opened, for comparison. `docs/Niagara_Conventions.md` section 3 says why this pack is the exception |
 
 **The 2026-08-22 three were installed by the project owner** through the editor's
 Fab tab, in answer to issue #811. They could not be installed from here: the Fab

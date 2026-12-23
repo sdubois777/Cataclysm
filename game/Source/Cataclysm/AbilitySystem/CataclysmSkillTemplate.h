@@ -166,6 +166,21 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * Whether a figure of embers makes this use's movement in the player's place: the copy a dungeon's Echo Chamber makes of a skill that has
+	 * effects of its own (2026-12-23). The player's body then neither turns nor moves for it and its weapon is not heated. NOTHING ELSE
+	 * DIFFERS: the copy starts where the player stands, waits as long as the swing it copies and reaches as far, which is why it is given
+	 * no origin. Set by `UCataclysmTriggeredSkill::Trigger`, cleared when the use ends.
+	 */
+	bool bMadeByAFigure = false;
+
+	/** Whether the user's own body does nothing for this use: a device casts it, or a figure makes the movement. */
+	bool TheUsersBodyStaysOut() const { return bFreeRepeatHasOrigin || bMadeByAFigure; }
+
+	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
+
+	/**
 	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
 	 *
 	 * - A row of the skill's own that names one: Compel's skill enchantment, "Compel can be cast through a creature you
@@ -1444,6 +1459,12 @@ public:
 	 * on a wound goes on for as long as one of them does.
 	 */
 	TArray<FGameplayTag> WhatItsBlowsLeave() const;
+
+	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
+	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
+	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
@@ -2746,6 +2767,13 @@ protected:
 	/** Set while Binary's second strike is made, which has no second of its own. */
 	bool bStrikesTheSecondCentre = false;
 
+	/**
+	 * How many of the places on struck enemies Binary's other centre needs, at most half of them, and when: both strike in one frame, and
+	 * the first may be drawn after the second. See `DrawOnTheStruck`.
+	 */
+	int32 PlacesKeptForAnotherCentre = 0;
+	double PlacesKeptAtSeconds = -1.0;
+
 	/** What the attack of the last area strike had bought with Fervour, which its second strike keeps. */
 	float BoughtByTheLastStrike = 0.0f;
 
@@ -3508,11 +3536,13 @@ protected:
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
 	/**
-	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once.
+	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the strike first, because only so many show it at once
+	 * (`CataclysmSkillVisualRows::StruckAtOnce`).
 	 *
-	 * @param Past  which way the effect goes on past each, or nought for away from the user
+	 * @param StrikesAt  where the strike happens, which is not the player's place for a device's, a copy's or a second centre's
+	 * @param Past       which way the effect goes on past each, or nought for away from the user
 	 */
-	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& Past = FVector::ZeroVector) const;
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past = FVector::ZeroVector) const;
 
 	/**
 	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one

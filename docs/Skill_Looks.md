@@ -322,6 +322,9 @@ Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
 lines and three questions). The lines named "Basic attack" came later, because a
 weapon's basic attack is what a player does most and the rule covers it too. The owner
 approved those on 2026-12-23: "the rulings and the basic attacks look good".
+Added on 2026-12-23 by the coordinating session after the owner's "a little too
+cartoony", to be judged by the owner in the next film: the lifted plates at
+Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
 
 **For all of them:**
 
@@ -332,8 +335,8 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 - **How much of the floor looks broken.** The floor stays flat to walk on; a pit is
   a picture with depth in it. Pits, open cracks and rocks belong to the Warhammer
   only. The Greataxe's Infernal Plunge opens the ground for its lava, with a few
-  slabs of the floor and small stones at the rim. All other
-  skills only crack or burn it.
+  slabs of the floor leaning at the rim and no stone thrown. All other skills only
+  crack or burn it.
 - **Curses and summons burn differently from weapons.** Wand and Staff have darker,
   redder fire with black smoke; weapons have bright orange fire.
 - **An effect that stays on the user's own body** is strong for the first half second
@@ -517,7 +520,7 @@ skill may have a row of its own for it). The movements are the parts `Wide` and 
 | The same for a strike that still takes one enemy | The body turns, and the skill's own line goes to the enemy it struck, wherever that stands. No ring, because nobody else is struck. |
 | An area skill strikes at a second centre, or circles you | The skill's own burst there, as wide as it strikes; ground that it breaks lies open for 1.2 seconds. |
 | An area skill strikes half as wide | Its burst is half as large. Terrain it leaves keeps its size, as the rules do. |
-| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes. |
+| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
 | A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
 
 ## What the skill enchantments change

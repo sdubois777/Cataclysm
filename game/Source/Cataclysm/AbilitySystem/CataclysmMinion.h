@@ -2261,6 +2261,9 @@ public:
 	/** The row of the skill this trap casts: what its player holds in its slot NOW, as `SkillGadgetsSkill` reads it. */
 	bool SkillTrapsSkill(FCataclysmWeaponSkill& Out) const;
 
+	/** The damage type of the skill in this trap, whose colours what the trap itself does is drawn in. None without a skill. */
+	FName TypeItsTrapIsDrawnAs() const;
+
 	/**
 	 * What this trap does on the quarter-second step, called by `GadgetStep` before its refusal of anything that is not
 	 * a gadget. ARMED once its age reaches `SkillTrapArmsAtAgeSeconds`; then, on the first step finding an enemy within

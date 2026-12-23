@@ -3528,6 +3528,9 @@ public:
 	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
 	TArray<TWeakObjectPtr<UObject>> LastingEffects;
 
+	/** Whether this use laid the glow on its user's body, and so takes it off. */
+	bool bHeatedTheBody = false;
+
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
 	 * a row stating `EveryBlow=1`. Issue #2885, the Death draft's N17, slice DS4. Read by tests.
@@ -4969,8 +4972,9 @@ public:
 	 * THE CHARACTER IS MOVED AT THE PRESS, as it always was, and only the drawn body and the camera fly
 	 * (`ACataclysmPlayerCharacter::FlyTheBodyHereFrom`), so nothing that happens in the air leaves it in a wall or over a hole.
 	 * What strikes characters where it lands strikes it in the air too. Everything else the skill does, its blow, its
-	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that;
-	 * a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
+	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that,
+	 * and no trap or gadget is set down: a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`). Stairs and
+	 * rifts wait for it too. A LEAP WHOSE CHARACTER IS PUT SOMEWHERE ELSE ALL THE SAME ends without its blow.
 	 *
 	 * AT ONCE, AS BEFORE: a leap cast by a trap, a gadget or a follower, which has no body to fly; a burst from the sink; one
 	 * a lethal hit makes; one that steps behind an enemy or trades places; and the leaps a row chains after the first.
@@ -4985,6 +4989,12 @@ public:
 
 	/** Whether `Who` is in the air of a leap now. */
 	static bool IsInTheAir(const AActor* Who);
+
+	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
+	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
+
+	/** Whether `Who` is in the air of a leap whose own key was pressed again there. */
+	static bool ItsOwnKeyWaitsInTheAir(const AActor* Who);
 
 	/** True from the press of such a leap until its blow. Read by tests. */
 	bool bInTheAir = false;
@@ -6398,6 +6408,9 @@ private:
 	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
 	FVector LeapLandsAt = FVector::ZeroVector;
 	bool bLeapMetAWall = false;
+
+	/** `ACataclysmPlayerCharacter::TimesPutOnAFloor` as the leap began. */
+	int32 FloorsBeforeTheLeap = 0;
 
 	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
 	bool bKeyCameUpInTheAir = false;

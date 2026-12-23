@@ -43,6 +43,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
@@ -2384,6 +2385,11 @@ bool ACataclysmDungeonGameMode::PlaceAtEntrance(APawn* Pawn)
 
 	// AN INSTANT RELOCATION, not ground walked, and the standing-still clock starts again. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Pawn, Was);
+	// AND A LEAP UNDER WAY ENDS WITHOUT ITS BLOW. Stairs, rifts and a chasm wait for it to land, and this does not.
+	if (ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Pawn))
+	{
+		Player->NotePutOnAFloor();
+	}
 	return true;
 }
 
@@ -11397,8 +11403,9 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 
 	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
 	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here. The next beat takes the player.
 	FIntPoint Chasm(-1, -1);
-	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	if (!UCataclysmMovementSkill::IsInTheAir(Player) && APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
 	{
 		ThePlayerFellIntoAChasm(Player, Chasm);
 	}
@@ -14075,7 +14082,9 @@ void ACataclysmDungeonGameMode::StepRealityRifts(
 		// A STEP INTO A PAIRED RIFT, THE RIFTS OPEN: carried to the other of its pair, on its cell, as the player is
 		// put at the entrance: unswept, so no wall between stops it. Then the rifts rest, so the player is not carried
 		// straight back.
-		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f; ++Index)
+		// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here. The next beat carries the player.
+		const bool bInTheAir = UCataclysmMovementSkill::IsInTheAir(Player);
+		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f && !bInTheAir; ++Index)
 		{
 			const ACataclysmGroundZone* Rift = RealityRiftZones[Index].Get();
 			if (!Rift || !Rift->Covers(Feet))
@@ -14274,7 +14283,8 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		bRealityChamberRiftArmed = true;
 		return;
 	}
-	if (!bRealityChamberRiftArmed)
+	// NOR IN THE AIR OF A LEAP, as with the pairs.
+	if (!bRealityChamberRiftArmed || UCataclysmMovementSkill::IsInTheAir(Player))
 	{
 		return;
 	}
@@ -18389,15 +18399,21 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	FCataclysmWeaponSkill Skill;
-	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill)
-		|| !UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim))
+	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill))
+	{
+		return false;
+	}
+	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes, and the player's own body goes on with what it
+	// does. For a skill that has effects of its own.
+	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
+	const bool bByAFigure = Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName);
+	if (!UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
+										   /*CastFrom=*/nullptr, /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr, bByAFigure))
 	{
 		return false;
 	}
 	++EchoChamberCopiesMade;
-	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes. For a skill that has effects of its own.
-	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
-	if (Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName))
+	if (bByAFigure)
 	{
 		FCataclysmSkillBodies::Ghost(*Body, EchoChamberPendingAim, Skill.RowName, FName(Skill.DamageType));
 	}

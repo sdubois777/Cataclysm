@@ -825,6 +825,15 @@ public:
 	 */
 	void HoldTheSwingRaised(float Seconds);
 
+	/** Ends the movement now playing, in either hand's slot. */
+	void StopTheMovement(float BlendOutSeconds);
+
+	/** The dungeon has put this character at a floor's entrance: a body in the air of a leap stands there. */
+	void NotePutOnAFloor();
+
+	/** How often it has. A leap asks it at its end: see `UCataclysmMovementSkill::LandTheLeap`. */
+	int32 TimesPutOnAFloor() const { return PutOnAFloor; }
+
 	/** How much of the time before the strike has passed when it stops: the weapon is at its highest about then in the clips made here. */
 	static constexpr float RaisedAtShare = 0.6f;
 
@@ -1366,6 +1375,8 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	int32 PutOnAFloor = 0;
 
 	/** One frame of `FlyTheBodyHereFrom`. */
 	void DrawTheBodyInTheAir();

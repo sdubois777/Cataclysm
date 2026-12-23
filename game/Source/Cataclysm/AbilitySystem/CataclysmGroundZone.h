@@ -659,6 +659,8 @@ public:
 
 	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
 	void DrawWith(const TCHAR* SystemPath);
+	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
+	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
 	const TCHAR* DrawnWith = nullptr;
 
 	/**

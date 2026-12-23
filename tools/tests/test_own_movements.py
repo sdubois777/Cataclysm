@@ -158,16 +158,18 @@ def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
 
 @pytest.mark.parametrize("name", [name for name in TWO_HANDED if not CLIPS[name].get("upright")])
 def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
-    """The left hand is 17 cm from the right along the shaft, from the end of the first tenth of a second until the blow."""
+    """The left hand is 17 cm from the right along the shaft in every frame after the first tenth of a second in which it holds on, and it
+    holds on at the blow. In the first half of some clips it is still coming to the shaft."""
     base, parents = body()
     clip = CLIPS[name]
     until = clip["strike"] or 0.3
-    for second in (until * 0.5, until):
+    for second in [frame / 30.0 for frame in range(3, int(until * 30.0))] + [until]:
         at = own.pose(base, parents, clip["keys"], second, BLADE)
         shaft = own.turned(at["hand_r"][1], BLADE)
         wanted = own.add(at["hand_r"][0], own.times(shaft, -17.0))
         if own.between(clip["keys"], "on_shaft", second) > 0.99:
             assert own.size(own.less(at["hand_l"][0], wanted)) < 6.0, f"{name} at {second}"
+    assert own.between(clip["keys"], "on_shaft", until) == 1.0, f"{name}: the left hand has let go at the blow"
     if clip["strike"]:
         ahead = own.turned(own.turn(own.TO_THE_LEFT, -own.between(clip["keys"], "spins", until)), own.unit(shaft))
         assert ahead[1] > 0.6, f"{name}: the weapon does not point ahead as it strikes, but {ahead}"

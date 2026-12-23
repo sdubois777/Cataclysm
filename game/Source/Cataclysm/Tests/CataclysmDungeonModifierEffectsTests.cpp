@@ -59563,6 +59563,65 @@ bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkLeapTest,
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkALeapOntoAChasmLandsBeforeThePlayerFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** From the safe corner of the chasm's cell onto its middle: no beat takes the player in the air, and the first after the landing does. */
+bool FCataclysmThoseInTheDarkLeapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ThoseInTheDarkRow};
+	int32 Seed = 0;
+	if (!AFloorWithChasms(*this, Mode, Player, 2, 1, Seed))
+	{
+		return false;
+	}
+	const FIntPoint Chasm = Mode->ThoseInTheDarkChasmCellsNow()[0];
+	const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
+	UCataclysmMovementSkill* const Leap = RuleOfChaosGrantStep(Player);
+	if (!TestNotNull(TEXT("set-up: a movement skill"), Leap)
+		|| !StandThePlayerFromTheChasmsMiddle(*this, Mode, Player, Chasm, 190.0f, 190.0f, 268.7f))
+	{
+		return false;
+	}
+	Leap->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=9; Radius=3"));
+	Leap->ClickedTarget = World->SpawnActor<ATargetPoint>(Middle, FRotator::ZeroRotator);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+	if (!TestTrue(TEXT("set-up: it is used"), Player.AbilitySystem->TryActivateAbility(Leap->GetCurrentAbilitySpecHandle()))
+		|| !TestTrue(TEXT("set-up: it is in the air"), UCataclysmMovementSkill::IsInTheAir(Player.Character))
+		|| !TestTrue(TEXT("set-up: and the character stands within the ring"), Mode->APlayerWouldFallAt(Player.Character->GetActorLocation())))
+	{
+		return false;
+	}
+	const int32 FloorsBefore = Player.Character->TimesPutOnAFloor();
+	Beat(Mode, 2);
+	TestFalse(TEXT("**NO BEAT TAKES THE PLAYER IN THE AIR**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the leap goes on"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestFalse(TEXT("set-up: it has landed"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+	Beat(Mode, 1);
+	TestTrue(TEXT("**THE NEXT ONE AFTER THE LANDING DOES**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the dungeon notes that it has put the player at an entrance"), Player.Character->TimesPutOnAFloor() > FloorsBefore);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Those in the Dark, layer 2 of 2: the dark floor a fall leads to. Issues #1820 and #41. Ruled 2026-10-08 and
 // 2026-10-09.

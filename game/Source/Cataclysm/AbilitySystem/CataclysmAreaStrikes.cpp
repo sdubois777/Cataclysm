@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -52,7 +53,8 @@ float UCataclysmAreaStrikes::StatOf(const AActor* Striker, const TCHAR* Stat, co
 	return System ? FMath::Max(0.0f, System->StatForSkill(FName(Stat), Tags, 0.0f)) : 0.0f;
 }
 
-FVector UCataclysmAreaStrikes::Gather(AActor* Striker, const FCataclysmStrikeReach& Reach, bool bCollapses, bool bHalfAsWide)
+FVector UCataclysmAreaStrikes::Gather(AActor* Striker, const FCataclysmStrikeReach& Reach, bool bCollapses, bool bHalfAsWide,
+									  FName DamageType)
 {
 	if (!IsValid(Striker) || (!bCollapses && !bHalfAsWide))
 	{
@@ -98,10 +100,12 @@ FVector UCataclysmAreaStrikes::Gather(AActor* Striker, const FCataclysmStrikeRea
 		UCataclysmSkillEffects::ApplyPullFrom(Striker, Each, Reach.Centre, DistanceCm, Rules);
 		bPulled = true;
 	}
-	// AND THE PULL IS SEEN, as wide as it draws from (2026-12-23). Collapsing Star's always, because it spends a whole bar.
+	// AND THE PULL IS SEEN WHERE IT DRAWS THEM TO, as wide as it draws from (2026-12-23). ALWAYS A WHOLE CIRCLE, a sweep's too
+	// (`docs/Skill_Looks.md`). Collapsing Star's always, because it spends a whole bar.
 	if (bPulled)
 	{
-		FCataclysmSkillVisuals::PlayForADevice(Striker, ECataclysmVisualMoment::DevicePulls, Reach.Centre, Reach.Centre, Reach.ReachCm * Times);
+		FCataclysmSkillVisuals::PlayForADevice(Striker, ECataclysmVisualMoment::DevicePulls, Centre, Centre, Reach.ReachCm * Times, 1.0f, nullptr,
+											   DamageType);
 	}
 	return Centre;
 }
@@ -193,6 +197,7 @@ FCataclysmAreaStrike::FCataclysmAreaStrike(UCataclysmSkillTemplate& InSkill, con
 	}
 	Shape.Centre = Area->Centres[0];
 	Shape.ReachCm = Area->RadiusCm;
+	Skill.PlacesKeptForAnotherCentre = 0;
 	AActor* const Striker = Skill.Avatar();
 	if (UCataclysmAreaStrikes::StatOf(Striker, UCataclysmAreaStrikes::HalfAsWideStat, Skill.SkillTags) > 0.0f)
 	{
@@ -211,6 +216,21 @@ FCataclysmAreaStrike::FCataclysmAreaStrike(UCataclysmSkillTemplate& InSkill, con
 			Second = Crowded;
 			SecondStoodAt = Crowded->GetActorLocation();
 			Skill.LastNextUseMoreMultiplier *= UCataclysmAreaStrikes::DamageKeptAtTwoCentres;
+			// THE TWO STRIKE IN ONE FRAME, SO THEY SHARE THE PLACES ON STRUCK ENEMIES: six each when both need them, or what the
+			// other leaves (ruled 2026-12-23). Counted before the first blow, because either may be drawn first.
+			const auto PlacesAt = [Striker, this](const FVector& Centre)
+			{
+				return UCataclysmTargeting::FindEnemiesInSphere(Striker->GetWorld(), Striker, Centre, Struck->RadiusCm).Num();
+			};
+			int32 AtTheFirst = 0;
+			for (const FVector& Centre : Area->Centres)
+			{
+				AtTheFirst += PlacesAt(Centre);
+			}
+			PlacesForTheFirst = FMath::Min(AtTheFirst, CataclysmSkillVisualRows::StruckAtOnce / 2);
+			PlacesForTheSecond = FMath::Min(PlacesAt(SecondStoodAt), CataclysmSkillVisualRows::StruckAtOnce / 2);
+			Skill.PlacesKeptForAnotherCentre = PlacesForTheSecond;
+			Skill.PlacesKeptAtSeconds = Striker->GetWorld()->GetTimeSeconds();
 		}
 	}
 }
@@ -219,7 +239,9 @@ FCataclysmAreaStrike::~FCataclysmAreaStrike()
 {
 	if (bHasSecond)
 	{
+		Skill.PlacesKeptForAnotherCentre = PlacesForTheFirst;
 		StrikeTheSecondCentre();
+		Skill.PlacesKeptForAnotherCentre = PlacesForTheSecond;
 	}
 	Skill.LastNextUseMoreMultiplier = MoreBefore;
 	Skill.StrikingArea = AreaBefore;
@@ -297,7 +319,9 @@ FCataclysmShotsBurst::FCataclysmShotsBurst(ACataclysmProjectile& InShot, AActor*
 	FCataclysmStrikeReach Reach;
 	Reach.Centre = Where;
 	Reach.ReachCm = RadiusCm;
-	Where = UCataclysmAreaStrikes::Gather(Firer, Reach, InShot.bMakesTheCollapse, InShot.bHalfAsWide);
+	const UCataclysmSkillTemplate* const FiredBy = Cast<const UCataclysmSkillTemplate>(InShot.FiringSkill.Get());
+	Where = UCataclysmAreaStrikes::Gather(Firer, Reach, InShot.bMakesTheCollapse, InShot.bHalfAsWide,
+										  FiredBy ? FiredBy->TypeItsEffectsAreDrawnAs() : NAME_None);
 	InShot.bMakesTheCollapse = false;
 
 	// THE SHOT HOLDS THE SKILL IT WAS FIRED BY AS ONE NOBODY CHANGES; a strike of that skill is made here in its name.

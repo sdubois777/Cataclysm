@@ -11,8 +11,12 @@
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmFloorContents.h"
+#include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -123,6 +127,7 @@ bool FCataclysmGroundLookRidgeTest::RunTest(const FString&)
 	TestTrue(TEXT("stones stand along it, with slabs at its foot"), Look->StoneCount() >= 24);
 	TInlineComponentArray<UDecalComponent*> Cracks(Look);
 	TestEqual(TEXT("and cracks run out from under it"), Cracks.Num(), 4);
+	TestEqual(TEXT("dust rises in two places as it sinks"), Look->DustPlaces(), 2);
 	FBox Rocks(ForceInit);
 	TInlineComponentArray<UInstancedStaticMeshComponent*> Shapes(Look);
 	for (const UInstancedStaticMeshComponent* Shape : Shapes)
@@ -217,8 +222,9 @@ bool FCataclysmGroundLookLavaTest::RunTest(const FString&)
 	for (const FName Row : {Plunge, Cleave})
 	{
 		const TArray<FString> Files = ACataclysmGroundLook::FilesOf(Row);
-		// THE SLAG: its ground, what bubbles on it and the dust as it shuts. THE POOL ALSO its stones' material, six stones and six slabs.
-		TestEqual(*(Row.ToString() + TEXT(" names its ground, and only the pool has stones")), Files.Num(), Row == Plunge ? 16 : 3);
+		// THE SLAG: its ground, what bubbles on it and the dust as it shuts. THE POOL ALSO the material and the six shapes of its slabs, and no
+		// stone to throw.
+		TestEqual(*(Row.ToString() + TEXT(" names its ground, and only the pool has slabs")), Files.Num(), Row == Plunge ? 10 : 3);
 		for (const FString& File : Files)
 		{
 			TestNotNull(*(File + TEXT(" is there")), LoadObject<UObject>(nullptr, *File));
@@ -248,6 +254,13 @@ bool FCataclysmGroundLookLavaTest::RunTest(const FString&)
 	TestEqual(TEXT("the slag reaches from end to end of it"), static_cast<float>(Slag->Broken()->DecalSize.Y),
 			  496.0f * ACataclysmGroundLook::PictureReach, 0.1f);
 	TestEqual(TEXT("and lies over its middle"), Slag->GetActorLocation().X, 200.0, 0.1);
+	TestEqual(TEXT("**four slabs lean at the pool's rim and no stone is thrown: rocks are the Warhammer's**"), Lava->StoneCount(), 4);
+	TestEqual(TEXT("and none lies on the slag"), Slag->StoneCount(), 0);
+	// "YOUR PERSISTENT AOE ZONES FOLLOW YOU" moves the ground that burns.
+	Curve->MoveBy(FVector(0.0, 300.0, 0.0));
+	TestEqual(TEXT("**WHERE THE GROUND THAT BURNS GOES THE SLAG GOES TOO**"), Slag->GetActorLocation().Y, 300.0, 0.1);
+	TestEqual(TEXT("its picture with it"), Slag->Broken()->GetComponentLocation().Y, 300.0, 0.1);
+	TestEqual(TEXT("and the pool, which did not move, stays"), Lava->GetActorLocation().Y, 0.0, 0.1);
 	Pool->Destroy();
 	CataclysmTestWorld::RunClock(World, 0.3f);
 	TestTrue(TEXT("THE POOL CLOSES WHEN ITS GROUND IS GONE"), IsValid(Lava) && Lava->IsClosing());
@@ -280,6 +293,8 @@ bool FCataclysmGroundLookRingTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestTrue(*FString::Printf(TEXT("**AS IT SINKS DUST RISES IN A FEW PLACES, not two for each of its 16 pieces (%d)**"), Look->DustPlaces()),
+			 Look->DustPlaces() >= 4 && Look->DustPlaces() <= 8);
 	int32 Quarter[4] = {};
 	float Tallest[4] = {};
 	TInlineComponentArray<UInstancedStaticMeshComponent*> Shapes(Look);
@@ -311,6 +326,124 @@ bool FCataclysmGroundLookRingTest::RunTest(const FString&)
 		TestEqual(TEXT("as large as the ring"), Dust[0].Scale, 1.0f, 0.01f);
 		TestEqual(TEXT("and it begins where the first rock rises"), Dust[0].Yaw, 0.0f, 0.1f);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookCrowdTest, "Cataclysm.GroundLook.ABlowOnACrowdCracksTheFloorUnderTheFirstTwelve",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Groundbreaker cracks the floor under every enemy a blow strikes, and forty looks in one frame are too many. */
+bool FCataclysmGroundLookCrowdTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	const FName Row(TEXT("Demonic_Warhammer_Support"));
+	const auto Crack = [&](double X)
+	{
+		ACataclysmTerrain* Made = ACataclysmTerrain::Spawn(User, ECataclysmTerrainKind::Fissure, FVector(X, 0.0, 0.0), FVector(X, 0.0, 0.0),
+														   200.0f, 6.0f, 1.0f);
+		if (Made)
+		{
+			Made->WearTheLookOf(Row, Demonic);
+		}
+		return Made;
+	};
+	TArray<const ACataclysmTerrain*> Cracks;
+	for (int32 Index = 0; Index < 40; ++Index)
+	{
+		const ACataclysmTerrain* One = Crack(300.0 * Index);
+		if (!TestNotNull(TEXT("set-up: a fissure under each of forty"), One))
+		{
+			return false;
+		}
+		Cracks.Add(One);
+	}
+	int32 Worn = 0;
+	for (int32 Index = 0; Index < Cracks.Num(); ++Index)
+	{
+		const bool bWears = !Cracks[Index]->LooksWorn().IsEmpty();
+		Worn += bWears ? 1 : 0;
+		TestEqual(*FString::Printf(TEXT("fissure %d has its look or its flat mark, never neither"), Index), Cracks[Index]->DiscDrawing()->IsVisible(),
+				  !bWears);
+	}
+	TestEqual(TEXT("**TWELVE OF THEM ARE DRAWN BROKEN**"), Worn, 12);
+	TestTrue(TEXT("the first ones, which are the nearest"), !Cracks[11]->LooksWorn().IsEmpty() && Cracks[12]->LooksWorn().IsEmpty());
+	const ACataclysmTerrain* Same = Crack(20.0);
+	TestTrue(TEXT("one that falls into a crack already open wears that one"), Same && Same->LooksWorn().Num() == 1);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	const ACataclysmTerrain* Next = Crack(-900.0);
+	TestTrue(TEXT("and the next blow breaks the floor again"), Next && Next->LooksWorn().Num() == 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookNextFloorTest, "Cataclysm.GroundLook.TheNextFloorBeginsWithoutTheLastOnesBrokenGround",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Every floor is built at the same coordinates, and a look closes for three seconds and a half. */
+bool FCataclysmGroundLookNextFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	for (const bool bKeepTheRulesCreatures : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		ACataclysmTerrain* Pit = ACataclysmTerrain::Spawn(User, ECataclysmTerrainKind::Pit, FVector::ZeroVector, FVector::ZeroVector, 500.0f, 8.0f,
+														  1.0f);
+		if (!TestNotNull(TEXT("set-up: a pit"), Pit))
+		{
+			return false;
+		}
+		Pit->WearTheLookOf(Crater, Demonic);
+		ACataclysmGroundLook::Open(*User, Crater, FVector(2000.0, 0.0, 0.0), 300.0f, Demonic);
+		const auto Looks = [World]()
+		{
+			int32 Count = 0;
+			for (TActorIterator<ACataclysmGroundLook> It(World); It; ++It)
+			{
+				Count += IsValid(*It) ? 1 : 0;
+			}
+			return Count;
+		};
+		TestEqual(TEXT("set-up: the pit's look and one without terrain"), Looks(), 2);
+		UCataclysmFloorContents::ClearTheFloor(*World, /*bCarryFollowers=*/false, bKeepTheRulesCreatures);
+		TestEqual(TEXT("**NEITHER IS LEFT, closing or open**"), Looks(), 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookEdgeTest, "Cataclysm.GroundLook.NoSlabLiesWhereThereIsNoFloor",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Crater at the edge of a floor. */
+bool FCataclysmGroundLookEdgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(FVector(-1000.0, 0.0, -50.0), FRotator::ZeroRotator);
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestTrue(TEXT("set-up: a floor to lay"), User && Floor && Cube))
+	{
+		return false;
+	}
+	// FROM X = -2000 TO 0, its top at nought.
+	Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+	Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
+	Floor->SetActorScale3D(FVector(20.0, 40.0, 1.0));
+	Floor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	const ACataclysmGroundLook* Whole = ACataclysmGroundLook::Open(*User, Crater, FVector(-1000.0, 0.0, 0.0), 500.0f, Demonic, 0.0f);
+	const ACataclysmGroundLook* AtTheEdge = ACataclysmGroundLook::Open(*User, Crater, FVector(-100.0, 1000.0, 0.0), 500.0f, Demonic, 0.0f);
+	if (!TestTrue(TEXT("set-up: both are open"), Whole && AtTheEdge))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with floor all round every slab lies there"), Whole->StoneCount(), 13 + 54);
+	TestTrue(*FString::Printf(TEXT("**at the edge those that would hang in the air are left out (%d)**"), AtTheEdge->StoneCount()),
+			 AtTheEdge->StoneCount() < Whole->StoneCount() - 3);
 	return true;
 }
 

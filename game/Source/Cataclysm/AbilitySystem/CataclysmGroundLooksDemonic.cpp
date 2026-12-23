@@ -60,8 +60,8 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 16, 0.0f, 0.0f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Warhammer_Special"), nullptr, 25.0f, 0, 0.0f, 0.0f, nullptr, false, {Split, SplitTwo}},
 		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 12, 150.0f, 2.5f, nullptr, false, {SplitTwo, SplitThree}},
-		// A FEW STONES AND SLABS AT THE RIM since the build order of 2026-12-23; flying rocks stay the Warhammer's.
-		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 20, 0.0f, 0.0f, LavaBubbles, false, {}, LavaSlabs},
+		// A FEW LEANING SLABS AT THE RIM AND NO STONE THROWN: rocks are the Warhammer's alone, the owner's approved page.
+		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 0, 0.0f, 0.0f, LavaBubbles, false, {}, LavaSlabs},
 		{TEXT("Demonic_Greataxe_Heavy"), Slag, 25.0f, 0, 0.0f, 0.0f, LavaBubbles},
 		// ONLY BURNT: the floor stays whole under these two.
 		{TEXT("Demonic_Greataxe_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f, Blazing},

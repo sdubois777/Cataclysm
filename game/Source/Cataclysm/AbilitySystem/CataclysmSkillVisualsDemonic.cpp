@@ -111,6 +111,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 		// AS A FLIGHT, its skill enchantment: the fire where it leaves comes at the start, a cloud of ash flies the way, and whom it
 		// crosses catches fire.
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Carried, DemonicAshCloud, ESize::Body, GlowBodyCm, 2},
@@ -121,6 +122,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Dagger_Special"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicReturn, ESize::Radius, ReturnRadiusCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
+		{TEXT("Demonic_Dagger_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 		// AN IMAGE PLACED WHERE THE USER AIMS, its skill enchantment: ash flies from the body to it.
 		{TEXT("Demonic_Dagger_Special"), EMoment::Step, DemonicAshTrail, ESize::Length, WayLengthCm, 2},
 
@@ -145,6 +147,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Crater: dust where the user leaps off, and the ground bursts where it lands.
 		{TEXT("Demonic_Warhammer_Movement"), EMoment::Leave, DemonicThump, ESize::Body, NickBodyCm, 3},
 		{TEXT("Demonic_Warhammer_Movement"), EMoment::Ground, DemonicSlam, ESize::Radius, SlamRadiusCm, 2},
+		{TEXT("Demonic_Warhammer_Movement"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// Upthrust: dust and sparks run along the line with the rocks.
 		{TEXT("Demonic_Warhammer_Special"), EMoment::Ground, DemonicRidge, ESize::Length, RidgeLengthCm, 2},
@@ -176,6 +179,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Infernal Plunge: low fire where the user leaps off, and it comes down in a trail of fire. The pool is `ACataclysmGroundLook`.
 		{TEXT("Demonic_Greataxe_Movement"), EMoment::Leave, DemonicLow, ESize::Body, LowBodyCm, 3},
 		{TEXT("Demonic_Greataxe_Movement"), EMoment::Arrive, DemonicPlunge, ESize::Radius, PlungeRadiusCm, 2},
+		{TEXT("Demonic_Greataxe_Movement"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 		// THROWN INSTEAD, its skill enchantment: the axe burns as Emberhurl's does, and comes down as the user would.
 		{TEXT("Demonic_Greataxe_Movement"), EMoment::Flight, DemonicFlight, ESize::Body, FlightBodyCm, 6},
 
@@ -191,9 +195,9 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
 		{TEXT("Demonic_Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
 		{TEXT("Demonic_Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
-		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened.
-		{TEXT("Demonic_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 4},
-		{TEXT("Demonic_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 4},
+		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened. SIX, as many as Molten Cleave's own arcs from its slag.
+		{TEXT("Demonic_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 6},
+		{TEXT("Demonic_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 6},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

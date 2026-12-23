@@ -297,8 +297,8 @@ public:
 	void ClearAbilityInput();
 
 	/**
-	 * Forgets which held slot keys have already said why a press was refused, so each one's next refused press says
-	 * why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
+	 * Forgets which slot keys are down and which of them have already said why a press was refused, so each one's next
+	 * refused press says why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
 	 * `ACataclysmPlayerController::OnUnPossess`.
 	 */
 	void ForgetHeldSlotKeys();
@@ -7429,10 +7429,10 @@ public:
 	 */
 	void CancelTheSwingInUse();
 
-	/** Whether a press is saved to be tried when the use in progress ends. */
+	/** Whether a press is saved to be tried when the use in progress ends, a trap's or a gadget's pressed in the air of a leap too. */
 	bool HasASavedPress() const
 	{
-		return SavedPress.IsValid();
+		return SavedPress.IsValid() || SavedPlacing.IsSet();
 	}
 
 	/** The saved press, or an invalid handle. Public so a test can ask. */
@@ -7441,10 +7441,13 @@ public:
 		return SavedPress;
 	}
 
-	/** Save a press of `Handle` to be tried when nothing keeps it waiting. The press saved already stays. */
+	/**
+	 * Save a press of `Handle` to be tried when nothing keeps it waiting: a leap's own key, pressed in the air, as it lands. A press saved
+	 * already stays, which is then the later one: that key forgets what was saved before it, and a press after it forgets that key.
+	 */
 	void SaveThePress(FGameplayAbilitySpecHandle Handle)
 	{
-		if (!SavedPress.IsValid())
+		if (!HasASavedPress())
 		{
 			SavedPress = Handle;
 		}
@@ -8277,6 +8280,12 @@ protected:
 	/** The slot key each handle in `InputPressedSpecHandles` was pressed by, for this frame only. */
 	TMap<FGameplayAbilitySpecHandle, FGameplayTag> KeyOfPressedSpec;
 
+	/** The slot keys that are down. Kept across a pause and a stun, as `SlotKeysRefusalSaid` is. Not replicated; local input only. */
+	TSet<FGameplayTag> SlotKeysDown;
+
+	/** Of `InputPressedSpecHandles`, those whose key has gone down since the last ProcessAbilityInput; the others' keys are held. */
+	TSet<FGameplayAbilitySpecHandle> KeysJustDown;
+
 	/**
 	 * The slot keys that are down and whose press has already written its "PRESS REFUSED" line, so the later frames of
 	 * the same press write none. A key is pressed again every frame it is held (`ETriggerEvent::Triggered`), and a held
@@ -9085,9 +9094,27 @@ protected:
 
 	/**
 	 * The latest press made while another skill was in use, tried on the first frame nothing blocks it and paid only
-	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
+	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten. A key that is only
+	 * held is kept too, so that it goes on repeating, but never in place of another press (`KeepThePress`).
 	 */
 	FGameplayAbilitySpecHandle SavedPress;
+
+	/** Keeps this press until nothing makes it wait, in place of any other when its key has just gone down, and of none when it is held. */
+	void KeepThePress(FGameplayAbilitySpecHandle Handle, const FString& Name);
+
+	/** A press of a slot that places a trap or a gadget, made in the air of a leap: the slot's tag, and where it was aimed if anywhere. */
+	struct FSavedPlacing
+	{
+		FGameplayTag Slot;
+		TOptional<FVector> AimAt;
+	};
+	TOptional<FSavedPlacing> SavedPlacing;
+
+	/** In the air of a leap: keeps this press for the landing, in place of any other, and says so. */
+	bool KeptForTheLanding(const FGameplayTag& SlotTag, const FVector* AimAt);
+
+	/** Carries out what `KeptForTheLanding` kept, once the leap has landed. */
+	void PlaceWhatWasKeptForTheLanding();
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

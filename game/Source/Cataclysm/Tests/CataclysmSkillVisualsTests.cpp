@@ -620,7 +620,21 @@ bool FCataclysmSkillVisualsFlightTest::RunTest(const FString&)
 		}
 		TestEqual(TEXT("a cloud flies in its place"), At(Answer, EMoment::Carried).Num(), 1);
 		TestTrue(TEXT("AND THE BODY IS NOT DRAWN"), User->GetMesh()->bHiddenInGame);
-		CataclysmTestWorld::RunClock(World, 0.5f);
+		// THE TEST MOVES THE BODY, 9 m in the second of the flight: a test world's clock moves no character, and what a flight crosses is
+		// what lies between two places of it.
+		const auto Fly = [World, User, Ash](const float Seconds)
+		{
+			constexpr float Step = 0.05f;
+			for (int32 Left = FMath::RoundToInt(Seconds / Step); Left > 0; --Left)
+			{
+				if (Ash->bFlying)
+				{
+					User->SetActorLocation(User->GetActorLocation() + FVector(9.0f * M * Step, 0.0f, 0.0f));
+				}
+				CataclysmTestWorld::RunClock(World, Step);
+			}
+		};
+		Fly(0.5f);
 		TestTrue(TEXT("set-up: still in flight"), Ash->bFlying);
 		TestTrue(TEXT("nor half way"), User->GetMesh()->bHiddenInGame);
 		TestEqual(TEXT("nothing has arrived"), At(Answer, EMoment::Arrive).Num(), 0);
@@ -631,8 +645,9 @@ bool FCataclysmSkillVisualsFlightTest::RunTest(const FString&)
 			TestEqual(TEXT("and nothing arrives"), At(Answer, EMoment::Arrive).Num(), 0);
 			continue;
 		}
-		CataclysmTestWorld::RunClock(World, 1.0f);
+		Fly(1.0f);
 		TestFalse(TEXT("set-up: it has landed"), Ash->bFlying || Ash->IsActive());
+		TestEqual(TEXT("set-up: about nine metres on"), static_cast<float>(FVector::Dist2D(User->GetActorLocation(), Began)), 9.0f * M, 60.0f);
 		TestFalse(TEXT("and the body is drawn again"), User->GetMesh()->bHiddenInGame);
 		TestEqual(TEXT("each enemy it crossed caught fire once"), At(Answer, EMoment::Crossed).Num(), 2);
 		TestEqual(TEXT("NOTHING MORE WHERE IT LEFT"), At(Answer, EMoment::Leave).Num(), 1);

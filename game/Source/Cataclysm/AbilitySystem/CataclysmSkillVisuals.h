@@ -86,6 +86,11 @@ enum class ECataclysmVisualMoment : uint8
 	Open,
 	/** On an enemy for as long as it carries what a curse laid, whoever that passed it on from. */
 	Cursed,
+	// AND TWO THINGS A SKILL DOES TO AN ENEMY.
+	/** From where an enemy stood to where the skill has pulled it, on its body. */
+	Dragged,
+	/** On an enemy the skill killed because its blow left it below a share of its health, toward the user. */
+	Eaten,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -236,14 +241,16 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
-		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f);
+		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f,
+		bool bFromADevice = false);
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
 	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
 
 	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
-	 *  As wide as it strikes to each side, for one that is sized by a radius. */
-	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f);
+	 *  As wide as it strikes to each side, for one that is sized by a radius. A shot whose own may not begin keeps the usual ones. */
+	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f,
+							bool bFromADevice = false);
 
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none

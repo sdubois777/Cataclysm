@@ -67,11 +67,13 @@ public:
 	 * @param LaterBlowOf  the figures of the use this start is a later blow of, or null for a start of its own: Fault's
 	 *                  second blow (2026-12-21). Given, they decide the blow, `DamageShare` and `CastBy` are not read, and
 	 *                  nothing the player suffers in between refuses it; see `UCataclysmSkillTemplate::bLaterBlowOfAUse`.
+	 * @param bMadeByAFigure  whether a figure of embers makes the movement in the character's place; see
+	 *                  `UCataclysmSkillTemplate::bMadeByAFigure`.
 	 */
 	static bool Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 						float DamageShare = 1.0f, bool bPaysCost = false, const FVector* CastFrom = nullptr,
 						AActor* CastBy = nullptr, float RadiusShare = 1.0f,
-						const FCataclysmUseFigures* LaterBlowOf = nullptr);
+						const FCataclysmUseFigures* LaterBlowOf = nullptr, bool bMadeByAFigure = false);
 
 	/**
 	 * The generated skill row named `Named`, of `DamageType`, whatever weapon the character holds: the War weapon

@@ -120,6 +120,15 @@ public:
 	static ACataclysmGroundLook* Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor, TConstArrayView<FTransform> Walls,
 									   FName DamageType);
 
+	/** The most of one user's looks that open in one frame where a blow cracks the floor under every enemy it struck, the nearest first. */
+	static constexpr int32 MostForOneBlow = 12;
+
+	/** Whether that many more cracks may open now: they do while no more than `MostForOneBlow` have, or where one is open already. */
+	static bool HasRoomFor(const AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm, int32 HowMany);
+
+	/** It goes along with burning ground that moves. */
+	void MoveBy(const FVector& Delta);
+
 	/** The glow goes out, the cracks narrow from the rim to the middle until they are shut, or the rocks sink one after another, and dust lies
 	 *  over it: `ClosingSeconds` in all. Then it is gone. */
 	void Close();
@@ -133,6 +142,8 @@ public:
 	bool IsClosing() const { return bClosing; }
 	const UDecalComponent* Broken() const { return Decal; }
 	int32 StoneCount() const;
+	/** In how many places dust rises as it shuts. */
+	int32 DustPlaces() const { return Settles.Num(); }
 
 	/** Shut after 1.3 seconds; a stain of soot stays two seconds longer. */
 	static constexpr float ClosingSeconds = 3.5f;
@@ -144,6 +155,10 @@ public:
 private:
 	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType);
 	static ACataclysmGroundLook* Make(AActor& User, FName SkillRow, const FVector& OnTheFloor);
+	/** The one of this user's that is open here, for a look that a later blow opens further, or null. */
+	static ACataclysmGroundLook* OpenAt(const AActor& User, const FCataclysmGroundLookRow& Row, const FVector& OnTheFloor, float RadiusCm);
+	/** Whether there is floor here, as high as in the middle. Always, where none is under the middle either. */
+	bool IsFloorAt(const FVector& Where) const;
 	/** Its own copy of a material, told when it opened and in which colour it burns. */
 	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);
 	/** A picture of broken ground laid into the floor here, one of the row's at random. Null when its material is not here. */
@@ -180,6 +195,10 @@ private:
 
 	/** Whose skill broke it: another's blow opens its own. */
 	TWeakObjectPtr<AActor> BrokenBy;
+	/** When, by the world's clock, which stands still within one frame. */
+	double BrokenAt = 0.0;
+	/** The height of the floor under its middle, or nothing where there is none. */
+	TOptional<float> FloorCm;
 	int32 Holds = 1;
 
 	bool bClosing = false;
