@@ -130,8 +130,8 @@ bool FCataclysmCreatureGroundKeptTest::RunTest(const FString&)
 		return false;
 	}
 	const int32 Was = Switch->GetInt();
-	Switch->Set(0, ECVF_SetByCode);
-	ON_SCOPE_EXIT { Switch->Set(Was, ECVF_SetByCode); };
+	Switch->Set(0, ECVF_SetByConsole);
+	ON_SCOPE_EXIT { Switch->Set(Was, ECVF_SetByConsole); };
 	Before = Standing.Movement->GroundSearchCount();
 	Standing.Frames(10);
 	TestEqual(TEXT("CONTROL: with the switch off, ten searches"), Standing.Movement->GroundSearchCount() - Before, 10);
