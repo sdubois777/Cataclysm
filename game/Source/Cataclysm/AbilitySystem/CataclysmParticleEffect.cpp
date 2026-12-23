@@ -2,9 +2,9 @@
 
 #include "AbilitySystem/CataclysmParticleEffect.h"
 
+#include "CascadeFunctionLibrary.h"
 #include "Cataclysm.h"
 #include "Components/SceneComponent.h"
-#include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -46,9 +46,9 @@ UFXSystemComponent* FCataclysmParticleEffect::Attach(USceneComponent* To, const 
 	// check before it is made: a test world has no view to cull against.
 	if (UParticleSystem* Cascade = Cast<UParticleSystem>(Asset))
 	{
-		return UGameplayStatics::SpawnEmitterAttached(Cascade, To, NAME_None, Offset, FRotator::ZeroRotator, Size,
-													  EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/false,
-													  EPSCPoolMethod::None, bActivate);
+		return UCascadeFunctionLibrary::SpawnEmitterAttached(Cascade, To, NAME_None, Offset, FRotator::ZeroRotator, Size,
+														 EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/false,
+														 EPSCPoolMethod::None, bActivate);
 	}
 	if (UNiagaraSystem* Niagara = Cast<UNiagaraSystem>(Asset))
 	{

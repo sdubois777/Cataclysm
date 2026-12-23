@@ -2474,6 +2474,9 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	const auto Build = [this, Enemy, &Setting, &Floor](int32 KindsRung, float FixedHealth, float FixedAttackDamage,
 													   const float* FixedArmour)
 	{
+		// ONE WRITE OF THE ATTRIBUTES FOR ALL OF THEM. Nothing below reads an attribute: the figures come from the
+		// tables, and the draw of the modifiers reads the rung, the damage type and the rows held.
+		const ACataclysmEnemyCharacter::FFiguresWrittenOnce Once(*Enemy);
 		Enemy->SetRarityStep(RarityStepFor(Setting(KindsRung), Enemy, RarityStreamNow));
 
 		FCataclysmStartingFigures Built;
