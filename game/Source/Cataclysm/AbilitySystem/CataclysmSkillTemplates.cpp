@@ -7225,13 +7225,18 @@ void UCataclysmProjectileSkill::EndAbility(
 
 	// AND A HELD RACK'S COOLDOWN STARTS NOW, at its end, however it ended (DEM-AXE-U-5). Before the base ends the use,
 	// while its actor info is still its own.
+	// NOT WHEN REAP AGAIN PAID FOR IT, as `UCataclysmMovementSkill::EndAbility` has it: that spend clears the cooldown the use
+	// started, and this one had not started when it was made.
 	bHeldRackThisUse = false;
 	if (bCooldownWaitsForTheEnd)
 	{
 		bCooldownWaitsForTheEnd = false;
-		bStartingTheCooldownAtTheEnd = true;
-		ApplyCooldown(Handle, ActorInfo, ActivationInfo);
-		bStartingTheCooldownAtTheEnd = false;
+		if (ReapAgainSpentThisUse <= 0.0f)
+		{
+			bStartingTheCooldownAtTheEnd = true;
+			ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+			bStartingTheCooldownAtTheEnd = false;
+		}
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
@@ -18604,14 +18609,17 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 	{
 		return FVector::DistSquared(Notice.Location, Centre) <= FMath::Square(ScaledRadiusCm());
 	};
-	const bool bInMyRing = FellWithin(RingCentre());
+	// OR A FOLLOWER'S RING, with Hive Mind; what follows happens once however many rings it fell in (the coordinating
+	// session's ruling of 2026-12-21).
+	if (!FellWithin(RingCentre()) && !FollowersWithARing().ContainsByPredicate([&FellWithin](const AActor* Follower)
+		{ return FellWithin(Follower->GetActorLocation()); }))
+	{
+		return;
+	}
 
-	// AND FEEDS THE CASTER, ONCE HOWEVER MANY RINGS IT FELL IN, a follower's among them (Hive Mind; the coordinating
-	// session's ruling of 2026-12-21). A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow
+	// AND FEEDS THE CASTER. A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow
 	// is part of.
-	if (Params.DeathHealthPercent > 0.0f
-		&& (bInMyRing || FollowersWithARing().ContainsByPredicate([&FellWithin](const AActor* Follower)
-			{ return FellWithin(Follower->GetActorLocation()); })))
+	if (Params.DeathHealthPercent > 0.0f)
 	{
 		ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Victim);
 		const int32 LastSteps = Boss && BossesInside.Remove(Victim) > 0
@@ -18620,7 +18628,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 		Feed(1 + LastSteps);
 	}
 
-	if (!bInMyRing || Params.BurnPassesOnDeath <= 0.0f)
+	if (Params.BurnPassesOnDeath <= 0.0f)
 	{
 		return;
 	}

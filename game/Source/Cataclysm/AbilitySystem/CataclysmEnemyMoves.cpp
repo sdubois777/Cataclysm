@@ -396,7 +396,8 @@ void UCataclysmEnemyMoves::SettleOne(UCataclysmAbilitySystemComponent* Mover, AA
 	const auto Deal = [Mover, MoverActor, Enemy](float WeaponDamagePercent, const TCHAR* Name)
 	{
 		const float Amount = UCataclysmNova::AmountFromWeaponDamage(WeaponDamagePercent,
-																	UCataclysmSkillEffects::WeaponDamageOf(Mover));
+																	UCataclysmSkillEffects::WeaponDamageOf(Mover))
+			* UCataclysmSkillEffects::KeptUnderWitheredTouch(MoverActor);
 		if (Amount > 0.0f)
 		{
 			UCataclysmSkillEffects::ApplyDirectDamage(MoverActor, Enemy, Amount, FCataclysmHitDelivery::NotAHit(FName(Name)));

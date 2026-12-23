@@ -173,6 +173,58 @@ CATACLYSM_SABOTEUR_ROWS_TEST(FCataclysmSaboteurRowsDurableModificationsTest,
 }
 
 // ---------------------------------------------------------------------------
+// Calculated Risk: the evasion "you would have had from all sources"
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_ROWS_TEST(FCataclysmSaboteurRowsCalculatedRiskTest,
+	"Cataclysm.SaboteurRows.CalculatedRiskCountsEvasionThatOnlyHoldsNearAGadget")
+{
+	using namespace CataclysmSaboteurRowsTest;
+	// THE GENERATED ROWS. Calculated Risk: evasion is nought, and gadget damage is 3% higher for each 1% it would have been.
+	// Sentry Network at 5 points: 10% evasion within 15 metres of a gadget. A character with 10% of its own: 130 of a
+	// gadget's 100 with no gadget near, 160 beside one. Until 2026-12-23 the second was 130 too.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FSaboteurRowsPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FCataclysmPassiveAllocation Allocation;
+	Allocation.Add(FName(TEXT("Saboteur_basic_gadget_mid_005")), 1);
+	Allocation.Add(FName(TEXT("Saboteur_basic_gadget_mid_006")), 5);
+	TMap<FName, FCataclysmStatInputs> Stats;
+	for (const TPair<FName, TArray<FCataclysmStatModifier>>& Granted :
+		 UCataclysmPassiveTree::ModifiersFor(Allocation, UCataclysmPassiveTree::LoadNodeTable(),
+											 UCataclysmPassiveTree::LoadEffectTable(), {FName(TEXT("War"))}))
+	{
+		Stats.FindOrAdd(Granted.Key).Modifiers = Granted.Value;
+	}
+	Stats.FindOrAdd(FName(TEXT("evasion"))).Base = 10.0f;
+	Stats.FindOrAdd(FName(TEXT("attack_damage"))).Base = 100.0f;
+	Player.System->SetStatInputs(MoveTemp(Stats));
+
+	const FGameplayTagContainer Gadgets = ACataclysmMinion::TagsOfType(TEXT("Ballista"));
+	const auto GadgetDamage = [&] { return Player.System->StatForSkill(FName(TEXT("attack_damage")), Gadgets, 0.0f); };
+	TestEqual(TEXT("control: with no gadget near, 10% of its own makes 130 of 100"), GadgetDamage(), 130.0f, 0.01f);
+
+	ACataclysmMinion* Ballista = ACataclysmMinion::Spawn(Player.Character, FVector(300.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+														 /*bBurns=*/false, TEXT("Ballista"));
+	if (!TestNotNull(TEXT("set-up: a ballista 3 metres away"), Ballista))
+	{
+		return false;
+	}
+	TestEqual(TEXT("BESIDE A GADGET SENTRY NETWORK'S 10% COUNTS TOO: 160"), GadgetDamage(), 160.0f, 0.01f);
+	TestEqual(TEXT("control: and the evasion itself stays nought"),
+			  Player.System->StatForSkill(FName(TEXT("evasion")), FGameplayTagContainer(), -1.0f), 0.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // Type.Gadget: a row meaning gadgets reaches gadgets and not traps
 // ---------------------------------------------------------------------------
 

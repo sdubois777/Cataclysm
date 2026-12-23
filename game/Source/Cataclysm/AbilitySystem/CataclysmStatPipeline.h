@@ -3383,8 +3383,8 @@ enum class ECataclysmStatScale : uint8
 	/**
 	 * `Value` per `ScaleStep` per cent of EVASION AS IT WOULD HAVE BEEN WITHOUT A ROW THAT REMOVES IT (Calculated Risk's
 	 * "for every 1% of evasion chance you would have had from all sources"), from `EvasionBeforeRemoval`: the `evasion`
-	 * line evaluated with an empty state and its removal rows left out. Filled only for a component some row of which
-	 * asks.
+	 * line with its removal rows left out, on the character's state now. Filled only for a component some row of which
+	 * asks. A row that asks about enemies near gives it nothing; only the Avatar of Madness has one, another class.
 	 */
 	PerPercentOfEvasionBeforeRemoval
 		UMETA(DisplayName = "Per Percent Of Evasion Before Removal"),
