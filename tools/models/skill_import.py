@@ -17,7 +17,7 @@ import voidling_import as shared  # noqa: E402
 
 shared.HERE = "/Game/Models/VoidForms"
 #: How many rows of picture places each kind of model has: with fewer it would not move as it should.
-ROWS = {"mouth": 7, "eye": 3, "arm": 1, "lash": 1, "whip": 1, "wand": 1}
+ROWS = {"mouth": 7, "eye": 3, "arm": 1, "lash": 1, "whip": 1, "wand": 1, "spear": 1, "leech": 1, "moon": 3}
 #: How far a model may move out of its own box, so that it is not left out at the screen's edge.
 ROOM = 600.0
 

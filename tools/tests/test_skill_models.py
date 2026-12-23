@@ -236,6 +236,7 @@ LIMITS = [
     ("neck", shapes.necked_mouth, 4000), ("eye", shapes.large_eye, 4000), ("small eye", shapes.small_eye, 600), ("arm", shapes.arm, 1000),
     ("small arm", lambda seed: shapes.arm(seed, 50.0, 0.30, 6, 16), 600),
     ("lash", shapes.lash, 1000), ("edge", shapes.edge_teeth, 4000),
+    ("spear", shapes.spear, 1000), ("leech", shapes.leech, 600), ("moon", shapes.moon, 4000),
 ]
 
 
@@ -295,6 +296,51 @@ def test_the_teeth_stand_in_closed_rings_and_point_into_the_mouth(seed):
     for turns in rings.values():
         turns = np.sort(turns)
         assert np.diff(np.r_[turns, turns[0] + 2 * np.pi]).max() < 0.95
+
+
+def volume(one: shapes.Body) -> float:
+    """What the faces enclose; below nought when they look inward."""
+    p = one.open
+    return sum(p[f[0]] @ np.cross(p[f[k]], p[f[k + 1]]) for f in one.faces for k in range(1, len(f) - 1)) / 6
+
+
+@pytest.mark.parametrize("make", [shapes.spear, shapes.leech], ids=["spear", "leech"])
+def test_spear_and_leech_face_outward(make):
+    assert volume(make(1)) > 0
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_the_moon_is_a_closed_ball_of_four_metres_that_faces_outward_on_every_side(seed):
+    one = shapes.moon(seed)
+    skin = (one.part == 0) & (one.phase == 0) & (np.linalg.norm(one.open, axis=1) > 0)
+    assert 390 < np.ptp(one.open[:, 1]) < 440 and 390 < np.ptp(one.open[:, 2]) < 440
+    moon = [f for f in one.faces if len(f) == 4 and max(f) < 6 * 15 * 15 + 2 and all(skin[list(f)])]
+    assert len(moon) == 6 * 15 * 15
+    edges = {}
+    for f in moon:
+        for a, b in zip(f, (*f[1:], f[0]), strict=True):
+            edges[a, b] = edges.get((a, b), 0) + 1
+    assert max(edges.values()) == 1 and all((b, a) in edges for a, b in edges), "it has a gap, or a side that looks inward"
+    assert volume(one) > 0
+
+
+def test_the_moons_eye_stands_out_of_the_moon_and_its_skin_does_not_move_with_the_lids():
+    one = shapes.moon(1)
+    ball = one.open[one.part == 1]
+    assert ball[:, 0].max() > one.open[(one.part == 0)][:, 0].max() - 25
+    skin = slice(0, 6 * 15 * 15 + 2)  # the moon itself; the flesh round the eye goes a little with the lids
+    assert np.allclose(one.at(0.0)[skin], one.open[skin])
+
+
+def test_the_spears_hooks_point_backwards():
+    one = shapes.spear(1)
+    first = 26 * 7 + 7 * 6 + 1  # after the shaft and the point
+    count = 4 * 4 + 1
+    hooks = [one.open[first + k * count : first + (k + 1) * count] for k in range(9)]
+    assert first + 9 * count == len(one.open)
+    for hook in hooks:
+        assert np.hypot(*hook[-1][1:]) > np.hypot(*hook[:4].mean(0)[1:]) + 3
+        assert hook[-1][0] < hook[8:12].mean(0)[0] + 1.5
 
 
 def test_the_teeth_of_a_holes_edge_hide_below_the_floor_and_bite_over_the_hole():

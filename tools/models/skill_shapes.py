@@ -266,7 +266,7 @@ class Mouth:
 
 def throat_light(deep):
     """How much violet comes out of the wall at a depth, 0 at the lip and 1 at the bottom. Weak, and nothing at the bottom."""
-    return 0.55 * step(deep, 0.22, 0.42) * (1 - step(deep, 0.48, 0.78))
+    return 0.20 * step(deep, 0.22, 0.42) * (1 - step(deep, 0.48, 0.78))
 
 
 #: The picture of the mouth runs a little further than once round, so that a seam of any width fits in.
@@ -353,15 +353,37 @@ def fine_tooth(around=72, down=260):
 def fine_ball(around=720, down=420):
     b, a = (x.ravel() for x in np.meshgrid(np.radians(np.linspace(0, 125, down)), np.linspace(0, 2 * np.pi, around, endpoint=False), indexing="ij"))
     p = np.stack((np.cos(b), np.sin(b) * np.cos(a), np.sin(b) * np.sin(a)), -1)
-    # FIBRES run from the slit to the edge of the iris, thick and thin, and part here and there. A frill lies round the slit.
-    ring = np.stack((np.cos(a), np.sin(a), b * 0.42), -1)
-    crooked = ring + 0.05 * np.sin(b * 14 + 3 * np.sin(5 * a))[:, None] * (1, -1, 0)
-    fibre = 0.35 * ridges(crooked, 0.13, 2, 2) + 0.65 * ridges(crooked * (1, 1, 0.55), 0.045, 6, 3)
-    # VEINS come from behind over the white and die out before the iris.
-    vein = ridges(np.stack((np.cos(a) * 1.2, np.sin(a) * 1.2, b * 0.8), -1) + 0.07 * noise(ring, 0.25, 4)[:, None], 0.30, 9, 4)
+    # FIBRES run from the slit to the edge of the iris, hair-thin ones between thick ones, bent a little and parting here and there.
+    aside = a + 0.10 * noise(np.stack((np.cos(a), np.sin(a), b * 1.4), -1), 0.55, 6) + 0.03 * np.sin(b * 17 + 3 * np.sin(4 * a))
+    ring = np.stack((np.cos(aside), np.sin(aside), b * 0.10), -1)
+    fibre = 0.40 * ridges(ring, 0.110, 2, 2) + 0.60 * ridges(ring + 7, 0.034, 6, 2)
     # THE SLIT stands upright, pointed at both ends, and its edge is ragged.
     slit = np.hypot(p[:, 1] / 0.080, p[:, 2] / 0.50) * (1 + 0.10 * (fibre - 0.6))
-    return p, _grid(down, around), {"tip": np.degrees(b) / 90, "slit": slit, "fibre": fibre, "vein": step(vein, 0.72, 0.90)}
+    return p, _grid(down, around), {"tip": np.degrees(b) / 90, "slit": slit, "fibre": fibre, "vein": _vessels(p, b)}
+
+
+def _vessels(p, down):
+    """Dark vessels over the white of an eye: they come from behind, wander, fork, get thinner and end before the iris."""
+    rng, lines = np.random.default_rng(77), []
+    todo = [(np.radians(112), 2 * np.pi * (k + rng.uniform(-0.35, 0.35)) / 15, rng.uniform(0.030, 0.052), rng.uniform(-0.3, 0.3)) for k in range(15)]
+    while todo:
+        b, a, thick, slope = todo.pop()
+        end = np.radians(rng.uniform(IRIS + 2, IRIS + 26))
+        while b > end and thick > 0.007:
+            lines.append((b, a, thick))
+            slope = 0.86 * slope + rng.normal(0, 0.34)
+            b, a, thick = b - 0.012, a + 0.012 * slope / np.sin(b), thick * 0.988
+            if rng.random() < 0.030 and len(lines) < 5000:
+                todo.append((b, a, thick * 0.72, slope + rng.choice((-1.3, 1.3))))
+                thick *= 0.85
+    b, a, thick = np.array(lines).T
+    at = np.stack((np.cos(b), np.sin(b) * np.cos(a), np.sin(b) * np.sin(a)), -1)
+    out = np.zeros(len(p))
+    white = np.nonzero(down > np.radians(IRIS))[0]
+    for some in np.array_split(white, len(white) // 2000 + 1):
+        far = np.sqrt(np.maximum(2 - 2 * p[some] @ at.T, 0))
+        out[some] = (1 - step(far / thick, 0.35, 1.0)).max(1)
+    return out
 
 
 def directions(corners, faces):
@@ -993,7 +1015,7 @@ def _ball(turns, rings_) -> Body:
     return body(corners, corners, faces, places, part=1.0, glow=1 - step(shown, IRIS - 9, IRIS))
 
 
-IRIS = 37.0  # degrees from the middle to the iris's edge
+IRIS = 32.0  # degrees from the middle to the iris's edge
 
 
 def film_place(along, up, lift=0.0):
@@ -1050,25 +1072,25 @@ def small_eye(seed: int, share=None, simple=False) -> Body:
     return made
 
 
-def strand(rng, long, thick) -> Body:
-    """A torn strand of flesh: it runs out unevenly and ends in rags, not in a point."""
-    sides, rows = 5, 7
+def strand(rng, long, thick, rows=9) -> Body:
+    """A torn strand of flesh: broad where it hangs on, flat, frayed along one edge, and thin at its end."""
+    sides = 5
     t, a = (x.ravel() for x in np.meshgrid(np.linspace(0, 1, rows), 2 * np.pi * np.arange(sides) / sides, indexing="ij"))
-    r = thick * (1.5 - 1.1 * t**0.6) * np.repeat(rng.uniform(0.75, 1.25, rows), sides)
-    corners = np.stack((r * np.cos(a), 0.55 * r * np.sin(a), t * long), -1)
-    last = t == 1
-    corners[last] += np.stack((0 * r[last], 0 * r[last], rng.uniform(-0.30, 0.12, sides) * long), -1)
-    corners[last, :2] *= rng.uniform(0.2, 1.5, (sides, 1))
+    r = thick * (0.05 + 1.75 * (1 - t) ** 2.2 + 0.62 * (1 - t) ** 0.7 * t**0.2) * np.repeat(rng.uniform(0.72, 1.28, rows), sides)
+    fray = 1 + 0.9 * (np.cos(a) > 0.9) * np.repeat(rng.uniform(-0.4, 0.8, rows), sides) * step(t, 0.05, 0.2)
+    corners = np.stack((r * np.cos(a) * fray, 0.42 * r * np.sin(a), t * long), -1)
     x0, y0, wide, high = BOXES["neck"]
+    start = rng.uniform(0.05, 0.6)
     faces, places = [], []
     for i in range(rows - 1):
         for j in range(sides):
             n = (j + 1) % sides
             faces.append((i * sides + j, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + j))
-            u, v = [x0 + wide * (0.1 + 0.8 * k / (rows - 1)) for k in (i, i + 1)], [y0 + high * (0.03 + 0.94 * k / sides) for k in (j, j + 1)]
+            # AS LARGE ON THE STRAND as on the neck the picture was made for, else its rings look like a rope's.
+            u, v = [x0 + wide * (start + long / NECK_LONG * k / (rows - 1)) for k in (i, i + 1)], [y0 + high * (0.03 + 0.94 * k / sides) for k in (j, j + 1)]
             places.append(((u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])))
-    curved = bent(corners, np.clip(corners[:, 2] / long, 0, 1), long, rng.uniform(-15, 25), rng.uniform(-60, 60), rng.uniform(-90, 90))
-    return body(curved, curved, faces, places, sway=t**1.4, along=t, phase=rng.random(), fold=0.4 * t)
+    curved = bent(corners, np.clip(corners[:, 2] / long, 0, 1), long, rng.uniform(-25, 25), rng.uniform(-50, 50), rng.uniform(-90, 90))
+    return body(curved, curved, faces, places, sway=t**1.4, along=t, phase=rng.random(), fold=0.35 * t)
 
 
 def large_eye(seed: int, size=39.0, hangs=True) -> Body:
@@ -1079,14 +1101,15 @@ def large_eye(seed: int, size=39.0, hangs=True) -> Body:
     rng = np.random.default_rng(seed + 300)
     parts = [scaled(_ball(18, (10, 19, 28, 37, 50, 68, 90)), size), scaled(_film(), size)]
     parts.append(scaled(_lids(38, (0.0, 0.1, 0.2, 0.25, 0.32, 0.40, 0.50, 0.62, 0.80, 1.0), seed), size))
-    for k in range(11 if hangs else 0):
-        turn, back = 2 * np.pi * (k + rng.uniform(-0.3, 0.3)) / 11 * 3, np.radians(rng.uniform(112, 168))
+    for k in range(19 if hangs else 0):
+        # THEY COME OUT OF THE BACK, close together, and none from the side that is seen: at the side they looked like legs.
+        turn, back = 2.4 * k + rng.uniform(-0.4, 0.4), np.radians(180 - 48 * np.sqrt((k + 0.5) / 19))
         way = np.array((np.cos(back), np.sin(back) * np.cos(turn), np.sin(back) * np.sin(turn)))
-        long = size * (0.35 + 1.9 * rng.random() ** 1.6)
-        one = strand(rng, long, rng.uniform(0.05, 0.14) * size)
-        laid = way * size * 1.05 + one.open @ turned(way, rng.normal(size=3)).T
+        long = size * (0.7 + 2.6 * rng.random() ** 1.5)
+        one = strand(rng, long, rng.uniform(0.10, 0.20) * size)
+        laid = way * size * 1.02 + one.open @ turned(way + (-0.5, 0, 0), rng.normal(size=3)).T
         # THEY HANG DOWN and trail behind.
-        laid[:, 2] -= 0.55 * long * one.along**1.5
+        laid[:, 2] -= 0.42 * long * one.along**1.6
         laid[:, 0] -= 0.30 * long * one.along**1.3
         one.open = one.shut = laid
         parts.append(one)
@@ -1166,6 +1189,187 @@ def fine_neck(around=360, down=2200):
     return np.stack((t * NECK_LONG, r * np.cos(a), r * np.sin(a)), -1), _grid(down, around)[:, ::-1], layers
 
 
+# spear, leech and moon ---------------------------------------------------------------------------------------------------------
+#
+# They need no picture of their own: skin comes from the neck's part of the picture, and bone from the teeth's.
+
+
+def _bone(corners, faces, spots, box, size, wide=1.0) -> Body:
+    """A tooth of `tooth()` as a piece of its own, standing on nought along +Z."""
+    x0, y0, w, h = BOXES[box]
+    places = [tuple((x0 + w * (0.02 + 0.96 * u), y0 + h * (0.06 + 0.88 * v)) for u, v in spot) for spot in spots]
+    corners = np.asarray(corners) * (wide, wide, 1.0) * size
+    return body(corners, corners, faces, places, pale=(corners[:, 2] > 0.21 * size).astype(float))
+
+
+def _stand(piece: Body, at, way, bend) -> Body:
+    """Such a piece set on a point, its length along `way` and its tip bent toward `bend`."""
+    piece.open = piece.shut = np.asarray(at, float) + piece.open @ turned(way, bend).T
+    return piece
+
+
+def _hose(middle, thick, sides, turns=1.0) -> Body:
+    """A tube of the neck's skin round a line of points, its corners even round it. `turns` is how often the picture runs to and fro."""
+    middle, thick = np.asarray(middle, float), np.asarray(thick, float)
+    rows = len(middle)
+    ahead = np.gradient(middle, axis=0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    side = np.cross(ahead, (0.0, 0.0, 1.0))
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    up = np.cross(side, ahead)
+    a = 2 * np.pi * np.arange(sides) / sides
+    thick = np.broadcast_to(thick.reshape(rows, -1), (rows, sides))
+    corners = (middle[:, None] + thick[..., None] * (np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * up[:, None])).reshape(-1, 3)
+    x0, y0, wide, high = BOXES["neck"]
+    share = np.linspace(0, turns, rows)
+    share = np.abs((share + 1) % 2 - 1)
+    faces, places = [], []
+    for i in range(rows - 1):
+        for j in range(sides):
+            n = (j + 1) % sides
+            faces.append((i * sides + j, (i + 1) * sides + j, (i + 1) * sides + n, i * sides + n))
+            u, v = x0 + wide * (0.003 + 0.994 * share[[i, i + 1]]), y0 + high * (0.03 + 0.94 * np.array((j, j + 1)) / sides)
+            places.append(((u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])))
+    return body(corners, corners, faces, places, along=np.repeat(np.linspace(0, 1, rows), sides))
+
+
+SPEAR_FROM, SPEAR_TO = -105.0, 105.0  # it is thrown and lies in the hand at nought
+
+
+def spear(seed: int, sides=7) -> Body:
+    """Anchor's spear, along +X: a shaft of black sinew grown round itself, a long point of bone, and hooks that point backwards."""
+    rng = np.random.default_rng(seed + 1500)
+    x = np.linspace(SPEAR_FROM, 66.0, 26)
+    p = rng.uniform(0, 6.28, 5)
+    # NOT A TURNED POLE: it goes aside a little, has knots, and swells where the bone comes out of it.
+    middle = np.stack((x, 1.3 * np.sin(x / 31 + p[0]) + 0.5 * np.sin(x / 11 + p[1]), 1.1 * np.sin(x / 37 + p[2]) + 0.4 * np.sin(x / 13 + p[3])), 1)
+    a = 2 * np.pi * np.arange(sides) / sides
+    thick = 2.1 * (1 + 0.14 * np.sin(x / 6.1 + p[4])) + 2.3 * step(x, 22, 52) * (1 - 0.35 * step(x, 58, 66)) - 1.7 * (1 - step(x, SPEAR_FROM, SPEAR_FROM + 22))
+    thick = thick[:, None] * (1 + 0.20 * np.cos(2 * (a[None] - x[:, None] / 19)))
+    parts = [_hose(middle, thick, sides, 1.0)]
+    corners, faces, spots = tooth(6, (0.0, 0.06, 0.12, 0.23, 0.45, 0.7, 0.9))
+    long = (SPEAR_TO - middle[-1, 0]) / (1 - SUNK)
+    parts.append(_stand(_bone(corners, faces, spots, "tooth_1", long, 0.72), middle[-1] - (long * SUNK, 0, 0), (1, 0, 0), (0, 0.3, -1)))
+    # THE HOOKS stand round the front part, each a different length; they let the spear in and not out again.
+    for k in range(9):
+        at = 60.0 - 5.6 * k + rng.uniform(-1.5, 1.5)
+        turn = 2.4 * k + rng.uniform(-0.35, 0.35)
+        out = np.array((0.0, np.cos(turn), np.sin(turn)))
+        root = np.array([np.interp(at, x, middle[:, i]) for i in range(3)]) + out * 1.4
+        corners, faces, spots = tooth(4, STOPS[4])
+        # A HOOK bends more than a tooth.
+        corners[:, 1] += 0.34 * corners[:, 2] ** 2.2
+        size = rng.uniform(13, 23) * (1 - 0.045 * k)
+        if k == 5:
+            corners = _broken(corners, 4, 0.55, rng)
+        parts.append(_stand(_bone(corners, faces, spots, f"tooth_{1 + k % 2}", size), root, out + (0.45, 0, 0), (-1, 0, 0)))
+    return join(parts)
+
+
+LEECH_LONG = 42.0
+
+
+def leech(seed: int, sides=9) -> Body:
+    """The wound that walks: a fat black leech along +X, flat below and on the floor, its middle at nought, a ring of teeth in front."""
+    rng = np.random.default_rng(seed + 1600)
+    share = np.r_[0.0, 0.03, np.linspace(0.09, 0.90, 17), 0.95, 0.985, 1.0, 0.975, 0.93]
+    p = rng.uniform(0, 6.28, 3)
+    # THE LAST THREE RINGS go back into the head: that is its mouth.
+    r = np.interp(share, (0, 0.03, 0.10, 0.30, 0.55, 0.78, 0.92, 1.0), (0.4, 2.0, 3.6, 6.4, 6.8, 4.6, 3.7, 3.9))
+    r[-2:] = 2.5, 0.05
+    ringed = np.where((np.arange(len(share)) > 1) & (np.arange(len(share)) < len(share) - 5), 1 + 0.075 * (-1.0) ** np.arange(len(share)), 1.0)
+    r = r * ringed * (1 + 0.05 * np.sin(share * 9 + p[0]))
+    x = (share - 0.5) * LEECH_LONG
+    a = 2 * np.pi * np.arange(sides) / sides
+    lifted = 2.6 * step(share, 0.72, 1.0)
+    side = 1.6 * np.sin(share * 5 + p[1])
+    corners = np.stack((np.repeat(x, sides), (side[:, None] - r[:, None] * 1.18 * np.cos(a)).ravel(), (r[:, None] * (np.sin(a) * 0.72)).ravel()), -1)
+    low = np.repeat(r * 0.72 * 0.72, sides)
+    corners[:, 2] = np.maximum(corners[:, 2], -low) + low + np.repeat(lifted, sides)
+    made = _hose(np.stack((np.arange(len(share)), 0 * x, 0 * x), 1), r, sides, 1.0)
+    made.open = made.shut = corners
+    made.along = np.repeat(share, sides)
+    made.fold = np.where(np.arange(len(corners)) >= (len(share) - 2) * sides, 0.9, 0.0)
+    parts = [made]
+    head = np.array((x[-3] - 0.7, side[-3], 0.72 * 0.72 * r[-3] + lifted[-3] - 0.1))
+    for k in range(11):
+        turn = 2 * np.pi * (k + rng.uniform(-0.2, 0.2)) / 11
+        out = np.array((0.0, np.cos(turn), 0.75 * np.sin(turn)))
+        corners, faces, spots = tooth(3, STOPS[2])
+        parts.append(_stand(_bone(corners, faces, spots, "tooth_2", rng.uniform(2.6, 4.0), 1.2), head + out * 3.1, (1.0, *(-0.55 * out[1:])), -out))
+        parts[-1].along[:] = 1.0
+    return join(parts)
+
+
+MOON_WIDE, MOON_EYE = 200.0, 88.0  # the moon's radius, and the radius of the ball of its eye
+
+
+def _moon_holes(seed):
+    """Where the holes are, as directions, how wide in degrees and how deep in shares of the radius. None lies under the eye."""
+    rng, made = np.random.default_rng(seed + 1700), []
+    for wide in (*rng.uniform(17, 23, 6), *rng.uniform(10, 15, 14), *rng.uniform(6.5, 9, 26)):
+        for _ in range(200):
+            way = rng.normal(size=3)
+            way /= np.linalg.norm(way)
+            if np.degrees(np.arccos(way[0])) > 44 + wide and all(np.degrees(np.arccos(np.clip(way @ w, -1, 1))) > (wide + other) * 1.12 for w, other, _ in made):
+                made.append((way, wide, rng.uniform(0.5, 0.95) * np.sin(np.radians(wide))))
+                break
+    return made
+
+
+def moon(seed: int, across=15) -> Body:
+    """Fallen Moon: a black ball full of holes. Its one eye looks along +X and blinks and looks about like the large eye."""
+    x0, y0, wide, high = BOXES["neck"]
+    line = np.tan(np.linspace(-np.pi / 4, np.pi / 4, across + 1))
+    u, v = (g.ravel() for g in np.meshgrid(line, line, indexing="ij"))
+    ways, faces, places, first = [], [], [], 0
+    for axis in range(3):
+        for sign in (1, -1):
+            way = np.zeros((len(u), 3))
+            way[:, axis], way[:, (axis + 1) % 3], way[:, (axis + 2) % 3] = sign, u * sign, v
+            ways.append(way / np.linalg.norm(way, axis=1, keepdims=True))
+            for i in range(across):
+                for j in range(across):
+                    k = first + i * (across + 1) + j
+                    faces.append((k, k + across + 1, k + across + 2, k + 1))
+                    # THE PICTURE LIES THREE TIMES across each side, to and fro, so that no seam shows in it.
+                    spot = [(g / across, h / across * 3) for g, h in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+                    row = j * 3 // across
+                    places.append(tuple((x0 + wide * (0.02 + 0.96 * g), y0 + high * (0.05 + 0.90 * (h - row if row % 2 == 0 else row + 1 - h))) for g, h in spot))
+            first += len(u)
+    way = np.vstack(ways)
+    holes = _moon_holes(seed)
+    # THE CORNERS NEAR A HOLE'S EDGE are drawn onto it, so that the edge is round and sharp.
+    for middle, broad, _ in holes:
+        far = np.degrees(np.arccos(np.clip(way @ middle, -1, 1)))
+        near = (far > 0.62 * broad) & (far < 1.38 * broad)
+        if near.any():
+            beside = way[near] - (way[near] @ middle)[:, None] * middle
+            beside /= np.maximum(np.linalg.norm(beside, axis=1, keepdims=True), 1e-9)
+            to = np.radians(broad * (1 + 0.25 * (far[near] / broad - 1)))[:, None]
+            way[near] = np.cos(to) * middle + np.sin(to) * beside
+    height, deep = 1 + 0.045 * noise(way * 100, 55, seed) + 0.018 * noise(way * 100, 21, seed + 1), np.zeros(len(way))
+    for middle, broad, down in holes:
+        far = np.degrees(np.arccos(np.clip(way @ middle, -1, 1))) / broad
+        inside = 1 - step(far, 0.55, 1.0)
+        height += 0.030 * np.exp(-(((far - 1.12) / 0.16) ** 2)) - down * inside
+        deep = np.maximum(deep, inside)
+    # A HOLLOW FOR THE EYE, with its edge heaped up.
+    far = np.degrees(np.arccos(np.clip(way[:, 0], -1, 1)))
+    height += 0.07 * np.exp(-(((far - 37) / 7) ** 2)) - 0.42 * (1 - step(far, 14, 33))
+    ball = way * (height * MOON_WIDE)[:, None]
+    made = body(ball, ball, faces, places, fold=deep)
+    made, eye = _welded(made), large_eye(seed + 6, MOON_EYE, hangs=False)
+    return join([made, scaled(eye, 1.0, (MOON_WIDE - 0.62 * MOON_EYE, 0, 0))])
+
+
+def _welded(one: Body) -> Body:
+    """Corners that lie at the same place become one, so that no edge shows between two parts of a skin."""
+    _, keep, new = np.unique(one.open.round(3), axis=0, return_index=True, return_inverse=True)
+    faces = [tuple(int(new.ravel()[k]) for k in face) for face in one.faces]
+    return Body(one.open[keep], one.shut[keep], faces, one.places, **{name: getattr(one, name)[keep] for name in (*ALONE, "root")})
+
+
 # what the game's material reads --------------------------------------------------------------------------------------------------
 
 
@@ -1183,14 +1387,14 @@ def further_places(one: Body, kind: str) -> list[np.ndarray]:
 
     `mouth` 1: a tooth's root, x and y in metres. 2: the root's z, and the tooth's ring from 0 at the lips; -1 is no tooth.
             3, 4, 5: what `skill_mouth.ush` reads. 6: how far it may sway by itself, and when that begins, both 0 to 1.
-    `eye`   1: what `skill_eye.ush` reads. 2: how far it may sway by itself, and when that begins.
-    `arm`, `lash`, `whip`, `wand`   none.
+    `eye`, `moon`   1: what `skill_eye.ush` reads. 2: how far it may sway by itself, and when that begins.
+    `arm`, `lash`, `whip`, `wand`, `spear`, `leech`   none.
     """
     turned_y = np.array((1.0, -1.0, 1.0))
     sways = np.stack((one.sway, one.phase), 1)
-    if kind == "eye":
+    if kind in ("eye", "moon"):
         return [np.stack((one.part, one.lid), 1), sways]
-    if kind in ("arm", "lash", "whip", "wand"):
+    if kind in ("arm", "lash", "whip", "wand", "spear", "leech"):
         return []
     root, gone = one.root * turned_y / 100, (one.shut - one.open) * turned_y
     return [root[:, :2], np.stack((root[:, 2], one.ring), 1), gone[:, :2], np.stack((gone[:, 2], one.late), 1),

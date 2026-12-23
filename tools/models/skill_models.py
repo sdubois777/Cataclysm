@@ -39,6 +39,9 @@ MODELS = {
     "whip_handle": shapes.handle,
     "whip_lash": shapes.plait,
     "wand": shapes.wand,
+    "spear": lambda: shapes.spear(1),
+    **{f"leech_{k}": lambda k=k: shapes.leech(k) for k in (1, 2)},
+    "moon": lambda: shapes.moon(1),
 }
 
 
@@ -122,19 +125,22 @@ def eyeball():
     r, slit = n.layer("tip"), n.layer("slit")
     fibre, veins, fine = n.layer("fibre"), n.layer("vein"), n.noise(0.12, 5)
     edge = shapes.IRIS / 90
-    # A SICK GREY-WHITE with dark vessels, dirtier toward the lids.
-    white = n.mix((0.33, 0.315, 0.285), (0.17, 0.155, 0.150), n.fit(fine, 0.35, 0.65))
-    white = n.mix(white, (0.035, 0.014, 0.048), n.math("MULTIPLY", veins, 0.92))
-    white = n.mix(white, (0.045, 0.035, 0.045), n.fit(r, edge + 0.08, edge + 0.42))
-    inside = n.fit(r, edge + 0.02, edge - 0.02)
-    iris = n.mix((0.022, 0.006, 0.070), (0.24, 0.105, 0.47), n.fit(fibre, 0.46, 0.78))
-    # DARK AT ITS RIM and once more round the slit.
-    iris = n.mix(iris, (0.005, 0.002, 0.016), n.fit(r, edge * 0.66, edge * 0.98))
+    # A SICK GREY-WHITE with dark vessels, stained toward the lids.
+    white = n.mix((0.23, 0.215, 0.175), (0.115, 0.105, 0.098), n.fit(n.noise(0.35, 5), 0.38, 0.62))
+    white = n.mix(white, (0.020, 0.008, 0.030), n.math("MULTIPLY", veins, 0.94))
+    white = n.mix(white, (0.030, 0.023, 0.030), n.fit(r, edge + 0.10, edge + 0.40))
+    # THE IRIS RUNS OUT unevenly into the white.
+    ragged = n.math("ADD", r, n.fit(fibre, 0.3, 0.75, 0.022, -0.022))
+    inside = n.fit(ragged, edge + 0.03, edge - 0.03)
+    iris = n.mix((0.010, 0.005, 0.024), (0.155, 0.098, 0.245), n.fit(fibre, 0.38, 0.74))
+    # DARK AT ITS RIM; a paler, greyer ring lies round the slit.
+    iris = n.mix(iris, (0.20, 0.165, 0.215), n.math("MULTIPLY", n.fit(r, edge * 0.55, edge * 0.20), n.fit(fibre, 0.42, 0.72, 0.0, 0.6)))
+    iris = n.mix(iris, (0.003, 0.002, 0.008), n.fit(ragged, edge * 0.58, edge * 0.95))
     colour = n.mix(n.mix(white, iris, inside), (0.001, 0.001, 0.001), n.fit(slit, 1.10, 0.92))
     n.set(Base_Color=colour, Roughness=n.fit(fine, 0.3, 0.7, 0.05, 0.13), Emission_Color=(1, 1, 1))
     # THE LIGHT comes from round the slit and gets lost long before the iris's edge.
-    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.5), n.fit(r, edge * 0.85, edge * 0.15, 0.0, 0.42))
-    bright = n.math("MULTIPLY", bright, n.fit(fibre, 0.50, 0.82, 0.10, 1.0))
+    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.5), n.fit(r, edge * 0.90, edge * 0.15, 0.0, 0.34))
+    bright = n.math("MULTIPLY", bright, n.fit(fibre, 0.45, 0.76, 0.05, 1.0))
     n.set(Emission_Strength=n.math("MULTIPLY", inside, n.math("MULTIPLY", bright, n.fit(fine, 0.3, 0.7, 0.75, 1.0))))
     return n.material
 
@@ -388,7 +394,21 @@ def show_neck(material):
     return (-60, -20, 60), [((20, -430, 330), (-40, 0, 100), 50)]
 
 
-SHOWS = {"mouth": show_mouth, "eye": show_eye, "arm": show_arm, "whip": show_whip, "weapons": show_weapons, "edge": show_edge, "neck": show_neck}
+def show_spear(material):
+    """The spear in flight and stuck in the floor, and leeches on the floor."""
+    put(shapes.spear(1), material, (-60, 60, 110), 8, 4)
+    put(shapes.spear(1), material, (-230, 0, 62), 60, -52)
+    for k in range(5):
+        put(shapes.leech(1 + k % 2), material, (-120 + 75 * k, -140 - 30 * (k % 2), 0), 50 * k - 110, 0, 0.8 + 0.12 * k)
+    return (0, -20, 50), [((40, -170, 170), (5, 66, 114), 40), ((-60, -260, 70), (-45, -165, 5), 40)]
+
+
+def show_moon(material):
+    put(shapes.moon(1), material, (-120, 60, 210), -75, 25)
+    return (-40, 0, 130), [((-190, -640, 330), (-120, 60, 210), 46)]
+
+
+SHOWS = {"spear": show_spear, "moon": show_moon, "mouth": show_mouth, "eye": show_eye, "arm": show_arm, "whip": show_whip, "weapons": show_weapons, "edge": show_edge, "neck": show_neck}
 
 
 def look(folder, what):
