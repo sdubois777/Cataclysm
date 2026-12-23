@@ -176,4 +176,34 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksShroudTest, "Cataclysm.DeathLooks
 	return true;
 }
 
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.GrimSwathMowsTheGrassThatStoodAndATrapsGrassIsItsOwn")
+{
+	using namespace CataclysmDeathLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User))
+	{
+		return false;
+	}
+	const FName Swath(TEXT("Death_Greataxe_Heavy"));
+	FCataclysmVisualPlace Place;
+	Place.At = User->GetActorLocation();
+	Place.Toward = Place.At + FVector(400.0, 0.0, 0.0);
+	Place.RadiusCm = 400.0f;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), Place);
+	TestEqual(TEXT("grass stands before the user as the swing begins"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 1);
+	FCataclysmVisualPlace FromATrap = Place;
+	FromATrap.At = Place.At + FVector(0.0, 900.0, 0.0);
+	FromATrap.Toward = FromATrap.At + FVector(400.0, 0.0, 0.0);
+	FromATrap.bFromADevice = true;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), FromATrap);
+	TestEqual(TEXT("A TRAP'S BLOW has grass of its own and leaves the user's standing"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Way, TEXT("Death"), Place);
+	TestEqual(TEXT("the user's blow mows what stood there and grows no more"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
+	CataclysmTestWorld::RunClock(World, 2.8f);
+	TestEqual(TEXT("and all of it goes"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
