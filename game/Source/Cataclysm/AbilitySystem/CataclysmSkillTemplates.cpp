@@ -12051,6 +12051,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 			// DEM-DAG-S-4, 2026-12-12. See `MovementMarkAtAimMetresStat`.
 			const float AtAimCm = MarkAtAimWithRowsCm();
 			LeaveMarkAt(AtAimCm > 0.0f ? AimedPointWithin(AtAimCm) : Marker->GetActorLocation());
+			// AND THE BODY MOVES AS IT IS LEFT (2026-12-22). Every other use begins to move in `CommitAndBegin`, which this
+			// press never reaches. Not while another skill is in use, whose clip this one would cut short.
+			const UCataclysmAbilitySystemComponent* const Marking =
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+			if (!Marking || !Marking->AnotherSkillIsInUse(Handle))
+			{
+				MakeItsOwnMovement(ECataclysmMovementPart::Start);
+			}
 
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;
