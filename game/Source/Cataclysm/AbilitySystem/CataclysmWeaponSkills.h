@@ -139,6 +139,9 @@ struct CATACLYSM_API FCataclysmPlacedTrap
 	bool bOwnRowIsALeftTrap = false;
 	FCataclysmWeaponSkill OwnRow;
 
+	/** The way the player was aiming when it was placed, along the floor: see `UCataclysmSkillTemplate::FreeRepeatFacing`. */
+	FVector Facing = FVector::ZeroVector;
+
 	bool IsSet() const { return Slot != ECataclysmAbilitySlot::None; }
 };
 

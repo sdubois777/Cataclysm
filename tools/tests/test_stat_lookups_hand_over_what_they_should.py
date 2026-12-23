@@ -1403,6 +1403,13 @@ INVENTORY = {
         "the reach enchantment's centimetres added to the same reach, asked the "
         'same way (issue #2883, D8)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(MeleeReachMetresStat), Tags, 0.0f'):
+        "what shortens a strike's reach, asked with the skill's tags before a gadget, trap or follower casts it "
+        "(`SurelyReachesCm`); no metres moved on foot, because none of them moves on foot for the player",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(MeleeReachCentimetresStat), Tags, 0.0f'):
+        "the reach enchantment's centimetres added to the same shortening, asked the same way",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(HealthCostSuppressedStat), FGameplayTagContainer(), 0.0f'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',

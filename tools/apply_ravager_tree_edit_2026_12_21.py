@@ -58,10 +58,11 @@ WORDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("Your melee attacks reach 2 metres further than the skill states.",
          "Your melee attacks reach 2 metres further and pull each enemy they hit to within 2 metres of you. Attacks that "
          "already move enemies get only the reach, and Movement skills get neither."),
-        # IN AMONG THEM.
+        # IN AMONG THEM. "to repeat at once at no cost" until bug batch 10 of 2026-12-23: a repeat starts when the first
+        # blow has landed. The sentence docs/ holds now stands here, so `take_out` finds it.
         ("You deal 2% more damage for each enemy within 4 metres of you.",
          "Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at "
-         "once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never "
+         "no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never "
          "repeat."),
         # UNSTOPPABLE.
         ("You cannot be stunned, slowed, knocked back or knocked down while an enemy is within 4 metres of you.",

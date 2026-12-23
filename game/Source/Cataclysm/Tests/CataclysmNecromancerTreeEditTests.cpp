@@ -3054,7 +3054,7 @@ bool FCataclysmTreeEditCopyDetonatesNothingTest::RunTest(const FString&)
 	Copied.DamagePercent = 100.0f;
 
 	TestEqual(TEXT("set-up: both imps cast it"),
-			  UCataclysmHordeAscendant::EveryFollowerNearCasts(Holder.Actor, Copied, Foe.Actor->GetActorLocation()), 2);
+			  UCataclysmHordeAscendant::EveryFollowerNearCasts(Holder.Actor, Copied), 2);
 	TestTrue(TEXT("and the creature between them is struck"), Foe.Lost() > 0.0f);
 	TestTrue(TEXT("**BOTH IMPS STAND**"), Stands(First) && Stands(Next));
 

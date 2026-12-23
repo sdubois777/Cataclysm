@@ -39,6 +39,168 @@ the own body and 1.94 with the own body and three physics parts instead of 18. T
 
 ---
 
+## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
+
+**SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
+the coordinating session's, of the same day.
+
+**ECHO, TOUCH OFF, SLIPSTREAM AND UNBROKEN AS A TRAP OR A GADGET.** An item could turn their slot into one, and then nothing was ever cast. The
+owner: "go with your recommendation. Maybe for specials that get turned into traps/gadgets they become more of an aura on that gadget? Not sure
+the best solution there." Ruled on that. The form is Path of Exile's Rejuvenation Totem, "a totem that has an aura which regenerates life for
+you and your nearby allies" (poedb.tw/us/Rejuvenation_Totem).
+
+| Skill | A gadget, for as long as it stands | A trap, once |
+|---|---|---|
+| Echo | A burning image of the player stands there and the ground burns 3 m round it | The image bursts on the enemy that set it off and leaves its burning ground |
+| Touch Off | Burning enemies within 8 m burst, once in each of its intervals; with nobody burning it waits, ready | Only a burning enemy sets it off |
+| Slipstream | The player has it while within 8 m | The player has it for 8 seconds, wherever they are |
+| Unbroken | The player has it while within 8 m; a step inside the circle costs nothing, leaving costs all of it | The player has it for 10 seconds, wherever they are, running or not; a step costs the bonus gathered so far, as the skill says |
+
+- **How much Echo's ground deals.** In a second what one use deals in all to an enemy that stays, 200% of a hit, divided by the seconds between two
+  uses: 42% a second at 4.8 seconds. That is what the same gadget would deal by using the skill, so what makes gadgets faster raises it.
+- **Unbroken stops growing at 50%**, its own ten seconds of 5%. A judgement: the gadget can stand through a whole fight.
+- **Two gadgets of Slipstream or Unbroken give one**, and a trap gives none while one runs. A judgement; how other games treat two equal auras
+  was not looked up, because the wiki could not be read.
+- **Echo's image and ground move with the gadget** and go with it. Its ground does not grow by being laid again. What an enchantment changes about
+  the return to the image does nothing here, because nobody returns.
+- **The other support skills of a trap still need the player within 8 m.** Only these two were ruled otherwise.
+- **What Touch Off's gadget cannot use it keeps.** With nobody burning it is no gadget that can fire a further shot, Power Surge's full charge
+  waits, and the scrap trap it leaves goes off only by a burning enemy.
+- **"You can only have 1 persistent AOE effect active" ends other areas for Echo's ground, and not that ground for its own next patch**, so a
+  walking gadget goes on burning. A sweep of the ground that falls due in the moment the next patch is laid is made by that patch.
+- **Trade Places and Under Its Skin stay ordinary skills**, whatever the item says, and the item's text says so.
+
+**A SKILL THAT GOES OFF TWICE IS SEEN TWICE.** A repeat used to start on the tick after the press, so its movement took the place of the first
+one's and its effect lay on top of it. Now it starts when the first blow has landed and takes half the skill's time.
+- Several share that half, each at least 0.15 s, one after another. The player's next press never waits for them. If the first blow is given up,
+  or its skill is taken away by a change of weapon, what would have followed it is dropped. Damage and costs are as before.
+  A player who is stunned, knocked down or feared when it is asked for gets none, also when the stun would be over by the time the blow lands.
+- **Echo Chamber's copy is cast from the player's place** and neither turns nor moves the player's body.
+- **"Applies its effect twice" did nothing for eleven Ultimates** that hold or move their user or are auras. Everywhere at Once, Danse Macabre,
+  Pyroclasm, Pandemic, Annihilator and Living Pyre strike twice as often in the same time. Pale Rider, The Whole Weight, Warlord's Decree, Skull
+  Splitter and Worldbreaker strike a second time half a second later. Judgements: the damage is doubled and seen, and the player is not held for
+  twice as long. For Ultimates that call or place something, and for self buffs, it still does nothing; that is the owner's to decide.
+  Living Pyre's burn is not doubled, because an enemy carries one burn of a player and every strike only renews it: 1.64 times in all on one enemy.
+- **Four texts lose "at once":** Earthquake's and Gravepoint's enchantments say "strikes twice", Quench's says "a second cut follows", and the
+  Ravager keystone In Among Them says "a 4% chance to repeat at no cost". Follow Through keeps "immediately": its repeat follows a kill, so the
+  blow has landed already.
+
+**A BLOW THAT IS GIVEN UP STOPS THE BODY.** When a hit or a movement skill ends a use before its blow, the swing breaks off in the same moment.
+A stun ends no use, as before.
+
+**DEVICES REACH WHOM THEY AIM AT.**
+- **A trap's cast reaches at least as far as the trap is set off from**, so the enemy that set it off is struck. A dagger's swing reached 1.5 m and
+  a trap goes off at 3.
+- **A gadget chooses only an enemy its skill reaches**, for its own casts, its copies of the player's skill and its further shots. A Horde
+  Ascendant's follower does the same.
+- **When no gadget reaches the enemy of a third trap, the shot is not lost:** the count of three stays, and the next trap with a gadget in reach has
+  it. This replaces the sentence of 2026-10-22, "With no enemy or no gadget the third fires nothing and the count still starts again".
+- **A trap's cast points from the trap through its enemy**, or, with none near, the way the player aimed when placing it. That is also Upthrust's.
+
+**SIX SKILLS OF WAR DO WHAT THEIR SENTENCES SAY.** Each promised something the game did not do. The owner's rule is that the design stands and the
+game follows it; how the sentences are read was ruled by the coordinating session. No other game was looked up for it.
+
+| Skill | Before | Now |
+|---|---|---|
+| Shield Bash | Nothing gave the bonus after a block | Every hit of the bash also deals the largest amount its user blocked in the last 3 seconds |
+| Ballista | Its bolts pinned nobody | Every bolt that strikes pins for 1 second, the extra bolts of its fan too. Iron Fortress's ballistas promise none and pin nobody |
+| Shockwave Leap | Stunned everyone within 5 m of the landing | Stuns only enemies within 1.5 m of it; the 5 m still hurt and knock back |
+| Whip Swing | Stunned everyone within 1.5 m of both its ends | Stuns only the enemy it was aimed at and hooked. Hooked to the ground or a wall it stuns nobody, whoever stands near |
+| Iron Fortress | All five stood on one point | They stand 2.5 m from the player, evenly round them, the two ballistas in front |
+| Gut Wire | A circle of 1.5 m at the player's feet | A line 2.5 m long across the aim, one metre ahead |
+
+- **Shield Bash: the largest block, not the last and not the sum.** With the last one, an imp's scratch would wipe out the boss's slam blocked just
+  before it, and nobody could learn that but by testing. The sum among twenty enemies would be more than the bash itself. The bash does not use it
+  up. No increase and no critical strike raises it, and "non-critical strikes deal less damage" does not lower it. A shockwave or an echo of the bash
+  does not add it a second time. The bash keeps its 290%.
+- **A bash cast for the player adds it too**: by a gadget, a trap, an afterimage or a follower. A cast that deals only a share of the damage adds the
+  same share, so a follower at 40% adds two fifths of the amount blocked.
+- **The stun's 1.5 m does not grow with area of effect.** "Directly beneath you" stays that. A judgement.
+- **Iron Fortress: the ballistas stand 2.9 m from each other**, so Bolted Together, which joins gadgets within 4 m, still joins them. What would stand
+  in a wall stands before it, and what would stand in a body in the nearest free place.
+- **Gut Wire goes off when an enemy stands on the line or has gone over it since the trap last looked, a quarter of a second before.** On it is within
+  half a metre, as at the Saboteur's wire between two gadgets, or within the enemy's own body where that is wider. An increase of a trap's trigger
+  radius makes the wire longer. A wire thrown by an enchantment lies where it lands. This replaces the judgement of 2026-11-29 that placed it at the
+  feet.
+- **With Bolted Together the pin and the bleed belong to the attack they came with.** A Ballista bolted onto another gadget still pins, and a Bolt
+  Turret bolted onto another still makes its target bleed; what is bolted onto a Ballista does not pin, and what is bolted onto a Bolt Turret lays no
+  bleed. One rule for every bolted attack. The bleed belonged to the gadget that stayed until 2026-12-23.
+- **A loaded Ballista still pins and a loaded wire still lies as it lay.** In a save made before this change a Ballista takes its pin from its row, and
+  a wire, whose direction such a save does not hold, lies across the way the player faces as it is loaded. A Ballista that was already bolted onto
+  another gadget in such a save does not pin, and a Bolt Turret that was makes nobody bleed.
+
+**THIRTEEN CIRCLES GROW WITH AREA OF EFFECT NOW.** Ten skills had a circle and no area tag, and have `Type.AOE.PointBlank` now: Impaler, Veilstep,
+Death Rattle, Nightshade, Hex of Cinders, Unmaking, Soul Snare, Dread Whisper, Grasping Dead and Lurch. Grapple's mine has it in the code
+only, because on the row the pull would widen too. Siege Bolt's burst at the end of its flight and Thrown Axe's skipping landings grow as well.
+What the tag changes besides the size, for each of the ten:
+- A hit of it cannot be evaded, as no area hit can: Impaler's, Veilstep's, Lurch's, Nightshade's and Dread Whisper's. The other five are supports
+  with no damage of their own.
+- An increase of range no longer lengthens any of the ten circles; area of effect does.
+- The drawbacks for point blank area skills reach all ten: a longer cooldown, 15% to 25% less damage, a cast delay of 1 to 2 seconds, damage to nearby
+  allies and damage to yourself.
+- The nodes for area skills reach all ten, in the Berserker's, the Singularity's and the Avatar of Madness' trees.
+**Crater and Open Grave keep their size**, and their texts say "10 meters across", which is what they strike.
+
+**THE FOURTEEN RULINGS OF THE NIGHT ARE THE OWNER'S.** They read the list on 2026-12-23 and wrote: "the rulings and the basic attacks look good". They
+are no open judgements any more:
+1. Traps and gadgets set off six more Ultimates, at about 400% in all, and never move the player.
+2. A trap's Ultimate runs to its end; a destroyed gadget's ends.
+3. A gadget never starts such an Ultimate at an enemy behind a wall.
+4. Withered Touch cuts everything that comes from the player's damage.
+5. Enemies thrown by Upthrust come down beside the rocks.
+6. For The Maw's Long Tongue a drag by any skill counts while it drags; a hit turned with Eat the Hand lays no burn, poison or stun.
+7. Madness still passes on when Steady Voice's hit kills.
+8. "Immune to crowd control" also stops slows and staggers, and lifts the movement penalties of the player's own gear.
+9. After a Cataclysm's boss dies the way out waits until the player has stepped off it, and the loot lies beside it.
+10. During that fight the steps are hidden, in all four boss rooms.
+11. The Archer draws first; the arrow leaves at the end of the draw.
+12. The Brute chases at 3.3 metres a second.
+13. A Commander that ran away is replaced; a killed one stays dead after a load.
+14. The Gatekeeper's two big attacks wait at the top of the swing until the blow lands; the warning on the ground keeps its length.
+
+---
+
+## 2026-12-23 — The words under a creature's bar may come a tenth of a second late, and the display stops repeating work
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** In the fixed fight on Unreal Engine 5.9 the heads-up display took 3.3 to 3.4 milliseconds of each frame, more than any other single
+part.
+
+**THE ONE THING A PLAYER COULD SEE.** What stands under a creature's bar is asked for ten times a second for each creature, not in every frame.
+Ruled by the coordinating session on 2026-12-23: a word may come up to a tenth of a second late, but **a stun, a knockdown and a death show at
+once**, and **everything on the player's own bars and pools stays up to date in every frame**. The line itself is drawn in every frame.
+
+**WHAT NO PLAYER SHOULD SEE.** A text's black outline is drawn in one call in place of eight, at the same eight places. A text is measured once at each
+size. The skills are read once a frame, and what only the pop-up over a skill's box says is read only while a pop-up is shown.
+
+---
+
+## 2026-12-23 — Unreal tests and builds wait less, and give way to a game being played
+
+**SAID FIRST.** Nobody has played it. What the changes save was not measured when this was written; the pull request holds the figures.
+
+**NOTHING IN THE GAME CHANGES.** A creature a floor places is given its health, armour, damage and the rest once, after every rule has set its part.
+They were computed and written again after each of five settings, and only the last writing counted. A test holds every kind of creature a floor
+places to the figures it had when each setting wrote them.
+
+**TEST EDITORS DRAW UP TO 1,000 FRAMES A SECOND, NOT 120.** A test ends only as a frame ends. On 2026-12-21 the 285 tests of `Cataclysm.Skills.`
+took 7.3 s at 120 and 3.6 s at 1,000. No test of this project waits for a number of frames.
+
+**A TEST EDITOR IS COUNTED AT 5,200 MB, NOT 6,200.** The highest of 15 whole runs on 5.8 was 5,020 MB, and of two on 5.9 4,883 MB. Nine of the
+15 started three editors where memory for four was there.
+
+**BUILDS, TEST EDITORS AND PACKAGES RUN BELOW NORMAL PRIORITY**, so a game the owner plays meanwhile gets the processor first.
+
+**THE "UNREAL" CHECK OF A PULL REQUEST COMPILES THE PACKAGED GAME TOO.** On 2026-12-23 a package stopped on code every check had passed (#3507):
+the checks compiled the editor only.
+
+**THAT CHECK KEEPS THE BUILD OF THE RUN BEFORE** and compiles what changed. It builds everything after an engine change and after a run that did
+not pass. It always deletes UnrealBuildTool's `Makefile.bin`, because with an old one a new `.cpp` file can be left out of the build, and the check
+would pass though that file does not compile.
+
+---
+
 ## 2026-12-23 — The project is built with Unreal Engine 5.9
 
 **SAID FIRST.** The owner played the trial package of 2026-12-22 for about 25 minutes, not this commit. The continuous integration runner had
@@ -20818,7 +20980,7 @@ and the kill burst.
   was flagged in the plan and accepted. If play shows it to be too much, the fallback is once per shot.
 - **A ballista's blow lays no pin today.** The Ballista skill's sentence says "pinning struck enemies in place for 1
   second", but its Weapon Skills row states no effect, so no blow of a ballista's lays one, before this change or after.
-  This is recorded and not changed here.
+  This is recorded and not changed here. (Changed on 2026-12-23: its bolts pin for the 1 second its sentence states.)
 
 **A row can reach one machine skill.** A machine placed by a deployable skill records that skill's ROW tags
 (`ACataclysmMinion::SummoningSkillTags`), read again from the saved row name on a load, so the save version is
@@ -33861,7 +34023,7 @@ WS4 list.
 
 - Bolt Trap's bolt figures copied from Siege Bolt; arming defaults to the machinery's 1 s where a sentence states none.
 - "Walks over" and "crosses" read as a 1.5 m trigger radius with a 1 m strike; Gut Wire is placed at the feet, not
-  "directly in front of you"; "immobilize" reads as the existing Pin.
+  "directly in front of you" (changed on 2026-12-23: a line a metre ahead); "immobilize" reads as the existing Pin.
 - A Strike trap's cast is centred on the enemy that set it off (unless its row pulls, above); a Projectile trap fires
   from the trap at that enemy.
 - Grapple moves by Charge (a straight move along the line, which reads as a pull; a Leap rises and falls, a Blink does not

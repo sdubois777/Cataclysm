@@ -366,7 +366,8 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	// AND WHAT WAS SENT: the figure the defender's calculation was given, which nothing changes after it. Issue #2749.
 	Notice.Sent = Hit.Damage;
 	Notice.bCritical = Outcome.bWasCritical;
-	Notice.CritMultiplier = Outcome.bWasCritical ? Hit.CritMultiplier : 0.0f;
+	// OF THE WHOLE HIT, since an echo and a hit passed on multiply the whole of `Sent` by it (2026-12-23).
+	Notice.CritMultiplier = Outcome.bWasCritical ? Hit.CritMultiplierOfTheWhole() : 0.0f;
 	Notice.bBlocked = Outcome.bBlocked;
 	Notice.bEvaded = Outcome.bEvaded;
 	Notice.bFirstFromAttacker = bFirstFromAttacker;
