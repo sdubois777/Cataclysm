@@ -86,6 +86,11 @@ enum class ECataclysmVisualMoment : uint8
 	Open,
 	/** On an enemy for as long as it carries what a curse laid, whoever that passed it on from. */
 	Cursed,
+	// AND TWO THINGS A SKILL DOES TO AN ENEMY.
+	/** From where an enemy stood to where the skill has pulled it, on its body. */
+	Dragged,
+	/** On an enemy the skill killed because its blow left it below a share of its health, toward the user. */
+	Eaten,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

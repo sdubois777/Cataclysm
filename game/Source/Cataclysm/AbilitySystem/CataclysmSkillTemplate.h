@@ -1523,6 +1523,12 @@ public:
 	 */
 	TArray<FGameplayTag> WhatItsBlowsLeave() const;
 
+	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
+	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
+	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
+
 	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
 	void DrawItsCurseOn(AActor* Cursed) const;
 

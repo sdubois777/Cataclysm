@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -16,11 +17,14 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -131,6 +135,103 @@ namespace CataclysmSkillLooksShapesTest
 
 #define CATACLYSM_LOOKS_SHAPES_TEST(Class, Name) \
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksDraggedAndEatenTest,
+							"Cataclysm.SkillLooksShapes.AnEnemyASkillPullsIsDrawnFromWhereItStoodAndOneItsBlowFinishesIsEaten")
+
+/** Crack Together drags the nearer of two to the farther. Swallow kills an enemy with a fifth of its health and not one with all of it. */
+bool FCataclysmLooksDraggedAndEatenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Drags = TEXT("Void_Whip_Heavy");
+	const TCHAR* const Eats = TEXT("Void_Fist_Ultimate");
+	Give(Answer, Drags, {EMoment::Dragged}, ESize::Length);
+	Give(Answer, Eats, {EMoment::Eaten}, ESize::Body);
+	FUser User(World, TEXT("Whip"));
+	UCataclysmSkillTemplate* Lash = User.System ? User.Learn(Drags) : nullptr;
+	UCataclysmSkillTemplate* Swallow = User.System ? User.Learn(Eats) : nullptr;
+	ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(4.5f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up"), Lash && Swallow && Near && Far)
+		|| !TestTrue(TEXT("set-up: Crack Together is used"), User.UseAimedAt(*Lash, Far->GetActorLocation())))
+	{
+		return false;
+	}
+	const FVector Stood = Near->GetActorLocation();
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	const auto Dragged = AskedAt(Answer, EMoment::Dragged);
+	if (TestEqual(TEXT("**ONE IS DRAGGED**, the farthest is not"), Dragged.Num(), 1))
+	{
+		TestEqual(TEXT("from where it stood"), Dragged[0].At, Stood, 1.0f);
+		TestEqual(TEXT("to where it stands"), Dragged[0].Toward, Near->GetActorLocation(), 1.0f);
+		TestTrue(TEXT("CONTROL: it has moved"), FVector::Dist2D(Stood, Near->GetActorLocation()) > M);
+	}
+
+	Far->Destroy();
+	Near->SetActorLocation(FVector(1.5f * M, 0.0f, 0.0f));
+	UAbilitySystemComponent* const Theirs = UCataclysmTargeting::AbilitySystemOf(Near);
+	for (const bool bWeak : {false, true})
+	{
+		Swallow->CooldownOverride = 0.01f;
+		if (bWeak)
+		{
+			Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 2000000.0f);
+		}
+		TestTrue(TEXT("set-up: Swallow is used"), User.UseAimedAt(*Swallow, Near->GetActorLocation()));
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		TestEqual(TEXT("set-up: whether it died"), UCataclysmSkillEffects::IsDead(Near), bWeak);
+		TestEqual(bWeak ? TEXT("**ONE IT FINISHES IS EATEN**") : TEXT("one that lives is not"), AskedAt(Answer, EMoment::Eaten).Num(), bWeak ? 1 : 0);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLayersTest,
+							"Cataclysm.SkillLooksShapes.OverABodyAFlashIsSeenFirstThenWhatWasPutOnLastAndWhatItWearsItselfComesBack")
+
+bool FCataclysmLooksLayersTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	using FLayers = UCataclysmBodyLayers;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector::ZeroVector);
+	UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
+	if (!TestTrue(TEXT("set-up"), Enemy && Enemy->GetMesh() && Plain))
+	{
+		return false;
+	}
+	UMeshComponent& Mesh = *Enemy->GetMesh();
+	UMaterialInterface* Outline = UMaterialInstanceDynamic::Create(Plain, Enemy);
+	UMaterialInterface* OfAPart = UMaterialInstanceDynamic::Create(Plain, Enemy);
+	Mesh.SetOverlayMaterial(Outline);
+	Mesh.MaterialSlotsOverlayMaterial = {OfAPart};
+	const auto Seen = [&Mesh]() { return Mesh.GetOverlayMaterial(); };
+
+	UMaterialInterface* Stripe = FLayers::PutOn(Mesh, *Plain, TEXT("Stripe"));
+	TestTrue(TEXT("the first is seen"), Stripe && Seen() == Stripe);
+	TestTrue(TEXT("and no part's own hides it"), Mesh.MaterialSlotsOverlayMaterial.IsEmpty());
+	UMaterialInterface* Rime = FLayers::PutOn(Mesh, *Plain, TEXT("Rime"));
+	TestTrue(TEXT("**THEN THE ONE PUT ON LAST**"), Rime != Stripe && Seen() == Rime);
+	UMaterialInterface* Flash = FLayers::PutOn(Mesh, *Plain, TEXT("Flash"), 0.2f);
+	TestTrue(TEXT("**A FLASH WINS**"), Seen() == Flash);
+	TestTrue(TEXT("put on again, the first keeps its layer"), FLayers::PutOn(Mesh, *Plain, TEXT("Stripe")) == Stripe);
+	TestTrue(TEXT("and does not hide the flash"), Seen() == Flash);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	FLayers::PutOn(Mesh, *Plain, TEXT("Flash"), 0.2f);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestTrue(TEXT("a second hit's flash lasts its own time"), Seen() == Flash);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestTrue(TEXT("**when it ends, what was put on last comes back**"), Seen() == Stripe);
+	FLayers::TakeOff(Mesh, TEXT("Stripe"));
+	TestTrue(TEXT("**and under that the other**"), Seen() == Rime && FLayers::Has(Mesh, TEXT("Rime")) && !FLayers::Has(Mesh, TEXT("Stripe")));
+	FLayers::TakeOff(Mesh, TEXT("Rime"));
+	TestTrue(TEXT("**and last what it wears itself**"), Seen() == Outline);
+	TestTrue(TEXT("on its parts too"), Mesh.MaterialSlotsOverlayMaterial.Num() == 1 && Mesh.MaterialSlotsOverlayMaterial[0] == OfAPart);
+	return true;
+}
 
 CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksSummonTest,
 							"Cataclysm.SkillLooksShapes.ASummonStrikesAndRaisesWhenTheBodyDoesAndIsDrawnWhereItRises")
