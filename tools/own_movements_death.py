@@ -50,7 +50,7 @@ CLIPS = {
     ]},
     # Reaping Hour: turns slowly on one heel, dagger pointing at the floor, and stops dead. The enemies' shadows turn with the body, so the
     # blow falls as it stops.
-    "PM_Own_Dagger_Clock": {"seconds": 1.4, "strike": 0.9, "keys": [
+    "PM_Own_Dagger_Clock": {"seconds": 1.4, "strike": 0.9, "both_feet": True, "keys": [
         {"at": 0.0, **NOTHING, **AT_THE_SIDE},
         {"at": 0.08, "foot_l": (-10.0, -7.0, 5.0)},
         {"at": 0.16, "pelvis": (-1.0, 1.0, -3.0), "chest_turn": -8.0, "lean": 0.0, **ONE_HAND, "hand_r": (-52.0, 14.0, 104.0),
@@ -65,14 +65,14 @@ CLIPS = {
         {"at": 1.4, **NOTHING, **AT_THE_SIDE, "spins": 360.0},
     ]},
     # Veilstep, where the user leaves: sweeps the free arm overhead and sinks straight down, under the cloth.
-    "PM_Own_Dagger_Sink": {"seconds": 0.3, "strike": None, "keys": [
+    "PM_Own_Dagger_Sink": {"seconds": 0.3, "strike": None, "goes_on": True, "keys": [
         {"at": 0.0, **NOTHING, **AT_THE_SIDE},
         {"at": 0.12, "pelvis": (0.0, 0.0, -6.0), "lean": -4.0, **BOTH_HANDS, "hand_l": (14.0, 16.0, 196.0), "hand_r": (-26.0, 14.0, 90.0)},
         {"at": 0.3, "pelvis": (0.0, -6.0, -56.0), "lean": 50.0, **BOTH_HANDS, "hand_l": (12.0, 38.0, 92.0), "hand_r": (-24.0, 26.0, 42.0),
          "blade": (0.0, 1.0, 0.0)},
     ]},
     # Veilstep, where the user arrives: rises from under the second cloth and throws it off to the side.
-    "PM_Own_Dagger_Rise": {"seconds": 0.7, "strike": None, "keys": [
+    "PM_Own_Dagger_Rise": {"seconds": 0.7, "strike": None, "comes_from_another": True, "keys": [
         {"at": 0.0, **NOTHING, "pelvis": (0.0, -6.0, -56.0), "lean": 50.0, **BOTH_HANDS, "hand_l": (4.0, 40.0, 92.0), "hand_r": (-24.0, 26.0, 42.0),
          "blade": (0.0, 1.0, 0.0)},
         {"at": 0.18, "pelvis": (0.0, 0.0, -14.0), "chest_turn": -16.0, "lean": 6.0, **BOTH_HANDS, "hand_l": (-4.0, 38.0, 156.0),
@@ -102,7 +102,7 @@ CLIPS = {
         {"at": 0.6, **NOTHING, **AT_THE_SIDE},
     ]},
     # Death Rattle: holds the axe upright in one fist and shakes it twice, hard, from the shoulder. The left hand lets go of the shaft.
-    "PM_Own_Axe_Shake": {"seconds": 1.1, "strike": 0.36, "keys": [
+    "PM_Own_Axe_Shake": {"seconds": 1.1, "strike": 0.36, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.22, "pelvis": (0.0, 0.0, -2.0), "chest_turn": 6.0, "lean": -4.0, **ONE_HAND, "hand_r": (-22.0, 46.0, 132.0), "blade": (0.0, 0.0, 1.0)},
         {"at": 0.29, "chest_turn": 0.0, "lean": -6.0, "hand_r": (-24.0, 34.0, 138.0), "blade": (0.1, -0.25, 1.0)},
@@ -158,7 +158,7 @@ CLIPS = {
         {"at": 1.7, **NOTHING, **CARRIED},
     ]},
     # Open Grave's way through the air, with the axe upright before the chest. It ends in the pose its landing strikes in.
-    "PM_Own_Axe_Upright": {"seconds": 0.3, "strike": None, "keys": [
+    "PM_Own_Axe_Upright": {"seconds": 0.3, "strike": None, "goes_on": True, "lands_with": "PM_Own_Axe_Grave", "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.1, "pelvis": (0.0, 0.0, -4.0), "lean": -4.0, **HELD, "hand_r": (-12.0, 32.0, 112.0), "blade": (0.0, 0.05, 1.0),
          "foot_l": (0.0, 4.0, 28.0), "foot_r": (0.0, -10.0, 30.0)},
@@ -168,7 +168,7 @@ CLIPS = {
         {"at": 0.3, **SPADE},
     ]},
     # Open Grave, as the user comes down: the axe stands on its head in the floor, and one foot drives it in like a spade.
-    "PM_Own_Axe_Grave": {"seconds": 1.1, "strike": 0.1, "keys": [
+    "PM_Own_Axe_Grave": {"seconds": 1.1, "strike": 0.1, "comes_from_another": True, "lifts": 35.0, "upright": True, "keys": [
         {"at": 0.0, **SPADE},
         {"at": 0.1, **SPADE},
         {"at": 0.24, "pelvis": (-3.0, 4.0, -8.0), "lean": 14.0, "hand_r": (-4.0, 52.0, 120.0), "foot_l": (-14.0, 34.0, 30.0)},
@@ -181,7 +181,7 @@ CLIPS = {
         {"at": 1.1, **NOTHING, **CARRIED},
     ]},
     # Shallow Graves: turns the axe over and knocks its butt on the floor twice, as on a door. The dead come at the first knock.
-    "PM_Own_Axe_Knock": {"seconds": 1.1, "strike": 0.32, "keys": [
+    "PM_Own_Axe_Knock": {"seconds": 1.1, "strike": 0.32, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.06, "foot_l": (1.0, 7.0, 6.0)},
         {"at": 0.11, "foot_l": (2.0, 14.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
