@@ -273,8 +273,7 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 ## Void
 
 Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
-questions). The lines for the enchantments of these skills are in the document of the skill
-enchantments, not here. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
+questions). What the enchantments of these skills change is at the end of this part. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
 violet light only at edges and deep inside, teeth of pale bone. No pink flesh, and no red, because
 red is for warnings.
 
@@ -417,3 +416,116 @@ For every weapon.
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
+
+### What the Void's skill enchantments change
+
+Approved by the owner on 2026-12-23 ("Yes, all six", to the page with these 59 lines and to three questions). Each line says
+what the enchantment adds to the picture of its skill. The rules above hold here too. None of them can drop before its look is in
+the game. **●** marks the one of each of the 41 skills that is drawn first.
+
+**The owner's answers:** all 59 lines as written; Rip Away leaves a dark hole in the enemy's face for 3 seconds, of black slime
+and without blood, which shows which enemy is maddened; small eyes show that Fall Inward and Trade Places can be used again.
+
+#### Greatsword: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Erasure: full circle after a movement skill | The tear runs all the way round you and closes as a ring. |
+| Erasure: the cut stays 2 seconds | The tear stays as a thin slit at hip height and opens wide at each enemy it cuts. |
+| ● Swallowed Light: the store bursts out | All eyes on the blade open at once, and their violet light breaks out as far as it strikes. |
+| Swallowed Light: swallows a shot | An eye on the blade turns to the shot; the shot becomes a thread and is sucked in. |
+| ● Dark Star: hangs before it bursts | The ball stops, sinks to knee height and turns; threads pull the enemies toward it until it bursts. |
+| Dark Star: drags to its own center | The same burst. The threads run to the ball, not to you. |
+| ● Collapse: leaves a hole | A deep hole stays open at your feet for 4 seconds, with threads to every enemy it draws. |
+| ● Fall Inward: ready again | With four enemies dragged, a large eye opens on the sword: you can fall again. |
+
+#### Dagger: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Hollow Edge: the second hit moves on | The wound leaves the dead body as a small tear, darts to the next enemy and opens there. |
+| ● Absent Cut: cuts splintered enemies too | At your stab, a small tear opens and closes in each of them, where their shards are stuck. |
+| ● Under Its Skin: on into the next enemy | You shoot out of the split back as slime, straight into the next enemy, which swells at once. |
+| Under Its Skin: you steer the enemy | The swollen enemy walks in jerks. All the eyes on its skin look where you aim. |
+| ● Slip Out: farther for each kill | The dead enemy is sucked into your black smear, which grows longer and runs on. |
+| ● Trade Places: trade back | A small eye sits on the enemy for 4 seconds: you can still trade. Then the two tears open again. |
+| Trade Places: others attack it | A large eye opens above the enemy that now stands there. All the others turn toward it. |
+
+#### Spear: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Long Dark: throws near enemies away | At your hit, small arms come out of the dark floor and fling the enemy outward. |
+| ● Lance of Nothing: comes back | At its end the tear turns over and runs back to you, opening at every enemy again. |
+| Lance of Nothing: also from the Axis | A second dark line runs out of the standing spear at the same moment as yours. |
+| ● Axis: pull the spear back | The column falls off the spear. It flies back to your hand and drags everyone behind it on threads. |
+| ● Vanishing Point: drags to where you arrive | The threads run to the place where you appear, and the violet point opens there. |
+| ● Anchor: flies on to the next enemy | The spear tears itself out of the dead enemy and flies on; its arms wrap the next one. |
+| Anchor: takes the farthest enemy | The same throw. It passes the others and grips the farthest one. |
+
+#### Fist: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Appetite: the bite goes on | A small mouth jumps from the dead enemy to the next one and bites it. |
+| ● Beckon: drags splintered enemies too | Threads run to you from the shards in every one of them. |
+| Beckon: throws a near enemy | The black arm lifts the enemy and hurls it away instead of tearing it back. |
+| ● Swallow: reaches 8 meters | An arm shoots out of the mouth, grabs the enemy and pulls it in. |
+| Swallow: the others flee | After the kill the mouth turns to the others and opens wide once. Then they run. |
+| ● Pounce: leaps on | The slime stays on your back and throws you up again at once, up to two more times. |
+| ● Rip Away: tears out an eye | The black strip ends in a violet eye. A dark hole stays in the enemy's face while it is mad. |
+
+#### Wand: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Unmaking: the curse passes on | The eye above the dead enemy closes, glides over and opens above the next one. |
+| ● Null Bolt: an eye opens where it ends | A violet eye, large as a head, floats at knee height, looks at an enemy and spits a black drop. |
+| Null Bolt: turns toward an enemy | The same ball. Its path bends. |
+| ● Silence: a scream at the end | The black skin over the mouth bursts, and a ring of slime flies out as far as it strikes. |
+| ● Step Between: leaves a tear | The tear stays, from one place to the other, no higher than the hip. Eyes look out of it. |
+| ● Dread Whisper: they come to you | The shadow with teeth bends over the enemy and pushes it toward you. Its arms hang down. |
+
+#### Staff: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Gravity Well: closes at its end | Teeth come out of the hole's edge, and it snaps shut like a mouth. |
+| Gravity Well: follows your aim | The hole glides over the floor, and the slime flows after it. |
+| ● Crush: drags first | Threads pull the enemies together. Then the black ball closes round them. |
+| Crush: strikes the whole well | The ball is as large as the well and is pressed down into the hole. |
+| ● No Way Out: drags back | A low fold of black skin stays as a ring. Threads pull back whoever crosses it. |
+| ● Fold Space: changes the two places | Two round pieces of floor turn over like pages. Everyone who stood on one now stands on the other. |
+| ● Shard Rain: a shard flies on | The shard pulls itself out of the dead enemy and flies into the next one. |
+| Shard Rain: hold to gather | The shards form a slow ring around you, more and more. Then all of them fly at once. |
+
+#### Whip: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Grasping Dark: more arms where one dies | The arms pull the dead enemy down, and a new group of arms grows in that place. |
+| ● Crack Together: binds them | The lash's arms stay wrapped around them. At each hit violet light runs from one to the others. |
+| ● Many Arms: out of a point | The arms come out of a deep hole where you aim. The threads lead there, not to you. |
+| Many Arms: a lash for each kill | The same arms. Each death adds one, so they beat longer. |
+| ● Dragged Under: stay under | The hole closes. A flat, dark stain with bubbles moves with your aim: there you come up. |
+| ● Snatch: brings them to your feet | The ring of arms closes, then threads drag what it holds to your feet. |
+| Snatch: waits for one more | The arms stay in a low ring for 5 seconds and feel around, then seize the next enemy. |
+
+#### Warhammer: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Weight: drags at its end | The black lump drops off the hammer, and threads tear everyone down to your feet. |
+| ● Fault: the second blow where you stand | The eyes in the cracks follow you. The second blow opens new cracks under you. |
+| Fault: drags before the second blow | Threads come out of the cracks and pull everyone to the middle. |
+| ● Fallen Moon: rolls on | The moon rolls 10 meters, its huge eye turning over and over, and leaves a trail of slime. |
+| ● Gravity Drop: hang in the air | You hang curled up above the point. Below you the floor sinks ring by ring, and threads pull. |
+| ● Dent: slopes inward | The slime runs down to the middle without stopping, and threads pull the enemies with it. |
+| Dent: grows | A stronger form of the same: the hollow gets one ring wider each time. |
+
+#### Aura: enchantments
+
+| Enchantment | What you see that is different |
+|---|---|
+| ● Feeding Dark: pays at half health | At half health the nearest mouth takes a first bite, and the violet light already runs to you. |
+| Feeding Dark: a longer Support skill | At each death the light does not end at your feet. It climbs into your weapon. |

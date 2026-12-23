@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — What each of the Void's 59 skill enchantments adds to the picture of its skill
+
+**SAID FIRST.** None of it is drawn when this is written, and nobody has seen it.
+
+**RULED by the owner** ("Yes, all six", to a page with 59 lines and three picks). The lines are in `docs/Skill_Looks.md`, "What the Void's skill
+enchantments change".
+- **All 59 as written.** One for each of the 41 skills is drawn first, each together with its weapon. The other 18 come later.
+- **Rip Away leaves a dark hole in the face of the enemy it maddens, for 3 seconds**: black slime and no blood. It shows which enemy is mad. The milder
+  way, only a violet eye in the player's hand, was not taken.
+- **Small eyes show that Fall Inward and Trade Places can be used again**, because the player's own eyes are on the fight then and not on the skill bar.
+
+**An enchantment does not drop before its look is in the game.** That is the older rule and is unchanged.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
