@@ -515,7 +515,7 @@ def test_the_whole_suite_runs_in_several_and_anything_narrower_in_one(editors: E
 
 
 @pytest.mark.parametrize("arguments, free_mb", [
-    (("--processes", "1"), None), (("--prefix", "Cataclysm"), 18_399), (("--prefix", "Cataclysm.Alpha."), None),
+    (("--processes", "1"), None), (("--prefix", "Cataclysm"), 16_399), (("--prefix", "Cataclysm.Alpha."), None),
 ], ids=["the whole suite", "the whole suite, for want of memory", "one group"])
 def test_one_editor_fails_the_run_when_a_declared_test_did_not_run(editors: Editors, capsys, monkeypatch, arguments,
                                                                    free_mb) -> None:
