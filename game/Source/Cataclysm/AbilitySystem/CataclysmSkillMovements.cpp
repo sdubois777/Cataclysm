@@ -19,6 +19,12 @@ namespace CataclysmSkillMovementsFile
 	// THE SECONDS ARE READ OFF THE CLIPS AS FIGURES OF LINES (`tools/draw_player_movements.py`, 2026-12-22), and are to be
 	// judged in the game.
 	constexpr FCataclysmSkillMovement Rows[] = {
+		// THE BASIC ATTACK: three short right-handed cuts in turn, so that a held attack does not repeat itself. Each is
+		// fitted to the time between two swings.
+		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_Fast_V1")},
+		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_B_Fast_InMotion")},
+		{TEXT("Demonic_Dagger_Basic"), EPart::Start, COUNTESS("Primary_Attack_B_Normal"), 0.0f, 0.6f},
+
 		// Emberpierce: the dagger drawn back to the hip and driven forward, the foot stepping after it.
 		{TEXT("Demonic_Dagger_Heavy"), EPart::Start, OURS("Dagger_Stab")},
 

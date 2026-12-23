@@ -32,7 +32,8 @@ def test_the_folder_of_the_made_clips_is_ignored_by_git():
     inside = "game/Content/" + MADE.FOLDER.removeprefix("/Game/") + "/PM_Any.uasset"
     assert subprocess.run(["git", "check-ignore", "-q", inside], cwd=ROOT, check=False).returncode == 0
     tracked = subprocess.run(["git", "ls-files", "game/Content"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert "/PM_" not in tracked
+    # OURS ARE IN GIT: `tools/own_movements.py` makes them from key poses and from no pack.
+    assert "/PM_" not in tracked.replace("/PM_Own_", "/Own_")
 
 
 @pytest.mark.parametrize("pack", LIST["packs"])

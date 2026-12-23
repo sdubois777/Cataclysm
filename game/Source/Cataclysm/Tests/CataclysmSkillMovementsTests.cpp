@@ -9,7 +9,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
-#include "AbilitySystem/CataclysmTriggeredSkill.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -18,6 +18,8 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -32,10 +34,7 @@ bool FCataclysmSkillMovementsRowsTest::RunTest(const FString&)
 	for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
 	{
 		const FString What = FString::Printf(TEXT("%s, %s"), Row.SkillRow, Row.Path);
-		FCataclysmWeaponSkill Skill;
-		const FString Type = FString(Row.SkillRow).Left(FString(Row.SkillRow).Find(TEXT("_")));
-		TestTrue(*(What + TEXT(": the skill is in the weapon skills table")),
-				 UCataclysmTriggeredSkill::FindSkillRowNamed(FName(Row.SkillRow), Type, Skill));
+		TestTrue(*(What + TEXT(": it is a designed skill or a basic attack")), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
 		TestTrue(*(What + TEXT(": it plays a piece")), Row.From >= 0.0f && (Row.Until <= 0.0f || Row.Until > Row.From));
 		if (const UAnimSequence* Clip = FCataclysmSkillMovements::ClipAt(Row.Path))
 		{
@@ -159,6 +158,70 @@ bool FCataclysmSkillMovementsMarkTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the press is taken"), System->TryActivateAbility(Handle, false));
 	TestTrue(TEXT("set-up: it leaves the mark"), Skill->HasMark());
 	TestNotNull(TEXT("THE BODY MOVES AS THE MARK IS LEFT"), Body->GetActiveMontageInstance());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsBasicTest,
+	"Cataclysm.SkillMovements.ADaggersBasicAttackCutsAndNotTwiceTheSameWay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A punch with a dagger in the hand was all a basic attack had until 2026-12-22. */
+bool FCataclysmSkillMovementsBasicTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	UCataclysmWeaponSlotsComponent* Slots = Player ? Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+	if (!TestTrue(TEXT("set-up: a player who can hold a weapon"), State && Controller && Slots))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	Slots->SetDamageType(TEXT("Demonic"));
+	Slots->EquipWeaponType(TEXT("Dagger"));
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	const UCataclysmSkillTemplate* Basic = nullptr;
+	for (const FGameplayAbilitySpec& Spec : System->GetActivatableAbilities())
+	{
+		const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		Basic = Skill && Skill->GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack ? Skill : Basic;
+	}
+	if (!TestNotNull(TEXT("set-up: the dagger gives a basic attack"), Basic))
+	{
+		return false;
+	}
+	const FName Name(TEXT("Demonic_Dagger_Basic"));
+	TestEqual(TEXT("IT LOOKS AS THE DEMONIC DAGGER'S"), Basic->LooksAs(), Name);
+	TestTrue(TEXT("and has no row, under which it would gain experience"), Basic->SkillRow.IsNone());
+
+	const UAnimInstance* Body = Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	if (!FCataclysmSkillMovements::HasOwn(Name) || !Body)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the cuts or the Mannequin are not here"));
+		return true;
+	}
+	const auto ClipPlayed = [Body]() -> const UAnimSequenceBase*
+	{
+		const UAnimMontage* Montage = Body->GetCurrentActiveMontage();
+		return Montage && !Montage->SlotAnimTracks.IsEmpty() && !Montage->SlotAnimTracks[0].AnimTrack.AnimSegments.IsEmpty()
+			? Montage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference().Get()
+			: nullptr;
+	};
+	TestTrue(TEXT("set-up: it swings"), UCataclysmBasicAttack::Swing(System, nullptr));
+	const UAnimSequenceBase* First = ClipPlayed();
+	if (TestNotNull(TEXT("the body moves"), First))
+	{
+		TestTrue(TEXT("AND CUTS, AS THE TABLE SAYS"), First->GetName().StartsWith(TEXT("PM_Countess_Primary_Attack")));
+	}
+	Player->PlaySkillMovement(Name, ECataclysmMovementPart::Start, 0.6f);
+	TestTrue(TEXT("AND THE NEXT ONE IS ANOTHER"), ClipPlayed() && ClipPlayed() != First);
 	return true;
 }
 

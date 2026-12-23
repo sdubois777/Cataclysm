@@ -54,12 +54,12 @@ MP4_QUALITY = (17, 20, 23, 27, 31)
 GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...]) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes: str = "") -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "film.log"
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

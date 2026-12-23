@@ -53,8 +53,8 @@
  * Written 2026-12-22, because the owner judges these effects in movement.
  *
  * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
- * those over an enemy's warning on the ground; and `close`, as `after` with the camera at half its distance.
- * `-CataclysmSkillFilmModes=after,close` films only those. Everything is played once unseen first, so that its shaders are
+ * those over an enemy's warning on the ground; and `close`, as `after` with the camera as near as the wheel brings it.
+ * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take. Everything is played once unseen first, so that its shaders are
  * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
@@ -332,8 +332,15 @@ namespace CataclysmSkillFilm
 		Set(TEXT("Cataclysm.SkillMovements"), Own);
 		if (USpringArmComponent* Arm = Player.FindComponentByClass<USpringArmComponent>())
 		{
-			Run.ArmCm = Run.ArmCm > 0.0f ? Run.ArmCm : Arm->TargetArmLength;
-			Arm->TargetArmLength = Run.ArmCm * (static_cast<EMode>(Run.Mode) == EMode::Close ? 0.5f : 1.0f);
+			// BY THE GAME'S OWN ZOOM, as the wheel does it: a length written into the boom alone is drawn back at the next tick.
+			// `close` is as near as the wheel goes.
+			Run.ArmCm = Run.ArmCm > 0.0f ? Run.ArmCm : Player.GetTargetCameraDistance();
+			Player.AddCameraZoom(static_cast<EMode>(Run.Mode) == EMode::Close ? 100.0f : -100.0f);
+			if (static_cast<EMode>(Run.Mode) != EMode::Close)
+			{
+				Player.AddCameraZoom((Player.GetTargetCameraDistance() - Run.ArmCm) / 100.0f);
+			}
+			Arm->TargetArmLength = Player.GetTargetCameraDistance();
 		}
 		return true;
 	}
@@ -466,6 +473,18 @@ namespace CataclysmSkillFilm
 		}
 		Run.Middle = OpenGround(*GameMode.CurrentFloor);
 		Run.Takes = Takes();
+		FString Wanted;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Names;
+			Wanted.ParseIntoArray(Names, TEXT(","));
+			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
+			if (Run.Takes.IsEmpty())
+			{
+				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmTakes=%s names no take"), *Wanted));
+				return false;
+			}
+		}
 		Run.bReady = true;
 		return true;
 	}
@@ -524,6 +543,14 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / FramesPerSecond);
+			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
+			if (Run.bFilming && Frame % 6 == 0)
+			{
+				const ACataclysmPlayerCharacter& Filmed = *Run.Player;
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM BODY: %s, %s, %.2f s: faces %.0f, walks %.0f at %.0f cm/s"), Take.Name,
+					   ModeNames[Run.Mode], static_cast<float>(Frame) / FramesPerSecond, Filmed.GetActorRotation().Yaw,
+					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
+			}
 			if (Run.bFilming && Frame % FramesPerPicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(

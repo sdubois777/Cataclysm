@@ -129,6 +129,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FName SkillRow;
 
+	/** The name a basic attack's own effects and movements stand under. See `FCataclysmWeaponSkill::LooksName`. */
+	FName LooksName;
+
 	/**
 	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
 	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
@@ -1404,6 +1407,9 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	FGameplayTag ElementTag() const;
+
+	/** The name this skill's own effects and movements stand under: its row, or a basic attack's `LooksName`. */
+	FName LooksAs() const { return SkillRow.IsNone() ? LooksName : SkillRow; }
 
 	/** Whether this skill draws effects of its own in place of the burst and the swing every skill draws. */
 	bool DrawsItsOwnEffects() const;

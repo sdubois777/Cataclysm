@@ -15,7 +15,9 @@ each effect and each movement is built to; it does not say which are built.**
 ## Demonic
 
 Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
-lines and three questions).
+lines and three questions). The lines named "Basic attack" came later that day, because
+a weapon's basic attack is what a player does most and the rule covers it too; the
+owner has not read those yet.
 
 **For all of them:**
 
@@ -34,6 +36,7 @@ lines and three questions).
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A thin arc of light follows the blade, and a few sparks fly from what it strikes; much quieter than the skills. | Short, quick cuts with the right hand, each different from the one before. |
 | **Slipstream** | A thin glow of heat lies on your body for 8 seconds and flares up with every blow from behind. | Turns the dagger to a reverse grip without stopping. |
 | **Emberpierce** | A narrow line of flame shoots through the enemy; the wound keeps glowing while it burns. | Steps in and stabs with the whole arm. |
 | **Everywhere at Once** | You vanish in ash and flash up behind enemy after enemy, each time a cut and a burst of fire. | A different fast stab or cut at every arrival. |

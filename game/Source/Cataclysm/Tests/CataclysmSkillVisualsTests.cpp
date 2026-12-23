@@ -22,6 +22,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -126,9 +127,7 @@ bool FCataclysmSkillVisualsRowsTest::RunTest(const FString&)
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
 		const FString What = FString::Printf(TEXT("%s, %s"), Visual.SkillRow, Visual.Path);
-		FCataclysmWeaponSkill Row;
-		TestTrue(*(What + TEXT(": the skill is in the weapon skills table")),
-				 UCataclysmTriggeredSkill::FindSkillRowNamed(FName(Visual.SkillRow), TEXT("Demonic"), Row));
+		TestTrue(*(What + TEXT(": it is a designed skill or a basic attack")), CataclysmTestLooks::IsADesignedName(Visual.SkillRow));
 		TestTrue(*(What + TEXT(": at least one may play at once")), Visual.MostAtOnce > 0);
 		TestTrue(*(What + TEXT(": it has a size")), Visual.MadeSizeCm > 0.0f);
 	}

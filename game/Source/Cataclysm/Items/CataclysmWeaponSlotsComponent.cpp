@@ -104,6 +104,7 @@ FCataclysmWeaponSkill UCataclysmWeaponSlotsComponent::BasicAttackCarrying(const 
 	// type carried this is the tag it always was.
 	if (!DamageType.IsEmpty())
 	{
+		Basic.LooksName = FName(*FString::Printf(TEXT("%s_%s_Basic"), *DamageType, *WeaponType.Replace(TEXT(" "), TEXT("_"))));
 		const FGameplayTag Element =
 			UGameplayTagsManager::Get().RequestGameplayTag(
 				FName(*FString::Printf(TEXT("Element.%s"), *DamageType)),

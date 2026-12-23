@@ -7977,7 +7977,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 
 	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
-	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, SkillRow, TypeItsEffectsAreDrawnAs());
+	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
 
 	if (UWorld* World = Self->GetWorld())
 	{

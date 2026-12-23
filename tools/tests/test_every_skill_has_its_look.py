@@ -14,13 +14,22 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 TABLES = {"effect": SOURCE / "CataclysmSkillVisuals.cpp", "movement": SOURCE / "CataclysmSkillMovements.cpp"}
 
-#: How many waited when the lists began, 2026-12-22. ONLY EVER LOWER THESE, in the change that shortens the list.
-AT_MOST = {"effect": 229, "movement": 229}
+#: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
+#: owner's rule was read to cover those too. ONLY EVER LOWER THESE, in the change that shortens the list.
+AT_MOST = {"effect": 272, "movement": 272}
+
+
+def rows_of(name):
+    with open(ROOT / "game/Data" / name, encoding="utf-8-sig", newline="") as sheet:
+        return list(csv.DictReader(sheet))
 
 
 def built_skills():
-    with open(ROOT / "game/Data/WeaponSkills.csv", encoding="utf-8-sig", newline="") as sheet:
-        return [row["Name"] for row in csv.DictReader(sheet) if row["Shape"]]
+    """The skills with a shape, and the basic attack of every weapon and damage type that has at least one of them."""
+    skills = [row for row in rows_of("WeaponSkills.csv") if row["Shape"]]
+    swings = {row["WeaponType"] for row in rows_of("ItemBases.csv") if row["BasicShape"]}
+    basics = {f"{row['DamageType']}_{row['WeaponType'].replace(' ', '_')}_Basic" for row in skills if row["WeaponType"] in swings}
+    return [row["Name"] for row in skills] + sorted(basics)
 
 
 def with_one(kind):

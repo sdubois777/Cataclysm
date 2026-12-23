@@ -19,9 +19,11 @@ namespace CataclysmSkillVisualsFile
 	using EMoment = ECataclysmVisualMoment;
 	using ESize = ECataclysmVisualSize;
 
-	// Our own three, which `tools/generate_skill_effects.py` builds.
+	// Our own five, which `tools/generate_skill_effects.py` builds.
 	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
 	constexpr const TCHAR* DemonicWay = TEXT("/Game/Effects/Systems/Skills/NS_Way_Demonic.NS_Way_Demonic");
+	constexpr const TCHAR* DemonicCut = TEXT("/Game/Effects/Systems/Skills/NS_Cut_Demonic.NS_Cut_Demonic");
+	constexpr const TCHAR* DemonicNick = TEXT("/Game/Effects/Systems/Skills/NS_Nick_Demonic.NS_Nick_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// The bought pack's: "V1 - Combat VFX [Top-Down]". Its straight effects are left out: they are about 11 m long at
@@ -37,6 +39,8 @@ namespace CataclysmSkillVisualsFile
 	constexpr float LayerBodyCm = 240.0f;
 	constexpr float WayLengthCm = 400.0f;
 	constexpr float GlowBodyCm = 180.0f;
+	constexpr float CutLengthCm = 150.0f;
+	constexpr float NickBodyCm = 180.0f;
 	/** Across one struck body, 150 cm to each side of a body 192 cm high. */
 	constexpr float SweepBodyCm = 446.0f;
 	/** ONLY PARTLY FOLLOWS ITS SCALE: 5.2 m across at one and 3.8 m at a half, so 4 m is a little above a half. */
@@ -47,6 +51,11 @@ namespace CataclysmSkillVisualsFile
 	constexpr float LayerInBurstCm = LayerRadiusCm * 1.5f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
+		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
+		// the blade went, and a few sparks on what it struck.
+		{TEXT("Demonic_Dagger_Basic"), EMoment::Way, DemonicCut, ESize::Length, CutLengthCm, 2},
+		{TEXT("Demonic_Dagger_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
+
 		// Emberpierce: a line of flame as long as the stab reaches, and fire on the enemy it struck. WITHOUT THE PACK'S CUT:
 		// narrowed to the skill's 60 degrees it leaves pale streaks beside and behind the user (seen in play, 2026-12-22).
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
