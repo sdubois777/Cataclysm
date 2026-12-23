@@ -921,6 +921,10 @@ SHAPE_PARAMS = {
                # dying creature's maximum health a wound bursts for, beside
                # `OnDeath=Burst` (the Fist's Gravetouch).
                "BurstPercentOfMaximumHealth",
+               # THE WAR SHIELD'S SHIELD BASH, 2026-12-23: each blow also deals
+               # the largest amount its user blocked in this many seconds
+               # (`check_the_war_skills_that_follow_their_text`).
+               "BlockedDamageWithin",
                # THE WAR FIST'S HAYMAKER, 2026-11-28 (issue #2972): a further
                # hit of this percent of weapon damage when the blow's knockback
                # is stopped by a wall or obstacle (`check_war_skill_keys`).
@@ -937,6 +941,11 @@ SHAPE_PARAMS = {
                # when absent), which casts this row's strike centred on that
                # enemy once and is used up (`check_a_row_trap`).
                *ROW_TRAP_PARAMS,
+               # THE WAR DAGGER'S GUT WIRE, 2026-12-23: its trap is a line across
+               # its user's aim, a metre ahead, set off by whoever crosses it, and
+               # its `TriggerRadius` is how far the wire reaches to each side
+               # (`check_the_war_skills_that_follow_their_text`).
+               "LaidAsWire", "LaidAhead",
                # THE WAR WEAPON SKILLS' SLICE WS4a, 2026-11-29 (issue #2972):
                # Executioner's Arc's execute and its stagger gated on health
                # before the blow (the WS4 plan's P10), and a share of armour
@@ -1140,6 +1149,10 @@ SHAPE_PARAMS = {
     # ("up to 8 seconds in all"); `check_death_skill_keys` says where.
     "Movement": {"Mode", "Range", "Radius", "MaxTargets", "Duration", "Interval",
                  "RearHits", "Detonates", "KillFervour", "MaxDuration",
+                 # WHOM A MOVE STUNS, 2026-12-23: only those this near its end,
+                 # and at most so many of them. Shockwave Leap and Whip Swing
+                 # (`check_the_war_skills_that_follow_their_text`).
+                 "StunRadius", "StunTargets",
                  # W12, the War weapon skills (issue #2972, accepted 2026-11-28):
                  # Recoil Dash's blink away from the aim.
                  "Backward",
@@ -1231,9 +1244,12 @@ SHAPE_PARAMS = {
     # each gadget reserves. Iron Fortress places both, and its ballistas stand
     # until destroyed (20 each) while its spike traps keep a trap's life (5
     # each), so one figure could no longer say both.
+    #
+    # `RingRadius` JOINED ON 2026-12-23: Iron Fortress's five stand round its
+    # user and not on one point.
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
-                   "TrapFervourReserve", "Taunts", "SiphonsAround"},
+                   "TrapFervourReserve", "Taunts", "SiphonsAround", "RingRadius"},
     # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
     # from its start, every hit the caster lands counts as from behind. Grave
     # Shroud. A movement's `RearHits` is about that skill's own blows.
@@ -1352,6 +1368,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys(params, shape, where)
     check_a_self_buff_taunt(params, shape, where)
     check_a_row_trap(params, shape, where)
+    check_the_war_skills_that_follow_their_text(params, where)
     check_a_left_trap_and_a_delay(params, shape, where)
     check_a_shot_that_lands_at_its_aim(params, shape, where)
     check_war_skill_keys_ws4a(params, where)
@@ -1484,8 +1501,9 @@ def check_war_skill_keys_ws4c(params: dict[str, str], where: str) -> None:
                             f"one point")
         if number("Duration") <= 0.0:
             raise DataError(f"{where}: LeavesTrapsInARing needs a Duration above nought: the ring is a self buff's")
-    elif "RingRadius" in params:
-        raise DataError(f"{where}: RingRadius needs LeavesTrapsInARing, or no ring is laid")
+    elif "RingRadius" in params and "Minions" not in params:
+        raise DataError(f"{where}: RingRadius needs LeavesTrapsInARing, or Minions a Deployable stands on it, or no "
+                        f"ring is laid")
     owned = sorted(key for key in ("TrapLifeSeconds", "TrapStrikesEach", "TrapAilment") if key in params)
     if owned and not LEFT_TRAP_KEYS & set(params):
         raise DataError(f"{where}: states {', '.join(owned)} and leaves no trap, so no trap reads it")
@@ -1692,6 +1710,36 @@ def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
     if "StaggerBecomesDamage" in params and float(params.get("Duration", "0")) <= 0.0:
         raise DataError(f"{where}: states StaggerBecomesDamage and no Duration above nought, so no buff runs for a "
                         f"stagger to be turned while it does")
+
+
+def check_the_war_skills_that_follow_their_text(params: dict[str, str], where: str) -> None:
+    """Refuse a figure of 2026-12-23's six War corrections that nothing would read.
+
+    `StunRadius` and `BlockedDamageWithin` are above nought, `StunRadius` beside a `StunSeconds`, and `StunTargets` is a
+    whole number of 1 or more beside a `StunRadius`. `LaidAsWire` is a switch written 1 beside a `TriggerRadius`, and
+    `LaidAhead` is above nought; both need `PlacesTrap=1`. The engine's `UCataclysmSkillShapes::ParseParams` refuses the
+    same rows.
+    """
+    for key in ("LaidAsWire", "LaidAhead"):
+        if key in params and "PlacesTrap" not in params:
+            raise DataError(f"{where}: {key} needs PlacesTrap=1, or no trap reads it")
+    for key in ("StunRadius", "BlockedDamageWithin", "LaidAhead"):
+        if key in params and float(params[key]) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    if "StunRadius" in params and float(params.get("StunSeconds", "0")) <= 0.0:
+        raise DataError(f"{where}: StunRadius needs a StunSeconds above nought, or there is no stun to hold to it")
+    if "StunTargets" in params:
+        count = float(params["StunTargets"])
+        if count < 1.0 or count != int(count):
+            raise DataError(f"{where}: StunTargets={params['StunTargets']} must be a whole number of 1 or more")
+        if "StunRadius" not in params:
+            raise DataError(f"{where}: StunTargets needs a StunRadius above nought, or nothing reads it")
+    if "LaidAsWire" in params:
+        if float(params["LaidAsWire"]) != 1.0:
+            raise DataError(f"{where}: LaidAsWire={params['LaidAsWire']} must be 1")
+        if "TriggerRadius" not in params:
+            raise DataError(f"{where}: LaidAsWire needs a TriggerRadius above nought: the wire reaches that far to "
+                            f"each side")
 
 
 def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:

@@ -2732,11 +2732,33 @@ void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMax
 	}
 }
 
+ACataclysmEnemyCharacter::FFiguresWrittenOnce::FFiguresWrittenOnce(ACataclysmEnemyCharacter& InCreature)
+	: Creature(InCreature)
+{
+	++Creature.FiguresHeldBack;
+}
+
+ACataclysmEnemyCharacter::FFiguresWrittenOnce::~FFiguresWrittenOnce()
+{
+	if (--Creature.FiguresHeldBack == 0 && Creature.bFiguresWaitToBeWritten)
+	{
+		Creature.bFiguresWaitToBeWritten = false;
+		Creature.ApplyStartingAttributes(TEXT("FFiguresWrittenOnce"));
+	}
+}
+
 void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool bCallerPutsHealthBack)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.
 	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
 	{
+		return;
+	}
+
+	// AND NOT YET, WHILE A CALLER SETS SEVERAL FIGURES IN A ROW: it is run once when the last is set.
+	if (FiguresHeldBack > 0 && !bCallerPutsHealthBack)
+	{
+		bFiguresWaitToBeWritten = true;
 		return;
 	}
 

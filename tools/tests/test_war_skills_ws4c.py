@@ -91,7 +91,8 @@ NEW_KEYS = {
     "TrapAilment": {"Movement", "SelfBuff"},
     "TrapAilmentMagnitude": {"Movement", "SelfBuff"},
     "LeavesTrapsInARing": {"SelfBuff"},
-    "RingRadius": {"SelfBuff"},
+    # A DEPLOYABLE'S TOO since 2026-12-23: Iron Fortress's five stand on it.
+    "RingRadius": {"SelfBuff", "Deployable"},
     "TrapMagnitudeWhileBuffRuns": {"SelfBuff"},
     "TrapsGoOffAtEnd": {"SelfBuff"},
 }

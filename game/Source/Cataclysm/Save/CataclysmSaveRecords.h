@@ -1231,6 +1231,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	TArray<int32> VoidNexusDarkSeals;
 };
 
+/** A list of gameplay tags by their names, for a list that has one such list for each of its entries. */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSavedTagNames
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FName> Names;
+};
+
 /**
  * The floor being fought on, as it stands.
  *
@@ -1396,6 +1406,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> BoltedAttackFigures;
 
+	/** The seconds each held attack pins what it strikes. A FILE WRITTEN BEFORE 2026-12-23 HAS NONE, and its held attacks pin nobody. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> BoltedAttackPins;
+
+	/** The damage over time each held attack lays (Bolt Turret's Bleed). A FILE WRITTEN BEFORE 2026-12-23 HAS NONE, as above. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FCataclysmSavedTagNames> BoltedAttackDamageOverTime;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GadgetsBoltedIn = 1;
 
@@ -1439,6 +1457,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<FName> DamageOverTimeTagsItsBlowsLay;
+
+	/** The seconds its blows pin what they strike (Ballista's, 2026-12-23). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float PinSecondsItsBlowsLay = 0.0f;
+
+	/** The way a trap's player was aiming when it was placed, which a wire lies across (Gut Wire, 2026-12-23). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FVector SkillTrapFacing = FVector::ZeroVector;
 
 	/** Seconds since it rose from a dying creature, or a negative number if it never did. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")

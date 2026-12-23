@@ -88,20 +88,31 @@ def test_the_text_is_drawn_in_black_before_it_is_drawn_in_colour():
 
     # THE DRAW CALL, NOT THE COLOUR'S NAME. Checking that the word Black appears
     # does not work, and that is measured rather than guessed: deleting the
-    # DrawText call from inside the offset loop was tried on purpose and every
-    # other check in this file still passed. The colour was still declared, the
-    # eight offsets were still listed, and nothing was drawn. A guard that reads
-    # as coverage and is not is worth less than no guard.
-    outline_draw = re.search(r"DrawText\(\s*Text\s*,\s*Outline\s*,", body)
+    # draw call of the outline was tried on purpose and every other check in this
+    # file still passed. The colour was still declared, the eight offsets were
+    # still listed, and nothing was drawn. A guard that reads as coverage and is
+    # not is worth less than no guard. The eight copies are one item and one call
+    # since issue #3032.
+    outline_item = re.search(r"FCataclysmTextCopies (\w+)\(At, Text, Font, Outline, Offsets\)", body)
+    outline_draw = outline_item and re.search(rf"Canvas->DrawItem\({outline_item[1]}\)", body)
     assert outline_draw, (
         "nothing is drawn in the outline colour. The colour may still be "
         "declared and the offsets still listed; neither puts anything on the "
         "screen.")
 
-    coloured_at = body.rfind("DrawText(Text, Colour")
-    assert coloured_at > outline_draw.start(), (
+    words_item = re.search(r"FCanvasTextStringViewItem (\w+)\(At, Text, Font, Colour\)", body)
+    assert words_item, "the text itself is no longer drawn in its own colour."
+    assert body.rfind(f"Canvas->DrawItem({words_item[1]})") > outline_draw.start(), (
         "the coloured text is drawn before the black outline, so the outline "
         "covers the number instead of surrounding it.")
+
+
+def test_the_outline_is_drawn_at_every_offset_it_is_given():
+    """The one call draws the last offset itself and every other one as an extra copy."""
+    copies = re.search(r"class FCataclysmTextCopies.*?\n\t\};\n", read(HUD), re.DOTALL)
+    assert copies, "FCataclysmTextCopies no longer exists"
+    assert "Offsets.LeftChop(1)" in copies[0] and "DrawPos + Last, DrawColor, Others" in copies[0], (
+        "the outline's one call no longer draws every offset, so a side of the text has no outline.")
 
 
 def test_the_outline_surrounds_the_text_rather_than_sitting_on_one_side():

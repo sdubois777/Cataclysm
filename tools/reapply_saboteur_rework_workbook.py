@@ -140,7 +140,8 @@ GADGET_CELLS: tuple[SkillCell, ...] = (
                                 "stands."),
     SkillCell("Ballista", "Deployable", "Shape Params",
               "Count=1; Duration=8; Minions=Ballista:1; FervourReserve=5",
-              "Count=1; Minions=Ballista:1; FervourReserve=20"),
+              # THE PIN SINCE 2026-12-23, `tools/reapply_bug_batch_10_workbook.py`.
+              "Count=1; Minions=Ballista:1; FervourReserve=20; ForcedMovement=Pin; ForcedMovementDuration=1"),
     SkillCell("Iron Fortress", "Deployable", "Skill Description",
               _FORTRESS_START + "Each of the five reserves 5 Fervour, so the set reserves 25. Lasts 20 seconds.",
               _FORTRESS_START + "Each ballista reserves 20 Fervour and each spike trap 5, so the set reserves 55. The "
@@ -149,7 +150,9 @@ GADGET_CELLS: tuple[SkillCell, ...] = (
                                 "seconds, are never triggered, and last as long as any trap."),
     SkillCell("Iron Fortress", "Deployable", "Shape Params",
               "Duration=20; Minions=Ballista:2, SpikeTrap:3; FervourReserve=5; HealthPercent=150",
-              "Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5; HealthPercent=150"),
+              # THE RING SINCE 2026-12-23, by the same script.
+              "Minions=Ballista:2, SpikeTrap:3; RingRadius=2.5; FervourReserve=20; TrapFervourReserve=5; "
+              "HealthPercent=150"),
 )
 
 #: (skill, its own Mana Cost, its own Cooldown in seconds). Each took its slot's before: an empty cell.

@@ -2839,7 +2839,8 @@ public:
 	/**
 	 * Triggers the pending skill at the aim it was drawn with. Called on the tick after the use that drew it,
 	 * because a skill cannot be granted inside another skill's activation; public so a test, whose world is never
-	 * ticked, can make it. @return whether a skill started.
+	 * ticked, can make it. AFTER THE BLOW OF THAT USE HAS LANDED (2026-12-23,
+	 * `UCataclysmAbilitySystemComponent::CastAfterTheUse`). @return whether a skill started, or waits for that blow.
 	 */
 	bool MakeTheWildMagicTrigger();
 
@@ -2862,11 +2863,16 @@ public:
 	FName EchoChamberPendingSkill() const { return EchoChamberPending; }
 
 	/**
-	 * Fires the pending copy at the point it was drawn for, and hits the player when they stand inside its area.
+	 * Casts the pending copy the way it was drawn for, and hits the player when they stand inside its area. AFTER THE BLOW OF
+	 * THE USE IT COPIES HAS LANDED, FROM THE PLAYER'S PLACE AND WITHOUT THE PLAYER'S BODY (ruled 2026-12-23: until then the copy
+	 * turned the player away from the enemy and its movement took the use's place).
 	 * Called on the tick after the use, for the reason `MakeTheWildMagicTrigger` is; public so a test, whose world is
-	 * never ticked, can make it. @return whether a copy started.
+	 * never ticked, can make it. @return whether a copy started, or waits for that blow.
 	 */
 	bool MakeTheEchoChamberCopy();
+
+	/** Echo Chamber's copy has started: counted, and the player struck when they stand inside its area. */
+	void NoteTheEchoChamberCopy(FName Copied, float AimCm, float RadiusCm);
 
 	int32 EchoChamberCopiesFired() const { return EchoChamberCopiesMade; }
 	int32 EchoChamberSelfHits() const { return EchoChamberHitsOnThePlayer; }

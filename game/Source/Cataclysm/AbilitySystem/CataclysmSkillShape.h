@@ -691,6 +691,33 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float StunSeconds = 0.0f;
 
+	/**
+	 * `StunRadius=<metres>` beside `StunSeconds` on a Movement: only the enemies this near the place the move ends are
+	 * stunned; the rest of what it strikes is hurt and shoved as before. Shockwave Leap's "stuns enemies directly beneath
+	 * you" and Whip Swing's hooked enemy. In centimetres, NOT widened by area of effect. Nought for a row that states
+	 * none, which stuns everyone it strikes. The parser refuses nought or less, and a radius with no `StunSeconds`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float StunRadiusCm = 0.0f;
+
+	/**
+	 * `StunTargets=<count>` beside `StunRadius`: only an enemy the move was AIMED AT is stunned, when it stands that near the
+	 * place the move ends; a move aimed at the ground or at a wall stuns nobody, whoever stands near. Whip Swing's one, "if
+	 * hooked to an enemy" (ruled 2026-12-23). An aim is at one enemy, so a count above 1 stuns one as well. Nought for a row
+	 * that states none, which stuns everyone within the radius.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	int32 StunTargets = 0;
+
+	/**
+	 * `BlockedDamageWithin=<seconds>` on a Strike: each of the row's own blows deals, on top, the largest amount its user
+	 * blocked in so many seconds. Shield Bash: "If you have blocked an attack in the last 3 seconds, the bash also deals
+	 * bonus damage equal to the largest amount you blocked in that time." Nought for every other row. Read
+	 * by `UCataclysmSkillEffects::ApplyHit`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float BlockedDamageWithinSeconds = 0.0f;
+
 	/** Percent of weapon damage a closing hit deals. Pyroclasm states 300. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float FinalHitPercent = 0.0f;
@@ -1652,6 +1679,23 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float TrapArmingSeconds = -1.0f;
 
 	/**
+	 * `LaidAsWire=1` beside `PlacesTrap=1` and a `TriggerRadius`: the trap is a wire across the way its user aims, reaching
+	 * `TriggerRadius` to each side of its middle, and an enemy sets it off by touching or crossing that line rather than by
+	 * coming within a circle (`ACataclysmMinion::HostilesThatWouldSetItOff`). Gut Wire's "tripwire ... the next enemy to
+	 * cross it". A row that widens a trap's trigger radius lengthens it. False for every row that states none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTrapIsAWire = false;
+
+	/**
+	 * `LaidAhead=<metres>` beside `PlacesTrap=1`: the trap is placed this far along the aim rather than at the user's feet,
+	 * and short of a wall that stands nearer. Gut Wire's "across the ground directly in front of you". In centimetres;
+	 * nought for a row that states none. Neither a thrown nor a worn trap reads it.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapLaidAheadCm = 0.0f;
+
+	/**
 	 * THE WAR WEAPON SKILLS' SHARED PIECE A, A TRAP LEFT AT A MOVE'S DEPARTURE POINT (issue #2972, slice WS3):
 	 * `LeavesTrapAtDeparture=1` on a Movement row that arrives once. When the move is made, a W8 row trap
 	 * (`ACataclysmMinion::PlaceRowTrap`) is placed at the point the caster left, not where it arrived. The trap's cast is
@@ -1919,7 +1963,11 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	int32 LeavesTrapsInARing = 0;
 
-	/** `RingRadius=<metres>` beside `LeavesTrapsInARing` (slice WS4c, P18), in centimetres; refused at nought or less. */
+	/**
+	 * `RingRadius=<metres>` beside `LeavesTrapsInARing` (slice WS4c, P18), in centimetres; refused at nought or less. OR
+	 * beside `Minions` on a Deployable (2026-12-23): what a use places stands evenly round the place it is put down, on a
+	 * circle of this radius, the row's first kind to the front. Iron Fortress, "arranged around your position".
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float RingRadiusCm = 0.0f;
 
@@ -2073,6 +2121,30 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	bool bStrikesOneInTurn = false;
 	float StrikeLineCm = 0.0f;
+
+	/**
+	 * THE LEAST A TRAP'S STRIKE REACHES FROM THE TRAP, 2026-12-23: the trap's own trigger radius, so the enemy that set it
+	 * off is struck. Written by `ACataclysmMinion` alone and by no row, as the two above. Read by `ScaledRadiusCm`, last.
+	 */
+	float LeastReachCm = 0.0f;
+
+	/**
+	 * WHAT A GADGET HOLDS ROUND ITSELF AS AN AURA, 2026-12-23. The owner of the specials that a trap or a gadget could not
+	 * cast: "Maybe for specials that get turned into traps/gadgets they become more of an aura on that gadget?" Written by
+	 * `ACataclysmMinion::AsItsAura` alone and by no row, as the three above.
+	 *
+	 * `bOnlyItsGround`, on a Strike: the use lays its ground where it is cast from and swings at nobody. `bHeldByItsGadget`,
+	 * on a self buff: it has no end of its own, and runs for as long as its gadget holds the player
+	 * (`ACataclysmMinion::HoldsInItsAura`).
+	 */
+	bool bOnlyItsGround = false;
+	bool bHeldByItsGadget = false;
+
+	/**
+	 * On a Strike: it is the burst of a burning image (Echo's, as a trap or a gadget's further shot casts it), so what is drawn
+	 * is the burst where the image stood and no swing. Written by `ACataclysmMinion::AsADeviceCasts` alone.
+	 */
+	bool bBurstsAsAnImage = false;
 
 	/**
 	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
