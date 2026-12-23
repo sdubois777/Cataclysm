@@ -13,10 +13,8 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
-#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/PlatformTime.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -144,33 +142,10 @@ namespace CataclysmDeathSignShots
 		}), 1.0f / 60.0f, /*bLoop=*/true);
 	}
 
-	/** One of War's soldiers takes the place of the second Imp, once and for all floors. */
-	void SoldierAtTheLeft(FStage& Stage)
+	/** The pale Imp, one of War's soldiers, and an Imp again. */
+	UClass* WhoStandsAt(int32 Which)
 	{
-		ACharacter* Imp = Enemy(Stage, 1);
-		if (!Imp || Imp->IsA<ACataclysmLegionaryCharacter>())
-		{
-			return;
-		}
-		FActorSpawnParameters Parameters;
-		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const float HalfHeight = GetDefault<ACataclysmLegionaryCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		ACataclysmLegionaryCharacter* Soldier = Stage.World->SpawnActor<ACataclysmLegionaryCharacter>(
-			ACataclysmLegionaryCharacter::StaticClass(), Stage.Spot(EnemiesAt[1], HalfHeight), Imp->GetActorRotation(), Parameters);
-		if (!Soldier)
-		{
-			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: the soldier could not be made, so both bodies are pale"));
-			return;
-		}
-		Soldier->DetachFromControllerPendingDestroy();
-		Soldier->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-		Soldier->SetHealth(100000000.0f);
-		if (!Soldier->GetMesh()->GetSkeletalMeshAsset())
-		{
-			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: the soldier has no body here; are its files installed?"));
-		}
-		Stage.Staged[1] = Soldier;
-		Imp->Destroy();
+		return Which == 1 ? ACataclysmLegionaryCharacter::StaticClass() : nullptr;
 	}
 
 	void Bones(FStage& Stage)
@@ -476,12 +451,12 @@ namespace CataclysmDeathSignShots
 		return All;
 	}
 
-	const FMoment Moments[] = {{0.0f, &SoldierAtTheLeft}, {0.3f, &Bones}, {2.1f, &Rime}, {3.8f, &RimeCracksOff}, {4.6f, &Linen}, {6.8f, &Rot},
+	const FMoment Moments[] = {{0.3f, &Bones}, {2.1f, &Rime}, {3.8f, &RimeCracksOff}, {4.6f, &Linen}, {6.8f, &Rot},
 							   {9.0f, &Poisoned}, {11.5f, &Bleeding}, {14.0f, &BreathToThePlayer}, {15.0f, &GraveAndBurst}, {17.1f, &SoulsHalfOut},
 							   {19.2f, &SoulsFly}, {20.8f, &Dragged}, {22.8f, &Cloths}};
 
 	const FAdds Deaths(FList{TEXT("Death"), &Files, Moments, 24.6f, &Costliest, TEXT("twelve bones, and rime, rot and linen on every body"),
-								  &OnOneBody, TEXT("rime with hoarfrost, and linen on both arms")});
+								  &OnOneBody, TEXT("rime with hoarfrost, and linen on both arms"), &WhoStandsAt});
 }
 
 #endif // !UE_BUILD_SHIPPING

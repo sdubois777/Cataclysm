@@ -20,7 +20,7 @@ class ACataclysmPlayerCharacter;
  *
  * THE FOUR FLOORS: the dungeon's as it is today, a light one, a dark stone and a nearly black one that mirrors. Everything is played once
  * unseen first, so that its shaders are compiled. At the end it measures the graphics card with nothing, and with what the list costs most,
- * and then the game thread as one strike shows itself on twelve enemies in one frame, three times.
+ * and then the game thread as one strike shows itself on twelve enemies in one frame, five times.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save. It has no automated test: it is a camera, and its
  * pictures are its check.
@@ -76,6 +76,8 @@ namespace CataclysmModelLookShots
 		/** What one enemy wears of the skill that strikes many, and what that is. Shown on twelve in one frame and timed. */
 		ACataclysmModelLook* (*OnOneBody)(FStage& Stage, AActor& Body) = nullptr;
 		const TCHAR* OnOneBodyIs = TEXT("");
+		/** Which creature stands at each place of `EnemiesAt`, for looks that must be seen on a dark body too. Without it all three are Imps. */
+		UClass* (*WhoStandsAt)(int32 Which) = nullptr;
 	};
 
 	/** Adds a list as the program starts: one `const FAdds` in the list's own file. */

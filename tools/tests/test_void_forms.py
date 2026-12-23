@@ -160,7 +160,13 @@ def test_every_list_of_the_game_is_known_to_the_tool_and_measured_while_it_is_sh
     assert set(lists) == set(shots.KINDS) and "Void" in lists
     for name, (code, seconds) in lists.items():
         kind = shots.KINDS[name]
-        assert set(kind.measured) == set(re.findall(r'SayWhere\(TEXT\("(\w+)"\)', code))
+        said = set(re.findall(r'SayWhere\((?:Which == 1 \? )?TEXT\("(\w+)"\)(?: : TEXT\("\w+"\))?', code))
+        said |= set(re.findall(r'SayWhere\(Which == 1 \? TEXT\("\w+"\) : TEXT\("(\w+)"\)', code))
+        # A LIST WITH A PALE AND A DARK BODY puts the body's name behind the look's; the look's name is written once.
+        twice = {look for look in kind.measured if look not in said and look.endswith(("_pale", "_dark"))}
+        assert set(kind.measured) == said | twice
+        for look in twice:
+            assert re.search(rf'TEXT\("{look[:-5]}(?:_%s)?"\)', code), look
         assert max(*kind.moments, *kind.measured.values()) < seconds
         first = min(float(at) for at in re.findall(r"\{([\d.]+)f, &", code))
         assert kind.before < first <= min(kind.moments)

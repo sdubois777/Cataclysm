@@ -54,6 +54,19 @@ struct FCataclysmModelHold
 	bool bStaysWhereItEnds = false;
 };
 
+#if !UE_BUILD_SHIPPING
+/** WHERE THE TIME OF `Show` GOES, added up in milliseconds until it is set to nothing. Read by the picture run (`CataclysmModelLookShots.cpp`). */
+struct CATACLYSM_API FCataclysmModelLookSpent
+{
+	double Actor = 0.0;
+	double PartsAndPaints = 0.0;
+	double IntoTheWorld = 0.0;
+	double OntoTheBody = 0.0;
+
+	static FCataclysmModelLookSpent Now;
+};
+#endif
+
 /**
  * A LOOK MADE OF MODELS, one or many, for what no particle effect can show: a damage type's arms, bones, holes and signs. The Void's forms
  * (`CataclysmVoidForm.h`) are the first. Only the look; what strikes, grips and drags is the skill's own rule. The same model with the same
