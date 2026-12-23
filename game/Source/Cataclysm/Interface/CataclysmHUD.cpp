@@ -1720,12 +1720,21 @@ void ACataclysmHUD::DrawStatusLines(const TArray<FOverhead>& Overheads)
 	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(
 		UCataclysmCombatOverlay::RarityNameHex);
 
+	// ASKED TEN TIMES A SECOND AND DRAWN IN EVERY FRAME, since issue #3032, but for a stun, a knockdown and a death, which
+	// have the line asked for at once: see `FCataclysmStatusLines`.
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetRealTimeSeconds() : 0.0;
+
 	// EVERY CHARACTER AND NOT ONLY A CREATURE, since issue #1515: an imp can be
 	// A Second Self's chosen minion, and its line is where that is said.
 	for (const FOverhead& Overhead : Overheads)
 	{
 		// WITH THE OWNING PAWN, since 2026-10-12: one text on the line, "Immune to you", depends on who is looking.
-		const FString Words = UCataclysmCombatOverlay::StatusLineFor(Overhead.Character, LocalPawn);
+		const FString& Words = StatusLinesKept.LineFor(
+			Overhead.Character, FCataclysmStatusLines::ShownAtOnce(Overhead.Character), Now, [&Overhead, LocalPawn]()
+			{
+				return UCataclysmCombatOverlay::StatusLineFor(Overhead.Character, LocalPawn);
+			});
 		if (Words.IsEmpty())
 		{
 			continue;
@@ -1735,6 +1744,7 @@ void ACataclysmHUD::DrawStatusLines(const TArray<FOverhead>& Overheads)
 		DrawTextCentred(Words, Ink, Overhead.At.X, OverheadStatusTop(static_cast<float>(Overhead.At.Y), HudScale),
 						UCataclysmCombatOverlay::RarityNameScale);
 	}
+	StatusLinesKept.KeepOnlyThoseSeenAt(Now);
 }
 
 const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const

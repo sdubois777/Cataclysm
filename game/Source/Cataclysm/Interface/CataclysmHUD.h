@@ -8,6 +8,7 @@
 #include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmStatusLines.h"
 #include "Interface/CataclysmTextSizes.h"
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
@@ -579,6 +580,9 @@ private:
 
 	/** The size of every text `MeasureTextCentred` has measured. Issue #3032. */
 	FCataclysmTextSizes TextSizes;
+
+	/** What `DrawStatusLines` says under each creature near the screen, as last asked for. Issue #3032. */
+	FCataclysmStatusLines StatusLinesKept;
 
 	/** `HudScaleDrawn`: set at the top of every `DrawHUD`. */
 	float HudScale = 1.0f;
