@@ -408,12 +408,18 @@ namespace CataclysmFrameBenchmarkRun
 			return false;
 		}
 
+		// ANOTHER WEAPON ONLY WHEN IT IS NAMED, so that the figures of earlier runs stay comparable: `Demonic_Dagger`.
+		FString Weapon = TEXT("Death_Staff");
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkWeapon="), Weapon);
+		FString Type;
+		FString Kind;
+		Weapon.Split(TEXT("_"), &Type, &Kind);
 		FString Refused;
 		if (!State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
-									 TEXT("Staff"), TEXT("Death"), Refused)
+									 *Kind, *Type, Refused)
 			|| !Player.ApplyCreationChoice())
 		{
-			End(ExitSceneBroke, FString::Printf(TEXT("the Death staff was refused: %s"), *Refused));
+			End(ExitSceneBroke, FString::Printf(TEXT("the weapon %s was refused: %s"), *Weapon, *Refused));
 			return false;
 		}
 		const int32 Worn = WearGear(Player);

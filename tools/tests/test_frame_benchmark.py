@@ -174,12 +174,19 @@ def test_the_command_starts_the_benchmark_in_a_user_folder_of_its_own(tmp_path: 
     assert f"-UserDir={tmp_path.as_posix()}/user/" in command
     assert "-dpcvars=Cataclysm.ShowSkillBar=0" in command
     assert not any(part.startswith("-trace") for part in command)
+    assert not any(part.startswith("-CataclysmBenchmarkWeapon") or part == "-nosound" for part in command)
+
+
+def test_a_named_weapon_and_quiet_reach_the_game(tmp_path: pathlib.Path) -> None:
+    command = bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, weapon="Demonic_Dagger", quiet=True)
+    assert "-CataclysmBenchmarkWeapon=Demonic_Dagger" in command
+    assert "-nosound" in command
 
 
 def test_the_tool_and_the_game_spell_the_switches_and_the_file_alike() -> None:
     """The two halves meet only on these words, and a run that misses one records nothing."""
     source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
-    for word in ('TEXT("-CataclysmBenchmark=")', 'TEXT("-CataclysmBenchmarkOut=")', f'TEXT("{bench.CSV_NAME}")',
+    for word in ('TEXT("-CataclysmBenchmark=")', 'TEXT("-CataclysmBenchmarkWeapon=")', 'TEXT("-CataclysmBenchmarkOut=")', f'TEXT("{bench.CSV_NAME}")',
                  'Scene != TEXT("fight")', "FRAME BENCHMARK SETTINGS: %s", "FRAME BENCHMARK DONE", 'TEXT("-UserDir=")'):
         assert word in source
     for name in bench.OWNERS_SETTINGS:

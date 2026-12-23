@@ -15,7 +15,8 @@ enum class ECataclysmAbilitySlot : uint8;
  * reads what it records and prints the figures; run that rather than typing the switch.
  *
  * WHAT IT PLAYS. Floor seed 547 with the Halls layout, which is the floor issue #825 measured on 2026-08-22, with the
- * designed number of creatures on it. A level 100 character with a Death staff, worn gear and spent passive points
+ * designed number of creatures on it. A level 100 character with a Death staff (or the weapon
+ * `-CataclysmBenchmarkWeapon=<type>_<weapon>` names, since 2026-12-22), worn gear and spent passive points
  * stands where the most creatures are. `PackSize` creatures fight it. One dies on a fixed beat, through its own death
  * and with its own drops, and once `GroupSize` have died a group of that many comes in together. `MinionCount` minions fight beside the character, every skill key
  * but the movement one is pressed on a fixed beat, and dropped items lie on the floor under the ordinary interface.

@@ -293,7 +293,7 @@ def capture_in(place: pathlib.Path) -> pathlib.Path:
 
 
 def command_for(exe: pathlib.Path, folder: pathlib.Path, settings: Sequence[str] = (), trace: bool = False,
-                project: pathlib.Path | None = None) -> list[str]:
+                project: pathlib.Path | None = None, weapon: str = "", quiet: bool = False) -> list[str]:
     """The command line of one run. `project` when `exe` is the editor's, which plays the game without a package."""
     command = [str(exe)]
     if project is not None:
@@ -304,6 +304,10 @@ def command_for(exe: pathlib.Path, folder: pathlib.Path, settings: Sequence[str]
     command += ["-CataclysmBenchmark=fight", "-FixedSeed", f"-CataclysmBenchmarkOut={folder.as_posix()}/",
                 f"-UserDir={(folder / 'user').as_posix()}/", f"-ResX={WIDTH}", f"-ResY={HEIGHT}", "-unattended",
                 "-nosplash", "-csvGpuStats"]
+    if weapon:
+        command.append(f"-CataclysmBenchmarkWeapon={weapon}")
+    if quiet:
+        command.append("-nosound")
     if settings:
         command.append("-dpcvars=" + ",".join(settings))
     if trace:
@@ -364,7 +368,7 @@ def run(args: argparse.Namespace) -> int:
         done = []
         for number in range(1, args.runs + 1):
             folder = args.out.resolve() / f"run{number}"
-            command = command_for(args.exe.resolve(), folder, args.set, args.trace, args.project)
+            command = command_for(args.exe.resolve(), folder, args.set, args.trace, args.project, args.weapon, args.quiet)
             print(f"run {number} of {args.runs}: {subprocess.list2cmdline(command)}", flush=True)
             started = time.monotonic()
             wrong = run_once(command, folder)
@@ -391,6 +395,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     play.add_argument("--project", type=pathlib.Path, help="Cataclysm.uproject, when --exe is the editor's")
     play.add_argument("--out", type=pathlib.Path, required=True, help="an empty folder for the runs")
     play.add_argument("--runs", type=int, default=2)
+    play.add_argument("--weapon", default="", help="the weapon it is fought with, Demonic_Dagger for example, in place of the "
+                                                   "Death staff; compare only runs with the same one")
+    play.add_argument("--quiet", action="store_true", help="without sound; compare only runs that are alike in this")
     play.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                       help="a console variable to start with, to price one thing by turning it off")
     play.add_argument("--trace", action="store_true", help="also record an Unreal Insights trace, which slows the game")
