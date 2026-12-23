@@ -35,13 +35,24 @@ FILM = (
     (("cling",), 0.0, 6.9, ("one clings, then five, then the player walks into a light",)),
     (("dies",), 0.0, 2.8, ("three die from one blow",)),
 )
+#: THE GENERAL EFFECTS OF A BLOW AND A DEATH are not drawn in a checkout without the bought packs they use: there each of
+#: their pictures is a large grey square that hides the body. For the film only; the game itself is not changed.
+PACKS_OF_THE_EFFECTS = ("_SplineVFX", "Vefects")
+WITHOUT_EFFECTS = ", ".join(f"fx.EnableNiagara{kind}Rendering 0" for kind in ("Sprite", "Mesh", "Ribbon"))
 COST = re.compile(r"BODY COST(?: SETUP)?: (.*)")
+
+
+def hides_effects(root: pathlib.Path) -> bool:
+    return not all((root / "game" / "Content" / pack).is_dir() for pack in PACKS_OF_THE_EFFECTS)
 
 
 def play(root: pathlib.Path, folder: pathlib.Path, more: list[str]) -> tuple[int, str]:
     """Start the game once and wait until it has quit. Answers its exit code and its log."""
     log = folder / "film.log"
     given = " ".join(f'"{one}"' for one in more)
+    if hides_effects(root):
+        print("The packs of the general effects are not here, so this film shows none of those effects.")
+        given += f' "-ExecCmds={WITHOUT_EFFECTS}"'
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '

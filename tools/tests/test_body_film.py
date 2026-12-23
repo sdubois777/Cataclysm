@@ -34,6 +34,14 @@ def test_a_part_of_the_film_is_no_longer_than_its_take() -> None:
         assert all(last <= lengths[name] for name in takes)
 
 
+def test_the_general_effects_are_hidden_only_where_their_packs_are_absent(tmp_path: pathlib.Path) -> None:
+    assert body_film.hides_effects(tmp_path)
+    for pack in body_film.PACKS_OF_THE_EFFECTS:
+        (tmp_path / "game" / "Content" / pack).mkdir(parents=True)
+    assert not body_film.hides_effects(tmp_path)
+    assert "fx.EnableNiagaraSpriteRendering 0" in body_film.WITHOUT_EFFECTS
+
+
 def test_two_takes_stand_side_by_side_in_one_picture(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for take, colour in (("a", "red"), ("b", "blue")):
         (tmp_path / take).mkdir()
