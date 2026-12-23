@@ -23,7 +23,7 @@ SIZE = 2048
 CM = LONG_CM / SIZE
 #: Each strip's lower and upper end in the picture, from 0 at the bottom to 1 at the top.
 STRIPS = {"oak": (0.00, 0.20), "oak_end": (0.20, 0.26), "iron": (0.26, 0.46), "rust": (0.46, 0.54), "steel": (0.54, 0.61), "rope": (0.61, 0.65),
-          "leather": (0.65, 0.72), "cloth": (0.72, 0.86), "earth": (0.86, 1.00)}
+          "leather": (0.65, 0.72), "cloth": (0.72, 0.82), "earth": (0.82, 0.95), "shell": (0.95, 1.00)}
 #: How much of a strip stays unused at each edge, so that a small picture far away does not mix two surfaces.
 EDGE = 0.004
 #: Strands across the rope's strip, which goes once round a rope, and strands along its 200 cm. Whole numbers, or the seam shows.
@@ -195,8 +195,18 @@ def earth():
     return colour, 0.40 * lumps + 0.18 * crumbs + 0.22 * stones, 0.95 - 0.12 * stones, np.zeros_like(lumps)
 
 
+def shell():
+    """What grows on creatures instead of iron: dark, in ridges across, a little shiny, with pale scratches."""
+    s = Strip("shell")
+    ridges = np.sin(s.u * 2 * np.pi * 125 / LONG_CM + 1.6 * s.rough(4, 1, 3))
+    old, scratches = s.rough(7, 2, 4), step(s.crests(3.0, 3, long=2.5), 0.93, 0.99)
+    colour = mix((0.021, 0.017, 0.014), (0.098, 0.074, 0.050), step(old + 0.45 * ridges, -0.6, 0.9))
+    colour = mix(colour, (0.190, 0.165, 0.130), 0.55 * scratches)
+    return colour, 0.07 * ridges - 0.05 * scratches, 0.46 + 0.10 * old + 0.2 * scratches, np.zeros_like(old)
+
+
 SURFACES = {"oak": oak, "oak_end": oak_end, "iron": lambda: forged("iron", 0.0), "rust": lambda: forged("rust", 0.42), "steel": steel, "rope": rope,
-            "leather": leather, "cloth": cloth, "earth": earth}
+            "leather": leather, "cloth": cloth, "earth": earth, "shell": shell}
 
 
 def stored(linear):

@@ -60,15 +60,17 @@ class Pile:
 
     # the ground of everything ------------------------------------------------------------------------------------
 
-    def add(self, corners, faces, places, held=None, wear=None):
-        """`places` are, for each face, its corners' places in the pictures; `held` one number for each corner; `wear` one for each face."""
-        shade = self.rng.uniform()
+    def add(self, corners, faces, places, held=None, wear=None, shade=None):
+        """`places` are, for each face, its corners' places in the pictures; `held` one number for each corner; `wear` one for each face.
+
+        `shade`, one number for each corner, makes it darker or lighter; without it the whole piece takes a chance one."""
+        shade = np.full(len(corners), self.rng.uniform()) if shade is None else np.asarray(shade, float)
         for k, face in enumerate(faces):
             self.faces.append(tuple(int(j) + self.count for j in face))
             self.places.append(np.asarray(places[k], float))
             red = np.zeros(len(face)) if held is None else np.asarray(held, float)[list(face)]
             green = 0.0 if wear is None else float(wear[k])
-            self.colours.append(np.column_stack((red, np.full(len(face), green), np.full(len(face), shade), np.ones(len(face)))))
+            self.colours.append(np.column_stack((red, np.full(len(face), green), shade[list(face)], np.ones(len(face)))))
         self.corners.append(np.asarray(corners, float))
         self.count += len(corners)
 
@@ -395,4 +397,5 @@ class Pile:
                     uv.append(((u0 + d) / LONG_CM, low + (tall - abs((s * wide) % (2 * tall) - tall)) / LONG_CM))
             uv = np.array(uv)
             faces = [(i * columns + j, i * columns + j + 1, (i + 1) * columns + j + 1, (i + 1) * columns + j) for i in range(rows - 1) for j in range(columns - 1)]
-            self.add(grid, faces, [uv[list(f)] for f in faces], held)
+            # LIGHTER TOWARD ITS LOWER END, which turns away from the lamp and would look black on a dark floor.
+            self.add(grid, faces, [uv[list(f)] for f in faces], held, shade=np.minimum(0.22 + 0.36 * self.rng.uniform() + 0.6 * np.array(held), 1))

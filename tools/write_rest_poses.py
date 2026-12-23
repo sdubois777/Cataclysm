@@ -77,8 +77,8 @@ def stuns(unreal, folder, skeleton):
         if not isinstance(clip, unreal.AnimSequence) or clip.get_editor_property("skeleton") != skeleton:
             continue
         seconds = clip.get_play_length()
-        times = [seconds * share for share in MOMENTS]
-        made = poses.get_anim_pose_at_time_intervals(clip, times, unreal.AnimPoseEvaluationOptions())
+        # ONE MOMENT AT A TIME: the editor's Python has no `get_anim_pose_at_time_intervals` (tried on 2026-12-23, Unreal 5.9.0).
+        made = [poses.get_anim_pose_at_time(clip, seconds * share, unreal.AnimPoseEvaluationOptions()) for share in MOMENTS]
         found[path] = {"seconds": round(seconds, 3), "poses": [
             {str(bone): numbers(poses.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD)) for bone in poses.get_bone_names(pose)} for pose in made]}
     return found

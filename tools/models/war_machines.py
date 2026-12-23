@@ -320,6 +320,41 @@ def surface(folder, both_sides=False):
     return n.material
 
 
+def save_fbx(thing, folder):
+    """One model as one file, its own middle at the file's zero."""
+    import bpy
+
+    bpy.ops.object.select_all(action="DESELECT")
+    thing.select_set(True)
+    bpy.context.view_layer.objects.active = thing
+    home = thing.location.copy()
+    thing.location = (0, 0, 0)
+    bpy.ops.export_scene.fbx(filepath=str(folder / f"{thing.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
+                             mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
+    thing.location = home
+
+
+def taken(folder, name, size):
+    """One picture at three brightnesses, because nobody sees it before the turn with Blender is over."""
+    import bpy
+    from blender_kit import picture
+
+    picture(folder / f"{name}.png", size)
+    view = bpy.context.scene.view_settings
+    for word, stops in (("darker", -1.2), ("brighter", 1.2)):
+        view.exposure = stops
+        bpy.data.images["Render Result"].save_render(str(folder / f"{name}_{word}.png"), scene=bpy.context.scene)
+    view.exposure = 0
+
+
+def two_lamps():
+    from blender_kit import background, lamp
+
+    background((0.55, 0.62, 0.75), 0.25)
+    lamp((-420, -240, 560), (0, 0, 40), 160, 620, (1.0, 0.86, 0.70))
+    lamp((520, 420, 420), (60, 0, 60), 220, 300, (0.62, 0.74, 1.0))
+
+
 def build(name, pile, about, material):
     """A Blender model of one part, its own middle at the point it turns about."""
     import bmesh
@@ -402,16 +437,7 @@ def main():
         sys.path.append(arguments[k + 1])
         del arguments[k:k + 2]
     import bpy
-    from blender_kit import background, camera, fresh_scene, game_camera, lamp, person, picture, use_graphics_card
-
-    def taken(name, size):
-        """One picture at three brightnesses, because nobody sees it before the turn with Blender is over."""
-        picture(folder / f"{name}.png", size)
-        view = bpy.context.scene.view_settings
-        for word, stops in (("darker", -1.2), ("brighter", 1.2)):
-            view.exposure = stops
-            bpy.data.images["Render Result"].save_render(str(folder / f"{name}_{word}.png"), scene=bpy.context.scene)
-        view.exposure = 0
+    from blender_kit import camera, fresh_scene, game_camera, person, use_graphics_card
 
     fresh_scene()
     material, cloth = surface(folder), surface(folder, True)
@@ -420,14 +446,7 @@ def main():
         made = [build(f"{name}_{part}", pile, np.asarray(about, float), cloth if part == "cloth" else material)
                 for part, (pile, about) in MACHINES[name]().items()]
         for thing in made:
-            bpy.ops.object.select_all(action="DESELECT")
-            thing.select_set(True)
-            bpy.context.view_layer.objects.active = thing
-            home = thing.location.copy()
-            thing.location = (0, 0, 0)
-            bpy.ops.export_scene.fbx(filepath=str(folder / f"{thing.name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False,
-                                     mesh_smooth_type="FACE", colors_type="LINEAR", apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
-            thing.location = home
+            save_fbx(thing, folder)
         (x, y), degrees, sheet = STAND[name]
         shown.setdefault(sheet, []).extend(made)
         whole = bpy.data.objects.new(name, None)
@@ -438,16 +457,14 @@ def main():
     dark_floor()
     person(place=(-70, 120, 0))
     use_graphics_card(96)
-    background((0.55, 0.62, 0.75), 0.25)
-    lamp((-420, -240, 560), (0, 0, 40), 160, 620, (1.0, 0.86, 0.70))
-    lamp((520, 420, 420), (60, 0, 60), 220, 300, (0.62, 0.74, 1.0))
+    two_lamps()
     for sheet, things in shown.items():
         for thing in (one for all_of_one in shown.values() for one in all_of_one):
             thing.hide_render = thing not in things
         game_camera(800, (10, 0, 90))
-        taken(f"{sheet}_game", (2560, 1440))
+        taken(folder, f"{sheet}_game", (2560, 1440))
         camera((40, -560, 250), (22, 0, 78), 68)
-        taken(f"{sheet}_near", (2560, 1200))
+        taken(folder, f"{sheet}_near", (2560, 1200))
 
 
 if __name__ == "__main__":
