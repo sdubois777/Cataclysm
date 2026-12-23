@@ -9256,7 +9256,7 @@ protected:
 	/** Add a block of `Amount`, now. Nought is not kept. */
 	void KeepTheAmountBlocked(float Amount);
 
-	/** The most blocks kept. Each is smaller than the one before, so only the smallest of a long run is let go. */
+	/** The most blocks kept. A new one beyond them takes the place of the smallest kept, so the largest always stays. */
 	static constexpr int32 MostAmountsBlockedKept = 32;
 
 	/**

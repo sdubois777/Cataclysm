@@ -287,10 +287,11 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashTest,
 	"Cataclysm.WarFollowsItsText.ShieldBashAddsWhatItsUserBlockedInTheLastThreeSeconds")
 {
 	using namespace CataclysmWarFollowsItsTextTest;
-	// NINE USERS, each bashing an enemy of its own. What the blow took over what one with no block took: nothing with no
+	// ELEVEN USERS, each bashing an enemy of its own. What the blow took over what one with no block took: nothing with no
 	// block; 500 for a block of 500 a moment ago; 500 still at 2.9 seconds; nothing at 3.1. THE LARGEST, not the last and
 	// not the sum: 500 and then 20 gives 500, 20 and then 500 gives 500, and once the 500 is older than 3 seconds the
-	// younger 20. A second bash has the bonus too. THE CONTROL, the cell without the key: nothing.
+	// younger 20. FORTY BLOCKS, each smaller than the one before, are more than are kept: the first and largest still counts,
+	// and once it is too old the newest does. A second bash has the bonus too. THE CONTROL, the cell without the key: nothing.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -311,6 +312,13 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashTest,
 		float More;
 		int32 Bashes = 1;
 	};
+	TArray<float> Forty;
+	for (int32 Block = 0; Block < 40; ++Block)
+	{
+		Forty.Add(500.0f - 10.0f * Block);
+	}
+	TArray<float> FortyAndOne = Forty;
+	FortyAndOne.Add(20.0f);
 	const FCase Cases[] = {{TEXT("no block"), BashCell, {}, 0.0f, 0.0f, 0.0f},
 						   {TEXT("a block of 500 just now"), BashCell, {500.0f}, 0.0f, 0.0f, 500.0f},
 						   {TEXT("a block of 500, 2.9 s ago"), BashCell, {500.0f}, 0.0f, 2.9f, 500.0f},
@@ -318,6 +326,9 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashTest,
 						   {TEXT("500 and then 20"), BashCell, {500.0f, 20.0f}, 1.0f, 0.0f, 500.0f},
 						   {TEXT("20 and then 500"), BashCell, {20.0f, 500.0f}, 1.0f, 0.0f, 500.0f},
 						   {TEXT("500, and 20 two seconds later, 3.1 s after the 500"), BashCell, {500.0f, 20.0f}, 2.0f, 1.1f, 20.0f},
+						   {TEXT("forty blocks from 500 down to 110 within a second"), BashCell, Forty, 0.02f, 0.0f, 500.0f},
+						   {TEXT("those and a 41st of 20, 0.1 s apart, the last alone young enough"), BashCell, FortyAndOne, 0.1f,
+							2.95f, 20.0f},
 						   {TEXT("a second bash after one block"), BashCell, {500.0f}, 0.0f, 0.0f, 500.0f, 2},
 						   {TEXT("CONTROL, no such key"), BashCellBefore, {500.0f}, 0.0f, 0.0f, 0.0f}};
 	float Plain = 0.0f;

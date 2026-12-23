@@ -5009,9 +5009,11 @@ void UCataclysmAbilitySystemComponent::KeepTheAmountBlocked(float Amount)
 	{
 		AmountsBlocked.Pop();
 	}
+	// A FULL LIST LETS GO OF THE SMALLEST IT HOLDS, the last, and the new block takes its place: the largest is what is asked
+	// for, and a new block refused would leave a list of old ones that never empties.
 	if (AmountsBlocked.Num() >= MostAmountsBlockedKept)
 	{
-		AmountsBlocked.RemoveAt(0);
+		AmountsBlocked.Pop();
 	}
 	AmountsBlocked.Add({World->GetTimeSeconds(), Amount});
 }
