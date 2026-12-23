@@ -4960,7 +4960,9 @@ FVector UCataclysmSkillTemplate::AimedPointWithin(float RangeCm) const
 	FVector Offset = FVector(Aim.X, Aim.Y, Origin.Z) - Origin;
 	if (Offset.IsNearlyZero())
 	{
-		return Origin + AimDirection() * RangeCm;
+		// A CAST GIVEN ITS PLACE AND AIMED AT THAT PLACE LANDS THERE (2026-12-23): a trap's, "centered on the triggering
+		// enemy", which came down a whole range past that enemy until then.
+		return bFreeRepeatHasOrigin ? Origin : Origin + AimDirection() * RangeCm;
 	}
 	if (Offset.SizeSquared() > RangeCm * RangeCm)
 	{

@@ -2,6 +2,22 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A trap's cast comes down on the enemy that set it off
+
+**SAID FIRST.** Nobody has played it, and its Unreal tests have not run yet.
+
+**THE COORDINATING SESSION, 2026-12-23:** a cast that is given a place to start from, and is aimed at that same place, lands on it. A trap's
+sentence says "centered on the triggering enemy", and the code sent a skill that is placed at a point its whole range past that enemy: Snatch
+14 meters, Fallen Moon 8. A gadget's cast, which aims at an enemy, and everything that only needs a direction stay as they were.
+
+It changes Snatch, Dark Star, Catapult Stone, Bile Flask, Nightshade, Gravity Well, Grasping Dead, Suppressing Fire, Axis, No Way Out, Fallen
+Moon, Artillery Strike and Artillery Barrage. A trap set off with no enemy near also lands Crush and Compel on itself. The code is in
+`UCataclysmSkillTemplate::AimedPointWithin`. A flying shot still flies 10 centimeters, because a shot that never flies cannot hang.
+
+**TESTS.** `Cataclysm.TrapLanding.`
+
+---
+
 ## 2026-12-23 — Which distances of an enchantment grow with area of effect
 
 **SAID FIRST.** This was ruled from reading the code. Nobody has played it.

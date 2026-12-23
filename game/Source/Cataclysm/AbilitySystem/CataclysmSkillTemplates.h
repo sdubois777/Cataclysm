@@ -2437,6 +2437,12 @@ public:
 	static constexpr float LandsAtAimShortestCm = 200.0f;
 
 	/**
+	 * How far, in centimetres, a flying shot goes that is cast at the very place it leaves from, a trap's. So little that it
+	 * lands there, and enough for a real shot: what hangs, bursts or leaves something as a shot arrives is the shot's own.
+	 */
+	static constexpr float ShortestFlightCm = 10.0f;
+
+	/**
 	 * The stat by which a worn row gives each contact of this skill's projectiles more damage for every enemy the shot
 	 * has already landed on: Skewer's skill enchantment (DEM-SPR-S-1, ruled by the coordinating session 2026-12-14),
 	 * "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". Flat, in percent,

@@ -5923,6 +5923,13 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		}
 	}
 
+	// A FLYING SHOT CAST AT THE PLACE IT LEAVES FROM, A TRAP'S, STILL FLIES 10 CENTIMETRES (2026-12-23): `Fire` makes no
+	// shot of a flight of no length, and a shot that hangs before it bursts would then never hang.
+	if (bFreeRepeatHasOrigin && Params.SpeedCmPerSecond > 0.0f && FVector::DistSquared2D(Destination, OriginAtPress) < 1.0f)
+	{
+		Destination = OriginAtPress + AimDirectionAtPress * ShortestFlightCm;
+	}
+
 	// AND IT IS THE POINT THIS USE MARKED, the War weapon skills' shared piece B (issue #2972, slice WS3): a row stating
 	// `CastDelay` resolves here after its delay, and a scattered rack spreads round it. Fixed now, at the press.
 	//
@@ -16575,7 +16582,7 @@ void UCataclysmMovementSkill::SendTheWave(const FVector& Start)
 	Along = Along.GetSafeNormal();
 	if (Along.IsNearlyZero())
 	{
-		Along = Self->GetActorForwardVector().GetSafeNormal2D();
+		Along = AimDirection();
 	}
 	const FVector From = CastOrigin();
 	const FVector To = From + Along * RangeCm;
@@ -16922,7 +16929,7 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 		// `AimedPointWithin` falls back to the caster's own facing, which is why
 		// this is rare rather than ordinary -- but a caster with no facing at all
 		// would otherwise walk on the spot for three seconds.
-		Advance = Self->GetActorForwardVector();
+		Advance = AimDirection();
 		Advance.Z = 0.0f;
 		Advance = Advance.GetSafeNormal();
 	}

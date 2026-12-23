@@ -2300,6 +2300,10 @@ protected:
 	 * A point RangeCm away in the aimed direction, or nearer if the aim is nearer.
 	 *
 	 * Where a projectile lands, where a blink arrives, where a rift is torn.
+	 *
+	 * AN AIM OF NO LENGTH is the whole range along the facing for a player's own use, and THE PLACE ITSELF for a use given a
+	 * place to be cast from (`bFreeRepeatHasOrigin`), as a trap's cast round its enemy is. Ruled by the coordinating session
+	 * 2026-12-23. Whoever needs a direction and not a place asks `AimDirection`, which is never zero.
 	 */
 	FVector AimedPointWithin(float RangeCm) const;
 
