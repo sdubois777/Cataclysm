@@ -165,8 +165,8 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookFlatTest, "Cataclysm.ModelLook.AFla
 		return false;
 	}
 	const double Warning = CataclysmEffectPlacement::OnTheFloor(World, Waist).Z;
-	TestEqual(TEXT("CONTROL: a warning asked for there is drawn over this floor"), Warning, FloorCm + CataclysmEffectPlacement::LiftCm, 0.2);
-	TestEqual(TEXT("asked for at the waist, it lies on the floor"), PlaceOf(*Look).Z, FloorCm + ACataclysmModelLook::FlatCm, 0.2);
+	TestEqual(TEXT("CONTROL: a warning asked for there is drawn over this floor"), Warning, static_cast<double>(FloorCm + CataclysmEffectPlacement::LiftCm), 0.2);
+	TestEqual(TEXT("asked for at the waist, it lies on the floor"), PlaceOf(*Look).Z, static_cast<double>(FloorCm + ACataclysmModelLook::FlatCm), 0.2);
 	TestTrue(TEXT("AND UNDER THE WARNING"), PlaceOf(*Look).Z < Warning);
 	TestEqual(TEXT("one that does not ask for the floor stays where it was put"), PlaceOf(*Look, 1).Z, Waist.Z, 0.1);
 	TestEqual(TEXT("and so does one with no floor under it"), PlaceOf(*Look, 2).Z, 90.0, 0.1);
