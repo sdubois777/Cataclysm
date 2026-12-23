@@ -137,14 +137,14 @@ class Head:
 def _head(one: Imp, m: Made, rng):
     f, h = m.field, Head(one.head)
     jaw, size = h.long, h.size
-    f.add(h.ball((0, -1.0, 3.4), (6.4, 8.0, 5.0)), 3, "head")
-    f.add(Tube(np.array((h(0, 2, 3.2), h(0, 9, 2.0), h(0, jaw - 3.5, 0.6))), np.array((5.2, 3.8, 2.7)) * size), 2.5, "head")
-    f.add(h.ball((0, 5.0, 1.6), (4.6, 6.5, 2.6)), 2, "head")
+    f.add(h.ball((0, -2.0, 3.2), (6.0, 7.0, 4.8)), 2.5, "head")
+    f.add(Tube(np.array((h(0, 2, 3.2), h(0, 9, 2.0), h(0, jaw - 3.5, 0.6))), np.array((4.4, 3.0, 2.5)) * size), 2.0, "head")
+    f.add(h.ball((0, 5.0, 0.6), (4.8, 6.5, 2.4)), 1.6, "head")
     f.add(Cone(h(-2.2, jaw - 3, 1.2), h(2.2, jaw - 3, 1.0), 2.1 * size, 1.9 * size), 1.6, "head")
     for side in (1, -1):
         # THE BROW and the cheekbone stand far out over deep eye sockets.
-        f.add(Tube(np.array((h(side * 1.2, 10.0, 4.4), h(side * 4.4, 6.6, 6.4), h(side * 7.6, 1.0, 5.4))), np.array((1.5, 2.3, 1.7)) * size), 1.2, "head")
-        f.add(Tube(np.array((h(side * 3.4, 10.0, 0.2), h(side * 7.2, 4.5, -0.4), h(side * 7.6, -2.5, 0.2))), np.array((1.3, 1.9, 1.7)) * size), 1.4, "head")
+        f.add(Tube(np.array((h(side * 1.5, 10.5, 4.6), h(side * 4.6, 6.0, 7.6), h(side * 8.4, 0.5, 6.8))), np.array((1.3, 2.3, 1.6)) * size), 1.2, "head")
+        f.add(Tube(np.array((h(side * 3.4, 10.5, 0.4), h(side * 8.0, 5.5, -0.2), h(side * 8.2, -2.5, 0.6))), np.array((1.3, 1.9, 1.7)) * size), 1.4, "head")
         torn = one.head == "torn_jaw" and side < 0
         f.add(Tube(np.array((h(side * 6.6, -3, 1.0), h.jaw(side * 6.6, 1.5), h.jaw(side * 5.6, 0.45 * jaw), h.jaw(side * 2.4, 0.96 * jaw))), np.array((2.2, 2.7, 2.3, 1.8)) * size), 1.8, "jaw")
         if not torn:
@@ -157,8 +157,10 @@ def _head(one: Imp, m: Made, rng):
         for k in range(5):
             f.add(Cone(h(0, 9 - 4.0 * k, 5.2 + 0.7 * k), h(0.5 * (-1) ** k, 7.0 - 4.2 * k, 9.0 + 0.9 * k), 2.0, 0.9), 1.4, "head")
     for side in (1, -1):
-        f.cut(h.ball((side * 5.2, 6.4, 3.0), (2.5, 3.0, 1.9)), 0.7)
-        f.cut(h.ball((side * 1.2, jaw - 1.4, 2.4), (0.8, 1.7, 1.0)), 0.4)
+        f.cut(h.ball((side * 5.6, 7.4, 3.4), (2.6, 3.4, 2.5)), 0.6)
+        # THE TEMPLES are sunken: from above the skull is narrow behind the brows.
+        f.cut(h.ball((side * 7.0, -3.5, 7.2), (2.8, 3.6, 3.0)), 1.2)
+        f.cut(h.ball((side * 1.3, jaw - 2.0, 2.9), (0.95, 2.2, 1.3)), 0.4)
     # TEETH: short, thick and hooked, of any length, some broken off. They stand in two rows that do not meet.
     for lower in (False, True):
         for side in (1, -1):
@@ -179,7 +181,7 @@ def _head(one: Imp, m: Made, rng):
                 m.grown.append(Grown("tooth", row, thick, "jaw" if lower else "head", (0.0, 0.55 if broken else 1.0)))
     # A SMALL HARD BALL in each socket: dark in a living imp, the one ember in a servant.
     for side in (1, -1):
-        eye = h(side * 4.4, 5.6, 2.9)
+        eye = h(side * 4.6, 6.0, 3.0)
         m.cold.append((eye, 7.0))
         m.grown.append(Grown("eye", np.array((eye + v(0, 1.2, 0), eye, eye + v(0, -1.2, 0))) , np.array((0.9, 1.35, 0.9)), "head"))
     _horns(one, m, h, rng)
@@ -279,20 +281,28 @@ def _split(m, rng, line, ahead, under):
     way = np.arange(15, 33)
     trench = line[way] - under[way] * 5.0 + v(1, 0, 0) * (1.6 * np.sin(way * 0.8))[:, None]
     m.field.cut(Tube(trench, np.interp(way, (15, 20, 26, 32), (1.5, 6.4, 8.0, 2.0))), 1.4)
-    _bars(m, rng, line, under, (18, 21, 24, 28), 9.5)
+    _coals(m, rng, [line[i] + under[i] * rng.uniform(1, 2.5) + v(s * rng.uniform(2.5, 6), 0, 0) for i in (20, 23, 26, 29) for s in (1, -1)])
+    _bars(m, rng, line, under, (18, 21, 24, 27, 30), 9.5)
     m.hot.append((line[26] + under[26] * 1.0, 11.0, 1.0))
     m.hot.append((line[20] - under[20] * 1.0, 8.0, 0.55))
+
+
+def _coals(m, rng, places):
+    """Single coals at the bottom of the hollow, of any size, so that the light comes from between them."""
+    for place in places:
+        far = rng.uniform(1.9, 3.3)
+        m.field.add(Ball(place, far * rng.uniform(0.75, 1.15, 3), tuple(rng.uniform(0, 90, 3))), 0.4, "spine_2")
 
 
 def _bars(m, rng, line, under, places, wide):
     """What still crosses the hollow: the bare backbone and the broken roots of a few ribs. Against the glow they are black bars."""
     way = np.arange(places[0] - 3, min(places[-1] + 5, 36))
-    m.field.add(Tube(line[way] - under[way] * 1.2, 1.7 + 0.5 * (way % 3 == 0)), 1.0, "spine_2")
+    m.field.add(Tube(line[way] - under[way] * 1.2, 2.0 + 0.6 * (way % 3 == 0)), 1.0, "spine_2")
     for i in places:
         for side in (1, -1):
             share = 1.0 if rng.random() < 0.6 else rng.uniform(0.35, 0.6)
             a = np.array((0.0, 0.5, 1.0))[:, None] * share
-            m.field.add(Tube(line[i] - under[i] * (1.2 + 3.4 * np.sin(a * 1.9)) + v(side * wide, 0, 0) * a, (1.4, 1.25, 1.0)), 0.8, _bone_at(i))
+            m.field.add(Tube(line[i] - under[i] * (1.2 + 3.4 * np.sin(a * 1.9)) + v(side * wide, 0, 0) * a, (1.9, 1.7, 1.3)), 0.8, _bone_at(i))
 
 
 def _crater(m, rng, line, ahead, under):
@@ -305,7 +315,8 @@ def _crater(m, rng, line, ahead, under):
         root = middle + way * 11.0 + under[26] * (3.5 - 1.5 * abs(np.cos(a)))
         _plate(m, root, root + way * rng.uniform(3, 8) - under[26] * rng.uniform(6, 16) * (0.55 if np.sin(a) > 0.5 else 1.0), rng.uniform(3.2, 4.8), "spine_3" if np.sin(a) > 0.2 else "spine_2")
     m.field.cut(Ball(middle, (9.0, 10.0, 8.0)), 1.5)
-    _bars(m, rng, line, under, (22, 25, 29), 9.0)
+    _coals(m, rng, [middle + under[26] * rng.uniform(5.5, 7) + v(x * 3.6 + rng.uniform(-1, 1), 0, 0) + ahead[26] * (y * 4.0 + rng.uniform(-1, 1)) for x in (-1, 0, 1) for y in (-1, 0, 1)])
+    _bars(m, rng, line, under, (21, 24, 27, 30), 9.0)
     m.hot.append((middle + under[26] * 6.0, 11.0, 1.0))
     m.hot.append((line[17] - under[17] * 3.5, 4.0, 0.35))
 
@@ -314,7 +325,8 @@ def _ribs_out(m, rng, line, ahead, under):
     """The ribs have been driven out through the back: long broken ends stand up in two uneven rows over a deep hollow."""
     way = np.arange(17, 31)
     m.field.cut(Tube(line[way] - under[way] * 5.0 + v(1.5, 0, 0), np.interp(way, (17, 24, 30), (2.6, 8.0, 3.0))), 1.4)
-    _bars(m, rng, line, under, (20, 26), 9.0)
+    _coals(m, rng, [line[i] + under[i] * rng.uniform(1, 2.5) + v(1.5 + s * rng.uniform(2.5, 5.5), 0, 0) for i in (20, 23, 26, 29) for s in (1, -1)])
+    _bars(m, rng, line, under, (19, 23, 27), 9.0)
     for k in range(5):
         i = 16 + 3 * k
         for side in (1, -1):
@@ -465,14 +477,17 @@ def colours(m: Made, corners, away, seed) -> np.ndarray:
         heat = np.maximum(heat, most * np.clip(1.25 - near, 0, 1) ** 1.3)
     for place, far in m.cold:
         heat *= np.clip(np.linalg.norm(corners - place, axis=1) / far * 2 - 1, 0, 1)
-    heat *= np.clip((0.80 - open_) * 2.6, 0, 1)  # what lies in the open has cooled
+    heat *= np.clip((0.78 - open_) * 2.8, 0, 1)  # what lies in the open has cooled
     # UNEVEN: brightest deep in one place, dead in others and at the edges.
-    heat *= np.clip(0.50 + 1.15 * noise(corners, 7, seed + 3) + 0.35 * noise(corners, 2.6, seed + 4), 0.05, 1)
+    heat *= np.clip(0.55 + 1.30 * noise(corners, 7, seed + 3) + 0.35 * noise(corners, 2.6, seed + 4), 0.05, 1)
     skull = np.clip(1.5 - np.linalg.norm(corners - JOINTS["head"] - (0, -5, 5), axis=1) / 11, 0, 1)
-    ash = np.clip(0.70 * away[:, 2] - 0.05 + 0.75 * noise(corners, 9, seed + 5) + 0.3 * noise(corners, 3, seed + 6) + 0.5 * skull, 0, 1) * np.clip(open_ * 1.4 - 0.2, 0, 1) * np.clip((corners[:, 2] - 8) / 40, 0.15, 1)
+    ash = np.clip(0.70 * away[:, 2] - 0.05 + 0.75 * noise(corners, 9, seed + 5) + 0.3 * noise(corners, 3, seed + 6) + 0.32 * skull, 0, 1) * np.clip(open_ * 1.4 - 0.2, 0, 1) * np.clip((corners[:, 2] - 8) / 40, 0.15, 1)
+    # THE HEAD IS THE LIGHTEST PART, so that the eye finds it first: the back keeps less of its ash.
+    ash *= 1 - 0.55 * np.clip((corners[:, 2] - 62) / 16, 0, 1) * (1 - np.clip(skull * 2, 0, 1))
     # THE CRUST HAS HELD on the back, the skull and the heavy arm. On the inner sides, the belly and the legs most of it has come off.
     held = 0.30 + 0.48 * away[:, 2] + 0.22 * away[:, 1] + 0.75 * noise(corners, 9, seed + 7) + 0.25 * noise(corners, 3.5, seed + 8)
-    held += 0.45 * np.clip((corners[:, 2] - 70) / 25, -0.8, 1) + 0.35 * near_arm(corners, m.heavy)
+    held += 0.45 * np.clip((corners[:, 2] - 70) / 25, -0.8, 1) + 0.35 * near_arm(corners, m.heavy) + 0.5 * skull
+    held = np.maximum(held, np.clip(heat * 5, 0, 1))  # what burns is coal, not flesh
     return np.stack((np.clip(open_, 0, 1), heat, ash * (1 - np.clip(heat * 3, 0, 1)), 0.2 + 0.8 * np.clip(held, 0, 1)), 1)
 
 
@@ -512,14 +527,14 @@ def _about(axis, degrees):
 #: One foot before the other, both flat on the floor: the foot turns back what the thigh and the calf turned.
 LEGS = (("thigh_l", "x", -15), ("calf_l", "x", 2.5), ("foot_l", "x", 12.5), ("thigh_r", "x", 13), ("calf_r", "x", -6.5), ("foot_r", "x", -6.5))
 #: How an imp stands whose right arm is the heavy one: bone, axis, degrees. Plus about X leans back, plus about Y tips to its right.
-STAND = (("pelvis", "y", 5), ("spine_2", "y", 6), ("spine_3", "y", 5), ("neck", "z", 10), ("head", "y", -14), ("head", "x", 6), ("upperarm_r", "x", -10), ("forearm_r", "x", -14), ("hand_r", "x", 26),
+STAND = (("pelvis", "y", 5), ("spine_2", "y", 6), ("spine_3", "y", 5), ("neck", "z", 14), ("neck", "x", 6), ("head", "y", -16), ("head", "x", 16), ("upperarm_r", "x", -10), ("forearm_r", "x", -14), ("hand_r", "x", 26),
          ("upperarm_l", "y", -14), ("upperarm_l", "x", 14), ("forearm_l", "x", -20), ("hand_l", "x", -6), *LEGS)
 
 
 def varied(stand, seed):
     """The same way of standing a little otherwise, so that a pack does not stand like soldiers. The feet stay where they are."""
     rng = np.random.default_rng(seed)
-    return stand + tuple((bone, axis, float(rng.uniform(-most, most))) for bone, axis, most in (("spine_2", "z", 9), ("spine_3", "y", 6), ("neck", "z", 14), ("neck", "x", 7), ("head", "y", 14), ("upperarm_l", "x", 16), ("upperarm_r", "x", 16), ("forearm_l", "x", 12), ("forearm_r", "x", 12)))
+    return stand + tuple((bone, axis, float(rng.uniform(-most, most))) for bone, axis, most in (("spine_2", "z", 9), ("spine_3", "y", 6), ("neck", "z", 14), ("neck", "x", 5), ("head", "y", 10), ("head", "z", 10), ("upperarm_l", "x", 16), ("upperarm_r", "x", 16), ("forearm_l", "x", 12), ("forearm_r", "x", 12)))
 
 
 def turned_over(stand):

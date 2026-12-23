@@ -29,18 +29,20 @@ ROUND = {"horn": (6, 7), "claw": (5, 4), "tooth": (4, 3), "eye": (6, 3)}
 PACK = shapes.pack(10, 5)
 
 
-def light_skin(m, most):
+def light_skin(m, most, seed):
     """The field's surface with few triangles: corners, faces, and the place of each corner of each face in the picture."""
     corners, faces = kit.quads_of(m.field)
     # NOTHING ON IT IS SMOOTH: cords and lumps go into the shape itself, so that the outline shows them too.
     away = m.field.slope(corners)
-    corners = corners + away * (1.5 * (ridges(corners * (1, 1, 0.45), 4.2, 531, 2) - 0.62) + 0.7 * noise(corners, 3.0, 532))[:, None]
+    # ON THE HEAD it is drawn tight: the lumps are small there.
+    lumps = 0.6 + 0.4 * np.clip(np.linalg.norm(corners - shapes.JOINTS["head"] - (0, -8, 0), axis=1) / 8 - 1.6, 0, 1)[:, None]
+    corners = corners + lumps * away * (1.5 * (ridges(corners * (1, 1, 0.45), 4.2, 531, 2) - 0.62) + 0.7 * noise(corners, 3.0, 532))[:, None]
     thing = kit.new_mesh("skin", corners, faces)
     bpy.context.view_layer.objects.active = thing
     thing.select_set(True)
     # THE HEAD, THE HANDS AND THE BURST BACK keep more of their triangles than the smooth limbs.
     group = thing.vertex_groups.new(name="keep")
-    places = [(shapes.JOINTS["head"] + (0, -8, -3), 17.0)] + [(place, far * 1.3) for place, far, _ in m.hot[1:]]
+    places = [(shapes.JOINTS["head"] + (0, -8, -1), 20.0)] + [(place, far * 1.3) for place, far, _ in m.hot[1:]]
     near = np.min([np.linalg.norm(corners - place, axis=1) / far for place, far in places], 0)
     for level in range(5):
         group.add(np.flatnonzero((near > level * 0.25) if level else near >= 0).tolist(), level * 0.25, "REPLACE")
@@ -56,7 +58,14 @@ def light_skin(m, most):
     faces = np.array([k.vertices[:] for k in mesh.polygons])
     away = np.array([k.normal[:] for k in mesh.vertices])
     bpy.data.objects.remove(thing)
-    return corners, faces, kit.laid(corners, faces, uv, pictures.CRUST, pictures.FINE, pictures.SIZE), away
+    # EACH PART OF THE BODY has its own part of the picture: coals where it burns, the calm skin on the head, broken crust elsewhere.
+    middle = corners[faces].mean(1)
+    burns = shapes.colours(m, corners, away, seed)[:, 1][faces].mean(1) > 0.06
+    head = np.linalg.norm((middle - shapes.JOINTS["head"] - (0, -9, -3)) / (17, 24, 17), axis=1) < 1
+    places = np.empty((len(faces), 3, 2))
+    for own, box in ((burns, pictures.COALS), (head & ~burns, pictures.CALM), (~head & ~burns, pictures.BROKEN)):
+        places[own] = kit.laid(corners, faces[own], uv[own], box, pictures.FINE, pictures.SIZE)
+    return corners, faces, places, away
 
 
 def light_grown(one, sides, rows):
@@ -94,7 +103,7 @@ def light_grown(one, sides, rows):
 def body(one: shapes.Imp):
     """One imp in numbers: corners, faces, picture places, what the corners know, and the share of each bone."""
     m = shapes.made(one)
-    corners, faces, places, away = light_skin(m, SKIN)
+    corners, faces, places, away = light_skin(m, SKIN, one.seed)
     known, share = shapes.colours(m, corners, away, one.seed), shapes.weights(m, corners, faces)
     corners = corners + away * (1.1 * (known[:, 3:] - 0.5))  # the crust stands above the bare flesh
     all_corners, all_faces, all_places, all_known, all_share = [corners], [tuple(map(int, f)) for f in faces], [tuple(map(tuple, p)) for p in places], [known], [share]
@@ -184,11 +193,11 @@ def material(folder, tone="black", burn=1.0, served=0.0):
     lies = n.math("MULTIPLY", n.math("MAXIMUM", ash, n.math("MULTIPLY", served, n.fit(open_, 0.25, 0.7))), n.fit(shade, 0.35, 0.95, 0.15, 1.0))
     colour = n.mix(colour, (0.36, 0.34, 0.32) if served else (0.150, 0.139, 0.130), n.math("MULTIPLY", n.math("MULTIPLY", lies, n.fit(held, 0, 1, 0.35 + 0.6 * served, 1.0)), 0.9))
     colour = n.mix((0.003, 0.002, 0.002), colour, n.fit(open_, 0.05, 0.6))
-    glow = n.math("SUBTRACT", n.math("MULTIPLY", hot, 1.7), n.math("MULTIPLY", n.math("SUBTRACT", 1.0, crack), 0.75), clamp=True)
+    glow = n.math("MULTIPLY", n.math("MULTIPLY", hot, 2.3), crack, clamp=True)
     glow = n.math("MULTIPLY", glow, n.math("SUBTRACT", 1.0, served))
     n.set(Base_Color=n.mix(colour, (0.01, 0.003, 0.001), glow), Roughness=rough, Normal=way.outputs[0], Specular_IOR_Level=0.35)
     ember = n.math("MULTIPLY", n.fit(known.outputs[1], 0.0, 0.15, 1.0, 0.0), served)
-    n.set(Emission_Color=n.mix((0.60, 0.022, 0.002), (1.0, 0.20, 0.028), glow), Emission_Strength=n.math("ADD", n.math("MULTIPLY", n.math("POWER", glow, 1.4), 1.2 * burn), n.math("MULTIPLY", ember, 2.0)))
+    n.set(Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), glow), Emission_Strength=n.math("ADD", n.math("MULTIPLY", n.math("POWER", glow, 1.3), 3.0 * burn), n.math("MULTIPLY", ember, 2.0)))
     return n.material
 
 

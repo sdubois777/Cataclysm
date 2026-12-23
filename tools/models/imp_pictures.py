@@ -3,8 +3,8 @@
     python tools/models/imp_pictures.py <folder>
 
 writes `imp_colour.png`, `imp_normal.png` (Unreal's way round) and `imp_rough_shade_heat.png`, 1024 each way. The blue of the last is where heat
-shows first: in the cracks. A piece of skin takes any place inside `CRUST`, and the
-bare flesh for it lies `BARE` further down; horns, claws and teeth lie along their own strips.
+shows first: at the edges of the coals and in the cracks. The burnt skin has three parts beside each other: `CALM` for the head, `BROKEN` for the
+body, `COALS` for the open back. A piece of skin takes any place inside its part, and the bare flesh for it lies `BARE` further down; horns, claws and teeth lie along their own strips.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ SIZE = 1024
 FINE = 9.0
 #: Left, bottom, wide, high, as shares of the picture.
 CRUST = (0.0, 0.625, 1.0, 0.375)
+CALM, BROKEN, COALS = (0.0, 0.625, 0.28, 0.375), (0.28, 0.625, 0.50, 0.375), (0.78, 0.625, 0.22, 0.375)
 #: How far below the crust the bare flesh of the same place lies: the material reads both and says where the crust has come off.
 BARE = 0.375
 STRIPS = {"horn": (0.0, 0.135, 1.0, 0.10), "claw": (0.0, 0.015, 0.50, 0.10), "tooth": (0.52, 0.015, 0.36, 0.10), "eye": (0.90, 0.015, 0.09, 0.10)}
@@ -66,7 +67,45 @@ def crust():
     rough = np.clip(0.80 + 0.12 * fine - 0.34 * glassy, 0.3, 1)
     shade = np.clip(1 - 0.75 * wide_crack - 0.45 * thin_crack, 0, 1)
     heat = np.clip(np.maximum(np.exp(-((gap / 0.5) ** 2)), 0.75 * np.exp(-((thin / 0.26) ** 2)) * (0.4 + 0.6 * crumbled)) + 0.22 * noise(p, 2.5, 514), 0, 1)
-    return [k.reshape(high, wide, *k.shape[1:]) for k in (lift, colour, rough, shade, heat)]
+    whole = [k.reshape(high, wide, *k.shape[1:]) for k in (lift, colour, rough, shade, heat)]
+    for part, box in ((_calm, CALM), (_coals, COALS)):
+        own = slice(round(box[0] * SIZE), round((box[0] + box[2]) * SIZE))
+        q = p.reshape(high, wide, 3)[:, own].reshape(-1, 3)
+        for all_, new in zip(whole, part(q), strict=True):
+            all_[:, own] = new.reshape(high, -1, *all_.shape[2:])
+    return whole
+
+
+def _calm(p):
+    """The head's skin, burnt fast to the skull: a step lighter than the body, finely drawn, and only a few deep cracks in it."""
+    bent = p + 2.6 * np.stack([noise(p, 8, 561 + k) for k in range(3)], 1) + 0.5 * np.stack([noise(p, 1.8, 564 + k) for k in range(3)], 1)
+    _, gap = shards(bent, 15.0, 567)
+    crack = np.exp(-((gap / (0.17 + 0.16 * step(noise(p, 6, 568), -0.3, 0.6))) ** 2)) * step(noise(p, 8, 569), -0.18, 0.12)
+    drawn = ridges(bent * (1, 1, 0.55), 2.4, 570, 2)
+    fine, grain = noise(p, 1.0, 571) * 0.6 + noise(p, 0.45, 572) * 0.4, noise(p, 0.25, 573)
+    pits = step(noise(p, 0.7, 574), 0.52, 0.72) * step(noise(p, 5, 575), 0.0, 0.4)
+    lift = 0.24 * (drawn - 0.6) + 0.05 * fine + 0.02 * grain - 0.50 * crack - 0.12 * pits
+    colour = mix((0.036, 0.029, 0.026), (0.080, 0.067, 0.058), step(0.7 * noise(p, 6, 576) + 0.5 * fine, -0.5, 0.6))
+    colour = mix(colour, (0.150, 0.130, 0.112), 0.6 * step(drawn + 0.15 * fine, 0.70, 0.98))
+    colour = mix(colour, (0.006, 0.004, 0.003), np.clip(crack + 0.6 * pits, 0, 1))
+    return lift, colour, np.clip(0.74 + 0.13 * fine, 0.3, 1), np.clip(1 - 0.8 * crack - 0.4 * pits, 0, 1), np.clip(np.exp(-((gap / 0.5) ** 2)) * 0.8, 0, 1)
+
+
+def _coals(p):
+    """What lies in the open back: single coals, black between them, ash on top. They are hottest along their edges, and not all of them burn."""
+    bent = p + 0.7 * np.stack([noise(p, 2.4, 581 + k) for k in range(3)], 1)
+    face, gap = shards(bent, 4.2, 584)
+    fine, grain = noise(p, 0.8, 585), noise(p, 0.3, 586)
+    top, between = step(gap, 0.25, 1.1), 1 - step(gap, 0.06, 0.24)
+    ash = top * step(noise(p, 2.2, 587) + 0.4 * fine, -0.05, 0.4)
+    lift = 0.75 * top + 0.22 * face + 0.05 * fine + 0.02 * grain - 0.3 * between
+    colour = mix((0.012, 0.009, 0.008), (0.024, 0.019, 0.017), step(fine, -0.4, 0.5))
+    colour = mix(mix(colour, (0.115, 0.104, 0.096), 0.55 * ash), (0.002, 0.001, 0.001), between)
+    # THE EDGE burns, broken here and there; a thin split in a coal shows a little of it too.
+    edge = np.maximum(np.exp(-(((gap - 0.42) / 0.24) ** 2)), 0.45 * step(gap, 0.3, 0.45) * np.exp(-(((gap - 0.4) / 0.6) ** 2))) * step(noise(p, 1.7, 588) + 0.25 * fine, -0.30, 0.15)
+    split = step(ridges(bent, 1.9, 589, 1), 0.955, 0.995) * step(gap, 0.3, 0.6)
+    heat = np.clip(edge + 0.55 * split, 0, 1) * step(noise(p, 3.4, 590), -0.40, 0.10)
+    return lift, colour, np.clip(0.86 + 0.1 * fine, 0.3, 1), np.clip(1 - 0.9 * between, 0, 1), heat
 
 
 def flesh():
