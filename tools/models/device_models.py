@@ -4,7 +4,7 @@
 
 The shapes are in `device_shapes.py`. `pictures` writes `device_colour.png`, `device_normal.png` (Unreal's way round) and
 `device_rough_shade_glow.png`; the blue of the last says where the skill's own light comes out. `export` also writes `device_parts.json`:
-where each part hangs and how it is turned while the device waits and while it works.
+where each part hangs and how it is turned while the device waits and while it works, in Unreal's directions.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def pairs():
         yield of, fine(), stuff(), shapes.straight_skin(of), reach
     import death_models
 
-    yield "bone", shapes.fine_splinter(), death_models.old_bone(), shapes.straight_skin("bone"), 0.25
+    yield "bone", shapes.fine_splinter(), death_models.old_bone(there=False), shapes.straight_skin("bone"), 0.25
     yield "embers", shapes.fine_embers(), ember_stuff(), shapes.embers_skin(), 1.6
 
 
@@ -98,7 +98,12 @@ def main():
         look(folder)
     else:
         shared.export(folder, names, {name: row[0] for name, row in shapes.PARTS.items()}, lambda one, kind: [], shared.shapes.corner_colours, "devices")
-        table = {name: {"at": list(at), "waits": list(waits), "works": list(works)} for name, (_, at, waits, works) in shapes.PARTS.items()}
+        table = {}
+        for name, (_, at, waits, works) in shapes.PARTS.items():
+            place, still = shapes.for_unreal(at, waits)
+            table[name] = {"at": place, "waits_pitch_yaw_roll": still, "works_pitch_yaw_roll": shapes.for_unreal(at, works)[1]}
+        for name, place in shapes.LIGHTS.items():
+            table[name]["light"] = shapes.for_unreal(place, (0, 0, 0))[0]
         (folder / "device_parts.json").write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 

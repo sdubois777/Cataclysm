@@ -22,7 +22,7 @@ bpy = kit.bpy
 THERE = {"Emission_Color": (1, 1, 1), "Emission_Strength": 1.0}  # there is something everywhere: nothing of this part is torn away
 
 
-def old_bone(light=1.0):
+def old_bone(light=1.0, there=True):
     """Bone that lay in the earth: yellow-grey, brown in its joints and cracks, grey where the surface has flaked."""
     n = kit.Nodes("fine_old_bone")
     fine, wide = n.noise(0.6, 6, 0.65, (0.25, 1, 1)), n.noise(7, 5, 0.6)
@@ -31,7 +31,7 @@ def old_bone(light=1.0):
     colour = n.mix(colour, [k * light for k in (0.300, 0.285, 0.250)], n.math("MULTIPLY", n.layer("inside"), 0.7))
     earth = n.mix((0.045, 0.032, 0.020), (0.120, 0.086, 0.052), n.fit(fine, 0.35, 0.65))
     colour = n.mix(colour, earth, n.math("MULTIPLY", n.layer("wet"), n.fit(n.noise(1.5, 5), 0.32, 0.60, 0.25, 0.92)))
-    n.set(Base_Color=n.mix((0.016, 0.011, 0.007), colour, n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.74, 0.94), Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.03), **THERE)
+    n.set(Base_Color=n.mix((0.016, 0.011, 0.007), colour, n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.74, 0.94), Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.03), **(THERE if there else {"Emission_Strength": 0.0}))
     return n.material
 
 

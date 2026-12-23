@@ -178,7 +178,7 @@ def staff() -> Body:
 def cage() -> Body:
     """A chain of four links and a cage of bent bars round the skill's embers. It hangs from nought and swings about it."""
     rng = np.random.default_rng(3130)
-    parts, z = [], 0.0
+    parts, z = [], 0.0  # the embers lie at -36.7: `LIGHTS`
     for k in range(4):
         a = TAU * (np.arange(9) % 8) / 8
         ring = np.stack((1.9 * np.sin(a), 0 * a, z - 2.6 + 3.3 * np.cos(a)), 1)
@@ -214,11 +214,19 @@ def cage() -> Body:
 PARTS = {
     "IronJaw_frame": (jaw_frame, (0, 0, 0), (0, 0, 0), (0, 0, 0)),
     "IronJaw_plate": (jaw_plate, (0, 0, 3.0), (0, 0, 0), (0, 0, 0)),
-    "IronJaw_jaw_left": (lambda: jaw(1), (0, 0, 4.0), (6, 0, 0), (78, 0, 0)),
-    "IronJaw_jaw_right": (lambda: jaw(-1), (0, 0, 4.0), (-6, 0, 0), (-78, 0, 0)),
+    "IronJaw_jaw_left": (lambda: jaw(1), (0, 0, 4.0), (6, 0, 0), (84, 0, 0)),
+    "IronJaw_jaw_right": (lambda: jaw(-1), (0, 0, 4.0), (-6, 0, 0), (-84, 0, 0)),
     "LanternStaff_staff": (staff, (0, 0, 0), (0, 0, 0), (0, 0, 0)),
     "LanternStaff_cage": (cage, tuple(HOOK), (0, 0, 0), (0, -42, 0)),
 }
+
+#: Where the skill's light burns, measured from the turning point of the part that carries it.
+LIGHTS = {"IronJaw_plate": (0.0, 0.0, 4.0), "LanternStaff_cage": (0.0, 0.0, -36.7)}
+
+
+def for_unreal(at, turns):
+    """A place and a turn as Unreal takes them: its y runs the other way, and a turn is pitch, yaw and roll."""
+    return [at[0], -at[1], at[2]], [-turns[1], -turns[2], turns[0]]
 
 
 # what is photographed ----------------------------------------------------------------------------------------------------------------------
@@ -281,9 +289,9 @@ def fine_embers(many=700):
     """Broken coals with light between them."""
     x, y = (k.ravel() for k in np.meshgrid(np.linspace(-10, 10, many), np.linspace(-10, 10, many), indexing="ij"))
     at = np.stack((x, y, 0 * x), -1)
-    gap = step(ridges(at + 0.8 * noise(at, 3, 181)[:, None], 3.4, 182, 2), 0.70, 0.93)
+    gap = step(ridges(at + 0.9 * noise(at, 2.4, 181)[:, None], 2.7, 182, 2), 0.76, 0.97)
     lumps = noise(at, 1.9, 183) + 0.4 * noise(at, 0.7, 184)
-    heat = np.clip(gap * (0.45 + 0.8 * step(noise(at, 5.5, 185), -0.4, 0.5)) + 0.10 * np.clip(noise(at, 1.1, 186), 0, 1), 0, 1)
+    heat = np.clip(gap**1.4 * (0.40 + 0.9 * step(noise(at, 5.5, 185), -0.4, 0.5)) + 0.16 * step(noise(at, 4.0, 187), -0.2, 0.6) * np.clip(0.6 + noise(at, 0.8, 186), 0, 1), 0, 1)
     return np.stack((x, y, 0.35 * lumps - 0.55 * gap), -1), _open_grid(many, many), {"open": np.clip(1 - gap, 0, 1), "rim": step(lumps, 0.3, 0.8), "throat": heat}
 
 

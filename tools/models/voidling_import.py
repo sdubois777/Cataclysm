@@ -51,12 +51,12 @@ def bring(source, name, options=None, factory=None):
     return made
 
 
-def pictures(thing="voidling", title="Voidling"):
+def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
     out = {}
-    for name in ("colour", "normal", "rough_shade_glow"):
+    for name in ("colour", "normal", third):
         made = bring(f"{FOLDER}/{thing}_{name}.png", f"T_{title}_{name}")
         made.set_editor_property("srgb", name == "colour")
-        kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, "rough_shade_glow": unreal.TextureCompressionSettings.TC_MASKS}
+        kind = {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, third: unreal.TextureCompressionSettings.TC_MASKS}
         made.set_editor_property("compression_settings", kind.get(name, unreal.TextureCompressionSettings.TC_DEFAULT))
         assets.save_loaded_asset(made)
         out[name] = made
