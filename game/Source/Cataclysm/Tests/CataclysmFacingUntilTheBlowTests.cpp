@@ -24,7 +24,8 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * THE BODY FACES THE AIM FROM THE PRESS UNTIL THE BLOW, ruled 2026-12-22, and what the blow leaves lies the way it struck.
+ * THE BODY FACES THE AIM FROM THE PRESS UNTIL THE SWING IS OVER, ruled 2026-12-22, and what the blow leaves lies the way it
+ * struck.
  *
  * WHAT WAS WRONG. A skill turned the player to its aim at the press, and walking turned the body back within a few frames,
  * before the blow landed. The blow then struck the aim, while the slag it leaves was laid along the body's direction.
@@ -178,9 +179,75 @@ bool FCataclysmFacingAWalkingPlayersSlagTest::RunTest(const FString&)
 	TestTrue(TEXT("and 3 m to its side"), Slag->Covers(FVector(3.0f * M, 2.0f * M, 0.0f)));
 	TestFalse(TEXT("AND NOT WHERE THE WALK OR THE AIM BEFORE WOULD HAVE LAID IT: 2 m along +X and 3 m along -Y"), Slag->Covers(FVector(2.0f * M, -3.0f * M, 0.0f)));
 
+	// AFTER THE BLOW, with a hold of half a second set by hand so that its end does not depend on the swing's length.
+	Walker.Player->FaceTheAimDuring(Walker.Strike, 0.5f);
+	Walker.Player->KeepTheFacingOfTheBlow(Walker.Strike);
+	float TurnedBetween = 0.0f;
+	for (int32 Step = 0; Step < 9; ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, FrameSeconds, FrameSeconds);
+		Walker.Player->Tick(FrameSeconds);
+		Walker.Walks();
+		TurnedBetween = FMath::Max(TurnedBetween, FMath::Abs(FMath::FindDeltaAngleDegrees(Walker.Yaw(), 90.0f)));
+	}
+	TestTrue(FString::Printf(TEXT("AFTER THE BLOW THE BODY KEEPS THE WAY IT STRUCK UNTIL THE SWING IS OVER (%.1f degrees off at most)"),
+							 TurnedBetween),
+			 TurnedBetween < 1.0f);
+
+	CataclysmTestWorld::RunClock(World, 0.1f, FrameSeconds);
 	Walker.Player->Tick(FrameSeconds);
 	Walker.Walks();
-	TestEqual(TEXT("AFTER THE BLOW THE BODY TURNS WITH THE WALK AGAIN"), Walker.Yaw(), 0.0f, 1.0f);
+	TestEqual(TEXT("AND THEN IT TURNS WITH THE WALK AGAIN"), Walker.Yaw(), 0.0f, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFacingAHeldAttackTest,
+	"Cataclysm.FacingUntilTheBlow.AHeldAttacksBodyDoesNotTurnBetweenTwoBlows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The key is held: every frame asks for the next use, and the game accepts it when the swing before it is over. */
+bool FCataclysmFacingAHeldAttackTest::RunTest(const FString&)
+{
+	using namespace CataclysmFacingUntilTheBlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWalkingStriker Walker(World);
+	if (!TestNotNull(TEXT("set-up: a player holding a strike"), Walker.Strike))
+	{
+		return false;
+	}
+	// NO COOLDOWN, as a basic attack and a Heavy have none. While a held skill waits for one, walking turns the body.
+	Walker.Strike->CooldownOverride = 0.0f;
+	if (!TestTrue(TEXT("set-up: its blow waits for its swing"), Walker.Presses()))
+	{
+		return false;
+	}
+
+	constexpr float ShortFrame = 1.0f / 60.0f;
+	int32 Blows = 0;
+	float FarthestOff = 0.0f;
+	for (int32 Step = 0; Step < 300 && Blows < 2; ++Step)
+	{
+		const bool bWaited = Walker.Strike->IsWaitingForTheSwingToConnect();
+		CataclysmTestWorld::RunClock(World, ShortFrame, ShortFrame);
+		Blows += bWaited && !Walker.Strike->IsWaitingForTheSwingToConnect() ? 1 : 0;
+		if (!Walker.Strike->IsWaitingForTheSwingToConnect())
+		{
+			Walker.Presses();
+		}
+		Walker.Player->Tick(ShortFrame);
+		Walker.Walks();
+		FarthestOff = FMath::Max(FarthestOff, FMath::Abs(FMath::FindDeltaAngleDegrees(Walker.Yaw(), 90.0f)));
+	}
+	TestEqual(TEXT("set-up: two blows landed"), Blows, 2);
+	TestTrue(FString::Printf(TEXT("THE BODY DOES NOT TURN BETWEEN THEM, though the player walks sideways (%.1f degrees off at most)"),
+							 FarthestOff),
+			 FarthestOff < 1.0f);
 	return true;
 }
 

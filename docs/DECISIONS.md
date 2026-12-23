@@ -46,14 +46,23 @@ an end. **A judgement, and the recommendation:** when the player walks, every sk
 because here the player walks on at 70% speed while a skill is in use (the owner, 2026-12-06); when the player stands, the whole body plays
 it. Path of Exile 2's planted feet would slide here. No source was found for how Diablo IV treats the legs.
 
-**THE BODY FACES THE AIM FROM THE PRESS UNTIL THE BLOW HAS LANDED, AND NO LONGER.** Ruled by the coordinating session on 2026-12-22. It
-completes the owner's decision of 2026-09-01, that a skill turns the character to what it is hitting: until now walking turned the body back
-within a few frames, before the blow landed. It is more than a picture:
+**THE BODY FACES THE AIM FROM THE PRESS UNTIL THE SWING IS OVER.** Ruled by the coordinating session on 2026-12-22. It completes the owner's
+decision of 2026-09-01, that a skill turns the character to what it is hitting: until now walking turned the body back within a few frames,
+before the blow landed. It is more than a picture:
 - What a strike leaves along the body's direction now lies the way the blow struck, also when the player walks: Molten Cleave's slag,
   Earthquake's star, Upthrust's ridge and the bowls that open in a line.
 - A blow in the player's back is judged by the new facing too, without an exception.
-- The body follows the aim while the blow waits. It faces the cursor, not each enemy in turn, when a skill strikes many.
+- The body follows the aim until the blow and then keeps the way the blow struck. It faces the cursor, not each enemy in turn, when a skill
+  strikes many.
+- **A held attack never turns the body back between two blows.** The hold lasts the swing's whole time, the one attack speed sets, and not
+  only the clip's: a clip may be shorter than the time between two swings.
+- **It ends at once** when a movement skill starts, when the swing is cancelled or cut short, when the player is stunned or knocked down, and
+  when somebody else pushes or pulls the player. A creature's tether that drags the player does not end it yet.
 - A skill whose blow waits for nothing, and a use cast from another place, hold nobody.
+
+**THE LEGS WALK ON.** The player plays `ABP_Player`, our copy of the engine template's `ABP_Unarmed`, made by
+`tools/generate_player_animation.py`. Standing, a clip moves the whole body; walking, only what is above the hips, with 0.15 seconds between
+the two. The Corrupted Stalker, the player's double, plays it too.
 
 ---
 

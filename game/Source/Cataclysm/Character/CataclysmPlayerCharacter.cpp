@@ -158,8 +158,10 @@ const TCHAR* ACataclysmPlayerCharacter::BodyMeshPath =
 		 "SKM_Manny_Simple.SKM_Manny_Simple");
 
 const TCHAR* ACataclysmPlayerCharacter::AnimationBlueprintPath =
+	// OUR COPY OF `ABP_Unarmed`, in which the legs walk on while a clip plays above the hips. Made by
+	// `tools/generate_player_animation.py`, 2026-12-22. What comments here say of `ABP_Unarmed`'s walk holds for it too.
 	TEXT("/Game/Characters/Mannequins/Anims/Unarmed/"
-		 "ABP_Unarmed.ABP_Unarmed_C");
+		 "ABP_Player.ABP_Player_C");
 
 const TCHAR* ACataclysmPlayerCharacter::AttackAnimationFolder =
 	TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack");
@@ -985,31 +987,58 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 		DeltaSeconds, CameraZoomInterpSpeed);
 }
 
-void ACataclysmPlayerCharacter::FaceTheAimUntilTheBlowOf(UCataclysmSkillTemplate* Skill)
+void ACataclysmPlayerCharacter::FaceTheAimDuring(UCataclysmSkillTemplate* Skill, float Seconds)
 {
+	const UWorld* World = GetWorld();
 	FacesTheAimOf = Skill;
-	// OFF, OR THE MOVEMENT COMPONENT TURNS A WALKING BODY BACK TO THE WAY IT WALKS between two ticks. `KeepFacingTheAim`
+	FacesTheAimUntil = World ? World->GetTimeSeconds() + Seconds : 0.0;
+	// OFF, OR THE MOVEMENT COMPONENT TURNS A WALKING BODY BACK TO THE WAY IT WALKS between two ticks. `StopFacingTheAim`
 	// switches it on again.
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	SetActorTickEnabled(true);
 }
 
+void ACataclysmPlayerCharacter::KeepTheFacingOfTheBlow(const UCataclysmSkillTemplate* Skill)
+{
+	if (FacesTheAimOf == Skill)
+	{
+		FacesTheAimOf.Reset();
+	}
+}
+
+void ACataclysmPlayerCharacter::StopFacingTheAim()
+{
+	if (FacesTheAimUntil > 0.0)
+	{
+		FacesTheAimOf.Reset();
+		FacesTheAimUntil = 0.0;
+		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+}
+
 bool ACataclysmPlayerCharacter::KeepFacingTheAim()
 {
-	if (FacesTheAimOf.IsExplicitlyNull())
+	if (FacesTheAimUntil <= 0.0)
 	{
 		return false;
 	}
+	const UWorld* World = GetWorld();
+	const bool bBlowIsToCome = !FacesTheAimOf.IsExplicitlyNull();
 	UCataclysmSkillTemplate* const Skill = FacesTheAimOf.Get();
-	if (Skill && Skill->IsWaitingForTheSwingToConnect() && !UCataclysmSkillEffects::IsDead(this))
+	// A USE CANCELLED BEFORE ITS BLOW WAITS FOR NOTHING ANY MORE, and gives the turning back although its time still runs.
+	const bool bCancelled = bBlowIsToCome && !(Skill && Skill->IsWaitingForTheSwingToConnect());
+	if (bCancelled || !World || World->GetTimeSeconds() >= FacesTheAimUntil || UCataclysmSkillEffects::CannotAct(this)
+		|| UCataclysmSkillEffects::IsDead(this))
+	{
+		StopFacingTheAim();
+		return false;
+	}
+	// BEFORE THE BLOW THE BODY FOLLOWS THE AIM; after it, it keeps the way the blow struck.
+	if (Skill)
 	{
 		Skill->FaceTheAim();
-		return true;
 	}
-	// THE BLOW HAS LANDED, OR ITS SKILL WAS CANCELLED OR IS GONE: walking turns the body again.
-	FacesTheAimOf.Reset();
-	GetCharacterMovement()->bOrientRotationToMovement = true;
-	return false;
+	return true;
 }
 
 void ACataclysmPlayerCharacter::ContinueFollowThrough()

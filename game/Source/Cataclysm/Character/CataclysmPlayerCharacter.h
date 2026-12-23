@@ -396,11 +396,18 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/**
-	 * Keep the body facing `Skill`'s aim until the blow it waits for has landed, while the legs walk where they walk.
-	 * Ruled 2026-12-22: before that, a walking player turned back to the way it walked before its blow landed. Called by
-	 * `UCataclysmSkillTemplate::WhenTheSwingConnects`; a later use takes the place of an earlier one.
+	 * Keep the body facing `Skill`'s aim for `Seconds`, its swing's whole time, while the legs walk where they walk. Ruled
+	 * 2026-12-22: before that, a walking player turned back to the way it walked before its blow landed. Called by
+	 * `UCataclysmSkillTemplate::WhenTheSwingConnects`; a later use takes the place of an earlier one. It ends early when the
+	 * use is cancelled before its blow, when the player cannot act (a stun, a knock-down) and by `StopFacingTheAim`.
 	 */
-	void FaceTheAimUntilTheBlowOf(UCataclysmSkillTemplate* Skill);
+	void FaceTheAimDuring(UCataclysmSkillTemplate* Skill, float Seconds);
+
+	/** The blow of `Skill` lands now: the body follows its aim no longer, and keeps the way the blow struck. */
+	void KeepTheFacingOfTheBlow(const UCataclysmSkillTemplate* Skill);
+
+	/** Walking turns the body again, at once: a movement skill, a swing cut short, a player pushed or pulled. */
+	void StopFacingTheAim();
 
 	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
@@ -1276,11 +1283,14 @@ private:
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
 
-	/** Turn to the aim of the skill whose blow is waiting, or give the turning back to walking. Whether one is waiting. */
+	/** One frame of `FaceTheAimDuring`. Whether the body is still held. */
 	bool KeepFacingTheAim();
 
-	/** The skill whose aim the body faces until its blow. See `FaceTheAimUntilTheBlowOf`. */
+	/** The skill whose aim the body follows, until its blow. Null after it. */
 	TWeakObjectPtr<UCataclysmSkillTemplate> FacesTheAimOf;
+
+	/** The world's second at which walking turns the body again. Nought when it does already. */
+	double FacesTheAimUntil = 0.0;
 
 	/** The sight the camera was last darkened for, or 0. */
 	float SightDarknessRadius = 0.0f;

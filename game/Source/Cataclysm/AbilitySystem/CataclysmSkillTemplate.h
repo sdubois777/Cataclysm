@@ -2078,8 +2078,8 @@ protected:
 	 */
 	void WhenTheSwingConnects(TFunction<void()> Blow);
 
-	/** Whether this use turns a living player's body to its aim while its blow waits. Ruled 2026-12-22. */
-	bool TurnsItsPlayerUntilTheBlow() const;
+	/** Whether this use turns a living player's body to its aim for its swing and its blow. Ruled 2026-12-22. */
+	bool TurnsItsPlayerToTheBlow() const;
 
 	/**
 	 * How long until the swing connects, from the character that is swinging.
