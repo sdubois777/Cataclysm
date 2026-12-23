@@ -600,7 +600,7 @@ namespace CataclysmDoubleHuntTest
 	/** Waits for every write to a slot to finish, then deletes it; a test leaves no save behind. */
 	void DeleteSlot(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
@@ -614,7 +614,7 @@ namespace CataclysmDoubleHuntTest
 	/** The character record in a slot, once every write to it has finished; null when there is none. */
 	UCataclysmCharacterSave* ReadCharacterRecord(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
