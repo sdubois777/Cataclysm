@@ -28,6 +28,16 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
 
+	/** Whether the user of this skill is pulled into the floor where it leaves (the Void Whip's Dragged Under). */
+	static bool SinksAway(FName SkillRow);
+
+	/**
+	 * A copy of `Of` as it looks and stands now, with what it holds, its middle at `At`, that is pulled straight down through the floor within
+	 * `SinkSeconds`, faster and faster. It meets nothing and strikes nothing. Null when the body has no mesh.
+	 */
+	static AActor* SinkAway(const ACharacter& Of, const FVector& At);
+	static constexpr float SinkSeconds = 0.45f;
+
 	/**
 	 * A FIGURE OF EMBERS THAT MAKES THE USER'S OWN MOVEMENT FOR THIS SKILL TOWARD ANOTHER PLACE, where the user stands, and falls to ash as
 	 * it ends: the copy a dungeon's Echo Chamber makes of a skill (2026-12-23). The user's body neither turns nor moves for it.

@@ -5,9 +5,12 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmModelRing.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestLooks.h"
@@ -238,6 +241,41 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksMostTest, "Cataclysm.VoidLooks.AtMo
 	TestNotNull(TEXT("one of a later frame is shown"), Wound(13));
 	TestTrue(TEXT("the oldest closes for it"), Worn[0]->IsEnding());
 	TestFalse(TEXT("and only that one"), Worn[1]->IsEnding());
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSinkTest, "Cataclysm.VoidLooks.DraggedUnderPullsACopyOfTheUserThroughTheFloor")
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FVector Stood(0.0, 0.0, 96.0);
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>(Stood, FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: the player wears a mesh"), Player && Player->GetMesh() && Player->GetMesh()->GetSkeletalMeshAsset()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("it is Dragged Under's"), FCataclysmSkillBodies::SinksAway(TEXT("Void_Whip_Movement")));
+	TestFalse(TEXT("and not Ashwalk's"), FCataclysmSkillBodies::SinksAway(TEXT("Demonic_Dagger_Movement")));
+	const TWeakObjectPtr<AActor> Copy = FCataclysmSkillBodies::SinkAway(*Player, Stood);
+	const UPoseableMeshComponent* Look = Copy.IsValid() ? Copy->FindComponentByClass<UPoseableMeshComponent>() : nullptr;
+	if (!TestNotNull(TEXT("A COPY OF THE BODY STAYS"), Look))
+	{
+		return false;
+	}
+	TestTrue(TEXT("in the player's own look"), Look->GetMaterial(0) == Player->GetMesh()->GetMaterial(0));
+	TestEqual(TEXT("where the player stood"), Copy->GetActorLocation(), Stood, 0.1f);
+	CataclysmTestWorld::RunClock(World, 0.25f);
+	if (!TestTrue(TEXT("it is still there half way"), Copy.IsValid()))
+	{
+		return false;
+	}
+	const double Half = Copy->GetActorLocation().Z;
+	TestTrue(TEXT("and lower"), Half < Stood.Z - 20.0);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestTrue(TEXT("IT GOES DOWN FASTER AND FASTER"), Copy.IsValid() && Half - Copy->GetActorLocation().Z > (Stood.Z - Half) * 0.15 / 0.25);
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestFalse(TEXT("and is gone within half a second"), Copy.IsValid());
+	TestEqual(TEXT("THE PLAYER IS NOT MOVED BY IT"), Player->GetActorLocation(), Stood, 0.1f);
 	return true;
 }
 

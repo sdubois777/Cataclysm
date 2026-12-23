@@ -585,6 +585,11 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		FCataclysmSkillBodies::FallToAsh(*Self, At, TypeItsEffectsAreDrawnAs());
 	}
+	// NOT FROM A TRAP OR A GADGET: whoever stands elsewhere is not pulled into the floor there.
+	else if (Moment == ECataclysmVisualMoment::Leave && !StartsElsewhere() && FCataclysmSkillBodies::SinksAway(LooksAs()))
+	{
+		FCataclysmSkillBodies::SinkAway(*Self, At);
+	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && !bFreeRepeatHasOrigin && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
 		FCataclysmSkillBodies::Heat(*Self, TypeItsEffectsAreDrawnAs());
