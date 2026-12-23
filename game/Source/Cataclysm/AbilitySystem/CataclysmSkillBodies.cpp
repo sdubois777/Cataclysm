@@ -14,18 +14,15 @@
 
 namespace CataclysmSkillBodiesFile
 {
-	constexpr const TCHAR* EmbersPath = TEXT("/Game/Effects/Materials/M_FX_BodyEmbers.M_FX_BodyEmbers");
-	constexpr const TCHAR* HeatPath = TEXT("/Game/Effects/Materials/M_FX_BodyHeat.M_FX_BodyHeat");
-
 	/** Asked of the disk once and kept. */
 	UMaterialInterface* Embers()
 	{
-		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, EmbersPath));
+		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, FCataclysmSkillBodies::EmbersPath));
 		return Kept.Get();
 	}
 	UMaterialInterface* HeatMaterial()
 	{
-		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, HeatPath));
+		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, FCataclysmSkillBodies::HeatPath));
 		return Kept.Get();
 	}
 

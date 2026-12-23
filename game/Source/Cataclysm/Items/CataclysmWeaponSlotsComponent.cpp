@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmUndesignedSkill.h"
 #include "Items/CataclysmItem.h"
 #include "Data/CataclysmDataRows.h"
@@ -507,6 +508,14 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 			*EquippedWeaponType, AvailableSkills.Num());
 		return 0;
 	}
+
+	// WHAT THEY LOOK LIKE IS LOADED NOW, while nothing waits for it.
+	TArray<FName> Looks;
+	for (const FCataclysmWeaponSkill& Skill : AvailableSkills)
+	{
+		Looks.Add(Skill.RowName.IsNone() ? Skill.LooksName : Skill.RowName);
+	}
+	FCataclysmSkillVisuals::LoadInTheBackground(Looks);
 
 	int32 Filled = 0;
 	GrantedIn = AbilitySystem;

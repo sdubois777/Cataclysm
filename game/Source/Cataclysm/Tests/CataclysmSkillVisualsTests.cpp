@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -414,6 +415,32 @@ bool FCataclysmSkillVisualsSwitchTest::RunTest(const FString&)
 	TestTrue(TEXT("on"), FCataclysmSkillVisuals::HasOwn(FName(Heavy)));
 	Switch->Set(0, ECVF_SetByConsole);
 	TestFalse(TEXT("off"), FCataclysmSkillVisuals::HasOwn(FName(Heavy)));
+	return true;
+}
+
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsFilesTest,
+							 "Cataclysm.SkillVisuals.AWeaponsLooksAreAllAskedForWhenItComesIntoTheHand")
+
+bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
+{
+	const FName Dagger[] = {TEXT("Demonic_Dagger_Basic"), TEXT("Demonic_Dagger_Heavy"), TEXT("Demonic_Dagger_Movement"),
+							TEXT("Demonic_Dagger_Special"), TEXT("Demonic_Dagger_Support"), TEXT("Demonic_Dagger_Ultimate")};
+	const TArray<FString> Files = FCataclysmSkillVisuals::FilesOf(Dagger);
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path),
+				  FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+	}
+	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the movement %s"), Movement.Path), Files.Contains(Movement.Path),
+				  FString(Movement.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+	}
+	TestTrue(TEXT("the material a body falls to ash with"), Files.Contains(FCataclysmSkillBodies::EmbersPath));
+	TestTrue(TEXT("the outline"), Files.Contains(FCataclysmSkillBodies::HeatPath));
+	TestTrue(TEXT("the ground"), Files.Contains(UCataclysmGroundEffect::OwnSystemPathFor(TEXT("Demonic"))));
+	const FName Undrawn[] = {TEXT("War_Sword_Heavy"), NAME_None};
+	TestEqual(TEXT("a skill without looks of its own asks for none"), FCataclysmSkillVisuals::FilesOf(Undrawn).Num(), 0);
 	return true;
 }
 

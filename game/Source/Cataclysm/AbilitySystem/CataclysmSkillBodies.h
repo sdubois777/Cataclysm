@@ -36,4 +36,8 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	static void EndHeat(const ACharacter& Body);
 
 	static constexpr float AshSeconds = 0.8f;
+
+	/** The two materials. */
+	static constexpr const TCHAR* EmbersPath = TEXT("/Game/Effects/Materials/M_FX_BodyEmbers.M_FX_BodyEmbers");
+	static constexpr const TCHAR* HeatPath = TEXT("/Game/Effects/Materials/M_FX_BodyHeat.M_FX_BodyHeat");
 };

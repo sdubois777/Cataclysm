@@ -86,6 +86,15 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Whether this skill draws effects of its own: it has rows, and each one's effect loads. */
 	static bool HasOwn(FName SkillRow);
 
+	/** The files everything these skills show is in: effects, movements, and the materials for a body. Each once. */
+	static TArray<FString> FilesOf(TConstArrayView<FName> SkillRows);
+
+	/**
+	 * Loads those while the game runs on. Asked when a weapon comes into the hand, because the first use of each skill
+	 * loaded them and stopped the game for it (0.4 seconds more on the first frame of a fight, measured 2026-12-22).
+	 */
+	static void LoadInTheBackground(TConstArrayView<FName> SkillRows);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 

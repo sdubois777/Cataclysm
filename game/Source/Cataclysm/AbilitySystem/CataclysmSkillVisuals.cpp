@@ -4,12 +4,20 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
+#include "Cataclysm.h"
 #include "Components/SceneComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
+#include "Misc/PackageName.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -114,9 +122,11 @@ namespace CataclysmSkillVisualsFile
 		{
 			return Before->Get();
 		}
+		const bool bWasThere = FindObject<UNiagaraSystem>(nullptr, Path) != nullptr;
 		UNiagaraSystem* System = Cast<UNiagaraSystem>(FCataclysmParticleEffect::Load(Path));
 		if (System)
 		{
+			UE_CLOG(!bWasThere, LogCataclysm, Log, TEXT("LOOKS: %s was loaded at its first use"), Path);
 			// KEPT ALIVE, as `UCataclysmStrikeEffect` keeps its system: nothing else refers to it.
 			System->AddToRoot();
 		}
@@ -212,6 +222,83 @@ bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
 		}
 	}
 	return bHasRows;
+}
+
+TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows)
+{
+	TArray<FString> Files;
+	for (const FCataclysmSkillVisual& Visual : CataclysmSkillVisualsFile::Rows)
+	{
+		if (SkillRows.Contains(FName(Visual.SkillRow)))
+		{
+			Files.AddUnique(Visual.Path);
+		}
+	}
+	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
+	{
+		if (SkillRows.Contains(FName(Movement.SkillRow)))
+		{
+			Files.AddUnique(Movement.Path);
+		}
+	}
+	for (const FName Row : SkillRows)
+	{
+		if (FCataclysmSkillBodies::FallsToAsh(Row))
+		{
+			Files.AddUnique(FCataclysmSkillBodies::EmbersPath);
+		}
+		if (FCataclysmSkillBodies::Heats(Row))
+		{
+			Files.AddUnique(FCataclysmSkillBodies::HeatPath);
+		}
+		FString Type;
+		if (Row.ToString().Split(TEXT("_"), &Type, nullptr))
+		{
+			if (const TCHAR* Ground = UCataclysmGroundEffect::OwnSystemPathFor(FName(*Type)))
+			{
+				Files.AddUnique(Ground);
+			}
+		}
+	}
+	return Files;
+}
+
+void FCataclysmSkillVisuals::LoadInTheBackground(TConstArrayView<FName> SkillRows)
+{
+	// A GAME THAT DRAWS NOTHING SHOWS NONE OF IT: the automation tests put weapons into hands thousands of times.
+	if (!FApp::CanEverRender())
+	{
+		return;
+	}
+	TArray<FSoftObjectPath> Wanted;
+	for (const FString& File : FilesOf(SkillRows))
+	{
+		const FSoftObjectPath Path(File);
+		if (!Path.ResolveObject() && FPackageName::DoesPackageExist(Path.GetLongPackageName()))
+		{
+			Wanted.Add(Path);
+		}
+	}
+	if (Wanted.IsEmpty())
+	{
+		return;
+	}
+	const double Asked = FPlatformTime::Seconds();
+	UAssetManager::GetStreamableManager().RequestAsyncLoad(Wanted, FStreamableDelegate::CreateLambda([Wanted, Asked]()
+	{
+		int32 Kept = 0;
+		for (const FSoftObjectPath& Path : Wanted)
+		{
+			if (UObject* Loaded = Path.ResolveObject())
+			{
+				// KEPT, as the first use keeps it.
+				Loaded->AddToRoot();
+				++Kept;
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("LOOKS: %d of %d files are ready, %.2f s after the weapon came into the hand"), Kept,
+			   Wanted.Num(), FPlatformTime::Seconds() - Asked);
+	}));
 }
 
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
