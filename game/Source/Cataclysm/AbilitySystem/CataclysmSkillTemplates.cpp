@@ -343,6 +343,14 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		FixedStrikePoint = AimedPointWithin(AtAimCm);
 		bStrikesAtAFixedPoint = true;
 	}
+	// AND A GADGET'S CAST OF A SKILL THAT DRAGS WHAT IT STRIKES (Many Arms' skill enchantment, VOI-WHP-U-1, 2026-12-23): the
+	// point is within the row's distance of the GADGET, toward the enemy it aims at. A trap's cast aims at the place it is
+	// cast from, so its point is that place and nothing changes. A skill that drags nobody keeps its origin, as above.
+	else if (AtAimCm > 0.0f && ForcedMovementNames(TEXT("Pull")) && FVector::Dist2D(AimPoint(), CastOrigin()) > 1.0f)
+	{
+		FixedStrikePoint = AimedPointWithin(AtAimCm);
+		bStrikesAtAFixedPoint = true;
+	}
 
 	// A ROW THAT LEAVES THE SPIN AS A STORM WHERE IT IS CAST FIXES THAT POINT NOW, AT THE PRESS (Whirlwind of Steel's
 	// skill enchantment, WAR-WHP-U-6, approved by the coordinating session 2026-12-19). A spin only, and not a free start
@@ -3257,10 +3265,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	const bool bPullsTheUser = !bFreeRepeatHasOrigin && PullsYouToTheFarthest();
 	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser || Params.bPullsToFarthest);
 	// AND A STRIKE THAT A ROW PUTS AT A POINT PULLS TO THAT POINT: "Many Arms comes out of a point up to 10 meters away and drags
-	// everything there, not to you" (VOI-WHP-U-1, approved by the owner 2026-12-23; `StrikeCastAtAimMetresStat`). NOT WHERE ITS
-	// USER STANDS ON THE POINT, whose body the enemy would be drawn into: the pull to its user goes to the same place.
+	// everything there, not to you" (VOI-WHP-U-1, approved by the owner 2026-12-23; `StrikeCastAtAimMetresStat`). NOT WHERE THE
+	// POINT IS WHERE THE USE IS CAST FROM, whose body the enemy would be drawn into: the pull to it goes to the same place.
 	const bool bPullsToItsPoint = bStrikesAtAFixedPoint && !bLeftAsAStormThisUse && CastAtAimCm() > 0.0f
-		&& FVector::Dist2D(FixedStrikePoint, Self->GetActorLocation()) > 100.0f;
+		&& FVector::Dist2D(FixedStrikePoint, CastOrigin()) > 100.0f;
 	TGuardValue<TOptional<FVector>> ToItsPoint(
 		PullsThisUseToward, bPullsToItsPoint ? TOptional<FVector>(FixedStrikePoint) : PullsThisUseToward);
 	TMap<AActor*, FVector> StoodAt;
@@ -4644,6 +4652,14 @@ int32 UCataclysmProjectileSkill::PierceWithRows() const
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
 
+	// NOT A SHOT THAT A ROW MAKES HANG BEFORE IT BURSTS, OR PULL TO WHERE IT BURSTS (Dark Star's two skill enchantments, ruled
+	// by the coordinating session 2026-12-23): a shot that pierces neither hangs nor bursts, so the general row would leave
+	// the player's own row for this skill doing nothing.
+	if (FromWornRows(HangsBeforeItBurstsSecondsStat) > 0.0f || FromWornRows(PullsToWhereItBurstsStat) > 0.0f)
+	{
+		return Params.Pierce;
+	}
+
 	// A FLAG, ASKED WITH THE SKILL'S TAGS, so a row restricted to spells reaches spells and nothing else. Above
 	// nought, the skill pierces all: the count the designed piercing skills state, unless it states more.
 	const float All = Mine
@@ -5176,6 +5192,15 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	Shot->HangsForSeconds = FromWornRows(HangsBeforeItBurstsSecondsStat);
 	Shot->HangDrawsWithinCm = FromWornRows(HoleDrawsWithinMetresStat) * 100.0f;
 	Shot->HangDrawsCmPerSecond = FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f;
+	// AND THE PULL OF ITS BURST WITH IT, since the skill may be gone when it bursts: a change of weapon takes every skill back.
+	if (Shot->HangsForSeconds > 0.0f && ForcedMovementNames(TEXT("Pull")))
+	{
+		Shot->ItsOwnPullCm = Params.ForcedMovementDistanceCm;
+		if (bFreeRepeatHasOrigin)
+		{
+			Shot->ItsOwnPullGoesTo = CastOrigin();
+		}
+	}
 	if (Shot->SplitsInto > 0 || Shot->SplintersAtEndInto > 0 || Shot->BreakBounces > 0)
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
@@ -8041,6 +8066,22 @@ int32 UCataclysmProjectileSkill::Land()
 	// THE PIERCE A ROW GIVES COUNTS AS THE SKILL'S OWN. Ruled 2026-10-07: "Spells pierce through all enemies in
 	// their path" makes a spell's beam hit along its line and not in a radius where it was aimed.
 	const int32 Pierces = PierceWithRows();
+
+	// WHOEVER A ROW DRAGS TO THE POINT FIRST (Crush, 2026-12-23): see `ProjectileDragsFirstWithinMetresStat`. FOR A BEAM TOO,
+	// whose line ends at the point. AND WHERE HEAVIEST BODY TAKES THEM TO THE STRONGEST ENEMY INSTEAD, IT STRIKES THERE: "an
+	// area skill that pulls before it strikes then strikes there" (the Singularity's tree). Asked before anybody is moved.
+	if (const float DragsFirstCm = FromWornRows(ProjectileDragsFirstWithinMetresStat) * 100.0f; DragsFirstCm > 0.0f)
+	{
+		const AActor* const Heaviest = UCataclysmEnemyMoves::HeaviestNear(Self, Destination);
+		const FVector There = Heaviest ? Heaviest->GetActorLocation() : Destination;
+		const TArray<AActor*> Dragged = DragToward(Destination, DragsFirstCm, /*MostCm=*/0.0f, /*bBeforeTheStrike=*/true,
+												   [](const AActor*) { return false; });
+		if (Heaviest && Dragged.ContainsByPredicate([Heaviest](const AActor* Each) { return Each != Heaviest; }))
+		{
+			Destination = There;
+		}
+	}
+
 	if (Pierces > 0)
 	{
 		// Pierce is how many it passes THROUGH, so it hits one more than that.
@@ -8055,9 +8096,6 @@ int32 UCataclysmProjectileSkill::Land()
 			return UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Destination, ScaledRadiusCm(),
 															Params.MaxTargets);
 		};
-		// WHOEVER A ROW DRAGS TO THE POINT FIRST (Crush, 2026-12-23): see `ProjectileDragsFirstWithinMetresStat`.
-		DragToward(Destination, FromWornRows(ProjectileDragsFirstWithinMetresStat) * 100.0f, /*MostCm=*/0.0f,
-				   /*bBeforeTheStrike=*/true, [](const AActor*) { return false; });
 		// WHOEVER COLLAPSING STAR OR BLACK STAR PULLS FIRST, and the landing is where they are pulled to.
 		Destination = GatherBeforeTheStrike(Destination);
 		Targets = InReach();
@@ -8065,7 +8103,12 @@ int32 UCataclysmProjectileSkill::Land()
 		if (!bPulledAtDelayStart && PullsBeforeItStrikes())
 		{
 			bPulledFirst = false;
-			if (const TOptional<FVector> There = PullToTheStrongestFirst(Destination, Targets))
+			// BUT NOT ONE THAT A ROW MAKES PULL TO ITS USER (Snatch, 2026-12-23): it does not pull to where it strikes, and each
+			// pull asks for the strongest enemy near the user by itself.
+			const TOptional<FVector> There = FromWornRows(PullsToItsUserStat) > 0.0f
+				? TOptional<FVector>()
+				: PullToTheStrongestFirst(Destination, Targets);
+			if (There)
 			{
 				Destination = There.GetValue();
 				Targets = InReach();
@@ -8076,6 +8119,17 @@ int32 UCataclysmProjectileSkill::Land()
 	}
 	// AND THOSE IT ARCS ON TO, WHEN A ROW SAYS SO (Compel's skill enchantment, DEM-STF-H-2, 2026-12-21), struck with them.
 	Targets.Append(EnemiesItArcsOnTo(Targets));
+
+	// THE ENEMY NEAREST THE USER FIRST, WHERE A ROW MAKES IT PULL TO ITS USER (Snatch, 2026-12-23), so none is stopped by the
+	// body of one that has yet to come the same way: they were listed from where it landed.
+	if (Params.bPullsToLandingPoint && FromWornRows(PullsToItsUserStat) > 0.0f)
+	{
+		const FVector Feet = CastOrigin();
+		Targets.Sort([&Feet](const AActor& A, const AActor& B)
+		{
+			return FVector::DistSquared2D(A.GetActorLocation(), Feet) < FVector::DistSquared2D(B.GetActorLocation(), Feet);
+		});
+	}
 
 	// AND THE USER ITSELF, WHEN ITS DEPLOYABLE CAST THIS AND IT STANDS INSIDE THE RADIUS IT LANDS IN. Ruled 2026-10-19
 	// (B2, B5), for "Your deployables and traps deal full damage to you if you are within their blast radius". NOT A
@@ -11217,9 +11271,11 @@ void UCataclysmSelfBuffSkill::DragAtItsEnd()
 		return;
 	}
 	// TO THE HOLDER'S FEET, whoever cast it: the buff is on the holder. MOVED BEFORE HELD, as every blow that does both.
+	// OUTSIDE THE HALVING, ruled by the coordinating session 2026-12-23: the buff's own blows drag the same enemies for its
+	// whole length, so a halved last drag would move them a few centimetres, and "dragged to your feet" must be true.
 	const float Seconds = FromWornRows(BuffEndKnocksDownSecondsStat);
 	for (AActor* Each : DragToward(Self->GetActorLocation(), WithinCm, /*MostCm=*/0.0f, /*bBeforeTheStrike=*/false,
-								   [](const AActor*) { return false; }))
+								   [](const AActor*) { return false; }, /*bOutsideTheHalving=*/true))
 	{
 		if (Seconds > 0.0f && IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
 		{

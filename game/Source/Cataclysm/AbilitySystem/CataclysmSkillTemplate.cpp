@@ -6344,7 +6344,8 @@ float UCataclysmSkillTemplate::FromWornRows(const TCHAR* Stat) const
 
 TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float WithinCm, float MostCm,
 													bool bBeforeTheStrike,
-													TFunctionRef<bool(const AActor*)> LeavesOut) const
+													TFunctionRef<bool(const AActor*)> LeavesOut,
+													bool bOutsideTheHalving) const
 {
 	AActor* Self = Avatar();
 	TArray<AActor*> Dragged;
@@ -6357,6 +6358,7 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 
 	FCataclysmPullRules Rules;
 	Rules.bStaysAPull = bBeforeTheStrike;
+	Rules.bOutsideTheHalving = bOutsideTheHalving;
 	Rules.bCatchesOthers = Dragged.Num() > 1;
 	for (AActor* Each : Dragged)
 	{
@@ -6444,8 +6446,9 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		Rules.bCarriedAlong = Names(TEXT("Drag"));
 
 		// TWO ROWS OF THE VOID'S ENCHANTMENTS SAY WHERE FIRST (2026-12-23), before every point the skill has of its own.
-		// DARK STAR'S, TO THE MIDDLE OF ITS BURST, the whole way (`PullsToWhereItBurstsStat`).
-		if (ItsShotBurstsAt.IsSet() && FromWornRows(PullsToWhereItBurstsStat) > 0.0f)
+		// DARK STAR'S, TO THE MIDDLE OF ITS BURST, the whole way (`PullsToWhereItBurstsStat`). SET ONLY FOR A BURST THAT PULLS
+		// THERE, so a star thrown with the row keeps it when the row is taken off before it bursts.
+		if (ItsShotBurstsAt.IsSet())
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, ItsShotBurstsAt.GetValue(), /*DistanceCm=*/0.0f, Rules);
 		}
@@ -6985,6 +6988,9 @@ void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area
 	TGuardValue<bool> NotPulledYet(bPulledFirst, false);
 	TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
 										   PullsBeforeItStrikes() ? TOptional<FVector>(Centre) : PullsThisUseToward);
+	// AND A BURST THAT PULLS TO ITS OWN CENTRE PULLS TO THIS ONE'S (Dark Star's enchantment, 2026-12-23).
+	TGuardValue<TOptional<FVector>> Bursting(
+		ItsShotBurstsAt, FromWornRows(PullsToWhereItBurstsStat) > 0.0f ? TOptional<FVector>(Centre) : ItsShotBurstsAt);
 
 	// AN ATTACK OF ITS OWN, which counts whom it strikes together, AT NO LESS THAN THE FIRST BOUGHT: Berserking emptied the bar
 	// on that one, and both are the same use.

@@ -608,10 +608,10 @@ public:
 	void FrightenAfterAKill(const TArray<AActor*>& StruckByTheSwing);
 
 	/**
-	 * `strike_drags_its_target_from_metres`: "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck"
-	 * (VOI-FST-U-1, approved by the owner 2026-12-23). For a strike that takes one enemy: it finds that enemy as far as the row
-	 * says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT THEN STANDS. A BOSS IS NOT
-	 * DRAGGED: "A Boss is struck where it stands", the remark beside the sentence on the approved page. No gameplay attribute.
+	 * `strike_drags_its_target_from_metres`: "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck. A Boss
+	 * is struck where it stands" (VOI-FST-U-1, approved by the owner 2026-12-23). For a strike that takes one enemy: it finds
+	 * that enemy as far as the row says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT
+	 * THEN STANDS. A BOSS IS NOT DRAGGED. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeDragsItsTargetFromMetresStat;
 

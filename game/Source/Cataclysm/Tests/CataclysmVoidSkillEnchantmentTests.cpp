@@ -361,9 +361,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidRipAwayMadnessTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Rip Away tears out an eye: the enemy goes mad for 3 seconds and attacks whatever is nearest to it". The creature struck
- * is mad 2.7 seconds on and not 3.3 seconds on. THE CONTROLS: a boss struck by it does not go mad, and without the row
- * nobody does. What a mad creature then attacks is Madness's own rule, checked with that rule's tests.
+ * "Rip Away tears out an eye: the enemy goes mad for 3 seconds and attacks whatever is nearest to it. A Boss does not
+ * go mad". The creature struck is mad 2.7 seconds on and not 3.3 seconds on. A boss struck by it does not go mad. THE
+ * CONTROL: without the row nobody does. What a mad creature then attacks is Madness's own rule, checked with that rule's tests.
  */
 bool FCataclysmVoidRipAwayMadnessTest::RunTest(const FString&)
 {

@@ -1717,7 +1717,18 @@ float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Held) co
 	// RAISED BY "Gadgets have 20%-40% increased attack range", with this gadget's type tags, as `Spawn` raises a
 	// type's reach; a multiplier of nought or less keeps the stated figure, as there.
 	const float Multiplier = UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_range"), TypeTags);
-	return Stated * (Multiplier > 0.0f ? Multiplier : 1.0f);
+	const float Reach = Stated * (Multiplier > 0.0f ? Multiplier : 1.0f);
+
+	// AND AS FAR AS THE PLAYER'S ROW DRAGS THE ONE ENEMY OF THIS STRIKE FROM (Swallow, 2026-12-23), which the cast from here
+	// looks for by the same row (`UCataclysmStrikeSkill::DragsItsTargetFromCm`). NOT RAISED by the row above, which does not
+	// widen how far that drag looks.
+	const UCataclysmAbilitySystemComponent* Theirs = Skill.Shape == ECataclysmSkillShape::Strike && Skill.Params.MaxTargets == 1
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner))
+		: nullptr;
+	const float DragsFromCm = Theirs
+		? Theirs->StatForSkill(FName(UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat), Skill.Tags, 0.0f) * 100.0f
+		: 0.0f;
+	return FMath::Max(Reach, DragsFromCm);
 }
 
 bool ACataclysmMinion::SkillGadgetMayCast(const FCataclysmWeaponSkill& Held)

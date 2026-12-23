@@ -370,12 +370,27 @@ public:
 	 * HOW LONG IT HANGS WHERE IT STOPS BEFORE IT BURSTS, in seconds, and what it draws meanwhile: "Dark Star hangs at its point
 	 * for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second" (VOI-GS-S-2,
 	 * approved by the owner 2026-12-23). Only for a shot that bursts where it stops; the burst is the one it was fired with.
-	 * While it hangs it moves nowhere, strikes nobody and is not finished. One stopped by anything but its own flight bursts
-	 * at once (`StopWhereItIs`). Nought for every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 * While it hangs it moves nowhere, strikes nobody and is not finished. IT HANGS WHEREVER ITS FLIGHT ENDS: at the point it was
+	 * aimed at, or before it, at the enemy or the wall it met. Only one ended by `StopWhereItIs` bursts at once. Nought for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
 	 */
 	float HangsForSeconds = 0.0f;
 	float HangDrawsWithinCm = 0.0f;
 	float HangDrawsCmPerSecond = 0.0f;
+
+	/**
+	 * THE PULL OF ITS BURST, FOR A SHOT THAT HANGS, in centimetres (nought for the whole way), and the place it goes to when that
+	 * is not where the firer stands. What the burst pulls by when the skill that fired it is gone; with the skill there, the
+	 * skill lays it (`UCataclysmSkillTemplate::LayWhatALandedShotCarries`). A change of weapon takes every skill back, and "let
+	 * the star carry its own pull, so that a change of weapon alters nothing" (the coordinating session, 2026-12-23). Unset for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	TOptional<float> ItsOwnPullCm;
+	TOptional<FVector> ItsOwnPullGoesTo;
+
+	/** Whether its burst pulls to its own middle (`UCataclysmSkillTemplate::PullsToWhereItBurstsStat`), as the user's rows stood
+	 *  when it was fired. Set by `Fire`. */
+	bool bPullsToWhereItBursts = false;
 
 	/** Whether it hangs where it stopped now. */
 	bool IsHanging() const { return HangSecondsLeft > 0.0f; }

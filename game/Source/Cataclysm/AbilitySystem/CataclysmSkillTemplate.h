@@ -766,7 +766,7 @@ public:
 	 * AND, LAST, A NAIL for a row stating `CritChanceAgainst`: issue #2885, the Death Crossbow draft's C1, slice DS5, the
 	 * Crossbow's Coffin Nail (`UCataclysmCoffinNails::DriveInto`), in the firer's name.
 	 *
-	 * @param BurstsAt  the middle of the burst that struck it, for `PullsToWhereItBurstsStat`; unset for a contact in flight
+	 * @param BurstsAt  the middle of the burst that struck it, for a shot fired with `PullsToWhereItBurstsStat`; otherwise unset
 	 * @return whether the contact pinned the target, for a line `OnDeath=Release` binds when the shot finishes
 	 */
 	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false,
@@ -2597,8 +2597,9 @@ protected:
 	 */
 	TOptional<FVector> PullsThisUseToward;
 
-	/** The middle of the burst whose contact is being laid now, and unset otherwise. Set by `LayWhatALandedShotCarries`, which
-	 *  changes nothing of the skill, and read by `ApplyForcedMovementTo` for `PullsToWhereItBurstsStat`. */
+	/** The middle of the burst whose blow is being laid now, WHEN THAT BURST PULLS TO IT (`PullsToWhereItBurstsStat`), and unset
+	 *  otherwise. Set by `LayWhatALandedShotCarries`, which changes nothing of the skill, and by `StrikeRoundAPoint`. Read by
+	 *  `ApplyForcedMovementTo`. */
 	mutable TOptional<FVector> ItsShotBurstsAt;
 
 	/**
@@ -2674,10 +2675,12 @@ protected:
 	 *
 	 * @param bBeforeTheStrike  the skill then strikes there, so Inversion leaves it a pull ("except when a skill pulls before
 	 *                          it strikes", the Singularity's tree)
+	 * @param bOutsideTheHalving  earlier drags do not shorten this one, and it does not shorten later ones: for a sentence that
+	 *                          says where the enemy ends, which the halving would make false (Weight, ruled 2026-12-23)
 	 * @return whom it asked to move, nearest first
 	 */
 	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
-							   TFunctionRef<bool(const AActor*)> LeavesOut) const;
+							   TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false) const;
 
 	/**
 	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
