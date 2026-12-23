@@ -316,7 +316,7 @@ def main():
         skill_models.stage(False)
         put(kit, one, materials(kit))
         kit.person(place=(-75, 60, 0))
-        for view, place in (("front", (120, -230, 135)), ("side", (290, -10, 75)), ("back", (-130, 215, 165))):
+        for view, place in (("front", (120, -230, 135)), ("side", (290, -10, 75)), ("back", (150, 205, 165))):
             kit.camera(place, (0, 4, 54), 40)
             kit.picture(folder / f"{name}_{view}.png", (1000, 1000))
 
