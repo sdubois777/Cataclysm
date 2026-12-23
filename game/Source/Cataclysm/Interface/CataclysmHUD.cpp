@@ -115,7 +115,10 @@ ACataclysmHUD::ACataclysmHUD()
 void ACataclysmHUD::DrawHUD()
 {
 	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(CataclysmHud);
-	Super::DrawHUD();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, EnginesOwn);
+		Super::DrawHUD();
+	}
 
 	// A HEADS-UP DISPLAY WITH NO CANVAS IS NOT AN ERROR. PostRender only
 	// supplies one when there is something to draw on, and the checks the
@@ -189,19 +192,25 @@ void ACataclysmHUD::DrawHUD()
 	DrawDamageNumbers();
 	DrawDropNames();
 	DrawFloorObjectNames();
-	DrawReaperSoulNames();
-	DrawRemainsNames();
-	DrawHarvestedSoulNames();
-	DrawSoulShardNames();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, SoulAndRemainsNames);
+		DrawReaperSoulNames();
+		DrawRemainsNames();
+		DrawHarvestedSoulNames();
+		DrawSoulShardNames();
+	}
 
-	// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
-	DrawDeathCostNotice();
-	DrawSkillPoolNotice();
-	DrawDoubleWarning();
-	DrawTimedClock();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, Notices);
+		// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
+		DrawDeathCostNotice();
+		DrawSkillPoolNotice();
+		DrawDoubleWarning();
+		DrawTimedClock();
 
-	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
-	DrawResumeHoldLine();
+		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
+		DrawResumeHoldLine();
+	}
 
 	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN, row 11 of the Death boss, and for each lit seal
 	// off screen in the Void Nexus's room.
@@ -232,6 +241,7 @@ void ACataclysmHUD::DrawHUD()
 
 void ACataclysmHUD::DrawBossFightArrows()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, BossFightArrows);
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -253,6 +263,7 @@ void ACataclysmHUD::DrawBossFightArrows()
 
 void ACataclysmHUD::DrawLightArrow()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, LightArrow);
 	const UWorld* World = GetWorld();
 	const APawn* Player = GetOwningPawn();
 	if (!World || !Player)
