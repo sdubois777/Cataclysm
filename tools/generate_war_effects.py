@@ -303,6 +303,43 @@ SYSTEMS = {
         "Sparks": sparks(22, "float3(0.0, 0.0, 20.0)", "float3(200.0 + rand(420.0), (rand(2.0) - 1.0) * 330.0, 30.0 + rand(230.0))", follows=True),
         "Dust": dust(14, "float3(6.0, 0.0, 10.0)", f"{FLAT} * (330.0 + rand(190.0)) + float3(0.0, 0.0, rand(70.0))", (60, 105), 0.75, follows=True),
     },
+    # FORTRESS THROWS A BLOCKED BLOW BACK: bent scraps, toward the one who struck (+X). The hard stop itself is `NS_War_Stop`.
+    "NS_War_Flung": {
+        "Scraps": crumbs(16, "float3(60.0, (rand(2.0) - 1.0) * 30.0, 10.0 + rand(30.0))", "float3(760.0 + rand(520.0), (rand(2.0) - 1.0) * 210.0, 60.0 + rand(150.0))", CHIP, (7, 17),
+                         follows=True, spin=1100, falls=-520),
+        "Sparks": sparks(12, "float3(60.0, 0.0, 26.0)", "float3(520.0 + rand(420.0), (rand(2.0) - 1.0) * 200.0, 40.0 + rand(120.0))", follows=True),
+    },
+    # AND AT ITS END, with the enchantment, 600 cm: the ring of shields, a model, flies apart; these are the scraps and the dust that go with it.
+    "NS_War_Shed": {
+        "Kick": {"material": "MI_FX_Dust", "burst": 1, "life": (0.1, 0.1), "wide": (330, 330), "tall": (110, 110), "at": on_the_floor("34.0"), "colour": f"{DUST} * 1.2",
+                 "alpha": "0.8 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"},
+        "Scraps": crumbs(60, f"{OUT} * 110.0 + " + on_the_floor("30.0"), f"{OUT} * (500.0 + rand(560.0)) + float3(0.0, 0.0, 130.0 + rand(210.0))", CHIP, (8, 21), life=(0.55, 0.85),
+                         falls=-640, spin=1000),
+        "Sparks": sparks(30, f"{OUT} * 110.0 + " + on_the_floor("40.0"), f"{OUT} * (420.0 + rand(520.0)) + float3(0.0, 0.0, 40.0 + rand(200.0))"),
+        "Runs": dust(34, f"{OUT} * 110.0 + " + on_the_floor("16.0"), f"{OUT} * (1450.0 + rand(300.0))", (90, 150), 0.45, life=(0.4, 0.65), tall=(45, 80), tilt=14),
+    },
+    # RENDING STRIKE'S CRITICAL STRIKES, 600 cm along X: splinters of the enemy's plates go on out of its back. THEY COVER ALL THAT IS STRUCK, a metre to
+    # each side.
+    "NS_War_Splinters": {
+        "Glint": glint("float3(20, 0, 25)", 90.0, follows=True),
+        "Streaks": {"material": STEEL, "burst": 7, "life": (0.13, 0.22), "wide": (5, 10), "tall": (190, 330), "at": "float3(60.0 + rand(380.0), (rand(2.0) - 1.0) * 75.0, 5.0 + rand(40.0))",
+                    "speed": "float3(700.0 + rand(300.0), 0.0, 0.0)", "drag": 3.0, "follows": True, "along": True, "colour": f"{IRON} * (0.6 + rand(0.5))", "alpha": "1.0 - {age}",
+                    "grow": "1.0 - 0.4 * {age}"},
+        "Splinters": crumbs(34, "float3(24.0, (rand(2.0) - 1.0) * 22.0, 10.0 + rand(40.0))", "float3(700.0 + rand(1000.0), (rand(2.0) - 1.0) * 190.0, 30.0 + rand(120.0))", CHIP, (5, 15),
+                            life=(0.35, 0.55), falls=-420, follows=True, spin=1200),
+        "Drops": drops(10, "float3(24.0, 0.0, 20.0)", f"{ON} * (160.0 + rand(280.0))", follows=True),
+    },
+    # SHIELD BASH'S SHOCKWAVE, 600 cm along X: a low wall of grit, two metres wide, which is what it strikes.
+    "NS_War_Grit": {
+        "Kick": {"material": "MI_FX_Dust", "burst": 1, "life": (0.1, 0.1), "wide": (190, 190), "tall": (90, 90), "at": "float3(50.0, 0.0, 0.0) + " + on_the_floor("26.0"), "follows": True,
+                 "colour": f"{DUST} * 1.2", "alpha": "0.8 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"},
+        "Wall": dust(34, "float3(40.0 + rand(30.0), (rand(2.0) - 1.0) * 92.0, 0.0) + " + on_the_floor("16.0 + rand(30.0)"), "float3(1750.0 + rand(330.0), 0.0, 0.0)", (60, 105), 0.75,
+                     life=(0.42, 0.6), drag=2.7, follows=True),
+        "Stones": crumbs(40, "float3(40.0, (rand(2.0) - 1.0) * 92.0, 0.0) + " + on_the_floor("6.0"), "float3(820.0 + rand(520.0), (rand(2.0) - 1.0) * 40.0, 70.0 + rand(120.0))", wide=(5, 13),
+                         follows=True, falls=-520),
+        "Left": dust(16, "float3(80.0 + rand(480.0), (rand(2.0) - 1.0) * 80.0, 0.0) + " + on_the_floor("12.0"), "float3(40.0 + rand(60.0), 0.0, 14.0 + rand(26.0))", (45, 80), 0.4,
+                     after=0.18, follows=True),
+    },
     # IRON OR OAK IS RAMMED INTO THE FLOOR: Fortress' ring of shields, Shield Wall's boards, and War's machines as they stand.
     "NS_War_Rammed": {
         "Kick": {"material": "MI_FX_Dust", "burst": 1, "life": (0.1, 0.1), "wide": (150, 150), "tall": (60, 60), "at": on_the_floor("16.0"), "colour": f"{DUST} * 1.2",
@@ -335,9 +372,17 @@ SYSTEMS = {
                   "speed": "float3(0.0, 0.0, 34.0 + rand(46.0))", "falls": -70, "tilt": 14, "colour": f"{DUST} * 1.15",
                   # SEEN ONLY IN THE FIRST THIRD OF A SECOND AFTER EACH BEAT, whenever it was made: the beat is in the time and not in the particle.
                   "alpha": "0.75 * exp(-4.5 * 3.0 * frac(Engine.System.Age / 3.0)) * (1.0 - {age} * {age})", "grow": "0.7 + 0.4 * {age}"},
+        # The gravel, on all of the floor inside.
         "Grit": {"material": "MI_FX_Chunk", "rate": 110, "life": (0.5, 0.7), "wide": (6, 13), "tall": (7, 15), "at": f"{OUT} * (1000.0 * sqrt(rand(1.0))) + " + on_the_floor("5.0"), "follows": True, "size": "1.0",
                  "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))", "falls": -260, "tilt": 180, "spin": 300, "colour": EARTH,
                  "alpha": "saturate(1.6 * exp(-5.0 * 3.0 * frac(Engine.System.Age / 3.0))) * (1.0 - {age} * {age})", "grow": "1.0 - 0.2 * {age}"},
+    },
+    # ITS ENCHANTMENT, every two seconds: a loose plate of the most armoured enemy slams inward.
+    "NS_War_Slam": {
+        "Glint": glint("float3(-26, 0, 30)", 95.0, follows=True),
+        "Sparks": sparks(14, "float3(-26.0, 0.0, 30.0)", "float3(-60.0 - rand(150.0), (rand(2.0) - 1.0) * 300.0, (rand(2.0) - 0.7) * 230.0)", follows=True),
+        "Iron": crumbs(5, "float3(-26.0, 0.0, 34.0)", "float3(-40.0 - rand(90.0), (rand(2.0) - 1.0) * 120.0, 60.0 + rand(110.0))", CHIP, (5, 11), follows=True, spin=800),
+        "Drops": drops(6, "float3(-20.0, 0.0, 24.0)", "float3(-30.0 - rand(60.0), (rand(2.0) - 1.0) * 60.0, 20.0 + rand(70.0))", follows=True),
     },
 }
 

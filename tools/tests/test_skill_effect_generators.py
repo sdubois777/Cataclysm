@@ -103,7 +103,9 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # WAR'S SWORD: the arc and what it met; a thrust, its wound and the drops after it; a sword that flies, sticks and makes the foot drag.
             ("NS_War_Cut", "NS_War_Nick"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
             # Its Shield ploughs until the heap bursts, and the aura begins with a stamp and goes on as a beat.
-            ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"))
+            ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"),
+            # A blow blocked by Fortress stops dead and is thrown back.
+            ("NS_War_Stop", "NS_War_Flung"))
 ALONE = [(name,) for name in SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
@@ -169,7 +171,7 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=") for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m and the ring's 5 m, which the effects are made at.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

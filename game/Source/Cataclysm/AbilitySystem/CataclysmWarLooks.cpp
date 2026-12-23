@@ -127,10 +127,7 @@ namespace CataclysmWarLooksFile
 		return Files;
 	}
 
-	/** ALL OF WAR'S MODELS STAY until what they tell of is over, so nothing is shown once. */
-	void Play(const AActor&, FName, EMoment, FName, const FCataclysmVisualPlace&) {}
-
-	void ShowGear(const FGear& Row, const AActor& User, const FCataclysmVisualPlace& Place, USceneComponent& On, FWorn& Worn)
+	void ShowGear(const FGear& Row, const AActor& User, const FCataclysmVisualPlace& Place, USceneComponent& On, FWorn& Worn, float LateSeconds = 0.0f)
 	{
 		const FRotator Faces(0.0, On.GetComponentRotation().Yaw, 0.0);
 		FCataclysmModelPiece Piece;
@@ -139,9 +136,12 @@ namespace CataclysmWarLooksFile
 		Piece.Stands = FTransform(Faces, Place.At + Faces.Vector() * Row.AheadCm);
 		Piece.LengthCm = Row.First;
 		Piece.SizeCm = 0.0f;
+		Piece.LateSeconds = LateSeconds;
 		if (Row.bOnTheFloor)
 		{
 			Piece.OverTheFloorCm = 0.0f;
+			// WHAT STANDS ON THE FLOOR here is as high as a hip.
+			Piece.bCastsShadow = true;
 		}
 		FCataclysmModelHold Holds;
 		Holds.On = &On;
@@ -159,6 +159,44 @@ namespace CataclysmWarLooksFile
 					{
 						Usual->SetVisibility(false);
 					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * ONE THING IS SHOWN ONCE: what stands round the user flies apart. What stood there goes unseen, and the same is there in its place, settled, and
+	 * falls at once.
+	 */
+	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
+	{
+		USceneComponent* const On = User.GetRootComponent();
+		for (const FGear& Row : Gear)
+		{
+			if (!On || SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
+			{
+				continue;
+			}
+			for (TPair<TWeakObjectPtr<AActor>, FWorn>& Each : AllWorn())
+			{
+				if (Each.Value.On == &User && Each.Value.SkillRow == SkillRow && Each.Value.Moment == EMoment::While)
+				{
+					for (const TWeakObjectPtr<ACataclysmModelLook>& One : Each.Value.Looks)
+					{
+						if (One.IsValid())
+						{
+							One->Destroy();
+						}
+					}
+				}
+			}
+			FWorn Falls;
+			ShowGear(Row, User, Place, *On, Falls, SettledSeconds);
+			for (const TWeakObjectPtr<ACataclysmModelLook>& One : Falls.Looks)
+			{
+				if (One.IsValid())
+				{
+					One->Close();
 				}
 			}
 		}
