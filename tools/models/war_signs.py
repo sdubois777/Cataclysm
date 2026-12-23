@@ -273,10 +273,11 @@ def ends(name, surface, long, wide, seed, many=3, round_cm=5.2):
         if surface == "cloth":
             hanging(p, (left, middle, right), s, (u, low, v0, min(wide, tall)), length, np.clip(0.92 + 0.3 * s, 0, 1), (0, 0))
             continue
-        # LEATHER HAS LIGHT CUT EDGES AND A PALE, UNDYED INNER SIDE (its material gives it that), or it is lost on a dark body. One of the ends hangs with that side outward.
+        # LEATHER HAS LIGHT CUT EDGES AND A PALE, UNDYED INNER SIDE (its material gives it that), or it is lost on a dark body. Two of the ends hang
+        # with that side outward. The leather itself is dark, so it is rubbed light over its whole width, as the winding is.
         cut = 0.17
         columns = (left, left + (middle - left) * 2 * cut, middle, right + (middle - right) * 2 * cut, right)
-        hanging(p, columns[::-1] if k == 1 else columns, s, (u, low, v0, min(wide, tall)), length, 0.5 + 0.5 * s, (1, 0, 0, 1))
+        hanging(p, columns[::-1] if k != 1 else columns, s, (u, low, v0, min(wide, tall)), length, 0.5 + 0.5 * s, (1, 0.7, 0.7, 1))
     return {name: (p, ZERO)}
 
 

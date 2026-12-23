@@ -83,7 +83,7 @@ def test_the_words_compile(name, tmp_path):
 def test_every_sign_ends_within_its_closing_time(name):
     """A wait written into the words must not be longer than the game keeps the model."""
     assert 0.3 <= moves.CLOSING[name] <= 2.0
-    assert name in moves.REACH
+    assert moves.REACH >= 600
     assert not re.search(r"[^\x00-\x7f]", moves.SIGNS[name][1] + moves.SIGNS[name][2]), "the shader compiler takes plain letters only"
 
 

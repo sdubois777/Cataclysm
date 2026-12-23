@@ -203,8 +203,8 @@ SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, F
          "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND, LEATHER_SKIN, True),
          "Cloth": (("BannerStrips",), WOUND, SKIN, True),
          "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
-#: How far a model may move out of its own box, in cm, so that it is not left out at the screen's edge.
-REACH = {"Plates": 150, "Earth": 70, "Iron": 170, "Leather": 130, "Cloth": 130, "Cut": 5}
+#: Room round each model, in cm, so that what its material moves is not left out at the screen's edge. The same for every look made of models.
+REACH = 600
 #: What the moving words and the skins are handed, and what they give besides what they return.
 MOVE_ASKS = {"Piece": 2, "HangXY": 2, "HangZ": 2, "When": 3, "Shape": 3, "Now": 1, "BornAt": 1, "ClosesAt": 1, "Closing": 1, "See": 1, "P": 3, "Fall": 3,
              "East": 3, "N": 3}

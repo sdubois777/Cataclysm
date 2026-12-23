@@ -22,7 +22,8 @@ import generate_effect_materials as fx  # noqa: E402
 import war_sign_moves as moves  # noqa: E402
 from generate_ground_looks import NEVER, code, replace  # noqa: E402
 
-MODELS, PICTURES = "/Game/Models/WarSigns", "/Game/Models/War/T_War_"
+#: The packaged game takes /Game/Effects along whole; the pictures go with the materials that use them.
+MODELS, PICTURES = "/Game/Effects/Meshes", "/Game/Models/War/T_War_"
 FROM = pathlib.Path(__file__).resolve().parents[1] / "game" / "Saved" / "Models" / "WarSigns"
 KINDS = {many: getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{many}") for many in (1, 2, 3, 4)}
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.05}
@@ -148,12 +149,12 @@ def stripe() -> None:
 def build() -> None:
     stripe()
     for name, (models, *_) in moves.SIGNS.items():
-        look, far = material(name), moves.REACH[name]
+        look = material(name)
         for each in models:
             shape = model(each)
             shape.set_material(0, look)
             for side in ("positive_bounds_extension", "negative_bounds_extension"):
-                shape.set_editor_property(side, unreal.Vector(far, far, far))
+                shape.set_editor_property(side, unreal.Vector(moves.REACH, moves.REACH, moves.REACH))
             fx.save(shape)
     unreal.log(f"Built {len(moves.SIGNS)} materials and the chalk stripe for {sum(len(models) for models, *_ in moves.SIGNS.values())} models of War's signs.")
 
