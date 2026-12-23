@@ -1806,8 +1806,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * and an ally refusing buffs from allies is passed over. THE OWNER'S "minions=allies" (2026-11-28): the player's
 	 * minions are allies. What each ally receives is stated by the keys beside it -- `AllySharePercent`,
 	 * `AllyIncreasedDamage`, `AllyDamageTakenLess`, `GadgetHealthPercent` -- and `UCataclysmSelfBuffSkill::
-	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Not widened by area of effect, as
-	 * a taunt's reach is the row's own. Nought for every row that states none; the parser refuses nought or less, and an
+	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Area of effect widens it
+	 * (`UCataclysmSelfBuffSkill::HelpsWithinCm`, 2026-12-23). Nought for every row that states none; the parser refuses nought or less, and an
 	 * `AllyRadius` that gives its allies nothing.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")

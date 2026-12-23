@@ -645,14 +645,19 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// slice 4. Every one of the eight skill shapes and the basic attack pass
 	// through here, and a skill the cost or the cooldown refused has already
 	// returned, so a refused press announces nothing.
+	//
+	// SWITCHING AN AURA ON IS NO USE, and is announced as none, so that only the sound answers it. See `OnlySwitchesOn`.
+	const bool bNoUse = !bFreeRepeat && OnlySwitchesOn();
 	if (!bFreeRepeat)
 	{
 		// AND WHERE IT IS AIMED, read as the skill's own body will read it. `Chaos_Wild_Magic` aims the skill it
 		// triggers at the same point. Issue #41.
 		const FVector AimedAt = AimPoint();
 		UCataclysmCombatEvents::NoteSkillUsed(Avatar(), SkillName, SkillTags, GetDesignedSlot(), &AimedAt,
-											  /*bHasCooldown=*/GetBaseCooldown() > 0.0f);
-
+											  /*bHasCooldown=*/GetBaseCooldown() > 0.0f, /*bOnlySwitchedOn=*/bNoUse);
+	}
+	if (!bFreeRepeat && !bNoUse)
+	{
 		// AND A REPEAT THE NOTICE ABOVE MADE A ROW ASK FOR IS PART OF THIS USE, for a skill that makes its own. See
 		// `MakesItsRepeatItself`.
 		if (UCataclysmAbilitySystemComponent* Asked =
@@ -693,7 +698,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	//
 	// ONLY A MELEE ATTACK THAT IS NO MOVEMENT SKILL CLEARS IT, since 2026-12-22: "since your last one" is said of melee
 	// attacks, so a spell between two of them costs none of the run.
-	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat ? nullptr
+	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat || bNoUse ? nullptr
 			: Cast<UCataclysmAbilitySystemComponent>(
 				GetAbilitySystemComponentFromActorInfo()))
 	{
@@ -924,8 +929,13 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// NOTHING OF THIS PROJECT'S OWN MEASURED ANYTHING, and -1 is the reading
 		// the condition refuses on rather than treating as no distance. A
 		// Follow Through repeat lands here too: it is not a use, so it has no
-		// distance moved before it and no next-use charge spent on it.
+		// distance moved before it and no next-use charge spent on it. AND SO
+		// DOES AN AURA SWITCHED ON, which is no use either (`OnlySwitchesOn`).
 		LastMetresMovedBeforeUse = -1.0f;
+		if (bNoUse)
+		{
+			bThisUseDealsNoDamage = false;
+		}
 		LastNextUseIncreasePercent = 0.0f;
 
 		// AND THE SHARE A FREE START WAS GIVEN, which is 1 for Follow Through, Wild Magic and Echo Chamber and less
@@ -6961,7 +6971,10 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 	// radius is how far it reaches and a plain Projectile's is how wide the bolt
 	// is; neither is an area of effect, and growing them is not what the affix
 	// says it does.
-	if (!SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()))
+	//
+	// AND AN AREA WITHOUT THE TAG IS TREATED AS ONE WITH IT: area of effect lengthens it and a range increase does not. One or
+	// the other, never both (2026-12-23). See `RadiusIsAnAreaWithoutItsTag`.
+	if (!SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()) && !RadiusIsAnAreaWithoutItsTag())
 	{
 		// AND THAT REACH IS WHAT A RANGE INCREASE LENGTHENS. The Whip's Coil of
 		// Embers: "your attack range is increased by 30%". The paragraph above
@@ -6974,18 +6987,16 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 		// buff does not reach out and hit anything: its radius says how close
 		// something has to come, which the row states as a plain number and means
 		// as one.
-		// AN AREA WITHOUT THE TAG GROWS AS ONE WITH IT, and keeps what lengthens a reach. See `RadiusIsAnAreaWithoutItsTag`.
-		const float AsAnArea = RadiusIsAnAreaWithoutItsTag() ? AreaOfEffectMultiplier() : 1.0f;
 		if (Shape() == ECataclysmSkillShape::SelfBuff)
 		{
-			return Params.RadiusCm * AsAnArea;
+			return Params.RadiusCm;
 		}
 
 		// AND A MELEE STRIKE'S FLAT REACH LAST, after the range increase.
 		// Issue #1515, Overreach.
 		//
 		// AND NEVER LESS THAN A TRAP'S TRIGGER RADIUS, for a strike cast from the trap (2026-12-23): see `LeastReachCm`.
-		return FMath::Max(Params.LeastReachCm, WithMeleeReachBonusCm(Params.RadiusCm * AsAnArea
+		return FMath::Max(Params.LeastReachCm, WithMeleeReachBonusCm(Params.RadiusCm
 			* (1.0f + HeldRangeIncreasePercent(Avatar()) / 100.0f)));
 	}
 
@@ -7021,9 +7032,8 @@ float UCataclysmSkillTemplate::SurelyReachesCm(const AActor* User, const FCatacl
 	const float StatedCm = Skill.Params.RadiusCm;
 	float ReachCm = StatedCm;
 	const bool bArea = Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag());
-	// AND THE ONE A ROW MAKES AN ARC (`UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag`).
-	const bool bGrows = bArea
-		|| (Theirs && Theirs->StatForSkill(FName(UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat), Tags, 0.0f) > 0.0f);
+	// AND THE ONE A ROW MAKES A FULL CIRCLE (`UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag`).
+	const bool bGrows = bArea || UCataclysmStrikeSkill::RowsMakeItAFullCircle(Theirs, Tags, Skill.Params.MaxTargets);
 	if (bGrows && Source)
 	{
 		ReachCm *= FMath::Clamp(UCataclysmSkillEffects::AsMultiplierForSkill(

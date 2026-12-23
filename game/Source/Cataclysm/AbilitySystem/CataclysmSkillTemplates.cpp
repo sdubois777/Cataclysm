@@ -691,6 +691,30 @@ float UCataclysmStrikeSkill::ArcAtLeastDegrees() const
 		: 0.0f;
 }
 
+bool UCataclysmStrikeSkill::RowsMakeItAFullCircle(const UCataclysmAbilitySystemComponent* Holder,
+												  const FGameplayTagContainer& Tags, int32 MaxTargets)
+{
+	if (!Holder)
+	{
+		return false;
+	}
+	// `StrikeArcAtLeastDegreesStat` LIFTS THE LIMIT ON HOW MANY ARE STRUCK (`SwingOnce`), and `MeleeArcFullCircleStat` does
+	// not: a full circle that strikes one enemy only says from where that one is picked.
+	if (Holder->StatForSkill(FName(StrikeArcAtLeastDegreesStat), Tags, 0.0f) >= 360.0f)
+	{
+		return true;
+	}
+	static const FGameplayTag Melee = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
+	return MaxTargets <= 0 && Melee.IsValid() && Tags.HasTag(Melee)
+		&& Holder->StatForSkill(FName(MeleeArcFullCircleStat), Tags, 0.0f) > 0.0f;
+}
+
+bool UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag() const
+{
+	return RowsMakeItAFullCircle(Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTags,
+								 Params.MaxTargets);
+}
+
 float UCataclysmStrikeSkill::ArcDegrees() const
 {
 	// NEVER NARROWER THAN A ROW SAYS THIS STRIKE IS. Ruled 2026-10-07. The
@@ -8954,6 +8978,11 @@ bool UCataclysmSelfBuffSkill::ReservesAsAnAura(const UAbilitySystemComponent* Ab
 	return bHeldAsAura || HeldAsAuraWithRows(AbilitySystem);
 }
 
+bool UCataclysmSelfBuffSkill::OnlySwitchesOn() const
+{
+	return HeldAsAuraWithRows(GetAbilitySystemComponentFromActorInfo());
+}
+
 float UCataclysmSelfBuffSkill::ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const
 {
 	// "NO COOLDOWN, RESERVING MANA WHILE IT IS ON": turning it on costs nothing, as an aura's switch-on costs nothing.
@@ -10641,13 +10670,15 @@ void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 
 	const FAllyFigures Figures = AllyFiguresAt(Params.AllySharePercent);
 
+	const float WithinCm = HelpsWithinCm();
+
 	// WHO, JUDGED ONCE, NOW, FROM THE CASTER'S OWN PLACE ("allies within 10 meters" of you): the caster's own gadgets for
 	// Phalanx Stance (`ACataclysmMinion::IsGadget`: a trap and a creature are not gadgets), every ally otherwise -- the
 	// owner's "minions=allies". `FindAlliesInSphere` never answers the caster itself.
 	TArray<AActor*> Allies;
 	if (Params.bAllyGadgetsOnly)
 	{
-		for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self, Params.AllyRadiusCm))
+		for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self, WithinCm))
 		{
 			const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Each);
 			if (Gadget && Gadget->IsGadget() && !Gadget->IsActorBeingDestroyed())
@@ -10658,7 +10689,7 @@ void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 	}
 	else
 	{
-		Allies = UCataclysmTargeting::FindAlliesInSphere(World, Self, Self->GetActorLocation(), Params.AllyRadiusCm);
+		Allies = UCataclysmTargeting::FindAlliesInSphere(World, Self, Self->GetActorLocation(), WithinCm);
 	}
 
 	for (AActor* Ally : Allies)
@@ -10667,7 +10698,7 @@ void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 	}
 	AlliesHelpedAtCast = HelpedAtTheCast.Num();
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' laid its figures on %d all(y/ies) within %.0fcm for %.1fs."), *SkillName,
-		AlliesHelpedAtCast, Params.AllyRadiusCm, Lasts);
+		AlliesHelpedAtCast, WithinCm, Lasts);
 }
 
 void UCataclysmSelfBuffSkill::LetOneAllyGo(const FHelpedAtTheCast& Helped)
@@ -10962,12 +10993,12 @@ void UCataclysmSelfBuffSkill::LetTheShortGripGo()
 
 float UCataclysmSelfBuffSkill::GadgetsVolleyCm() const
 {
-	// ASKED WITH THE BUFF'S OWN TAGS: the row names Phalanx Stance's tag set. NOT WIDENED BY AREA OF EFFECT, as the row's
-	// own `AllyRadius` is not.
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names Phalanx Stance's tag set.
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
-	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffGadgetsVolleyMetresStat), SkillTags, 0.0f)) * 100.0f
-				: 0.0f;
+	const float Metres =
+		Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffGadgetsVolleyMetresStat), SkillTags, 0.0f)) : 0.0f;
+	return FCataclysmRowAreas::GrownCm(FName(BuffGadgetsVolleyMetresStat), Metres * 100.0f, *this);
 }
 
 void UCataclysmSelfBuffSkill::FireTheGadgetsVolley()
@@ -11016,12 +11047,12 @@ const TCHAR* const UCataclysmSelfBuffSkill::BannerRingFallbackHex = TEXT("99A6B3
 
 float UCataclysmSelfBuffSkill::BannerReachCmWithRows() const
 {
-	// ASKED WITH THE BUFF'S OWN TAGS: the row names War Shout's tag set. NOT WIDENED BY AREA OF EFFECT, as the row's own
-	// `AllyRadius` is not.
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names War Shout's tag set.
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
-	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffPlantedAsBannerMetresStat), SkillTags, 0.0f)) * 100.0f
-				: 0.0f;
+	const float Metres =
+		Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffPlantedAsBannerMetresStat), SkillTags, 0.0f)) : 0.0f;
+	return FCataclysmRowAreas::GrownCm(FName(BuffPlantedAsBannerMetresStat), Metres * 100.0f, *this);
 }
 
 void UCataclysmSelfBuffSkill::RaiseTheBanner()
@@ -17948,6 +17979,14 @@ bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem)
 	const FCataclysmSkillShapeParams Now = UCataclysmShapeParamRows::ParamsFor(
 		StampedParamsOf(), Shape(), SkillTags, Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem));
 	return Now.Duration <= 0.0f && ManaReservationFor(AbilitySystem) > 0.0f;
+}
+
+bool UCataclysmAuraSkill::OnlySwitchesOn() const
+{
+	// A ROW ONLY CHANGES A DURATION THE SKILL STATES ABOVE NOUGHT, so the stated one answers. AN AURA WITH A COOLDOWN OR A
+	// PRICE OF ITS OWN IS USED, whatever it reserves. NOT `Reserves`: an aura whose slot reserves nothing is switched on too.
+	return Params.Duration <= 0.0f && GetBaseCooldown() <= 0.0f && ManaCostOverride <= 0.0f && FervourCostOverride <= 0.0f
+		&& Params.HealthCostPercent <= 0.0f;
 }
 
 float UCataclysmAuraSkill::ReservedNow() const

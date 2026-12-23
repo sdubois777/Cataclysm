@@ -18451,6 +18451,11 @@ void ACataclysmDungeonGameMode::NoteTheEchoChamberCopy(FName Copied, float AimCm
 
 void ACataclysmDungeonGameMode::OnSkillWasUsed(const FCataclysmSkillUsedNotice& Notice)
 {
+	// AN AURA SWITCHED ON IS NO USE OF A SKILL, for no rule below (2026-12-23): `UCataclysmSkillTemplate::OnlySwitchesOn`.
+	if (Notice.bOnlySwitchedOn)
+	{
+		return;
+	}
 	NoteSkillForTheWaitingCataclysmBoss(Notice);
 	using Effects = UCataclysmDungeonModifierEffects;
 

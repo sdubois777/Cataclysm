@@ -26,9 +26,10 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * WHICH METRES OF AN ENCHANTMENT GROW WITH AREA OF EFFECT. The rule, ruled on 2026-12-23, stands at `FCataclysmRowAreas`:
- * a circle or an arc grows, a line gets wider and never longer, and a distance that says whom a skill picks, what sets a
- * trap off or how far something goes stays as written, as does an area of no single skill.
+ * WHICH METRES OF A SKILL OR AN ENCHANTMENT GROW WITH AREA OF EFFECT. The rule, ruled on 2026-12-23, stands at
+ * `FCataclysmRowAreas`: a circle or a cone grows, one's own side's among them, a line gets wider and never longer, a
+ * weapon's swing of less than a full circle is the weapon's reach, and a distance that says whom a skill picks or counts,
+ * what sets something off or how far something goes stays as written, as does an area of no single skill.
  *
  * ONE TEST OVER EVERY ROW, and one strike in the world for each kind of area: a circle and a line here, a cone in
  * `CataclysmWarcryGallowsCaromTests.cpp`, an explosion in `CataclysmDeathSkillsTests.cpp`, each beside the tools it needs
@@ -91,6 +92,41 @@ namespace CataclysmRowAreasTest
 			Made->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
 		}
 		return Made;
+	}
+
+	/** A self buff in the support slot with this cell, with no cooldown, granted to `Its`, or null. */
+	UCataclysmSelfBuffSkill* RowAreasBuff(UCataclysmAbilitySystemComponent* Its, AActor* Owner, const TCHAR* Cell)
+	{
+		const FGameplayAbilitySpecHandle Handle = Its->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Owner);
+		const FGameplayAbilitySpec* Spec = Its->FindAbilitySpecFromHandle(Handle);
+		UCataclysmSelfBuffSkill* Made = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Made)
+		{
+			Made->SkillName = TEXT("A buff of the support slot");
+			Made->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Made->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff, Slot.Support"));
+			Made->CooldownOverride = 0.0f;
+			Made->ManaCostOverride = 0.0f;
+		}
+		return Made;
+	}
+
+	/** Make `Its` stat line one flat row on `Stat`, or no row for a nought. */
+	void RowAreasHolds(UCataclysmAbilitySystemComponent* Its, const TCHAR* Stat, float Value)
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		if (Value > 0.0f)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = Value;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Row};
+		}
+		Its->SetStatInputs(MoveTemp(Inputs));
 	}
 
 	constexpr const TCHAR* RowAreasSkillTags = TEXT("Item.Weapon.Sword, Element.War, Type.Melee, Slot.Heavy");
@@ -302,6 +338,115 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasLineTest,
 				  RowAreasHealth(Beside) < BesideHad, Case.bStrikesBeside);
 		TestEqual(FString::Printf(TEXT("area %.0f%%: the creature 2 m past its end is not"), Case.AreaPercent),
 				  RowAreasHealth(Past), PastHad, 0.01f);
+	}
+	return true;
+}
+
+CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasSwingTest,
+	"Cataclysm.RowAreas.ASwingARowMakesWiderKeepsTheWeaponsReachAndAFullCircleGrowsWithAreaAndNotWithRange")
+{
+	using namespace CataclysmRowAreasTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = RowAreasPlayer(World);
+	UCataclysmAbilitySystemComponent* Its =
+		Player ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)) : nullptr;
+	UCataclysmStrikeSkill* Skill = Its ? RowAreasStrike(Its, Player, RowAreasSkillTags) : nullptr;
+	UCataclysmSelfBuffSkill* Coil =
+		Its ? RowAreasBuff(Its, Player, TEXT("Duration=10; Interval=1; Radius=3; RangeIncrease=30; Knockback=3")) : nullptr;
+	if (!TestTrue(TEXT("set-up: a player with a strike of 3 m and Coil of Embers"), Skill && Coil))
+	{
+		return false;
+	}
+	Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(), 200.0f);
+
+	// TWICE THE AREA OF EFFECT THROUGHOUT; without and then with 30% more attack range.
+	struct FCase { const TCHAR* What; const TCHAR* Stat; float Value; float ReachCm; float InTheCoilCm; };
+	const FCase Cases[] = {
+		{TEXT("a swing of 60 degrees"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 0.0f, 300.0f, 390.0f},
+		{TEXT("one a row makes 180 degrees wide"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f, 300.0f, 390.0f},
+		{TEXT("**one a row makes a full circle**"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 360.0f, 600.0f, 600.0f},
+		{TEXT("one a passive makes a full circle"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, 600.0f, 600.0f},
+	};
+	for (const FCase& Case : Cases)
+	{
+		RowAreasHolds(Its, Case.Stat, Case.Value);
+		TestEqual(FString::Printf(TEXT("%s reaches"), Case.What), Skill->ScaledRadiusCm(), Case.ReachCm, 0.1f);
+	}
+	RowAreasHolds(Its, TEXT(""), 0.0f);
+	TestTrue(TEXT("set-up: the coil goes up"),
+			 Its->TryActivateAbility(Coil->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
+	for (const FCase& Case : Cases)
+	{
+		RowAreasHolds(Its, Case.Stat, Case.Value);
+		TestEqual(FString::Printf(TEXT("%s, with 30%% more attack range, reaches"), Case.What), Skill->ScaledRadiusCm(),
+				  Case.InTheCoilCm, 0.1f);
+	}
+	// AND A CIRCLE THAT STRIKES ONE ENEMY ONLY SAYS FROM WHERE THAT ONE IS PICKED.
+	RowAreasHolds(Its, UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f);
+	Skill->Params.MaxTargets = 1;
+	TestEqual(TEXT("a full circle that strikes one enemy keeps the weapon's reach"), Skill->ScaledRadiusCm(), 390.0f, 0.1f);
+	return true;
+}
+
+CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasBuffTest,
+	"Cataclysm.RowAreas.WhatABuffDoesForYourSideAndToEveryPinnedEnemyReachesTwiceAsFarAndWhomItCountsDoesNot")
+{
+	using namespace CataclysmRowAreasTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = RowAreasPlayer(World);
+	UCataclysmAbilitySystemComponent* Its =
+		Player ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)) : nullptr;
+	// WAR SHOUT'S CELL, and an ally 15 metres away.
+	UCataclysmSelfBuffSkill* Shout = Its ? RowAreasBuff(Its, Player,
+		TEXT("Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50")) : nullptr;
+	ACataclysmEnemyCharacter* Ally = RowAreasCreature(World, 15.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a player with a shout, and an ally"), Shout && Ally))
+	{
+		return false;
+	}
+	Ally->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+
+	const auto HelpedWith = [&](float AreaPercent)
+	{
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(), AreaPercent);
+		TestTrue(TEXT("set-up: the shout is used"),
+				 Its->TryActivateAbility(Shout->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
+		const int32 Helped = Shout->AlliesHelpedAtCast;
+		Its->CancelAbilityHandle(Shout->GetCurrentAbilitySpecHandle());
+		return Helped;
+	};
+	TestEqual(TEXT("a shout of 10 m does not help the ally 15 m away"), HelpedWith(100.0f), 0);
+	TestEqual(TEXT("**with twice the area of effect it does**"), HelpedWith(200.0f), 1);
+
+	// ITS ROW'S BANNER AND PHALANX STANCE'S VOLLEY.
+	RowAreasHolds(Its, UCataclysmSelfBuffSkill::BuffPlantedAsBannerMetresStat, 6.0f);
+	TestEqual(TEXT("a banner of 6 m reaches 12"), Shout->BannerReachCmWithRows(), 1200.0f, 0.1f);
+	RowAreasHolds(Its, UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat, 10.0f);
+	TestEqual(TEXT("a volley of the gadgets within 10 m reaches 20"), Shout->GadgetsVolleyCm(), 2000.0f, 0.1f);
+	RowAreasHolds(Its, TEXT(""), 0.0f);
+
+	// AND WHAT A BUFF'S OWN RADIUS SAYS.
+	struct FCase { const TCHAR* What; const TCHAR* Cell; float ReachCm; };
+	for (const FCase& Case : {
+			FCase{TEXT("Held Fast sets every pinned enemy within 12 m alight: 24"),
+				  TEXT("Duration=10; Interval=1; Radius=12; Burn=1; MoreDamagePer=10; ScalingSource=Pinned"), 2400.0f},
+			FCase{TEXT("Burning Wrath counts the burning enemies within 15 m: 15"),
+				  TEXT("Duration=10; Radius=15; Burn=1; BurnsAttackers=1; MoreDamagePer=4; ScalingSource=Burning"), 1500.0f},
+			FCase{TEXT("Coil of Embers hauls off an enemy that comes within 3 m: 3"),
+				  TEXT("Duration=10; Interval=1; Radius=3; RangeIncrease=30; Knockback=3"), 300.0f}})
+	{
+		Shout->Params = UCataclysmSkillShapes::ParseParams(Case.Cell);
+		TestEqual(Case.What, Shout->ScaledRadiusCm(), Case.ReachCm, 0.1f);
 	}
 	return true;
 }

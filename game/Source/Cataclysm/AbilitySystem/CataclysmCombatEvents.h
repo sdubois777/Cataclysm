@@ -430,6 +430,9 @@ struct CATACLYSM_API FCataclysmSkillUsedNotice
 	 * Ruled 2026-10-06, for rows about "your cooldown abilities". False when the caller does not say.
 	 */
 	bool bHasCooldown = false;
+
+	/** Whether the skill was only switched on (an aura that reserves mana), which is no use of a skill for any rule. */
+	bool bOnlySwitchedOn = false;
 };
 
 /**
@@ -746,11 +749,13 @@ public:
 	 * Announces a skill paid for. Called by
 	 * `UCataclysmSkillTemplate::CommitAndBegin` once `CommitAbility` succeeds,
 	 * which every one of the eight skill shapes and the basic attack pass through.
+	 * `bOnlySwitchedOn` for an aura switched on, which is no use of a skill: only the sounds act on that notice, and it
+	 * is not counted. See `UCataclysmSkillTemplate::OnlySwitchesOn`.
 	 */
 	static void NoteSkillUsed(AActor* User, const FString& SkillName,
 							  const FGameplayTagContainer& SkillTags,
 							  ECataclysmAbilitySlot Slot, const FVector* Aim = nullptr,
-							  bool bHasCooldown = false);
+							  bool bHasCooldown = false, bool bOnlySwitchedOn = false);
 
 	/**
 	 * Announces a creature starting one of its abilities. Called by

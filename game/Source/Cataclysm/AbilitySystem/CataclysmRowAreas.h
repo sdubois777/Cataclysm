@@ -11,13 +11,13 @@ struct FGameplayTagContainer;
 /** What a length in metres is that an enchantment states. See `FCataclysmRowAreas`. */
 enum class ECataclysmRowMetres : uint8
 {
-	/** A circle or an arc in which a skill does something to everyone at once. It grows with area of effect. */
+	/** A circle or a cone in which a skill does something to everyone at once. It grows with area of effect. */
 	Area,
 
 	/** A line. Its length stays as written, and its width grows with area of effect. */
 	Line,
 
-	/** Whom a skill picks, what sets a trap off, or how far something goes. It stays as written. */
+	/** Whom a skill picks or counts, what sets something off, or how far something goes. It stays as written. */
 	Distance,
 
 	/** A length that belongs to no single skill. It stays as written. */
@@ -27,10 +27,13 @@ enum class ECataclysmRowMetres : uint8
 /**
  * Which of the metres an enchantment states grow with area of effect. Ruled by the coordinating session on 2026-12-23:
  *
- * "Area of effect enlarges every circle and arc in which a skill does something to everyone at once, and makes lines wider,
- * never longer. That holds for an area an enchantment adds to a skill too, whether the skill has the area tag or not. It
- * leaves a distance as written that only says whom a skill picks, what sets a trap off, or how far something goes, and an
- * area that belongs to no single skill."
+ * "Area of effect enlarges every skill with the area tag. It also enlarges every circle or cone in which another skill, or
+ * an enchantment, does something to everyone at once, whether it harms enemies or helps your side. It makes lines wider,
+ * never longer. A weapon's swing of less than a full circle is the weapon's reach: attack range makes it longer, and area of
+ * effect does not, unless the skill has the area tag. A distance stays as written when it only says whom a skill picks or
+ * counts, what sets something off, or how far something goes. So does an area that belongs to no single skill."
+ *
+ * ONE OR THE OTHER, NEVER BOTH: what grows with area of effect does not also grow with attack range.
  *
  * EVERY ENCHANTMENT WHOSE TEXT STATES METRES HAS A NAME IN THE LIST, the stat or the action of its row, and
  * `Cataclysm.RowAreas.EveryRowThatStatesMetresIsListedAndGrowsAsItsKindSays` fails for one that has none. So whoever writes

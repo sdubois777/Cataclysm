@@ -443,12 +443,23 @@ public:
 	float ScaledRadiusCm() const;
 
 	/**
-	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect as
-	 * well: an enchantment makes the strike an arc, lobs the shot or turns the charge into a leap onto a crowd, and
-	 * Warcry's cry reaches everyone round it. Ruled by the coordinating session on 2026-12-23; see `FCataclysmRowAreas`.
+	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
+	 * WITH ATTACK RANGE, as a tagged one's does: an enchantment makes the strike a full circle, lobs the shot or turns the
+	 * charge into a leap onto a crowd, Warcry's cry reaches everyone round it, and Held Fast sets every pinned enemy round
+	 * it alight. Ruled by the coordinating session on 2026-12-23; see `FCataclysmRowAreas`.
 	 * THE SIZE ALONE: the blow is no area damage by this, and Black Star does not halve it.
 	 */
 	virtual bool RadiusIsAnAreaWithoutItsTag() const { return false; }
+
+	/**
+	 * Whether starting this skill only switches it on: an aura that reserves mana, with no duration, no cooldown and no price
+	 * of its own. THAT IS NO USE OF A SKILL, for any row, node or dungeon modifier (the coordinating session, 2026-12-23):
+	 * otherwise "each skill use generates 1%-3% of your maximum Fervour" pays for every second press of the aura's key, at
+	 * no cost and with no wait. So it raises no use event, spends no charge kept for the next use, pays no health a row asks
+	 * of every skill, opens no window and is not the last skill used. `CommitAndBegin` asks it. The sound, the effect and the
+	 * experience a skill earns are as before.
+	 */
+	virtual bool OnlySwitchesOn() const { return false; }
 
 	/**
 	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user

@@ -29,7 +29,9 @@ namespace CataclysmRowAreasList
 				TEXT("smite_nearby"), TEXT("smite_nearby_by_hit"), TEXT("smite_nearby_of_recent_damage_taken"),
 				TEXT("dot_remaining_nearby"), TEXT("use_hits_all_nearby"), TEXT("explode_victim_for_killing_blow"),
 				TEXT("roll_skill_ailments"),
-				// Strikes.
+				// Strikes. `strike_arc_at_least_degrees` states no metres: its rows' texts do. THE STRIKE GROWS ONLY WHEN THE
+				// ROW MAKES IT A FULL CIRCLE (`UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag`), and a swing a row only
+				// makes wider stays the weapon's reach.
 				TEXT("strike_arc_at_least_degrees"), TEXT("strike_rear_metres"), TEXT("strike_wave_metres"),
 				TEXT("strike_rolls_out_as_a_ring"), TEXT("slam_opens_bowls_in_a_line"), TEXT("strike_wound_burst_metres"),
 				TEXT("strike_tears_out_of_pinned_percent"), TEXT("strike_spin_left_where_cast"),
@@ -44,6 +46,8 @@ namespace CataclysmRowAreasList
 				TEXT("taunt_cone_metres"), TEXT("buff_stagger_shockwave_metres"), TEXT("aura_becomes_one_call"),
 				TEXT("summon_arrival_damage_percent"), TEXT("debuff_signed_on_within_metres"),
 				TEXT("debuff_burn_ticks_splash_percent"),
+				// What helps one's own side.
+				TEXT("buff_planted_as_banner_metres"), TEXT("buff_gadgets_volley_metres"),
 			});
 
 			Add(ECataclysmRowMetres::Line, {
@@ -64,10 +68,9 @@ namespace CataclysmRowAreasList
 				TEXT("strike_throws_beyond_reach_metres"), TEXT("debuff_ties_to_nearest_metres"),
 				TEXT("deployable_shoots_weapon_percent"), TEXT("buff_set_on_enemy_within_metres"),
 				TEXT("summon_charges_farthest_within_metres"), TEXT("buff_melee_hits_chain_metres"),
-				TEXT("debuff_passes_to_more_enemies"), TEXT("buff_gadgets_volley_metres"),
+				TEXT("debuff_passes_to_more_enemies"),
 				TEXT("strike_from_own_ground_metres"), TEXT("strike_carries_you_to_last_striker_metres"),
 				TEXT("strike_moves_necrosis_metres"), TEXT("projectile_arcs_on_metres"), TEXT("shape_max_targets"),
-				TEXT("buff_planted_as_banner_metres"),
 				// What sets a trap off, or is caught.
 				TEXT("trap_worn_rearm_seconds"), TEXT("buff_catches_projectiles_metres"),
 				// How far something goes, is thrown or reaches.

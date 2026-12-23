@@ -222,8 +222,20 @@ public:
 	/** What `StrikeArcAtLeastDegreesStat` comes to for this skill, between nought and 360. */
 	float ArcAtLeastDegrees() const;
 
-	/** An arc a row makes of this strike is an area. See the base. */
-	virtual bool RadiusIsAnAreaWithoutItsTag() const override { return ArcAtLeastDegrees() > 0.0f; }
+	/**
+	 * A FULL CIRCLE a row makes of this strike, which strikes everyone in it, is an area. A swing a row only makes wider is
+	 * the weapon's reach, as every swing without the area tag is: attack range lengthens it and area of effect does not. See
+	 * the base.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override;
+
+	/**
+	 * Whether the rows of `Holder` make a strike with these tags, which takes at most `MaxTargets` enemies (nought for no
+	 * limit), a full circle that strikes everyone in it: `StrikeArcAtLeastDegreesStat` at 360, or `MeleeArcFullCircleStat`
+	 * for a melee strike with no limit.
+	 */
+	static bool RowsMakeItAFullCircle(const UCataclysmAbilitySystemComponent* Holder, const FGameplayTagContainer& Tags,
+									  int32 MaxTargets);
 
 	/**
 	 * `strike_thrown_metres`: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then
@@ -3440,8 +3452,21 @@ public:
 	/** Whether the holder has room for this buff's reservation as an aura, against the maximum less what is reserved. */
 	bool HasRoomToHoldAsAnAura(const UAbilitySystemComponent* AbilitySystem) const;
 
-	/** A cry taunts everyone round it at once (Warcry). See the base. */
-	virtual bool RadiusIsAnAreaWithoutItsTag() const override { return Params.bTaunts; }
+	/**
+	 * A cry taunts everyone round it at once (Warcry), and a buff that sets alight again and again does so to everyone within
+	 * its radius (Held Fast). A radius that only says whom the buff counts (Burning Wrath, Blood Frenzy) or what sets it off
+	 * (Coil of Embers: "any enemy that comes within 3 meters") is no area. See the base.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override
+	{
+		return Params.bTaunts || (Params.bBurns && Params.Interval > 0.0f);
+	}
+
+	/** How far from where the use is cast an ally or a gadget is helped: the row's `AllyRadius`, grown by area of effect. */
+	float HelpsWithinCm() const { return Params.AllyRadiusCm * AreaOfEffectMultiplier(); }
+
+	/** A buff a row holds as an aura is only switched on (Burning Wrath's enchantment): no cost, no cooldown. See the base. */
+	virtual bool OnlySwitchesOn() const override;
 
 	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const override;
 	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
@@ -4031,7 +4056,7 @@ public:
 	/**
 	 * `buff_gadgets_volley_metres`: "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
-	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
+	 * tags and grown by area of effect (2026-12-23). At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
 	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS CASTS IT AT EVERY ENEMY
 	 * WITHIN THAT SKILL'S REACH, at full damage, and an enemy takes damage from only one of those casts; it does so as this
@@ -4040,7 +4065,7 @@ public:
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
-	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres, area of effect in it: nought with no row. */
 	float GadgetsVolleyCm() const;
 
 	/** How many gadgets this activation had fire a volley, and how many attacks those volleys made inside it: a gadget that
@@ -4186,7 +4211,7 @@ public:
 	/** The banner ring's colour when the War colour cannot be read: sRGB hex, no hash. */
 	static const TCHAR* const BannerRingFallbackHex;
 
-	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres, area of effect in it: nought with no row. */
 	float BannerReachCmWithRows() const;
 
 	/** Whether this use planted a banner, where, how far it reaches, and whether the caster stands within it. */
@@ -7348,6 +7373,9 @@ public:
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
 						   const FGameplayAbilityActorInfo* ActorInfo,
 						   FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+
+	/** One with no duration, no cooldown and no price of its own is only switched on. See the base. */
+	virtual bool OnlySwitchesOn() const override;
 
 	/** Whether this aura, switched on, would hold a reservation: toggled, and its slot reserves something. */
 	bool Reserves(const UAbilitySystemComponent* AbilitySystem) const;

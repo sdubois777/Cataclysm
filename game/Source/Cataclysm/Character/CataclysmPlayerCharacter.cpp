@@ -1722,7 +1722,8 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 void ACataclysmPlayerCharacter::OnSkillWasUsed(
 	const FCataclysmSkillUsedNotice& Notice)
 {
-	if (Notice.User != this)
+	// AN AURA SWITCHED ON IS NO USE OF A SKILL: `UCataclysmSkillTemplate::OnlySwitchesOn`.
+	if (Notice.User != this || Notice.bOnlySwitchedOn)
 	{
 		return;
 	}
