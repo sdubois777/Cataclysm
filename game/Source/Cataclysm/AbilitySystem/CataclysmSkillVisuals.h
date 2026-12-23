@@ -59,6 +59,8 @@ struct FCataclysmVisualPlace
 	float RadiusCm = 0.0f;
 	/** The body it is drawn on, or null. */
 	const AActor* Body = nullptr;
+	/** Whether the weapon came from the user's left. An effect that crosses the front is made for one that comes from the right. */
+	bool bFromTheLeft = false;
 };
 
 /**
@@ -111,6 +113,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		/** Which way the effect was turned. */
 		float Yaw = 0.0f;
 		FName DamageType;
+		/** Half a turn about the way it points when the weapon came from the left. */
+		float Roll = 0.0f;
 	};
 
 	/**

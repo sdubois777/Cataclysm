@@ -86,6 +86,15 @@ def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_c
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
 
 
+def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left():
+    """Turned about the way it points, so it may not stand on the floor or fall, and its height must have nought in the middle."""
+    for spec in EFFECTS.SYSTEMS["NS_Cut_Demonic"].values():
+        assert not {"floor", "falls"} & set(spec) and spec["follows"]
+        height = spec["at"].rsplit(",", 1)[1].rstrip(") ").replace(EFFECTS.SHARE, "share")
+        low, high = (eval(height, {"share": share}) for share in (0.0, 1.0))
+        assert low == -high and low < 0
+
+
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built

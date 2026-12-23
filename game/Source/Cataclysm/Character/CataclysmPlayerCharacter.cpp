@@ -589,11 +589,18 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 			Length, bInTheCut ? Marked - Movement->From : -1.0f, Rate, SwingSeconds * FMath::Max(UseTime, 0.0f));
 	}
 	++SkillMovementsBegun;
+	LastSkillMovement = Movement;
 	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
 	// usual blending at the very end.
 	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds, Rate,
 													/*LoopCount=*/1, Until < Whole ? Whole - Until : -1.0f, Movement->From);
 	return true;
+}
+
+bool ACataclysmPlayerCharacter::BladeCameFromTheLeft(FName SkillRow) const
+{
+	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow
+		&& LastSkillMovement->Goes == ECataclysmBladeGoes::FromTheLeft;
 }
 
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)

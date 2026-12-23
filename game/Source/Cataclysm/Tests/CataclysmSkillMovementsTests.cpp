@@ -9,6 +9,8 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmSwingTiming.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
@@ -35,6 +37,7 @@ bool FCataclysmSkillMovementsRowsTest::RunTest(const FString&)
 	{
 		const FString What = FString::Printf(TEXT("%s, %s"), Row.SkillRow, Row.Path);
 		TestTrue(*(What + TEXT(": it is a designed skill or a basic attack")), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
+		TestTrue(*(What + TEXT(": it states which way the weapon goes")), Row.Goes != ECataclysmBladeGoes::Unstated);
 		TestTrue(*(What + TEXT(": it plays a piece")), Row.From >= 0.0f && (Row.Until <= 0.0f || Row.Until > Row.From));
 		if (const UAnimSequence* Clip = FCataclysmSkillMovements::ClipAt(Row.Path))
 		{
@@ -50,6 +53,51 @@ bool FCataclysmSkillMovementsRowsTest::RunTest(const FString&)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(
 			*this, FString::Printf(TEXT("%d clips made from hero packs are not here: run tools/generate_player_movements.py"), Missing));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsGoesTest,
+	"Cataclysm.SkillMovements.TheWeaponGoesTheWayTheTableStates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Read off the clip: where the right hand is a twentieth of a second before the strike and after it. */
+bool FCataclysmSkillMovementsGoesTest::RunTest(const FString&)
+{
+	const auto LeftOfTheMiddle = [](const UAnimSequence& Clip, float Seconds)
+	{
+		const FReferenceSkeleton& Bones = Clip.GetSkeleton()->GetReferenceSkeleton();
+		FTransform Hand = FTransform::Identity;
+		for (int32 Bone = Bones.FindBoneIndex(TEXT("hand_r")); Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
+		{
+			FTransform Own;
+			Clip.GetBoneTransform(Own, FSkeletonPoseBoneIndex(Bone), FAnimExtractContext(static_cast<double>(Seconds)),
+								  /*bUseRawData=*/true);
+			Hand = Hand * Own;
+		}
+		// THE MANNEQUIN LOOKS ALONG +Y of its own space, so +X is its left.
+		return Hand.GetLocation().X;
+	};
+	int32 Read = 0;
+	for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
+	{
+		const UAnimSequence* Clip = FCataclysmSkillMovements::ClipAt(Row.Path);
+		const float Strike = Clip ? UCataclysmSwingTiming::MarkedStrikeSeconds(Clip) : -1.0f;
+		if (Row.Goes == ECataclysmBladeGoes::NotAcross || Strike < 0.0f)
+		{
+			continue;
+		}
+		++Read;
+		const double Before = LeftOfTheMiddle(*Clip, FMath::Max(Strike - 0.05f, 0.0f));
+		const double After = LeftOfTheMiddle(*Clip, FMath::Min(Strike + 0.05f, Clip->GetPlayLength()));
+		const FString What = FString::Printf(TEXT("%s, %s: the hand goes from %.0f to %.0f cm left of the middle"), Row.SkillRow,
+											 Row.Path, Before, After);
+		AddInfo(What);
+		TestTrue(*What, (Row.Goes == ECataclysmBladeGoes::FromTheRight ? After - Before : Before - After) > 30.0);
+	}
+	if (Read == 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("no clip of a cut is here"));
 	}
 	return true;
 }
@@ -222,6 +270,32 @@ bool FCataclysmSkillMovementsBasicTest::RunTest(const FString&)
 	}
 	Player->PlaySkillMovement(Name, ECataclysmMovementPart::Start, 0.6f);
 	TestTrue(TEXT("AND THE NEXT ONE IS ANOTHER"), ClipPlayed() && ClipPlayed() != First);
+
+	// THE ARC OF LIGHT GOES WITH THE BLADE, over three swings that are not all alike.
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	TSet<float> Rolls;
+	for (int32 Swing = 0; Swing < 3; ++Swing)
+	{
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		Answer.Asked.Reset();
+		if (!TestTrue(TEXT("set-up: it swings again"), UCataclysmBasicAttack::Swing(System, nullptr)))
+		{
+			return false;
+		}
+		const UAnimSequenceBase* Clip = ClipPlayed();
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		const FCataclysmSkillVisuals::FAsked* Arc = Answer.Asked.FindByPredicate(
+			[](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::Way; });
+		if (!TestTrue(TEXT("a swing plays a clip and draws an arc"), Clip && Arc))
+		{
+			return false;
+		}
+		const bool bFromTheRight = Clip->GetName() == TEXT("PM_Countess_Primary_Attack_Fast_V1");
+		TestEqual(*FString::Printf(TEXT("%s: THE ARC RUNS WITH THE BLADE"), *Clip->GetName()), Arc->Roll,
+				  bFromTheRight ? 0.0f : 180.0f);
+		Rolls.Add(Arc->Roll);
+	}
+	TestEqual(TEXT("and both ways were seen"), Rolls.Num(), 2);
 	return true;
 }
 

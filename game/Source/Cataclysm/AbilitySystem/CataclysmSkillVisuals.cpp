@@ -158,7 +158,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f});
 		}
 	}
 
@@ -233,7 +233,9 @@ FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmVisualPlace& Place, f
 	// FLAT, so an effect made to lie along the ground is not tipped toward a point above or below.
 	const FVector Way = Place.Toward - Place.At;
 	const float Yaw = Way.SizeSquared2D() < 1.0 ? UserYaw : static_cast<float>(Way.Rotation().Yaw);
-	return FRotator(0.0f, Yaw, 0.0f);
+	// HALF A TURN ABOUT THE WAY IT POINTS is the same line drawn from its other end: right and low to left and high becomes left
+	// and high to right and low, which is how a cut and the cut back go.
+	return FRotator(0.0f, Yaw, Place.bFromTheLeft ? 180.0f : 0.0f);
 }
 
 void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,

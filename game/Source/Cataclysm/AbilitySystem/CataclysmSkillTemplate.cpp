@@ -446,6 +446,8 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.Toward = Toward;
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Body;
+	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
+	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
 }
 

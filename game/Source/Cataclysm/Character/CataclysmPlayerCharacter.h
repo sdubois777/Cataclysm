@@ -10,6 +10,7 @@
 #include "CataclysmPlayerCharacter.generated.h"
 
 enum class ECataclysmMovementPart : uint8;
+struct FCataclysmSkillMovement;
 
 class UAbilitySystemComponent;
 class UAnimSequence;
@@ -818,6 +819,9 @@ public:
 	 */
 	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
 
+	/** Whether the weapon came from the user's left in the last movement, when that was one of `SkillRow`'s. */
+	bool BladeCameFromTheLeft(FName SkillRow) const;
+
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.
 	// ----------------------------------------------------------------------
@@ -1062,6 +1066,9 @@ protected:
 
 	/** How many movements of the skills' own this player has begun, so that several of one part are played in turn. */
 	int32 SkillMovementsBegun = 0;
+
+	/** The last one begun, a row of the table, or null. */
+	const FCataclysmSkillMovement* LastSkillMovement = nullptr;
 
 	/**
 	 * What is drawn in each hand. Issue #1125.

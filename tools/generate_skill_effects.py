@@ -225,12 +225,13 @@ WAY = {
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
 }
 #: A BASIC ATTACK'S CUT: fifteen thin strokes on an arc 130 degrees wide, each beside the last, that appear from right to left as
-#: the blade passes. No light, no smoke and nothing on the ground, because it is seen several times a second.
+#: the blade passes, and rise as they go. LEVEL WITH THE MIDDLE OF ITS HEIGHT, because the game turns it half round for a cut from
+#: the left (`FCataclysmSkillVisuals::FacingFor`). No light, no smoke and nothing on the ground, because it is seen several times a second.
 STROKES = 15
 SHARE = f"({NUMBER} / {STROKES - 1}.0)"
 TURN = f"((0.5 - {SHARE}) * 2.27)"
-CUT_AT = f"float3(cos({TURN}) * 105.0, sin({TURN}) * 105.0, 45.0 - {SHARE} * 30.0)"
-CUT_ALONG = f"float3(sin({TURN}), -cos({TURN}), -0.15) * 5.0"
+CUT_AT = f"float3(cos({TURN}) * 105.0, sin({TURN}) * 105.0, {SHARE} * 70.0 - 35.0)"
+CUT_ALONG = f"float3(sin({TURN}), -cos({TURN}), 0.29) * 5.0"
 CUT_THICK = f"float2({S} * (0.15 + 0.85 * sin({SHARE} * 3.14159)), {S})"
 CUT_SEEN = f"(Particles.Age < {SHARE} * 0.07 ? 0.0 : 1.0)"
 CUT = {

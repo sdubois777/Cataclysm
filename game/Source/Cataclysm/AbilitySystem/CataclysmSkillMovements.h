@@ -17,6 +17,19 @@ enum class ECataclysmMovementPart : uint8
 	End,
 };
 
+/** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */
+enum class ECataclysmBladeGoes : uint8
+{
+	/** No row may say this. */
+	Unstated,
+	/** From the user's right to the left, and upward when it rises. */
+	FromTheRight,
+	/** From the user's left to the right. The same line the other way round, so it comes down where the other goes up. */
+	FromTheLeft,
+	/** A stab, a turn, or a movement that strikes nothing. */
+	NotAcross,
+};
+
 /** One movement of one skill. The rows are in `CataclysmSkillMovements.cpp`. */
 struct FCataclysmSkillMovement
 {
@@ -25,6 +38,8 @@ struct FCataclysmSkillMovement
 	ECataclysmMovementPart Part;
 	/** The clip's asset path. Its strike is the marker `UCataclysmSwingConnectsNotify` in it, and no number here. */
 	const TCHAR* Path;
+	/** Stated for every movement of every weapon. A test compares it with the hand in the clip. */
+	ECataclysmBladeGoes Goes = ECataclysmBladeGoes::Unstated;
 	/** The seconds of the clip that are played, at the speed it was made. `Until` nought is to its end. */
 	float From = 0.0f;
 	float Until = 0.0f;
