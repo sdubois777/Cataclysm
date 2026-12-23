@@ -3,13 +3,15 @@
     python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- look <folder> [near|game|pack|fire|own] ...
     python blender_slot.py --background --factory-startup -t 4 --python imp_models.py -- export <folder>
 
-`export` writes `Imp_1.fbx` to `Imp_10.fbx`, each on the joints of `imp_shapes.py`. The two lighter levels for the distance are Unreal's own work.
+`export` writes `Imp_1.fbx` to `Imp_10.fbx`, each on the joints of `imp_shapes.py`, and `imp_pack.json`, which says of what parts each is made. The two lighter levels for the distance are Unreal's own work.
 
 The shapes are in `imp_shapes.py`, the pictures come from `imp_pictures.py` and have to lie in the folder already.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import pathlib
 import sys
 
@@ -17,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
 import imp_pictures as pictures  # noqa: E402
 import imp_shapes as shapes  # noqa: E402
+import imp_skin  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_models as shared  # noqa: E402
 from field import noise, ridges, spline  # noqa: E402
@@ -141,9 +144,6 @@ def put(name, made, material, stand=None, place=(0, 0, 0), turn=0.0, size=1.0):
     return thing
 
 
-#: What the three tones of skin are multiplied with.
-TONES = {"black": (0.85, 0.85, 0.88), "brown": (1.35, 1.10, 0.95), "grey": (1.55, 1.50, 1.45)}
-
 
 def material(folder, tone="black", burn=1.0, served=0.0):
     """As the game's material works it out. `burn`: how strong the glow is. `served`: 1 for the player's own, burnt out and white with ash."""
@@ -189,7 +189,7 @@ def material(folder, tone="black", burn=1.0, served=0.0):
         n.put(node.inputs[7], b)
         return node.outputs[2]
 
-    colour = times(made["colour"], TONES[tone])
+    colour = times(made["colour"], imp_skin.TONES[tone])
     lies = n.math("MULTIPLY", n.math("MAXIMUM", ash, n.math("MULTIPLY", served, n.fit(open_, 0.25, 0.7))), n.fit(shade, 0.35, 0.95, 0.15, 1.0))
     colour = n.mix(colour, (0.27, 0.255, 0.24) if served else (0.150, 0.139, 0.130), n.math("MULTIPLY", n.math("MULTIPLY", lies, n.fit(held, 0, 1, 0.35 + 0.6 * served, 1.0)), 0.9))
     colour = n.mix((0.003, 0.002, 0.002), colour, n.fit(open_, 0.05, 0.6))
@@ -297,6 +297,7 @@ def rig():
 
 
 def export(folder, rest):
+    (folder / "imp_pack.json").write_text(json.dumps({k: dataclasses.asdict(one) for k, one in enumerate(PACK, 1)}, indent=1), encoding="utf-8")
     for k, one in enumerate(PACK, 1):
         if rest and str(k) not in rest:
             continue

@@ -1,6 +1,7 @@
 """The Imp's own body: its joints, its parts, how a pack is put together, how it stands, and where it glows."""
 
 import pathlib
+import re
 import sys
 
 import numpy as np
@@ -9,6 +10,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 import imp_pictures as pictures  # noqa: E402
 import imp_shapes as shapes  # noqa: E402
+import imp_skin  # noqa: E402
 
 
 def test_every_joint_hangs_on_one_named_before_it_and_the_sides_are_even():
@@ -98,3 +100,55 @@ def test_the_burnt_skin_has_three_parts_a_calm_lighter_head_and_coals_that_burn_
     assert np.mean(shade[calm] < 0.6) < 0.5 * np.mean(shade[broken] < 0.6)
     # BETWEEN THE COALS it is black, not bright.
     assert heat[coals][shade[coals] < 0.3].mean() < 0.2
+
+
+class Numbers(np.ndarray):
+    """A row of numbers read as the material's language reads it: `.r`, `.g`, `.b`, `.a`."""
+
+    r, g, b, a = (property(lambda self, k=k: float(self[k])) for k in range(4))
+
+
+def skin(corner, burn=1.0, served=0.0, rest=(0.8, 0.9, 1.0)):
+    """The material's own text, run here line by line in Python."""
+    def row(*v):
+        return np.array(v, float).view(Numbers)
+
+    known = {"Corner": row(*corner), "CrustColour": row(0.05, 0.05, 0.05), "BareColour": row(0.2, 0.03, 0.02), "CrustRest": row(*rest), "BareRest": row(0.5, 0.9, 0),
+             "CrustNormal": row(0, 0, 1), "BareNormal": row(0, 0, 1), "Tone": row(1, 1, 1), "Burn": burn, "Served": served, "GlowStrength": 1.0,
+             "float3": row, "lerp": lambda a, b, t: a + (b - a) * t, "saturate": lambda x: min(max(x, 0.0), 1.0), "pow": pow, "max": max,
+             "normalize": lambda v: v / np.linalg.norm(v)}
+    code = re.sub(r"//.*", "", imp_skin.CODE)
+    code = re.sub(r"^float3? (?=\w+ =)", "", code, flags=re.M).replace("return ", "Colour = ")
+    exec(code.replace(";", ""), known)
+    return known
+
+
+COAL, CRUST, EYE = (0.3, 0.9, 0.0, 1.0), (1.0, 0.0, 0.5, 1.0), (0.8, 0.0, 0.0, 0.0)
+
+
+def test_one_number_puts_out_every_coal_and_the_weakest_go_first():
+    assert skin(COAL)["Light"][0] > 0.9 and skin(CRUST)["Light"].max() == 0
+    weak = (0.3, 0.2, 0.0, 1.0)
+    assert skin(weak)["Light"][0] > 0
+    assert skin(weak, burn=0.5)["Light"].max() == 0 < skin(COAL, burn=0.5)["Light"][0]
+    for corner in (COAL, weak, EYE):
+        for served in (0.0, 1.0):
+            assert skin(corner, burn=0.0, served=served)["Light"].max() == 0
+
+
+def test_the_players_own_are_white_and_glow_only_in_the_eyes():
+    assert skin(COAL, served=1.0)["Light"].max() == 0
+    assert skin(EYE, served=1.0)["Light"][0] > 0.5 and skin(EYE)["Light"].max() == 0
+    assert skin(CRUST, served=1.0)["Colour"].min() > 1.8 * skin(CRUST)["Colour"].max()
+
+
+def test_the_import_feeds_every_name_the_skin_reads():
+    text = (pathlib.Path(imp_skin.__file__).parent / "imp_import.py").read_text(encoding="utf-8")
+    assert imp_skin.BARE == pictures.BARE
+    assert (imp_skin.BURN, imp_skin.SERVED, imp_skin.STRENGTH, imp_skin.TONE) == ("Burn", "Served", "GlowStrength", "Tone")
+    assert {one.tone for one in shapes.pack(10, 5)} <= set(imp_skin.TONES)
+    for name in ("Corner", "Tone", "Burn", "Served", "GlowStrength"):
+        assert re.search(rf"\b{name}\b", imp_skin.CODE) and f'inputs["{name}"]' in text or f'"{name}": (' in text
+    assert 'inputs[f"Crust{what}"], inputs[f"Bare{what}"]' in text
+    for name in imp_skin.ANSWERS:
+        assert re.search(rf"^{name} = ", imp_skin.CODE, re.M) and f'("{name}", into.MP_' in text
