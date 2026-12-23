@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import importlib
 import pathlib
 import re
 import sys
+from unittest import mock
 
 import pytest
 
@@ -98,6 +100,33 @@ def test_the_reapers_scythe_is_as_long_as_agreed(made):
     assert 240 < far < 300
 
 
+def around_a_bone(one, whose, share):
+    """How far the bare bone's own corners lie from the line between its two joints, in the middle of its length."""
+    joints = a_figure()
+    a, b = joints[whose], joints[whose.replace("thigh", "calf").replace("upperarm", "lowerarm")]
+    first = one.phase < np.floor(bodies.human(joints, 1).phase.max())
+    points = one.open[first & (one.part == bodies.BONES.index(whose))]
+    t = (points - a) @ (b - a) / ((b - a) @ (b - a))
+    points, t = points[(t > 0.5 - share) & (t < 0.5 + share)], t[(t > 0.5 - share) & (t < 0.5 + share)]
+    beside = points - a - t[:, None] * (b - a)
+    return np.linalg.norm(beside - beside.mean(0), axis=1).max()
+
+
+@pytest.mark.parametrize("whose", ["thigh_l", "upperarm_r"])
+def test_the_reapers_bones_are_no_thicker_than_a_mans_at_its_own_height(whose, made):
+    """Asked for by death-looks on 2026-12-23: the game enlarges it to 290 cm, and it must stay thin. The husk has a man's bones."""
+    reaper = around_a_bone(made["BoneReaper"], whose, 0.2) * shapes.HEIGHTS["BoneReaper"] / 180
+    assert reaper < 1.1 * around_a_bone(made["Husk"], whose, 0.2)
+
+
+def test_the_guard_is_broad_in_the_model_itself(made):
+    def shoulders(name):
+        points = made[name].open
+        return np.ptp(points[(points[:, 2] > 138) & np.isin(made[name].part, [bodies.BONES.index(b) for b in ("clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r")])][:, 0])
+
+    assert shoulders("BarrowGuard") > 1.2 * shoulders("SkeletalMage")
+
+
 def test_the_mages_jaw_hangs_lower_than_the_guards(made):
     def drop(name):
         one = made[name]
@@ -146,6 +175,27 @@ def test_no_two_parts_share_a_place_in_the_picture():
 def test_the_skin_meets_itself_behind():
     v = np.linspace(0, 1, 50)
     assert np.allclose(shapes.hide_cover(0 * v, v)[0], shapes.hide_cover(0 * v + 1, v)[0], atol=1e-6)
+
+
+def test_the_import_finds_the_editors_mesh_tools_in_a_script_run(monkeypatch):
+    """Unreal 5.9 gives a script run no instance of them: void-looks met it on 2026-12-23. The class's own object answers instead."""
+    unreal = mock.MagicMock()
+    monkeypatch.setitem(sys.modules, "unreal", unreal)
+    monkeypatch.setenv("CATACLYSM_MODEL_FOLDER", "nowhere")
+    monkeypatch.delitem(sys.modules, "voidling_import", raising=False)
+    shared = importlib.import_module("voidling_import")
+    monkeypatch.delitem(sys.modules, "voidling_import")
+    kind = unreal.StaticMeshEditorSubsystem
+    unreal.get_editor_subsystem.return_value = None
+    assert shared.editor_tool(kind) is unreal.get_default_object.return_value
+    unreal.get_default_object.assert_called_once_with(kind)
+    unreal.get_editor_subsystem.return_value = "the instance"
+    assert shared.editor_tool(kind) == "the instance"
+
+
+def test_no_import_script_asks_for_the_tools_in_another_way():
+    asks = [path.name for path in TOOLS.glob("*.py") for _ in range(path.read_text(encoding="utf-8").count("get_editor_subsystem("))]
+    assert asks == ["voidling_import.py"]
 
 
 def test_the_import_script_names_the_same_servants():

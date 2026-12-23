@@ -33,7 +33,7 @@ def body(name, skeleton, physics):
     if made.skeleton != skeleton:
         raise RuntimeError(f"{name} is on another skeleton")
     made.set_editor_property("physics_asset", physics)
-    meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    meshes = shared.editor_tool(unreal.SkeletalMeshEditorSubsystem)
     settings = meshes.get_lod_build_settings(made, 0)
     # THE SECOND PICTURE PLACE COUNTS PIECES up to 150 and holds a share beside the number: half precision would lose the share.
     settings.set_editor_property("use_full_precision_u_vs", True)

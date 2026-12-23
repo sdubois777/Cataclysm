@@ -40,7 +40,7 @@ def model(file, begins, wanted):
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     made = shared.bring(str(file).replace("\\", "/"), f"{begins}{file.stem}", ui, unreal.FbxFactory())
-    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    meshes = shared.editor_tool(unreal.StaticMeshEditorSubsystem)
     settings = meshes.get_lod_build_settings(made, 0)
     # THE FURTHER PICTURE PLACES HOLD CENTIMETRES AND DEGREES, so they need full precision and must stay where they are.
     settings.set_editor_property("use_full_precision_u_vs", True)

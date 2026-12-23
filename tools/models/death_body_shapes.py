@@ -121,7 +121,7 @@ def jaw_hinge(joints):
     return joints["head"] + at(*SKULL) + at(0, HINGE[0], HINGE[2])
 
 
-def backbone(joints, rng, stout) -> list[Body]:
+def backbone(joints, rng, stout, lean=1.0) -> list[Body]:
     parts, z = [], joints["pelvis"][2] + 1.5
     top = joints["head"][2] + 1.0
     names = BONES[:9]
@@ -134,13 +134,15 @@ def backbone(joints, rng, stout) -> list[Body]:
         ahead /= np.linalg.norm(ahead)
         back = np.cross(ahead, (1.0, 0, 0))  # +Y, which is behind
         # The drum lies along X with its thorn up: X goes upward here and the thorn backward.
-        one = placed(back_bone(size, rng), np.stack((ahead, np.cross(back, ahead), back), 1), middle + at(*rng.uniform(-0.25, 0.25, 3)))
+        one = back_bone(size, rng)
+        one.open = one.open * (1, lean, lean)
+        one = placed(one, np.stack((ahead, np.cross(back, ahead), back), 1), middle + at(*rng.uniform(-0.25, 0.25, 3)))
         parts.append(hung(one, nearest(joints, z, names[:-1])))
         z += step_
     return parts
 
 
-def cage(joints, rng, stout, broken=()) -> list[Body]:
+def cage(joints, rng, stout, broken=(), lean=1.0) -> list[Body]:
     """Ten pairs of ribs, the breastbone, the collar bones and the shoulder blades. `broken` are ribs that end early: pair and side."""
     parts = []
     chest = joints["spine_05"]
@@ -159,19 +161,19 @@ def cage(joints, rng, stout, broken=()) -> list[Body]:
             forward = -root[1] + deep * 0.92 - deep * np.cos(a)
             line = at(side * (wide * np.sin(a) + 0.4), forward, high - (5.0 + 5.5 * t) * (1 - np.cos(a)) / 2 - 1.2 * np.sin(a) + rng.uniform(-0.5, 0.5))
             ends[k, side] = line[-1]
-            thick = np.array((1.0, 0.72, 0.86, 0.92, 0.86, 0.62)) * (0.75 + 0.25 * stout)
+            thick = np.array((1.0, 0.72, 0.86, 0.92, 0.86, 0.62)) * (0.75 + 0.25 * stout) * lean
             parts.append(rod(line, thick, "spine_05" if k < 7 else "spine_04", 4, rng.uniform(0.15, 0.45)))
     # THE BREASTBONE lies where the upper ribs of both sides come together.
     meets = [(ends[k, 1][1] + ends[k, -1][1]) / 2 for k in (0, 3, 6)]
     line = np.stack((np.array((0.2, -0.2, 0.1, 0.0)), np.array((*meets, meets[-1] + 0.8)) - 0.2, np.array([ends[k, 1][2] for k in (0, 3, 6)] + [ends[6, 1][2] - 5.5]) + (2.0, 0, 0, 0)), 1)
     front = -meets[0]
-    parts.append(rod(line, np.array((2.3, 1.7, 1.9, 0.9)), "spine_05", 6, 0.3, 0.42))
+    parts.append(rod(line, np.array((2.3, 1.7, 1.9, 0.9)) * lean, "spine_05", 6, 0.3, 0.42))
     for s, side in (("l", 1), ("r", -1)):
         arm = joints[f"upperarm_{s}"]
         start = at(side * 1.6, front - 0.4, line[0, 2] + 0.6)
         end = arm + at(-side * 1.0, 1.2, 3.6)
         middle = [start + (end - start) * t + at(0, 1.9 * np.sin(np.pi * 2 * t), 0.5 * np.sin(np.pi * t)) for t in (0, 0.3, 0.65, 1)]
-        parts.append(rod(middle, np.array((1.25, 0.8, 0.85, 1.2)) * (0.8 + 0.2 * stout), f"clavicle_{s}", 5, 0.4))
+        parts.append(rod(middle, np.array((1.25, 0.8, 0.85, 1.2)) * (0.8 + 0.2 * stout) * lean, f"clavicle_{s}", 5, 0.4))
         # THE SHOULDER BLADE: a thin three-sided plate behind the ribs, with a crest that runs out over the arm's ball.
         behind = -spine_line(joints, chest[2])[1] - 2.6
         top, tip, joint = at(side * 6.0, behind, chest[2] + 3.0), at(side * 7.4, behind + 0.6, chest[2] - 12.0), arm + at(-side * 2.0, -2.0, -0.5)
@@ -179,13 +181,13 @@ def cage(joints, rng, stout, broken=()) -> list[Body]:
         grid[1, 1] += at(0, -0.9, 0)
         u, v = 0.62 + 0.05 * np.arange(3)[None], np.array((0.2, 0.45, 0.7))[:, None]
         blade = [facing(grid + at(0, way * 0.35, 0), u, v, "shaft", at(0, way, 0)) for way in (1, -1)]
-        crest = rod([top + (joint - top) * 0.05 + at(0, -0.8, -2.0), top + (joint - top) * 0.6 + at(0, -2.2, 0.4), arm + at(side * 0.8, -1.6, 3.6)], np.array((0.5, 0.9, 1.15)), f"clavicle_{s}", 4, 0.5)
-        rim = rod([joint, tip, top], np.array((1.25, 0.8, 0.6)), f"clavicle_{s}", 4, 0.3)
+        crest = rod([top + (joint - top) * 0.05 + at(0, -0.8, -2.0), top + (joint - top) * 0.6 + at(0, -2.2, 0.4), arm + at(side * 0.8, -1.6, 3.6)], np.array((0.5, 0.9, 1.15)) * lean, f"clavicle_{s}", 4, 0.5)
+        rim = rod([joint, tip, top], np.array((1.25, 0.8, 0.6)) * lean, f"clavicle_{s}", 4, 0.3)
         parts += [hung(join(blade), f"clavicle_{s}"), crest, rim]
     return parts
 
 
-def hips(joints, rng, stout) -> list[Body]:
+def hips(joints, rng, stout, lean=1.0) -> list[Body]:
     """The two wings of the pelvis with their sockets, the bow in front and the triangle at the end of the backbone."""
     parts, base = [], joints["pelvis"]
     behind = -spine_line(joints, base[2])[1]
@@ -199,31 +201,31 @@ def hips(joints, rng, stout) -> list[Body]:
         u, v = 0.42 + 0.045 * np.arange(5)[None], np.array((0.15, 0.4, 0.65))[:, None]
         wing = [facing(plate + way * out * 0.4, u, v, "shaft", way * out) for way in (1, -1)]
         ring = [
-            rod(crest, np.array((1.3, 1.2, 1.35, 1.3, 1.0)) * (0.8 + 0.2 * stout), "pelvis", 5, 0.05),
+            rod(crest, np.array((1.3, 1.2, 1.35, 1.3, 1.0)) * (0.8 + 0.2 * stout) * lean, "pelvis", 5, 0.05),
             # THE SOCKET and the two bars from it: to the front, where both halves meet, and under it to the seat.
-            rod(np.array((socket + at(-side * 2.4, 0, 3.4), socket + at(-side * 1.4, 0, 0.4), socket + at(-side * 2.2, 0, -3.6))), np.array((2.6, 3.7, 2.4)), "pelvis", 7, 0.0),
-            rod(np.array((socket + at(-side * 2.0, 2.0, 1.0), socket + at(-side * 5.6, 5.6, -1.4), at(side * 0.7, -socket[1] + 7.2, socket[2] - 4.6))), np.array((1.5, 1.0, 1.5)), "pelvis", 5, 0.3),
-            rod(np.array((socket + at(-side * 2.6, -0.6, -2.6), socket + at(-side * 3.8, -0.8, -8.0), socket + at(-side * 6.4, 2.6, -8.6), at(side * 0.9, -socket[1] + 6.6, socket[2] - 6.4))), np.array((1.6, 1.8, 0.9, 1.1)), "pelvis", 5, 0.4),
+            rod(np.array((socket + at(-side * 2.4, 0, 3.4), socket + at(-side * 1.4, 0, 0.4), socket + at(-side * 2.2, 0, -3.6))), np.array((2.6, 3.7, 2.4)) * lean, "pelvis", 7, 0.0),
+            rod(np.array((socket + at(-side * 2.0, 2.0, 1.0), socket + at(-side * 5.6, 5.6, -1.4), at(side * 0.7, -socket[1] + 7.2, socket[2] - 4.6))), np.array((1.5, 1.0, 1.5)) * lean, "pelvis", 5, 0.3),
+            rod(np.array((socket + at(-side * 2.6, -0.6, -2.6), socket + at(-side * 3.8, -0.8, -8.0), socket + at(-side * 6.4, 2.6, -8.6), at(side * 0.9, -socket[1] + 6.6, socket[2] - 6.4))), np.array((1.6, 1.8, 0.9, 1.1)) * lean, "pelvis", 5, 0.4),
         ]
         parts += [hung(join(wing), "pelvis"), *ring]
     line = at(np.zeros(4), behind + np.array((0.4, -1.4, -1.2, 1.2)), base[2] + np.array((4.0, 0.0, -5.0, -9.5)))
-    parts.append(rod(line, np.array((3.6, 3.3, 1.9, 0.5)), "pelvis", 6, 0.02, 0.5))
+    parts.append(rod(line, np.array((3.6, 3.3, 1.9, 0.5)) * lean, "pelvis", 6, 0.02, 0.5))
     return parts
 
 
-def limbs(joints, rng, stout) -> list[Body]:
+def limbs(joints, rng, stout, lean=1.0) -> list[Body]:
     parts = []
     for s, side in (("l", 1), ("r", -1)):
         j = {name[:-2]: place for name, place in joints.items() if name.endswith(f"_{s}")}
         # A LEG. `long_bone` has its two knuckles at 0 and its ball at 100, so the thigh runs from the knee up to the hip.
         knee, ankle = j["calf"], j["foot"]
-        parts.append(hung(between(long_bone(0, 7, FEW), knee + at(0, 0.3, 0.6), j["thigh"] + at(-side * 0.6, 0, 1.0), 0.60 * stout, at(side, 0.3, 0)), f"thigh_{s}"))
-        parts.append(hung(between(long_bone(1, 7, FEW), knee + at(-side * 0.3, 0.4, -2.6), ankle + at(-side * 0.6, 0.4, 0.4), 0.54 * stout, at(0, 1, 0)), f"calf_{s}"))
+        parts.append(hung(between(long_bone(0, 7, FEW), knee + at(0, 0.3, 0.6), j["thigh"] + at(-side * 0.6, 0, 1.0), 0.60 * stout * lean, at(side, 0.3, 0)), f"thigh_{s}"))
+        parts.append(hung(between(long_bone(1, 7, FEW), knee + at(-side * 0.3, 0.4, -2.6), ankle + at(-side * 0.6, 0.4, 0.4), 0.54 * stout * lean, at(0, 1, 0)), f"calf_{s}"))
         thin = np.array([knee + at(side * 2.2, -1.6, -4.0), knee + (ankle - knee) * 0.5 + at(side * 1.9, -1.8, 0), ankle + at(side * 2.0, -0.6, -1.4)])
-        parts.append(rod(thin, np.array((1.2, 0.75, 1.35)) * stout, f"calf_{s}", 4, 0.3))
-        parts.append(rod(np.array([knee + at(0, 3.6, 2.2), knee + at(0, 4.4, 0.6), knee + at(0, 3.8, -1.2)]), np.array((1.0, 1.9, 0.9)) * stout, f"calf_{s}", 5, 0.02, 0.7))
+        parts.append(rod(thin, np.array((1.2, 0.75, 1.35)) * stout * lean, f"calf_{s}", 4, 0.3))
+        parts.append(rod(np.array([knee + at(0, 3.6, 2.2), knee + at(0, 4.4, 0.6), knee + at(0, 3.8, -1.2)]), np.array((1.0, 1.9, 0.9)) * stout * lean, f"calf_{s}", 5, 0.02, 0.7))
         # A FOOT: the heel, the lump under the ankle, and four rays with their toes.
-        parts.append(rod(np.array([ankle + at(0, -5.6, -5.2), ankle + at(0, -3.4, -4.4), ankle + at(0, 0.4, -2.6), ankle + at(side * 0.4, 4.4, -3.4)]), np.array((1.7, 2.3, 2.5, 2.1)), f"foot_{s}", 6, 0.0))
+        parts.append(rod(np.array([ankle + at(0, -5.6, -5.2), ankle + at(0, -3.4, -4.4), ankle + at(0, 0.4, -2.6), ankle + at(side * 0.4, 4.4, -3.4)]), np.array((1.7, 2.3, 2.5, 2.1)) * lean, f"foot_{s}", 6, 0.0))
         ball = j["ball"]
         ahead = ball - ankle
         ahead[2] = 0
@@ -234,20 +236,20 @@ def limbs(joints, rng, stout) -> list[Body]:
             long = (7.2, 7.4, 6.4, 5.0)[k]
             line = np.array([ankle + ahead * 3.6 + across * wide * 0.45, ankle + ahead * 9 + across * wide * 0.8, ball + across * wide - ahead * (k * 0.8), ball + across * wide * 1.08 + ahead * long * 0.55, ball + across * wide * 1.1 + ahead * long])
             line[:, 2] = (ankle[2] - 3.6, 4.0, 1.5, 1.9 + rng.uniform(0, 0.5), 0.8)
-            one = rod(line, np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55)), f"foot_{s}", 4, 0.3)
+            one = rod(line, np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55)) * lean, f"foot_{s}", 4, 0.3)
             far = (one.open - ball) @ ahead
             parts.append(hung(one, [f"ball_{s}" if f > -0.8 - k * 0.8 else f"foot_{s}" for f in far]))
         # AN ARM: from the elbow up to the shoulder, and the two bones below it.
         elbow, wrist = j["lowerarm"], j["hand"]
-        parts.append(hung(between(long_bone(0, 7, FEW), elbow + at(0, 0, 0.4), j["upperarm"], 0.47 * stout, at(0, 0.4, 0) + at(side, 0, 0)), f"upperarm_{s}"))
+        parts.append(hung(between(long_bone(0, 7, FEW), elbow + at(0, 0, 0.4), j["upperarm"], 0.47 * stout * lean, at(0, 0.4, 0) + at(side, 0, 0)), f"upperarm_{s}"))
         way = (wrist - elbow) / np.linalg.norm(wrist - elbow)
         beside = np.cross(way, at(side * 0.35, 0.6, 0.72))
         beside /= np.linalg.norm(beside)
-        parts.append(hung(between(long_bone(1, 6, FEW), elbow - way * 1.6 + beside * 1.3, wrist + beside * 1.5, 0.34 * stout), f"lowerarm_{s}"))
-        parts.append(hung(between(long_bone(2, 6, FEW), wrist - beside * 1.3 - way * 0.4, elbow - beside * 1.5 + way * 1.4, 0.34 * stout), f"lowerarm_{s}"))
+        parts.append(hung(between(long_bone(1, 6, FEW), elbow - way * 1.6 + beside * 1.3, wrist + beside * 1.5, 0.34 * stout * lean), f"lowerarm_{s}"))
+        parts.append(hung(between(long_bone(2, 6, FEW), wrist - beside * 1.3 - way * 0.4, elbow - beside * 1.5 + way * 1.4, 0.34 * stout * lean), f"lowerarm_{s}"))
         # A HAND: the wrist's lump, and each finger one line of bones that turn at its joints.
         middle = (j["index_metacarpal"] + j["pinky_metacarpal"]) / 2
-        parts.append(rod(np.array([wrist - way * 0.8, wrist + (middle - wrist) * 0.6, middle + (middle - wrist) * 0.35]), np.array((1.8, 2.7, 2.3)), f"hand_{s}", 6, 0.0, 0.55))
+        parts.append(rod(np.array([wrist - way * 0.8, wrist + (middle - wrist) * 0.6, middle + (middle - wrist) * 0.35]), np.array((1.8, 2.7, 2.3)) * lean, f"hand_{s}", 6, 0.0, 0.55))
         for finger in (*FINGERS, "thumb"):
             names = ["thumb_01", "thumb_02", "thumb_03"] if finger == "thumb" else [f"{finger}_metacarpal", f"{finger}_01", f"{finger}_02", f"{finger}_03"]
             points = [j[n] for n in names]
@@ -261,16 +263,16 @@ def limbs(joints, rng, stout) -> list[Body]:
             line.append(points[-1])
             thick.append(0.34)
             bones.append(bones[-1])
-            one = rod(np.array(line), np.array(thick) * (0.7 + 0.3 * stout) * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
+            one = rod(np.array(line), np.array(thick) * (0.7 + 0.3 * stout) * lean * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
             whose = [b for b in bones for _ in range(4)] + [bones[0], bones[-1]]
             parts.append(hung(one, whose))
     return parts
 
 
-def human(joints, seed=1, stout=1.0, jaw=9.0, broken=()) -> Body:
-    """A whole bare skeleton. Every bone is a piece of its own."""
+def human(joints, seed=1, stout=1.0, jaw=9.0, broken=(), lean=1.0) -> Body:
+    """A whole bare skeleton. Every bone is a piece of its own. `lean` makes the bones thinner, each at its place, without making the body narrower."""
     rng = np.random.default_rng(seed + 4000)
-    parts = head(joints, rng, jaw) + backbone(joints, rng, stout) + cage(joints, rng, stout, broken) + hips(joints, rng, stout) + limbs(joints, rng, stout)
+    parts = head(joints, rng, jaw) + backbone(joints, rng, stout, lean) + cage(joints, rng, stout, broken, lean) + hips(joints, rng, stout, lean) + limbs(joints, rng, stout, lean)
     made = join([numbered(one, k, rng) for k, one in enumerate(parts)])
     made.along[:] = 0
     return made

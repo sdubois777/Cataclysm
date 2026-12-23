@@ -36,6 +36,12 @@ def say(text):
     unreal.log(f"VOIDLING IMPORT: {text}")
 
 
+def editor_tool(kind):
+    """An editor subsystem. A script run of Unreal 5.9 has no instance of the two for meshes, whose module is loaded too late: the class's own
+    object answers instead, and the functions used here need no instance (found by void-looks on 2026-12-23)."""
+    return unreal.get_editor_subsystem(kind) or unreal.get_default_object(kind)
+
+
 def bring(source, name, options=None, factory=None):
     task = unreal.AssetImportTask()
     task.filename, task.destination_path, task.destination_name = source, HERE, name
@@ -146,7 +152,7 @@ def body(seed, wears, skeleton, today):
     slot.set_editor_property("material_interface", wears)
     made.set_editor_property("materials", [slot])
     made.set_editor_property("physics_asset", today.get_editor_property("physics_asset"))
-    meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    meshes = editor_tool(unreal.SkeletalMeshEditorSubsystem)
     meshes.regenerate_lod(made, 3, False, False)
     assets.save_loaded_asset(made)
     if made.skeleton != skeleton:
@@ -208,7 +214,7 @@ def main():
     if not skeleton or not today:
         raise RuntimeError("the pack Paragon: Minions is not installed here")
     wears = material(pictures())
-    meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    meshes = editor_tool(unreal.SkeletalMeshEditorSubsystem)
     say(f"today's body: corners at each distance {[meshes.get_num_verts(today, n) for n in range(meshes.get_lod_count(today))]}")
     for seed in SEEDS:
         say(f"body {seed}: corners at each distance {body(seed, wears, skeleton, today)}")

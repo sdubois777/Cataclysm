@@ -179,7 +179,7 @@ def sockets(joints) -> dict[str, dict]:
 
 def barrow_guard(joints) -> Body:
     rng = np.random.default_rng(4101)
-    j, parts = joints, [moved(human(joints, 1, 1.28, 7.0, ((4, -1), (7, 1))))]
+    j, parts = joints, [moved(human(joints, 1, 1.42, 7.0, ((4, -1), (7, 1))))]
     # THE HELMET: a dome of iron, dented, its rim, and the bar over the nose. A piece is broken out over the right brow.
     middle = j["head"] + at(*SKULL)
     turn, up = np.linspace(-180, 180, 15), np.array((14.0, 30.0, 50.0, 70.0, 86.0))
@@ -211,8 +211,8 @@ def barrow_guard(joints) -> Body:
         out *= np.sign(out[0] * side)
         for k in range(many):
             a = np.radians(np.linspace(-82, 84, 6) + rng.uniform(-6, 6))
-            t = np.array((-3.4, 0.5, 4.8)) + 4.6 * k
-            big = (7.6 - 0.8 * k) * np.array((0.55 if k == 0 else 0.86, 0.98, 1.10))
+            t = np.array((-4.4, 0.6, 5.6)) + 5.2 * k
+            big = (9.4 - 0.9 * k) * np.array((0.55 if k == 0 else 0.86, 0.98, 1.10))
             grid = ball + down * t[:, None, None] + big[:, None, None] * (np.sin(a)[None, :, None] * front + np.cos(a)[None, :, None] * out)
             grid[-1] += down * rng.uniform(-1.3, 1.3, 6)[:, None]
             parts.append(hung(shell(grid, ball + down * 4, 0.55, "plate", (0.05, 0.75), (0.1 + 0.25 * k, 0.4 + 0.25 * k)), f"upperarm_{s}" if k else f"clavicle_{s}"))
@@ -348,23 +348,23 @@ def husk(joints) -> Body:
 
 def bone_reaper(joints) -> Body:
     rng = np.random.default_rng(4103)
-    j, parts = joints, [moved(human(joints, 3, 0.92, 20.0, ((2, 1), (8, -1))))]
+    j, parts = joints, [moved(human(joints, 3, 0.92, 20.0, ((2, 1), (8, -1)), 0.66))]
 
     def tied(start, end, thick, bone, kind=1):
         """A bone of somebody else laid along one of its own and bound to it."""
-        parts.append(hung(moved(graves.between(long_bone(kind, 6, (-4.0, 1.5, 9, 26, 54, 80, 90, 97, 102.5)), start, end, thick)), bone))
+        parts.append(hung(moved(graves.between(long_bone(kind, 6, (-4.0, 1.5, 9, 26, 54, 80, 90, 97, 102.5)), start, end, 0.68 * thick)), bone))
         way = (end - start) / np.linalg.norm(end - start)
         one = np.cross(way, (0.3, 0.5, 0.8))
         one /= np.linalg.norm(one)
         for near in (0.24, 0.74):
             c = np.linspace(0, TAU * 1.9, 15)
-            ring = start + (end - start) * near + (3.1 + 0.25 * np.sin(3 * c))[:, None] * (np.cos(c)[:, None] * one + np.sin(c)[:, None] * np.cross(way, one)) + np.linspace(-1.6, 1.6, 15)[:, None] * way
-            parts.append(hung(hose(ring, np.full(15, 0.62), 4, BOXES["rope"], np.linspace(0.1, 0.8, 15)), bone))
+            ring = start + (end - start) * near + (2.3 + 0.2 * np.sin(3 * c))[:, None] * (np.cos(c)[:, None] * one + np.sin(c)[:, None] * np.cross(way, one)) + np.linspace(-1.6, 1.6, 15)[:, None] * way
+            parts.append(hung(hose(ring, np.full(15, 0.46), 4, BOXES["rope"], np.linspace(0.1, 0.8, 15)), bone))
 
     for s, side in (("l", 1), ("r", -1)):
-        tied(j[f"calf_{s}"] + at(side * 3.0, 1.6, 5), j[f"thigh_{s}"] + at(side * 4.0, 1.0, -7), 0.46, f"thigh_{s}", 1 + (side > 0))
-        tied(j[f"lowerarm_{s}"] + at(side * 1.6, -2.4, 1), j[f"upperarm_{s}"] + at(side * 1.2, -3.2, -3), 0.36, f"upperarm_{s}")
-    tied(j["foot_r"] + at(-2.8, 2.2, 5), j["calf_r"] + at(-2.0, 3.2, -6), 0.40, "calf_r", 2)
+        tied(j[f"calf_{s}"] + at(side * 2.2, 1.2, 5), j[f"thigh_{s}"] + at(side * 2.9, 0.8, -7), 0.46, f"thigh_{s}", 1 + (side > 0))
+        tied(j[f"lowerarm_{s}"] + at(side * 1.2, -1.8, 1), j[f"upperarm_{s}"] + at(side * 0.9, -2.3, -3), 0.36, f"upperarm_{s}")
+    tied(j["foot_r"] + at(-2.0, 1.6, 5), j["calf_r"] + at(-1.5, 2.3, -6), 0.40, "calf_r", 2)
     # A SECOND SET OF RIBS thrust in behind the first, pointing outward and back like broken fence posts.
     for k in range(7):
         side = 1 if k % 2 else -1
@@ -373,7 +373,7 @@ def bone_reaper(joints) -> Body:
         long = rng.uniform(13, 24) * (1.15 - 0.05 * k)
         a = np.array((0.0, 0.35, 0.7, 1.0))
         line = root + at(side * long * 0.62 * a, -long * (0.8 * a - 0.35 * a**2), long * (0.15 * a + 0.55 * a**2))
-        parts.append(hung(moved(hose(line, np.array((1.25, 1.0, 0.85, 0.25)), 5, "shaft", np.linspace(0.2, 0.45, 4))), "spine_05" if z > 133 else "spine_04"))
+        parts.append(hung(moved(hose(line, np.array((0.95, 0.76, 0.64, 0.2)), 5, "shaft", np.linspace(0.2, 0.45, 4))), "spine_05" if z > 133 else "spine_04"))
     # SKULLS of others at its hip and on its shoulder.
     round_, up = np.array((-180, -120, -62, -34, 0, 34, 62, 120), float), np.array((-52, -24, -6, 14, 48), float)
     corners, _ = skull_place(round_[None], up[:, None])
