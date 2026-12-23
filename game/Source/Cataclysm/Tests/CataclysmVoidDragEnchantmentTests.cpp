@@ -31,6 +31,27 @@ namespace CataclysmVoidDragEnchantmentTest
 	void DragSplinter(const FLastVoidCreature& Who) { Who.System->AddLooseGameplayTag(UCataclysmDebuffs::VoidSplinterTag()); }
 
 	bool DragIsDown(const FLastVoidCreature& Who) { return UCataclysmSkillEffects::IsKnockedDown(Who.Actor); }
+
+	/**
+	 * Run the clock and let every ground zone draw in step with it. The test clock runs timers and no actor's frame, and a zone
+	 * draws in its frame (`ACataclysmGroundZone::Tick`).
+	 */
+	void DragRunWithTheGround(UWorld* World, float Seconds)
+	{
+		constexpr float Step = 0.05f;
+		const int32 Steps = FMath::RoundToInt(Seconds / Step);
+		for (int32 Index = 0; Index < Steps; ++Index)
+		{
+			CataclysmTestWorld::RunClock(World, Step, Step);
+			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+			{
+				if (!It->IsActorBeingDestroyed())
+				{
+					It->PullStep(Step);
+				}
+			}
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +339,7 @@ bool FCataclysmVoidDentDrawsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	CataclysmTestWorld::RunClock(World, 2.0f);
+	DragRunWithTheGround(World, 2.0f);
 	TestEqual(TEXT("2 seconds later the one inside is 2 m nearer the middle"), Inside.From(FVector::ZeroVector),
 			  1.5f * LastVoidMetre, 25.0f);
 	TestEqual(TEXT("control: the one outside stays"), Outside.From(FVector::ZeroVector), 6.0f * LastVoidMetre, 1.0f);
@@ -373,7 +394,7 @@ bool FCataclysmVoidCollapseHoleTest::RunTest(const FString&)
 
 	Comes.Actor->SetActorLocation(DragMetres(7.0f, 0.0f));
 	StaysOut.Actor->SetActorLocation(DragMetres(-9.0f, 0.0f));
-	CataclysmTestWorld::RunClock(World, 2.0f);
+	DragRunWithTheGround(World, 2.0f);
 	TestEqual(TEXT("2 seconds later the one 7 m away is 4 m nearer"), Comes.From(FVector::ZeroVector), 3.0f * LastVoidMetre,
 			  40.0f);
 	TestEqual(TEXT("and the hole has not hurt it"), Comes.Lost(), 0.0f, 0.01f);
@@ -573,6 +594,87 @@ bool FCataclysmVoidSnatchToYouTest::RunTest(const FString&)
 	TestTrue(TEXT("and held there"), UCataclysmSkillEffects::IsPinned(Seized.Actor));
 	TestTrue(TEXT("control: it is used without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Point));
 	TestTrue(TEXT("control: and brings it to the point"), PlainSeized.From(DragWithoutTheRow + Point) < 20.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDarkStarHangsTest,
+	"Cataclysm.VoidDragEnchantment.DarkStarHangsThreeSecondsDrawingEnemiesInThenBurstsAndItsUserIsNotKeptWaiting",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Dark Star hangs at its point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a
+ * second". It stops 10 m ahead and hangs. A creature 4.8 m beside it, out of the burst's 4 m, is unhurt while it hangs, is
+ * about 3 m nearer after 2 seconds, and is struck when it bursts at 3. One 5.5 m away is neither drawn nor struck. A PRESSED
+ * USE IS OVER WHILE THE STAR HANGS. THE CONTROL: without the row it has burst as it stopped and the first is not struck.
+ */
+bool FCataclysmVoidDarkStarHangsTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point = DragMetres(10.0f, 0.0f);
+	const FVector InsideAt = Point + DragMetres(0.0f, 4.8f);
+	const FVector OutsideAt = Point - DragMetres(0.0f, 5.5f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Inside(World, InsideAt);
+	FLastVoidCreature Outside(World, OutsideAt);
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature PlainInside(World, DragWithoutTheRow + InsideAt);
+	const FVector PressedAt = DragWithoutTheRow * 2.0f;
+	FLastVoidFighter Pressed(World, PressedAt);
+	const TCHAR* const Row = TEXT("Positive_Dark_Star_hangs_at_its_point_for_3_seconds_befor");
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
+	UCataclysmProjectileSkill* PlainSkill = Plain.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
+	UCataclysmProjectileSkill* PressedSkill = Pressed.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
+	if (!TestTrue(TEXT("set-up: Dark Star is granted three times"), Skill && PlainSkill && PressedSkill)
+		|| !TestEqual(TEXT("set-up: the row gives three lines"), WearVoidRow(User, Row), 3)
+		|| !TestEqual(TEXT("set-up: and to the one who presses"), WearVoidRow(Pressed, Row), 3))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("control: and without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Point));
+	TestTrue(TEXT("and pressed"), Pressed.Use(PressedSkill));
+	TestFalse(TEXT("the pressed use is over while its star is out"), PressedSkill->IsActive());
+
+	// EVERY SHOT FLOWN TO WHERE IT STOPS: one that hangs is stepped no further here.
+	ACataclysmProjectile* Star = nullptr;
+	int32 Hanging = 0;
+	for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+	{
+		for (int32 Frame = 0; Frame < 120 && !It->bFinished && !It->IsHanging(); ++Frame)
+		{
+			It->Step(1.0f / 60.0f);
+		}
+		Hanging += It->IsHanging() ? 1 : 0;
+		Star = It->GetOwner() == User.Actor ? *It : Star;
+	}
+	TestEqual(TEXT("two stars hang, and not the one without the row"), Hanging, 2);
+	if (!TestTrue(TEXT("its star hangs"), Star && Star->IsHanging()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("at its point"), FVector::Dist2D(Star->GetActorLocation(), Point) < 30.0f);
+
+	DragRunWithTheGround(World, 2.0f);
+	Star->Step(2.0f);
+	TestTrue(TEXT("2 seconds later it hangs still"), Star->IsHanging());
+	TestEqual(TEXT("and has hurt nobody"), Inside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("the one 4.8 m away is 3 m nearer"), Inside.From(Point), 1.8f * LastVoidMetre, 40.0f);
+	TestEqual(TEXT("control: the one 5.5 m away stays"), Outside.From(OutsideAt), 0.0f, 1.0f);
+	Star->Step(1.1f);
+	TestTrue(TEXT("at 3 seconds it has burst"), Star->bFinished && !Star->IsHanging());
+	TestTrue(TEXT("and struck the one it drew in"), Inside.Lost() > 0.0f);
+	TestEqual(TEXT("control: and not the one 5.5 m away"), Outside.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: without the row the one 4.8 m away is not struck"), PlainInside.Lost(), 0.0f, 0.01f);
 	return true;
 }
 

@@ -1709,7 +1709,8 @@ public:
 
 	/**
 	 * Whether this use ends as its last shot leaves the hand, and not when that shot has finished its flight. TRUE FOR THE
-	 * BASIC ATTACK, AND FOR NO OTHER SKILL. Ruled by the coordinating session on 2026-12-21: "For the basic attack only, the
+	 * BASIC ATTACK, AND FOR NO OTHER SKILL -- but for one whose shot hangs before it bursts, which `Release` asks of the shot
+	 * (`HangsBeforeItBurstsSecondsStat`, 2026-12-23). Ruled by the coordinating session on 2026-12-21: "For the basic attack only, the
 	 * use ends as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player
 	 * gets."
 	 *
@@ -1887,6 +1888,15 @@ public:
 	 */
 	static const TCHAR* ProjectileBreakBouncesStat;
 	static const TCHAR* ProjectileBreakBounceMetresStat;
+
+	/**
+	 * `hangs_before_it_bursts_seconds`: how long a shot that bursts where it stops hangs there first (Dark Star, VOI-GS-S-2,
+	 * approved by the owner 2026-12-23; `ACataclysmProjectile::HangsForSeconds`). What it draws meanwhile are
+	 * `HoleDrawsWithinMetresStat` and `HoleDrawsMetresPerSecondStat`, as for a hole a strike leaves. THE USE ENDS AS THE SHOT
+	 * LEAVES, unlike other skills': Dark Star's cooldown is 1.9 seconds, and a use that waited 3 more would make the player
+	 * wait longer for the next one, which the sentence does not say. So two can hang at once. No gameplay attribute.
+	 */
+	static const TCHAR* HangsBeforeItBurstsSecondsStat;
 
 	/** What `ProjectileBreakBouncesStat` holds for this skill, rounded and never below nought. */
 	int32 BreakBouncesWithRows() const;

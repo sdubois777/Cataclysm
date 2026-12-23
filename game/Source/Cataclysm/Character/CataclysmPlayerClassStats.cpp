@@ -1468,6 +1468,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("pulls_to_where_it_bursts"),
 		TEXT("pulls_to_its_user"),
 		TEXT("pulls_to_its_arrival"),
+		// How long a shot hangs where it stopped before it bursts, drawing by the two of a hole above: "Dark Star hangs at its
+		// point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second"
+		// (VOI-GS-S-2). Read by UCataclysmProjectileSkill as it fires.
+		TEXT("hangs_before_it_bursts_seconds"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

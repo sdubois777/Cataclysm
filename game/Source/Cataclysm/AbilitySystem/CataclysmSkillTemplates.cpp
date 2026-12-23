@@ -4627,6 +4627,8 @@ int32 UCataclysmProjectileSkill::BreakBouncesWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Rolled));
 }
 
+const TCHAR* UCataclysmProjectileSkill::HangsBeforeItBurstsSecondsStat = TEXT("hangs_before_it_bursts_seconds");
+
 float UCataclysmProjectileSkill::BreakBounceCmWithRows() const
 {
 	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
@@ -4916,6 +4918,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND ITS BOUNCES FROM WHERE IT BREAKS, when a row gives them (DTH-FST-S-2, 2026-12-14).
 	Shot->BreakBounces = BreakBouncesWithRows();
 	Shot->BreakBounceCm = BreakBounceCmWithRows();
+	// AND ITS HANG BEFORE IT BURSTS, when a row gives one (Dark Star, VOI-GS-S-2, 2026-12-23).
+	Shot->HangsForSeconds = FromWornRows(HangsBeforeItBurstsSecondsStat);
+	Shot->HangDrawsWithinCm = FromWornRows(HoleDrawsWithinMetresStat) * 100.0f;
+	Shot->HangDrawsCmPerSecond = FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f;
 	if (Shot->SplitsInto > 0 || Shot->SplintersAtEndInto > 0 || Shot->BreakBounces > 0)
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
@@ -5724,7 +5730,22 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// AND THE BASIC ATTACK'S USE IS OVER WITH IT, so the next swing waits for the weapon's interval and for no flight.
 		// Ruled 2026-12-21. NAMED AS NOTHING THE SKILL WAITS FOR FIRST: left standing, `InFlight` would tell a hit during the
 		// next wind-up that the shot has already gone.
-		if (UseEndsAsItsShotsLeave())
+		//
+		// AND SO IS THE USE OF A SKILL WHOSE SHOT HANGS BEFORE IT BURSTS (`HangsBeforeItBurstsSecondsStat`), but not one
+		// started in the user's name, whose ability is removed as its use ends. EACH SHOT IS TOLD: what a row says may
+		// have changed by the time it bursts.
+		const bool bItsShotHangs = !bFreeRepeat && InFlight && InFlight->HangsForSeconds > 0.0f;
+		if (bItsShotHangs)
+		{
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Each : FiredThisUse)
+			{
+				if (ACataclysmProjectile* Shot = Each.Get())
+				{
+					Shot->bItsUseIsOver = true;
+				}
+			}
+		}
+		if (UseEndsAsItsShotsLeave() || bItsShotHangs)
 		{
 			InFlight = nullptr;
 			AlsoInFlight.Reset();
@@ -6366,8 +6387,8 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 {
 	// A SHOT WHOSE USE ENDED AS IT LEFT THE HAND, the basic attack's. NOTHING ABOUT A USE: the one running now, if any, is a
 	// later one, perhaps still winding up, and ending it here would take its shot from it. It is counted only while its own
-	// use is still the latest, so `Landings` speaks of one use.
-	if (UseEndsAsItsShotsLeave())
+	// use is still the latest, so `Landings` speaks of one use. OR A SHOT THAT HUNG BEFORE IT BURST (Dark Star, 2026-12-23).
+	if (UseEndsAsItsShotsLeave() || (Projectile && Projectile->bItsUseIsOver))
 	{
 		if (Projectile)
 		{

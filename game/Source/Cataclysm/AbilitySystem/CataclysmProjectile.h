@@ -366,6 +366,23 @@ public:
 	int32 BreakBounces = 0;
 	float BreakBounceCm = 0.0f;
 
+	/**
+	 * HOW LONG IT HANGS WHERE IT STOPS BEFORE IT BURSTS, in seconds, and what it draws meanwhile: "Dark Star hangs at its point
+	 * for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second" (VOI-GS-S-2,
+	 * approved by the owner 2026-12-23). Only for a shot that bursts where it stops; the burst is the one it was fired with.
+	 * While it hangs it moves nowhere, strikes nobody and is not finished. One stopped by anything but its own flight bursts
+	 * at once (`StopWhereItIs`). Nought for every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	float HangsForSeconds = 0.0f;
+	float HangDrawsWithinCm = 0.0f;
+	float HangDrawsCmPerSecond = 0.0f;
+
+	/** Whether it hangs where it stopped now. */
+	bool IsHanging() const { return HangSecondsLeft > 0.0f; }
+
+	/** Whether the use that fired it ended as it left the hand, so its finish says nothing of the use running then. */
+	bool bItsUseIsOver = false;
+
 	/** Which bounce of its throw this vial is: nought for the one thrown, 1 for the first bounce. Read by tests. */
 	int32 BounceNumber = 0;
 
@@ -1374,6 +1391,12 @@ private:
 
 	/** Stop flying, detonate if it does not pierce, and tell whoever is listening. */
 	void Finish();
+
+	/** Start to hang where it is, for a shot told to (`HangsForSeconds`). True when it does, once in its life. */
+	bool BeginsToHang();
+
+	/** What is left of its hang, in seconds. */
+	float HangSecondsLeft = 0.0f;
 
 	/**
 	 * Turn round and fly back to the hand that threw it (`WhereItReturnsTo`), striking every enemy it touches on the

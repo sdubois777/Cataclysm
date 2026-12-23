@@ -565,6 +565,17 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 	// A THROWN WEAPON THAT SPINS turns on, as long as it flies. Nothing for every other shot.
 	TurnTheSpinningBody(DeltaSeconds);
 
+	// ONE THAT HANGS WHERE IT STOPPED waits out its seconds there and then bursts (Dark Star, VOI-GS-S-2, 2026-12-23).
+	if (IsHanging())
+	{
+		HangSecondsLeft -= DeltaSeconds;
+		if (HangSecondsLeft <= 0.0f)
+		{
+			Finish();
+		}
+		return !bFinished;
+	}
+
 	// A SHOT THAT CIRCLES ITS THROWER moves round the thrower and nowhere else: none of the turning, range or walls below
 	// is asked of it. Skirmish's skill enchantment, WAR-SW-S-2, 2026-12-13.
 	if (bCircles)
@@ -2306,6 +2317,7 @@ void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
 		return;
 	}
 	StopReason = Why;
+	HangsForSeconds = 0.0f;
 	Finish();
 }
 
@@ -2393,10 +2405,30 @@ void ACataclysmProjectile::SetDownWhatItCarries()
 		   FVector::Dist2D(CarriedFrom, Firer->GetActorLocation()));
 }
 
+bool ACataclysmProjectile::BeginsToHang()
+{
+	if (HangsForSeconds <= 0.0f || bPierces || !bDetonatesWhenItStops || bOnlySeen || !GetOwner())
+	{
+		return false;
+	}
+	HangSecondsLeft = HangsForSeconds;
+	HangsForSeconds = 0.0f;
+	// THE GROUND UNDER IT DRAWS, for as long as it hangs. UNSEEN: what is seen is the star.
+	ACataclysmGroundZone::SpawnPull(GetOwner(), GetActorLocation(), HangDrawsWithinCm, HangSecondsLeft, HangDrawsCmPerSecond,
+									/*bSeen=*/false);
+	return true;
+}
+
 void ACataclysmProjectile::Finish()
 {
 	if (bFinishedAndSettled)
 	{
+		return;
+	}
+	// IT HANGS FIRST, WHEN IT IS TOLD TO. NOT FINISHED YET, so its steps go on.
+	if (BeginsToHang())
+	{
+		bFinished = false;
 		return;
 	}
 	bFinishedAndSettled = true;

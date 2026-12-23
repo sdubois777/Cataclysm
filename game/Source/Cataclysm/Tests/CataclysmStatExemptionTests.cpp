@@ -17882,6 +17882,11 @@ namespace CataclysmStatExemptionTest
 		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::PullsToItsArrivalStat, 1.0f, TEXT("Mode=Blink; Range=10; Radius=5"));
 	}
 
+	void ProbeHangsBeforeItBurstsSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::HangsBeforeItBurstsSecondsStat, 3.0f, TEXT("Range=12; Radius=4; Speed=1200"));
+	}
+
 	/** `strike_drags_its_target_from_metres` as the strike asks for it: only for one that takes one enemy. */
 	void ProbeStrikeDragsItsTargetFromMetres(FAutomationTestBase& Test)
 	{
@@ -25980,6 +25985,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_end_drags_within_metres"), &ProbeBuffEndDragsWithinMetres},
 			{TEXT("buff_end_knocks_down_seconds"), &ProbeBuffEndKnocksDownSeconds},
 			{TEXT("ground_draws_metres_per_second"), &ProbeGroundDrawsMetresPerSecond},
+			{TEXT("hangs_before_it_bursts_seconds"), &ProbeHangsBeforeItBurstsSeconds},
 			{TEXT("pulls_to_where_it_bursts"), &ProbePullsToWhereItBursts},
 			{TEXT("pulls_to_its_user"), &ProbePullsToItsUser},
 			{TEXT("pulls_to_its_arrival"), &ProbePullsToItsArrival},
