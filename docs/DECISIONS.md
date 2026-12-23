@@ -46,7 +46,11 @@ Emberhaul, Grapple, Cavalry Charge, Lunge, Nail Down, Retch Rush, Severing Rush 
   immune. Range, damage and price are unchanged. From a trap, a gadget or a follower nothing is late.
 - **A charge that goes to an enemy** (Flashpoint, Pale Stride, Emberhaul, Nail Down) strikes that enemy although it has walked on meanwhile, before all
   others. Not when it is dead, out of sight, or more than 3 metres outside the skill's reach round the arrival: something else has carried it off then.
-  The 3 metres are a judgement. A kill gives the use back as before.
+  The 3 metres are a judgement. A kill gives the use back as before. Who burned as Flashpoint was pressed counts as consumed at the arrival, though its
+  fire went out in the 0.3 seconds: the use was paid for.
+- **A charge that is stopped by the first body on its way** (Lean Lunge, Cavalry Charge) strikes that one, as if it had gone to it, and not somebody who
+  stepped in behind the runner.
+- **Whether Reel or Grapple hauls an enemy in instead** (their enchantments) is decided at the press and not again at the arrival.
 - **An enemy that is dragged along stays where it stood until the arrival**, and is then beside the player. What burns or lies on the way appears at the
   arrival.
 - **Severing Rush held for three rushes** begins the next 0.05 seconds after one has arrived, where 0.2 seconds lay between two rushes that took no

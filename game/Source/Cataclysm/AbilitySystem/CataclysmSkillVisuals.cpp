@@ -727,14 +727,16 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	return Lasting;
 }
 
-void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom,
-										TConstArrayView<FGameplayTag> KeptBy, ECataclysmVisualMoment Moment)
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
+	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
+	ECataclysmVisualMoment Moment)
 {
 	using namespace CataclysmSkillVisualsFile;
+	TArray<TWeakObjectPtr<UObject>> Lasting;
 	UWorld* World = User.GetWorld();
 	if (!World || !Struck.GetRootComponent() || !HasOwn(SkillRow))
 	{
-		return;
+		return Lasting;
 	}
 	FCataclysmVisualPlace Place;
 	// WHERE THE BLOW CAME FROM, which is not the user's place when a trap or a gadget struck it.
@@ -775,6 +777,7 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		{
 			continue;
 		}
+		Lasting.Add(Component);
 		EndWithWhatKeepsIt(*Component, *World, Struck, KeptBy, [Component]() { Component->Deactivate(); });
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
@@ -794,8 +797,25 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		if (AActor* Made = Other.Begin(User, SkillRow, Moment, DamageType, Place, Struck.GetRootComponent()))
 		{
 			Worn().Add(Its, Made);
+			Lasting.Add(Made);
 			EndWithWhatKeepsIt(*Made, *World, Struck, KeptBy, [Made, &Other]() { Other.End(*Made); });
 		}
+	});
+	return Lasting;
+}
+
+bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting)
+{
+	using namespace CataclysmSkillVisualsFile;
+	if (TestAnswer && TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
+	{
+		return true;
+	}
+	return Lasting.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One)
+	{
+		const UObject* const Shown = One.Get();
+		const UFXSystemComponent* const Effect = Cast<UFXSystemComponent>(Shown);
+		return Shown && (!Effect || Effect->IsActive());
 	});
 }
 
