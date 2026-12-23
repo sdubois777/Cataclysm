@@ -29,7 +29,10 @@ def tables(name: str):
 
 MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
-EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in EFFECTS.SYSTEMS.items()
+with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
+    REAPER = tables("generate_reaper_glow")
+EMITTERS = [pytest.param(spec, id=f"{system} {name}")
+            for system, emitters in {**EFFECTS.SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
             for name, spec in emitters.items()]
 
 
@@ -46,7 +49,7 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, "M_FX_Haze"} if "light" not in spec else "material" not in spec
+    assert spec.get("material") in {*MATERIALS.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -84,3 +87,12 @@ def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_c
 def test_the_game_plays_only_systems_the_script_builds():
     built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
+
+
+def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
+    """Issue #3502. One hit of the Reaper kills, so its light has to be seen first, and further than its scythe reaches."""
+    wraith = (ROOT / "game/Source/Cataclysm/Character/CataclysmWraithCharacter.cpp").read_text(encoding="utf-8")
+    assert f"{REAPER.FOLDER}/{REAPER.SYSTEM}.{REAPER.SYSTEM}" in wraith
+    assert f"{MATERIALS.MATERIALS}/{REAPER.MATERIAL}.{REAPER.MATERIAL}" in wraith
+    assert REAPER.EFFECT_TYPE.endswith("FXT_MustBeSeen")
+    assert REAPER.GLOW["Pool"]["wide"][0] / 2 >= 450 and set(REAPER.POOL_NUMBERS) <= set(MATERIALS.SCALARS)

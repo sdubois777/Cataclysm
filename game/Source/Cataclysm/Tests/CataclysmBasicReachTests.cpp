@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -1893,6 +1894,119 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachEruptionToTheCentreTest,
 		ReachHealthOf(Inside) < 50000.0f);
 	TestEqual(TEXT("the enemy whose centre is 20 cm beyond it, its near edge inside, is not"),
 		ReachHealthOf(Beyond), 50000.0f, 0.01f);
+	return true;
+}
+
+// ==========================================================================
+// A basic attack that lands is a blow for a running buff, melee and ranged alike
+// ==========================================================================
+
+/**
+ * Ruled 2026-12-23: "a basic attack that lands is a blow (a hit) for every running buff whose text says 'every blow', 'each
+ * hit' or 'every enemy you strike'". FOUR PLAYERS, each with its weapon's own basic attack, clicked onto one enemy as in
+ * play. Three raise Groundbreaker, which opens a fissure under every blow landed; the dagger's raises Slipstream, stands
+ * behind its enemy and has just used a movement skill. THE CONTROL is the same click before the buff is raised.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicAttackTellsBuffsTest,
+	"Cataclysm.BasicReach.ABasicAttackThatLandsIsABlowForARunningBuff")
+{
+	using namespace CataclysmBasicReachTest;
+	FReachWorld Made;
+	UWorld* World = Made.World;
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	const auto Grant = [](const FReachRig& Rig, TSubclassOf<UCataclysmSkillTemplate> Class, ECataclysmAbilitySlot Slot,
+						  const TCHAR* Name, const TCHAR* Cell, const TCHAR* Tags) -> UCataclysmSkillTemplate*
+	{
+		const FGameplayAbilitySpecHandle Handle = Rig.System->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Rig.Player);
+		const FGameplayAbilitySpec* Spec = Handle.IsValid() ? Rig.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSkillTemplate* Granted = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Granted)
+		{
+			Granted->SkillName = Name;
+			Granted->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Granted->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+			Granted->DamagePercentOverride = 0.0f;
+		}
+		return Granted;
+	};
+	const auto Fissures = [World]()
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+		{
+			Count += IsValid(*It) && It->Kind == ECataclysmTerrainKind::Fissure ? 1 : 0;
+		}
+		return Count;
+	};
+
+	struct FLane
+	{
+		const TCHAR* Weapon;
+		float EnemyAtM;
+		bool bSlipstream;
+	};
+	const FLane Lanes[] = {{TEXT("Warhammer"), 1.2f, false}, {TEXT("Sword"), 1.2f, false}, {TEXT("Wand"), 5.0f, false},
+						   {TEXT("Dagger"), 1.0f, true}};
+	TSet<const ACataclysmProjectile*> Done;
+	for (int32 Lane = 0; Lane < UE_ARRAY_COUNT(Lanes); ++Lane)
+	{
+		const FLane& This = Lanes[Lane];
+		const FVector Home(0.0f, 100.0f * M * Lane, 0.0f);
+		FReachRig Rig(World, Home, This.Weapon);
+		FCataclysmWeaponSkill Row;
+		UCataclysmSkillTemplate* Basic = nullptr;
+		if (!Rig.IsUsable(*this, This.Weapon, Row, Basic))
+		{
+			return false;
+		}
+		// FACING AWAY, so every blow lands on its back.
+		ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, Home + FVector(This.EnemyAtM * M, 0.0f, 0.0f));
+		UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(This.bSlipstream
+			? Grant(Rig, UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, TEXT("Slipstream"),
+					TEXT("Duration=8; Requires=RearHit; RefundsCooldown=Movement"), TEXT("Type.Buff, Slot.Support"))
+			: Grant(Rig, UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, TEXT("Groundbreaker"),
+					TEXT("Duration=10; Terrain=Fissure; TerrainSize=2; TerrainDuration=6"), TEXT("Type.Buff, Slot.Support")));
+		UCataclysmSkillTemplate* Step = This.bSlipstream
+			? Grant(Rig, UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, TEXT("A step"),
+					TEXT("Mode=Blink; Range=0"), TEXT("Slot.Movement"))
+			: nullptr;
+		if (!TestTrue(TEXT("set-up: an enemy and the buff"), Enemy && Buff && (Step || !This.bSlipstream)))
+		{
+			return false;
+		}
+		const auto ClickLands = [&]()
+		{
+			const float Before = ReachHealthOf(Enemy);
+			CataclysmTestWorld::RunClock(World, 1.5f);
+			Rig.Controller->PressOnAnEnemyForTest(Enemy);
+			Rig.Controller->ReleaseTheButtonForTest();
+			const bool bConnected = ReachFinishTheSwing(World, Basic);
+			ReachLandEveryProjectile(World, Done);
+			return bConnected && ReachHealthOf(Enemy) < Before;
+		};
+		const auto Heard = [&]() { return This.bSlipstream ? Buff->CooldownsReturned : Fissures(); };
+
+		const int32 AtFirst = Heard();
+		if (!TestTrue(*FString::Printf(TEXT("set-up: a %s's click lands"), This.Weapon), ClickLands()))
+		{
+			return false;
+		}
+		TestEqual(*FString::Printf(TEXT("CONTROL: a %s's basic attack with no buff running does nothing more"), This.Weapon),
+				  Heard(), AtFirst);
+		if ((Step && !TestTrue(TEXT("set-up: the movement skill is used"),
+							   Rig.System->TryActivateAbility(Step->GetCurrentAbilitySpecHandle())))
+			|| !TestTrue(TEXT("set-up: the buff goes up"), Rig.System->TryActivateAbility(Buff->GetCurrentAbilitySpecHandle()))
+			|| !TestTrue(*FString::Printf(TEXT("set-up: a %s's second click lands"), This.Weapon), ClickLands()))
+		{
+			return false;
+		}
+		TestTrue(TEXT("set-up: the buff still runs"), Buff->IsActive());
+		TestEqual(*FString::Printf(TEXT("A %s'S BASIC ATTACK IS A BLOW FOR THE RUNNING %s"), This.Weapon, *Buff->SkillName),
+				  Heard(), AtFirst + 1);
+	}
 	return true;
 }
 

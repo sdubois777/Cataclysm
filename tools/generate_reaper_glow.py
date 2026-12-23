@@ -63,11 +63,6 @@ GLOW = {
                "at": f"{OUT} * (18.0 + rand(18.0)) + float3(0.0, 0.0, 10.0 + rand(60.0))",
                "speed": f"{OUT} * 8.0 + float3(0.0, 0.0, 22.0 + rand(26.0))", "tilt": 20, "colour": f"{ICE} * 0.7",
                "alpha": f"0.4 * {SWELL}", "grow": "0.6 + 0.7 * {age}", "behind": True},
-    # A few motes of frost that sink.
-    "Frost": {"material": "MI_FX_Ember", "rate": 9, "life": (1.6, 2.6), "wide": (3, 6), "tall": (3, 6),
-              "at": f"{OUT} * (30.0 + rand(80.0)) + float3(0.0, 0.0, rand(110.0) - 10.0)",
-              "speed": f"{OUT} * 10.0 + float3(0.0, 0.0, -18.0 - rand(16.0))", "colour": f"{ICE} * (2.5 + rand(3.0))",
-              "alpha": SWELL, "grow": "1.0 - 0.3 * {age}"},
 }
 
 
@@ -130,9 +125,13 @@ def system() -> None:
     made = System(SYSTEM)
     for name, spec in GLOW.items():
         made.emitter(name, spec)
-    # The last emitter a script adds is left with its last steps not compiled (`generate_skill_effects.build`).
-    made.emitter("Last", GLOW["Pool"])
-    effects.tool("RemoveEmitter", emitterToRemove=made.at("Last"))
+    # THE LAST EMITTER A SCRIPT ADDS IS LEFT NOT COMPILED (`generate_skill_effects.build`), and here one added and taken away
+    # again was not enough: the seventh, motes of frost, left white dots that never faded in a line behind a Reaper that
+    # walked. No still picture showed it (seen on film, 2026-12-23). So two are, and the film is looked at after a change.
+    for extra in ("Last", "AfterIt"):
+        made.emitter(extra, GLOW["Pool"])
+    for extra in ("AfterIt", "Last"):
+        effects.tool("RemoveEmitter", emitterToRemove=made.at(extra))
     made.save()
 
 

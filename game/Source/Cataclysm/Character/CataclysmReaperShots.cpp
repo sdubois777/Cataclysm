@@ -17,10 +17,12 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -32,6 +34,7 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
@@ -44,7 +47,10 @@
  * from the game's own camera, and quits. `tools/reaper_shots.py` starts it. Issue #3502: the owner judges the Reaper's look from
  * these. It has no automated test: it is a camera, and its pictures are its check.
  *
- * The creatures stand still, and the interface is taken away. The rest is the game: its floor, its light and its camera.
+ * `-Scenes=film` saves 30 pictures a second of the Reaper walking up to the player at its own speed; the script joins them.
+ * `-Scenes=cost` saves none: it logs the frame time with the Reaper's light on and off in turn.
+ *
+ * The creatures otherwise stand still, and the interface is taken away. The rest is the game: its floor, its light and its camera.
  */
 namespace CataclysmReaperShots
 {
@@ -52,6 +58,14 @@ namespace CataclysmReaperShots
 	/** Long enough for the glow to reach its full strength and for the light to settle. */
 	constexpr float SettleSeconds = 4.0f;
 	constexpr double MostSecondsToAFloor = 900.0;
+	constexpr float FilmSeconds = 6.0f;
+	constexpr int32 FramesPerFilmPicture = 2;
+	/** Where the walking Reaper stops: as near as it comes before it strikes. */
+	constexpr float NearestCm = 140.0f;
+	/** The cost is measured in turns, light on and light off, and the first frames of each turn are left out. */
+	constexpr int32 CostTurns = 12;
+	constexpr int32 CostFrames = 150;
+	constexpr int32 CostFramesLeftOut = 50;
 
 	/** One creature: where it stands in cm from the player (+X is up in the picture, +Y is right), and which way it looks. */
 	struct FStand
@@ -71,6 +85,9 @@ namespace CataclysmReaperShots
 		float CameraCm = 800.0f;
 		/** Whether an enemy's warning lies under the Reaper. */
 		bool bWarning = false;
+		/** Whether the Reaper walks to the player, and every second frame is saved. */
+		bool bFilm = false;
+		bool bCost = false;
 	};
 
 	TArray<FScene> Scenes()
@@ -97,6 +114,19 @@ namespace CataclysmReaperShots
 		}
 		Crowd.Stands.Add({FVector2D(170, 660), static_cast<float>(FVector(-170, -660, 0).Rotation().Yaw), true});
 		All.Add(MoveTemp(Crowd));
+		// FROM OUTSIDE THE PICTURE, whose edge is about 7.5 m from the player at 8 m, between ordinary ones.
+		FScene Film{TEXT("film")};
+		const FVector2D Beside[] = {{270, 580}, {-120, 440}, {240, 270}, {-190, 170}, {250, -120}, {60, -290}, {-150, -400}};
+		for (const FVector2D& At : Beside)
+		{
+			Film.Stands.Add({At, static_cast<float>(FVector(-At, 0.0).Rotation().Yaw)});
+		}
+		Film.Stands.Add({FVector2D(200, 1230), static_cast<float>(FVector(-200, -1230, 0).Rotation().Yaw), true});
+		Film.bFilm = true;
+		All.Add(MoveTemp(Film));
+		FScene Cost{TEXT("cost"), Between};
+		Cost.bCost = true;
+		All.Add(MoveTemp(Cost));
 		return All;
 	}
 
@@ -114,6 +144,10 @@ namespace CataclysmReaperShots
 		bool bDark = false;
 		int32 Frame = 0;
 		bool bReady = false;
+		/** The summed milliseconds and the frames counted, with the light off [0] and on [1]. */
+		double GpuMs[2] = {0.0, 0.0};
+		double GameMs[2] = {0.0, 0.0};
+		int32 Counted[2] = {0, 0};
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -296,6 +330,97 @@ namespace CataclysmReaperShots
 		return false;
 	}
 
+	ACataclysmWraithCharacter* TheReaper(const FRun& Run)
+	{
+		for (const TWeakObjectPtr<ACataclysmWraithCharacter>& One : Run.Staged)
+		{
+			if (One.IsValid() && One->bIsTheReaper)
+			{
+				return One.Get();
+			}
+		}
+		return nullptr;
+	}
+
+	/** One frame of the film. Answers false when it is over. */
+	bool FilmOneFrame(const FRun& Run, int32 Since)
+	{
+		ACataclysmWraithCharacter* Reaper = TheReaper(Run);
+		if (!Reaper || Since > FMath::RoundToInt(FilmSeconds * FramesPerSecond))
+		{
+			return false;
+		}
+		// AT THE SPEED IT HAS IN PLAY, against a player who walks at the default speed.
+		Reaper->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+		Reaper->FollowThePlayersWalk(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond);
+		const FVector Way = (Run.Player->GetActorLocation() - Reaper->GetActorLocation()) * FVector(1.0, 1.0, 0.0);
+		if (Way.Size2D() > NearestCm)
+		{
+			Reaper->SetActorRotation(FRotator(0.0, Way.Rotation().Yaw, 0.0));
+			Reaper->AddMovementInput(Way.GetSafeNormal2D(), 1.0f, /*bForce=*/true);
+		}
+		if (Since % FramesPerFilmPicture == 0)
+		{
+			FScreenshotRequest::RequestScreenshot(
+				Run.Folder / (Run.bDark ? TEXT("film_dark") : TEXT("film")) / FString::Printf(TEXT("%04d.png"), Since / FramesPerFilmPicture),
+				/*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+		}
+		return true;
+	}
+
+	/** One frame of the cost. Answers false when it is over, and logs it then. */
+	bool MeasureOneFrame(FRun& Run, int32 Since)
+	{
+		ACataclysmWraithCharacter* Reaper = TheReaper(Run);
+		const int32 Turn = Since / CostFrames;
+		const auto ShowUnit = [&Run](bool bShown)
+		{
+			if (GEngine->GameViewport && GEngine->GameViewport->IsStatEnabled(TEXT("Unit")) != bShown)
+			{
+				GEngine->Exec(Run.World.Get(), TEXT("stat unit"));
+			}
+		};
+		ShowUnit(true);
+		if (!Reaper || !Reaper->ReaperGlow || Turn >= CostTurns)
+		{
+			for (int32 On = 0; On < 2; ++On)
+			{
+				const int32 Frames = FMath::Max(1, Run.Counted[On]);
+				UE_LOG(LogCataclysm, Display, TEXT("REAPER SHOTS: cost with the light %s, floor %s: graphics %.1f us, game thread %.1f us, over %d frames"),
+					   On ? TEXT("ON") : TEXT("OFF"), Run.bDark ? TEXT("dark") : TEXT("light"), 1000.0 * Run.GpuMs[On] / Frames,
+					   1000.0 * Run.GameMs[On] / Frames, Run.Counted[On]);
+				Run.GpuMs[On] = Run.GameMs[On] = 0.0;
+				Run.Counted[On] = 0;
+			}
+			ShowUnit(false);
+			return false;
+		}
+		const int32 On = Turn % 2;
+		if (Since % CostFrames == 0)
+		{
+			UMaterialInterface* Outline =
+				On ? Cast<UMaterialInterface>(FSoftObjectPath(ACataclysmWraithCharacter::ReaperOutlinePath).TryLoad()) : nullptr;
+			const TArray<UMeshComponent*> Parts = {Reaper->GetMesh(), Reaper->Helm, Reaper->Scythe};
+			for (UMeshComponent* Part : Parts)
+			{
+				Part->SetOverlayMaterial(Outline);
+			}
+			Reaper->ReaperGlow->SetVisibility(On == 1);
+			Reaper->ReaperGlow->SetPaused(On == 0);
+		}
+		else if (Since % CostFrames >= CostFramesLeftOut)
+		{
+			// THE FIGURES OF `stat unit`, which the engine keeps only while that is shown.
+			if (const FStatUnitData* Times = GEngine->GameViewport ? GEngine->GameViewport->GetStatUnitData() : nullptr)
+			{
+				Run.GpuMs[On] += Times->RawGPUFrameTime[0];
+				Run.GameMs[On] += Times->RawGameThreadTime;
+				++Run.Counted[On];
+			}
+		}
+		return true;
+	}
+
 	bool Tick(float)
 	{
 		FRun& Run = *GRun;
@@ -328,7 +453,16 @@ namespace CataclysmReaperShots
 			Run.Frame = 0;
 			return true;
 		}
-		if (Run.Frame == Taken)
+		if (Scene.bFilm || Scene.bCost)
+		{
+			if (Run.Frame < Taken || (Scene.bFilm ? FilmOneFrame(Run, Run.Frame - Taken) : MeasureOneFrame(Run, Run.Frame - Taken)))
+			{
+				++Run.Frame;
+				return true;
+			}
+			Run.Frame = Taken + 10;
+		}
+		else if (Run.Frame == Taken)
 		{
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Scene.Name + (Run.bDark ? TEXT("_dark.png") : TEXT(".png")), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
