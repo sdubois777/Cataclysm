@@ -30,6 +30,13 @@ follows the player in every frame, where it moved four times a second.
 **THE CORRUPTED STALKER** is left out of the classes a save puts back by their row, because the dungeon raises it again itself. That ends a warning in
 the log at each load; nothing in play changes.
 
+**ONE'S OWN GRAVE HOLDS NOBODY OF ONE'S OWN.** "Enemies in the grave cannot charge or leap" (Open Grave, Crater) stopped the player's movement skill
+in the player's own pit too. A pit now stops only the enemies of whoever opened it. A pit whose opener is gone holds everybody. A judgement on the words
+of both skills.
+
+**CHECKED AND FOUND SETTLED, no change:** Withered Touch cuts the damage of an orbit and of an enemy moved against another since pull request
+3507; a timed aura makes the pulse that falls due as it ends (3510); Conflagration passes a burn on from a death in a follower's ring too.
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are

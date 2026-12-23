@@ -35,6 +35,7 @@
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "UObject/UObjectIterator.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**

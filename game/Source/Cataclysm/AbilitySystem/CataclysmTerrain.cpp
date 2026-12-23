@@ -348,6 +348,29 @@ bool ACataclysmTerrain::IsStandingIn(const AActor* Actor,
 	return false;
 }
 
+bool ACataclysmTerrain::IsHeldInAPit(const AActor* Actor)
+{
+	const UWorld* World = IsValid(Actor) ? Actor->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+	{
+		if (!IsValid(*It) || It->Kind != ECataclysmTerrainKind::Pit
+			|| !UCataclysmTargeting::IsInLine(It->GetActorLocation(), It->FarEnd, Actor->GetActorLocation(), It->RadiusCm))
+		{
+			continue;
+		}
+		const AActor* Raiser = It->GetOwner();
+		if (!IsValid(Raiser) || (Actor != Raiser && !UCataclysmTargeting::IsFriendlyTo(Actor, Raiser)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmTerrain::BeginPlay()
 {
 	Super::BeginPlay();

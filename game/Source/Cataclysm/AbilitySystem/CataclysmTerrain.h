@@ -224,6 +224,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
 	static bool IsStandingIn(const AActor* Actor, ECataclysmTerrainKind Kind);
 
+	/**
+	 * Whether this actor stands in a pit that keeps it from charging or leaping: one that an enemy of its own opened. "ENEMIES
+	 * in the grave cannot charge or leap" (Open Grave, Crater), so whoever opened a pit, and its side, move out of it as
+	 * they like (2026-12-23). A pit whose raiser is gone holds everybody.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
+	static bool IsHeldInAPit(const AActor* Actor);
+
 	/** Which of the four this is. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
 	ECataclysmTerrainKind Kind = ECataclysmTerrainKind::None;

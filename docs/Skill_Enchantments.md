@@ -2578,7 +2578,7 @@ Built: yes (`OnDeath=Rise`, `UCataclysmRisingCurse`, `CataclysmRisingCurse.cpp:1
 | DTH-GAX-P-7 | A rattled enemy that dies gives you 3 Fervour instead of rising as a husk | The curse turns into a Fervour engine | Non-minion Soul Collector players | PARTIAL: `KillFervour` and `OnDeath=Rise` are row keys; switching needs a stat | S | 4 | Original | - |
 
 #### Death_Greataxe_Heavy -- Grim Swath (Heavy, Strike)
-What it does now: a 160 degree, 4 m swing for 200%, 1% more per 2 Fervour held up to 350%; each kill gives 2 Fervour.
+What it does now: a 160 degree, 4 m swing for 244%, 1% more per 2 Fervour held up to 427%; each kill gives 2 Fervour.
 Built: yes (`ScalingSource=Fervour` in `ScalingUnits`, `ST.cpp:2829`; `KillFervour`)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -2698,7 +2698,7 @@ Built: yes (Summon shape, `Minions=Shade:5`; Shade's `ThreatPercent` is 0 in Min
 Status notes: S-2 `CollapseBursts` (`STs.cpp:7181`, Grave Mouth). S-3 `minion_kill_spawns_minion` exists but cannot be scoped to this skill (minion tags), or `RisesAs=Shade`. S-4 `MinionsLayEffect` (`STs.cpp:6413`). S-6 `Taunts`. S-7 `Count` plus a size/strength multiplier per skill (none today).
 
 #### Death_Greatsword_Movement -- Barrow Leap (Movement, Leap)
-What it does now: leap up to 10 m; landing Cripples 30% within 4 m and explodes your minions there.
+What it does now: leap up to 10 m; landing strikes everything within 4 m for 100%, Cripples it 30% and explodes your minions there.
 Built: yes (Leap mode; `bDetonates` `ST.cpp:2195`, called from `DetonateWhereItArrived` `STs.cpp:4530`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -2708,7 +2708,7 @@ Built: yes (Leap mode; `bDetonates` `ST.cpp:2195`, called from `DetonateWhereItA
 | DTH-GS-M-3 | Your Barrow Leap breaks the ground into a grave 5 meters across: enemies in it cannot charge or leap for 4 seconds | Landing leaves terrain | Control players | PARTIAL | S | 3 | PoE Earthshatter (terrain on impact) | - |
 | DTH-GS-M-4 | Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let go you burst out with the landing's Cripple and detonations | The leap becomes a defensive burrow in place | Necromancers who need an escape without leaving their army | NEW: a held release on a Leap; `ChargeTime` holds only a Strike's swing (`STs.cpp:234-251`), and `Untargetable` (`STs.cpp:4881, 5571`) is set only while moving. BUILT 2026-12-13 as `leap_held_sink_seconds` 2: a press sinks the player where it stands, hidden and untargetable, and no step or other skill is taken; letting go, or 2 seconds, bursts it out as the leap's own landing where it sank, and only then is the use paid for and the cooldown started (judgements accepted). A tap sinks and bursts at once, so with the row Barrow Leap never leaps | M | 2 | Original | - |
 | DTH-GS-M-5 | Your Barrow Leap can land on one of your Barrow Guards within 20 meters: that guard is not detonated, and it lets loose its rising burst again at 50% less damage | Leap onto your guards to fire their burst again | Greatsword Necromancers who keep Barrow Guard out | NEW: the rising burst runs once, when the summon resolves (`StrikeAsItRises`, `STs.cpp:6424`); firing it again from a minion, and a landing that spares one minion, are new | M | 2 | Original | Necromancer: Bone Lord -- four guards to land on |
-| DTH-GS-M-6 | Your Barrow Leap strikes every enemy it Cripples for 100% weapon damage, 25% more for each meter you leapt beyond 4 | A long leap lands as a hit; a short hop barely does | Greatsword players who open fights from range | PARTIAL: `ScalingSource=Meter` scales a hit by distance travelled (`ST.cpp:2725-2729`, Headlong Charge); Barrow Leap deals no damage, so the hit and that scaling are new for it | S | 3 | Original (Headlong Charge's `ScalingSource=Meter` in this game) | - |
+| DTH-GS-M-6 | Your Barrow Leap strikes every enemy it Cripples for 100% weapon damage, 25% more for each meter you leapt beyond 4 | A long leap lands as a hit; a short hop barely does | Greatsword players who open fights from range | PARTIAL: `ScalingSource=Meter` scales a hit by distance travelled (`ST.cpp:2725-2729`, Headlong Charge); Barrow Leap already lands for 100%, so only that scaling is new for it | S | 3 | Original (Headlong Charge's `ScalingSource=Meter` in this game) | - |
 
 Status notes: M-1 no code moves your own minions to a point. M-2 a husk rising at a point exists (`UCataclysmRisingCurse`, `ST.cpp:2181`) but only from a dying marked enemy. M-3 `Terrain=Pit` (Open Grave, `LeaveTerrainAlong` `ST.cpp:4526`). M-5 `OnDeath=Burst` (`CataclysmWoundBurst.cpp:42`) needs a wound this skill lays. M-6 `Knockback` + `WallImpactPercent` (`ST.cpp:4152, 4176`).
 

@@ -2179,12 +2179,13 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		return false;
 	}
 
-	// A CHARACTER STANDING IN A PIT CANNOT LEAP OUT OF IT. The Warhammer's
+	// A CHARACTER STANDING IN AN ENEMY'S PIT CANNOT LEAP OUT OF IT. The Warhammer's
 	// Crater: "anything inside has to climb out: enemies in the pit cannot charge
 	// or leap." An enemy's charge is refused in
 	// `ACataclysmEnemyCharacter::BeginCharge`, which is C++ on the creature
 	// rather than a skill template; this is the other half, and it covers the
-	// player as well as any creature that ever gets a Movement skill.
+	// player as well as any creature that ever gets a Movement skill. NOT IN ONE
+	// THE CHARACTER OR ITS SIDE OPENED (2026-12-23): the sentence says "enemies".
 	//
 	// HERE RATHER THAN IN `ActivateAbility`, so a refused leap costs no mana and
 	// starts no cooldown. By the time `ActivateAbility` runs, `CommitAndBegin`
@@ -2195,9 +2196,8 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// pit that stopped one arc and let a blink through would be a hole with a
 	// door in it.
 	if (Shape() == ECataclysmSkillShape::Movement
-		&& ACataclysmTerrain::IsStandingIn(ActorInfo ? ActorInfo->AvatarActor.Get()
-													: Avatar(),
-										   ECataclysmTerrainKind::Pit))
+		&& ACataclysmTerrain::IsHeldInAPit(ActorInfo ? ActorInfo->AvatarActor.Get()
+													 : Avatar()))
 	{
 		return false;
 	}
