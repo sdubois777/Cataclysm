@@ -15,7 +15,7 @@ from __future__ import annotations
 import death_grave_shapes as graves
 import death_shapes as shapes
 import numpy as np
-from death_body_shapes import BONES, SKULL, at, human, hung, rod, spine_line
+from death_body_shapes import BONES, SKULL, at, human, hung, spine_line
 from death_shapes import TAU, _open_grid, hose, long_bone, numbered, placed, sheet, skull_place
 from field import noise, ridges
 from skill_shapes import Body, join, step
@@ -77,7 +77,7 @@ def shared(one: Body, first, second, share) -> Body:
 
 
 def shell(grid, middle, thick, box, u=(0.02, 0.98), v=(0.02, 0.98)) -> Body:
-    """A bent plate: rows and columns of points, its front away from `middle`, with sharp edges."""
+    """A bent plate: rows and columns of points, its front away from `middle`, with sharp edges. `v` is two numbers, or one for each point."""
     grid = np.asarray(grid, float)
     r, c = np.gradient(grid, axis=0), np.gradient(grid, axis=1)
     away = np.cross(r, c)
@@ -85,23 +85,24 @@ def shell(grid, middle, thick, box, u=(0.02, 0.98), v=(0.02, 0.98)) -> Body:
     if ((grid - middle) * away).sum() < 0:
         away = -away
     back = grid - away * thick
-    us, vs = np.linspace(*u, grid.shape[1]), np.linspace(*v, grid.shape[0])
+    us = np.linspace(*u, grid.shape[1])
+    vs = np.repeat(np.linspace(*v, grid.shape[0])[:, None], grid.shape[1], 1) if np.ndim(v) == 1 else np.asarray(v)
     way = away.mean((0, 1))
     middle_of = grid.mean((0, 1))
-    parts = [graves.facing(grid, us[None], vs[:, None], BOXES[box], way) if np.linalg.norm(way) > 0.2 else sheet(grid, us[None], vs[:, None], BOXES[box])]
+    parts = [graves.facing(grid, us[None], vs, BOXES[box], way) if np.linalg.norm(way) > 0.2 else sheet(grid, us[None], vs, BOXES[box])]
     # THE FRONT decides: when it was laid the wrong way round, so is everything.
     if np.einsum("ijk,ijk", _faces(parts[0]), _near(parts[0], grid, away)) < 0:
-        parts[0] = sheet(grid, us[None], vs[:, None], BOXES[box], flip=True)
+        parts[0] = sheet(grid, us[None], vs, BOXES[box], flip=True)
     front = parts[0].faces[0]
     flip = _turn(parts[0].open, front) @ away[0, 0] > 0
-    other = sheet(back, us[None], vs[:, None], BOXES[box])
+    other = sheet(back, us[None], vs, BOXES[box])
     if _turn(other.open, other.faces[0]) @ away[0, 0] > 0:
-        other = sheet(back, us[None], vs[:, None], BOXES[box], flip=True)
+        other = sheet(back, us[None], vs, BOXES[box], flip=True)
     parts.append(other)
     assert flip
     for row in (0, -1):
-        parts.append(graves.facing(np.stack((grid[row], back[row])), us[None], np.array((vs[row], vs[row] + (0.03 if row == 0 else -0.03)))[:, None], BOXES[box], grid[row].mean(0) - middle_of))
-        parts.append(graves.facing(np.stack((grid[:, row], back[:, row]), 1), np.array((us[row], us[row] + (0.03 if row == 0 else -0.03)))[None], vs[:, None], BOXES[box], grid[:, row].mean(0) - middle_of))
+        parts.append(graves.facing(np.stack((grid[row], back[row])), us[None], np.stack((vs[row], np.clip(vs[row] + (0.06 if vs[row].mean() < 0.5 else -0.06), 0, 1))), BOXES[box], grid[row].mean(0) - middle_of))
+        parts.append(graves.facing(np.stack((grid[:, row], back[:, row]), 1), np.array((us[row], us[row] + (0.06 if row == 0 else -0.06)))[None], vs[:, [row]], BOXES[box], grid[:, row].mean(0) - middle_of))
     return join(parts)
 
 
@@ -166,6 +167,13 @@ def around(joints, z, turn, more=1.2):
     return at((wide + more) * np.sin(turn), middle + (10.0 + more) * np.cos(turn), z)
 
 
+def sockets(joints) -> dict[str, dict]:
+    """Where the eyes, the mouth and the neck are in the standing pose, as Unreal counts: +Y in front, the left at +X, centimetres."""
+    middle = joints["head"] + at(*SKULL)
+    spots = {"eye_l": ("head", middle + at(3.2, 6.6, -1.2)), "eye_r": ("head", middle + at(-3.2, 6.6, -1.2)), "mouth": ("head", middle + at(0, 6.5, -9.5)), "neck": ("neck_01", joints["neck_01"] + at(0, 2.0, 1.0))}
+    return {name: {"bone": bone, "at": [round(float(k), 3) for k in where * (1, -1, 1)]} for name, (bone, where) in spots.items()}
+
+
 # the four -------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -184,9 +192,9 @@ def barrow_guard(joints) -> Body:
     dome = dome @ to_front.T + middle
     parts.append(hung(shell(dome, middle, 0.5, "plate"), "head"))
     parts.append(hung(placed(hose(dome[0], np.full(15, 0.75), 5, BOXES["iron"], 0.05 + 0.85 * (1 - np.abs(np.linspace(-1, 1, 15))), tips=False)), "head"))
-    parts.append(rod([middle + at(0.2, 10.2, 5.6), middle + at(0.2, 10.9, 1.5), middle + at(0.1, 11.2, -3.6)], np.array((0.9, 0.75, 1.1)), "head", 5))
+    parts.append(hung(hose([middle + at(0.2, 10.2, 5.6), middle + at(0.2, 10.9, 1.5), middle + at(0.1, 11.2, -3.6)], np.array((0.9, 0.75, 1.1)), 5, BOXES["iron"], np.array((0.1, 0.2, 0.3))), "head"))
     ridge = [middle + at(0, 10.4 * np.cos(a), 9.6 * np.sin(a)) for a in np.radians((20, 45, 75, 105, 135, 160))]
-    parts.append(rod(ridge, np.array((0.7, 1.0, 1.1, 1.1, 1.0, 0.7)), "head", 4))
+    parts.append(hung(hose(ridge, np.array((0.7, 1.0, 1.1, 1.1, 1.0, 0.7)), 4, BOXES["iron"], np.linspace(0.1, 0.6, 6)), "head"))
     # THE BREASTPLATE, rusted through: most of it still hangs on the left side.
     zs, turns = np.linspace(0, 1, 6), np.linspace(-34, 88, 8)
     low = np.array((131.0, 127.5, 122.0, 118.5, 120.5, 118.0, 121.0, 126.0))
@@ -220,9 +228,9 @@ def barrow_guard(joints) -> Body:
         grid = a + (b - a) * t[:, None, None] + (wide * np.array((1.08, 0.92, 0.80)))[:, None, None] * (np.cos(turn)[None, :, None] * look + np.sin(turn)[None, :, None] * beside)
         grid[0] += way * rng.uniform(-2.0, 2.0, 6)[:, None]
         parts.append(hung(shell(grid, (a + b) / 2, 0.5, "plate", (0.1, 0.7), (0.1, 0.8)), bone))
-        for near in (0.28, 0.78):
+        for near in (t[0] + 0.12, t[2] - 0.1):
             c = np.linspace(0, TAU, 9)
-            ring = a + (b - a) * near + wide * 0.98 * (np.cos(c)[:, None] * look + np.sin(c)[:, None] * beside)
+            ring = a + (b - a) * near + wide * (1.12 - 0.22 * near) * (np.cos(c)[:, None] * look + np.sin(c)[:, None] * beside)
             parts.append(hung(hose(ring, np.full(9, 0.42), 4, BOXES["rope"], np.linspace(0.1, 0.4, 9), tips=False), bone))
     # A BELT with plates hanging from it, some lost.
     hips = j["pelvis"]
@@ -249,7 +257,7 @@ def barrow_guard(joints) -> Body:
     broken = np.array((-37.0, -30.0, -34.5, -24.0, -27.0, -15.0, -19.5))
     crown = 44 - 9.0 * np.abs(columns) ** 3
     grid = (a + b) / 2 + look * 7.8 + np.linspace(0, 1, 6)[:, None, None] * 0 + (columns * 29)[None, :, None] * way + (crown[None] + (broken - crown)[None] * np.linspace(0, 1, 6)[:, None])[..., None] * up
-    parts.append(hung(shell(grid, (a + b) / 2 - look * 30, 6.0, "stone"), "lowerarm_l"))
+    parts.append(hung(shell(grid, (a + b) / 2 - look * 30, 6.0, "stone", v=0.02 + 0.96 * (crown[None] + (broken - crown)[None] * np.linspace(0, 1, 6)[:, None] + 37) / 81), "lowerarm_l"))
     for near in (0.2, 0.75):
         c = np.linspace(0, TAU, 9)
         ring = a + (b - a) * near + look * 1.6 + 4.6 * (np.cos(c)[:, None] * look + np.sin(c)[:, None] * up)
@@ -350,8 +358,8 @@ def bone_reaper(joints) -> Body:
         one /= np.linalg.norm(one)
         for near in (0.24, 0.74):
             c = np.linspace(0, TAU * 1.9, 15)
-            ring = start + (end - start) * near + 3.7 * (np.cos(c)[:, None] * one + np.sin(c)[:, None] * np.cross(way, one)) + np.linspace(-1.6, 1.6, 15)[:, None] * way
-            parts.append(hung(hose(ring, np.full(15, 0.5), 4, BOXES["rope"], np.linspace(0.1, 0.8, 15)), bone))
+            ring = start + (end - start) * near + (3.1 + 0.25 * np.sin(3 * c))[:, None] * (np.cos(c)[:, None] * one + np.sin(c)[:, None] * np.cross(way, one)) + np.linspace(-1.6, 1.6, 15)[:, None] * way
+            parts.append(hung(hose(ring, np.full(15, 0.62), 4, BOXES["rope"], np.linspace(0.1, 0.8, 15)), bone))
 
     for s, side in (("l", 1), ("r", -1)):
         tied(j[f"calf_{s}"] + at(side * 3.0, 1.6, 5), j[f"thigh_{s}"] + at(side * 4.0, 1.0, -7), 0.46, f"thigh_{s}", 1 + (side > 0))
@@ -432,15 +440,15 @@ def skeletal_mage(joints) -> Body:
         # WRAPPED ROUND: upper arm, forearm and shin.
         for first, last, bone, thick in (("upperarm", "lowerarm", "upperarm", 2.6), ("lowerarm", "hand", "lowerarm", 3.0), ("calf", "foot", "calf", 3.6)):
             start, end = j[f"{first}_{s}"], j[f"{last}_{s}"]
-            t = np.array((0.2, 0.45, 0.7, 0.9)) if bone != "calf" else np.array((0.3, 0.55, 0.78, 0.97))
-            parts.append(hung(hose(start + (end - start) * t[:, None], thick * rng.uniform(0.88, 1.12, (4, 7)), 7, BOXES["linen"], np.linspace(0.04, 0.30, 4), tips=False, v=(0.45, 0.95)), f"{bone}_{s}"))
+            t = np.array((0.10, 0.16, 0.32, 0.48, 0.64, 0.80, 0.90, 0.95)) + (0.02 if bone == "calf" else 0)
+            parts.append(hung(hose(start + (end - start) * t[:, None], thick * np.array((0.55, 1.05, 0.82, 1.12, 0.80, 1.06, 0.92, 0.50))[:, None] * rng.uniform(0.84, 1.16, (8, 7)), 7, BOXES["linen"], np.linspace(0.04, 0.50, 8), tips=False, v=(0.45, 0.95)), f"{bone}_{s}"))
     parts += _skirt(j, rng, (-96, -68, -41, -14, 12, 39, 67, 95, 126, 158, 190, 222), (46, 82), 3)
     # ROUND THE NECK, and a band about the brow whose end hangs down behind.
     neck = j["neck_01"]
-    for k, height in enumerate((0.5, 4.0)):
+    for k, height in enumerate((-0.5, 1.8, 4.2)):
         c = np.linspace(0, TAU, 11)
-        ring = at((6.2 - k) * np.sin(c), -neck[1] + 1.0 + (6.6 - k) * np.cos(c), neck[2] + height + 0.8 * np.sin(c + k))
-        parts.append(hung(hose(ring, np.full(11, 2.2), 5, BOXES["linen"], np.linspace(0.05, 0.33, 11), 0.5, tips=False, v=(0.35, 0.95)), "neck_01"))
+        ring = at((5.6 - 0.8 * k) * np.sin(c), -neck[1] - 0.6 + 0.5 * k + (5.8 - 0.8 * k) * np.cos(c), neck[2] + height + 1.5 * np.sin(c + 2.1 * k))
+        parts.append(hung(hose(ring, 1.5 * rng.uniform(0.8, 1.2, (11, 5)), 5, BOXES["linen"], np.linspace(0.05, 0.40, 11), 1.0, tips=False, v=(0.35, 0.95)), "neck_01"))
     middle = j["head"] + at(*SKULL)
     turn = np.linspace(-180, 180, 15)
     rows = [skull_place(turn, height, 0.5)[0] for height in (16.0, 40.0)]
@@ -529,12 +537,14 @@ def fine_hide(many=1000):
     cover, place = hide_cover(u, v)
     cords = ridges(place * (1, 1, 0.35), 3.4, 411, 3)
     fine = ridges(place, 0.9, 412, 2)
-    ribs = 0.5 + 0.5 * np.cos(v * TAU * 11 + 1.4 * noise(place, 9, 413))
+    # THE RIBS SHOW UNEVENLY, and run down toward the front, which is where `u` is 0.
+    ribs = 0.5 + 0.5 * np.cos(v * TAU * 10 - 3.4 * np.cos(u * TAU) + 2.6 * noise(place, 11, 413))
+    ribs = 0.5 + (ribs - 0.5) * step(noise(place, 9, 416) + 0.5 * noise(place, 3.5, 417), -0.55, 0.45)
     inside = step(v, 0.38, 0.48) * step(-v, -0.95, -0.85)
     edge = np.exp(-np.clip(cover, 0, 2) / 0.05)
-    high = 0.75 * (cords - 0.6) + 0.12 * fine + 0.7 * ribs * inside + 0.5 * edge
+    high = 0.75 * (cords - 0.6) + 0.12 * fine + 0.5 * ribs * inside + 0.5 * edge
     corners = at_ + np.stack((0 * u - 30, 0 * u - 30, high), -1)
-    return corners, faces, {"open": np.clip(1 - 1.5 * np.clip(0.5 - cords, 0, 1) - 0.45 * (1 - ribs) * inside - 0.4 * edge, 0, 1), "rim": np.clip(0.8 * ribs * inside * step(cords, 0.4, 0.8) + 0.5 * step(cords, 0.75, 0.95), 0, 1),
+    return corners, faces, {"open": np.clip(1 - 1.5 * np.clip(0.5 - cords, 0, 1) - 0.22 * (1 - ribs) * inside - 0.4 * edge, 0, 1), "rim": np.clip(0.55 * ribs * inside * step(cords, 0.4, 0.8) + 0.5 * step(cords, 0.75, 0.95), 0, 1),
                             "wet": step(noise(place, 13, 414) + 0.4 * noise(place, 4, 415), 0.0, 0.5), "inside": 0.7 * edge, "edge": np.clip(0.5 + 9 * cover, 0, 1)}
 
 

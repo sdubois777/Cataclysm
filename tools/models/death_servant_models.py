@@ -10,6 +10,7 @@ the bodies fit `SK_Mannequin` and play its clips. That file is the engine's and 
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 
@@ -62,8 +63,7 @@ def mannequin(path):
     bpy.ops.import_scene.fbx(filepath=str(path), automatic_bone_orientation=False, ignore_leaf_bones=False)
     new = [k for k in bpy.data.objects if k not in before]
     bones = next(k for k in new if k.type == "ARMATURE")
-    # THE ROOT BONE is the armature itself and has to keep that name. Its measure is the centimetre.
-    bpy.context.view_layer.update()  # or its measure is still that of a new thing
+    # THE ROOT BONE is the armature itself and has to keep that name. `fresh_scene` measures in centimetres, so its size is 1 there.
     place = bones.matrix_world.copy()
     bones.parent = None
     bones.matrix_world = place
@@ -72,7 +72,7 @@ def mannequin(path):
             bpy.data.objects.remove(thing)
     bones.animation_data_clear()
     joints = {bone.name: np.array(bone.matrix_local.translation) for bone in bones.data.bones}
-    if bones.name != "root" or abs(place.to_scale().x - 0.01) > 1e-6 or not 90 < joints["pelvis"][2] < 100:
+    if bones.name != "root" or abs(place.to_scale().x - 1) > 1e-6 or not 90 < joints["pelvis"][2] < 100:
         raise RuntimeError(f"this is not the Mannequin as Unreal writes it: {bones.name}, {place.to_scale()}, pelvis at {joints['pelvis']}")
     return bones, joints
 
@@ -162,6 +162,9 @@ def export(folder, path, names):
         bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE",
                                  use_mesh_modifiers=False, primary_bone_axis="Y", secondary_bone_axis="X", armature_nodetype="NULL", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
         print("SM1 file", name, "triangles", one.triangles(), "bones", len(bones.data.bones), "size", np.ptp(one.open, 0).round(1))
+    hinge = body_shapes.jaw_hinge(joints) * (1, -1, 1)
+    known = {"tall": shapes.HEIGHTS, "sockets": shapes.sockets(joints), "jaw_hinge": [round(float(k), 3) for k in hinge]}
+    (folder / "servant_places.json").write_text(json.dumps(known, indent=1), encoding="utf-8")
 
 
 def main():

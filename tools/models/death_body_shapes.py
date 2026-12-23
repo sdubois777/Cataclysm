@@ -7,6 +7,8 @@ DIRECTIONS HERE are Blender's: the front is -Y, the left hand is at +X, up is +Z
 side, forward and up, so nothing below has to think of it. The pictures and what a corner knows are those of `death_shapes.py`, and:
 
     `part`   the number of the bone a corner hangs on, in `BONES`: always one bone alone, for bone does not bend
+    `late`   the second bone a corner of cloth or skin hangs on, and `sway` how much of it, 0 to 1. For bone that is 0
+    `along`  how loose a corner is: 0 on bone, iron and stone, and up to 1 at the lower end of a strip of linen
     `glow`   the lower jaw is 1: it turns about the line from side to side through `jaw_hinge`
 """
 
@@ -17,7 +19,7 @@ import pathlib
 
 import numpy as np
 from death_grave_shapes import between, facing
-from death_shapes import hose, long_bone, numbered, placed, sheet, skull_place, vertebra
+from death_shapes import TAU, _lid, hose, long_bone, numbered, placed, sheet, skull_place
 from skill_shapes import Body, join
 
 FINGERS = ("index", "middle", "ring", "pinky")
@@ -58,6 +60,20 @@ def spine_line(joints, z):
     where = np.array([joints[n] for n in names])
     behind = np.array((5.0, 3.5, 5.5, 7.2, 6.4, 1.6, -0.4))
     return np.stack((0 * np.asarray(z, float), np.interp(z, where[:, 2], where[:, 1] + behind), z), -1)
+
+
+def back_bone(size, rng) -> Body:
+    """One bone of the back in 29 triangles: a drum along X, its thorn toward +Z and one to each side. `death_shapes.vertebra` is the fine one."""
+    parts = [hose(np.array(((-1.7, 0, 0), (1.6, 0, 0))), np.array((2.5, 2.35)), 5, "shaft", np.array((0.0, 0.07)))]
+    for tip, root, thick in (((-3.8, 0.3, 8.2), (0.2, 0, 1.2), 1.15), ((-0.6, 5.6, 2.6), (0.2, 0.9, 0.9), 0.95), ((-1.0, -5.3, 2.9), (0.1, -0.9, 0.9), 0.9)):
+        root, tip = np.array(root), np.array(tip) * rng.uniform(0.86, 1.08)
+        way = (tip - root) / np.linalg.norm(tip - root)
+        one = np.cross(way, (1.0, 0, 0))
+        one /= np.linalg.norm(one)
+        a = TAU * np.arange(3) / 3
+        ring = root + thick * (np.cos(a)[:, None] * one + np.sin(a)[:, None] * np.cross(way, one))
+        parts.append(_lid(ring, tip, "shaft", 0.82))
+    return placed(join(parts), np.eye(3) * size)
 
 
 def nearest(joints, z, names):
@@ -117,8 +133,8 @@ def backbone(joints, rng, stout) -> list[Body]:
         ahead = spine_line(joints, z + 1) - spine_line(joints, z - 1)
         ahead /= np.linalg.norm(ahead)
         back = np.cross(ahead, (1.0, 0, 0))  # +Y, which is behind
-        # The drum of `vertebra` lies along X with its thorn up: X goes upward here and the thorn backward.
-        one = placed(vertebra(int(z)), np.stack((ahead, np.cross(back, ahead), back), 1) * size, middle + at(*rng.uniform(-0.25, 0.25, 3)))
+        # The drum lies along X with its thorn up: X goes upward here and the thorn backward.
+        one = placed(back_bone(size, rng), np.stack((ahead, np.cross(back, ahead), back), 1), middle + at(*rng.uniform(-0.25, 0.25, 3)))
         parts.append(hung(one, nearest(joints, z, names[:-1])))
         z += step_
     return parts
@@ -135,7 +151,7 @@ def cage(joints, rng, stout, broken=()) -> list[Body]:
         root = spine_line(joints, high)
         wide = (7.8 + 8.0 * np.sin(np.pi * (0.13 + 0.62 * t))) * (0.93 + 0.07 * stout)
         for side in (-1, 1):
-            end = np.interp(k, (0, 6, 7, 8, 9), (166, 163, 140, 112, 84)) + rng.uniform(-4, 4)
+            end = np.interp(k, (0, 6, 7, 8, 9), (172, 171, 146, 112, 84)) + rng.uniform(-3, 3)
             if (k, side) in broken:
                 end = rng.uniform(62, 100)
             a = np.radians(np.linspace(10, end, 6))
@@ -144,7 +160,7 @@ def cage(joints, rng, stout, broken=()) -> list[Body]:
             line = at(side * (wide * np.sin(a) + 0.4), forward, high - (5.0 + 5.5 * t) * (1 - np.cos(a)) / 2 - 1.2 * np.sin(a) + rng.uniform(-0.5, 0.5))
             ends[k, side] = line[-1]
             thick = np.array((1.0, 0.72, 0.86, 0.92, 0.86, 0.62)) * (0.75 + 0.25 * stout)
-            parts.append(rod(line, thick, "spine_05" if high > chest[2] - 9 else "spine_04", 4, rng.uniform(0.15, 0.45)))
+            parts.append(rod(line, thick, "spine_05" if k < 7 else "spine_04", 4, rng.uniform(0.15, 0.45)))
     # THE BREASTBONE lies where the upper ribs of both sides come together.
     meets = [(ends[k, 1][1] + ends[k, -1][1]) / 2 for k in (0, 3, 6)]
     line = np.stack((np.array((0.2, -0.2, 0.1, 0.0)), np.array((*meets, meets[-1] + 0.8)) - 0.2, np.array([ends[k, 1][2] for k in (0, 3, 6)] + [ends[6, 1][2] - 5.5]) + (2.0, 0, 0, 0)), 1)
@@ -256,5 +272,5 @@ def human(joints, seed=1, stout=1.0, jaw=9.0, broken=()) -> Body:
     rng = np.random.default_rng(seed + 4000)
     parts = head(joints, rng, jaw) + backbone(joints, rng, stout) + cage(joints, rng, stout, broken) + hips(joints, rng, stout) + limbs(joints, rng, stout)
     made = join([numbered(one, k, rng) for k, one in enumerate(parts)])
-    made.along[:] = np.clip(made.open[:, 2] / 180, 0, 1)
+    made.along[:] = 0
     return made

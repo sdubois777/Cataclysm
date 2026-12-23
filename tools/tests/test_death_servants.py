@@ -112,6 +112,29 @@ def test_only_cloth_and_skin_hang_on_two_bones_of_different_places(made):
     assert made["Husk"].sway.max() > 0.5
 
 
+@pytest.mark.parametrize("name", ["BarrowGuard", "BoneReaper"])
+def test_iron_and_stone_plates_face_outward(name, made):
+    one, pieces = made[name], {}
+    for face, places in zip(one.faces, one.places, strict=True):
+        u, v = np.mean(places, axis=0)
+        if any(x <= u <= x + w and y <= v <= y + h for x, y, w, h in (shapes.BOXES["plate"], shapes.BOXES["stone"])):
+            pieces.setdefault(int(one.phase[face[0]]), []).append(face)
+    assert pieces
+    for faces in pieces.values():
+        middle = np.mean([one.open[list(f)].mean(0) for f in faces], axis=0)
+        p = one.open - middle
+        assert sum(np.dot(p[f[0]], np.cross(p[f[k]], p[f[k + 1]])) for f in faces for k in range(1, len(f) - 1)) > 0
+
+
+def test_the_sockets_lie_in_front_of_the_skull_and_count_as_unreal_does(made):
+    spots = shapes.sockets(a_figure())
+    left, right, mouth = (np.array(spots[k]["at"]) for k in ("eye_l", "eye_r", "mouth"))
+    assert left[0] > 0 > right[0] and left[1] > 0 and mouth[2] < left[2]
+    bone = made["BoneReaper"].open[made["BoneReaper"].part == bodies.BONES.index("head")]
+    for eye in (left, right):
+        assert np.linalg.norm(bone - eye * (1, -1, 1), axis=1).min() < 3.5
+
+
 def test_no_two_parts_share_a_place_in_the_picture():
     boxes = list(shapes.BOXES.values())
     for k, (x, y, w, h) in enumerate(boxes):
