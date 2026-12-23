@@ -59,6 +59,19 @@ FCataclysmPlacedRow FCataclysmPlacedThings::OfRule(FName Rule, FName Kind)
 	return Row ? *Row : nullptr;
 }
 
+FCataclysmPlacedRow FCataclysmPlacedThings::WidestOfRule(FName Rule)
+{
+	FCataclysmPlacedRow Widest;
+	for (const FCataclysmPlacedRow& One : All())
+	{
+		if (!Rule.IsNone() && One->Rule == Rule && (!Widest || One->WidthCm > Widest->WidthCm) && One->HasItsModels())
+		{
+			Widest = One;
+		}
+	}
+	return Widest;
+}
+
 FCataclysmPlacedRow FCataclysmPlacedThings::OfCreature(const UClass* Creature)
 {
 	const FName Name = Creature ? Creature->GetFName() : NAME_None;

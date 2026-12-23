@@ -142,7 +142,9 @@ def test_the_rule_state_carries_the_fallen_altars_both_ways() -> None:
     assert "Out.RiftAltarsDestroyed.Add(Index);" in gathered
     restored = body(mode, "void ACataclysmDungeonGameMode::RestoreFloorRuleState(")
     assert "for (const int32 Index : State.RiftAltarsDestroyed)" in restored
-    assert "Altar->Destroy();" in restored
+    assert "DungeonGameModeBreakForALoad(RiftAltarsHere[Index].Get());" in restored
+    # WHICH TAKES THE ALTAR AWAY, and since 2026-12-23 leaves its wreck there.
+    assert "Thing->Destroy();" in body(mode, "void DungeonGameModeBreakForALoad(")
 
 
 def test_every_chain_test_adds_the_new_steps_write() -> None:

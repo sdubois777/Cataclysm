@@ -4,23 +4,34 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Character/CataclysmRiftCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Engine/DataTable.h"
+#include "Engine/OverlapResult.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
+#include "NavAreas/NavArea_Obstacle.h"
+#include "NavModifierComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -569,6 +580,258 @@ bool FCataclysmPlacedThingsExitTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("seed %d: the way to the stairs is free"), Seed), FreeWays > 0);
 	}
+	return true;
+}
+
+// A THING IS AS WIDE AS IT LOOKS: walkers stop at it, shots and the cursor pass it, the ground under it is walked round, the
+// player's hand and a minion's blow reach its edge, a rung does not widen it, and its wreck stops nobody.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsWidthTest,
+								 "Cataclysm.PlacedThings.AThingIsAsWideAsItLooksAndReachedAtItsEdge",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsWidthTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmPlacedThing Wide = AThing(TEXT("Wide"));
+	Wide.Rule = TEXT("ARuleOfThisTest");
+	Wide.WidthCm = 400.0f;
+	FCataclysmPlacedThing Rift = AThing(TEXT("Rift"));
+	Rift.Creature = TEXT("CataclysmRiftCharacter");
+	Rift.WidthCm = 450.0f;
+	Rift.HeightCm = 540.0f;
+	const FCataclysmPlacedThings::FScopedRows Rows({Wide, Rift});
+
+	ACataclysmFloorObject* Object = World->SpawnActor<ACataclysmFloorObject>(FVector::ZeroVector, FRotator::ZeroRotator);
+	Object->PutOnItsLook();
+	TestFalse(TEXT("without a model nothing stops anybody"), Object->Body != nullptr);
+	TestTrue(TEXT("and the reach is a drop's"),
+			 Object->IsWithinReachOf(FVector(UCataclysmDropPickup::PickupRangeCm - 1.0f, 0.0f, 0.0f))
+				 && !Object->IsWithinReachOf(FVector(UCataclysmDropPickup::PickupRangeCm + 1.0f, 0.0f, 0.0f)));
+
+	Object->RuleKey = Wide.Rule;
+	Object->PutOnItsLook();
+	if (!TestNotNull(TEXT("with one it has a body"), Object->Body.Get()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("as wide as it looks"), Object->Body->GetScaledCapsuleRadius(), 200.0f, 0.01f);
+	TestTrue(TEXT("and is reached at its edge"),
+			 Object->IsWithinReachOf(FVector(199.0f + UCataclysmDropPickup::PickupRangeCm, 0.0f, 0.0f))
+				 && !Object->IsWithinReachOf(FVector(201.0f + UCataclysmDropPickup::PickupRangeCm, 0.0f, 0.0f)));
+	const FVector From(-1000.0f, 0.0f, 100.0f);
+	const FVector To(1000.0f, 0.0f, 100.0f);
+	FHitResult Hit;
+	TestTrue(TEXT("a walker stops at it"), World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn,
+																		FCollisionShape::MakeCapsule(42.0f, 96.0f)));
+	TestEqual(TEXT("at its edge"), static_cast<float>(Hit.Location.X), -242.0f, 2.0f);
+	TestFalse(TEXT("a line of sight passes it"), World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility));
+	const UNavModifierComponent* Round = Object->FindComponentByClass<UNavModifierComponent>();
+	TestTrue(TEXT("and it is walked round"),
+			 Round && Round->AreaClass == UNavArea_Obstacle::StaticClass() && Round->FailsafeExtent.X == 200.0);
+	ACataclysmPlacedWreck* Wreck = ACataclysmPlacedWreck::Leave(ACataclysmPlacedWreck::Remember(Object), EState::Gone, true);
+	Object->Destroy();
+	TestNotNull(TEXT("used up, it leaves its wreck"), Wreck);
+	TestFalse(TEXT("which stops nobody"), World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn,
+																	 FCollisionShape::MakeCapsule(42.0f, 96.0f)));
+
+	const FVector Ground(5000.0f, 0.0f, 0.0f);
+	const ACataclysmRiftCharacter* AsMade = GetDefault<ACataclysmRiftCharacter>();
+	ACataclysmRiftCharacter* Creature = World->SpawnActor<ACataclysmRiftCharacter>(
+		Ground + FVector(0.0f, 0.0f, AsMade->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), FRotator::ZeroRotator);
+	const UCapsuleComponent* Body = Creature->GetCapsuleComponent();
+	for (const int32 Rung : {0, 4, 5})
+	{
+		Creature->SetRarityStep(Rung);
+		const FString At = FString::Printf(TEXT("at rung %d "), Rung);
+		TestEqual(At + TEXT("a creature is as wide as its model"), Body->GetScaledCapsuleRadius(), 225.0f, 0.1f);
+		TestEqual(At + TEXT("and as high"), Body->GetScaledCapsuleHalfHeight(), 270.0f, 0.1f);
+		TestEqual(At + TEXT("with its feet on the floor"),
+				  static_cast<float>(Creature->GetActorLocation().Z) - Body->GetScaledCapsuleHalfHeight(), 0.0f, 0.5f);
+		TestEqual(At + TEXT("and its model too"), static_cast<float>(Creature->GetLook()->GetComponentLocation().Z), 0.0f,
+				  0.5f);
+	}
+	const ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(FVector(9000.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
+	TestEqual(TEXT("a minion strikes at its edge"),
+			  ACataclysmEnemyController::ReachAgainstCm(Minion, Creature)
+				  - ACataclysmEnemyController::ReachAgainstCm(Minion, nullptr), 225.0f, 0.1f);
+	return true;
+}
+
+// THE WIDEST CREATURE THERE IS, AT THE HIGHEST RUNG, IS NO WIDER THAN THE ROOM KEPT FREE FOR IT.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsWidestTest,
+								 "Cataclysm.PlacedThings.TheRoomKeptFreeFitsTheWidestCreature",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsWidestTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Rungs = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	float Largest = 0.0f;
+	for (int32 Step = 0; Step < 10; ++Step)
+	{
+		Largest = FMath::Max(Largest, UCataclysmEnemyRarity::BodyScaleForStep(Rungs, Step));
+	}
+	TestTrue(TEXT("rungs enlarge"), Largest > 2.0f);
+	float Widest = 0.0f;
+	FString Whose;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		// WHAT STANDS STILL NEEDS NO WAY.
+		if (!It->IsChildOf(ACataclysmEnemyCharacter::StaticClass()) || It->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass())
+			|| It->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
+		{
+			continue;
+		}
+		const float Radius = It->GetDefaultObject<ACataclysmEnemyCharacter>()->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		if (Radius > Widest)
+		{
+			Widest = Radius;
+			Whose = It->GetName();
+		}
+	}
+	const float Needs = Widest * Largest;
+	AddInfo(FString::Printf(TEXT("the widest is %s: %.0f cm to each side, %.1f at the highest rung"), *Whose, Widest, Needs));
+	TestTrue(FString::Printf(TEXT("%s needs %.1f cm to each side"), *Whose, Needs),
+			 Needs > 100.0f && Needs <= FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+	return true;
+}
+
+// A SOLID THING NEVER CLOSES A WAY: the narrowest passage is one cell, 4 m, and the widest creature needs 3.5 m of it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsPassageTest,
+								 "Cataclysm.PlacedThings.NoThingClosesThePassageTheWidestCreatureNeeds",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsPassageTest::RunTest(const FString& Parameters)
+{
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	// TWO ROOMS OF 5 BY 5 CELLS, A PASSAGE ONE CELL WIDE BETWEEN THEM ALONG Y = 3, AND ONE TWO CELLS WIDE FROM THE SECOND TO A
+	// THIRD.
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(27, 7);
+	const auto Carve = [&Plan](int32 X0, int32 X1, int32 Y0, int32 Y1)
+	{
+		for (int32 Y = Y0; Y <= Y1; ++Y)
+		{
+			for (int32 X = X0; X <= X1; ++X)
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	};
+	Carve(1, 5, 1, 5);
+	Carve(6, 10, 3, 3);
+	Carve(11, 15, 1, 5);
+	Carve(16, 20, 3, 4);
+	Carve(21, 25, 1, 5);
+	Plan.Entrance = FIntPoint(1, 1);
+	Plan.Exit = FIntPoint(25, 5);
+	constexpr float Cell = 400.0f;
+	constexpr float Walker = FRoom::WidestCreatureRadiusCm / Cell;
+	const auto Thing = [](float X, float Y, float WidthCm) { return FVector(X, Y, 0.5f * WidthCm / Cell); };
+
+	TestTrue(TEXT("nothing stands"), FRoom::EveryWayStaysOpen(Plan, {}, Walker));
+	TestFalse(TEXT("a pole of 40 cm in the narrow passage"), FRoom::EveryWayStaysOpen(Plan, {Thing(8, 3, 40)}, Walker));
+	TestFalse(TEXT("or in its mouth"), FRoom::EveryWayStaysOpen(Plan, {Thing(6, 3, 40)}, Walker));
+	TestFalse(TEXT("or between two of its cells"), FRoom::EveryWayStaysOpen(Plan, {Thing(8.5f, 3, 40)}, Walker));
+	TestTrue(TEXT("a man passes the pole"), FRoom::EveryWayStaysOpen(Plan, {Thing(8, 3.45f, 40)}, 42.0f / Cell));
+	TestTrue(TEXT("the widest thing in the middle of a room"), FRoom::EveryWayStaysOpen(Plan, {Thing(3, 3, 450)}, Walker));
+	TestTrue(TEXT("or in the wide passage"), FRoom::EveryWayStaysOpen(Plan, {Thing(18, 3, 450)}, Walker));
+	TestFalse(TEXT("but not between its two lanes"), FRoom::EveryWayStaysOpen(Plan, {Thing(18, 3.5f, 100)}, Walker));
+	TestFalse(TEXT("nor a second one beside it"),
+			  FRoom::EveryWayStaysOpen(Plan, {Thing(18, 3, 100), Thing(18, 4, 100)}, Walker));
+	TestFalse(TEXT("nor a second one across it"),
+			  FRoom::EveryWayStaysOpen(Plan, {Thing(18, 3, 100), Thing(19, 4, 100)}, Walker));
+	TestFalse(TEXT("nothing stands on the entrance"), FRoom::EveryWayStaysOpen(Plan, {Thing(1, 1, 40)}, Walker));
+	TestFalse(TEXT("nor on the stairs"), FRoom::EveryWayStaysOpen(Plan, {Thing(25, 5, 40)}, Walker));
+	return true;
+}
+
+// AND ON THE GAME'S OWN FLOORS, with six rules placing things at once, asked of the collision itself: wherever the widest
+// creature could stand before, the places left to it are one area with the way in and the stairs.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsFloorsTest,
+								 "Cataclysm.PlacedThings.OnRealFloorsEveryPlaceIsStillReached",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPlacedThingsTest;
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	const auto OfRule = [](const TCHAR* Name, const TCHAR* Rule, float WidthCm)
+	{
+		FCataclysmPlacedThing Row = AThing(Name);
+		Row.Rule = FName(Rule);
+		Row.WidthCm = WidthCm;
+		return Row;
+	};
+	const auto OfCreature = [](const TCHAR* Name, const TCHAR* Creature, float WidthCm)
+	{
+		FCataclysmPlacedThing Row = AThing(Name);
+		Row.Creature = FName(Creature);
+		Row.WidthCm = WidthCm;
+		return Row;
+	};
+	const FCataclysmPlacedThings::FScopedRows Rows({
+		OfRule(TEXT("Totem"), Effects::GrimTotemsKey, 80.0f), OfRule(TEXT("Pact"), Effects::PactOfTemptationKey, 180.0f),
+		OfRule(TEXT("Tithe"), Effects::ForcedTithesKey, 180.0f), OfRule(TEXT("Banner"), Effects::WarBannerKey, 40.0f),
+		OfCreature(TEXT("Rift"), TEXT("CataclysmRiftCharacter"), 450.0f),
+		OfCreature(TEXT("Coffin"), TEXT("CataclysmSarcophagusCharacter"), 260.0f)});
+	const TArray<FName> Rules = {FName(Effects::GrimTotemsKey), FName(Effects::PactOfTemptationKey),
+								 FName(Effects::ForcedTithesKey), FName(Effects::WarBannerKey),
+								 FName(Effects::AbyssalRiftsKey), FName(Effects::ObsidianSarcophagiKey)};
+	int32 Solid = 0;
+	int32 Placed = 0;
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		FScene Scene(*this, Rules, Seed);
+		if (!Scene.bReady)
+		{
+			return false;
+		}
+		const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+		for (TActorIterator<AActor> It(Scene.World); It; ++It)
+		{
+			if (IsValid(*It) && !It->IsA<ACataclysmPlacedWreck>() && UCataclysmPlacedThingLook::Of(*It))
+			{
+				++Placed;
+				Solid += FRoom::SolidRadiusOf(*It) > 0.0f ? 1 : 0;
+			}
+		}
+		FCollisionObjectQueryParams Bodies;
+		Bodies.AddObjectTypesToQuery(ECC_Pawn);
+		Bodies.AddObjectTypesToQuery(ECC_WorldDynamic);
+		FCataclysmFloorPlan Left = Floor.GetPlan();
+		int32 Lost = 0;
+		for (int32 Index = 0; Index < Left.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Left.CellAt(Index);
+			if (!Left.IsFloor(Cell))
+			{
+				continue;
+			}
+			TArray<FOverlapResult> Found;
+			Scene.World->OverlapMultiByObjectType(Found, Floor.WorldOfCell(Cell) + FVector(0.0f, 0.0f, 200.0f), FQuat::Identity,
+												  Bodies, FCollisionShape::MakeSphere(FRoom::WidestCreatureRadiusCm - 1.0f));
+			if (Found.ContainsByPredicate([](const FOverlapResult& One) { return FRoom::SolidRadiusOf(One.GetActor()) > 0.0f; }))
+			{
+				Left.Fill(Cell);
+				++Lost;
+			}
+		}
+		const FString Which = FString::Printf(TEXT("seed %d: "), Seed);
+		TestTrue(Which + TEXT("the collision finds the things"), Lost > 0);
+		TestTrue(Which + TEXT("the way in is free"), Left.IsFloor(Left.Entrance));
+		TestTrue(Which + TEXT("the stairs are free"), Left.IsFloor(Left.Exit));
+		TestTrue(Which + TEXT("everything left is one area"),
+				 CataclysmFloorAreaCount(Left) <= CataclysmFloorAreaCount(Floor.GetPlan()));
+	}
+	AddInfo(FString::Printf(TEXT("%d of %d things are as wide as they look"), Solid, Placed));
+	TestTrue(TEXT("things were placed"), Placed >= 50);
+	TestEqual(TEXT("and each found a place where it closes no way"), Solid, Placed);
 	return true;
 }
 

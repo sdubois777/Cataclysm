@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Engine/World.h"
 #include "NavigationSystem.h"
 
@@ -93,6 +94,35 @@ void ACataclysmFloorSourceCharacter::BeginPlay()
 	const UCapsuleComponent* Capsule = GetCapsuleComponent();
 	Look = UCataclysmPlacedThingLook::PutOn(*this, FCataclysmPlacedThings::OfCreature(GetClass()),
 											Capsule ? Capsule->GetUnscaledCapsuleHalfHeight() : 0.0f, PlaceholderBody);
+	if (!Look || !Capsule || !FCataclysmPlacedThingRoom::TakeRoom(*this, *Look))
+	{
+		return;
+	}
+	// AS WIDE AS IT LOOKS, WITH ITS FEET WHERE THEY WERE: a capsule grows from its middle.
+	const float WasCm = Capsule->GetScaledCapsuleHalfHeight();
+	FitTheBody();
+	AddActorWorldOffset(FVector(0.0f, 0.0f, Capsule->GetScaledCapsuleHalfHeight() - WasCm), /*bSweep=*/false, nullptr,
+						ETeleportType::TeleportPhysics);
+	// AND A RUNG, WHICH SCALES THE WHOLE ACTOR AND COMES LATER, does not widen it past its model.
+	Capsule->TransformUpdated.AddUObject(this, &ACataclysmFloorSourceCharacter::BodyMoved);
+}
+
+void ACataclysmFloorSourceCharacter::FitTheBody()
+{
+	using FRoom = FCataclysmPlacedThingRoom;
+
+	FittedAtScale = FMath::Max(KINDA_SMALL_NUMBER, static_cast<float>(GetActorScale3D().GetMin()));
+	const FCataclysmPlacedThing& Row = *Look->Row();
+	GetCapsuleComponent()->SetCapsuleSize(FRoom::RadiusOf(Row) / FittedAtScale, FRoom::HalfHeightOf(Row) / FittedAtScale);
+	Look->SetRelativeLocation(FVector(0.0f, 0.0f, -FRoom::HalfHeightOf(Row) / FittedAtScale));
+}
+
+void ACataclysmFloorSourceCharacter::BodyMoved(USceneComponent* Root, EUpdateTransformFlags Flags, ETeleportType Teleport)
+{
+	if (!FMath::IsNearlyEqual(static_cast<float>(GetActorScale3D().GetMin()), FittedAtScale))
+	{
+		FitTheBody();
+	}
 }
 
 void ACataclysmFloorSourceCharacter::HealthChanged()

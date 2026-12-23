@@ -72,6 +72,11 @@ protected:
 private:
 	void ShowItsState();
 
+	/** Gives the capsule the size of the model, whatever the rung's size, and keeps the model on the floor under it. */
+	void FitTheBody();
+	void BodyMoved(USceneComponent* Root, EUpdateTransformFlags Flags, ETeleportType Teleport);
+	float FittedAtScale = 1.0f;
+
 	UPROPERTY(Transient)
 	TObjectPtr<class UCataclysmPlacedThingLook> Look;
 

@@ -3931,6 +3931,13 @@ public:
 	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt);
 
 	/**
+	 * The same, for things of this row, which are as wide as they look: only cells where none of them closes a way
+	 * (`FCataclysmPlacedThingRoom::MayStandAt`), and the others only when those run out. Null is the form above.
+	 */
+	static TArray<FIntPoint> EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count, int32 Salt,
+												const TSharedPtr<const struct FCataclysmPlacedThing>& Thing);
+
+	/**
 	 * Whether `Cell` is a floor cell beside a wall: at least one of its four neighbours is not floor,
 	 * a neighbour off the plan counting as not floor. Infested Veins' veins stand only on such cells.
 	 * Issues #1820 and #41.
@@ -5438,7 +5445,8 @@ private:
 	 * carves cells before this is asked still moves what another rule is given.
 	 */
 	static TArray<FIntPoint> FloorSourceCells(const ACataclysmDungeonFloor& Floor, int32 Count, bool bBesideAWallOnly,
-											  int32 Salt);
+											  int32 Salt,
+											  const TSharedPtr<const struct FCataclysmPlacedThing>& Thing = nullptr);
 
 	/** Infested Veins: this arena's veins, placed where a new arena is populated, and its count reset. */
 	void PlaceTheVeins();

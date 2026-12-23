@@ -112,6 +112,9 @@ struct CATACLYSM_API FCataclysmPlacedThings
 	/** The row of a floor object's rule and kind, or null. */
 	static FCataclysmPlacedRow OfRule(FName Rule, FName Kind = NAME_None);
 
+	/** The widest of a rule's kinds that has its models, or null: what is asked for before the kind is drawn. */
+	static FCataclysmPlacedRow WidestOfRule(FName Rule);
+
 	/** The row of a creature's class, or null. */
 	static FCataclysmPlacedRow OfCreature(const UClass* Creature);
 
@@ -143,8 +146,8 @@ struct FCataclysmPlacedMemory
  * WHAT IS SEEN OF ONE THING A RULE PLACED, on the thing itself or on its wreck. The owner, 2026-12-23: "All dungeon
  * modifiers and enemy modifiers that rely on putting in an asset need to actually have an asset made for them."
  *
- * ONLY A LOOK: it collides with nothing, is no obstacle on the navigation mesh and knows no rule. It keeps the size its
- * files have, whatever the size of the creature under it. It ticks only while a part of it moves or its files are loading.
+ * ONLY A LOOK: it collides with nothing itself and knows no rule. What makes the thing under it as wide as it looks is
+ * `FCataclysmPlacedThingRoom`. It keeps the size its files have, whatever the size of the creature under it. It ticks only while a part of it moves or its files are loading.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmPlacedThingLook : public USceneComponent
@@ -184,6 +187,9 @@ public:
 	float Progress() const { return RuleProgress; }
 	float Life() const { return LifeNow; }
 	const FCataclysmPlacedRow& Row() const { return Its; }
+
+	/** Whether the thing is as wide as it looks: `FCataclysmPlacedThingRoom::TakeRoom` says so. */
+	bool bTakesRoom = false;
 
 	/** Whether its files are here and it is drawn. */
 	bool IsShown() const { return bShown; }

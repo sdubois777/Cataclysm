@@ -9,6 +9,7 @@
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 
 #include "AbilitySystem/CataclysmRegeneration.h"
 
@@ -6306,6 +6307,12 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::EternalChorusCells(const ACataclysm
 	return FloorSourceCells(Floor, Count, /*bBesideAWallOnly=*/false, Salt);
 }
 
+TArray<FIntPoint> ACataclysmDungeonGameMode::EternalChorusCells(const ACataclysmDungeonFloor& Floor, int32 Count,
+																 int32 Salt, const FCataclysmPlacedRow& Thing)
+{
+	return FloorSourceCells(Floor, Count, /*bBesideAWallOnly=*/false, Salt, Thing);
+}
+
 bool ACataclysmDungeonGameMode::InfestedVeinsCellIsBesideAWall(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
 {
 	if (!Plan.IsFloor(Cell))
@@ -6329,7 +6336,8 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::InfestedVeinsCells(const ACataclysm
 }
 
 TArray<FIntPoint> ACataclysmDungeonGameMode::FloorSourceCells(const ACataclysmDungeonFloor& Floor, int32 Count,
-															  bool bBesideAWallOnly, int32 Salt)
+															  bool bBesideAWallOnly, int32 Salt,
+															  const FCataclysmPlacedRow& Thing)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
@@ -6363,18 +6371,48 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::FloorSourceCells(const ACataclysmDu
 	}
 
 	TArray<FIntPoint> Chosen;
+	const auto IsApart = [&Floor, &Chosen](const FIntPoint& Cell)
+	{
+		const FVector Where = Floor.WorldOfCell(Cell);
+		return !Chosen.ContainsByPredicate([&Floor, &Where](const FIntPoint& Taken)
+		{
+			return FVector::Dist2D(Floor.WorldOfCell(Taken), Where) < Effects::EternalChorusApartCm;
+		});
+	};
+	// A THING THAT IS AS WIDE AS IT LOOKS GOES ONLY WHERE IT CLOSES NO WAY, beside what stands and what is chosen here. The
+	// coordinating session, 2026-12-23. When such places run out the rule still gets its number: `TakeRoom` asks again, and
+	// a thing that would close a way is walked through.
+	const bool bSolid = Thing.IsValid() && Thing->HasItsModels();
+	TArray<FVector> Standing;
+	if (bSolid)
+	{
+		Standing = FCataclysmPlacedThingRoom::SolidOn(Floor);
+	}
+	TArray<FIntPoint> WouldClose;
 	for (const FIntPoint& Cell : Candidates)
 	{
 		if (Chosen.Num() >= Count)
 		{
 			break;
 		}
-		const FVector Where = Floor.WorldOfCell(Cell);
-		const bool bApart = !Chosen.ContainsByPredicate([&Floor, &Where](const FIntPoint& Taken)
+		if (!IsApart(Cell))
 		{
-			return FVector::Dist2D(Floor.WorldOfCell(Taken), Where) < Effects::EternalChorusApartCm;
-		});
-		if (bApart)
+			continue;
+		}
+		if (bSolid && !FCataclysmPlacedThingRoom::MayStandAt(Floor, Thing, Floor.WorldOfCell(Cell), Standing))
+		{
+			WouldClose.Add(Cell);
+			continue;
+		}
+		Chosen.Add(Cell);
+		if (bSolid)
+		{
+			Standing.Add(FCataclysmPlacedThingRoom::InCells(Floor, *Thing, Floor.WorldOfCell(Cell)));
+		}
+	}
+	for (const FIntPoint& Cell : WouldClose)
+	{
+		if (Chosen.Num() < Count && IsApart(Cell))
 		{
 			Chosen.Add(Cell);
 		}
@@ -6593,7 +6631,7 @@ void ACataclysmDungeonGameMode::PlaceTheBlooms()
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmBloomCharacter::StaticClass();
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::NecroticBloomCellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::NecroticBloomCellsSalt, FCataclysmPlacedThings::OfCreature(Class)))
 	{
 		const FVector Where = CurrentFloor->WorldOfCell(Cell)
 			+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
@@ -8194,7 +8232,7 @@ void ACataclysmDungeonGameMode::PlaceTheRiftAltars()
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmRiftAltarCharacter::StaticClass();
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, RiftAltarCellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, RiftAltarCellsSalt, FCataclysmPlacedThings::OfCreature(Class)))
 	{
 		const FVector Where = CurrentFloor->WorldOfCell(Cell)
 			+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
@@ -8707,7 +8745,7 @@ void ACataclysmDungeonGameMode::PlaceTheSarcophagi()
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmSarcophagusCharacter::StaticClass();
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::ObsidianSarcophagiCellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::ObsidianSarcophagiCellsSalt, FCataclysmPlacedThings::OfCreature(Class)))
 	{
 		const FVector Where = CurrentFloor->WorldOfCell(Cell)
 			+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
@@ -9130,7 +9168,7 @@ void ACataclysmDungeonGameMode::PlaceThePortals()
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmPortalCharacter::StaticClass();
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::PortalUnleashingCellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::PortalUnleashingCellsSalt, FCataclysmPlacedThings::OfCreature(Class)))
 	{
 		const FVector Where = CurrentFloor->WorldOfCell(Cell)
 			+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
@@ -10972,9 +11010,9 @@ bool ACataclysmDungeonGameMode::AClosedBarrierStandsBetweenSections(int32 One, i
 bool ACataclysmDungeonGameMode::AnObstacleMayClose(const TArray<FIntPoint>& Cells, FIntPoint From,
 												   const TSet<FIntPoint>& Held) const
 {
-	// WITH NO BARRIER CLOSED THIS IS `CataclysmFloorCanBlock` AND NOTHING ELSE. With one closed, the function asked
-	// says what is added and why.
-	if (!CurrentFloor)
+	// WITH NO BARRIER CLOSED AND NO SOLID THING STANDING THIS IS `CataclysmFloorCanBlock` AND NOTHING ELSE. With a barrier
+	// closed, the function asked says what is added and why. With an altar or a coffin standing, the way past it stays too.
+	if (!CurrentFloor || !FCataclysmPlacedThingRoom::MayCloseCells(*CurrentFloor, Cells))
 	{
 		return false;
 	}
@@ -12808,7 +12846,7 @@ void ACataclysmDungeonGameMode::PlaceTheRifts()
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmRiftCharacter::StaticClass();
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::AbyssalRiftsCellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, Effects::AbyssalRiftsCellsSalt, FCataclysmPlacedThings::OfCreature(Class)))
 	{
 		const FVector Ground = CurrentFloor->WorldOfCell(Cell);
 		ACataclysmEnemyCharacter* Rift = World->SpawnActor<ACataclysmEnemyCharacter>(
@@ -15864,7 +15902,7 @@ TArray<ACataclysmFloorObject*> ACataclysmDungeonGameMode::PlaceFloorObjects(FNam
 	{
 		return Placed;
 	}
-	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, CellsSalt))
+	for (const FIntPoint& Cell : EternalChorusCells(*CurrentFloor, Count, CellsSalt, FCataclysmPlacedThings::WidestOfRule(RuleKey)))
 	{
 		if (ACataclysmFloorObject* Object = PlaceFloorObjectAt(RuleKey, CurrentFloor->WorldOfCell(Cell), DisplayName,
 															   Prompt))
@@ -16728,15 +16766,19 @@ FVector ACataclysmDungeonGameMode::ExitAltarWorld(FName RuleKey) const
 	// ones before it the floor carries.
 	const FName InOrder[] = {FName(Effects::BloodAltarKey), FName(Effects::ForcedTithesKey),
 							 FName(Effects::PactOfTemptationKey), FName(Effects::SanctionedPassageKey)};
-	int32 Place = 0;
+	TArray<FName> Carried;
 	for (const FName& Row : InOrder)
 	{
 		if (Row == RuleKey)
 		{
 			break;
 		}
-		Place += FloorBrief.Modifiers.Contains(Row) ? 1 : 0;
+		if (FloorBrief.Modifiers.Contains(Row))
+		{
+			Carried.Add(Row);
+		}
 	}
+	const int32 Place = Carried.Num();
 	// THE BLOOD ALTAR HAS NO OBJECT YET AND STANDS ON THE STAIRS; its cell here waits for its model.
 
 	// ALL OF THEM BESIDE THE STAIRS AND NEVER IN THEM, which are as wide as a cell; and THE FURTHEST FROM THE ENTRANCE
@@ -16758,9 +16800,29 @@ FVector ACataclysmDungeonGameMode::ExitAltarWorld(FName RuleKey) const
 	{
 		return Walked[Plan.IndexOf(A)] > Walked[Plan.IndexOf(B)];
 	});
-	if (Beside.IsValidIndex(Place))
+	// AND WHERE IT CLOSES NO WAY, once it has a model and is as wide as it looks: each takes the furthest place that the
+	// ones before it leave, so every call answers the same whichever of them stand already.
+	TArray<FVector> Standing = FCataclysmPlacedThingRoom::SolidOn(*CurrentFloor, nullptr, InOrder);
+	TArray<FIntPoint> Free = Beside;
+	for (int32 Turn = 0; Turn <= Place && Free.Num() > 0; ++Turn)
 	{
-		return CurrentFloor->WorldOfCell(Beside[Place]);
+		const FName Whose = Turn == Place ? RuleKey : Carried[Turn];
+		const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfRule(Whose);
+		int32 At = Free.IndexOfByPredicate([this, &Row, &Standing](const FIntPoint& Cell)
+		{
+			return FCataclysmPlacedThingRoom::MayStandAt(*CurrentFloor, Row, CurrentFloor->WorldOfCell(Cell), Standing);
+		});
+		At = FMath::Max(0, At);
+		const FVector Where = CurrentFloor->WorldOfCell(Free[At]);
+		if (Turn == Place)
+		{
+			return Where;
+		}
+		Free.RemoveAt(At);
+		if (Row.IsValid() && Row->HasItsModels())
+		{
+			Standing.Add(FCataclysmPlacedThingRoom::InCells(*CurrentFloor, *Row, Where));
+		}
 	}
 	// AN EXIT WITH FEWER CELLS KEEPS THE EXIT, which a floor's plan does not produce.
 	return CurrentFloor->ExitWorld();

@@ -47,6 +47,7 @@
 #include "NavigationSystem.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "EngineUtils.h"
 // The crowd every creature walks in, and the manager that simulates it. Issue #761.
 #include "Navigation/CrowdFollowingComponent.h"
@@ -2582,7 +2583,8 @@ float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* A
 		{
 			return Designed + UCataclysmTargeting::BodyRadiusOf(Minion) + UCataclysmTargeting::BodyRadiusOf(Target);
 		}
-		return Designed;
+		// AND TO THE EDGE OF A THING A RULE PLACED, which is as wide as it looks, as `HostilesWithinReach` does.
+		return Designed + FCataclysmPlacedThingRoom::SolidRadiusOf(Target);
 	}
 
 	// A RANGE IS LEFT AS IT IS TOO: the Gatekeeper's sweep, the Succubus's and the Sentinel's bolt, a Stalker's

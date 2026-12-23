@@ -97,6 +97,13 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<class UCataclysmPlacedThingLook> Look;
 
+	/** What stops whoever walks into it, as wide as it looks. Null without a model, and where it would close a way. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UCapsuleComponent> Body;
+
+	/** Whether somebody standing here can lay a hand on it: a drop's reach, measured to its edge. */
+	bool IsWithinReachOf(const FVector& Standing) const;
+
 	/** The choice of this key, or null. */
 	const FCataclysmFloorObjectChoice* ChoiceOf(FName ChoiceKey) const;
 
