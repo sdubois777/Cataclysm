@@ -727,7 +727,7 @@ def _rod(place, box, stops, sides) -> Body:
     turn = 2 * np.pi * np.arange(sides) / sides
     t, a = (x.ravel() for x in np.meshgrid(stops, turn, indexing="ij"))
     corners, _ = place(a, t)
-    x0, y0, wide, high = BOXES[box]
+    x0, y0, wide, high = BOXES[box] if isinstance(box, str) else box
     faces, places = [], []
     for i in range(len(stops) - 1):
         for j in range(sides):
