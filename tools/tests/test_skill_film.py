@@ -105,3 +105,53 @@ def test_a_whole_set_of_pictures_becomes_two_films_a_skill_and_the_warnings_shee
     assert {one.suffix for one in films.iterdir()} == {".mp4", ".gif", ".png"}
     assert len(list(films.glob("*.mp4"))) == len(list(films.glob("*.gif"))) == 5
     assert all(0 < one.stat().st_size < skill_film.MOST_BYTES for one in films.iterdir())
+
+
+def a_list(**more):
+    parts = [{"weapon": "Greataxe", "take": "cut", "says": "A cut", "mode": "after", "from": 0.1, "to": 0.2},
+             {"weapon": "Dagger", "take": "stab", "says": "A stab, near", "mode": "close", "from": 0.1, "to": 0.2}]
+    return {"type": "Death", "file": "a_film", "at_most": 30, "parts": parts, **more}
+
+
+def test_a_list_that_is_too_long_never_starts_the_game(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(skill_film, "play", lambda *_: pytest.fail("the game was started"))
+    assert skill_film.run_parts(ROOT, tmp_path / "out", a_list(at_most=0.3)) == 2
+    assert "0.4 seconds" in capsys.readouterr().out
+    assert not (tmp_path / "out").exists()
+    assert skill_film.run_parts(ROOT, ROOT / "game" / "Saved" / "a_folder_no_test_may_make", a_list()) == 2
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here")
+def test_a_list_plays_each_weapon_once_and_joins_its_parts_in_order(tmp_path, monkeypatch, capsys):
+    played = []
+
+    def play(root, folder, modes, takes, more):
+        played.append((folder.name, modes, takes, more))
+        for mode in modes:
+            for n in range(20):
+                shade = 200 if folder.name == "Dagger" else 100
+                Image.new("RGB", (640, 360), (shade, n, 0)).save(folder / mode / takes / f"{n:04d}.png")
+        return "SKILL FILM: done"
+
+    monkeypatch.setattr(skill_film, "play", play)
+    out = tmp_path / "out"
+    assert skill_film.run_parts(ROOT, out, a_list()) == 0
+    assert played == [
+        ("Greataxe", ("after",), "cut", "-CataclysmSkillFilmType=Death -CataclysmSkillFilmWeapon=Greataxe"),
+        ("Dagger", ("close",), "stab", "-CataclysmSkillFilmType=Death -CataclysmSkillFilmWeapon=Dagger")]
+    shown = []
+    for one in sorted((out / "joined").iterdir()):
+        with Image.open(one) as picture:
+            shown.append(picture.getpixel((639, 359))[:2])
+    assert shown == [(100, n) for n in range(3, 6)] + [(200, n) for n in range(9, 18)]
+    assert (out / "films" / "a_film.mp4").stat().st_size > 0
+    (out / "Dagger" / "close" / "stab" / "0012.png").unlink()
+    assert not skill_film.join_parts(out, a_list())
+    assert "no picture at 0.13 s" in capsys.readouterr().out
+
+
+def test_every_file_with_scenes_gives_them_under_its_own_damage_type():
+    given = [name for one in COMMAND.parent.glob("*.cpp")
+             for name in re.findall(r'const (?:CataclysmSkillFilm::)?FTakesOf \w+\(TEXT\("(\w+)"\)', one.read_text(encoding="utf-8"))]
+    assert "Demonic" in given
+    assert len(given) == len(set(given))
