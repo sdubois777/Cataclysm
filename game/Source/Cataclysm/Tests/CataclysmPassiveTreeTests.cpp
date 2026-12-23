@@ -71,7 +71,9 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "Blueprint/WidgetTree.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
 #include "Interface/CataclysmChoiceButton.h"
@@ -97,6 +99,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagsManager.h"
+#include "Layout/ArrangedChildren.h"
 // For the console variable that says which class a character is. Issue #980.
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
@@ -22430,6 +22433,81 @@ bool FCataclysmHeavyArcAtLeastTest::RunTest(const FString&)
 	Carry(true);
 	TestEqual(TEXT("with the row it is still a full circle"), Strike->ArcDegrees(), 360.0f, 0.001f);
 	TestEqual(TEXT("and it hurts all six, the one behind included"), Swing(), FString(TEXT("XXXXXX")));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+namespace CataclysmTreeTextColumnTest
+{
+	/** How large `Wanted` is drawn when `Within` is given `Room`, or nought when it is not among what `Within` holds. */
+	static FVector2D SizeGivenTo(const TSharedRef<SWidget>& Within, const FGeometry& Room, const TSharedPtr<SWidget>& Wanted)
+	{
+		if (Wanted == Within)
+		{
+			return FVector2D(Room.GetLocalSize());
+		}
+		FArrangedChildren Held(EVisibility::Visible);
+		Within->ArrangeChildren(Room, Held);
+		for (int32 Index = 0; Index < Held.Num(); ++Index)
+		{
+			const FVector2D Found = SizeGivenTo(Held[Index].Widget, Held[Index].Geometry, Wanted);
+			if (!Found.IsNearlyZero())
+			{
+				return Found;
+			}
+		}
+		return FVector2D::ZeroVector;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmTreeKeepsItsSizeWhateverTheTextSays,
+	"Cataclysm.Passives.BothTreesKeepTheirSizeHoweverManyLinesTheTextBesideThemHas",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Issue #1080, on the two real screens: the text stood under the tree, and a capstone's options shrank it as they opened. */
+bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
+{
+	using namespace CataclysmTreeTextColumnTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	for (const TCHAR* Path : {TEXT("/Game/Interface/WBP_PassiveTree.WBP_PassiveTree_C"),
+							  TEXT("/Game/Interface/WBP_EmpireTree.WBP_EmpireTree_C")})
+	{
+		UClass* const ScreenClass = LoadClass<UUserWidget>(nullptr, Path);
+		UUserWidget* const Screen = ScreenClass ? CreateWidget<UUserWidget>(World, ScreenClass) : nullptr;
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is made"), Path), Screen))
+		{
+			continue;
+		}
+		const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+		UWidget* const Tree = Screen->WidgetTree->FindWidget(TEXT("GraphCanvas"));
+		UTextBlock* const Says = Cast<UTextBlock>(Screen->WidgetTree->FindWidget(TEXT("DescriptionLabel")));
+		if (!TestNotNull(TEXT("set-up: it holds the tree's panel"), Tree) || !TestNotNull(TEXT("set-up: and its text"), Says))
+		{
+			continue;
+		}
+		const FGeometry FullScreen = FGeometry::MakeRoot(FVector2f(1920.0f, 1080.0f), FSlateLayoutTransform());
+		const auto TreesSizeSaying = [&](const TCHAR* Words)
+		{
+			Says->SetText(FText::FromString(Words));
+			Drawn->SlatePrepass(1.0f);
+			return SizeGivenTo(Drawn, FullScreen, Tree->GetCachedWidget());
+		};
+		const FVector2D OneLine = TreesSizeSaying(TEXT("one line"));
+		const float OneLineHigh = Says->GetDesiredSize().Y;
+		const FVector2D TwelveLines = TreesSizeSaying(TEXT("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12"));
+		TestTrue(TEXT("CONTROL: the text of twelve lines is much higher"), Says->GetDesiredSize().Y > OneLineHigh * 6.0f);
+		TestTrue(*FString::Printf(TEXT("set-up: the tree has most of the screen (%s)"), *OneLine.ToString()),
+				 OneLine.X > 1300.0 && OneLine.Y > 600.0);
+		TestEqual(*FString::Printf(TEXT("%s: THE TREE IS AS HIGH WITH TWELVE LINES AS WITH ONE"), Path), TwelveLines.Y, OneLine.Y, 0.5);
+		TestEqual(TEXT("and as wide"), TwelveLines.X, OneLine.X, 0.5);
+	}
 	return true;
 }
 

@@ -19,6 +19,7 @@
 #include "Interface/CataclysmEmpireTreeLayout.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Interface/CataclysmPassiveTreeWidget.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
@@ -456,6 +457,13 @@ FText UCataclysmEmpireTreeWidget::DescriptionText() const
 		UCataclysmEmpireTree::ExtraOptionGranterName(NodeTable(), UCataclysmEmpireTree::LoadEffectTable())));
 }
 
+void UCataclysmEmpireTreeWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	// AS THE CLASS TREE'S SCREEN DOES, with the refusal first. Issue #1080.
+	UCataclysmPassiveTreeWidget::PutTextBesideTheTree(GraphCanvas, {RefusalLabel, DescriptionLabel});
+}
+
 void UCataclysmEmpireTreeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -760,7 +768,7 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 		|| UCataclysmEmpireTree::OffersAnExtraOption(NodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Spent, Node);
 
 	// THE SPENT COUNT ON THE MARK, AND NOTHING ELSE, as on the class tree screen: the name and count are drawn beside the
-	// mark of the node hovered or selected (`PlaceNodeName`), and the whole detail goes under the tree.
+	// mark of the node hovered or selected (`PlaceNodeName`), and the whole detail goes beside the tree.
 	Button.SetChoice(Node, FText::FromString(UCataclysmPassiveTreeLayout::MarkCaption(Points, Row->MaxPoints)), Points > 0,
 					 true);
 	Button.SetDimmed(!Refusal.IsEmpty() && !bAwaitsChoice);

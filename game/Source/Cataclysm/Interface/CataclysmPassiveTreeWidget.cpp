@@ -8,9 +8,15 @@
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
+#include "Components/ScrollBox.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
@@ -296,6 +302,51 @@ FText UCataclysmPassiveTreeWidget::TreeText() const
 				   "applies")));
 }
 
+bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, const TArray<UWidget*>& Texts)
+{
+	UVerticalBox* const Body = Tree ? Cast<UVerticalBox>(Tree->GetParent()) : nullptr;
+	if (!Body)
+	{
+		return false;
+	}
+	UObject* const Owner = Tree->GetOuter();
+	UHorizontalBox* const Row = NewObject<UHorizontalBox>(Owner);
+	Body->ReplaceChildAt(Body->GetChildIndex(Tree), Row);
+	if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Row->Slot))
+	{
+		Placed->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	if (UHorizontalBoxSlot* Placed = Row->AddChildToHorizontalBox(Tree))
+	{
+		Placed->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	// A FIXED WIDTH, so no text changes the tree's, AND A SCROLL BOX, so text longer than the screen can still be read.
+	USizeBox* const Column = NewObject<USizeBox>(Owner);
+	Column->SetWidthOverride(TextColumnWidth);
+	if (UHorizontalBoxSlot* Placed = Row->AddChildToHorizontalBox(Column))
+	{
+		Placed->SetPadding(FMargin(TextColumnGap, 0.0f, 0.0f, 0.0f));
+	}
+	UScrollBox* const Lines = NewObject<UScrollBox>(Owner);
+	Column->AddChild(Lines);
+	for (UWidget* Text : Texts)
+	{
+		if (Text)
+		{
+			Lines->AddChild(Text);
+		}
+	}
+	return true;
+}
+
+void UCataclysmPassiveTreeWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	// THE REFUSAL FIRST, so that a long description never pushes it out of sight.
+	PutTextBesideTheTree(GraphCanvas, {RefusalLabel, DescriptionLabel});
+}
+
 void UCataclysmPassiveTreeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -391,13 +442,10 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 		// things it never named.
 		//
 		// THE NAMES AND NOT THE SENTENCES, EXCEPT WHILE ONE IS BEING DECIDED.
-		// Issue #1078. This label is a sibling of the panel the tree is drawn
-		// on, in a vertical box where that panel is the only child set to Fill,
-		// so every line put here is a line of height taken off the tree. Seven
-		// lines of option text shrank the tree to half the screen. While the
-		// three options are actually on offer that is the right trade -- the
-		// player is reading them, not clicking nodes -- and at every other
-		// moment it is not.
+		// Issue #1078: this label stood under the tree and took height from it,
+		// so seven lines of option text shrank the tree to half the screen.
+		// Since issue #1080 it stands beside the tree and takes none. The
+		// short text for every other moment was left as it was.
 		const bool bDeciding = !ChoosingOptionFor.IsNone();
 		DescriptionLabel->SetText(FText::FromString(
 			bDeciding
@@ -529,7 +577,7 @@ void UCataclysmPassiveTreeWidget::FillPanel(UPanelWidget* Panel,
 
 		if (bTrees)
 		{
-			// CONFIRM, CANCEL AND BACK SAY WHAT THEY DO; the question they answer is the line under the tree.
+			// CONFIRM, CANCEL AND BACK SAY WHAT THEY DO; the question they answer is the line beside the tree.
 			const FString Entry = UCataclysmPassiveTreeLayout::EntryLabel(Value);
 			if (!Entry.IsEmpty())
 			{
@@ -670,7 +718,7 @@ bool UCataclysmPassiveTreeWidget::PressListEntry(FName Value)
 {
 	RespecPresses.Cancel();
 	// CONFIRM TAKES THE OPTION ASKED ABOUT, and with it the capstone's point (issue #1075); taken, the tree names come
-	// back. Refused, the three options come back with the reason under the tree.
+	// back. Refused, the three options come back with the reason beside the tree.
 	if (Value == UCataclysmPassiveTreeLayout::ConfirmEntry())
 	{
 		const int32 Option = ConfirmingOption;
@@ -948,7 +996,7 @@ void UCataclysmPassiveTreeWidget::DescribeNodeButton(
 
 	// THE SPENT COUNT ON THE MARK, AND NOTHING ELSE. Since 2026-11-24 a node is a mark sized by its kind, not a box
 	// holding its name, so the shape a tree is laid out in reads; the name and count are drawn beside the mark of the
-	// node hovered or selected (`PlaceNodeName`), and the refusal, a sentence, goes under the tree as it always did.
+	// node hovered or selected (`PlaceNodeName`), and the refusal, a sentence, goes beside the tree.
 	// A node holding no points says nothing on its mark.
 	const FString Label = UCataclysmPassiveTreeLayout::MarkCaption(Allocation.PointsIn(Node), Row->MaxPoints);
 
@@ -966,7 +1014,7 @@ void UCataclysmPassiveTreeWidget::DescribeNodeButton(
 	// NOR A NODE IN A CLASS NOT CHOSEN FOR ITS DAMAGE TYPE. Issue #2064. The
 	// tree's own rules do not know the character, so this is asked beside them.
 	// The sentence goes on the node as its tool tip, since a node that cannot be
-	// clicked never shows the refusal under the tree.
+	// clicked never shows the refusal beside the tree.
 	const FString NotYourClass = ClassRefusalFor(Row->Tree);
 	const bool bCanTake = NotYourClass.IsEmpty()
 		&& (UCataclysmPassiveTree::RefusalForSpending(

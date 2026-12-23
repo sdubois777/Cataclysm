@@ -281,7 +281,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
 	void FitToTree();
 
+	/**
+	 * Move `Texts` out from under a tree into a column beside it, `TextColumnWidth` wide, in the order given. The empire
+	 * tree's screen uses it too. Issue #1080: under the tree, every line of a capstone's options was height taken from the
+	 * tree, so it shrank as they opened.
+	 *
+	 * BEFORE THE SCREEN IS FIRST DRAWN, so from `NativeOnInitialized`: a panel already drawn does not show such a change.
+	 * False, and nothing moved, when `Tree` does not stand in a vertical box, which is how the two Blueprints place it.
+	 */
+	static bool PutTextBesideTheTree(class UWidget* Tree, const TArray<class UWidget*>& Texts);
+
+	/** How wide that column is, and how far from the tree, in the units of a 1080 screen. */
+	static constexpr float TextColumnWidth = 400.0f;
+	static constexpr float TextColumnGap = 24.0f;
+
 	//~ UUserWidget
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
 
 	/**
@@ -290,8 +305,8 @@ public:
 	 *
 	 * THE ONLY THING ON THIS SCREEN THAT NEEDS A FRAME. Everything else happens
 	 * because a player clicked, and a panel's size changes without anybody
-	 * clicking: the description label below it grows with the text put in it,
-	 * and a window can be resized. `FitToTree` used to run when a different tree
+	 * clicking: a window can be resized, and until issue #1080 the description
+	 * stood below the tree and took height from it. `FitToTree` used to run when a different tree
 	 * was shown and at no other time, so the graph kept a zoom that no longer
 	 * fitted and the panel, which clips to its own bounds, hid whatever fell
 	 * outside -- buttons included, which cannot then be pressed.
@@ -472,7 +487,7 @@ private:
 	 * Bound to every node button's hover.
 	 *
 	 * READING A NODE MUST NOT COST A POINT. A node is far too small at a
-	 * fitted zoom to hold its own description, so the description under the
+	 * fitted zoom to hold its own description, so the description beside the
 	 * tree follows the cursor instead. Spending stays on the click.
 	 */
 	UFUNCTION()
