@@ -30,12 +30,19 @@ def facing(corners, u, v, box, way, **known) -> Body:
 RING = 22.5
 
 
+def ring_place(turn):
+    """The rope's middle line: it sags between the heavy bones and is nowhere quite round."""
+    turn = np.asarray(turn, float)
+    r = RING + 0.9 * np.sin(2 * turn + 0.8) + 0.5 * np.sin(5 * turn)
+    return np.stack((r * np.cos(turn), r * np.sin(turn), 1.3 * np.sin(3 * turn + 1) + 0.6 * np.sin(7 * turn)), -1)
+
+
 def necklace(seed=1) -> Body:
     """Large old bones on a rope, a ring of 45 cm about nought, lying in the floor's directions. They hang down and lean outward."""
     rng = np.random.default_rng(seed + 3000)
-    t = np.linspace(0, 1, 23)
+    t = np.linspace(0, 1, 29)
     a = TAU * t
-    line = np.stack((RING * np.cos(a), RING * np.sin(a), 0.7 * np.sin(a * 3 + 1)), 1)
+    line = ring_place(a)
     line[-1] = line[0]
     # THE ROPE'S PICTURE runs once there and once back, so that its two ends meet.
     rope = hose(line, np.full(len(t), 1.0), 5, "rope", 0.05 + 0.85 * (1 - np.abs(2 * t - 1)), tips=False)
@@ -46,9 +53,9 @@ def necklace(seed=1) -> Body:
         share = (k + 0.5 + rng.uniform(-0.2, 0.2)) / len(kinds)
         a = TAU * share
         out, side = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0))
-        big = 1.0 + 0.18 * np.cos(a) + rng.uniform(-0.12, 0.12)
+        big = 1.22 + 0.20 * np.cos(a) + rng.uniform(-0.14, 0.14)
         if kind == "b":
-            one, long = placed(long_bone(1, 6, (-4.0, 1.5, 9, 26, 54, 80, 90, 97, 102.5)), np.diag((0.19, 0.31, 0.31))), 19.0
+            one, long = placed(long_bone(1, 6, (-4.0, 1.5, 9, 26, 54, 80, 90, 97, 102.5)), np.diag((0.18, 0.37, 0.37))), 19.0
         elif kind == "s":
             one = splinter(4 + k % 3)
             one, long = placed(one, np.diag((0.8, 1.1, 1.1)), (-one.open[:, 0].min() * 0.8, 0, 0)), 0.0
@@ -62,7 +69,7 @@ def necklace(seed=1) -> Body:
         face = np.cross(down, across)
         across, face = across * np.cos(roll) + face * np.sin(roll), face * np.cos(roll) - across * np.sin(roll)
         # A LONG BONE hangs by a hole near its joint, the others by their thick end.
-        at = RING * out + np.array((0, 0, 0.7 * np.sin(a * 3 + 1))) - down * (1.6 if long else 0.4)
+        at = ring_place(a) - down * (1.6 if long else 0.4)
         one = placed(one, np.stack((down, across, face), 1) * big, at)
         one.along[:] = share
         parts.append(numbered(one, k + 1, rng))
@@ -240,12 +247,12 @@ def lid(kind: int) -> Body:
 # a bell ---------------------------------------------------------------------------------------------------------------------------------
 
 
-def bell(seed=1, sides=11) -> Body:
+def bell(seed=1, sides=14) -> Body:
     """A rusted bell for a neck, 20 cm, hanging from nought. Its rim is bent and a piece has broken out of it."""
     rng = np.random.default_rng(seed + 3500)
     a = TAU * np.arange(sides) / sides
-    outer = np.array(((-4.0, 0.6), (-4.4, 3.4), (-6.0, 4.9), (-11.0, 5.7), (-16.0, 7.0), (-18.6, 8.7), (-19.6, 9.0)))
-    inner = np.array(((-19.4, 8.0), (-16.0, 6.1), (-10.0, 4.8), (-6.4, 3.4), (-6.0, 0.5)))
+    outer = np.array(((-4.0, 0.6), (-4.4, 3.4), (-6.0, 4.9), (-9.0, 5.35), (-12.5, 6.0), (-16.0, 7.0), (-18.6, 8.7), (-19.6, 9.0)))
+    inner = np.array(((-19.4, 8.0), (-16.0, 6.1), (-12.0, 5.2), (-8.5, 4.4), (-6.4, 3.4), (-6.0, 0.5)))
     bent = 1 + 0.07 * np.cos(2 * a + 0.6) + 0.03 * np.cos(3 * a + 2)
     broken = np.exp(-((((a - 1.9 + np.pi) % TAU - np.pi) / 0.42) ** 2))
     round_ = np.abs(2 * np.linspace(0, 1, sides + 1) - 1) * 0.9 + 0.05
@@ -254,11 +261,13 @@ def bell(seed=1, sides=11) -> Body:
     r = rows[:, 1:] * (1 + (bent - 1)[None] * low) * (1 - 0.05 * broken[None] * low)
     z = rows[:, :1] + 3.9 * broken[None] * low**2
     corners = np.stack((r * np.cos(a)[None], r * np.sin(a)[None], z), -1)
+    # The iron's picture is 8 cm high: it runs down the bell there and back, and is not stretched.
     far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rows, axis=0), axis=1))]
-    skin = sheet(corners, round_[None], (far / far[-1])[:, None], "iron", True, ((0, 0, -4.0), (0, 0, -6.0)))
+    down = np.clip(np.abs((far / 8.2 + 1) % 2 - 1), 0.02, 0.98)[:, None]
+    skin = sheet(corners, round_[None], down, "iron", True, ((0, 0, -4.0), (0, 0, -6.0)))
     p = skin.open
     if sum(np.dot(p[f[0]], np.cross(p[f[k]], p[f[k + 1]])) for f in skin.faces for k in range(1, len(f) - 1)) < 0:
-        skin = sheet(corners, round_[None], (far / far[-1])[:, None], "iron", True, ((0, 0, -4.0), (0, 0, -6.0)), flip=True)
+        skin = sheet(corners, round_[None], down, "iron", True, ((0, 0, -4.0), (0, 0, -6.0)), flip=True)
     t = np.radians((-35, 0, 40, 90, 140, 180, 215))
     handle = hose(np.stack((3.0 * np.cos(t), 0 * t, 2.7 * np.sin(t) - 2.9), 1), np.full(7, 0.75), 5, "iron", np.linspace(0.1, 0.32, 7))
     tongue = hose(np.array(((0.4, 0, -5.8), (0.9, 0.3, -12.0), (1.4, 0.4, -15.5), (1.6, 0.5, -17.8), (1.8, 0.5, -19.6))), np.array((0.5, 0.5, 1.2, 1.9, 0.9)), 5, "iron", np.linspace(0.4, 0.75, 5))
