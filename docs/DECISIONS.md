@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading
+## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading, and switching on an aura is no use of a skill
 
 **SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
 session's own and can be changed.
@@ -22,15 +22,23 @@ by testing that a burn has used it up."
 
 **AREA OF EFFECT, THE RULE IN FULL**, the coordinating session's:
 
-> Area of effect enlarges every circle and arc in which a skill does something to everyone at once, and makes lines wider, never longer. That holds
-> for an area an enchantment adds to a skill too, whether the skill has the area tag or not. It leaves a distance as written that only says whom a
-> skill picks, what sets a trap off, or how far something goes, and an area that belongs to no single skill.
+> Area of effect enlarges every skill with the area tag. It also enlarges every circle or cone in which another skill, or an enchantment, does
+> something to everyone at once, whether it harms enemies or helps your side. It makes lines wider, never longer. A weapon's swing of less than a
+> full circle is the weapon's reach: attack range makes it longer, and area of effect does not, unless the skill has the area tag. A distance stays
+> as written when it only says whom a skill picks or counts, what sets something off, or how far something goes. So does an area that belongs to no
+> single skill.
+
+- **One or the other, never both:** what grows with area of effect does not also grow with attack range. An area without the tag is treated exactly
+  like one with it. So it keeps the flat meters of melee reach, as a tagged one always has.
 
 - **Before it** 7 areas that enchantments add to skills without the area tag grew and 17 did not, and of the skills with the tag 10 areas did not.
 - **Now they grow:** the circles at a use or an end (Carrion Crows, War Shout, Combat Stance, Held Fast, Shield Wall 5 m, Fortress 6, Iron Skin 4,
   Whirlwind of Steel's 12, Grave Shroud's 5); Thrown Axe's kill bursts 4; Bolas 2.5; Summon Imp's arrival 3; Nail Down 1.5; Searing Hook 3; Gut Wire
   1; Snare Line's "seizes every enemy within 4 meters"; Reaping Arc's 2 m behind; Soul Herd's 6; Grave Return's 4; Hex of Cinders' splash 3, at the
-  size the hex was laid with; Grim Swath's wave 10.
+  size the hex was laid with; Grim Swath's wave 10. And, in the code only, Held Fast's own circle of 12, which sets every pinned enemy in it alight and
+  counts them. Anchor's 4 and Weight's 4 did so already.
+- **The circles that help your own side grow, without exception:** War Shout's 10 m, Phalanx Stance's 10 and the volley its enchantment has every gadget
+  within 10 m fire, Fortress's 6, and the 6 m banner of War Shout's enchantment.
 - **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike, and the way a planted sword takes back to
   the hand (DEM-GS-S-2).
 - **Warcry's cone of 20 m grows and gets no wider angle, and so does its round 10 m**: "a cry that taunts everyone in a circle is the same thing as
@@ -39,16 +47,32 @@ by testing that a burn has used it up."
   long, longer than the screen shows.
 - **Quietus' 10 m and Gravetouch's 4 m grow**, in the code only. Their rows get no area tag, because it would make their one blow an area hit. This
   REPLACES N14's "not widened by area of effect, as no death blast in the game is" and N15's "not widened by area of effect".
-- **What stays:** Effigy's 8 m, because a minion does not take its summoner's area of effect; War Shout's banner; the 4 m that set Snare Line off, and
-  Snare Line worn at the belt, which picks one enemy; retaliation, trap kills, the pull of traps and every other area of no single skill.
-- **Judgements of the bug session on what the rule leaves open.** Blood Frenzy's bleed within 15 m grows, since it rolls on everyone there. So do the
-  arc an enchantment gives Flaying Lash and the half circle one gives heavy attacks. Rending Strike's thrust gets wider. Skull Splitter's
-  explosion of 5 m grows; the skill has the tag. The circles that help one's own side stay as written, as the banner does: War Shout's and Phalanx Stance's 10 m,
-  Fortress's 6. The circle Artillery Barrage scatters its bolts over stays, since it says how far they go.
-- **Not changed yet:** other skills whose own text states a cone or a circle and whose row has no area tag: Soul Lash's and Crack Together's cones of
-  5 m, Anchor's 4, Weight's 4, Held Fast's 12, Coil of Embers' 3.
+- **What stays:** Effigy's 8 m, because a minion does not take its summoner's area of effect; the 4 m that set Snare Line off, and
+  Snare Line worn at the belt, which picks one enemy; retaliation, trap kills, the pull of traps and every other area of no single skill; the
+  15 m within which Burning Wrath and Blood Frenzy count; and Coil of Embers' 3 m, because "any enemy that comes within 3 meters" says what sets the haul
+  off, and a larger circle would throw enemies past the edge of the user's reach, which its text rules out.
+- **Swings of less than a full circle keep the weapon's reach**, and attack range lengthens them: the nine heavy swings without the area tag, Soul Lash and
+  Crack Together among them, are all alike. An enchantment that only makes a swing wider does not make it an area: the 180 degrees of heavy attacks,
+  Flaying Lash's fan. One that makes it a full circle does: The Whole Weight, Gut Wire, Snare Line.
+- **Judgements of the bug session on what the rule leaves open.** Blood Frenzy's bleed within 15 m grows, since it rolls on everyone there. Rending
+  Strike's thrust gets wider. Skull Splitter's explosion of 5 m grows; the skill has the tag. The circle Artillery Barrage scatters its bolts over stays,
+  since it says how far they go. The coordinating session kept these four. **One more, not yet seen by it:** the passives and enchantments that make melee
+  attacks strike in a full circle (the Ravager's and the Berserker's keystone, Quench, Reaping Arc after a movement skill) make those swings areas as well,
+  so with them area of effect lengthens the swing and attack range no longer does. A full circle that strikes a set number of enemies stays a reach.
 - **How the next one is not forgotten:** `CataclysmRowAreas.cpp` lists what each stat or action that states meters is, and a test fails for an
   enchantment whose text states meters and whose stat is not on the list.
+
+**SWITCHING ON AN AURA THAT ONLY RESERVES MANA IS NO USE OF A SKILL**, for any rule. The coordinating session's ruling. "Each skill use generates 1%-3% of
+your maximum Fervour" was paid each time the aura's key switched it on, without a cost and without a wait, because every skill that starts was announced as used.
+- **Which:** an aura with no duration, no cooldown and no price of its own: the nine of the aura slot. And a buff an enchantment holds as an aura (Burning
+  Wrath). An aura with a cooldown or a price is used as before, Living Pyre and Grave Shroud among them.
+- **What it no longer sets off:** the rows and nodes paid by using a skill, a healing skill or an attack; a pet eaten or a husk made at a use; the repeats, the
+  afterimage and the copies of gadgets; Final Curse, and the end of Shadow Step's hiding; what a dungeon's rules do at a use (Echo Chamber, Wild
+  Magic, Angelic Wardens, Divine Laws). It pays no health a row asks for each skill, spends no charge of a "next skill" and no free next skill, and is not
+  the last skill used.
+- **What stays:** the skill experience, and its sound.
+- **This REPLACES** the sentence of 2026-12-21 that the bonus for using a healing skill "is paid when the aura is switched on" (Feeding Dark). No other row or
+  node was designed to be paid by switching an aura on.
 
 **THE SKILL SCREEN** priced each skill on an object nobody holds, and two questions about a buff held as an aura asked that object for its owner. The
 engine wrote an error with the whole call stack once per start, which stopped the game for 0.65 seconds. They now use the character they are
@@ -1153,7 +1177,7 @@ chosen. If it is too strong with large groups, the half second is lowered first.
 - The health counts as a healing skill's. So Feeding Dark is the third healing skill, tagged under `Stat.Recovery` as Living Pyre and
   Blood Pyre are (the owner's decision of 2026-10-09 named those two). The two enchantments on a healing skill's health reach what a
   death gives back. "Using a healing skill grants 10%-20% increased damage for 5 seconds" is paid when the aura is switched on, and not
-  for each death.
+  for each death. **REPLACED 2026-12-23:** switching the aura on is no use of a skill, so it is paid by neither.
 - A death inside a follower's ring (Hive Mind) pays the player, once however many rings it is in.
 - A Boss that heals never pays twice for the same share.
 
