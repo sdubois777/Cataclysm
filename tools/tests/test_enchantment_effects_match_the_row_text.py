@@ -445,13 +445,10 @@ COMPLEMENT_STATS: set[str] = {"healing_ceiling_reduction",
 
 #: Words that state one stat's value without a number, per stat. Issue #1815.
 #:
-#: "IMMUNE" IS 100 ON `crowd_control_resistance` AND ON NOTHING ELSE. Ruled
-#: 2026-09-17 under the project owner's delegation: "While below 30% HP you are
-#: immune to crowd control" is that stat, flat 100, because at 100
-#: `UCataclysmSkillEffects::AfterCrowdControlResistance` lets no stun, knockdown
-#: or shove land -- the one place the owner let a stat reach immunity, on
-#: 2026-09-05. The knockdown joined the three on 2026-09-17, which is what the
-#: row waited for.
+#: "IMMUNE" IS 1 ON `immune_to_crowd_control` AND ON NOTHING ELSE: "While below
+#: 30% HP you are immune to crowd control" is that flag since 2026-12-23. It was
+#: 100 `crowd_control_resistance`, which the drawback "CC effects applied to you
+#: last 40%-70% longer" lowered to 30 to 60, and that stops nothing.
 #:
 #: PER STAT, NOT A SECOND `MULTIPLYING_WORDS`, because the same word means a
 #: different number, or none, on another stat. The sentence also states a number,
@@ -463,7 +460,7 @@ COMPLEMENT_STATS: set[str] = {"healing_ceiling_reduction",
 #: engine clamps armour penetration at 100 (`CataclysmDamageCalculation.cpp`),
 #: so 100 is all of it. The same reasoning as "immune" above, on one stat.
 STATED_BY_WORD: dict[str, dict[str, float]] = {
-    "crowd_control_resistance": {"immune": 100.0},
+    "immune_to_crowd_control": {"immune": 1.0},
     # AND TWO MORE ON OR OFF, 2026-12-12: "FARTHEST" IS 1 ON `projectile_hooks_furthest`, for "Your Gallows Chain hooks
     # the farthest enemy within 14 meters instead of the first" (DTH-WHP-S-7), and "FORTH" IS 1 ON
     # `projectile_glances_between_first_two`, for "Your Carom glances back and forth between the first two enemies it
@@ -2323,7 +2320,7 @@ def test_a_word_states_a_value_only_on_its_own_stat():
         "crowd_control_resistance", 100.0,
         "While below 30% HP you resist crowd control", set(), words)
     # AND THE REAL TABLE IS WHAT THE TEST ABOVE READS BY DEFAULT.
-    assert value_is_stated("crowd_control_resistance", 100.0, sentence)
+    assert value_is_stated("immune_to_crowd_control", 1.0, sentence)
 
 
 def test_applied_states_every_time_only_on_the_action_that_lays_a_status_on_its_wearer():

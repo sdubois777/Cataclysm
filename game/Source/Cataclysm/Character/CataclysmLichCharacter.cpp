@@ -270,11 +270,27 @@ void ACataclysmLichCharacter::UpdateLoopingAnimation()
 {
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent || World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	if (!World || !MeshComponent)
 	{
 		return;
 	}
 	const bool bWalking = GetVelocity().Size2D() > 10.0f;
+	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	{
+		// WHAT IS LEFT OF A SPELL'S CLIP ENDS AS SOON AS IT WALKS, once the spell is cast or given up, so that it does not
+		// slide over the floor in it: `ACataclysmDressedCreatureCharacter::WalksOutOfTheClip`, for this class's own three.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		const bool bASpells = LastPlayedAnimation
+			&& (LastPlayedAnimation == GraveBoltAnimation || LastPlayedAnimation == GraveBurstAnimation
+				|| LastPlayedAnimation == RaiseAnimation);
+		if (!bWalking || !bASpells || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+		OneShotEndsAtSeconds = 0.0f;
+	}
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
 	if (!Wanted || Wanted == CurrentLoopingAnimation)
 	{

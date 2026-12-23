@@ -2064,6 +2064,17 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	bool bPullsToFarthest = false;
 
 	/**
+	 * WHAT A TRAP'S OR A GADGET'S COPY OF AN ULTIMATE THAT MOVES ITS USER STRIKES AS, 2026-12-23. No row of the sheet states
+	 * either: only `ACataclysmMinion::AsADeviceCasts` writes them, so neither is a property the parser or a tool reads.
+	 *
+	 * `bStrikesOneInTurn`: each swing strikes one enemy within reach that nothing hides, the one this use has struck the
+	 * fewest times, and the nearest of those. `StrikeLineCm`: the swing strikes everything along a line this long from where
+	 * it is cast, `RadiusCm` to each side, instead of a circle. Nought strikes no line.
+	 */
+	bool bStrikesOneInTurn = false;
+	float StrikeLineCm = 0.0f;
+
+	/**
 	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
 	 * blink left goes with its user and is put down round where the user arrived
 	 * (`UCataclysmMovementSkill::CarryEnemiesTo`), before the blow, which strikes them there. Never a boss, nor an

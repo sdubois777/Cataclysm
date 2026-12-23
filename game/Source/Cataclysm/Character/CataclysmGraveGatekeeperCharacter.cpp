@@ -545,10 +545,12 @@ void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()
 	if (bGrasp)
 	{
 		PlayOneShotAtRate(GraveGraspAnimation.Get(), GraveGraspPlayRate());
+		bWindUpsClipPlays = true;
 		return;
 	}
 	PlayOneShotAtRate(bCleave ? DeathCleaveAnimation.Get() : DeathSoulfallAnimation.Get(),
 					  bCleave ? DeathCleavePlayRate() : DeathSoulfallPlayRate());
+	bWindUpsClipPlays = true;
 }
 
 void ACataclysmGraveGatekeeperCharacter::StrikeWithTheCleave(const FVector& AimedAt)

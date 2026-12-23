@@ -55,8 +55,9 @@ const TCHAR* ACataclysmGatekeeperCharacter::JogAnimationName = TEXT("Jog_Fwd");
 const TCHAR* ACataclysmGatekeeperCharacter::CleaveAnimationName =
 	TEXT("Swing1_Medium");
 
-// 1.8333 seconds into a 1.2571 second wind-up, so 1.4584. A different clip from
-// the sweep, because a lob and a hammer swing should not look the same.
+// 1.8333 seconds, at its authored speed, started so that its strike meets the
+// blow. A different clip from the sweep, because a lob and a hammer swing should
+// not look the same.
 const TCHAR* ACataclysmGatekeeperCharacter::SoulfallAnimationName =
 	TEXT("Soul_Siphon");
 
@@ -65,7 +66,8 @@ const TCHAR* ACataclysmGatekeeperCharacter::SoulfallAnimationName =
 const TCHAR* ACataclysmGatekeeperCharacter::CallAnimationName =
 	TEXT("Subjugation");
 
-// 2.6333 seconds into a 2.0 second wind-up, so 1.3167. The pack authors this
+// 2.6333 seconds, at its authored speed, started so that its strike meets the
+// blow. The pack authors this
 // ultimate as THREE clips -- a targeting start, a hold loop and this release --
 // and only the release is played. Issue #779.
 const TCHAR* ACataclysmGatekeeperCharacter::UltimateAnimationName =
@@ -204,6 +206,24 @@ float ACataclysmGatekeeperCharacter::CleaveDelaySeconds()
 									 MinimumPlayRate, MaximumPlayRate);
 }
 
+float ACataclysmGatekeeperCharacter::WindUpPlayRate(int32 Ability)
+{
+	return Ability == SoulfallAbility
+		? StrikeAlignedPlayRate(SoulfallStrikeSeconds, SoulfallWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: Ability == SoulHarvestAbility
+		? StrikeAlignedPlayRate(SoulHarvestStrikeSeconds, SoulHarvestWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: CleavePlayRate();
+}
+
+float ACataclysmGatekeeperCharacter::WindUpDelaySeconds(int32 Ability)
+{
+	return Ability == SoulfallAbility
+		? StrikeAlignedDelaySeconds(SoulfallStrikeSeconds, SoulfallWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: Ability == SoulHarvestAbility
+		? StrikeAlignedDelaySeconds(SoulHarvestStrikeSeconds, SoulHarvestWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: CleaveDelaySeconds();
+}
+
 void ACataclysmGatekeeperCharacter::StartPendingWindUpClip()
 {
 	if (PendingWindUpAbility == INDEX_NONE)
@@ -234,13 +254,17 @@ void ACataclysmGatekeeperCharacter::StartPendingWindUpClip()
 	// the Brute came to fire on the wrong side of the pass that landed its
 	// ability. This cannot be out of order with anything.
 	const float Elapsed = World->GetTimeSeconds() - WindUpBeganAtSeconds;
-	if (Elapsed + UE_KINDA_SMALL_NUMBER < CleaveDelaySeconds())
+	if (Elapsed + UE_KINDA_SMALL_NUMBER < WindUpDelaySeconds(PendingWindUpAbility))
 	{
 		return;
 	}
 
+	const int32 Ability = PendingWindUpAbility;
 	PendingWindUpAbility = INDEX_NONE;
-	PlayOneShotAtRate(CleaveAnimation.Get(), CleavePlayRate());
+	PlayOneShotAtRate(Ability == SoulfallAbility ? SoulfallAnimation.Get()
+						  : Ability == SoulHarvestAbility ? UltimateAnimation.Get() : CleaveAnimation.Get(),
+					  WindUpPlayRate(Ability));
+	bWindUpsClipPlays = true;
 }
 
 float ACataclysmGatekeeperCharacter::AttackIntervalSecondsInUse()
@@ -400,38 +424,17 @@ void ACataclysmGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 	// hammer through the player 0.73 seconds before the damage. Issue #784.
 	// StartPendingWindUpClip, from Tick, starts it once the delay has passed.
 	//
-	// THE OTHER TWO STILL START AT ONCE, and that is not an oversight: their
-	// strike moments have not been measured. Issue #526 measured the ordinary
-	// attack of all seven creatures and nothing else.
+	// AND SO DO THE OTHER TWO, since their strikes were measured on 2026-12-23: Soulfall's 0.252 seconds in and Soul Harvest's
+	// 0.823. THE PACK AUTHORS THE SECOND AS THREE CLIPS and only the release is played. Issue #779.
 	PendingWindUpAbility = INDEX_NONE;
-
-	switch (Index)
+	if (Index != DreadCleaveAbility && Index != SoulfallAbility && Index != SoulHarvestAbility)
 	{
-	case DreadCleaveAbility:
-		if (const UWorld* World = GetWorld())
-		{
-			WindUpBeganAtSeconds = World->GetTimeSeconds();
-			if (CleaveDelaySeconds() > 0.0f)
-			{
-				PendingWindUpAbility = DreadCleaveAbility;
-				return;
-			}
-		}
-		PlayOneShotAtRate(CleaveAnimation.Get(), CleavePlayRate());
 		return;
-
-	case SoulfallAbility:
-		PlayOneShot(SoulfallAnimation.Get(), SoulfallWindUpSeconds);
-		return;
-
-	case SoulHarvestAbility:
-		// THE PACK AUTHORS THIS AS THREE CLIPS and only the release is played.
-		// Issue #779.
-		PlayOneShot(UltimateAnimation.Get(), SoulHarvestWindUpSeconds);
-		return;
-
-	default:
-		return;
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		WindUpBeganAtSeconds = World->GetTimeSeconds();
+		PendingWindUpAbility = Index;
 	}
 }
 
@@ -793,12 +796,24 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	// A ONE-SHOT KEEPS THE MESH UNTIL IT ENDS. Its end is recorded rather than
 	// asked of the component, because a single-node instance reports its own
 	// position and not whether the caller considers it finished.
+	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
 	{
-		return;
+		// WHAT IS LEFT OF AN ATTACK'S CLIP ENDS AS SOON AS IT WALKS, once the blow has landed or been given up, so that it
+		// does not slide over the floor in it: the Lich's rule. Since the clips wait for their blows (2026-12-23), 0.85 to
+		// 2 seconds of one are left after it. The Warlord's later swings are his own and not the brain's, so an attack a
+		// creature carries on by itself counts as winding up. Every other clip keeps the mesh to its end, as before.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+		OneShotEndsAtSeconds = 0.0f;
+		bWindUpsClipPlays = false;
 	}
 
-	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
 
 	if (!Wanted)
@@ -859,6 +874,8 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	// than in `PlayOneShot`, which passes through here, so the sweep played at its own rate ends one too.
 	ForgetFlinch();
 
+	// NOT A WIND-UP'S CLIP UNTIL `StartPendingWindUpClip` SAYS SO, after this returns.
+	bWindUpsClipPlays = false;
 	LastPlayedAnimation = Animation;
 
 	USkeletalMeshComponent* MeshComponent = GetMesh();

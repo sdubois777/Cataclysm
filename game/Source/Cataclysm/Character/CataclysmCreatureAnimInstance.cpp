@@ -378,7 +378,7 @@ bool UCataclysmCreatureAnimInstance::PlayLoop(USkeletalMeshComponent* Mesh, UAni
 }
 
 float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate,
-												  float BlendInSeconds, float BlendOutSeconds)
+												  float BlendInSeconds, float BlendOutSeconds, float StartSeconds)
 {
 	if (!Mesh || !Clip || PlayRate <= 0.0f)
 	{
@@ -392,9 +392,13 @@ float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, 
 
 	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
 	{
-		// INTO THE SLOT, as the Brute plays its swings and flinches. A montage that cannot be made plays nothing.
+		// INTO THE SLOT, as the Brute plays its swings and flinches. A montage that cannot be made plays nothing. BEGUN IN ITS
+		// MIDDLE, the clip stands twice in the montage, and it blends out as the second reaches where the first was begun.
+		const bool bFromItsMiddle = StartSeconds > 0.0f && StartSeconds < Length;
 		const UAnimMontage* Montage = Instance->PlaySlotAnimationAsDynamicMontage(
-			Clip, SlotName, BlendInSeconds, BlendOutSeconds, PlayRate, /*LoopCount=*/1);
+			Clip, SlotName, BlendInSeconds, BlendOutSeconds, PlayRate, /*LoopCount=*/bFromItsMiddle ? 2 : 1,
+			/*BlendOutTriggerTime=*/bFromItsMiddle ? (Length - StartSeconds) / PlayRate : -1.0f,
+			/*InTimeToStartMontageAt=*/bFromItsMiddle ? StartSeconds : 0.0f);
 		return Montage ? Length / PlayRate : 0.0f;
 	}
 
@@ -406,6 +410,10 @@ float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, 
 	// THE ONE SINGLE-NODE CALL FOR ONE-SHOTS. It plays once and holds its last frame, as it always has.
 	Mesh->PlayAnimation(Clip, /*bLooping=*/false);
 	Mesh->SetPlayRate(PlayRate);
+	if (StartSeconds > 0.0f && StartSeconds < Length)
+	{
+		Mesh->SetPosition(StartSeconds, /*bFireNotifies=*/false);
+	}
 	return Length / PlayRate;
 }
 

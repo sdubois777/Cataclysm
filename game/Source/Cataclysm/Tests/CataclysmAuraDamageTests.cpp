@@ -565,6 +565,52 @@ bool FCataclysmAuraDamageLivingPyreWholeCastTest::RunTest(const FString& Paramet
 }
 
 /**
+ * AND THE SIX HOWEVER THE ENGINE ORDERS THE LAST TWO TIMERS: the sixth pulse and the end fall due at the same moment. Here
+ * the end is made to come first, by the test, half a second after the fifth pulse.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDamageLivingPyreLastPulseTest,
+	"Cataclysm.AuraDamage.LivingPyresLastPulseIsMadeEvenWhenItsEndComesFirst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraDamageLivingPyreLastPulseTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraDamageTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FCataclysmWeaponSkill Row = AuraDamageRow(TEXT("Fist"), TEXT("Demonic"), ECataclysmAbilitySlot::Ultimate);
+	FAuraDamageFighter Holder(World, FVector::ZeroVector);
+	FAuraDamageFighter Near(World, FVector(2.0f * AuraDamageMetre, 0.0f, 0.0f));
+	Near.Set(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	Near.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+	Holder.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+	Holder.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+	UCataclysmAuraSkill* Pyre = AuraDamageActivatedFromTheRow(Holder, Row);
+	if (!TestNotNull(TEXT("set-up: the row is granted and lit"), Pyre))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its row's cast is six pulses"), Pyre->PulsesInItsDuration(), 6);
+	CataclysmTestWorld::RunClock(World, 5.5f);
+	TestEqual(TEXT("set-up: five pulses after five and a half seconds"), Pyre->PulsesMade, 5);
+	TestTrue(TEXT("set-up: and it still burns"), Pyre->IsActive());
+
+	const float BeforeTheEnd = Near.Health();
+	Pyre->Finish();
+	TestEqual(TEXT("THE END MAKES THE SIXTH PULSE FIRST"), Pyre->PulsesMade, 6);
+	TestTrue(TEXT("which takes health from the enemy beside it"), Near.Health() < BeforeTheEnd - 1.0f);
+	TestFalse(TEXT("and then it is over"), Pyre->IsActive());
+
+	const float AfterTheEnd = Near.Health();
+	Pyre->Finish();
+	TestEqual(TEXT("CONTROL: ended again, it makes no seventh"), Pyre->PulsesMade, 6);
+	TestEqual(TEXT("and nothing more is lost"), Near.Health(), AfterTheEnd, 0.001f);
+	return true;
+}
+
+/**
  * PYROCLASM'S WHOLE CAST. Seven swings of the row's 150% and its closing hit's own 300%: 1,350 from a weapon dealing 100,
  * which is 450 for each of its 3 seconds.
  */

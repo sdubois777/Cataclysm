@@ -431,6 +431,19 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityOrbitTest,
 	TestTrue(TEXT("set-up: a weapon with damage"), Weapon > 0.0f);
 	TestEqual(TEXT("**one 2.5 metres away takes 100% of the weapon damage from each**"), SingularityLost(Far) / Weapon, 3.0f, 0.02f);
 	TestEqual(TEXT("and none circles any more"), Circling.Num(), 0);
+
+	// WITHERED TOUCH ON THE PLAYER LOWERS IT, as it lowers a nova: the damage is a share of the player's own weapon.
+	const FGameplayTag Withered = UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch"));
+	Far->SetActorLocation(SingularityAreaPlace(0.0f, 4.0f));
+	CataclysmTestWorld::RunClock(World, 2.1f);
+	TestFalse(TEXT("set-up: another shot is caught"), Fires());
+	TestTrue(TEXT("set-up: the player carries the curse"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Archer, Player.Character, Withered, 60.0f)
+				 && UCataclysmSkillEffects::HasTag(Player.Character, Withered));
+	const float BeforeTheCursedOne = SingularityLost(Far);
+	Far->SetActorLocation(SingularityAreaPlace(0.0f, 2.5f));
+	UCataclysmOrbit::Step(Player.Character);
+	TestEqual(TEXT("**under Withered Touch it deals 80% of that**"), (SingularityLost(Far) - BeforeTheCursedOne) / Weapon, 0.8f, 0.01f);
 	return true;
 }
 

@@ -52,6 +52,35 @@ namespace
 		return Table->FindRow<FCataclysmWeaponMeshRow>(
 			Base, TEXT("UCataclysmWeaponMeshes"), /*bWarnIfRowMissing=*/false);
 	}
+
+	/**
+	 * AN UNREAL ASSET PATH REPEATS THE ASSET'S NAME after the package path, and the table holds only the package path so
+	 * that the sheet a person edits does not have to say everything twice.
+	 */
+	FString AssetPathOf(const FCataclysmWeaponMeshRow& Row)
+	{
+		int32 LastSlash = INDEX_NONE;
+		return Row.Mesh.FindLastChar(TEXT('/'), LastSlash)
+			? FString::Printf(TEXT("%s.%s"), *Row.Mesh, *Row.Mesh.Mid(LastSlash + 1))
+			: Row.Mesh;
+	}
+}
+
+TArray<FString> UCataclysmWeaponMeshes::AllAssetPaths(const UDataTable* Table)
+{
+	TArray<FString> Paths;
+	if (Table && Table->GetRowStruct() == FCataclysmWeaponMeshRow::StaticStruct())
+	{
+		Table->ForeachRow<FCataclysmWeaponMeshRow>(TEXT("UCataclysmWeaponMeshes"),
+			[&Paths](const FName&, const FCataclysmWeaponMeshRow& Row)
+			{
+				if (!Row.Mesh.IsEmpty())
+				{
+					Paths.AddUnique(AssetPathOf(Row));
+				}
+			});
+	}
+	return Paths;
 }
 
 UStaticMesh* UCataclysmWeaponMeshes::MeshFor(const UDataTable* Table, FName Base,
@@ -67,16 +96,7 @@ UStaticMesh* UCataclysmWeaponMeshes::MeshFor(const UDataTable* Table, FName Base
 		return nullptr;
 	}
 
-	// AN UNREAL ASSET PATH REPEATS THE ASSET'S NAME after the package path, and
-	// the table holds only the package path so that the sheet a person edits
-	// does not have to say everything twice.
-	FString Path = Row->Mesh;
-	int32 LastSlash = INDEX_NONE;
-	if (Path.FindLastChar(TEXT('/'), LastSlash))
-	{
-		Path = FString::Printf(TEXT("%s.%s"), *Row->Mesh,
-							   *Row->Mesh.Mid(LastSlash + 1));
-	}
+	const FString Path = AssetPathOf(*Row);
 
 	UStaticMesh* Mesh = Cast<UStaticMesh>(FSoftObjectPath(Path).TryLoad());
 	if (!Mesh)

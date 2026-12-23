@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -15,9 +16,12 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
@@ -438,6 +442,57 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmArcherDressedTest, "Cataclysm.Archer.ItWea
 		return true;
 	}
 	CheckWarCreatureIsDressed(*this, *Archer, /*Swings=*/0, /*AbilityClips=*/1, /*Deaths=*/2);
+	return true;
+}
+
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmArcherDrawsBeforeSheLoosesTest, "Cataclysm.Archer.SheDrawsHerBowFirstAndLoosesAtTheEndOfTheDraw")
+{
+	using namespace CataclysmWarCreatureTest;
+	using Archer_t = ACataclysmArcherCharacter;
+	// THE CLIP BEGINS WITH THE STRING LET GO, so what is played before the arrow leaves is its second half.
+	TestEqual(TEXT("the arrow leaves as the clip reaches its end"),
+			  Archer_t::ArrowDrawBeginsSeconds + Archer_t::ArrowReleaseSeconds, Archer_t::ArrowClipSeconds, 0.001f);
+	TestTrue(TEXT("and the draw is shorter than the wind-up, so it is played at its own speed"),
+			 Archer_t::ArrowReleaseSeconds < Archer_t::ArrowWindUpSeconds);
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Archer_t* Archer = SpawnWarCreature<Archer_t>(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Archer ? Cast<ACataclysmEnemyController>(Archer->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("an Archer with her brain"), Brain))
+	{
+		return false;
+	}
+	if (!Archer->ResolveBody(/*bIncludeAnimation=*/true))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sparrow pack is not present, so what was checked is the two times; the clip was not played."));
+		return true;
+	}
+	Archer->BeginEnemyAbilityWindUp(Archer_t::ArrowAbility, nullptr);
+	Brain->WindingUpAbility = Archer_t::ArrowAbility;
+	const float Waits = Archer_t::ArrowWindUpSeconds - Archer_t::ArrowReleaseSeconds;
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 10.0f;
+	World->TimeSeconds += Waits - 0.02f;
+	Archer->Tick(0.0f);
+	TestEqual(TEXT("CONTROL: just before the draw must begin, no clip has been begun"), Archer->LastPlayedRate, 0.0f);
+	World->TimeSeconds += 0.03f;
+	Archer->Tick(0.0f);
+	const UAnimInstance* Playing = Archer->GetMesh()->GetAnimInstance();
+	const UAnimMontage* Shot = Playing ? Playing->GetCurrentActiveMontage() : nullptr;
+	if (!TestNotNull(TEXT("her shot is playing"), Shot))
+	{
+		return false;
+	}
+	TestEqual(TEXT("at its own speed"), Archer->LastPlayedRate, 1.0f, 0.001f);
+	TestEqual(TEXT("the clip is as long as the header says, twice in a row"), Shot->GetPlayLength(),
+			  2.0f * Archer_t::ArrowClipSeconds, 0.002f);
+	TestEqual(TEXT("BEGUN WHERE SHE STARTS TO DRAW"), Playing->Montage_GetPosition(Shot), Archer_t::ArrowDrawBeginsSeconds, 0.001f);
+	TestEqual(TEXT("AND IT BLENDS OUT BEFORE SHE DRAWS A SECOND TIME"), Shot->BlendOutTriggerTime,
+			  Archer_t::ArrowClipSeconds - Archer_t::ArrowDrawBeginsSeconds, 0.002f);
 	return true;
 }
 
@@ -960,6 +1015,131 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverWingFlapTest,
 	TestTrue(TEXT("and not moved"), FVector::Dist2D(Held->GetActorLocation(), HeldStood) < 1.0);
 	TestEqual(TEXT("CONTROL: the one beyond took nothing"), WarCreatureTestHealthOf(Beyond), BeyondBefore, 0.01f);
 	TestTrue(TEXT("CONTROL: and did not move"), FVector::Dist2D(Beyond->GetActorLocation(), BeyondStood) < 1.0);
+	return true;
+}
+
+/**
+ * Up to 2.75 seconds of the Wide Swing's clip are left after its blow. Until 2026-12-23 it slid over the floor in them.
+ */
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmShieldbearerWalksOutOfItsWideSwingTest,
+	"Cataclysm.Shieldbearer.ItWalksOutOfItsWideSwingInsteadOfSlidingInIt")
+{
+	using namespace CataclysmWarCreatureTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmShieldbearerCharacter* Shieldbearer = SpawnWarCreature<ACataclysmShieldbearerCharacter>(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Shieldbearer ? Cast<ACataclysmEnemyController>(Shieldbearer->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("one with its brain"), Brain))
+	{
+		return false;
+	}
+	// THE CLIPS ARE EMPTY ONES MADE HERE, so this needs no art pack: the rule asks which clip plays and never looks inside it.
+	UAnimSequence* Spell = NewObject<UAnimSequence>(Shieldbearer);
+	UAnimSequence* Flinch = NewObject<UAnimSequence>(Shieldbearer);
+	constexpr int32 WideSwing = ACataclysmShieldbearerCharacter::WideSwingAbility;
+	Shieldbearer->AbilityAnimations.SetNum(FMath::Max(Shieldbearer->AbilityAnimations.Num(), WideSwing + 1));
+	Shieldbearer->AbilityAnimations[WideSwing] = Spell;
+	const auto EndsWhen = [&](UAnimSequence* Playing, float WalkCm, int32 WindingUp)
+	{
+		Shieldbearer->LastPlayedAnimation = Playing;
+		Shieldbearer->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
+		Shieldbearer->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Brain->WindingUpAbility = WindingUp;
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f; // OR ITS OWN STEP LANDS IT AT ONCE.
+		Shieldbearer->Tick(0.0f);
+		return Shieldbearer->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: standing still, it plays its clip to the end"), EndsWhen(Spell, 0.0f, INDEX_NONE));
+	TestFalse(TEXT("CONTROL: pushed while it still winds up, the clip goes on"), EndsWhen(Spell, 200.0f, WideSwing));
+	TestFalse(TEXT("CONTROL: a hit reaction is left alone"), EndsWhen(Flinch, 200.0f, INDEX_NONE));
+	TestTrue(TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS"), EndsWhen(Spell, 200.0f, INDEX_NONE));
+	return true;
+}
+
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverAndCenturionSwingTest,
+	"Cataclysm.WarCreatures.TheDiversAndTheCenturionsBlowsLandWhenTheirSwingsConnect")
+{
+	using namespace CataclysmWarCreatureTest;
+	// UNTIL 2026-12-23 EACH BLOW LANDED AS ITS SWING BEGAN, before the player could see it. Every swing in turn, and once
+	// round to the first again. THE CONTROL is a hundredth of a second before each.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Swings = [this, World](ACataclysmDressedCreatureCharacter* Who, const FVector& At, const TArray<float>& Strikes)
+	{
+		ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, At + FVector(90.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a creature and its target"), Who && Target))
+		{
+			return;
+		}
+		Who->SetAttackDamage(50.0f);
+		for (int32 Swing = 0; Swing <= Strikes.Num(); ++Swing)
+		{
+			const FString Which = FString::Printf(TEXT("%s, swing %d"), *Who->GetClass()->GetName(), Swing + 1);
+			const float Before = WarCreatureTestHealthOf(Target);
+			Who->AttackTarget(Target);
+			TestEqual(*(Which + TEXT(": NOTHING LANDS AS IT BEGINS")), WarCreatureTestHealthOf(Target), Before, 0.01f);
+			const float Rate = Who->LastPlayedRate > 0.0f ? Who->LastPlayedRate : 1.0f;
+			const float Due = Strikes[Swing % Strikes.Num()] / Rate;
+			World->TimeSeconds += Due - 0.01;
+			TestFalse(*(Which + TEXT(": control: nor just before it connects")), Who->LandPendingBasicAttack());
+			World->TimeSeconds += 0.02;
+			TestTrue(*(Which + TEXT(": IT LANDS WHEN IT CONNECTS")), Who->LandPendingBasicAttack());
+			TestTrue(*(Which + TEXT(": and hurts")), WarCreatureTestHealthOf(Target) < Before);
+			World->TimeSeconds += 2.0;
+		}
+	};
+	using Diver = ACataclysmDiverCharacter;
+	using Centurion = ACataclysmCenturionCharacter;
+	const FVector Away(0.0f, 3000.0f, 0.0f);
+	Swings(SpawnWarCreature<Diver>(World, FVector::ZeroVector), FVector::ZeroVector,
+		   {Diver::BladeCutAStrikeSeconds, Diver::BladeCutBStrikeSeconds});
+	Swings(SpawnWarCreature<Centurion>(World, Away), Away,
+		   {Centurion::GreatswordAStrikeSeconds, Centurion::GreatswordBStrikeSeconds, Centurion::GreatswordCStrikeSeconds,
+			Centurion::GreatswordDStrikeSeconds});
+	return true;
+}
+
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmTakenMidSwingTest,
+	"Cataclysm.WarCreatures.ACreatureTakenInTheMiddleOfItsSwingDoesNotStrikeItsNewSide")
+{
+	using namespace CataclysmWarCreatureTest;
+	// UNTIL 2026-12-23 THE BLOW STILL LANDED on the one it now fights for. THE CONTROL is the same swing with nobody taking it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Hurts = [this, World](bool bTaken, const FVector& At)
+	{
+		ACataclysmCenturionCharacter* Centurion = SpawnWarCreature<ACataclysmCenturionCharacter>(World, At);
+		ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, At + FVector(90.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a Centurion and its target"), Centurion && Target))
+		{
+			return false;
+		}
+		Centurion->SetAttackDamage(50.0f);
+		const float Before = WarCreatureTestHealthOf(Target);
+		Centurion->AttackTarget(Target);
+		TestTrue(TEXT("set-up: its blow waits for its swing"), Centurion->HasPendingBasicAttack());
+		if (bTaken)
+		{
+			TestTrue(TEXT("set-up: its target takes it"), UCataclysmCommand::Subjugate(Target, Centurion));
+		}
+		World->TimeSeconds += 1.0;
+		Centurion->LandPendingBasicAttack();
+		return WarCreatureTestHealthOf(Target) < Before;
+	};
+	TestTrue(TEXT("CONTROL: left alone, its blow lands"), Hurts(false, FVector::ZeroVector));
+	TestFalse(TEXT("TAKEN IN THE MIDDLE OF ITS SWING, IT DOES NOT STRIKE"), Hurts(true, FVector(0.0f, 3000.0f, 0.0f)));
 	return true;
 }
 

@@ -879,18 +879,18 @@ bool FCataclysmTyrantTenFixedClockTest::RunTest(const FString& Parameters)
 }
 
 // ==========================================================================
-// 7. A summon, a movement skill, a held skill and an empty slot are never cast (T2)
+// 7. A summon, a held skill and an empty slot are never cast (T2), and a flicker is, moving nobody
 // ==========================================================================
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTyrantTenRefusedTest,
-	"Cataclysm.SetBonus.Tyrant10.ASummonAMovementSkillOrAHeldUltimateIsNeverCastAndNeitherIsAnEmptySlot",
+	"Cataclysm.SetBonus.Tyrant10.ASummonOrAHeldUltimateIsNeverCastNorIsAnEmptySlotAndAFlickerIsCastMovingNobody",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FCataclysmTyrantTenRefusedTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmSetBonusTyrantTenTest;
 
 	// FIVE PLAYERS 60 M APART ALONG X, each with its minion 20 m along Y and an enemy 3 m from the minion: the whip, the
-	// control; Subjugate, a summon; Everywhere at Once, a movement skill; The Whole Weight, held for 3 s; and a
+	// control; Subjugate, a summon; Everywhere at Once, a flicker, cast as traps and gadgets cast it since 2026-12-23; The Whole Weight, held for 3 s; and a
 	// Celestial Sword, whose Ultimate row names no skill.
 	FTyrantsUltimateWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
@@ -901,7 +901,7 @@ bool FCataclysmTyrantTenRefusedTest::RunTest(const FString& Parameters)
 	const TCHAR* Weapons[5][3] = {
 		{TEXT("Demonic"), TEXT("Whip"), TEXT("the whip's The Gathering, the control")},
 		{TEXT("Demonic"), TEXT("Staff"), TEXT("the staff's Subjugate, a summon")},
-		{TEXT("Demonic"), TEXT("Dagger"), TEXT("the dagger's Everywhere at Once, a movement skill")},
+		{TEXT("Demonic"), TEXT("Dagger"), TEXT("the dagger's Everywhere at Once, a flicker")},
 		{TEXT("Demonic"), TEXT("Greatsword"), TEXT("the greatsword's The Whole Weight, held for 3 s")},
 		{TEXT("Celestial"), TEXT("Sword"), TEXT("the Celestial Sword, whose Ultimate names no skill")},
 	};
@@ -947,7 +947,16 @@ bool FCataclysmTyrantTenRefusedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("control: a minion may cast The Gathering"), ACataclysmMinion::SkillGadgetMayCast(Held[0]));
 	TestTrue(TEXT("control: and the whip player's minion casts it"), TyrantsUltimateStep(Minions[0]));
 
-	for (int32 Each = 1; Each < 5; ++Each)
+	// AND THE FLICKER, which carries neither the player nor the minion to the enemy (2026-12-23).
+	const FVector FlickersPlayer = Rigs[2]->Player->GetActorLocation();
+	const FVector FlickersMinion = Minions[2]->GetActorLocation();
+	TestTrue(TEXT("a minion may cast Everywhere at Once"), ACataclysmMinion::SkillGadgetMayCast(Held[2]));
+	TestTrue(TEXT("and the dagger player's minion casts it"), TyrantsUltimateStep(Minions[2]));
+	TestTrue(TEXT("which strikes the enemy"), TyrantsUltimateLost(Enemies[2]) > 0.0f);
+	TestEqual(TEXT("and leaves the player where they stood"), Rigs[2]->Player->GetActorLocation(), FlickersPlayer, 0.1f);
+	TestEqual(TEXT("and the minion where it stood"), Minions[2]->GetActorLocation(), FlickersMinion, 0.1f);
+
+	for (const int32 Each : {1, 3, 4})
 	{
 		if (Each < 4)
 		{

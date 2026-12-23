@@ -64,9 +64,14 @@ public:
 	 * Plays `Clip` once into the slot, over the loop: an additive clip is added to it, a full-pose clip blended over
 	 * it. On a mesh without this instance, single-node `PlayAnimation` (full-pose clips only; an additive one is
 	 * refused). Returns how long it plays at `PlayRate`, or 0 when nothing was played.
+	 *
+	 * BEGUN `StartSeconds` INTO THE CLIP it still plays the whole of it: to its end, and then on from its beginning to where it
+	 * was begun. For a clip whose end leads into its own beginning, as the Archer's shot does. In single-node mode it stops
+	 * at the clip's end.
 	 */
 	static float PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate = 1.0f,
-							 float BlendInSeconds = DefaultBlendSeconds, float BlendOutSeconds = DefaultBlendSeconds);
+							 float BlendInSeconds = DefaultBlendSeconds, float BlendOutSeconds = DefaultBlendSeconds,
+							 float StartSeconds = 0.0f);
 
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);

@@ -939,6 +939,15 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	bool bHordeArenaCleared = false;
 
 	/**
+	 * MARCH OF PROGRESS: this floor's Commander has been killed (`bMarchOfProgressCommanderSlain`), so the floor gets no
+	 * other. Needed since a Commander that runs away under Morale Break is replaced (2026-12-23): without it a load forgot
+	 * the kill, and the next one chosen paid again. FALSE IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP: a file
+	 * without it loads as it did before this field.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bCommanderSlain = false;
+
+	/**
 	 * HOW FAR A HORDE WAVE HAD GOT WHEN IT WAS SAVED, on a floor whose wave walks in. Issue #3213. A load builds the
 	 * floor again, which decides the same wave in the same order from the floor's seed and queues all of it; these say
 	 * how much of it had already been tried (`WavePlacementsTried`), so only the rest is queued, and how many had

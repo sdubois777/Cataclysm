@@ -2928,6 +2928,10 @@ public:
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
 
+	/** Forgets the waiting blow without dealing it. PUBLIC FOR `UCataclysmCommand::Subjugate`: a creature taken in the
+	 *  middle of its swing does not strike the player it now fights for. */
+	void ForgetPendingBasicAttack();
+
 	/**
 	 * When the waiting blow lands, in world seconds. Negative when nothing waits.
 	 * Read by tests, which cannot otherwise see that a blow is coming.
@@ -3338,9 +3342,6 @@ private:
 
 	/** True only inside `StrikeAsARuleOrders`, while it calls `AttackTarget`. */
 	bool bStrikeOrderedByARule = false;
-
-	/** Forgets the waiting blow without dealing it. */
-	void ForgetPendingBasicAttack();
 
 	/**
 	 * Writes the attack damage attribute from the designed figure, and nothing else.

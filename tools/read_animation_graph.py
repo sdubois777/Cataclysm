@@ -46,7 +46,7 @@ owning node and list what it is connected to.
 
 So the conditions the blend nodes switch on are no longer recorded by name
 alone. Walking back from a variable setter through its input pins reaches the
-literals it is computed from, and that is where the Brute's 375 cm/s gait
+literals it is computed from, and that is where the Brute's 290 cm/s gait
 threshold really lives -- a Make Literal Float feeding a float comparison
 against the pawn's ground speed. Before this it existed only as a number
 written down in `tools/tests/test_brute_matches_the_model.py`, believed
@@ -228,7 +228,7 @@ VARIABLE_SETTER_CLASS = "K2Node_VariableSet"
 
 #: How far back to walk from a setter looking for the numbers it uses.
 #:
-#: `Set bChasing` reaches its 375.0 in three hops -- setter, comparison, Make
+#: `Set bChasing` reaches its 290.0 in three hops -- setter, comparison, Make
 #: Literal Float -- so this has room to spare for a longer expression without
 #: wandering off into the whole graph.
 WALK_DEPTH = 6
@@ -255,7 +255,7 @@ def literals_behind(node, depth, seen):
 
     Walks input pins. A pin with a connection is followed; a pin holding a value
     and going nowhere is recorded. That is what turns "bChasing is set from
-    something" into "bChasing is ground speed > 375.0".
+    something" into "bChasing is ground speed > 290.0".
 
     `seen` stops a graph with a shared node -- and the ground speed node is
     shared by all three setters -- from being walked twice.
@@ -404,7 +404,7 @@ def main():
             "unreal.find_object(graph, name) returns a node inside it. "
             "Variable setters are found by scanning K2Node_VariableSet_N, and "
             "each is walked back through its input pins to the literals it is "
-            "computed from. That is how the 375 cm/s gait threshold below was "
+            "computed from. That is how the 290 cm/s gait threshold below was "
             "read out of the asset for the first time. See issue #430.",
         "the_flipped_boolean_sense":
             "A Blend Poses by bool node puts the TRUE pose on pin index 0 and "

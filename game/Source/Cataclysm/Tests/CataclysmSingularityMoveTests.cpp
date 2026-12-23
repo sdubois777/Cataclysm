@@ -177,6 +177,16 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityCrushedTest,
 	FEffects::ApplyPull(Player.Character, Lone, 100.0f);
 	SingularitySettle(World);
 	TestEqual(TEXT("**and 40% with A Crowd of One**"), (LoneFull - SingularityHealthOf(Lone)) / Weapon, 0.4f, 0.01f);
+
+	// WITHERED TOUCH ON THE PLAYER LOWERS IT, as it lowers a nova: the damage is a share of the player's own weapon.
+	const FGameplayTag Withered = UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch"));
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	TestTrue(TEXT("set-up: the player carries the curse"),
+			 FEffects::ApplyTagForDuration(Beside, Player.Character, Withered, 60.0f) && FEffects::HasTag(Player.Character, Withered));
+	const float BeforeTheCursedOne = SingularityHealthOf(Lone);
+	FEffects::ApplyPull(Player.Character, Lone, 100.0f);
+	SingularitySettle(World);
+	TestEqual(TEXT("**under Withered Touch 80% of that, 32%**"), (BeforeTheCursedOne - SingularityHealthOf(Lone)) / Weapon, 0.32f, 0.01f);
 	return true;
 }
 

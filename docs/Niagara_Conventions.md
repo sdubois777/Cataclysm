@@ -461,6 +461,9 @@ default. Only systems on a named list may use it, and adding one is a decision t
 record. It exists so that "this must never disappear" is an explicit choice
 rather than the accident of forgetting to set an effect type.
 
+**The named list:** `NS_Reaper_Glow`, the light round the Reaper. A player must see it coming, there is one at a time, and
+`docs/DECISIONS.md` records it, 2026-12-23.
+
 **A SHAPE WITH TWO CASTERS TAKES `FXT_Enemy`.** The first four names split by who
 casts, and section 5's whole argument is that a shape does not belong to a
 caster. Where one asset serves both -- `NS_Proj_Body` is fired by ten designed
@@ -990,8 +993,14 @@ a flame being turned down.
 
 **How the project's own effects are built.** Three scripts, each of which only builds from nothing:
 `tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials, and
-`tools/generate_skill_effects.py` the three systems, whose numbers can be read and changed there. The last one runs the
+`tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
 engine's own Niagara tools from a script, without the open editor.
+
+**What a particle cannot do is done with a material on the body itself** (2026-12-22, `CataclysmSkillBodies.h`):
+`M_FX_BodyEmbers` on a copy of the character in the pose it had, for Echo's burning image and for a body that falls to ash
+where it leaves; `M_FX_BodyHeat` laid over the character's own material, for a glow that keeps to its outline.
+`tools/generate_body_materials.py` builds both. Burning ground of the Demonic type has a system of its own that burns for
+as long as the ground does (`NS_Ground_Demonic`); the other types still draw `NS_Impact_Ground`.
 
 ### A strike has a beginning, a blow and an end
 

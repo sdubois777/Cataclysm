@@ -8,7 +8,7 @@ build with it.
 
 | | |
 |---|---|
-| Engine | **Unreal Engine 5.8.1** (`++UE5+Release-5.8`, changelist 56057345) |
+| Engine | **Unreal Engine 5.9.0** (changelist 61469031), installed at `C:\Users\iamst\Epic Games\UE_5.9`, not under Program Files. The tools read it from `tools/unreal_build.py`'s `ENGINE_ROOT`; set `UE_ROOT` for an install elsewhere. The previous engine was 5.8.1, changelist 56057345 |
 | Compiler | Visual Studio 2022 with the **Desktop development with C++** workload |
 | Windows SDK | 10.0.22621 or later |
 | Git LFS | Required. Assets are stored through it; see `.gitattributes`. |
@@ -23,22 +23,22 @@ Generate Visual Studio project files. They are not committed, because
 UnrealBuildTool regenerates them from the `.uproject` and the `Source` tree:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe" ^
-  "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" ^
+"C:\Users\iamst\Epic Games\UE_5.9\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe" ^
+  "C:\Users\iamst\Epic Games\UE_5.9\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" ^
   -projectfiles -project="%CD%\Cataclysm.uproject" -game -rocket -progress
 ```
 
 Build the editor:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" ^
+"C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" ^
   CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 ```
 
 Build the packaged game:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" ^
+"C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" ^
   Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 ```
 
@@ -608,7 +608,7 @@ The C++ tests are Unreal automation tests, under
 all from this folder:
 
 ```bash
-"/c/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" \
+"/c/Users/iamst/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" \
   "$PWD/Cataclysm.uproject" \
   -ExecCmds="Automation RunTests Cataclysm" \
   -unattended -nopause -nosplash -nullrhi \
@@ -691,6 +691,18 @@ tests and `CataclysmEditor`), `Data/` and `Config/` for every `/Game/` and
 or screen loaded by path needs its folder added there**, or it is missing from the
 package while every editor test passes. The script refuses to start when that
 check fails, or when a listed folder or map does not exist in the main checkout.
+
+**The movements taken from hero packs are not in git** (`Content/PlayerMovementsFromPacks`, since 2026-12-22), because a clip made
+from a pack may not be published. Make them in the main checkout after it is built, once, and again whenever
+`tools/player_movements.json` gains a clip:
+
+```bash
+python tools/unreal_build.py build
+python tools/run_editor_python.py tools/generate_player_movements.py
+```
+
+Without one of them its skill makes the old punch, and the game does not say so. `tools/package_game.py` therefore refuses to start and
+names each clip that `CataclysmSkillMovements.cpp` asks for and that is missing.
 
 ## Measuring the frame rate
 
@@ -824,8 +836,8 @@ as above.
 
 **If you do run the editor by hand, `-script=` must be an absolute path.** A
 relative one resolves from the engine's own binaries directory rather than from
-this folder, and fails with `Could not load Python file 'C:/Program Files/Epic
-Games/UE_5.8/Engine/Binaries/tools/...'`.
+this folder, and fails with `Could not load Python file 'C:/Users/iamst/Epic
+Games/UE_5.9/Engine/Binaries/tools/...'`.
 
 **It rebuilds only the tables whose CSV changed**, as of issue
 [#444](https://github.com/sdubois777/Cataclysm/issues/444). It used to rewrite
@@ -887,23 +899,28 @@ that look like missing symbols.
 
 ## Toolset plugins, and why `AllToolsets` is not all of them
 
-Unreal 5.8 ships toolset plugins in
+Unreal ships toolset plugins in
 `Engine/Plugins/Experimental/Toolsets`. Each one exposes a slice of the editor to
 an agent through Epic's Model Context Protocol server. The project enables
 `ModelContextProtocol` and `AllToolsets` in `Cataclysm.uproject`.
 
 **`AllToolsets` does not enable all of them, despite the name.** It is an
-aggregator whose own `.uplugin` lists 21 toolsets. The directory holds 26 besides
-the aggregator itself, so **five are outside it** and have to be named in
-`Cataclysm.uproject` one at a time:
+aggregator whose own `.uplugin` lists 43 toolsets in 5.9.0, 40 of them in that
+directory. The directory holds 46 besides the aggregator itself, so **six are
+outside it** and have to be named in `Cataclysm.uproject` one at a time. (In 5.8
+it listed 21 of 26, and five were outside. `ChaosClothAssetToolset`,
+`LiveCodingToolset` and `MVVMToolset` were outside in 5.8 and are inside
+`AllToolsets` in 5.9, so they are now enabled through it.)
 
 | Toolset plugin | What it exposes | Enabled here |
 |---|---|---|
 | `MetaHumanGenerator` | Creating and editing MetaHuman characters | **Yes.** Issue #267 |
-| `ChaosClothAssetToolset` | Cloth simulation assets | No. Nothing uses cloth yet |
-| `LiveCodingToolset` | Recompiling C++ from inside the editor | No. `tools/unreal_build.py` already builds, and Live Coding cannot add or remove a class |
-| `MVVMToolset` | Model-View-ViewModel bindings for the interface | No. Interface work has not started; issues #49 and #136 |
+| `AllMetaHumanToolsets` | An aggregator of the MetaHuman toolsets, including MetaHuman calibration and `CaptureManagerToolset` | No. `MetaHumanGenerator` above is the one the project uses |
+| `CaptureManagerToolset` | Inspecting Capture Manager takes and footage capture data | No. The project does no performance capture |
+| `GeometryToolset` | Authoring procedural geometry: dynamic mesh actors, primitive shapes, boolean operations | No. Not yet decided; new in 5.9 |
+| `KnowledgeBaseToolset` | Discovering, searching and writing knowledge bases through the toolset registry | No. Not yet decided; new in 5.9 |
 | `SequencerAnimMixerToolset` | Animation mixing in Sequencer | No. The animation pipeline is undecided; issue #18 |
+| `ShellToolset` | Running any shell command or process on this machine, as the user who opened the editor (`RunShellCommand`, `RunProcess`) | **No, and inside `AllToolsets`, so it is switched off explicitly.** It would let any agent connected to the editor run commands that bypass Claude Code's own permission checks, and sessions already have a shell those checks govern. Ruled 2026-12-17. `"Enabled": false` in `Cataclysm.uproject` is not enough on its own in 5.9: `bDisabledPluginsOverrideDependencies` in `Source/CataclysmEditor.Target.cs` keeps the dependency from enabling it again |
 
 Each enabled plugin costs editor startup time and adds to the surface an agent
 has to reason about, so they are enabled when something needs them rather than

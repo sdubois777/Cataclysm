@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmUndesignedSkill.h"
 #include "Items/CataclysmItem.h"
 #include "Data/CataclysmDataRows.h"
@@ -104,6 +105,7 @@ FCataclysmWeaponSkill UCataclysmWeaponSlotsComponent::BasicAttackCarrying(const 
 	// type carried this is the tag it always was.
 	if (!DamageType.IsEmpty())
 	{
+		Basic.LooksName = FName(*FString::Printf(TEXT("%s_%s_Basic"), *DamageType, *WeaponType.Replace(TEXT(" "), TEXT("_"))));
 		const FGameplayTag Element =
 			UGameplayTagsManager::Get().RequestGameplayTag(
 				FName(*FString::Printf(TEXT("Element.%s"), *DamageType)),
@@ -506,6 +508,15 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 			*EquippedWeaponType, AvailableSkills.Num());
 		return 0;
 	}
+
+	// WHAT THEY LOOK LIKE IS LOADED NOW, before the first use asks for it. Before the level's first frame the game waits
+	// until it is here.
+	TArray<FName> Looks;
+	for (const FCataclysmWeaponSkill& Skill : AvailableSkills)
+	{
+		Looks.Add(Skill.RowName.IsNone() ? Skill.LooksName : Skill.RowName);
+	}
+	FCataclysmSkillVisuals::LoadAhead(Looks, /*bWait=*/GetWorld() && GetWorld()->GetTimeSeconds() <= 0.0);
 
 	int32 Filled = 0;
 	GrantedIn = AbilitySystem;

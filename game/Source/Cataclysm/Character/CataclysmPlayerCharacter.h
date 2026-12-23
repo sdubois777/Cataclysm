@@ -9,6 +9,9 @@
 #include "Character/CataclysmHitLog.h"
 #include "CataclysmPlayerCharacter.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
+struct FCataclysmSkillMovement;
+
 class UAbilitySystemComponent;
 class UAnimSequence;
 class USkeletalMeshComponent;
@@ -16,6 +19,7 @@ class UStaticMeshComponent;
 class UCameraComponent;
 class UCataclysmEquipmentComponent;
 class UCataclysmInventoryComponent;
+class UCataclysmSkillTemplate;
 class UCataclysmWeaponSlotsComponent;
 class USpringArmComponent;
 struct FOnAttributeChangeData;
@@ -393,6 +397,20 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/**
+	 * Keep the body facing `Skill`'s aim for `Seconds`, its swing's whole time, while the legs walk where they walk. Ruled
+	 * 2026-12-22: before that, a walking player turned back to the way it walked before its blow landed. Called by
+	 * `UCataclysmSkillTemplate::WhenTheSwingConnects`; a later use takes the place of an earlier one. It ends early when the
+	 * use is cancelled before its blow, when the player cannot act (a stun, a knock-down) and by `StopFacingTheAim`.
+	 */
+	void FaceTheAimDuring(UCataclysmSkillTemplate* Skill, float Seconds);
+
+	/** The blow of `Skill` lands now: the body follows its aim no longer, and keeps the way the blow struck. */
+	void KeepTheFacingOfTheBlow(const UCataclysmSkillTemplate* Skill);
+
+	/** Walking turns the body again, at once: a movement skill, a swing cut short, a player pushed or pulled. */
+	void StopFacingTheAim();
 
 	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
@@ -791,6 +809,36 @@ public:
 	 */
 	void PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags, float UseTime = 1.0f);
 
+	/**
+	 * Plays a movement `SkillRow` has of its own (`FCataclysmSkillMovements`), the next of that part when it has several.
+	 * For `Start` it also sets when the swing connects, and to nought when the skill has none.
+	 *
+	 * @param SwingSeconds  the time it is fitted to, times `UseTime`, as `AttackClipPlayRate` fits a swing; nought plays it as
+	 *                      fast as it was made
+	 * @return whether one began
+	 */
+	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
+
+	/** Whether the last movement's clip cuts from the left as it was made, when that was one of `SkillRow`'s. */
+	bool BladeCameFromTheLeft(FName SkillRow) const;
+
+	/** Whether that movement was made with the left hand, so that everything about it is the other way round. */
+	bool StruckWithTheLeft(FName SkillRow) const;
+
+	/**
+	 * The hand a movement is made with. Ruled 2026-12-23: the hand that holds the weapon the skill belongs to; two weapons of
+	 * one type take turns, the right first, and begin again after `HandsBeginAgainAfterSeconds` without a strike.
+	 *
+	 * @param bLeftIsNext  whether it is the left hand's turn
+	 */
+	static bool MovesTheLeft(const FCataclysmSkillMovement& Movement, const FString& TypeInRight, const FString& TypeInLeft,
+							 bool bLeftIsNext);
+
+	static constexpr float HandsBeginAgainAfterSeconds = 2.0f;
+
+	/** The slot for a clip that is made for the right hand and played with the left: `ABP_Player` mirrors it. */
+	static const FName LeftHandSlotName;
+
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.
 	// ----------------------------------------------------------------------
@@ -1037,6 +1085,19 @@ protected:
 	/** Which attack clip comes next. Wraps. */
 	int32 NextAttackAnimation = 0;
 
+	/** How many movements of the skills' own this player has begun, so that several of one part are played in turn. */
+	int32 SkillMovementsBegun = 0;
+
+	/** The last one begun, a row of the table, or null. */
+	const FCataclysmSkillMovement* LastSkillMovement = nullptr;
+
+	/** Whether that one was made with the left hand. */
+	bool bLastMovementWasTheLefts = false;
+
+	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */
+	bool bLeftStrikesNext = false;
+	double LastStrikeBeganAt = -1.0;
+
 	/**
 	 * What is drawn in each hand. Issue #1125.
 	 *
@@ -1271,6 +1332,15 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	/** One frame of `FaceTheAimDuring`. Whether the body is still held. */
+	bool KeepFacingTheAim();
+
+	/** The skill whose aim the body follows, until its blow. Null after it. */
+	TWeakObjectPtr<UCataclysmSkillTemplate> FacesTheAimOf;
+
+	/** The world's second at which walking turns the body again. Nought when it does already. */
+	double FacesTheAimUntil = 0.0;
 
 	/** The sight the camera was last darkened for, or 0. */
 	float SightDarknessRadius = 0.0f;

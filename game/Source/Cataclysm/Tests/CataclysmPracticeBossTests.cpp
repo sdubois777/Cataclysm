@@ -866,8 +866,11 @@ bool FCataclysmPracticeFromTheCapitalTest::RunTest(const FString&)
 /**
  * The way out has the cell the Nexus stands on, so its steps are away while it stands: not drawn, and the floor under its
  * middle, where its wedges, rings and shots begin, is the room's own. Once it is dead they are drawn, and where a player
- * stands against its body nothing is solid, so nobody is lifted or held. CONTROL: under War's boss, fought next in the same
- * level, the same steps are drawn, stand 60 cm high in the middle and are solid at that place. Prints "NEXUS STEPS".
+ * stands against its body nothing is solid, so nobody is lifted or held. AND SO UNDER THE OTHER THREE BOSSES since
+ * 2026-12-23, fought next in the same level: they begin on the same cell, and an attack begun before one had walked off the
+ * steps was marked 60 cm up. CONTROL: the same steps, made solid, are 60 cm high in the middle. AND A PLAYER WHO STANDS IN
+ * THE MIDDLE AS THE BOSS DIES IS NOT TAKEN OUT until they have stepped off and on again, and no drop is left in reach: with
+ * the steps not drawn during the fight, nothing told the player where they stood. Prints "BOSS STEPS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusStepsTest,
 	"Cataclysm.VoidNexusFight.TheStepsOutStandInTheMiddleOnlyOnceItIsDead",
@@ -908,6 +911,37 @@ bool FCataclysmNexusStepsTest::RunTest(const FString&)
 			There, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Player->GetCollisionShape());
 	};
 
+	// THE PLAYER IN THE MIDDLE AS THE BOSS DIES: the next look leaves them, the next arrival takes them, and no drop is in
+	// reach. `ArriveAt` is what a look calls, and it is not made here, since it would end the fight's level.
+	const auto CheckNobodyIsTakenFromTheLoot = [this, &Level, Steps](const FString& Named)
+	{
+		ACataclysmDungeonStairs* Way = Level.Floors->Stairs;
+		int32 Lying = 0;
+		int32 InReach = 0;
+		for (TActorIterator<ACataclysmDroppedItem> It(Level.World); It; ++It)
+		{
+			++Lying;
+			InReach += Way->IsWithinReach(It->GetActorLocation()) ? 1 : 0;
+		}
+		TestTrue(FString::Printf(TEXT("set-up: %s dropped something"), *Named), Lying > 0);
+		TestEqual(FString::Printf(TEXT("**none of what %s dropped is within the way out's reach**"), *Named), InReach, 0);
+		TestTrue(FString::Printf(TEXT("set-up: the player stands on the way out as %s dies"), *Named),
+				 Way->IsWithinReach(Level.Character->GetActorLocation()));
+		TestTrue(FString::Printf(TEXT("**the way out waits for the player to step off, %s**"), *Named),
+				 Way->WaitsForThePlayerToLeave());
+		TestFalse(FString::Printf(TEXT("**and a look does not take them, %s**"), *Named), Way->LookForThePlayer());
+		TestTrue(TEXT("and it still waits"), Way->WaitsForThePlayerToLeave());
+		const FVector Middle = Steps->GetActorLocation();
+		Level.Character->SetActorLocation(Middle + FVector(ACataclysmDungeonStairs::ReachCm + 100.0f, 0.0f, 100.0f));
+		TestFalse(TEXT("a look finds them off it"), Way->LookForThePlayer());
+		TestFalse(FString::Printf(TEXT("**and from then on it takes them, %s**"), *Named), Way->WaitsForThePlayerToLeave());
+	};
+	const auto StandInTheMiddle = [&Level, Steps]
+	{
+		Level.Character->SetActorLocation(Steps->GetActorLocation() + FVector(150.0f, 0.0f, 100.0f), /*bSweep=*/false,
+										  nullptr, ETeleportType::TeleportPhysics);
+	};
+
 	TestTrue(TEXT("set-up: it stands on the way out"),
 			 FVector::Dist2D(Boss->GetActorLocation(), Steps->GetActorLocation()) < 1.0);
 	const float RiseWhileItStands = Rise();
@@ -915,29 +949,60 @@ bool FCataclysmNexusStepsTest::RunTest(const FString&)
 	TestEqual(TEXT("**and the floor under its middle is the room's own**"), RiseWhileItStands, 0.0f, 1.0f);
 
 	ReadyThePracticeBossToDie(*Boss);
+	StandInTheMiddle();
 	UCataclysmSkillEffects::ApplyHit(Level.Character, Boss, 100000.0f);
 	if (!TestTrue(TEXT("set-up: the boss was killed"), UCataclysmSkillEffects::IsDead(Boss)))
 	{
 		return false;
 	}
+	CheckNobodyIsTakenFromTheLoot(TEXT("the Void Nexus"));
 	TestFalse(TEXT("**once it is dead they are drawn**"), Steps->IsHidden());
 	TestFalse(TEXT("**and nothing solid is in the body of a player who stood against it**"), IsSolidThere());
 	TestTrue(TEXT("**and they wait for the player**"), Steps->IsWatching());
 
-	if (!TestEqual(TEXT("set-up: War's boss is fought next"), Level.Mode->BeginPracticeFight(ECataclysmType::War, 1),
-				   FString())
-		|| !TestTrue(TEXT("set-up: with the same steps"), Level.Floors->Stairs.Get() == Steps))
+	// SAVED ON THE WAY OUT AND LOADED: the floor's rules come back while the player stands elsewhere, and the player's own
+	// place last, as a load does it. The first look after it takes nobody.
+	TestFalse(TEXT("CONTROL: before the load the way out waits for nobody to step off"), Steps->WaitsForThePlayerToLeave());
+	Level.Floors->RestoreFloorRuleState(Level.Floors->FloorRuleStateNow());
+	StandInTheMiddle();
+	CheckNobodyIsTakenFromTheLoot(TEXT("the Void Nexus, dead before the save,"));
+
+	for (const ECataclysmType Next : {ECataclysmType::War, ECataclysmType::Death, ECataclysmType::Demonic})
 	{
-		return false;
+		const FString Named = UEnum::GetValueAsString(Next);
+		if (!TestEqual(FString::Printf(TEXT("set-up: the boss of %s is fought next"), *Named),
+					   Level.Mode->BeginPracticeFight(Next, 1), FString())
+			|| !TestTrue(TEXT("set-up: with the same steps"), Level.Floors->Stairs.Get() == Steps))
+		{
+			return false;
+		}
+		ACataclysmEnemyCharacter* Another = Level.Floors->CataclysmBossNow();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the boss of %s stands"), *Named), Another))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("**under the boss of %s they are not drawn**"), *Named), Steps->IsHidden());
+		const float RiseUnderIt = Rise();
+		TestEqual(FString::Printf(TEXT("**and its attacks are marked on the room's own floor, %s**"), *Named), RiseUnderIt,
+				  0.0f, 1.0f);
+		AddInfo(FString::Printf(TEXT("BOSS STEPS: under the boss of %s the floor is %.1f cm above the room's"), *Named,
+								RiseUnderIt));
+		ReadyThePracticeBossToDie(*Another);
+		StandInTheMiddle();
+		UCataclysmSkillEffects::ApplyHit(Level.Character, Another, 100000.0f);
+		TestTrue(TEXT("set-up: it was killed"), UCataclysmSkillEffects::IsDead(Another));
+		CheckNobodyIsTakenFromTheLoot(FString::Printf(TEXT("the boss of %s"), *Named));
+		TestFalse(FString::Printf(TEXT("**once the boss of %s is dead they are drawn**"), *Named), Steps->IsHidden());
 	}
-	const float RiseUnderAnother = Rise();
-	TestFalse(TEXT("CONTROL: under War's boss they are drawn"), Steps->IsHidden());
-	TestEqual(TEXT("CONTROL: and their top is the floor under its middle"), RiseUnderAnother,
+	// THE CONTROL: the measurement does find the steps' top where they are solid.
+	Level.Floors->Stairs->SetActorEnableCollision(true);
+	const float RiseOfSolidSteps = Rise();
+	TestEqual(TEXT("CONTROL: solid steps are 60 cm high in the middle"), RiseOfSolidSteps,
 			  ACataclysmDungeonStairs::TierCount * ACataclysmDungeonStairs::TierRiseCm, 1.0f);
-	TestTrue(TEXT("CONTROL: and they are solid at that place"), IsSolidThere());
-	AddInfo(FString::Printf(TEXT("NEXUS STEPS: the floor under its middle is %.1f cm above the room's while it stands; under "
-								 "War's boss %.1f cm; a player against the Nexus stands %.0f cm from the middle"),
-							RiseWhileItStands, RiseUnderAnother, Touching));
+	TestTrue(TEXT("CONTROL: and are solid at the player's place"), IsSolidThere());
+	AddInfo(FString::Printf(TEXT("BOSS STEPS: under the Nexus %.1f cm; made solid %.1f cm; a player against the Nexus stands "
+								 "%.0f cm from the middle"),
+							RiseWhileItStands, RiseOfSolidSteps, Touching));
 	return true;
 }
 

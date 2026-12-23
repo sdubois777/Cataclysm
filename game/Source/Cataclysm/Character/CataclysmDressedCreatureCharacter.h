@@ -164,8 +164,14 @@ protected:
 	/** One per entry of `EnemyAbilities`, in its order; nullptr for an ability with no clip. */
 	TArray<const TCHAR*> AbilityClipNames;
 
-	/** When each ability clip releases its blow, in seconds into the clip at its authored speed. */
+	/** When each ability clip releases its blow, in seconds after the place it is begun at, at its authored speed. */
 	TArray<float> AbilityReleaseSeconds;
+
+	/**
+	 * Where each ability clip is begun, in seconds into it; its beginning when missing. Begun later it plays to its end and
+	 * then on from its beginning (`UCataclysmCreatureAnimInstance::PlayOneShot`).
+	 */
+	TArray<float> AbilityStartSeconds;
 
 	/**
 	 * THE ABILITIES IT STANDS STILL FOR, as indices into `EnemyAbilities`: once such a blow has landed, what is left of its
@@ -234,12 +240,14 @@ protected:
 	/** Plays a clip once over the loop, never slower than authored, faster only to fit `HoldSeconds`; its length. */
 	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
 
-	/** Plays a clip once at exactly `Rate`; its length at that rate. */
-	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate);
+	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. */
+	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f);
 
 private:
 	void UpdateLoopingAnimation();
 	bool WalksOutOfTheClip() const;
 	void StartPendingWindUpClip();
+	/** Plays an ability's clip at the rate its release needs, from where `AbilityStartSeconds` begins it. */
+	void PlayWindUpClip(int32 Index, UAnimSequence* Clip, float ReleaseSeconds, float WindUpSeconds);
 	void DropAbandonedOwnMarkers();
 };

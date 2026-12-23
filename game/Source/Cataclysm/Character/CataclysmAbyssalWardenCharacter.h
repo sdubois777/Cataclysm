@@ -9,8 +9,8 @@
 /**
  * The Abyssal Warden: the mini-boss of the Demonic vertical slice.
  *
- * WHAT IT IS. The hardest thing in the slice to hurt, and the only designed
- * MELEE enemy that cannot catch anybody. Both facts are its design, and both
+ * WHAT IT IS. The hardest thing in the slice to hurt, and one of three designed
+ * MELEE enemies that cannot catch anybody. Both facts are its design, and both
  * come from `ARCHETYPES["Abyssal Warden"]` in `sim/cataclysm_sim/enemy_stats.py`
  * and `ABILITIES["Abyssal Warden"]` in `sim/cataclysm_sim/enemy_abilities.py`.
  * Issue #353 designed it; issue #490 is this class.
@@ -696,7 +696,7 @@ public:
 	 * axis for this rig.
 	 *
 	 * SO THE PLAY RATE IS 280 / 281.6 = 0.994, which is as close to the authored
-	 * speed as any of the seven gets. The Brute needs 1.11 for its walk and 1.43
+	 * speed as any of the seven gets. The Brute needs 1.11 for its walk and 0.94
 	 * for its chase. That is luck rather than design, and it is why this
 	 * creature's walk can be made to stop sliding without an animation Blueprint.
 	 *

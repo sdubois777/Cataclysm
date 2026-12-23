@@ -55,6 +55,14 @@ public:
 	// ---- Its figures, the model's; the archetype row `Diver` sets its health, damage and armour ----------------------
 
 	static constexpr float DesignedAttackIntervalSeconds = 1.1f;
+
+	/**
+	 * WHEN EACH CUT CONNECTS, in seconds into its clip at its authored speed: when the blade is fastest, 2,176 and 2,490 cm/s,
+	 * by the rules of `tools/measure_attack_impact.py` on the clips' own files, 2026-12-23. In the second cut it is
+	 * furthest out within 0.03 seconds of that, in the first 0.08 seconds later. Until then each blow landed as its cut began.
+	 */
+	static constexpr float BladeCutAStrikeSeconds = 0.391f;
+	static constexpr float BladeCutBStrikeSeconds = 0.321f;
 	static constexpr float DesignedResistancePercent = 10.0f;
 	static constexpr float DesignedCritChancePercent = 5.0f;
 	static constexpr float DesignedCritMultiplierPercent = 150.0f;
