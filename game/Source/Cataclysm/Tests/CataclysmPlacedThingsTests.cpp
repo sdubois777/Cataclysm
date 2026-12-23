@@ -112,9 +112,9 @@ namespace CataclysmPlacedThingsTest
 	}
 
 	/** A world with a possessed player and a floor that carries these rows and no creatures. */
-	struct FScene
+	struct FPlacedThingsScene
 	{
-		explicit FScene(FAutomationTestBase& Test, const TArray<FName>& Rows, int32 Seed = 1)
+		explicit FPlacedThingsScene(FAutomationTestBase& Test, const TArray<FName>& Rows, int32 Seed = 1)
 			: World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
 		{
 			if (!Test.TestNotNull(TEXT("a test world was created"), World))
@@ -135,7 +135,7 @@ namespace CataclysmPlacedThingsTest
 			bReady = Test.TestTrue(TEXT("the floor was reached"), Mode->GoToFloor(1))
 				&& Test.TestNotNull(TEXT("and is built"), Mode->CurrentFloor.Get());
 		}
-		~FScene()
+		~FPlacedThingsScene()
 		{
 			if (World)
 			{
@@ -319,7 +319,7 @@ bool FCataclysmPlacedThingsMissingTest::RunTest(const FString& Parameters)
 	Totem.Parts.Add(Shape(TEXT("ThereIsNoSuchShape"), CataclysmSeenIn(EState::Gone)));
 	const FCataclysmPlacedThings::FScopedRows Rows({Altar, Totem});
 
-	FScene Scene(*this, {FName(Effects::GrimTotemsKey)});
+	FPlacedThingsScene Scene(*this, {FName(Effects::GrimTotemsKey)});
 	if (!Scene.bReady || !TestTrue(TEXT("a totem stands"), Scene.Mode->GrimTotemsNow().Num() > 0))
 	{
 		return false;
@@ -429,7 +429,7 @@ bool FCataclysmPlacedThingsUsedTest::RunTest(const FString& Parameters)
 	Row.Rule = Rule;
 	Row.OtherChoice = FName(Effects::GrimTotemsCleanse);
 	const FCataclysmPlacedThings::FScopedRows Rows({Row});
-	FScene Scene(*this, {Rule});
+	FPlacedThingsScene Scene(*this, {Rule});
 	if (!Scene.bReady || !TestEqual(TEXT("two totems stand"), Scene.Mode->GrimTotemsNow().Num(), 2))
 	{
 		return false;
@@ -488,7 +488,7 @@ bool FCataclysmPlacedThingsRiftTest::RunTest(const FString& Parameters)
 	FCataclysmPlacedThing Row = AThing(TEXT("Rift"));
 	Row.Creature = TEXT("CataclysmRiftCharacter");
 	const FCataclysmPlacedThings::FScopedRows Rows({Row});
-	FScene Scene(*this, {FName(Effects::AbyssalRiftsKey)});
+	FPlacedThingsScene Scene(*this, {FName(Effects::AbyssalRiftsKey)});
 	const auto LookOf = [&Scene](int32 Index)
 	{
 		const ACataclysmFloorSourceCharacter* Rift =
@@ -552,7 +552,7 @@ bool FCataclysmPlacedThingsExitTest::RunTest(const FString& Parameters)
 						   FName(Effects::SanctionedPassageKey)};
 	for (int32 Seed = 1; Seed <= 12; ++Seed)
 	{
-		FScene Scene(*this, TArray<FName>(Rules, UE_ARRAY_COUNT(Rules)), Seed);
+		FPlacedThingsScene Scene(*this, TArray<FName>(Rules, UE_ARRAY_COUNT(Rules)), Seed);
 		if (!Scene.bReady)
 		{
 			return false;
@@ -787,7 +787,7 @@ bool FCataclysmPlacedThingsFloorsTest::RunTest(const FString& Parameters)
 	int32 Placed = 0;
 	for (int32 Seed = 1; Seed <= 10; ++Seed)
 	{
-		FScene Scene(*this, Rules, Seed);
+		FPlacedThingsScene Scene(*this, Rules, Seed);
 		if (!Scene.bReady)
 		{
 			return false;

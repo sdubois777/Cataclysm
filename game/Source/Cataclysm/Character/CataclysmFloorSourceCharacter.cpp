@@ -104,7 +104,7 @@ void ACataclysmFloorSourceCharacter::BeginPlay()
 	AddActorWorldOffset(FVector(0.0f, 0.0f, Capsule->GetScaledCapsuleHalfHeight() - WasCm), /*bSweep=*/false, nullptr,
 						ETeleportType::TeleportPhysics);
 	// AND A RUNG, WHICH SCALES THE WHOLE ACTOR AND COMES LATER, does not widen it past its model.
-	Capsule->TransformUpdated.AddUObject(this, &ACataclysmFloorSourceCharacter::BodyMoved);
+	GetCapsuleComponent()->TransformUpdated.AddUObject(this, &ACataclysmFloorSourceCharacter::BodyMoved);
 }
 
 void ACataclysmFloorSourceCharacter::FitTheBody()
