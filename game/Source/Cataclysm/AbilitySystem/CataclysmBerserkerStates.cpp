@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "Character/CataclysmCharacterBase.h"
@@ -217,6 +218,8 @@ float FCataclysmBerserkerStates::SpendBerserking(UAbilitySystemComponent* Abilit
 	}
 	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("berserking spend"));
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Consumed);
+	// AND THE MAW'S BITE OFF MORE COUNTS IT TOO, on this attack's next hit: one bar, spent once.
+	UCataclysmMawPrey::NoteFervourSpentByTheAttack(Cataclysm, Consumed);
 	// A SPEND, for Crimson Tide (2026-11-25).
 	FCataclysmWarFervour::NoteFervourSpentOrDrained(Cataclysm, Consumed);
 	return PerFervour * (Consumed + CountedTwice);

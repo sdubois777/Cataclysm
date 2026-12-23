@@ -2606,6 +2606,37 @@ INVENTORY = {
         "the eating limit (The Maw's tree, 2026-12-22), the character's own "
         "whatever skill struck, with the enemy it is asked about; the hit has "
         "landed and is priced already, so no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f'):
+        "First Bite's reach on an empty belly (The Maw's tree, step 2, "
+        "2026-12-22), the character's own, so no tags, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "every figure of the belly but the next (The Maw's tree, step 2, "
+        "2026-12-22): how long a meal stays, how far it is spat and what a "
+        "meal digested deals. The character's own, asked while time passes "
+        "or a skill begins; no blow, no target and no skill's tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(MealsPerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "how many meals an enemy eaten becomes (the same step), asked in "
+        "TakeIn with that enemy so its rarity rung picks Rich Meat's row; it "
+        "is dead and no blow is being priced, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HungerTakesHealthStat), FGameplayTagContainer(), 0.0f'):
+        "the share of maximum health Ouroboros makes hunger take a second "
+        "(the same step), asked in HungerStep on the regeneration step; no "
+        "blow and no skill",
+    ('game/Source/Cataclysm/Items/CataclysmMawGear.cpp',
+     'FName(EatsGearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the chance that a dropped piece of gear is eaten (The Maw's tree, "
+        "step 4, 2026-12-22): a figure of the character's own, asked as a "
+        "piece drops, with no blow, target or skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMawPrey.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "every figure of The Maw's other keystones and choices but Mouth in "
+        "the Ground's, which asks with the striking skill's tags (the tree's "
+        "step 3, 2026-12-22). The character's own switches and distances: no "
+        "row of theirs asks a blow, a target or a skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         "the Fervour lost a second once the wait after the last move of an "
@@ -2872,6 +2903,10 @@ TARGET_WITHOUT_THE_DISTANCE_OR_THE_STAGGER: dict[tuple[str, str], str] = {
         "asked after an enemy was eaten, for its rarity rung; it is dead, and "
         "the generator refuses a row on this stat asking the distance or the "
         "stagger (The Maw's tree, 2026-12-22)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(MealsPerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was eaten, for its rarity rung, as the Fervour "
+        "it pays is (The Maw's tree, step 2, 2026-12-22)",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
      'FName(LimitPercentStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
         "the eating limit has no row under a condition, and the generator "

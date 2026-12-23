@@ -462,6 +462,9 @@ public:
 	bool ResumeEmpireDungeon(int32 DungeonId, int32 Floor, bool bOnTheDarkFloorSaved = false,
 							 int32 DarkFloorFellFromSaved = 0, const struct FCataclysmSavedWalk* Walk = nullptr);
 
+	/** Whether a saved floor is being built again: what lies on it then dropped before, and the save lays its own drops. */
+	bool IsBuildingASavedFloor() const { return bBuildingASavedFloor; }
+
 	/**
 	 * What this walk's rules have built up across its floors, for the save. Issue #753, Group 1. Read by
 	 * `UCataclysmSaveWriter` while a dungeon is bound; see `FCataclysmSavedWalk` for what is in it and what is not.
@@ -6726,6 +6729,9 @@ private:
 	 * each earlier row became Built.
 	 */
 	bool bOnTheDarkFloor = false;
+
+	/** True only inside `ResumeEmpireDungeon`'s `GoToFloor`. See `IsBuildingASavedFloor`. */
+	bool bBuildingASavedFloor = false;
 
 	/** The number of the floor the player fell from; nought when not on the dark floor. */
 	int32 DarkFloorFellFrom = 0;

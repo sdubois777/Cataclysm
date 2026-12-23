@@ -25,6 +25,12 @@ struct FCataclysmEatenWaiting
 
 	/** That skill's tags, for Eager Hands' "your other skills"; none for a hit that names no skill. */
 	TOptional<FGameplayTagContainer> SkillTags;
+
+	/** Where First Bite moves the character to: where the enemy stood. */
+	TOptional<FVector> MoveTo;
+
+	/** The rung it counts as, when that is not its own: a piece of a Boss counts as an Elite. */
+	int32 CountsAsRung = -1;
 };
 
 /** What The Maw's rules remember. One on each ability system: the first half on whoever eats, the second on the enemy. */
@@ -43,6 +49,10 @@ struct FCataclysmEatingState
 
 	/** What the hit now being resolved asked of this character. See `UCataclysmEating::AskToEat`. */
 	FCataclysmEatAsked Asked;
+
+	/** While what eating `CountsAs` gives is worked out, the rung every row reads for it instead of its own; -1 for its own. */
+	TWeakObjectPtr<const AActor> CountsAs;
+	int32 CountsAsRung = -1;
 
 	/** Who eats this character if it dies now. Set only while a hit's damage, or an execution after it, is written. */
 	TWeakObjectPtr<AActor> EatenByIfItDies;
@@ -84,7 +94,10 @@ public:
 	/** The rung from which an enemy is "Elite or stronger" (`game/Data/EnemyRarities.csv`). */
 	static constexpr int32 EliteRung = 1;
 
-	/** From how far away this character eats now, in metres, or nought when it does not eat. */
+	/**
+	 * From how far away this character eats now, in metres, or nought when it does not eat. First Bite's 12 metres while the
+	 * belly is empty, when that is further.
+	 */
 	static float ReachMetres(const UCataclysmAbilitySystemComponent* Eater);
 
 	/**
@@ -112,6 +125,12 @@ public:
 	 */
 	static bool EatIfLeftBelow(UCataclysmAbilitySystemComponent* Enemy, const FCataclysmEatAsked& Asked);
 
+	/**
+	 * Eat `Enemy` without a hit, if it can be eaten and is strictly below this character's limit, `LimitMore` added and still
+	 * never above `MostLimitPercent`. How near it must be is the caller's to say. Answers whether it died.
+	 */
+	static bool EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy, float LimitMore = 0.0f);
+
 	/** Whether `Enemy`, dying now of `Killer`'s doing, is eaten. Read where the death notice is built. */
 	static bool IsBeingEatenBy(const UCataclysmAbilitySystemComponent* Enemy, const AActor* Killer);
 
@@ -122,6 +141,18 @@ public:
 	 */
 	static void NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy,
 						  const FGameplayTagContainer* SkillTags = nullptr);
+
+	/**
+	 * A piece of `Enemy` has been bitten off, and that counts as eating an enemy of the rung `Rung`: everything `NoteEaten` does,
+	 * worked out for that rung. First Bite moves nobody for it, because nothing was eaten from afar.
+	 */
+	static void NoteEatenAs(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy, int32 Rung);
+
+	/** The rung `Enemy` counts as for this character now: its own, but inside `NoteEatenAs`. */
+	static int32 RungCounted(const UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy, int32 Own);
+
+	/** First Bite: move the character to `Where`, or as near as it fits. */
+	static void MoveToWhatWasEaten(UCataclysmAbilitySystemComponent* Eater, const FVector& Where);
 
 	/** Seconds since this character last ate, and since it last ate an Elite or stronger enemy, or -1 for never. */
 	static float SecondsSinceEaten(const UCataclysmAbilitySystemComponent* Eater);

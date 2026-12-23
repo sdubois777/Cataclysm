@@ -227,6 +227,10 @@ namespace
 		{ TEXT("mad_enemy_near"),               ECataclysmStatCondition::MadEnemyNear },
 		{ TEXT("target_has_another_enemy_within_metres"), ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres },
 		{ TEXT("not_hit_for_seconds"),          ECataclysmStatCondition::NotHitForSeconds },
+		// AND ITS BELLY'S THREE.
+		{ TEXT("seconds_after_meal_digested"),  ECataclysmStatCondition::WithinSecondsOfMealDigested },
+		{ TEXT("meals_held_at_least"),          ECataclysmStatCondition::MealsHeldAtLeast },
+		{ TEXT("belly_empty"),                  ECataclysmStatCondition::BellyEmpty },
 	};
 
 	struct FNamedStatScale
@@ -317,6 +321,9 @@ namespace
 		{ TEXT("metres_moved_since_melee_attack"), ECataclysmStatScale::PerMetreMovedSinceMeleeAttack },
 		// AND RENDERING BLOWS'.
 		{ TEXT("armour_taken_from_enemies"), ECataclysmStatScale::PerPointOfArmourTaken },
+		// THE MAW'S BELLY, 2026-12-22.
+		{ TEXT("meals_held"), ECataclysmStatScale::PerMealHeld },
+		{ TEXT("meals_digested_by_ultimate"), ECataclysmStatScale::PerMealDigestedByUltimate },
 	};
 
 	/**
@@ -543,8 +550,9 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::TargetIsFrightened:
 	case ECataclysmStatCondition::OpponentIsMad:
 	case ECataclysmStatCondition::MadEnemyNear:
+	case ECataclysmStatCondition::BellyEmpty:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the seventy says
+		// nothing for a number to be compared against. Each of the seventy-one says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -704,6 +712,10 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfEnemyEaten:
 	case C::WithinSecondsOfEliteEaten:
 	case C::WithinSecondsOfEnemyMaddened:
+	// AND THE BELLY, whose meals end on timers of their own.
+	case C::WithinSecondsOfMealDigested:
+	case C::MealsHeldAtLeast:
+	case C::BellyEmpty:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -1090,6 +1102,17 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock.
 		return State.SecondsSinceEliteEaten >= 0.0f
 			&& State.SecondsSinceEliteEaten <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfMealDigested:
+		// The same two rules as every clock.
+		return State.SecondsSinceMealDigested >= 0.0f
+			&& State.SecondsSinceMealDigested <= Value;
+
+	case ECataclysmStatCondition::MealsHeldAtLeast:
+		return static_cast<float>(State.MealsHeld) >= Value;
+
+	case ECataclysmStatCondition::BellyEmpty:
+		return State.MealsHeld <= 0;
 
 	case ECataclysmStatCondition::OpponentHealthBelowPercent:
 		// STRICTLY BELOW, as `TargetHealthBelowPercent` is; not known refuses.
@@ -2599,6 +2622,12 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// THE ENEMIES IN THE CHARACTER'S SIPHON. The Death trees' slice C2 (2026-11-25).
 	case ECataclysmStatScale::PerEnemyInSiphon:
 		return StackedValue(Modifier, State.EnemiesInSiphon);
+
+	// THE MEALS IN THE MAW'S BELLY (2026-12-22).
+	case ECataclysmStatScale::PerMealHeld:
+		return StackedValue(Modifier, State.MealsHeld);
+	case ECataclysmStatScale::PerMealDigestedByUltimate:
+		return StackedValue(Modifier, State.MealsDigestedByUltimate);
 
 	// PER ENEMY STANDING WITHIN THE ROW'S OWN REACH. Issue #1597, and the
 	// third scale that is a count of things after debuffs carried and

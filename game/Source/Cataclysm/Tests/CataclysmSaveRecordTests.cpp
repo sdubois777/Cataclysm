@@ -833,6 +833,11 @@ bool FCataclysmSaveCharacterFixtureReadsCorrectly::RunTest(const FString&)
 	TestEqual(TEXT("the vitality in the file"), Points.Vitality, 20);
 	TestEqual(TEXT("and nothing in agility"), Points.Agility, 0);
 
+	// AND THE POINTS THE MAW ATE, a field of their own (2026-12-22).
+	TestEqual(TEXT("three eaten in ferocity"), Read->EatenAttributePoints.Ferocity, 3);
+	TestEqual(TEXT("one in luck"), Read->EatenAttributePoints.Luck, 1);
+	TestEqual(TEXT("and none elsewhere"), Read->EatenAttributePoints.Total(), 4);
+
 	// AND THE TOTAL IS THE CHARACTER'S LEVEL, which is not a coincidence in the
 	// fixture: the design gives one attribute point per level, so a fully spent
 	// level 42 character has spent exactly 42. A fixture that broke that rule

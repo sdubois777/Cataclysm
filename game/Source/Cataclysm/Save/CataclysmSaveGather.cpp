@@ -735,6 +735,7 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 			Character.GetPlayerState<ACataclysmPlayerState>())
 	{
 		Record.SpentAttributePoints = State->GetSpentAttributePoints();
+		Record.EatenAttributePoints = State->GetEatenAttributePoints();
 
 		// AND THE LEVEL AND THE PROGRESS INTO IT, since 2026-08-24. Issue #50.
 		//

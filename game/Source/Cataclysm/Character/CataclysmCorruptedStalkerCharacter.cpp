@@ -33,6 +33,8 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmMawGear.h"
 #include "Player/CataclysmPowerScore.h"
 #include "UObject/Package.h"
 
@@ -691,6 +693,12 @@ void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FV
 	const TArray<int32> Dropped = WornPiecesThatDrop(Pieces.Num(), Stream);
 	for (int32 Each = 0; Each < Dropped.Num(); ++Each)
 	{
+		// THE MAW MAY EAT IT (2026-12-22), as any piece that drops.
+		if (UCataclysmMawGear::EatsTheDrop(World, Pieces[Dropped[Each]], UCataclysmItemModifiers::LoadBaseTable(),
+										   UCataclysmDropRoll::LoadAffixTable()))
+		{
+			continue;
+		}
 		ACataclysmDroppedItem* Drop = UCataclysmDropSpawner::PutOnTheFloor(
 			World, At + UCataclysmDropSpawner::ScatterOffset(Each, Dropped.Num()), Pieces[Dropped[Each]], NAME_None, 0);
 		if (Drop)

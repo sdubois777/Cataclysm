@@ -2216,6 +2216,13 @@ public:
 	FCataclysmAttributePoints SpentAttributePoints;
 
 	/**
+	 * The attribute points that gear eaten by The Maw gave, for ever (2026-12-22). Apart from the points spent, because a reset
+	 * of the attributes leaves them. NO NEW VERSION: a character written before it has eaten nothing, which is the default.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FCataclysmAttributePoints EatenAttributePoints;
+
+	/**
 	 * The weapon type the player chose when the character was created.
 	 *
 	 * A WeaponType in `game/Data/ItemBases.csv`, such as `Greataxe`.

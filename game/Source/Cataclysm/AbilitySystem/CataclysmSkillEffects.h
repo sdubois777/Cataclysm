@@ -3350,6 +3350,9 @@ public:
 	 * `ApplyStagger` gives: refusing on an unknown would make the row
 	 * stronger than it says.
 	 *
+	 * AND A HIT THAT THE MAW TURNED ASIDE LAYS NOTHING, whatever the ceiling
+	 * (`UCataclysmMawPrey::TurnedAHitOf`, 2026-12-22).
+	 *
 	 * @return true when the application must be refused. Every caller then
 	 *         answers false, before it shortens, moves, tags or notes
 	 *         anything, so a refused application raises no `crowd_control`

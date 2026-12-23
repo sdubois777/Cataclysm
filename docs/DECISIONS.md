@@ -2,6 +2,137 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
+
+**SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
+that eating gear is rare and permanent is the owner's rule of 2026-12-21.
+
+**WHAT WORKS NOW:** "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points"
+on the starting node, +0.1% for each point in Particular Taste (33) and +0.15% in Taste for Gold (64). Legendary 1 point, Mythical 2,
+Ascendant 3, Cataclysmic 4, all in one random attribute of the eight. The points count only while The Maw is the character's class for Void,
+stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,504 from 1,501. The rule is
+`UCataclysmMawGear`.
+
+**JUDGEMENTS**, the building session's.
+- **A drop is what the game makes: from a creature, a reward or a chest, the last boss's hoard, and what a Corrupted Stalker wore.** What a
+  player puts on the floor, and what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten.
+- **A floor that is built again from a saved walk feeds nobody**, though it lays its piles and its special creatures' gear out anew. Otherwise
+  leaving the game and coming back would roll the same pieces a second time, and the points are for ever.
+- **A piece that is eaten counts as given.** What promises one piece, as the hidden chamber's reward does, gives no other in its place.
+- **Pieces that a boss always drops can be eaten too**, because "each dropped piece" names no exception.
+- **The rarity is that of the piece as it drops.** A crafting material and a gem are no gear.
+- **The line stays on screen for 8 seconds**, as long as the line about the cost of a death. Several pieces are named one after the other.
+- **The points are not the player's to spend.** They go into their attribute at once and lower or raise nothing of the level's points. The
+  character sheet says "ferocity 2 + 7 eaten".
+- **The saved character's version stays 19**: a character saved before has eaten nothing, which is the default of the new field.
+- **The double that Consumption raises has them** when they counted at that moment, because it is made from the player's build.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The page's own sources are named in the first entry of the four.
+
+---
+
+## 2026-12-22 — The Maw's other keystones and choices, the third of four steps: five more ways to eat, pieces bitten off a Boss, and three defences, so all 74 of the tree's nodes work but for the gear
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What this step leaves is the
+gear (step 4), which is part of the sentence of three small nodes.
+
+**WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
+First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15
+rows; `PassiveEffects.csv` holds 1,501 from 1,486. No new condition, scale or event: each row is a switch or a distance that one rules file
+reads, `CataclysmMawPrey`.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A skill pulls (3) by a pull, or by ground it leaves that draws enemies in.** A push does not count, nor does Drawn Breath, which is a
+  choice of this tree and no skill. The one second begins again at each moment of a steady pull. While it runs, a hit eats that enemy from
+  any distance too.
+- **The line of a tether pulls (3) while it drags its two enemies.** The coordinating session's ruling of 2026-12-22. An enemy that its line
+  holds without dragging is not pulled.
+- **Carrion (5) eats a dead body once.** The kill still belongs to whoever made it: a companion's kill stays the companion's, and the Maw
+  gets the meal and the Fervour of eating.
+- **Five Courses (6) counts a piece bitten off a Boss**, because that counts as eating an Elite. It also returns every charge of a skill
+  that has several, as every other reset does.
+- **Iron Stomach (9) takes the whole effect**, all of its stacks. A harmful effect is what a cleanse takes off, a stun and a fear among them,
+  and the one longest on the character is the one laid or renewed longest ago.
+- **Bite Through (10) counts everything the character takes from the Boss's health**, damage over time and damage that is no hit included. A
+  Boss has twenty pieces however often it heals. A piece is worth an Elite everywhere: its Fervour, its meals with Rich Meat, They Watched and
+  the nodes that ask for an Elite eaten. First Bite moves nobody for it. Damage that a Boss does not lose, because it is held at a share of
+  its health until something else happens, bites nothing off.
+- **Gnaw (11) has one clock for the character and not one for each enemy.** When the same hit eats the enemy, Gnaw does nothing, so it never
+  takes a meal away. Its damage helps the hit to bring an enemy below the limit.
+- **Lean (14) lets the character walk out of an enemy it stands in** when the belly stops being empty. Until then it still passes.
+- **Eat the Hand (15) is asked before Something in the Way (19)**, so no meal is spent on a hit that is eaten anyway. A character has only one
+  of the choices at 50 points, but it can hold both of these.
+- **"Would take more than 10%" (19) is what gets through armor and resistances**, the energy shield's part included. A meal destroyed so is
+  not digested. Neither of the two stops damage over time.
+- **A mouth (20) opens at the centre of each place the skill strikes**, and one that opens within half a metre of an open one keeps that one
+  open. A skill that strikes one place ten times a second leaves one mouth.
+- **Bite Off More (23) is ready from the moment the bar is full until a hit uses it.** Hunger takes from a full bar within a quarter of a
+  second, so "at full Fervour" asked at the hit alone would hardly ever hold in a dungeon. The screen says "Bite ready" beside the belly. A
+  Berserker's Berserking that spends the same bar on the same attack pays for both; when that attack strikes nobody it can eat, the bite is
+  spent with it and does not wait for a later one. The 1,000% on a Boss is no hit.
+- **A hit that was turned lays nothing either**: no stun, knockdown, shove, fear or silence, no harmful effect and no damage over time. For
+  Eat the Hand (15) the page says "the hit does nothing", and the coordinating session ruled on 2026-12-22 that this means all of it.
+  Something in the Way (19) is built the same.
+- **Withered Touch lowers what these two deal, as it lowers the character's other damage**: Gnaw's share of weapon damage, and the 1,000%.
+  Gnaw's 3% of the enemy's own health stays.
+- **Swallowed Pain (24) forgets only what it put off itself.** What an enchantment or another tree put off stays owed.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the first entry below. They settle no number here.
+
+---
+
+## 2026-12-22 — The Maw's belly, the second of four steps: an enemy eaten is a meal for 10 seconds, ten find room, and 60 of the tree's 74 nodes work, with eight of the twelve options of its four choices
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left are the
+other keystones and choices (step 3) and the gear (step 4).
+
+**WHAT IT IS.** Each enemy eaten goes into the belly as one meal and stays 10 seconds, each meal with its own time. There is room for 10;
+when there is no room, the oldest is digested at once. The number stands on screen beside the Fervour, with the seconds until the next
+is digested. A meal that is spat out is not digested, and dying empties the belly without digesting.
+
+**WHAT WORKS NOW:** Rich Meat (2), Bile (7), Slow Stomach (8), Drawn Breath (16), Spit It Out (17), First Bite (18), Fast Stomach (21),
+Everything at Once (22), Jaws of the Abyss (25), All of It (26), Ouroboros (27) and the twelve small nodes that count meals, digest them or
+want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,486 from 1,452.
+
+**THREE NEW CONDITIONS A ROW MAY ASK**, each refused when the belly is not known.
+- `seconds_after_meal_digested`, a number of seconds: the character digested a meal at most that long ago. It also names the event
+  `meal_digested`, raised once for each meal digested.
+- `meals_held_at_least`, a number of meals from 1 to 10: that many are in the belly now.
+- `belly_empty`, no number: none is.
+
+**AND TWO NEW SCALES:** `meals_held`, the meals in the belly, and `meals_digested_by_ultimate`, those the last Ultimate digested first.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A meal's time is counted down every quarter of a second**, the step of all regeneration. So it is digested at most a quarter of a second
+  late.
+- **"Elite or stronger" is the enemy's rarity when it was eaten**, and with Rich Meat each of its meals keeps it.
+- **Everything at Once digests before the Ultimate's first damage, and the 10% for each meal hold until the next Ultimate is used**,
+  because an Ultimate may deal its damage for many seconds.
+- **An increase that digesting starts is there for that same Ultimate**, because the meals are digested first.
+- **All of It sends one meal at each of the nearest enemies in turn**, and round again until the ten are gone. With one enemy alone it takes
+  three and seven are lost, as "no enemy is hit by more than three" says. Two that stand within 2 metres of each other share theirs.
+- **It happens by itself**, whenever the belly is full and an enemy is within 12 metres.
+- **Jaws of the Abyss and Bile strike what they kill as the player's kill.** Jaws eats it, so it is a meal and pays Fervour; what Bile kills
+  is not eaten.
+- **While the belly is empty, First Bite moves the player to every enemy eaten at most 12 metres away, however it was eaten.** The
+  coordinating session's ruling of 2026-12-22. One eaten further away, by a pull or a mouth in the ground, moves nobody.
+- **It moves nobody through a wall, over a chasm or out of the ring of a 1 On 1**, and not where there is no room, by the check a teleport
+  makes. The enemy is eaten all the same and the player stays.
+- **Spit It Out and All of It choose only enemies in the character's sight.** One behind a wall is passed over, and with nobody else near the
+  meals stay in the belly. What splashes, and what Bile and Jaws of the Abyss strike, asks for no sight, as before.
+- **Withered Touch lowers Bile, Spit It Out and All of It**, because they are the character's own damage.
+- **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
+  drawn, because it cannot be eaten.
+
+**AND THREE THINGS THE PAGE ITSELF SAYS OF OUROBOROS**, so they are no judgements: what slows or stops the decay of Fervour does not touch
+it, for it takes health; it is neither damage nor a cost, so a Masochist gains no Fervour from it; and Fast Stomach's "twice" holds for its
+seconds too. It stops at 1 health, and like hunger it does nothing outside a dungeon.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
+digested or spat out. They settle no number here.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.

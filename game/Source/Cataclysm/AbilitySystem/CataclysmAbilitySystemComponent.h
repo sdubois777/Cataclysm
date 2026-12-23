@@ -21,8 +21,10 @@
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
 #include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
@@ -6712,9 +6714,10 @@ public:
 	 * NOT AN AILMENT AND NOT A GAMEPLAY EFFECT, so nothing that counts, cleanses, shortens or lengthens debuffs
 	 * sees it.
 	 *
+	 * @param bSwallowed whether The Maw's Swallowed Pain put it off, which `ForgetSwallowedDamage` asks
 	 * @return false, holding nothing, for an amount or seconds of nought or less and for a component with no world
 	 */
-	bool HoldDelayedDamage(float Amount, float Seconds);
+	bool HoldDelayedDamage(float Amount, float Seconds, bool bSwallowed = false);
 
 	/**
 	 * What this character still owes of its delayed damage, as of the last time it was drained: every parcel's
@@ -7055,12 +7058,30 @@ public:
 	/** What The Maw's rules remember, of what this character ate and of who is eating it. Kept by `UCataclysmEating`. */
 	FCataclysmEatingState Eating;
 
+	/** The meals in The Maw's belly. Kept by `UCataclysmBelly`. */
+	FCataclysmBellyState Belly;
+
+	/** What the rest of The Maw's keystones and choices remember. Kept by `UCataclysmMawPrey`. */
+	FCataclysmMawPreyState MawPrey;
+
 	/**
 	 * Raise `enemy_eaten` for each enemy eaten and not told yet, in the order eaten, unless this character is acting on an
 	 * event: that one's end calls this again. One that a row answering it kills and eats joins the end of the queue, and
 	 * that ends because each enemy dies once. Dropped whole if this character has no avatar.
 	 */
 	void DrainEnemiesEaten();
+
+	/** Pay for each meal digested that waits: Bile's damage and then the event `meal_digested`. The same shape. */
+	void DrainMealsDigested();
+
+	/**
+	 * End every running cooldown but an Ultimate's, on whichever key it sits, one kept off the keys included: Five Courses of
+	 * The Maw's tree. Every charge comes back, as with any reset. Answers how many cooldowns were running.
+	 */
+	int32 MakeSkillsReadyButTheUltimate();
+
+	/** Forget what is left of the damage Swallowed Pain put off, and nothing any other rule put off. */
+	void ForgetSwallowedDamage();
 
 	/** The enemy shots it has caught that still circle it. Kept by `UCataclysmOrbit`. */
 	FCataclysmOrbitState Orbit;
@@ -9627,6 +9648,8 @@ protected:
 		int32 DungeonId = INDEX_NONE;
 		/** Whether the blow it was taken off was the player's corrupted double's. Issue #2693. */
 		bool bTheDoubles = false;
+		/** Whether The Maw's Swallowed Pain put it off. */
+		bool bSwallowed = false;
 	};
 
 	/**

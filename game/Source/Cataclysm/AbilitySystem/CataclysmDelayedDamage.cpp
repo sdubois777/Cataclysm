@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -31,7 +32,7 @@ float UCataclysmDelayedDamage::AmountDelayed(float ToHealth, float SharePercent,
 
 float UCataclysmDelayedDamage::ShareThatWouldBeDelayed(UAbilitySystemComponent* AbilitySystem, float ToHealth,
 													   bool bIsDamageOverTime, bool bIsAnAurasPulse,
-													   float* OutSeconds, float* OutHeldBack)
+													   float* OutSeconds, float* OutHeldBack, float* OutSwallowed)
 {
 	if (OutSeconds)
 	{
@@ -40,6 +41,10 @@ float UCataclysmDelayedDamage::ShareThatWouldBeDelayed(UAbilitySystemComponent* 
 	if (OutHeldBack)
 	{
 		*OutHeldBack = 0.0f;
+	}
+	if (OutSwallowed)
+	{
+		*OutSwallowed = 0.0f;
 	}
 
 	// A TICK IS NOT DELAYED, ruled 2026-10-12. Damage already spread over seconds is not spread again.
@@ -63,21 +68,29 @@ float UCataclysmDelayedDamage::ShareThatWouldBeDelayed(UAbilitySystemComponent* 
 	{
 		*OutHeldBack = HeldBack;
 	}
+	// AND WHAT SWALLOWED PAIN TAKES LATER, OF A HIT TOO.
+	const float Swallowed =
+		bIsAnAurasPulse ? 0.0f : FMath::Min(ToHealth - HeldBack, UCataclysmMawPrey::ShareSwallowed(Cataclysm, ToHealth));
+	if (OutSwallowed)
+	{
+		*OutSwallowed = Swallowed;
+	}
+	const float Before = HeldBack + Swallowed;
 
 	// THE SHARE FIRST, so a character with no such row is asked for one stat and no more. No tags and no blow:
 	// the rule is about every blow its wearer takes, whatever struck it.
 	const float SharePercent = Cataclysm->StatForSkill(FName(SharePercentStat), FGameplayTagContainer(), 0.0f);
 	if (SharePercent <= 0.0f)
 	{
-		return HeldBack;
+		return Before;
 	}
 	const float Seconds = Cataclysm->StatForSkill(FName(SecondsStat), FGameplayTagContainer(), 0.0f);
 	if (OutSeconds)
 	{
 		*OutSeconds = Seconds;
 	}
-	// EACH OF THE TWO IS A SHARE OF THE WHOLE HIT, AND TOGETHER THEY ARE NEVER MORE THAN THE HIT.
-	return HeldBack + FMath::Min(ToHealth - HeldBack, AmountDelayed(ToHealth, SharePercent, Seconds));
+	// EACH OF THE THREE IS A SHARE OF THE WHOLE HIT, AND TOGETHER THEY ARE NEVER MORE THAN THE HIT.
+	return Before + FMath::Min(ToHealth - Before, AmountDelayed(ToHealth, SharePercent, Seconds));
 }
 
 float UCataclysmDelayedDamage::DelayShare(UAbilitySystemComponent* AbilitySystem, float ToHealth,
@@ -87,15 +100,19 @@ float UCataclysmDelayedDamage::DelayShare(UAbilitySystemComponent* AbilitySystem
 	// what is taken here cannot come apart.
 	float Seconds = 0.0f;
 	float HeldBack = 0.0f;
-	const float Amount =
-		ShareThatWouldBeDelayed(AbilitySystem, ToHealth, bIsDamageOverTime, bIsAnAurasPulse, &Seconds, &HeldBack);
+	float Swallowed = 0.0f;
+	const float Amount = ShareThatWouldBeDelayed(AbilitySystem, ToHealth, bIsDamageOverTime, bIsAnAurasPulse, &Seconds,
+												 &HeldBack, &Swallowed);
 	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
 	if (Amount <= 0.0f || !Cataclysm)
 	{
 		return 0.0f;
 	}
-	const float Kept = Cataclysm->HoldBackDamage(HeldBack) ? HeldBack : 0.0f;
-	return Kept + (Cataclysm->HoldDelayedDamage(Amount - HeldBack, Seconds) ? Amount - HeldBack : 0.0f);
+	const float Kept = (Cataclysm->HoldBackDamage(HeldBack) ? HeldBack : 0.0f)
+		+ (Cataclysm->HoldDelayedDamage(Swallowed, UCataclysmMawPrey::SwallowedSeconds, /*bSwallowed=*/true) ? Swallowed
+																											: 0.0f);
+	const float Rest = Amount - HeldBack - Swallowed;
+	return Kept + (Cataclysm->HoldDelayedDamage(Rest, Seconds) ? Rest : 0.0f);
 }
 
 float UCataclysmDelayedDamage::DrainStep(AActor* Character)

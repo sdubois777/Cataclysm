@@ -13,7 +13,8 @@ FCataclysmPlayerBuild FCataclysmPlayerBuild::NumbersOf(const ACataclysmPlayerSta
 {
 	FCataclysmPlayerBuild Build;
 	Build.Level = State.GetCharacterLevel();
-	Build.SpentAttributePoints = State.GetSpentAttributePoints();
+	// WITH WHAT THE MAW ATE, while it counts: a build is what the stats are worked out from.
+	Build.SpentAttributePoints = State.AttributePointsThatCount();
 	Build.CreationDamageType = State.GetChosenDamageType();
 	Build.PassiveAllocation = State.GetPassiveAllocation();
 	// THE CLASS A PLAYER'S REFRESH APPLIES: the console's when set by hand, otherwise the character's own, from its

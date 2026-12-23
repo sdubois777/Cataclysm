@@ -3630,6 +3630,8 @@ namespace CataclysmPassiveConditionTest
 			// THE MAW'S "ENEMIES THAT CANNOT MOVE" (2026-12-22): the character struck is held, rooted, stunned or knocked down.
 			// It names a state, so it compares nothing.
 			|| Name == TEXT("target_cannot_move")
+			// AND ITS BELLY'S "WHILE YOUR BELLY IS EMPTY", the same day: no number either.
+			|| Name == TEXT("belly_empty")
 			// THE DEMONIC TREE REWORK OF 2026-11-24, "ENEMIES CARRYING YOUR CURSE": the character struck carries a
 			// curse the asker laid. It names a state, so it compares nothing.
 			|| Name == TEXT("target_carries_your_curse")
