@@ -1,0 +1,113 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestSkip.h"
+#include "Tests/CataclysmTestWorld.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsRowsTest,
+	"Cataclysm.SkillMovements.EveryRowNamesADesignedSkillAndAPieceOfItsClip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The clips made from a hero pack are not in git, so a checkout without them reads the rows only. */
+bool FCataclysmSkillMovementsRowsTest::RunTest(const FString&)
+{
+	int32 Missing = 0;
+	for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
+	{
+		const FString What = FString::Printf(TEXT("%s, %s"), Row.SkillRow, Row.Path);
+		FCataclysmWeaponSkill Skill;
+		const FString Type = FString(Row.SkillRow).Left(FString(Row.SkillRow).Find(TEXT("_")));
+		TestTrue(*(What + TEXT(": the skill is in the weapon skills table")),
+				 UCataclysmTriggeredSkill::FindSkillRowNamed(FName(Row.SkillRow), Type, Skill));
+		TestTrue(*(What + TEXT(": it plays a piece")), Row.From >= 0.0f && (Row.Until <= 0.0f || Row.Until > Row.From));
+		if (const UAnimSequence* Clip = FCataclysmSkillMovements::ClipAt(Row.Path))
+		{
+			TestTrue(*(What + TEXT(": the piece lies within the clip")),
+					 FMath::Max(Row.From, Row.Until) <= Clip->GetPlayLength());
+		}
+		else
+		{
+			++Missing;
+		}
+	}
+	if (Missing > 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(
+			*this, FString::Printf(TEXT("%d clips made from hero packs are not here: run tools/generate_player_movements.py"), Missing));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsTurnTest,
+	"Cataclysm.SkillMovements.SeveralOfOnePartArePlayedInTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillMovementsTurnTest::RunTest(const FString&)
+{
+	const FName Flicker(TEXT("Demonic_Dagger_Ultimate"));
+	const auto Again = [Flicker](int32 Turn) { return FCataclysmSkillMovements::Find(Flicker, ECataclysmMovementPart::Again, Turn); };
+	TestTrue(TEXT("Everywhere at Once strikes three ways, one after the other, and begins again"),
+			 Again(0) && Again(1) && Again(2) && Again(0) != Again(1) && Again(1) != Again(2) && Again(2) != Again(0)
+				 && Again(3) == Again(0));
+	TestNull(TEXT("ASHWALK MOVES NOTHING AS IT BEGINS: it leaves at once"),
+			 FCataclysmSkillMovements::Find(FName(TEXT("Demonic_Dagger_Movement")), ECataclysmMovementPart::Start, 0));
+	TestNotNull(TEXT("and moves where it arrives"),
+				FCataclysmSkillMovements::Find(FName(TEXT("Demonic_Dagger_Movement")), ECataclysmMovementPart::End, 0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsPlayTest,
+	"Cataclysm.SkillMovements.APlayerPlaysThePieceAndASkillWithoutOneHoldsNoOldWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillMovementsPlayTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	if (!TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+	Player->PlayAttackAnimation();
+	TestFalse(TEXT("a skill with no movement of its own begins none"),
+			  Player->PlaySkillMovement(FName(TEXT("Demonic_Dagger_Heavy")), ECataclysmMovementPart::Start, 0.7f));
+	TestEqual(TEXT("AND ITS BLOW DOES NOT WAIT FOR THE SWING BEFORE IT"), Player->SecondsUntilTheSwingConnects(), 0.0f);
+
+	const FName Echo(TEXT("Demonic_Dagger_Special"));
+	const UAnimInstance* Body = Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	if (!FCataclysmSkillMovements::HasOwn(Echo) || !Body)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("Echo's clips or the Mannequin are not here"));
+		return true;
+	}
+	TestTrue(TEXT("Echo begins its own"), Player->PlaySkillMovement(Echo, ECataclysmMovementPart::Start));
+	const FAnimMontageInstance* Playing = Body->GetActiveMontageInstance();
+	if (TestTrue(TEXT("the body plays it"), Playing && Playing->Montage))
+	{
+		TestEqual(TEXT("ITS PIECE ENDS BEFORE THE CLIP'S PUSH FORWARD, 0.45 seconds in"),
+				  Playing->Montage->GetPlayLength() - Playing->Montage->BlendOutTriggerTime, 0.45f, 0.001f);
+	}
+	TestTrue(TEXT("and its return"), Player->PlaySkillMovement(Echo, ECataclysmMovementPart::End));
+	const FAnimMontageInstance* Back = Body->GetActiveMontageInstance();
+	TestTrue(TEXT("WHICH BEGINS IN THE CLIP, a tenth of a second in"), Back && FMath::IsNearlyEqual(Back->GetPosition(), 0.1f, 0.001f));
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

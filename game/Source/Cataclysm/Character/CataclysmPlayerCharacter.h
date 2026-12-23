@@ -9,6 +9,8 @@
 #include "Character/CataclysmHitLog.h"
 #include "CataclysmPlayerCharacter.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
+
 class UAbilitySystemComponent;
 class UAnimSequence;
 class USkeletalMeshComponent;
@@ -806,6 +808,16 @@ public:
 	 */
 	void PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags, float UseTime = 1.0f);
 
+	/**
+	 * Plays a movement `SkillRow` has of its own (`FCataclysmSkillMovements`), the next of that part when it has several.
+	 * For `Start` it also sets when the swing connects, and to nought when the skill has none.
+	 *
+	 * @param SwingSeconds  the time it is fitted to, times `UseTime`, as `AttackClipPlayRate` fits a swing; nought plays it as
+	 *                      fast as it was made
+	 * @return whether one began
+	 */
+	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
+
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.
 	// ----------------------------------------------------------------------
@@ -1047,6 +1059,9 @@ protected:
 
 	/** Which attack clip comes next. Wraps. */
 	int32 NextAttackAnimation = 0;
+
+	/** How many movements of the skills' own this player has begun, so that several of one part are played in turn. */
+	int32 SkillMovementsBegun = 0;
 
 	/**
 	 * What is drawn in each hand. Issue #1125.

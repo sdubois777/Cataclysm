@@ -71,6 +71,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -12799,6 +12800,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Start, ArrivedAt, Self);
 	DrawItsOwnEffects(ECataclysmVisualMoment::Way, Start, ArrivedAt, Self);
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
+	MakeItsOwnMovement(ECataclysmMovementPart::End);
 
 	// AND A TRADE SAYS WHO WENT WHERE, so a playtest's log shows whether the two exchanged places. Issue #2792:
 	// the owner's log held a cost line for each of 18 casts and nothing that said where anyone ended.
@@ -13343,6 +13345,8 @@ void UCataclysmMovementSkill::FlickerOnce()
 		One.Add(Next);
 		HitScaled(One, TArray<AActor*>());
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Next->GetActorLocation(), Next->GetActorLocation(), Next);
+		MakeItsOwnMovement(ECataclysmMovementPart::Again,
+						   FMath::Max(0.0f, GetWorld()->GetTimerManager().GetTimerRate(FlickerTimer)));
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
 		if (bThroughEnemies)
 		{
@@ -15504,6 +15508,7 @@ void UCataclysmMovementSkill::FinishFlicker()
 	if (const AActor* Self = Avatar())
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Self->GetActorLocation(), Self->GetActorLocation(), Self);
+		MakeItsOwnMovement(ECataclysmMovementPart::End);
 	}
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),

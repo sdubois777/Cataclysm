@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
 enum class ECataclysmVisualMoment : uint8;
 class FCataclysmAreaStrike;
 struct FCataclysmStrikeReach;
@@ -1413,6 +1414,12 @@ public:
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 						   const AActor* Body = nullptr) const;
+
+	/**
+	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
+	 * with none, and for anybody but a player. See `FCataclysmSkillMovements`.
+	 */
+	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;

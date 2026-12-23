@@ -43,6 +43,7 @@
 // For the part of a cost that is taken later instead of now. Issue #991.
 #include "AbilitySystem/CataclysmHealthDebt.h"
 // For the stack a cost paid soon after the last one builds. Issue #1002.
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -446,6 +447,15 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Body;
 	FCataclysmSkillVisuals::Play(Avatar(), SkillRow, Moment, TypeItsEffectsAreDrawnAs(), Place);
+}
+
+void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds) const
+{
+	ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
+	if (Player && FCataclysmSkillMovements::HasOwn(SkillRow))
+	{
+		Player->PlaySkillMovement(SkillRow, Part, FitSeconds);
+	}
 }
 
 FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
@@ -1025,7 +1035,18 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			? Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo())
 			: nullptr;
 		const bool bPlacedDuringAnother = Placing && Placing->AnotherSkillIsInUse(Handle);
-		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle && !bPlacedDuringAnother)
+
+		// A MOVEMENT OF ITS OWN COMES FIRST, for every shape, and a skill that has some and none for its start moves nothing
+		// here (2026-12-22): see `FCataclysmSkillMovements`.
+		if (!bPlacedDuringAnother && FCataclysmSkillMovements::HasOwn(SkillRow) && Cast<ACataclysmPlayerCharacter>(Self))
+		{
+			CastChecked<ACataclysmPlayerCharacter>(Self)->PlaySkillMovement(
+				SkillRow, ECataclysmMovementPart::Start,
+				UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
+					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats()),
+				GetUseTime());
+		}
+		else if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle && !bPlacedDuringAnother)
 		{
 			// A PLAYER'S CLIP IS FITTED TO THIS SKILL'S RATE, asked with its own tags (attack speed's intervals,
 			// 2026-12-14), as `SecondsOfTheWholeSwing` below asks. A creature's is fitted as before.

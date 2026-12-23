@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -554,6 +555,45 @@ void ACataclysmPlayerCharacter::PlayAttackAnimationForSkill(const FGameplayTagCo
 {
 	SwingConnectsInSeconds = PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations,
 													NextAttackAnimation, &SkillTags, UseTime);
+}
+
+bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds,
+												  float UseTime)
+{
+	if (Part == ECataclysmMovementPart::Start)
+	{
+		// NOUGHT UNLESS A CLIP BEGINS BELOW, so a blow never waits for the swing before it. Issue #1133.
+		SwingConnectsInSeconds = 0.0f;
+	}
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, Part, SkillMovementsBegun);
+	UAnimSequence* Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : nullptr;
+	UAnimInstance* AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Clip || !AnimInstance)
+	{
+		return false;
+	}
+	const float Whole = Clip->GetPlayLength();
+	const float Until = Movement->Until > 0.0f ? FMath::Min(Movement->Until, Whole) : Whole;
+	const float Length = Until - Movement->From;
+	if (Length <= 0.0f)
+	{
+		return false;
+	}
+	const float Rate = AttackClipPlayRate(Length, SwingSeconds, UseTime);
+	if (Part == ECataclysmMovementPart::Start)
+	{
+		// A CUT THAT LEAVES THE CLIP'S MARKER OUT HAS NONE, and connects in its middle as every unmarked clip does.
+		const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(Clip);
+		const bool bInTheCut = Marked >= Movement->From && Marked <= Until;
+		SwingConnectsInSeconds = UCataclysmSwingTiming::SecondsUntilSwingConnects(
+			Length, bInTheCut ? Marked - Movement->From : -1.0f, Rate, SwingSeconds * FMath::Max(UseTime, 0.0f));
+	}
+	++SkillMovementsBegun;
+	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
+	// usual blending at the very end.
+	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds, Rate,
+													/*LoopCount=*/1, Until < Whole ? Whole - Until : -1.0f, Movement->From);
+	return true;
 }
 
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)
