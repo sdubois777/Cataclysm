@@ -403,8 +403,8 @@ def rake(strike, kind):
 
 FLAT = Pose(body=(0, 22, 19), lean=(74, 0, 0), back=(8, 0, 0), head=(-18, 6, 14), hand_l=(66, -34, 7), hand_r=(-70, -22, 7), foot_l=(34, 46, 9), foot_r=(-30, 62, 9),
             hands=(-72, -80), feet=(40, 60), fingers=(-8, -4), mouth=(0.9, 0.9), laid=1.0)
-ON_ITS_SIDE = Pose(body=(14, 18, 27), lean=(58, 70, 22), back=(26, 10, 0), head=(-6, 4, 0), hand_l=(58, -30, 9), hand_r=(12, -50, 9), foot_l=(48, 34, 10), foot_r=(-22, 0, 10),
-                   hands=(-60, -40), feet=(50, 40), fingers=(10, 20), mouth=(0.85, 0.85), laid=0.8, curl=0.2, more={"upperarm_r": (-0.7, -0.4, 0.3), "thigh_r": (0.2, -1.0, 0.1)})
+ON_ITS_SIDE = Pose(body=(8, 20, 26), lean=(70, 84, 30), back=(20, 0, 0), head=(14, 12, 10), hand_l=(84, -36, 8), hand_r=(34, -66, 8), foot_l=(34, 66, 9), foot_r=(-6, 62, 14),
+                   hands=(-76, -74), feet=(62, 66), fingers=(10, 8), mouth=(0.85, 0.85), laid=0.5, curl=0.3, more={"upperarm_r": (-0.2, -1.0, 0.5), "thigh_r": (-0.6, -0.8, 0.0), "thigh_l": (0.6, -0.8, 0.0)})
 ON_ITS_BACK = Pose(body=(-4, 16, 24), lean=(-74, -8, 0), back=(2, 0, 0), head=(12, 0, -10), hand_l=(74, 22, 8), hand_r=(-72, 12, 8), foot_l=(34, -34, 10), foot_r=(-30, -26, 9),
                    hands=(-80, -70), feet=(-50, -40), fingers=(16, 30), mouth=(0.8, 0.8), curl=1.0, more={"upperarm_l": (0.6, 0.8, 0.0), "upperarm_r": (-0.6, 0.8, 0.0)})
 
