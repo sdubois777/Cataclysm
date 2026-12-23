@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -843,6 +844,7 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Deployer->Deployed.Add(Minion);
 		}
 	}
+	UCataclysmMinionBodyComponent::StandsAlready(*Minion);
 	return Minion;
 }
 

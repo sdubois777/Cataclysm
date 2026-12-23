@@ -41,6 +41,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "AbilitySystem/CataclysmRisingCurse.h"
 // For the greatsword Buried Fire leaves standing in the ground. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -7754,6 +7757,13 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// only five: how long the ground round the sword lasts and how long the sword stands, as Buried Fire's ten is both.
 	Sword->ReturnAfter(Params.GroundDuration);
 
+	// IT IS SEEN STANDING THERE, slanting the way it flew. A picture and nothing else.
+	float FloorZ = static_cast<float>(Where.Z);
+	CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, FloorZ);
+	const FVector Foot(Where.X, Where.Y, FloorZ);
+	UCataclysmMinionBodyComponent::GiveTo(*Sword, SkillRow, FCataclysmMinionBodies::StandingSword, Foot,
+										  static_cast<float>((Where - Self->GetActorLocation()).Rotation().Yaw), /*InsteadOf=*/nullptr);
+
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' embedded its weapon at %s; it comes back by itself in %.1f seconds."),
 		   *SkillName, *Where.ToCompactString(), Params.GroundDuration);
 	return Sword;
@@ -10579,6 +10589,15 @@ void UCataclysmSelfBuffSkill::RaiseItsWall()
 		return;
 	}
 	WallThisCast = Wall;
+
+	// A STRAIGHT WALL IS SEEN AS THE ROW'S OWN MODEL, where there is one. The plain blocks go on stopping what they stop.
+	if (!bBent && WallRingCm() <= 0.0f)
+	{
+		UCataclysmMinionBodyComponent::GiveTo(*Wall, SkillRow, FCataclysmMinionBodies::ShieldWall,
+											  FVector(Middle.X, Middle.Y, Wall->GetActorLocation().Z),
+											  static_cast<float>(Front.Rotation().Yaw),
+											  Wall->FindComponentByClass<UInstancedStaticMeshComponent>());
+	}
 
 	// AND IT SHELTERS WHOEVER STANDS BEHIND IT, FROM THE FRONT, when the row says so: Shield Wall's 50.
 	if (Params.WallSheltersPercent > 0.0f)

@@ -1,0 +1,208 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "Components/ActorComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/EngineTypes.h"
+
+#include "CataclysmMinionBodyComponent.generated.h"
+
+class ACataclysmMinion;
+class UAnimSequence;
+struct FCataclysmWeaponSkill;
+class USkeletalMeshComponent;
+class UPrimitiveComponent;
+class UStaticMeshComponent;
+
+/** How a minion leaves, as far as it is seen. One that is cleared away with its floor, or bolted onto another, just goes. */
+enum class ECataclysmBodyEnd : uint8
+{
+	Killed,
+	/** Its time ran out. */
+	Expired,
+	/** A trap, used up by going off. */
+	SetOff,
+	/** THE ONE PLACE THAT SAYS "THIS MINION EXPLODES": a death's blast, a detonation and Ripened all reach it. */
+	Explodes,
+};
+
+/**
+ * Shows a minion's body (`FCataclysmMinionBodies`) in place of the plain cone, and moves it.
+ *
+ * IT CHANGES NO RULE. It reads the minion and writes nothing but pictures, and a blow never waits for it: a blow lands when
+ * the minion's brain orders it. So that a clip still strikes as the blow lands, the clip of a LATER blow begins ahead of the
+ * moment it is due, and the first blow's begins at its strike. (Agreed with the coordinating session, 2026-12-23.)
+ *
+ * NOTHING RUNS WHILE A MACHINE RESTS. It ticks only while a part moves. A head or a walk is looked at every
+ * `StepSeconds`, begun by the engine's word that the minion moved, and no longer than it does.
+ *
+ * THE BODY IS CHOSEN A TICK AFTER THE MINION IS MADE, because the skill that made it writes its row and its slot after
+ * `ACataclysmMinion::Spawn` returns. The cone is hidden until then, and shown again while files are missing.
+ */
+UCLASS(NotBlueprintable)
+class CATACLYSM_API UCataclysmMinionBodyComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** How often a head turns on and a walk is looked at, and how far a head turns at once. */
+	static constexpr float StepSeconds = 0.12f;
+	static constexpr float HeadStepDegrees = 60.0f;
+
+	/** How long the first blow's clip takes to blend in at its strike. */
+	static constexpr float FirstStrikeBlendSeconds = 0.1f;
+
+	/** How often it asks again for files still on their way, and how many times before the cone stays. */
+	static constexpr float AskAgainSeconds = 0.25f;
+	static constexpr int32 AsksAtMost = 40;
+
+	/** How long after it went off a trap that stays for each enemy is seen live again. */
+	static constexpr float LiveAgainSeconds = 0.35f;
+
+	/** A trap the player wears: how large it is then, and how far beside the bone of the hips it hangs. */
+	static constexpr float WornSize = 0.3f;
+	static constexpr float WornBesideCm = 16.0f;
+	static const FName WornOnBone;
+
+	UCataclysmMinionBodyComponent();
+
+	/** Gives a minion just made its body, on the next tick. A machine stands turned by `FacingYaw`. */
+	static void Give(ACataclysmMinion& Minion, float FacingYaw);
+
+	/**
+	 * Gives another thing a skill puts on the floor its body: the row of the table that names `SkillRow` and `TypeName`. It
+	 * stands with its foot at `FootAt`, turned by `Yaw`. `InsteadOf` is what is drawn while there is none, or null.
+	 */
+	static void GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
+					   UPrimitiveComponent* InsteadOf);
+
+	static UCataclysmMinionBodyComponent* Of(const AActor* Owner);
+
+	//~ What the minion's own code says. Each does nothing for a minion that has no body.
+	static void Armed(const ACataclysmMinion& Minion, bool bArmed);
+	/** It attacks `Target` now, which may be null. */
+	static void Strikes(const ACataclysmMinion& Minion, const AActor* Target);
+	/** A trap goes off, set off by `Enemy`, which may be null. */
+	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
+	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
+	/** Put back by a save: it is shown as it stands, without unfolding or rising again. */
+	static void StandsAlready(const ACataclysmMinion& Minion);
+	/** A minion just made looks like one this skill placed. A PICTURE ONLY: `SummoningSkillRow`, which its blows credit, stays. */
+	static void LooksAsPlacedBy(const ACataclysmMinion& Minion, FName SkillRow);
+	/** What a trap or a gadget holds. When its damage type is another than before, so are the light and the body. */
+	static void Holds(const ACataclysmMinion& Minion, const FCataclysmWeaponSkill& Skill);
+	//~
+
+	/** Chooses and makes the body, or asks again later. Called a tick after `Give`; a test may call it at once. */
+	void Dress();
+
+	/** Puts every part where it belongs now. */
+	void ShowNow();
+
+	/** Where a part belongs now, seen from where the machine stands. */
+	FTransform PartPlaceNow(int32 Index) const { return Pose.PlaceOf(*Body, Index, Now()); }
+	bool PartIsSeenNow(int32 Index) const { return Pose.IsSeen(*Body, Index, Now()); }
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	const FCataclysmMinionBody* GetBody() const { return Body; }
+	const FCataclysmBodyPose& GetPose() const { return Pose; }
+	/** The world's seconds, which the pose counts in. */
+	double Now() const;
+	const TArray<TObjectPtr<UStaticMeshComponent>>& GetParts() const { return Parts; }
+	USkeletalMeshComponent* GetSkeletal() const { return Skeletal; }
+	const USceneComponent* GetStand() const { return Stand; }
+	bool Walks() const { return bWalks; }
+	bool HasEnded() const { return bEnded; }
+	/** When the clip that plays strikes, in the world's seconds, or below nought. */
+	double StrikesAt() const { return ClipStrikesAt; }
+
+private:
+	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
+	/** Null for a body that is not a minion's. */
+	ACataclysmMinion* Minion() const;
+	const FCataclysmMinionBody* Choose() const;
+	/** The foot of what wears it, in the world. */
+	FVector Foot() const;
+	void ShowTheCone(bool bShown) const;
+
+	/** Which way it faces, how long its wire is and where the floor under it lies: all that is known once it is placed. */
+	void ReadHowItIsPlaced();
+	/** Where the static parts stand, in the world. */
+	FVector StandsAt();
+	void MakeParts();
+	/** At the right hip of the player who wears the trap, small. False for one that nobody wears. */
+	bool HangOnItsWearer();
+	/** What went off with the trap is back. */
+	void IsBack();
+	void MakeSkeletal();
+	void End(ECataclysmBodyEnd How);
+
+	/** Shows a change of the pose, and ticks while anything of it moves. */
+	void ShowTheChange();
+
+	void OnMoved(USceneComponent* Moved, EUpdateTransformFlags Flags, ETeleportType Teleport);
+	void Step();
+	bool HasMoreToStep() const;
+	/** The way its enemy lies, or none when its brain has faced nothing yet. */
+	TOptional<float> WantedHeadYaw() const;
+
+	void StrikeWithParts(const AActor* Target);
+	void StrikeWithAClip(const AActor* Target);
+	void BeginTheNextStrike(TWeakObjectPtr<const AActor> Target);
+	UAnimSequence* Clip(const TCHAR* Path) const;
+	float SecondsBetweenStrikes(const AActor* Target) const;
+	/** How fast the strike's clip plays so that it is over before the next, and where in the clip it strikes. */
+	void HowItSwings(const UAnimSequence& Swing, const AActor* Target, float& OutRate, float& OutStrikeSeconds) const;
+
+	/** A row of the table, which stands as long as the game runs. */
+	const FCataclysmMinionBody* Body = nullptr;
+
+	FCataclysmBodyPose Pose;
+
+	/**
+	 * The surface under a trap, looked for once. A TRAP IS PLACED AT ITS PLAYER'S MIDDLE AND FALLS, and is seen on the floor from
+	 * its first frame. Once it has landed it is followed wherever it goes. Unset for anything else, and where no floor is found.
+	 */
+	TOptional<double> FloorZ;
+	bool bLanded = false;
+
+	/** The damage type its light shows. */
+	FName LightOf;
+
+	/** What another thing than a minion is found by in the table, and where it stands. For a minion, `LooksAsPlacedBy`. */
+	FName GivenSkillRow;
+	FName GivenTypeName;
+	FVector GivenFootAt = FVector::ZeroVector;
+
+	/** The plain shape that is drawn while there is no body. */
+	UPROPERTY(Transient)
+	TObjectPtr<UPrimitiveComponent> Cone;
+
+	/** Where the static parts hang: at the minion's foot, and turned by the pose's `StandYaw` whichever way the minion turns. */
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> Stand;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+
+	/** The minion's own mesh component. */
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Skeletal;
+
+	bool bWalks = false;
+	bool bEnded = false;
+	int32 Asks = 0;
+
+	double ClipStrikesAt = FCataclysmBodyPose::Never;
+
+	FTimerHandle AskAgain;
+	FTimerHandle Stepping;
+	FTimerHandle NextStrike;
+	FTimerHandle LiveAgain;
+	FDelegateHandle Moving;
+};

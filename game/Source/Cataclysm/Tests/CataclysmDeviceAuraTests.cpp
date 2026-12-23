@@ -10,6 +10,8 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -200,6 +202,73 @@ namespace CataclysmDeviceAuraTest
 	{ \
 		return false; \
 	}
+
+// ==========================================================================
+// 0. What a device is seen to do (`UCataclysmMinionBodyComponent`)
+// ==========================================================================
+
+namespace CataclysmDeviceAuraTest
+{
+	/** A pole, and what hangs on it. The engine's cube is in every checkout. */
+	const FCataclysmBodyPart PoleAndLamp[] = {
+		{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube")},
+		{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube"), .OpenAt = FVector(38.0f, 0.0f, 128.0f), .ClosedSize = 0.5f, .Lasts = 0.2f,
+		 .Job = ECataclysmBodyPartJob::Head}};
+	const FCataclysmBodyPart Frame[] = {{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube")}};
+	const FCataclysmMinionBody GadgetBodies[] = {
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .Parts = PoleAndLamp, .SwingsToPitch = 42.0f},
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .DamageType = TEXT("War"), .Parts = Frame}};
+}
+
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraMovesItsBodyTest,
+	"Cataclysm.MinionBodies.AGadgetThatHoldsAnAuraMovesAsItCasts")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	const FCataclysmMinionBodies::FScopedRows Scoped(GadgetBodies);
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	const UCataclysmMinionBodyComponent* Shown = UCataclysmMinionBodyComponent::Of(Gadget);
+	if (!TestTrue(TEXT("set-up: a gadget with a body"), Shown && Shown->GetBody()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: it has not moved yet"), Shown->GetPose().StruckAt == FCataclysmBodyPose::Never);
+	TestTrue(TEXT("set-up: it lays its burning ground"), Gadget->StepSkillGadget());
+	TestEqual(TEXT("its lamp swings as it does"), Shown->GetPose().StruckAt, static_cast<double>(World->GetTimeSeconds()), 0.001);
+	CataclysmTestWorld::RunClock(World, FCataclysmBodyPose::SwingsInSeconds);
+	TestTrue(TEXT("and is on its way"), FMath::Abs(Shown->PartPlaceNow(1).Rotator().Pitch) > 20.0);
+	return true;
+}
+
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraChangesItsBodyTest,
+	"Cataclysm.MinionBodies.AGadgetWhoseSlotHoldsASkillOfAnotherDamageTypeShowsIt")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	const FCataclysmMinionBodies::FScopedRows Scoped(GadgetBodies);
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	UCataclysmWeaponSlotsComponent* Slots = Rig.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	const UCataclysmMinionBodyComponent* Shown = UCataclysmMinionBodyComponent::Of(Gadget);
+	if (!TestTrue(TEXT("set-up: a gadget with a body"), Slots && Shown && Shown->GetBody()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a Demonic skill's has two parts"), Shown->GetParts().Num(), 2);
+	Slots->SetDamageType(TEXT("War"));
+	Slots->EquipWeaponType(TEXT("Dagger"));
+	FCataclysmWeaponSkill Now;
+	if (!TestTrue(TEXT("set-up: it holds a skill of War"),
+				  Gadget->SkillGadgetsSkill(Now) && Now.RowName == FName(TEXT("War_Dagger_Special"))))
+	{
+		return false;
+	}
+	Gadget->StepSkillGadget();
+	TestTrue(TEXT("it has War's body"), Shown->GetBody() && Shown->GetBody()->DamageType);
+	TestEqual(TEXT("and nothing of the other"), Shown->GetParts().Num(), 1);
+	TestTrue(TEXT("which stands there already"), Shown->GetPose().PlacedAt == FCataclysmBodyPose::Never);
+	TestFalse(TEXT("and no cone is seen"), Gadget->PlaceholderBody->IsVisible());
+	return true;
+}
 
 // ==========================================================================
 // 1. Echo

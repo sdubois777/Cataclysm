@@ -202,7 +202,8 @@ bool UCataclysmCreatureAnimInstance::PlayLoop(USkeletalMeshComponent* Mesh, UAni
 }
 
 float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate,
-												  float BlendInSeconds, float BlendOutSeconds, float StartSeconds)
+												  float BlendInSeconds, float BlendOutSeconds, float StartSeconds,
+												  bool bThenItsBeginning)
 {
 	if (!Mesh || !Clip || PlayRate <= 0.0f)
 	{
@@ -220,8 +221,8 @@ float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, 
 		// MIDDLE, the clip stands twice in the montage, and it blends out as the second reaches where the first was begun.
 		const bool bFromItsMiddle = StartSeconds > 0.0f && StartSeconds < Length;
 		const UAnimMontage* Montage = Instance->PlaySlotAnimationAsDynamicMontage(
-			Clip, SlotName, BlendInSeconds, BlendOutSeconds, PlayRate, /*LoopCount=*/bFromItsMiddle ? 2 : 1,
-			/*BlendOutTriggerTime=*/bFromItsMiddle ? (Length - StartSeconds) / PlayRate : -1.0f,
+			Clip, SlotName, BlendInSeconds, BlendOutSeconds, PlayRate, /*LoopCount=*/bFromItsMiddle && bThenItsBeginning ? 2 : 1,
+			/*BlendOutTriggerTime=*/bFromItsMiddle && bThenItsBeginning ? (Length - StartSeconds) / PlayRate : -1.0f,
 			/*InTimeToStartMontageAt=*/bFromItsMiddle ? StartSeconds : 0.0f);
 		return Montage ? Length / PlayRate : 0.0f;
 	}
