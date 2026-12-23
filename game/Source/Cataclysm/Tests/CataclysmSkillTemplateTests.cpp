@@ -8276,7 +8276,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMovementLeavesAPitTest,
 bool FCataclysmMovementLeavesAPitTest::RunTest(const FString&)
 {
 	// THE WARHAMMER'S CRATER: "Rise and fall on a point up to 9 meters away,
-	// breaking the ground open into a pit 5 meters across."
+	// breaking the ground open into a pit 10 meters across."
 	using namespace CataclysmSkillTest;
 
 	UWorld* World = MakeWorld();

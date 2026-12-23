@@ -177,6 +177,13 @@ public:
 	 */
 	void StrikeAgainLater();
 
+	/**
+	 * And the second blow of a use made twice (`MadeTwiceShare`): the last swing once more, where it was centred, at
+	 * `BlowPercent` in place of the row's figure and with nothing held, spun or left on the ground again. Does nothing for
+	 * every other use.
+	 */
+	void StrikeASecondTime(float BlowPercent);
+
 	/** Where the last swing was centred: the place `StrikeAgainLater` strikes again. Written by `SwingOnce`. */
 	FVector LastSwingApex = FVector::ZeroVector;
 
@@ -7606,6 +7613,9 @@ public:
 	/** How many pulses its clock has made since it was switched on, and how many a timed one makes; nought for a toggled one. */
 	int32 PulsesMade = 0;
 	int32 PulsesInItsDuration() const;
+
+	/** The seconds between two pulses: the row's `Interval`, one second without it, and shorter for a use made twice. */
+	float SecondsBetweenPulses() const;
 
 private:
 	/** Pulse's return value is for tests; a timer can only call a void. */

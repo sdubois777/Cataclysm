@@ -90,7 +90,7 @@ bool UCataclysmTriggeredSkill::FindSkillRowNamed(FName Named, const FString& Dam
 bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 									   float DamageShare, bool bPaysCost, const FVector* CastFrom, AActor* CastBy,
 									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf,
-									   const FVector* Facing)
+									   const FVector* Facing, float TimeShare)
 {
 	UCataclysmAbilitySystemComponent* System =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
@@ -130,6 +130,7 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 	Template->bFreeRepeatHasOrigin = CastFrom != nullptr;
 	Template->FreeRepeatOrigin = CastFrom ? *CastFrom : FVector::ZeroVector;
 	Template->FreeRepeatFacing = Facing ? *Facing : FVector::ZeroVector;
+	Template->FreeRepeatTimeShare = TimeShare;
 	// AND THE ACTOR IT IS CAST FROM, when the caller names one: the gadget. Ruled 2026-10-15; see
 	// `UCataclysmSkillTemplate::FreeRepeatCastBy`.
 	Template->FreeRepeatCastBy = CastBy;
@@ -194,6 +195,18 @@ int32 UCataclysmTriggeredSkill::EndDevicesStrikes(UWorld& World)
 	return Ended;
 }
 
+/** Hands a skill to the list of what follows the character's use. See `UCataclysmAbilitySystemComponent::CastAfterTheUse`. */
+static bool CastAfterTheUse(UCataclysmAbilitySystemComponent& System, const FCataclysmWeaponSkill& Skill,
+							const FVector& Aim, float DamageShare = 1.0f, bool bPaysCost = false)
+{
+	UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+	Next.Skill = Skill;
+	Next.Aim = Aim;
+	Next.DamageShare = DamageShare;
+	Next.bPaysCost = bPaysCost;
+	return System.CastAfterTheUse(MoveTemp(Next));
+}
+
 bool UCataclysmTriggeredSkill::MakePendingRepeat(AActor* Character)
 {
 	UCataclysmAbilitySystemComponent* System =
@@ -212,7 +225,7 @@ bool UCataclysmTriggeredSkill::MakePendingRepeat(AActor* Character)
 	// THE SAME LOOKUP THE CASTS BOUGHT WITH KEPT STACKS MAKE, in one place since 2026-10-12: `FindTheSkillUsed`.
 	FCataclysmWeaponSkill Skill;
 	return FindTheSkillUsed(Character, Named, Skill) && RepeatsFromARow(Skill)
-		&& Trigger(Character, Skill, Aim, Share);
+		&& CastAfterTheUse(*System, Skill, Aim, Share);
 }
 
 int32 UCataclysmTriggeredSkill::MakePendingKeptStackCasts(AActor* Character)
@@ -252,19 +265,26 @@ int32 UCataclysmTriggeredSkill::MakePendingKeptStackCasts(AActor* Character)
 		const int32 Pinned = CVarKeptStackCastsDraw.GetValueOnAnyThread();
 		const int32 Casts = Pinned > 0 ? FMath::Clamp(Pinned, 1, Held) : FMath::RandRange(1, Held);
 
-		// THE FIRST CAST DECIDES WHETHER THE STACKS ARE SPENT: a skill that refuses itself leaves them held.
-		if (!Trigger(Character, Skill, Aim, Row.DamageShare))
+		// THE FIRST CAST DECIDES WHETHER THE STACKS ARE SPENT: a skill that refuses itself leaves them held, and so does a
+		// blow given up before it lands, behind which the first cast waits (2026-12-23).
+		for (int32 Cast = 0; Cast < Casts; ++Cast)
 		{
-			continue;
-		}
-		System->SpendKeptStacks(Row.Key);
-		++Started;
-		for (int32 Cast = 1; Cast < Casts; ++Cast)
-		{
-			if (Trigger(Character, Skill, Aim, Row.DamageShare))
+			UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+			Next.Skill = Skill;
+			Next.Aim = Aim;
+			Next.DamageShare = Row.DamageShare;
+			Next.bOnlyAfterTheOneBefore = Cast > 0;
+			if (Cast == 0)
 			{
-				++Started;
+				Next.Then = [Spending = TWeakObjectPtr<UCataclysmAbilitySystemComponent>(System), Key = Row.Key](bool bStarted)
+				{
+					if (bStarted && Spending.IsValid())
+					{
+						Spending->SpendKeptStacks(Key);
+					}
+				};
 			}
+			Started += System->CastAfterTheUse(MoveTemp(Next)) ? 1 : 0;
 		}
 	}
 	return Started;
@@ -388,7 +408,7 @@ bool UCataclysmTriggeredSkill::MakePendingHeldTrigger(AActor* Character)
 		const TArray<FCataclysmWeaponSkill> Spells = HeldSkillsToTrigger(Character, Used, /*bSpells=*/true);
 		if (!Spells.IsEmpty())
 		{
-			return Trigger(Character, PickFrom(Spells), Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/true);
+			return CastAfterTheUse(*System, PickFrom(Spells), Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/true);
 		}
 	}
 	if (bCooldownSkill)
@@ -396,7 +416,7 @@ bool UCataclysmTriggeredSkill::MakePendingHeldTrigger(AActor* Character)
 		const TArray<FCataclysmWeaponSkill> WithACooldown = HeldSkillsToTrigger(Character, Used, /*bSpells=*/false);
 		if (!WithACooldown.IsEmpty())
 		{
-			return Trigger(Character, PickFrom(WithACooldown), Aim);
+			return CastAfterTheUse(*System, PickFrom(WithACooldown), Aim);
 		}
 	}
 	return false;

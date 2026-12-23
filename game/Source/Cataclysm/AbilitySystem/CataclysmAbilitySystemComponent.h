@@ -1397,6 +1397,47 @@ public:
 		PendingRepeatDamageShare = 0.0f;
 	}
 
+	/** One skill that follows a use of this character's own: a repeat, a copy or a triggered skill. See `CastAfterTheUse`. */
+	struct FFollowsTheUse
+	{
+		FCataclysmWeaponSkill Skill;
+		/** The point it is aimed at; with `bWithoutTheBody`, the way from the character's place to that point. */
+		FVector Aim = FVector::ZeroVector;
+		float DamageShare = 1.0f;
+		bool bPaysCost = false;
+		/** Cast from the character's place without turning or moving its body: Echo Chamber's copy. */
+		bool bWithoutTheBody = false;
+		/** Let go when the one before it in the list did not start: the later casts one row's kept stacks buy. */
+		bool bOnlyAfterTheOneBefore = false;
+		/** Told once whether it started: false when it refused itself, or when the blow it waited behind was given up. */
+		TFunction<void(bool bStarted)> Then;
+	};
+
+	/**
+	 * Cast a skill as what follows the use under way. Ruled by the coordinating session 2026-12-23, "a skill that goes off
+	 * twice is seen twice": it starts when the blow of this character's own body that still waits has landed, and several
+	 * follow one another. UNTIL THEN ALL OF THEM STARTED ON THE TICK AFTER THE PRESS, so their movements took each other's
+	 * place and their effects lay on one another.
+	 *
+	 * EACH TAKES HALF THE TIME ITS SKILL TAKES, and several share that half, each at least
+	 * `UCataclysmSkillTemplate::LeastSecondsOfARepeat`. The next press never waits for them. DAMAGE AND COSTS ARE THE CALLER'S.
+	 *
+	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation, every test world.
+	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
+	 *
+	 * @return whether it started, or waits
+	 */
+	bool CastAfterTheUse(FFollowsTheUse&& Next);
+
+	/** Start what follows, in order, until a blow waits again. Called when a blow has landed. */
+	void StartWhatFollowsTheUse();
+
+	/** Let go of everything that still waits. Called when a blow is given up, and at the character's death. */
+	void DropWhatFollowsTheUse();
+
+	/** How many skills wait for a blow to land. */
+	int32 WhatFollowsTheUseCount() const { return WhatFollows.Num(); }
+
 	/**
 	 * The trigger of a different held skill that a row asked for on the use in hand and nobody has made yet.
 	 * Ruled 2026-10-06. `UsedSkill` is the skill that was used, which is never the one triggered; none means
@@ -9619,6 +9660,14 @@ protected:
 	FName PendingRepeatName;
 	FVector PendingRepeatAimPoint = FVector::ZeroVector;
 	float PendingRepeatDamageShare = 0.0f;
+
+	/** What follows the use under way, the next first. See `CastAfterTheUse`. */
+	TArray<FFollowsTheUse> WhatFollows;
+	/** How many of them share the second half of the use, counted as the first of them starts. Nought with none waiting. */
+	int32 FollowersSharingTheUse = 0;
+	/** Whether the last of them started, for `FFollowsTheUse::bOnlyAfterTheOneBefore`. */
+	bool bLastFollowerStarted = false;
+	bool bStartingWhatFollows = false;
 
 	/** The casts rows asked for by spending kept stacks, which nobody has made yet. See `PendingKeptStackCastSkill`. */
 	FName PendingKeptStackCastName;

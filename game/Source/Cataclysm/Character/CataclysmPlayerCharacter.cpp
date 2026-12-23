@@ -1102,6 +1102,17 @@ void ACataclysmPlayerCharacter::StopFacingTheAim()
 	}
 }
 
+void ACataclysmPlayerCharacter::BreakOffTheSwing()
+{
+	StopFacingTheAim();
+	++SwingsBrokenOff;
+	if (UAnimInstance* Animation = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		Animation->StopSlotAnimation(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds, AttackSlotName);
+		Animation->StopSlotAnimation(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds, LeftHandSlotName);
+	}
+}
+
 bool ACataclysmPlayerCharacter::KeepFacingTheAim()
 {
 	if (FacesTheAimUntil <= 0.0)

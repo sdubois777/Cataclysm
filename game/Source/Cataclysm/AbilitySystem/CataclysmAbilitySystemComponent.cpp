@@ -4268,6 +4268,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// the press must not fire on the far side of it (the coordinating session, J2, 2026-12-12).
 	ForgetTheSavedPress();
 	SwingsInUse.Reset();
+	DropWhatFollowsTheUse();
 
 	// THE RUNNING SELF BUFFS FIRST, AND ENDED RATHER THAN STRIPPED. Their own
 	// `EndAbility` takes the bonus back and stops their repeating timers.
@@ -5888,23 +5889,19 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 		bCutASwingShort = true;
 	}
 
-	// AND THE BODY TURNS WITH THE WALK AGAIN (2026-12-22): it faced the aim of the swing that ends here.
+	// AND THE BODY TURNS WITH THE WALK AGAIN (2026-12-22): it faced the aim of the swing that ends here. AND THE SWING'S CLIP
+	// STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as well, so the body does not
+	// keep swinging while it moves". HERE FOR A SWING WHOSE BLOW HAS LANDED ALREADY; the end of a use whose blow still waited
+	// has done it (`UCataclysmSkillTemplate::EndAbility`, 2026-12-23).
 	if (ACataclysmPlayerCharacter* Swinger = Cast<ACataclysmPlayerCharacter>(GetAvatarActor()))
 	{
-		Swinger->StopFacingTheAim();
-	}
-
-	// AND THE SWING'S CLIP STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as
-	// well, so the body does not keep swinging while it moves". The clip is a dynamic montage in the attack slot
-	// (`ACataclysmPlayerCharacter::PlayTheMannequinsSwing`), which `StopSlotAnimation` stops. Only when a swing was cut.
-	if (bCutASwingShort)
-	{
-		const ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetAvatarActor());
-		const USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
-		if (UAnimInstance* Animation = Mesh ? Mesh->GetAnimInstance() : nullptr)
+		if (bCutASwingShort)
 		{
-			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);
-			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::LeftHandSlotName);
+			Swinger->BreakOffTheSwing();
+		}
+		else
+		{
+			Swinger->StopFacingTheAim();
 		}
 	}
 }
@@ -11645,6 +11642,73 @@ float UCataclysmAbilitySystemComponent::RemoveHeldBackDamageForAKill(const AActo
 		HeldBack = FHeldBackDamage();
 	}
 	return Removed;
+}
+
+bool UCataclysmAbilitySystemComponent::CastAfterTheUse(FFollowsTheUse&& Next)
+{
+	WhatFollows.Add(MoveTemp(Next));
+	StartWhatFollowsTheUse();
+	return !WhatFollows.IsEmpty() || bLastFollowerStarted;
+}
+
+void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
+{
+	// NOT FROM INSIDE ITSELF: a skill started below may land its blow at once, and the loop goes on with the next.
+	if (bStartingWhatFollows)
+	{
+		return;
+	}
+	const TGuardValue<bool> Starting(bStartingWhatFollows, true);
+	const auto ABlowWaits = [this]()
+	{
+		// OF THE CHARACTER'S OWN BODY: one cast from a trap or a gadget is nothing its movement waits for.
+		return ActivatableAbilities.Items.ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			return Skill && Skill->IsActive() && !Skill->bFreeRepeatHasOrigin && Skill->IsWaitingForTheSwingToConnect();
+		});
+	};
+	while (!WhatFollows.IsEmpty() && !ABlowWaits())
+	{
+		if (FollowersSharingTheUse <= 0)
+		{
+			for (const FFollowsTheUse& Each : WhatFollows)
+			{
+				FollowersSharingTheUse += Each.bWithoutTheBody ? 0 : 1;
+			}
+		}
+		const FFollowsTheUse Next = MoveTemp(WhatFollows[0]);
+		WhatFollows.RemoveAt(0);
+		AActor* Self = GetAvatarActor();
+		const FVector From = Self ? Self->GetActorLocation() : FVector::ZeroVector;
+		bLastFollowerStarted = Self && (bLastFollowerStarted || !Next.bOnlyAfterTheOneBefore)
+			&& UCataclysmTriggeredSkill::Trigger(Self, Next.Skill, Next.bWithoutTheBody ? From + Next.Aim : Next.Aim,
+												 Next.DamageShare, Next.bPaysCost, Next.bWithoutTheBody ? &From : nullptr,
+												 /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
+												 /*Facing=*/nullptr, 0.5f / FMath::Max(1, FollowersSharingTheUse));
+		if (Next.Then)
+		{
+			Next.Then(bLastFollowerStarted);
+		}
+	}
+	if (WhatFollows.IsEmpty())
+	{
+		FollowersSharingTheUse = 0;
+	}
+}
+
+void UCataclysmAbilitySystemComponent::DropWhatFollowsTheUse()
+{
+	const TArray<FFollowsTheUse> Dropped = MoveTemp(WhatFollows);
+	WhatFollows.Reset();
+	FollowersSharingTheUse = 0;
+	for (const FFollowsTheUse& Each : Dropped)
+	{
+		if (Each.Then)
+		{
+			Each.Then(false);
+		}
+	}
 }
 
 void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGameplayTagContainer* SkillTags,

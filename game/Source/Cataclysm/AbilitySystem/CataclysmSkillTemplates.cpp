@@ -580,6 +580,8 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			UCataclysmBasicAttack::AttackSpeedRatioFor(
 				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats(),
 				Self));
+		// AND TWICE AS MANY FOR A USE MADE TWICE (2026-12-23).
+		SpinInterval = IntervalWhenMadeTwice(SpinInterval, Params.Duration, /*bOneAtOnce=*/true);
 		SpinRepeatsMade = 0;
 		World->GetTimerManager().SetTimer(
 			RepeatTimer, this, &UCataclysmStrikeSkill::Repeat,
@@ -599,10 +601,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 
 void UCataclysmStrikeSkill::StrikeAgainLater()
 {
-	AActor* Self = Avatar();
-	UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
-	UWorld* World = GetWorld();
-	if (Params.StrikesAgainAfterSeconds <= 0.0f || !Self || !Mine || !World)
+	if (Params.StrikesAgainAfterSeconds <= 0.0f)
 	{
 		return;
 	}
@@ -613,26 +612,37 @@ void UCataclysmStrikeSkill::StrikeAgainLater()
 
 	FCataclysmUseFigures Figures = FiguresOfThisUse();
 	Figures.bReachesToTheBodyEdge = bLastSwingReachedTheBodyEdge;
-	const FVector Where = LastSwingApex;
-	const FVector Aim = Where + AimDirection() * FMath::Max(SwingReachCm(), 100.0f);
-	// AND AS WIDE: a use that was itself a free start at a share of its area strikes again at that share.
-	const float AreaShare = bFreeRepeat ? FreeRepeatRadiusShare : 1.0f;
-	const TWeakObjectPtr<AActor> Striker(Self);
+	StrikeOnceMoreLater(Again, Figures, LastSwingApex,
+						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), Params.StrikesAgainAfterSeconds);
+}
 
-	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer an ability holds as the ability
-	// ends, and this use ends with its swing.
-	FTimerHandle Unheld;
-	World->GetTimerManager().SetTimer(Unheld, FTimerDelegate::CreateWeakLambda(Mine, [Striker, Again, Figures, Where, Aim, AreaShare]()
+void UCataclysmStrikeSkill::StrikeASecondTime(float BlowPercent)
+{
+	const float RowPercent = GetDamagePercent();
+	if (MadeTwiceShare <= 0.0f || BlowPercent <= 0.0f || RowPercent <= 0.0f)
 	{
-		AActor* const Player = Striker.Get();
-		if (!Player || UCataclysmSkillEffects::IsDead(Player))
-		{
-			return;
-		}
-		UCataclysmTriggeredSkill::Trigger(Player, Again, Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
-										  /*CastFrom=*/&Where, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
-										  /*LaterBlowOf=*/&Figures);
-	}), Params.StrikesAgainAfterSeconds, /*bLoop=*/false);
+		return;
+	}
+	FCataclysmWeaponSkill Again = RowForItsTrap();
+	FCataclysmSkillShapeParams& Its = Again.Params;
+	Its.ChargeTime = 0.0f;
+	Its.ChargeBreaksOn.Reset();
+	Its.HoldForbids.Reset();
+	Its.Duration = 0.0f;
+	Its.Interval = 0.0f;
+	Its.FinalHitPercent = 0.0f;
+	Its.GroundRadiusCm = 0.0f;
+	Its.GroundDuration = 0.0f;
+	// THE FIRST BLOW'S OWN FIGURE, what the hold and the hits taken made of it included, as a multiplier on the row's.
+	Its.ScalingSource.Reset();
+	Its.MoreDamagePer = 0.0f;
+	Its.MinDamagePercent = 0.0f;
+	Its.MaxDamagePercent = 0.0f;
+	FCataclysmUseFigures Figures = FiguresOfThisUse();
+	Figures.MoreMultiplier *= MadeTwiceShare * BlowPercent / RowPercent;
+	Figures.bReachesToTheBodyEdge = bLastSwingReachedTheBodyEdge;
+	StrikeOnceMoreLater(Again, Figures, LastSwingApex,
+						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), SecondsToASecondBlow);
 }
 
 int32 UCataclysmStrikeSkill::RepeatsInTheSpin() const
@@ -2345,7 +2355,7 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 
 	// AND A WEAPON A ROW LODGES STAYS IN THE WOUND, AND THIS SKILL WAITS FOR IT: DTH-DAG-H-6, ruled 2026-12-12 (b). FROM
 	// THE THROW, so a throw that strikes nothing still waits ("cannot be used again until it returns"), and ONLY THE
-	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice at once", DTH-DAG-H-7, a gadget's copy) throws without
+	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice", DTH-DAG-H-7, a gadget's copy) throws without
 	// lodging, and `CanActivateAbility` does not refuse it. A judgement of the building session, so the two rows combine
 	// (the owner's rule of 2026-12-05, "When possible, they should combine").
 	// AND A WEAPON A ROW DROPS LIES WHERE THE THROW FINISHED, TO BE WALKED OVER: WAR-AXE-H-7, accepted 2026-12-13. Only
@@ -3433,6 +3443,7 @@ void UCataclysmStrikeSkill::Finish()
 	{
 		TGuardValue<bool> Final(bSwingingTheFinalHit, true);
 		SwingOnce(Params.FinalHitPercent);
+		StrikeASecondTime(Params.FinalHitPercent);
 	}
 	StruckThisSpin.Reset();
 
@@ -3656,6 +3667,7 @@ int32 UCataclysmStrikeSkill::ReleaseTheSwing()
 	// WHERE IT STARTS IS CHOSEN NOW, by where the player aims as it is let go. See `ChooseWhereItStarts`.
 	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
+	StrikeASecondTime(ReleasedAtPercent);
 
 	// AND THE BURNING GROUND, THE SAME WAY AN ORDINARY STRIKE LEAVES IT. Neither
 	// held row states any today, so this is inert for both; leaving it out would
@@ -3695,6 +3707,7 @@ void UCataclysmStrikeSkill::LetTheHoldFinish()
 	// AND WHERE IT STARTS IS CHOSEN NOW, as for one let go sooner.
 	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
+	StrikeASecondTime(ReleasedAtPercent);
 
 	if (Avatar())
 	{
@@ -4677,7 +4690,9 @@ float UCataclysmProjectileSkill::SkipRadiusCm() const
 	const UCataclysmAbilitySystemComponent* Mine = Info
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
+	// AS WIDE AS THE SKILL'S AREA OF EFFECT MAKES IT, as every other circle a skill strikes (2026-12-23).
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileSkipRadiusMetresStat), SkillTags, 0.0f)) * 100.0f
+					  * AreaOfEffectMultiplier()
 				: 0.0f;
 }
 
@@ -5538,6 +5553,17 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		};
 		FiredThisUse.Reset();
 		AlsoInFlight.Reset();
+
+		// AND THE SAME BLOW ONCE MORE, WITHOUT THE DELAY THAT HOLDS ITS USER, for a use made twice: Worldbreaker (2026-12-23).
+		if (MadeTwiceShare > 0.0f)
+		{
+			FCataclysmWeaponSkill Again = RowForItsTrap();
+			Again.Params.CastDelaySeconds = 0.0f;
+			Again.Params.bHoldsDuringDelay = false;
+			FCataclysmUseFigures Figures = FiguresOfThisUse();
+			Figures.MoreMultiplier *= MadeTwiceShare;
+			StrikeOnceMoreLater(Again, Figures, Origin, Destination, SecondsToASecondBlow);
+		}
 
 		// THROUGH `FireOneOfTheUse`, AS EVERY PROJECTILE OF A USE IS FIRED: the fan's below, a rack's and a split's. It tells
 		// the shot where its use was cast from and by whom, the use's Fervour record, its glances and its split, which
@@ -12414,7 +12440,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (UWorld* World = GetWorld(); World && bRunsOn)
 		{
 			// MORE ARRIVALS IN THE SAME LENGTH WITH MORE ATTACK SPEED, read once here (attack speed's intervals).
-			SecondsBetweenArrivals = ScaledByAttackSpeed(Params.Interval);
+			// AND TWICE AS MANY FOR A USE MADE TWICE (2026-12-23).
+			SecondsBetweenArrivals = IntervalWhenMadeTwice(ScaledByAttackSpeed(Params.Interval), Params.Duration,
+														   /*bOneAtOnce=*/true);
 			World->GetTimerManager().SetTimer(
 				FlickerTimer, this, &UCataclysmMovementSkill::FlickerOnce,
 				SecondsBetweenArrivals, /*bLoop=*/true,
@@ -13265,7 +13293,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND THE TERRAIN, WHERE IT LANDED. The Warhammer's Crater is the only
 	// Movement row that leaves any: "Rise and fall on a point up to 9 meters
-	// away, breaking the ground open into a pit 5 meters across."
+	// away, breaking the ground open into a pit 10 meters across."
 	//
 	// AT THE ARRIVAL AND NOT ALONG THE RUN, for every mode. A pit is a hole
 	// where the hammer came down, and no movement row leaves a wall -- which is
@@ -15451,6 +15479,18 @@ void UCataclysmMovementSkill::FinishAdvance()
 	// Ruled 2026-10-07.
 	ExplodeAtBothEnds(WalkStart, ArrivedAt);
 	PullNearbyToWhereItArrived();
+
+	// AND EVERYTHING ON THE WAY IS STRUCK ONCE MORE, for a use made twice: Pale Rider (2026-12-23). AS A DEVICE CASTS THE
+	// CHARGE, one blow on the whole line and nobody moved, at the skill's own figure and as long as the way it went.
+	if (const float WayCm = static_cast<float>(FVector::Dist2D(WalkStart, ArrivedAt)); MadeTwiceShare > 0.0f && WayCm > 1.0f)
+	{
+		FCataclysmWeaponSkill Again = ACataclysmMinion::AsADeviceCasts(RowForItsTrap());
+		Again.DamagePercent = DamagePercentOverride;
+		Again.Params.StrikeLineCm = WayCm;
+		FCataclysmUseFigures Figures = FiguresOfThisUse();
+		Figures.MoreMultiplier *= MadeTwiceShare;
+		StrikeOnceMoreLater(Again, Figures, WalkStart, ArrivedAt, SecondsToASecondBlow);
+	}
 
 	// AND THEN BACK TO WHERE IT BEGAN, WHEN A ROW SAYS SO. See `MovementDriftsBackStat`.
 	if (DriftsBack() && BeginDriftBack())
@@ -17717,7 +17757,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	PulsesMade = 0;
-	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
+	const float Period = SecondsBetweenPulses();
 	World->GetTimerManager().SetTimer(
 		PulseTimer, this, &UCataclysmAuraSkill::PulseTick,
 		Period, /*bLoop=*/true, /*InFirstDelay=*/Period);
@@ -18965,8 +19005,15 @@ void UCataclysmAuraSkill::PulseTick()
 
 int32 UCataclysmAuraSkill::PulsesInItsDuration() const
 {
-	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
-	return Params.Duration > 0.0f ? FMath::FloorToInt(Params.Duration / Period + UE_KINDA_SMALL_NUMBER) : 0;
+	return Params.Duration > 0.0f
+		? FMath::FloorToInt(Params.Duration / SecondsBetweenPulses() + UE_KINDA_SMALL_NUMBER)
+		: 0;
+}
+
+float UCataclysmAuraSkill::SecondsBetweenPulses() const
+{
+	// WHAT ONE PULSE DEALS STAYS A WHOLE `Interval`'S WORTH (`Pulse`), so twice as many pulses deal twice as much.
+	return IntervalWhenMadeTwice(Params.Interval > 0.0f ? Params.Interval : 1.0f, Params.Duration, /*bOneAtOnce=*/false);
 }
 
 void UCataclysmAuraSkill::Finish()
