@@ -513,6 +513,27 @@ public:
 								 bool bCallerPutsHealthBack = false);
 
 	/**
+	 * WHILE ONE OF THESE STANDS, `ApplyStartingAttributes` WRITES NOTHING, and as the last one goes it writes once, if
+	 * it was asked to. For a caller that sets several figures of one creature in a row: every setter ends by writing the
+	 * whole block, about twenty attributes, and only the last of those writes counts.
+	 *
+	 * FOR `ACataclysmDungeonGameMode::ApplyDesignedStats`, which set each creature of a floor with four or five such
+	 * writes. Measured 2026-12-21 at `4851beb2e`: they were 15.5% of the time of the 58 tests of `Cataclysm.DungeonMode.`.
+	 *
+	 * NOTHING BETWEEN MAY READ THE ATTRIBUTES, which still hold what they held before. The fields the setters store
+	 * are set at once, as ever. A call that puts health back afterwards (`bCallerPutsHealthBack`) is never held back.
+	 */
+	struct FFiguresWrittenOnce
+	{
+		explicit FFiguresWrittenOnce(ACataclysmEnemyCharacter& InCreature);
+		~FFiguresWrittenOnce();
+		FFiguresWrittenOnce(const FFiguresWrittenOnce&) = delete;
+		FFiguresWrittenOnce& operator=(const FFiguresWrittenOnce&) = delete;
+
+		ACataclysmEnemyCharacter& Creature;
+	};
+
+	/**
 	 * Multiplies this creature's maximum health from now on, and fills it. Issue #1715:
 	 * a thrall takes its commander's minion health, set by `UCataclysmCommand::Subjugate`.
 	 *
@@ -3274,6 +3295,12 @@ protected:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float StartingArmour = 0.0f;
+
+	/** How many `FFiguresWrittenOnce` hold this creature's figures back now. */
+	int32 FiguresHeldBack = 0;
+
+	/** Whether `ApplyStartingAttributes` was asked for while they were held back. */
+	bool bFiguresWaitToBeWritten = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Abilities")
 	TObjectPtr<UCataclysmAbilitySystemComponent> AbilitySystemComponent;

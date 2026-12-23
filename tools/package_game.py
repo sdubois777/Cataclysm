@@ -586,7 +586,7 @@ def run_uat(command: Sequence[str], log_file: pathlib.Path, clock: StageClock,
     tail: list[str] = []
     with open(log_file, "w", encoding="utf-8") as log, subprocess.Popen(
             list(command), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=cwd,
-            text=True, encoding="utf-8", errors="replace") as process:
+            text=True, encoding="utf-8", errors="replace", creationflags=unreal_build.BELOW_NORMAL) as process:
         assert process.stdout is not None
         for line in process.stdout:
             sys.stdout.write(line)

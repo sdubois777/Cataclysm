@@ -467,6 +467,52 @@ CATACLYSM_TEST(FCataclysmGadgetCopiesSkillFromTheGadgetTest,
 }
 
 // ==========================================================================
+// 2b. A copy is cast only at an enemy the skill reaches from the gadget (2026-12-23)
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmGadgetCopiesSkillWithinItsReachTest,
+	"Cataclysm.GadgetCopiesSkill.ACopyIsCastOnlyAtAnEnemyTheSkillReachesAndMoreAttackRangeLengthensThatReach")
+{
+	using namespace CataclysmGadgetCopiesSkillTest;
+
+	// A BOLT TURRET, which reaches 10 m, WITH ONE ENEMY 8 M FROM IT, AND SEARING LASH ON RECORD, which reaches 5 m. No copy is
+	// cast at it, until "Gadgets have increased attack range" at 100% lengthens the skill to 10 m, and then it is struck.
+	FWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FRig Rig(World, FVector::ZeroVector);
+	if (!Rig.IsUsable(*this))
+	{
+		return false;
+	}
+	const FVector TurretAt(0.0f, 20.0f * M, 0.0f);
+	ACataclysmMinion* Turret = Place(*this, Rig.Player, TEXT("BoltTurret"), TurretAt);
+	ACataclysmEnemyCharacter* Target = Enemy(World, TurretAt + FVector(8.0f * M, 0.0f, 0.0f), 50000.0f);
+	if (!Turret || !TestNotNull(TEXT("set-up: an enemy"), Target))
+	{
+		return false;
+	}
+	Rig.Uses(Rig.Lash, Target->GetActorLocation());
+	Rig.HoldTheFlag();
+	if (!TestTrue(TEXT("set-up: the turret's brain chooses the enemy 8 m away"), Turret->SkillCopyTarget() == Target))
+	{
+		return false;
+	}
+	Step(Turret);
+	TestEqual(TEXT("**no copy is cast at an enemy the skill does not reach**"), Turret->SkillCopiesMade, 0);
+
+	Rig.HoldTheFlag({{FName(TEXT("minion_range")), 100.0f}});
+	Step(Turret);
+	TestEqual(TEXT("**with twice the attack range one is cast**"), Turret->SkillCopiesMade, 1);
+	TestTrue(*FString::Printf(TEXT("**and it strikes the enemy 8 m away**: %.2f"), 50000.0f - HealthOf(Target)),
+			 HealthOf(Target) < 50000.0f - 1.0f);
+	return true;
+}
+
+// ==========================================================================
 // 3. A copy costs nothing
 // ==========================================================================
 

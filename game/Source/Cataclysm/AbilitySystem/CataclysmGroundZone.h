@@ -969,6 +969,13 @@ public:
 	 */
 	void TakeOverFrom(ACataclysmGroundZone* Earlier);
 
+	/**
+	 * Go on where `Earlier` was: who stood in it last, how many sweeps it had made and when its next one is due, and
+	 * `Earlier` sweeps no more. Nothing of its size, and it is not destroyed. A part of `TakeOverFrom`, and all that a
+	 * gadget's aura takes over when it lays its ground again (`ACataclysmMinion::TakeItsAurasGround`, 2026-12-23).
+	 */
+	void KeepTheSweepsOf(ACataclysmGroundZone* Earlier);
+
 protected:
 	virtual void BeginPlay() override;
 

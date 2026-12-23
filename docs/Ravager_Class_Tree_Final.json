@@ -1631,7 +1631,7 @@
       "data": {
         "kind": "keystone",
         "name": "In Among Them",
-        "description": "Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never repeat.",
+        "description": "Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never repeat.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

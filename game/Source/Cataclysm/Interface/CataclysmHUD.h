@@ -8,6 +8,8 @@
 #include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmStatusLines.h"
+#include "Interface/CataclysmTextSizes.h"
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
@@ -575,6 +577,12 @@ private:
 	/** The display's scale the empire line and the death-cost notice were last measured at: a new one measures again. */
 	float EmpireStatusMeasuredAtHudScale = 0.0f;
 	float DeathCostNoticeMeasuredAtHudScale = 0.0f;
+
+	/** The size of every text `MeasureTextCentred` has measured. Issue #3032. */
+	FCataclysmTextSizes TextSizes;
+
+	/** What `DrawStatusLines` says under each creature near the screen, as last asked for. Issue #3032. */
+	FCataclysmStatusLines StatusLinesKept;
 
 	/** `HudScaleDrawn`: set at the top of every `DrawHUD`. */
 	float HudScale = 1.0f;

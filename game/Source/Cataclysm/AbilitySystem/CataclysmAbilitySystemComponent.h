@@ -1397,6 +1397,47 @@ public:
 		PendingRepeatDamageShare = 0.0f;
 	}
 
+	/** One skill that follows a use of this character's own: a repeat, a copy or a triggered skill. See `CastAfterTheUse`. */
+	struct FFollowsTheUse
+	{
+		FCataclysmWeaponSkill Skill;
+		/** The point it is aimed at; with `bWithoutTheBody`, the way from the character's place to that point. */
+		FVector Aim = FVector::ZeroVector;
+		float DamageShare = 1.0f;
+		bool bPaysCost = false;
+		/** Cast from the character's place without turning or moving its body: Echo Chamber's copy. */
+		bool bWithoutTheBody = false;
+		/** Let go when the one before it in the list did not start: the later casts one row's kept stacks buy. */
+		bool bOnlyAfterTheOneBefore = false;
+		/** Told once whether it started: false when it refused itself, or when the blow it waited behind was given up. */
+		TFunction<void(bool bStarted)> Then;
+	};
+
+	/**
+	 * Cast a skill as what follows the use under way. Ruled by the coordinating session 2026-12-23, "a skill that goes off
+	 * twice is seen twice": it starts when the blow of this character's own body that still waits has landed, and several
+	 * follow one another. UNTIL THEN ALL OF THEM STARTED ON THE TICK AFTER THE PRESS, so their movements took each other's
+	 * place and their effects lay on one another.
+	 *
+	 * EACH TAKES HALF THE TIME ITS SKILL TAKES, and several share that half, each at least
+	 * `UCataclysmSkillTemplate::LeastSecondsOfARepeat`. The next press never waits for them. DAMAGE AND COSTS ARE THE CALLER'S.
+	 *
+	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation, every test world.
+	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
+	 *
+	 * @return whether it started, or waits
+	 */
+	bool CastAfterTheUse(FFollowsTheUse&& Next);
+
+	/** Start what follows, in order, until a blow waits again. Called when a blow has landed. */
+	void StartWhatFollowsTheUse();
+
+	/** Let go of everything that still waits. Called when a blow is given up, and at the character's death. */
+	void DropWhatFollowsTheUse();
+
+	/** How many skills wait for a blow to land. */
+	int32 WhatFollowsTheUseCount() const { return WhatFollows.Num(); }
+
 	/**
 	 * The trigger of a different held skill that a row asked for on the use in hand and nobody has made yet.
 	 * Ruled 2026-10-06. `UsedSkill` is the skill that was used, which is never the one triggered; none means
@@ -5282,6 +5323,14 @@ public:
 	float SecondsSinceBlocked() const;
 
 	/**
+	 * The largest amount a block of this character's took off an attack in the last `Seconds`, or nought. Shield Bash's
+	 * bonus (`FCataclysmSkillShapeParams::BlockedDamageWithinSeconds`, ruled 2026-12-23): THE LARGEST and not the last, so an
+	 * imp's scratch does not wipe out the slam blocked just before it, and not the sum, which among twenty enemies would be
+	 * more than the bash itself. The bash does not use it up.
+	 */
+	float DamageBlockedWithin(float Seconds) const;
+
+	/**
 	 * Record that this character has just used a skill carrying `Type.Summon`.
 	 * Issue #1815.
 	 *
@@ -7698,7 +7747,10 @@ public:
 	 */
 	static const TCHAR* SkillSlotIsAGadgetStat;
 
-	/** Whether `Slot` is converted into a skill gadget now: the flag above, asked with `SkillGadgetSlotTags`. */
+	/**
+	 * Whether `Slot` is converted into a skill gadget now: the flag above, asked with `SkillGadgetSlotTags`. NEVER WHILE IT
+	 * HOLDS TRADE PLACES OR UNDER ITS SKIN, which stay ordinary skills (`ACataclysmMinion::StaysAnOrdinarySkill`, 2026-12-23).
+	 */
 	bool SlotIsASkillGadget(ECataclysmAbilitySlot Slot) const;
 
 	/**
@@ -8144,7 +8196,9 @@ public:
 	 * gadget within 10 m of the trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
 	 * 200%-400% of its normal damage" (value 200 to 400, a "more" on that one shot, J6; Event Value nought, any distance,
 	 * J5; Every Nth 3 with no window, one count per player, forced triggers included, emptied at death, J4). AT THE
-	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until
+	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. THE NEAREST GADGET WHOSE SHOT REACHES THAT ENEMY, and
+	 * with none, or no enemy, the count of three and the row's cooldown are kept (ruled 2026-12-23; until then J5 started the
+	 * count again). A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until
 	 * 2026-12-21 none could, J9): Synchronized's and the first enchantment's say "no more than once a second".
 	 * `tools/generate_datatables.py` holds the same name as `GADGET_FIRES_AT_TRAP_ENEMY_ACTION`.
 	 */
@@ -8899,6 +8953,9 @@ protected:
 	 */
 	bool CountedToNth(const FCataclysmPoolAction& Action);
 
+	/** Put back the count `CountedToNth` has just emptied, one short of the Nth, for an action that then did nothing. */
+	void KeepTheCountFull(const FCataclysmPoolAction& Action);
+
 	/** The times of the events each windowed count holds, by trigger key. */
 	TMap<FName, TArray<float>> EventCountTimes;
 
@@ -9182,6 +9239,25 @@ protected:
 	 * Negative means never, as above.
 	 */
 	float LastBlockAtSeconds = -1.0f;
+
+	/** One block: when it was, in world seconds, and what it took off the attack. */
+	struct FAmountBlocked
+	{
+		double AtSeconds = 0.0;
+		float Amount = 0.0f;
+	};
+
+	/**
+	 * The blocks `DamageBlockedWithin` can still answer with, the oldest and LARGEST FIRST: a new one takes away every one
+	 * before it that is not larger, which it outlasts and outdoes. So the first young enough is the largest young enough.
+	 */
+	TArray<FAmountBlocked> AmountsBlocked;
+
+	/** Add a block of `Amount`, now. Nought is not kept. */
+	void KeepTheAmountBlocked(float Amount);
+
+	/** The most blocks kept. A new one beyond them takes the place of the smallest kept, so the largest always stays. */
+	static constexpr int32 MostAmountsBlockedKept = 32;
 
 	/**
 	 * When this character last used a skill carrying `Type.Summon`, in world
@@ -9614,6 +9690,14 @@ protected:
 	FName PendingRepeatName;
 	FVector PendingRepeatAimPoint = FVector::ZeroVector;
 	float PendingRepeatDamageShare = 0.0f;
+
+	/** What follows the use under way, the next first. See `CastAfterTheUse`. */
+	TArray<FFollowsTheUse> WhatFollows;
+	/** How many of them share the second half of the use, counted as the first of them starts. Nought with none waiting. */
+	int32 FollowersSharingTheUse = 0;
+	/** Whether the last of them started, for `FFollowsTheUse::bOnlyAfterTheOneBefore`. */
+	bool bLastFollowerStarted = false;
+	bool bStartingWhatFollows = false;
 
 	/** The casts rows asked for by spending kept stacks, which nobody has made yet. See `PendingKeptStackCastSkill`. */
 	FName PendingKeptStackCastName;

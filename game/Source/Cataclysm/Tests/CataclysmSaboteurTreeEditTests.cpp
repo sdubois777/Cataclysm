@@ -602,7 +602,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapWaitsTest,
 
 		const FVector FirstAt = Home + FVector(0.0f, 30.0f * TreeEditMetre, 0.0f);
 		const FVector SecondAt = FirstAt + FVector(0.0f, 6.0f * TreeEditMetre, 0.0f);
-		const FVector Beside(TreeEditMetre, 0.0f, 0.0f);
+		// ON THE WIRE, which lies along Y for a player facing +X (2026-12-23).
+		const FVector Beside(0.0f, TreeEditMetre, 0.0f);
 		ACataclysmMinion* First = TreeEditTrap(*this, Player, TreeEditGutWire, FirstAt);
 		ACataclysmMinion* Second = TreeEditTrap(*this, Player, TreeEditGutWire, SecondAt);
 		ACataclysmMinion* Mine = TreeEditTrap(*this, Player, TreeEditProximityMine,
@@ -705,7 +706,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapDamageTest,
 	Player.Holds(Rows);
 
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
-	const FVector Beside(TreeEditMetre, 0.0f, 0.0f);
+	const FVector Beside(0.0f, TreeEditMetre, 0.0f);
 	ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, North);
 	ACataclysmMinion* PlainWire = TreeEditTrap(*this, Plain, TreeEditGutWire, PlainHome + North);
 	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + Beside);
@@ -788,7 +789,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapAmbushTest,
 	Player.Holds(Rows);
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
 	ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, North);
-	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + FVector(TreeEditMetre, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + FVector(0.0f, TreeEditMetre, 0.0f));
 	if (!Wire || !TestNotNull(TEXT("set-up: an enemy in the wire"), Struck))
 	{
 		return false;
@@ -934,6 +935,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapSaveTest,
 		return false;
 	}
 	TreeEditPass(World, 1.0f);
+	Wire->SkillTrapFacing = FVector(0.0f, 1.0f, 0.0f);
 	const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Wire);
 	const FCataclysmSavedMinion FreshSaved = FCataclysmSaveGather::MinionFrom(*Fresh);
 	Wire->Destroy();
@@ -949,6 +951,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapSaveTest,
 	TestTrue(TEXT("control: the wire that had not gone off is armed"), FreshBack->bSkillTrapArmed);
 	TestEqual(TEXT("control: and has gone off no times"), FreshBack->SkillTrapTriggersMade, 0);
 	TestEqual(TEXT("the other knows it has gone off once"), Back->SkillTrapTriggersMade, 1);
+	TestEqual(TEXT("and lies as it lay, across the way its player aimed"), Back->SkillTrapFacing, FVector(0.0f, 1.0f, 0.0f));
 	TestTrue(TEXT("and still waits"), Back->WaitsAfterATrigger());
 	TestEqual(TEXT("for the 2 seconds it had left"),
 			  Back->SkillTrapArmsAtAgeSeconds - Back->GetGameTimeSinceCreation(), 2.0f, 0.01f);
@@ -1107,7 +1110,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTurretsShotsTest,
 	"Cataclysm.SaboteurTreeEdit.ABoltTurretFiresForSynchronizedAndCoordinatedStrikeAndAnEffigyIsPassedOver")
 {
 	using namespace CataclysmSaboteurTreeEditTest;
-	// TWO BOLT TURRETS, 5 and 10 metres from the player, and an Effigy 1 metre away, which attacks nothing. SYNCHRONIZED'S
+	// TWO BOLT TURRETS, 5 and 9 metres from a creature their 10 metres reach, 15 and 22 from the player, and an Effigy 1
+	// metre from the player, which attacks nothing. SYNCHRONIZED'S
 	// ROW, no more than once a second: a Proximity Mine set off by hand is answered by the nearest turret to the mine with
 	// one blow at the creature that set it off; a second mine at once by none; one a second later by one again. THE CONTROL
 	// is the mine's own blow, measured with no row held. COORDINATED STRIKE'S ROW at 24%, once every 3 seconds: a hit on a
@@ -1122,8 +1126,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTurretsShotsTest,
 	const FVector East(TreeEditMetre, 0.0f, 0.0f);
 	const FVector North(0.0f, TreeEditMetre, 0.0f);
 	ACataclysmEnemyCharacter* Creature = TreeEditCreature(In.World, North * 20.0f);
-	ACataclysmMinion* Near = Player.IsUsable() ? TreeEditTurret(Player, East * 5.0f) : nullptr;
-	ACataclysmMinion* Far = Player.IsUsable() ? TreeEditTurret(Player, East * 10.0f) : nullptr;
+	ACataclysmMinion* Near = Player.IsUsable() ? TreeEditTurret(Player, North * 15.0f) : nullptr;
+	ACataclysmMinion* Far = Player.IsUsable() ? TreeEditTurret(Player, North * 20.0f + East * 9.0f) : nullptr;
 	ACataclysmMinion* Effigy = Player.IsUsable()
 		? ACataclysmMinion::Spawn(Player.Character, East * -1.0f, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Effigy"))
 		: nullptr;
@@ -1549,16 +1553,17 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
 		return false;
 	}
 
-	// ONE METRE FROM THE WIRE, AND 0.9 METRES BESIDE THAT ONE; both within the wire's 1.5 metres. EXACTLY THERE: two bodies of
+	// ONE METRE FROM THE WIRE'S MIDDLE AND A TENTH OF ONE FROM IT, 0.9 METRES APART; both on the wire, which lies across the
+	// way its player faces and reaches 1.25 metres to each side. EXACTLY THERE: two bodies of
 	// 0.48 metres overlap at 0.9, and Scattershot's second wire stands at a random place 1.5 to 3 metres from the first, whose
 	// body can be where a creature is asked for. The engine then moves the creature, and at more than a metre from the one
 	// crossing, the cut rightly leaves it and the wire goes off again for it.
 	const auto TwoAt = [&](const ACataclysmMinion* Wire)
 	{
-		const FVector Ahead = Wire->GetActorLocation() + FVector(TreeEditMetre, 0.0f, 0.0f);
+		const FVector Middle = Wire->GetActorLocation();
 		return TArray<ACataclysmEnemyCharacter*>{
-			TreeEditCreature(In.World, Ahead, /*bExactlyThere=*/true),
-			TreeEditCreature(In.World, Ahead + FVector(0.0f, 0.9f * TreeEditMetre, 0.0f), /*bExactlyThere=*/true)};
+			TreeEditCreature(In.World, Middle + FVector(0.0f, TreeEditMetre, 0.0f), /*bExactlyThere=*/true),
+			TreeEditCreature(In.World, Middle + FVector(0.0f, 0.1f * TreeEditMetre, 0.0f), /*bExactlyThere=*/true)};
 	};
 	struct FNamedWire
 	{
@@ -1806,7 +1811,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditOldestMakeRoomTest,
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
 	const FVector East(TreeEditMetre, 0.0f, 0.0f);
 	ACataclysmEnemyCharacter* Measure = TreeEditCreature(In.World, North + East);
-	ACataclysmEnemyCharacter* InTheOldest = TreeEditCreature(In.World, East - North);
+	ACataclysmEnemyCharacter* InTheOldest = TreeEditCreature(In.World, FVector(0.0f, TreeEditMetre, 0.0f) - North);
 	FCataclysmWeaponSkill WireRow;
 	if (!TestTrue(TEXT("set-up: a player and two creatures"), Player.IsUsable() && Measure && InTheOldest)
 		|| !TreeEditTrapRow(*this, TreeEditGutWire, WireRow))

@@ -464,6 +464,7 @@ const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.C
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
+const TCHAR* UCataclysmSkillEffects::ShareNoCriticalChangesDataName = TEXT("Cataclysm.ShareNoCriticalChanges");
 const TCHAR* UCataclysmSkillEffects::PricedCriticalDataName = TEXT("Cataclysm.PricedCritical");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
@@ -1737,6 +1738,32 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		Sent += UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Source);
 	}
 
+	if (!Arrived.bIsDamageOverTime && !bAShareOnAnAlly)
+	{
+		// AND THE LARGEST AMOUNT ITS USER BLOCKED A MOMENT AGO, for a skill whose row says so: Shield Bash, "If you have
+		// blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the largest amount you blocked
+		// in that time" (2026-12-23; until then nothing gave the bonus its sentence promised).
+		// WHOEVER CASTS THE BASH FOR ITS USER, a gadget, a trap, an afterimage or a follower, adds what the USER blocked. A CAST
+		// THAT DEALS ONLY A SHARE OF THE DAMAGE ADDS THE SAME SHARE OF IT, a follower's 40% two fifths; a use that deals more
+		// than its row says adds the whole and no more. Both ruled 2026-12-23.
+		// NO INCREASE RAISES IT, since it joins the finished figure, AND NO CRITICAL STRIKE: `ShareNoCriticalChanges` tells the
+		// struck side which part of the blow it is.
+		// ON THE SKILL'S OWN BLOWS, and on another strike of one, but not on a blow a row answers it with: a shockwave or an
+		// echo is priced from what the bash dealt, which holds the bonus already.
+		const UCataclysmAbilitySystemComponent* const Blocker = Cast<const UCataclysmAbilitySystemComponent>(Source);
+		if (Blocker && DeliveredBy && DeliveredBy->Params.BlockedDamageWithinSeconds > 0.0f
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			const float Blocked = Blocker->DamageBlockedWithin(DeliveredBy->Params.BlockedDamageWithinSeconds)
+				* FMath::Clamp(Delivery.DamageMultiplierSpent, 0.0f, 1.0f);
+			if (Blocked > 0.0f)
+			{
+				Sent += Blocked;
+				Arrived.ShareNoCriticalChanges = Blocked / Sent;
+			}
+		}
+	}
+
 	// THE PRICING ENDS BEFORE THE BLOW IS DEALT, so whatever the blow provokes is judged on the player and not on
 	// the gadget. AND A SKILL GADGET'S BLOW ON AN ENEMY IS ANNOUNCED AS `deployable_hit` (S5 e), as a machine's own
 	// blow is in `ACataclysmMinion::AttackTarget`, with the gadget's type tags, landed only when it was not evaded and
@@ -2777,6 +2804,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	{
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName),
 									 Delivery.CarriedCritMultiplier);
+	}
+	// AND THE PART OF IT THAT NO CRITICAL STRIKE CHANGES: what Shield Bash adds after a block (2026-12-23).
+	if (Delivery.ShareNoCriticalChanges > 0.0f)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::ShareNoCriticalChangesDataName),
+									 Delivery.ShareNoCriticalChanges);
 	}
 	// AND A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, at its multiplier: Master's Edge on a minion's (2026-12-20).
 	if (Delivery.PricedCriticalMultiplier > 0.0f)

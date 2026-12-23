@@ -1018,7 +1018,7 @@ bool UCataclysmSkillBar::Enabled()
 	return CVarCataclysmShowSkillBar.GetValueOnAnyThread() != 0;
 }
 
-TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
+TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bool bWithThePopupsFacts)
 {
 	TArray<FCataclysmSkillBarSlot> Bar;
 	if (!Player)
@@ -1063,7 +1063,10 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 
 		Box.bFilled = true;
 		Box.Name = Ability->DisplayedName();
-		Box.Description = Ability->DisplayedDescription(); // A pop-up's: the skill's written description. Issue #1193.
+		if (bWithThePopupsFacts)
+		{
+			Box.Description = Ability->DisplayedDescription(); // The skill's written description. Issue #1193.
+		}
 		if (Box.Name.IsEmpty())
 		{
 			Box.Name = NameForEmptySlot(Slot);
@@ -1083,7 +1086,10 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 			const double Earned = Holder->GetSkillExperience(LevelledRow);
 			Box.SkillLevel = Holder->SkillLevelOf(LevelledRow);
 			Box.SkillLevelFraction = UCataclysmSkillLevels::FractionFor(Earned, Holder->GetCharacterLevel());
-			Box.SkillLevelText = UCataclysmSkillLevels::TextFor(Earned, Holder->GetCharacterLevel());
+			if (bWithThePopupsFacts)
+			{
+				Box.SkillLevelText = UCataclysmSkillLevels::TextFor(Earned, Holder->GetCharacterLevel());
+			}
 		}
 
 		// `CanAfford` says why a character with no pool to read yet can afford
@@ -1101,25 +1107,28 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 		Box.FervourCost = Ability->FervourCostFor(Abilities);
 		Box.FervourPaidFromHealth = Ability->FervourShortfallPaidFromHealth(Abilities, Box.FervourCost);
 		// AND THE REST OF WHAT THE POP-UP'S COST LINE NAMES, from the press's own functions. Issue #2801.
-		Box.bCostPaidFromHealth =
-			UCataclysmGameplayAbility::CostPool(Abilities) == UCataclysmVitalAttributeSet::GetHealthAttribute();
-		Box.HealthCostPercent = Ability->ManaCostPaidAsHealthPercent(Abilities);
-		Box.CooldownLength = Ability->GetBaseCooldown() > 0.0f
-			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
-																 Ability->SkillTagsForStats())
-			: 0.0f;
-		// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
-		Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
+		if (bWithThePopupsFacts)
+		{
+			Box.bCostPaidFromHealth = Pool == UCataclysmVitalAttributeSet::GetHealthAttribute();
+			Box.HealthCostPercent = Ability->ManaCostPaidAsHealthPercent(Abilities);
+			Box.CooldownLength = Ability->GetBaseCooldown() > 0.0f
+				? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
+																	 Ability->SkillTagsForStats())
+				: 0.0f;
+			// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
+			Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
+		}
 		// AND WHAT EACH THING IT MAKES HOLDS BACK, at its level now. Issue #2802: a level lowers a reserve, so the
 		// description's own fixed figure cannot say it.
-		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Ability))
+		const UCataclysmGameplayAbility* Making = bWithThePopupsFacts ? Ability : nullptr;
+		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
 		{
 			Box.ReserveEach = Maker->FervourReserveOfOne();
 			Box.ReserveNoun = ReserveNounFor(*Maker);
 		}
 		// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
 		// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
-		else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Ability))
+		else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
 		{
 			Box.ReserveEach = Deployer->FervourReserveOfOne();
 			bool bAnyGadget = false;
