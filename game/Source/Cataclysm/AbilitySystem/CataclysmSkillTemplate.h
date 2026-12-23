@@ -443,6 +443,14 @@ public:
 	float ScaledRadiusCm() const;
 
 	/**
+	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect as
+	 * well: an enchantment makes the strike an arc, lobs the shot or turns the charge into a leap onto a crowd, and
+	 * Warcry's cry reaches everyone round it. Ruled by the coordinating session on 2026-12-23; see `FCataclysmRowAreas`.
+	 * THE SIZE ALONE: the blow is no area damage by this, and Black Star does not halve it.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const { return false; }
+
+	/**
 	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
 	 * ("30%-50% less area", "50-100 centimetres less far", Black Star's half width). WHAT LENGTHENS IT IS NOT COUNTED, so a
 	 * gadget that chooses an enemy by this never chooses one its skill falls short of. 2026-12-23. Nought for a shape that
@@ -3416,9 +3424,9 @@ protected:
 	 *
 	 * EACH FISSURE IS THE SKILL'S OWN GROUND ALONG A LINE (`LeaveGroundAlong`), from `Centre` outward: as wide as the
 	 * ground radius, dealing the ground's percent each second for the ground's duration. Spaced evenly round the circle,
-	 * the first along `Ahead` flattened to the ground. THE LENGTH IS LENGTHENED BY AREA OF EFFECT, by the multiplier
-	 * that widens the ground (K5), which also carries a free start's radius share, so Colossus's Earthquake opens its
-	 * star at the share of length its radius share gives (K6).
+	 * the first along `Ahead` flattened to the ground. AREA OF EFFECT MAKES THEM WIDER AND NEVER LONGER, ruled
+	 * 2026-12-23 in place of K5. A free start's radius share does shorten them, so Colossus's Earthquake opens its star
+	 * at the share of length its radius share gives (K6).
 	 *
 	 * THE CENTRE CIRCLE STAYS (K1): `CentreZone` is the patch the skill already left at `Centre`, or null. It and the
 	 * fissures share one `FCataclysmOneCastsSweeps`, so an enemy standing in several is damaged once a second between

@@ -6257,6 +6257,9 @@ public:
 		/** The effect the hex is on this character, and the world second it ends at (`NoteHexThatSplashesBurnTicks`). */
 		FGameplayTag HexTag;
 		double UntilSeconds = 0.0;
+
+		/** How far a splash reaches, in centimetres, with the area of effect the hex was laid with (2026-12-23). */
+		float WithinCm = 0.0f;
 	};
 
 	/**
@@ -8160,6 +8163,20 @@ public:
 
 	/** What the rows recorded for the kill in hand. See `TakePendingKillingBlowExplosionSharePercent`. */
 	float PendingKillingBlowExplosionSharePercent = 0.0f;
+
+	/**
+	 * How far that explosion reaches, in centimetres, the furthest any row that asked gives; read once and cleared.
+	 * `UCataclysmSkillEffects::KillingBlowExplosionRadiusCm`, with the area of effect of the skill the row names (Thrown
+	 * Axe, 2026-12-23); the row for every trap names no single skill and keeps the 4 metres.
+	 */
+	float TakePendingKillingBlowExplosionRadiusCm()
+	{
+		const float Was = PendingKillingBlowExplosionRadiusCm;
+		PendingKillingBlowExplosionRadiusCm = 0.0f;
+		return Was;
+	}
+
+	float PendingKillingBlowExplosionRadiusCm = 0.0f;
 
 	/**
 	 * TRAPS LAYER 5, the player's other traps. Ruled 2026-10-22 by the coordinating session (H1 to H11), and H5 (b) by the

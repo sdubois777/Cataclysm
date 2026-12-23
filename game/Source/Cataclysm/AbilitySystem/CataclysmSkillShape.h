@@ -1322,7 +1322,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Centimetres around the caster within which its own Poison, Bleed and Necrosis deal all the damage they had left,
 	 * and end, as the strike lands; nought for none. `CashInRadius=10`, on a Strike. Issue #2885, the Death draft's N15,
 	 * slice DS4: the Fist's Quietus, "every Poison, Bleed and Necrosis you have laid on enemies within 10 meters deals
-	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`.
+	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`. Times area of effect since
+	 * 2026-12-23.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float CashInRadiusCm = 0.0f;
@@ -1588,7 +1589,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * (`ACataclysmMinion::SetOffSkillTrapsNear`). The War weapon skills' W11 (issue #2972), for the Spear's Cavalry
 	 * Charge: "any active trap within 3 meters of the landing point is immediately triggered centered on the slammed
 	 * enemy"; the plan's reading 11, accepted 2026-11-28: skill traps only, through the existing set-off. Centimetres;
-	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect, as `CashInRadius` is.
+	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect: it says
+	 * which traps go off.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float SetsOffTrapsWithinCm = 0.0f;

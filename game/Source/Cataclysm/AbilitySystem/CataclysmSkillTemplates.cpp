@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+
+#include "AbilitySystem/CataclysmRowAreas.h"
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
@@ -736,8 +738,8 @@ float UCataclysmStrikeSkill::RearReachCm() const
 	// ASKED WITH THE SKILL'S OWN TAGS, as `LineReachCm` is, so the row reaches Reaping Arc and no other skill.
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRearMetresStat), SkillTags, 0.0f)) * 100.0f
-				: 0.0f;
+	const float Metres = Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRearMetresStat), SkillTags, 0.0f)) : 0.0f;
+	return FCataclysmRowAreas::GrownCm(FName(StrikeRearMetresStat), Metres * 100.0f, *this);
 }
 
 float UCataclysmStrikeSkill::RearDamagePercent() const
@@ -1828,7 +1830,8 @@ float UCataclysmStrikeSkill::WaveReachCm() const
 	// ASKED WITH THE SKILL'S OWN TAGS: the row names Grim Swath's tag set.
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeWaveMetresStat), SkillTags, 0.0f)) * 100.0f : 0.0f;
+	const float Metres = Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeWaveMetresStat), SkillTags, 0.0f)) : 0.0f;
+	return FCataclysmRowAreas::GrownCm(FName(StrikeWaveMetresStat), Metres * 100.0f, *this);
 }
 
 float UCataclysmStrikeSkill::WaveDamagePercent() const
@@ -2198,9 +2201,8 @@ void UCataclysmStrikeSkill::ThrowABladeBeyondReach(float Cm, float Percent)
 }
 
 TArray<AActor*> UCataclysmStrikeSkill::EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
-													 const FVector& Aim, float ReachCm)
+													 const FVector& Aim, float ReachCm, float HalfWidthCm)
 {
-	const float HalfWidthCm = LineWidthCm * 0.5f;
 	if (!World || !Self || ReachCm <= 0.0f)
 	{
 		return {};
@@ -2690,7 +2692,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	if (LineCm > 0.0f)
 	{
 		const int32 InTheCone = Targets.Num();
-		for (AActor* InTheLine : EnemiesInLine(GetWorld(), Self, Apex, AimDirection(), LineCm))
+		for (AActor* InTheLine : EnemiesInLine(GetWorld(), Self, Apex, AimDirection(), LineCm,
+												LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
 		{
 			Targets.AddUnique(InTheLine);
 		}
@@ -7419,6 +7422,15 @@ void UCataclysmProjectileSkill::EndAbility(
 					  bWasCancelled);
 }
 
+bool UCataclysmProjectileSkill::RadiusIsAnAreaWithoutItsTag() const
+{
+	// WHERE THE SHAPE'S FIGURE TAKES THE LOB (`UCataclysmShapeParamRows::ParamsFor`): a shot that flies and is no trap.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && !Params.bPlacesTrap && Params.SpeedCmPerSecond > 0.0f
+		&& Mine->StatForSkill(FName(UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat), SkillTags, 0.0f) > 0.0f;
+}
+
 bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 {
 	// NOR WHILE ITS LANCE STANDS (DTH-SPR-S-1, 2026-12-14): the throw is over, and a hit has nothing to take from it.
@@ -9649,8 +9661,8 @@ void UCataclysmSelfBuffSkill::CriticalStrikeLanded(AActor* Struck, const UGamepl
 
 	// AT THE ENEMY STRUCK, OR, IF THE STRIKE KILLED IT, AT THE NEAREST WITHIN THE ROW'S OWN RADIUS OF WHERE IT STOOD: "or
 	// at the nearest enemy within 10 meters if the strike killed it". The blow is wholly resolved by now, so dead or at no
-	// health is the strike's kill. The row's own `Radius`, not widened by area of effect: a reach that finds the crow's
-	// enemy, as a cash-in's and a taunt's are the row's own (slice DS4, slice DS1).
+	// health is the strike's kill. The row's own `Radius`, not widened by area of effect: it says whom the crow
+	// picks.
 	AActor* CrowAt = nullptr;
 	if (IsValid(Struck))
 	{
@@ -9958,7 +9970,8 @@ float UCataclysmSelfBuffSkill::StaggerShockwaveCm() const
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine
-		? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffStaggerShockwaveMetresStat), SkillTags, 0.0f)) * 100.0f
+		? FCataclysmRowAreas::GrownCm(FName(BuffStaggerShockwaveMetresStat),
+			FMath::Max(0.0f, Mine->StatForSkill(FName(BuffStaggerShockwaveMetresStat), SkillTags, 0.0f)) * 100.0f, *this)
 		: 0.0f;
 }
 
@@ -10336,7 +10349,7 @@ void UCataclysmSelfBuffSkill::LeaveTrapsInARing()
 	}
 
 	// ROUND WHERE THE USE IS CAST, the caster's own place for a press, THE FIRST ALONG THE AIM, or the way the caster faces
-	// when there is no aim to read. THE ROW'S OWN RADIUS, not widened by area of effect, as a left trap's blast is not (a
+	// when there is no aim to read. THE ROW'S OWN RADIUS, not widened by area of effect: it says where the traps stand (a
 	// judgement). Each trap is the row's own blast (`RowForALeftTrap`), placed as every left trap is (`LeaveTrapAt`).
 	//
 	// OR ROUND THE ENEMY NEAREST THE AIM, WITHIN THE STAT'S METRES OF THE CASTER, for a row of
@@ -11192,7 +11205,7 @@ float UCataclysmSelfBuffSkill::TauntConeCm() const
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
 	const float Metres = Mine ? Mine->StatForSkill(FName(TauntConeMetresStat), SkillTags, 0.0f) : 0.0f;
-	return FMath::Max(0.0f, Metres) * 100.0f;
+	return FCataclysmRowAreas::GrownCm(FName(TauntConeMetresStat), FMath::Max(0.0f, Metres) * 100.0f, *this);
 }
 
 float UCataclysmSelfBuffSkill::TauntConeDegrees() const
@@ -11972,7 +11985,8 @@ const TCHAR* UCataclysmMovementSkill::MovementReturnCarriesMetresStat = TEXT("mo
 float UCataclysmMovementSkill::ReturnCarriesCm() const
 {
 	return Params.MovementMode == ECataclysmMovementMode::Recall
-		? FMath::Max(0.0f, WornRowStat(MovementReturnCarriesMetresStat)) * 100.0f
+		? FCataclysmRowAreas::GrownCm(FName(MovementReturnCarriesMetresStat),
+			FMath::Max(0.0f, WornRowStat(MovementReturnCarriesMetresStat)) * 100.0f, *this)
 		: 0.0f;
 }
 
@@ -11981,8 +11995,15 @@ const TCHAR* UCataclysmMovementSkill::MovementLeapCarriesMetresStat = TEXT("move
 float UCataclysmMovementSkill::LeapCarriesCm() const
 {
 	return Params.MovementMode == ECataclysmMovementMode::Leap
-		? FMath::Max(0.0f, WornRowStat(MovementLeapCarriesMetresStat)) * 100.0f
+		? FCataclysmRowAreas::GrownCm(FName(MovementLeapCarriesMetresStat),
+			FMath::Max(0.0f, WornRowStat(MovementLeapCarriesMetresStat)) * 100.0f, *this)
 		: 0.0f;
+}
+
+bool UCataclysmMovementSkill::RadiusIsAnAreaWithoutItsTag() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap && Params.MaxTargets != 1
+		&& WornRowStat(TEXT("shape_mode_leap")) > 0.0f;
 }
 
 bool UCataclysmMovementSkill::StaysWhereARowPutIt(const AActor* Target) const
@@ -19512,6 +19533,7 @@ void UCataclysmDebuffSkill::MarkForBurnTickSplashes(AActor* Target, const FGamep
 		Hex.SkillTags = SkillTags;
 		Hex.SkillRow = UCataclysmSkillLevels::RowThatLevels(this);
 		Hex.HexTag = HexTag;
+		Hex.WithinCm = FCataclysmRowAreas::GrownCm(FName(DebuffBurnTicksSplashPercentStat), BurnTickSplashWithinCm, *this);
 		Theirs->NoteHexThatSplashesBurnTicks(Hex);
 	}
 }
@@ -19572,7 +19594,7 @@ int32 UCataclysmDebuffSkill::SplashABurnTick(AActor* Carrier, float Took)
 
 	int32 Splashed = 0;
 	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(Carrier->GetWorld(), Hexer, Carrier->GetActorLocation(),
-																 BurnTickSplashWithinCm))
+																 Hex.WithinCm))
 	{
 		// NOT THE ENEMY THE TICK WAS ON, which took the whole of it. ASKED AGAIN WHETHER IT LIVES: an earlier splash of this
 		// tick may have killed it through a chain.

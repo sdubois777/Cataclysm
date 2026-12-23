@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — "First hit" means one thing everywhere, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading
+## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading
 
 **SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
 session's own and can be changed.
@@ -19,6 +19,35 @@ by testing that a burn has used it up."
   First Glance, the enemies that become immune 15 seconds after your first hit, and what enemies deal more 5 seconds after it. First Glance's
   own exception of 2026-12-22 is gone. One of Them and Point the Finger keep the page's own meaning of a hit, which leaves an aura's pulse out.
 - **What did not change:** "damaged by you in the last 2 seconds" and the like still count every blow, ticks included.
+
+**AREA OF EFFECT, THE RULE IN FULL**, the coordinating session's:
+
+> Area of effect enlarges every circle and arc in which a skill does something to everyone at once, and makes lines wider, never longer. That holds
+> for an area an enchantment adds to a skill too, whether the skill has the area tag or not. It leaves a distance as written that only says whom a
+> skill picks, what sets a trap off, or how far something goes, and an area that belongs to no single skill.
+
+- **Before it** 7 areas that enchantments add to skills without the area tag grew and 17 did not, and of the skills with the tag 10 areas did not.
+- **Now they grow:** the circles at a use or an end (Carrion Crows, War Shout, Combat Stance, Held Fast, Shield Wall 5 m, Fortress 6, Iron Skin 4,
+  Whirlwind of Steel's 12, Grave Shroud's 5); Thrown Axe's kill bursts 4; Bolas 2.5; Summon Imp's arrival 3; Nail Down 1.5; Searing Hook 3; Gut Wire
+  1; Snare Line's "seizes every enemy within 4 meters"; Reaping Arc's 2 m behind; Soul Herd's 6; Grave Return's 4; Hex of Cinders' splash 3, at the
+  size the hex was laid with; Grim Swath's wave 10.
+- **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike.
+- **Warcry's cone of 20 m grows and gets no wider angle, and so does its round 10 m**: "a cry that taunts everyone in a circle is the same thing as
+  Dread Whisper". This REPLACES point 2 of the rulings of 2026-12-12, "not grown by area of effect".
+- **Earthquake's fissures grow in width and no longer in length.** This REPLACES K5 of 2026-12-10. The reason: at 200% more area they were 24 meters
+  long, longer than the screen shows.
+- **Quietus' 10 m and Gravetouch's 4 m grow**, in the code only. Their rows get no area tag, because it would make their one blow an area hit. This
+  REPLACES N14's "not widened by area of effect, as no death blast in the game is" and N15's "not widened by area of effect".
+- **What stays:** Effigy's 8 m, because a minion does not take its summoner's area of effect; War Shout's banner; the 4 m that set Snare Line off, and
+  Snare Line worn at the belt, which picks one enemy; retaliation, trap kills, the pull of traps and every other area of no single skill.
+- **Judgements of the bug session on what the rule leaves open.** Blood Frenzy's bleed within 15 m grows, since it rolls on everyone there. So do the
+  arc an enchantment gives Flaying Lash and the half circle one gives heavy attacks. Rending Strike's thrust gets wider. Skull Splitter's
+  explosion of 5 m grows; the skill has the tag. The circles that help one's own side stay as written, as the banner does: War Shout's and Phalanx Stance's 10 m,
+  Fortress's 6. The circle Artillery Barrage scatters its bolts over stays, since it says how far they go.
+- **Not changed yet:** other skills whose own text states a cone or a circle and whose row has no area tag: Soul Lash's and Crack Together's cones of
+  5 m, Anchor's 4, Weight's 4, Held Fast's 12, Coil of Embers' 3.
+- **How the next one is not forgotten:** `CataclysmRowAreas.cpp` lists what each stat or action that states meters is, and a test fails for an
+  enchantment whose text states meters and whose stat is not on the list.
 
 **THE SKILL SCREEN** priced each skill on an object nobody holds, and two questions about a buff held as an aura asked that object for its owner. The
 engine wrote an error with the whole call stack once per start, which stopped the game for 0.65 seconds. They now use the character they are
@@ -18935,7 +18964,8 @@ sentences, and each judgement below is labelled as one.
 **The coordinating session's rulings, 2026-12-12.**
 
 1. **All three on one branch**, in the order above, as proposed.
-2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not, and **it is drawn
+2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not (REPLACED 2026-12-23: both
+   grow), and **it is drawn
    on the floor for 0.5 s at the cry** (`UCataclysmSelfBuffSkill::TauntDrawnSeconds`), with the existing
    `ACataclysmTelegraphMarker::ShowCone`.
 3. **The round 10 m cry is drawn too**, as a circle for the same 0.5 s, with or without the row, by the owner's rule that
@@ -20787,7 +20817,7 @@ lasts what the centre circle does. The fissures are evenly spaced; the first run
 | K2 | An enemy standing in several patches of one cast | It is damaged once a second between them. The circle and every fissure of one cast share one record of whom they last damaged (`FCataclysmOneCastsSweeps`) | Otherwise the caster's feet are worth four patches, which no row asked for. Precedents: the floor rule's once-a-second rule, `ACataclysmFloorHazardSource::MayBurn` ([#2074](https://github.com/sdubois777/Cataclysm/issues/2074)), whose slack it uses, and the code's own note on Path of Exile's Flame Wall in `CataclysmGroundZone.h`. |
 | K3 | Do fissures of one cast merge into each other? | No. A patch merges only into patches of earlier casts | **It does not act on the row as written.** A line merges into another only when its midpoint lies inside it, and each fissure's midpoint is half a length from every other fissure, so they cover each other only when the ground is wider either side than half a fissure's length: 4 m for this row's 2 m ground and 8 m fissures. An area increase never gets there, because it lengthens the fissures by the factor that widens them (K5). K3 keeps the star when ground is widened without being lengthened, which nothing does today, or when a row adds many more fissures (about 12 or more at 2 m and 8 m). The 2026-12-06 merge rule is unchanged for earlier casts. |
 | K4 | Under "only 1 persistent AOE", what is left? | The whole of the newest cast: its circle and all its fissures count as one area | Otherwise a player wearing both rows has one fissure instead of a star. Earthquake's skill row carries `Type.AOE.Persistent`. |
-| K5 | Do area increases lengthen the fissures? | Yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
+| K5 | Do area increases lengthen the fissures? | REPLACED 2026-12-23: no, they make them wider only. Until then yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
 | K6 | Does Colossus's cast open the star? | Yes, at the same share of length as its radius share | It casts the same row with the same tags, and `AreaOfEffectMultiplier` already carries the share. Colossus casts Earthquake at every landing in Wrath, so this is measured before the pull request opens (test 7). |
 | K7 | Does a second cast lay a second star? | Yes, and its patches merge into the first's under the 2026-12-06 rule | Each use already leaves its own ground. |
 
@@ -20815,7 +20845,8 @@ Required Tags that reach no Strike stating a ground radius, duration and percent
      enemy in one fissure alone as the control;
   5. Earthquake's row copied with its ground raised to 5 m either side, so that each fissure's midpoint lies inside
      both others (a set-up check asserts it): no fissure merges into its own cast (K3), and a second cast's four
-     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5);
+     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5; 8 m
+     and three times as wide since 2026-12-23);
   6. under only-one, the newest cast's four patches all stay (K4);
   7. Colossus's real Earthquake opens the star, a quarter share gives 2 m fissures, and one printed line gives four
      figures with and without the row (K6);
@@ -56691,7 +56722,8 @@ checkout has its modules built, so nothing is missing".
   - *N14, what the burst is.* The dying creature's own maximum health, read as it dies, times the row's share, sent as
     it stands -- no increase of the caster's raises it and no skill level scales it, as Shared Ruin's death blast and the
     overkill explosion send theirs; the struck creatures' defences meet it. In the caster's name, at every enemy of the
-    caster's within the row's own 4 m of where it fell, NOT WIDENED BY AREA OF EFFECT, as no death blast in the game is.
+    caster's within the row's own 4 m of where it fell, NOT WIDENED BY AREA OF EFFECT, as no death blast in the game is
+    (REPLACED 2026-12-23: it is widened).
     The consequence of a death (`bIsConsequenceOfADeath`), as the overkill explosion and Contagion's blast are: area,
     never a critical strike, no weapon sub-type, no leech, not retaliated, and no on-hit row of the caster's fires.
   - *N14, whether the burst credits Gravetouch* (slice DS2's "ruling-sized question"): **it names the skill**
@@ -56943,7 +56975,7 @@ in `test_a_death_is_marked_once_from_inside_its_own_hooks.py`, the burst's place
     cost (ruled 2026-10-06) spends all. The rest of the pool raises no second `resource_consumed` event: the cost
     already raised one, "once per payment whatever its size" (issue #1833), and this is the same payment.
   - *N15, Quietus's cash-in,* is centred on where the use is cast (the caster), reaches the row's own 10 m, not widened
-    by area of effect (as C3's taunt radius is the row's own), and goes off with every swing, whether or not its blow
+    by area of effect (as C3's taunt radius is the row's own; REPLACED 2026-12-23: it is widened), and goes off with every swing, whether or not its blow
     landed: the sentence ties it to "the same instant", not to the hit. After the blow, the sentence's order. The
     caster's own Poison, Bleed and Necrosis only: not a burn, a disease or a splinter (the sentence names three), not a
     minion's (a minion's ailment is the minion's, ruled 2026-09-17) and not another's.

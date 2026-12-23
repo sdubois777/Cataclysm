@@ -2089,6 +2089,7 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// tags, so it explodes nothing in turn. NOT FOR A KILL BY A TICK (F12): a zone's sweep and the trap's own
 			// damage over time are no hit. Taken either way, so no later kill finds it.
 			const float TrapKillExplosionShare = Acting->TakePendingKillingBlowExplosionSharePercent();
+			const float TrapKillExplosionRadiusCm = Acting->TakePendingKillingBlowExplosionRadiusCm();
 			if (TrapKillExplosionShare > 0.0f && !Notice.bByDamageOverTime && Notice.KillingBlowDamage > 0.0f)
 			{
 				const TWeakObjectPtr<ACataclysmPlayerCharacter> TrapKiller(this);
@@ -2096,13 +2097,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 				const FVector TrapKilledAt = Notice.Location;
 				const float KillingBlowFigure = Notice.KillingBlowDamage;
 				TFunction<void()> ExplodeForTheTrap =
-					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare]()
+					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare, TrapKillExplosionRadiusCm]()
 				{
 					if (TrapKiller.IsValid())
 					{
 						UCataclysmSkillEffects::ExplodeForOverkill(TrapKiller.Get(), TrapKilled.Get(), TrapKilledAt,
 																   KillingBlowFigure, TrapKillExplosionShare,
-																   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);
+																   TrapKillExplosionRadiusCm);
 					}
 				};
 				if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))

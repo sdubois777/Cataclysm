@@ -1729,6 +1729,7 @@ void UCataclysmFervour::CreditAKillWithoutADeath(UAbilitySystemComponent* Abilit
 	Acting->TakePendingOverkillExplosionRadiusCm();
 	Acting->TakePendingSlainBurstSharePercent();
 	Acting->TakePendingKillingBlowExplosionSharePercent();
+	Acting->TakePendingKillingBlowExplosionRadiusCm();
 }
 
 const TArray<FName>& UCataclysmFervour::WornEnemyModifierRows()

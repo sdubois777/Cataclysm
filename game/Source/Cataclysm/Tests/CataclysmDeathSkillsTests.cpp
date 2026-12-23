@@ -5983,6 +5983,54 @@ bool FCataclysmDeathSkillsWoundBurstsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRowAreasExplosionTest,
+	"Cataclysm.RowAreas.AWoundsBurstReachesTwiceAsFarWithTwiceTheAreaOfEffect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Gravetouch's burst states 4 m. With twice the area of effect it reaches a creature 6 m from the one that died, and not
+ * one 9 m from it. Ruled 2026-12-23, though its skill has no area tag; see `FCataclysmRowAreas`.
+ */
+bool FCataclysmRowAreasExplosionTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FDeathSkillFighter Caster(World, FVector::ZeroVector);
+	FDeathSkillCreature Wounded(World, FVector(1.5f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Within(World, FVector(1.5f * DeathSkillMetre, 6.0f * DeathSkillMetre, 0.0f),
+							   ECataclysmTeam::Monsters);
+	FDeathSkillCreature Beyond(World, FVector(1.5f * DeathSkillMetre, -9.0f * DeathSkillMetre, 0.0f),
+							   ECataclysmTeam::Monsters);
+	UCataclysmStrikeSkill* Touch = GrantDeathSkill<UCataclysmStrikeSkill>(
+		Caster.AbilitySystem, Caster.Actor, ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; BurstPercentOfMaximumHealth=10; "
+			 "OnDeathRange=4"),
+		TEXT("A wounding touch"));
+	if (!TestNotNull(TEXT("set-up: the touch is granted"), Touch))
+	{
+		return false;
+	}
+	Touch->DamagePercentOverride = 100.0f;
+	Caster.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(), 200.0f);
+	Touch->SwingOnce();
+	if (!TestTrue(TEXT("set-up: it wounds its creature alone"), DeathSkillCarriesAilment(Wounded.Actor, TEXT("Bleed"))
+				  && DeathSkillHealthLost(Within) == 0.0f && DeathSkillHealthLost(Beyond) == 0.0f))
+	{
+		return false;
+	}
+	DeathSkillKillCreature(Wounded);
+	TestTrue(TEXT("**the burst strikes the creature 6 m from the one that died**"), DeathSkillHealthLost(Within) > 0.0f);
+	TestEqual(TEXT("and not the one 9 m from it"), DeathSkillHealthLost(Beyond), 0.0f, DeathSkillAllowance);
+	return true;
+}
+
 // ==========================================================================
 // Slice DS5, change B. The Crossbow draft's C1: a flying shot's nails raise its firer's critical strike chance against
 // what they are in. C2: a buff whose holder's critical strikes each strike again.
