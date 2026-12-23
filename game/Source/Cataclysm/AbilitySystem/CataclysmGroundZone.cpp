@@ -33,6 +33,7 @@
 // For walking the level's patches to answer whether a character is standing in
 // one of its own. Issue #1162.
 #include "EngineUtils.h"
+#include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 
 ACataclysmGroundZone::ACataclysmGroundZone()
@@ -466,7 +467,38 @@ void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
 void ACataclysmGroundZone::TickOnlyWhileNeeded()
 {
 	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f
-						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f);
+						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f || AimFollowPerSecond > 0.0f);
+}
+
+void ACataclysmGroundZone::FollowTheAimAt(float CentimetresPerSecond, float WithinCm)
+{
+	AimFollowPerSecond = FMath::Max(0.0f, CentimetresPerSecond);
+	AimFollowWithinCm = FMath::Max(0.0f, WithinCm);
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::WidenTo(float InRadiusCm)
+{
+	if (InRadiusCm <= RadiusCm)
+	{
+		return;
+	}
+	RadiusCm = InRadiusCm;
+	// DRAWN AGAIN AT THE NEW SIZE for what is left of its life, as `TakeOverFrom` draws a merged patch.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+}
+
+void ACataclysmGroundZone::ClosesNow()
+{
+	// TAKEN OUT BEFORE IT IS CALLED, so what it does cannot make it happen a second time.
+	const TFunction<void(const FVector&)> Closing = MoveTemp(AsItEnds);
+	AsItEnds = nullptr;
+	if (Closing)
+	{
+		Closing(Centre());
+	}
 }
 
 TArray<TWeakObjectPtr<ACataclysmGroundZone>> ACataclysmGroundZone::EnemyPullZones;
@@ -603,6 +635,24 @@ void ACataclysmGroundZone::FollowStep(float StepSeconds)
 	}
 
 	const AActor* Leader = GetOwner();
+
+	// TOWARD WHERE ITS OWNER AIMS, no further from the owner than the skill reaches. See `FollowTheAimAt`.
+	if (StepSeconds > 0.0f && AimFollowPerSecond > 0.0f && IsValid(Leader))
+	{
+		const APawn* Body = Cast<APawn>(Leader);
+		const ACataclysmPlayerController* Player = Body ? Cast<ACataclysmPlayerController>(Body->GetController()) : nullptr;
+		FVector Aim;
+		if (Player && Player->AimPointUnderCursor(Aim))
+		{
+			FVector FromTheOwner = Aim - Leader->GetActorLocation();
+			FromTheOwner.Z = 0.0;
+			FVector ToIt = Leader->GetActorLocation() + FromTheOwner.GetClampedToMaxSize2D(AimFollowWithinCm) - Centre();
+			ToIt.Z = 0.0;
+			MoveBy(ToIt.GetClampedToMaxSize2D(AimFollowPerSecond * StepSeconds));
+		}
+		return;
+	}
+
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{
 		return;
@@ -957,6 +1007,9 @@ void ACataclysmGroundZone::LifeSpanExpired()
 	// RECORDED BEFORE THE BASE DESTROYS THIS, because the base call is what
 	// reaches EndPlay, and EndPlay is where the flag is read.
 	bExpiredNaturally = true;
+
+	// AND IT CLOSES, for ground a row gives an end of its own.
+	ClosesNow();
 
 	Super::LifeSpanExpired();
 }

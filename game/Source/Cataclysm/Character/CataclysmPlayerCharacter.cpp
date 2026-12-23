@@ -1605,6 +1605,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// AND THE HIT AGAIN LATER, WHILE A BUFF SAYS SO: the Void Dagger's Hollow Edge, 2026-12-22. Before the rows act, so
 	// it is this hit's figures that are held and not those of a blow a row deals.
 	Acting->RepeatThisHitLater(Notice.Target, EventTags);
+	// AND THOSE BOUND TO THE STRUCK ONE TAKE THEIR SHARE (Crack Together, 2026-12-23). OF A HIT AND NOT OF A BLOW RETURNED FOR
+	// A BLOW TAKEN, unless Reciprocity makes that strike as a hit.
+	if (!Notice.bRetaliation || Notice.bReturnedAsAHit)
+	{
+		Acting->PassOnToTheBound(Notice.Target, Notice.Sent * (Notice.bCritical ? Notice.CritMultiplier / 100.0f : 1.0f));
+	}
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), EventTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);

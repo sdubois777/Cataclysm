@@ -289,6 +289,9 @@ public:
 	/** The percent of its firer's weapon damage one hit deals; zero for a shot that only shows. */
 	float DamagePercentOfAHit() const { return DamagePercent; }
 
+	/** Have it deal `Percent` of what it was fired with. Before it first moves. */
+	void DealsOnly(float Percent) { DamagePercent *= FMath::Max(0.0f, Percent) / 100.0f; }
+
 	/**
 	 * Move forward by one step and hit whatever that step passed through.
 	 *

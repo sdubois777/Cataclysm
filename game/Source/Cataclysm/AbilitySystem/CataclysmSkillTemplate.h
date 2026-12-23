@@ -2589,6 +2589,12 @@ protected:
 	 */
 	bool bLeavesItsPullOut = false;
 
+	/** How far the blow being laid throws its target in place of its pull (`ThrowsTheNearCm`): nought for every other. */
+	mutable float ThrowsThisBlowCm = 0.0f;
+
+	/** How far this blow knocks back: the skill's own `Knockback`, or what a row throws a near enemy, when that is further. */
+	float KnockbackOfThisBlowCm() const { return FMath::Max(Params.KnockbackCm, ThrowsThisBlowCm); }
+
 	/**
 	 * WHERE A BLOW'S `Pull` AND `Drag` DRAW WHAT THEY MOVE when that is neither the user nor where the use landed: the
 	 * point a blink began at, for a row stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21). Set only
@@ -2703,6 +2709,62 @@ public:
 	 * for the ground the skill itself leaves. No gameplay attribute.
 	 */
 	static const TCHAR* GroundDrawsMetresPerSecondStat;
+
+	/**
+	 * `strike_own_ground_widens_metres` and `strike_own_ground_widest_metres`: "Using Dent inside your own dent makes that dent
+	 * 1 meter wider, up to 8 meters, and starts its 5 seconds again" (VOI-HAM-S-2, approved by the owner 2026-12-23). For
+	 * the ground the skill itself leaves, where it merges into a patch an earlier use left (`LiveZoneToMergeInto`): as wide as
+	 * that patch and the row's metres, up to the row's widest, and never narrower than merging makes it without the row, nor
+	 * than it was. THE NEW BLOW STRIKES AS WIDE (`UCataclysmStrikeSkill::SwingReachCm`). No gameplay attribute.
+	 */
+	static const TCHAR* StrikeOwnGroundWidensMetresStat;
+	static const TCHAR* StrikeOwnGroundWidestMetresStat;
+
+	/** How wide ground of the skill's own laid from `Start` to `End`, `LaidCm` wide by itself, becomes with the two above: nought
+	 *  with no row, and where it would merge into no patch. */
+	float OwnGroundWidensToCm(const FVector& Start, const FVector& End, float LaidCm) const;
+
+	/**
+	 * `ground_follows_aim_metres_per_second`: "Gravity Well follows your aim at 3 meters a second" (VOI-STF-P-1, approved by the
+	 * owner 2026-12-23), for the ground the skill itself leaves, as far from its user as the skill reaches
+	 * (`ACataclysmGroundZone::FollowTheAimAt`). What it draws, it draws to where it then is. No gameplay attribute.
+	 */
+	static const TCHAR* GroundFollowsAimStat;
+
+	/**
+	 * `ground_closes_within_metres` and `ground_closes_percent`: "When Gravity Well ends, it closes: every enemy within 2
+	 * meters of its center takes 150% weapon damage" (VOI-STF-P-2, approved by the owner 2026-12-23). Diablo III's Black Hole
+	 * explodes at its end. A HIT OF THE SKILL'S, priced as it lands, with none of what its row states. See
+	 * `ACataclysmGroundZone::AsItEnds` for when. No gameplay attribute.
+	 */
+	static const TCHAR* GroundClosesWithinMetresStat;
+	static const TCHAR* GroundClosesPercentStat;
+
+	/**
+	 * `pin_flies_on_within_metres` and `pin_flies_on_times`: "When the enemy Anchor holds dies, the spear flies on to the nearest
+	 * enemy within 8 meters and holds it for 2 seconds, up to 3 more times" (VOI-SPR-S-2, approved by the owner 2026-12-23). For a
+	 * shot that pins: the next enemy is held as long as the row's own pin holds, and is neither struck nor drawn to. AN ENEMY THE
+	 * THROW ITSELF KILLS SENDS IT ON TOO, though it never held that one (a judgement). One that cannot be held is passed over.
+	 * It ends when the hold ends with the enemy alive. No gameplay attribute.
+	 */
+	static const TCHAR* PinFliesOnWithinMetresStat;
+	static const TCHAR* PinFliesOnTimesStat;
+
+	/** Send the spear on from `Held` for the two above, once that enemy dies. `Self` threw it. */
+	void SendThePinOnFrom(AActor* Self, AActor* Held) const;
+
+	/**
+	 * `strike_throws_the_near_within_metres` and `strike_throws_the_near_metres`: "Used on an enemy within 2 meters of you, Beckon
+	 * throws it 5 meters toward your aim instead. Each enemy it lands on takes 50% of the hit and is knocked back as well"
+	 * (VOI-FST-H-1, approved by the owner 2026-12-23). In place of the blow's pull, on an enemy whose near edge is that near where
+	 * the use is cast from. THE AIM AND THE THROW INTO OTHERS ARE ROWS OF THEIR OWN (`KnockbackTowardAimDegreesStat`,
+	 * `KnockbackThrowsIntoOthersPercentStat`), and those it lands on are knocked back as far. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrowsTheNearWithinMetresStat;
+	static const TCHAR* StrikeThrowsTheNearMetresStat;
+
+	/** How far this blow throws `Target` for the two above, in centimetres: nought with no row, and for one further away. */
+	float ThrowsTheNearCm(const AActor* Target) const;
 
 	/**
 	 * `leaves_a_hole_seconds`, `hole_draws_within_metres` and `hole_draws_metres_per_second`: "Collapse leaves a hole at your
@@ -2876,6 +2938,7 @@ protected:
 	 */
 	bool RequiresCondition(const TCHAR* Condition) const;
 
+public:  // `FPinThatFliesOn` in `CataclysmSkillTemplate.cpp` asks it too.
 	/**
 	 * Whether this creature's health has run out.
 	 *
@@ -2889,6 +2952,8 @@ protected:
 	 * actor that is not a fighter.
 	 */
 	static bool AtNoHealth(const AActor* Actor);
+
+protected:
 
 	/** Make what is left of this running use last `Seconds` longer. Nothing for a shape that runs for no time of its own. */
 	virtual void LengthenWhatIsLeft(float Seconds) {}

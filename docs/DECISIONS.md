@@ -2,9 +2,9 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first thirty-two are written
+## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first forty-five are written
 
-**SAID FIRST.** Thirty-two of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 27 are not
+**SAID FIRST.** Forty-five of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 14 are not
 in the game.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
@@ -26,7 +26,7 @@ the session that wrote the lines and accepted by the coordinating session.
 
 **NONE OF THEM REACHES A PLAYER BEFORE ITS LOOK IS IN THE GAME**, ruled by the coordinating session 2026-12-23, so that the rules
 can land before the pictures. The Enchantments sheet has a new column, "Waits For Its Look". A benefit marked `yes` there is rolled by no
-drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All thirty-two are marked. The mark
+drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All forty-five are marked. The mark
 comes off row by row: `LOOK_IS_IN_THE_GAME` in `tools/apply_void_skill_enchantments_2026_12_23.py`.
 
 **ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
@@ -85,16 +85,37 @@ leaves open; each entry there is the session's judgement.
 | Feeding Dark | once for each enemy, whoever wounds it; one that dies from above half pays both | `aura_pays_below_half_health_percent` |
 | Feeding Dark | every Support skill running on its user, on the ground, or as a curse on an enemy; a curse with all its parts and the mark that passes it on; 8 seconds for each activation, an aura's pulses together | `aura_deaths_lengthen_support_seconds`, `aura_deaths_lengthen_support_most_seconds` |
 
+**THIRTEEN MORE LEAVE SOMETHING STANDING, OR USE WHAT ALREADY STANDS.** Every stat is new but the two by which what Beckon throws
+lands on others. The second column is what the sentence leaves open; each entry there is the session's judgement.
+
+| Skill | What was decided | Stat |
+|---|---|---|
+| Erasure | the area the swing swept; an enemy that stands in it as the swing is made has not come into it | `strike_stays_seconds`, `strike_stays_percent` |
+| Long Dark | the 5 meters are measured to the enemy's middle | `buff_blows_throw_the_near_within_metres`, `buff_blows_throw_the_near_metres` |
+| Lance of Nothing | from the nearest Axis; an enemy that both lines reach is struck by both | `projectile_also_from_own_ground_percent` |
+| Axis | the second press costs nothing and starts no cooldown; the drag stands outside the rule of five seconds; not for a throw of a gadget's or a trap's; its sentence says what a Boss does | `ground_recalled_within_metres`, `ground_recalled_percent` |
+| Anchor | one the throw itself kills sends it on too; it holds the next one for the skill's own time, strikes nobody and drags nobody; an enemy that cannot be held is passed over | `pin_flies_on_within_metres`, `pin_flies_on_times` |
+| Beckon | the 2 meters are measured to the enemy's near edge; those it lands on are knocked back 5 meters too | `strike_throws_the_near_within_metres`, `strike_throws_the_near_metres`, `knockback_throws_into_others_percent`, `strike_knockback_toward_aim_degrees` |
+| Step Between | the tear is 2 meters wide; whoever stands in it as it opens is taken at once; it deals no damage of its own and is no hit | `blink_leaves_a_tear_seconds` |
+| Gravity Well | follows as far from its user as the skill reaches; one that a gadget or a trap opens follows its user's aim too | `ground_follows_aim_metres_per_second` |
+| Gravity Well | closes when its time is up or a newer area ends it, but not when it merges into a newer well or its user leaves the floor | `ground_closes_within_metres`, `ground_closes_percent` |
+| Crush | the whole blow, its knockdown included | `strikes_all_in_own_pulling_ground` |
+| Grasping Dark | a death among the arms that grew counts too; the first four places stand; an enemy in several is caught once each pulse | `aura_grows_where_enemies_die_within_metres`, `aura_grows_most_places` |
+| Crack Together | the six nearest to the place, the farthest one and Bosses included; one bond for each enemy, the newest; what is passed on is not a hit, and each one's own defenses count for it | `strike_binds_seconds`, `strike_binds_most`, `bound_share_percent` |
+| Dent | the new blow strikes as wide as the dent becomes; never narrower than two dents merge to without the row | `strike_own_ground_widens_metres`, `strike_own_ground_widest_metres` |
+
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
 
-**THE NUMBERS** are first guesses. No number of these thirty-two is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
-could be read. One of the thirty-two comes from it: Swallowed Light swallows a projectile, as Black Hole absorbs them.
+**THE NUMBERS** are first guesses. No number of these forty-five is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read. Two of the forty-five come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
+strikes as it ends, as Black Hole explodes at its end.
 
-**TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.` and `Cataclysm.VoidDeathEnchantment.` wear each of them from the game's own table, use
+**TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.`, `Cataclysm.VoidDeathEnchantment.` and
+`Cataclysm.VoidStandingEnchantment.` wear each of them from the game's own table, use
 the skill, and have the same use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments.py` holds the workbook rows. The
-fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that both files use
-them.
+fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that all of these files
+use them.
 
 ---
 

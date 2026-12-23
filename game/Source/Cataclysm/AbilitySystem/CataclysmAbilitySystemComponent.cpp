@@ -8834,6 +8834,63 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 	}
 }
 
+void UCataclysmAbilitySystemComponent::BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent,
+													FName Named)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Members.Num() < 2 || Seconds <= 0.0f || Percent <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	Bonds.RemoveAll([Now](const FBoundTogether& Each) { return Each.EndsAtSeconds <= Now; });
+	FBoundTogether Bond;
+	Bond.EndsAtSeconds = Now + Seconds;
+	Bond.Percent = Percent;
+	Bond.Named = Named;
+	for (AActor* Each : Members)
+	{
+		// OUT OF ANY EARLIER BOND, which goes on between those left in it.
+		for (FBoundTogether& Earlier : Bonds)
+		{
+			Earlier.Members.Remove(Each);
+		}
+		Bond.Members.Add(Each);
+	}
+	Bonds.Add(MoveTemp(Bond));
+}
+
+void UCataclysmAbilitySystemComponent::PassOnToTheBound(const AActor* Struck, float Damage)
+{
+	const UWorld* World = GetWorld();
+	AActor* const Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	if (!World || !Self || !Struck || Damage <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const FBoundTogether* const Found = Bonds.FindByPredicate([Struck, Now](const FBoundTogether& Each)
+	{
+		return Each.EndsAtSeconds > Now
+			&& Each.Members.ContainsByPredicate([Struck](const TWeakObjectPtr<AActor>& Who) { return Who.Get() == Struck; });
+	});
+	if (!Found)
+	{
+		return;
+	}
+	// A COPY: a death below may set off what binds others.
+	const FBoundTogether Bond = *Found;
+	for (const TWeakObjectPtr<AActor>& Each : Bond.Members)
+	{
+		AActor* const Other = Each.Get();
+		if (Other && Other != Struck && !UCataclysmSkillEffects::IsDead(Other))
+		{
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Damage * Bond.Percent / 100.0f,
+													  FCataclysmHitDelivery::NotAHit(Bond.Named));
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 {
 	const UWorld* World = GetWorld();

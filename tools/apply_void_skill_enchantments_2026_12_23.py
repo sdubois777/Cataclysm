@@ -1,4 +1,4 @@
-"""Write the first thirty-two skill enchantments of the Void into the design workbook, approved 2026-12-23.
+"""Write the first forty-five skill enchantments of the Void into the design workbook, approved 2026-12-23.
 
     python tools/apply_void_skill_enchantments_2026_12_23.py
     python tools/apply_void_skill_enchantments_2026_12_23.py --check
@@ -9,7 +9,9 @@ enchantment already uses, given to a Void skill. AND ELEVEN THAT DRAG MORE, OR T
 one: Collapse, Dark Star (two), Vanishing Point, Beckon, Swallow, Crush, Many Arms, Snatch, Weight and Dent.
 AND FIFTEEN ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES, every stat of them new: Swallowed Light (two), Fall
 Inward, Hollow Edge, Absent Cut, Appetite, Swallow, Unmaking, Null Bolt, Silence, Dread Whisper, Shard Rain, Many Arms and
-the aura Feeding Dark (two). ITS SCOPE is the two tags that name a damage type's aura, because every weapon has it.
+the aura Feeding Dark (two). AND THIRTEEN THAT LEAVE SOMETHING STANDING OR ASK FOR WHAT ALREADY STANDS: Erasure, Long Dark, Lance
+of Nothing, Axis, Anchor, Beckon, Step Between, Gravity Well (two), Crush, Grasping Dark, Crack Together and Dent; every stat of them is
+new but the two by which what Beckon throws lands on others. FEEDING DARK'S SCOPE is the two tags that name a damage type's aura, because every weapon has it.
 The Void has a second aura, Undertow, which is Ysolde the Starless's alone and which no player can hold.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
@@ -264,6 +266,95 @@ SKILL_ENCHANTMENTS = (
         2, "Element.Void, Slot.Aura",
         (_flat("aura_deaths_lengthen_support_seconds", 1),
          _flat("aura_deaths_lengthen_support_most_seconds", 8))),
+    SkillEnchantment(
+        "VOI-GS-H-2",
+        "Erasure's cut stays in the air for 2 seconds where you made it: each enemy that comes into it "
+        "takes 50% of the swing's damage, once",
+        2, "Item.Weapon.Greatsword, Element.Void, Slot.Heavy",
+        (_flat("strike_stays_seconds", 2),
+         _flat("strike_stays_percent", 50))),
+    SkillEnchantment(
+        "VOI-SPR-P-1",
+        "While Long Dark lasts, each hit on an enemy within 5 meters throws it 3 meters away from you. Each "
+        "throw within 5 seconds of the last on the same enemy goes half as far",
+        3, "Item.Weapon.Spear, Element.Void, Slot.Support",
+        (_flat("buff_blows_throw_the_near_within_metres", 5),
+         _flat("buff_blows_throw_the_near_metres", 3))),
+    SkillEnchantment(
+        "VOI-SPR-H-2",
+        "While your Axis stands, each Lance of Nothing also goes out from it, in the direction you aim, for "
+        "50% of its damage",
+        3, "Item.Weapon.Spear, Element.Void, Slot.Heavy",
+        (_flat("projectile_also_from_own_ground_percent", 50),)),
+    SkillEnchantment(
+        "VOI-SPR-U-1",
+        "Use Axis again while the spear stands to pull it back to your hand: every enemy within 8 meters of "
+        "it is dragged along to you and struck for 150% weapon damage, and the pull ends. A Boss is struck, "
+        "not dragged",
+        2, "Item.Weapon.Spear, Element.Void, Slot.Ultimate",
+        (_flat("ground_recalled_within_metres", 8),
+         _flat("ground_recalled_percent", 150))),
+    SkillEnchantment(
+        "VOI-SPR-S-2",
+        "When the enemy Anchor holds dies, the spear flies on to the nearest enemy within 8 meters and "
+        "holds it for 2 seconds, up to 3 more times",
+        2, "Item.Weapon.Spear, Element.Void, Slot.Special",
+        (_flat("pin_flies_on_within_metres", 8),
+         _flat("pin_flies_on_times", 3))),
+    SkillEnchantment(
+        "VOI-FST-H-1",
+        "Used on an enemy within 2 meters of you, Beckon throws it 5 meters toward your aim instead. Each "
+        "enemy it lands on takes 50% of the hit and is knocked back as well",
+        2, "Item.Weapon.Fist, Element.Void, Slot.Heavy",
+        (_flat("strike_throws_the_near_within_metres", 2),
+         _flat("strike_throws_the_near_metres", 5),
+         _flat("knockback_throws_into_others_percent", 50),
+         _flat("strike_knockback_toward_aim_degrees", 180))),
+    SkillEnchantment(
+        "VOI-WND-M-1",
+        "Step Between leaves a tear for 3 seconds between the place you left and the place you reached. "
+        "Each enemy that crosses it is silenced for 1.5 seconds and splintered, once",
+        2, "Item.Weapon.Wand, Element.Void, Slot.Movement",
+        (_flat("blink_leaves_a_tear_seconds", 3),)),
+    SkillEnchantment(
+        "VOI-STF-P-1",
+        "Gravity Well follows your aim at 3 meters a second",
+        2, "Item.Weapon.Staff, Element.Void, Slot.Support",
+        (_flat("ground_follows_aim_metres_per_second", 3),)),
+    SkillEnchantment(
+        "VOI-STF-P-2",
+        "When Gravity Well ends, it closes: every enemy within 2 meters of its center takes 150% weapon "
+        "damage",
+        3, "Item.Weapon.Staff, Element.Void, Slot.Support",
+        (_flat("ground_closes_within_metres", 2),
+         _flat("ground_closes_percent", 150))),
+    SkillEnchantment(
+        "VOI-STF-H-2",
+        "A Crush that lands in your Gravity Well strikes every enemy in the well",
+        3, "Item.Weapon.Staff, Element.Void, Slot.Heavy",
+        (_flat("strikes_all_in_own_pulling_ground", 1),)),
+    SkillEnchantment(
+        "VOI-WHP-P-1",
+        "Where an enemy dies in Grasping Dark, more arms grow: they cripple and splinter every enemy within "
+        "3 meters of that place until Grasping Dark ends, in up to 4 places",
+        2, "Item.Weapon.Whip, Element.Void, Slot.Support",
+        (_flat("aura_grows_where_enemies_die_within_metres", 3),
+         _flat("aura_grows_most_places", 4))),
+    SkillEnchantment(
+        "VOI-WHP-H-1",
+        "The enemies Crack Together drags to one place are bound for 3 seconds, up to 6 of them: each takes "
+        "20% of the damage your hits deal to the others",
+        2, "Item.Weapon.Whip, Element.Void, Slot.Heavy",
+        (_flat("strike_binds_seconds", 3),
+         _flat("strike_binds_most", 6),
+         _flat("bound_share_percent", 20))),
+    SkillEnchantment(
+        "VOI-HAM-S-2",
+        "Using Dent inside your own dent makes that dent 1 meter wider, up to 8 meters, and starts its 5 "
+        "seconds again",
+        2, "Item.Weapon.Warhammer, Element.Void, Slot.Special",
+        (_flat("strike_own_ground_widens_metres", 1),
+         _flat("strike_own_ground_widest_metres", 8))),
 )
 
 #: Every row this script writes, in the order it writes them.

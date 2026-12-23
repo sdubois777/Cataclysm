@@ -774,6 +774,30 @@ public:
 	float PullsEnemiesCmPerSecond() const { return EnemyPullPerSecond; }
 
 	/**
+	 * Move this patch toward where its owner aims, at this many centimetres a second along the ground, no further than
+	 * `WithinCm` from the owner; nought moves it nowhere. The Void Staff's Gravity Well, for a row of
+	 * `UCataclysmSkillTemplate::GroundFollowsAimStat` (2026-12-23). The aim is asked each frame of the owner's own controller, so
+	 * ground a trap or a gadget laid follows it too, and ground of an owner with no player's controller stays where it is.
+	 */
+	void FollowTheAimAt(float CentimetresPerSecond, float WithinCm);
+
+	/** How fast this patch follows its owner's aim, in centimetres a second. Nought for almost every patch. */
+	float FollowsAimCmPerSecond() const { return AimFollowPerSecond; }
+
+	/** Make this patch `InRadiusCm` wide where it stands, and draw it again at that size. Never narrower. */
+	void WidenTo(float InRadiusCm);
+
+	/**
+	 * What this patch does where its middle is as it ends: `ClosesNow` calls it once, when its time is up or when a newer
+	 * area ends it under "only one persistent area". NOT WHEN IT IS MERGED INTO A NEWER PATCH, which goes on in its place, nor
+	 * when its floor is left. Gravity Well's skill enchantment, `UCataclysmSkillTemplate::GroundClosesPercentStat`.
+	 */
+	TFunction<void(const FVector&)> AsItEnds;
+
+	/** Do what `AsItEnds` says, once. Nothing for a patch that has none. */
+	void ClosesNow();
+
+	/**
 	 * One step of the draw, and how many enemies it moved. Never past the centre, along the ground, and swept, so a wall
 	 * or a body in the way stops it. Public so a test can drive it, for the reason `TravelStep` gives.
 	 *
@@ -1029,6 +1053,10 @@ private:
 
 	/** See `PullEnemiesAt`. */
 	float EnemyPullPerSecond = 0.0f;
+
+	/** See `FollowTheAimAt`. */
+	float AimFollowPerSecond = 0.0f;
+	float AimFollowWithinCm = 0.0f;
 
 	/** Every patch that draws enemies, in any world, so `PullStep` finds the nearest centre without a world search. */
 	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> EnemyPullZones;

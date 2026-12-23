@@ -5689,6 +5689,32 @@ public:
 	 */
 	void RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags);
 
+	/** Enemies this character has bound to one another: each takes `Percent` of what its hits deal to the others. */
+	struct FBoundTogether
+	{
+		TArray<TWeakObjectPtr<AActor>> Members;
+		double EndsAtSeconds = 0.0;
+		float Percent = 0.0f;
+		/** What the hit log calls the damage passed on. */
+		FName Named;
+	};
+
+	/**
+	 * Bind `Members` to one another for `Seconds`: Crack Together's skill enchantment, VOI-WHP-H-1, approved by the owner
+	 * 2026-12-23 (`UCataclysmStrikeSkill::StrikeBindsSecondsStat`). ONE BOND AN ENEMY, the newest. Nothing for fewer than two.
+	 */
+	void BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent, FName Named);
+
+	/**
+	 * Deal those bound to `Struck` their share of a hit of this character's that dealt it `Damage`, a critical strike's
+	 * multiplier in it and the struck one's defences not: each meets its own. "DAMAGE PASSED ON IS NOT A HIT AND IS NOT PASSED ON
+	 * AGAIN" (`FCataclysmHitDelivery::NotAHit`). Called by `ACataclysmPlayerCharacter::OnSomethingWasHit`.
+	 */
+	void PassOnToTheBound(const AActor* Struck, float Damage);
+
+	/** The bonds that still hold. Read by tests. */
+	TArray<FBoundTogether> Bonds;
+
 	/**
 	 * Whether the attack in hand began at a full Fervour pool, for the condition `attack_at_full_fervour`. The War trees'
 	 * slice E1 (2026-11-27). Set by `UCataclysmSkillTemplate::BeginAttackOn` before anything that attack spends, and

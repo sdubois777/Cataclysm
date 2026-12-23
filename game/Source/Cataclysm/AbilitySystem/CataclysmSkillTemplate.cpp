@@ -5510,6 +5510,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const float RowPullCm = bDisplacesNothing || GatherCm > 0.0f ? 0.0f : PullTowardAimCm();
 	const bool bRowPulls = RowPullCm > 0.0f || GatherCm > 0.0f;
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
+	TGuardValue<float> ThrownInstead(ThrowsThisBlowCm, bRowPulls || bDisplacesNothing ? 0.0f : ThrowsTheNearCm(Target));
 	if (GatherCm > 0.0f)
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
@@ -5519,9 +5520,20 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
 	}
-	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
+	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ThrowsThisBlowCm <= 0.0f
+			 && ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
+	}
+
+	// OR A NEAR ENEMY IS THROWN INSTEAD OF PULLED, FOR A ROW THAT SAYS SO (Beckon, 2026-12-23): toward the aim, as
+	// `ApplyKnockbackTo` knocks toward it, or straight away from where the use is cast with no aim to turn to.
+	if (ThrowsThisBlowCm > 0.0f)
+	{
+		const FVector Toward = KnockbackTowardAimDirection(Self, Target);
+		UCataclysmSkillEffects::ApplyKnockbackFrom(
+			Self, Target, Toward.IsNearlyZero() ? CastOrigin() : Target->GetActorLocation() - Toward * 100.0f,
+			ThrowsThisBlowCm);
 	}
 
 	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
@@ -5538,7 +5550,8 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// put it. TOWARD THE USER WHEREVER THE BLOW WAS CAST, a trap's blow and a gadget's copy included, because the sentence
 	// says "of you". AN ENEMY ALREADY THAT NEAR IS LEFT ALONE, to a centimetre: a pull of nought is the whole way
 	// (`ApplyPullFrom`), and one of a hair would stagger it and spend its displacement share on every swing.
-	const float PullToWithinCm = bRowPulls || bDisplacesNothing ? 0.0f : MeleePullToWithinCm();
+	const float PullToWithinCm =
+		bRowPulls || bDisplacesNothing || ThrowsThisBlowCm > 0.0f ? 0.0f : MeleePullToWithinCm();
 	const float TooFarCm = static_cast<float>(FVector::Dist2D(Self->GetActorLocation(), Target->GetActorLocation()))
 		- PullToWithinCm;
 	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
@@ -5595,7 +5608,8 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// records. A haul, a drag or a pull is something the blow carries, and an
 	// evaded blow carries nothing to its target.
 	const bool bPinned =
-		ApplyForcedMovementTo(Self, Target, Dealt, /*bDisplacementsReplaced=*/bRowPulls || bDisplacesNothing);
+		ApplyForcedMovementTo(Self, Target, Dealt,
+							  /*bDisplacementsReplaced=*/bRowPulls || bDisplacesNothing || ThrowsThisBlowCm > 0.0f);
 
 	// AND A KNOCKDOWN THIS CHARACTER CARRIES RATHER THAN THE ROW STATING
 	// ONE. Issue #45, for "Charge skills knock down enemies they hit for 1-2
@@ -5653,6 +5667,12 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	if (Params.PullsNeighboursWithinCm > 0.0f && Target)
 	{
 		DrawTheNeighboursTo(Firer, Target, Target->GetActorLocation());
+	}
+
+	// AND THE SPEAR FLIES ON FROM IT WHEN IT DIES, WHEN A ROW SAYS SO (Anchor, 2026-12-23).
+	if (Target && (bPinned || UCataclysmSkillEffects::IsDead(Target) || AtNoHealth(Target)))
+	{
+		SendThePinOnFrom(Firer, Target);
 	}
 
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
@@ -6094,7 +6114,8 @@ bool UCataclysmSkillTemplate::WasThrownIntoThisUse(const AActor* Enemy) const
 
 void UCataclysmSkillTemplate::NoteThrownIntoOthersTargets(const TArray<AActor*>& Targets) const
 {
-	if (Params.KnockbackCm <= 0.0f || ThrowsIntoOthersPercent() <= 0.0f)
+	if ((Params.KnockbackCm <= 0.0f && FromWornRows(StrikeThrowsTheNearMetresStat) <= 0.0f)
+		|| ThrowsIntoOthersPercent() <= 0.0f)
 	{
 		return;
 	}
@@ -6182,7 +6203,7 @@ TArray<AActor*> UCataclysmSkillTemplate::EnemiesAMoveLandedOn(const AActor* Self
 void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, const FVector& ThrownFrom, float Sent) const
 {
 	const float Percent = ThrowsIntoOthersPercent();
-	if (Percent <= 0.0f || Params.KnockbackCm <= 0.0f || Sent <= 0.0f || !IsValid(Self) || !IsValid(Thrown))
+	if (Percent <= 0.0f || KnockbackOfThisBlowCm() <= 0.0f || Sent <= 0.0f || !IsValid(Self) || !IsValid(Thrown))
 	{
 		return;
 	}
@@ -6255,7 +6276,7 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 			// that body stood as the two met. Through the one knockback every shove goes through, so immunity, resistance
 			// and the five-second halving all apply.
 			const FVector OtherFrom = Other->GetActorLocation();
-			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], Params.KnockbackCm))
+			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], KnockbackOfThisBlowCm()))
 			{
 				Moved.Add(FThrownBody{Other, OtherFrom});
 			}
@@ -6370,11 +6391,124 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 }
 
 const TCHAR* UCataclysmSkillTemplate::GroundDrawsMetresPerSecondStat = TEXT("ground_draws_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::StrikeOwnGroundWidensMetresStat = TEXT("strike_own_ground_widens_metres");
+const TCHAR* UCataclysmSkillTemplate::StrikeOwnGroundWidestMetresStat = TEXT("strike_own_ground_widest_metres");
+const TCHAR* UCataclysmSkillTemplate::GroundFollowsAimStat = TEXT("ground_follows_aim_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::GroundClosesWithinMetresStat = TEXT("ground_closes_within_metres");
+const TCHAR* UCataclysmSkillTemplate::GroundClosesPercentStat = TEXT("ground_closes_percent");
+const TCHAR* UCataclysmSkillTemplate::PinFliesOnWithinMetresStat = TEXT("pin_flies_on_within_metres");
+const TCHAR* UCataclysmSkillTemplate::PinFliesOnTimesStat = TEXT("pin_flies_on_times");
+const TCHAR* UCataclysmSkillTemplate::StrikeThrowsTheNearWithinMetresStat = TEXT("strike_throws_the_near_within_metres");
+const TCHAR* UCataclysmSkillTemplate::StrikeThrowsTheNearMetresStat = TEXT("strike_throws_the_near_metres");
 const TCHAR* UCataclysmSkillTemplate::PullsToWhereItBurstsStat = TEXT("pulls_to_where_it_bursts");
 const TCHAR* UCataclysmSkillTemplate::PullsToItsUserStat = TEXT("pulls_to_its_user");
 const TCHAR* UCataclysmSkillTemplate::LeavesAHoleSecondsStat = TEXT("leaves_a_hole_seconds");
 const TCHAR* UCataclysmSkillTemplate::HoleDrawsWithinMetresStat = TEXT("hole_draws_within_metres");
 const TCHAR* UCataclysmSkillTemplate::HoleDrawsMetresPerSecondStat = TEXT("hole_draws_metres_per_second");
+
+float UCataclysmSkillTemplate::OwnGroundWidensToCm(const FVector& Start, const FVector& End, float LaidCm) const
+{
+	const float EachUseCm = FromWornRows(StrikeOwnGroundWidensMetresStat) * 100.0f;
+	const float WidestCm = FromWornRows(StrikeOwnGroundWidestMetresStat) * 100.0f;
+	if (EachUseCm <= 0.0f || WidestCm <= 0.0f || !Params.LeavesGround())
+	{
+		return 0.0f;
+	}
+	const ACataclysmGroundZone* const Earlier = ACataclysmGroundZone::LiveZoneToMergeInto(
+		Avatar(), MergeKeyFor(OwnGroundSource), Start, End, LayingForOneCast.Get());
+	if (!Earlier)
+	{
+		return 0.0f;
+	}
+	return FMath::Max3(Earlier->RadiusCm, FMath::Min(Earlier->RadiusCm + EachUseCm, WidestCm),
+					   LaidCm * ACataclysmGroundZone::RadiusScaleAfterMerges(Earlier->MergesTaken + 1));
+}
+
+float UCataclysmSkillTemplate::ThrowsTheNearCm(const AActor* Target) const
+{
+	const float WithinCm = FromWornRows(StrikeThrowsTheNearWithinMetresStat) * 100.0f;
+	// TO ITS NEAR EDGE, as a strike from the player's own body reaches.
+	return Target && WithinCm > 0.0f
+			&& FVector::Dist2D(CastOrigin(), Target->GetActorLocation()) - UCataclysmTargeting::BodyRadiusOf(Target) <= WithinCm
+		? FromWornRows(StrikeThrowsTheNearMetresStat) * 100.0f
+		: 0.0f;
+}
+
+namespace
+{
+	/** A spear that holds an enemy and flies on when that enemy dies: `UCataclysmSkillTemplate::PinFliesOnWithinMetresStat`. */
+	struct FPinThatFliesOn
+	{
+		TWeakObjectPtr<AActor> Thrower;
+		TWeakObjectPtr<AActor> Held;
+		FVector At = FVector::ZeroVector;
+		float WithinCm = 0.0f;
+		float Seconds = 0.0f;
+		int32 Left = 0;
+		FTimerHandle Timer;
+
+		/** False once it holds nobody and flies on no more. */
+		bool Ask()
+		{
+			AActor* const By = Thrower.Get();
+			const AActor* const Now = Held.Get();
+			if (Now && !UCataclysmSkillEffects::IsDead(Now) && !UCataclysmSkillTemplate::AtNoHealth(Now))
+			{
+				At = Now->GetActorLocation();
+				return By && UCataclysmSkillEffects::IsPinned(Now);
+			}
+			if (!By || Left <= 0 || UCataclysmSkillEffects::IsDead(By))
+			{
+				return false;
+			}
+			--Left;
+			for (AActor* Next : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, At, WithinCm))
+			{
+				if (IsValid(Next) && Next != Now && !UCataclysmSkillEffects::IsDead(Next)
+					&& !UCataclysmSkillTemplate::AtNoHealth(Next) && UCataclysmSkillEffects::ApplyPin(By, Next, Seconds))
+				{
+					Held = Next;
+					At = Next->GetActorLocation();
+					return true;
+				}
+			}
+			return false;
+		}
+	};
+}
+
+void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
+{
+	UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self);
+	UWorld* World = Self ? Self->GetWorld() : nullptr;
+	const TSharedRef<FPinThatFliesOn> Pin = MakeShared<FPinThatFliesOn>();
+	Pin->WithinCm = FromWornRows(PinFliesOnWithinMetresStat) * 100.0f;
+	Pin->Left = FMath::RoundToInt(FromWornRows(PinFliesOnTimesStat));
+	Pin->Seconds = Params.ForcedMovementDuration;
+	if (!Mine || !World || !Held || Pin->WithinCm <= 0.0f || Pin->Left <= 0)
+	{
+		return;
+	}
+	Pin->Thrower = Self;
+	Pin->Held = Held;
+	Pin->At = Held->GetActorLocation();
+	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL, which a change of weapon takes back.
+	constexpr float AskedEverySeconds = 0.05f;
+	const TWeakObjectPtr<UWorld> In(World);
+	World->GetTimerManager().SetTimer(Pin->Timer, FTimerDelegate::CreateWeakLambda(Mine, [In, Pin]()
+	{
+		if (Pin->Ask())
+		{
+			return;
+		}
+		// OVER. BY A COPY OF THE HANDLE: clearing the timer destroys this very lambda.
+		if (UWorld* Where = In.Get())
+		{
+			FTimerHandle Timer = Pin->Timer;
+			Where->GetTimerManager().ClearTimer(Timer);
+		}
+	}), AskedEverySeconds, /*bLoop=*/true);
+}
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const
 {
@@ -7130,6 +7264,8 @@ namespace
 			if (Zone->GetOwner() == Self && !Zone->bLastsTheFloor && !Zone->bIsNotAPersistentArea
 				&& !(SparesCast && Zone->OneCastsSweeps.Get() == SparesCast))
 			{
+				// IT ENDS, SO IT CLOSES, for ground a row gives an end of its own (Gravity Well, 2026-12-23).
+				Zone->ClosesNow();
 				Zone->Destroy();
 			}
 		}
@@ -7521,6 +7657,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 						* KeptUnderTheCurse;
 	PricedForTheGadget.End();
 
+	// AND HOW WIDE IT BECOMES WHERE A ROW WIDENS THE PATCH IT MERGES INTO (Dent, 2026-12-23), asked while that patch stands.
+	const float WidensToCm = bTheSkillsOwnGround ? OwnGroundWidensToCm(Start, End, RadiusCm) : 0.0f;
+
 	ACataclysmGroundZone* Zone = LeaveAZoneFor(
 		Self, Start, End, RadiusCm, Seconds, PerTick * TrapsPartOfTheTick, SkillTags,
 		// A ROW'S ZONE IS HANDED THE SKILL'S DAMAGE TYPE BY NAME. Ruled 2026-10-06. A skill's own ground is
@@ -7594,6 +7733,44 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		if (bTheSkillsOwnGround && DrawsCmPerSecond > 0.0f)
 		{
 			Zone->PullEnemiesAt(DrawsCmPerSecond);
+		}
+
+		// AND WHAT THREE MORE ROWS OF THE VOID'S ENCHANTMENTS GIVE THE SKILL'S OWN GROUND (2026-12-23): it is wider, it follows
+		// the aim, and it closes as it ends.
+		if (bTheSkillsOwnGround)
+		{
+			Zone->WidenTo(WidensToCm);
+			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
+			{
+				Zone->FollowTheAimAt(FollowsCm, ScaledRangeCm());
+			}
+			const float ClosesCm = FromWornRows(GroundClosesWithinMetresStat) * 100.0f;
+			const float ClosesPercent = FromWornRows(GroundClosesPercentStat);
+			if (ClosesCm > 0.0f && ClosesPercent > 0.0f)
+			{
+				// WITH THE FIGURES OF THIS USE, since the skill has long ended, or gone, when its ground does.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::Area();
+				Delivery.CritChancePercent = CritChancePercent;
+				Delivery.Skill = this;
+				Delivery.UseNumber = UseNumber;
+				Delivery.CastBy = FreeRepeatCastBy;
+				Zone->AsItEnds = [Caster = TWeakObjectPtr<AActor>(Self), Tags = SkillTags, Delivery, ClosesCm,
+								  ClosesPercent](const FVector& Middle)
+				{
+					AActor* const By = Caster.Get();
+					if (!By || UCataclysmSkillEffects::IsDead(By))
+					{
+						return;
+					}
+					for (AActor* Each : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, Middle, ClosesCm))
+					{
+						if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+						{
+							UCataclysmSkillEffects::ApplyHit(By, Each, ClosesPercent, Tags, Delivery);
+						}
+					}
+				};
+			}
 		}
 
 		// AND IT LAYS THE AILMENT THE ROW NAMES FOR ITS GROUND, on whoever stands in it, each sweep, through the zone's

@@ -591,6 +591,35 @@ public:
 	void WatchForScreams(const TArray<AActor*>& Landed) const;
 
 	/**
+	 * `strike_stays_seconds` and `strike_stays_percent`: "Erasure's cut stays in the air for 2 seconds where you made it: each
+	 * enemy that comes into it takes 50% of the swing's damage, once" (VOI-GS-H-2, approved by the owner 2026-12-23). The cut is
+	 * the area the swing swept, as wide and as far, where it was swept. WHOEVER STANDS IN IT AS IT IS MADE HAS NOT COME INTO IT,
+	 * struck or not, and is cut only on coming back. A hit of the skill's for that share of the swing's percent, with none of
+	 * what its row states. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeStaysSecondsStat;
+	static const TCHAR* StrikeStaysPercentStat;
+
+	/** Leave the cut of a swing standing for the two above: from `Apex`, `SweptDegrees` wide, dealing its share of `Percent`. */
+	void LeaveTheCutStanding(const FVector& Apex, float SweptDegrees, bool bToTheBodyEdge, float Percent) const;
+
+	/**
+	 * `strike_binds_seconds`, `strike_binds_most` and `bound_share_percent`: "The enemies Crack Together drags to one place are
+	 * bound for 3 seconds, up to 6 of them: each takes 20% of the damage your hits deal to the others" (VOI-WHP-H-1, approved by
+	 * the owner 2026-12-23). For a strike stating `PullsToFarthest=1`: the living it landed on, the farthest among them and a Boss
+	 * too, those nearest to that place first. See `UCataclysmAbilitySystemComponent::BindTogether`. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeBindsSecondsStat;
+	static const TCHAR* StrikeBindsMostStat;
+	static const TCHAR* BoundSharePercentStat;
+
+	/** Bind those `Landed` on to one another for the three above. `StoodAt` is where each stood before the blow. */
+	void BindTheDragged(const TArray<AActor*>& Landed, const TMap<AActor*, FVector>& StoodAt) const;
+
+	/** How far this swing reaches because it widens ground of the skill's own (`OwnGroundWidensToCm`). Nought otherwise. */
+	float OwnGroundReachCm = 0.0f;
+
+	/**
 	 * `strike_lashes_added_by_deaths`: "Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more"
 	 * (VOI-WHP-U-2, approved by the owner 2026-12-23). For a strike that repeats: one more swing, and one more of its intervals,
 	 * for each enemy that dies within its reach while it runs, WHOEVER KILLS IT, up to the row's count. The interval is the
@@ -2150,6 +2179,52 @@ public:
 	 * of its own on the damage. No gameplay attribute.
 	 */
 	static const TCHAR* ProjectileDragsFirstWithinMetresStat;
+
+	/**
+	 * `strikes_all_in_own_pulling_ground`: "A Crush that lands in your Gravity Well strikes every enemy in the well"
+	 * (VOI-STF-H-2, approved by the owner 2026-12-23). For a skill that lands at once at its point, on ground of the user's
+	 * Gravity Well that holds that point: whoever stands in it is struck with the whole blow, beside those the blow reaches by
+	 * itself. 1 or absent. No gameplay attribute.
+	 */
+	static const TCHAR* StrikesAllInOwnPullingGroundStat;
+
+	/**
+	 * `projectile_also_from_own_ground_percent`: "While your Axis stands, each Lance of Nothing also goes out from it, in the
+	 * direction you aim, for 50% of its damage" (VOI-SPR-H-2, approved by the owner 2026-12-23). One more shot from the nearest
+	 * Axis of the user's for each the use fires, along the same direction and as far. An enemy both lines reach is struck by
+	 * both, as the sentence says two go out. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileAlsoFromOwnGroundPercentStat;
+
+	/** Fire those shots, and list them as shots of this use. */
+	void FireFromTheAxisToo(AActor* Caster, float FlightSeconds);
+
+	/**
+	 * `ground_recalled_within_metres` and `ground_recalled_percent`: "Use Axis again while the spear stands to pull it back to
+	 * your hand: every enemy within 8 meters of it is dragged along to you and struck for 150% weapon damage, and the pull ends.
+	 * A Boss is struck, not dragged" (VOI-SPR-U-1, approved by the owner 2026-12-23). THE USE STAYS OPEN WHILE THE SPEAR STANDS,
+	 * as Soul Lance's does (`ProjectileStaysSecondsStat`), and blocks nothing: the recall is free and starts no new cooldown. The
+	 * pull is outside the rule that halves displacements, since it brings them the whole way. NOT FOR A FREE COPY, a gadget's or
+	 * a trap's, which nobody presses again. No gameplay attribute.
+	 */
+	static const TCHAR* GroundRecalledWithinMetresStat;
+	static const TCHAR* GroundRecalledPercentStat;
+
+	/** Whether this use's spear stands, waiting to be pulled back, and where. Read by tests. */
+	bool bSpearStands = false;
+	FVector SpearStandsAt = FVector::ZeroVector;
+
+	/** Keep the use open while the ground it has just left lasts, for the two above. False with no row. */
+	bool KeepsTheSpearStanding();
+
+	/** Pull the standing spear back, and end the use. */
+	void PullTheSpearBack();
+
+	/** The spear's ground is over with no press: the use ends. */
+	void SpearStayIsOver();
+
+	/** Runs `SpearStayIsOver`. */
+	FTimerHandle SpearStays;
 
 	/**
 	 * `projectile_swung_around_metres`: "Your Gallows Chain is swung once around you instead of thrown: it hooks every
@@ -4511,6 +4586,16 @@ public:
 	float ThrownIntoWallPercentWithRows() const;
 
 	/**
+	 * `buff_blows_throw_the_near_within_metres` and `buff_blows_throw_the_near_metres`: "While Long Dark lasts, each hit on an
+	 * enemy within 5 meters throws it 3 meters away from you. Each throw within 5 seconds of the last on the same enemy goes half
+	 * as far" (VOI-SPR-P-1, approved by the owner 2026-12-23). The second sentence is the rule every displacement meets. The
+	 * distance is measured from the buff's holder to the enemy's middle, as it stands once the blow has landed. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* BuffBlowsThrowTheNearWithinMetresStat;
+	static const TCHAR* BuffBlowsThrowTheNearMetresStat;
+
+	/**
 	 * `buff_press_again_blow_percent_per_second`: "Battle Rage can be used again while it runs: doing so ends it with one
 	 * axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left"
 	 * (Battle Rage's skill enchantment, WAR-AXE-P-6, accepted by the coordinating session 2026-12-19). Flat, in percent,
@@ -6154,6 +6239,20 @@ public:
 	 * (VOI-SPR-M-1, approved by the owner 2026-12-23), for a blink stating `PullsToStart=1`. 1 or absent. No gameplay attribute.
 	 */
 	static const TCHAR* PullsToItsArrivalStat;
+
+	/**
+	 * `blink_leaves_a_tear_seconds`: "Step Between leaves a tear for 3 seconds between the place you left and the place you
+	 * reached. Each enemy that crosses it is silenced for 1.5 seconds and splintered, once" (VOI-WND-M-1, approved by the owner
+	 * 2026-12-23). For a blink. The silence lasts as the skill's own does. An enemy that stands in the tear as it opens is taken
+	 * by it too. It deals no damage of its own and is no hit. No gameplay attribute.
+	 */
+	static const TCHAR* BlinkLeavesATearSecondsStat;
+
+	/** How near the tear's line a creature's body comes to cross it, in centimetres. A judgement: the width is not stated. */
+	static constexpr float TearHalfWidthCm = 100.0f;
+
+	/** Leave that tear between the two places. */
+	void LeaveATear(const FVector& Left, const FVector& Reached) const;
 
 	/**
 	 * `movement_ready_again_dragging` and `movement_ready_again_times`: "If Fall Inward drags at least 4 enemies, it is ready
@@ -7925,6 +8024,22 @@ private:
 
 	/** The binding above, removed when the aura ends. */
 	FDelegateHandle SomeoneDiedHandle;
+
+public:
+	/**
+	 * `aura_grows_where_enemies_die_within_metres` and `aura_grows_most_places`: "Where an enemy dies in Grasping Dark, more arms
+	 * grow: they cripple and splinter every enemy within 3 meters of that place until Grasping Dark ends, in up to 4 places"
+	 * (VOI-WHP-P-1, approved by the owner 2026-12-23). The place stays where the enemy died. A death inside such a place grows
+	 * one too. Each lays what the aura lays, with the aura's pulses, and an enemy in several is pulsed once. THE FIRST PLACES
+	 * STAND; once all are taken no more grow. No gameplay attribute.
+	 */
+	static const TCHAR* AuraGrowsWhereEnemiesDieWithinMetresStat;
+	static const TCHAR* AuraGrowsMostPlacesStat;
+
+	/** Where more arms have grown in this use. Read by tests. */
+	TArray<FVector> GrownAt;
+
+private:
 
 	/** Restore `Amount` of the holder's health as a healing skill's; the health that arrived. */
 	float RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount);

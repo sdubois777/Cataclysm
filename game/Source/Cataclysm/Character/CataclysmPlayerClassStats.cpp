@@ -1525,6 +1525,54 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 8 seconds for each use" (VOI-ALL-A-2).
 		TEXT("aura_deaths_lengthen_support_seconds"),
 		TEXT("aura_deaths_lengthen_support_most_seconds"),
+		// Erasure: "Erasure's cut stays in the air for 2 seconds where you made it: each enemy that comes into it takes
+		// 50% of the swing's damage, once" (VOI-GS-H-2).
+		TEXT("strike_stays_seconds"),
+		TEXT("strike_stays_percent"),
+		// Long Dark: "While Long Dark lasts, each hit on an enemy within 5 meters throws it 3 meters away from you. Each
+		// throw within 5 seconds of the last on the same enemy goes half as far" (VOI-SPR-P-1).
+		TEXT("buff_blows_throw_the_near_within_metres"),
+		TEXT("buff_blows_throw_the_near_metres"),
+		// Lance of Nothing: "While your Axis stands, each Lance of Nothing also goes out from it, in the direction you
+		// aim, for 50% of its damage" (VOI-SPR-H-2).
+		TEXT("projectile_also_from_own_ground_percent"),
+		// Axis: "Use Axis again while the spear stands to pull it back to your hand: every enemy within 8 meters of it is
+		// dragged along to you and struck for 150% weapon damage, and the pull ends. A Boss is struck, not dragged" (VOI-
+		// SPR-U-1).
+		TEXT("ground_recalled_within_metres"),
+		TEXT("ground_recalled_percent"),
+		// Anchor: "When the enemy Anchor holds dies, the spear flies on to the nearest enemy within 8 meters and holds it
+		// for 2 seconds, up to 3 more times" (VOI-SPR-S-2).
+		TEXT("pin_flies_on_within_metres"),
+		TEXT("pin_flies_on_times"),
+		// Beckon: "Used on an enemy within 2 meters of you, Beckon throws it 5 meters toward your aim instead. Each enemy
+		// it lands on takes 50% of the hit and is knocked back as well" (VOI-FST-H-1).
+		TEXT("strike_throws_the_near_within_metres"),
+		TEXT("strike_throws_the_near_metres"),
+		// Step Between: "Step Between leaves a tear for 3 seconds between the place you left and the place you reached.
+		// Each enemy that crosses it is silenced for 1.5 seconds and splintered, once" (VOI-WND-M-1).
+		TEXT("blink_leaves_a_tear_seconds"),
+		// Gravity Well: "Gravity Well follows your aim at 3 meters a second" (VOI-STF-P-1).
+		TEXT("ground_follows_aim_metres_per_second"),
+		// Gravity Well: "When Gravity Well ends, it closes: every enemy within 2 meters of its center takes 150% weapon
+		// damage" (VOI-STF-P-2).
+		TEXT("ground_closes_within_metres"),
+		TEXT("ground_closes_percent"),
+		// Crush: "A Crush that lands in your Gravity Well strikes every enemy in the well" (VOI-STF-H-2).
+		TEXT("strikes_all_in_own_pulling_ground"),
+		// Grasping Dark: "Where an enemy dies in Grasping Dark, more arms grow: they cripple and splinter every enemy
+		// within 3 meters of that place until Grasping Dark ends, in up to 4 places" (VOI-WHP-P-1).
+		TEXT("aura_grows_where_enemies_die_within_metres"),
+		TEXT("aura_grows_most_places"),
+		// Crack Together: "The enemies Crack Together drags to one place are bound for 3 seconds, up to 6 of them: each
+		// takes 20% of the damage your hits deal to the others" (VOI-WHP-H-1).
+		TEXT("strike_binds_seconds"),
+		TEXT("strike_binds_most"),
+		TEXT("bound_share_percent"),
+		// Dent: "Using Dent inside your own dent makes that dent 1 meter wider, up to 8 meters, and starts its 5 seconds
+		// again" (VOI-HAM-S-2).
+		TEXT("strike_own_ground_widens_metres"),
+		TEXT("strike_own_ground_widest_metres"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

@@ -18246,6 +18246,42 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     # And VOI-ALL-A-2.
     "aura_deaths_lengthen_support_seconds": CodeBuiltStat(above=0.0),
     "aura_deaths_lengthen_support_most_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-GS-H-2.
+    "strike_stays_seconds": CodeBuiltStat(above=0.0),
+    "strike_stays_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-P-1.
+    "buff_blows_throw_the_near_within_metres": CodeBuiltStat(above=0.0),
+    "buff_blows_throw_the_near_metres": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-H-2.
+    "projectile_also_from_own_ground_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-U-1.
+    "ground_recalled_within_metres": CodeBuiltStat(above=0.0),
+    "ground_recalled_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-S-2.
+    "pin_flies_on_within_metres": CodeBuiltStat(above=0.0),
+    "pin_flies_on_times": CodeBuiltStat(above=0.0),
+    # And VOI-FST-H-1.
+    "strike_throws_the_near_within_metres": CodeBuiltStat(above=0.0),
+    "strike_throws_the_near_metres": CodeBuiltStat(above=0.0),
+    # And VOI-WND-M-1.
+    "blink_leaves_a_tear_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-STF-P-1.
+    "ground_follows_aim_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-STF-P-2.
+    "ground_closes_within_metres": CodeBuiltStat(above=0.0),
+    "ground_closes_percent": CodeBuiltStat(above=0.0),
+    # And VOI-STF-H-2.
+    "strikes_all_in_own_pulling_ground": CodeBuiltStat(exactly=1.0),
+    # And VOI-WHP-P-1.
+    "aura_grows_where_enemies_die_within_metres": CodeBuiltStat(above=0.0),
+    "aura_grows_most_places": CodeBuiltStat(above=0.0),
+    # And VOI-WHP-H-1.
+    "strike_binds_seconds": CodeBuiltStat(above=0.0),
+    "strike_binds_most": CodeBuiltStat(above=0.0),
+    "bound_share_percent": CodeBuiltStat(above=0.0),
+    # And VOI-HAM-S-2.
+    "strike_own_ground_widens_metres": CodeBuiltStat(above=0.0),
+    "strike_own_ground_widest_metres": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of
