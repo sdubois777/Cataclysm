@@ -1,0 +1,128 @@
+"""From what Blender saw to the finished picture of the skill bar: fire, glow, dark ground, dark edge. numpy and Pillow, no Blender.
+
+    python tools/models/skillpic_finish.py <folder with the .npz files> <folder for the pictures> <name> [<name> ...]
+
+The top stays dark because the key is written there, and the two lower corners because the skill's level and its uses are.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import skillpic_fire as fire
+from PIL import Image
+
+SIZE = 256
+#: For each picture: the fires behind and in front (what `burn` takes; lengths are shares of the picture's width), how strong the thin line is,
+#: how much light spreads, the colour of the ground's own glow, where it lies (across, down, how wide) and how bright all of it is.
+DEFAULT = {"back": ({"tall": 0.42, "tongue": 0.045},), "front": ({"tall": 0.22, "tongue": 0.035},), "line": 1.0, "spread": 0.55, "haze": (0.30, 0.045, 0.008), "at": (0.5, 0.6, 0.42), "light": 1.0,
+           "sparks": 60, "ramp": fire.EMBER}
+LOOKS = {
+    "slipstream": {"back": ({"tall": 0.26, "tongue": 0.028, "way": (0.65, 0.8), "thin": 0.35}, {"tall": 0.16, "tongue": 0.016, "way": (0.6, 0.8)}), "sparks": 26},
+    "emberpierce": {"front": ({"tall": 0.17, "tongue": 0.026, "way": (0.75, 0.25)}, {"tall": 0.10, "tongue": 0.02, "way": (0.2, 0.9)}), "line": 2.4, "sparks": 46},
+    "everywhere_at_once": {"back": ({"tall": 0.12, "tongue": 0.026},), "line": 1.1, "sparks": 40},
+    "ashwalk": {"back": ({"tall": 0.34, "tongue": 0.03, "way": (-1.0, 0.25), "thin": 0.25},), "front": ({"tall": 0.12, "tongue": 0.02, "way": (-1.0, 0.3)},), "sparks": 90},
+    "echo": {"back": ({"tall": 0.40, "tongue": 0.05, "base": 0.35},), "spread": 0.45},
+    "groundbreaker": {"front": ({"tall": 0.17, "tongue": 0.03},), "sparks": 46},
+    "molten_crush": {"back": ({"tall": 0.26, "tongue": 0.04},), "front": ({"tall": 0.10, "tongue": 0.022},), "line": 1.6, "sparks": 90},
+    "break_the_world": {"front": ({"tall": 0.10, "tongue": 0.022},), "sparks": 40},
+    "crater": {"front": ({"tall": 0.20, "tongue": 0.03, "thin": 0.3},), "sparks": 110},
+    "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
+    "conflagration": {"back": ({"tall": 0.42, "tongue": 0.05, "base": 0.35},), "front": ({"tall": 0.26, "tongue": 0.045, "base": 0.3},), "light": 0.8, "at": (0.5, 0.62, 0.40)},
+    "pall_of_ending": {"light": 1.35, "haze": (0.030, 0.060, 0.082), "at": (0.5, 0.80, 0.40), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
+}
+
+
+def fires(source, wants, wide, seed, ramp):
+    total = np.zeros((*source.shape, 3), np.float32)
+    if source.max() < 0.02:
+        return total
+    source = fire.blurred(source, max(1, wide // 200))
+    for k, want in enumerate(wants):
+        # TWO SHEETS for each fire, the second finer and shorter, so that one sees tongues inside the flames.
+        for q, (long, fine, strong) in enumerate(((1.0, 1.0, 0.62), (0.66, 0.5, 0.50))):
+            given = {**want, "tall": want["tall"] * wide * long, "tongue": want["tongue"] * wide * fine, "lump": want.get("lump", 0.10) * wide}
+            heat = fire.burn(source * 0.95, seed=seed + 10 * k + q, steps=int(min(90, given["tall"] / 2.2 + 8)), **given)
+            total += fire.glowing(heat ** 1.25, ramp) * strong
+    return total
+
+
+def sparks(shape, many, light, seed):
+    """Small glowing bits that fly off where it is bright."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((*shape, 3), np.float32)
+    if not many:
+        return out
+    near = fire.blurred(light.sum(-1), shape[0] // 14).ravel().astype(float) + 1e-6
+    for spot in rng.choice(near.size, many, p=near / near.sum()):
+        y, x = divmod(int(spot), shape[1])
+        y -= int(rng.uniform(0, 0.12) * shape[0])
+        long, r = rng.uniform(0.004, 0.022) * shape[0], rng.uniform(0.0018, 0.0042) * shape[0]
+        a = rng.uniform(-0.9, 0.9)
+        for t in np.linspace(-1, 1, 12):
+            cy, cx = y - t * long * np.cos(a), x + t * long * np.sin(a)
+            i0, j0 = int(cy - 3 * r), int(cx - 3 * r)
+            i, j = np.mgrid[i0:i0 + int(6 * r) + 2, j0:j0 + int(6 * r) + 2]
+            ok = (i >= 0) & (j >= 0) & (i < shape[0]) & (j < shape[1])
+            shine = np.exp(-(((i - cy) ** 2 + (j - cx) ** 2) / (r * r)))[ok]
+            np.maximum.at(out, (i[ok], j[ok]), shine[:, None] * np.array((3.2, 1.0, 0.16), np.float32))
+    return out
+
+
+def toned(light):
+    """Straight light to what a screen shows: bright places keep their colour for long and only the brightest go to white."""
+    top = light.max(-1, keepdims=True)
+    seen = 1 - np.exp(-1.25 * top)
+    colour = light / np.maximum(top, 1e-6)
+    pale = np.clip((top - 2.2) / 7.0, 0, 0.75)
+    out = seen * (colour * (1 - pale) + pale)
+    return np.clip(np.where(out <= 0.0031308, out * 12.92, 1.055 * np.maximum(out, 1e-6) ** (1 / 2.4) - 0.055), 0, 1)
+
+
+def finish(name, folder):
+    look = {**DEFAULT, **LOOKS.get(name, {})}
+    seed = sum(map(ord, name))
+    with np.load(folder / f"{name}.npz") as given:
+        form, fuel = given["form"].astype(np.float32), given["fuel"].astype(np.float32)
+    n = form.shape[0]
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
+    ax, ay, wide = look["at"]
+    # THE GROUND: nearly black, with a slow glow behind the form and the smoke that one sees in it.
+    smoke = 0.55 + 0.45 * fire.layered((n, n), n / 4, seed + 7, 4)
+    haze = np.exp(-(((x - ax) ** 2 + (y - ay) ** 2) / wide**2) * 1.6) * smoke
+    light = np.array((0.0060, 0.0052, 0.0055), np.float32) + haze[..., None] * np.array(look["haze"], np.float32) * 0.55
+    light = light + fires(fuel[..., 0], look["back"], n, seed, look["ramp"])
+    cover = np.clip(form[..., 3:], 0, 1)
+    light = light * (1 - cover) + form[..., :3] * look["light"]
+    burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"])
+    line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array((3.6, 1.7, 0.5), np.float32) * look["line"]
+    light = light + burning + line
+    light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed)
+    bright = np.minimum(np.maximum(light - 0.55, 0), 6)
+    for r, share in ((0.012, 0.30), (0.035, 0.22), (0.10, 0.16)):
+        light = light + fire.blurred(bright, r * n) * share * look["spread"]
+    # THE EDGE: dark all round, darker where the bar writes.
+    edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))
+    shade = np.clip(edge / 0.10, 0, 1) ** 0.6 * 0.75 + 0.25
+    shade = shade * (1 - 0.72 * np.clip(1 - y / 0.24, 0, 1) ** 1.2 * np.exp(-(((x - 0.5) / 0.42) ** 4)))
+    for corner in (0, 1):
+        shade = shade * (1 - 0.6 * np.exp(-(((x - corner) ** 2 + (y - 1) ** 2) / 0.20**2)))
+    picture = toned(light * shade[..., None])
+    small = np.asarray(Image.fromarray((picture * 255 + 0.5).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS), np.float32)
+    small = np.clip(small + 0.45 * (small - fire.blurred(small, 1)), 0, 255)
+    small[[0, -1]] = small[:, [0, -1]] = (8, 7, 7)
+    return Image.fromarray(small.astype(np.uint8))
+
+
+def main():
+    folder, out, *names = sys.argv[1:]
+    out = pathlib.Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        finish(name, pathlib.Path(folder)).save(out / f"{name}.png", optimize=True)
+
+
+if __name__ == "__main__":
+    main()
