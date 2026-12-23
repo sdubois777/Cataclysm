@@ -202,18 +202,24 @@ def turn(bones, name, axis, degrees):
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 #: A stand for each, only to look at: bone, direction and degrees. The front is -Y; plus about X leans back.
 STANDS = {
-    "BarrowGuard": (("spine_03", X, 8), ("upperarm_l", Y, 18), ("upperarm_l", X, -30), ("lowerarm_l", X, -62), ("lowerarm_l", Z, -35), ("upperarm_r", Y, -14), ("lowerarm_r", X, -40), ("thigh_l", X, -16), ("calf_l", X, 18), ("thigh_r", X, 12), ("calf_r", X, 8)),
+    "BarrowGuard": (("pelvis", X, 18), ("spine_01", X, 10), ("spine_03", X, 14), ("spine_05", X, 10), ("spine_03", Z, -10), ("neck_01", X, -14), ("head", X, -34), ("head", Z, 4), ("upperarm_l", X, -74), ("upperarm_l", Z, 26), ("upperarm_r", Y, 24), ("upperarm_r", X, 8), ("lowerarm_r", X, -34),
+                    ("thigh_l", X, -86), ("thigh_l", Y, -10), ("calf_l", X, 82), ("foot_l", X, -14), ("thigh_r", X, -20), ("thigh_r", Y, 20), ("calf_r", X, 62), ("foot_r", X, -22)),
     "Husk": (("pelvis", X, 26), ("spine_01", X, 14), ("spine_03", X, 18), ("spine_05", X, 18), ("spine_03", Y, -7), ("neck_01", X, -10), ("neck_02", X, -18), ("head", X, -58), ("head", Y, 12), ("upperarm_l", Y, 26), ("upperarm_l", X, -88), ("lowerarm_l", X, -22), ("upperarm_r", Y, 14), ("upperarm_r", X, -76), ("lowerarm_r", X, -8), ("lowerarm_r", Z, 18),
              ("index_01_r", X, -16), ("middle_01_r", X, 6), ("pinky_01_r", X, 22), ("index_02_r", X, 18), ("middle_02_r", X, 26), ("pinky_02_r", X, 30), ("thigh_l", X, -84), ("thigh_l", Y, -8), ("calf_l", X, 74), ("foot_l", X, -16), ("thigh_r", X, -22), ("thigh_r", Y, 20), ("calf_r", X, 48), ("foot_r", X, -4), ("foot_r", Z, -28)),
     "BoneReaper": (("pelvis", X, 16), ("spine_01", X, 10), ("spine_03", X, 14), ("spine_05", X, 14), ("spine_03", Z, -14), ("neck_01", X, -16), ("neck_02", X, -12), ("head", X, -44), ("head", Z, 10), ("upperarm_r", X, -14), ("upperarm_r", Y, 16), ("lowerarm_r", X, -26), ("upperarm_l", X, -44), ("upperarm_l", Y, 20), ("lowerarm_l", X, -30),
                    ("thigh_l", X, -62), ("thigh_l", Y, -7), ("calf_l", X, 50), ("foot_l", X, -4), ("thigh_r", X, -8), ("thigh_r", Y, 15), ("calf_r", X, 36), ("foot_r", X, -14)),
-    "SkeletalMage": (("head", X, -16), ("upperarm_l", X, -40), ("upperarm_r", X, -40), ("lowerarm_l", X, -46), ("lowerarm_r", X, -46), ("thigh_l", X, -8), ("calf_l", X, 10)),
+    "SkeletalMage": (("pelvis", X, 12), ("spine_01", X, 12), ("spine_03", X, 16), ("spine_05", X, 14), ("spine_03", Y, 6), ("neck_01", X, -12), ("neck_02", X, -10), ("head", X, -62), ("head", Y, -26), ("upperarm_l", X, -46), ("upperarm_l", Y, -4), ("lowerarm_l", X, -34), ("upperarm_r", X, -70), ("upperarm_r", Y, 8), ("lowerarm_r", X, -36), ("lowerarm_r", Z, 14),
+                     ("thigh_l", X, -34), ("thigh_l", Y, -4), ("calf_l", X, 30), ("foot_l", X, -8), ("thigh_r", X, -2), ("thigh_r", Y, 10), ("calf_r", X, 26), ("foot_r", X, -12)),
 }
 PLACES = {"BarrowGuard": (-250, 20), "Husk": (-120, -40), "BoneReaper": (20, 60), "SkeletalMage": (170, 0)}
 
 
 #: Where the scythe's shaft runs from the hand toward the blade, in the picture: out to its right, back and down.
 DRAGGED = (-0.45, 0.68, -0.55)
+
+
+#: Where the Guard's slab looks in the picture, and where its top is.
+SLAB = ((0.30, -1.0, 0.10), (0.10, 0.16, 1.0))
 
 
 def cold_light():
@@ -250,6 +256,19 @@ def drag_the_scythe(bones, joints):
     print("SM1 the hand turned by", round(np.degrees(angle)), "degrees, worth", round(worth(best), 2))
 
 
+def raise_the_slab(bones, joints):
+    """Its forearm turns until the slab stands upright before it, leaning a little toward it."""
+    bpy.context.view_layer.update()
+    arm_ = np.array(bones.pose.bones["lowerarm_l"].matrix.to_3x3() @ bones.data.bones["lowerarm_l"].matrix_local.to_3x3().inverted())
+    _, look, up = (arm_ @ k for k in shapes.slab_ways(joints))
+    want_up = np.array(SLAB[1]) / np.linalg.norm(SLAB[1])
+    want = np.array(SLAB[0]) - (np.array(SLAB[0]) @ want_up) * want_up
+    want /= np.linalg.norm(want)
+    now, then = (np.stack((a, b, np.cross(a, b)), 1) for a, b in ((look, up), (want, want_up)))
+    axis, angle = kit.Matrix((then @ now.T).tolist()).to_quaternion().to_axis_angle()
+    turn(bones, "lowerarm_l", tuple(axis), np.degrees(angle))
+
+
 def stand(name, path, material, place=(0, 0), turned=0.0, stance=True):
     """A servant in its stand, as tall as in the game, its lowest corner on the floor."""
     bones, joints = mannequin(path)
@@ -259,6 +278,8 @@ def stand(name, path, material, place=(0, 0), turned=0.0, stance=True):
         turn(bones, *step_)
     if name == "BoneReaper" and stance:
         drag_the_scythe(bones, joints)
+    if name == "BarrowGuard" and stance:
+        raise_the_slab(bones, joints)
     bones.scale = (shapes.HEIGHTS[name] / 180,) * 3  # what this file measures in is the centimetre, and so is the stage
     bones.location, bones.rotation_euler = (*place, 0), (0, 0, np.radians(turned))
     bones.name = f"bones_{name}"
@@ -268,8 +289,11 @@ def stand(name, path, material, place=(0, 0), turned=0.0, stance=True):
     low = min((seen.matrix_world @ seen.data.vertices[k.index].co).z for k in thing.data.vertices if any(g.group in feet for g in k.groups))
     bones.location.z = -low
     # THE EYES: the game puts a small cold light there. Here a dot stands for it, only in the picture.
-    for spot in (v for k, v in shapes.sockets(joints).items() if k.startswith("eye")):
-        corners, faces, _ = kit.tube_mesh(np.array(spot["at"]) * (1, -1, 1) + np.linspace(-0.30, 0.30, 5)[:, None] * (1.0, 0, 0), np.array((0.12, 0.26, 0.31, 0.26, 0.12)), 8)
+    spots = [(np.array(v["at"]), 1.0) for k, v in shapes.sockets(joints).items() if k.startswith("eye")]
+    if name == "SkeletalMage":  # and in its throat, from where its bolts come
+        spots.append((np.array(shapes.sockets(joints)["mouth"]["at"]) - (0, 5.0, -1.5), 1.8))
+    for spot, large in spots:
+        corners, faces, _ = kit.tube_mesh(spot * (1, -1, 1) + large * np.linspace(-0.30, 0.30, 5)[:, None] * (1.0, 0, 0), large * np.array((0.12, 0.26, 0.31, 0.26, 0.12)), 8)
         eye = kit.new_mesh("eye", corners, faces)
         eye.vertex_groups.new(name="head").add(list(range(len(corners))), 1.0, "REPLACE")
         eye.data.materials.append(cold_light())
@@ -291,7 +315,7 @@ def look(folder, path, names):
         shared.stage(floor == "light")
         material = death.worn(folder, "servant")
         for name in names:
-            stand(name, path, material, PLACES[name], -12)
+            stand(name, path, material, PLACES[name] if len(names) != 2 or "Husk" in names else {"BarrowGuard": (-110, 20), "SkeletalMage": (60, 0)}[name], -12)
         kit.person(place=(290 if len(names) > 2 else 190, 40, 0))
         kit.game_camera(800, (0 if len(names) > 2 else 20, 0, 60))
         kit.picture(folder / f"servants_game_{floor}.png", (2560, 1440) if len(names) > 2 else (3840, 2160), None if len(names) > 2 else (0.30, 0.30, 0.70, 0.88))

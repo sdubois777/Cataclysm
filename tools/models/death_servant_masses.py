@@ -202,11 +202,8 @@ def reaper_masses(joints) -> list[Mass]:
 # the husk ----------------------------------------------------------------------------------------------------------------------------
 
 
-def husk_masses(joints) -> list[Mass]:
-    """One starved body: the skin has dried onto every bone, and the belly is gone."""
-    rng = np.random.default_rng(5302)
-    j = joints
-    f = Field((-64, -36, -3), (64, 26, 174), 0.8)
+def dried_trunk(f, j, rng):
+    """The trunk of one starved body from the shoulders to the hips: every rib stands out, and where the belly was is only the backbone."""
     back = lambda z: spine_line(j, z)  # noqa: E731
     # THE CHEST: a narrow core, and each rib stands out of it.
     for z, r in ((143, (9.5, 6.0, 6.5)), (134, (11.5, 7.6, 8.0)), (125, (11.0, 7.4, 7.0))):
@@ -236,14 +233,28 @@ def husk_masses(joints) -> list[Mass]:
         f.add(Tube(spline((at(side * 6.5, 9.5, 121.0), at(side * 5.0, 3.6, 110.0), at(side * 6.5, 6.0, 98.0)), 7), (1.1, 1.0, 0.9, 0.9, 0.9, 1.1, 1.3)), 2.0, "spine_02")
         f.add(Tube(at(side * np.array((3.0, 8.0, 12.2, 13.0, 11.0)), np.array((-6.0, -5.0, 0.0, 5.0, 8.6)), np.array((100.0, 104.4, 105.0, 102.0, 97.0))), (1.5, 1.7, 1.8, 1.7, 1.5)), 2.4, "pelvis")
     f.add(Ball(at(0, 0.5, 95.5), (9.0, 6.6, 6.4)), 4.0, "pelvis")
-    # ITS RIGHT SHOULDER stands higher than its left: a lump of earth and matted linen lies on it.
-    f.add(Ball(back(148.0) + at(-13.0, 0.5, 0), (8.0, 7.5, 5.6), (0, 18, 0)), 4.0, "clavicle_r")
-    f.add(Ball(back(143.0) + at(-8.0, -2.0, 0), (6.5, 6.0, 7.0)), 4.0, "spine_05")
+
+
+def dried_neck(f, j):
+    back = lambda z: spine_line(j, z)  # noqa: E731
     # THE NECK with its cords.
     f.add(Tube(np.array((back(147), back(154) + at(0, 0.8, 0), j["head"] + at(0, 0.2, 1.5))), (3.6, 2.4, 2.9)), 2.4, "neck_01")
     for side in (-1, 1):
         f.add(Tube(np.array((at(side * 1.6, 6.4, 147.0), at(side * 3.0, 3.8, 154.0), j["head"] + at(side * 4.4, 0.4, 3.2))), (0.9, 0.8, 0.9)), 1.0, "neck_01")
         f.add(Tube(np.array((at(side * 8.5, -1.2, 149.0), at(side * 3.8, -1.4, 154.0), j["head"] + at(side * 3.4, -2.2, 3.4))), (1.1, 0.9, 0.9)), 1.4, "neck_01")
+
+
+def husk_masses(joints) -> list[Mass]:
+    """One starved body: the skin has dried onto every bone, and the belly is gone."""
+    rng = np.random.default_rng(5302)
+    j = joints
+    f = Field((-64, -36, -3), (64, 26, 174), 0.8)
+    back = lambda z: spine_line(j, z)  # noqa: E731
+    dried_trunk(f, j, rng)
+    # ITS RIGHT SHOULDER stands higher than its left: a lump of earth and matted linen lies on it.
+    f.add(Ball(back(148.0) + at(-13.0, 0.5, 0), (8.0, 7.5, 5.6), (0, 18, 0)), 4.0, "clavicle_r")
+    f.add(Ball(back(143.0) + at(-8.0, -2.0, 0), (6.5, 6.0, 7.0)), 4.0, "spine_05")
+    dried_neck(f, j)
     # THE LIMBS: bone ends with next to nothing between them. The left forearm is bare bone.
     limbs = (("upperarm", "lowerarm", "lowerarm", (3.0, 2.5, 2.0, 1.9, 2.1, 2.9), 1.0), ("lowerarm", "hand", "hand", (2.8, 2.3, 1.9, 1.6, 1.5, 1.9), 0.7),
              ("thigh", "calf", "calf", (4.9, 4.2, 3.3, 2.7, 2.8, 4.1), 1.4), ("calf", "foot", "foot", (3.9, 3.1, 2.5, 1.9, 1.8, 2.6), 1.0))
@@ -282,4 +293,68 @@ def husk_masses(joints) -> list[Mass]:
     return [Mass("body", f, "hide", 6000, None, 0.12, 0.9)]
 
 
-MASSES = {"BoneReaper": reaper_masses, "Husk": husk_masses}
+# the barrow guard ----------------------------------------------------------------------------------------------------------------------
+
+#: Where the earth of its barrow lies on its back: over the left shoulder, which carries the slab, higher than over the right.
+MOUND = (6.0, -12.0, 147.0)
+
+
+def guard_masses(joints) -> list[Mass]:
+    """Half of its barrow still lies on it: a broad chest full of earth, and a mound on its back."""
+    rng = np.random.default_rng(5303)
+    j, out = joints, []
+    back = lambda z: spine_line(j, z)  # noqa: E731
+    f = Field((-34, -26, 100), (34, 26, 160), 0.62)
+    a_cage(f, at(-0.5, 0.0, 131.0), turned(-5, 3, 3) @ np.diag((1.34, 1.0, 1.0)), 1.10, ((2, -1), (5, -1), (6, 1), (1, 1)), rng)
+    out.append(Mass("chest", f, "bone", 1300, "spine_05", 0.10, 0.35))
+    f = Field((-30, -28, 82), (30, 32, 160), 0.8)
+    for z, r in ((143, (15.0, 7.0, 7.5)), (134, (16.5, 8.6, 8.5)), (125, (14.5, 8.4, 8.0))):
+        f.add(Ball(back(z) + at(rng.uniform(-1, 1), 7.6, 0), r), 4.0, "spine_05" if z > 128 else "spine_04")
+    for z, r in ((118, 8.4), (111, 7.4), (105, 7.6)):
+        f.add(Ball(back(z) + at(0.6, 4.0, 0), (r * 1.25, r, 5.8)), 3.6, of_height(j, z))
+    for side in (-1, 1):
+        f.add(Tube(spline((at(side * 9.0, 9.0, 122.0), at(side * 7.6, 6.0, 111.0), at(side * 9.0, 7.0, 99.0)), 7), (2.0, 1.7, 1.5, 1.4, 1.5, 1.8, 2.2)), 2.0, "spine_02")
+        f.add(Tube(at(side * np.array((3.0, 9.0, 14.0, 15.0, 13.0)), np.array((-6.5, -5.0, 0.0, 5.0, 9.0)), np.array((100.0, 105.0, 106.0, 102.5, 97.0))), (1.8, 2.1, 2.2, 2.1, 1.8)), 2.2, "pelvis")
+        f.add(Tube(np.array((at(side * 3.0, -1.0, 148.0), at(side * 12.0, -2.0, 146.0), j[f"upperarm_{'l' if side > 0 else 'r'}"] + at(-side * 1.0, 0, 1.0))), (3.6, 3.8, 4.2)), 3.0, f"clavicle_{'l' if side > 0 else 'r'}")
+    f.add(Ball(at(0, 1.5, 96.5), (13.5, 9.0, 7.5)), 4.0, "pelvis")
+    f.add(Tube(np.array((back(147), back(154) + at(0, 0.6, 0), j["head"] + at(0, 0.0, 1.5))), (4.6, 3.6, 3.4)), 2.4, "neck_01")
+    f.cut(Ball(at(-12.0, 13.0, 124.0), (6.0, 6.0, 6.5)), 1.0)
+    out.append(Mass("sinews", f, "hide", 1500, None, 0.30, 0.9))
+    f = Field((-32, -14, 118), (34, 38, 170), 0.85)
+    f.add(Ball(at(*MOUND), (15.0, 10.0, 11.0), (0, 14, 0)), 5.0)
+    f.add(Ball(at(-10.0, -9.0, 143.0), (11.5, 8.0, 8.5)), 5.0)
+    f.add(Ball(at(12.5, -7.0, 151.0), (8.5, 8.0, 6.5)), 4.0)
+    f.add(Ball(at(-1.0, -11.0, 130.0), (11.0, 6.5, 9.0)), 5.0)
+    out.append(Mass("mound", f, "earth", 760, "spine_05", 0.26, 2.0))
+    return out
+
+
+# the skeletal mage ---------------------------------------------------------------------------------------------------------------------
+
+
+def mage_masses(joints) -> list[Mass]:
+    """A starved, narrow body: the left arm and the left leg are still wrapped and heavy, the right ones are bare bone."""
+    rng = np.random.default_rng(5304)
+    j = joints
+    f = Field((-40, -32, -3), (62, 26, 174), 0.8)
+    dried_trunk(f, j, rng)
+    # NOTHING HOLLOW: what lies under the linen at the waist is earth and sinew.
+    for z, r in ((117, 5.4), (110, 5.2), (103, 5.8)):
+        f.add(Ball(spine_line(j, z) + at(0.4, 3.4, 0), (r * 1.3, r, 5.5)), 3.6, of_height(j, z))
+    f.add(Ball(spine_line(j, 148.0) + at(8.5, -1.5, 0), (9.5, 7.0, 6.0), (0, -18, 0)), 4.0, "spine_05")
+    f.add(Ball(spine_line(j, 141.0) + at(0.0, -3.0, 0), (9.0, 5.0, 7.5)), 4.0, "spine_05")
+    dried_neck(f, j)
+    for first, last, thick in (("upperarm", "lowerarm", (3.8, 4.1, 3.7, 3.4, 3.6, 3.7)), ("lowerarm", "hand", (3.6, 4.0, 3.7, 3.2, 2.8, 2.4)), ("thigh", "calf", (5.2, 5.6, 5.2, 4.6, 4.2, 4.7)), ("calf", "foot", (4.5, 5.0, 4.6, 3.9, 3.6, 3.6))):
+        a, b = j[f"{first}_l"], j[f"{last}_l"]
+        t = np.linspace(0, 1, 6)[:, None]
+        f.add(Tube(a + (b - a) * t + at(0, 0.8 * np.sin(np.pi * t[:, 0]), 0), np.array(thick) * rng.uniform(0.92, 1.08, 6)), 2.0, f"{first}_l")
+        for _ in range(4):
+            near, turn = rng.uniform(0.1, 0.9), rng.uniform(0, 6.3)
+            f.add(Ball(a + (b - a) * near + at(np.cos(turn), np.sin(turn), 0) * np.interp(near, t[:, 0], thick) * 0.8, rng.uniform(1.4, 2.6, 3), rng.uniform(-60, 60, 3)), 1.2, f"{first}_l")
+    heel = j["foot_l"]
+    f.add(Tube(np.array((heel + at(0, -4.0, -4.0), heel + at(0.4, 3.0, -2.2), j["ball_l"] + at(0, -3.0, 2.2))), (2.2, 2.5, 1.6)), 1.8, "foot_l")
+    f.cut(Ball(at(-9.0, 10.0, 118.0), (5.0, 5.0, 5.0)), 0.8)
+    return [Mass("body", f, "hide", 5200, None, 0.16, 0.8)]
+
+
+MASSES = {"BarrowGuard": guard_masses, "BoneReaper": reaper_masses, "Husk": husk_masses, "SkeletalMage": mage_masses}

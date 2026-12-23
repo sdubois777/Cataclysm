@@ -1,9 +1,9 @@
 """The four servants of Death that share one skeleton, dressed: numbers only, no Blender in here.
 
-    BarrowGuard      a broad skeleton in rusted iron with half a grave lid as its shield and a rusted sword
-    Husk             a dried corpse, its linen torn open over a row of pale vertebrae, a rusted bell round its neck
-    BoneReaper       a giant put together from many dead, heavy at the top, with a long rusted scythe
-    SkeletalMage     a narrow skeleton in torn grey linen, its jaw wide open
+    BarrowGuard      broad, in rusted iron, half a grave lid as its shield; the earth of its barrow and old swords still in its back
+    Husk             a dried corpse, bent low, its ribs sprung open beside a row of pale vertebrae, a rusted bell round its neck
+    BoneReaper       a giant put together from many dead, a hump of skulls on its back, with a long rusted scythe
+    SkeletalMage     narrow, in torn grey linen, its jaw wide open, a broken row of hollow bones behind its neck like the pipes of an organ
 
 ALL FOUR STAND ON THE SAME JOINTS and are made in the size of the player's body; the game gives each its height (`HEIGHTS`). What a corner
 knows stands in `death_body_shapes.py`. They wear a set of pictures of their own, `BOXES`, because skin, stone and sheet iron have no room
@@ -16,7 +16,7 @@ import death_grave_shapes as graves
 import death_servant_masses as masses
 import death_shapes as shapes
 import numpy as np
-from death_body_shapes import BONES, SKULL, at, back_bone, foot, hand, hips, human, hung, jaw_hinge, limbs, spine_line
+from death_body_shapes import BONES, SKULL, at, back_bone, foot, hand, hips, hung, jaw_hinge, limbs, spine_line
 from death_body_shapes import head as body_head
 from death_shapes import TAU, _open_grid, hose, long_bone, numbered, placed, sheet, skull_place
 from field import noise, ridges, spline
@@ -336,6 +336,41 @@ def lump(place, size, rng, bone, box="earth") -> Body:
     return hung(placed(one, turn, place), bone)
 
 
+def slab_ways(joints):
+    """The Guard's slab at its left forearm: which way it is broad, which way it looks and where its top is."""
+    a, b = joints["lowerarm_l"], joints["hand_l"]
+    way = (b - a) / np.linalg.norm(b - a)
+    look = at(1.0, 0.55, 0.35)
+    look = look - (look @ way) * way
+    look = look / np.linalg.norm(look)
+    up = np.cross(look, way)
+    return way, look, up * np.sign(up[2])
+
+
+def sword(where, way, out, long, bone, handle=False) -> list[Body]:
+    """A broad rusted sword: its grip at `where`, its blade toward `way`, its edges toward `out`. With `handle` it sticks in something: only the grip,
+    the crossbar and `long` centimetres of the blade under them are there, and `way` is where the grip points."""
+    where, way, out = (np.asarray(k, float) for k in (where, way, out))
+    way = way / np.linalg.norm(way)
+    out = out - (out @ way) * way
+    out = out / np.linalg.norm(out)
+    if handle:
+        where, way = where + way * (long + 6.0), -way
+    parts = [hung(hose(where + np.array((-9.6, -8.2, -6.4, -5.2, 2.0, 9.0))[:, None] * way, np.array((1.1, 2.4, 2.3, 1.2, 1.25, 1.35)), 6, BOXES["iron"], np.array((0.05, 0.1, 0.16, 0.22, 0.32, 0.42))), bone)]
+    parts.append(hung(hose(where + 9.6 * way + np.array((-9.0, 0.0, 8.0))[:, None] * out, np.array((1.1, 1.5, 1.0)), 5, BOXES["iron"], np.array((0.1, 0.3, 0.5)), 0.7), bone))
+    x = np.array((10.0, 20, 32, 44, 55, 64, 71, 75))
+    half = np.array((3.5, 3.4, 3.0, 3.4, 3.1, 2.9, 1.9, 0.15))
+    chips = np.array((0, 0.2, -0.5, 0.1, -0.7, 0.2, 0, 0))
+    if handle:
+        x, half, chips = np.array((10.0, 10.0 + long / 2, 12.0 + long)), half[:3], chips[:3]
+    flat = np.cross(way, out)
+    blade = where + x[:, None] * way
+    edge_a, edge_b = blade + (half + chips)[:, None] * out, blade - half[:, None] * out
+    faces = [graves.facing(np.stack((edge_a, blade + sign * 0.55 * flat * np.linspace(1, 0.3, len(x))[:, None], edge_b), 1), np.array((0.02, 0.5, 0.98))[None], (0.05 + 0.9 * (x - 10) / 65)[:, None], BOXES["plate"], sign * flat) for sign in (1, -1)]
+    parts.append(hung(join(faces), bone))
+    return parts
+
+
 def grip(joints):
     """Where the right hand holds a shaft, the way the shaft runs (toward the thumb), and the way the knuckles look."""
     j = joints
@@ -369,7 +404,34 @@ def sockets(joints) -> dict[str, dict]:
 
 def barrow_guard(joints) -> Body:
     rng = np.random.default_rng(4101)
-    j, parts = joints, [moved(human(joints, 1, 1.42, 7.0, ((4, -1), (7, 1))))]
+    j, bare = joints, np.random.default_rng(4001)
+    feet = {"l": (1.0, 0.8, 1.1, 0.0), "r": (0.8, 1.1, 0.7, 1.0)}
+    pieces = [*body_head(j, bare, 7.0, -4.0), *(piece for s in "lr" for piece in (*foot(j, s, bare, 1.45, feet[s]), *hand(j, s, 1.42, 1.25 if s == "l" else 1.12)))]
+    parts = [moved(join([numbered(one, k, rng) for k, one in enumerate(pieces)]))]
+    parts[0].along[:] = 0
+    grime(parts[0])
+    low = np.isin(parts[0].part, [BONES.index(f"{b}_{s}") for b in ("foot", "ball") for s in "lr"])
+    parts[0].fold[low] = np.maximum(parts[0].fold[low], 0.42)
+    # THE LIMBS: tied from the bones of several dead. The left arm, which holds the slab up, is the heavy one.
+    for s in "lr":
+        heavy = 1.36 if s == "l" else 0.98
+        parts += bundle(j[f"upperarm_{s}"], j[f"lowerarm_{s}"], 6 if s == "l" else 4, 3.1 * heavy, 0.54, f"upperarm_{s}", rng, 27.0, 0.10)
+        parts += bundle(j[f"lowerarm_{s}"], j[f"hand_{s}"], 5 if s == "l" else 3, 2.6 * heavy, 0.48, f"lowerarm_{s}", rng, 26.0, 0.04)
+        parts += bundle(j[f"thigh_{s}"] + at(0, 0, 1.0), j[f"calf_{s}"], 6, 5.6, 0.70, f"thigh_{s}", rng, 36.0, 0.04, 1 if s == "l" else 3)
+        parts += bundle(j[f"calf_{s}"], j[f"foot_{s}"] + at(0, 0, 1.0), 4, 4.3, 0.64, f"calf_{s}", rng, 36.0, 0.03)
+        for bone, off, size in (("lowerarm", (0, 0, 0), 5.0 * heavy), ("calf", (0, 1.5, 0), 6.6), ("foot", (0, 0.5, -1.5), 6.0)):
+            parts.append(lump(j[f"{bone}_{s}"] + at(*off), size, rng, f"{bone}_{s}"))
+    # STONES of the barrow in the earth on its back, roots that held them, and what it was killed with: two swords and a broken spear.
+    for x, ahead, z, size in ((14.0, -14.0, 154.0, 7.4), (-7.0, -17.0, 146.0, 8.6), (3.0, -21.0, 139.0, 7.0), (-15.5, -10.0, 139.0, 5.6)):
+        parts.append(lump(at(x, ahead, z), size, rng, "spine_05", "stone"))
+        parts[-1].fold[:] = np.clip(0.30 + 0.35 * noise(parts[-1].open, 5, 17), 0.05, 0.7)
+    for x, ahead, z, down in ((15, -19, 152, 34), (-3, -23, 147, 30), (-14, -14, 145, 26), (7, -22, 138, 24), (20, -9, 152, 28)):
+        t = np.linspace(0, 1, 7)
+        parts.append(root_of(at(x + 2.6 * np.sin(t * 6 + x), ahead + 2.6 * np.sin(np.pi * t) + 1.2 * np.sin(t * 5 + z), z - down * t), 0.85, "spine_05"))
+    parts += sword(at(2.0, -15.0, 152.0), at(0.34, -0.56, 0.76), at(0.8, 0.5, 0.0), 17.0, "spine_05", handle=True)
+    parts += sword(at(-9.0, -13.0, 146.0), at(-0.42, -0.72, 0.55), at(0.5, -0.8, 0.3), 12.0, "spine_05", handle=True)
+    line = at(np.array((9.5, 13.0, 16.0, 19.5)), np.array((-12.0, -21.0, -29.0, -38.0)), np.array((148.0, 157.0, 166.0, 174.5)))
+    parts.append(hung(snapped(hose(line, np.array((1.35, 1.3, 1.25, 1.2)), 6, BOXES["wood"], np.linspace(0.05, 0.7, 4), v=(0.1, 0.8)), line, 6, 1.7, rng), "spine_05"))
     # THE HELMET: a dome of iron, dented, its rim, and the bar over the nose. A piece is broken out over the right brow.
     middle = j["head"] + at(*SKULL)
     turn, up = np.linspace(-180, 180, 15), np.array((14.0, 30.0, 50.0, 70.0, 86.0))
@@ -437,33 +499,29 @@ def barrow_guard(joints) -> Body:
         parts.append(shared(one, "pelvis", f"thigh_{side}", np.clip((hips[2] + 8 - one.open[:, 2]) / 40, 0, 0.45)))
     # THE SHIELD: half a grave lid, broken across, held along the left forearm.
     a, b = j["lowerarm_l"], j["hand_l"]
-    way = (b - a) / np.linalg.norm(b - a)
-    look = at(1.0, 0.55, 0.35)
-    look = look - (look @ way) * way
-    look = look / np.linalg.norm(look)
-    up = np.cross(look, way)
-    up *= np.sign(up[2])
-    columns = np.linspace(-1, 1, 7)
-    broken = np.array((-37.0, -30.0, -34.5, -24.0, -27.0, -15.0, -19.5))
+    way, look, up = slab_ways(j)
+    columns = np.array((-1, -0.86, -0.72, -0.55, -0.42, -0.22, -0.05, 0.10, 0.28, 0.45, 0.60, 0.80, 1.0))
+    broken = np.array((-34.0, -37.0, -31.0, -33.5, -28.0, -26.0, -29.5, -21.0, -23.5, -13.0, -16.0, -11.0, -18.0))
     crown = 44 - 9.0 * np.abs(columns) ** 3
     grid = (a + b) / 2 + look * 7.8 + np.linspace(0, 1, 6)[:, None, None] * 0 + (columns * 29)[None, :, None] * way + (crown[None] + (broken - crown)[None] * np.linspace(0, 1, 6)[:, None])[..., None] * up
+    grid += look * (0.9 * noise(grid.reshape(-1, 3), 13, 19).reshape(grid.shape[:2])[..., None])
     parts.append(hung(shell(grid, (a + b) / 2 - look * 30, 6.0, "stone", v=0.02 + 0.96 * (crown[None] + (broken - crown)[None] * np.linspace(0, 1, 6)[:, None] + 37) / 81), "lowerarm_l"))
+    # IT STOOD IN THE GROUND: black at its broken end and up along one side, and roots hang over its upper edge.
+    slab = parts[-1].open - (a + b) / 2
+    parts[-1].fold[:] = np.clip(0.95 - (slab @ up + 34) / 30 + 0.5 * noise(parts[-1].open, 9, 23), 0, 0.85) + np.clip(0.35 - (28 - np.abs(slab @ way)) / 14, 0, 0.35) * 0.8
+    parts[-1].fold[:] = np.clip(parts[-1].fold, 0.04, 0.9)
+    for along_, long in ((-19.0, 38.0), (-12.5, 22.0), (9.0, 30.0), (20.0, 47.0)):
+        t = np.linspace(0, 1, 8)
+        high = np.interp(along_ / 29, columns, crown)
+        over = (a + b) / 2 + look * (np.interp(t, (0, 0.12, 0.2, 1), (0.5, 7.0, 9.4, 8.6)) + 0.5)[:, None] + (along_ + 2.4 * np.sin(t * 7 + along_))[:, None] * way + (high + 1.2 - long * np.clip(t - 0.12, 0, 1) - 2.0 * (t == 0))[:, None] * up
+        parts.append(root_of(over, 1.0, "lowerarm_l"))
     for near in (0.2, 0.75):
         c = np.linspace(0, TAU, 9)
         ring = a + (b - a) * near + look * 1.6 + 4.6 * (np.cos(c)[:, None] * look + np.sin(c)[:, None] * up)
         parts.append(hung(hose(ring, np.full(9, 0.8), 4, BOXES["rope"], np.linspace(0.1, 0.45, 9), tips=False), "lowerarm_l"))
     # THE SWORD: broad, short and eaten by rust.
     where, way, out = grip(j)
-    parts.append(hung(hose(where + np.array((-9.0, -3.0, 4.0, 9.0))[:, None] * way, np.array((1.4, 1.15, 1.15, 1.3)), 6, BOXES["horn"], np.linspace(0.1, 0.4, 4)), "hand_r"))
-    parts.append(hung(hose(where + 9.6 * way + np.array((-9.0, 0.0, 8.0))[:, None] * out, np.array((1.1, 1.5, 1.0)), 5, BOXES["iron"], np.array((0.1, 0.3, 0.5)), 0.7), "hand_r"))
-    x = np.array((10.0, 20, 32, 44, 55, 64, 71, 75))
-    half = np.array((3.5, 3.4, 3.0, 3.4, 3.1, 2.9, 1.9, 0.15))
-    flat = np.cross(way, out)
-    blade = where + x[:, None] * way
-    chips = np.array((0, 0.2, -0.5, 0.1, -0.7, 0.2, 0, 0))
-    edge_a, edge_b = blade + (half + chips)[:, None] * out, blade - half[:, None] * out
-    faces = [graves.facing(np.stack((edge_a, blade + sign * 0.55 * flat * np.linspace(1, 0.3, 8)[:, None], edge_b), 1), np.array((0.02, 0.5, 0.98))[None], (0.05 + 0.9 * (x - 10) / 65)[:, None], BOXES["plate"], sign * flat) for sign in (1, -1)]
-    parts.append(hung(join(faces), "hand_r"))
+    parts += sword(where, way, out, 75.0, "hand_r")
     return _finished(parts, rng)
 
 
@@ -703,73 +761,110 @@ def bone_reaper(joints) -> Body:
 
 
 def skeletal_mage(joints) -> Body:
+    """One dried, narrow body in the rest of its shroud, its jaw wide open, and a broken row of hollow bones behind its neck: what the choir sings with."""
     rng = np.random.default_rng(4104)
-    j, parts = joints, [moved(human(joints, 4, 0.84, 34.0))]
-    # LINEN over the shoulders: strips that cross the chest and hang down before and behind.
-    for k, turn in enumerate((-52, -27, -6, 16, 40, 63, 118, 148, 176, 207, 238)):
-        front = np.cos(np.radians(turn)) > 0
-        long = rng.uniform(26, 52)
-        t = np.linspace(0, 1, 7)
-        z = 148.5 - long * t
-        spot = around(j, np.maximum(z, 119.0), turn + 5 * np.sin(t * 4 + k), 1.4 + 1.3 * t)
-        spot[:, 2] = z
-        spot[0] = spot[0] * (0.72, 0.72, 1) + at(0, 0, 1.6)
-        side = at(np.cos(np.radians(turn)), -np.sin(np.radians(turn)), 0)
-        parts.append(strip(spot, side, (9.5, 11.5, 11.0, 10.5, 10.0, 9.0, 7.5), k, rng, "spine_05", np.clip((t - 0.45) * 1.2, 0, 0.6), "spine_03" if front else "spine_04"))
-    # SLEEVES: from the forearms down.
-    for s, side in (("l", 1), ("r", -1)):
-        a, b = j[f"lowerarm_{s}"], j[f"hand_{s}"]
-        for k, near in enumerate((0.02, 0.22, 0.42, 0.62, 0.82)):
-            root = a + (b - a) * near + at(0, 0, 1.8)
-            long = rng.uniform(20, 38)
-            t = np.linspace(0, 1, 6)
-            line = root + at(side * (1.8 * np.sin(t * 3 + k)), 1.5 * np.sin(t * 4 + 2 * k), -long * t)
-            line[0] += at(0, 0, 0.4)
-            way = (b - a) / np.linalg.norm(b - a)
-            parts.append(strip(line, way * (1, 1, 0.2), (9.0, 9.5, 9.0, 8.5, 7.5, 6.0), k + 3, rng, f"lowerarm_{s}", 0.0, f"lowerarm_{s}"))
-        # WRAPPED ROUND: upper arm, forearm and shin.
-        for first, last, bone, thick in (("upperarm", "lowerarm", "upperarm", 2.6), ("lowerarm", "hand", "lowerarm", 3.0), ("calf", "foot", "calf", 3.6)):
-            start, end = j[f"{first}_{s}"], j[f"{last}_{s}"]
-            t = np.array((0.10, 0.16, 0.32, 0.48, 0.64, 0.80, 0.90, 0.95)) + (0.02 if bone == "calf" else 0)
-            parts.append(hung(hose(start + (end - start) * t[:, None], thick * np.array((0.55, 1.05, 0.82, 1.12, 0.80, 1.06, 0.92, 0.50))[:, None] * rng.uniform(0.84, 1.16, (8, 7)), 7, BOXES["linen"], np.linspace(0.04, 0.50, 8), tips=False, v=(0.45, 0.95)), f"{bone}_{s}"))
-    parts += _skirt(j, rng, (-96, -68, -41, -14, 12, 39, 67, 95, 126, 158, 190, 222), (46, 82), 3)
-    # ROUND THE NECK, and a band about the brow whose end hangs down behind.
-    neck = j["neck_01"]
-    for k, height in enumerate((-0.5, 1.8, 4.2)):
-        c = np.linspace(0, TAU, 11)
-        ring = at((5.6 - 0.8 * k) * np.sin(c), -neck[1] - 0.6 + 0.5 * k + (5.8 - 0.8 * k) * np.cos(c), neck[2] + height + 1.5 * np.sin(c + 2.1 * k))
-        parts.append(hung(hose(ring, 1.5 * rng.uniform(0.8, 1.2, (11, 5)), 5, BOXES["linen"], np.linspace(0.05, 0.40, 11), 1.0, tips=False, v=(0.35, 0.95)), "neck_01"))
-    middle = j["head"] + at(*SKULL)
-    turn = np.linspace(-180, 180, 15)
-    rows = [skull_place(turn, height, 0.5)[0] for height in (16.0, 40.0)]
-    band = np.stack(rows)
-    band[..., 2] += (1.6 * np.sin(np.radians(turn) + 0.6))[None]
-    to_front = np.array(((0, 1.0, 0), (-1.0, 0, 0), (0, 0, 1.0)))
-    parts.append(hung(placed(sheet(band, np.array((0.04, 0.29))[:, None], np.linspace(0.36, 0.95, 15)[None], BOXES["linen"]), to_front, middle), "head"))
-    for k, off in enumerate((-2.5, 2.0)):
+    j, bare = joints, np.random.default_rng(4004)
+    arm_ = [one for one in limbs(j, bare, 0.92) if np.isin(one.part, [BONES.index(b) for b in ("upperarm_r", "lowerarm_r", "thigh_r", "calf_r")]).all()]
+    feet = {"l": (0.0, 1.0, 0.8, 1.1), "r": (1.1, 0.9, 1.15, 0.7)}
+    pieces = [*body_head(j, bare, 34.0, 5.0), *(piece for s in "lr" for piece in (*foot(j, s, bare, 1.0, feet[s]), *hand(j, s, 1.0, 1.15, ("pinky",) if s == "l" else (), 0.12))), *arm_]
+    parts = [moved(join([numbered(one, k, rng) for k, one in enumerate(pieces)]))]
+    parts[0].along[:] = 0
+    grime(parts[0])
+    # ITS BACKBONE stands out behind the skin, as far as the linen leaves it bare.
+    for z in np.arange(104.0, 146.0, 4.2):
+        root = spine_line(j, z)
+        line = np.array([root + at(0, -1.5, 0), root + at(rng.uniform(-0.4, 0.4), -6.0, -1.0), root + at(rng.uniform(-0.6, 0.6), -9.0, -2.8)])
+        parts.append(hung(hose(line, np.array((1.9, 1.5, 0.5)), 5, BOXES["horn"], np.array((0.1, 0.4, 0.8)), 0.6), masses.of_height(j, z)))
+        parts[-1].fold[:] = np.repeat((0.7, 0.35, 0.08), 5).tolist() + [0.7, 0.1]
+    # THE PIPES: long hollow bones behind its neck, tall at the left and broken off toward the right.
+    way, foot_ = [], []
+    for k, (x, long, lean, back) in enumerate(((13.5, 25.0, 0.60, 0.70), (10.0, 44.0, 0.40, 0.62), (5.8, 55.0, 0.20, 0.72), (1.6, 40.0, 0.03, 0.64), (-2.6, 47.0, -0.14, 0.76), (-6.8, 23.0, -0.34, 0.66), (-10.0, 13.0, -0.62, 0.72))):
+        up = at(lean, -back, 1.0)
+        up = up / np.linalg.norm(up)
+        base = at(x, -8.5 - 0.6 * (k % 2), 141.0 + 3.0 * np.cos(x / 7))
+        thick = (1.7, 2.0, 2.3, 1.8, 2.1, 1.9, 1.6)[k]
+        line = base + up * long * np.array((-0.10, 0.06, 0.45, 0.88, 1.0))[:, None] + at(0.7 * np.sin(k + np.arange(5)), 0, 0)
+        one = hose(line, thick * np.array((1.5, 1.15, 0.9, 1.05, 1.15)), 6, BOXES["shaft"], np.array((0.05, 0.14, 0.42, 0.66, 0.74)) + 0.03 * k)
+        one = snapped(one, line, 6, thick * (0.5 if k % 3 else 1.0), rng)
+        one.fold[:] = np.repeat((0.85, 0.62, 0.30, 0.14, 0.10), 6).tolist() + [0.9, 1.0]
+        parts.append(hung(one, "spine_05"))
+        way.append(up), foot_.append(base)
+    for high in (8.0, 10.5):
+        line = np.array([foot_[k] + way[k] * (high + 0.8 * np.sin(k)) + at(0, 2.6 * (-1) ** k, 0) for k in range(7)])
+        parts.append(hung(hose(line, np.full(7, 0.8), 4, BOXES["rope"], np.linspace(0.1, 0.8, 7)), "spine_05"))
+        parts[-1].fold[:] = 0.35
+    for x, ahead, z, size in ((8.0, -9.0, 141.0, 6.0), (-1.0, -10.5, 140.0, 5.4), (-9.0, -9.0, 139.5, 4.4)):
+        parts.append(lump(at(x, ahead, z), size, rng, "spine_05"))
+    # ITS SHROUD hangs from the left shoulder and the left hip. Over both shoulders it lies as a wet skin.
+    solid = masses.mage_masses(j)
+    parts.append(shoulder_cloth(solid, 1, (4.5, 17.5), (176, 190, 172, 186, 168, 180, 162, 174, 160), (4, -10, 12, -14, 2, -8, 14, -4, 10), rng))
+    parts.append(shoulder_cloth(solid, -1, (5.5, 16.5), (150, 168, 158, 174, 150, 164, 148, 156, 140), (38, 12, 30, 4, 26, 8, 34, 20, 40), rng))
+    top = np.array([at(*p) for p in ((15.5, 4.5, 146.0), (13.0, 10.0, 143.0), (9.0, 13.2, 138.0), (4.0, 14.6, 131.5), (-1.5, 14.4, 125.0), (-6.5, 12.6, 118.0), (-10.0, 10.0, 111.5), (-12.6, 6.0, 106.0))])
+    fall = np.interp(np.linspace(0, 1, 19), np.linspace(0, 1, 10), (72, 60, 88, 80, 58, 70, 46, 52, 26, 34)) + rng.uniform(-3, 3, 19)
+    front = cloth(spline(top, 19), fall, at(0.15, 1.0, 0.1), rng, "spine_04", "pelvis", 0.95, 3.1, 1.7, 12, (-1.0, -1.5))
+    front.fold *= 0.55
+    parts.append(_with_the_legs(j, front))
+    a = np.radians(np.linspace(20, 196, 14))
+    middle = -spine_line(j, 104.0)[1] + 4.4
+    top = at(13.0 * np.sin(a), middle + 10.4 * np.cos(a), 104.5 + 1.2 * np.cos(a * 3))
+    parts.append(_with_the_legs(j, cloth(top, np.interp(np.linspace(0, 1, 14), (0, 0.2, 0.4, 0.55, 0.75, 1), (50, 78, 66, 88, 72, 38)), top - at(0, middle, 0) * (1, 1, 0) - (0, 0, 104.5), rng, "pelvis", "pelvis", 0.0, 3.2, 2.6, 9, (2.0, 3.0))))
+    parts.append(laid_cloth(j, solid, (-3.5, -4.5, -3.5, -5.0), (-14, -14.5, -12.5, -11), (139, 140, 141, 141, 140, 139, 137), (30, 44, 36, 50, 40, 26, 34), rng, 1.8, 1.0))
+    parts.append(laid_cloth(j, solid, (15, 14.5, 12.5, 11), (3.5, 4.5, 4.0, 5.0), (139, 140, 140, 141, 140, 140, 138), (40, 52, 46, 38, 54, 42, 48), rng, 1.8, 1.0))
+    # THE LEFT SLEEVE: a heavy sheet over the whole arm. On the right arm only rags are left.
+    a, b = j["lowerarm_l"], j["hand_l"]
+    line = np.concatenate((j["upperarm_l"] + (a - j["upperarm_l"]) * np.array((0.45, 0.75))[:, None], a + (b - a) * np.array((0.05, 0.3, 0.55, 0.8, 0.96))[:, None]))
+    along = (b - a) / np.linalg.norm(b - a)
+    for ahead, fall in ((3.4, (15, 26, 38, 47, 36, 44, 22)), (-3.4, (18, 22, 44, 39, 48, 30, 26))):
+        beside = at(0, 1, 0) - (at(0, 1, 0) @ along) * along
+        out = beside / np.linalg.norm(beside) * np.sign(ahead)
+        one = cloth(line + out * abs(ahead) + at(0, 0, 1.4), fall, out, rng, "lowerarm_l", "lowerarm_l", 0.0, 2.2, 1.7, 7)
+        first = np.where(np.tile(np.arange(7), 7) < 2, "upperarm_l", "lowerarm_l")
+        parts.append(shared(one, first, first, 0.0))
+    parts.append(hung(hose(line + at(0, 0, 1.8), np.array((3.6, 4.2, 4.6, 4.4, 4.2, 3.8, 3.2)), 7, BOXES["linen"], np.linspace(0.05, 0.6, 7), tips=False, v=(0.45, 0.95)), np.repeat(["upperarm_l"] * 2 + ["lowerarm_l"] * 5, 7).tolist()))
+    parts[-1].fold[:] = np.clip(0.28 + 0.35 * noise(parts[-1].open, 4, 13), 0.05, 0.7)
+    a, b = j["lowerarm_r"], j["hand_r"]
+    for start, end, bone, near, thick in ((a, b, "lowerarm_r", (0.62, 0.68, 0.76, 0.84, 0.90), 2.7), (j["upperarm_r"], a, "upperarm_r", (0.30, 0.36, 0.44, 0.54, 0.60), 2.9), (j["calf_r"], j["foot_r"], "calf_r", (0.52, 0.58, 0.70, 0.82, 0.88), 3.5)):
+        t = np.array(near)
+        parts.append(hung(hose(start + (end - start) * t[:, None], thick * np.array((0.6, 1.1, 0.86, 1.12, 0.6))[:, None] * rng.uniform(0.84, 1.16, (5, 7)), 7, BOXES["linen"], np.linspace(0.04, 0.40, 5), tips=False, v=(0.45, 0.95)), bone))
+        parts[-1].fold[:] = 0.30
+    for near, long, k in ((0.66, 34.0, 0), (0.86, 21.0, 1)):
         t = np.linspace(0, 1, 6)
-        line = middle + at(off + 1.5 * np.sin(t * 4 + k), -9.6 - 2.5 * np.sin(t * 2.6), 3.5 - (24 + 9 * k) * t)
-        parts.append(strip(line, at(1, 0, 0), (4.5, 5.0, 5.0, 4.6, 4.0, 3.0), k, rng, "head", np.clip(t * 0.5, 0, 0.4), "neck_01", (0.3, 1.0)))
+        root = a + (b - a) * near
+        parts.append(strip(root + at(1.8 * np.sin(t * 3 + k), 1.5 * np.sin(t * 4 + 2 * k), -long * t), at(1, 0.2, 0), (4.0, 5.5, 5.5, 5.0, 4.4, 3.2), k, rng, "lowerarm_r", 0.0, "lowerarm_r"))
+    # ROPE round its waist, twice and never level.
+    c = np.linspace(0, TAU, 13)
+    for k, (z, wide, deep, tilt) in enumerate(((106.0, 12.6, 10.0, 1.8), (108.5, 11.6, 9.4, -1.4))):
+        line = at(wide * np.sin(c), middle + deep * np.cos(c), z + tilt * np.sin(c + 1.3 * k))
+        parts.append(hung(hose(line, np.full(13, 0.9), 4, BOXES["rope"], 0.05 + 0.85 * (1 - np.abs(np.linspace(-1, 1, 13))), tips=False), "pelvis"))
+        parts[-1].fold[:] = 0.2
+    # A BAND about the brow, slipped to the left, whose ends hang down beside the open mouth and behind.
+    head = j["head"] + at(*SKULL)
+    turn = np.linspace(-180, 180, 15)
+    band = np.stack([skull_place(turn, height, 0.5)[0] for height in (20.0, 42.0)])
+    band[..., 2] += (2.6 * np.sin(np.radians(turn) + 2.6))[None]
+    to_front = np.array(((0, 1.0, 0), (-1.0, 0, 0), (0, 0, 1.0)))
+    parts.append(hung(placed(sheet(band, np.array((0.04, 0.29))[:, None], np.linspace(0.36, 0.95, 15)[None], BOXES["linen"]), to_front, head), "head"))
+    parts[-1].fold[:] = np.clip(0.3 + 0.3 * np.sin(np.arange(30) * 1.7), 0, 0.7)
+    for k, (x, ahead, long) in enumerate(((8.2, 1.0, 30.0), (7.4, -4.5, 38.0), (-2.5, -9.6, 26.0))):
+        t = np.linspace(0, 1, 6)
+        line = head + at(x + 1.5 * np.sin(t * 4 + k), ahead - 1.5 * np.sin(t * 2.6), 3.0 - long * t)
+        parts.append(strip(line, at(0.3, 1, 0) if k < 2 else at(1, 0, 0), (4.5, 5.0, 5.0, 4.6, 4.0, 3.0), k, rng, "head", np.clip(t * 0.5, 0, 0.4), "neck_01", (0.3, 1.0)))
+    for x, ahead, z, down in ((9, -8, 143, 34), (-6, 9, 121, 20), (4, 10, 119, 16), (13, 3, 108, 30)):
+        t = np.linspace(0, 1, 6)
+        parts.append(root_of(at(x + 2.0 * np.sin(t * 6 + x), ahead + 1.6 * np.sin(t * 5 + z), z - down * t), 0.55, masses.of_height(j, z)))
     return _finished(parts, rng)
 
 
-def _skirt(joints, rng, turns, long, kind) -> list[Body]:
-    """Torn strips round the hips. The lower a corner hangs, the more it goes with the leg beside it."""
-    parts, hips = [], joints["pelvis"]
-    middle = -spine_line(joints, hips[2])[1] + 6.4
-    for k, turn in enumerate(turns):
-        a = np.radians(turn)
-        side = "l" if np.sin(a) > 0 else "r"
-        down = rng.uniform(*long)
-        t = np.linspace(0, 1, 7)
-        far = 1.04 + 0.16 * t + 0.03 * np.sin(t * 5 + k)
-        line = at(13.4 * np.sin(a) * far, middle + 10.2 * np.cos(a) * far + 1.2 * np.sin(t * 4 + 2 * k), hips[2] + 8.0 - down * t)
-        wide = np.array((8.0, 10.0, 10.5, 10.5, 10.0, 9.0, 7.0)) * rng.uniform(0.85, 1.1)
-        parts.append(strip(line, at(np.cos(a), -np.sin(a), 0), wide, k + kind, rng, "pelvis", np.clip(t * down / 55, 0, 0.75) * (0.4 + 0.6 * abs(np.sin(a))), f"thigh_{side}"))
-    c = np.linspace(0, TAU, 13)
-    belt = at(13.6 * np.sin(c), middle + 10.6 * np.cos(c), hips[2] + 8.4 + 0.8 * np.sin(2 * c + kind))
-    parts.append(hung(hose(belt, np.full(13, 0.95), 5, BOXES["rope"], 0.05 + 0.85 * (1 - np.abs(np.linspace(-1, 1, 13))), tips=False), "pelvis"))
-    return parts
+def _with_the_legs(joints, one: Body) -> Body:
+    """What of a long cloth hangs below the hips goes with the leg beside it, the more the lower it hangs."""
+    hips_, z = joints["pelvis"][2], one.open[:, 2]
+    low = np.clip((hips_ + 3 - z) / 58, 0, 0.8)
+    mine = z < hips_ + 3
+    leg = np.where(one.open[:, 0] > 0, BONES.index("thigh_l"), BONES.index("thigh_r"))
+    # NEAR THE MIDDLE both legs pull at it, so there it goes with neither.
+    one.part[mine], one.late[mine] = BONES.index("pelvis"), leg[mine]
+    one.sway[mine] = (low * np.clip(np.abs(one.open[:, 0]) / 9, 0.25, 1))[mine]
+    return one
 
 
 def _spine_share(joints, z):
@@ -778,15 +873,6 @@ def _spine_share(joints, z):
     middle = [joints[n][2] + 3 for n in names]
     k = int(np.clip(np.searchsorted(middle, z) - 1, 0, len(names) - 2))
     return names[k], names[k + 1], float(np.clip((z - middle[k]) / (middle[k + 1] - middle[k]), 0, 1))
-
-
-def _out(one: Body, middle) -> Body:
-    """Turn a skin so that it looks away from its middle line."""
-    p = one.open
-    total = sum(_turn(p, f) @ ((p[list(f)].mean(0) - middle) * (1, 1, 0)) for f in one.faces)
-    if total < 0:
-        one.faces, one.places = [f[::-1] for f in one.faces], [q[::-1] for q in one.places]
-    return one
 
 
 def _finished(parts, rng) -> Body:

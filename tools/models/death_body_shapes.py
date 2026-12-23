@@ -19,7 +19,7 @@ import pathlib
 
 import numpy as np
 from death_grave_shapes import between, facing
-from death_shapes import TAU, _lid, hose, long_bone, numbered, placed, sheet, skull_place
+from death_shapes import TAU, _lid, hose, long_bone, placed, sheet, skull_place
 from skill_shapes import Body, join
 
 FINGERS = ("index", "middle", "ring", "pinky")
@@ -131,72 +131,6 @@ def jaw_hinge(joints):
     return joints["head"] + at(*SKULL) + at(0, HINGE[0], HINGE[2])
 
 
-def backbone(joints, rng, stout, lean=1.0) -> list[Body]:
-    parts, z = [], joints["pelvis"][2] + 1.5
-    top = joints["head"][2] + 1.0
-    names = BONES[:9]
-    while z < top:
-        t = (z - joints["pelvis"][2]) / (top - joints["pelvis"][2])
-        size = np.interp(t, (0, 0.35, 0.75, 1), (1.18, 0.98, 0.72, 0.62)) * (0.9 + 0.1 * stout)
-        step_ = 3.6 * size
-        middle = spine_line(joints, z)
-        ahead = spine_line(joints, z + 1) - spine_line(joints, z - 1)
-        ahead /= np.linalg.norm(ahead)
-        back = np.cross(ahead, (1.0, 0, 0))  # +Y, which is behind
-        # The drum lies along X with its thorn up: X goes upward here and the thorn backward.
-        one = back_bone(size, rng)
-        one.open = one.open * (1, lean, lean)
-        one = placed(one, np.stack((ahead, np.cross(back, ahead), back), 1), middle + at(*rng.uniform(-0.25, 0.25, 3)))
-        parts.append(hung(one, nearest(joints, z, names[:-1])))
-        z += step_
-    return parts
-
-
-def cage(joints, rng, stout, broken=(), lean=1.0) -> list[Body]:
-    """Ten pairs of ribs, the breastbone, the collar bones and the shoulder blades. `broken` are ribs that end early: pair and side."""
-    parts = []
-    chest = joints["spine_05"]
-    ends = {}
-    for k in range(10):
-        t = k / 9
-        high = chest[2] + 7.5 - 30.5 * t
-        root = spine_line(joints, high)
-        wide = (7.8 + 8.0 * np.sin(np.pi * (0.13 + 0.62 * t))) * (0.93 + 0.07 * stout)
-        for side in (-1, 1):
-            end = np.interp(k, (0, 6, 7, 8, 9), (172, 171, 146, 112, 84)) + rng.uniform(-3, 3)
-            if (k, side) in broken:
-                end = rng.uniform(62, 100)
-            a = np.radians(np.linspace(10, end, 6))
-            deep = np.interp(k, (0, 3, 9), (7.6, 10.2, 9.2))
-            forward = -root[1] + deep * 0.92 - deep * np.cos(a)
-            line = at(side * (wide * np.sin(a) + 0.4), forward, high - (5.0 + 5.5 * t) * (1 - np.cos(a)) / 2 - 1.2 * np.sin(a) + rng.uniform(-0.5, 0.5))
-            ends[k, side] = line[-1]
-            thick = np.array((1.0, 0.72, 0.86, 0.92, 0.86, 0.62)) * (0.75 + 0.25 * stout) * lean
-            parts.append(rod(line, thick, "spine_05" if k < 7 else "spine_04", 4, rng.uniform(0.15, 0.45)))
-    # THE BREASTBONE lies where the upper ribs of both sides come together.
-    meets = [(ends[k, 1][1] + ends[k, -1][1]) / 2 for k in (0, 3, 6)]
-    line = np.stack((np.array((0.2, -0.2, 0.1, 0.0)), np.array((*meets, meets[-1] + 0.8)) - 0.2, np.array([ends[k, 1][2] for k in (0, 3, 6)] + [ends[6, 1][2] - 5.5]) + (2.0, 0, 0, 0)), 1)
-    front = -meets[0]
-    parts.append(rod(line, np.array((2.3, 1.7, 1.9, 0.9)) * lean, "spine_05", 6, 0.3, 0.42))
-    for s, side in (("l", 1), ("r", -1)):
-        arm = joints[f"upperarm_{s}"]
-        start = at(side * 1.6, front - 0.4, line[0, 2] + 0.6)
-        end = arm + at(-side * 1.0, 1.2, 3.6)
-        middle = [start + (end - start) * t + at(0, 1.9 * np.sin(np.pi * 2 * t), 0.5 * np.sin(np.pi * t)) for t in (0, 0.3, 0.65, 1)]
-        parts.append(rod(middle, np.array((1.25, 0.8, 0.85, 1.2)) * (0.8 + 0.2 * stout) * lean, f"clavicle_{s}", 5, 0.4))
-        # THE SHOULDER BLADE: a thin three-sided plate behind the ribs, with a crest that runs out over the arm's ball.
-        behind = -spine_line(joints, chest[2])[1] - 2.6
-        top, tip, joint = at(side * 6.0, behind, chest[2] + 3.0), at(side * 7.4, behind + 0.6, chest[2] - 12.0), arm + at(-side * 2.0, -2.0, -0.5)
-        grid = np.array([[top + (joint - top) * u + (tip - (top + (joint - top) * u)) * v for u in (0, 0.5, 1)] for v in (0, 0.45, 0.94)])
-        grid[1, 1] += at(0, -0.9, 0)
-        u, v = 0.62 + 0.05 * np.arange(3)[None], np.array((0.2, 0.45, 0.7))[:, None]
-        blade = [facing(grid + at(0, way * 0.35, 0), u, v, "shaft", at(0, way, 0)) for way in (1, -1)]
-        crest = rod([top + (joint - top) * 0.05 + at(0, -0.8, -2.0), top + (joint - top) * 0.6 + at(0, -2.2, 0.4), arm + at(side * 0.8, -1.6, 3.6)], np.array((0.5, 0.9, 1.15)) * lean, f"clavicle_{s}", 4, 0.5)
-        rim = rod([joint, tip, top], np.array((1.25, 0.8, 0.6)) * lean, f"clavicle_{s}", 4, 0.3)
-        parts += [hung(join(blade), f"clavicle_{s}"), crest, rim]
-    return parts
-
-
 def hips(joints, rng, stout, lean=1.0) -> list[Body]:
     """The two wings of the pelvis with their sockets, the bow in front and the triangle at the end of the backbone."""
     parts, base = [], joints["pelvis"]
@@ -302,10 +236,3 @@ def limbs(joints, rng, stout, lean=1.0) -> list[Body]:
     return parts
 
 
-def human(joints, seed=1, stout=1.0, jaw=9.0, broken=(), lean=1.0) -> Body:
-    """A whole bare skeleton. Every bone is a piece of its own. `lean` makes the bones thinner, each at its place, without making the body narrower."""
-    rng = np.random.default_rng(seed + 4000)
-    parts = head(joints, rng, jaw) + backbone(joints, rng, stout, lean) + cage(joints, rng, stout, broken, lean) + hips(joints, rng, stout, lean) + limbs(joints, rng, stout, lean)
-    made = join([numbered(one, k, rng) for k, one in enumerate(parts)])
-    made.along[:] = 0
-    return made
