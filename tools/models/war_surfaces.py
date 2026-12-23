@@ -17,7 +17,6 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image
 
 LONG_CM = 200.0
 SIZE = 2048
@@ -111,9 +110,9 @@ def oak():
     fibres = s.rough(0.9, 2, 3, long=22, bend=sway)
     bands = s.n(2.6, 3, long=12, bend=sway)
     split = s.lines(60, 70, 0.17, 4, tilt=0.012)
-    colour = mix((0.050, 0.031, 0.018), (0.118, 0.078, 0.046), step(fibres + 0.6 * bands, -0.55, 0.65))
+    colour = mix((0.046, 0.032, 0.021), (0.104, 0.076, 0.051), step(fibres + 0.6 * bands, -0.55, 0.65))
     # WEATHERED GREY where the wood is dry, dark where hands and oil have been.
-    colour = mix(colour, (0.135, 0.118, 0.096), 0.62 * step(s.rough(24, 6, 3, long=2), -0.05, 0.6))
+    colour = mix(colour, (0.122, 0.112, 0.097), 0.85 * step(s.rough(24, 6, 3, long=2), -0.45, 0.45))
     colour = mix(colour, (0.022, 0.014, 0.009), 0.75 * step(s.rough(15, 7, 3), 0.12, 0.6))
     colour = mix(colour, (0.007, 0.005, 0.004), split)
     dents = step(s.n(5.5, 8), 0.45, 0.8)
@@ -163,7 +162,7 @@ def rope():
     round_ = np.sqrt(np.clip(1 - (2 * (turn % 1) - 1) ** 2, 0, 1))
     fibres = noise(np.stack(((turn % STRANDS) * 9, (s.u - 1.6 * (turn % 1)) * 0.55, 0 * turn), -1), 0.9, 5)
     fibres = np.where(s.u > LONG_CM - 1.0, 0.0, fibres)
-    colour = mix((0.030, 0.021, 0.012), (0.170, 0.122, 0.070), step(round_ + 0.25 * fibres, 0.25, 1.15))
+    colour = mix((0.028, 0.021, 0.013), (0.140, 0.108, 0.070), step(round_ + 0.25 * fibres, 0.25, 1.15))
     colour = mix(colour, (0.045, 0.033, 0.023), 0.75 * step(s.rough(10, 1, 3), 0.0, 0.6))
     return colour, 0.55 * round_ + 0.05 * fibres, 0.93 + 0.04 * fibres, np.zeros_like(turn)
 
@@ -228,6 +227,8 @@ def pictures():
 
 
 def main():
+    from PIL import Image  # Blender reads this file for the strips and has no Pillow.
+
     folder = pathlib.Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     for name, made in pictures().items():

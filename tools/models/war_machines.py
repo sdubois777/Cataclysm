@@ -221,7 +221,14 @@ def gadget(seed=91):
     frame.rope([(6.4, 4, 29), (5, 3, 42), (2, 1, 54)], 1.5, 5, count=4)
     frame.iron([(0, 31, 28), (13, 32, 17)], 3.0, 1.6, LEFT, 0.3, 9)
     frame.turned((12.4, 32, 17.4), LEFT, [(0, 1.7), (1, 2.2), (9, 2.0), (10, 1.4)], "oak", 8)
-    frame.heap((0, 0, -1), 34, 2.5, clods=12)
+    frame.heap((0, 0, -1), 30, 2.5, clods=0)
+    for _ in range(11):
+        a, r = frame.rng.uniform(0, 2 * np.pi), frame.rng.uniform(20, 42)
+        frame.clod((r * np.cos(a), r * np.sin(a), 0.6), frame.rng.uniform(1.4, 3.4))
+    # TWO CORNERS HAVE BEEN MENDED WITH ROPE.
+    for x, y in (feet[0], feet[3]):
+        at = np.array((x * 0.79, y * 0.81, 39.0))
+        frame.coil(at, (-x * 0.26, -y * 0.24, 49), 10.5, 0, 5, 1.15, 5, 8, wide=(13.4, 13.4), up=AHEAD)
 
     elbow, wrist = np.array((13.0, 2, 93)), np.array((54.0, 9, 101))
     arm.beam([(-1, 0, 34), (3, 0.5, 62), elbow - (1, 0, 1)], (9, 8.4, 7.4), (9, 8.6, 7.4), LEFT, cut=1.3, chips=0.4)
@@ -232,14 +239,15 @@ def gadget(seed=91):
     arm.turned(elbow + (0, -8, 0), LEFT, [(0, 2.2), (0.6, 3.4), (2.4, 3.4), (3, 2.4), (13, 2.4), (13.6, 3.4), (15.4, 3.4), (16, 2.0)], around=8)
     arm.beam([elbow + (1, 0, 0), wrist], (7, 5.4), (7.4, 5.8), cut=1.1, every=11, chips=0.4)
     arm.band(elbow + (wrist - elbow) * 0.66, wrist - elbow, 6.2, 6.6, 4.4, 0.6)
-    arm.rope([elbow + (-6, -1, -8), elbow + (6, 1, 13), elbow + (24, 4, 9)], 1.2, 5, count=6)
+    # THE ROPE THAT JERKS IT ROUND runs up its back and over the joint.
+    arm.rope([(-6.5, 0, 38), (-3.5, 0.5, 66), elbow + (-6.6, 0, -8), elbow + (-3, 0.4, 5.4), elbow + (14, 2.2, 7.6), elbow + (27, 5, 8.6)], 1.3, 5, count=12)
     # THE CLAMP that grips the handle: three iron fingers bent round it.
     hand = wrist + (8, 1.4, 1.6)
     ahead = unit((0.86, 0.5, -0.05))
     side = unit(np.cross(UP, ahead))
     for k in (-1, 0, 1):
         a = np.linspace(np.radians(160), np.radians(160 + 285), 8)
-        arm.iron([hand + ahead * k * 4.4 + side * 3.1 * np.cos(t) + np.array(UP) * 3.1 * np.sin(t) for t in a], 2.8, 1.2, ahead, 0.25, 3.2)
+        arm.iron([hand + ahead * k * 4.4 + side * 3.1 * np.cos(t) + np.array(UP) * 3.1 * np.sin(t) for t in a], 3.4, 1.3, ahead, 0.25, 3.2)
     arm.iron([wrist - (6, 1, 1), hand - ahead * 3 + side * 2.6], 6.4, 4.4, UP, 0.8, 6)
     plain_sword(weapon, hand, ahead, side)
     return {"frame": (frame, (0, 0, 0)), "arm": (arm, (0, 0, 40)), "weapon": (weapon, tuple(hand))}
@@ -371,8 +379,8 @@ def dark_floor(seed=5):
 
 
 #: Where each stands in the picture, and which way it looks, in degrees from +x.
-STAND = {"Ballista": ((-255, 25), -62), "Gadget": ((-60, 10), -35), "KnifePot": ((60, -35), -80), "BladeTrap": ((170, 10), -100),
-         "Banner": ((300, 25), -78)}
+STAND = {"Ballista": ((-165, 5), -62), "Gadget": ((-10, 45), -118), "KnifePot": ((50, -50), -80), "BladeTrap": ((130, 25), -100),
+         "Banner": ((250, 30), -78)}
 
 
 def main():
@@ -406,7 +414,7 @@ def main():
             thing.parent = whole
         whole.location, whole.rotation_euler = (x, y, 0), (0, 0, np.radians(degrees))
     dark_floor()
-    person(place=(-150, 95, 0))
+    person(place=(-70, 120, 0))
     use_graphics_card(96)
     background((0.55, 0.62, 0.75), 0.05)
     lamp((-420, -240, 560), (0, 0, 40), 160, 52, (1.0, 0.86, 0.70))

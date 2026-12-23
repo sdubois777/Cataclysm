@@ -102,10 +102,11 @@ class Pile:
         up, along = (tall / 2, 10 + 20 * self.rng.integers(10)) if surface == "oak_end" else (-q[:, 1].min() + free * self.rng.uniform(), self.rng.uniform(0, 200))
         return np.column_stack(((q[:, 0] + along) / LONG_CM, low + (q[:, 1] + up) / LONG_CM))
 
-    def loft(self, rings, surface, ends=None, own_sides=False, wear=None, closed=False, held=None, wrap=False):
+    def loft(self, rings, surface, ends=None, own_sides=False, wear=None, closed=False, held=None, wrap=False, seen_from=None):
         """A skin over rings of corners that run counterclockwise seen from the far end. `ends`: the surface of the two ends, or None for open.
 
         `own_sides` gives each side its own piece of the picture, as sawn wood has it; `wrap` lays the strip exactly once round, as rope needs.
+        `seen_from` is an axis: where the skin runs across it rather than along it, as on a lid, the picture is laid on from that side.
         """
         rings = np.asarray(rings, float)
         many, around = rings.shape[:2]
@@ -124,6 +125,14 @@ class Pile:
             edge = np.concatenate(([0], np.cumsum(wide))) + self.rng.uniform(0, tall)
             edge = tall - np.abs(edge % (2 * tall) - tall)
             foot, head = edge[:-1], edge[1:]
+        if seen_from is not None:
+            one = unit(np.cross(seen_from, (0.2, 0.9, 0.3)))
+            plan = np.stack((rings @ one, rings @ np.cross(seen_from, one)), -1)
+            plan -= plan.reshape(-1, 2).min(0)
+            plan = plan * min(1.0, tall / plan[..., 1].max()) + (self.rng.uniform(0, 200), 0)
+            plan = plan / LONG_CM + (0, low)
+            thick = np.linalg.norm(rings - rings.mean(1, keepdims=True), axis=2).mean(1)
+            across = np.abs(np.diff(thick)) > np.abs(np.diff(rings.mean(1) @ np.asarray(seen_from, float)))
         faces, places, worn = [], [], []
         for i in range(many if closed else many - 1):
             below, above = i * around, (i + 1) % many * around
@@ -132,7 +141,10 @@ class Pile:
                 k = (j + 1) % around
                 faces.append((below + j, below + k, above + k, above + j))
                 a, b = low + foot[j] / LONG_CM, low + head[j] / LONG_CM
-                places.append(((u, a), (u, b), (v, b), (v, a)))
+                if seen_from is not None and across[i]:
+                    places.append((plan[i, j], plan[i, k], plan[(i + 1) % many, k], plan[(i + 1) % many, j]))
+                else:
+                    places.append(((u, a), (u, b), (v, b), (v, a)))
                 worn.append(0 if wear is None else wear[j])
         if ends and not closed:
             for ring in (range(around - 1, -1, -1), range((many - 1) * around, many * around)):
@@ -215,7 +227,7 @@ class Pile:
             wave = np.sin(2 * a + lean[0] + along * 0.11) + np.sin(3 * a + lean[1] - along * 0.17) + 0.7 * np.sin(5 * a + lean[2] + along * 0.3)
             r = thick * (1 + dents * (0.5 * wave + self.rng.uniform(-0.6, 0.6, around)))
             rings.append(np.asarray(start) + axis * along + (np.cos(a) * r)[:, None] * one + (np.sin(a) * r * squash)[:, None] * two)
-        self.loft(rings, surface, surface if ends else None, wear=None if wear is None else [wear] * around)
+        self.loft(rings, surface, surface if ends else None, wear=None if wear is None else [wear] * around, seen_from=axis)
 
     def hoop(self, middle, axis, radius, wide, high, around=20, surface="iron", rough=0.2):
         """A flat iron ring: `wide` from inside to outside, `high` along its axis."""
@@ -332,14 +344,14 @@ class Pile:
             size = self.rng.uniform(0.08, 0.2) * radius
             self.clod(np.asarray(middle) + (np.cos(b) * r, np.sin(b) * r, max(0.0, high * (0.9 - r / radius)) + size * 0.25), size)
 
-    def cloth(self, left, right, long, strips=6, rows=14, sag=4.0, folds=5.0, ragged=0.35, surface="cloth"):
+    def cloth(self, left, right, long, strips=6, rows=14, sag=4.0, folds=5.0, ragged=0.5, surface="cloth"):
         """Torn cloth hanging from a line between two points: strips that hold together above and part below, each torn off at its own length."""
         left, right = np.asarray(left, float), np.asarray(right, float)
         wide = np.linalg.norm(right - left)
         out = unit(np.cross(right - left, (0, 0, 1)))
-        cuts = np.concatenate(([0], np.cumsum(self.rng.uniform(0.6, 1.5, strips))))
+        cuts = np.concatenate(([0], np.cumsum(self.rng.uniform(0.45, 1.7, strips))))
         cuts /= cuts[-1]
-        part = self.rng.uniform(0.35, 0.85, strips + 1)
+        part = self.rng.uniform(0.25, 0.8, strips + 1)
         ends = 1 - ragged * self.rng.uniform(0, 1, strips) ** 1.4
         lean = self.rng.uniform(0, 6, 3)
         u0, (low, tall) = self.rng.uniform(0, 200), self.strip(surface)
@@ -354,8 +366,8 @@ class Pile:
             a, b, end = cuts[k], cuts[k + 1], long * ends[k]
             columns = 4
             grid, held, uv = [], [], []
-            fray = self.rng.uniform(-1, 1, (rows, 2)) * 0.018
-            tips = end * (1 - self.rng.uniform(0, 0.16, columns))
+            fray = self.rng.uniform(-1, 1, (rows, 2)) * 0.03
+            tips = end * (1 - self.rng.uniform(0, 0.3, columns))
             twist = self.rng.uniform(-7, 7)
             for i in range(rows):
                 share = i / (rows - 1)
