@@ -66,13 +66,16 @@ game follows it; how the sentences are read was ruled by the coordinating sessio
 | Shield Bash | Nothing gave the bonus after a block | Every hit of the bash also deals the largest amount its user blocked in the last 3 seconds |
 | Ballista | Its bolts pinned nobody | Every bolt that strikes pins for 1 second, the extra bolts of its fan too. Iron Fortress's ballistas promise none and pin nobody |
 | Shockwave Leap | Stunned everyone within 5 m of the landing | Stuns only enemies within 1.5 m of it; the 5 m still hurt and knock back |
-| Whip Swing | Stunned everyone within 1.5 m of both its ends | Stuns one enemy, the nearest to where it ends, within 1.5 m |
+| Whip Swing | Stunned everyone within 1.5 m of both its ends | Stuns only the enemy it was aimed at and hooked. Hooked to the ground or a wall it stuns nobody, whoever stands near |
 | Iron Fortress | All five stood on one point | They stand 2.5 m from the player, evenly round them, the two ballistas in front |
 | Gut Wire | A circle of 1.5 m at the player's feet | A line 2.5 m long across the aim, one metre ahead |
 
 - **Shield Bash: the largest block, not the last and not the sum.** With the last one, an imp's scratch would wipe out the boss's slam blocked just
   before it, and nobody could learn that but by testing. The sum among twenty enemies would be more than the bash itself. The bash does not use it
-  up. No increase and no critical strike raises it. A shockwave or an echo of the bash does not add it a second time. The bash keeps its 290%.
+  up. No increase and no critical strike raises it, and "non-critical strikes deal less damage" does not lower it. A shockwave or an echo of the bash
+  does not add it a second time. The bash keeps its 290%.
+- **A bash cast for the player adds it too**: by a gadget, a trap, an afterimage or a follower. A cast that deals only a share of the damage adds the
+  same share, so a follower at 40% adds two fifths of the amount blocked.
 - **The stun's 1.5 m does not grow with area of effect.** "Directly beneath you" stays that. A judgement.
 - **Iron Fortress: the ballistas stand 2.9 m from each other**, so Bolted Together, which joins gadgets within 4 m, still joins them. What would stand
   in a wall stands before it, and what would stand in a body in the nearest free place.
@@ -80,7 +83,10 @@ game follows it; how the sentences are read was ruled by the coordinating sessio
   half a metre, as at the Saboteur's wire between two gadgets, or within the enemy's own body where that is wider. An increase of a trap's trigger
   radius makes the wire longer. A wire thrown by an enchantment lies where it lands. This replaces the judgement of 2026-11-29 that placed it at the
   feet.
-- **A loaded Ballista still pins and a loaded wire still lies as it lay.**
+- **With Bolted Together the pin belongs to the attack.** A Ballista bolted onto another gadget still pins; what is bolted onto a Ballista does not.
+- **A loaded Ballista still pins and a loaded wire still lies as it lay.** In a save made before this change a Ballista takes its pin from its row, and
+  a wire, whose direction such a save does not hold, lies across the way the player faces as it is loaded. A Ballista that was already bolted onto
+  another gadget in such a save does not pin.
 
 **THIRTEEN CIRCLES GROW WITH AREA OF EFFECT NOW.** Ten skills had a circle and no area tag, and have `Type.AOE.PointBlank` now: Impaler, Veilstep,
 Death Rattle, Nightshade, Hex of Cinders, Unmaking, Soul Snare, Dread Whisper, Grasping Dead and Lurch. Grapple's mine has it in the code

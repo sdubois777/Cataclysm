@@ -675,6 +675,8 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanBlowsTest,
 		return false;
 	}
 	Scene.Ballista->AbsorbGadget(Bolted);
+	// AND THE FIRST PINS FOR A SECOND, as Ballista teaches it: a side bolt is a blow like the main one, so it pins too.
+	Scene.Ballista->PinSecondsItsBlowsLay = 1.0f;
 	if (!TestEqual(TEXT("set-up: the first ballista holds one bolted attack"), Scene.Ballista->BoltedAttacks.Num(), 1))
 	{
 		return false;
@@ -693,6 +695,8 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanBlowsTest,
 	TestEqual(TEXT("EACH OF THE THREE BOLTS LANDS A BLOW OF ITS OWN, AND BOLTED TOGETHER FIRES NO MORE: four in all"),
 			  MadeInAll, 4);
 	TestEqual(TEXT("the main bolt's blow on the target"), Landing, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	TestTrue(TEXT("THE ENEMY ONLY THE RIGHT BOLT STRUCK IS PINNED"), UCataclysmSkillEffects::IsPinned(Right));
+	TestTrue(TEXT("AND THE ONE ONLY THE LEFT BOLT STRUCK"), UCataclysmSkillEffects::IsPinned(Left));
 	return true;
 }
 

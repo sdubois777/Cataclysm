@@ -1553,16 +1553,17 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
 		return false;
 	}
 
-	// ONE METRE FROM THE WIRE, AND 0.9 METRES BESIDE THAT ONE; both within the wire's 1.5 metres. EXACTLY THERE: two bodies of
+	// ONE METRE FROM THE WIRE'S MIDDLE AND A TENTH OF ONE FROM IT, 0.9 METRES APART; both on the wire, which lies across the
+	// way its player faces and reaches 1.25 metres to each side. EXACTLY THERE: two bodies of
 	// 0.48 metres overlap at 0.9, and Scattershot's second wire stands at a random place 1.5 to 3 metres from the first, whose
 	// body can be where a creature is asked for. The engine then moves the creature, and at more than a metre from the one
 	// crossing, the cut rightly leaves it and the wire goes off again for it.
 	const auto TwoAt = [&](const ACataclysmMinion* Wire)
 	{
-		const FVector Ahead = Wire->GetActorLocation() + FVector(TreeEditMetre, 0.0f, 0.0f);
+		const FVector Middle = Wire->GetActorLocation();
 		return TArray<ACataclysmEnemyCharacter*>{
-			TreeEditCreature(In.World, Ahead, /*bExactlyThere=*/true),
-			TreeEditCreature(In.World, Ahead + FVector(0.0f, 0.9f * TreeEditMetre, 0.0f), /*bExactlyThere=*/true)};
+			TreeEditCreature(In.World, Middle + FVector(0.0f, TreeEditMetre, 0.0f), /*bExactlyThere=*/true),
+			TreeEditCreature(In.World, Middle + FVector(0.0f, 0.1f * TreeEditMetre, 0.0f), /*bExactlyThere=*/true)};
 	};
 	struct FNamedWire
 	{

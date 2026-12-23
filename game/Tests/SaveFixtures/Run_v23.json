@@ -629,6 +629,9 @@
 				"BoltedAttackFigures": [
 					0.75
 				],
+				"BoltedAttackPins": [
+					0.5
+				],
 				"GadgetsBoltedIn": 2,
 				"EmpoweredFervour": 1.5,
 				"OverclockFervourDrained": 0.25,

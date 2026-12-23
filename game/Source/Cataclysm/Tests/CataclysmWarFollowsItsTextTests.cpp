@@ -6,6 +6,8 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -13,7 +15,9 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -35,7 +39,8 @@
  *   largest amount you blocked in that time." Nothing gave it. `BlockedDamageWithin`.
  * - Ballista: "pinning struck enemies in place for 1 second". Its bolts pinned nobody. `ForcedMovement=Pin`.
  * - Shockwave Leap: "stunning enemies directly beneath you". Everyone within 5 metres was stunned. `StunRadius`.
- * - Whip Swing stuns the enemy it hooked. Everyone within 1.5 metres of both its ends was. `StunRadius`, `StunTargets`.
+ * - Whip Swing stuns the enemy it hooked, and nobody when it hooked the ground or a wall. Everyone within 1.5 metres of both
+ *   its ends was. `StunRadius`, `StunTargets`.
  * - Iron Fortress: "arranged around your position". All five stood on one point. `RingRadius`.
  * - Gut Wire: "a razor-thin wire trap across the ground directly in front of you". It was a circle at the user's feet.
  *   `LaidAsWire`, `LaidAhead`.
@@ -373,12 +378,144 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashTest,
 	return true;
 }
 
+CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashCriticalTest,
+	"Cataclysm.WarFollowsItsText.NoCriticalStrikeRaisesWhatShieldBashAddsAndNoRowForOtherStrikesCutsIt")
+{
+	using namespace CataclysmWarFollowsItsTextTest;
+	// EACH BASH AFTER A BLOCK OF 500 takes 500 more than the same bash with no block: an ordinary one, a critical strike at
+	// twice the damage, and one that is not critical under "Non-critical strikes deal 35% less damage". THE CONTROLS: without
+	// a block the critical one takes twice the ordinary one's damage and the last 65% of it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	struct FCase
+	{
+		const TCHAR* Said;
+		float CritRoll;
+		bool bLessWhenNotCritical;
+		float OfTheOrdinary;
+	};
+	const FCase Cases[] = {{TEXT("an ordinary bash"), 100.0f, false, 1.0f},
+						   {TEXT("a critical bash"), 0.0f, false, 2.0f},
+						   {TEXT("a bash that deals less for being no critical"), 100.0f, true, 0.65f}};
+	float Ordinary = 0.0f;
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Cases); ++Index)
+	{
+		const FCase& Each = Cases[Index];
+		const CataclysmTestWorld::FScopedCritRoll Pinned(Each.CritRoll);
+		float Took[2] = {};
+		for (int32 Blocked = 0; Blocked < 2; ++Blocked)
+		{
+			const FVector Origin(0.0f, LaneApart * (2 * Index + Blocked), 0.0f);
+			ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+			ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Origin + FVector(1.5f * M, 0.0f, 0.0f));
+			UCataclysmStrikeSkill* Bash =
+				User ? Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, BashCell, BashTags, TEXT("Shield Bash"))
+					 : nullptr;
+			if (!TestTrue(FString::Printf(TEXT("%s: set-up"), Each.Said), Enemy && Bash && SystemOf(User)))
+			{
+				return false;
+			}
+			SystemOf(User)->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 50.0f);
+			SystemOf(User)->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritMultiplierAttribute(), 200.0f);
+			if (Each.bLessWhenNotCritical)
+			{
+				FCataclysmStatModifier Less;
+				Less.Bucket = ECataclysmStatBucket::More;
+				Less.Source = ECataclysmModifierSource::Enchantment;
+				Less.Value = -35.0f;
+				TMap<FName, FCataclysmStatInputs> Inputs;
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmDamageCalculation::NonCriticalDamageStat));
+				Line.Base = UCataclysmDamageCalculation::NormalNonCriticalDamage;
+				Line.Modifiers = {Less};
+				SystemOf(User)->SetStatInputs(MoveTemp(Inputs));
+			}
+			if (Blocked == 1)
+			{
+				SystemOf(User)->NoteBlocked(Enemy, 500.0f);
+			}
+			if (!TestTrue(FString::Printf(TEXT("%s: the bash is used"), Each.Said), Use(User, Bash)))
+			{
+				return false;
+			}
+			Took[Blocked] = LostBy(Enemy);
+		}
+		Ordinary = Index == 0 ? Took[0] : Ordinary;
+		TestTrue(TEXT("set-up: a bash takes something"), Took[0] > 1.0f);
+		TestEqual(FString::Printf(TEXT("CONTROL, %s with no block, of the ordinary one's damage"), Each.Said),
+				  Took[0] / FMath::Max(1.0f, Ordinary), Each.OfTheOrdinary, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s: WHAT THE BLOCK OF 500 ADDED"), Each.Said), Took[1] - Took[0], 500.0f, 0.5f);
+	}
+	return true;
+}
+
+CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextShieldBashByAnotherTest,
+	"Cataclysm.WarFollowsItsText.ABashCastForItsUserAddsWhatTheUserBlockedAtTheShareThatCastDeals")
+{
+	using namespace CataclysmWarFollowsItsTextTest;
+	// A GADGET, A TRAP, AN AFTERIMAGE AND A FOLLOWER all cast the user's skill in one way: `UCataclysmTriggeredSkill::Trigger`,
+	// from their own place and named as its caster. At the whole damage such a bash adds the whole 500 the user blocked, at
+	// 40% two fifths of it. Each is measured over the same cast with no block.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	FCataclysmWeaponSkill Skill;
+	Skill.Slot = ECataclysmAbilitySlot::Heavy;
+	Skill.Name = TEXT("Shield Bash");
+	Skill.Shape = ECataclysmSkillShape::Strike;
+	Skill.Params = UCataclysmSkillShapes::ParseParams(BashCell);
+	Skill.Tags = UCataclysmSkillShapes::TagsFromCell(BashTags);
+	Skill.DamagePercent = 100.0f;
+	int32 Lane = 0;
+	for (const float Share : {1.0f, 0.4f})
+	{
+		float Took[2] = {};
+		for (int32 Blocked = 0; Blocked < 2; ++Blocked)
+		{
+			const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+			ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+			ACataclysmEnemyCharacter* Caster = UserAt(World, Origin + FVector(10.0f * M, 0.0f, 0.0f));
+			ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Origin + FVector(11.5f * M, 0.0f, 0.0f));
+			if (!TestTrue(TEXT("set-up: a user, a caster and an enemy"), User && Caster && Enemy && SystemOf(User)))
+			{
+				return false;
+			}
+			if (Blocked == 1)
+			{
+				SystemOf(User)->NoteBlocked(Enemy, 500.0f);
+			}
+			const FVector From = Caster->GetActorLocation();
+			if (!TestTrue(FString::Printf(TEXT("the bash is cast at %.1f of its damage"), Share),
+						  UCataclysmTriggeredSkill::Trigger(User, Skill, Enemy->GetActorLocation(), Share, /*bPaysCost=*/false,
+															&From, /*CastBy=*/Caster)))
+			{
+				return false;
+			}
+			Took[Blocked] = LostBy(Enemy);
+		}
+		TestTrue(TEXT("set-up: that bash takes something"), Took[0] > 1.0f);
+		TestEqual(FString::Printf(TEXT("AT %.1f OF ITS DAMAGE A BLOCK OF 500 ADDS"), Share), Took[1] - Took[0], 500.0f * Share,
+				  0.5f);
+	}
+	return true;
+}
+
 CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBallistaTest,
 	"Cataclysm.WarFollowsItsText.BallistasBoltPinsWhatItStrikesAndIronFortresssDoesNot")
 {
 	using namespace CataclysmWarFollowsItsTextTest;
-	// THE MACHINE BALLISTA PLACES pins the enemy its blow lands on, and still does after a save and a load. THE CONTROL:
-	// Iron Fortress's ballista strikes for its damage and pins nobody.
+	// THE MACHINE BALLISTA PLACES pins the enemy its blow lands on, and still does after a save and a load, and after a load of
+	// a file written before the pin was saved, which has none: it is taken from Ballista's row. THE CONTROL: Iron Fortress's
+	// ballista strikes for its damage and pins nobody, and nor does one of its row from such a file.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -414,14 +551,97 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBallistaTest,
 		TestTrue(FString::Printf(TEXT("%s: its blow lands"), Said), LostBy(Enemy) > 0.0f);
 		TestEqual(FString::Printf(TEXT("%s: and the enemy is %s"), Said, bFortress ? TEXT("not pinned") : TEXT("PINNED")),
 				  UCataclysmSkillEffects::IsPinned(Enemy), !bFortress);
-		if (bFortress)
-		{
-			continue;
-		}
 		const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Machine);
 		Machine->Destroy();
-		const ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*World, Saved, *Player.Character);
-		TestEqual(TEXT("A LOADED BALLISTA PINS FOR ITS SECOND TOO"), Back ? Back->PinSecondsItsBlowsLay : -1.0f, 1.0f);
+		FCataclysmSavedMinion Older = Saved;
+		Older.PinSecondsItsBlowsLay = 0.0f;
+		Older.SummoningSkillRow = FName(bFortress ? TEXT("War_Spear_Ultimate") : TEXT("War_Spear_Special"));
+		for (const bool bOlder : {false, true})
+		{
+			const FString Which = FString::Printf(TEXT("%s, loaded%s"), Said, bOlder ? TEXT(" from an older file") : TEXT(""));
+			ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*World, bOlder ? Older : Saved, *Player.Character);
+			ACataclysmEnemyCharacter* Next = EnemyAt(World, Origin + FVector(9.0f * M, bOlder ? 6.0f * M : -6.0f * M, 0.0f));
+			if (!TestTrue(Which + TEXT(": it came back, and an enemy stands there"), Back && Next))
+			{
+				return false;
+			}
+			TestEqual(Which + TEXT(": the seconds it pins for"), Back->PinSecondsItsBlowsLay, bFortress ? 0.0f : 1.0f);
+			Back->AttackTarget(Next);
+			TestTrue(Which + TEXT(": its blow lands"), LostBy(Next) > 0.0f);
+			TestEqual(Which + (bFortress ? TEXT(": and pins nobody") : TEXT(": AND PINS")), UCataclysmSkillEffects::IsPinned(Next),
+					  !bFortress);
+			Back->Destroy();
+		}
+	}
+	return true;
+}
+
+CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBoltedPinTest,
+	"Cataclysm.WarFollowsItsText.ABoltedOnBallistaStillPinsAndWhatIsBoltedOntoABallistaDoesNot")
+{
+	using namespace CataclysmWarFollowsItsTextTest;
+	// BOLTED TOGETHER FIRES "ALL THEIR ATTACKS", each as its own gadget made it. A Ballista bolted onto a Bolt Turret pins with
+	// its own attack, after a save and a load too. A Bolt Turret bolted onto a Ballista pins nobody with its own, and the
+	// Ballista's own attack still pins. Each bolted attack is fired alone, at an enemy of its own.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	for (const bool bBallistaStays : {false, true})
+	{
+		const FVector Origin(0.0f, bBallistaStays ? LaneApart : 0.0f, 0.0f);
+		const FString Said = bBallistaStays ? TEXT("a turret bolted onto a Ballista") : TEXT("a Ballista bolted onto a turret");
+		FPlayer Player(World, Origin);
+		if (!TestTrue(Said + TEXT(": a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		const auto Machine = [&](const TCHAR* Type, float PinSeconds, float North)
+		{
+			ACataclysmMinion* Made = ACataclysmMinion::Spawn(Player.Character, Origin + FVector(0.0f, North * M, 0.0f),
+															 /*Lifetime=*/600.0f, /*bBurns=*/false, Type);
+			if (Made)
+			{
+				Made->OwnDamagePerHit = 50.0f;
+				Made->PinSecondsItsBlowsLay = PinSeconds;
+			}
+			return Made;
+		};
+		ACataclysmMinion* Ballista = Machine(TEXT("Ballista"), 1.0f, 2.0f);
+		ACataclysmMinion* Turret = Machine(TEXT("BoltTurret"), 0.0f, -2.0f);
+		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(8.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Second = EnemyAt(World, Origin + FVector(8.0f * M, 4.0f * M, 0.0f));
+		if (!TestTrue(Said + TEXT(": two machines and two enemies"), Ballista && Turret && First && Second))
+		{
+			return false;
+		}
+		ACataclysmMinion* Stays = bBallistaStays ? Ballista : Turret;
+		Stays->AbsorbGadget(bBallistaStays ? Turret : Ballista);
+		TestEqual(Said + TEXT(": it fires the one attack"), Stays->FireBoltedAttacksAt(First), 1);
+		TestTrue(Said + TEXT(": which lands"), LostBy(First) > 0.0f);
+		TestEqual(Said + (bBallistaStays ? TEXT(": AND PINS NOBODY") : TEXT(": AND PINS")),
+				  UCataclysmSkillEffects::IsPinned(First), !bBallistaStays);
+		TestEqual(Said + TEXT(": the pin of its own attacks is what it was"), Stays->PinSecondsItsBlowsLay,
+				  bBallistaStays ? 1.0f : 0.0f);
+		if (bBallistaStays)
+		{
+			Stays->AttackTarget(Second);
+			TestTrue(TEXT("the Ballista's own attack still pins"), UCataclysmSkillEffects::IsPinned(Second));
+			continue;
+		}
+		const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Stays);
+		Stays->Destroy();
+		ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*World, Saved, *Player.Character);
+		if (!TestNotNull(TEXT("the turret came back"), Back))
+		{
+			return false;
+		}
+		TestEqual(TEXT("with the Ballista's attack"), Back->FireBoltedAttacksAt(Second), 1);
+		TestTrue(TEXT("WHICH STILL PINS"), UCataclysmSkillEffects::IsPinned(Second));
 	}
 	return true;
 }
@@ -431,9 +651,10 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextStunReachTest,
 {
 	using namespace CataclysmWarFollowsItsTextTest;
 	// SHOCKWAVE LEAP lands 9 m ahead. The enemy 1 m from there is struck and stunned; the one 3 m from there is struck and
-	// not stunned. WHIP SWING ends 10 m ahead. Of the enemies 0.5 m and 1.2 m from there, both struck, only the nearer is
-	// stunned; the one a metre from where it began is struck and not stunned. THE CONTROLS are the cells without the keys,
-	// with which every enemy struck is stunned.
+	// not stunned. WHIP SWING aimed at an enemy 10 m ahead stuns that one; the one 1.2 m from it and the one a metre from where
+	// it began are struck and not stunned. AIMED AT THE GROUND half a metre beside an enemy it strikes that enemy and stuns
+	// nobody, and nor does it when a wall stops it a metre from one. THE CONTROLS are the cells without the keys, with which
+	// every enemy struck is stunned.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -455,6 +676,8 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextStunReachTest,
 		/** How far ahead it is aimed, its whole range. */
 		float Metres;
 		TArray<FStands> Enemies;
+		/** A wall across its way, its near side 4.5 m ahead. */
+		bool bWall = false;
 	};
 	const FCase Cases[] = {
 		{TEXT("Shockwave Leap"), LeapCell, LeapTags, 9.0f,
@@ -462,8 +685,12 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextStunReachTest,
 		{TEXT("CONTROL, Shockwave Leap without the key"), LeapCellBefore, LeapTags, 9.0f,
 		 {{FVector(9.0f * M, 1.0f * M, 0.0f), true}, {FVector(9.0f * M, -3.0f * M, 0.0f), true}}},
 		{TEXT("Whip Swing"), SwingCell, SwingTags, 10.0f,
-		 {{FVector(10.0f * M, 0.5f * M, 0.0f), true}, {FVector(10.0f * M, -1.2f * M, 0.0f), false},
+		 {{FVector(10.0f * M, 0.0f, 0.0f), true}, {FVector(10.0f * M, -1.2f * M, 0.0f), false},
 		  {FVector(0.0f, 1.0f * M, 0.0f), false}}},
+		{TEXT("Whip Swing at the ground beside an enemy"), SwingCell, SwingTags, 10.0f,
+		 {{FVector(10.0f * M, 0.55f * M, 0.0f), false}}},
+		{TEXT("Whip Swing stopped by a wall beside an enemy"), SwingCell, SwingTags, 10.0f,
+		 {{FVector(3.9f * M, 1.1f * M, 0.0f), false}}, /*bWall=*/true},
 		{TEXT("CONTROL, Whip Swing without the keys"), SwingCellBefore, SwingTags, 10.0f,
 		 {{FVector(10.0f * M, 0.5f * M, 0.0f), true}, {FVector(10.0f * M, -1.2f * M, 0.0f), true},
 		  {FVector(0.0f, 1.0f * M, 0.0f), true}}}};
@@ -476,6 +703,10 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextStunReachTest,
 		for (const FStands& One : Each.Enemies)
 		{
 			Enemies.Add(EnemyAt(World, Origin + One.At));
+		}
+		if (Each.bWall)
+		{
+			WallAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f), FVector(50.0f, 1000.0f, 300.0f));
 		}
 		UCataclysmMovementSkill* Move =
 			User ? Grant<UCataclysmMovementSkill>(User, ECataclysmAbilitySlot::Movement, Each.Cell, Each.Tags, Each.Said)
@@ -592,6 +823,7 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextGutWireTest,
 	const float Quarter = ACataclysmMinion::DeviceStepSeconds;
 	const FCase Cases[] = {
 		{TEXT("behind it by a metre"), FVector(2.0f * M, 0.0f, 0.0f), FVector(2.0f * M, 0.0f, 0.0f), Quarter, false},
+		{TEXT("before it by a metre"), FVector(0.0f, 0.9f * M, 0.0f), FVector(0.0f, 0.9f * M, 0.0f), Quarter, false},
 		{TEXT("a metre past its end"), FVector(1.0f * M, 2.25f * M, 0.0f), FVector(1.0f * M, 2.25f * M, 0.0f), Quarter, false},
 		{TEXT("ON ITS END"), FVector(4.0f * M, 1.2f * M, 0.0f), FVector(1.0f * M, 1.2f * M, 0.0f), Quarter, true},
 		{TEXT("OVER IT BETWEEN TWO STEPS"), FVector(3.0f * M, 0.0f, 0.0f), FVector(-1.0f * M, 0.5f * M, 0.0f), Quarter, true},
