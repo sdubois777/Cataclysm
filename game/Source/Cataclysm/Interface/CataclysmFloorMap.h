@@ -350,6 +350,19 @@ public:
 	static FCataclysmFloorMapObjectives ObjectivesToMark(const ACataclysmDungeonGameMode& Mode, const FVector2D& PlayerCell);
 
 	/**
+	 * Where Funereal Procession's coffin is, from the moment the floor begins, seen or not, and while it lies there
+	 * unbroken: false on a floor without one, once it is broken, and once its bearers have left. Issue #3025.
+	 */
+	static bool ProcessionToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
+
+	/** The six corners of a coffin's outline, its head up: `SizePx` tall and half as wide. */
+	static void CoffinCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[6]);
+
+	/** The mark's colour, Death's grey-green, and its size on a screen 1080 high. Judgements. */
+	static const TCHAR* ProcessionHex;
+	static constexpr float ProcessionMarkerPxAt1080 = 26.0f;
+
+	/**
 	 * Where the direction arrow is drawn: always on the square's edge, in the direction of `CellPosition` from the
 	 * player, even when it lies inside the square, because the map draws no creatures and the arrow gives a direction,
 	 * not a place. The centre itself when the point is the player's own.

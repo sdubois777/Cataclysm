@@ -4424,11 +4424,14 @@ public:
 	/** Luxury Hoarders, for tests: how many drops the piles were laid with. */
 	int32 LuxuryHoardDropsLaid() const { return LuxuryHoardDrops; }
 
-	/** Funereal Procession, for tests: the procession crossing now, or null. */
-	class ACataclysmGroundZone* FunerealProcessionNow() const;
+	/** Funereal Procession, for the panel, the floor map and tests: this floor's procession, or null. Issue #3025. */
+	class ACataclysmFunerealProcession* FunerealProcessionNow() const;
 
-	/** Funereal Procession, for tests: where it walks, in centimetres a second. */
-	FVector FunerealProcessionVelocityNow() const { return FunerealProcessionVelocity; }
+	/** Funereal Procession: the coffin's health once it can be hurt, one Common Wraith's on this floor. */
+	float ProcessionCoffinHealth() const;
+
+	/** Funereal Procession, for tests: how many bearers come on the next floor if this one is left as it is. */
+	int32 ProcessionBearersLeftNow() const;
 
 	/** Blood Debt, for the panel and tests: the kills paid toward the debt in this dungeon. */
 	int32 BloodDebtPaidHeld() const { return BloodDebtPaid; }
@@ -4834,6 +4837,13 @@ private:
 
 	/** Mixed into the floor plan's seed for the stream a floor boss's guaranteed items are rolled on. Issue #3047. */
 	static constexpr int32 FloorBossDropsSalt = 0x626F7373;
+
+	/** Funereal Procession: where it begins and what it drops, each its own draw from the floor's seed. Issue #3025. */
+	static constexpr int32 ProcessionStartSalt = 0x636F6666;
+	static constexpr int32 ProcessionDropsSalt = 0x696E6C74;
+
+	/** The coffin's certain items are what a last floor's Boss has in a dungeon this deep: two at the best, two below. */
+	static constexpr int32 ProcessionCoffinDropsAsFloors = 20;
 
 	/** Records `Boss` as the boss of a Rift's last floor, the one `RiftBossNow` answers. Issue #51 slice B1. */
 	void NoteTheRiftBoss(ACataclysmEnemyCharacter* Boss);
@@ -5246,9 +5256,21 @@ private:
 	 */
 	bool PlayerHasALivingMinion(const AActor* Player) const;
 
-	/** Funereal Procession, on the beat: a procession set out on its clock, its contact, and its end. */
-	void StepFunerealProcession(class ACataclysmPlayerCharacter* Player,
-								class UCataclysmAbilitySystemComponent* AbilitySystem);
+	/**
+	 * Funereal Procession: this floor's bearers and coffin raised far from the way out, where a new floor is populated.
+	 * `Saved` is a loaded walk's record, which says how far they had come and what each had left. Not in an arena whose
+	 * waves walk in, nor on a Cataclysm boss's floor.
+	 */
+	void PlaceTheProcession(const struct FCataclysmSavedWalk* Saved = nullptr);
+
+	/** Funereal Procession: this floor's bearers, coffin and drawing taken away. How many are left is kept. */
+	void ForgetTheProcession();
+
+	/** Funereal Procession: one certain item for each fallen bearer and four for the broken coffin. */
+	void NoteDeathForTheProcession(const struct FCataclysmDeathNotice& Notice);
+
+	/** Funereal Procession: the panel's sentence when what is happening has changed. */
+	void ShowTheProcessionOnThePanel();
 
 	/** Quarantine Breach: this arena's containment, placed where a new arena is populated, holding one kind. */
 	void PlaceTheQuarantine();
@@ -7547,15 +7569,12 @@ private:
 	int32 InsanityBurstsPanelSecond = -1;
 
 	/**
-	 * Funereal Procession: the line crossing now, where it walks, its two clocks and its contact's, and what the panel
-	 * last showed. Issues #1820 and #41.
+	 * Funereal Procession: this floor's, how many bearers this dungeon has left as the floor began, and what the panel
+	 * last showed. The dead stay dead: the owner, "so the player can only claim the loot once". Issue #3025.
 	 */
-	TWeakObjectPtr<class ACataclysmGroundZone> FunerealProcession;
-	FVector FunerealProcessionVelocity = FVector::ZeroVector;
-	float FunerealProcessionSecondsIntoIt = 0.0f;
-	float FunerealProcessionSecondsSinceLast = 0.0f;
-	float FunerealProcessionSecondsSinceBurn = 0.0f;
-	int32 FunerealProcessionPanelSecond = -1;
+	TWeakObjectPtr<class ACataclysmFunerealProcession> FunerealProcession;
+	int32 ProcessionBearersLeft = 6;
+	int32 ProcessionPanelKey = -1;
 
 	/**
 	 * Blood Debt: the kills paid in this dungeon, and the blessings and curse last written on the player. Issues

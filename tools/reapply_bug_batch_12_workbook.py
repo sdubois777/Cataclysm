@@ -1,4 +1,5 @@
-"""Bug batch 12 in the workbook, 2026-12-23: the bleeding rule (issue #2929) and the ranged weapons' reach (#2948).
+"""Bug batch 12 in the workbook, 2026-12-23: the bleeding rule (issue #2929), the ranged weapons' reach (#2948) and what
+Funereal Procession does (#3025).
 `docs/DECISIONS.md` has an entry for each.
 
     python tools/reapply_bug_batch_12_workbook.py            # write, then run tools/generate_datatables.py
@@ -16,6 +17,8 @@ WHAT IT WRITES:
   because a bleed is worth more: nine skills, by one to four points of about 300. Two of them lay no bleed (Searing Lash
   and Wild Lash): the method keeps two skills from stating one figure, and theirs move with it. ASKED OF THE METHOD AND NOT WRITTEN HERE,
   so a joined workbook with more Heavy skills gets the figures of its own rows.
+- DUNGEON MODIFIERS, the words of Funereal Procession: six Boss pole-bearers and a coffin, in place of a line that burned
+  and feared whoever it touched.
 - ITEM BASES, BASIC SHAPE PARAMS of the Staff, the Wand and the two Crossbows: how far their basic attack reaches.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file back
@@ -39,7 +42,8 @@ from reapply_skill_damage_workbook import refuse_what_a_save_would_lose, snapsho
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 
-#: (the sheet, how the cell starts, the words before, the words after). Each sheet has ONE cell that starts so.
+#: (the sheet, how the cell starts (either of two ways where the change is at its start), the words before, the words after).
+#: Each sheet has ONE cell that starts so.
 TEXTS = (
     ("DoTs", "Bleed: ",
      "Deals a base of 20 damage a second for 5 seconds, and ticks only while the affected target is moving, stopping "
@@ -48,6 +52,11 @@ TEXTS = (
     ("Weapon Skills", "Rush 12 meters through everything in your way,",
      "A Bleed hurts only while its victim moves, so whatever chases you pays for it.",
      "A Bleed deals double damage while its victim moves, so whatever chases you pays more for it."),
+    ("Dungeon Modifiers", ("A slow-moving line of spectral pallbearers", "Six Boss pole-bearers carry a coffin"),
+     "A slow-moving line of spectral pallbearers moves through the dungeon; contact causes heavy damage and fear.",
+     "Six Boss pole-bearers carry a coffin across the floor to the way out, and harm nobody until one of them is struck. "
+     "If they reach it, those still alive do it again on the next floor. The coffin cannot be damaged until all six are "
+     "dead. Each bearer and the coffin always drop items of high rarity, once in the dungeon."),
 )
 
 #: How far each ranged weapon's basic attack reaches: (the base's name, the words before, the words after).

@@ -215,6 +215,19 @@ void ACataclysmEnemyController::LeaveTheCrowdAsTheGuide()
 		   *GetNameSafe(GetPawn()));
 }
 
+void ACataclysmEnemyController::KeepTheBearersPlaceInTheCrowd(bool bInTheCrowd)
+{
+	const ECrowdSimulationState Wanted =
+		bInTheCrowd ? ECrowdSimulationState::Enabled : ECrowdSimulationState::Disabled;
+	UCrowdFollowingComponent* Crowd = Cast<UCrowdFollowingComponent>(GetPathFollowingComponent());
+	if (!Crowd || Crowd->GetCrowdSimulationState() == Wanted)
+	{
+		return;
+	}
+	StopMovement(); // The state is refused while path following is not idle.
+	Crowd->SetCrowdSimulationState(Wanted);
+}
+
 bool ACataclysmEnemyController::IsDrivenByACrowdAgent(const AActor* Actor)
 {
 	// NAMED SO AS TO HIDE NOTHING: `Body` is a member function of this class, and
@@ -384,7 +397,18 @@ void ACataclysmEnemyController::NoteDamage(const AActor* Struck, AActor* DealtBy
 	const APawn* StruckBody = Cast<APawn>(Struck);
 	ACataclysmEnemyController* Brain =
 		StruckBody ? Cast<ACataclysmEnemyController>(StruckBody->GetController()) : nullptr;
-	if (!Brain || !IsValid(DealtBy) || DealtBy == Struck || !Brain->KeepsWhomItNoticed())
+	if (!Brain || !IsValid(DealtBy) || DealtBy == Struck)
+	{
+		return;
+	}
+	// ONE OF FUNEREAL PROCESSION'S BEARERS REMEMBERS THAT IT WAS STRUCK, which is what makes them set the coffin down.
+	// Not when one beside it calls it: a call is no blow. Issue #3025.
+	if (ACataclysmEnemyCharacter* Bearer = Cast<ACataclysmEnemyCharacter>(Brain->GetPawn());
+		Bearer && Bearer->bIsAPoleBearer && UCataclysmTargeting::IsHostileTo(DealtBy, Bearer))
+	{
+		Bearer->bStruckAsABearer = true;
+	}
+	if (!Brain->KeepsWhomItNoticed())
 	{
 		return;
 	}
@@ -1102,6 +1126,36 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		bGuideMoveAccepted = !bRefused;
 		LastAction = ECataclysmBrainAction::Guiding;
 		return LastAction;
+	}
+
+	// AND A BEARER OF FUNEREAL PROCESSION KEEPS ITS PLACE AT THE COFFIN AND DOES NOTHING ELSE, until it is sent to fight.
+	// Issue #3025. A straight move, whose goal the engine does not first look for on the navigation mesh: the place is
+	// always a step or two ahead on open ground, and moves with the coffin.
+	if (const ACataclysmEnemyCharacter* Bearer = Cast<ACataclysmEnemyCharacter>(Driven);
+		Bearer && Bearer->bIsAPoleBearer)
+	{
+		KeepTheBearersPlaceInTheCrowd(!Bearer->bBearsTheCoffin);
+		if (Bearer->bBearsTheCoffin)
+		{
+			CurrentTarget = nullptr;
+			bHasRoamTarget = false;
+			WindingUpAbility = INDEX_NONE;
+			DismissWindUpMarker();
+			if (FVector::Dist2D(Bearer->GetActorLocation(), Bearer->CoffinPlace) <= BearersPlaceWithinCm)
+			{
+				StopMovement();
+				LastAction = ECataclysmBrainAction::Idle;
+				return LastAction;
+			}
+			FaceTravelDirection(Driven);
+			FAIMoveRequest Walk(Bearer->CoffinPlace);
+			Walk.SetAcceptanceRadius(BearersPlaceWithinCm * 0.5f);
+			Walk.SetUsePathfinding(false);
+			Walk.SetProjectGoalLocation(false);
+			MoveTo(Walk);
+			LastAction = ECataclysmBrainAction::Guiding;
+			return LastAction;
+		}
 	}
 
 	// FLEEING OUTRANKS EVERYTHING BUT A HARD STOP. A feared creature, or one a

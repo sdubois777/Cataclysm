@@ -1712,6 +1712,13 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 		return;
 	}
 
+	// AND SO DOES A BEARER IN ITS PLACE AT FUNEREAL PROCESSION'S COFFIN: nothing makes a funeral hurry. Issue #3025.
+	if (bBearsTheCoffin && CoffinWalkSpeedCmPerSecond > 0.0f)
+	{
+		Movement->MaxWalkSpeed = CoffinWalkSpeedCmPerSecond;
+		return;
+	}
+
 	// A COMMANDED CREATURE WALKS FROM ITS COMMANDER'S SPEED, NOT ITS OWN. Issue #2793, the owner's ruling of
 	// 2026-11-20: every minion walks at 1.25 times the player's speed. Asked before the refusal below, because that
 	// refusal is what kept a Corrupted Sentinel the player had taken rooted where it stood: designed at nought, it was
@@ -1803,6 +1810,12 @@ int32 ACataclysmEnemyCharacter::WearTheGhostLook()
 void ACataclysmEnemyCharacter::SetGuideWalkSpeed(float CmPerSecond)
 {
 	GuideWalkSpeedCmPerSecond = FMath::Max(0.0f, CmPerSecond);
+	RefreshWalkSpeed();
+}
+
+void ACataclysmEnemyCharacter::SetCoffinWalkSpeed(float CmPerSecond)
+{
+	CoffinWalkSpeedCmPerSecond = FMath::Max(0.0f, CmPerSecond);
 	RefreshWalkSpeed();
 }
 

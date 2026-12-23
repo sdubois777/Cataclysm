@@ -2,6 +2,65 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Funereal Procession is six Boss pole-bearers who carry a coffin to the way out of each floor, and it pays its loot once
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it has run yet. **On about one floor in ten the walk is over in less than two minutes**, so
+a player who does not look at the floor map can miss it on that floor. The bearers are Wraiths until Death has a body of its own for them.
+
+**The owner, 2026-12-02, issue [#3025](https://github.com/sdubois777/Cataclysm/issues/3025), verbatim:** "Funeral Procession doesn't do anything and
+takes too long to spawn. I think instead we should make it so 6 Boss creatures escort a coffin through the dungeon. The coffin should drop items and
+should have significantly increased loot rarity along with the pole bearers. Make it spawn at some random point on the floor and move towards the exit.
+If it gets to the exit, it does it again on the next floor. If not, it's defeated and stops spawning so the player can only claim the loot once. Make
+the coffin immune to damage until the 6 boss poll bearers are defeated." This REPLACES the rule of 2026-09-25: a line that burned and feared the player
+it touched every sixty seconds.
+
+**The rule.** The figures are the coordinating session's of this day.
+
+| | |
+| :-- | :-- |
+| Where it begins | A random place at least half the floor's longest walk from the way out, which cannot be seen from the entrance |
+| How fast | 0.8 m a second |
+| Who fights | Nobody, until one of them is struck. Then that one and the two nearest it; the other three stay at the coffin |
+| When the others join | When the first three are dead, or when one of the three is struck later than the first second |
+| When they walk on | After 10 seconds with nobody to fight. They keep their wounds |
+| The coffin | Cannot be hurt, and nobody goes for it, until all six are dead. Then it has the health of one Common Wraith of that floor |
+| Each bearer drops | What a Boss drops, and one certain item one step below the difficulty tier's best rarity |
+| The coffin drops | Four certain items: two of the tier's best rarity and two one step below |
+| The next floor | Has those that are still alive, at full health. The dead stay dead |
+| It does not walk | In a Horde arena and on a Cataclysm boss's floor. Those who are left walk again on the floor after |
+
+- The floor map marks the coffin from the moment the floor begins, seen or not, and the mark moves with it. The panel says what they are doing.
+- At the way out of the last floor they are gone, with the loot.
+- A save keeps how far they have walked and what health each has left.
+
+**HOW LONG A PLAYER HAS**, measured on a Python copy of the floor generator, 400 floors of each kind and each of two seeds, without boss rooms:
+
+| Floor | Middle | Shortest | Under two minutes |
+| :-- | :-- | :-- | :-- |
+| Halls | 162 to 164 s | 95 s | 9 to 10% |
+| Caverns | 161 s | 64 to 77 s | 11 to 13% |
+
+**Research.** Diablo IV's treasure goblin is the nearest thing in the genre: it does not fight, it leaves if it is let go, and killing it first is what
+pays (https://www.thegamer.com/diablo-4-treasure-goblin-find-kill-loot-guide/). The mark on the map and the slow walk are what this one has in
+place of a goblin's short time, because six Bosses take longer to kill. NOT FOUND: a shipped game with a guarded coffin that crosses a floor. **The
+speed, the three that fight first and the ten seconds are our judgement.**
+
+**Judgements made while building it.**
+- **A blow in the first second on one that stays behind brings nobody more.** One area blow strikes several of them, and would always bring all six.
+- **A player who leaves the floor first finds the living ones on the next floor.** If all six are dead and the coffin was left unbroken, it is lost.
+- **In their places they walk through everybody and everybody through them**, so that nobody can hold the coffin up by standing in front of it. They are
+  solid when they fight. One that something holds back for three seconds is put in its place.
+- **The player's minions attack them as they attack any creature**, and so begin the fight.
+- **A bearer the player takes for their own counts as fallen**, and pays nothing.
+- **A bearer is a Boss but no floor's boss**: its death does not do what a dungeon rule ties to the floor's boss, such as clearing Raw Sewage. It does
+  count for Nihil's Embrace, which asks for any Boss.
+- **None of them is an illusion** where Illusory Enemies is active.
+- One bearer left alone carries the coffin from under its middle.
+
+**What went out of the code:** the line, its clock, its burn and its fear, with their figures and five tests.
+
+---
+
 ## 2026-12-23 — Ranged basic attacks reach 12 and 14 metres, and an enemy struck from afar goes after whoever struck it
 
 **SAID FIRST.** Nobody has played it. **An enemy that loses sight of the player no longer stops at once: it goes on for five seconds.** That is felt in
@@ -184418,6 +184477,9 @@ immediately before its run; every one printed PROVED. This issue's six, as perfo
 ---
 
 ## 2026-09-25 — Funereal Procession: every 60 seconds a line of pallbearers crosses toward where the player stood at 150 cm a second, and its touch burns 5% of maximum health a second and fears the player for 2 seconds
+
+**REPLACED ON 2026-12-23**, issue [#3025](https://github.com/sdubois777/Cataclysm/issues/3025): six Boss pole-bearers who carry a coffin. See the entry of
+that day.
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the row's key, its
 figures, when a procession is due, how long it crosses, what its touch costs, and the row listed as partly built);

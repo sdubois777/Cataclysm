@@ -149,12 +149,16 @@ def test_no_ground_zone_is_drawn_for_the_chain_and_the_ring_follows_the_feet():
 # 4. The guide passes through every body
 # ---------------------------------------------------------------------------
 
-def test_the_guide_alone_ignores_every_characters_channel():
+def test_the_guide_and_a_procession_in_its_place_ignore_every_characters_channel():
     refresh = body(code(BASE_CPP), "void ACataclysmCharacterBase::RefreshPassThroughBody()")
-    assert "if (PassesThroughEveryBody()) { Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); }" in refresh
+    # SET BACK TOO, issue #3025: a bearer of Funereal Procession is solid again when it fights. Only a capsule that was
+    # asked to ignore the others is touched.
+    assert ("const bool bThroughEveryBody = PassesThroughEveryBody(); if (bThroughEveryBody || bIgnoresEveryBody) { "
+            "Capsule->SetCollisionResponseToChannel(ECC_Pawn, bThroughEveryBody ? ECR_Ignore : ECR_Block); "
+            "bIgnoresEveryBody = bThroughEveryBody; }") in refresh
     enemy = re.sub(r"\s+", " ", code(ENEMY_H))
-    assert ("virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule; }"
-            in enemy), "the guide is no longer the body that passes through every other, or an echo now is too"
+    assert ("virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule || bBearsTheCoffin; }"
+            in enemy), "the guide or a bearer at the coffin is stopped by a body, or an echo now is not"
 
 
 # ---------------------------------------------------------------------------

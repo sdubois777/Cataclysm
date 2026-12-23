@@ -477,6 +477,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FVector WorldOfCell(FIntPoint Cell) const;
 
+	/** `WorldOfCell` for a place between cells: the inverse of `CellPositionOfWorld`. */
+	FVector WorldOfCellPosition(FVector2D CellPosition) const;
+
 	/**
 	 * Which cell a world position stands in.
 	 *

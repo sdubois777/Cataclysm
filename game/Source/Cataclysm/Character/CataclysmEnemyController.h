@@ -388,6 +388,9 @@ public:
 	 */
 	void LeaveTheCrowdAsTheGuide();
 
+	/** Takes a bearer of Funereal Procession out of the crowd while it is in its place, and back in when it fights. */
+	void KeepTheBearersPlaceInTheCrowd(bool bInTheCrowd);
+
 	/** Seconds between one pass of the thinking and the next. */
 	static constexpr float ThinkIntervalSeconds = 0.25f;
 
@@ -1009,6 +1012,9 @@ public:
 	 */
 	static int32 RoamMovesRequested;
 	static int32 RoamMovesRefused;
+
+	/** How near its place at the coffin a bearer of Funereal Procession stands still. Issue #3025. */
+	static constexpr float BearersPlaceWithinCm = 30.0f;
 
 	/** Whether the guide walks the floor's grid now, its way to the exit refused by the mesh (issue #3005). */
 	bool IsGuideWalkingTheGrid() const { return bGuideWalksTheGrid; }

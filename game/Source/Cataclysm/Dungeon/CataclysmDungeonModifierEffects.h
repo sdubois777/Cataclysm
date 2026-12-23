@@ -3100,18 +3100,9 @@ public:
 	static const TCHAR* InsanityBurstsKey;
 
 	/**
-	 * The row whose slow line of pallbearers crosses the floor and hurts the player it touches. Issues #1820 and #41.
-	 *
-	 * "A slow-moving line of spectral pallbearers moves through the dungeon; contact causes heavy damage and fear."
-	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25 AND 2026-09-26. The row states no
-	 * figure; every figure here is a play-test value:
-	 * - A PROCESSION EVERY `FunerealProcessionSecondsBetween`, travelling at `FunerealProcessionSpeedCmPerSecond`.
-	 * - CONTACT: `FunerealProcessionPercentPerSecond` of the player's maximum health each second it touches them,
-	 *   typed Death.
-	 * - AND FEAR: its touch fears the player for `FunerealProcessionFearSeconds`, fleeing from the procession's head,
-	 *   the actor it touched (`UCataclysmFear::ApplyFear`), added when the fear system merged and ruled on
-	 *   2026-09-26. Fear's own refusals hold: a touch inside the immunity window the last fear opened fears nothing.
+	 * The row whose six Boss pole-bearers carry a coffin to the way out of each floor, and give up its loot when they are
+	 * stopped. The owner's design of 2026-12-02, issue #3025, which replaced a line that burned and feared the player it
+	 * touched. `ACataclysmFunerealProcession` is the rule on one floor and holds its figures.
 	 */
 	static const TCHAR* FunerealProcessionKey;
 
@@ -6732,20 +6723,6 @@ public:
 	static constexpr int32 InsanityBurstStuns = 1;
 	static constexpr int32 InsanityBurstMaddens = 2;
 
-	/**
-	 * Funereal Procession's figures, every one a play-test value. See the key. The procession is a line walking along
-	 * its own length, single file; it appears as far from the player as Swarm of Locusts' swarm does and crosses as
-	 * far.
-	 */
-	static constexpr float FunerealProcessionSecondsBetween = 60.0f;
-	static constexpr float FunerealProcessionSpeedCmPerSecond = 150.0f;
-	static constexpr float FunerealProcessionPercentPerSecond = 5.0f;
-	static constexpr float FunerealProcessionLengthCm = 800.0f;
-	static constexpr float FunerealProcessionHalfWidthCm = 100.0f;
-	static constexpr float FunerealProcessionAppearsAwayCm = 2400.0f;
-	static constexpr float FunerealProcessionTravelsCm = 4800.0f;
-	static constexpr float FunerealProcessionFearSeconds = 2.0f;
-
 	/** Blood Debt's figures, every one a play-test value. See the key. */
 	static constexpr int32 BloodDebtKillsPerFloor = 30;
 	static constexpr int32 BloodDebtMostKills = 300;
@@ -8165,15 +8142,6 @@ public:
 	 * says, so a burst never falls on nothing.
 	 */
 	static int32 InsanityBurstsKindFor(float Roll, bool bAMinionStands);
-
-	/** Whether a procession sets out now. */
-	static bool FunerealProcessionIsDue(float SecondsSinceLast);
-
-	/** How long a procession lasts: its crossing at its speed. */
-	static float FunerealProcessionLastsSeconds();
-
-	/** What a second's contact costs the player, from their maximum health. */
-	static float FunerealProcessionBurn(float MaximumHealth);
 
 	/** The kills a dungeon of this many floors owes. */
 	static int32 BloodDebtOwedFor(int32 Floors);
