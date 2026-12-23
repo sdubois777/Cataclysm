@@ -15,7 +15,7 @@ LOOSENS THE MODEL FROM THE BODY at the moment it closes it.
 """
 
 #: Seconds a sign still needs after it was told to go. As long as this the game keeps its model.
-CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Leather": 0.6, "Cloth": 0.6, "Cut": 0.6, "RoundShield": 1.0, "Blade": 0.9, "Ring": 1.1, "Heap": 1.9}
+CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Leather": 0.6, "Cloth": 0.6, "Cut": 0.6, "RoundShield": 1.0, "Blade": 0.9, "Bolt": 1.2, "Ring": 1.1, "Heap": 1.9}
 
 PIECES = """
 float t = Now - BornAt - When.x;
@@ -175,6 +175,21 @@ To -= Down * dot(To, Down) * 0.92 * Lies;
 To += Down * (Falls + 6 * smoothstep(Closing - 0.25, Closing, Gone));
 if (Shape.x > 0 && Gone > 0) Shown = 0;
 """ + END
+#: A SHOT STUCK IN SHIELD WALL. Shape: how far it flies out at the end in cm, or 0 when it only drops; how high it sticks over the floor in cm; nothing.
+#: The model's zero is where it goes into the wood, and it quivers about that. It lies on the floor at the end and sinks.
+BOLT = PIECES + """
+float Up = Shape.x > 0 ? 190 : 0, High = max(Shape.y - 1.5, 1), Lands = (Up + sqrt(Up * Up + 1960 * High)) / 980;
+float g = min(Gone, Lands), Goes = g / Lands;
+// A WHOLE NUMBER OF HALF TURNS, so that it comes down level.
+float A = 0.14 * exp(-11 * t) * sin(95 * t) + (Shape.x > 0 ? 3.1415927 * floor(2 + 2.99 * frac(Seed * 7.3)) * Goes : 0.5 * sin(3.1415927 * Goes));
+float C = cos(A), S = sin(A);
+To = float3(P.x * C + P.z * S, P.y, P.z * C - P.x * S);
+Bent = float3(N.x * C + N.z * S, N.y, N.z * C - N.x * S);
+To -= Down * dot(To, Down) * 0.9 * smoothstep(0.8, 1, Goes);
+// OUT THE WAY IT CAME, some far and some near, and to both sides.
+To += float3(-1, 1.1 * Lot.y, 0) * max(Shape.x * (1 + 0.9 * Lot.x), 14) * Goes;
+To += Down * (490 * g * g - Up * g + 5 * smoothstep(Closing - 0.25, Closing, Gone));
+""" + END
 #: EIGHT SHIELDS ROUND THE PLAYER. Shape: how far they are flung outward at the end in cm; nothing; the first piece that is shown.
 #: One after another drops and rams into the floor within a quarter of a second. At the end each tips outward, lies on its face and sinks.
 RING = PIECES + """
@@ -304,7 +319,7 @@ SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, F
          "Cloth": (("BannerStrips",), WOUND, SKIN, True),
          "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
 #: And what is no sign: the same four things for each.
-GEAR = {"RoundShield": (("RoundShield",), ROUND_SHIELD, SKIN, True), "Blade": (("ThrownSword",), BLADE, SKIN, False), "Ring": (("RingOfShields",), RING, SKIN, False),
+GEAR = {"RoundShield": (("RoundShield",), ROUND_SHIELD, SKIN, True), "Blade": (("ThrownSword",), BLADE, SKIN, False), "Bolt": (("StuckBolt",), BOLT, SKIN, False), "Ring": (("RingOfShields",), RING, SKIN, False),
         "Heap": (("Heap",), HEAP, SKIN, False)}
 ALL = SIGNS | GEAR
 #: Room round each model, in cm, so that what its material moves is not left out at the screen's edge. The same for every look made of models.

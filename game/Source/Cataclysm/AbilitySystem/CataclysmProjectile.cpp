@@ -2415,6 +2415,15 @@ void ACataclysmProjectile::Finish()
 		SetLifeSpan(CataclysmProjectileLingerSeconds);
 		return;
 	}
+	// A WALL A SKILL RAISED MAY KEEP WHAT STOPPED IN IT IN SIGHT. By the reason and not by `bBlockedByGeometry`, which may be left from earlier in
+	// the flight.
+	if (StopReason == CataclysmProjectileStopReasons::Blocked)
+	{
+		if (ACataclysmTerrain* const Wall = Cast<ACataclysmTerrain>(BlockedBy.Get()))
+		{
+			Wall->LetItStick(GetActorLocation(), GetActorLocation() - Direction * 100.0f);
+		}
+	}
 
 	// A PROJECTILE THAT DOES NOT PIERCE DETONATES WHERE IT STOPPED, and where it
 	// stopped is now a real place rather than where it was aimed. Blood Pyre and

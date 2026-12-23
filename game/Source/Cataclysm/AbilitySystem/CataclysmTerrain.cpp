@@ -1106,6 +1106,36 @@ float ACataclysmTerrain::ShelterLessPercentFor(const AActor* Defender, const FVe
 	return Most;
 }
 
+void ACataclysmTerrain::HoldWhatSticksFor(FName SkillRow, FName DamageType, float SeenToCm)
+{
+	SticksForRow = SkillRow;
+	SticksAsType = DamageType;
+	SticksUpToCm = SeenToCm;
+}
+
+void ACataclysmTerrain::LetItStick(const FVector& At, const FVector& CameFrom)
+{
+	const AActor* const User = GetOwner();
+	if (!User || SticksForRow.IsNone() || Kind != ECataclysmTerrainKind::Wall
+		|| !FCataclysmSkillVisuals::HasFor(SticksForRow, ECataclysmVisualMoment::Stuck))
+	{
+		return;
+	}
+	const FVector Near = GetActorLocation();
+	FCataclysmVisualPlace Place;
+	Place.At = RingRadiusCm > 0.0f
+		? Near + (At - Near).GetSafeNormal2D() * RingRadiusCm
+		: FMath::ClosestPointOnSegment(FVector(At.X, At.Y, Near.Z), Near, FVector(FarEnd.X, FarEnd.Y, Near.Z));
+	Place.At.Z = FMath::Clamp(At.Z, Near.Z, Near.Z + SticksUpToCm);
+	Place.Toward = Place.At + (CameFrom - At).GetSafeNormal() * 100.0;
+	while (StuckInIt.Num() >= MostThatStick)
+	{
+		FCataclysmSkillVisuals::EndLasting(StuckInIt[0]);
+		StuckInIt.RemoveAt(0);
+	}
+	StuckInIt.Add(FCataclysmSkillVisuals::BeginStanding(*User, SticksForRow, SticksAsType, ECataclysmVisualMoment::Stuck, Place));
+}
+
 void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A RING'S SIDE STOPS IGNORING IT, so no body keeps a gone ring in its list.
@@ -1121,6 +1151,11 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// WHAT IT WAS DRAWN AS CLOSES AFTER IT. When the floor is swept it is gone already: `UCataclysmFloorContents::ClearTheFloor` takes it first.
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
+		for (TArray<TWeakObjectPtr<UObject>>& One : StuckInIt)
+		{
+			FCataclysmSkillVisuals::EndLasting(One);
+		}
+		StuckInIt.Reset();
 		for (const TWeakObjectPtr<ACataclysmGroundLook>& One : Looks)
 		{
 			if (ACataclysmGroundLook* Look = One.Get())

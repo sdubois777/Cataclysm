@@ -2,7 +2,9 @@
 
 #include "AbilitySystem/CataclysmWarLooks.h"
 
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
+#include "Algo/Find.h"
 #include "Components/StaticMeshComponent.h"
 
 namespace CataclysmWarLooksFile
@@ -54,6 +56,8 @@ namespace CataclysmWarLooksFile
 		/** As that file's `CLOSING`. */
 		float ClosingSeconds;
 		bool bStaysWhereItEnds;
+		/** What stopped in a wall: it hangs on nothing, points the way it flew, and flies out again at the moment that is not `Stuck`. */
+		bool bSticks = false;
 	};
 
 	constexpr FGear Gear[] = {
@@ -71,6 +75,11 @@ namespace CataclysmWarLooksFile
 		// SHIELD CHARGE: the heap reaches its height in the second the run lasts, and collapses where the run ended.
 		{TEXT("War_Shield_Movement"), EMoment::Carried, TEXT("/Game/Effects/Meshes/SM_War_Heap.SM_War_Heap"),
 		 TEXT("/Game/Effects/Materials/M_War_Heap.M_War_Heap"), 52.0f, true, 1.0f, 1.9f, true},
+		// SHIELD WALL: a bolt for each shot that stopped in the boards. It drops out as they fold; with the enchantment it flies 2 metres.
+		{TEXT("War_Shield_Special"), EMoment::Stuck, TEXT("/Game/Effects/Meshes/SM_War_StuckBolt.SM_War_StuckBolt"),
+		 TEXT("/Game/Effects/Materials/M_War_Bolt.M_War_Bolt"), 0.0f, false, 0.0f, 1.2f, true, true},
+		{TEXT("War_Shield_Special"), EMoment::AllRound, TEXT("/Game/Effects/Meshes/SM_War_StuckBolt.SM_War_StuckBolt"),
+		 TEXT("/Game/Effects/Materials/M_War_Bolt.M_War_Bolt"), 0.0f, false, 200.0f, 1.2f, true, true},
 	};
 
 	/** WHAT ONE `Begin` HAS PUT ON A BODY. Several looks, one for each limb, and only the first of them is the actor the caller holds. */
@@ -83,6 +92,8 @@ namespace CataclysmWarLooksFile
 		int32 Plates = 0;
 		/** The frame in which it was told to end; 0 while it was not. */
 		uint64 EndedInFrame = 0;
+		/** Where what sticks in a wall stands; `On` is then the one who raised it. */
+		FTransform Stands;
 	};
 
 	TMap<TWeakObjectPtr<AActor>, FWorn>& AllWorn()
@@ -187,6 +198,55 @@ namespace CataclysmWarLooksFile
 		}
 	}
 
+	/** One bolt in a wall, or the same as it leaves: then it is there from the first moment, still, and ends at once. */
+	ACataclysmModelLook* ShowStuck(const FGear& Row, const AActor& User, const FTransform& Stands, bool bLeaves)
+	{
+		FCataclysmModelPiece Piece;
+		Piece.Model = Row.Model;
+		Piece.Material = Row.Material;
+		Piece.Stands = Stands;
+		Piece.LengthCm = Row.First;
+		// HOW FAR IT FALLS. With no floor under it, as far as from a chest.
+		const FVector At = Stands.GetLocation();
+		float FloorZ = static_cast<float>(At.Z) - 100.0f;
+		CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ);
+		Piece.SizeCm = static_cast<float>(At.Z) - FloorZ;
+		Piece.LateSeconds = bLeaves ? SettledSeconds : 0.0f;
+		FCataclysmModelHold Holds;
+		Holds.ClosingSeconds = Row.ClosingSeconds;
+		Holds.bStaysWhereItEnds = Row.bStaysWhereItEnds;
+		ACataclysmModelLook* const Look = ACataclysmModelLook::Show(User, MakeArrayView(&Piece, 1), Holds);
+		if (Look && bLeaves)
+		{
+			Look->Close();
+		}
+		return Look;
+	}
+
+	/** THE BOARDS SLAM SHUT: whatever sticks in this one's walls, or has just begun to drop out of them, goes unseen and flies out instead. */
+	void FliesOut(const FGear& Row, const AActor& User)
+	{
+		TArray<FTransform> Out;
+		for (auto It = AllWorn().CreateIterator(); It; ++It)
+		{
+			const FWorn& Before = It.Value();
+			if (Before.On != &User || Before.SkillRow != FName(Row.SkillRow) || Before.Moment != EMoment::Stuck)
+			{
+				continue;
+			}
+			if (AActor* const One = It.Key().Get())
+			{
+				Out.Add(Before.Stands);
+				One->Destroy();
+			}
+			It.RemoveCurrent();
+		}
+		for (const FTransform& Stands : Out)
+		{
+			ShowStuck(Row, User, Stands, /*bLeaves=*/true);
+		}
+	}
+
 	/**
 	 * ONE THING IS SHOWN ONCE: what stands round the user flies apart. What stood there goes unseen, and the same is there in its place, settled, and
 	 * falls at once.
@@ -203,6 +263,11 @@ namespace CataclysmWarLooksFile
 		{
 			if (!On || SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
 			{
+				continue;
+			}
+			if (Row.bSticks)
+			{
+				FliesOut(Row, User);
 				continue;
 			}
 			for (TPair<TWeakObjectPtr<AActor>, FWorn>& Each : AllWorn())
@@ -232,9 +297,27 @@ namespace CataclysmWarLooksFile
 
 	AActor* Begin(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place, USceneComponent* On)
 	{
+		if (Moment == EMoment::Stuck)
+		{
+			const FGear* const Row = Algo::FindByPredicate(Gear, [&](const FGear& One) { return SkillRow == FName(One.SkillRow) && One.Moment == Moment; });
+			FWorn Sticks;
+			Sticks.On = &User;
+			Sticks.SkillRow = SkillRow;
+			Sticks.Moment = Moment;
+			// THE WAY IT FLEW, and no two alike: a few degrees up, down or aside.
+			const FRotator Flew = (Place.At - Place.Toward).Rotation() + FRotator(FMath::FRandRange(-9.0f, 5.0f), FMath::FRandRange(-6.0f, 6.0f), 0.0f);
+			Sticks.Stands = FTransform(Flew, Place.At);
+			ACataclysmModelLook* const Bolt = Row ? ShowStuck(*Row, User, Sticks.Stands, /*bLeaves=*/false) : nullptr;
+			if (Bolt)
+			{
+				Sticks.Looks.Add(Bolt);
+				AllWorn().Add(Bolt, MoveTemp(Sticks));
+			}
+			return Bolt;
+		}
 		if (!On || !On->GetOwner())
 		{
-			// NOTHING OF WAR'S STANDS AT A MERE PLACE. The ring of an aura whose enemy died is only its dust.
+			// NOTHING ELSE OF WAR'S STANDS AT A MERE PLACE. The ring of an aura whose enemy died is only its dust.
 			return nullptr;
 		}
 		const AActor& Body = *On->GetOwner();

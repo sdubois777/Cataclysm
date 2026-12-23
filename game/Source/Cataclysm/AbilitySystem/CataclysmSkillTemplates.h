@@ -4257,6 +4257,8 @@ public:
 	 * shield firmly in the ground", a JUDGEMENT of slice WS4d (the WS4 plan's 1 m in front, ruled with the plan).
 	 */
 	static constexpr float WallStandsOffCm = 100.0f;
+	/** How high the models of the wall stand, chest-high: what stops above it is seen stuck this high. Its blocks stand 4 metres. */
+	static constexpr float WallIsSeenToCm = 110.0f;
 
 	/**
 	 * How far behind its wall a self buff's shelter reaches, in centimetres: 5 m. Shield Wall's "all allies behind it", a

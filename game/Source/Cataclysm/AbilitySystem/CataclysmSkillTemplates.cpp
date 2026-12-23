@@ -10810,11 +10810,15 @@ void UCataclysmSelfBuffSkill::RaiseItsWall()
 	}
 	WallThisCast = Wall;
 
-	// A STRAIGHT WALL IS SEEN AS THE ROW'S OWN MODEL, where there is one. The plain blocks go on stopping what they stop.
-	if (!bBent && WallRingCm() <= 0.0f)
+	Wall->HoldWhatSticksFor(LooksAs(), TypeItsEffectsAreDrawnAs(), WallIsSeenToCm);
+
+	// A WALL IS SEEN AS THE ROW'S OWN MODEL, where there is one: the straight one in its middle, the bent one from the middle of its bend. The plain
+	// blocks go on stopping what they stop, and are seen where there is no model.
+	if (bBent || WallRingCm() <= 0.0f)
 	{
-		UCataclysmMinionBodyComponent::GiveTo(*Wall, SkillRow, FCataclysmMinionBodies::ShieldWall,
-											  FVector(Middle.X, Middle.Y, Wall->GetActorLocation().Z),
+		const FVector& Stands = bBent ? Centre : Middle;
+		UCataclysmMinionBodyComponent::GiveTo(*Wall, SkillRow, bBent ? FCataclysmMinionBodies::ShieldWallRound : FCataclysmMinionBodies::ShieldWall,
+											  FVector(Stands.X, Stands.Y, Wall->GetActorLocation().Z),
 											  static_cast<float>(Front.Rotation().Yaw),
 											  Wall->FindComponentByClass<UInstancedStaticMeshComponent>());
 	}

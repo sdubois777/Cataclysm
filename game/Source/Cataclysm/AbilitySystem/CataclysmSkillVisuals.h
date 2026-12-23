@@ -116,6 +116,8 @@ enum class ECataclysmVisualMoment : uint8
 	Back,
 	/** On ground the skill leaves because an enchantment says so, as wide as that is and for as long as it lies, in place of its flames. */
 	LeftBehind,
+	/** On a wall the skill raised, where a shot stopped in it, for as long as the wall stands. */
+	Stuck,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

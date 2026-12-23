@@ -186,6 +186,23 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("ShieldWall_right"), .OpenAt = FVector(-2.0f, 36.0f, 0.0f), .ClosedTurned = FRotator(0.0f, 88.0f, 0.0f),
 		 .Starts = 0.14f, .Lasts = 0.25f},
 	};
+	// THE SAME AS A HALF CIRCLE round the caster, who stands at its foot. Three panels a side fold out one after another, each round its own hinge.
+	static const FCataclysmBodyPart ShieldWallRound[] = {
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_shield"), .OpenAt = FVector(262.6f, 0.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 30.0f),
+		 .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_left1"), .OpenAt = FVector(252.1f, -36.0f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, -88.0f, 0.0f), .Starts = 0.08f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_left2"), .OpenAt = FVector(207.5f, -147.6f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, -152.7f, 0.0f), .ClosedSize = 0.1f, .Starts = 0.22f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_left3"), .OpenAt = FVector(116.8f, -226.3f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, -152.7f, 0.0f), .ClosedSize = 0.1f, .Starts = 0.36f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_right1"), .OpenAt = FVector(252.1f, 36.0f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, 88.0f, 0.0f), .Starts = 0.08f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_right2"), .OpenAt = FVector(207.5f, 147.6f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, 152.7f, 0.0f), .ClosedSize = 0.1f, .Starts = 0.22f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("ShieldWallRound_right3"), .OpenAt = FVector(116.8f, 226.3f, 0.0f),
+		 .ClosedTurned = FRotator(0.0f, 152.7f, 0.0f), .ClosedSize = 0.1f, .Starts = 0.36f, .Lasts = 0.14f},
+	};
 	// THE SWORD LEAVES FOR THE HAND; what it broke sinks away.
 	static const FCataclysmBodyPart StandingSword[] = {
 		{.Mesh = CATACLYSM_WAR("StandingSword_sword"), .OpenAt = FVector(6.0f, 0.0f, -14.0f), .SetOff = ESetOff::Hidden},
@@ -211,6 +228,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.TypeName = ATrap, .DamageType = TEXT("War"), .Parts = TrapLid, .EndSeconds = 0.9f},
 		{.TypeName = TEXT("SkillGadget"), .DamageType = TEXT("War"), .Parts = Gadget, .SwingsFromPitch = 50.0f, .SwingsToPitch = -35.0f},
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = ShieldWall},
+		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWallRound, .Parts = ShieldWallRound},
 		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = StandingSword},
 	};
 	return Rows;

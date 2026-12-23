@@ -12,7 +12,7 @@ whether anything it makes is there already. At its end it compares each model's 
 
 THE FILES IT MAKES are named in `CataclysmMinionBodiesWar.cpp` and `CataclysmMinionBodiesCommon.cpp`:
 `/Game/Models/War/SM_War_<Machine>_<part>` and `/Game/Models/Devices/SM_Device_<part>`. **To make them again, remove the two
-folders first.**
+folders first.** A MACHINE THAT IS NEW comes in alone when all else is there: then nothing that is there is written again.
 
 NOTHING HERE COMES FROM AN ART PACK. The models and pictures are the project's own, made in Blender.
 
@@ -44,7 +44,7 @@ MACHINES = {
     "SpikePost": "post spike", "StakePlate": "plate stake1 stake2 stake3", "GutWire": "peg1 peg2 wire", "Mine": "earth pot lid",
     "KnifePot": "pot knives lid", "BladeTrap": "base wheel sickle1 sickle2 sickle3", "Winch": "frame drum", "TripMine": "box pegs",
     "TailMine": "tail leg1 leg2 leg3", "BoltTrap": "base table bow bolt", "TrapLid": "frame lid bolts", "Gadget": "frame arm weapon",
-    "ShieldWall": "shield left right", "StandingSword": "sword rut splinters", "Banner": "pole cloth", "DroppedAxe": "axe strap",
+    "ShieldWall": "shield left right", "ShieldWallRound": "shield left1 left2 left3 right1 right2 right3", "StandingSword": "sword rut splinters", "Banner": "pole cloth", "DroppedAxe": "axe strap",
     "WhipPost": "post lash",
 }
 HAND_DEVICES = {"IronJaw": "frame plate jaw_left jaw_right", "LanternStaff": "staff cage"}
@@ -251,7 +251,14 @@ def main():
         raise RuntimeError(f"{len(missing)} files from Blender are missing, and nothing was made: {missing}")
     makes = made_from(WAR, "war", "orm", "SM_War_", machines, ("M_War", "M_War_Cloth")) + made_from(
         DEVICES, "device", "rough_shade_glow", "SM_Device_", hand_devices, ("M_Devices",))
-    if there := [one for one in makes if assets.does_asset_exist(one)]:
+    there = [one for one in makes if assets.does_asset_exist(one)]
+    new = {thing: parts for thing, parts in MACHINES.items() if not any(f"{WAR}/SM_War_{one}" in there for one in names({thing: parts}))}
+    its = {f"{WAR}/SM_War_{one}" for one in names(new)}
+    if there and new and set(there) | its == set(makes):
+        hard, soft = (assets.load_asset(f"{WAR}/{name}") for name in ("M_War", "M_War_Cloth"))
+        end([differs(war / f"{one}.fbx", model(war / f"{one}.fbx", WAR, "SM_War_", soft if one in CLOTH else hard)) for one in names(new)], its)
+        return
+    if there:
         raise RuntimeError(f"{len(there)} of {len(makes)} are there already, and nothing was made: {there}")
 
     made = pictures(war, WAR, "war", "orm")
@@ -264,12 +271,16 @@ def main():
     for name in hand_devices:
         file = devices / f"{name}.fbx"
         wrong.append(differs(file, model(file, DEVICES, "SM_Device_", wears)))
+    end(wrong, makes)
+
+
+def end(sizes, makes):
     # AFTER ALL OF THEM, so that one run names every model that came in wrong. Mirrored, a wing of the shield wall would be.
-    if wrong := [one for one in wrong if one]:
+    if wrong := [one for one in sizes if one]:
         raise RuntimeError(f"{len(wrong)} models are not as large as in their files: {'; '.join(wrong)}")
     if lost := [one for one in makes if not assets.does_asset_exist(one)]:
         raise RuntimeError(f"not made: {lost}")
-    say(f"done: {len(makes)} files made, {len(machines) + len(hand_devices)} models as large as Blender made them")
+    say(f"done: {len(makes)} files made, {len(sizes)} models as large as Blender made them")
 
 
 if __name__ == "__main__":
