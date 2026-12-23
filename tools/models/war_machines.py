@@ -190,7 +190,7 @@ def plain_sword(pile, hand, ahead, edge):
     pile.rope([hand - ahead * 11, hand + ahead * 11], 1.5, 7, count=5, surface="leather")
     pile.turned(hand - ahead * 15.5, ahead, [(0, 1.4), (1.2, 2.8), (3.4, 2.8), (4.6, 1.5)], around=8)
     pile.iron([hand + ahead * 12 - edge * 10.5, hand + ahead * 12.6, hand + ahead * 12 + edge * 10.5], 2.4, 2.2, ahead, 0.5, 6)
-    pile.blade([hand + ahead * 13, hand + ahead * 60, hand + ahead * 96], (5.8, 5.2, 4.4, 0.4), 1.2, edge, 12, both=True, nicks=0.04)
+    pile.blade([hand + ahead * 13, hand + ahead * 60, hand + ahead * 96], (8.8, 7.9, 6.6, 0.5), 1.4, edge, 12, both=True, nicks=0.04)
 
 
 def gadget(seed=91):

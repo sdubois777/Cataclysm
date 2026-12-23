@@ -180,7 +180,7 @@ def cloth():
     # THE WEAVE IS COARSE, but what is seen from eight meters is the dirt, the faded folds and the run-down stains.
     weave = np.sin(s.u * 2 * np.pi * 360 / LONG_CM) * np.sin(s.v * 2 * np.pi * 1.8)
     folds, dirt = s.rough(5, 1, 4, long=6), s.rough(13, 2, 5, long=1.6)
-    colour = mix((0.052, 0.067, 0.088), (0.138, 0.164, 0.192), step(folds + 0.5 * s.n(30, 3), -0.6, 0.8))
+    colour = mix((0.066, 0.091, 0.128), (0.176, 0.218, 0.270), step(folds + 0.5 * s.n(30, 3), -0.6, 0.8))
     colour = mix(colour, (0.062, 0.048, 0.034), 0.72 * step(dirt, 0.05, 0.55))
     colour = mix(colour, (0.017, 0.017, 0.019), 0.62 * step(s.rough(9, 4, 4, long=2.4), 0.26, 0.60))
     return colour * (1 + 0.10 * weave[..., None]), 0.03 * weave + 0.10 * folds, 0.92 + 0.03 * weave, np.zeros_like(weave)
