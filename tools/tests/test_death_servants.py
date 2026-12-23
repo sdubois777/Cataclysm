@@ -1,0 +1,130 @@
+"""The four servants of Death on one skeleton: what they promise to the game, without Blender and without the engine's skeleton."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import pytest
+
+np = pytest.importorskip("numpy")
+TOOLS = pathlib.Path(__file__).resolve().parents[1] / "models"
+sys.path.insert(0, str(TOOLS))
+
+import death_body_shapes as bodies  # noqa: E402
+import death_servant_shapes as shapes  # noqa: E402
+
+
+def a_figure():
+    """The joints of a figure of 180 cm drawn up for this test. The engine's own places are not in git."""
+    middle = {"pelvis": (0, 0, 95), "spine_01": (0, 0, 99), "spine_02": (0, 0, 106), "spine_03": (0, 1, 114), "spine_04": (0, 1, 123), "spine_05": (0, 0, 140), "neck_01": (0, -3, 153), "neck_02": (0, -1, 158), "head": (0, 0, 163)}
+    side = {"clavicle": (2, -2, 146), "upperarm": (19, -3, 144), "lowerarm": (35, -3, 121), "hand": (48, 14, 104), "thigh": (10, 1, 94), "calf": (12, 1, 50), "foot": (14, -2, 8), "ball": (15, 12, 2),
+            "thumb_01": (46, 17, 103), "thumb_02": (45, 21, 101), "thumb_03": (45, 24, 98)}
+    for k, finger in enumerate(bodies.FINGERS):
+        for n, (out, forward, down) in enumerate(((1, 3, 1), (4, 7, 5), (4, 9, 9), (4, 10, 12))):
+            side[f"{finger}_{'metacarpal' if n == 0 else f'0{n}'}"] = (48 + out + 0.8 * k, 14 + forward - 2 * k, 104 - down - 0.5 * k)
+    places = middle | {f"{n}_{s}": (x * sign, y, z) for n, (x, y, z) in side.items() for s, sign in (("l", 1), ("r", -1))}
+    return {n: bodies.at(*p) for n, p in places.items()}
+
+
+@pytest.fixture(scope="module")
+def made():
+    return {name: make(a_figure()) for name, make in shapes.MODELS.items()}
+
+
+def test_the_figure_has_every_joint_the_servants_need():
+    assert set(a_figure()) == set(bodies.BONES)
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_each_keeps_its_limit_and_has_its_place_in_the_picture(name, made):
+    one = made[name]
+    assert 0 < one.triangles() <= shapes.MOST_TRIANGLES
+    assert np.isfinite(one.open).all()
+    for face, places in zip(one.faces, one.places, strict=True):
+        assert len(face) == len(places) == len(set(face))
+        u, v = np.array(places).T
+        assert any(x - 1e-9 <= u.min() and u.max() <= x + w + 1e-9 and y - 1e-9 <= v.min() and v.max() <= y + h + 1e-9 for x, y, w, h in shapes.BOXES.values())
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_a_script_makes_the_same_servant_again(name, made):
+    again = shapes.MODELS[name](a_figure())
+    assert np.array_equal(again.open, made[name].open) and again.faces == made[name].faces and np.array_equal(again.phase, made[name].phase)
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_every_corner_hangs_wholly_on_bones_that_exist(name, made):
+    one = made[name]
+    for whose in (one.part, one.late):
+        assert np.array_equal(whose, whose.astype(int)) and whose.min() >= 0 and whose.max() < len(bodies.BONES)
+    assert one.sway.min() >= 0 and one.sway.max() <= 1
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_a_piece_of_bone_never_bends(name, made):
+    one, bare = made[name], bodies.human(a_figure(), 1).phase.max()
+    bone = one.phase < np.floor(bare)
+    assert bone.any() and not one.sway[bone].any() and not one.along[bone].any()
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_no_two_pieces_share_a_number_and_the_share_can_be_read(name, made):
+    one = made[name]
+    number = np.floor(one.phase)
+    assert set(number) == set(range(int(number.max()) + 1))
+    assert (one.phase % 1).max() < 0.951
+    for face in one.faces:
+        assert len(set(number[list(face)])) == 1
+
+
+@pytest.mark.parametrize("name", shapes.MODELS)
+def test_nothing_reaches_under_the_floor_and_the_feet_stand_on_it(name, made):
+    assert -1.0 < made[name].open[:, 2].min() < 2.0
+
+
+@pytest.mark.parametrize(("name", "bone"), [("BarrowGuard", "hand_r"), ("BoneReaper", "hand_r"), ("BarrowGuard", "lowerarm_l")])
+def test_weapon_and_shield_go_with_the_arm_that_holds_them(name, bone, made):
+    one = made[name]
+    mine = one.open[one.part == bodies.BONES.index(bone)]
+    assert np.ptp(mine, axis=0).max() > 60
+
+
+def test_the_reapers_scythe_is_as_long_as_agreed(made):
+    one = made["BoneReaper"]
+    mine = one.open[one.part == bodies.BONES.index("hand_r")]
+    far = np.linalg.norm(mine[:, None] - mine[None], axis=-1).max() * shapes.HEIGHTS["BoneReaper"] / 180
+    assert 240 < far < 300
+
+
+def test_the_mages_jaw_hangs_lower_than_the_guards(made):
+    def drop(name):
+        one = made[name]
+        head = one.part == bodies.BONES.index("head")
+        return one.open[head & (one.glow == 1), 2].min()
+
+    assert drop("SkeletalMage") < drop("BarrowGuard") - 1.5
+
+
+def test_only_cloth_and_skin_hang_on_two_bones_of_different_places(made):
+    assert made["SkeletalMage"].sway.max() > 0.5
+    assert made["Husk"].sway.max() > 0.5
+
+
+def test_no_two_parts_share_a_place_in_the_picture():
+    boxes = list(shapes.BOXES.values())
+    for k, (x, y, w, h) in enumerate(boxes):
+        assert x + w <= 1 and y + h <= 1
+        for a, b, c, d in boxes[k + 1 :]:
+            assert x + w <= a or a + c <= x or y + h <= b or b + d <= y
+
+
+def test_the_skin_meets_itself_behind():
+    v = np.linspace(0, 1, 50)
+    assert np.allclose(shapes.hide_cover(0 * v, v)[0], shapes.hide_cover(0 * v + 1, v)[0], atol=1e-6)
+
+
+def test_the_import_script_names_the_same_servants():
+    text = (TOOLS / "death_servant_import.py").read_text(encoding="utf-8")
+    assert re.search(r"SERVANTS = \((.*?)\)", text)[1].replace('"', "").split(", ") == list(shapes.MODELS)
