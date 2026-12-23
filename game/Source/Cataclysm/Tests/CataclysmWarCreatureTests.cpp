@@ -18,6 +18,7 @@
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
@@ -960,6 +961,47 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverWingFlapTest,
 	TestTrue(TEXT("and not moved"), FVector::Dist2D(Held->GetActorLocation(), HeldStood) < 1.0);
 	TestEqual(TEXT("CONTROL: the one beyond took nothing"), WarCreatureTestHealthOf(Beyond), BeyondBefore, 0.01f);
 	TestTrue(TEXT("CONTROL: and did not move"), FVector::Dist2D(Beyond->GetActorLocation(), BeyondStood) < 1.0);
+	return true;
+}
+
+/**
+ * Up to 2.75 seconds of the Wide Swing's clip are left after its blow. Until 2026-12-23 it slid over the floor in them.
+ */
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmShieldbearerWalksOutOfItsWideSwingTest,
+	"Cataclysm.Shieldbearer.ItWalksOutOfItsWideSwingInsteadOfSlidingInIt")
+{
+	using namespace CataclysmWarCreatureTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmShieldbearerCharacter* Shieldbearer = SpawnWarCreature<ACataclysmShieldbearerCharacter>(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Shieldbearer ? Cast<ACataclysmEnemyController>(Shieldbearer->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("one with its brain"), Brain))
+	{
+		return false;
+	}
+	// THE CLIPS ARE EMPTY ONES MADE HERE, so this needs no art pack: the rule asks which clip plays and never looks inside it.
+	UAnimSequence* Spell = NewObject<UAnimSequence>(Shieldbearer);
+	UAnimSequence* Flinch = NewObject<UAnimSequence>(Shieldbearer);
+	constexpr int32 WideSwing = ACataclysmShieldbearerCharacter::WideSwingAbility;
+	Shieldbearer->AbilityAnimations.SetNum(FMath::Max(Shieldbearer->AbilityAnimations.Num(), WideSwing + 1));
+	Shieldbearer->AbilityAnimations[WideSwing] = Spell;
+	const auto EndsWhen = [&](UAnimSequence* Playing, float WalkCm, int32 WindingUp)
+	{
+		Shieldbearer->LastPlayedAnimation = Playing;
+		Shieldbearer->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
+		Shieldbearer->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Brain->WindingUpAbility = WindingUp;
+		Shieldbearer->Tick(0.0f);
+		return Shieldbearer->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: standing still, it plays its clip to the end"), EndsWhen(Spell, 0.0f, INDEX_NONE));
+	TestFalse(TEXT("CONTROL: pushed while it still winds up, the clip goes on"), EndsWhen(Spell, 200.0f, WideSwing));
+	TestFalse(TEXT("CONTROL: a hit reaction is left alone"), EndsWhen(Flinch, 200.0f, INDEX_NONE));
+	TestTrue(TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS"), EndsWhen(Spell, 200.0f, INDEX_NONE));
 	return true;
 }
 
