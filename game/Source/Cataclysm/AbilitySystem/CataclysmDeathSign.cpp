@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AnimationRuntime.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -400,17 +401,46 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User
 	return Made;
 }
 
+namespace CataclysmDeathSignFile
+{
+	/** What `HEWS` in `tools/generate_death_signs.py` calls `Kind`: the arm is told it by its `Bend`, the weapon in its fist by its own number. */
+	constexpr float KindStabs = 1.0f;
+	constexpr float KindHolds = 2.0f;
+
+	/** The weapon in the fist of `Arm`, as large as the user holds it. `Path` must live until the look is made. */
+	void PutInTheFist(TArray<FCataclysmModelPiece>& Pieces, const FCataclysmModelPiece& Arm, const UStaticMeshComponent& Weapon, FString& Path)
+	{
+		/** A small weapon would not be seen, a greataxe would be longer than the arm. */
+		constexpr double LeastCm = 55.0;
+		constexpr double MostCm = 130.0;
+		const UStaticMesh* Model = Weapon.GetStaticMesh();
+		if (!Model)
+		{
+			return;
+		}
+		Path = Model->GetPathName();
+		const FBox Whole = Model->GetBoundingBox();
+		const float EndCm = FCataclysmSkillBodies::StrikingEndCm(Weapon);
+		const double Drawn = FMath::Abs(EndCm * Weapon.GetComponentScale().Z);
+		const double Times = FMath::Clamp(Drawn, LeastCm, MostCm) / FMath::Max(FMath::Abs(EndCm), 1.0f);
+		FCataclysmModelPiece Copy = Arm;
+		Copy.Model = *Path;
+		Copy.Material = FCataclysmDeathSigns::CopyMaterial;
+		Copy.SizeCm = static_cast<float>(Weapon.GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
+		Copy.Bend = static_cast<float>(EndCm < 0.0f ? -Times : Times);
+		Copy.Own = (Whole.GetSize().X >= Whole.GetSize().Y ? 0.25f : 0.75f) + (Arm.Bend == KindStabs ? 1.0f : 0.0f);
+		Pieces.Add(Copy);
+	}
+}
+
 ACataclysmModelLook* FCataclysmDeathSigns::ArmOutOf(const AActor& User, const FVector& At, const FVector& Toward, const UStaticMeshComponent* Weapon)
 {
 	using namespace CataclysmDeathSignFile;
 	constexpr float LongCm = 105.0f;
 	constexpr float InAllSeconds = 0.95f;
-	/** A small weapon would not be seen, a greataxe would be longer than the arm. */
-	constexpr double LeastCm = 55.0;
-	constexpr double MostCm = 130.0;
 	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
 	TArray<FCataclysmModelPiece> Pieces;
-	FCataclysmModelPiece& Arm = Pieces.AddDefaulted_GetRef();
+	FCataclysmModelPiece Arm;
 	Arm.Model = Its.Model;
 	Arm.Material = Its.Material;
 	Arm.Stands = FTransform((Toward - At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
@@ -421,23 +451,79 @@ ACataclysmModelLook* FCataclysmDeathSigns::ArmOutOf(const AActor& User, const FV
 	float FloorZ = 0.0f;
 	// WITH NO FLOOR FOUND its bones fall as far as from the top of a trap.
 	Arm.SizeCm = CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ) ? FMath::Max(0.0f, static_cast<float>(At.Z) - FloorZ) : 30.0f;
+	Pieces.Add(Arm);
 	FString WeaponPath;
-	if (const UStaticMesh* Model = Weapon ? Weapon->GetStaticMesh() : nullptr)
+	if (Weapon)
 	{
-		WeaponPath = Model->GetPathName();
-		const FBox Whole = Model->GetBoundingBox();
-		const float EndCm = FCataclysmSkillBodies::StrikingEndCm(*Weapon);
-		const double Drawn = FMath::Abs(EndCm * Weapon->GetComponentScale().Z);
-		const double Times = FMath::Clamp(Drawn, LeastCm, MostCm) / FMath::Max(FMath::Abs(EndCm), 1.0f);
-		FCataclysmModelPiece Copy = Arm;
-		Copy.Model = *WeaponPath;
-		Copy.Material = CopyMaterial;
-		Copy.SizeCm = static_cast<float>(Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
-		Copy.Bend = static_cast<float>(EndCm < 0.0f ? -Times : Times);
-		Copy.Own = Whole.GetSize().X >= Whole.GetSize().Y ? 0.25f : 0.75f;
-		Pieces.Add(Copy);
+		PutInTheFist(Pieces, Arm, *Weapon, WeaponPath);
 	}
 	return ACataclysmModelLook::Show(User, Pieces);
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::PaleHandAt(const AActor& User, const ACharacter& Enemy, const FVector& From, const UStaticMeshComponent* Weapon)
+{
+	using namespace CataclysmDeathSignFile;
+	constexpr float LongCm = 85.0f;
+	constexpr float InAllSeconds = 0.44f;
+	constexpr float SeenBeforeSeconds = 0.10f;
+	/** From the elbow to the blade's point as it is in, and how far the point has risen by then: `HEWS` turns the arm by 0.28 at last. */
+	constexpr double ReachCm = 125.0;
+	constexpr double RisesCm = 36.0;
+	constexpr double BesideCm = 26.0;
+	const FVector Way = (Enemy.GetActorLocation() - From).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece Arm;
+	Arm.Model = Its.Model;
+	Arm.Material = Its.Material;
+	// AT THE USER'S OTHER SIDE: the dagger is in the right hand.
+	Arm.Stands = FTransform(Way.ToOrientationQuat(), Enemy.GetActorLocation() - Way * ReachCm - FVector::CrossProduct(FVector::UpVector, Way) * BesideCm -
+														 FVector(0.0, 0.0, RisesCm));
+	Arm.LateSeconds = SeenBeforeSeconds - ArmStruckAfterSeconds;
+	Arm.Seconds = InAllSeconds;
+	Arm.LengthCm = LongCm;
+	Arm.Bend = KindStabs;
+	Pieces.Add(Arm);
+	FString WeaponPath;
+	if (Weapon)
+	{
+		PutInTheFist(Pieces, Arm, *Weapon, WeaponPath);
+	}
+	return ACataclysmModelLook::Show(User, Pieces);
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, const ACharacter& Enemy, const FVector& Lies)
+{
+	using namespace CataclysmDeathSignFile;
+	constexpr float LongCm = 80.0f;
+	/** The hand's middle over the floor. */
+	constexpr double AnkleCm = 11.0;
+	constexpr float SecondLateSeconds = 0.07f;
+	const UCapsuleComponent* Capsule = Enemy.GetCapsuleComponent();
+	const USkeletalMeshComponent* Body = Enemy.GetMesh();
+	const FVector Floor = Enemy.GetActorLocation() - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
+	const FVector Along = Lies.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
+	TArray<FCataclysmModelPiece> Pieces;
+	for (int32 Which = 0; Which < 2; ++Which)
+	{
+		// AT ITS OWN FEET, and at the sides of a body that has none of that name.
+		const FName Foot(Which == 0 ? TEXT("foot_l") : TEXT("foot_r"));
+		const FVector Side = Enemy.GetActorRightVector() * (Which == 0 ? -0.4 : 0.4) * (Capsule ? Capsule->GetScaledCapsuleRadius() : 35.0f);
+		FVector At = Body && Body->GetBoneIndex(Foot) != INDEX_NONE ? Body->GetBoneLocation(Foot) : Floor + Side;
+		At.Z = Floor.Z + AnkleCm;
+		FCataclysmModelPiece& Arm = Pieces.AddDefaulted_GetRef();
+		Arm.Model = Its.Model;
+		Arm.Material = Its.Material;
+		// ONE FROM EACH END of the grave.
+		Arm.Stands = FTransform((Which == 0 ? Along : -Along).ToOrientationQuat(), At);
+		Arm.LateSeconds = Which * SecondLateSeconds;
+		Arm.LengthCm = LongCm;
+		Arm.Bend = KindHolds;
+	}
+	FCataclysmModelHold Holds;
+	Holds.On = Enemy.GetRootComponent();
+	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }
 
 USkeletalMeshComponent* FCataclysmDeathSigns::SoulOutOf(ACharacter& Enemy, const FVector& Away)

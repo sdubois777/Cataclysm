@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -209,6 +210,80 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.
 	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("GRASS THAT NO BLOW COMES FOR goes too"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksPaleHandTest, "Cataclysm.DeathLooks.APaleHandStabsWithGravepointsSecondBlowOnly")
+{
+	using namespace CataclysmDeathLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	ACharacter* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(150.0, 0.0, 96.0), FRotator(0.0, 180.0, 0.0));
+	ACharacter* Trapped = World->SpawnActor<ACataclysmImpCharacter>(FVector(900.0, 0.0, 96.0), FRotator(0.0, 180.0, 0.0));
+	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Enemy) || !TestNotNull(TEXT("set-up: another"), Trapped))
+	{
+		return false;
+	}
+	const auto Stab = [User](ACharacter& Who, bool bFromADevice)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Who.GetActorLocation();
+		Place.Toward = Place.At - FVector(150.0, 0.0, 0.0);
+		Place.Body = &Who;
+		Place.bFromADevice = bFromADevice;
+		FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Dagger_Heavy"), EMoment::Wound, TEXT("Death"), Place, Who.GetRootComponent());
+	};
+	Stab(*Enemy, false);
+	TestEqual(TEXT("one blow brings no second hand"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 0);
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	Stab(*Enemy, false);
+	TestEqual(TEXT("A SECOND BLOW OF THE SAME USE does"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 1);
+	CataclysmTestWorld::RunClock(World, 0.8f);
+	TestEqual(TEXT("and it is gone at once"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 0);
+	Stab(*Trapped, true);
+	Stab(*Trapped, true);
+	TestEqual(TEXT("A TRAP'S SECOND BLOW brings none: a trap strikes with an arm of its own"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 0);
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksAnklesTest, "Cataclysm.DeathLooks.AHusksHandsHoldAPinnedEnemysAnklesUntilItIsFree")
+{
+	using namespace CataclysmDeathLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	AActor* Pinned = World->SpawnActor<ACataclysmImpCharacter>(FVector(600.0, 0.0, 96.0), FRotator::ZeroRotator);
+	AActor* Free = World->SpawnActor<ACataclysmImpCharacter>(FVector(600.0, 900.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy"), Pinned) || !TestNotNull(TEXT("set-up: another"), Free))
+	{
+		return false;
+	}
+	const auto RisesUnder = [User](const AActor& Who)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = Who.GetActorLocation();
+		FCataclysmDeathLooks::Look.Play(*User, TEXT("Death_Greataxe_Special"), EMoment::Rises, TEXT("Death"), Place);
+	};
+	RisesUnder(*Free);
+	RisesUnder(*Pinned);
+	// AFTER THE HUSK HAS RISEN, as the skill does it.
+	if (!TestTrue(TEXT("set-up: it is pinned"), UCataclysmSkillEffects::ApplyPin(User, Pinned, 1.0f, 0.0f)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.2f);
+	const TArray<const UInstancedStaticMeshComponent*> Hands = Drawn(*World, ECataclysmDeathSign::Arm);
+	if (!TestEqual(TEXT("hands come for the pinned enemy only"), Hands.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one at each ankle"), Hands[0]->GetInstanceCount(), 2);
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("they hold as long as it is held"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 1);
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("set-up: it is free again"), UCataclysmSkillEffects::IsPinned(Pinned));
+	TestEqual(TEXT("AND LET GO WHEN IT IS FREE"), Drawn(*World, ECataclysmDeathSign::Arm).Num(), 0);
 	return true;
 }
 

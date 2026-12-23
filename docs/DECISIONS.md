@@ -27,10 +27,12 @@ Grave, Grave Mouth and Grave Return.
   once had taken 2.3 to 3.2 milliseconds of one frame. What it takes now is not measured yet; the limit is 1.0.
 - **Rime stands out of the body** as a crust with points of 4 to 11 centimetres and a thin pale blue upper border. How high that border lies is what tells a
   slow of 20, 40 and 50 percent apart. Hoarfrost lies on the floor under the feet and goes along.
-- **What a repeat of Gravepoint shows** is a second wound beside the first.
+- **What a repeat of Gravepoint shows** is a pale hand with a pale copy of the dagger, which stabs beside the user's, and a second wound beside the first. A
+  trap or a gadget shows the wound only, because it strikes with an arm of its own.
+- **The husk's hands hold the ankles** of an enemy that Shallow Graves pins, for as long as the enemy is pinned.
 
-**NOT DRAWN YET:** the second, smaller body of Exhume's enchantment with its broken blade; the husk that holds the ankles in Shallow Graves; and Pall of
-Ending does not dull a weapon that is part of a minion's own body.
+**NOT DRAWN YET:** the smaller bodies of Exhume's enchantment with their broken blades; and Pall of Ending does not dull a weapon that is part of a
+minion's own body.
 
 ---
 

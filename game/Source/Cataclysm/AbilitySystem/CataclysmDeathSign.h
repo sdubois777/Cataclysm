@@ -117,6 +117,15 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static ACataclysmModelLook* ArmOutOf(const AActor& User, const FVector& At, const FVector& Toward, const UStaticMeshComponent* Weapon);
 
 	/**
+	 * A pale hand beside the user's, seen from `From`, which stabs the enemy once with a pale copy of `Weapon`, up under the ribs, and is gone. ASKED
+	 * FOR AS THE BLOW LANDS, so its blade arrives 0.1 seconds after it.
+	 */
+	static ACataclysmModelLook* PaleHandAt(const AActor& User, const ACharacter& Enemy, const FVector& From, const UStaticMeshComponent* Weapon);
+
+	/** Two bony hands out of the floor, one at each ankle, the arms along `Lies`. They hold until they are closed, and go with the enemy. */
+	static ACataclysmModelLook* HandsAtTheAnkles(const AActor& User, const ACharacter& Enemy, const FVector& Lies);
+
+	/**
 	 * The enemy's soul hangs half out of its body, drawn away along `Away`: its own model once more, pale, moving with it. Null for a body without
 	 * a model, or while the material is not here yet. `PutTheSoulBack` lets it snap back in and removes it.
 	 */

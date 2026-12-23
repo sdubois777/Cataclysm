@@ -212,33 +212,42 @@ return float3(Lies.x * c - Lies.y * s, Lies.x * s + Lies.y * c, 1.4) - P;
 """
 #: A BONY ARM BREAKS OUT of a trap or a gadget, strikes once along X with what it holds, and falls apart. `HEWS` is its turn, which the weapon in its
 #: fist has too: `A` runs up the arm, `B` along the weapon. It is up 0.10 seconds after it began and has struck at 0.21. `Shape.x` is its length.
-HEWS = AGE + """
+#: `Kind` 1 IS A PALE HAND BESIDE THE USER'S: it stabs along X, the blade along the arm, and is gone at once. `Kind` 2 comes up through the floor and holds
+#: what stands at its place until it is closed, then goes down again.
+HEWS = """
 float Large = Shape.x / 116, Hew = pow(saturate((t - 0.10) / 0.11), 2), After = max(t - 0.21, 0);
-float Angle = lerp(1.95, 0.30, Hew) + 0.16 * sin(After * 46) * exp(-After * 16), c = cos(Angle), s = sin(Angle);
+bool Stabs = Kind > 0.5 && Kind < 1.5, Holds = Kind > 1.5;
+float Angle = Stabs ? lerp(-0.35, 0.28, Hew) : Holds ? 0.62 + 0.05 * sin(t * 31 + Seed * 9) : lerp(1.95, 0.30, Hew) + 0.16 * sin(After * 46) * exp(-After * 16);
+float c = cos(Angle), s = sin(Angle);
 float3 A = float3(c, 0, s), B = float3(s, 0, -c), Grip = A * 111 * Large - float3(0, 0, (1 - smoothstep(0.0, 0.10, t)) * Shape.x);
-float Since = max(t - 0.42, 0), Gone = saturate(Since / 0.45);
+Grip = Stabs ? A * (111 * Large - 62 * (1 - Hew) - 40 * smoothstep(0.30, 0.42, t)) : Grip;
+Grip = Holds ? -A * Shape.x * (1 - smoothstep(0.0, 0.16, t) * smoothstep(0.05, 0.40, Left)) : Grip;
+float Since = Holds ? 0 : max(t - (Stabs ? 0.30 : 0.42), 0), Drops = Stabs ? 0 : Since, Gone = saturate(Since / (Stabs ? 0.12 : 0.45));
 """
-#: `Shape.y` is how high over the floor it comes out.
-ARM = HEWS + """
+#: `Shape.y` is how high over the floor it comes out, `Shape.z` its kind.
+ARM = AGE + "float Kind = Shape.z;" + HEWS + """
 // ITS BONES LET GO OF EACH OTHER, the fingers first, and lie where they fall.
 float k = floor(Piece.y);
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
-float Falls = max(Since - (k < 3 ? 0.06 : 0) - 0.05 * Lot.x, 0);
+float Falls = max(Drops - (k < 3 ? 0.06 : 0) - 0.05 * Lot.x, 0);
 float3 To = A * (P.x - 111) * Large + float3(0, 1, 0) * P.y * Large + B * P.z * Large + Grip;
 To += float3((Lot.x - 0.5) * 90, (Lot.y - 0.5) * 120, 0) * Falls;
 To.z = max(To.z - 490 * Falls * Falls, min(To.z, 2 + 3 * Lot.z - Shape.y));
 Bent = A * N.x + float3(0, 1, 0) * N.y + B * N.z;
-Told = float4(See, t, 0, saturate((Since - 0.15) / 0.35));
+// A PALE ONE HAS NO SHOULDER: it is eaten away toward the elbow.
+Told = float4(See, t, Stabs ? 1 : 0, Stabs ? max(Gone, 0.8 * saturate(1 - P.x / 55)) : saturate((Since - 0.15) / 0.35));
 return To - P;
 """
 #: THE COPY OF THE WEAPON IN ITS FIST, on the weapon's own model. `Shape.y` is where the hand holds that, `Shape.z` how many times as large it is drawn,
-#: below nought when its striking end is the lower one. Its own number says which of its two sides is the wide one.
-COPY = HEWS + """
+#: below nought when its striking end is the lower one. Its own number says which of its two sides is the wide one, and from 1 on that the hand stabs.
+COPY = AGE + "float Kind = Seed >= 1 ? 1 : 0;" + HEWS + """
 float Up = (P.z - Shape.y) * Shape.z, Size = abs(Shape.z);
-float2 Sides = Seed < 0.5 ? P.xy : P.yx, Way = Seed < 0.5 ? N.xy : N.yx;
-float3 To = Grip + B * Up + A * Sides.x * Size + float3(0, 1, 0) * Sides.y * Size - float3(0, 0, 490 * Since * Since);
-Bent = B * N.z * sign(Shape.z) + A * Way.x + float3(0, 1, 0) * Way.y;
-Told = float4(See, t, 0, Gone);
+bool Across = frac(Seed) < 0.5;
+float2 Sides = Across ? P.xy : P.yx, Way = Across ? N.xy : N.yx;
+float3 Along = Stabs ? A : B, Flat = Stabs ? -B : A;
+float3 To = Grip + Along * Up + Flat * Sides.x * Size + float3(0, 1, 0) * Sides.y * Size - float3(0, 0, 490 * Drops * Drops);
+Bent = Along * N.z * sign(Shape.z) + Flat * Way.x + float3(0, 1, 0) * Way.y;
+Told = float4(See, t, Stabs ? 1 : 0, Gone);
 return To - P;
 """
 #: A STRING OF LARGE OLD BONES drops over a head and rattles round the neck. `Shape` is how wide its ring is, how many hundredths of their size its bones
@@ -391,7 +400,8 @@ return Skins;
 ARM_SKIN = DRY + """
 Skins = lerp(Skins, float3(0.018, 0.014, 0.011), 0.7 * smoothstep(0.42, 0.62, Grain));
 Cover *= Grain > Told.w * 1.05 ? 1 : 0;
-Glow = Skins * Lift;
+Skins = lerp(Skins, float3(0.34, 0.42, 0.47) * lerp(0.6, 1.2, Grain), 0.85 * saturate(Told.z));
+Glow = Skins * Lift + float3(0.42, 0.62, 0.72) * 0.10 * saturate(Told.z);
 return Skins;
 """
 #: RUSTED THROUGH: pits and scales of old iron. IT HAS NO PICTURE OF ITS OWN, because the model is any weapon's.
@@ -402,7 +412,8 @@ Cover = Told.x > Dots || Told.y <= 0 || Grain < Told.w * 1.05 || Grain * 0.7 + F
 Skin = normalize(N + 0.0001);
 Rough = 0.9;
 float3 Skins = lerp(float3(0.040, 0.026, 0.016), float3(0.105, 0.100, 0.090), smoothstep(0.45, 0.75, Grain * 0.6 + Fine * 0.4));
-Glow = Skins * Lift;
+Skins = lerp(Skins, float3(0.34, 0.42, 0.47) * lerp(0.7, 1.2, Fine), 0.85 * saturate(Told.z));
+Glow = Skins * Lift + float3(0.42, 0.62, 0.72) * 0.10 * saturate(Told.z);
 return Skins;
 """
 #: ITS PICTURE CUTS OUT THE STALKS. Pale grey straw, darker at the root; what the axe has passed over is gone above the cut.

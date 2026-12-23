@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/DecalComponent.h"
 #include "Engine/World.h"
@@ -257,6 +258,12 @@ namespace CataclysmSkillVisualsDeathFile
 		if (Before && Now >= *Before && Now - *Before < OneUseSeconds)
 		{
 			FCataclysmSkillVisuals::BeginWound(Scene.User, *Enemy, Scene.SkillRow, Death, From, {UCataclysmDebuffs::NecrosisTag()}, SecondWound);
+			// A TRAP'S OR A GADGET'S SECOND BLOW comes with its own arm.
+			const ACharacter* Body = Cast<ACharacter>(&Scene.User);
+			if (Body && !Scene.Place.bFromADevice)
+			{
+				Scene.Shown.Add(FCataclysmDeathSigns::PaleHandAt(Scene.User, *Enemy, From, FCataclysmSkillBodies::WeaponInTheHand(*Body, Scene.SkillRow)));
+			}
 		}
 		Last.Add(Enemy, Now);
 		// THROWN (its other enchantment): the dagger stands in the wound for its seconds, and then it tears out and flies back.
@@ -695,6 +702,47 @@ namespace CataclysmSkillVisualsDeathFile
 													 static_cast<float>(High * LongShare), static_cast<float>(High * WideShare), /*bFrozen=*/false, OpenSeconds));
 	}
 
+	/** Shallow Graves with its enchantment: the husk's hands hold the ankles of the enemy it rises under, for as long as that is held. */
+	void HeldByTheAnkles(const FScene& Scene)
+	{
+		constexpr double UnderItCm = 150.0;
+		const FVector Lies = Scene.User.GetActorLocation() - Scene.Place.At;
+		// THE ENEMY IS PINNED AFTER THE HUSK HAS RISEN, in the same press.
+		Scene.Shown.Every(0.05f, [At = Scene.Place.At, Lies, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Who = TWeakObjectPtr<ACharacter>(),
+								  Hands = TWeakObjectPtr<ACataclysmModelLook>(), bDone = false](ACataclysmDeathShown& Shown) mutable
+		{
+			if (Hands.IsValid())
+			{
+				if (!Who.IsValid() || UCataclysmSkillEffects::IsDead(Who.Get()) || !UCataclysmSkillEffects::IsPinned(Who.Get()))
+				{
+					Hands->Close();
+					Hands.Reset();
+				}
+				return;
+			}
+			if (bDone || !Whose.IsValid())
+			{
+				return;
+			}
+			bDone = true;
+			double Nearest = UnderItCm;
+			for (TActorIterator<ACataclysmEnemyCharacter> It(Shown.GetWorld()); It; ++It)
+			{
+				const double Far = FVector::Dist2D(It->GetActorLocation(), At);
+				if (Far < Nearest && UCataclysmSkillEffects::IsPinned(*It))
+				{
+					Nearest = Far;
+					Who = *It;
+				}
+			}
+			if (Who.IsValid())
+			{
+				Hands = FCataclysmDeathSigns::HandsAtTheAnkles(*Whose, *Who, Lies);
+				Shown.Add(Hands.Get());
+			}
+		});
+	}
+
 	/** Exhume: the user hauls it up on a chain. NOT FROM A TRAP OR A GADGET: the user's hands do nothing then. */
 	void HauledUpOnAChain(const FScene& Scene)
 	{
@@ -873,7 +921,7 @@ namespace CataclysmSkillVisualsDeathFile
 	const FCataclysmDeathLook Signs[] = {
 		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Linen, FCataclysmDeathSigns::EdgeMaterial},
 		{TEXT("Death_Dagger_Support"), EMoment::Cursed, &ShroudedRot, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
-		{TEXT("Death_Dagger_Heavy"), EMoment::Wound, &Gravepoint, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
+		{TEXT("Death_Dagger_Heavy"), EMoment::Wound, &Gravepoint, ESign::Count, FCataclysmDeathSigns::BodyMaterial, FCataclysmDeathSigns::CopyMaterial, 2.0f, ESign::Arm},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Hit, &ShadowCuts, ESign::Hour},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Wound, &ReapedWound, ESign::Linen, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Dagger_Movement"), EMoment::Leave, &ClothDrops, ESign::Cloth},
@@ -900,6 +948,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, &CoffinsInTheWalls, ESign::Coffin},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, &MouthFullOfEarth, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
+		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &HeldByTheAnkles, ESign::Arm, nullptr, nullptr, 2.5f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
 		{TEXT("Death_All_Aura"), EMoment::While, &Pall, ESign::Banner, FCataclysmDeathSigns::PallMaterial, FCataclysmDeathSigns::DullMaterial},
 		{TEXT("Death_All_Aura"), EMoment::Sheltered, &DulledByThePall, ESign::Count, FCataclysmDeathSigns::DullMaterial},
