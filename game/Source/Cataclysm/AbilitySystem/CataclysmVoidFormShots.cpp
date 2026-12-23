@@ -4,10 +4,12 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
-/** What the picture run shows of the Void: its seven forms (`CataclysmVoidForm.h`), each as a skill will use it. */
+/** What the picture run shows of the Void: its seven forms (`CataclysmVoidForm.h`), each as a skill will use it, and then what lasts: the hands of
+ *  Appetite, the hold of Grasping Dark, the ring of Feeding Dark with one it swallows, and Pounce's slime over the whole body. */
 namespace CataclysmVoidFormShots
 {
 	using namespace CataclysmModelLookShots;
@@ -137,6 +139,56 @@ namespace CataclysmVoidFormShots
 		Stage.SayWhere(TEXT("eye"), Asks[1].At - FVector(0.0, 45.0, 45.0), Asks[1].At + FVector(0.0, 45.0, 45.0));
 	}
 
+	const TCHAR* const Appetite = TEXT("Void_Fist_Support");
+	const TCHAR* const GraspingDark = TEXT("Void_Whip_Support");
+	const TCHAR* const FeedingDark = TEXT("Void_All_Aura");
+	const TCHAR* const Pounce = TEXT("Void_Fist_Movement");
+	const TCHAR* const Type = TEXT("Void");
+	TArray<TWeakObjectPtr<UObject>> Lasting;
+
+	/** AS THE SKILLS ASK FOR THEM, so that their rows are what is seen. */
+	void WhatLasts(FStage& Stage)
+	{
+		Lasting = FCataclysmSkillVisuals::BeginLasting(Stage.Player.Get(), Appetite, Type);
+		Lasting.Append(FCataclysmSkillVisuals::BeginLasting(Stage.Player.Get(), FeedingDark, Type, ECataclysmVisualMoment::While, /*On=*/nullptr,
+															/*Socket=*/NAME_None, FVector::ZeroVector, /*RadiusCm=*/1000.0f));
+		const FVector Feet = Stage.Spot(EnemiesAt[0]);
+		if (const TWeakObjectPtr<AActor> Held = Stage.Staged[0]; Held.IsValid())
+		{
+			Lasting.Append(FCataclysmSkillVisuals::BeginWound(*Stage.Player, *Held, GraspingDark, Type, Held->GetActorLocation(), {},
+															  ECataclysmVisualMoment::Cursed));
+		}
+		UE_LOG(LogTemp, Display, TEXT("MODEL LOOKS: %d of what lasts are shown"), Lasting.Num());
+		Stage.SayWhere(TEXT("hands"), Stage.Spot(FVector2D(-20.0, -50.0), 70.0f), Stage.Spot(FVector2D(30.0, 50.0), 130.0f));
+		Stage.SayWhere(TEXT("hold"), Feet - FVector(60.0, 60.0, 0.0), Feet + FVector(60.0, 60.0, 60.0));
+		Stage.SayWhere(TEXT("ring"), Stage.Spot(FVector2D(-120.0, 910.0)), Stage.Spot(FVector2D(120.0, 1030.0)));
+	}
+
+	void OneIsSwallowed(FStage& Stage)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Stage.Spot(EnemiesAt[2]);
+		Place.Toward = Stage.Spot(FVector2D::ZeroVector);
+		Place.Body = Stage.Staged[2].Get();
+		FCataclysmSkillVisuals::Play(Stage.Player.Get(), FeedingDark, ECataclysmVisualMoment::Eaten, Type, Place);
+		Stage.SayWhere(TEXT("swallowed"), Place.At - FVector(70.0, 70.0, 0.0), Place.At + FVector(70.0, 70.0, 80.0));
+	}
+
+	void WhatLastsEnds(FStage&)
+	{
+		FCataclysmSkillVisuals::EndLasting(Lasting);
+	}
+
+	void TheWholeBody(FStage& Stage)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Stage.Spot(FVector2D::ZeroVector);
+		Place.Toward = Stage.Spot(EnemiesAt[0]);
+		Place.Body = Stage.Player.Get();
+		FCataclysmSkillVisuals::Play(Stage.Player.Get(), Pounce, ECataclysmVisualMoment::Leave, Type, Place);
+		Stage.SayWhere(TEXT("whole_body"), Stage.Spot(FVector2D(-30.0, -45.0)), Stage.Spot(FVector2D(30.0, 45.0), 185.0f));
+	}
+
 	/** What Grasping Dark and Erasure would cost together. */
 	void Costliest(FStage& Stage)
 	{
@@ -179,12 +231,15 @@ namespace CataclysmVoidFormShots
 		{
 			All.Add(static_cast<ECataclysmVoidForm>(Index));
 		}
-		return FCataclysmVoidForms::FilesOf(All);
+		TArray<FString> Every = FCataclysmVoidForms::FilesOf(All);
+		Every.Append(FCataclysmSkillVisuals::FilesOf({FName(Appetite), FName(GraspingDark), FName(FeedingDark), FName(Pounce)}));
+		return Every;
 	}
 
-	const FMoment Moments[] = {{0.2f, &Arms}, {1.9f, &Tears}, {3.2f, &ThreadsAndShards}, {5.0f, &Holes}, {6.7f, &MouthAndEye}};
+	const FMoment Moments[] = {{0.2f, &Arms}, {1.9f, &Tears}, {3.2f, &ThreadsAndShards}, {5.0f, &Holes}, {6.7f, &MouthAndEye},
+							   {8.0f, &WhatLasts}, {9.6f, &OneIsSwallowed}, {10.4f, &WhatLastsEnds}, {10.8f, &TheWholeBody}};
 
-	const FAdds TheVoids(FList{TEXT("Void"), &Files, Moments, 8.0f, &Costliest, TEXT("twelve arms and three tears"),
+	const FAdds TheVoids(FList{TEXT("Void"), &Files, Moments, 11.6f, &Costliest, TEXT("twelve arms and three tears"),
 									&RoundTheFeet, TEXT("three low arms")});
 }
 

@@ -193,7 +193,10 @@ bool FCataclysmLooksDraggedAndEatenTest::RunTest(const FString&)
 	}
 	const FVector Stood = Near->GetActorLocation();
 	CataclysmTestWorld::RunClock(World, 1.5f);
-	const auto Dragged = AskedAt(Answer, EMoment::Dragged);
+	// THE ROW'S ALONE: the Void has looks made of models at these moments too, and each is noted.
+	const auto OfTheRow = [&Answer](EMoment Moment)
+	{ return AskedAt(Answer, Moment).FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; }); };
+	const auto Dragged = OfTheRow(EMoment::Dragged);
 	if (TestEqual(TEXT("**ONE IS DRAGGED**, the farthest is not"), Dragged.Num(), 1))
 	{
 		TestEqual(TEXT("from where it stood"), Dragged[0].At, Stood, 1.0f);
@@ -214,7 +217,7 @@ bool FCataclysmLooksDraggedAndEatenTest::RunTest(const FString&)
 		TestTrue(TEXT("set-up: Swallow is used"), User.UseAimedAt(*Swallow, Near->GetActorLocation()));
 		CataclysmTestWorld::RunClock(World, 2.0f);
 		TestEqual(TEXT("set-up: whether it died"), UCataclysmSkillEffects::IsDead(Near), bWeak);
-		TestEqual(bWeak ? TEXT("**ONE IT FINISHES IS EATEN**") : TEXT("one that lives is not"), AskedAt(Answer, EMoment::Eaten).Num(), bWeak ? 1 : 0);
+		TestEqual(bWeak ? TEXT("**ONE IT FINISHES IS EATEN**") : TEXT("one that lives is not"), OfTheRow(EMoment::Eaten).Num(), bWeak ? 1 : 0);
 	}
 	return true;
 }
