@@ -343,6 +343,27 @@ def test_no_two_arms_of_a_ring_are_alike():
             assert np.abs(thick[a] / thick[b] - 1).max() > 0.08
 
 
+def _fine_mouth(around, down):
+    corners, faces, _, m = shapes.fine_mouth(shapes.SWALLOW, 1, around, down)
+    return m.world(corners), faces
+
+
+FINE = {
+    "mouth": (_fine_mouth, lambda: shapes.mouth_skin(shapes.Mouth(shapes.SWALLOW, 1))), "arm": (lambda a, d: shapes.fine_arm(1, a, d), lambda: shapes.arm(1)),
+    "lids": (lambda a, d: shapes.fine_lids(1, 0.0, a, d), lambda: shapes._lids(30, np.linspace(0, 1, 20), 1)), "neck": (shapes.fine_neck, lambda: shapes.neck_skin(1, 12, 30)),
+    "ball": (shapes.fine_ball, lambda: shapes._ball(20, (10, 40, 80))), "tooth": (shapes.fine_tooth, lambda: shapes.body(*[shapes.tooth(6, (0, 0.2, 0.6))[k] for k in (0, 0, 1, 2)])),
+    "handle": (shapes.fine_handle, shapes.handle), "wand": (shapes.fine_wand, shapes.wand),
+}
+
+
+@pytest.mark.parametrize("name", FINE)
+def test_a_fine_shape_faces_the_same_way_as_the_light_one_it_is_photographed_onto(name):
+    # The arm's, the neck's and the lids' once faced inward: their pictures then held normals from the wrong side, and they were black.
+    fine, light = FINE[name][0](40, 80), FINE[name][1]()
+    outward = [sum(np.dot(p[f[0]], np.cross(p[f[k]], p[f[k + 1]])) for f in faces for k in range(1, len(f) - 1)) for p, faces in (fine[:2], (light.open, light.faces))]
+    assert outward[0] * outward[1] > 0
+
+
 def test_a_direction_survives_being_folded_into_two_numbers():
     way = np.random.default_rng(1).normal(size=(200, 3))
     way /= np.linalg.norm(way, axis=1, keepdims=True)

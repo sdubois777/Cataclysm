@@ -332,11 +332,18 @@ def fine_tooth(around=72, down=260):
     return np.stack((r * np.cos(a), 0.8 * r * np.sin(a) + 0.20 * t * t, t), -1), _grid(down, around)[:, ::-1], {"tip": t}
 
 
-def fine_ball(around=160, down=100):
+def fine_ball(around=720, down=420):
     b, a = (x.ravel() for x in np.meshgrid(np.radians(np.linspace(0, 125, down)), np.linspace(0, 2 * np.pi, around, endpoint=False), indexing="ij"))
     p = np.stack((np.cos(b), np.sin(b) * np.cos(a), np.sin(b) * np.sin(a)), -1)
-    # THE SLIT stands upright, pointed at both ends.
-    return p, _grid(down, around), {"tip": np.degrees(b) / 90, "slit": np.hypot(p[:, 1] / 0.115, p[:, 2] / 0.60)}
+    # FIBRES run from the slit to the edge of the iris, thick and thin, and part here and there. A frill lies round the slit.
+    ring = np.stack((np.cos(a), np.sin(a), b * 0.42), -1)
+    crooked = ring + 0.05 * np.sin(b * 14 + 3 * np.sin(5 * a))[:, None] * (1, -1, 0)
+    fibre = 0.6 * ridges(crooked, 0.17, 2, 3) + 0.4 * ridges(crooked, 0.055, 6, 2)
+    # VEINS come from behind over the white and die out before the iris.
+    vein = ridges(np.stack((np.cos(a) * 1.2, np.sin(a) * 1.2, b * 0.8), -1) + 0.07 * noise(ring, 0.25, 4)[:, None], 0.42, 9, 3)
+    # THE SLIT stands upright, pointed at both ends, and its edge is ragged.
+    slit = np.hypot(p[:, 1] / 0.115, p[:, 2] / 0.60) * (1 + 0.10 * (fibre - 0.6))
+    return p, _grid(down, around), {"tip": np.degrees(b) / 90, "slit": slit, "fibre": fibre, "vein": step(vein, 0.80, 0.95)}
 
 
 def directions(corners, faces):
@@ -559,7 +566,7 @@ def arm_thickness(along, seed=0):
     t = np.asarray(along, float)
     p = np.random.default_rng(seed + 40).uniform(0, 6.28, 3)
     lumps = 1 + 0.10 * np.sin(t * 11 + p[0]) + 0.07 * np.sin(t * 27 + p[1]) + 0.04 * np.sin(t * 61 + p[2])
-    return ARM_THICK * (1 - 0.945 * t**0.82) * lumps * (1 + 0.55 * np.exp(-t / 0.045))
+    return ARM_THICK * (1 - 0.955 * t**1.12) * lumps * (1 + 0.55 * np.exp(-t / 0.045))
 
 
 def arm_place(turn, along, seed, lift=0.0, long=ARM_LONG, thick=1.0):
@@ -846,7 +853,7 @@ def fine_arm(seed=1, around=260, down=2600):
     place, k = 0.035, 0
     while place < 0.955:
         here = float(arm_thickness(place, seed))
-        size = here * 0.44 * rng.uniform(0.80, 1.15)
+        size = here * 0.50 * rng.uniform(0.72, 1.15)
         off = (0.45 if k % 2 else -0.45) + rng.normal(0, 0.05)
         if rng.random() > 0.05:
             far = np.hypot((t - place) * ARM_LONG, (a - off) * r) / size
@@ -859,9 +866,9 @@ def fine_arm(seed=1, around=260, down=2600):
     lift += warts * (1 - np.maximum(cup, edge))
     cuts = np.clip(0.52 - np.minimum(grooves, crumpled + 0.10), 0, 1) * (1 - 0.7 * under)
     layers = {"open": np.clip(1 - 1.5 * cuts - 0.75 * cup, 0, 1), "rim": np.clip(0.95 * edge + 0.25 * np.clip(warts, 0, 1), 0, 1),
-              "throat": np.zeros(len(t)), "inside": np.zeros(len(t)), "cup": cup,
+              "throat": np.zeros(len(t)), "inside": np.zeros(len(t)), "cup": cup, "edge": edge * (1 - cup),
               "wet": np.clip(step(np.maximum(grooves, 0.9 * crumpled), 0.66, 0.90) + np.clip(warts, 0, 1) + edge, 0, 1)}
-    return arm_place(a, t, seed, lift), _grid(down, around), layers
+    return arm_place(a, t, seed, lift), _grid(down, around)[:, ::-1], layers
 
 
 # an eye with two lids -----------------------------------------------------------------------------------------------------
@@ -1014,7 +1021,7 @@ def fine_lids(seed=1, flat=0.0, around=700, down=520):
     point, _ = lid_place(t, s, seed, lift, flat)
     layers = {"open": np.clip(1 - 1.7 * cuts - 0.6 * (1 - step(s, 0.02, 0.17)), 0, 1), "rim": rim, "throat": np.zeros(len(s)), "inside": np.zeros(len(s)),
               "wet": np.clip(step(np.where(edge > 0.5, across, along), 0.66, 0.90) + rim, 0, 1)}
-    return point, _grid(down, around)[:, ::-1], layers
+    return point, _grid(down, around), layers
 
 
 # a mouth on a neck -----------------------------------------------------------------------------------------------------------
@@ -1066,7 +1073,7 @@ def fine_neck(around=360, down=2200):
     layers = {"open": np.clip(1 - 1.6 * np.clip(0.52 - sinew, 0, 1) - 0.4 * (1 - rings_) ** 2, 0, 1), "rim": 0.25 * rings_, "throat": 0 * t, "inside": 0 * t,
               "wet": step(sinew, 0.64, 0.88)}
     r = r + lift
-    return np.stack((t * NECK_LONG, r * np.cos(a), r * np.sin(a)), -1), _grid(down, around), layers
+    return np.stack((t * NECK_LONG, r * np.cos(a), r * np.sin(a)), -1), _grid(down, around)[:, ::-1], layers
 
 
 # what the game's material reads --------------------------------------------------------------------------------------------------

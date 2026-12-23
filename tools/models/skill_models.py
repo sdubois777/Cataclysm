@@ -57,6 +57,8 @@ def black_skin(size=1.0):
     veins = n.math("MULTIPLY", n.fit(n.cells(10 * size), 0.032, 0.0), n.fit(n.noise(14 * size, 3), 0.53, 0.66))
     colour = n.mix(colour, (0.020, 0.006, 0.046), n.math("MULTIPLY", veins, 0.9))
     colour = n.mix(colour, (0.022, 0.006, 0.050), cup)
+    # A SUCKER'S EDGE is the palest thing on an arm: it carries the arm on a dark floor.
+    colour = n.mix(colour, (0.150, 0.130, 0.128), n.math("MULTIPLY", n.layer("edge"), n.fit(fine, 0.32, 0.66, 0.35, 1.0)))
     colour = n.mix(colour, (0.003, 0.002, 0.005), n.fit(open_, 0.62, 0.12))
     # IT IS WET ONLY IN PATCHES AND ON THE RIDGES, and dull between them: wet all over it looks like polished plastic.
     patches = n.fit(n.noise(26 * size, 4, 0.6, (1, 1, 1), 0.8), 0.50, 0.60)
@@ -111,17 +113,18 @@ def eyeball():
     """Violet with a slit, in a white that is not white but dark and veined. No pink on it."""
     n = kit.Nodes("fine_eyeball")
     r, slit = n.layer("tip"), n.layer("slit")
-    rays, fine = n.noise(0.05, 4, 0.6, (0.12, 1, 1)), n.noise(0.12, 5)
-    veins = n.fit(n.cells(0.20), 0.050, 0.0)
-    white = n.mix((0.105, 0.090, 0.120), (0.034, 0.018, 0.070), n.math("MULTIPLY", veins, 0.9))
+    fibre, veins, fine = n.layer("fibre"), n.layer("vein"), n.noise(0.12, 5)
+    white = n.mix((0.115, 0.100, 0.120), (0.060, 0.050, 0.070), n.fit(fine, 0.35, 0.65))
+    white = n.mix(white, (0.030, 0.010, 0.075), n.math("MULTIPLY", veins, 0.9))
     white = n.mix(white, (0.018, 0.010, 0.030), n.fit(r, 0.55, 0.95))
     inside = n.fit(r, 0.52, 0.47)
-    iris = n.mix((0.34, 0.12, 0.72), (0.030, 0.006, 0.11), n.fit(rays, 0.38, 0.62))
-    iris = n.mix(iris, (0.012, 0.003, 0.040), n.fit(r, 0.38, 0.50))
+    iris = n.mix((0.028, 0.006, 0.10), (0.36, 0.14, 0.74), n.fit(fibre, 0.48, 0.80))
+    iris = n.mix(iris, (0.010, 0.003, 0.034), n.fit(r, 0.34, 0.50))
     colour = n.mix(n.mix(white, iris, inside), (0.001, 0.001, 0.001), n.fit(slit, 1.06, 0.92))
     n.set(Base_Color=colour, Roughness=0.05, Emission_Color=(1, 1, 1))
-    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.30), n.fit(r, 0.50, 0.10, 0.10, 1.0))
-    bright = n.math("MULTIPLY", bright, n.fit(rays, 0.62, 0.38, 0.25, 1.0))
+    # THE LIGHT comes from round the slit and gets lost toward the iris's edge.
+    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.35), n.fit(r, 0.46, 0.08, 0.03, 0.75))
+    bright = n.math("MULTIPLY", bright, n.fit(fibre, 0.50, 0.82, 0.10, 1.0))
     n.set(Emission_Strength=n.math("MULTIPLY", inside, n.math("MULTIPLY", bright, n.fit(fine, 0.3, 0.7, 0.75, 1.0))))
     return n.material
 
@@ -175,12 +178,14 @@ def pictures(folder, only=()):
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
         high.location = move
-        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron", "wet"):
+        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron", "wet", "fibre", "vein", "edge"):
             kit.paint(high, layer, layers.get(layer, np.zeros(len(corners))))
         high.data.materials.append(material)
         low = light_thing(f"light_{name}", light)
         low.location = move
         low.data.materials.append(target)
+        # The light shape itself must throw no shade on the fine one: where it lies above it, the picture would be black.
+        low.visible_shadow = low.visible_diffuse = False
         made.append((name, high, low, reach))
         print("SM1 fine", name, len(corners), "light", light.triangles())
     bpy.context.view_layer.update()
