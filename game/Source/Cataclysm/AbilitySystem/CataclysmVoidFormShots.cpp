@@ -59,11 +59,12 @@ namespace CataclysmVoidFormShots
 	constexpr int32 FramesPerSecond = 60;
 	constexpr int32 FramesPerPicture = 2;
 	constexpr float SettleSeconds = 0.7f;
-	constexpr float TakeSeconds = 6.6f;
+	constexpr float TakeSeconds = 8.0f;
 	constexpr float RestSeconds = 0.6f;
 	constexpr float TearAtSeconds = 1.9f;
 	constexpr float ThreadsAtSeconds = 3.2f;
 	constexpr float HolesAtSeconds = 5.0f;
+	constexpr float MouthAtSeconds = 6.7f;
 	constexpr float CostSeconds = 2.5f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -387,6 +388,20 @@ namespace CataclysmVoidFormShots
 			SayWhere(Run, TEXT("hole"), Asks[0].At - FVector(110.0, 110.0, 0.0), Asks[0].At + FVector(110.0, 110.0, 0.0));
 			SayWhere(Run, TEXT("hole_flat"), Asks[1].At - FVector(45.0, 45.0, 0.0), Asks[1].At + FVector(45.0, 45.0, 0.0));
 		}
+		if (Frame == FMath::RoundToInt(MouthAtSeconds * FramesPerSecond))
+		{
+			// FROM THE PLAYER'S FIST over the enemy at the right, as Swallow will do it.
+			TArray<FCataclysmVoidFormAsk> Asks;
+			FCataclysmVoidFormAsk& Ask = Asks.AddDefaulted_GetRef();
+			Ask.Form = ECataclysmVoidForm::Mouth;
+			Ask.At = Spot(Run, FVector2D(40.0, 45.0), 105.0f);
+			Ask.Toward = Spot(Run, EnemiesAt[0], 90.0f);
+			Ask.SizeCm = 170.0f;
+			Ask.LengthCm = 190.0f;
+			Ask.Seconds = 1.0f;
+			ShowForms(Run, Asks);
+			SayWhere(Run, TEXT("mouth"), Asks[0].At - FVector(40.0, 60.0, 20.0), Asks[0].Toward + FVector(40.0, 60.0, 90.0));
+		}
 	}
 
 	/** Answers whether there is more to measure. */
@@ -452,7 +467,7 @@ namespace CataclysmVoidFormShots
 				Run.Middle = OpenGround(*GameMode->CurrentFloor);
 				Run.bReady = true;
 				const ECataclysmVoidForm Forms[] = {ECataclysmVoidForm::Arm, ECataclysmVoidForm::Tear, ECataclysmVoidForm::Threads,
-													 ECataclysmVoidForm::Shards, ECataclysmVoidForm::Hole};
+													 ECataclysmVoidForm::Shards, ECataclysmVoidForm::Hole, ECataclysmVoidForm::Mouth};
 				FCataclysmReadyAssets::LoadAhead(ACataclysmVoidForm::FilesOf(Forms), /*bWait=*/true);
 				return Stage(Run);
 			}

@@ -12,8 +12,13 @@ bends; the materials work out the rest from the time, so nothing is told to them
 THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone is not seen on a dark floor, so three things carry it: a
 low roughness for the game's own lights, one highlight of its own that needs no light (`Sheen`), and violet along its outline (`Edge`).
 
+THE MOUTH'S MODEL IS NOT MADE HERE. `tools/models/skill_import.py` brings `SM_Void_mouth_1` and its pictures in, and `skill_mouth.ush` beside it
+says how it opens; both must be there before this runs, or the mouth is left out and the log says so. `CATACLYSM_MODEL_SCRIPTS` names
+another folder to read that text from.
+
 `M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
 """
+import os
 import pathlib
 import sys
 
@@ -242,6 +247,37 @@ Glow += Violet * Root * (0.55 + 0.35 * sin(Now * 3.1 + Told.w * 6.28) + 4 * exp(
 return Skins * 0.6;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
+#: WHEN THE MOUTH IS HOW FAR OPEN. It grows out of nothing, gapes, SNAPS SHUT in a seventh of a second and is drawn back.
+JAWS = AGE + """
+Told = float4(See, t, saturate(t / 0.16), Left);
+float Gape = smoothstep(0.02, 0.2, t) * (0.94 + 0.06 * sin(Now * 9 + Seed * 9));
+float Bite = saturate((0.40 - Left) / 0.14);
+return Gape * (1 - Bite * Bite);
+"""
+#: Its size, after `skill_mouth.ush` has opened it. `Shape` is its depth and its width; the model is 220 cm deep and 200 wide.
+GULLET = """
+float Grown = Told.z - 1;
+float Big = (1 + 2.2 * Grown * Grown * Grown + 1.2 * Grown * Grown) * smoothstep(0.0, 0.16, Told.w);
+float3 To = P + Moved + float3(0, sin(Now * 7 + Feel.y * 6.28), cos(Now * 5 + Feel.y * 6.28)) * Feel.x * 9;
+return To * float3(Shape.x / 220, Shape.y / 200, Shape.y / 200) * Big - P;
+"""
+MOUTH_SKIN = """
+float2 Ux = DDX(UV), Uy = DDY(UV);
+float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
+float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
+// THE PICTURE'S DIRECTIONS FROM THE SCREEN, because the corners have moved and the model's own no longer fit.
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), A = cross(Py, Nn), B = cross(Nn, Px);
+float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
+float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
+Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
+Rough = Of.r;
+float Shine = pow(saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89)))), 70) * saturate(1.2 - 2 * Rough);
+Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * 0.6 * Of.g;
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
+return Skins;
+"""
+MODELS = "/Game/Models/VoidForms"
 
 
 def turned(g, source, to_the_world: bool):
@@ -261,7 +297,8 @@ def carried(g, source):
     return made
 
 
-def material(name: str, moves: str, skin: str, both_sides: bool, noise):
+def begun(name: str, both_sides: bool):
+    """A wet black material with everything in it that each form is told."""
     replace(f"{fx.MATERIALS}/M_Void_{name}")
     made = fx.create(f"M_Void_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
@@ -271,28 +308,26 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     g = fx.Graph(made)
     told = [g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
                    const_default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0)) for at in (0, 3)]
-    see = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=6, const_default_value=0.0)
-    now = g.node(unreal.MaterialExpressionTime)
-    scalar = {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value)
-              for key, value in SCALARS.items()}
-    own = g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
-                 local_origin=unreal.LocalPositionOrigin.INSTANCE)
-    its = code(g, moves, {"P": own, "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False),
-                          "UV": g.node(unreal.MaterialExpressionTextureCoordinate), "When": told[0], "Shape": told[1], "See": see,
-                          "Now": now, "BornAt": scalar["BornAt"], "ClosesAt": scalar["ClosesAt"]}, THREE,
-               (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
-    g.out(turned(g, (its, "return"), True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    has = {"When": told[0], "Shape": told[1], "Now": g.node(unreal.MaterialExpressionTime),
+           "See": g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=6, const_default_value=0.0),
+           "P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                       local_origin=unreal.LocalPositionOrigin.INSTANCE),
+           "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False),
+           "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                           world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+           "V": g.node(unreal.MaterialExpressionCameraVectorWS)}
+    has |= {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value) for key, value in SCALARS.items()}
     violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*VIOLET, 1.0))
-    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
-    g.wire(violet, only, "")
-    look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
-                          "V": g.node(unreal.MaterialExpressionCameraVectorWS), "Now": now, "Violet": only, "Sheen": scalar["Sheen"],
-                          "Edge": scalar["Edge"],
-                          "Where": g.node(unreal.MaterialExpressionWorldPosition,
-                                          world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
-                          "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
-                                          sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}, THREE,
-                (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE)))
+    has["Violet"] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(violet, has["Violet"], "")
+    return made, g, has
+
+
+LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
+
+
+def ended(made, g, offset, look):
+    g.out(turned(g, (offset, "return"), True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
                        ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK)):
@@ -301,6 +336,44 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
     return made
+
+
+def picture(g, texture, kind):
+    return g.node(unreal.MaterialExpressionTextureObject, texture=texture, sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
+
+
+def mouth() -> bool:
+    words = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / "skill_mouth.ush"
+    names = ["SM_Void_mouth_1", *(f"T_Void_Forms_{kind}" for kind in ("colour", "normal", "rough_shade_glow"))]
+    if not words.is_file() or not all(unreal.EditorAssetLibrary.does_asset_exist(f"{MODELS}/{name}") for name in names):
+        unreal.log("THE VOID'S MOUTH IS LEFT OUT: its model, its pictures or skill_mouth.ush is not there")
+        return False
+    shape, colour, normals, mask = (unreal.EditorAssetLibrary.load_asset(f"{MODELS}/{name}") for name in names)
+    made, g, has = begun("Mouth", False)
+    row = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at) for at in range(7)]
+    jaws = code(g, JAWS, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR),))
+    opened = code(g, words.read_text(encoding="utf-8"),
+                  {"P": has["P"], "N": has["N"], "A": row[3], "B": row[4], "C": row[5], "Open": (jaws, "return")}, THREE, (("Facing", THREE),))
+    offset = code(g, GULLET, {"P": has["P"], "Moved": (opened, "return"), "Told": (jaws, "Told"), "Shape": has["Shape"], "Feel": row[6],
+                              "Now": has["Now"]}, THREE)
+    look = code(g, MOUTH_SKIN, {"N": carried(g, turned(g, (opened, "Facing"), True)), "UV": row[0], "Told": carried(g, (jaws, "Told")),
+                                "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"], "Where": has["Where"],
+                                "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
+                                "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
+    shape.set_material(0, ended(made, g, offset, look))
+    fx.save(shape)
+    return True
+
+
+def material(name: str, moves: str, skin: str, both_sides: bool, noise):
+    made, g, has = begun(name, both_sides)
+    its = code(g, moves, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate),
+                          **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt")}}, THREE,
+               (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
+    look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
+                          **{key: has[key] for key in ("V", "Now", "Violet", "Sheen", "Edge", "Where")},
+                          "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
+    return ended(made, g, its, look)
 
 
 def model(name: str, faces, look) -> None:
@@ -353,8 +426,9 @@ def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
     for name, (moves, skin, both_sides) in FORMS.items():
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
+    with_mouth = mouth()
     test_floor()
-    unreal.log(f"Built {len(FORMS)} of the Void's forms.")
+    unreal.log(f"Built {len(FORMS) + with_mouth} of the Void's forms.")
 
 
 if __name__ == "__main__":

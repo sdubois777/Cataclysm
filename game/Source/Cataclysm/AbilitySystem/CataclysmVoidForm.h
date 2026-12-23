@@ -34,7 +34,8 @@ struct FCataclysmVoidFormAsk
 {
 	ECataclysmVoidForm Form = ECataclysmVoidForm::Arm;
 
-	/** An arm's or a hole's place on the floor; the middle of a tear, an eye, a mouth or of the body shards stick in; the dragged enemy's middle. */
+	/** An arm's or a hole's place on the floor; the middle of a tear, an eye or of the body shards stick in; the end of a
+	 *  mouth's throat, where it leaves the hand; the dragged enemy's middle. */
 	FVector At = FVector::ZeroVector;
 
 	/** A PLACE and not a direction: what an arm bends to, where a tear runs to, what an eye or a mouth looks at, where the enemy on threads
@@ -45,10 +46,10 @@ struct FCataclysmVoidFormAsk
 	float SizeCm = 30.0f;
 
 	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
-	 *  dark). Threads take the way between their two places. */
+	 *  dark), how deep a mouth is. Threads take the way between their two places. */
 	float LengthCm = 200.0f;
 
-	/** From its first moment to its last. NOUGHT STAYS UNTIL `Close`. */
+	/** From its first moment to its last. A mouth snaps shut 0.4 to 0.26 seconds before its end. NOUGHT STAYS UNTIL `Close`. */
 	float Seconds = 0.0f;
 
 	/** How much later it comes, so that many do not come at once. */

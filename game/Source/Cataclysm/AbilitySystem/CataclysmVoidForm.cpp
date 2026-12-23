@@ -29,7 +29,7 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Hole.SM_Void_Hole"), TEXT("/Game/Effects/Materials/M_Void_Hole.M_Void_Hole")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
 		{nullptr, nullptr},
-		{nullptr, nullptr},
+		{TEXT("/Game/Models/VoidForms/SM_Void_mouth_1.SM_Void_mouth_1"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
@@ -69,6 +69,13 @@ namespace CataclysmVoidFormFile
 		if (Ask.Form == ECataclysmVoidForm::Threads)
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Mouth)
+		{
+			// TILTED UP: the camera looks steeply down, and of a mouth that looks level ahead it would see only the back.
+			constexpr float UpDegrees = 40.0f;
+			const FVector Ahead = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+			return FTransform(FRotator(UpDegrees, Ahead.Rotation().Yaw, 0.0f), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Shards)
 		{
