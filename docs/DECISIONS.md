@@ -2,6 +2,21 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Every attack of an enemy and of a boss has a look of its own, and the thirteen picks
+
+**SAID FIRST.** None of it is built when this is written, and nobody has seen it in the game.
+
+**RULED by the project owner**, 2026-12-23: "All of the bosses and enemies need skill vfx for their abilities as well." A page with one line for every
+attack, every boss mechanic and every modifier of the four Cataclysms was put to the owner, with thirteen picks. The answer: "Yes, all thirteen". The
+page is `docs/Enemy_Looks.md`, word for word.
+- **Each line is approved as written.** An attack is finished when it looks as its line says, as a skill is by the owner's rule of 2026-12-22.
+- **The two fireballs differ** (pick 1): the Succubus' Soulfire is dark red with black smoke and a white heart, the Corrupted Sentinel's Siege Bolt a
+  lump of bright orange slag. One sees at once who shot.
+- **Violet belongs to the Void** (pick 2), so the Psyker's power is dark red smoke, hanging stones and burning letters.
+- **No rule changes with a look.** Damage, times, reach and warnings stay. Pick 7, the Reaper's raised scythe, is a rule and is built apart from this.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
