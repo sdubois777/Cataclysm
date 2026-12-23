@@ -196,6 +196,10 @@ struck.
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
 
+**AN EXCHANGE OF PLACES IS NO MOVE THAT COUNTS, FOR EVERY SKILL AND ENCHANTMENT**, ruled by the coordinating session 2026-12-23. So
+`enemy_moved` is not raised for Trade Places, for its trade back, or for the exchange that Fold Space's row makes; Fold Space's own drag
+is a pull and counts.
+
 **THE NUMBERS** are first guesses. No number of these 59 is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
 could be read. Two of the 59 come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
 strikes as it ends, as Black Hole explodes at its end.
