@@ -17580,6 +17580,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 		}
 	}
 
+	PulsesMade = 0;
 	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
 	World->GetTimerManager().SetTimer(
 		PulseTimer, this, &UCataclysmAuraSkill::PulseTick,
@@ -18818,12 +18819,30 @@ void UCataclysmAuraSkill::PulseTick()
 	// EACH PULSE AFTER THE FIRST IS A USE OF ITS OWN (Q4 of the new-code drawbacks' slice 1, 2026-12-18): "Each of your
 	// skills hits at most one enemy per use" lets each pulse strike one enemy, rather than a switched-on aura striking
 	// one enemy for as long as it stays on. The first pulse is the switching on's own use.
+	++PulsesMade;
 	BeginANewUse();
 	Pulse();
 }
 
+int32 UCataclysmAuraSkill::PulsesInItsDuration() const
+{
+	const float Period = Params.Interval > 0.0f ? Params.Interval : 1.0f;
+	return Params.Duration > 0.0f ? FMath::FloorToInt(Params.Duration / Period + UE_KINDA_SMALL_NUMBER) : 0;
+}
+
 void UCataclysmAuraSkill::Finish()
 {
+	// THE PULSE DUE AT THIS INSTANT, IF ITS TIMER HAS NOT MADE IT YET, as `UCataclysmStrikeSkill::Finish` makes its last
+	// swing (issue #3019): every timed aura lasts a whole number of pulses, so the last pulse and this fall due together.
+	// Living Pyre pulsed five times or six. NOT WITHOUT AN OWNER, for which `Pulse` itself comes here.
+	if (IsActive() && Avatar() && PulsesMade < PulsesInItsDuration())
+	{
+		PulseTick();
+		if (!IsActive())
+		{
+			return;
+		}
+	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
 }

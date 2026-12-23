@@ -7582,10 +7582,19 @@ public:
 	 */
 	float MoreEffective(float Figure) const;
 
+	/**
+	 * A timed aura's end, with the pulse due at that same moment made first if its timer has not made it: the engine does not
+	 * say which of two timers due together runs first. Public so a test can end one before its last pulse.
+	 */
+	void Finish();
+
+	/** How many pulses its clock has made since it was switched on, and how many a timed one makes; nought for a toggled one. */
+	int32 PulsesMade = 0;
+	int32 PulsesInItsDuration() const;
+
 private:
 	/** Pulse's return value is for tests; a timer can only call a void. */
 	void PulseTick();
-	void Finish();
 
 	/**
 	 * Give the bonus to allies standing inside, and take it back from those who
