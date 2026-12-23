@@ -538,6 +538,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// block that takes what a row rolled.
 	ThisUseHitsAllWithinCm = 0.0f;
 
+	// WHETHER A SKILL GADGET CAST IT, whose end ends a copy that still strikes or throws. See `ItsGadgetIsGone`.
+	const ACataclysmMinion* const DeviceCasting = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	bCastByASkillGadget = DeviceCasting && DeviceCasting->IsSkillGadget();
+
 	// AND FROM ITS USER, until its shape chooses otherwise (`ChooseWhereItStarts`). The last use's start is let go here and
 	// not as that use ended, because a hit its user took inside its own blow may have cancelled it there
 	// (`hit_taken_cancels_skills`), and the rest of that blow, the minion it spares and the ground it leaves still ask where
@@ -4228,6 +4232,17 @@ AActor* UCataclysmSkillTemplate::Avatar() const
 {
 	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
 	return Info ? Info->AvatarActor.Get() : nullptr;
+}
+
+bool UCataclysmSkillTemplate::ItsGadgetIsGone() const
+{
+	if (!bCastByASkillGadget)
+	{
+		return false;
+	}
+	// A GADGET WHOSE SCRAP IS A TRAP NOW IS GONE TOO: it is the same actor and no gadget any more.
+	const ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	return !IsValid(Gadget) || UCataclysmSkillEffects::IsDead(Gadget) || !Gadget->IsSkillGadget();
 }
 
 FVector UCataclysmSkillTemplate::CastOrigin() const

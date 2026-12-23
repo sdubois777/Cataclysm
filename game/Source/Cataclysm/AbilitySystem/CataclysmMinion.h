@@ -869,16 +869,34 @@ public:
 	float SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSkill& Skill) const;
 
 	/**
-	 * How far from this gadget `Skill` reaches, in centimetres (S4): a Strike's radius, a Projectile's or a Debuff's
-	 * range, as the row states it, raised by the player's `minion_range` rows that reach this gadget. Nought for a
-	 * shape with no reach to aim by.
+	 * How far from this gadget `Skill` reaches, in centimetres (S4), as `AsADeviceCasts` gives it: a Strike's radius or the
+	 * length of its line, a Projectile's or a Debuff's range, as the row states it, raised by the player's `minion_range`
+	 * rows that reach this gadget. Not raised for the two forms `AsADeviceCasts` gives a flicker and a charge, whose blow
+	 * reaches no further for it: an Ultimate's cooldown would be spent on nobody. Nought for a shape with no reach to aim by.
 	 */
 	float SkillGadgetReachCm(const FCataclysmWeaponSkill& Skill) const;
 
 	/**
-	 * Whether a skill gadget may ever cast `Skill`: it has a shape (S10), and the rule a row repeats a skill by lets
-	 * it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13). So a movement skill, an aura, a
-	 * summon or deployable, a held or channelled skill, a planted weapon, a `Requires` and a health cost are left out,
+	 * `Skill` as a trap, a gadget or a Tyrant's Minion casts it. The same row for every skill but the Ultimates that hold or
+	 * move their user, which none of them could cast until 2026-12-23:
+	 *
+	 * - A SPIN that is a channel (Pyroclasm, Annihilator, Pandemic) is cast without `Type.Channel`, so the player does not
+	 *   count as channelling. It strikes round the place it is cast from.
+	 * - A FLICKER (Everywhere at Once, Danse Macabre) moves nobody: a Strike that hits the enemies within the flicker's range
+	 *   one after another, as often and as long. A death adds no time to it.
+	 * - A CHARGE (Pale Rider) moves nobody: one Strike along the line it would have run, for the Ultimate slot's own figure.
+	 *
+	 * A copy that strikes many times deals the slot's figure in all: `UCataclysmSkillTemplate::ShareWhenMadeForItsUser`.
+	 *
+	 * THREE SKILL ENCHANTMENTS DO NOTHING FOR SUCH A COPY, because only a movement skill reads them and a copy moves nobody:
+	 * `flicker_arrives_nearest_aim`, `movement_arrival_brings_a_minion` and `charge_extends_per_kill_metres`.
+	 */
+	static FCataclysmWeaponSkill AsADeviceCasts(const FCataclysmWeaponSkill& Skill);
+
+	/**
+	 * Whether a skill gadget may ever cast `Skill`, as `AsADeviceCasts` gives it: it has a shape (S10), and the rule a row
+	 * repeats a skill by lets it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13). So a movement skill
+	 * that is no Ultimate, an aura, a summon or deployable, a held skill, a planted weapon, a `Requires` and a health cost are left out,
 	 * as `UCataclysmTriggeredSkill::RepeatsFromARow` leaves them out. The skill bar asks it to say "casts nothing".
 	 */
 	static bool SkillGadgetMayCast(const FCataclysmWeaponSkill& Skill);

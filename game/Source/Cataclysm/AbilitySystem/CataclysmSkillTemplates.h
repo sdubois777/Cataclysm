@@ -1318,6 +1318,15 @@ public:
 	/** Each enemy a swing of this use landed on before its final hit, for `StrikeFinalHitReachesStruckMetresStat`. */
 	TSet<TWeakObjectPtr<AActor>> StruckThisSpin;
 
+	/** How wide a blow at one enemy struck in its turn is drawn, for a skill with no effects of its own: 1.5 m. */
+	static constexpr float OneInTurnDrawnCm = 150.0f;
+
+	/** How often this use has struck each enemy, for `FCataclysmSkillShapeParams::bStrikesOneInTurn`. */
+	TMap<TWeakObjectPtr<AActor>, int32> TimesStruckInTurn;
+
+	/** Whose turn it is among `Found`, nearest first: the one struck the fewest times that no wall hides from `From`. */
+	AActor* WhoseTurnItIs(const TArray<AActor*>& Found, const FVector& From) const;
+
 	/** True while this use's final hit is being swung (`Finish`). */
 	bool bSwingingTheFinalHit = false;
 

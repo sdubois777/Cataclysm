@@ -1613,8 +1613,70 @@ float ACataclysmMinion::SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSki
 	return AfterRows / (1.0f + Faster);
 }
 
-float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Skill) const
+FCataclysmWeaponSkill ACataclysmMinion::AsADeviceCasts(const FCataclysmWeaponSkill& Skill)
 {
+	FCataclysmWeaponSkill Copy = Skill;
+	if (UCataclysmWeaponSkills::DesignedSlotOf(Skill) != ECataclysmAbilitySlot::Ultimate)
+	{
+		return Copy;
+	}
+	FCataclysmSkillShapeParams& Params = Copy.Params;
+	const bool bRepeats = Params.Duration > 0.0f && Params.Interval > 0.0f;
+
+	// A SPIN HOLDS NOBODY WHEN A DEVICE CASTS IT: the tag is what counts its user as channelling.
+	if (Skill.Shape == ECataclysmSkillShape::Strike && bRepeats)
+	{
+		const FGameplayTag Channel = FGameplayTag::RequestGameplayTag(TEXT("Type.Channel"), /*ErrorIfNotFound=*/false);
+		if (Channel.IsValid())
+		{
+			Copy.Tags.RemoveTag(Channel);
+		}
+		return Copy;
+	}
+
+	const bool bFlicker = Skill.Shape == ECataclysmSkillShape::Movement && bRepeats
+		&& Params.MovementMode == ECataclysmMovementMode::Flicker;
+	const bool bCharge = Skill.Shape == ECataclysmSkillShape::Movement
+		&& Params.MovementMode == ECataclysmMovementMode::Charge;
+	if ((!bFlicker && !bCharge) || Params.RangeCm <= 0.0f)
+	{
+		return Copy;
+	}
+
+	// NOBODY MOVES, SO WHAT PROTECTS THE MOVER GOES, and so does the time a death adds to a dance nobody dances.
+	Copy.Shape = ECataclysmSkillShape::Strike;
+	Params.MovementMode = ECataclysmMovementMode::Blink;
+	Params.AngleDegrees = 360.0f;
+	Params.bUntargetable = false;
+	Params.Immune.Reset();
+	Params.ScalingSource.Reset();
+	Params.DurationPer = 0.0f;
+	Params.MaxDuration = 0.0f;
+	if (bFlicker)
+	{
+		Params.RadiusCm = Params.RangeCm;
+		Params.MaxTargets = 1;
+		Params.bStrikesOneInTurn = true;
+		return Copy;
+	}
+
+	// ONE BLOW, SO NO SHARE OF A RUN LOWERS IT: the slot's own figure is written instead.
+	Params.StrikeLineCm = Params.RangeCm;
+	Params.Duration = 0.0f;
+	Params.Interval = 0.0f;
+	const float OneHit = UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(),
+														  ECataclysmAbilitySlot::Ultimate).DamagePercent;
+	if (OneHit > 0.0f && Copy.DamagePercent > OneHit)
+	{
+		Copy.DamagePercent = OneHit;
+	}
+	return Copy;
+}
+
+float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Held) const
+{
+	const FCataclysmWeaponSkill Skill = AsADeviceCasts(Held);
+
 	// THE SKILL'S OWN REACH, AS ITS ROW STATES IT (S4), and not the type row's: a Strike from the gadget lands only
 	// within its radius of the gadget. A judgement of the writing session: the row's figure and not one an area row
 	// has widened, so the gadget never aims at an enemy its strike would reach only with a row it may lose.
@@ -1622,7 +1684,7 @@ float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Skill) c
 	switch (Skill.Shape)
 	{
 	case ECataclysmSkillShape::Strike:
-		Stated = Skill.Params.RadiusCm;
+		Stated = Skill.Params.StrikeLineCm > 0.0f ? Skill.Params.StrikeLineCm : Skill.Params.RadiusCm;
 		break;
 	case ECataclysmSkillShape::Projectile:
 	case ECataclysmSkillShape::Debuff:
@@ -1632,14 +1694,23 @@ float ACataclysmMinion::SkillGadgetReachCm(const FCataclysmWeaponSkill& Skill) c
 		break;
 	}
 
+	// AN ULTIMATE THAT WOULD HAVE MOVED ITS USER REACHES NO FURTHER THAN IT STATES, so nothing is aimed at beyond it.
+	if (Skill.Params.bStrikesOneInTurn || Skill.Params.StrikeLineCm > 0.0f)
+	{
+		return Stated;
+	}
+
 	// RAISED BY "Gadgets have 20%-40% increased attack range", with this gadget's type tags, as `Spawn` raises a
 	// type's reach; a multiplier of nought or less keeps the stated figure, as there.
 	const float Multiplier = UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_range"), TypeTags);
 	return Stated * (Multiplier > 0.0f ? Multiplier : 1.0f);
 }
 
-bool ACataclysmMinion::SkillGadgetMayCast(const FCataclysmWeaponSkill& Skill)
+bool ACataclysmMinion::SkillGadgetMayCast(const FCataclysmWeaponSkill& Held)
 {
+	// AS A DEVICE CASTS IT, so an Ultimate that would hold or move its user is asked about in the form that does neither.
+	const FCataclysmWeaponSkill Skill = AsADeviceCasts(Held);
+
 	// THE SELF BUFF REFUSAL OF `RepeatsFromARow` IS WHAT IS LEFT OUT HERE, for this caller only (S13). It guards
 	// against a second running copy of a self buff adding a second "more"; the player no longer casts the skill, and
 	// `CastPlayersSkillFromHere` grants none while one this gadget granted still runs.
@@ -1775,7 +1846,7 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	// skill tags inside `Trigger`. AIMED BY THE SKILL'S OWN REACH (S4) AND STARTED FROM HERE by the part a Tyrant's
 	// Minion shares, `StartPlayersSkillFromHere`, since Tyrant's Chains' ten-piece: the self buff's 8 m and its
 	// running copy (S13), the highest-health row and the nearest enemy (S4, S9), and the free start (S1) are there.
-	FCataclysmWeaponSkill AsTheGadgets = Skill;
+	FCataclysmWeaponSkill AsTheGadgets = AsADeviceCasts(Skill);
 	AsTheGadgets.Tags.AddTag(DeployableTag());
 	// AND `Type.Gadget` SINCE 2026-11-25, so a row meaning gadgets alone reaches the gadget's cast as a row naming
 	// `Type.Deployable` does. A skill trap's cast carries neither (M5).
@@ -4189,7 +4260,7 @@ bool ACataclysmMinion::CastPlayersUltimateFromHere()
 	// THE COMMANDER'S OWN ROW AS IT STANDS, WITH NO TAG ADDED (T1), so it is priced at the commander's numbers and no
 	// gadget or minion row reaches it; this minion is no skill gadget, so `SkillGadgetCasting` answers null for it.
 	// AIMED BY THE SKILL'S OWN REACH (T5) and started from here by the skill gadget's own path (T4, T5, #7).
-	const FCataclysmWeaponSkill Skill = *Held;
+	const FCataclysmWeaponSkill Skill = AsADeviceCasts(*Held);
 	if (!StartPlayersSkillFromHere(Player, Skill, SkillGadgetReachCm(Skill)))
 	{
 		return false;
@@ -5513,7 +5584,7 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// THE PLAYER'S OWN ROW, WITH `Type.Trap` ADDED AND NOT `Type.Deployable` (M5), so the trap rows reach it and the
 	// gadget rows do not (a trap is not a gadget, 2026-10-07). AT THE ENEMY FROM HERE, OR FROM THE ENEMY'S PLACE; with
 	// no enemy, at this trap's own place (T11).
-	FCataclysmWeaponSkill AsTheTraps = Skill;
+	FCataclysmWeaponSkill AsTheTraps = AsADeviceCasts(Skill);
 	AsTheTraps.Tags.AddTag(TagOfATrap());
 	// AND NEVER A TRAP AGAIN: a row stating `PlacesTrap=1` (W8, issue #2972) is cast for what it does, its strike or its
 	// shot, and does not place another trap. A W8 trap holds its row with the flag already off; a converted slot that
@@ -5530,8 +5601,11 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// A W8 TRAP BY ITS ROW'S SHAPE INSTEAD, whatever its slot (issue #2972): a strike from the triggering enemy's place, a
 	// shot from the trap at that enemy, and a strike that pulls or drags from the trap, so it hauls to the trap
 	// (`RowTrapCastsFromItsEnemy`, ruled 2026-11-28). The slot sentences below are the converted slots'.
+	// A LINE GOES FROM THE TRAP TOWARD ITS ENEMY, whatever the slot: from the enemy's place it would begin where it leads.
 	const bool bFromThePlace = !Enemy
-		|| (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill, Theirs) : SkillTrapCastsAroundItsEnemy(SentenceSlot));
+		|| (AsTheTraps.Params.StrikeLineCm <= 0.0f
+			&& (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill, Theirs)
+										 : SkillTrapCastsAroundItsEnemy(SentenceSlot)));
 	// THE BASIC ATTACK AND THE HEAVY "FIRE ... AT THE NEAREST ENEMY" (ruled 2026-10-21): at the nearest living enemy now,
 	// which the triggering enemy usually is; the slots cast around it keep the triggering enemy. A W8 TRAP KEEPS THE
 	// TRIGGERING ENEMY: its rows name "the first enemy" to come near, never the nearest.
