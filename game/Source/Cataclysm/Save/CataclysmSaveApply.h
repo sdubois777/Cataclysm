@@ -90,6 +90,14 @@ public:
 	 */
 	static TSubclassOf<ACataclysmEnemyCharacter> ClassForArchetype(FName ArchetypeRow);
 
+	/**
+	 * Whether a saved creature is put back as `Class` BY ITS ARCHETYPE ROW. False for what is no creature class to spawn,
+	 * for a class that reads its parent's row, and for what the dungeon puts back by its own record: a floor source, a
+	 * Risen of the Death arena, and the Corrupted Stalker with its double. No two classes this answers true for may name one
+	 * row: `ClassForArchetype` gives the first of them and logs the second.
+	 */
+	static bool IsPutBackByItsRow(const UClass* Class);
+
 	/** Every archetype name a class currently claims, for a test to walk. */
 	static TArray<FName> KnownArchetypes();
 

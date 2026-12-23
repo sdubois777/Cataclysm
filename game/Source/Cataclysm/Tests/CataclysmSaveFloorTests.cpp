@@ -264,6 +264,23 @@ bool FCataclysmSaveArchetypesMapToClasses::RunTest(const FString&)
 {
 	const TArray<FName> Known = FCataclysmSaveApply::KnownArchetypes();
 
+	// NO TWO CLASSES THAT ARE PUT BACK BY THEIR ROW NAME ONE ROW, the empty name included, which only the training dummy's
+	// class may hold. Until 2026-12-23 the Corrupted Stalker held it too, and the game wrote a warning at each load.
+	TMap<FName, FString> Claimed;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (!FCataclysmSaveApply::IsPutBackByItsRow(*It))
+		{
+			continue;
+		}
+		const FName Row = It->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow;
+		const FString* First = Claimed.Find(Row);
+		TestFalse(FString::Printf(TEXT("'%s' is the row of %s alone, and not of %s too"), *Row.ToString(),
+								  First ? **First : TEXT("one class"), *It->GetName()), First != nullptr);
+		Claimed.Add(Row, It->GetName());
+	}
+	TestEqual(TEXT("and each of them is in the map"), Claimed.Num(), Known.Num());
+
 	if (!TestTrue(TEXT("at least one creature class was found at all"), Known.Num() > 0))
 	{
 		return false;
