@@ -20,6 +20,8 @@ BOXES = {
     "arm": (0.0, 0.375, 1.0, 0.125),
     "neck": (0.0, 0.25, 0.5, 0.125),
     "handle": (0.5, 0.3125, 0.5, 0.0625),
+    "wand": (0.5, 0.25, 0.5, 0.0625),
+    "plait": (0.5, 0.0, 0.5, 0.0625),
     "eyeball": (0.0, 0.0, 0.25, 0.25),
     "lids": (0.25, 0.0, 0.25, 0.25),
     "tooth_1": (0.5, 0.19, 0.25, 0.06),
@@ -130,11 +132,11 @@ class MouthPlan:
 
 SWALLOW = MouthPlan(
     100.0,
-    ((3, -168), (15, -163), (26, -140), (37, -110), (50, -80), (62, -52), (71, -27), (78, -7), (87, 7), (98, 3), (104, -13), (100, -42), (88, -76),
-     (69, -110), (50, -140), (37, -163), (26, -178), (6, -184)),
-    8, 30, (9, 10),
-    ((27, -5, 41, 4, 3, 0.22), (29, -24, 35, 3, 3, -0.10), (27, -45, 30, 3, 2, -0.35), (23, -68, 24, 3, 2, -0.6), (18, -92, 18, 3, 2, -0.8)),
-    feelers=7, eyes=6, upright=True)
+    ((3, -168), (15, -163), (26, -140), (37, -110), (50, -80), (62, -52), (71, -27), (77, -9), (86, 7), (100, 6), (111, -11), (106, -31), (99, -44), (101, -62),
+     (90, -92), (66, -124), (45, -154), (28, -176), (6, -184)),
+    8, 40, (8, 11),
+    ((26, -7, 42, 4, 4, 0.20), (28, -25, 35, 3, 3, -0.10), (26, -46, 30, 3, 2, -0.35), (22, -68, 24, 3, 2, -0.6), (16, -92, 18, 3, 2, -0.8)),
+    feelers=5, eyes=5, upright=True)
 
 FLOOR = MouthPlan(
     20.0,
@@ -158,6 +160,29 @@ class Mouth:
         self.gone, self.dense = gone, dense
         self.phase = self.rng.uniform(0, 2 * np.pi, 8)
         self.lean = self.rng.uniform(-1, 1, 3)
+        # CREASES cross the lip at uneven distances, each as wide and as deep as it likes; at three places the rim is torn.
+        count = 13 if plan.columns > 20 else 7
+        gaps = self.rng.uniform(0.45, 1.55, count)
+        self.creases = np.stack((2 * np.pi * np.cumsum(gaps) / gaps.sum(), self.rng.uniform(0.05, 0.13, count), self.rng.uniform(0.35, 1.0, count)), 1)
+        torn = self.rng.choice(count, 3, replace=False)
+        self.tears = self.creases[torn] * (1, 0.9, 0) + (0, 0.02, 0) + np.stack((0 * gaps[:3], 0 * gaps[:3], self.rng.uniform(0.6, 1.0, 3)), 1)
+        fine = np.linspace(0, 2 * np.pi, 2001)
+        crowd = np.r_[0, np.cumsum(1 + 1.6 * self.marks(fine, self.creases, 1.7)[1:] + 1.4 * self.marks(fine, self.tears, 1.7)[1:])]
+        self.crowd, self.fine = crowd / crowd[-1], fine
+
+    @staticmethod
+    def marks(turn, which, wide=1.0):
+        """How deep a point lies in the nearest of some creases, 0 to 1."""
+        deep = np.zeros_like(np.asarray(turn, float))
+        for middle, width, strong in which:
+            gap = (turn - middle + np.pi) % (2 * np.pi) - np.pi
+            deep = np.maximum(deep, strong * np.exp(-((gap / (width * wide)) ** 2)))
+        return deep
+
+    def column(self, share):
+        """The turn at a share of the way round. Columns stand closer where the lip is creased or torn."""
+        whole = np.floor(share)
+        return 2 * np.pi * whole + np.interp(share - whole, self.crowd, self.fine)
 
     def way(self, share):
         """`share` runs from 0 at the bottom of the throat over 0.5 at the crest of the lip to 1 at the outer edge."""
@@ -188,24 +213,36 @@ class Mouth:
         off = np.asarray(lift, float) / plan.size * 100
         outside = step(share, 0.47, 0.60)
         # NOTHING ON IT IS EVEN: the lip runs in slow waves, and sinews of unequal strength run down the outside.
-        waves = 0.045 * np.sin(2 * turn + p[0]) + 0.035 * np.sin(3 * turn + p[1]) + 0.022 * np.sin(5 * turn + p[2])
+        waves = 0.040 * np.sin(2 * turn + p[0]) + 0.030 * np.sin(3 * turn + p[1]) + 0.024 * np.sin(5 * turn + p[2]) + 0.013 * np.sin(8 * turn + p[4])
+        # THE LIP IS NOT EQUALLY THICK: between two creases it swells, each part by its own measure.
+        lip = np.exp(-(((share - 0.555) / 0.095) ** 2))
+        lumps = lip * (4.0 * np.sin(4 * turn + p[5]) + 3.5 * np.sin(7 * turn + p[6]) + 2.5 * np.sin(11 * turn + p[0]))
+        creased, torn = self.marks(turn, self.creases), self.marks(turn, self.tears)
+        uneven = (lumps - 11.0 * creased * lip) * (0.7 if plan.depth < 60 else 1.0)
         cords = np.zeros_like(r)
         for k in range(9):
             middle = 2 * np.pi * (k + 0.35 * np.sin(p[3] + 2.1 * k)) / 9 + 0.35 * np.sin(p[4] + k) * (share - 0.5)
             gap = (turn - middle + np.pi) % (2 * np.pi) - np.pi
             cords = np.maximum(cords, (0.55 + 0.45 * np.sin(p[5] + 3.3 * k)) * np.exp(-((gap / 0.20) ** 2)))
         swell = plan.cords * (cords - 0.35) * outside * (1 - step(share, 0.90, 1.0))
-        r = r * (1 + waves) + swell
+        # How thick the flesh is outside the hollow; what makes the rim uneven moves both, so the lips still meet when shut.
+        near = step(h, plan.line[plan.lip][1] - plan.depth, plan.line[plan.lip - 1][1])
+        flesh = np.maximum(r - self.inner(np.minimum(h, plan.line[plan.lip - 1][1])), 0) * (1 + waves)
+        r = r * (1 + waves) - along[..., 1] * uneven
+        h = h + along[..., 0] * uneven
+        hollow = r - flesh
+        r = r + swell + 9.0 * torn * np.exp(-(((share - 0.49) / 0.06) ** 2))
         h = h + (4.5 * np.sin(3 * turn + p[6]) + 3.0 * np.sin(4 * turn + p[7])) * np.exp(-(((share - 0.5) / 0.16) ** 2)) * (0.6 if plan.depth < 60 else 1.0)
+        h = h - 17.0 * torn * np.exp(-(((share - 0.50) / 0.07) ** 2)) * (0.6 if plan.depth < 60 else 1.0)
         r, h = r - along[..., 1] * off, h + along[..., 0] * off
         side, back = np.cos(turn), np.sin(turn)
         opened = np.stack((r * side + self.lean[0] * 3, r * back * plan.tall, h), -1)
         # SHUT: each lip comes to the middle and a little forward, the corners stay where they are.
-        near = step(h, plan.line[plan.lip][1] - plan.depth, plan.line[plan.lip][1])
-        hollow = np.minimum(self.inner(np.minimum(h, plan.line[plan.lip - 1][1])) * (1 + waves), r)
         shut_back = hollow * (1 - 1.03 * near) + (r - hollow) * (1 - 0.30 * near)
         forward = near * (13.0 * np.abs(back) ** 0.8 - 5.0) * (0.55 if plan.depth < 60 else 1.0)
-        bow = near * (5.0 * np.sin(1.6 * side + p[1]) + 2.5 * np.sin(4.0 * side + p[2]))
+        bow = near * (6.5 * np.sin(1.9 * side + p[1]) + 4.0 * np.sin(4.6 * side + p[2]))
+        # THE CORNERS STAY BLUNT, or the shut mouth has the outline of human lips.
+        back = np.sign(back) * np.abs(back) ** (1 - 0.42 * near * outside)
         closed = np.stack((r * side * (1 - 0.07 * near) + self.lean[0] * 3, (shut_back * back) * plan.tall + bow, h + forward), -1)
         return opened * plan.size / 100, closed * plan.size / 100
 
@@ -217,41 +254,59 @@ class Mouth:
         return np.stack((-back, side, out), -1)
 
 
+#: The picture of the mouth runs a little further than once round, so that a seam of any width fits in.
+ROUND = 1.05
+
+
+def _mouth_picture(turn, share):
+    x0, y0, wide, high = BOXES["mouth"]
+    return x0 + wide * (0.002 + 0.996 * turn / (2 * np.pi * ROUND)), y0 + high * (0.004 + 0.992 * share)
+
+
 def mouth_skin(m: Mouth) -> Body:
     plan = m.plan
     inside, outside = plan.rows
-    share = np.r_[np.linspace(0, 0.5, inside + 1)[:-1] ** 0.9 * 0.5**0.1, 0.5 + 0.5 * np.linspace(0, 1, outside + 1) ** 1.05]
+    share = np.r_[np.linspace(0, 0.5, inside + 1)[:-1] ** 0.9 * 0.5**0.1, 0.5 + 0.5 * np.linspace(0, 1, outside + 1) ** 1.30]
     columns = plan.columns
-    turn = np.linspace(0, 2 * np.pi, columns + 1)
-    s, t = np.meshgrid(share, turn[:-1], indexing="ij")
+    s, j = np.meshgrid(share, np.arange(columns + 1), indexing="ij")
     # EVERY SECOND RING STANDS HALF A FACE FURTHER, so that the triangles do not lie in rows.
-    t = t + (np.arange(len(share)) % 2)[:, None] * np.pi / columns
-    opened, closed = m.place(t.ravel(), s.ravel())
-    x0, y0, wide, high = BOXES["mouth"]
+    t = m.column((j + 0.5 * (np.arange(len(share)) % 2)[:, None]) / columns)
+    spot = np.stack(_mouth_picture(t, s), -1)
+    opened, closed = m.place(t[:, :-1].ravel(), s[:, :-1].ravel())
     faces, places = [], []
-
-    def spot(i, j):
-        return (x0 + wide * ((j + 0.5 * (i % 2)) / (columns + 0.5)), y0 + high * (0.004 + 0.992 * share[i]))
-
     for i in range(len(share) - 1):
-        for j in range(columns):
-            a, b = i * columns + j, i * columns + (j + 1) % columns
+        for k in range(columns):
+            a, b = i * columns + k, i * columns + (k + 1) % columns
             c, d = a + columns, b + columns
-            four = ((spot(i, j)), (spot(i, j + 1)), (spot(i + 1, j)), (spot(i + 1, j + 1)))
+            four = [tuple(spot[x]) for x in ((i, k), (i, k + 1), (i + 1, k), (i + 1, k + 1))]
             if i % 2 == 0:
                 faces += [(a, c, b), (b, c, d)]
                 places += [(four[0], four[2], four[1]), (four[1], four[2], four[3])]
             else:
                 faces += [(a, c, d), (a, d, b)]
                 places += [(four[0], four[2], four[3]), (four[0], four[3], four[1])]
-    deep = np.clip(1 - s.ravel() * 2, 0, 1)
+    deep = np.clip(1 - s[:, :-1].ravel() * 2, 0, 1)
     return body(m.world(opened), m.world(closed), faces, places, late=deep, glow=step(deep, 0.42, 0.85), fold=deep**0.8)
+
+
+def mouth_sheet(m: Mouth, columns=150, rows=110) -> Body:
+    """The same skin finely divided and open at its seam, only to photograph the folds onto: it fills the whole picture."""
+    share, turn = np.linspace(0, 1, rows), np.linspace(0, 2 * np.pi * ROUND, columns)
+    s, t = np.meshgrid(share, turn, indexing="ij")
+    corners, _ = m.place(t.ravel(), s.ravel())
+    spot = np.stack(_mouth_picture(t.ravel(), s.ravel()), -1)
+    faces = [(k, k + columns, k + columns + 1, k + 1) for i in range(rows - 1) for k in range(i * columns, i * columns + columns - 1)]
+    return body(m.world(corners), m.world(corners), faces, [tuple(tuple(spot[k]) for k in face) for face in faces])
+
+
+#: A tooth's thickness along its length: a swollen gum up to a fifth, then the bone.
+TOOTH = ((0, 0.05, 0.11, 0.16, 0.21, 0.6, 0.9, 1.0), (0.150, 0.190, 0.185, 0.150, 0.118, 0.080, 0.030, 0.002))
 
 
 def tooth(sides, stops, seed_turn=0.0):
     """One tooth of length 1 standing on nought along the third direction and bent towards the second. It ends in one corner."""
     stops = np.asarray(stops, float)
-    thick = np.interp(stops, (0, 0.10, 0.20, 0.6, 0.9), (0.150, 0.150, 0.120, 0.080, 0.03))
+    thick = np.interp(stops, *TOOTH)
     turn = 2 * np.pi * np.arange(sides) / sides + seed_turn
     ring = np.stack((np.cos(turn), 0.8 * np.sin(turn)), -1)
     corners = np.array([(r * x, r * y + 0.20 * t * t, t) for t, r in zip(stops, thick, strict=True) for x, y in ring] + [(0, 0.22, 1.0)])
@@ -271,7 +326,7 @@ def fine_tooth(around=72, down=260):
     """The same tooth with its grooves and the wrinkled gum round its root, to be photographed."""
     along, turn = np.linspace(0, 1, down), np.linspace(0, 2 * np.pi, around, endpoint=False)
     t, a = (x.ravel() for x in np.meshgrid(along, turn, indexing="ij"))
-    r = np.interp(t, (0, 0.10, 0.15, 0.19, 0.6, 0.9, 1), (0.150, 0.160, 0.150, 0.118, 0.080, 0.03, 0.002))
+    r = np.interp(t, *TOOTH) + 0.012 * np.sin(5 * a + 1) * (t < 0.17)
     grooves = ridges(np.stack((np.cos(a) * 3, np.sin(a) * 3, t * 5), -1), 0.9, 4, 2)
     r = r * (1 + 0.10 * (grooves - 0.6))
     return np.stack((r * np.cos(a), 0.8 * r * np.sin(a) + 0.20 * t * t, t), -1), _grid(down, around)[:, ::-1], {"tip": t}
@@ -304,7 +359,21 @@ def turned(out, bend):
     return np.stack((np.cross(y, z), y, z), 1)
 
 
-STOPS = {3: (0.0, 0.2, 0.62), 2: (0.0, 0.45)}
+STOPS = {4: (0.0, 0.10, 0.21, 0.62), 3: (0.05, 0.21, 0.62), 2: (0.05, 0.42)}
+
+
+def _broken(corners, sides, at, rng):
+    """A tooth broken off at a share of its length: what is above it falls onto a slanting, splintered end."""
+    out = corners.copy()
+    over = out[:, 2] > at
+    over[-1 - sides :] = True  # the last ring may stand below the break, and is then drawn up to it
+    wide = np.interp(at, *TOOTH)
+    from_middle = out[over, :2] - (0, 0.20) * out[over, 2:3] ** 2
+    from_middle /= np.maximum(np.linalg.norm(from_middle, axis=1, keepdims=True), 0.03)
+    out[over, :2] = from_middle * wide + (0, 0.20 * at * at)
+    out[over, 2] = at + rng.uniform(-0.07, 0.07, over.sum())
+    out[-1] = (0, 0.20 * at * at, at - 0.05)
+    return out
 
 
 def mouth_teeth(m: Mouth) -> list[Body]:
@@ -323,21 +392,26 @@ def mouth_teeth(m: Mouth) -> list[Body]:
                     continue
                 size = long * plan.size / 100 * rng.uniform(0.78, 1.16) * (0.72 + 0.28 * np.abs(np.sin(turn)))
                 (root,), (root_shut,) = m.place([turn], [share])
-                size *= 0.5 if 1 <= fault < 2 else 1
-                slip = rng.normal(0, 0.24 if 2 <= fault < 3.5 else 0.06, 3)
+                # SOME ARE NEW AND SMALL, some are broken, and all lean their own way.
+                size *= rng.uniform(0.40, 0.60) if 1 <= fault < 4 else 1
+                broken = rng.uniform(0.42, 0.66) if 4 <= fault < 7 else 0
+                slip = rng.normal(0, 0.24 if 7 <= fault < 10 else 0.10, 3)
                 inward = -np.array((root[0] * 0.80, root[1], 0.0))
                 inward /= np.linalg.norm(inward)
                 way = inward + (0, 0, lean_out) + slip
                 bend = np.array((0, 0, -1.0)) if ring else np.array((0, 0, -0.5)) + inward * 0.2
                 # SHUT: a lip's teeth reach across to the other lip and stand out in front of it.
-                across = np.array((-0.22 * np.cos(turn), -jaw * 1.0, 0.95 - 0.55 * ring)) + slip
+                # The first ring comes out BETWEEN the lips and only then bends over the other one.
+                across = np.array((-0.22 * np.cos(turn), -jaw * (1.0 if ring else 0.42), 1.0 if not ring else 0.95 - 0.55 * ring)) + slip * 0.7
                 roots, ways, bends = [], [], []
                 for at, w, b in ((root, way, bend), (root_shut, across, np.array((0, -jaw * 0.6, -1.0)))):
                     f = turned(w, b)
-                    roots.append(at - f[:, 2] * size * 0.07)
+                    roots.append(at - f[:, 2] * size * 0.09)
                     ways.append(f)
                     bends.append(b)
                 corners, faces, spots = tooth(sides, STOPS[rows], rng.uniform(0, 6.28))
+                if broken:
+                    corners = _broken(corners, sides, broken, rng)
                 wide = rng.uniform(0.85, 1.2) * (1.0 if ring else 1.12)
                 corners = corners * (wide, wide, 1.0) * size
                 x0, y0, w, h = BOXES[f"tooth_{5 if ring == len(plan.teeth) - 1 and ring > 2 else ring + 1}"]
@@ -374,7 +448,7 @@ def mouth(plan: MouthPlan, seed: int) -> Body:
         turn, share = rng.normal(np.pi / 2, 0.75), rng.uniform(0.61, 0.90)
         if all(np.hypot(turn - a, (share - b) * 5) > 0.42 for a, b in taken):
             size = plan.size * (0.115 if not taken else rng.uniform(0.035, 0.075))
-            parts.append(set_on(small_eye(seed * 10 + len(taken), rng.uniform(0.45, 1.0)), m, turn, share, size, rng.uniform(-0.7, 0.7), size * 0.15))
+            parts.append(set_on(small_eye(seed * 10 + len(taken), rng.uniform(0.45, 1.0), True), m, turn, share, size, rng.uniform(-0.7, 0.7), size * 0.15))
             taken.append((turn, share))
     return join(parts)
 
@@ -430,20 +504,23 @@ def fine_mouth(plan: MouthPlan, seed: int, around=1500, down=900):
     share = np.linspace(0, 1, down)
     turn = np.linspace(0, 2 * np.pi, around, endpoint=False)
     s, t = (x.ravel() for x in np.meshgrid(share, turn, indexing="ij"))
-
-
-    inside, rim = 1 - step(s, 0.44, 0.52), np.exp(-(((s - 0.5) / 0.055) ** 2))
+    inside, rim = 1 - step(s, 0.44, 0.52), np.exp(-(((s - 0.54) / 0.085) ** 2))
     outside = 1 - inside
     ring = np.stack((np.cos(t) * 100, np.sin(t) * 100, s * 380), -1)
-    # FOLDS run across the lip into the mouth, each its own width, and die out down the outside.
+    # FOLDS run across the lip into the mouth, each its own width, and die out down the outside. Between them the skin is crumpled.
     folds = ridges(ring * (1, 1, 0.16) + 3 * np.sin(ring[:, ::-1] / 17), 13.0, 3, 2)
     sinew = ridges(ring * (1, 1, 0.22) + 5 * np.sin(ring[:, ::-1] / 29), 21.0, 8, 3)
+    crumpled = ridges(ring * (1, 1, 0.7) + 4 * np.sin(ring[:, ::-1] / 11), 7.5, 14, 3)
     rings_ = np.sin(s * 118 + 1.6 * np.sin(3 * t + 1) + noise(ring, 30, 4) * 2)
-    lift = 2.6 * (folds - 0.62) * (0.35 + rim) + 3.4 * (sinew - 0.62) * outside + 1.0 * rings_ * inside
+    creased, torn = m.marks(t, m.creases, 0.45) * np.exp(-(((s - 0.55) / 0.12) ** 2)), m.marks(t, m.tears, 0.55) * np.exp(-(((s - 0.51) / 0.09) ** 2))
+    lift = 3.4 * (folds - 0.62) * (0.35 + rim) + 3.4 * (sinew - 0.62) * outside + 1.7 * (crumpled - 0.62) + 1.0 * rings_ * inside - 2.2 * creased - 2.6 * torn
+    # THE GUM swells in uneven beads where the first two rings of teeth stand.
+    gum = sum(np.exp(-(((s - m.share_at(deep_)) / 0.016) ** 2)) for deep_ in (plan.teeth[0][1] + 1, plan.teeth[1][1]))
+    lift += gum * (2.0 + 1.6 * np.sin(26 * t + 2.0 * np.sin(3 * t + 1)))
     # WARTS of every size sit outside in groups.
     rng = np.random.default_rng(seed + 900)
     warts = np.zeros(len(s))
-    for _ in range(170):
+    for _ in range(300):
         a, b = rng.uniform(0, 2 * np.pi), 0.54 + 0.42 * rng.beta(1.2, 1.7)
         if noise(np.array([(np.cos(a) * 100, np.sin(a) * 100, b * 380)]), 60, 12)[0] < -0.12:
             continue
@@ -454,12 +531,13 @@ def fine_mouth(plan: MouthPlan, seed: int, around=1500, down=900):
         near = far < 2.2
         warts[near] = np.maximum(warts[near], size * 0.42 * np.exp(-(far[near] ** 2) * 1.3))
     lift += warts
-    cuts = np.clip(0.52 - np.minimum(folds + 0.35 * (1 - rim), sinew + 0.3 * inside), 0, 1)
+    cuts = np.clip(0.52 - np.minimum(np.minimum(folds + 0.35 * (1 - rim), sinew + 0.3 * inside), crumpled + 0.12), 0, 1) + 0.35 * np.maximum(creased, torn)
+    ridge = step(np.maximum(folds * (0.6 + 0.4 * rim), np.maximum(sinew * outside, crumpled * 0.9)), 0.66, 0.90)
     fine, _ = m.place(t, s, lift * plan.size / 100)
     deep = np.clip((0.5 - s) * 2, 0, 1) * inside
     faces = _grid(down, around)
     layers = {"open": np.clip(1 - 1.7 * cuts - 0.80 * deep**0.8, 0, 1), "rim": rim * 0.8 + 0.3 * np.clip(warts / 1.6, 0, 1), "throat": step(deep, 0.42, 0.85),
-              "inside": inside}
+              "inside": inside, "wet": np.clip(ridge + np.clip(warts / 1.6, 0, 1) + gum, 0, 1)}
     return fine, faces, layers, m
 
 
@@ -478,7 +556,7 @@ def arm_thickness(along, seed=0):
     """How thick an arm is along its length: a swollen root, unequal muscles, and an end drawn out to a point."""
     t = np.asarray(along, float)
     p = np.random.default_rng(seed + 40).uniform(0, 6.28, 3)
-    lumps = 1 + 0.07 * np.sin(t * 13 + p[0]) + 0.05 * np.sin(t * 29 + p[1])
+    lumps = 1 + 0.10 * np.sin(t * 11 + p[0]) + 0.07 * np.sin(t * 27 + p[1]) + 0.04 * np.sin(t * 61 + p[2])
     return ARM_THICK * (1 - 0.945 * t**0.82) * lumps * (1 + 0.55 * np.exp(-t / 0.045))
 
 
@@ -577,10 +655,15 @@ def handle(seed=1, sides=9) -> Body:
 
 
 def handle_skin(stops, sides) -> Body:
+    return _rod(handle_place, "handle", stops, sides)
+
+
+def _rod(place, box, stops, sides) -> Body:
+    """A rod along +X whose picture runs once along the box."""
     turn = 2 * np.pi * np.arange(sides) / sides
     t, a = (x.ravel() for x in np.meshgrid(stops, turn, indexing="ij"))
-    corners, _ = handle_place(a, t)
-    x0, y0, wide, high = BOXES["handle"]
+    corners, _ = place(a, t)
+    x0, y0, wide, high = BOXES[box]
     faces, places = [], []
     for i in range(len(stops) - 1):
         for j in range(sides):
@@ -611,9 +694,96 @@ def fine_handle(around=400, down=1700):
     return corners, _grid(down, around)[:, ::-1], layers
 
 
+# the whip's own lash, and the wand: for every Cataclysm ------------------------------------------------------------------------
+
+PLAIT_TURN = 34.0  # how many centimetres of the plaited leather the picture holds; it runs to and fro along the lash
+
+
+def plait(seed=1, long=ARM_LONG, sides=6, rows=46) -> Body:
+    """The lash of worn leather, straight along +Z like an arm so that the same movement bends it. Its last part is a loose cord."""
+    along = np.linspace(0, 1, rows)
+    turn = 2 * np.pi * np.arange(sides) / sides
+    t, a = (x.ravel() for x in np.meshgrid(along, turn, indexing="ij"))
+    p = np.random.default_rng(seed + 1300).uniform(0, 6.28, 3)
+    r = np.interp(t, (0, 0.05, 0.80, 0.86, 0.875, 0.89, 0.99, 1), (1.35, 1.20, 0.52, 0.45, 0.72, 0.32, 0.20, 0.05)) * (1 + 0.06 * np.sin(t * 90 + p[0]))
+    corners = np.stack((r * np.cos(a) + 0.5 * np.sin(t * 13 + p[1]), r * np.sin(a) + 0.4 * np.sin(t * 9 + p[2]), t * long), -1)
+    x0, y0, wide, high = BOXES["plait"]
+    faces, places = [], []
+    for i in range(rows - 1):
+        # TO AND FRO, always the whole way between two rings, so that no face runs past the picture's end.
+        step_ = max(1, round(PLAIT_TURN / (long / (rows - 1))))
+        far = [abs((k + step_) % (2 * step_) - step_) / step_ for k in (i, i + 1)]
+        for j in range(sides):
+            n = (j + 1) % sides
+            faces.append((i * sides + j, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + j))
+            u, v = [x0 + wide * (0.01 + 0.98 * k) for k in far], [y0 + high * (0.05 + 0.90 * k / sides) for k in (j, j + 1)]
+            places.append(((u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])))
+    return body(corners, corners, faces, places, sway=t**1.5, along=t)
+
+
+def plait_place(turn, share, lift=0.0):
+    r = 1.0 + lift
+    return np.stack((PLAIT_TURN * share, r * np.cos(turn), r * np.sin(turn)), -1), None
+
+
+def fine_plait(around=300, down=2000):
+    """Four strands over and under each other, cracked and rubbed."""
+    t, a = (x.ravel() for x in np.meshgrid(np.linspace(0, 1, down), np.linspace(0, 2 * np.pi, around, endpoint=False), indexing="ij"))
+    x = PLAIT_TURN * t
+    one, two = (2 * a / (2 * np.pi) + x / 3.1) % 1.0, (2 * a / (2 * np.pi) - x / 3.1) % 1.0
+    up = [np.sin(np.pi * k) ** 0.7 for k in (one, two)]
+    over = np.sin(2 * np.pi * (x / 3.1 * 2)) * 0.18
+    lift = 0.24 * np.maximum(up[0] * 0.85 + over * up[0], up[1] * 0.85 - over * up[1])
+    at = np.stack((x, np.cos(a), np.sin(a)), -1)
+    cracks = ridges(at * (1, 1.4, 1.4), 0.42, 15, 3)
+    lift = lift + 0.035 * (cracks - 0.6)
+    corners, _ = plait_place(a, t, lift - 0.12)
+    return corners, _grid(down, around)[:, ::-1], {"open": step(lift, 0.05, 0.17), "rim": step(lift, 0.15, 0.24), "iron": np.zeros(len(t))}
+
+
+WAND_FROM, WAND_TO = -9.0, 31.0
+WAND_STOPS = (-9.0, -8.7, -7.4, -6.2, -5.4, -4.4, -2.0, 1.0, 4.0, 6.4, 6.9, 8.6, 9.2, 11.5, 14.0, 16.0, 18.5, 21.5, 24.0, 24.6, 26.0, 27.5, 29.4, 31.0)
+WAND_THICK = (0.2, 0.85, 1.25, 1.05, 0.80, 0.98, 1.10, 1.18, 1.05, 0.95, 1.32, 1.28, 0.90, 0.84, 1.02, 0.78, 0.72, 0.66, 0.62, 0.88, 0.72, 0.52, 0.30, 0.03)
+
+
+def wand_place(turn, share, lift=0.0):
+    """A crooked branch of dark wood with an iron band above the grip and another that holds a splinter of bone at the tip."""
+    turn, share = np.broadcast_arrays(np.asarray(turn, float), np.asarray(share, float))
+    x = WAND_FROM + (WAND_TO - WAND_FROM) * share
+    iron = ((x > 6.6) & (x < 8.9)) | ((x > 24.2) & (x < 25.6))
+    bone_ = x >= 25.6
+    r = np.interp(x, WAND_STOPS, WAND_THICK)
+    r = r * np.where(iron, 1 + 0.04 * np.sin(3 * turn + x), 1 + 0.10 * np.sin(2 * turn + 0.45 * x) + 0.07 * np.sin(3 * turn - 0.7 * x + 1)) + lift
+    # IT GREW and was not turned on a lathe: it goes aside at each knot.
+    off_y, off_z = 0.55 * np.sin(x / 5.1 + 0.4) + 0.25 * np.sin(x / 2.3), 0.70 * np.sin(x / 7.3 + 2.0) + 0.20 * np.sin(x / 2.9 + 1)
+    return np.stack((x, r * np.cos(turn) + off_y, r * np.sin(turn) + off_z), -1), (iron, bone_)
+
+
+def wand(sides=7) -> Body:
+    return _rod(wand_place, "wand", (np.array(WAND_STOPS) - WAND_FROM) / (WAND_TO - WAND_FROM), sides)
+
+
+def fine_wand(around=360, down=2000):
+    t, a = (x.ravel() for x in np.meshgrid(np.linspace(0, 1, down), np.linspace(0, 2 * np.pi, around, endpoint=False), indexing="ij"))
+    _, (iron, bone_) = wand_place(a, t)
+    x = WAND_FROM + (WAND_TO - WAND_FROM) * t
+    at = np.stack((x, np.cos(a), np.sin(a)), -1)
+    grain = ridges(at * (0.13, 1, 1) + 0.05 * np.sin(at[:, ::-1] * 3), 0.36, 21, 3)
+    knots = np.zeros(len(t))
+    for where, side, size in ((-3.2, 1.1, 0.55), (3.1, 4.0, 0.45), (13.8, 2.2, 0.70), (19.4, 5.1, 0.40)):
+        far = np.hypot(x - where, (a - side + np.pi) % (2 * np.pi) - np.pi) / size
+        knots = np.maximum(knots, np.exp(-((far - 0.8) ** 2) / 0.10))
+    dents = 0.035 * noise(at, 0.7, 8)
+    lift = np.where(iron, dents, np.where(bone_, 0.05 * (grain - 0.6), 0.15 * (grain - 0.62) + 0.10 * knots))
+    corners, _ = wand_place(a, t, lift)
+    dark = np.clip(0.55 - grain, 0, 1) * ~iron
+    return corners, _grid(down, around)[:, ::-1], {"open": np.clip(1 - 2.0 * dark, 0, 1), "rim": np.where(iron, np.clip(dents * 12 + 0.35, 0, 1), step(grain, 0.6, 0.85)),
+                                                 "iron": iron.astype(float), "tip": bone_.astype(float)}
+
+
 def feeler(rng, long, thick) -> Body:
     """A short arm that is bent for good, to be set on a skin."""
-    made = arm(int(rng.integers(1, 9)), long, thick / ARM_THICK, 4, 8)
+    made = arm(int(rng.integers(1, 9)), long, thick / ARM_THICK, 4, 7)
     low, middle, tip = rng.uniform(-40, 40), rng.uniform(-70, 70), rng.uniform(-120, 120)
     made.open = made.shut = bent(made.open, made.along, long, low, middle, tip)
     return made
@@ -659,7 +829,8 @@ def fine_arm(seed=1, around=260, down=2600):
     skin = np.stack((np.cos(a) * r, np.sin(a) * r, t * ARM_LONG), -1)
     grooves = ridges(skin * (1, 1, 0.30) + 1.5 * np.sin(skin[:, ::-1] / 9), 7.0, 5, 3)
     rings_ = ridges(np.stack((a * 1.2, np.zeros_like(a), t * ARM_LONG / 3.2 + np.sin(a * 2)), -1), 1.0, 9, 2)
-    lift = r * (0.13 * (grooves - 0.6) * (1 - 0.6 * under) + 0.05 * (rings_ - 0.6))
+    crumpled = ridges(skin * (1, 1, 0.55) + 1.2 * np.sin(skin[:, ::-1] / 5), 3.4, 11, 3)
+    lift = r * (0.17 * (grooves - 0.6) * (1 - 0.6 * under) + 0.06 * (rings_ - 0.6) + 0.07 * (crumpled - 0.6))
     rng = np.random.default_rng(seed + 60)
     warts, cup, edge = np.zeros(len(t)), np.zeros(len(t)), np.zeros(len(t))
     for _ in range(260):
@@ -683,9 +854,10 @@ def fine_arm(seed=1, around=260, down=2600):
         place += size * 1.18 / ARM_LONG
         k += 1
     lift += warts * (1 - np.maximum(cup, edge))
-    cuts = np.clip(0.50 - grooves, 0, 1) * (1 - under)
+    cuts = np.clip(0.52 - np.minimum(grooves, crumpled + 0.10), 0, 1) * (1 - 0.7 * under)
     layers = {"open": np.clip(1 - 1.5 * cuts - 0.75 * cup, 0, 1), "rim": np.clip(0.95 * edge + 0.25 * np.clip(warts, 0, 1), 0, 1),
-              "throat": np.zeros(len(t)), "inside": np.zeros(len(t)), "cup": cup}
+              "throat": np.zeros(len(t)), "inside": np.zeros(len(t)), "cup": cup,
+              "wet": np.clip(step(np.maximum(grooves, 0.9 * crumpled), 0.66, 0.90) + np.clip(warts, 0, 1) + edge, 0, 1)}
     return arm_place(a, t, seed, lift), _grid(down, around), layers
 
 
@@ -720,7 +892,7 @@ def lid_place(turn, share, seed, lift=0.0, flat=0.0):
     side_way, up_way = side / round_, up / round_
     # THE FLESH IS THICK AT THE LID and folds once more behind it.
     thick = np.interp(share, (0, 0.10, 0.2, 0.30, 0.42, 0.55, 0.75, 1), (0.02, 0.05, 0.13, 0.17, 0.12, 0.17, 0.14, 0.06))
-    thick = thick * (1 + 0.22 * np.sin(2 * turn + p[0]) + 0.14 * np.sin(5 * turn + p[1])) + lift
+    thick = thick * (1 + 0.26 * np.sin(2 * turn + p[0]) + 0.20 * np.sin(5 * turn + p[1]) + 0.13 * np.sin(9 * turn + p[2])) + lift
     b = np.radians(np.where(share < 0.2, out - (0.2 - share) * 40, out))
     r = 1 + thick
     point = np.stack((r * np.cos(b), r * np.sin(b) * side_way, r * np.sin(b) * up_way), -1)
@@ -780,12 +952,13 @@ def scaled(one: Body, size, move=(0, 0, 0)) -> Body:
     return one
 
 
-def small_eye(seed: int, share=None) -> Body:
+def small_eye(seed: int, share=None, simple=False) -> Body:
     """An eye that sits in a skin, looking along +Z, its skirt about 4 wide for a ball of radius 1; the pivot is on the skin.
 
     With `share` it is made that far open for good; without, it can still blink.
     """
-    made = join([_ball(10, (24, 48, 80)), _lids(12, (0.05, 0.2, 0.30, 0.55, 1.0), seed, 1.0)])
+    made = join([_ball(7, (40, 82)), _lids(9, (0.1, 0.2, 0.36, 1.0), seed, 1.0)] if simple else
+                [_ball(10, (24, 48, 80)), _lids(12, (0.05, 0.2, 0.30, 0.55, 1.0), seed, 1.0)])
     if share is not None:
         made.open = made.at(share)
         made.shut, made.lid = made.open, made.lid * 0
@@ -827,11 +1000,13 @@ def fine_lids(seed=1, flat=0.0, around=700, down=520):
     across = ridges(skin * (1, 1, 0.25) + np.sin(skin[:, ::-1] / 2), 1.9, 7, 3)
     edge = step(s, 0.24, 0.55)
     lift = 0.050 * (along - 0.6) * (1 - 0.7 * edge) + 0.075 * (across - 0.6) * edge
-    lift = lift * step(s, 0.10, 0.22)
+    crumpled = ridges(skin * (1, 1, 0.6) + 0.5 * np.sin(skin[:, ::-1]), 0.95, 12, 3)
+    lift = (lift + 0.030 * (crumpled - 0.6)) * step(s, 0.10, 0.22)
     rim = np.exp(-(((s - 0.2) / 0.06) ** 2))
     cuts = np.clip(0.5 - np.where(edge > 0.5, across, along), 0, 1) * step(s, 0.2, 0.3)
     point, _ = lid_place(t, s, seed, lift, flat)
-    layers = {"open": np.clip(1 - 1.7 * cuts - 0.6 * (1 - step(s, 0.02, 0.17)), 0, 1), "rim": rim, "throat": np.zeros(len(s)), "inside": np.zeros(len(s))}
+    layers = {"open": np.clip(1 - 1.7 * cuts - 0.6 * (1 - step(s, 0.02, 0.17)), 0, 1), "rim": rim, "throat": np.zeros(len(s)), "inside": np.zeros(len(s)),
+              "wet": np.clip(step(np.where(edge > 0.5, across, along), 0.66, 0.90) + rim, 0, 1)}
     return point, _grid(down, around)[:, ::-1], layers
 
 
@@ -859,7 +1034,7 @@ def neck_skin(seed, sides, rows, size=0.62) -> Body:
 
 def necked_mouth(seed: int, size=0.62) -> Body:
     """The large mouth at the end of a long neck. The pivot is the neck's root; the neck lies along +X."""
-    head = mouth(replace(SWALLOW, feelers=5, eyes=4), seed)
+    head = mouth(replace(SWALLOW, feelers=4, eyes=2), seed)
     for name in ("open", "shut"):
         setattr(head, name, getattr(head, name) * size + (NECK_LONG - 14.0, 0, 0))
     head.along[:] = 1.0
@@ -881,7 +1056,8 @@ def fine_neck(around=360, down=2200):
     rings_ = np.sin(t * 150 + 1.2 * np.sin(a * 2 + 1) + noise(skin, 20, 3) * 2.2) * 0.5 + 0.5
     sinew = ridges(skin * (0.16, 1, 1) + 2 * np.sin(skin[:, ::-1] / 11), 6.5, 6, 3)
     lift = 1.6 * (rings_ - 0.5) + 2.3 * (sinew - 0.62)
-    layers = {"open": np.clip(1 - 1.6 * np.clip(0.52 - sinew, 0, 1) - 0.4 * (1 - rings_) ** 2, 0, 1), "rim": 0.25 * rings_, "throat": 0 * t, "inside": 0 * t}
+    layers = {"open": np.clip(1 - 1.6 * np.clip(0.52 - sinew, 0, 1) - 0.4 * (1 - rings_) ** 2, 0, 1), "rim": 0.25 * rings_, "throat": 0 * t, "inside": 0 * t,
+              "wet": step(sinew, 0.64, 0.88)}
     r = r + lift
     return np.stack((t * NECK_LONG, r * np.cos(a), r * np.sin(a)), -1), _grid(down, around), layers
 
@@ -904,13 +1080,13 @@ def further_places(one: Body, kind: str) -> list[np.ndarray]:
     `mouth` 1: a tooth's root, x and y in metres. 2: the root's z, and the tooth's ring from 0 at the lips; -1 is no tooth.
             3, 4, 5: what `skill_mouth.ush` reads. 6: how far it may sway by itself, and when that begins, both 0 to 1.
     `eye`   1: what `skill_eye.ush` reads. 2: how far it may sway by itself, and when that begins.
-    `arm`, `lash`, `whip`   none.
+    `arm`, `lash`, `whip`, `wand`   none.
     """
     turned_y = np.array((1.0, -1.0, 1.0))
     sways = np.stack((one.sway, one.phase), 1)
     if kind == "eye":
         return [np.stack((one.part, one.lid), 1), sways]
-    if kind in ("arm", "lash", "whip"):
+    if kind in ("arm", "lash", "whip", "wand"):
         return []
     root, gone = one.root * turned_y / 100, (one.shut - one.open) * turned_y
     return [root[:, :2], np.stack((root[:, 2], one.ring), 1), gone[:, :2], np.stack((gone[:, 2], one.late), 1),

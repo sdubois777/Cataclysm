@@ -256,7 +256,9 @@ def test_each_corner_of_each_face_has_its_place_in_the_picture(make):
 @pytest.mark.parametrize("plan", [shapes.SWALLOW, shapes.FLOOR], ids=["swallow", "floor"])
 def test_the_lips_meet_when_the_mouth_shuts_and_leave_it_wide_when_it_is_open(plan):
     m = shapes.Mouth(plan, 1)
-    turn = np.linspace(0.3, np.pi - 0.3, 25)
+    turn = np.linspace(0.3, np.pi - 0.3, 60)
+    # Where the rim is torn a gap may stay.
+    turn = turn[np.maximum(m.marks(turn, m.tears), m.marks(-turn, m.tears)) < 0.05]
     inner = m.share_at(plan.line[plan.lip - 1][1])
     (upper, upper_shut), (lower, lower_shut) = m.place(turn, inner), m.place(-turn, inner)
     assert ((upper - lower)[:, 1]).min() > 0.35 * plan.size
@@ -273,6 +275,9 @@ def test_the_teeth_stand_in_closed_rings_and_point_into_the_mouth(seed):
     for one in teeth:
         root, tip = one.open[:3].mean(0), one.open[-1]
         assert np.hypot(*tip[1:]) < np.hypot(*root[1:]), "it points out of the mouth"
+        if one.ring[0] == 0:
+            # SHUT, the first ring comes out from between the lips: its root lies behind its tip.
+            assert one.shut[-1][0] > one.shut[:3].mean(0)[0] + 5
         rings.setdefault(round(float(one.late[0]), 3), []).append(np.arctan2(root[2], root[1]))
     assert len(rings) == len(shapes.SWALLOW.teeth)
     for turns in rings.values():
@@ -307,6 +312,16 @@ def test_the_whips_handle_is_thirty_centimetres_and_the_hand_grips_at_the_middle
     one = shapes.handle()
     assert np.ptp(one.open[:, 0]) == pytest.approx(30, abs=0.5) and one.open[:, 0].min() < -7 and one.open[:, 0].max() > 7
     assert one.triangles() <= 600
+
+
+def test_the_wand_is_forty_centimetres_and_no_two_parts_of_the_picture_overlap():
+    one = shapes.wand()
+    assert np.ptp(one.open[:, 0]) == pytest.approx(40, abs=0.5) and one.triangles() <= 600 and shapes.plait().triangles() <= 600
+    boxes = list(shapes.BOXES.values())
+    for k, (x, y, wide, high) in enumerate(boxes):
+        assert 0 <= x and x + wide <= 1 and 0 <= y and y + high <= 1
+        for a, b, c, d in boxes[:k]:
+            assert x + wide <= a or a + c <= x or y + high <= b + 1e-9 or b + d <= y + 1e-9
 
 
 def test_no_two_arms_of_a_ring_are_alike():

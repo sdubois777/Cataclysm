@@ -37,6 +37,8 @@ MODELS = {
     **{f"arm_small_{k}": lambda k=k: shapes.arm(k + 4, 50.0, 0.30, 6, 16) for k in (1, 2, 3)},
     **{f"lash_{k}": lambda k=k: shapes.lash(k) for k in (1, 2)},
     "whip_handle": shapes.handle,
+    "whip_lash": shapes.plait,
+    "wand": shapes.wand,
 }
 
 
@@ -46,9 +48,9 @@ MODELS = {
 def black_skin(size=1.0):
     """Wet black all over: the project owner's word of 2026-12-23. `size` is how large a wrinkle is on this piece."""
     n = kit.Nodes("fine_black")
-    open_, rim, throat, inside, cup = (n.layer(k) for k in ("open", "rim", "throat", "inside", "cup"))
+    open_, rim, throat, inside, cup, wet = (n.layer(k) for k in ("open", "rim", "throat", "inside", "cup", "wet"))
     fine, wide = n.noise(2.2 * size, 6, 0.65), n.noise(15 * size, 4, 0.55)
-    colour = n.mix((0.006, 0.005, 0.007), (0.020, 0.016, 0.021), n.fit(wide, 0.38, 0.68))
+    colour = n.mix((0.009, 0.007, 0.009), (0.032, 0.025, 0.030), n.fit(wide, 0.36, 0.66))
     # WHERE THE SKIN IS STRETCHED THIN it is a little greyer, so that a lip, a wart or a sucker's edge shows its shape.
     colour = n.mix(colour, (0.060, 0.051, 0.058), n.math("MULTIPLY", rim, n.fit(fine, 0.34, 0.66, 0.15, 0.85)))
     colour = n.mix(colour, (0.075, 0.064, 0.070), n.math("MULTIPLY", n.fit(open_, 0.86, 1.0), n.fit(fine, 0.56, 0.78, 0, 0.35)))
@@ -56,8 +58,11 @@ def black_skin(size=1.0):
     colour = n.mix(colour, (0.020, 0.006, 0.046), n.math("MULTIPLY", veins, 0.9))
     colour = n.mix(colour, (0.022, 0.006, 0.050), cup)
     colour = n.mix(colour, (0.003, 0.002, 0.005), n.fit(open_, 0.62, 0.12))
-    rough = n.math("MULTIPLY", n.fit(fine, 0.3, 0.7, 0.13, 0.36), n.fit(rim, 0.0, 1.0, 1.0, 0.7))
-    n.set(Base_Color=colour, Roughness=n.mix(rough, (0.45,) * 3, n.fit(open_, 0.45, 0.10)), Specular_IOR_Level=0.6)
+    # IT IS WET ONLY IN PATCHES AND ON THE RIDGES, and dull between them: wet all over it looks like polished plastic.
+    patches = n.fit(n.noise(26 * size, 4, 0.6, (1, 1, 1), 0.8), 0.50, 0.60)
+    shine = n.math("MAXIMUM", n.math("MULTIPLY", wet, n.fit(fine, 0.36, 0.56, 0.35, 1.0)), n.math("MULTIPLY", patches, 0.85))
+    rough = n.mix(n.fit(fine, 0.3, 0.7, 0.50, 0.74), n.fit(fine, 0.3, 0.7, 0.10, 0.24), shine)
+    n.set(Base_Color=colour, Roughness=n.mix(rough, (0.70,) * 3, n.fit(open_, 0.55, 0.15)), Specular_IOR_Level=0.6)
     clouds = n.fit(n.noise(22 * size, 5, 0.6, (1, 1, 1), 1.5), 0.36, 0.64, 0.12, 1.0)
     glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.10))
     n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("ADD", glow, n.math("MULTIPLY", cup, 0.05)))
@@ -65,14 +70,19 @@ def black_skin(size=1.0):
     return n.material
 
 
-def grip():
-    """Worn dark leather, and iron that rusts where no hand comes."""
+def grip(wood=False):
+    """Worn dark leather, or dark wood with a splinter of bone, and iron that rusts where no hand comes."""
     n = kit.Nodes("fine_grip")
     open_, rim, iron = n.layer("open"), n.layer("rim"), n.layer("iron")
     fine, wide = n.noise(0.35, 6, 0.65), n.noise(2.4, 4, 0.6)
     leather = n.mix((0.030, 0.019, 0.013), (0.070, 0.042, 0.026), n.fit(wide, 0.36, 0.66))
     leather = n.mix(leather, (0.135, 0.085, 0.052), n.math("MULTIPLY", rim, n.fit(fine, 0.35, 0.65, 0.2, 0.8)))
     leather = n.mix((0.006, 0.004, 0.003), leather, n.fit(open_, 0.15, 0.75))
+    if wood:
+        grown = n.mix((0.022, 0.014, 0.009), (0.078, 0.047, 0.027), n.fit(wide, 0.34, 0.68))
+        grown = n.mix(grown, (0.115, 0.074, 0.044), n.math("MULTIPLY", rim, n.fit(fine, 0.4, 0.7, 0.1, 0.7)))
+        leather = n.mix(grown, n.mix((0.20, 0.13, 0.07), (0.52, 0.45, 0.33), n.fit(fine, 0.36, 0.62)), n.layer("tip"))
+        leather = n.mix((0.006, 0.004, 0.003), leather, n.fit(open_, 0.15, 0.75))
     metal = n.mix((0.060, 0.057, 0.055), (0.19, 0.185, 0.18), n.math("MULTIPLY", rim, n.fit(fine, 0.3, 0.7, 0.3, 1.0)))
     metal = n.mix(metal, (0.085, 0.036, 0.016), n.fit(wide, 0.50, 0.66, 0, 0.75))
     n.set(Base_Color=n.mix(leather, metal, iron), Emission_Strength=0.0)
@@ -86,7 +96,7 @@ def bone(light=1.0):
     n = kit.Nodes("fine_bone")
     along, streaks = n.layer("tip"), n.noise(0.085, 5, 0.62, (1, 1, 0.12))
     stains = n.noise(0.30, 4, 0.6)
-    colour = n.mix([x * light for x in (0.27, 0.185, 0.110)], [x * light for x in (0.66, 0.58, 0.43)], n.fit(along, 0.22, 0.66))
+    colour = n.mix([x * light for x in (0.215, 0.135, 0.062)], [x * light for x in (0.66, 0.58, 0.43)], n.fit(along, 0.22, 0.66))
     colour = n.mix(colour, [x * light for x in (0.115, 0.070, 0.042)], n.fit(streaks, 0.50, 0.70, 0, 0.75))
     colour = n.mix(colour, [x * light for x in (0.20, 0.145, 0.090)], n.fit(stains, 0.52, 0.70, 0, 0.6))
     edge = n.math("ADD", along, n.fit(streaks, 0.3, 0.7, -0.03, 0.03))
@@ -136,10 +146,12 @@ def tooth_body(box):
 def pairs():
     """For each part of the picture: the fine shape with its layers, its material, the light shape and how far the two may lie apart."""
     fine, faces, layers, m = shapes.fine_mouth(shapes.SWALLOW, 1)
-    yield "mouth", (m.world(fine), faces, layers), black_skin(), shapes.mouth_skin(m), 9.0
+    yield "mouth", (m.world(fine), faces, layers), black_skin(), shapes.mouth_sheet(m), 9.0
     yield "arm", shapes.fine_arm(1), black_skin(0.45), shapes.arm(1, sides=24, rows=90), 3.0
     yield "neck", shapes.fine_neck(), black_skin(0.7), shapes.neck_skin(1, 24, 60), 4.0
     yield "handle", shapes.fine_handle(), grip(), shapes.handle_skin(np.linspace(0, 1, 140), 32), 0.35
+    yield "wand", shapes.fine_wand(), grip(True), shapes._rod(shapes.wand_place, "wand", np.linspace(0, 1, 160), 28), 0.35
+    yield "plait", shapes.fine_plait(), grip(), shapes._rod(shapes.plait_place, "plait", np.linspace(0, 1, 120), 28), 0.35
     fine, faces, layers = shapes.fine_lids(1)
     yield "lids", (fine * 39, faces, layers), black_skin(0.45), shapes.scaled(shapes._lids(60, np.linspace(0, 1, 26), 1), 39), 4.0
     fine, faces, layers = shapes.fine_ball()
@@ -162,7 +174,7 @@ def pictures(folder):
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
         high.location = move
-        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron"):
+        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron", "wet"):
             kit.paint(high, layer, layers.get(layer, np.zeros(len(corners))))
         high.data.materials.append(material)
         low = light_thing(f"light_{name}", light)
@@ -311,6 +323,16 @@ def show_whip(material):
     return (0, -10, 60), [((-10, -300, 160), (-60, 40, 90), 60), ((160, -215, 45), (150, -148, 3), 34)]
 
 
+def show_weapons(material):
+    """The weapons for every Cataclysm: the wand, and the whip with its own lash."""
+    put(shapes.wand(), material, (150, -150, 3), 25)
+    put(shapes.wand(), material, (60, -60, 100), 80, 50)
+    put(shapes.handle(), material, (-90, -120, 3), 200)
+    lash = put(shapes.plait(), material, (-90 + 19 * np.cos(np.radians(200)), -120 + 19 * np.sin(np.radians(200)), 3), 0, 0, bend={"parts": (40, 170, 260)})
+    lash.rotation_euler = (np.pi / 2, 0, np.radians(-70))
+    return (0, -40, 40), [((150, -215, 50), (155, -148, 3), 34), ((-90, -200, 70), (-100, -122, 3), 40)]
+
+
 def show_edge(material):
     """Two holes whose edges bite: hidden, and shut. The hole itself is a black disc here; void-looks makes the real one."""
     for k, share in enumerate((1.0, 0.45, 0.0)):
@@ -328,7 +350,7 @@ def show_neck(material):
     return (-60, -20, 60), [((20, -430, 330), (-40, 0, 100), 50)]
 
 
-SHOWS = {"mouth": show_mouth, "eye": show_eye, "arm": show_arm, "whip": show_whip, "edge": show_edge, "neck": show_neck}
+SHOWS = {"mouth": show_mouth, "eye": show_eye, "arm": show_arm, "whip": show_whip, "weapons": show_weapons, "edge": show_edge, "neck": show_neck}
 
 
 def look(folder, what):
