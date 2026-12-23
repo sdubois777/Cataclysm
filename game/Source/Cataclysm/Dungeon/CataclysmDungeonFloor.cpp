@@ -1391,8 +1391,9 @@ FVector ACataclysmDungeonFloor::NearestTownGround(const FVector& World, float In
 bool ACataclysmDungeonFloor::IsATownSolid(FIntPoint Cell) const
 {
 	const int32 Index = Plan.IndexOf(Cell);
-	return IsTown() && Plan.Town.Cells.IsValidIndex(Index) && !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell)
-		&& Plan.Town.Cells[Index] != ECataclysmTownCell::Depth;
+	// THE CHAMBER LAST, asked only of a cell that is solid in the plan: a line across a town asks this of every step.
+	return IsTown() && Plan.Town.Cells.IsValidIndex(Index) && Plan.Town.Cells[Index] != ECataclysmTownCell::Depth
+		&& !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell);
 }
 
 bool ACataclysmDungeonFloor::IsOverTheDepth(const FVector& World, float InsideCm) const
@@ -1432,18 +1433,21 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 	};
 
 	// A HOUSE STANDS A LITTLE INSIDE ITS CELLS, so a body it stopped can be over one of them. The line is then drawn from
-	// the nearest point outside every solid cell, which is on the side the body is on.
+	// the nearest point outside every solid cell, which is on the side the body is on. LOOKED FOR FOUR CELLS ROUND: no body
+	// is that deep inside a solid thing.
 	FVector Open = World;
-	if (IsATownSolid(CellOfWorld(World)))
+	const FIntPoint Here = CellOfWorld(World);
+	if (IsATownSolid(Here))
 	{
 		double OpenCm = TNumericLimits<double>::Max();
-		for (int32 Y = -1; Y <= Plan.Height; ++Y)
+		for (int32 Y = -4; Y <= 4; ++Y)
 		{
-			for (int32 X = -1; X <= Plan.Width; ++X)
+			for (int32 X = -4; X <= 4; ++X)
 			{
-				const FVector Point = IntoTheCell(FIntPoint(X, Y), Half - 1.0f);
+				const FIntPoint Cell = Here + FIntPoint(X, Y);
+				const FVector Point = IntoTheCell(Cell, Half - 1.0f);
 				const double Cm = FVector::DistSquared2D(Point, World);
-				if (Cm < OpenCm && !IsATownSolid(FIntPoint(X, Y)))
+				if (Cm < OpenCm && !IsATownSolid(Cell))
 				{
 					OpenCm = Cm;
 					Open = Point;
@@ -1466,27 +1470,34 @@ FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World,
 		return false;
 	};
 
+	// THE NEAREST FIRST, and the first with nothing solid before it is the answer: the line costs the most, and the way the
+	// body came is free, so few are drawn. A heap gives them in that order without sorting those never asked for. Two
+	// equally near are taken in the plan's order.
 	const float Free = FMath::Max(0.0f, Half - InsideCm);
-	FVector Nearest = World;
-	double NearestCm = TNumericLimits<double>::Max();
+	using FPlace = TPair<double, int32>;
+	TArray<FPlace> Places;
+	Places.Reserve(Plan.Cells.Num());
 	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 	{
-		if (Plan.Cells[Index] != ECataclysmFloorCell::Floor)
+		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
 		{
-			continue;
-		}
-		const FVector Inside = IntoTheCell(Plan.CellAt(Index), Free);
-		const double Cm = FVector::DistSquared2D(Inside, World);
-		// THE LINE LAST, because it costs the most and most places are farther than one already found.
-		if (Cm < NearestCm && !ASolidStandsBefore(Inside))
-		{
-			NearestCm = Cm;
-			Nearest = Inside;
+			Places.Emplace(FVector::DistSquared2D(IntoTheCell(Plan.CellAt(Index), Free), World), Index);
 		}
 	}
-	if (NearestCm < TNumericLimits<double>::Max())
+	const auto Nearer = [](const FPlace& One, const FPlace& Other)
 	{
-		return Nearest;
+		return One.Key != Other.Key ? One.Key < Other.Key : One.Value < Other.Value;
+	};
+	Places.Heapify(Nearer);
+	while (!Places.IsEmpty())
+	{
+		FPlace Next;
+		Places.HeapPop(Next, Nearer, EAllowShrinking::No);
+		const FVector Inside = IntoTheCell(Plan.CellAt(Next.Value), Free);
+		if (!ASolidStandsBefore(Inside))
+		{
+			return Inside;
+		}
 	}
 	return HasTownGroundUnder(CameFrom) ? FVector(CameFrom.X, CameFrom.Y, World.Z) : NearestTownGround(World, InsideCm);
 }

@@ -710,6 +710,8 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 	int32 BehindBefore = 0;
 	int32 BehindNow = 0;
 	int32 OffTheGround = 0;
+	double LongestMicroseconds = 0.0;
+	double AllMicroseconds = 0.0;
 	for (int32 Seed = 1; Seed <= 10; ++Seed)
 	{
 		const FCataclysmFloorPlan Plan = Town(Seed);
@@ -743,7 +745,12 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 						const FVector Last = Break.At(Cell + Step * (Ahead - 1), 100.0f);
 						const FVector Stopped = Last + Way * (200.0f + Past);
 						const FVector Outside = Last + Way * FMath::Min(200.0f + Past, 199.0f);
-						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, Break.At(Cell, 100.0f));
+						const FVector CameFrom = Break.At(Cell, 100.0f);
+						const double Began = FPlatformTime::Seconds();
+						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, CameFrom);
+						const double Took = (FPlatformTime::Seconds() - Began) * 1000000.0;
+						LongestMicroseconds = FMath::Max(LongestMicroseconds, Took);
+						AllMicroseconds += Took;
 						++Tried;
 						// 10 CM OF SLACK: the line is looked at every 10 cm, so a corner narrower than that may be cut.
 						BehindNow += SolidCmBetween(*Floor, Outside, Now) > 10 ? 1 : 0;
@@ -806,8 +813,9 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: a house beside ground was found"), bBesideTried);
 	TestTrue(TEXT("set-up: a house across the depth was found"), bAcrossTried);
 	AddInfo(FString::Printf(TEXT("TOWN HOUSE: %d places before a solid thing over the depth; the nearest ground is behind it for "
-								 "%d, the ground a stopped body is put on for %d"),
-							Tried, BehindBefore, BehindNow));
+								 "%d, the ground a stopped body is put on for %d; the longest question took %.1f microseconds, the "
+								 "average %.1f"),
+							Tried, BehindBefore, BehindNow, LongestMicroseconds, AllMicroseconds / FMath::Max(1, Tried)));
 	TestTrue(TEXT("set-up: for some places the nearest ground is behind a solid thing"), BehindBefore > 0);
 	TestEqual(TEXT("**a stopped body is never put behind one**"), BehindNow, 0);
 	TestEqual(TEXT("and always on ground"), OffTheGround, 0);
