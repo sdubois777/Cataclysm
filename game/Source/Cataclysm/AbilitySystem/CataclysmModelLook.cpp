@@ -18,8 +18,29 @@
 const FName ACataclysmModelLook::BornAt(TEXT("BornAt"));
 const FName ACataclysmModelLook::ClosesAt(TEXT("ClosesAt"));
 
+#if !UE_BUILD_SHIPPING
+FCataclysmModelLookSpent FCataclysmModelLookSpent::Now;
+#define SPENT_ON(Part) FCataclysmModelLookSpent::Now.Part += Watch.Lap()
+#else
+#define SPENT_ON(Part)
+#endif
+
 namespace CataclysmModelLookFile
 {
+#if !UE_BUILD_SHIPPING
+	/** The milliseconds since it was last asked. */
+	struct FWatch
+	{
+		uint64 Since = FPlatformTime::Cycles64();
+		double Lap()
+		{
+			const uint64 Was = Since;
+			Since = FPlatformTime::Cycles64();
+			return FPlatformTime::ToMilliseconds64(Since - Was);
+		}
+	};
+#endif
+
 	/** Where among its numbers a piece's length, size and see-through stand. */
 	constexpr int32 LengthAt = 3;
 	constexpr int32 SizeAt = 4;
@@ -64,6 +85,9 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		Stands.SetLocation(Over(World, Stands.GetLocation(), Piece.OverTheFloorCm, Stands.GetLocation().Z));
 		return Stands;
 	};
+#if !UE_BUILD_SHIPPING
+	FWatch Watch;
+#endif
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	// NOT OWNED BY THE USER: a trap that is used up as it casts must not take it along.
@@ -73,6 +97,7 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 	{
 		return nullptr;
 	}
+	SPENT_ON(Actor);
 	Made->OverTheFloorCm = First->OverTheFloorCm;
 	Made->ClosingSeconds = Holds.ClosingSeconds;
 	Made->bStaysWhereItEnds = Holds.bStaysWhereItEnds;
@@ -95,11 +120,13 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		bOneStays |= Piece.Seconds <= 0.0f;
 		LongestSeconds = FMath::Max(LongestSeconds, Piece.LateSeconds + Piece.Seconds);
 	}
+	SPENT_ON(PartsAndPaints);
 	for (UInstancedStaticMeshComponent* Part : Made->Parts)
 	{
 		// THE INSTANCES FIRST AND THE COMPONENT INTO THE WORLD AFTER, so that it is built once.
 		Part->RegisterComponent();
 	}
+	SPENT_ON(IntoTheWorld);
 	if (!bOneStays)
 	{
 		Made->SetLifeSpan(LongestSeconds + 0.1f);
@@ -119,8 +146,10 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 			Made->GetWorldTimerManager().SetTimer(Made->LettingGo, Made, &ACataclysmModelLook::LetGo, FMath::Max(After, 0.001f), /*bLoop=*/false);
 		}
 	}
+	SPENT_ON(OntoTheBody);
 	return Made;
 }
+#undef SPENT_ON
 
 UInstancedStaticMeshComponent* ACataclysmModelLook::PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow)
 {

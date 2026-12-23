@@ -50,7 +50,7 @@ namespace CataclysmModelLookShots
 	constexpr float RestSeconds = 0.6f;
 	constexpr float CostSeconds = 2.5f;
 	/** One strike on twelve, so many times and so far apart. ALL TWELVE TOGETHER MAY TAKE ONE MILLISECOND (the coordinator, 2026-12-23). */
-	constexpr int32 StrikesOnTwelve = 3;
+	constexpr int32 StrikesOnTwelve = 5;
 	constexpr float StrikeOnTwelveEverySeconds = 1.0f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -322,6 +322,13 @@ namespace CataclysmModelLookShots
 		else if (Run.Frame % Every == 0)
 		{
 			int32 Shown = 0;
+			// WHAT IS THERE ALREADY, because the time grew from one strike to the next (Death's run of 2026-12-23).
+			int32 There = 0;
+			for (TActorIterator<ACataclysmModelLook> Look(Run.World.Get()); Look; ++Look)
+			{
+				++There;
+			}
+			FCataclysmModelLookSpent::Now = {};
 			const double Before = FPlatformTime::Seconds();
 			for (const TWeakObjectPtr<AActor>& Body : Run.Twelve)
 			{
@@ -330,6 +337,10 @@ namespace CataclysmModelLookShots
 			const double Ms = (FPlatformTime::Seconds() - Before) * 1000.0;
 			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS COST: one strike on %d enemies, %s on each: %.3f ms of the game thread, time %d of %d"), Shown,
 				   Run.List.OnOneBodyIs, Ms, Run.Frame / Every, StrikesOnTwelve);
+			const FCataclysmModelLookSpent& Spent = FCataclysmModelLookSpent::Now;
+			UE_LOG(LogCataclysm, Display,
+				   TEXT("MODEL LOOKS COST: of that the actors %.3f ms, components and materials %.3f, into the world %.3f, onto the body %.3f; %d looks were there before"),
+				   Spent.Actor, Spent.PartsAndPaints, Spent.IntoTheWorld, Spent.OntoTheBody, There);
 		}
 		return Run.Frame++ < Every * StrikesOnTwelve;
 	}
