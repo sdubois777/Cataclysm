@@ -82,3 +82,20 @@ def test_what_stays_and_what_ends_by_itself():
     lasts = {name for name, emitters in DEATH.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
+
+
+def test_the_game_and_the_script_agree_on_names_and_times():
+    folder = ROOT / "game/Source/Cataclysm/AbilitySystem"
+    header, code, shots = ((folder / name).read_text(encoding="utf-8")
+                           for name in ("CataclysmDeathSign.h", "CataclysmDeathSign.cpp", "CataclysmDeathSignShots.cpp"))
+    signs = re.findall(r'"(\w+)": \("SM_Death_', SCRIPT)
+    assert re.findall(r"Meshes/SM_Death_(\w+)\.", code) == re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\)\},", code) == signs
+    # WHAT THE GAME SETS ON A BODY the material has.
+    told = set(re.findall(r'const FName (\w+)\(TEXT\("\1"\)\);', code))
+    assert told - {"Wound"} == set(re.findall(r'"(\w+)": ', SCRIPT[SCRIPT.index("BODY_SCALARS = "):SCRIPT.index("#: The model it is put on")])) - {"Lift"}
+    seconds = dict(re.findall(r"constexpr float (\w+)Seconds = ([\d.]+)f;", header))
+    assert f"(Now - RimeFrom) / {seconds['RimeClimbs']})" in SCRIPT
+    assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
+    assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
+    # EVERY SYSTEM IS IN A PICTURE, and none that is not made.
+    assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}

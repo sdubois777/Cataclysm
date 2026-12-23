@@ -50,6 +50,10 @@ KINDS = {
     "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
                   "mouth": 7.1, "eye": 7.1}),
+    # Bones come at 0.2, linen and rime at 2.0, which end at 3.8, rot with drops and a breath at 4.7, thrown earth and a burst at 7.2.
+    "Death": Kind((0.3, 0.4, 0.6, 1.2, 1.5, 1.6, 2.1, 2.3, 2.8, 3.4, 3.9, 4.1, 4.8, 5.0, 5.5, 6.2, 6.5, 7.0, 7.3, 7.4, 7.6),
+                  {"bones": 1.0, "bones_dissolved": 1.0, "bones_short": 1.0, "rime_knees": 3.0, "rime_hips": 3.0, "rime_ankles": 3.0,
+                   "linen": 3.0, "rot_poison": 5.8, "rot_blood": 5.8, "breath": 5.0, "earth": 7.4, "burst": 7.4}),
 }
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12
