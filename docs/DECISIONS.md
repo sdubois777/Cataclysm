@@ -2,6 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — Every skill has a finished effect and a movement that fit it, and no stand-ins; how the 56 Demonic skills are meant to look
+
+**SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects of their own, and no skill
+has a movement of its own yet.
+
+**THE OWNER, 2026-12-22, of the effects:** "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that
+fits how the skill is intended to look."
+
+**AND OF THE CHARACTER, the same evening:** "Also, include the character animations when using abilities into that. I don't want a character
+that's standing still doing nothing but casting a kamehameha".
+
+**WHAT FOLLOWS FROM IT**, as the coordinating session read it and told the owner:
+- An effect that comes only from a skill's shape, damage type and size is a stand-in. Parts may be shared; two skills do not look alike with
+  another colour or size.
+- One movement may serve several skills when it fits each of them. The three unarmed punches that every skill plays today are a stand-in.
+- A pull request that adds a skill or changes what one does brings its effect and its movement. `CLAUDE.md` says so.
+- A skill keeps the look it has until its own is finished. There is no round of stand-ins in between.
+
+**THE 56 DEMONIC SKILLS.** The owner read one line on the look and one on the movement for each, and three questions, and answered "Yes, all
+three". They stand in `docs/Skill_Looks.md`, with the three picks: pits, open cracks and rocks only for the Warhammer, on a floor that stays
+flat to walk on; darker, redder fire with black smoke for Wand and Staff; and an effect on the user's own body that is strong for half a
+second and then quiet, except Living Pyre.
+
+**IT CHANGES `docs/Animation_Plan.md`**, confirmed by the owner on 2026-08-12: there the weapon and the slot alone decided the movement, and
+all eight damage types shared it. Now a skill names its movement, and skills share one only where it fits.
+
+---
+
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
 
 **SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
