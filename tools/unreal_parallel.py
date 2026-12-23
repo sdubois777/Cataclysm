@@ -69,10 +69,11 @@ from unreal_build import TestOutcome
 DEFAULT_PROCESSES = 4
 
 #: What one of those editors may use at its highest, and what is left for everything else on the desktop, in megabytes.
-#: `processes_that_fit` starts fewer editors when the machine has less free than they need. The eight of those two runs
-#: used at most 4,615 to 6,143. Windows had 18,027 left to give of 38,107 in the first and 14,145 of 35,645 in the second,
-#: other programs' use included.
-PROCESS_MEMORY_MB = 6_200
+#: `processes_that_fit` starts fewer editors when the machine has less free than they need. THE HIGHEST OF 15 WHOLE RUNS
+#: from 2026-12-21 21:38 to 2026-12-22 20:19 was 5,020. It was 6,143 and this 6,200 before pull request #3493 stopped the
+#: editors looking for art that is not there; with 6,200 nine of those runs started three editors, which took 319 to 393 s
+#: where four took 231 to 270 s.
+PROCESS_MEMORY_MB = 5_200
 MEMORY_LEFT_FREE_MB = 6_000
 
 #: The seconds each slow test took, and the average of the rest. Written by `record-times`, below.
