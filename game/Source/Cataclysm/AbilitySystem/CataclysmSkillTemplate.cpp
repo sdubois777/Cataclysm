@@ -2412,12 +2412,12 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 	// be cast, so it gates nothing here.
 	//
 	// NOT FOR A COPY CAST FROM ANOTHER PLACE, a trap's (2026-12-23): its user pressed nothing, and an enemy may set the trap
-	// off while they run. A step still costs the bonus afterwards.
+	// off while they run. Moving still costs the bonus afterwards.
 	if (RequiresCondition(TEXT("Stationary")) && !bFreeRepeatHasOrigin)
 	{
-		// THE GREATSWORD'S UNBROKEN, "the whole bonus is lost the instant you
-		// take a step". Only the casting half is judged here; losing the bonus
-		// on moving belongs with the hold-and-release work in issue #1141.
+		// THE GREATSWORD'S UNBROKEN, "Plant yourself". Only the casting half is
+		// judged here; what moving takes from its bonus is
+		// `UCataclysmSelfBuffSkill::StandingBeat`'s.
 		if (!Self->GetVelocity().IsNearlyZero())
 		{
 			return false;
@@ -4114,8 +4114,8 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 		// it has been.
 		//
 		// `UCataclysmSelfBuffSkill` NAMES THE SAME SOURCE AND NEVER REACHES HERE.
-		// The Greatsword's Unbroken counts seconds of standing still, and the
-		// buff has its own `Units`, which answers `SecondsHeld`. Two different
+		// The Famine Sword's Blood Hunger counts the seconds it has lasted, and
+		// the buff has its own count, `SecondsHeld`. Two different
 		// things are being counted and each is counted by whatever did it.
 		if (const ACataclysmPlantedWeapon* Sword =
 				ACataclysmPlantedWeapon::HeldBy(Avatar()))

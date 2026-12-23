@@ -3718,17 +3718,9 @@ public:
 	float StoreSpendPerBlow() const;
 
 	/**
-	 * One second of a buff whose bonus grows with time.
-	 *
-	 * ONE ROW STATES IT: the Greatsword's Unbroken, "while you do not move you
-	 * gain 5% more damage every second. The whole bonus is lost the instant you
-	 * take a step." Its `ScalingSource=Second` is one of the sources nothing
-	 * counted until 2026-09-02.
-	 *
-	 * IT CHECKS THE STEP AS WELL AS COUNTING THE SECOND, because both halves of
-	 * that sentence are about the same beat: the tally climbs while the holder
-	 * stands still and resets when it does not. Splitting them would need a
-	 * second timer answering the same question.
+	 * One second of a buff whose bonus grows with time whatever its holder does: the Famine Sword's Blood Hunger, "You gain
+	 * 4% more damage for every second it lasts". The Greatsword's Unbroken, which grows while its holder stands, is counted
+	 * by `StandingBeat` instead.
 	 *
 	 * A SECOND IS NOT A CONFIGURABLE INTERVAL. The row says "every second" and
 	 * `Interval` already means something else on this shape -- the Spear's Held
@@ -3743,6 +3735,27 @@ public:
 	/** How many seconds this buff's bonus has been building. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SecondsHeld = 0;
+
+	/** Whether this buff's bonus grows while its holder stands and falls while they move: its row states `MovingLosesMoreDamage`. */
+	bool GrowsWhileStanding() const { return Params.MovingLosesMoreDamage > 0.0f; }
+
+	/**
+	 * A tenth of a second of such a buff (`StandingBeatSeconds`): the bonus rises by a tenth of `MoreDamagePer` while the
+	 * holder stands still, to `MostMoreDamage` and no further, and falls by a tenth of `MovingLosesMoreDamage` while they
+	 * move, to nought. A step no longer takes the whole bonus: the owner agreed to it on 2026-12-23 (issue #1171). A TENTH
+	 * AND NOT A SECOND, so a short dodge costs what it lasted and is not missed or charged as a whole second.
+	 *
+	 * A GADGET'S AURA NEVER LOSES ANY: `ACataclysmMinion::AsItsAura` takes `Requires=Stationary` off, and a step inside its
+	 * circle costs nothing (2026-12-23).
+	 *
+	 * Public so a test can drive it.
+	 */
+	void StandingBeat();
+
+	static constexpr float StandingBeatSeconds = 0.1f;
+
+	/** What such a buff's bonus stands at now, in percentage points, before `buff_potency` raises it. */
+	float GrownWhileStanding = 0.0f;
 
 	/**
 	 * One repeat of a self buff that states an `Interval`.
@@ -4616,7 +4629,8 @@ private:
 	FTimerHandle RepeatTimer;
 
 	/**
-	 * Fires once a second for a buff whose bonus grows with time.
+	 * Fires once a second for a buff whose bonus grows with time, or every `StandingBeatSeconds` for one that grows only
+	 * while its holder stands.
 	 *
 	 * SEPARATE FROM `RepeatTimer` ABOVE, because the two answer different
 	 * questions on different beats: that one fires on the row's stated

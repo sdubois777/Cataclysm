@@ -380,6 +380,20 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float MoreDamagePer = 0.0f;
 
 	/**
+	 * A self buff whose bonus grows with time and falls while its holder moves: the Greatsword's Unbroken, "While you stand
+	 * still you gain 12.5% more damage every second, up to 50% ... While you move, the bonus falls by 10% every second."
+	 * `MoreDamagePer` with `ScalingSource=Second` is what a second standing adds, `MostMoreDamage` the most it reaches, and
+	 * `MovingLosesMoreDamage` what a second of moving takes, all in percentage points of more damage. A row states both or
+	 * neither. Counted in steps of a tenth of a second (`UCataclysmSelfBuffSkill::StandingBeat`). Issue #1171, the owner,
+	 * 2026-12-23.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MostMoreDamage = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MovingLosesMoreDamage = 0.0f;
+
+	/**
 	 * Percentage points of MORE damage on a blow landed from behind.
 	 *
 	 * ONE ROW STATES IT: the Dagger's Emberpierce, "the strike deals 40% more

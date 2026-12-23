@@ -505,19 +505,19 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraUnbrokenGadgetTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("it has grown for 4 seconds"), Rig.Buffs()[0]->SecondsHeld, 4);
+	TestEqual(TEXT("it has grown for 4 seconds, to its 50%"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 
 	// A STEP INSIDE THE CIRCLE COSTS NOTHING.
 	Rig.Player->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
-	Rig.Buffs()[0]->SecondPassed();
-	TestEqual(TEXT("**a step inside the circle costs nothing**"), Rig.Buffs()[0]->SecondsHeld, 5);
+	Rig.Buffs()[0]->StandingBeat();
+	TestEqual(TEXT("**a step inside the circle costs nothing**"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 	Rig.Player->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 
-	// AND IT GROWS NO FURTHER THAN THE SKILL'S OWN TEN SECONDS.
+	// AND IT GROWS NO FURTHER THAN THE SKILL'S OWN MOST.
 	CataclysmTestWorld::RunClock(World, 9.0f);
 	if (TestEqual(TEXT("it runs past its 10 seconds"), Rig.Buffs().Num(), 1))
 	{
-		TestEqual(TEXT("**and stops at ten seconds' worth**"), Rig.Buffs()[0]->SecondsHeld, 10);
+		TestEqual(TEXT("**and holds its 50%**"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 	}
 
 	Rig.Player->SetActorLocation(FVector(-10.0f * M, 0.0f, 0.0f));
@@ -527,7 +527,7 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraUnbrokenGadgetTest,
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	if (TestEqual(TEXT("back within 8 m it is there again"), Rig.Buffs().Num(), 1))
 	{
-		TestEqual(TEXT("**and starts from nothing**"), Rig.Buffs()[0]->SecondsHeld, 0);
+		TestTrue(TEXT("**and starts from nothing**"), Rig.Buffs()[0]->GrantedIncrease < 10.0f);
 	}
 	return true;
 }
@@ -568,10 +568,11 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraBuffTrapTest,
 		if (TestEqual(FString::Printf(TEXT("**%s runs until just before its end**"), Each.Name), Rig.Buffs().Num(), 1)
 			&& Each.Seconds > 9.0f)
 		{
-			TestTrue(TEXT("it has grown"), Rig.Buffs()[0]->SecondsHeld >= 8);
+			TestEqual(TEXT("it has grown"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 			Rig.Player->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
-			Rig.Buffs()[0]->SecondPassed();
-			TestEqual(TEXT("**and a step costs all of it, as the skill says**"), Rig.Buffs()[0]->SecondsHeld, 0);
+			Rig.Buffs()[0]->StandingBeat();
+			TestEqual(TEXT("**and a tenth of a second of walking costs 1%, as the skill says**"),
+					  Rig.Buffs()[0]->GrantedIncrease, 49.0f, 0.01f);
 			Rig.Player->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 		}
 		CataclysmTestWorld::RunClock(World, 1.0f);

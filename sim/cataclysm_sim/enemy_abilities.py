@@ -191,6 +191,8 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # row's Radius of the caster are taunted for `Taunts` seconds at the cast).
     # No enemy ability uses it.
     "SelfBuff": ("Duration", "Interval", "Radius", "RangeIncrease",
+                 # The Greatsword's Unbroken, 2026-12-23. No enemy ability uses them.
+                 "MostMoreDamage", "MovingLosesMoreDamage",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
                  "StrikesOnCritical", "Grants", "KillRefreshesDuration",
                  "Taunts",

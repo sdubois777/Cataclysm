@@ -97,7 +97,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand, and crumbles away while you walk. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |

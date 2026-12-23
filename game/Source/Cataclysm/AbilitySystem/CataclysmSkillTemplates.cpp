@@ -8046,6 +8046,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	CooldownsReturned = 0;
 	AttackersLit = 0;
 	SecondsHeld = 0;
+	GrownWhileStanding = 0.0f;
 	BlowsLaidOn = 0;
 	ThrowsMade = 0;
 	NeighboursPulled = 0;
@@ -8273,7 +8274,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		}
 
 		// AND A ROW WHOSE BONUS GROWS WITH TIME COUNTS ITS OWN SECONDS. The
-		// Greatsword's Unbroken: "you gain 5% more damage every second".
+		// Famine Sword's Blood Hunger: "4% more damage for every second it lasts".
 		//
 		// A SEPARATE TIMER FROM THE REPEAT ABOVE, AND ONE SECOND RATHER THAN
 		// `Interval`. The row says "every second", and `Interval` already
@@ -8283,7 +8284,14 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		// FIRST FIRING A SECOND IN, because no time has passed at the moment
 		// the buff goes up and the row pays for seconds held rather than for
 		// casting it.
-		if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
+		//
+		// THE GREATSWORD'S UNBROKEN GROWS WHILE ITS HOLDER STANDS AND FALLS WHILE THEY MOVE, so it is counted in tenths.
+		if (GrowsWhileStanding())
+		{
+			World->GetTimerManager().SetTimer(
+				SecondTimer, this, &UCataclysmSelfBuffSkill::StandingBeat, StandingBeatSeconds, /*bLoop=*/true);
+		}
+		else if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
 		{
 			World->GetTimerManager().SetTimer(
 				SecondTimer, this, &UCataclysmSelfBuffSkill::SecondPassed,
@@ -8442,7 +8450,8 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	// CataclysmSkillShape.h.
 	const int32 Units = ScalingCount();
 	UnitsGranted = Units;
-	if (Params.MoreDamagePer <= 0.0f || Units <= 0)
+	const float More = GrowsWhileStanding() ? GrownWhileStanding : Params.MoreDamagePer * Units;
+	if (More <= 0.0f)
 	{
 		// No increase to grant. Burning Wrath with nothing alight nearby is the
 		// ordinary case, not a fault: the skill is written to be worth using
@@ -8476,7 +8485,7 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	FCataclysmStatModifier Modifier;
 	Modifier.Bucket = ECataclysmStatBucket::More;
 	Modifier.Source = ECataclysmModifierSource::SkillBuff;
-	Modifier.Value = MorePotent(Avatar(), SkillTags, Params.MoreDamagePer * Units);
+	Modifier.Value = MorePotent(Avatar(), SkillTags, More);
 
 	// SCOPED TO NOTHING, SO IT RAISES ALL DAMAGE. Ruled 2026-10-25 (Q-P2, Q-B1)
 	// on the owner's "Make them generic": Burning Wrath carries Element.Demonic
@@ -8532,8 +8541,8 @@ int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
 		return PinnedEnemiesAtCast;
 	}
 
-	// AND `Second` IS A TALLY THAT CLIMBS ON ITS OWN. The Greatsword's Unbroken:
-	// "while you do not move you gain 5% more damage every second". It is the
+	// AND `Second` IS A TALLY THAT CLIMBS ON ITS OWN. The Famine Sword's Blood
+	// Hunger: "You gain 4% more damage for every second it lasts". It is the
 	// first source counting something the world does rather than something the
 	// player did, which is why it needs a timer of its own: `Burning` is read
 	// once at the cast, `Kill` and `Pinned` are told when they change, and
@@ -8609,47 +8618,37 @@ void UCataclysmSelfBuffSkill::RecountItsUnits()
 
 void UCataclysmSelfBuffSkill::SecondPassed()
 {
-	AActor* Self = Avatar();
-	if (!Self)
+	if (!Avatar())
 	{
 		return;
 	}
-
-	// "THE WHOLE BONUS IS LOST THE INSTANT YOU TAKE A STEP", AND THE BONUS IS
-	// WHAT IS LOST RATHER THAN THE SKILL. Unbroken lasts ten seconds and its own
-	// sentence keeps them: what a step costs is the tally, so standing still
-	// again builds it back from nothing. Ending the whole skill on one accidental
-	// step is a harsher reading than the row asks for, and the Greatsword's other
-	// rows show it has words for that when it means it -- Backswing says "loses
-	// the swing entirely".
-	//
-	// `Requires=Stationary` IS WHAT ASKS. The same key is judged once before the
-	// cast, in `RequirementsAreMet`, whose comment has said since it was written
-	// that only the casting half is judged there. This is the other half.
-	if (RequiresCondition(TEXT("Stationary"))
-		&& !Self->GetVelocity().IsNearlyZero())
-	{
-		if (SecondsHeld > 0)
-		{
-			UE_LOG(LogCataclysm, Verbose,
-				TEXT("'%s' lost %d seconds of bonus to a step."),
-				*SkillName, SecondsHeld);
-		}
-
-		SecondsHeld = 0;
-	}
-	// AND A GADGET'S AURA, WHICH HAS NO END, GROWS NO FURTHER THAN A WHOLE USE OF THE SKILL WOULD (2026-12-23): Unbroken's ten
-	// seconds, 50%. A judgement: the aura may stand for a whole fight, and 5% a second with no end would outgrow everything.
-	else if (!Params.bHeldByItsGadget || SecondsHeld + 1 <= FMath::RoundToInt(TotalDuration))
-	{
-		++SecondsHeld;
-	}
+	++SecondsHeld;
 
 	// PUT BACK RATHER THAN ADJUSTED, which is what `NoteKill` below does and for
 	// the reason it records: a stat modifier is held by a handle and has no route
 	// to change its value in place, so moving the bonus means taking the old one
 	// off and putting the new one on. `GrantIncrease` reads the tally through
 	// `ScalingCount` and grants nothing at all when it is zero.
+	RevokeIncrease();
+	GrantIncrease();
+}
+
+void UCataclysmSelfBuffSkill::StandingBeat()
+{
+	const AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+	// `Requires=Stationary` SAYS WHO LOSES BY MOVING, the same key that is judged once before the cast (`RequirementsAreMet`).
+	const bool bMoves = RequiresCondition(TEXT("Stationary")) && !Self->GetVelocity().IsNearlyZero();
+	const float ASecond = bMoves ? -Params.MovingLosesMoreDamage : Params.MoreDamagePer;
+	const float Now = FMath::Clamp(GrownWhileStanding + ASecond * StandingBeatSeconds, 0.0f, Params.MostMoreDamage);
+	if (Now == GrownWhileStanding)
+	{
+		return;
+	}
+	GrownWhileStanding = Now;
 	RevokeIncrease();
 	GrantIncrease();
 }

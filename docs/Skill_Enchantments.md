@@ -667,14 +667,14 @@ Built: yes (Duration/Interval spin STs.cpp:355-375; FinalHitPercent STs.cpp:697-
 ### Greatsword
 
 #### Demonic_Greatsword_Support -- Unbroken (Support, SelfBuff)
-What it does now: 10 s; while standing still, 5% more damage every second and no stagger; the whole bonus is lost on a step.
+What it does now: 10 s; while standing still, 12.5% more damage every second, to 50%, and no stagger; moving takes 10% a second (issue #1171, 2026-12-23).
 Built: yes (Requires=Stationary STs.cpp:3182; ScalingSource=Second STs.cpp:3099)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| DEM-GS-P-1 | Unbroken no longer loses its whole bonus when you step; moving takes away 5% a second instead | A dodge no longer erases the bonus. | Greatswords who must move sometimes. | PARTIAL: the Stationary loss is read at STs.cpp:3182 | S | 3 | Original | - |
+| DEM-GS-P-1 | While Unbroken lasts, moving takes away 5% of its bonus a second instead of 10% | Walking costs half as much. | Greatswords who must move sometimes. | PARTIAL: the Stationary loss is read at STs.cpp:3182 | S | 3 | Original | - |
 | DEM-GS-P-2 | While Unbroken holds 25% or more, enemies that strike you in melee are knocked back 2 meters | Holding still pushes attackers off. | Tank greatswords. | PARTIAL: the attacker hook exists (BurnsAttackers, STs.cpp:3393); Knockback exists | S | 4 | Original | - |
-| DEM-GS-P-3 | When you step out of Unbroken, its bonus is released as a shockwave within 6 meters for 10% weapon damage for every 1% it held | Leaving the plant is a payoff, not a loss. | Greatswords alternating planting and moving. | PARTIAL: the Stationary loss is read at STs.cpp:3182; no blast there | M | 1 | Original | - |
+| DEM-GS-P-3 | Your first step while Unbroken holds a bonus releases all of it as a shockwave within 6 meters, for 10% weapon damage for every 1% it held | Leaving the plant is a payoff, not a loss. | Greatswords alternating planting and moving. | PARTIAL: the Stationary loss is read at STs.cpp:3182; no blast there | M | 1 | Original | - |
 | DEM-GS-P-4 | While you hold still under Unbroken, a 3 meter ring of fire around you has 100% burn chance against enemies that enter it | Standing still builds a burning perimeter. | Stationary greatswords. | PARTIAL: ground patches exist (ST.cpp:4472); ending a zone when you move is new. Chance on ground: a zone's sweep is damage over time and carries no chance (`CataclysmGroundZone.cpp:465`); its own ailment lands at magnitude 1 (line 556). Needs the groundwork step. | S | 3 | Original | - |
 | DEM-GS-P-5 | While Unbroken lasts, 30% of the damage you take is stored and added to your next heavy attack | Planted, you absorb hits and swing them back. | Tank greatswords. | PARTIAL: `StoresFromHitTaken` exists (STs.cpp:3369, Martyr's Ember) | M | 2 | Original | Ravager Nothing Wasted adds mitigated damage to the next melee attack: two such riders on one swing |
 | DEM-GS-P-6 | Unbroken leaps you to a point within 8 meters and plants you there | The plant is also a reposition. | Greatswords who need to reach the fight. | PARTIAL when proposed: Leap movement exists (Infernal Plunge). BUILT 2026-12-17 as `buff_leaps_metres` 8 (the code 2026-12-16): the cast moves the caster at once to the aimed point, held within 8 m, through bodies, as Smoke Bomb's blink moves it, and the stand-still count still counts the cast's first second | M | 3 | Original | - |

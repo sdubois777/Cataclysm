@@ -1113,6 +1113,11 @@ SHAPE_PARAMS = {
                  # in place of moving the one struck
                  # (`check_void_skill_keys`).
                  "PullsNeighboursWithin",
+                 # THE GREATSWORD'S UNBROKEN, 2026-12-23 (issue #1171): the most
+                 # its bonus of `MoreDamagePer` a second reaches while its holder
+                 # stands, and what each second of moving takes from it, both in
+                 # percentage points (`check_void_skill_keys`).
+                 "MostMoreDamage", "MovingLosesMoreDamage",
                  # THE VOID FIST'S APPETITE, 2026-12-21: while the buff runs,
                  # each blow its holder lands kills an enemy it leaves below
                  # this percent of its health, never a boss, as a Strike's own
@@ -1654,6 +1659,11 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     if shape == "SelfBuff" and "KillsBelowPercent" in params and not is_on(params, "EveryBlow"):
         raise DataError(f"{where}: a SelfBuff's KillsBelowPercent needs EveryBlow=1, or none of its holder's blows kills "
                         f"by it")
+    if ("MostMoreDamage" in params or "MovingLosesMoreDamage" in params) and not (
+            params.get("ScalingSource") == "Second"
+            and all(number(key) > 0.0 for key in ("MoreDamagePer", "MostMoreDamage", "MovingLosesMoreDamage"))):
+        raise DataError(f"{where}: MostMoreDamage and MovingLosesMoreDamage are stated together and above nought, "
+                        f"beside a MoreDamagePer and ScalingSource=Second, or no bonus grows and falls")
     if params.get("ScalingSource") == "Pierced" and not (
             number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
         raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "

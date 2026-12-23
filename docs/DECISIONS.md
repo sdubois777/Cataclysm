@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Unbroken's bonus falls while you move instead of being lost with one step
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
+
+Issue [#1171](https://github.com/sdubois777/Cataclysm/issues/1171). The owner agreed on 2026-12-23 that the Greatsword's Support skill reaches its whole
+bonus with time left to use it, and that walking takes some of it instead of all. The coordinating session set the 10% a second. The row's words:
+"Plant yourself for 10 seconds. While you stand still you gain 12.5% more damage every second, up to 50%, and cannot be staggered. While you move, the
+bonus falls by 10% every second."
+
+- **50% after four seconds of standing, held to the end of the ten.** It was 5% a second, so the whole 50% stood only at the tenth second, when the
+  skill ended.
+- **Counted in tenths of a second**, up and down, so a short dodge costs what it lasted: half a second costs 5%.
+- **The bonus is seen.** Every running skill of the player that gives more damage now shows its present size beside its seconds in the row of effects,
+  not Unbroken alone: Burning Wrath's and Blood Hunger's sizes change while they last too.
+- **A gadget's aura** still loses nothing to a step inside its circle and all of it outside, and stops at the same 50%, now by the row's own figure. **A trap's
+  copy** loses 10% a second while the player runs, not everything. Both replace what the entry on the four support skills of this day says.
+- **Its skill enchantments** in `docs/Skill_Enchantments.md` are reworded to match (DEM-GS-P-1 and P-3). None of them is built.
+- Two keys say it on a self buff, `MostMoreDamage` and `MovingLosesMoreDamage`, stated together. No genre research was done for the figures.
+
+---
+
 ## 2026-12-23 — Requiem and Grave Return, the two Death wand skills that were behind, deal more
 
 **SAID FIRST.** This is arithmetic from the tables. Nobody has played it. It leaves out minions, healing and the Fervour a character gains, and how

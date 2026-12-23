@@ -160,6 +160,7 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "RingRadius": "where what it places stands",
     "ConsumeBurn": "read with ScalingSource=Consume", "ChargeBreaksOn": "read with ChargeTime",
     "MinDamagePercent": "the ramp's floor, which is D", "MaxDamagePercent": "the ramp's ceiling, kept in ratio to D",
+    "MostMoreDamage": "read with its ScalingSource", "MovingLosesMoreDamage": "read with its ScalingSource",
     "MoreDamagePer": "read with its ScalingSource", "IncreasedDamagePer": "read with its ScalingSource",
     "StaggerAbovePercent": "read with Stagger", "EffectDuration": "read with its Effect",
     "EffectMagnitude": "read with its Effect or its pin", "ForcedMovementDuration": "read with ForcedMovement",
