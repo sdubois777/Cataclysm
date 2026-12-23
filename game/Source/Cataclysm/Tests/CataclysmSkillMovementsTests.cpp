@@ -20,6 +20,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -311,10 +312,11 @@ bool FCataclysmSkillMovementsHandTest::RunTest(const FString&)
 	Gesture.Hand = ECataclysmMovementHand::Holds;
 	FCataclysmSkillMovement Kneel = Cut;
 	Kneel.Hand = ECataclysmMovementHand::Both;
-	const FName Dagger(TEXT("Dagger"));
-	const FName Sword(TEXT("Sword"));
+	const FString Dagger(TEXT("Dagger"));
+	const FString Sword(TEXT("Sword"));
+	const FString None;
 	const auto Left = &ACataclysmPlayerCharacter::MovesTheLeft;
-	TestFalse(TEXT("one dagger, in the right hand"), Left(Cut, Dagger, NAME_None, true));
+	TestFalse(TEXT("one dagger, in the right hand"), Left(Cut, Dagger, None, true));
 	TestTrue(TEXT("A DAGGER'S SKILL WITH THE DAGGER IN THE LEFT HAND"), Left(Cut, Sword, Dagger, false));
 	TestTrue(TEXT("and its gesture"), Left(Gesture, Sword, Dagger, false));
 	TestFalse(TEXT("with the dagger in the right one, whatever the left holds"), Left(Cut, Dagger, Sword, true));
@@ -324,6 +326,9 @@ bool FCataclysmSkillMovementsHandTest::RunTest(const FString&)
 	TestFalse(TEXT("a movement of the whole body stays as it is"), Left(Kneel, Sword, Dagger, true));
 	TestFalse(TEXT("A GREATSWORD IS NOT A SWORD"),
 			  FCataclysmSkillMovements::BelongsTo(FName(TEXT("War_Greatsword_Heavy")), Sword));
+	const FName TwoHanded(TEXT("War_2H_Crossbow_Heavy"));
+	TestTrue(TEXT("a type of two words is found"), FCataclysmSkillMovements::BelongsTo(TwoHanded, TEXT("2H Crossbow")));
+	TestFalse(TEXT("and is not the small one's"), FCataclysmSkillMovements::BelongsTo(TwoHanded, TEXT("Crossbow")));
 	return true;
 }
 
@@ -384,6 +389,96 @@ bool FCataclysmSkillMovementsMirrorTest::RunTest(const FString&)
 	const FVector OtherTurned(-OtherOfRight.X, OtherOfRight.Y, OtherOfRight.Z);
 	TestTrue(*FString::Printf(TEXT("and so is the hand that does not strike: %.1f cm off"), FVector::Dist(OtherTurned, OtherOfLeft)),
 			 FVector::Dist(OtherTurned, OtherOfLeft) < 3.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsTwoTest,
+	"Cataclysm.SkillMovements.TwoDaggersCutInTurnAndTheArcGoesWithThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** With real items worn, because their bases are not named as their types are. */
+bool FCataclysmSkillMovementsTwoTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	UCataclysmEquipmentComponent* Worn = Player ? Player->GetEquipment() : nullptr;
+	if (!TestTrue(TEXT("set-up: a player who can wear weapons"), State && Controller && Worn))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	const auto Hold = [Worn](const TCHAR* First, const TCHAR* Second)
+	{
+		FCataclysmItem Off;
+		FCataclysmItem AlsoOff;
+		Worn->Unequip(ECataclysmGearSlot::Weapon1, Off);
+		Worn->Unequip(ECataclysmGearSlot::Weapon2, Off);
+		for (const TCHAR* Base : {First, Second})
+		{
+			FCataclysmItem Item;
+			Item.Base = FName(Base);
+			Item.DamageTypes = {FName(TEXT("Demonic"))};
+			ECataclysmGearSlot Into;
+			Worn->Equip(Item, Off, AlsoOff, Into);
+		}
+		return Worn->EquippedAt(ECataclysmGearSlot::Weapon1) && Worn->EquippedAt(ECataclysmGearSlot::Weapon2);
+	};
+	const FName Cut(TEXT("Demonic_Dagger_Basic"));
+	if (!FCataclysmSkillMovements::HasOwn(Cut) || !Player->GetMesh() || !Player->GetMesh()->GetAnimInstance())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the cuts or the Mannequin are not here"));
+		return true;
+	}
+	const auto Strikes = [&](FName Skill)
+	{
+		Player->PlaySkillMovement(Skill, ECataclysmMovementPart::Start, 0.6f);
+		return Player->StruckWithTheLeft(Skill);
+	};
+	if (!TestTrue(TEXT("set-up: a sword and a dagger are worn"), Hold(TEXT("Weapon_Sword"), TEXT("Weapon_Dagger"))))
+	{
+		return false;
+	}
+	TestTrue(TEXT("THE DAGGER IN THE SECOND SLOT IS THE LEFT HAND'S"), Strikes(Cut));
+	TestTrue(TEXT("each time"), Strikes(Cut));
+
+	if (!TestTrue(TEXT("set-up: two daggers are worn"), Hold(TEXT("Weapon_Dagger"), TEXT("Weapon_Dagger"))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	TestFalse(TEXT("TWO DAGGERS: the right one first"), Strikes(Cut));
+	TestTrue(TEXT("then the left one"), Strikes(Cut));
+	TestFalse(TEXT("then the right one again"), Strikes(Cut));
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	TestFalse(TEXT("AFTER TWO SECONDS WITHOUT A STRIKE the right one begins again, though it was the left one's turn"), Strikes(Cut));
+
+	// IN PLAY, through the basic attack: the arc of light is the other way round on every second swing.
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	for (int32 Swing = 0; Swing < 4; ++Swing)
+	{
+		Answer.Asked.Reset();
+		if (!TestTrue(TEXT("set-up: it swings"), UCataclysmBasicAttack::Swing(System, nullptr)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const FCataclysmSkillVisuals::FAsked* Arc = Answer.Asked.FindByPredicate(
+			[](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::Way; });
+		if (TestNotNull(TEXT("a swing draws an arc"), Arc))
+		{
+			TestEqual(*FString::Printf(TEXT("swing %d: THE ARC IS MIRRORED WITH THE LEFT HAND"), Swing), Arc->bMirrored, Swing % 2 == 1);
+		}
+	}
 	return true;
 }
 

@@ -78,8 +78,8 @@ struct CATACLYSM_API FCataclysmSkillMovements
 	/** The `Turn`th movement of a skill's part, counted around, or null when it has none. */
 	static const FCataclysmSkillMovement* Find(FName SkillRow, ECataclysmMovementPart Part, int32 Turn);
 
-	/** Whether a skill belongs to a weapon of this base: `Demonic_Dagger_Heavy` is the Dagger's. */
-	static bool BelongsTo(FName SkillRow, FName WeaponBase);
+	/** Whether a skill is of this weapon type, as `ItemBases` names it: `Demonic_Dagger_Heavy` is the `Dagger`'s. */
+	static bool BelongsTo(FName SkillRow, const FString& WeaponType);
 
 	/** The clip at a path, asked of the disk once and kept, or null. */
 	static UAnimSequence* ClipAt(const TCHAR* Path);

@@ -72,13 +72,13 @@ def stone(root: pathlib.Path) -> str:
     return f"-CataclysmSkillFilmFloor={floor} -CataclysmSkillFilmWalls={walls} "
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes: str = "") -> str:
-    """Start the game once and wait until it has quit. Answers its log."""
+def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes: str = "", more: str = "") -> str:
+    """Start the game once, with `more` options, and wait until it has quit. Answers its log."""
     log = folder / "film.log"
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         # A FILM WAITS for what it shows; the game does not (`FCataclysmReadyAssets`), and would leave out the first use's.
-        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{more and more + " "}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

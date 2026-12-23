@@ -95,10 +95,14 @@ const FCataclysmSkillMovement* FCataclysmSkillMovements::Find(FName SkillRow, EC
 	return Found.IsEmpty() ? nullptr : Found[Turn % Found.Num()];
 }
 
-bool FCataclysmSkillMovements::BelongsTo(FName SkillRow, FName WeaponBase)
+bool FCataclysmSkillMovements::BelongsTo(FName SkillRow, const FString& WeaponType)
 {
-	const FString Base = WeaponBase.IsNone() ? FString() : WeaponBase.ToString().Replace(TEXT(" "), TEXT(""));
-	return !Base.IsEmpty() && SkillRow.ToString().Contains(TEXT("_") + Base + TEXT("_"));
+	// THE DAMAGE TYPE, THE WEAPON TYPE, THE SLOT. What follows the first `_` begins with the weapon, so that a `Crossbow` is not
+	// taken for a `2H Crossbow`.
+	FString DamageType;
+	FString Rest;
+	return !WeaponType.IsEmpty() && SkillRow.ToString().Split(TEXT("_"), &DamageType, &Rest)
+		&& Rest.StartsWith(WeaponType.Replace(TEXT(" "), TEXT("_")) + TEXT("_"));
 }
 
 UAnimSequence* FCataclysmSkillMovements::ClipAt(const TCHAR* Path)

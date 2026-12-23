@@ -597,8 +597,15 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	WeaponsInHands(Equipment, InRightHand, InLeftHand);
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bLeftIsNext = bLeftStrikesNext && Now - LastStrikeBeganAt <= HandsBeginAgainAfterSeconds;
-	bLastMovementWasTheLefts = MovesTheLeft(*Movement, InRightHand ? InRightHand->Base : NAME_None,
-											InLeftHand ? InLeftHand->Base : NAME_None, bLeftIsNext);
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const auto TypeOf = [Bases](const FCataclysmItem* Weapon)
+	{
+		const FCataclysmItemBaseRow* Base = Weapon && Bases
+			? Bases->FindRow<FCataclysmItemBaseRow>(Weapon->Base, TEXT("PlaySkillMovement"), /*bWarnIfMissing=*/false)
+			: nullptr;
+		return Base ? Base->WeaponType : FString();
+	};
+	bLastMovementWasTheLefts = MovesTheLeft(*Movement, TypeOf(InRightHand), TypeOf(InLeftHand), bLeftIsNext);
 	if (Movement->Hand == ECataclysmMovementHand::Strikes)
 	{
 		bLeftStrikesNext = !bLastMovementWasTheLefts;
@@ -623,15 +630,15 @@ bool ACataclysmPlayerCharacter::StruckWithTheLeft(FName SkillRow) const
 	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow && bLastMovementWasTheLefts;
 }
 
-bool ACataclysmPlayerCharacter::MovesTheLeft(const FCataclysmSkillMovement& Movement, FName InRightHand, FName InLeftHand,
-											 bool bLeftIsNext)
+bool ACataclysmPlayerCharacter::MovesTheLeft(const FCataclysmSkillMovement& Movement, const FString& TypeInRight,
+											 const FString& TypeInLeft, bool bLeftIsNext)
 {
 	const FName Skill(Movement.SkillRow);
-	if (Movement.Hand == ECataclysmMovementHand::Both || !FCataclysmSkillMovements::BelongsTo(Skill, InLeftHand))
+	if (Movement.Hand == ECataclysmMovementHand::Both || !FCataclysmSkillMovements::BelongsTo(Skill, TypeInLeft))
 	{
 		return false;
 	}
-	return !FCataclysmSkillMovements::BelongsTo(Skill, InRightHand)
+	return !FCataclysmSkillMovements::BelongsTo(Skill, TypeInRight)
 		|| (Movement.Hand == ECataclysmMovementHand::Strikes && bLeftIsNext);
 }
 

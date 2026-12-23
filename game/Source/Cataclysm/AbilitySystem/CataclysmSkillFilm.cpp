@@ -30,6 +30,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
@@ -497,6 +498,18 @@ namespace CataclysmSkillFilm
 		{
 			Quit(false, FString::Printf(TEXT("the Demonic dagger was refused: %s"), *Refused));
 			return false;
+		}
+		// A SECOND DAGGER, to see the left hand strike.
+		if (FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmTwoDaggers")))
+		{
+			FCataclysmItem Second;
+			Second.Base = FName(TEXT("Weapon_Dagger"));
+			Second.DamageTypes = {FName(TEXT("Demonic"))};
+			FCataclysmItem Off;
+			FCataclysmItem AlsoOff;
+			ECataclysmGearSlot Into;
+			Player.GetEquipment()->Equip(Second, Off, AlsoOff, Into);
+			Player.RefreshWeaponMeshes();
 		}
 		const TPair<ECataclysmAbilitySlot, const TCHAR*> Keys[] = {
 			{ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Dagger_Heavy")},

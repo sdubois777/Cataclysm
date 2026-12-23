@@ -831,7 +831,8 @@ public:
 	 *
 	 * @param bLeftIsNext  whether it is the left hand's turn
 	 */
-	static bool MovesTheLeft(const FCataclysmSkillMovement& Movement, FName InRightHand, FName InLeftHand, bool bLeftIsNext);
+	static bool MovesTheLeft(const FCataclysmSkillMovement& Movement, const FString& TypeInRight, const FString& TypeInLeft,
+							 bool bLeftIsNext);
 
 	static constexpr float HandsBeginAgainAfterSeconds = 2.0f;
 
