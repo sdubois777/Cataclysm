@@ -118,6 +118,6 @@ def test_the_keys_are_the_generator_s_row_names():
         "Positive_Each_kill_with_Skull_Splitter_has_a_25_50_chan",
         "Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets",
         "Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete",
-        "Positive_Quench_cuts_twice_a_second_cut_follows_at_once",
+        "Positive_Quench_cuts_twice_a_second_cut_follows_for_60",
         "Positive_When_your_Lunge_kills_you_move_beside_the_stron",
     ]

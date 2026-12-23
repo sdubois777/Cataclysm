@@ -1724,6 +1724,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.bPricedCritical = true;
 					Hit.CritMultiplier = Priced;
 				}
+				// AND WHAT PART OF IT NO CRITICAL STRIKE CHANGES: what Shield Bash adds after a block (2026-12-23).
+				Hit.ShareNoCriticalChanges = Data.EffectSpec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::ShareNoCriticalChangesDataName), /*WarnIfNotFound=*/false, 0.0f);
 			}
 			const float CritPin = CVarCritRoll.GetValueOnAnyThread();
 			const AActor* CritRolledFor = HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime);

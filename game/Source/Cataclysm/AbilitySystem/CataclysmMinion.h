@@ -714,7 +714,8 @@ public:
 	 * starts no cooldown, and it sends no skill-used notice, so it raises no `skill_use` and no `attack_use`.
 	 *
 	 * THE TARGET IS THE ONE THIS GADGET'S BRAIN CHOOSES, `ACataclysmEnemyController::ChooseTarget`, while it stands
-	 * within this gadget's reach; anything else is no target. THE SKILL IS THE SUMMONER'S RECORD,
+	 * within this gadget's reach AND THE SKILL REACHES IT FROM HERE; otherwise one the skill does reach, and none is no cast
+	 * (`SkillCopyTargetFor`, 2026-12-23). THE SKILL IS THE SUMMONER'S RECORD,
 	 * `UCataclysmAbilitySystemComponent::SkillGadgetsCopy`, the row AS IT WAS USED, cast whether or not the summoner
 	 * still holds it: the coordinating session's ruling of 2026-10-14. So after a change of weapon the copy is the
 	 * skill of the weapon held before, at the numbers of the weapon held now.
@@ -751,8 +752,18 @@ public:
 	 */
 	static ACataclysmMinion* EldestGadgetOf(const AActor* Player);
 
-	/** The enemy this gadget's copy would be aimed at now, or null. See `CopySummonersLastSkill`. */
+	/** The enemy this gadget's brain has chosen, while it stands within this gadget's own reach, or null. */
 	AActor* SkillCopyTarget() const;
+
+	/**
+	 * The enemy a copy of `Skill` is aimed at now, or null for no cast. Ruled 2026-12-23 by the coordinating session, "a
+	 * gadget chooses only whom its skill reaches": its brain's choice where the skill reaches it from here, or else
+	 * `EnemyToCastAt` of the skill's reach. Until then a sword's 2.5 m swing was copied at an enemy 15 m away.
+	 */
+	AActor* SkillCopyTargetFor(const FCataclysmWeaponSkill& Skill) const;
+
+	/** Whom a skill of this reach is cast at from here: `MostHealthWithin` it, or else the nearest; null for nobody. */
+	AActor* EnemyToCastAt(float SkillReachCm, bool bOnlyInSight) const;
 
 	/** How many copies of its summoner's skill it has cast. Read by tests. */
 	int32 SkillCopiesMade = 0;
@@ -870,12 +881,24 @@ public:
 	float SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSkill& Skill) const;
 
 	/**
-	 * How far from this gadget `Skill` reaches, in centimetres (S4), as `AsADeviceCasts` gives it: a Strike's radius or the
-	 * length of its line, a Projectile's or a Debuff's range, as the row states it, raised by the player's `minion_range`
-	 * rows that reach this gadget. Not raised for the two forms `AsADeviceCasts` gives a flicker and a charge, whose blow
-	 * reaches no further for it: an Ultimate's cooldown would be spent on nobody. Nought for a shape with no reach to aim by.
+	 * How far from this gadget `Skill` is sure to reach, in centimetres (S4), as `AsThisGadgetCasts` gives it: a Strike's
+	 * radius or the length of its line, a Projectile's or a Debuff's range, less what shortens it for the player
+	 * (`UCataclysmSkillTemplate::SurelyReachesCm`). Nought for a shape with no reach to aim by. ASKED WITH THE PLAYER'S OWN
+	 * ROW, never with what `AsThisGadgetCasts` answered, which is lengthened already.
 	 */
 	float SkillGadgetReachCm(const FCataclysmWeaponSkill& Skill) const;
+
+	/** Whether `Skill` cast from here is sure to reach `Enemy`, along the floor. */
+	bool SkillGadgetReaches(const FCataclysmWeaponSkill& Skill, const AActor* Enemy) const;
+
+	/**
+	 * `AsADeviceCasts`, and as much longer as the player's `minion_range` rows that reach this gadget say ("Gadgets have
+	 * 20%-40% increased attack range"). Ruled 2026-12-23: more attack range lengthens the reach of the skill a gadget casts.
+	 */
+	FCataclysmWeaponSkill AsThisGadgetCasts(const FCataclysmWeaponSkill& Skill) const;
+
+	/** Make a strike cast from here reach at least this far (`FCataclysmSkillShapeParams::LeastReachCm`). Not a line. */
+	static void ReachAtLeast(FCataclysmWeaponSkill& Skill, float ReachCm);
 
 	/**
 	 * `Skill` as a trap, a gadget or a Tyrant's Minion casts it. The same row for every skill but the Ultimates that hold or
@@ -889,16 +912,68 @@ public:
 	 *
 	 * A copy that strikes many times deals the slot's figure in all: `UCataclysmSkillTemplate::ShareWhenMadeForItsUser`.
 	 *
+	 * AND ECHO, the one Special that leaves a mark to return to (2026-12-23): the burst of its image alone, a Strike round the
+	 * place it is cast from with the image's burning ground. Nobody returns to anything. Its skill enchantments do nothing for
+	 * it, for the reason below.
+	 *
 	 * THREE SKILL ENCHANTMENTS DO NOTHING FOR SUCH A COPY, because only a movement skill reads them and a copy moves nobody:
 	 * `flicker_arrives_nearest_aim`, `movement_arrival_brings_a_minion` and `charge_extends_per_kill_metres`.
 	 */
 	static FCataclysmWeaponSkill AsADeviceCasts(const FCataclysmWeaponSkill& Skill);
 
 	/**
+	 * Whether no item turns this skill into a trap or a gadget: Trade Places and Under Its Skin, whose whole effect is where
+	 * the player themself is put. The press casts them as always and the item's text says so. Ruled 2026-12-23. Asked of the
+	 * skill a slot holds by `UCataclysmAbilitySystemComponent::SlotIsASkillGadget` and `SlotIsASkillTrap`.
+	 */
+	static bool StaysAnOrdinarySkill(const FCataclysmWeaponSkill& Skill);
+
+	//~ Specials as auras. The owner, 2026-12-23: "Maybe for specials that get turned into traps/gadgets they become more of an
+	//~ aura on that gadget?" Ruled the same day by the coordinating session. Path of Exile's Rejuvenation Totem is the form's
+	//~ source: a totem with an aura round it for its owner.
+	//~
+	//~ A GADGET holds three skills as an aura for as long as it stands (`HeldAsAnAura`):
+	//~ - ECHO: a burning image of the player stands there and the ground round it burns, 3 m. Each second the ground deals what
+	//~   one use of Echo deals in all, its burst and its ground's four seconds, divided by the seconds between two uses.
+	//~ - SLIPSTREAM and UNBROKEN: the player has the buff while they are within 8 m, and loses it when they leave. Unbroken's
+	//~   5% a second then stops at what a whole use of the skill gives, and a step costs nothing.
+	//~ TOUCH OFF is cast once in each of the gadget's intervals, when an enemy burns within its reach, which is drawn.
+	//~
+	//~ A TRAP goes off once: Echo's burst on the enemy that set it off, Touch Off at a burning enemy alone, and the two buffs
+	//~ for their 8 and 10 seconds wherever the player is.
+
+	/** Whether a gadget holds this skill as an aura round itself in place of casting it by its clock. */
+	static bool HeldAsAnAura(const FCataclysmWeaponSkill& Skill);
+
+	/** `Skill`, one of those, as this gadget holds it: Echo's ground alone, or the buff with no end of its own. */
+	FCataclysmWeaponSkill AsItsAura(const FCataclysmWeaponSkill& Skill) const;
+
+	/** Whether this gadget holds `Who`, its player, in its aura of the skill `SkillRow` now. */
+	bool HoldsInItsAura(const AActor* Who, FName SkillRow) const;
+
+	/** The patch an aura's use just laid, which goes on where the one before it was. Called by that use. */
+	void TakeItsAurasGround(ACataclysmGroundZone* Laid);
+
+	/** The ground of its aura, the image of its player, and the ring that shows how far a reach of 8 m goes. Read by tests. */
+	TWeakObjectPtr<ACataclysmGroundZone> AurasGround;
+	TWeakObjectPtr<class ACataclysmRecallMarker> AurasImage;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> AurasRing;
+
+	/** The skill they were made for: with another in the slot they are taken away and made anew. */
+	FName AurasRow;
+
+	/** How long a patch outlasts the gadget's interval, so the ground never lies bare between two of them. */
+	static constexpr float AurasGroundOverlapSeconds = 0.5f;
+
+	/** How far a gadget may move before the ground of its aura is laid again under it. */
+	static constexpr float AurasGroundFollowsAtCm = 100.0f;
+
+	/**
 	 * Whether a skill gadget may ever cast `Skill`, as `AsADeviceCasts` gives it: it has a shape (S10), and the rule a row
-	 * repeats a skill by lets it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13). So a movement skill
-	 * that is no Ultimate, an aura, a summon or deployable, a held skill, a planted weapon, a `Requires` and a health cost are left out,
-	 * as `UCataclysmTriggeredSkill::RepeatsFromARow` leaves them out. The skill bar asks it to say "casts nothing".
+	 * repeats a skill by lets it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13), and since
+	 * 2026-12-23 OF A `Requires`, which the copy meets round the place it is cast from. So a movement skill that is no
+	 * Ultimate and not Echo, an aura, a summon or deployable, a held skill, a planted weapon and a health cost are left out, as
+	 * `UCataclysmTriggeredSkill::RepeatsFromARow` leaves them out. The skill bar asks it to say "casts nothing".
 	 */
 	static bool SkillGadgetMayCast(const FCataclysmWeaponSkill& Skill);
 
@@ -927,14 +1002,14 @@ public:
 	 *
 	 * @return whether it started. False, casting nothing, for a gadget that cannot act, a player gone or dead, a
 	 *         slot holding no skill or a shapeless one, a skill no row may cast (a movement skill, a summon, a held
-	 *         or channelled skill, one with a `Requires` or a health cost), no target, or the skill refusing itself
+	 *         or channelled skill, one with a health cost), no target, or the skill refusing itself
 	 *         (a lock of its slot).
 	 *
 	 * @param bEvenForADeadPlayer  true for the one cast a player's death makes (`FireForItsSummonersDeath`): a dead
 	 *        player is then not refused, and every other refusal stands. False, the default, for the clock's cast.
-	 * @param AimedAt  since traps layer 6, the enemy a trap's row names (`FireSkillGadgetAtTrapEnemy`): aimed at it
-	 *        whatever the skill's reach, as `StartPlayersSkillFromHere` aims at a trap's enemy. Null, the default, is the
-	 *        clock's own choice above.
+	 * @param AimedAt  since traps layer 6, the enemy a trap's row names (`FireSkillGadgetAtTrapEnemy`): aimed at it where
+	 *        the skill reaches it from here (2026-12-23; until then at any distance). Null, the default, is the clock's own
+	 *        choice above.
 	 * @param ShotDamageMultiplier  since traps layer 6, a "more" on the whole of this one cast, the free start's damage
 	 *        share (`UCataclysmTriggeredSkill::Trigger`). One, the default, is the whole of its damage.
 	 * @param OfAVolley  since 2026-12-21, the records of the volley this cast is one of (`FireVolley`): this gadget's own
@@ -951,8 +1026,9 @@ public:
 	 *
 	 * AS A CAST OF `OfAVolley`, WHEN GIVEN (2026-12-21): refused at an enemy an earlier cast of that volley struck.
 	 *
-	 * A SKILL THAT STRIKES ONE ENEMY IN TURN is not cast at an `AimedAt` a wall hides: it chooses one in sight, or casts
-	 * nothing when there is none or when it is a volley's. A scrap trap's cast is left as it is.
+	 * NOT AT AN `AimedAt` THE SKILL DOES NOT REACH FROM HERE (2026-12-23), nor, for a skill that strikes one enemy in turn, at
+	 * one a wall hides: it chooses one it can strike, or casts nothing when there is none or when it is a volley's. A scrap
+	 * trap's cast is left as it is, and reaches as far as its trigger radius.
 	 */
 	bool CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
 							   float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley = nullptr);
@@ -1699,7 +1775,7 @@ public:
 	 *
 	 * THE SKILL IS WHAT THE COMMANDER HOLDS IN `ECataclysmAbilitySlot::Ultimate` NOW (T2), refused as
 	 * `SkillGadgetMayCast` refuses (a shapeless skill, a movement skill that is no Ultimate, an aura, a summon or
-	 * deployable, a held skill, a planted weapon, a `Requires`, a health cost), and cast as `AsADeviceCasts` gives it. AN
+	 * deployable, a held skill, a planted weapon, a health cost), and cast as `AsADeviceCasts` gives it. AN
 	 * ULTIMATE CONVERTED INTO A SKILL GADGET IS
 	 * STILL CAST (T3). A SELF BUFF follows the skill gadget's S13 (T4): granted only while the commander stands within
 	 * `SkillGadgetSelfBuffReachCm` of this minion, and not while one this minion granted still runs. EVERY OTHER SHAPE
@@ -1730,12 +1806,13 @@ public:
 	 *
 	 * WIDENED FOR TRAPS LAYER 6 (ruled 2026-10-22, J6): `ShotDamageMultiplier` is the free start's damage share, a
 	 * "more" on the whole of this one cast; one, the default every earlier caller passes, is the whole of its damage.
+	 * AND FOR THE WAY A TRAP POINTS (2026-12-23): `Facing`, for a cast aimed at the place it is cast from.
 	 *
 	 * @return whether `UCataclysmTriggeredSkill::Trigger` started it
 	 */
 	bool StartPlayersSkillFromHere(AActor* Player, const FCataclysmWeaponSkill& Skill, float SkillReachCm,
 								   AActor* AimedAt = nullptr, const FVector* CastFromPlace = nullptr,
-								   float ShotDamageMultiplier = 1.0f);
+								   float ShotDamageMultiplier = 1.0f, const FVector* Facing = nullptr);
 
 	/** How many Ultimates this Tyrant's Minion has cast for the ten-piece. Read by tests. */
 	int32 TyrantsUltimateCastsMade = 0;
@@ -1901,9 +1978,10 @@ public:
 	 * player with the trap's type tags. Free: the press that calls this is what pays.
 	 *
 	 * @param Beside  the trap this one is Scattershot's second to, or none for the first. A second brings no third
+	 * @param Facing  the way the player is aiming, or none for the way the player faces: see `SkillTrapFacing`
 	 */
 	static ACataclysmMinion* PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
-											const ACataclysmMinion* Beside = nullptr);
+											const ACataclysmMinion* Beside = nullptr, const FVector* Facing = nullptr);
 
 	/**
 	 * A COPY OF A TRAP, not placed by the player: what Saturation, Trail of Wire and Where They Fall leave of "the last
@@ -1968,10 +2046,11 @@ public:
 	 *   nothing, after the ruled "Mines from this ability reserve no Fervour".
 	 * `RoomForTraps` holds for it, as for any skill trap. Raises `trap_placed` and `device_placed` and earns the placement
 	 * Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with no slot or no
-	 * `PlacesTrap`, a missing type row, or a reserve that does not fit. `Beside` as `PlaceSkillTrap`'s.
+	 * `PlacesTrap`, a missing type row, or a reserve that does not fit. `Beside` and `Facing` as `PlaceSkillTrap`'s.
 	 */
 	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location,
-										  bool bReservesFervour = true, const ACataclysmMinion* Beside = nullptr);
+										  bool bReservesFervour = true, const ACataclysmMinion* Beside = nullptr,
+										  const FVector* Facing = nullptr);
 
 	/**
 	 * Whether a trap skill's trap for `Player`'s `Slot` can be placed now: its reserve (`SkillTrapReserveFor`) fits the
@@ -2074,12 +2153,16 @@ public:
 	/**
 	 * ONE ATTACK A BOLTED GADGET HOLDS, from a gadget it absorbed (ruled BT3): an attack that gadget made, keyed
 	 * generically -- a slot's cast (`Slot` set, the slot that gadget cast) or a brain attack with its own blow figure
-	 * (`BlowFigure` above nought, the absorbed gadget's `OwnDamagePerHit`). Never a machine class by name.
+	 * (`BlowFigure` above nought, the absorbed gadget's `OwnDamagePerHit`). Never a machine class by name. WITH THE PIN AND THE
+	 * DAMAGE OVER TIME THAT ATTACK LAID (`PinSecondsItsBlowsLay`, `DamageOverTimeTagsItsBlowsLay`), so Ballista's bolts pin and
+	 * Bolt Turret's bleed from whatever gadget fires them, and neither gives its own to an attack bolted onto it (2026-12-23).
 	 */
 	struct FBoltedAttack
 	{
 		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
 		float BlowFigure = 0.0f;
+		float PinSeconds = 0.0f;
+		TArray<FGameplayTag> DamageOverTimeTags;
 	};
 
 	/** The attacks this gadget holds from those bolted onto it, in the order they were absorbed. Empty for most. */
@@ -2247,6 +2330,37 @@ public:
 
 	/** Which of its player's slots this trap casts, or `None` for every minion that is not a skill trap. */
 	ECataclysmAbilitySlot SkillTrapSlot = ECataclysmAbilitySlot::None;
+
+	/**
+	 * The way its player was aiming when it was placed, along the floor: the way its cast points when it goes off with no
+	 * enemy near. Ruled 2026-12-23; until then the way the player faced as it went off.
+	 */
+	FVector SkillTrapFacing = FVector::ZeroVector;
+
+	/** Whether this trap is a wire that an enemy sets off by crossing it (`FCataclysmSkillShapeParams::bTrapIsAWire`). */
+	bool IsAWire() const;
+
+	/**
+	 * The two ends of a wire reaching `HalfCm` to each side of this trap, across the way its player aimed when it was
+	 * placed. Along the ground, at the trap's own height.
+	 */
+	void WireEnds(float HalfCm, FVector& OutFrom, FVector& OutTo) const;
+
+	/**
+	 * The living enemies that would set this trap off now, the nearest first: everyone within `TriggerCm`, or for a wire
+	 * (`IsAWire`), whose half length `TriggerCm` is, everyone standing on it or gone over it since the last step.
+	 *
+	 * STANDING ON IT is the enemy's middle within `WireTouchCm` of the line, or within its own body's radius when that is
+	 * more: the 50 cm the Saboteur's wire between two devices is crossed at (`DeviceWireCrossingCm`). GONE OVER IT is the
+	 * straight way from where it stood at the last step crossing the line, so a runner is not missed between two steps a
+	 * quarter of a second apart. `StepSkillTrap` keeps where each stood.
+	 */
+	TArray<AActor*> HostilesThatWouldSetItOff(float TriggerCm) const;
+
+	static constexpr float WireTouchCm = 50.0f;
+
+	/** How far past a wire's reach enemies are watched, so one that runs over it was seen on its near side. */
+	static constexpr float WireWatchesPastItCm = 400.0f;
 
 	/** Whether this is a skill trap: a trap placed for a slot. Never a Spike Trap (T15). */
 	bool IsSkillTrap() const;
@@ -2636,11 +2750,18 @@ public:
 	bool CanFireAShot() const;
 
 	/**
+	 * Whether that shot reaches `Enemy` from here: a skill gadget's by its skill's reach, a machine's by its own, or by a
+	 * bolted skill's. Ruled 2026-12-23, for the gadget a row chooses.
+	 */
+	bool CanFireAShotAt(const AActor* Enemy) const;
+
+	/**
 	 * The wearer's gadget nearest `Place` along the floor that can fire a shot (`CanFireAShot`), within `RadiusCm` of it,
 	 * or at any distance for a radius of nought (J1, J5); the older of two at one distance (the lower `SpawnOrder`). Null
-	 * for none.
+	 * for none. WITH AN `Enemy`, only one whose shot reaches it (`CanFireAShotAt`, 2026-12-23).
 	 */
-	static ACataclysmMinion* GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm);
+	static ACataclysmMinion* GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm,
+														const AActor* Enemy = nullptr);
 
 	/**
 	 * This machine's own blow at `Enemy`, now, for a row that asks it to answer: Counterfire's and Cat's Cradle's at the
@@ -2661,7 +2782,7 @@ public:
 
 	/**
 	 * This skill gadget fires once, now, at `Enemy` (J2, J3): it casts its player's skill by the path its clock casts by,
-	 * `CastPlayersSkillFromHere`, aimed at `Enemy` whatever the skill's reach, free, priced and announced as its clock's
+	 * `CastPlayersSkillFromHere`, aimed at `Enemy` where the skill reaches it from here (2026-12-23), free, priced and announced as its clock's
 	 * cast (its gadget rows, its `deployable_hit`, its kills), with `ShotDamageMultiplier` a "more" on the whole of that
 	 * one cast (J6). ITS CLOCK IS LEFT AS IT WAS: `bSkillGadgetHasCast` and `LastSkillGadgetCastAtAgeSeconds` are not
 	 * touched. Nothing for an enemy gone or dead, or a gadget that is no skill gadget, dead or unable to act. Whether it
@@ -3039,6 +3160,41 @@ public:
 	 */
 	virtual void LifeSpanExpired() override;
 
+	/** What its aura put into the world goes with it. 2026-12-23. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	/** Whether this gadget stands, can act, and its living player's slot is still converted: what any aura of it asks. */
+	bool AuraStands() const;
+
+	/** One step of an aura: what is missing of it is put there. @return whether anything was started. */
+	bool StepItsAura(const FCataclysmWeaponSkill& Skill);
+
+	/** Its aura's ground, image and ring are taken away. The buffs end themselves (`HoldsInItsAura`). */
+	void EndItsAura();
+
+	/** The player's burning image stands at this gadget. */
+	void ShowAurasImage(const FCataclysmWeaponSkill& Skill);
+
+	/** A ring of `WithinCm` lies round this gadget, in the skill's colour. */
+	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm);
+
+	/** Whether an enemy within `WithinCm` of this minion burns now. */
+	bool AnEnemyBurnsWithin(float WithinCm) const;
+
+	/** Whether this device would refuse `Skill` now because it is Touch Off and nobody in its reach burns. */
+	bool WaitsForAFire(const FCataclysmWeaponSkill& Skill) const;
+
+	/**
+	 * Whether a self buff cast from here would be granted now: the player within 8 m (S13), wherever they are for a trap that
+	 * holds Slipstream or Unbroken, and no copy running that this minion granted, or, of those two, that anything granted:
+	 * two of them at once would each add their own bonus.
+	 */
+	bool MayGiveTheBuff(const AActor* Player, const UCataclysmAbilitySystemComponent& Theirs,
+						const FCataclysmWeaponSkill& Skill) const;
+
+public:
+
 	/**
 	 * Rekindled's stat: the seconds between two lifetimes renewed, read off the summoner with no tags. Above nought IS
 	 * the keystone being held. No gameplay attribute.
@@ -3168,6 +3324,14 @@ public:
 	TArray<FGameplayTag> DamageOverTimeTagsItsBlowsLay;
 
 	/**
+	 * The seconds this machine's blows pin what they strike, told by the skill that placed it from its row's
+	 * `ForcedMovement=Pin` (`TeachTheRowsEffectsTo`): Ballista's "pinning struck enemies in place for 1 second", 2026-12-23.
+	 * By a blow that landed, as `EffectTagsItsBlowsLay`'s are, and by every bolt that strikes, a fan's included. Nought for
+	 * every other minion, Iron Fortress's ballistas among them: its sentence promises none.
+	 */
+	float PinSecondsItsBlowsLay = 0.0f;
+
+	/**
 	 * Lay every effect in `EffectTagsItsBlowsLay` on `Target`; answers how many were laid. Called by `AttackTarget` for
 	 * a blow that landed. Public so a test can lay them without a swing.
 	 */
@@ -3262,6 +3426,13 @@ protected:
 
 	/** The next of `BeginPassesThroughEnemies`' passes, toward the nearest living enemy; false with none in reach. */
 	bool BeginNextPass();
+
+	/** Keep where every enemy near this wire stands now, for `HostilesThatWouldSetItOff` at the next step. */
+	void RememberWhoIsNearTheWire(float TriggerCm);
+
+	/** Where each enemy near this wire stood at its last step, and when that step was. Not saved: a loaded wire looks anew. */
+	TMap<TWeakObjectPtr<const AActor>, FVector> WireSawEachAt;
+	double WireLastLookedAtSeconds = -1.0;
 
 	bool bMinionCharging = false;
 	bool bMakesPasses = false;

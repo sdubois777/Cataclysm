@@ -976,6 +976,9 @@ public:
 	 * key under a given box never moves.
 	 *
 	 * @param Player the pawn whose bar this is. Null answers an empty list.
+	 * @param bWithThePopupsFacts whether to read what only `PopupLinesFor` and `CostLineFor` say as well: the
+	 *        description, the level in words, what the cost is paid from, the cooldown's or the use's length and what
+	 *        each thing made reserves. The display leaves them out in a frame without a pop-up. Issue #3032.
 	 */
-	static TArray<FCataclysmSkillBarSlot> Read(const AActor* Player);
+	static TArray<FCataclysmSkillBarSlot> Read(const AActor* Player, bool bWithThePopupsFacts = true);
 };

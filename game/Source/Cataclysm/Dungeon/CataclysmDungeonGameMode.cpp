@@ -29,11 +29,9 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmPotions.h"
-#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
-#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -2385,6 +2383,11 @@ bool ACataclysmDungeonGameMode::PlaceAtEntrance(APawn* Pawn)
 
 	// AN INSTANT RELOCATION, not ground walked, and the standing-still clock starts again. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Pawn, Was);
+	// AND A LEAP UNDER WAY ENDS WITHOUT ITS BLOW. Stairs, rifts and a chasm wait for it to land, and this does not.
+	if (ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Pawn))
+	{
+		Player->NotePutOnAFloor();
+	}
 	return true;
 }
 
@@ -2477,6 +2480,9 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	const auto Build = [this, Enemy, &Setting, &Floor](int32 KindsRung, float FixedHealth, float FixedAttackDamage,
 													   const float* FixedArmour)
 	{
+		// ONE WRITE OF THE ATTRIBUTES FOR ALL OF THEM. Nothing below reads an attribute: the figures come from the
+		// tables, and the draw of the modifiers reads the rung, the damage type and the rows held.
+		const ACataclysmEnemyCharacter::FFiguresWrittenOnce Once(*Enemy);
 		Enemy->SetRarityStep(RarityStepFor(Setting(KindsRung), Enemy, RarityStreamNow));
 
 		FCataclysmStartingFigures Built;
@@ -11398,8 +11404,9 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 
 	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
 	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here. The next beat takes the player.
 	FIntPoint Chasm(-1, -1);
-	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	if (!UCataclysmMovementSkill::IsInTheAir(Player) && APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
 	{
 		ThePlayerFellIntoAChasm(Player, Chasm);
 	}
@@ -18392,25 +18399,35 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	FCataclysmWeaponSkill Skill;
-	if (Drawn.IsNone() || !Player || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill))
+	if (Drawn.IsNone() || !Theirs || !DungeonGameModeEchoChamberSkill(Player, Drawn, Skill))
 	{
 		return false;
 	}
-	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes, and the player's own body goes on with what it
-	// does. For a skill that has effects of its own.
-	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
-	const bool bByAFigure = Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName);
-	if (!UCataclysmTriggeredSkill::Trigger(Player, Skill, EchoChamberPendingAim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
-										   /*CastFrom=*/nullptr, /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr, bByAFigure))
+	UCataclysmAbilitySystemComponent::FFollowsTheUse Copy;
+	Copy.Skill = Skill;
+	Copy.Aim = EchoChamberPendingAim - Player->GetActorLocation();
+	Copy.bWithoutTheBody = true;
+	Copy.Then = [Mode = TWeakObjectPtr<ACataclysmDungeonGameMode>(this), Drawn, AimCm = EchoChamberPendingAimCm,
+				 RadiusCm = Skill.Params.RadiusCm](bool bStarted)
 	{
-		return false;
-	}
+		if (bStarted && Mode.IsValid())
+		{
+			Mode->NoteTheEchoChamberCopy(Drawn, AimCm, RadiusCm);
+		}
+	};
+	return Theirs->CastAfterTheUse(MoveTemp(Copy));
+}
+
+void ACataclysmDungeonGameMode::NoteTheEchoChamberCopy(FName Copied, float AimCm, float RadiusCm)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	++EchoChamberCopiesMade;
-	if (bByAFigure)
-	{
-		FCataclysmSkillBodies::Ghost(*Body, EchoChamberPendingAim, Skill.RowName, FName(Skill.DamageType));
-	}
 
 	// "IT CAN ALSO HIT YOU, DEALING A SMALL AMOUNT OF DAMAGE": only when the player stands inside the copy's area,
 	// ruled 2026-10-05; see `EchoChamberKey`. Dealt as the player's own direct damage to themselves, which their
@@ -18422,7 +18439,7 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	// player's whole attack damage line (#2234 path C) and a spell's spell damage (#2498), so it grew with every
 	// increase the player bought.
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Player);
-	if (AbilitySystem && Effects::EchoChamberHitsTheCaster(EchoChamberPendingAimCm, Skill.Params.RadiusCm))
+	if (AbilitySystem && Effects::EchoChamberHitsTheCaster(AimCm, RadiusCm))
 	{
 		const float MaximumHealth =
 			AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
@@ -18438,9 +18455,8 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 			++EchoChamberHitsOnThePlayer;
 		}
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Echo Chamber: copied %s on floor %d"), *Drawn.ToString(), FloorNumber);
+	UE_LOG(LogCataclysm, Log, TEXT("Echo Chamber: copied %s on floor %d"), *Copied.ToString(), FloorNumber);
 	RefreshFloorModifierPanel();
-	return true;
 }
 
 void ACataclysmDungeonGameMode::OnSkillWasUsed(const FCataclysmSkillUsedNotice& Notice)
@@ -18508,19 +18524,38 @@ bool ACataclysmDungeonGameMode::MakeTheWildMagicTrigger()
 			continue;
 		}
 
-		// THE WAIT IS SPENT ONLY BY A TRIGGER THAT HAPPENS: a skill that refuses itself, locked or forbidden by a
-		// held swing, costs the player nothing and the next use may roll.
-		if (!UCataclysmTriggeredSkill::Trigger(Player, Skill, WildMagicPendingAim))
+		// THE WAIT IS SPENT ONLY BY A TRIGGER THAT HAPPENS: a skill that refuses itself, locked or forbidden by a held swing,
+		// and one whose use was given up before its blow, costs the player nothing and the next use may roll. BEGUN AS IT IS
+		// HANDED OVER AND GIVEN BACK THEN, so no second one is drawn while this one waits for the use's blow.
+		UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+		if (!Theirs)
 		{
 			return false;
 		}
-		++WildMagicTriggered;
-		WildMagicLast = Drawn;
+		const float Before = WildMagicNextAllowedSeconds;
 		WildMagicNextAllowedSeconds =
 			static_cast<float>(World->GetTimeSeconds()) + UCataclysmDungeonModifierEffects::WildMagicSecondsBetweenTriggers;
-		UE_LOG(LogCataclysm, Log, TEXT("Wild Magic: triggered %s on floor %d"), *Drawn.ToString(), FloorNumber);
-		RefreshFloorModifierPanel();
-		return true;
+		UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+		Next.Skill = Skill;
+		Next.Aim = WildMagicPendingAim;
+		Next.Then = [this, Mode = TWeakObjectPtr<ACataclysmDungeonGameMode>(this), Drawn, Before](bool bStarted)
+		{
+			if (!Mode.IsValid())
+			{
+				return;
+			}
+			if (!bStarted)
+			{
+				WildMagicNextAllowedSeconds = Before;
+				return;
+			}
+			++WildMagicTriggered;
+			WildMagicLast = Drawn;
+			UE_LOG(LogCataclysm, Log, TEXT("Wild Magic: triggered %s on floor %d"), *Drawn.ToString(), FloorNumber);
+			RefreshFloorModifierPanel();
+		};
+		return Theirs->CastAfterTheUse(MoveTemp(Next));
 	}
 	return false;
 }

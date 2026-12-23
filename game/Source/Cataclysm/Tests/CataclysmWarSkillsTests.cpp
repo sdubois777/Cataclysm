@@ -1752,8 +1752,8 @@ namespace CataclysmWarSkillsTest
 	const TCHAR* const ImpalerCell =
 		TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2");
 	const TCHAR* const GutWireCell =
-		TEXT("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
-			 "AilmentMagnitude=2");
+		TEXT("PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; "
+			 "MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2");
 
 	/** A War row of `Shape` reading `Cell`, made for and sitting on `Slot`, as the weapon slots hand one over. */
 	FCataclysmWeaponSkill WarSkillsTrapRow(const TCHAR* Cell, ECataclysmSkillShape Shape, ECataclysmAbilitySlot Slot,

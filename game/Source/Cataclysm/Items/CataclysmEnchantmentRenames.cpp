@@ -311,6 +311,15 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		 TEXT("Negative_Blocking_attacks_reduces_your_Fervour_by_5_10")},
 		{TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_class_re"),
 		 TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_Fervour")},
+		//
+		// AND THREE ON 2026-12-23, bug batch 10: a repeat starts when the first blow has landed, so "twice at once" became
+		// "twice" and Quench's "follows at once" became "follows". Weights, ranges, tags and effects are unchanged.
+		{TEXT("Positive_Your_Earthquake_strikes_twice_at_once_the_secon"),
+		 TEXT("Positive_Your_Earthquake_strikes_twice_the_second_strike")},
+		{TEXT("Positive_Gravepoint_strikes_twice_at_once_but_deals_25"),
+		 TEXT("Positive_Gravepoint_strikes_twice_but_deals_25_less_dam")},
+		{TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_at_once"),
+		 TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_for_60")},
 	};
 	return Table;
 }

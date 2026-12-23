@@ -634,14 +634,10 @@ void ACataclysmPlayerCharacter::StopTheMovement(float BlendOutSeconds)
 	}
 }
 
-void ACataclysmPlayerCharacter::TeleportSucceeded(bool bIsATest)
+void ACataclysmPlayerCharacter::NotePutOnAFloor()
 {
-	Super::TeleportSucceeded(bIsATest);
-	if (!bIsATest)
-	{
-		++TeleportsMade;
-		LandTheBody();
-	}
+	++PutOnAFloor;
+	LandTheBody();
 }
 
 void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)
@@ -1230,6 +1226,17 @@ void ACataclysmPlayerCharacter::StopFacingTheAim()
 		FacesTheAimOf.Reset();
 		FacesTheAimUntil = 0.0;
 		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+}
+
+void ACataclysmPlayerCharacter::BreakOffTheSwing()
+{
+	StopFacingTheAim();
+	++SwingsBrokenOff;
+	// THE CLIP OF A LEAP IN THE AIR IS NO SWING: it plays to the landing, whatever other use gives up its blow meanwhile.
+	if (!UCataclysmMovementSkill::IsInTheAir(this))
+	{
+		StopTheMovement(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds);
 	}
 }
 
@@ -1945,10 +1952,9 @@ void ACataclysmPlayerCharacter::OnSkillWasUsed(
 			// Magnum Opus's skills, and ON THE NEXT TICK for its reason; who is near is asked then.
 			if (UCataclysmHordeAscendant::Holds(this))
 			{
-				const FVector Aimed = Notice.Aim;
-				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used, Aimed]()
+				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used]()
 				{
-					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed);
+					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used);
 				}));
 			}
 		}

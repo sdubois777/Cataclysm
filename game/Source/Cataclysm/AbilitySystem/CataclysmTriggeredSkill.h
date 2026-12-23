@@ -67,13 +67,17 @@ public:
 	 * @param LaterBlowOf  the figures of the use this start is a later blow of, or null for a start of its own: Fault's
 	 *                  second blow (2026-12-21). Given, they decide the blow, `DamageShare` and `CastBy` are not read, and
 	 *                  nothing the player suffers in between refuses it; see `UCataclysmSkillTemplate::bLaterBlowOfAUse`.
+	 * @param Facing    the way the skill points when `Aim` is the place it is cast from, or null for the character's own
+	 *                  facing: a trap's cast. See `UCataclysmSkillTemplate::FreeRepeatFacing`.
+	 * @param TimeShare  the share of its skill's use time it takes; see `UCataclysmSkillTemplate::FreeRepeatTimeShare`.
 	 * @param bMadeByAFigure  whether a figure of embers makes the movement in the character's place; see
 	 *                  `UCataclysmSkillTemplate::bMadeByAFigure`.
 	 */
 	static bool Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 						float DamageShare = 1.0f, bool bPaysCost = false, const FVector* CastFrom = nullptr,
 						AActor* CastBy = nullptr, float RadiusShare = 1.0f,
-						const FCataclysmUseFigures* LaterBlowOf = nullptr, bool bMadeByAFigure = false);
+						const FCataclysmUseFigures* LaterBlowOf = nullptr, const FVector* Facing = nullptr, float TimeShare = 1.0f,
+						bool bMadeByAFigure = false);
 
 	/**
 	 * The generated skill row named `Named`, of `DamageType`, whatever weapon the character holds: the War weapon
@@ -114,7 +118,7 @@ public:
 	 * waited for and none is started, so a skill on cooldown may be triggered.
 	 *
 	 * WHICH ONE is drawn evenly from the pool; `Cataclysm.TriggerHeldSkillPick` pins the index for a test.
-	 * @return whether a skill started.
+	 * @return whether a skill started, or waits for the use's blow to land.
 	 */
 	static bool MakePendingHeldTrigger(AActor* Character);
 
@@ -143,7 +147,8 @@ public:
 	 * THE BASIC ATTACK IS NOT A ROW OF THAT TABLE, so its name is looked up among the skills the character holds
 	 * (`HeldBasicAttack`), which is where the weapon's own basic attack is.
 	 *
-	 * CALLED ON THE TICK AFTER THE USE, for the reason the class comment gives. @return whether a skill started.
+	 * CALLED ON THE TICK AFTER THE USE, for the reason the class comment gives. @return whether a skill started, or waits
+	 * for the use's blow to land (2026-12-23, `UCataclysmAbilitySystemComponent::CastAfterTheUse`).
 	 * False, with nothing left behind, when nothing was recorded, when the table has no such skill, when the rule
 	 * above leaves it out, or when the skill refuses itself.
 	 */
@@ -169,10 +174,11 @@ public:
 	 *     and the others Wild Magic leaves out; a use of one keeps every stack for the next skill.
 	 *   - A SKILL THAT REFUSES ITS FIRST CAST SPENDS NOTHING. A later cast that refuses is not made up for.
 	 *
-	 * ALL THE CASTS START ON THE SAME TICK, the tick after the use, at the same aim. Nothing spaces them out.
+	 * ONE AFTER ANOTHER SINCE 2026-12-23, once the use's own blow has landed, at the same aim: see
+	 * `UCataclysmAbilitySystemComponent::CastAfterTheUse`. Until then all of them started on the tick after the use.
 	 *
 	 * CALLED ON THE TICK AFTER THE USE, for the reason the class comment gives, after `MakePendingRepeat`.
-	 * @return how many casts started
+	 * @return how many casts started, or wait for the use's blow to land
 	 */
 	static int32 MakePendingKeptStackCasts(AActor* Character);
 

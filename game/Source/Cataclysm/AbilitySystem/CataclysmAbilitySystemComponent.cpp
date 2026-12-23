@@ -12,6 +12,7 @@
 // For Colossus's Earthquake, cast through the free start (the War weapon skills' slice WS1, issue #2972).
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "AbilitySystem/CataclysmSilence.h"
@@ -45,6 +46,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -351,6 +353,9 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 		return;
 	}
 
+	// WHETHER THE KEY HAS JUST GONE DOWN: the binding calls this on every frame it is held. See `KeysJustDown`.
+	bool bWasDown = false;
+	SlotKeysDown.Add(InputTag, &bWasDown);
 	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
 	{
 		// HasTagExact, not HasTag. Slot.Heavy must not be matched by a press of
@@ -363,6 +368,10 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 			InputPressedSpecHandles.AddUnique(Spec.Handle);
 			// WHICH KEY ASKED, so a refusal can be said once per press of it. See `ProcessAbilityInput`.
 			KeyOfPressedSpec.Add(Spec.Handle, InputTag);
+			if (!bWasDown)
+			{
+				KeysJustDown.Add(Spec.Handle);
+			}
 		}
 	}
 }
@@ -376,6 +385,7 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTa
 
 	// THE KEY IS UP, so a refusal of its next press is said again. See `ProcessAbilityInput`.
 	SlotKeysRefusalSaid.Remove(InputTag);
+	SlotKeysDown.Remove(InputTag);
 
 	// THE KEY IS UP, so the next press of a converted slot may place or move its gadget again. Ruled 2026-10-16 (S7).
 	ReleaseOfASkillGadgetSlot(InputTag);
@@ -389,6 +399,24 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTa
 			InputReleasedSpecHandles.AddUnique(Spec.Handle);
 		}
 	}
+}
+
+void UCataclysmAbilitySystemComponent::KeepThePress(const FGameplayAbilitySpecHandle Handle, const FString& Name)
+{
+	// ONLY A KEY THAT HAS JUST GONE DOWN TAKES THE PLACE OF A PRESS THAT WAITS. The owner, 2026-12-12: "Save the latest press", and a key
+	// that is held makes no new one. Until 2026-12-23 it counted as pressed again on each frame, and wiped whatever was tapped beside it.
+	if (!KeysJustDown.Contains(Handle)
+		&& (HasASavedPress() || UCataclysmMovementSkill::ItsOwnKeyWaitsInTheAir(GetAvatarActor())))
+	{
+		return;
+	}
+	if (SavedPress != Handle)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("PRESS SAVED: %s waits for the skill in use"), *Name);
+		UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(GetAvatarActor());
+	}
+	SavedPress = Handle;
+	SavedPlacing.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
@@ -408,6 +436,22 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 
 		if (Spec->IsActive())
 		{
+			// IN THE AIR OF A LEAP ONLY THE LEAP'S OWN KEY IS ANSWERED. Another running skill's second press, a thrown knife gone to or a
+			// lance recalled, is kept for the landing as any other key's, and only when the key has just gone down: a held one asks for nothing.
+			const UCataclysmMovementSkill* const Leap = Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance());
+			if (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()) && !(Leap && Leap->bInTheAir))
+			{
+				if (KeysJustDown.Contains(Handle))
+				{
+					KeepThePress(Handle, GetNameSafe(Spec->GetPrimaryInstance()));
+				}
+				continue;
+			}
+			// ANSWERED NOW, so not once more below.
+			if (SavedPress == Handle)
+			{
+				ForgetTheSavedPress();
+			}
 			// Already running. Tell it the key went down again rather than
 			// starting a second copy, which is what an ability that reacts to a
 			// second press while active -- a charge, a stance -- needs.
@@ -425,9 +469,25 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 	// those frames); a death and the controller letting go of the pawn forget it (`ForgetTheSavedPress`).
 	if (SavedPress.IsValid())
 	{
-		if (!FindAbilitySpecFromHandle(SavedPress))
+		FGameplayAbilitySpec* const Waiting = FindAbilitySpecFromHandle(SavedPress);
+		if (!Waiting)
 		{
 			ForgetTheSavedPress();
+		}
+		// A RUNNING SKILL'S SECOND PRESS, KEPT IN THE AIR: told to it as a tap, for its key is up by now. One still down was answered above.
+		else if (Waiting->IsActive() && !UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))
+		{
+			const FGameplayAbilitySpecHandle Handle = SavedPress;
+			ForgetTheSavedPress();
+			AbilitySpecInputPressed(*Waiting);
+			if (FGameplayAbilitySpec* const Told = FindAbilitySpecFromHandle(Handle))
+			{
+				Told->InputPressed = false;
+				if (Told->IsActive())
+				{
+					AbilitySpecInputReleased(*Told);
+				}
+			}
 		}
 		// NOR WHILE ITS OWN CHARGE DELAY RUNS, which would refuse it once tried and lose it. It stays saved. NOR IN THE AIR of a leap,
 		// which keeps the gadget skills of a Field Engineer waiting too.
@@ -468,13 +528,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		if (Pressed && (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())
 						|| (ASkillInUseBlocks(Handle) && !Pressed->NeverWaitsForAnotherSkill())))
 		{
-			if (SavedPress != Handle)
-			{
-				UE_LOG(LogCataclysm, Log, TEXT("PRESS SAVED: %s waits for the skill in use"), *Pressed->SkillName);
-				UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(GetAvatarActor());
-			}
-			SavedPress = Handle;
-			SavedPlacing.Reset();
+			KeepThePress(Handle, Pressed->SkillName);
 			continue;
 		}
 
@@ -535,6 +589,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
 	KeyOfPressedSpec.Reset();
+	KeysJustDown.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ClearAbilityInput()
@@ -557,6 +612,7 @@ void UCataclysmAbilitySystemComponent::ClearAbilityInput()
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
 	KeyOfPressedSpec.Reset();
+	KeysJustDown.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ForgetHeldSlotKeys()
@@ -564,6 +620,8 @@ void UCataclysmAbilitySystemComponent::ForgetHeldSlotKeys()
 	// NO RELEASE WILL COME for a key held as the pawn is let go, so the record that its press already said why it was
 	// refused would outlast it, and the next press of that key would say nothing. See `ProcessAbilityInput`.
 	SlotKeysRefusalSaid.Reset();
+	// NOR WOULD IT COUNT AS A KEY THAT HAS JUST GONE DOWN.
+	SlotKeysDown.Reset();
 }
 
 FGameplayAbilitySpecHandle UCataclysmAbilitySystemComponent::GiveAbilityInSlot(
@@ -4279,6 +4337,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// the press must not fire on the far side of it (the coordinating session, J2, 2026-12-12).
 	ForgetTheSavedPress();
 	SwingsInUse.Reset();
+	DropWhatFollowsTheUse();
 
 	// THE RUNNING SELF BUFFS FIRST, AND ENDED RATHER THAN STRIPPED. Their own
 	// `EndAbility` takes the bonus back and stops their repeating timers.
@@ -4520,6 +4579,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastChargeSkillAtSeconds = -1.0f;
 	LastBasicAttackAtSeconds = -1.0f;
 	LastBlockAtSeconds = -1.0f;
+	AmountsBlocked.Reset();
 	LastSummonAtSeconds = -1.0f;
 	LastEvadeAtSeconds = -1.0f;
 	// AND THE SABOTEUR'S GADGET-STRUCK WINDOW, 2026-11-25, a window like the rest.
@@ -4939,6 +4999,7 @@ void UCataclysmAbilitySystemComponent::NoteBlocked(const AActor* Attacker, float
 	{
 		LastBlockAtSeconds = World->GetTimeSeconds();
 	}
+	KeepTheAmountBlocked(DamageBlocked);
 
 	// AND SPITEFUL GUARD'S STORE, before the block's rows act (V2b, 2026-11-25).
 	NoteBlockedDamageForRetaliation(DamageBlocked);
@@ -4976,6 +5037,15 @@ bool UCataclysmAbilitySystemComponent::CountedToNth(const FCataclysmPoolAction& 
 	return true;
 }
 
+void UCataclysmAbilitySystemComponent::KeepTheCountFull(const FCataclysmPoolAction& Action)
+{
+	if (Action.EveryNth > 1)
+	{
+		const UWorld* World = GetWorld();
+		EventCountTimes.FindOrAdd(Action.TriggerKey).Init(World ? World->GetTimeSeconds() : 0.0f, Action.EveryNth - 1);
+	}
+}
+
 float UCataclysmAbilitySystemComponent::SecondsSinceBlocked() const
 {
 	const UWorld* World = GetWorld();
@@ -4985,6 +5055,36 @@ float UCataclysmAbilitySystemComponent::SecondsSinceBlocked() const
 	}
 
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastBlockAtSeconds);
+}
+
+float UCataclysmAbilitySystemComponent::DamageBlockedWithin(float Seconds) const
+{
+	const UWorld* World = GetWorld();
+	const FAmountBlocked* const Largest = World ? AmountsBlocked.FindByPredicate([&](const FAmountBlocked& Each)
+	{
+		return World->GetTimeSeconds() - Each.AtSeconds <= Seconds;
+	}) : nullptr;
+	return Largest ? Largest->Amount : 0.0f;
+}
+
+void UCataclysmAbilitySystemComponent::KeepTheAmountBlocked(float Amount)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Amount <= 0.0f)
+	{
+		return;
+	}
+	while (!AmountsBlocked.IsEmpty() && AmountsBlocked.Last().Amount <= Amount)
+	{
+		AmountsBlocked.Pop();
+	}
+	// A FULL LIST LETS GO OF THE SMALLEST IT HOLDS, the last, and the new block takes its place: the largest is what is asked
+	// for, and a new block refused would leave a list of old ones that never empties.
+	if (AmountsBlocked.Num() >= MostAmountsBlockedKept)
+	{
+		AmountsBlocked.Pop();
+	}
+	AmountsBlocked.Add({World->GetTimeSeconds(), Amount});
 }
 
 void UCataclysmAbilitySystemComponent::NoteSummonUsed()
@@ -5732,6 +5832,7 @@ bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
 	// the player is holding counts as up for this press, and as held again after it.
 	const bool bTrapKeyIsHeld = SkillTrapSlotsHeldDown.Remove(Key) > 0;
 	const bool bGadgetKeyIsHeld = SkillGadgetSlotsHeldDown.Remove(Key) > 0;
+	const bool bKeyIsDown = SlotKeysDown.Remove(KeyTag) > 0;
 	const TGuardValue<bool> Using(bUsedForALethalHit, true);
 	AbilityInputTagPressed(KeyTag, AimAt);
 	ProcessAbilityInput();
@@ -5742,6 +5843,10 @@ bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
 	if (!bGadgetKeyIsHeld)
 	{
 		SkillGadgetSlotsHeldDown.Remove(Key);
+	}
+	if (!bKeyIsDown)
+	{
+		SlotKeysDown.Remove(KeyTag);
 	}
 	return true;
 }
@@ -5890,23 +5995,19 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 		bCutASwingShort = true;
 	}
 
-	// AND THE BODY TURNS WITH THE WALK AGAIN (2026-12-22): it faced the aim of the swing that ends here.
+	// AND THE BODY TURNS WITH THE WALK AGAIN (2026-12-22): it faced the aim of the swing that ends here. AND THE SWING'S CLIP
+	// STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as well, so the body does not
+	// keep swinging while it moves". HERE FOR A SWING WHOSE BLOW HAS LANDED ALREADY; the end of a use whose blow still waited
+	// has done it (`UCataclysmSkillTemplate::EndAbility`, 2026-12-23).
 	if (ACataclysmPlayerCharacter* Swinger = Cast<ACataclysmPlayerCharacter>(GetAvatarActor()))
 	{
-		Swinger->StopFacingTheAim();
-	}
-
-	// AND THE SWING'S CLIP STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as
-	// well, so the body does not keep swinging while it moves". The clip is a dynamic montage in the attack slot
-	// (`ACataclysmPlayerCharacter::PlayTheMannequinsSwing`), which `StopSlotAnimation` stops. Only when a swing was cut.
-	if (bCutASwingShort)
-	{
-		const ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetAvatarActor());
-		const USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
-		if (UAnimInstance* Animation = Mesh ? Mesh->GetAnimInstance() : nullptr)
+		if (bCutASwingShort)
 		{
-			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);
-			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::LeftHandSlotName);
+			Swinger->BreakOffTheSwing();
+		}
+		else
+		{
+			Swinger->StopFacingTheAim();
 		}
 	}
 }
@@ -11685,6 +11786,92 @@ float UCataclysmAbilitySystemComponent::RemoveHeldBackDamageForAKill(const AActo
 	return Removed;
 }
 
+bool UCataclysmAbilitySystemComponent::CastAfterTheUse(FFollowsTheUse&& Next)
+{
+	// A STUNNED, KNOCKED-DOWN OR FEARED CHARACTER IS REFUSED NOW, not when the blow it would wait behind has landed: the stun
+	// may be over by then, and the cast it refused would be made after all. The question `CanActivateAbility` asks.
+	const AActor* const Who = GetAvatarActor();
+	if (UCataclysmSkillEffects::CannotAct(Who) || UCataclysmFear::IsFeared(Who))
+	{
+		if (Next.Then)
+		{
+			Next.Then(false);
+		}
+		return false;
+	}
+	WhatFollows.Add(MoveTemp(Next));
+	StartWhatFollowsTheUse();
+	return !WhatFollows.IsEmpty() || bLastFollowerStarted;
+}
+
+void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
+{
+	// NOT FROM INSIDE ITSELF: a skill started below may land its blow at once, and the loop goes on with the next.
+	if (bStartingWhatFollows)
+	{
+		return;
+	}
+	const TGuardValue<bool> Starting(bStartingWhatFollows, true);
+	const auto ABlowWaits = [this]()
+	{
+		// OF THE CHARACTER'S OWN BODY: one cast from a trap or a gadget is nothing its movement waits for.
+		return ActivatableAbilities.Items.ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			return Skill && Skill->IsActive() && Skill->ItsBodysBlowIsToCome();
+		});
+	};
+	while (!WhatFollows.IsEmpty() && !ABlowWaits())
+	{
+		if (FollowersSharingTheUse <= 0)
+		{
+			for (const FFollowsTheUse& Each : WhatFollows)
+			{
+				FollowersSharingTheUse += Each.bWithoutTheBody ? 0 : 1;
+			}
+		}
+		const FFollowsTheUse Next = MoveTemp(WhatFollows[0]);
+		WhatFollows.RemoveAt(0);
+		AActor* Self = GetAvatarActor();
+		const FVector From = Self ? Self->GetActorLocation() : FVector::ZeroVector;
+		// A FIGURE OF EMBERS MAKES IT IN THE BODY'S PLACE, so that it is seen which way it goes: for a skill that has effects of its own.
+		const ACataclysmPlayerCharacter* const Body = Next.bWithoutTheBody && FCataclysmSkillVisuals::HasOwn(Next.Skill.RowName)
+			? Cast<ACataclysmPlayerCharacter>(Self) : nullptr;
+		bLastFollowerStarted = Self && (bLastFollowerStarted || !Next.bOnlyAfterTheOneBefore)
+			&& UCataclysmTriggeredSkill::Trigger(Self, Next.Skill, Next.bWithoutTheBody ? From + Next.Aim : Next.Aim,
+												 Next.DamageShare, Next.bPaysCost, Next.bWithoutTheBody ? &From : nullptr,
+												 /*CastBy=*/nullptr, /*RadiusShare=*/1.0f, /*LaterBlowOf=*/nullptr,
+												 /*Facing=*/nullptr, 0.5f / FMath::Max(1, FollowersSharingTheUse),
+												 /*bMadeByAFigure=*/Body != nullptr);
+		if (Body && bLastFollowerStarted)
+		{
+			FCataclysmSkillBodies::Ghost(*Body, From + Next.Aim, Next.Skill.RowName, FName(Next.Skill.DamageType));
+		}
+		if (Next.Then)
+		{
+			Next.Then(bLastFollowerStarted);
+		}
+	}
+	if (WhatFollows.IsEmpty())
+	{
+		FollowersSharingTheUse = 0;
+	}
+}
+
+void UCataclysmAbilitySystemComponent::DropWhatFollowsTheUse()
+{
+	const TArray<FFollowsTheUse> Dropped = MoveTemp(WhatFollows);
+	WhatFollows.Reset();
+	FollowersSharingTheUse = 0;
+	for (const FFollowsTheUse& Each : Dropped)
+	{
+		if (Each.Then)
+		{
+			Each.Then(false);
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGameplayTagContainer* SkillTags,
 													 const FVector& Aim, bool bBasicAttack, bool bHasCooldown)
 {
@@ -12686,7 +12873,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					for (ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Self))
 					{
-						if (Each && Each->CanFireAShot())
+						if (Each && Each->CanFireAShotAt(Enemy))
 						{
 							QueueGadgetShot(Each, Enemy, Multiplier);
 							bAny = true;
@@ -12694,7 +12881,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					}
 				}
 				else if (ACataclysmMinion* Nearest =
-							 ACataclysmMinion::GadgetThatCanFireNearestTo(Self, Self->GetActorLocation(), 0.0f))
+							 ACataclysmMinion::GadgetThatCanFireNearestTo(Self, Self->GetActorLocation(), 0.0f, Enemy))
 				{
 					QueueGadgetShot(Nearest, Enemy, Multiplier);
 					bAny = true;
@@ -13481,17 +13668,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// THE WEARER'S NEAREST GADGET FIRES AT THE ENEMY THAT SET THE TRAP OFF. Ruled 2026-10-22 (traps layer 6, J1 to
 		// J10). Landed only, once per row per event; NO MORE OFTEN THAN ITS OWN TRIGGER COOLDOWN SAYS, for a row that states
 		// one (2026-12-21). FOR A ROW THAT COUNTS, ONLY ON THE Nth TRAP
-		// TRIGGERED, with no window (J4), counted before the gadget and the enemy are asked, so a third trigger with no enemy
-		// or no gadget still starts the count again (J5). RECORDED HERE AND FIRED AT DEPTH NOUGHT, by the drain above.
+		// TRIGGERED, with no window (J4). A THIRD TRIGGER WITH NO ENEMY, OR WITH NO GADGET WHOSE SHOT REACHES IT, SPENDS NOTHING
+		// (ruled 2026-12-23, in place of J5's "still starts the count again"): the next trap triggered asks again. RECORDED HERE AND FIRED AT DEPTH NOUGHT, by the drain above.
 		if (Action.bGadgetFiresAtTrapEnemy)
 		{
 			// THE KEY TAKEN BEFORE THE COUNT, so two copies of the row count one trap once: one count per player (J4).
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
-				if (CountedToNth(Action) && QueueGadgetShotAtTrapEnemy(Action, EventTarget))
+				if (CountedToNth(Action))
 				{
-					NoteTriggerFired(Action);
+					if (QueueGadgetShotAtTrapEnemy(Action, EventTarget))
+					{
+						NoteTriggerFired(Action);
+					}
+					else
+					{
+						KeepTheCountFull(Action);
+					}
 				}
 			}
 			continue;
@@ -15480,6 +15674,18 @@ namespace
 		}
 		return ECataclysmAbilitySlot::None;
 	}
+
+	/** Whether the skill `Avatar` holds in `Slot` is one no item turns into a trap or a gadget. See `StaysAnOrdinarySkill`. */
+	bool HoldsAnOrdinarySkillIn(const AActor* Avatar, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmWeaponSlotsComponent* const Slots =
+			Avatar ? Avatar->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+		const FCataclysmWeaponSkill* const Held = Slots
+			? Slots->GetAvailableSkills().FindByPredicate(
+				  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
+			: nullptr;
+		return Held && ACataclysmMinion::StaysAnOrdinarySkill(*Held);
+	}
 }
 
 FGameplayTagContainer UCataclysmAbilitySystemComponent::SkillGadgetSlotTags(ECataclysmAbilitySlot Slot) const
@@ -15518,7 +15724,9 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillGadget(ECataclysmAbilitySlot 
 	// A FALLBACK OF NOUGHT: a character with no stat line, which is every enemy and a player before its first
 	// refresh, has no slot converted.
 	return Slot != ECataclysmAbilitySlot::None
-		&& StatForSkill(FName(SkillSlotIsAGadgetStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
+		&& StatForSkill(FName(SkillSlotIsAGadgetStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f
+		// NOR A SLOT WHOSE SKILL STAYS AN ORDINARY ONE, Trade Places and Under Its Skin (2026-12-23): the press casts it.
+		&& !HoldsAnOrdinarySkillIn(GetAvatarActor(), Slot);
 }
 
 namespace
@@ -15783,7 +15991,8 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillTrap(ECataclysmAbilitySlot Sl
 	// ASKED AS `SlotIsASkillGadget` ASKS ITS FLAG, with a fallback of nought: a character with no stat line has no
 	// slot converted.
 	return Slot != ECataclysmAbilitySlot::None
-		&& StatForSkill(FName(SkillSlotIsATrapStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
+		&& StatForSkill(FName(SkillSlotIsATrapStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f
+		&& !HoldsAnOrdinarySkillIn(GetAvatarActor(), Slot);
 }
 
 bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
@@ -15838,9 +16047,12 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
 	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
 
-	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
+	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from; AND POINTING THE WAY THE
+	// PLAYER AIMS from there, for a cast with no enemy near (2026-12-23).
+	const FVector Feet = FeetForAConvertedSlot(*this, Player, Slot, AimAt);
+	const FVector Way = AimAt ? *AimAt - Feet : FVector::ZeroVector;
 	const ACataclysmMinion* Placed =
-		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+		ACataclysmMinion::PlaceSkillTrap(Player, Slot, Feet, /*Beside=*/nullptr, AimAt ? &Way : nullptr);
 	if (Placed)
 	{
 		ShowSettingDown(*this, Player);
@@ -16318,9 +16530,10 @@ bool UCataclysmAbilitySystemComponent::QueueGadgetShotAtTrapEnemy(const FCatacly
 		return false;
 	}
 
-	// THE NEAREST GADGET TO THAT TRAP THAT CAN FIRE, within the row's metres or at any distance for nought (J1, J5).
+	// THE NEAREST GADGET TO THAT TRAP WHOSE SHOT REACHES THE ENEMY (2026-12-23), within the row's metres of the trap or at
+	// any distance from it for nought (J1, J5).
 	ACataclysmMinion* Gadget = ACataclysmMinion::GadgetThatCanFireNearestTo(
-		Wearer, TrapThatTriggered->GetActorLocation(), Action.EventValue * 100.0f);
+		Wearer, TrapThatTriggered->GetActorLocation(), Action.EventValue * 100.0f, EventTarget);
 	if (!Gadget)
 	{
 		return false;

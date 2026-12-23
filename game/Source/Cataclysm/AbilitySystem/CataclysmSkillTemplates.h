@@ -183,6 +183,13 @@ public:
 	 */
 	void StrikeAgainLater();
 
+	/**
+	 * And the second blow of a use made twice (`MadeTwiceShare`): the last swing once more, where it was centred, at
+	 * `BlowPercent` in place of the row's figure and with nothing held, spun or left on the ground again. Does nothing for
+	 * every other use.
+	 */
+	void StrikeASecondTime(float BlowPercent);
+
 	/** Where the last swing was centred: the place `StrikeAgainLater` strikes again. Written by `SwingOnce`. */
 	FVector LastSwingApex = FVector::ZeroVector;
 
@@ -4637,6 +4644,15 @@ private:
 	/** Asks every `MovedCheckEverySeconds` whether the caster has moved, for `BuffLastsUntilYouMoveStat`. */
 	FTimerHandle MovedCheckTimer;
 
+	/** Asks every `GadgetHoldCheckEverySeconds` whether its gadget still holds the player, for a buff that is a gadget's aura. */
+	FTimerHandle GadgetHoldTimer;
+
+	/** As often as a gadget looks at its own clock. */
+	static constexpr float GadgetHoldCheckEverySeconds = 0.25f;
+
+	/** End the buff when the gadget whose aura it is no longer holds its user (`ACataclysmMinion::HoldsInItsAura`). 2026-12-23. */
+	void EndWhenItsGadgetLetsGo();
+
 	/** End the buff when its caster stands further than `MovedFarEnoughCm` from `StoodWhenItWentUp`. */
 	void EndIfMoved();
 
@@ -4721,6 +4737,20 @@ public:
 	/** Where the caster ended up. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FVector ArrivedAt = FVector::ZeroVector;
+
+	/**
+	 * Of a row stating `StunRadius`, only whoever stood that near the move's end: Shockwave Leap stuns who is beneath it. Of one
+	 * stating `StunTargets` too, only the enemy the move was aimed at: Whip Swing stuns the one it hooked, and nobody when it
+	 * hooked the ground or a wall (2026-12-23). Everyone for a row that states neither.
+	 */
+	virtual bool StunReaches(const AActor* Target) const override
+	{
+		return Params.StunRadiusCm <= 0.0f
+			|| StunnedByThisMove.ContainsByPredicate([Target](const TWeakObjectPtr<AActor>& One) { return One == Target; });
+	}
+
+	/** Whom this use's stun reaches, of a row stating `StunRadius`. Found with whom the arrival strikes. */
+	TArray<TWeakObjectPtr<AActor>> StunnedByThisMove;
 
 	/** How many enemies the move hit. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -4993,8 +5023,14 @@ public:
 	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
 	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
 
+	/** Whether `Who` is in the air of a leap whose own key was pressed again there. */
+	static bool ItsOwnKeyWaitsInTheAir(const AActor* Who);
+
 	/** True from the press of such a leap until its blow. Read by tests. */
 	bool bInTheAir = false;
+
+	/** A LEAP IN THE AIR IS A BLOW TO COME, so what follows the use starts after the landing (`CastAfterTheUse`). */
+	virtual bool ItsBodysBlowIsToCome() const override { return bInTheAir || Super::ItsBodysBlowIsToCome(); }
 
 	/** True from the start of a blink's flight until it lands. Read by tests. */
 	bool bFlying = false;
@@ -5469,6 +5505,13 @@ public:
 	 * search finds within reach that meets the requirement, or null. `ConditionalDestination` goes to its feet.
 	 */
 	AActor* RequiredEnemyFrom(const FVector& Start) const;
+
+	/**
+	 * The enemy this use is aimed AT, from `Start`: the aimed point lies within its body, some of its body is within the
+	 * skill's range, and the user sees it. Null for a use aimed at the ground or at a wall. For Whip Swing's stun, "If hooked
+	 * to an enemy" (2026-12-23).
+	 */
+	AActor* EnemyHookedFrom(const FVector& Start) const;
 
 	/**
 	 * The stat by which a worn row makes a leap sink the character into the ground where it stands instead of leaping,
@@ -6406,8 +6449,8 @@ private:
 	FVector LeapLandsAt = FVector::ZeroVector;
 	bool bLeapMetAWall = false;
 
-	/** `ACataclysmPlayerCharacter::TimesTeleported` as the leap began. */
-	int32 TeleportedBeforeTheLeap = 0;
+	/** `ACataclysmPlayerCharacter::TimesPutOnAFloor` as the leap began. */
+	int32 FloorsBeforeTheLeap = 0;
 
 	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
 	bool bKeyCameUpInTheAir = false;
@@ -7298,6 +7341,17 @@ private:
 	/** Fixed at activation: what is put down does not follow the cursor. */
 	FVector DeployLocation = FVector::ZeroVector;
 
+	/**
+	 * Where the `Index`th of the `Count` things a use places stands, of a row stating `RingRadius`: evenly round `Centre`,
+	 * the row's FIRST KIND SHARING THE FRONT, the way the use is aimed, and the rest round the sides and behind. Iron
+	 * Fortress's two ballistas stand in front to the left and right, its three spike traps at the sides and behind. Short of
+	 * a wall that stands nearer than the ring.
+	 */
+	FVector PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const;
+
+	/** How far from its place on the ring something is moved, at most, when a wall or a body fills that place. */
+	static constexpr float MostOffTheRingCm = 150.0f;
+
 	/** Whether this use's key has come up since the use, so a press is a second press. */
 	bool bKeyReleasedThisUse = false;
 
@@ -7703,6 +7757,9 @@ public:
 	/** How many pulses its clock has made since it was switched on, and how many a timed one makes; nought for a toggled one. */
 	int32 PulsesMade = 0;
 	int32 PulsesInItsDuration() const;
+
+	/** The seconds between two pulses: the row's `Interval`, one second without it, and shorter for a use made twice. */
+	float SecondsBetweenPulses() const;
 
 private:
 	/** Pulse's return value is for tests; a timer can only call a void. */

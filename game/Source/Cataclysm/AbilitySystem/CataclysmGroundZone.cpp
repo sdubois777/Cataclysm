@@ -696,6 +696,8 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 
 void ACataclysmGroundZone::Sweep()
 {
+	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
 	AActor* Source = GetOwner();
@@ -1206,6 +1208,24 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	MergesTaken = Earlier->MergesTaken + 1;
 	RadiusCm *= RadiusScaleAfterMerges(MergesTaken);
 
+	KeepTheSweepsOf(Earlier);
+
+	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+
+	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
+	Earlier->Destroy();
+}
+
+void ACataclysmGroundZone::KeepTheSweepsOf(ACataclysmGroundZone* Earlier)
+{
+	if (!IsValid(Earlier) || Earlier == this)
+	{
+		return;
+	}
+
 	// WHO STOOD IN IT, so an enemy already inside is not staggered again for "entering" the merged patch; and HOW MANY
 	// SWEEPS IT MADE, so the first sweep's own figure (issue #1686) is dealt once per patch and not once per cast.
 	InsideLastSweep = Earlier->InsideLastSweep;
@@ -1217,19 +1237,14 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	if (UWorld* World = GetWorld())
 	{
 		FTimerManager& Timers = World->GetTimerManager();
-		const float UntilItsNextSweep = Timers.GetTimerRemaining(Earlier->SweepTimer);
-		if (UntilItsNextSweep > 0.0f)
+		// ONE THAT IS DUE IN THIS VERY FRAME IS MADE IN THE NEXT, and not lost. Its timer answers nought or less then, and until
+		// 2026-12-23 this patch waited a whole tick instead: a gadget whose steps fell on the sweeps never swept at all.
+		// NOT WHEN THE EARLIER PATCH IS SWEEPING NOW: that sweep is being made, and the next is a tick away.
+		if (Timers.TimerExists(Earlier->SweepTimer) && !Earlier->bIsSweeping)
 		{
 			Timers.SetTimer(SweepTimer, this, &ACataclysmGroundZone::Sweep, TickSeconds, /*bLoop=*/true,
-							/*InFirstDelay=*/UntilItsNextSweep);
+							/*InFirstDelay=*/FMath::Max(Timers.GetTimerRemaining(Earlier->SweepTimer), UE_KINDA_SMALL_NUMBER));
 		}
+		Timers.ClearTimer(Earlier->SweepTimer);
 	}
-
-	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
-	UCataclysmGroundEffect::EndFor(Drawings);
-	Drawings = AskForTheImpactDrawing(GetLifeSpan());
-	MarkTheHazard();
-
-	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
-	Earlier->Destroy();
 }

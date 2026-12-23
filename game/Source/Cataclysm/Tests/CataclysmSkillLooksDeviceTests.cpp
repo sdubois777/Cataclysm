@@ -242,7 +242,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFigureLooksTest,
 								 "Cataclysm.SkillLooksDevice.ACopyAFigureMakesLeavesThePlayersBodyAndWeaponAlone",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The Echo Chamber's copy. THE SAME START WITHOUT THE FIGURE IS THE CONTROL: that one turns the body, moves it and heats the weapon. */
+/** The Echo Chamber's copy. THE SAME SKILL STARTED WITHOUT THE FIGURE IS THE CONTROL: that one turns the body, moves it and heats the weapon. */
 bool FCataclysmFigureLooksTest::RunTest(const FString&)
 {
 	using namespace CataclysmDeviceLooksTest;
@@ -265,9 +265,33 @@ bool FCataclysmFigureLooksTest::RunTest(const FString&)
 			GiveItAModel(*User.Player);
 			const FCataclysmWeaponSkill Skill = *Heavy;
 			const FBody Before(*User.Player);
-			TestTrue(*(What + TEXT(": it starts")), UCataclysmTriggeredSkill::Trigger(User.Player, Skill, Enemy->GetActorLocation(), 1.0f, false,
-																					  nullptr, nullptr, 1.0f, nullptr, bFigure));
+			const auto Struck = [&Answer]()
+			{
+				return Answer.Asked.ContainsByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::Hit; });
+			};
+			if (bFigure)
+			{
+				// AS THE DUNGEON ASKS FOR IT: behind the use, without the body.
+				UCataclysmAbilitySystemComponent::FFollowsTheUse Copy;
+				Copy.Skill = Skill;
+				Copy.Aim = Enemy->GetActorLocation() - User.Player->GetActorLocation();
+				Copy.bWithoutTheBody = true;
+				TestTrue(*(What + TEXT(": it starts")), User.System->CastAfterTheUse(MoveTemp(Copy)));
+			}
+			else
+			{
+				TestTrue(*(What + TEXT(": it starts")), UCataclysmTriggeredSkill::Trigger(User.Player, Skill, Enemy->GetActorLocation(), 1.0f, false));
+			}
 			const FBody Begun(*User.Player);
+			if (const float StrikesIn = bFigure ? FCataclysmSkillBodies::GhostStrikesInSeconds(*User.Player, Skill.RowName) : 0.0f; StrikesIn > 0.1f)
+			{
+				CataclysmTestWorld::RunClock(World, StrikesIn - 0.05f);
+				TestFalse(*(What + TEXT(": NOBODY IS STRUCK BEFORE THE FIGURE STRIKES")), Struck());
+			}
+			else if (bFigure)
+			{
+				CataclysmTestSkip::ReportSkippedHalf(*this, What + TEXT(": the figure has no clip or no body here, so its blow waits for nothing"));
+			}
 			TestEqual(*(What + TEXT(": THE BODY TURNS ONLY FOR THE PLAYER'S OWN")), !FMath::IsNearlyEqual(Begun.Yaw, Before.Yaw, 1.0), !bFigure);
 			TestEqual(*(What + TEXT(": AND ONLY THEN ITS WEAPON GLOWS")), Begun.OnTheWeapon != Before.OnTheWeapon, !bFigure);
 			if (!bFigure && Begun.Moved == Before.Moved)
@@ -277,7 +301,7 @@ bool FCataclysmFigureLooksTest::RunTest(const FString&)
 			CataclysmTestWorld::RunClock(World, 1.6f);
 			const FBody After(*User.Player);
 			TestTrue(*(What + TEXT(": the enemy is struck all the same")),
-					 !Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::Hit; }).IsEmpty());
+					 Struck());
 			if (bFigure)
 			{
 				TestEqual(*(What + TEXT(": THE BODY MADE NO MOVEMENT")), After.Moved, Before.Moved);

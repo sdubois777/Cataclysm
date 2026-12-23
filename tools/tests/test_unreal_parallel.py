@@ -489,10 +489,10 @@ def test_the_editors_still_running_are_stopped_when_the_run_is(editors: Editors)
     assert editors.killed == [1, 2, 3]
 
 
-@pytest.mark.parametrize("free_mb, started", [(30_800, 4), (30_799, 3), (24_600, 3), (18_400, 2)])
+@pytest.mark.parametrize("free_mb, started", [(26_800, 4), (26_799, 3), (21_600, 3), (16_400, 2)])
 def test_a_whole_run_starts_as_many_editors_as_there_is_memory_for(editors: Editors, capsys, monkeypatch, free_mb,
                                                                   started) -> None:
-    """The editors that start, not only the arithmetic. For less than 18,400 MB it is one: the tests of one editor."""
+    """The editors that start, not only the arithmetic. For less than 16,400 MB it is one: the tests of one editor."""
     monkeypatch.setattr(unreal_parallel, "free_memory_mb", lambda: free_mb)
     code, printed = command_line(capsys, "--prefix", "Cataclysm")
     assert len(editors.commands) == started and not editors.alone and code == 0, printed
@@ -515,7 +515,7 @@ def test_the_whole_suite_runs_in_several_and_anything_narrower_in_one(editors: E
 
 
 @pytest.mark.parametrize("arguments, free_mb", [
-    (("--processes", "1"), None), (("--prefix", "Cataclysm"), 18_399), (("--prefix", "Cataclysm.Alpha."), None),
+    (("--processes", "1"), None), (("--prefix", "Cataclysm"), 16_399), (("--prefix", "Cataclysm.Alpha."), None),
 ], ids=["the whole suite", "the whole suite, for want of memory", "one group"])
 def test_one_editor_fails_the_run_when_a_declared_test_did_not_run(editors: Editors, capsys, monkeypatch, arguments,
                                                                    free_mb) -> None:
@@ -555,11 +555,12 @@ def test_one_editor_that_crashed_is_not_said_to_have_missed_every_test_it_did_no
     assert "ran in no process" not in printed, printed
 
 
-def test_one_editor_is_started_exactly_as_before() -> None:
-    """Word for word what `run_automation_tests` started at commit 5ce232722, so guard proofs and groups are unmoved."""
+def test_one_editor_is_started_with_these_words() -> None:
+    """Word for word what `run_automation_tests` starts, for a group and for a guard proof. THE FRAMES COME FIRST: the
+    engine runs the commands in their order, and `Automation` keeps running until the last test."""
     assert unreal_build.test_editor_command("Cataclysm.Brute.") == [
         str(unreal_build.EDITOR_CMD), str(unreal_build.PROJECT_FILE),
-        "-ExecCmds=Automation RunTests Cataclysm.Brute.", "-unattended", "-nopause", "-nosplash", "-nullrhi",
+        "-ExecCmds=t.MaxFPS 1000,Automation RunTests Cataclysm.Brute.", "-unattended", "-nopause", "-nosplash", "-nullrhi",
         "-testexit=Automation Test Queue Empty", "-log", unreal_build.MCP_SERVER_OFF]
 
 

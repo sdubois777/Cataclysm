@@ -1821,4 +1821,87 @@ bool FCataclysmSaveRunFileWithoutATrapStandingForEach::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A RUN FILE WRITTEN BEFORE A MACHINE'S PIN, A BOLTED ATTACK'S PIN AND DAMAGE OVER TIME AND THE WAY A WIRE LIES WERE SAVED
+ * STILL LOADS, with none of the four. The keys came on 2026-12-23 (Ballista and Gut Wire), after version 23 files were written without them.
+ * `FCataclysmSaveApply::MinionInto` then takes the first from the skill's row and the last from the way the player faces, as
+ * `Cataclysm.WarFollowsItsText.` and `Cataclysm.SaveLoad.` test.
+ *
+ * Built as the test above builds its older file: from the committed one, with the four keys taken out.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutPinsAndFacing,
+	"Cataclysm.SaveRecords.ARunFileWithoutAMachinesPinsAndAWiresDirectionStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutPinsAndFacing::RunTest(const FString&)
+{
+	const TCHAR* const Keys[] = {TEXT("PinSecondsItsBlowsLay"), TEXT("BoltedAttackPins"),
+								 TEXT("BoltedAttackDamageOverTime"), TEXT("SkillTrapFacing")};
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	const TSharedPtr<FJsonObject>* Minion = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor) || Floor == nullptr || !Floor->IsValid()
+		|| !(*Floor)->TryGetArrayField(TEXT("Minions"), Minions) || Minions == nullptr || Minions->Num() != 1
+		|| !(*Minions)[0].IsValid() || !(*Minions)[0]->TryGetObject(Minion) || Minion == nullptr || !Minion->IsValid())
+	{
+		AddError(TEXT("Run_v23.json does not hold one minion on its floor, so this test would prove nothing"));
+		return false;
+	}
+
+	// THE CONTROL. The committed file must hold each key, or what is read below would pass for the wrong reason.
+	for (const TCHAR* Key : Keys)
+	{
+		if (!TestTrue(FString::Printf(TEXT("CONTROL: the committed file holds '%s'"), Key), (*Minion)->HasField(Key)))
+		{
+			return false;
+		}
+		(*Minion)->RemoveField(Key);
+	}
+
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestTrue(TEXT("set-up: the file without the keys was written back to text"),
+				  FJsonSerializer::Serialize(Json.ToSharedRef(), Writer)))
+	{
+		return false;
+	}
+	for (const TCHAR* Key : Keys)
+	{
+		TestFalse(FString::Printf(TEXT("the older shape really is missing '%s'"), Key), Older.Contains(Key));
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(
+		FCataclysmSaveStorage::FromJson(Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result,
+										Message));
+	AddInfo(FString::Printf(TEXT("RUN FILE WITHOUT PINS AND A WIRE'S DIRECTION: %s -- %s"),
+							FCataclysmSaveStorage::Describe(Result), *Message));
+	if (!TestNotNull(TEXT("a run file without the keys still loads"), Read)
+		|| !TestEqual(TEXT("with its minion"), Read->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and nothing was refused"), static_cast<int32>(Result),
+			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
+	TestEqual(TEXT("no pin"), Read->Floor.Minions[0].PinSecondsItsBlowsLay, 0.0f);
+	TestEqual(TEXT("no bolted attack's pin"), Read->Floor.Minions[0].BoltedAttackPins.Num(), 0);
+	TestEqual(TEXT("nor its damage over time"), Read->Floor.Minions[0].BoltedAttackDamageOverTime.Num(), 0);
+	TestTrue(TEXT("and no direction"), Read->Floor.Minions[0].SkillTrapFacing.IsNearlyZero());
+	TestEqual(TEXT("its bolted attack's figure still reads"), Read->Floor.Minions[0].BoltedAttackFigures.Num(), 1);
+
+	// AND NOTHING ELSE OF THE MINION WAS LOST WITH IT.
+	TestTrue(TEXT("it still casts its own row"), Read->Floor.Minions[0].bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("and its health still reads"), Read->Floor.Minions[0].Health, 140.5f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

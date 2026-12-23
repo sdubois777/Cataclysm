@@ -413,6 +413,17 @@ public:
 	void StopFacingTheAim();
 
 	/**
+	 * The swing breaks off now: its clip stops in either hand, blending out over
+	 * `UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`, and walking turns the body again. For a blow given up,
+	 * whatever gave it up (ruled 2026-12-23): until then only a movement skill's press stopped the clip, and a player whose
+	 * use a hit had ended swung on at nobody.
+	 */
+	void BreakOffTheSwing();
+
+	/** How many swings have broken off. For tests, whose worlds play no clip. */
+	int32 SwingsBrokenOff = 0;
+
+	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
 	 * Issue #1542. RightHandWeapon and LeftHandWeapon hang from the mesh's
 	 * HandGrip sockets, and registering them asks the mesh where those are. See
@@ -828,11 +839,11 @@ public:
 	/** Ends the movement now playing, in either hand's slot. */
 	void StopTheMovement(float BlendOutSeconds);
 
-	/** A body in the air of a leap stands where it was put: the next floor, the other end of a rift. */
-	virtual void TeleportSucceeded(bool bIsATest) override;
+	/** The dungeon has put this character at a floor's entrance: a body in the air of a leap stands there. */
+	void NotePutOnAFloor();
 
-	/** How often this character has been put somewhere else. A leap asks it at its end: see `UCataclysmMovementSkill::LandTheLeap`. */
-	int32 TimesTeleported() const { return TeleportsMade; }
+	/** How often it has. A leap asks it at its end: see `UCataclysmMovementSkill::LandTheLeap`. */
+	int32 TimesPutOnAFloor() const { return PutOnAFloor; }
 
 	/** How much of the time before the strike has passed when it stops: the weapon is at its highest about then in the clips made here. */
 	static constexpr float RaisedAtShare = 0.6f;
@@ -1376,7 +1387,7 @@ private:
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
 
-	int32 TeleportsMade = 0;
+	int32 PutOnAFloor = 0;
 
 	/** One frame of `FlyTheBodyHereFrom`. */
 	void DrawTheBodyInTheAir();

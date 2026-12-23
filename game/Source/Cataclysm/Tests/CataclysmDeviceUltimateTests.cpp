@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
+#include "Algo/AnyOf.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -544,6 +545,148 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesEndTest,
 	TestTrue(TEXT("set-up: the trap's rack is throwing"), Throws());
 	UCataclysmFloorContents::ClearTheFloor(*World, /*bCarryFollowers=*/true);
 	TestFalse(TEXT("**and the floor's end ends a trap's**"), Throws());
+	return true;
+}
+
+// ==========================================================================
+// "Your ultimate ability applies its effect twice", for the eleven no row may cast a second time (2026-12-23)
+// ==========================================================================
+
+namespace CataclysmDeviceUltimateTest
+{
+	const FUltimate MadeTwice[] = {
+		{TEXT("Demonic"), TEXT("Greataxe"), TEXT("Pyroclasm"), 7},
+		{TEXT("War"), TEXT("Greataxe"), TEXT("Annihilator"), 7},
+		{TEXT("Pestilence"), TEXT("Fist"), TEXT("Pandemic"), 7},
+		{TEXT("Demonic"), TEXT("Dagger"), TEXT("Everywhere at Once"), 13},
+		{TEXT("Death"), TEXT("Sword"), TEXT("Danse Macabre"), 13},
+		{TEXT("Death"), TEXT("Spear"), TEXT("Pale Rider"), 1},
+		{TEXT("Demonic"), TEXT("Fist"), TEXT("Living Pyre"), 6},
+		{TEXT("Demonic"), TEXT("Greatsword"), TEXT("The Whole Weight"), 1},
+		{TEXT("War"), TEXT("Greatsword"), TEXT("Warlord's Decree"), 1},
+		{TEXT("War"), TEXT("Axe"), TEXT("Skull Splitter"), 1},
+		{TEXT("War"), TEXT("Warhammer"), TEXT("Worldbreaker"), 1},
+	};
+
+	/** What one enemy 2 m ahead loses to one use of the Ultimate, with the row worn or not. Negative when it was not used. */
+	float LostToOneUse(FAutomationTestBase& Test, const FUltimate& Each, bool bTwice)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FRig Rig(World, FVector::ZeroVector, Each.DamageType, Each.Weapon);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(2.0f * M, 0.0f, 0.0f));
+		if (!Rig.bUsable || !Enemy || Rig.Ultimate.Name != Each.Name)
+		{
+			return -1.0f;
+		}
+		if (bTwice)
+		{
+			FCataclysmPoolAction Row;
+			Row.Event = FName(TEXT("skill_use"));
+			Row.Percent = 100.0f;
+			Row.bRepeatSkill = true;
+			Row.RepeatSharePercent = 100.0f;
+			Row.TriggerKey = FName(TEXT("Test:ultimate twice"));
+			Row.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Slot.Ultimate"), /*ErrorIfNotFound=*/false));
+			Rig.System->SetPoolActions({Row});
+		}
+		UCataclysmSkillTemplate* Held = nullptr;
+		FGameplayAbilitySpecHandle Handle;
+		for (const FGameplayAbilitySpec& Spec : Rig.System->GetActivatableAbilities())
+		{
+			UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillName == Each.Name)
+			{
+				Held = Skill;
+				Handle = Spec.Handle;
+			}
+		}
+		if (!Held)
+		{
+			return -1.0f;
+		}
+		Test.TestTrue(FString::Printf(TEXT("%s makes its repeat itself"), Each.Name), Held->MakesItsRepeatItself());
+		Held->FervourCostOverride = 0.0f;
+		Held->ManaCostOverride = 0.0f;
+		const float Before = HealthOf(Enemy);
+		if (!Rig.System->TryActivateAbility(Handle))
+		{
+			return -1.0f;
+		}
+		Test.TestEqual(FString::Printf(TEXT("%s: the use takes the repeat as its own"), Each.Name), Held->MadeTwiceShare,
+					   bTwice ? 1.0f : 0.0f);
+		// NOTHING MOVES A CHARACTER IN A WORLD THAT IS NOT TICKED, so a charge is carried here at its own speed.
+		const bool bRides = Held->Params.MovementMode == ECataclysmMovementMode::Charge && Held->Params.Duration > 0.0f;
+		const float RideCmPerSecond = bRides ? Held->Params.RangeCm / Held->Params.Duration : 0.0f;
+		for (float Gone = 0.0f; Gone < 12.0f; Gone += 0.05f)
+		{
+			if (bRides && Held->IsActive())
+			{
+				Rig.Player->SetActorLocation(Rig.Player->GetActorLocation() + FVector(RideCmPerSecond * 0.05f, 0.0f, 0.0f));
+			}
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+		Test.TestFalse(FString::Printf(TEXT("%s has ended"), Each.Name), Held->IsActive());
+		return Before - HealthOf(Enemy);
+	}
+}
+
+/**
+ * The row did nothing for these eleven until 2026-12-23: it asked for a second use, and none of them may be used a second
+ * time by a row, because it would hold or move the player again. Now each makes the second effect within its own use.
+ * Measured on one enemy in reach all along: about twice the damage. Not exactly, because the first of two blows leaves a
+ * burn, a wound, an armour loss or "takes 40% more damage" that the second one meets. LIVING PYRE'S BURN IS NOT DOUBLED,
+ * because an enemy carries one burn of a player, which every strike only renews: 12 strikes for 6, and the same burn beside
+ * them, which is about a third of what it deals to one enemy.
+ */
+CATACLYSM_TEST(FCataclysmUltimatesTwiceTest,
+	"Cataclysm.UltimatesTwice.ElevenUltimatesThatHoldOrMoveTheirUserDealAboutTwiceAsMuchWhenTheirEffectAppliesTwice")
+{
+	using namespace CataclysmDeviceUltimateTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	for (const FUltimate& Each : MadeTwice)
+	{
+		const float Once = LostToOneUse(*this, Each, /*bTwice=*/false);
+		const float Twice = LostToOneUse(*this, Each, /*bTwice=*/true);
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s was used and hurt (%.1f and %.1f)"), Each.Name, Once, Twice),
+					  Once > 0.0f && Twice > 0.0f))
+		{
+			continue;
+		}
+		const float Ratio = Twice / Once;
+		TestTrue(FString::Printf(TEXT("**%s made twice takes about twice as much: %.1f and %.1f, %.2f times**"), Each.Name,
+								 Once, Twice, Ratio),
+				 Ratio >= (FCString::Strcmp(Each.Name, TEXT("Living Pyre")) == 0 ? 1.6f : 1.75f) && Ratio <= 2.6f);
+	}
+
+	// AND NO OTHER SKILL OF THE GAME DOES SO: each either repeats as a use of its own or is one the owner has yet to rule on.
+	int32 Found = 0;
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	for (const TCHAR* Type : {TEXT("Demonic"), TEXT("War"), TEXT("Death"), TEXT("Pestilence"), TEXT("Void")})
+	{
+		for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::SkillsOfDamageType(Table, Type))
+		{
+			const TSubclassOf<UCataclysmGameplayAbility> Class = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
+			UCataclysmSkillTemplate* Made =
+				Class ? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Class.Get()) : nullptr;
+			if (!Made)
+			{
+				continue;
+			}
+			UCataclysmWeaponSkills::StampOnto(*Made, Skill);
+			if (Made->MakesItsRepeatItself())
+			{
+				++Found;
+				TestTrue(FString::Printf(TEXT("%s is one of the eleven"), *Skill.Name),
+						 Algo::AnyOf(MadeTwice, [&Skill](const FUltimate& One) { return Skill.Name == One.Name; }));
+			}
+		}
+	}
+	TestEqual(TEXT("eleven of them"), Found, static_cast<int32>(UE_ARRAY_COUNT(MadeTwice)));
 	return true;
 }
 
