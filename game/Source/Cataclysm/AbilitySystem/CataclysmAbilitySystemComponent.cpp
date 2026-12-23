@@ -14296,7 +14296,7 @@ const TArray<UCataclysmAbilitySystemComponent::FRandomBuff>& UCataclysmAbilitySy
 
 		// "When your health falls below 25%, you become immune to crowd control and deal 100% more damage for 10
 		// seconds." Demon King's Regalia's three six-piece rows: while it is held, health falling below a quarter
-		// gives 100 crowd control resistance and 100 more attack and spell damage for 10 seconds, at most once in
+		// gives immunity to crowd control and 100 more attack and spell damage for 10 seconds, at most once in
 		// 300 seconds, the rows' cooldown, counted under the buff's own keys.
 		{
 			FRandomBuff Buff;

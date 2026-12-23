@@ -1500,11 +1500,12 @@ public:
 	ACataclysmDungeonStairs* PlaceStairs();
 
 	/**
-	 * The way out and the Void Nexus have one cell, the middle of its room, and it stands there for its whole fight. So the
-	 * steps are neither drawn nor solid until it is dead, and drawn but still not solid afterwards. On every other floor
-	 * they are both. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back.
+	 * The way out and a Cataclysm's boss have one cell, the middle of its room: the Void Nexus stands there for its whole
+	 * fight, and the other three begin there. So in those four rooms the steps are neither drawn nor solid until the boss is
+	 * dead, and drawn but still not solid afterwards. On every other floor they are both. The Nexus's room alone until
+	 * 2026-12-23. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back.
 	 */
-	void StandTheStairsClearOfTheVoidNexus();
+	void StandTheStairsClearOfTheBoss();
 
 	/**
 	 * Moves every drop within `StairwellDropClearanceCm` of the stairs straight out to `StairwellDropMovedToCm`, onto a
@@ -5059,6 +5060,9 @@ private:
 	/** Plague Harbingers, on the beat: trails laid, the player burned by them, creatures in them empowered. */
 	void StepPlagueHarbingers(class ACataclysmPlayerCharacter* Player,
 							  class UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/** Take a Plague Harbinger's trail from the floor, at its death or when it runs away. False for any other creature. */
+	bool CleanseTheTrailOf(ACataclysmEnemyCharacter* Harbinger);
 
 	/** Plague Harbingers, on every death: a Harbinger's trail goes and those near it are weakened. */
 	void NoteDeathForPlagueHarbingers(const struct FCataclysmDeathNotice& Notice);

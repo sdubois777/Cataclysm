@@ -727,8 +727,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
 
-	/** Whether the clip playing is a wind-up's, started by `StartPendingWindUpClip`: what is left of it ends once the
-	 *  creature walks. False for every other clip: a phase change, a call, a hit reaction, an attack's later parts. */
+	/** Whether the clip playing is an attack's whose rest ends once the creature walks after the blow: a wind-up's, and the
+	 *  Warlord's later swings. False for every other clip: a phase change, a call, a hit reaction, the Psyker's Dive. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bWindUpsClipPlays = false;
 

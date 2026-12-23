@@ -1677,7 +1677,7 @@ bool FCataclysmBruteRunsWhileChasingTest::RunTest(const FString&)
 	// plays the two-legged wandering jog; above it, the four-legged chase.
 	//
 	// So the thing the gait depends on is the two designed speeds, and that is
-	// what is checked here. If they were ever tuned to the same side of 375, the
+	// what is checked here. If they were ever tuned to the same side of 290, the
 	// Brute would silently use one gait for both states -- the same fault the
 	// old test existed to catch, arriving through the new mechanism.
 	//

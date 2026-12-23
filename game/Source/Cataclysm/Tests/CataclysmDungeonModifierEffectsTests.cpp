@@ -44261,6 +44261,97 @@ bool FCataclysmMoraleBreakEscapeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// THE FLOOR'S COMMANDER AND A PLAGUE HARBINGER THAT RUN AWAY LEAVE A COMMANDER TO KILL AND NO TRAIL. Until 2026-12-23 a
+// Commander that escaped left March of Progress no armour to earn, and an escaped Harbinger's trail burned on.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMoraleBreakCommanderAndTrailTest,
+	"Cataclysm.DungeonModifierEffects.MoraleBreakAnEscapedCommanderIsReplacedAndAnEscapedHarbingersTrailGoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMoraleBreakCommanderAndTrailTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {MoraleRow, FName(Effects::MarchOfProgressKey), HarbingersRow};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	// THE COMMANDER AND A HARBINGER, and a leader that is neither, whose group they join, so that its death sends them
+	// running. The leader is made Elite and everything else in a group Common, as the other tests of this rule do.
+	ACataclysmEnemyCharacter* const Commander = Mode->TheFloorsCommander();
+	const TArray<ACataclysmEnemyCharacter*> Harbingers = Mode->PlagueHarbingersAlive();
+	if (!TestTrue(TEXT("set-up: a Commander and a Harbinger"), Commander && Harbingers.Num() > 0))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* const Harbinger = Harbingers[0];
+	ACataclysmEnemyCharacter* Leader = nullptr;
+	for (const TArray<ACataclysmEnemyCharacter*>& Group : MoraleGroups(Mode))
+	{
+		for (ACataclysmEnemyCharacter* One : Group)
+		{
+			Leader = !Leader && One != Commander && One != Harbinger ? One : Leader;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: a leader that is neither"), Leader))
+	{
+		return false;
+	}
+	EveryGroupCommon(Mode);
+	Commander->SetRarityStep(0);
+	Harbinger->SetRarityStep(0);
+	Commander->PackGroup = Leader->PackGroup;
+	Harbinger->PackGroup = Leader->PackGroup;
+	Leader->SetRarityStep(Effects::MoraleBreakLeaderLowestRung);
+	Leader->ModifierRows.Remove(FName(UCataclysmEnemyModifiers::HordeLeaderRow));
+	Mode->ForgetMoraleBreak();
+	Mode->ChooseTheMoraleLeaders();
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("set-up: the leader leads"), Mode->MoraleLeadersNow().Contains(Leader))
+		|| !TestTrue(TEXT("set-up: the Harbinger has laid a trail"), Mode->PlagueHarbingerTrailPatches(Harbinger) > 0)
+		|| !KillIt(*this, Player, Leader))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("set-up: both are running"), Commander->bIsPanicked && Harbinger->bIsPanicked)
+		|| !TestTrue(TEXT("set-up: it is still the Commander"), Mode->TheFloorsCommander() == Commander))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmEnemyCharacter> WasTheCommander = Commander;
+	const TWeakObjectPtr<ACataclysmEnemyCharacter> WasTheHarbinger = Harbinger;
+	StandFromThePlayer(Commander, Player, 2000.0f);
+	StandFromThePlayer(Harbinger, Player, 2000.0f);
+	Beat(Mode, BeatsFor(Effects::MoraleBreakFleeSeconds));
+	TestTrue(TEXT("set-up: both have escaped"), !WasTheCommander.IsValid() && !WasTheHarbinger.IsValid());
+	const ACataclysmEnemyCharacter* const Next = Mode->TheFloorsCommander();
+	TestTrue(TEXT("**another creature of the floor is its Commander now, and a living one**"),
+			 Next && Next != Leader && !UCataclysmSkillEffects::IsDead(Next));
+	int32 TheOthers = 0;
+	for (const ACataclysmEnemyCharacter* Still : Mode->PlagueHarbingersAlive())
+	{
+		TheOthers += Mode->PlagueHarbingerTrailPatches(Still);
+	}
+	TestEqual(TEXT("**and the only trails left are those of Harbingers still here**"), Mode->PlagueHarbingerTrailPatches(),
+			  TheOthers);
+	return true;
+}
+
 // THE ESCAPED COUNT AS LIVING WHILE AWAY, AND 30 S LATER COME BACK AT THEIR OWN RUNGS WITH ONE COMMON EACH, IN NO GROUP.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMoraleBreakReturnTest,
 	"Cataclysm.DungeonModifierEffects.MoraleBreakTheEscapedReturnWithReinforcementsAndHoldTheFloor",

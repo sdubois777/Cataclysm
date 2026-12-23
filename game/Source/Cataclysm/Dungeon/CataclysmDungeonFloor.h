@@ -596,6 +596,9 @@ public:
 	 */
 	bool IsNexusRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom; }
 
+	/** Whether the floor built is one of the four above: a room whose boss begins on the cell of the way out, its middle. */
+	bool IsACataclysmsRoom() const { return IsRoundRoom() || IsGraveyard() || IsColosseum() || IsNexusRoom(); }
+
 	/** The Nexus room's seals, raised by `Build`, in order: five in the Nexus room, and none on any other floor. */
 	TArray<ACataclysmNexusSeal*> Seals() const;
 

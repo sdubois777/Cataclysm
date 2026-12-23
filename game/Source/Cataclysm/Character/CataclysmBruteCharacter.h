@@ -1186,7 +1186,9 @@ public:
 	 * thrown rock answers one who does. Issue #417, 2026-12-23. It was 500 from 2026-08-07, judged by the project owner
 	 * against a player who ran at 600; since issue #391 the player walks at 400, and nobody could walk away from it.
 	 *
-	 * IT KEEPS ITS FOUR-LEGGED RUN: ABP_Brute chooses that gait above 290 cm/s, which was 375 until the same change.
+	 * IT KEEPS ITS FOUR-LEGGED RUN: ABP_Brute chooses that gait above 290 cm/s, which was 375 until the same change. The
+	 * graph knows the speed only, so one that is slowed by more than 12% chases on two legs, and one hurried by 16% or more
+	 * wanders on four.
 	 *
 	 * "Can be outmanoeuvred" is unaffected: it is a turn rate property, and a player circling at this creature's reach
 	 * sweeps 223 degrees per second against its 180.

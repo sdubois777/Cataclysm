@@ -3880,6 +3880,8 @@ bool FCataclysmWarlordWalksOutOfHisLastSwing::RunTest(const FString&)
 	};
 	Boss->UseEnemyAbility(Warlord_t::SwordChainAbility, Scene.InFront, Scene.InFront->GetActorLocation());
 	UntilTheSwingStrikes(Scene.World, Boss);
+	// THE SECOND SWING'S OWN IS TAKEN AWAY, so what the loop waits for is the third's.
+	Boss->bWindUpsClipPlays = false;
 	for (int32 Step = 0; Step < 40 && !Boss->bWindUpsClipPlays; ++Step)
 	{
 		Advance(Scene.World, Boss, 0.05f);

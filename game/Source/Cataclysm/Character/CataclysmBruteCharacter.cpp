@@ -1243,7 +1243,7 @@ bool ACataclysmBruteCharacter::IsChasing() const
 {
 	// ASKED OF THE BRAIN RATHER THAN INFERRED FROM SPEED. ABP_Brute does infer
 	// it from speed, because by the time the animation graph runs the two
-	// states really are two different speeds -- 250 wandering and 500 chasing.
+	// states really are two different speeds -- 250 wandering and 330 chasing.
 	// This is asked earlier than that: ApplyChaseSpeed is what SETS those two
 	// speeds, so it cannot read them back to decide which one to use.
 	const ACataclysmEnemyController* Brain =
