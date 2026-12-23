@@ -25,17 +25,24 @@ each effect and each movement is built to; it does not say which are built.**
 ## Demonic
 
 Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
-lines and three questions). The lines named "Basic attack" came later that day, because
-a weapon's basic attack is what a player does most and the rule covers it too; the
-owner has not read those yet.
+lines and three questions). The lines named "Basic attack" came later, because a
+weapon's basic attack is what a player does most and the rule covers it too. The owner
+approved those on 2026-12-23: "the rulings and the basic attacks look good".
+Added on 2026-12-23 by the coordinating session after the owner's "a little too
+cartoony", to be judged by the owner in the next film: the lifted plates at
+Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
 
 **For all of them:**
 
 - On every enemy that burns, small flames stay for as long as it burns.
+- **A basic attack is quieter and shorter than any skill**, about 0.7 to 0.8 seconds
+  for one blow. Its two movements take turns, so that holding the button does not
+  repeat one blow.
 - **How much of the floor looks broken.** The floor stays flat to walk on; a pit is
   a picture with depth in it. Pits, open cracks and rocks belong to the Warhammer
-  only. The Greataxe's Infernal Plunge opens the ground for its lava. All other
-  skills only crack or burn it.
+  only. The Greataxe's Infernal Plunge opens the ground for its lava, with a few
+  slabs of the floor leaning at the rim and no stone thrown. All other skills only
+  crack or burn it.
 - **Curses and summons burn differently from weapons.** Wand and Staff have darker,
   redder fire with black smoke; weapons have bright orange fire.
 - **An effect that stays on the user's own body** is strong for the first half second
@@ -57,16 +64,18 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | No arc. Where it hits, a short thump of dust and a few glowing splinters; the floor stays whole. | In turn: a heavy swing down from the right shoulder, then a short swing back up from the left hip. |
 | **Groundbreaker** | Each blow splits the floor under the enemy: a jagged crack with glowing edges, open for 6 seconds. | Stamps one foot and lifts the hammer; then normal blows. |
 | **Molten Crush** | The hammer's head glows white; where it lands, molten drops spray forward over the enemies and the floor cracks. | Swings overhead and down with both hands. |
 | **Break the World** | The floor looks broken into slabs and sunken like a wide bowl; fire shows between the slabs for 12 seconds. | Rises onto the toes, then falls into one huge blow. |
 | **Crater** | Where you land, the floor looks smashed in: a pit with broken edges, dust, and glowing stone below. | Leaps with the hammer overhead and lands on the blow. |
-| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
+| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks, with plates of the floor lifted at their foot; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
 
 ### Axe
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A short, thick arc of fire, with sparks that fall to the floor. | In turn: a chop down from above the shoulder, then a cut across from the other side. |
 | **Butcher's Heat** | Dark red heat rises from your arms and the axe; every kill makes it higher and brighter. | Shakes the arms loose and grips the axe harder. |
 | **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and catches the axe when it returns. |
 | **Butcher's Bill** | Thirty burning axes fly out to all sides, turning, each with a short tail of flame. | Throws without a pause, left and right in turn. |
@@ -77,6 +86,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | No arc. A small, hard flash at the knuckles where the punch lands. | In turn: a straight punch, then a short hook with the other hand. |
 | **Martyr's Ember** | A coal glows in your chest, brighter with the pain it stores; every hit you land lets some fire out. | Crosses both arms over the chest and tightens. |
 | **Searing Hook** | The burning fist draws a half circle of fire, bigger when wounded; the enemy flies back with sparks. | Winds up low and throws one wide hook. |
 | **Living Pyre** | Your whole body burns; flames reach out to the full circle and rise higher with every hit you take. | Throws the arms wide, head back, then fights on burning. |
@@ -87,6 +97,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A wide, dark red arc with a ragged edge; sparks spray out to the side. | In turn: a level swing with both hands, then the swing back, with a turn of the hips. |
 | **Burning Wrath** | Flames break out of the axe and your shoulders, larger for every enemy that burns near you. | Beats the axe against the chest and roars. |
 | **Molten Cleave** | A wide cut that throws molten metal; behind it a curved line of slag glows on the ground. | One level swing with both hands. |
 | **Pyroclasm** | You are the middle of a turning wheel of fire; the ground catches fire; the last blow bursts outward. | Spins with the axe held out, ends in a heavy blow. |
@@ -97,6 +108,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
 | **Unbroken** | Dark stone with glowing cracks grows up your legs, more each second; it shatters when you take a step. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
@@ -107,6 +119,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A thin, straight streak of heat along the thrust, and one spark at its end. | In turn: a quick thrust at chest height, then a lower thrust with a half step. |
 | **Impale** | The spear goes through and stays in the enemy; fire runs slowly down its shaft for 4 seconds. | Lunges with a long thrust and lets go of the spear. |
 | **Nail Down** | A long streak of fire along your run; at its end the spear nails the enemy into cracked, burning ground. | Runs with the spear level, then stabs down. |
 | **Skewer** | The spear flies through all of them; one burning bar holds the whole line together until someone dies. | Takes a step and throws overarm. |
@@ -117,6 +130,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A slow, round ball of dark red fire with smoke behind it; it goes out with a soft puff. | In turn: pushes the head of the staff forward, then swings the head up from below. |
 | **Quarry** | Three burning claw marks hang over the enemy; when it dies they jump to the next one. | Points the staff at the enemy like an order. |
 | **Compel** | A straight, thin lance of hellfire joins staff and enemy; your creatures' blows land there with the same fire. | Thrusts the staff forward with both hands. |
 | **Subjugate** | Burning chains wrap the enemy; if it becomes yours, they sink into its skin and keep glowing. | Holds the staff out and slowly closes the free hand. |
@@ -127,6 +141,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A narrow, bright arc, longer than the Dagger's, and a few sparks. | In turn: a cut from the right, then a cut back from the left. |
 | **Ashen Edge** | The blade turns to grey ash with a glowing edge; fire you consume leaps on to the enemies beside. | Draws the free hand along the blade. |
 | **Quench** | The cut pulls the flames off the enemies into the blade with steam; then the arc burns anew. | One level cut across the front. |
 | **Extinction** | Every fire goes out in the same moment, one dark blink; then each of those enemies bursts white. | Raises the sword and turns its point down hard. |
@@ -137,6 +152,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A small, fast, thin spark of dark fire with a short thread of smoke. | In turn: a flick of the wrist outward, then a flick back across the body. |
 | **Hex of Cinders** | Burning letters circle the enemy and close on it; its skin cracks into glowing flakes. | Draws a quick sign in the air. |
 | **Malefice** | A thin, crooked bolt of dark fire; from the enemy it hits, black threads carry its curses to two others. | Flicks the wand from the wrist. |
 | **Anathema** | Burning letters fall from above onto every enemy and brand it; the branded ones' eyes glow red. | Lifts both arms, then tears them down. |
@@ -147,6 +163,7 @@ owner has not read those yet.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
+| **Basic attack** | A thin line of fire runs out along the lash and ends in one small, bright snap. | In turn: cracks it overhead, then cracks it from the side, low. |
 | **Coil of Embers** | The burning whip circles your body in slow coils and snaps out at everyone who comes close. | Swings the whip around the body and keeps walking. |
 | **Searing Lash** | One long, curved line of fire cracks out 5 metres and ends in a bright snap. | Swings the arm back and cracks the whip. |
 | **The Gathering** | Many burning cords shoot out to all sides, wrap the enemies and drag them into a smoking heap. | Turns once, then pulls with both arms. |
@@ -525,3 +542,245 @@ A trap is armed when one part of it snaps up. If nobody comes, it goes slack or 
 
 **Powder smoke** never hides an enemy for more than half a second. One exception: Artillery Strike may cover its own circle
 for one second.
+
+## What a trap or a gadget shows
+
+A skill cast by a trap or a gadget is drawn where the device stands, and nothing of it on the player's own body, blade or hands. One look
+for every skill of a damage type, and each damage type has its own (the rows named `Demonic_Device` in `CataclysmSkillVisualsDemonic.cpp`; a trap
+that holds a Death skill takes `Death_Device`). The table says what every type's own must show; the fire is Demonic's.
+
+| What happens | What is seen |
+|---|---|
+| The device casts | The skill's own effects, from the device; and a flash with sparks toward the enemy when the skill draws nothing on the way. |
+| It gives the player a buff | Fire stamped out of the floor at the device, a line of it to the player, and small flames that climb the body once. |
+| An overcharged shot | A column of fire at the gadget and on what it strikes, and the blow drawn 1.7 times as large. |
+| A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
+| A shockwave arms traps | A thin ring and dust run out as far as it arms; each trap it arms flares. |
+| The player places it | The body bends down and sets it on the floor with the left hand. |
+
+## When a summon, an aura, a curse and a placed device are drawn
+
+None of these strikes with a blade, so each has moments of its own (`ECataclysmVisualMoment` in `CataclysmSkillVisuals.h`). A skill of any damage
+type takes the ones its text needs.
+
+| Moment | When and where |
+|---|---|
+| `Cast` | On the user as the body does it, toward the place it is done to: a summon, a curse, an aura switched on, a trap or gadget of the skill's own put down. From a trap or a gadget, the device's flash instead. |
+| `Arrive`, or `Way` for one enemy | A summon that strikes as it rises, as wide as it strikes. It and what rises wait for the body, as every other blow does. |
+| `Rises` | On the body of each minion, trap or gadget as it arrives, one that comes later or in place of another included. |
+| `Stands` | On that body for as long as it stands. |
+| `Open`, then `Finish` | At a place the skill holds open, such as a rift, for as long as it does; and as it closes. |
+| `While` | An aura's ring, as wide as it reaches, round whoever carries it: the user, a minion, the enemy it was set on, or the place where that enemy died. One for each carrier, for as long as the aura runs. |
+| `Cursed` | On an enemy for as long as it carries what the curse laid, whoever passed it on. |
+| `Wound` | On an enemy for as long as it carries what the blow left: a burn, Necrosis, poison, a bleed, Cripple, Weaken. |
+
+**What is made of models and is no particle effect**, the Void's forms for example, is shown at the same moments. Its kind is described once as an
+`FCataclysmOtherLook` and listed in `CataclysmSkillOtherLooks.cpp`; the skills themselves need nothing more.
+
+**Movements we make ourselves** stand in `tools/own_movements.py`, and each damage type may have a file of its own beside it,
+`own_movements_<type>.py`, with a table `CLIPS`. `tools/generate_own_movements.py` makes the clips of all of them. A movement that one of them has is
+used by every skill it fits; no name may be used twice.
+
+## What a widened strike and the Singularity's tree show
+
+The same for every weapon of a damage type (the rows named `Demonic_AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`, and so for each type; a
+skill may have a row of its own for it). The movements are the parts `Wide` and `Round` in `CataclysmSkillMovementsDemonic.cpp`.
+
+| What happens | What is seen |
+|---|---|
+| A strike is widened to half a circle | A level sweep of the weapon from far right to far left, and half a ring of dark fire as far as it reaches. |
+| A strike is widened to a whole circle, or one use hits all around you | The body turns once round on the spot with the weapon out, and a whole ring runs round as far as it reaches. |
+| The same for a strike that still takes one enemy | The body turns, and the skill's own line goes to the enemy it struck, wherever that stands. No ring, because nobody else is struck. |
+| An area skill strikes at a second centre, or circles you | The skill's own burst there, as wide as it strikes; ground that it breaks lies open for 1.2 seconds. |
+| An area skill strikes half as wide | Its burst is half as large. Terrain it leaves keeps its size, as the rules do. |
+| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
+| A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
+
+## What the skill enchantments change
+
+One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,
+or "same look, because" and why nothing is. A weapon's enchantments belong to the work on its effects.
+`tools/tests/test_every_skill_has_its_look.py` compares this list with `game/Data/EnchantmentEffects.csv`.
+
+### Demonic Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| An Emberpierce from behind moves you behind the nearest other enemy you can see within 6 meters | looks: a short streak of ash and embers runs from where you stood to where you stand. |
+| The wound Emberpierce leaves bursts 2 seconds later for 60%-80% of the stab's damage in a 2.5 meter radius | looks: the wound glows and smokes for the 2 seconds, larger and faster toward the end; then fire is torn out of the enemy to all sides, as far as it strikes. |
+| Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you cross | looks: your body falls to ash at the start, with the fire there; a dark cloud of ash with fire in it flies the way; each enemy it crosses catches fire; your body forms again as it lands. |
+| Echo places its after-image where you aim, up to 10 meters away, instead of where you stand | looks: the burning image stands where you aim, and a streak of ash runs from you to it. |
+| While Slipstream lasts, every hit you land in the 1 second after a movement skill counts as from behind | same look, because a hit that counts as from behind flares as one from behind does. |
+| Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | same look, because only the order of the arrivals changes. |
+
+### Demonic Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Molten Cleave also swings from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach | looks: out of every patch of slag the same wide cut of molten metal swings, at the same moment as yours. |
+| Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | looks: the glowing slag lies in a straight line ahead of you instead of along the cut. |
+| Infernal Plunge throws the greataxe instead of you: it lands at the aimed point within 12 meters with the same slam and lava, and you stay where you are | looks: the greataxe flies as a burning wheel and comes down in the trail of fire you would have come down in; the lava opens under it. |
+| Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | same look, because the burning wheel is the same; you are carried along with it. |
+| Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | same look, because it is the same fire on the axe and the shoulders, for as long as you hold it. |
+| Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | same look, because the wheel of fire is drawn round you at every turn, wherever you are. |
+| Pyroclasm's hits have a 15%-25% chance to stagger | same look, because a staggered enemy shows it itself. |
+
+### Demonic Warhammer
+
+| Enchantment | What it changes |
+|---|---|
+| Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | same look, because the thrown enemies are what you see, and each blow shows its sparks. |
+| Molten Crush on an enemy that is knocked down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down | same look, because it is the same blow, only heavier. |
+| Crater leaps up to 18 meters and lands for 60% more damage, but costs 10% of your current health | same look, because it is the same leap and the same crater, only farther away. |
+| Enemies Upthrust throws are knocked down for 1-2 seconds | same look, because the enemies that stay down are what you see. |
+| Upthrust raises a 5 meter ring of rock around you instead of a line | looks: the rocks break out one after another in a circle round you, with the same dust and sparks at each. |
+| Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
+| Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
+
+## Void
+
+Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
+questions). The lines for the enchantments of these skills are in the document of the skill
+enchantments, not here. The Void is eldritch horror (`docs/DECISIONS.md`): slimy black and wet,
+violet light only at edges and deep inside, teeth of pale bone. No pink flesh, and no red, because
+red is for warnings.
+
+**The owner's three answers:**
+
+- **The horror is on the hands and the weapon only, and only while a skill runs.** The whole body
+  changes only for the moment of Pounce and Under Its Skin.
+- **As strong as the lines say, with black slime in place of blood and flesh.**
+- **A hole has real depth only where it stays:** Gravity Well, Dent, and the enchantments "a hole
+  remains" of Collapse and "out of a point" of Many Arms. Everything else moves, cracks or darkens
+  the floor and leaves it whole. Dragged Under's hole is flat and dark.
+
+**No warning is ever hidden.** A solid form stays below the waist, or stands for at most 0.6 seconds
+and never over more than a third of a warning. Where a tall one stands between the camera and a
+warning or an enemy, it is dissolved in fine dots, so that one sees through it.
+
+**Only a skill that grows with area of effect grows in its picture.** What is drawn is as large as
+what is struck, at every size.
+
+### Seven forms, each with one meaning
+
+| Form | What it looks like | What it tells you |
+|---|---|---|
+| **Threads** | Thin, wet black strings, stretched from an enemy to a place; they shorten. | This enemy is dragged, and where to. |
+| **Tear** | A slit in the air with wet black edges and violet light behind; it closes like an eyelid. | Something was cut, or someone went through. |
+| **Hole** | A round black throat in the floor, with folds going down and violet light far below. | This ground stays for a while. |
+| **Arm** | Thick, black and wet, with suckers, as thick as a leg. | It grips or holds. Small ones round the ankles: this enemy is slowed. |
+| **Eye** | Violet, with a slit, as on the Voidling. It looks at the enemy it means. | Watched, cursed or aimed at. |
+| **Mouth** | Rings of bone teeth, one behind the other down into the throat, without a face. | It eats: a large bite of damage, or a kill. |
+| **Shards** | Black splinters stuck in the body, violet veins around them. | This enemy has the Void Splinter. |
+
+### Greatsword
+
+It swallows.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A long, thin black arc with a violet edge; a few drops of slime fly off. | In turn: a slanting cut down, a rising cut from the other side. |
+| **Swallowed Light** | Eyes open along the blade, one after another, the more damage it stores. Each hit you land closes one. | Holds the flat of the blade before the chest, then fights on. |
+| **Erasure** | The swing leaves one wide tear in the air, which closes from both ends. | One level cut with both hands, from far back. |
+| **Collapse** | The light goes out from the edge inward; the floor bends toward you like cloth; threads drag everyone into one heap. | Drives the sword into the floor and is bent down over it. |
+| **Fall Inward** | You fall as a black drop with a violet tail; the floor dips where you land. | Curls up around the sword in the air, lands on one knee. |
+| **Dark Star** | A slow, heavy ball of black slime, light bending around it. It turns inside out and bursts; threads pull toward you. | Swings the sword slowly and lets the ball roll off its point. |
+
+### Dagger
+
+You are not where they strike.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A short black scratch in the air, gone at once. | In turn: short, quick cuts, each different from the one before. |
+| **Hollow Edge** | Only the dagger's outline is left, dark inside. Each wound closes, then tears open again from within, 1.5 seconds later. | Draws the blade across the open palm. |
+| **Absent Cut** | The stab leaves a small hole through the body, which closes. From behind it is twice as wide, with an eye in it. | One short stab, close to the enemy, elbow high. |
+| **Under Its Skin** | You slip into the enemy as black slime. It swells, and eyes open all over its skin, more the longer you stay. Then its back splits and slime flies to all sides. | Dives in head first; climbs out blade first. |
+| **Slip Out** | You are a long black smear with one violet line where your eyes are. Each enemy you pass has a cut in its back. | Runs bent low, turning the shoulders past each body. |
+| **Trade Places** | Two tears open at the same moment, behind you and behind the enemy, and turn over like doors. | Steps backward into one, comes out of the other with a stab. |
+
+### Spear
+
+Far away is where you want them.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A thin, straight black streak, and one drop of slime at its end. | In turn: a thrust at chest height, a lower thrust with a half step. |
+| **Long Dark** | The floor turns dark from 5 meters outward. Enemies out there have a faint violet outline. | Turns once and draws the circle on the floor with the point. |
+| **Lance of Nothing** | A dark line runs ahead: a very long, narrow tear, which opens wider at every enemy it passes. | A long lunge with both hands. |
+| **Axis** | Black flesh climbs up the standing spear to a tall column with eyes. The floor turns slowly around it; threads and small arms hold the enemies. | Leans far back, then throws the spear steeply down. |
+| **Vanishing Point** | You shrink to one violet point. All threads run into it; then it goes out. | Pulls in the arms and is gone; opens them again at the other place. |
+| **Anchor** | The spear has hooks of bone. In the enemy, arms grow from its shaft and wrap it; threads drag the others there. | A flat throw from the hip. |
+
+### Fist
+
+It eats.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | No arc. A small black splash at the knuckles. | In turn: a straight punch, a short hook with the other hand. |
+| **Appetite** | Your hands turn black, with a small mouth in each palm. A weak enemy is gone in one bite. | Opens both hands and spreads the fingers. |
+| **Beckon** | Your forearm becomes an arm of the Void, shoots out 5 meters, wraps the enemy and tears it back. | Reaches out with an open hand, then pulls the elbow back hard. |
+| **Swallow** | A mouth as tall as the enemy opens from your fist and closes over it. If the enemy lives, it is spat out with the marks of the teeth. | Pulls both hands apart like jaws, then claps them shut. |
+| **Pounce** | Black slime covers you like an animal's back. Where you land, small arms come up and hold the enemies' feet. | Leaps with both hands forward and lands on all fours. |
+| **Rip Away** | A long black strip tears out of the enemy, crawls up your arm and sinks in. | Hooks the fingers in and tears sideways. |
+
+### Wand
+
+It takes things away.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A small, fast black drop with a violet core and a short tail of slime. | In turn: a flick of the wrist outward, a flick back across the body. |
+| **Unmaking** | A large eye opens above each cursed enemy and looks down at it. The enemy's edges crumble to black dust. | Draws a half circle upward, like lifting an eyelid. |
+| **Null Bolt** | A ball without any light, as large as a head. Everything it passes is dark for a moment. | Thrusts the wand forward with a straight arm. |
+| **Silence** | For a blink all dust in the circle stands still. Then black skin grows over every enemy's mouth and stays for 4 seconds. | Spreads one arm wide and closes the hand. |
+| **Step Between** | You go through a tall tear like a curtain; many eyes look out of it. The enemies near get the black skin over the mouth, for a shorter time. | Turns sideways and steps through the slit. |
+| **Dread Whisper** | A small mouth opens in the air at each enemy's ear. Its shadow rises behind it, tall and with teeth; it runs. | Bends forward and whispers behind the hand. |
+
+### Staff
+
+It bends the place itself.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | A slow black ball in a ring of bent light; it ends by falling into itself. | In turn: pushes the staff's head forward, swings it up from below. |
+| **Gravity Well** | A hole, and around it the floor flows slowly inward like thick slime, with dust and small stones. Small arms at the ankles. | Points the staff down and stirs once. |
+| **Crush** | A large, half clear black ball appears around the enemies and shrinks to the size of a fist, pressing them to the floor. | Presses staff and free hand together. |
+| **No Way Out** | Walls of black skin rise at the edge, fold over everyone like a closing sack, and drop together in the middle. | Spreads both arms, then claps them together. |
+| **Fold Space** | The floor between the two places folds up like paper, and you are across. The enemies slide down the fold on threads. | One long step, the staff held level. |
+| **Shard Rain** | Black shards like broken glass come up behind your shoulder, one after another, and stay stuck in the enemies. | Holds the staff upright; the free hand sends each one off. |
+
+### Whip
+
+The lash is an arm.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | The lash is a thin black arm with a bone claw at its tip. | In turn: cracks it overhead, cracks it from the side, low. |
+| **Grasping Dark** | Many arms as high as the waist come out of the floor, feel around and grab whoever is near. | Lets the lash sink into the floor and lifts the empty hand. |
+| **Crack Together** | The lash splits into several, wraps every enemy struck, and slams them against the farthest. | Swings wide and jerks the handle sideways. |
+| **Many Arms** | Arms twice as tall as you burst out in a ring and beat down, a different one each time. | Stands in the middle; both hands lead the arms like a conductor. |
+| **Dragged Under** | One thick arm takes you round the waist and pulls you into a hole, which closes; at the other place it sets you down. | Goes down feet first with raised arms; arrives crouching. |
+| **Snatch** | A ring of arms comes up around the point and closes like the fingers of a hand. | Strikes the lash into the floor in front. |
+
+### Warhammer
+
+Everything becomes heavy.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Basic attack** | No arc. The floor gives way a little under the blow, with a short splash of black. | In turn: a heavy swing down from the right, a short swing up from the left. |
+| **Weight** | The hammer's head becomes a large black lump that drips. At each blow, threads pull the neighbours in. | Sinks into the knees as the hammer grows heavy. |
+| **Fault** | Deep, crooked cracks run out from you to all sides, as far as the blow reaches. Eyes open in them, and one second later something below strikes the floor again. | One slam straight down from overhead. |
+| **Fallen Moon** | A shadow grows on the floor. A black moon full of holes comes down and opens one huge eye just before it lands. | Raises the hammer to the sky and pulls it down. |
+| **Gravity Drop** | You rise slowly, stop for a moment, then fall much too fast. The floor sinks in rings. | Leaps with the legs drawn up; the hammer goes down first and pulls the body after it. |
+| **Dent** | A smooth, round hollow, as if a giant ball had been pressed in; black slime at the bottom. No broken stone, so it is not Crater. | Sets the hammer's head down and leans on it with full weight. |
+
+### Aura
+
+For every weapon.
+
+| Skill | How it looks | What the character does |
+|---|---|---|
+| **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |

@@ -2621,6 +2621,8 @@ bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
 
 	const FVector Start = Player.Character->GetActorLocation();
 	TestTrue(TEXT("the leap is used"), WarSkillsUseAimedAt(Player.System, Leap, Player.East(10.0f)));
+	// A PLAYER'S LEAP TAKES ITS TIME IN THE AIR (2026-12-23).
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	const FVector Arrived = Player.Character->GetActorLocation();
 	TestTrue(FString::Printf(TEXT("the player arrived about 10 m east (%.0f cm)"), FVector::Dist2D(Start, Arrived)),
 			 FVector::Dist2D(Start, Arrived) > 9.0f * WarSkillsMetre);
@@ -2667,6 +2669,8 @@ bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
 
 	TestTrue(TEXT("control: the plain leap is used"),
 			 WarSkillsUseAimedAt(Other.System, PlainLeap, Other.East(10.0f)));
+	// ONCE IT HAS LANDED: a leap leaves its trap then.
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("control of the key: a move without it leaves no trap"),
 			  ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 0);
 	TestNull(TEXT("control of the key: and records none"), PlainLeap->DepartureTrapLeft.Get());

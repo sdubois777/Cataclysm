@@ -43,7 +43,9 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -427,14 +429,19 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			ForgetTheSavedPress();
 		}
-		// NOR WHILE ITS OWN CHARGE DELAY RUNS, which would refuse it once tried and lose it. It stays saved.
-		else if (!ASkillInUseBlocks(SavedPress) && !SavedPressIsInsideItsChargeDelay())
+		// NOR WHILE ITS OWN CHARGE DELAY RUNS, which would refuse it once tried and lose it. It stays saved. NOR IN THE AIR of a leap,
+		// which keeps the gadget skills of a Field Engineer waiting too.
+		else if (!ASkillInUseBlocks(SavedPress) && !SavedPressIsInsideItsChargeDelay()
+				 && !UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))
 		{
 			ToActivate.Remove(SavedPress);
 			ToActivate.Insert(SavedPress, 0);
 			ForgetTheSavedPress();
 		}
 	}
+
+	// AND A TRAP OR A GADGET WHOSE KEY WENT DOWN IN THE AIR.
+	PlaceWhatWasKeptForTheLanding();
 
 	for (const FGameplayAbilitySpecHandle& Handle : ToActivate)
 	{
@@ -457,13 +464,17 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
 		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
 		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
-		if (Pressed && !Pressed->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Handle))
+		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, a movement skill, an aura and a Field Engineer's gadget too: 0.3 seconds (2026-12-23).
+		if (Pressed && (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())
+						|| (ASkillInUseBlocks(Handle) && !Pressed->NeverWaitsForAnotherSkill())))
 		{
 			if (SavedPress != Handle)
 			{
 				UE_LOG(LogCataclysm, Log, TEXT("PRESS SAVED: %s waits for the skill in use"), *Pressed->SkillName);
+				UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(GetAvatarActor());
 			}
 			SavedPress = Handle;
+			SavedPlacing.Reset();
 			continue;
 		}
 
@@ -5903,6 +5914,42 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 void UCataclysmAbilitySystemComponent::ForgetTheSavedPress()
 {
 	SavedPress = FGameplayAbilitySpecHandle();
+	SavedPlacing.Reset();
+}
+
+bool UCataclysmAbilitySystemComponent::KeptForTheLanding(const FGameplayTag& SlotTag, const FVector* AimAt)
+{
+	if (!UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))
+	{
+		return false;
+	}
+	ForgetTheSavedPress();
+	UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(GetAvatarActor());
+	SavedPlacing = FSavedPlacing{SlotTag, AimAt ? TOptional<FVector>(*AimAt) : TOptional<FVector>()};
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::PlaceWhatWasKeptForTheLanding()
+{
+	if (!SavedPlacing.IsSet() || UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))
+	{
+		return;
+	}
+	const FSavedPlacing Kept = *SavedPlacing;
+	ForgetTheSavedPress();
+	// THE PRESS WAS COUNTED AS ANSWERED WHEN IT WAS MADE, so that a held key kept it once. It is made again here, and the key's record left
+	// as it was: a key that came up in the air may be pressed again at once.
+	const TSet<ECataclysmAbilitySlot> TrapsDown = SkillTrapSlotsHeldDown;
+	const TSet<ECataclysmAbilitySlot> GadgetsDown = SkillGadgetSlotsHeldDown;
+	SkillTrapSlotsHeldDown.Reset();
+	SkillGadgetSlotsHeldDown.Reset();
+	const FVector* const AimAt = Kept.AimAt.GetPtrOrNull();
+	if (!PressOfASkillTrapSlot(Kept.Slot, AimAt))
+	{
+		PressOfASkillGadgetSlot(Kept.Slot, AimAt);
+	}
+	SkillTrapSlotsHeldDown = TrapsDown;
+	SkillGadgetSlotsHeldDown = GadgetsDown;
 }
 
 bool UCataclysmAbilitySystemComponent::SavedPressIsInsideItsChargeDelay() const
@@ -15491,6 +15538,22 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * The player bends down and sets a trap or a gadget on the floor (2026-12-23). `End`, because a blow that still waits is not this one's.
+	 * NOT WHILE ANOTHER SKILL IS IN USE: it would cut that skill's movement short, and its blow still falls at its own moment.
+	 */
+	void ShowSettingDown(const UCataclysmAbilitySystemComponent& System, AActor* Player)
+	{
+		if (ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
+			Body && !System.AnotherSkillIsInUse(FGameplayAbilitySpecHandle()))
+		{
+			Body->PlaySkillMovement(FName(FCataclysmSkillVisuals::Device), ECataclysmMovementPart::End);
+		}
+	}
+}
+
 bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
 {
 	const ECataclysmAbilitySlot Slot = SkillGadgetSlotNamedBy(SlotTag);
@@ -15508,6 +15571,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 		return true;
 	}
 	SkillGadgetSlotsHeldDown.Add(Slot);
+	if (KeptForTheLanding(SlotTag, AimAt))
+	{
+		return true;
+	}
 
 	// AND A DEAD PLAYER PLACES AND MOVES NOTHING, as a dead player's trap press places nothing (below, since the traps'
 	// first layer). Issue #3216, ruled 2026-12-09 by the coordinating session: a key acting after death is the same
@@ -15527,7 +15594,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// there is no longer one per slot.
 	if (SkillGadgetMayBePlacedNow(Slot))
 	{
-		ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+		if (ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt)))
+		{
+			ShowSettingDown(*this, Player);
+		}
 		return true;
 	}
 	// AND WITH NO ROOM, EVERY GADGET MOVES TO WHERE THE PLAYER AIMS (G1), keeping each one's health and clock, at the
@@ -15730,6 +15800,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 		return true;
 	}
 	SkillTrapSlotsHeldDown.Add(Slot);
+	if (KeptForTheLanding(SlotTag, AimAt))
+	{
+		return true;
+	}
 
 	AActor* Player = GetAvatarActor();
 	if (!IsValid(Player) || !IsOwnerActorAuthoritative() || UCataclysmSkillEffects::IsDead(Player))
@@ -15767,6 +15841,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
 	const ACataclysmMinion* Placed =
 		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+	if (Placed)
+	{
+		ShowSettingDown(*this, Player);
+	}
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();

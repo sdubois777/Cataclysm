@@ -7,6 +7,8 @@
 class AActor;
 class ACharacter;
 class UPoseableMeshComponent;
+class UPrimitiveComponent;
+class UStaticMeshComponent;
 
 /**
  * WHAT A SKILL DOES TO THE LOOK OF A BODY ITSELF, which no particle can: a copy of it made of embers, a copy that falls to ash,
@@ -26,6 +28,21 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
 
+	/**
+	 * A FIGURE OF EMBERS THAT MAKES THE USER'S OWN MOVEMENT FOR THIS SKILL TOWARD ANOTHER PLACE, where the user stands, and falls to ash as
+	 * it ends: the copy a dungeon's Echo Chamber makes of a skill (2026-12-23). The user's body neither turns nor moves for it.
+	 * Null when the body has no mesh or the skill no clip.
+	 */
+	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType);
+	static constexpr float GhostSeconds = 0.9f;
+
+	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
+	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);
+	static void Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden);
+
+	/** A copy of `Body` on itself that forms out of ash within `Seconds`, from the feet up. Null as `StandIn`. */
+	static UPoseableMeshComponent* FormAgain(ACharacter& Body, FName DamageType, float Seconds);
+
 	/** Whether this skill lays a glow on its user for as long as it lasts. */
 	static bool Heats(FName SkillRow);
 
@@ -35,9 +52,46 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** The glow is taken off. */
 	static void EndHeat(const ACharacter& Body);
 
+	/**
+	 * How a skill heats the weapon in the hand: from the swing's beginning to its blow the striking end begins to glow, and it cools within
+	 * `CoolsInSeconds`. `White` is how far the glow goes beyond the damage type's own colour, from nought to one.
+	 */
+	struct FWeaponHeat
+	{
+		const TCHAR* SkillRow;
+		float White;
+		/** How much of the weapon glows, from its striking end, as a part of its length from the hand on. */
+		float Part;
+		/** Whether it stays hot for as long as the skill lasts and is then ended by the skill. */
+		bool bForAsLongAsItLasts;
+	};
+	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
+
+	/**
+	 * The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand.
+	 * A GLOW THAT LASTS AS LONG AS ITS SKILL COMES BACK when a shorter one laid over it has cooled (Molten Cleave during Burning Wrath).
+	 * @return the glow. For one that lasts THE CALLER KEEPS IT ALIVE until it cools it: while another lies over it nothing else holds it.
+	 */
+	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+
+	/**
+	 * What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. With `Only`, that glow and no
+	 * other; one that another lies over does not come back.
+	 */
+	static void CoolWeapon(const ACharacter& Body, const class UMaterialInstanceDynamic* Only = nullptr);
+
+	/** What `Body` holds in its right hand, or in its left when that is the hand that strikes with this skill; or null. */
+	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body, FName SkillRow = NAME_None);
+
+	/** Where along the weapon's own up axis its striking end lies, from the hand. Negative for one that is held upside down. */
+	static float StrikingEndCm(const UStaticMeshComponent& Weapon);
+
+	static constexpr float CoolsInSeconds = 0.45f;
+
 	static constexpr float AshSeconds = 0.8f;
 
-	/** The two materials. */
+	/** The materials. */
 	static constexpr const TCHAR* EmbersPath = TEXT("/Game/Effects/Materials/M_FX_BodyEmbers.M_FX_BodyEmbers");
+	static constexpr const TCHAR* WeaponHeatPath = TEXT("/Game/Effects/Materials/M_FX_WeaponHeat.M_FX_WeaponHeat");
 	static constexpr const TCHAR* HeatPath = TEXT("/Game/Effects/Materials/M_FX_BodyHeat.M_FX_BodyHeat");
 };

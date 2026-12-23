@@ -36,6 +36,7 @@ GAME = ROOT / "game" / "Source" / "Cataclysm"
 #: The functions that displace somebody and are no move of an enemy, by the design document's paragraph.
 NOT_A_MOVE = {
     "UCataclysmSkillEffects::ApplyLaunch": "a launch throws its target straight up and leaves it where it stood",
+    "ACataclysmTerrain::SetBesideTheWall": "whom Upthrust threw straight up comes down beside its wall and not inside it; part of that launch",
     "UCataclysmMovementSkill::CarryEnemiesTo": "Grave Return carries the enemies near its user along with it",
     "UCataclysmMovementSkill::PutTheCarriedBack": "it undoes that carrying before it is done again to where a wall stopped the user",
     "UCataclysmMovementSkill::ActivateAbility": "Pale Stride and Vesselstep change places with an enemy",

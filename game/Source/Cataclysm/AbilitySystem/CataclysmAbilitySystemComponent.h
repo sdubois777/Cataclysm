@@ -7429,16 +7429,28 @@ public:
 	 */
 	void CancelTheSwingInUse();
 
-	/** Whether a press is saved to be tried when the use in progress ends. */
+	/** Whether a press is saved to be tried when the use in progress ends, a trap's or a gadget's pressed in the air of a leap too. */
 	bool HasASavedPress() const
 	{
-		return SavedPress.IsValid();
+		return SavedPress.IsValid() || SavedPlacing.IsSet();
 	}
 
 	/** The saved press, or an invalid handle. Public so a test can ask. */
 	FGameplayAbilitySpecHandle SavedPressHandle() const
 	{
 		return SavedPress;
+	}
+
+	/**
+	 * Save a press of `Handle` to be tried when nothing keeps it waiting: a leap's own key, pressed in the air, as it lands. A press saved
+	 * already stays, which is then the later one: that key forgets what was saved before it, and a press after it forgets that key.
+	 */
+	void SaveThePress(FGameplayAbilitySpecHandle Handle)
+	{
+		if (!HasASavedPress())
+		{
+			SavedPress = Handle;
+		}
 	}
 
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
@@ -9079,6 +9091,20 @@ protected:
 	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
 	 */
 	FGameplayAbilitySpecHandle SavedPress;
+
+	/** A press of a slot that places a trap or a gadget, made in the air of a leap: the slot's tag, and where it was aimed if anywhere. */
+	struct FSavedPlacing
+	{
+		FGameplayTag Slot;
+		TOptional<FVector> AimAt;
+	};
+	TOptional<FSavedPlacing> SavedPlacing;
+
+	/** In the air of a leap: keeps this press for the landing, in place of any other, and says so. */
+	bool KeptForTheLanding(const FGameplayTag& SlotTag, const FVector* AimAt);
+
+	/** Carries out what `KeptForTheLanding` kept, once the leap has landed. */
+	void PlaceWhatWasKeptForTheLanding();
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

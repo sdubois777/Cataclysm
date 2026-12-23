@@ -9,7 +9,9 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -178,6 +180,12 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
 	// so it is not among those counted.
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
+	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
+	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);
+	// AND THE LOOKS MADE OF MODELS, in every branch, but for one on a body that goes along: the player's own aura must not vanish on the
+	// stairs. After the creatures above, whose looks go with them. 2026-12-23.
+	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)
