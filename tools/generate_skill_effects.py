@@ -411,6 +411,10 @@ THUMP = {
     "Puff": {"material": "MI_FX_Dust", "burst": 15, "life": (0.45, 0.85), "wide": (100, 165), "tall": (90, 145),
              "at": f"{OUT} * 55.0 + " + on_the_floor("22.0"), "speed": f"{OUT} * (310.0 + rand(150.0)) + float3(0, 0, 20.0 + rand(30.0))",
              "drag": 3.6, "tilt": 180, "colour": DUST_COLOUR, "alpha": "0.85 * (1.0 - {age})", "grow": f"0.45 + 0.75 * {EASE}"},
+    # A LOW RING OF DARKER DUST: on a pale floor the pale puff was hardly seen.
+    "Ring": {"material": "MI_FX_Dust", "burst": 14, "life": (0.6, 0.95), "wide": (80, 130), "tall": (45, 75),
+             "at": f"{OUT} * 70.0 + " + on_the_floor("12.0"), "speed": f"{OUT} * (330.0 + rand(60.0)) + float3(0, 0, 8.0)",
+             "drag": 3.4, "tilt": 25, "colour": f"{DUST_COLOUR} * 0.38", "alpha": "0.8 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}"},
     "Splinters": {"material": "MI_FX_Ember", "burst": 13, "life": (0.28, 0.55), "wide": (8, 14), "tall": (26, 52),
                   "at": f"{OUT} * rand(36.0)", "speed": f"{OUT} * (70.0 + rand(490.0)) + float3(0, 0, 60.0 + rand(270.0))", "drag": 1.4,
                   "falls": -900, "along": True, "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
@@ -518,6 +522,9 @@ SLAM = slam(30, 40, 10)
 COLLAPSE = slam(48, 90, 18, 3) | {
     "Flash": SLAM["Flash"] | {"colour": f"({FIRE} * 0.5 + 0.5) * 16.0"},
     "Light": SLAM["Light"] | {"light": 1400.0, "colour": f"{FIRE} * 44.0"},
+    # SOFT AND RISING AS ONE: narrow dark ones, each leaning its own way, looked like strokes of a brush.
+    "Smoke": SLAM["Smoke"] | {"burst": 16, "life": (1.8, 3.0), "wide": (190, 300), "tall": (200, 310), "tilt": 180,
+                              "speed": "float3(22.0, 10.0, 70.0 + rand(25.0))", "alpha": "0.26 * min(1.0, {age} * 4.0) * (1.0 - {age})"},
     "Embers": SLAM["Embers"] | {"burst": 80, "life": (1.2, 3.2), "at": f"{OUT} * rand(420.0) + " + on_the_floor("5.0")},
 }
 #: AS BROKEN GROUND SHUTS, made for a radius of 5 m: low dust and crumbs along it, the rim first (`ACataclysmGroundLook::Close`).
@@ -738,14 +745,12 @@ BLAST = {
 FELL = f"({ALONG})"
 # THE TRAIL COMES DOWN THE WAY THE BODY DOES, from 260 cm: from 555 it began far above the body that leapt (the film of 2026-12-23).
 PLUNGE = {
-    "Streak": {"follows": True, "material": "MI_FX_Slash", "burst": 3, "life": (0.28, 0.4), "wide": (110, 190), "tall": (560, 560),
-               "at": "float3(-205.0, 0.0, 125.0)", "speed": "float3(0.848, 0.0, -0.53) * 5.0", "along": True,
-               "colour": f"{FIRE} * 2.2 + 0.25", "alpha": "1.0 - {age}", "grow": "1.0 - 0.35 * {age}"},
     "Trail": {"follows": True, "material": "MI_FX_Flame", "burst": 40, "life": (0.45, 0.95), "wide": (60, 115), "tall": (120, 230),
               "at": f"float3(-415.0, 0.0, 260.0) * (1.0 - {FELL}) + float3(rand(50.0) - 25.0, rand(50.0) - 25.0, rand(40.0) - 40.0)",
-              "speed": "float3(rand(40.0) - 20.0, (rand(2.0) - 1.0) * 45.0, 50.0 + rand(110.0))", "drag": 1.5, "tilt": 18,
+              # THEY LEAN BACK ALONG THE WAY OF THE FALL: upright they stood in a row like a fence.
+              "speed": "float3(-0.848, 0.0, 0.53) * (70.0 + rand(210.0)) + float3(0.0, (rand(2.0) - 1.0) * 50.0, rand(50.0))", "drag": 1.8, "along": True,
               "colour": f"{FIRE} * (0.7 + rand(0.6))", "alpha": f"saturate((1.0 - {{age}}) * (0.5 + 1.0 * {FELL}))",
-              "grow": f"(0.5 + 0.6 * {FELL}) * (0.6 + 0.5 * {EASE})"},
+              "grow": f"(0.22 + 0.9 * {FELL}) * (0.6 + 0.5 * {EASE})"},
     "Cinders": {"follows": True, "material": "MI_FX_Ember", "burst": 50, "life": (0.5, 1.2), "wide": (5, 9), "tall": (16, 36),
                 "at": f"float3(-415.0, 0.0, 260.0) * (1.0 - {FELL}) + float3(rand(60.0) - 30.0, rand(60.0) - 30.0, 0.0)",
                 "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, rand(60.0) - 60.0)", "drag": 0.6, "falls": -160, "along": True,
@@ -817,6 +822,9 @@ def burning(flames: int, embers: int) -> dict:
 
 #: UNDER PYROCLASM, one circle of 5 m, and along the way of the thrown axe, many of 1.5 m in a line.
 BLAZING, TRAIL = burning(210, 40), burning(34, 8)
+# PYROCLASM'S OWN are fewer, darker and of very different sizes, with more smoke: many alike looked cut out.
+BLAZING["Flames"] |= {"rate": 120, "wide": (16, 62), "tall": (30, 135), "colour": f"{FIRE} * (0.3 + rand(0.6))"}
+BLAZING["Smoke"] |= {"rate": 15}
 #: THE SKILL ENCHANTMENTS' OWN, 2026-12-23.
 #: ASHWALK AS A FLIGHT: the user is a cloud of ash with fire in it, 180 cm high, and leaves smoke and embers behind as it flies.
 ASH_CLOUD = {

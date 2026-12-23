@@ -29,11 +29,14 @@ lines and three questions). The lines named "Basic attack" came later, because a
 weapon's basic attack is what a player does most and the rule covers it too. The owner
 approved those on 2026-12-23: "the rulings and the basic attacks look good".
 Added on 2026-12-23 by the coordinating session after the owner's "a little too
-cartoony", to be judged by the owner in the next film: the lifted plates at
-Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
+cartoony": the lifted plates at Upthrust's foot, and the leaning slabs at the rim of
+Infernal Plunge. The owner saw them in the second film of the Warhammer and the
+Greataxe that day, and said of it: "Looks right now".
 
 **For all of them:**
 
+- Fire and broken ground show the stone first, then a thin, deep glow, and never a
+  large, even orange: the look the owner approved on 2026-12-23.
 - On every enemy that burns, small flames stay for as long as it burns.
 - **A basic attack is quieter and shorter than any skill**, about 0.7 to 0.8 seconds
   for one blow. Its two movements take turns, so that holding the button does not
