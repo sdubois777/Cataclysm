@@ -4,8 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-22 — Every skill has a finished effect and a movement that fit it, and no stand-ins; how the 56 Demonic skills are meant to look
 
-**SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects of their own, and no skill
-has a movement of its own yet.
+**SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects and movements of their own, and
+so has the Demonic Dagger's basic attack, because the basic attack counts too: it is what a player does most. Nobody has played them yet.
 
 **THE OWNER, 2026-12-22, of the effects:** "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that
 fits how the skill is intended to look."
