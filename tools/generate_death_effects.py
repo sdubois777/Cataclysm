@@ -10,8 +10,8 @@ thrown is dry and heavy and lies where it fell. Everything still begins hard, in
 
 THE COLOURS ARE OUR OWN: Death's two in `game/Data/ElementVisuals.csv` are an ice blue and a near black. Only the breath takes the ice blue.
 
-NS_Death_Poison and NS_Death_Blood are made for a body 180 cm high, have their middle at the body's middle and play until the game stops them; the
-blood only while its enemy walks, which the game says by starting and stopping it. NS_Death_Breath runs 400 cm along its own X, from the
+NS_Death_Poison, NS_Death_Blood and NS_Death_Rime_Off are made for a body 180 cm high, have their middle at the body's middle. The first two play until the game stops
+them, the blood only while its enemy walks, which the game says by starting and stopping it. NS_Death_Breath runs 400 cm along its own X, from the
 enemy to the user. NS_Death_Earth throws black earth 100 cm wide out of the floor. NS_Death_Burst reaches 100 cm from its middle.
 """
 from __future__ import annotations
@@ -43,6 +43,8 @@ EARTH = "lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.039, 0.029), rand(1.0
 #: Dry dust, darker and lighter mixed, so that some of it is seen on every floor.
 DUST = "lerp(float3(0.050, 0.047, 0.043), float3(0.230, 0.212, 0.180), rand(1.0))"
 BONE = "lerp(float3(0.200, 0.155, 0.085), float3(0.420, 0.335, 0.200), rand(1.0))"
+#: Dirty white, as in `generate_death_signs.py`: no ice blue, and never pure white.
+RIME = "lerp(float3(0.130, 0.128, 0.118), float3(0.360, 0.365, 0.350), rand(1.0))"
 #: How long a minion is pulled together before it flies apart.
 PULLED = 0.12
 
@@ -83,6 +85,15 @@ SYSTEMS = {
         "Dust": {"material": "MI_FX_Dust", "burst": 9, "life": (0.5, 0.95), "wide": (70, 115), "tall": (55, 90),
                  "at": f"{OUT} * 26.0 + " + effects.on_the_floor("20.0"), "speed": f"{OUT} * (120.0 + rand(90.0)) + float3(0.0, 0.0, 15.0 + rand(30.0))",
                  "drag": 3.2, "tilt": 180, "colour": f"{DUST} * 0.6", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.4 + 0.7 * {EASE}", "behind": True},
+    },
+    "NS_Death_Rime_Off": {
+        # THE RIME CRACKS OFF THE LEGS as the slow ends, for as long as the material lets plate after plate go, and lies on the floor a moment.
+        "Plates": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.4, 0.62), "wide": (4, 9), "tall": (5, 12),
+                   "at": f"{OUT} * (9.0 + rand(8.0)) + float3(0.0, 0.0, -78.0 + rand(48.0))", "speed": f"{OUT} * (20.0 + rand(45.0)) + float3(0.0, 0.0, rand(35.0))",
+                   "falls": -520, "tilt": 180, "spin": 300, "colour": RIME, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+        "Powder": {"material": "MI_FX_Dust", "burst": 5, "life": (0.35, 0.6), "wide": (26, 42), "tall": (20, 34),
+                   "at": f"{OUT} * 12.0 + float3(0.0, 0.0, -72.0 + rand(30.0))", "speed": f"{OUT} * 30.0", "drag": 2.0, "tilt": 180, "colour": RIME,
+                   "alpha": "0.35 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
     "NS_Death_Burst": {
         # PULLED TOGETHER FOR A BLINK: dust and splinters run INTO the body.

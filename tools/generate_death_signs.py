@@ -5,7 +5,7 @@
 NOT RUN YET (2026-12-23). It was written while nothing could be built, and needs `generate_ground_looks.py`, which comes with skill-effects'
 branch. `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material.
 
-It makes `SM_Death_*` (`death_sign_shapes.py`), each with its material `M_Death_*`, for every sign in `SIGNS`, and replaces what it built before.
+It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, and `SM_Death_*` (`death_sign_shapes.py`), each with its material `M_Death_*`, for every sign in `SIGNS`, and replaces what it built before.
 The game is to place them as it places the Void's forms: each is told once when it comes, how long it lasts and how large it is, and its
 material works out the rest from the time. The seven numbers are the same: late, seconds, its own number, length, size, bend, see through.
 
@@ -143,6 +143,60 @@ float3 Skins = Colour * Weave * lerp(0.55, 1.2, High) * lerp(1.0, 0.55, Told.z);
 Glow = Skins * Lift;
 return Skins;
 """
+#: RIME AND GREY ROT, laid over an enemy's own material: one material for both, because a body has one place for such a layer. Everything is measured
+#: on the body AS ITS MODEL WAS MADE, before its bones move it, so that the rime stays on the shin that is lifted and the rot stays at its wound.
+#: `Bottom` and `Tall` are where the model's feet are and how tall it is, `Wound` and `RotCm` the wound's middle and how far the rot reaches.
+#: RIME climbs from `RimeWas` to `RimeTo` (a share of the height; 0 is none) and at its end cracks off, plate after plate. ROT creeps out from its
+#: wound, and at its end falls to dust.
+BODY = """
+float2 Flat = P.xz / 34 + P.y * float2(0.011, 0.007), Other = P.yz / 21 + P.x * float2(0.009, 0.013);
+float A = Noise.Sample(NoiseSampler, Flat).r, B = Noise.Sample(NoiseSampler, Other).r, C = Noise.Sample(NoiseSampler, Flat * 3.7 + 0.4).r;
+float Up = (P.z - Bottom) / max(Tall, 1);
+// THE EDGE IS IN NEEDLES that point upward, longer and shorter.
+float Needles = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.16) / 9).r;
+float Climbs = saturate((Now - RimeFrom) / 0.35);
+float Reach = lerp(RimeWas, RimeTo, 1 - (1 - Climbs) * (1 - Climbs));
+float In = (Reach - Up) * Tall / 9 + (Needles - 0.5) * 2.2;
+float Rime = Reach > 0.001 ? smoothstep(0.0, 0.5, In) : 0;
+// PLATES: what lies between two steps of the noise breaks off as one piece.
+float2 Broad = float2(P.x + 0.6 * P.y, P.z) / 60;
+float Plate = frac(floor(Noise.Sample(NoiseSampler, Broad).r * 11) * 0.379 + floor(Noise.Sample(NoiseSampler, Broad + 0.47).r * 11) * 0.617);
+Rime *= Plate < saturate((Now - RimeEnds) / 0.45) * 1.01 ? 0 : 1;
+float Crust = saturate(0.45 + 0.8 * (C - 0.5) + 0.5 * (A - 0.4));
+float Crack = smoothstep(0.90, 0.98, 1 - abs(2 * B - 1));
+// THICK AT THE FEET, and toward its edge only in patches, through which the body is seen.
+float Thick = saturate(1 - Up / max(Reach, 0.02));
+float RimeCover = Rime * smoothstep(0.0, 0.35, Crust + 0.9 * Thick - 0.42) * lerp(0.55, 0.92, Crust) * lerp(1, 0.35, Crack);
+float3 RimeColour = lerp(float3(0.105, 0.102, 0.092), float3(0.37, 0.375, 0.36), Crust * Crust);
+// THE ROT.
+float3 Off = P - Wound;
+float Far = length(Off), Creeps = saturate((Now - RotFrom) / 0.7);
+float Wide = RotCm * (1 - (1 - Creeps) * (1 - Creeps));
+float Rot = RotCm > 0.1 ? smoothstep(0.0, 0.45, (Wide - Far) / max(RotCm, 1) + (A - 0.5) * 0.75) : 0;
+// BLACK VEINS RUN OUT FROM THE WOUND, beyond the grey.
+float3 Way = Off / max(Far, 0.1);
+float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, Way.xz * 0.24 + Way.y * 0.13 + Far * 0.0075 + (A - 0.5) * 0.16 + (B - 0.5) * 0.10).r - 1);
+Vein = RotCm > 0.1 ? smoothstep(0.90, 0.97, Vein) * saturate((Wide * 1.55 - Far) / max(RotCm * 0.5, 1)) : 0;
+float Dust = saturate((Now - RotEnds) / 0.5);
+float Left = Dust > 0 ? smoothstep(0.0, 0.08, C * 0.6 + B * 0.4 - Dust * 1.1) : 1;
+float RotCover = max(Rot * 0.88, Vein * 0.95) * Left;
+float3 RotColour = lerp(float3(0.050, 0.048, 0.044), float3(0.150, 0.146, 0.134), A) * lerp(0.35, 1, saturate(Far / max(RotCm * 0.55, 1)));
+RotColour = lerp(RotColour, float3(0.006, 0.006, 0.006), Vein);
+// RIME LIES ON TOP, raised; the rot is sunk in.
+Cover = max(RimeCover, RotCover);
+float On = saturate(RimeCover / max(Cover, 0.001));
+float High = 0.9 * Crust * Rime - 1.6 * Rot * Left * (1 - 0.5 * saturate(Far / max(RotCm, 1))) - 0.5 * Vein;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
+float3 Ax = cross(Py, Nn), Bx = cross(Nn, Px);
+float Area = dot(Px, Ax);
+Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
+Rough = lerp(0.95, 0.7, On);
+float3 Skins = lerp(RotColour, RimeColour, On);
+Glow = Skins * Lift;
+return Skins;
+"""
+BODY_SCALARS = {"Bottom": 0.0, "Tall": 180.0, "RimeWas": 0.0, "RimeTo": 0.0, "RimeFrom": 0.0, "RimeEnds": NEVER, "RotCm": 0.0, "RotFrom": 0.0,
+                "RotEnds": NEVER, "Lift": 0.06}
 #: What moves it, its skin, whether both sides are drawn, its colour.
 SIGNS = {"Bones": (RISE, BONE_SKIN, False, BONE), "Linen": (HANG, LINEN_SKIN, True, LINEN)}
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
@@ -206,6 +260,35 @@ def material(name: str, moves: str, skin: str, both_sides: bool, colour, noise):
     return made
 
 
+def body(noise) -> None:
+    replace(f"{fx.MATERIALS}/M_Death_Body")
+    made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    fx.set_and_check(made, "tangent_space_normal", False)
+    fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    # LIT BY THE ROOM, or white frost would shine in the dark. The cheaper of the two ways to light it; what it costs has to be measured.
+    fx.set_and_check(made, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    g = fx.Graph(made)
+    wound = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Wound", default_value=unreal.LinearColor(0.0, 0.0, 120.0, 0.0))
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(wound, only, "")
+    asked = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value) for name, value in BODY_SCALARS.items()}
+    look = code(g, BODY, asked | {
+        "Now": g.node(unreal.MaterialExpressionTime), "Wound": only,
+        "P": carried(g, g.node(unreal.MaterialExpressionPreSkinnedPosition)), "N": g.node(unreal.MaterialExpressionVertexNormalWS),
+        "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                        world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+        "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
+                        sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}, THREE, LOOKS)
+    for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+                       ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
+                       ("Cover", unreal.MaterialProperty.MP_OPACITY)):
+        g.out((look, out), where)
+    g.out(g.number(0.15), unreal.MaterialProperty.MP_SPECULAR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def model(name: str, faces, look) -> None:
     replace(f"{MESHES}/{name}")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
@@ -242,7 +325,8 @@ def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
     for name, (moves, skin, both_sides, colour) in SIGNS.items():
         model(f"SM_Death_{name}", death_sign_shapes.SHAPES[f"SM_Death_{name}"](), material(name, moves, skin, both_sides, colour, noise))
-    unreal.log(f"Built {len(SIGNS)} of Death's signs.")
+    body(noise)
+    unreal.log(f"Built {len(SIGNS)} of Death's signs, and the rime and rot of a body.")
 
 
 if __name__ == "__main__":

@@ -68,6 +68,15 @@ def test_the_shapes_have_the_layout_a_blender_model_can_take_the_place_of():
     assert len(shapes.bones()) <= 1000 and len(shapes.linen()) <= 600
 
 
+def test_the_rime_and_the_rot_read_every_number_they_are_given():
+    text = SCRIPT[SCRIPT.index('BODY = """'):]
+    shader, numbers = text[:text.index('"""\nBODY_SCALARS')], text[text.index("BODY_SCALARS"):text.index("#: What moves it")]
+    names = re.findall(r'"(\w+)": ', numbers)
+    assert len(names) == 10 and [name for name in names if not re.search(rf"\b{name}\b", shader)] == []
+    # A BODY NOBODY SLOWED AND NOBODY WOUNDED shows neither.
+    assert '"RimeTo": 0.0' in numbers and '"RotCm": 0.0' in numbers and "Reach > 0.001 ?" in shader and shader.count("RotCm > 0.1 ?") == 2
+
+
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_states_what_the_shared_script_needs(spec):
     assert ("burst" in spec) != ("rate" in spec)
