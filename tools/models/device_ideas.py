@@ -17,7 +17,7 @@ import blender_kit as kit  # noqa: E402
 import numpy as np  # noqa: E402
 from field import noise, ridges, spline, tube_mesh  # noqa: E402
 
-LIGHT = (1.0, 0.62, 0.22)
+LIGHT = (1.0, 0.42, 0.09)
 
 
 # what they are made of --------------------------------------------------------------------------------------------------------
@@ -50,8 +50,8 @@ def leather():
 def bone():
     n = kit.Nodes("bone")
     streaks, stains = n.noise(0.9, 5, 0.62, (1, 1, 0.2)), n.noise(4.5, 4)
-    colour = n.mix((0.17, 0.105, 0.055), (0.50, 0.43, 0.31), n.fit(stains, 0.34, 0.62))
-    n.set(Base_Color=n.mix(colour, (0.07, 0.042, 0.024), n.fit(streaks, 0.54, 0.72, 0, 0.8)), Roughness=0.55, Normal=n.bump(streaks, 0.12))
+    colour = n.mix((0.17, 0.105, 0.055), (0.50, 0.43, 0.31), n.fit(stains, 0.20, 0.60))
+    n.set(Base_Color=n.mix(colour, (0.07, 0.042, 0.024), n.fit(streaks, 0.58, 0.76, 0, 0.6)), Roughness=0.55, Normal=n.bump(streaks, 0.12))
     return n.material
 
 
@@ -61,15 +61,19 @@ def clay():
     colour = n.mix((0.060, 0.034, 0.022), (0.165, 0.098, 0.064), n.fit(wide, 0.34, 0.66))
     n.set(Base_Color=n.mix(colour, (0.030, 0.025, 0.022), n.fit(fine, 0.52, 0.72, 0, 0.8)), Roughness=0.82, Normal=n.bump(fine, 0.12))
     glow = n.math("MULTIPLY", n.layer("crack"), n.fit(fine, 0.3, 0.6, 0.4, 1.0))
-    n.set(Emission_Color=LIGHT, Emission_Strength=n.math("MULTIPLY", glow, 9.0))
+    n.set(Emission_Color=LIGHT, Emission_Strength=n.math("MULTIPLY", glow, 4.0))
     return n.material
 
 
-def light(strength=14.0):
-    """The skill that waits inside: not an even lamp but embers with dark between them."""
+def light(strength=2.6):
+    """The skill that waits inside: not an even lamp but embers with dark between them, and flames one can see through at their edge."""
     n = kit.Nodes("light")
-    fire = n.fit(n.noise(2.6, 5, 0.6, (1, 1, 1), 1.5), 0.36, 0.66, 0.05, 1.0)
-    n.set(Base_Color=(0.02, 0.012, 0.006), Roughness=0.6, Emission_Color=LIGHT, Emission_Strength=n.math("MULTIPLY", fire, strength))
+    fire = n.fit(n.noise(5.0, 6, 0.62, (1, 1, 0.55), 1.6), 0.40, 0.68, 0.03, 1.0)
+    n.set(Base_Color=(0.02, 0.010, 0.005), Roughness=0.7, Emission_Color=n.mix((0.75, 0.11, 0.015), (1.0, 0.60, 0.22), fire), Emission_Strength=n.math("MULTIPLY", fire, strength))
+    edge = n.tree.nodes.new("ShaderNodeLayerWeight")
+    n.put(edge.inputs["Blend"], 0.45)
+    n.set(Alpha=n.math("MULTIPLY", n.fit(edge.outputs["Facing"], 0.85, 0.25), n.fit(fire, 0.0, 0.35, 0.35, 1.0)))
+    n.material.surface_render_method = "BLENDED"
     return n.material
 
 
@@ -109,16 +113,17 @@ class Workshop:
             corners = middle + off - (off @ way)[:, None] * way * (1 - share)
         return self.add(corners, faces, of, uneven)
 
-    def lathe(self, profile, of, at=(0, 0, 0), around=48, uneven=0.4, keep=None, lay=None):
+    def lathe(self, profile, of, at=(0, 0, 0), around=160, uneven=0.4, keep=None, lay=None):
         """A body turned round the upright line from (radius, height) pairs. `keep` leaves some of its faces out."""
-        profile = spline(np.asarray(profile, float), 8 * len(profile))
+        profile = spline(np.asarray(profile, float), 12 * len(profile))
         a = np.linspace(0, 2 * np.pi, around, endpoint=False)
         r, z = np.maximum(profile[:, 0], 0.01)[:, None], profile[:, 1][:, None]
         corners = np.stack((r * np.cos(a), r * np.sin(a), z + 0 * a), -1).reshape(-1, 3)
         i, j = np.meshgrid(np.arange(len(profile) - 1), np.arange(around), indexing="ij")
         n = (j + 1) % around
         faces = np.stack((i * around + j, i * around + n, (i + 1) * around + n, (i + 1) * around + j), -1).reshape(-1, 4)
-        crack = np.clip((0.985 - ridges(corners, 17.0, 5, 2)) * -60, 0, 1)
+        veins = ridges(corners, 19.0, 5, 1)
+        crack = np.clip((veins - np.quantile(veins, 0.93)) * 25, 0, 1)
         if keep is not None:
             faces = faces[keep(corners[faces].mean(1))]
         if lay is not None:
@@ -330,7 +335,7 @@ def main():
         make(Workshop((-gap, 0, 0), -65, 5), False)
         make(Workshop((gap, 0, 0), -65, 5), True)
         kit.person(place=(0, 60 if trap else 90, 0))
-        far = (330, 210, 26) if trap else (520, 260, 62)
+        far = (400, 250, 60) if trap else (520, 260, 62)
         kit.camera((0, -far[0], far[1]), (0, 0, far[2] * 0.8), 50)
         kit.picture(folder / f"{name}.png", (1500, 1000))
     skill_models.stage(False)

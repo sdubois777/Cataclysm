@@ -29,6 +29,7 @@ VIOLET = (0.36, 0.09, 1.0)
 MODELS = {
     **{f"mouth_floor_{k}": lambda k=k: shapes.mouth(shapes.FLOOR, k) for k in (1, 2, 3)},
     **{f"mouth_{k}": lambda k=k: shapes.mouth(shapes.SWALLOW, k) for k in (1, 2)},
+    "mouth_neck": lambda: shapes.necked_mouth(3),
     "mouth_edge": lambda: shapes.edge_teeth(1),
     **{f"eye_{k}": lambda k=k: shapes.large_eye(k) for k in (1, 2)},
     **{f"eye_ground_{k}": lambda k=k: shapes.large_eye(k + 2, hangs=False) for k in (1, 2)},
