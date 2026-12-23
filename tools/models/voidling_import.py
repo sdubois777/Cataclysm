@@ -226,6 +226,15 @@ def main():
         say(f"body {seed}: corners at each distance {corners}")
     for name, clip in json.loads(pathlib.Path(FOLDER, "clips.json").read_text()).items():
         say(f"movement {name}: {movement(name, clip['rate'], clip['seconds'], skeleton):.3f} seconds")
+    # THE SKELETON AND THE PHYSICS PARTS come out of the first body's import and are not saved with it. A body without its
+    # skeleton on the disk is loaded without a word and never moves.
+    for one in (skeleton, parts):
+        if not assets.save_loaded_asset(one, only_if_is_dirty=False):
+            raise RuntimeError(f"{one.get_name()} was not saved")
+    content = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
+    for path in assets.list_assets(HERE, recursive=True):
+        if not (content / path.split(".")[0].removeprefix("/Game/")).with_suffix(".uasset").is_file():
+            raise RuntimeError(f"{path} is not on the disk")
     say("done")
 
 
