@@ -63,6 +63,7 @@ def mannequin(path):
     new = [k for k in bpy.data.objects if k not in before]
     bones = next(k for k in new if k.type == "ARMATURE")
     # THE ROOT BONE is the armature itself and has to keep that name. Its measure is the centimetre.
+    bpy.context.view_layer.update()  # or its measure is still that of a new thing
     place = bones.matrix_world.copy()
     bones.parent = None
     bones.matrix_world = place

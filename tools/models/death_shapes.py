@@ -850,7 +850,8 @@ def fine_teeth(across=900, down=420):
     gum = step(v, 0.76, 0.84 + 0.0 * u)
     cover = np.maximum(np.minimum((half - np.abs(x)) * 8, end * 14), (v - 0.78 - 0.05 * np.sin(u * count * TAU)) * 20)
     corners = np.stack((0.35 * round_ * (1 - gum) + 0.45 * gum, (u - 0.5) * 13, (v - 0.5) * 3), -1)
-    return corners, _open_grid(down, across), {"open": np.clip(0.35 + round_, 0, 1) * (1 - 0.9 * gum), "wet": np.clip(gum + 0.9 * step(v, 0.45, 0.8), 0, 1), "edge": np.clip(0.5 + cover, 0, 1), "rim": 0 * u}
+    # THE ROWS RUN UPWARD HERE, so the faces are turned round: they would look into the jaw.
+    return corners, _open_grid(down, across)[:, ::-1], {"open": np.clip(0.35 + round_, 0, 1) * (1 - 0.9 * gum), "wet": np.clip(gum + 0.9 * step(v, 0.45, 0.8), 0, 1), "edge": np.clip(0.5 + cover, 0, 1), "rim": 0 * u}
 
 
 def teeth_skin() -> Body:

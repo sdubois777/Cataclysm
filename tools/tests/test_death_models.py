@@ -191,3 +191,13 @@ def test_the_arm_reaches_from_the_shoulder_to_the_fist():
 def test_the_bell_hangs_from_nought_and_is_twenty_centimetres_high():
     one = graves.bell()
     assert abs(one.open[:, 2].max()) < 1 and 19 < np.ptp(one.open[:, 2]) < 21
+
+
+def test_the_teeth_are_photographed_from_the_side_they_stand_out_on():
+    """They stand out toward +X. From behind, every direction in the normal picture points into the jaw."""
+    fine, faces, _ = shapes.fine_teeth(90, 42)
+    assert fine[:, 0].max() > 0.3 and fine[:, 0].min() > -0.01
+    one = shapes.teeth_skin()
+    for corners, them in ((fine, faces), (one.open, one.faces)):
+        a, b, c = (corners[[face[k] for face in them]] for k in range(3))
+        assert np.cross(b - a, c - a)[:, 0].min() > 0
