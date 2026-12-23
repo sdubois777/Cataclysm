@@ -31,7 +31,8 @@ class CATACLYSM_API ACataclysmEnemyCharacter : public ACataclysmCharacterBase
 	GENERATED_BODY()
 
 public:
-	ACataclysmEnemyCharacter();
+	/** Its movement is a `UCataclysmCreatureMovement`, which keeps the ground it found while it stands still. */
+	ACataclysmEnemyCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 

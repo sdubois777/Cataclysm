@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmCreatureMovement.h"
 // For the walking speed a commanded creature takes from its commander. Issue #2793.
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -91,7 +92,9 @@ const TCHAR* ACataclysmEnemyCharacter::BasicAttackTags =
 const TCHAR* ACataclysmEnemyCharacter::ChargeTags =
 	TEXT("Type.Strike, Type.Melee, Keyword.Charge, Keyword.Stagger");
 
-ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
+ACataclysmEnemyCharacter::ACataclysmEnemyCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCataclysmCreatureMovement>(
+		  ACharacter::CharacterMovementComponentName))
 {
 	// Every enemy is on the Monsters side, so no skill of one enemy's can hit
 	// another. The exception the design asks for -- Madness, where "the enemy
