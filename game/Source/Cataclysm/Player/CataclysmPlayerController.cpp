@@ -3315,8 +3315,9 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		return;
 	}
 
-	// NOTHING WAS CLICKED, OR IT IS GONE, OR IT HAS DIED, OR IT FIGHTS FOR THE PLAYER NOW (Dominion and the thrall skills take
-	// an enemy; 2026-12-23: the attack held on it went on against it). All four mean there is nothing left to walk to. A weak pointer
+	// NOTHING WAS CLICKED, OR IT IS GONE, OR IT HAS DIED, OR IT IS NO ENEMY TO STRIKE NOW: it fights for the player (Dominion and
+	// the thrall skills take an enemy; until 2026-12-23 the character kept walking after it and struck nothing), or it is
+	// nobody's target for a while, as the Psyker is while it is split. All mean there is nothing left to walk to. A weak pointer
 	// answers the second for free. A creature that has died is finished with even though its corpse is an actor for as long
 	// as its death clip runs: without this the character would stand over the body swinging at it.
 	AActor* Target = PendingAttack.Get();

@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -1050,6 +1051,42 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmDiverAndCenturionSwingTest,
 	Swings(SpawnWarCreature<Centurion>(World, Away), Away,
 		   {Centurion::GreatswordAStrikeSeconds, Centurion::GreatswordBStrikeSeconds, Centurion::GreatswordCStrikeSeconds,
 			Centurion::GreatswordDStrikeSeconds});
+	return true;
+}
+
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmTakenMidSwingTest,
+	"Cataclysm.WarCreatures.ACreatureTakenInTheMiddleOfItsSwingDoesNotStrikeItsNewSide")
+{
+	using namespace CataclysmWarCreatureTest;
+	// UNTIL 2026-12-23 THE BLOW STILL LANDED on the one it now fights for. THE CONTROL is the same swing with nobody taking it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Hurts = [this, World](bool bTaken, const FVector& At)
+	{
+		ACataclysmCenturionCharacter* Centurion = SpawnWarCreature<ACataclysmCenturionCharacter>(World, At);
+		ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, At + FVector(90.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a Centurion and its target"), Centurion && Target))
+		{
+			return false;
+		}
+		Centurion->SetAttackDamage(50.0f);
+		const float Before = WarCreatureTestHealthOf(Target);
+		Centurion->AttackTarget(Target);
+		TestTrue(TEXT("set-up: its blow waits for its swing"), Centurion->HasPendingBasicAttack());
+		if (bTaken)
+		{
+			TestTrue(TEXT("set-up: its target takes it"), UCataclysmCommand::Subjugate(Target, Centurion));
+		}
+		World->TimeSeconds += 1.0;
+		Centurion->LandPendingBasicAttack();
+		return WarCreatureTestHealthOf(Target) < Before;
+	};
+	TestTrue(TEXT("CONTROL: left alone, its blow lands"), Hurts(false, FVector::ZeroVector));
+	TestFalse(TEXT("TAKEN IN THE MIDDLE OF ITS SWING, IT DOES NOT STRIKE"), Hurts(true, FVector(0.0f, 3000.0f, 0.0f)));
 	return true;
 }
 

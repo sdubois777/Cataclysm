@@ -55,8 +55,9 @@ const TCHAR* ACataclysmGatekeeperCharacter::JogAnimationName = TEXT("Jog_Fwd");
 const TCHAR* ACataclysmGatekeeperCharacter::CleaveAnimationName =
 	TEXT("Swing1_Medium");
 
-// 1.8333 seconds into a 1.2571 second wind-up, so 1.4584. A different clip from
-// the sweep, because a lob and a hammer swing should not look the same.
+// 1.8333 seconds, at its authored speed, started so that its strike meets the
+// blow. A different clip from the sweep, because a lob and a hammer swing should
+// not look the same.
 const TCHAR* ACataclysmGatekeeperCharacter::SoulfallAnimationName =
 	TEXT("Soul_Siphon");
 
@@ -65,7 +66,8 @@ const TCHAR* ACataclysmGatekeeperCharacter::SoulfallAnimationName =
 const TCHAR* ACataclysmGatekeeperCharacter::CallAnimationName =
 	TEXT("Subjugation");
 
-// 2.6333 seconds into a 2.0 second wind-up, so 1.3167. The pack authors this
+// 2.6333 seconds, at its authored speed, started so that its strike meets the
+// blow. The pack authors this
 // ultimate as THREE clips -- a targeting start, a hold loop and this release --
 // and only the release is played. Issue #779.
 const TCHAR* ACataclysmGatekeeperCharacter::UltimateAnimationName =
@@ -262,6 +264,7 @@ void ACataclysmGatekeeperCharacter::StartPendingWindUpClip()
 	PlayOneShotAtRate(Ability == SoulfallAbility ? SoulfallAnimation.Get()
 						  : Ability == SoulHarvestAbility ? UltimateAnimation.Get() : CleaveAnimation.Get(),
 					  WindUpPlayRate(Ability));
+	bWindUpsClipPlays = true;
 }
 
 float ACataclysmGatekeeperCharacter::AttackIntervalSecondsInUse()
@@ -793,12 +796,23 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	// A ONE-SHOT KEEPS THE MESH UNTIL IT ENDS. Its end is recorded rather than
 	// asked of the component, because a single-node instance reports its own
 	// position and not whether the caller considers it finished.
+	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
 	{
-		return;
+		// WHAT IS LEFT OF AN ATTACK'S CLIP ENDS AS SOON AS IT WALKS, once the blow has landed or been given up, so that it
+		// does not slide over the floor in it: the Lich's rule. Since the clips wait for their blows (2026-12-23), 0.85 to
+		// 1.81 seconds of one are left after it. Every other clip keeps the mesh to its end, as before.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+		OneShotEndsAtSeconds = 0.0f;
+		bWindUpsClipPlays = false;
 	}
 
-	const bool bWalking = GetVelocity().Size2D() > WalkingThresholdCmPerSecond;
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
 
 	if (!Wanted)
@@ -859,6 +873,8 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	// than in `PlayOneShot`, which passes through here, so the sweep played at its own rate ends one too.
 	ForgetFlinch();
 
+	// NOT A WIND-UP'S CLIP UNTIL `StartPendingWindUpClip` SAYS SO, after this returns.
+	bWindUpsClipPlays = false;
 	LastPlayedAnimation = Animation;
 
 	USkeletalMeshComponent* MeshComponent = GetMesh();

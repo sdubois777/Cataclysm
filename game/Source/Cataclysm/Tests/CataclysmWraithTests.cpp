@@ -474,6 +474,11 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperLookTest, "Cataclysm.Wraith.OnlyTheR
 	{
 		TestNotNull(TEXT("the Reaper has"), Reaper->ReaperGlow.Get());
 	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("no effect component exists under -nullrhi (issue #559), so the light round the Reaper was not seen to be put on"));
+	}
 	if (!Reaper->GetMesh()->GetSkeletalMeshAsset())
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Wraith pack is not here, so no skin is worn"));

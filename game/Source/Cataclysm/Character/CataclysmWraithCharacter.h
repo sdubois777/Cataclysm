@@ -22,7 +22,8 @@
  * coming. Soul Grab's effect was left to be designed ("Design its effect yourself"), and is a judgement.
  *
  * ITS ART IS THE OWNER'S PURCHASED WRAITH PACK (`/Game/Wraith`), which lives only in the main checkout, gitignored like
- * the Paragon packs. One look for every Wraith, as ruled: Skin1 with Helm1 and the scythe. The helm is a skeletal mesh of
+ * the Paragon packs. One look for every Wraith, as ruled: Skin1 with Helm1 and the scythe. THE REAPER ALONE differs: Helm2,
+ * Skin4 on every part, and our own light on its outline and round it (issue #3502). The helm is a skeletal mesh of
  * its own that follows the body's pose (`SetLeaderPoseComponent`, as the pack's own `BP_Wraith` does), and the scythe a
  * static mesh on the skeleton's `scythe` bone.
  *

@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and four smaller corrections
+## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and six smaller corrections
 
 **SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The
 Reaper' is indistinguishable from other wraiths. I'm pretty sure there's an all black skin we can use for it, and then give it like an icy
@@ -15,18 +15,24 @@ its scythe. The coordinating session's judgements: cold and quiet, no flame; eve
 Measured with a sixth part, sinking motes of frost, that was then taken out.
 **THE EFFECT'S LAST PART MAKES NOTHING, AND STAYS.** The editor's tool leaves the last part a script adds uncompiled: white, not placed and never
 fading. On film a line of white shapes stood behind a Reaper that walked; no still picture had shown it.
+**IT IS NEVER LEFT OUT TO SAVE TIME.** `NS_Reaper_Glow` is the first effect of the type `FXT_MustBeSeen`: the owner asked for it "so you can
+actually tell when it's near you", and there is one Reaper at a time.
 **IT IS IN THE PACKAGE.** The skin is named in code only, so the cook is told of it, and a test fails when it would be missing.
 
 **AN ATTACK STRIKES WHEN IT IS SEEN TO.** The moment is the one at which the weapon is fastest, measured on the clips' files.
 - **The Diver's and the Centurion's ordinary blows** landed as the swing began. Now 0.39 and 0.32 s, and 0.17 to 0.22 s, into it.
 - **The Gatekeeper's Soulfall and Soul Harvest** were seen to strike 1.1 and 1.4 s before their blows. THE CLIP WAITS AND THE BLOW STAYS:
-  both warnings last exactly as long as the walk out of their area needs, 0.4 s + radius / 3.5, so a sooner blow would leave too little.
+  Soulfall's warning lasts exactly as long as the walk out of its area needs, 0.4 s + radius / 3.5, and Soul Harvest's is already shorter
+  than that (2.0 s, the ceiling, against 2.26 s), so neither blow may come sooner.
 - **NOT DONE: the Wraith's Soul Grab.** Its pack's shop page has not been read for whether its files may be opened, so it is not measured.
 
 **THE REST.**
-- **A creature that walks does not slide in what is left of an attack's clip**: now also the Shieldbearer after its Wide Swing and the Lich
-  after a spell.
-- **An attack held on an enemy ends when that enemy comes over to the player's side.** It went on against it.
+- **A creature that walks does not slide in what is left of an attack's clip**: now also the Shieldbearer after its Wide Swing, the Lich
+  after a spell, and the Gatekeeper and the Grave Gatekeeper after an attack with a warning.
+- **An attack held on an enemy ends when that enemy comes over to the player's side.** The character kept walking after it and
+  struck nothing.
+- **A creature taken in the middle of its swing does not strike the player it now fights for.** Its blow is dropped at the take. A creature
+  gone mad still strikes, its own side.
 - **In a practice fight the question before the Consumption Threshold says "the practice fight is over"**, not "the run is lost".
 - **Iron Fortress says how its spike traps act**: they strike an enemy beside them every 3.1 seconds and nothing triggers them. No number
   changed.

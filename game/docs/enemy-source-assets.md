@@ -507,7 +507,20 @@ which sway as it stands, peak at 26 cm/s against 8,677 in the wing beat.
 | Centurion | `Ability_Q_Throw` | 0.443 s | the sword's peak speed (2,628 cm/s) and furthest reach agree. It replaced 1.25 s, half the clip |
 | Centurion | `Ability_Q_Catch` | 0.333 s | the frame the sword is back in the hand, 10 cm from it; one frame before it was 1.5 m away. It replaced 0.583 s, half the clip |
 
-**The swings of the Gunner, the Diver and the Centurion are not measured yet**, and land at once.
+**Six swings more, read on 2026-12-23 in the same way.** The moment used is when the blade is fastest. The rules do not all
+agree: the blade is furthest out 0.08 s later in the Diver's first cut, and 0.07 to 0.17 s later in three of the Centurion's
+four. Until then each blow landed as its swing began.
+
+| Creature | Clip | Strikes at | Method |
+|---|---|:-:|---|
+| Diver | `Primary_Attack_A_Fast` | 0.391 s | the weapon's peak speed |
+| Diver | `Primary_Attack_B_Fast` | 0.321 s | the weapon's peak speed |
+| Centurion | `PrimaryAttack_A_Slow` | 0.215 s | the weapon's peak speed |
+| Centurion | `PrimaryAttack_B_Slow` | 0.195 s | the weapon's peak speed |
+| Centurion | `PrimaryAttack_C_Slow` | 0.174 s | the weapon's peak speed |
+| Centurion | `PrimaryAttack_D_Slow` | 0.189 s | the weapon's peak speed |
+
+**The Gunner's swings are not measured yet**, and land at once.
 
 ### The Rift Duelist's measured strikes
 
@@ -1211,7 +1224,9 @@ weapon "to its weapon bone" and the helm by `SetLeaderPoseComponent`. 84 clips, 
 versions.
 
 **What the creature actually plays**, from `ACataclysmWraithCharacter`. One look for every Wraith, as ruled: Skin1
-with Helm1 and the scythe. The Reaper wears Helm2.
+with Helm1 and the scythe. **The Reaper alone differs** (issue
+[#3502](https://github.com/sdubois777/Cataclysm/issues/3502)): it wears Helm2, and the pack's Skin4 on body, armour, helm and
+scythe, so those four materials are in use; over them lie our own `M_FX_ReaperGlow` and `NS_Reaper_Glow`.
 
 | Animation | Length | What plays it |
 |---|:-:|---|
@@ -1398,9 +1413,9 @@ the Corrupted Sentinel, the next tallest, is 98.1.
 | Animation | Length | What plays it |
 |---|:-:|---|
 | `Swing1_Medium` | 1.1333 | Dread Cleave, across its 0.9714 s wind-up at a play rate of 1.1667 |
-| `Soul_Siphon` | 1.8333 | Soulfall, across its 1.2571 s wind-up at 1.4584 |
+| `Soul_Siphon` | 1.8333 | Soulfall, at its authored speed. Its strike is 0.252 s in (the hammer's peak speed, read 2026-12-23), so it starts 1.005 s into the 1.2571 s wind-up |
 | `Subjugation` | 2.8667 | Call the Damned. **No wind-up to fit** -- a Summon draws no marker -- so it plays at its authored speed |
-| `Ultimate_Swing_120fps` | 2.6333 | Soul Harvest, across its 2.0 s wind-up at 1.3167. Issue [#779](https://github.com/sdubois777/Cataclysm/issues/779): the pack authors this ultimate as three clips and only this one is played |
+| `Ultimate_Swing_120fps` | 2.6333 | Soul Harvest, at its authored speed. Its strike is 0.823 s in (the hammer's peak speed, read 2026-12-23), so it starts 1.177 s into the 2.0 s wind-up. Issue [#779](https://github.com/sdubois777/Cataclysm/issues/779): the pack authors this ultimate as three clips and only this one is played |
 | `Idle` | 8.9000 | Standing |
 | `Jog_Fwd` | 9.0000 | Walking. **The play rate is a placeholder of 1.0 and not a derivation.** See below |
 | `Death_front` | 0.9667 | Dying. **One clip, the fewest in the project** along with the Brute's and the Succubus's |
