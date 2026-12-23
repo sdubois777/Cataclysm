@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A bleed always ticks, and deals double damage while its target moves; nine Heavy skills state one to four points more or less for it
+
+**SAID FIRST.** Nobody has played it. **A bleed on the PLAYER doubles while the player walks too**, which is most of the time in a fight. Path of
+Exile 2 spares its players that; the owner's words name no exception, and one rule for both sides is what a player can learn.
+
+**The owner, 2026-11-25, issue [#2929](https://github.com/sdubois777/Cataclysm/issues/2929), verbatim:** "Correction, bleeds still tick, their
+magnitude increases against moving targets though". This REPLACES the rule of 2026-10-31 (#918), that a bleed ticks only while its target moves and
+stops after four seconds of movement.
+
+| Bleed of 20 a second for 5 seconds | Until now | Now |
+| :-- | :-- | :-- |
+| The target stands still | 0 | 100 |
+| The target moves all the time | 80 | 200 |
+| The target has energy shield | 0 | 0, unchanged |
+
+**THE SECOND HALF OF THE OWNER'S WISH WAS BUILT ALREADY**: "Bleed deals no damage while the target has energy shield", 2026-11-26, commit
+`00334e138` (#2945). A bleed's time runs on while the shield stands. Nothing changed there.
+
+**The rule.**
+- **Each tick asks for itself.** It deals double when the last movement sample, a quarter of a second at most before it, saw the target move. A
+  knockback and a pull count as movement, a blink does not, as before.
+- **`UCataclysmDebuffs::BleedDamageMultiplierWhileMoving` is the 2.0**, applied where the tick lands
+  (`UCataclysmVitalAttributeSet::PostGameplayEffectExecute`), before the target's defences. So it multiplies whatever the bleed's own figure is.
+- **What a bleed has left is counted at the figure of a target that stands still** (`UCataclysmSkillEffects::RemainingDamageOverTime`), and so is
+  what an effect deals of it at once. JUDGEMENT: nobody knows whether the target will move.
+- **The Masochist's converted damage is not doubled.** It is damage already taken, and its total is fixed.
+- **The dungeon modifier Blood Price is not touched**: its bleeding is a loss of its own and no bleed of `DoT_Bleed`.
+
+**WHAT WENT OUT OF THE CODE** with the four seconds: `BleedMovingSecondsCap`, `BleedMovingSeconds`, its restart by a refresh, the parameter
+`bHeldToABleedsMovement` and the ending of a spent bleed.
+
+**Files deleted:** `tools/tests/test_bleed_moving_seconds_cap_matches_the_design.py`, replaced by
+`test_bleed_doubles_while_moving_matches_the_design.py`.
+
+**THE DAMAGE METHOD COUNTED A BLEED AT HALF ITS TICKS** ("a bleed ticks only while its target moves", half the time). With the same half it is now
+worth 1.5 times its ticks (`BLEED_WORTH_OF_MOVEMENT` in `tools/skill_damage.py`), so a skill that lays a bleed gives up more of its blow:
+
+| Heavy skill | Until now | Now |
+| :-- | :-- | :-- |
+| Sundering Arc | 309% | 306% |
+| Siege Bolt | 297% | 293% |
+| Cleaving Blow | 327% | 326% |
+| Gut Wire | 288% | 284% |
+| Rending Strike | 331% | 328% |
+| Flaying Lash | 283% | 279% |
+| Gravetouch | 279% | 278% |
+| Searing Lash | 278% | 282% |
+| Wild Lash | 56% to 508% | 57% to 509% |
+
+The last two lay no bleed. The method never gives two skills the same figure, and theirs follow Flaying Lash's. Wild
+Lash's roll is written from the spread ruled on 2026-12-03, a fifth of the figure to nine fifths.
+
+**Research, 2026-12-23, from search summaries and not from the pages themselves.** Path of Exile: a bleed deals three times as much to a moving
+target, 210% a second in place of 70% (the wiki's page on bleeding; a developer's post in the official forum). Path of Exile 2: 100% more on a moving
+target, and never on a player character (Mobalytics' guide, the Path of Exile 2 wiki). No such bonus was found in Last Epoch or Diablo IV, and
+nothing either way for Torchlight Infinite. So the shape is the genre's, and double is Path of Exile 2's figure. The owner
+accepted double with the wish itself: "Your suggestion is fine with me, but I think the original design was that, and bleed does nothing against
+energy shield. It was my attempt at making dots unique."
+
+**One idea of the enchantment list loses its purpose**: "Gravetouch's Bleed hurts its enemy whether it moves or not, but lasts half as long"
+(DTH-FST-H-5, never built). `docs/Skill_Enchantments.md` says so.
+
+---
+
 ## 2026-12-23 — Demonic's rifts are Sacrificial dungeons: two modifiers a difficulty tier in place of always eight, and a boss on the last floor only
 
 **SAID FIRST.** Nobody has played it. **Above difficulty tier 4 a rift now carries MORE than eight modifiers**: 10 at tier 5, 16 at tier 8. The
@@ -95167,6 +95231,9 @@ refused load returns to the screen with its reason shown.
 ---
 
 ## 2026-10-31 — A bleed ticks only while its target moves and stops after four seconds of movement; the Masochist's converted damage is exempt (#918)
+
+**REPLACED 2026-12-23 (issue #2929): a bleed always ticks, and deals double while its target moves. The exemption of the converted damage
+stays.**
 
 **Affects:** the gate in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 (`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp`); `UCataclysmDebuffs::BleedMovingSecondsCap`

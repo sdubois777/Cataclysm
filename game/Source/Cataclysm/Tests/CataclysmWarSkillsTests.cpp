@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -5672,8 +5673,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSkullSplitterNoChainTest,
 /**
  * Assertion (c) of the plan's section 3. Skull Splitter kills a creature left at 1 health; a second creature 4 m from it,
  * also at 1 health, is bled by the gore. A third stands 7.5 m from the dead target -- outside the first gore -- and 3.5 m
- * from the second. The second is walked (bleed ticks only on a moving carrier, issue #918) and the clock run until the
- * bleed kills it, the wait bounded and measured. Its killing blow is a TICK, which the killing-blow lookup passes over,
+ * from the second. The clock is run until the bleed kills the second where it stands, the wait bounded and measured. Its
+ * killing blow is a TICK, which the killing-blow lookup passes over,
  * so the third creature is never bled: no second gore. THE SET-UP CONTROLS: the third carried no bleed before, and the
  * second did die.
  */
@@ -5713,22 +5714,13 @@ bool FCataclysmWarSkillsSkullSplitterNoChainTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: the creature 7.5 m off, outside the first gore, does not bleed"),
 			  WarSkillsBleedPerSecond(Beyond), 0.0f);
 
-	// WALKED, so the bleed ticks: 5 cm a step along +X, which keeps the third creature within 5 m of it (3.5 m apart at
-	// the start, under 4.7 m after three seconds), and told so, as the bleed movement tests tell theirs.
-	UCataclysmAbilitySystemComponent* BledSystem = WarSkillsSystemOf(Bled);
-	if (!TestNotNull(TEXT("set-up: the bled creature's ability system"), BledSystem))
-	{
-		return false;
-	}
 	const double Began = World->GetTimeSeconds();
 	for (int32 Step = 0; Step < 60 && !UCataclysmSkillEffects::IsDead(Bled); ++Step)
 	{
-		Bled->SetActorLocation(Bled->GetActorLocation() + FVector(5.0f, 0.0f, 0.0f));
-		BledSystem->NoteMovedMetres(0.05f);
 		CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
 	}
 	const float Took = static_cast<float>(World->GetTimeSeconds() - Began);
-	if (!TestTrue(FString::Printf(TEXT("set-up: the gore's bleed killed the walked creature (%.2f s of walking)"), Took),
+	if (!TestTrue(FString::Printf(TEXT("set-up: the gore's bleed killed the creature (%.2f s)"), Took),
 				  UCataclysmSkillEffects::IsDead(Bled)))
 	{
 		return false;
@@ -5896,6 +5888,14 @@ bool FCataclysmWarSkillsVanishingTrapStrikesEachTest::RunTest(const FString&)
 	const float ThirdLost = WarSkillsHealthLost(Third);
 	TestTrue(FString::Printf(TEXT("and is struck (%.1f)"), ThirdLost), ThirdLost > 0.0f);
 	TestEqual(TEXT("it has struck three"), Trap->SkillTrapEnemiesStruck.Num(), 3);
+
+	// THE BLEEDS TAKEN OFF, since they tick on an enemy that stands still (issue #2929) and only the trap's own blows are
+	// asked about below. No time has passed since the three were struck, so none has ticked.
+	for (ACataclysmEnemyCharacter* One : {First, Second, Third})
+	{
+		WarSkillsSystemOf(One)->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmDebuffs::BleedTag()));
+		TestEqual(TEXT("set-up: it no longer bleeds"), WarSkillsBleedPerSecond(One), 0.0f);
+	}
 
 	// THE LIFE, MEASURED: the clock run a twentieth at a time until the trap is gone, at most 7 seconds.
 	for (int32 Step = 0; Step < 140 && !WarSkillsTrapIsSpent(Trap); ++Step)

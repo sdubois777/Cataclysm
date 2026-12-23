@@ -207,8 +207,7 @@ bool FCataclysmBossFervourPatientHandlerTest::RunTest(const FString&)
 	Scene.System->SetStatInputs(MoveTemp(Lines));
 	ACataclysmEnemyCharacter* Boss = RungedCreature(World, FVector(5 * BossMetre, 0, 0), 100000.0f, BossRung);
 	ACataclysmEnemyCharacter* Common = RungedCreature(World, FVector(-5 * BossMetre, 0, 0), 100000.0f, 0);
-	// A POISON AND NOT A BLEED: a bleed ticks only while its target moves (issue #918), and these two stand still, so
-	// window death3-w2 measured no tick at all with a bleed here.
+	// A POISON AND NOT A BLEED: a bleed deals double while its target moves (issue #2929), and a poison never does.
 	const FGameplayTag Poison = FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), false);
 	if (!Boss || !Common || !TestTrue(TEXT("set-up: a Poison tag"), Poison.IsValid())
 		|| !TestTrue(TEXT("set-up: the player poisons the Boss"),

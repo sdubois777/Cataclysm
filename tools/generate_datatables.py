@@ -588,8 +588,8 @@ SPREAD_CONDITIONS = frozenset({"Burning"})
 #: accepted the Death and War plan's Q22 that day ("Your recommendations work
 #: for all of those death/war questions"), which widens the owner's four by
 #: Bleed for the Fist's Gravetouch and Severing Rush. `UCataclysmAilments`
-#: already lays one by name (`KindNamedInASkillRow`), with bleed's movement
-#: gate (issue #918), so this set is the whole of the change.
+#: already lays one by name (`KindNamedInASkillRow`), and a bleed
+#: deals double while its target moves (issue #2929), so this set is the whole of the change.
 SKILL_ROW_AILMENTS = frozenset({"Poison", "Disease", "Necrosis", "VoidSplinter",
                                 "Bleed"})
 

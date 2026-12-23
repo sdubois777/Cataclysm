@@ -3376,13 +3376,13 @@ namespace CataclysmLastTollAndGravetouchTest
 	constexpr const TCHAR* LastTollRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Ultimate");
 	constexpr float LastTollPercent = 350.0f;
 
-	/** Gravetouch, the Death Fist's heavy, verbatim, and its 279%. */
+	/** Gravetouch, the Death Fist's heavy, verbatim, and its 278%. */
 	constexpr const TCHAR* GravetouchCell = TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; "
 												 "BurstPercentOfMaximumHealth=10; OnDeathRange=4");
 	constexpr const TCHAR* GravetouchTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, "
 												 "Keyword.DoT.Bleed, Trigger.OnDeath, Slot.Heavy");
 	constexpr const TCHAR* GravetouchRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Heavy");
-	constexpr float GravetouchPercent = 279.0f;
+	constexpr float GravetouchPercent = 278.0f;
 
 	/** Strip an enemy's defences, so a burst's figure is what it takes. */
 	void Bare(ACataclysmEnemyCharacter* Enemy)

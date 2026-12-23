@@ -544,7 +544,7 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillWaysTest,
 		Scene.Abilities->SetStatInputs({});
 		Scene.State->MarkByConsumption();
 	};
-	// A BURN AND NOT A BLEED: a bleed takes nothing from a character that stands still, as this one does.
+	// A BURN AND NOT A BLEED: a bleed's figure depends on whether its target moves, and a burn's does not.
 	const auto Lay = [&](AActor* By, float DamagePerTick)
 	{
 		UCataclysmSkillEffects::ApplyDamageOverTime(By, Player, DamagePerTick, 5.0f, UCataclysmSkillEffects::BurnTag(),

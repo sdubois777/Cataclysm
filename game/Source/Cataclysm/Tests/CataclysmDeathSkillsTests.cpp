@@ -1131,7 +1131,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 	// EVERY HEAVY'S DAMAGE PERCENT IS 2026-12-16'S, when Heavy skills lost their cooldowns and each one's damage was set
 	// from its use time (`tools/apply_heavy_no_cooldown_2026_12_16.py`): Soul Lash 233 to 225, Reaping Arc 252 to 280,
 	// Gravebell 197 to 240, Marrow Lance 132 to 143, Grim Swath 208 to 244, Hungering Soul 275 to 281, Mercy Stroke 281
-	// to 348, Gravetouch 278 to 279 and Coffin Nail 297 to 299.
+	// to 348, Gravetouch 278 to 279 (278 again since 2026-12-23, issue #2929) and Coffin Nail 297 to 299.
 	const FDeathRowDrafted Rows[] = {
 		{TEXT("Greatsword"), ESlot::Support, TEXT("Grave Muster"), EShape::Aura, 8.0f, 0.0f, -1.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 0.0f},
@@ -1218,7 +1218,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS5.
 		{TEXT("Staff"), ESlot::Movement, TEXT("Wraithwalk"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 279.0f, TEXT(""), 0.0f, TEXT("Bleed"),
+		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 278.0f, TEXT(""), 0.0f, TEXT("Bleed"),
 		 false, 0.0f},
 		{TEXT("Spear"), ESlot::Special, TEXT("Soul Lance"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
