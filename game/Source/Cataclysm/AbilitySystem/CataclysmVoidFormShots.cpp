@@ -154,6 +154,24 @@ namespace CataclysmVoidFormShots
 		Stage.Expect(FCataclysmVoidForms::Show(*Stage.Player, Asks), TEXT("the Void's forms"));
 	}
 
+	/** Three low arms round an enemy's feet, as Pounce holds everyone it lands among. */
+	ACataclysmModelLook* RoundTheFeet(FStage& Stage, AActor& Body)
+	{
+		TArray<FCataclysmVoidFormAsk> Asks;
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			FCataclysmVoidFormAsk& Ask = Asks.AddDefaulted_GetRef();
+			Ask.Form = ECataclysmVoidForm::Arm;
+			Ask.At = Body.GetActorLocation() + FVector(45.0, 0.0, 0.0).RotateAngleAxis(Index * 120.0, FVector::UpVector);
+			Ask.Toward = Body.GetActorLocation();
+			Ask.LengthCm = 85.0f;
+			Ask.SizeCm = 13.0f;
+			Ask.Bend = 2.4f;
+			Ask.Seconds = 0.8f;
+		}
+		return FCataclysmVoidForms::Show(*Stage.Player, Asks, {Body.GetRootComponent()});
+	}
+
 	TArray<FString> Files()
 	{
 		TArray<ECataclysmVoidForm> All;
@@ -166,7 +184,8 @@ namespace CataclysmVoidFormShots
 
 	const FMoment Moments[] = {{0.2f, &Arms}, {1.9f, &Tears}, {3.2f, &ThreadsAndShards}, {5.0f, &Holes}, {6.7f, &MouthAndEye}};
 
-	const FAdds TheVoids(FList{TEXT("Void"), &Files, Moments, 8.0f, &Costliest, TEXT("twelve arms and three tears")});
+	const FAdds TheVoids(FList{TEXT("Void"), &Files, Moments, 8.0f, &Costliest, TEXT("twelve arms and three tears"),
+									&RoundTheFeet, TEXT("three low arms")});
 }
 
 #endif // !UE_BUILD_SHIPPING

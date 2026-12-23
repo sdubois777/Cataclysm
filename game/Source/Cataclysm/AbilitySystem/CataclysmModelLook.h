@@ -35,13 +35,23 @@ struct FCataclysmModelPiece
 	float Bend = 0.0f;
 	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
 	float SeeThrough = 0.0f;
+
+	/** FOR WHAT STANDS ON THE FLOOR AND IS HIGHER THAN ABOUT HALF A METRE. Nothing flat, nothing in the air and nothing on an enemy's body casts
+	 *  one, as no other small effect body of the game does. */
+	bool bCastsShadow = false;
 };
 
-/** What a look hangs on: a body's root component, or a bone or socket of one. Nothing when it stands on its own. */
+/** What a look hangs on: a body's root component, or a bone or socket of one. Nothing when it stands on its own. And how it parts from it. */
 struct FCataclysmModelHold
 {
 	USceneComponent* On = nullptr;
 	FName Bone;
+
+	/** How long the last part of every piece takes after `Close`. ITS MATERIALS HOLD THE SAME NUMBER. */
+	float ClosingSeconds = 0.45f;
+	/** It lets go as it begins to end, for what falls off a body and lies where it fell. By `Close` or `BreakIntoDots`, by the body's death or
+	 *  destruction, or `ClosingSeconds` before its own time is over. */
+	bool bStaysWhereItEnds = false;
 };
 
 /**
@@ -52,6 +62,8 @@ struct FCataclysmModelHold
  * NOTHING HERE TICKS. A material is told once when it came, how long it lasts and how large it is, and works out the rest from the time.
  * Only while a look grows or breaks into dots are its numbers told anew each frame. What the material must read is said at `NumbersEach`,
  * `BornAt` and `ClosesAt`.
+ *
+ * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
  *
  * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left.
  */
@@ -99,7 +111,8 @@ public:
 
 	/**
 	 * The floor is left: every look goes at once, because the next one is built at the same place. ONE ON A BODY THAT GOES ALONG STAYS, for
-	 * the aura a player wears down the stairs. Called when the floor's creatures are gone. Answers how many went.
+	 * the aura a player wears down the stairs. Called when everything else of the floor is gone, because a look may hang on any of it. Answers
+	 * how many went.
 	 */
 	static int32 EndWithTheFloor(UWorld& World);
 
@@ -108,8 +121,6 @@ public:
 	/** How many of a model are drawn. Read by tests. */
 	int32 CountOf(const TCHAR* Model) const;
 
-	/** How long the last part of every piece takes after `Close`. The materials hold the same number. */
-	static constexpr float ClosingSeconds = 0.45f;
 	/** What a material reads of each piece, in this order: late, seconds, its own number, length, size, bend, see through. */
 	static constexpr int32 NumbersEach = 7;
 	/** The world's time at which the look was made, and the one at which it began to close: scalar parameters of the materials. */
@@ -117,13 +128,15 @@ public:
 	static const FName ClosesAt;
 
 private:
-	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material);
+	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow);
 	void AskWhatItHangsOn();
+	/** From now on it stays where it is, if it was made to. */
+	void LetGo();
 	/** Tells the pieces how far they have grown and dissolved by now. */
 	void Step();
 	void BeginToStep();
 
-	/** One for each model with its material. */
+	/** One for each model with its material, and with its shadow or without. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
 
@@ -149,7 +162,10 @@ private:
 	/** Whether that body was dead when the look was hung on it: such a one ends only when the body goes. */
 	bool bHungOnTheDead = false;
 	bool bEnding = false;
+	float ClosingSeconds = 0.45f;
+	bool bStaysWhereItEnds = false;
 
 	FTimerHandle Asking;
+	FTimerHandle LettingGo;
 	FTimerHandle Stepping;
 };
