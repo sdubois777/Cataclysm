@@ -2720,6 +2720,9 @@ void ACataclysmMinion::WearOn(AActor* Wearer, float RearmSeconds)
 	{
 		Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	}
+	// AND IT TICKS FROM NOW ON. `Spawn` switches the tick off for whatever stays where it is put, which a trap is, so until
+	// 2026-12-23 a worn one moved only with its own step, four times a second, behind the player.
+	SetActorTickEnabled(true);
 	KeepOnItsWearer();
 }
 

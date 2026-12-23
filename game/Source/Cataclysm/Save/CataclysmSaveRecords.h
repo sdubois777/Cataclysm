@@ -1399,6 +1399,18 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapStaysForEach = false;
 
+	/**
+	 * A trap its player wears (`ACataclysmMinion::WearOn`, Snare Line's skill enchantment WAR-WHP-S-2): the seconds after
+	 * which it is armed again, nought for a trap that stands where it was placed, and how high above its wearer it is kept.
+	 * Until 2026-12-23 neither was saved, so a load left the trap standing on the floor. NO VERSION OF ITS OWN: a file
+	 * written before holds none, and nothing in it says whether a trap was worn, so that trap stays on the floor once more.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillTrapWornRearmSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillTrapWornHeightCm = 0.0f;
+
 	/** Gadgets bolted onto it: each held attack's slot and figure, and how many gadgets it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<ECataclysmAbilitySlot> BoltedAttackSlots;

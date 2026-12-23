@@ -183,6 +183,11 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.bSkillTrapUnreserved = Minion.bSkillTrapUnreserved;
 	Saved.MadeRoomMorePercent = Minion.MadeRoomMorePercent;
 	Saved.bIsATrapCopy = Minion.bIsATrapCopy;
+	if (Minion.IsWorn())
+	{
+		Saved.SkillTrapWornRearmSeconds = Minion.WornRearmSeconds;
+		Saved.SkillTrapWornHeightCm = Minion.WornHeightAboveWearerCm;
+	}
 	Saved.bSkillTrapCastsItsOwnRow = Minion.bSkillTrapCastsItsOwnRow;
 	if (Minion.bSkillTrapCastsItsOwnRow)
 	{

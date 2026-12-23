@@ -760,6 +760,14 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		{
 			Minion->BeginSkillTrapArming(Saved.SkillTrapSecondsToArm);
 		}
+		// AND WORN AGAIN BY THE PLAYER WHO WORE IT. The height it was kept at is the saved one: what `WearOn` measures here is
+		// from wherever the player stands at this moment of the load.
+		if (Saved.SkillTrapWornRearmSeconds > 0.0f)
+		{
+			Minion->WearOn(&Player, Saved.SkillTrapWornRearmSeconds);
+			Minion->WornHeightAboveWearerCm = Saved.SkillTrapWornHeightCm;
+			Minion->KeepOnItsWearer();
+		}
 	}
 
 	Minion->BoltedAttacks.Reset();
