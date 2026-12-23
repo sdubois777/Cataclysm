@@ -261,13 +261,36 @@ public:
 
 	static const TCHAR* ReaperHelmMeshPath;
 
-	/** Makes this Wraith the Reaper: no dash or pull, and the Reaper's helm. Its walk is the player's, set by
+	/**
+	 * The black skin only the Reaper wears: the pack's fourth, one material for each slot of body, helm and scythe. Named one at a
+	 * time because `CataclysmEditor.cpp` puts each in the package; the pack's folder holds four skins, about 1 GB.
+	 */
+	static TConstArrayView<const TCHAR*> ReaperSkinPaths();
+
+	/** Our own two parts of its glow (`tools/generate_reaper_glow.py`): the light on its outline, and the mist and light round it. */
+	static const TCHAR* ReaperOutlinePath;
+	static const TCHAR* ReaperGlowPath;
+
+	/** Icy blue. The owner, 2026-12-22 (issue #3502): "give it like an icy blue death glow so you can actually tell when it's near you". */
+	static FLinearColor ReaperGlowColour();
+
+	/** The glow round the Reaper, or null: every other Wraith, and a game that draws nothing. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UNiagaraComponent> ReaperGlow;
+
+	/** Makes this Wraith the Reaper: no dash or pull, the Reaper's helm, its black skin and its glow. Its walk is the player's, set by
 	 *  `FollowThePlayersWalk`. Called by `ACataclysmDungeonGameMode::RaiseTheReaper` after the spawn. */
 	void BecomeTheReaper();
 
 	/** Whether this Wraith is the Reaper. Read by tests and by `EnemyAbilities`. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsTheReaper = false;
+
+private:
+	/** Skin and glow of the Reaper. Without the pack the skin is left out, and without a renderer the glow is. */
+	void PutOnTheReapersLook();
+
+public:
 
 	// ----------------------------------------------------------------------
 	// Where its art lives

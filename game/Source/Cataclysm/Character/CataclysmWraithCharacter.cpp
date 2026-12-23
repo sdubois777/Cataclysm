@@ -4,6 +4,8 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -16,6 +18,10 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UObject/SoftObjectPath.h"
 
 // THE OWNER'S PURCHASED WRAITH PACK, in the main checkout only and gitignored like the Paragon packs. SKIN1 WITH HELM1
@@ -29,6 +35,27 @@ const TCHAR* ACataclysmWraithCharacter::HelmMeshPath = TEXT("/Game/Wraith/Mesh/S
 const TCHAR* ACataclysmWraithCharacter::ReaperHelmMeshPath = TEXT("/Game/Wraith/Mesh/SK_Wraith_Helm2.SK_Wraith_Helm2");
 const TCHAR* ACataclysmWraithCharacter::ScytheMeshPath =
 	TEXT("/Game/Wraith/Mesh/Weapons/SM_Wraith_Scythe.SM_Wraith_Scythe");
+
+const TCHAR* ACataclysmWraithCharacter::ReaperOutlinePath =
+	TEXT("/Game/Effects/Materials/M_FX_ReaperGlow.M_FX_ReaperGlow");
+const TCHAR* ACataclysmWraithCharacter::ReaperGlowPath =
+	TEXT("/Game/Effects/Systems/Enemies/NS_Reaper_Glow.NS_Reaper_Glow");
+
+TConstArrayView<const TCHAR*> ACataclysmWraithCharacter::ReaperSkinPaths()
+{
+	static const TCHAR* const Paths[] = {
+		TEXT("/Game/Wraith/Materials/MI_Wraith_Skin4_Armor.MI_Wraith_Skin4_Armor"),
+		TEXT("/Game/Wraith/Materials/MI_Wraith_Skin4_Body.MI_Wraith_Skin4_Body"),
+		TEXT("/Game/Wraith/Materials/MI_Wraith_Skin4_Helm2.MI_Wraith_Skin4_Helm2"),
+		TEXT("/Game/Wraith/Materials/MI_Wraith_Skin4_Weapon1.MI_Wraith_Skin4_Weapon1"),
+	};
+	return Paths;
+}
+
+FLinearColor ACataclysmWraithCharacter::ReaperGlowColour()
+{
+	return FLinearColor(0.3f, 0.68f, 1.0f);
+}
 
 // THE SKELETON'S OWN WEAPON BONE FOR THE SCYTHE. `SK_Wraith_Skeleton` names a `scythe` bone, and the pack's `BP_Wraith`
 // attaches its weapon meshes "to its weapon bone".
@@ -424,6 +451,53 @@ void ACataclysmWraithCharacter::BecomeTheReaper()
 				Helm->SetLeaderPoseComponent(MeshComponent);
 			}
 		}
+	}
+	PutOnTheReapersLook();
+}
+
+void ACataclysmWraithCharacter::PutOnTheReapersLook()
+{
+	UMaterialInterface* Outline = Cast<UMaterialInterface>(CataclysmArtLookup::TryLoad(ReaperOutlinePath));
+	const TArray<UMeshComponent*> Parts = {GetMesh(), Helm, Scythe};
+	for (UMeshComponent* Part : Parts)
+	{
+		if (!Part || Part->GetNumMaterials() == 0)
+		{
+			continue;
+		}
+		// EACH SLOT BY ITS NAME: `Mat_RipperGhost_Armor` takes the skin's `_Armor`.
+		const TArray<FName> Slots = Part->GetMaterialSlotNames();
+		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+		{
+			for (const TCHAR* Path : ReaperSkinPaths())
+			{
+				FString Kind;
+				FString(Path).Split(TEXT("_"), nullptr, &Kind, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+				if (Slots[Slot].ToString().EndsWith(TEXT("_") + Kind))
+				{
+					if (UMaterialInterface* Skin = Cast<UMaterialInterface>(CataclysmArtLookup::TryLoad(Path)))
+					{
+						Part->SetMaterial(Slot, Skin);
+					}
+				}
+			}
+		}
+		Part->SetOverlayMaterial(Outline);
+	}
+
+	if (UNiagaraSystem* Glow = ReaperGlow ? nullptr : Cast<UNiagaraSystem>(FCataclysmParticleEffect::Load(ReaperGlowPath)))
+	{
+		ReaperGlow = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			Glow, GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector::OneVector,
+			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/false, ENCPoolMethod::None, /*bAutoActivate=*/false);
+	}
+	if (ReaperGlow)
+	{
+		ReaperGlow->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, ReaperGlowColour());
+		ReaperGlow->SetVariableFloat(FName(TEXT("Floor")), WraithCapsuleHalfHeight);
+		// BEFORE EVERY WARNING ON THE FLOOR, whose markers are at 0, so none is hidden under its light.
+		ReaperGlow->SetTranslucentSortPriority(-10);
+		ReaperGlow->Activate(/*bReset=*/true);
 	}
 }
 
