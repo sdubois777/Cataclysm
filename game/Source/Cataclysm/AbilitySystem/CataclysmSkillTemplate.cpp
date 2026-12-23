@@ -1088,6 +1088,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 				Character->PlayAttackAnimation();
 			}
 		}
+		// AND THE WEAPON BEGINS TO GLOW as it is raised, for a skill that heats it.
+		if (const ACharacter* const Holder = Cast<ACharacter>(Self);
+			Holder && !bPlacedDuringAnother && FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects())
+		{
+			FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(), SecondsUntilTheSwingConnects());
+		}
 	}
 
 	// AND THE SKILL-USE SLOW, the owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use. Here,
@@ -6371,8 +6377,11 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 
 	if (!bDisplacementsReplaced && Names(TEXT("Launch")))
 	{
-		UCataclysmSkillEffects::ApplyLaunch(Self, Target,
-											Params.ForcedMovementDistanceCm);
+		if (UCataclysmSkillEffects::ApplyLaunch(Self, Target, Params.ForcedMovementDistanceCm)
+			&& ACataclysmTerrain::KindFromCell(Params.Terrain) == ECataclysmTerrainKind::Wall)
+		{
+			ThrownByThisBlow.AddUnique(Target);
+		}
 	}
 
 	// THEN THE HOLDS. A knockdown is checked against all three anti-stun-lock
@@ -7094,11 +7103,14 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 
 	if (Terrain)
 	{
+		// WHOM THE BLOW THREW UP COMES DOWN BESIDE THE WALL, never on it (ruled 2026-12-23).
+		Terrain->SetBesideTheWall(ThrownByThisBlow);
 		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs());
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);
 	}
+	ThrownByThisBlow.Reset();
 
 	return Terrain;
 }

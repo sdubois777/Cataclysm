@@ -9,6 +9,8 @@
 // For `DrawWhole`, which every mesh drawn with the marker material needs.
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -39,6 +41,12 @@ namespace
 
 	/** How thick it is, in centimetres. */
 	constexpr float WallThicknessCm = 100.0f;
+
+	/** Between a wall and a body set beside it, and between that body and the floor while its way there is asked. */
+	constexpr float BesideTheWallGapCm = 5.0f;
+
+	/** A body this near a wall's middle line stood on neither side of it. */
+	constexpr float OnTheLineCm = 1.0f;
 
 	/** The engine's unit cube is 100 centimetres on each side. */
 	constexpr float CubeSideCm = 100.0f;
@@ -262,7 +270,8 @@ ACataclysmTerrain* ACataclysmTerrain::Spawn(
 	// builds no geometry, and a point out over the void.
 	FVector Near = Start;
 	float FloorZ = 0.0f;
-	if (CataclysmEffectPlacement::FloorSurfaceUnder(World, Start, FloorZ))
+	const bool bFloor = CataclysmEffectPlacement::FloorSurfaceUnder(World, Start, FloorZ);
+	if (bFloor)
 	{
 		Near.Z = FloorZ;
 	}
@@ -276,6 +285,7 @@ ACataclysmTerrain* ACataclysmTerrain::Spawn(
 	}
 
 	Terrain->Kind = Kind;
+	Terrain->bOnAFloor = bFloor;
 
 	// A WALL'S SIZE IS ITS LENGTH AND EVERY OTHER KIND'S IS ITS RADIUS, which is
 	// what the parameter's own header says: "radius for a pit, fissure or
@@ -472,7 +482,8 @@ ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector
 	// ON THE FLOOR, as `Spawn` puts a wall's near end, so the ring stands on it.
 	FVector Middle = Centre;
 	float FloorZ = 0.0f;
-	if (CataclysmEffectPlacement::FloorSurfaceUnder(World, Centre, FloorZ))
+	const bool bFloor = CataclysmEffectPlacement::FloorSurfaceUnder(World, Centre, FloorZ);
+	if (bFloor)
 	{
 		Middle.Z = FloorZ;
 	}
@@ -485,6 +496,7 @@ ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector
 		return nullptr;
 	}
 	Terrain->Kind = ECataclysmTerrainKind::Wall;
+	Terrain->bOnAFloor = bFloor;
 	Terrain->RadiusCm = WallThicknessCm / 2.0f;
 	Terrain->RingRadiusCm = InRingRadiusCm;
 	// AND HOW MUCH OF THE CIRCLE IT STANDS ON, AND WHICH WAY ITS MIDDLE FACES (WAR-SHD-S-3, 2026-12-19).
@@ -640,6 +652,143 @@ void ACataclysmTerrain::LetItsSideThrough()
 			BodiesLetThrough.Add(Body);
 		}
 	}
+}
+
+namespace
+{
+	/** How far `Point` is from a wall's block along the floor; nought inside it. */
+	double CataclysmTerrainFlatDistance(const FTransform& Block, const FVector& Point)
+	{
+		const FVector Local = Block.GetRotation().UnrotateVector(Point - Block.GetLocation());
+		const FVector Half = Block.GetScale3D() * CubeSideCm * 0.5;
+		return FVector2D(FMath::Max(FMath::Abs(Local.X) - Half.X, 0.0), FMath::Max(FMath::Abs(Local.Y) - Half.Y, 0.0)).Size();
+	}
+}
+
+int32 ACataclysmTerrain::SetBesideTheWall(TConstArrayView<TWeakObjectPtr<AActor>> Thrown) const
+{
+	const UWorld* World = GetWorld();
+	if (Kind != ECataclysmTerrainKind::Wall || !World || !Blocks)
+	{
+		return 0;
+	}
+	TArray<FTransform> Walls;
+	for (int32 Index = 0; Index < Blocks->GetInstanceCount(); ++Index)
+	{
+		Blocks->GetInstanceTransform(Index, Walls.AddDefaulted_GetRef(), /*bWorldSpace=*/true);
+	}
+
+	int32 Moved = 0;
+	for (const TWeakObjectPtr<AActor>& Each : Thrown)
+	{
+		ACharacter* Body = Cast<ACharacter>(Each.Get());
+		const UCapsuleComponent* Capsule = Body ? Body->GetCapsuleComponent() : nullptr;
+		const ACataclysmCharacterBase* Ours = Cast<ACataclysmCharacterBase>(Body);
+		if (!Capsule || (Ours && Ours->NothingMovesIt()))
+		{
+			continue;
+		}
+		const FVector From = Body->GetActorLocation();
+		const double Radius = Capsule->GetScaledCapsuleRadius();
+		const FTransform* Under = nullptr;
+		double Nearest = Radius;
+		for (const FTransform& Wall : Walls)
+		{
+			// THE PIECE IT IS DEEPEST OVER: with two pieces of a ring under it, the one whose middle is nearer.
+			const double Away = CataclysmTerrainFlatDistance(Wall, From);
+			if (Away < Nearest || (Under && Away <= Nearest && FVector::DistSquared2D(Wall.GetLocation(), From)
+																	< FVector::DistSquared2D(Under->GetLocation(), From)))
+			{
+				Nearest = Away;
+				Under = &Wall;
+			}
+		}
+		if (!Under)
+		{
+			continue;
+		}
+
+		const FVector Along = Under->GetRotation().GetForwardVector();
+		const FVector Beside = Under->GetRotation().GetRightVector();
+		const FVector Local = From - Under->GetLocation();
+		const double Off = FVector::DotProduct(Local, Beside);
+		const double AtCm = FVector::DotProduct(Local, Along);
+		const double OutCm = WallThicknessCm * 0.5 + Radius + BesideTheWallGapCm;
+		// FARTHEST ALONG THE RIDGE: just past its ends.
+		const double FarthestCm = Under->GetScale3D().X * CubeSideCm * 0.5 + OutCm;
+
+		// AT THE FLOOR AND NOT AT THE HEIGHT IT WAS THROWN TO, where it could pass over a wall of the room.
+		const double StandsZ = GetActorLocation().Z + Capsule->GetScaledCapsuleHalfHeight() + BesideTheWallGapCm;
+		const FCollisionShape Shape = Capsule->GetCollisionShape();
+		FCollisionQueryParams Asked(SCENE_QUERY_STAT(CataclysmBesideTheWall), /*bTraceComplex=*/false, Body);
+		Asked.AddIgnoredActor(this);
+		// WHAT BLOCKS THIS BODY, except other bodies: they make room for each other as they fall.
+		FCollisionResponseParams Blocking(Capsule->GetCollisionResponseToChannels());
+		Blocking.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+		const auto Free = [&](double Side, double ShiftCm, FVector& Out)
+		{
+			if (FMath::Abs(AtCm + ShiftCm) > FarthestCm)
+			{
+				return false;
+			}
+			// A LITTLE FARTHER OUT ON THE INNER SIDE OF A RING, where the next piece leans in.
+			for (double MoreCm = 0.0; MoreCm <= Radius; MoreCm += Radius * 0.25)
+			{
+				Out = Under->GetLocation() + Along * (AtCm + ShiftCm) + Beside * Side * (OutCm + MoreCm);
+				Out.Z = StandsZ;
+				if (!Walls.ContainsByPredicate([&](const FTransform& Wall) { return CataclysmTerrainFlatDistance(Wall, Out) < Radius; }))
+				{
+					const auto Open = [&](const FVector& One, const FVector& Other)
+					{
+						return !World->SweepTestByChannel(One, Other, FQuat::Identity, Capsule->GetCollisionObjectType(), Shape, Asked,
+														  Blocking);
+					};
+					// STRAIGHT THERE, OR ALONG THE RIDGE FIRST AND THEN OUT: past the corner of a wall of the room the straight way is shut.
+					const FVector Here(From.X, From.Y, StandsZ);
+					const FVector Turn = Here + Along * ShiftCm;
+					float FloorZ = 0.0f;
+					return (Open(Here, Out) || (Open(Here, Turn) && Open(Turn, Out)))
+						&& (!bOnAFloor || CataclysmEffectPlacement::FloorSurfaceUnder(World, Out, FloorZ));
+				}
+			}
+			return false;
+		};
+
+		const double Own = Off < 0.0 ? -1.0 : 1.0;
+		const bool bOnTheLine = FMath::Abs(Off) < OnTheLineCm;
+		FVector To;
+		bool bFound = false;
+		// ITS OWN SIDE FIRST, straight out and then along the ridge, and only then the other. On the line both are its own.
+		for (int32 Pass = 0; Pass < (bOnTheLine ? 1 : 2) && !bFound; ++Pass)
+		{
+			for (double ShiftCm = 0.0; ShiftCm <= 2.0 * FarthestCm && !bFound; ShiftCm += Radius)
+			{
+				for (const double Way : {1.0, -1.0})
+				{
+					bFound = bFound || Free(Pass ? -Own : Own, Way * ShiftCm, To) || (bOnTheLine && Free(-Own, Way * ShiftCm, To));
+				}
+			}
+		}
+		if (!bFound)
+		{
+			UE_LOG(LogCataclysm, Verbose, TEXT("%s was thrown over a wall with no free place beside it."), *Body->GetName());
+			continue;
+		}
+		// AT THE HEIGHT IT WAS THROWN TO, unless something is there.
+		const FVector High(To.X, To.Y, FMath::Max(From.Z, StandsZ));
+		if (!World->OverlapBlockingTestByChannel(High, FQuat::Identity, Capsule->GetCollisionObjectType(), Shape, Asked, Blocking))
+		{
+			To = High;
+		}
+		Body->SetActorLocation(To, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Body))
+		{
+			// NOT ITS OWN MOVEMENT, as the throw was not (issue #1515).
+			Creature->NoteDisplaced();
+		}
+		++Moved;
+	}
+	return Moved;
 }
 
 void ACataclysmTerrain::DrawCrack()

@@ -289,6 +289,10 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows
 		{
 			Files.AddUnique(FCataclysmSkillBodies::HeatPath);
 		}
+		if (FCataclysmSkillBodies::WeaponHeatOf(Row))
+		{
+			Files.AddUnique(FCataclysmSkillBodies::WeaponHeatPath);
+		}
 		FString Type;
 		if (Row.ToString().Split(TEXT("_"), &Type, nullptr))
 		{

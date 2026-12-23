@@ -1,9 +1,9 @@
-"""Build the two materials that change the look of a body itself: made of embers, and a glow on its outline.
+"""Build the materials that change the look of a body itself: made of embers, a glow on its outline, and a weapon that is hot.
 
     python tools/run_editor_python.py tools/generate_body_materials.py
 
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It builds the one that has no
-file: remove `M_FX_BodyEmbers.uasset` or `M_FX_BodyHeat.uasset` from `game/Content/Effects/Materials/` and run it again.
+file: remove `M_FX_BodyEmbers.uasset`, `M_FX_BodyHeat.uasset` or `M_FX_WeaponHeat.uasset` from `game/Content/Effects/Materials/` and run it again.
 
 `FCataclysmSkillBodies` (`CataclysmSkillBodies.cpp`) sets their numbers. Both take the time from the world's clock.
 
@@ -11,6 +11,8 @@ M_FX_BodyEmbers: charcoal with glowing veins. From `FallsAt` on, within `FallsIn
 burning edge, and what is left sinks to the floor.
 M_FX_BodyHeat: laid over the body's own material. Light on the outline only, so that the body stays to be seen: strong at `StartedAt`
 and thin half a second later.
+M_FX_WeaponHeat: laid over a weapon's own material. Its striking end, `HotCm` long up to `EndZ` on the weapon's own up axis, begins to
+glow at `StartedAt`, is hottest at `HottestAt` and cools from `CoolsAt` on. `White` 1 is white heat, 0 the damage type's colour.
 """
 from __future__ import annotations
 
@@ -21,9 +23,11 @@ import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
+import generate_ground_looks as ground  # noqa: E402
 
 #: The defaults. `FallsAt` lies so far ahead that a body nobody lets fall stands.
-SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7}
+SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7, "EndZ": 50.0, "HotCm": 25.0, "White": 0.0,
+           "HottestAt": -99.0, "CoolsAt": 1.0e8}
 BODY_CM = 190.0
 
 
@@ -44,11 +48,11 @@ class Graph(fx.Graph):
         return self.node(unreal.MaterialExpressionFresnel, exponent=power, base_reflect_fraction=0.0)
 
 
-def material(name: str, blend):
+def material(name: str, blend, skeletal: bool = True):
     made = fx.create(name, fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     fx.set_and_check(made, "blend_mode", blend)
-    fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    fx.set_and_check(made, "used_with_skeletal_mesh", skeletal)
     return made
 
 
@@ -101,11 +105,49 @@ def heat(noise) -> None:
     fx.save(made)
 
 
+WEAPON = """
+float Up = saturate((Now - StartedAt) / max(HottestAt - StartedAt, 0.05));
+float Heat = Up * Up * (1 - smoothstep(0.0, 0.4, Now - CoolsAt));
+// THE EDGE OF THE HEAT creeps down from the striking end, uneven, as metal heats.
+float In = 1 - abs(P.z - EndZ) / HotCm;
+float Rough = Noise.Sample(NoiseSampler, P.xz / 26 + float2(0, Now * 0.11)).r * 0.6 + Noise.Sample(NoiseSampler, P.yz / 13).r * 0.4;
+float Here = smoothstep(0.0, 0.55, In + 0.35 * (Rough - 0.5) - 0.45 * (1 - Heat)) * Heat;
+float Hot = Here * (0.7 + 0.6 * Rough);
+Cover = saturate(Here * 1.15) * 0.94;
+float3 Warm = Colour * (1.2 + 5 * Hot);
+// WHITE ONLY WHERE IT FACES THE EYE, and orange round its edges: all white it was a flat blot without a shape (seen 2026-12-23).
+float Faces = saturate(dot(normalize(N), normalize(V)));
+return lerp(Warm * (0.35 + 0.65 * Faces), float3(1.0, 0.84, 0.62) * (1.2 + 2.6 * Hot * Rough),
+            White * smoothstep(0.4, 0.95, Hot) * smoothstep(0.25, 0.85, Faces));
+"""
+
+
+def weapon(noise) -> None:
+    made = material("M_FX_WeaponHeat", unreal.BlendMode.BLEND_TRANSLUCENT, skeletal=False)
+    g = Graph(made)
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(g.colour("ElementColour"), only, "")
+    place = g.node(unreal.MaterialExpressionTransformPosition,
+                   transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                   transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    g.wire(g.node(unreal.MaterialExpressionWorldPosition), place, "")
+    asked = {"Now": g.node(unreal.MaterialExpressionTime), "P": place, "Colour": only,
+             "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
+                             sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}
+    asked |= {"N": g.node(unreal.MaterialExpressionPixelNormalWS), "V": g.node(unreal.MaterialExpressionCameraVectorWS)}
+    asked |= {name: g.scalar(name) for name in ("StartedAt", "HottestAt", "CoolsAt", "EndZ", "HotCm", "White")}
+    its = ground.code(g, WEAPON, asked, ground.THREE, (("Cover", ground.ONE),))
+    g.out((its, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out((its, "Cover"), unreal.MaterialProperty.MP_OPACITY)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise")
     if noise is None:
         fx.stop("T_FX_Noise is not there: run tools/generate_effect_materials.py first")
-    for name, make in (("M_FX_BodyEmbers", embers), ("M_FX_BodyHeat", heat)):
+    for name, make in (("M_FX_BodyEmbers", embers), ("M_FX_BodyHeat", heat), ("M_FX_WeaponHeat", weapon)):
         if unreal.EditorAssetLibrary.does_asset_exist(f"{fx.MATERIALS}/{name}"):
             unreal.log(f"{name} is there already.")
             continue

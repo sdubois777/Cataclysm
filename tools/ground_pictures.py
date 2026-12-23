@@ -8,6 +8,7 @@ Made by our own arithmetic, the same picture every time. `generate_ground_looks.
 Two pictures of each, and the broken ground's edge lies at 0.8 of half their width.
 _A: R how deep (0 the floor, 1 the bottom), G what glows, B the stone's own shade, A how much of the floor is replaced.
 _B: R and G the slope of R along x and y (0.5 is level, the full range is +-8 a radius), B how open to the light.
+T_Ground_Rock is the surface of the rocks (`ground_rocks.py` is their shape): see `rock`.
 """
 import pathlib
 import sys
@@ -176,6 +177,49 @@ def crack(seed=5, size=1024):
     return finished(depth * inside, np.clip(glow, 0, 1) * inside, shade, cover * inside, size)
 
 
+def rock(seed=21, size=512):
+    """The surface of a broken rock, which repeats without a seam: R how high, G how near a deep crack, B how open to the light."""
+    rng = np.random.default_rng(seed)
+    y, x = np.meshgrid(*[np.arange(size) / size] * 2, indexing="ij")
+
+    def around(cells):
+        """Smooth noise that repeats."""
+        g = rng.random((cells, cells))
+        i, j = x * cells, y * cells
+        a, b = i.astype(int), j.astype(int)
+        u, v = smooth(0, 1, i - a), smooth(0, 1, j - b)
+        low = g[b, a] * (1 - u) + g[b, (a + 1) % cells] * u
+        return low * (1 - v) + (g[(b + 1) % cells, a] * (1 - u) + g[(b + 1) % cells, (a + 1) % cells] * u) * v
+
+    def plates(count, lean):
+        """Broken faces that each lean their own way, and how near the edge between two of them is."""
+        px, py = x + 0.035 * (around(9) - 0.5), y + 0.035 * (around(11) - 0.5)
+        first, second = np.full(x.shape, 9.0), np.full(x.shape, 9.0)
+        face = np.zeros(x.shape)
+        for cx, cy, high, ax, ay in np.c_[rng.random((count, 3)), rng.uniform(-lean, lean, (count, 2))]:
+            dx, dy = (px - cx + 0.5) % 1 - 0.5, (py - cy + 0.5) % 1 - 0.5
+            # LONGER THAN WIDE, as rock splits.
+            far = np.hypot(dx * 1.5, dy)
+            nearer = far < first
+            second = np.where(nearer, first, np.minimum(second, far))
+            face = np.where(nearer, high + ax * dx + ay * dy, face)
+            first = np.minimum(first, far)
+        return face, second - first
+
+    big, edge = plates(13, 5.0)
+    small, chip = plates(70, 9.0)
+    broken = smooth(0.42, 0.62, around(5))
+    grain = sum(around(cells) * weight for cells, weight in ((12, 0.4), (29, 0.3), (63, 0.2), (127, 0.16)))
+    high = 0.5 * big + 0.3 * small + 0.6 * grain - 0.22 * (1 - smooth(0.0, 0.02, edge)) * broken - 0.05 * (1 - smooth(0.0, 0.012, chip))
+    low, up = np.percentile(high, (0.5, 99.5))
+    high = np.clip((high - low) / (up - low), 0, 1)
+    wide = np.pad(high, 24, mode="wrap")
+    level = blur(wide, 11)[24:-24, 24:-24]
+    light = np.clip(0.62 + 2.2 * (high - level), 0, 1)
+    crack_near = (1 - smooth(0.0, 0.028, edge)) * broken
+    return np.stack([high, crack_near, light, np.ones_like(high)], -1).astype(np.float32)
+
+
 def everything():
     """Each look's name, its two pictures, its radius and depth in play."""
     return {"Pit": (*slabs(**PIT), 500.0, 80.0), "Bowl": (*slabs(**BOWL), 1200.0, 110.0), "Crack": (*crack(), 200.0, 60.0)}
@@ -187,6 +231,7 @@ def write(folder):
     for name, (a, b, _, _) in looks.items():
         for letter, pic in (("A", a), ("B", b)):
             Image.fromarray((pic * 255 + 0.5).astype(np.uint8), "RGBA").save(folder / f"T_Ground_{name}_{letter}.png")
+    Image.fromarray((rock() * 255 + 0.5).astype(np.uint8), "RGBA").save(folder / "T_Ground_Rock.png")
     return looks
 
 

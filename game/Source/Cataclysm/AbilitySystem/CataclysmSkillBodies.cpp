@@ -7,10 +7,13 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 
 namespace CataclysmSkillBodiesFile
 {
@@ -132,4 +135,95 @@ void FCataclysmSkillBodies::EndHeat(const ACharacter& Body)
 	{
 		Body.GetMesh()->SetOverlayMaterial(nullptr);
 	}
+}
+
+const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FName SkillRow)
+{
+	static constexpr FWeaponHeat Rows[] = {
+		// MOLTEN CRUSH: "the hammer's head glows white" (the approved page).
+		{TEXT("Demonic_Warhammer_Heavy"), 1.0f, 0.42f, false},
+	};
+	for (const FWeaponHeat& Row : Rows)
+	{
+		if (SkillRow == FName(Row.SkillRow))
+		{
+			return &Row;
+		}
+	}
+	return nullptr;
+}
+
+UStaticMeshComponent* FCataclysmSkillBodies::WeaponInTheHand(const ACharacter& Body)
+{
+	static const FName InTheHand(TEXT("RightHandWeapon"));
+	TInlineComponentArray<UStaticMeshComponent*> All(&Body);
+	UStaticMeshComponent** Found =
+		All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == InTheHand && One->GetStaticMesh(); });
+	return Found ? *Found : nullptr;
+}
+
+float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
+{
+	const FBox Whole = Weapon.GetStaticMesh() ? Weapon.GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
+	// THE HAND IS WHERE THE WEAPON HANGS, and the end farther from it is the one that strikes.
+	const double Hand = Weapon.GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
+	return static_cast<float>(Whole.Max.Z - Hand > Hand - Whole.Min.Z ? Whole.Max.Z - Hand : Whole.Min.Z - Hand);
+}
+
+void FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
+{
+	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
+	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body) : nullptr;
+	UWorld* World = Body.GetWorld();
+	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
+	if (!Material)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	const float Blow = Now + FMath::Max(BlowInSeconds, 0.08f);
+	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Weapon);
+	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
+	const float EndCm = StrikingEndCm(*Weapon);
+	const double Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
+	Paint->SetScalarParameterValue(TEXT("EndZ"), static_cast<float>(Hand) + EndCm);
+	Paint->SetScalarParameterValue(TEXT("HotCm"), FMath::Max(FMath::Abs(EndCm) * Row->Part, 1.0f));
+	Paint->SetScalarParameterValue(TEXT("White"), Row->White);
+	Paint->SetScalarParameterValue(TEXT("StartedAt"), Now);
+	Paint->SetScalarParameterValue(TEXT("HottestAt"), Blow);
+	Weapon->SetOverlayMaterial(Paint);
+	if (Row->bForAsLongAsItLasts)
+	{
+		return;
+	}
+	Paint->SetScalarParameterValue(TEXT("CoolsAt"), Blow + 0.1f);
+	FTimerHandle Gone;
+	World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
+	{
+		// UNLESS ANOTHER USE HAS HEATED IT AGAIN.
+		if (Weapon->GetOverlayMaterial() == Paint)
+		{
+			Weapon->SetOverlayMaterial(nullptr);
+		}
+	}), Blow - Now + 0.1f + CoolsInSeconds, /*bLoop=*/false);
+}
+
+void FCataclysmSkillBodies::CoolWeapon(const ACharacter& Body)
+{
+	UStaticMeshComponent* Weapon = WeaponInTheHand(Body);
+	UMaterialInstanceDynamic* Paint = Weapon ? Cast<UMaterialInstanceDynamic>(Weapon->GetOverlayMaterial()) : nullptr;
+	UWorld* World = Body.GetWorld();
+	if (!Paint || !World || Paint->Parent != FCataclysmReadyAssets::Find(WeaponHeatPath))
+	{
+		return;
+	}
+	Paint->SetScalarParameterValue(TEXT("CoolsAt"), static_cast<float>(World->GetTimeSeconds()));
+	FTimerHandle Gone;
+	World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Paint]()
+	{
+		if (Weapon->GetOverlayMaterial() == Paint)
+		{
+			Weapon->SetOverlayMaterial(nullptr);
+		}
+	}), CoolsInSeconds, /*bLoop=*/false);
 }

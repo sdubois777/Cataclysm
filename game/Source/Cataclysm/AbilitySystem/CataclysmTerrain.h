@@ -218,6 +218,18 @@ public:
 	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
 
 	/**
+	 * Move each of these bodies out of this wall, to come down beside it. NOBODY THROWN UP BY A RIDGE LANDS ON TOP OF IT, ruled
+	 * 2026-12-23: the blow throws a body up and the ridge then rises under it, so it came down on the ridge and stood there.
+	 *
+	 * ON THE SIDE WHERE IT STOOD, and exactly on the line on the nearer free side. Where a wall of the room, a pillar or the edge of
+	 * the floor is in the way, the nearest free place along the ridge on that side, and then the other side; never inside or behind
+	 * such a wall. With no free place at all it stays where it is. At the height it has, so it still falls.
+	 *
+	 * @return how many were moved: nought for terrain that is not a wall and for bodies that are not over it
+	 */
+	int32 SetBesideTheWall(TConstArrayView<TWeakObjectPtr<AActor>> Thrown) const;
+
+	/**
 	 * Whether this actor is standing in any terrain of this kind right now.
 	 *
 	 * WHAT ASKS FOR IT. Crater: "enemies in the pit cannot charge or leap." So a
@@ -426,6 +438,9 @@ protected:
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/** Whether there was a floor under the near end when it was left: every dungeon, and no test world without geometry. */
+	bool bOnAFloor = false;
 
 	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
 	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;

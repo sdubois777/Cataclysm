@@ -29,6 +29,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
@@ -388,6 +389,8 @@ namespace CataclysmSkillFilm
 			}
 			// IT STANDS STILL, DOES NOT DIE AND EVADES NOTHING, so both films of a skill show the same scene.
 			Enemy->DetachFromControllerPendingDestroy();
+			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
+			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			Enemy->SetHealth(100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{
