@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
@@ -66,6 +67,7 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr const TCHAR* DeathDrag = TEXT("/Game/Effects/Systems/Skills/NS_Death_Drag.NS_Death_Drag");
 	constexpr const TCHAR* DeathCrumble = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumble.NS_Death_Crumble");
 	constexpr const TCHAR* DeathSwath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Swath.NS_Death_Swath");
+	constexpr const TCHAR* DeathWaveLine = TEXT("/Game/Effects/Systems/Skills/NS_Death_Wave_Line.NS_Death_Wave_Line");
 	constexpr const TCHAR* DeathSplit = TEXT("/Game/Effects/Systems/Skills/NS_Death_Split.NS_Death_Split");
 	constexpr const TCHAR* DeathCollapse = TEXT("/Game/Effects/Systems/Skills/NS_Death_Collapse.NS_Death_Collapse");
 	constexpr const TCHAR* DeathCrumbs = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumbs.NS_Death_Crumbs");
@@ -91,6 +93,7 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr float RattleCm = 500.0f;
 	constexpr float DragCm = 200.0f;
 	constexpr float SwathCm = 400.0f;
+	constexpr float WaveLineCm = 500.0f;
 	constexpr float SplitCm = 400.0f;
 	constexpr float CollapseCm = 500.0f;
 	constexpr float BreathCm = 400.0f;
@@ -104,6 +107,7 @@ namespace CataclysmSkillVisualsDeathFile
 	constexpr EMoment RimeCracksOff = EMoment::Rupture;
 	constexpr EMoment BreathToTheUser = EMoment::Rupture;
 	constexpr EMoment EarthInTheMouth = EMoment::Fester;
+	constexpr EMoment EdgeOfTheWave = EMoment::Round;
 
 	const FName Death(TEXT("Death"));
 
@@ -142,12 +146,6 @@ namespace CataclysmSkillVisualsDeathFile
 				FCataclysmDeathSigns::EndRot(*Rots);
 			}
 		});
-	}
-
-	bool WearsLinen(const AActor& Enemy)
-	{
-		const ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::Find(Enemy.GetWorld());
-		return Worn && Worn->WearsLinen(Enemy);
 	}
 
 	/** Linen on the arms for as long as this enemy is weakened, by whichever skill. IT IS NO PART OF THIS LOOK: the rot of the same blow lasts longer. */
@@ -647,6 +645,44 @@ namespace CataclysmSkillVisualsDeathFile
 		Scene.Shown.Add(FCataclysmDeathGraves::GrassOn(Scene.User, Scene.Place.At, Wide, StubbleCm, 0.0f));
 	}
 
+	/**
+	 * Its enchantment that goes on as a wave: a low curved line of dust and falling grass, played again where the edge has come to by then. THE EDGE GOES AS
+	 * THE BLOW DOES (`UCataclysmStrikeSkill::TravelTheWave`): from the swing's reach to the wave's, as fast at any size.
+	 */
+	void RunsOnAsAWave(const FScene& Scene)
+	{
+		constexpr float AgainEverySeconds = 0.04f;
+		const float FarCm = Scene.Place.RadiusCm;
+		const float NearCm = FMath::Max(0.0f, FarCm - Scene.Place.Seconds * UCataclysmStrikeSkill::WaveSpeedCmPerSecond);
+		const FVector From = Scene.Place.At;
+		const FVector Way = (Scene.Place.Toward - From).GetSafeNormal2D();
+		const double Began = Scene.World.GetTimeSeconds();
+		const auto Draw = [=, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice, bThere = false](
+							  ACataclysmDeathShown& Shown) mutable
+		{
+			if (bThere || !Whose.IsValid())
+			{
+				return;
+			}
+			const float Since = static_cast<float>(Shown.GetWorld()->GetTimeSeconds() - Began);
+			FCataclysmVisualPlace Edge;
+			Edge.RadiusCm = FMath::Min(FarCm, NearCm + Since * UCataclysmStrikeSkill::WaveSpeedCmPerSecond);
+			Edge.At = From;
+			Edge.Toward = From + Way * Edge.RadiusCm;
+			Edge.bFromADevice = bDevice;
+			FCataclysmSkillVisuals::Play(Whose.Get(), Row, EdgeOfTheWave, Death, Edge);
+			bThere = Edge.RadiusCm >= FarCm;
+		};
+		Scene.Shown.Every(AgainEverySeconds, Draw);
+	}
+
+	/** Open Grave's enchantment: a heap where the leap began, for as long as a press goes back there. */
+	void HeapWhereItBegan(const FScene& Scene)
+	{
+		constexpr float HeapCm = 70.0f;
+		Scene.Shown.Add(FCataclysmDeathGraves::Heap(Scene.User, Scene.Place.At, HeapCm, 0.0f));
+	}
+
 	/** Where one of the user's own dead climbs out: a grave as long as its body, its foot toward the user. NOT DEEP, like all but three of Death's. */
 	void GraveUnder(const FScene& Scene)
 	{
@@ -720,91 +756,43 @@ namespace CataclysmSkillVisualsDeathFile
 	// ---------------------------------------------------------------- every weapon's aura
 
 	/**
-	 * Pall of Ending: a floor without colour that goes with whoever carries it, dull weapons on the user's side, and linen on the enemies that it
-	 * weakens. WHO IS INSIDE IS ASKED HERE, four times a second. A MINION THAT CARRIES IT has a banner, and nothing of it is at the user then.
+	 * Pall of Ending: a floor without colour that goes with whoever carries it. The skill itself asks who is inside: `Sheltered` turns the weapons of
+	 * the user's side dull, and `Cursed` puts linen on the enemies it weakens. A MINION THAT CARRIES IT has a banner, and nothing of it is at the user then.
 	 */
 	void Pall(const FScene& Scene)
 	{
-		constexpr float AskEverySeconds = 0.25f;
 		USceneComponent* On = Scene.Shown.On();
 		AActor* Carrier = On ? On->GetOwner() : nullptr;
 		const AActor* Commander = Carrier ? UCataclysmCommand::CommanderOf(Carrier) : nullptr;
-		const TWeakObjectPtr<const AActor> Leader = Commander ? Commander : &Scene.User;
 		if (Commander)
 		{
 			Scene.Shown.Add(FCataclysmDeathGraves::BannerOn(Scene.User, *Carrier, 0.0f));
 		}
 		const TWeakObjectPtr<UDecalComponent> Floor = FCataclysmDeathGraves::GreyFloor(Scene.World, On, Scene.Place.At, Scene.Place.RadiusCm);
 
-		const TSharedRef<TSet<TWeakObjectPtr<ACharacter>>> Dulled = MakeShared<TSet<TWeakObjectPtr<ACharacter>>>();
-		const auto Ask = [Dulled, Leader, Row = Scene.SkillRow, Radius = Scene.Place.RadiusCm, At = Scene.Place.At](ACataclysmDeathShown& Shown)
+		Scene.Shown.AtTheEnd([Floor]
 		{
-			const AActor* Its = Leader.Get();
-			if (!Its)
-			{
-				return;
-			}
-			const USceneComponent* Now = Shown.On();
-			const FVector Middle = Now ? Now->GetComponentLocation() : At;
-			TArray<AActor*> Side = UCataclysmCommand::ThingsCommandedBy(Its);
-			Side.Insert(const_cast<AActor*>(Its), 0);
-			TSet<TWeakObjectPtr<ACharacter>> Inside;
-			for (AActor* One : Side)
-			{
-				ACharacter* Friend = Cast<ACharacter>(One);
-				if (Friend && Inside.Num() < ACataclysmModelLook::MostEnemies && FVector::Dist2D(Friend->GetActorLocation(), Middle) <= Radius)
-				{
-					Inside.Add(Friend);
-					if (FCataclysmDeathSigns::Dull(*Friend))
-					{
-						Dulled->Add(Friend);
-					}
-				}
-			}
-			for (auto It = Dulled->CreateIterator(); It; ++It)
-			{
-				if (!It->IsValid() || !Inside.Contains(*It))
-				{
-					if (It->IsValid())
-					{
-						FCataclysmDeathSigns::EndDull(**It);
-					}
-					It.RemoveCurrent();
-				}
-			}
-			// THE LINEN IS NO PART OF THIS LOOK: it hangs there until five seconds after the enemy left, or after the aura ended.
-			TArray<AActor*> Enemies = UCataclysmTargeting::FindEnemiesInSphere(Its->GetWorld(), const_cast<AActor*>(Its), Middle, Radius);
-			int32 Dressed = 0;
-			for (AActor* Enemy : Enemies)
-			{
-				if (!IsValid(Enemy) || !UCataclysmSkillEffects::HasTag(Enemy, UCataclysmDebuffs::WeakenTag()))
-				{
-					continue;
-				}
-				if (++Dressed > ACataclysmModelLook::MostEnemies)
-				{
-					break;
-				}
-				if (!WearsLinen(*Enemy))
-				{
-					FCataclysmSkillVisuals::BeginWound(*Its, *Enemy, Row, Death, Middle, {UCataclysmDebuffs::WeakenTag()});
-				}
-			}
-		};
-		Ask(Scene.Shown);
-		Scene.Shown.Every(AskEverySeconds, Ask);
-		Scene.Shown.AtTheEnd([Dulled, Floor]
-		{
-			for (const TWeakObjectPtr<ACharacter>& One : *Dulled)
-			{
-				if (One.IsValid())
-				{
-					FCataclysmDeathSigns::EndDull(*One);
-				}
-			}
 			if (Floor.IsValid())
 			{
 				FCataclysmDeathGraves::LetTheFloorBe(*Floor);
+			}
+		});
+	}
+
+	/** On the user's side inside it, the user too: the weapon turns dull black. */
+	void DulledByThePall(const FScene& Scene)
+	{
+		const USceneComponent* On = Scene.Shown.On();
+		ACharacter* Friend = On ? Cast<ACharacter>(On->GetOwner()) : nullptr;
+		if (!Friend || !FCataclysmDeathSigns::Dull(*Friend))
+		{
+			return;
+		}
+		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<ACharacter>(Friend)]
+		{
+			if (Its.IsValid())
+			{
+				FCataclysmDeathSigns::EndDull(*Its);
 			}
 		});
 	}
@@ -849,6 +837,7 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Way, DeathSwath, ESize::Length, SwathCm, 4},
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Greataxe_Heavy"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, StruckAtOnce},
+		{TEXT("Death_Greataxe_Heavy"), EdgeOfTheWave, DeathWaveLine, ESize::Radius, WaveLineCm, 24},
 
 		// Exhume. The cut comes down through the enemy and runs on into the floor.
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Way, DeathSplit, ESize::Length, SplitCm, 3},
@@ -857,6 +846,7 @@ namespace CataclysmSkillVisualsDeathFile
 
 		// Open Grave.
 		{TEXT("Death_Greataxe_Movement"), EMoment::Leave, DeathCrumbs, ESize::Body, BodyCm, 3},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Back, DeathCrumbs, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, DeathCollapse, ESize::Radius, CollapseCm, 3},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Greataxe_Movement"), EarthInTheMouth, DeathMouth, ESize::Body, BodyCm, StruckAtOnce},
@@ -880,8 +870,6 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_AnyStrike"), EMoment::AllRound, DeathSweepRound, ESize::Radius, SweepCm, 6},
 	};
 
-	// SIX OF THESE WAIT FOR A CALL in the shared code (2026-12-23): an aura's `Cursed`, a shot's `Hit` and `Wound`, `Leave` and `Arrive` of the
-	// step to the knife, `Cast` as a strike's swing begins, and `Open` for the ground an enchantment leaves.
 	const FCataclysmDeathLook Signs[] = {
 		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Linen, FCataclysmDeathSigns::EdgeMaterial},
 		{TEXT("Death_Dagger_Support"), EMoment::Cursed, &ShroudedRot, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
@@ -904,15 +892,18 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Cast, &GrassStands, ESign::Grass},
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Way, &GrassIsMown, ESign::Grass},
 		{TEXT("Death_Greataxe_Heavy"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
-		{TEXT("Death_Greataxe_Heavy"), EMoment::Open, &FrozenGround, ESign::Earth, nullptr, nullptr, 0.0f, ESign::Grass},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::LeftBehind, &FrozenGround, ESign::Earth, nullptr, nullptr, 0.0f, ESign::Grass},
+		{TEXT("Death_Greataxe_Heavy"), EMoment::Wave, &RunsOnAsAWave},
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Greataxe_Ultimate"), EMoment::Rises, &HauledUpOnAChain, ESign::Chain},
+		{TEXT("Death_Greataxe_Movement"), EMoment::Mark, &HeapWhereItBegan, ESign::Earth},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Ground, &CoffinsInTheWalls, ESign::Coffin},
 		{TEXT("Death_Greataxe_Movement"), EMoment::Hit, &MouthFullOfEarth, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Greataxe_Special"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
 		{TEXT("Death_All_Aura"), EMoment::While, &Pall, ESign::Banner, FCataclysmDeathSigns::PallMaterial, FCataclysmDeathSigns::DullMaterial},
-		{TEXT("Death_All_Aura"), EMoment::Wound, &LinenWhileWeakened, ESign::Linen, FCataclysmDeathSigns::PoleMaterial},
+		{TEXT("Death_All_Aura"), EMoment::Sheltered, &DulledByThePall, ESign::Count, FCataclysmDeathSigns::DullMaterial},
+		{TEXT("Death_All_Aura"), EMoment::Cursed, &LinenWhileWeakened, ESign::Linen, FCataclysmDeathSigns::PoleMaterial},
 		{TEXT("Death_Device"), EMoment::DeviceStrikes, &ArmOutOfADevice, ESign::Arm, FCataclysmDeathSigns::CopyMaterial},
 	};
 }
