@@ -13,7 +13,7 @@ so it can see this without the machine.
 WHAT IT READS.
 - Every class and struct defined in a header under game/Source: its bases and its data members.
 - For a base that is an engine class, `tools/engine_base_members.json`: the data members of the engine classes this
-  project's classes derive from, written from the UE 5.8 headers by `tools/list_engine_base_members.py`.
+  project's classes derive from, written from the UE 5.9.0 headers by `tools/list_engine_base_members.py`.
 - In every .cpp, each member-function definition, `Ret AClass::Method(params) { ... }`, at file level (namespace
   braces do not count): its parameters, the locals declared in its body, and its lambdas' parameters.
 - A name declared there that is a data member of the class, of a project base, or of an engine base is a finding.

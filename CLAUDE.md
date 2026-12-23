@@ -1,7 +1,7 @@
 # Cataclysm
 
 An ARPG dungeon crawler with real-time empire management and roguelike
-meta-progression. The game is `game/`, an Unreal Engine 5.8 C++ project.
+meta-progression. The game is `game/`, an Unreal Engine 5.9 C++ project.
 `sim/` is a separate headless Python model of the empire layer, used to derive
 the numbers the design documents leave open; it does not build with the game and
 should be kept alive after systems are ported, because re-tuning there is much
@@ -101,7 +101,7 @@ what makes a figure worth publishing.
 # Unreal, run from game/. The engine bundles its own .NET 10; invoking
 # UnrealBuildTool.exe directly fails without a system-wide .NET 10 install.
 # Use the engine batch files. game/README.md has the full commands.
-"C:/Program Files/Epic Games/UE_5.8/Engine/Build/BatchFiles/Build.bat" CataclysmEditor Win64 Development -Project="$PWD/Cataclysm.uproject" -WaitMutex
+"C:/Users/iamst/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" CataclysmEditor Win64 Development -Project="$PWD/Cataclysm.uproject" -WaitMutex
 ```
 
 ```bash
