@@ -137,6 +137,31 @@ size. The skills are read once a frame, and what only the pop-up over a skill's 
 
 ---
 
+## 2026-12-23 — Unreal tests and builds wait less, and give way to a game being played
+
+**SAID FIRST.** Nobody has played it. What the changes save was not measured when this was written; the pull request holds the figures.
+
+**NOTHING IN THE GAME CHANGES.** A creature a floor places is given its health, armour, damage and the rest once, after every rule has set its part.
+They were computed and written again after each of five settings, and only the last writing counted. A test holds every kind of creature a floor
+places to the figures it had when each setting wrote them.
+
+**TEST EDITORS DRAW UP TO 1,000 FRAMES A SECOND, NOT 120.** A test ends only as a frame ends. On 2026-12-21 the 285 tests of `Cataclysm.Skills.`
+took 7.3 s at 120 and 3.6 s at 1,000. No test of this project waits for a number of frames.
+
+**A TEST EDITOR IS COUNTED AT 5,200 MB, NOT 6,200.** The highest of 15 whole runs on 5.8 was 5,020 MB, and of two on 5.9 4,883 MB. Nine of the
+15 started three editors where memory for four was there.
+
+**BUILDS, TEST EDITORS AND PACKAGES RUN BELOW NORMAL PRIORITY**, so a game the owner plays meanwhile gets the processor first.
+
+**THE "UNREAL" CHECK OF A PULL REQUEST COMPILES THE PACKAGED GAME TOO.** On 2026-12-23 a package stopped on code every check had passed (#3507):
+the checks compiled the editor only.
+
+**THAT CHECK KEEPS THE BUILD OF THE RUN BEFORE** and compiles what changed. It builds everything after an engine change and after a run that did
+not pass. It always deletes UnrealBuildTool's `Makefile.bin`, because with an old one a new `.cpp` file can be left out of the build, and the check
+would pass though that file does not compile.
+
+---
+
 ## 2026-12-23 — The project is built with Unreal Engine 5.9
 
 **SAID FIRST.** The owner played the trial package of 2026-12-22 for about 25 minutes, not this commit. The continuous integration runner had
