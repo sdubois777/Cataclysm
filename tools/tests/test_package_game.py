@@ -500,6 +500,40 @@ def test_a_sound_file_that_is_not_on_the_disk_is_named(tmp_path):
     assert package_game.missing_sounds(tmp_path) == ["/Game/Pack/Hit_02 (Combat_Hit)"]
 
 
+def test_every_row_of_the_movement_table_is_read():
+    """As for the sounds: a row written another way would be missed, and its clip could be missing unnoticed."""
+    text = (GAME_DIR / package_game.MOVEMENT_TABLE).read_text(encoding="utf-8")
+    rows = [line for line in text.splitlines() if line.startswith('\t\t{TEXT("')]
+    endings = [clip.split("PM_")[1].split("_", 1)[1] for clip in package_game.movement_clips(GAME_DIR)]
+    assert all(any(f'("{ending}")' in line for ending in endings) for line in rows)
+    assert len(rows) > 0
+
+
+def test_it_refuses_to_package_without_a_clip_the_movement_table_names(checkout, lock, engine, capsys):
+    """The clips taken from hero packs are not in git. Without one the skill makes the old punch, and nothing in the game says so."""
+    game = checkout / "game"
+    table = game / package_game.MOVEMENT_TABLE
+    table.parent.mkdir(parents=True)
+    table.write_text((GAME_DIR / package_game.MOVEMENT_TABLE).read_text(encoding="utf-8"), encoding="utf-8")
+    ini = game / "Config" / "DefaultGame.ini"
+    clips = package_game.movement_clips(game)
+    folders = sorted({clip.rpartition("/")[0] for clip in clips})
+    ini.write_text(ini.read_text(encoding="utf-8")
+                   + "".join(f'+DirectoriesToAlwaysCook=(Path="{folder}")\n' for folder in folders), encoding="utf-8")
+    for clip in clips:
+        file = game.joinpath("Content", *clip.split("/")[2:]).with_suffix(".uasset")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"x")
+    assert package_game.preflight(game) == []
+
+    gone = "/Game/PlayerMovementsFromPacks/PM_Countess_Ability_Q"
+    game.joinpath("Content", *gone.split("/")[2:]).with_suffix(".uasset").unlink()
+    assert package_game.main(["--checkout", str(checkout)], lock_file=lock, processes=no_editor, run=never_run) == 1
+    said = capsys.readouterr().out
+    assert f"{gone} (Demonic_Dagger_Movement, Demonic_Dagger_Special)" in said
+    assert package_game.MAKE_MOVEMENTS in said
+
+
 # THE ONE MAP ON DISK DELIBERATELY LEFT OUT OF THE COOK. The project owner, 2026-12-03: the sandbox level can be
 # removed from the packaged game. It stays in the repository because the editor still opens it by hand; nothing a
 # packaged game reaches opens it (character select stopped offering it in #2733 slice 2), and

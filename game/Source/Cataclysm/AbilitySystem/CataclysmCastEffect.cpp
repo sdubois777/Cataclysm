@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmCastEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
@@ -49,8 +50,8 @@ namespace
 			return CataclysmCachedCastWindupSystem.Get();
 		}
 
-		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(
-			nullptr, UCataclysmCastEffect::SystemAssetPath);
+		UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(
+			UCataclysmCastEffect::SystemAssetPath);
 		if (System)
 		{
 			System->AddToRoot();

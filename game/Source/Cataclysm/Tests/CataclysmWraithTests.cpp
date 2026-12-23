@@ -469,6 +469,11 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperLookTest, "Cataclysm.Wraith.OnlyTheR
 	TestNotNull(TEXT("the light on its outline is there"), Outline);
 	TestNotNull(TEXT("and the light round it"), FSoftObjectPath(ACataclysmWraithCharacter::ReaperGlowPath).TryLoad());
 	TestNull(TEXT("CONTROL: an ordinary Wraith has no light round it"), Ordinary->ReaperGlow.Get());
+	// WHAT IS ASKED FOR BEFORE IT APPEARS: twenty-three files, each named once, and its own among them.
+	const TArray<FString> Asked = ACataclysmWraithCharacter::WhatTheReaperAppearsWith();
+	TestEqual(TEXT("every file it appears with is asked for early"), TSet<FString>(Asked).Num(), 23);
+	TestEqual(TEXT("and none twice"), Asked.Num(), 23);
+	TestTrue(TEXT("the light round it among them"), Asked.Contains(ACataclysmWraithCharacter::ReaperGlowPath));
 	// NO TEST GAME DRAWS, and the engine makes no effect in one.
 	if (FApp::CanEverRender())
 	{

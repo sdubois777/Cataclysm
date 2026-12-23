@@ -4658,6 +4658,9 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 	GENERATED_BODY()
 
 public:
+	/** How far before the body that came out the line of its own effect ends: two fifths of the way when that is less. */
+	static constexpr double StopsShortOfTheBodyCm = 110.0;
+
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
 
 	/** A charge strikes along its path, which has no centre. */

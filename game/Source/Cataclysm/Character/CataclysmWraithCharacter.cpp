@@ -52,6 +52,21 @@ TConstArrayView<const TCHAR*> ACataclysmWraithCharacter::ReaperSkinPaths()
 	return Paths;
 }
 
+TArray<FString> ACataclysmWraithCharacter::WhatTheReaperAppearsWith()
+{
+	TArray<FString> Files = {BodyMeshPath, HelmMeshPath, ReaperHelmMeshPath, ScytheMeshPath, ReaperOutlinePath, ReaperGlowPath,
+							 FirstReapAnimationPath, SecondReapAnimationPath, IdleAnimationPath, FlyAnimationPath,
+							 PhaseDashAnimationPath, SoulGrabAnimationPath, AppearAnimationPath, FirstDeathAnimationPath,
+							 SecondDeathAnimationPath};
+	for (const TCHAR* Skin : ReaperSkinPaths())
+	{
+		Files.Add(Skin);
+	}
+	// AND THE FOUR HIT REACTIONS EVERY WRAITH LOADS, which its constructor names.
+	Files.Append(GetDefault<ACataclysmWraithCharacter>()->HitReactionClipPaths);
+	return Files;
+}
+
 FLinearColor ACataclysmWraithCharacter::ReaperGlowColour()
 {
 	return FLinearColor(0.3f, 0.68f, 1.0f);

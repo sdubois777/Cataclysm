@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystemComponent.h"
@@ -44,8 +45,8 @@ namespace
 			return CachedImpactSystem.Get();
 		}
 
-		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(
-			nullptr, UCataclysmImpactEffect::SystemAssetPath);
+		UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(
+			UCataclysmImpactEffect::SystemAssetPath);
 		if (System)
 		{
 			System->AddToRoot();

@@ -7,7 +7,7 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 started twice: once for pictures and once to measure cost, by the command `Cataclysm.EffectShots`
 (`CataclysmEffectShots.cpp`), and quits by itself. Only a game this script started is ever ended by it.
 
-WITHOUT `--list` it plays our own three effects, and then the 33 of the V1 pack: each at its own size and colours, then half
+WITHOUT `--list` it plays our own five effects, and then the 33 of the V1 pack: each at its own size and colours, then half
 as large, which says whether its size follows the scale. A pack effect keeps its own colours: none could be coloured from
 outside (tried 2026-12-22).
 
@@ -63,7 +63,7 @@ def pack_lines() -> list[str]:
 def our_lines() -> list[str]:
     return [f"{name} /Game/Effects/Systems/Skills/{asset}.{asset} 1 Demonic"
             for name, asset in (("our_layer", "NS_Layer_Demonic"), ("our_glow", "NS_Body_Glow"),
-                                ("our_way", "NS_Way_Demonic"))]
+                                ("our_way", "NS_Way_Demonic"), ("our_cut", "NS_Cut_Demonic"), ("our_nick", "NS_Nick_Demonic"))]
 
 
 def outside_the_repository(folder: pathlib.Path) -> bool:
@@ -76,7 +76,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, what: str, floor: str) -> str
     # ONE STRING: the value holds spaces, so its quotes must stand after "ExecCmds=", where the engine looks for them.
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'-ExecCmds="Cataclysm.EffectShots {what} {(folder / "list.txt").as_posix()} {folder.as_posix()}{FLOORS[floor]}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

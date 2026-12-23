@@ -58,6 +58,7 @@
 #include "Dungeon/CataclysmGuideFootprints.h"
 // Demonic Guide's tether to a strayed player, 2026-12-02.
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -4309,6 +4310,14 @@ void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Pl
 void ACataclysmDungeonGameMode::StepTheReaper()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
+
+	// ITS FILES ARE ASKED FOR ON THE FLOOR'S FIRST BEAT, OR A LOAD'S, and load behind the fight until it appears: loaded as it
+	// appeared, they stopped the game. Once for as long as the game runs, because what is asked for is kept.
+	if (!bTheReapersFilesAskedFor)
+	{
+		bTheReapersFilesAskedFor = true;
+		FCataclysmReadyAssets::LoadAhead(ACataclysmWraithCharacter::WhatTheReaperAppearsWith(), /*bWait=*/false);
+	}
 
 	// THE FLOOR'S OWN SECONDS, counted on the beat as Death's Embrace counts them, so a
 	// floor change puts the clock back by putting the count back.

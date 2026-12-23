@@ -5864,6 +5864,12 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 		bCutASwingShort = true;
 	}
 
+	// AND THE BODY TURNS WITH THE WALK AGAIN (2026-12-22): it faced the aim of the swing that ends here.
+	if (ACataclysmPlayerCharacter* Swinger = Cast<ACataclysmPlayerCharacter>(GetAvatarActor()))
+	{
+		Swinger->StopFacingTheAim();
+	}
+
 	// AND THE SWING'S CLIP STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as
 	// well, so the body does not keep swinging while it moves". The clip is a dynamic montage in the attack slot
 	// (`ACataclysmPlayerCharacter::PlayTheMannequinsSwing`), which `StopSlotAnimation` stops. Only when a swing was cut.
@@ -5874,6 +5880,7 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 		if (UAnimInstance* Animation = Mesh ? Mesh->GetAnimInstance() : nullptr)
 		{
 			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);
+			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::LeftHandSlotName);
 		}
 	}
 }

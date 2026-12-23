@@ -44,6 +44,16 @@ public:
 	static const TCHAR* SystemAssetPath;
 
 	/**
+	 * The effect of its own that ground of this damage type is drawn with, or null for `SystemAssetPath`. Demonic ground
+	 * since 2026-12-22: small flames that burn for as long as it does, where the shared one shows a wave as it begins and
+	 * then nothing. The other types follow with their Cataclysm.
+	 */
+	static const TCHAR* OwnSystemPathFor(FName DamageType);
+
+	/** The radius those are made for, in centimetres. */
+	static constexpr float OwnRadiusCm = 200.0f;
+
+	/**
 	 * The user parameters this class writes. Bare names without the `User.`
 	 * prefix, which Niagara adds itself, and taken from
 	 * CataclysmEffectParameterNames so there is one spelling of each in the

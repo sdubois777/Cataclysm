@@ -253,12 +253,15 @@ def test_using_a_skill_turns_the_character_to_face_the_aim():
     body = function_body(
         read(SKILL_CPP), "bool UCataclysmSkillTemplate::CommitAndBegin")
 
-    assert "SetActorRotation" in body, (
+    turn = function_body(
+        read(SKILL_CPP), "void UCataclysmSkillTemplate::FaceTheAim")
+
+    assert "FaceTheAim();" in body and "SetActorRotation" in turn, (
         "UCataclysmSkillTemplate::CommitAndBegin does not turn the character to "
         "face its aim, so a skill hits toward the cursor while the body faces "
         "wherever it last walked.")
 
-    assert "Facing.Pitch = 0.0f" in body and "Facing.Roll = 0.0f" in body, (
+    assert "Facing.Pitch = 0.0f" in turn and "Facing.Roll = 0.0f" in turn, (
         "the facing is not flattened to yaw. A cursor trace lands on the floor, "
         "so aiming a character at it without clearing pitch tips the character "
         "over.")

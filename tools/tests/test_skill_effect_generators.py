@@ -72,16 +72,33 @@ def test_every_number_inside_rand_has_a_point(spec):
 
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
-    assert lasts == {"NS_Body_Glow"}
+    assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic"}
 
 
-@pytest.mark.parametrize("name", list(EFFECTS.SYSTEMS))
-def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(name):
+#: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
+#: where it struck; an arrival of Everywhere at Once is its strokes and the fire behind them; Emberpierce's wound begins under its
+#: fire; Slipstream's thin glow has its flare; and ground begins to burn under Ashwalk's fire.
+TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_Demonic"),
+            ("NS_Layer_Demonic", "NS_Wound_Demonic"), ("NS_Body_Glow", "NS_Flare_Demonic"), ("NS_Low_Demonic", "NS_Ground_Demonic"))
+ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
+
+
+@pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
+def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(names):
     """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
-    emitters = EFFECTS.SYSTEMS[name].values()
+    emitters = [spec for name in names for spec in EFFECTS.SYSTEMS[name].values()]
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
+
+
+def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left():
+    """Turned about the way it points, so it may not stand on the floor or fall, and its height must have nought in the middle."""
+    for spec in EFFECTS.SYSTEMS["NS_Cut_Demonic"].values():
+        assert not {"floor", "falls"} & set(spec) and spec["follows"]
+        height = spec["at"].rsplit(",", 1)[1].rstrip(") ").replace(EFFECTS.SHARE, "share")
+        low, high = (eval(height, {"share": share}) for share in (0.0, 1.0))
+        assert low == -high and low < 0
 
 
 def test_the_game_plays_only_systems_the_script_builds():

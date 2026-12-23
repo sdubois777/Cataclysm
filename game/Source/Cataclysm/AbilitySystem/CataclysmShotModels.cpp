@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmShotModels.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -51,27 +52,7 @@ const FCataclysmShotModel& FCataclysmShotModels::GroundfallComet()
 
 UStaticMesh* FCataclysmShotModels::Load(const FCataclysmShotModel& Model)
 {
-	// KEPT ONCE LOADED, added to the root set so garbage collection never removes it: a model loads at its first throw,
-	// and not again at every throw after the last shot drawn with it is gone. A path that failed is not asked again.
-	static TMap<FString, UStaticMesh*> Loaded;
-	static TSet<FString> PathsWithNoMesh;
-	if (!Model.Path || PathsWithNoMesh.Contains(Model.Path))
-	{
-		return nullptr;
-	}
-	if (UStaticMesh* const* Kept = Loaded.Find(Model.Path))
-	{
-		return *Kept;
-	}
-	UStaticMesh* Mesh = Cast<UStaticMesh>(FSoftObjectPath(Model.Path).TryLoad());
-	if (!Mesh)
-	{
-		PathsWithNoMesh.Add(Model.Path);
-		return nullptr;
-	}
-	Mesh->AddToRoot();
-	Loaded.Add(Model.Path, Mesh);
-	return Mesh;
+	return FCataclysmReadyAssets::Get<UStaticMesh>(Model.Path);
 }
 
 bool FCataclysmShotModels::Draw(ACataclysmProjectile* Shot, const FCataclysmShotModel& Model)

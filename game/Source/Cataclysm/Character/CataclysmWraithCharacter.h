@@ -272,6 +272,12 @@ public:
 	static const TCHAR* ReaperOutlinePath;
 	static const TCHAR* ReaperGlowPath;
 
+	/**
+	 * Every file the Reaper appears with: body, helms, scythe, clips, skin and its two lights. The game mode asks for them in the
+	 * background as its floor begins, because it appears in the middle of a fight and nothing there waits for its picture.
+	 */
+	static TArray<FString> WhatTheReaperAppearsWith();
+
 	/** Icy blue. The owner, 2026-12-22 (issue #3502): "give it like an icy blue death glow so you can actually tell when it's near you". */
 	static FLinearColor ReaperGlowColour();
 

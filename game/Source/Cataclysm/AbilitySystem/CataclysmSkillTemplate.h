@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
 enum class ECataclysmVisualMoment : uint8;
 class FCataclysmAreaStrike;
 struct FCataclysmStrikeReach;
@@ -127,6 +128,9 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FName SkillRow;
+
+	/** The name a basic attack's own effects and movements stand under. See `FCataclysmWeaponSkill::LooksName`. */
+	FName LooksName;
 
 	/**
 	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
@@ -1404,6 +1408,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	FGameplayTag ElementTag() const;
 
+	/** The name this skill's own effects and movements stand under: its row, or a basic attack's `LooksName`. */
+	FName LooksAs() const { return SkillRow.IsNone() ? LooksName : SkillRow; }
+
 	/** Whether this skill draws effects of its own in place of the burst and the swing every skill draws. */
 	bool DrawsItsOwnEffects() const;
 
@@ -1413,6 +1420,12 @@ public:
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 						   const AActor* Body = nullptr) const;
+
+	/**
+	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
+	 * with none, and for anybody but a player. See `FCataclysmSkillMovements`.
+	 */
+	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;
@@ -1427,6 +1440,9 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingForTheSwingToConnect() const;
+
+	/** Turn the avatar's body to this use's aim, on the floor's plane. Nothing with no avatar. */
+	void FaceTheAim();
 
 	/**
 	 * The stat a worn row lengthens a skill's wind-up with, in seconds. Ruled
@@ -2074,6 +2090,9 @@ protected:
 	 * dealing its damage a second later.
 	 */
 	void WhenTheSwingConnects(TFunction<void()> Blow);
+
+	/** Whether this use turns a living player's body to its aim for its swing and its blow. Ruled 2026-12-22. */
+	bool TurnsItsPlayerToTheBlow() const;
 
 	/**
 	 * How long until the swing connects, from the character that is swinging.

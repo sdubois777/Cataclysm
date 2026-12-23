@@ -17,10 +17,14 @@ enum class ECataclysmVisualMoment : uint8
 	Way,
 	/** Where the user came out. */
 	Arrive,
-	/** On what a blow of it struck; for a buff, on the user each time the buff pays out. */
+	/** On what a blow of it struck; for a buff, on the user at each blow the buff asks for. */
 	Hit,
 	/** On the user's body for as long as the skill lasts. */
 	While,
+	/** At the mark a skill leaves to return to, for as long as it stands. */
+	Mark,
+	/** On what a blow of it struck, on the side the blow came from, for as long as that burns. */
+	Wound,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -59,6 +63,10 @@ struct FCataclysmVisualPlace
 	float RadiusCm = 0.0f;
 	/** The body it is drawn on, or null. */
 	const AActor* Body = nullptr;
+	/** Whether the weapon came from the user's left. An effect that crosses the front is made for one that comes from the right. */
+	bool bFromTheLeft = false;
+	/** Whether the left hand struck: left and right change places, and what rose still rises. */
+	bool bMirrored = false;
 };
 
 /**
@@ -80,6 +88,22 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Whether this skill draws effects of its own: it has rows, and each one's effect loads. */
 	static bool HasOwn(FName SkillRow);
 
+	/** The files everything these skills show is in: effects, movements, and the materials for a body. Each once. */
+	static TArray<FString> FilesOf(TConstArrayView<FName> SkillRows);
+
+	/**
+	 * What any weapon's fight may need: the shared effects, the models that fly, the enemies' marked ground, every weapon's
+	 * own model, and four tables. The tables are here because each was read from the disk in the middle of a fight, the
+	 * drops' and the gold's at the first death (up to 0.07 seconds, measured 2026-12-22).
+	 */
+	static TArray<FString> FilesForAnyWeapon();
+
+	/**
+	 * Loads both. Asked when a weapon comes into the hand, because a use never waits for its picture
+	 * (`FCataclysmReadyAssets`). `bWait` as there.
+	 */
+	static void LoadAhead(TConstArrayView<FName> SkillRows, bool bWait);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
@@ -94,7 +118,11 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 					 const FCataclysmVisualPlace& Place);
 
 	/** Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. */
-	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(AActor* User, FName SkillRow, FName DamageType);
+	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(
+		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While);
+
+	/** Puts a skill's `Wound` effects on an enemy, one of each, and takes each off once the enemy no longer burns. */
+	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType);
 
 	/** Lets each fade out, and empties the list. */
 	static void EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting);
@@ -111,6 +139,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		/** Which way the effect was turned. */
 		float Yaw = 0.0f;
 		FName DamageType;
+		/** Half a turn about the way it points when the weapon came from the left. */
+		float Roll = 0.0f;
+		bool bMirrored = false;
 	};
 
 	/**

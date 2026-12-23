@@ -7182,6 +7182,8 @@ private:
 	 */
 	float TheReaperSecondsOnFloor = 0.0f;
 	bool bTheReaperRaised = false;
+	/** Whether what the Reaper appears with has been asked for. */
+	bool bTheReapersFilesAskedFor = false;
 	TWeakObjectPtr<ACataclysmEnemyCharacter> TheReaper;
 
 	/**

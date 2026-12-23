@@ -15,7 +15,8 @@ enum class ECataclysmAbilitySlot : uint8;
  * reads what it records and prints the figures; run that rather than typing the switch.
  *
  * WHAT IT PLAYS. Floor seed 547 with the Halls layout, which is the floor issue #825 measured on 2026-08-22, with the
- * designed number of creatures on it. A level 100 character with a Death staff, worn gear and spent passive points
+ * designed number of creatures on it. A level 100 character with a Death staff (or the weapon
+ * `-CataclysmBenchmarkWeapon=<type>_<weapon>` names, since 2026-12-22), worn gear and spent passive points
  * stands where the most creatures are. `PackSize` creatures fight it. One dies on a fixed beat, through its own death
  * and with its own drops, and once `GroupSize` have died a group of that many comes in together. `MinionCount` minions fight beside the character, every skill key
  * but the movement one is pressed on a fixed beat, and dropped items lie on the floor under the ordinary interface.
@@ -55,6 +56,16 @@ namespace CataclysmFrameBenchmark
 	/** A skill key goes down at the start of each beat and comes up `KeyHeldFrames` later. */
 	constexpr int32 FramesPerKeyBeat = 60;
 	constexpr int32 KeyHeldFrames = 45;
+
+	/**
+	 * `-CataclysmBenchmarkChangeTo=Demonic_Dagger` puts that weapon into the hand on this frame, in the middle of the
+	 * fight, and `-CataclysmBenchmarkRest=<frames>` leaves its skills alone for so long afterwards. For what a change of
+	 * weapon costs and for whether the first use of its skills stops the game. The frame is measured and on a key beat.
+	 */
+	constexpr int32 ChangeFrame = WarmUpFrames + 600;
+
+	/** Whether the player strikes on `Frame`, when the weapon changes and `RestFrames` follow. */
+	CATACLYSM_API bool StrikesOn(int32 Frame, bool bChanges, int32 RestFrames);
 
 	/**
 	 * Whether `CommandLine` asks for a benchmark, and which scene. False for every command line without the switch,

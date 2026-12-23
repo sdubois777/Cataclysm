@@ -3,18 +3,18 @@
 #include "AbilitySystem/CataclysmFallingArrow.h"
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameplayTagContainer.h"
-#include "UObject/SoftObjectPath.h"
 
 const TCHAR* FCataclysmFallingArrow::MeshPath =
 	TEXT("/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh.SM_ProjectileArrowMesh");
 
 UStaticMesh* FCataclysmFallingArrow::Mesh()
 {
-	return Cast<UStaticMesh>(FSoftObjectPath(MeshPath).TryLoad());
+	return FCataclysmReadyAssets::Get<UStaticMesh>(MeshPath);
 }
 
 int32 FCataclysmFallingArrow::Rain(AActor* Source, const TArray<FVector>& Points, const FVector& FromWhere,
