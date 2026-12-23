@@ -107,7 +107,7 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 
 bool FCataclysmSkillBodies::Heats(FName SkillRow)
 {
-	return SkillRow == TEXT("Demonic_Dagger_Support");
+	return SkillRow == TEXT("Demonic_Dagger_Support") || SkillRow == TEXT("Demonic_Greataxe_Support");
 }
 
 void FCataclysmSkillBodies::Heat(const ACharacter& Body, FName DamageType)
@@ -142,6 +142,10 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 	static constexpr FWeaponHeat Rows[] = {
 		// MOLTEN CRUSH: "the hammer's head glows white" (the approved page).
 		{TEXT("Demonic_Warhammer_Heavy"), 1.0f, 0.42f, false},
+		{TEXT("Demonic_Greataxe_Heavy"), 0.35f, 0.5f, false},
+		{TEXT("Demonic_Greataxe_Movement"), 0.35f, 0.5f, false},
+		{TEXT("Demonic_Greataxe_Ultimate"), 0.2f, 0.6f, true},
+		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
 	};
 	for (const FWeaponHeat& Row : Rows)
 	{

@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -19,6 +20,12 @@ namespace CataclysmGroundLookFile
 	constexpr const TCHAR* Pit = TEXT("/Game/Effects/Materials/MI_FX_Ground_Pit.MI_FX_Ground_Pit");
 	constexpr const TCHAR* Bowl = TEXT("/Game/Effects/Materials/MI_FX_Ground_Bowl.MI_FX_Ground_Bowl");
 	constexpr const TCHAR* Split = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack.MI_FX_Ground_Crack");
+	constexpr const TCHAR* Lava = TEXT("/Game/Effects/Materials/MI_FX_Ground_Lava.MI_FX_Ground_Lava");
+	constexpr const TCHAR* Slag = TEXT("/Game/Effects/Materials/MI_FX_Ground_Slag.MI_FX_Ground_Slag");
+	constexpr const TCHAR* Burnt = TEXT("/Game/Effects/Materials/MI_FX_Ground_Burnt.MI_FX_Ground_Burnt");
+	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
+	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
+	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
 	constexpr const TCHAR* RockPaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
 	/** Each one metre high, its foot about half a metre across. */
 	const TCHAR* const RockShapes[] = {
@@ -32,6 +39,12 @@ namespace CataclysmGroundLookFile
 		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f},
 		{TEXT("Demonic_Warhammer_Special"), nullptr, 0.0f, 0, 0.0f, 0.0f},
 		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 6, 150.0f, 2.5f},
+		// NO STONES FLY: "rocks only for the Warhammer" (the approved page).
+		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 0, 0.0f, 0.0f, LavaBubbles},
+		{TEXT("Demonic_Greataxe_Heavy"), Slag, 25.0f, 0, 0.0f, 0.0f, LavaBubbles},
+		// ONLY BURNT: the floor stays whole under these two.
+		{TEXT("Demonic_Greataxe_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f, Blazing},
+		{TEXT("Demonic_Greataxe_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
 	};
 
 	const FName BornAt(TEXT("BornAt"));
@@ -82,6 +95,10 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			Files.Add(Row->Material);
 		}
+		if (Row->GroundSystem)
+		{
+			Files.Add(Row->GroundSystem);
+		}
 		if (!Row->Material || Row->Stones > 0)
 		{
 			Files.Add(RockPaint);
@@ -115,7 +132,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Make(AActor& User, FName SkillRow, c
 }
 
 ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm,
-												 FName DamageType)
+												 FName DamageType, TOptional<float> FacingDegrees)
 {
 	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
 	ACataclysmGroundLook* Made = Row && Row->Material && RadiusCm > 0.0f ? Make(User, SkillRow, OnTheFloor) : nullptr;
@@ -127,7 +144,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 	Drawn->SetupAttachment(Made->GetRootComponent());
 	Drawn->DecalSize = FVector(HalfThicknessCm, RadiusCm * PictureReach, RadiusCm * PictureReach);
 	// EACH LIES ANOTHER WAY ROUND, so that two cracks side by side are not the same picture twice.
-	const float Turn = FMath::FRandRange(0.0f, 360.0f);
+	const float Turn = FacingDegrees.Get(FMath::FRandRange(0.0f, 360.0f));
 	Drawn->SetRelativeRotation(FRotator(-90.0f, Turn, 0.0f));
 	if (UMaterialInstanceDynamic* Paint = Made->Its(Row->Material, DamageType))
 	{
@@ -163,6 +180,57 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FNam
 		FTimerHandle Closes;
 		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Row->WhereItStruckSeconds, /*bLoop=*/false);
 	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenUnder(AActor& User, FName SkillRow, ACataclysmGroundZone& Ground, const FVector& From,
+													  FName DamageType)
+{
+	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
+	if (!Row || !Row->GroundSystem)
+	{
+		return nullptr;
+	}
+	const FVector Near = Ground.GetActorLocation();
+	const FVector Along = Ground.FarEnd - Near;
+	const float HalfCm = static_cast<float>(Along.Size2D()) * 0.5f;
+	FVector At = (Near + Ground.FarEnd) * 0.5;
+	float FloorZ = 0.0f;
+	if (CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
+	{
+		At.Z = FloorZ;
+	}
+	TOptional<float> Facing;
+	if (HalfCm > 1.0f)
+	{
+		// ACROSS THE LINE, on the side away from the one who struck.
+		FVector Across(-Along.Y, Along.X, 0.0);
+		Across *= FVector::DotProduct(Across, At - From) < 0.0 ? -1.0 : 1.0;
+		Facing = static_cast<float>(Across.Rotation().Yaw);
+	}
+	// ONE AS LARGE AS THE WHOLE LINE, or as many as it takes, each as wide as the line is and touching the next.
+	const int32 HowMany = Row->bOneAfterAnother ? 1 + FMath::CeilToInt(2.0f * HalfCm / (1.7f * Ground.RadiusCm)) : 1;
+	const float EachCm = Row->bOneAfterAnother ? Ground.RadiusCm * 1.1f : HalfCm + Ground.RadiusCm;
+	ACataclysmGroundLook* Made = nullptr;
+	for (int32 Index = 0; Index < HowMany; ++Index)
+	{
+		const FVector Here = HowMany > 1 ? FVector(FMath::Lerp(FVector2D(Near), FVector2D(Ground.FarEnd), double(Index) / (HowMany - 1)), At.Z) : At;
+		Made = Open(User, SkillRow, Here, EachCm, DamageType, HowMany > 1 ? TOptional<float>() : Facing);
+		if (!Made)
+		{
+			return nullptr;
+		}
+		// ASKED TEN TIMES A SECOND: the ground may end by its time, by a new use, or because something moved or lengthened it.
+		FTimerHandle Asking;
+		Made->GetWorldTimerManager().SetTimer(Asking, FTimerDelegate::CreateWeakLambda(Made, [Made, Its = MakeWeakObjectPtr(&Ground)]()
+		{
+			if (!Its.IsValid())
+			{
+				Made->Close();
+			}
+		}), 0.1f, /*bLoop=*/true);
+	}
+	Ground.DrawWith(Row->GroundSystem);
 	return Made;
 }
 

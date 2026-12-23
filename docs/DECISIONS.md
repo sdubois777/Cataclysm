@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Warhammer breaks the ground and the Greataxe burns it: both draw effects of their own, and whoever Upthrust throws up comes down beside its ridge
+
+**SAID FIRST.** Nobody has played it. The movements of both weapons are not made: they wait until the owner has seen the Dagger's on film. The
+owner's rule of 2026-12-22 asks for both, so neither weapon is finished. How each skill is meant to look is the approved page, in the entry
+"Every skill has a finished effect" of that day.
+
+**THE GROUND IS BROKEN INTO, NOT PAINTED ON.** The floor is a flat surface without a second layer. A picture of heights is laid on it, and the
+sight is followed into that picture, so that slabs tilt and a pit has walls. It costs one drawn surface and changes no floor. The slabs, the
+rocks and the cracks are made by our own script from numbers; no bought file is in them.
+**ONLY WHAT THE SKILL SAYS IS OPENED** (the approved page): rocks for the Warhammer alone; of the Greataxe only Infernal Plunge opens the
+ground, for its lava. Molten Cleave leaves a curve of slag. Pyroclasm and Emberhurl leave the floor whole and black, with embers.
+**THE GROUND CLOSES WITH WHAT BURNS ON IT.** Lava, slag and burnt floor end when the burning ground ends, whatever ended it.
+
+**WHOEVER UPTHRUST THROWS UP COMES DOWN BESIDE THE RIDGE, never on it.** The coordinating session's ruling, a change of the game's rule: on the
+side where the enemy stood; one that stood exactly in the line, on the nearer free side; never inside or behind a wall of the room. When
+the nearest place on that side is not free, one further along the ridge on the same side is taken before the other side is.
+Test: `Cataclysm.Terrain.`, with a guard proof.
+
+**JUDGEMENTS, for the owner to correct when seeing the films:**
+- Burning Wrath's fire is 12% larger for each enemy that burns near the player, counted up to eight.
+- Its fire and a weapon's glow are strong for the first half second and then quiet, because they last 8 to 10 seconds.
+- Molten Crush heats the hammer's head to white, seen white only where it faces the eye, with an orange rim.
+- Crater is drawn at the 5 m that the game's rule gives it.
+- The Greataxe's basic attack is dark red without fire, so that a skill always stands out from it.
+
+**DAMAGE, RANGE AND COOLDOWNS ARE UNCHANGED.**
+
+---
+
 ## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and six smaller corrections
 
 **SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The

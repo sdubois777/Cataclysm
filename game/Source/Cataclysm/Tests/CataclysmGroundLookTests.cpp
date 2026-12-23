@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/DecalComponent.h"
@@ -166,6 +167,57 @@ bool FCataclysmGroundLookLineTest::RunTest(const FString&)
 		TestTrue(TEXT("and each touches the next"),
 				 FVector::Dist2D(Looks[Index - 1]->GetActorLocation(), Looks[Index]->GetActorLocation()) <= 2.0 * 50.0);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookLavaTest, "Cataclysm.GroundLook.LavaAndSlagLieWhereTheGroundBurnsAndCloseWithIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Infernal Plunge's pool and Molten Cleave's curve. */
+bool FCataclysmGroundLookLavaTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	const FName Plunge(TEXT("Demonic_Greataxe_Movement"));
+	const FName Cleave(TEXT("Demonic_Greataxe_Heavy"));
+	for (const FName Row : {Plunge, Cleave})
+	{
+		const TArray<FString> Files = ACataclysmGroundLook::FilesOf(Row);
+		TestEqual(*(Row.ToString() + TEXT(" names its ground and what bubbles on it, AND NO ROCKS")), Files.Num(), 2);
+		for (const FString& File : Files)
+		{
+			TestNotNull(*(File + TEXT(" is there")), LoadObject<UObject>(nullptr, *File));
+		}
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmGroundZone* Pool = ACataclysmGroundZone::Spawn(User, FVector(300.0, 0.0, 0.0), 500.0f, 5.0f, 1.0f);
+	// ACROSS THE FRONT OF A USER WHO FACES +X.
+	ACataclysmGroundZone* Curve =
+		ACataclysmGroundZone::SpawnAlong(User, FVector(200.0, -346.0, 0.0), FVector(200.0, 346.0, 0.0), 150.0f, 6.0f, 1.0f);
+	if (!TestTrue(TEXT("set-up: both burn"), Pool && Curve))
+	{
+		return false;
+	}
+	TestNull(TEXT("GROUND OF A SKILL WITHOUT THIS LOOK KEEPS ITS FLAMES"),
+			 ACataclysmGroundLook::OpenUnder(*User, Crater, *Pool, FVector::ZeroVector, Demonic));
+	const ACataclysmGroundLook* Lava = ACataclysmGroundLook::OpenUnder(*User, Plunge, *Pool, FVector::ZeroVector, Demonic);
+	const ACataclysmGroundLook* Slag = ACataclysmGroundLook::OpenUnder(*User, Cleave, *Curve, FVector::ZeroVector, Demonic);
+	if (!TestTrue(TEXT("both are drawn into the floor"), Lava && Slag && Lava->Broken() && Slag->Broken()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("THE POOL IS AS LARGE AS WHAT BURNS"), static_cast<float>(Lava->Broken()->DecalSize.Y),
+			  500.0f * ACataclysmGroundLook::PictureReach, 0.1f);
+	TestEqual(TEXT("the slag reaches from end to end of it"), static_cast<float>(Slag->Broken()->DecalSize.Y),
+			  496.0f * ACataclysmGroundLook::PictureReach, 0.1f);
+	TestEqual(TEXT("and lies over its middle"), Slag->GetActorLocation().X, 200.0, 0.1);
+	Pool->Destroy();
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestTrue(TEXT("THE POOL CLOSES WHEN ITS GROUND IS GONE"), IsValid(Lava) && Lava->IsClosing());
+	TestFalse(TEXT("and the slag burns on"), Slag->IsClosing());
+	CataclysmTestWorld::RunClock(World, 6.2f);
+	TestTrue(TEXT("until its own time is over"), !IsValid(Slag) || Slag->IsClosing());
 	return true;
 }
 

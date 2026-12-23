@@ -125,6 +125,7 @@
 #include "Items/CataclysmWeaponMeshes.h"
 // For telling a player's own flicker from anybody else's (`NoteNobodyLeftToStrike`).
 #include "Player/CataclysmPlayerState.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "TimerManager.h"
 
 namespace
@@ -3207,7 +3208,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
 		Way.Z = 0.0f;
-		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex + Way.GetSafeNormal() * ScaledRadiusCm());
+		// AND THE GREATER BLOW A SPIN ENDS WITH, for a skill that has a look for it (Pyroclasm).
+		DrawItsOwnEffects(bSwingingTheFinalHit ? ECataclysmVisualMoment::Finish : ECataclysmVisualMoment::Way, Apex,
+						  Apex + Way.GetSafeNormal() * ScaledRadiusCm());
 		// `Landed` AND NOT `BlowLandedOn`, whose record the blows since the swing's own have emptied.
 		for (const AActor* Target : Landed)
 		{
@@ -4725,6 +4728,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND THE WEAPON IT THROWS, for a skill that throws one (the owner, 2026-12-09): the first shot, each of a fan, each
 	// axe of a rack and each split sword alike.
 	DrawTheThrownWeapon(Shot);
+	FCataclysmSkillVisuals::BeginFlight(Avatar(), *Shot, LooksAs(), TypeItsEffectsAreDrawnAs());
 
 	// OR THE MODEL ITS LOB IS DRAWN AS, for the skills that have one (falling projectiles, part 3 of 3): Catapult
 	// Stone's boulder, Artillery Strike's arrow, Blood Pyre's and Bile Flask's bottle. None of them throws its weapon.
@@ -7979,6 +7983,8 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
+	LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs()));
+	SizeItsFlames();
 	if (const ACharacter* const Glowing = Cast<ACharacter>(Self);
 		Glowing && DrawsItsOwnEffects() && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
@@ -8200,6 +8206,23 @@ float UCataclysmSelfBuffSkill::MorePotent(const AActor* Caster, const FGameplayT
 	return FMath::Max(0.0f, Asking->StatAppliedTo(FName(BuffPotencyStat), Tags, Figure));
 }
 
+float UCataclysmSelfBuffSkill::FlameSizeFor(int32 Units)
+{
+	return 1.0f + FMath::Clamp(Units, 0, 8) * 0.12f;
+}
+
+void UCataclysmSelfBuffSkill::SizeItsFlames()
+{
+	for (const TWeakObjectPtr<UFXSystemComponent>& One : LastingEffects)
+	{
+		// THE FIRE ON THE WEAPON AND THE SHOULDERS, which alone keeps its own size: "larger for every enemy that burns near you".
+		if (UFXSystemComponent* Flames = One.Get(); Flames && Flames->IsUsingAbsoluteScale())
+		{
+			Flames->SetWorldScale3D(FVector(FlameSizeFor(UnitsGranted)));
+		}
+	}
+}
+
 void UCataclysmSelfBuffSkill::GrantIncrease()
 {
 	GrantedIncrease = 0.0f;
@@ -8214,6 +8237,7 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	// CataclysmSkillShape.h.
 	const int32 Units = ScalingCount();
 	UnitsGranted = Units;
+	SizeItsFlames();
 	if (Params.MoreDamagePer <= 0.0f || Units <= 0)
 	{
 		// No increase to grant. Burning Wrath with nothing alight nearby is the

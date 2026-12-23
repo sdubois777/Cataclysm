@@ -7,6 +7,7 @@
 class AActor;
 class UFXSystemAsset;
 class UFXSystemComponent;
+class USceneComponent;
 
 /** When in a skill's use an effect of its own is drawn. */
 enum class ECataclysmVisualMoment : uint8
@@ -27,6 +28,14 @@ enum class ECataclysmVisualMoment : uint8
 	Wound,
 	/** Where the skill breaks the ground, once, as it opens: `ACataclysmTerrain::WearTheLookOf`. */
 	Ground,
+	/** On the weapon in the user's hand, at its striking end, for as long as the skill lasts. */
+	Weapon,
+	/** On both of the user's shoulders, for as long as the skill lasts. */
+	Shoulders,
+	/** On what the skill throws, for as long as that flies, in place of the shot every skill draws. */
+	Flight,
+	/** The last blow of a skill that ends with a greater one. */
+	Finish,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -119,9 +128,19 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 					 const FCataclysmVisualPlace& Place);
 
-	/** Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. */
+	/**
+	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its
+	 * `Socket` or at `Offset` in its own space, and then upright and in its own size however that part is turned and scaled.
+	 */
 	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(
-		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While);
+		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
+		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector);
+
+	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
+	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
+
+	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without. */
+	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType);
 
 	/** Puts a skill's `Wound` effects on an enemy, one of each, and takes each off once the enemy no longer burns. */
 	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType);

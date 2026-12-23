@@ -657,6 +657,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FName DrawnAsType;
 
+	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
+	void DrawWith(const TCHAR* SystemPath);
+	const TCHAR* DrawnWith = nullptr;
+
 	/**
 	 * Which of the defender's resistances this patch's damage is met by, or
 	 * NAME_None for its owner's. Issue #1924.

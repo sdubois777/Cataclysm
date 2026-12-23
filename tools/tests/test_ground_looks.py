@@ -20,7 +20,7 @@ PLACED = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmGroundLook.cpp").
 
 
 def test_the_game_places_only_what_the_script_builds():
-    looks = re.search(r"^LOOKS = \{(.*)\}$", SCRIPT, re.MULTILINE)
+    looks = re.search(r"^LOOKS = \{(.*?)\}\}$", SCRIPT, re.MULTILINE | re.DOTALL)
     built = {f"MI_FX_Ground_{name}" for name in re.findall(r'"(\w+)": \{', looks[1])} | {"M_FX_Rock"}
     built |= {f"SM_FX_Rock_{i}" for i in range(1, 5)}
     placed = set(re.findall(r'TEXT\("/Game/Effects/\w+/(\w+)\.', PLACED))
@@ -33,7 +33,7 @@ def test_the_game_places_only_what_the_script_builds():
 def test_every_number_the_game_sets_is_one_the_materials_read():
     told = set(re.findall(r'(?:ParameterValue\(TEXT\(|const FName \w+\(TEXT\()"(\w+)"', PLACED))
     assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "ClosesAt", "Fire"}
-    scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*)\}$", SCRIPT, re.MULTILINE)[1]))
+    scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE | re.DOTALL)[1]))
     assert told - {"Fire"} <= scalars and 'parameter_name="Fire"' in SCRIPT
 
 

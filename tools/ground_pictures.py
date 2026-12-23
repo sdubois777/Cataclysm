@@ -1,4 +1,6 @@
-"""The height pictures of the ground the Warhammer breaks: Crater's pit, Break the World's bowl and the crack of Groundbreaker.
+"""The height pictures of the ground the Warhammer breaks: Crater's pit, Break the World's bowl the crack of Groundbreaker
+the slag of the Greataxe's Molten Cleave
+and its burnt floor.
 
     python tools/ground_pictures.py <folder outside the repository>
 
@@ -177,6 +179,53 @@ def crack(seed=5, size=1024):
     return finished(depth * inside, np.clip(glow, 0, 1) * inside, shade, cover * inside, size)
 
 
+def slag(seed=13, size=1024):
+    """A curved line of slag across the picture, bent toward +x, that the axe dragged from +y to -y: a shallow, ragged groove."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    xb = x + 0.13 * (noise(rng, 9, size) - 0.5) + 0.05 * (noise(rng, 34, size) - 0.5)
+    yb = y + 0.10 * (noise(rng, 9, size) - 0.5) + 0.05 * (noise(rng, 34, size) - 0.5)
+    # HOW FAR ALONG, from the end where it began.
+    along = np.clip((0.86 - yb) / 1.72, 0, 1)
+    middle = -0.18 + 0.42 * (1 - (yb / 0.86) ** 2)
+    wide = 0.115 * smooth(0.0, 0.12, along) * (1 - 0.55 * smooth(0.55, 1.0, along)) + 0.02
+    past = np.maximum(np.abs(yb) - 0.84, 0)
+    into = wide - np.hypot(xb - middle, past)
+    # DROPS THAT FELL BESIDE IT, most on the outer side.
+    for _ in range(46):
+        at = rng.uniform(-0.85, 0.85)
+        side = rng.exponential(0.09) + 0.17
+        cx, cy = -0.18 + 0.42 * (1 - (at / 0.86) ** 2) + side * (1 if rng.random() < 0.72 else -1), at - rng.uniform(0, 0.12)
+        into = np.maximum(into, rng.uniform(0.008, 0.032) - np.hypot((xb - cx) * 1.0, (yb - cy) * 0.75))
+    grain = 0.5 * noise(rng, 90, size) + 0.5 * noise(rng, 200, size)
+    inside = smooth(1.2, 1.08, np.hypot(x, y))
+    depth = np.clip(smooth(-0.006, 0.05, into) + 0.05 * (grain - 0.5) * (into > 0), 0, 1)
+    burnt = smooth(-0.11 - 0.06 * noise(rng, 30, size), -0.005, into)
+    glow = 0.8 * smooth(-0.012, 0.0, into) * (1 - smooth(0.0, 0.02, into))
+    cover = np.maximum(smooth(-0.01, 0.004, into), 0.75 * burnt * burnt)
+    shade = np.clip(0.3 + 0.7 * (grain - 0.5), 0, 1) * (1 - 0.6 * burnt)
+    return finished(depth * inside, np.clip(glow, 0, 1) * inside, shade, cover * inside, size)
+
+
+def burnt(seed=31, size=1024):
+    """Floor that has burnt: black with a ragged edge, cracked fine by the heat, and embers in the cracks where it was hottest."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    rough = 0.6 * noise(rng, 7, size) + 0.3 * noise(rng, 20, size) + 0.1 * noise(rng, 70, size)
+    into = 0.86 + 0.62 * (rough - 0.5) - np.hypot(x, y)
+    # BENT, so that nobody sees that it repeats, and from a seed whose cracks have no cut end.
+    own = rock(40, 512)
+    across = ((x + 0.35 * noise(rng, 4, size)) * 512 * 1.1).astype(int) % 512
+    down = ((y + 0.35 * noise(rng, 4, size)) * 512 * 1.1).astype(int) % 512
+    skin = own[down, across]
+    inside = smooth(1.2, 1.08, np.hypot(x, y))
+    heat = smooth(0.34, 0.6, noise(rng, 11, size)) * smooth(0.02, 0.3, into)
+    burnt_ = smooth(-0.16 - 0.1 * noise(rng, 40, size), 0.1, into)
+    glow = np.maximum(smooth(0.2, 0.8, skin[..., 1]), 0.7 * smooth(0.42, 0.18, skin[..., 2])) * heat
+    depth = (0.62 + 0.3 * (skin[..., 0] - 0.5)) * smooth(-0.1, 0.1, into)
+    return finished(np.clip(depth, 0, 1) * inside, glow * inside, 0.2 * skin[..., 2], 0.93 * burnt_ * inside, size)
+
+
 def rock(seed=21, size=512):
     """The surface of a broken rock, which repeats without a seam: R how high, G how near a deep crack, B how open to the light."""
     rng = np.random.default_rng(seed)
@@ -217,12 +266,15 @@ def rock(seed=21, size=512):
     level = blur(wide, 11)[24:-24, 24:-24]
     light = np.clip(0.62 + 2.2 * (high - level), 0, 1)
     crack_near = (1 - smooth(0.0, 0.028, edge)) * broken
+    # THIN EVERYWHERE: where two plates part slowly this made a wide wedge, which glowed as a flat patch.
+    crack_near = np.clip(2.0 * (crack_near - blur(np.pad(crack_near, 24, mode="wrap"), 8)[24:-24, 24:-24]), 0, 1)
     return np.stack([high, crack_near, light, np.ones_like(high)], -1).astype(np.float32)
 
 
 def everything():
     """Each look's name, its two pictures, its radius and depth in play."""
-    return {"Pit": (*slabs(**PIT), 500.0, 80.0), "Bowl": (*slabs(**BOWL), 1200.0, 110.0), "Crack": (*crack(), 200.0, 60.0)}
+    return {"Pit": (*slabs(**PIT), 500.0, 80.0), "Bowl": (*slabs(**BOWL), 1200.0, 110.0), "Crack": (*crack(), 200.0, 60.0),
+            "Slag": (*slag(), 500.0, 25.0), "Burnt": (*burnt(), 500.0, 6.0)}
 
 
 def write(folder):

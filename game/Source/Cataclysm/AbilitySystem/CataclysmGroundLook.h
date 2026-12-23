@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmGroundLook.generated.h"
 
+class ACataclysmGroundZone;
 class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
@@ -28,6 +29,12 @@ struct FCataclysmGroundLookRow
 	/** Above nought: no terrain draws it. It opens where the strike came down, this wide and for so long. */
 	float WhereItStruckRadiusCm;
 	float WhereItStruckSeconds;
+
+	/** The effect its burning ground is drawn with in place of the usual flames, or null when it leaves none. See `OpenUnder`. */
+	const TCHAR* GroundSystem = nullptr;
+
+	/** Under a line: several side by side along it, and not one as large as the whole line. */
+	bool bOneAfterAnother = false;
 };
 
 /**
@@ -55,11 +62,19 @@ public:
 	static TArray<FString> FilesOf(FName SkillRow);
 
 	/** Break the ground open here. Null, and nothing drawn, when the skill has no look or its files are not here yet. */
-	static ACataclysmGroundLook* Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm, FName DamageType);
+	static ACataclysmGroundLook* Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm, FName DamageType,
+									  TOptional<float> FacingDegrees = {});
 
 	/** Break it open where a strike's blow came down, for a skill whose row says so; it closes by itself. */
 	static ACataclysmGroundLook* OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From, const FVector& Toward,
 												   FName DamageType);
+
+	/**
+	 * Break the floor open under the burning ground a skill has just left, for a skill whose row says so: a pool as large as a round one,
+	 * or a curve along a line, bent away from `From`. It closes when that ground ends, however it ends.
+	 */
+	static ACataclysmGroundLook* OpenUnder(AActor& User, FName SkillRow, ACataclysmGroundZone& Ground, const FVector& From,
+										   FName DamageType);
 
 	/** Raise rocks along these walls, each the unit cube scaled to a wall's size. */
 	static ACataclysmGroundLook* Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor, TConstArrayView<FTransform> Walls,

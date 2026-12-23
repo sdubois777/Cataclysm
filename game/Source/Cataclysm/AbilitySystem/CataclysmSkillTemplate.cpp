@@ -1092,7 +1092,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		if (const ACharacter* const Holder = Cast<ACharacter>(Self);
 			Holder && !bPlacedDuringAnother && FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects())
 		{
-			FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(), SecondsUntilTheSwingConnects());
+			FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(),
+											  // A MOVEMENT SKILL PLAYS NO CLIP HERE, and what the character still holds is its last swing's.
+											  IsAMovementSkill() ? 0.0f : SecondsUntilTheSwingConnects());
 		}
 	}
 
@@ -1657,6 +1659,15 @@ void UCataclysmSkillTemplate::EndAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
+	// A WEAPON THAT GLOWED FOR AS LONG AS THE SKILL LASTED COOLS NOW, however it ended.
+	if (const FCataclysmSkillBodies::FWeaponHeat* Heat = FCataclysmSkillBodies::WeaponHeatOf(LooksAs()); Heat && Heat->bForAsLongAsItLasts)
+	{
+		if (const ACharacter* const Holder = Cast<ACharacter>(Avatar()))
+		{
+			FCataclysmSkillBodies::CoolWeapon(*Holder);
+		}
+	}
+
 	// A CANCELLED SKILL STRIKES NOTHING. That is one of the four things issue
 	// #1133 requires to still hold once damage moves later in time. Before that
 	// issue a refused skill could not deal damage because the refusal and the
@@ -7149,8 +7160,14 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 		return nullptr;
 	}
 
-	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
-						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	ACataclysmGroundZone* const Zone = LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
+													  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	// AND WHAT THE BLOW DID TO THE FLOOR UNDER IT: slag or a pool of lava, for a skill that has a look for it.
+	if (Zone && Avatar())
+	{
+		ACataclysmGroundLook::OpenUnder(*Avatar(), LooksAs(), *Zone, CastOrigin(), TypeItsEffectsAreDrawnAs());
+	}
+	return Zone;
 }
 
 void UCataclysmSkillTemplate::LeaveGroundAlongPath(const TArray<FVector>& Path)

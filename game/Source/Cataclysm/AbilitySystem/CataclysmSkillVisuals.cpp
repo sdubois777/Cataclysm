@@ -18,10 +18,13 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
 #include "HAL/IConsoleManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -51,6 +54,13 @@ namespace CataclysmSkillVisualsFile
 	constexpr const TCHAR* DemonicCollapse = TEXT("/Game/Effects/Systems/Skills/NS_Collapse_Demonic.NS_Collapse_Demonic");
 	constexpr const TCHAR* DemonicRidge = TEXT("/Game/Effects/Systems/Skills/NS_Ridge_Demonic.NS_Ridge_Demonic");
 	constexpr const TCHAR* DemonicSplit = TEXT("/Game/Effects/Systems/Skills/NS_Split_Demonic.NS_Split_Demonic");
+	constexpr const TCHAR* DemonicHew = TEXT("/Game/Effects/Systems/Skills/NS_Hew_Demonic.NS_Hew_Demonic");
+	constexpr const TCHAR* DemonicCleave = TEXT("/Game/Effects/Systems/Skills/NS_Cleave_Demonic.NS_Cleave_Demonic");
+	constexpr const TCHAR* DemonicWheel = TEXT("/Game/Effects/Systems/Skills/NS_Wheel_Demonic.NS_Wheel_Demonic");
+	constexpr const TCHAR* DemonicBlast = TEXT("/Game/Effects/Systems/Skills/NS_Blast_Demonic.NS_Blast_Demonic");
+	constexpr const TCHAR* DemonicPlunge = TEXT("/Game/Effects/Systems/Skills/NS_Plunge_Demonic.NS_Plunge_Demonic");
+	constexpr const TCHAR* DemonicFlight = TEXT("/Game/Effects/Systems/Skills/NS_Flight_Demonic.NS_Flight_Demonic");
+	constexpr const TCHAR* DemonicBlaze = TEXT("/Game/Effects/Systems/Skills/NS_Blaze_Demonic.NS_Blaze_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// The bought pack's: "V1 - Combat VFX [Top-Down]". Its straight effects are left out: they are about 11 m long at
@@ -75,6 +85,12 @@ namespace CataclysmSkillVisualsFile
 	constexpr float SlamRadiusCm = 500.0f;
 	constexpr float RidgeLengthCm = 1000.0f;
 	constexpr float SplitRadiusCm = 200.0f;
+	/** The Greataxe's. */
+	constexpr float HewLengthCm = 240.0f;
+	constexpr float CleaveLengthCm = 400.0f;
+	constexpr float WheelLengthCm = 350.0f;
+	constexpr float PlungeRadiusCm = 500.0f;
+	constexpr float FlightBodyCm = 180.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
@@ -137,6 +153,34 @@ namespace CataclysmSkillVisualsFile
 		// Groundbreaker: the stamp of a foot, and then every blow's crack throws up a little dust and embers.
 		{TEXT("Demonic_Warhammer_Support"), EMoment::While, DemonicThump, ESize::Body, NickBodyCm, 3},
 		{TEXT("Demonic_Warhammer_Support"), EMoment::Ground, DemonicSplit, ESize::Radius, SplitRadiusCm, 4},
+
+		// THE GREATAXE, 2026-12-23: wide arcs of heavy, dark fire. Its basic attack is a dark red arc with a ragged edge, sparks out to
+		// the side, and no light on the floor, because it is seen several times a second.
+		{TEXT("Demonic_Greataxe_Basic"), EMoment::Way, DemonicHew, ESize::Length, HewLengthCm, 2},
+		{TEXT("Demonic_Greataxe_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
+
+		// Molten Cleave: a wide cut that throws molten metal. The slag behind it is `ACataclysmGroundLook`.
+		{TEXT("Demonic_Greataxe_Heavy"), EMoment::Way, DemonicCleave, ESize::Length, CleaveLengthCm, 2},
+		{TEXT("Demonic_Greataxe_Heavy"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 4},
+
+		// Pyroclasm: every blow drives the wheel of fire once more round the user, each a little longer than the time to the next, and
+		// the last one bursts outward.
+		{TEXT("Demonic_Greataxe_Ultimate"), EMoment::Way, DemonicWheel, ESize::Length, WheelLengthCm, 3},
+		{TEXT("Demonic_Greataxe_Ultimate"), EMoment::Finish, DemonicBlast, ESize::Length, WheelLengthCm, 2},
+		{TEXT("Demonic_Greataxe_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 4},
+
+		// Infernal Plunge: low fire where the user leaps off, and it comes down in a trail of fire. The pool is `ACataclysmGroundLook`.
+		{TEXT("Demonic_Greataxe_Movement"), EMoment::Leave, DemonicLow, ESize::Body, LowBodyCm, 3},
+		{TEXT("Demonic_Greataxe_Movement"), EMoment::Arrive, DemonicPlunge, ESize::Radius, PlungeRadiusCm, 2},
+
+		// Emberhurl: the axe is a burning wheel.
+		{TEXT("Demonic_Greataxe_Special"), EMoment::Flight, DemonicFlight, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Greataxe_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 4},
+
+		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
+		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greataxe_Support"), EMoment::Weapon, DemonicBlaze, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Greataxe_Support"), EMoment::Shoulders, DemonicBlaze, ESize::Body, GlowBodyCm, 6},
 	};
 
 	/** Where our effects draw what lies on the ground: this far below themselves. */
@@ -166,6 +210,18 @@ namespace CataclysmSkillVisualsFile
 	{
 		static TMap<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>> Now;
 		return Now;
+	}
+
+	bool HasAt(FName SkillRow, EMoment Moment)
+	{
+		for (const FCataclysmSkillVisual& Visual : Rows)
+		{
+			if (Visual.Moment == Moment && SkillRow == FName(Visual.SkillRow))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Ends the oldest of an effect until one more may begin. */
@@ -396,7 +452,8 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 }
 
 TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
-	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment)
+	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, USceneComponent* On, FName Socket,
+	const FVector& Offset)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UFXSystemComponent>> Lasting;
@@ -405,7 +462,7 @@ TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
 		return Lasting;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = User->GetActorLocation();
+	Place.At = !On ? User->GetActorLocation() : Socket.IsNone() ? On->GetComponentTransform().TransformPosition(Offset) : On->GetSocketLocation(Socket);
 	Place.Toward = Place.At;
 	Place.Body = User;
 	for (const FCataclysmSkillVisual& Visual : Rows)
@@ -423,12 +480,60 @@ TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
 		}
 		MakeRoomFor(Visual);
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, User->GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
+			System, On ? On : User->GetRootComponent(), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
 			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		if (Component && On)
+		{
+			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
+			Component->SetUsingAbsoluteRotation(true);
+			Component->SetUsingAbsoluteScale(true);
+			Component->SetWorldRotation(FRotator::ZeroRotator);
+			Component->SetWorldScale3D(FVector(Scale));
+		}
 		Start(Component, Visual, DamageType, *User, Place);
 		Lasting.Add(Component);
 	}
 	return Lasting;
+}
+
+TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(AActor* User, FName SkillRow,
+																								FName DamageType)
+{
+	TArray<TWeakObjectPtr<UFXSystemComponent>> Lasting;
+	const ACharacter* Body = Cast<ACharacter>(User);
+	if (!Body || !HasOwn(SkillRow))
+	{
+		return Lasting;
+	}
+	if (UStaticMeshComponent* Weapon = FCataclysmSkillBodies::WeaponInTheHand(*Body))
+	{
+		const FVector Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector);
+		Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Weapon, Weapon, NAME_None,
+									Hand + FVector(0.0, 0.0, FCataclysmSkillBodies::StrikingEndCm(*Weapon) * 0.85)));
+	}
+	for (const TCHAR* Shoulder : {TEXT("upperarm_l"), TEXT("upperarm_r")})
+	{
+		if (USkeletalMeshComponent* Mesh = Body->GetMesh(); Mesh && Mesh->DoesSocketExist(Shoulder))
+		{
+			Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Shoulders, Mesh, Shoulder));
+		}
+	}
+	return Lasting;
+}
+
+void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType)
+{
+	const bool bHas = CataclysmSkillVisualsFile::HasAt(SkillRow, ECataclysmVisualMoment::Flight);
+	if (!User || !bHas || !Shot.GetRootComponent() || !HasOwn(SkillRow))
+	{
+		return;
+	}
+	TInlineComponentArray<UNiagaraComponent*> Usual(&Shot);
+	for (UNiagaraComponent* One : Usual)
+	{
+		One->DestroyComponent();
+	}
+	BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Flight, Shot.GetRootComponent());
 }
 
 void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType)

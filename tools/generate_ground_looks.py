@@ -1,10 +1,10 @@
-"""Build what the Warhammer's skills break out of the ground: pit, bowl, crack and rocks. Runs inside the editor:
+"""Build what the Warhammer's and the Greataxe's skills break out of the ground: pit, bowl, crack, lava, slag, burnt floor and rocks. Runs inside the editor:
 
     python tools/run_editor_python.py tools/generate_ground_looks.py
 
 It makes the pictures (`ground_pictures.py`) in a temporary folder, imports them and builds
 - `M_FX_BrokenGround`, a decal whose material follows the line of sight down into the height picture, so that flat floor looks broken
-  open; and `MI_FX_Ground_Pit`, `_Bowl` and `_Crack`;
+  open; and `MI_FX_Ground_Pit`, `_Bowl`, `_Crack`, `_Lava`, `_Slag` and `_Burnt`;
 - `SM_FX_Rock_1` to `_4`, broken rocks one metre high, and `M_FX_Rock`, with which they rise, fly, lie and sink.
 It replaces what it built before, and builds a sprite material that is new in `generate_effect_materials.py`.
 `CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the rest from the time, so nothing is
@@ -25,10 +25,16 @@ MESHES = "/Game/Effects/Meshes"
 FIRE = (1.0, 0.194618, 0.027321)
 NEVER = 1.0e9
 ROCK = "T_Ground_Rock"
+#: The lava of Infernal Plunge fills the same broken pit.
+SAME_PICTURE = {"Lava": "Pit"}
 #: What `CataclysmGroundLook.cpp` sets. `Spread` is how long the break takes to reach the edge, `Steps` how finely the sight is followed.
-SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0}
-#: Each look: its spread and its steps.
-LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0}}
+SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0, "Lava": 0.0,
+           "Char": 0.0}
+#: `Char` blackens the broken stone.
+#: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
+LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0},
+         "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42}, "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35},
+         "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85}}
 GROUND = """
 float Age = max(Now - BornAt, 0), Closing = Now - ClosesAt;
 float Closed = smoothstep(0.25, 1.05, Closing);
@@ -41,18 +47,20 @@ float2 Across = float2(cos(Turn), sin(Turn)), Down = float2(-Across.y, Across.x)
 float Deep = DepthCm * max(0.02, smoothstep(-0.05, 0.16, Age) * (1 - Closed));
 float2 Along = -V.xy / max(V.z, 0.25) * Deep / (2.5 * RadiusCm);
 float2 Shift = float2(dot(Along, Across), dot(Along, Down));
+// LAVA RISES FROM THE BOTTOM and stands level: the sight goes no deeper than it. When the ground closes it sinks away.
+float Level = Lava > 0 ? lerp(1.0, Lava, smoothstep(0.02, 0.55, Age)) : 2;
 // THE LINE OF SIGHT IS FOLLOWED DOWN into the height picture until it meets it.
 float Before = 0, After = 1;
 [loop] for (int i = 1; i <= int(Steps); ++i)
 {
     float At = i / Steps;
-    if (A.SampleLevel(ASampler, UV + Shift * At, 0).r <= At) { After = At; break; }
+    if (min(A.SampleLevel(ASampler, UV + Shift * At, 0).r, Level) <= At) { After = At; break; }
     Before = At;
 }
 [loop] for (int k = 0; k < 5; ++k)
 {
     float Mid = 0.5 * (Before + After);
-    if (A.SampleLevel(ASampler, UV + Shift * Mid, 0).r <= Mid) After = Mid; else Before = Mid;
+    if (min(A.SampleLevel(ASampler, UV + Shift * Mid, 0).r, Level) <= Mid) After = Mid; else Before = Mid;
 }
 float2 Q = UV + Shift * After;
 float4 a = A.SampleLevel(ASampler, Q, 0), b = B.SampleLevel(BSampler, Q, 0);
@@ -61,13 +69,34 @@ float There = a.a * (1 - smoothstep(Grow - 0.18, Grow, Out)) * (1 - smoothstep(0
 float Hot = (1 + 3 * exp(-5 * Age)) * (1 - smoothstep(0.0, 0.5, Closing)) * (0.88 + 0.12 * sin(Now * 2.6 + Q.x * 23 + Q.y * 17));
 float Own = smoothstep(0.05, 0.6, a.r);
 float Dim = (0.12 + 0.88 * b.b) * (1 - 0.85 * smoothstep(0.1, 0.95, a.r));
-float3 Stone = float3(0.105, 0.085, 0.075) * (0.45 + 1.3 * a.b);
+float3 Stone = float3(0.105, 0.085, 0.075) * (0.45 + 1.3 * a.b) * (1 - Char);
 Cover = 1 - (1 - Own) * Dim;
 float3 Base = Stone * Own * Dim / max(Cover, 0.001);
 Cover *= There;
 float2 Slope = (b.rg - 0.5) * 16 * Deep / RadiusCm;
 N = normalize(float3(Slope.x * Across + Slope.y * Down, 1));
 Glow = pow(a.g, 1.6) * Hot * There * Fire * float3(2.6, 1.85, 1.1);
+if (Lava > 0)
+{
+    // THE POOL: a dark crust of broken plates, the rocks' own picture, that drifts slowly, with the melt between them, hottest where the
+    // heat wanders and along the shore.
+    float2 W = Q * RadiusCm / 150;
+    float Bend = Noise.SampleLevel(NoiseSampler, W * 0.6 + float2(Now * 0.021, 0), 0).r;
+    float n = Noise.SampleLevel(NoiseSampler, W * 0.45 + float2(0, 0.37 - Now * 0.03) + Bend * 0.3, 0).r;
+    float2 Drift = float2(Now * 0.012, Now * -0.008);
+    float4 q = Crust.SampleLevel(CrustSampler, W * 0.62 + Drift + (float2(Bend, n) - 0.6) * 0.3, 0);
+    float4 q2 = Crust.SampleLevel(CrustSampler, W * 1.7 + Drift * 1.6 + (float2(n, Bend) - 0.6) * 0.2, 0);
+    float Shore = a.r + (q2.r - 0.5) * 0.1;
+    float Pool = smoothstep(Level - 0.012, Level + 0.008, Shore) * There;
+    float Heat = smoothstep(0.36, 0.78, n), Rim = 1 - smoothstep(0.0, 0.07, Shore - Level);
+    float Melt = 0.003 + smoothstep(0.12, 0.75, q.g) * (0.3 + 1.1 * Heat) + smoothstep(0.3, 0.9, q2.g) * 0.5 * Heat * Heat + 0.5 * Rim * Rim
+        + 0.25 * smoothstep(0.6, 0.88, Heat * (1.1 - q.b)) + 2.0 * exp(-3 * Age) * q.b * q2.b;
+    float Alive = 1 - smoothstep(0.0, 0.7, Closing);
+    Glow = lerp(Glow, Melt * Alive * Fire * float3(2.9, 1.9, 1.0), Pool);
+    Base = lerp(Base, float3(0.016, 0.013, 0.012) * (0.15 + 1.2 * q.b * (0.5 + 0.5 * q2.b)), Pool);
+    Cover = max(Cover, Pool);
+    N = normalize(lerp(N, float3((q.r - 0.5) * 0.6, (q2.r - 0.5) * 0.5, 1), Pool));
+}
 return Base;
 """
 #: ONE FOR ALL ROCKS. `Its.x`: how late it comes, in seconds. `Its.y`: how far it rises, in cm, or 0 for one that is thrown, and then
@@ -138,7 +167,7 @@ def pictures() -> dict[str, unreal.Texture2D]:
                           text=True, check=False)
     if made.returncode:
         fx.stop(f"the pictures were not made: {made.stderr[-600:]}")
-    names = [f"T_Ground_{look}_{letter}" for look in LOOKS for letter in "AB"] + [ROCK]
+    names = [f"T_Ground_{look}_{letter}" for look in LOOKS if look not in SAME_PICTURE for letter in "AB"] + [ROCK]
     tasks = []
     for name in names:
         replace(f"{fx.TEXTURES}/{name}")
@@ -204,6 +233,11 @@ def ground(found) -> None:
     for letter in "AB":
         asked[letter] = g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name=letter,
                                texture=found[f"T_Ground_Pit_{letter}"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
+    asked["Noise"] = g.node(unreal.MaterialExpressionTextureObject, texture=noise,
+                            sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    asked["Crust"] = g.node(unreal.MaterialExpressionTextureObject, texture=found[ROCK],
+                            sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     for name, value in SCALARS.items():
         asked[name] = g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
     its = code(g, GROUND, asked, THREE, (("Cover", ONE), ("N", THREE), ("Glow", THREE)))
@@ -220,7 +254,7 @@ def ground(found) -> None:
                         unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(one, made)
         for letter in "AB":
-            fx.LIBRARY.set_material_instance_texture_parameter_value(one, letter, found[f"T_Ground_{look}_{letter}"])
+            fx.LIBRARY.set_material_instance_texture_parameter_value(one, letter, found[f"T_Ground_{SAME_PICTURE.get(look, look)}_{letter}"])
         for name, value in values.items():
             fx.LIBRARY.set_material_instance_scalar_parameter_value(one, name, value)
             if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, name) - value) > 1e-4:

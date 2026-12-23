@@ -169,6 +169,39 @@ namespace CataclysmSkillFilm
 				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
 			return All;
 		}
+		if (Weapon == TEXT("Greataxe"))
+		{
+			Add({TEXT("molten_cleave"), 8.4f, FAt(0.0, -220.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 40.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+				 FStand{FAt(-60.0, 130.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("infernal_plunge"), 8.4f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
+				 FStand{FAt(-230.0, -230.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}, FAct{3.2f, ESlot::None, FAt(0.0, 4000.0), 1.2f}});
+			Add({TEXT("pyroclasm"), 7.0f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+				{FStand{FAt(250.0, -150.0), 0.0f}, FStand{FAt(-220.0, -150.0), 0.0f}, FStand{FAt(180.0, 200.0), 180.0f},
+				 FStand{FAt(-180.0, 230.0), 180.0f}, FStand{FAt(0.0, 260.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}});
+			Add({TEXT("emberhurl"), 7.0f, FAt(0.0, -550.0), FAt(100.0, 200.0)},
+				{FStand{FAt(20.0, -150.0), -90.0f}, FStand{FAt(-20.0, 120.0), -90.0f}, FStand{FAt(30.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}});
+			// FIRST SOMETHING MUST BURN: the flames are as large as the number of enemies on fire says.
+			Add({TEXT("burning_wrath"), 7.4f, FAt(0.0, -160.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 60.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+				 FStand{FAt(-60.0, 150.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::Support, FAt(0.0, 100.0)},
+				 FAct{3.0f, ESlot::None, FAt(0.0, -4000.0), 0.8f}, FAct{4.4f, ESlot::None, FAt(0.0, 4000.0), 0.7f},
+				 FAct{5.4f, ESlot::BasicAttack}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -140.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			Add({TEXT("cost_without"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
+			Add({TEXT("cost_with"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
+			Add({TEXT("cost_lava"), 4.5f, FAt(0.0, -300.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
+			return All;
+		}
 		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
 		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
