@@ -148,11 +148,11 @@ def forged(name, rusty):
 def steel():
     s = Strip("steel")
     grain, stains = s.rough(0.7, 1, 3, long=9), s.rough(9, 2, 4)
-    colour = mix((0.135, 0.136, 0.140), (0.265, 0.265, 0.268), step(grain + 0.8 * s.n(6, 3, long=3), -0.8, 0.9))
+    colour = mix((0.240, 0.240, 0.242), (0.400, 0.398, 0.392), step(grain + 0.8 * s.n(6, 3, long=3), -0.8, 0.9))
     dull = step(stains, 0.02, 0.62)
-    colour = mix(colour, (0.060, 0.046, 0.036), 0.82 * dull)
+    colour = mix(colour, (0.085, 0.066, 0.050), 0.62 * dull)
     nick = s.lines(70, 7, 0.05, 4, tilt=1.4)
-    return colour, 0.012 * grain - 0.05 * nick - 0.02 * dull, 0.36 + 0.06 * grain + 0.30 * dull, 0.97 - 0.45 * dull
+    return colour, 0.012 * grain - 0.05 * nick - 0.02 * dull, 0.54 + 0.06 * grain + 0.22 * dull, 0.82 - 0.40 * dull
 
 
 def rope():
@@ -180,9 +180,9 @@ def cloth():
     # THE WEAVE IS COARSE, but what is seen from eight meters is the dirt, the faded folds and the run-down stains.
     weave = np.sin(s.u * 2 * np.pi * 360 / LONG_CM) * np.sin(s.v * 2 * np.pi * 1.8)
     folds, dirt = s.rough(5, 1, 4, long=6), s.rough(13, 2, 5, long=1.6)
-    colour = mix((0.036, 0.045, 0.058), (0.100, 0.116, 0.134), step(folds + 0.5 * s.n(30, 3), -0.6, 0.8))
+    colour = mix((0.052, 0.067, 0.088), (0.138, 0.164, 0.192), step(folds + 0.5 * s.n(30, 3), -0.6, 0.8))
     colour = mix(colour, (0.062, 0.048, 0.034), 0.72 * step(dirt, 0.05, 0.55))
-    colour = mix(colour, (0.017, 0.017, 0.019), 0.80 * step(s.rough(9, 4, 4, long=2.4), 0.26, 0.60))
+    colour = mix(colour, (0.017, 0.017, 0.019), 0.62 * step(s.rough(9, 4, 4, long=2.4), 0.26, 0.60))
     return colour * (1 + 0.10 * weave[..., None]), 0.03 * weave + 0.10 * folds, 0.92 + 0.03 * weave, np.zeros_like(weave)
 
 

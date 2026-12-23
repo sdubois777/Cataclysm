@@ -393,6 +393,15 @@ def main():
     import bpy
     from blender_kit import background, camera, fresh_scene, game_camera, lamp, person, picture, use_graphics_card
 
+    def taken(name, size):
+        """One picture at three brightnesses, because nobody sees it before the turn with Blender is over."""
+        picture(folder / f"{name}.png", size)
+        view = bpy.context.scene.view_settings
+        for word, stops in (("darker", -1.2), ("brighter", 1.2)):
+            view.exposure = stops
+            bpy.data.images["Render Result"].save_render(str(folder / f"{name}_{word}.png"), scene=bpy.context.scene)
+        view.exposure = 0
+
     fresh_scene()
     material, cloth = surface(folder), surface(folder, True)
     for name in arguments or MACHINES:
@@ -416,13 +425,13 @@ def main():
     dark_floor()
     person(place=(-70, 120, 0))
     use_graphics_card(96)
-    background((0.55, 0.62, 0.75), 0.05)
-    lamp((-420, -240, 560), (0, 0, 40), 160, 52, (1.0, 0.86, 0.70))
-    lamp((520, 420, 420), (60, 0, 60), 220, 26, (0.62, 0.74, 1.0))
+    background((0.55, 0.62, 0.75), 0.25)
+    lamp((-420, -240, 560), (0, 0, 40), 160, 620, (1.0, 0.86, 0.70))
+    lamp((520, 420, 420), (60, 0, 60), 220, 300, (0.62, 0.74, 1.0))
     game_camera(800, (10, 0, 90))
-    picture(folder / "five_game.png", (2560, 1440))
+    taken("five_game", (2560, 1440))
     camera((40, -560, 250), (22, 0, 78), 68)
-    picture(folder / "five_near.png", (2560, 1200))
+    taken("five_near", (2560, 1200))
 
 
 if __name__ == "__main__":
