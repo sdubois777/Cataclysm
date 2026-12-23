@@ -10,11 +10,13 @@ before.
 bends; the materials work out the rest from the time, so nothing is told to them each frame.
 
 THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone is not seen on a dark floor, so three things carry it: a
-low roughness for the game's own lights, one highlight of its own that needs no light (`Sheen`), and violet along its outline (`Edge`).
+low roughness for the game's own lights, highlights of its own that need no light, one small and one soft (`Sheen`), and a little violet on
+what turns away (`Edge`). NO THIN VIOLET LINE ROUND THE OUTLINE (the coordinating session, 2026-12-23): it makes a dark shape look drawn.
 
-THE MOUTH'S MODEL IS NOT MADE HERE. `tools/models/skill_import.py` brings `SM_Void_mouth_1` and its pictures in, and `skill_mouth.ush` beside it
-says how it opens; both must be there before this runs, or the mouth is left out and the log says so. `CATACLYSM_MODEL_SCRIPTS` names
-another folder to read that text from.
+THE MOUTH'S MODEL IS NOT MADE HERE. `tools/models/skill_import.py` brings it and its pictures into `/Game/Models/VoidForms`, and
+`skill_mouth.ush` beside it says how it opens; both must be there before this runs, or the mouth is left out and the log says so. The first
+model there with "mouth" in its name is copied to `SM_Void_Mouth`, which is what the game loads, so a newer one may have another name or
+more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read that text from.
 
 `M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
 """
@@ -32,8 +34,8 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # no
 TWO, FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT4
 #: The Void's own colour in `game/Data/ElementVisuals.csv`; the game sets it.
 VIOLET = (0.485, 0.188, 0.913)
-#: `Sheen` is the highlight that needs no light, `Edge` the violet along the outline.
-SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.5}
+#: `Sheen` is the highlights that need no light, `Edge` the violet on what turns away: a third of the first try's 0.5, and wider.
+SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.16}
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 #: `CataclysmVoidForm.h` holds the same closing time as `ClosingSeconds`.
@@ -176,10 +178,12 @@ float Area = dot(Px, A);
 Skin = normalize(abs(Area) * Nn - 2.6 * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
 float Deep = saturate(H / 1.5);
 Rough = 0.09 + 0.24 * (1 - Deep);
-float Rim = pow(1 - saturate(dot(Skin, V)), 3.2);
+float Rim = pow(1 - saturate(dot(Skin, V)), 2.2);
 float3 Back = reflect(-V, Skin);
-// ONE HIGHLIGHT THAT NEEDS NO LIGHT, from above and a little behind, broken up by the skin.
-float Shine = pow(saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89)))), 70);
+// HIGHLIGHTS THAT NEED NO LIGHT, from above and a little behind, broken up by the skin: a small sharp one, and a soft one that shows the
+// roundness of what is black.
+float Up = saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89))));
+float Shine = pow(Up, 70) + 0.09 * pow(Up, 9) * (0.3 + 0.7 * Deep);
 Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen;
 float3 Skins = float3(0.011, 0.009, 0.014) * (0.4 + 1.2 * Deep);
 // FINE DOTS where it must be seen through.
@@ -271,7 +275,8 @@ float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
 float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
 Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
 Rough = Of.r;
-float Shine = pow(saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89)))), 70) * saturate(1.2 - 2 * Rough);
+float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
+float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
 Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * 0.6 * Of.g;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
@@ -344,11 +349,16 @@ def picture(g, texture, kind):
 
 def mouth() -> bool:
     words = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / "skill_mouth.ush"
-    names = ["SM_Void_mouth_1", *(f"T_Void_Forms_{kind}" for kind in ("colour", "normal", "rough_shade_glow"))]
-    if not words.is_file() or not all(unreal.EditorAssetLibrary.does_asset_exist(f"{MODELS}/{name}") for name in names):
-        unreal.log("THE VOID'S MOUTH IS LEFT OUT: its model, its pictures or skill_mouth.ush is not there")
+    there = sorted(str(path).split(".")[0] for path in unreal.EditorAssetLibrary.list_assets(MODELS))
+    found = [next((path for path in there if path.rsplit("/", 1)[1].startswith(kind) and word in path.rsplit("/", 1)[1].lower()), None)
+             for kind, word in (("SM_", "mouth"), ("T_", "colour"), ("T_", "normal"), ("T_", "rough"))]
+    if not words.is_file() or None in found:
+        unreal.log(f"THE VOID'S MOUTH IS LEFT OUT: {words} is {'there' if words.is_file() else 'not there'}, and of the assets {found}")
         return False
-    shape, colour, normals, mask = (unreal.EditorAssetLibrary.load_asset(f"{MODELS}/{name}") for name in names)
+    replace(f"{MESHES}/SM_Void_Mouth")
+    shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_Mouth") or fx.stop(f"{found[0]} was not copied")
+    unreal.log(f"The Void's mouth is {found[0]}")
+    colour, normals, mask = (unreal.EditorAssetLibrary.load_asset(path) for path in found[1:])
     made, g, has = begun("Mouth", False)
     row = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at) for at in range(7)]
     jaws = code(g, JAWS, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR),))
@@ -360,7 +370,9 @@ def mouth() -> bool:
                                 "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"], "Where": has["Where"],
                                 "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
                                 "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
-    shape.set_material(0, ended(made, g, offset, look))
+    skin = ended(made, g, offset, look)
+    for part in range(len(shape.static_materials)):
+        shape.set_material(part, skin)
     fx.save(shape)
     return True
 
