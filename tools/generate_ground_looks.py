@@ -43,10 +43,10 @@ SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "HotAt": 0.0, "Clo
 #: `HotAt`: when a later blow made it hot again. `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
 #: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
 #: FIRE SHOWS BETWEEN BREAK THE WORLD'S SLABS FOR ALL ITS 12 SECONDS, Groundbreaker's crack keeps glowing edges and Crater glowing stone below, as
-#: `docs/Skill_Looks.md` says: at the 0.14 they had until the film of 2026-12-23 all three were dark after two seconds.
-LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.4}, "Bowl": {"Spread": 0.35, "Steps": 32.0, "Stays": 0.5},
-         "Crack": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.42}, "Crack_2": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.42},
-         "Crack_3": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.42},
+#: `docs/Skill_Looks.md` says: at the 0.14 they had until the film of 2026-12-23 all three were dark after two seconds, and at half of these a dull red.
+LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.65}, "Bowl": {"Spread": 0.35, "Steps": 32.0, "Stays": 0.85},
+         "Crack": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7}, "Crack_2": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
+         "Crack_3": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
          "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
