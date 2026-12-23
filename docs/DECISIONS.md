@@ -56,7 +56,8 @@ by testing that a burn has used it up."
   Flaying Lash's fan. One that makes it a full circle does: The Whole Weight, Gut Wire, Snare Line.
 - **Judgements of the bug session on what the rule leaves open.** Blood Frenzy's bleed within 15 m grows, since it rolls on everyone there. Rending
   Strike's thrust gets wider. Skull Splitter's explosion of 5 m grows; the skill has the tag. The circle Artillery Barrage scatters its bolts over stays,
-  since it says how far they go. The coordinating session kept these four. **One more, not yet seen by it:** the passives and enchantments that make melee
+  since it says how far they go. The coordinating session kept these four.
+- **A full circle from a passive or an enchantment is an area too**, as the coordinating session confirmed: the passives and enchantments that make melee
   attacks strike in a full circle (the Ravager's and the Berserker's keystone, Quench, Reaping Arc after a movement skill) make those swings areas as well,
   so with them area of effect lengthens the swing and attack range no longer does. A full circle that strikes a set number of enemies stays a reach.
 - **How the next one is not forgotten:** `CataclysmRowAreas.cpp` lists what each stat or action that states meters is, and a test fails for an
@@ -66,10 +67,14 @@ by testing that a burn has used it up."
 your maximum Fervour" was paid each time the aura's key switched it on, without a cost and without a wait, because every skill that starts was announced as used.
 - **Which:** an aura with no duration, no cooldown and no price of its own: the nine of the aura slot. And a buff an enchantment holds as an aura (Burning
   Wrath). An aura with a cooldown or a price is used as before, Living Pyre and Grave Shroud among them.
-- **What it no longer sets off:** the rows and nodes paid by using a skill, a healing skill or an attack; a pet eaten or a husk made at a use; the repeats, the
-  afterimage and the copies of gadgets; Final Curse, and the end of Shadow Step's hiding; what a dungeon's rules do at a use (Echo Chamber, Wild
-  Magic, Angelic Wardens, Divine Laws). It pays no health a row asks for each skill, spends no charge of a "next skill" and no free next skill, and is not
-  the last skill used.
+- **What switching it on no longer does, in a player's words:**
+  - Nothing you wear or have learned that says "when you use a skill", "a healing skill" or "an attack" happens.
+  - It costs you no health, also when your skills cost health.
+  - It uses up no bonus and no free cast meant for your next skill.
+  - It is not repeated, and it does not count as the last skill you used.
+  - Final Curse does not hurt you for it.
+  - It does not end the hiding Shadow Step gives.
+  - Echo Chamber does not copy it, Wild Magic triggers no other skill for it, and Angelic Wardens and Divine Laws take no notice of it.
 - **What stays:** the skill experience, and its sound.
 - **This REPLACES** the sentence of 2026-12-21 that the bonus for using a healing skill "is paid when the aura is switched on" (Feeding Dark). No other row or
   node was designed to be paid by switching an aura on.
