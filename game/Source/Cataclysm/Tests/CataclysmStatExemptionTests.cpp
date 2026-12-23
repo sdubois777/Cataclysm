@@ -17867,6 +17867,21 @@ namespace CataclysmStatExemptionTest
 		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::HoleDrawsMetresPerSecondStat, 2.0f, TEXT("Radius=10; Angle=360"));
 	}
 
+	void ProbePullsToWhereItBursts(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::PullsToWhereItBurstsStat, 1.0f, TEXT("Range=12; Radius=4; Speed=1200"));
+	}
+
+	void ProbePullsToItsUser(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::PullsToItsUserStat, 1.0f, TEXT("Range=14; Radius=3; Speed=0; Pierce=0"));
+	}
+
+	void ProbePullsToItsArrival(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::PullsToItsArrivalStat, 1.0f, TEXT("Mode=Blink; Range=10; Radius=5"));
+	}
+
 	/** `strike_drags_its_target_from_metres` as the strike asks for it: only for one that takes one enemy. */
 	void ProbeStrikeDragsItsTargetFromMetres(FAutomationTestBase& Test)
 	{
@@ -25965,6 +25980,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_end_drags_within_metres"), &ProbeBuffEndDragsWithinMetres},
 			{TEXT("buff_end_knocks_down_seconds"), &ProbeBuffEndKnocksDownSeconds},
 			{TEXT("ground_draws_metres_per_second"), &ProbeGroundDrawsMetresPerSecond},
+			{TEXT("pulls_to_where_it_bursts"), &ProbePullsToWhereItBursts},
+			{TEXT("pulls_to_its_user"), &ProbePullsToItsUser},
+			{TEXT("pulls_to_its_arrival"), &ProbePullsToItsArrival},
 			{TEXT("leaves_a_hole_seconds"), &ProbeLeavesAHoleSeconds},
 			{TEXT("hole_draws_within_metres"), &ProbeHoleDrawsWithinMetres},
 			{TEXT("hole_draws_metres_per_second"), &ProbeHoleDrawsMetresPerSecond},

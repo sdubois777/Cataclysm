@@ -18180,6 +18180,10 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "leaves_a_hole_seconds": CodeBuiltStat(above=0.0),
     "hole_draws_within_metres": CodeBuiltStat(above=0.0),
     "hole_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-GS-S-1, VOI-WHP-S-1 and VOI-SPR-M-1.
+    "pulls_to_where_it_bursts": CodeBuiltStat(exactly=1.0),
+    "pulls_to_its_user": CodeBuiltStat(exactly=1.0),
+    "pulls_to_its_arrival": CodeBuiltStat(exactly=1.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

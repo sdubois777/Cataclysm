@@ -5636,8 +5636,10 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	return bPinned;
 }
 
-bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical) const
+bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical,
+														const TOptional<FVector>& BurstsAt) const
 {
+	TGuardValue<TOptional<FVector>> Bursting(ItsShotBurstsAt, BurstsAt);
 	// THE HOLDS FIRST AND THE NAMED EFFECTS AFTER, the order a Strike keeps: `HitTargets` lays the first on each blow
 	// and `SwingOnce` the second once the blows are dealt, so a Shred never lowers the resistance its own blow met.
 	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
@@ -6319,6 +6321,8 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 }
 
 const TCHAR* UCataclysmSkillTemplate::GroundDrawsMetresPerSecondStat = TEXT("ground_draws_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::PullsToWhereItBurstsStat = TEXT("pulls_to_where_it_bursts");
+const TCHAR* UCataclysmSkillTemplate::PullsToItsUserStat = TEXT("pulls_to_its_user");
 const TCHAR* UCataclysmSkillTemplate::LeavesAHoleSecondsStat = TEXT("leaves_a_hole_seconds");
 const TCHAR* UCataclysmSkillTemplate::HoleDrawsWithinMetresStat = TEXT("hole_draws_within_metres");
 const TCHAR* UCataclysmSkillTemplate::HoleDrawsMetresPerSecondStat = TEXT("hole_draws_metres_per_second");
@@ -6390,9 +6394,20 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		Rules.bStaysAPull = PullsBeforeItStrikes();
 		Rules.bCarriedAlong = Names(TEXT("Drag"));
 
+		// TWO ROWS OF THE VOID'S ENCHANTMENTS SAY WHERE FIRST (2026-12-23), before every point the skill has of its own.
+		// DARK STAR'S, TO THE MIDDLE OF ITS BURST, the whole way (`PullsToWhereItBurstsStat`).
+		if (ItsShotBurstsAt.IsSet() && FromWornRows(PullsToWhereItBurstsStat) > 0.0f)
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, ItsShotBurstsAt.GetValue(), /*DistanceCm=*/0.0f, Rules);
+		}
+		// AND SNATCH'S, TO WHERE THE USE IS CAST FROM (`PullsToItsUserStat`).
+		else if (Params.bPullsToLandingPoint && FromWornRows(PullsToItsUserStat) > 0.0f)
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(), Params.ForcedMovementDistanceCm, Rules);
+		}
 		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
 		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
-		if (PullsThisUseToward.IsSet())
+		else if (PullsThisUseToward.IsSet())
 		{
 			UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Target->GetRootComponent());
 			const bool bIgnoredAlready = Body && Body->GetMoveIgnoreActors().Contains(Self);

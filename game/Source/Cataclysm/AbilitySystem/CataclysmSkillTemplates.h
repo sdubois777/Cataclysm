@@ -552,8 +552,8 @@ public:
 	/**
 	 * `strike_drags_its_target_from_metres`: "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck"
 	 * (VOI-FST-U-1, approved by the owner 2026-12-23). For a strike that takes one enemy: it finds that enemy as far as the row
-	 * says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT THEN STANDS, so a Boss is
-	 * struck where it is. No gameplay attribute.
+	 * says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT THEN STANDS. A BOSS IS NOT
+	 * DRAGGED: "A Boss is struck where it stands", the remark beside the sentence on the approved page. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeDragsItsTargetFromMetresStat;
 
@@ -4165,7 +4165,8 @@ public:
 	/**
 	 * `buff_end_drags_within_metres` and `buff_end_knocks_down_seconds`: "When Weight ends, every enemy within 6 meters is
 	 * dragged to your feet and knocked down for 1 second" (VOI-HAM-P-1, approved by the owner 2026-12-23). However the buff
-	 * ends, but not by its holder's death. Dragged the whole way, then knocked down, a Boss neither. No gameplay attribute.
+	 * ends, but not by its holder's death. Dragged the whole way, then knocked down. A Boss is dragged, as by every pull, and
+	 * not knocked down, as by every knockdown. No gameplay attribute.
 	 */
 	static const TCHAR* BuffEndDragsWithinMetresStat;
 	static const TCHAR* BuffEndKnocksDownSecondsStat;
@@ -6004,6 +6005,15 @@ private:
 
 	/** What a worn row gives this skill for `RiderStat`, asked with the skill's own tags. Nought with no row. */
 	float WornRowStat(const TCHAR* RiderStat) const;
+
+public:
+	/**
+	 * `pulls_to_its_arrival`: "Vanishing Point drags the enemies it strikes to where you arrive, not to where you left"
+	 * (VOI-SPR-M-1, approved by the owner 2026-12-23), for a blink stating `PullsToStart=1`. 1 or absent. No gameplay attribute.
+	 */
+	static const TCHAR* PullsToItsArrivalStat;
+
+private:
 
 	/**
 	 * Turn a steered walk toward the aim, standing at `From`: by the signed angle from `Advance` to the aim along the

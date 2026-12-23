@@ -2797,7 +2797,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 	// AND THE TWO DRAGS OF THE VOID'S FIST (2026-12-23), once it is known whom the swing strikes and before it strikes them.
 	// SWALLOW'S FIRST: its one enemy is brought to where the use is cast from, and struck wherever that leaves it.
-	if (DragsItsTargetFromCm() > 0.0f && !Targets.IsEmpty() && IsValid(Targets[0]))
+	// NOT A BOSS, which is struck where it stands (the approved page).
+	const ACataclysmEnemyCharacter* const Brought =
+		Targets.IsEmpty() ? nullptr : Cast<const ACataclysmEnemyCharacter>(Targets[0]);
+	if (DragsItsTargetFromCm() > 0.0f && !Targets.IsEmpty() && IsValid(Targets[0]) && !(Brought && Brought->IsBoss()))
 	{
 		FCataclysmPullRules Rules = PullRules();
 		Rules.bStaysAPull = true;
@@ -3034,6 +3037,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// A COPY CAST FROM ITS OWN PLACE MOVES NOBODY TOWARD WHAT IT STRUCK, so its blow keeps its pull.
 	const bool bPullsTheUser = !bFreeRepeatHasOrigin && PullsYouToTheFarthest();
 	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser || Params.bPullsToFarthest);
+	// AND A STRIKE THAT A ROW PUTS AT A POINT PULLS TO THAT POINT: "Many Arms comes out of a point up to 10 meters away and drags
+	// everything there, not to you" (VOI-WHP-U-1, approved by the owner 2026-12-23; `StrikeCastAtAimMetresStat`). NOT WHERE ITS
+	// USER STANDS ON THE POINT, whose body the enemy would be drawn into: the pull to its user goes to the same place.
+	const bool bPullsToItsPoint = bStrikesAtAFixedPoint && !bLeftAsAStormThisUse && CastAtAimCm() > 0.0f
+		&& FVector::Dist2D(FixedStrikePoint, Self->GetActorLocation()) > 100.0f;
+	TGuardValue<TOptional<FVector>> ToItsPoint(
+		PullsThisUseToward, bPullsToItsPoint ? TOptional<FVector>(FixedStrikePoint) : PullsThisUseToward);
 	TMap<AActor*, FVector> StoodAt;
 	if (Params.bPullsToFarthest)
 	{
@@ -11519,6 +11529,8 @@ static TAutoConsoleVariable<float> CVarMovementDirectionRoll(
 	TEXT("Pins the direction, 0-360 degrees, a random-direction enchantment sends a movement skill. Negative rolls for real."),
 	ECVF_Default);
 
+const TCHAR* UCataclysmMovementSkill::PullsToItsArrivalStat = TEXT("pulls_to_its_arrival");
+
 float UCataclysmMovementSkill::WornRowStat(const TCHAR* RiderStat) const
 {
 	const AActor* Self = Avatar();
@@ -13208,14 +13220,20 @@ void UCataclysmMovementSkill::ActivateAbility(
 		// TO THE POINT IT LEFT, for a blink stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21): the
 		// blow's own Pull, aimed there for as long as the blow lands. THE ENEMY NEAREST THAT POINT FIRST, so none is stopped
 		// by the body of one that has yet to go the same way.
+		//
+		// OR TO WHERE IT ARRIVED, WHEN A ROW SAYS SO (`PullsToItsArrivalStat`, 2026-12-23). NAMED ONLY FOR A COPY CAST FROM ITS
+		// OWN PLACE: with no point named the pull goes to the user, who stands there now, and ends against their body.
+		const bool bToItsArrival = Params.bPullsToStart && WornRowStat(PullsToItsArrivalStat) > 0.0f;
+		const FVector PullsTo = bToItsArrival ? ArrivedAt : Start;
+		const bool bNamesThePoint = Params.bPullsToStart && (!bToItsArrival || bFreeRepeatHasOrigin);
 		TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
-											   Params.bPullsToStart ? TOptional<FVector>(Start) : TOptional<FVector>());
+											   bNamesThePoint ? TOptional<FVector>(PullsTo) : TOptional<FVector>());
 		if (Params.bPullsToStart)
 		{
-			Targets.Sort([&Start](const AActor& A, const AActor& B)
+			Targets.Sort([&PullsTo](const AActor& A, const AActor& B)
 			{
-				return FVector::DistSquared2D(A.GetActorLocation(), Start)
-					< FVector::DistSquared2D(B.GetActorLocation(), Start);
+				return FVector::DistSquared2D(A.GetActorLocation(), PullsTo)
+					< FVector::DistSquared2D(B.GetActorLocation(), PullsTo);
 			});
 		}
 		// THE AREA IT STRIKES: round both ends for a blink that searched both, and round one for the rest. NONE for a trade

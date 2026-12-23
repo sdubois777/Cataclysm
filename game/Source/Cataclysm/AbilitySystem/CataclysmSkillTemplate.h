@@ -766,9 +766,11 @@ public:
 	 * AND, LAST, A NAIL for a row stating `CritChanceAgainst`: issue #2885, the Death Crossbow draft's C1, slice DS5, the
 	 * Crossbow's Coffin Nail (`UCataclysmCoffinNails::DriveInto`), in the firer's name.
 	 *
+	 * @param BurstsAt  the middle of the burst that struck it, for `PullsToWhereItBurstsStat`; unset for a contact in flight
 	 * @return whether the contact pinned the target, for a line `OnDeath=Release` binds when the shot finishes
 	 */
-	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
+	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false,
+								   const TOptional<FVector>& BurstsAt = TOptional<FVector>()) const;
 
 	/**
 	 * For a row stating `PullsNeighboursWithin`: draw every enemy but `Struck` within that distance of `Where`, widened by
@@ -2595,6 +2597,10 @@ protected:
 	 */
 	TOptional<FVector> PullsThisUseToward;
 
+	/** The middle of the burst whose contact is being laid now, and unset otherwise. Set by `LayWhatALandedShotCarries`, which
+	 *  changes nothing of the skill, and read by `ApplyForcedMovementTo` for `PullsToWhereItBurstsStat`. */
+	mutable TOptional<FVector> ItsShotBurstsAt;
+
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
 	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
@@ -2704,6 +2710,19 @@ public:
 	static const TCHAR* LeavesAHoleSecondsStat;
 	static const TCHAR* HoleDrawsWithinMetresStat;
 	static const TCHAR* HoleDrawsMetresPerSecondStat;
+
+	/**
+	 * WHERE A SKILL'S OWN PULL GOES INSTEAD, three stats that are 1 or absent, approved by the owner 2026-12-23. Each changes
+	 * the place alone; who is pulled is the skill's. No gameplay attribute.
+	 *
+	 * `pulls_to_where_it_bursts`: "Dark Star drags enemies to its own center instead of toward you" (VOI-GS-S-1), for a shot
+	 * that flies. THE WHOLE WAY: the 3 metres of its own row are "toward you", which this replaces.
+	 */
+	static const TCHAR* PullsToWhereItBurstsStat;
+
+	/** `pulls_to_its_user`: "The arms of Snatch bring what they seize to your feet instead of to the point" (VOI-WHP-S-1), for a
+	 *  row stating `PullsToLandingPoint=1`: to where the use is cast from, which for a gadget's copy is the gadget. */
+	static const TCHAR* PullsToItsUserStat;
 
 	/** Leave such a hole at `Where`. Null, with nothing left, for a user without the rows. */
 	ACataclysmGroundZone* LeaveAHoleAt(const FVector& Where) const;

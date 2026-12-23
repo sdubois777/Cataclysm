@@ -383,4 +383,197 @@ bool FCataclysmVoidCollapseHoleTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDarkStarCentreTest,
+	"Cataclysm.VoidDragEnchantment.DarkStarDragsWhomItCatchesToWhereItBursts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Dark Star drags enemies to its own center instead of toward you". It bursts 10 m ahead. A creature 3 m beside that point
+ * ends on it. THE CONTROL: without the row it goes 3 m toward its user and not to the point.
+ */
+bool FCataclysmVoidDarkStarCentreTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point = DragMetres(10.0f, 0.0f);
+	const FVector Side = DragMetres(10.0f, 3.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Beside(World, Side);
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature PlainBeside(World, DragWithoutTheRow + Side);
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
+	UCataclysmProjectileSkill* PlainSkill = Plain.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Greatsword_Special"));
+	if (!TestTrue(TEXT("set-up: Dark Star is granted twice"), Skill && PlainSkill)
+		|| !TestEqual(TEXT("set-up: the row gives one line"),
+					  WearVoidRow(User, TEXT("Positive_Dark_Star_drags_enemies_to_its_own_center_instea")), 1))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("control: and without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Point));
+	LastVoidFlyEveryShot(World);
+	TestTrue(TEXT("both are struck"), Beside.Lost() > 0.0f && PlainBeside.Lost() > 0.0f);
+	TestTrue(FString::Printf(TEXT("with the row it ends where the sphere burst (%.0f cm from it)"), Beside.From(Point)),
+			 Beside.From(Point) < 20.0f);
+	const float SideCm = static_cast<float>(Side.Size2D());
+	TestEqual(TEXT("control: without it, 3 m nearer the user"), PlainBeside.From(DragWithoutTheRow),
+			  SideCm - 3.0f * LastVoidMetre, 10.0f);
+	TestTrue(TEXT("control: and not at the point"), PlainBeside.From(DragWithoutTheRow + Point) > 150.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidVanishingPointArrivalTest,
+	"Cataclysm.VoidDragEnchantment.VanishingPointDragsWhomItStrikesToWhereItsUserArrives",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Vanishing Point drags the enemies it strikes to where you arrive, not to where you left". A fighter whose body stops a
+ * creature blinks 10 m east. One 3 m north of where they left is struck and ends beside them. THE CONTROL: without the row
+ * it ends where they left.
+ */
+bool FCataclysmVoidVanishingPointArrivalTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Arrival = DragMetres(10.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature LeftBehind(World, DragMetres(0.0f, 3.0f));
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature PlainLeftBehind(World, DragWithoutTheRow + DragMetres(0.0f, 3.0f));
+	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Spear_Movement"));
+	UCataclysmMovementSkill* PlainSkill = Plain.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Spear_Movement"));
+	if (!TestTrue(TEXT("set-up: Vanishing Point is granted twice"), Skill && PlainSkill)
+		|| !TestEqual(TEXT("set-up: the row gives one line"),
+					  WearVoidRow(User, TEXT("Positive_Vanishing_Point_drags_the_enemies_it_strikes_to")), 1))
+	{
+		return false;
+	}
+	User.BlockBodies();
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Arrival));
+	TestTrue(TEXT("its user arrives"), FVector::Dist2D(User.Actor->GetActorLocation(), Arrival) < 5.0f);
+	TestTrue(TEXT("the enemy where they left is struck"), LeftBehind.Lost() > 0.0f);
+	TestTrue(FString::Printf(TEXT("and brought to them (%.0f cm away)"), LeftBehind.From(Arrival)),
+			 LeftBehind.From(Arrival) < LastVoidHeapedCm);
+	TestTrue(TEXT("beside their body and not inside it"), LeftBehind.From(Arrival) > 34.0f);
+	TestTrue(TEXT("control: it is used without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Arrival));
+	TestTrue(TEXT("control: and brings it to where they left"), PlainLeftBehind.From(DragWithoutTheRow) < 5.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidManyArmsAtAPointTest,
+	"Cataclysm.VoidDragEnchantment.ManyArmsComesOutOfThePointAimedAtAndDragsThereAndNotToItsUser",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Many Arms comes out of a point up to 10 meters away and drags everything there, not to you". Aimed 10 m ahead: the first
+ * lash strikes a creature 7 m beside the point and drags it 2 m toward the point. One 6 m behind the
+ * user is left alone. The second lash, half a second later, drags it 1 m more. THE CONTROL: without the row the one behind
+ * the user is struck and the far one is not.
+ */
+bool FCataclysmVoidManyArmsAtAPointTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point = DragMetres(10.0f, 0.0f);
+	const FVector FarAt = DragMetres(10.0f, 7.0f);
+	const FVector BehindAt = DragMetres(-6.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Far(World, FarAt);
+	FLastVoidCreature Behind(World, BehindAt);
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature PlainFar(World, DragWithoutTheRow + FarAt);
+	FLastVoidCreature PlainBehind(World, DragWithoutTheRow + BehindAt);
+	UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Ultimate"));
+	UCataclysmStrikeSkill* PlainSkill = Plain.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Whip_Ultimate"));
+	if (!TestTrue(TEXT("set-up: Many Arms is granted twice"), Skill && PlainSkill)
+		|| !TestEqual(TEXT("set-up: the row gives one line"),
+					  WearVoidRow(User, TEXT("Positive_Many_Arms_comes_out_of_a_point_up_to_10_meters_a")), 1))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("the one 7 m from the point is struck"), Far.Lost() > 0.0f);
+	TestEqual(TEXT("and dragged 2 m toward the point"), Far.From(Point), 5.0f * LastVoidMetre, 5.0f);
+	TestEqual(TEXT("control: the one behind its user is not struck"), Behind.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor moved"), Behind.From(BehindAt), 0.0f, 1.0f);
+	TestTrue(TEXT("control: it is used without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Point));
+	TestTrue(TEXT("control: and strikes the one behind its user"), PlainBehind.Lost() > 0.0f);
+	TestEqual(TEXT("control: and not the far one"), PlainFar.Lost(), 0.0f, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestEqual(TEXT("the second lash drags it 1 m more"), Far.From(Point), 4.0f * LastVoidMetre, 5.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSnatchToYouTest,
+	"Cataclysm.VoidDragEnchantment.SnatchBringsWhatItSeizesToItsUserAndHoldsItThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "The arms of Snatch bring what they seize to your feet instead of to the point". Aimed 10 m ahead, a creature 2 m from the
+ * point is struck, ends at its user's feet and is held there. THE CONTROL: without the row it ends on the point.
+ */
+bool FCataclysmVoidSnatchToYouTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Point = DragMetres(10.0f, 0.0f);
+	const FVector Near = Point + DragMetres(0.0f, 2.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Seized(World, Near);
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature PlainSeized(World, DragWithoutTheRow + Near);
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Whip_Special"));
+	UCataclysmProjectileSkill* PlainSkill = Plain.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Whip_Special"));
+	if (!TestTrue(TEXT("set-up: Snatch is granted twice"), Skill && PlainSkill)
+		|| !TestEqual(TEXT("set-up: the row gives one line"),
+					  WearVoidRow(User, TEXT("Positive_The_arms_of_Snatch_bring_what_they_seize_to_your")), 1))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+	TestTrue(TEXT("the enemy is struck"), Seized.Lost() > 0.0f);
+	TestTrue(FString::Printf(TEXT("and brought to its user (%.0f cm away)"), Seized.From(FVector::ZeroVector)),
+			 Seized.From(FVector::ZeroVector) < LastVoidHeapedCm);
+	TestTrue(TEXT("and held there"), UCataclysmSkillEffects::IsPinned(Seized.Actor));
+	TestTrue(TEXT("control: it is used without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + Point));
+	TestTrue(TEXT("control: and brings it to the point"), PlainSeized.From(DragWithoutTheRow + Point) < 20.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

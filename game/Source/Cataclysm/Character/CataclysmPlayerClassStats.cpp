@@ -1461,6 +1461,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("leaves_a_hole_seconds"),
 		TEXT("hole_draws_within_metres"),
 		TEXT("hole_draws_metres_per_second"),
+		// WHERE A SKILL'S OWN PULL GOES INSTEAD, each 1 or absent: "Dark Star drags enemies to its own center instead of toward
+		// you" (VOI-GS-S-1), "The arms of Snatch bring what they seize to your feet instead of to the point" (VOI-WHP-S-1), both
+		// read by UCataclysmSkillTemplate::ApplyForcedMovementTo; "Vanishing Point drags the enemies it strikes to where you
+		// arrive, not to where you left" (VOI-SPR-M-1), read by UCataclysmMovementSkill::ActivateAbility.
+		TEXT("pulls_to_where_it_bursts"),
+		TEXT("pulls_to_its_user"),
+		TEXT("pulls_to_its_arrival"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

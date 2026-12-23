@@ -1610,7 +1610,11 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			{
 				if (const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get()))
 				{
-					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical))
+					// AND WHERE ITS BURST IS, WHEN THIS CONTACT IS PART OF ONE, for a row that pulls to it (Dark Star, 2026-12-23).
+					const TOptional<FVector> BurstsAt = BurstArea.IsSet() && !BurstArea->Centres.IsEmpty()
+						? TOptional<FVector>(BurstArea->Centres[0])
+						: TOptional<FVector>();
+					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical, BurstsAt))
 					{
 						PinnedAlongItsFlight.AddUnique(Target);
 					}
