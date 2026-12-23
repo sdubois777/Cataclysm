@@ -2321,7 +2321,7 @@ The chance summed is the total across every source: affixes, gems, keystones and
 
 | Effect | What it does | Magnitude scales |
 | :-- | :-- | :-- |
-| Bleed | 20 damage a second for 5 seconds, ticking only while the target moves and stopping after 4 seconds of movement | The damage |
+| Bleed | 20 damage a second for 5 seconds, and double damage while the target moves | The damage |
 | Poison | 20 damage a second for 8 seconds | The damage |
 | Disease | 12 damage a second for 6 seconds, and on the target's death it spreads its remaining duration to the 2 nearest enemies within 5 metres | The damage |
 | Burn | 25 damage a second for 4 seconds | The damage |
@@ -2355,18 +2355,18 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 | :-- | :-- | :-- |
 | Burn | A target dying quickly | Shortest at 4 seconds and the highest rate, so the most of it lands before the target dies |
 | Poison | A long fight | Longest at 8 seconds and a lower rate, so it only pays out in full against something that survives |
-| Bleed | A target that has to chase or flee | Ticks only while the target moves, so it is worth nothing against one holding still |
+| Bleed | A target that has to chase or flee | Deals double damage while the target moves: 200 over its 5 seconds against a moving target, the most of any ailment with a flat figure, and 100 against one holding still. Deals nothing while the target has energy shield |
 | Disease | A pack | Spreads its remaining duration on the target's death, so its value rises with how many enemies stand together |
 | Void Splinter | A large health pool | A share of the target's health rather than a flat amount, so it is the only one indifferent to how big the target is |
 | Necrosis | A target that heals | Denies healing and turns it into damage, so it is worth nothing against something that never heals |
 
   
 
-**A worked example of why this is not just flavour.** At difficulty tier 8 a Common enemy has about 3,238 effective health and a geared character deals about 2,363 damage a second, so that enemy lives about 1.4 seconds. Burn delivers 35 of its 100 in that time and poison delivers 28 of its 160. Against a Boss with about 40,048 effective health, which survives about 17 seconds, both deliver in full and poison's 160 beats burn's 100 outright — while bleed delivers nothing at all if the boss holds still. The ordering reverses between the two fights, which is the property being designed for.
+**A worked example of why this is not just flavour.** At difficulty tier 8 a Common enemy has about 3,238 effective health and a geared character deals about 2,363 damage a second, so that enemy lives about 1.4 seconds. Burn delivers 35 of its 100 in that time and poison delivers 28 of its 160. Against a Boss with about 40,048 effective health, which survives about 17 seconds, both deliver in full and poison's 160 beats burn's 100 outright — while bleed delivers 100 if the boss holds still and 200 if it moves all the time, so against a boss that keeps walking bleed beats poison. The ordering reverses between the two fights, which is the property being designed for.
 
   
 
-**All six conditions are built.** Necrosis's healing denial is built, issue #920, ruled 2026-10-31: a carrier of Necrosis regains no health from any heal, whether regeneration, leech, a potion, a skill's heal or a creature's or a floor's, and what each heal would have restored is owed instead. Its mana and its energy shield are untouched. What is owed is the heal after the healing received multipliers, held to the room left under the carrier's healing ceiling. The total owed while the Necrosis held, which a refresh or a stronger Necrosis replacing it lets keep growing, is dealt as plain damage over time, one tick a second, over the 5 seconds after the Necrosis ends, whether it runs out, is cleansed or is ended any other way; a carrier that died first takes nothing more. Once it is being dealt, a cleanse does not remove it and a refresh of its applier's other damage over time does not lengthen it, because the denial has already happened and it deals exactly what was denied. Bleed's movement gate is built, issue #918, ruled 2026-10-31: a tick lands only while the movement sampler last saw the target moving, a knockback or a pull included, and a bleed stops ticking once it has ticked through 4 seconds of movement, counted as moving ticks times the tick's period so the damage over time frequency stat still fits more ticks in. Its 5 second window runs whether the target moves or not, so a target that stands still for all of it takes nothing. The Masochist's converted damage, laid as a bleed by The Breaking Point, is not gated: that bleed is damage already taken and deferred, not cancelled. `docs/DECISIONS.md` has the entry. Disease's spread on death is built, issue #919, on the project owner's answer of 2026-10-06: the 2 nearest enemies within 5 metres of the body, a count and a distance `docs/DECISIONS.md` records as a judgement. Void Splinter is built, under the project owner's answer on issue #915.
+**All six conditions are built.** Necrosis's healing denial is built, issue #920, ruled 2026-10-31: a carrier of Necrosis regains no health from any heal, whether regeneration, leech, a potion, a skill's heal or a creature's or a floor's, and what each heal would have restored is owed instead. Its mana and its energy shield are untouched. What is owed is the heal after the healing received multipliers, held to the room left under the carrier's healing ceiling. The total owed while the Necrosis held, which a refresh or a stronger Necrosis replacing it lets keep growing, is dealt as plain damage over time, one tick a second, over the 5 seconds after the Necrosis ends, whether it runs out, is cleansed or is ended any other way; a carrier that died first takes nothing more. Once it is being dealt, a cleanse does not remove it and a refresh of its applier's other damage over time does not lengthen it, because the denial has already happened and it deals exactly what was denied. **Bleed deals double while its target moves**, issue #2929, the owner, 2026-11-25: "Correction, bleeds still tick, their magnitude increases against moving targets though". Each tick asks for itself: it deals double when the movement sampler last saw the target moving, a knockback or a pull included, and its single figure otherwise, for the whole of its time. The rule is the same for a bleed on the player. What a bleed has left, which some effects deal at once, is counted at the single figure. The Masochist's converted damage, laid as a bleed by The Breaking Point, is never doubled: that bleed is damage already taken and deferred. Until 2026-12-23 a bleed ticked only while its target moved and stopped after 4 seconds of it (issue #918). `docs/DECISIONS.md` has the entry. Disease's spread on death is built, issue #919, on the project owner's answer of 2026-10-06: the 2 nearest enemies within 5 metres of the body, a count and a distance `docs/DECISIONS.md` records as a judgement. Void Splinter is built, under the project owner's answer on issue #915.
 
   
 
@@ -2461,18 +2461,22 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 | Greatsword | Strike | 2.7 m | 140° |
 | Whip | Strike | 3 m | 45° |
 | Spear | Strike | 3.3 m | 40° |
-| Staff | Projectile | 7.2 m | — |
-| Wand | Projectile | 8.4 m | — |
-| Crossbow | Projectile | 10 m | — |
-| 2H Crossbow | Projectile | 12 m | — |
+| Staff | Projectile | 12 m | — |
+| Wand | Projectile | 12 m | — |
+| Crossbow | Projectile | 14 m | — |
+| 2H Crossbow | Projectile | 14 m | — |
 
   
 
-**Every one of these is exactly 0.6 times that weapon's designed Heavy reach, for the ten weapons that have a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
+**Each melee reach is exactly 0.6 times that weapon's designed Heavy reach, for the eight melee weapons that had a designed Heavy to compare against.** That was not fitted — it fell out of the contact-distance rule above and was noticed afterwards, which is two independent derivations agreeing. Since the arc is unchanged, every melee basic attack covers 36% of its Heavy's area.
 
   
 
-**Three of the thirteen could not be checked that way and are judgements**: the Spear, the Crossbow and the 2H Crossbow have no designed Heavy attack of any shape anywhere in the matrix.
+**The Spear's could not be checked that way and is a judgement**: it had no designed Heavy attack of any shape when its reach was chosen.
+
+  
+
+**The four ranged reaches are 12 and 14 metres since 2026-12-23** (issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948)); they were 7.2, 8.4, 10 and 12. From the middle of a 16:9 screen to its side edge is 8 metres, so a Staff's or a Wand's shot reaches 1.5 times that and a Crossbow's 1.75 times. Path of Exile and Diablo III let a basic shot fly about 1.8 times it. No basic attack reaches farther than 14 metres; four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate. An enemy struck from beyond its own notice distance goes after the attacker ("How an enemy notices the player").
 
   
 
@@ -5021,7 +5025,7 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Volatile | Dungeon modifiers change every floor. |
 | Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. |
 
-Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Elite; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?"
+Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Sacrificial; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?" Demonic's was Elite until the owner changed it, 2026-12-02, verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers."
 
   
 
@@ -6788,7 +6792,7 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
-**Ruled 2026-12-06, not yet built.** Today every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Ruled 2026-12-06, built in part on 2026-12-23.** BUILT, with the ranged weapons' longer reach: being hit, the call and the five seconds before it forgets. NOT YET BUILT: the cone, the 3 metre ring and walls; until then every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
   
 
@@ -6800,7 +6804,13 @@ The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes
 - **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
 - **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
 - **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
-- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Today an enemy drops its target at once and remembers nothing.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Until sight is built, the line of sight has no part in it.
+- **What the ruling left open, decided by the coordinating session on 2026-12-23:**
+  - any damage somebody hostile deals counts as being hit, a tick of burning or poison too, and every further damage starts the 5 seconds anew;
+  - the attacker is the minion or thrall that dealt the damage; for a trap, a gadget, burning ground and every other device it is the player;
+  - as long as nothing hostile is within its notice distance the enemy goes after the attacker, and once something is, it chooses the nearest;
+  - only an enemy that saw somebody itself, or was struck itself, calls, once, at the moment it notices; one that was called calls nobody;
+  - while the player has vanished nothing chooses them, and if that ends within the 5 seconds the enemy goes after them.
 - **Who keeps the radius, whichever way it faces:**
   - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
   - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
@@ -7389,7 +7399,7 @@ That ceiling is why the stomp is a ring. A slow-turning enemy whose only heavy a
 
   
 
-**14 metres**, which is the longest range any player attack reaches: Emberbolt on the wand and Hellbrand on the greatsword both state `Range=14` in `game/Data/WeaponSkills.csv`, and no attack states more.
+**14 metres**. No basic attack of the player reaches farther, and Emberbolt on the wand and Hellbrand on the greatsword state `Range=14` in `game/Data/WeaponSkills.csv` too. Four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate.
 
   
 
@@ -8002,16 +8012,17 @@ it means.
 
 - **A Rift is the Demonic Quest dungeon**: "Rift = Quest dungeon (Recommended)". Sealing a Rift is clearing it, and
   one sealed Rift is one of Demonic's 10 quest objectives, as one cleared Quest dungeon is one objective. The Quest
-  dungeon rules hold for it: it is Elite (a boss at every floor's exit), it hits its city on its timer, and it moves
-  when its city falls.
+  dungeon rules hold for it: it is Sacrificial (two modifiers a difficulty tier, and one boss, at the last floor's
+  exit), it hits its city on its timer, and it moves when its city falls.
 - **A Rift is four floors deep, with one altar on each floor.** The owner, later the same day: "Rift are quest
   dungeons yes, but we determined they have 4 pillars the player needs to destroy. So... let's make them 4 floors? Is
   that reasonable? Their difficulty would need to be increased a decent amount, but that seems fair to me." And:
   "Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter." Its
-  timer is the ordinary depth-scaled Quest timer for four floors. **Its added difficulty is eight dungeon modifiers
-  and nothing else**, the owner's chosen option the same day, verbatim "(b) 8 modifiers only (Recommended)": its
-  floors are an ordinary four-floor dungeon's, and every Rift carries eight modifiers ("Also, I think we should make
-  it so Rifts always have 8 dungeon modifiers. Keep it spicy"). Written in slice B2.
+  timer is the ordinary depth-scaled Quest timer for four floors. **Its added difficulty is a Sacrificial dungeon's,
+  double the modifiers**: 2 at difficulty tier 1, 8 at tier 4, 16 at tier 8. The owner, 2026-12-02 (issue #3028),
+  verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be
+  sacrificial dungeons. Same effect, less overwhelming on low tiers." This replaced the rule that every Rift carries
+  eight.
 - **Where the altars stand**: "One per floor, spread (Recommended)": altar i on floor ceil(i x floors / 4), the spread
   ruled for a Fallen City's bosses on 2026-10-29; a Rift of fewer than four floors puts the rest on its last floor. At
   four floors that is one altar on each floor. The spread is kept for a Rift of any other depth -- one Demonic sent
@@ -8035,10 +8046,10 @@ it means.
 
 What is written for the game and not yet built or run: the four altars, their seals and the boss's, the panel line
 and the saved state (issue #51 slice B1); and the Rift on the empire map in the paragraph below, its four-floor
-depth, its eight modifiers, where it opens, the 5-day spawn, the surge on a death and the map's marks (slice B2).
+depth, its modifiers, where it opens, the 5-day spawn, the surge on a death and the map's marks (slice B2).
 The two are built and run together in one window.
 
-**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), whatever a city's floor upgrades or the empire upgrade tree would add, with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It always carries eight dungeon modifiers ("Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy"), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's ("(b) 8 modifiers only (Recommended)"). At difficulty tier 1 a Rift never draws the Demonic Guide among its eight; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
+**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), whatever a city's floor upgrades or the empire upgrade tree would add, with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It is a Sacrificial dungeon and carries double the modifiers, two a difficulty tier (the owner, 2026-12-02, issue #3028; until then it always carried eight), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's. A Rift saved before that change is Elite with eight modifiers and stays so until it is sealed. At difficulty tier 1 a Rift never draws the Demonic Guide; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written, with eight modifiers and not again since: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
 
   
 

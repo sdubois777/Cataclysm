@@ -837,9 +837,8 @@ public:
 	/**
 	 * Make this patch travel, in centimetres per second along each axis.
 	 *
-	 * WHAT ASKS FOR IT. Funereal Procession: "A slow-moving line of spectral
-	 * pallbearers moves through the dungeon; contact causes heavy damage and
-	 * fear." Nothing in the game could move an area. Issue #1649.
+	 * WHAT ASKS FOR IT: Swarm of Locusts' swarm, Divine Wrath's beam and the
+	 * skills whose patch sweeps along the ground. Issue #1649.
 	 *
 	 * ZERO MEANS IT STAYS WHERE IT WAS PUT, which is every patch in the game
 	 * before this and every one after it that does not ask otherwise.

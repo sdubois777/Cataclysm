@@ -28,8 +28,7 @@
  * EACH HAS A CONTROL that the reading is live: a blow somebody did deal is credited as before.
  *
  * PLAIN ACTORS, as `CataclysmConvertedDamageTotalTests.cpp` uses. A plain actor has no regeneration step, so a leech
- * payment is never paid out; what is read is whether one was made. And no movement sample ever reads one, so an
- * enemy told once that it moved stays moving, which lets a bleed laid on it tick.
+ * payment is never paid out; what is read is whether one was made.
  */
 namespace CataclysmConvertedDealtTest
 {
@@ -98,7 +97,7 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNotLeechedTest,
 
 	// A MASOCHIST WITH 10% LIFE LEECH CONVERTS A BLOW OF 100; ONE TICK OF 20 LANDS. Until this change the tick was
 	// credited to its instigator, the Masochist, which leeched 2 from it: one payment. Now it makes none. CONTROL: a
-	// character with the same leech lays an ordinary bleed of 20 a tick on a moving enemy, and its one tick makes one
+	// character with the same leech lays an ordinary bleed of 20 a tick on an enemy, and its one tick makes one
 	// payment.
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -113,7 +112,6 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNotLeechedTest,
 		const FConvertedDealtRig Enemy(World);
 		Masochist.Set(Vital::GetLifeLeechAttribute(), 10.0f);
 		Leecher.Set(Vital::GetLifeLeechAttribute(), 10.0f);
-		Enemy.AbilitySystem->NoteMovedMetres(1.0f);
 		Masochist.ConvertingFromNow();
 		const float Before = Masochist.HealthHeld();
 		if (!TestTrue(TEXT("set-up: the window is open"), Masochist.AbilitySystem->IsConvertingDamageToBleeding())

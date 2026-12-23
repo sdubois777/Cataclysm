@@ -469,6 +469,270 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 
 ---
 
+## 2026-12-23 — Requiem and Grave Return, the two Death wand skills that were behind, deal more
+
+**SAID FIRST.** This is arithmetic from the tables. Nobody has played it. It leaves out minions, healing and the Fervour a character gains, and how
+long a fight really lasts.
+
+**The owner, 2026-12-02, issue [#3019](https://github.com/sdubois777/Cataclysm/issues/3019), about beginning with a Death wand:** "extremely weak...
+to the point where it isn't fun to play with". Ruled by the coordinating session on 2026-12-23, from the measurement below.
+
+All figures are percent of weapon damage. A second is one use divided by its cooldown, or by its swing for a Heavy. A pack is five enemies close
+together. There is no War wand, so War is the middle value of all its skills of the slot.
+
+| Slot | Death wand | Demonic wand | Middle of Demonic | Middle of War |
+| :-- | :-- | :-- | :-- | :-- |
+| Heavy, one enemy, a second | Hungering Soul 293 | Malefice 293 | 235 | 259 |
+| Special, one enemy, a second | Restless Spirits 189 | Whisper of Madness: no direct damage | 101 | 150 |
+| Movement, one enemy, a second | Grave Return 21, **now 31** | Foul Wake 45 | 34 | 26 |
+| Movement, pack, a second | Grave Return 31, **now 46** | Foul Wake 89 | 55 | 40 |
+| Ultimate, one enemy, one use | Requiem 438, **now 700** (at 75 Fervour) | Anathema 362 | 432 | 689 |
+| Ultimate, one enemy, a second | Requiem 28, **now 45** | | | |
+| Ultimate, pack, a second | Requiem 70, **now 112** | Anathema 41 | 41 | 48 |
+
+- **Requiem deals 400%, and 1% more for every Fervour spent, to at most 1,100%.** It was 250% and at most 700%. Between 50 and 100 Fervour that is 600%
+  to 800%, about the middle of War's Ultimates.
+- **Grave Return's burst deals 150%** instead of 100%, the most a Movement skill may deal.
+- **Requiem keeps its price: 117 mana and 15.6 seconds. A judgement by the session that built it.** The cost method, which reads the damage alone, asks 188
+  mana and 25 seconds for it now, and at that price it would deal no more in a second than before. Requiem also spends ALL Fervour, which the method
+  does not count. **What speaks against it: against a pack it now deals 112 in a second, more than twice the middle of War's Ultimates.**
+- **Grave Return follows the method**: 22 mana instead of 17.
+- **NOT CHANGED, and the largest gap of all: the weapon.** At +0 one Wand has 15 attack damage, two have 30, and a Greataxe has 58. Every one-handed weapon
+  stands like that and not only the wand. It is the owner's question.
+- No genre research was done for this: the figures were set by comparing the game's own skills of the same slot.
+
+---
+
+## 2026-12-23 — The Wand and the Whip are drawn in the hand, with our own models
+
+**SAID FIRST.** Nobody has seen either in the game, and the import of the two models had not run when this was written. Until the files are in
+`game/Content/Models/Weapons`, the hand stays empty and the log says so.
+
+**The owner, 2026-12-05, issue [#3180](https://github.com/sdubois777/Cataclysm/issues/3180), verbatim:** "second weapon is a wand, but there isn't a
+wand in my second hand." The weapons pack has nothing suitable for either, so both rows of the sheet Weapon Meshes said None.
+
+- Both rows name a model of our own. Scale 1 and a grip of nought: the hand holds the model's origin, and its length points along +Z, as every weapon
+  held at its origin points.
+- Only the Fist draws nothing now, on purpose.
+- `/Game/Models` is on the list of folders the packaged game takes whole, because these models are loaded by path. The coffin of Funereal Procession
+  needs it too.
+- No genre research applies: this is a picture for a weapon that exists, not a mechanic.
+
+---
+
+## 2026-12-23 — Funereal Procession is six Boss pole-bearers who carry a coffin to the way out of each floor, and it pays its loot once
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it has run yet. **On about one floor in ten the walk is over in less than two minutes**, so
+a player who does not look at the floor map can miss it on that floor. The bearers are Wraiths until Death has a body of its own for them.
+
+**The owner, 2026-12-02, issue [#3025](https://github.com/sdubois777/Cataclysm/issues/3025), verbatim:** "Funeral Procession doesn't do anything and
+takes too long to spawn. I think instead we should make it so 6 Boss creatures escort a coffin through the dungeon. The coffin should drop items and
+should have significantly increased loot rarity along with the pole bearers. Make it spawn at some random point on the floor and move towards the exit.
+If it gets to the exit, it does it again on the next floor. If not, it's defeated and stops spawning so the player can only claim the loot once. Make
+the coffin immune to damage until the 6 boss poll bearers are defeated." This REPLACES the rule of 2026-09-25: a line that burned and feared the player
+it touched every sixty seconds.
+
+**The rule.** The figures are the coordinating session's of this day.
+
+| | |
+| :-- | :-- |
+| Where it begins | A random place at least half the floor's longest walk from the way out, which cannot be seen from the entrance |
+| How fast | 0.8 m a second |
+| Who fights | Nobody, until one of them is struck: a blow at the coffin alone begins nothing. Then that one and the two nearest it; the other three stay at the coffin |
+| When the others join | When the first three are dead, or when one of the others is struck later than the first second, whether it lives or dies of the blow |
+| When they walk on | After 10 seconds with nobody to fight. They keep their wounds |
+| The coffin | Cannot be hurt, and nobody goes for it, until all six are dead. Then it has the health of one Common Wraith of that floor |
+| Each bearer drops | What a Boss drops, and one certain item one step below the difficulty tier's best rarity |
+| The coffin drops | Four certain items: two of the tier's best rarity and two one step below |
+| The next floor | Has those that are still alive, at full health. The dead stay dead |
+| At a barrier of Lightforged Walls | It stands still before one that is shut and walks on when it opens. It can be attacked there as everywhere |
+| It does not walk | In a Horde arena and on a Cataclysm boss's floor. Those who are left walk again on the floor after |
+
+- The floor map marks the coffin from the moment the floor begins, seen or not, and the mark moves with it. The panel says what they are doing.
+- At the way out of the last floor they are gone, with the loot.
+- A save keeps how far they have walked and what health each has left.
+
+**HOW LONG A PLAYER HAS**, measured on a Python copy of the floor generator, 400 floors of each kind and each of two seeds, without boss rooms:
+
+| Floor | Middle | Shortest | Under two minutes |
+| :-- | :-- | :-- | :-- |
+| Halls | 162 to 164 s | 95 s | 9 to 10% |
+| Caverns | 161 s | 64 to 77 s | 11 to 13% |
+
+**Research.** Diablo IV's treasure goblin is the nearest thing in the genre: it does not fight, it leaves if it is let go, and killing it first is what
+pays (https://www.thegamer.com/diablo-4-treasure-goblin-find-kill-loot-guide/). The mark on the map and the slow walk are what this one has in
+place of a goblin's short time, because six Bosses take longer to kill. NOT FOUND: a shipped game with a guarded coffin that crosses a floor. **The
+speed, the three that fight first and the ten seconds are our judgement.**
+
+**Judgements made while building it.**
+- **A blow in the first second on one that stays behind brings nobody more.** One area blow strikes several of them, and would always bring all six.
+- **A player who leaves the floor first finds the living ones on the next floor.** If all six are dead and the coffin was left unbroken, it is lost.
+- **In their places they walk through everybody and everybody through them**, so that nobody can hold the coffin up by standing in front of it. They are
+  solid when they fight. One that something holds back for three seconds is put in its place.
+- **The player's minions attack them as they attack any creature**, and so begin the fight.
+- **A bearer the player takes for their own counts as fallen**, and pays nothing.
+- **A bearer is a Boss but no floor's boss**: its death does not do what a dungeon rule ties to the floor's boss, such as clearing Raw Sewage. It does
+  count for Nihil's Embrace, which asks for any Boss.
+- **None of them is an illusion** where Illusory Enemies is active.
+- They hold the coffin's two poles in their hands. One bearer left alone carries it on its head.
+- **Its start and its way are chosen as if every barrier of Lightforged Walls were open**, so those walls do not put it in the last section, near the way
+  out. They lead round every statue and chasm, and round every shortcut's gate, open or shut, because some gates stay shut for the whole floor.
+- **No pillar or pit is raised on the way it has yet to walk**, because that would close it for good.
+- **The six are not the floor's own creatures**: Blood Gates and Rule of Chaos do not count them.
+- **A loaded floor's bearers have the modifiers they had.**
+
+**What went out of the code:** the line, its clock, its burn and its fear, with their figures and five tests.
+
+---
+
+## 2026-12-23 — Ranged basic attacks reach 12 and 14 metres, and an enemy struck from afar goes after whoever struck it
+
+**SAID FIRST.** Nobody has played it. **An enemy that loses sight of the player no longer stops at once: it goes on for five seconds.** That is felt in
+every fight and not only by ranged characters. Walls still do not hide anybody, because the sight cone is not built.
+
+**The owner's wish**, issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948): ranged basic attacks should reach farther. The figures are
+the coordinating session's.
+
+| Weapon | Until now | Now | Against the 8 m from the middle of a 16:9 screen to its side edge |
+| :-- | :-- | :-- | :-- |
+| Staff | 7.2 m | 12 m | 1.5 times |
+| Wand | 8.4 m | 12 m | 1.5 times |
+| Crossbow | 10 m | 14 m | 1.75 times |
+| Two-Handed Crossbow | 12 m | 14 m | 1.75 times; its bolt stays the wider one |
+
+No basic attack reaches farther than 14 m. Four skills reach 15 m and stay as they are: Death Warrant, Whisper of Madness, Quarry and Subjugate.
+
+**Research, read twice by the coordinating session.**
+- Path of Exile: a projectile flies at most 150 units, and the side edge of the screen is about 85 away, 1.8 times
+  (https://poedb.tw/us/markdown_raw?oldid=3669, the page carries no date).
+- Diablo III: Hungering Arrow, a basic skill, reaches 90 yards (https://maxroll.gg/d3/guides/god-ha-demon-hunter-guide); the whole length of the
+  screen is 100 yards (https://www.escapistmagazine.com/?p=58438). About 1.8 times.
+- Against too much: Blizzard corrected Rapid Fire with one ring in Diablo IV because it killed enemies off the screen
+  (https://news.blizzard.com/en-us/article/24140806/diablo-iv-patch-notes-1-3-1-5, under 1.4.2 there).
+- NOT FOUND: whether one-handed weapons reach less far than two-handed ones in those games, and any developer's word on a monster that is struck from
+  farther away than it notices. Players of Path of Exile 2 and Last Epoch say a hit provokes it; a player of Titan Quest says those near it come too.
+  **So the difference between 12 and 14 metres is our judgement.**
+
+**THE ENEMY THAT IS STRUCK.** Most enemies notice from 10 to 14 metres, so a longer reach alone would have let a player kill enemies that never move.
+The owner had ruled the answer on 2026-12-06 (issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188)), and this is the part the reach
+needs; `docs/Cataclysm_GDD_v2.md`, "How an enemy notices the player", has the rule and the coordinating session's five rulings of this day.
+
+- **Built:** an enemy that loses anything to damage notices whoever dealt it, calls the enemies within 6 metres that have a clear line to it, and goes
+  on for 5 seconds after the last damage, or after the last moment somebody hostile was within its notice distance.
+- **Not built, the rest of #3188:** the 120 degree cone, the 3 metre ring, walls, and so the "in its line of sight" half of forgetting.
+- **For whom not:** the Reaper and a Cataclysm arena's boss, which choose the player by rules of their own; a gadget, which stays where it is put; and
+  the player's minions and thralls, which choose by the player's threat table.
+
+**Judgements made while building it.**
+- **A blow that kills calls too.** Otherwise killing a group one by one, each with one blow, would bring nobody.
+- **The latest attacker is the one gone after** when several strike from afar.
+- **Damage that took nothing does not count**: an evaded blow, or one an immunity stopped. Damage a shield took does.
+- **A taunter, an order's target and what only a squadmate of War sees make nobody call**, unless they are within the enemy's own notice distance.
+- **Nothing of it is saved.** A floor that is loaded starts with enemies that have noticed nobody.
+
+---
+
+## 2026-12-23 — A bleed always ticks, and deals double damage while its target moves; nine Heavy skills state one to four points more or less for it
+
+**SAID FIRST.** Nobody has played it. **A bleed on the PLAYER doubles while the player walks too**, which is most of the time in a fight. Path of
+Exile 2 spares its players that; the owner's words name no exception, and one rule for both sides is what a player can learn.
+
+**The owner, 2026-11-25, issue [#2929](https://github.com/sdubois777/Cataclysm/issues/2929), verbatim:** "Correction, bleeds still tick, their
+magnitude increases against moving targets though". This REPLACES the rule of 2026-10-31 (#918), that a bleed ticks only while its target moves and
+stops after four seconds of movement.
+
+| Bleed of 20 a second for 5 seconds | Until now | Now |
+| :-- | :-- | :-- |
+| The target stands still | 0 | 100 |
+| The target moves all the time | 80 | 200 |
+| The target has energy shield | 0 | 0, unchanged |
+
+**THE SECOND HALF OF THE OWNER'S WISH WAS BUILT ALREADY**: "Bleed deals no damage while the target has energy shield", 2026-11-26, commit
+`00334e138` (#2945). A bleed's time runs on while the shield stands. Nothing changed there.
+
+**The rule.**
+- **Each tick asks for itself.** It deals double when the last movement sample, a quarter of a second at most before it, saw the target move. A
+  knockback and a pull count as movement, a blink does not, as before.
+- **`UCataclysmDebuffs::BleedDamageMultiplierWhileMoving` is the 2.0**, applied where the tick lands
+  (`UCataclysmVitalAttributeSet::PostGameplayEffectExecute`), before the target's defences. So it multiplies whatever the bleed's own figure is.
+- **What a bleed has left is counted at the figure of a target that stands still** (`UCataclysmSkillEffects::RemainingDamageOverTime`), and so is
+  what an effect deals of it at once. JUDGEMENT: nobody knows whether the target will move.
+- **The Masochist's converted damage is not doubled.** It is damage already taken, and its total is fixed.
+- **The dungeon modifier Blood Price is not touched**: its bleeding is a loss of its own and no bleed of `DoT_Bleed`.
+
+**WHAT WENT OUT OF THE CODE** with the four seconds: `BleedMovingSecondsCap`, `BleedMovingSeconds`, its restart by a refresh, the parameter
+`bHeldToABleedsMovement` and the ending of a spent bleed.
+
+**Files deleted:** `tools/tests/test_bleed_moving_seconds_cap_matches_the_design.py`, replaced by
+`test_bleed_doubles_while_moving_matches_the_design.py`.
+
+**THE DAMAGE METHOD COUNTED A BLEED AT HALF ITS TICKS** ("a bleed ticks only while its target moves", half the time). With the same half it is now
+worth 1.5 times its ticks (`BLEED_WORTH_OF_MOVEMENT` in `tools/skill_damage.py`), so a skill that lays a bleed gives up more of its blow:
+
+| Heavy skill | Until now | Now |
+| :-- | :-- | :-- |
+| Sundering Arc | 309% | 306% |
+| Siege Bolt | 297% | 293% |
+| Cleaving Blow | 327% | 326% |
+| Gut Wire | 288% | 284% |
+| Rending Strike | 331% | 328% |
+| Flaying Lash | 283% | 279% |
+| Gravetouch | 279% | 278% |
+| Searing Lash | 278% | 282% |
+| Wild Lash | 56% to 508% | 57% to 509% |
+
+The last two lay no bleed. The method never gives two skills the same figure, and theirs follow Flaying Lash's. Wild
+Lash's roll is written from the spread ruled on 2026-12-03, a fifth of the figure to nine fifths.
+
+**Research, 2026-12-23, from search summaries and not from the pages themselves.** Path of Exile: a bleed deals three times as much to a moving
+target, 210% a second in place of 70% (the wiki's page on bleeding; a developer's post in the official forum). Path of Exile 2: 100% more on a moving
+target, and never on a player character (Mobalytics' guide, the Path of Exile 2 wiki). No such bonus was found in Last Epoch or Diablo IV, and
+nothing either way for Torchlight Infinite. So the shape is the genre's, and double is Path of Exile 2's figure. The owner
+accepted double with the wish itself: "Your suggestion is fine with me, but I think the original design was that, and bleed does nothing against
+energy shield. It was my attempt at making dots unique."
+
+**One idea of the enchantment list loses its purpose**: "Gravetouch's Bleed hurts its enemy whether it moves or not, but lasts half as long"
+(DTH-FST-H-5, never built). `docs/Skill_Enchantments.md` says so.
+
+---
+
+## 2026-12-23 — Demonic's rifts are Sacrificial dungeons: two modifiers a difficulty tier in place of always eight, and a boss on the last floor only
+
+**SAID FIRST.** Nobody has played it. **Above difficulty tier 4 a rift now carries MORE than eight modifiers**: 10 at tier 5, 16 at tier 8. The
+simulation's figures for rifts of 2026-11-24 were measured with eight and not again since, except the walks: over 10,000 campaigns at tier 1 the
+middle walk to an Outpost, a Bulwark, a Sanctuary and the Pillar is 6, 15, 4 and 125 days, as it was, and the middle campaign lasts 165 days where it
+lasted 163.5.
+
+**The owner, 2026-12-02, issue [#3028](https://github.com/sdubois777/Cataclysm/issues/3028), verbatim:** "I know we just changed demonic rifts to
+always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." This REPLACES
+the owner's rulings of 2026-11-24, "Rifts always have 8 dungeon modifiers" and "(b) 8 modifiers only", and for Demonic the one of 2026-10-16, "I
+assumed hell on earth would be Elite".
+
+| Difficulty tier | Modifiers until now | Modifiers now |
+| :-- | :-- | :-- |
+| 1 | 8 | 2 |
+| 2 | 8 | 4 |
+| 4 | 8 | 8 |
+| 8 | 8 | 16 |
+
+**What follows from the sub-type:**
+- **A rift has one boss, at the last floor's exit.** As an Elite dungeon it had one on every floor. On floors 1 to 3 the altar alone seals the stairs.
+- **Its floors count 0.2 for the sub-type in the enemies' strength**, where Elite counts 0.15.
+- **A sealed rift strengthens a Cataclysm's boss as a Sacrificial dungeon does**, by damage, where an Elite one did by health.
+- **Famine's Quest dungeons are Sacrificial too.** Nothing tells the two apart by the sub-type: a rift is a Quest dungeon that Demonic sent.
+- **Nothing lets a player shed the extra modifiers yet**, for a rift as for any Sacrificial dungeon (issue #41).
+
+**What stays:** four floors, one altar on each, the timer, where it opens and what it sends; and no Demonic Guide at tier 1, a wish of its own.
+
+**A saved run with a rift in it loads.** A rift that already stands keeps the sub-type Elite and its eight modifiers until it is sealed, because both are
+saved with the dungeon and a load draws neither again. Every rift that opens afterwards is Sacrificial. The save's version does not change.
+
+**Out of the code with it:** `UCataclysmDungeonModifierRules::RiftModifierCount` and the model's `rift_modifiers`. In the game every dungeon that is no rift
+draws the modifiers it drew before in a run with the same seed: a rift still takes one draw a tier from the run's shared stream, and draws its own from
+its own. In the model a campaign that faces Demonic differs from its first rift on.
+
+---
+
 ## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading, and switching on an aura is no use of a skill
 
 **SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
@@ -51917,8 +52181,8 @@ Each is the owner's chosen option or words, verbatim, from issue #51 (comment 71
 | A death in one | "Every death, no gap (Recommended)" | An ordinary surge at once, no least-interval brake |
 | Its depth | "let's make them 4 floors?" | Exactly four floors, whatever a city's floor upgrades or the tree would add |
 | Its timer | "Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter." | The ordinary Quest timer for four floors |
-| Its modifiers | "Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy" | Eight, whatever the tier, drawn as any dungeon's are, no repeats |
-| Its difficulty | "(b) 8 modifiers only (Recommended)" | The eight modifiers are all of it: its floors are an ordinary four-floor dungeon's |
+| Its modifiers. **REPLACED 2026-12-23** | "Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy" | Until then eight; now a Sacrificial dungeon's, two a tier. Eight, whatever the tier, drawn as any dungeon's are, no repeats |
+| Its difficulty. **REPLACED 2026-12-23** | "(b) 8 modifiers only (Recommended)" | The eight modifiers are all of it: its floors are an ordinary four-floor dungeon's |
 | A limit on sending | "No limit" | None: a Rift sends whatever of its dungeons still stand |
 
 ### Judgements of this slice, each labelled where it is written
@@ -52746,6 +53010,9 @@ every variable read, so none should stop the build on an unused variable.
 ---
 
 ## 2026-11-24 — A Rift's four altars: each of a Rift's floors holds an altar that seals its stairs until it falls, and the Rift is sealed when the last altar and its boss have fallen (#51, slice B1)
+
+**IN PART REPLACED 2026-12-23 (issue #3028): a Rift is a Sacrificial dungeon, so it has one boss, on its last floor, and no boss at the exits of
+floors 1 to 3. The altars stay as they are here.**
 
 **Said first:**
 
@@ -95630,6 +95897,9 @@ refused load returns to the screen with its reason shown.
 ---
 
 ## 2026-10-31 — A bleed ticks only while its target moves and stops after four seconds of movement; the Masochist's converted damage is exempt (#918)
+
+**REPLACED 2026-12-23 (issue #2929): a bleed always ticks, and deals double while its target moves. The exemption of the converted damage
+stays.**
 
 **Affects:** the gate in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 (`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp`); `UCataclysmDebuffs::BleedMovingSecondsCap`
@@ -184767,6 +185037,9 @@ immediately before its run; every one printed PROVED. This issue's six, as perfo
 ---
 
 ## 2026-09-25 — Funereal Procession: every 60 seconds a line of pallbearers crosses toward where the player stood at 150 cm a second, and its touch burns 5% of maximum health a second and fears the player for 2 seconds
+
+**REPLACED ON 2026-12-23**, issue [#3025](https://github.com/sdubois777/Cataclysm/issues/3025): six Boss pole-bearers who carry a coffin. See the entry of
+that day.
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the row's key, its
 figures, when a procession is due, how long it crosses, what its touch costs, and the row listed as partly built);

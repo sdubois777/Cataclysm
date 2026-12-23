@@ -5627,7 +5627,8 @@ bool FCataclysmSaveLoadCoreTest::RunTest(const FString&)
 
 /**
  * A Rift's altar felled stays fallen after a load, and the stairs it sealed stay open. Issue #51 slice B1, run record
- * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite; its floor 1's one
+ * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite as every Rift was
+ * until issue #3028, so this is also a Rift from before it, which stays as it was saved; its floor 1's one
  * altar is felled and the run saved. THE LOAD REBUILDS THE FLOOR, WHICH PLACES THE ALTAR AGAIN, and the saved rule state
  * fells it again: CONTROL, the rebuilt floor did place one, so its absence is the save's doing and not a floor that
  * placed none. Prints "LOAD RIFT ALTAR".
@@ -5659,7 +5660,7 @@ bool FCataclysmSaveLoadRiftAltarTest::RunTest(const FString&)
 		Saved.CharacterId = FGuid::NewGuid();
 		Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName, Scene.Mode->FloorNumber);
 		const int32 DungeonId = PlaceADungeonCarrying(*this, Scene, {});
-		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons are.
+		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons were until issue #3028.
 		if (UCataclysmEmpireRun* Run = Scene.Base.Instance->GetOrBeginEmpireRun())
 		{
 			for (FCataclysmDungeon& Dungeon : Run->Dungeons)
@@ -11558,13 +11559,8 @@ namespace CataclysmFirstSurgeTest
 			Test.TestEqual(Name + TEXT("'s timer is still full"), Run.Clock->DaysUntilResolveFor(Dungeon.DungeonId),
 						   Dungeon.ResolveDays, 0.0001f);
 			Test.TestEqual(Name + TEXT(" arrived on day 0"), Dungeon.SpawnedDay, 0);
-			// A RIFT CARRIES EIGHT WHATEVER THE TIER, since issue #51 slice B2: a new character's Cataclysms are drawn
-			// by the clock, so its opening wave can hold a Quest dungeon Demonic sent.
-			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type, or a Rift's eight"),
-						   SlotModifiersOf(Dungeon),
-						   Dungeon.IsARift() ? UCataclysmDungeonModifierRules::RiftModifierCount
-											 : UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier,
-																						 Dungeon.SubType));
+			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type"), SlotModifiersOf(Dungeon),
+						   UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier, Dungeon.SubType));
 			const FString SubType = UCataclysmSurgeScheduler::SubTypeName(Dungeon.SubType);
 			Parts.Add(FString::Printf(TEXT("%d %s%s%s %d floors %d modifiers"), Dungeon.DungeonId,
 									  *UCataclysmSurgeScheduler::KindName(Dungeon.Type),

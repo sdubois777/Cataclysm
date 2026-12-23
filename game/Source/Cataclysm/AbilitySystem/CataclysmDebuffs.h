@@ -339,7 +339,7 @@ public:
 	static bool EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier);
 
 	/**
-	 * The damage `Applier`'s Bleeds on `Carrier` have left to deal, held to what a Bleed's movement still allows
+	 * The damage `Applier`'s Bleeds on `Carrier` have left to deal, each tick at the figure of a target that stands
 	 * (`UCataclysmSkillEffects::RemainingDamageOverTime`). Blood Debt's figure, the Death trees' slice C4c2 (2026-11-25).
 	 */
 	static float BleedLeftLaidBy(const AActor* Carrier, const AActor* Applier);
@@ -382,10 +382,10 @@ public:
 	static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;
 
 	/**
-	 * How many seconds of movement one bleed ticks through before it stops: "ticks only while the affected target is
-	 * moving, stopping after 4 seconds of movement" (the DoTs sheet, `DoT_Bleed`). Issue #918, ruled 2026-10-31.
+	 * What one tick of a bleed is multiplied by while its target moves: "Deals double damage while the affected target is
+	 * moving" (the DoTs sheet, `DoT_Bleed`). The owner, 2026-11-25, issue #2929. `UCataclysmVitalAttributeSet` applies it.
 	 */
-	static constexpr float BleedMovingSecondsCap = 4.0f;
+	static constexpr float BleedDamageMultiplierWhileMoving = 2.0f;
 
 	/**
 	 * `Keyword.DoT.Necrosis`, or an invalid tag if the vocabulary has lost it. Requested by name, as `BleedTag` is.

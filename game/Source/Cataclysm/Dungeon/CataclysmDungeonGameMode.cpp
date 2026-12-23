@@ -56,6 +56,7 @@
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
+#include "Dungeon/CataclysmFunerealProcession.h"
 #include "Dungeon/CataclysmGuideFootprints.h"
 // Demonic Guide's tether to a strayed player, 2026-12-02.
 #include "AbilitySystem/CataclysmDeviceWire.h"
@@ -3026,6 +3027,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// candidate. Before the creatures below, which may stand on a chasm: creatures do not fall. Forgotten above,
 		// before the first object was placed. Issues #1820 and #41.
 		PlaceTheChasms();
+
+		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
+		// chosen round the statues and the chasms. Issue #3025.
+		PlaceTheProcession();
 	}
 	else
 	{
@@ -3168,7 +3173,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 
 				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one Gatekeeper the population places there (at the exit, at
 				// most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At the Boss rung since issue #3047, as every floor's boss. Issue #51
-				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Elite, never a Horde, and a Horde floor has no
+				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Sacrificial, never a Horde, and a Horde floor has no
 				// stairs to seal.
 				if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsARift() && IsOnTheLastFloor())
 				{
@@ -12065,6 +12070,12 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsHeldOrWarned(const ACataclysmFlo
 			Held.Append(Pending->CoveredCells());
 		}
 	}
+	// AND THE WAY FUNEREAL PROCESSION HAS YET TO WALK, which nothing may close for the rest of the floor. Here and not in
+	// `CellsTheFloorHolds`, because a section's barrier stands on that way until it opens: they wait before it. Issue #3025.
+	if (const ACataclysmFunerealProcession* Procession = FunerealProcession.Get())
+	{
+		Held.Append(Procession->CellsStillToWalk());
+	}
 	return Held;
 }
 
@@ -13583,105 +13594,221 @@ void ACataclysmDungeonGameMode::StepBloodDebt(
 	}
 }
 
-ACataclysmGroundZone* ACataclysmDungeonGameMode::FunerealProcessionNow() const
+ACataclysmFunerealProcession* ACataclysmDungeonGameMode::FunerealProcessionNow() const
 {
 	return FunerealProcession.Get();
 }
 
-void ACataclysmDungeonGameMode::StepFunerealProcession(
-	ACataclysmPlayerCharacter* Player, UCataclysmAbilitySystemComponent* AbilitySystem)
+int32 ACataclysmDungeonGameMode::ProcessionBearersLeftNow() const
 {
-	using Effects = UCataclysmDungeonModifierEffects;
-	using Vital = UCataclysmVitalAttributeSet;
+	const ACataclysmFunerealProcession* Procession = FunerealProcession.Get();
+	return Procession ? Procession->BearersStanding() : ProcessionBearersLeft;
+}
 
-	UWorld* World = GetWorld();
-	if (!World || !IsValid(Player) || !AbilitySystem || !CurrentFloor || !CurrentFloor->IsBuilt())
+void ACataclysmDungeonGameMode::ForgetTheProcession()
+{
+	if (ACataclysmFunerealProcession* Procession = FunerealProcession.Get())
 	{
-		return;
+		Procession->TakeAway();
 	}
-	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-	const FVector Feet = Player->GetActorLocation();
+	FunerealProcession = nullptr;
+	ProcessionPanelKey = -1;
+}
 
-	if (ACataclysmGroundZone* Line = FunerealProcession.Get())
+float ACataclysmDungeonGameMode::ProcessionCoffinHealth() const
+{
+	FCataclysmStartingFigures Built;
+	return UCataclysmEnemyStrength::StartingFiguresFor(
+			   UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+			   GetDefault<ACataclysmWraithCharacter>()->ArchetypeRow,
+			   UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this)), /*RarityStep=*/0, Built)
+		? Built.Health : WraithHealth;
+}
+
+FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const
+{
+	OutMayBeShut.Reset();
+	FCataclysmFloorPlan Plan = CurrentFloor ? CurrentFloor->GetPlan() : FCataclysmFloorPlan();
+	for (const TArray<FIntPoint>& Boundary : FloorSections.Boundaries)
 	{
-		FunerealProcessionSecondsIntoIt += BeatSeconds;
-
-		// CROSSED: GONE, AND THE NEXT ONE'S CLOCK STARTS.
-		if (FunerealProcessionSecondsIntoIt >= Effects::FunerealProcessionLastsSeconds())
+		OutMayBeShut.Append(Boundary);
+	}
+	for (const FIntPoint& Cell : SiegeLineCells)
+	{
+		OutMayBeShut.Remove(Cell); // A barricade never opens.
+	}
+	for (const FIntPoint& Cell : OutMayBeShut)
+	{
+		Plan.Carve(Cell);
+	}
+	for (const TWeakObjectPtr<ACataclysmFloorObstacle>& One : FloorObstacles)
+	{
+		const ACataclysmFloorObstacle* Obstacle = One.Get();
+		if (IsValid(Obstacle) && !Obstacle->IsWarning())
 		{
-			Line->Destroy();
-			FunerealProcession = nullptr;
-			FunerealProcessionVelocity = FVector::ZeroVector;
-			FunerealProcessionSecondsSinceLast = 0.0f;
-			RefreshFloorModifierPanel();
-			return;
-		}
-
-		// AND FEAR, ON EVERY BEAT OF CONTACT, fleeing from the procession's head, the actor it touched, as ruled on
-		// 2026-09-26. `ApplyFear` refuses a player already inside the immunity window a fear opens, so a player it keeps
-		// touching is feared once in each window and not on every beat.
-		if (Line->Covers(Feet) && !UCataclysmSkillEffects::IsDead(Player))
-		{
-			UCataclysmFear::ApplyFear(Source, Player, Effects::FunerealProcessionFearSeconds, Line->GetActorLocation());
-		}
-
-		// CONTACT, ONCE A SECOND, FOR THE PLAYER IT TOUCHES AT THAT BEAT: dealt by the rule's own step, as Swarm of
-		// Locusts' burn is, and typed by the row. Creatures are not touched.
-		FunerealProcessionSecondsSinceBurn += BeatSeconds;
-		if (FunerealProcessionSecondsSinceBurn >= 1.0f)
-		{
-			FunerealProcessionSecondsSinceBurn = 0.0f;
-			const float Burn =
-				Effects::FunerealProcessionBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
-			if (Source && Burn > 0.0f && Line->Covers(Feet) && !UCataclysmSkillEffects::IsDead(Player))
+			for (const FIntPoint& Cell : Obstacle->CoveredCells())
 			{
-				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
-				Delivery.bIsArea = true;
-				Delivery.bIsDamageOverTime = true;
-				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::FunerealProcessionKey);
-				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
+				Plan.Carve(Cell);
 			}
 		}
+	}
+	for (const FGatedShortcut& One : GatedShortcuts)
+	{
+		for (const FIntPoint& Cell : One.Shortcut.Gate)
+		{
+			Plan.Fill(Cell);
+		}
+	}
+	for (const FAngelicStatue& One : AngelicStatues)
+	{
+		Plan.Fill(One.Cell);
+	}
+	for (const FIntPoint& Cell : ThoseInTheDarkChasmCells)
+	{
+		Plan.Fill(Cell);
+	}
+	return Plan;
+}
+
+void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Saved)
+{
+	ForgetTheProcession();
+	UWorld* World = GetWorld();
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || FloorBrief.bWaveWalksIn || IsTheCataclysmBossFloor()
+		|| !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::FunerealProcessionKey)))
+	{
 		return;
 	}
 
-	FunerealProcessionSecondsSinceLast += BeatSeconds;
-	const int32 Second =
-		FMath::CeilToInt(Effects::FunerealProcessionSecondsBetween - FunerealProcessionSecondsSinceLast);
-	if (Second != FunerealProcessionPanelSecond)
+	// NOBODY LEFT, AND NO COFFIN LYING ON THIS VERY FLOOR: it was stopped, and does not come again in this dungeon.
+	const bool bOnTheWay = Saved && !Saved->ProcessionBearersHealth.IsEmpty();
+	if ((Saved && Saved->bProcessionOverHere) || (ProcessionBearersLeft <= 0 && !bOnTheWay))
 	{
-		FunerealProcessionPanelSecond = Second;
+		return;
+	}
+
+	// WHERE IT BEGINS AND WHICH WAY IT GOES ARE THE FLOOR'S OWN, so a loaded floor's procession is on the same way.
+	TSet<FIntPoint> MayBeShut;
+	const FCataclysmFloorPlan Plan = PlanForTheProcession(MayBeShut);
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ProcessionStartSalt));
+	const FIntPoint Start = ACataclysmFunerealProcession::StartCellFor(Plan, Stream, MayBeShut);
+	TArray<FVector> Way;
+	for (const FVector2D& Point : ACataclysmFunerealProcession::WayToTheExit(Plan, Start))
+	{
+		Way.Add(CurrentFloor->WorldOfCellPosition(Point));
+	}
+	ACataclysmFunerealProcession* Procession =
+		Way.Num() < 2 ? nullptr : World->SpawnActor<ACataclysmFunerealProcession>();
+	if (!Procession)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("Funereal Procession: floor %d has no way for it to walk"), FloorNumber);
+		return;
+	}
+
+	// THE BEARERS: DEATH'S WRAITHS UNTIL DEATH HAS A BODY OF ITS OWN FOR THEM (the coordinating session, 2026-12-23), at
+	// the Boss rung. Raised by the rule and not on the floor's list, so no rule that counts the floor's creatures waits
+	// for them; each pays for its death as a Boss does. Never an illusion: six that hurt nobody would be free loot.
+	using Vital = UCataclysmVitalAttributeSet;
+	FCataclysmEnemyPlacement Placement;
+	Placement.Cell = Start;
+	Placement.Creature = ECataclysmDungeonCreature::Wraith;
+	// NO DRAW FROM THE FLOOR'S OWN STREAM OF ILLUSIONS: a load places six before it knows how many are left, and the floor's
+	// other creatures would then be other illusions than they were.
+	TGuardValue<bool> NotFromTheFloorsStream(bIllusionsFromTheFloorsSeed, false);
+	TArray<ACataclysmEnemyCharacter*> Bearers;
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		const float Share = bOnTheWay
+			? (Saved->ProcessionBearersHealth.IsValidIndex(Index) ? Saved->ProcessionBearersHealth[Index] : 0.0f)
+			: (Index < ProcessionBearersLeft ? 1.0f : 0.0f);
+		// EACH ONE'S MODIFIERS FROM THE FLOOR AND ITS PLACE, so a loaded floor's bearers have the ones they had.
+		TGuardValue<int32> ModifiersFromTheFloor(ModifierSeedNow, ModifierSeedForPlacement(Index, ProcessionStartSalt));
+		ACataclysmEnemyCharacter* Bearer = Share <= 0.0f
+			? nullptr
+			: SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, ACataclysmFunerealProcession::BearersRung);
+		if (Bearer)
+		{
+			Bearer->SetIsAnIllusion(false);
+			Bearer->bRaisedByARule = true;
+			CreaturesRaisedByARule.Add(Bearer);
+			if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Bearer))
+			{
+				Its->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+											 Share * Its->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
+			}
+		}
+		Bearers.Add(Bearer);
+	}
+
+	// THE COFFIN, with the health of one Common Wraith of this floor (the coordinating session, 2026-12-23: "as much as one
+	// ordinary enemy of that floor"), and paying nothing of its own: what it holds is laid by `NoteDeathForTheProcession`.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmProcessionCoffinCharacter* Coffin =
+		World->SpawnActor<ACataclysmProcessionCoffinCharacter>(Way[0], FRotator::ZeroRotator, Spawn);
+	if (Coffin)
+	{
+		Coffin->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Coffin->SetHealth(ProcessionCoffinHealth());
+		Coffin->SetRarityStep(0);
+		Coffin->bDiesUnpaid = true;
+		Coffin->bRaisedByARule = true;
+		CreaturesRaisedByARule.Add(Coffin);
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Coffin); Its && bOnTheWay)
+		{
+			Its->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+										 FMath::Clamp(Saved->ProcessionCoffinHealth, 0.01f, 1.0f)
+											 * Its->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
+		}
+	}
+	Procession->Begin(Way, Bearers, Coffin, bOnTheWay ? Saved->ProcessionWalkedCm : 0.0f, MayBeShut, CurrentFloor);
+	FunerealProcession = Procession;
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("Funereal Procession: %d bearer(s) on floor %d, %.0f m from the way out along their way, %.0f m walked"),
+		   Procession->BearersStanding(), FloorNumber, Procession->WayLengthCm() / 100.0f,
+		   Procession->WalkedCm() / 100.0f);
+	RefreshFloorModifierPanel();
+}
+
+void ACataclysmDungeonGameMode::NoteDeathForTheProcession(const FCataclysmDeathNotice& Notice)
+{
+	const ACataclysmFunerealProcession* Procession = FunerealProcession.Get();
+	const ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
+	if (!Procession || !Fallen || !CurrentFloor)
+	{
+		return;
+	}
+	const bool bTheCoffin = Fallen == Procession->CoffinNow();
+	const int32 Which = Procession->PlaceOfBearer(Fallen);
+	if (!bTheCoffin && (Which == INDEX_NONE || !Fallen->PaysForItsDeath()))
+	{
+		return;
+	}
+
+	// ONE CERTAIN ITEM A RUNG BELOW THE TIER'S BEST FOR EACH BEARER, beside what a Boss drops, and four for the coffin, two of
+	// them at the best: the coordinating session's figures of 2026-12-23, laid as a placed Boss's certain items are. Twenty
+	// floors is what gives two and two (`GuaranteedBossDrops`).
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(
+		FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, ProcessionDropsSalt),
+		1 + Which)); // A bearer's place, and nought for the coffin.
+	const int32 Laid = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+		GetWorld(), bTheCoffin ? ProcessionCoffinDropsAsFloors : 0, /*bLastFloor=*/bTheCoffin,
+		bTheCoffin ? Procession->GroundPlace() : Fallen->GetActorLocation(), Stream, /*bMarked=*/true);
+	UE_LOG(LogCataclysm, Log, TEXT("Funereal Procession: %s; %d certain item(s) dropped"),
+		   bTheCoffin ? TEXT("the coffin is broken") : TEXT("a bearer has fallen"), Laid);
+	RefreshFloorModifierPanel();
+}
+
+void ACataclysmDungeonGameMode::ShowTheProcessionOnThePanel()
+{
+	const ACataclysmFunerealProcession* Procession = FunerealProcession.Get();
+	const int32 Key = Procession
+		? static_cast<int32>(Procession->PhaseNow()) * 100 + Procession->BearersStanding() : -1;
+	if (Key != ProcessionPanelKey)
+	{
+		ProcessionPanelKey = Key;
 		RefreshFloorModifierPanel();
 	}
-	if (!Effects::FunerealProcessionIsDue(FunerealProcessionSecondsSinceLast) || !Source)
-	{
-		return;
-	}
-
-	// A PROCESSION: ITS HEAD AWAY FROM THE PLAYER AT A RANDOM ANGLE, WALKING SINGLE FILE THROUGH WHERE THE PLAYER STANDS
-	// NOW, its line trailing behind its head. It does no damage of its own; it lasts its crossing.
-	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-	const FVector Head(Feet.X + Effects::FunerealProcessionAppearsAwayCm * FMath::Cos(Angle),
-					   Feet.Y + Effects::FunerealProcessionAppearsAwayCm * FMath::Sin(Angle), Feet.Z);
-	FVector Toward = Feet - Head;
-	Toward.Z = 0.0f;
-	Toward = Toward.GetSafeNormal();
-	const FVector Tail = Head - Toward * Effects::FunerealProcessionLengthCm;
-	ACataclysmGroundZone* Line = ACataclysmGroundZone::SpawnAlong(
-		Source, Head, Tail, Effects::FunerealProcessionHalfWidthCm, Effects::FunerealProcessionLastsSeconds() + 1.0f,
-		0.0f, /*bBurnsEveryone=*/false, DungeonGameModeTypeOfRow(Effects::FunerealProcessionKey));
-	if (!Line)
-	{
-		return;
-	}
-	FunerealProcessionVelocity = Toward * Effects::FunerealProcessionSpeedCmPerSecond;
-	Line->TravelAt(FunerealProcessionVelocity);
-	FunerealProcession = Line;
-	FunerealProcessionSecondsIntoIt = 0.0f;
-	FunerealProcessionSecondsSinceBurn = 0.0f;
-	UE_LOG(LogCataclysm, Log, TEXT("Funereal Procession: a procession set out %.0f cm from the player on floor %d"),
-		   Effects::FunerealProcessionAppearsAwayCm, FloorNumber);
-	RefreshFloorModifierPanel();
 }
 
 void ACataclysmDungeonGameMode::StepInsanityBursts(
@@ -18652,7 +18779,8 @@ bool ACataclysmDungeonGameMode::DiedAsAFloorsBoss(const AActor* Died)
 	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Died);
 	// NOT ONE OF THE PSYKER'S MIRROR SPLIT BODIES, a Gatekeeper at the Psyker's rung that is a third of it: the Psyker's
 	// own death is the boss's (issue #3037, P3).
-	return Creature && !Creature->IsA<ACataclysmPsykerBodyCharacter>()
+	// NOR ONE OF FUNEREAL PROCESSION'S BEARERS, a Boss that no floor has as its boss. Issue #3025.
+	return Creature && !Creature->IsA<ACataclysmPsykerBodyCharacter>() && !Creature->bIsAPoleBearer
 		&& (Creature->IsBoss() || Creature->IsA<ACataclysmGatekeeperCharacter>());
 }
 
@@ -19024,8 +19152,10 @@ int32 ACataclysmDungeonGameMode::BloodGatesPlacedCount() const
 
 bool ACataclysmDungeonGameMode::CountsTowardsTheBloodGates(const ACataclysmEnemyCharacter* Creature) const
 {
+	// BY EITHER MARK OF A RULE'S CREATURE: `CreaturesRaisedByARule` is emptied after a floor's objects are placed, so one
+	// placed with them carries its own mark alone.
 	return IsValid(Creature) && !UCataclysmSkillEffects::IsDead(Creature) && Creature->PaysForItsDeath()
-		&& !CreaturesRaisedByARule.Contains(Creature);
+		&& !Creature->bRaisedByARule && !CreaturesRaisedByARule.Contains(Creature);
 }
 
 void ACataclysmDungeonGameMode::ChooseTheSealBearers()
@@ -19236,7 +19366,7 @@ void ACataclysmDungeonGameMode::NoteDeathForRuleOfChaos(const FCataclysmDeathNot
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
 	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly
-		|| CreaturesRaisedByARule.Contains(Fallen))
+		|| Fallen->bRaisedByARule || CreaturesRaisedByARule.Contains(Fallen))
 	{
 		return;
 	}
@@ -19391,7 +19521,7 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodGates(
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
 	if (Fallen && Fallen->PaysForItsDeath() && Player && UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) && !Notice.bByAnAreaSkillShareOnAnAlly
-		&& !CreaturesRaisedByARule.Contains(Fallen))
+		&& !Fallen->bRaisedByARule && !CreaturesRaisedByARule.Contains(Fallen))
 	{
 		++BloodGatesSlain;
 	}
@@ -20014,6 +20144,19 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 	Walk.PactCurseCounts = PactCurseCounts;
 	Walk.PactsTaken = PactsTaken;
 	Walk.BloodDebtPaid = BloodDebtPaid;
+	// FUNEREAL PROCESSION: who is left, and where they are on this floor. Issue #3025.
+	Walk.ProcessionBearersLeft = ProcessionBearersLeftNow();
+	if (const ACataclysmFunerealProcession* Procession = FunerealProcession.Get())
+	{
+		Walk.bProcessionOverHere = Procession->PhaseNow() == ECataclysmProcessionPhase::Left
+			|| Procession->PhaseNow() == ECataclysmProcessionPhase::Broken || Procession->CoffinsHealthShare() <= 0.0f;
+		for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+		{
+			Walk.ProcessionBearersHealth.Add(Procession->BearersHealthShare(Index));
+		}
+		Walk.ProcessionCoffinHealth = Procession->CoffinsHealthShare();
+		Walk.ProcessionWalkedCm = Procession->WalkedCm();
+	}
 	Walk.BloodPriceStacks = BloodPriceStacks;
 	Walk.InfernalBeaconStacks = InfernalBeaconStacks;
 	Walk.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
@@ -20126,6 +20269,8 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	}
 	PactsTaken = Walk.PactsTaken;
 	BloodDebtPaid = Walk.BloodDebtPaid;
+	ProcessionBearersLeft = FMath::Clamp(Walk.ProcessionBearersLeft, 0, ACataclysmFunerealProcession::Bearers);
+	PlaceTheProcession(&Walk); // Placed as this floor was built, and now again as it was saved. Issue #3025.
 	BloodPriceStacks = Walk.BloodPriceStacks;
 	InfernalBeaconStacks = Walk.InfernalBeaconStacks;
 	PhylacteryMaximumsLessPercent = FMath::Max(0.0f, Walk.PhylacteryMaximumsLessPercent);
@@ -21747,6 +21892,9 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	ForgetTheRivers();
 	RawSewageStacks = 0;
 	ForgetTheGuide();
+	// AND FUNEREAL PROCESSION'S IS THE DUNGEON'S: the next dungeon has six again. Issue #3025.
+	ForgetTheProcession();
+	ProcessionBearersLeft = ACataclysmFunerealProcession::Bearers;
 	// AND MORALE BREAK'S LEADERS, FLIGHTS AND ESCAPED END WITH THE DUNGEON. Issues #1820 and #41.
 	ForgetMoraleBreak();
 	RawSewageSecondsInARiver = 0.0f;
@@ -22503,7 +22651,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	const bool bInsanityBursts = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::InsanityBurstsKey))
 		|| InsanityBurstsLockApplied > 0.0f;
-	// AND FUNEREAL PROCESSION, ON EVERY FLOOR CARRYING IT, HORDE WAVES INCLUDED. Issues #1820 and #41.
+	// AND FUNEREAL PROCESSION, ON EVERY FLOOR CARRYING IT. Issue #3025.
 	const bool bFunerealProcession = FloorBrief.Modifiers.Contains(
 		FName(UCataclysmDungeonModifierEffects::FunerealProcessionKey));
 	// AND BLOOD DEBT, ON EVERY FLOOR CARRYING IT, AND ON ANY FLOOR WHERE WHAT IS ON THE CHARACTER IS NOT WHAT IS OWED.
@@ -23005,10 +23153,10 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		StepInsanityBursts(Player, AbilitySystem);
 	}
 
-	// AND FUNEREAL PROCESSION, WHICH SENDS A LINE ACROSS THE FLOOR AND HURTS THE PLAYER IT TOUCHES. Issues #1820 and #41.
+	// AND FUNEREAL PROCESSION'S SENTENCE ON THE PANEL. The procession itself moves every frame, on its own. Issue #3025.
 	if (bFunerealProcession)
 	{
-		StepFunerealProcession(Player, AbilitySystem);
+		ShowTheProcessionOnThePanel();
 	}
 
 	// AND BLOOD DEBT, WHICH WRITES ITS BLESSING AND CURSE ON THE PLAYER. Issues #1820 and #41.
@@ -24546,6 +24694,7 @@ void ACataclysmDungeonGameMode::OnSomethingDied(
 	NoteDeathForObsidianSarcophagi(Notice);
 	NoteDeathForLuxuryHoarders(Notice);
 	NoteDeathForBloodDebt(Notice);
+	NoteDeathForTheProcession(Notice);
 	NoteDeathForQuarantineBreach(Notice);
 	NoteDeathForInfectionBloom(Notice);
 	NoteDeathForInfestedHoard(Notice);
@@ -26701,15 +26850,36 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 		}
 	}
 
-	// AND FUNEREAL PROCESSION: when the next sets out, or that one is crossing. Issues #1820 and #41.
+	// AND FUNEREAL PROCESSION: what its bearers are doing, or that it is over. Issue #3025.
 	const FName Procession(Effects::FunerealProcessionKey);
 	if (FloorBrief.Modifiers.Contains(Procession))
 	{
-		Counting.Add(Procession, FunerealProcession.IsValid()
-			? FString(TEXT("funereal procession: a procession is crossing; its touch burns"))
-			: FString::Printf(TEXT("funereal procession: next in %d s"),
-				FMath::Max(0, FMath::CeilToInt(Effects::FunerealProcessionSecondsBetween
-											   - FunerealProcessionSecondsSinceLast))));
+		const ACataclysmFunerealProcession* Walking = FunerealProcession.Get();
+		const int32 Standing = Walking ? Walking->BearersStanding() : ProcessionBearersLeft;
+		FString Says;
+		switch (Walking ? Walking->PhaseNow() : ECataclysmProcessionPhase::Left)
+		{
+		case ECataclysmProcessionPhase::Carrying:
+			Says = FString::Printf(TEXT("%d bearers carry a coffin to the way out"), Standing);
+			break;
+		case ECataclysmProcessionPhase::Fighting:
+		case ECataclysmProcessionPhase::Returning:
+			Says = FString::Printf(TEXT("the coffin is set down; %d of %d bearers stand"), Standing,
+								   ACataclysmFunerealProcession::Bearers);
+			break;
+		case ECataclysmProcessionPhase::CoffinAlone:
+			Says = TEXT("every bearer has fallen; the coffin can be broken");
+			break;
+		case ECataclysmProcessionPhase::Broken:
+			Says = TEXT("the coffin is broken");
+			break;
+		default:
+			Says = Standing <= 0 ? FString(TEXT("it was stopped"))
+				: Walking		 ? FString::Printf(TEXT("%d bearers have left this floor with the coffin"), Standing)
+								 : FString(TEXT("not on this floor"));
+			break;
+		}
+		Counting.Add(Procession, TEXT("funereal procession: ") + Says);
 	}
 
 	// AND INSANITY BURSTS: when the next comes, a warning under way, or a lock running. Issues #1820 and #41.
@@ -30149,15 +30319,6 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		RealityChamberRiftZone = nullptr;
 		RealityChamberInsideZone = nullptr;
 
-		// AND FUNEREAL PROCESSION, FOR THE SAME REASON: a procession crossing the last floor does not cross this one,
-		// and this floor's first sets out sixty seconds in. Issues #1820 and #41.
-		FunerealProcession = nullptr;
-		FunerealProcessionVelocity = FVector::ZeroVector;
-		FunerealProcessionSecondsIntoIt = 0.0f;
-		FunerealProcessionSecondsSinceLast = 0.0f;
-		FunerealProcessionSecondsSinceBurn = 0.0f;
-		FunerealProcessionPanelSecond = -1;
-
 		// AND THE INFESTED HOARD'S STACKS END WITH THE FLOOR, as ruled, and with leaving the dungeon, which also
 		// comes through here. Issues #1820 and #41.
 		InfestedHoardStacks = 0;
@@ -30714,6 +30875,10 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	if (bReplacingAFloor)
 	{
 		CountThePlagueBeaconsLeftStanding();
+		// AND FUNEREAL PROCESSION COUNTS WHO IS LEFT, before they go with the floor: a player who leaves first finds
+		// the living ones on the next floor, and the dead stay dead. Issue #3025.
+		ProcessionBearersLeft = ProcessionBearersLeftNow();
+		ForgetTheProcession();
 	}
 
 	// THE LAST FLOOR'S CONTENTS COME OUT OF THE WORLD. Every floor is built at

@@ -336,25 +336,31 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	const TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
+	// A RIFT CARRIES WHAT ANY SACRIFICIAL DUNGEON OF THE TIER DOES, two a tier: the owner, 2026-12-02, issue #3028,
+	// "I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until
+	// then it always carried eight (2026-11-24).
 	const int32 Count = UCataclysmDungeonModifierRules::CountFor(
 		DifficultyTier, Dungeon.SubType);
 
-	TArray<FCataclysmDungeonModifier> Drawn =
-		UCataclysmDungeonModifierRules::Draw(Pool, Count, Draws); // `ModifierStream` but for a bonus dungeon (slice 9).
+	// ONE A TIER IS STILL TAKEN FROM `Draws` FOR A RIFT, AND THROWN AWAY, so every later dungeon's modifiers are what
+	// they were before Rifts drew from a stream of their own, below. Issue #51 slice B2.
+	const int32 FromTheSharedStream = Dungeon.IsARift()
+		? UCataclysmDungeonModifierRules::CountFor(DifficultyTier, ECataclysmDungeonSubType::None)
+		: Count;
 
-	// A RIFT CARRIES EIGHT, WHATEVER THE TIER: the owner, 2026-11-24, "Rifts always have 8 dungeon modifiers. Keep it
-	// spicy" (`UCataclysmDungeonModifierRules::RiftModifierCount`). Issue #51 slice B2. THE ORDINARY COUNT ABOVE IS
-	// STILL DRAWN FROM `Draws` AND THROWN AWAY, so every later dungeon's modifiers are what they were; the eight come
-	// from the Rift's own stream (`UCataclysmSurgeScheduler::RiftSeedFor`), with no repeats, as any dungeon's do.
+	TArray<FCataclysmDungeonModifier> Drawn = UCataclysmDungeonModifierRules::Draw(
+		Pool, FromTheSharedStream, Draws); // `ModifierStream` but for a bonus dungeon (slice 9).
+
+	// A RIFT'S COME FROM ITS OWN STREAM (`UCataclysmSurgeScheduler::RiftSeedFor`), with no repeats, as any dungeon's do.
 	// AT TIER 1, NEVER THE DEMONIC GUIDE: the owner, 2026-11-25, "Make demonic guide not spawn on the Rifts" and "at
 	// least not on t1" (`UCataclysmDungeonModifierRules::RiftPoolFor`). This is the only draw that reaches a tier 1
-	// Rift: its sub-type is Elite, so no floor redraws its rows, and Reality Twister is a Chaos row a tier 1 pool lacks.
+	// Rift: only a Volatile dungeon's floors redraw their rows, and Reality Twister is a Chaos row a tier 1 pool lacks.
 	if (Dungeon.IsARift())
 	{
 		FRandomStream RiftDraws(UCataclysmSurgeScheduler::RiftSeedFor(
 			CorruptedStalkerSeed, Dungeon.DungeonId, UCataclysmSurgeScheduler::RiftModifierDraw));
 		Drawn = UCataclysmDungeonModifierRules::Draw(UCataclysmDungeonModifierRules::RiftPoolFor(Pool, DifficultyTier),
-													 UCataclysmDungeonModifierRules::RiftModifierCount, RiftDraws);
+													 Count, RiftDraws);
 	}
 
 	Dungeon.Modifiers = UCataclysmDungeonModifierRules::KeysOf(Drawn);

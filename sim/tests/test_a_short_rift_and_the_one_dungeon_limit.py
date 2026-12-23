@@ -1,10 +1,13 @@
 """The Rift itself, as the owner ruled it on 2026-11-24 (issue #51), and the variants measured on the way.
 
 THE RULING, verbatim from the newest comment on issue #51: "let's make them 4 floors?", "Keep the short timer for
-rifts. It's only fair, it has 4 floors.", "Rifts always have 8 dungeon modifiers. Keep it spicy", "No limit" and "(b) 8
-modifiers only (Recommended)". So a Rift is exactly 4 floors (`rift_floors`), with the quest timer of 4 floors
-(`rift_timer_from_quest_depth` False), exactly 8 dungeon modifiers (`rift_modifiers`) and the enemies of an ordinary
-4-floor dungeon (`rift_strength_from_quest_depth` False). Those are the defaults, and `demonic_rifts` ships on.
+rifts. It's only fair, it has 4 floors." and "No limit". So a Rift is exactly 4 floors (`rift_floors`), with the quest
+timer of 4 floors (`rift_timer_from_quest_depth` False) and the enemies of an ordinary 4-floor dungeon
+(`rift_strength_from_quest_depth` False). Those are the defaults, and `demonic_rifts` ships on.
+
+ITS MODIFIERS ARE A SACRIFICIAL DUNGEON'S, two a tier, since issue #3028. The owner, 2026-12-02, verbatim: "I think
+instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until then every Rift
+carried eight.
 
 THE VARIANTS STAY MEASURABLE: the rolled depth's timer, the rolled depth's enemies (Rift floor i fights floor
 ceil(i x rolled depth / 4) of a dungeon that deep), and the one-dungeon limit (`rift_one_sent_at_a_time`, a Rift sends
@@ -49,12 +52,13 @@ def test_the_switches_default_to_the_ruling() -> None:
     assert cfg.rift_floors == 4
     assert cfg.rift_timer_from_quest_depth is False
     assert cfg.rift_strength_from_quest_depth is False
-    assert cfg.rift_modifiers == 8
+    assert cfg.QUEST_SUBTYPE_BY_CATACLYSM["Demonic"] == "Sacrificial"
+    assert not hasattr(cfg, "rift_modifiers"), "the rule of eight modifiers is back"
     assert cfg.rift_one_sent_at_a_time is False
 
 
 def test_a_rift_made_with_the_defaults_is_the_ruled_one() -> None:
-    """4 floors, a 4-floor dungeon's enemies, 8 modifiers, the timer of 4 floors. The control is the same Rift made
+    """4 floors, a 4-floor dungeon's enemies, 2 modifiers at tier 1, the timer of 4 floors. The control is the same Rift made
     as deep as any Quest dungeon, which keeps its rolled depth and its longer timer."""
     from cataclysm_sim.modifiers import pool_for
     cfg = TuningConfig()
@@ -63,13 +67,13 @@ def test_a_rift_made_with_the_defaults_is_the_ruled_one() -> None:
         sim.modifier_pool = pool_for(sim.active_types)
         d = quest_on(sim, CityTier.BULWARK)
         assert (d.floors, d.strength_floors, d.tree_floors, d.run_days) == (4, 0, 0, 4)
-        assert len(slotted(d)) == 8
+        assert (d.subtype, len(slotted(d))) == ("Sacrificial", 2)
         assert d.resolve_max <= int((cfg.resolve_base_days + 4 * cfg.resolve_floor_ratio) * (1 + cfg.resolve_jitter))
         deep = quest_on(simulation(seed=seed, rift_floors=0), CityTier.BULWARK)
         assert deep.floors > 4 and deep.resolve_max > d.resolve_max
 
 
-# -- eight modifiers ------------------------------------------------------------------------------------------------
+# -- a Sacrificial dungeon's modifiers ------------------------------------------------------------------------------
 
 
 def slotted(d) -> list[str]:
@@ -77,45 +81,48 @@ def slotted(d) -> list[str]:
     return [n for n in d.modifier_names if n != "Corrupted Stalker"]
 
 
-def test_a_rift_carries_eight_different_demonic_modifiers_at_tier_one() -> None:
+def test_a_rift_carries_two_different_demonic_modifiers_at_tier_one() -> None:
     from cataclysm_sim.modifiers import MODIFIERS, pool_for
     demonic = {n for n, _ in MODIFIERS["Demonic"]}
     assert len(demonic) == 14, "Demonic's column, which is the whole pool at tier 1, has changed size"
     for seed in range(30):
-        sim = simulation(seed=seed, rift_floors=4, rift_modifiers=8)
+        sim = simulation(seed=seed, rift_floors=4)
         # THE POOL A TIER 1 DEMONIC CAMPAIGN HAS. `simulation` sets the active Cataclysm after the pool was built from
         # the seed's own.
         sim.modifier_pool = pool_for(sim.active_types)
         assert {n for n, _ in sim.modifier_pool} == demonic
         d = quest_on(sim, CityTier.OUTPOST)
         names = slotted(d)
-        assert len(names) == 8 and len(set(names)) == 8, names
+        assert len(names) == 2 and len(set(names)) == 2, names
         assert set(names) <= demonic
 
 
-def test_control_without_the_switch_a_tier_one_rift_carries_one() -> None:
-    d = quest_on(simulation(rift_modifiers=0), CityTier.OUTPOST)
-    assert len(slotted(d)) == 1
+def test_control_a_quest_dungeon_of_another_sub_type_carries_one() -> None:
+    d = quest_on(simulation(), CityTier.OUTPOST, source="Death")
+    assert (d.subtype, len(slotted(d))) == ("Horde", 1)
 
 
-def test_control_an_ordinary_dungeon_beside_it_still_carries_one() -> None:
-    sim = simulation(rift_floors=4, rift_modifiers=8)
-    city = next(c for c in sim.empire.cities.values() if c.tier is CityTier.OUTPOST)
-    sim.making_for = "Demonic"
-    try:
-        basic = sim._make_dungeon(DungeonType.BASIC, city)
-    finally:
-        sim.making_for = ""
-    assert len(slotted(basic)) == 1
+def test_control_an_ordinary_dungeon_beside_it_carries_what_its_own_sub_type_gives() -> None:
+    seen = set()
+    for seed in range(40):
+        sim = simulation(seed=seed)
+        city = next(c for c in sim.empire.cities.values() if c.tier is CityTier.OUTPOST)
+        sim.making_for = "Demonic"
+        try:
+            basic = sim._make_dungeon(DungeonType.BASIC, city)
+        finally:
+            sim.making_for = ""
+        seen.add((basic.subtype == "Sacrificial", len(slotted(basic))))
+    assert seen == {(True, 2), (False, 1)}
 
 
-def test_a_rift_carries_eight_at_tier_four_too() -> None:
-    for seed in range(10):
-        cfg = replace(TuningConfig(), tier=4, demonic_rifts=True, rift_floors=4, rift_modifiers=8,
-                      surge_on_empty_board=False).with_tree(TREE_NONE)
-        sim = Simulation(cfg, seed=seed)
-        sim.active_types = ("Demonic",)
-        assert len(slotted(quest_on(sim, CityTier.OUTPOST))) == 8
+def test_a_rift_carries_two_a_tier_so_eight_at_tier_four_and_sixteen_at_tier_eight() -> None:
+    for tier in (4, 8):
+        for seed in range(10):
+            cfg = replace(TuningConfig(), tier=tier, demonic_rifts=True, rift_floors=4,
+                          surge_on_empty_board=False).with_tree(TREE_NONE)
+            sim = Simulation(cfg, seed=seed)
+            assert len(slotted(quest_on(sim, CityTier.OUTPOST))) == 2 * tier
 
 
 def test_with_its_own_strength_a_short_rift_fights_its_own_four_floors() -> None:

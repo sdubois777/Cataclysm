@@ -4199,24 +4199,13 @@ public:
 	bool IsMoving() const { return bMovedInLastSample; }
 
 	/**
-	 * The seconds of movement the bleed this character carries has ticked through. Issue #918, ruled 2026-10-31: a
-	 * bleed ticks only while its target moves and stops after `UCataclysmDebuffs::BleedMovingSecondsCap` seconds of
-	 * movement, counted as moving ticks times the tick's period, so the tick-frequency stat still works. Added to by
-	 * `UCataclysmVitalAttributeSet` at each moving tick; restarted by `UCataclysmSkillEffects::ApplyDamageOverTime`
-	 * whenever a bleed lands, a refresh of the running one included, since a character carries one bleed at a time.
-	 * Not added to by a tick of converted damage, which the gate exempts, and not restarted when a blow is converted:
-	 * converted damage runs beside that one bleed and holds no slot (issue #2275).
-	 */
-	float BleedMovingSeconds = 0.0f;
-
-	/**
 	 * The health the Necrosis this character carries has denied it so far, owed as damage. Issue #920, ruled by the
 	 * coordinating session 2026-10-31: a carrier of Necrosis is healed by nothing, and the total denied while the
 	 * Necrosis held is dealt over the 5 seconds after it ends, for any reason it ends. Added to by
 	 * `UCataclysmRegeneration::TopUp` in place of each heal of health it refuses; emptied by
 	 * `UCataclysmSkillEffects`' listener on the Necrosis's removal, which lays the total as damage over time unless the
 	 * carrier is dead. A Necrosis only replaced by a stronger one has not ended, and the total stays. One Necrosis at a
-	 * time, so the total belongs to the carrier, as `BleedMovingSeconds` does. Not written to a save.
+	 * time, so the total belongs to the carrier. Not written to a save.
 	 */
 	float NecrosisDeniedHealing = 0.0f;
 

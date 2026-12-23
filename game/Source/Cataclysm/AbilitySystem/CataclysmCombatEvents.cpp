@@ -18,6 +18,8 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmCharacterBase.h"
+// For the enemy that notices who struck it. 2026-12-23.
+#include "Character/CataclysmEnemyController.h"
 // For Death's Final Curse, paid where a skill use is announced. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmMinionThreat.h"
@@ -232,6 +234,20 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	if (!Hit.bIsDamageOverTime && !Hit.bIsConvertedDamage)
 	{
 		UCataclysmMinionThreat::NoteBlow(AttackerOf(Data.EffectSpec.GetContext()), Target);
+	}
+
+	// AN ENEMY THAT LOSES ANYTHING TO DAMAGE NOTICES WHO DEALT IT, wherever that one stands: the owner's ruling of
+	// 2026-12-06 (issue #3188), and the coordinating session's of 2026-12-23 that a tick counts too, or a group burning from
+	// afar would stand still until it is dead. Not an evaded blow and not one that took nothing. A BLOW THAT KILLS COUNTS:
+	// the creatures beside the dead one are called. The dealer when it is a character, so the minion and not its
+	// commander; the effect's instigator for a projectile or burning ground.
+	if (!Hit.bIsConvertedDamage && !Outcome.bEvaded
+		&& Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary > 0.0f)
+	{
+		const FGameplayEffectContextHandle& From = Data.EffectSpec.GetContext();
+		AActor* const Dealer = CombatEventsDealtBy(From);
+		ACataclysmEnemyController::NoteDamage(Target, Cast<ACataclysmCharacterBase>(Dealer) ? Dealer
+																							: From.GetInstigator());
 	}
 
 	// NOTHING TO DO FOR MOST BLOWS IN A WORLD NOBODY LISTENS TO. A blow that did

@@ -6,7 +6,7 @@ following 5 seconds". The ten seconds and the ten damage are columns, which
 `test_status_effect_numbers_match_their_prose.py` checks against the same sentence. The five seconds are not: the
 table has no column for them, and `UCataclysmDebuffs::NecrosisDeniedHealingSeconds` in C++ is what the listener in
 `CataclysmSkillEffects.cpp` reads when a Necrosis ends. So the number lives in a sentence and in a header, and this
-checks the two agree, as `test_bleed_moving_seconds_cap_matches_the_design.py` does for a bleed's four seconds.
+checks the two agree, as `test_bleed_doubles_while_moving_matches_the_design.py` does for a bleed's doubled damage.
 
 WHICH IS AUTHORITATIVE. The design. The CSV is generated from the DoTs sheet of `docs/All_Things_Cataclysm.xlsx`, so
 a change starts in the workbook and `python tools/generate_datatables.py` writes the CSV.

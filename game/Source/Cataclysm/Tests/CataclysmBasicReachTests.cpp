@@ -37,8 +37,8 @@
 /**
  * A ranged weapon's basic attack reaches its range, and a click aims at the enemy clicked. Ruled 2026-10-16 by the
  * coordinating session (P7 and P7-b, brief 38): `UCataclysmBasicAttack::ReachCmOf` returns a Projectile basic's
- * `ScaledRangeCm()`, so a Wand (`ItemBases.csv`: Range=8.4; Radius=0.6), a Crossbow (Range=10; Radius=0.4), a Staff
- * (Range=7.2; Radius=0.9) and a Two-Handed Crossbow (Range=12; Radius=0.9) fire from their range rather than from their
+ * `ScaledRangeCm()`, so a Wand (`ItemBases.csv`: Range=12; Radius=0.6), a Crossbow (Range=14; Radius=0.4), a Staff
+ * (Range=12; Radius=0.9) and a Two-Handed Crossbow (Range=14; Radius=0.9) fire from their range rather than from their
  * bolt's width; a Strike keeps its radius, the Whip's 3 m. And a click attack on an enemy aims at that enemy.
  *
  * THE RIG IS SKILL GADGETS STACK 2'S, with helpers of this file's own names: a possessed player character with the
@@ -311,8 +311,8 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachPressTest,
 {
 	using namespace CataclysmBasicReachTest;
 
-	// A WAND PLAYER AT THE ORIGIN FACING +X: an enemy 5 m along X, beyond the bolt's 0.6 m and inside the 8.4 m range,
-	// and one 10 m along -Y, beyond it. A WHIP PLAYER 60 M AWAY, an enemy 2 m from it, inside its 3 m.
+	// A WAND PLAYER AT THE ORIGIN FACING +X: an enemy 5 m along X, beyond the bolt's 0.6 m and inside the 12 m range,
+	// and one 15 m along -Y, beyond it. A WHIP PLAYER 60 M AWAY, an enemy 2 m from it, inside its 3 m.
 	FReachWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -331,11 +331,11 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachPressTest,
 	}
 	ACataclysmEnemyCharacter* WhipEnemy = ReachEnemy(World, FVector(62.0f * M, 0.0f, 0.0f));
 	ACataclysmEnemyCharacter* Near = ReachEnemy(World, FVector(5.0f * M, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* Far = ReachEnemy(World, FVector(0.0f, -10.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* Far = ReachEnemy(World, FVector(0.0f, -15.0f * M, 0.0f));
 	if (!TestTrue(TEXT("set-up: three enemies"), WhipEnemy && Near && Far)
-		|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 10 m"),
+		|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 15 m"),
 									  WandRow.Params.RangeCm),
-			   WandRow.Params.RangeCm > 5.0f * M && WandRow.Params.RangeCm < 10.0f * M))
+			   WandRow.Params.RangeCm > 5.0f * M && WandRow.Params.RangeCm < 14.0f * M))
 	{
 		return false;
 	}
@@ -347,11 +347,11 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachPressTest,
 	TestTrue(TEXT("control: a whip press on an enemy 2 m away starts a swing"),
 		Whip.Controller->LastSwingSecondsForTest() > WhipNeverSwung);
 
-	// THE CONTROL OUT OF RANGE: an enemy 10 m away, beyond the wand's range, starts no swing, before and after.
+	// THE CONTROL OUT OF RANGE: an enemy 15 m away, beyond the wand's range, starts no swing, before and after.
 	const float NeverSwung = Wand.Controller->LastSwingSecondsForTest();
 	Wand.Controller->PressOnAnEnemyForTest(Far);
 	Wand.Controller->ReleaseTheButtonForTest();
-	TestEqual(TEXT("control: a wand press on an enemy 10 m away, beyond its range, starts no swing"),
+	TestEqual(TEXT("control: a wand press on an enemy 15 m away, beyond its range, starts no swing"),
 		Wand.Controller->LastSwingSecondsForTest(), NeverSwung, 0.0001f);
 
 	// THE CASE: an enemy 5 m away, inside the range, is swung at from where the player stands.
@@ -1191,7 +1191,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachWalkBetweenTest,
  * the stand-still key holds them, as the same press on open ground does. Issue #2949, ruled by the coordinating session on
  * 2026-12-21; until then such a press did nothing. Each frame is the controller's own, `PostProcessInput`.
  *
- * THE CONTROL, FIRST, IN EACH SCHEME: with neither key the press on an enemy 12 m away, past the wand's range, starts no
+ * THE CONTROL, FIRST, IN EACH SCHEME: with neither key the press on an enemy 15 m away, past the wand's range, starts no
  * swing and its frame orders the walk, and so does the next frame once it is let go of. THE CASE: with the key, that frame
  * swings and orders no walk, and so does the one after the weapon's interval. THE ENEMY PRESSED ON IS STILL THE TARGET ONCE
  * IT IS IN REACH: stood 5 m along +Y, while a swing that names no enemy goes along +X here, the next swing strikes it.
@@ -1231,15 +1231,15 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFromWhereTheyAreTest,
 			return false;
 		}
 		Rig.Controller->UseControlSchemeForTest(bSteers ? Keyboard : Mouse);
-		const FVector OutOfReach = Home + FVector(0.0f, 12.0f * M, 0.0f);
+		const FVector OutOfReach = Home + FVector(0.0f, 15.0f * M, 0.0f);
 		ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, OutOfReach);
 		if (!TestNotNull(*(Which + TEXT(": set-up: an enemy")), Enemy)
 			|| !TestEqual(*(Which + TEXT(": set-up: whether the left button also moves the character (the assets are made by "
 										 "tools/generate_input_assets.py)")),
 						  Rig.Controller->LeftButtonAlsoMovesForTest(), !bSteers)
-			|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 12 m"),
+			|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 15 m"),
 										  Row.Params.RangeCm),
-				   Row.Params.RangeCm > 5.5f * M && Row.Params.RangeCm < 11.0f * M))
+				   Row.Params.RangeCm > 5.5f * M && Row.Params.RangeCm < 14.0f * M))
 		{
 			return false;
 		}
@@ -1292,7 +1292,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFromWhereTheyAreTest,
 		TestTrue(*(Which + TEXT(": held, the frame after the interval swings again")), Second > First);
 		TestEqual(*(Which + TEXT(": and no walk was ordered")), WalksOrdered(), Walks);
 		WaitForTheWeapon();
-		TestEqual(*(Which + TEXT(": set-up: neither swing reached the enemy 12 m away")), ReachHealthOf(Enemy), 50000.0f,
+		TestEqual(*(Which + TEXT(": set-up: neither swing reached the enemy 15 m away")), ReachHealthOf(Enemy), 50000.0f,
 			0.001f);
 
 		// IN REACH IT IS WHAT IS SWUNG AT, as before.
@@ -1331,7 +1331,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFromWhereTheyAreTest,
 	{
 		return false;
 	}
-	ACataclysmEnemyCharacter* PressedOn = ReachEnemy(World, There + FVector(0.0f, 12.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* PressedOn = ReachEnemy(World, There + FVector(0.0f, 15.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* OnTheWay = ReachEnemy(World, There + FVector(0.0f, 5.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* AlongTheFacing = ReachEnemy(World, There + FVector(5.0f * M, 0.0f, 0.0f));
 	if (!TestTrue(TEXT("set-up: three enemies"), PressedOn && OnTheWay && AlongTheFacing))
@@ -1363,7 +1363,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFromWhereTheyAreTest,
  * TWICE, each with its own player, whose skill can ask the cursor (`FReachRig` says why such a one swings only once):
  * PINNED, and ROOTED BY THEIR OWN SKILL, with the line `cannot_walk` that War's Fortify and Fortress lay while they run.
  *
- * THE CONTROL, FIRST: before either, the press on an enemy 12 m away, past the wand's range, starts no swing and its frame
+ * THE CONTROL, FIRST: before either, the press on an enemy 15 m away, past the wand's range, starts no swing and its frame
  * orders the walk. THE CASE: rooted, the enemy pressed on and the cursor moved off it before the frame, that frame swings
  * and orders no walk. The bolt strikes an enemy 5 m along the way to the one pressed on, and not one 5 m along the cursor's
  * new way, which is the facing. THE MOMENT THEY MAY WALK AGAIN, the button still down, the next frame orders the walk.
@@ -1396,13 +1396,13 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmRootedPressTest,
 			return false;
 		}
 		Rig.Controller->UseControlSchemeForTest(Mouse);
-		ACataclysmEnemyCharacter* PressedOn = ReachEnemy(World, Home + FVector(0.0f, 12.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* PressedOn = ReachEnemy(World, Home + FVector(0.0f, 15.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* OnTheWay = ReachEnemy(World, Home + FVector(0.0f, 5.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* AlongTheFacing = ReachEnemy(World, Home + FVector(5.0f * M, 0.0f, 0.0f));
 		if (!TestTrue(*(Which + TEXT(": set-up: three enemies")), PressedOn && OnTheWay && AlongTheFacing)
-			|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 12 m"),
+			|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 15 m"),
 										  Row.Params.RangeCm),
-				   Row.Params.RangeCm > 5.5f * M && Row.Params.RangeCm < 11.0f * M))
+				   Row.Params.RangeCm > 5.5f * M && Row.Params.RangeCm < 14.0f * M))
 		{
 			return false;
 		}

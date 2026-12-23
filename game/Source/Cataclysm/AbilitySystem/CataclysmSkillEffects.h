@@ -101,7 +101,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * conversion lays on its own character. Ruled 2026-10-06. The effect is stamped with
 	 * `UCataclysmSkillEffects::ConvertedDamageDataName`, and `UCataclysmDebuffs::Cleanse` keeps an effect that
 	 * carries the stamp and nothing else a character laid on themselves. `UCataclysmVitalAttributeSet` reads the same
-	 * stamp to exempt the bleed from the movement gate, ruled 2026-10-31 (issue #918). And the stamp keeps it out of
+	 * stamp to keep the bleed's figure the same while its character moves (issues #918 and #2929). And the stamp keeps it out of
 	 * the one bleed slot: each converted blow is its own effect, which no other application refreshes, replaces or is
 	 * refreshed by (issue #2275, ruled 2026-11-01).
 	 */
@@ -2451,16 +2451,11 @@ public:
 	 * that is not a damage over time, is inhibited, or has no tick left. Issue
 	 * #1833 group D part 4.
 	 *
-	 * A BLEED'S TICKS LEFT ARE HELD TO WHAT ITS FOUR SECONDS OF MOVEMENT STILL ALLOW, whether or not its carrier
-	 * moves now; converted damage is not. Issue #918, ruled 2026-10-31.
-	 *
-	 * @param bHeldToABleedsMovement  false to count a bleed's ticks by its timer alone, for a caller asking whether
-	 *        an effect is a damage over time at all rather than what it will deal: `RefreshOtherDamageOverTime`, whose
-	 *        refresh restarts a spent bleed's four seconds and so must still find it
+	 * A BLEED'S TICKS COUNT AT THE FIGURE OF A TARGET THAT STANDS, moving or not: whether it will move when each lands
+	 * is not known, and moving doubles a tick only as it lands. A judgement, issue #2929 (2026-12-23).
 	 */
 	static float RemainingDamageOverTime(const UAbilitySystemComponent* Defender,
-										 const FActiveGameplayEffectHandle& Handle,
-										 bool bHeldToABleedsMovement = true);
+										 const FActiveGameplayEffectHandle& Handle);
 
 	/** One damage over time ailment running on a character. Issue #919. */
 	struct FRunningAilment
@@ -2552,12 +2547,11 @@ public:
 	 *
 	 * @param OnlyGranting  only effects granting this tag, e.g. a Necrosis; an
 	 *                      invalid tag takes every one
-	 * @param bEndEach      remove each effect once its share is dealt, and a bleed whose four seconds of
-	 *                      movement are spent too, which pays nothing (issue #918, ruled 2026-10-31)
+	 * @param bEndEach      remove each effect once its share is dealt
 	 * @param OnlyAsked     when given, NOTHING IS DEALT AND NOTHING ENDS: what each instance would come to against the
 	 *                      target's defences now is added here instead, worked out by the same damage code. Each is
 	 *                      asked alone, so each meets the whole of the energy shield
-	 * @return how many effects were dealt; a spent bleed ended without pay is not counted
+	 * @return how many effects were dealt
 	 */
 	static int32 DealRemainingDamageOverTime(const AActor* Owner, AActor* Target, float Percent,
 											 const FGameplayTag& OnlyGranting, bool bEndEach,
@@ -2704,7 +2698,7 @@ public:
 	 * The name an effect is stamped under when it is converted damage not yet taken, with any value above nought.
 	 * Ruled 2026-10-06. A plain name and no gameplay tag, as `StatedMagnitudeDataName` is. Read by
 	 * `UCataclysmDebuffs::Cleanse`, which keeps the effect, and by `UCataclysmVitalAttributeSet`, whose bleed tick
-	 * deals it whether its carrier moves or not (issue #918, ruled 2026-10-31), and in `CataclysmSkillEffects.cpp` by
+	 * does not double it while its carrier moves (issue #2929), and in `CataclysmSkillEffects.cpp` by
 	 * `IsConvertedDamageNotYetTaken`, which keeps the effect out of the one bleed slot (issue #2275, ruled 2026-11-01).
 	 */
 	static const TCHAR* ConvertedDamageDataName;

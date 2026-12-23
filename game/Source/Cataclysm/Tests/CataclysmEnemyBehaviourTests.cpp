@@ -380,9 +380,14 @@ bool FCataclysmMonsterChasesAndAttacksTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("And the player lost health (%.0f to %.0f)"),
 		Before, Player.Health()), Player.Health() < Before);
 
-	// Thirty metres away: outside its notice radius, so it stops and has no
-	// target at all rather than walking after something it cannot see.
+	// Thirty metres away: outside its notice radius. IT GOES ON AFTER THEM FOR
+	// FIVE SECONDS, the owner's ruling of 2026-12-06 (issue #3188) built on
+	// 2026-12-23, and then stops and has no target at all.
 	Player.Actor->SetActorLocation(FVector(30 * M, 0, 0));
+	TestEqual(TEXT("A monster that has just lost sight of the player still goes after them"),
+		static_cast<int32>(Brain->Think()),
+		static_cast<int32>(ECataclysmBrainAction::Chasing));
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("A monster with nothing in sight is idle"),
 		static_cast<int32>(Brain->Think()),
@@ -2099,8 +2104,13 @@ bool FCataclysmBruteChasesThenGoesBackToRoamingTest::RunTest(const FString&)
 		static_cast<int32>(ECataclysmBrainAction::Chasing));
 
 	// The player leaves again. This is item 7 of what was asked for: it goes
-	// back to roaming rather than standing still where the chase ended.
+	// back to roaming rather than standing still where the chase ended. FIVE
+	// SECONDS LATER since 2026-12-23: until then it goes on after them.
 	Player.Actor->SetActorLocation(FVector(20 * M, 0, 0));
+	TestEqual(TEXT("the player only just gone, it still goes after them"),
+		static_cast<int32>(Brain->Think()),
+		static_cast<int32>(ECataclysmBrainAction::Chasing));
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("the player leaving puts it back to roaming"),
 		static_cast<int32>(Brain->Think()),
@@ -3952,8 +3962,10 @@ bool FCataclysmBehaviourWidenedSightTest::RunTest(const FString& Parameters)
 		Brain->CurrentTarget.Get(), static_cast<AActor*>(Player.Actor));
 
 	// AND A MULTIPLIER OF ONE PUTS IT BACK, which is what every creature in
-	// every other dungeon in the game carries.
+	// every other dungeon in the game carries. Asked once it has forgotten the
+	// player it noticed a moment ago (2026-12-23).
 	Monster.Actor->SightRadiusMultiplier = 1.0f;
+	AdvanceWorldClock(World, ACataclysmEnemyController::ForgetsAfterSeconds + 0.1);
 
 	TestEqual(TEXT("and back at a multiplier of one it notices nothing again"),
 		static_cast<int32>(Brain->Think()),
