@@ -24,6 +24,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Components/DecalComponent.h"
+#include "UnrealClient.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -172,20 +173,24 @@ namespace CataclysmSkillFilm
 		const auto AddPit = [&All, &Add](const TCHAR* Name, float Seconds, float Depth, float Radius, float ClosesAt)
 		{
 			const float R = Radius;
-			Add({Name, Seconds, FAt(0.0, -1.5 * R), FAt(0.3 * R, 0.5 * R)},
-				{FStand{FAt(0.05 * R, 0.05 * R), 180.0f}, FStand{FAt(-0.3 * R, 0.42 * R), 180.0f}, FStand{FAt(0.45 * R, -0.35 * R), 180.0f},
+			// THE PLAYER IN THE MIDDLE, as after the leap; later it walks out to the right.
+			Add({Name, Seconds, FAt(-0.12 * R, 0.0), FAt(0.3 * R, 0.5 * R)},
+				{FStand{FAt(0.3 * R, 0.1 * R), 180.0f}, FStand{FAt(-0.3 * R, 0.42 * R), 180.0f}, FStand{FAt(0.45 * R, -0.35 * R), 180.0f},
 				 FStand{FAt(-0.45 * R, -0.5 * R), 180.0f}, FStand{FAt(0.1 * R, 0.95 * R), 180.0f}, FStand{FAt(0.2 * R, 1.45 * R), 180.0f}},
-				{FAct{1.6f, ESlot::None, FAt(0.0, 4000.0), 1.4f}});
+				{FAct{2.5f, ESlot::None, FAt(-0.12 * R, 4000.0), Name[0] == TEXT('c') ? 0.0f : 1.3f}});
 			All.Last().PitDepthCm = Depth;
 			All.Last().PitRadiusCm = Radius;
 			All.Last().PitClosesAt = ClosesAt;
 		};
-		AddPit(TEXT("pit_none"), 2.4f, 0.1f, 500.0f, 1000.0f);
 		AddPit(TEXT("pit_40"), 2.4f, 40.0f, 500.0f, 1000.0f);
 		AddPit(TEXT("pit_80"), 2.4f, 80.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("pit_140"), 2.4f, 140.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("pit_whole"), 7.0f, 80.0f, 500.0f, 5.0f);
 		AddPit(TEXT("pit_small"), 2.4f, 60.0f, 250.0f, 1000.0f);
-		AddPit(TEXT("pit_whole"), 6.4f, 80.0f, 500.0f, 4.2f);
+		// NOT FILMED BUT TIMED: the same place without and with it, twice.
+		AddPit(TEXT("cost_a_without"), 5.0f, 0.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("cost_b_with"), 5.0f, 80.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("cost_c_without"), 5.0f, 0.0f, 500.0f, 1000.0f);
+		AddPit(TEXT("cost_d_with"), 5.0f, 80.0f, 500.0f, 1000.0f);
 		return All;
 	}
 
@@ -210,6 +215,8 @@ namespace CataclysmSkillFilm
 		float ArmCm = 0.0f;
 		TWeakObjectPtr<AActor> Pit;
 		TWeakObjectPtr<UMaterialInstanceDynamic> PitLook;
+		TArray<float> GpuMs;
+		double PitGameMs = 0.0;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -678,7 +685,39 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			const double Before = FPlatformTime::Seconds();
 			DrawThePit(Run, Take, static_cast<float>(Frame) / ASecond);
+			if (FCString::Strncmp(Take.Name, TEXT("cost"), 4) == 0)
+			{
+				// AFTER A SECOND, when it lies there and nothing changes but the time.
+				if (Frame == 1 && !GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
+				{
+					GEngine->Exec(World, TEXT("stat unit"));
+				}
+				// EVERY PASS BY NAME, once the times are taken.
+				if (Frame == Last - 30)
+				{
+					Set(TEXT("r.ProfileGPU.ShowUI"), TEXT("0"));
+					GEngine->Exec(World, TEXT("ProfileGPU"));
+				}
+				const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData();
+				if (Times && Frame > ASecond && Frame < Last - 40)
+				{
+					Run.PitGameMs += (FPlatformTime::Seconds() - Before) * 1000.0;
+					Run.GpuMs.Add(Times->RawGPUFrameTime[0]);
+				}
+				if (Frame == Last - 1 && !Run.GpuMs.IsEmpty())
+				{
+					Run.GpuMs.Sort();
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s: median %.3f ms of the graphics card, %.4f ms of the game thread, %d frames"),
+						   Take.Name, Run.bFilming ? TEXT("second") : TEXT("first"), Run.GpuMs[Run.GpuMs.Num() / 2],
+						   Run.PitGameMs / Run.GpuMs.Num(), Run.GpuMs.Num());
+					Run.GpuMs.Reset();
+					Run.PitGameMs = 0.0;
+				}
+				++Run.Frame;
+				return true;
+			}
 			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
 			if (Run.bFilming && Frame % 6 == 0)
 			{

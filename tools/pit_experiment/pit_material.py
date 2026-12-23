@@ -35,14 +35,14 @@ float2 Q = UV + Shift * After;
 float4 a = A.SampleLevel(ASampler, Q, 0), b = B.SampleLevel(BSampler, Q, 0);
 float Out = length(UV - 0.5) / 0.4;
 float There = a.a * (1 - smoothstep(Grow - 0.18, Grow, Out)) * Fade * step(max(abs(UV.x - 0.5), abs(UV.y - 0.5)), 0.498);
-float Own = smoothstep(0.02, 0.45, a.r);
-float Dim = (0.12 + 0.88 * b.b) * (1 - 0.72 * a.r);
+float Own = smoothstep(0.05, 0.6, a.r);
+float Dim = (0.12 + 0.88 * b.b) * (1 - 0.85 * smoothstep(0.1, 0.95, a.r));
 float3 Stone = float3(0.105, 0.085, 0.075) * (0.45 + 1.3 * a.b);
 Cover = 1 - (1 - Own) * Dim;
 float3 Base = Stone * Own * Dim / max(Cover, 0.001);
 Cover *= There;
 N = normalize(float3((b.rg - 0.5) * 16 * Deep / RadiusCm, 1));
-Glow = pow(a.g, 1.6) * Hot * There * float3(3.2, 0.55, 0.05);
+Glow = pow(a.g, 1.6) * Hot * There * float3(2.6, 0.36, 0.03);
 return Base;
 """
 
@@ -113,6 +113,23 @@ def build() -> None:
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
     unreal.log(f"Built {fx.MATERIALS}/M_FX_Pit")
+    # A DARK FLOOR TO TRY IT ON, a stand-in for the film alone: the stone we have is pale.
+    replace(f"{fx.MATERIALS}/M_Pit_DarkFloor")
+    floor = fx.create("M_Pit_DarkFloor", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(floor, "used_with_instanced_static_meshes", True)
+    g = fx.Graph(floor)
+    noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
+    flat = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=False, a=False)
+    g.wire(g.node(unreal.MaterialExpressionWorldPosition), flat, "")
+    where = g.node(unreal.MaterialExpressionFrac)
+    g.wire(g.times(flat, 1.0 / 420.0), where, "")
+    grain = g.picture("Noise", noise, where)
+    g.out(g.times(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.055, 0.052, 0.06, 1.0)),
+                  g.add(0.55, grain)), unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out(g.number(0.8), unreal.MaterialProperty.MP_ROUGHNESS)
+    fx.LIBRARY.recompile_material(floor)
+    fx.save(floor)
+    unreal.log(f"Built {fx.MATERIALS}/M_Pit_DarkFloor")
 
 
 try:

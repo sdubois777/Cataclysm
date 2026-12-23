@@ -62,29 +62,33 @@ def pictures(seed=7):
 
     rc = np.hypot(seeds[:, 0], seeds[:, 1])
     lot = rng.random((len(seeds), 4))
-    deep = smooth(0.98, 0.30, rc) * 0.70 + np.where(rc < 0.93, 0.05 + 0.16 * lot[:, 0], 0)
+    # THE RIM IS A LEDGE: the outermost slabs that fell lie a good way down at once.
+    deep = smooth(0.95, 0.25, rc) * 0.42 + np.where(rc < 0.86, 0.26 + 0.18 * lot[:, 0], 0)
     out = seeds / np.maximum(rc, 1e-3)[:, None]
-    lean = np.where(rc < 0.93, 0.5 + 0.8 * lot[:, 1], 0) * smooth(0.05, 0.4, rc)
-    side = np.where(rc < 0.93, (lot[:, 2] - 0.5) * 1.1, 0)
+    lean = np.where(rc < 0.86, 0.5 + 0.8 * lot[:, 1], 0) * smooth(0.05, 0.4, rc)
+    side = np.where(rc < 0.86, (lot[:, 2] - 0.5) * 1.1, 0)
     ox, oy = x - seeds[first][..., 0], y - seeds[first][..., 1]
     o = out[first]
     depth = deep[first] - (ox * o[..., 0] + oy * o[..., 1]) * lean[first] + (ox * -o[..., 1] + oy * o[..., 0]) * side[first]
     r = np.hypot(x, y)
     # What is missing: slabs fell out in the middle, and the ground below glows.
-    gone = (rc < 0.36) & (lot[:, 3] < 0.45)
+    gone = (rc > 0.1) & (rc < 0.42) & (lot[:, 3] < 0.2)
     hole = gone[first]
     grain = 0.5 * noise(rng, 90) + 0.3 * noise(rng, 200) + 0.2 * noise(rng, 30)
-    depth = np.where(hole, 0.93 + 0.07 * grain, depth + 0.035 * (grain - 0.5) * (rc[first] < 0.93))
+    depth = np.where(hole, 0.93 + 0.07 * grain, depth + 0.035 * (grain - 0.5) * (rc[first] < 0.86))
     width = 0.026 * smooth(1.22, 0.75, r) * (0.55 + 0.9 * noise(rng, 24))
     gap = 1 - smooth(width * 0.55, width + 1e-4, to_edge)
     gap = np.where(width < 0.002, 0, gap)
     fall = np.where(r < 0.9, 0.42, 0.42 * smooth(1.2, 0.9, r))
     depth = np.clip(np.maximum(depth, 0) + gap * fall, 0, 1)
     embers = smooth(0.35, 0.7, noise(rng, 26))
-    glow = np.clip(gap * smooth(0.72, 0.30, r) * smooth(0.35, 0.7, noise(rng, 9)) * 0.8 + hole * (0.12 + 0.75 * embers), 0, 1)
+    glow = np.clip(gap * smooth(0.72, 0.30, r) * smooth(0.3, 0.6, noise(rng, 9)) * 0.75 + hole * (0.08 + 0.55 * embers), 0, 1)
     shade = np.clip(0.35 + 0.4 * lot[:, 0][first] + 0.5 * (grain - 0.5), 0, 1)
-    cover = np.clip(np.maximum(gap * smooth(1.22, 1.02, r), (rc[first] < 0.93) * 1.0), 0, 1)
-    depth = blur(depth, 1)
+    # NOTHING REACHES THE PICTURE'S BORDER.
+    inside = smooth(1.21, 1.12, r)
+    depth, glow = depth * inside, glow * inside
+    cover = inside * np.clip(np.maximum(gap * smooth(1.22, 1.02, r), (rc[first] < 0.86) * 1.0), 0, 1)
+    depth = blur(blur(depth, 2), 1)
     step = 2 * REACH / SIZE
     gy, gx = np.gradient(depth, step)
     open_ = np.clip(1 - 2.4 * np.clip(depth - blur(depth, 22), 0, 1) - 1.6 * np.clip(depth - blur(depth, 7), 0, 1), 0, 1)
@@ -122,12 +126,12 @@ def seen(a, b, floor, radius=250.0, deep=50.0, arm=800.0, pitch=60.0, wide=1100,
     lit = np.clip((n * light).sum(-1), 0, 1) * 0.85 + 0.25
     stone = np.array([0.105, 0.085, 0.075]) * (0.45 + 1.3 * pa[..., 2:3])
     ground = floor(at[..., :2])
-    cov = pa[..., 3:4] * smooth(0.02, 0.45, pa[..., 0:1]) * (np.abs(at[..., :2] / radius / REACH).max(-1) < 1)[..., None]
+    cov = pa[..., 3:4] * smooth(0.05, 0.6, pa[..., 0:1]) * (np.abs(at[..., :2] / radius / REACH).max(-1) < 1)[..., None]
     base = ground * (1 - cov) + stone * cov
-    dim = (0.12 + 0.88 * pb[..., 2:3]) * (1 - 0.72 * pa[..., 0:1])
+    dim = (0.12 + 0.88 * pb[..., 2:3]) * (1 - 0.85 * smooth(0.1, 0.95, pa[..., 0:1]))
     dim = 1 - pa[..., 3:4] * (1 - dim)
     out = base * dim * np.where(pa[..., 3:4] > 0, lit[..., None], light[2] * 0.85 + 0.25)
-    out += cov * pa[..., 1:2] ** 1.6 * np.array([3.2, 0.55, 0.05]) * glow
+    out += cov * pa[..., 1:2] ** 1.6 * np.array([2.6, 0.36, 0.03]) * glow
     return np.clip(out / (1 + 0.25 * out), 0, 1) ** (1 / 2.2)
 
 
@@ -145,6 +149,6 @@ if __name__ == "__main__":
         Image.fromarray((pic * 255 + 0.5).astype(np.uint8), "RGBA").save(folder / f"{name}.png")
     rows = []
     for level in (0.45, 0.07):
-        rows.append(np.hstack([seen(a, b, blocks(level), deep=d, wide=620, high=400) for d in (0.01, 50.0, 110.0)]))
+        rows.append(np.hstack([seen(a, b, blocks(level), radius=500.0, deep=d, wide=620, high=400) for d in (40.0, 80.0, 110.0)]))
     Image.fromarray((np.vstack(rows) * 255).astype(np.uint8)).save(folder / "preview.png")
     print("made")
