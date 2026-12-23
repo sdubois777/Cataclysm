@@ -2808,6 +2808,22 @@ public:
 	 */
 	virtual FString NameInsteadOfItsRow() const { return FString(); }
 
+	/**
+	 * How far back the player's camera moves while this one fights, in centimetres, or 0 for not at all. For a creature so
+	 * tall that the ordinary distance does not show it. Only the Void Nexus has one: the owner was asked about its room
+	 * alone, 2026-12-23. A creature that has one calls `KeepTheFightsCamera` itself.
+	 */
+	virtual float FightCameraDistanceCm() const { return 0.0f; }
+
+protected:
+	/** Tells the player's camera whether this one's fight is on. Said again it does nothing. */
+	void KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce = false);
+
+private:
+	bool bKeepsTheCamera = false;
+
+public:
+
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage
 	//

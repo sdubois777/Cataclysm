@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — In the Void Nexus's room the camera moves back by itself for the fight, and the mouse wheel still decides
+
+**THE OWNER, 2026-12-23**, on the picture of the Void Nexus and two proposals, one of them that the camera moves back to 12 meters by itself when its fight
+begins and returns afterwards while the wheel still works, verbatim: "Yes, both".
+
+**WHY.** The Nexus stands about 7.2 m tall in a room 36 m across. At the ordinary distance the camera shows neither its whole body nor the seals round it.
+**ANOTHER GAME DOES THE SAME**: Diablo IV's camera moves further back by itself in its fights against world bosses
+([mein-mmo](https://mein-mmo.de/en/diablo-4-restricts-what-you-can-see-from-the-world-but-there-is-a-good-reason-for-that-explains-someone-who-should-know,980265),
+[Game8](https://game8.co/games/Diablo-4/archives/409371); both read as a search's summary, not in full).
+
+**RULED by the coordinating session**, not by the owner:
+- **It begins** with the player's first action, and **ends** when the Nexus is dead, the player is dead or the player has left the room.
+- **It takes one second.** A wheel notch's own speed is too quick for four meters or more.
+- **The wheel wins.** One turn during the fight and nothing moves the camera by itself any more, at the end neither.
+- **A load in the middle of the fight** starts at 12 m at once, before the player's first action.
+- **The distance is one number at the creature**, 0 for every other one, so that another giant can be given one later.
+
+**A JUDGEMENT OF THE BUILDER**: a notch turned while the camera is still gliding counts from where the camera is, not from where it was going.
+
+---
+
 ## 2026-12-23 — Each Cataclysm has its own boss at the end of its ordinary dungeons, and War's Quest dungeon has eight floors
 
 **SAID FIRST.** Nobody has played any of it, and none of it is built when this is written. How long the fights last is an aim (about one minute) and has

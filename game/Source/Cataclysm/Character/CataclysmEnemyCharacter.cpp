@@ -66,6 +66,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 // For loading the hit-reaction clips by path. Issue #745.
@@ -3317,6 +3318,26 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void ACataclysmEnemyCharacter::KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce)
+{
+	if (bFightIsOn == bKeepsTheCamera || FightCameraDistanceCm() <= 0.0f || !GetWorld())
+	{
+		return;
+	}
+	bKeepsTheCamera = bFightIsOn;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (bFightIsOn)
+		{
+			It->BeginAFightsCamera(this, FightCameraDistanceCm(), bAtOnce);
+		}
+		else
+		{
+			It->EndAFightsCamera(this);
+		}
+	}
 }
 
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()
