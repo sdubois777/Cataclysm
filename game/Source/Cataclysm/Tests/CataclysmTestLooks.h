@@ -6,6 +6,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Engine/DataTable.h"
@@ -17,6 +18,11 @@ namespace CataclysmTestLooks
 	/** Whether a name in the table of effects or of movements is a designed skill's row, or a basic attack's own name. */
 	inline bool IsADesignedName(const FString& Name)
 	{
+		// WHAT ANY TRAP OR GADGET SHOWS, AND ANY WIDENED STRIKE, is under these names and no skill's.
+		if (Name == FCataclysmSkillVisuals::Device || Name.EndsWith(TEXT("_Device")) || Name.EndsWith(TEXT("_AnyStrike")))
+		{
+			return true;
+		}
 		TArray<FString> Parts;
 		Name.ParseIntoArray(Parts, TEXT("_"));
 		if (Parts.Num() < 3)

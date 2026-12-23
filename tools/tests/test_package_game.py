@@ -502,7 +502,7 @@ def test_a_sound_file_that_is_not_on_the_disk_is_named(tmp_path):
 
 def test_every_row_of_the_movement_table_is_read():
     """As for the sounds: a row written another way would be missed, and its clip could be missing unnoticed."""
-    text = (GAME_DIR / package_game.MOVEMENT_TABLE).read_text(encoding="utf-8")
+    text = "".join(table.read_text(encoding="utf-8") for table in sorted(GAME_DIR.glob(package_game.MOVEMENT_TABLES)))
     rows = [line for line in text.splitlines() if line.startswith('\t\t{TEXT("')]
     endings = [clip.split("PM_")[1].split("_", 1)[1] for clip in package_game.movement_clips(GAME_DIR)]
     assert all(any(f'("{ending}")' in line for ending in endings) for line in rows)
@@ -512,9 +512,10 @@ def test_every_row_of_the_movement_table_is_read():
 def test_it_refuses_to_package_without_a_clip_the_movement_table_names(checkout, lock, engine, capsys):
     """The clips taken from hero packs are not in git. Without one the skill makes the old punch, and nothing in the game says so."""
     game = checkout / "game"
-    table = game / package_game.MOVEMENT_TABLE
-    table.parent.mkdir(parents=True)
-    table.write_text((GAME_DIR / package_game.MOVEMENT_TABLE).read_text(encoding="utf-8"), encoding="utf-8")
+    for own in GAME_DIR.glob(package_game.MOVEMENT_TABLES):
+        table = game / own.relative_to(GAME_DIR)
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text(own.read_text(encoding="utf-8"), encoding="utf-8")
     ini = game / "Config" / "DefaultGame.ini"
     clips = package_game.movement_clips(game)
     folders = sorted({clip.rpartition("/")[0] for clip in clips})

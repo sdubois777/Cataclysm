@@ -7,8 +7,10 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -411,7 +413,38 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	{
 		return {};
 	}
-	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs());
+	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs(), DrawnWith);
+}
+
+void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
+{
+	DrawnWith = SystemPath;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+}
+
+void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
+{
+	if (!Begun.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
+	{
+		return;
+	}
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
+	ShownAs = MoveTemp(Begun);
+	bIsDrawn = false;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings.Reset();
+}
+
+void ACataclysmGroundZone::ShowItsFlamesAgain()
+{
+	if (ShownAs.IsEmpty() || FCataclysmSkillVisuals::IsAnySeen(ShownAs))
+	{
+		return;
+	}
+	ShownAs.Reset();
+	bIsDrawn = true;
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
 }
 
 void ACataclysmGroundZone::Redraw()
@@ -674,6 +707,25 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	{
 		Marker->AddActorWorldOffset(Delta);
 	}
+	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
+	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
+	{
+		if (Look.IsValid())
+		{
+			Look->MoveBy(Delta);
+		}
+	}
+	for (const TWeakObjectPtr<UObject>& One : ShownAs)
+	{
+		if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+		{
+			Effect->AddWorldOffset(Delta);
+		}
+		else if (AActor* const Model = Cast<AActor>(One.Get()))
+		{
+			Model->AddActorWorldOffset(Delta);
+		}
+	}
 
 	TravelledCm += Delta.Size();
 }
@@ -681,6 +733,7 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 void ACataclysmGroundZone::Sweep()
 {
 	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+	ShowItsFlamesAgain();
 
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
@@ -1001,6 +1054,8 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		UCataclysmGroundEffect::EndFor(Drawings);
 	}
+	// WHAT IT WAS SHOWN AS HAS NO TIME OF ITS OWN, so it ends here either way, and fades.
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
 
 	Drawings.Reset();
 

@@ -224,7 +224,8 @@ class CATACLYSM_API ACataclysmCharacterBase : public ACharacter,
 	GENERATED_BODY()
 
 public:
-	ACataclysmCharacterBase();
+	/** Takes the initializer so that a creature can name its own movement component (`ACataclysmEnemyCharacter`). */
+	ACataclysmCharacterBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	/**
 	 * How large one of the engine's basic shapes is, in centimetres.

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -576,7 +577,10 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraSlipstreamGadgetTest,
 	{
 		return false;
 	}
+	const FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
 	TestTrue(TEXT("**the gadget gives the buff**"), Gadget->StepSkillGadget());
+	TestFalse(TEXT("**and nothing is drawn on the player for it**"), Looks.Asked.ContainsByPredicate(
+		[&Rig](const FCataclysmSkillVisuals::FAsked& One) { return FVector::Dist2D(One.At, Rig.Player->GetActorLocation()) < 1.0f * M; }));
 	TestTrue(TEXT("its circle is drawn"), Gadget->AurasRing.IsValid());
 	CataclysmTestWorld::RunClock(World, 12.0f);
 	if (!TestEqual(TEXT("**it runs past its 8 seconds, once**"), Rig.Buffs().Num(), 1))
