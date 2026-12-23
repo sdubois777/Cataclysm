@@ -268,4 +268,14 @@ CLIPS = {
          "hand_l": (54.0, -12.0, 112.0), "blade": (0.0, 1.0, 0.0), "foot_l": (4.0, 8.0, 0.0), "foot_r": (-4.0, -8.0, 0.0), "spins": 360.0},
         {"at": 1.0, **NOTHING, **WHIP, "spins": 360.0},
     ]},
+    # ------------------------------------------------------------------ WITH ANY WEAPON
+    # Feeding Dark, and Death's aura too: the empty hand is held out, and pressed slowly down toward the floor. The legs and the hand with the weapon
+    # do nothing, so that one keeps walking.
+    "PM_Own_Hand_Down": {"seconds": 0.9, "strike": None, "keys": [
+        {"at": 0.0, **NOTHING, **BARE},
+        {"at": 0.22, "chest_turn": -16.0, "lean": 4.0, "by_key_l": 1.0, "hand_l": (40.0, 40.0, 132.0)},
+        {"at": 0.56, "chest_turn": -24.0, "lean": 20.0, "by_key_l": 1.0, "hand_l": (36.0, 44.0, 76.0)},
+        {"at": 0.68, "chest_turn": -24.0, "lean": 21.0, "by_key_l": 1.0, "hand_l": (36.0, 44.0, 74.0)},
+        {"at": 0.9, **NOTHING, **BARE},
+    ]},
 }

@@ -52,8 +52,10 @@ float r = saturate(t / 0.28) - 1;
 float Out = (1 + 2.2 * r * r * r + 1.2 * r * r) * smoothstep(0.0, ClosingSeconds, Left);
 float Long = Shape.x, Fat = Shape.y / 20 * lerp(0.6, 1, saturate(Out));
 float At = P.x / 100 * Long - (1 - Out) * Long;
+// WHAT IS NOT OUT YET IS DRAWN TOGETHER IN ITS FOOT: an arm that comes out of a hand has no floor to hide it.
+Fat *= smoothstep(-14, -3, At);
 float Bends = Shape.z * smoothstep(0.1, 0.5, t);
-float3 Here = float3(0, 0, min(At, 0)), D = float3(0, 0, 1), Inner = float3(1, 0, 0);
+float3 Here = float3(0, 0, clamp(At, -14, 0)), D = float3(0, 0, 1), Inner = float3(1, 0, 0);
 const int Steps = 14;
 float Step = max(At, 0) / Steps;
 [loop] for (int i = 0; i < Steps; ++i)
@@ -79,7 +81,8 @@ const float3 Own = P;
 P = float3(Own.z / 3, Own.y / 1.4, -Own.x / 1.4);
 N = float3(N.z, N.y, -N.x);
 """ + BEND.replace("return To - P;", "return To - Own;")
-#: THE TEAR RUNS OPEN FROM ONE END TO THE OTHER in a tenth of a second and closes from both ends. `Shape` is its length and its width.
+#: THE TEAR RUNS OPEN FROM ONE END TO THE OTHER in a tenth of a second and closes from both ends. `Shape` is its length, its width, and
+#: how far round it runs, in radians: at nought it is straight, else a lying arc round a middle on the side of +Z.
 SLIT = AGE + """
 float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
 float Open = smoothstep(0.0, 0.7, saturate(t / 0.1) * 2.7 - 1 - c) * (1 + 0.3 * exp(-9 * max(t, 0)));
@@ -105,6 +108,12 @@ else
     To = float3(c * Shape.x * 0.5 * Rest, -0.6 * Shape.y * Lid * (1 - Rest * Rest) + Shape.y * 0.05 * sin(Turn * 11) * In * Rest, Z * Rest);
     Bent = float3(0, 1, 0);
     On = float2(UV.x * 9, In * 1.3);
+}
+if (Shape.z > 0.01)
+{
+    float Wide = Shape.x / Shape.z, Way = To.x / Wide, Out = Wide - To.z, C = cos(Way), S = sin(Way);
+    To = float3(S * Out, To.y, Wide - C * Out);
+    Bent = float3(Bent.x * C - Bent.z * S, Bent.y, Bent.x * S + Bent.z * C);
 }
 Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
 return To - P;
