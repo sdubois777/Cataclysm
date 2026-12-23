@@ -126,8 +126,9 @@ gadget casts, and "aoe scaling from just the base aoe stat". The coordinating se
 - **Fire that lies on the floor starts on the floor** at every size. Ashwalk's and Echo's ring of fire was placed from the body's middle and sank
   as it grew, Echo's 47 cm deep at 100 percent.
 
-**EVERY ENEMY STRUCK SHOWS IT, up to twelve of one blow, the nearest to the player first.** Only the last three or four did. When more are struck
-than that, the farthest are left out and not the nearest.
+**EVERY ENEMY STRUCK SHOWS IT, up to twelve of one blow, the nearest to where the strike happens first.** Only the last three or four did. When
+more are struck than that, the farthest are left out and not the nearest. A trap's, a gadget's and a copy's strike is measured from where it
+strikes, not from the player. Two centres that strike together (Binary) share the twelve: six each when both need them.
 
 **MOLTEN CRUSH'S GLOW ENDS WHEN ITS BLOW IS GIVEN UP**, and with a weapon in each hand the head that strikes glows.
 

@@ -226,7 +226,7 @@ skill may have a row of its own for it). The movements are the parts `Wide` and 
 | The same for a strike that still takes one enemy | The body turns, and the skill's own line goes to the enemy it struck, wherever that stands. No ring, because nobody else is struck. |
 | An area skill strikes at a second centre, or circles you | The skill's own burst there, as wide as it strikes; ground that it breaks lies open for 1.2 seconds. |
 | An area skill strikes half as wide | Its burst is half as large. Terrain it leaves keeps its size, as the rules do. |
-| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes. |
+| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
 | A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
 
 ## What the skill enchantments change

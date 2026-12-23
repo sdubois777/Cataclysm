@@ -45,6 +45,7 @@
 // For the stack a cost paid soon after the last one builds. Issue #1002.
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -440,14 +441,12 @@ bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
 	return FCataclysmSkillVisuals::HasOwn(LooksAs());
 }
 
-void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& Past) const
+void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past) const
 {
-	const AActor* const Self = Avatar();
-	if (!Self || !DrawsItsOwnEffects())
+	if (!Avatar() || !DrawsItsOwnEffects())
 	{
 		return;
 	}
-	const FVector From = Self->GetActorLocation();
 	TArray<const AActor*> Nearest;
 	for (const AActor* One : Struck)
 	{
@@ -456,10 +455,18 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 			Nearest.Add(One);
 		}
 	}
-	Nearest.StableSort([&From](const AActor& One, const AActor& Other)
+	Nearest.StableSort([&StrikesAt](const AActor& One, const AActor& Other)
 	{
-		return FVector::DistSquared2D(One.GetActorLocation(), From) < FVector::DistSquared2D(Other.GetActorLocation(), From);
+		return FVector::DistSquared2D(One.GetActorLocation(), StrikesAt) < FVector::DistSquared2D(Other.GetActorLocation(), StrikesAt);
 	});
+	// THE REST ARE NOT ASKED FOR AT ALL, so a blow on forty costs what one on twelve does.
+	const UWorld* const World = GetWorld();
+	const int32 Kept = World && World->GetTimeSeconds() == PlacesKeptAtSeconds ? PlacesKeptForAnotherCentre : 0;
+	const int32 Most = FMath::Max(0, CataclysmSkillVisualRows::StruckAtOnce - Kept);
+	if (Nearest.Num() > Most)
+	{
+		Nearest.SetNum(Most);
+	}
 	for (const AActor* One : Nearest)
 	{
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
@@ -6991,7 +6998,7 @@ FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FCataclysmStrikeRea
 	}
 	const bool bCollapses = bCollapseIsDue;
 	bCollapseIsDue = false;
-	return UCataclysmAreaStrikes::Gather(Avatar(), Reach, bCollapses, StrikesHalfAsWide());
+	return UCataclysmAreaStrikes::Gather(Avatar(), Reach, bCollapses, StrikesHalfAsWide(), TypeItsEffectsAreDrawnAs());
 }
 
 FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FVector& Centre)
@@ -7089,7 +7096,7 @@ void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area
 	}
 	if (DrawTheStrikeAt(Centre, Area.RadiusCm))
 	{
-		DrawOnTheStruck(Landed);
+		DrawOnTheStruck(Landed, Centre);
 	}
 	else
 	{

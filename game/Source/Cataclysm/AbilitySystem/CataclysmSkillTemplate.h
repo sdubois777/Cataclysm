@@ -2746,6 +2746,13 @@ protected:
 	/** Set while Binary's second strike is made, which has no second of its own. */
 	bool bStrikesTheSecondCentre = false;
 
+	/**
+	 * How many of the places on struck enemies Binary's other centre needs, at most half of them, and when: both strike in one frame, and
+	 * the first may be drawn after the second. See `DrawOnTheStruck`.
+	 */
+	int32 PlacesKeptForAnotherCentre = 0;
+	double PlacesKeptAtSeconds = -1.0;
+
 	/** What the attack of the last area strike had bought with Fervour, which its second strike keeps. */
 	float BoughtByTheLastStrike = 0.0f;
 
@@ -3508,11 +3515,13 @@ protected:
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
 	/**
-	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the user first, because only so many show it at once.
+	 * `DrawItsOwnEffects` with `Hit` on each of these, the nearest to the strike first, because only so many show it at once
+	 * (`CataclysmSkillVisualRows::StruckAtOnce`).
 	 *
-	 * @param Past  which way the effect goes on past each, or nought for away from the user
+	 * @param StrikesAt  where the strike happens, which is not the player's place for a device's, a copy's or a second centre's
+	 * @param Past       which way the effect goes on past each, or nought for away from the user
 	 */
-	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& Past = FVector::ZeroVector) const;
+	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past = FVector::ZeroVector) const;
 
 	/**
 	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one

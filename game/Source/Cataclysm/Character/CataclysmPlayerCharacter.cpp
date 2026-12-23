@@ -2194,14 +2194,17 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 				const TWeakObjectPtr<const AActor> TrapKilled(Notice.Victim);
 				const FVector TrapKilledAt = Notice.Location;
 				const float KillingBlowFigure = Notice.KillingBlowDamage;
+				const FName TrapKilledAs =
+					Notice.KillingTags ? UCataclysmDamageCalculation::DamageTypeFromTags(*Notice.KillingTags) : NAME_None;
 				TFunction<void()> ExplodeForTheTrap =
-					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare]()
+					[TrapKiller, TrapKilled, TrapKilledAt, KillingBlowFigure, TrapKillExplosionShare, TrapKilledAs]()
 				{
 					if (TrapKiller.IsValid())
 					{
 						// AS WIDE AS IT STRIKES, at the dead enemy (2026-12-23).
 						FCataclysmSkillVisuals::PlayForADevice(TrapKiller.Get(), ECataclysmVisualMoment::DeviceBursts, TrapKilledAt, TrapKilledAt,
-															   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);
+															   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm, 1.0f, nullptr,
+															   TrapKilledAs);
 						UCataclysmSkillEffects::ExplodeForOverkill(TrapKiller.Get(), TrapKilled.Get(), TrapKilledAt,
 																   KillingBlowFigure, TrapKillExplosionShare,
 																   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);

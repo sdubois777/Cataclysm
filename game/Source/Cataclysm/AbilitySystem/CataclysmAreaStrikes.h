@@ -82,9 +82,11 @@ public:
 	 * @param bCollapses   Collapsing Star: everybody in an area twice as wide, the whole way to the centre
 	 * @param bHalfAsWide  Black Star, `Reach` being the smaller area already: everybody in the part it gave up, to just inside
 	 *                     its edge. With both, the first measures from the width the skill had before the second halved it
+	 * @param DamageType   the skill's, whose colours the pull is drawn in; none for the striker's weapon's
 	 * @return where the strike lands: `Reach.Centre`, or where the strongest enemy stands for a holder of Heaviest Body
 	 */
-	static FVector Gather(AActor* Striker, const FCataclysmStrikeReach& Reach, bool bCollapses, bool bHalfAsWide);
+	static FVector Gather(AActor* Striker, const FCataclysmStrikeReach& Reach, bool bCollapses, bool bHalfAsWide,
+						  FName DamageType = NAME_None);
 
 	/** The enemy within the stat's metres of `Centre` with the most others within 2 metres of it, the nearest of equals. Null without one. */
 	static AActor* MostCrowdedNear(const AActor* Striker, const FVector& Centre, float Metres);
@@ -139,6 +141,9 @@ private:
 	float MoreBefore = 1.0f;
 	float Percent = -1.0f;
 	int32 MostEnemies = 0;
+	/** How many of the places on struck enemies each centre needs, at most half of them. */
+	int32 PlacesForTheFirst = 0;
+	int32 PlacesForTheSecond = 0;
 	bool bActs = false;
 	TWeakObjectPtr<AActor> Second;
 	FVector SecondStoodAt = FVector::ZeroVector;
