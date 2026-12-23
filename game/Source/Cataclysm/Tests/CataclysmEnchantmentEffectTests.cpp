@@ -30756,7 +30756,7 @@ namespace CataclysmSkillEnchantmentRowsTest
 	const TCHAR* const SkullSplitterRow = TEXT("Positive_Each_kill_with_Skull_Splitter_has_a_25_50_chan");
 	const TCHAR* const FlashpointRow = TEXT("Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets");
 	const TCHAR* const SnareLineRow = TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete");
-	const TCHAR* const QuenchRow = TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_at_once");
+	const TCHAR* const QuenchRow = TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_for_60");
 
 	/** The real weapon skill of this damage type named `Name`, from the generated table, or null. */
 	TOptional<FCataclysmWeaponSkill> RealSkill(const TCHAR* DamageType, const TCHAR* Name)
@@ -30943,7 +30943,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuenchRepeatRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Quench cuts twice: a second cut follows at once for 60% of the damage", its real row's actions on a possessed
+ * "Quench cuts twice: a second cut follows for 60% of the damage", its real row's actions on a possessed
  * player: using Quench records one repeat of Quench at a share of 0.6, at a repeat roll pinned at 99, as a row stating
  * 100 never fails. THE CONTROL, first: using Flashpoint, which shares `Item.Weapon.Sword` and `Element.Demonic` and
  * differs in its slot, records nothing.

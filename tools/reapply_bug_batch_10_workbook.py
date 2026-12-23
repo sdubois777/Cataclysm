@@ -11,8 +11,9 @@ WHAT IT WRITES:
 - WEAPON SKILLS, TAGS: ten skills that strike or curse everything in a circle get `Type.AOE.PointBlank`, so the circle grows
   with area of effect. Grapple is not among them: only the mine it leaves grows, and the code gives the mine the tag.
 - WEAPON SKILLS, DESCRIPTIONS: the pits of Crater and Open Grave are 10 metres across, as they always were.
-- ENCHANTMENTS and ENCHANTMENT EFFECTS: Earthquake and Gravepoint strike "twice" and no longer "twice at once", because a
-  repeat starts when the first blow has landed. Both rows get a new name by it (`FCataclysmEnchantmentRenames`).
+- ENCHANTMENTS and ENCHANTMENT EFFECTS: Earthquake and Gravepoint strike "twice" and no longer "twice at once", and
+  Quench's second cut "follows" and no longer "follows at once", because a repeat starts when the first blow has landed.
+  The three rows get a new name by it (`FCataclysmEnchantmentRenames`).
 - ENCHANTMENTS and ENCHANTMENT EFFECTS: the four lines that turn the special or the ultimate ability into a trap or a gadget
   name the one skill they leave alone, Trade Places and Under Its Skin.
 
@@ -47,7 +48,9 @@ PITS = (("Crater", "a pit 5 meters across", "a pit 10 meters across"),
 TWICE = (("Your Earthquake strikes twice at once, the second strike dealing 50% of its damage",
           "Your Earthquake strikes twice, the second strike dealing 50% of its damage"),
          ("Gravepoint strikes twice at once, but deals 25% less damage",
-          "Gravepoint strikes twice, but deals 25% less damage"))
+          "Gravepoint strikes twice, but deals 25% less damage"),
+         ("Quench cuts twice: a second cut follows at once for 60% of the damage",
+          "Quench cuts twice: a second cut follows for 60% of the damage"))
 
 #: (how the line starts, the skill of that slot no trap and no gadget holds)
 CONVERTS = (("Your special ability is converted into a placeable trap.", "Trade Places"),

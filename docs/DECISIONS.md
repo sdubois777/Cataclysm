@@ -38,7 +38,9 @@ one's and its effect lay on top of it. Now it starts when the first blow has lan
   Pyroclasm, Pandemic, Annihilator and Living Pyre strike twice as often in the same time. Pale Rider, The Whole Weight, Warlord's Decree, Skull
   Splitter and Worldbreaker strike a second time half a second later. Judgements: the damage is doubled and seen, and the player is not held for
   twice as long. For Ultimates that call or place something, and for self buffs, it still does nothing; that is the owner's to decide.
-- Earthquake's and Gravepoint's enchantments say "strikes twice" where they said "strikes twice at once".
+- **Four texts lose "at once":** Earthquake's and Gravepoint's enchantments say "strikes twice", Quench's says "a second cut follows", and the
+  Ravager keystone In Among Them says "a 4% chance to repeat at no cost". Follow Through keeps "immediately": its repeat follows a kill, so the
+  blow has landed already.
 
 **A BLOW THAT IS GIVEN UP STOPS THE BODY.** When a hit or a movement skill ends a use before its blow, the swing breaks off in the same moment.
 A stun ends no use, as before.
