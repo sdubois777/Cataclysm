@@ -652,7 +652,7 @@ bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, cons
 	return bPulled;
 }
 
-void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const
+void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces) const
 {
 	const AActor* const Self = Avatar();
 	const UWorld* const World = GetWorld();
@@ -675,6 +675,8 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Struck;
 	Place.bFromADevice = bFromADevice;
+	Place.TimesAsLarge = FCataclysmSkillVisuals::BounceTimesAsLarge(Bounces);
+	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
 	FCataclysmSkillVisuals::BeginWound(*Self, *Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), CameFrom, WhatItsBlowsLeave());
 }

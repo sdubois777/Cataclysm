@@ -4572,6 +4572,12 @@ private:
 	static float FlameSizeFor(int32 Units);
 	void SizeItsFlames();
 
+	/**
+	 * Shows its looks as full as what it holds (`FCataclysmSkillVisuals::SetStrength`): the store, as a share of the most it may hold, or the
+	 * units counted for its bonus, full at eight as the flames are, and at a hundred for Fervour. Nothing for a buff that holds and counts nothing.
+	 */
+	void ShowHowFullItIs() const;
+
 	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
 	int32 UnitsGranted = 0;
 
@@ -7493,6 +7499,9 @@ private:
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
+
+	/** Shows the rings as strong as the blows counted make the pulse, for a row that counts them: half at eight, because it has no highest figure. */
+	void ShowHowHotItIs() const;
 
 	/**
 	 * Shows the aura on the enemies it has hold of (`Cursed`) and on its own side (`Sheltered`), for a skill with a look for either, and

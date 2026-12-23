@@ -23,6 +23,7 @@ NS_Layer_Demonic reaches 100 cm from its middle, on a floor or on what was struc
 NS_Cut_Demonic is the arc of a blade's tip, 105 cm out, for a swing that reaches 150 cm along its X, and NS_Nick_Demonic is made for a body 180 cm high.
 NS_Body_Glow is made for a body 180 cm high, with its middle at the body's middle, and plays until the game stops it.
 `CataclysmSkillVisualsDemonic.cpp` holds these sizes. `User.Floor` says how far below the effect the floor lies.
+`User.Strength` says how full what it shows is, 0 to 1 (`FCataclysmVisualPlace::Strength`): an emitter that asks for it writes it into its own `alpha`, `colour` or `grow`.
 """
 from __future__ import annotations
 
@@ -1101,7 +1102,10 @@ class System:
                 ("ElementColourDark", (0, 0, 0, 1), "The damage type's dark colour, set by the game."))] + [
             {"name": "User.Floor", "type": {"classStructOrEnum": asset(FLOAT)},
              "description": "How far below the effect the floor lies, in cm. A body's middle stands 96 above it.",
-             "defaultValue": {"struct": asset(FLOAT), "value": {"value": 94.0}}}])
+             "defaultValue": {"struct": asset(FLOAT), "value": {"value": 94.0}}},
+            {"name": "User.Strength", "type": {"classStructOrEnum": asset(FLOAT)},
+             "description": "How full what it shows is, 0 to 1: a store, a count of kills or blows. 1: nothing counts.",
+             "defaultValue": {"struct": asset(FLOAT), "value": {"value": 1.0}}}])
         tool("SetSystemData", system=asset(self.path),
              systemData={"propertyValues": json.dumps({"EffectType": asset(EFFECT_TYPE)})})
 

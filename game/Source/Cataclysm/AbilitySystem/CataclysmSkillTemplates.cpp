@@ -8221,6 +8221,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// ten seconds is not carried into the next ten. Issue #1162.
 	Stored = 0.0f;
 	StoreSpent = 0.0f;
+	ShowHowFullItIs();
 
 	// AND THE PINNED COUNT IS TAKEN IN THE SAME SWEEP, for the same reason and at
 	// the same moment. The Spear's Held Fast: "you deal 10% more damage for every
@@ -8643,6 +8644,25 @@ void UCataclysmSelfBuffSkill::SizeItsFlames()
 		{
 			Flames->SetWorldScale3D(FVector(FlameSizeFor(UnitsGranted)));
 		}
+	}
+	ShowHowFullItIs();
+}
+
+void UCataclysmSelfBuffSkill::ShowHowFullItIs() const
+{
+	if (LastingEffects.IsEmpty() && !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	if (Params.StoresFromHitTaken > 0.0f)
+	{
+		const float Ceiling = StoreCeiling();
+		FCataclysmSkillVisuals::SetStrength(LastingEffects, Ceiling > 0.0f ? Stored / Ceiling : 0.0f);
+	}
+	else if (const TArray<FString> Counted = UCataclysmShapeParamRows::ListWords(Params.ScalingSource); !Counted.IsEmpty())
+	{
+		const float FullAt = Counted.Contains(TEXT("Fervour")) ? 100.0f : 8.0f;
+		FCataclysmSkillVisuals::SetStrength(LastingEffects, static_cast<float>(UnitsGranted) / FullAt);
 	}
 }
 
@@ -9385,6 +9405,7 @@ void UCataclysmSelfBuffSkill::NoteBlowTaken(AActor* Striker, bool bWasMelee,
 		{
 			const float Added = DealtToHealth * Params.StoresFromHitTaken / 100.0f;
 			Stored = FMath::Min(Stored + Added, Ceiling);
+			ShowHowFullItIs();
 		}
 		else
 		{
@@ -9725,6 +9746,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 			{
 				Stored -= Spend;
 				StoreSpent += Spend;
+				ShowHowFullItIs();
 				if (DrawsItsOwnEffects())
 				{
 					const float Ceiling = StoreCeiling();
@@ -18863,6 +18885,24 @@ void UCataclysmAuraSkill::DrawItsRings()
 		RingAtAPlace = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
 															 Centre, ScaledRadiusCm());
 	}
+	ShowHowHotItIs();
+}
+
+void UCataclysmAuraSkill::ShowHowHotItIs() const
+{
+	if (!UCataclysmShapeParamRows::ListWords(Params.ScalingSource).Contains(TEXT("HitTaken")))
+	{
+		return;
+	}
+	const float Hot = FCataclysmSkillVisuals::StrengthOfACount(BlowsTaken, /*Half=*/8);
+	for (const auto& One : RingsDrawn)
+	{
+		FCataclysmSkillVisuals::SetStrength(One.Value, Hot);
+	}
+	if (!RingAtAPlace.IsEmpty())
+	{
+		FCataclysmSkillVisuals::SetStrength(RingAtAPlace, Hot);
+	}
 }
 
 void UCataclysmAuraSkill::EndItsRings()
@@ -19348,6 +19388,7 @@ void UCataclysmAuraSkill::NoteBlowTakenByItsHost()
 		return;
 	}
 	++BlowsTaken;
+	ShowHowHotItIs();
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' is set on %s, which was struck: %d hits hotter."), *SkillName,
 		   *GetNameSafe(On), BlowsTaken);
 }
@@ -19373,6 +19414,7 @@ float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)
 	// the number wrong for anything that later wanted to look at it. The same
 	// reasoning `UCataclysmStrikeSkill::NoteBlowTakenWhileHolding` gives.
 	++BlowsTaken;
+	ShowHowHotItIs();
 
 	if (Params.HealthFromHitTaken <= 0.0f || DealtToHealth <= 0.0f)
 	{

@@ -1533,8 +1533,9 @@ public:
 	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
 	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
 	 * AT MOST TWELVE IN ONE FRAME, as a blow's (`DrawOnTheStruck`). A shot's blast strikes the nearest first, so those are the ones.
+	 * `Bounces`: how often the shot had glanced before this blow, which is drawn larger for it.
 	 */
-	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const;
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = 0) const;
 	mutable double ShotsDrawnAtSeconds = -1.0;
 	mutable int32 ShotsDrawnThen = 0;
 

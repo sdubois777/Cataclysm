@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A look that lasts can grow, a glancing shot's blow grows with each glance, and a weapon left in an enemy is seen in it and hangs on its body
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. No effect uses it yet:
+the Demonic Axe and Fist are the first, and War's axes and Death's fist wait for the same three things.
+
+**WHAT WAS MISSING.** A buff looked the same with an empty and with a full store, and an aura the same after one blow and after ten. The picture of a
+blow did not know how often the shot had glanced. The axe of Harrower stood in an enemy without any fire of its own, leapt to the next unseen, and hung
+on the middle of the creature, which stays upright while its drawn body is thrown down.
+
+**JUDGED by the session that builds the effects**; that the weapon belongs to the enemy's body was ordered by the coordinating session the same day:
+- **One figure from 0 to 1 says how full a look is.** A store is a share of the most it may hold. A count of kills or of enemies is full at eight, which
+  is where the fire on a weapon already stopped growing, and Fervour at a hundred. An aura that burns hotter with every blow and has no cap is half as
+  high as it gets after eight blows and never quite reaches the top, so there is always something left to see.
+- **A shot's blow is drawn 15 percent larger with each glance**, up to the fourth. It is the picture alone.
+- **A weapon left in an enemy hangs on the nearest bone** of its drawn body: it goes with it when it is dragged, thrown or falls, and is gone with it.
+  This holds for Gravepoint's dagger too.
+- **When it tears free, a line is drawn from the body it leaves to the next**, and its blow is seen there. A leap that is evaded shows the line alone.
+
+---
+
 ## 2026-12-23 — A clone and an afterimage make their own swing, a creature in the player's body makes the player's movements, and explosions and repeated strikes are seen
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage and no reach. **It changes when two things

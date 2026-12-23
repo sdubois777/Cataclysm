@@ -44,6 +44,12 @@ namespace CataclysmSkillVisualsFile
 	/** Where our effects draw what lies on the ground: this far below themselves. */
 	const FName FloorParameter(TEXT("Floor"));
 
+	/** How full what an effect shows is, for one that asks. */
+	const FName StrengthParameter(TEXT("Strength"));
+
+	/** A shot's blow grows with each glance up to this many. Carom glances three times, and a row may give it more. */
+	constexpr int32 MostBouncesSeen = 4;
+
 	/**
 	 * DRAWN BEFORE EVERY WARNING ON THE FLOOR, whose markers are at 0, so an enemy's warning shows through a player's fire.
 	 * Without this the two are ordered by their distance to the camera, and the fire stands nearer.
@@ -257,7 +263,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds, Place.Strength});
 		}
 	}
 
@@ -274,6 +280,10 @@ namespace CataclysmSkillVisualsFile
 		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Place.At, FloorZ))
 		{
 			Component->SetVariableFloat(FloorParameter, static_cast<float>(Place.At.Z) - FloorZ);
+		}
+		if (Place.Strength != 1.0f)
+		{
+			Component->SetVariableFloat(StrengthParameter, Place.Strength);
 		}
 		Component->SetTranslucentSortPriority(BeforeWarnings);
 		Component->Activate(/*bReset=*/true);
@@ -846,6 +856,50 @@ bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& La
 		const UFXSystemComponent* const Effect = Cast<UFXSystemComponent>(Shown);
 		return Shown && (!Effect || Effect->IsActive());
 	});
+}
+
+void FCataclysmSkillVisuals::SetStrength(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Strength)
+{
+	using namespace CataclysmSkillVisualsFile;
+	const float Full = FMath::Clamp(Strength, 0.0f, 1.0f);
+	if (TestAnswer)
+	{
+		TestAnswer->Strengths.Add(Full);
+	}
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
+	{
+		if (UNiagaraComponent* const Component = Cast<UNiagaraComponent>(One.Get()))
+		{
+			Component->SetVariableFloat(StrengthParameter, Full);
+		}
+		else if (AActor* const Shown = Cast<AActor>(One.Get()))
+		{
+			for (const FCataclysmOtherLook* Other : Others())
+			{
+				if (Other->SetStrength)
+				{
+					Other->SetStrength(*Shown, Full);
+				}
+			}
+		}
+	}
+}
+
+float FCataclysmSkillVisuals::StrengthOfACount(int32 Count, int32 Half)
+{
+	const float Counted = static_cast<float>(FMath::Max(Count, 0));
+	return Counted / (Counted + static_cast<float>(FMath::Max(Half, 1)));
+}
+
+float FCataclysmSkillVisuals::BounceStrength(int32 Bounces)
+{
+	using namespace CataclysmSkillVisualsFile;
+	return static_cast<float>(FMath::Clamp(Bounces, 0, MostBouncesSeen)) / static_cast<float>(MostBouncesSeen);
+}
+
+float FCataclysmSkillVisuals::BounceTimesAsLarge(int32 Bounces)
+{
+	return 1.0f + 0.6f * BounceStrength(Bounces);
 }
 
 void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting)

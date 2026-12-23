@@ -247,6 +247,18 @@ pale burst.
 | Something explodes: an enemy you killed, an ailment's end, a contagion's end, both ends of a movement | A burst of dark fire as wide as it strikes, and a small mark on each enemy it struck. |
 | Your devices repeat a hit (Crossfire) | A flash and sparks leave each of them toward the enemy, and one mark on that. |
 
+## What grows, and what stays in an enemy
+
+Built 2026-12-23 for every damage type. No skill used it when this was written.
+
+| What happens | What a look can do with it |
+|---|---|
+| A buff fills a store, or counts kills or enemies | Its looks burn as strongly as it is full: `User.Strength`, 0 for empty and 1 for full |
+| An aura grows hotter with every blow its user takes | The same: half at eight blows, never quite 1 |
+| A shot glances on | Its blow is drawn 15 percent larger with each glance up to the fourth; `User.Strength` rises by a quarter each time |
+| A thrown weapon stays in an enemy | `Buried`, on the weapon, until it is out. The weapon hangs on the nearest bone of the body |
+| It tears free and flies to the next | `TornFree`, along the line between the two bodies, and the skill's `Hit` on the second |
+
 ## What the skill enchantments change
 
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,

@@ -125,6 +125,11 @@ enum class ECataclysmVisualMoment : uint8
 	Phantom,
 	/** Where something bursts because of a row: a slain enemy, one whose ailment ends, both ends of a movement. As far as that strikes. */
 	Blast,
+	// AND A WEAPON LEFT IN AN ENEMY, 2026-12-23 (`UCataclysmBuriedWeapon`).
+	/** On the weapon that stays in an enemy, or on that enemy where no weapon is drawn, until it is out of it. */
+	Buried,
+	/** Along the line from the body a buried weapon tears free of to the next it strikes, on that next one. */
+	TornFree,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -173,12 +178,17 @@ struct FCataclysmVisualPlace
 	bool bFromADevice = false;
 	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
 	float Seconds = 0.0f;
+	/**
+	 * HOW FULL WHAT THE EFFECT SHOWS IS, from 0 to 1: a store, a count of kills or of blows taken, how often a shot has glanced. An effect
+	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
+	 */
+	float Strength = 1.0f;
 };
 
 /**
  * LOOKS THAT ARE NO PARTICLE EFFECT: actors made of models, such as the Void's forms and Death's signs. Each kind is one of these, and a
  * skill's moment is asked of it beside the rows of the table: it counts as a look of the skill's own, its files are loaded ahead, and it
- * lasts and ends as an effect does. The kinds are listed in `CataclysmSkillOtherLooks.cpp`. No member may be null.
+ * lasts and ends as an effect does. The kinds are listed in `CataclysmSkillOtherLooks.cpp`. No member but the last may be null.
  */
 struct FCataclysmOtherLook
 {
@@ -193,6 +203,11 @@ struct FCataclysmOtherLook
 					 USceneComponent* On);
 	/** Ends one of its own as it ends by itself, and answers false for an actor of another kind. MAY BE ASKED TWICE for one that is ending. */
 	bool (*End)(AActor& Shown);
+	/**
+	 * Shows one of its own as full as this, from 0 to 1 (`FCataclysmVisualPlace::Strength`), and leaves an actor of another kind alone. MAY BE
+	 * NULL, for a kind that looks the same however full it is.
+	 */
+	void (*SetStrength)(AActor& Shown, float Strength) = nullptr;
 
 	/** Every kind there is. */
 	static TConstArrayView<const FCataclysmOtherLook*> All();
@@ -323,6 +338,19 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
 																	ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm);
 
+	/**
+	 * Shows looks that last as full as this from now on, from 0 to 1 (`FCataclysmVisualPlace::Strength`). Asked by the skill each time what it
+	 * counts changes. It costs one figure for each look, so a blow may ask it.
+	 */
+	static void SetStrength(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Strength);
+
+	/** How full a count without a highest figure is: half at `Half`, and never quite 1. */
+	static float StrengthOfACount(int32 Count, int32 Half);
+
+	/** What a shot that has glanced `Bounces` times shows its blow as: larger with each up to the fourth, and as strong. */
+	static float BounceTimesAsLarge(int32 Bounces);
+	static float BounceStrength(int32 Bounces);
+
 	/** Lets each fade out, and empties the list: an effect's component, or the actor of an `FCataclysmOtherLook`. */
 	static void EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting);
 
@@ -354,6 +382,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		/** As the place gave them. */
 		TWeakObjectPtr<const AActor> Body;
 		float Seconds = 0.0f;
+		float Strength = 1.0f;
 	};
 
 	/**
@@ -365,6 +394,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		explicit FScopedTestAnswer(bool bEveryEffectLoads);
 		~FScopedTestAnswer();
 		TArray<FAsked> Asked;
+		/** What `SetStrength` was asked for, in order. */
+		TArray<float> Strengths;
 		/** The table for as long as it lives, when it holds anything: for a kind of skill none of whose looks is made yet. */
 		TArray<FCataclysmSkillVisual> InPlaceOfTheTable;
 		/** The other kinds of look for as long as it lives, when it holds any. ONLY THESE ARE MADE while it lives; the game's are noted alone. */
