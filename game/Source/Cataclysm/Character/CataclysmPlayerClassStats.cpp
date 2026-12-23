@@ -1436,6 +1436,25 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSelfBuffSkill::QuickShortGripSeconds: "When Grim Reach ends, your grip slides back: for 5 seconds your
 		// attacks reach 2 meters less and are 40% faster" (DTH-SPR-P-4).
 		TEXT("buff_end_quick_short_grip_seconds"),
+		// FIVE VOID SKILLS THAT DRAG MORE THAN THEIR OWN BLOW DOES, the second Void batch, approved by the owner 2026-12-23. All
+		// read by UCataclysmSkillTemplate::FromWornRows with the skill's own tags; no gameplay attribute and no base.
+		// How near a splintered enemy must be to be dragged by a strike that does not hit it, and how far it is dragged:
+		// "Beckon also drags every splintered enemy within 10 meters 2 meters closer to you" (VOI-FST-H-2).
+		TEXT("strike_drags_the_splintered_within_metres"),
+		TEXT("strike_drags_the_splintered_metres"),
+		// How far away a strike finds the one enemy it drags to its user and then strikes: "Swallow reaches up to 8 meters: the
+		// enemy is dragged to you, then struck" (VOI-FST-U-1).
+		TEXT("strike_drags_its_target_from_metres"),
+		// How near its point an enemy must be to be dragged there before a skill that lands at once strikes: "Crush first drags
+		// every enemy within 5 meters to its point, but deals 20% less damage" (VOI-STF-H-1).
+		TEXT("projectile_drags_first_within_metres"),
+		// How near its holder an enemy must be to be dragged to them as a buff ends, and how long it is then knocked down: "When
+		// Weight ends, every enemy within 6 meters is dragged to your feet and knocked down for 1 second" (VOI-HAM-P-1).
+		TEXT("buff_end_drags_within_metres"),
+		TEXT("buff_end_knocks_down_seconds"),
+		// How fast the ground a skill leaves draws the enemies in it to its middle: "Dent's ground slopes inward: enemies in it
+		// are drawn to its middle at 1 meter a second" (VOI-HAM-S-1).
+		TEXT("ground_draws_metres_per_second"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

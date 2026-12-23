@@ -17795,6 +17795,89 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * The stats of the Void's second batch of skill enchantments (2026-12-23) that `UCataclysmSkillTemplate::FromWornRows`
+	 * reads with the skill's own tags. Asked with nothing granted it answers nought; granted `Granted` on a line requiring
+	 * `Slot.Special` it answers that, and nought once the skill is retagged off that slot. What each does is
+	 * `Cataclysm.VoidDragEnchantment.`'s.
+	 */
+	template <typename T>
+	void ProbeFromWornRows(FAutomationTestBase& Test, const TCHAR* Stat, float Granted, const TCHAR* Cell)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		T* Skill = ImpSnareReapingSkillOn<T>(Holder, ECataclysmAbilitySlot::Special, Cell, TEXT("Slot.Special"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nought"), Skill->FromWornRows(Stat), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Special"));
+		Test.TestEqual(FString::Printf(TEXT("%s is read: what is granted"), Stat), Skill->FromWornRows(Stat), Granted, 0.01f);
+		Skill->SkillTags = FGameplayTagContainer();
+		Test.TestEqual(TEXT("and the same skill off that slot gives nought"), Skill->FromWornRows(Stat), 0.0f, 0.01f);
+	}
+
+	void ProbeStrikeDragsTheSplinteredWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::StrikeDragsTheSplinteredWithinMetresStat, 10.0f, TEXT("Radius=5; Angle=45; MaxTargets=1"));
+	}
+
+	void ProbeStrikeDragsTheSplinteredMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::StrikeDragsTheSplinteredMetresStat, 2.0f, TEXT("Radius=5; Angle=45; MaxTargets=1"));
+	}
+
+	void ProbeProjectileDragsFirstWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::ProjectileDragsFirstWithinMetresStat, 5.0f, TEXT("Range=14; Radius=2.5; Speed=0; Pierce=0"));
+	}
+
+	void ProbeBuffEndDragsWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmSelfBuffSkill>(Test, UCataclysmSelfBuffSkill::BuffEndDragsWithinMetresStat, 6.0f, TEXT("Duration=8"));
+	}
+
+	void ProbeBuffEndKnocksDownSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmSelfBuffSkill>(Test, UCataclysmSelfBuffSkill::BuffEndKnocksDownSecondsStat, 1.0f, TEXT("Duration=8"));
+	}
+
+	void ProbeGroundDrawsMetresPerSecond(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::GroundDrawsMetresPerSecondStat, 1.0f, TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=5; GroundPercent=20"));
+	}
+
+	/** `strike_drags_its_target_from_metres` as the strike asks for it: only for one that takes one enemy. */
+	void ProbeStrikeDragsItsTargetFromMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Radius=2.5; Angle=60; MaxTargets=1"), TEXT("Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it drags from nowhere"), Skill->DragsItsTargetFromCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat, 8.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("strike_drags_its_target_from_metres is read: 8 granted gives 800 cm"),
+					   Skill->DragsItsTargetFromCm(), 800.0f, 0.01f);
+		Skill->Params.MaxTargets = 0;
+		Test.TestEqual(TEXT("and a strike with no limit gives nought"), Skill->DragsItsTargetFromCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `debuff_burn_ticks_splash_percent`, read by `UCataclysmDebuffSkill::BurnTickSplashPercent` with the hex's tags at
 	 * each burn tick. Hex of Cinders' skill enchantment, DEM-WND-P-6, 2026-12-21. Asked as the stats above are, at 20.
 	 * What a tick then splashes is `Cataclysm.SecondSkillEnchantment.`'s.
@@ -25861,6 +25944,13 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_third_burning_hit_consumes_more_percent"), &ProbeBuffThirdBurningHitConsumes},
 			{TEXT("buff_kills_add_seconds_not_fervour"), &ProbeBuffKillsAddSecondsNotFervour},
 			{TEXT("buff_end_quick_short_grip_seconds"), &ProbeBuffEndQuickShortGripSeconds},
+			{TEXT("strike_drags_the_splintered_within_metres"), &ProbeStrikeDragsTheSplinteredWithinMetres},
+			{TEXT("strike_drags_the_splintered_metres"), &ProbeStrikeDragsTheSplinteredMetres},
+			{TEXT("projectile_drags_first_within_metres"), &ProbeProjectileDragsFirstWithinMetres},
+			{TEXT("buff_end_drags_within_metres"), &ProbeBuffEndDragsWithinMetres},
+			{TEXT("buff_end_knocks_down_seconds"), &ProbeBuffEndKnocksDownSeconds},
+			{TEXT("ground_draws_metres_per_second"), &ProbeGroundDrawsMetresPerSecond},
+			{TEXT("strike_drags_its_target_from_metres"), &ProbeStrikeDragsItsTargetFromMetres},
 			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
 			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},
 			{TEXT("summon_reserve_shared_with"), &ProbeSummonReserveSharedWith},

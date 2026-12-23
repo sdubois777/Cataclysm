@@ -1782,6 +1782,16 @@ UCataclysmProjectileSkill* UCataclysmStrikeSkill::ThrownAxeInFlight() const
 	return nullptr;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeDragsTheSplinteredWithinMetresStat =
+	TEXT("strike_drags_the_splintered_within_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeDragsTheSplinteredMetresStat = TEXT("strike_drags_the_splintered_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat = TEXT("strike_drags_its_target_from_metres");
+
+float UCataclysmStrikeSkill::DragsItsTargetFromCm() const
+{
+	return Params.MaxTargets == 1 ? FromWornRows(StrikeDragsItsTargetFromMetresStat) * 100.0f : 0.0f;
+}
+
 float UCataclysmStrikeSkill::SwingReachCm() const
 {
 	return FMath::Max(ScaledRadiusCm(), RecalledAxeReachCm);
@@ -2653,6 +2663,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
 			SwingReachCm(), SweptDegrees, bOfAVolley || bOneInTurn ? 0 : MostTargets, bToTheBodyEdge);
+	// WITH NOBODY THAT NEAR, THE NEAREST ENEMY AS FAR AS A ROW DRAGS ITS ONE TARGET FROM (Swallow, 2026-12-23): one enemy, and
+	// no more than one where another row takes the strike's limit away. See `StrikeDragsItsTargetFromMetresStat`.
+	if (const float FarCm = DragsItsTargetFromCm(); FarCm > SwingReachCm() && Targets.IsEmpty() && !bDealtByMinion)
+	{
+		Targets = UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Self, Apex, AimDirection(), FarCm, SweptDegrees,
+														 /*MaxTargets=*/bOfAVolley ? 0 : 1, bToTheBodyEdge);
+	}
 	LeaveOutWhomAnotherCastStruck(Targets, ThisUseHitsAllWithinCm > 0.0f || bOneInTurn ? 0 : MostTargets);
 	if (bOneInTurn)
 	{
@@ -2776,6 +2793,26 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			++SwingsMade;
 			return 0;
 		}
+	}
+
+	// AND THE TWO DRAGS OF THE VOID'S FIST (2026-12-23), once it is known whom the swing strikes and before it strikes them.
+	// SWALLOW'S FIRST: its one enemy is brought to where the use is cast from, and struck wherever that leaves it.
+	if (DragsItsTargetFromCm() > 0.0f && !Targets.IsEmpty() && IsValid(Targets[0]))
+	{
+		FCataclysmPullRules Rules = PullRules();
+		Rules.bStaysAPull = true;
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Targets[0], CastOrigin(), /*DistanceCm=*/0.0f, Rules);
+	}
+	// AND BECKON'S: every splintered enemy that the blow does not strike comes closer.
+	if (const float SplinteredCm = FromWornRows(StrikeDragsTheSplinteredWithinMetresStat) * 100.0f; SplinteredCm > 0.0f)
+	{
+		const FGameplayTag Splinter = UCataclysmDebuffs::VoidSplinterTag();
+		DragToward(CastOrigin(), SplinteredCm, FromWornRows(StrikeDragsTheSplinteredMetresStat) * 100.0f,
+				   /*bBeforeTheStrike=*/false, [&Targets, &Splinter](const AActor* Each)
+		{
+			// ASKED AS THE CONDITION `target_carries_void_splinter` ASKS IT.
+			return Targets.Contains(Each) || !Splinter.IsValid() || !UCataclysmDebuffs::TagsOnActor(Each).HasTag(Splinter);
+		});
 	}
 
 	// OR THE SWING'S OWN REACH AND ARC TURNED ROUND, for a row that cracks it behind its user as well (Searing Lash's skill
@@ -4910,6 +4947,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 }
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileHooksFurthestStat = TEXT("projectile_hooks_furthest");
+const TCHAR* UCataclysmProjectileSkill::ProjectileDragsFirstWithinMetresStat = TEXT("projectile_drags_first_within_metres");
 
 bool UCataclysmProjectileSkill::HooksFurthestWithRows() const
 {
@@ -7726,6 +7764,9 @@ int32 UCataclysmProjectileSkill::Land()
 			return UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Destination, ScaledRadiusCm(),
 															Params.MaxTargets);
 		};
+		// WHOEVER A ROW DRAGS TO THE POINT FIRST (Crush, 2026-12-23): see `ProjectileDragsFirstWithinMetresStat`.
+		DragToward(Destination, FromWornRows(ProjectileDragsFirstWithinMetresStat) * 100.0f, /*MostCm=*/0.0f,
+				   /*bBeforeTheStrike=*/true, [](const AActor*) { return false; });
 		// WHOEVER COLLAPSING STAR OR BLACK STAR PULLS FIRST, and the landing is where they are pulled to.
 		Destination = GatherBeforeTheStrike(Destination);
 		Targets = InReach();
@@ -8302,6 +8343,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	if (bWentUp)
 	{
 		SlideTheGripBack();
+		DragAtItsEnd();
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
@@ -10807,6 +10849,29 @@ float UCataclysmSelfBuffSkill::QuickShortGripSeconds() const
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffEndQuickShortGripSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffEndDragsWithinMetresStat = TEXT("buff_end_drags_within_metres");
+const TCHAR* UCataclysmSelfBuffSkill::BuffEndKnocksDownSecondsStat = TEXT("buff_end_knocks_down_seconds");
+
+void UCataclysmSelfBuffSkill::DragAtItsEnd()
+{
+	AActor* Self = Avatar();
+	const float WithinCm = FromWornRows(BuffEndDragsWithinMetresStat) * 100.0f;
+	if (WithinCm <= 0.0f || !Self || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return;
+	}
+	// TO THE HOLDER'S FEET, whoever cast it: the buff is on the holder. MOVED BEFORE HELD, as every blow that does both.
+	const float Seconds = FromWornRows(BuffEndKnocksDownSecondsStat);
+	for (AActor* Each : DragToward(Self->GetActorLocation(), WithinCm, /*MostCm=*/0.0f, /*bBeforeTheStrike=*/false,
+								   [](const AActor*) { return false; }))
+	{
+		if (Seconds > 0.0f && IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+		{
+			UCataclysmSkillEffects::ApplyKnockdown(Self, Each, Seconds, /*DamageDealt=*/0.0f, /*bKnockdownIsDesigned=*/true);
+		}
+	}
 }
 
 void UCataclysmSelfBuffSkill::SlideTheGripBack()

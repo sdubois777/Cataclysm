@@ -18168,6 +18168,14 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "flicker_arrives_nearest_aim": CodeBuiltStat(exactly=1.0),
     "buff_held_as_aura": CodeBuiltStat(exactly=1.0),
     "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
+    # The Void's second batch, 2026-12-23 (VOI-FST-H-2, VOI-FST-U-1, VOI-STF-H-1, VOI-HAM-P-1, VOI-HAM-S-1).
+    "strike_drags_the_splintered_within_metres": CodeBuiltStat(above=0.0),
+    "strike_drags_the_splintered_metres": CodeBuiltStat(above=0.0),
+    "strike_drags_its_target_from_metres": CodeBuiltStat(above=0.0),
+    "projectile_drags_first_within_metres": CodeBuiltStat(above=0.0),
+    "buff_end_drags_within_metres": CodeBuiltStat(above=0.0),
+    "buff_end_knocks_down_seconds": CodeBuiltStat(above=0.0),
+    "ground_draws_metres_per_second": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

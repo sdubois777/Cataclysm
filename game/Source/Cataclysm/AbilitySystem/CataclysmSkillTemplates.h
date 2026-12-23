@@ -540,6 +540,28 @@ public:
 	float FinalHitReachesStruckCm() const;
 
 	/**
+	 * `strike_drags_the_splintered_within_metres` and `strike_drags_the_splintered_metres`: "Beckon also drags every splintered
+	 * enemy within 10 meters 2 meters closer to you" (VOI-FST-H-2, approved by the owner 2026-12-23). The first is how near an
+	 * enemy must be and the second how far it is dragged. JUST BEFORE THE BLOW, so an enemy that this blow splinters is not
+	 * among them, and NOT WHOM THE BLOW STRIKES: its own drag moves that one. Whoever laid the splinter. Not turned into a
+	 * blow: they are moved and not struck. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeDragsTheSplinteredWithinMetresStat;
+	static const TCHAR* StrikeDragsTheSplinteredMetresStat;
+
+	/**
+	 * `strike_drags_its_target_from_metres`: "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck"
+	 * (VOI-FST-U-1, approved by the owner 2026-12-23). For a strike that takes one enemy: it finds that enemy as far as the row
+	 * says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT THEN STANDS, so a Boss is
+	 * struck where it is. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeDragsItsTargetFromMetresStat;
+
+	/** What `StrikeDragsItsTargetFromMetresStat` comes to for this skill, in centimetres: nought with no row, and for a strike
+	 *  that takes more than one enemy. */
+	float DragsItsTargetFromCm() const;
+
+	/**
 	 * `strike_recalls_the_thrown_axe_metres`: "Using Sundering Arc while your Spinning Axe is in flight pulls the axe back
 	 * into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres" (Sundering Arc's skill
 	 * enchantment, WAR-GAX-H-1, approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's
@@ -2037,6 +2059,14 @@ public:
 
 	/** Whether a row gives this skill `ProjectileHooksFurthestStat`. */
 	bool HooksFurthestWithRows() const;
+
+	/**
+	 * `projectile_drags_first_within_metres`: "Crush first drags every enemy within 5 meters to its point, but deals 20% less
+	 * damage" (VOI-STF-H-1, approved by the owner 2026-12-23). For a skill that lands at once at its point: whoever stands
+	 * within the row's metres of it is dragged the whole way there before it is asked whom the blow strikes. The 20% is a row
+	 * of its own on the damage. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileDragsFirstWithinMetresStat;
 
 	/**
 	 * `projectile_swung_around_metres`: "Your Gallows Chain is swung once around you instead of thrown: it hooks every
@@ -4132,6 +4162,14 @@ public:
 	/** What `BuffEndQuickShortGripSecondsStat` comes to for this buff, in seconds: nought with no row. */
 	float QuickShortGripSeconds() const;
 
+	/**
+	 * `buff_end_drags_within_metres` and `buff_end_knocks_down_seconds`: "When Weight ends, every enemy within 6 meters is
+	 * dragged to your feet and knocked down for 1 second" (VOI-HAM-P-1, approved by the owner 2026-12-23). However the buff
+	 * ends, but not by its holder's death. Dragged the whole way, then knocked down, a Boss neither. No gameplay attribute.
+	 */
+	static const TCHAR* BuffEndDragsWithinMetresStat;
+	static const TCHAR* BuffEndKnocksDownSecondsStat;
+
 	/** The handles of the lines the short grip laid on its holder, the reach and the speed. Read by tests. */
 	TArray<int32> ShortGripLines;
 
@@ -4611,6 +4649,9 @@ private:
 	 * lasts with it. Nothing once it is finishing.
 	 */
 	void LengthenBy(float Seconds);
+
+	/** Drag and knock down whoever stands near its holder, for `BuffEndDragsWithinMetresStat`. Nothing with no row. */
+	void DragAtItsEnd();
 
 	/** Lay the short grip on the holder, for `BuffEndQuickShortGripSecondsStat`. Nothing with no row. */
 	void SlideTheGripBack();

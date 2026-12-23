@@ -28,29 +28,6 @@ namespace CataclysmVoidSkillEnchantmentTest
 
 	const FVector WithoutTheRow(0.0f, 80.0f * LastVoidMetre, 0.0f);
 
-	/** Give `Who` the lines the benefit `Row` of the generated table gives, and no other. How many there are. */
-	int32 WearVoidRow(const FLastVoidFighter& Who, const TCHAR* Row)
-	{
-		FCataclysmItem Item;
-		Item.Base = FName(TEXT("Head_Helm"));
-		FCataclysmRolledEnchantment Rolled;
-		Rolled.Positive = FName(Row);
-		Item.Enchantments.Add(Rolled);
-		Item.EnchantmentCount = 1;
-
-		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
-		const int32 Added = UCataclysmItemModifiers::AccumulateEnchantmentsInto(
-			Totals, {Item}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
-			UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Each : Totals)
-		{
-			Inputs.FindOrAdd(Each.Key).Modifiers = Each.Value;
-		}
-		Who.System->SetStatInputs(MoveTemp(Inputs));
-		return Added;
-	}
-
 	bool IsMad(const FLastVoidCreature& Who)
 	{
 		return UCataclysmSkillEffects::HasTag(Who.Actor, UCataclysmSkillShapes::StatusTagFor(TEXT("Madness")));

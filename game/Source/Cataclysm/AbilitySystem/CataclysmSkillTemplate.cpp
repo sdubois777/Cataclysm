@@ -6284,6 +6284,42 @@ FCataclysmPullRules UCataclysmSkillTemplate::PullRules() const
 	return Rules;
 }
 
+float UCataclysmSkillTemplate::FromWornRows(const TCHAR* Stat) const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), SkillTags, 0.0f)) : 0.0f;
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float WithinCm, float MostCm,
+													bool bBeforeTheStrike,
+													TFunctionRef<bool(const AActor*)> LeavesOut) const
+{
+	AActor* Self = Avatar();
+	TArray<AActor*> Dragged;
+	if (!Self || WithinCm <= 0.0f)
+	{
+		return Dragged;
+	}
+	Dragged = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Toward, WithinCm);
+	Dragged.RemoveAll([&LeavesOut](const AActor* Each) { return !IsValid(Each) || LeavesOut(Each); });
+
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = bBeforeTheStrike;
+	Rules.bCatchesOthers = Dragged.Num() > 1;
+	for (AActor* Each : Dragged)
+	{
+		// A PULL CAN KILL, through what the Singularity's tree makes a move deal, so each is asked again.
+		if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Toward, MostCm, Rules);
+		}
+	}
+	return Dragged;
+}
+
+const TCHAR* UCataclysmSkillTemplate::GroundDrawsMetresPerSecondStat = TEXT("ground_draws_metres_per_second");
+
 TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
 {
 	AActor* Self = Avatar();
@@ -7473,9 +7509,12 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		// AND IT DRAWS WHOEVER STANDS IN IT TOWARD ITS CENTRE, for a row stating `GroundPullSpeed`: the Void Staff's
 		// Gravity Well, 2026-12-21. ONLY THE SKILL'S OWN GROUND, as the two above. Merged casts carry nothing over: the
 		// newest patch is the one left standing, and it is this one.
-		if (bTheSkillsOwnGround && Params.GroundPullCmPerSecond > 0.0f)
+		// AND WHAT A ROW ADDS TO THAT (`GroundDrawsMetresPerSecondStat`, Dent, 2026-12-23).
+		const float DrawsCmPerSecond =
+			Params.GroundPullCmPerSecond + FromWornRows(GroundDrawsMetresPerSecondStat) * 100.0f;
+		if (bTheSkillsOwnGround && DrawsCmPerSecond > 0.0f)
 		{
-			Zone->PullEnemiesAt(Params.GroundPullCmPerSecond);
+			Zone->PullEnemiesAt(DrawsCmPerSecond);
 		}
 
 		// AND IT LAYS THE AILMENT THE ROW NAMES FOR ITS GROUND, on whoever stands in it, each sweep, through the zone's

@@ -2661,6 +2661,19 @@ protected:
 	FCataclysmPullRules PullRules() const;
 
 	/**
+	 * A DRAG THAT A ROW ADDS TO A SKILL, beside whatever the skill's own blow does (the Void's enchantments, 2026-12-23):
+	 * every enemy within `WithinCm` of `Toward` is pulled `MostCm` toward it, or the whole way for nought. It is an ordinary
+	 * pull: walls, bodies, crowd control resistance and the rule that halves a second pull within five seconds all hold for
+	 * it. Whoever `LeavesOut` answers yes for is not moved.
+	 *
+	 * @param bBeforeTheStrike  the skill then strikes there, so Inversion leaves it a pull ("except when a skill pulls before
+	 *                          it strikes", the Singularity's tree)
+	 * @return whom it asked to move, nearest first
+	 */
+	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
+							   TFunctionRef<bool(const AActor*)> LeavesOut) const;
+
+	/**
 	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
 	 * toward the strongest enemy near `Centre` before anything is struck, and answers where that enemy stands, which is
 	 * where the caller then strikes. The blows of this use make no Pull of their own after it (`bPulledFirst`). Unset, with
@@ -2672,6 +2685,16 @@ protected:
 	bool bPulledFirst = false;
 
 public:
+	/** What the rows its user wears give this skill on `Stat`, asked with the skill's own tags. Never below nought. */
+	float FromWornRows(const TCHAR* Stat) const;
+
+	/**
+	 * `ground_draws_metres_per_second`: "Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a
+	 * second" (VOI-HAM-S-1, approved by the owner 2026-12-23). Added to what the skill's own row states (`GroundPullSpeed`),
+	 * for the ground the skill itself leaves. No gameplay attribute.
+	 */
+	static const TCHAR* GroundDrawsMetresPerSecondStat;
+
 	/**
 	 * Whether this skill's strikes are those of an area skill: it has the area tag, its blow deals damage, and what it strikes
 	 * is a circle or a sweep. The Singularity's tree, stage 3 (2026-12-22): "Area skill: a skill with the area tag. 'Strikes'
