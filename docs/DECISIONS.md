@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A thing a rule places on a floor shows what state it is in, stays there broken, is as wide as it looks, and closes no way
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. The models are not in the game yet: a thing without all of its
+files looks, stands and is walked through as before.
+
+**THE OWNER, 2026-12-23**: "All dungeon modifiers and enemy modifiers that rely on putting in an asset need to actually have an asset made for them. Like
+altars and the supply line wagon and that sort of thing." Their looks are on four pages which the owner approved the same day.
+
+**RULED by the coordinating session** on the same day, what the pages leave open. It is made for fifteen things first: the Rift's altar, the Abyssal Rift,
+the Psyker's anchors and conduits, the Pact Altar, the Infernal Beacon, the Grim Totem, the Necrotic Bloom, the Obsidian Sarcophagus, the bone pyre, the
+War Banner, the three Battlefield Relics and the Portal.
+- **What is broken or used up stays to be seen until the floor is left.** It stops nobody, is no target and has no name. A load lays it down again from
+  what a save already holds, so older saves have it too. The bone pyre's bones go after 6 seconds, because an enemy leaves a new pyre every 8.
+- **A thing below half its health looks damaged.** A blow wakes it, as its rule does.
+- **An altar at the way out stands beside the stairs and never in them**, on the cell furthest from the floor's entrance that is free. Until then the
+  first of them stood on the stairs. The Blood Altar, which is only a ring so far, stays there until it has a model.
+- **A thing is as wide as it looks**: whoever walks is stopped by it and is led round it. Shots and lines of sight pass a thing that has no health. A
+  rung does not enlarge a thing's model or its body.
+- **It never closes a way.** The widest creature at the highest rung, 3.5 metres, still gets from every cell to every other and to the stairs. Where it
+  would not, the thing goes to the next free place, and where there is none it is walked through. No obstacle raised later closes the way past it either.
+- **It is reached at its edge**: by the player's hand, by a click attack, and by a minion or a gadget.
+
+**NOT DONE.** A skill that strikes along a line still asks for the middle of a thing, so a line that crosses only its side misses. After a load the
+Psyker's broken anchors and conduits are not there, because its fight raises them anew.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
