@@ -214,7 +214,10 @@ def trip_mine(seed=251):
         for _ in range(3):
             pegs.clod(at + out * (19 + pegs.rng.uniform(-3, 3)) + (pegs.rng.uniform(-3, 3), pegs.rng.uniform(-3, 3), 0.3), pegs.rng.uniform(1.2, 2.8))
         box.rivet(at + (0, 0, 20.6), UP, 1.5)
-    return {"box": (box, (0, 0, 14)), "pegs": (pegs, (0, 0, 12))}
+    # LOW, with the box just over the floor: higher up, it looked like an animal on four legs.
+    for pile in (box, pegs):
+        pile.corners = [corners - (0, 0, 5.5) for corners in pile.corners]
+    return {"box": (box, (0, 0, 8.5)), "pegs": (pegs, (0, 0, 6.5))}
 
 
 def tail_mine(seed=271):
@@ -340,7 +343,9 @@ def dropped_axe(seed=351):
     axe, strap = Pile(seed), Pile(seed + 1)
     axe.beam([(-34, 0, 3), (0, 1.8, 3.6), (38, 0, 4.4)], (3.0, 3.4, 3.6), (4.2, 4.4, 4.8), cut=0.9, every=13, rough=0.2)
     axe.iron([(30, -4.5, 4.4), (30, 5, 4.4)], 9, 5.4, UP, 0.8, 6)
-    axe.blade([(20, 15, 4.2), (30, 18, 4.4), (41, 14, 4.2)], (4, 25, 4), 2.6, LEFT, 9, nicks=0.03)
+    # THE EDGE IS ROUND and longer than the iron behind it.
+    way = [(12, 23, 4.2), (17, 25.5, 4.3), (24, 28, 4.4), (30, 28.8, 4.4), (36, 28.2, 4.4), (43, 26, 4.3), (49, 23.5, 4.2)]
+    axe.blade([(x, y - w / 2, z) for (x, y, z), w in zip(way, (1, 9, 15, 17, 15, 9, 1), strict=True)], (1, 9, 15, 17, 15, 9, 1), 2.4, LEFT, 7, nicks=0.03)
     axe.iron([(30, 4, 4.4), (30, 15, 4.4)], (8, 15), (5, 2.6), UP, 0.5, 6)
     axe.iron([(30, -4, 4.4), (30, -10, 4.4)], (6, 3.6), (5, 3), UP, 0.6, 6)
     axe.turned((-36, 0, 3), AHEAD, [(-1, 2.2), (0.5, 3.0), (4, 2.7)], around=8)
@@ -368,10 +373,10 @@ def whip_post(seed=371):
     fine = np.column_stack([np.interp(np.linspace(0.12, 1, 14), a, way[:, k]) for k in range(3)])
     ahead = unit(np.gradient(fine, axis=0))
     for k in range(14):
-        out = unit(np.cross(UP, ahead[k])) * (1 if k % 2 else -1)
-        root = fine[k]
-        lash.blade([root - out, root + out * 7 + ahead[k] * 6, root + out * 11 + ahead[k] * 19], (6, 5, 0.3), 1.2, unit(ahead[k] - out), 4, nicks=0.08)
-        lash.band(root, ahead[k], 3.0, 3.0, 5, 0.6, nailed=())
+        # A NARROW BLADE LIES ALONG THE LASH, point outward: blades that stood off to the sides looked like leaves on a branch.
+        root, side = fine[k], unit(np.cross(UP, ahead[k]))
+        lash.blade([root - ahead[k] * 13, root - ahead[k] * 5, root + ahead[k] * 21], (3.6, 7.4, 0.3), 2.0, side, 5, both=True, nicks=0.05, surface="iron" if k % 3 else "steel")
+        lash.band(root - ahead[k] * 9, ahead[k], 4.4, 3.6, 5, 0.6, nailed=())
     lash.hoop((0, 0, 58), UP, 5.6, 1.8, 2.4, 10)
     return {"post": (post, ZERO), "lash": (lash, (0, 0, 58))}
 
@@ -385,9 +390,9 @@ def trap_lid(seed=391):
         for y in (-38, 38):
             frame.sheet((s * 37, y, 4.6), AHEAD, LEFT, 13, 9, 1.0, (2, 1))
     # WHAT IS UNDER THE LID: dark earth, half a meter down.
-    frame.heap((0, 0, -26), 30, 8, 12, 4)
-    for k in range(18):
-        a = 20 * k + frame.rng.uniform(-6, 6)
+    frame.heap((0, 0, -26), 30, 8, 12, 2)
+    for k in range(14):
+        a = 26 * k + frame.rng.uniform(-6, 6)
         far = 45 / max(abs(np.cos(np.radians(a))), abs(np.sin(np.radians(a)))) + frame.rng.uniform(-1, 7)
         frame.clod(around(a, far, 0.2), frame.rng.uniform(1.4, 4.4))
     for k in range(5):

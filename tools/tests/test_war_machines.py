@@ -42,7 +42,30 @@ def test_the_machines_are_as_large_as_the_approved_page_says(made):
 
 @pytest.mark.parametrize("name", war_machines.MACHINES)
 def test_every_machine_stands_on_the_floor(made, name):
-    assert -12 <= spread(made[name])[0][2] <= 0.5
+    #: How deep a machine may reach into the floor. These five are sunk in it or driven through it.
+    deep = {"Mine": 30, "TrapLid": 30, "StakePlate": 24, "StandingSword": 20, "TripMine": 14}
+    assert -deep.get(name, 12) <= spread(made[name])[0][2] <= 0.5
+
+
+def test_the_fifteen_later_ones_are_as_large_as_the_page_says(made):
+    def size(name, part):
+        low, high = made[name][part][0].size()
+        return np.array(high) - low, np.array(high)
+
+    assert 36 <= size("BoltTurret", "head")[1][2] <= 58, "the turret is knee-high"
+    assert 85 <= size("SpikePost", "post")[1][2] <= 110, "the spike post is hip-high"
+    assert size("StakePlate", "plate")[1][2] < 12, "only the points of the stakes show"
+    assert size("Mine", "lid")[1][2] < 8, "only the lid of the mine shows"
+    assert 290 <= made["GutWire"]["peg2"][1][1] - made["GutWire"]["peg1"][1][1] <= 310, "the wire is 3 m long, twice the distance that sets it off"
+    assert size("BoltTrap", "table")[1][2] < 22, "the turntable is knee-low"
+    assert 180 <= np.abs(np.array(made["StandingSword"]["splinters"][0].size())[:, :2]).max() <= 215, "the splinters fill the 2 m that make enemies bleed"
+    low, high = spread(made["ShieldWall"])
+    assert 385 <= high[1] - low[1] <= 410 and 115 <= high[2] <= 140, "the wall is 4 m wide and chest-high"
+    assert 640 <= np.linalg.norm(np.vstack(made["WhipPost"]["lash"][0].corners)[:, :2], axis=1).max() <= 725, "the lash reaches the 7 m it strikes"
+
+
+def test_there_are_twenty_of_them():
+    assert len(war_machines.MACHINES) == 20 and set(war_machines.MOST) == set(war_machines.MACHINES)
 
 
 def test_every_face_finds_its_surface_in_the_pictures(made):

@@ -24,7 +24,7 @@ from war_parts import Pile, turn, unit  # noqa: E402
 UP, AHEAD, LEFT = (0, 0, 1), (1, 0, 0), (0, 1, 0)
 
 
-def ballista(seed=11):
+def ballista(seed=11, behind_plates=False):
     """Squat oak, wide as two men, on one stake: thick rope, iron-bound arms, a man-long bolt."""
     base, head, bolt = Pile(seed), Pile(seed + 1), Pile(seed + 2)
     base.beam([(0, 0, -6), (0.6, -0.4, 46)], (19, 17), (19, 17), AHEAD, cut=2.2, chips=0.4)
@@ -50,7 +50,7 @@ def ballista(seed=11):
     head.beam([(x, -43, z + 33), (x, 43, z + 33)], 17, 8, cut=1.6, chips=0.4, every=11)
     for y in (-37.5, -15, 15, 37.5):
         head.beam([(x, y, z + 1.5), (x, y, z + 30)], 11, 6.5, LEFT, cut=1.0)
-        for up in (z - 2.0, z + 33):
+        for up in () if behind_plates else (z - 2.0, z + 33):
             head.band((x, y, up), LEFT, 17, 8.6, 4.6, 0.8, nailed=(0, 1))
     for side in (-1, 1):
         y = side * 26.3
@@ -256,7 +256,7 @@ def gadget(seed=91):
 
 def plated_ballista():
     """Iron Fortress's ballista: another copy of the same one, with riveted iron plates at the front and on both sides."""
-    return ballista(14) | {"plates": (iron_plates(), (0, 0, 49.5))}
+    return ballista(14, behind_plates=True) | {"plates": (iron_plates(), (0, 0, 49.5))}
 
 
 MACHINES = {"Ballista": ballista, "KnifePot": knife_pot, "BladeTrap": blade_trap, "Banner": banner, "Gadget": gadget, "PlatedBallista": plated_ballista} | MORE
