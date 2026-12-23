@@ -47,6 +47,9 @@ namespace CataclysmModelLookShots
 	constexpr float SettleSeconds = 0.7f;
 	constexpr float RestSeconds = 0.6f;
 	constexpr float CostSeconds = 2.5f;
+	/** One strike on twelve, so many times and so far apart. ALL TWELVE TOGETHER MAY TAKE ONE MILLISECOND (the coordinator, 2026-12-23). */
+	constexpr int32 StrikesOnTwelve = 3;
+	constexpr float StrikeOnTwelveEverySeconds = 1.0f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
 	struct FFloor
@@ -79,9 +82,10 @@ namespace CataclysmModelLookShots
 		int32 FloorNumber = 0;
 		int32 Frame = 0;
 		int32 QuietFrames = 0;
-		/** Which part of the cost is measured: -1 not yet, 0 nothing, 1 the list's costliest. */
+		/** Which part of the cost is measured: -1 not yet, 0 nothing, 1 the list's costliest, 2 one strike on twelve enemies. */
 		int32 Cost = -1;
 		TArray<float> GpuMs;
+		TArray<TWeakObjectPtr<AActor>> Twelve;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -194,28 +198,38 @@ namespace CataclysmModelLookShots
 		}
 	}
 
+	/** One that stands still and looks at the player. */
+	AActor* StandAnEnemy(FRun& Run, const FVector2D& At)
+	{
+		FActorSpawnParameters Parameters;
+		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const float HalfHeight = GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmImpCharacter>(
+			ACataclysmImpCharacter::StaticClass(), Run.Spot(At, HalfHeight), (-FVector(At, 0.0)).Rotation(), Parameters);
+		if (Enemy)
+		{
+			Enemy->DetachFromControllerPendingDestroy();
+			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+			Enemy->SetHealth(100000000.0f);
+			Run.Staged.Add(Enemy);
+		}
+		return Enemy;
+	}
+
 	/** Those who stand in the room, for the whole run. */
 	bool SetTheStage(FRun& Run)
 	{
 		ACataclysmPlayerCharacter& Player = *Run.Player;
 		Player.TeleportTo(Run.Spot(FVector2D(0.0, 0.0), Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 45.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
-		FActorSpawnParameters Parameters;
-		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		const float HalfHeight = GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		for (const FVector2D& At : EnemiesAt)
 		{
-			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmImpCharacter>(
-				ACataclysmImpCharacter::StaticClass(), Run.Spot(At, HalfHeight), (-FVector(At, 0.0)).Rotation(), Parameters);
-			if (!Enemy)
+			if (!StandAnEnemy(Run, At))
 			{
 				Quit(false, TEXT("an enemy could not be made"));
 				return false;
 			}
-			Enemy->DetachFromControllerPendingDestroy();
-			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-			Enemy->SetHealth(100000000.0f);
-			Run.Staged.Add(Enemy);
 		}
 		ACataclysmMinion* Follower = ACataclysmMinion::Spawn(&Player, Run.Spot(FollowerAt, HalfHeight), 100000.0f, /*bBurns=*/false);
 		if (Follower)
@@ -271,9 +285,43 @@ namespace CataclysmModelLookShots
 		}
 	}
 
+	/** One strike on twelve enemies, each with a look of its own in the same frame. Answers whether there is more to measure. */
+	bool MeasureTwelve(FRun& Run)
+	{
+		const int32 Every = FMath::RoundToInt(StrikeOnTwelveEverySeconds * FramesPerSecond);
+		if (!Run.List.OnOneBody)
+		{
+			return false;
+		}
+		if (Run.Frame == 0)
+		{
+			for (int32 Index = 0; Index < ACataclysmModelLook::MostEnemies; ++Index)
+			{
+				Run.Twelve.Add(StandAnEnemy(Run, FVector2D(330.0, 0.0).GetRotated(Index * 360.0 / ACataclysmModelLook::MostEnemies)));
+			}
+		}
+		else if (Run.Frame % Every == 0)
+		{
+			int32 Shown = 0;
+			const double Before = FPlatformTime::Seconds();
+			for (const TWeakObjectPtr<AActor>& Body : Run.Twelve)
+			{
+				Shown += Body.IsValid() && Run.List.OnOneBody(Run, *Body) ? 1 : 0;
+			}
+			const double Ms = (FPlatformTime::Seconds() - Before) * 1000.0;
+			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS COST: one strike on %d enemies, %s on each: %.3f ms of the game thread, time %d of %d"), Shown,
+				   Run.List.OnOneBodyIs, Ms, Run.Frame / Every, StrikesOnTwelve);
+		}
+		return Run.Frame++ < Every * StrikesOnTwelve;
+	}
+
 	/** Answers whether there is more to measure. */
 	bool MeasureCost(FRun& Run)
 	{
+		if (Run.Cost == 2)
+		{
+			return MeasureTwelve(Run);
+		}
 		const int32 Whole = FMath::RoundToInt(CostSeconds * FramesPerSecond);
 		if (Run.Frame == 0)
 		{
@@ -304,7 +352,8 @@ namespace CataclysmModelLookShots
 			   Run.GpuMs.Num());
 		Run.GpuMs.Reset();
 		Run.Frame = 0;
-		return ++Run.Cost < 2;
+		++Run.Cost;
+		return true;
 	}
 
 	bool FindTheRoom(FRun& Run)

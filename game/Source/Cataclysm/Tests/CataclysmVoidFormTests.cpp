@@ -54,6 +54,12 @@ bool FCataclysmVoidFormManyTest::RunTest(const FString&)
 	TestEqual(TEXT("and the tear is there"), Shown->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Tear)), 1);
 	TestEqual(TEXT("A FORM THAT IS NONE is left out and does not make them stay longer"), Shown->GetLifeSpan(), 2.2f, 0.02f);
 	const UInstancedStaticMeshComponent* Arms = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Arm));
+	const UInstancedStaticMeshComponent* Tear = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Tear));
+	TestTrue(TEXT("arms that stand on the floor cast a shadow and a tear in the air casts none"), Arms && Arms->CastShadow && Tear && !Tear->CastShadow);
+	const FCataclysmVoidFormAsk AtAFoot[] = {Asks[0]};
+	const ACataclysmModelLook* OnABody = FCataclysmVoidForms::Show(*User, AtAFoot, {Shown->GetRootComponent()});
+	const UInstancedStaticMeshComponent* Low = OnABody ? OnABody->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Arm)) : nullptr;
+	TestTrue(TEXT("nor does an arm on somebody's body"), Low && !Low->CastShadow);
 	for (int32 Index = 0; Arms && Index < 12; ++Index)
 	{
 		const float* Told = &Arms->PerInstanceSMCustomData[Index * ACataclysmModelLook::NumbersEach];

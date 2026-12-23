@@ -35,6 +35,10 @@ struct FCataclysmModelPiece
 	float Bend = 0.0f;
 	/** From 0 to 1: how much of it is dissolved in fine dots, where it stands before a warning or an enemy. */
 	float SeeThrough = 0.0f;
+
+	/** FOR WHAT STANDS ON THE FLOOR AND IS HIGHER THAN ABOUT HALF A METRE. Nothing flat, nothing in the air and nothing on an enemy's body casts
+	 *  one, as no other small effect body of the game does. */
+	bool bCastsShadow = false;
 };
 
 /** What a look hangs on: a body's root component, or a bone or socket of one. Nothing when it stands on its own. */
@@ -52,6 +56,8 @@ struct FCataclysmModelHold
  * NOTHING HERE TICKS. A material is told once when it came, how long it lasts and how large it is, and works out the rest from the time.
  * Only while a look grows or breaks into dots are its numbers told anew each frame. What the material must read is said at `NumbersEach`,
  * `BornAt` and `ClosesAt`.
+ *
+ * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
  *
  * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left.
  */
@@ -99,7 +105,8 @@ public:
 
 	/**
 	 * The floor is left: every look goes at once, because the next one is built at the same place. ONE ON A BODY THAT GOES ALONG STAYS, for
-	 * the aura a player wears down the stairs. Called when the floor's creatures are gone. Answers how many went.
+	 * the aura a player wears down the stairs. Called when everything else of the floor is gone, because a look may hang on any of it. Answers
+	 * how many went.
 	 */
 	static int32 EndWithTheFloor(UWorld& World);
 
@@ -117,13 +124,13 @@ public:
 	static const FName ClosesAt;
 
 private:
-	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material);
+	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow);
 	void AskWhatItHangsOn();
 	/** Tells the pieces how far they have grown and dissolved by now. */
 	void Step();
 	void BeginToStep();
 
-	/** One for each model with its material. */
+	/** One for each model with its material, and with its shadow or without. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
 
