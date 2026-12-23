@@ -3,8 +3,8 @@
     python tools/run_editor_python.py --allow-rendering tools/generate_death_signs.py
 
 NOT RUN YET (2026-12-23). `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material. THE MODELS COME FIRST:
-`tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. Run
-this again after every such import, because a model that is brought in anew has lost its material.
+`tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. It
+puts its materials on copies of them in `/Game/Effects/Meshes`, so run this again after every such import.
 
 It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, and for every sign in `SIGNS` its material `M_Death_*`, and replaces
 what it built before. The game is to place the signs as it places the Void's forms: each is told once when it comes, how long it lasts and how
@@ -29,7 +29,7 @@ import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
-from generate_ground_looks import NEVER, ONE, THREE, code, replace  # noqa: E402
+from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # noqa: E402
 
 FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT4
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.10}
@@ -289,13 +289,16 @@ def body(noise) -> None:
     fx.save(made)
 
 
-def dress(name: str, look) -> None:
-    shape = found(f"{MODELS}/{name}")
+def dress(name: str, model: str, look) -> None:
+    """A copy of the model beside the other effects' models, which is where the game looks and what the packaged game takes with it."""
+    found(f"{MODELS}/{model}")
+    replace(f"{MESHES}/SM_Death_{name}")
+    shape = unreal.EditorAssetLibrary.duplicate_asset(f"{MODELS}/{model}", f"{MESHES}/SM_Death_{name}") or fx.stop(f"{model} was not copied")
     # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9); the class's own object answers as well.
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
     rows = meshes.get_num_uv_channels(shape, 0)
     if rows != 2:
-        fx.stop(f"{name} has {rows} rows of picture places and not 2, so its pieces would not come apart")
+        fx.stop(f"{model} has {rows} rows of picture places and not 2, so its pieces would not come apart")
     for part in range(len(shape.static_materials)):
         shape.set_material(part, look)
     fx.save(shape)
@@ -304,7 +307,7 @@ def dress(name: str, look) -> None:
 def build() -> None:
     noise = found(f"{fx.TEXTURES}/T_FX_Noise")
     for name, (shape, moves, skin, both_sides) in SIGNS.items():
-        dress(shape, material(name, moves, skin, both_sides, noise))
+        dress(name, shape, material(name, moves, skin, both_sides, noise))
     body(noise)
     unreal.log(f"Built {len(SIGNS)} of Death's signs, and the rime and rot of a body.")
 
