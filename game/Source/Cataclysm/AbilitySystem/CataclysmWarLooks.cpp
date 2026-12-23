@@ -2,7 +2,7 @@
 
 #include "AbilitySystem/CataclysmWarLooks.h"
 
-#include "AbilitySystem/CataclysmWarSign.h"
+#include "Components/StaticMeshComponent.h"
 
 namespace CataclysmWarLooksFile
 {
@@ -55,6 +55,9 @@ namespace CataclysmWarLooksFile
 	constexpr FGear Gear[] = {
 		// SKIRMISH: the sword turns over four times a second. It flies at 24 metres a second, so it turns twice over its whole way.
 		{TEXT("War_Sword_Special"), EMoment::Flight, TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"),
+		 TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade"), 0.0f, false, 4.0f, 0.9f, false},
+		// BLADESTORM'S ENCHANTMENT throws the same short swords.
+		{TEXT("War_Sword_Ultimate"), EMoment::Flight, TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"),
 		 TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade"), 0.0f, false, 4.0f, 0.9f, false},
 		// SHIELD CHARGE: the heap reaches its height in the second the run lasts, and collapses where the run ended.
 		{TEXT("War_Shield_Movement"), EMoment::Carried, TEXT("/Game/Effects/Meshes/SM_War_Heap.SM_War_Heap"),
@@ -147,6 +150,17 @@ namespace CataclysmWarLooksFile
 		if (ACataclysmModelLook* const Look = ACataclysmModelLook::Show(User, MakeArrayView(&Piece, 1), Holds))
 		{
 			Worn.Looks.Add(Look);
+			if (Row.Moment == EMoment::Flight && On.GetOwner())
+			{
+				// IN PLACE OF THE PLAYER'S OWN SWORD, which the shot is drawn as and which stays in the hand here.
+				for (UStaticMeshComponent* const Usual : TInlineComponentArray<UStaticMeshComponent*>(On.GetOwner()))
+				{
+					if (Usual != &On)
+					{
+						Usual->SetVisibility(false);
+					}
+				}
+			}
 		}
 	}
 
@@ -187,45 +201,16 @@ namespace CataclysmWarLooksFile
 				It.RemoveCurrent();
 			}
 		}
-		const auto Put = [&](const FCataclysmWarSignAsk& Ask)
+		for (FCataclysmWarSignAsk& Ask : FCataclysmWarLooks::SignsFor(SkillRow, Moment, bAgain, Worn.Plates))
 		{
-			for (ACataclysmModelLook* const Look : FCataclysmWarSigns::Show(User, Body, Ask))
-			{
-				Worn.Looks.Add(Look);
-			}
-		};
-		for (const FRow& Row : Signs)
-		{
-			if (SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
-			{
-				continue;
-			}
-			FCataclysmWarSignAsk Ask;
-			Ask.Sign = Row.Sign;
-			Ask.Steps = Row.Steps;
 			if (!Place.Toward.Equals(Place.At))
 			{
 				Ask.From = Body.GetActorLocation() + (Place.Toward - Place.At).GetSafeNormal() * 300.0;
 			}
-			if (Row.Sign == ESign::Plates)
+			for (ACataclysmModelLook* const Look : FCataclysmWarSigns::Show(User, Body, Ask))
 			{
-				const int32 Hung = Worn.Plates;
-				Worn.Plates = Row.bOneMoreEachTime ? FMath::Min(Hung + 1, Row.Steps) : Row.Steps;
-				if (Hung > 0)
-				{
-					FCataclysmWarSignAsk Settled = Ask;
-					Settled.Steps = Hung;
-					Settled.LateSeconds = SettledSeconds;
-					Put(Settled);
-				}
-				Ask.Had = Hung;
-				Ask.Steps = Worn.Plates;
+				Worn.Looks.Add(Look);
 			}
-			else if (bAgain && Row.Sign == ESign::Earth)
-			{
-				Ask.LateSeconds = SettledSeconds;
-			}
-			Put(Ask);
 		}
 		for (const FGear& Row : Gear)
 		{
@@ -272,14 +257,41 @@ const FCataclysmOtherLook& FCataclysmWarLooks::Look()
 	return Its;
 }
 
-int32 FCataclysmWarLooks::PlatesOn(const AActor& Enemy, FName SkillRow)
+TArray<FCataclysmWarSignAsk> FCataclysmWarLooks::SignsFor(FName SkillRow, ECataclysmVisualMoment Moment, bool bAgain, int32& Plates)
 {
-	for (const auto& One : CataclysmWarLooksFile::AllWorn())
+	using namespace CataclysmWarLooksFile;
+	TArray<FCataclysmWarSignAsk> Asks;
+	for (const FRow& Row : Signs)
 	{
-		if (One.Key.IsValid() && One.Value.On == &Enemy && One.Value.SkillRow == SkillRow && One.Value.EndedInFrame == 0)
+		if (SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
 		{
-			return One.Value.Plates;
+			continue;
 		}
+		FCataclysmWarSignAsk Ask;
+		Ask.Sign = Row.Sign;
+		Ask.Steps = Row.Steps;
+		if (Row.Sign == ESign::Plates)
+		{
+			const int32 Hung = bAgain ? Plates : 0;
+			Plates = Row.bOneMoreEachTime ? FMath::Min(Hung + 1, Row.Steps) : Row.Steps;
+			if (Hung > 0)
+			{
+				FCataclysmWarSignAsk& Settled = Asks.Add_GetRef(Ask);
+				Settled.Steps = Hung;
+				Settled.LateSeconds = SettledSeconds;
+			}
+			if (Plates == Hung)
+			{
+				continue;
+			}
+			Ask.Had = Hung;
+			Ask.Steps = Plates;
+		}
+		else if (bAgain && Row.Sign == ESign::Earth)
+		{
+			Ask.LateSeconds = SettledSeconds;
+		}
+		Asks.Add(Ask);
 	}
-	return 0;
+	return Asks;
 }

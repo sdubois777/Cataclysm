@@ -74,6 +74,7 @@ namespace CataclysmSkillVisualsWarFile
 		{TEXT("War_Sword_Ultimate"), EMoment::Way, Storm, ESize::Length, StormLengthCm, 3},
 		{TEXT("War_Sword_Ultimate"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Sword_Ultimate"), EMoment::Wound, Drops, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Sword_Ultimate"), EMoment::Flight, Flies, ESize::Body, BodyCm, 12},
 
 		// Lunge: a trail of dust, and a thrust that stops dead.
 		{TEXT("War_Sword_Movement"), EMoment::Way, Trail, ESize::Length, TrailLengthCm, 2},

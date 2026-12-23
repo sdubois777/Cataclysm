@@ -637,6 +637,37 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
 | Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
 
+### War Sword
+
+| Enchantment | What it changes |
+|---|---|
+| When Combat Stance ends, you sweep your sword around you, dealing 150%-250% weapon damage to every enemy within 5 meters | looks: sparks jump from the small shield once more, and a full circle of steel with sparks at its edge goes round you, as wide as it strikes. |
+| Your Rending Strike is a 6 meter thrust through every enemy in its line | looks: the same straight streak of steel, 6 meters long; every enemy on it shows the wound of the thrust. |
+| Critical strikes with your Rending Strike drive on, dealing 60%-100% of the hit to every enemy in a 6 meter line | looks: splinters of the enemy's plates shoot out of its back, 6 meters straight on. |
+| Each strike of your Bladestorm also throws a blade at the nearest enemy beyond its reach, within 10 meters | looks: with each turn a short sword flies end over end at an enemy farther away. |
+| When your Lunge kills, you move beside the strongest enemy you can see within 10 meters (the enemy Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage | looks: a second trail of dust runs from where you stood to the strongest enemy near, and the thrust stops dead in it. |
+| Your Lunge throws its target 4-6 meters back | same look, because the enemy that flies back is what you see. |
+| Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread | looks: at the first body it struck two or three short swords fly on, each like the first. |
+| Your Skirmish's sword circles you at 3 meters for 4 seconds instead of flying, striking each enemy it passes once every 0.5 seconds with 100% bleed chance and 100% Cripple chance | looks: the short sword turns round you, 3 meters out, with its streak behind it. |
+
+### War Shield
+
+| Enchantment | What it changes |
+|---|---|
+| Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in it | looks: a low wall of grit, as wide as the shield, shoots 6 meters ahead. |
+| Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does | looks: your shield itself flies from enemy to enemy, and at each one dust and sparks are knocked out as at the bash. |
+| Your Shield Bash strikes again 0.5 seconds later for 50%-70% of the damage it dealt | looks: half a second later the same clang of sparks and dust comes out of the enemy again. |
+| Your Shield Charge throws each enemy it strikes 3-5 meters away | same look, because the earth bursts over each enemy as before, and the enemy that flies aside is what you see. |
+| Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters | same look, because the heap of earth goes before the shield wherever you turn. |
+| When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you | looks: dust and grit jump in a circle round you, as wide as it strikes. |
+| Your Shield Wall is 8 meters long and bends around you in a half circle | looks: iron and oak stand in a half circle round you, open behind you. |
+
+### War Aura
+
+| Enchantment | What it changes |
+|---|---|
+| Every 2 seconds Blood and Iron strikes the enemy inside it with the most armour for 40% weapon damage with 100% bleed chance | looks: a loose plate on the most armored enemy slams inward, with sparks and a few dark drops. |
+
 ## Void
 
 Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three

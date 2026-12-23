@@ -16,8 +16,10 @@ from unittest import mock
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLAYED = "".join(path.read_text(encoding="utf-8") for path in
-                 sorted((ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem").glob("CataclysmSkillVisuals*.cpp")))
+#: ONE TEXT FOR EACH DAMAGE TYPE'S FILE: two of them may give the same name to different effects.
+TABLES = [path.read_text(encoding="utf-8") for path in
+          sorted((ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem").glob("CataclysmSkillVisuals*.cpp"))]
+PLAYED = "".join(TABLES)
 
 
 def tables(name: str):
@@ -34,8 +36,10 @@ MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
+    WAR = tables("generate_war_effects")
+SYSTEMS = {**EFFECTS.SYSTEMS, **WAR.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
-            for system, emitters in {**EFFECTS.SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
+            for system, emitters in {**SYSTEMS, REAPER.SYSTEM: REAPER.GLOW}.items()
             for name, spec in emitters.items()]
 
 
@@ -43,7 +47,7 @@ def test_each_picture_a_material_uses_is_committed():
     for name in MATERIALS.PICTURES:
         assert (ROOT / "game" / "SourceArt" / "Effects" / f"{name}.png").is_file(), name
     used = set()
-    for name, (shape, noise, numbers) in MATERIALS.INSTANCES.items():
+    for name, (shape, noise, numbers) in {**MATERIALS.INSTANCES, **WAR.INSTANCES}.items():
         assert set(numbers) <= set(MATERIALS.SCALARS), name
         assert MATERIALS.PICTURES[noise], f"{name}: a noise has to repeat at its edges, or its sliding shows a seam"
         used |= {shape, noise}
@@ -52,7 +56,7 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    assert spec.get("material") in {*MATERIALS.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -74,9 +78,11 @@ def test_every_number_inside_rand_has_a_point(spec):
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
+    assert not set(EFFECTS.SYSTEMS) & set(WAR.SYSTEMS), "two scripts would build the same file"
+    lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
-                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic"}
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic",
+                     "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -93,22 +99,27 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Slam_Demonic", "NS_Settle_Demonic"),
             # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
             ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
-            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"))
-ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
+            ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"),
+            # WAR'S SWORD: the arc and what it met; a thrust, its wound and the drops after it; a sword that flies, sticks and makes the foot drag.
+            ("NS_War_Cut", "NS_War_Nick"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
+            # Its Shield ploughs until the heap bursts, and the aura begins with a stamp and goes on as a beat.
+            ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"))
+ALONE = [(name,) for name in SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
 @pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
 def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(names):
     """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
-    emitters = [spec for name in names for spec in EFFECTS.SYSTEMS[name].values()]
+    emitters = [spec for name in names for spec in SYSTEMS[name].values()]
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
 
 
-def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left():
+@pytest.mark.parametrize("name", ["NS_Cut_Demonic", "NS_War_Cut"])
+def test_an_arc_can_be_turned_half_round_for_a_cut_from_the_left(name):
     """Turned about the way it points, so it may not stand on the floor or fall, and its height must have nought in the middle."""
-    for spec in EFFECTS.SYSTEMS["NS_Cut_Demonic"].values():
+    for spec in SYSTEMS[name].values():
         assert not {"floor", "falls"} & set(spec) and spec["follows"]
         height = spec["at"].rsplit(",", 1)[1].rstrip(") ").replace(EFFECTS.SHARE, "share")
         low, high = (eval(height, {"share": share}) for share in (0.0, 1.0))
@@ -142,12 +153,17 @@ def lowest(spec: dict, scale: float, floor: float) -> float:
 
 
 def drawn_by_radius():
+    for played in TABLES:
+        yield from drawn_by_radius_in(played)
+
+
+def drawn_by_radius_in(played: str):
     """Each effect the game sizes by a radius, with the largest scale it is drawn at: twice what its row says, for 200 percent area of effect."""
-    base = {name: float(cm) for name, cm in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", PLAYED)}
-    system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', PLAYED))
+    base = {name: float(cm) for name, cm in re.findall(r"constexpr float (\w+Cm) = ([\d.]+)f;", played)}
+    system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', played))
     with open(ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8-sig", newline="") as file:
         shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
-    for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', PLAYED):
+    for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', played):
         # WHAT ANY WIDENED STRIKE SHOWS is drawn as far as that reaches, 2.5 m for a sword and up to 5 m for one that hits all round.
         no_skill = row.endswith(("_Device", "_AnyStrike"))
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
@@ -165,7 +181,7 @@ def test_what_is_made_to_lie_on_the_floor_never_begins_below_it():
         for area in (1.0, 1.5, 2.0):
             # A BODY'S MIDDLE, AND A TRAP'S, which stands lower.
             for floor in (96.0, 30.0):
-                for name, spec in EFFECTS.SYSTEMS[system].items():
+                for name, spec in SYSTEMS[system].items():
                     if "User.Floor" in EFFECTS.place_of(spec) or floor == 96.0:
                         assert lowest(spec, scale * area, floor) >= -0.1, (system, name, scale * area, floor)
 
@@ -178,7 +194,7 @@ def test_the_check_of_the_floor_sees_a_ring_that_sinks():
 
 
 def test_the_game_plays_only_systems_the_script_builds():
-    built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
+    built = {f"{EFFECTS.FOLDER}/{name}" for name in SYSTEMS}
     assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built
 
 
