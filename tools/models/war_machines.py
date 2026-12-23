@@ -355,7 +355,7 @@ def two_lamps():
     lamp((520, 420, 420), (60, 0, 60), 220, 300, (0.62, 0.74, 1.0))
 
 
-def build(name, pile, about, material):
+def build(name, pile, about, material, sharp=38):
     """A Blender model of one part, its own middle at the point it turns about."""
     import bmesh
     import bpy
@@ -374,7 +374,7 @@ def build(name, pile, about, material):
         work.to_mesh(mesh)
         work.free()
     mesh.shade_smooth()
-    mesh.set_sharp_from_angle(angle=np.radians(38))
+    mesh.set_sharp_from_angle(angle=np.radians(sharp))
     thing = bpy.data.objects.new(name, mesh)
     thing.location = about
     thing.data.materials.append(material)

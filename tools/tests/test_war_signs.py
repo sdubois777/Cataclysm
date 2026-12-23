@@ -33,12 +33,14 @@ def test_every_corner_of_every_face_is_told_its_piece(made):
 
 
 def test_a_piece_hangs_where_it_is(made):
-    """Its nearest corner lies at the place where it hangs, or it would turn about a point in the air."""
+    """The place where it hangs lies within the piece or at most 3 cm outside it, or it would turn about a point in the air."""
     for name, pile in made.items():
-        nearest = {}
-        for told in pile.pieces:
-            nearest[told[0, 0]] = min(nearest.get(told[0, 0], 1), told[:, 1].min())
-        assert max(nearest.values()) < 0.45, (name, nearest)
+        corners, faces, _, _ = pile.done()
+        for number in {told[0, 0] for told in pile.pieces}:
+            mine = [(face, told) for face, told in zip(faces, pile.pieces, strict=True) if told[0, 0] == number]
+            own = corners[sorted({j for face, _ in mine for j in face})]
+            for hangs in {tuple(told[0, 2:5] * 100) for _, told in mine}:
+                assert (own.min(0) - 3 <= hangs).all() and (own.max(0) + 3 >= hangs).all(), (name, number, hangs)
 
 
 @pytest.mark.parametrize("kind", ["Iron", "Hide", "Shell"])

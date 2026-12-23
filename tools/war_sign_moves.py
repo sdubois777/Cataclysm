@@ -1,0 +1,186 @@
+"""The shader words that move War's signs and give them their skin. Plain text, so that a test can compile them without the editor.
+
+`tools/generate_war_signs.py` puts them into materials. The models are made by `tools/models/war_signs.py`; what each sign means stands in
+`docs/Skill_Looks.md`, "Twelve signs, each with one meaning".
+
+EVERY SIGN IS TOLD ONCE WHEN IT COMES, and once more when it goes (`ClosesAt`); its material works out the rest from the time. The seven
+numbers each one is given are those of the Void's and Death's signs: late, seconds (0: until it is closed), its own number, three numbers of
+shape, and see through. What the three say differs from sign to sign and stands above each.
+
+THE MODELS CARRY where each piece hangs in three more pairs of picture places. Unreal turns every second number of a pair round on import
+(v becomes 1 - v) and has the y axis the other way; `PIECES` undoes both.
+
+NOTHING FADES AS A WHOLE: plates fall, clay crumbles, iron tilts out, cloth lets go of the arm. What falls has to stay where it fell, so THE GAME
+LOOSENS THE MODEL FROM THE BODY at the moment it closes it.
+"""
+
+#: Seconds a sign still needs after it was told to go. As long as this the game keeps its model.
+CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Wound": 0.6, "Cut": 0.6}
+
+PIECES = """
+float t = Now - BornAt - When.x;
+float Gone = Closing - min(When.y > 0 ? When.y - t : 1e9, ClosesAt + Closing - Now);
+float Seed = When.z, k = floor(Piece.x + 0.5), Far = 1 - Piece.y;
+float3 Hang = float3(HangXY.x, HangXY.y - 1, HangZ.x) * 100;
+float Turns = (HangZ.y - 1) * 6.2831853;
+float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453) - 0.5;
+float3 To = P, Way = float3(cos(Turns), sin(Turns), 0), Beside = float3(-Way.y, Way.x, 0), Down = normalize(Fall);
+Bent = N;
+float Shown = 1;
+"""
+END = """
+if (t <= 0 || Gone >= Closing) Shown = 0;
+// WHAT IS NOT THERE is drawn together into one point and costs no pixel.
+To = lerp(Hang, To, Shown > 0 ? 1 : 0);
+Told = float4(See, t, Far, max(Gone, 0));
+return To - P;
+"""
+#: BROKEN PLATES. Shape: how many of the eight, how high the model's zero is above the floor in cm, how fast the body walks (0 to 1).
+#: Each tears loose in 0.1 s, one after another, hangs by its upper edge and swings, less and less; at the end it falls and lies for 1 s.
+PLATES = PIECES + """
+t -= 0.03 * k;
+if (k > Shape.x - 0.5) Shown = 0;
+float Loose = saturate(t / 0.1), s = max(t, 0);
+// SMALLER THAN 0 IS OUTWARD at its lower end. It lay flat against the body, flies out too far, and comes to hang.
+float A = 0.5 * (1 - Loose) - Loose * (0.75 * exp(-4.5 * s) * cos(15 * s) + (0.05 + 0.22 * Shape.z) * sin(Now * (3 + 5 * Shape.z) + k * 2.1 + Seed * 6));
+// IT FALLS after a short, uneven wait, turns over as it falls, and lies flat.
+float g = max(Gone - 0.12 * (Lot.x + 0.5), 0), High = max(Shape.y - dot(Hang, Down) - 1, 1), Lands = sqrt(High / 490);
+float Drop = min(490 * g * g, High), Turned = min(g / Lands, 1);
+// THOSE OF THE SHOULDERS lie nearly flat already.
+A -= Turned * ((Hang.z > 42 ? 0.25 : 1.15) + 0.3 * Lot.y);
+float3 L = P - Hang;
+float C = cos(A), S = sin(A);
+To = Hang + L * C + cross(Beside, L) * S + Beside * dot(Beside, L) * (1 - C);
+Bent = N * C + cross(Beside, N) * S + Beside * dot(Beside, N) * (1 - C);
+To += Down * (Drop + 6 * smoothstep(Closing - 0.25, Closing, Gone)) + Way * Turned * (14 + 22 * Lot.z);
+""" + END
+#: EARTH ON THE LEGS. Shape: how many pieces, how high the model's zero is above the floor in cm, nothing.
+#: It packs on from below in 0.2 s, pressed flat a moment as it hits; at the end it crumbles down, the highest first.
+EARTH = PIECES + """
+if (k > Shape.x - 0.5) Shown = 0;
+t -= 0.004 * max(Hang.z, 0);
+float r = saturate(t / 0.09) - 1, Size = 1 + 2.6 * r * r * r + 1.6 * r * r;
+float g = max(Gone - 0.10 * (Lot.x + 0.5) - 0.0025 * max(50 - Hang.z, 0), 0);
+float High = max(Shape.y - dot(Hang, Down) - 2, 0), Drop = min(490 * g * g, High);
+float Broken = High > 4 ? saturate(Drop / High) : saturate(g / 0.3);
+float3 L = (P - Hang) * Size * (1 - 0.55 * Broken);
+// ON THE FLOOR IT LIES FLAT and is trodden into the joints.
+L -= Down * dot(L, Down) * 0.5 * Broken;
+To = Hang + L + Down * (Drop + 7 * smoothstep(Closing - 0.25, Closing, Gone)) + Way * Broken * (5 + 9 * Lot.z);
+""" + END
+#: IRON INTO THE FLOOR. Shape: from how far away it comes in cm, how it leans to the side (0.1, 0 or -0.1), nothing.
+#: It drives in within 0.06 s and quivers; the floor breaks up round it. At the end it tilts out, lies, and sinks between the stones.
+IRON = PIECES + """
+float3 Lean = normalize(float3(0.5, Shape.y, 1));
+float In = saturate(t / 0.06), s = max(t - 0.06, 0);
+if (k < 0.5)
+{
+    float A = 0.07 * exp(-11 * s) * sin(75 * s) * Far, Tilts = saturate(Gone / 0.38);
+    A += 1.05 * Tilts * Tilts;
+    float C = cos(A), S = sin(A);
+    float3 Axis = float3(0, 1, 0), L = P + float3(0, 0, 12 * Tilts);
+    To = L * C + cross(Axis, L) * S + Axis * L.y * (1 - C) + Lean * Shape.x * (1 - In);
+    Bent = N * C + cross(Axis, N) * S + Axis * N.y * (1 - C);
+    To.z -= 14 * smoothstep(Closing - 0.3, Closing, Gone);
+}
+else
+{
+    float r = saturate((t - 0.045) / 0.09) - 1, Size = 1 + 3.2 * r * r * r + 2.2 * r * r;
+    To = P * float3(Size, Size, Size) * (t > 0.045 ? 1 : 0);
+    To.z = To.z * (1 - 0.7 * saturate(Gone / 0.4)) - 5 * smoothstep(Closing - 0.4, Closing, Gone);
+}
+""" + END
+#: LEATHER ENDS AND THE BANNER'S CLOTH. Shape: how long, 1 as it was made; how high the arm is above the floor in cm; how fast the body walks (0 to 1).
+#: Wound on along the arm in 0.15 s; the ends run out, snap, and hang to the floor of the room whichever way the arm turns. At the end it slips off.
+WOUND = PIECES + """
+float Wind = saturate(t / 0.15), Off = saturate(Gone / 0.18);
+if (k < 0.5)
+{
+    // ONE TURN AFTER ANOTHER: what has not come yet waits at the turn before it. It lets go the same way.
+    float Until = 22 * min(Wind, 1 - Off);
+    To.x = min(P.x, Until);
+    if (Until < 0.2) Shown = 0;
+}
+else
+{
+    float3 Up = -Down, Level = normalize(East - Down * dot(East, Down)), Square = cross(Up, Level), L = P - Hang;
+    float Open = saturate((t - 0.10 - 0.03 * k) / 0.22), s = max(t - 0.3, 0);
+    Open = Open * Open * (3 - 2 * Open);
+    float d = max(-L.z, 0) * Shape.x * lerp(0.08, 1, Open);
+    // IT SNAPS TIGHT, then swings on less and less, each end to its own beat; walking makes it fly.
+    float Swing = 0.7 * exp(-3.2 * s) * cos(9 * s) * Open + (0.10 + 0.30 * Shape.z) * sin(Now * (1.9 + 3 * Shape.z) + Seed * 6.28 + k * 2.1);
+    float3 Here = 0, Step = float3(0, 0, -1);
+    float Lean = 0;
+    const int Steps = 6;
+    [loop] for (int i = 0; i < Steps; ++i)
+    {
+        float u = (i + 0.5) / Steps * Far;
+        Lean = Swing * (0.3 + 0.7 * u) + 0.28 * u * sin(Now * (3.4 + 4 * Shape.z) - 5.5 * u + Seed * 9 + k * 1.3) + 0.35 * Shape.z * u;
+        float Side = 0.12 * sin(Now * 1.3 + k * 2.6 + Seed * 4 - 2 * u);
+        Step = float3(sin(Side), sin(Lean) * cos(Side), -cos(Lean) * cos(Side));
+        Here += Step * d / Steps;
+    }
+    // WHAT IS LONGER THAN THE ARM IS HIGH lies on the floor.
+    float High = Shape.y - dot(Hang, Down), Drop = 490 * Gone * Gone * (Gone > 0 ? 1 : 0);
+    float3 Q = Here + float3(L.x, L.y * 0.5, 0) - float3(0, 0, Drop);
+    float Under = max(-(Q.z + High - 1), 0);
+    Q.z += Under;
+    Q.y += min(Under, 40) * 0.6;
+    To = Hang + Level * Q.x + Square * Q.y + Up * Q.z;
+    float3 Out = normalize(cross(float3(1, 0, 0), Step) + float3(0.0001, 0, 0));
+    Bent = normalize(Level * Out.x + Square * Out.y + Up * Out.z);
+    if (t < 0.1 || Gone > Closing - 0.05) Shown = 0;
+}
+""" + END
+#: AN OPEN CUT. Shape: how long, 1 for 30 cm; nothing; nothing. It tears open from its upper end in 0.12 s and at the end draws shut.
+CUT = PIECES + """
+float Opens = smoothstep(0.0, 1.0, saturate(t / 0.12 * 2 - (15 - P.z) / 30)), Shuts = 1 - smoothstep(0.0, Closing, Gone);
+To = float3(P.x * Opens * Shuts, P.y * Opens * Shuts, P.z * (0.5 + 0.5 * Shuts)) * Shape.x;
+""" + END
+
+#: ALL OF WAR'S SURFACES, as `surface()` in `tools/models/war_machines.py` has them. The bumps are turned into the world from the screen, because the corners
+#: have moved and the model's own directions no longer fit. The third picture: how open, how rough, how much metal.
+SKIN = """
+float2 Ux = DDX(UV), Uy = DDY(UV);
+float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb;
+float3 Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * lerp(float3(0.62, 0.62, 0.64), float3(1.22, 1.18, 1.12), Corner.b);
+float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), A = cross(Py, Nn), B = cross(Nn, Px);
+if (Back < 0) Nn = -Nn;
+float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
+float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
+Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
+// WORN EDGES RUBBED BRIGHT, broken up by the picture's own roughness.
+float Worn = Corner.g * smoothstep(0.35, 0.75, Of.g);
+Skins = lerp(Skins, lerp(float3(0.165, 0.128, 0.092), float3(0.27, 0.265, 0.26), Of.b), 0.62 * Worn) * Of.r;
+Rough = Of.g - 0.16 * Worn * Of.b;
+Metal = Of.b;
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+Cover = Told.x > Dots ? 0 : 1;
+Glow = Skins * Lift * (1 - 0.7 * Of.b);
+return Skins;
+"""
+#: The cut is dark and wet, red only in its depth. Red of the corner's colour says how deep.
+CUT_SKIN = """
+Skin = normalize(N);
+Rough = 0.24;
+Metal = 0;
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+Cover = Told.x > Dots ? 0 : 1;
+float3 Skins = lerp(float3(0.060, 0.018, 0.013), float3(0.034, 0.0022, 0.0016), Corner.r);
+Glow = Skins * Lift;
+return Skins;
+"""
+#: The sign: the models it is put on, what moves it, its skin, whether both sides are drawn.
+SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, False), "Earth": (("EarthShin", "EarthThigh"), EARTH, SKIN, False),
+         "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Wound": (("LeatherEnds", "BannerStrips"), WOUND, SKIN, True),
+         "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
+#: How far a model may move out of its own box, in cm, so that it is not left out at the screen's edge.
+REACH = {"Plates": 150, "Earth": 70, "Iron": 170, "Wound": 130, "Cut": 5}
+#: What the moving words and the skins are handed, and what they give besides what they return.
+MOVE_ASKS = {"Piece": 2, "HangXY": 2, "HangZ": 2, "When": 3, "Shape": 3, "Now": 1, "BornAt": 1, "ClosesAt": 1, "Closing": 1, "See": 1, "P": 3, "Fall": 3,
+             "East": 3, "N": 3}
+MOVE_GIVES = {"Bent": 3, "Told": 4}
+SKIN_ASKS = {"N": 3, "Told": 4, "UV": 2, "Lift": 1, "Corner": 3, "Where": 3, "Back": 1}
+SKIN_PICTURES = ("Colour", "Normals", "Mask")
+SKIN_GIVES = {"Glow": 3, "Skin": 3, "Rough": 1, "Metal": 1, "Cover": 1}

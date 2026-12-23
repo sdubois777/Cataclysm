@@ -190,9 +190,10 @@ def earth():
     s = Strip("earth")
     lumps, crumbs = s.rough(5, 1, 4), s.rough(1.3, 2, 3)
     stones = step(s.n(2.6, 3), 0.50, 0.62)
-    colour = mix((0.016, 0.011, 0.007), (0.072, 0.048, 0.030), step(lumps + 0.6 * crumbs, -0.7, 0.8))
-    colour = mix(colour, (0.115, 0.105, 0.094), 0.8 * stones)
-    return colour, 0.40 * lumps + 0.18 * crumbs + 0.22 * stones, 0.95 - 0.12 * stones, np.zeros_like(lumps)
+    # PACKED CLAY, DULL, one step lighter than a dungeon's floor: darker and deeper it looked like coal.
+    colour = mix((0.034, 0.022, 0.013), (0.122, 0.080, 0.049), step(lumps + 0.6 * crumbs, -0.8, 0.9))
+    colour = mix(colour, (0.150, 0.138, 0.124), 0.8 * stones)
+    return colour, 0.24 * lumps + 0.10 * crumbs + 0.16 * stones, 0.97 - 0.10 * stones, np.zeros_like(lumps)
 
 
 def shell():
