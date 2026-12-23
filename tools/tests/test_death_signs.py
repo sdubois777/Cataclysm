@@ -11,7 +11,6 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-import death_sign_shapes as shapes  # noqa: E402
 
 SCRIPT = (ROOT / "tools" / "generate_death_signs.py").read_text(encoding="utf-8")
 
@@ -32,40 +31,15 @@ DEATH = tables("generate_death_effects", generate_effect_materials=MATERIALS, ge
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in DEATH.SYSTEMS.items() for name, spec in emitters.items()]
 
 
-def whole(name):
-    """The faces that have a size, their places rounded."""
-    faces = [[tuple(round(one, 3) for one in at) for at, _, _ in face] for face in shapes.SHAPES[name]()]
-    return [face for face in faces if len(set(face)) == 3]
-
-
-def test_every_sign_has_a_shape_and_every_shape_a_sign():
-    built = set(re.findall(r'"(\w+)": \([A-Z]+, \w+, (?:True|False), \w+\)', SCRIPT))
-    assert built and set(shapes.SHAPES) == {f"SM_Death_{sign}" for sign in built}
-
-
-@pytest.mark.parametrize(("name", "count"), [("SM_Death_Bones", shapes.BONES), ("SM_Death_Linen", shapes.STRIPS)])
-def test_every_corner_says_which_bone_or_strip_it_belongs_to(name, count):
-    faces = shapes.SHAPES[name]()
-    assert all(len({int(on[0]) for _, on, _ in face}) == 1 for face in faces)
-    assert {int(on[0]) for face in faces for _, on, _ in face} == set(range(count))
-    assert f"min(floor(UV.x), {count - 1})" in SCRIPT and f"/ {shapes.WITHIN} - 0.5" in SCRIPT
-
-
-def test_a_bone_is_closed_and_shows_its_outside():
-    faces = whole("SM_Death_Bones")
-    edges = [(face[i - 1], face[i]) for face in faces for i in range(3)]
-    assert all((b, a) in set(edges) for a, b in set(edges)), "a bone has a hole"
-    # SIX TIMES THE SPACE THE FACES ENCLOSE: above nought when their fronts are outside.
-    space = sum(p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0]) for p, q, r in faces)
-    assert space > 0
-
-
-def test_the_shapes_have_the_layout_a_blender_model_can_take_the_place_of():
-    bones = [at for face in shapes.bones() for at, _, _ in face]
-    assert -8 < min(x for x, _, _ in bones) < 0 and 95 < max(x for x, _, _ in bones) < 110
-    linen = [at for face in shapes.linen() for at, _, _ in face]
-    assert max(z for _, _, z in linen) == 0 and min(z for _, _, z in linen) == -100
-    assert len(shapes.bones()) <= 1000 and len(shapes.linen()) <= 600
+def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
+    signs = re.findall(r'"(\w+)": \("SM_Death_(\w+)", ([A-Z]+), (\w+), (True|False)\)', SCRIPT)
+    assert [(name, model) for name, model, *_ in signs] == [("Bones", "bones"), ("Linen", "linen")]
+    for _, _, moves, skin, _ in signs:
+        begins = SCRIPT.index(f'{moves} = AGE + """')
+        assert "min(floor(Piece.y), 2)" in SCRIPT[begins:SCRIPT.index("return To - P;", begins)]
+        assert f"{skin} = DRY" in SCRIPT
+    # CLOTH IS SEEN FROM BOTH SIDES AND TORN BY ITS PICTURE; bone is not.
+    assert [both for *_, both in signs] == ["False", "True"] and SCRIPT.count("Of.b > 0.5") == 1
 
 
 def test_the_linen_hangs_to_the_worlds_floor_and_not_to_the_arms():
@@ -76,7 +50,7 @@ def test_the_linen_hangs_to_the_worlds_floor_and_not_to_the_arms():
 
 def test_the_rime_and_the_rot_read_every_number_they_are_given():
     text = SCRIPT[SCRIPT.index('BODY = """'):]
-    shader, numbers = text[:text.index('"""\nBODY_SCALARS')], text[text.index("BODY_SCALARS"):text.index("#: What moves it")]
+    shader, numbers = text[:text.index('"""\nBODY_SCALARS')], text[text.index("BODY_SCALARS"):text.index("#: The model it is put on")]
     names = re.findall(r'"(\w+)": ', numbers)
     assert len(names) == 10 and [name for name in names if not re.search(rf"\b{name}\b", shader)] == []
     # A BODY NOBODY SLOWED AND NOBODY WOUNDED shows neither.

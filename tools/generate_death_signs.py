@@ -1,13 +1,19 @@
-"""Build the models and the dry materials of Death's signs. Runs inside the editor, from Unreal 5.9 on:
+"""Build the dry materials of Death's signs and put them on their models. Runs inside the editor, from Unreal 5.9 on:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_death_signs.py
 
-NOT RUN YET (2026-12-23). It was written while nothing could be built, and needs `generate_ground_looks.py`, which comes with skill-effects'
-branch. `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material.
+NOT RUN YET (2026-12-23). `--allow-rendering` is required from 5.9: without a renderer it refuses to compile a material. THE MODELS COME FIRST:
+`tools/models/skill_import.py` brings them and their one set of pictures into `MODELS`; without them this stops and says which is missing. Run
+this again after every such import, because a model that is brought in anew has lost its material.
 
-It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, and `SM_Death_*` (`death_sign_shapes.py`), each with its material `M_Death_*`, for every sign in `SIGNS`, and replaces what it built before.
-The game is to place them as it places the Void's forms: each is told once when it comes, how long it lasts and how large it is, and its
-material works out the rest from the time. The seven numbers are the same: late, seconds, its own number, length, size, bend, see through.
+It makes `M_Death_Body`, the rime and the grey rot laid over an enemy, and for every sign in `SIGNS` its material `M_Death_*`, and replaces
+what it built before. The game is to place the signs as it places the Void's forms: each is told once when it comes, how long it lasts and how
+large it is, and its material works out the rest from the time. The seven numbers are the same: late, seconds, its own number, length, size,
+bend, see through.
+
+WHAT THE MODELS SAY (`tools/models/death_shapes.py`): the second picture place holds how far a corner is from the fixed end, and the number of
+its piece plus a random share. All pieces of one model lie at the same place, and the material moves them apart. The third picture is
+roughness, shade and COVER, where there is cloth at all.
 
 DRY AND DULL, the opposite of the Void's wet black: rough, no highlight, no light of its own. A little of its own colour is added (`Lift`), so
 that bone and linen are still seen on a dark floor. There is no blue in them: the cold light belongs to eyes, edges and souls.
@@ -22,15 +28,12 @@ import sys
 import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import death_sign_shapes  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
-from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # noqa: E402
+from generate_ground_looks import NEVER, ONE, THREE, code, replace  # noqa: E402
 
-TWO, FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT4
+FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT4
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Lift": 0.10}
-#: OUR OWN COLOURS, because Death's in `game/Data/ElementVisuals.csv` are an ice blue and a near black. Linear, not as a picture stores them.
-BONE = (0.37, 0.29, 0.165)
-LINEN = (0.27, 0.255, 0.225)
+MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 AGE = """
@@ -43,7 +46,7 @@ float Seed = When.z;
 #: straight between two joints. The first joint stays under the floor, the last is the point. `Shape` is the way's length, a bone's
 #: thickness, and how high the point stands, in cm.
 RISE = AGE + """
-float k = min(floor(UV.x), 2), Along = P.x / 100;
+float k = min(floor(Piece.y), 2);
 const float Heights[4] = {-0.22, 0.62, 0.30, 1.0};
 float3 Joint[2];
 [loop] for (int i = 0; i < 2; ++i)
@@ -58,7 +61,7 @@ float3 Joint[2];
 float3 Way = Joint[1] - Joint[0];
 float Long = max(length(Way), 1);
 float3 D = Way / Long, Beside = normalize(cross(float3(0, 0, 1), D)), Above = cross(D, Beside);
-float Fat = Shape.y / 11 * (1 - 0.14 * k);
+float Fat = Shape.y / 13 * (1 - 0.14 * k);
 // THE HEADS KEEP THEIR LENGTH when the shaft is drawn long, so that they stay round.
 float Shaft = saturate((P.x - 12) / 76);
 float At = P.x < 12 ? P.x * Fat : P.x > 88 ? Long - (100 - P.x) * Fat : lerp(12 * Fat, Long - 12 * Fat, Shaft);
@@ -66,15 +69,14 @@ float At = P.x < 12 ? P.x * Fat : P.x > 88 ? Long - (100 - P.x) * Fat : lerp(12 
 float Shake = 1.6 * exp(-14 * max(t - 0.055 * k, 0)) * sin(Now * 90 + k * 2);
 float3 To = Joint[0] + D * At + (Beside * (P.y + Shake) + Above * P.z) * Fat;
 Bent = D * N.x + Beside * N.y + Above * N.z;
-On = float2(k * 0.37 + UV.x * 0.6, k * 0.21 + At / 40);
-Told = float4(See, t, abs(Along - 0.5) * 2, To.z);
+Told = float4(See, t, 0, To.z);
 return To - P;
 """
 #: STRIPS OF LINEN HANG FROM AN ARM that lies along X. They fall open from above, swing slowly, each to its own beat, and lag behind the
 #: arm the more the further down they are. THE ARM TURNS WITH ITS BONE AND THE LINEN STILL HANGS TO THE FLOOR: `Fall` and `East` are the world's down and
 #: its X, seen from the model. `Shape` is their length, their width, and how far they lean toward the world's Y, in radians.
 HANG = AGE + """
-float k = min(floor(UV.x), 2), Across = (UV.x - k) / 0.96 - 0.5, Down = UV.y;
+float k = min(floor(Piece.y), 2), Across = P.x / 10, Down = Piece.x;
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453) - 0.5;
 float Open = saturate((t - 0.05 * k) / 0.3);
 Open = Open * Open * (3 - 2 * Open);
@@ -104,48 +106,34 @@ float3 To = Here + Flat * Across * Wide + Out * (0.06 * Wide * (1 - 4 * Across *
 To = float3((k - 1) * Shape.y * 1.25 + Lot.z * 6, 0, 0) + Level * To.x + Square * To.y + Up * To.z;
 Bent = normalize(Out + Flat * 0.45 * Across);
 Bent = Level * Bent.x + Square * Bent.y + Up * Bent.z;
-On = float2(k * 0.37 + Across * Wide / 60, Down * Long / 60 + Seed);
 Told = float4(See, t, Down, Gone);
 return To - P;
 """
-#: WHAT BOTH SKINS BEGIN WITH: the height of the noise bent into the light, as in `generate_ground_looks.py`, and no shine.
+#: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
+#: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
 DRY = """
-float2 Ux = DDX(On), Uy = DDY(On);
-const float2 Moved = float2(0.31, 0.17);
-#define HIGH(U) (Noise.SampleGrad(NoiseSampler, U, Ux, Uy).r + 0.5 * Noise.SampleGrad(NoiseSampler, (U) * 3 + Moved, Ux * 3, Uy * 3).r)
-float H = HIGH(On), Hx = HIGH(On + Ux) - H, Hy = HIGH(On + Uy) - H;
-float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
-float3 A = cross(Py, Nn), B = cross(Nn, Px);
-float Area = dot(Px, A);
-float Bumps = 1.4;
-Rough = 0.92;
+float2 Ux = DDX(UV), Uy = DDY(UV);
+float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
+float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), A = cross(Py, Nn), B = cross(Nn, Px);
+float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
+float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
+Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
+Rough = max(Of.r, 0.7);
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
-float High = saturate(H / 1.5);
+float Grain = Noise.SampleGrad(NoiseSampler, UV * 7, Ux * 7, Uy * 7).r;
 """
 BONE_SKIN = DRY + """
-Skin = normalize(abs(Area) * Nn - Bumps * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
-// CRACKS RUN ALONG THE BONE, thin and black, and the joints are darker than the shaft.
-float Crack = 1 - abs(2 * Noise.SampleGrad(NoiseSampler, On * float2(2.2, 0.35) + 0.4, Ux * float2(2.2, 0.35), Uy * float2(2.2, 0.35)).r - 1);
-Crack = smoothstep(0.86, 0.97, Crack);
-float Joints = smoothstep(0.62, 1.0, Told.z);
-float3 Skins = Colour * lerp(0.45, 1.15, High) * lerp(1, 0.5, Joints) * lerp(1, 0.12, Crack);
 // BLACK EARTH STICKS TO IT, the more the nearer the floor.
-Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.1 - Told.w / 22) * smoothstep(0.35, 0.6, High + 0.25));
+Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.1 - Told.w / 22) * smoothstep(0.35, 0.6, Grain + 0.1));
 Glow = Skins * Lift;
 return Skins;
 """
 LINEN_SKIN = DRY + """
-Skin = normalize(abs(Area) * Nn - 0.8 * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
-// TORN: the edges and the lower end are eaten away, and there are holes, more toward the end. AS IT FALLS it goes to threads.
-float Tear = Noise.SampleGrad(NoiseSampler, On * 1.7 + 0.23, Ux * 1.7, Uy * 1.7).r;
-float Edge = saturate((0.5 - abs(frac(Side + 0.5) - 0.5)) * 9);
-float Threads = 0.5 + 0.5 * sin(Side * 55);
-float Whole = Tear * 0.75 + 0.42 * Edge - 0.30 * smoothstep(0.45, 1.0, Told.z) - 0.75 * Told.w * (0.4 + 0.6 * Threads);
-Cover *= Whole > 0.26 ? 1 : 0;
-// A COARSE WEAVE, seen from near only, and dirt that has run down it.
-float Weave = 0.86 + 0.14 * sin(Side * 90) * sin(Told.z * 260);
-float3 Skins = Colour * Weave * lerp(0.55, 1.2, High) * lerp(1.0, 0.55, Told.z);
+// THE PICTURE TEARS IT. As it falls it goes to threads: the gaps between them widen until nothing is left.
+float Threads = 0.5 + 0.5 * sin(UV.x * 520);
+Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
@@ -203,8 +191,8 @@ return Skins;
 """
 BODY_SCALARS = {"Bottom": 0.0, "Tall": 180.0, "RimeWas": 0.0, "RimeTo": 0.0, "RimeFrom": 0.0, "RimeEnds": NEVER, "RotCm": 0.0, "RotFrom": 0.0,
                 "RotEnds": NEVER, "Lift": 0.06}
-#: What moves it, its skin, whether both sides are drawn, its colour.
-SIGNS = {"Bones": (RISE, BONE_SKIN, False, BONE), "Linen": (HANG, LINEN_SKIN, True, LINEN)}
+#: The model it is put on, what moves it, its skin, and whether both sides are drawn.
+SIGNS = {"Bones": ("SM_Death_bones", RISE, BONE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True)}
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
 
 
@@ -225,7 +213,15 @@ def carried(g, source):
     return made
 
 
-def material(name: str, moves: str, skin: str, both_sides: bool, colour, noise):
+def found(path: str):
+    return unreal.EditorAssetLibrary.load_asset(path) or fx.stop(f"{path} is not there")
+
+
+def picture(g, texture, kind: str):
+    return g.node(unreal.MaterialExpressionTextureObject, texture=texture, sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
+
+
+def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     replace(f"{fx.MATERIALS}/M_Death_{name}")
     made = fx.create(f"M_Death_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
@@ -235,28 +231,25 @@ def material(name: str, moves: str, skin: str, both_sides: bool, colour, noise):
     g = fx.Graph(made)
     when, shape = (g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
                           const_default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0)) for at in (0, 3))
-    now, uv = g.node(unreal.MaterialExpressionTime), g.node(unreal.MaterialExpressionTextureCoordinate)
+    now = g.node(unreal.MaterialExpressionTime)
     numbers = {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value) for key, value in SCALARS.items()}
     its = code(g, moves, {
-        "UV": uv, "When": when, "Shape": shape, "Now": now, "BornAt": numbers["BornAt"], "ClosesAt": numbers["ClosesAt"],
+        "Piece": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1), "When": when, "Shape": shape,
+        "Now": now, "BornAt": numbers["BornAt"], "ClosesAt": numbers["ClosesAt"],
         "See": g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=6, const_default_value=0.0),
         "P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
                     local_origin=unreal.LocalPositionOrigin.INSTANCE),
         "Fall": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, -1.0, 0.0)), False),
         "East": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), False),
-        "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)}, THREE, (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
-    paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Colour", default_value=unreal.LinearColor(*colour, 1.0))
-    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
-    g.wire(paint, only, "")
-    side = g.node(unreal.MaterialExpressionComponentMask, r=True, g=False, b=False, a=False)
-    g.wire(uv, side, "")
+        "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)}, THREE, (("Bent", THREE), ("Told", FOUR)))
     look = code(g, skin, {
-        "N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")), "Side": side,
-        "Colour": only, "Lift": numbers["Lift"],
+        "N": carried(g, turned(g, (its, "Bent"), True)), "Told": carried(g, (its, "Told")), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
+        "Lift": numbers["Lift"], "Colour": picture(g, found(f"{MODELS}/{PICTURES}colour"), "COLOR"),
+        "Normals": picture(g, found(f"{MODELS}/{PICTURES}normal"), "NORMAL"),
+        "Mask": picture(g, found(f"{MODELS}/{PICTURES}rough_shade_cover"), "MASKS"),
         "Where": g.node(unreal.MaterialExpressionWorldPosition,
                         world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
-        "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
-                        sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}, THREE, LOOKS)
+        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
     g.out(turned(g, (its, "return"), True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
@@ -286,8 +279,7 @@ def body(noise) -> None:
         "P": carried(g, g.node(unreal.MaterialExpressionPreSkinnedPosition)), "N": g.node(unreal.MaterialExpressionVertexNormalWS),
         "Where": g.node(unreal.MaterialExpressionWorldPosition,
                         world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
-        "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
-                        sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}, THREE, LOOKS)
+        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
                        ("Cover", unreal.MaterialProperty.MP_OPACITY)):
@@ -297,42 +289,22 @@ def body(noise) -> None:
     fx.save(made)
 
 
-def model(name: str, faces, look) -> None:
-    replace(f"{MESHES}/{name}")
-    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
-    told = unreal.StaticMesh.create_static_mesh_description(made)
-    group = told.create_polygon_group()
-    vertices, built = {}, 0
-    for face in faces:
-        # ONE CORNER FOR ONE PLACE WITHIN ONE PIECE, or a seam shows where the picture's edges meet.
-        places = [(int(on[0]), *(round(one, 3) for one in at)) for at, on, _ in face]
-        if len(set(places)) < 3:
-            continue
-        corners = []
-        # THE ENGINE'S FRONT is the other way round from the order there.
-        for place, (_, on, _) in reversed(list(zip(places, face, strict=True))):
-            if place not in vertices:
-                vertices[place] = told.create_vertex()
-                told.set_vertex_position(vertices[place], unreal.Vector(*place[1:]))
-            one = told.create_vertex_instance(vertices[place])
-            told.set_vertex_instance_uv(one, unreal.Vector2D(*on), 0)
-            corners.append(one)
-        told.create_triangle(group, corners)
-        built += 1
-    made.build_from_static_mesh_descriptions([told], False, False)
-    made.set_material(0, look)
-    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. Longer than this no sign is made.
-    for side in ("positive_bounds_extension", "negative_bounds_extension"):
-        made.set_editor_property(side, unreal.Vector(600.0, 600.0, 600.0))
-    if made.get_num_triangles(0) != built:
-        fx.stop(f"{name}: {made.get_num_triangles(0)} faces instead of {built}")
-    fx.save(made)
+def dress(name: str, look) -> None:
+    shape = found(f"{MODELS}/{name}")
+    # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9); the class's own object answers as well.
+    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    rows = meshes.get_num_uv_channels(shape, 0)
+    if rows != 2:
+        fx.stop(f"{name} has {rows} rows of picture places and not 2, so its pieces would not come apart")
+    for part in range(len(shape.static_materials)):
+        shape.set_material(part, look)
+    fx.save(shape)
 
 
 def build() -> None:
-    noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
-    for name, (moves, skin, both_sides, colour) in SIGNS.items():
-        model(f"SM_Death_{name}", death_sign_shapes.SHAPES[f"SM_Death_{name}"](), material(name, moves, skin, both_sides, colour, noise))
+    noise = found(f"{fx.TEXTURES}/T_FX_Noise")
+    for name, (shape, moves, skin, both_sides) in SIGNS.items():
+        dress(shape, material(name, moves, skin, both_sides, noise))
     body(noise)
     unreal.log(f"Built {len(SIGNS)} of Death's signs, and the rime and rot of a body.")
 
