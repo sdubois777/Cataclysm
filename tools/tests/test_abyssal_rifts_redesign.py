@@ -80,7 +80,8 @@ def test_a_hunter_every_three_seconds_and_more_than_one_rift_a_floor() -> None:
     mode = code(DUNGEON / "CataclysmDungeonGameMode.cpp")
     place = body(mode, "void ACataclysmDungeonGameMode::PlaceTheRifts(")
     assert "Effects::AbyssalRiftsFor(Plan.Width * Plan.Height)" in place
-    assert "EternalChorusCells(*CurrentFloor, Count, Effects::AbyssalRiftsCellsSalt)" in place
+    # ON THE SAME CELLS AS EVERY FLOOR SOURCE, but for those where a rift as wide as its model would close a way (2026-12-23).
+    assert "EternalChorusCells(*CurrentFloor, Count, Effects::AbyssalRiftsCellsSalt, " in flat(place)
 
 
 # --------------------------------------------------------------------------
