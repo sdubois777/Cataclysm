@@ -2,7 +2,7 @@
 
     blender --background --factory-startup -t 4 --python death_models.py -- pictures|look|export <folder> [<part> ...]
 
-The shapes are in `death_shapes.py`. `pictures` writes `death_colour.png`, `death_normal.png` (Unreal's way round) and
+The shapes are in `death_shapes.py`, and those for the Greataxe in `death_grave_shapes.py`. `pictures` writes `death_colour.png`, `death_normal.png` (Unreal's way round) and
 `death_rough_shade_cover.png`; the blue of the last says where there is cloth at all. DRY AND DULL: old yellow-grey bone, torn grey linen,
 rusted iron, and no light of any kind, because the cold light comes from the game's materials.
 """
@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
+import death_grave_shapes as graves  # noqa: E402
 import death_shapes as shapes  # noqa: E402
 import numpy as np  # noqa: E402
 import skill_models as shared  # noqa: E402
@@ -84,6 +85,17 @@ def pale_blade():
     return n.material
 
 
+def coffin_wood():
+    """Boards that lay in the earth: grey-brown, black in their cracks, with soil in all of it."""
+    n = kit.Nodes("fine_coffin_wood")
+    fine, wide = n.noise(0.7, 6, 0.65, (0.12, 1, 1)), n.noise(14, 5, 0.6, (0.5, 1, 1))
+    colour = n.mix((0.050, 0.038, 0.028), (0.135, 0.112, 0.088), n.fit(wide, 0.34, 0.66))
+    colour = n.mix(colour, (0.250, 0.228, 0.195), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.35, 0.65, 0.15, 0.80)))
+    colour = n.mix(colour, (0.034, 0.026, 0.019), n.math("MULTIPLY", n.layer("wet"), n.fit(n.noise(3.0, 5), 0.32, 0.62, 0.30, 0.90)))
+    n.set(Base_Color=n.mix((0.006, 0.005, 0.004), colour, n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.80, 0.96), Specular_IOR_Level=0.2, Normal=n.bump(fine, 0.05), **THERE)
+    return n.material
+
+
 def pairs():
     """For each part of the picture: the fine shape, its material, the light shape, and how far the two may lie apart."""
     rows, round_ = np.linspace(0, 1, 140), shapes.TAU * np.arange(32) / 32
@@ -107,6 +119,8 @@ def pairs():
     yield "marrow", shapes.fine_marrow(), old_bone(0.6), tube(shapes.marrow_place, "marrow"), 0.6
     yield "teeth", shapes.fine_teeth(), old_bone(0.95), shapes.teeth_skin(), 0.9
     yield "skull", shapes.fine_skull(), old_bone(), shapes.skull_skin(), 1.6
+    yield "wood", graves.fine_planks(), coffin_wood(), graves.planks_skin(), 1.4
+    yield "grass", graves.fine_grass(), grey_cloth((0.150, 0.138, 0.105), (0.330, 0.308, 0.240), (0.060, 0.048, 0.034), (0.420, 0.395, 0.315)), graves.grass_skin(), 0.8
 
 
 # a look at them ---------------------------------------------------------------------------------------------------------------------------
@@ -231,7 +245,36 @@ def show_knife(m):
     return (-10, -20, 60), [((-90, -110, 150), (-90, 20, 100), 42), ((40, -165, 70), (40, -80, 3), 48)]
 
 
-SHOWS = {"loose": show_loose, "long": show_long, "linen": show_linen, "cloth": show_cloth, "face": show_face, "iron": show_iron, "knife": show_knife}
+def show_neck(m):
+    kit.person(place=(-120, 40, 0), colour=(0.06, 0.06, 0.06))
+    put(graves.necklace(), m, (-120, 40, 150), (4, -5, -70))
+    put(graves.necklace(), m, (60, -40, 24), (0, 0, 30))
+    put(graves.bell(), m, (0, -150, 21), (0, 0, 60))
+    put(graves.bell(), m, (45, -150, 22), (0, 100, 20))
+    return (-10, -20, 60), [((-150, -170, 215), (-120, 40, 140), 34), ((60, -200, 130), (60, -40, 14), 40), ((20, -260, 60), (22, -150, 12), 36)]
+
+
+def show_grave(m):
+    for kind, place, turn in ((1, (-190, 60, 0), -75), (2, (-60, 90, 0), -100), (3, (60, 60, 0), -60)):
+        put(graves.coffin(kind), m, place, (0, 0, turn))
+    put(graves.lid(1), m, (-90, -60, 0), (0, 0, 25))
+    put(graves.lid(2), m, (40, -70, 0), (0, 0, -40))
+    rng = np.random.default_rng(7)
+    for k in range(26):
+        put(graves.grass(1 + k % 3), m, (rng.uniform(-270, 150), rng.uniform(-150, 150), 0), (0, 0, rng.uniform(0, 360)), rng.uniform(0.7, 1.15))
+    return (-60, 0, 40), [((-130, -330, 170), (-90, 40, 40), 58), ((60, -230, 70), (30, 0, 25), 52)]
+
+
+def show_arm(m):
+    for place, turn in (((-120, 30, 0), (0, -80, -70)), ((40, -60, 40), (0, 0, 20))):
+        put(graves.arm(), m, place, turn)
+        line = graves.GRIP + np.linspace(-34, 60, 5)[:, None] * graves.GRIP_WAY
+        put(shapes.hose(line, np.full(5, graves.GRIP_THICK - 0.1), 8, "horn", np.linspace(0, 1, 5)), m, place, turn)
+    return (-40, -10, 60), [((-150, -230, 130), (-120, 30, 60), 44), ((130, -170, 110), (125, -45, 40), 40)]
+
+
+SHOWS = {"loose": show_loose, "long": show_long, "linen": show_linen, "cloth": show_cloth, "face": show_face, "iron": show_iron, "knife": show_knife,
+         "neck": show_neck, "grave": show_grave, "arm": show_arm}
 
 
 def look(folder, what):
@@ -255,7 +298,7 @@ def main():
     if what == "pictures":
         shared.pictures(folder, names, pairs, shapes.BOXES, "death", "rough_shade_cover")
     elif what == "export":
-        shared.export(folder, names, {name: make for name, (make, _) in shapes.MODELS.items()}, shapes.further_places, shapes.corner_colours, "death_things")
+        shared.export(folder, names, {name: make for name, (make, _) in (shapes.MODELS | graves.MODELS).items()}, shapes.further_places, shapes.corner_colours, "death_things")
     for name in (names or SHOWS) if what == "look" else ():
         look(folder, name)
 

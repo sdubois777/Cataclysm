@@ -17,7 +17,7 @@ import numpy as np
 from field import noise, ridges, spline
 from skill_shapes import ALONE, Body, _grid, body, join, step
 
-#: Where each part lies in the one shared picture: left, bottom, wide, high. The lower right corner is kept for wood, earth and grass.
+#: Where each part lies in the one shared picture: left, bottom, wide, high. The free place is at 0.375, 0.
 BOXES = {
     "cloth": (0.0, 0.5, 0.5, 0.5),
     "face": (0.5, 0.5, 0.25, 0.5),
@@ -30,6 +30,8 @@ BOXES = {
     "marrow": (0.0, 0.0, 0.125, 0.125),
     "teeth": (0.125, 0.0, 0.25, 0.125),
     "skull": (0.5, 0.0, 0.25, 0.25),
+    "wood": (0.75, 0.0, 0.25, 0.125),
+    "grass": (0.75, 0.125, 0.25, 0.125),
 }
 TAU = 2 * np.pi
 

@@ -10,9 +10,11 @@ import pytest
 np = pytest.importorskip("numpy")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 
+import death_grave_shapes as graves  # noqa: E402
 import death_shapes as shapes  # noqa: E402
 
-CLOSED = [name for name in shapes.MODELS if name not in ("linen", "burial_cloth", "face", "face_small")]
+MODELS = shapes.MODELS | graves.MODELS
+CLOSED = [name for name in MODELS if name not in ("linen", "burial_cloth", "face", "face_small") and not name.startswith("grass")]
 
 
 def volume(one):
@@ -20,9 +22,9 @@ def volume(one):
     return sum(np.dot(p[f[0]], np.cross(p[f[k]], p[f[k + 1]])) / 6 for f in one.faces for k in range(1, len(f) - 1))
 
 
-@pytest.mark.parametrize("name", shapes.MODELS)
+@pytest.mark.parametrize("name", MODELS)
 def test_every_model_keeps_its_limit_and_has_its_place_in_the_picture(name):
-    make, most = shapes.MODELS[name]
+    make, most = MODELS[name]
     one = make()
     assert 0 < one.triangles() <= most
     assert np.isfinite(one.open).all()
@@ -35,18 +37,18 @@ def test_every_model_keeps_its_limit_and_has_its_place_in_the_picture(name):
 
 @pytest.mark.parametrize("name", CLOSED)
 def test_what_is_seen_from_one_side_faces_outward(name):
-    assert volume(shapes.MODELS[name][0]()) > 0
+    assert volume(MODELS[name][0]()) > 0
 
 
-@pytest.mark.parametrize("name", shapes.MODELS)
+@pytest.mark.parametrize("name", MODELS)
 def test_a_script_makes_the_same_model_again(name):
-    first, second = shapes.MODELS[name][0](), shapes.MODELS[name][0]()
+    first, second = MODELS[name][0](), MODELS[name][0]()
     assert np.array_equal(first.open, second.open) and first.faces == second.faces and np.array_equal(first.phase, second.phase)
 
 
-@pytest.mark.parametrize("name", shapes.MODELS)
+@pytest.mark.parametrize("name", MODELS)
 def test_what_a_corner_knows_can_be_read_back(name):
-    one = shapes.MODELS[name][0]()
+    one = MODELS[name][0]()
     colours, (places,) = shapes.corner_colours(one), shapes.further_places(one)
     assert colours.min() >= 0 and colours.max() <= 1
     assert np.array_equal(places[:, 0], one.along)
@@ -64,7 +66,7 @@ def test_no_two_parts_share_a_place_in_the_picture():
 
 @pytest.mark.parametrize("name", ["linen", "bones"])
 def test_three_pieces_lie_in_one_model_and_can_be_told_apart(name):
-    one = shapes.MODELS[name][0]()
+    one = MODELS[name][0]()
     numbers = np.floor(one.phase)
     assert sorted(set(numbers)) == [0, 1, 2]
     assert all(len({numbers[k] for k in face}) == 1 for face in one.faces)
@@ -112,5 +114,80 @@ def test_the_small_face_keeps_its_mouth_shut():
 
 @pytest.mark.parametrize("name", ["chain", "rope"])
 def test_a_metre_can_be_set_behind_a_metre(name):
-    one = shapes.MODELS[name][0]()
+    one = MODELS[name][0]()
     assert 95 < np.ptp(one.open[:, 0]) < 106
+
+
+def test_no_two_models_share_a_name():
+    assert not set(shapes.MODELS) & set(graves.MODELS)
+
+
+def test_the_bones_of_the_necklace_can_move_outward_without_growing():
+    one = graves.necklace()
+    numbers = np.floor(one.phase).astype(int)
+    assert numbers.max() == 13
+    for number in range(1, 14):
+        own = numbers == number
+        assert np.ptp(one.along[own]) == 0
+        turn = one.along[own][0] * 2 * np.pi
+        # What its number says is where it hangs.
+        assert np.dot(one.open[own].mean(0)[:2], (np.cos(turn), np.sin(turn))) > 0.95 * np.linalg.norm(one.open[own].mean(0)[:2])
+    middle = one.open[numbers == 0]
+    assert abs(np.hypot(middle[:, 0], middle[:, 1]).mean() - 22.5) < 0.5
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_a_tuft_stands_on_the_floor_and_reaches_to_the_knee(seed):
+    one = graves.grass(seed)
+    assert one.triangles() == 24
+    assert abs(one.open[:, 2].min()) < 1e-9 and 36 < one.open[:, 2].max() < 50
+    assert (one.along[one.open[:, 2] < 1e-9] == 0).all()
+
+
+def test_the_grass_is_mostly_gaps_and_every_picture_has_some():
+    u, v = (k.ravel() for k in np.meshgrid(np.linspace(0, 1, 900), np.linspace(0, 1, 90)))
+    there = graves.grass_cover(u, v)[0] > 0
+    for card in range(3):
+        own = (u * 3 >= card) & (u * 3 < card + 1)
+        assert 0.05 < there[own].mean() < 0.45
+        # NO STALK TOUCHES THE EDGE of its picture, or it would be seen as a straight cut.
+        assert not there[own & ((u * 3 - card < 0.012) | (u * 3 - card > 0.988))].any()
+
+
+@pytest.mark.parametrize("name", ["coffin_whole", "coffin_open", "coffin_end"])
+def test_a_coffin_is_fixed_under_the_floor(name):
+    one = MODELS[name][0]()
+    assert one.open[:, 2].min() < -10
+    for number in set(np.floor(one.phase)):
+        own = np.floor(one.phase) == number
+        if one.open[own, 2].min() > 0:
+            # What does not reach the floor lies on something that does: the end board and the two bars.
+            assert name != "coffin_open" or number == 4
+
+
+@pytest.mark.parametrize("name", ["coffin_lid_1", "coffin_lid_2"])
+def test_a_broken_lid_lies_on_the_floor(name):
+    low = MODELS[name][0]().open[:, 2].min()
+    assert 0 < low < 1.5
+
+
+def test_the_fist_leaves_room_for_the_grip_and_closes_round_it():
+    one = graves.arm()
+    fingers = np.isin(np.floor(one.phase), (4, 5, 6, 7))
+    off = one.open - graves.GRIP
+    off = off - np.outer(off @ graves.GRIP_WAY, graves.GRIP_WAY)
+    far = np.linalg.norm(off, axis=1)
+    assert far.min() > graves.GRIP_THICK
+    round_ = np.degrees(np.arctan2(off[fingers & (far < 5.5), 2], off[fingers & (far < 5.5), 0])) % 360
+    gaps = np.diff(np.sort(np.r_[round_, round_.min() + 360]))
+    assert gaps.max() < 100
+
+
+def test_the_arm_reaches_from_the_shoulder_to_the_fist():
+    one = graves.arm()
+    assert -1 < one.open[:, 0].min() < 2 and 110 < one.open[:, 0].max() < 120
+
+
+def test_the_bell_hangs_from_nought_and_is_twenty_centimetres_high():
+    one = graves.bell()
+    assert abs(one.open[:, 2].max()) < 1 and 19 < np.ptp(one.open[:, 2]) < 21
