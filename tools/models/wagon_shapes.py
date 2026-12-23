@@ -86,18 +86,15 @@ class Stack(Pile):
 
     def sack(self, at, along, long=62.0, thick=17.0, flat=0.72, floor=None, around=8):
         """A full sack that lies: its neck is tied with rope and its cloth opens again behind the knot."""
-        first, places, along = self.piece(), len(self.places), unit(along)
+        first, along = self.piece(), unit(along)
         k = self.rng.uniform(0.92, 1.08)
         profile = [(0.0, 0.40), (0.06, 0.78), (0.30, 1.02), (0.60, 1.0 * k), (0.80, 0.74), (0.90, 0.30), (0.94, 0.26), (1.06, 0.50)]
-        self.turned(np.asarray(at, float) - along * long / 2, along, [(s * long, r * thick) for s, r in profile], "rope", around, 0.10)
-        # THE ROPE'S PICTURE, pressed together five times along: close threads as in sackcloth.
-        for spot in self.places[places:]:
-            spot[:, 0] *= 5
+        self.turned(np.asarray(at, float) - along * long / 2, along, [(s * long, r * thick) for s, r in profile], "leather", around, 0.10)
         middle = np.asarray(at, float)[2]
         low = middle - thick * flat if floor is None else floor
         self.move(first, lambda p: np.column_stack((p[:, :2], np.maximum(middle + (p[:, 2] - middle) * flat, low + 0.02 * np.abs(p[:, 0] - p[:, 1])))))
         neck = np.asarray(at, float) + along * long * 0.42
-        self.turned(neck - along * 1.6, along, [(0, thick * 0.34), (3.2, thick * 0.34)], "leather", 6, 0.05, ends=False)
+        self.turned(neck - along * 1.6, along, [(0, thick * 0.34), (3.2, thick * 0.34)], "rope", 6, 0.05, ends=False)
 
     def crate(self, middle, size, degrees=0.0, lid=True):
         """A box with battens at its edges. Without `lid` one looks into it."""
@@ -260,7 +257,8 @@ def drawbar(p):
     p.hoop((183, 2, 62), (0.2, 1, 0.3), 6.0, 2.4, 2.4, 9, "iron")
 
 
-#: Where the two ropes end, at the hips of the two who pull: the game may put a rope of its own between the ring and their hands instead.
+#: Where the two ropes are tied to the drawbar, and where they end, at the hips of the two who pull: the game may put a rope of its own between the ring and their hands instead.
+RING = np.array((187.0, 2.0, 60.0))
 HANDS = ((221.0, -36.0, 92.0), (232.0, 39.0, 90.0))
 
 
@@ -268,7 +266,7 @@ def ropes(p, lying=False):
     """The two ropes they pull on, each with a loop that goes over the shoulder. `lying`: dropped on the floor."""
     for k, hand in enumerate(HANDS):
         hand = np.array(hand) * ((0.98, 1.1, 0) if lying else 1) + (0, 0, 1.6 if lying else 0)
-        start = np.array((187.0, 2, 60 if not lying else 4))
+        start = np.array((187.0, 2, 4)) if lying else RING
         mid = (start + hand) / 2 + ((0, 9 - 14 * k, 0) if lying else (0, 0, -5))
         p.rope([start, mid, hand], 1.7, 4, count=5)
         a = np.linspace(0, 2 * np.pi, 9)[:-1]
@@ -416,7 +414,7 @@ def damaged():
         rags.cloth(*ends, long, strips, 5, 3.0, 4.0, 0.6)
     rags.move(0, leaning)
     ropes(pull)
-    return {"body_damaged": (body, NOWHERE, NOWHERE), "ropes": (pull, NOWHERE, NOWHERE), "cloth_damaged": (rags, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
+    return {"body_damaged": (body, NOWHERE, NOWHERE), "ropes": (pull, tuple(leaning(RING[None])[0] - RING), NOWHERE), "cloth_damaged": (rags, NOWHERE, NOWHERE), **wheels_of(720, lambda at: (leaning(at[None])[0], leaning_turn()), ("back_right",))}
 
 
 def on_floor(p, first, deep=1.0):
