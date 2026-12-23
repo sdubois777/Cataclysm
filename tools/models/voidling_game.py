@@ -118,16 +118,18 @@ def fine_skin(f):
     return pieces.Fine(corners, faces, layers, "skin")
 
 
-def light_skin(fine: pieces.Fine):
+def light_skin(fine: pieces.Fine, most=SKIN_FACES):
     """The same shape with few faces, unfolded into the upper part of the picture."""
     thing = kit.new_mesh("light_skin", fine.corners, fine.faces)
     bpy.context.view_layer.objects.active = thing
     thing.select_set(True)
-    for kind, values in (("SMOOTH", {"factor": 0.5, "iterations": 4}), ("DECIMATE", {"ratio": SKIN_FACES / (2 * len(fine.faces)), "use_collapse_triangulate": True})):
+    for kind, values in (("SMOOTH", {"factor": 0.5, "iterations": 4}), ("DECIMATE", {"ratio": most / (2 * len(fine.faces)), "use_collapse_triangulate": True})):
         change = thing.modifiers.new(kind, kind)
         for name, value in values.items():
             setattr(change, name, value)
         bpy.ops.object.modifier_apply(modifier=change.name)
+    # MAKING IT LIGHT CAN LEAVE THE SAME FACE TWICE, which Blender would drop later, after its place in the picture is known.
+    thing.data.validate()
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=np.radians(62), island_margin=0.004, margin_method="FRACTION", rotate_method="AXIS_ALIGNED")
@@ -157,13 +159,13 @@ def light_object(name, light: pieces.Light, corners=None):
 # photographing the fine shapes onto the light ones -----------------------------------------------------------------------
 
 
-def bake(joints, folder):
+def bake(folder, make_skin, make_material=skin_material, name="voidling", faces=SKIN_FACES, size=SIZE // 2):
+    """`make_skin` answers the fine shape of the thing itself; the eyes, teeth and tentacles are the same for everything."""
     kit.fresh_scene()
     kit.use_graphics_card(8)
-    f = voidling.skin(joints)
-    materials = {"skin": skin_material(), "tooth": tooth_material(), "eye": eye_material()}
-    fine = {"skin": [fine_skin(f)]}
-    light = {"skin": light_skin(fine["skin"][0])}
+    materials = {"skin": make_material(), "tooth": tooth_material(), "eye": eye_material()}
+    fine = {"skin": [make_skin()]}
+    light = {"skin": light_skin(fine["skin"][0], faces)}
     for kind, tile in EYE_TILES.items():
         fine[kind], light[kind] = pieces.fine_eye(kind, kit.quads_of), pieces.light_eye(kind, tile)
     for kind, (box, sides, rings) in ROUND.items():
@@ -193,7 +195,7 @@ def bake(joints, folder):
             low.hide_render = False
             low.select_set(True)
             bpy.context.view_layer.objects.active = low
-            reach = 2.6 if kind == "skin" else 1.6 if kind.startswith("eye") else 0.8
+            reach = (2.6 if name == "voidling" else 4.5) if kind == "skin" else 1.6 if kind.startswith("eye") else 0.8
             for other in pairs:
                 other[2].hide_render = other[2] is not low
             bpy.ops.object.bake(type=what, pass_filter={"COLOR"} if what == "DIFFUSE" else set(), use_selected_to_active=True,
@@ -210,11 +212,11 @@ def bake(joints, folder):
     data["NORMAL"][..., 3] = data["DIFFUSE"][..., 3] = 1
     empty = np.abs(data["NORMAL"][..., :3]).sum(-1) < 0.05
     data["NORMAL"][empty] = (0.5, 0.5, 1, 1)
-    for name, pixels, is_data in (("colour", data["DIFFUSE"], False), ("normal", data["NORMAL"], True), ("rough_shade_glow", packed, True)):
-        image = bpy.data.images.new(name, SIZE, SIZE, is_data=is_data)
+    for what, pixels, is_data in (("colour", data["DIFFUSE"], False), ("normal", data["NORMAL"], True), ("rough_shade_glow", packed, True)):
+        image = bpy.data.images.new(what, SIZE, SIZE, is_data=is_data)
         image.pixels.foreach_set(pixels.ravel())
-        image.scale(SIZE // 2, SIZE // 2)
-        image.filepath_raw = str(folder / f"voidling_{name}.png")
+        image.scale(size, size)
+        image.filepath_raw = str(folder / f"{name}_{what}.png")
         image.file_format = "PNG"
         image.save()
     flat = {}
@@ -302,13 +304,13 @@ def build(f, joints, light, seed):
     return thing
 
 
-def game_material(folder):
+def game_material(folder, thing="voidling"):
     """The pictures as the game will show them."""
-    n = kit.Nodes("voidling")
+    n = kit.Nodes(thing)
     made = {}
     for name in ("colour", "normal", "rough_shade_glow"):
         node = n.tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(str(folder / f"voidling_{name}.png"))
+        node.image = bpy.data.images.load(str(folder / f"{thing}_{name}.png"))
         if name != "colour":
             node.image.colorspace_settings.name = "Non-Color"
         made[name] = node.outputs[0]
@@ -362,7 +364,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     joints = voidling.joints_from(where)
     if what in ("bake", "all"):
-        bake(joints, folder)
+        bake(folder, lambda: fine_skin(voidling.skin(joints)))
     if what in ("look", "all"):
         light, f = light_parts(folder), voidling.skin(joints)
         for seed in seeds:
