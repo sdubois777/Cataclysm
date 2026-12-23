@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -590,7 +591,7 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBoltedPinTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
-	const FGameplayTag Bleed = FGameplayTag::RequestGameplayTag(FName(TEXT("Effect.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
 	const auto Bleeds = [&Bleed](const ACataclysmEnemyCharacter* Enemy)
 	{
 		const UAbilitySystemComponent* System = Enemy->GetAbilitySystemComponent();
@@ -859,6 +860,16 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextGutWireTest,
 		const FCase& Each = Cases[Index];
 		const FVector Origin(0.0f, LaneApart * Index, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		// WITH A FERVOUR POOL, which the wire reserves part of and these bodies have none of.
+		if (UCataclysmAbilitySystemComponent* System = SystemOf(User))
+		{
+			if (!System->GetSet<UCataclysmClassResourceAttributeSet>())
+			{
+				System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(User));
+			}
+			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 150.0f);
+		}
 		UCataclysmStrikeSkill* Skill =
 			User ? Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, WireCell, WireTags, TEXT("Gut Wire"))
 				 : nullptr;

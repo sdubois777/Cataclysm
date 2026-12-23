@@ -1422,7 +1422,8 @@ public:
 	 * EACH TAKES HALF THE TIME ITS SKILL TAKES, and several share that half, each at least
 	 * `UCataclysmSkillTemplate::LeastSecondsOfARepeat`. The next press never waits for them. DAMAGE AND COSTS ARE THE CALLER'S.
 	 *
-	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation, every test world.
+	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation. A character that
+	 * cannot act is refused here and now, and not when the blow has landed.
 	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
 	 *
 	 * @return whether it started, or waits

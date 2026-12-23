@@ -30,18 +30,20 @@ you and your nearby allies" (poedb.tw/us/Rejuvenation_Totem).
 - **What Touch Off's gadget cannot use it keeps.** With nobody burning it is no gadget that can fire a further shot, Power Surge's full charge
   waits, and the scrap trap it leaves goes off only by a burning enemy.
 - **"You can only have 1 persistent AOE effect active" ends other areas for Echo's ground, and not that ground for its own next patch**, so a
-  walking gadget goes on burning.
+  walking gadget goes on burning. A sweep of the ground that falls due in the moment the next patch is laid is made by that patch.
 - **Trade Places and Under Its Skin stay ordinary skills**, whatever the item says, and the item's text says so.
 
 **A SKILL THAT GOES OFF TWICE IS SEEN TWICE.** A repeat used to start on the tick after the press, so its movement took the place of the first
 one's and its effect lay on top of it. Now it starts when the first blow has landed and takes half the skill's time.
 - Several share that half, each at least 0.15 s, one after another. The player's next press never waits for them. If the first blow is given up,
   or its skill is taken away by a change of weapon, what would have followed it is dropped. Damage and costs are as before.
+  A player who is stunned, knocked down or feared when it is asked for gets none, also when the stun would be over by the time the blow lands.
 - **Echo Chamber's copy is cast from the player's place** and neither turns nor moves the player's body.
 - **"Applies its effect twice" did nothing for eleven Ultimates** that hold or move their user or are auras. Everywhere at Once, Danse Macabre,
   Pyroclasm, Pandemic, Annihilator and Living Pyre strike twice as often in the same time. Pale Rider, The Whole Weight, Warlord's Decree, Skull
   Splitter and Worldbreaker strike a second time half a second later. Judgements: the damage is doubled and seen, and the player is not held for
   twice as long. For Ultimates that call or place something, and for self buffs, it still does nothing; that is the owner's to decide.
+  Living Pyre's burn is not doubled, because an enemy carries one burn of a player and every strike only renews it: 1.64 times in all on one enemy.
 - **Four texts lose "at once":** Earthquake's and Gravepoint's enchantments say "strikes twice", Quench's says "a second cut follows", and the
   Ravager keystone In Among Them says "a 4% chance to repeat at no cost". Follow Through keeps "immediately": its repeat follows a kill, so the
   blow has landed already.

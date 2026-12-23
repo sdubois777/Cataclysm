@@ -166,6 +166,8 @@ bool FCataclysmAreaGrowsTheseCirclesTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// A SHOT ASKS ITS FIRER FOR THE STAT LINE, and a player character finds its ability system through its player state.
+	Player->SetPlayerState(State);
 	Mine->InitAbilityActorInfo(State, Player);
 
 	// THE SKILL OF THAT NAME, GRANTED TO THE PLAYER AS THE GAME STAMPS IT, or null.
