@@ -41,6 +41,7 @@
 #include "Character/CataclysmEnemyDeath.h"
 // For the line that says a creature died, and who struck it last. Issue #2874.
 #include "Character/CataclysmHitLog.h"
+#include "Character/CataclysmKneel.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -234,6 +235,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// to run twice.
 		return;
 	}
+
+	// STUNNED OR NOT, IT FALLS NOW: the knee fades under the clip of its death.
+	FCataclysmKneel::Refresh(this);
 
 	// AND THE LOG SAYS THE CREATURE DIED, which it did not until issue #2874. On 2026-11-24 a Boss Brute's swing killed
 	// the owner 0.36 s after the owner's 438 critical on it, and nothing could say whether the Brute was already dead.
@@ -3327,6 +3331,9 @@ void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 	}
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	// STUNNED, IT DROPS TO ONE KNEE, whoever stunned it. The owner, 2026-12-23.
+	FCataclysmKneel::Watch(this);
 
 	// Now that the attribute sets are registered, whatever health and attack
 	// damage a spawner asked for before this point can finally be written.

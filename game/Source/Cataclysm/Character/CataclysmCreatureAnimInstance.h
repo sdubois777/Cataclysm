@@ -95,6 +95,21 @@ public:
 	static float OneShotPlayRate(const USkeletalMeshComponent* Mesh);
 
 	/**
+	 * Lays `Clip` over everything the creature plays, looping, and brings it up within `BlendSeconds`: the loop and the
+	 * one-shots run on under it. For the knee of a stunned enemy (`FCataclysmKneel`). False on a mesh without this instance.
+	 */
+	static bool HoldOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, float BlendSeconds);
+
+	/** Takes what `HoldOver` laid over it off again, within `BlendSeconds`. */
+	static void LetGo(USkeletalMeshComponent* Mesh, float BlendSeconds);
+
+	/** The clip laid over everything, or null when none is held; one that is only fading out is not held. */
+	UAnimSequence* GetHeldClip() const { return bHeld ? HeldClip : nullptr; }
+
+	/** How much of it is seen, from 0 to 1, as of the last animation update. */
+	float GetHeldShare() const { return HeldShareNow; }
+
+	/**
 	 * How long a one-shot blends in and out over the loop. The Brute's figure (`AttackBlendInSeconds`), a judgement of
 	 * the session that built it; single-node play had none and cut between clips.
 	 */
@@ -125,7 +140,15 @@ private:
 	/** Counts `PlayLoop` calls, so the proxy restarts the loop's time on each, the same clip included. */
 	int32 LoopRequests = 0;
 
+	/** The clip laid over everything. Kept after it is let go, because it still fades out. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeldClip;
+
+	bool bHeld = false;
+	float HeldBlendSeconds = DefaultBlendSeconds;
+
 	/** Copied back from the proxy after each update, for tests and the log. */
+	float HeldShareNow = 0.0f;
 	float LoopTimeSeconds = 0.0f;
 
 	/** The single-node path's refusal, in one place: logs once per clip name. */
