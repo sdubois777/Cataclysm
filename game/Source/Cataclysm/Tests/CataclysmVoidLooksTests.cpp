@@ -307,7 +307,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSlimeTest, "Cataclysm.VoidLooks.Bla
 	}
 	const auto Told = [Body](const TCHAR* Name)
 	{
-		const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Body->GetOverlayMaterial());
+		UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Body->GetOverlayMaterial());
 		return Paint ? Paint->K2_GetScalarParameterValue(Name) : -1.0f;
 	};
 	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;

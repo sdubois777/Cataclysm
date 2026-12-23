@@ -94,8 +94,8 @@ struct CATACLYSM_API FCataclysmModelLookSpent
  *
  * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
  *
- * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left. THEN IT IS
- * KEPT FOR THE NEXT ONE OF ITS KIND (`CataclysmModelLookStore.h`), and every weak pointer to it is empty as if it had been destroyed.
+ * IT ENDS when the last piece's time is over, when it is told to, when what it hangs on dies or is destroyed, and when the floor is left. WHAT IT WAS
+ * DRAWN WITH IS KEPT for the next one with the same models (`CataclysmModelLookStore.h`).
  */
 UCLASS(NotBlueprintable)
 class CATACLYSM_API ACataclysmModelLook : public AActor
@@ -160,21 +160,20 @@ public:
 	static const FName BornAt;
 	static const FName ClosesAt;
 
-	// ---------------------------------------------------------------- for `UCataclysmModelLookStore` alone
-	/** Whether it was drawn with just these. */
-	bool IsMadeOf(TConstArrayView<FCataclysmModelKind> Others) const;
-	/** Whether it has been shown and not been drawn yet. */
+	/** Whether it has been shown and not been drawn yet. For `UCataclysmModelLookStore`, as the next. */
 	bool IsWaiting() const { return !ToDraw.IsEmpty(); }
 	void Draw();
-	/** It shows nothing and hangs on nothing, belongs to nobody, and nobody's pointer finds it. */
-	void PutAway();
+
+	/** WHAT IT IS DRAWN WITH BELONGS TO ANOTHER ACTOR, so it is told as well. */
+	virtual void SetActorHiddenInGame(bool bNewHidden) override;
 
 protected:
-	virtual void LifeSpanExpired() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	void MakeParts();
+	bool TakeParts();
+	/** To the store, for the next look. */
+	void GiveBackParts();
 	/** It is on its way out from now on. */
 	void BeginToEnd();
 	void AskWhatItHangsOn();

@@ -537,35 +537,39 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookAgainTest, "Cataclysm.ModelLook.AnE
 	Belongs->SetOwner(First);
 	First->Paint(Colour, FLinearColor::Red);
 	First->GrowTo(2.0f, 0.0f);
+	const UInstancedStaticMeshComponent* Drew = First->DrawnWith(Cube);
+	if (!TestNotNull(TEXT("CONTROL: it is drawn"), Drew))
+	{
+		return false;
+	}
 	Enemy->SetActorHiddenInGame(true);
 	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestTrue(TEXT("WHAT IS ON AN ENEMY THAT IS NOT SEEN IS NOT SEEN, though its component belongs to another actor"), Drew->bHiddenInGame);
 	First->Close();
 	TestTrue(TEXT("CONTROL: while it closes it is still held"), OldEnd.IsValid());
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestFalse(TEXT("WHEN IT IS OVER, WHO HELD IT HOLDS NOTHING"), OldEnd.IsValid());
-	TestEqual(TEXT("it is in the store"), Store->Num(), 1);
-	TestTrue(TEXT("it draws nothing there"), First->IsEnding() && First->CountOf(Cube) == 0);
-	TestNull(TEXT("and hangs on nobody"), First->GetAttachParentActor());
+	TestEqual(TEXT("what it was drawn with is in the store"), Store->Num(), 1);
+	TestTrue(TEXT("it draws nothing there and hangs on nobody"), Drew->GetInstanceCount() == 0 && Drew->GetAttachParent() == nullptr);
 
 	FCataclysmModelPiece Shadowed = Piece(FVector::ZeroVector);
 	Shadowed.bCastsShadow = true;
-	TestTrue(TEXT("ONE OF ANOTHER KIND IS MADE NEW"), ACataclysmModelLook::Show(*User, MakeArrayView(&Shadowed, 1)) != First);
+	TestTrue(TEXT("FOR ONE OF ANOTHER KIND IT IS MADE NEW"), ACataclysmModelLook::Show(*User, MakeArrayView(&Shadowed, 1))->DrawnWith(Cube) != Drew);
 	const FCataclysmModelPiece Two[] = {Piece(FVector(70.0, 0.0, 0.0)), Piece(FVector(90.0, 0.0, 0.0))};
 	ACataclysmModelLook* Second = ACataclysmModelLook::Show(*User, Two);
-	if (!TestTrue(TEXT("ONE OF ITS KIND IS THE SAME ONE"), Second == First))
+	if (!TestTrue(TEXT("ONE OF ITS KIND IS DRAWN WITH THE SAME"), Second && Second->DrawnWith(Cube) == Drew))
 	{
 		return false;
 	}
 	TestEqual(TEXT("it is out of the store"), Store->Num(), 0);
 	TestFalse(TEXT("THE OLD END STILL HOLDS NOTHING"), OldEnd.IsValid());
-	TestTrue(TEXT("a new one holds it"), TWeakObjectPtr<ACataclysmModelLook>(Second).IsValid());
 	TestEqual(TEXT("it draws what was asked for now"), Second->CountOf(Cube), 2);
 	TestEqual(TEXT("there"), PlaceOf(*Second, 1), FVector(90.0, 0.0, 0.0), 0.1f);
 	TestEqual(TEXT("as large as asked for, not as the last one had grown"), ToldOf(*Second)[4], 40.0f, 0.01f);
 	TestEqual(TEXT("born now"), MaterialsOwn(*Second, ACataclysmModelLook::BornAt), NowIn(*World), 0.001f);
 	TestTrue(TEXT("not closing"), MaterialsOwn(*Second, ACataclysmModelLook::ClosesAt) < 0.0f && !Second->IsEnding());
-	TestFalse(TEXT("seen, though the enemy the last one hung on is not"), Second->IsHidden());
-	TestTrue(TEXT("nobody's"), Second->Tags.IsEmpty() && Second->Children.IsEmpty() && Belongs->GetOwner() == nullptr);
+	TestFalse(TEXT("seen, though the enemy the last one hung on is not"), Second->IsHidden() || Drew->bHiddenInGame);
+	TestTrue(TEXT("nobody's"), Second->Tags.IsEmpty() && Second->Children.IsEmpty());
 	const UMaterialInstanceDynamic* Its = Cast<UMaterialInstanceDynamic>(Second->DrawnWith(Cube)->GetMaterial(0));
 	TestTrue(TEXT("and without the last one's colour"), Its && Its->VectorParameterValues.IsEmpty());
 	CataclysmTestWorld::RunClock(World, 1.0f);
@@ -646,10 +650,12 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookStoreTest, "Cataclysm.ModelLook.The
 	TestEqual(TEXT("CONTROL: all are shown"), InTheWorld(), UCataclysmModelLookStore::Most + 6);
 	CataclysmTestWorld::RunClock(World, 3.0f);
 	TestEqual(TEXT("sixty-four are kept"), Store->Num(), UCataclysmModelLookStore::Most);
-	TestEqual(TEXT("and the six oldest are gone for good"), InTheWorld(), UCataclysmModelLookStore::Most);
-	TestEqual(TEXT("WHAT IS IN THE STORE DOES NOT COUNT as going with the floor"), ACataclysmModelLook::EndWithTheFloor(*World), 0);
-	TestEqual(TEXT("but goes"), InTheWorld(), 0);
-	TestEqual(TEXT("and the store is empty"), Store->Num(), 0);
+	TestEqual(TEXT("and every look is gone"), InTheWorld(), 0);
+	const ACataclysmModelLook* Stands = ACataclysmModelLook::Show(*User, One);
+	TestTrue(TEXT("set-up: one stands, drawn from the store"), Stands && Store->Num() == UCataclysmModelLookStore::Most - 1);
+	TestEqual(TEXT("ONLY WHAT STANDS COUNTS as going with the floor"), ACataclysmModelLook::EndWithTheFloor(*World), 1);
+	TestEqual(TEXT("it is gone"), InTheWorld(), 0);
+	TestEqual(TEXT("AND THE STORE IS EMPTY, of what that one gave back too"), Store->Num(), 0);
 	TestNotNull(TEXT("the next one is made new"), ACataclysmModelLook::Show(*User, One));
 	return true;
 }

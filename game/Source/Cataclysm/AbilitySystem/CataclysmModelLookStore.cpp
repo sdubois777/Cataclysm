@@ -2,41 +2,77 @@
 
 #include "AbilitySystem/CataclysmModelLookStore.h"
 
-#include "AbilitySystem/CataclysmModelLook.h"
+#include "Algo/AllOf.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
 
-ACataclysmModelLook* UCataclysmModelLookStore::Take(TConstArrayView<FCataclysmModelKind> Kinds)
+UInstancedStaticMeshComponent* UCataclysmModelLookStore::Make(AActor& Owner, const FCataclysmModelKind& Kind)
 {
-	for (int32 Index = Stored.Num() - 1; Index >= 0; --Index)
+	UInstancedStaticMeshComponent* Part = NewObject<UInstancedStaticMeshComponent>(&Owner);
+	Part->SetStaticMesh(Kind.Model.Get());
+	// ONLY A LOOK: it stops nobody and nothing stands on it.
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Part->SetGenerateOverlapEvents(false);
+	Part->SetCanEverAffectNavigation(false);
+	Part->SetCastShadow(Kind.bCastsShadow);
+	// NOT IN THE LIGHTING OF THE ROOM, which knows a model only as it was made: an arm would stand there three metres upright before it has
+	// come out of the floor.
+	Part->SetAffectDistanceFieldLighting(false);
+	Part->SetAffectDynamicIndirectLighting(false);
+	Part->SetNumCustomDataFloats(ACataclysmModelLook::NumbersEach);
+	UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(Kind.Material.Get(), Part);
+	for (int32 Slot = 0; Slot < FMath::Max(1, Part->GetNumMaterials()); ++Slot)
 	{
-		ACataclysmModelLook* One = Stored[Index];
-		if (IsValid(One) && !One->IsMadeOf(Kinds))
-		{
-			continue;
-		}
-		Stored.RemoveAt(Index);
-		if (IsValid(One))
-		{
-			return One;
-		}
+		Part->SetMaterial(Slot, Its);
 	}
-	return nullptr;
+	return Part;
 }
 
-void UCataclysmModelLookStore::Keep(ACataclysmModelLook& Look)
+UInstancedStaticMeshComponent* UCataclysmModelLookStore::Take(const FCataclysmModelKind& Kind)
+{
+	const int32 Index = Stored.FindLastByPredicate([&Kind](const FCataclysmStoredPart& One) { return One.Kind == Kind && IsValid(One.Part); });
+	if (Index != INDEX_NONE)
+	{
+		UInstancedStaticMeshComponent* Part = Stored[Index].Part;
+		Stored.RemoveAt(Index);
+		// WITHOUT THE LAST ONE'S COLOURS AND TIMES.
+		CastChecked<UMaterialInstanceDynamic>(Part->GetMaterial(0))->ClearParameterValues();
+		return Part;
+	}
+	if (!IsValid(Holder))
+	{
+		Holder = GetWorld()->SpawnActor<AActor>();
+	}
+	return Make(*Holder, Kind);
+}
+
+bool UCataclysmModelLookStore::HasAll(TConstArrayView<FCataclysmModelKind> Kinds) const
+{
+	// NO LOOK HAS TWO PARTS OF ONE KIND, so one of each is enough.
+	return Algo::AllOf(Kinds, [this](const FCataclysmModelKind& Kind)
+	{ return Stored.ContainsByPredicate([&Kind](const FCataclysmStoredPart& One) { return One.Kind == Kind && IsValid(One.Part); }); });
+}
+
+void UCataclysmModelLookStore::Keep(UInstancedStaticMeshComponent& Part, const FCataclysmModelKind& Kind)
 {
 	if (Stored.Num() >= Most)
 	{
-		ACataclysmModelLook* Oldest = Stored[0];
-		Stored.RemoveAt(0);
-		if (IsValid(Oldest))
+		if (IsValid(Stored[0].Part))
 		{
-			Oldest->Destroy();
+			Stored[0].Part->DestroyComponent();
 		}
+		Stored.RemoveAt(0);
 	}
-	Look.PutAway();
-	Stored.Add(&Look);
+	Part.DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	Part.ClearInstances();
+	FCataclysmStoredPart& One = Stored.AddDefaulted_GetRef();
+	One.Part = &Part;
+	One.Kind = Kind;
 }
 
 bool UCataclysmModelLookStore::MayMakeNow()
@@ -90,11 +126,11 @@ void UCataclysmModelLookStore::MakeWhatWaits()
 
 void UCataclysmModelLookStore::Empty()
 {
-	for (ACataclysmModelLook* One : Stored)
+	for (const FCataclysmStoredPart& One : Stored)
 	{
-		if (IsValid(One))
+		if (IsValid(One.Part))
 		{
-			One->Destroy();
+			One.Part->DestroyComponent();
 		}
 	}
 	Stored.Reset();
