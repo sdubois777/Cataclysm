@@ -14,4 +14,5 @@ namespace CataclysmSkillVisualRows
 	constexpr int32 StruckAtOnce = 12;
 
 	TConstArrayView<FCataclysmSkillVisual> Demonic();
+	TConstArrayView<FCataclysmSkillVisual> War();
 }

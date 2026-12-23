@@ -1,0 +1,285 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmWarLooks.h"
+
+#include "AbilitySystem/CataclysmWarSign.h"
+
+namespace CataclysmWarLooksFile
+{
+	using EMoment = ECataclysmVisualMoment;
+	using ESign = ECataclysmWarSign;
+
+	/** One sign of one skill at one moment. */
+	struct FRow
+	{
+		const TCHAR* SkillRow;
+		EMoment Moment;
+		ESign Sign;
+		/** How strong. For plates that become more with each blow, how many at most. */
+		int32 Steps;
+		bool bOneMoreEachTime = false;
+	};
+
+	constexpr FRow Signs[] = {
+		{TEXT("War_Sword_Support"), EMoment::While, ESign::RoundShield, 1},
+		{TEXT("War_Sword_Heavy"), EMoment::Wound, ESign::Plates, 3},
+		{TEXT("War_Sword_Heavy"), EMoment::Wound, ESign::OpenCut, 2},
+		{TEXT("War_Sword_Ultimate"), EMoment::Wound, ESign::Plates, FCataclysmWarLooks::MostPlatesOfBladestorm, true},
+		{TEXT("War_Sword_Ultimate"), EMoment::Wound, ESign::OpenCut, 1},
+		{TEXT("War_Sword_Special"), EMoment::Wound, ESign::StuckSword, 1},
+		// CRIPPLED BY 30 PERCENT: clods to the knees, as the page says.
+		{TEXT("War_Sword_Special"), EMoment::Wound, ESign::Earth, 2},
+		// THE AURA: `While` is on whoever carries it, `Cursed` on an enemy inside it.
+		{TEXT("War_All_Aura"), EMoment::While, ESign::BannerCloth, 1},
+		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Plates, 2},
+		{TEXT("War_All_Aura"), EMoment::Cursed, ESign::Earth, 1},
+	};
+
+	/** One model that is no sign: what flies, and what is pushed along. */
+	struct FGear
+	{
+		const TCHAR* SkillRow;
+		EMoment Moment;
+		const TCHAR* Model;
+		const TCHAR* Material;
+		/** From the place it hangs on, ahead. On the floor when it stands there. */
+		float AheadCm;
+		bool bOnTheFloor;
+		/** The material's first number of shape (`tools/war_sign_moves.py`). */
+		float First;
+		/** As that file's `CLOSING`. */
+		float ClosingSeconds;
+		bool bStaysWhereItEnds;
+	};
+
+	constexpr FGear Gear[] = {
+		// SKIRMISH: the sword turns over four times a second. It flies at 24 metres a second, so it turns twice over its whole way.
+		{TEXT("War_Sword_Special"), EMoment::Flight, TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"),
+		 TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade"), 0.0f, false, 4.0f, 0.9f, false},
+		// SHIELD CHARGE: the heap reaches its height in the second the run lasts, and collapses where the run ended.
+		{TEXT("War_Shield_Movement"), EMoment::Carried, TEXT("/Game/Effects/Meshes/SM_War_Heap.SM_War_Heap"),
+		 TEXT("/Game/Effects/Materials/M_War_Heap.M_War_Heap"), 52.0f, true, 1.0f, 1.9f, true},
+	};
+
+	/** WHAT ONE `Begin` HAS PUT ON A BODY. Several looks, one for each limb, and only the first of them is the actor the caller holds. */
+	struct FWorn
+	{
+		TWeakObjectPtr<const AActor> On;
+		FName SkillRow;
+		EMoment Moment = EMoment::Wound;
+		TArray<TWeakObjectPtr<ACataclysmModelLook>> Looks;
+		int32 Plates = 0;
+		/** The frame in which it was told to end; 0 while it was not. */
+		uint64 EndedInFrame = 0;
+	};
+
+	TMap<TWeakObjectPtr<AActor>, FWorn>& AllWorn()
+	{
+		static TMap<TWeakObjectPtr<AActor>, FWorn> Now;
+		return Now;
+	}
+
+	/** Long enough ago that nothing of it still moves into its place. */
+	constexpr float SettledSeconds = -10.0f;
+
+	bool Has(FName SkillRow, TOptional<EMoment> Moment)
+	{
+		const auto Is = [&](const auto& Row) { return SkillRow == FName(Row.SkillRow) && (!Moment || *Moment == Row.Moment); };
+		for (const FRow& Row : Signs)
+		{
+			if (Is(Row))
+			{
+				return true;
+			}
+		}
+		for (const FGear& Row : Gear)
+		{
+			if (Is(Row))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	TArray<FString> FilesOf(FName SkillRow)
+	{
+		TArray<ESign> Its;
+		for (const FRow& Row : Signs)
+		{
+			if (SkillRow == FName(Row.SkillRow))
+			{
+				Its.AddUnique(Row.Sign);
+			}
+		}
+		TArray<FString> Files = FCataclysmWarSigns::FilesOf(Its);
+		for (const FGear& Row : Gear)
+		{
+			if (SkillRow == FName(Row.SkillRow))
+			{
+				Files.AddUnique(Row.Model);
+				Files.AddUnique(Row.Material);
+			}
+		}
+		return Files;
+	}
+
+	/** ALL OF WAR'S MODELS STAY until what they tell of is over, so nothing is shown once. */
+	void Play(const AActor&, FName, EMoment, FName, const FCataclysmVisualPlace&) {}
+
+	void ShowGear(const FGear& Row, const AActor& User, const FCataclysmVisualPlace& Place, USceneComponent& On, FWorn& Worn)
+	{
+		const FRotator Faces(0.0, On.GetComponentRotation().Yaw, 0.0);
+		FCataclysmModelPiece Piece;
+		Piece.Model = Row.Model;
+		Piece.Material = Row.Material;
+		Piece.Stands = FTransform(Faces, Place.At + Faces.Vector() * Row.AheadCm);
+		Piece.LengthCm = Row.First;
+		Piece.SizeCm = 0.0f;
+		if (Row.bOnTheFloor)
+		{
+			Piece.OverTheFloorCm = 0.0f;
+		}
+		FCataclysmModelHold Holds;
+		Holds.On = &On;
+		Holds.ClosingSeconds = Row.ClosingSeconds;
+		Holds.bStaysWhereItEnds = Row.bStaysWhereItEnds;
+		if (ACataclysmModelLook* const Look = ACataclysmModelLook::Show(User, MakeArrayView(&Piece, 1), Holds))
+		{
+			Worn.Looks.Add(Look);
+		}
+	}
+
+	AActor* Begin(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place, USceneComponent* On)
+	{
+		if (!On || !On->GetOwner())
+		{
+			// NOTHING OF WAR'S STANDS AT A MERE PLACE. The ring of an aura whose enemy died is only its dust.
+			return nullptr;
+		}
+		const AActor& Body = *On->GetOwner();
+		FWorn Worn;
+		Worn.On = &Body;
+		Worn.SkillRow = SkillRow;
+		Worn.Moment = Moment;
+		// STRUCK AGAIN BY THE SAME SKILL, the caller has just ended the one before, in this same frame. What hung already must not fall and tear loose
+		// anew: it goes unseen, and the same is there in its place, settled.
+		bool bAgain = false;
+		for (auto It = AllWorn().CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+				continue;
+			}
+			const FWorn& Before = It.Value();
+			if (Before.On == &Body && Before.SkillRow == SkillRow && Before.Moment == Moment && Before.EndedInFrame == GFrameCounter)
+			{
+				bAgain = true;
+				Worn.Plates = Before.Plates;
+				for (const TWeakObjectPtr<ACataclysmModelLook>& One : Before.Looks)
+				{
+					if (One.IsValid())
+					{
+						One->Destroy();
+					}
+				}
+				It.RemoveCurrent();
+			}
+		}
+		const auto Put = [&](const FCataclysmWarSignAsk& Ask)
+		{
+			for (ACataclysmModelLook* const Look : FCataclysmWarSigns::Show(User, Body, Ask))
+			{
+				Worn.Looks.Add(Look);
+			}
+		};
+		for (const FRow& Row : Signs)
+		{
+			if (SkillRow != FName(Row.SkillRow) || Moment != Row.Moment)
+			{
+				continue;
+			}
+			FCataclysmWarSignAsk Ask;
+			Ask.Sign = Row.Sign;
+			Ask.Steps = Row.Steps;
+			if (!Place.Toward.Equals(Place.At))
+			{
+				Ask.From = Body.GetActorLocation() + (Place.Toward - Place.At).GetSafeNormal() * 300.0;
+			}
+			if (Row.Sign == ESign::Plates)
+			{
+				const int32 Hung = Worn.Plates;
+				Worn.Plates = Row.bOneMoreEachTime ? FMath::Min(Hung + 1, Row.Steps) : Row.Steps;
+				if (Hung > 0)
+				{
+					FCataclysmWarSignAsk Settled = Ask;
+					Settled.Steps = Hung;
+					Settled.LateSeconds = SettledSeconds;
+					Put(Settled);
+				}
+				Ask.Had = Hung;
+				Ask.Steps = Worn.Plates;
+			}
+			else if (bAgain && Row.Sign == ESign::Earth)
+			{
+				Ask.LateSeconds = SettledSeconds;
+			}
+			Put(Ask);
+		}
+		for (const FGear& Row : Gear)
+		{
+			if (SkillRow == FName(Row.SkillRow) && Moment == Row.Moment)
+			{
+				ShowGear(Row, User, Place, *On, Worn);
+			}
+		}
+		if (Worn.Looks.IsEmpty())
+		{
+			return nullptr;
+		}
+		AActor* const First = Worn.Looks[0].Get();
+		AllWorn().Add(First, MoveTemp(Worn));
+		return First;
+	}
+
+	bool End(AActor& Shown)
+	{
+		FWorn* const Worn = AllWorn().Find(&Shown);
+		if (!Worn)
+		{
+			return false;
+		}
+		if (Worn->EndedInFrame == 0)
+		{
+			Worn->EndedInFrame = GFrameCounter;
+			for (const TWeakObjectPtr<ACataclysmModelLook>& One : Worn->Looks)
+			{
+				if (One.IsValid())
+				{
+					One->Close();
+				}
+			}
+		}
+		return true;
+	}
+}
+
+const FCataclysmOtherLook& FCataclysmWarLooks::Look()
+{
+	using namespace CataclysmWarLooksFile;
+	static constexpr FCataclysmOtherLook Its{&Has, &FilesOf, &Play, &Begin, &End};
+	return Its;
+}
+
+int32 FCataclysmWarLooks::PlatesOn(const AActor& Enemy, FName SkillRow)
+{
+	for (const auto& One : CataclysmWarLooksFile::AllWorn())
+	{
+		if (One.Key.IsValid() && One.Value.On == &Enemy && One.Value.SkillRow == SkillRow && One.Value.EndedInFrame == 0)
+		{
+			return One.Value.Plates;
+		}
+	}
+	return 0;
+}

@@ -15,7 +15,7 @@ LOOSENS THE MODEL FROM THE BODY at the moment it closes it.
 """
 
 #: Seconds a sign still needs after it was told to go. As long as this the game keeps its model.
-CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Leather": 0.6, "Cloth": 0.6, "Cut": 0.6}
+CLOSING = {"Plates": 1.5, "Earth": 0.7, "Iron": 0.9, "Leather": 0.6, "Cloth": 0.6, "Cut": 0.6, "RoundShield": 1.0, "Blade": 0.9, "Ring": 1.1, "Heap": 1.9}
 
 PIECES = """
 float t = Now - BornAt - When.x;
@@ -91,18 +91,8 @@ else
     To.z = To.z * (1 - 0.7 * saturate(Gone / 0.4)) - 5 * smoothstep(Closing - 0.4, Closing, Gone);
 }
 """ + END
-#: LEATHER ENDS AND THE BANNER'S CLOTH. Shape: how long, 1 as it was made; how high the arm is above the floor in cm; how much wind (0 to 1).
-#: Wound on along the arm in 0.15 s; the ends run out, snap, and hang to the floor of the room whichever way the arm turns. At the end it slips off.
-WOUND = PIECES + """
-float Wind = saturate(t / 0.15), Off = saturate(Gone / 0.18);
-if (k < 0.5)
-{
-    // ONE TURN AFTER ANOTHER: what has not come yet waits at the turn before it. It lets go the same way.
-    float Until = 22 * min(Wind, 1 - Off);
-    To.x = min(P.x, Until);
-    if (Until < 0.2) Shown = 0;
-}
-else
+#: WHAT HANGS from its upper edge: every piece but the first, for cloth and leather and for the strips on the round shield. It asks for `Wind` and `Off`.
+HANGS = """else
 {
     float3 Up = -Down, Level = normalize(East - Down * dot(East, Down)), Square = cross(Up, Level), L = P - Hang;
     float Open = saturate((t - 0.10 - 0.03 * k) / 0.22), s = max(t - 0.3, 0);
@@ -132,13 +122,90 @@ else
     Bent = normalize(Level * Out.x + Square * Out.y + Up * Out.z);
     if (t < 0.1 || Gone > Closing - 0.05) Shown = 0;
 }
-""" + END
+"""
+#: LEATHER ENDS AND THE BANNER'S CLOTH. Shape: how long, 1 as it was made; how high the arm is above the floor in cm; how much wind (0 to 1).
+#: Wound on along the arm in 0.15 s; the ends run out, snap, and hang to the floor of the room whichever way the arm turns. At the end it slips off.
+WOUND = PIECES + """
+float Wind = saturate(t / 0.15), Off = saturate(Gone / 0.18);
+if (k < 0.5)
+{
+    // ONE TURN AFTER ANOTHER: what has not come yet waits at the turn before it. It lets go the same way.
+    float Until = 22 * min(Wind, 1 - Off);
+    To.x = min(P.x, Until);
+    if (Until < 0.2) Shown = 0;
+}
+""" + HANGS + END
 #: LEATHER IS STIFF: it stands off from the arm as far as it was made to, or the arm's shadow hides it.
 WOUND_LEATHER = WOUND.replace("L.y * 0.5", "L.y")
 #: AN OPEN CUT. Shape: how long, 1 for 30 cm; nothing; nothing. It tears open from its upper end in 0.12 s and at the end draws shut.
 CUT = PIECES + """
 float Opens = smoothstep(0.0, 1.0, saturate(t / 0.12 * 2 - (15 - P.z) / 30)), Shuts = 1 - smoothstep(0.0, Closing, Gone);
 To = float3(P.x * Opens * Shuts, P.y * Opens * Shuts, P.z * (0.5 + 0.5 * Shuts)) * Shape.x;
+""" + END
+
+# ---- WHAT THE PLAYER STRAPS ON, THROWS, STANDS BEHIND AND PUSHES (`tools/models/war_gear.py`). They are told the same seven numbers. ----
+#: THE ROUND SHIELD. Shape as for the cloth: how long the strips are, how high the arm is above the floor in cm, how much wind.
+#: It swings up from the belt onto the fist in 0.16 s and rings; at the end it slips off, falls and lies.
+ROUND_SHIELD = PIECES + """
+float Wind = 1, Off = 0;
+if (k < 0.5)
+{
+    float On = saturate(t / 0.16), s = max(t - 0.16, 0), Up1 = 1 - (1 - On) * (1 - On);
+    float High = max(Shape.y - dot(Hang, Down) - 4, 1), Lands = sqrt(High / 490), Falls = min(490 * Gone * Gone, High), Flat = min(Gone / Lands, 1);
+    // TURNED ABOUT ITS OWN MIDDLE: up from the hip, a short ring as the fist closes, and over onto its back as it falls.
+    float A = 1.7 * (1 - Up1) + 0.10 * exp(-14 * s) * sin(60 * s) - 1.5 * Flat, C = cos(A), S = sin(A);
+    float3 L = P - Hang;
+    To = Hang + float3(L.x * C + L.z * S, L.y, L.z * C - L.x * S);
+    Bent = float3(N.x * C + N.z * S, N.y, N.z * C - N.x * S);
+    To += float3(-26, 0, 0) * (1 - Up1) + Down * (34 * (1 - Up1) + Falls + 9 * smoothstep(Closing - 0.25, Closing, Gone));
+}
+""" + HANGS + END
+#: A SWORD THAT IS THROWN. Shape: how many turns it makes in a second, 0 for one that sticks; how high it is above the floor in cm; nothing.
+#: One that sticks quivers, and at the end slips out, falls flat and sinks between the stones. One in the air is simply gone when its flight is.
+BLADE = PIECES + """
+// IN THE AIR ITS POINT GOES OVER FORWARD AND DOWN, as one thrown over the shoulder does.
+float A = Shape.x > 0 ? 6.2831853 * Shape.x * t : 0.10 * exp(-9 * t) * sin(70 * t);
+float High = max(Shape.y - 2, 1), Lands = sqrt(High / 490), Falls = min(490 * Gone * Gone, High);
+float C = cos(A), S = sin(A);
+To = float3(P.x * C + P.z * S, P.y, P.z * C - P.x * S);
+Bent = float3(N.x * C + N.z * S, N.y, N.z * C - N.x * S);
+// ON THE FLOOR IT LIES FLAT, whichever way it leaned as it fell.
+float Lies = smoothstep(0.7, 1, Gone / Lands);
+To -= Down * dot(To, Down) * 0.92 * Lies;
+To += Down * (Falls + 6 * smoothstep(Closing - 0.25, Closing, Gone));
+if (Shape.x > 0 && Gone > 0) Shown = 0;
+""" + END
+#: EIGHT SHIELDS ROUND THE PLAYER. Shape: how far they are flung outward at the end in cm; nothing; the first piece that is shown.
+#: One after another drops and rams into the floor within a quarter of a second. At the end each tips outward, lies on its face and sinks.
+RING = PIECES + """
+t -= 0.022 * frac(k * 0.375) * 8;
+if (k < Shape.z - 0.5) Shown = 0;
+float In = saturate(t / 0.08), s = max(t - 0.08, 0), Goes = saturate((Gone - 0.05 * (Lot.x + 0.5)) / 0.34);
+// LARGER THAN 0 IS OUTWARD, because they stand on their feet. They lean out a little, shake as they strike, and fall over their own feet.
+float A = 0.12 - 0.05 * Lot.y + 0.08 * exp(-10 * s) * sin(62 * s) + (1.42 + 0.1 * Lot.z) * Goes * Goes;
+float3 L = P - Hang;
+float C = cos(A), S = sin(A);
+To = Hang + L * C + cross(Beside, L) * S + Beside * dot(Beside, L) * (1 - C);
+Bent = N * C + cross(Beside, N) * S + Beside * dot(Beside, N) * (1 - C);
+To += float3(0, 0, 110) * (1 - In * In) + Way * Shape.x * (1 - (1 - Goes) * (1 - Goes)) + float3(0, 0, 60 * Goes * (1 - Goes)) * step(1, Shape.x);
+To.z += 4 * Goes - 14 * smoothstep(Closing - 0.3, Closing, Gone);
+""" + END
+#: THE HEAP BEFORE THE SHIELD. Shape: in how many seconds it reaches its full height; nothing; nothing.
+#: A piece is scraped up at the foot, rolls into its place and is churned there for as long as the run lasts. At the end the heap slides apart, lies, and sinks.
+HEAP = PIECES + """
+t -= Shape.x * k / 44;
+float Comes = saturate(t / 0.16), Slides = saturate((Gone - 0.10 * (Lot.x + 0.5)) / 0.42), Rolls = 1 - (1 - Slides) * (1 - Slides);
+float A = (7.5 + 5 * Lot.y) * min(t, max(t - Gone, 0)) + 2.4 * Rolls, C = cos(A), S = sin(A), Size = 0.35 + 0.65 * Comes;
+float3 L = (P - Hang) * Size;
+// THEY TURN OVER FORWARD, as what is pushed along the floor does.
+L = float3(L.x * C + L.z * S, L.y, L.z * C - L.x * S);
+Bent = float3(N.x * C + N.z * S, N.y, N.z * C - N.x * S);
+float3 At = Hang + float3(2.5 * sin(A + Seed * 6), 0, 3.0 * abs(sin(0.5 * A + k)));
+At = lerp(float3(46, Hang.y, 2), At, Comes * (2 - Comes));
+// ALL OF IT ENDS ON THE FLOOR, spread forward and to both sides, the highest farthest.
+At = lerp(At, float3(Hang.x + 22 + 1.1 * Hang.z + 36 * Lot.y, Hang.y * 1.35 + 30 * Lot.z, 4), Rolls);
+L.z *= 1 - 0.35 * Rolls;
+To = At + L - float3(0, 0, 22 * smoothstep(Closing - 0.5, Closing, Gone));
 """ + END
 
 #: ALL OF WAR'S SURFACES, as `surface()` in `tools/models/war_machines.py` has them. The bumps are turned into the world from the screen, because the corners
@@ -205,6 +272,10 @@ SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, F
          "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND_LEATHER, LEATHER_SKIN, True),
          "Cloth": (("BannerStrips",), WOUND, SKIN, True),
          "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
+#: And what is no sign: the same four things for each.
+GEAR = {"RoundShield": (("RoundShield",), ROUND_SHIELD, SKIN, True), "Blade": (("ThrownSword",), BLADE, SKIN, False), "Ring": (("RingOfShields",), RING, SKIN, False),
+        "Heap": (("Heap",), HEAP, SKIN, False)}
+ALL = SIGNS | GEAR
 #: Room round each model, in cm, so that what its material moves is not left out at the screen's edge. The same for every look made of models.
 REACH = 600
 #: What the moving words and the skins are handed, and what they give besides what they return.

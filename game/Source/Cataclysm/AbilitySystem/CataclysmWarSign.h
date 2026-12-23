@@ -23,6 +23,11 @@ enum class ECataclysmWarSign : uint8
 	BannerCloth,
 	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model. */
 	OpenCut,
+	// AND TWO THINGS THAT ARE NO SIGN but hang on a body in the same way.
+	/** Combat Stance's small round shield on the fist of the left arm. */
+	RoundShield,
+	/** Skirmish's short sword, stuck slanting through the thigh that is nearer to where it came from. */
+	StuckSword,
 	Count
 };
 

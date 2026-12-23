@@ -1,4 +1,4 @@
-"""The models of War's signs are light, large enough to be seen from the game's camera, and carry what their material needs to move them."""
+"""The models of War's signs and gear are light, large enough to be seen from the game's camera, and carry what their material needs to move them."""
 
 import pathlib
 import sys
@@ -8,18 +8,20 @@ import pytest
 np = pytest.importorskip("numpy")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
 
+import war_gear  # noqa: E402
 import war_signs  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def made():
-    return {name: pile for name, (pile, _) in war_signs.signs().items()}
+    return {name: pile for name, (pile, _) in (war_signs.signs() | war_gear.gear()).items()}
 
 
 def test_every_sign_is_light(made):
-    assert set(made) == set(war_signs.MOST)
+    most = war_signs.MOST | war_gear.MOST
+    assert set(made) == set(most)
     for name, pile in made.items():
-        assert pile.triangles() <= war_signs.MOST[name], name
+        assert pile.triangles() <= most[name] < 8000, name
 
 
 def test_every_corner_of_every_face_is_told_its_piece(made):

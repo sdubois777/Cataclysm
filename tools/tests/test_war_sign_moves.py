@@ -35,7 +35,7 @@ float InterleavedGradientNoise(float2 At, float Frame) { return frac(dot(At, flo
 
 
 def words(name):
-    _, move, skin, _ = moves.SIGNS[name]
+    _, move, skin, _ = moves.ALL[name]
     return BEGIN + f"""
 cbuffer All {{ {' '.join(f'{kind(many)} In{what};' for what, many in (moves.MOVE_ASKS | moves.SKIN_ASKS).items())} }};
 {' '.join(f'Texture2D In{what}; SamplerState In{what}Sampler;' for what in moves.SKIN_PICTURES)}
@@ -68,7 +68,7 @@ float4 main(float4 At : SV_Position) : SV_Target
 """
 
 
-@pytest.mark.parametrize("name", [*moves.SIGNS, "Stripe"])
+@pytest.mark.parametrize("name", [*moves.ALL, "Stripe"])
 def test_the_words_compile(name, tmp_path):
     compilers = sorted(KITS.glob("*/x64/dxc.exe"))
     if not compilers:
@@ -79,17 +79,20 @@ def test_the_words_compile(name, tmp_path):
     assert ran.returncode == 0, ran.stderr[:3000]
 
 
-@pytest.mark.parametrize("name", moves.SIGNS)
+@pytest.mark.parametrize("name", moves.ALL)
 def test_every_sign_ends_within_its_closing_time(name):
     """A wait written into the words must not be longer than the game keeps the model."""
     assert 0.3 <= moves.CLOSING[name] <= 2.0
     assert moves.REACH >= 600
-    assert not re.search(r"[^\x00-\x7f]", moves.SIGNS[name][1] + moves.SIGNS[name][2]), "the shader compiler takes plain letters only"
+    assert not re.search(r"[^\x00-\x7f]", moves.ALL[name][1] + moves.ALL[name][2]), "the shader compiler takes plain letters only"
 
 
-def test_the_models_of_the_signs_are_the_ones_that_are_made():
+def test_the_models_are_the_ones_that_are_made():
     pytest.importorskip("numpy")
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
+    import war_gear
     import war_signs
 
     assert sorted(model for models, *_ in moves.SIGNS.values() for model in models) == sorted(war_signs.MOST)
+    assert sorted(model for models, *_ in moves.GEAR.values() for model in models) == sorted(war_gear.MOST)
+    assert f"k / {war_gear.HEAP_PIECES};" in moves.HEAP, "the heap's words and its model count the same pieces"

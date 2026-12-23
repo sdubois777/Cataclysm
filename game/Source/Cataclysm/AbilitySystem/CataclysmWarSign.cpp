@@ -29,6 +29,8 @@ namespace CataclysmWarSignFile
 	constexpr FFiles Leather{TEXT("/Game/Effects/Meshes/SM_War_LeatherEnds.SM_War_LeatherEnds"), TEXT("/Game/Effects/Materials/M_War_Leather.M_War_Leather")};
 	constexpr FFiles Cloth{TEXT("/Game/Effects/Meshes/SM_War_BannerStrips.SM_War_BannerStrips"), TEXT("/Game/Effects/Materials/M_War_Cloth.M_War_Cloth")};
 	constexpr FFiles Cut{TEXT("/Game/Effects/Meshes/SM_War_OpenCut.SM_War_OpenCut"), TEXT("/Game/Effects/Materials/M_War_Cut.M_War_Cut")};
+	constexpr FFiles RoundShield{TEXT("/Game/Effects/Meshes/SM_War_RoundShield.SM_War_RoundShield"), TEXT("/Game/Effects/Materials/M_War_RoundShield.M_War_RoundShield")};
+	constexpr FFiles StuckSword{TEXT("/Game/Effects/Meshes/SM_War_ThrownSword.SM_War_ThrownSword"), TEXT("/Game/Effects/Materials/M_War_Blade.M_War_Blade")};
 
 	/** How many plates there are, and how many lumps of clay one shin carries to the ankle and to the knee, and one thigh. */
 	constexpr int32 AllPlates = 8;
@@ -150,7 +152,9 @@ namespace CataclysmWarSignFile
 		case ECataclysmWarSign::Earth: return 0.7f;
 		case ECataclysmWarSign::Bolt:
 		case ECataclysmWarSign::Stake:
-		case ECataclysmWarSign::Spike: return 0.9f;
+		case ECataclysmWarSign::Spike:
+		case ECataclysmWarSign::StuckSword: return 0.9f;
+		case ECataclysmWarSign::RoundShield: return 1.0f;
 		default: return 0.6f;
 		}
 	}
@@ -283,6 +287,25 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 			Body.Hold(Chest), Longs[FMath::Min(Ask.Steps, 3) - 1], 0.0, 0.0);
 		break;
 	}
+	case ECataclysmWarSign::RoundShield:
+	{
+		const FVector Arm = (Body.Hands[0] - Body.Elbows[0]).GetSafeNormal(UE_SMALL_NUMBER, Body.Ahead);
+		const double ArmTimes = Times(Body.Hands[0], Body.Elbows[0], ForearmCm);
+		const FTransform Stands(FRotationMatrix::MakeFromXZ(Arm, FVector::UpVector + 0.3 * Body.Ahead).ToQuat(), Body.Elbows[0], FVector(ArmTimes));
+		Put(RoundShield, Stands, Body.Hold(Forearms[0]), 1.0, OverTheFloor(Stands), 0.35);
+		break;
+	}
+	case ECataclysmWarSign::StuckSword:
+	{
+		const auto Thigh = [&Body](int32 Side) { return 0.5 * (Body.Hips[Side] + Body.Knees[Side]); };
+		const int32 Side = FVector::DistSquared2D(Thigh(1), From) < FVector::DistSquared2D(Thigh(0), From) ? 1 : 0;
+		// ITS POINT GOES AWAY FROM THE THROWER AND DOWN, and comes out behind: most of the blade is still in front, so that the camera sees the hilt.
+		const FVector Into = ((Thigh(Side) - From).GetSafeNormal2D(UE_SMALL_NUMBER, -Body.Ahead) - 0.55 * FVector::UpVector).GetSafeNormal();
+		const double SwordTimes = FMath::Clamp(Times(Body.Hips[Side], Body.Knees[Side], ThighCm), 0.9, 1.6);
+		const FTransform Stands(FRotationMatrix::MakeFromXZ(Into, FVector::UpVector).ToQuat(), Thigh(Side) - Into * (12.0 * SwordTimes), FVector(SwordTimes));
+		Put(StuckSword, Stands, Body.Hold(Thighs[Side]), 0.0, OverTheFloor(Stands), 0.0);
+		break;
+	}
 	default:
 		break;
 	}
@@ -332,6 +355,8 @@ TArray<FString> FCataclysmWarSigns::FilesOf(TConstArrayView<ECataclysmWarSign> S
 		case ECataclysmWarSign::LeatherEnds: Add({Leather}); break;
 		case ECataclysmWarSign::BannerCloth: Add({Cloth}); break;
 		case ECataclysmWarSign::OpenCut: Add({Cut}); break;
+		case ECataclysmWarSign::RoundShield: Add({RoundShield}); break;
+		case ECataclysmWarSign::StuckSword: Add({StuckSword}); break;
 		default: break;
 		}
 	}

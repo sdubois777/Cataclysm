@@ -289,7 +289,7 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 	static const TArray<FCataclysmSkillVisual> All = []
 	{
 		TArray<FCataclysmSkillVisual> Joined;
-		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic()})
+		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::War()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
 		}

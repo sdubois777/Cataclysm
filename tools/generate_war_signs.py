@@ -1,6 +1,7 @@
-"""Bring the models of War's signs into the game's files and build the materials that move them. Runs inside the editor, from Unreal 5.9 on:
+"""Bring the models of War's signs and gear into the game's files and build the materials that move them. The gear is what its skills strap on, throw, stand
+behind and push. Runs inside the editor, from Unreal 5.9 on:
 
-    copy the signs' .fbx files (`tools/models/war_signs.py` makes them) to game/Saved/Models/WarSigns
+    copy the .fbx files of the signs and the gear (`tools/models/war_signs.py` and `war_gear.py` make them) to game/Saved/Models/WarSigns
     python tools/run_editor_python.py --allow-rendering tools/generate_war_signs.py
 
 NOT RUN YET (2026-12-23). `--allow-rendering` is required: without a renderer Unreal 5.9 compiles no material here. War's one set of pictures has to be
@@ -78,7 +79,7 @@ def model(name: str):
 
 
 def material(name: str):
-    _, move, skin, both_sides = moves.SIGNS[name]
+    _, move, skin, both_sides = moves.ALL[name]
     replace(f"{fx.MATERIALS}/M_War_{name}")
     made = fx.create(f"M_War_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     for key, value in {"used_with_instanced_static_meshes": True, "tangent_space_normal": False, "blend_mode": unreal.BlendMode.BLEND_MASKED,
@@ -148,7 +149,7 @@ def stripe() -> None:
 
 def build() -> None:
     stripe()
-    for name, (models, *_) in moves.SIGNS.items():
+    for name, (models, *_) in moves.ALL.items():
         look = material(name)
         for each in models:
             shape = model(each)
@@ -156,7 +157,7 @@ def build() -> None:
             for side in ("positive_bounds_extension", "negative_bounds_extension"):
                 shape.set_editor_property(side, unreal.Vector(moves.REACH, moves.REACH, moves.REACH))
             fx.save(shape)
-    unreal.log(f"Built {len(moves.SIGNS)} materials and the chalk stripe for {sum(len(models) for models, *_ in moves.SIGNS.values())} models of War's signs.")
+    unreal.log(f"Built {len(moves.ALL)} materials and the chalk stripe for {sum(len(models) for models, *_ in moves.ALL.values())} models of War's signs and gear.")
 
 
 if __name__ == "__main__":
