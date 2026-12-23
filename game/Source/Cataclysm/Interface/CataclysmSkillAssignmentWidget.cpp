@@ -633,10 +633,9 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 	// screen and the bar state one figure.
 	Box.UseTimeSeconds = UCataclysmSkillBar::UseTimeSecondsFor(*Priced, Abilities, Box.CooldownLength);
 	const APawn* Body = Holder->GetPawn();
-	if (const UCataclysmSummonSkill* Maker = Body ? Cast<UCataclysmSummonSkill>(Priced) : nullptr)
+	if (Body)
 	{
-		Box.ReserveEach = Maker->FervourReserveOfOne(Body);
-		Box.ReserveNoun = UCataclysmSkillBar::ReserveNounFor(*Maker);
+		UCataclysmSkillBar::StateWhatEachReserves(Box, Priced, Body);
 	}
 	return UCataclysmSkillBar::CostLineFor(Box);
 }

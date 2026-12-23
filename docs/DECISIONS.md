@@ -18,7 +18,12 @@ by testing that a burn has used it up."
 - **It holds for all of them:** the five enchantments "Your first hit against each enemy", the drawback "deals no damage", Onset, The First Cut,
   First Glance, the enemies that become immune 15 seconds after your first hit, and what enemies deal more 5 seconds after it. First Glance's
   own exception of 2026-12-22 is gone. One of Them and Point the Finger keep the page's own meaning of a hit, which leaves an aura's pulse out.
-- **What did not change:** "damaged by you in the last 2 seconds" and the like still count every blow, ticks included.
+- **What a row deals in answer to an event is every such blow since this change:** the strikes at everyone nearby, a share of maximum or of missing
+  health, and the chain of Frenzy. Until then only two kinds were left out, so pressing Held Fast with its enchantment used the first hit up on every
+  enemy in the circle. **Such a blow also sets off no other effect of your hits:** no extra strike of Flurry of the Dead, no crow at a critical strike, no
+  chain of a melee hit, no count of hits on burning enemies, and nothing for a commander under Conduit. The coordinating session's ruling.
+- **What did not change:** "damaged by you in the last 2 seconds" and the like still count every blow, ticks and what a row deals included. For the
+  blows a row deals that is a judgement.
 
 **AREA OF EFFECT, THE RULE IN FULL**, the coordinating session's:
 
@@ -37,6 +42,7 @@ by testing that a burn has used it up."
   1; Snare Line's "seizes every enemy within 4 meters"; Reaping Arc's 2 m behind; Soul Herd's 6; Grave Return's 4; Hex of Cinders' splash 3, at the
   size the hex was laid with; Grim Swath's wave 10. And, in the code only, Held Fast's own circle of 12, which sets every pinned enemy in it alight and
   counts them. Anchor's 4 and Weight's 4 did so already.
+- **"Your movement abilities pull all nearby enemies to you on arrival" grows**, 5 m: it moves everyone in a circle at once.
 - **The circles that help your own side grow, without exception:** War Shout's 10 m, Phalanx Stance's 10 and the volley its enchantment has every gadget
   within 10 m fire, Fortress's 6, and the 6 m banner of War Shout's enchantment.
 - **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike, and the way a planted sword takes back to
@@ -61,7 +67,7 @@ by testing that a burn has used it up."
   attacks strike in a full circle (the Ravager's and the Berserker's keystone, Quench, Reaping Arc after a movement skill) make those swings areas as well,
   so with them area of effect lengthens the swing and attack range no longer does. A full circle that strikes a set number of enemies stays a reach.
 - **How the next one is not forgotten:** `CataclysmRowAreas.cpp` lists what each stat or action that states meters is, and a test fails for an
-  enchantment whose text states meters and whose stat is not on the list.
+  enchantment whose text states meters, or says "nearby", "near you" or "around you", and whose stat is not on the list.
 
 **SWITCHING ON AN AURA THAT ONLY RESERVES MANA IS NO USE OF A SKILL**, for any rule. The coordinating session's ruling. "Each skill use generates 1%-3% of
 your maximum Fervour" was paid each time the aura's key switched it on, without a cost and without a wait, because every skill that starts was announced as used.
@@ -81,7 +87,8 @@ your maximum Fervour" was paid each time the aura's key switched it on, without 
 
 **THE SKILL SCREEN** priced each skill on an object nobody holds, and two questions about a buff held as an aura asked that object for its owner. The
 engine wrote an error with the whole call stack once per start, which stopped the game for 0.65 seconds. They now use the character they are
-handed. The screen says of an aura and of a buff held as one what it reserves, and that it has no cooldown.
+handed. The screen says of an aura and of a buff held as one what it reserves, and that it has no cooldown. It also names what each machine of War
+reserves, as the skill bar does.
 
 **A TRAP WORN AT THE BELT** (Snare Line) was not saved as worn, so after a load it stood on the floor as an ordinary trap. It is worn again. And it
 follows the player in every frame, where it moved four times a second.
@@ -5505,7 +5512,7 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
   creature is not a gadget and does not either. A gadget that casts one of the character's skills casts it at every enemy
   within that skill's reach, and each enemy takes the damage of one of those casts. The 10 metres are not widened by area
-  of effect, as the stance's own ally radius is not.
+  of effect, as the stance's own ally radius is not. **REPLACED 2026-12-23:** both grow with area of effect.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
   28 metres are the whole charge, its own 14 included. A charge that has rebounded off a wall or is drifting back is not
@@ -9288,7 +9295,7 @@ on 2026-12-19; "judgement" means the building session chose it.
   the shout's grants while inside and not while outside; each ally inside, minions included, holds the whole bonus, not
   the row's half, and gives it back on leaving or dying (ruled: full bonus inside, none outside, re-checked as they
   move). The row's own 10 metres round the caster is not used while the banner stands. The reach is not widened by area
-  of effect, as the row's own ally radius is not (judgement).
+  of effect, as the row's own ally radius is not (judgement). **REPLACED 2026-12-23:** both grow with area of effect.
 - **Blood and Iron's strike (WAR-ALL-A-2).** Every 2 seconds from the switching on, the living enemy inside the aura's
   ring with the most armour is struck once for 40% of weapon damage, raised by a row making auras more effective as the
   pulse's damage is (judgement), with bleed at 100% chance. Armour is compared as the enemy has it at that moment: its

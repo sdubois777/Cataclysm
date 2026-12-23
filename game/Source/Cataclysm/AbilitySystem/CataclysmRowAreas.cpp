@@ -28,10 +28,11 @@ namespace CataclysmRowAreasList
 				// What a row does in answer to an event. Only when the row names one skill's slot: see `OfTheSkillARowNames`.
 				TEXT("smite_nearby"), TEXT("smite_nearby_by_hit"), TEXT("smite_nearby_of_recent_damage_taken"),
 				TEXT("dot_remaining_nearby"), TEXT("use_hits_all_nearby"), TEXT("explode_victim_for_killing_blow"),
-				TEXT("roll_skill_ailments"),
+				TEXT("roll_skill_ailments"), TEXT("smite_nearby_by_armor"), TEXT("heal_nearby_enemies"),
 				// Strikes. `strike_arc_at_least_degrees` states no metres: its rows' texts do. THE STRIKE GROWS ONLY WHEN THE
 				// ROW MAKES IT A FULL CIRCLE (`UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag`), and a swing a row only
 				// makes wider stays the weapon's reach.
+				TEXT("melee_arc_full_circle"),
 				TEXT("strike_arc_at_least_degrees"), TEXT("strike_rear_metres"), TEXT("strike_wave_metres"),
 				TEXT("strike_rolls_out_as_a_ring"), TEXT("slam_opens_bowls_in_a_line"), TEXT("strike_wound_burst_metres"),
 				TEXT("strike_tears_out_of_pinned_percent"), TEXT("strike_spin_left_where_cast"),
@@ -42,6 +43,9 @@ namespace CataclysmRowAreasList
 				TEXT("projectile_swung_around_metres"), TEXT("projectile_skip_radius_metres"),
 				// Movement skills. `shape_mode_leap` is Nail Down's vault, which pins all within 1.5 metres of its target.
 				TEXT("movement_return_carries_metres"), TEXT("movement_leap_carries_metres"), TEXT("shape_mode_leap"),
+				TEXT("movement_pulls_nearby_on_arrival"),
+				// The allies inside a point-blank skill's own area, which has grown already.
+				TEXT("aoe_skill_damage_to_nearby_allies_percent"),
 				// Buffs, auras, summons and curses.
 				TEXT("taunt_cone_metres"), TEXT("buff_stagger_shockwave_metres"), TEXT("aura_becomes_one_call"),
 				TEXT("summon_arrival_damage_percent"), TEXT("debuff_signed_on_within_metres"),
@@ -87,7 +91,9 @@ namespace CataclysmRowAreasList
 				TEXT("wall_bends_into_half_ring_metres"), TEXT("gathers_at_aim_within_metres"),
 				TEXT("charge_extends_per_kill_metres"), TEXT("buff_ground_thrown_metres"),
 				TEXT("buff_end_quick_short_grip_seconds"), TEXT("projectile_fired_from_a_gadget"),
-				TEXT("detonated_minions_lance_metres"),
+				TEXT("detonated_minions_lance_metres"), TEXT("projectile_ring_at_once"),
+				// Where an aura stands.
+				TEXT("aura_stands_around_permanent_minion"),
 			});
 
 			Add(ECataclysmRowMetres::NoSingleSkill, {
@@ -97,6 +103,10 @@ namespace CataclysmRowAreasList
 				TEXT("retaliation_radius_metres"), TEXT("ailment_spread_on_death"), TEXT("trap_pull_radius"),
 				TEXT("melee_reach_centimetres"), TEXT("teleport_randomly"), TEXT("minion_death_blast_radius_metres"),
 				TEXT("ground_pound_radius_metres"), TEXT("taunt_aura_radius_metres"), TEXT("time_lock_rift_radius_metres"),
+				// Those whose text says "nearby" or "near you" and no figure.
+				TEXT("nearby_allies_more_damage"), TEXT("damage_done_to_nearby_allies_taken_percent"),
+				TEXT("ailment_spread_on_application"), TEXT("nearby_death"), TEXT("stun_near_the_dying"),
+				TEXT("suffering_aura_mana_drain_immunity"), TEXT("blast_from_the_dying"),
 			});
 			return Made;
 		}();

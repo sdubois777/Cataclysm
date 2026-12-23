@@ -621,6 +621,16 @@ public:
 	 *  type in lower case, else "minion". Issue #2802; shared with the skill-assignment tooltip (#2804). */
 	static FString ReserveNounFor(const class UCataclysmSummonSkill& Skill);
 
+	/**
+	 * Say in `Box` what each thing `Making` makes reserves, what it is called, and whether a press places a gadget, for the
+	 * cost line. Nothing for a skill that makes nothing. ONE FUNCTION FOR THE SKILL BAR AND THE SKILL SCREEN since 2026-12-23:
+	 * the screen had its own and named no reservation for War's machines.
+	 *
+	 * @param For  for whom, or null for the skill's own holder. The screen's skill has none.
+	 */
+	static void StateWhatEachReserves(FCataclysmSkillBarSlot& Box, const class UCataclysmGameplayAbility* Making,
+									  const AActor* For = nullptr);
+
 	/** What a box converted into a skill gadget reads, "Gadget". Ruled 2026-10-16 (S14). */
 	static FString SkillGadgetName();
 

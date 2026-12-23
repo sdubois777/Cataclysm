@@ -2664,6 +2664,20 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								Data.EffectSpec.GetContext())),
 						Outcome.bWasCritical, IsAHitOfItsDealer(Data.EffectSpec, Hit));
 				}
+				else if (bARowsAnswerToAnEvent && !bConsequenceOfADeath && !Hit.bIsConvertedDamage && !bNotAHit)
+				{
+					// BUT WHAT A ROW DEALT IS STILL DAMAGE ITS WEARER DEALT, so "enemies you have damaged in the last 2 seconds"
+					// counts it, as it counts a tick. The time only: neither the first hit nor the first critical strike is
+					// used up. 2026-12-23.
+					if (UCataclysmAbilitySystemComponent* Damaged =
+							Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
+					{
+						Damaged->NoteStruckBy(
+							UCataclysmTargeting::AbilitySystemOf(
+								UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext())),
+							/*bCritical=*/false, /*bAHit=*/false);
+					}
+				}
 				// AND A HIT AS THE AVATAR OF MADNESS' PAGE MEANS IT (2026-12-22), a blow or a projectile of a skill or of the
 				// basic attack: none of what is left out above, and no tick, no pulse and no blow returned for a blow taken
 				// unless Reciprocity makes it strike as a hit. Point the Finger and One of Them ask for it.

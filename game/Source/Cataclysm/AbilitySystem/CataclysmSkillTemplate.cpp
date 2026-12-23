@@ -6984,9 +6984,9 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 		//
 		// A SELF BUFF IS EXEMPT FROM ITS OWN INCREASE, and without this line Coil
 		// of Embers would grow its own three metre coil to 3.9 while it ran. A
-		// buff does not reach out and hit anything: its radius says how close
-		// something has to come, which the row states as a plain number and means
-		// as one.
+		// buff's radius that is no area (`RadiusIsAnAreaWithoutItsTag`) says how
+		// close something has to come or whom the buff counts, which the row states
+		// as a plain number and means as one.
 		if (Shape() == ECataclysmSkillShape::SelfBuff)
 		{
 			return Params.RadiusCm;

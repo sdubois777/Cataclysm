@@ -6230,7 +6230,8 @@ private:
 	/** `movement_explodes_at_both_ends`: the two explosions, where the skill began and where it arrived. */
 	void ExplodeAtBothEnds(const FVector& Began, const FVector& Ended);
 
-	/** `movement_pulls_nearby_on_arrival`: hauls the enemies near where the user now stands to 1.5 metres from it. */
+	/** `movement_pulls_nearby_on_arrival`: hauls the enemies near where the user now stands to 1.5 metres from it.
+	 *  `PullReachCm`, grown by area of effect. */
 	void PullNearbyToWhereItArrived();
 
 	/**
@@ -7181,8 +7182,10 @@ public:
 	/**
 	 * What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. One
 	 * GADGET of the set, and one of the set's first kind where it holds none: the figure the skill's pop-up names.
+	 *
+	 * @param Self  for whom, or null for the skill's own holder. The skill screen prices a skill nobody holds and names one.
 	 */
-	float FervourReserveOfOne() const;
+	float FervourReserveOfOne(const AActor* Self = nullptr) const;
 
 	/**
 	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a

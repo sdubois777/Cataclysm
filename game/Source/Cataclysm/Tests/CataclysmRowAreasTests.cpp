@@ -170,7 +170,7 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasTableTest,
 		[this, &NamesOf](const FName&, const FCataclysmEnchantmentEffectRow& Row)
 	{
 		TSet<FName>& Names = NamesOf.FindOrAdd(FName(*Row.Enchantment));
-		for (const FString& Name : {Row.Stat, Row.Action, Row.Condition, Row.Condition2, Row.Scale})
+		for (const FString& Name : {Row.Stat, Row.Action, Row.ActionEvent, Row.Condition, Row.Condition2, Row.Scale})
 		{
 			if (Name.IsEmpty())
 			{
@@ -185,8 +185,9 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasTableTest,
 		}
 	});
 
-	// EVERY TEXT WITH A FIGURE IN METRES HAS A LISTED NAME.
-	const FRegexPattern Metres(TEXT("[0-9]\\s*-?\\s*(centi)?(meter|metre)"), ERegexPatternFlags::CaseInsensitive);
+	// EVERY TEXT WITH A FIGURE IN METRES HAS A LISTED NAME, and so has one that says "nearby" and states none.
+	const FRegexPattern Metres(TEXT("[0-9]\\s*-?\\s*(centi)?(meter|metre)|nearby|near you|around you"),
+							   ERegexPatternFlags::CaseInsensitive);
 	TSet<FName> Listed;
 	int32 Texts = 0;
 	for (const UDataTable* Table : {Positive, Negative})
@@ -213,13 +214,13 @@ CATACLYSM_ROW_AREAS_TEST(FCataclysmRowAreasTableTest,
 					Listed.Add(Name);
 				}
 			}
-			TestTrue(FString::Printf(TEXT("\"%s\" states metres: decide in CataclysmRowAreas.cpp whether its stat or action "
+			TestTrue(FString::Printf(TEXT("\"%s\" states an area or a distance: decide in CataclysmRowAreas.cpp whether its stat or action "
 										  "is an area, a line, a distance or of no single skill"), *Row.Effect), bAny);
 		});
 	}
-	// THE CHECK REPORTS ITS OWN SCOPE. 149 texts on 2026-12-23.
-	AddInfo(FString::Printf(TEXT("%d texts state metres, by %d listed names"), Texts, Listed.Num()));
-	TestTrue(TEXT("set-up: the search finds the texts that state metres"), Texts >= 140 && Listed.Num() >= 100);
+	// THE CHECK REPORTS ITS OWN SCOPE. 172 texts on 2026-12-23, 149 of them with a figure in metres.
+	AddInfo(FString::Printf(TEXT("%d texts state an area or a distance, by %d listed names"), Texts, Listed.Num()));
+	TestTrue(TEXT("set-up: the search finds the texts"), Texts >= 160 && Listed.Num() >= 110);
 
 	// AND EACH ONE GROWS AS ITS KIND SAYS, for a skill with twice the area of effect.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();

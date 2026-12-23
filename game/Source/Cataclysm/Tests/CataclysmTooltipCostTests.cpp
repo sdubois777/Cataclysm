@@ -181,6 +181,38 @@ bool FCataclysmTooltipCostAgreesWithTheBarTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTooltipCostMachinesTest,
+	"Cataclysm.TooltipCost.TheScreenNamesWhatEachMachineReservesAsTheBarDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The War Spear's Ballista (one gadget) and Iron Fortress (two ballistas and three traps), 2026-12-23. */
+bool FCataclysmTooltipCostMachinesTest::RunTest(const FString&)
+{
+	using namespace CataclysmTooltipCostTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FTooltipPlayer Player = PlayerHolding(World, TEXT("War"), TEXT("Spear"));
+	struct FCase { const TCHAR* Row; ECataclysmAbilitySlot Slot; const TCHAR* Says; };
+	for (const FCase& Case : {
+			FCase{TEXT("War_Spear_Special"), ECataclysmAbilitySlot::Special, TEXT("Each gadget reserves ")},
+			FCase{TEXT("War_Spear_Ultimate"), ECataclysmAbilitySlot::Ultimate, TEXT("Each machine reserves ")}})
+	{
+		const FCataclysmWeaponSkill* Skill = Player.IsUsable() ? PoolSkill(Player.Slots, FName(Case.Row)) : nullptr;
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: the Spear's pool holds %s"), Case.Row), Skill))
+		{
+			return false;
+		}
+		const FString Screen = UCataclysmSkillAssignmentWidget::CostLineFor(*Skill, Player.State);
+		TestTrue(*FString::Printf(TEXT("**%s: the screen says it** (%s)"), Case.Row, *Screen), Screen.Contains(Case.Says));
+		TestEqual(*FString::Printf(TEXT("%s: in the skill bar's words"), Case.Row), Screen, BarLine(Player.Character, Case.Slot));
+	}
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Every built skill is priced on an object nobody holds, 2026-12-23
 // ---------------------------------------------------------------------------

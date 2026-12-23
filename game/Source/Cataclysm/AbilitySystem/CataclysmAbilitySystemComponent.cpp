@@ -10786,6 +10786,17 @@ void UCataclysmAbilitySystemComponent::SendBlowToDevice(ACataclysmMinion* Device
 	}
 }
 
+/**
+ * THE DELIVERY OF A BLOW A ROW DEALS IN ANSWER TO AN EVENT, with nothing else said of it. Ruled for every such blow on
+ * 2026-12-23: it does not use the wearer's first hit up, and it sets off none of the wearer's on-hit effects.
+ */
+static FCataclysmHitDelivery ARowsAnswerDelivery()
+{
+	FCataclysmHitDelivery Delivery;
+	Delivery.bIsARowsAnswerToAnEvent = true;
+	return Delivery;
+}
+
 int32 UCataclysmAbilitySystemComponent::ChainFromStruck(const FCataclysmPoolAction& Action, const AActor* Struck)
 {
 	AActor* Self = GetAvatarActor();
@@ -10808,7 +10819,7 @@ int32 UCataclysmAbilitySystemComponent::ChainFromStruck(const FCataclysmPoolActi
 		}
 		// A BLOW OF THE SHARE, MEETING THIS ENEMY'S DEFENCES as a blow does. ACT ON EVENT IS DEPTH ONE, so it raises none
 		// of this character's rows, this chain included.
-		UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Share);
+		UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Share, ARowsAnswerDelivery());
 		if (++Chained >= Wanted)
 		{
 			break;
@@ -12598,7 +12609,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount);
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery());
 			}
 			continue;
 		}
@@ -12913,7 +12924,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 						- Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()));
 					if (Missing > 0.0f)
 					{
-						UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Missing * Action.Percent / 100.0f);
+						UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Missing * Action.Percent / 100.0f,
+																  ARowsAnswerDelivery());
 					}
 				}
 			}
@@ -15055,7 +15067,7 @@ bool UCataclysmAbilitySystemComponent::ApplyStatusOf(const FCataclysmPoolAction&
  */
 static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 {
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery Delivery = ARowsAnswerDelivery();
 	Delivery.bCannotBeRetaliatedAgainst = true;
 	Delivery.bCannotCriticallyStrike = true;
 	Delivery.bCarriesNoWeaponSubType = true;
@@ -15180,7 +15192,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// is: "Smite ... a nova at 100% of weapon damage", the judgement of
 			// 2026-09-11. ACT ON EVENT IS DEPTH ONE, so these hits fire none of
 			// the wearer's own `hit_dealt` or `critical_strike` rows.
-			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent);
+			UCataclysmSkillEffects::ApplyHit(Self, Other, Action.Percent, FGameplayTagContainer(), ARowsAnswerDelivery());
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::SmiteByArmour)
@@ -15198,7 +15210,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 				* UCataclysmSkillEffects::KeptUnderWitheredTouch(Self);
 			if (Amount > 0.0f)
 			{
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount);
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, Amount, ARowsAnswerDelivery());
 			}
 			continue;
 		}

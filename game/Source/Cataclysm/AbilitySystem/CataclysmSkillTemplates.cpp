@@ -11895,7 +11895,9 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 	}
 
 	const FVector Here = Self->GetActorLocation();
-	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm);
+	// A CIRCLE IN WHICH AN ENCHANTMENT MOVES EVERYONE AT ONCE, so it grows with area of effect (ruled 2026-12-23).
+	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
+		GetWorld(), Self, Here, FCataclysmRowAreas::GrownCm(FName(PullsNearbyOnArrivalStat), PullReachCm, *this));
 	FCataclysmPullRules Rules;
 	Rules.bCatchesOthers = Nearby.Num() > 1;
 	for (AActor* Near : Nearby)
@@ -15866,7 +15868,7 @@ void UCataclysmMovementSkill::FinishFlicker()
 // Deployable -- Bolt Turret, Ballista, Iron Fortress
 // ==========================================================================
 
-float UCataclysmDeployableSkill::FervourReserveOfOne() const
+float UCataclysmDeployableSkill::FervourReserveOfOne(const AActor* Self) const
 {
 	// THE MACHINE THE POP-UP NAMES, "Each gadget reserves N Fervour": one gadget of the set, and one of the set's first
 	// kind where the set holds no gadget.
@@ -15876,7 +15878,7 @@ float UCataclysmDeployableSkill::FervourReserveOfOne() const
 	{
 		Named = Params.Minions.FindByPredicate([](const FCataclysmMinionSpawn& Kind) { return Kind.Count > 0; });
 	}
-	return FervourReserveOfKind(Avatar(), Named ? Named->Type : FString());
+	return FervourReserveOfKind(Self ? Self : Avatar(), Named ? Named->Type : FString());
 }
 
 float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const FString& TypeName) const

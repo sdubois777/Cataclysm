@@ -865,6 +865,34 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 	return Line;
 }
 
+void UCataclysmSkillBar::StateWhatEachReserves(FCataclysmSkillBarSlot& Box, const UCataclysmGameplayAbility* Making,
+											   const AActor* For)
+{
+	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+	{
+		Box.ReserveEach = Maker->FervourReserveOfOne(For);
+		Box.ReserveNoun = ReserveNounFor(*Maker);
+	}
+	// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
+	// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
+	else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
+	{
+		Box.ReserveEach = Deployer->FervourReserveOfOne(For);
+		bool bAnyGadget = false;
+		bool bAnyTrap = false;
+		for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
+		{
+			if (Kind.Count <= 0)
+			{
+				continue;
+			}
+			(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
+		}
+		Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
+		Box.bPressPlacesAGadget = bAnyGadget;
+	}
+}
+
 FString UCataclysmSkillBar::ReserveNounFor(const UCataclysmSummonSkill& Skill)
 {
 	if (Skill.Params.bPossess)
@@ -1133,29 +1161,9 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		}
 		// AND WHAT EACH THING IT MAKES HOLDS BACK, at its level now. Issue #2802: a level lowers a reserve, so the
 		// description's own fixed figure cannot say it.
-		const UCataclysmGameplayAbility* Making = bWithThePopupsFacts ? Ability : nullptr;
-		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+		if (bWithThePopupsFacts)
 		{
-			Box.ReserveEach = Maker->FervourReserveOfOne();
-			Box.ReserveNoun = ReserveNounFor(*Maker);
-		}
-		// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
-		// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
-		else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
-		{
-			Box.ReserveEach = Deployer->FervourReserveOfOne();
-			bool bAnyGadget = false;
-			bool bAnyTrap = false;
-			for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
-			{
-				if (Kind.Count <= 0)
-				{
-					continue;
-				}
-				(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
-			}
-			Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
-			Box.bPressPlacesAGadget = bAnyGadget;
+			StateWhatEachReserves(Box, Ability);
 		}
 		Box.bShortOfFervour = Box.FervourPaidFromHealth <= 0.0f
 			&& !UCataclysmGameplayAbility::FervourCovers(Abilities, Box.FervourCost);

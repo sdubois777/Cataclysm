@@ -1483,11 +1483,10 @@ enum class ECataclysmStatCondition : uint8
 	 * seconds", and Set the Pack On, "Enemies you have damaged in the last 2
 	 * seconds take 25% more damage from your minions".
 	 *
-	 * THE RECORD `TargetNotYetStruckByYou` READS, WITH THE TIME KEPT, so
-	 * "damaged" means what "a hit" means there, ruled under the owner's
-	 * delegation on 2026-09-23: health, shield or mana absorbed it, and an
-	 * evaded blow does not count. A damage over time tick counts, because it
-	 * reaches the same site.
+	 * "DAMAGED" IS WIDER THAN THE HIT `TargetNotYetStruckByYou` ASKS FOR, since
+	 * 2026-12-23: any damage of yours that health, shield or mana absorbed. A
+	 * damage over time tick, a blow returned and what a row dealt count here and
+	 * are no first hit. An evaded blow does not count (2026-09-23).
 	 *
 	 * "YOU" IS WHOEVER `UCataclysmCombatEvents::AttackerOf` NAMES, which is who
 	 * the record was written for: a minion's blow counts for its summoner only

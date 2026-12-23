@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -577,6 +578,120 @@ bool FCataclysmFirstHitRowsAnswerTest::RunTest(const FString&)
 	TestFalse(TEXT("and does not mark the enemy"), Marked(Enemy, Wearer));
 	TestEqual(TEXT("so the wearer's first hit after it deals nothing"), Wearer.Hit(Enemy, Resolved), 0.0f);
 	TestTrue(TEXT("and the hit after that is dealt"), Wearer.Hit(Enemy, Resolved) > 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstHitHeldFastTest,
+	"Cataclysm.FirstHitAndReach.PressingHeldFastWithItsRowLeavesTheFirstHitForTheBasicAttack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The way play goes: "Using Held Fast strikes every enemy within 5 meters" and "Your first hit against each enemy ignores all
+ * resistances" are worn, Held Fast is pressed, and then the basic attack is. Until 2026-12-23 the row's blow used the first hit
+ * up on every enemy in the circle. The creature resists half of everything.
+ */
+bool FCataclysmFirstHitHeldFastTest::RunTest(const FString&)
+{
+	using namespace CataclysmFirstHitAndReachTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+
+	// What the basic attack takes from the enemy after Held Fast has been pressed, with the first hit's bonus worn or not.
+	const auto TakenByTheBasicAttack = [this](bool bBonus) -> float
+	{
+		UWorld* World = MakeWorld();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return 0.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Enemy = CreatureAt(World, FVector(1.5f * M, 0, 0));
+		if (!TestTrue(TEXT("set-up: the wearer and a creature"), Wearer.IsComplete() && Enemy))
+		{
+			return 0.0f;
+		}
+		// NO CLIP, so the basic attack lands where its use starts.
+		Wearer.Character->GetMesh()->SetAnimInstanceClass(nullptr);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+		Enemy->GetAbilitySystemComponent()->SetNumericAttributeBase(
+			UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 50.0f);
+
+		const auto Grant = [&Wearer](UClass* Class, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags)
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				Wearer.AbilitySystem->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Wearer.Character);
+			const FGameplayAbilitySpec* Spec = Wearer.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmSkillTemplate* Made = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Made)
+			{
+				Made->Params = UCataclysmSkillShapes::ParseParams(Cell);
+				Made->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+			}
+			return Made;
+		};
+		UCataclysmSkillTemplate* HeldFast = Grant(UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support,
+			TEXT("Duration=10; Interval=1; Radius=12; Burn=1; MoreDamagePer=10; ScalingSource=Pinned"),
+			TEXT("Item.Weapon.Spear, Element.Demonic, Type.Buff, Slot.Support"));
+		UCataclysmSkillTemplate* Basic = Grant(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::BasicAttack,
+			TEXT("Radius=2.5; Angle=120; MaxTargets=1"), TEXT("Type.Melee"));
+		if (!TestTrue(TEXT("set-up: Held Fast and a basic attack"), HeldFast && Basic))
+		{
+			return 0.0f;
+		}
+
+		// "Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage", at its top, as its row is written.
+		FCataclysmPoolAction Nova;
+		Nova.Event = FName(TEXT("skill_use"));
+		Nova.Pool = FName(UCataclysmAbilitySystemComponent::SmiteNearbyAction);
+		Nova.Nearby = ECataclysmNearbyAction::Smite;
+		Nova.Percent = 100.0f;
+		Nova.TriggerKey = FName(TEXT("First_hit_test:Held_Fast"));
+		Nova.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Spear, Element.Demonic, Slot.Support"));
+		Wearer.AbilitySystem->SetPoolActions({Nova});
+		if (bBonus)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = 100.0f;
+			Row.Condition = ECataclysmStatCondition::TargetNotYetStruckByYou;
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			Inputs.FindOrAdd(FName(TEXT("penetration"))).Modifiers = {Row};
+			Wearer.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		}
+		int32 FirstHits = 0;
+		Wearer.AbilitySystem->OnActionEvent.AddLambda([&FirstHits](FName Raised)
+		{
+			FirstHits += Raised == FName(TEXT("first_hit_dealt")) ? 1 : 0;
+		});
+
+		const auto TakenBy = [&Wearer, Enemy, this](const UCataclysmSkillTemplate* Skill)
+		{
+			const float Before = HealthOf(Enemy);
+			TestTrue(TEXT("set-up: the skill is used"), Wearer.AbilitySystem->TryActivateAbility(
+				Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
+			return Before - HealthOf(Enemy);
+		};
+		TestTrue(TEXT("set-up: Held Fast's row strikes the enemy"), TakenBy(HeldFast) > 0.0f);
+		TestFalse(TEXT("**which leaves the first hit on it unused**"), Marked(Enemy, Wearer));
+		TestEqual(TEXT("and announces no first hit"), FirstHits, 0);
+		const UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
+		TestTrue(TEXT("though the wearer has damaged it a moment ago"),
+				 Theirs && Theirs->SecondsSinceStruckBy(Wearer.AbilitySystem) >= 0.0f);
+
+		const float Taken = TakenBy(Basic);
+		TestEqual(TEXT("**the basic attack after it is announced as the first hit**"), FirstHits, 1);
+		TestTrue(TEXT("and uses it up"), Marked(Enemy, Wearer));
+		return Taken;
+	};
+
+	const float Plain = TakenByTheBasicAttack(/*bBonus=*/false);
+	const float WithTheBonus = TakenByTheBasicAttack(/*bBonus=*/true);
+	TestTrue(*FString::Printf(TEXT("**and it has the bonus** (%.1f, without the row %.1f)"), WithTheBonus, Plain),
+			 Plain > 0.0f && WithTheBonus > Plain * 1.5f);
 	return true;
 }
 
