@@ -369,8 +369,11 @@ class System:
             tool("AddRenderer", newRendererLocation=self.at(name),
                  rendererClass=asset("/Script/Niagara.NiagaraLightRendererProperties"))
             # WITHOUT IT the light weakens with the square of the distance and needs a brightness in the thousands.
+            # IN A CALL OF ITS OWN: 5.9 refuses `DefaultExponent` until an earlier call has turned this off (2026-12-22).
             tool("SetRendererData", rendererRef=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
-                "bUseInverseSquaredFalloff": False, "bAlphaScalesBrightness": True, "DefaultExponent": 2.0})})
+                "bUseInverseSquaredFalloff": False})})
+            tool("SetRendererData", rendererRef=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
+                "bAlphaScalesBrightness": True, "DefaultExponent": 2.0})})
             return
         if spec.get("floor"):
             self.parameters(name, {"Particles.SpriteFacing": (VECTOR, {"x": 0.0, "y": 0.0, "z": 1.0}),
