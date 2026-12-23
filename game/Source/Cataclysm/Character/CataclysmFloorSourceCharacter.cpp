@@ -4,7 +4,10 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Engine/World.h"
 #include "NavigationSystem.h"
 
@@ -82,4 +85,66 @@ ACataclysmEnemyCharacter* ACataclysmFloorSourceCharacter::RaiseFor(ACataclysmCha
 	// NOT SAVED, as a floor source a rule raises is not (`CataclysmSaveGather.cpp`): a reloaded boss raises its own.
 	Source->bRaisedByARule = true;
 	return Source;
+}
+
+void ACataclysmFloorSourceCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	Look = UCataclysmPlacedThingLook::PutOn(*this, FCataclysmPlacedThings::OfCreature(GetClass()),
+											Capsule ? Capsule->GetUnscaledCapsuleHalfHeight() : 0.0f, PlaceholderBody);
+}
+
+void ACataclysmFloorSourceCharacter::HealthChanged()
+{
+	Super::HealthChanged();
+	ShowItsState();
+}
+
+void ACataclysmFloorSourceCharacter::ShowAwake(bool bNow)
+{
+	bLooksAwake = bNow;
+	ShowItsState();
+}
+
+void ACataclysmFloorSourceCharacter::ShowProgress(float Now)
+{
+	if (Look)
+	{
+		Look->SetProgress(Now);
+	}
+}
+
+void ACataclysmFloorSourceCharacter::ShowUsedUp()
+{
+	bLooksUsedUp = true;
+	ShowItsState();
+}
+
+void ACataclysmFloorSourceCharacter::ShowItsState()
+{
+	const UAbilitySystemComponent* Its = Look ? GetAbilitySystemComponent() : nullptr;
+	if (!Its)
+	{
+		return;
+	}
+	// A BLOW WAKES IT TOO, so it answers the first one.
+	const float Health = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const float Most = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	Look->SetState(bLooksUsedUp ? ECataclysmPlacedState::Gone
+		: Health < 0.5f * Most ? ECataclysmPlacedState::Damaged
+		: bLooksAwake || Health < Most ? ECataclysmPlacedState::Awake : ECataclysmPlacedState::Unused);
+}
+
+void ACataclysmFloorSourceCharacter::HandleDeath()
+{
+	// REMEMBERED BEFORE, for the death takes the actor away.
+	const bool bWasDead = UCataclysmSkillEffects::IsDead(this);
+	const FCataclysmPlacedMemory Was = ACataclysmPlacedWreck::Remember(this);
+	Super::HandleDeath();
+	if (!bWasDead && UCataclysmSkillEffects::IsDead(this)
+		&& ACataclysmPlacedWreck::Leave(Was, ECataclysmPlacedState::Gone, /*bAtOnce=*/false))
+	{
+		SetActorHiddenInGame(true);
+	}
 }

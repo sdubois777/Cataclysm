@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmFloorObject.h"
 
 #include "Components/SceneComponent.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "EngineUtils.h"
 
 ACataclysmFloorObject::ACataclysmFloorObject()
@@ -10,6 +11,19 @@ ACataclysmFloorObject::ACataclysmFloorObject()
 	// NOTHING TICKS. The HUD asks for it each frame and the game mode answers a choice; it does nothing on its own.
 	PrimaryActorTick.bCanEverTick = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void ACataclysmFloorObject::PutOnItsLook()
+{
+	if (!Look)
+	{
+		Look = UCataclysmPlacedThingLook::PutOn(*this, FCataclysmPlacedThings::OfRule(RuleKey, Kind), /*FloorBelowCm=*/0.0f);
+	}
+}
+
+float ACataclysmFloorObject::NameHeight() const
+{
+	return Look && Look->IsShown() ? Look->Row()->HeightCm + NameAboveTheModelCm : NameHeightCm;
 }
 
 const FCataclysmFloorObjectChoice* ACataclysmFloorObject::ChoiceOf(FName ChoiceKey) const

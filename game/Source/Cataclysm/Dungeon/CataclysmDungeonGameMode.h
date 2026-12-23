@@ -4217,10 +4217,11 @@ public:
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
 
 	/**
-	 * Where a rule standing an altar at the floor's exit puts it: THE EXIT CELL FOR THE FIRST, and for each after it the
-	 * next walkable cell beside the exit, so two altars never share a cell. The first is the earliest in a fixed order
-	 * of such rows the floor carries: Blood Altar, then Forced Tithes, then Pact of Temptation, then Sanctioned
-	 * Passage's Divine Gate. Issues #1820 and #41.
+	 * Where a rule standing an altar at the floor's exit puts it: ON A WALKABLE CELL BESIDE THE STAIRS, NEVER IN THEM, the
+	 * cells furthest from the entrance first, so none stands in the player's way to the stairs. Each rule has a cell of its
+	 * own, in a fixed order of such rows the floor carries: Blood Altar (which still stands on the exit itself), then
+	 * Forced Tithes, then Pact of Temptation, then Sanctioned Passage's Divine Gate. Issues #1820 and #41; beside the
+	 * stairs since 2026-12-23.
 	 */
 	FVector ExitAltarWorld(FName RuleKey) const;
 	TArray<ACataclysmEnemyCharacter*> GrimTotemElitesStanding() const;

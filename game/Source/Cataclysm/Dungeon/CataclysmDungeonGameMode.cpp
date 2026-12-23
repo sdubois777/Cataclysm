@@ -8,6 +8,7 @@
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 
 #include "AbilitySystem/CataclysmRegeneration.h"
 
@@ -148,6 +149,43 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/Class.h"
+
+namespace
+{
+	/** What stays of a floor object this choice used up. */
+	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, bool bAtOnce)
+	{
+		const bool bOther = Was.IsSet() && !ChoiceKey.IsNone() && Was.Row->OtherChoice == ChoiceKey;
+		ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+	}
+
+	/** The banner held long enough: a second cloth. */
+	void DungeonGameModeShowTheBannerHeld(const UWorld* World, bool bAtOnce)
+	{
+		if (const ACataclysmPlacedWreck* Banner =
+				ACataclysmPlacedWreck::Of(World, FName(UCataclysmDungeonModifierEffects::WarBannerKey), 0))
+		{
+			Banner->Look->SetState(ECataclysmPlacedState::Other, bAtOnce);
+		}
+	}
+
+	/** A thing a load takes away because it was broken before the save, and what lies there of it. */
+	void DungeonGameModeBreakForALoad(ACataclysmEnemyCharacter* Thing)
+	{
+		if (Thing)
+		{
+			ACataclysmPlacedWreck::Leave(ACataclysmPlacedWreck::Remember(Thing), ECataclysmPlacedState::Gone,
+										 /*bAtOnce=*/true);
+			Thing->Destroy();
+		}
+	}
+
+	/** A floor source as what it is, for what its rule says about its look. */
+	ACataclysmFloorSourceCharacter* DungeonGameModeSource(const TWeakObjectPtr<ACataclysmEnemyCharacter>& Thing)
+	{
+		return Cast<ACataclysmFloorSourceCharacter>(Thing.Get());
+	}
+}
 
 namespace
 {
@@ -7223,6 +7261,18 @@ void ACataclysmDungeonGameMode::StepNecroticBloom()
 	for (FNecroticBloom& One : NecroticBlooms)
 	{
 		One.SecondsSinceLastWave += BeatSeconds;
+		// OPEN FROM ITS FIRST WAVE, AND ITS PETALS FALL WITH THE LAST.
+		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Flower))
+		{
+			if (One.Waves >= Effects::NecroticBloomMostWaves)
+			{
+				Seen->ShowUsedUp();
+			}
+			else
+			{
+				Seen->ShowAwake(One.Waves > 0);
+			}
+		}
 		if (!Effects::NecroticBloomWaveIsDue(One.SecondsSinceLastWave, One.Waves))
 		{
 			continue;
@@ -8775,6 +8825,15 @@ void ACataclysmDungeonGameMode::StepObsidianSarcophagi(ACataclysmPlayerCharacter
 		}
 		const FVector Where = Coffin->GetActorLocation();
 		Coffins.Add(Where);
+		// ITS BANDS BREAK WITH THE DEATHS COUNTED, AND IT STANDS OPEN ONCE ITS LORD CAME. On the beat, so a load's too.
+		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Coffin))
+		{
+			Seen->ShowProgress(static_cast<float>(One.Deaths) / Effects::ObsidianSarcophagiDeathsForTheLord);
+			if (One.bLordCame)
+			{
+				Seen->ShowUsedUp();
+			}
+		}
 		if (!One.Zone.Get() && Source)
 		{
 			One.Zone = ACataclysmGroundZone::SpawnForTheFloor(
@@ -9138,6 +9197,11 @@ void ACataclysmDungeonGameMode::StepPortalUnleashing()
 
 		// THE CLOCK RUNS WHILE THE CAP IS FULL, so a creature killed after ten seconds is replaced on the next beat.
 		One.SecondsSinceLastSent += BeatSeconds;
+		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, and until it has come.
+		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Portal))
+		{
+			Seen->ShowAwake(Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + 2.0f, One.Sent.Num()));
+		}
 		if (!Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent, One.Sent.Num()))
 		{
 			continue;
@@ -12786,10 +12850,7 @@ void ACataclysmDungeonGameMode::CloseTheRiftAt(int32 Index, bool bDestroyTheRift
 	// A RIFT KILLED IN PLAY GOES AS EVERY CREATURE GOES, through its death; one a load closes is destroyed here.
 	if (bDestroyTheRift)
 	{
-		if (ACataclysmEnemyCharacter* Rift = One.Rift.Get())
-		{
-			Rift->Destroy();
-		}
+		DungeonGameModeBreakForALoad(One.Rift.Get());
 	}
 	if (ACataclysmGroundZone* Zone = One.Zone.Get())
 	{
@@ -12860,6 +12921,13 @@ void ACataclysmDungeonGameMode::StepAbyssalRifts(
 		// the cap is full, so a hunter killed after three seconds is replaced on the next beat.
 		One.SecondsAlive += BeatSeconds;
 		One.SecondsSinceLastSent += BeatSeconds;
+		// ITS TEAR WIDENS UNTIL IT IS AT ITS STRONGEST, and it is awake from its first hunter on.
+		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Rift))
+		{
+			Seen->ShowProgress(One.SecondsAlive
+				/ (Effects::AbyssalRiftsSecondsPerStrengthStep * Effects::AbyssalRiftsMostStrengthSteps));
+			Seen->ShowAwake(One.SecondsAlive >= Effects::AbyssalRiftsSecondsBetweenHunters);
+		}
 		Steps = FMath::Max(Steps, Effects::AbyssalRiftsStrengthStepsFor(One.SecondsAlive));
 		if (!Effects::AbyssalRiftsHunterIsDue(One.SecondsSinceLastSent, One.Sent.Num()))
 		{
@@ -15828,6 +15896,8 @@ ACataclysmFloorObject* ACataclysmDungeonGameMode::PlaceFloorObjectAt(FName RuleK
 	Object->RuleKey = RuleKey;
 	Object->DisplayName = DisplayName;
 	Object->Prompt = Prompt;
+	// NOTHING FOR A RULE OF SEVERAL KINDS, which puts it on itself once it has drawn the kind.
+	Object->PutOnItsLook();
 	return Object;
 }
 
@@ -15991,6 +16061,8 @@ void ACataclysmDungeonGameMode::PlaceTheRelics()
 										 FMath::RoundToInt(Effects::BattlefieldRelicsSeconds),
 										 Effects::BattlefieldRelicsSpiritCount);
 		Relic->Choices = {Activate};
+		Relic->Kind = FName(Effects::BattlefieldRelicKindName(Kind));
+		Relic->PutOnItsLook();
 		BattlefieldRelics.Add(Relic);
 		BattlefieldRelicKinds.Add(Kind);
 	}
@@ -16554,6 +16626,7 @@ void ACataclysmDungeonGameMode::StepWarBanner(ACataclysmPlayerCharacter* Player,
 			if (WarBannerHeldSeconds >= Effects::WarBannerHoldSeconds - KINDA_SMALL_NUMBER)
 			{
 				bWarBannerHeld = true;
+				DungeonGameModeShowTheBannerHeld(GetWorld(), /*bAtOnce=*/false);
 				UE_LOG(LogCataclysm, Log, TEXT("War Banner: held on floor %d; the waves stop"), FloorNumber);
 			}
 			else if (WarBannerSecondsSinceWave >= Effects::WarBannerWaveEverySeconds - KINDA_SMALL_NUMBER)
@@ -16664,25 +16737,32 @@ FVector ACataclysmDungeonGameMode::ExitAltarWorld(FName RuleKey) const
 		}
 		Place += FloorBrief.Modifiers.Contains(Row) ? 1 : 0;
 	}
-	if (Place == 0)
-	{
-		return CurrentFloor->ExitWorld();
-	}
+	// THE BLOOD ALTAR HAS NO OBJECT YET AND STANDS ON THE STAIRS; its cell here waits for its model.
 
-	// AND EACH AFTER THE FIRST ON THE NEXT WALKABLE CELL BESIDE THE EXIT, in a fixed order, so the same floor puts them
-	// in the same places. An exit with no such cell keeps the exit, which a floor's plan does not produce.
+	// ALL OF THEM BESIDE THE STAIRS AND NEVER IN THEM, which are as wide as a cell; and THE FURTHEST FROM THE ENTRANCE
+	// FIRST, so none stands on the way the player comes. The coordinating session's ruling of 2026-12-23. In a fixed
+	// order where two are as far, so the same floor puts them in the same places.
 	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
-	const FIntPoint Beside[] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1),
-								FIntPoint(1, 1), FIntPoint(-1, 1), FIntPoint(1, -1), FIntPoint(-1, -1)};
-	int32 Found = 0;
-	for (const FIntPoint& Step : Beside)
+	const TArray<int32> Walked = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	const FIntPoint Steps[] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1),
+							   FIntPoint(1, 1), FIntPoint(-1, 1), FIntPoint(1, -1), FIntPoint(-1, -1)};
+	TArray<FIntPoint> Beside;
+	for (const FIntPoint& Step : Steps)
 	{
-		const FIntPoint Cell = Plan.Exit + Step;
-		if (Plan.IsFloor(Cell) && ++Found == Place)
+		if (Plan.IsFloor(Plan.Exit + Step))
 		{
-			return CurrentFloor->WorldOfCell(Cell);
+			Beside.Add(Plan.Exit + Step);
 		}
 	}
+	Beside.StableSort([&Plan, &Walked](const FIntPoint& A, const FIntPoint& B)
+	{
+		return Walked[Plan.IndexOf(A)] > Walked[Plan.IndexOf(B)];
+	});
+	if (Beside.IsValidIndex(Place))
+	{
+		return CurrentFloor->WorldOfCell(Beside[Place]);
+	}
+	// AN EXIT WITH FEWER CELLS KEEPS THE EXIT, which a floor's plan does not produce.
 	return CurrentFloor->ExitWorld();
 }
 
@@ -17248,6 +17328,7 @@ bool ACataclysmDungeonGameMode::ChooseAtFloorObject(ACataclysmFloorObject* Objec
 	// THE OBJECT'S RULE AND PLACEMENT INDEX READ BEFORE THE CHOICE ACTS, which may destroy it. Issue #753, Group 3b.
 	const FName UsedRule = IsValid(Object) ? Object->RuleKey : NAME_None;
 	const int32 UsedIndex = IsValid(Object) ? Object->PlacementIndex : INDEX_NONE;
+	const FCataclysmPlacedMemory Was = ACataclysmPlacedWreck::Remember(Object);
 
 	const bool bActed = ChooseAtFloorObjectForItsRule(Object, ChoiceKey);
 	if (bActed && bPriced && AbilitySystem)
@@ -17258,6 +17339,11 @@ bool ACataclysmDungeonGameMode::ChooseAtFloorObject(ACataclysmFloorObject* Objec
 	if (bActed && UsedIndex != INDEX_NONE)
 	{
 		UsedFloorObjects.Add({UsedRule, UsedIndex, ChoiceKey});
+	}
+	// AND WHAT IT LEAVES STAYS ON THE FLOOR, once its rule has taken the object away.
+	if (bActed && !IsValid(Object))
+	{
+		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, /*bAtOnce=*/false);
 	}
 	return bActed;
 }
@@ -17345,6 +17431,10 @@ void ACataclysmDungeonGameMode::RestoreFloorChoices(const FCataclysmSavedFloorCh
 	{
 		bWarBannerHeld = Choices.bWarBannerHeld;
 		WarBannerHeldSeconds = Choices.WarBannerHeldSeconds;
+		if (bWarBannerHeld)
+		{
+			DungeonGameModeShowTheBannerHeld(GetWorld(), /*bAtOnce=*/true);
+		}
 	}
 	bRealityGiftTaken = Choices.bRealityGiftTaken;
 	bRealityChamberRewardGiven = Choices.bRealityChamberRewardGiven;
@@ -17504,6 +17594,7 @@ bool ACataclysmDungeonGameMode::MarkFloorObjectUsed(FName Rule, int32 Index, FNa
 	{
 		return false;
 	}
+	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, /*bAtOnce=*/true);
 	Object->Destroy();
 	return true;
 }
@@ -21193,10 +21284,7 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	{
 		if (RiftAltarsHere.IsValidIndex(Index))
 		{
-			if (ACataclysmEnemyCharacter* Altar = RiftAltarsHere[Index].Get())
-			{
-				Altar->Destroy();
-			}
+			DungeonGameModeBreakForALoad(RiftAltarsHere[Index].Get());
 		}
 	}
 

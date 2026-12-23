@@ -38,6 +38,7 @@
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmBonePyreCharacter.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 // For the Death modifiers on any wearer, issue #2899: the rows Wearer of the Dead lends.
@@ -2918,6 +2919,7 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 	}
 
 	Pyre->PyreFuseSecondsLeft -= StepSeconds;
+	Pyre->ShowProgress(1.0f - Pyre->PyreFuseSecondsLeft / FuneralPyreFuseSeconds);
 	if (Pyre->PyreFuseSecondsLeft > KINDA_SMALL_NUMBER)
 	{
 		return 0;
@@ -2955,7 +2957,8 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 
 	// GONE AT ONCE, AND REMOVED RATHER THAN KILLED: it was not destroyed by anyone, so no death is announced, nothing
 	// is credited and nothing is dropped. Hidden and its collision off now; the actor goes on the next tick, as a
-	// creature with no death clip does, because this runs inside the pyre's own step.
+	// creature with no death clip does, because this runs inside the pyre's own step. Its bones lie there a moment.
+	ACataclysmPlacedWreck::Leave(ACataclysmPlacedWreck::Remember(Pyre), ECataclysmPlacedState::Gone, /*bAtOnce=*/false);
 	Pyre->SetActorHiddenInGame(true);
 	Pyre->SetActorEnableCollision(false);
 	World = Pyre->GetWorld();

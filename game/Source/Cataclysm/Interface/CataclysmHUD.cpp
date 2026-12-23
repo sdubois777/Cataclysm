@@ -2338,7 +2338,7 @@ void ACataclysmHUD::DrawFloorObjectNames()
 	for (ACataclysmFloorObject* Object : Nearby)
 	{
 		const FVector Screen = Project(
-			Object->GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmFloorObject::NameHeightCm),
+			Object->GetActorLocation() + FVector(0.0f, 0.0f, Object->NameHeight()),
 			/*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{

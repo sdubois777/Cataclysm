@@ -18,8 +18,8 @@
  *
  * IT DOES NOTHING. No brain (`AutoPossessAI` is disabled and there is no controller class), so it never
  * moves, turns, attacks or uses an ability: `AttackTarget` and `UseEnemyAbility` are only ever called by
- * a brain, and `EnemyAbilities` is the base's empty list. It wears the base enemy's placeholder cylinder,
- * which is engine content and not art.
+ * a brain, and `EnemyAbilities` is the base's empty list. It wears the model of its row in
+ * `CataclysmPlacedThingRows.cpp`, and the base enemy's placeholder cylinder until that model is in the game.
  *
  * NO ARCHETYPE ROW. A class naming one must name a row of `game/Data/EnemyArchetypes.csv`, which is
  * generated from the design workbook, so this one names none, as the base class does. The save system
@@ -51,4 +51,30 @@ public:
 	static ACataclysmEnemyCharacter* RaiseFor(ACataclysmCharacterBase* Raiser,
 											  TSubclassOf<ACataclysmEnemyCharacter> SourceClass, const FVector& Wanted,
 											  float HealthFraction);
+
+	/**
+	 * What its rule says about its look: whether it has begun something at it, how far its count is from 0 to 1, and that
+	 * it is used up while it still stands. Below half its health it looks damaged by itself, and its death leaves a wreck.
+	 * Nothing without a model.
+	 */
+	void ShowAwake(bool bNow);
+	void ShowProgress(float Now);
+	void ShowUsedUp();
+
+	const class UCataclysmPlacedThingLook* GetLook() const { return Look; }
+
+	virtual void HandleDeath() override;
+	virtual void HealthChanged() override;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void ShowItsState();
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UCataclysmPlacedThingLook> Look;
+
+	bool bLooksAwake = false;
+	bool bLooksUsedUp = false;
 };
