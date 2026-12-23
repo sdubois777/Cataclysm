@@ -494,6 +494,8 @@ void ACataclysmGroundLook::AddStone(UStaticMesh* Shape, const FTransform& Where,
 		Drawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Drawn->SetGenerateOverlapEvents(false);
 		Drawn->SetCanEverAffectNavigation(false);
+		// THE HOLE IS NOT PAINTED ON THE SLAB that leans in it.
+		Drawn->SetReceivesDecals(false);
 		Drawn->SetNumCustomDataFloats(6);
 		Stones.Add(Drawn);
 	}
