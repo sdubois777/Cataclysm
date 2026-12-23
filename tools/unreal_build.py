@@ -130,6 +130,16 @@ EDITOR_CMD = ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.e
 MCP_SERVER_OFF = ("-ini:EditorPerProjectUserSettings:"
                   "[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False")
 
+#: The console command every test editor runs before its tests. The engine holds an editor to 120 frames a second
+#: (`BaseEngine.ini`), and a test ends only as a frame ends, so a quick one waited longer than it worked. MEASURED
+#: 2026-12-21 on `Cataclysm.Skills.`, 285 tests: 7.3 s at 120 frames a second and 3.6 s at 1000. No test of this project
+#: waits for frames. The engine keeps no console variable set this way.
+MANY_FRAMES_A_SECOND = "t.MaxFPS 1000"
+
+#: How every build, editor and package is started: below normal priority, so a game the owner plays meanwhile gets the
+#: processor first. The compilers inherit it from UnrealBuildTool. 0, which changes nothing, where Windows is not.
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
 DEFAULT_TARGET = "CataclysmEditor"
 DEFAULT_PLATFORM = "Win64"
 DEFAULT_CONFIGURATION = "Development"
@@ -835,7 +845,8 @@ def run_build_once(target: str, platform: str, configuration: str,
     completed = subprocess.run(
         [str(BUILD_BATCH_FILE), target, platform, configuration,
          f"-Project={PROJECT_FILE}", "-WaitMutex"],
-        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False,
+        creationflags=BELOW_NORMAL)
 
     combined = completed.stdout + completed.stderr
     result, compiled, up_to_date, actions = parse_build_output(combined)
@@ -1094,7 +1105,7 @@ def test_editor_command(prefix: str, *, before: str = "") -> list[str]:
     """What starts a headless editor that runs the tests `prefix` names and exits. `unreal_parallel.py` starts its
     editors with this and its own additions. `before` is an `Automation` subcommand to run first, ending in ";"."""
     return [str(EDITOR_CMD), str(PROJECT_FILE),
-            f"-ExecCmds=Automation {before}RunTests {prefix}",
+            f"-ExecCmds={MANY_FRAMES_A_SECOND},Automation {before}RunTests {prefix}",
             "-unattended", "-nopause", "-nosplash", "-nullrhi",
             "-testexit=Automation Test Queue Empty", "-log",
             # NO MCP SERVER IN THE TEST EDITOR, so no Claude session can connect to it and fail a test. Issue #2745.
@@ -1113,7 +1124,7 @@ def run_editor(command: Sequence[str], timeout: float | None = None) -> int:
     `unreal_parallel.start_editor`, refuse one.
     """
     return subprocess.run(command, capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout,
-                          check=False).returncode
+                          check=False, creationflags=BELOW_NORMAL).returncode
 
 
 def run_automation_tests(prefix: str = "Cataclysm",

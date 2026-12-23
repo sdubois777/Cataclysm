@@ -625,6 +625,76 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	return true;
 }
 
+bool ACataclysmPlayerCharacter::HoldSkillMovement(FName SkillRow)
+{
+	if (!FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Held, 0))
+	{
+		return false;
+	}
+	HeldMovements.Remove(SkillRow);
+	HeldMovements.Add(SkillRow);
+	GetWorldTimerManager().SetTimer(HeldMovementTimer, this, &ACataclysmPlayerCharacter::KeepTheHeldMovement,
+									HeldMovementAskedEverySeconds, /*bLoop=*/true);
+	KeepTheHeldMovement();
+	return true;
+}
+
+bool ACataclysmPlayerCharacter::LetGoOfSkillMovement(FName SkillRow)
+{
+	if (HeldMovements.Remove(SkillRow) == 0)
+	{
+		return false;
+	}
+	UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const bool bWasSeen = AnimInstance && HeldMontageIsOf == SkillRow && HeldMontage.IsValid()
+		&& AnimInstance->Montage_IsActive(HeldMontage.Get());
+	if (bWasSeen)
+	{
+		AnimInstance->Montage_Stop(AttackBlendOutSeconds, HeldMontage.Get());
+	}
+	if (HeldMovements.IsEmpty())
+	{
+		GetWorldTimerManager().ClearTimer(HeldMovementTimer);
+	}
+	return bWasSeen;
+}
+
+void ACataclysmPlayerCharacter::KeepTheHeldMovement()
+{
+	UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (HeldMovements.IsEmpty() || !AnimInstance)
+	{
+		return;
+	}
+	// EVERY OTHER MOVEMENT COMES FIRST, and one that has begun to blend out is over. A stance held longer gives way to a newer one.
+	const FName Skill = HeldMovements.Last();
+	const FAnimMontageInstance* const Playing = AnimInstance->GetActiveMontageInstance();
+	if (Playing && (Playing->Montage != HeldMontage.Get() || HeldMontageIsOf == Skill))
+	{
+		return;
+	}
+	const FCataclysmSkillMovement* const Movement = FCataclysmSkillMovements::Find(Skill, ECataclysmMovementPart::Held, 0);
+	UAnimSequence* const Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : nullptr;
+	if (!Clip)
+	{
+		return;
+	}
+	const FCataclysmItem* InRightHand = nullptr;
+	const FCataclysmItem* InLeftHand = nullptr;
+	WeaponsInHands(Equipment, InRightHand, InLeftHand);
+	const bool bLefts = MovesTheLeft(*Movement, WeaponTypeOf(InRightHand), WeaponTypeOf(InLeftHand), /*bLeftIsNext=*/false);
+	UAnimMontage* const Montage = AnimInstance->PlaySlotAnimationAsDynamicMontage(
+		Clip, bLefts ? LeftHandSlotName : AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds, /*InPlayRate=*/1.0f);
+	HeldMontage = Montage;
+	HeldMontageIsOf = Skill;
+	if (Montage)
+	{
+		// ROUND AND ROUND: the one section such a montage has follows itself, so it never blends out by itself.
+		static const FName TheOnlySection(TEXT("Default"));
+		AnimInstance->Montage_SetNextSection(TheOnlySection, TheOnlySection, Montage);
+	}
+}
+
 void ACataclysmPlayerCharacter::StopTheMovement(float BlendOutSeconds)
 {
 	if (UAnimInstance* const AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
@@ -1226,6 +1296,17 @@ void ACataclysmPlayerCharacter::StopFacingTheAim()
 		FacesTheAimOf.Reset();
 		FacesTheAimUntil = 0.0;
 		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+}
+
+void ACataclysmPlayerCharacter::BreakOffTheSwing()
+{
+	StopFacingTheAim();
+	++SwingsBrokenOff;
+	// THE CLIP OF A LEAP IN THE AIR IS NO SWING: it plays to the landing, whatever other use gives up its blow meanwhile.
+	if (!UCataclysmMovementSkill::IsInTheAir(this))
+	{
+		StopTheMovement(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds);
 	}
 }
 
@@ -1941,10 +2022,9 @@ void ACataclysmPlayerCharacter::OnSkillWasUsed(
 			// Magnum Opus's skills, and ON THE NEXT TICK for its reason; who is near is asked then.
 			if (UCataclysmHordeAscendant::Holds(this))
 			{
-				const FVector Aimed = Notice.Aim;
-				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used, Aimed]()
+				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used]()
 				{
-					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed);
+					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used);
 				}));
 			}
 		}

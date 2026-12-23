@@ -19,7 +19,7 @@ enum class ECataclysmVisualMoment : uint8
 	Way,
 	/** Where the user came out. */
 	Arrive,
-	/** On what a blow of it struck; for a buff, on the user at each blow the buff asks for. */
+	/** On what a blow or a shot of it struck; for a buff, on the user at each blow the buff asks for, or once for each attack when it asks for none. */
 	Hit,
 	/** On the user's body for as long as the skill lasts. */
 	While,
@@ -38,7 +38,7 @@ enum class ECataclysmVisualMoment : uint8
 	/** The last blow of a skill that ends with a greater one. */
 	Finish,
 	// THE REST ARE ASKED FOR ONLY BY A SKILL ENCHANTMENT (`docs/Skill_Looks.md` lists what each looks like).
-	/** On the user's body, which is not drawn, for as long as a blink flies. */
+	/** On the user's body for as long as a blink flies, when that body is not drawn, or a charge runs. */
 	Carried,
 	/** On what a blink that flies crosses. */
 	Crossed,
@@ -76,7 +76,10 @@ enum class ECataclysmVisualMoment : uint8
 	AllRound,
 	// AND THOSE OF THE SHAPES THAT STRIKE NOBODY THEMSELVES, 2026-12-23: a summon, an aura, a curse and what places a trap or a gadget.
 	// An aura's ring is `While`, as wide as it reaches, round whoever carries it; a summon that strikes as it rises draws `Arrive`.
-	/** On the user as its body does it, toward the place it is done to: a summon, a curse, a trap put down, an aura switched on. */
+	/**
+	 * On the user as its body does it, toward the place it is done to: a summon, a curse, a trap put down, an aura switched on.
+	 * FOR A STRIKE, where the strike will be, from the beginning of its swing until its blow falls or is given up (`Place.Seconds`).
+	 */
 	Cast,
 	/** Where a minion, a trap or a gadget arrives, on its body. */
 	Rises,
@@ -84,13 +87,35 @@ enum class ECataclysmVisualMoment : uint8
 	Stands,
 	/** At a place the skill holds open, for as long as it does: a rift. As it closes, `Finish`. */
 	Open,
-	/** On an enemy for as long as it carries what a curse laid, whoever that passed it on from. */
+	/**
+	 * On an enemy for as long as it carries what a curse laid, whoever that passed it on from. And on an enemy inside an aura, for as long as it
+	 * carries what that lays, or for as long as it is inside one that lays nothing.
+	 */
 	Cursed,
 	// AND TWO THINGS A SKILL DOES TO AN ENEMY.
 	/** From where an enemy stood to where the skill has pulled it, on its body. */
 	Dragged,
 	/** On an enemy the skill killed because its blow left it below a share of its health, toward the user. */
 	Eaten,
+	// AND WHAT WAR'S SKILLS NEEDED FIRST, 2026-12-23.
+	/** On the user, toward the attacker, as a blow is blocked during a buff that stores or returns what is blocked. */
+	Blocked,
+	/** On an enemy that the user's store is spent on, away from the user. Larger for a fuller store, when it is sized by a body. */
+	Spent,
+	/** On whoever of the user's side its aura, its buff or its wall helps, the user included, for as long as it does. */
+	Sheltered,
+	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. */
+	LineAhead,
+	// AND WHAT DEATH'S GREATAXE NEEDED, 2026-12-23: three things an enchantment adds.
+	/**
+	 * From where a strike was made, as its blow goes on beyond its reach as a wave: `RadiusCm` is how far it comes and `Seconds` how long that
+	 * takes. A row of `AnyStrike`, or the skill's own; with neither, the sweep of a widened strike.
+	 */
+	Wave,
+	/** Where the user is again when a press brings it back to where its leap began. IT STRIKES NOBODY THERE, so this is not `Arrive`. */
+	Back,
+	/** On ground the skill leaves because an enchantment says so, as wide as that is and for as long as it lies, in place of its flames. */
+	LeftBehind,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -127,7 +152,7 @@ struct FCataclysmVisualPlace
 	/** What it faces, and where the line ends. The same as `At` when it faces nothing. */
 	FVector Toward = FVector::ZeroVector;
 	float RadiusCm = 0.0f;
-	/** The body it is drawn on, or null. */
+	/** The body it is drawn on, or null. For the `Way` of a strike at one enemy, that enemy. */
 	const AActor* Body = nullptr;
 	/** Whether the weapon came from the user's left. An effect that crosses the front is made for one that comes from the right. */
 	bool bFromTheLeft = false;
@@ -137,6 +162,8 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
+	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
+	float Seconds = 0.0f;
 };
 
 /**
@@ -259,7 +286,17 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom,
 						   TConstArrayView<FGameplayTag> KeptBy = {}, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
 
-	/** Puts a skill's effects of a moment at a place, `RadiusCm` wide. They go on until the caller ends them with `EndLasting`. */
+	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
+	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);
+
+	/** How large that is, times its made size: a store that was nearly empty is seen, and a full one is more than twice as large. */
+	static float SpentTimesAsLarge(float ShareOfWhatItHolds);
+
+	/** Puts a skill's effects of a moment at a place. They go on until the caller ends them with `EndLasting`. */
+	static TArray<TWeakObjectPtr<UObject>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
+																	ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place);
+
+	/** The same at a point, `RadiusCm` wide and facing as the user does. */
 	static TArray<TWeakObjectPtr<UObject>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
 																	ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm);
 
@@ -285,6 +322,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		/** Half a turn about the way it points when the weapon came from the left. */
 		float Roll = 0.0f;
 		bool bMirrored = false;
+		/** As the place gave them. */
+		TWeakObjectPtr<const AActor> Body;
+		float Seconds = 0.0f;
 	};
 
 	/**

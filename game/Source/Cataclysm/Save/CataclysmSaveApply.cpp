@@ -711,6 +711,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		// AND THE SHARE OF ITS TYPE'S HEALTH THAT ROW STATES, for the live re-read (issue #2927); the maximum it was saved
 		// with is written below.
 		Minion->DeployedHealthPercent = PlacedBy.Params.MinionHealthPercent;
+		// AND THE PIN THAT ROW STATES, for a Ballista of a file written before the pin was saved (2026-12-23).
+		Minion->PinSecondsItsBlowsLay = UCataclysmSkillTemplate::PinSecondsStatedBy(PlacedBy.Params);
 	}
 	Minion->LevelFactorOnCreatures = Saved.LevelFactorOnCreatures;
 	Minion->OwnDamagePerHit = Saved.OwnDamagePerHit;
@@ -766,6 +768,11 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		ACataclysmMinion::FBoltedAttack Attack;
 		Attack.Slot = Saved.BoltedAttackSlots[Index];
 		Attack.BlowFigure = Saved.BoltedAttackFigures[Index];
+		Attack.PinSeconds = Saved.BoltedAttackPins.IsValidIndex(Index) ? Saved.BoltedAttackPins[Index] : 0.0f;
+		if (Saved.BoltedAttackDamageOverTime.IsValidIndex(Index))
+		{
+			Attack.DamageOverTimeTags = TagListNamed(Saved.BoltedAttackDamageOverTime[Index].Names);
+		}
 		Minion->BoltedAttacks.Add(Attack);
 	}
 	Minion->GadgetsBoltedIn = FMath::Max(1, Saved.GadgetsBoltedIn);
@@ -783,6 +790,14 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->EffectMagnitudeItsBlowsLay = Saved.EffectMagnitudeItsBlowsLay;
 	Minion->EffectDamageTypeItsBlowsLay = Saved.EffectDamageTypeItsBlowsLay;
 	Minion->DamageOverTimeTagsItsBlowsLay = TagListNamed(Saved.DamageOverTimeTagsItsBlowsLay);
+	Minion->PinSecondsItsBlowsLay = FMath::Max(Minion->PinSecondsItsBlowsLay, Saved.PinSecondsItsBlowsLay);
+	Minion->SkillTrapFacing = Saved.SkillTrapFacing;
+	// A WIRE OF A FILE WRITTEN BEFORE THE WAY IT LIES WAS SAVED lies across the way its player faces now: no row and no other
+	// figure of the file holds the way it was aimed (2026-12-23).
+	if (Minion->SkillTrapFacing.IsNearlyZero() && Minion->IsAWire())
+	{
+		Minion->SkillTrapFacing = Player.GetActorForwardVector().GetSafeNormal2D();
+	}
 
 	if (Saved.SecondsSinceRisen >= 0.0f)
 	{

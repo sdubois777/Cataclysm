@@ -163,7 +163,8 @@ HEAVY_ROWS = (
                           'Swing the greatsword through a wide arc like a tolling bell, giving Necrosis to everything it strikes. Your dead answer the bell: every minion of yours the arc passes through explodes, and every other creature you command strikes the first enemy the arc hit, wherever it is standing.')),
     HeavyRow('Gut Wire', 1.2, cooldown=(0.5, 0), mana=(6, 8), damage=(311, 288),
              params=('PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2',
-                     'PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2'),
+                     # THE CELL SINCE 2026-12-23, `tools/reapply_bug_batch_10_workbook.py`.
+                     'PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2'),
              description=('Slash a razor-thin tripwire across the ground directly in front of you, instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy bleed damage and applies bleed at double its normal damage. Each trap it places reserves 5 Fervour while it stands.',
                           'Slash a razor-thin tripwire across the ground directly in front of you, instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy bleed damage and applies bleed at double its normal damage. Each trap it places reserves 5 Fervour while it stands.')),
     HeavyRow('Haymaker', 1.7, cooldown=(1.5, 0), mana=(15, 12), damage=(234, 312),
@@ -173,9 +174,10 @@ HEAVY_ROWS = (
                           'Wind up and deliver a devastating hook that deals massive damage to a single target and knocks them back 4 meters. If the target hits a wall or obstacle they take an additional 100% weapon damage from the impact.')),
     HeavyRow('Shield Bash', 1.5, cooldown=(1.5, 0), mana=(15, 13), damage=(249, 290),
              params=('Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5',
-                     'Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5'),
+                     # THE CELL AND THE LAST SENTENCE SINCE 2026-12-23, `tools/reapply_bug_batch_10_workbook.py`.
+                     'Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5; BlockedDamageWithin=3'),
              description=('Slam your shield into an enemy with full force, dealing damage and stunning them for 1.5 seconds. If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked.',
-                          'Slam your shield into an enemy with full force, dealing damage and stunning them for 1.5 seconds. If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked.')),
+                          'Slam your shield into an enemy with full force, dealing damage and stunning them for 1.5 seconds. If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the largest amount you blocked in that time.')),
     HeavyRow('Impaler', 1.6, cooldown=(1, 0), mana=(8, 12), damage=(204, 212),
              params=('PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2',
                      'PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2'),

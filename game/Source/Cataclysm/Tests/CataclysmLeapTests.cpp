@@ -645,6 +645,82 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapCutShortTest, "Cataclysm.Leap.CutShortInTheAir
 	return true;
 }
 
+/**
+ * WHAT FOLLOWS A LEAP STARTS WHEN IT HAS LANDED, as behind a swing (`UCataclysmAbilitySystemComponent::CastAfterTheUse`): a leap has no swing
+ * that waits, so it says itself that its blow is to come. It is let go with a leap cut short. And another use's blow that is given up
+ * meanwhile stops no clip of the leap.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmLeapFollowersTest, "Cataclysm.Leap.WhatFollowsItStartsAfterTheLandingAndABlowGivenUpDoesNotStopItsMovement")
+{
+	CATACLYSM_LEAP_WORLD();
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Landing);
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+	if (!TestTrue(TEXT("set-up: an enemy and a leap"), Enemy && Skill))
+	{
+		return false;
+	}
+	Skill->CooldownOverride = 0.0f;
+	FString Order;
+	float LostAsItStarted = 0.0f;
+	const auto Follow = [&]()
+	{
+		UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+		Next.Skill.Name = TEXT("Heavy");
+		Next.Skill.Shape = ECataclysmSkillShape::Strike;
+		Next.Skill.Slot = ECataclysmAbilitySlot::Heavy;
+		Next.Skill.Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360"));
+		Next.Skill.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic, Type.Melee"));
+		Next.Aim = Landing;
+		Next.Then = [&, Enemy](bool bStarted)
+		{
+			Order += bStarted ? TEXT("a") : TEXT("-");
+			LostAsItStarted = LostBy(Enemy);
+		};
+		return Leaper.System->CastAfterTheUse(MoveTemp(Next));
+	};
+
+	if (!TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)) || !TestTrue(TEXT("set-up: and in the air"), Skill->bInTheAir))
+	{
+		return false;
+	}
+	TestTrue(TEXT("what follows it is taken"), Follow());
+	CataclysmTestWorld::RunClock(World, UCataclysmMovementSkill::LeapSeconds * 0.5f);
+	TestEqual(TEXT("NOTHING STARTS IN THE AIR"), Order, FString());
+	TestFalse(TEXT("and it is no key pressed there"), UCataclysmMovementSkill::ItsOwnKeyWaitsInTheAir(Leaper.Player) || Leaper.System->HasASavedPress());
+
+	// ANOTHER USE'S BLOW IS GIVEN UP MEANWHILE.
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(TEXT("Demonic_Greataxe_Movement"), ECataclysmMovementPart::Air, 0);
+	UAnimInstance* Body = Leaper.Player->GetMesh()->GetAnimInstance();
+	if (Movement && Body && FCataclysmSkillMovements::ClipAt(Movement->Path))
+	{
+		Leaper.Player->PlaySkillMovement(TEXT("Demonic_Greataxe_Movement"), ECataclysmMovementPart::Air, 1.0f);
+		Leaper.Player->BreakOffTheSwing();
+		TestNotNull(TEXT("ITS MOVEMENT GOES ON"), Body->GetActiveMontageInstance());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the clip or the body it moves is not here"));
+	}
+
+	CataclysmTestWorld::RunClock(World, UCataclysmMovementSkill::LeapSeconds);
+	TestEqual(TEXT("IT STARTS ONCE THE LEAP HAS LANDED"), Order, FString(TEXT("a")));
+	TestTrue(TEXT("and its blow has fallen by then"), LostAsItStarted > 0.0f);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+
+	// CUT SHORT IN THE AIR.
+	Order.Reset();
+	Leaper.Player->SetActorLocation(FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: it is used again"), Leaper.Leap(Skill)) || !TestTrue(TEXT("set-up: and in the air again"), Skill->bInTheAir))
+	{
+		return false;
+	}
+	Follow();
+	Leaper.System->CancelAbilityHandle(Skill->GetCurrentAbilitySpecHandle());
+	TestEqual(TEXT("WHAT WAITED FOR ITS BLOW IS LET GO"), Order, FString(TEXT("-")));
+	TestEqual(TEXT("and nothing waits any more"), Leaper.System->WhatFollowsTheUseCount(), 0);
+	return true;
+}
+
 /** A trap and a gadget have no body to fly (`bFreeRepeatHasOrigin`), so their blow is not late. */
 CATACLYSM_LEAP_TEST(FCataclysmLeapDeviceTest, "Cataclysm.Leap.ATrapsOrAGadgetsBlowIsNotLate")
 {
@@ -665,6 +741,197 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapDeviceTest, "Cataclysm.Leap.ATrapsOrAGadgetsBl
 	TestFalse(TEXT("nothing is in the air"), UCataclysmMovementSkill::IsInTheAir(Leaper.Player));
 	TestEqual(TEXT("the player's body stays"), Leaper.BodyIsOff(), 0.0f, 0.01f);
 	TestTrue(TEXT("THE BLOW HAS FALLEN ALREADY"), LostBy(Enemy) > 0.0f);
+	TestFalse(TEXT("and the use is over"), Skill->IsActive());
+	return true;
+}
+
+/**
+ * A CHARGE WITHOUT A DURATION TAKES AS LONG AS A LEAP, ALONG THE GROUND. Two enemies stand on its line and one beside it. The character is at
+ * the end at the press, the body is on its way and never above the ground, and the two are struck as it arrives, once. THE CONTROL is the
+ * same charge without a body to run, as a trap casts it: at once, for the same loss.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmChargeRunsTest, "Cataclysm.Leap.AChargeWithoutADurationRunsAndStrikesItsWholeLineAsItArrives")
+{
+	CATACLYSM_LEAP_WORLD();
+	ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(3.0f * M, 0.5f * M, 0.0f));
+	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(6.0f * M, -0.5f * M, 0.0f));
+	ACataclysmEnemyCharacter* Beside = EnemyAt(World, FVector(4.0f * M, 5.0f * M, 0.0f));
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+		ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=8; Radius=1.5; PassesThroughEnemies=1"));
+	if (!TestTrue(TEXT("set-up: three enemies and a charge"), Near && Far && Beside && Skill))
+	{
+		return false;
+	}
+	Skill->CooldownOverride = 0.0f;
+	if (!TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)))
+	{
+		return false;
+	}
+	const float Takes = Skill->ScaledByAttackSpeed(UCataclysmMovementSkill::LeapSeconds);
+	TestTrue(TEXT("it is under way"), Skill->bInTheAir && UCataclysmMovementSkill::IsInTheAir(Leaper.Player));
+	TestTrue(TEXT("the character stands where it ends"), Leaper.FromLanding() < 0.5f * M);
+	TestTrue(TEXT("and its body is drawn where the charge began"), Leaper.BodyIsOff() > 7.0f * M);
+	TestEqual(TEXT("NOBODY IS STRUCK AT THE PRESS"), LostBy(Near) + LostBy(Far), 0.0f);
+
+	CataclysmTestWorld::RunClock(World, Takes * 0.5f, Takes * 0.1f);
+	Leaper.Player->Tick(0.01f);
+	TestTrue(TEXT("half way the body is on the line"), Leaper.BodyIsOff() > 2.0f * M && Leaper.BodyIsOff() < 6.0f * M);
+	TestEqual(TEXT("AND ON THE GROUND"), Leaper.Player->GetMesh()->GetRelativeLocation().Z, Leaper.BodyRests.Z, 0.1);
+
+	CataclysmTestWorld::RunClock(World, Takes * 0.7f, Takes * 0.1f);
+	const float NearLost = LostBy(Near);
+	const float FarLost = LostBy(Far);
+	TestTrue(TEXT("BOTH ON THE LINE ARE STRUCK AS IT ARRIVES"), NearLost > 0.0f && FarLost > 0.0f);
+	TestEqual(TEXT("and not the one beside it"), LostBy(Beside), 0.0f);
+	TestEqual(TEXT("the body is back on the character"), Leaper.BodyIsOff(), 0.0f, 0.01f);
+	TestFalse(TEXT("and the use is over"), Skill->IsActive() || UCataclysmMovementSkill::IsInTheAir(Leaper.Player));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestEqual(TEXT("ONCE AND NOT TWICE"), LostBy(Near), NearLost, 0.01f);
+
+	// AS A TRAP OR A GADGET CASTS IT, from where the first use began.
+	Leaper.Player->SetActorLocation(FVector::ZeroVector);
+	Skill->bFreeRepeat = true;
+	Skill->FreeRepeatAim = Landing;
+	Skill->bFreeRepeatHasOrigin = true;
+	Skill->FreeRepeatOrigin = FVector::ZeroVector;
+	TestFalse(TEXT("WITHOUT A BODY IT TAKES NO TIME"), Skill->TakesTimeInTheAir());
+	TestTrue(TEXT("it is used"), Leaper.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle()));
+	TestFalse(TEXT("nothing is under way"), UCataclysmMovementSkill::IsInTheAir(Leaper.Player));
+	TestEqual(TEXT("THE BLOW HAS FALLEN ALREADY, and takes what the run's took"), LostBy(Near) - NearLost, NearLost, 0.01f);
+	TestEqual(TEXT("from both"), LostBy(Far) - FarLost, FarLost, 0.01f);
+	return true;
+}
+
+/** A row that goes to an enemy strikes that one although it walks on, a kill gives the use back, and one carried far away is not struck. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeAtOneTest, "Cataclysm.Leap.AChargeAtAnEnemyStrikesThatEnemyThoughItWalkedOn")
+{
+	enum class ECase : uint8 { WalksOn, WalksOnAndDies, IsCarriedAway };
+	for (const ECase Case : {ECase::WalksOn, ECase::WalksOnAndDies, ECase::IsCarriedAway})
+	{
+		CATACLYSM_LEAP_WORLD();
+		const FString What = FString::Printf(TEXT("case %d: "), static_cast<int32>(Case));
+		ACataclysmEnemyCharacter* Chosen = EnemyAt(World, Landing);
+		ACataclysmEnemyCharacter* WalksIn = EnemyAt(World, FVector(0.0f, 11.0f * M, 0.0f));
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+			ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Requires=Target; RefundsCooldown=Self"));
+		if (!TestTrue(*(What + TEXT("set-up: two enemies and a charge")), Chosen && WalksIn && Skill))
+		{
+			return false;
+		}
+		if (Case == ECase::WalksOnAndDies)
+		{
+			Chosen->SetHealth(1.0f);
+		}
+		if (!TestTrue(*(What + TEXT("set-up: it is used and under way")), Leaper.Leap(Skill) && Skill->bInTheAir))
+		{
+			return false;
+		}
+		const float Before = LostBy(Chosen);
+		// THE ONE IT WENT TO WALKS OUT OF THE SKILL'S 1.5 M, and another walks onto the line, nearer to where it began.
+		Chosen->SetActorLocation(Landing + (Case == ECase::IsCarriedAway ? FVector(0.0f, -10.0f * M, 0.0f) : FVector(1.5f * M, 2.0f * M, 0.0f)));
+		WalksIn->SetActorLocation(FVector(4.0f * M, 1.0f * M, 0.0f));
+		CataclysmTestWorld::RunClock(World, 0.6f);
+		TestFalse(*(What + TEXT("it has arrived")), Skill->IsActive());
+		const bool bStruck = LostBy(Chosen) > Before;
+		if (Case == ECase::IsCarriedAway)
+		{
+			TestFalse(*(What + TEXT("ONE CARRIED AWAY IS NOT STRUCK")), bStruck);
+			TestTrue(*(What + TEXT("and the line strikes who stands on it")), LostBy(WalksIn) > 0.0f);
+			continue;
+		}
+		TestTrue(*(What + TEXT("IT IS STRUCK THOUGH IT WALKED ON")), bStruck || UCataclysmSkillEffects::IsDead(Chosen));
+		TestEqual(*(What + TEXT("AND NOBODY IN ITS PLACE")), LostBy(WalksIn), 0.0f);
+		TestTrue(*(What + TEXT("A KILL GIVES THE USE BACK, and nothing else does")),
+				 Leaper.HasUsed(ECataclysmAbilitySlot::Movement) == (Case == ECase::WalksOn));
+	}
+	return true;
+}
+
+/** An enemy dragged along stands where it stood until the arrival. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeCarriesTest, "Cataclysm.Leap.AChargeThatDragsAnEnemyAlongBringsItAsItArrives")
+{
+	CATACLYSM_LEAP_WORLD();
+	const FVector Stood(3.0f * M, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Dragged = EnemyAt(World, Stood);
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+		ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=8; Radius=1.5; ForcedMovement=Drag; PassesThroughEnemies=1"));
+	if (!TestTrue(TEXT("set-up: an enemy and a charge"), Dragged && Skill)
+		|| !TestTrue(TEXT("set-up: it is used and under way"), Leaper.Leap(Skill) && Skill->bInTheAir))
+	{
+		return false;
+	}
+	TestTrue(TEXT("IT IS NOT AT THE END BEFORE THE PLAYER"), FVector::Dist2D(Dragged->GetActorLocation(), Stood) < 1.0);
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("it has arrived"), Skill->IsActive());
+	TestTrue(TEXT("AND THEN IT IS"), FVector::Dist2D(Dragged->GetActorLocation(), Leaper.Player->GetActorLocation()) < 2.5f * M);
+	return true;
+}
+
+/** One that does not pass through enemies stops at the first body, as before, and strikes it as it arrives there. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeStopsAtABodyTest, "Cataclysm.Leap.AChargeThatPassesThroughNobodyStopsAtTheFirstBody")
+{
+	CATACLYSM_LEAP_WORLD();
+	ACataclysmEnemyCharacter* InTheWay = EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+	UCataclysmMovementSkill* Skill =
+		Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1"));
+	if (!TestTrue(TEXT("set-up: an enemy and a charge"), InTheWay && Skill)
+		|| !TestTrue(TEXT("set-up: it is used and under way"), Leaper.Leap(Skill) && Skill->bInTheAir))
+	{
+		return false;
+	}
+	TestTrue(TEXT("IT STOPS BEFORE THE ENEMY"), Leaper.Player->GetActorLocation().X > 2.0f * M && Leaper.Player->GetActorLocation().X < 4.0f * M);
+	TestEqual(TEXT("which is not struck yet"), LostBy(InTheWay), 0.0f);
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestTrue(TEXT("AND STRIKES IT AS IT ARRIVES"), LostBy(InTheWay) > 0.0f);
+	return true;
+}
+
+/** Severing Rush's chain, in a player's body: each rush runs, and the next begins only when the one before has arrived. */
+CATACLYSM_LEAP_TEST(FCataclysmChargeChainRunsTest, "Cataclysm.Leap.EachRushOfAHeldChainRunsBeforeTheNextBegins")
+{
+	CATACLYSM_LEAP_WORLD();
+	TMap<FName, FCataclysmStatInputs> Inputs;
+	for (const TPair<const TCHAR*, float>& Line : {TPair<const TCHAR*, float>(UCataclysmMovementSkill::MovementRushesWhileHeldStat, 3.0f),
+												   TPair<const TCHAR*, float>(UCataclysmMovementSkill::MovementRushMetresStat, 6.0f)})
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Line.Value;
+		Inputs.FindOrAdd(FName(Line.Key)).Modifiers.Add(Row);
+	}
+	Leaper.System->SetStatInputs(MoveTemp(Inputs));
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(
+		ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=12; Radius=2; PassesThroughEnemies=1"));
+	if (!TestTrue(TEXT("set-up: a charge"), Skill != nullptr))
+	{
+		return false;
+	}
+	Leaper.Aim(Skill, FVector(50.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: it is used and under way"),
+				  Leaper.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle()) && Skill->bInTheAir))
+	{
+		return false;
+	}
+	const auto Along = [&Leaper]() { return static_cast<float>(Leaper.Player->GetActorLocation().X); };
+	TestEqual(TEXT("the first goes 6 m"), Along(), 6.0f * M, 1.0f);
+	TestEqual(TEXT("and has not arrived"), Skill->RushesMade, 0);
+	float LastAlong = Along();
+	int32 BeganTooSoon = 0;
+	for (int32 Step = 0; Step < 200 && Skill->IsActive(); ++Step)
+	{
+		const int32 MadeBefore = Skill->RushesMade;
+		CataclysmTestWorld::RunClock(World, 0.01f, 0.01f);
+		if (Along() > LastAlong + 1.0f)
+		{
+			// THE CHARACTER WENT ON, so a new rush began: the one before must have been counted by then.
+			BeganTooSoon += MadeBefore * 6.0f * M + 1.0f < LastAlong ? 1 : 0;
+			LastAlong = Along();
+		}
+	}
+	TestEqual(TEXT("NONE BEGINS BEFORE THE ONE BEFORE IT HAS ARRIVED"), BeganTooSoon, 0);
+	TestEqual(TEXT("three are made"), Skill->RushesMade, 3);
+	TestEqual(TEXT("18 m in all"), Along(), 18.0f * M, 1.0f);
 	TestFalse(TEXT("and the use is over"), Skill->IsActive());
 	return true;
 }

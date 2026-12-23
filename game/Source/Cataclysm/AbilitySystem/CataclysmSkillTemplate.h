@@ -166,19 +166,80 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
-	 * Whether a figure of embers makes this use's movement in the player's place: the copy a dungeon's Echo Chamber makes of a skill that has
-	 * effects of its own (2026-12-23). The player's body then neither turns nor moves for it and its weapon is not heated. NOTHING ELSE
-	 * DIFFERS: the copy starts where the player stands, waits as long as the swing it copies and reaches as far, which is why it is given
-	 * no origin. Set by `UCataclysmTriggeredSkill::Trigger`, cleared when the use ends.
+	 * Whether a figure of embers makes this use's movement: the copy a dungeon's Echo Chamber makes of a skill that has effects of its own
+	 * (2026-12-23). It is cast from the place where the player stood (`bFreeRepeatHasOrigin`), and its blow waits until the figure strikes
+	 * (`FCataclysmSkillBodies::GhostStrikesInSeconds`). Set by `UCataclysmTriggeredSkill::Trigger`, cleared when the use ends.
 	 */
 	bool bMadeByAFigure = false;
-
-	/** Whether the user's own body does nothing for this use: a device casts it, or a figure makes the movement. */
-	bool TheUsersBodyStaysOut() const { return bFreeRepeatHasOrigin || bMadeByAFigure; }
 
 	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
+
+	/** What shows where this use's strike will fall, from the beginning of its swing until then. See `ECataclysmVisualMoment::Cast`. */
+	TArray<TWeakObjectPtr<UObject>> StrikeToCome;
+
+	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
+	bool bHoldsAMovement = false;
+
+	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
+	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
+
+	/**
+	 * The way a free start points when it is aimed at the very place it is cast from: a trap's cast round the enemy that set
+	 * it off, or at its own place with nobody near. Ruled by the coordinating session 2026-12-23: from the trap through the
+	 * enemy, or, with no enemy, the way the player was aiming when the trap was placed. Read by `AimDirection` alone; zero, for
+	 * every other free start, leaves the user's own facing. Cleared when the use ends.
+	 */
+	FVector FreeRepeatFacing = FVector::ZeroVector;
+
+	/**
+	 * The share of its skill's use time a free start takes: its movement, the wait for its blow and the time the body faces
+	 * its aim. One, for every start but what follows a use (`UCataclysmAbilitySystemComponent::CastAfterTheUse`), takes the
+	 * whole. Cleared when the use ends.
+	 */
+	float FreeRepeatTimeShare = 1.0f;
+
+	/**
+	 * What "applies its effect twice" adds to this use when the skill makes it itself: the share of its damage a repeat of this
+	 * use would deal, and nought for every other use. Taken from the repeat a row asked for as the use begins, which then asks
+	 * for no second use. Ruled by the coordinating session 2026-12-23; until then the row did nothing for these eleven.
+	 */
+	float MadeTwiceShare = 0.0f;
+
+	/**
+	 * Whether this skill makes a repeat of itself part of the use. AN ULTIMATE NO ROW MAY CAST A SECOND TIME, because it holds
+	 * or moves its user (`UCataclysmTriggeredSkill::RepeatsFromARow`), AND THAT STRIKES:
+	 *   - one that strikes on an interval for a time strikes twice as often in the same time, and its closing blow lands twice:
+	 *     Pyroclasm, Pandemic, Annihilator, Everywhere at Once, Danse Macabre, and Living Pyre's pulses;
+	 *   - one held or delayed before a single blow strikes a second time without being held again: The Whole Weight, Warlord's
+	 *     Decree, Skull Splitter, Worldbreaker;
+	 *   - a charge strikes the way it went a second time: Pale Rider.
+	 */
+	bool MakesItsRepeatItself() const;
+
+	/**
+	 * The seconds between two strikes of a use that lasts `Seconds` and strikes every `Stated` seconds: `Stated`, and for a
+	 * use made twice what fits the strikes of both into the same time. `bOneAtOnce`: one strike more as the use begins.
+	 */
+	float IntervalWhenMadeTwice(float Stated, float Seconds, bool bOneAtOnce) const;
+
+	/** How long after the first blow the second one lands, for a use made twice that has one blow. A judgement. */
+	static constexpr float SecondsToASecondBlow = 0.5f;
+
+	/**
+	 * `Again` strikes from `Where` toward `Aim` in `Seconds` as a later blow of this use, at `Figures`. Held by the ability
+	 * system, because this use has ended by then; a user who died in between lands nothing. Fault's second blow and those of a
+	 * use made twice.
+	 */
+	void StrikeOnceMoreLater(const FCataclysmWeaponSkill& Again, const FCataclysmUseFigures& Figures, const FVector& Where,
+							 const FVector& Aim, float Seconds) const;
+
+	/** The least time one of several repeats takes, in seconds. A judgement of 2026-12-23: shorter, no movement is seen. */
+	static constexpr float LeastSecondsOfARepeat = 0.15f;
+
+	/** `GetUseTime`, and for a free start its share of it, in swings. */
+	float UseTimeOfThisStart() const;
 
 	/**
 	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
@@ -403,6 +464,14 @@ public:
 
 	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
+	/**
+	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
+	 * ("30%-50% less area", "50-100 centimetres less far", Black Star's half width). WHAT LENGTHENS IT IS NOT COUNTED, so a
+	 * gadget that chooses an enemy by this never chooses one its skill falls short of. 2026-12-23. Nought for a shape that
+	 * reaches out to nobody.
+	 */
+	static float SurelyReachesCm(const AActor* User, const FCataclysmWeaponSkill& Skill);
 
 	/**
 	 * The flat reach a STRIKE gains from `melee_reach_metres` and
@@ -1454,6 +1523,24 @@ public:
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
+	/** Keeps the user's body in this skill's `ECataclysmMovementPart::Held` until the use ends. Nothing for a skill without one. */
+	void HoldItsMovement();
+
+	/**
+	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
+	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
+	 */
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const;
+
+	/**
+	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
+	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
+	 */
+	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
+
+	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
+	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
+
 	/**
 	 * What this skill's blows may leave on an enemy, as the tags it then carries: its burn, its stated ailment, its named effects. The effect
 	 * on a wound goes on for as long as one of them does.
@@ -2260,6 +2347,19 @@ protected:
 	FVector ThrownLandingWithin(float ReachCm) const;
 
 	/**
+	 * Where something laid `Cm` along `Way` from `From` goes: `LaidShortOfAWallCm` short of a wall that stands nearer than
+	 * that, and as high above its floor as `From` is above its own. Gut Wire's place "directly in front of you"
+	 * (`FCataclysmSkillShapeParams::TrapLaidAheadCm`) and Iron Fortress's places round its user (`RingRadiusCm`), 2026-12-23.
+	 */
+	FVector LaidFrom(const FVector& From, const FVector& Way, float Cm) const;
+
+	/** How far short of a wall `LaidFrom` stops, in centimetres. */
+	static constexpr float LaidShortOfAWallCm = 20.0f;
+
+	/** `Landing` moved up or down by as much as the floor under it differs from the floor under `Origin`. */
+	FVector OnTheFloorAsAt(const FVector& Origin, FVector Landing) const;
+
+	/**
 	 * Deal one hit to each target and set them alight if the skill says so.
 	 *
 	 * @param DamagePercent  negative takes the slot's figure
@@ -2428,6 +2528,9 @@ protected:
 	 * than assumed. See StatesStunAsItsEffect below.
 	 */
 	void ApplyStunTo(AActor* Self, AActor* Target, float DamageDealt, bool bCritical = false) const;
+
+	/** Whether this use's stated stun reaches `Target`, whom its blow struck. Everyone, but for a move stating `StunRadius`. */
+	virtual bool StunReaches(const AActor* Target) const { return true; }
 
 public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cataclysm.WarSkills.` can lay them (issue #2972).
 	/**
@@ -2924,6 +3027,12 @@ protected:
 	 * found the Bolt Turret's `Effect=Bleed` taught to nothing, because only the summon path taught a minion anything.
 	 */
 	void TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const;
+
+public:
+	/** The seconds a machine placed by a row of these figures pins what it strikes: `ForcedMovement=Pin`'s, or nought. */
+	static float PinSecondsStatedBy(const FCataclysmSkillShapeParams& Row);
+
+protected:
 
 	/**
 	 * Apply every effect this skill names to one target.
@@ -3549,6 +3658,9 @@ protected:
 	 * round `At`. The skill's own look for it, or the one any strike has (`FCataclysmSkillVisuals::AnyStrike`).
 	 */
 	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
+
+	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
 
 	/**
 	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where

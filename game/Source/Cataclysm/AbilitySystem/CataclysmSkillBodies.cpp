@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -119,14 +120,51 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 	return Ash;
 }
 
+namespace CataclysmSkillBodiesFile
+{
+	/** The clip a figure of embers plays, the part of it, and how fast: AS LONG AS IT STANDS, and never slower than it was made. */
+	struct FGhostsClip
+	{
+		UAnimSequence* Clip = nullptr;
+		float From = 0.0f;
+		float Until = 0.0f;
+		float Rate = 1.0f;
+	};
+
+	FGhostsClip GhostsClip(const ACataclysmPlayerCharacter& Of, FName SkillRow)
+	{
+		FGhostsClip Plays;
+		const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Start, 0);
+		Plays.Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : Of.OrdinarySwing();
+		if (Plays.Clip)
+		{
+			Plays.From = Movement ? Movement->From : 0.0f;
+			Plays.Until = Movement && Movement->Until > 0.0f ? Movement->Until : Plays.Clip->GetPlayLength();
+			Plays.Rate = FMath::Max(1.0f, (Plays.Until - Plays.From) / FCataclysmSkillBodies::GhostSeconds);
+		}
+		return Plays;
+	}
+}
+
+float FCataclysmSkillBodies::GhostStrikesInSeconds(const ACataclysmPlayerCharacter& Of, FName SkillRow)
+{
+	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow);
+	if (!Plays.Clip || !Of.GetMesh() || !Of.GetMesh()->GetSkeletalMeshAsset() || !CataclysmSkillBodiesFile::Embers())
+	{
+		return 0.0f;
+	}
+	const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(Plays.Clip);
+	return UCataclysmSwingTiming::SecondsUntilSwingConnects(
+		Plays.Until - Plays.From, Marked >= Plays.From && Marked <= Plays.Until ? Marked - Plays.From : -1.0f, Plays.Rate, 0.0f);
+}
+
 AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType)
 {
 	UWorld* World = Of.GetWorld();
 	const USkeletalMeshComponent* Theirs = Of.GetMesh();
 	UMaterialInterface* Material = CataclysmSkillBodiesFile::Embers();
-	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Start, 0);
-	UAnimSequence* Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : Of.OrdinarySwing();
-	if (!World || !Theirs || !Theirs->GetSkeletalMeshAsset() || !Material || !Clip)
+	const CataclysmSkillBodiesFile::FGhostsClip Plays = CataclysmSkillBodiesFile::GhostsClip(Of, SkillRow);
+	if (!World || !Theirs || !Theirs->GetSkeletalMeshAsset() || !Material || !Plays.Clip)
 	{
 		return nullptr;
 	}
@@ -177,12 +215,9 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 			Dress(*Copied);
 		}
 	}
-	// AS LONG AS IT STANDS, and never slower than the clip was made.
-	const float From = Movement ? Movement->From : 0.0f;
-	const float Until = Movement && Movement->Until > 0.0f ? Movement->Until : Clip->GetPlayLength();
-	Look->PlayAnimation(Clip, /*bLooping=*/false);
-	Look->SetPosition(From, /*bFireNotifies=*/false);
-	Look->SetPlayRate(FMath::Max(1.0f, (Until - From) / GhostSeconds));
+	Look->PlayAnimation(Plays.Clip, /*bLooping=*/false);
+	Look->SetPosition(Plays.From, /*bFireNotifies=*/false);
+	Look->SetPlayRate(Plays.Rate);
 	return Figure;
 }
 

@@ -59,7 +59,7 @@ NOTHING_MOVES_YOU_STUN_SECONDS = 1
 OVERREACH_REACH_METRES = 2
 OVERREACH_PULL_METRES = 2
 
-#: In Among Them's "a 4% chance to repeat at once at no cost, up to 40%": 4 an enemy, for at most 10 enemies.
+#: In Among Them's "a 4% chance to repeat at no cost, up to 40%": 4 an enemy, for at most 10 enemies.
 IN_AMONG_THEM_CHANCE = 4
 IN_AMONG_THEM_MOST_ENEMIES = 10
 

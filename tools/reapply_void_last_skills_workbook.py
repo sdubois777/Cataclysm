@@ -122,11 +122,12 @@ FIST_AND_SPEAR: tuple[VoidSkill, ...] = (
               cooldown=0.9, mana=9),
 )
 
+#: Unmaking's and Dread Whisper's `Type.AOE.PointBlank` is of 2026-12-23, `tools/reapply_bug_batch_10_workbook.py`.
 WAND_AND_WHIP: tuple[VoidSkill, ...] = (
     VoidSkill("Wand", "Support", "Unmaking",
               "Curse an enemy up to 14 meters away and up to 5 more within 4 meters of it. For 8 seconds each takes "
               "15% increased damage from all sources and deals 20% less damage.",
-              "Type.Spell, Type.Debuff, Stat.Offense.Global, Type.Ranged",
+              "Type.AOE.PointBlank, Type.Spell, Type.Debuff, Stat.Offense.Global, Type.Ranged",
               "Debuff",
               "Range=14; Radius=4; MaxTargets=6; EffectDuration=8; Effect=Weaken; EffectMagnitude=20; "
               "DamageTakenIncreased=15; DamageTakenIncreasedDuration=8",
@@ -152,7 +153,7 @@ WAND_AND_WHIP: tuple[VoidSkill, ...] = (
     VoidSkill("Wand", "Special", "Dread Whisper",
               "Whisper to an enemy up to 14 meters away and up to 3 more within 4 meters of it. Each is struck for "
               "150% weapon damage and runs from you for 3 seconds. A boss is struck but does not run.",
-              "Type.Spell, Type.Debuff, Type.Ranged, Keyword.CC",
+              "Type.AOE.PointBlank, Type.Spell, Type.Debuff, Type.Ranged, Keyword.CC",
               "Debuff", "Range=14; Radius=4; MaxTargets=4; FearSeconds=3",
               cooldown=3, mana=14, damage=150),
     VoidSkill("Whip", "Support", "Grasping Dark",

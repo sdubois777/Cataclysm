@@ -510,8 +510,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	if (const UCataclysmAbilitySystemComponent* Asking =
 			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Instigator)))
 	{
+		// AS WIDE AS THE SKILL'S AREA OF EFFECT MAKES IT, as every other circle a skill strikes (2026-12-23).
+		const UCataclysmSkillTemplate* const Its = Cast<const UCataclysmSkillTemplate>(InFiringSkill);
 		Projectile->EndBurstRadiusCm =
-			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f;
+			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f
+			* (Its ? Its->AreaOfEffectMultiplier() : 1.0f);
 		Projectile->EndBurstDamagePercent =
 			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstDamageStat), InSkillTags, 100.0f));
 
@@ -1614,6 +1617,10 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					{
 						PinnedAlongItsFlight.AddUnique(Target);
 					}
+
+					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
+					// CAME, so that the look and the wound are on the side that was struck.
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid());
 
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying

@@ -45,6 +45,7 @@ import openpyxl
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import reapply_bug_batch_10_workbook as batch_10  # noqa: E402
 import reapply_demonic_tree_rework_workbook as helpers  # noqa: E402
 import reapply_four_area_skills_workbook_edit as four_area  # noqa: E402
 
@@ -59,6 +60,16 @@ ReapplyError = helpers.ReapplyError
 #: Ashwalk's first blow is an area attack added `Type.AOE.PointBlank` to the cell this script wrote
 #: (`tools/reapply_four_area_skills_workbook_edit.py`).
 LATER: dict[str, tuple[str, str]] = {name: (old, new) for name, old, new in four_area.EDITS}
+#: AND BUG BATCH 10's AREA TAG OF 2026-12-23 (`tools/reapply_bug_batch_10_workbook.py`), on four of the skills below.
+for _name, _held in (
+        ("Death Rattle", "Item.Weapon.Greataxe, Element.Death, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, "
+                         "Type.Ranged, Keyword.CC"),
+        ("Nightshade", "Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged, "
+                       "Keyword.CC"),
+        ("Grasping Dead", "Item.Weapon.Staff, Element.Death, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged, "
+                          "Type.Projectile"),
+        ("Lurch", "Item.Weapon.Whip, Element.Chaos, Keyword.Stagger, Type.Melee, Keyword.CC")):
+    LATER[_name] = (_held, batch_10.with_the_area_tag(_held))
 
 #: (Skill Name, the Tags cell before, the tags appended to it).
 ADDITIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (

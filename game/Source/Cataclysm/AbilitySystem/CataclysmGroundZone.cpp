@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -422,6 +423,19 @@ void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
 	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
 }
 
+void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
+{
+	if (!Begun.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One) { return One.IsValid(); }))
+	{
+		return;
+	}
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
+	ShownAs = MoveTemp(Begun);
+	bIsDrawn = false;
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings.Reset();
+}
+
 void ACataclysmGroundZone::Redraw()
 {
 	// GROUND THAT CAN HURT THE PLAYER IS NOT REDRAWN: its marker lasts as long as it does. See
@@ -690,12 +704,25 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 			Look->MoveBy(Delta);
 		}
 	}
+	for (const TWeakObjectPtr<UObject>& One : ShownAs)
+	{
+		if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+		{
+			Effect->AddWorldOffset(Delta);
+		}
+		else if (AActor* const Model = Cast<AActor>(One.Get()))
+		{
+			Model->AddActorWorldOffset(Delta);
+		}
+	}
 
 	TravelledCm += Delta.Size();
 }
 
 void ACataclysmGroundZone::Sweep()
 {
+	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.
 	AActor* Source = GetOwner();
@@ -1015,6 +1042,8 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		UCataclysmGroundEffect::EndFor(Drawings);
 	}
+	// WHAT IT WAS SHOWN AS HAS NO TIME OF ITS OWN, so it ends here either way, and fades.
+	FCataclysmSkillVisuals::EndLasting(ShownAs);
 
 	Drawings.Reset();
 
@@ -1206,6 +1235,24 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	MergesTaken = Earlier->MergesTaken + 1;
 	RadiusCm *= RadiusScaleAfterMerges(MergesTaken);
 
+	KeepTheSweepsOf(Earlier);
+
+	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+
+	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
+	Earlier->Destroy();
+}
+
+void ACataclysmGroundZone::KeepTheSweepsOf(ACataclysmGroundZone* Earlier)
+{
+	if (!IsValid(Earlier) || Earlier == this)
+	{
+		return;
+	}
+
 	// WHO STOOD IN IT, so an enemy already inside is not staggered again for "entering" the merged patch; and HOW MANY
 	// SWEEPS IT MADE, so the first sweep's own figure (issue #1686) is dealt once per patch and not once per cast.
 	InsideLastSweep = Earlier->InsideLastSweep;
@@ -1217,19 +1264,14 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	if (UWorld* World = GetWorld())
 	{
 		FTimerManager& Timers = World->GetTimerManager();
-		const float UntilItsNextSweep = Timers.GetTimerRemaining(Earlier->SweepTimer);
-		if (UntilItsNextSweep > 0.0f)
+		// ONE THAT IS DUE IN THIS VERY FRAME IS MADE IN THE NEXT, and not lost. Its timer answers nought or less then, and until
+		// 2026-12-23 this patch waited a whole tick instead: a gadget whose steps fell on the sweeps never swept at all.
+		// NOT WHEN THE EARLIER PATCH IS SWEEPING NOW: that sweep is being made, and the next is a tick away.
+		if (Timers.TimerExists(Earlier->SweepTimer) && !Earlier->bIsSweeping)
 		{
 			Timers.SetTimer(SweepTimer, this, &ACataclysmGroundZone::Sweep, TickSeconds, /*bLoop=*/true,
-							/*InFirstDelay=*/UntilItsNextSweep);
+							/*InFirstDelay=*/FMath::Max(Timers.GetTimerRemaining(Earlier->SweepTimer), UE_KINDA_SMALL_NUMBER));
 		}
+		Timers.ClearTimer(Earlier->SweepTimer);
 	}
-
-	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
-	UCataclysmGroundEffect::EndFor(Drawings);
-	Drawings = AskForTheImpactDrawing(GetLifeSpan());
-	MarkTheHazard();
-
-	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
-	Earlier->Destroy();
 }

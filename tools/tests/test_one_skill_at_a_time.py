@@ -35,6 +35,7 @@ COMPONENT_H = SOURCE / "AbilitySystem" / "CataclysmAbilitySystemComponent.h"
 TEMPLATE_CPP = SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp"
 BASIC_CPP = SOURCE / "AbilitySystem" / "CataclysmBasicAttack.cpp"
 CONTROLLER_CPP = SOURCE / "Player" / "CataclysmPlayerController.cpp"
+CHARACTER_CPP = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
 DECISIONS = REPO_ROOT / "docs" / "DECISIONS.md"
 
 
@@ -167,11 +168,12 @@ def test_the_cut_clip_blends_out_over_one_constant_of_a_tenth_of_a_second():
     found = re.findall(r"static constexpr float CancelledSwingBlendOutSeconds = ([0-9.]+)f;", header)
     assert found == ["0.1"], f"the blend-out should be stated once, as 0.1f; found {found}"
     cancel = body(code(COMPONENT_CPP), "void UCataclysmAbilitySystemComponent::CancelTheSwingInUse(", "the component")
-    assert (
-        "Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);"
-        in cancel
-    )
-    assert cancel.find("if (bCutASwingShort)") < cancel.find("StopSlotAnimation"), "stop a clip only for a cut swing"
+    assert "if (bCutASwingShort) { Swinger->BreakOffTheSwing(); }" in cancel, "stop a clip only for a cut swing"
+    stop = body(code(CHARACTER_CPP), "void ACataclysmPlayerCharacter::BreakOffTheSwing()", "the character")
+    assert "StopTheMovement(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds);" in stop, "over the one constant"
+    clips = body(code(CHARACTER_CPP), "void ACataclysmPlayerCharacter::StopTheMovement(", "the character")
+    for slot in ("AttackSlotName", "LeftHandSlotName"):
+        assert f"AnimInstance->StopSlotAnimation(BlendOutSeconds, {slot});" in clips, f"the clip in {slot} is stopped"
     log = DECISIONS.read_text(encoding="utf-8")
     heading = "## 2026-12-12 — One active skill at a time:"
     assert heading in log, "the decisions log no longer has the entry this rule was ruled in"

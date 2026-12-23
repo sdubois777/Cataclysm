@@ -413,6 +413,17 @@ public:
 	void StopFacingTheAim();
 
 	/**
+	 * The swing breaks off now: its clip stops in either hand, blending out over
+	 * `UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`, and walking turns the body again. For a blow given up,
+	 * whatever gave it up (ruled 2026-12-23): until then only a movement skill's press stopped the clip, and a player whose
+	 * use a hit had ended swung on at nobody.
+	 */
+	void BreakOffTheSwing();
+
+	/** How many swings have broken off. For tests, whose worlds play no clip. */
+	int32 SwingsBrokenOff = 0;
+
+	/**
 	 * Puts the Mannequin model on the mesh before any component registers.
 	 * Issue #1542. RightHandWeapon and LeftHandWeapon hang from the mesh's
 	 * HandGrip sockets, and registering them asks the mesh where those are. See
@@ -825,6 +836,20 @@ public:
 	 */
 	void HoldTheSwingRaised(float Seconds);
 
+	/**
+	 * Keeps the body in a movement `SkillRow` has for as long as it lasts (`ECataclysmMovementPart::Held`), whenever no other movement
+	 * plays, until `LetGoOfSkillMovement`. With several held at once the last one is seen, and the one before it when that is let go of.
+	 *
+	 * @return whether the skill has one
+	 */
+	bool HoldSkillMovement(FName SkillRow);
+
+	/** @return whether the body was in it, and in no other movement, as it was let go of */
+	bool LetGoOfSkillMovement(FName SkillRow);
+
+	/** The skill whose movement the body is held in now, or none. Read by tests. */
+	FName HeldInTheMovementOf() const { return HeldMovements.IsEmpty() ? NAME_None : HeldMovements.Last(); }
+
 	/** Ends the movement now playing, in either hand's slot. */
 	void StopTheMovement(float BlendOutSeconds);
 
@@ -1136,6 +1161,16 @@ protected:
 
 	/** Whether that one was made with the left hand. */
 	bool bLastMovementWasTheLefts = false;
+
+	/** The skills that hold the body in a movement, the last one seen, and the clip one of them plays now. */
+	TArray<FName> HeldMovements;
+	TWeakObjectPtr<class UAnimMontage> HeldMontage;
+	FName HeldMontageIsOf;
+	FTimerHandle HeldMovementTimer;
+
+	/** How often it is asked whether the body is free for it again, in seconds: a swing's end has begun to blend out by then. */
+	static constexpr float HeldMovementAskedEverySeconds = 0.05f;
+	void KeepTheHeldMovement();
 
 	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */
 	bool bLeftStrikesNext = false;

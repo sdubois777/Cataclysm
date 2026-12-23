@@ -203,7 +203,7 @@ public:
 	 */
 	static ACataclysmGroundZone* SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, FName DrawnAs);
 
-	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
+	/** Whether it is drawn on the floor. Set before it begins play, or by `ShowAs`. True for all but that and `SpawnPull`'s unseen ground. */
 	UPROPERTY(Transient)
 	bool bIsDrawn = true;
 
@@ -661,6 +661,13 @@ public:
 	void DrawWith(const TCHAR* SystemPath);
 	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
 	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
+
+	/**
+	 * Show it as these, which `FCataclysmSkillVisuals::BeginStanding` began at its place, in place of the flames. They go along when it moves
+	 * and end when it does. Nothing changes when none of them could begin.
+	 */
+	void ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun);
+	TArray<TWeakObjectPtr<UObject>> ShownAs;
 	const TCHAR* DrawnWith = nullptr;
 
 	/**
@@ -975,6 +982,13 @@ public:
 	 */
 	void TakeOverFrom(ACataclysmGroundZone* Earlier);
 
+	/**
+	 * Go on where `Earlier` was: who stood in it last, how many sweeps it had made and when its next one is due, and
+	 * `Earlier` sweeps no more. Nothing of its size, and it is not destroyed. A part of `TakeOverFrom`, and all that a
+	 * gadget's aura takes over when it lays its ground again (`ACataclysmMinion::TakeItsAurasGround`, 2026-12-23).
+	 */
+	void KeepTheSweepsOf(ACataclysmGroundZone* Earlier);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -1055,6 +1069,9 @@ private:
 
 	/** A timed patch's lifetime is SetLifeSpan; the sweep needs its own timer. */
 	FTimerHandle SweepTimer;
+
+	/** True while `Sweep` runs, so `KeepTheSweepsOf` tells a sweep under way from one that is due and not yet made. */
+	bool bIsSweeping = false;
 
 	/**
 	 * The drawings this patch asked for, so it can end them if it is cut short.
