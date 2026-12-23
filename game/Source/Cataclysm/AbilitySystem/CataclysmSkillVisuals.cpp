@@ -162,7 +162,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored});
 		}
 	}
 
@@ -327,15 +327,16 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		}
 		MakeRoomFor(Visual);
 		const FRotator Facing = FacingFor(Place, User->GetActorRotation().Yaw);
+		const FVector Size(Scale, Place.bMirrored ? -Scale : Scale, Scale);
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
 		const bool bGoesAlong = Moment == EMoment::Hit && Place.Body && Place.Body->GetRootComponent();
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
-				  System, Place.Body->GetRootComponent(), NAME_None, Place.At, Facing, FVector(Scale),
+				  System, Place.Body->GetRootComponent(), NAME_None, Place.At, Facing, Size,
 				  EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None,
 				  /*bAutoActivate=*/false)
-			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Place.At, Facing, FVector(Scale),
+			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Place.At, Facing, Size,
 															 /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
 		Start(Component, Visual, DamageType, *User, Place);
 	}

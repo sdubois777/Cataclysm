@@ -819,8 +819,24 @@ public:
 	 */
 	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
 
-	/** Whether the weapon came from the user's left in the last movement, when that was one of `SkillRow`'s. */
+	/** Whether the last movement's clip cuts from the left as it was made, when that was one of `SkillRow`'s. */
 	bool BladeCameFromTheLeft(FName SkillRow) const;
+
+	/** Whether that movement was made with the left hand, so that everything about it is the other way round. */
+	bool StruckWithTheLeft(FName SkillRow) const;
+
+	/**
+	 * The hand a movement is made with. Ruled 2026-12-23: the hand that holds the weapon the skill belongs to; two weapons of
+	 * one type take turns, the right first, and begin again after `HandsBeginAgainAfterSeconds` without a strike.
+	 *
+	 * @param bLeftIsNext  whether it is the left hand's turn
+	 */
+	static bool MovesTheLeft(const FCataclysmSkillMovement& Movement, FName InRightHand, FName InLeftHand, bool bLeftIsNext);
+
+	static constexpr float HandsBeginAgainAfterSeconds = 2.0f;
+
+	/** The slot for a clip that is made for the right hand and played with the left: `ABP_Player` mirrors it. */
+	static const FName LeftHandSlotName;
 
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.
@@ -1069,6 +1085,13 @@ protected:
 
 	/** The last one begun, a row of the table, or null. */
 	const FCataclysmSkillMovement* LastSkillMovement = nullptr;
+
+	/** Whether that one was made with the left hand. */
+	bool bLastMovementWasTheLefts = false;
+
+	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */
+	bool bLeftStrikesNext = false;
+	double LastStrikeBeganAt = -1.0;
 
 	/**
 	 * What is drawn in each hand. Issue #1125.

@@ -176,6 +176,7 @@ const TCHAR* ACataclysmPlayerCharacter::AttackAnimationNames[3] = {
 };
 
 const FName ACataclysmPlayerCharacter::AttackSlotName = TEXT("DefaultSlot");
+const FName ACataclysmPlayerCharacter::LeftHandSlotName = TEXT("LeftHandSlot");
 
 const TCHAR* ACataclysmPlayerCharacter::DeathAnimationFolder =
 	TEXT("/Game/Characters/Mannequins/Anims/Death");
@@ -590,10 +591,24 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	}
 	++SkillMovementsBegun;
 	LastSkillMovement = Movement;
+
+	const FCataclysmItem* InRightHand = nullptr;
+	const FCataclysmItem* InLeftHand = nullptr;
+	WeaponsInHands(Equipment, InRightHand, InLeftHand);
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bLeftIsNext = bLeftStrikesNext && Now - LastStrikeBeganAt <= HandsBeginAgainAfterSeconds;
+	bLastMovementWasTheLefts = MovesTheLeft(*Movement, InRightHand ? InRightHand->Base : NAME_None,
+											InLeftHand ? InLeftHand->Base : NAME_None, bLeftIsNext);
+	if (Movement->Hand == ECataclysmMovementHand::Strikes)
+	{
+		bLeftStrikesNext = !bLastMovementWasTheLefts;
+		LastStrikeBeganAt = Now;
+	}
 	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
 	// usual blending at the very end.
-	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds, Rate,
-													/*LoopCount=*/1, Until < Whole ? Whole - Until : -1.0f, Movement->From);
+	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, bLastMovementWasTheLefts ? LeftHandSlotName : AttackSlotName,
+													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
+													Until < Whole ? Whole - Until : -1.0f, Movement->From);
 	return true;
 }
 
@@ -601,6 +616,23 @@ bool ACataclysmPlayerCharacter::BladeCameFromTheLeft(FName SkillRow) const
 {
 	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow
 		&& LastSkillMovement->Goes == ECataclysmBladeGoes::FromTheLeft;
+}
+
+bool ACataclysmPlayerCharacter::StruckWithTheLeft(FName SkillRow) const
+{
+	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow && bLastMovementWasTheLefts;
+}
+
+bool ACataclysmPlayerCharacter::MovesTheLeft(const FCataclysmSkillMovement& Movement, FName InRightHand, FName InLeftHand,
+											 bool bLeftIsNext)
+{
+	const FName Skill(Movement.SkillRow);
+	if (Movement.Hand == ECataclysmMovementHand::Both || !FCataclysmSkillMovements::BelongsTo(Skill, InLeftHand))
+	{
+		return false;
+	}
+	return !FCataclysmSkillMovements::BelongsTo(Skill, InRightHand)
+		|| (Movement.Hand == ECataclysmMovementHand::Strikes && bLeftIsNext);
 }
 
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)

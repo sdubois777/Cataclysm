@@ -5880,6 +5880,7 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 		if (UAnimInstance* Animation = Mesh ? Mesh->GetAnimInstance() : nullptr)
 		{
 			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);
+			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::LeftHandSlotName);
 		}
 	}
 }

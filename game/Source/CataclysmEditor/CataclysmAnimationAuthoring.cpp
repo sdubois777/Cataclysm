@@ -3,7 +3,12 @@
 #include "CataclysmAnimationAuthoring.h"
 
 #include "Animation/AnimBlueprint.h"
+#include "Animation/AnimationSettings.h"
+#include "Animation/MirrorDataTable.h"
+#include "Animation/Skeleton.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "AnimGraphNode_LayeredBoneBlend.h"
+#include "AnimGraphNode_Mirror.h"
 #include "AnimGraphNode_SaveCachedPose.h"
 #include "AnimGraphNode_Slot.h"
 #include "AnimGraphNode_TwoWayBlend.h"
@@ -14,8 +19,11 @@
 #include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
 
 const FName UCataclysmAnimationAuthoring::UpperBodyBone(TEXT("spine_01"));
+const FName UCataclysmAnimationAuthoring::LeftHandSlot(TEXT("LeftHandSlot"));
 
 namespace CataclysmAnimationAuthoring
 {
@@ -62,7 +70,26 @@ namespace CataclysmAnimationAuthoring
 	}
 }
 
-FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint* Blueprint)
+UMirrorDataTable* UCataclysmAnimationAuthoring::MakeMirrorTable(USkeleton* Skeleton, const FString& PackagePath)
+{
+	UPackage* const Package = Skeleton ? CreatePackage(*PackagePath) : nullptr;
+	if (!Package)
+	{
+		return nullptr;
+	}
+	UMirrorDataTable* const Table = NewObject<UMirrorDataTable>(Package, *FPackageName::GetShortName(PackagePath),
+																RF_Public | RF_Standalone | RF_Transactional);
+	Table->RowStruct = FMirrorTableRow::StaticStruct();
+	Table->Skeleton = Skeleton;
+	Table->MirrorAxis = EAxis::X;
+	Table->MirrorFindReplaceExpressions = GetDefault<UAnimationSettings>()->MirrorFindReplaceExpressions;
+	Table->UpdateFromFindReplaceExpressions(UMirrorDataTable::FFindReplaceOptions::AddMissingOnly());
+	FAssetRegistryModule::AssetCreated(Table);
+	Package->MarkPackageDirty();
+	return Table;
+}
+
+FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint* Blueprint, UMirrorDataTable* Mirror)
 {
 	using namespace CataclysmAnimationAuthoring;
 
@@ -144,10 +171,31 @@ FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint*
 			Node->Node.bMeshSpaceRotationBlend = true;
 		});
 
+	// THE LEFT HAND'S SLOT, between two mirrors.
+	UEdGraphPin* Clip = SlotOut;
+	if (Mirror)
+	{
+		const auto Turn = [Graph, X, Y, Mirror](int32 Column)
+		{
+			return Add<UAnimGraphNode_Mirror>(Graph, X + Column * 300, Y - 250,
+											  [Mirror](UAnimGraphNode_Mirror* Node) { Node->Node.SetMirrorDataTable(Mirror); });
+		};
+		UAnimGraphNode_Mirror* const Over = Turn(1);
+		UAnimGraphNode_Slot* const Left = Add<UAnimGraphNode_Slot>(
+			Graph, X + 600, Y - 250, [](UAnimGraphNode_Slot* Node) { Node->Node.SlotName = LeftHandSlot; });
+		UAnimGraphNode_Mirror* const Back = Turn(3);
+		if (!Join(Graph, SlotOut, PosePin(Over, EGPD_Input)) || !Join(Graph, PosePin(Over, EGPD_Output), PosePin(Left, EGPD_Input))
+			|| !Join(Graph, PosePin(Left, EGPD_Output), PosePin(Back, EGPD_Input)))
+		{
+			return TEXT("the left hand's slot could not be joined between its two mirrors");
+		}
+		Clip = PosePin(Back, EGPD_Output);
+	}
+
 	const TPair<UEdGraphPin*, UEdGraphPin*> Joins[] = {
 		{Walk, PosePin(WalkKept, EGPD_Input)},
 		{Use(WalkKept, -1, 2), SlotIn},
-		{SlotOut, PosePin(ClipKept, EGPD_Input)},
+		{Clip, PosePin(ClipKept, EGPD_Input)},
 		{Use(ClipKept, 1, 0), Legs->FindPin(TEXT("A"))},
 		{Use(WalkKept, 1, 1), Legs->FindPin(TEXT("B"))},
 		{Walks->FindPin(WalksVariable), Legs->FindPin(TEXT("bAlphaBoolEnabled"))},

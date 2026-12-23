@@ -11,6 +11,7 @@ namespace CataclysmSkillMovementsFile
 {
 	using EPart = ECataclysmMovementPart;
 	using EGoes = ECataclysmBladeGoes;
+	using EHand = ECataclysmMovementHand;
 
 // Clips made from a hero pack by `tools/generate_player_movements.py`; `tools/player_movements.json` says what each shows.
 #define COUNTESS(Clip) TEXT("/Game/PlayerMovementsFromPacks/PM_Countess_" Clip ".PM_Countess_" Clip)
@@ -32,21 +33,21 @@ namespace CataclysmSkillMovementsFile
 
 		// Slipstream: a short gesture above the hips, the dagger turned over before the chest. The attacks after it are the
 		// movement of the eight seconds.
-		{TEXT("Demonic_Dagger_Support"), EPart::Start, OURS("Dagger_Turn"), EGoes::NotAcross},
+		{TEXT("Demonic_Dagger_Support"), EPart::Start, OURS("Dagger_Turn"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 
 		// Everywhere at Once: her right-handed cuts in turn, each from just before it strikes, because the blow lands as the
 		// user arrives. At the end the user turns once and comes down on one knee.
 		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_Fast_V1"), EGoes::FromTheRight, 0.10f, 0.42f},
 		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_B_Fast_InMotion"), EGoes::FromTheLeft, 0.07f, 0.37f},
 		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_B_Normal"), EGoes::FromTheLeft, 0.08f, 0.45f},
-		{TEXT("Demonic_Dagger_Ultimate"), EPart::End, COUNTESS("Ability_RMB"), EGoes::NotAcross, 0.10f},
+		{TEXT("Demonic_Dagger_Ultimate"), EPart::End, COUNTESS("Ability_RMB"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
 
 		// Ashwalk: comes out of the ash on one knee and stands up.
-		{TEXT("Demonic_Dagger_Movement"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f},
+		{TEXT("Demonic_Dagger_Movement"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
 
 		// Echo: both arms back and down, leaving the image, before the clip's own push forward. Back at it, on one knee.
-		{TEXT("Demonic_Dagger_Special"), EPart::Start, COUNTESS("Ability_E"), EGoes::NotAcross, 0.0f, 0.45f},
-		{TEXT("Demonic_Dagger_Special"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f},
+		{TEXT("Demonic_Dagger_Special"), EPart::Start, COUNTESS("Ability_E"), EGoes::NotAcross, 0.0f, 0.45f, EHand::Both},
+		{TEXT("Demonic_Dagger_Special"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
 	};
 
 	TAutoConsoleVariable<int32> CVarSkillMovements(
@@ -92,6 +93,12 @@ const FCataclysmSkillMovement* FCataclysmSkillMovements::Find(FName SkillRow, EC
 		}
 	}
 	return Found.IsEmpty() ? nullptr : Found[Turn % Found.Num()];
+}
+
+bool FCataclysmSkillMovements::BelongsTo(FName SkillRow, FName WeaponBase)
+{
+	const FString Base = WeaponBase.IsNone() ? FString() : WeaponBase.ToString().Replace(TEXT(" "), TEXT(""));
+	return !Base.IsEmpty() && SkillRow.ToString().Contains(TEXT("_") + Base + TEXT("_"));
 }
 
 UAnimSequence* FCataclysmSkillMovements::ClipAt(const TCHAR* Path)

@@ -30,6 +30,17 @@ enum class ECataclysmBladeGoes : uint8
 	NotAcross,
 };
 
+/** Whose movement it is when the skill's weapon is in the left hand. Ruled 2026-12-23: the hand that holds the weapon strikes. */
+enum class ECataclysmMovementHand : uint8
+{
+	/** A strike, made with the hand that holds the weapon. Two weapons of one type take turns. */
+	Strikes,
+	/** The weapon's hand moves and strikes nothing, so it does not count as a turn. */
+	Holds,
+	/** The whole body, or both arms. It stays as it was made. */
+	Both,
+};
+
 /** One movement of one skill. The rows are in `CataclysmSkillMovements.cpp`. */
 struct FCataclysmSkillMovement
 {
@@ -43,6 +54,7 @@ struct FCataclysmSkillMovement
 	/** The seconds of the clip that are played, at the speed it was made. `Until` nought is to its end. */
 	float From = 0.0f;
 	float Until = 0.0f;
+	ECataclysmMovementHand Hand = ECataclysmMovementHand::Strikes;
 };
 
 /**
@@ -65,6 +77,9 @@ struct CATACLYSM_API FCataclysmSkillMovements
 
 	/** The `Turn`th movement of a skill's part, counted around, or null when it has none. */
 	static const FCataclysmSkillMovement* Find(FName SkillRow, ECataclysmMovementPart Part, int32 Turn);
+
+	/** Whether a skill belongs to a weapon of this base: `Demonic_Dagger_Heavy` is the Dagger's. */
+	static bool BelongsTo(FName SkillRow, FName WeaponBase);
 
 	/** The clip at a path, asked of the disk once and kept, or null. */
 	static UAnimSequence* ClipAt(const TCHAR* Path);

@@ -65,6 +65,8 @@ struct FCataclysmVisualPlace
 	const AActor* Body = nullptr;
 	/** Whether the weapon came from the user's left. An effect that crosses the front is made for one that comes from the right. */
 	bool bFromTheLeft = false;
+	/** Whether the left hand struck: left and right change places, and what rose still rises. */
+	bool bMirrored = false;
 };
 
 /**
@@ -139,6 +141,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		FName DamageType;
 		/** Half a turn about the way it points when the weapon came from the left. */
 		float Roll = 0.0f;
+		bool bMirrored = false;
 	};
 
 	/**

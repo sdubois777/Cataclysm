@@ -299,4 +299,92 @@ bool FCataclysmSkillMovementsBasicTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsHandTest,
+	"Cataclysm.SkillMovements.TheHandThatHoldsTheWeaponStrikes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The ruling of 2026-12-23, for each pair of hands. */
+bool FCataclysmSkillMovementsHandTest::RunTest(const FString&)
+{
+	const FCataclysmSkillMovement Cut{TEXT("Demonic_Dagger_Heavy"), ECataclysmMovementPart::Start, TEXT("")};
+	FCataclysmSkillMovement Gesture = Cut;
+	Gesture.Hand = ECataclysmMovementHand::Holds;
+	FCataclysmSkillMovement Kneel = Cut;
+	Kneel.Hand = ECataclysmMovementHand::Both;
+	const FName Dagger(TEXT("Dagger"));
+	const FName Sword(TEXT("Sword"));
+	const auto Left = &ACataclysmPlayerCharacter::MovesTheLeft;
+	TestFalse(TEXT("one dagger, in the right hand"), Left(Cut, Dagger, NAME_None, true));
+	TestTrue(TEXT("A DAGGER'S SKILL WITH THE DAGGER IN THE LEFT HAND"), Left(Cut, Sword, Dagger, false));
+	TestTrue(TEXT("and its gesture"), Left(Gesture, Sword, Dagger, false));
+	TestFalse(TEXT("with the dagger in the right one, whatever the left holds"), Left(Cut, Dagger, Sword, true));
+	TestFalse(TEXT("TWO DAGGERS TAKE TURNS: the right one"), Left(Cut, Dagger, Dagger, false));
+	TestTrue(TEXT("and the left one"), Left(Cut, Dagger, Dagger, true));
+	TestFalse(TEXT("a gesture takes no turn"), Left(Gesture, Dagger, Dagger, true));
+	TestFalse(TEXT("a movement of the whole body stays as it is"), Left(Kneel, Sword, Dagger, true));
+	TestFalse(TEXT("A GREATSWORD IS NOT A SWORD"),
+			  FCataclysmSkillMovements::BelongsTo(FName(TEXT("War_Greatsword_Heavy")), Sword));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsMirrorTest,
+	"Cataclysm.SkillMovements.ACutWithTheLeftHandIsTheRightHandsTheOtherWayRound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The player's own graph plays one cut into each hand's slot, and the hands' places are compared at the strike. */
+bool FCataclysmSkillMovementsMirrorTest::RunTest(const FString&)
+{
+	const FCataclysmSkillMovement* Row =
+		FCataclysmSkillMovements::Find(FName(TEXT("Demonic_Dagger_Basic")), ECataclysmMovementPart::Start, 0);
+	UAnimSequence* Clip = Row ? FCataclysmSkillMovements::ClipAt(Row->Path) : nullptr;
+	if (!Clip)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the cut is not here"));
+		return true;
+	}
+	const float Strike = UCataclysmSwingTiming::MarkedStrikeSeconds(Clip);
+	const auto HandsAt = [&](FName Slot, FVector& OutRight, FVector& OutLeft)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+		USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
+		UAnimInstance* Body = Mesh ? Mesh->GetAnimInstance() : nullptr;
+		if (!Body)
+		{
+			return false;
+		}
+		Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		if (!Slot.IsNone())
+		{
+			Body->PlaySlotAnimationAsDynamicMontage(Clip, Slot, /*BlendInTime=*/0.0f, /*BlendOutTime=*/0.0f);
+		}
+		// EVERY STEP BY HAND, so that both hands are read at the same moment of the clip.
+		for (int32 Step = 0; Step < 10; ++Step)
+		{
+			Mesh->TickAnimation(Strike / 10.0f, /*bNeedsValidRootMotion=*/false);
+			Mesh->RefreshBoneTransforms();
+		}
+		OutRight = Mesh->GetSocketTransform(TEXT("hand_r"), RTS_Component).GetLocation();
+		OutLeft = Mesh->GetSocketTransform(TEXT("hand_l"), RTS_Component).GetLocation();
+		return true;
+	};
+	FVector Right, OtherOfRight, OtherOfLeft, Left, StandingRight, StandingLeft;
+	if (!TestTrue(TEXT("set-up: the player's body"), HandsAt(ACataclysmPlayerCharacter::AttackSlotName, Right, OtherOfRight)
+			&& HandsAt(ACataclysmPlayerCharacter::LeftHandSlotName, OtherOfLeft, Left) && HandsAt(NAME_None, StandingRight, StandingLeft)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("right %s, left %s, standing right %s"), *Right.ToString(), *Left.ToString(), *StandingRight.ToString()));
+	TestTrue(TEXT("set-up: the cut moves the right hand"), FVector::Dist(Right, StandingRight) > 20.0);
+	// THE MANNEQUIN LOOKS ALONG +Y of its own space, so left and right are X.
+	const FVector Turned(-Right.X, Right.Y, Right.Z);
+	TestTrue(*FString::Printf(TEXT("THE LEFT HAND IS WHERE THE RIGHT ONE WAS, THE OTHER WAY ROUND: %.1f cm off"),
+							  FVector::Dist(Turned, Left)), FVector::Dist(Turned, Left) < 3.0);
+	const FVector OtherTurned(-OtherOfRight.X, OtherOfRight.Y, OtherOfRight.Z);
+	TestTrue(*FString::Printf(TEXT("and so is the hand that does not strike: %.1f cm off"), FVector::Dist(OtherTurned, OtherOfLeft)),
+			 FVector::Dist(OtherTurned, OtherOfLeft) < 3.0);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
