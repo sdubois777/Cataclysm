@@ -19,7 +19,8 @@ class ACataclysmPlayerCharacter;
  * A DAMAGE TYPE GIVES ITS OWN LIST in a file of its own, as `CataclysmVoidFormShots.cpp` does, and nothing here names one.
  *
  * THE FOUR FLOORS: the dungeon's as it is today, a light one, a dark stone and a nearly black one that mirrors. Everything is played once
- * unseen first, so that its shaders are compiled. At the end it measures the graphics card with nothing, and with what the list costs most.
+ * unseen first, so that its shaders are compiled. At the end it measures the graphics card with nothing, and with what the list costs most,
+ * and then the game thread as one strike shows itself on twelve enemies in one frame, three times.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save. It has no automated test: it is a camera, and its
  * pictures are its check.
@@ -72,6 +73,9 @@ namespace CataclysmModelLookShots
 		/** What the costliest skill would show, and in a few words what that is. */
 		void (*Costliest)(FStage& Stage) = nullptr;
 		const TCHAR* CostliestIs = TEXT("");
+		/** What one enemy wears of the skill that strikes many, and what that is. Shown on twelve in one frame and timed. */
+		ACataclysmModelLook* (*OnOneBody)(FStage& Stage, AActor& Body) = nullptr;
+		const TCHAR* OnOneBodyIs = TEXT("");
 	};
 
 	/** Adds a list as the program starts: one `const FAdds` in the list's own file. */

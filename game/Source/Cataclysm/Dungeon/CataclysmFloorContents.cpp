@@ -183,9 +183,6 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
 	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);
-	// AND THE LOOKS MADE OF MODELS, in every branch, but for one on a body that goes along: the player's own aura must not vanish on the
-	// stairs. After the creatures above, whose looks go with them. 2026-12-23.
-	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)
@@ -248,6 +245,11 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 		// change the game mode removes them first, giving their cells back.
 		Destroyed += FloorContentsDestroyEvery<ACataclysmFloorObstacle>(World);
 	}
+
+	// AND THE LOOKS MADE OF MODELS, in every branch, but for one on a body that goes along: the player's own aura must not vanish on the
+	// stairs. THE VERY LAST, because a look may hang on a creature, a zone or anything else above, and goes when that is gone; asked before,
+	// it would close by itself for half a second on the new floor. 2026-12-23.
+	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
 
 	return Destroyed;
 }

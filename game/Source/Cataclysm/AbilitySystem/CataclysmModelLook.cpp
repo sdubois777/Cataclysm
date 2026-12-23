@@ -74,6 +74,8 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		return nullptr;
 	}
 	Made->OverTheFloorCm = First->OverTheFloorCm;
+	Made->ClosingSeconds = Holds.ClosingSeconds;
+	Made->bStaysWhereItEnds = Holds.bStaysWhereItEnds;
 	float LongestSeconds = 0.0f;
 	bool bOneStays = false;
 	for (const FCataclysmModelPiece& Piece : Pieces)
@@ -83,7 +85,7 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 			continue;
 		}
 		UInstancedStaticMeshComponent* Part = Made->PartFor(*FCataclysmReadyAssets::Get<UStaticMesh>(Piece.Model),
-															*FCataclysmReadyAssets::Get<UMaterialInterface>(Piece.Material));
+															*FCataclysmReadyAssets::Get<UMaterialInterface>(Piece.Material), Piece.bCastsShadow);
 		// FROM THIS ACTOR: the component is not in the world yet and does not know where it stands.
 		const int32 Added = Part->AddInstance(Place(Piece).GetRelativeTransform(Made->GetActorTransform()), /*bWorldSpace=*/false);
 		const float Told[] = {Piece.LateSeconds, Piece.Seconds, Piece.Own.IsSet() ? *Piece.Own : FMath::FRand(), Piece.LengthCm,
@@ -107,18 +109,25 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 		Made->AttachToComponent(Holds.On, FAttachmentTransformRules::KeepWorldTransform, Holds.Bone);
 		Made->HangsOn = Holds.On;
 		Made->bHungOnTheDead = UCataclysmSkillEffects::IsDead(Holds.On->GetOwner());
-		// ASKED, BECAUSE NOTHING TELLS IT: a body may die, be destroyed, or lose the one component.
+		Made->SetActorHiddenInGame(Holds.On->GetOwner() && Holds.On->GetOwner()->IsHidden());
+		// ASKED, BECAUSE NOTHING TELLS IT: a body may die, be destroyed, be hidden, or lose the one component.
 		Made->GetWorldTimerManager().SetTimer(Made->Asking, Made, &ACataclysmModelLook::AskWhatItHangsOn, AskEverySeconds, /*bLoop=*/true);
+		if (Holds.bStaysWhereItEnds && !bOneStays)
+		{
+			// NOBODY CLOSES ONE WHOSE TIME RUNS OUT: its material ends it, so it lets go as that begins.
+			const float After = LongestSeconds - Holds.ClosingSeconds;
+			Made->GetWorldTimerManager().SetTimer(Made->LettingGo, Made, &ACataclysmModelLook::LetGo, FMath::Max(After, 0.001f), /*bLoop=*/false);
+		}
 	}
 	return Made;
 }
 
-UInstancedStaticMeshComponent* ACataclysmModelLook::PartFor(UStaticMesh& Model, UMaterialInterface& Material)
+UInstancedStaticMeshComponent* ACataclysmModelLook::PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow)
 {
 	for (UInstancedStaticMeshComponent* Part : Parts)
 	{
 		const UMaterialInstanceDynamic* Its = Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0));
-		if (Part->GetStaticMesh() == &Model && Its && Its->Parent == &Material)
+		if (Part->GetStaticMesh() == &Model && Its && Its->Parent == &Material && Part->CastShadow == bCastsShadow)
 		{
 			return Part;
 		}
@@ -130,6 +139,11 @@ UInstancedStaticMeshComponent* ACataclysmModelLook::PartFor(UStaticMesh& Model, 
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetGenerateOverlapEvents(false);
 	Part->SetCanEverAffectNavigation(false);
+	Part->SetCastShadow(bCastsShadow);
+	// NOT IN THE LIGHTING OF THE ROOM, which knows a model only as it was made: an arm would stand there three metres upright before it has
+	// come out of the floor.
+	Part->SetAffectDistanceFieldLighting(false);
+	Part->SetAffectDynamicIndirectLighting(false);
 	Part->SetNumCustomDataFloats(NumbersEach);
 	UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(&Material, this);
 	Its->SetScalarParameterValue(BornAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
@@ -180,6 +194,20 @@ void ACataclysmModelLook::GrowTo(float TimesAsLarge, float OverSeconds)
 	BeginToStep();
 }
 
+void ACataclysmModelLook::LetGo()
+{
+	if (bStaysWhereItEnds && GetRootComponent()->GetAttachParent())
+	{
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	}
+	if (bStaysWhereItEnds)
+	{
+		// NOTHING THE BODY DOES REACHES IT NOW, and it goes with the floor it lies on.
+		HangsOn.Reset();
+		GetWorldTimerManager().ClearTimer(Asking);
+	}
+}
+
 void ACataclysmModelLook::Close()
 {
 	if (bEnding)
@@ -187,6 +215,7 @@ void ACataclysmModelLook::Close()
 		return;
 	}
 	bEnding = true;
+	LetGo();
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
 		Its->SetScalarParameterValue(ClosesAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
@@ -201,6 +230,7 @@ void ACataclysmModelLook::BreakIntoDots(float OverSeconds)
 		return;
 	}
 	bEnding = true;
+	LetGo();
 	Dots = {0.0f, 1.0f, 0.0f, GetWorld()->GetTimeSeconds(), OverSeconds};
 	BeginToStep();
 	SetLifeSpan(FMath::Max(OverSeconds, 0.0f) + 0.1f);
@@ -260,6 +290,12 @@ void ACataclysmModelLook::AskWhatItHangsOn()
 	{
 		GetWorldTimerManager().ClearTimer(Asking);
 		Close();
+		return;
+	}
+	// A CREATURE THE PLAYER DOES NOT SEE, in the fog or under Shadow Step, must not be given away by what is on it.
+	if (IsHidden() != Body->IsHidden())
+	{
+		SetActorHiddenInGame(Body->IsHidden());
 	}
 }
 
