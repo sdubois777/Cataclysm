@@ -88,6 +88,23 @@ def behind(solid, x, z, far=34.0):
     return first
 
 
+def outermost(solid, middle, ways, far=26.0):
+    """How far from `middle` the surface of these volumes lies in each direction, coming from outside; where there is none, a little less than beside it."""
+    t = np.arange(far, 0.5, -0.4)
+    points = middle[..., None, :] + ways[..., None, :] * t[:, None]
+    inside = np.zeros(points.shape[:-1], bool)
+    for one in solid:
+        low, high = one.field.low, one.field.low + one.field.step * (one.field.size - 1)
+        inside |= ((points >= low) & (points <= high)).all(-1) & (one.field.at(points) < 0)
+    first = np.where(inside.any(-1), t[np.argmax(inside, -1)], np.nan)
+    while np.isnan(first).any():
+        around = np.pad(first, 1, constant_values=np.nan)
+        near = np.stack((around[1:-1, :-2], around[1:-1, 2:], around[:-2, 1:-1], around[2:, 1:-1]))
+        known = ~np.isnan(near)
+        first = np.where(np.isnan(first) & known.any(0), np.where(known, near, 0).sum(0) / np.maximum(known.sum(0), 1) - 0.4, first)
+    return first
+
+
 # the bone reaper --------------------------------------------------------------------------------------------------------------------
 
 #: The chests of four dead: where the middle of each lies (side, forward, up), how it is turned, its size, and which ribs broke off short.
@@ -232,22 +249,26 @@ def husk_masses(joints) -> list[Mass]:
              ("thigh", "calf", "calf", (4.9, 4.2, 3.3, 2.7, 2.8, 4.1), 1.4), ("calf", "foot", "foot", (3.9, 3.1, 2.5, 1.9, 1.8, 2.6), 1.0))
     for s, side in (("l", 1), ("r", -1)):
         for first, last, _, thick, cord in limbs:
-            if (first, s) == ("lowerarm", "l"):
+            if (first, s) in (("lowerarm", "l"), ("thigh", "r"), ("calf", "r")):  # bare bone, made in `husk`
                 continue
             a, b = j[f"{first}_{s}"], j[f"{last}_{s}"]
             t = np.linspace(0, 1, 6)[:, None]
             line = a + (b - a) * t + at(0, 0.8 * np.sin(np.pi * t[:, 0]), 0)
             # THE RIGHT ARM IS THE HEAVY ONE: it dug the grave open, and the earth and the roots are still on it.
-            heavy = {"upperarm": np.array((1.7, 1.75, 1.6, 1.55, 1.7, 1.6)), "lowerarm": np.array((1.7, 2.2, 2.6, 2.5, 2.2, 1.6))}.get(first, 1.0) if s == "r" else 1.0
+            # ITS LEFT LEG likewise: it stood in the ground up to the hip. The right one, which it drags, is bare bone.
+            heavy = {"thigh": np.array((1.15, 1.4, 1.65, 1.7, 1.6, 1.35)), "calf": np.array((1.35, 1.75, 2.1, 2.3, 2.4, 2.0))}.get(first, 1.0) if s == "l" else 1.0
+            heavy = {"upperarm": np.array((1.7, 1.75, 1.6, 1.55, 1.7, 1.6)), "lowerarm": np.array((1.7, 2.2, 2.6, 2.5, 2.2, 1.6))}.get(first, 1.0) if s == "r" else heavy
             thick = np.array(thick) * heavy
             f.add(Tube(line, thick * rng.uniform(0.90, 1.10, 6)), 2.0, f"{first}_{s}")
-            if s == "r" and first in ("upperarm", "lowerarm"):
-                for _ in range(5):
+            if (s == "r") == (first in ("upperarm", "lowerarm")):
+                for _ in range(6):
                     near, a_ = rng.uniform(0.1, 0.9), rng.uniform(0, 6.3)
                     f.add(Ball(a + (b - a) * near + at(np.cos(a_), np.sin(a_), 0) * np.interp(near, t[:, 0], thick) * 0.8, rng.uniform(1.7, 3.2, 3), rng.uniform(-60, 60, 3)), 1.2, f"{first}_{s}")
             for turn in rng.uniform(0, 6.3, 2):
                 off = at(np.cos(turn), np.sin(turn), 0) * np.array(thick)[:, None] * 0.85
                 f.add(Tube((line + off * np.array((0.7, 1, 1.05, 1, 0.9, 0.6))[:, None])[1:], cord * np.array((0.8, 1.0, 0.8, 0.6, 0.6))), 0.9, f"{first}_{s}")
+        if s == "r":
+            continue
         knee, heel = j[f"calf_{s}"], j[f"foot_{s}"]
         f.add(Ball(knee + at(0, 3.0, 0.5), (2.6, 2.0, 2.9)), 1.4, f"calf_{s}")
         f.add(Tube(np.array((heel + at(0, -4.0, -4.0), heel + at(side * 0.4, 3.0, -2.2), j[f"ball_{s}"] + at(0, -3.0, 2.2))), (2.0, 2.2, 1.5)), 1.8, f"foot_{s}")
@@ -256,9 +277,9 @@ def husk_masses(joints) -> list[Mass]:
     # ITS BACK HAS BURST at the left of the backbone; the ribs there stand open.
     f.cut(Ball(back(130.0) + at(9.5, -1.0, 0), (5.2, 7.0, 11.0), (0, 8, 0)), 1.0)
     # HOLES: under the right ribs, over the left hip and in the right thigh; black inside.
-    for place, r in ((at(-9.5, 9.0, 117.0), (5.5, 6.0, 4.6)), (at(8.0, 6.0, 101.0), (4.0, 4.5, 3.2)), (j["thigh_r"] + at(-3.4, 2.0, -17.0), (2.0, 3.0, 4.4))):
+    for place, r in ((at(-9.5, 9.0, 117.0), (5.5, 6.0, 4.6)), (at(8.0, 6.0, 101.0), (4.0, 4.5, 3.2)), (j["thigh_l"] + at(3.8, 3.0, -17.0), (2.2, 3.2, 5.0))):
         f.cut(Ball(place, r, rng.uniform(-20, 20, 3)), 0.8)
-    return [Mass("body", f, "hide", 6600, None, 0.12, 0.9)]
+    return [Mass("body", f, "hide", 6000, None, 0.12, 0.9)]
 
 
 MASSES = {"BoneReaper": reaper_masses, "Husk": husk_masses}

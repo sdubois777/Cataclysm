@@ -243,7 +243,8 @@ def foot(joints, s, rng, lean=1.0) -> list[Body]:
     return parts
 
 
-def hand(joints, s, stout=1.0, lean=1.0) -> list[Body]:
+def hand(joints, s, stout=1.0, lean=1.0, short=(), uneven=0.0) -> list[Body]:
+    """`short`: fingers that lost their last bone. `uneven`: by which share one finger is thicker than the next."""
     parts = []
     j = {name[:-2]: place for name, place in joints.items() if name.endswith(f"_{s}")}
     wrist = j["hand"]
@@ -256,6 +257,9 @@ def hand(joints, s, stout=1.0, lean=1.0) -> list[Body]:
         points = [j[n] for n in names]
         points.append(points[-1] + (points[-1] - points[-2]) * (0.85 if finger == "thumb" else 1.05))
         line, thick, bones = [], [], []
+        if finger in short:
+            points.pop()
+        own = 1.0 + uneven * np.sin(2.4 * len(parts) + 0.5)
         for k in range(len(points) - 1):
             a, b = points[k], points[k + 1]
             line += [a, a + (b - a) * 0.5]
@@ -264,7 +268,7 @@ def hand(joints, s, stout=1.0, lean=1.0) -> list[Body]:
         line.append(points[-1])
         thick.append(0.34)
         bones.append(bones[-1])
-        one = rod(np.array(line), np.array(thick) * (0.7 + 0.3 * stout) * lean * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
+        one = rod(np.array(line), np.array(thick) * own * (0.7 + 0.3 * stout) * lean * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
         whose = [b for b in bones for _ in range(4)] + [bones[0], bones[-1]]
         parts.append(hung(one, whose))
     return parts
