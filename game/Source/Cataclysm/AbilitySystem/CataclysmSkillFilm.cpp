@@ -157,7 +157,7 @@ namespace CataclysmSkillFilm
 			 FStand{FAt(-200.0, 380.0), 180.0f}},
 			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
 		// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
-		// EMBERPIERCE AND NOT THE BASIC ATTACK, which tells no running buff of its blows and gives nothing back.
+		// EMBERPIERCE STRIKES HERE. A basic attack from behind reports its blow to the buff in the same way.
 		Add({TEXT("slipstream"), 3.4f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
 			 FAct{1.8f, ESlot::Heavy, FAt(0.0, 150.0)}, FAct{2.6f, ESlot::None, FAt(0.0, -300.0), 0.9f}});
