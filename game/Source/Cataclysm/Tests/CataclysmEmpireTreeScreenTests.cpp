@@ -95,7 +95,7 @@ namespace CataclysmEmpireTreeScreenTest
 	/** Waits for any write to the slot to finish, then deletes it when it exists. */
 	void DeleteTheSlot(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);

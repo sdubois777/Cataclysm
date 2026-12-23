@@ -22,6 +22,8 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -95,6 +97,15 @@ namespace CataclysmSkillLooksShapesTest
 				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
 			}
 			return Skill;
+		}
+
+		/** For a row that names a slot: the Demonic skill the weapon put on that key would be the one it means. Before `Learn`. */
+		void ForgetsItsWeaponsSkills() const
+		{
+			if (System)
+			{
+				System->ClearAllAbilities();
+			}
 		}
 
 		bool UseAimedAt(UCataclysmSkillTemplate& Skill, const FVector& Point) const
@@ -219,11 +230,19 @@ bool FCataclysmLooksLayersTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector::ZeroVector);
 	UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
-	if (!TestTrue(TEXT("set-up"), Enemy && Enemy->GetMesh() && Plain))
+	if (!TestTrue(TEXT("set-up"), Enemy && Plain))
 	{
 		return false;
 	}
-	UMeshComponent& Mesh = *Enemy->GetMesh();
+	// A BODY WITH A PART: an enemy without a model has none, and the engine lays nothing over a part that is not there.
+	UStaticMeshComponent* const Body = NewObject<UStaticMeshComponent>(Enemy);
+	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Body->RegisterComponent();
+	if (!TestEqual(TEXT("set-up: the body has one part"), Body->GetNumMaterials(), 1))
+	{
+		return false;
+	}
+	UMeshComponent& Mesh = *Body;
 	UMaterialInterface* Outline = UMaterialInstanceDynamic::Create(Plain, Enemy);
 	UMaterialInterface* OfAPart = UMaterialInstanceDynamic::Create(Plain, Enemy);
 	Mesh.SetOverlayMaterial(Outline);
@@ -869,6 +888,11 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* One = EnemyAt(World, FVector(1.8f * M, -0.3f * M, 0.0f));
 	ACataclysmEnemyCharacter* Two = EnemyAt(World, FVector(1.8f * M, 0.3f * M, 0.0f));
 	const FVector Ahead(1.8f * M, 0.0f, 0.0f);
+	if (Stands)
+	{
+		// BOTH BUFFS ARE ON ONE KEY HERE, and a key has one cooldown.
+		Stands->CooldownOverride = 0.01f;
+	}
 	if (!TestTrue(TEXT("set-up: three skills and two enemies"), Strike && Stands && Guards && One && Two)
 		|| !TestTrue(TEXT("set-up: Combat Stance"), User.UseAimedAt(*Stands, Ahead)))
 	{
@@ -954,6 +978,7 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 	Give(Answer, TEXT("War_AnyStrike"), {EMoment::AllRound}, ESize::Radius);
 	Give(Answer, TEXT("War_AnyStrike"), {EMoment::LineAhead}, ESize::Length);
 	FUser User(World, TEXT("Sword"));
+	User.ForgetsItsWeaponsSkills();
 	if (!TestTrue(TEXT("set-up: Rending Strike"), User.System && User.Learn(TEXT("War_Sword_Heavy"))))
 	{
 		return false;
@@ -1200,6 +1225,7 @@ bool FCataclysmLooksAddedStepTest::RunTest(const FString&)
 	Give(Answer, Lunge, {EMoment::Hit}, ESize::Body);
 	Give(Answer, Iron, {EMoment::Hit}, ESize::Body);
 	FUser User(World, TEXT("Sword"));
+	User.ForgetsItsWeaponsSkills();
 	ACataclysmEnemyCharacter* Next = EnemyAt(World, FVector(8.0f * M, 0.0f, 0.0f));
 	if (!TestTrue(TEXT("set-up: Lunge and an enemy"), User.System && User.Learn(Lunge) && Next))
 	{
