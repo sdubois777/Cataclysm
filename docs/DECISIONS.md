@@ -28,6 +28,24 @@ second and then quiet, except Living Pyre.
 **IT CHANGES `docs/Animation_Plan.md`**, confirmed by the owner on 2026-08-12: there the weapon and the slot alone decided the movement, and
 all eight damage types shared it. Now a skill names its movement, and skills share one only where it fits.
 
+**HOW OTHER GAMES FIT MOVEMENTS TO THEIR SKILLS**, read on 2026-12-22:
+- **Path of Exile 2 lets the legs walk on while a ranged skill or a spell plays.** PC Gamer, 2024-03-21, reports from the director, Jonathan
+  Rogers, "massive reworks to a huge number of skill and spell animations", so that they play apart from what the legs do. Most melee
+  attacks there still plant the feet. ([PC Gamer](https://www.pcgamer.com/games/rpg/path-of-exile-2s-developers-ended-up-reworking-the-entire-games-combat-around-a-new-control-scheme-because-of-a-single-class))
+- **It has faster versions of a movement for a high attack or cast speed**, with parts of the start and the end cut away. From a search
+  engine's extract of [the wiki's page](https://www.poewiki.net/wiki/PoE2); the page itself did not open for this check.
+- **Its held skills continue one use for as long as the key is held**, and some strike only on release. The same kind of extract, from
+  [the wiki on channelling](https://www.poe2wiki.net/wiki/Channelling).
+- **Diablo IV shortens a movement with attack speed, in whole frames**, and there a channelled skill does not use attack speed.
+  ([Maxroll](https://maxroll.gg/d4/resources/attack-speed-mechanics))
+- **In Unreal** the usual way is a second slot whose pose replaces the bones from `spine_01` upward, with rotations blended in mesh space, over
+  the walk. ([Epic's page](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-layered-animations-in-unreal-engine))
+
+**WHAT THAT SETTLES, AND WHAT IS A JUDGEMENT.** Settled: attack speed shortens the movement, and a held skill has a start, a held part and
+an end. **A judgement, and the recommendation:** when the player walks, every skill plays from the hips up over the walking legs, melee too,
+because here the player walks on at 70% speed while a skill is in use (the owner, 2026-12-06); when the player stands, the whole body plays
+it. Path of Exile 2's planted feet would slide here. No source was found for how Diablo IV treats the legs.
+
 ---
 
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
