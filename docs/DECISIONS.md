@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written.
+
+**RULED by the coordinating session**, not by the owner, asked for by the session that builds War's looks. Eleven movement skills put the character at
+their end in the frame of the press, while their texts say dart, lunge, haul, sprint, drive, charge or rush: Flashpoint, Pale Stride, Lean Lunge,
+Emberhaul, Grapple, Cavalry Charge, Lunge, Nail Down, Retch Rush, Severing Rush and Reel. A blink stays instant.
+- **It is the leap's rule below, along the ground.** The character is moved at the press and the drawn body runs after it. The blow and everything else
+  the skill does come at the arrival, 0.3 seconds later and sooner with attack speed. Keys pressed meanwhile are carried out then. It makes nobody
+  immune. Range, damage and price are unchanged. From a trap, a gadget or a follower nothing is late.
+- **A charge that goes to an enemy** (Flashpoint, Pale Stride, Emberhaul, Nail Down) strikes that enemy although it has walked on meanwhile, before all
+  others. Not when it is dead, out of sight, or more than 3 metres outside the skill's reach round the arrival: something else has carried it off then.
+  The 3 metres are a judgement. A kill gives the use back as before.
+- **An enemy that is dragged along stays where it stood until the arrival**, and is then beside the player. What burns or lies on the way appears at the
+  arrival.
+- **Severing Rush held for three rushes** begins the next 0.05 seconds after one has arrived, where 0.2 seconds lay between two rushes that took no
+  time. A judgement. Three rushes therefore take 1.0 second in place of 0.4.
+- **At once, as before:** the darts that Flashpoint's enchantment adds after the first.
+
+**NOT DONE AS A WALKED CHARGE IS** (Bull Rush, Shield Charge, Headlong Charge), which was looked at first and would strike each enemy as it is passed. A
+walked charge always goes its whole range toward the aim, looks for enemies every tenth of a second, which is three times in 0.3 seconds, and strikes
+each group with a blow of its own. It has no number of enemies, does not go to an enemy, uses up no burn, leaves and sets off no traps, gives no use back
+and does not chain. All of that belongs to the arrival of the eleven, and their blow is one attack paid for the whole distance. To run them as walked
+charges, that whole arrival would have had to be written a second time.
+
+---
+
 ## 2026-12-23 — A skill can be seen where its blow will fall, on whom its aura holds and helps, in what its buff blocks and spends, and in a stance its user is held in
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. A skill shows each

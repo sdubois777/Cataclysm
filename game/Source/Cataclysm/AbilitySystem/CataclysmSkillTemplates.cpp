@@ -11701,7 +11701,9 @@ bool UCataclysmMovementSkill::LeapsBackward() const
 
 bool UCataclysmMovementSkill::TakesTimeInTheAir() const
 {
-	return Params.MovementMode == ECataclysmMovementMode::Leap && Cast<ACataclysmPlayerCharacter>(Avatar()) && !bFreeRepeatHasOrigin
+	const bool bLeapsOrDarts = Params.MovementMode == ECataclysmMovementMode::Leap
+		|| (Params.MovementMode == ECataclysmMovementMode::Charge && Params.Duration <= 0.0f);
+	return bLeapsOrDarts && Cast<ACataclysmPlayerCharacter>(Avatar()) && !bFreeRepeatHasOrigin
 		&& FreeRepeatCastBy.IsExplicitlyNull() && !bBurstingFromTheSink && !UsedForALethalHitFrom.IsSet();
 }
 
@@ -11764,11 +11766,21 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		return false;
 	}
 
-	// MOVED NOW, by the move every leap makes: through enemies, stopped by a wall, and out of any body it ends inside.
-	PassThroughEnemies(true);
+	// MOVED NOW, by the move every leap makes: through enemies, stopped by a wall, and out of any body it ends inside. A CHARGE ONLY WHEN
+	// IT PASSES THROUGH ENEMIES (`ActivateAbility` says when); another stops at the first body on its way, as before.
+	const bool bCharges = Params.MovementMode == ECataclysmMovementMode::Charge;
+	const bool bThrough = !bCharges || Params.bPassesThroughEnemies || PassesThroughEnemies() || GoesForwardThroughEnemiesFor(Self, SkillTags);
+	ChargesAt = bCharges ? RequiredEnemyFrom(From) : nullptr;
+	if (bThrough)
+	{
+		PassThroughEnemies(true);
+	}
 	bLeapMetAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - From);
-	PassThroughEnemies(false);
-	StepOutOfEnemies(From);
+	if (bThrough)
+	{
+		PassThroughEnemies(false);
+		StepOutOfEnemies(From);
+	}
 	LeapLandsAt = Self->GetActorLocation();
 	ArrivedAt = LeapLandsAt;
 	FlightStart = From;
@@ -11784,9 +11796,29 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 
 	// DRAWN FROM THE FIRST FRAME, so the landing draws only its own.
 	bFlightIsDrawn = true;
-	DrawTheDeparture(From, LeapLandsAt);
-	Self->FlyTheBodyHereFrom(From, Seconds, Ploughs() ? 0.0f : LeapHighestCm);
+	if (bCharges)
+	{
+		// THE BODY LOOKS WHERE IT RUNS, which is not where the player points when the row goes to an enemy.
+		const FVector Way = LeapLandsAt - From;
+		if (Way.Size2D() > 1.0)
+		{
+			Self->SetActorRotation(FRotator(0.0, Way.Rotation().Yaw, 0.0));
+		}
+		DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, LeapLandsAt, Self);
+		FCataclysmSkillVisuals::EndLasting(FlightEffects);
+		FlightEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Carried);
+	}
+	else
+	{
+		DrawTheDeparture(From, LeapLandsAt);
+	}
+	Self->FlyTheBodyHereFrom(From, Seconds, (bCharges || Ploughs()) ? 0.0f : LeapHighestCm);
 	MakeItsOwnMovement(ECataclysmMovementPart::Air, Seconds);
+	if (bCharges)
+	{
+		// OR IN THE WAY A WALKED CHARGE RUNS, for a skill that has that movement and none of its own for the way.
+		HoldItsMovement();
+	}
 	// ITS WEAPON IS HOTTEST AS IT LANDS. The glow laid at the press is for a leap that strikes at once, and this one takes its place.
 	if (FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects() && !bFreeRepeatHasOrigin)
 	{
@@ -11830,6 +11862,7 @@ void UCataclysmMovementSkill::LandTheLeap()
 	{
 		Self->LandTheBody();
 	}
+	FCataclysmSkillVisuals::EndLasting(FlightEffects);
 	// A LEAP THAT GOES ON FROM ENEMY TO ENEMY keeps the others waiting to its end, as before.
 	if (Mine && !ItsWholeRunBlocksOtherSkills())
 	{
@@ -11862,6 +11895,11 @@ void UCataclysmMovementSkill::LandTheLeap()
 void UCataclysmMovementSkill::DrawTheDeparture(const FVector& From, const FVector& To)
 {
 	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, From, To, Avatar());
+	DrawTheWay(From, To);
+}
+
+void UCataclysmMovementSkill::DrawTheWay(const FVector& From, const FVector& To)
+{
 	// THE LINE BETWEEN THEM STOPS SHORT OF THE BODY that came out, or its fire lies over it.
 	const FVector Back = From - To;
 	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From,
@@ -13217,8 +13255,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND A VAULT GOES OVER THE ENEMY AIMED AT, WHEN A ROW SAYS SO (Pale Vault's skill enchantment, DTH-SPR-M-4,
 	// 2026-12-14): it lands past the enemy on the line from where it began. See `MovementVaultsOverMetresStat`.
-	// THE LANDING OF A LEAP THAT TOOK ITS TIME WENT OVER WHOM IT CHOSE AT THE PRESS.
-	const bool bLandsALeap = bLandingFromTheFlight && Params.MovementMode == ECataclysmMovementMode::Leap;
+	// THE LANDING OF A LEAP THAT TOOK ITS TIME WENT OVER WHOM IT CHOSE AT THE PRESS. True at the end of a charge that took its time as well
+	// (`LeapSeconds`), which vaults over nobody: everything but a blink's flight, whose character is moved as it flies.
+	const bool bLandsALeap = bLandingFromTheFlight && Params.MovementMode != ECataclysmMovementMode::Blink;
 	AActor* const WentOver = bLandsALeap ? VaultedOver.Get() : nullptr;
 	VaultedOver.Reset();
 	AActor* Vaulted = nullptr;
@@ -13410,7 +13449,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// `MovementBlinkFliesSecondsStat`.
 	//
 	// AND A PLAYER'S LEAP IS SEEN TO LEAP, here for the same reasons (2026-12-23): everything below runs as it lands
-	// (`LandTheLeap`), round the point it was aimed at. See `LeapSeconds`.
+	// (`LandTheLeap`), round the point it was aimed at. SO IS A CHARGE THAT ARRIVES ONCE SEEN TO RUN. See `LeapSeconds`.
 	if (bLandingFromTheFlight)
 	{
 		End = bLandsALeap ? FlightAimedAt : Self->GetActorLocation();
@@ -13471,6 +13510,19 @@ void UCataclysmMovementSkill::ActivateAbility(
 			// "Barrelling through any enemies in your path": everything on the line.
 			Targets = UCataclysmTargeting::FindEnemiesInLine(
 				GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
+			// AND WHOM IT WENT TO FIRST OF ALL, although that enemy walked on while it ran. See `ChargesAt`.
+			if (AActor* const Chosen = bLandsALeap ? ChargesAt.Get() : nullptr;
+				Chosen && !UCataclysmSkillEffects::IsDead(Chosen)
+				&& FVector::Dist2D(Chosen->GetActorLocation(), End) <= ScaledRadiusCm() + MayHaveWalkedOnCm
+				&& UCataclysmMovement::CanSee(Self, Chosen))
+			{
+				Targets.Remove(Chosen);
+				Targets.Insert(Chosen, 0);
+				if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
+				{
+					Targets.SetNum(Params.MaxTargets);
+				}
+			}
 			break;
 
 		case ECataclysmMovementMode::Swap:
@@ -13692,10 +13744,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 
 	// ITS OWN EFFECTS, once it is known where it ended: at both places and between them (2026-12-22).
-	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew.
+	// ONLY AT THE END FOR A FLIGHT, which has drawn its beginning and its way as it flew. A CHARGE THAT RAN HAS DRAWN ITS BEGINNING ALONE.
 	if (!bLandingFromTheFlight || !bFlightIsDrawn)
 	{
 		DrawTheDeparture(Start, ArrivedAt);
+	}
+	else if (Params.MovementMode == ECataclysmMovementMode::Charge)
+	{
+		DrawTheWay(Start, ArrivedAt);
 	}
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
 	MakeItsOwnMovement(ECataclysmMovementPart::End);
@@ -14051,8 +14107,8 @@ bool UCataclysmMovementSkill::ChainAnotherRush()
 	{
 		return false;
 	}
-	World->GetTimerManager().SetTimer(RushTimer, this, &UCataclysmMovementSkill::RushAgain, SecondsBetweenRushes,
-									  /*bLoop=*/false);
+	World->GetTimerManager().SetTimer(RushTimer, this, &UCataclysmMovementSkill::RushAgain,
+									  bLandingFromTheFlight ? SecondsAfterARushThatRan : SecondsBetweenRushes, /*bLoop=*/false);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' rushed %d of %d; the next follows while the key is held."), *SkillName,
 		   RushesMade, RushesWhileHeld());
 	return true;

@@ -4980,6 +4980,9 @@ public:
 	 */
 	static constexpr float SecondsBetweenRushes = 0.2f;
 
+	/** And after a rush that was itself seen to run (`LeapSeconds`), which needs no more than a moment on the feet. A judgement, 2026-12-23. */
+	static constexpr float SecondsAfterARushThatRan = 0.05f;
+
 	/** How many rushes this use has made. Read by tests. */
 	int32 RushesMade = 0;
 
@@ -5032,16 +5035,24 @@ public:
 	 *
 	 * AT ONCE, AS BEFORE: a leap cast by a trap, a gadget or a follower, which has no body to fly; a burst from the sink; one
 	 * a lethal hit makes; one that steps behind an enemy or trades places; and the leaps a row chains after the first.
+	 *
+	 * A CHARGE THAT STATES NO `Duration` TAKES AS LONG, IN THE SAME WAY AND WITH THE SAME EXCEPTIONS, along the ground (ruled by the
+	 * coordinating session, 2026-12-23): Flashpoint, Pale Stride, Lean Lunge, Emberhaul, Grapple, Cavalry Charge, Lunge, Nail Down, Retch
+	 * Rush, Severing Rush and Reel. What is said here and below of a leap in the air is true of such a charge under way.
+	 * NOT AS A WALKED CHARGE, which `BeginAdvance` runs. That one goes its whole range toward the aim, strikes in searches a tenth of a
+	 * second apart and knows only its blow, its named effects and its ground. These eleven go to a point or to an enemy, strike in one
+	 * attack paid for the whole way, and do at the arrival what a walked charge has never done: a stated number of enemies, the burn they
+	 * use up, the ones they drag along, the traps they leave and set off, the use a kill gives back.
 	 */
 	static constexpr float LeapSeconds = 0.3f;
 
 	/** How high the drawn body goes. A leap that ploughs along the ground (`Ploughs`) stays on it. */
 	static constexpr float LeapHighestCm = 190.0f;
 
-	/** Whether this use is a leap that takes `LeapSeconds`: a leap a player's own body makes. */
+	/** Whether this use takes `LeapSeconds`: a leap, or a charge that states no duration, that a player's own body makes. */
 	bool TakesTimeInTheAir() const;
 
-	/** Whether `Who` is in the air of a leap now. */
+	/** Whether `Who` is in the air of a leap now, or on the way of a charge that takes as long. */
 	static bool IsInTheAir(const AActor* Who);
 
 	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
@@ -6460,7 +6471,7 @@ private:
 	 */
 	bool bLandingFromTheFlight = false;
 
-	/** Move the character to where the leap lands, and have the body fly there. False when this leap takes no time. */
+	/** Move the character to where the leap or the charge ends, and have the body go there. False when this use takes no time. */
 	bool BeginTheLeap(const FVector& From, const FVector& To);
 
 	/** The leap's end: its activation again for everything but the move, neither committing nor paying. */
@@ -6468,6 +6479,17 @@ private:
 
 	/** What is drawn where a move began and along its way. */
 	void DrawTheDeparture(const FVector& From, const FVector& To);
+
+	/** The second of the two alone: a charge that runs draws it as it arrives, so that nothing lies on the way before the body has passed. */
+	void DrawTheWay(const FVector& From, const FVector& To);
+
+	/**
+	 * WHOM A CHARGE UNDER WAY GOES TO, for a row that goes to an enemy (`RequiredEnemyFrom`), chosen at the press. The arrival strikes that
+	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the charge ends
+	 * than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else.
+	 */
+	TWeakObjectPtr<AActor> ChargesAt;
+	static constexpr float MayHaveWalkedOnCm = 300.0f;
 
 	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
 	FVector LeapLandsAt = FVector::ZeroVector;

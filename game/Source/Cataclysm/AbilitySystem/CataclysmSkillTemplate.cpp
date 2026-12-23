@@ -1566,7 +1566,7 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 	case ECataclysmSkillShape::Movement:
 	{
 		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts, but a player's
-		// leap, which keeps the others waiting only until it lands (`UCataclysmMovementSkill::BeginTheLeap`). AND A FLICKER
+		// leap and charge, which keep the others waiting only until they land (`UCataclysmMovementSkill::BeginTheLeap`). AND A FLICKER
 		// THAT CHAINS FROM ENEMY TO ENEMY, which runs for its steps however long its row states (Veilstep's skill
 		// enchantment, DTH-DAG-M-6, ruled 2026-12-13). A charge sending a wave ends in the frame it fires, and states a
 		// duration, so it is excluded by name (DEM-FST-M-4, ruled 2026-12-13).

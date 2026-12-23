@@ -508,7 +508,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// NOT TWO USES OF A SKILL WITH CHARGES INSIDE THE DELAY BETWEEN THEM, held key or fresh press. The owner,
 		// 2026-12-12: "it's fine if the player wants to hold down an ability to cast it off cooldown. But there should
 		// be some kind of internal delay between presses for things with multiple charges." A key is pressed again on
-		// every frame it is held, and Grapple, whose pull ends in the frame it starts, spent three uses on three frames
+		// every frame it is held, and Grapple, whose pull then ended in the frame it started, spent three uses on three frames
 		// in a row. Asked before the skill is tried, so before its charges and the borrowed step, which would otherwise
 		// let the frame after the last charge borrow a use; and asked here rather than in `CheckCooldown`, so a use no
 		// key made is not held to it. The key's slot, which keys the charges. See `SkillChargeDelaySecondsLeft`.
@@ -524,7 +524,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
 		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
 		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
-		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, a movement skill, an aura and a Field Engineer's gadget too: 0.3 seconds (2026-12-23).
+		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, and for a charge of the same length to arrive, a movement skill, an aura and a Field Engineer's gadget too: 0.3 seconds (2026-12-23).
 		if (Pressed && (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())
 						|| (ASkillInUseBlocks(Handle) && !Pressed->NeverWaitsForAnotherSkill())))
 		{

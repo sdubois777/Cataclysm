@@ -11,7 +11,7 @@ enum class ECataclysmMovementPart : uint8
 {
 	/** As the use begins. A strike's blow waits for this clip's marker. */
 	Start,
-	/** The way through the air of a leap, fitted to the time it takes (`UCataclysmMovementSkill::LeapSeconds`). */
+	/** The way of a leap through the air, or of a charge without a duration, fitted to the time it takes (`UCataclysmMovementSkill::LeapSeconds`). */
 	Air,
 	/** At each strike of a skill that strikes many times. Several rows are played in turn. */
 	Again,
