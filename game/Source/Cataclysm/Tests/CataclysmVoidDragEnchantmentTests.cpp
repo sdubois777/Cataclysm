@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAreaStrikes.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -298,6 +299,51 @@ bool FCataclysmVoidCrushDragsTest::RunTest(const FString&)
 	TestEqual(TEXT("control: nor moved"), PlainOutside.From(PlainPoint), 4.0f * LastVoidMetre, 1.0f);
 	TestEqual(TEXT("with the row the blow takes 80% of what it takes without"), Dragged.Lost(), PlainInside.Lost() * 0.8f,
 			  FMath::Max(1.0f, PlainInside.Lost() * 0.01f));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWeightGrowsWithAreaTest,
+	"Cataclysm.VoidDragEnchantment.WeightsLastDragReachesHalfAsFarAgainWithHalfAsMuchAreaOfEffectThoughWeightHasNoAreaTag",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WHAT AN ENCHANTMENT DOES TO EVERYONE IN A CIRCLE GROWS WITH AREA OF EFFECT, whether the skill has the area tag or not (ruled
+ * 2026-12-23). Weight has none. Its last drag reaches 6 m, and 9 m at 150%: one 7 m away is dragged. THE CONTROL: at 100% it is not.
+ */
+bool FCataclysmVoidWeightGrowsWithAreaTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FLastVoidFighter Wide(World, FVector::ZeroVector);
+	FLastVoidCreature NearTheWide(World, DragMetres(7.0f, 0.0f));
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	FLastVoidCreature NearThePlain(World, DragWithoutTheRow + DragMetres(7.0f, 0.0f));
+	for (const FLastVoidFighter* Who : {&Wide, &Plain})
+	{
+		const float Area = Who == &Wide ? 150.0f : 100.0f;
+		UCataclysmSelfBuffSkill* Skill = Who->GrantRow<UCataclysmSelfBuffSkill>(TEXT("Void_Warhammer_Support"));
+		if (!TestNotNull(TEXT("set-up: Weight is granted"), Skill)
+			|| !TestFalse(TEXT("set-up: it has no area tag"), Skill->SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()))
+			|| !TestEqual(TEXT("set-up: the row gives two lines"), WearVoidRowsOn(*Who->System,
+				{TEXT("Positive_When_Weight_ends_every_enemy_within_6_meters_is")}, {{FName(TEXT("area_of_effect")), Area}}), 2)
+			|| !TestEqual(TEXT("set-up: the area of effect"), Skill->AreaOfEffectMultiplier(), Area / 100.0f, 0.001f)
+			|| !TestTrue(TEXT("it is used"), Who->Use(Skill)))
+		{
+			return false;
+		}
+	}
+	CataclysmTestWorld::RunClock(World, 8.2f);
+	TestTrue(FString::Printf(TEXT("at 150%% one 7 m away is dragged to the feet (%.0f cm away)"), NearTheWide.From(FVector::ZeroVector)),
+			 NearTheWide.From(FVector::ZeroVector) < 3.0f * LastVoidMetre);
+	TestEqual(TEXT("control: at 100% it stays"), NearThePlain.From(DragWithoutTheRow), 7.0f * LastVoidMetre, 1.0f);
 	return true;
 }
 

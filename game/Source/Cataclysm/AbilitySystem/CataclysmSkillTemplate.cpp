@@ -45,6 +45,7 @@
 // For the stack a cost paid soon after the last one builds. Issue #1002.
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmRowAreas.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -6933,10 +6934,7 @@ float UCataclysmSkillTemplate::FromWornRows(const TCHAR* Stat) const
 
 float UCataclysmSkillTemplate::AreaFromWornRowsCm(const TCHAR* Stat) const
 {
-	const float Cm = FromWornRows(Stat) * 100.0f;
-	const FGameplayTag Area = FGameplayTag::RequestGameplayTag(
-		FName(UCataclysmDamageCalculation::AreaDamageTagName), /*ErrorIfNotFound=*/false);
-	return Cm > 0.0f && Area.IsValid() && SkillTags.HasTag(Area) ? Cm * AreaOfEffectMultiplier() : Cm;
+	return FCataclysmRowAreas::GrownCm(FName(Stat), FromWornRows(Stat) * 100.0f, *this);
 }
 
 FCataclysmHitDelivery UCataclysmSkillTemplate::LaterBlowOfThisUse(bool bWithWhatItBought) const
@@ -7009,8 +7007,8 @@ const TCHAR* UCataclysmSkillTemplate::HoleDrawsMetresPerSecondStat = TEXT("hole_
 
 float UCataclysmSkillTemplate::OwnGroundWidensToCm(const FVector& Start, const FVector& End, float LaidCm) const
 {
-	const float EachUseCm = FromWornRows(StrikeOwnGroundWidensMetresStat) * 100.0f;
-	const float WidestCm = FromWornRows(StrikeOwnGroundWidestMetresStat) * 100.0f;
+	const float EachUseCm = AreaFromWornRowsCm(StrikeOwnGroundWidensMetresStat);
+	const float WidestCm = AreaFromWornRowsCm(StrikeOwnGroundWidestMetresStat);
 	if (EachUseCm <= 0.0f || WidestCm <= 0.0f || !Params.LeavesGround())
 	{
 		return 0.0f;

@@ -2905,10 +2905,9 @@ public:
 	float FromWornRows(const TCHAR* Stat) const;
 
 	/**
-	 * A distance in metres that a row states for something that STRIKES OR STAYS AS AN AREA of the skill, in centimetres: it
-	 * grows with the character's area of effect as the skill's own circle does, when the skill has the area tag. A distance that
-	 * only says whom something seeks, jumps to or chooses, or how far it goes, is read with `FromWornRows` and stays as written.
-	 * Ruled by the coordinating session 2026-12-23, for the Void's lines and every new row after them.
+	 * The metres that the rows its user wears give this skill on `Stat`, in centimetres, as wide as they are now: an area grows
+	 * with the character's area of effect, whether the skill has the area tag or not, and every other length stays as written.
+	 * `FCataclysmRowAreas` says which is which, with the ruling.
 	 */
 	float AreaFromWornRowsCm(const TCHAR* Stat) const;
 

@@ -3393,7 +3393,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Targets[0], CastOrigin(), /*DistanceCm=*/0.0f, Rules);
 	}
 	// AND BECKON'S: every splintered enemy that the blow does not strike comes closer.
-	if (const float SplinteredCm = FromWornRows(StrikeDragsTheSplinteredWithinMetresStat) * 100.0f; SplinteredCm > 0.0f)
+	if (const float SplinteredCm = AreaFromWornRowsCm(StrikeDragsTheSplinteredWithinMetresStat); SplinteredCm > 0.0f)
 	{
 		const FGameplayTag Splinter = UCataclysmDebuffs::VoidSplinterTag();
 		DragToward(CastOrigin(), SplinteredCm, FromWornRows(StrikeDragsTheSplinteredMetresStat) * 100.0f,
@@ -10265,7 +10265,7 @@ const TCHAR* UCataclysmSelfBuffSkill::BuffSwallowedShotStoresPercentStat = TEXT(
 void UCataclysmSelfBuffSkill::SwallowAShot()
 {
 	UWorld* World = GetWorld();
-	const float ReachCm = AreaFromWornRowsCm(BuffSwallowsAShotWithinMetresStat);
+	const float ReachCm = FromWornRows(BuffSwallowsAShotWithinMetresStat) * 100.0f;
 	if (!World || !IsActive() || ReachCm <= 0.0f)
 	{
 		return;
@@ -15741,7 +15741,7 @@ const TCHAR* UCataclysmMovementSkill::SwapSetsOnPartnerWithinMetresStat = TEXT("
 void UCataclysmMovementSkill::SetTheOthersOn(AActor* Partner, const FVector& Left) const
 {
 	const float Seconds = WornRowStat(SwapSetsOnPartnerSecondsStat);
-	const float WithinCm = WornRowStat(SwapSetsOnPartnerWithinMetresStat) * 100.0f;
+	const float WithinCm = AreaFromWornRowsCm(SwapSetsOnPartnerWithinMetresStat);
 	if (Seconds <= 0.0f || WithinCm <= 0.0f || !IsValid(Partner))
 	{
 		return;

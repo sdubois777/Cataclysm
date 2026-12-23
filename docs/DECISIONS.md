@@ -18,27 +18,32 @@ Moon, Artillery Strike and Artillery Barrage. A trap set off with no enemy near 
 
 ---
 
-## 2026-12-23 — Which distances of an enchantment grow with area of effect
+## 2026-12-23 — Which distances of the Void's enchantments grow with area of effect
 
 **SAID FIRST.** This was ruled from reading the code. Nobody has played it.
 
-**THE COORDINATING SESSION, 2026-12-23**, for every line of the Void and for every new row after them: what strikes or stays as an area of
-the skill grows with the character's area of effect, like the skill's own circle, when the skill has the area tag. A distance that only
-says whom something seeks, jumps to or chooses, or how far it goes, stays as written.
+**THE RULE IS THE ONE OF THE ENTRY OF THE SAME DAY THAT BEGINS "First hit" MEANS ONE THING EVERYWHERE:** a circle in which an
+enchantment does something to everyone at once grows, whether the skill has the area tag or not; a line gets wider and never longer; a
+distance stays as written that only says whom something picks, what sets it off or how far it goes. This entry says what that means for
+the Void's lines.
 
-**IN THE CODE** a row's distance of the first kind is read with `UCataclysmSkillTemplate::AreaFromWornRowsCm` and one of the second with
-`FromWornRows`. Which kind each distance is, of the Void's lines:
+**IN THE CODE** the list in `CataclysmRowAreas.cpp` says of every such row which kind it is, and
+`UCataclysmSkillTemplate::AreaFromWornRowsCm` reads a row's metres as that list says.
 
 | Grows | Stays as written |
 |---|---|
-| Erasure's standing cut, with the swing; the holes of Collapse and Dark Star; the first drag of Crush; Silence's scream; Axis pulled back, 8 meters; Gravity Well closing, 2 meters; Grasping Dark's grown arms, 3 meters; Snatch's waiting arms, 3 meters; the width of the rolling moon; what draws below a held Gravity Drop, 8 meters | how far Lance, moon, throws and leaps go; Step Between's tear, which is as long as the way; Anchor's 8 meters; Absent Cut's and Hollow Edge's 6; Beckon's 10 and 2; Swallow's reach of 8; Many Arms' 10; Unmaking's 6; Appetite's 4; Long Dark's 5; the eye's 10; No Way Out's 6; Trade Places' 8; Under Its Skin's 6; Dent's one meter more and its most of 8 |
+| Erasure's standing cut, with the swing; the holes of Collapse and Dark Star; the first drag of Crush; Silence's scream; Axis pulled back, 8 meters; Gravity Well closing, 2 meters; Grasping Dark's grown arms, 3 meters; Snatch's waiting arms, 3 meters; the width of the rolling moon; what draws below a held Gravity Drop, 8 meters; Fault's drag, 6 meters; Fold Space's two places, 5 meters; Swallowed Light's burst, 6 meters; Weight's last drag, 6 meters; whom Swallow's kill frightens, 8 meters; the splintered whom Beckon drags, 10 meters; whom Trade Places sets on its partner, 8 meters; Dent's one meter more and its most of 8 | how far Lance, moon, throws and leaps go; Step Between's tear, which is as long as the way; Anchor's 8 meters; Absent Cut's and Hollow Edge's 6; Beckon's throw and the 2 meters that set it off; Swallow's reach of 8; the projectile Swallowed Light catches within 3; Many Arms' 10; Unmaking's 6; Appetite's 4; Long Dark's 5; the eye's 10; No Way Out's 6; Under Its Skin's 6 |
 
-Swallowed Light's burst and what it swallows, Weight's last drag and Swallow's fear are areas too. Those four skills have no area tag, so
-these stay as written until one of them gets it.
+**THREE JUDGEMENTS.**
 
-**NOT CHANGED:** older rows of other Cataclysms that treat their meters otherwise.
+- **Dent's one meter and its most of 8 grow**, because the ground they widen is an area. With twice the area of effect a dent is 8 meters
+  wide at once, and with a most of 8 as written the enchantment would do nothing for that player.
+- **Snatch's waiting arms grow**, although one enemy sets them off, because they stand on the ground that Snatch struck and cover it.
+- **Absent Cut's 6 meters do not grow**, because it picks up to 8 enemies in them and does not strike everyone.
 
-**TESTS.** `Cataclysm.VoidHeldEnchantment.SnatchsWaitingArmsReachHalfAsFarAgainWithHalfAsMuchAreaOfEffect`.
+**TESTS.** `Cataclysm.VoidHeldEnchantment.SnatchsWaitingArmsReachHalfAsFarAgainWithHalfAsMuchAreaOfEffect` and
+`Cataclysm.VoidDragEnchantment.WeightsLastDragReachesHalfAsFarAgainWithHalfAsMuchAreaOfEffectThoughWeightHasNoAreaTag`, and
+`Cataclysm.RowAreas.EveryRowThatStatesMetresIsListedAndGrowsAsItsKindSays` over every row.
 
 ---
 
