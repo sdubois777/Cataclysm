@@ -6,6 +6,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmMadnessFear.generated.h"
 
+class UAbilitySystemComponent;
 class UCataclysmAbilitySystemComponent;
 struct FCataclysmMadnessSpreadState;
 
