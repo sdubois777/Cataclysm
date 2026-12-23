@@ -200,7 +200,7 @@ namespace CataclysmArmourShots
 	{
 	}
 
-	const FMoment Moments[] = {{0.1f, &AllOfThem}, {2.4f, &SayAll},	 {2.6f, &GunnersLeft},	 {4.4f, &SayLeft},
+	const FMoment Moments[] = {{0.2f, &AllOfThem}, {2.4f, &SayAll},	 {2.6f, &GunnersLeft},	 {4.4f, &SayLeft},
 							   {4.6f, &GunnersRight}, {6.4f, &SayRight}, {6.6f, &Shieldbearers}, {8.4f, &SayShields}};
 
 	const FAdds All(FList{TEXT("Armours"), &Files, Moments, 9.0f, &Nothing, TEXT("nothing more")});
