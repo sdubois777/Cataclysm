@@ -11,6 +11,11 @@ each effect and each movement is built to; it does not say which are built.**
   disagree, the sheet is right.
 - A skill's own text, in the Weapon Skills sheet, says what it does. When that
   changes, look at its line here.
+- **A use never waits for its picture.** The effects and movements of a weapon's
+  skills load when the weapon comes into the hand, and those of the weapon already
+  held load before a level's first frame. A skill used before its own are there goes
+  on without them: the blow, the damage and the timing are as usual. This holds for
+  every weapon (`docs/DECISIONS.md`, 2026-12-22).
 
 ## Demonic
 

@@ -60,6 +60,15 @@ before the blow landed. It is more than a picture:
   when somebody else pushes or pulls the player. A creature's tether that drags the player does not end it yet.
 - A skill whose blow waits for nothing, and a use cast from another place, hold nobody.
 
+**A USE NEVER WAITS FOR ITS PICTURE.** Ruled by the coordinating session on 2026-12-22. The first use of the Dagger's skills after a
+change of weapon stopped the game for 0.36 to 0.41 seconds, because their effects and movements were read from the disk at that moment.
+- What is not loaded at the moment of use is left out of that use, and loads in the background. Blow, damage and timing go on as usual, and
+  the body plays the old swing.
+- The files of the weapon in the hand, of every weapon's model and of the shared effects load before the level's first frame. Another
+  weapon's effects and movements load as it comes into the hand; that takes about 2 seconds.
+- An enemy's warning on the ground is the exception: it must never be missing, so the game would wait for it. Its material loads early.
+- The aim is that no frame above 50 milliseconds comes from loading. Three fights measured in the editor's game kept it.
+
 **THE LEGS WALK ON.** The player plays `ABP_Player`, our copy of the engine template's `ABP_Unarmed`, made by
 `tools/generate_player_animation.py`. Standing, a clip moves the whole body; walking, only what is above the hips, with 0.15 seconds between
 the two. The Corrupted Stalker, the player's double, plays it too.
