@@ -844,7 +844,8 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	{
 		// A CRACK THAT RUNS ALONG A LINE is several, one into the next.
 		const int32 Steps = FMath::CeilToInt(Along.Size() / (RadiusCm * 1.2f));
-		// NOT FOR EVERY ENEMY OF A LARGE CROWD: past the first twelve of one blow a fissure stays the flat mark it is without a look.
+		// NOT FOR EVERY ENEMY OF A LARGE CROWD: one blow has twelve looks, and a fissure past them stays the flat mark it is without
+		// one. That is twelve enemies, or three when a row makes each fissure a 5 metre crack, which takes four looks.
 		if (!ACataclysmGroundLook::HasRoomFor(*User, SkillRow, Near, RadiusCm, Steps + 1))
 		{
 			return;

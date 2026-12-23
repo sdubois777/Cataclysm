@@ -11446,6 +11446,18 @@ void UCataclysmMovementSkill::ForgetItsOwnKeyInTheAir(const AActor* Who)
 	}
 }
 
+bool UCataclysmMovementSkill::ItsOwnKeyWaitsInTheAir(const AActor* Who)
+{
+	const UAbilitySystemComponent* const AbilitySystem =
+		Cast<ACataclysmPlayerCharacter>(Who) ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr;
+	return AbilitySystem && AbilitySystem->GetActivatableAbilities().ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
+	{
+		const UCataclysmMovementSkill* const Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		return Running && Running->bInTheAir && Running->bPressedAgainInTheAir;
+	});
+}
+
 bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& To)
 {
 	ACataclysmPlayerCharacter* const Self = Cast<ACataclysmPlayerCharacter>(Avatar());
@@ -11468,7 +11480,7 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 	bInTheAir = true;
 	bKeyCameUpInTheAir = false;
 	bPressedAgainInTheAir = false;
-	TeleportedBeforeTheLeap = Self->TimesTeleported();
+	FloorsBeforeTheLeap = Self->TimesPutOnAFloor();
 	if (UCharacterMovementComponent* const Moves = Self->GetCharacterMovement())
 	{
 		Moves->StopMovementImmediately();
@@ -11506,12 +11518,12 @@ void UCataclysmMovementSkill::LandTheLeap()
 		return;
 	}
 	const FGameplayAbilitySpecHandle Handle = GetCurrentAbilitySpecHandle();
-	// PUT SOMEWHERE ELSE IN THE AIR, on another floor perhaps: there is nothing to land on where it was going, and its blow belongs to no
-	// other place. A push is no such thing, and its blow lands where the character does.
+	// THE DUNGEON PUT IT AT A FLOOR'S ENTRANCE IN THE AIR: there is nothing to land on where it was going, and its blow belongs to no other
+	// place. A push is no such thing, nor a move by the player's own item or class: the blow lands where the character then stands.
 	if (const ACataclysmPlayerCharacter* const Leaper = Cast<ACataclysmPlayerCharacter>(Avatar());
-		Leaper && Leaper->TimesTeleported() != TeleportedBeforeTheLeap)
+		Leaper && Leaper->TimesPutOnAFloor() != FloorsBeforeTheLeap)
 	{
-		UE_LOG(LogCataclysm, Log, TEXT("'%s' was put somewhere else in the air and strikes nobody."), *SkillName);
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' was put at a floor's entrance in the air and strikes nobody."), *SkillName);
 		EndAbility(Handle, GetCurrentActorInfo(), GetCurrentActivationInfo(), true, /*bWasCancelled=*/true);
 		return;
 	}

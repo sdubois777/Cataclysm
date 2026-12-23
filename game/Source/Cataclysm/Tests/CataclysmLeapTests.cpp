@@ -22,6 +22,7 @@
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
@@ -126,7 +127,28 @@ namespace CataclysmLeapTest
 			Frame();
 		}
 
-		void Frame() const { Controller->PostProcessInput(1.0f / 60.0f, /*bGamePaused=*/false); }
+		/** One frame. The keys in `Held` are pressed again in it, as the binding presses a key that is held. */
+		void Frame() const
+		{
+			for (const ECataclysmAbilitySlot Slot : Held)
+			{
+				System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));
+			}
+			Controller->PostProcessInput(1.0f / 60.0f, /*bGamePaused=*/false);
+		}
+
+		/** The key of `Slot` goes down and stays down. */
+		void Hold(ECataclysmAbilitySlot Slot) const
+		{
+			Held.Add(Slot);
+			Frame();
+		}
+
+		void Tap(ECataclysmAbilitySlot Slot) const
+		{
+			Press(Slot);
+			Release(Slot);
+		}
 
 		bool HasUsed(ECataclysmAbilitySlot Slot) const
 		{
@@ -143,6 +165,7 @@ namespace CataclysmLeapTest
 		ACataclysmPlayerCharacter* Player = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
 		FVector BodyRests = FVector::ZeroVector;
+		mutable TArray<ECataclysmAbilitySlot> Held;
 	};
 
 	constexpr float Pool = 1000000.0f;
@@ -392,6 +415,99 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapTrapKeyTest, "Cataclysm.Leap.ATrapsKeyPressedI
 	return true;
 }
 
+/**
+ * Another skill's key is held down through the whole leap, and a trap's key or the leap's own is tapped in the air. The owner's "Save the
+ * latest press": a held key makes no new press. THE CONTROL: held alone, it is the one that is kept.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmLeapHeldKeyTest, "Cataclysm.Leap.AKeyHeldThroughItTakesThePlaceOfNoKeyTappedInTheAir")
+{
+	enum class ETapped { Nothing, ATrap, ItsOwn };
+	for (const ETapped Tapped : {ETapped::Nothing, ETapped::ATrap, ETapped::ItsOwn})
+	{
+		CATACLYSM_LEAP_WORLD();
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+		UCataclysmStrikeSkill* Trap = Leaper.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=90"));
+		UCataclysmStrikeSkill* Strike = Leaper.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Special, TEXT("Radius=2; Angle=90"));
+		if (!TestTrue(TEXT("set-up: a leap and two strikes"), Skill && Trap && Strike))
+		{
+			return false;
+		}
+		if (Tapped == ETapped::ATrap)
+		{
+			Leaper.Wears(UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat, 0.0f, ECataclysmStatBucket::Flat, 1.0f, TEXT("Slot.Heavy"));
+		}
+		else
+		{
+			Leaper.Wears(UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 0.0f, ECataclysmStatBucket::Flat, 6.0f);
+		}
+		Leaper.Aim(Skill, Landing);
+		Leaper.Hold(ECataclysmAbilitySlot::Special);
+		TestTrue(TEXT("set-up: the held key's skill is used at once"), Leaper.HasUsed(ECataclysmAbilitySlot::Special));
+		Leaper.Tap(ECataclysmAbilitySlot::Movement);
+		TestTrue(TEXT("set-up: it is in the air"), Skill->bInTheAir);
+		Leaper.Frame();
+		TestTrue(TEXT("CONTROL: with no other press the held key is kept"),
+				 Leaper.System->SavedPressHandle() == Strike->GetCurrentAbilitySpecHandle());
+		if (Tapped != ETapped::Nothing)
+		{
+			Leaper.Tap(Tapped == ETapped::ATrap ? ECataclysmAbilitySlot::Heavy : ECataclysmAbilitySlot::Movement);
+			Leaper.Frame();
+			TestFalse(TEXT("A TAPPED ONE TAKES ITS PLACE"), Leaper.System->SavedPressHandle() == Strike->GetCurrentAbilitySpecHandle());
+		}
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		Leaper.Frame();
+		Leaper.Frame();
+		TestEqual(TEXT("the trap's key tapped: ONE TRAP"), ACataclysmMinion::SkillTrapsOf(Leaper.Player).Num(), Tapped == ETapped::ATrap ? 1 : 0);
+		TestEqual(TEXT("its own key tapped: THE PLAYER HAS LEAPT BACK"), Leaper.FromLanding() > M, Tapped == ETapped::ItsOwn);
+	}
+	return true;
+}
+
+/** A thrown knife that its thrower goes to at a second press, pressed in the air: gone to on landing and not before, by a tap alone. */
+CATACLYSM_LEAP_TEST(FCataclysmLeapRunningSkillTest, "Cataclysm.Leap.ARunningSkillsSecondPressInTheAirIsHandedToItOnLanding")
+{
+	for (const bool bTapped : {false, true})
+	{
+		CATACLYSM_LEAP_WORLD();
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+		UCataclysmProjectileSkill* Knife = Leaper.Grant<UCataclysmProjectileSkill>(
+			ECataclysmAbilitySlot::Special, TEXT("Range=12; Radius=1; Pierce=99; Returns=1; Speed=2400"));
+		if (!TestTrue(TEXT("set-up: a leap and a knife"), Skill && Knife))
+		{
+			return false;
+		}
+		const FString What = bTapped ? TEXT("TAPPED: ") : TEXT("held: ");
+		Leaper.Wears(UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 0.0f, ECataclysmStatBucket::Flat, 1.0f);
+		Leaper.Aim(Knife, FVector(0.0f, -8.0f * M, 0.0f));
+		Leaper.Hold(ECataclysmAbilitySlot::Special);
+		// THE CLOCK MOVES NO SHOT, so the knife stays where it left the hand, and its use goes on.
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		if (!TestTrue(*(What + TEXT("set-up: the knife is out")), Knife->IsActive() && Knife->InFlight))
+		{
+			return false;
+		}
+		Leaper.Aim(Skill, Landing);
+		Leaper.Tap(ECataclysmAbilitySlot::Movement);
+		TestTrue(*(What + TEXT("set-up: it is in the air")), Skill->bInTheAir);
+		if (bTapped)
+		{
+			Leaper.Held.Reset();
+			Leaper.Release(ECataclysmAbilitySlot::Special);
+			Leaper.Tap(ECataclysmAbilitySlot::Special);
+		}
+		Leaper.Frame();
+		TestFalse(*(What + TEXT("THE KNIFE IS NOT GONE TO IN THE AIR")), Knife->bWentToTheShot);
+		TestEqual(*(What + TEXT("whether the press is kept")),
+				  Leaper.System->SavedPressHandle() == Knife->GetCurrentAbilitySpecHandle(), bTapped);
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		TestTrue(*(What + TEXT("the leap lands where it was going")), Leaper.FromLanding() < M);
+		Leaper.Frame();
+		TestEqual(*(What + TEXT("whether it is gone to on landing")), Knife->bWentToTheShot, bTapped);
+		TestFalse(*(What + TEXT("nothing is saved after it")), Leaper.System->HasASavedPress());
+	}
+	return true;
+}
+
 /** Onto the stairs: they wait until the blow has fallen. */
 CATACLYSM_LEAP_TEST(FCataclysmLeapStairsTest, "Cataclysm.Leap.StairsWaitUntilItHasLanded")
 {
@@ -413,34 +529,62 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapStairsTest, "Cataclysm.Leap.StairsWaitUntilItH
 	return true;
 }
 
-/** Put somewhere else in the air, as the next floor's entrance puts a player: neither place is struck. A push is the control. */
-CATACLYSM_LEAP_TEST(FCataclysmLeapElsewhereTest, "Cataclysm.Leap.PutSomewhereElseInTheAirItStrikesNobodyAndPushedItDoes")
+/**
+ * Put at a floor's entrance in the air, as the dungeon puts a player: neither place is struck. Pushed, or moved by the move of the worn row
+ * "Teleport to a random location within 4 meters when hit": the blow falls where the character then stands.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmLeapElsewhereTest,
+					"Cataclysm.Leap.PutOnAFloorInTheAirItStrikesNobodyAndPushedOrTeleportedByAnItemItStrikesWhereItThenStands")
 {
-	for (const bool bPushed : {false, true})
+	enum class EMoved { ByTheDungeon, ByAPush, ByAnItem };
+	for (const EMoved Moved : {EMoved::ByTheDungeon, EMoved::ByAPush, EMoved::ByAnItem})
 	{
 		CATACLYSM_LEAP_WORLD();
-		const FVector Elsewhere = Landing + FVector(0.0f, 20.0f * M, 0.0f);
-		ACataclysmEnemyCharacter* There = EnemyAt(World, Elsewhere + FVector(2.0f * M, 0.0f, 0.0f));
-		ACataclysmEnemyCharacter* WhereItWent = EnemyAt(World, Landing + FVector(2.0f * M, 0.0f, 0.0f));
+		// FOUR METRES, the row's, along +Y. The two enemies stand on either side, each six metres from the other place.
+		const FVector Elsewhere = Landing + FVector(0.0f, 4.0f * M, 0.0f);
+		ACataclysmEnemyCharacter* There = EnemyAt(World, Elsewhere + FVector(0.0f, 2.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* WhereItWent = EnemyAt(World, Landing - FVector(0.0f, 2.0f * M, 0.0f));
 		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
 		if (!TestTrue(TEXT("set-up: two enemies and a leap"), There && WhereItWent && Skill)
 			|| !TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)))
 		{
 			return false;
 		}
-		const FString What = bPushed ? TEXT("pushed: ") : TEXT("PUT ELSEWHERE: ");
+		const FString What = Moved == EMoved::ByTheDungeon ? TEXT("PUT ON A FLOOR: ") : Moved == EMoved::ByAPush ? TEXT("pushed: ") : TEXT("BY AN ITEM: ");
 		CataclysmTestWorld::RunClock(World, 0.1f);
-		if (bPushed)
+		if (Moved == EMoved::ByAPush)
 		{
 			Leaper.Player->SetActorLocation(Elsewhere);
+		}
+		else if (Moved == EMoved::ByAnItem)
+		{
+			// THE POINT PINNED, as the row's own test pins it: along +Y, the whole of its metres.
+			IConsoleVariable* const Degrees = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.TeleportRandomlyDegrees"));
+			IConsoleVariable* const Share = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.TeleportRandomlyShare"));
+			if (!TestTrue(TEXT("set-up: the point can be pinned"), Degrees && Share))
+			{
+				return false;
+			}
+			const float DegreesWere = Degrees->GetFloat();
+			const float ShareWas = Share->GetFloat();
+			ON_SCOPE_EXIT
+			{
+				Degrees->Set(DegreesWere, ECVF_SetByConsole);
+				Share->Set(ShareWas, ECVF_SetByConsole);
+			};
+			Degrees->Set(90.0f, ECVF_SetByConsole);
+			Share->Set(1.0f, ECVF_SetByConsole);
+			TestTrue(TEXT("set-up: the row's move moves it"), Leaper.System->TeleportTheWearerRandomly(4.0f));
 		}
 		else
 		{
 			TestTrue(TEXT("set-up: it is put there"), Leaper.Player->TeleportTo(Elsewhere, FRotator::ZeroRotator, false, true));
+			Leaper.Player->NotePutOnAFloor();
 			TestEqual(TEXT("its body stands there at once"), Leaper.BodyIsOff(), 0.0f, 0.01f);
 		}
+		TestTrue(*(What + TEXT("set-up: it stands there")), FVector::Dist2D(Leaper.Player->GetActorLocation(), Elsewhere) < 0.5f * M);
 		CataclysmTestWorld::RunClock(World, 1.0f);
-		TestEqual(*(What + TEXT("whether it strikes where it is now")), LostBy(There) > 0.0f, bPushed);
+		TestEqual(*(What + TEXT("whether it strikes where it is now")), LostBy(There) > 0.0f, Moved != EMoved::ByTheDungeon);
 		TestEqual(*(What + TEXT("where it was going nobody is struck")), LostBy(WhereItWent), 0.0f);
 		TestFalse(*(What + TEXT("the use is over")), Skill->IsActive());
 	}

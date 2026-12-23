@@ -634,14 +634,10 @@ void ACataclysmPlayerCharacter::StopTheMovement(float BlendOutSeconds)
 	}
 }
 
-void ACataclysmPlayerCharacter::TeleportSucceeded(bool bIsATest)
+void ACataclysmPlayerCharacter::NotePutOnAFloor()
 {
-	Super::TeleportSucceeded(bIsATest);
-	if (!bIsATest)
-	{
-		++TeleportsMade;
-		LandTheBody();
-	}
+	++PutOnAFloor;
+	LandTheBody();
 }
 
 void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)

@@ -4993,6 +4993,9 @@ public:
 	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
 	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
 
+	/** Whether `Who` is in the air of a leap whose own key was pressed again there. */
+	static bool ItsOwnKeyWaitsInTheAir(const AActor* Who);
+
 	/** True from the press of such a leap until its blow. Read by tests. */
 	bool bInTheAir = false;
 
@@ -6406,8 +6409,8 @@ private:
 	FVector LeapLandsAt = FVector::ZeroVector;
 	bool bLeapMetAWall = false;
 
-	/** `ACataclysmPlayerCharacter::TimesTeleported` as the leap began. */
-	int32 TeleportedBeforeTheLeap = 0;
+	/** `ACataclysmPlayerCharacter::TimesPutOnAFloor` as the leap began. */
+	int32 FloorsBeforeTheLeap = 0;
 
 	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
 	bool bKeyCameUpInTheAir = false;
