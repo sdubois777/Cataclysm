@@ -467,6 +467,14 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "pulls_to_where_it_bursts": {"center": 1.0},
     "pulls_to_its_arrival": {"arrive": 1.0},
     "pulls_to_its_user": {"feet": 1.0},
+    # AND FOUR OF THE VOID'S THIRD BATCH, 2026-12-23. TWO ON OR OFF: "turns toward the nearest enemy ahead of it that carries no
+    # Void Splinter" (VOI-WND-H-1) and "come to you instead of running away" (VOI-WND-S-1). "TWICE" IS 2 ON
+    # `movement_ready_again_times`, a count of uses (VOI-GS-M-1), and "HALF" IS 50 ON `aura_pays_below_half_health_percent`, the
+    # share of one death's payment (VOI-ALL-A-1). One word on one stat each.
+    "projectile_seeks_unsplintered": {"turns": 1.0},
+    "fear_draws_to_its_user": {"come": 1.0},
+    "movement_ready_again_times": {"twice": 2.0},
+    "aura_pays_below_half_health_percent": {"half": 50.0},
     # AND TWO MORE ON OR OFF, 2026-12-12: "FARTHEST" IS 1 ON `projectile_hooks_furthest`, for "Your Gallows Chain hooks
     # the farthest enemy within 14 meters instead of the first" (DTH-WHP-S-7), and "FORTH" IS 1 ON
     # `projectile_glances_between_first_two`, for "Your Carom glances back and forth between the first two enemies it

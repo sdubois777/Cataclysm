@@ -258,8 +258,8 @@ namespace CataclysmVoidLastSkillsTest
 		UCataclysmAbilitySystemComponent* System = nullptr;
 	};
 
-	/** Give `Who` the lines the benefit `Row` of the generated table gives, and no other. How many there are. */
-	inline int32 WearVoidRow(const FLastVoidFighter& Who, const TCHAR* Row)
+	/** Give `System`'s holder the lines the benefit `Row` of the generated table gives, and no other. How many there are. */
+	inline int32 WearVoidRowOn(UCataclysmAbilitySystemComponent& System, const TCHAR* Row)
 	{
 		FCataclysmItem Item;
 		Item.Base = FName(TEXT("Head_Helm"));
@@ -277,9 +277,11 @@ namespace CataclysmVoidLastSkillsTest
 		{
 			Inputs.FindOrAdd(Each.Key).Modifiers = Each.Value;
 		}
-		Who.System->SetStatInputs(MoveTemp(Inputs));
+		System.SetStatInputs(MoveTemp(Inputs));
 		return Added;
 	}
+
+	inline int32 WearVoidRow(const FLastVoidFighter& Who, const TCHAR* Row) { return WearVoidRowOn(*Who.System, Row); }
 
 	const TCHAR* const LastVoidSplinter = TEXT("Keyword.DoT.VoidSplinter");
 

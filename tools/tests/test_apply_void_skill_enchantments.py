@@ -1,15 +1,15 @@
 """`tools/apply_void_skill_enchantments_2026_12_23.py`, run on copies of the real workbook.
 
 WHAT IS HELD, as `test_apply_code_built_rows_batch14.py` held its ten before it stopped being the newest. The repository's
-workbook holds the first seventeen of the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
+workbook holds the first thirty-two of the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
 by the script's own `take_out`, `--check` reports work pending and writes nothing; a run writes them back, reproducing the
 repository's two sheets value for value; a second run writes nothing; a cell holding some third value is refused with nothing
-saved; rows moved by another branch are still found by their keys. And the 26 effect rows are written out below, each
+saved; rows moved by another branch are still found by their keys. And the 50 effect rows are written out below, each
 scoped to its one skill, at the pool's weights; one has a condition and Crush's two of less damage are not flat.
 
 THE STATS ARE THE GAME'S. Each row's stat is named in game code outside the tests (`TEXT("<stat>")` in a `.cpp`), so a row
 naming a stat the game was renamed away from fails here, not silently in play. The Unreal groups
-`Cataclysm.VoidSkillEnchantment.` and `Cataclysm.VoidDragEnchantment.` wear each of them from the generated table and use the
+`Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.` and `Cataclysm.VoidDeathEnchantment.` wear each of them from the generated table and use the
 skill.
 
 THE SCOPE TEST READS THE SCOPE FROM THE SCRIPT, not from a tag list of its own, so a change to the script's scope reaches it.
@@ -56,6 +56,21 @@ SKILLS = (
     'Snatch',
     'Weight',
     'Dent',
+    'Swallowed Light',
+    'Swallowed Light',
+    'Fall Inward',
+    'Hollow Edge',
+    'Absent Cut',
+    'Appetite',
+    'Swallow',
+    'Unmaking',
+    'Null Bolt',
+    'Silence',
+    'Dread Whisper',
+    'Shard Rain',
+    'Many Arms',
+    'Feeding Dark',
+    'Feeding Dark',
 )
 
 
@@ -122,7 +137,7 @@ def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out)
     before = taken_out.read_bytes()
     assert script.main(["--workbook", str(taken_out)]) == 2
     assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="VOI-HAM-S-1 weight is 9"):
+    with pytest.raises(script.RulingError, match="VOI-ALL-A-2 weight is 9"):
         script.apply(taken_out)
 
 
@@ -183,6 +198,30 @@ def test_the_effect_rows_are_written_as_ruled(taken_out):
         (15, "buff_end_drags_within_metres", "flat", 6, 6, "Item.Weapon.Warhammer, Element.Void, Slot.Support", None, None),  # VOI-HAM-P-1
         (15, "buff_end_knocks_down_seconds", "flat", 1, 1, "Item.Weapon.Warhammer, Element.Void, Slot.Support", None, None),  # VOI-HAM-P-1
         (16, "ground_draws_metres_per_second", "flat", 1, 1, "Item.Weapon.Warhammer, Element.Void, Slot.Special", None, None),  # VOI-HAM-S-1
+        (17, "store_bursts_at_end_within_metres", "flat", 6, 6, "Item.Weapon.Greatsword, Element.Void, Slot.Support", None, None),  # VOI-GS-P-1
+        (18, "buff_swallows_a_shot_within_metres", "flat", 3, 3, "Item.Weapon.Greatsword, Element.Void, Slot.Support", None, None),  # VOI-GS-P-2
+        (18, "buff_swallowed_shot_stores_percent", "flat", 40, 40, "Item.Weapon.Greatsword, Element.Void, Slot.Support", None, None),  # VOI-GS-P-2
+        (19, "movement_ready_again_dragging", "flat", 4, 4, "Item.Weapon.Greatsword, Element.Void, Slot.Movement", None, None),  # VOI-GS-M-1
+        (19, "movement_ready_again_times", "flat", 2, 2, "Item.Weapon.Greatsword, Element.Void, Slot.Movement", None, None),  # VOI-GS-M-1
+        (20, "hits_again_passes_on_within_metres", "flat", 6, 6, "Item.Weapon.Dagger, Element.Void, Slot.Support", None, None),  # VOI-DAG-P-1
+        (21, "strike_also_cuts_splintered_most", "flat", 8, 8, "Item.Weapon.Dagger, Element.Void, Slot.Heavy", None, None),  # VOI-DAG-H-1
+        (21, "strike_also_cuts_splintered_within_metres", "flat", 6, 6, "Item.Weapon.Dagger, Element.Void, Slot.Heavy", None, None),  # VOI-DAG-H-1
+        (21, "strike_also_cuts_splintered_percent", "flat", 40, 40, "Item.Weapon.Dagger, Element.Void, Slot.Heavy", None, None),  # VOI-DAG-H-1
+        (22, "kill_below_passes_health_within_metres", "flat", 4, 4, "Item.Weapon.Fist, Element.Void, Slot.Support", None, None),  # VOI-FST-P-1
+        (23, "kill_frightens_within_metres", "flat", 8, 8, "Item.Weapon.Fist, Element.Void, Slot.Ultimate", None, None),  # VOI-FST-U-2
+        (23, "kill_frightens_seconds", "flat", 2, 2, "Item.Weapon.Fist, Element.Void, Slot.Ultimate", None, None),  # VOI-FST-U-2
+        (24, "curse_passes_on_within_metres", "flat", 6, 6, "Item.Weapon.Wand, Element.Void, Slot.Support", None, None),  # VOI-WND-P-1
+        (24, "curse_passes_on_seconds", "flat", 8, 8, "Item.Weapon.Wand, Element.Void, Slot.Support", None, None),  # VOI-WND-P-1
+        (25, "projectile_seeks_unsplintered", "flat", 1, 1, "Item.Weapon.Wand, Element.Void, Slot.Heavy", None, None),  # VOI-WND-H-1
+        (26, "silence_ends_in_a_scream_within_metres", "flat", 3, 3, "Item.Weapon.Wand, Element.Void, Slot.Ultimate", None, None),  # VOI-WND-U-1
+        (26, "silence_scream_percent", "flat", 60, 60, "Item.Weapon.Wand, Element.Void, Slot.Ultimate", None, None),  # VOI-WND-U-1
+        (26, "silence_screams_taken_most", "flat", 3, 3, "Item.Weapon.Wand, Element.Void, Slot.Ultimate", None, None),  # VOI-WND-U-1
+        (27, "fear_draws_to_its_user", "flat", 1, 1, "Item.Weapon.Wand, Element.Void, Slot.Special", None, None),  # VOI-WND-S-1
+        (28, "projectile_flies_on_after_a_kill_metres", "flat", 6, 6, "Item.Weapon.Staff, Element.Void, Slot.Special", None, None),  # VOI-STF-S-2
+        (29, "strike_lashes_added_by_deaths", "flat", 6, 6, "Item.Weapon.Whip, Element.Void, Slot.Ultimate", None, None),  # VOI-WHP-U-2
+        (30, "aura_pays_below_half_health_percent", "flat", 50, 50, "Element.Void, Slot.Aura", None, None),  # VOI-ALL-A-1
+        (31, "aura_deaths_lengthen_support_seconds", "flat", 1, 1, "Element.Void, Slot.Aura", None, None),  # VOI-ALL-A-2
+        (31, "aura_deaths_lengthen_support_most_seconds", "flat", 8, 8, "Element.Void, Slot.Aura", None, None),  # VOI-ALL-A-2
     ]
     # EVERY OTHER CELL OF THEM IS EMPTY: no action, cooldown or tag is written.
     assert [name for row in own for name, index in headers.items() if name not in stated and row[index] is not None] == []
@@ -212,7 +251,8 @@ def test_each_stat_is_named_in_game_code(stat):
 
 def test_they_are_the_pool_s_sentences_and_weights():
     """`docs/Skill_Enchantments.md` gives each of them this sentence and its "Wt"."""
-    assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [4, 3, 2, 4, 2, 3, 3, 4, 2, 4, 3, 3, 3, 3, 4, 3, 4]
+    assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [
+        4, 3, 2, 4, 2, 3, 3, 4, 2, 4, 3, 3, 3, 3, 4, 3, 4, 3, 2, 2, 3, 2, 2, 3, 3, 4, 2, 2, 3, 2, 2, 2]
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
     for each in script.SKILL_ENCHANTMENTS:
         (line,) = [one for one in pool.splitlines() if one.startswith(f"| {each.pool_id} |")]

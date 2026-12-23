@@ -1609,6 +1609,16 @@ int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow,
 	return Steps;
 }
 
+bool ACataclysmEnemyCharacter::NoteFellBelowHalfForFeedingDark(float HealthPercentNow)
+{
+	if (IsBoss() || HealthPercentNow < 0.0f || HealthPercentNow >= 50.0f || LowestHealthNotedForFeedingDark < 50.0f)
+	{
+		return false;
+	}
+	LowestHealthNotedForFeedingDark = HealthPercentNow;
+	return true;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();

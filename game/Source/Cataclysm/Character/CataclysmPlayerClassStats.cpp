@@ -1472,6 +1472,59 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second"
 		// (VOI-GS-S-2). Read by UCataclysmProjectileSkill as it fires.
 		TEXT("hangs_before_it_bursts_seconds"),
+		// THE VOID'S THIRD BATCH, 2026-12-23, each read by UCataclysmSkillTemplate::FromWornRows with the skill's own tags; no
+		// gameplay attribute and no base.
+		// Swallowed Light: "When Swallowed Light ends, what is left in its store bursts out: every enemy within 6 meters
+		// takes that much damage" (VOI-GS-P-1).
+		TEXT("store_bursts_at_end_within_metres"),
+		// Swallowed Light: "While Swallowed Light lasts, it also swallows an enemy projectile that comes within 3 meters
+		// of you, at most one each second: it does not hit you, and 40% of its damage goes into the store" (VOI-GS-P-2).
+		TEXT("buff_swallows_a_shot_within_metres"),
+		TEXT("buff_swallowed_shot_stores_percent"),
+		// Fall Inward: "If Fall Inward drags at least 4 enemies, it is ready again at once, at most twice in a row" (VOI-
+		// GS-M-1).
+		TEXT("movement_ready_again_dragging"),
+		TEXT("movement_ready_again_times"),
+		// Hollow Edge: "If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy
+		// within 6 meters instead" (VOI-DAG-P-1).
+		TEXT("hits_again_passes_on_within_metres"),
+		// Absent Cut: "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each"
+		// (VOI-DAG-H-1).
+		TEXT("strike_also_cuts_splintered_most"),
+		TEXT("strike_also_cuts_splintered_within_metres"),
+		TEXT("strike_also_cuts_splintered_percent"),
+		// Appetite: "When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy
+		// within 4 meters" (VOI-FST-P-1).
+		TEXT("kill_below_passes_health_within_metres"),
+		// Swallow: "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds" (VOI-FST-U-2).
+		TEXT("kill_frightens_within_metres"),
+		TEXT("kill_frightens_seconds"),
+		// Unmaking: "When an enemy cursed by Unmaking dies, the curse passes to the nearest enemy within 6 meters that
+		// does not carry it, for 8 seconds" (VOI-WND-P-1).
+		TEXT("curse_passes_on_within_metres"),
+		TEXT("curse_passes_on_seconds"),
+		// Null Bolt: "Null Bolt turns toward the nearest enemy ahead of it that carries no Void Splinter" (VOI-WND-H-1).
+		TEXT("projectile_seeks_unsplintered"),
+		// Silence: "When Silence ends on an enemy, or it dies before that, it screams: every other enemy within 3 meters
+		// takes 60% weapon damage. An enemy takes at most 3 screams from one use" (VOI-WND-U-1).
+		TEXT("silence_ends_in_a_scream_within_metres"),
+		TEXT("silence_scream_percent"),
+		TEXT("silence_screams_taken_most"),
+		// Dread Whisper: "Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds they walk
+		// toward you and do not attack" (VOI-WND-S-1).
+		TEXT("fear_draws_to_its_user"),
+		// Shard Rain: "A shard that kills an enemy flies on to the nearest enemy within 6 meters" (VOI-STF-S-2).
+		TEXT("projectile_flies_on_after_a_kill_metres"),
+		// Many Arms: "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more" (VOI-
+		// WHP-U-2).
+		TEXT("strike_lashes_added_by_deaths"),
+		// Feeding Dark: "The first time an enemy within Feeding Dark falls below half of its health, you get half of what
+		// its death gives. A Boss pays as before" (VOI-ALL-A-1).
+		TEXT("aura_pays_below_half_health_percent"),
+		// Feeding Dark: "Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to
+		// 8 seconds for each use" (VOI-ALL-A-2).
+		TEXT("aura_deaths_lengthen_support_seconds"),
+		TEXT("aura_deaths_lengthen_support_most_seconds"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

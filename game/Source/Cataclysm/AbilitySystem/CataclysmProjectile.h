@@ -396,6 +396,20 @@ public:
 	float SeeksCursedWithinCm = 0.0f;
 
 	/**
+	 * Whether it turns toward the nearest enemy ahead of it that carries no Void Splinter and that it can still reach: Null
+	 * Bolt's skill enchantment, VOI-WND-H-1, 2026-12-23. By the same turn, the same width ahead and the same looks as the two
+	 * seeks around it, BUT ALL ITS FLIGHT LONG: it passes through enemies and splinters each, so the next is another.
+	 */
+	bool bSeeksUnsplintered = false;
+
+	/**
+	 * How far, in centimetres, it finds another enemy to fly on to when the one it struck has died of it, or nought for one
+	 * that stops there as every other does: Shard Rain's skill enchantment, VOI-STF-S-2, 2026-12-23. For a shot that does not
+	 * pierce. IT STRIKES BY TOUCH THEN, and the burst where it stops leaves out whoever it touched, so nobody is struck twice.
+	 */
+	float FliesOnAfterAKillCm = 0.0f;
+
+	/**
 	 * Lens, a keystone of the Singularity's tree (`Singularity_keystone_b_kC`, 2026-12-22): "Until they first hit, your
 	 * projectiles turn toward the enemy ahead of them, within 5 metres, that has the most other enemies within 2 metres of it.
 	 * They pass through staggered enemies." A figure in metres, asked in `Fire` of whoever fires, so it reaches every
@@ -1702,6 +1716,9 @@ private:
 
 	/** The enemy it would turn toward from `At`: the nearest cursed one, or the one Lens names. Null with neither. */
 	AActor* LookForOneToSeek(const FVector& At) const;
+
+	/** Whether `Enemy` carries no Void Splinter, for `bSeeksUnsplintered`. */
+	static bool IsUnsplintered(const AActor* Enemy);
 
 	/** Whether the enemy it is turning toward now is still one it would turn toward. */
 	bool StillWorthSeeking(AActor* Enemy, const FVector& At) const;

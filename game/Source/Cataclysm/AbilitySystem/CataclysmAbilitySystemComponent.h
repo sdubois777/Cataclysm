@@ -8769,15 +8769,20 @@ protected:
 		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
 		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
+		/** How far from where its target was last seen alive it finds another when that one has died, in centimetres: nought for
+		 *  one that is then dropped. Hollow Edge's skill enchantment, VOI-DAG-P-1, 2026-12-23. */
+		float PassesOnWithinCm = 0.0f;
+		FVector LastSeenAt = FVector::ZeroVector;
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
 
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-							 const FGameplayTagContainer* EventTags);
+							 const FGameplayTagContainer* EventTags, float PassesOnWithinCm = 0.0f);
 
-	/** Strike every echo whose time has come; drop those whose target is gone or dead. Run by `StepTimedGrants`. */
+	/** Strike every echo whose time has come; drop those whose target is gone or dead, unless a row passes them on to the
+	 *  nearest living enemy. Run by `StepTimedGrants`. */
 	void StrikeDueEchoes();
 
 	/**

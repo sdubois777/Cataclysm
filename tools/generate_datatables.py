@@ -18186,6 +18186,45 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "pulls_to_its_arrival": CodeBuiltStat(exactly=1.0),
     # And VOI-GS-S-2, with the two of a hole above.
     "hangs_before_it_bursts_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-GS-P-1.
+    "store_bursts_at_end_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-GS-P-2.
+    "buff_swallows_a_shot_within_metres": CodeBuiltStat(above=0.0),
+    "buff_swallowed_shot_stores_percent": CodeBuiltStat(above=0.0),
+    # And VOI-GS-M-1.
+    "movement_ready_again_dragging": CodeBuiltStat(above=0.0),
+    "movement_ready_again_times": CodeBuiltStat(above=0.0),
+    # And VOI-DAG-P-1.
+    "hits_again_passes_on_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-DAG-H-1.
+    "strike_also_cuts_splintered_most": CodeBuiltStat(above=0.0),
+    "strike_also_cuts_splintered_within_metres": CodeBuiltStat(above=0.0),
+    "strike_also_cuts_splintered_percent": CodeBuiltStat(above=0.0),
+    # And VOI-FST-P-1.
+    "kill_below_passes_health_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-FST-U-2.
+    "kill_frightens_within_metres": CodeBuiltStat(above=0.0),
+    "kill_frightens_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-WND-P-1.
+    "curse_passes_on_within_metres": CodeBuiltStat(above=0.0),
+    "curse_passes_on_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-WND-H-1.
+    "projectile_seeks_unsplintered": CodeBuiltStat(exactly=1.0),
+    # And VOI-WND-U-1.
+    "silence_ends_in_a_scream_within_metres": CodeBuiltStat(above=0.0),
+    "silence_scream_percent": CodeBuiltStat(above=0.0),
+    "silence_screams_taken_most": CodeBuiltStat(above=0.0),
+    # And VOI-WND-S-1.
+    "fear_draws_to_its_user": CodeBuiltStat(exactly=1.0),
+    # And VOI-STF-S-2.
+    "projectile_flies_on_after_a_kill_metres": CodeBuiltStat(above=0.0),
+    # And VOI-WHP-U-2.
+    "strike_lashes_added_by_deaths": CodeBuiltStat(above=0.0),
+    # And VOI-ALL-A-1.
+    "aura_pays_below_half_health_percent": CodeBuiltStat(above=0.0),
+    # And VOI-ALL-A-2.
+    "aura_deaths_lengthen_support_seconds": CodeBuiltStat(above=0.0),
+    "aura_deaths_lengthen_support_most_seconds": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

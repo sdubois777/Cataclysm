@@ -2712,6 +2712,22 @@ public:
 	static const TCHAR* HoleDrawsMetresPerSecondStat;
 
 	/**
+	 * `kill_below_passes_health_within_metres`: "When Appetite kills an enemy, the health it still had is dealt as damage to the
+	 * nearest other enemy within 4 meters" (VOI-FST-P-1, approved by the owner 2026-12-23). For a skill stating
+	 * `KillsBelowPercent`, when that is what killed. Measured from the one killed. NOT A HIT, as the approved page says, so the
+	 * damage never sets off the same kill again and nothing can go round in a circle. No gameplay attribute.
+	 */
+	static const TCHAR* KillBelowPassesHealthWithinMetresStat;
+
+	/**
+	 * `fear_draws_to_its_user`, 1 or absent: "Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds
+	 * they walk toward you and do not attack" (VOI-WND-S-1, approved by the owner 2026-12-23). For a skill stating `FearSeconds`:
+	 * the same fear, walked the other way (`UCataclysmFear::ApplyFear`). To the user wherever they go, or to where a gadget's or
+	 * a trap's copy was cast. No gameplay attribute.
+	 */
+	static const TCHAR* FearDrawsToItsUserStat;
+
+	/**
 	 * WHERE A SKILL'S OWN PULL GOES INSTEAD, three stats that are 1 or absent, approved by the owner 2026-12-23. Each changes
 	 * the place alone; who is pulled is the skill's. No gameplay attribute.
 	 *
@@ -2866,6 +2882,17 @@ protected:
 	 * actor that is not a fighter.
 	 */
 	static bool AtNoHealth(const AActor* Actor);
+
+	/** Make what is left of this running use last `Seconds` longer. Nothing for a shape that runs for no time of its own. */
+	virtual void LengthenWhatIsLeft(float Seconds) {}
+
+	/** The same from an aura's deaths, at most `MostSeconds` in all for each use (`UCataclysmAuraSkill::LengthenRunningSupport`). */
+	void LengthenedByADeath(float Seconds, float MostSeconds);
+	float SecondsAddedByDeaths = 0.0f;
+	int32 SecondsAddedInUse = -1;
+
+	/** Deal the health `Killed` still had to the nearest other enemy, for `KillBelowPassesHealthWithinMetresStat`. */
+	void PassTheHealthLeftOn(AActor* Self, const AActor* Killed, const FVector& Where, float Health) const;
 
 	/**
 	 * Return a cooldown, if this skill's `RefundsCooldown` names one.

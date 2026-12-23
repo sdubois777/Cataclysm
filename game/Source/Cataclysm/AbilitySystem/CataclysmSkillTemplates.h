@@ -550,6 +550,64 @@ public:
 	static const TCHAR* StrikeDragsTheSplinteredMetresStat;
 
 	/**
+	 * `strike_also_cuts_splintered_within_metres`, `strike_also_cuts_splintered_percent` and `strike_also_cuts_splintered_most`:
+	 * "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each" (VOI-DAG-H-1,
+	 * approved by the owner 2026-12-23). After the blow, the nearest first, NOT WHOM THE SWING STRUCK, and whoever laid the
+	 * splinter. A hit of the skill's for that share of its percent, with none of what its row states: no new splinter, and not
+	 * the 100% more from behind, which belongs to the stab. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeAlsoCutsSplinteredWithinMetresStat;
+	static const TCHAR* StrikeAlsoCutsSplinteredPercentStat;
+	static const TCHAR* StrikeAlsoCutsSplinteredMostStat;
+
+	/** Cut the splintered enemies near the user that the swing did not strike, for `StrikeAlsoCutsSplinteredWithinMetresStat`. */
+	void AlsoCutTheSplintered(const TArray<AActor*>& StruckByTheSwing, float SwingsPercent);
+
+	/**
+	 * `kill_frightens_within_metres` and `kill_frightens_seconds`: "When Swallow kills, every other enemy within 8 meters runs
+	 * from you for 2 seconds" (VOI-FST-U-2, approved by the owner 2026-12-23). Asked of whom the swing struck, as the cooldown's
+	 * return is. Within that far of where the use is cast from, and away from there. An ordinary fear: a Boss does not run, and
+	 * nobody does who was stunned, knocked down or frightened in the last 5 seconds. No gameplay attribute.
+	 */
+	static const TCHAR* KillFrightensWithinMetresStat;
+	static const TCHAR* KillFrightensSecondsStat;
+
+	/**
+	 * `silence_ends_in_a_scream_within_metres`, `silence_scream_percent` and `silence_screams_taken_most`: "When Silence ends on
+	 * an enemy, or it dies before that, it screams: every other enemy within 3 meters takes 60% weapon damage. An enemy takes at
+	 * most 3 screams from one use" (VOI-WND-U-1, approved by the owner 2026-12-23). For a strike stating `SilenceSeconds`, asked
+	 * of whom its blow left silenced: one the blow kills was never silenced and does not scream. Each screams once. A HIT OF THE
+	 * SKILL'S for that percent, with none of what its row states, so no scream silences. No gameplay attribute.
+	 */
+	static const TCHAR* SilenceEndsInAScreamWithinMetresStat;
+	static const TCHAR* SilenceScreamPercentStat;
+	static const TCHAR* SilenceScreamsTakenMostStat;
+
+	/** How often it is asked whether a silence has ended. */
+	static constexpr float SilenceAskedEverySeconds = 0.1f;
+
+	/** Watch each of `Landed` that is silenced now until it screams, for `SilenceEndsInAScreamWithinMetresStat`. */
+	void WatchForScreams(const TArray<AActor*>& Landed) const;
+
+	/**
+	 * `strike_lashes_added_by_deaths`: "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more"
+	 * (VOI-WHP-U-2, approved by the owner 2026-12-23). For a strike that repeats: one more swing, and one more of its intervals,
+	 * for each enemy that dies within its reach while it runs, WHOEVER KILLS IT, up to the row's count. The half second is the
+	 * skill's stated interval, which attack speed shortens for the added lash as for the others. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeLashesAddedByDeathsStat;
+
+	/** How many lashes deaths have added to this use. Read by tests. */
+	int32 LashesAddedByDeaths = 0;
+
+	/** Told of every death while a use with a row of the stat runs. */
+	void OnSomeoneDiedDuringTheSpin(const struct FCataclysmDeathNotice& Notice);
+	FDelegateHandle SpinDeathHandle;
+
+	/** Frighten whoever stands near, for `KillFrightensWithinMetresStat`, once the swing has killed. Nothing with no row. */
+	void FrightenAfterAKill(const TArray<AActor*>& StruckByTheSwing);
+
+	/**
 	 * `strike_drags_its_target_from_metres`: "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck"
 	 * (VOI-FST-U-1, approved by the owner 2026-12-23). For a strike that takes one enemy: it finds that enemy as far as the row
 	 * says, within its own arc, drags it to where the use is cast from, and strikes it WHEREVER IT THEN STANDS. A BOSS IS NOT
@@ -1830,6 +1888,20 @@ public:
 	 */
 	static const TCHAR* ProjectileSplintersAtEndStat;
 	static const TCHAR* ProjectileSplinterDamageStat;
+
+	/**
+	 * `projectile_seeks_unsplintered`, 1 or absent: "Null Bolt turns toward the nearest enemy ahead of it that carries no Void
+	 * Splinter" (VOI-WND-H-1, approved by the owner 2026-12-23). One it can still reach, and again after every enemy it passes
+	 * through. See `ACataclysmProjectile::bSeeksUnsplintered`. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileSeeksUnsplinteredStat;
+
+	/**
+	 * `projectile_flies_on_after_a_kill_metres`: "A shard that kills an enemy flies on to the nearest enemy within 6 meters"
+	 * (VOI-STF-S-2, approved by the owner 2026-12-23). Again after every kill, and never to one it has struck. See
+	 * `ACataclysmProjectile::FliesOnAfterAKillCm`. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileFliesOnAfterAKillMetresStat;
 
 	/**
 	 * The least distance a shard flies, in centimetres. A JUDGEMENT (2026-12-14), not a figure the row states: a lance
@@ -4181,6 +4253,42 @@ public:
 	static const TCHAR* BuffEndDragsWithinMetresStat;
 	static const TCHAR* BuffEndKnocksDownSecondsStat;
 
+	/**
+	 * `store_bursts_at_end_within_metres`: "When Swallowed Light ends, what is left in its store bursts out: every enemy within
+	 * 6 meters takes that much damage" (VOI-GS-P-1, approved by the owner 2026-12-23). However the buff ends, but not by its
+	 * holder's death. Each takes the whole of it, not a share. NOT A HIT, a judgement: the store has been through the damage
+	 * calculation once, and the sentence says "takes damage" and not "is struck". The store's own cap, twice weapon damage, is
+	 * the limit. No gameplay attribute.
+	 */
+	static const TCHAR* StoreBurstsAtEndWithinMetresStat;
+
+	/**
+	 * `hits_again_passes_on_within_metres`: "If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the
+	 * nearest enemy within 6 meters instead" (VOI-DAG-P-1, approved by the owner 2026-12-23). For a buff stating
+	 * `HitsAgainPercent`. When the second hit is due, measured from where the dead one was last seen alive. The blow that killed
+	 * it has a second hit too. No gameplay attribute. Read by `UCataclysmAbilitySystemComponent::RepeatThisHitLater`.
+	 */
+	static const TCHAR* HitsAgainPassesOnWithinMetresStat;
+
+	virtual void LengthenWhatIsLeft(float Seconds) override { LengthenBy(Seconds); }
+
+	/**
+	 * `buff_swallows_a_shot_within_metres` and `buff_swallowed_shot_stores_percent`: "While Swallowed Light lasts, it also
+	 * swallows an enemy projectile that comes within 3 meters of you, at most one each second: it does not hit you, and 40% of
+	 * its damage goes into the store" (VOI-GS-P-2, approved by the owner 2026-12-23). The nearest shot of those in reach. ITS
+	 * DAMAGE IS WHAT IT WAS SENT WITH, its firer's weapon damage at the shot's percent and before the holder's armour, a
+	 * judgement: it never arrives, so nothing has been taken off it. Swallowed with a full store too. Diablo III's Black Hole
+	 * absorbs projectiles in the same way. No gameplay attribute.
+	 */
+	static const TCHAR* BuffSwallowsAShotWithinMetresStat;
+	static const TCHAR* BuffSwallowedShotStoresPercentStat;
+
+	/** "At most one each second". */
+	static constexpr float SecondsBetweenSwallowedShots = 1.0f;
+
+	/** How many shots this use has swallowed. Read by tests. */
+	int32 ShotsSwallowed = 0;
+
 	/** The handles of the lines the short grip laid on its holder, the reach and the speed. Read by tests. */
 	TArray<int32> ShortGripLines;
 
@@ -4663,6 +4771,21 @@ private:
 
 	/** Drag and knock down whoever stands near its holder, for `BuffEndDragsWithinMetresStat`. Nothing with no row. */
 	void DragAtItsEnd();
+
+	/** Deal what is left in the store to whoever stands near, for `StoreBurstsAtEndWithinMetresStat`, and empty it. */
+	void BurstTheStoreAtItsEnd();
+
+	/** The live shots of enemies within `ReachCm` of `Centre`: what the coils catch and Swallowed Light swallows. */
+	TArray<ACataclysmProjectile*> EnemyShotsWithin(const FVector& Centre, float ReachCm) const;
+
+	/** Swallow the nearest shot in reach, for `BuffSwallowsAShotWithinMetresStat`, unless one went less than a second ago. */
+	void SwallowAShot();
+
+	/** Looks for a shot to swallow every `CatchEverySeconds` while the buff runs with a row of the stat. */
+	FTimerHandle SwallowTimer;
+
+	/** When the last shot was swallowed, in the world's seconds; below nought when none was. */
+	double LastSwallowedAt = -1.0;
 
 	/** Lay the short grip on the holder, for `BuffEndQuickShortGripSecondsStat`. Nothing with no row. */
 	void SlideTheGripBack();
@@ -6022,6 +6145,22 @@ public:
 	 * (VOI-SPR-M-1, approved by the owner 2026-12-23), for a blink stating `PullsToStart=1`. 1 or absent. No gameplay attribute.
 	 */
 	static const TCHAR* PullsToItsArrivalStat;
+
+	/**
+	 * `movement_ready_again_dragging` and `movement_ready_again_times`: "If Fall Inward drags at least 4 enemies, it is ready
+	 * again at once, at most twice in a row" (VOI-GS-M-1, approved by the owner 2026-12-23). Its own cooldown comes back; the
+	 * mana is paid each time. DRAGGED is moved by the landing, OR KILLED BY IT, so a blow strong enough to kill four does not
+	 * lose what a weaker one keeps (a judgement). A use that drags fewer, and the one after the last in a row, starts the count
+	 * again. A free copy, a gadget's or a trap's, neither counts nor is counted. No gameplay attribute.
+	 */
+	static const TCHAR* MovementReadyAgainDraggingStat;
+	static const TCHAR* MovementReadyAgainTimesStat;
+
+	/** How many uses in a row have made this skill ready again. Read by tests. */
+	int32 ReadyAgainInARow = 0;
+
+	/** Give the cooldown back for `Dragged` enemies, for `MovementReadyAgainDraggingStat`. Nothing with no row. */
+	void ReadyAgainFor(int32 Dragged);
 
 private:
 
@@ -7784,7 +7923,7 @@ private:
 	 * Feeding Dark, the Void's aura (2026-12-22): pay its holder `Times` over, once for each death inside and once for
 	 * each `BossHealthStepPercent` a Boss inside lost. Nothing for nought or less, and nothing to a dead holder.
 	 */
-	void Feed(int32 Times);
+	void Feed(int32 Times, int32 TimesByWounds = 0);
 
 	/**
 	 * How many whole steps of `BossHealthStepPercent` the Bosses inside have lost since the last look, and look at them
@@ -7825,6 +7964,35 @@ public:
 	 * the total 2-3.
 	 */
 	static const TCHAR* BurnPassesOnDeathCountStat;
+
+	/**
+	 * `aura_pays_below_half_health_percent`: "The first time an enemy within Feeding Dark falls below half of its health, you get
+	 * half of what its death gives. A Boss pays as before" (VOI-ALL-A-1, approved by the owner 2026-12-23). The share of one
+	 * payment, in per cent. ONCE FOR EACH ENEMY, kept on the creature, whoever wounds it. One that dies from above half has
+	 * fallen below it too and pays both; one that walks in wounded pays when the aura first finds it (judgements). No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* AuraPaysBelowHalfHealthPercentStat;
+
+	/**
+	 * `aura_deaths_lengthen_support_seconds` and `aura_deaths_lengthen_support_most_seconds`: "Each death within Feeding Dark
+	 * also makes your running Support skill last 1 second longer, up to 8 seconds for each use" (VOI-ALL-A-2, approved by the
+	 * owner 2026-12-23). EVERY SUPPORT SKILL THAT RUNS ON ITS USER OR ON THE GROUND: a buff, a timed aura, a ground such as Gravity
+	 * Well's. NOT A CURSE ON AN ENEMY, whose use is over once it is laid (a judgement). No gameplay attribute.
+	 */
+	static const TCHAR* AuraDeathsLengthenSupportSecondsStat;
+	static const TCHAR* AuraDeathsLengthenSupportMostSecondsStat;
+
+	/** How many enemies have paid for falling below half. Read by tests. */
+	int32 TimesFedByWounds = 0;
+
+	/** How many of `InsideNow` have fallen below half for the first time, for `AuraPaysBelowHalfHealthPercentStat`. */
+	int32 NoteWhoFellBelowHalf(const TArray<AActor*>& InsideNow) const;
+
+	/** Lengthen what the caster's Support skills have running, for `AuraDeathsLengthenSupportSecondsStat`. */
+	void LengthenRunningSupport() const;
+
+	virtual void LengthenWhatIsLeft(float Seconds) override;
 
 	/**
 	 * The count above as a whole number: FLOORED, with `KINDA_SMALL_NUMBER` added first so a sum a hair under a whole
@@ -8020,6 +8188,14 @@ public:
 	 */
 	static const TCHAR* QuarryBringsCommandedStat;
 
+	/**
+	 * `curse_passes_on_within_metres` and `curse_passes_on_seconds`: "When an enemy cursed by Unmaking dies, the curse passes to
+	 * the nearest enemy within 6 meters that does not carry it, for 8 seconds" (VOI-WND-P-1, approved by the owner 2026-12-23).
+	 * What the skill lays, its increased damage taken with it; see `UCataclysmCursePassedOn`. No gameplay attribute.
+	 */
+	static const TCHAR* CursePassesOnWithinMetresStat;
+	static const TCHAR* CursePassesOnSecondsStat;
+
 	/** Whether this skill's user holds `QuarryBringsCommandedStat` for it. */
 	bool BringsCommandedWithRows() const;
 
@@ -8059,6 +8235,9 @@ protected:
 		/** For `PassedOnTo` alone. Often gone. */
 		TWeakObjectPtr<UCataclysmDebuffSkill> Skill;
 	};
+
+	/** Mark each of `Marked` so its curse passes on when it dies, for `CursePassesOnWithinMetresStat`. Nothing with no row. */
+	void MarkToPassOnAtDeath(const TArray<AActor*>& Marked) const;
 
 	/** Start the curse laid on `Marked` passing on, for `DebuffPassesToMoreEnemiesStat`. Nothing with no row. */
 	void BeginPassingOn(const TArray<AActor*>& Marked);

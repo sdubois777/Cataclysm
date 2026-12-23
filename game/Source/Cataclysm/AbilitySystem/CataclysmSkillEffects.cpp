@@ -5776,6 +5776,8 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// INERT FOR EVERY CREATURE CARRYING NO SPREADING CURSE, which is all of them
 	// but the targets of one Anathema: it costs a component lookup.
 	UCataclysmCurseSpread::SpreadFromDying(Actor);
+	// AND ONE SKILL'S OWN CURSE, WHEN A WORN ROW PASSES IT ON (Unmaking, 2026-12-23), at the same moment for the same reasons.
+	UCataclysmCursePassedOn::PassFromDying(Actor);
 
 	// AND A WEAPON LEFT IN IT TEARS FREE, for the same reasons and at the same
 	// moment. The Axe's Harrower: "when that enemy dies it tears free and

@@ -3,10 +3,12 @@
 #include "AbilitySystem/CataclysmCurseSpread.h"
 // For the Fervour a death under a paying curse earns its caster. Issue #2885, N6.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
 UCataclysmCurseSpread* UCataclysmCurseSpread::MarkOn(AActor* Target,
@@ -146,4 +148,68 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 	}
 
 	return Applied;
+}
+
+bool UCataclysmCursePassedOn::Holds() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < HoldsUntil;
+}
+
+UCataclysmCursePassedOn* UCataclysmCursePassedOn::MarkOn(AActor* Target, const FCataclysmCurseOfASkill& Curse,
+														 float HoldsSeconds)
+{
+	const UWorld* World = IsValid(Target) ? Target->GetWorld() : nullptr;
+	if (!World || Curse.WithinCm <= 0.0f || Curse.Seconds <= 0.0f || HoldsSeconds <= 0.0f)
+	{
+		return nullptr;
+	}
+	UCataclysmCursePassedOn* Mark = Target->FindComponentByClass<UCataclysmCursePassedOn>();
+	if (!Mark)
+	{
+		Mark = NewObject<UCataclysmCursePassedOn>(Target);
+		Mark->RegisterComponent();
+	}
+	Mark->Curse = Curse;
+	Mark->HoldsUntil = World->GetTimeSeconds() + HoldsSeconds;
+	return Mark;
+}
+
+AActor* UCataclysmCursePassedOn::PassFromDying(AActor* Dying)
+{
+	const UCataclysmCursePassedOn* Mark =
+		IsValid(Dying) ? Dying->FindComponentByClass<UCataclysmCursePassedOn>() : nullptr;
+	AActor* Caster = Mark ? Mark->Curse.Caster.Get() : nullptr;
+	if (!Caster || !Mark->Holds())
+	{
+		return nullptr;
+	}
+	// A COPY, since what is laid below may end in this same component being written.
+	const FCataclysmCurseOfASkill Curse = Mark->Curse;
+	for (AActor* Next : UCataclysmTargeting::FindEnemiesInSphere(Dying->GetWorld(), Caster, Dying->GetActorLocation(),
+																 Curse.WithinCm))
+	{
+		const UCataclysmCursePassedOn* Theirs =
+			IsValid(Next) ? Next->FindComponentByClass<UCataclysmCursePassedOn>() : nullptr;
+		if (!IsValid(Next) || Next == Dying || UCataclysmSkillEffects::IsDead(Next)
+			|| (Theirs && Theirs->Holds() && Theirs->Curse.SkillName == Curse.SkillName))
+		{
+			continue;
+		}
+		for (const FGameplayTag& Each : Curse.Lays)
+		{
+			UCataclysmSkillEffects::ApplyNamedEffect(Caster, Next, Each, Curse.Seconds, Curse.Magnitude, Curse.DamageType);
+		}
+		UCataclysmAbilitySystemComponent* System =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Next));
+		if (System && Curse.DamageTakenPercent > 0.0f)
+		{
+			// THE KEY THE SKILL ITSELF PLACES IT UNDER (`UCataclysmSkillTemplate::ApplyStatedHitMarksTo`), so the two are one.
+			System->ReceivePlacedStack(FName(*(Curse.SkillName + TEXT("_DamageTaken"))), Curse.DamageTakenPercent, Curse.Seconds,
+									   /*Cap=*/1, UCataclysmAbilitySystemComponent::EPlacedStackKind::DamageTaken);
+		}
+		MarkOn(Next, Curse, Curse.Seconds);
+		return Next;
+	}
+	return nullptr;
 }

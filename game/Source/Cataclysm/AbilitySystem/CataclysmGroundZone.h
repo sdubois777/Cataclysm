@@ -905,6 +905,9 @@ public:
 	 */
 	void LastFor(float Seconds);
 
+	/** The seconds the deaths in its owner's aura have added to it (`UCataclysmAuraSkill::LengthenRunningSupport`). */
+	float SecondsAddedByDeaths = 0.0f;
+
 	/**
 	 * MERGE AND GROW. The owner's ruling of 2026-12-06 on overlapping ground of one skill, chosen from the options put
 	 * to them: "Merge and grow" -- "A new patch on an existing one of the same skill makes it bigger and restarts its

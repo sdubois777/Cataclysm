@@ -8780,7 +8780,8 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 }
 
 void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-															const FGameplayTagContainer* EventTags)
+															const FGameplayTagContainer* EventTags,
+															float PassesOnWithinCm)
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Target || Share <= 0.0f)
@@ -8797,6 +8798,8 @@ void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target,
 	{
 		Echo.Tags = *EventTags;
 	}
+	Echo.PassesOnWithinCm = PassesOnWithinCm;
+	Echo.LastSeenAt = Target->GetActorLocation();
 	PendingEchoes.Add(Echo);
 }
 
@@ -8813,7 +8816,8 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 		if (Running && Running->Shape() == ECataclysmSkillShape::SelfBuff && Running->Params.HitsAgainPercent > 0.0f)
 		{
 			HoldAnEchoOfThisHit(Target, HitBeingAnnouncedSent * Running->Params.HitsAgainPercent / 100.0f,
-								Running->Params.HitsAgainAfterSeconds, EventTags);
+								Running->Params.HitsAgainAfterSeconds, EventTags,
+								Running->FromWornRows(UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat) * 100.0f);
 		}
 	}
 }
@@ -8830,7 +8834,13 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 	TArray<FPendingEcho> Due;
 	for (int32 Index = PendingEchoes.Num() - 1; Index >= 0; --Index)
 	{
-		if (!PendingEchoes[Index].Target.IsValid() || PendingEchoes[Index].DueAtSeconds <= Now)
+		const AActor* Awaited = PendingEchoes[Index].Target.Get();
+		if (Awaited && !UCataclysmSkillEffects::IsDead(Awaited))
+		{
+			PendingEchoes[Index].LastSeenAt = Awaited->GetActorLocation();
+		}
+		// ONE THAT PASSES ON WAITS OUT ITS TIME, whether or not its first target is still there.
+		if ((!Awaited && PendingEchoes[Index].PassesOnWithinCm <= 0.0f) || PendingEchoes[Index].DueAtSeconds <= Now)
 		{
 			Due.Add(PendingEchoes[Index]);
 			PendingEchoes.RemoveAt(Index);
@@ -8839,6 +8849,13 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 	for (int32 Index = Due.Num() - 1; Index >= 0; --Index)
 	{
 		AActor* Target = Due[Index].Target.Get();
+		if (Self && Due[Index].PassesOnWithinCm > 0.0f && (!Target || UCataclysmSkillEffects::IsDead(Target)))
+		{
+			// NEAREST FIRST, as the search answers, and it answers the living.
+			const TArray<AActor*> Near = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, Due[Index].LastSeenAt, Due[Index].PassesOnWithinCm, /*MaxTargets=*/1);
+			Target = Near.IsEmpty() ? nullptr : Near[0];
+		}
 		if (!Self || !Target || UCataclysmSkillEffects::IsDead(Target))
 		{
 			continue;

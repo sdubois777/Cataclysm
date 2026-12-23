@@ -22,6 +22,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -1231,6 +1232,16 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 				return false;
 			}
 
+			// OR IT STRIKES BY TOUCH AND FLIES ON FROM ONE IT KILLED, WHEN A ROW SAYS SO (Shard Rain, 2026-12-23). One it did
+			// not kill, or one with nobody near enough, is where it stops, and its burst there leaves this one out.
+			if (FliesOnAfterAKillCm > 0.0f)
+			{
+				HitOne(Target);
+				StruckOnAGlance.Add(Target);
+				TGuardValue<float> Reach(BounceReachCm, FliesOnAfterAKillCm);
+				return !UCataclysmSkillEffects::IsDead(Target) || !GlanceOnwardFrom(Target->GetActorLocation());
+			}
+
 			// It stops here. The hit itself happens in Finish, which detonates
 			// in a radius and catches this target along with anything standing
 			// near it, so hitting it now as well would hit it twice.
@@ -1830,6 +1841,8 @@ void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, floa
 	// AND NO STEERING FIGURE (Q8): no glance, seek, return, split, one enemy only, or blast where it stops.
 	BouncesLeft = 0;
 	SeeksCursedWithinCm = 0.0f;
+	bSeeksUnsplintered = false;
+	FliesOnAfterAKillCm = 0.0f;
 	SeeksTheCrowdWithinCm = 0.0f;
 	bWillReturn = false;
 	SplitsInto = 0;
@@ -1989,6 +2002,10 @@ const TCHAR* ACataclysmProjectile::SeeksTheCrowdMetresStat = TEXT("projectiles_s
 
 bool ACataclysmProjectile::StillSeeks() const
 {
+	if (bSeeksUnsplintered)
+	{
+		return FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword;
+	}
 	const bool bByLens = SeeksTheCrowdWithinCm > 0.0f && !bStrikesOnlyOne && !bIsAMachinesBolt;
 	return (SeeksCursedWithinCm > 0.0f || bByLens) && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
 		&& AlreadyHit.IsEmpty();
@@ -2013,8 +2030,31 @@ bool ACataclysmProjectile::IsAheadAndStrikeable(AActor* Enemy, const FVector& At
 		>= FMath::Cos(FMath::DegreesToRadians(SeekAheadDegrees)) - KINDA_SMALL_NUMBER;
 }
 
+bool ACataclysmProjectile::IsUnsplintered(const AActor* Enemy)
+{
+	// ASKED AS THE CONDITION `target_carries_void_splinter` ASKS IT.
+	const FGameplayTag Splinter = UCataclysmDebuffs::VoidSplinterTag();
+	return !Splinter.IsValid() || !UCataclysmDebuffs::TagsOnActor(Enemy).HasTag(Splinter);
+}
+
 AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
 {
+	// THE SKILL'S OWN SEEK ALONE, FOR A SHOT THAT HAS ONE: another would turn it back to one it has splintered.
+	if (bSeeksUnsplintered)
+	{
+		if (RemainingRangeCm > 0.0f)
+		{
+			for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, RemainingRangeCm))
+			{
+				if (IsUnsplintered(Candidate) && IsAheadAndStrikeable(Candidate, At, RemainingRangeCm))
+				{
+					return Candidate;
+				}
+			}
+		}
+		return nullptr;
+	}
+
 	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
 	// `FindEnemiesInSphere` answers nearest first.
 	if (const float CursedCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm); CursedCm > 0.0f)
@@ -2052,6 +2092,10 @@ AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
 
 bool ACataclysmProjectile::StillWorthSeeking(AActor* Enemy, const FVector& At) const
 {
+	if (bSeeksUnsplintered)
+	{
+		return IsUnsplintered(Enemy) && IsAheadAndStrikeable(Enemy, At, RemainingRangeCm);
+	}
 	return (UCataclysmSkillEffects::CarriesACurse(Enemy)
 			&& IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksCursedWithinCm, RemainingRangeCm)))
 		|| IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksTheCrowdWithinCm, RemainingRangeCm));

@@ -1,4 +1,4 @@
-"""Write the first seventeen skill enchantments of the Void into the design workbook, approved 2026-12-23.
+"""Write the first thirty-two skill enchantments of the Void into the design workbook, approved 2026-12-23.
 
     python tools/apply_void_skill_enchantments_2026_12_23.py
     python tools/apply_void_skill_enchantments_2026_12_23.py --check
@@ -7,6 +7,9 @@ Erasure, Slip Out, Lance of Nothing, Anchor, Pounce and Rip Away. The owner appr
 skills on 2026-12-23: "void enchantments looks good". These six need no new code: each is a stat that another skill's
 enchantment already uses, given to a Void skill. AND ELEVEN THAT DRAG MORE, OR TO ANOTHER PLACE, whose stats are new but for
 one: Collapse, Dark Star (two), Vanishing Point, Beckon, Swallow, Crush, Many Arms, Snatch, Weight and Dent.
+AND FIFTEEN ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES, every stat of them new: Swallowed Light (two), Fall
+Inward, Hollow Edge, Absent Cut, Appetite, Swallow, Unmaking, Null Bolt, Silence, Dread Whisper, Shard Rain, Many Arms and
+the aura Feeding Dark (two), whose scope is its two tags, because every weapon has it.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
 is the skill's three tags in `game/Data/WeaponSkills.csv`, weapon, element and slot, and reaches exactly one skill.
@@ -141,6 +144,100 @@ SKILL_ENCHANTMENTS = (
         "Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a second",
         4, "Item.Weapon.Warhammer, Element.Void, Slot.Special",
         (_flat("ground_draws_metres_per_second", 1),)),
+    # THE THIRD BATCH: fifteen, each with a stat of its own.
+    SkillEnchantment(
+        "VOI-GS-P-1",
+        "When Swallowed Light ends, what is left in its store bursts out: every enemy within 6 meters takes "
+        "that much damage",
+        3, "Item.Weapon.Greatsword, Element.Void, Slot.Support",
+        (_flat("store_bursts_at_end_within_metres", 6),)),
+    SkillEnchantment(
+        "VOI-GS-P-2",
+        "While Swallowed Light lasts, it also swallows an enemy projectile that comes within 3 meters of you,"
+        " at most one each second: it does not hit you, and 40% of its damage goes into the store",
+        2, "Item.Weapon.Greatsword, Element.Void, Slot.Support",
+        (_flat("buff_swallows_a_shot_within_metres", 3),
+         _flat("buff_swallowed_shot_stores_percent", 40))),
+    SkillEnchantment(
+        "VOI-GS-M-1",
+        "If Fall Inward drags at least 4 enemies, it is ready again at once, at most twice in a row",
+        2, "Item.Weapon.Greatsword, Element.Void, Slot.Movement",
+        (_flat("movement_ready_again_dragging", 4),
+         _flat("movement_ready_again_times", 2))),
+    SkillEnchantment(
+        "VOI-DAG-P-1",
+        "If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy "
+        "within 6 meters instead",
+        3, "Item.Weapon.Dagger, Element.Void, Slot.Support",
+        (_flat("hits_again_passes_on_within_metres", 6),)),
+    SkillEnchantment(
+        "VOI-DAG-H-1",
+        "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each",
+        2, "Item.Weapon.Dagger, Element.Void, Slot.Heavy",
+        (_flat("strike_also_cuts_splintered_most", 8),
+         _flat("strike_also_cuts_splintered_within_metres", 6),
+         _flat("strike_also_cuts_splintered_percent", 40))),
+    SkillEnchantment(
+        "VOI-FST-P-1",
+        "When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy "
+        "within 4 meters",
+        2, "Item.Weapon.Fist, Element.Void, Slot.Support",
+        (_flat("kill_below_passes_health_within_metres", 4),)),
+    SkillEnchantment(
+        "VOI-FST-U-2",
+        "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds",
+        3, "Item.Weapon.Fist, Element.Void, Slot.Ultimate",
+        (_flat("kill_frightens_within_metres", 8),
+         _flat("kill_frightens_seconds", 2))),
+    SkillEnchantment(
+        "VOI-WND-P-1",
+        "When an enemy cursed by Unmaking dies, the curse passes to the nearest enemy within 6 meters that "
+        "does not carry it, for 8 seconds",
+        3, "Item.Weapon.Wand, Element.Void, Slot.Support",
+        (_flat("curse_passes_on_within_metres", 6),
+         _flat("curse_passes_on_seconds", 8))),
+    SkillEnchantment(
+        "VOI-WND-H-1",
+        "Null Bolt turns toward the nearest enemy ahead of it that carries no Void Splinter",
+        4, "Item.Weapon.Wand, Element.Void, Slot.Heavy",
+        (_flat("projectile_seeks_unsplintered", 1),)),
+    SkillEnchantment(
+        "VOI-WND-U-1",
+        "When Silence ends on an enemy, or it dies before that, it screams: every other enemy within 3 meters"
+        " takes 60% weapon damage. An enemy takes at most 3 screams from one use",
+        2, "Item.Weapon.Wand, Element.Void, Slot.Ultimate",
+        (_flat("silence_ends_in_a_scream_within_metres", 3),
+         _flat("silence_scream_percent", 60),
+         _flat("silence_screams_taken_most", 3))),
+    SkillEnchantment(
+        "VOI-WND-S-1",
+        "Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds they walk toward "
+        "you and do not attack",
+        2, "Item.Weapon.Wand, Element.Void, Slot.Special",
+        (_flat("fear_draws_to_its_user", 1),)),
+    SkillEnchantment(
+        "VOI-STF-S-2",
+        "A shard that kills an enemy flies on to the nearest enemy within 6 meters",
+        3, "Item.Weapon.Staff, Element.Void, Slot.Special",
+        (_flat("projectile_flies_on_after_a_kill_metres", 6),)),
+    SkillEnchantment(
+        "VOI-WHP-U-2",
+        "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more",
+        2, "Item.Weapon.Whip, Element.Void, Slot.Ultimate",
+        (_flat("strike_lashes_added_by_deaths", 6),)),
+    SkillEnchantment(
+        "VOI-ALL-A-1",
+        "The first time an enemy within Feeding Dark falls below half of its health, you get half of what its"
+        " death gives. A Boss pays as before",
+        2, "Element.Void, Slot.Aura",
+        (_flat("aura_pays_below_half_health_percent", 50),)),
+    SkillEnchantment(
+        "VOI-ALL-A-2",
+        "Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to 8 "
+        "seconds for each use",
+        2, "Element.Void, Slot.Aura",
+        (_flat("aura_deaths_lengthen_support_seconds", 1),
+         _flat("aura_deaths_lengthen_support_most_seconds", 8))),
 )
 
 #: Every row this script writes, in the order it writes them.

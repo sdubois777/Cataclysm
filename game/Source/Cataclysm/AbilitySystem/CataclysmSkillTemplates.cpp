@@ -69,6 +69,8 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 // For the flee step Compel's order asks. Issue #2560.
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmSilence.h"
+#include "AbilitySystem/CataclysmCurseSpread.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
@@ -427,6 +429,16 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		// AND THIS USE'S RECORD OF WHAT ITS SPIN STRUCK STARTS EMPTY (WAR-GAX-U-5). An ability is instanced per actor.
 		StruckThisSpin.Reset();
 		FinalHitReachedBeyondItsReach = 0;
+		// AND THE DEATHS THAT LENGTHEN IT ARE HEARD FROM ITS FIRST SWING ON (Many Arms, 2026-12-23).
+		LashesAddedByDeaths = 0;
+		if (RepeatsInTheSpin() > 0 && FromWornRows(StrikeLashesAddedByDeathsStat) > 0.0f)
+		{
+			if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
+			{
+				Events->OnDeath.Remove(SpinDeathHandle);
+				SpinDeathHandle = Events->OnDeath.AddUObject(this, &UCataclysmStrikeSkill::OnSomeoneDiedDuringTheSpin);
+			}
+		}
 
 		// A ROW THAT OPENS BOWLS IN A LINE SWINGS NOTHING AT THE FEET AND LEAVES NO PIT THERE: the bowls are the blow
 		// (Break the World's skill enchantment, DEM-HAM-U-4, 2026-12-19). `OpenTheNextBowl` ends the use after the last.
@@ -586,7 +598,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			SpinInterval, /*bLoop=*/true, /*InFirstDelay=*/SpinInterval);
 		World->GetTimerManager().SetTimer(
 			FinishTimer, this, &UCataclysmStrikeSkill::Finish,
-			Params.Duration, /*bLoop=*/false);
+			Params.Duration + LashesAddedByDeaths * SpinInterval, /*bLoop=*/false);
 
 		// AND A SPIN LEFT AS A STORM LETS ITS USER GO NOW, ITS FIRST SWING LANDED (WAR-WHP-U-6): the rest of the spin
 		// strikes from where it was cast while the user acts freely. See `StrikeSpinLeftWhereCastStat`.
@@ -646,7 +658,8 @@ int32 UCataclysmStrikeSkill::RepeatsInTheSpin() const
 	const float Interval = SpinInterval > 0.0f ? SpinInterval : Params.Interval;
 	// A HAIR ADDED BEFORE ROUNDING DOWN, so a quotient that float division leaves a little under a whole number still
 	// counts the swing due at the end. 3 / 0.5 is exact; the hair is for rows with less tidy figures.
-	return FMath::FloorToInt(Params.Duration / Interval + 1.0e-3f);
+	// AND THE LASHES DEATHS HAVE ADDED TO THIS USE (Many Arms, 2026-12-23), nought for every other strike.
+	return FMath::FloorToInt(Params.Duration / Interval + 1.0e-3f) + LashesAddedByDeaths;
 }
 
 const TCHAR* UCataclysmStrikeSkill::MeleeArcFullCircleStat = TEXT("melee_arc_full_circle");
@@ -1786,6 +1799,212 @@ const TCHAR* UCataclysmStrikeSkill::StrikeDragsTheSplinteredWithinMetresStat =
 	TEXT("strike_drags_the_splintered_within_metres");
 const TCHAR* UCataclysmStrikeSkill::StrikeDragsTheSplinteredMetresStat = TEXT("strike_drags_the_splintered_metres");
 const TCHAR* UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat = TEXT("strike_drags_its_target_from_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeAlsoCutsSplinteredWithinMetresStat =
+	TEXT("strike_also_cuts_splintered_within_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeAlsoCutsSplinteredPercentStat = TEXT("strike_also_cuts_splintered_percent");
+const TCHAR* UCataclysmStrikeSkill::StrikeAlsoCutsSplinteredMostStat = TEXT("strike_also_cuts_splintered_most");
+const TCHAR* UCataclysmStrikeSkill::KillFrightensWithinMetresStat = TEXT("kill_frightens_within_metres");
+const TCHAR* UCataclysmStrikeSkill::KillFrightensSecondsStat = TEXT("kill_frightens_seconds");
+
+void UCataclysmStrikeSkill::AlsoCutTheSplintered(const TArray<AActor*>& StruckByTheSwing, float SwingsPercent)
+{
+	AActor* Self = Avatar();
+	const float WithinCm = FromWornRows(StrikeAlsoCutsSplinteredWithinMetresStat) * 100.0f;
+	const float Percent = SwingsPercent * FromWornRows(StrikeAlsoCutsSplinteredPercentStat) / 100.0f;
+	const int32 Most = FMath::RoundToInt(FromWornRows(StrikeAlsoCutsSplinteredMostStat));
+	const FGameplayTag Splinter = UCataclysmDebuffs::VoidSplinterTag();
+	if (!Self || WithinCm <= 0.0f || Percent <= 0.0f || Most <= 0 || !Splinter.IsValid())
+	{
+		return;
+	}
+	// NEAREST FIRST, as the search returns them.
+	TArray<AActor*> Cut = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, CastOrigin(), WithinCm);
+	Cut.RemoveAll([&StruckByTheSwing, &Splinter](const AActor* Each)
+	{
+		return StruckByTheSwing.Contains(Each) || UCataclysmSkillEffects::IsDead(Each)
+			|| !UCataclysmDebuffs::TagsOnActor(Each).HasTag(Splinter);
+	});
+	LeaveOutWhomAnotherCastStruck(Cut);
+	if (Cut.Num() > Most)
+	{
+		Cut.SetNum(Most);
+	}
+	FCataclysmHitDelivery Delivery;
+	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber;
+	for (AActor* Each : Cut)
+	{
+		// ASKED AGAIN: a cut before this one may have killed it by what the user's gear does on a hit.
+		if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+		{
+			UCataclysmSkillEffects::ApplyHit(Self, Each, Percent, SkillTags, Delivery);
+		}
+	}
+}
+
+const TCHAR* UCataclysmStrikeSkill::SilenceEndsInAScreamWithinMetresStat = TEXT("silence_ends_in_a_scream_within_metres");
+const TCHAR* UCataclysmStrikeSkill::SilenceScreamPercentStat = TEXT("silence_scream_percent");
+const TCHAR* UCataclysmStrikeSkill::SilenceScreamsTakenMostStat = TEXT("silence_screams_taken_most");
+
+namespace
+{
+	/** One use's silenced enemies, each until it has screamed, and how many screams each enemy has taken. BY VALUE, and nothing
+	 *  is asked of the skill, whose use is over at once (`UCataclysmStrikeSkill::WatchForScreams`). */
+	struct FScreamsOfOneUse
+	{
+		struct FSilenced
+		{
+			TWeakObjectPtr<AActor> Who;
+			FVector At = FVector::ZeroVector;
+		};
+		TArray<FSilenced> Waiting;
+		TMap<TWeakObjectPtr<AActor>, int32> Taken;
+		TWeakObjectPtr<AActor> Caster;
+		FCataclysmHitDelivery Delivery;
+		FGameplayTagContainer Tags;
+		float WithinCm = 0.0f;
+		float Percent = 0.0f;
+		int32 Most = 0;
+		FTimerHandle Timer;
+
+		/** False once nobody is left to scream, or nobody to deal the damage. */
+		bool Ask()
+		{
+			AActor* const By = Caster.Get();
+			if (!By || UCataclysmSkillEffects::IsDead(By))
+			{
+				return false;
+			}
+			for (int32 Index = 0; Index < Waiting.Num();)
+			{
+				AActor* const Who = Waiting[Index].Who.Get();
+				const bool bAlive = Who && !UCataclysmSkillEffects::IsDead(Who);
+				if (bAlive)
+				{
+					Waiting[Index].At = Who->GetActorLocation();
+				}
+				if (bAlive && UCataclysmSilence::IsSilenced(Who))
+				{
+					++Index;
+					continue;
+				}
+				const FVector From = Waiting[Index].At;
+				Waiting.RemoveAt(Index);
+				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, From, WithinCm))
+				{
+					if (Near == Who || !IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
+					{
+						continue;
+					}
+					int32& Heard = Taken.FindOrAdd(Near);
+					if (Heard < Most)
+					{
+						++Heard;
+						UCataclysmSkillEffects::ApplyHit(By, Near, Percent, Tags, Delivery);
+					}
+				}
+			}
+			return !Waiting.IsEmpty();
+		}
+	};
+}
+
+void UCataclysmStrikeSkill::WatchForScreams(const TArray<AActor*>& Landed) const
+{
+	UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
+	UWorld* World = GetWorld();
+	const TSharedRef<FScreamsOfOneUse> Screams = MakeShared<FScreamsOfOneUse>();
+	Screams->WithinCm = FromWornRows(SilenceEndsInAScreamWithinMetresStat) * 100.0f;
+	Screams->Percent = FromWornRows(SilenceScreamPercentStat);
+	Screams->Most = FMath::RoundToInt(FromWornRows(SilenceScreamsTakenMostStat));
+	if (!Mine || !World || Screams->WithinCm <= 0.0f || Screams->Percent <= 0.0f || Screams->Most <= 0)
+	{
+		return;
+	}
+	for (AActor* Each : Landed)
+	{
+		if (IsValid(Each) && UCataclysmSilence::IsSilenced(Each))
+		{
+			Screams->Waiting.Add({Each, Each->GetActorLocation()});
+		}
+	}
+	if (Screams->Waiting.IsEmpty())
+	{
+		return;
+	}
+	Screams->Caster = Avatar();
+	Screams->Tags = SkillTags;
+	Screams->Delivery = FCataclysmHitDelivery::Area();
+	Screams->Delivery.CritChancePercent = CritChancePercent;
+	Screams->Delivery.Skill = this;
+	Screams->Delivery.UseNumber = UseNumber;
+	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL, as `StrikeAgainLater`'s wait is.
+	const TWeakObjectPtr<UWorld> In(World);
+	World->GetTimerManager().SetTimer(Screams->Timer, FTimerDelegate::CreateWeakLambda(Mine, [In, Screams]()
+	{
+		if (Screams->Ask())
+		{
+			return;
+		}
+		// OVER. BY A COPY OF THE HANDLE: clearing the timer destroys this very lambda.
+		if (UWorld* Where = In.Get())
+		{
+			FTimerHandle Timer = Screams->Timer;
+			Where->GetTimerManager().ClearTimer(Timer);
+		}
+	}), SilenceAskedEverySeconds, /*bLoop=*/true);
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeLashesAddedByDeathsStat = TEXT("strike_lashes_added_by_deaths");
+
+void UCataclysmStrikeSkill::OnSomeoneDiedDuringTheSpin(const FCataclysmDeathNotice& Notice)
+{
+	const AActor* Self = Avatar();
+	if (!IsActive() || !Self || !IsValid(Notice.Victim) || Notice.Victim == Self
+		|| LashesAddedByDeaths >= FMath::RoundToInt(FromWornRows(StrikeLashesAddedByDeathsStat))
+		// THE ATTITUDE AND NOT `IsHostileTo`, which refuses the dead: the death is recorded by now, as for an aura's.
+		|| UCataclysmTeams::AttitudeBetween(Self, Notice.Victim) != ETeamAttitude::Hostile
+		|| FVector::Dist2D(Notice.Location, LastSwingApex) > SwingReachCm())
+	{
+		return;
+	}
+	++LashesAddedByDeaths;
+	// THE END MOVES ON BY THE LASH ADDED. A spin whose timers are not set yet, or whose end is being reached now, counts what was
+	// added when it sets them (`ActivateAbility`, `Finish`).
+	UWorld* World = GetWorld();
+	if (World && World->GetTimerManager().IsTimerActive(FinishTimer))
+	{
+		World->GetTimerManager().SetTimer(FinishTimer, this, &UCataclysmStrikeSkill::Finish,
+			FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(FinishTimer)) + SpinInterval, /*bLoop=*/false);
+	}
+}
+
+void UCataclysmStrikeSkill::FrightenAfterAKill(const TArray<AActor*>& StruckByTheSwing)
+{
+	AActor* Self = Avatar();
+	const float WithinCm = FromWornRows(KillFrightensWithinMetresStat) * 100.0f;
+	const float Seconds = FromWornRows(KillFrightensSecondsStat);
+	if (!Self || WithinCm <= 0.0f || Seconds <= 0.0f)
+	{
+		return;
+	}
+	const bool bKilled = StruckByTheSwing.ContainsByPredicate([this](const AActor* Struck)
+	{
+		return UCataclysmSkillEffects::IsDead(Struck) || AtNoHealth(Struck);
+	});
+	if (!bKilled)
+	{
+		return;
+	}
+	for (AActor* Each : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, CastOrigin(), WithinCm))
+	{
+		if (!UCataclysmSkillEffects::IsDead(Each) && !AtNoHealth(Each))
+		{
+			UCataclysmFear::ApplyFear(Self, Each, Seconds, CastOrigin());
+		}
+	}
+}
 
 float UCataclysmStrikeSkill::DragsItsTargetFromCm() const
 {
@@ -3112,6 +3331,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		EndAttack();
 	}
 
+	// AND THE SPLINTERED ENEMIES NEAR THE USER ARE CUT TOO, WHEN A ROW SAYS SO (Absent Cut, 2026-12-23), after the blow. See
+	// `StrikeAlsoCutsSplinteredWithinMetresStat`.
+	AlsoCutTheSplintered(StruckTogether, UsersPercent);
+
 	// AND A STAB FROM BEHIND THAT LANDED MOVES ITS USER BEHIND THE NEAREST OTHER ENEMY, for a row of
 	// `RearHitMovesBehindNextMetresStat` (Emberpierce's skill enchantment, DEM-DAG-H-2, 2026-12-19). After every blow
 	// of the swing, so the move is the stab's last act. Nothing moves without the row or without such a blow.
@@ -3147,6 +3370,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		ApplyNamedEffectsTo(Target);
 	}
+
+	// AND EACH ENEMY THE BLOW LEFT SILENCED IS WATCHED UNTIL IT SCREAMS, WHEN A ROW SAYS SO (Silence, 2026-12-23).
+	WatchForScreams(Landed);
 
 	// AND THE WEAPON IS TORN OUT OF EACH ENEMY THAT WAS ALREADY PINNED, IF THE BLOW LANDED ON IT, WHEN A ROW SAYS SO, after
 	// the blow, which lands as it does without the row (DEM-SPR-H-4, 2026-12-21). See `TearTheWeaponOutOf`.
@@ -3240,6 +3466,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			}
 		}
 	}
+
+	// AND WHOEVER STANDS NEAR RUNS IF THE SWING KILLED WHAT IT STRUCK, WHEN A ROW SAYS SO (Swallow, 2026-12-23), by the test
+	// the cooldown's return asks below. See `KillFrightensWithinMetresStat`.
+	FrightenAfterAKill(Targets);
 
 	// AND THE COOLDOWN COMES BACK IF THE SWING KILLED WHAT IT STRUCK, WHEN THE ROW SAYS SO. Issue #2885, the Death
 	// draft's N9, slice DS4, built for the Sword's Mercy Stroke, "if the stroke kills, the sword is ready to strike again
@@ -3473,6 +3703,19 @@ void UCataclysmStrikeSkill::Finish()
 		// A SWING THAT ENDED THE SKILL ENDS THE SPIN, as the first swing's does above: no final hit after it.
 		if (!IsActive())
 		{
+			return;
+		}
+	}
+
+	// A DEATH IN THE LAST LASH ADDED ANOTHER: the spin goes on for it (Many Arms, 2026-12-23).
+	if (const int32 StillOwed = RepeatsInTheSpin() - SpinRepeatsMade; StillOwed > 0 && LashesAddedByDeaths > 0)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(RepeatTimer, this, &UCataclysmStrikeSkill::Repeat, SpinInterval,
+											  /*bLoop=*/true, /*InFirstDelay=*/SpinInterval);
+			World->GetTimerManager().SetTimer(FinishTimer, this, &UCataclysmStrikeSkill::Finish,
+											  SpinInterval * StillOwed, /*bLoop=*/false);
 			return;
 		}
 	}
@@ -4211,6 +4454,13 @@ void UCataclysmStrikeSkill::EndAbility(
 		// `RepeatTimer`, so there is nothing left for these to stop.
 		World->GetTimerManager().ClearTimer(RepeatTimer);
 		World->GetTimerManager().ClearTimer(FinishTimer);
+
+		// AND NO DEATH LENGTHENS IT ANY MORE.
+		if (UCataclysmCombatEvents* Events = SpinDeathHandle.IsValid() ? UCataclysmCombatEvents::In(World) : nullptr)
+		{
+			Events->OnDeath.Remove(SpinDeathHandle);
+		}
+		SpinDeathHandle.Reset();
 	}
 	if (bHolding)
 	{
@@ -4740,6 +4990,10 @@ bool UCataclysmProjectileSkill::Skips() const
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat = TEXT("projectile_seeks_cursed_metres");
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksUnsplinteredStat = TEXT("projectile_seeks_unsplintered");
+const TCHAR* UCataclysmProjectileSkill::ProjectileFliesOnAfterAKillMetresStat =
+	TEXT("projectile_flies_on_after_a_kill_metres");
+
 float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
 {
 	// ASKED AS `SplitsWithRows` ASKS, with the skill's tags, so a row scoped to Malefice's reaches Malefice alone.
@@ -4930,6 +5184,9 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND ITS SEEK, when a row gives one (DEM-WND-H-6, 2026-12-09). A split sword is given it too and never uses it: it
 	// is a split sword (`ACataclysmProjectile::StillSeeks`, ruled C2).
 	Shot->SeeksCursedWithinCm = SeeksCursedWithRowsCm();
+	// AND THE TWO OF THE VOID'S (Null Bolt and Shard Rain, 2026-12-23).
+	Shot->bSeeksUnsplintered = FromWornRows(ProjectileSeeksUnsplinteredStat) > 0.0f;
+	Shot->FliesOnAfterAKillCm = FromWornRows(ProjectileFliesOnAfterAKillMetresStat) * 100.0f;
 
 	// AND THE SHARE IT STRIKES FOR ON ITS WAY BACK, when a row gives one (WAR-AXE-S-1, 2026-12-12). Read only by a shot
 	// that returns.
@@ -8013,6 +8270,9 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	LastChainedAmount = 0.0f;
 	LastChainedOnto.Reset();
 	ShotsThrownBack.Reset();
+	// AND THE SHOTS IT HAS SWALLOWED (VOI-GS-P-2, 2026-12-23).
+	ShotsSwallowed = 0;
+	LastSwallowedAt = -1.0;
 	// LENGTHENED BY `skill_duration` AND `buff_duration`, in one bucket. Issue
 	// #1833: "Buff effects you apply last 30%-60% longer" and "Your support
 	// ability duration is increased by 50%-100%", ruled 2026-09-30. The same
@@ -8258,6 +8518,14 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 				CatchEverySeconds, /*bLoop=*/true);
 		}
 
+		// AND THE STORE LOOKS FOR A SHOT TO SWALLOW, for a row of `BuffSwallowsAShotWithinMetresStat` (VOI-GS-P-2), as often.
+		if (FromWornRows(BuffSwallowsAShotWithinMetresStat) > 0.0f)
+		{
+			World->GetTimerManager().SetTimer(
+				SwallowTimer, this, &UCataclysmSelfBuffSkill::SwallowAShot,
+				CatchEverySeconds, /*bLoop=*/true);
+		}
+
 		// AND A ROW WHOSE BONUS GROWS WITH TIME COUNTS ITS OWN SECONDS. The
 		// Greatsword's Unbroken: "you gain 5% more damage every second".
 		//
@@ -8337,6 +8605,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 		// AND THE CUTS END WITH THE BUFF, AND THE COILS CATCH NO MORE (DEM-AXE-P-6 and DEM-WHP-P-6, 2026-12-18).
 		World->GetTimerManager().ClearTimer(CutTimer);
 		World->GetTimerManager().ClearTimer(CatchTimer);
+		World->GetTimerManager().ClearTimer(SwallowTimer);
 
 		// AND A BUFF HELD AS AN AURA COUNTS NO MORE (DEM-GAX-P-5, 2026-12-19).
 		World->GetTimerManager().ClearTimer(HeldRecountTimer);
@@ -8378,6 +8647,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	{
 		SlideTheGripBack();
 		DragAtItsEnd();
+		BurstTheStoreAtItsEnd();
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
@@ -8832,6 +9102,73 @@ float UCataclysmSelfBuffSkill::CatchesProjectilesCmWithRows() const
 				: 0.0f;
 }
 
+TArray<ACataclysmProjectile*> UCataclysmSelfBuffSkill::EnemyShotsWithin(const FVector& Centre, float ReachCm) const
+{
+	TArray<ACataclysmProjectile*> Near;
+	const AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World)
+	{
+		return Near;
+	}
+	for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+	{
+		ACataclysmProjectile* Shot = *It;
+		const AActor* Firer = IsValid(Shot) ? Shot->GetOwner() : nullptr;
+		if (!Firer || Shot->bFinished || Shot->bCaughtByCoils || Shot->IsOnlySeen() || Firer == Self
+			|| !UCataclysmTargeting::IsHostileTo(Firer, Self))
+		{
+			continue;
+		}
+		if (FVector::Dist(Shot->GetActorLocation(), Centre) <= ReachCm)
+		{
+			Near.Add(Shot);
+		}
+	}
+	return Near;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffSwallowsAShotWithinMetresStat = TEXT("buff_swallows_a_shot_within_metres");
+const TCHAR* UCataclysmSelfBuffSkill::BuffSwallowedShotStoresPercentStat = TEXT("buff_swallowed_shot_stores_percent");
+
+void UCataclysmSelfBuffSkill::SwallowAShot()
+{
+	UWorld* World = GetWorld();
+	const float ReachCm = FromWornRows(BuffSwallowsAShotWithinMetresStat) * 100.0f;
+	if (!World || !IsActive() || ReachCm <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (LastSwallowedAt >= 0.0 && Now - LastSwallowedAt < SecondsBetweenSwallowedShots)
+	{
+		return;
+	}
+	const FVector Centre = CastOrigin();
+	ACataclysmProjectile* Nearest = nullptr;
+	for (ACataclysmProjectile* Shot : EnemyShotsWithin(Centre, ReachCm))
+	{
+		if (!Nearest || FVector::DistSquared(Shot->GetActorLocation(), Centre)
+				< FVector::DistSquared(Nearest->GetActorLocation(), Centre))
+		{
+			Nearest = Shot;
+		}
+	}
+	if (!Nearest)
+	{
+		return;
+	}
+	const float SentWith = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Nearest->GetOwner()))
+		* Nearest->DamagePercent / 100.0f;
+	Nearest->EndCaughtByCoils();
+	LastSwallowedAt = Now;
+	++ShotsSwallowed;
+	Stored = FMath::Min(Stored + FMath::Max(0.0f, SentWith) * FromWornRows(BuffSwallowedShotStoresPercentStat) / 100.0f,
+						FMath::Max(Stored, StoreCeiling()));
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' swallowed a shot of %s sent with %.1f damage; its store holds %.1f."), *SkillName,
+		   *GetNameSafe(Nearest->GetOwner()), SentWith, Stored);
+}
+
 void UCataclysmSelfBuffSkill::CatchShots()
 {
 	AActor* Self = Avatar();
@@ -8851,24 +9188,7 @@ void UCataclysmSelfBuffSkill::CatchShots()
 	// never one a coil has caught or thrown back. Measured through the air, so a lobbed shot is caught as it passes in
 	// flight. AROUND WHERE THE USE WAS CAST, the caster's own place unless a gadget's free start gave another, as the
 	// coil's own pulse is (S13).
-	const FVector Centre = CastOrigin();
-	TArray<ACataclysmProjectile*> Caught;
-	for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
-	{
-		ACataclysmProjectile* Shot = *It;
-		const AActor* Firer = IsValid(Shot) ? Shot->GetOwner() : nullptr;
-		if (!Firer || Shot->bFinished || Shot->bCaughtByCoils || Shot->IsOnlySeen() || Firer == Self
-			|| !UCataclysmTargeting::IsHostileTo(Firer, Self))
-		{
-			continue;
-		}
-		if (FVector::Dist(Shot->GetActorLocation(), Centre) <= ReachCm)
-		{
-			Caught.Add(Shot);
-		}
-	}
-
-	for (ACataclysmProjectile* Shot : Caught)
+	for (ACataclysmProjectile* Shot : EnemyShotsWithin(CastOrigin(), ReachCm))
 	{
 		const FVector At = Shot->GetActorLocation();
 		const float Speed = Shot->SpeedCmPerSecond;
@@ -10904,6 +11224,31 @@ void UCataclysmSelfBuffSkill::DragAtItsEnd()
 		if (Seconds > 0.0f && IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
 		{
 			UCataclysmSkillEffects::ApplyKnockdown(Self, Each, Seconds, /*DamageDealt=*/0.0f, /*bKnockdownIsDesigned=*/true);
+		}
+	}
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat = TEXT("hits_again_passes_on_within_metres");
+const TCHAR* UCataclysmSelfBuffSkill::StoreBurstsAtEndWithinMetresStat = TEXT("store_bursts_at_end_within_metres");
+
+void UCataclysmSelfBuffSkill::BurstTheStoreAtItsEnd()
+{
+	AActor* Self = Avatar();
+	const float WithinCm = FromWornRows(StoreBurstsAtEndWithinMetresStat) * 100.0f;
+	const float Left = Stored;
+	if (WithinCm <= 0.0f || Left <= 0.0f || !Self || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return;
+	}
+	// EMPTIED FIRST, so nothing a burst sets off spends it a second time.
+	Stored = 0.0f;
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::NotAHit(FName(*SkillName));
+	Delivery.Skill = this;
+	for (AActor* Each : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Self->GetActorLocation(), WithinCm))
+	{
+		if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+		{
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Each, Left, Delivery);
 		}
 	}
 }
@@ -13272,7 +13617,23 @@ void UCataclysmMovementSkill::ActivateAbility(
 			Arriving.Reset();
 		}
 		FCataclysmAreaStrike StrikingRound(*this, Arriving, -1.0f, Params.MaxTargets);
+		TArray<FVector> StoodAt;
+		for (const AActor* Target : Targets)
+		{
+			StoodAt.Add(IsValid(Target) ? Target->GetActorLocation() : FVector::ZeroVector);
+		}
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
+		// AND IT IS READY AGAIN FOR ENOUGH ENEMIES DRAGGED, WHEN A ROW SAYS SO (Fall Inward, 2026-12-23).
+		int32 Dragged = 0;
+		for (int32 Index = 0; Index < Targets.Num(); ++Index)
+		{
+			const AActor* Target = Targets[Index];
+			Dragged += IsValid(Target) && (UCataclysmSkillEffects::IsDead(Target)
+										   || FVector::Dist2D(Target->GetActorLocation(), StoodAt[Index]) > 1.0)
+				? 1
+				: 0;
+		}
+		ReadyAgainFor(Dragged);
 	}
 	IgniteAroundConsumed(Consumed);
 
@@ -15175,6 +15536,27 @@ void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
 	{
 		Decoy->Destroy();
 	}
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementReadyAgainDraggingStat = TEXT("movement_ready_again_dragging");
+const TCHAR* UCataclysmMovementSkill::MovementReadyAgainTimesStat = TEXT("movement_ready_again_times");
+
+void UCataclysmMovementSkill::ReadyAgainFor(int32 Dragged)
+{
+	const int32 Needed = FMath::RoundToInt(FromWornRows(MovementReadyAgainDraggingStat));
+	if (Needed <= 0 || bFreeRepeat)
+	{
+		return;
+	}
+	if (Dragged < Needed || ReadyAgainInARow >= FMath::RoundToInt(FromWornRows(MovementReadyAgainTimesStat)))
+	{
+		ReadyAgainInARow = 0;
+		return;
+	}
+	++ReadyAgainInARow;
+	// ITS OWN COOLDOWN, AS A ROW STATING `RefundsCooldown=Self` GIVES IT BACK.
+	TGuardValue<FString> Named(Params.RefundsCooldown, TEXT("Self"));
+	RefundCooldown();
 }
 
 void UCataclysmMovementSkill::OnSomeoneDiedNearADecoy(const FCataclysmDeathNotice& Notice)
@@ -17772,6 +18154,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	HealthReturned = 0.0f;
 	BurnsPassedOn = 0;
 	TimesFed = 0;
+	TimesFedByWounds = 0;
 
 	// A BURNING ENEMY THAT DIES IN THE RING PASSES ITS BURN ON, for a row stating it: Demonic's Conflagration, the
 	// owner's ruling of 2026-11-25 ("Go with A"). Bound while the aura runs and removed in `EndAbility`. AND A DEATH IN
@@ -18088,7 +18471,8 @@ int32 UCataclysmAuraSkill::Pulse()
 	HoldSharesInside(Struck);
 
 	// AND WHAT A BOSS INSIDE HAS LOST SINCE THE LAST PULSE FEEDS THE CASTER: the Void's Feeding Dark.
-	Feed(NoteWhatBossesLost(Struck));
+	// AND EACH OTHER ENEMY THAT HAS FALLEN BELOW HALF, WHEN A ROW SAYS SO (2026-12-23).
+	Feed(NoteWhatBossesLost(Struck), NoteWhoFellBelowHalf(Struck));
 
 	// AND THE ALLIES INSIDE ARE HELPED. Conflagration: "allies within it deal 8%
 	// increased fire damage." The aura never looked for an ally at all before
@@ -18439,31 +18823,96 @@ float UCataclysmAuraSkill::RestoreAsAHealingSkill(UAbilitySystemComponent& Abili
 	return Given;
 }
 
-void UCataclysmAuraSkill::Feed(int32 Times)
+const TCHAR* UCataclysmAuraSkill::AuraPaysBelowHalfHealthPercentStat = TEXT("aura_pays_below_half_health_percent");
+const TCHAR* UCataclysmAuraSkill::AuraDeathsLengthenSupportSecondsStat = TEXT("aura_deaths_lengthen_support_seconds");
+const TCHAR* UCataclysmAuraSkill::AuraDeathsLengthenSupportMostSecondsStat =
+	TEXT("aura_deaths_lengthen_support_most_seconds");
+
+int32 UCataclysmAuraSkill::NoteWhoFellBelowHalf(const TArray<AActor*>& InsideNow) const
+{
+	if (Params.DeathHealthPercent <= 0.0f || FromWornRows(AuraPaysBelowHalfHealthPercentStat) <= 0.0f)
+	{
+		return 0;
+	}
+	int32 Fell = 0;
+	for (AActor* Enemy : InsideNow)
+	{
+		ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
+		Fell += Creature && Creature->NoteFellBelowHalfForFeedingDark(HealthShareOf(Creature)) ? 1 : 0;
+	}
+	return Fell;
+}
+
+void UCataclysmAuraSkill::LengthenWhatIsLeft(float Seconds)
+{
+	// A TIMED AURA ONLY: one held until it is switched off has no such timer. Nor one finishing now.
+	UWorld* World = GetWorld();
+	const float Remaining = World ? World->GetTimerManager().GetTimerRemaining(FinishTimer) : 0.0f;
+	if (Seconds > 0.0f && Remaining > 0.0f)
+	{
+		World->GetTimerManager().SetTimer(FinishTimer, this, &UCataclysmAuraSkill::Finish, Remaining + Seconds,
+										  /*bLoop=*/false);
+	}
+}
+
+void UCataclysmAuraSkill::LengthenRunningSupport() const
+{
+	const float Seconds = FromWornRows(AuraDeathsLengthenSupportSecondsStat);
+	const float Most = FromWornRows(AuraDeathsLengthenSupportMostSecondsStat);
+	const FGameplayTag Support = FGameplayTag::RequestGameplayTag(TEXT("Slot.Support"), /*ErrorIfNotFound=*/false);
+	const UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
+	if (Seconds <= 0.0f || Most <= 0.0f || !Mine || !Support.IsValid())
+	{
+		return;
+	}
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		UCataclysmSkillTemplate* Running = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		if (Running && Running->IsActive() && Running->SkillTags.HasTag(Support))
+		{
+			Running->LengthenedByADeath(Seconds, Most);
+		}
+	}
+	// AND THE GROUND THEY LEFT, WHOSE USE IS OVER: Gravity Well.
+	for (TActorIterator<ACataclysmGroundZone> Zone(GetWorld()); Zone; ++Zone)
+	{
+		const float Adds = IsValid(*Zone) ? FMath::Min(Seconds, Most - Zone->SecondsAddedByDeaths) : 0.0f;
+		if (Adds > KINDA_SMALL_NUMBER && Zone->GetOwner() == Avatar() && Zone->GetLifeSpan() > 0.0f
+			&& Zone->SkillTagsItWasLeftWith.HasTag(Support))
+		{
+			Zone->SecondsAddedByDeaths += Adds;
+			Zone->LastFor(Zone->GetLifeSpan() + Adds);
+		}
+	}
+}
+
+void UCataclysmAuraSkill::Feed(int32 Times, int32 TimesByWounds)
 {
 	UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
-	if (Times <= 0 || !Mine || UCataclysmSkillEffects::IsDead(Avatar()))
+	if (Times + TimesByWounds <= 0 || !Mine || UCataclysmSkillEffects::IsDead(Avatar()))
 	{
 		return;
 	}
 	TimesFed += Times;
+	TimesFedByWounds += TimesByWounds;
+	const float Pays = Times + TimesByWounds * FromWornRows(AuraPaysBelowHalfHealthPercentStat) / 100.0f;
 
 	// "YOU RECOVER 2% OF YOUR MAXIMUM HEALTH", as a healing skill's health is recovered (the coordinating session's
 	// ruling of 2026-12-21).
 	const float Maximum = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 	const float Given =
-		RestoreAsAHealingSkill(*Mine, Maximum * MoreEffective(Params.DeathHealthPercent) / 100.0f * Times);
+		RestoreAsAHealingSkill(*Mine, Maximum * MoreEffective(Params.DeathHealthPercent) / 100.0f * Pays);
 
 	// "AND THE REMAINING COOLDOWNS OF YOUR SKILLS BECOME 0.5 SECONDS SHORTER": every skill's, on a key or off it,
 	// through the same reduction a row's `cooldown_reduce_all` makes. `Percent` holds the seconds.
 	FCataclysmPoolAction Shorter;
 	Shorter.CooldownReduce = ECataclysmCooldownReset::All;
-	Shorter.Percent = MoreEffective(Params.DeathCooldownSeconds) * Times;
+	Shorter.Percent = MoreEffective(Params.DeathCooldownSeconds) * Pays;
 	Mine->ReduceCooldowns(Shorter);
 
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %d times: %.1f health and %.2f seconds off every cooldown."),
-		   *SkillName, Times, Given, Shorter.Percent);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %.1f times: %.1f health and %.2f seconds off every cooldown."),
+		   *SkillName, Pays, Given, Shorter.Percent);
 }
 
 TArray<AActor*> UCataclysmAuraSkill::EnemiesInsideAnyRing()
@@ -18863,7 +19312,9 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 		const int32 LastSteps = Boss && BossesInside.Remove(Victim) > 0
 			? Boss->NoteHealthForFeedingDark(0.0f, /*bLostInside=*/true, Params.BossHealthStepPercent)
 			: 0;
-		Feed(1 + LastSteps);
+		Feed(1 + LastSteps, NoteWhoFellBelowHalf({Victim}));
+		// AND THE CASTER'S RUNNING SUPPORT SKILLS LAST LONGER, WHEN A ROW SAYS SO (2026-12-23).
+		LengthenRunningSupport();
 	}
 
 	if (Params.BurnPassesOnDeath <= 0.0f)
@@ -19391,6 +19842,8 @@ void UCataclysmDebuffSkill::ActivateAbility(
 
 		// AND THE CURSE PASSES ON FROM THEM OVER THE NEXT SECONDS, WHEN A ROW SAYS SO (DEM-WND-S-1, 2026-12-21).
 		BeginPassingOn(MarkedThisUse);
+		// OR AT THE DEATH OF WHOEVER CARRIES IT (Unmaking, 2026-12-23).
+		MarkToPassOnAtDeath(MarkedThisUse);
 
 		// AND THE CASTER'S CREATURES ARE BROUGHT TO EACH ENEMY THIS USE MARKED, for a row of `QuarryBringsCommandedStat`
 		// (Quarry, DEM-STF-P-1, 2026-12-18): here, where the skill lays the mark, and never where the mark jumps on its
@@ -19542,6 +19995,30 @@ float UCataclysmDebuffSkill::CurseScaleOn(const AActor* Target)
 {
 	// READ OFF THE TARGET'S OWN TAGS, so any source of burn counts and not only this character's.
 	return UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag()) ? 2.0f : 1.0f;
+}
+
+const TCHAR* UCataclysmDebuffSkill::CursePassesOnWithinMetresStat = TEXT("curse_passes_on_within_metres");
+const TCHAR* UCataclysmDebuffSkill::CursePassesOnSecondsStat = TEXT("curse_passes_on_seconds");
+
+void UCataclysmDebuffSkill::MarkToPassOnAtDeath(const TArray<AActor*>& Marked) const
+{
+	FCataclysmCurseOfASkill Curse;
+	Curse.WithinCm = FromWornRows(CursePassesOnWithinMetresStat) * 100.0f;
+	Curse.Seconds = FromWornRows(CursePassesOnSecondsStat);
+	Curse.Lays = NamedEffectTags();
+	if (Curse.WithinCm <= 0.0f || Curse.Seconds <= 0.0f || Curse.Lays.IsEmpty())
+	{
+		return;
+	}
+	Curse.Caster = Avatar();
+	Curse.SkillName = SkillName;
+	Curse.DamageType = DamageTypeName();
+	Curse.Magnitude = Params.EffectMagnitude;
+	Curse.DamageTakenPercent = Params.DamageTakenIncreasedSeconds > 0.0f ? Params.DamageTakenIncreasedPercent : 0.0f;
+	for (AActor* Each : Marked)
+	{
+		UCataclysmCursePassedOn::MarkOn(Each, Curse, AppliedEffectSeconds(Curse.Lays[0]) * CurseScaleOn(Each));
+	}
 }
 
 void UCataclysmDebuffSkill::BeginPassingOn(const TArray<AActor*>& Marked)

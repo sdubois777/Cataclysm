@@ -1977,6 +1977,13 @@ public:
 	 */
 	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
 
+	/**
+	 * Whether this creature, no Boss, has now fallen below half of its health for the first time a Feeding Dark noted
+	 * (`UCataclysmAuraSkill::AuraPaysBelowHalfHealthPercentStat`, 2026-12-23). True once and never again, whatever it heals: the
+	 * lowest share noted is the same one a Boss's losses are kept in, and is saved with the creature.
+	 */
+	bool NoteFellBelowHalfForFeedingDark(float HealthPercentNow);
+
 	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;
 

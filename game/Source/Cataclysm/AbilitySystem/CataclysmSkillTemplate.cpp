@@ -5825,7 +5825,11 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 	// an enemy inside the 5 seconds that stun, knockdown and fear share.
 	if (Params.FearSeconds > 0.0f)
 	{
-		UCataclysmFear::ApplyFear(Self, Target, Params.FearSeconds, CastOrigin());
+		// OR TOWARD IT, FOR A ROW THAT TURNS THE FEAR ROUND (Dread Whisper, 2026-12-23): toward the user, who may walk on, unless
+		// the copy was cast from a place of its own.
+		const bool bDraws = FromWornRows(FearDrawsToItsUserStat) > 0.0f;
+		UCataclysmFear::ApplyFear(Self, Target, Params.FearSeconds, CastOrigin(), bDraws,
+								  bDraws && !bFreeRepeatHasOrigin ? Self : nullptr);
 	}
 
 	// AND THE EXECUTE, JUDGED ON WHAT THE BLOW LEFT (slice WS4a, `KillsBelowPercent`): the War Greatsword's Executioner's
@@ -5840,7 +5844,52 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 			Theirs,
 			UCataclysmEating::WouldEat(Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)), Target)
 				? Self : nullptr);
-		Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent);
+		const float Left = Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		const FVector Fell = Target->GetActorLocation();
+		if (Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent))
+		{
+			PassTheHealthLeftOn(Self, Target, Fell, Left);
+		}
+	}
+}
+
+const TCHAR* UCataclysmSkillTemplate::KillBelowPassesHealthWithinMetresStat =
+	TEXT("kill_below_passes_health_within_metres");
+const TCHAR* UCataclysmSkillTemplate::FearDrawsToItsUserStat = TEXT("fear_draws_to_its_user");
+
+void UCataclysmSkillTemplate::LengthenedByADeath(float Seconds, float MostSeconds)
+{
+	// EACH USE ITS OWN COUNT, told apart by its number.
+	if (SecondsAddedInUse != UseNumber)
+	{
+		SecondsAddedInUse = UseNumber;
+		SecondsAddedByDeaths = 0.0f;
+	}
+	const float Adds = FMath::Min(Seconds, MostSeconds - SecondsAddedByDeaths);
+	if (Adds > KINDA_SMALL_NUMBER)
+	{
+		SecondsAddedByDeaths += Adds;
+		LengthenWhatIsLeft(Adds);
+	}
+}
+
+void UCataclysmSkillTemplate::PassTheHealthLeftOn(AActor* Self, const AActor* Killed, const FVector& Where, float Health) const
+{
+	const float WithinCm = FromWornRows(KillBelowPassesHealthWithinMetresStat) * 100.0f;
+	if (WithinCm <= 0.0f || Health <= 0.0f)
+	{
+		return;
+	}
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Where, WithinCm))
+	{
+		if (Near == Killed || !IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
+		{
+			continue;
+		}
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::NotAHit(FName(*SkillName));
+		Delivery.Skill = this;
+		UCataclysmSkillEffects::ApplyDirectDamage(Self, Near, Health, Delivery);
+		return;
 	}
 }
 

@@ -875,6 +875,10 @@ public:
 	 */
 	FVector FearSource = FVector::ZeroVector;
 
+	/** Whether that fear draws this character in instead, and to whom; to `FearSource` with nobody. Written with it by every fear. */
+	bool bFearDrawsIn = false;
+	TWeakObjectPtr<const AActor> FearDrawnTo;
+
 	/**
 	 * The Fervour this character holds back from its commander's pool while it
 	 * is commanded, or zero. Issues #1160 and #1934.
