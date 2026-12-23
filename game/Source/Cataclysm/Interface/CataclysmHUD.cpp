@@ -841,7 +841,8 @@ void ACataclysmHUD::DrawPotions()
 	const auto Measure = [this](const FString& Text, float Sized) { return MeasureAtSize(Text, Sized); };
 	// THE ROW'S OWN SCALE: the display's, unless at it the row would meet the skill bar and its "K: skills", which a
 	// narrow screen at a large Interface size reaches. See `UCataclysmSkillBar::PotionScaleFor`.
-	const int32 BarBoxes = UCataclysmSkillBar::Enabled() ? UCataclysmSkillBar::Read(Pawn).Num() : 0;
+	// THE BAR HAS A BOX FOR EVERY SLOT IT SHOWS, whatever is in it, so the boxes are counted without reading the skills.
+	const int32 BarBoxes = UCataclysmSkillBar::Enabled() ? UCataclysmSkillBar::SlotsShown().Num() : 0;
 	const float RowScale = UCataclysmSkillBar::PotionScaleFor(BarBoxes, Canvas->SizeX, Canvas->SizeY, Measure, HudScale);
 	const float Size = UCataclysmPotions::BoxSizePx * RowScale;
 	const float Inset = BarBackingInsetPx * RowScale;
@@ -1119,7 +1120,7 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn);
+	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
 	if (Slots.Num() == 0)
 	{
 		return;
@@ -1312,9 +1313,12 @@ void ACataclysmHUD::DrawSkillBar()
 	{
 		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
 														   Canvas->SizeY, Scale);
-		if (Slots.IsValidIndex(Hovered))
+		// WHAT ONLY A POP-UP SAYS IS READ ONLY WHILE ONE IS SHOWN. Issue #3032.
+		const TArray<FCataclysmSkillBarSlot> Told =
+			Slots.IsValidIndex(Hovered) ? UCataclysmSkillBar::Read(Pawn) : TArray<FCataclysmSkillBarSlot>();
+		if (Told.IsValidIndex(Hovered))
 		{
-			DrawSkillPopup(Slots[Hovered],
+			DrawSkillPopup(Told[Hovered],
 						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale));
 		}
 	}
