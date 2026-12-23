@@ -144,7 +144,9 @@ GADGET_CELLS: tuple[SkillCell, ...] = (
     SkillCell("Iron Fortress", "Deployable", "Skill Description",
               _FORTRESS_START + "Each of the five reserves 5 Fervour, so the set reserves 25. Lasts 20 seconds.",
               _FORTRESS_START + "Each ballista reserves 20 Fervour and each spike trap 5, so the set reserves 55. The "
-                                "ballistas stand until destroyed; the spike traps last as long as any trap."),
+                                # THE TRAPS' WORDS SINCE 2026-12-23, `tools/reapply_iron_fortress_traps_workbook.py`.
+                                "ballistas stand until destroyed; the spike traps strike an enemy beside them every 3.1 "
+                                "seconds, are never triggered, and last as long as any trap."),
     SkillCell("Iron Fortress", "Deployable", "Shape Params",
               "Duration=20; Minions=Ballista:2, SpikeTrap:3; FervourReserve=5; HealthPercent=150",
               "Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5; HealthPercent=150"),
