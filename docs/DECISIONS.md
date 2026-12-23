@@ -30,7 +30,11 @@ keeps the default.
 **THE EDGE. NOBODY FALLS.** An unseen edge stands where the ground ends, by the rule of the game's pits: it stops every body and lets shots over. A run, a
 dash, a push, a pull and a drag stop there, the player's and an enemy's.
 - **A leap and a blink cross it**, the player's and an enemy's, when they land on ground. Aimed at the depth, they land on the nearest ground in
-  their reach. With no ground in reach but where the user stands, the move does not happen and costs nothing, as against a wall.
+  their reach. With no ground in reach but where the user stands, the move does not happen and costs nothing. A move whose way is drawn only
+  after it is paid for, a random direction or a turned aim, is paid for and lands on the nearest ground in its reach.
+- **A house, a wall, a fountain, a column, a tomb and a ruin stop a leap as a wall does on every other floor**: a move aimed at one is paid for, is
+  stopped by it and strikes where it ends. One stopped over the depth is put on the nearest ground with nothing solid between, so never behind it.
+- **A short click over the depth walks to the ground nearest to it.** Steering with the button held stops at the edge.
 - **Every other instant move that ends over the depth ends on the nearest ground.** One place sees to it
   (`UCataclysmMovement::NoteRelocatedInstantly`), so a move added later keeps the rule too. A move the player did not choose is not made toward the
   depth, as with a chasm.

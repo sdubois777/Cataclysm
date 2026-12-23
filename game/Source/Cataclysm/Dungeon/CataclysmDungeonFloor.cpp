@@ -1388,6 +1388,109 @@ FVector ACataclysmDungeonFloor::NearestTownGround(const FVector& World, float In
 	return Nearest;
 }
 
+bool ACataclysmDungeonFloor::IsATownSolid(FIntPoint Cell) const
+{
+	const int32 Index = Plan.IndexOf(Cell);
+	return IsTown() && Plan.Town.Cells.IsValidIndex(Index) && !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell)
+		&& Plan.Town.Cells[Index] != ECataclysmTownCell::Depth;
+}
+
+bool ACataclysmDungeonFloor::IsOverTheDepth(const FVector& World, float InsideCm) const
+{
+	if (!IsTown())
+	{
+		return false;
+	}
+	const auto Deep = [this](FIntPoint Cell)
+	{
+		return !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell) && !IsATownSolid(Cell);
+	};
+	const FIntPoint Here = CellOfWorld(World);
+	if (!Plan.IsFloor(Here))
+	{
+		return Deep(Here);
+	}
+	const FVector Off = World - WorldOfCell(Here);
+	const float Free = DungeonFloorCellSize() * 0.5f - InsideCm;
+	return (FMath::Abs(Off.X) > Free && Deep(Here + FIntPoint(Off.X > 0.0 ? 1 : -1, 0)))
+		|| (FMath::Abs(Off.Y) > Free && Deep(Here + FIntPoint(0, Off.Y > 0.0 ? 1 : -1)));
+}
+
+FVector ACataclysmDungeonFloor::NearestTownGroundInTheOpen(const FVector& World, float InsideCm,
+														   const FVector& CameFrom) const
+{
+	if (HasTownGroundUnder(World, InsideCm))
+	{
+		return World;
+	}
+	const float Half = DungeonFloorCellSize() * 0.5f;
+	const auto IntoTheCell = [this, &World](FIntPoint Cell, float Free)
+	{
+		const FVector Middle = WorldOfCell(Cell);
+		return FVector(FMath::Clamp(World.X, Middle.X - Free, Middle.X + Free),
+					   FMath::Clamp(World.Y, Middle.Y - Free, Middle.Y + Free), World.Z);
+	};
+
+	// A HOUSE STANDS A LITTLE INSIDE ITS CELLS, so a body it stopped can be over one of them. The line is then drawn from
+	// the nearest point outside every solid cell, which is on the side the body is on.
+	FVector Open = World;
+	if (IsATownSolid(CellOfWorld(World)))
+	{
+		double OpenCm = TNumericLimits<double>::Max();
+		for (int32 Y = -1; Y <= Plan.Height; ++Y)
+		{
+			for (int32 X = -1; X <= Plan.Width; ++X)
+			{
+				const FVector Point = IntoTheCell(FIntPoint(X, Y), Half - 1.0f);
+				const double Cm = FVector::DistSquared2D(Point, World);
+				if (Cm < OpenCm && !IsATownSolid(FIntPoint(X, Y)))
+				{
+					OpenCm = Cm;
+					Open = Point;
+				}
+			}
+		}
+	}
+
+	const auto ASolidStandsBefore = [this, &Open](const FVector& Place)
+	{
+		constexpr double EveryCm = 10.0;
+		const int32 Steps = FMath::CeilToInt32(FVector::Dist2D(Open, Place) / EveryCm);
+		for (int32 Step = 1; Step < Steps; ++Step)
+		{
+			if (IsATownSolid(CellOfWorld(FMath::Lerp(Open, Place, static_cast<double>(Step) / Steps))))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	const float Free = FMath::Max(0.0f, Half - InsideCm);
+	FVector Nearest = World;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] != ECataclysmFloorCell::Floor)
+		{
+			continue;
+		}
+		const FVector Inside = IntoTheCell(Plan.CellAt(Index), Free);
+		const double Cm = FVector::DistSquared2D(Inside, World);
+		// THE LINE LAST, because it costs the most and most places are farther than one already found.
+		if (Cm < NearestCm && !ASolidStandsBefore(Inside))
+		{
+			NearestCm = Cm;
+			Nearest = Inside;
+		}
+	}
+	if (NearestCm < TNumericLimits<double>::Max())
+	{
+		return Nearest;
+	}
+	return HasTownGroundUnder(CameFrom) ? FVector(CameFrom.X, CameFrom.Y, World.Z) : NearestTownGround(World, InsideCm);
+}
+
 FVector ACataclysmDungeonFloor::NextCellTowardTheExit(const FVector& From) const
 {
 	const FIntPoint Here = CellOfWorld(From);

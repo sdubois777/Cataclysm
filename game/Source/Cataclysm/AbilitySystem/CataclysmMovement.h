@@ -263,16 +263,21 @@ public:
 	/** Whether `Point` has ground under it. */
 	static bool IsOnGround(const UWorld* World, const FVector& Point);
 
+	/** Whether the floor in `World` has a depth at all. */
+	static bool HasADepth(const UWorld* World);
+
 	/**
-	 * Where a leap or a blink from `From` toward `InOutEnd` lands: there, when it is ground, and otherwise on the nearest
-	 * ground within `ReachCm`. FALSE WHEN THE NEAREST GROUND IS WHERE THE MOVER STANDS: then the move does not happen, and
-	 * a caller asks this before anything is paid.
+	 * Where a leap or a blink from `From` toward `InOutEnd` is aimed: there, unless that is over the depth, and then on the
+	 * nearest ground within `ReachCm`. A HOUSE, A WALL OR ANOTHER SOLID THING IS LEFT ALONE, as on every other floor: the
+	 * move is stopped by it, is paid for and strikes where it ends. FALSE WHEN THE NEAREST GROUND IS WHERE THE MOVER
+	 * STANDS: then the move does not happen, and a caller asks this before anything is paid.
 	 */
 	static bool LandingInReach(const AActor* Mover, const FVector& From, float ReachCm, FVector& InOutEnd);
 
 	/**
 	 * `MoveWithoutSticking` FOR A LEAP OR A BLINK, which the edge of the ground does not stop and a house does. A body the
-	 * house stopped over the depth is put on the nearest ground. A run, a dash, a push, a pull and a drag are not this.
+	 * house stopped over the depth is put on the nearest ground with no solid thing between, so never behind the house. A
+	 * run, a dash, a push, a pull and a drag are not this.
 	 */
 	static bool LeapWithoutSticking(AActor* Actor, const FVector& Delta);
 

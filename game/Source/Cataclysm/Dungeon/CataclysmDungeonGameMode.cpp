@@ -2087,7 +2087,7 @@ int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World
 #if WITH_EDITOR
 	// IN AN EDITOR BUILD A BOX MADE FROM POLYGONS IS KEPT, and the one given below is not looked at. The level's volume
 	// was made for a floor of 48 cells and a town is up to 62 long, so there the volume itself is moved over the floor and
-	// stretched to its size.
+	// stretched to its size. IT STAYS AS LARGE AFTER THE TOWN, over a smaller floor too.
 	if (Had.IsValid && Had.GetExtent().GetMin() > 1.0 && Brush->Brush && Brush->Brush->Polys
 		&& Brush->Brush->Polys->Element.Num() > 0)
 	{
@@ -30654,9 +30654,8 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 
 	if (!BuildFloor())
 	{
-		// NOTHING ELSE IS TOUCHED. The floor before is still standing and still
-		// has its creatures on it, which is a better place to be left than on a
-		// floor that does not exist.
+		// NOTHING ELSE IS TOUCHED. The creatures of the floor before are still there. Its ground is too when no plan was
+		// built; a floor whose own `Build` failed has taken the old ground away already.
 		return false;
 	}
 

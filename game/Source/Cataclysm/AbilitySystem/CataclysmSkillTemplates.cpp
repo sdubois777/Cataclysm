@@ -12296,11 +12296,17 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// A LEAP OR A BLINK AIMED OVER A TOWN'S DEPTH, with no ground in its reach but where its user stands, does not happen
 	// and costs nothing (2026-12-23). Asked before the cost, for a move that goes where the player pointed: one that goes
-	// to an enemy or trades places ends where a body stands.
+	// to an enemy or trades places ends where a body stands. ONLY ON A FLOOR WITH A DEPTH, so an ordinary floor works out
+	// nothing twice. A LEAP THAT THROWS THE WEAPON goes nowhere and is not asked. NOR IS ONE WHOSE WAY IS DRAWN ONLY AFTER
+	// THE COST, a random direction or an aim that is turned: it is paid for and lands on the nearest ground in its reach,
+	// as a drawn way into a wall is paid for.
 	const bool bCrossesTheEdge = Params.MovementMode == ECataclysmMovementMode::Leap
 		|| Params.MovementMode == ECataclysmMovementMode::Blink || Params.MovementMode == ECataclysmMovementMode::Recall;
 	if (AActor* Leaper = Avatar(); Leaper && bCrossesTheEdge && Params.MovementMode != ECataclysmMovementMode::Recall
-		&& !bRushingAgain && !bLandingFromTheFlight && !bBurstingFromTheSink && !ChainsFromEnemyToEnemy()
+		&& UCataclysmMovement::HasADepth(Leaper->GetWorld()) && !ThrowsTheWeapon()
+		&& WornRowStat(RandomDirectionStat) <= 0.0f && MostAimOffsetDegrees() <= 0.0f
+		&& FMath::IsNearlyZero(ThisUseAimOffsetDegrees) && !bRushingAgain && !bLandingFromTheFlight
+		&& !bBurstingFromTheSink && !ChainsFromEnemyToEnemy()
 		&& !UCataclysmShadowImages::ShadowStepTarget(Leaper, AimPoint(), SkillTags))
 	{
 		const FVector Stands = Leaper->GetActorLocation();

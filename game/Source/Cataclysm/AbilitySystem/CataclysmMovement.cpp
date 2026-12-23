@@ -436,6 +436,11 @@ bool UCataclysmMovement::IsOnGround(const UWorld* World, const FVector& Point)
 	return !Town || Town->HasTownGroundUnder(Point);
 }
 
+bool UCataclysmMovement::HasADepth(const UWorld* World)
+{
+	return ACataclysmDungeonFloor::FindTown(World) != nullptr;
+}
+
 bool UCataclysmMovement::LandingInReach(const AActor* Mover, const FVector& From, float ReachCm, FVector& InOutEnd)
 {
 	const ACataclysmDungeonFloor* Town = Mover ? ACataclysmDungeonFloor::FindTown(Mover->GetWorld()) : nullptr;
@@ -444,7 +449,7 @@ bool UCataclysmMovement::LandingInReach(const AActor* Mover, const FVector& From
 		return true;
 	}
 	const float Inside = CataclysmMovementPlaces::InsideTheEdgeCm(Mover);
-	if (Town->HasTownGroundUnder(InOutEnd, Inside))
+	if (!Town->IsOverTheDepth(InOutEnd, Inside))
 	{
 		return true;
 	}
@@ -469,11 +474,13 @@ bool UCataclysmMovement::LeapWithoutSticking(AActor* Actor, const FVector& Delta
 	{
 		return MoveWithoutSticking(Actor, Delta);
 	}
+	const FVector Began = Actor->GetActorLocation();
 	LetCrossTheEdge(Actor, true);
 	const bool bStopped = MoveWithoutSticking(Actor, Delta);
 	LetCrossTheEdge(Actor, false);
 	const FVector Ended = Actor->GetActorLocation();
-	const FVector Ground = Town->NearestTownGround(Ended, CataclysmMovementPlaces::InsideTheEdgeCm(Actor));
+	const FVector Ground =
+		Town->NearestTownGroundInTheOpen(Ended, CataclysmMovementPlaces::InsideTheEdgeCm(Actor), Began);
 	if (!Ground.Equals(Ended, 0.1))
 	{
 		Actor->SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);

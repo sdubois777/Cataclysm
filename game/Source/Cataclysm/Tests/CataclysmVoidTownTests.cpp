@@ -4,9 +4,14 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -28,6 +33,8 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "Tests/CataclysmSaveFixtures.h"
@@ -192,11 +199,90 @@ namespace CataclysmVoidTownTest
 		/** Puts a character on a cell and gives where it stands. */
 		FVector Stand(ACharacter* Who, FIntPoint Cell) const
 		{
-			const FVector Place = At(Cell, Who->GetSimpleCollisionHalfHeight());
+			// 2 CM CLEAR OF THE GROUND, so no sweep begins inside it.
+			const FVector Place = At(Cell, Who->GetSimpleCollisionHalfHeight() + 2.0f);
 			Who->SetActorLocation(Place, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 			return Place;
 		}
 	};
+
+	/**
+	 * A player with the game's own controller, 1,000 mana, and a leap of 10 m that costs mana and has a cooldown. The
+	 * player state is the controller's, as in the game: without that the skill finds no cursor.
+	 */
+	struct FLeapingPlayer
+	{
+		ACataclysmPlayerController* Controller = nullptr;
+		ACataclysmPlayerCharacter* Body = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		UCataclysmMovementSkill* Leap = nullptr;
+
+		FLeapingPlayer(UWorld* World, const FVector& Place)
+		{
+			Controller = World->SpawnActor<ACataclysmPlayerController>();
+			FActorSpawnParameters Owned;
+			Owned.Owner = Controller;
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>(Owned);
+			Body = World->SpawnActor<ACataclysmPlayerCharacter>(Place, FRotator::ZeroRotator);
+			if (!Controller || !State || !Body)
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Body);
+			System = State->GetCataclysmAbilitySystemComponent();
+			if (!System)
+			{
+				return;
+			}
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/1, Body);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			Leap = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Leap)
+			{
+				Leap->SkillName = TEXT("A leap");
+				Leap->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=10; Radius=3"));
+				Leap->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Movement"));
+				Leap->ManaCostOverride = 40.0f;
+				Leap->CooldownOverride = 4.0f;
+			}
+		}
+
+		bool IsUsable() const { return Leap && Body->GetController() == Controller; }
+		float Mana() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()); }
+		bool IsOnCooldown() const
+		{
+			return System->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Movement));
+		}
+
+		/** The movement key pressed with the cursor at `Point`. */
+		void PressAt(const FVector& Point) const
+		{
+			Controller->PointCursorForTest(nullptr, Point);
+			System->TryActivateAbility(Leap->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+		}
+	};
+
+	bool IsSolid(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
+	{
+		return Plan.IndexOf(Cell) != INDEX_NONE && !Plan.IsFloor(Cell) && !FBrokenGround::Deep(Plan, Cell);
+	}
+
+	/** How much of the straight line between two places lies in solid cells, in cm. */
+	int32 SolidCmBetween(const ACataclysmDungeonFloor& Floor, const FVector& From, const FVector& To)
+	{
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt32(FVector::Dist2D(From, To)));
+		int32 Found = 0;
+		for (int32 Step = 0; Step <= Steps; ++Step)
+		{
+			Found += IsSolid(Floor.GetPlan(),
+							 Floor.CellOfWorld(FMath::Lerp(From, To, static_cast<double>(Step) / Steps))) ? 1 : 0;
+		}
+		return Found;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownPlanTest,
@@ -580,6 +666,191 @@ bool FCataclysmVoidTownEdgeTest::RunTest(const FString&)
 							FVector::Dist2D(Middle, AtTheEdge), Hit.ImpactPoint.Z));
 	TestTrue(TEXT("**the cursor over the depth finds a place at the ground's height**"),
 			 bFound && FMath::Abs(Hit.ImpactPoint.Z - Break.Floor->GetActorLocation().Z) < 5.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownHouseTest,
+	"Cataclysm.VoidTown.AHouseStopsALeapAsAWallDoesAndNoLeapEndsBehindOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A LEAP AIMED AT A HOUSE FROM BESIDE IT IS PAID FOR AND ENDS AT ITS WALL, through a real press. ONE AIMED AT A HOUSE ACROSS
+ * THE DEPTH ends on ground with nothing solid between. And over the towns of ten seeds, from every place where a solid thing
+ * stands straight over the depth, the ground a stopped body is put on has nothing solid before it. The ground nearest in a
+ * straight line, which it was put on before 2026-12-23, is behind something solid for some of those places, or this would
+ * prove nothing.
+ */
+bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidTownTest;
+
+	const FIntPoint Steps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
+	FBrokenGround Break;
+	if (!TestTrue(TEXT("set-up: a town"), Break.bFound))
+	{
+		return false;
+	}
+	const FLeapingPlayer Player(Break.World, Break.At(Break.Near, 100.0f));
+	if (!TestTrue(TEXT("set-up: a player with a leap"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmDungeonFloor* Floor = Break.Floor;
+	const auto IsHouse = [](const FCataclysmFloorPlan& Plan, FIntPoint Cell)
+	{
+		const int32 Index = Plan.IndexOf(Cell);
+		return Index != INDEX_NONE && Plan.Town.Cells[Index] == ECataclysmTownCell::House;
+	};
+
+	bool bBesideTried = false;
+	bool bAcrossTried = false;
+	int32 Tried = 0;
+	int32 BehindBefore = 0;
+	int32 BehindNow = 0;
+	int32 OffTheGround = 0;
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = Town(Seed);
+		if (!TestTrue(TEXT("set-up: the town is built"), Floor->Build(Plan)))
+		{
+			return false;
+		}
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			for (const FIntPoint& Step : Steps)
+			{
+				const FIntPoint Across(Step.Y, Step.X);
+				const FVector Way(Step.X, Step.Y, 0.0);
+				if (FBrokenGround::Deep(Plan, Cell) && IsSolid(Plan, Cell + Step))
+				{
+					// JUST BEFORE THE SOLID CELL, and a little inside it, where a house that stands inside its cells stops a body.
+					for (const float Past : {-40.0f, 30.0f})
+					{
+						const FVector Stopped = Break.At(Cell, 100.0f) + Way * (200.0f + Past);
+						const FVector Outside = Break.At(Cell, 100.0f) + Way * FMath::Min(200.0f + Past, 199.0f);
+						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, Break.At(Plan.Entrance, 100.0f));
+						++Tried;
+						// 10 CM OF SLACK: the line is looked at every 10 cm, so a corner narrower than that may be cut.
+						BehindNow += SolidCmBetween(*Floor, Outside, Now) > 10 ? 1 : 0;
+						BehindBefore += SolidCmBetween(*Floor, Outside, Floor->NearestTownGround(Stopped, 36.0f)) > 10 ? 1 : 0;
+						OffTheGround += Floor->HasTownGroundUnder(Now, 35.0f) ? 0 : 1;
+					}
+				}
+				if (!FBrokenGround::Wide(Plan, Cell, Across))
+				{
+					continue;
+				}
+				if (!bBesideTried && IsHouse(Plan, Cell + Step) && IsHouse(Plan, Cell + Step + Across)
+					&& IsHouse(Plan, Cell + Step - Across))
+				{
+					bBesideTried = true;
+					Break.Stand(Player.Body, Cell);
+					UCataclysmMovement::MoveWithoutSticking(Player.Body, Way * 400.0f);
+					const FVector AtTheHouse = Player.Body->GetActorLocation();
+					const float ManaWas = Player.Mana();
+					Player.PressAt(Break.At(Cell + Step, 0.0f));
+					const FVector Ended = Player.Body->GetActorLocation();
+					AddInfo(FString::Printf(TEXT("TOWN HOUSE: seed %d, from %s toward %s: ended %.1f cm away; mana %.1f, then %.1f"),
+											Seed, *Cell.ToString(), *(Cell + Step).ToString(),
+											FVector::Dist2D(AtTheHouse, Ended), ManaWas, Player.Mana()));
+					TestTrue(TEXT("**a leap aimed at a house from beside it is not refused: its mana is paid**"),
+							 Player.Mana() < ManaWas);
+					TestTrue(TEXT("and its cooldown runs"), Player.IsOnCooldown());
+					TestTrue(TEXT("**and it ends at the house's wall**"), FVector::Dist2D(AtTheHouse, Ended) < 80.0);
+					TestTrue(TEXT("on ground"), Floor->HasTownGroundUnder(Ended, 30.0f));
+					FVector Lands = Break.At(Cell + Step, AtTheHouse.Z);
+					const FVector Asked = Lands;
+					TestTrue(TEXT("and where it is aimed is left alone"),
+							 UCataclysmMovement::LandingInReach(Player.Body, AtTheHouse, 1000.0f, Lands)
+								 && Lands.Equals(Asked, 0.1));
+				}
+				if (!bAcrossTried && FBrokenGround::Deep(Plan, Cell + Step) && FBrokenGround::Deep(Plan, Cell + Step * 2)
+					&& IsHouse(Plan, Cell + Step * 3))
+				{
+					bAcrossTried = true;
+					const FVector From = Break.Stand(Player.Body, Cell);
+					FVector Lands = From + Way * 1200.0f;
+					const FVector Asked = Lands;
+					TestTrue(TEXT("a leap aimed at a house across the depth is not turned"),
+							 UCataclysmMovement::LandingInReach(Player.Body, From, 1200.0f, Lands) && Lands.Equals(Asked, 0.1));
+					TestTrue(TEXT("**the house stops it**"),
+							 UCataclysmMovement::LeapWithoutSticking(Player.Body, Lands - From));
+					const FVector Ended = Player.Body->GetActorLocation();
+					AddInfo(FString::Printf(TEXT("TOWN HOUSE: seed %d, from %s over the depth toward %s: ended on %s"), Seed,
+											*Cell.ToString(), *(Cell + Step * 3).ToString(),
+											*Floor->CellOfWorld(Ended).ToString()));
+					TestTrue(TEXT("**and it ends on ground**"), Floor->HasTownGroundUnder(Ended, 30.0f));
+					TestTrue(TEXT("**with nothing solid between the house's wall and there**"),
+							 SolidCmBetween(*Floor, Break.At(Cell + Step * 2, 100.0f) + Way * 199.0f, Ended) <= 10);
+				}
+			}
+		}
+	}
+	TestTrue(TEXT("set-up: a house beside ground was found"), bBesideTried);
+	TestTrue(TEXT("set-up: a house across the depth was found"), bAcrossTried);
+	AddInfo(FString::Printf(TEXT("TOWN HOUSE: %d places before a solid thing over the depth; the nearest ground is behind it for "
+								 "%d, the ground a stopped body is put on for %d"),
+							Tried, BehindBefore, BehindNow));
+	TestTrue(TEXT("set-up: for some places the nearest ground is behind a solid thing"), BehindBefore > 0);
+	TestEqual(TEXT("**a stopped body is never put behind one**"), BehindNow, 0);
+	TestEqual(TEXT("and always on ground"), OffTheGround, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownRefusedLeapTest,
+	"Cataclysm.VoidTown.ALeapWithNoGroundInReachCostsNothingAndAShortClickOverTheDepthWalksToGround",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THROUGH A REAL PRESS: aimed at the depth before the player's feet, with no ground nearer than their own, the leap spends no
+ * mana, starts no cooldown and moves nobody; the same press aimed over the break pays and lands beyond it. AND A SHORT CLICK
+ * over the depth sends the character to the ground nearest to the click, while a click on ground sends it exactly there.
+ */
+bool FCataclysmVoidTownRefusedLeapTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidTownTest;
+
+	const FBrokenGround Break;
+	if (!TestTrue(TEXT("set-up: a town with ground on both sides of two cells of depth"), Break.bFound))
+	{
+		return false;
+	}
+	const FLeapingPlayer Player(Break.World, Break.At(Break.Near, 100.0f));
+	if (!TestTrue(TEXT("set-up: a player with a leap"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Break.Stand(Player.Body, Break.Near);
+	UCataclysmMovement::MoveWithoutSticking(Player.Body, Break.At(Break.Far, 0.0f) - Break.At(Break.Near, 0.0f));
+	const FVector AtTheEdge = Player.Body->GetActorLocation();
+	const float ManaWas = Player.Mana();
+
+	Player.PressAt(Break.At(Break.Over, 0.0f));
+	TestEqual(TEXT("**a leap with no ground in reach but its user's own spends no mana**"), Player.Mana(), ManaWas);
+	TestFalse(TEXT("**and starts no cooldown**"), Player.IsOnCooldown());
+	TestTrue(TEXT("and moves nobody"), Player.Body->GetActorLocation().Equals(AtTheEdge, 0.1));
+
+	// THE CONTROL: the same press, aimed at ground.
+	Player.PressAt(Break.At(Break.Far, 0.0f));
+	TestTrue(TEXT("the same press aimed at the ground beyond spends mana"), Player.Mana() < ManaWas);
+	TestTrue(TEXT("starts the cooldown"), Player.IsOnCooldown());
+	TestTrue(TEXT("and lands there"), Break.Floor->CellOfWorld(Player.Body->GetActorLocation()) == Break.Far);
+
+	// THE CLICK. The button let go of at once, with the cursor where it is given.
+	const auto Click = [&Player](const FVector& Point)
+	{
+		Player.Controller->SetCachedDestinationForTest(Point);
+		Player.Controller->ReleaseTheButtonForTest();
+		return Player.Controller->LastClickWalkDestinationForTest();
+	};
+	const FVector OverTheDepth = Break.At(Break.Over, 0.0f);
+	const FVector Ordered = Click(OverTheDepth);
+	TestTrue(FString::Printf(TEXT("**a short click over the depth orders a walk to ground**, %s"), *Ordered.ToCompactString()),
+			 Break.Floor->HasTownGroundUnder(Ordered, UCataclysmTargeting::BodyRadiusOf(Player.Body) - 1.0f));
+	TestTrue(TEXT("and to the ground nearest to the click"), FVector::Dist2D(Ordered, OverTheDepth) < 300.0);
+	const FVector OnGround = Break.At(Break.Near, 0.0f);
+	TestTrue(TEXT("a click on ground orders a walk exactly there"), Click(OnGround).Equals(OnGround, 0.1));
 	return true;
 }
 

@@ -624,6 +624,23 @@ public:
 	FVector NearestTownGround(const FVector& World, float InsideCm, const FVector* From = nullptr,
 							  float ReachCm = 0.0f) const;
 
+	/**
+	 * Whether a body whose middle is at `World` is over the town's depth, or stands on ground less than `InsideCm` from it.
+	 * NO FOR A HOUSE, A WALL, A FOUNTAIN, A COLUMN, A TOMB AND A RUIN, and for ground beside one: a move aimed there is
+	 * stopped by the solid thing, as on every other floor. No on every other floor.
+	 */
+	bool IsOverTheDepth(const FVector& World, float InsideCm = 0.0f) const;
+
+	/**
+	 * The nearest place to `World` as `NearestTownGround` answers, among those with NO SOLID CELL ON THE STRAIGHT LINE from
+	 * `World`: a body that a house stopped over the depth is put on ground on its own side of the house. `CameFrom` is
+	 * answered with when a solid cell stands before every other place, since the way a body came was free.
+	 */
+	FVector NearestTownGroundInTheOpen(const FVector& World, float InsideCm, const FVector& CameFrom) const;
+
+	/** Whether `Cell` of the town is a house, a wall or another solid thing: neither ground nor the depth. */
+	bool IsATownSolid(FIntPoint Cell) const;
+
 	/** Whether the floor built is one of the four above: a room whose boss begins on the cell of the way out, its middle. */
 	bool IsACataclysmsRoom() const { return IsRoundRoom() || IsGraveyard() || IsColosseum() || IsNexusRoom(); }
 
