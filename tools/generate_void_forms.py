@@ -18,7 +18,7 @@ THE MOUTH'S, THE EYE'S AND THE ARM'S MODELS ARE NOT MADE HERE. `tools/models/ski
 two are left out, the arm of `void_form_shapes.py` is made instead, and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
 another name or more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read those texts from.
 
-`M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
+`M_FX_TestFloor` is only for the pictures of `tools/model_look_shots.py`. It is never committed.
 """
 import os
 import pathlib
@@ -38,7 +38,7 @@ VIOLET = (0.485, 0.188, 0.913)
 SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.16}
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
-#: `CataclysmVoidForm.h` holds the same closing time as `ClosingSeconds`.
+#: `CataclysmModelLook.h` holds the same closing time as `ClosingSeconds`.
 AGE = """
 const float ClosingSeconds = 0.45;
 float t = Now - BornAt - When.x;
@@ -489,8 +489,8 @@ def model(name: str, faces, look) -> None:
 
 
 def test_floor() -> None:
-    replace(f"{fx.MATERIALS}/M_Void_TestFloor")
-    made = fx.create("M_Void_TestFloor", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    replace(f"{fx.MATERIALS}/M_FX_TestFloor")
+    made = fx.create("M_FX_TestFloor", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
     g = fx.Graph(made)
     g.out(g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Color", default_value=unreal.LinearColor(0.2, 0.2, 0.2, 1.0)),

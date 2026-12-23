@@ -2,17 +2,10 @@
 
 #include "AbilitySystem/CataclysmVoidForm.h"
 
-#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
-#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/InstancedStaticMeshComponent.h"
-#include "Components/SceneComponent.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 
 namespace CataclysmVoidFormFile
 {
@@ -34,19 +27,7 @@ namespace CataclysmVoidFormFile
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
-	const FName BornAt(TEXT("BornAt"));
-	const FName ClosesAt(TEXT("ClosesAt"));
 	const FName Violet(TEXT("Violet"));
-
-	const FFiles& Of(ECataclysmVoidForm Form)
-	{
-		return Files[static_cast<int32>(Form)];
-	}
-
-	bool IsReady(ECataclysmVoidForm Form)
-	{
-		return Of(Form).Model && FCataclysmReadyAssets::Find(Of(Form).Model) && FCataclysmReadyAssets::Find(Of(Form).Material);
-	}
 
 	/** Which way the game's camera looks, or its usual way when there is none. */
 	FVector CameraLooks(const UWorld& World)
@@ -59,7 +40,7 @@ namespace CataclysmVoidFormFile
 	/** Where one stands and which way round. */
 	FTransform Stands(const UWorld& World, const FCataclysmVoidFormAsk& Ask)
 	{
-		FVector At = Ask.At;
+		const FVector& At = Ask.At;
 		if (Ask.Form == ECataclysmVoidForm::Tear)
 		{
 			// ALONG ITS LINE, AND ITS OPEN SIDE TO THE CAMERA as far as the line allows: seen from the edge a tear is a line.
@@ -84,18 +65,9 @@ namespace CataclysmVoidFormFile
 			const FVector Ahead = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 			return FTransform(FRotator(UpDegrees, Ahead.Rotation().Yaw, 0.0f), At);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Shards)
+		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole)
 		{
-			return FTransform(At);
-		}
-		float FloorZ = 0.0f;
-		if (CataclysmEffectPlacement::FloorSurfaceUnder(&World, At, FloorZ))
-		{
-			At.Z = FloorZ;
-		}
-		if (Ask.Form == ECataclysmVoidForm::Hole)
-		{
-			// UNTURNED: its material takes the world's directions for its own.
+			// UNTURNED: a hole's material takes the world's directions for its own.
 			return FTransform(At);
 		}
 		return FTransform(
@@ -105,142 +77,63 @@ namespace CataclysmVoidFormFile
 	}
 }
 
-ACataclysmVoidForm::ACataclysmVoidForm()
+const TCHAR* FCataclysmVoidForms::ModelOf(ECataclysmVoidForm Form)
 {
-	PrimaryActorTick.bCanEverTick = false;
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Anchor")));
+	return Form < ECataclysmVoidForm::Count ? CataclysmVoidFormFile::Files[static_cast<int32>(Form)].Model : nullptr;
 }
 
-bool ACataclysmVoidForm::IsBuilt(ECataclysmVoidForm Form)
-{
-	return Form < ECataclysmVoidForm::Count && CataclysmVoidFormFile::Of(Form).Model != nullptr;
-}
-
-TArray<FString> ACataclysmVoidForm::FilesOf(TConstArrayView<ECataclysmVoidForm> Forms)
+TArray<FString> FCataclysmVoidForms::FilesOf(TConstArrayView<ECataclysmVoidForm> Forms)
 {
 	TArray<FString> Files;
 	for (const ECataclysmVoidForm Form : Forms)
 	{
-		if (IsBuilt(Form))
+		if (const TCHAR* Model = ModelOf(Form))
 		{
-			Files.AddUnique(CataclysmVoidFormFile::Of(Form).Model);
-			Files.AddUnique(CataclysmVoidFormFile::Of(Form).Material);
+			Files.AddUnique(Model);
+			Files.AddUnique(CataclysmVoidFormFile::Files[static_cast<int32>(Form)].Material);
 		}
 	}
 	return Files;
 }
 
-ACataclysmVoidForm* ACataclysmVoidForm::Show(AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, AActor* Follows)
+ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds)
 {
 	using namespace CataclysmVoidFormFile;
-	UWorld* World = User.GetWorld();
-	const FCataclysmVoidFormAsk* First =
-		Asks.FindByPredicate([](const FCataclysmVoidFormAsk& Ask) { return IsBuilt(Ask.Form) && IsReady(Ask.Form); });
-	if (!World || !First)
+	const UWorld* World = User.GetWorld();
+	if (!World)
 	{
 		return nullptr;
 	}
-	FActorSpawnParameters Parameters;
-	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	// NOT OWNED BY THE USER: a trap that is used up as it casts must not take them along.
-	ACataclysmVoidForm* Made = World->SpawnActor<ACataclysmVoidForm>(StaticClass(), FTransform(First->At), Parameters);
-	if (!Made)
-	{
-		return nullptr;
-	}
-	float LongestSeconds = 0.0f;
-	bool bOneStays = false;
+	TArray<FCataclysmModelPiece> Pieces;
 	for (const FCataclysmVoidFormAsk& Ask : Asks)
 	{
-		UInstancedStaticMeshComponent* Part = IsBuilt(Ask.Form) && IsReady(Ask.Form) ? Made->PartFor(Ask.Form) : nullptr;
-		if (!Part)
+		if (!ModelOf(Ask.Form))
 		{
 			continue;
 		}
-		// FROM THIS ACTOR: the component is not in the world yet and does not know where it stands.
-		const int32 Added = Part->AddInstance(Stands(*World, Ask).GetRelativeTransform(Made->GetActorTransform()), /*bWorldSpace=*/false);
-		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
-		const float LongCm =
-			Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
-		const float Told[] = {Ask.LateSeconds, Ask.Seconds, FMath::FRand(), LongCm, Ask.SizeCm, Ask.Bend, Ask.SeeThrough};
-		static_assert(UE_ARRAY_COUNT(Told) == NumbersEach);
-		Part->SetCustomData(Added, MakeArrayView(Told), /*bMarkRenderStateDirty=*/false);
-		bOneStays |= Ask.Seconds <= 0.0f;
-		LongestSeconds = FMath::Max(LongestSeconds, Ask.LateSeconds + Ask.Seconds);
-	}
-	for (UInstancedStaticMeshComponent* Part : Made->Parts)
-	{
-		if (Part)
+		FCataclysmModelPiece& Piece = Pieces.AddDefaulted_GetRef();
+		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
+		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
+		Piece.Stands = Stands(*World, Ask);
+		if (Ask.Form == ECataclysmVoidForm::Arm || Ask.Form == ECataclysmVoidForm::Hole)
 		{
-			// THE INSTANCES FIRST AND THE COMPONENT INTO THE WORLD AFTER, so that it is built once.
-			Part->RegisterComponent();
+			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
+			Piece.OverTheFloorCm = 0.0f;
 		}
+		Piece.LateSeconds = Ask.LateSeconds;
+		Piece.Seconds = Ask.Seconds;
+		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
+		Piece.LengthCm = Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
+		Piece.SizeCm = Ask.SizeCm;
+		Piece.Bend = Ask.Bend;
+		Piece.SeeThrough = Ask.SeeThrough;
 	}
-	if (Follows)
+	ACataclysmModelLook* Made = ACataclysmModelLook::Show(User, Pieces, Holds);
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (Made && UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))
 	{
-		Made->AttachToActor(Follows, FAttachmentTransformRules::KeepWorldTransform);
-	}
-	if (!bOneStays)
-	{
-		Made->SetLifeSpan(LongestSeconds + 0.1f);
+		Made->Paint(Violet, Primary);
 	}
 	return Made;
-}
-
-UInstancedStaticMeshComponent* ACataclysmVoidForm::PartFor(ECataclysmVoidForm Form)
-{
-	using namespace CataclysmVoidFormFile;
-	Parts.SetNum(static_cast<int32>(ECataclysmVoidForm::Count));
-	TObjectPtr<UInstancedStaticMeshComponent>& Part = Parts[static_cast<int32>(Form)];
-	if (!Part)
-	{
-		Part = NewObject<UInstancedStaticMeshComponent>(this);
-		Part->SetupAttachment(GetRootComponent());
-		Part->SetStaticMesh(FCataclysmReadyAssets::Get<UStaticMesh>(Of(Form).Model));
-		// ONLY A LOOK: it stops nobody and nothing stands on it.
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetGenerateOverlapEvents(false);
-		Part->SetCanEverAffectNavigation(false);
-		Part->SetNumCustomDataFloats(NumbersEach);
-		UMaterialInstanceDynamic* Paint =
-			UMaterialInstanceDynamic::Create(FCataclysmReadyAssets::Get<UMaterialInterface>(Of(Form).Material), this);
-		if (Paint)
-		{
-			Paint->SetScalarParameterValue(BornAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
-			FLinearColor Primary;
-			FLinearColor Secondary;
-			if (UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))
-			{
-				Paint->SetVectorParameterValue(Violet, Primary);
-			}
-			Part->SetMaterial(0, Paint);
-			Paints.Add(Paint);
-		}
-	}
-	return Part;
-}
-
-void ACataclysmVoidForm::Close()
-{
-	if (bClosing)
-	{
-		return;
-	}
-	bClosing = true;
-	for (UMaterialInstanceDynamic* Paint : Paints)
-	{
-		Paint->SetScalarParameterValue(CataclysmVoidFormFile::ClosesAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
-	}
-	SetLifeSpan(ClosingSeconds);
-}
-
-int32 ACataclysmVoidForm::CountOf(ECataclysmVoidForm Form) const
-{
-	const UInstancedStaticMeshComponent* Part = DrawnWith(Form);
-	return Part ? Part->GetInstanceCount() : 0;
-}
-
-const UInstancedStaticMeshComponent* ACataclysmVoidForm::DrawnWith(ECataclysmVoidForm Form) const
-{
-	return Parts.IsValidIndex(static_cast<int32>(Form)) ? Parts[static_cast<int32>(Form)].Get() : nullptr;
 }

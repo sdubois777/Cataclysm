@@ -12,14 +12,16 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import model_look_shots as shots  # noqa: E402
 import void_form_shapes as shapes  # noqa: E402
-import void_form_shots as shots  # noqa: E402
 from PIL import Image  # noqa: E402
 
 ABILITY = ROOT / "game/Source/Cataclysm/AbilitySystem"
 SCRIPT = (ROOT / "tools/generate_void_forms.py").read_text(encoding="utf-8")
 PLACED = (ABILITY / "CataclysmVoidForm.cpp").read_text(encoding="utf-8")
-HEADER = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+#: The look made of models, which other damage types use too: what every material of one is told.
+LOOK = (ABILITY / "CataclysmModelLook.cpp").read_text(encoding="utf-8")
+LOOK_HEADER = (ABILITY / "CataclysmModelLook.h").read_text(encoding="utf-8")
 
 
 def built():
@@ -36,7 +38,7 @@ def test_the_game_places_only_what_the_script_builds():
 
 
 def test_every_name_the_game_sets_is_one_the_materials_read():
-    told = set(re.findall(r'const FName \w+\(TEXT\("(\w+)"', PLACED))
+    told = set(re.findall(r'const FName [\w:]+\(TEXT\("(\w+)"', LOOK + PLACED))
     scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE)[1]))
     assert told == {"BornAt", "ClosesAt", "Violet"}
     assert told - {"Violet"} <= scalars and 'parameter_name="Violet"' in SCRIPT
@@ -44,12 +46,18 @@ def test_every_name_the_game_sets_is_one_the_materials_read():
 
 def test_both_sides_agree_on_the_numbers_of_each_form():
     # THE ORDER IS THE MEANING: late, seconds, own number | length, size, bend | see through.
-    told = re.search(r"const float Told\[\] = \{(.*?)\};", PLACED)[1]
-    assert re.findall(r"Ask\.(\w+)|(FRand)", told) == [
-        ("LateSeconds", ""), ("Seconds", ""), ("", "FRand"), ("SizeCm", ""), ("Bend", ""), ("SeeThrough", "")]
-    assert ", LongCm, Ask.SizeCm" in told
-    assert "NumbersEach = 7" in HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
-    closing = re.search(r"ClosingSeconds = ([\d.]+)f;", HEADER)[1]
+    told = re.search(r"const float Told\[\] = \{(.*?)\};", LOOK, re.DOTALL)[1]
+    names = ["LateSeconds", "Seconds", "Own", "LengthCm", "SizeCm", "Bend", "SeeThrough"]
+    assert list(dict.fromkeys(re.findall(r"Piece\.(\w+)", told))) == names
+    # WHAT GROWS AND WHAT DISSOLVES is found by its place among them.
+    places = dict(re.findall(r"constexpr int32 (\w+)At = (\d);", LOOK))
+    assert {name: names[int(at)] for name, at in places.items()} == {"Length": "LengthCm", "Size": "SizeCm", "SeeThrough": "SeeThrough"}
+    # AND THE VOID HANDS EACH ON under its own name.
+    for name in ("LateSeconds", "Seconds", "SizeCm", "Bend", "SeeThrough"):
+        assert f"Piece.{name} = Ask.{name};" in PLACED
+    assert "Piece.LengthCm = " in PLACED
+    assert "NumbersEach = 7" in LOOK_HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
+    closing = re.search(r"ClosingSeconds = ([\d.]+)f;", LOOK_HEADER)[1]
     assert f"const float ClosingSeconds = {closing};" in SCRIPT
 
 
@@ -114,6 +122,12 @@ def test_a_tear_and_a_hole_turn_their_front_to_the_camera(name, axis):
     assert all(shapes.normal(face)[axis] > 0 for face in inside + top)
 
 
+def test_what_death_uses_too_names_no_damage_type():
+    for text in (LOOK, LOOK_HEADER):
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.DOTALL)
+        assert "ACataclysmModelLook" in code and not re.search(r"Void|Death|Demonic|\bWar", code)
+
+
 def test_a_hole_stays_under_an_enemys_warning():
     # AN ENEMY'S WARNING is drawn up to four centimetres over the floor and must never be covered.
     low, most = map(float, re.search(r"float3\(0, 0, ([\d.]+) \+ min\(0\.35 \* Fat, ([\d.]+)\)", SCRIPT).groups())
@@ -130,8 +144,23 @@ def test_a_form_that_changes_nothing_measures_nothing():
 
 
 def test_the_tool_reads_what_the_game_writes():
-    code = (ABILITY / "CataclysmVoidFormShots.cpp").read_text(encoding="utf-8")
-    assert "VOID FORM AT: %s %s %.0f %.0f %.0f %.0f" in code and "VOID FORMS: done" in code and "VOID FORMS COST: " in code
+    code = (ABILITY / "CataclysmModelLookShots.cpp").read_text(encoding="utf-8")
+    assert "MODEL LOOK AT: %s %s %.0f %.0f %.0f %.0f" in code and "MODEL LOOKS: done" in code and "MODEL LOOKS COST: " in code
     assert tuple(re.findall(r'\{TEXT\("(\w+)"\), (?:nullptr|TEXT)', code)) == shots.FLOORS
-    assert set(shots.MEASURED) == set(re.findall(r'SayWhere\(Run, TEXT\("(\w+)"\)', code))
-    assert shots.boxes("VOID FORM AT: dark arm 900 500 960 300\n") == {("dark", "arm"): (860, 270, 1000, 530)}
+    assert "-CataclysmModelLooks=" in code and "-CataclysmLooksOf=" in code
+    assert shots.boxes("MODEL LOOK AT: dark arm 900 500 960 300\n") == {("dark", "arm"): (860, 270, 1000, 530)}
+
+
+def test_every_list_of_the_game_is_known_to_the_tool_and_measured_while_it_is_shown():
+    lists = {}
+    for file in ABILITY.glob("Cataclysm*Shots.cpp"):
+        code = file.read_text(encoding="utf-8")
+        for name, seconds in re.findall(r'FAdds \w+\(FList\{TEXT\("(\w+)"\), .*?, ([\d.]+)f, ', code):
+            lists[name] = (code, float(seconds))
+    assert set(lists) == set(shots.KINDS) and "Void" in lists
+    for name, (code, seconds) in lists.items():
+        kind = shots.KINDS[name]
+        assert set(kind.measured) == set(re.findall(r'SayWhere\(TEXT\("(\w+)"\)', code))
+        assert max(*kind.moments, *kind.measured.values()) < seconds
+        first = min(float(at) for at in re.findall(r"\{([\d.]+)f, &", code))
+        assert kind.before < first <= min(kind.moments)

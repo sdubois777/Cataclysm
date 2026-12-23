@@ -45,18 +45,18 @@ bool FCataclysmVoidFormManyTest::RunTest(const FString&)
 	}
 	Asks.Add(Ask(ECataclysmVoidForm::Tear, FVector(0.0, 0.0, 100.0), FVector(0.0, 200.0, 100.0), 0.5f));
 	Asks.Add(Ask(ECataclysmVoidForm::Count, FVector::ZeroVector, FVector::ForwardVector, 9.0f));
-	const ACataclysmVoidForm* Shown = ACataclysmVoidForm::Show(*User, Asks);
+	const ACataclysmModelLook* Shown = FCataclysmVoidForms::Show(*User, Asks);
 	if (!TestNotNull(TEXT("they are shown"), Shown))
 	{
 		return false;
 	}
-	TestEqual(TEXT("all twelve arms are in one component"), Shown->CountOf(ECataclysmVoidForm::Arm), 12);
-	TestEqual(TEXT("and the tear is there"), Shown->CountOf(ECataclysmVoidForm::Tear), 1);
+	TestEqual(TEXT("all twelve arms are in one component"), Shown->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Arm)), 12);
+	TestEqual(TEXT("and the tear is there"), Shown->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Tear)), 1);
 	TestEqual(TEXT("A FORM THAT IS NONE is left out and does not make them stay longer"), Shown->GetLifeSpan(), 2.2f, 0.02f);
-	const UInstancedStaticMeshComponent* Arms = Shown->DrawnWith(ECataclysmVoidForm::Arm);
+	const UInstancedStaticMeshComponent* Arms = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Arm));
 	for (int32 Index = 0; Arms && Index < 12; ++Index)
 	{
-		const float* Told = &Arms->PerInstanceSMCustomData[Index * ACataclysmVoidForm::NumbersEach];
+		const float* Told = &Arms->PerInstanceSMCustomData[Index * ACataclysmModelLook::NumbersEach];
 		TestEqual(TEXT("each lasts as long as it was asked for"), Told[1], 1.0f + 0.1f * Index, 0.001f);
 		TestEqual(TEXT("each is as long"), Told[3], 200.0f + Index, 0.001f);
 		TestEqual(TEXT("and as thick"), Told[4], 20.0f + Index, 0.001f);
@@ -79,7 +79,7 @@ bool FCataclysmVoidFormStaysTest::RunTest(const FString&)
 	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 	const FCataclysmVoidFormAsk Asks[] = {Ask(ECataclysmVoidForm::Arm, FVector::ZeroVector, FVector(300.0, 0.0, 0.0), 0.0f),
 										  Ask(ECataclysmVoidForm::Tear, FVector(0.0, 0.0, 100.0), FVector(0.0, 200.0, 100.0), 0.5f)};
-	ACataclysmVoidForm* Shown = ACataclysmVoidForm::Show(*User, Asks);
+	ACataclysmModelLook* Shown = FCataclysmVoidForms::Show(*User, Asks);
 	if (!TestNotNull(TEXT("they are shown"), Shown))
 	{
 		return false;
@@ -87,12 +87,12 @@ bool FCataclysmVoidFormStaysTest::RunTest(const FString&)
 	TestEqual(TEXT("NOTHING ENDS IT, though the other's time is over"), Shown->GetLifeSpan(), 0.0f);
 	// THE OPEN SIDE OF A TEAR, its own Y, is turned to a camera that looks steeply down.
 	FTransform Slit;
-	Shown->DrawnWith(ECataclysmVoidForm::Tear)->GetInstanceTransform(0, Slit, /*bWorldSpace=*/true);
+	Shown->DrawnWith(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Tear))->GetInstanceTransform(0, Slit, /*bWorldSpace=*/true);
 	TestTrue(TEXT("a tear runs along its line"), FMath::Abs(Slit.GetUnitAxis(EAxis::X).Y) > 0.99);
 	TestTrue(TEXT("and looks up at the camera"), Slit.GetUnitAxis(EAxis::Y).Z > 0.7);
 	Shown->Close();
-	TestTrue(TEXT("closed"), Shown->IsClosing());
-	TestEqual(TEXT("it is gone when its last part has played"), Shown->GetLifeSpan(), ACataclysmVoidForm::ClosingSeconds, 0.001f);
+	TestTrue(TEXT("closed"), Shown->IsEnding());
+	TestEqual(TEXT("it is gone when its last part has played"), Shown->GetLifeSpan(), ACataclysmModelLook::ClosingSeconds, 0.001f);
 	return true;
 }
 

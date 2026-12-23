@@ -3,11 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
-#include "CataclysmVoidForm.generated.h"
-
-class UInstancedStaticMeshComponent;
-class UMaterialInstanceDynamic;
+#include "AbilitySystem/CataclysmModelLook.h"
 
 /** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23). */
 enum class ECataclysmVoidForm : uint8
@@ -62,59 +58,22 @@ struct FCataclysmVoidFormAsk
 	float SeeThrough = 0.0f;
 };
 
-/**
- * ONE OR MANY OF THE VOID'S FORMS, drawn together: twelve arms cost one drawn thing for each form and not twelve. Only the look; what grips,
- * drags and cuts is the skill's own rule, as before.
- *
- * NOTHING HERE TICKS. Each form is told once when it comes, how long it lasts and how large it is, and its material works out the rest
- * from the time (`tools/generate_void_forms.py`). It goes by itself when the last of them has ended.
- */
-UCLASS(NotBlueprintable)
-class CATACLYSM_API ACataclysmVoidForm : public AActor
+/** THE VOID'S FORMS AS A LOOK MADE OF MODELS: which files each has, and where and which way round it stands. What a look can do while it lives,
+ *  and when it ends, is `ACataclysmModelLook`'s. Their materials are made by `tools/generate_void_forms.py`. */
+struct CATACLYSM_API FCataclysmVoidForms
 {
-	GENERATED_BODY()
-
-public:
-	ACataclysmVoidForm();
-
 	/**
 	 * THE ONE FUNCTION THAT SHOWS THEM. Null, and nothing drawn, when none of the forms asked for is built or their files are not here yet;
 	 * a form that is not there is left out and the others are drawn.
 	 *
-	 * @param User     whose skill it is, or the trap or gadget that casts it
-	 * @param Follows  what they move with, a struck enemy for example; without it they stay where they are
+	 * @param User   whose skill it is, or the trap or gadget that casts it
+	 * @param Holds  what they move with, a struck enemy or a hand for example; without it they stay where they are
 	 */
-	static ACataclysmVoidForm* Show(AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, AActor* Follows = nullptr);
+	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds = {});
 
 	/** The files these forms are drawn with, for `FCataclysmReadyAssets`; none for a form that is not built. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmVoidForm> Forms);
 
-	/** Whether this form has a model and a material yet. */
-	static bool IsBuilt(ECataclysmVoidForm Form);
-
-	/** All of them end now, as each would by itself: an arm goes back into the floor, a tear closes from both ends. */
-	void Close();
-
-	bool IsClosing() const { return bClosing; }
-	/** How many of this form are drawn here. Read by tests. */
-	int32 CountOf(ECataclysmVoidForm Form) const;
-	/** The component this form is drawn with, or null. Read by tests. */
-	const UInstancedStaticMeshComponent* DrawnWith(ECataclysmVoidForm Form) const;
-
-	/** How long the last part of every form takes. `ClosingSeconds` in `tools/generate_void_forms.py` is the same. */
-	static constexpr float ClosingSeconds = 0.45f;
-	/** What each one is told: late, seconds, its own number, length, size, bend, see through. */
-	static constexpr int32 NumbersEach = 7;
-
-private:
-	UInstancedStaticMeshComponent* PartFor(ECataclysmVoidForm Form);
-
-	/** One for each form, made when the first of that form is asked for. */
-	UPROPERTY()
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
-
-	UPROPERTY()
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
-
-	bool bClosing = false;
+	/** The model of a form, or null for one that is not built. */
+	static const TCHAR* ModelOf(ECataclysmVoidForm Form);
 };
