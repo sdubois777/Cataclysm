@@ -549,6 +549,8 @@ namespace CataclysmBodyFilm
 				return false;
 			}
 			Thing.Mesh->AddToRoot();
+			UE_LOG(LogCataclysm, Display, TEXT("BODY FILM THING: %s, %d triangles, %s cm"), *Thing.Mesh->GetName(),
+				   Thing.Mesh->GetNumTriangles(0), *Thing.Mesh->GetBoundingBox().GetSize().ToCompactString());
 			Run.Things.Add(Thing);
 		}
 		return true;
@@ -569,14 +571,16 @@ namespace CataclysmBodyFilm
 			{
 				UE_LOG(LogCataclysm, Warning, TEXT("BODY FILM: the player holds nothing: %s"), *Refused);
 			}
-			GEngine->Exec(&World, TEXT("Cataclysm.OpenDungeon Void 1 547 yes"));
+			// THE ROOM OF THE VOID'S BOSS: the one floor of the Void with its own dark stone, and one without the dungeon rule
+			// that Voidlings cling to the player and are gone. The boss itself is taken out by `ClearTheScene`.
+			GEngine->Exec(&World, TEXT("Cataclysm.PracticeBoss Void 1"));
 			if (Run.bMeasure)
 			{
 				GEngine->Exec(&World, TEXT("stat unit"));
 			}
 			return false;
 		}
-		if (GameMode.DungeonCataclysm != ECataclysmType::Void)
+		if (!GameMode.CurrentFloor || GameMode.CurrentFloor->GetPlan().Layout != ECataclysmFloorLayout::CataclysmNexusRoom)
 		{
 			return false;
 		}

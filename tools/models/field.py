@@ -200,6 +200,33 @@ def ridges(points, size, seed=0, layers=3):
     return out / whole
 
 
+def shards(points, size, seed=0):
+    """Space broken into flat-sided pieces about `size` centimetres wide, each with a face of its own.
+
+    Answers how far each point's face stands out, between about -1 and 1, and how far the point is from the next piece, in
+    centimetres. The borders between pieces are straight, as cracks in stone are.
+    """
+    q = np.asarray(points, float) / size
+    home = np.floor(q).astype(np.int64)
+    near, second = np.full(len(q), 9e9), np.full(len(q), 9e9)
+    face = np.zeros(len(q))
+    for corner in range(27):
+        cell = home + np.array([corner % 3, corner // 3 % 3, corner // 9]) - 1
+        h = (cell[:, 0] * 374761393 + cell[:, 1] * 668265263 + cell[:, 2] * 2147483647 + seed * 1274126177) & 0xFFFFFFFF
+        luck = []
+        for _ in range(7):
+            h = ((h ^ (h >> 13)) * 1274126177 + 12345) & 0xFFFFFFFF
+            luck.append(((h ^ (h >> 16)) & 0xFFFF) / 65535.0)
+        luck = np.stack(luck, 1)
+        gap = q - cell - 0.1 - 0.8 * luck[:, :3]
+        far = np.sqrt((gap * gap).sum(1))
+        first = far < near
+        second = np.where(first, near, np.minimum(second, far))
+        face = np.where(first, (luck[:, 3] - 0.5) * 1.1 + (gap * (luck[:, 4:] - 0.5) * 2.0).sum(1), face)
+        near = np.where(first, far, near)
+    return face, (second - near) * size * 0.5
+
+
 def spline(points, count):
     """`count` points on a smooth line through the given ones (Catmull-Rom)."""
     p = np.array(points, float)

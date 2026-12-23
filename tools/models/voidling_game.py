@@ -163,8 +163,10 @@ def bake(folder, make_skin, make_material=skin_material, name="voidling", faces=
     """`make_skin` answers the fine shape of the thing itself; the eyes, teeth and tentacles are the same for everything."""
     kit.fresh_scene()
     kit.use_graphics_card(8)
-    materials = {"skin": make_material(), "tooth": tooth_material(), "eye": eye_material()}
-    fine = {"skin": [make_skin()]}
+    materials = {"body": make_material(), "skin": skin_material(), "tooth": tooth_material(), "eye": eye_material()}
+    body = make_skin()
+    body.look = "body"
+    fine = {"skin": [body]}
     light = {"skin": light_skin(fine["skin"][0], faces)}
     for kind, tile in EYE_TILES.items():
         fine[kind], light[kind] = pieces.fine_eye(kind, kit.quads_of), pieces.light_eye(kind, tile)

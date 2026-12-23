@@ -23,7 +23,7 @@ import blender_kit as kit  # noqa: E402
 import numpy as np  # noqa: E402
 import pieces  # noqa: E402
 import voidling_game as game  # noqa: E402
-from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, spline  # noqa: E402
+from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, shards, spline  # noqa: E402
 from voidling import Piece  # noqa: E402
 
 bpy = kit.bpy
@@ -300,11 +300,14 @@ def fine_thing(t: Thing, f: Field) -> pieces.Fine:
     corners, faces = kit.quads_of(f)
     away = f.slope(corners)
     flesh = np.clip(0.5 + (t.stone.at(corners) - t.flesh.at(corners)) / 5, 0, 1)
-    bent = corners + 9 * noise(corners, 30, 4)[:, None]
-    cracks = np.clip((np.maximum(ridges(bent, 46, 2, 1), ridges(bent, 21, 3, 1) * 0.97) - 0.86) / 0.10, 0, 1)
-    chips = ridges(corners, 13, 5, 3) - 0.6
+    # BROKEN STONE: flat faces in two sizes, and straight cracks between only some of the large ones.
+    large, from_crack = shards(corners, 34, 3)
+    small, from_edge = shards(corners, 11, 6)
+    cracks = np.clip(1.4 - from_crack / 1.0, 0, 1) * np.clip(noise(corners, 40, 9) * 4 + 0.6, 0, 1)
+    chipped = np.clip(noise(corners, 22, 5) * 3 + 0.3, 0, 1)
+    grain = noise(corners, 3.2, 7) * 0.25
     sinew = ridges(corners * (1, 1, 0.45) + 3 * np.sin(corners[:, ::-1] / 9), 8.0, 1, 2)
-    lift = (1 - flesh) * (2.4 * chips - 3.4 * cracks) + flesh * 2.0 * (sinew - 0.62)
+    lift = (1 - flesh) * (3.6 * large + 1.7 * small * chipped + grain - 3.0 * cracks) + flesh * 2.0 * (sinew - 0.62)
     shade = f.shade(corners, away, (3, 7, 15))
     for shape, over in t.dark:
         shade = shade * np.clip(shape(corners) / over + 0.15, 0.0, 1)
@@ -312,18 +315,22 @@ def fine_thing(t: Thing, f: Field) -> pieces.Fine:
     # NOTHING BELOW THE FLOOR, which is drawn there already.
     corners[:, 2] = np.maximum(corners[:, 2], -3)
     layers = {"open": np.clip(shade - 0.8 * cracks * (1 - flesh), 0, 1), "flesh": flesh, "tip": np.clip(away[:, 2], 0, 1),
-              "pale": np.clip(noise(corners, 34, 8) * 0.8 + 0.35, 0, 1)}
+              "pale": np.clip(noise(corners, 34, 8) * 0.8 + 0.35, 0, 1),
+              "edge": (np.clip(1 - from_crack / 1.6, 0, 1) * (1 - cracks) + 0.6 * np.clip(1 - from_edge / 0.8, 0, 1) * chipped) * (1 - flesh)}
     return pieces.Fine(corners, faces, layers, "skin")
 
 
 def thing_material():
     n = kit.Nodes("stone_and_flesh")
-    open_, flesh, pale, up = (n.layer(k) for k in ("open", "flesh", "pale", "tip"))
+    open_, flesh, pale, up, edge = (n.layer(k) for k in ("open", "flesh", "pale", "tip", "edge"))
     fine, wide = n.noise(3, 6, 0.65), n.noise(26, 4, 0.55)
     stone = n.mix((0.055, 0.050, 0.050), (0.135, 0.122, 0.115), n.fit(wide, 0.36, 0.66))
     stone = n.mix(stone, (0.028, 0.025, 0.028), n.fit(fine, 0.52, 0.72, 0, 0.7))
     stone = n.mix(stone, (0.26, 0.24, 0.22), n.math("MULTIPLY", n.fit(open_, 0.93, 1.0), n.fit(fine, 0.42, 0.66, 0, 0.75)))
-    stone = n.mix(stone, (0.10, 0.092, 0.086), n.math("MULTIPLY", n.fit(up, 0.7, 1.0), 0.45))
+    stone = n.mix(stone, (0.25, 0.23, 0.21), n.math("MULTIPLY", edge, n.fit(fine, 0.35, 0.6, 0.1, 0.8)))
+    # DUST LIES where little light comes and the stone is level enough to hold it.
+    dust = n.math("MULTIPLY", n.fit(up, 0.45, 0.9), n.fit(open_, 0.97, 0.70, 0.15, 0.85))
+    stone = n.mix(stone, (0.165, 0.150, 0.135), dust)
     # THE FLESH STAINS THE STONE BESIDE IT.
     stone = n.mix(stone, (0.030, 0.012, 0.024), n.fit(flesh, 0.0, 0.35))
     dark = n.mix((0.013, 0.009, 0.015), (0.060, 0.032, 0.056), n.fit(wide, 0.38, 0.66))

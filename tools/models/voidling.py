@@ -99,15 +99,21 @@ def skin(j) -> Field:
         f.add(Ball(hand + (0, -1.5, -3), np.array((4.2, 6.2, 5.6)) * arm), 4, f"hand_{s}")
         # the legs: the left one swollen, the right one thin with a spur at its heel
         hip, knee, foot, toe = (j[f"{n}_{s}"] for n in ("thigh", "calf", "foot", "ball"))
-        leg = 1.38 if s == "l" else 0.88
-        f.add(Cone(hip, knee, 8.2 * leg, 4.6 * leg), 6, f"thigh_{s}")
-        f.add(Ball(hip * 0.62 + knee * 0.38 + (x * 3, -2, 0), np.array((6, 6.5, 12)) * leg), 4, f"thigh_{s}")
-        f.add(Ball(hip * 0.3 + knee * 0.7 + (-x * 1, 3.5, 0), np.array((4.4, 4.2, 6)) * leg), 3, f"thigh_{s}")
-        f.add(Ball(knee + (0, -2.6, 0), 4.0 * leg), 2.5, f"calf_{s}")
-        f.add(Cone(knee, foot, 4.2 * leg, 2.8 * leg), 3, f"calf_{s}")
-        f.add(Ball(knee * 0.68 + foot * 0.32 + (x, 3.2, 0), np.array((4.2, 4.6, 9)) * leg), 3, f"calf_{s}")
-        spur = foot + (0, 4, 4)
-        f.add(Tube(spline((spur, spur + (0, 6, 3), spur + (x * 1, 9, 9)), 6), np.linspace(3.0, 0.6, 6)), 2, f"foot_{s}")
+        leg = 1.5 if s == "l" else 0.80
+        # THE FLESH DOES NOT FOLLOW THE BONES: the knee stands out in front, and below it the leg goes back to a high heel
+        # before it comes forward to the foot, so that it bends twice where a person's bends once.
+        front = knee + (x * 2.5, -6.0, 3.0)
+        heel = foot * 0.72 + knee * 0.28 + (x * 0.5, 10.5, 0)
+        f.add(Cone(hip, front, 8.2 * leg, 4.0 * leg), 6, f"thigh_{s}")
+        f.add(Ball(hip * 0.60 + knee * 0.40 + (x * 4, 2, 0), np.array((6, 7.5, 12)) * leg, (0, 9 * x, 0)), 4, f"thigh_{s}")
+        f.add(Ball(front, np.array((3.4, 3.4, 4.4)) * leg), 2.5, f"calf_{s}")
+        f.add(Cone(front, heel, 3.9 * leg, 2.5 * leg), 3, f"calf_{s}")
+        f.add(Ball(front * 0.6 + heel * 0.4 + (x, 2.0, 0), np.array((3.6, 4.6, 8)) * leg, (-22, 0, 0)), 3, f"calf_{s}")
+        f.add(Cone(heel, foot + (0, 0, -1), 2.6 * leg, 2.5 * leg), 2.5, f"calf_{s}")
+        f.add(Tube(spline((heel, heel + (x * 0.5, 5, 3), heel + (x * 1.5, 8, 11)), 7), np.linspace(2.6, 0.5, 7) * (0.7 + 0.3 * leg)), 2, f"calf_{s}")
+        if s == "l":
+            for part, bone in (((9, 5, -8), "thigh_l"), ((6, 7, -20), "thigh_l"), ((10, -3, -17), "thigh_l")):
+                f.add(Ball(hip + part, (5.5, 5.0, 6.5)), 3, bone)
         f.add(Cone(foot + (0, 3, -2.4), toe + (0, -1, 3.4), 3.2 * leg, 3.0 * leg), 3, f"foot_{s}")
         for side in (-1, 0, 1):
             start, tip = toe + (side * 2.6 * leg, -1, 3.2), toe + (side * 7.0 + x * 1.5, -14 + abs(side) * 3, 0.8)
@@ -173,17 +179,20 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
     out, back, side = mouth_axes()
     pieces: list[Piece] = []
     # TEETH: three uneven rows, some broken, some bent outward
+    squeeze = rng.uniform(0, 6.28)
     for row, (count, shrink, sink, long) in enumerate(((25, 0.98, -0.6, 12.5), (17, 0.80, 4.5, 9.0), (11, 0.60, 9.0, 6.5))):
         for k in range(count):
-            if rng.random() < 0.09:
+            # GAPS AND CLUSTERS: the row is squeezed together in some places and drawn apart in others.
+            turn = (k + 0.5 * (row % 2) + rng.uniform(-0.4, 0.4)) / count * 2 * np.pi
+            turn += 0.22 * np.sin(3 * turn + squeeze + row) + 0.12 * np.sin(5 * turn + 2 * squeeze)
+            if rng.random() < 0.16:
                 continue
-            turn = (k + 0.5 * (row % 2) + rng.uniform(-0.33, 0.33)) / count * 2 * np.pi
             foot = lip(turn, shrink, sink)
             inward = MOUTH_MIDDLE - out * sink - foot
             inward /= np.linalg.norm(inward)
             bent = rng.random() < 0.16 and row == 0
             lean = out * (1.0 - 0.28 * row) + inward * (-0.5 if bent else 0.35 + 0.35 * row) + rng.normal(0, 0.14, 3)
-            size = long * rng.uniform(0.55, 1.2) * (1.3 if rng.random() < 0.13 else 1)
+            size = long * rng.uniform(0.38, 1.15) * (1.55 if rng.random() < 0.15 else 1)
             broken = rng.random() < 0.2
             pieces.append(Piece("tooth_broken" if broken else "tooth", foot - lean / np.linalg.norm(lean) * 0.8, lean, size,
                                 rng.uniform(0, 6.28), "head" if np.sin(turn) > 0 else "neck_01"))
