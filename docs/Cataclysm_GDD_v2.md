@@ -3091,6 +3091,12 @@ chooses the character, not even one that taunts it, and it stands still when nob
 for an enemy that is not mad, while a mad one is within 10 metres of the character and the character has not hit it for 4 seconds;
 a Boss still attacks. An attack already begun still lands where it was aimed.
 
+**In that tree the character has "hit" an enemy when a blow or a projectile of a skill or of the basic attack struck it.** A tick of
+damage over time, a pulse of an aura and a blow returned for a blow taken are no hits; with Reciprocity a returned blow is one.
+
+**No madness that picks one enemy goes through a wall.** Delirium, Contagious, The Voices, Folie à Deux and the starting node's hit
+that kills each pass over an enemy behind one. Nobody Spared reaches every enemy within its 4 metres, walls or not.
+
   
 
 **A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
