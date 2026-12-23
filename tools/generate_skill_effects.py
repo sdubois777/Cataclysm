@@ -1,6 +1,8 @@
 """Build our own twelve skill effects, one for each entry of `SYSTEMS`.
 
-    python tools/run_editor_python.py tools/generate_skill_effects.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_skill_effects.py
+
+It has been run on Unreal 5.9 with `--allow-rendering` only (2026-12-22 and 2026-12-23), so keep the flag.
 
 This runs inside the editor's interpreter, not the system Python (`tools/run_editor_python.py`), after
 `tools/generate_effect_materials.py`. It builds those that have no file: to build one anew, remove its `.uasset` from

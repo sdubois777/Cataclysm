@@ -325,7 +325,7 @@ def script_outcome(log_text: str) -> str:
 #: it (`--allow-rendering`). Unreal 5.9 refuses to compile a material in a commandlet without one:
 #: `MaterialEditingLibrary.recompile_material` raises "this editor has no renderer, so materials can't be compiled. Run
 #: without -nullrhi, or pass -AllowCommandletRendering to a commandlet." (measured on the 5.9 trial branch,
-#: 2026-12-17, building M_EchoGhost). The four material generators need it; nothing else does, and the other generators
+#: 2026-12-17, building M_EchoGhost). The generators that build a material need it, and the skill effects have only been run with it; the other generators
 #: stay renderer-free so they start no GPU work. 5.8 declares the same switch (`IsAllowCommandletRendering`,
 #: CoreGlobals.h).
 ALLOW_RENDERING = "-AllowCommandletRendering"

@@ -434,7 +434,9 @@ class TestTheEditorConfigFileIsNotCommitted:
 # ---------------------------------------------------------------------------
 
 MATERIAL_GENERATORS = ("generate_ghost_material.py", "generate_stone_material.py",
-                       "generate_telegraph_material.py", "generate_hazard_ground_material.py")
+                       "generate_telegraph_material.py", "generate_hazard_ground_material.py",
+                       "generate_effect_materials.py", "generate_body_materials.py", "generate_reaper_glow.py",
+                       "generate_skill_effects.py")
 
 
 class _EditorStarted(Exception):
