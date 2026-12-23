@@ -124,7 +124,7 @@ def test_the_guard_is_broad_in_the_model_itself(made):
         points = made[name].open
         return np.ptp(points[(points[:, 2] > 138) & np.isin(made[name].part, [bodies.BONES.index(b) for b in ("clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r")])][:, 0])
 
-    assert shoulders("BarrowGuard") > 1.2 * shoulders("SkeletalMage")
+    assert shoulders("BarrowGuard") > 1.33 * shoulders("SkeletalMage")
 
 
 def test_the_mages_jaw_hangs_lower_than_the_guards(made):
