@@ -240,11 +240,22 @@ float UCataclysmMadnessFear::FallTakesIn(float PerSecond, float Seconds)
 		+ (PerSecond + FallGrowsBy * Whole) * (FMath::Max(0.0f, Seconds) - Whole);
 }
 
+void UCataclysmMadnessFear::FallsOnceFull(UCataclysmAbilitySystemComponent* Author)
+{
+	const UCataclysmClassResourceAttributeSet* const Resource =
+		Author && !IsFalling(Author) && Falls(Author) ? Author->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
+	const float Full = Resource ? Resource->MaximumClassResourceAsked() : 0.0f;
+	if (Full > 0.0f && Resource->GetClassResource() >= Full - KINDA_SMALL_NUMBER)
+	{
+		Author->MadnessFear.FallBeganAtSeconds = FearNow(Author);
+		Author->MadnessFear.FallHasTaken = 0.0f;
+	}
+}
+
 void UCataclysmMadnessFear::Fall(UCataclysmAbilitySystemComponent* Author)
 {
 	FCataclysmMadnessFearState& State = Author->MadnessFear;
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const UCataclysmClassResourceAttributeSet* const Resource = Author->GetSet<UCataclysmClassResourceAttributeSet>();
 	const float PerSecond = UCataclysmMadness::StatOf(Author, FallPerSecondStat);
 	const float Now = FearNow(Author);
 	float Held = Author->GetNumericAttribute(Pool);
@@ -253,15 +264,10 @@ void UCataclysmMadnessFear::Fall(UCataclysmAbilitySystemComponent* Author)
 		State.FallBeganAtSeconds = -1.0f;
 		return;
 	}
+	FallsOnceFull(Author);
 	if (!IsFalling(Author))
 	{
-		const float Full = Resource->MaximumClassResourceAsked();
-		if (Full <= 0.0f || Held < Full - KINDA_SMALL_NUMBER)
-		{
-			return;
-		}
-		State.FallBeganAtSeconds = Now;
-		State.FallHasTaken = 0.0f;
+		return;
 	}
 	const float Due = FallTakesIn(PerSecond, Now - State.FallBeganAtSeconds);
 	if (const float Takes = FMath::Min(Due - State.FallHasTaken, Held); Takes > 0.0f)

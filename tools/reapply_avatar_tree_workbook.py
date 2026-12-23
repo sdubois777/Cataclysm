@@ -1,4 +1,4 @@
-"""Write the Avatar of Madness' passive tree and class line into the design workbook, step 1 of four.
+"""Write the Avatar of Madness' passive tree and class line into the design workbook, all four steps.
 
     python tools/reapply_avatar_tree_workbook.py
     python tools/reapply_avatar_tree_workbook.py --check

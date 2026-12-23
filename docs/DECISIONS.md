@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Avatar of Madness' tree, the last of four steps: fear, and the choices that change how madness shows, and each of its 82 lines works
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22, whose page marks
+Falling Further In and One of Them "could be too strong".
+
+**WHAT WORKS NOW**, by the page's numbers: Paranoia (9), Terror (10), Fight, Not Flight (12), Slip Away (15), Falling Further In
+(22), Run (23) and One of Them (27). Each is one row, asked by `UCataclysmMadnessFear`.
+
+**DECIDED ON THE WAY:**
+- **The 5 seconds in which an enemy refuses another fear or madness hold for Paranoia, Terror, Slip Away and Run.** Two things pass
+  them by, because their sentences say so: Fight, Not Flight, whose fear began them, and Falling Further In. Fight, Not Flight does
+  not begin them anew, so fear and madness together stay inside the 3 of 5 seconds.
+- **Whom a frightened enemy runs from:** the character with Terror and Run, the place left with Slip Away, and with Paranoia what
+  the first one runs from.
+- **Fight, Not Flight and Terror look at the hits of one frame on the next frame**, each enemy judged by what it was as the hit
+  landed. So a swing that causes a fear does not use that fear up, whatever the order in which it hits.
+- **Paranoia is asked four times a second**, and an enemy frightened by it passes the fear on in the next of those steps. The fear of
+  the whole group is over when the first one's is.
+- **"For as long" and "for the time its fear has left" are exact:** increased duration of debuffs lengthens neither. It lengthens
+  the 2 seconds of Terror and Slip Away, as it does any fear.
+- **The 4 metres of Slip Away and the 10 of Falling Further In reach an enemy whose body they touch**, as any area does. The 1.5 of
+  Paranoia and the 3 of Terror are from the middle of one enemy to the middle of the other, as each count of neighbours is.
+- **Run hurts after half a second of the fear and then each second**, so a fear of 3 seconds is hurt three times. A fear that began
+  anew counts anew. What a minion frightens counts as frightened by the character.
+- **With Run no madness starts, so nothing passes one on**: Folie à Deux makes no pair and Delirium spreads nothing.
+- **Falling Further In takes 10 Fervour in the first second, 15 in the second, 20 in the third**, evenly over each. A bar of 100 is
+  empty in the fifth second. Spending Fervour while it falls empties it sooner. An enemy that leaves the 10 metres comes to itself
+  half a second later. It begins the 5 seconds for each enemy it maddens.
+- **One of Them hides the character from a taunt of its own too**, as Not You does. An enemy that has begun an attack still finishes
+  it. The Reaper still attacks: it chooses nobody else.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, seven rows more.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' tree, the third of four steps: madness that spreads and madness that needs no roll, and 75 of its 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seven lines

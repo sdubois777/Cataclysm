@@ -235,7 +235,9 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	}
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Added);
-	return AbilitySystem->GetNumericAttribute(Pool) - Before;
+	const float Gained = AbilitySystem->GetNumericAttribute(Pool) - Before;
+	UCataclysmMadnessFear::FallsOnceFull(Cast<UCataclysmAbilitySystemComponent>(AbilitySystem));
+	return Gained;
 }
 
 FGameplayTag UCataclysmFervour::LeechTag()

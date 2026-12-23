@@ -64,7 +64,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarParanoiaTest,
 		Each->Destroy();
 	}
 	ACataclysmEnemyCharacter* Near = SingularityCreatureAt(Scene.World, 3.9f, 0.0f);
-	ACataclysmEnemyCharacter* Beyond = SingularityCreatureAt(Scene.World, 0.0f, 4.1f);
+	ACataclysmEnemyCharacter* Beyond = SingularityCreatureAt(Scene.World, 0.0f, 4.9f);
 	Player.Take({});
 	Player.System->NoteMovementSkillUsed();
 	TestFalse(TEXT("control: without Slip Away a Movement skill frightens nobody"), Afraid(Near));
@@ -72,7 +72,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarParanoiaTest,
 	Player.System->NoteMovementSkillUsed();
 	Player.Character->SetActorLocation(FVector(900.0f, 0.0f, 0.0f));
 	TestEqual(TEXT("**an enemy 3.9 metres from the place you leave is frightened for 2 seconds**"), FearLeft(Near), 2.0f, 0.02f);
-	TestFalse(TEXT("control: one 4.1 metres from it is not"), Afraid(Beyond));
+	TestFalse(TEXT("control: one 4.9 metres from it is not"), Afraid(Beyond));
 	FVector From = FVector(1.0f, 1.0f, 1.0f);
 	TestTrue(TEXT("**and it runs from that place, not from where you went**"),
 			 UCataclysmFear::FleeSourceOf(Near, From) && From.Size2D() < 1.0f);
@@ -162,6 +162,15 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFallTest,
 	Madden(Player, Near);
 	UCataclysmSkillEffects::RemoveEffectsGranting(Near, UCataclysmTeams::MadnessTag());
 	TestFalse(TEXT("set-up: it cannot be maddened"), UCataclysmMadness::CanBeMaddened(Near));
+
+	// A GAIN FILLS THE BAR AND A SKILL IS PAID FOR AT ONCE: it falls all the same.
+	Player.SetFervour(Full - 1.0f);
+	UCataclysmFervour::RaisePool(Player.System, 1.0f);
+	Player.SetFervour(Full - 50.0f);
+	TestTrue(TEXT("**a full bar that is spent from in the same moment falls too**"), UCataclysmMadnessFear::IsFalling(Player.System));
+	Player.SetFervour(0.0f);
+	StepOf(Player);
+	TestFalse(TEXT("set-up: and an empty one falls no more"), UCataclysmMadnessFear::IsFalling(Player.System));
 
 	Player.SetFervour(Full);
 	StepOf(Player);

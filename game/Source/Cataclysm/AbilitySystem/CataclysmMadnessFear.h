@@ -92,6 +92,9 @@ public:
 	/** Whether a full bar falls for this character: Falling Further In. */
 	static bool Falls(const UCataclysmAbilitySystemComponent* Author);
 
+	/** Told of each gain of Fervour and asked each step: a bar that is full begins to fall, so a cost paid at once stops nothing. */
+	static void FallsOnceFull(UCataclysmAbilitySystemComponent* Author);
+
 	/** Whether the character's Fervour falls now. It gains none until it is empty. */
 	static bool IsFalling(const UAbilitySystemComponent* System);
 

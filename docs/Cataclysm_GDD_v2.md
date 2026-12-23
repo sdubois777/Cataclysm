@@ -3087,18 +3087,20 @@ one is your kill only with Whose Kill, and it is then a kill without a skill: no
 mad enemy strikes itself and nobody else. Else each of the two enemies of Folie à Deux attacks the other. Else it attacks whoever
 taunts it. Else a mad enemy attacks whom Point the Finger names,
 and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
-chooses the character, not even one that taunts it, and it stands still when nobody else is near. An attack already begun still
-lands where it was aimed.
+chooses the character, not even one that taunts it, and it stands still when nobody else is near. With One of Them the same holds
+for an enemy that is not mad, while a mad one is within 10 metres of the character and the character has not hit it for 4 seconds;
+a Boss still attacks. An attack already begun still lands where it was aimed.
 
   
 
 **A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
-"increased duration". Only a choice of the Avatar of Madness' tree that says so does. The project owner, 2026-12-22. **The
+"increased duration". Only a choice of the Avatar of Madness' tree that says so does: Folie à Deux for two enemies, and Falling
+Further In, which keeps every enemy within 10 metres mad until the character's Fervour is empty. The project owner, 2026-12-22. **The
 Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.
 
   
 
-**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once.
+**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once. **With the Avatar of Madness' Fight, Not Flight a hit on a feared enemy turns the fear into a madness for the time the fear had left**; the 5 seconds go on as they began. With its Run each madness the character would cause is a fear instead.
 
   
 
