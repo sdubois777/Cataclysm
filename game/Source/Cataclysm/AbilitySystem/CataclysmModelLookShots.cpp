@@ -202,14 +202,16 @@ namespace CataclysmModelLookShots
 		}
 	}
 
-	/** One that stands still and looks at the player. */
-	AActor* StandAnEnemy(FRun& Run, const FVector2D& At)
+	/** One that stands still and looks at the player. An Imp when no class is given. */
+	AActor* StandAnEnemy(FRun& Run, const FVector2D& At, UClass* Class = nullptr)
 	{
+		const bool bImp = !Class || Class == ACataclysmImpCharacter::StaticClass();
+		Class = Class ? Class : ACataclysmImpCharacter::StaticClass();
 		FActorSpawnParameters Parameters;
 		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const float HalfHeight = GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmImpCharacter>(
-			ACataclysmImpCharacter::StaticClass(), Run.Spot(At, HalfHeight), (-FVector(At, 0.0)).Rotation(), Parameters);
+		const float HalfHeight = CastChecked<ACharacter>(Class->GetDefaultObject())->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(
+			Class, Run.Spot(At, HalfHeight), (-FVector(At, 0.0)).Rotation(), Parameters);
 		if (Enemy)
 		{
 			Enemy->DetachFromControllerPendingDestroy();
@@ -229,6 +231,26 @@ namespace CataclysmModelLookShots
 				{
 					Enemy->PlaceholderBody->SetVisibility(false);
 				}
+				UMaterialInterface* Dark = bImp ? nullptr : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_TestFloor.M_FX_TestFloor"));
+				// A material that was not saved for bodies is replaced by the engine's grey one in a running game, so it would paint nothing.
+				Dark = Dark && Dark->CheckMaterialUsage_Concurrent(MATUSAGE_SkeletalMesh) ? Dark : nullptr;
+				if (Dark)
+				{
+					// ANOTHER CREATURE IS ASKED FOR BECAUSE IT IS DARK, so the figure that stands in for it is dark too.
+					UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Dark, Enemy);
+					Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(TEXT("2A2420"))));
+					Paint->SetScalarParameterValue(TEXT("Rough"), 0.7f);
+					for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+					{
+						Body->SetMaterial(Slot, Paint);
+					}
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS: the body of %s is not installed; it wears the player's figure%s"), *Class->GetName(),
+					   Dark ? TEXT(", painted dark") : TEXT(", not painted"));
+			}
+			else if (!bImp)
+			{
+				UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS: %s stands there in its own body"), *Class->GetName());
 			}
 			Run.Staged.Add(Enemy);
 		}
@@ -242,9 +264,9 @@ namespace CataclysmModelLookShots
 		Player.TeleportTo(Run.Spot(FVector2D(0.0, 0.0), Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 45.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
 		const float HalfHeight = GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		for (const FVector2D& At : EnemiesAt)
+		for (int32 Which = 0; Which < UE_ARRAY_COUNT(EnemiesAt); ++Which)
 		{
-			if (!StandAnEnemy(Run, At))
+			if (!StandAnEnemy(Run, EnemiesAt[Which], Run.List.WhoStandsAt ? Run.List.WhoStandsAt(Which) : nullptr))
 			{
 				Quit(false, TEXT("an enemy could not be made"));
 				return false;

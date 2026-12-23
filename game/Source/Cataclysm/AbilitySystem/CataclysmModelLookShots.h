@@ -76,6 +76,8 @@ namespace CataclysmModelLookShots
 		/** What one enemy wears of the skill that strikes many, and what that is. Shown on twelve in one frame and timed. */
 		ACataclysmModelLook* (*OnOneBody)(FStage& Stage, AActor& Body) = nullptr;
 		const TCHAR* OnOneBodyIs = TEXT("");
+		/** Which creature stands at each place of `EnemiesAt`, for looks that must be seen on a dark body too. Without it all three are Imps. */
+		UClass* (*WhoStandsAt)(int32 Which) = nullptr;
 	};
 
 	/** Adds a list as the program starts: one `const FAdds` in the list's own file. */

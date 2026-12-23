@@ -132,6 +132,26 @@ namespace CataclysmSkillLooksAreaTest
 		return Made;
 	}
 
+	/** What this character's reach is without a gem: its class's own area, and what its weapon adds before the gems do. FROM THE TABLES. */
+	struct FOwnArea
+	{
+		float OfTheClass = 1.0f;
+		float OfTheWeapon = 0.0f;
+	};
+	FOwnArea OwnArea(const FString& Weapon, const FString& DamageType)
+	{
+		FOwnArea Own;
+		const FString Stat(UCataclysmItemModifiers::AreaOfEffectStat);
+		Own.OfTheClass = UCataclysmClassStats::BaseFor(UCataclysmPlayerClassStats::LoadTable(),
+			UCataclysmPlayerClassStats::ClassFor(UCataclysmPassiveTree::LoadNodeTable(), FCataclysmPassiveAllocation(), FName(*DamageType)), Stat, 100) / 100.0f;
+		const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+		if (const FCataclysmItemBaseRow* Base = Bases ? Bases->FindRow<FCataclysmItemBaseRow>(FName(*(TEXT("Weapon_") + Weapon)), TEXT("OwnArea"), false) : nullptr)
+		{
+			Own.OfTheWeapon = (Base->Implicit1Stat == Stat ? Base->Implicit1AtZero : Base->Implicit2Stat == Stat ? Base->Implicit2AtZero : 0) / 100.0f;
+		}
+		return Own;
+	}
+
 	bool WasStruck(const AActor* Enemy)
 	{
 		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Enemy);
@@ -173,7 +193,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				continue;
 			}
-			const float Area = 1.0f + 0.5f * Gems;
+			const FOwnArea Own = OwnArea(Parts[1], Parts[0]);
+			const float Area = Own.OfTheClass * (1.0f + Own.OfTheWeapon + 0.5f * Gems);
 			TestEqual(*(What + TEXT(": set-up: what the helm gives")), Skill->AreaOfEffectMultiplier(), Area, 0.001f);
 			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE"))));
 			// WORKED OUT FROM THE ROW, not asked of the skill.
