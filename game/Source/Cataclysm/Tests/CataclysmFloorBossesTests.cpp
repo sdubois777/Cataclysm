@@ -338,6 +338,23 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossCracksTest,
 	TestEqual(TEXT("**and with a fifth still four**"), Open.Num(), FCataclysmWardenCracks::MostOpen);
 	TestTrue(TEXT("**the oldest having closed**"), Open[0].Equals(Second, 1.0));
 
+	// A LINE AND A CHARGE THAT MEET A WALL LEAVE THEIR CRACK BEFORE IT. The room's floor ends 18 m from its middle.
+	const auto LiesInTheRoom = [&](const FVector& Crack)
+	{
+		return FVector::Dist2D(Crack, Fight.Room.Floor->GetActorLocation()) < ACataclysmDungeonFloor::NexusRoomWallRadiusCm;
+	};
+	Boss->SetActorLocation(Fight.Room.At(0.0, 1300.0, 0.0) + FVector(0.0, 0.0, Middle.Z - Fight.Room.At(0.0, 0.0, 0.0).Z));
+	Fight.PutThePlayer(0.0, 1550.0);
+	Boss->BeginEnemyAbilityWindUp(FWarden::SplitTheFloorAbility, Fight.Player);
+	Boss->UseEnemyAbility(FWarden::SplitTheFloorAbility, Fight.Player, Fight.Player->GetActorLocation());
+	TestTrue(TEXT("**the crack of a line that meets the wall lies in the room**"), LiesInTheRoom(Boss->OpenCracks().Last()));
+	Fight.PutThePlayer(180.0, 900.0);
+	const FVector LinesCrack = Boss->OpenCracks().Last();
+	Boss->UseEnemyAbility(FWarden::StampedeAbility, Fight.Player, Fight.Room.At(0.0, 1300.0 + FWarden::BossStampedeRangeCm, 0.0));
+	Fight.Pass(Boss, FWarden::StampedeAnimationSeconds + 0.3f);
+	TestFalse(TEXT("a charge into the wall leaves one of its own"), Boss->OpenCracks().Last().Equals(LinesCrack, 1.0));
+	TestTrue(TEXT("**and it lies in the room**"), LiesInTheRoom(Boss->OpenCracks().Last()));
+
 	// ITS DEATH CLOSES THEM ALL.
 	FCataclysmHitDelivery Delivery;
 	Delivery.bCannotCriticallyStrike = true;
