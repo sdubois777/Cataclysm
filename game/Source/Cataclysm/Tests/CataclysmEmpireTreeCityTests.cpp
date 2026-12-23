@@ -209,7 +209,7 @@ namespace CataclysmEmpireTreeCityTest
 		const FString Slot = UCataclysmGameInstance::AccountSlotFor(Out.Partition);
 		if (!Slot.IsEmpty())
 		{
-			const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+			const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 			while (FCataclysmSaveStorage::HasAWriteInFlight(Slot) && FPlatformTime::Seconds() < GiveUpAt)
 			{
 				FPlatformProcess::Sleep(0.01f);

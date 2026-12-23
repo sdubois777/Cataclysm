@@ -283,8 +283,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
 	 * of `KeptBy` any more. With none given, once it no longer burns.
 	 */
-	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom,
-						   TConstArrayView<FGameplayTag> KeptBy = {}, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
+	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
+													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
+													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);
@@ -302,6 +303,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/** Lets each fade out, and empties the list: an effect's component, or the actor of an `FCataclysmOtherLook`. */
 	static void EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting);
+
+	/**
+	 * Whether any of these is still seen: none is when none could begin, or when the last was ended to make room for a newer one. WHAT A TEST
+	 * ASKS FOR IS NEVER MADE, so it counts as seen, unless the test brought looks of its own (`InPlaceOfTheOtherLooks`).
+	 */
+	static bool IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting);
 
 	/** One effect asked for. Kept for tests: the harness has no rendering device, so none is ever made there. */
 	struct FAsked

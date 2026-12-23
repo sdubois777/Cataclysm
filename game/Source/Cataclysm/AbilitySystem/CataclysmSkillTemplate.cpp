@@ -660,7 +660,17 @@ bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, cons
 void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const
 {
 	const AActor* const Self = Avatar();
-	if (!Self || !IsValid(Struck) || !DrawsItsOwnEffects())
+	const UWorld* const World = GetWorld();
+	if (!Self || !World || !IsValid(Struck) || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	if (ShotsDrawnAtSeconds != World->GetTimeSeconds())
+	{
+		ShotsDrawnAtSeconds = World->GetTimeSeconds();
+		ShotsDrawnThen = 0;
+	}
+	if (++ShotsDrawnThen > CataclysmSkillVisualRows::StruckAtOnce)
 	{
 		return;
 	}
@@ -706,6 +716,11 @@ void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, fl
 
 void UCataclysmSkillTemplate::HoldItsMovement()
 {
+	// ONCE FOR A USE, however often it asks (each rush of a held chain does): it lets go once.
+	if (bHoldsAMovement)
+	{
+		return;
+	}
 	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	bHoldsAMovement = Player && FCataclysmSkillMovements::HasOwn(LooksAs()) && Player->HoldSkillMovement(LooksAs());
 }

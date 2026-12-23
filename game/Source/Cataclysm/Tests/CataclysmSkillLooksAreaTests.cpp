@@ -541,7 +541,8 @@ bool FCataclysmSkillLooksElsewhereTest::RunTest(const FString&)
 	Wears(*User.System, Both);
 	const FVector Strongest(0.0f, 5.0f * M, 0.0f);
 	ACataclysmEnemyCharacter* const Heavy = EnemyAt(World, Strongest);
-	EnemyAt(World, FVector(0.0f, 9.0f * M, 0.0f));
+	// FURTHER FROM THE STRONGEST THAN THE HALVED AREA REACHES, so the pull has somebody to draw.
+	EnemyAt(World, FVector(0.0f, -6.0f * M, 0.0f));
 	if (Heavy)
 	{
 		Heavy->SetHealth(50000000.0f);

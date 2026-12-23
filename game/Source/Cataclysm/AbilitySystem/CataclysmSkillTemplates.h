@@ -6485,11 +6485,15 @@ private:
 
 	/**
 	 * WHOM A CHARGE UNDER WAY GOES TO, for a row that goes to an enemy (`RequiredEnemyFrom`), chosen at the press. The arrival strikes that
-	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the charge ends
-	 * than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else.
+	 * enemy although it has walked on meanwhile, before all others, unless it is dead, out of sight, or farther from where the user stands
+	 * then than the skill's radius and `MayHaveWalkedOnCm`: carried off by something else. FOR A ROW THAT GOES TO NOBODY it is whoever
+	 * stopped it on its way, so that one who steps in behind the runner is not struck in its place.
 	 */
 	TWeakObjectPtr<AActor> ChargesAt;
 	static constexpr float MayHaveWalkedOnCm = 300.0f;
+
+	/** Who burned on the way of a charge as it was pressed, for one that uses burns up: a fire that goes out while it runs was paid for. */
+	TArray<TWeakObjectPtr<AActor>> BurnedAtThePress;
 
 	/** Where the leap under way put the character, and whether a wall stopped it before the point aimed at. */
 	FVector LeapLandsAt = FVector::ZeroVector;

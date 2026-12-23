@@ -1208,7 +1208,10 @@ bool FCataclysmExhumeKeepsItsShareTest::RunTest(const FString&)
 	{
 		Fill();
 		Exhume->ClickedTarget = World->SpawnActor<ATargetPoint>(Hewn->GetActorLocation(), FRotator::ZeroRotator);
-		return UseAfresh(Player, Exhume, ECataclysmAbilitySlot::Ultimate);
+		const bool bUsed = UseAfresh(Player, Exhume, ECataclysmAbilitySlot::Ultimate);
+		// THEY RISE AS THE USER'S BODY STRIKES.
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		return bUsed;
 	};
 
 	if (!TestTrue(TEXT("set-up: Exhume is used with no row worn"), Raise())
