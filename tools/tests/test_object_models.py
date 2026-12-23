@@ -1,0 +1,207 @@
+"""The things that dungeon modifiers put into the world: what can be checked of them without Blender.
+
+The supply wagon is made of numbers alone, so its triangles and sizes are checked here. The stone of the three Demonic altars is thinned by Blender;
+of those this file checks what goes in: the stone before thinning, its cracks, and the pictures' strips.
+"""
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "models"))
+import altar_shapes  # noqa: E402
+import demon_parts  # noqa: E402
+import demon_surfaces  # noqa: E402
+import gate_shapes  # noqa: E402
+import psyker_shapes  # noqa: E402
+import relic_shapes  # noqa: E402
+import wagon_shapes  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def wagon():
+    return {name: make() for name, (make, _) in wagon_shapes.STATES.items()}
+
+
+#: A coarse grid is enough to measure a stone, and thirteen times quicker than the one it is made with.
+COARSE = 4.5
+
+
+def corners_of(parts, without=()):
+    return np.vstack([np.vstack(pile.corners) + at for name, (pile, at, _) in parts.items() if name not in without])
+
+
+def test_no_state_of_the_wagon_has_more_triangles_than_the_order_allows(wagon):
+    for name, parts in wagon.items():
+        assert sum(pile.triangles() for pile, *_ in parts.values()) <= wagon_shapes.MOST, name
+
+
+def test_the_wagon_has_the_size_of_the_page_of_looks(wagon):
+    # 3.5 m long without the ropes that the soldiers hold, 1.8 m wide, 2.2 m high.
+    size = np.ptp(corners_of(wagon["whole"], ("ropes",)), axis=0)
+    assert size == pytest.approx((350, 180, 215), abs=12)
+
+
+def test_the_wagon_stands_on_the_floor_in_every_state(wagon):
+    for name, parts in wagon.items():
+        low = corners_of(parts)[:, 2].min()
+        # The damaged one rolls on what is left of a wheel, so its rim goes a little into the floor.
+        assert (-20 if name == "damaged" else -3) < low <= 0.5, (name, low)
+
+
+def test_the_damaged_wagon_stands_on_three_wheels_and_its_fourth_hangs_in_the_air(wagon):
+    low = {}
+    for name, (pile, at, tilt) in wagon["damaged"].items():
+        if name.startswith("wheel"):
+            corners = np.vstack(pile.corners)
+            for axis, degrees in zip(np.eye(3), tilt, strict=True):
+                corners = wagon_shapes.turn(corners, axis, degrees)
+            low[name] = (corners + at)[:, 2].min()
+    for name in ("wheel_back_right_broken", "wheel_back_left", "wheel_front_right"):
+        assert -3 < low[name] < 2, (name, low)
+    assert low["wheel_front_left"] > 8, low
+
+
+@pytest.mark.parametrize("state, body", [("whole", "body"), ("damaged", "body_damaged")])
+def test_the_ropes_are_tied_to_the_drawbar(wagon, state, body):
+    ropes, at, _ = wagon[state]["ropes"]
+    ends = np.vstack(ropes.corners) + at
+    body = np.vstack(wagon[state][body][0].corners)
+    assert min(np.linalg.norm(body - one, axis=1).min() for one in ends) < 4
+
+
+def test_each_wheel_is_a_part_of_its_own_and_turns_about_its_middle(wagon):
+    for state in ("whole", "damaged"):
+        wheels = {name: part for name, part in wagon[state].items() if name.startswith("wheel_")}
+        assert len(wheels) == 4
+        for name, (pile, at, _) in wheels.items():
+            corners = np.vstack(pile.corners)
+            far = np.hypot(corners[:, 0], corners[:, 2]).max()
+            radius = wagon_shapes.AXLES[name.split("_")[1]][1]
+            assert radius - 1 < far < radius + (14 if "broken" in name else 1), name
+            if state == "whole":
+                assert at[2] == pytest.approx(radius), name
+    assert "wheel_back_right_broken" in wagon["damaged"]
+
+
+def test_a_part_with_the_same_name_is_the_same_model_in_every_state(wagon):
+    seen = {}
+    for parts in wagon.values():
+        for name, (pile, *_) in parts.items():
+            corners = np.vstack(pile.corners)
+            if name in seen:
+                assert np.array_equal(seen[name], corners), name
+            seen[name] = corners
+    assert len(seen) > 8
+
+
+def test_the_wagon_comes_out_the_same_every_time(wagon):
+    again = wagon_shapes.STATES["damaged"][0]()
+    for name, (pile, *_) in wagon["damaged"].items():
+        assert np.array_equal(np.vstack(pile.corners), np.vstack(again[name][0].corners)), name
+
+
+def test_every_corner_of_the_wagon_has_its_place_and_its_colour(wagon):
+    for parts in wagon.values():
+        for name, (pile, *_) in parts.items():
+            _, faces, places, colours = pile.done()
+            assert len(faces) == len(places) == len(colours), name
+            for face, spot, colour in zip(faces, places, colours, strict=True):
+                assert len(face) == len(spot) == len(colour), name
+                assert spot[:, 1].min() >= 0 and spot[:, 1].max() <= 1, name
+                # War has nothing that glows: alpha stays 1.
+                assert colour.min() >= 0 and colour.max() <= 1 and (colour[:, 3] == 1).all(), name
+
+
+def test_the_strips_of_the_demonic_pictures_fill_them_without_a_gap():
+    ends = sorted(demon_surfaces.STRIPS.values())
+    assert ends[0][0] == 0 and ends[-1][1] == 1
+    assert all(a[1] == b[0] for a, b in zip(ends[:-1], ends[1:], strict=True))
+    assert set(demon_surfaces.STRIPS) == set(demon_surfaces.SURFACES)
+
+
+@pytest.mark.parametrize("make, size", [(altar_shapes.altar_stone, (240, 240, 130)), (altar_shapes.pact_stone, (150, 170, 170)), (altar_shapes.blood_stone, (120, 260, 110))])
+def test_an_altars_stone_is_one_piece_of_the_size_of_the_page_of_looks(make, size):
+    rock = make(step=COARSE)
+    inside = rock.field.d < 0
+    # NOTHING REACHES THE BOX'S SIDES, or the stone would be cut off there. Below the floor it may.
+    for side in (inside[0], inside[-1], inside[:, 0], inside[:, -1], inside[..., -1]):
+        assert not side.any()
+    spots = rock.points[inside & (rock.points[..., 2] > 0)]
+    assert np.ptp(spots, axis=0) == pytest.approx(size, rel=0.13)
+
+
+def test_the_two_cracks_part_the_rifts_altar_in_four_large_pieces():
+    rock, (one, two) = altar_shapes.altar_stone(step=COARSE), altar_shapes.altar_cracks()
+    whole = (rock.field.d < 0).sum()
+    share = [(rock.piece((one, a), (two, b)).field.d < 0).sum() / whole for a in (1, -1) for b in (1, -1)]
+    assert min(share) > 0.12
+    assert 0.9 < sum(share) <= 1
+
+
+def test_heat_is_written_into_alpha_and_iron_stays_cold():
+    p = demon_parts.Dark(1)
+    p.chain([(0, 0, 0), (60, 0, 0)])
+    iron = len(p.faces)
+    p.embers((0, 0, 0), 30)
+    alpha = [colour[:, 3] for colour in p.colours]
+    assert all((a == 1).all() for a in alpha[:iron])
+    assert min(a.min() for a in alpha[iron:]) < 0.1
+
+
+def test_the_blood_rises_from_the_basins_bottom_to_its_brim():
+    assert altar_shapes.DRY < altar_shapes.HALF_FULL < altar_shapes.FULL < altar_shapes.BASIN[2]
+    rock = altar_shapes.blood_stone(step=COARSE)
+    # THE SURFACE'S EDGE lies inside the stone at every height, so that no gap shows as it rises.
+    a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+    for high in np.linspace(altar_shapes.HALF_FULL - 8, altar_shapes.FULL, 6):
+        rim = np.column_stack((50 * np.cos(a), 50 * np.sin(a), np.full(40, high)))
+        assert (rock.field.at(rim) < 1.5).mean() > 0.85, high
+
+
+# the things of the Psyker's room and of the dungeon modifiers -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cracked", [False, True])
+def test_the_soul_anchors_iron_and_soul_leave_room_for_the_stone_at_its_foot(cracked):
+    pile = demon_parts.Dark(1)
+    psyker_shapes.anchor_iron(pile, cracked)
+    psyker_shapes.soul(pile)
+    assert pile.triangles() + 900 <= psyker_shapes.MOST
+    assert 280 <= max(c[:, 2].max() for c in pile.corners) <= 320, "the page says three metres high"
+
+
+def test_the_beacon_is_within_its_limits_and_as_high_as_the_page_says():
+    parts = gate_shapes.beacon()
+    assert sum(pile.triangles() for pile, *_ in parts.values()) <= gate_shapes.MOST
+    low, high = parts["basket"][0].size()
+    assert 265 <= high[2] <= 295 and -8 <= low[2] <= 0
+
+
+def test_the_tear_of_the_abyssal_rift_is_hot_in_its_depth_and_dead_at_its_edges():
+    pile = gate_shapes.tear()
+    corners = np.vstack(pile.corners)
+    heat = np.zeros(len(corners))
+    for face, colour in zip(pile.faces, pile.colours, strict=True):
+        heat[list(face)] = 1 - colour[:, 3]
+    across = heat.reshape(-1, 5)
+    assert across[:, 2].min() > 0.7, "the depth"
+    assert across[:, (0, 4)].max() <= 0.1, "the lips"
+
+
+@pytest.mark.parametrize("name, high", [("FURY", 240), ("HASTE", 150), ("BULWARK", 220)])
+def test_a_relic_of_war_has_the_height_of_the_page_and_falls_below_the_whole_one(name, high):
+    whole, broken = (next(iter(getattr(relic_shapes, name)[state][0]().values()))[0] for state in ("whole", "broken"))
+    for pile in (whole, broken):
+        assert pile.triangles() <= relic_shapes.MOST
+        assert -12 < pile.size()[0][2] <= 0.5
+    assert abs(whole.size()[1][2] - high) <= 10
+    assert broken.size()[1][2] < 0.8 * whole.size()[1][2]
+
+
+@pytest.mark.parametrize("table", ["GATES", "SEAL", "BEACON"])
+def test_the_iron_things_of_demonic_modifiers_keep_to_their_triangles(table):
+    for state, (make, _) in getattr(gate_shapes, table).items():
+        assert sum(pile.triangles() for pile, *_ in make().values()) <= gate_shapes.MOST, state
