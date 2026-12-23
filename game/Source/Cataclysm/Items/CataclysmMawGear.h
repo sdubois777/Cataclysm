@@ -46,9 +46,10 @@ public:
 
 	/**
 	 * `Item` is about to drop in `World`: whether a player's Maw eats it instead. IT ROLLS ONCE FOR EACH CALL, with a chance of
-	 * its own that takes nothing from the drop's random numbers, so what the other pieces are does not change.
+	 * its own that takes nothing from the drop's random numbers, so what the other pieces are does not change. NEVER WHILE A SAVED
+	 * FLOOR IS BUILT AGAIN: what a floor lays out then has dropped before, and had its chance then.
 	 */
-	static bool EatsTheDrop(const UWorld* World, const FCataclysmItem& Item, const UDataTable* Bases, const UDataTable* Affixes);
+	static bool EatsTheDrop(UWorld* World, const FCataclysmItem& Item, const UDataTable* Bases, const UDataTable* Affixes);
 
 	/** "Ate <piece>: +2 ferocity" for each piece of the last few seconds, or nothing. */
 	static FString DisplayLine(const UAbilitySystemComponent* Holder);

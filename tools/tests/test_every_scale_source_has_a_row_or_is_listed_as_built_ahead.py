@@ -260,7 +260,8 @@ KNOWN_USED = "debuffs_carried"
 #: AND 71 WITH BOTH, in the joined branch.
 #: AND 72 WITH THE SINGULARITY'S STAGE 3 (2026-12-22): `percent_nearer_the_centre_of_area`, Heavy Centre's.
 #: AND 74 WITH THE AVATAR OF MADNESS' STEP 1 (the same day): `mad_enemies_near` and `target_madness_stacks`.
-EXPECTED_NAMED_BY_A_ROW = 74
+#: AND 76 WITH THE MAW'S BELLY (the same day): `meals_held` and `meals_digested_by_ultimate`.
+EXPECTED_NAMED_BY_A_ROW = 76
 
 
 def scales_named_by_a_row() -> set[str]:

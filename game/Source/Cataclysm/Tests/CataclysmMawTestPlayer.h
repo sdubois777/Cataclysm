@@ -7,6 +7,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmEating.h"
+#include "Components/BoxComponent.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
 
 /** The player and the prey of the tests of The Maw's tree: the Singularity's test player, and creatures left nearly dead. */
@@ -38,6 +39,34 @@ namespace CataclysmMawTestPlayer
 		Prey->Destroy();
 		return bEaten;
 	}
+
+	/** A wall two metres square and six tall, centred there: nobody sees through it. */
+	inline AActor* MawWallAt(UWorld* World, float X, float Y)
+	{
+		AActor* Wall = World->SpawnActor<AActor>(SingularityAreaPlace(X, Y), FRotator::ZeroRotator);
+		check(Wall);
+		UBoxComponent* Body = NewObject<UBoxComponent>(Wall);
+		Body->InitBoxExtent(FVector(100.0f, 100.0f, 300.0f));
+		Body->SetCollisionProfileName(FName(TEXT("BlockAll")));
+		Wall->SetRootComponent(Body);
+		Body->RegisterComponent();
+		Wall->SetActorLocation(SingularityAreaPlace(X, Y));
+		return Wall;
+	}
+
+	/** The curse the player carries while this stands: all its own damage falls by the 20% of the effect's row. */
+	struct FMawWithered
+	{
+		explicit FMawWithered(const FSingularityPlayer& Player)
+			: System(Player.System), Tag(UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch")))
+		{
+			System->AddLooseGameplayTag(Tag);
+		}
+		~FMawWithered() { System->RemoveLooseGameplayTag(Tag); }
+
+		UCataclysmAbilitySystemComponent* System;
+		FGameplayTag Tag;
+	};
 
 	inline float MawLimit(const FSingularityPlayer& Player) { return UCataclysmEating::LimitPercent(Player.System, nullptr); }
 }

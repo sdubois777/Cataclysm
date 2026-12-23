@@ -12,6 +12,9 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmNova.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmTether.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Tests/CataclysmMawTestPlayer.h"
 
 /**
@@ -126,6 +129,22 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyLongTongueTest, "Cataclysm.MawPrey.LongTongu
 		Well->PullStep(0.1f);
 		MawStep(World, Player);
 		TestTrue(TEXT("**one that a well draws in is eaten**"), MawIsDead(Drawn));
+	}
+	// AND SO DOES THE LINE OF A TETHER WHILE IT DRAGS.
+	ACataclysmEnemyCharacter* Tied = SingularityCreatureAt(World, 0.0f, -20.0f);
+	ACataclysmEnemyCharacter* Other = SingularityCreatureAt(World, 0.0f, -23.0f);
+	ACataclysmTether* Line = ACataclysmTether::Bind(Player.Character, {Tied, Other}, /*MaxSeparationCm=*/500.0f,
+													/*DurationSeconds=*/8.0f, /*LineHalfWidthCm=*/50.0f);
+	if (TestNotNull(TEXT("set-up: a line between two"), Line))
+	{
+		Leave(Tied, 10.0f);
+		Line->Check();
+		MawStep(World, Player);
+		TestFalse(TEXT("one held by a line that drags nobody lives"), MawIsDead(Tied));
+		Other->SetActorLocation(SingularityAreaPlace(0.0f, -35.0f));
+		Line->Check();
+		MawStep(World, Player);
+		TestTrue(TEXT("**one that the line drags is eaten**"), MawIsDead(Tied));
 	}
 	// AND A BOSS NEVER.
 	ACataclysmEnemyCharacter* Boss = MawPrey(World, 5.0f, MawBossRung, 6.0f);
@@ -408,6 +427,42 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyBiteThroughTest, "Cataclysm.MawPrey.BiteThro
 	Fervour(Player.Character, 50.0f);
 	TestEqual(TEXT("**of 100% together the last 30% pay six pieces**"), Fervour(Player.Character, 29.9f), 48.0f, 0.001f);
 	TestEqual(TEXT("**and a Boss that has healed pays no more**"), Fervour(Player.Character, 50.0f), 0.0f, 0.001f);
+
+	// HEALTH THAT IS NOT TAKEN PAYS NOTHING: the Psyker is held at 31% until it falls.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPsykerCharacter* Psyker = World->SpawnActor<ACataclysmPsykerCharacter>(
+		ACataclysmPsykerCharacter::StaticClass(), SingularityAreaPlace(0.0f, 8.0f), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Psyker))
+	{
+		return false;
+	}
+	Psyker->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Psyker->SetRarityStep(MawBossRung);
+	Psyker->SetHealth(100000.0f);
+	Player.SetFervour(0.0f);
+	MawBlow(Player.Character, Psyker, 5100.0f, /*bTick=*/true);
+	TestEqual(TEXT("control: 5.1% of the Psyker is a piece"), Player.Fervour(), 8.0f, 0.001f);
+	Psyker->GetAbilitySystemComponent()->SetNumericAttributeBase(NodeVital::GetHealthAttribute(), 31000.0f);
+	TestEqual(TEXT("set-up: at 31% it is held there"), Psyker->HealthItCannotFallBelow(), 31000.0f, 1.0f);
+	Player.SetFervour(0.0f);
+	MawBlow(Player.Character, Psyker, 20000.0f, /*bTick=*/true);
+	TestEqual(TEXT("set-up: and loses nothing"), SingularityHealthOf(Psyker), 31000.0f, 1.0f);
+	TestEqual(TEXT("**so no piece is bitten off it**"), Player.Fervour(), 0.0f, 0.001f);
+
+	// A PIECE BITTEN OFF INSIDE A HIT LEAVES THE HIT'S RESULT AS IT WAS, though a full belly digests for it and Bile strikes too.
+	Player.Take({{MawFervour, 1, 0}, {TEXT("TheMaw_keystone_c_kA"), 1, 0}, {TEXT("TheMaw_keystone_b_kA"), 1, 0}});
+	const CataclysmTestWorld::FScopedCritRoll Critical(0.0f);
+	ACataclysmEnemyCharacter* Close = SingularityCreatureAt(World, 0.0f, -3.0f, MawBossRung);
+	MawBlow(Player.Character, Close, 4999.0f, /*bTick=*/true);
+	MawPreyFill(Player, UCataclysmBelly::MostMeals);
+	const float Before = SingularityHealthOf(Close);
+	const FCataclysmDamageResult OfTheHit = Player.Hit(Close, SingularityMelee);
+	TestTrue(TEXT("set-up: the hit bites a piece off, and the meal it pushes out is digested"),
+			 UCataclysmBelly::SecondsSinceDigested(Player.System) == 0.0f);
+	TestTrue(TEXT("**the hit is still a critical strike to whoever dealt it**"), OfTheHit.bWasCritical);
+	TestEqual(TEXT("**and Bile's half of weapon damage is beside its figure and not in its place**"),
+			  Before - SingularityHealthOf(Close) - OfTheHit.DealtToHealth, MawPreyWeapon(Player) * 0.5f, MawPreyWeapon(Player) * 0.02f);
 	return true;
 }
 
@@ -451,6 +506,11 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyGnawTest, "Cataclysm.MawPrey.GnawTakesThreeP
 	World->TimeSeconds -= 1.0f;
 	const float Again = Takes(Elite);
 	TestEqual(TEXT("**a second hit within the second takes nothing more**"), Again, Plain, Weapon * 0.02f);
+	{
+		// THE HIT ITSELF IS CUT AS WELL, so both together are 80% of what both were.
+		const FMawWithered Cursed(Player);
+		TestEqual(TEXT("**80% under Withered Touch**"), Takes(Elite), (Plain + Weapon) * 0.8f, Weapon * 0.02f);
+	}
 
 	// ONE THAT THE HIT EATS IS EATEN AND NOT KILLED BY THIS.
 	World->TimeSeconds += 5.0f;
@@ -504,6 +564,36 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyBiteOffMoreTest, "Cataclysm.MawPrey.BiteOffM
 	TestEqual(TEXT("**a Boss takes 1,000% of weapon damage more**"), Takes() - Plain, 10.0f, 0.2f);
 	TestTrue(TEXT("**and the bar is spent, but for the 3 of striking a Boss**"), Player.Fervour() <= 3.001f);
 	TestEqual(TEXT("and the next hit takes what a hit takes"), Takes(), Plain, 0.02f);
+	{
+		const FMawWithered Cursed(Player);
+		Player.SetFervour(Full);
+		TestEqual(TEXT("**80% of all of it under Withered Touch**"), Takes(), (Plain + 10.0f) * 0.8f, 0.2f);
+	}
+
+	// BERSERKING SPENDS THE SAME BAR, FOR ONE ATTACK: the bite is paid for in that attack, and not in one after it.
+	Boss->Destroy();
+	Player.Take({{MawFervour, 1, 0}, {TEXT("TheMaw_capstone_100"), 1, 2}, {TEXT("Berserker_trunk_009"), 1, 0}});
+	UCataclysmStrikeSkill* Swing = SingularityAreaSkill<UCataclysmStrikeSkill>(
+		Player, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=60; MaxTargets=1"), TEXT("Type.Strike, Type.Melee, Slot.Heavy"));
+	if (!TestNotNull(TEXT("set-up: a melee attack"), Swing))
+	{
+		return false;
+	}
+	const auto Swings = [&](int32 Rung)
+	{
+		ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 2.0f, 0.0f, Rung);
+		Player.SetFervour(Full);
+		Player.System->SetBerserkingArmed(true);
+		Swing->SwingOnce();
+		TestFalse(TEXT("set-up: Berserking spent the bar"), Player.System->IsBerserkingArmed());
+		const bool bDied = MawIsDead(Struck);
+		Struck->Destroy();
+		return bDied;
+	};
+	TestTrue(TEXT("**an attack that spends the bar on Berserking eats the Elite it strikes**"), Swings(1));
+	TestFalse(TEXT("set-up: one that strikes a Common enemy eats nobody"), Swings(0));
+	TestTrue(TEXT("**after it the screen says nothing of a bite**"), UCataclysmMawPrey::DisplayLine(Player.System).IsEmpty());
+	TestFalse(TEXT("**and the next hit on an Elite eats nobody**"), MawEats(*this, World, Player, 90.0f, 1));
 	return true;
 }
 
@@ -573,6 +663,17 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyEatTheHandTest, "Cataclysm.MawPrey.EatTheHan
 	TestEqual(TEXT("and a hit by one above the limit"), MawLoses(Player, Whole, 5.0f), 5.0f, 0.05f);
 	TestEqual(TEXT("**a hit by one below it within 3 metres takes nothing**"), MawLoses(Player, Low, 5.0f), 0.0f, 0.001f);
 	TestTrue(TEXT("**and that enemy is eaten**"), MawIsDead(Low) && MawPreyMeals(Player) == 1);
+
+	// NOR DOES ANYTHING ELSE THAT HIT LAYS, which a creature's attack lays after its damage and in the same moment.
+	TestFalse(TEXT("**its stun does nothing**"),
+			  UCataclysmSkillEffects::ApplyStun(Low, Player.Character, 1.0f, /*DamageDealt=*/0.0f, /*bStunIsDesigned=*/true));
+	TestFalse(TEXT("**nor its knockdown**"),
+			  UCataclysmSkillEffects::ApplyKnockdown(Low, Player.Character, 1.0f, 0.0f, /*bKnockdownIsDesigned=*/true));
+	TestFalse(TEXT("**nor its shove**"), UCataclysmSkillEffects::ApplyKnockback(Low, Player.Character, 300.0f));
+	TestFalse(TEXT("**nor its Weaken**"),
+			  UCataclysmSkillEffects::ApplyTagForDuration(Low, Player.Character, UCataclysmDebuffs::WeakenTag(), 3.0f));
+	TestTrue(TEXT("control: another enemy's Weaken in the same moment is laid"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Whole, Player.Character, UCataclysmDebuffs::WeakenTag(), 3.0f));
 	return true;
 }
 
@@ -602,6 +703,10 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreySomethingInTheWayTest, "Cataclysm.MawPrey.So
 	World->TimeSeconds += 0.2f;
 	TestEqual(TEXT("**and after them nothing**"), MawLoses(Player, Enemy, 20.0f), 0.0f, 0.001f);
 	TestEqual(TEXT("for the next meal"), MawPreyMeals(Player), 1);
+	TestFalse(TEXT("**and its shove does nothing to the player either**"),
+			  UCataclysmSkillEffects::ApplyKnockback(Enemy, Player.Character, 300.0f));
+	World->TimeSeconds += 0.1f;
+	TestTrue(TEXT("control: a shove of a later moment does"), UCataclysmSkillEffects::ApplyKnockback(Enemy, Player.Character, 300.0f));
 	return true;
 }
 

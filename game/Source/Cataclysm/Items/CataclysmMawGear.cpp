@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmItem.h"
@@ -34,11 +35,16 @@ float UCataclysmMawGear::ChancePercent(const ACataclysmPlayerState* State)
 	return System ? System->StatForSkill(FName(EatsGearPercentStat), FGameplayTagContainer(), 0.0f) : 0.0f;
 }
 
-bool UCataclysmMawGear::EatsTheDrop(const UWorld* World, const FCataclysmItem& Item, const UDataTable* Bases,
+bool UCataclysmMawGear::EatsTheDrop(UWorld* World, const FCataclysmItem& Item, const UDataTable* Bases,
 									const UDataTable* Affixes)
 {
 	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
 	if (!World || !UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity))
+	{
+		return false;
+	}
+	if (const ACataclysmDungeonGameMode* Floors = ACataclysmDungeonGameMode::InWorld(World);
+		Floors && Floors->IsBuildingASavedFloor())
 	{
 		return false;
 	}

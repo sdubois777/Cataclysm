@@ -1177,6 +1177,11 @@ bool UCataclysmDebuffs::HoldsImmuneAndAppliesNone(const AActor* Actor)
 bool UCataclysmDebuffs::RefusedByARow(const AActor* Instigator, const AActor* Target,
 									  const FGameplayTag& Debuff)
 {
+	// WHAT AN ATTACK LAYS BESIDE A HIT THAT THE MAW TURNED ASIDE, whatever it is: "the hit does nothing" (2026-12-22).
+	if (UCataclysmMawPrey::TurnedAHitOf(Target, Instigator))
+	{
+		return true;
+	}
 	// THE TAG FIRST, because most of what the four functions lay is asked here
 	// too and is no debuff: every buff, a stagger, a pin, a knockdown, a fear.
 	if (!IsADebuff(Debuff))

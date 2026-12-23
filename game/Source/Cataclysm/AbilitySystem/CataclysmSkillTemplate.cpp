@@ -4137,6 +4137,8 @@ void UCataclysmSkillTemplate::EndAttack()
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
 		Attacking->SetAttackBeganAtFullFervour(false);
+		// AND NO BITE IS PAID FOR BY AN ATTACK THAT IS OVER: Bite Off More of The Maw's tree (2026-12-22).
+		UCataclysmMawPrey::NoteAttackEnded(Attacking);
 		// AND NO FIRST BLOW IS PENDING: a blow after the attack is no attack's first. Seismic Slam, 2026-12-18.
 		Attacking->SetAttacksFirstHitPending(false);
 	}

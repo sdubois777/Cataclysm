@@ -61,6 +61,10 @@ struct FCataclysmMawPreyState
 
 	/** Lean: whether this character walks through enemies now because of it. */
 	bool bWalksThrough = false;
+
+	/** Whose hit was last turned aside, and when: what else that hit lays on this character does nothing either. */
+	TWeakObjectPtr<const AActor> TurnedHitOf;
+	double TurnedAtSeconds = -1.0;
 };
 
 /**
@@ -142,7 +146,8 @@ public:
 	/**
 	 * `Damage` of this character's has reached the health of `Struck`: each share of a Boss's maximum health is a piece bitten
 	 * off it, which counts as eating an Elite, twenty at the most for one Boss. Damage over time counts, because the sentence
-	 * says "taken". Answers how many pieces.
+	 * says "taken", and damage past a floor its fight holds its health at does not, because none of that is taken. BEFORE THE
+	 * HEALTH IS WRITTEN. Answers how many pieces.
 	 */
 	static int32 NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater, const AActor* Struck, float Damage);
 
@@ -173,6 +178,13 @@ public:
 	static bool TurnsTheHitAside(UCataclysmAbilitySystemComponent* Struck, AActor* Attacker, float WouldTake,
 								 float MaximumHealth);
 
+	/**
+	 * Whether a hit of `Attacker`'s on `Who` was turned aside AT THIS MOMENT. "The hit does nothing": the stun, the shove or the
+	 * debuff an attack lays beside its damage is laid in the same moment, and each asks this. An ailment needs no such question,
+	 * because a hit that dealt nothing carries none.
+	 */
+	static bool TurnedAHitOf(const AActor* Who, const AActor* Attacker);
+
 	/** Whether Iron Stomach keeps this harmful effect off `Who` now. */
 	static bool RefusesTheEffect(const AActor* Who, const FGameplayTag& Effect);
 
@@ -184,6 +196,9 @@ public:
 
 	/** Berserking has spent the bar for the attack being made now, so a bite in the same attack needs no Fervour of its own. */
 	static void NoteFervourSpentByTheAttack(UCataclysmAbilitySystemComponent* Eater, float Spent);
+
+	/** That attack is over. A bite its Fervour paid for and no hit took is gone with it. */
+	static void NoteAttackEnded(UCataclysmAbilitySystemComponent* Eater);
 
 	/** "Bite ready" beside the belly while it is, or nothing. */
 	static FString DisplayLine(const UCataclysmAbilitySystemComponent* Holder);

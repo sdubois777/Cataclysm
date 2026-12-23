@@ -28,6 +28,8 @@ PULLS = {
     "ACataclysmVoidNexusCharacter::DrawThemIn",
     # THE RAVAGER'S NEVER LETS GO, which drags a crippled enemy along (2026-12-22).
     "UCataclysmNeverLetsGo::Step",
+    # THE MAW'S DRAWN BREATH, which draws enemies weak enough to be eaten (the same day).
+    "UCataclysmBelly::DrawPrey",
 }
 
 

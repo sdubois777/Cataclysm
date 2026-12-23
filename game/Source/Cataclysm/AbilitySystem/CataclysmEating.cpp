@@ -117,10 +117,11 @@ void UCataclysmEating::MoveToWhatWasEaten(UCataclysmAbilitySystemComponent* Eate
 	{
 		return;
 	}
-	// AS A SKILL THAT GOES TO ITS PROJECTILE DOES (`UCataclysmProjectileSkill::GoToTheShot`): with no room there, not at all.
+	// AS A SKILL THAT GOES TO ITS PROJECTILE DOES (`UCataclysmProjectileSkill::GoToTheShot`): with no room there, not at all. NOR
+	// WHERE A MOVE THE PLAYER DID NOT CHOOSE MAY NOT END: over a chasm, or outside the ring of a 1 On 1.
 	const FVector Was = Self->GetActorLocation();
 	FVector Spot(Where.X, Where.Y, Was.Z);
-	if (World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
+	if (World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()) && UCataclysmMovement::AutomaticMoveMayEndAt(Self, Spot))
 	{
 		Self->TeleportTo(Spot, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
 		UCataclysmMovement::NoteRelocatedInstantly(Self, Was);
@@ -160,9 +161,13 @@ void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const 
 		Next.SkillTags = *SkillTags;
 	}
 	// FIRST BITE: "and when you do, you move to it at once". AFTER THE HIT IS OVER, with the event, because a skill may still
-	// be going through those it strikes.
-	if (bOnAnEmptyBelly && Next.CountsAsRung < 0
-		&& Eater->StatForSkill(FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f) > 0.0f)
+	// be going through those it strikes. HOWEVER IT WAS EATEN, BUT ONLY FROM AS FAR AWAY AS THE NODE SAYS, ruled on 2026-12-22: a
+	// mouth in the ground and a pull eat further away than that, and move nobody. NOR TO ONE BEHIND A WALL.
+	const AActor* Self = Eater->GetAvatarActor();
+	if (const float Metres = bOnAnEmptyBelly && Next.CountsAsRung < 0
+			? Eater->StatForSkill(FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f)
+			: 0.0f;
+		Metres > 0.0f && UCataclysmTargeting::MetresBetween(Self, Enemy) <= Metres && UCataclysmMovement::CanSee(Self, Enemy))
 	{
 		Next.MoveTo = Enemy->GetActorLocation();
 	}

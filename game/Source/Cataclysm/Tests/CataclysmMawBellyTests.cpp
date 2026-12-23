@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmNova.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Tests/CataclysmMawTestPlayer.h"
 #include "Tests/CataclysmMawTestWorld.h"
 
@@ -207,6 +208,10 @@ CATACLYSM_MAW_TEST(FCataclysmMawBellyDigestTest, "Cataclysm.MawBelly.EachMealDig
 	const float FarBefore = SingularityHealthOf(Far);
 	TestEqual(TEXT("**Bile: 100% of weapon damage for two meals**"), MawTakes(Player, Near, [&] { Digests(2); }), 1.0f, 0.02f);
 	TestEqual(TEXT("and nothing at 4.5 metres"), SingularityHealthOf(Far), FarBefore);
+	{
+		const FMawWithered Cursed(Player);
+		TestEqual(TEXT("**80% of that under Withered Touch**"), MawTakes(Player, Near, [&] { Digests(2); }), 0.8f, 0.02f);
+	}
 	ACataclysmEnemyCharacter* Dying = MawPrey(World, 0.001f);
 	Player.System->Belly.Meals.Reset();
 	Digests(1);
@@ -378,6 +383,26 @@ CATACLYSM_MAW_TEST(FCataclysmMawBellySpitTest, "Cataclysm.MawBelly.SpitItOutThro
 	Heavy();
 	TestTrue(TEXT("set-up: it kills one two metres away"), UCataclysmSkillEffects::IsDead(Dying));
 	TestTrue(TEXT("**which is not eaten**"), UCataclysmEating::SecondsSinceEaten(Player.System) > 9.0f && MawMeals(Player) == 0);
+
+	// ONE BEHIND A WALL IS PASSED OVER, and Withered Touch cuts what is spat.
+	Dying->Destroy();
+	Beside->Destroy();
+	Apart->Destroy();
+	AActor* Wall = MawWallAt(World, 2.0f, 0.0f);
+	ACataclysmEnemyCharacter* Hidden = SingularityCreatureAt(World, 4.0f, 0.0f);
+	Nearest->SetActorLocation(SingularityAreaPlace(0.0f, 6.0f));
+	const float HiddenBefore = SingularityHealthOf(Hidden);
+	MawFill(Player, 1);
+	TestEqual(TEXT("**with a nearer enemy behind a wall the one in sight takes the meal**"), MawTakes(Player, Nearest, Heavy), 1.5f,
+			  0.02f);
+	TestEqual(TEXT("**and the one behind the wall nothing**"), SingularityHealthOf(Hidden), HiddenBefore);
+	Nearest->SetActorLocation(SingularityAreaPlace(0.0f, 20.0f));
+	MawFill(Player, 1);
+	Heavy();
+	TestEqual(TEXT("**with nobody else near the meal stays**"), MawMeals(Player), 1);
+	Wall->Destroy();
+	const FMawWithered Cursed(Player);
+	TestEqual(TEXT("**and without the wall it goes there: 120% under Withered Touch**"), MawTakes(Player, Hidden, Heavy), 1.2f, 0.02f);
 	return true;
 }
 
@@ -402,6 +427,30 @@ CATACLYSM_MAW_TEST(FCataclysmMawBellyFirstBiteTest, "Cataclysm.MawBelly.FirstBit
 	TestFalse(TEXT("**with a meal nobody is eaten at 11.5**"), MawEats(*this, World, Player, 10.0f, 0, 11.5f));
 	TestTrue(TEXT("one at 2 metres is"), MawEats(*this, World, Player, 10.0f));
 	TestEqual(TEXT("**and the player stays**"), SingularityAreaMetres(Player.Character, 0.0f), 0.0f, 0.02f);
+
+	// HOWEVER IT WAS EATEN, BUT NOT FROM FURTHER AWAY: a pull and a mouth in the ground eat without a hit, at any distance.
+	const auto EatsWithoutAHit = [&](float Metres)
+	{
+		SingularityPlaceAt(Player.Character, 0.0f);
+		Player.System->Belly.Meals.Reset();
+		ACataclysmEnemyCharacter* Low = MawPrey(World, 10.0f, 0, Metres);
+		TestTrue(TEXT("set-up: it is eaten where it stands"), UCataclysmEating::EatOutright(Player.System, Low));
+		Low->Destroy();
+		return static_cast<float>(SingularityAreaMetres(Player.Character, 0.0f));
+	};
+	TestTrue(TEXT("**one eaten without a hit at 8 metres moves the player too**"), EatsWithoutAHit(8.0f) > 6.0f);
+	TestEqual(TEXT("**one eaten at 14 metres moves nobody**"), EatsWithoutAHit(14.0f), 0.0f, 0.02f);
+
+	// NOT THROUGH A WALL, AND NOT OUT OF THE RING OF A 1 ON 1.
+	AActor* Wall = MawWallAt(World, 5.0f, 0.0f);
+	TestEqual(TEXT("**nor one behind a wall, which is eaten all the same**"), EatsWithoutAHit(8.0f), 0.0f, 0.02f);
+	Wall->Destroy();
+	ACataclysmEnemyCharacter* Carrier = SingularityCreatureAt(World, 0.0f, 3.0f);
+	if (TestNotNull(TEXT("set-up: a ring of 6 metres round the player"),
+					ACataclysmOneOnOneArena::Raise(Carrier, Player.Character, FVector::ZeroVector, 600.0f)))
+	{
+		TestEqual(TEXT("**nor one outside the ring**"), EatsWithoutAHit(9.0f), 0.0f, 0.02f);
+	}
 	return true;
 }
 
@@ -524,7 +573,18 @@ CATACLYSM_MAW_TEST(FCataclysmMawBellyAllOfItTest, "Cataclysm.MawBelly.AllOfItSpi
 	{
 		TestEqual(FString::Printf(TEXT("**and number %d from the player %g%%**"), Index + 1, Taken[Index] * 100.0f),
 				  (Before[Index] - SingularityHealthOf(Others[Index])) / MawWeapon(Player), Taken[Index], 0.1f);
+		Others[Index]->Destroy();
 	}
+
+	// AN ENEMY BEHIND A WALL EMPTIES NO BELLY, and Withered Touch cuts what is spat.
+	SingularityPlaceAt(First, 4.0f);
+	AActor* Wall = MawWallAt(World, 2.0f, 0.0f);
+	MawFill(Player, 10);
+	TestEqual(TEXT("**one behind a wall takes nothing**"), MawTakes(Player, First, Act), 0.0f, 0.001f);
+	TestEqual(TEXT("**and the ten meals stay**"), MawMeals(Player), 10);
+	Wall->Destroy();
+	const FMawWithered Cursed(Player);
+	TestEqual(TEXT("**without the wall it takes them: 720% under Withered Touch**"), MawTakes(Player, First, Act), 7.2f, 0.1f);
 	return true;
 }
 

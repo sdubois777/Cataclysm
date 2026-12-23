@@ -19868,7 +19868,11 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 	// run record put the clock's dungeon back, and its day, part day and days owed already hold every floor walked.
 	bOnTheDarkFloor = bOnTheDarkFloorSaved;
 	DarkFloorFellFrom = bOnTheDarkFloorSaved ? DarkFloorFellFromSaved : 0;
-	GoToFloor(Floor);
+	{
+		// AND NOTHING IT LAYS OUT IS EATEN by The Maw: each load would roll again for permanent attribute points (2026-12-22).
+		const TGuardValue<bool> Building(bBuildingASavedFloor, true);
+		GoToFloor(Floor);
+	}
 
 	// AND THE WALK'S COUNTERS, AFTER THE FLOOR IS BUILT: its start added to some of them, and the saved counts
 	// already hold that floor's additions. Issue #753, Group 1.

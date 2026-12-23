@@ -824,9 +824,11 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 			continue;
 		}
 
-		// THE MAW MAY EAT IT BEFORE IT REACHES THE FLOOR (2026-12-22), and so before any loot filter.
+		// THE MAW MAY EAT IT BEFORE IT REACHES THE FLOOR (2026-12-22), and so before any loot filter. IT COUNTS AS GIVEN: the
+		// points came instead of it, so no caller replaces it.
 		if (UCataclysmMawGear::EatsTheDrop(World, Item, Bases, Affixes))
 		{
+			++Spawned;
 			continue;
 		}
 

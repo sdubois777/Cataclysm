@@ -4502,8 +4502,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributeP
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 	TEXT("Cataclysm.ShowAttributes"),
-	TEXT("List the eight attributes: points spent, and what each is worth after "
-		 "the gear affixes that increase it."),
+	TEXT("List the eight attributes: points spent, points The Maw has eaten that "
+		 "count now, and what each is worth after the gear affixes that increase it."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -4520,16 +4520,18 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 			const UAbilitySystemComponent* ASC = Character->GetAbilitySystemComponent();
 			const FCataclysmAttributePoints& Spent =
 				PlayerState->GetSpentAttributePoints();
+			const FCataclysmAttributePoints Counted = PlayerState->AttributePointsThatCount();
 
 			Ar.Logf(TEXT("%d of %d attribute points spent."),
 					Spent.Total(), PlayerState->AttributePointsAvailable());
-			Ar.Log(TEXT("  attribute       spent   after gear"));
+			Ar.Log(TEXT("  attribute       spent   eaten   after gear"));
 
 			for (const FString& Name : FCataclysmAttributePoints::Names())
 			{
-				// SPENT AND RESOLVED SIDE BY SIDE, because the difference
-				// between them IS what the eight attribute affixes do. Equal
-				// numbers mean no gear is increasing that attribute.
+				// SPENT, EATEN AND RESOLVED SIDE BY SIDE, because what the
+				// last is above the other two together IS what the eight
+				// attribute affixes do. Equal means no gear is increasing
+				// that attribute.
 				const FGameplayAttribute* Attribute =
 					UCataclysmPlayerClassStats::StatToAttribute().Find(Name);
 				const float Resolved =
@@ -4537,8 +4539,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 						? ASC->GetNumericAttribute(*Attribute)
 						: 0.0f;
 
-				Ar.Logf(TEXT("  %-14s %5d   %10.2f"),
-						*Name, Spent.PointsIn(Name), Resolved);
+				Ar.Logf(TEXT("  %-14s %5d   %5d   %10.2f"),
+						*Name, Spent.PointsIn(Name), Counted.PointsIn(Name) - Spent.PointsIn(Name), Resolved);
 			}
 		}));
 

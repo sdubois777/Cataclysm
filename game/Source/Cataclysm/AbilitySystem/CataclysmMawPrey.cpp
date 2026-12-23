@@ -73,6 +73,13 @@ namespace
 		const UWorld* World = Eater ? Eater->GetWorld() : nullptr;
 		return World ? World->GetTimeSeconds() : 0.0;
 	}
+
+	/** A hit of `Attacker`'s has just been turned aside. See `UCataclysmMawPrey::TurnedAHitOf`. */
+	void MawPreyNoteTurned(UCataclysmAbilitySystemComponent* Struck, const AActor* Attacker)
+	{
+		Struck->MawPrey.TurnedHitOf = Attacker;
+		Struck->MawPrey.TurnedAtSeconds = MawPreyNow(Struck);
+	}
 }
 
 void UCataclysmMawPrey::NotePulled(AActor* Puller, AActor* Enemy)
@@ -117,11 +124,17 @@ int32 UCataclysmMawPrey::NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater
 {
 	const ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Struck);
 	const float Percent = Damage > 0.0f && Boss && Boss->IsBoss() ? MawPreyStat(Eater, BossPercentPerBiteStat) : 0.0f;
-	const UAbilitySystemComponent* Theirs = Percent > 0.0f ? UCataclysmTargeting::AbilitySystemOf(Struck) : nullptr;
+	UCataclysmAbilitySystemComponent* Theirs =
+		Percent > 0.0f ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Struck)) : nullptr;
 	const float PerBite = Theirs
 		? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * Percent / 100.0f
 		: 0.0f;
-	if (PerBite <= 0.0f)
+	// NO MORE THAN ITS HEALTH CAN LOSE: the Psyker is held at 31% until it falls, and what goes past that takes nothing.
+	const float Taken = PerBite > 0.0f
+		? FMath::Min(Damage,
+					 Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) - Boss->HealthItCannotFallBelow())
+		: 0.0f;
+	if (Taken <= 0.0f)
 	{
 		return 0;
 	}
@@ -135,7 +148,7 @@ int32 UCataclysmMawPrey::NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater
 		Found = &Bosses.AddDefaulted_GetRef();
 		Found->Boss = Struck;
 	}
-	Found->Taken += Damage;
+	Found->Taken += Taken;
 
 	// TWENTY AT THE MOST FOR ONE BOSS, which is its whole health: one that heals gives no more. COUNTED BEFORE ANYTHING IS PAID,
 	// because what a bite sets off may take more health from the same Boss.
@@ -143,6 +156,15 @@ int32 UCataclysmMawPrey::NoteHealthTaken(UCataclysmAbilitySystemComponent* Eater
 	const int32 New =
 		FMath::Max(0, FMath::Min(Most, FMath::FloorToInt32(Found->Taken / PerBite + UE_KINDA_SMALL_NUMBER)) - Found->Bites);
 	Found->Bites += New;
+	// THE HIT'S OWN RESULT IS PUT BACK AFTER THEM, as `NoteHit` does: a full belly digests at once, and Bile may strike this Boss.
+	const FCataclysmDamageResult OfTheHit = Theirs->GetLastResolvedHit();
+	ON_SCOPE_EXIT
+	{
+		if (New > 0)
+		{
+			Theirs->RecordResolvedHit(OfTheHit);
+		}
+	};
 	for (int32 Each = 0; Each < New; ++Each)
 	{
 		UCataclysmEating::NoteEatenAs(Eater, Struck, UCataclysmEating::EliteRung);
@@ -161,7 +183,9 @@ void UCataclysmMawPrey::NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor*
 	{
 		return;
 	}
-	const float Weapon = UCataclysmSkillEffects::WeaponDamageOf(Eater);
+	// A SHARE OF IT IS THIS CHARACTER'S OWN DAMAGE, so Withered Touch cuts it. Gnaw's 3% of the enemy's health is not.
+	const float Weapon =
+		UCataclysmSkillEffects::WeaponDamageOf(Eater) * UCataclysmSkillEffects::KeptUnderWitheredTouch(Self);
 
 	// THE HIT'S OWN RESULT IS PUT BACK AT THE END: whoever dealt it reads the last one on record as its own, and both rules below
 	// deal damage to the same enemy inside the hit.
@@ -373,6 +397,7 @@ bool UCataclysmMawPrey::TurnsTheHitAside(UCataclysmAbilitySystemComponent* Struc
 	if (const float Metres = MawPreyStat(Struck, EatsWhoHitsStat); Metres > 0.0f && Attacker
 		&& UCataclysmTargeting::MetresBetween(Self, Attacker) <= Metres && UCataclysmEating::EatOutright(Struck, Attacker))
 	{
+		MawPreyNoteTurned(Struck, Attacker);
 		return true;
 	}
 
@@ -389,7 +414,16 @@ bool UCataclysmMawPrey::TurnsTheHitAside(UCataclysmAbilitySystemComponent* Struc
 		return false;
 	}
 	Struck->StartWait(Clock, Every);
+	MawPreyNoteTurned(Struck, Attacker);
 	return true;
+}
+
+bool UCataclysmMawPrey::TurnedAHitOf(const AActor* Who, const AActor* Attacker)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Who));
+	return Holder && Attacker && Holder->MawPrey.TurnedAtSeconds >= 0.0 && Holder->MawPrey.TurnedHitOf == Attacker
+		&& Holder->MawPrey.TurnedAtSeconds == MawPreyNow(Holder);
 }
 
 bool UCataclysmMawPrey::RefusesTheEffect(const AActor* Who, const FGameplayTag& Effect)
@@ -425,6 +459,15 @@ void UCataclysmMawPrey::NoteFervourSpentByTheAttack(UCataclysmAbilitySystemCompo
 	if (Eater && Spent > 0.0f && Eater->MawPrey.bBiteReady)
 	{
 		Eater->MawPrey.bBitePaid = true;
+	}
+}
+
+void UCataclysmMawPrey::NoteAttackEnded(UCataclysmAbilitySystemComponent* Eater)
+{
+	if (Eater && Eater->MawPrey.bBitePaid)
+	{
+		Eater->MawPrey.bBitePaid = false;
+		Eater->MawPrey.bBiteReady = false;
 	}
 }
 

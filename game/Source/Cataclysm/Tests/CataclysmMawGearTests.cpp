@@ -6,11 +6,21 @@
 
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
+#include "DayClock/CataclysmDayClock.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Empire/CataclysmDungeonKind.h"
+#include "Empire/CataclysmEmpireMap.h"
+#include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmSurge.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmHoard.h"
 #include "Items/CataclysmMawGear.h"
+#include "Player/CataclysmGameInstance.h"
+#include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmMawTestPlayer.h"
+#include "Tests/CataclysmTestRun.h"
 
 /**
  * The Maw's passive tree, step 4 of 4 (2026-12-22): "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten
@@ -42,6 +52,16 @@ namespace CataclysmMawGearTest
 		UCataclysmDropSpawner::SpawnDropsFor(World, 0, 0.0f, 0.0f, FVector::ZeroVector, Stream, false, false, Count, 0, 0.0f, Rarity,
 											 1.0f, false, 1.0f, Rarity, false, 1, /*RarityTierGiven=*/8);
 		return MawGearLying(World) - Before;
+	}
+
+	/** What `SpawnDropsFor` answers for one such piece: how many it gave. */
+	int32 MawGearGiven(UWorld* World, float Roll)
+	{
+		const TGuardValue<TOptional<float>> Rolled(UCataclysmMawGear::RollForTests, Roll);
+		FRandomStream Stream(41);
+		return UCataclysmDropSpawner::SpawnDropsFor(World, 0, 0.0f, 0.0f, FVector::ZeroVector, Stream, false, false, 1, 0, 0.0f,
+													ECataclysmRarity::Legendary, 1.0f, false, 1.0f, ECataclysmRarity::Legendary, false, 1,
+													/*RarityTierGiven=*/8);
 	}
 
 	int32 MawGearPoints(const FSingularityPlayer& Player) { return Player.State->GetEatenAttributePoints().Total(); }
@@ -168,6 +188,9 @@ CATACLYSM_MAW_TEST(FCataclysmMawGearPlacesTest, "Cataclysm.MawGear.TheHoardAndAS
 	const int32 Before = MawGearPoints(Player);
 	TestEqual(TEXT("**a low one eats all three**"), Hoard(0.0f), 0);
 	TestEqual(TEXT("**each at a Cataclysmic piece's four points**"), MawGearPoints(Player) - Before, 12);
+	// A PIECE EATEN WAS GIVEN, so whoever asked for one, as the hidden chamber's reward does, gives no other in its place.
+	TestEqual(TEXT("control: a piece that lies on the floor counts as one"), MawGearGiven(World, 0.9f), 1);
+	TestEqual(TEXT("**and so does one that is eaten**"), MawGearGiven(World, 0.0f), 1);
 
 	// WHAT A CORRUPTED STALKER WORE, on the same draw with and without.
 	FCataclysmStalkerEntry Entry;
@@ -214,6 +237,84 @@ CATACLYSM_MAW_TEST(FCataclysmMawGearPlacesTest, "Cataclysm.MawGear.TheHoardAndAS
 			World, FVector::ZeroVector, Stalker->WornPieces()[Index], NAME_None, 0));
 	}
 	TestEqual(TEXT("**and feeds nobody**"), MawGearPoints(Player), Points);
+	return true;
+}
+
+CATACLYSM_MAW_TEST(FCataclysmMawGearSavedFloorTest, "Cataclysm.MawGear.AFloorBuiltAgainFromASaveFeedsNobodyASecondTime")
+{
+	using namespace CataclysmMawGearTest;
+	CATACLYSM_MAW_PLAYER();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
+	UCataclysmGameInstance* Instance = NewObject<UCataclysmGameInstance>();
+	World->SetGameInstance(Instance);
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon"), Mode))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	Player.State->SetCataclysmOrderSeed(24681357);
+	Player.State->SetDifficultyTier(8);
+	UCataclysmEmpireRun* Run = Instance->BeginACharactersEmpireRun(31, Player.State->GetCataclysmOrderSeed(),
+																   ECataclysmSurgeMode::Static, /*LethalityRung=*/0, /*Tier=*/8);
+	const FCataclysmCity* Outpost = Run && Run->Map ? Run->Map->Cities.FindByPredicate([](const FCataclysmCity& City)
+		{ return City.Tier == ECataclysmCityTier::Outpost && !City.bFallen; }) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a city for the dungeon"), Outpost))
+	{
+		return false;
+	}
+	// A DUNGEON OF THREE FLOORS WHOSE ONE MODIFIER LAYS TWO PILES OF GEAR ON EACH: Luxury Hoarders.
+	Run->AdvanceDay();
+	Run->Dungeons.Empty();
+	Run->Clock->Timers.Empty();
+	FCataclysmDungeon Placed;
+	Placed.DungeonId = Run->NextDungeonId++;
+	Placed.Type = ECataclysmDungeonType::Basic;
+	Placed.SpawnedDay = Run->Day();
+	Placed.CityId = Outpost->CityId;
+	Placed.CityTier = Outpost->Tier;
+	Placed.Floors = 3;
+	Placed.WalkDays = 3.0f;
+	Placed.ResolveDays = 100.0f;
+	Placed.Modifiers = {FName(UCataclysmDungeonModifierEffects::LuxuryHoardersKey)};
+	Run->Dungeons.Add(Placed);
+	if (!TestTrue(TEXT("set-up: its clock runs"), Run->Clock->AddDungeon(Placed.DungeonId, Placed.Floors)
+				&& Run->Clock->SetResolveDays(Placed.DungeonId, Placed.ResolveDays)))
+	{
+		return false;
+	}
+
+	// SO MUCH MORE LOOT OF SO MUCH BETTER A RARITY that the first floor holds some piece the Maw can eat, whatever the seed.
+	Player.Take({{MawFervour, 1, 0}});
+	const auto MuchLoot = [&Player]
+	{
+		Player.Set(NodeCombat::GetMagicFindAttribute(), 1000.0f);
+		Player.Set(NodeCombat::GetLootQuantityAttribute(), 1000.0f);
+	};
+	MuchLoot();
+	const TGuardValue<TOptional<float>> Rolled(UCataclysmMawGear::RollForTests, 0.0f);
+	if (!TestTrue(TEXT("set-up: the dungeon is entered"), Mode->EnterEmpireDungeon(Placed.DungeonId))
+		|| !TestEqual(TEXT("set-up: two piles are laid"), Mode->LuxuryHoardsNow().Num(), 2))
+	{
+		return false;
+	}
+	const int32 Eaten = MawGearPoints(Player);
+	const int32 Lying = MawGearLying(World);
+	TestTrue(TEXT("control: pieces of a floor entered for the first time are eaten"), Eaten > 0);
+
+	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
+	Mode->LeaveEmpireDungeon();
+	const int32 Kept = MawGearPoints(Player);
+	MuchLoot();
+	if (!TestTrue(TEXT("set-up: and the walk is taken up again on that floor"),
+				  Mode->ResumeEmpireDungeon(Placed.DungeonId, 1, false, 0, &Walk))
+		|| !TestEqual(TEXT("set-up: with its two piles"), Mode->LuxuryHoardsNow().Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**a floor built again from a save feeds nobody**"), MawGearPoints(Player), Kept);
+	TestTrue(TEXT("**what would have been eaten lies there**"), MawGearLying(World) > Lying);
+	TestFalse(TEXT("and only while it is built"), Mode->IsBuildingASavedFloor());
 	return true;
 }
 

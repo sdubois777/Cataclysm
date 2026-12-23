@@ -6005,6 +6005,12 @@ float UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
 bool UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(
 	const AActor* Instigator, const AActor* Target)
 {
+	// AND WHAT AN ATTACK LAYS BESIDE A HIT THAT THE MAW TURNED ASIDE (2026-12-22), asked here because every stun, shove,
+	// knockdown, fear, silence and taunt asks this first.
+	if (UCataclysmMawPrey::TurnedAHitOf(Target, Instigator))
+	{
+		return true;
+	}
 	const UCataclysmAbilitySystemComponent* Applier =
 		Cast<UCataclysmAbilitySystemComponent>(
 			UCataclysmTargeting::AbilitySystemOf(Instigator));

@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmHealthDebt.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -45,6 +46,21 @@ namespace
 		return Near;
 	}
 
+	/** The same without those behind a wall: whom a meal may be thrown at, because the game chooses that enemy and not the player. */
+	TArray<AActor*> EnemiesSeenNear(const AActor* Self, float Metres)
+	{
+		TArray<AActor*> Near = EnemiesNear(Self, Metres);
+		Near.RemoveAll([Self](const AActor* Enemy) { return !UCataclysmMovement::CanSee(Self, Enemy); });
+		return Near;
+	}
+
+	/** This per cent of the character's weapon damage, which Withered Touch cuts as it cuts all damage of the character's own. */
+	float OfWeaponDamage(const UCataclysmAbilitySystemComponent* Eater, float Percent)
+	{
+		return UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Eater))
+			* UCataclysmSkillEffects::KeptUnderWitheredTouch(Eater->GetAvatarActor());
+	}
+
 	/**
 	 * A meal lands at `Where`: `Percent` of weapon damage to every enemy within two metres of it. NOT A HIT, and an enemy it
 	 * kills is the character's kill and is not eaten. `Struck`, when given, counts what each enemy has had and stops at three.
@@ -53,8 +69,7 @@ namespace
 				 TMap<const AActor*, int32>* Struck = nullptr)
 	{
 		AActor* Self = Eater->GetAvatarActor();
-		const float Amount =
-			UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Eater));
+		const float Amount = OfWeaponDamage(Eater, Percent);
 		int32 Landed = 0;
 		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
 				 Self->GetWorld(), Self, Where, UCataclysmBelly::SpitSplashMetres * UCataclysmNova::CentimetresPerMetre))
@@ -85,7 +100,9 @@ namespace
 		const float Percent = FCataclysmStatConditions::FromHealth(
 			UCataclysmHealthDebt::HealthCounted(Theirs),
 			Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())).HealthPercent;
-		return Percent >= 0.0f && Percent < UCataclysmEating::LimitPercent(Eater, Enemy);
+		// THE MOST THE LIMIT CAN BE COMES FIRST, because Drawn Breath asks this of every enemy near in every frame.
+		return Percent >= 0.0f && Percent < UCataclysmEating::MostLimitPercent
+			&& Percent < UCataclysmEating::LimitPercent(Eater, Enemy);
 	}
 }
 
@@ -214,7 +231,7 @@ void UCataclysmBelly::NoteSkillUse(UCataclysmAbilitySystemComponent* Eater, cons
 		{
 			return;
 		}
-		const TArray<AActor*> Near = EnemiesNear(Self, SpitReachMetres);
+		const TArray<AActor*> Near = EnemiesSeenNear(Self, SpitReachMetres);
 		FCataclysmMeal Meal;
 		if (!Near.IsEmpty() && TakeNewest(Eater, Meal))
 		{
@@ -290,7 +307,7 @@ int32 UCataclysmBelly::SpitAll(UCataclysmAbilitySystemComponent* Eater)
 	{
 		return 0;
 	}
-	const TArray<AActor*> Near = EnemiesNear(Self, SpitsAllReachMetres);
+	const TArray<AActor*> Near = EnemiesSeenNear(Self, SpitsAllReachMetres);
 	if (Near.IsEmpty())
 	{
 		return 0;
@@ -367,7 +384,7 @@ void UCataclysmBelly::DealDigestDamage(const UCataclysmAbilitySystemComponent* E
 	{
 		UCataclysmNova::ReleaseAround(
 			Eater->GetAvatarActor(),
-			UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Eater)),
+			OfWeaponDamage(Eater, Percent),
 			DigestDamageMetres, TEXT("Bile"));
 	}
 }

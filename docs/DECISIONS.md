@@ -16,6 +16,9 @@ stay through a reset of the attributes, and are saved with the character. Three 
 **JUDGEMENTS**, the building session's.
 - **A drop is what the game makes: from a creature, a reward or a chest, the last boss's hoard, and what a Corrupted Stalker wore.** What a
   player puts on the floor, and what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten.
+- **A floor that is built again from a saved walk feeds nobody**, though it lays its piles and its special creatures' gear out anew. Otherwise
+  leaving the game and coming back would roll the same pieces a second time, and the points are for ever.
+- **A piece that is eaten counts as given.** What promises one piece, as the hidden chamber's reward does, gives no other in its place.
 - **Pieces that a boss always drops can be eaten too**, because "each dropped piece" names no exception.
 - **The rarity is that of the piece as it drops.** A crafting material and a gem are no gear.
 - **The line stays on screen for 8 seconds**, as long as the line about the cost of a death. Several pieces are named one after the other.
@@ -42,6 +45,8 @@ reads, `CataclysmMawPrey`.
 - **A skill pulls (3) by a pull, or by ground it leaves that draws enemies in.** A push does not count, nor does Drawn Breath, which is a
   choice of this tree and no skill. The one second begins again at each moment of a steady pull. While it runs, a hit eats that enemy from
   any distance too.
+- **The line of a tether pulls (3) while it drags its two enemies.** The coordinating session's ruling of 2026-12-22. An enemy that its line
+  holds without dragging is not pulled.
 - **Carrion (5) eats a dead body once.** The kill still belongs to whoever made it: a companion's kill stays the companion's, and the Maw
   gets the meal and the Fervour of eating.
 - **Five Courses (6) counts a piece bitten off a Boss**, because that counts as eating an Elite. It also returns every charge of a skill
@@ -50,7 +55,8 @@ reads, `CataclysmMawPrey`.
   and the one longest on the character is the one laid or renewed longest ago.
 - **Bite Through (10) counts everything the character takes from the Boss's health**, damage over time and damage that is no hit included. A
   Boss has twenty pieces however often it heals. A piece is worth an Elite everywhere: its Fervour, its meals with Rich Meat, They Watched and
-  the nodes that ask for an Elite eaten. First Bite moves nobody for it.
+  the nodes that ask for an Elite eaten. First Bite moves nobody for it. Damage that a Boss does not lose, because it is held at a share of
+  its health until something else happens, bites nothing off.
 - **Gnaw (11) has one clock for the character and not one for each enemy.** When the same hit eats the enemy, Gnaw does nothing, so it never
   takes a meal away. Its damage helps the hit to bring an enemy below the limit.
 - **Lean (14) lets the character walk out of an enemy it stands in** when the belly stops being empty. Until then it still passes.
@@ -62,7 +68,13 @@ reads, `CataclysmMawPrey`.
   open. A skill that strikes one place ten times a second leaves one mouth.
 - **Bite Off More (23) is ready from the moment the bar is full until a hit uses it.** Hunger takes from a full bar within a quarter of a
   second, so "at full Fervour" asked at the hit alone would hardly ever hold in a dungeon. The screen says "Bite ready" beside the belly. A
-  Berserker's Berserking that spends the same bar on the same attack pays for both. The 1,000% on a Boss is no hit.
+  Berserker's Berserking that spends the same bar on the same attack pays for both; when that attack strikes nobody it can eat, the bite is
+  spent with it and does not wait for a later one. The 1,000% on a Boss is no hit.
+- **A hit that was turned lays nothing either**: no stun, knockdown, shove, fear or silence, no harmful effect and no damage over time. For
+  Eat the Hand (15) the page says "the hit does nothing", and the coordinating session ruled on 2026-12-22 that this means all of it.
+  Something in the Way (19) is built the same.
+- **Withered Touch lowers what these two deal, as it lowers the character's other damage**: Gnaw's share of weapon damage, and the 1,000%.
+  Gnaw's 3% of the enemy's own health stays.
 - **Swallowed Pain (24) forgets only what it put off itself.** What an enchantment or another tree put off stays owed.
 
 **NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the first entry below. They settle no number here.
@@ -102,7 +114,13 @@ want an empty belly. So every one of the 55 small nodes works, but for the gear 
 - **It happens by itself**, whenever the belly is full and an enemy is within 12 metres.
 - **Jaws of the Abyss and Bile strike what they kill as the player's kill.** Jaws eats it, so it is a meal and pays Fervour; what Bile kills
   is not eaten.
-- **First Bite moves the player with the check a teleport makes for room.** Where there is none the enemy is eaten and the player stays.
+- **While the belly is empty, First Bite moves the player to every enemy eaten at most 12 metres away, however it was eaten.** The
+  coordinating session's ruling of 2026-12-22. One eaten further away, by a pull or a mouth in the ground, moves nobody.
+- **It moves nobody through a wall, over a chasm or out of the ring of a 1 On 1**, and not where there is no room, by the check a teleport
+  makes. The enemy is eaten all the same and the player stays.
+- **Spit It Out and All of It choose only enemies in the character's sight.** One behind a wall is passed over, and with nobody else near the
+  meals stay in the belly. What splashes, and what Bile and Jaws of the Abyss strike, asks for no sight, as before.
+- **Withered Touch lowers Bile, Spit It Out and All of It**, because they are the character's own damage.
 - **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
   drawn, because it cannot be eaten.
 
