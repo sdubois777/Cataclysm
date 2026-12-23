@@ -2,10 +2,10 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first seventeen are written
+## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first thirty-two are written
 
-**SAID FIRST.** Seventeen of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 42 are not in
-the game.
+**SAID FIRST.** Thirty-two of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 27 are not
+in the game.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
 changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread
@@ -26,7 +26,7 @@ the session that wrote the lines and accepted by the coordinating session.
 
 **NONE OF THEM REACHES A PLAYER BEFORE ITS LOOK IS IN THE GAME**, ruled by the coordinating session 2026-12-23, so that the rules
 can land before the pictures. The Enchantments sheet has a new column, "Waits For Its Look". A benefit marked `yes` there is rolled by no
-drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All seventeen are marked. The mark
+drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All thirty-two are marked. The mark
 comes off row by row: `LOOK_IS_IN_THE_GAME` in `tools/apply_void_skill_enchantments_2026_12_23.py`.
 
 **ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
@@ -53,7 +53,7 @@ seconds, so inside the rule the last drag moved them a few centimeters, and "dra
 grows with area of effect. The Singularity's
 Inversion turns those of Beckon and Weight into pushes, and not those of Swallow, Crush and Snatch, which pull before they strike.
 
-**WHAT READING THE CODE CORRECTED THE SAME DAY**, before any player had them. Four readers and a checker read the seventeen, and the
+**WHAT READING THE CODE CORRECTED THE SAME DAY**, before any player had them. Four readers and a checker read the first seventeen, and the
 coordinating session ruled on what they found:
 
 - Snatch takes the enemies nearest its user first, so one standing in the way of another is not left where it stood.
@@ -64,10 +64,34 @@ coordinating session ruled on what they found:
 - With the Singularity's Heaviest Body, Crush strikes where the enemies were drawn to, and Snatch still brings them to its user.
 - The sentences of Swallow and Rip Away now say what a Boss does, as the page the owner approved said beside them.
 
-**THE NUMBERS** are first guesses. No number of these seventeen is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
-could be read, and none of these seventeen comes from it.
+**FIFTEEN MORE ARE ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES.** Every stat is new. The second column is what the sentence
+leaves open; each entry there is the session's judgement.
 
-**TESTS.** `Cataclysm.VoidSkillEnchantment.` and `Cataclysm.VoidDragEnchantment.` wear each of them from the game's own table, use
+| Skill | What was decided | Stat |
+|---|---|---|
+| Swallowed Light | its store bursts however the buff ends, but not by its holder's death; each enemy takes the whole of it; it is not a hit | `store_bursts_at_end_within_metres` |
+| Swallowed Light | the swallowed shot counts with the damage it was sent with, before armor; swallowed with a full store too | `buff_swallows_a_shot_within_metres`, `buff_swallowed_shot_stores_percent` |
+| Fall Inward | one the landing kills counts as dragged; a use that drags fewer starts the count again; mana is paid each time | `movement_ready_again_dragging`, `movement_ready_again_times` |
+| Hollow Edge | the 6 meters are measured from where the dead enemy was last seen alive | `hits_again_passes_on_within_metres` |
+| Absent Cut | the nearest first, whoever laid the splinter; a cut lays none and has none of the damage from behind | `strike_also_cuts_splintered_most`, `strike_also_cuts_splintered_within_metres`, `strike_also_cuts_splintered_percent` |
+| Appetite | the health passed on is not a hit, so it never kills a third by the same rule | `kill_below_passes_health_within_metres` |
+| Swallow | an ordinary fear, with its rule of five seconds; its sentence says that a Boss does not run | `kill_frightens_within_metres`, `kill_frightens_seconds` |
+| Unmaking | the increased damage taken passes too, and the curse passes on again when the next one dies | `curse_passes_on_within_metres`, `curse_passes_on_seconds` |
+| Null Bolt | turns again after every enemy it passes through | `projectile_seeks_unsplintered` |
+| Silence | one the blow kills was never silenced and does not scream; a scream silences nobody | `silence_ends_in_a_scream_within_metres`, `silence_scream_percent`, `silence_screams_taken_most` |
+| Dread Whisper | still a fear for every rule; the skill's own text names the Boss | `fear_draws_to_its_user` |
+| Shard Rain | again after every kill, never to one it has struck | `projectile_flies_on_after_a_kill_metres` |
+| Many Arms | whoever kills them; attack speed shortens an added half second as the others | `strike_lashes_added_by_deaths` |
+| Feeding Dark | once for each enemy, whoever wounds it; one that dies from above half pays both | `aura_pays_below_half_health_percent` |
+| Feeding Dark | every Support skill running on its user or on the ground, not a curse on an enemy | `aura_deaths_lengthen_support_seconds`, `aura_deaths_lengthen_support_most_seconds` |
+
+**A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
+and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
+
+**THE NUMBERS** are first guesses. No number of these thirty-two is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read. One of the thirty-two comes from it: Swallowed Light swallows a projectile, as Black Hole absorbs them.
+
+**TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.` and `Cataclysm.VoidDeathEnchantment.` wear each of them from the game's own table, use
 the skill, and have the same use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments.py` holds the workbook rows. The
 fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that both files use
 them.

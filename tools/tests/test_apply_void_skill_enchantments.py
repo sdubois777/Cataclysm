@@ -318,9 +318,10 @@ def test_they_are_the_pool_s_sentences_and_weights():
 @pytest.mark.parametrize("index, skill", list(enumerate(SKILLS)))
 def test_each_scope_names_its_one_skill(index, skill):
     """The script's own scope, read against `game/Data/WeaponSkills.csv`: every skill carrying all its tags is the one
-    named."""
+    named. A row of a creature's own weapon, `Void_Stalker_Aura`, is left out: no player can hold it, and nobody else wears gear."""
     with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8-sig", newline="") as handle:
         skills = list(csv.DictReader(handle))
     required = {tag.strip() for tag in script.SKILL_ENCHANTMENTS[index].skill_tags.split(",")}
-    reached = [row["SkillName"] for row in skills if required <= {tag.strip() for tag in row["Tags"].split(",")}]
+    reached = [row["SkillName"] for row in skills
+               if row["WeaponType"] != "Stalker" and required <= {tag.strip() for tag in row["Tags"].split(",")}]
     assert reached == [skill], reached

@@ -9,7 +9,8 @@ enchantment already uses, given to a Void skill. AND ELEVEN THAT DRAG MORE, OR T
 one: Collapse, Dark Star (two), Vanishing Point, Beckon, Swallow, Crush, Many Arms, Snatch, Weight and Dent.
 AND FIFTEEN ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES, every stat of them new: Swallowed Light (two), Fall
 Inward, Hollow Edge, Absent Cut, Appetite, Swallow, Unmaking, Null Bolt, Silence, Dread Whisper, Shard Rain, Many Arms and
-the aura Feeding Dark (two), whose scope is its two tags, because every weapon has it.
+the aura Feeding Dark (two). ITS SCOPE is the two tags that name a damage type's aura, because every weapon has it.
+The Void has a second aura, Undertow, which is Ysolde the Starless's alone and which no player can hold.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
 is the skill's three tags in `game/Data/WeaponSkills.csv`, weapon, element and slot, and reaches exactly one skill.
@@ -207,7 +208,8 @@ SKILL_ENCHANTMENTS = (
         (_flat("kill_below_passes_health_within_metres", 4),)),
     SkillEnchantment(
         "VOI-FST-U-2",
-        "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds",
+        "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds. A Boss "
+        "does not run",
         3, "Item.Weapon.Fist, Element.Void, Slot.Ultimate",
         (_flat("kill_frightens_within_metres", 8),
          _flat("kill_frightens_seconds", 2))),
