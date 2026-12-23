@@ -29,9 +29,11 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmPotions.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -18393,6 +18395,12 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 		return false;
 	}
 	++EchoChamberCopiesMade;
+	// A FIGURE OF EMBERS MAKES THE COPY (2026-12-23), so that it is seen which way it goes. For a skill that has effects of its own.
+	const ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player);
+	if (Body && FCataclysmSkillVisuals::HasOwn(Skill.RowName))
+	{
+		FCataclysmSkillBodies::Ghost(*Body, EchoChamberPendingAim, Skill.RowName, FName(Skill.DamageType));
+	}
 
 	// "IT CAN ALSO HIT YOU, DEALING A SMALL AMOUNT OF DAMAGE": only when the player stands inside the copy's area,
 	// ruled 2026-10-05; see `EchoChamberKey`. Dealt as the player's own direct damage to themselves, which their

@@ -1,0 +1,441 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTerrain.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * AS LARGE AS WHAT IT STRIKES. The owner asked on 2026-12-23 for the new effects to be tried with "aoe scaling from just the base aoe
+ * stat". So a player WEARS that stat, in gems on a helm, and uses every skill that draws effects of its own at 100, 150 and 200 percent.
+ * The radius a skill should have is worked out here from its row and that percent, and compared with what is drawn, with the ground and
+ * the terrain it leaves, and with which of two enemies is struck: one just inside it and one just outside.
+ */
+namespace CataclysmSkillLooksAreaTest
+{
+	constexpr float M = 100.0f;
+
+	struct FWearer
+	{
+		FWearer(UWorld* World, const FString& Weapon, int32 Gems)
+		{
+			State = World->SpawnActor<ACataclysmPlayerState>();
+			APlayerController* Controller = World->SpawnActor<APlayerController>();
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (!State || !Controller || !Character)
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Character);
+			State->SetCreationChoice(FName(*Weapon), FName(TEXT("Demonic")));
+			State->SetLevelAndExperience(100, 0);
+			System = State->GetCataclysmAbilitySystemComponent();
+			UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+			if (!System || !Equipment)
+			{
+				return;
+			}
+			FCataclysmItem Held;
+			Held.Base = FName(*(TEXT("Weapon_") + Weapon));
+			Held.DamageTypes = {FName(TEXT("Demonic"))};
+			FCataclysmItem Off, AlsoOff;
+			Equipment->EquipInto(Held, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
+			FCataclysmItem Helm;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			for (int32 Index = 0; Index < Gems; ++Index)
+			{
+				FCataclysmSocket& Socket = Helm.Sockets.AddDefaulted_GetRef();
+				Socket.Gem = FName(TEXT("Gem_Of_Area"));
+				Socket.GemRarity = ECataclysmRarity::Legendary;
+			}
+			Equipment->EquipInto(Helm, ECataclysmGearSlot::Head, Off, AlsoOff);
+			Equipment->RefreshAttributes(System);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 100000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 100000.0f);
+		}
+
+		/** The skill of the Demonic table with this row, as a weapon grants it. */
+		UCataclysmSkillTemplate* Learn(FName SkillRow) const
+		{
+			FCataclysmWeaponSkill Row;
+			if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), SkillRow, Row))
+			{
+				return nullptr;
+			}
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmWeaponSkills::TemplateFor(Row.Shape), UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmSkillTemplate* Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+			}
+			return Skill;
+		}
+
+		bool UseAimedAt(UCataclysmSkillTemplate& Skill, const FVector& Point) const
+		{
+			Skill.ClickedTarget = Character->GetWorld()->SpawnActor<ATargetPoint>(Point, FRotator::ZeroRotator);
+			return System->TryActivateAbility(Skill.GetCurrentAbilitySpecHandle());
+		}
+
+		ACataclysmPlayerState* State = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	ACataclysmEnemyCharacter* EnemyAt(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator, Spawn);
+		if (Made)
+		{
+			Made->AutoPossessAI = EAutoPossessAI::Disabled;
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Made->SetHealth(10000000.0f);
+			Made->SetAttackDamage(0.0f);
+		}
+		return Made;
+	}
+
+	bool WasStruck(const AActor* Enemy)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Enemy);
+		return System && System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+			< System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksAreaTest,
+								 "Cataclysm.SkillLooksArea.EverySkillIsDrawnAsLargeAsItStrikesAtAnyAreaOfEffect",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	TSet<FName> Rows;
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		Rows.Add(FName(Visual.SkillRow));
+	}
+	int32 Circles = 0, Grounds = 0, Terrains = 0, Ridges = 0, Probed = 0;
+	for (const FName Row : Rows)
+	{
+		TArray<FString> Parts;
+		Row.ToString().ParseIntoArray(Parts, TEXT("_"));
+		if (Parts.Num() != 3 || Parts[2] == TEXT("Basic"))
+		{
+			continue;
+		}
+		for (const int32 Gems : {0, 1, 2})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			FWearer User(World, Parts[1], Gems);
+			UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Row) : nullptr;
+			const FString What = FString::Printf(TEXT("%s at %d percent"), *Row.ToString(), 100 + 50 * Gems);
+			if (!TestNotNull(*(What + TEXT(": set-up: the skill")), Skill))
+			{
+				continue;
+			}
+			const float Area = 1.0f + 0.5f * Gems;
+			TestEqual(*(What + TEXT(": set-up: what the helm gives")), Skill->AreaOfEffectMultiplier(), Area, 0.001f);
+			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE"))));
+			// WORKED OUT FROM THE ROW, not asked of the skill.
+			const float Reach = Skill->Params.RadiusCm * (bGrows ? Area : 1.0f);
+			const bool bStrike = Skill->IsA<UCataclysmStrikeSkill>();
+			const bool bMoves = Skill->IsA<UCataclysmMovementSkill>();
+			const bool bThrows = Skill->IsA<UCataclysmProjectileSkill>();
+			const bool bCircle = Reach > 0.0f && (bStrike || bMoves) && Parts[2] != TEXT("Ultimate") || Parts[2] == TEXT("Ultimate") && bStrike;
+
+			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
+			const FVector Aim(6.0f * M, 0.0f, 0.0f);
+			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
+			const FVector Middle = bStrike || bReturns ? FVector::ZeroVector : Aim;
+			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
+			ACataclysmEnemyCharacter* Inside = nullptr;
+			ACataclysmEnemyCharacter* Outside = nullptr;
+			if (bReturns)
+			{
+				TestTrue(*(What + TEXT(": set-up: the image is left")), User.UseAimedAt(*Skill, Aim));
+				CataclysmTestWorld::RunClock(World, 0.2f);
+				User.Character->SetActorLocation(Aim);
+				Answer.Asked.Reset();
+			}
+			if (bCircle)
+			{
+				const float Body = 45.0f;
+				Inside = EnemyAt(World, Middle + Out * (Reach - 15.0f));
+				Outside = EnemyAt(World, Middle + Out * (Reach + 2.0f * Body + 15.0f));
+			}
+			TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, bReturns ? FVector::ZeroVector : Aim));
+			CataclysmTestWorld::RunClock(World, bMoves ? 1.6f : 1.0f);
+			if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
+			{
+				if (ACataclysmEnemyCharacter* Struck = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f)))
+				{
+					Buff->NoteBlowLanded(Struck, Struck->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
+				}
+			}
+			if (Inside && Outside)
+			{
+				++Probed;
+				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), WasStruck(Inside));
+				TestFalse(*(What + TEXT(": and one just outside is not")), WasStruck(Outside));
+			}
+
+			for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
+			{
+				const bool bRadius = One.Size == ECataclysmVisualSize::Radius;
+				if (!bRadius && !(bStrike && One.Size == ECataclysmVisualSize::Length))
+				{
+					continue;
+				}
+				++Circles;
+				const float Should = Reach > 0.0f && (bStrike || bMoves || bThrows) ? Reach : Skill->Params.TerrainSizeCm * Area;
+				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path), One.DrawnCm, Should,
+						  Should * 0.02f);
+			}
+			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+			{
+				++Terrains;
+				const float Should = Skill->Params.TerrainSizeCm * Area;
+				const double Long = FVector::Dist2D(It->GetActorLocation(), It->FarEnd);
+				const bool bRidge = Skill->Params.Terrain == TEXT("Wall");
+				Ridges += bRidge ? 1 : 0;
+				TestEqual(*(What + TEXT(": THE TERRAIN IT LEAVES")), bRidge ? static_cast<float>(Long) : It->RadiusCm, Should, Should * 0.02f);
+			}
+			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+			{
+				++Grounds;
+				const float Should = Skill->Params.GroundRadiusCm * Area;
+				TestEqual(*(What + TEXT(": THE BURNING GROUND IT LEAVES")), It->RadiusCm, Should, Should * 0.02f);
+			}
+		}
+	}
+	// THE CONTROL: this test looked at each kind.
+	TestTrue(*FString::Printf(TEXT("effects %d, terrains %d of them ridges %d, burning grounds %d, enemies placed %d times"), Circles, Terrains,
+							  Ridges, Grounds, Probed),
+			 Circles >= 30 && Terrains >= 12 && Ridges == 3 && Grounds >= 15 && Probed >= 27);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksCutShortTest, "Cataclysm.SkillLooksArea.MoltenCrushCutShortLosesTheHammersGlow",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The hammer is heated as the swing begins. The use is then cancelled, as a movement skill or a hit does it. */
+bool FCataclysmSkillLooksCutShortTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FWearer User(World, TEXT("Warhammer"), 0);
+	UCataclysmSkillTemplate* Crush = User.System ? User.Learn(TEXT("Demonic_Warhammer_Heavy")) : nullptr;
+	UStaticMeshComponent* Hammer = nullptr;
+	if (User.Character)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> All(User.Character);
+		UStaticMeshComponent** Found =
+			All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == TEXT("RightHandWeapon"); });
+		Hammer = Found ? *Found : nullptr;
+	}
+	if (!TestTrue(TEXT("set-up"), Crush && Hammer))
+	{
+		return false;
+	}
+	// ANY MODEL: the hammer's own is a bought pack's.
+	Hammer->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	TestTrue(TEXT("it is used"), User.UseAimedAt(*Crush, FVector(2.0f * M, 0.0f, 0.0f)));
+	if (!TestTrue(TEXT("set-up: its blow is still to come"), Crush->IsWaitingForTheSwingToConnect())
+		|| !TestNotNull(TEXT("set-up: and the hammer is heated"), Hammer->GetOverlayMaterial()))
+	{
+		return false;
+	}
+	User.System->CancelAllAbilities();
+	TestFalse(TEXT("set-up: it is given up"), Crush->IsActive());
+	float Cools = 0.0f;
+	const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Hammer->GetOverlayMaterial());
+	TestTrue(TEXT("THE GLOW IS TOLD TO COOL NOW"), Paint && Paint->GetScalarParameterValue(TEXT("CoolsAt"), Cools)
+			 && FMath::IsNearlyEqual(Cools, static_cast<float>(World->GetTimeSeconds()), 0.02f));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestNull(TEXT("and is gone within its half second"), Hammer->GetOverlayMaterial());
+	return true;
+}
+
+namespace CataclysmSkillLooksAreaTest
+{
+	/** One worn row on every skill, as the item or the node would build it. */
+	void Wears(UCataclysmAbilitySystemComponent& System, const TCHAR* Stat, float Value)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Value;
+		TMap<FName, FCataclysmStatInputs> Stats;
+		FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers.Add(Row);
+		System.SetStatInputs(MoveTemp(Stats));
+	}
+
+	/** What a skill asked to be drawn, at a moment. */
+	TArray<FCataclysmSkillVisuals::FAsked> At(const FCataclysmSkillVisuals::FScopedTestAnswer& Answer, ECataclysmVisualMoment Moment)
+	{
+		return Answer.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksWidenedTest,
+								 "Cataclysm.SkillLooksArea.AWidenedStrikeDrawsTheHalfOrWholeCircleItStrikesInAndTheBodyTurnsWithIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillLooksWidenedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	struct FCase
+	{
+		const TCHAR* Row;
+		const TCHAR* Stat;
+		float Value;
+		ECataclysmMovementPart Part;
+		int32 Halves, Wholes, Ways;
+	};
+	// EMBERPIERCE STILL TAKES ONE ENEMY WITH A FULL CIRCLE, so its line goes to that one and no ring is drawn, while the body turns.
+	// MOLTEN CLEAVE IS AN ARC ITSELF, so its own is drawn with the ring.
+	for (const FCase& Case : {FCase{TEXT("Demonic_Dagger_Heavy"), nullptr, 0.0f, ECataclysmMovementPart::Start, 0, 0, 1},
+							  FCase{TEXT("Demonic_Dagger_Heavy"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f, ECataclysmMovementPart::Wide, 1, 0, 0},
+							  FCase{TEXT("Demonic_Dagger_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 0, 1},
+							  FCase{TEXT("Demonic_Warhammer_Heavy"), UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f, ECataclysmMovementPart::Wide, 1, 0, 0},
+							  FCase{TEXT("Demonic_Warhammer_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 1, 0},
+							  FCase{TEXT("Demonic_Greataxe_Heavy"), UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f, ECataclysmMovementPart::Round, 0, 1, 1}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		TArray<FString> Parts;
+		FString(Case.Row).ParseIntoArray(Parts, TEXT("_"));
+		FWearer User(World, Parts[1], 0);
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Case.Row) : nullptr;
+		const FString What = FString::Printf(TEXT("%s with %s"), Case.Row, Case.Stat ? Case.Stat : TEXT("nothing"));
+		if (!TestNotNull(*(What + TEXT(": set-up")), Skill))
+		{
+			continue;
+		}
+		if (Case.Stat)
+		{
+			Wears(*User.System, Case.Stat, Case.Value);
+		}
+		TestEqual(*(What + TEXT(": THE MOVEMENT IT BEGINS WITH")), static_cast<int32>(Skill->BeginsWithMovement()), static_cast<int32>(Case.Part));
+		// BEHIND THE USER, who aims along +X: only a full circle reaches it.
+		const FVector Behind(-1.5f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Behind);
+		TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, FVector(6.0f * M, 0.0f, 0.0f)));
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const bool bFull = Case.Part == ECataclysmMovementPart::Round;
+		TestEqual(*(What + TEXT(": set-up: whether the enemy behind is struck")), WasStruck(Enemy), bFull);
+		const TArray<FCataclysmSkillVisuals::FAsked> Halves = At(Answer, ECataclysmVisualMoment::HalfRound);
+		const TArray<FCataclysmSkillVisuals::FAsked> Wholes = At(Answer, ECataclysmVisualMoment::AllRound);
+		const TArray<FCataclysmSkillVisuals::FAsked> Ways = At(Answer, ECataclysmVisualMoment::Way);
+		TestEqual(*(What + TEXT(": HALF CIRCLES DRAWN")), Halves.Num(), Case.Halves);
+		TestEqual(*(What + TEXT(": WHOLE CIRCLES DRAWN")), Wholes.Num(), Case.Wholes);
+		TestEqual(*(What + TEXT(": ITS OWN LINE OR ARC")), Ways.Num(), Case.Ways);
+		for (const FCataclysmSkillVisuals::FAsked& One : Halves.IsEmpty() ? Wholes : Halves)
+		{
+			TestEqual(*(What + TEXT(": AS FAR AS IT REACHES")), One.DrawnCm, Skill->Params.RadiusCm, 1.0f);
+			TestTrue(*(What + TEXT(": TOWARD THE AIM")), (One.Toward - One.At).GetSafeNormal2D().X > 0.95);
+		}
+		if (bFull && Case.Halves + Case.Wholes == 0 && Ways.Num() == 1)
+		{
+			TestTrue(*(What + TEXT(": THE LINE GOES TO THE ONE STRUCK, BEHIND")), (Ways[0].Toward - Ways[0].At).GetSafeNormal2D().X < -0.95);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLooksElsewhereTest,
+								 "Cataclysm.SkillLooksArea.ASecondCentreAnAreaHalfAsWideAndAPullAreDrawnWhereTheyHappen",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The Singularity's capstones that change where and how wide an area skill strikes, on Crater, which breaks the ground. */
+bool FCataclysmSkillLooksElsewhereTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksAreaTest;
+	const FVector Aim(6.0f * M, 0.0f, 0.0f);
+	const FVector Crowd(6.0f * M, 7.0f * M, 0.0f);
+	for (const TCHAR* Stat : {UCataclysmAreaStrikes::SecondCentreMetresStat, UCataclysmAreaStrikes::HalfAsWideStat})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FWearer User(World, TEXT("Warhammer"), 0);
+		UCataclysmSkillTemplate* Crater = User.System ? User.Learn(TEXT("Demonic_Warhammer_Movement")) : nullptr;
+		if (!TestNotNull(TEXT("set-up"), Crater))
+		{
+			return false;
+		}
+		const bool bSecond = FString(Stat) == UCataclysmAreaStrikes::SecondCentreMetresStat;
+		Wears(*User.System, Stat, bSecond ? 8.0f : 1.0f);
+		const float Reach = Crater->Params.RadiusCm;
+		// THREE TOGETHER BESIDE WHERE IT LANDS, or one in the part of the area that is given up.
+		for (const FVector& Each : bSecond ? TArray<FVector>{Crowd, Crowd + FVector(1.5f * M, 0.0f, 0.0f), Crowd - FVector(1.5f * M, 0.0f, 0.0f)}
+										   : TArray<FVector>{Aim + FVector(0.0f, Reach * 0.8f, 0.0f)})
+		{
+			EnemyAt(World, Each);
+		}
+		TestTrue(TEXT("it is used"), User.UseAimedAt(*Crater, Aim));
+		CataclysmTestWorld::RunClock(World, 1.6f);
+		const TArray<FCataclysmSkillVisuals::FAsked> Grounds = At(Answer, ECataclysmVisualMoment::Ground);
+		const TArray<FCataclysmSkillVisuals::FAsked> Pulls = At(Answer, ECataclysmVisualMoment::DevicePulls);
+		if (bSecond)
+		{
+			TestEqual(TEXT("TWO CENTRES: the ground bursts at each"), Grounds.Num(), 2);
+			TestTrue(TEXT("AND THE SECOND IS AT THE MOST CROWDED ENEMY, as wide as the first"),
+					 Grounds.ContainsByPredicate([&Crowd, Reach](const FCataclysmSkillVisuals::FAsked& One)
+					 {
+						 return FVector::Dist2D(One.At, Crowd) < 200.0 && FMath::IsNearlyEqual(One.DrawnCm, Reach, Reach * 0.02f);
+					 }));
+			TestEqual(TEXT("and nobody is pulled"), Pulls.Num(), 0);
+		}
+		else if (TestEqual(TEXT("HALF AS WIDE: one burst"), Grounds.Num(), 1))
+		{
+			TestEqual(TEXT("AS WIDE AS IT STRIKES NOW"), Grounds[0].DrawnCm, Reach * 0.5f, Reach * 0.02f);
+			if (TestEqual(TEXT("AND THE PULL IS SEEN"), Pulls.Num(), 1))
+			{
+				TestEqual(TEXT("from as far as it draws"), Pulls[0].DrawnCm, Reach, Reach * 0.02f);
+			}
+		}
+	}
+	return true;
+}
+
+#endif

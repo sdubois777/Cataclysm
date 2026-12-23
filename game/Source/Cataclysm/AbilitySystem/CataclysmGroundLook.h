@@ -1,0 +1,186 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "CataclysmGroundLook.generated.h"
+
+class ACataclysmGroundZone;
+class UDecalComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UStaticMesh;
+
+/** What every broken ground of one damage type is drawn with besides its own material. */
+struct FCataclysmGroundLookParts
+{
+	/** The dust as it shuts, made for a radius of 5 m. */
+	const TCHAR* Settle;
+	/** The material of its stones. */
+	const TCHAR* StonePaint;
+	/** Broken stones from the smallest to the largest, their middle at nought. Each is drawn as large as it is asked for. */
+	TConstArrayView<const TCHAR*> Flying;
+	/** Pieces of the floor from the smallest to the largest: they lie, the floor's old top at nought, longer along X than wide. */
+	TConstArrayView<const TCHAR*> Slabs;
+	/** Tall ones that stand, from the highest to the lowest, wider along X than deep. 40 cm of each are below the floor. */
+	TConstArrayView<const TCHAR*> Tall;
+};
+
+/** Where a slab of the floor leans at the edge of what broke, as a share of its radius along the picture's two sides, and which way it faces. */
+struct FCataclysmSlabPlace
+{
+	float Across;
+	float Down;
+	float FacesDegrees;
+};
+
+/** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
+struct FCataclysmGroundLookRow
+{
+	/** The skill's row in the skill table. */
+	const TCHAR* SkillRow;
+
+	/** The material of the broken ground, or null for a ridge, which is stones alone and the cracks at its foot. */
+	const TCHAR* Material;
+
+	/** How deep it looks at its deepest. The floor itself stays flat. */
+	float DepthCm;
+
+	/** How many stones break loose, fewer where it is less than 2 m wide. Two in three fly outward. They lie where they fell until it closes. */
+	int32 Stones;
+
+	/** Above nought: no terrain draws it. It opens where the strike came down, this wide and for so long. */
+	float WhereItStruckRadiusCm;
+	float WhereItStruckSeconds;
+
+	/** The effect its burning ground is drawn with in place of the usual flames, or null when it leaves none. See `OpenUnder`. */
+	const TCHAR* GroundSystem = nullptr;
+
+	/** Under a line: several side by side along it, and not one as large as the whole line. */
+	bool bOneAfterAnother = false;
+
+	/**
+	 * Other pictures of the same break, or null. Each time one of them all is drawn at random. A break that has some is a crack, and a blow
+	 * into one that is still open opens that one further instead of laying another over it. For a ridge: the cracks at its foot.
+	 */
+	const TCHAR* Others[2] = {nullptr, nullptr};
+
+	/** Where slabs of the floor lean, in the picture its material shows: along the edges that are deep there. */
+	TConstArrayView<FCataclysmSlabPlace> Slabs;
+
+	/** Its damage type's, filled in as the types are joined. */
+	const FCataclysmGroundLookParts* Parts = nullptr;
+};
+
+/**
+ * THE GROUND A SKILL HAS BROKEN: a pit, a bowl, a crack, or a ridge of rocks. Only the look. What stops, trips and holds is
+ * `ACataclysmTerrain`, as before; it puts this on (`WearTheLookOf`) and closes it when it ends. The owner's rule of 2026-12-22: every
+ * skill looks as it is meant to.
+ *
+ * THE FLOOR STAYS FLAT. A decal is drawn into it, whose material follows the line of sight down into a height picture
+ * (`tools/generate_ground_looks.py`). A decal is drawn before everything see-through, so every enemy's warning lies above it.
+ *
+ * NOTHING HERE TICKS. The materials are told when it opened and when it began to close, and work out the rest from the time.
+ */
+UCLASS(NotBlueprintable)
+class CATACLYSM_API ACataclysmGroundLook : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmGroundLook();
+
+	/** How this skill's ground is drawn, or null when it has no look of its own. */
+	static const FCataclysmGroundLookRow* RowFor(FName SkillRow);
+
+	/** The files it is drawn with, for `FCataclysmReadyAssets`; none for a skill without one. */
+	static TArray<FString> FilesOf(FName SkillRow);
+
+	/** Break the ground open here. Null, and nothing drawn, when the skill has no look or its files are not here yet. */
+	static ACataclysmGroundLook* Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm, FName DamageType,
+									  TOptional<float> FacingDegrees = {});
+
+	/** Break it open where a strike's blow came down, for a skill whose row says so; it closes by itself. */
+	static ACataclysmGroundLook* OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From, const FVector& Toward,
+												   FName DamageType);
+
+	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after `ForAWhileSeconds`. */
+	static ACataclysmGroundLook* OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType);
+	static constexpr float ForAWhileSeconds = 1.2f;
+
+	/**
+	 * Break the floor open under the burning ground a skill has just left, for a skill whose row says so: a pool as large as a round one,
+	 * or a curve along a line, bent away from `From`. It closes when that ground ends, however it ends.
+	 */
+	static ACataclysmGroundLook* OpenUnder(AActor& User, FName SkillRow, ACataclysmGroundZone& Ground, const FVector& From,
+										   FName DamageType);
+
+	/** Raise rocks along these walls, each the unit cube scaled to a wall's size. */
+	static ACataclysmGroundLook* Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor, TConstArrayView<FTransform> Walls,
+									   FName DamageType);
+
+	/** The glow goes out, the cracks narrow from the rim to the middle until they are shut, or the rocks sink one after another, and dust lies
+	 *  over it: `ClosingSeconds` in all. Then it is gone. */
+	void Close();
+
+	/** A later blow into it: hot again, a little deeper, and as large as both reach. It then closes when the last of them ends. */
+	void StrikeAgain(const FVector& OnTheFloor, float RadiusCm);
+
+	/** How many blows hold it open. */
+	int32 HeldOpenBy() const { return Holds; }
+
+	bool IsClosing() const { return bClosing; }
+	const UDecalComponent* Broken() const { return Decal; }
+	int32 StoneCount() const;
+
+	/** Shut after 1.3 seconds; a stain of soot stays two seconds longer. */
+	static constexpr float ClosingSeconds = 3.5f;
+	/** Half the decal's width for a radius of 1: the pictures leave a border round the broken ground (`tools/ground_pictures.py`). */
+	static constexpr float PictureReach = 1.25f;
+	/** The box is this thin either way, so that it lies on the floor and hardly touches the feet that stand on it. */
+	static constexpr float HalfThicknessCm = 4.0f;
+
+private:
+	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType);
+	static ACataclysmGroundLook* Make(AActor& User, FName SkillRow, const FVector& OnTheFloor);
+	/** Its own copy of a material, told when it opened and in which colour it burns. */
+	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);
+	/** A picture of broken ground laid into the floor here, one of the row's at random. Null when its material is not here. */
+	UDecalComponent* LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType, float LateSeconds);
+	/** The mesh of a stone and how far it reaches at its longest, or null when it is not here. */
+	static UStaticMesh* Stone(const TCHAR* Path, FVector& OutSizeCm);
+	/** One stone: where it stands, how late it comes, and how far it rises or how fast it was thrown. */
+	void AddStone(UStaticMesh* Shape, const FTransform& Where, float LateSeconds, float RisesCm, const FVector& ThrownAt, FRandomStream& Lot);
+	void PaintTheStones(FName DamageType);
+	void ThrowStones(int32 Count, float RadiusCm);
+	/** A slab lifted at the edge that looks back along `Out`, about as long as `LongCm`, its far edge in the floor. */
+	void LeanASlab(const FVector& At, const FVector& Out, float LongCm, float LiftDegrees, float LateSeconds, FRandomStream& Lot);
+
+	/** The row it was made from, which lives as long as the program. */
+	const FCataclysmGroundLookRow* Look = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UDecalComponent> Decal;
+
+	/** One for each shape of stone, made when the first of that shape is needed. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Stones;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** Where dust rises as it shuts, and how wide. */
+	struct FSettles
+	{
+		FVector At;
+		float RadiusCm;
+	};
+	TArray<FSettles> Settles;
+
+	/** Whose skill broke it: another's blow opens its own. */
+	TWeakObjectPtr<AActor> BrokenBy;
+	int32 Holds = 1;
+
+	bool bClosing = false;
+};

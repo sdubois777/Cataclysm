@@ -43,7 +43,9 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -457,7 +459,9 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
 		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
 		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
-		if (Pressed && !Pressed->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Handle))
+		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, a movement skill and an aura too: 0.3 seconds (2026-12-23).
+		if (Pressed && ASkillInUseBlocks(Handle)
+			&& (!Pressed->NeverWaitsForAnotherSkill() || UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())))
 		{
 			if (SavedPress != Handle)
 			{
@@ -15491,6 +15495,18 @@ namespace
 	}
 }
 
+namespace
+{
+	/** The player bends down and sets a trap or a gadget on the floor (2026-12-23). `End`, because a blow that still waits is not this one's. */
+	void ShowSettingDown(AActor* Player)
+	{
+		if (ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player))
+		{
+			Body->PlaySkillMovement(FName(FCataclysmSkillVisuals::Device), ECataclysmMovementPart::End);
+		}
+	}
+}
+
 bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
 {
 	const ECataclysmAbilitySlot Slot = SkillGadgetSlotNamedBy(SlotTag);
@@ -15527,7 +15543,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// there is no longer one per slot.
 	if (SkillGadgetMayBePlacedNow(Slot))
 	{
-		ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+		if (ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt)))
+		{
+			ShowSettingDown(Player);
+		}
 		return true;
 	}
 	// AND WITH NO ROOM, EVERY GADGET MOVES TO WHERE THE PLAYER AIMS (G1), keeping each one's health and clock, at the
@@ -15767,6 +15786,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
 	const ACataclysmMinion* Placed =
 		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+	if (Placed)
+	{
+		ShowSettingDown(Player);
+	}
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();

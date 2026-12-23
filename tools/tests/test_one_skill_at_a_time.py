@@ -75,7 +75,9 @@ def test_a_keys_press_tries_the_saved_press_first_and_saves_one_that_must_wait()
 
     saved = process.find("SavedPress = Handle; continue;", loop)
     tried = process.find("TryActivateAbility(Handle", loop)
-    asked = process.find("!Pressed->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Handle)", loop)
+    # A MOVEMENT SKILL AND AN AURA WAIT TOO while the user is in the air of a leap (2026-12-23).
+    asked = process.find("ASkillInUseBlocks(Handle) && (!Pressed->NeverWaitsForAnotherSkill() || "
+                         "UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))", loop)
     assert asked != -1, "a press no longer asks whether another skill keeps it waiting"
     assert saved != -1 and tried != -1 and asked < saved < tried, (
         "a press that must wait has to be saved and skipped before it is tried, or it is paid for at once"

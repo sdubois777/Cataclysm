@@ -349,8 +349,8 @@ def missing_reaper_skin(game_dir: pathlib.Path) -> list[str]:
             if not (game_dir / "Content").joinpath(*package_of(path).split("/")[2:]).with_suffix(".uasset").is_file()]
 
 
-#: The table of the movements the player's skills make, whose rows are written with a macro for each place clips come from.
-MOVEMENT_TABLE = pathlib.PurePosixPath("Source/Cataclysm/AbilitySystem/CataclysmSkillMovements.cpp")
+#: The movements the player's skills make, one file for each damage type. Their rows are written with a macro for each place clips come from.
+MOVEMENT_TABLES = "Source/Cataclysm/AbilitySystem/CataclysmSkillMovements*.cpp"
 MOVEMENT_MACRO = re.compile(r'^#define (\w+)\(Clip\) TEXT\("([^"]+)" Clip "[^"]*" Clip\)', re.MULTILINE)
 
 #: What makes the clips that are not in git, in a checkout that is built and has the hero packs.
@@ -359,14 +359,14 @@ MAKE_MOVEMENTS = "python tools/run_editor_python.py tools/generate_player_moveme
 
 def movement_clips(game_dir: pathlib.Path) -> dict[str, list[str]]:
     """Every clip the movement table names, as a package path, with the skills that move with it."""
-    table = game_dir / MOVEMENT_TABLE
-    text = table.read_text(encoding="utf-8") if table.is_file() else ""
     clips: dict[str, list[str]] = {}
-    for macro, start in MOVEMENT_MACRO.findall(text):
-        for skill, clip in re.findall(rf'\{{TEXT\("(\w+)"\),\s*EPart::\w+,\s*{macro}\("(\w+)"\)', text):
-            skills = clips.setdefault(start + clip, [])
-            if skill not in skills:
-                skills.append(skill)
+    for table in sorted(game_dir.glob(MOVEMENT_TABLES)):
+        text = table.read_text(encoding="utf-8")
+        for macro, start in MOVEMENT_MACRO.findall(text):
+            for skill, clip in re.findall(rf'\{{TEXT\("(\w+)"\),\s*EPart::\w+,\s*{macro}\("(\w+)"\)', text):
+                skills = clips.setdefault(start + clip, [])
+                if skill not in skills:
+                    skills.append(skill)
     return clips
 
 

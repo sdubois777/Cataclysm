@@ -67,14 +67,14 @@ def ends_of(bones, there):
     return bones[0], last
 
 
-def chains_for(there):
-    """The chains a skeleton has: (name, first bone, last bone). Raises when one of the body's is missing."""
+def chains_for(there, may_lack=()):
+    """The chains a skeleton has: (name, first bone, last bone). Raises when one of the body's is missing that it may not lack."""
     found, missing = [], []
     for name, bones, needed in CHAINS:
         ends = ends_of(bones, there)
         if ends:
             found.append((name, ends[0], ends[1]))
-        elif needed:
+        elif needed and not name.startswith(tuple(may_lack)):
             missing.append(name)
     if missing:
         raise RuntimeError("the skeleton lacks " + ", ".join(missing) + "; it has: " + ", ".join(sorted(there)[:80]))
@@ -136,7 +136,7 @@ def asset(name, kind, factory):
     return made
 
 
-def rig_for(name, mesh, there):
+def rig_for(name, mesh, there, may_lack=()):
     rig = asset(f"IK_{name}", unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
     control = unreal.IKRigController.get_controller(rig)
     if not control.set_skeletal_mesh(mesh):
@@ -145,7 +145,7 @@ def rig_for(name, mesh, there):
         raise RuntimeError(f"the rig of {name} refused {PELVIS} as its middle")
     for old in list(control.get_retarget_chains()):
         control.remove_retarget_chain(old.get_editor_property("chain_name"))
-    for chain, first, last in chains_for(there):
+    for chain, first, last in chains_for(there, may_lack):
         made = str(control.add_retarget_chain(chain, first, last, ""))
         if made != chain:
             raise RuntimeError(f"the rig of {name} made the chain {made} and not {chain}")
@@ -220,7 +220,8 @@ def carry(name, pack, player_mesh, player_bones):
             absent.append(take["clip"])
     if absent or not wanted:
         raise RuntimeError(f"{name} has no " + ", ".join(absent or ["clip that is wanted"]))
-    source_rig = rig_for(name, mesh, bones_in(wanted[0][1]))
+    # A HERO WITHOUT LEGS gives the arms and the back, and ours stand as they stand.
+    source_rig = rig_for(name, mesh, bones_in(wanted[0][1]), pack.get("lacks", ()))
     target_rig = rig_for(f"Player_For_{name}", player_mesh, player_bones)
     asks = unreal.IKRetargetBatchOperationInputs()
     for field, value in {
@@ -259,7 +260,9 @@ def carry(name, pack, player_mesh, player_bones):
 
 def main():
     project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    with open(os.path.join(project, "..", "tools", "player_movements.json"), encoding="utf-8") as file:
+    # ANOTHER LIST, while clips are being chosen (`CATACLYSM_MOVEMENTS`).
+    listed = os.environ.get("CATACLYSM_MOVEMENTS") or os.path.join(project, "..", "tools", "player_movements.json")
+    with open(listed, encoding="utf-8") as file:
         packs = json.load(file)["packs"]
     player_mesh = load(PLAYER_MESH)
     if player_mesh is None:

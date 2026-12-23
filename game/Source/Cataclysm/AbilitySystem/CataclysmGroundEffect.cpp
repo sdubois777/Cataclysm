@@ -126,7 +126,7 @@ int32 UCataclysmGroundEffect::HowManyAlong(float LengthCm, float RadiusCm)
 
 TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 	const UObject* WorldContextObject, const FVector& Start,
-	const FVector& FarEnd, float RadiusCm, float Duration, FName DamageType)
+	const FVector& FarEnd, float RadiusCm, float Duration, FName DamageType, const TCHAR* InPlaceOfItsOwn)
 {
 	TArray<TWeakObjectPtr<UNiagaraComponent>> Drawn;
 
@@ -188,7 +188,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 	LastDrawnFarEnd = Places.Last();
 
 	// ITS OWN EFFECT, which goes on until it is told to stop, and then its last flames burn down.
-	if (const TCHAR* OwnPath = OwnSystemPathFor(DamageType))
+	if (const TCHAR* OwnPath = InPlaceOfItsOwn ? InPlaceOfItsOwn : OwnSystemPathFor(DamageType))
 	{
 		UNiagaraSystem* const Own = FCataclysmReadyAssets::Get<UNiagaraSystem>(OwnPath);
 		for (const FVector& Where : Places)

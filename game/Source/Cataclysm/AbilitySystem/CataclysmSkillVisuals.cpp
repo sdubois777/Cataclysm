@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
@@ -14,93 +15,29 @@
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
 #include "HAL/IConsoleManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "TimerManager.h"
+#include "UObject/ObjectKey.h"
 
 
 namespace CataclysmSkillVisualsFile
 {
 	using EMoment = ECataclysmVisualMoment;
 	using ESize = ECataclysmVisualSize;
-
-	// Our own eleven, which `tools/generate_skill_effects.py` builds.
-	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
-	constexpr const TCHAR* DemonicWay = TEXT("/Game/Effects/Systems/Skills/NS_Way_Demonic.NS_Way_Demonic");
-	constexpr const TCHAR* DemonicCut = TEXT("/Game/Effects/Systems/Skills/NS_Cut_Demonic.NS_Cut_Demonic");
-	constexpr const TCHAR* DemonicNick = TEXT("/Game/Effects/Systems/Skills/NS_Nick_Demonic.NS_Nick_Demonic");
-	constexpr const TCHAR* DemonicLow = TEXT("/Game/Effects/Systems/Skills/NS_Low_Demonic.NS_Low_Demonic");
-	constexpr const TCHAR* DemonicRend = TEXT("/Game/Effects/Systems/Skills/NS_Rend_Demonic.NS_Rend_Demonic");
-	constexpr const TCHAR* DemonicGash = TEXT("/Game/Effects/Systems/Skills/NS_Gash_Demonic.NS_Gash_Demonic");
-	constexpr const TCHAR* DemonicFlare = TEXT("/Game/Effects/Systems/Skills/NS_Flare_Demonic.NS_Flare_Demonic");
-	constexpr const TCHAR* DemonicImage = TEXT("/Game/Effects/Systems/Skills/NS_Image_Demonic.NS_Image_Demonic");
-	constexpr const TCHAR* DemonicWound = TEXT("/Game/Effects/Systems/Skills/NS_Wound_Demonic.NS_Wound_Demonic");
-	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
-
-	// The bought pack's: "V1 - Combat VFX [Top-Down]". Its straight effects are left out: they are about 11 m long at
-	// every scale, and these skills reach 2.5 to 14 m (measured 2026-12-22).
-	constexpr const TCHAR* Burst = TEXT("/Game/V1_Pack/Niagara/Skill/Skill05/NS_Skill05_04.NS_Skill05_04");
-
-	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
-	// The flames reach 130 cm from their middle; on a body they are drawn at about four fifths of that, so that they cover
-	// what was struck and not its neighbours.
-	constexpr float LayerRadiusCm = 130.0f;
-	constexpr float LayerBodyCm = 240.0f;
-	constexpr float WayLengthCm = 400.0f;
-	constexpr float GlowBodyCm = 180.0f;
-	constexpr float CutLengthCm = 150.0f;
-	constexpr float NickBodyCm = 180.0f;
-	/** DOES NOT FOLLOW ITS SCALE: about 300 cm to each side at any. It fits Echo, which strikes 3 m, as designed. */
-	constexpr float BurstRadiusCm = 300.0f;
-	/** A low ring round one body, half as wide as round a circle of 2 m. */
-	constexpr float LowBodyCm = 240.0f;
-
-	constexpr FCataclysmSkillVisual Rows[] = {
-		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
-		// the blade went, and a few sparks on what it struck.
-		{TEXT("Demonic_Dagger_Basic"), EMoment::Way, DemonicCut, ESize::Length, CutLengthCm, 2},
-		{TEXT("Demonic_Dagger_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
-
-		// Emberpierce: a line of flame as long as the stab reaches, and fire on the enemy it struck. WITHOUT THE PACK'S CUT:
-		// narrowed to the skill's 60 degrees it leaves pale streaks beside and behind the user (seen in play, 2026-12-22).
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Wound, DemonicWound, ESize::Body, GlowBodyCm, 4},
-
-		// Everywhere at Once: at each arrival two broad strokes before the user, and fire that is driven out of the enemy's far
-		// side, so that the user's own body stays free. Low fire where the user goes and comes back; its body falls to ash
-		// (`FCataclysmSkillBodies`).
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLow, ESize::Body, LowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Way, DemonicRend, ESize::Length, CutLengthCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicGash, ESize::Body, NickBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLow, ESize::Body, LowBodyCm, 2},
-
-		// Ashwalk: the body falls to ash and rises from it, in the middle of a low ring of fire as large as the circle it
-		// strikes, and a line of fire runs between the two.
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
-
-		// Echo: embers rise from the burning image while it stands. On the return the line back to it, and its burst.
-		{TEXT("Demonic_Dagger_Special"), EMoment::Mark, DemonicImage, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
-
-		// Slipstream: catches fire, then a few embers and small tongues at the feet while the outline glows
-		// (`FCataclysmSkillBodies`), and a flare at every blow from behind.
-		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicFlare, ESize::Body, GlowBodyCm, 2},
-	};
 
 	/** Where our effects draw what lies on the ground: this far below themselves. */
 	const FName FloorParameter(TEXT("Floor"));
@@ -124,26 +61,138 @@ namespace CataclysmSkillVisualsFile
 		return FCataclysmReadyAssets::Get<UNiagaraSystem>(Path);
 	}
 
-	/** The effects of each path playing now, oldest first. */
-	TMap<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>>& Playing()
+	struct FPlaying
 	{
-		static TMap<FName, TArray<TWeakObjectPtr<UNiagaraComponent>>> Now;
+		TWeakObjectPtr<UNiagaraComponent> Effect;
+		uint64 BeganInFrame = 0;
+	};
+
+	/** The effects of each path playing now, oldest first. */
+	TMap<FName, TArray<FPlaying>>& Playing()
+	{
+		static TMap<FName, TArray<FPlaying>> Now;
 		return Now;
 	}
 
-	/** Ends the oldest of an effect until one more may begin. */
-	void MakeRoomFor(const FCataclysmSkillVisual& Visual)
+	TConstArrayView<const FCataclysmOtherLook*> Others()
 	{
-		TArray<TWeakObjectPtr<UNiagaraComponent>>& Now = Playing().FindOrAdd(FName(Visual.Path));
-		Now.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& One) { return !One.IsValid() || !One->IsActive(); });
-		while (!Now.IsEmpty() && Now.Num() >= Visual.MostAtOnce)
+		if (TestAnswer && !TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
 		{
-			Now[0]->DestroyComponent();
-			Now.RemoveAt(0);
+			return TestAnswer->InPlaceOfTheOtherLooks;
+		}
+		return FCataclysmOtherLook::All();
+	}
+
+	bool HasAt(FName SkillRow, EMoment Moment)
+	{
+		for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+		{
+			if (Visual.Moment == Moment && SkillRow == FName(Visual.SkillRow))
+			{
+				return true;
+			}
+		}
+		for (const FCataclysmOtherLook* Other : Others())
+		{
+			if (Other->Has(SkillRow, Moment))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Calls this with each other kind of look that shows something of the skill at this moment, and notes it for a test. */
+	void WithOthers(FName SkillRow, EMoment Moment, FName DamageType, const FCataclysmVisualPlace& Place, float UserYaw,
+					TFunctionRef<void(const FCataclysmOtherLook&)> Show)
+	{
+		for (const FCataclysmOtherLook* Other : Others())
+		{
+			if (!Other->Has(SkillRow, Moment))
+			{
+				continue;
+			}
+			if (TestAnswer)
+			{
+				FCataclysmSkillVisuals::FAsked& One = TestAnswer->Asked.AddDefaulted_GetRef();
+				One.SkillRow = SkillRow;
+				One.Moment = Moment;
+				One.At = Place.At;
+				One.Toward = Place.Toward;
+				One.DrawnCm = Place.RadiusCm;
+				One.DamageType = DamageType;
+				One.Yaw = static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw);
+				One.bMirrored = Place.bMirrored;
+				if (TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
+				{
+					continue;
+				}
+			}
+			Show(*Other);
 		}
 	}
 
-	/** The colours of ours. The pack's keep their own: these three have no colour to set, and ignore this. */
+	/** Ends the oldest of an effect until one more may begin. False when none may: see `HowManyToEnd`. */
+	bool MakeRoomFor(const FCataclysmSkillVisual& Visual, bool bFromADevice = false)
+	{
+		TArray<FPlaying>& Now = Playing().FindOrAdd(FName(Visual.Path));
+		Now.RemoveAll([](const FPlaying& One) { return !One.Effect.IsValid() || !One.Effect->IsActive(); });
+		TArray<uint64> Began;
+		for (const FPlaying& One : Now)
+		{
+			Began.Add(One.BeganInFrame);
+		}
+		const int32 End = FCataclysmSkillVisuals::HowManyToEnd(
+			Began, bFromADevice ? FMath::Max(Visual.MostAtOnce, CataclysmSkillVisualRows::StruckAtOnce) : Visual.MostAtOnce, GFrameCounter);
+		for (int32 Index = 0; Index < End; ++Index)
+		{
+			Now[Index].Effect->DestroyComponent();
+		}
+		Now.RemoveAt(0, FMath::Max(0, End));
+		return End != INDEX_NONE;
+	}
+
+	/** Whether this enemy carries one of these, or burns when none is given. */
+	bool StillCarries(AActor& Enemy, TConstArrayView<FGameplayTag> KeptBy)
+	{
+		if (KeptBy.IsEmpty())
+		{
+			UCataclysmSkillEffects::FRunningAilment Burn;
+			return UCataclysmSkillEffects::RunningAilmentOn(&Enemy, UCataclysmSkillEffects::BurnTag(), Burn);
+		}
+		return KeptBy.ContainsByPredicate([&Enemy](const FGameplayTag& One) { return UCataclysmSkillEffects::HasTag(&Enemy, One); });
+	}
+
+	/**
+	 * Ends what is on an enemy once it carries none of `KeptBy` any more. ASKED FIVE TIMES A SECOND, and by itself: what keeps it may end by
+	 * its time, by a cleanse or by a death.
+	 */
+	void EndWithWhatKeepsIt(UObject& Shown, UWorld& World, AActor& Struck, TConstArrayView<FGameplayTag> KeptBy, TFunction<void()> End)
+	{
+		const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
+		World.GetTimerManager().SetTimer(
+			*Asking,
+			FTimerDelegate::CreateWeakLambda(&Shown, [&World, Asking, End = MoveTemp(End), Enemy = TWeakObjectPtr<AActor>(&Struck),
+													  Kept = TArray<FGameplayTag>(KeptBy)]()
+			{
+				if (!Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get()) || !StillCarries(*Enemy, Kept))
+				{
+					End();
+					World.GetTimerManager().ClearTimer(*Asking);
+				}
+			}),
+			0.2f, /*bLoop=*/true);
+	}
+
+	/** The other kinds of look on enemies now, so that an enemy wears one of each and not one for every blow. */
+	using FWorn = TTuple<FObjectKey, FName, EMoment, const FCataclysmOtherLook*>;
+	TMap<FWorn, TWeakObjectPtr<AActor>>& Worn()
+	{
+		static TMap<FWorn, TWeakObjectPtr<AActor>> Now;
+		return Now;
+	}
+
+	/** The colours of the damage type. */
 	void Colour(UNiagaraComponent& Component, FName DamageType)
 	{
 		FLinearColor Primary;
@@ -160,7 +209,7 @@ namespace CataclysmSkillVisualsFile
 	{
 		if (TestAnswer)
 		{
-			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale,
+			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
 								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored});
 		}
@@ -182,13 +231,27 @@ namespace CataclysmSkillVisualsFile
 		}
 		Component->SetTranslucentSortPriority(BeforeWarnings);
 		Component->Activate(/*bReset=*/true);
-		Playing().FindOrAdd(FName(Visual.Path)).Add(Component);
+		Playing().FindOrAdd(FName(Visual.Path)).Add({Component, GFrameCounter});
 	}
 }
 
 TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 {
-	return CataclysmSkillVisualsFile::Rows;
+	if (CataclysmSkillVisualsFile::TestAnswer && !CataclysmSkillVisualsFile::TestAnswer->InPlaceOfTheTable.IsEmpty())
+	{
+		return CataclysmSkillVisualsFile::TestAnswer->InPlaceOfTheTable;
+	}
+	// ONE ARRAY FOR EACH DAMAGE TYPE, joined once. A type's file is named in `CataclysmSkillVisualRows.h`.
+	static const TArray<FCataclysmSkillVisual> All = []
+	{
+		TArray<FCataclysmSkillVisual> Joined;
+		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic()})
+		{
+			Joined.Append(Type.GetData(), Type.Num());
+		}
+		return Joined;
+	}();
+	return All;
 }
 
 bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
@@ -200,7 +263,7 @@ bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
 	}
 	bool bHasRows = false;
 	bool bAll = true;
-	for (const FCataclysmSkillVisual& Visual : Rows)
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
 		if (SkillRow != FName(Visual.SkillRow))
 		{
@@ -210,13 +273,44 @@ bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
 		bHasRows = true;
 		bAll &= TestAnswer ? bTestAnswerLoads : SystemAt(Visual.Path) != nullptr;
 	}
+	for (const FCataclysmOtherLook* Other : Others())
+	{
+		if (!Other->Has(SkillRow, {}))
+		{
+			continue;
+		}
+		bHasRows = true;
+		bAll &= !TestAnswer || bTestAnswerLoads;
+		for (const FString& File : TestAnswer ? TArray<FString>() : Other->FilesOf(SkillRow))
+		{
+			bAll &= FCataclysmReadyAssets::Find(*File) != nullptr;
+		}
+	}
+	// AND THE GROUND IT BREAKS, so that a skill is never drawn half as its own and half as every skill is.
+	if (bHasRows && !TestAnswer)
+	{
+		for (const FString& File : ACataclysmGroundLook::FilesOf(SkillRow))
+		{
+			bAll &= FCataclysmReadyAssets::Find(*File) != nullptr;
+		}
+	}
 	return bHasRows && bAll;
 }
 
-TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows)
+TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> Asked)
 {
+	// AND WHAT A TRAP OR A GADGET OF THEIR DAMAGE TYPES SHOWS, and a widened strike's sweep: any of these skills may become either.
+	TArray<FName> SkillRows(Asked);
+	for (const FName Row : Asked)
+	{
+		if (FString Type; Row.ToString().Split(TEXT("_"), &Type, nullptr))
+		{
+			SkillRows.AddUnique(ForType(Device, FName(*Type)));
+			SkillRows.AddUnique(ForType(AnyStrike, FName(*Type)));
+		}
+	}
 	TArray<FString> Files;
-	for (const FCataclysmSkillVisual& Visual : CataclysmSkillVisualsFile::Rows)
+	for (const FCataclysmSkillVisual& Visual : Table())
 	{
 		if (SkillRows.Contains(FName(Visual.SkillRow)))
 		{
@@ -232,6 +326,20 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows
 	}
 	for (const FName Row : SkillRows)
 	{
+		for (const FString& Ground : ACataclysmGroundLook::FilesOf(Row))
+		{
+			Files.AddUnique(Ground);
+		}
+		for (const FCataclysmOtherLook* Other : CataclysmSkillVisualsFile::Others())
+		{
+			if (Other->Has(Row, {}))
+			{
+				for (const FString& File : Other->FilesOf(Row))
+				{
+					Files.AddUnique(File);
+				}
+			}
+		}
 		if (FCataclysmSkillBodies::FallsToAsh(Row))
 		{
 			Files.AddUnique(FCataclysmSkillBodies::EmbersPath);
@@ -239,6 +347,10 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows
 		if (FCataclysmSkillBodies::Heats(Row))
 		{
 			Files.AddUnique(FCataclysmSkillBodies::HeatPath);
+		}
+		if (FCataclysmSkillBodies::WeaponHeatOf(Row))
+		{
+			Files.AddUnique(FCataclysmSkillBodies::WeaponHeatPath);
 		}
 		FString Type;
 		if (Row.ToString().Split(TEXT("_"), &Type, nullptr))
@@ -265,6 +377,9 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmDropRoll::EnemyDropTableAssetPath,
 			UCataclysmDropRoll::GoldTableAssetPath};
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
+	// AND HOW A BODY SETS ONE DOWN, the same movement whatever the damage type, so its row is under `Device` alone.
+	const FName SetsDown[] = {FName(Device)};
+	Files.Append(FilesOf(SetsDown));
 	return Files;
 }
 
@@ -273,6 +388,46 @@ void FCataclysmSkillVisuals::LoadAhead(TConstArrayView<FName> SkillRows, bool bW
 	TArray<FString> Files = FilesForAnyWeapon();
 	Files.Append(FilesOf(SkillRows));
 	FCataclysmReadyAssets::LoadAhead(Files, bWait);
+}
+
+int32 FCataclysmSkillVisuals::HowManyToEnd(TConstArrayView<uint64> BeganInFrame, int32 MostAtOnce, uint64 ThisFrame)
+{
+	const int32 TooMany = FMath::Max(0, BeganInFrame.Num() + 1 - MostAtOnce);
+	for (int32 Index = 0; Index < TooMany; ++Index)
+	{
+		if (BeganInFrame[Index] == ThisFrame)
+		{
+			return INDEX_NONE;
+		}
+	}
+	return TooMany;
+}
+
+const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
+const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
+
+FName FCataclysmSkillVisuals::ForType(const TCHAR* Common, FName DamageType)
+{
+	return FName(*FString::Printf(TEXT("%s_%s"), *DamageType.ToString(), Common));
+}
+
+void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+											float RadiusCm, float TimesAsLarge, const AActor* Body, FName DamageType)
+{
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.TimesAsLarge = TimesAsLarge;
+	Place.Body = Body;
+	Place.bFromADevice = true;
+	const FName Type = DamageType.IsNone() ? UCataclysmCastEffect::DamageTypeFor(User, FGameplayTag()) : DamageType;
+	Play(User, ForType(Device, Type), Moment, Type, Place);
+}
+
+bool FCataclysmSkillVisuals::HasFor(FName SkillRow, ECataclysmVisualMoment Moment)
+{
+	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment);
 }
 
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
@@ -287,7 +442,7 @@ float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, cons
 		SizeCm = static_cast<float>(FVector::Dist2D(Place.At, Place.Toward));
 		break;
 	case ECataclysmVisualSize::Body:
-		SizeCm = Place.Body ? Place.Body->GetSimpleCollisionHalfHeight() * 2.0f : 0.0f;
+		SizeCm = (Place.Body ? Place.Body->GetSimpleCollisionHalfHeight() * 2.0f : Visual.MadeSizeCm) * Place.TimesAsLarge;
 		break;
 	}
 	return SizeCm > 0.0f && Visual.MadeSizeCm > 0.0f ? SizeCm / Visual.MadeSizeCm : 1.0f;
@@ -312,7 +467,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 	{
 		return;
 	}
-	for (const FCataclysmSkillVisual& Visual : Rows)
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
 		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != Moment)
 		{
@@ -325,12 +480,16 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		{
 			continue;
 		}
-		MakeRoomFor(Visual);
+		if (!MakeRoomFor(Visual, Place.bFromADevice))
+		{
+			continue;
+		}
 		const FRotator Facing = FacingFor(Place, User->GetActorRotation().Yaw);
 		const FVector Size(Scale, Place.bMirrored ? -Scale : Scale, Scale);
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
-		const bool bGoesAlong = Moment == EMoment::Hit && Place.Body && Place.Body->GetRootComponent();
+		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester) && Place.Body
+			&& Place.Body->GetRootComponent();
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
 				  System, Place.Body->GetRootComponent(), NAME_None, Place.At, Facing, Size,
@@ -340,22 +499,26 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 															 /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
 		Start(Component, Visual, DamageType, *User, Place);
 	}
+	WithOthers(SkillRow, Moment, DamageType, Place, User->GetActorRotation().Yaw,
+			   [&](const FCataclysmOtherLook& Other) { Other.Play(*User, SkillRow, Moment, DamageType, Place); });
 }
 
-TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
-	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment)
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginLasting(
+	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, USceneComponent* On, FName Socket,
+	const FVector& Offset, float RadiusCm)
 {
 	using namespace CataclysmSkillVisualsFile;
-	TArray<TWeakObjectPtr<UFXSystemComponent>> Lasting;
+	TArray<TWeakObjectPtr<UObject>> Lasting;
 	if (!User || !User->GetRootComponent() || !HasOwn(SkillRow))
 	{
 		return Lasting;
 	}
 	FCataclysmVisualPlace Place;
-	Place.At = User->GetActorLocation();
+	Place.At = !On ? User->GetActorLocation() : Socket.IsNone() ? On->GetComponentTransform().TransformPosition(Offset) : On->GetSocketLocation(Socket);
 	Place.Toward = Place.At;
 	Place.Body = User;
-	for (const FCataclysmSkillVisual& Visual : Rows)
+	Place.RadiusCm = RadiusCm;
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
 		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != Moment)
 		{
@@ -368,17 +531,112 @@ TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
 		{
 			continue;
 		}
-		MakeRoomFor(Visual);
+		if (!MakeRoomFor(Visual))
+		{
+			continue;
+		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
-			System, User->GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
+			System, On ? On : User->GetRootComponent(), Socket, On ? Offset : FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale),
 			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		if (Component && On)
+		{
+			// UPRIGHT, AND NOT AS LARGE AGAIN AS THE PART IS: a greataxe is drawn at 1.75 times its model.
+			Component->SetUsingAbsoluteRotation(true);
+			Component->SetUsingAbsoluteScale(true);
+			Component->SetWorldRotation(FRotator::ZeroRotator);
+			Component->SetWorldScale3D(FVector(Scale));
+		}
 		Start(Component, Visual, DamageType, *User, Place);
 		Lasting.Add(Component);
+	}
+	WithOthers(SkillRow, Moment, DamageType, Place, User->GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
+	{
+		Lasting.Add(Other.Begin(*User, SkillRow, Moment, DamageType, Place, On ? On : User->GetRootComponent()));
+	});
+	return Lasting;
+}
+
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(AActor* User, FName SkillRow,
+																								FName DamageType)
+{
+	TArray<TWeakObjectPtr<UObject>> Lasting;
+	const ACharacter* Body = Cast<ACharacter>(User);
+	if (!Body || !HasOwn(SkillRow))
+	{
+		return Lasting;
+	}
+	if (UStaticMeshComponent* Weapon = FCataclysmSkillBodies::WeaponInTheHand(*Body, SkillRow))
+	{
+		const FVector Hand = Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector);
+		Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Weapon, Weapon, NAME_None,
+									Hand + FVector(0.0, 0.0, FCataclysmSkillBodies::StrikingEndCm(*Weapon) * 0.85)));
+	}
+	for (const TCHAR* Shoulder : {TEXT("upperarm_l"), TEXT("upperarm_r")})
+	{
+		if (USkeletalMeshComponent* Mesh = Body->GetMesh(); Mesh && Mesh->DoesSocketExist(Shoulder))
+		{
+			Lasting.Append(BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Shoulders, Mesh, Shoulder));
+		}
 	}
 	return Lasting;
 }
 
-void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType)
+void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm)
+{
+	const bool bHas = CataclysmSkillVisualsFile::HasAt(SkillRow, ECataclysmVisualMoment::Flight);
+	if (!User || !bHas || !Shot.GetRootComponent() || !HasOwn(SkillRow))
+	{
+		return;
+	}
+	TInlineComponentArray<UNiagaraComponent*> Usual(&Shot);
+	for (UNiagaraComponent* One : Usual)
+	{
+		One->DestroyComponent();
+	}
+	BeginLasting(User, SkillRow, DamageType, ECataclysmVisualMoment::Flight, Shot.GetRootComponent(), NAME_None, FVector::ZeroVector,
+				 StrikesToEachSideCm);
+}
+
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
+	const AActor& User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm)
+{
+	using namespace CataclysmSkillVisualsFile;
+	TArray<TWeakObjectPtr<UObject>> Lasting;
+	if (!User.GetWorld() || !HasOwn(SkillRow))
+	{
+		return Lasting;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = At;
+	Place.RadiusCm = RadiusCm;
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != Moment)
+		{
+			continue;
+		}
+		const float Scale = ScaleFor(Visual, Place);
+		const float Yaw = User.GetActorRotation().Yaw;
+		Note(Visual, Place, Scale, DamageType, Yaw);
+		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
+		if (!System || !MakeRoomFor(Visual))
+		{
+			continue;
+		}
+		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			User.GetWorld(), System, At, FacingFor(Place, Yaw), FVector(Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
+		Start(Component, Visual, DamageType, User, Place);
+		Lasting.Add(Component);
+	}
+	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
+	{
+		Lasting.Add(Other.Begin(User, SkillRow, Moment, DamageType, Place, /*On=*/nullptr));
+	});
+	return Lasting;
+}
+
+void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom,
+										TConstArrayView<FGameplayTag> KeptBy, ECataclysmVisualMoment Moment)
 {
 	using namespace CataclysmSkillVisualsFile;
 	UWorld* World = User.GetWorld();
@@ -387,13 +645,14 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		return;
 	}
 	FCataclysmVisualPlace Place;
-	const FVector ToUser = (User.GetActorLocation() - Struck.GetActorLocation()).GetSafeNormal2D();
+	// WHERE THE BLOW CAME FROM, which is not the user's place when a trap or a gadget struck it.
+	const FVector ToUser = (StruckFrom - Struck.GetActorLocation()).GetSafeNormal2D();
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;
-	for (const FCataclysmSkillVisual& Visual : Rows)
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != ECataclysmVisualMoment::Wound)
+		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != Moment)
 		{
 			continue;
 		}
@@ -404,14 +663,17 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		{
 			continue;
 		}
-		for (const TWeakObjectPtr<UNiagaraComponent>& Before : Playing().FindOrAdd(FName(Visual.Path)))
+		for (const FPlaying& Before : Playing().FindOrAdd(FName(Visual.Path)))
 		{
-			if (Before.IsValid() && Before->GetAttachParent() == Struck.GetRootComponent())
+			if (Before.Effect.IsValid() && Before.Effect->GetAttachParent() == Struck.GetRootComponent())
 			{
-				Before->DestroyComponent();
+				Before.Effect->DestroyComponent();
 			}
 		}
-		MakeRoomFor(Visual);
+		if (!MakeRoomFor(Visual))
+		{
+			continue;
+		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
 			System, Struck.GetRootComponent(), NAME_None, Place.At, FacingFor(Place, 0.0f), FVector(Scale),
 			EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
@@ -420,32 +682,48 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		{
 			continue;
 		}
-		// ASKED FIVE TIMES A SECOND, and by itself: the burn may end by its time, by a cleanse or by a death.
-		const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
-		World->GetTimerManager().SetTimer(
-			*Asking,
-			FTimerDelegate::CreateWeakLambda(Component, [Component, World, Asking, Enemy = TWeakObjectPtr<AActor>(&Struck)]()
-			{
-				UCataclysmSkillEffects::FRunningAilment Burn;
-				if (!Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
-					|| !UCataclysmSkillEffects::RunningAilmentOn(Enemy.Get(), UCataclysmSkillEffects::BurnTag(), Burn))
-				{
-					Component->Deactivate();
-					World->GetTimerManager().ClearTimer(*Asking);
-				}
-			}),
-			0.2f, /*bLoop=*/true);
+		EndWithWhatKeepsIt(*Component, *World, Struck, KeptBy, [Component]() { Component->Deactivate(); });
 	}
+	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
+	{
+		for (auto It = Worn().CreateIterator(); It; ++It)
+		{
+			if (!It.Value().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		const FWorn Its(FObjectKey(&Struck), SkillRow, Moment, &Other);
+		if (const TWeakObjectPtr<AActor>* Before = Worn().Find(Its))
+		{
+			Other.End(*Before->Get());
+		}
+		if (AActor* Made = Other.Begin(User, SkillRow, Moment, DamageType, Place, Struck.GetRootComponent()))
+		{
+			Worn().Add(Its, Made);
+			EndWithWhatKeepsIt(*Made, *World, Struck, KeptBy, [Made, &Other]() { Other.End(*Made); });
+		}
+	});
 }
 
-void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting)
+void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting)
 {
-	for (const TWeakObjectPtr<UFXSystemComponent>& One : Lasting)
+	for (const TWeakObjectPtr<UObject>& One : Lasting)
 	{
-		if (UFXSystemComponent* Component = One.Get())
+		if (UFXSystemComponent* Component = Cast<UFXSystemComponent>(One.Get()))
 		{
 			// NOT DESTROYED: what is already in the air fades, and the component goes by itself afterwards.
 			Component->Deactivate();
+		}
+		else if (AActor* Shown = Cast<AActor>(One.Get()))
+		{
+			for (const FCataclysmOtherLook* Other : CataclysmSkillVisualsFile::Others())
+			{
+				if (Other->End(*Shown))
+				{
+					break;
+				}
+			}
 		}
 	}
 	Lasting.Reset();

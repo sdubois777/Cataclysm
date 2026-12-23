@@ -1,0 +1,11 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "AbilitySystem/CataclysmSkillMovements.h"
+
+/** The rows of `FCataclysmSkillMovements::Table`, one file for each damage type: `CataclysmSkillMovements<type>.cpp`. */
+namespace CataclysmSkillMovementRows
+{
+	TConstArrayView<FCataclysmSkillMovement> Demonic();
+}
