@@ -18355,6 +18355,9 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "leap_held_hang_seconds": CodeBuiltStat(above=0.0),
     "leap_hang_draws_within_metres": CodeBuiltStat(above=0.0),
     "leap_hang_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    "later_blow_where_you_stand": CodeBuiltStat(exactly=1.0),
+    "later_blow_drags_within_metres": CodeBuiltStat(above=0.0),
+    "later_blow_drags_metres": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

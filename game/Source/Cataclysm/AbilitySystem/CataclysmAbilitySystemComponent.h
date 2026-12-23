@@ -1438,6 +1438,7 @@ public:
 	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation. A character that
 	 * cannot act is refused here and now, and not when the blow has landed.
 	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
+	 * A HELD USE IS WAITED FOR TOO, until it is let go (`UCataclysmSkillTemplate::HoldsItsBlowBack`).
 	 *
 	 * @return whether it started, or waits
 	 */

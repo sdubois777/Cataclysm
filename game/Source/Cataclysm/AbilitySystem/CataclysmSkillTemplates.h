@@ -165,7 +165,7 @@ public:
 	/**
 	 * For a row stating `StrikesAgainAfter` (the Void Warhammer's Fault, 2026-12-21), called once the use's blow has
 	 * landed: the same blow lands once more, that many seconds later, where the first was centred, whether or not the user
-	 * has walked away. Does nothing for every other row.
+	 * has walked away, but for a worn row (`LaterBlowWhereYouStandStat`). Does nothing for every other row.
 	 *
 	 * BY A FREE START OF THE SAME ROW (`UCataclysmTriggeredSkill::Trigger`) FROM THAT PLACE, given this use's figures
 	 * (`FCataclysmUseFigures`), so the two blows are priced, reach and are limited alike, and the user is free to swing,
@@ -176,6 +176,20 @@ public:
 	 * a cast delay is. A user who died in between lands nothing. A stun, a lock or a hit taken in between stops nothing.
 	 */
 	void StrikeAgainLater();
+
+	/**
+	 * `later_blow_where_you_stand`: "Fault's second blow lands where you stand by then, not where the first one landed"
+	 * (VOI-HAM-H-1, approved by the owner 2026-12-23). From a trap or a gadget, where that stands by then. No gameplay attribute.
+	 */
+	static const TCHAR* LaterBlowWhereYouStandStat;
+
+	/**
+	 * `later_blow_drags_within_metres` and `later_blow_drags_metres`: "Just before Fault's second blow, every enemy within 6
+	 * meters of its place is dragged 3 meters toward it" (VOI-HAM-H-2, approved by the owner 2026-12-23). An ordinary pull, as
+	 * Crush's first drag is; the 6 meters grow with area of effect. No gameplay attribute.
+	 */
+	static const TCHAR* LaterBlowDragsWithinMetresStat;
+	static const TCHAR* LaterBlowDragsMetresStat;
 
 	/**
 	 * And the second blow of a use made twice (`MadeTwiceShare`): the last swing once more, where it was centred, at

@@ -1335,6 +1335,320 @@ bool FCataclysmVoidFloorGoneWhileInsideTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+namespace CataclysmVoidHeldEnchantmentTest
+{
+	const TCHAR* const FaultWhereYouStand = TEXT("Positive_Fault_s_second_blow_lands_where_you_stand_by_the");
+	const TCHAR* const FaultDrags = TEXT("Positive_Just_before_Fault_s_second_blow_every_enemy_wit");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFaultFollowsTest,
+	"Cataclysm.VoidHeldEnchantment.FaultsSecondBlowLandsWhereThePlayerOrTheDeviceStandsByThen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Fault's second blow lands where you stand by then, not where the first one landed". The user strikes, walks 30 m west within the
+ * second, and the same blow lands round them there. From a gadget it lands where the gadget stands by then, and nothing lands beside
+ * the player; from one that is gone, where it stood. THE CONTROL: without the row the first place is struck twice.
+ */
+bool FCataclysmVoidFaultFollowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	enum class EWho { Player, Gadget, GadgetGone, WithoutTheRow };
+	int32 Place = 0;
+	for (const EWho Each : {EWho::Player, EWho::Gadget, EWho::GadgetGone, EWho::WithoutTheRow})
+	{
+		const bool bFromAGadget = Each == EWho::Gadget || Each == EWho::GadgetGone;
+		const FVector Here = HeldElsewhere * static_cast<float>(Place++);
+		const FVector From = bFromAGadget ? Here + HeldMetres(15.0f, 0.0f) : Here;
+		const FVector UserGoesTo = Here - HeldMetres(30.0f, 0.0f);
+		const FVector GadgetGoesTo = From + HeldMetres(15.0f, 0.0f);
+		FLastVoidFighter User(World, Here);
+		FLastVoidFighter Gadget(World, bFromAGadget ? From : Here + HeldMetres(0.0f, -30.0f));
+		FLastVoidCreature AtTheFirst(World, From + HeldMetres(3.0f, 0.0f));
+		FLastVoidCreature AtTheUser(World, UserGoesTo + HeldMetres(3.0f, 0.0f));
+		FLastVoidCreature AtTheGadget(World, GadgetGoesTo + HeldMetres(3.0f, 0.0f));
+		UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Warhammer_Heavy"));
+		if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+			|| (Each != EWho::WithoutTheRow
+				&& !TestEqual(TEXT("set-up: the row gives its line"), WearVoidRow(User, FaultWhereYouStand), 1)))
+		{
+			return false;
+		}
+		if (bFromAGadget)
+		{
+			Skill->bFreeRepeatHasOrigin = true;
+			Skill->FreeRepeatOrigin = From;
+			Skill->FreeRepeatCastBy = Gadget.Actor;
+		}
+		TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, From + HeldMetres(3.0f, 0.0f)));
+		const float First = AtTheFirst.Lost();
+		TestTrue(TEXT("set-up: the first blow strikes"), First > 0.0f);
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		User.Actor->SetActorLocation(UserGoesTo);
+		if (Each == EWho::GadgetGone)
+		{
+			Gadget.Actor->Destroy();
+		}
+		else if (bFromAGadget)
+		{
+			Gadget.Actor->SetActorLocation(GadgetGoesTo);
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const bool bTheFirstPlace = Each == EWho::GadgetGone || Each == EWho::WithoutTheRow;
+		TestEqual(TEXT("**what the first place takes in all**"), AtTheFirst.Lost(), bTheFirstPlace ? First * 2.0f : First, 0.05f);
+		TestEqual(TEXT("**and the one beside the player**"), AtTheUser.Lost(), Each == EWho::Player ? First : 0.0f, 0.05f);
+		TestEqual(TEXT("**and the one beside the gadget**"), AtTheGadget.Lost(), Each == EWho::Gadget ? First : 0.0f, 0.05f);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFaultDragsTest,
+	"Cataclysm.VoidHeldEnchantment.JustBeforeFaultsSecondBlowThoseWithinSixMetresAreDraggedThreeTowardItsPlace",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Just before Fault's second blow, every enemy within 6 meters of its place is dragged 3 meters toward it". One 5.5 m away is out of
+ * the first blow's reach, stands at 2.5 m a second later, and the second blow strikes it. One 7 m away stays, and with twice the area
+ * of effect is dragged too. A second Fault inside five seconds drags the first one half as far. BOTH ROWS WORN: those near where the
+ * player stands by then are dragged there and struck, and one near the first place is not. THE CONTROL: without the row nobody moves.
+ */
+bool FCataclysmVoidFaultDragsTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	enum class EWho { Drags, TwiceTheArea, WithTheOtherRow, WithoutTheRow };
+	int32 Place = 0;
+	for (const EWho Each : {EWho::Drags, EWho::TwiceTheArea, EWho::WithTheOtherRow, EWho::WithoutTheRow})
+	{
+		const FVector Here = HeldElsewhere * static_cast<float>(Place++);
+		const FVector Goes = Here - HeldMetres(30.0f, 0.0f);
+		const bool bBoth = Each == EWho::WithTheOtherRow;
+		const FVector Lands = bBoth ? Goes : Here;
+		FLastVoidFighter User(World, Here);
+		FLastVoidCreature Near(World, Lands + HeldMetres(0.0f, 5.5f));
+		FLastVoidCreature Far(World, Lands - HeldMetres(0.0f, 7.0f));
+		FLastVoidCreature AtTheOtherPlace(World, (bBoth ? Here : Goes) + HeldMetres(0.0f, 5.5f));
+		UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Warhammer_Heavy"));
+		TArray<const TCHAR*> Rows;
+		if (Each != EWho::WithoutTheRow)
+		{
+			Rows.Add(FaultDrags);
+		}
+		if (bBoth)
+		{
+			Rows.Add(FaultWhereYouStand);
+		}
+		const bool bTwice = Each == EWho::TwiceTheArea;
+		TMap<FName, float> Area;
+		if (bTwice)
+		{
+			Area.Add(FName(UCataclysmItemModifiers::AreaOfEffectStat), 200.0f);
+		}
+		if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+			|| !TestEqual(TEXT("set-up: the rows give their lines"), WearVoidRowsOn(*User.System, Rows, Area),
+						  Each == EWho::WithoutTheRow ? 0 : bBoth ? 3 : 2))
+		{
+			return false;
+		}
+		TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Here + HeldMetres(3.0f, 0.0f)));
+		const float FromTheFirst = Near.Lost();
+		TestEqual(TEXT("set-up: whether the first blow reaches the near one"), FromTheFirst > 0.0f, bTwice);
+		User.Actor->SetActorLocation(Goes);
+		CataclysmTestWorld::RunClock(World, 0.9f);
+		TestEqual(TEXT("before the second blow it stands where it stood"), Near.From(Lands), 5.5f * LastVoidMetre, 1.0f);
+		CataclysmTestWorld::RunClock(World, 0.2f);
+		const bool bDrags = Each != EWho::WithoutTheRow;
+		TestEqual(TEXT("**how far it stands from the place after it**"), Near.From(Lands),
+				  (bDrags ? 2.5f : 5.5f) * LastVoidMetre, 5.0f);
+		TestEqual(TEXT("**whether the second blow strikes it**"), Near.Lost() > FromTheFirst, bDrags);
+		TestEqual(TEXT("**and the one 7 m away**"), Far.From(Lands), (bTwice ? 4.0f : 7.0f) * LastVoidMetre, 5.0f);
+		TestEqual(TEXT("the one at the other place stays"), AtTheOtherPlace.From(bBoth ? Here : Goes), 5.5f * LastVoidMetre, 1.0f);
+		TestEqual(TEXT("and is not struck"), AtTheOtherPlace.Lost(), 0.0f, 0.01f);
+		if (Each != EWho::Drags)
+		{
+			continue;
+		}
+		HeldWalk(Near, Here + HeldMetres(0.0f, 5.5f));
+		User.Actor->SetActorLocation(Here);
+		TestTrue(TEXT("it is used again"), User.UseAimedAt(Skill, Here + HeldMetres(3.0f, 0.0f)));
+		CataclysmTestWorld::RunClock(World, 1.1f);
+		TestEqual(TEXT("**a second drag inside five seconds goes half as far**"), Near.From(Here), 4.0f * LastVoidMetre, 5.0f);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFaultFloorLeftTest,
+	"Cataclysm.VoidHeldEnchantment.FaultsSecondBlowDoesNotLandOnTheNextFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE FLOOR LEFT IN THE SECOND BETWEEN FAULT'S TWO BLOWS. Nothing lands and nobody is dragged on the next floor, neither beside the
+ * player with both rows worn nor, without them, at the first blow's place. THE CONTROL: with the floor kept both strike.
+ */
+bool FCataclysmVoidFaultFloorLeftTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	for (const bool bWorn : {true, false})
+	{
+		for (const bool bLeft : {true, false})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!TestNotNull(TEXT("a world"), World))
+			{
+				return false;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			FLastVoidFighter User(World, FVector::ZeroVector);
+			UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Warhammer_Heavy"));
+			if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+				|| (bWorn && !TestEqual(TEXT("set-up: the rows give their lines"),
+										WearVoidRowsOn(*User.System, {FaultWhereYouStand, FaultDrags}), 3)))
+			{
+				return false;
+			}
+			TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, HeldMetres(3.0f, 0.0f)));
+			CataclysmTestWorld::RunClock(World, 0.5f);
+			if (bLeft)
+			{
+				UCataclysmFloorContents::ClearTheFloor(*World);
+			}
+			const FVector Now = bWorn ? HeldMetres(-30.0f, 0.0f) : FVector::ZeroVector;
+			User.Actor->SetActorLocation(Now);
+			const FVector Stands = Now + HeldMetres(0.0f, 3.5f);
+			FLastVoidCreature Next(World, Stands);
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			TestEqual(TEXT("**whether the second blow strikes**"), Next.Lost() > 0.0f, !bLeft);
+			TestEqual(TEXT("**and whether it is dragged**"), Next.From(Stands) > 100.0f, bWorn && !bLeft);
+		}
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFollowsAHeldUseTest,
+	"Cataclysm.VoidHeldEnchantment.WhatFollowsAHeldSkillStartsWhenItIsLetGoAndIsDroppedWhenItIsBrokenOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WHAT FOLLOWS A USE, A REPEAT OR A TRIGGERED SKILL, WAITS WHILE THE PLAYER HOLDS THE SKILL BACK (ruled 2026-12-23), for every kind of
+ * hold: shards that gather, a stay under the floor, a hang over a point, Barrow Leap under the ground, a stay inside an enemy, and a
+ * swing drawn back. Let go, it starts. Broken off instead, it is dropped. THE CONTROL: nobody holding, it starts at once.
+ */
+bool FCataclysmVoidFollowsAHeldUseTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	struct FHeld
+	{
+		const TCHAR* Skill;
+		ECataclysmSkillShape Shape;
+		const TCHAR* Row;
+	};
+	for (const FHeld& Each : {
+			 FHeld{TEXT("Void_Staff_Special"), ECataclysmSkillShape::Projectile, TEXT("Positive_Hold_Shard_Rain_and_its_shards_gather_around_you")},
+			 FHeld{TEXT("Void_Whip_Movement"), ECataclysmSkillShape::Movement, TEXT("Positive_Hold_Dragged_Under_to_stay_under_the_floor_for_u")},
+			 FHeld{TEXT("Void_Warhammer_Movement"), ECataclysmSkillShape::Movement, TEXT("Positive_Hold_Gravity_Drop_to_hang_above_the_point_for_up")},
+			 FHeld{TEXT("Death_Greatsword_Movement"), ECataclysmSkillShape::Movement, TEXT("Positive_Hold_Barrow_Leap_to_sink_into_the_barrow_where_y")},
+			 FHeld{TEXT("Void_Dagger_Ultimate"), ECataclysmSkillShape::Movement, nullptr},
+			 FHeld{TEXT("Demonic_Greatsword_Heavy"), ECataclysmSkillShape::Strike, nullptr}})
+	{
+		for (const bool bBrokenOff : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!TestNotNull(TEXT("a world"), World))
+			{
+				return false;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			FStandPlayer Who(World);
+			FLastVoidCreature Host(World, HeldMetres(4.0f, 0.0f));
+			if (!TestTrue(TEXT("set-up: a player whose skills find its cursor"), Who.IsReady()))
+			{
+				return false;
+			}
+			UCataclysmSkillTemplate* Skill = nullptr;
+			switch (Each.Shape)
+			{
+			case ECataclysmSkillShape::Projectile:
+				Skill = Who.GrantRow<UCataclysmProjectileSkill>(Each.Skill);
+				break;
+			case ECataclysmSkillShape::Strike:
+				Skill = Who.GrantRow<UCataclysmStrikeSkill>(Each.Skill);
+				break;
+			default:
+				Skill = Who.GrantRow<UCataclysmMovementSkill>(Each.Skill);
+				break;
+			}
+			if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+				|| (Each.Row && !TestTrue(TEXT("set-up: the row gives its lines"), WearVoidRowOn(*Who.System, Each.Row) > 0)))
+			{
+				return false;
+			}
+			Who.Fill(/*Attack=*/100.0f);
+
+			FString Told;
+			const auto Follow = [&Who, &Told]
+			{
+				UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+				Next.Skill.Name = TEXT("Follower");
+				Next.Skill.Shape = ECataclysmSkillShape::Strike;
+				Next.Skill.Slot = ECataclysmAbilitySlot::Heavy;
+				Next.Skill.Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360"));
+				Next.Skill.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Void, Type.Melee"));
+				Next.Aim = HeldMetres(4.0f, 0.0f);
+				Next.Then = [&Told](bool bStarted) { Told += bStarted ? TEXT("started ") : TEXT("dropped "); };
+				return Who.System->CastAfterTheUse(MoveTemp(Next));
+			};
+			Follow();
+			TestEqual(FString::Printf(TEXT("control: %s: with nothing held it starts at once"), Each.Skill), Told,
+					  FString(TEXT("started ")));
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			Told.Reset();
+
+			TestTrue(FString::Printf(TEXT("%s: it is pressed"), Each.Skill), Who.UseAt(Skill, HeldMetres(4.0f, 0.0f)));
+			CataclysmTestWorld::RunClock(World, 0.6f);
+			TestTrue(FString::Printf(TEXT("%s: and held back"), Each.Skill), Skill->IsActive() && Skill->HoldsItsBlowBack());
+			TestTrue(FString::Printf(TEXT("%s: what follows is taken"), Each.Skill), Follow());
+			CataclysmTestWorld::RunClock(World, 0.3f);
+			TestEqual(FString::Printf(TEXT("**%s: and waits**"), Each.Skill), Told, FString());
+			if (bBrokenOff)
+			{
+				Who.System->CancelAbilityHandle(Skill->GetCurrentAbilitySpecHandle());
+			}
+			else
+			{
+				HeldLetGo(Skill);
+			}
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			TestEqual(FString::Printf(TEXT("**%s: and then**"), Each.Skill), Told,
+					  FString(bBrokenOff ? TEXT("dropped ") : TEXT("started ")));
+			TestFalse(FString::Printf(TEXT("%s: nothing is held back any more"), Each.Skill), Skill->HoldsItsBlowBack());
+		}
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidLeapHangsTest,
 	"Cataclysm.VoidHeldEnchantment.GravityDropHeldHangsOverThePointUpToASecondAndAHalfDrawingEveryEnemyWithinEightMetres",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

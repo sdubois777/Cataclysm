@@ -11810,7 +11810,9 @@ void UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse()
 		return ActivatableAbilities.Items.ContainsByPredicate([](const FGameplayAbilitySpec& Spec)
 		{
 			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
-			return Skill && Skill->IsActive() && !Skill->bFreeRepeatHasOrigin && Skill->IsWaitingForTheSwingToConnect();
+			// HELD BACK BY ITS PLAYER COUNTS AS WAITING: the blow comes when it is let go.
+			return Skill && Skill->IsActive() && !Skill->bFreeRepeatHasOrigin
+				&& (Skill->IsWaitingForTheSwingToConnect() || Skill->HoldsItsBlowBack());
 		});
 	};
 	while (!WhatFollows.IsEmpty() && !ABlowWaits())

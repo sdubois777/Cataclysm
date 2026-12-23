@@ -1,4 +1,4 @@
-"""Write fifty-seven skill enchantments of the Void into the design workbook, approved 2026-12-23.
+"""Write fifty-nine skill enchantments of the Void into the design workbook, approved 2026-12-23.
 
     python tools/apply_void_skill_enchantments_2026_12_23.py
     python tools/apply_void_skill_enchantments_2026_12_23.py --check
@@ -13,7 +13,7 @@ the aura Feeding Dark (two). AND THIRTEEN THAT LEAVE SOMETHING STANDING OR ASK F
 of Nothing, Axis, Anchor, Beckon, Step Between, Gravity Well (two), Crush, Grasping Dark, Crack Together and Dent; every stat of them is
 new but the two by which what Beckon throws lands on others. AND TWELVE THAT ARE HELD, ROLL ON, WAIT OR TURN THE ENEMIES: Under Its Skin (two), Trade Places (two), Null Bolt,
 No Way Out, Fold Space, Shard Rain, Dragged Under, Snatch, Fallen Moon and Gravity Drop; every stat of them is new but the first of
-Trade Places. FEEDING DARK'S SCOPE is the two tags that name a damage type's aura, because every weapon has it.
+Trade Places. AND TWO THAT CHANGE FAULT'S SECOND BLOW, both with stats of their own. FEEDING DARK'S SCOPE is the two tags that name a damage type's aura, because every weapon has it.
 The Void has a second aura, Undertow, which is Ysolde the Starless's alone and which no player can hold.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
@@ -443,6 +443,17 @@ SKILL_ENCHANTMENTS = (
         (_flat("leap_held_hang_seconds", 1.5),
          _flat("leap_hang_draws_within_metres", 8),
          _flat("leap_hang_draws_metres_per_second", 3))),
+    SkillEnchantment(
+        "VOI-HAM-H-1",
+        "Fault's second blow lands where you stand by then, not where the first one landed",
+        3, "Item.Weapon.Warhammer, Element.Void, Slot.Heavy",
+        (_flat("later_blow_where_you_stand", 1),)),
+    SkillEnchantment(
+        "VOI-HAM-H-2",
+        "Just before Fault's second blow, every enemy within 6 meters of its place is dragged 3 meters toward it",
+        3, "Item.Weapon.Warhammer, Element.Void, Slot.Heavy",
+        (_flat("later_blow_drags_within_metres", 6),
+         _flat("later_blow_drags_metres", 3))),
 )
 
 #: Every row this script writes, in the order it writes them.

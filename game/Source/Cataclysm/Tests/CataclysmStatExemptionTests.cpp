@@ -18177,6 +18177,21 @@ namespace CataclysmStatExemptionTest
 		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::LeapHangDrawsMetresPerSecondStat, 3.0f, TEXT("Mode=Leap; Range=9; Radius=5"));
 	}
 
+	void ProbeLaterBlowWhereYouStand(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::LaterBlowWhereYouStandStat, 1.0f, TEXT("Radius=4; Angle=360; StrikesAgainAfter=1"));
+	}
+
+	void ProbeLaterBlowDragsWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::LaterBlowDragsWithinMetresStat, 6.0f, TEXT("Radius=4; Angle=360; StrikesAgainAfter=1"));
+	}
+
+	void ProbeLaterBlowDragsMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::LaterBlowDragsMetresStat, 3.0f, TEXT("Radius=4; Angle=360; StrikesAgainAfter=1"));
+	}
+
 	void ProbeStrikeDragsTheSplinteredWithinMetres(FAutomationTestBase& Test)
 	{
 		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::StrikeDragsTheSplinteredWithinMetresStat, 10.0f, TEXT("Radius=5; Angle=45; MaxTargets=1"));
@@ -26414,6 +26429,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leap_held_hang_seconds"), &ProbeLeapHeldHangSeconds},
 			{TEXT("leap_hang_draws_within_metres"), &ProbeLeapHangDrawsWithinMetres},
 			{TEXT("leap_hang_draws_metres_per_second"), &ProbeLeapHangDrawsMetresPerSecond},
+			{TEXT("later_blow_where_you_stand"), &ProbeLaterBlowWhereYouStand},
+			{TEXT("later_blow_drags_within_metres"), &ProbeLaterBlowDragsWithinMetres},
+			{TEXT("later_blow_drags_metres"), &ProbeLaterBlowDragsMetres},
 			{TEXT("pulls_to_where_it_bursts"), &ProbePullsToWhereItBursts},
 			{TEXT("pulls_to_its_user"), &ProbePullsToItsUser},
 			{TEXT("pulls_to_its_arrival"), &ProbePullsToItsArrival},

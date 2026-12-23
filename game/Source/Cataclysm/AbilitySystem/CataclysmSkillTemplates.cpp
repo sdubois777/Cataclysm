@@ -633,6 +633,10 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	});
 }
 
+const TCHAR* UCataclysmStrikeSkill::LaterBlowWhereYouStandStat = TEXT("later_blow_where_you_stand");
+const TCHAR* UCataclysmStrikeSkill::LaterBlowDragsWithinMetresStat = TEXT("later_blow_drags_within_metres");
+const TCHAR* UCataclysmStrikeSkill::LaterBlowDragsMetresStat = TEXT("later_blow_drags_metres");
+
 void UCataclysmStrikeSkill::StrikeAgainLater()
 {
 	if (Params.StrikesAgainAfterSeconds <= 0.0f)
@@ -646,8 +650,12 @@ void UCataclysmStrikeSkill::StrikeAgainLater()
 
 	FCataclysmUseFigures Figures = FiguresOfThisUse();
 	Figures.bReachesToTheBodyEdge = bLastSwingReachedTheBodyEdge;
+	FCataclysmLaterBlow How;
+	How.bWhereTheUserStands = FromWornRows(LaterBlowWhereYouStandStat) > 0.0f;
+	How.DragsWithinCm = AreaFromWornRowsCm(LaterBlowDragsWithinMetresStat);
+	How.DragsCm = FromWornRows(LaterBlowDragsMetresStat) * 100.0f;
 	StrikeOnceMoreLater(Again, Figures, LastSwingApex,
-						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), Params.StrikesAgainAfterSeconds);
+						LastSwingApex + AimDirection() * FMath::Max(SwingReachCm(), 100.0f), Params.StrikesAgainAfterSeconds, How);
 }
 
 void UCataclysmStrikeSkill::StrikeASecondTime(float BlowPercent)
@@ -4052,6 +4060,7 @@ void UCataclysmStrikeSkill::BeginTheHold()
 	UWorld* World = GetWorld();
 
 	bHolding = true;
+	HoldTheBlowBack();
 	BlowsTakenWhileHolding = 0;
 	ReleasedAtPercent = 0.0f;
 	SwingsMade = 0;
@@ -7742,6 +7751,7 @@ void UCataclysmProjectileSkill::LooseTheGathered()
 	}
 	ThrowsGathered = 0;
 	StopThrowing();
+	TheHeldBlowIsOut();
 }
 
 void UCataclysmProjectileSkill::BeginEmptyingTheRack()
@@ -7760,6 +7770,7 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	bGathering = GathersWhileHeld();
 	if (bGathering)
 	{
+		HoldTheBlowBack();
 		bHeldRackThisUse = false;
 		RackKillCap = 0;
 		UWorld* World = GetWorld();
@@ -15494,6 +15505,7 @@ void UCataclysmMovementSkill::BeginTheSink()
 		return;
 	}
 	bSunk = true;
+	HoldTheBlowBack();
 
 	// NOTHING CAN TOUCH IT, for at most the row's seconds: untargetable stops every blow (`ApplyHit`) and leaves what
 	// already burns burning (Q16). Taken back at the burst, since the sentence's "up to" ends when the key is let go.
@@ -15568,6 +15580,7 @@ void UCataclysmMovementSkill::StepInside(AActor* Host)
 		return;
 	}
 	bInside = true;
+	HoldTheBlowBack();
 	HostOfTheStay = Host;
 	HostStoodAt = Host->GetActorLocation();
 	WentInFrom = Self->GetActorLocation();
@@ -15842,6 +15855,7 @@ bool UCataclysmMovementSkill::BeginTheHang(const FVector& From, const FVector& T
 		return false;
 	}
 	bHanging = true;
+	HoldTheBlowBack();
 	FlightStart = From;
 	// OVER THE POINT AT ONCE, by the move every leap makes: a wall stops it and a body does not.
 	PassThroughEnemies(true);
@@ -15893,6 +15907,7 @@ void UCataclysmMovementSkill::FallFromTheHang()
 	// ITS LANDING: the use again, neither committing nor paying, from `FlightStart` to here, as a flight's.
 	TGuardValue<bool> Landing(bLandingFromTheFlight, true);
 	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
+	TheHeldBlowIsOut();
 }
 
 const TCHAR* UCataclysmMovementSkill::BlinkHeldUnderSecondsStat = TEXT("blink_held_under_seconds");
@@ -15911,6 +15926,7 @@ bool UCataclysmMovementSkill::GoUnder()
 	TArray<AActor*> Beside =
 		UCataclysmTargeting::FindEnemiesInSphere(World, Self, Self->GetActorLocation(), ScaledRadiusCm());
 	bUnderTheFloor = true;
+	HoldTheBlowBack();
 	HideUntouchable();
 	LetOtherBodiesPass(true);
 	if (const ACharacter* Character = Cast<ACharacter>(Self); Character && Character->GetCharacterMovement())
@@ -16051,6 +16067,7 @@ void UCataclysmMovementSkill::ComeUp()
 	// THE BLINK ITSELF, from here to the aim now: the use again, neither committing nor paying.
 	TGuardValue<bool> Up(bComingUp, true);
 	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
+	TheHeldBlowIsOut();
 }
 
 void UCataclysmMovementSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
@@ -16113,6 +16130,7 @@ void UCataclysmMovementSkill::BurstFromTheSink()
 	bBurstingFromTheSink = true;
 	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
 	bBurstingFromTheSink = false;
+	TheHeldBlowIsOut();
 }
 
 void UCataclysmMovementSkill::RiseFromTheSink()

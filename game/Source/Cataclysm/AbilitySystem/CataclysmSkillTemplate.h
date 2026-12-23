@@ -83,6 +83,17 @@ struct FCataclysmUseFigures
 	FCataclysmUseStart Start;
 };
 
+/** What a worn row changes about a blow that lands later (Fault's two enchantments, 2026-12-23). Read at the first blow. */
+struct FCataclysmLaterBlow
+{
+	/** It lands where its user stands by then; one cast from a trap or a gadget, where that stands, or stood last. */
+	bool bWhereTheUserStands = false;
+
+	/** Just before it, every enemy within `DragsWithinCm` of its place is dragged `DragsCm` toward it. None for nought. */
+	float DragsWithinCm = 0.0f;
+	float DragsCm = 0.0f;
+};
+
 /**
  * What every shape template shares: its designed identity and its numbers.
  *
@@ -209,11 +220,11 @@ public:
 
 	/**
 	 * `Again` strikes from `Where` toward `Aim` in `Seconds` as a later blow of this use, at `Figures`. Held by the ability
-	 * system, because this use has ended by then; a user who died in between lands nothing. Fault's second blow and those of a
-	 * use made twice.
+	 * system, because this use has ended by then; a user who died in between lands nothing, and neither does one who left the
+	 * floor (`FCataclysmUntilOver`). Fault's second blow and those of a use made twice. `How` is what worn rows change about it.
 	 */
 	void StrikeOnceMoreLater(const FCataclysmWeaponSkill& Again, const FCataclysmUseFigures& Figures, const FVector& Where,
-							 const FVector& Aim, float Seconds) const;
+							 const FVector& Aim, float Seconds, const FCataclysmLaterBlow& How = FCataclysmLaterBlow()) const;
 
 	/** The least time one of several repeats takes, in seconds. A judgement of 2026-12-23: shorter, no movement is seen. */
 	static constexpr float LeastSecondsOfARepeat = 0.15f;
@@ -1516,6 +1527,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingForTheSwingToConnect() const;
 
+	/**
+	 * THE ONE QUESTION EVERY HELD USE ANSWERS: whether its user holds it back, so that its blow is still to come. A swing drawn
+	 * back, shards that gather, and a stay inside an enemy, over a point or under the floor, Barrow Leap's among them. What
+	 * follows the use waits for its end (`UCataclysmAbilitySystemComponent::CastAfterTheUse`), and is dropped when the use is
+	 * broken off. Ruled by the coordinating session 2026-12-23.
+	 */
+	bool HoldsItsBlowBack() const { return bHoldsItsBlowBack; }
+
 	/** Turn the avatar's body to this use's aim, on the floor's plane. Nothing with no avatar. */
 	void FaceTheAim();
 
@@ -2119,6 +2138,15 @@ public:
 	float RequirementReachCm() const;
 
 protected:
+	/** Say that this use's player holds its blow back from now on. See `HoldsItsBlowBack`. */
+	void HoldTheBlowBack() { bHoldsItsBlowBack = true; }
+
+	/** Say that the held blow has been let go and has struck, for a use that may go on after it. `EndAbility` says it for the others. */
+	void TheHeldBlowIsOut();
+
+	/** See `HoldsItsBlowBack`. */
+	bool bHoldsItsBlowBack = false;
+
 	/**
 	 * Spend the cost, start the cooldown, and say whether the skill may run.
 	 *
@@ -2765,6 +2793,10 @@ protected:
 	 *                          says where the enemy ends, which the halving would make false (Weight, ruled 2026-12-23)
 	 * @return whom it asked to move, nearest first
 	 */
+	static TArray<AActor*> DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
+										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false);
+
+	/** `DragTowardFor` this skill's user. */
 	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
 							   TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false) const;
 

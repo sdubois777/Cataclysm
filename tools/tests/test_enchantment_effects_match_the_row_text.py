@@ -1442,8 +1442,8 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1074 OVER 845 SINCE THE FIRST SEVENTEEN ENCHANTMENTS FOR SINGLE VOID SKILLS
 #: (`tools/apply_void_skill_enchantments_2026_12_23.py`, 2026-12-23): 26 effect rows.
 #: AND 1098 OVER 860 SINCE THE THIRD BATCH OF THE SAME SCRIPT, THE SAME DAY: 24 effect rows for fifteen more.
-AUTHORED_ROWS = 1148
-AUTHORED_ENCHANTMENTS = 885
+AUTHORED_ROWS = 1151
+AUTHORED_ENCHANTMENTS = 887
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

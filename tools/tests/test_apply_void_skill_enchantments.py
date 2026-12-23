@@ -1,7 +1,7 @@
 """`tools/apply_void_skill_enchantments_2026_12_23.py`, run on copies of the real workbook.
 
 WHAT IS HELD, as `test_apply_code_built_rows_batch14.py` held its ten before it stopped being the newest. The repository's
-workbook holds fifty-seven of the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
+workbook holds the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
 by the script's own `take_out`, `--check` reports work pending and writes nothing; a run writes them back, reproducing the
 repository's two sheets value for value; a second run writes nothing; a cell holding some third value is refused with nothing
 saved; rows moved by another branch are still found by their keys. And the 100 effect rows are written out below, each
@@ -299,6 +299,9 @@ def test_the_effect_rows_are_written_as_ruled(taken_out):
         (56, "leap_held_hang_seconds", "flat", 1.5, 1.5, "Item.Weapon.Warhammer, Element.Void, Slot.Movement", None, None),  # VOI-HAM-M-1
         (56, "leap_hang_draws_within_metres", "flat", 8, 8, "Item.Weapon.Warhammer, Element.Void, Slot.Movement", None, None),  # VOI-HAM-M-1
         (56, "leap_hang_draws_metres_per_second", "flat", 3, 3, "Item.Weapon.Warhammer, Element.Void, Slot.Movement", None, None),  # VOI-HAM-M-1
+        (57, "later_blow_where_you_stand", "flat", 1, 1, "Item.Weapon.Warhammer, Element.Void, Slot.Heavy", None, None),  # VOI-HAM-H-1
+        (58, "later_blow_drags_within_metres", "flat", 6, 6, "Item.Weapon.Warhammer, Element.Void, Slot.Heavy", None, None),  # VOI-HAM-H-2
+        (58, "later_blow_drags_metres", "flat", 3, 3, "Item.Weapon.Warhammer, Element.Void, Slot.Heavy", None, None),  # VOI-HAM-H-2
     ]
     # EVERY OTHER CELL OF THEM IS EMPTY: no action, cooldown or tag is written.
     assert [name for row in own for name, index in headers.items() if name not in stated and row[index] is not None] == []

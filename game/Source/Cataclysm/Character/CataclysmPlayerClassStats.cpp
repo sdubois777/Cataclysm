@@ -1620,6 +1620,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("leap_held_hang_seconds"),
 		TEXT("leap_hang_draws_within_metres"),
 		TEXT("leap_hang_draws_metres_per_second"),
+		// Fault: "Fault's second blow lands where you stand by then, not where the first one landed" (VOI-HAM-H-1), and "Just
+		// before Fault's second blow, every enemy within 6 meters of its place is dragged 3 meters toward it" (VOI-HAM-H-2).
+		TEXT("later_blow_where_you_stand"),
+		TEXT("later_blow_drags_within_metres"),
+		TEXT("later_blow_drags_metres"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

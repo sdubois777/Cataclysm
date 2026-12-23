@@ -26,10 +26,9 @@ these stay as written until one of them gets it.
 
 ---
 
-## 2026-12-23 — 59 enchantments for single Void skills are approved, and fifty-seven are written
+## 2026-12-23 — 59 enchantments for single Void skills are approved and written
 
-**SAID FIRST.** Fifty-seven of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The two for Fault are
-not in the game.
+**SAID FIRST.** Nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
 changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread
@@ -50,7 +49,7 @@ the session that wrote the lines and accepted by the coordinating session.
 
 **NONE OF THEM REACHES A PLAYER BEFORE ITS LOOK IS IN THE GAME**, ruled by the coordinating session 2026-12-23, so that the rules
 can land before the pictures. The Enchantments sheet has a new column, "Waits For Its Look". A benefit marked `yes` there is rolled by no
-drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All fifty-seven are marked. The mark
+drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All 59 are marked. The mark
 comes off row by row: `LOOK_IS_IN_THE_GAME` in `tools/apply_void_skill_enchantments_2026_12_23.py`.
 
 **ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
@@ -145,6 +144,21 @@ second column is what the sentence leaves open; each entry there is the session'
 | Fallen Moon | 3 meters wide, at 10 meters a second; away from the player's own place for every kind of cast, a trap's and a gadget's too, and the way the player faces when it lands on them; each enemy is pushed as far as the moon rolls, by a steady push outside the rule of five seconds; a wall stops it | `landing_rolls_on_metres`, `landing_rolls_on_percent` |
 | Gravity Drop | over the point at once; its user takes no step, uses nothing else and can be struck; a tap falls at once; paid for at the press; not for a copy; when Shadow Step or Grave Swap makes the move there is no hang, as was ruled for Pale Vault (DTH-SPR-M-4) | `leap_held_hang_seconds`, `leap_hang_draws_within_metres`, `leap_hang_draws_metres_per_second` |
 
+**THE LAST TWO CHANGE FAULT'S SECOND BLOW**, ruled by the coordinating session the same day.
+
+| Skill | What was decided | Stat |
+|---|---|---|
+| Fault | where the player stands as the second blow falls; from a trap or a gadget, where that stands by then, or stood last | `later_blow_where_you_stand` |
+| Fault | an ordinary pull just before the blow: it staggers, and the rule of five seconds halves it; the 6 meters grow with area of effect and the 3 do not; with the other row it pulls toward the new place | `later_blow_drags_within_metres`, `later_blow_drags_metres` |
+
+No later blow lands once its floor has been left, that of Fault without either row and those of a use made twice included: until then
+it struck the same place on the next floor.
+
+**WHAT FOLLOWS A HELD SKILL WAITS FOR ITS END**, ruled the same day. A repeat, a copy or a triggered skill starts when the shards fly, the
+player has come up, come out or fallen, or a swing drawn back has struck, and is dropped when the use is broken off. All held skills
+answer the same question, Barrow Leap and the swings that are drawn back among them. The coordinating session named the Void's three and Barrow
+Leap; Under Its Skin and the drawn-back swings are this session's judgement, so that one rule holds for all.
+
 **WHAT READING THE THIRTEEN CORRECTED THE SAME DAY**, before any player had them: Crush strikes everybody in the well for a player whose
 spells pierce too, by the well's own shape. Erasure's cut deals half of what the swing really dealt, with all it spent or bought, and
 stands all round when the swing struck all round. Axis can be pulled back only while its ground is there. What a use leaves at work at a
@@ -159,8 +173,8 @@ struck.
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
 
-**THE NUMBERS** are first guesses. No number of these fifty-seven is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
-could be read. Two of the fifty-seven come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
+**THE NUMBERS** are first guesses. No number of these 59 is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read. Two of the 59 come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
 strikes as it ends, as Black Hole explodes at its end.
 
 **TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.`, `Cataclysm.VoidDeathEnchantment.`,

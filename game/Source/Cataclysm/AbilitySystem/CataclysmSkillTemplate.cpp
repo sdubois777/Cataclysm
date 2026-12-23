@@ -1421,7 +1421,8 @@ float UCataclysmSkillTemplate::IntervalWhenMadeTwice(float Stated, float Seconds
 }
 
 void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& Again, const FCataclysmUseFigures& Figures,
-												  const FVector& Where, const FVector& Aim, float Seconds) const
+												  const FVector& Where, const FVector& Aim, float Seconds,
+												  const FCataclysmLaterBlow& How) const
 {
 	AActor* Self = Avatar();
 	UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
@@ -1435,19 +1436,54 @@ void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& A
 	const TWeakObjectPtr<AActor> Striker(Self);
 
 	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer an ability holds as the ability
-	// ends, and this use ends with its swing.
-	FTimerHandle Unheld;
-	World->GetTimerManager().SetTimer(Unheld, FTimerDelegate::CreateWeakLambda(Mine, [Striker, Again, Figures, Where, Aim, AreaShare]()
+	// ends, and this use ends with its swing. AND IT GOES WITH ITS FLOOR: its place is a place of that floor (2026-12-23).
+	FCataclysmUntilOver::Ask(*Mine, *World, Seconds, [Striker, Again, Figures, Where, Aim, AreaShare, How]()
 	{
 		AActor* const Player = Striker.Get();
 		if (!Player || UCataclysmSkillEffects::IsDead(Player))
 		{
-			return;
+			return false;
 		}
-		UCataclysmTriggeredSkill::Trigger(Player, Again, Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
-										  /*CastFrom=*/&Where, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
+		FVector Lands = Where;
+		if (How.bWhereTheUserStands)
+		{
+			// A TRAP OR A GADGET THAT IS GONE LEAVES IT WHERE THE FIRST BLOW WAS, which is where that stood.
+			const AActor* const Device = Figures.CastBy.Get();
+			Lands = !Figures.CastBy.IsExplicitlyNull() ? (IsValid(Device) ? Device->GetActorLocation() : Where)
+													   : Player->GetActorLocation();
+		}
+		if (How.DragsWithinCm > 0.0f && How.DragsCm > 0.0f)
+		{
+			// AND WHERE HEAVIEST BODY TAKES THEM TO THE STRONGEST ENEMY INSTEAD, IT STRIKES THERE, as Crush does.
+			const AActor* const Heaviest = UCataclysmEnemyMoves::HeaviestNear(Player, Lands);
+			const FVector There = Heaviest ? Heaviest->GetActorLocation() : Lands;
+			const TArray<AActor*> Dragged = DragTowardFor(Player, Lands, How.DragsWithinCm, How.DragsCm,
+														  /*bBeforeTheStrike=*/true, [](const AActor*) { return false; });
+			if (Heaviest && Dragged.ContainsByPredicate([Heaviest](const AActor* Each) { return Each != Heaviest; }))
+			{
+				Lands = There;
+			}
+		}
+		UCataclysmTriggeredSkill::Trigger(Player, Again, Lands + (Aim - Where), /*DamageShare=*/1.0f, /*bPaysCost=*/false,
+										  /*CastFrom=*/&Lands, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
 										  /*LaterBlowOf=*/&Figures);
-	}), Seconds, /*bLoop=*/false);
+		return false;
+	});
+}
+
+void UCataclysmSkillTemplate::TheHeldBlowIsOut()
+{
+	if (!bHoldsItsBlowBack)
+	{
+		return;
+	}
+	bHoldsItsBlowBack = false;
+	UCataclysmAbilitySystemComponent* const User =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (User && !bFreeRepeatHasOrigin)
+	{
+		User->StartWhatFollowsTheUse();
+	}
 }
 
 float UCataclysmSkillTemplate::UseTimeOfThisStart() const
@@ -1778,7 +1814,11 @@ void UCataclysmSkillTemplate::EndAbility(
 	// movement skill's press or a hit (ruled 2026-12-23). A use cast from elsewhere is no swing of the player's body.
 	UCataclysmAbilitySystemComponent* const Users = Cast<UCataclysmAbilitySystemComponent>(
 		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
-	if (Users && !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect())
+	// AND A USE ITS PLAYER HELD BACK (`HoldsItsBlowBack`): let go it has struck by now, broken off it never will.
+	const bool bASwingWaits = IsWaitingForTheSwingToConnect();
+	const bool bABlowWaits = bASwingWaits || bHoldsItsBlowBack;
+	bHoldsItsBlowBack = false;
+	if (Users && !bFreeRepeatHasOrigin && bABlowWaits)
 	{
 		if (!bWasCancelled)
 		{
@@ -1801,7 +1841,7 @@ void UCataclysmSkillTemplate::EndAbility(
 		else
 		{
 			Users->DropWhatFollowsTheUse();
-			if (TurnsItsPlayerToTheBlow())
+			if (bASwingWaits && TurnsItsPlayerToTheBlow())
 			{
 				CastChecked<ACataclysmPlayerCharacter>(Avatar())->BreakOffTheSwing();
 			}
@@ -6608,13 +6648,20 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 													TFunctionRef<bool(const AActor*)> LeavesOut,
 													bool bOutsideTheHalving) const
 {
-	AActor* Self = Avatar();
+	return DragTowardFor(Avatar(), Toward, WithinCm, MostCm, bBeforeTheStrike, LeavesOut, bOutsideTheHalving);
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm,
+													   bool bBeforeTheStrike,
+													   TFunctionRef<bool(const AActor*)> LeavesOut,
+													   bool bOutsideTheHalving)
+{
 	TArray<AActor*> Dragged;
 	if (!Self || WithinCm <= 0.0f)
 	{
 		return Dragged;
 	}
-	Dragged = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Toward, WithinCm);
+	Dragged = UCataclysmTargeting::FindEnemiesInSphere(Self->GetWorld(), Self, Toward, WithinCm);
 	Dragged.RemoveAll([&LeavesOut](const AActor* Each) { return !IsValid(Each) || LeavesOut(Each); });
 
 	FCataclysmPullRules Rules;
