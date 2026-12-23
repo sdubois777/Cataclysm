@@ -26,10 +26,11 @@ import subprocess
 import sys
 import time
 
+import unreal_build
 from PIL import Image, ImageChops, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EDITOR = pathlib.Path("C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe")
+EDITOR = unreal_build.ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor.exe"
 MAP = "/Game/Maps/L_Sandbox"
 #: The sandbox's own floor, and the same painted a dark stone. An ordinary dungeon's floor is as light as the sandbox's today
 #: (looked at 2026-12-22); the dark one stands for the dungeons that are planned and for the Void boss's room.
