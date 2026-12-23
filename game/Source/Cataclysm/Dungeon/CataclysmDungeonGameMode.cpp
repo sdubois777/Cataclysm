@@ -23825,6 +23825,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 			UCataclysmSkillShapes::StatusTagFor(TEXT("Commander"));
 		if (Empowered.IsValid())
 		{
+			// EACH CREATURE ONCE IN A BEAT, HOWEVER MANY CRATERS IT STANDS IN. Issue #3032.
+			TSet<const AActor*> Renewed;
 			for (const TWeakObjectPtr<ACataclysmGroundZone>& Crater :
 					HallowedGroundfallCratersBurning)
 			{
@@ -23842,9 +23844,8 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 
 				for (AActor* Creature : Standing)
 				{
-					UCataclysmSkillEffects::ApplyTagForDuration(
-						Creature, Creature, Empowered,
-						Effects::HallowedGroundfallEmpowerSeconds);
+					RenewTheCommanderBuffOnce(Renewed, Creature, Creature, Empowered,
+											  Effects::HallowedGroundfallEmpowerSeconds);
 				}
 			}
 		}
@@ -25575,6 +25576,22 @@ void ACataclysmDungeonGameMode::StepMarchOfProgress(
 	}
 }
 
+void ACataclysmDungeonGameMode::RenewTheCommanderBuffOnce(TSet<const AActor*>& Renewed, AActor* Giver, AActor* Creature,
+														 const FGameplayTag& Empowered, float Seconds)
+{
+	if (Renewed.Contains(Creature))
+	{
+		return;
+	}
+	++CommanderBuffRenewals;
+
+	// ONLY A GRANT THAT WAS TAKEN COUNTS, so one that was refused leaves the creature to the next giver, as before.
+	if (UCataclysmSkillEffects::ApplyTagForDuration(Giver, Creature, Empowered, Seconds))
+	{
+		Renewed.Add(Creature);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -25605,6 +25622,7 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 	// `IsHostileTo` also turns away the dead, and the player's minions are
 	// `ACataclysmMinion`, which this never iterates.
 	int32 Commanders = 0;
+	TSet<const AActor*> Renewed;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Commander = *It;
@@ -25628,6 +25646,9 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 
 		for (AActor* Ally : Allies)
 		{
+			// EACH ALLY ONCE IN A BEAT, HOWEVER MANY COMMANDERS STAND NEAR IT. Issue #3032. See
+			// `RenewTheCommanderBuffOnce` for why the second commander changes nothing.
+			//
 			// REFRESHED RATHER THAN STACKED. `ApplyTagForDuration` keeps one effect per
 			// tag, so a creature standing between two commanders -- or in a Hallowed
 			// Groundfall crater as well -- is 20% faster and not 44%.
@@ -25638,8 +25659,7 @@ void ACataclysmDungeonGameMode::StepCommandersAura(ACataclysmPlayerCharacter* Pl
 			// order apart. `ACataclysmSuccubusCharacter::PulseDominion` is the one that
 			// does: it passes `this, Ally`. Written the other way round this buffs the
 			// commander and nothing else, which compiles and looks right.
-			UCataclysmSkillEffects::ApplyTagForDuration(
-				Commander, Ally, Empowered, Effects::CommandersAuraGrantSeconds);
+			RenewTheCommanderBuffOnce(Renewed, Commander, Ally, Empowered, Effects::CommandersAuraGrantSeconds);
 		}
 	}
 

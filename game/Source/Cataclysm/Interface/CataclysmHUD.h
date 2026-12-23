@@ -10,6 +10,7 @@
 #include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmStatusLines.h"
 #include "Interface/CataclysmTextSizes.h"
+#include "Interface/CataclysmTextStretch.h"
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
@@ -580,6 +581,9 @@ private:
 
 	/** The size of every text `MeasureTextCentred` has measured. Issue #3032. */
 	FCataclysmTextSizes TextSizes;
+
+	/** The names, status words and damage numbers of a frame, for which the room is reserved once. Issue #3032. */
+	FCataclysmTextStretch LongStretch;
 
 	/** What `DrawStatusLines` says under each creature near the screen, as last asked for. Issue #3032. */
 	FCataclysmStatusLines StatusLinesKept;

@@ -29,6 +29,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "BatchedElements.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -63,6 +64,14 @@ CSV_DEFINE_CATEGORY(CataclysmHud, true);
 
 namespace
 {
+	/** FOR THE MEASUREMENT ONLY, to compare both ways in one package. It goes out when the figures are known. */
+	TAutoConsoleVariable<int32> CVarReserveTheLongStretch(
+		TEXT("Cataclysm.Overlay.ReserveTextRoom"),
+		1,
+		TEXT("Whether the room for the names, status words and damage numbers is reserved once in a frame. 1 reserves it, 0 "
+			 "lets the engine's buffer grow while it is filled. What is drawn is the same."),
+		ECVF_Default);
+
 	/**
 	 * A TEXT DRAWN SEVERAL TIMES IN ONE COLOUR, EACH TIME AT ANOTHER OFFSET, IN ONE CALL: the outline of
 	 * `ACataclysmHUD::DrawOutlinedText`. Issue #3032: each of the eight copies was a call of its own, and each call finds
@@ -80,6 +89,21 @@ namespace
 							 TConstArrayView<FVector2D> InOffsets)
 			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
 		{
+			BatchedElements = nullptr; // The engine sets it when it draws the first letter, and not before.
+		}
+
+		/**
+		 * Reserve room for this many corners, in all, in the buffer this text was drawn into. False when it was drawn into none,
+		 * being spaces alone. ONLY AFTER IT IS DRAWN: until then there is no buffer to ask.
+		 */
+		bool ReserveCorners(int32 Corners)
+		{
+			if (!BatchedElements)
+			{
+				return false;
+			}
+			BatchedElements->ReserveVertices(Corners);
+			return true;
 		}
 
 	protected:
@@ -179,6 +203,8 @@ void ACataclysmHUD::DrawHUD()
 		DrawOverheadBars(Overheads);
 	}
 
+	// ONE STRETCH OF TEXTS FROM HERE TO THE DAMAGE NUMBERS, with no box between them: see `FCataclysmTextStretch`.
+	LongStretch.Begin();
 	if (UCataclysmCombatOverlay::RarityNamesEnabled())
 	{
 		DrawRarityNames(Overheads);
@@ -191,6 +217,7 @@ void ACataclysmHUD::DrawHUD()
 	}
 
 	DrawDamageNumbers();
+	LongStretch.End();
 	DrawDropNames();
 	DrawFloorObjectNames();
 	{
@@ -574,6 +601,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	FCataclysmTextCopies Around(At, Text, Font, Outline, Offsets);
 	Around.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Around);
+
+	// THE ROOM FOR THE REST OF THE LONG STRETCH, once its first text has given it a buffer.
+	LongStretch.Count(Text);
+	const int32 Corners = CVarReserveTheLongStretch.GetValueOnGameThread() != 0 ? LongStretch.CornersToReserve() : 0;
+	if (Corners > 0 && Around.ReserveCorners(Corners))
+	{
+		LongStretch.Reserved();
+	}
 
 	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
 	Words.Scale = FVector2D(Sized, Sized);

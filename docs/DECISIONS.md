@@ -23,6 +23,45 @@ characters that begin play after it is set to 1. It goes out with that run, and 
 
 ---
 
+## 2026-12-23 — The display reserves the room for its longest stretch of texts once in a frame
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** A recorded run of the fixed fight, made before the outline became one call, shows 76 texts drawn one after another in each frame:
+the names over creatures, the status words and the damage numbers. The engine puts them into one buffer, reserves room for the first of them only and moves
+everything each time the buffer is full. About eight calls in each frame were slow there, 0.34 milliseconds together. That these are the
+moves is inferred from their number and place; no timer names them.
+
+**WHAT CHANGED.** After the first of these texts, room is reserved for as many letters as the last frame had, and a quarter more, a judgement.
+
+**WHAT DOES NOT CHANGE.** The same letters are drawn at the same places in the same order.
+
+**TESTS.** `Cataclysm.HudTextRoom.` holds how much room is asked for and when. No automation test draws the display.
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHUD.*` and `CataclysmTextStretch.*`.
+
+---
+
+## 2026-12-23 — Two dungeon rules renew a creature's buff once in a beat instead of once for every giver
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** Four times a second Commander's Aura renewed the buff of each creature once for every commander within 8 metres of it, and
+Hallowed Groundfall once for every crater it stood in. With Commander's Aura that beat cost about 4.5 milliseconds in one frame of
+fifteen in the fixed fight. How much of it is the renewing and how much is the search for the allies is not known.
+
+**WHAT CHANGED.** Each beat renews each creature once, from the first commander or crater that reaches it.
+
+**WHAT DOES NOT CHANGE.** Which creatures hold the buff, how strong it is and when it ends. The buff is one effect that a renewal brings
+back to its full second and never stacks, and its length does not depend on who gives it. Plague Harbingers already worked this way.
+
+**TESTS.** `Cataclysm.CommanderBuffRenewedOnce.`: a creature between two commanders, and one in several craters, is renewed once and has one
+buff with its full time left.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.*`.
+
+---
+
 ## 2026-12-23 — A key that is held takes the place of no key that was tapped: "Save the latest press" means a press
 
 **SAID FIRST.** Nobody has played it. It carries out the owner's rule of 2026-12-12 and is no new rule.
