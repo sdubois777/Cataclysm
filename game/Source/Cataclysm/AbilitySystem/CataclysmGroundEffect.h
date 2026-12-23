@@ -249,7 +249,7 @@ public:
 	static TArray<TWeakObjectPtr<UNiagaraComponent>> PlayFor(
 		const UObject* WorldContextObject, const FVector& Start,
 		const FVector& FarEnd, float RadiusCm, float Duration,
-		FName DamageType);
+		FName DamageType, const TCHAR* InPlaceOfItsOwn = nullptr);
 
 	/**
 	 * End drawings a caller asked for, before they would end themselves.

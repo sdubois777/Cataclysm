@@ -750,6 +750,8 @@ CATACLYSM_AOE_ALLIES_TEST(FCataclysmAoeStrikesAlliesLeapTest,
 	{
 		return false;
 	}
+	// A PLAYER'S LEAP TAKES ITS TIME IN THE AIR (2026-12-23).
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	const float EnemyLost = Pool - HealthOf(Enemy);
 	if (!TestTrue(*FString::Printf(TEXT("control: the enemy at the landing is struck: %.2f"), EnemyLost),
 			EnemyLost > 0.0f))

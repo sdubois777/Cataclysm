@@ -1724,7 +1724,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		if (UCataclysmAbilitySystemComponent* Holder =
 				Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			Sent += Holder->SpendStoredAbsorbedDamage(Damage);
+			Sent += Holder->SpendStoredAbsorbedDamage(Damage, Target);
 		}
 	}
 

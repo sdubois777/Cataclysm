@@ -64,8 +64,14 @@ SCALARS = {
 INSTANCES = {
     "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
                                                    "Heat": 3.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.42}),
+    # ITS OWN COLOUR TO THE CORE, where the flame above turns white: for a dark fire, and where many flames lie over one another.
+    "MI_FX_FlameDeep": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
+                                                     "Heat": 2.0, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.8}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
                                                 "Cover": 1.0}),
+    # DUST AND NOT SMOKE: soft, lighter, and still there when it is half transparent, where the smoke's edge is eaten away.
+    "MI_FX_Dust": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "NoiseAmount": 0.45, "Wobble": 0.3, "Softness": 0.5, "Heat": 1.0,
+                                               "Cover": 1.0, "Falloff": 0.8}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15, "Falloff": 2.2}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,

@@ -17,9 +17,16 @@ import skill_film  # noqa: E402
 COMMAND = ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillFilm.cpp"
 
 
-def test_the_script_and_the_game_name_the_same_films():
+def seconds_of_each_take(text):
+    """The game's scenes that stand outside every weapon's own branch, and how long each lasts: the Dagger's, and some for any weapon."""
+    return {take: float(s) for take, s in re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), ([\d.]+)f,', text, re.M)}
+
+
+def test_the_game_has_each_film_the_script_joins_in_its_order():
+    """THE GAME HAS MORE than this script joins: what enchantments do to a skill, and what a trap and a gadget cast."""
     text = COMMAND.read_text(encoding="utf-8")
-    assert re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), [\d.]+f,', text, re.M) == [*skill_film.TAKES, skill_film.WALKING]
+    joined = [*skill_film.TAKES, skill_film.WALKING]
+    assert [take for take in seconds_of_each_take(text) if take in joined] == joined
     modes = re.search(r"ModeNames\[\] = \{([^}]*)\}", text)
     named = (*skill_film.MODES, *(mode for mode in skill_film.SHOWN if mode not in skill_film.MODES))
     assert modes and tuple(re.findall(r'"(\w+)"', modes[1])) == named
@@ -32,8 +39,8 @@ def test_the_script_and_the_game_name_the_same_films():
 
 def test_the_near_half_shows_seconds_its_take_has_and_the_whole_film_stays_under_a_minute():
     text = COMMAND.read_text(encoding="utf-8")
-    lasts = {take: float(s) for take, s in re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), ([\d.]+)f,', text, re.M)}
-    assert list(skill_film.NEAR) == list(lasts)
+    lasts = {take: s for take, s in seconds_of_each_take(text).items() if take in skill_film.NEAR}
+    assert list(skill_film.NEAR) == list(lasts) == [*skill_film.TAKES, skill_film.WALKING]
     assert all(0 <= start < end <= lasts[take] for take, parts in skill_film.NEAR.items() for start, end in parts)
     slow = sum(end - start for parts in skill_film.NEAR.values() for start, end in parts) * 3
     assert sum(lasts.values()) + slow < 60

@@ -5,8 +5,10 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTerrain.h"
@@ -1010,6 +1012,103 @@ bool FCataclysmWallStopsAWalkerTest::RunTest(const FString&)
 		NearFaceX - ShortFront),
 		ShortFront <= NearFaceX + 1.0 && ShortFront >= NearFaceX - 10.0);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownBesideTheWallTest,
+	"Cataclysm.Terrain.WhoeverUpthrustThrowsComesDownBesideItsRidgeAndNeverOnIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ruled 2026-12-23: on the side where it stood, exactly on the line on the nearer free side, and never inside or behind a wall of the
+ * room. With the skill itself, its own cell, on a floor.
+ */
+bool FCataclysmThrownBesideTheWallTest::RunTest(const FString&)
+{
+	using namespace CataclysmTerrainTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	if (!TestNotNull(TEXT("set-up: a floor"), LayTheTerrainTestFloor(World)))
+	{
+		return false;
+	}
+	/** A wall of the room, 4 m high, from one corner to the other. */
+	const auto RoomWall = [World](float FromX, float FromY, float ToX, float ToY)
+	{
+		AActor* Wall = World->SpawnActor<AActor>();
+		UBoxComponent* Box = NewObject<UBoxComponent>(Wall);
+		Box->InitBoxExtent(FVector((ToX - FromX) * 0.5f, (ToY - FromY) * 0.5f, 200.0f));
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionObjectType(ECC_WorldStatic);
+		Box->SetCollisionResponseToAllChannels(ECR_Block);
+		Wall->SetRootComponent(Box);
+		Box->RegisterComponent();
+		Wall->SetActorLocation(FVector((FromX + ToX) * 0.5f, (FromY + ToY) * 0.5f, TerrainTestFloorTopZ + 200.0f));
+	};
+	FScopedFighter Hammer(World, FVector(0.0f, 0.0f, TerrainTestCasterCentreZ), ECataclysmTeam::Players);
+	FScopedFighter Right(World, FVector(400.0f, 20.0f, 700.0f), ECataclysmTeam::Monsters, 100000.0f);
+	FScopedFighter Left(World, FVector(550.0f, -20.0f, 700.0f), ECataclysmTeam::Monsters, 100000.0f);
+	FScopedFighter Middle(World, FVector(850.0f, 0.0f, 700.0f), ECataclysmTeam::Monsters, 100000.0f);
+	FScopedFighter Cramped(World, FVector(200.0f, 25.0f, 700.0f), ECataclysmTeam::Monsters, 100000.0f);
+	FScopedFighter* const All[] = {&Right, &Left, &Middle, &Cramped};
+	for (FScopedFighter* Each : All)
+	{
+		Each->Actor->DetachFromControllerPendingDestroy();
+		const FVector At = Each->Actor->GetActorLocation();
+		Each->MoveTo(TerrainTestStandingAt(Each->Actor, At.X, At.Y));
+		if (UAbilitySystemComponent* System = Each->Actor->GetAbilitySystemComponent())
+		{
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		}
+	}
+	const double Radius = Middle.Actor->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	// ONE ON THE RIGHT OF THE MAN ON THE LINE, and one beside the cramped one, too near for a body beside the ridge.
+	RoomWall(770.0f, 80.0f, 930.0f, 180.0f);
+	RoomWall(140.0f, 80.0f, 260.0f, 180.0f);
+
+	UCataclysmAbilitySystemComponent* System =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Hammer.Actor));
+	const FGameplayAbilitySpecHandle Handle = System
+		? System->GiveAbilityInSlot(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/1, Hammer.Actor)
+		: FGameplayAbilitySpecHandle();
+	FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+	UCataclysmStrikeSkill* Upthrust = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Upthrust is held"), Upthrust))
+	{
+		return false;
+	}
+	Upthrust->SkillName = TEXT("Upthrust");
+	Upthrust->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=10; Angle=15; Burn=1; Terrain=Wall; TerrainSize=10; "
+															   "TerrainDuration=8; ForcedMovement=Launch; ForcedMovementDistance=3"));
+	TestTrue(TEXT("set-up: it is used"), System->TryActivateAbility(Handle));
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TActorIterator<ACataclysmTerrain> Ridge(World);
+	if (!TestTrue(TEXT("set-up: the ridge stands"), static_cast<bool>(Ridge)))
+	{
+		return false;
+	}
+
+	const TCHAR* const Names[] = {TEXT("on the right"), TEXT("on the left"), TEXT("on the line"), TEXT("beside a wall of the room")};
+	// WHICH SIDE EACH BELONGS ON: the one on the line has a wall of the room on its right.
+	const double Sides[] = {1.0, -1.0, -1.0, 1.0};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(All); ++Index)
+	{
+		ACataclysmEnemyCharacter* Body = All[Index]->Actor;
+		const FVector At = Body->GetActorLocation();
+		const FString Who = FString::Printf(TEXT("the one %s, now at %s"), Names[Index], *At.ToCompactString());
+		TestTrue(*(Who + TEXT(", was thrown up")), At.Z > TerrainTestFloorTopZ + 250.0);
+		TestTrue(*(Who + TEXT(", IS OUT OF THE RIDGE, ON ITS SIDE")), At.Y * Sides[Index] >= TerrainTestWallThicknessCm * 0.5 + Radius);
+		TestTrue(*(Who + TEXT(", beside it and not far off")), FMath::Abs(At.Y) < 200.0 && At.X > 0.0 && At.X < 1100.0);
+		const auto InAWall = [&At, Radius](double FromX, double ToX)
+		{
+			return At.X > FromX - Radius && At.X < ToX + Radius && At.Y > 80.0 - Radius;
+		};
+		TestFalse(*(Who + TEXT(", is in no wall of the room and not behind one")), InAWall(770.0, 930.0) || InAWall(140.0, 260.0));
+		UCataclysmMovement::MoveWithoutSticking(Body, FVector(0.0f, 0.0f, -1000.0f));
+		const double Feet = Body->GetActorLocation().Z - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		TestTrue(*FString::Printf(TEXT("%s, COMES DOWN ON THE FLOOR AND NOT ON THE RIDGE: %.1f cm above the floor"), *Who,
+								  Feet - TerrainTestFloorTopZ), Feet - TerrainTestFloorTopZ < 10.0);
+	}
 	return true;
 }
 

@@ -1618,6 +1618,10 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 						PinnedAlongItsFlight.AddUnique(Target);
 					}
 
+					// AND WHAT THE BLOW LOOKS LIKE, by the same test: a swing shows it as it strikes, and a shot here. FROM WHERE THE SHOT
+					// CAME, so that the look and the wound are on the side that was struck.
+					Firing->DrawWhatAShotStruck(Target, Target->GetActorLocation() - Direction * 100.0, CastBy.IsValid());
+
 					// AND THE FERVOUR THE FIRING ROW PAYS FOR EACH ENEMY ITS SHOT LANDS ON, TO ITS CAP A CAST. Issue #2885,
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
 					// damage. Counted against the record the use's projectiles share, or this shot's own when it was

@@ -297,8 +297,8 @@ public:
 	void ClearAbilityInput();
 
 	/**
-	 * Forgets which held slot keys have already said why a press was refused, so each one's next refused press says
-	 * why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
+	 * Forgets which slot keys are down and which of them have already said why a press was refused, so each one's next
+	 * refused press says why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
 	 * `ACataclysmPlayerController::OnUnPossess`.
 	 */
 	void ForgetHeldSlotKeys();
@@ -3249,8 +3249,10 @@ public:
 	 *
 	 * THE CALLER DECIDES WHICH BLOW: any hit that is not a spell and not a
 	 * tick, the basic attack included. SPENT WHEN SENT, as Nothing Wasted's is.
+	 *
+	 * `StruckByIt` is whom the blow is sent to, when there is one: Braced Guard's store is seen being spent on it.
 	 */
-	float SpendStoredAbsorbedDamage(float HitDamage);
+	float SpendStoredAbsorbedDamage(float HitDamage, const AActor* StruckByIt = nullptr);
 
 	/** What each store holds now, for the line above the skill bar. */
 	float StoredShieldAbsorbedDamageNow() const { return StoredShieldAbsorbedDamage; }
@@ -5828,8 +5830,12 @@ public:
 	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
 	 * already at or above the ceiling is not lowered. A store begun from empty with `SpreadOverHits` above one is paid
 	 * over that many such hits instead (Braced Guard's skill enchantment, WAR-SHD-P-2): see `BlockedDamageHitsLeftNow`.
+	 *
+	 * `StoringSkill` and `StoringType` are the row and the damage type the store is drawn as when it is spent, which may be long
+	 * after the buff is over. None draws nothing.
 	 */
-	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1);
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1,
+										 FName StoringSkill = NAME_None, FName StoringType = NAME_None);
 
 	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
 	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
@@ -7479,16 +7485,28 @@ public:
 	 */
 	void CancelTheSwingInUse();
 
-	/** Whether a press is saved to be tried when the use in progress ends. */
+	/** Whether a press is saved to be tried when the use in progress ends, a trap's or a gadget's pressed in the air of a leap too. */
 	bool HasASavedPress() const
 	{
-		return SavedPress.IsValid();
+		return SavedPress.IsValid() || SavedPlacing.IsSet();
 	}
 
 	/** The saved press, or an invalid handle. Public so a test can ask. */
 	FGameplayAbilitySpecHandle SavedPressHandle() const
 	{
 		return SavedPress;
+	}
+
+	/**
+	 * Save a press of `Handle` to be tried when nothing keeps it waiting: a leap's own key, pressed in the air, as it lands. A press saved
+	 * already stays, which is then the later one: that key forgets what was saved before it, and a press after it forgets that key.
+	 */
+	void SaveThePress(FGameplayAbilitySpecHandle Handle)
+	{
+		if (!HasASavedPress())
+		{
+			SavedPress = Handle;
+		}
 	}
 
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
@@ -8323,6 +8341,12 @@ protected:
 	/** The slot key each handle in `InputPressedSpecHandles` was pressed by, for this frame only. */
 	TMap<FGameplayAbilitySpecHandle, FGameplayTag> KeyOfPressedSpec;
 
+	/** The slot keys that are down. Kept across a pause and a stun, as `SlotKeysRefusalSaid` is. Not replicated; local input only. */
+	TSet<FGameplayTag> SlotKeysDown;
+
+	/** Of `InputPressedSpecHandles`, those whose key has gone down since the last ProcessAbilityInput; the others' keys are held. */
+	TSet<FGameplayAbilitySpecHandle> KeysJustDown;
+
 	/**
 	 * The slot keys that are down and whose press has already written its "PRESS REFUSED" line, so the later frames of
 	 * the same press write none. A key is pressed again every frame it is held (`ETriggerEvent::Triggered`), and a held
@@ -8721,6 +8745,12 @@ protected:
 
 	/** The hits Braced Guard's store is still to be paid over. See `BlockedDamageHitsLeftNow`. WAR-SHD-P-2. */
 	int32 BlockedDamageHitsLeft = 0;
+
+	/** What that store is drawn as when it is spent, and the most it could hold when it was last filled. */
+	FName BlockedDamageStoredBy;
+	FName BlockedDamageDrawnAs;
+	float BlockedDamageCeiling = 0.0f;
+
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;
@@ -8948,6 +8978,15 @@ protected:
 	void ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount);
 
 	/**
+	 * Shows a blow `ActOnNearby` deals, as a strike of the skill the row names, as far as it reaches: a skill enchantment's added
+	 * strike. Nothing for a row that names no skill slot, which is a passive's or an item's and adds a strike to no one skill.
+	 */
+	void DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine);
+
+	/** The skill of this character's whose slot and tags the row names, or null for a row that names no slot. */
+	const class UCataclysmSkillTemplate* SkillARowNames(const FCataclysmPoolAction& Action);
+
+	/**
 	 * Count one event for an action with an "every Nth" count in a window, and
 	 * answer whether it is the Nth inside that window; if it is, the count starts
 	 * again. True at once for an action with no count. Issue #1833 group E part 3.
@@ -9134,9 +9173,27 @@ protected:
 
 	/**
 	 * The latest press made while another skill was in use, tried on the first frame nothing blocks it and paid only
-	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
+	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten. A key that is only
+	 * held is kept too, so that it goes on repeating, but never in place of another press (`KeepThePress`).
 	 */
 	FGameplayAbilitySpecHandle SavedPress;
+
+	/** Keeps this press until nothing makes it wait, in place of any other when its key has just gone down, and of none when it is held. */
+	void KeepThePress(FGameplayAbilitySpecHandle Handle, const FString& Name);
+
+	/** A press of a slot that places a trap or a gadget, made in the air of a leap: the slot's tag, and where it was aimed if anywhere. */
+	struct FSavedPlacing
+	{
+		FGameplayTag Slot;
+		TOptional<FVector> AimAt;
+	};
+	TOptional<FSavedPlacing> SavedPlacing;
+
+	/** In the air of a leap: keeps this press for the landing, in place of any other, and says so. */
+	bool KeptForTheLanding(const FGameplayTag& SlotTag, const FVector* AimAt);
+
+	/** Carries out what `KeptForTheLanding` kept, once the leap has landed. */
+	void PlaceWhatWasKeptForTheLanding();
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

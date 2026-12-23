@@ -2,6 +2,274 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written.
+
+**RULED by the coordinating session**, not by the owner, asked for by the session that builds War's looks. Eleven movement skills put the character at
+their end in the frame of the press, while their texts say dart, lunge, haul, sprint, drive, charge or rush: Flashpoint, Pale Stride, Lean Lunge,
+Emberhaul, Grapple, Cavalry Charge, Lunge, Nail Down, Retch Rush, Severing Rush and Reel. A blink stays instant.
+- **It is the leap's rule below, along the ground.** The character is moved at the press and the drawn body runs after it. The blow and everything else
+  the skill does come at the arrival, 0.3 seconds later and sooner with attack speed. Keys pressed meanwhile are carried out then. It makes nobody
+  immune. Range, damage and price are unchanged. From a trap, a gadget or a follower nothing is late.
+- **A charge that goes to an enemy** (Flashpoint, Pale Stride, Emberhaul, Nail Down) strikes that enemy although it has walked on meanwhile, before all
+  others. Not when it is dead, out of sight, or more than 3 metres outside the skill's reach round the arrival: something else has carried it off then.
+  The 3 metres are a judgement. A kill gives the use back as before. Who burned as Flashpoint was pressed counts as consumed at the arrival, though its
+  fire went out in the 0.3 seconds: the use was paid for.
+- **A charge that is stopped by the first body on its way** (Lean Lunge, Cavalry Charge) strikes that one, as if it had gone to it, and not somebody who
+  stepped in behind the runner.
+- **Whether Reel or Grapple hauls an enemy in instead** (their enchantments) is decided at the press and not again at the arrival.
+- **An enemy that is dragged along stays where it stood until the arrival**, and is then beside the player. What burns or lies on the way appears at the
+  arrival.
+- **Severing Rush held for three rushes** begins the next 0.05 seconds after one has arrived, where 0.2 seconds lay between two rushes that took no
+  time. A judgement. Three rushes therefore take 1.0 second in place of 0.4.
+- **At once, as before:** the darts that Flashpoint's enchantment adds after the first.
+
+**NOT DONE AS A WALKED CHARGE IS** (Bull Rush, Shield Charge, Headlong Charge), which was looked at first and would strike each enemy as it is passed. A
+walked charge always goes its whole range toward the aim, looks for enemies every tenth of a second, which is three times in 0.3 seconds, and strikes
+each group with a blow of its own. It has no number of enemies, does not go to an enemy, uses up no burn, leaves and sets off no traps, gives no use back
+and does not chain. All of that belongs to the arrival of the eleven, and their blow is one attack paid for the whole distance. To run them as walked
+charges, that whole arrival would have had to be written a second time.
+
+---
+
+## 2026-12-23 — A skill can be seen where its blow will fall, on whom its aura holds and helps, in what its buff blocks and spends, and in a stance its user is held in
+
+**SAID FIRST.** Nobody has played it, and it has not been built when this is written. It changes no damage, no reach and no time. A skill shows each
+of these only when its damage type has made a look for it. When this is written only Demonic has looks, and none for the new moments. So two things are
+seen in the game at once: what a thrown greataxe strikes shows the blow, and a strike all round that an enchantment adds to a Demonic skill is seen.
+
+**WHAT WAS MISSING** (read out of the code by the sessions that build the looks of the Void, Death and War): a shot drew nothing on what it struck; an
+aura drew its ring and nobody inside it; a strike could not show where it will fall; a buff that stores what is blocked showed neither the block nor the
+store being spent; a charge drew nothing as it ran; no movement could last as long as a skill does; and a strike that an enchantment adds to a skill was
+not seen at all.
+
+**RULED by the coordinating session**: these are made once for all damage types, in the shared files. What was judged while building:
+- **A shot shows its blow and its wound on the side it came from**, so an axe that goes through an enemy and comes back shows two blows, one each way.
+- **Where a strike will fall is shown from the beginning of its swing until the blow**, and goes with a blow that is given up. The middle of the look is
+  the middle of what the strike reaches. It is told how long that will take. Not for a swing that is held to charge it: its blow has no known moment.
+- **An aura is seen on at most twelve enemies and on at most twelve of its own side**, the nearest first and the user before all others. On an enemy it
+  stays for as long as that carries what the aura laid, also outside it; when the aura lays nothing that lasts, for as long as the enemy is inside.
+- **A buff shows itself once for each attack made under it**, however many enemies that struck. A buff that asks for blows from behind goes on showing
+  each of those.
+- **A spent store is drawn at 0.6 to 1.4 times its made size**, by how much of what it can hold was spent: a small one is still seen. This is a
+  judgement and is to be judged in the game.
+- **A stance is held by a clip that goes round and round** at the speed it was made, from the end of the movement that begins the skill until the skill
+  ends. Every other movement comes before it, and it comes back afterwards. Of two at once the newer is seen. Not for a buff that is held as an aura.
+- **A strike that an enchantment adds looks like the skill it is added to**, as far as it reaches. A row that names no skill, which is a passive's or
+  an item's, shows nothing here.
+- **A strike that is thrown flies as what its skill throws**: the blow itself, or a blade at whoever stands beyond the swing.
+- **A second step after a kill** is seen from where the user stood to where it went, with its blow, as the skill that the enchantment names.
+- **A strike that goes on as a wave** is seen as far as it comes, and on each enemy it strikes. A damage type with no look for a wave shows the sweep of
+  a widened strike as far as that.
+- **A buff is seen on whom it helps**: on each ally it gave its figures, and for Shield Wall on whoever of the user's side stands behind the wall, the user
+  included. It is asked twice a second and lasts as long as the wall stands, also after the buff. Twelve at most, the nearest to the user first.
+- **A leap that a second press takes back** marks where it goes back to for as long as it may. Going back is no landing and does not look like one, because it
+  strikes nobody.
+- **Ground that a skill leaves because of an enchantment** is shown as the skill's own look for it, as wide as it is and for as long as it lies, in place of
+  the flames. Without such a look it stays as it is.
+
+---
+
+## 2026-12-23 — A key that is held takes the place of no key that was tapped: "Save the latest press" means a press
+
+**SAID FIRST.** Nobody has played it. It carries out the owner's rule of 2026-12-12 and is no new rule.
+
+**WHAT WAS WRONG** (read out of the code, and seen in the owner's play of 2026-12-23): the owner chose "Save the latest press (Recommended)" for a press
+made while another skill is in use. A key that is held is reported as pressed on every frame, and each of those counted as the latest press. So a player
+who held one skill and tapped another during its swing saw the first one again and lost the tap: Restless Spirits held, Hungering Soul tapped, at 17:24:20
+and 17:40:15 of the play log. In the air of a leap the tap of a trap's key was lost the same way.
+
+**RULED by the coordinating session**, for every swing and for the air of a leap:
+- **A press that waits is replaced only by a key that has just gone down.**
+- **A key that is only held is kept when nothing else waits**, as before, so holding it goes on repeating its skill, and it never replaces a press.
+- So with one key held and another tapped, the tapped skill is next and the held one follows it.
+- A pause or a stun ends no hold: a key held across it is still the same press.
+
+**WHAT FOLLOWS A LEAP WAITS FOR ITS LANDING.** A repeat, a copy or a triggered skill starts when the blow before it has landed (the entry "Four Specials a
+trap or a gadget could not cast become auras"). A leap's blow falls when it lands, so what follows it starts then and not in the air. It is no key
+pressed in the air, and it is let go with a leap that is cut short.
+
+---
+
+## 2026-12-23 — Summons, auras, curses and placed devices have moments of their own to be drawn at, a summon waits for its body, and every damage type has its own looks for traps, widened strikes and broken ground
+
+**SAID FIRST.** Nobody has played it. No skill of these shapes has an effect when this is written, so nothing of it is seen in the game yet, apart
+from the wait and from Demonic's own, which look as before.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23 by the sessions that build the Void's and Death's looks): a summon, an aura and a curse had no
+call that draws an effect of their own; a summon struck and its minions stood there at the press, before the body had moved; an effect on a wound ended
+with the burn and so never showed on an enemy that carried Necrosis or a bleed; and a trap that held a Death skill would have shown Demonic fire.
+
+**RULED by the coordinating session**: these are added once for all damage types. What was judged while building:
+- **A summon's blow and what rises wait for the strike of the body**, as a strike, a shot and a curse do. Not when a trap or a gadget casts it. A worn
+  row that delays a blow (`blow_delay_seconds`) does not reach a summon, as before. **How many seconds after the press that is stands in the skill's own
+  movement**: the moment its clip marks as the strike, sooner with attack speed. A skill without one waits for the strike of whatever clip its body
+  plays instead, and not at all when it plays none. A use cut short before the strike has paid and raises nothing, as a strike cut short does.
+  **With the leap below this is the second change of timing** that came with the looks; every other blow falls when it fell before.
+- **A trap or gadget that is a skill's own is still placed at the press.** Only its look is new.
+- **An aura draws one ring for each body that carries it** and keeps it while the aura runs. The pulses draw nothing of their own.
+- **A curse stays seen for as long as the enemy carries one of the things it laid**, and goes along when it is passed on.
+- **An effect on a wound stays for as long as the enemy carries one of the things the skill leaves**, and with a skill that leaves none, as long as it burns.
+- **Each damage type names its own looks** for what a trap or gadget shows, for a widened strike, and for the ground it breaks, with its dust and its
+  stones. A type without them shows none; it never borrows another's. **This replaces** the last sentence of the entry on traps and gadgets below,
+  "has one shape for every type". A Python test fails when a type has effects and none for traps or widened strikes; the ground is not checked,
+  because a type need not break any.
+- **A look that is no particle effect**, such as the Void's forms or Death's signs, which are models, takes part in every one of these moments
+  (`FCataclysmOtherLook`): a skill with only such a look counts as one with its own, its files load ahead, and it ends as an effect would. None exists
+  when this is written.
+
+---
+
+## 2026-12-23 — A strike that an enchantment or a node widens is drawn as the half or whole circle it strikes in, and the body turns with it
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23): a stab that struck in a full circle was still a stab with one line toward the nearest enemy,
+Binary's second strike and Satellite's four drew the plain burst of a skill without effects, Black Star's half-size strike burst as wide as before,
+Collapsing Star's pull drew nothing, and a blow that a drawback delays by a second came long after the weapon had come down.
+
+**RULED by the coordinating session**, to which the owner left it with "go with your recommendation": sweeps widened to a half and a full circle, hits on
+all sides, and the Singularity's rows are drawn as what they do. How each is drawn is a judgement of the building session:
+- **From 170 degrees, and at least 30 more than the skill's row states**, a strike is drawn as half a circle; from 270 as a whole one. It is as large
+  as the strike reaches and points where the player aims.
+- **One look and two movements for each weapon**, not one for each skill: what matters then is how far and how wide it strikes. A skill that is an arc
+  itself, 90 degrees or more, draws that too. A damage type may give a skill a look of its own for it.
+- **A strike that still takes one enemy draws no ring**: a ring says that everybody in it was struck.
+- **A strike at another place** draws the skill's own burst there. Ground it breaks there lies open for 1.2 seconds and holds nobody, because
+  the rules leave no terrain there.
+- **The raised weapon waits** for as long as a worn row delays the blow.
+
+---
+
+## 2026-12-23 — A skill cast by a trap or a gadget is drawn at the device and never on the player, and the Echo Chamber's copy is made by a figure of embers
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23): a device's cast drew parts of itself on the player's own body, blade and hands, a buff given by a
+device looked like one the player had cast, a trap's pull and the shockwave that arms traps drew nothing, and an overcharged shot looked like any other.
+
+**RULED by the coordinating session**, to which the owner left it with "go with your recommendation":
+- **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
+  from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
+- **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
+- **A buff a gadget holds round itself** (Slipstream and Unbroken, 2026-12-23) shows nothing on the player yet; the gadget's ring shows where it holds.
+- **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
+  the only thing on the body.
+- **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.
+- **A trap that pulls first** shows streaks that run in from as far as it pulls; **a shockwave** runs along the floor as far as it arms, and each
+  trap it arms flares.
+- **The player bends down** and sets the trap or gadget on the floor, in 0.7 seconds. The device stands from the first moment: a use never waits
+  for its picture.
+- **The Echo Chamber's copy** is made by a figure of embers that stands where the player stands, turned the copy's way, and makes the skill's own movement.
+  The player's body does not turn, does not move and its weapon is not heated for the copy. The figure appears once the blow of the copied use has
+  landed, and the copy's blow falls when the figure strikes.
+
+It holds for skills that have effects of their own. What a device shows itself is in the damage type's colours but has one shape for every type.
+
+---
+
+## 2026-12-23 — The Warhammer and the Greataxe look less drawn: the glow lies deep, cools and lights the stone; and both have movements of their own
+
+**SAID FIRST.** Nobody has played it. The numbers are starting values taken from pictures and films, and the picture decides.
+
+**THE OWNER** on the film of both weapons: "The warhammer skills look alright, a little too cartoony I think?" The measure is Path of Exile 2 and
+Diablo IV (2026-12-22). What made it look drawn was one flat orange that lay at every height, never cooled and lit nothing.
+
+**THE GLOW.** Broken ground glows only where it is deep, hottest under the blow and not at all at the rim. A dark crust grows over it within half a
+second, and thin uneven veins stay open. It cools from its edges inward, each place at its own speed; while the ground still hurts, a dark red
+line stays. Its colour follows its heat: black, dark red, red, orange, and pale yellow only in the hottest. The stone beside it is charred and
+lit by it, and lamps without shadows follow the same cooling.
+
+**WHAT FLIES AND WHAT STAYS.** Stones are dark, one in three with a dull seam that is cold after half a second; all have landed within 0.7
+seconds, bounce once, and sink one after another. Dust stays low and slow, smoke is thin and dark, and small flames burn on for two seconds.
+The ground closes from its rim inward.
+
+**MOVEMENTS.** The Warhammer has ten and the Greataxe eleven, made by us from key poses (`tools/own_movements.py`), both hands on the shaft except
+once the axe is thrown and at the end of the roar.
+Pyroclasm turns the body once for each of its blows, so it turns faster
+with a higher attack speed.
+
+**A LEAP IS SEEN TO LEAP: 0.3 SECONDS IN THE AIR.** Ruled by the coordinating session, not by the owner, from the owner's "I don't want a character that's
+standing still doing nothing". Until now a leap put the character at its end in the frame of the press. It holds for every skill whose row says
+`Mode=Leap`, of every Cataclysm, when a player's own body makes it.
+- **The blow comes at the end**, once, and strikes whoever stands there then; an enemy that walked out in time is not struck. Attack speed
+  shortens the leap as it shortens a swing. Damage, reach and price are unchanged.
+- **The character is moved at the press**, as before, and only the drawn body and the camera fly. So nothing in the air can leave it in a wall
+  or over a hole. The price of it: what strikes the landing place strikes the character in those 0.3 seconds, and what strikes the way does not.
+- **A key pressed in the air is carried out on landing**, a movement skill's and an aura's too, one that places a trap or a gadget, and the second
+  press of a skill that is still running, such as the thrown knife that its thrower goes to. The latest press counts, the leap's own key like any
+  other; only the leap's own is answered by the leap. In the middle of another skill's swing a trap or a gadget is still placed at once, and
+  the body then goes on with its swing instead of bending down.
+- **Stairs, rifts and a chasm wait until the leap has landed.** A player whom the dungeon puts at a floor's entrance in the air all the same
+  strikes nobody. One who is pushed, or moved by an item or a class of their own ("Teleport to a random location within 4 meters when hit"), strikes
+  where they then stand.
+- **A stun or a death in the air does not end the leap:** its blow falls. A hit under a row that cancels skills does end it.
+- **At once, as before:** a leap cast by a trap, a gadget or a follower, a burst out of the ground, a leap a lethal hit makes, one that steps behind
+  an enemy or trades places, the leap back that a row gives, and the leaps a row chains after the first.
+
+---
+
+## 2026-12-23 — What a skill draws is as large as what it strikes at any area of effect, every enemy struck shows it, and a skill's enchantments have looks of their own
+
+**SAID FIRST.** Nobody has played it. It is built for the Dagger, the Warhammer and the Greataxe; the other weapons get it with their effects.
+Casts from traps and gadgets and widened sweeps have entries of their own above.
+
+**ASKED BY THE OWNER** after the film of the Dagger ("The dagger vid looked great"): the enchantments of the skills, skills that a trap or a
+gadget casts, and "aoe scaling from just the base aoe stat". The coordinating session had the code read for each case and ruled as follows.
+
+**AREA OF EFFECT.** What carries an area tag grows, drawn and struck alike.
+- **Upthrust's ridge grows in length** with area of effect, as its ring does: 15 meters at 150 percent. It strikes farther with more area, and
+  the rock stood only as far as the 10 meters of its row. Shield Wall has no area tag and stays as it is.
+- **Emberhurl's axe and its wheel of fire grow** with the width of the line they strike. Enemies 3 meters to the side were struck at 200
+  percent by an axe that passed 1.5 meters from them.
+- **Break the World's bowl stays** when only the reach of melee attacks is longer; its shock and its dust run as far as the blow strikes.
+- **Echo's return has a burst of our own.** The bought one stayed 3 meters wide at every size. No skill plays an effect of the
+  bought pack now, so the packaged game no longer carries it.
+- **Fire that lies on the floor starts on the floor** at every size. Ashwalk's and Echo's ring of fire was placed from the body's middle and sank
+  as it grew, Echo's 47 cm deep at 100 percent.
+
+**EVERY ENEMY STRUCK SHOWS IT, up to twelve of one blow, the nearest to where the strike happens first.** Only the last three or four did. When
+more are struck than that, the farthest are left out and not the nearest. A trap's, a gadget's and a copy's strike is measured from where it
+strikes, not from the player. Two centres that strike together (Binary) share the twelve: six each when both need them.
+
+**MOLTEN CRUSH'S GLOW ENDS WHEN ITS BLOW IS GIVEN UP**, and with a weapon in each hand the head that strikes glows.
+
+**ENCHANTMENTS.** From now on a weapon's working enchantments belong to its effects. `docs/Skill_Looks.md` has one line for each: how it looks, or
+why it looks the same. A test compares that list with `game/Data/EnchantmentEffects.csv`, so that none is forgotten.
+
+---
+
+## 2026-12-23 — The Warhammer breaks the ground and the Greataxe burns it: both draw effects of their own, and whoever Upthrust throws up comes down beside its ridge
+
+**SAID FIRST.** Nobody has played it. The movements of both weapons followed the same day: see "The Warhammer and the Greataxe look less drawn"
+above. The owner has not judged them yet. How each skill is meant to look is the approved page, in the entry
+"Every skill has a finished effect" of that day.
+
+**THE GROUND IS BROKEN INTO, NOT PAINTED ON.** The floor is a flat surface without a second layer. A picture of heights is laid on it, and the
+sight is followed into that picture, so that slabs tilt and a pit has walls. It costs one drawn surface and changes no floor. The slabs, the
+rocks and the cracks are made by our own script from numbers; no bought file is in them.
+**ONLY WHAT THE SKILL SAYS IS OPENED** (the approved page): rocks for the Warhammer alone; of the Greataxe only Infernal Plunge opens the
+ground, for its lava, with a few slabs of the floor leaning at the rim (added on 2026-12-23 by the coordinating session, for the owner to judge
+in the next film) and no stone thrown. Molten Cleave leaves a curve of slag. Pyroclasm and Emberhurl leave the floor whole and black, with embers.
+**THE GROUND CLOSES WITH WHAT BURNS ON IT.** Lava, slag and burnt floor end when the burning ground ends, whatever ended it.
+
+**WHOEVER UPTHRUST THROWS UP COMES DOWN BESIDE THE RIDGE, never on it.** The coordinating session's ruling, a change of the game's rule: on the
+side where the enemy stood; one that stood exactly in the line, on the nearer free side; never inside or behind a wall of the room. When
+the nearest place on that side is not free, one further along the ridge on the same side is taken before the other side is.
+Test: `Cataclysm.Terrain.`, with a guard proof.
+
+**JUDGEMENTS, for the owner to correct when seeing the films:**
+- Burning Wrath's fire is 12% larger for each enemy that burns near the player, counted up to eight.
+- Its fire and a weapon's glow are strong for the first half second and then quiet, because they last 8 to 10 seconds.
+- Molten Crush heats the hammer's head to white, seen white only where it faces the eye, with an orange rim.
+- Crater is drawn at the 5 m that the game's rule gives it.
+- The Greataxe's basic attack is dark red without fire, so that a skill always stands out from it.
+
+**DAMAGE, RANGE AND COOLDOWNS ARE UNCHANGED.**
+
+---
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
@@ -136,6 +404,42 @@ once**, and **everything on the player's own bars and pools stays up to date in 
 
 **WHAT NO PLAYER SHOULD SEE.** A text's black outline is drawn in one call in place of eight, at the same eight places. A text is measured once at each
 size. The skills are read once a frame, and what only the pop-up over a skill's box says is read only while a pop-up is shown.
+
+---
+
+## 2026-12-23 — A creature standing still keeps the ground it found
+
+**SAID FIRST.** Nobody has played it, no Unreal test had run on it when this was written, and what it saves is not measured. If the test fight shows
+no gain, it goes out again.
+
+**WHAT CHANGES.** The engine searches the ground under every walking character in every frame (issue #3032). A creature that has not moved now keeps
+the ground it found, when that ground is the dungeon floor's own. A creature that moved or was moved, changed its size or stands on anything else
+searches in the same frame as before, and so does every creature when the floor is built again, moved, removed or stops being solid.
+
+**ONE DIFFERENCE.** When something solid is raised where a creature stands, such as Upthrust's wall, the search that lets the engine push the creature
+out of it runs at most 0.2 seconds later than before: every standing creature searches again at least five times a second.
+
+**WHICH GROUND IS KEPT:** the floor's blocks, and the round or oval floor of a boss room. **WHICH IS NOT:** the hidden chamber, stairs, pillars, gates,
+stands, obstacles, raised walls, seals and another character. The player's character and summoned minions are not changed.
+
+**THE FLOOR IS NOT DECLARED FIXED,** which is how the engine itself would allow this. The creatures' movement decides it instead
+(`UCataclysmCreatureMovement`), so the drawing, the light and the walkable ground are made exactly as before.
+
+---
+
+## 2026-12-23 — An immunity to slows takes away only what makes a creature slower
+
+**SAID FIRST.** Nobody has played it, and no Unreal test had run on it when this was written.
+
+**THE RULE.** A creature immune to slows loses nothing that makes it faster. Ruled by the coordinating session on 2026-12-23. Its text on Drums of
+War says "Increases nearby allies move speed and attack speed by 50%", and until now a creature immune to slows walked without that 50%. Commander's
+increase, the Vengeful Wraiths rule's and an aura's were kept already, so Drums of War was the one exception.
+
+**WHAT RAISES:** Commander, Drums of War, the Vengeful Wraiths rule, an aura's faster walk. **WHAT SLOWS:** Cripple, Ground Down, the slow of both
+speeds, an ailment's two slows, an aura's slower walk.
+
+**THE IMMUNITY IS LOOKED UP ONLY WHILE SOMETHING SLOWS THE CREATURE.** It was looked up in every frame for every creature (issue #3032). With no slow
+the answer changes nothing, so no other speed changes. A test compares the old formula and the new one over 512 combinations.
 
 ---
 
