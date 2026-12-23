@@ -4,17 +4,17 @@
 #include "Hash/CityHash.h"
 #include "Templates/TypeHash.h"
 
-uint32 FCataclysmTextSizes::FMeasured::HashOf(const FAsked& Asked)
+uint32 FCataclysmTextSizes::FMeasured::HashOf(FStringView Text, float Sized)
 {
-	const uint32 Characters = CityHash32(reinterpret_cast<const char*>(Asked.Text.GetData()),
-										 static_cast<uint32>(Asked.Text.Len() * sizeof(TCHAR)));
-	return HashCombineFast(Characters, GetTypeHash(Asked.Sized));
+	const uint32 Characters = CityHash32(reinterpret_cast<const char*>(Text.GetData()),
+										 static_cast<uint32>(Text.Len() * sizeof(TCHAR)));
+	return HashCombineFast(Characters, GetTypeHash(Sized));
 }
 
 FVector2D FCataclysmTextSizes::SizeOf(const FString& Text, float Sized, TFunctionRef<FVector2D()> Measure)
 {
 	const FAsked Asked{Text, Sized};
-	const uint32 Hash = FMeasured::HashOf(Asked);
+	const uint32 Hash = FMeasured::HashOf(Text, Sized);
 	if (const FVector2D* Known = Kept.FindByHash(Hash, Asked))
 	{
 		return *Known;

@@ -50,10 +50,10 @@ private:
 			return Sized == Asked.Sized && Asked.Text.Equals(FStringView(Text), ESearchCase::CaseSensitive);
 		}
 		bool operator==(const FMeasured& Other) const { return *this == FAsked{Other.Text, Other.Sized}; }
-		friend uint32 GetTypeHash(const FMeasured& Of) { return HashOf(FAsked{Of.Text, Of.Sized}); }
+		friend uint32 GetTypeHash(const FMeasured& Of) { return HashOf(Of.Text, Of.Sized); }
 
 		/** One answer for a text as it is kept and as it is looked for. */
-		static uint32 HashOf(const FAsked& Asked);
+		static uint32 HashOf(FStringView Text, float Sized);
 	};
 
 	TMap<FMeasured, FVector2D> Kept;
