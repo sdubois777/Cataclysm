@@ -1,6 +1,8 @@
 """Build our own twelve skill effects, one for each entry of `SYSTEMS`.
 
-    python tools/run_editor_python.py tools/generate_skill_effects.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_skill_effects.py
+
+It has been run on Unreal 5.9 with `--allow-rendering` only (2026-12-22 and 2026-12-23), so keep the flag.
 
 This runs inside the editor's interpreter, not the system Python (`tools/run_editor_python.py`), after
 `tools/generate_effect_materials.py`. It builds those that have no file: to build one anew, remove its `.uasset` from
@@ -386,7 +388,11 @@ def stop(why: str) -> None:
 
 
 def tool(name: str, tools: str = SYSTEM_TOOLS, **arguments):
-    """Run one of the engine's tools and answer what it returned."""
+    """Run one of the engine's tools and answer what it returned.
+
+    THE ARGUMENT NAMES ARE UNREAL 5.9'S. 5.8 called `emitterRef` `emitterToRemove` or `emitter`, and `rendererRef`
+    `rendererToRemove` or `renderer`. 5.9 refuses the old names (seen 2026-12-22).
+    """
     call = unreal.ToolsetRegistry.execute_tool(tools, name, json.dumps(arguments))
     if call is None:
         stop(f"{name}: the registry answered nothing")
@@ -415,7 +421,7 @@ class System:
         tool("CreateNiagaraSystem", assetName=name, assetPath=FOLDER,
              templateSystem=asset("/Niagara/DefaultAssets/DefaultSystem.DefaultSystem"))
         # THE TEMPLATE BRINGS AN EMITTER, and nothing reports it as an issue.
-        tool("RemoveEmitter", emitterToRemove=self.at("Fountain"))
+        tool("RemoveEmitter", emitterRef=self.at("Fountain"))
         colour = asset("/Script/CoreUObject.LinearColor")
         tool("AddUserVariables", system=asset(self.path), variablesToAdd=[
             {"name": f"User.{user}", "type": {"classStructOrEnum": colour}, "description": why,
@@ -471,7 +477,7 @@ class System:
         tool("AddEmitter", system=asset(self.path), templateEmitter=asset(MINIMAL), emitterName=name)
         lasts = "rate" in spec
         if spec.get("follows"):
-            tool("SetEmitterData", emitter=self.at(name),
+            tool("SetEmitterData", emitterRef=self.at(name),
                  emitterData={"propertyValues": json.dumps({"bLocalSpace": True})})
         self.set(name, EMITTER, "EmitterState", Life_Cycle_Mode="Self", Loop_Behavior="Infinite" if lasts else "Once",
                  Loop_Duration=1.0 if lasts else float(spec["life"][1]) + spec.get("after", 0.0))
@@ -515,17 +521,20 @@ class System:
                         Rotation_Rate=f"=({NUMBER} * 0.37 - floor({NUMBER} * 0.37) - 0.5) * {float(spec['spin']) * 2.0}")
         if "light" in spec:
             self.parameters(name, {"Particles.LightRadius": (FLOAT, {"value": spec["light"]})})
-            tool("RemoveRenderer", rendererToRemove=self.at(name, renderer=0))
+            tool("RemoveRenderer", rendererRef=self.at(name, renderer=0))
             tool("AddRenderer", newRendererLocation=self.at(name),
                  rendererClass=asset("/Script/Niagara.NiagaraLightRendererProperties"))
             # WITHOUT IT the light weakens with the square of the distance and needs a brightness in the thousands.
-            tool("SetRendererData", renderer=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
-                "bUseInverseSquaredFalloff": False, "bAlphaScalesBrightness": True, "DefaultExponent": 2.0})})
+            # IN A CALL OF ITS OWN: 5.9 refuses `DefaultExponent` until an earlier call has turned this off (2026-12-22).
+            tool("SetRendererData", rendererRef=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
+                "bUseInverseSquaredFalloff": False})})
+            tool("SetRendererData", rendererRef=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
+                "bAlphaScalesBrightness": True, "DefaultExponent": 2.0})})
             return
         if spec.get("floor"):
             self.parameters(name, {"Particles.SpriteFacing": (VECTOR, {"x": 0.0, "y": 0.0, "z": 1.0}),
                                    "Particles.SpriteAlignment": (VECTOR, {"x": 1.0, "y": 0.0, "z": 0.0})})
-        tool("SetRendererData", renderer=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
+        tool("SetRendererData", rendererRef=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
             "Material": asset(f"{MATERIALS}/{spec['material']}.{spec['material']}"), "bCastShadows": False,
             "Alignment": "CustomAlignment" if spec.get("floor") else "VelocityAligned" if spec.get("along") else "Automatic",
             "FacingMode": "CustomFacingVector" if spec.get("floor") else "Automatic",
@@ -564,7 +573,7 @@ def build() -> None:
         # white ball, and when it was moved to the first place, the splinters that were then the last no longer flew (seen
         # 2026-12-22). So one more is added and taken away again.
         system.emitter("Last", emitters[next(iter(emitters))])
-        tool("RemoveEmitter", emitterToRemove=system.at("Last"))
+        tool("RemoveEmitter", emitterRef=system.at("Last"))
         system.save()
 
 

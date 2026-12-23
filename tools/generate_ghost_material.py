@@ -1,7 +1,10 @@
 """Build the material an Echo of the Past is drawn with: ghostly and partly see-through.
 
     rm game/Content/Effects/M_EchoGhost.uasset
-    python tools/run_editor_python.py tools/generate_ghost_material.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_ghost_material.py
+
+**`--allow-rendering` is required from Unreal 5.9.** It gives the editor a renderer, without which 5.9's
+`recompile_material` refuses to compile a material in a commandlet. See `run_editor_python.ALLOW_RENDERING`.
 
 **Remove the asset first.** Like `tools/generate_telegraph_material.py`, this only
 builds from nothing and refuses to run over an existing asset; that script's
