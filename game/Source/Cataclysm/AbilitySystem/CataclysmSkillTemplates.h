@@ -4631,6 +4631,15 @@ private:
 	/** Asks every `MovedCheckEverySeconds` whether the caster has moved, for `BuffLastsUntilYouMoveStat`. */
 	FTimerHandle MovedCheckTimer;
 
+	/** Asks every `GadgetHoldCheckEverySeconds` whether its gadget still holds the player, for a buff that is a gadget's aura. */
+	FTimerHandle GadgetHoldTimer;
+
+	/** As often as a gadget looks at its own clock. */
+	static constexpr float GadgetHoldCheckEverySeconds = 0.25f;
+
+	/** End the buff when the gadget whose aura it is no longer holds its user (`ACataclysmMinion::HoldsInItsAura`). 2026-12-23. */
+	void EndWhenItsGadgetLetsGo();
+
 	/** End the buff when its caster stands further than `MovedFarEnoughCm` from `StoodWhenItWentUp`. */
 	void EndIfMoved();
 

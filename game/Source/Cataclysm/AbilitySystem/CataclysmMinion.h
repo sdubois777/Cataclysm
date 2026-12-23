@@ -912,16 +912,68 @@ public:
 	 *
 	 * A copy that strikes many times deals the slot's figure in all: `UCataclysmSkillTemplate::ShareWhenMadeForItsUser`.
 	 *
+	 * AND ECHO, the one Special that leaves a mark to return to (2026-12-23): the burst of its image alone, a Strike round the
+	 * place it is cast from with the image's burning ground. Nobody returns to anything. Its skill enchantments do nothing for
+	 * it, for the reason below.
+	 *
 	 * THREE SKILL ENCHANTMENTS DO NOTHING FOR SUCH A COPY, because only a movement skill reads them and a copy moves nobody:
 	 * `flicker_arrives_nearest_aim`, `movement_arrival_brings_a_minion` and `charge_extends_per_kill_metres`.
 	 */
 	static FCataclysmWeaponSkill AsADeviceCasts(const FCataclysmWeaponSkill& Skill);
 
 	/**
+	 * Whether no item turns this skill into a trap or a gadget: Trade Places and Under Its Skin, whose whole effect is where
+	 * the player themself is put. The press casts them as always and the item's text says so. Ruled 2026-12-23. Asked of the
+	 * skill a slot holds by `UCataclysmAbilitySystemComponent::SlotIsASkillGadget` and `SlotIsASkillTrap`.
+	 */
+	static bool StaysAnOrdinarySkill(const FCataclysmWeaponSkill& Skill);
+
+	//~ Specials as auras. The owner, 2026-12-23: "Maybe for specials that get turned into traps/gadgets they become more of an
+	//~ aura on that gadget?" Ruled the same day by the coordinating session. Path of Exile's Rejuvenation Totem is the form's
+	//~ source: a totem with an aura round it for its owner.
+	//~
+	//~ A GADGET holds three skills as an aura for as long as it stands (`HeldAsAnAura`):
+	//~ - ECHO: a burning image of the player stands there and the ground round it burns, 3 m. Each second the ground deals what
+	//~   one use of Echo deals in all, its burst and its ground's four seconds, divided by the seconds between two uses.
+	//~ - SLIPSTREAM and UNBROKEN: the player has the buff while they are within 8 m, and loses it when they leave. Unbroken's
+	//~   5% a second then stops at what a whole use of the skill gives, and a step costs nothing.
+	//~ TOUCH OFF is cast once in each of the gadget's intervals, when an enemy burns within its reach, which is drawn.
+	//~
+	//~ A TRAP goes off once: Echo's burst on the enemy that set it off, Touch Off at a burning enemy alone, and the two buffs
+	//~ for their 8 and 10 seconds wherever the player is.
+
+	/** Whether a gadget holds this skill as an aura round itself in place of casting it by its clock. */
+	static bool HeldAsAnAura(const FCataclysmWeaponSkill& Skill);
+
+	/** `Skill`, one of those, as this gadget holds it: Echo's ground alone, or the buff with no end of its own. */
+	FCataclysmWeaponSkill AsItsAura(const FCataclysmWeaponSkill& Skill) const;
+
+	/** Whether this gadget holds `Who`, its player, in its aura of the skill `SkillRow` now. */
+	bool HoldsInItsAura(const AActor* Who, FName SkillRow) const;
+
+	/** The patch an aura's use just laid, which goes on where the one before it was. Called by that use. */
+	void TakeItsAurasGround(ACataclysmGroundZone* Laid);
+
+	/** The ground of its aura, the image of its player, and the ring that shows how far a reach of 8 m goes. Read by tests. */
+	TWeakObjectPtr<ACataclysmGroundZone> AurasGround;
+	TWeakObjectPtr<class ACataclysmRecallMarker> AurasImage;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> AurasRing;
+
+	/** The skill they were made for: with another in the slot they are taken away and made anew. */
+	FName AurasRow;
+
+	/** How long a patch outlasts the gadget's interval, so the ground never lies bare between two of them. */
+	static constexpr float AurasGroundOverlapSeconds = 0.5f;
+
+	/** How far a gadget may move before the ground of its aura is laid again under it. */
+	static constexpr float AurasGroundFollowsAtCm = 100.0f;
+
+	/**
 	 * Whether a skill gadget may ever cast `Skill`, as `AsADeviceCasts` gives it: it has a shape (S10), and the rule a row
-	 * repeats a skill by lets it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13). So a movement skill
-	 * that is no Ultimate, an aura, a summon or deployable, a held skill, a planted weapon, a `Requires` and a health cost are left out,
-	 * as `UCataclysmTriggeredSkill::RepeatsFromARow` leaves them out. The skill bar asks it to say "casts nothing".
+	 * repeats a skill by lets it through, LESS THAT RULE'S REFUSAL OF A SELF BUFF, for this caller only (S13), and since
+	 * 2026-12-23 OF A `Requires`, which the copy meets round the place it is cast from. So a movement skill that is no
+	 * Ultimate and not Echo, an aura, a summon or deployable, a held skill, a planted weapon and a health cost are left out, as
+	 * `UCataclysmTriggeredSkill::RepeatsFromARow` leaves them out. The skill bar asks it to say "casts nothing".
 	 */
 	static bool SkillGadgetMayCast(const FCataclysmWeaponSkill& Skill);
 
@@ -950,7 +1002,7 @@ public:
 	 *
 	 * @return whether it started. False, casting nothing, for a gadget that cannot act, a player gone or dead, a
 	 *         slot holding no skill or a shapeless one, a skill no row may cast (a movement skill, a summon, a held
-	 *         or channelled skill, one with a `Requires` or a health cost), no target, or the skill refusing itself
+	 *         or channelled skill, one with a health cost), no target, or the skill refusing itself
 	 *         (a lock of its slot).
 	 *
 	 * @param bEvenForADeadPlayer  true for the one cast a player's death makes (`FireForItsSummonersDeath`): a dead
@@ -1723,7 +1775,7 @@ public:
 	 *
 	 * THE SKILL IS WHAT THE COMMANDER HOLDS IN `ECataclysmAbilitySlot::Ultimate` NOW (T2), refused as
 	 * `SkillGadgetMayCast` refuses (a shapeless skill, a movement skill that is no Ultimate, an aura, a summon or
-	 * deployable, a held skill, a planted weapon, a `Requires`, a health cost), and cast as `AsADeviceCasts` gives it. AN
+	 * deployable, a held skill, a planted weapon, a health cost), and cast as `AsADeviceCasts` gives it. AN
 	 * ULTIMATE CONVERTED INTO A SKILL GADGET IS
 	 * STILL CAST (T3). A SELF BUFF follows the skill gadget's S13 (T4): granted only while the commander stands within
 	 * `SkillGadgetSelfBuffReachCm` of this minion, and not while one this minion granted still runs. EVERY OTHER SHAPE
@@ -3075,6 +3127,38 @@ public:
 	 * expiring together keep one.
 	 */
 	virtual void LifeSpanExpired() override;
+
+	/** What its aura put into the world goes with it. 2026-12-23. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	/** Whether this gadget stands, can act, and its living player's slot is still converted: what any aura of it asks. */
+	bool AuraStands() const;
+
+	/** One step of an aura: what is missing of it is put there. @return whether anything was started. */
+	bool StepItsAura(const FCataclysmWeaponSkill& Skill);
+
+	/** Its aura's ground, image and ring are taken away. The buffs end themselves (`HoldsInItsAura`). */
+	void EndItsAura();
+
+	/** The player's burning image stands at this gadget. */
+	void ShowAurasImage(const FCataclysmWeaponSkill& Skill);
+
+	/** A ring of `ReachCm` lies round this gadget, in the skill's colour. */
+	void ShowAurasRing(const FCataclysmWeaponSkill& Skill, float ReachCm);
+
+	/** Whether an enemy within `ReachCm` of this minion burns now. */
+	bool AnEnemyBurnsWithin(float ReachCm) const;
+
+	/**
+	 * Whether a self buff cast from here would be granted now: the player within 8 m (S13), wherever they are for a trap that
+	 * holds Slipstream or Unbroken, and no copy running that this minion granted, or, of those two, that anything granted:
+	 * two of them at once would each add their own bonus.
+	 */
+	bool MayGiveTheBuff(const AActor* Player, const UCataclysmAbilitySystemComponent& Theirs,
+						const FCataclysmWeaponSkill& Skill) const;
+
+public:
 
 	/**
 	 * Rekindled's stat: the seconds between two lifetimes renewed, read off the summoner with no tags. Above nought IS

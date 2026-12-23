@@ -249,6 +249,19 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// A GADGET'S AURA OF BURNING GROUND LAYS THE GROUND AND SWINGS AT NOBODY (Echo's, 2026-12-23), and the gadget is handed
+	// the patch: it lays the next one in time and takes this one away when it falls. See `ACataclysmMinion::AsItsAura`.
+	if (Params.bOnlyItsGround)
+	{
+		ACataclysmGroundZone* const Laid = LeaveGroundAt(CastOrigin());
+		if (ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()))
+		{
+			Gadget->TakeItsAurasGround(Laid);
+		}
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	TimesStruckInTurn.Reset();
 
 	// NO ENEMY HAS BEEN FOUND PINNED BY THIS USE YET, AND THE WEAPON TORN OUT OF NONE (Impale's skill enchantment,
@@ -3264,7 +3277,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		Way.Z = 0.0f;
 		// AT THE ENEMY ITSELF when each is struck in its turn: the stroke begins as far before it as a sword reaches, because
 		// an effect sized by its length would else be as wide as the search. And nothing for a swing that finds nobody.
-		if (!bOneInTurn)
+		//
+		// AND THE BURST OF AN IMAGE, for Echo cast by a trap or a gadget (2026-12-23): nobody swings.
+		if (Params.bBurstsAsAnImage)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Apex, Apex);
+		}
+		else if (!bOneInTurn)
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex,
 							  Apex + (bAlongALine ? AimDirection() * Params.StrikeLineCm
@@ -8149,10 +8168,18 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 
 	if (UWorld* World = Self->GetWorld())
 	{
+		// A GADGET'S AURA RUNS FOR AS LONG AS THE GADGET HOLDS THE PLAYER, and has no finish either (2026-12-23). It reserves
+		// nothing: the gadget has its own reserve.
+		if (Params.bHeldByItsGadget)
+		{
+			World->GetTimerManager().SetTimer(
+				GadgetHoldTimer, this, &UCataclysmSelfBuffSkill::EndWhenItsGadgetLetsGo,
+				GadgetHoldCheckEverySeconds, /*bLoop=*/true);
+		}
 		// HELD AS AN AURA, IT HAS NO FINISH (DEM-GAX-P-5, 2026-12-19): it holds the Aura slot's reservation from now until
 		// it is turned off, as `UCataclysmAuraSkill::ActivateAbility` holds one, and takes its burning count again every
 		// second. `CheckCost` has already found the room. The timed buff otherwise, as before.
-		if (bHoldsAsAura)
+		else if (bHoldsAsAura)
 		{
 			bHeldAsAura = true;
 			bKeyReleasedSinceHeld = false;
@@ -8294,6 +8321,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 
 		// AND NOTHING ASKS WHETHER THE CASTER MOVED (WAR-2HXB-P-4).
 		World->GetTimerManager().ClearTimer(MovedCheckTimer);
+
+		// NOR WHETHER ITS GADGET STILL HOLDS THEM (2026-12-23).
+		World->GetTimerManager().ClearTimer(GadgetHoldTimer);
 	}
 	ClearCuts();
 
@@ -8572,7 +8602,9 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 
 		SecondsHeld = 0;
 	}
-	else
+	// AND A GADGET'S AURA, WHICH HAS NO END, GROWS NO FURTHER THAN A WHOLE USE OF THE SKILL WOULD (2026-12-23): Unbroken's ten
+	// seconds, 50%. A judgement: the aura may stand for a whole fight, and 5% a second with no end would outgrow everything.
+	else if (!Params.bHeldByItsGadget || SecondsHeld + 1 <= FMath::RoundToInt(TotalDuration))
 	{
 		++SecondsHeld;
 	}
@@ -9715,6 +9747,16 @@ void UCataclysmSelfBuffSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Han
 		return;
 	}
 	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+}
+
+void UCataclysmSelfBuffSkill::EndWhenItsGadgetLetsGo()
+{
+	const ACataclysmMinion* const Gadget = Cast<ACataclysmMinion>(FreeRepeatCastBy.Get());
+	if (IsActive() && (!Gadget || !Gadget->HoldsInItsAura(Avatar(), SkillRow)))
+	{
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' ended: its gadget no longer holds its user."), *SkillName);
+		Finish();
+	}
 }
 
 void UCataclysmSelfBuffSkill::EndIfMoved()

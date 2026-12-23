@@ -2081,6 +2081,24 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float LeastReachCm = 0.0f;
 
 	/**
+	 * WHAT A GADGET HOLDS ROUND ITSELF AS AN AURA, 2026-12-23. The owner of the specials that a trap or a gadget could not
+	 * cast: "Maybe for specials that get turned into traps/gadgets they become more of an aura on that gadget?" Written by
+	 * `ACataclysmMinion::AsItsAura` alone and by no row, as the three above.
+	 *
+	 * `bOnlyItsGround`, on a Strike: the use lays its ground where it is cast from and swings at nobody. `bHeldByItsGadget`,
+	 * on a self buff: it has no end of its own, and runs for as long as its gadget holds the player
+	 * (`ACataclysmMinion::HoldsInItsAura`).
+	 */
+	bool bOnlyItsGround = false;
+	bool bHeldByItsGadget = false;
+
+	/**
+	 * On a Strike: it is the burst of a burning image (Echo's, as a trap or a gadget's further shot casts it), so what is drawn
+	 * is the burst where the image stood and no swing. Written by `ACataclysmMinion::AsADeviceCasts` alone.
+	 */
+	bool bBurstsAsAnImage = false;
+
+	/**
 	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
 	 * blink left goes with its user and is put down round where the user arrived
 	 * (`UCataclysmMovementSkill::CarryEnemiesTo`), before the blow, which strikes them there. Never a boss, nor an

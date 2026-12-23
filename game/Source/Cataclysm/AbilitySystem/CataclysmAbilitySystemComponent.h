@@ -7739,7 +7739,10 @@ public:
 	 */
 	static const TCHAR* SkillSlotIsAGadgetStat;
 
-	/** Whether `Slot` is converted into a skill gadget now: the flag above, asked with `SkillGadgetSlotTags`. */
+	/**
+	 * Whether `Slot` is converted into a skill gadget now: the flag above, asked with `SkillGadgetSlotTags`. NEVER WHILE IT
+	 * HOLDS TRADE PLACES OR UNDER ITS SKIN, which stay ordinary skills (`ACataclysmMinion::StaysAnOrdinarySkill`, 2026-12-23).
+	 */
 	bool SlotIsASkillGadget(ECataclysmAbilitySlot Slot) const;
 
 	/**

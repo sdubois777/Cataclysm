@@ -1190,6 +1190,24 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	MergesTaken = Earlier->MergesTaken + 1;
 	RadiusCm *= RadiusScaleAfterMerges(MergesTaken);
 
+	KeepTheSweepsOf(Earlier);
+
+	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
+	MarkTheHazard();
+
+	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
+	Earlier->Destroy();
+}
+
+void ACataclysmGroundZone::KeepTheSweepsOf(ACataclysmGroundZone* Earlier)
+{
+	if (!IsValid(Earlier) || Earlier == this)
+	{
+		return;
+	}
+
 	// WHO STOOD IN IT, so an enemy already inside is not staggered again for "entering" the merged patch; and HOW MANY
 	// SWEEPS IT MADE, so the first sweep's own figure (issue #1686) is dealt once per patch and not once per cast.
 	InsideLastSweep = Earlier->InsideLastSweep;
@@ -1207,13 +1225,6 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 			Timers.SetTimer(SweepTimer, this, &ACataclysmGroundZone::Sweep, TickSeconds, /*bLoop=*/true,
 							/*InFirstDelay=*/UntilItsNextSweep);
 		}
+		Timers.ClearTimer(Earlier->SweepTimer);
 	}
-
-	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
-	UCataclysmGroundEffect::EndFor(Drawings);
-	Drawings = AskForTheImpactDrawing(GetLifeSpan());
-	MarkTheHazard();
-
-	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
-	Earlier->Destroy();
 }

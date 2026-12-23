@@ -15513,6 +15513,18 @@ namespace
 		}
 		return ECataclysmAbilitySlot::None;
 	}
+
+	/** Whether the skill `Avatar` holds in `Slot` is one no item turns into a trap or a gadget. See `StaysAnOrdinarySkill`. */
+	bool HoldsAnOrdinarySkillIn(const AActor* Avatar, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmWeaponSlotsComponent* const Slots =
+			Avatar ? Avatar->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+		const FCataclysmWeaponSkill* const Held = Slots
+			? Slots->GetAvailableSkills().FindByPredicate(
+				  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
+			: nullptr;
+		return Held && ACataclysmMinion::StaysAnOrdinarySkill(*Held);
+	}
 }
 
 FGameplayTagContainer UCataclysmAbilitySystemComponent::SkillGadgetSlotTags(ECataclysmAbilitySlot Slot) const
@@ -15551,7 +15563,9 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillGadget(ECataclysmAbilitySlot 
 	// A FALLBACK OF NOUGHT: a character with no stat line, which is every enemy and a player before its first
 	// refresh, has no slot converted.
 	return Slot != ECataclysmAbilitySlot::None
-		&& StatForSkill(FName(SkillSlotIsAGadgetStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
+		&& StatForSkill(FName(SkillSlotIsAGadgetStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f
+		// NOR A SLOT WHOSE SKILL STAYS AN ORDINARY ONE, Trade Places and Under Its Skin (2026-12-23): the press casts it.
+		&& !HoldsAnOrdinarySkillIn(GetAvatarActor(), Slot);
 }
 
 namespace
@@ -15793,7 +15807,8 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillTrap(ECataclysmAbilitySlot Sl
 	// ASKED AS `SlotIsASkillGadget` ASKS ITS FLAG, with a fallback of nought: a character with no stat line has no
 	// slot converted.
 	return Slot != ECataclysmAbilitySlot::None
-		&& StatForSkill(FName(SkillSlotIsATrapStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
+		&& StatForSkill(FName(SkillSlotIsATrapStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f
+		&& !HoldsAnOrdinarySkillIn(GetAvatarActor(), Slot);
 }
 
 bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag& SlotTag, const FVector* AimAt)

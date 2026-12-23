@@ -2388,7 +2388,10 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 	// `RearHit` IS DELIBERATELY ABSENT FROM THIS FUNCTION. See the header: it is
 	// a condition on what a running buff reacts to, not on whether the buff may
 	// be cast, so it gates nothing here.
-	if (RequiresCondition(TEXT("Stationary")))
+	//
+	// NOT FOR A COPY CAST FROM ANOTHER PLACE, a trap's (2026-12-23): its user pressed nothing, and an enemy may set the trap
+	// off while they run. A step still costs the bonus afterwards.
+	if (RequiresCondition(TEXT("Stationary")) && !bFreeRepeatHasOrigin)
 	{
 		// THE GREATSWORD'S UNBROKEN, "the whole bonus is lost the instant you
 		// take a step". Only the casting half is judged here; losing the bonus
@@ -2421,8 +2424,10 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 	// THE AVATAR'S WORLD AND NOT THE ABILITY'S. This runs before the ability is
 	// active, and an ability that has not been activated has no world of its
 	// own, so asking it would find nobody and refuse every conditional skill.
+	//
+	// ROUND THE PLACE IT IS CAST FROM: a trap's or a gadget's copy asks round the trap or the gadget (2026-12-23).
 	TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
-		Self->GetWorld(), Self, Self->GetActorLocation(), ReachCm);
+		Self->GetWorld(), Self, bFreeRepeatHasOrigin ? FreeRepeatOrigin : Self->GetActorLocation(), ReachCm);
 	// A MOVE GOES TO AN ENEMY THE GAME CHOOSES, AND NEVER TO ONE BEHIND A WALL (`UCataclysmMovementSkill::
 	// RequiredEnemyFrom`), so with no other in reach it is refused here and costs nothing. A skill that strikes round
 	// the caster goes nowhere and asks no sight. 2026-12-22.
@@ -7619,7 +7624,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		// is drawn in the type it is handed above, as before, and is given nothing here.
 		/*DrawnAsType=*/bTheSkillsOwnGround ? UCataclysmGroundEffect::DamageTypeFor(Self, ElementTag()) : FName(),
 		// AND IT MERGES INTO A LIVE PATCH OF THIS SKILL AND SOURCE THAT HOLDS ITS CENTRE. Ruled 2026-12-06.
-		/*MergesAs=*/MergeKeyFor(Source),
+		// BUT NEVER A GADGET'S AURA, which is laid again and again round one gadget: merging would widen it each time, and
+		// would make the auras of two gadgets one (2026-12-23).
+		/*MergesAs=*/Params.bOnlyItsGround ? FName() : MergeKeyFor(Source),
 		// AND THE CAST IT IS ONE PATCH OF, while `LeaveGroundStarAt` lays a star. None otherwise. 2026-12-10.
 		/*OneCast=*/LayingForOneCast);
 

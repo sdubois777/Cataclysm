@@ -2,6 +2,87 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, and thirteen circles grow with area
+
+**SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
+the coordinating session's, of the same day.
+
+**ECHO, TOUCH OFF, SLIPSTREAM AND UNBROKEN AS A TRAP OR A GADGET.** An item could turn their slot into one, and then nothing was ever cast. The
+owner: "go with your recommendation. Maybe for specials that get turned into traps/gadgets they become more of an aura on that gadget? Not sure
+the best solution there." Ruled on that. The form is Path of Exile's Rejuvenation Totem, "a totem that has an aura which regenerates life for
+you and your nearby allies" (poedb.tw/us/Rejuvenation_Totem).
+
+| Skill | A gadget, for as long as it stands | A trap, once |
+|---|---|---|
+| Echo | A burning image of the player stands there and the ground burns 3 m round it | The image bursts on the enemy that set it off and leaves its burning ground |
+| Touch Off | Burning enemies within 8 m burst, once in each of its intervals; with nobody burning it waits, ready | Only a burning enemy sets it off |
+| Slipstream | The player has it while within 8 m | The player has it for 8 seconds, wherever they are |
+| Unbroken | The player has it while within 8 m; a step inside the circle costs nothing, leaving costs all of it | The player has it for 10 seconds, wherever they are, running or not; a step costs the bonus gathered so far, as the skill says |
+
+- **How much Echo's ground deals.** In a second what one use deals in all to an enemy that stays, 200% of a hit, divided by the seconds between two
+  uses: 42% a second at 4.8 seconds. That is what the same gadget would deal by using the skill, so what makes gadgets faster raises it.
+- **Unbroken stops growing at 50%**, its own ten seconds of 5%. A judgement: the gadget can stand through a whole fight.
+- **Two gadgets of Slipstream or Unbroken give one**, and a trap gives none while one runs. A judgement; how other games treat two equal auras
+  was not looked up, because the wiki could not be read.
+- **Echo's image and ground move with the gadget** and go with it. Its ground does not grow by being laid again. What an enchantment changes about
+  the return to the image does nothing here, because nobody returns.
+- **The other support skills of a trap still need the player within 8 m.** Only these two were ruled otherwise.
+- **Trade Places and Under Its Skin stay ordinary skills**, whatever the item says, and the item's text says so.
+
+**A SKILL THAT GOES OFF TWICE IS SEEN TWICE.** A repeat used to start on the tick after the press, so its movement took the place of the first
+one's and its effect lay on top of it. Now it starts when the first blow has landed and takes half the skill's time.
+- Several share that half, each at least 0.15 s, one after another. The player's next press never waits for them. If the first blow is given up,
+  what would have followed it is dropped. Damage and costs are as before.
+- **Echo Chamber's copy is cast from the player's place** and neither turns nor moves the player's body.
+- **"Applies its effect twice" did nothing for eleven Ultimates** that hold or move their user or are auras. Everywhere at Once, Danse Macabre,
+  Pyroclasm, Pandemic, Annihilator and Living Pyre strike twice as often in the same time. Pale Rider, The Whole Weight, Warlord's Decree, Skull
+  Splitter and Worldbreaker strike a second time half a second later. Judgements: the damage is doubled and seen, and the player is not held for
+  twice as long. For Ultimates that call or place something, and for self buffs, it still does nothing; that is the owner's to decide.
+- Earthquake's and Gravepoint's enchantments say "strikes twice" where they said "strikes twice at once".
+
+**A BLOW THAT IS GIVEN UP STOPS THE BODY.** When a hit or a movement skill ends a use before its blow, the swing breaks off in the same moment.
+A stun ends no use, as before.
+
+**DEVICES REACH WHOM THEY AIM AT.**
+- **A trap's cast reaches at least as far as the trap is set off from**, so the enemy that set it off is struck. A dagger's swing reached 1.5 m and
+  a trap goes off at 3.
+- **A gadget chooses only an enemy its skill reaches**, for its own casts, its copies of the player's skill and its further shots. A Horde
+  Ascendant's follower does the same.
+- **When no gadget reaches the enemy of a third trap, the shot is not lost:** the count of three stays, and the next trap with a gadget in reach has
+  it. This replaces the sentence of 2026-10-22, "With no enemy or no gadget the third fires nothing and the count still starts again".
+- **A trap's cast points from the trap through its enemy**, or, with none near, the way the player aimed when placing it. That is also Upthrust's.
+
+**THIRTEEN CIRCLES GROW WITH AREA OF EFFECT NOW.** Ten skills had a circle and no area tag, and have `Type.AOE.PointBlank` now: Impaler, Veilstep,
+Death Rattle, Nightshade, Hex of Cinders, Unmaking, Soul Snare, Dread Whisper, Grasping Dead and Lurch. Grapple's mine has it in the code
+only, because on the row the pull would widen too. Siege Bolt's burst at the end of its flight and Thrown Axe's skipping landings grow as well.
+What the tag changes besides the size, for each of the ten:
+- A hit of it cannot be evaded, as no area hit can: Impaler's, Veilstep's, Lurch's, Nightshade's and Dread Whisper's. The other five are supports
+  with no damage of their own.
+- An increase of range no longer lengthens any of the ten circles; area of effect does.
+- The drawbacks for point blank area skills reach all ten: a longer cooldown, 15% to 25% less damage, a cast delay of 1 to 2 seconds, damage to nearby
+  allies and damage to yourself.
+- The nodes for area skills reach all ten, in the Berserker's, the Singularity's and the Avatar of Madness' trees.
+**Crater and Open Grave keep their size**, and their texts say "10 meters across", which is what they strike.
+
+**THE FOURTEEN RULINGS OF THE NIGHT ARE THE OWNER'S.** They read the list on 2026-12-23 and wrote: "the rulings and the basic attacks look good". They
+are no open judgements any more:
+1. Traps and gadgets set off six more Ultimates, at about 400% in all, and never move the player.
+2. A trap's Ultimate runs to its end; a destroyed gadget's ends.
+3. A gadget never starts such an Ultimate at an enemy behind a wall.
+4. Withered Touch cuts everything that comes from the player's damage.
+5. Enemies thrown by Upthrust come down beside the rocks.
+6. For The Maw's Long Tongue a drag by any skill counts while it drags; a hit turned with Eat the Hand lays no burn, poison or stun.
+7. Madness still passes on when Steady Voice's hit kills.
+8. "Immune to crowd control" also stops slows and staggers, and lifts the movement penalties of the player's own gear.
+9. After a Cataclysm's boss dies the way out waits until the player has stepped off it, and the loot lies beside it.
+10. During that fight the steps are hidden, in all four boss rooms.
+11. The Archer draws first; the arrow leaves at the end of the draw.
+12. The Brute chases at 3.3 metres a second.
+13. A Commander that ran away is replaced; a killed one stays dead after a load.
+14. The Gatekeeper's two big attacks wait at the top of the swing until the blow lands; the warning on the ground keeps its length.
+
+---
+
 ## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.
