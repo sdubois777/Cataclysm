@@ -50,10 +50,13 @@ KINDS = {
     "Void": Kind((0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47),
                  {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8,
                   "mouth": 7.1, "eye": 7.1}),
-    # Bones come at 0.2, linen and rime at 2.0, which end at 3.8, rot with drops and a breath at 4.7, thrown earth and a burst at 7.2.
-    "Death": Kind((0.3, 0.4, 0.6, 1.2, 1.5, 1.6, 2.1, 2.3, 2.8, 3.4, 3.9, 4.1, 4.8, 5.0, 5.5, 6.2, 6.5, 7.0, 7.3, 7.4, 7.6),
-                  {"bones": 1.0, "bones_dissolved": 1.0, "bones_short": 1.0, "rime_knees": 3.0, "rime_hips": 3.0, "rime_ankles": 3.0,
-                   "linen": 3.0, "rot_poison": 5.8, "rot_blood": 5.8, "breath": 5.0, "earth": 7.4, "burst": 7.4}),
+    # THE SAME TIMES AS THE LIST `Moments` in `CataclysmDeathSignShots.cpp`: each sign alone, on the pale and the dark body at once.
+    "Death": Kind((0.4, 0.5, 0.7, 1.4, 1.7, 1.8, 2.4, 3.2, 3.9, 4.8, 5.6, 6.4, 7.0, 7.8, 8.6, 9.6, 10.2, 10.8, 12.1, 12.7, 13.3, 14.2, 14.4, 14.6,
+                   15.07, 15.2, 15.4, 16.2, 17.3, 18.2, 19.5, 19.8, 20.1, 21.0, 21.4, 22.0, 22.9, 23.1, 23.5),
+                  {f"{sign}_{body}": at for sign, at in (("bones", 1.2), ("rime", 3.2), ("linen", 5.6), ("rot", 7.8), ("poison", 10.2), ("blood", 12.7),
+                                                         ("breath", 14.4), ("soul_out", 18.2), ("soul", 19.8)) for body in ("pale", "dark")}
+                  | {"bones_dissolved": 1.2, "rime_ankles": 3.2, "grave": 16.0, "burst": 15.3, "chain_pale": 21.6, "rope_dark": 21.6, "cloth_drops": 23.1,
+                     "cloth_rises": 23.1}),
 }
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12

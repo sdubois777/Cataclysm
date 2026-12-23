@@ -140,28 +140,54 @@ void FCataclysmDeathGraves::Mow(ACataclysmModelLook& Grass)
 	}
 }
 
+namespace CataclysmDeathGravesFile
+{
+	/** Chain or rope from one place to another. With a hook at its beginning, or with one piece more behind that comes out of the grave. */
+	ACataclysmModelLook* Line(const AActor& User, const FVector& From, const FVector& Hand, float Seconds, bool bRope, bool bHook)
+	{
+		constexpr double PieceCm = 100.0;
+		/** The order in which `FCataclysmDeathSigns::ModelOf` has them. */
+		constexpr int32 Rope = 1;
+		constexpr int32 Hook = 2;
+		/** From the hook's ring to its bend. */
+		constexpr double HookCm = 28.0;
+		const FVector Way = Hand - From;
+		const double Long = Way.Size();
+		if (Long < PieceCm * 0.5)
+		{
+			return nullptr;
+		}
+		TArray<FCataclysmModelPiece> Pieces;
+		if (bHook)
+		{
+			// ITS RING IS TOWARD THE HAND and its bend in the body.
+			FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PieceOf(ESign::Chain, Seconds, Hook));
+			Piece.Stands = FTransform((-Way).ToOrientationQuat(), From + Way / Long * HookCm);
+			Piece.LengthCm = -static_cast<float>(PieceCm);
+			Piece.SizeCm = static_cast<float>(Long);
+			Piece.Bend = static_cast<float>(HookCm);
+		}
+		for (double Begins = bHook ? HookCm : -PieceCm; Begins < Long; Begins += PieceCm)
+		{
+			FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PieceOf(ESign::Chain, Seconds, bRope ? Rope : 0));
+			Piece.Stands = FTransform(Way.ToOrientationQuat(), From + Way / Long * Begins);
+			Piece.LengthCm = static_cast<float>(PieceCm);
+			Piece.SizeCm = static_cast<float>(Long);
+			Piece.Bend = static_cast<float>(Begins);
+		}
+		return ACataclysmModelLook::Show(User, Pieces);
+	}
+}
+
 ACataclysmModelLook* FCataclysmDeathGraves::ChainFrom(const AActor& User, const FVector& Grave, const FVector& Hand, float Seconds)
 {
 	using namespace CataclysmDeathGravesFile;
-	constexpr double PieceCm = 100.0;
-	const FVector From = OnTheFloor(User, Grave);
-	const FVector Way = Hand - From;
-	const double Long = Way.Size();
-	if (Long < PieceCm * 0.5)
-	{
-		return nullptr;
-	}
-	TArray<FCataclysmModelPiece> Pieces;
-	// ONE PIECE MORE BEHIND, which comes out of the grave as the chain is hauled in.
-	for (double Begins = -PieceCm; Begins < Long; Begins += PieceCm)
-	{
-		FCataclysmModelPiece& Piece = Pieces.Add_GetRef(PieceOf(ESign::Chain, Seconds));
-		Piece.Stands = FTransform(Way.ToOrientationQuat(), From + Way / Long * Begins);
-		Piece.LengthCm = static_cast<float>(PieceCm);
-		Piece.SizeCm = static_cast<float>(Long);
-		Piece.Bend = static_cast<float>(Begins);
-	}
-	return ACataclysmModelLook::Show(User, Pieces);
+	return Line(User, OnTheFloor(User, Grave), Hand, Seconds, /*bRope=*/false, /*bHook=*/false);
+}
+
+ACataclysmModelLook* FCataclysmDeathGraves::HookedOn(const AActor& User, const FVector& Body, const FVector& Hand, float Seconds, bool bRope)
+{
+	return CataclysmDeathGravesFile::Line(User, Body, Hand, Seconds, bRope, /*bHook=*/true);
 }
 
 ACataclysmModelLook* FCataclysmDeathGraves::CoffinsRound(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds, const FCataclysmModelHold& Holds)

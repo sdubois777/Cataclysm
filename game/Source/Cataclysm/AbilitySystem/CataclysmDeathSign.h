@@ -31,7 +31,7 @@ enum class ECataclysmDeathSign : uint8
 	String,
 	/** Dead grass that the axe mows. Three tufts. */
 	Grass,
-	/** A rusted chain out of a grave. */
+	/** A rusted chain out of a grave; and a grey rope and a bone hook, which move as it does. */
 	Chain,
 	/** What sticks out of a grave's walls: three coffins and two lids. */
 	Coffin,
@@ -41,6 +41,8 @@ enum class ECataclysmDeathSign : uint8
 	Earth,
 	/** A torn grey banner. */
 	Banner,
+	/** A starved pale face with torn linen behind it: it flies by itself and seeks an enemy. Long as it is asked for, linen and all. */
+	Soul,
 	Count
 };
 
@@ -96,7 +98,13 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	 */
 	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmDeathSignAsk> Asks, const FCataclysmModelHold& Holds = {});
 
-	/** Linen on both arms of an enemy, each moving with its own; at the sides of a body that has none. One look for each arm. */
+	/** How long and how wide linen on an arm is for a body so high: for 180 cm 78 cm and 14. Shorter and narrower strips were hidden by the arm at the
+	 *  game's camera (seen 2026-12-23). */
+	static float LinenLongFor(float HighCm) { return HighCm / 2.3f; }
+	static float LinenWideFor(float HighCm) { return HighCm / 13.0f; }
+
+	/** Linen on both arms of the USER, each moving with its own; at the sides of a body that has none. One look for each arm. What enemies wear hangs in
+	 *  `ACataclysmDeathWorn`, which costs far less. */
 	static TArray<ACataclysmModelLook*> LinenOnTheArmsOf(const AActor& User, const ACharacter& Enemy, float Seconds);
 
 	/** Linen wound round the body at the shoulders, the chest and the hips, and on both arms. It moves with them, and drops as it is closed. */

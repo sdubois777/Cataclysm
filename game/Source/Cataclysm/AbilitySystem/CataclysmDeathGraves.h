@@ -28,6 +28,11 @@ struct CATACLYSM_API FCataclysmDeathGraves
 
 	/** A rusted chain out of a grave to a hand. */
 	static ACataclysmModelLook* ChainFrom(const AActor& User, const FVector& Grave, const FVector& Hand, float Seconds);
+	/** A chain or a grey rope from a body to the hand that drags it, with a bone hook in that body. It is hauled `HauledCm` toward the hand from
+	 *  0.26 to 0.8 seconds, as the chain out of a grave is. */
+	static ACataclysmModelLook* HookedOn(const AActor& User, const FVector& Body, const FVector& Hand, float Seconds, bool bRope);
+	/** How far the material hauls a chain or a rope. */
+	static constexpr float HauledCm = 46.0f;
 
 	/** Coffins that lean out of the walls of a pit this wide, toward its middle, and broken lids at its edge. */
 	static ACataclysmModelLook* CoffinsRound(const AActor& User, const FVector& Middle, float RadiusCm, float Seconds, const FCataclysmModelHold& Holds = {});

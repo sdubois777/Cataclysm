@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmDeathSign.h"
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
+#include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
@@ -51,6 +52,7 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Bell.SM_Death_Bell"), TEXT("/Game/Effects/Materials/M_Death_Bell.M_Death_Bell")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Earth.SM_Death_Earth"), TEXT("/Game/Effects/Materials/M_Death_Earth.M_Death_Earth")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Banner.SM_Death_Banner"), TEXT("/Game/Effects/Materials/M_Death_Banner.M_Death_Banner")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Soul_Flies.SM_Death_Soul_Flies"), TEXT("/Game/Effects/Materials/M_Death_Soul_Flies.M_Death_Soul_Flies")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -67,6 +69,8 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_End.SM_Death_Coffin_End")},
 		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid.SM_Death_Coffin_Lid")},
 		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid_2.SM_Death_Coffin_Lid_2")},
+		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Rope.SM_Death_Rope")},
+		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Hook.SM_Death_Hook")},
 	};
 
 	/** A time that never comes. */
@@ -315,9 +319,8 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 	FCataclysmDeathSignAsk Ask;
 	Ask.Sign = ECataclysmDeathSign::Linen;
 	Ask.Seconds = Seconds;
-	// FOR A BODY 180 CM HIGH strips 78 cm long and 14 wide: shorter and narrower ones were hidden by the arm at the game's camera.
-	Ask.LengthCm = High / 2.3f;
-	Ask.SizeCm = High / 13.0f;
+	Ask.LengthCm = LinenLongFor(High);
+	Ask.SizeCm = LinenWideFor(High);
 	USkeletalMeshComponent* Body = Enemy.GetMesh();
 	for (const bool bLeft : {true, false})
 	{
@@ -598,11 +601,21 @@ void FCataclysmDeathSigns::Rime(USkeletalMeshComponent& Body, float Share, float
 	Layer->SetScalarParameterValue(RimeFrom, Now);
 	Layer->SetScalarParameterValue(RimeEnds, Seconds > 0.0f ? Now + Seconds : Never);
 	TakeOffWhenBothAreGone(Body);
+	// AND HOARFROST ON THE FLOOR UNDER ITS FEET, which goes along.
+	const ACharacter* Whose = Cast<ACharacter>(Body.GetOwner());
+	if (ACataclysmDeathWorn* Under = Whose ? ACataclysmDeathWorn::In(Body.GetWorld()) : nullptr)
+	{
+		Under->PutFrostUnder(*Whose, Seconds > 0.0f ? Seconds + ACataclysmDeathWorn::ClosingSeconds : 0.0f);
+	}
 }
 
 void FCataclysmDeathSigns::EndRime(USkeletalMeshComponent& Body)
 {
 	CataclysmDeathSignFile::EndNow(Body, CataclysmDeathSignFile::RimeTo, CataclysmDeathSignFile::RimeEnds);
+	if (ACataclysmDeathWorn* Under = Body.GetOwner() ? ACataclysmDeathWorn::Find(Body.GetWorld()) : nullptr)
+	{
+		Under->TakeFrostOff(*Body.GetOwner());
+	}
 }
 
 void FCataclysmDeathSigns::Rot(USkeletalMeshComponent& Body, const FVector& WoundAt, float ReachesCm, float Seconds)
