@@ -1,6 +1,6 @@
 """The bodies of `skill_shapes.py` in Blender: their pictures, a look at them, and the files for the game.
 
-    blender --background --factory-startup -t 4 --python skill_models.py -- pictures <folder>
+    blender --background --factory-startup -t 4 --python skill_models.py -- pictures <folder> [<part> ...]
     blender --background --factory-startup -t 4 --python skill_models.py -- look <folder> <what> ...
     blender --background --factory-startup -t 4 --python skill_models.py -- export <folder> [<model> ...]
 
@@ -54,7 +54,7 @@ def black_skin(size=1.0):
     # WHERE THE SKIN IS STRETCHED THIN it is a little greyer, so that a lip, a wart or a sucker's edge shows its shape.
     colour = n.mix(colour, (0.060, 0.051, 0.058), n.math("MULTIPLY", rim, n.fit(fine, 0.34, 0.66, 0.15, 0.85)))
     colour = n.mix(colour, (0.075, 0.064, 0.070), n.math("MULTIPLY", n.fit(open_, 0.86, 1.0), n.fit(fine, 0.56, 0.78, 0, 0.35)))
-    veins = n.math("MULTIPLY", n.fit(n.cells(10 * size), 0.050, 0.0), n.fit(n.noise(18 * size, 2), 0.44, 0.60))
+    veins = n.math("MULTIPLY", n.fit(n.cells(10 * size), 0.032, 0.0), n.fit(n.noise(14 * size, 3), 0.53, 0.66))
     colour = n.mix(colour, (0.020, 0.006, 0.046), n.math("MULTIPLY", veins, 0.9))
     colour = n.mix(colour, (0.022, 0.006, 0.050), cup)
     colour = n.mix(colour, (0.003, 0.002, 0.005), n.fit(open_, 0.62, 0.12))
@@ -63,8 +63,8 @@ def black_skin(size=1.0):
     shine = n.math("MAXIMUM", n.math("MULTIPLY", wet, n.fit(fine, 0.36, 0.56, 0.35, 1.0)), n.math("MULTIPLY", patches, 0.85))
     rough = n.mix(n.fit(fine, 0.3, 0.7, 0.50, 0.74), n.fit(fine, 0.3, 0.7, 0.10, 0.24), shine)
     n.set(Base_Color=colour, Roughness=n.mix(rough, (0.70,) * 3, n.fit(open_, 0.55, 0.15)), Specular_IOR_Level=0.6)
-    clouds = n.fit(n.noise(22 * size, 5, 0.6, (1, 1, 1), 1.5), 0.36, 0.64, 0.12, 1.0)
-    glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.10))
+    clouds = n.fit(n.noise(22 * size, 5, 0.6, (1, 1, 1), 1.5), 0.40, 0.66, 0.03, 1.0)
+    glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.03))
     n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("ADD", glow, n.math("MULTIPLY", cup, 0.05)))
     n.set(Normal=n.bump(veins, 0.35 * size, n.bump(n.noise(1.6 * size, 5, 0.6), 0.30 * size)))
     return n.material
@@ -160,7 +160,8 @@ def pairs():
         yield f"tooth_{ring}", shapes.fine_tooth(), bone(light), tooth_body(f"tooth_{ring}"), 0.03
 
 
-def pictures(folder):
+def pictures(folder, only=()):
+    """All parts, or some of them put into the pictures that lie there already."""
     kit.fresh_scene()
     kit.use_graphics_card(4)
     scene = bpy.context.scene
@@ -169,7 +170,7 @@ def pictures(folder):
     node = target.node_tree.nodes.new("ShaderNodeTexImage")
     target.node_tree.nodes.active = node
     made = []
-    for k, (name, (corners, faces, layers), material, light, reach) in enumerate(pairs()):
+    for k, (name, (corners, faces, layers), material, light, reach) in enumerate(row for row in pairs() if not only or row[0] in only):
         move = np.array((900.0 * k, 0, 0))
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
@@ -202,21 +203,32 @@ def pictures(folder):
         data[what] = flat.reshape(SIZE, 2, SIZE, 2, 4).mean((1, 3))
         bpy.data.images.remove(image)
         print("SM1 photographed", what)
+    new = np.zeros((SIZE, SIZE), bool)
+    for name in only or shapes.BOXES:
+        x, y, wide, high = (round(v * SIZE) for v in shapes.BOXES[name])
+        new[y : y + high, x : x + wide] = True
     packed = np.ones((SIZE, SIZE, 4), np.float32)
     packed[..., 0], packed[..., 1], packed[..., 2] = data["ROUGHNESS"][..., 0], data["AO"][..., 0], data["EMIT"][..., 0]
     data["NORMAL"][np.abs(data["NORMAL"][..., :3]).sum(-1) < 0.05] = (0.5, 0.5, 1, 1)
     for name, pixels in (("colour", data["DIFFUSE"]), ("normal", data["NORMAL"]), ("rough_shade_glow", packed)):
         pixels[..., 3] = 1
+        path = folder / f"void_{name}.png"
+        if only:
+            old = bpy.data.images.load(str(path))
+            old.colorspace_settings.name = "sRGB" if name == "colour" else "Non-Color"
+            before = np.empty(SIZE * SIZE * 4, np.float32)
+            old.pixels.foreach_get(before)
+            pixels[~new] = before.reshape(SIZE, SIZE, 4)[~new]
         image = bpy.data.images.new(name, SIZE, SIZE, is_data=name != "colour")
         image.pixels.foreach_set(pixels.ravel())
-        image.filepath_raw, image.file_format = str(folder / f"void_{name}.png"), "PNG"
+        image.filepath_raw, image.file_format = str(path), "PNG"
         image.save()
 
 
 # a look at them -----------------------------------------------------------------------------------------------------------------
 
 
-def worn(folder, glow=6.0, edge=0.55):
+def worn(folder, glow=1.7, edge=0.10):
     """The pictures as the game's material shows them, with its violet light at the edges."""
     n = kit.Nodes("void_forms")
     made = {}
@@ -243,7 +255,7 @@ def worn(folder, glow=6.0, edge=0.55):
     facing = n.tree.nodes.new("ShaderNodeLayerWeight")
     n.put(facing.inputs["Blend"], 0.5)
     n.put(facing.inputs["Normal"], normal.outputs[0])
-    rim = n.math("MULTIPLY", n.math("POWER", facing.outputs["Facing"], 3.5), n.math("MULTIPLY", rest[1], edge))
+    rim = n.math("MULTIPLY", n.math("POWER", facing.outputs["Facing"], 5.0), n.math("MULTIPLY", rest[1], edge))
     n.set(Emission_Color=VIOLET, Emission_Strength=n.math("ADD", n.math("MULTIPLY", rest[2], glow), rim))
     return n.material
 
@@ -396,7 +408,7 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if what == "pictures":
-        pictures(folder)
+        pictures(folder, names)
     elif what == "export":
         export(folder, names)
     for name in (names or SHOWS) if what == "look" else ():

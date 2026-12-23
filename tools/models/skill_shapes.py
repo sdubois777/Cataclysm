@@ -132,7 +132,7 @@ class MouthPlan:
 
 SWALLOW = MouthPlan(
     100.0,
-    ((3, -168), (15, -163), (26, -140), (37, -110), (50, -80), (62, -52), (71, -27), (77, -9), (86, 7), (100, 6), (111, -11), (106, -31), (99, -44), (101, -62),
+    ((0.2, -169), (15, -163), (26, -140), (37, -110), (50, -80), (62, -52), (71, -27), (77, -9), (86, 7), (100, 6), (111, -11), (106, -31), (99, -44), (101, -62),
      (90, -92), (66, -124), (45, -154), (28, -176), (6, -184)),
     8, 40, (8, 11),
     ((26, -7, 42, 4, 4, 0.20), (28, -25, 35, 3, 3, -0.10), (26, -46, 30, 3, 2, -0.35), (22, -68, 24, 3, 2, -0.6), (16, -92, 18, 3, 2, -0.8)),
@@ -140,7 +140,7 @@ SWALLOW = MouthPlan(
 
 FLOOR = MouthPlan(
     20.0,
-    ((4, 5), (24, 6), (45, 10), (64, 21), (79, 33), (92, 40), (107, 36), (121, 21), (134, 5), (148, -7)),
+    ((0.2, 5), (24, 6), (45, 10), (64, 21), (79, 33), (92, 40), (107, 36), (121, 21), (134, 5), (148, -7)),
     5, 15, (3, 4),
     ((14, 27, 44, 3, 3, 0.35), (12, 15, 34, 3, 2, 0.05), (8, 8, 22, 3, 2, -0.1)),
     tall=0.84, depth=33.0, cords=9.0)
@@ -300,7 +300,7 @@ def mouth_sheet(m: Mouth, columns=150, rows=110) -> Body:
 
 
 #: A tooth's thickness along its length: a swollen gum up to a fifth, then the bone.
-TOOTH = ((0, 0.05, 0.11, 0.16, 0.21, 0.6, 0.9, 1.0), (0.150, 0.190, 0.185, 0.150, 0.118, 0.080, 0.030, 0.002))
+TOOTH = ((0, 0.05, 0.11, 0.16, 0.21, 0.6, 0.9, 1.0), (0.150, 0.172, 0.168, 0.145, 0.120, 0.083, 0.030, 0.002))
 
 
 def tooth(sides, stops, seed_turn=0.0):
@@ -406,13 +406,13 @@ def mouth_teeth(m: Mouth) -> list[Body]:
                 roots, ways, bends = [], [], []
                 for at, w, b in ((root, way, bend), (root_shut, across, np.array((0, -jaw * 0.6, -1.0)))):
                     f = turned(w, b)
-                    roots.append(at - f[:, 2] * size * 0.09)
+                    roots.append(at - f[:, 2] * size * 0.15)
                     ways.append(f)
                     bends.append(b)
                 corners, faces, spots = tooth(sides, STOPS[rows], rng.uniform(0, 6.28))
                 if broken:
                     corners = _broken(corners, sides, broken, rng)
-                wide = rng.uniform(0.85, 1.2) * (1.0 if ring else 1.12)
+                wide = rng.uniform(0.85, 1.2) * (1.38, 1.22, 1.1, 1.0, 1.0)[ring]
                 corners = corners * (wide, wide, 1.0) * size
                 x0, y0, w, h = BOXES[f"tooth_{5 if ring == len(plan.teeth) - 1 and ring > 2 else ring + 1}"]
                 places = [tuple((x0 + w * (0.02 + 0.96 * u), y0 + h * (0.06 + 0.88 * v)) for u, v in spot) for spot in spots]
@@ -509,11 +509,13 @@ def fine_mouth(plan: MouthPlan, seed: int, around=1500, down=900):
     ring = np.stack((np.cos(t) * 100, np.sin(t) * 100, s * 380), -1)
     # FOLDS run across the lip into the mouth, each its own width, and die out down the outside. Between them the skin is crumpled.
     folds = ridges(ring * (1, 1, 0.16) + 3 * np.sin(ring[:, ::-1] / 17), 13.0, 3, 2)
-    sinew = ridges(ring * (1, 1, 0.22) + 5 * np.sin(ring[:, ::-1] / 29), 21.0, 8, 3)
+    sinew = ridges(ring * (1, 1, 0.45) + 9 * np.sin(ring[:, ::-1] / 23), 21.0, 8, 3)
     crumpled = ridges(ring * (1, 1, 0.7) + 4 * np.sin(ring[:, ::-1] / 11), 7.5, 14, 3)
     rings_ = np.sin(s * 118 + 1.6 * np.sin(3 * t + 1) + noise(ring, 30, 4) * 2)
     creased, torn = m.marks(t, m.creases, 0.45) * np.exp(-(((s - 0.55) / 0.12) ** 2)), m.marks(t, m.tears, 0.55) * np.exp(-(((s - 0.51) / 0.09) ** 2))
-    lift = 3.4 * (folds - 0.62) * (0.35 + rim) + 3.4 * (sinew - 0.62) * outside + 1.7 * (crumpled - 0.62) + 1.0 * rings_ * inside - 2.2 * creased - 2.6 * torn
+    # NOT EVERYWHERE ALIKE: here the folds are deep, there the skin is nearly smooth.
+    strong = step(noise(ring, 38, 23), -0.25, 0.30) * 0.8 + 0.2
+    lift = 2.6 * (folds - 0.62) * (0.35 + rim) * strong + 3.4 * (sinew - 0.62) * outside + 2.1 * (crumpled - 0.62) + 1.0 * rings_ * inside - 2.2 * creased - 2.6 * torn
     # THE GUM swells in uneven beads where the first two rings of teeth stand.
     gum = sum(np.exp(-(((s - m.share_at(deep_)) / 0.016) ** 2)) for deep_ in (plan.teeth[0][1] + 1, plan.teeth[1][1]))
     lift += gum * (2.0 + 1.6 * np.sin(26 * t + 2.0 * np.sin(3 * t + 1)))
@@ -529,9 +531,9 @@ def fine_mouth(plan: MouthPlan, seed: int, around=1500, down=900):
         r, _ = m.way(b)
         far = np.hypot(gap * r, (s - b) * 2 * (m.long - m.crest)) / size
         near = far < 2.2
-        warts[near] = np.maximum(warts[near], size * 0.42 * np.exp(-(far[near] ** 2) * 1.3))
+        warts[near] = np.maximum(warts[near], size * 0.62 * np.exp(-(far[near] ** 2) * 1.3))
     lift += warts
-    cuts = np.clip(0.52 - np.minimum(np.minimum(folds + 0.35 * (1 - rim), sinew + 0.3 * inside), crumpled + 0.12), 0, 1) + 0.35 * np.maximum(creased, torn)
+    cuts = np.clip(0.52 - np.minimum(np.minimum(folds + 0.35 * (1 - rim * strong), sinew + 0.3 * inside), crumpled + 0.12), 0, 1) + 0.35 * np.maximum(creased, torn)
     ridge = step(np.maximum(folds * (0.6 + 0.4 * rim), np.maximum(sinew * outside, crumpled * 0.9)), 0.66, 0.90)
     fine, _ = m.place(t, s, lift * plan.size / 100)
     deep = np.clip((0.5 - s) * 2, 0, 1) * inside
@@ -574,7 +576,9 @@ def arm_place(turn, along, seed, lift=0.0, long=ARM_LONG, thick=1.0):
 
 def arm(seed: int, long=ARM_LONG, thick=1.0, sides=9, rows=40, box="arm") -> Body:
     along = np.linspace(0, 1, rows)
-    turn = 2 * np.pi * np.arange(sides) / sides + np.pi / sides
+    # THE SEAM OF THE PICTURE lies where the suckers are not, at half a turn, so a corner must stand there.
+    first = 0.5 * (sides % 2)
+    turn = 2 * np.pi * (np.arange(sides) + first) / sides
     t, a = (x.ravel() for x in np.meshgrid(along, turn, indexing="ij"))
     corners = arm_place(a, t, seed, 0.0, long, thick)
     x0, y0, wide, high = BOXES[box]
@@ -583,9 +587,8 @@ def arm(seed: int, long=ARM_LONG, thick=1.0, sides=9, rows=40, box="arm") -> Bod
         for j in range(sides):
             n = (j + 1) % sides
             faces.append((i * sides + j, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + j))
-            # THE SEAM OF THE PICTURE lies where the suckers are not.
-            v = (np.array((j, j + 1)) + 0.5) / sides
-            v = (v + 0.5) % 1 if j + 1.5 <= sides / 2 or j + 0.5 >= sides / 2 else v + 0.5
+            v = (np.array((j, j + 1)) + first) / sides
+            v = v + (0.5 if v[0] < 0.5 - 1e-9 else -0.5)
             u = x0 + wide * (0.003 + 0.994 * along[[i, i + 1]])
             w = y0 + high * (0.03 + 0.94 * v)
             places.append(((u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])))

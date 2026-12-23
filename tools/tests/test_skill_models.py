@@ -201,7 +201,10 @@ def test_a_tooths_corners_know_their_root_and_their_ring_and_the_flesh_knows_non
     tooth = ring >= 0
     assert sorted(set(ring)) == [-1.0, *range(len(plan.teeth))]
     assert np.all(rows[0][~tooth] == 0) and np.all(rows[1][~tooth] == (0, -1))
-    assert np.linalg.norm(one.open[tooth] - root[tooth], axis=1).max() < 0.35 * plan.size
+    far = np.linalg.norm(one.open - root, axis=1)
+    for k, (_, _, long, *_) in enumerate(plan.teeth):
+        # No corner lies further from the root than the longest tooth of its ring reaches.
+        assert 0.4 * long < far[ring == k].max() / plan.size * 100 < 1.25 * long
     assert one.pale[~tooth].max() == 0 and one.pale[tooth].max() > 0.9
 
 
@@ -251,6 +254,15 @@ def test_each_corner_of_each_face_has_its_place_in_the_picture(make):
     spots = np.array([spot for place in one.places for spot in place])
     assert spots.min() >= 0 and spots.max() <= 1
     assert max(max(face) for face in one.faces) < len(one.open)
+
+
+@pytest.mark.parametrize("sides", [4, 5, 6, 9])
+def test_no_face_of_an_arm_runs_across_the_seam_of_the_picture(sides):
+    # The first feelers had four sides, and one face of each showed the whole picture turned over.
+    one = shapes.arm(1, sides=sides)
+    high = shapes.BOXES["arm"][3]
+    for face in one.places:
+        assert face[1][1] - face[0][1] == pytest.approx(0.94 * high / sides)
 
 
 @pytest.mark.parametrize("plan", [shapes.SWALLOW, shapes.FLOOR], ids=["swallow", "floor"])
