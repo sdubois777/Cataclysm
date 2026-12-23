@@ -193,8 +193,8 @@ def pairs():
         yield f"tooth_{ring}", shapes.fine_tooth(), bone(light), tooth_body(f"tooth_{ring}"), 0.03
 
 
-def pictures(folder, only=()):
-    """All parts, or some of them put into the pictures that lie there already."""
+def pictures(folder, only=(), rows=pairs, boxes=shapes.BOXES, first="void", third="rough_shade_glow"):
+    """All parts, or some of them put into the pictures that lie there already. Death's models and the devices give their own `rows` and `boxes`."""
     kit.fresh_scene()
     kit.use_graphics_card(4)
     scene = bpy.context.scene
@@ -203,7 +203,7 @@ def pictures(folder, only=()):
     node = target.node_tree.nodes.new("ShaderNodeTexImage")
     target.node_tree.nodes.active = node
     made = []
-    for k, (name, (corners, faces, layers), material, light, reach) in enumerate(row for row in pairs() if not only or row[0] in only):
+    for k, (name, (corners, faces, layers), material, light, reach) in enumerate(row for row in rows() if not only or row[0] in only):
         move = np.array((900.0 * k, 0, 0))
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
@@ -239,15 +239,15 @@ def pictures(folder, only=()):
         bpy.data.images.remove(image)
         print("SM1 photographed", what)
     new = np.zeros((SIZE, SIZE), bool)
-    for name in only or shapes.BOXES:
-        x, y, wide, high = (round(v * SIZE) for v in shapes.BOXES[name])
+    for name in only or boxes:
+        x, y, wide, high = (round(v * SIZE) for v in boxes[name])
         new[y : y + high, x : x + wide] = True
     packed = np.ones((SIZE, SIZE, 4), np.float32)
     packed[..., 0], packed[..., 1], packed[..., 2] = data["ROUGHNESS"][..., 0], data["AO"][..., 0], data["EMIT"][..., 0]
     data["NORMAL"][np.abs(data["NORMAL"][..., :3]).sum(-1) < 0.05] = (0.5, 0.5, 1, 1)
-    for name, pixels in (("colour", data["DIFFUSE"]), ("normal", data["NORMAL"]), ("rough_shade_glow", packed)):
+    for name, pixels in (("colour", data["DIFFUSE"]), ("normal", data["NORMAL"]), (third, packed)):
         pixels[..., 3] = 1
-        path = folder / f"void_{name}.png"
+        path = folder / f"{first}_{name}.png"
         if only:
             old = bpy.data.images.load(str(path))
             old.colorspace_settings.name = "sRGB" if name == "colour" else "Non-Color"
@@ -263,13 +263,13 @@ def pictures(folder, only=()):
 # a look at them -----------------------------------------------------------------------------------------------------------------
 
 
-def worn(folder, glow=1.7, edge=0.02):
+def worn(folder, glow=1.7, edge=0.02, first="void", light=VIOLET, third="rough_shade_glow"):
     """The pictures as the game's material shows them, with its violet light at the edges."""
     n = kit.Nodes("void_forms")
     made = {}
-    for name in ("colour", "normal", "rough_shade_glow"):
+    for name in ("colour", "normal", third):
         node = n.tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(str(folder / f"void_{name}.png"), check_existing=True)
+        node.image = bpy.data.images.load(str(folder / f"{first}_{name}.png"), check_existing=True)
         if name != "colour":
             node.image.colorspace_settings.name = "Non-Color"
         made[name] = node.outputs[0]
@@ -279,7 +279,7 @@ def worn(folder, glow=1.7, edge=0.02):
         n.put(node.inputs[0], socket)
         return node.outputs
 
-    rest, way = split(made["rough_shade_glow"]), split(made["normal"])
+    rest, way = split(made[third]), split(made["normal"])
     back = n.tree.nodes.new("ShaderNodeCombineColor")
     n.put(back.inputs[0], way[0])
     n.put(back.inputs[1], n.math("SUBTRACT", 1.0, way[1]))
@@ -292,7 +292,7 @@ def worn(folder, glow=1.7, edge=0.02):
     n.put(facing.inputs["Blend"], 0.5)
     n.put(facing.inputs["Normal"], normal.outputs[0])
     rim = n.math("MULTIPLY", n.math("POWER", facing.outputs["Facing"], 5.0), n.math("MULTIPLY", rest[1], edge))
-    n.set(Emission_Color=VIOLET, Emission_Strength=n.math("ADD", n.math("MULTIPLY", rest[2], glow), rim))
+    n.set(Emission_Color=light, Emission_Strength=n.math("ADD", n.math("MULTIPLY", rest[2], glow), rim))
     return n.material
 
 
@@ -432,22 +432,22 @@ def look(folder, what):
 # the files for the game ---------------------------------------------------------------------------------------------------------
 
 
-def export(folder, names):
-    for name in names or MODELS:
+def export(folder, names, models=MODELS, further=shapes.further_places, colours=shapes.corner_colours, wears="void_forms"):
+    for name in names or models:
         kit.fresh_scene()
-        one, kind = MODELS[name](), name.split("_")[0]
+        one, kind = models[name](), name.split("_")[0]
         thing = light_thing(name, one)
         which = np.empty(len(thing.data.loops), int)
         thing.data.loops.foreach_get("vertex_index", which)
         if len(thing.data.polygons) != len(one.faces):
             raise RuntimeError(f"{name}: Blender dropped a face, so its picture places no longer fit")
-        for k, pair in enumerate(shapes.further_places(one, kind), 1):
+        for k, pair in enumerate(further(one, kind), 1):
             layer = thing.data.uv_layers.new(name=f"More{k}")
             # UNREAL TURNS THE SECOND NUMBER of a picture place round as it reads the file: it keeps 1 minus it.
             layer.uv.foreach_set("vector", np.stack((pair[which, 0], 1 - pair[which, 1]), 1).astype(np.float32).ravel())
         colour = thing.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
-        colour.data.foreach_set("color", shapes.corner_colours(one)[which].astype(np.float32).ravel())
-        thing.data.materials.append(kit.plain("void_forms", (0.02, 0.02, 0.02)))
+        colour.data.foreach_set("color", colours(one)[which].astype(np.float32).ravel())
+        thing.data.materials.append(kit.plain(wears, (0.02, 0.02, 0.02)))
         thing.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False, mesh_smooth_type="FACE",
                                  axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
