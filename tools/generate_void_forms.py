@@ -1,6 +1,8 @@
 """Build the models and the wet black materials of the Void's forms. Runs inside the editor:
 
-    python tools/run_editor_python.py tools/generate_void_forms.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_void_forms.py
+
+`--allow-rendering` is required from Unreal 5.9: without a renderer it refuses to compile a material.
 
 It makes the models `SM_Void_*` (`void_form_shapes.py`), each with its material `M_Void_*`, for every form in `FORMS`, and replaces what it built
 before.
