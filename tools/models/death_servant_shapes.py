@@ -28,7 +28,7 @@ BOXES = {
     "skull": (0.0, 0.5, 0.25, 0.25),
     "teeth": (0.25, 0.5, 0.25, 0.125),
     "marrow": (0.25, 0.625, 0.125, 0.125),
-    "whetted": (0.375, 0.625, 0.125, 0.125),
+    "blade": (0.375, 0.625, 0.125, 0.125),
     "wood": (0.5, 0.625, 0.25, 0.125),
     "earth": (0.5, 0.5, 0.25, 0.125),
     "linen": (0.75, 0.25, 0.25, 0.5),
@@ -369,6 +369,20 @@ def scythe_places(joints) -> dict[str, list[float]]:
     return {name: [round(float(k), 3) for k in value * (1, -1, 1)] for name, value in (spots | ways).items()}
 
 
+#: How much of the blade one half of its picture shows, in centimetres: the half at the root lies below, the half at the tip above it.
+BLADE_HALF = 42.0
+
+
+def blade_outline():
+    """Where the blade's rows lie, as shares of its reach; how far along its bent back each is, in centimetres; how broad it is there."""
+    t = np.array((0, 0.06, 0.14, 0.22, 0.30, 0.375, 0.395, 0.425, 0.49, 0.55, 0.66, 0.715, 0.73, 0.87, 0.95, 1))
+    rise = 8 + 13 * np.sin(np.pi * t * 0.62) - 27 * t**2
+    along = np.r_[0, np.cumsum(np.hypot(np.diff(74 * t), np.diff(rise)))]
+    wide = np.interp(t, (0, 0.06, 0.16, 0.4, 0.7, 0.92, 1), (7.0, 15.5, 17.5, 15.0, 10.0, 4.4, 0.2))
+    wide -= np.array((0, 0, 0.3, 0, 0.35, 0, 1.7, 0.5, 0.1, 0, 0.2, 0, 0.9, 0.3, 0, 0))  # what stones and bones broke out of it
+    return t, rise, along, wide
+
+
 def scythe(joints) -> list[Body]:
     """In the right hand, 2.6 metres when the body is 2.9 tall: a crooked shaft with a handle, a broad blade eaten by rust and ground pale at its edge."""
     _, way, out = grip(joints)
@@ -380,21 +394,20 @@ def scythe(joints) -> list[Body]:
     head, side = line[-1] - 3 * way, np.cross(way, out)
     tilt = np.radians(BLADE_TILT)
     up, flat = np.cos(tilt) * way + np.sin(tilt) * side, np.cos(tilt) * side - np.sin(tilt) * way
-    t = np.array((0, 0.06, 0.14, 0.22, 0.30, 0.375, 0.395, 0.425, 0.55, 0.66, 0.715, 0.73, 0.87, 0.95, 1))
-    back = head + (74 * t)[:, None] * out + (8 + 13 * np.sin(np.pi * t * 0.62) - 27 * t**2)[:, None] * up
-    wide = np.interp(t, (0, 0.06, 0.16, 0.4, 0.7, 0.92, 1), (7.0, 15.5, 17.5, 15.0, 10.0, 4.4, 0.2))
-    wide -= np.array((0, 0, 0.3, 0, 0.35, 0, 1.7, 0.5, 0, 0.2, 0, 0.9, 0.3, 0, 0))  # what stones and bones broke out of it
+    t, rise, along, wide = blade_outline()
+    back = head + (74 * t)[:, None] * out + rise[:, None] * up
     ahead = np.gradient(back, t, axis=0)
     ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
     inward = np.cross(ahead, flat)
     inward *= np.sign(inward[4] @ -up)
-    cut, rib = back + wide[:, None] * inward, back + (wide * 0.20)[:, None] * inward
-    ground = np.maximum(0.55 * wide, wide - 3.0 + 0.6 * np.sin(t * 11))
+    half = int(np.flatnonzero(along <= BLADE_HALF - 0.5)[-1])
     for sign in (1, -1):
-        thick = (1.0 - 0.8 * t)[:, None] * flat * sign
-        start = back + ground[:, None] * inward + 0.35 * thick
-        parts.append(hung(graves.facing(np.stack((back, rib + thick, start), 1), np.array((0.02, 0.22, 0.80))[None], (0.03 + 0.94 * t)[:, None], BOXES["plate"], sign * flat), "hand_r"))
-        parts.append(hung(graves.facing(np.stack((start, cut), 1), np.array((0.03, 0.97))[None], (0.02 + 0.96 * t)[:, None], BOXES["whetted"], sign * flat), "hand_r"))
+        across = np.stack((0 * wide, 0.2 * wide, wide - 1.6 * np.minimum(1, wide / 6), wide), 1)
+        thick = (1.0 - 0.8 * t)[:, None] * np.array((0, 1.0, 0.35, 0))
+        grid = back[:, None] + across[..., None] * inward[:, None] + (sign * thick)[..., None] * flat
+        # A DOT OF THE PICTURE is as long as it is broad: both ways are measured in centimetres of the blade.
+        for part, start, row in ((slice(0, half + 1), 0.0, 0.0), (slice(half, None), along[half], 0.5)):
+            parts.append(hung(graves.facing(grid[part], (along[part] - start + 0.4)[:, None] / BLADE_HALF, row + (across[part] + 0.4) / BLADE_HALF, BOXES["blade"], sign * flat), "hand_r"))
     c = np.linspace(0, TAU * 2.6, 19)
     parts.append(hung(hose(head + np.linspace(-2, 6, 19)[:, None] * way + 2.7 * (np.cos(c)[:, None] * out + np.sin(c)[:, None] * side), np.full(19, 0.6), 4, BOXES["rope"], np.linspace(0.05, 0.9, 19)), "hand_r"))
     return parts
@@ -558,6 +571,10 @@ def flat_skin(box, wide, high, across=8, up=8) -> Body:
     return graves.facing(corners, (x[:, None] + wide / 2) / wide, (y[None] + high / 2) / high, BOXES[box], (0, 0, 1))
 
 
+#: Three directions at right angles, none along an axis: noise laid along its own grid shows as small squares.
+ASLANT = np.linalg.qr(np.array(((0.62, 0.35, 0.70), (-0.51, 0.86, 0.12), (0.33, -0.44, 0.83))))[0]
+
+
 def _flat(wide, high, many, more):
     u, v = (k.ravel() for k in np.meshgrid(np.linspace(0, 1, many), np.linspace(0, 1, more), indexing="ij"))
     return u, v, np.stack((u * wide, v * high, 0 * u), -1), _open_grid(many, more)
@@ -591,15 +608,25 @@ def fine_plate(many=900):
     return corners, faces, {"open": np.clip(1 - 1.4 * pits, 0, 1), "rim": np.maximum(step(dents, 0.25, 0.8) * (1 - scale), 0.7 * scratch * (1 - scale)), "iron": scale, "wet": 0 * u}
 
 
-def fine_whetted(many=220, more=1900):
-    """The ground edge of a blade, 5 cm across and 80 long: drawn over a stone many times, bright at the edge, eaten by rust from the back."""
-    u, v, at_, faces = _flat(5, 80, many, more)
-    strokes = ridges(at_ @ np.array(((0.94, 0.34, 0), (-0.34, 0.94, 0), (0, 0, 1.0))) * (0.05, 1, 1), 0.7, 451, 2)
-    rough = noise(at_ * (1, 0.5, 1), 2.6, 452) + 0.5 * noise(at_, 0.9, 453)
-    rust = 1 - step(u + 0.22 * rough, 0.24, 0.42)
-    spots = step(noise(at_, 1.6, 454) + 0.5 * noise(at_, 0.5, 455), 0.45, 0.7)
-    corners = at_ + np.stack((0 * u - 2.5, 0 * u - 40, 0.05 * rust - 0.03 * strokes - 0.05 * spots), -1)
-    return corners, faces, {"open": 1 - 0.35 * spots, "rim": np.clip(0.35 + 0.65 * step(u, 0.35, 0.9) - 0.4 * step(strokes, 0.7, 0.95), 0, 1), "iron": np.maximum(rust, 0.6 * spots), "wet": 0 * u}
+def fine_blade(many=1000):
+    """Both halves of the scythe's blade above each other: black iron with pits, rust in patches, and an edge ground on a stone where it is still whole."""
+    u, v, at_, faces = _flat(BLADE_HALF, BLADE_HALF, many, many)
+    _, _, along, wide = blade_outline()
+    half = along[np.flatnonzero(along <= BLADE_HALF - 0.5)[-1]]
+    far = u * BLADE_HALF - 0.4 + (v > 0.5) * half
+    deep = (v % 0.5) * BLADE_HALF - 0.4
+    lie = np.stack((far, deep, 0 * u), 1) @ ASLANT
+    fine = 0.6 * noise(lie, 1.0, 461) + 0.4 * noise(lie, 0.45, 462)
+    from_edge = np.interp(far, along, wide) - deep
+    band = 0.62 + 0.55 * noise(np.stack((far, 0 * far, 0 * far), 1) @ ASLANT, 3.6, 463) + 0.30 * fine
+    ground = step(band - from_edge, -0.12, 0.12) * step(noise(lie, 4.4, 464) + 0.4 * noise(lie, 1.3, 465), -0.42, -0.22)
+    rust = step(noise(lie, 6.5, 466) + 0.55 * noise(lie, 2.3, 467) + 0.75 * fine, 0.02, 0.62) * (1 - ground)
+    pits = np.clip(noise(lie, 0.75, 468) + 0.5 * noise(lie, 1.8, 469) - 0.42, 0, 1)
+    beaten = noise(lie, 4.0, 470)
+    strokes = ridges(np.stack((far * 0.9 + deep * 0.5, 3 * deep, 0 * u), 1) @ ASLANT, 0.8, 471, 2)
+    lift = 0.10 * beaten + 0.10 * rust * (0.6 + fine) - 0.28 * pits * (1 - ground) - 0.05 * ground + 0.02 * strokes * ground
+    corners = at_ + np.stack((0 * u - BLADE_HALF / 2, 0 * u - BLADE_HALF / 2, lift), -1)
+    return corners, faces, {"open": np.clip(1 - 1.3 * pits * (1 - ground), 0, 1), "rim": ground * np.clip(0.55 + 0.6 * strokes - 0.3, 0.2, 1), "iron": rust, "edge": ground, "wet": step(beaten + fine, 0.1, 0.8)}
 
 
 def fine_stone(many=1000):

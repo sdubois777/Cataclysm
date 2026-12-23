@@ -37,13 +37,15 @@ def grave_stone():
     return n.material
 
 
-def ground_iron():
-    """The edge of a blade: pale where the stone passed over it, rusted where it did not. It is dull, so that it is pale in any light."""
-    n = kit.Nodes("fine_ground_iron")
+def old_iron():
+    """The scythe's blade: brown-black iron, dull, darker rust than the armour has, and grey where a stone passed over the edge."""
+    n = kit.Nodes("fine_old_iron")
     fine = n.noise(0.5, 6, 0.65)
-    metal = n.mix((0.085, 0.080, 0.075), (0.300, 0.288, 0.265), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.7, 1.0)))
-    rust = n.mix((0.048, 0.027, 0.018), (0.118, 0.066, 0.040), n.fit(fine, 0.38, 0.62))
-    n.set(Base_Color=n.mix((0.020, 0.014, 0.010), n.mix(metal, rust, n.layer("iron")), n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.50, 0.68), Normal=n.bump(fine, 0.03), **death.THERE)
+    metal = n.mix((0.017, 0.0145, 0.0130), (0.046, 0.041, 0.037), n.math("MULTIPLY", n.layer("wet"), n.fit(fine, 0.3, 0.7, 0.3, 1.0)))
+    metal = n.mix(metal, (0.030, 0.0165, 0.0110), n.fit(n.layer("iron"), 0.0, 0.5))
+    metal = n.mix(metal, (0.052, 0.0265, 0.0155), n.math("MULTIPLY", n.fit(n.layer("iron"), 0.4, 1.0), n.fit(fine, 0.36, 0.64)))
+    ground = n.mix((0.060, 0.057, 0.054), (0.190, 0.184, 0.174), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.6, 1.0)))
+    n.set(Base_Color=n.mix((0.007, 0.005, 0.004), n.mix(metal, ground, n.layer("edge")), n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.66, 0.90), Normal=n.bump(fine, 0.04), **death.THERE)
     return n.material
 
 
@@ -63,7 +65,8 @@ def pairs():
             yield name, fine, material, shapes.moved(light), reach
     yield "hide", shapes.fine_hide(), death.dead_skin(True), shapes.flat_skin("hide", 60, 60), 2.6
     yield "plate", shapes.fine_plate(), death.rusted(), shapes.flat_skin("plate", 40, 40), 1.2
-    yield "whetted", shapes.fine_whetted(), ground_iron(), shapes.flat_skin("whetted", 5, 80), 0.6
+    half = shapes.BLADE_HALF
+    yield "blade", shapes.fine_blade(), old_iron(), shapes.flat_skin("blade", half, half), 0.9
     yield "stone", shapes.fine_stone(), grave_stone(), shapes.flat_skin("stone", 60, 60), 2.6
     yield "earth", shapes.fine_earth(), black_earth(), shapes.flat_skin("earth", 40, 20), 1.6
 

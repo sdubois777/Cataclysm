@@ -103,7 +103,7 @@ def test_the_reapers_scythe_is_as_long_as_agreed(made):
 def blade(made):
     """The faces of the Reaper's blade: iron in its right hand. Answers their corners and the way each looks, times its size."""
     one = made["BoneReaper"]
-    boxes = [shapes.BOXES[k] for k in ("plate", "whetted") if k in shapes.BOXES]
+    boxes = [shapes.BOXES[k] for k in ("blade",)]
     mine = [f for f, p in zip(one.faces, one.places, strict=True)
             if one.part[f[0]] == bodies.BONES.index("hand_r") and any(x <= np.mean(p, 0)[0] <= x + w and y <= np.mean(p, 0)[1] <= y + h for x, y, w, h in boxes)]
     ways = np.array([sum(np.cross(one.open[f[k]] - one.open[f[0]], one.open[f[k + 1]] - one.open[f[0]]) for k in range(1, len(f) - 1)) for f in mine])
@@ -126,6 +126,19 @@ def test_who_draws_the_reaper_is_told_where_the_shaft_and_the_blade_really_are(m
     up = np.abs(ways @ told["blade_flat_side_up"]).sum() / np.linalg.norm(ways, axis=1).sum()
     assert up > 0.95
     assert np.dot(corners.mean(0) - told["blade_root"], told["blade_root_to_tip"]) > 20
+
+
+def test_the_picture_is_not_stretched_on_the_reapers_blade(made):
+    one, (x, y, w, h) = made["BoneReaper"], shapes.BOXES["blade"]
+    for face, places in zip(one.faces, one.places, strict=True):
+        p = (np.array(places) - (x, y)) / (w, h)
+        if not ((p > -1e-9) & (p < 1 + 1e-9)).all():
+            continue
+        assert (p[:, 1] <= 0.5 + 1e-9).all() or (p[:, 1] >= 0.5 - 1e-9).all()  # each half of the blade stays in its half of the picture
+        for k in range(len(face)):
+            real = np.linalg.norm(one.open[face[k]] - one.open[face[k - 1]])
+            shown = np.linalg.norm(p[k] - p[k - 1]) * shapes.BLADE_HALF
+            assert abs(real - shown) < 0.25 * real + 0.8, (real, shown)
 
 
 def test_the_reapers_blade_is_broad_at_its_root(made):
@@ -184,7 +197,7 @@ def test_iron_and_stone_plates_face_outward(name, made):
     one, pieces = made[name], {}
     for face, places in zip(one.faces, one.places, strict=True):
         u, v = np.mean(places, axis=0)
-        if any(x <= u <= x + w and y <= v <= y + h for x, y, w, h in (shapes.BOXES["plate"], shapes.BOXES["stone"])):
+        if any(x <= u <= x + w and y <= v <= y + h for x, y, w, h in (shapes.BOXES["blade"], shapes.BOXES["stone"])):
             pieces.setdefault(int(one.phase[face[0]]), []).append(face)
     assert pieces
     for faces in pieces.values():
