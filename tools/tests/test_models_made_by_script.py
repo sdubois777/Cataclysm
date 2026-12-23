@@ -103,7 +103,8 @@ def test_the_mouth_has_a_wall_all_round_and_opens_only_where_it_looks(body):
 def test_every_voidling_of_a_pack_has_eyes_on_its_back_and_teeth(joints, body, seed):
     kinds = [p.kind for p in voidling.dress(body, joints, seed)]
     eyes = [p for p in voidling.dress(body, joints, seed) if p.kind.startswith("eye")]
-    assert len(eyes) >= 9 and max(p.size for p in eyes) > 5 and sum(k.startswith("tooth") for k in kinds) >= 40
+    # OF 53 PLACES about one in six is left empty on purpose since the second round; it was one in eleven, and 40 then.
+    assert len(eyes) >= 9 and max(p.size for p in eyes) > 5 and sum(k.startswith("tooth") for k in kinds) >= 34
 
 
 @pytest.mark.parametrize("kind", ["tentacle", "strand", "tooth", "tooth_broken"])
