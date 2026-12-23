@@ -110,7 +110,7 @@ def gloved_hand(step=0.13):
         glove.add(Ball((2.9, 3.6 + way, z), r * 1.13), 0.5)
     glove.add(Tube(spline(((-5.6, -1.2, 3.0), (-3.6, -3.4, 4.1), (-0.6, -4.3, 3.7), (2.2, -4.0, 2.4)), 12), (1.75, 1.7, 1.65, 1.55, 1.5, 1.5, 1.48, 1.45, 1.4, 1.35, 1.25, 1.1)), 0.7)
     plates = Field((-24, -8, -10), (7, 9, 10), step)
-    for k, z in enumerate((3.75, 1.3, -1.15, -3.5)):
+    for z in (3.75, 1.3, -1.15, -3.5):
         plates.add(Ball((-1.5, 5.6, z), (1.75, 1.0, 1.15), (0, 0, 8)), 0.1)
         plates.add(Ball((1.6, 5.4, z), (1.3, 0.75, 0.98), (0, 0, -22)), 0.1)
         plates.add(Cone((-1.4, 6.2, z), (-1.1, 7.8, z), 0.7, 0.1), 0.3)
@@ -138,14 +138,14 @@ POSES = {
 
 
 def figure(pose="stands", *, step=0.8, hood=True, cloak=True, bulk=1.0, horns=False, seed=5):
-    """A person in a hood, a torn cloak and rough armour, as one field; from the front the face is a dark hollow."""
+    """A person in a hood, a torn cloak and rough armour: fields for the cloth, the plates and the cloak; from the front the face is a dark hollow."""
     j = {k: np.array(v, float) for k, v in POSES[pose].items()}
     low, high = np.full(3, 1e9), np.full(3, -1e9)
     for k in ("hip", "chest", "neck", "head"):
         low, high = np.minimum(low, j[k]), np.maximum(high, j[k])
     for k in ("elbows", "hands", "knees", "feet"):
         low, high = np.minimum(low, j[k].min(0)), np.maximum(high, j[k].max(0))
-    f = Field(low - (34, 34, 8), high + (34, 38, 30), step)
+    f, plates, back = (Field(low - (34, 34, 8), high + (34, 38, 30), step) for _ in range(3))
     turn = np.radians(float(j["turn"]))
     ahead, left = np.array((np.sin(turn), -np.cos(turn), 0)), np.array((np.cos(turn), np.sin(turn), 0))
     up = j["chest"] - j["hip"]
@@ -161,18 +161,28 @@ def figure(pose="stands", *, step=0.8, hood=True, cloak=True, bulk=1.0, horns=Fa
         f.add(Tube((shoulder, elbow, hand_), np.array((7.2, 5.6, 4.0)) * bulk), 3)
         f.add(Ball(hand_ + (hand_ - elbow) * 0.16, (4.6, 4.2, 5.2)), 2)
         # A PLATE on each shoulder with a raised edge, and a bracer.
-        f.add(Ball(shoulder + up * 2.5 + left * side * 2.5, np.array((10.5, 10.5, 7.5)) * bulk, (0, side * 28, np.degrees(turn))), 0.8)
-        f.add(Ball(shoulder + up * 6.5 + left * side * 1.0, np.array((8.5, 9, 5.5)) * bulk, (0, side * 22, np.degrees(turn))), 0.6)
-        f.add(Cone(elbow + (hand_ - elbow) * 0.25, elbow + (hand_ - elbow) * 0.85, 6.4 * bulk, 5.2 * bulk), 0.5)
+        for up_, out, wide in ((-3.5, 6.0, 9.6), (0.5, 4.2, 10.0), (4.5, 1.8, 9.4)):
+            plates.add(Ball(shoulder + up * up_ + left * side * out, np.array((wide, wide + 0.8, 5.2)) * bulk, (0, side * 32, np.degrees(turn))), 0.15)
+        way = (hand_ - elbow) / np.linalg.norm(hand_ - elbow)
+        long = np.linalg.norm(hand_ - elbow)
+        plates.add(Cone(elbow + way * long * 0.22, elbow + way * long * 0.80, 6.3 * bulk, 4.9 * bulk), 0.3)
+        for share, r_ in ((0.22, 6.9), (0.50, 6.2), (0.80, 5.5)):
+            plates.add(Cone(elbow + way * (long * share - 0.9), elbow + way * (long * share + 0.9), r_ * bulk, r_ * bulk), 0.2)
     for side, knee, foot in ((1, j["knees"][0], j["feet"][0]), (-1, j["knees"][1], j["feet"][1])):
         start = j["hip"] + left * side * 9
         f.add(Tube((start, knee, foot), np.array((10.5, 7.2, 5.2)) * bulk), 3)
-        f.add(Ball(knee + ahead * 3.5, (6.6, 6.6, 7.5)), 1)
-        f.add(Cone(knee + (foot - knee) * 0.35, foot, 7.0, 6.0), 0.8)
+        plates.add(Ball(knee + ahead * 3.5, (6.4, 6.4, 7.8)), 0.3)
+        plates.add(Cone(knee + (foot - knee) * 0.30, knee + (foot - knee) * 0.80, 7.0, 5.9), 0.2)
+        f.add(Cone(knee + (foot - knee) * 0.75, foot, 6.6, 6.2), 0.5)
         shin = (foot - knee) / np.linalg.norm(foot - knee)
         toes = ahead - shin * (ahead @ shin) * (0.9 if pose == "runs" else 0)
         f.add(Tube((foot, foot + toes * 14 - (0, 0, 1.5)), (5.8, 4.4)), 2)
-    f.add(Tube((j["hip"] - left * 9 + up * 5, j["hip"] + left * 9 + up * 5), (12.4, 12.4)), 0.8)
+    for lift in (6.5, 2.0):
+        plates.add(Ball(j["hip"] + up * lift, (21, 14.6, 1.7), (0, 0, np.degrees(turn))), 0.1)
+    # A BREASTPLATE in two overlapping parts, and a strap across it.
+    for share, wide in ((0.62, 15.5), (1.0, 18.5)):
+        plates.add(Ball(j["hip"] + (j["chest"] - j["hip"]) * share + ahead * 3.0, (wide * bulk, 14.6 * bulk, 11.5), (0, 0, np.degrees(turn))), 0.15)
+    plates.cut(Ball(top - up * 1 + ahead * 6, (9, 14, 7), (0, 0, np.degrees(turn))), 0.5)
     face = ahead * 0.93 - np.array((0, 0, 0.36))
     if hood:
         f.add(Ball(j["head"] + (0, 0, 1.5), (12.5, 13.5, 14.5), (0, 0, np.degrees(turn))), 4)
@@ -187,17 +197,31 @@ def figure(pose="stands", *, step=0.8, hood=True, cloak=True, bulk=1.0, horns=Fa
     if cloak:
         rng = np.random.default_rng(seed)
         blown = -ahead * (46 if pose == "runs" else 7) + np.array((0, 0, 24 if pose == "runs" else 0))
-        for k in np.linspace(-1, 1, 9):
+        for k in np.linspace(-1, 1, 11):
             a = top + left * k * s * 0.95 - ahead * 10
             long = rng.uniform(0.86, 1.08)
             b = a * (1, 1, 0) + np.array((0, 0, a[2] - 62 * long)) + left * k * 7 - ahead * 5 + blown * 0.55
             c = a * (1, 1, 0) + np.array((0, 0, a[2] - 112 * long)) + left * k * 13 - ahead * rng.uniform(4, 11) + blown * 1.35
-            f.add(Tube(spline((a, b, c), 9), np.linspace(5.4, 1.8, 9)), 5)
-    return f
+            back.add(Tube(spline((a, b, c), 9), np.linspace(4.8, 1.2, 9)), 3.4)
+    return f, plates, back
 
 
 def roughened(corners, away, size, deep, seed=0):
     return corners + away * (deep * (ridges(corners, size, seed, 3) - 0.62) * 2 + 0.35 * deep * noise(corners, size * 0.3, seed + 9))[:, None]
+
+
+def spike(rng, tall, wide, sides=6):
+    """The corner points of a broken pillar of stone that comes to a slanted point; the hull of them is the stone."""
+    out, a0 = [], rng.uniform(0, 6)
+    top = rng.uniform(-0.25, 0.25, 2) * wide
+    for z, r in ((-0.25, 1.0), (0.18, rng.uniform(0.92, 1.0)), (0.55, rng.uniform(0.60, 0.74)), (0.84, rng.uniform(0.26, 0.36))):
+        for k in range(sides):
+            a = a0 + 2 * np.pi * (k + rng.uniform(-0.18, 0.18)) / sides
+            q = wide * r * rng.uniform(0.86, 1.08)
+            out.append((q * np.cos(a) + top[0] * max(z, 0), q * np.sin(a) + top[1] * max(z, 0), tall * (z + rng.uniform(-0.03, 0.03))))
+    out.append((top[0], top[1], tall))
+    out.append((top[0] + 0.12 * wide, top[1], tall * 0.95))
+    return np.array(out)
 
 
 # broken ground ------------------------------------------------------------------------------------------------------------------------------

@@ -20,13 +20,13 @@ SIZE = 256
 DEFAULT = {"back": ({"tall": 0.42, "tongue": 0.045},), "front": ({"tall": 0.22, "tongue": 0.035},), "line": 1.0, "spread": 0.55, "haze": (0.30, 0.045, 0.008), "at": (0.5, 0.6, 0.42), "light": 1.0,
            "sparks": 60, "ramp": fire.EMBER}
 LOOKS = {
-    "slipstream": {"back": ({"tall": 0.26, "tongue": 0.028, "way": (0.65, 0.8), "thin": 0.35}, {"tall": 0.16, "tongue": 0.016, "way": (0.6, 0.8)}), "sparks": 26},
+    "slipstream": {"back": ({"tall": 0.34, "tongue": 0.030, "way": (0.65, 0.8), "thin": 0.05, "base": 0.35}, {"tall": 0.16, "tongue": 0.016, "way": (0.6, 0.8)}), "sparks": 26},
     "emberpierce": {"front": ({"tall": 0.17, "tongue": 0.026, "way": (0.75, 0.25)}, {"tall": 0.10, "tongue": 0.02, "way": (0.2, 0.9)}), "line": 2.4, "sparks": 46},
     "everywhere_at_once": {"back": ({"tall": 0.12, "tongue": 0.026},), "line": 1.1, "sparks": 40},
     "ashwalk": {"back": ({"tall": 0.34, "tongue": 0.03, "way": (-1.0, 0.25), "thin": 0.25},), "front": ({"tall": 0.12, "tongue": 0.02, "way": (-1.0, 0.3)},), "sparks": 90},
     "echo": {"back": ({"tall": 0.40, "tongue": 0.05, "base": 0.35},), "spread": 0.45},
     "groundbreaker": {"front": ({"tall": 0.17, "tongue": 0.03},), "sparks": 46},
-    "molten_crush": {"back": ({"tall": 0.26, "tongue": 0.04},), "front": ({"tall": 0.10, "tongue": 0.022},), "line": 1.6, "sparks": 90},
+    "molten_crush": {"back": ({"tall": 0.26, "tongue": 0.04},), "front": ({"tall": 0.07, "tongue": 0.022},), "line": 1.3, "sparks": 90},
     "break_the_world": {"front": ({"tall": 0.10, "tongue": 0.022},), "sparks": 40},
     "crater": {"front": ({"tall": 0.20, "tongue": 0.03, "thin": 0.3},), "sparks": 110},
     "upthrust": {"back": ({"tall": 0.22, "tongue": 0.035},), "front": ({"tall": 0.12, "tongue": 0.026},), "sparks": 60},
@@ -56,10 +56,11 @@ def sparks(shape, many, light, seed):
     if not many:
         return out
     near = fire.blurred(light.sum(-1), shape[0] // 14).ravel().astype(float) + 1e-6
-    for spot in rng.choice(near.size, many, p=near / near.sum()):
+    for spot in rng.choice(near.size, int(many * 0.7), p=near / near.sum()):
         y, x = divmod(int(spot), shape[1])
         y -= int(rng.uniform(0, 0.12) * shape[0])
-        long, r = rng.uniform(0.004, 0.022) * shape[0], rng.uniform(0.0018, 0.0042) * shape[0]
+        small = rng.random() ** 2
+        long, r = (0.002 + 0.024 * small) * shape[0], (0.0016 + 0.0028 * small) * shape[0]
         a = rng.uniform(-0.9, 0.9)
         for t in np.linspace(-1, 1, 12):
             cy, cx = y - t * long * np.cos(a), x + t * long * np.sin(a)
@@ -72,12 +73,12 @@ def sparks(shape, many, light, seed):
 
 
 def toned(light):
-    """Straight light to what a screen shows: bright places keep their colour for long and only the brightest go to white."""
+    """Straight light to what a screen shows. Each colour fills up by itself, so what glows goes from red over orange and yellow to white, as hot
+    things do; half of the light keeps its colour to the end."""
+    alone = 1 - np.exp(-1.15 * light)
     top = light.max(-1, keepdims=True)
-    seen = 1 - np.exp(-1.25 * top)
-    colour = light / np.maximum(top, 1e-6)
-    pale = np.clip((top - 2.2) / 7.0, 0, 0.75)
-    out = seen * (colour * (1 - pale) + pale)
+    kept = (1 - np.exp(-1.15 * top)) * light / np.maximum(top, 1e-6)
+    out = 0.52 * alone + 0.48 * kept
     return np.clip(np.where(out <= 0.0031308, out * 12.92, 1.055 * np.maximum(out, 1e-6) ** (1 / 2.4) - 0.055), 0, 1)
 
 
