@@ -50,6 +50,7 @@ namespace CataclysmGroundLookFile
 	constexpr float RockEveryCm = 58.0f;
 	constexpr float LowestRockCm = 240.0f;
 	constexpr float HighestRockCm = 400.0f;
+	constexpr float FullHeightAfterCm = 230.0f;
 	constexpr float CubeSideCm = 100.0f;
 }
 
@@ -196,7 +197,9 @@ ACataclysmGroundLook* ACataclysmGroundLook::Raise(AActor& User, FName SkillRow, 
 			const float AtCm = (Index + 0.5f + Lot.FRandRange(-0.25f, 0.25f)) * LongCm / Count;
 			// ONE AFTER ANOTHER ALONG THE LINE, as the approved page says.
 			const float Late = WholeCm > 0.0f ? RidgeRunsSeconds * (GoneCm + AtCm) / WholeCm : 0.0f;
-			const float HighCm = Lot.FRandRange(LowestRockCm, HighestRockCm);
+			// LOWER BESIDE THE USER: rocks of the full height hid the player from the camera (seen 2026-12-23).
+			const float HighCm = Lot.FRandRange(LowestRockCm, HighestRockCm)
+				* FMath::GetMappedRangeValueClamped(FVector2f(0.0f, FullHeightAfterCm), FVector2f(0.35f, 1.0f), GoneCm + AtCm);
 			const float Wide = Lot.FRandRange(1.8f, 2.6f);
 			// THE TALL ONES STAND ON THE LINE and lean to one side of it and the other.
 			const float Leans = (Index % 2 ? 1.0f : -1.0f) * Lot.FRandRange(2.0f, 11.0f);

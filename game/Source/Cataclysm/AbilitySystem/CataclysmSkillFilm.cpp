@@ -17,6 +17,8 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -398,6 +400,14 @@ namespace CataclysmSkillFilm
 			Abilities->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetManaAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
+			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
+			for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+													 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+			{
+				const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
+				Abilities->RefillSkillCharges(Cools);
+				Abilities->RemoveActiveEffectsWithGrantedTags(Cools);
+			}
 			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
 			const FCataclysmFervourSource FervourLogSource(Abilities, TEXT("the film of the skills"));
 			Abilities->SetNumericAttributeBase(
@@ -643,6 +653,30 @@ namespace CataclysmSkillFilm
 				if (Frame == 1 && !GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
 				{
 					GEngine->Exec(World, TEXT("stat unit"));
+				}
+				// AND WHAT IT COSTS THE GAME TO BREAK THE GROUND ONCE, for each skill that does, the first time left out.
+				if (Frame == Last - 36 && FCString::Strcmp(Take.Name, TEXT("cost_with")) == 0)
+				{
+					for (const TCHAR* Slot : {TEXT("Movement"), TEXT("Ultimate"), TEXT("Support"), TEXT("Special")})
+					{
+						const FName Row(*FString::Printf(TEXT("Demonic_Warhammer_%s"), Slot));
+						double Ms = 0.0;
+						for (int32 Time = 0; Time < 11; ++Time)
+						{
+							const FTransform Wall(FQuat::Identity, Run.Middle, FVector(10.0, 1.0, 4.0));
+							const double Before = FPlatformTime::Seconds();
+							ACataclysmGroundLook* Look = FCString::Strcmp(Slot, TEXT("Special")) == 0
+								? ACataclysmGroundLook::Raise(*Run.Player, Row, Run.Middle, MakeArrayView(&Wall, 1), FName(TEXT("Demonic")))
+								: ACataclysmGroundLook::Open(*Run.Player, Row, Run.Middle, 200.0f, FName(TEXT("Demonic")));
+							Ms += Time > 0 ? (FPlatformTime::Seconds() - Before) * 1000.0 : 0.0;
+							if (Look)
+							{
+								Look->Destroy();
+							}
+						}
+						UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s breaks the ground once in %.3f ms of the game thread"),
+							   *Row.ToString(), Ms / 10.0);
+					}
 				}
 				// EVERY PASS BY NAME, once the times are taken.
 				if (Frame == Last - 30)

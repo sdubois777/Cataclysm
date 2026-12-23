@@ -6,8 +6,9 @@ It makes the pictures (`ground_pictures.py`) in a temporary folder, imports them
 - `M_FX_BrokenGround`, a decal whose material follows the line of sight down into the height picture, so that flat floor looks broken
   open; and `MI_FX_Ground_Pit`, `_Bowl` and `_Crack`;
 - `SM_FX_Rock_1` to `_4`, broken rocks one metre high, and `M_FX_Rock`, with which they rise, fly, lie and sink.
-It replaces what it built before, and builds a sprite material that is new in `generate_effect_materials.py`. `CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the
-rest from the time, so nothing is told to them each frame.
+It replaces what it built before, and builds a sprite material that is new in `generate_effect_materials.py`.
+`CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the rest from the time, so nothing is
+told to them each frame.
 """
 import math
 import pathlib
@@ -96,14 +97,14 @@ else
 return Off;
 """
 STONE = """
-float Grain = 0.6 * T.Sample(TSampler, UV * float2(2, 1.3)).r + 0.4 * T.Sample(TSampler, UV * float2(5, 3.4) + 0.3).r;
+float Grain = 0.55 * T.Sample(TSampler, UV * float2(2, 3.1)).r + 0.45 * T.Sample(TSampler, UV * float2(5, 9) + 0.3).r;
 float Age = max(Now - BornAt - Its.x, 0);
 float Hot = (0.75 + 2.5 * exp(-3 * Age)) * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
 // FIRE IN ITS CRACKS, most at the foot, and none at the top.
 float Vein = 1 - smoothstep(0.0, 0.07, abs(T.Sample(TSampler, UV * float2(1.4, 0.8) + 0.61).r - 0.5));
 float Foot = 1 - smoothstep(0.05, 0.62, UV.y);
 Glow = (Vein * Foot + 0.55 * (1 - smoothstep(0.0, 0.2, UV.y))) * Hot * Fire * float3(2.6, 1.85, 1.1);
-return float3(0.15, 0.125, 0.11) * (0.4 + 1.25 * Grain) * (0.45 + 0.55 * smoothstep(0.0, 0.5, UV.y));
+return float3(0.088, 0.073, 0.064) * (0.15 + 1.75 * Grain) * (0.4 + 0.6 * smoothstep(0.0, 0.5, UV.y));
 """
 
 
@@ -245,18 +246,23 @@ def rock_material():
 
 
 def rock(name: str, seed: int, sides: int, look) -> None:
-    """A broken rock one metre high, its foot 40 cm across: rings of uneven corners, a slanting broken top, every face flat."""
+    """A broken rock one metre high, its foot 40 cm across: ledges one above the other, a blunt slanting top, every face flat.
+
+    WITH EVEN SIDES AND A POINT it looked like a crystal (looked at, 2026-12-23).
+    """
     lot = random.Random(seed)
-    slant, way = 0.16 + 0.12 * lot.random(), lot.random() * 6.28
+    slant, way = 0.07 + 0.07 * lot.random(), lot.random() * 6.28
     lean = (lot.uniform(-9, 9), lot.uniform(-9, 9))
     turns = [(i + lot.uniform(-0.28, 0.28)) * 2 * math.pi / sides for i in range(sides)]
     rings = []
-    for high, wide in ((-0.35, 27), (0.0, 25), (0.34, 21), (0.66, 15.5), (0.88, 9)):
+    for high, wide in ((-0.35, 27), (0.0, 26), (0.17, 25), (0.2, 21.5), (0.42, 22), (0.46, 18.5), (0.68, 19), (0.72, 15.5),
+                       (0.9, 14.5)):
         ring = []
+        aside = (lot.uniform(-2.2, 2.2), lot.uniform(-2.2, 2.2))
         for turn in turns:
-            r = wide * lot.uniform(0.74, 1.2)
-            z = high + (0.07 * lot.uniform(-1, 1) if 0 < high < 0.8 else 0.0) + (slant * math.cos(turn - way) if high > 0.8 else 0.0)
-            ring.append((r * math.cos(turn) + lean[0] * max(high, 0), r * math.sin(turn) + lean[1] * max(high, 0), z * 100))
+            r = wide * lot.uniform(0.82, 1.14)
+            z = high + (0.012 * lot.uniform(-1, 1) if 0 < high < 0.8 else 0.0) + (slant * math.cos(turn - way) if high > 0.8 else 0.0)
+            ring.append((r * math.cos(turn) + lean[0] * max(high, 0) + aside[0], r * math.sin(turn) + lean[1] * max(high, 0) + aside[1], z * 100))
         rings.append(ring)
     top = (lean[0], lean[1], 91.0 + lot.uniform(0, 6))
     faces = []

@@ -376,7 +376,8 @@ GROUND = {
               "colour": f"{ASH} * 1.0", "alpha": "0.35 * (1.0 - {age})", "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
 }
 # THE WARHAMMER'S, 2026-12-23. ITS WEIGHT IS IN THE GROUND, so what flies is dust and stone, and fire only glows through it.
-DUST_COLOUR = "float3(0.20, 0.165, 0.14)"
+# DARK PUFFS AND LIGHT ONES MIXED: dust of the floor's own colour could not be seen on a light floor (looked at, 2026-12-23).
+DUST_COLOUR = "lerp(float3(0.05, 0.04, 0.033), float3(0.27, 0.22, 0.18), rand(1.0))"
 
 
 def on_the_floor(high: str) -> str:
@@ -391,7 +392,7 @@ THUMP = {
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.09, 0.09), "wide": (260, 260), "tall": (200, 200),
               "at": "float3(0, 0, 10)", "colour": f"({FIRE} * 0.7 + 0.3) * 4.0", "alpha": "1.0 - 0.6 * {age}",
               "grow": "1.0 - 0.6 * {age}"},
-    "Puff": {"material": "MI_FX_Dust", "burst": 13, "life": (0.35, 0.7), "wide": (80, 130), "tall": (75, 115),
+    "Puff": {"material": "MI_FX_Dust", "burst": 15, "life": (0.45, 0.85), "wide": (100, 165), "tall": (90, 145),
              "at": f"{OUT} * 55.0 + " + on_the_floor("22.0"), "speed": f"{OUT} * (310.0 + rand(150.0)) + float3(0, 0, 20.0 + rand(30.0))",
              "drag": 3.6, "tilt": 180, "colour": DUST_COLOUR, "alpha": "0.85 * (1.0 - {age})", "grow": f"0.45 + 0.75 * {EASE}"},
     "Splinters": {"material": "MI_FX_Ember", "burst": 13, "life": (0.28, 0.55), "wide": (8, 14), "tall": (26, 52),
@@ -418,7 +419,7 @@ MOLTEN = {
     # THE METAL ITSELF: heavy drops that stretch as they fly and fall among the enemies.
     "Drops": {"follows": True, "material": "MI_FX_Ember", "burst": 30, "life": (0.45, 0.8), "wide": (16, 30), "tall": (42, 90),
               "at": f"float3(125.0, 0.0, 0.0) + float3(0, {FAN} * 60.0, 0) + " + on_the_floor("25.0"),
-              "speed": "float3(260.0 + rand(560.0), (rand(2.0) - 1.0) * 330.0, 170.0 + rand(290.0))", "falls": -1050, "along": True,
+              "speed": "float3(400.0 + rand(680.0), (rand(2.0) - 1.0) * 400.0, 170.0 + rand(290.0))", "falls": -1050, "along": True,
               "colour": f"({FIRE} * 0.85 + 0.15) * (6.0 + rand(7.0))", "alpha": "1.0 - {age} * {age} * {age}",
               "grow": "1.0 - 0.45 * {age}"},
     "Spray": {"follows": True, "material": "MI_FX_Ember", "burst": 70, "life": (0.3, 0.75), "wide": (4, 9), "tall": (18, 44),
@@ -428,7 +429,7 @@ MOLTEN = {
     # A SHEET OF FIRE thrown low out of the blow, over the floor.
     "Splash": {"follows": True, "material": "MI_FX_Flame", "burst": 17, "life": (0.28, 0.5), "wide": (55, 90), "tall": (120, 210),
                "at": "float3(140.0, 0.0, 0.0) + " + on_the_floor("30.0"),
-               "speed": "float3(420.0 + rand(420.0), (rand(2.0) - 1.0) * 460.0, 20.0 + rand(90.0))", "drag": 3.2, "along": True,
+               "speed": "float3(560.0 + rand(620.0), (rand(2.0) - 1.0) * 560.0, 20.0 + rand(90.0))", "drag": 3.2, "along": True,
                "colour": f"{FIRE} * (0.8 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
     "Dust": {"follows": True, "material": "MI_FX_Dust", "burst": 12, "after": 0.04, "life": (0.5, 1.0), "wide": (90, 150), "tall": (90, 150),
              "at": f"float3(140.0, 0.0, 0.0) + {OUT} * 45.0 + " + on_the_floor("25.0"),

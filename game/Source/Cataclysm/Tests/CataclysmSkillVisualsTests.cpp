@@ -426,10 +426,18 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	const FName Dagger[] = {TEXT("Demonic_Dagger_Basic"), TEXT("Demonic_Dagger_Heavy"), TEXT("Demonic_Dagger_Movement"),
 							TEXT("Demonic_Dagger_Special"), TEXT("Demonic_Dagger_Support"), TEXT("Demonic_Dagger_Ultimate")};
 	const TArray<FString> Files = FCataclysmSkillVisuals::FilesOf(Dagger);
+	// AN EFFECT MAY BE SHARED: the Warhammer's blows open the Dagger's small hit on an enemy, so it is asked for with either.
+	TSet<FString> Daggers;
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path),
-				  FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")));
+		if (FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")))
+		{
+			Daggers.Add(Visual.Path);
+		}
+	}
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		TestEqual(*FString::Printf(TEXT("the effect %s"), Visual.Path), Files.Contains(Visual.Path), Daggers.Contains(Visual.Path));
 	}
 	for (const FCataclysmSkillMovement& Movement : FCataclysmSkillMovements::Table())
 	{
