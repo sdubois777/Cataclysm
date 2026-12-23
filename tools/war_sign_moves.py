@@ -133,6 +133,8 @@ else
     if (t < 0.1 || Gone > Closing - 0.05) Shown = 0;
 }
 """ + END
+#: LEATHER IS STIFF: it stands off from the arm as far as it was made to, or the arm's shadow hides it.
+WOUND_LEATHER = WOUND.replace("L.y * 0.5", "L.y")
 #: AN OPEN CUT. Shape: how long, 1 for 30 cm; nothing; nothing. It tears open from its upper end in 0.12 s and at the end draws shut.
 CUT = PIECES + """
 float Opens = smoothstep(0.0, 1.0, saturate(t / 0.12 * 2 - (15 - P.z) / 30)), Shuts = 1 - smoothstep(0.0, Closing, Gone);
@@ -200,7 +202,7 @@ return Skins;
 STRIPE_NUMBERS = {"Middle": 128.0, "Half": 19.0, "WideCm": 12.0, "From": 0.0, "Ends": 1.0e9, "Lift": 0.05}
 #: The sign: the models it is put on, what moves it, its skin, whether both sides are drawn.
 SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, False), "Earth": (("EarthShin", "EarthThigh"), EARTH, SKIN, False),
-         "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND, LEATHER_SKIN, True),
+         "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND_LEATHER, LEATHER_SKIN, True),
          "Cloth": (("BannerStrips",), WOUND, SKIN, True),
          "Cut": (("OpenCut",), CUT, CUT_SKIN, False)}
 #: Room round each model, in cm, so that what its material moves is not left out at the screen's edge. The same for every look made of models.

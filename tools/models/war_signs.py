@@ -251,14 +251,15 @@ def ends(name, surface, long, wide, seed, many=3, round_cm=5.2):
                 colour[:, 2] = 1.0
             break
     for k in range(many):
-        x, y = 4 + 14 * k / max(many - 1, 1), (-1) ** k * round_cm * 0.7
+        x, y = 4 + 14 * k / max(many - 1, 1), (-1) ** k * round_cm * (0.7 if surface == "cloth" else 1.15)
+        # LEATHER IS STIFF AND STANDS OFF: hanging straight down it lies in the shadow of the arm and is seen from above only as an edge.
         length = long * (1.0, 0.72, 0.86, 0.6)[k] * p.rng.uniform(0.92, 1.08)
         at = np.array((x, y, -round_cm * 0.7))
         p.piece(k + 1, at, length * 1.05, 90 if y > 0 else -90)
         rows = 12
         s = np.linspace(0, 1, rows)
         phase = p.rng.uniform(0, 6, 2)
-        way = at + np.column_stack((3.0 * s * np.sin(3.2 * s + phase[0]), np.sign(y) * (2.5 * np.sin(np.pi * s * 1.4) + (30 if surface == "cloth" else 5) * s**2), -length * s))
+        way = at + np.column_stack((3.0 * s * np.sin(3.2 * s + phase[0]), np.sign(y) * (2.5 * np.sin(np.pi * s * 1.4) + (30 * s**2 if surface == "cloth" else 24 * s)), -length * s))
         turned = np.cumsum(np.concatenate(([0], p.rng.uniform(*((-0.13, 0.13) if surface == "cloth" else (-0.16, 0.30)), rows - 1)))) + phase[1] * 0.2
         side = np.column_stack((np.cos(turned), np.sin(turned), 0 * s))
         half = wide * 0.5 * (1.05 - 0.35 * s) * (1 + p.rng.uniform(-0.12, 0.12, rows))
