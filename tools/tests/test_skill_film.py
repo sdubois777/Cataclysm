@@ -19,9 +19,10 @@ COMMAND = ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmS
 
 def test_the_script_and_the_game_name_the_same_films():
     text = COMMAND.read_text(encoding="utf-8")
-    assert re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), [\d.]+f,', text, re.M) == list(skill_film.TAKES)
+    assert re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), [\d.]+f,', text, re.M) == [*skill_film.TAKES, skill_film.WALKING]
     modes = re.search(r"ModeNames\[\] = \{([^}]*)\}", text)
-    assert modes and tuple(re.findall(r'"(\w+)"', modes[1])) == skill_film.MODES
+    named = (*skill_film.MODES, *(mode for mode in skill_film.SHOWN if mode not in skill_film.MODES))
+    assert modes and tuple(re.findall(r'"(\w+)"', modes[1])) == named
     second = re.search(r"FramesPerSecond = (\d+);", text)
     picture = re.search(r"FramesPerPicture = (\d+);", text)
     assert second and picture and int(second[1]) / int(picture[1]) == skill_film.PICTURES_A_SECOND

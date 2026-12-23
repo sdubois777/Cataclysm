@@ -72,10 +72,15 @@ def test_what_ends_by_itself_and_what_lasts():
     assert lasts == {"NS_Body_Glow"}
 
 
-@pytest.mark.parametrize("name", list(EFFECTS.SYSTEMS))
-def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(name):
+#: THE BASIC ATTACK'S TWO PLAY AT ONE BLOW and are judged as one: the arc is meant to be quiet, and the flash and the falling
+#: sparks are where it struck.
+TOGETHER = ("NS_Cut_Demonic", "NS_Nick_Demonic")
+
+
+@pytest.mark.parametrize("names", [TOGETHER, *((name,) for name in EFFECTS.SYSTEMS if name not in TOGETHER)], ids="+".join)
+def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(names):
     """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
-    emitters = EFFECTS.SYSTEMS[name].values()
+    emitters = [spec for name in names for spec in EFFECTS.SYSTEMS[name].values()]
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
