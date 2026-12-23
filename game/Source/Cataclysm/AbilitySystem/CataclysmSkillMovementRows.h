@@ -8,4 +8,5 @@
 namespace CataclysmSkillMovementRows
 {
 	TConstArrayView<FCataclysmSkillMovement> Demonic();
+	TConstArrayView<FCataclysmSkillMovement> War();
 }
