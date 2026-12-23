@@ -12,8 +12,8 @@ WHAT IT READS. `tools/player_movements.json`: which packs, which of their clips,
 
 WHAT IT WRITES. Clips named `PM_<pack>_<clip>` into `game/Content/PlayerMovementsFromPacks/`, with the two rigs and the retargeter it
 made for them. **GIT IGNORES THAT FOLDER, AND IT MUST STAY SO**: this repository is public, and a clip made from a pack is the pack's.
-And `game/Saved/PlayerMovements/readings.json`: the length of each clip, the second its right hand moves fastest, and where the main
-bones are at several moments, in the pack's clip and in ours, for the pictures.
+And `game/Saved/PlayerMovements/readings.json`: the length of each clip, when each hand moves fastest and when it is
+furthest in front, and where the main bones are at several moments, in the pack's clip and in ours, for the pictures.
 
 THE BONES ARE MATCHED BY NAME, from `CHAINS` below. A pack's skeleton has fewer spine bones than the Mannequin's, so each chain ends at
 the last of its bones that the skeleton has. A chain of the arms, legs, spine or head that a skeleton lacks stops the script.
@@ -95,6 +95,15 @@ def fastest_at(hand, body, seconds):
     return at, best
 
 
+def furthest_forward_at(hand, body, seconds):
+    """The second in which the hand is furthest in front of the body, and how far in cm. Forward is +Y in both skeletons.
+
+    WHERE A CUT CONNECTS. The hand is fastest while it still comes round from the side, so that moment is early for a cut."""
+    ahead = [one[1] - middle[1] for one, middle in zip(hand, body, strict=True)]
+    best = max(range(len(ahead)), key=ahead.__getitem__)
+    return best * seconds / float(len(ahead) - 1), ahead[best]
+
+
 def say(line):
     unreal.log("MOVEMENT| " + str(line))
 
@@ -117,23 +126,25 @@ def place(pose, bone):
     return (where.x, where.y, where.z)
 
 
-def new_asset(name, kind, factory):
-    path = f"{FOLDER}/Rigs/{name}"
-    if unreal.EditorAssetLibrary.does_asset_exist(path) and not unreal.EditorAssetLibrary.delete_asset(path):
-        raise RuntimeError(f"{path} could not be replaced")
-    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, f"{FOLDER}/Rigs", kind, factory)
+def asset(name, kind, factory):
+    """The rig or retargeter of this name, made when it is not there. ONE THAT IS THERE IS USED AGAIN AND EMPTIED by its caller: the
+    editor refuses to make an asset whose name it has only just deleted."""
+    there = load(f"{FOLDER}/Rigs/{name}")
+    made = there or unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, f"{FOLDER}/Rigs", kind, factory)
     if not made:
-        raise RuntimeError(f"{path} was not made")
+        raise RuntimeError(f"{FOLDER}/Rigs/{name} was not made")
     return made
 
 
 def rig_for(name, mesh, there):
-    rig = new_asset(f"IK_{name}", unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
+    rig = asset(f"IK_{name}", unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
     control = unreal.IKRigController.get_controller(rig)
     if not control.set_skeletal_mesh(mesh):
         raise RuntimeError(f"the rig of {name} refused its mesh")
     if not control.set_retarget_root(PELVIS):
         raise RuntimeError(f"the rig of {name} refused {PELVIS} as its middle")
+    for old in list(control.get_retarget_chains()):
+        control.remove_retarget_chain(old.get_editor_property("chain_name"))
     for chain, first, last in chains_for(there):
         made = str(control.add_retarget_chain(chain, first, last, ""))
         if made != chain:
@@ -142,23 +153,24 @@ def rig_for(name, mesh, there):
 
 
 def retargeter_for(name, source_rig, source_mesh, target_rig, target_mesh):
-    asset = new_asset(f"RTG_{name}_To_Player", unreal.IKRetargeter, unreal.IKRetargetFactory())
-    control = unreal.IKRetargeterController.get_controller(asset)
+    retargeter = asset(f"RTG_{name}_To_Player", unreal.IKRetargeter, unreal.IKRetargetFactory())
+    control = unreal.IKRetargeterController.get_controller(retargeter)
     source, target = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTarget.TARGET
     control.set_ik_rig(source, source_rig)
     control.set_ik_rig(target, target_rig)
     control.set_preview_mesh(source, source_mesh)
     control.set_preview_mesh(target, target_mesh)
-    if control.get_num_retarget_ops() == 0:
-        control.add_default_ops()
+    control.remove_all_ops()
+    control.add_default_ops()
     control.assign_ik_rig_to_all_ops(source, source_rig)
     control.assign_ik_rig_to_all_ops(target, target_rig)
     control.auto_map_chains(unreal.AutoMapChainType.EXACT, True)
     # THE PACK'S HERO AND THE MANNEQUIN DO NOT STAND ALIKE in their reference poses, so ours is turned to the pack's first.
+    control.reset_retarget_pose(control.get_current_retarget_pose_name(target), [], target)
     control.auto_align_all_bones(target)
     say(f"{name}: {control.get_num_retarget_ops()} steps in the retargeter: "
         + ", ".join(str(control.get_op_name(index)) for index in range(control.get_num_retarget_ops())))
-    return asset
+    return retargeter
 
 
 def mark(clip, second):
@@ -176,12 +188,18 @@ def read(clip):
     length = clip.get_play_length()
     there = bones_in(clip)
     fine = poses(clip, [length * step / SAMPLES for step in range(SAMPLES + 1)])
-    at, speed = fastest_at([place(p, "hand_r") for p in fine], [place(p, PELVIS) for p in fine], length)
-    left_at, left_speed = fastest_at([place(p, "hand_l") for p in fine], [place(p, PELVIS) for p in fine], length)
+    body = [place(pose, PELVIS) for pose in fine]
+    hands = {}
+    for side, name in (("r", "right"), ("l", "left")):
+        hand = [place(pose, f"hand_{side}") for pose in fine]
+        at, speed = fastest_at(hand, body, length)
+        front_at, front = furthest_forward_at(hand, body, length)
+        hands.update({f"{name}_hand_fastest_at": at, f"{name}_hand_cm_per_s": speed,
+                      f"{name}_hand_in_front_at": front_at, f"{name}_hand_in_front_cm": front,
+                      f"{name}_hand_ahead": [one[1] - middle[1] for one, middle in zip(hand, body, strict=True)]})
     coarse = [fine[round(step * SAMPLES / (MOMENTS - 1))] for step in range(MOMENTS)]
     return {
-        "seconds": length, "right_hand_fastest_at": at, "right_hand_cm_per_s": speed,
-        "left_hand_fastest_at": left_at, "left_hand_cm_per_s": left_speed,
+        "seconds": length, **hands,
         "bones": {bone: [place(pose, bone) for pose in coarse] for bone in DRAWN if bone in there},
         "hand_bones": sorted(bone for bone in there if "weapon" in bone.lower() or "dagger" in bone.lower()),
     }
@@ -223,7 +241,7 @@ def carry(name, pack, player_mesh, player_bones):
         if made is None or made.get_editor_property("skeleton") != skeleton:
             raise RuntimeError(f"{made_name} was not made for the player's skeleton")
         ours = read(made)
-        strike = take["strike"] if take["strike"] is not None else ours["right_hand_fastest_at"]
+        strike = take["strike"] if take["strike"] is not None else ours["right_hand_in_front_at"]
         if not 0.0 <= strike <= ours["seconds"]:
             raise RuntimeError(f"{made_name} is {ours['seconds']:.3f} s long and cannot strike at {strike:.3f} s")
         mark(made, strike)
@@ -231,8 +249,10 @@ def carry(name, pack, player_mesh, player_bones):
         if not unreal.EditorAssetLibrary.save_asset(f"{FOLDER}/{made_name}", only_if_is_dirty=False):
             raise RuntimeError(f"{made_name} was not saved")
         readings[made_name] = {"strike": strike, "stated": take["strike"] is not None, "ours": ours, "packs": read(source)}
-        say(f"{made_name}: {ours['seconds']:.3f} s, strikes at {strike:.3f} s, right hand {ours['right_hand_cm_per_s']:.0f} cm/s, "
-            f"left hand {ours['left_hand_cm_per_s']:.0f} cm/s at {ours['left_hand_fastest_at']:.3f} s")
+        say(f"{made_name}: {ours['seconds']:.3f} s, strikes at {strike:.3f} s; " + "; ".join(
+            f"{name} hand {ours[f'{name}_hand_cm_per_s']:.0f} cm/s at {ours[f'{name}_hand_fastest_at']:.3f} s and "
+            f"{ours[f'{name}_hand_in_front_cm']:.0f} cm in front at {ours[f'{name}_hand_in_front_at']:.3f} s"
+            for name in ("right", "left")))
     unreal.EditorAssetLibrary.save_directory(f"{FOLDER}/Rigs", only_if_is_dirty=False)
     return readings
 

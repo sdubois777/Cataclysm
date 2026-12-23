@@ -1,24 +1,24 @@
 {
-  "readme": "Clips the player's body takes over from a hero pack. Made by tools/generate_player_movements.py into game/Content/PlayerMovementsFromPacks/, which git ignores: a clip made from a pack never goes into git. strike: the second in which the clip strikes, written into it as the marker the blow waits for; null: not looked at yet, and the measured second is written instead.",
+  "readme": "Clips the player's body takes over from a hero pack. Made by tools/generate_player_movements.py into game/Content/PlayerMovementsFromPacks/, which git ignores: a clip made from a pack never goes into git. strike: the second in which the clip strikes, written into it as the marker the blow waits for; null: not looked at yet, and the second in which the right hand is furthest in front is written instead. hand: the hand that strikes. shows: what the figure of lines does (tools/draw_player_movements.py, looked at on 2026-12-22; not yet seen in the game).",
   "packs": {
     "Countess": {
       "mesh": "/Game/ParagonCountess/Characters/Heroes/Countess/Meshes/SM_Countess",
       "clips": "/Game/ParagonCountess/Characters/Heroes/Countess/Animations",
       "take": [
-        {"clip": "Primary_Attack_Fast_V1", "strike": null},
-        {"clip": "Primary_Attack_A_Fast_V1", "strike": null},
-        {"clip": "Primary_Attack_Normal", "strike": null},
-        {"clip": "Primary_Attack_A_Normal", "strike": null},
-        {"clip": "Primary_Attack_B_Normal", "strike": null},
-        {"clip": "Primary_Attack_Slow", "strike": null},
-        {"clip": "Primary_Attack_A_Slow", "strike": null},
-        {"clip": "Primary_Attack_B_Slow", "strike": null},
-        {"clip": "Primary_Attack_B_Fast_InMotion", "strike": null},
-        {"clip": "Ability_Q", "strike": null},
-        {"clip": "Ability_E", "strike": null},
-        {"clip": "Ability_RMB", "strike": null},
-        {"clip": "Ability_Ultimate", "strike": null},
-        {"clip": "Attack_Melee_Air", "strike": null}
+        {"clip": "Primary_Attack_Fast_V1", "strike": 0.175, "hand": "right", "shows": "cuts across from behind the right hip to the far left, arm stretched; stands with the arm up"},
+        {"clip": "Primary_Attack_A_Fast_V1", "strike": 0.16, "hand": "left", "shows": "the same cut with the left hand"},
+        {"clip": "Primary_Attack_Normal", "strike": 0.195, "hand": "right", "shows": "cuts across from behind the right hip to the far left, then the arm sinks"},
+        {"clip": "Primary_Attack_A_Normal", "strike": 0.217, "hand": "left", "shows": "the same cut with the left hand"},
+        {"clip": "Primary_Attack_B_Normal", "strike": 0.165, "hand": "right", "shows": "turns once, steps forward and cuts outward with both arms, low; comes back to standing"},
+        {"clip": "Primary_Attack_Slow", "strike": 0.312, "hand": "right", "shows": "Primary_Attack_Normal, slower"},
+        {"clip": "Primary_Attack_A_Slow", "strike": 0.362, "hand": "left", "shows": "Primary_Attack_A_Normal, slower"},
+        {"clip": "Primary_Attack_B_Slow", "strike": 0.275, "hand": "right", "shows": "Primary_Attack_B_Normal, slower"},
+        {"clip": "Primary_Attack_B_Fast_InMotion", "strike": 0.143, "hand": "right", "shows": "turns once and cuts outward with both arms while stepping far forward; ends in the step"},
+        {"clip": "Ability_Q", "strike": 0.113, "hand": "both", "shows": "comes down on one knee, both arms back, and stands up; no blow"},
+        {"clip": "Ability_E", "strike": 0.583, "hand": "both", "shows": "throws both arms back, crouches, then pushes both hands forward"},
+        {"clip": "Ability_RMB", "strike": 0.156, "hand": "both", "shows": "spins upright with both arms out, comes down on one knee, both arms back, and stands up"},
+        {"clip": "Ability_Ultimate", "strike": 0.844, "hand": "both", "shows": "leaps forward head first, lands on hands and knees and stands up"},
+        {"clip": "Attack_Melee_Air", "strike": 0.181, "hand": "both", "shows": "cuts down and outward with both arms, the legs drawn up as in a jump"}
       ]
     }
   }

@@ -40,6 +40,7 @@ def test_every_clip_is_named_once_and_strikes_at_a_second_or_not_yet(pack):
     takes = LIST["packs"][pack]["take"]
     assert takes and len({take["clip"] for take in takes}) == len(takes)
     assert all(take["strike"] is None or take["strike"] >= 0.0 for take in takes)
+    assert all(take["hand"] in ("right", "left", "both") and take["shows"] for take in takes)
     assert LIST["packs"][pack]["mesh"].startswith(f"/Game/Paragon{pack}/")
 
 
@@ -64,6 +65,13 @@ def test_the_hand_is_measured_from_the_body_and_not_across_the_floor():
     at, speed = MADE.fastest_at(hand, body, 1.0)
     assert at == pytest.approx(0.75)
     assert speed == pytest.approx(300.0)
+
+
+def test_a_cut_connects_where_the_hand_is_furthest_in_front_of_the_body():
+    """The body walks on all the time, so the hand's place in the world is no answer; its place before the body is."""
+    body = [(0.0, 10.0 * step, 0.0) for step in range(11)]
+    hand = [(0.0, place[1] + (60.0 if step == 4 else 5.0), 0.0) for step, place in enumerate(body)]
+    assert MADE.furthest_forward_at(hand, body, 1.0) == (pytest.approx(0.4), pytest.approx(60.0))
 
 
 def test_a_picture_holds_the_packs_figure_and_ours():
