@@ -848,10 +848,14 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPracticeDoubleTextsTest,
 		TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your worn residue")});
 
 	UCataclysmKeptCampaign* Kept = UCataclysmKeptCampaign::In(Scene.World);
+	UCataclysmEquipmentComponent* Worn = Scene.Character->GetEquipment();
+	TestFalse(TEXT("CONTROL: in a campaign the question before the Consumption Threshold is told of no practice fight"),
+			  UCataclysmWearing::CrossingOf(Worn, nullptr).bPracticeFight);
 	if (!TestTrue(TEXT("set-up: the campaign is kept, as a practice fight keeps it"), Kept && Kept->Keep()))
 	{
 		return false;
 	}
+	TestTrue(TEXT("IN A PRACTICE FIGHT IT IS TOLD"), UCataclysmWearing::CrossingOf(Worn, nullptr).bPracticeFight);
 	Compare(TEXT("A PRACTICE FIGHT"), TextsOf(3, Effects::CorruptedStalkerFollowSeconds), {
 		TEXT("Your corrupted double hunts this floor."),
 		TEXT("it comes 30 seconds into the floor"),

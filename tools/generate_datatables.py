@@ -14887,6 +14887,9 @@ STATS_WITH_AN_ASKER = frozenset({
     # CataclysmSkillEffects.cpp asks it through `StatForSkill` on every crowd
     # control; `ProbeScaledCrowdControlResistance` measures that.
     "crowd_control_resistance",
+    # AND THE SAME PIECE SINCE 2026-12-23, whose row became this flag because a drawback lowers the resistance.
+    # `UCataclysmSkillTemplate::IsImmuneTo` asks it through `StatForSkill`; `ProbeScaledCrowdControlImmunity` measures that.
+    "immune_to_crowd_control",
     # ADDED 2026-09-25 FOR "Each active gadget increases your evasion chance by
     # 5%-10%", issue #1833, deployable Part 3. `DefenderStat` in
     # CataclysmDamageCalculation.cpp asks it through `StatForSkill` on every

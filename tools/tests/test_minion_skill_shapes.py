@@ -193,6 +193,16 @@ def test_the_war_machines_state_no_duration_and_say_they_stand_until_destroyed(s
         "the description no longer says the machine stands until destroyed, so the two have drifted apart")
 
 
+def test_iron_fortress_says_how_its_spike_traps_strike():
+    """Until 2026-12-23 it said only how long they last, and a player looked for what triggers them: nothing does. The seconds
+    are the machine's own (`MinionTypes.csv`), so that a new pace cannot leave the text behind."""
+    text = next(r for r in minion_skills() if r["SkillName"] == "Iron Fortress")["SkillDescription"]
+    with (ROOT / "game" / "Data" / "MinionTypes.csv").open(encoding="utf-8-sig", newline="") as handle:
+        trap = next(r for r in csv.DictReader(handle) if r["Name"] == "SpikeTrap")
+    assert f"beside them every {float(trap['AttackIntervalSeconds']):g} seconds" in text
+    assert "are never triggered" in text
+
+
 def test_the_effigy_keeps_its_duration():
     """THE CONTROL, the rework's Q1: a row that states a duration keeps it, and the Death Crossbow's Effigy states 5."""
     row = next(r for r in minion_skills() if r["SkillName"] == "Effigy")

@@ -325,7 +325,7 @@ bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 	const FExpected Expected[] = {{TEXT("max_health"), TEXT("more"), 50.0f},
 								  {TEXT("crit_chance"), TEXT("flat"), 100.0f},
 								  {TEXT("life_leech"), TEXT("flat"), 10.0f},
-								  {TEXT("crowd_control_resistance"), TEXT("flat"), 100.0f},
+								  {TEXT("immune_to_crowd_control"), TEXT("flat"), 1.0f},
 								  // A FLAG SINCE 2026-12-16: the share of maximum health is the creature's own constant,
 								  // read in code, so the row holds no rate. It was `health_regen` flat 2 until then.
 								  {TEXT("relentless_regeneration_held"), TEXT("flat"), 1.0f}};

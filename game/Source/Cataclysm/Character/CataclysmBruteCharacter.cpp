@@ -87,11 +87,11 @@ const TCHAR* ACataclysmBruteCharacter::DeathAnimationPath =
 /**
  * Live override for the chase speed, for judging it by eye.
  *
- * THE DESIGNED FIGURE IS NOW 500 AND LIVES IN THE MODEL, as chase_speed on
+ * THE DESIGNED FIGURE IS 330 AND LIVES IN THE MODEL, as chase_speed on
  * ARCHETYPES["Brute"] in sim/cataclysm_sim/enemy_stats.py, so this is a tuning
  * aid rather than the source of the number. It started as the only way to try a
  * second speed at all, because the design had none for any enemy; playing it on
- * 2026-08-07 settled 500 and that went into the model.
+ * 2026-08-07 settled 500, and issue #417 made it 330 on 2026-12-23.
  *
  * Zero means use the designed figure, so clearing it restores the design.
  */
@@ -99,10 +99,8 @@ static TAutoConsoleVariable<float> CVarBruteChaseSpeed(
 	TEXT("Cataclysm.Brute.ChaseSpeed"),
 	0.0f,
 	TEXT("Centimetres per second the Brute moves while chasing. 0 uses its "
-		 "designed 500. It wanders at 250 either way. The player now walks at "
-		 "400, so the designed 500 is faster than the player and this creature "
-		 "cannot be walked away from. Issue #417 is where that gets re-judged. "
-		 "Anything at or below 375 also stops the four-legged chase animation "
+		 "designed 330, slower than every class. It wanders at 250 either way. "
+		 "Anything at or below 290 also stops the four-legged chase animation "
 		 "playing."),
 	ECVF_Default);
 
@@ -1245,7 +1243,7 @@ bool ACataclysmBruteCharacter::IsChasing() const
 {
 	// ASKED OF THE BRAIN RATHER THAN INFERRED FROM SPEED. ABP_Brute does infer
 	// it from speed, because by the time the animation graph runs the two
-	// states really are two different speeds -- 250 wandering and 500 chasing.
+	// states really are two different speeds -- 250 wandering and 330 chasing.
 	// This is asked earlier than that: ApplyChaseSpeed is what SETS those two
 	// speeds, so it cannot read them back to decide which one to use.
 	const ACataclysmEnemyController* Brain =

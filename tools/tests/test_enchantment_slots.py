@@ -102,6 +102,7 @@ class TestTheAcceptedRules:
         ("EnchantmentsPositive", "Skills can spend HP instead of mana", "MANA"),
         ("EnchantmentsPositive", "When your health falls below 25%, all your active traps", "SKILL"),
         ("EnchantmentsPositive", "When you dodge an attack your next skill", "EVASION"),
+        ("EnchantmentsPositive", "While below 30% HP you are immune to crowd control", "CC_RESIST"),
         ("EnchantmentsNegative", "Can’t use a basic attack", "OFFENSE"),
         ("EnchantmentsNegative", "You take 10%-20% of the damage you reflect", "RETALIATION"),
     ])

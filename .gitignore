@@ -122,6 +122,9 @@ game/Content/ZombieAnimationPack/
 game/Content/V1_Pack/
 # THIRD-PARTY-PACKS-END
 
+# Clips made from those packs, tools/generate_player_movements.py: the packs' own movements, so never in this public repository.
+game/Content/PlayerMovementsFromPacks/
+
 # The world-partition actor storage for the weapons pack's own demo levels.
 # Unreal keeps a partitioned level's actors in per-actor files under
 # __ExternalActors__/<name>/ rather than inside the .umap, so these are around

@@ -58,6 +58,8 @@ NAME, SLOT, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Name", "Slot", "Shape", "Shap
 COOLDOWN, MANA, DESCRIPTION = "Cooldown", "Mana Cost", "Skill Description"
 SKILL_COLUMNS = (NAME, SLOT, SHAPE, PARAMS, DAMAGE_PERCENT, COOLDOWN, MANA, DESCRIPTION)
 
+USE_TIME, WEAPON_TYPE = "Use Time", "Weapon Type"
+
 SLOTS_SHEET = "Skill Slots"
 SLOT_NAME, SLOT_PERCENT, LOWEST, HIGHEST = "Slot", "Damage Percent", "Damage Lowest", "Damage Highest"
 SLOT_COLUMNS = (SLOT_NAME, SLOT_PERCENT, LOWEST, HIGHEST)
@@ -182,7 +184,17 @@ def plan(book) -> list[Write]:
     slot_damage = {name: float(row["DamagePercent"]) for name, row in slots.items()}
     sheet = book[SKILLS_SHEET]
     at = header_of(sheet, SKILL_COLUMNS)
+    # WHAT A HEAVY'S FIGURE HAS NEEDED SINCE 2026-12-16, its Use Time and its weapon: without them this asked the method
+    # for a Heavy with a cooldown, and refused Quench's right 241% for that method's 247%. A workbook made before the
+    # column was added has no use times.
+    headings = {str(cell.value): cell.column for cell in sheet[1] if cell.value is not None}
 
+    def for_the_method(row: int) -> tuple[float | None, str]:
+        use_time = sheet.cell(row, headings[USE_TIME]).value if USE_TIME in headings else None
+        weapon = sheet.cell(row, headings[WEAPON_TYPE]).value if WEAPON_TYPE in headings else None
+        return (None if empty(use_time) or float(use_time) <= 0.0 else float(use_time)), str(weapon or "")
+
+    rates = skill_costs.weapon_attacks_per_second()
     found: list[tuple[int, dict[str, object]]] = []
     seen: set[str] = set()
     for cells in sheet.iter_rows(min_row=2):
@@ -198,8 +210,9 @@ def plan(book) -> list[Write]:
         cell = value[DAMAGE_PERCENT]
         return None if empty(cell) else number_in(cell, f"{value[NAME]}, {DAMAGE_PERCENT}")
 
-    rows = [skill_damage.Row(str(v[NAME]), str(v[SLOT] or ""), str(v[SHAPE] or ""), str(v[PARAMS] or ""), stated(v))
-            for _, v in found]
+    rows = [skill_damage.Row(str(v[NAME]), str(v[SLOT] or ""), str(v[SHAPE] or ""), str(v[PARAMS] or ""), stated(v),
+                             *for_the_method(row))
+            for row, v in found]
     method: dict[str, skill_damage.Figure] = {}
     for slot in skill_damage.BATCH_SLOTS:
         method.update(skill_damage.figures(rows, slot, slots=slots))
@@ -250,7 +263,9 @@ def plan(book) -> list[Write]:
         damage_before = None if empty(value[DAMAGE_PERCENT]) else float(value[DAMAGE_PERCENT])
         damage_now = None if empty(damage_after) else float(damage_after)
         old = skill_costs.price(name, slot, shape, damage_before, params_before, slot_damage, as_ruled_by_3081=True)
-        new = skill_costs.price(name, slot, shape, damage_now, params_after, slot_damage)
+        use_time, weapon = for_the_method(row)
+        new = skill_costs.price(name, slot, shape, damage_now, params_after, slot_damage, use_time=use_time,
+                                attacks_per_second=rates.get(weapon))
         if old is None or new is None:
             continue
         for column, was, becomes in ((MANA, old.mana, new.mana), (COOLDOWN, old.cooldown, new.cooldown)):

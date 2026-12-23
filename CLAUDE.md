@@ -231,6 +231,22 @@ walk time, for that reason. `FCataclysmDungeon::Floors` is the depth and
 purpose. `sim/README.md` lists the rules that are fixed by design rather than
 swept.
 
+**A skill is finished when it has its own effect and its own movement.** The
+project owner, 2026-12-22: "from now on all skill work is required to have the
+nice vfx. And not just stand in vfx, vfx that fits how the skill is intended to
+look." And of the character: "Also, include the character animations when using
+abilities into that. I don't want a character that's standing still doing nothing
+but casting a kamehameha". So a pull request that adds a skill, or changes what
+one does, brings the effect and the movement that fit it.
+
+An effect that follows only from a skill's shape, damage type and size is a
+stand-in, and so are the three unarmed punches. Two skills must not look alike
+with another colour or size; parts may be shared, and one movement may serve
+several skills when it fits each of them. `docs/Skill_Looks.md` says how each
+skill is meant to look and what the character does; where a skill is missing
+there, write its two lines and have the owner approve them first. The skills built
+before this rule keep their look until their own is finished.
+
 **The simulation has no runtime dependencies and should keep none.** It is pure
 standard library Python. `sim/requirements-dev.txt` is for testing and linting
 only.

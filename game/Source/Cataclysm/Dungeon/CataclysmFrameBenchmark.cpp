@@ -61,6 +61,11 @@ bool CataclysmFrameBenchmark::ArrivesOn(int32 Frame)
 	return Frame >= FramesPerGroup && Frame % FramesPerGroup < GroupSize;
 }
 
+bool CataclysmFrameBenchmark::StrikesOn(int32 Frame, bool bChanges, int32 RestFrames)
+{
+	return !bChanges || Frame < ChangeFrame || Frame >= ChangeFrame + RestFrames;
+}
+
 bool CataclysmFrameBenchmark::IsKeyDown(ECataclysmAbilitySlot Slot, int32 Frame)
 {
 	if (Frame < 0)
@@ -166,6 +171,8 @@ namespace CataclysmFrameBenchmarkRun
 		int32 Swings = 0;
 		int32 LastDrops = 0;
 		int32 SavesBefore = 0;
+		FString ChangeTo;
+		int32 RestFrames = 0;
 		std::atomic<bool> bWritten{false};
 		bool bEnding = false;
 	};
@@ -244,6 +251,23 @@ namespace CataclysmFrameBenchmarkRun
 			}
 		}
 		return Worn;
+	}
+
+	/** Puts a weapon named as `Demonic_Dagger` into the hand, by the creation choice. Ends the run when it is refused. */
+	bool TakeWeapon(ACataclysmPlayerState& State, ACataclysmPlayerCharacter& Player, const FString& Weapon)
+	{
+		FString Type;
+		FString Kind;
+		Weapon.Split(TEXT("_"), &Type, &Kind);
+		FString Refused;
+		if (!State.ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
+									*Kind, *Type, Refused)
+			|| !Player.ApplyCreationChoice())
+		{
+			End(ExitSceneBroke, FString::Printf(TEXT("the weapon %s was refused: %s"), *Weapon, *Refused));
+			return false;
+		}
+		return true;
 	}
 
 	/** Spends every point it can, node by node in the tables' order. Answers how many. */
@@ -408,14 +432,15 @@ namespace CataclysmFrameBenchmarkRun
 			return false;
 		}
 
-		FString Refused;
-		if (!State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
-									 TEXT("Staff"), TEXT("Death"), Refused)
-			|| !Player.ApplyCreationChoice())
+		// ANOTHER WEAPON ONLY WHEN IT IS NAMED, so that the figures of earlier runs stay comparable: `Demonic_Dagger`.
+		FString Weapon = TEXT("Death_Staff");
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkWeapon="), Weapon);
+		if (!TakeWeapon(*State, Player, Weapon))
 		{
-			End(ExitSceneBroke, FString::Printf(TEXT("the Death staff was refused: %s"), *Refused));
 			return false;
 		}
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkChangeTo="), Run.ChangeTo);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkRest="), Run.RestFrames);
 		const int32 Worn = WearGear(Player);
 		const int32 Points = SpendPassives(*State);
 
@@ -498,6 +523,12 @@ namespace CataclysmFrameBenchmarkRun
 			return false;
 		}
 
+		// EVERY FILE THE GAME STOPS FOR IS NAMED, because the engine's own figure says how long and not for what.
+		FCoreDelegates::OnSyncLoadPackage.AddLambda([](const FString& Package)
+		{
+			UE_LOG(LogCataclysm, Display, TEXT("FRAME BENCHMARK WAITED: frame %d for %s"), GRun ? GRun->Frame : -1, *Package);
+		});
+
 		FString Folder;
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkOut="), Folder);
 		FCsvProfiler::Get()->OnCSVProfileFinished().AddLambda([](const FString&) { GRun->bWritten = true; });
@@ -553,8 +584,22 @@ namespace CataclysmFrameBenchmarkRun
 			AddToThePack(Run, Mode);
 		}
 
+		const bool bChanges = !Run.ChangeTo.IsEmpty();
+		if (bChanges && Run.Frame == ChangeFrame)
+		{
+			ACataclysmPlayerState* State = Player.GetPlayerState<ACataclysmPlayerState>();
+			if (!State || !TakeWeapon(*State, Player, Run.ChangeTo))
+			{
+				End(ExitSceneBroke, TEXT("the weapon could not be changed in the fight"));
+				return;
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("FRAME BENCHMARK CHANGE: %s on frame %d, %d frames of rest"), *Run.ChangeTo,
+				   Run.Frame, Run.RestFrames);
+		}
+		const bool bStrikes = StrikesOn(Run.Frame, bChanges, Run.RestFrames);
+
 		// AIMED AT EACH OF THE PACK IN TURN, one a second, as a player's cursor moves between them.
-		if (Run.Pack.Num() > 0)
+		if (bStrikes && Run.Pack.Num() > 0)
 		{
 			ACataclysmEnemyCharacter* Target = Run.Pack[(Run.Frame / FramesPerKeyBeat) % Run.Pack.Num()].Get();
 			Controller->PointCursorForTest(Target, Target->GetActorLocation());
@@ -565,7 +610,7 @@ namespace CataclysmFrameBenchmarkRun
 			  ECataclysmAbilitySlot::Aura, ECataclysmAbilitySlot::Ultimate})
 		{
 			bool& bDown = Run.KeysDown.FindOrAdd(Slot, false);
-			const bool bShouldBe = IsKeyDown(Slot, Run.Frame);
+			const bool bShouldBe = bStrikes && IsKeyDown(Slot, Run.Frame);
 			if (bShouldBe && !bDown)
 			{
 				Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));

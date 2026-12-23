@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+#include "Misc/App.h"
 
 #if WITH_AUTOMATION_TESTS
 
@@ -442,6 +443,81 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperTest, "Cataclysm.Wraith.AsTheReaperI
 			  Wraith->GetCharacterMovement()->MaxWalkSpeed,
 			  ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond * ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f);
 	TestTrue(TEXT("slower than the slowest class"), Wraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
+	return true;
+}
+
+CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperLookTest, "Cataclysm.Wraith.OnlyTheReaperWearsTheBlackSkinAndTheGlow")
+{
+	using namespace CataclysmWraithTest;
+	// ISSUE #3502, the owner: "indistinguishable from other wraiths". THE CONTROL is an ordinary Wraith beside it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmWraithCharacter* Ordinary = SpawnWraith(World, FVector::ZeroVector);
+	ACataclysmWraithCharacter* Reaper = SpawnWraith(World, FVector(500.0, 0.0, 0.0));
+	if (!TestNotNull(TEXT("a Wraith"), Ordinary) || !TestNotNull(TEXT("and another"), Reaper))
+	{
+		return false;
+	}
+	Reaper->BecomeTheReaper();
+
+	// OUR OWN TWO FILES, which every checkout has.
+	const UObject* Outline = FSoftObjectPath(ACataclysmWraithCharacter::ReaperOutlinePath).TryLoad();
+	TestNotNull(TEXT("the light on its outline is there"), Outline);
+	TestNotNull(TEXT("and the light round it"), FSoftObjectPath(ACataclysmWraithCharacter::ReaperGlowPath).TryLoad());
+	TestNull(TEXT("CONTROL: an ordinary Wraith has no light round it"), Ordinary->ReaperGlow.Get());
+	// WHAT IS ASKED FOR BEFORE IT APPEARS: twenty-three files, each named once, and its own among them.
+	const TArray<FString> Asked = ACataclysmWraithCharacter::WhatTheReaperAppearsWith();
+	TestEqual(TEXT("every file it appears with is asked for early"), TSet<FString>(Asked).Num(), 23);
+	TestEqual(TEXT("and none twice"), Asked.Num(), 23);
+	TestTrue(TEXT("the light round it among them"), Asked.Contains(ACataclysmWraithCharacter::ReaperGlowPath));
+	// NO TEST GAME DRAWS, and the engine makes no effect in one.
+	if (FApp::CanEverRender())
+	{
+		TestNotNull(TEXT("the Reaper has"), Reaper->ReaperGlow.Get());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("no effect component exists under -nullrhi (issue #559), so the light round the Reaper was not seen to be put on"));
+	}
+	if (!Reaper->GetMesh()->GetSkeletalMeshAsset())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Wraith pack is not here, so no skin is worn"));
+		return true;
+	}
+
+	const auto Wears = [](const ACataclysmWraithCharacter& Who, const FString& Path)
+	{
+		const TArray<const UMeshComponent*> Parts = {Who.GetMesh(), Who.Helm, Who.Scythe};
+		for (const UMeshComponent* Part : Parts)
+		{
+			for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+			{
+				const UMaterialInterface* Worn = Part->GetMaterial(Slot);
+				if (Worn && Worn->GetPathName() == Path)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	TestEqual(TEXT("four materials: armour, body, helm and scythe"), ACataclysmWraithCharacter::ReaperSkinPaths().Num(), 4);
+	for (const TCHAR* Path : ACataclysmWraithCharacter::ReaperSkinPaths())
+	{
+		TestTrue(*FString::Printf(TEXT("the Reaper wears %s"), Path), Wears(*Reaper, Path));
+		TestFalse(*FString::Printf(TEXT("CONTROL: an ordinary Wraith does not wear %s"), Path), Wears(*Ordinary, Path));
+	}
+	const TArray<const UMeshComponent*> Parts = {Reaper->GetMesh(), Reaper->Helm, Reaper->Scythe};
+	for (const UMeshComponent* Part : Parts)
+	{
+		TestTrue(*FString::Printf(TEXT("the light lies on its %s"), *Part->GetName()), Part->GetOverlayMaterial() == Outline);
+	}
+	TestNull(TEXT("CONTROL: and on no ordinary Wraith"), Ordinary->GetMesh()->GetOverlayMaterial());
 	return true;
 }
 

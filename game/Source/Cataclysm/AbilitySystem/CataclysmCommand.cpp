@@ -1533,6 +1533,9 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 	// walking the level, so a world built for a test finds it too; a world with none has no list to leave.
 	if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Taken))
 	{
+		// A BLOW IT HAD BEGUN IS DROPPED: its swing was at the player, or at one of theirs, and it is on their side now.
+		// Until 2026-12-23 it still landed. Madness is not a take, and a mad creature is meant to strike its own side.
+		Creature->ForgetPendingBasicAttack();
 		if (ACataclysmDungeonGameMode* Floor = ACataclysmDungeonGameMode::InWorld(Creature->GetWorld()))
 		{
 			Floor->ForgetACreatureTaken(Creature);

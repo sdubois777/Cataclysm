@@ -692,6 +692,18 @@ or screen loaded by path needs its folder added there**, or it is missing from t
 package while every editor test passes. The script refuses to start when that
 check fails, or when a listed folder or map does not exist in the main checkout.
 
+**The movements taken from hero packs are not in git** (`Content/PlayerMovementsFromPacks`, since 2026-12-22), because a clip made
+from a pack may not be published. Make them in the main checkout after it is built, once, and again whenever
+`tools/player_movements.json` gains a clip:
+
+```bash
+python tools/unreal_build.py build
+python tools/run_editor_python.py tools/generate_player_movements.py
+```
+
+Without one of them its skill makes the old punch, and the game does not say so. `tools/package_game.py` therefore refuses to start and
+names each clip that `CataclysmSkillMovements.cpp` asks for and that is missing.
+
 ## Measuring the frame rate
 
 `tools/frame_benchmark.py` runs a packaged game that plays one fixed fight by

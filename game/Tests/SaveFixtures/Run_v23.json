@@ -388,6 +388,7 @@
 		"RuleState": {
 			"bHeavenlyCoreDestroyed": true,
 			"bHordeArenaCleared": true,
+			"bCommanderSlain": true,
 			"WavePlacementsTaken": 23,
 			"WaveSpawned": 21,
 			"WaveGroupsReleased": 5,

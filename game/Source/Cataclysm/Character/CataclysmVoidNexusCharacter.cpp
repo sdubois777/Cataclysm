@@ -743,13 +743,6 @@ void ACataclysmVoidNexusCharacter::HandleDeath()
 		Brain->CancelWindUp();
 	}
 	Super::HandleDeath();
-
-	// AND WHAT IT DROPPED, WHICH FELL WHERE IT STOOD: on the way out, which takes the player on contact. After the call
-	// above, which drops both its own loot and the hoard.
-	if (Mode)
-	{
-		Mode->MoveDropsOutOfTheStairsReach();
-	}
 }
 
 void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)

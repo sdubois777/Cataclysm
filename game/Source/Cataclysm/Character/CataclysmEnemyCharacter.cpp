@@ -622,6 +622,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// 2026-11-26). Beside the curses' rises, outside the killer's block, reading the last blow itself.
 	UCataclysmNecromancerArmy::EnemyDied(this);
 
+	// AND ALL IT DROPS LIES ON THE FLOOR NOW, which a Cataclysm's boss's way out asks to know.
+	ACataclysmDungeonGameMode::NoteTheLootHasFallen(*this);
+
 	// WHAT DYING LOOKS LIKE, AND HOW LONG THE BODY IS KEPT FOR IT. Before
 	// issue #522 a creature played nothing and was gone within a frame.
 	CorpseSeconds = PlayDeathAnimation();
@@ -1938,7 +1941,9 @@ void ACataclysmEnemyCharacter::AdvanceCharge(float DeltaSeconds)
 	// so a creature pinned mid-lane would otherwise keep going for a quarter of a
 	// second after it was held.
 	// AND SO DOES A MOVE BY A HOLDER OF LONG HORIZON, whose enemy "cannot charge" while it lasts.
-	if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
+	// AND SO DOES ANYTHING THAT KEEPS IT FROM ACTING: a stun was found only at the brain's next pass, up to a quarter of a
+	// second and some metres later (2026-12-23).
+	if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself() || UCataclysmSkillEffects::CannotAct(this))
 	{
 		CancelCharge();
 		return;

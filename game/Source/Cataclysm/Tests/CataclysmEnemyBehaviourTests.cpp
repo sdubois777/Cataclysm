@@ -1673,11 +1673,11 @@ bool FCataclysmBruteRunsWhileChasingTest::RunTest(const FString&)
 	// 2026-08-08, and it asserted that the Brute chose a different animation
 	// while chasing by calling a pure function in C++. That function is gone:
 	// choosing the gait is ABP_Brute's job now, and the graph picks it by
-	// comparing the creature's own ground speed against 375 cm/s. Below that it
+	// comparing the creature's own ground speed against 290 cm/s. Below that it
 	// plays the two-legged wandering jog; above it, the four-legged chase.
 	//
 	// So the thing the gait depends on is the two designed speeds, and that is
-	// what is checked here. If they were ever tuned to the same side of 375, the
+	// what is checked here. If they were ever tuned to the same side of 290, the
 	// Brute would silently use one gait for both states -- the same fault the
 	// old test existed to catch, arriving through the new mechanism.
 	//
@@ -1691,7 +1691,7 @@ bool FCataclysmBruteRunsWhileChasingTest::RunTest(const FString&)
 	// is issue #406. Written here so it exists in text beside the two constants
 	// it has to sit between. tools/tests/test_brute_matches_the_model.py holds
 	// the same comparison against the Python model.
-	constexpr float GaitThresholdInAnimationBlueprint = 375.0f;
+	constexpr float GaitThresholdInAnimationBlueprint = 290.0f;
 
 	const float Wander = ACataclysmBruteCharacter::DesignedWalkSpeedCmPerSecond;
 	const float Chase = ACataclysmBruteCharacter::DesignedChaseSpeedCmPerSecond;

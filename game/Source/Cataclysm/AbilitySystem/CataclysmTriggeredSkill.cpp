@@ -7,9 +7,12 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "EngineUtils.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 
 /** Which skill of the pool a held trigger takes. Ruled 2026-10-06. */
@@ -157,6 +160,36 @@ bool UCataclysmTriggeredSkill::RepeatsFromARow(const FCataclysmWeaponSkill& Skil
 {
 	return UCataclysmDungeonModifierEffects::WildMagicLeavesOut(Skill) == ECataclysmWildMagicLeftOut::InThePool
 		&& Skill.Shape != ECataclysmSkillShape::SelfBuff;
+}
+
+int32 UCataclysmTriggeredSkill::EndDevicesStrikes(UWorld& World)
+{
+	int32 Ended = 0;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(&World); It; ++It)
+	{
+		UAbilitySystemComponent* const Theirs = UCataclysmTargeting::AbilitySystemOf(*It);
+		if (!Theirs)
+		{
+			continue;
+		}
+		// GATHERED FIRST AND ENDED AFTER: each one's end takes its own grant off the list.
+		TArray<FGameplayAbilitySpecHandle> Striking;
+		for (const FGameplayAbilitySpec& Spec : Theirs->GetActivatableAbilities())
+		{
+			const UCataclysmSkillTemplate* const Copy = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Copy && Spec.IsActive() && Copy->bFreeRepeat && Copy->bFreeRepeatHasOrigin
+				&& (Copy->IsA<UCataclysmStrikeSkill>() || Copy->IsA<UCataclysmProjectileSkill>()))
+			{
+				Striking.Add(Spec.Handle);
+			}
+		}
+		for (const FGameplayAbilitySpecHandle& Handle : Striking)
+		{
+			Theirs->CancelAbilityHandle(Handle);
+			++Ended;
+		}
+	}
+	return Ended;
 }
 
 bool UCataclysmTriggeredSkill::MakePendingRepeat(AActor* Character)

@@ -7270,7 +7270,7 @@ The first replacement was `Flight=1.4`, a fixed flight time, on the argument tha
 
   
 
-**A 12 second cooldown means one throw per approach, with room to spare.** The Brute crosses its own 10 metre throwing range in 2 seconds at its 5 metre per second chase speed, so a cooldown under that would let it throw twice on the way in and it would read as a ranged enemy rather than a bruiser with a rock. The approach time is the floor; 12 seconds was settled by play on 2026-08-09, raised from 5, and makes the throw something that happens once as the creature comes in rather than a rhythm. It is longer than the stomp's 8 deliberately: the stomp answers somebody standing next to the Brute, which is the common case, so it comes round more often.
+**A 12 second cooldown means one throw per approach, with room to spare.** The Brute crosses its own 10 metre throwing range in 3 seconds at its 3.3 metre per second chase speed, so a cooldown under that would let it throw twice on the way in and it would read as a ranged enemy rather than a bruiser with a rock. The approach time is the floor; 12 seconds was settled by play on 2026-08-09, raised from 5, and makes the throw something that happens once as the creature comes in rather than a rhythm. It is longer than the stomp's 8 deliberately: the stomp answers somebody standing next to the Brute, which is the common case, so it comes round more often.
 
   
 
@@ -7499,7 +7499,7 @@ Three things. Everything else above is read off `game/Data/WeaponSkills.csv`, `g
 
   
 
-**The Abyssal Warden is the hardest thing in the slice to hurt, and one of two melee enemies that cannot catch anybody — the other is the Gatekeeper, whose answer is a mortar where this one's is a charge.** Those two facts are its whole design. It has three abilities: a swing it uses constantly, a charge that closes the gap it cannot close on foot, and a ring at its feet that is the largest telegraph in the game.
+**The Abyssal Warden is the hardest thing in the slice to hurt, and one of three melee enemies that cannot catch anybody — the others are the Gatekeeper, whose answer is a mortar, and the Brute, whose answer is a thrown rock, where this one's is a charge.** Those two facts are its whole design. It has three abilities: a swing it uses constantly, a charge that closes the gap it cannot close on foot, and a ring at its feet that is the largest telegraph in the game.
 
   
 
@@ -7560,7 +7560,7 @@ A 2.4 second attack interval allows a 2.80 metre marker, comfortably over the on
 
   
 
-**It moves at 2.8 metres per second and its chase speed is 0.0.** The three Demonic classes move at 3.5, 4.0 and 4.6. It is the only designed melee enemy that cannot catch anybody, so without a gap-closer a player walks backwards and it never fights. That is the rule the Brute's rock throw already states from the other side: there is no distance at which an enemy is aware of the player and can do nothing.
+**It moves at 2.8 metres per second and its chase speed is 0.0.** The three Demonic classes move at 3.5, 4.0 and 4.6. It cannot catch anybody, so without a gap-closer a player walks backwards and it never fights. That is the rule the Brute's rock throw already states from the other side: there is no distance at which an enemy is aware of the player and can do nothing.
 
   
 

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmOneOnOneArena.h"
@@ -174,6 +175,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// needing a second argument: the player has walked down a flight of stairs
 	// and the last floor's fight is over.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmProjectile>(World);
+	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
+	// so it is not among those counted.
+	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)

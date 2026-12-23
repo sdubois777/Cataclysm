@@ -2,6 +2,192 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
+
+**SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.
+
+**SIX ULTIMATES GO OFF AS A TRAP AND AS A GADGET.** Pyroclasm, Annihilator, Pandemic, Everywhere at Once, Danse Macabre and Pale Rider could be
+made into one, the key said so, and nothing was ever cast: three are channels and three move their user, and a device refuses both. Ruled by
+the coordinating session on 2026-12-23:
+- **A copy never holds or moves the player**, and does not make them untouchable. While it runs the player uses other skills.
+- **A copy deals about 400% weapon damage in all**, the owner's rule for every copy of an Ultimate that strikes many times. It already held for
+  the others, Many Arms and Whirlwind of Steel too; what earlier entries say of a full Many Arms from a trap is out of date.
+- **A trap's copy runs to its end**, though the trap is used up as it starts. **A gadget destroyed in the middle ends its copy**, without a
+  closing blow. **The end of the floor ends both.** So it is for a device's rack of throws too, Butcher's Bill's thirty axes for one.
+- **What each does in place of moving its user, judgements.** The three spins strike round the place they are cast from. The two flickers strike
+  13 times in 4 seconds, one enemy a strike, the one struck least so far and then the nearest, within 10 metres and never through a wall; a
+  death does not lengthen the dance. Pale Rider is one blow along the 14 metres it would have ridden, from the device toward its enemy.
+- **A gadget or a Tyrant's Minion casts a flicker's copy only at an enemy no wall hides**, a flicker bolted onto another gadget included. With none in sight nothing is cast, and the cast
+  stays ready. **A flicker's copy sets off none of a Necromancer's remains**, as the player's own flicker sets off none.
+- **A Tyrant's Minion casts them too**, because it refuses what a skill gadget refuses. A summon and The Whole Weight, which is held before it
+  lands, are still refused, and Wild Magic and repeats still leave all six out.
+
+**THE BRUTE CHASES AT 3.3 METRES A SECOND** (issue #417), not 5.0. That was judged against a player who ran at 6.0; the classes walk at 3.5, 4.0
+and 4.6, so nobody could walk away from it.
+
+**THE WORDS ABOUT A NODE STAND IN A COLUMN BESIDE THE TREE**, in the passive tree and the empire tree (issue #1080). Each line of a capstone's
+options used to take height from the tree, which shrank as they opened. The question before a capstone is bought stays in view when the text
+is scrolled; it takes at most half the column and scrolls by itself when it is longer, as a respec's warning can be. The text of another node
+begins at its top. A node's name stands to the left of its mark where the panel's right edge would cut it off, and the name of a capstone's
+taken option stays whole inside the panel while its capstone is in view.
+
+**CREATURES.**
+- **The Psyker and the Warlord walk out of the rest of an attack** when they walk, and no longer slide in it.
+- **The Archer draws her bow before the arrow leaves.** Her clip begins with the string let go; its second half plays first now. Her wind-up
+  is still 0.5 s.
+- **The attacks of the Warlord, the Gatekeeper and the Death boss are marked on the floor.** Each begins its fight on the steps of the way out,
+  so an attack begun there was marked 60 cm up. In all four boss rooms the steps are away until the boss is dead, as the Void Nexus's were.
+- **The steps do not take a player who stood on them when the boss died until they step off, and none of its loot lies within their reach.**
+  Ruled 2026-12-23, for every arena and all four bosses, and for the hoard's loot too. A load asks the same of a player who was saved on them,
+  and of one saved on the stairwell of a cleared Horde arena.
+- **A stun stops a charge at once**, not at the creature's next decision up to 0.25 s later.
+
+**RULES THAT MISSED A CASE.**
+- **A timed aura always makes its last pulse.** Seven of them made it or not by chance: Living Pyre pulsed five times or six.
+- **Three immunities to crowd control hold against the drawback that makes it last longer**: the enchantment for being below 30% HP, the Demon
+  King's Regalia's 6-piece bonus and Wearer of the Dead. They were 100 resistance, which the drawback lowers to 30 to 60. As
+  with the Ravager's, the Necromancer's and the Bulwark's, the immunity also refuses slows and staggers, which 100 resistance did not. While it
+  holds nothing lowers movement speed, a drawback on gear included; only the slowdown from using a skill stays.
+- **A floor whose Commander runs away under Morale Break has another**, so March of Progress still has armour to earn there; a Commander that was
+  killed is not replaced, after a load either. **A Plague Harbinger that runs away takes its trail with it**.
+- **Withered Touch on the player** also lowers Orbit's damage, that of the nodes that hurt moved enemies, the Avatar of Madness' Run, the Soul
+  Collector's drain through the Siphon, and what a blow between enemies deals of the player's weapon damage. Ruled 2026-12-23, so that no share
+  of the player's weapon damage is left out. **Reap Again** keeps a held rack of
+  throws off its cooldown. **Calculated Risk** counts evasion that a condition gives now. **Conflagration** passes a burn on from a death in a
+  minion's ring too.
+
+**WORDS.** Exposing Light, Miasma, Unreason and Gnawing Want say that they reserve mana; no aura has drained any since 2026-11-27. The mouse can
+rest on the character sheet's status line, so the power score explains itself.
+
+**QUENCH'S 241% IS RIGHT.** `tools/reapply_skill_damage_workbook.py --check` said 247: it did not hand over a Heavy's use time, which its
+damage has needed since 2026-12-16. No number changed.
+
+---
+
+## 2026-12-23 — The Reaper is black with a cold blue light, four attacks strike when they are seen to, and six smaller corrections
+
+**SAID FIRST.** Nobody has played it, and the owner has to see the Reaper before this is merged. The owner, 2026-12-22 (issue #3502): "'The
+Reaper' is indistinguishable from other wraiths. I'm pretty sure there's an all black skin we can use for it, and then give it like an icy
+blue death glow so you can actually tell when it's near you."
+
+**THE REAPER** wears the Wraith pack's fourth skin on body, armour, helm and scythe; no other Wraith does. Over it lies a light of our own on
+its outline, and round it stand a light behind the helm, thin mist at its feet and a pale light on the ground that reaches 4.5 m, further than
+its scythe. The coordinating session's judgements: cold and quiet, no flame; every warning on the ground is drawn above it.
+**COST**, one Reaper, 1920 x 1080 on the owner's PC, 600 frames with it and 600 without: 0.26 ms of graphics time and 0.015 ms of the game's.
+Measured with a sixth part, sinking motes of frost, that was then taken out.
+**THE EFFECT'S LAST PART MAKES NOTHING, AND STAYS.** The editor's tool leaves the last part a script adds uncompiled: white, not placed and never
+fading. On film a line of white shapes stood behind a Reaper that walked; no still picture had shown it.
+**IT IS NEVER LEFT OUT TO SAVE TIME.** `NS_Reaper_Glow` is the first effect of the type `FXT_MustBeSeen`: the owner asked for it "so you can
+actually tell when it's near you", and there is one Reaper at a time.
+**ITS PICTURES ARE LOADED BEFORE IT APPEARS.** Everything it appears with is asked for in the background on its floor's first beat, ten
+seconds before, by the rule of 2026-12-22 that no use waits for its picture.
+**IT IS IN THE PACKAGE.** The skin is named in code only, so the cook is told of it, and a test fails when it would be missing.
+
+**AN ATTACK STRIKES WHEN IT IS SEEN TO.** The moment is the one at which the weapon is fastest, measured on the clips' files.
+- **The Diver's and the Centurion's ordinary blows** landed as the swing began. Now 0.39 and 0.32 s, and 0.17 to 0.22 s, into it.
+- **The Gatekeeper's Soulfall and Soul Harvest** were seen to strike 1.1 and 1.4 s before their blows. THE CLIP WAITS AND THE BLOW STAYS:
+  Soulfall's warning lasts exactly as long as the walk out of its area needs, 0.4 s + radius / 3.5, and Soul Harvest's is already shorter
+  than that (2.0 s, the ceiling, against 2.26 s), so neither blow may come sooner.
+- **NOT DONE: the Wraith's Soul Grab.** Its pack's shop page has not been read for whether its files may be opened, so it is not measured.
+
+**THE REST.**
+- **A creature that walks does not slide in what is left of an attack's clip**: now also the Shieldbearer after its Wide Swing, the Lich
+  after a spell, and the Gatekeeper and the Grave Gatekeeper after an attack with a warning.
+- **An attack held on an enemy ends when that enemy comes over to the player's side.** The character kept walking after it and
+  struck nothing.
+- **A creature taken in the middle of its swing does not strike the player it now fights for.** Its blow is dropped at the take. A creature
+  gone mad still strikes, its own side.
+- **In a practice fight the question before the Consumption Threshold says "the practice fight is over"**, not "the run is lost".
+- **Iron Fortress says how its spike traps act**: they strike an enemy beside them every 3.1 seconds and nothing triggers them. No number
+  changed.
+- **The old hit sound, `Combat_HitShockwave`, is gone**, as the entry of 2026-12-22 said the loser would be.
+
+**LOOKED FOR AND NOT FOUND: a melee basic attack that running buffs do not hear.** Every one that lands is counted once, melee and ranged alike
+(`Cataclysm.BasicReach.ABasicAttackThatLandsIsABlowForARunningBuff`). Slipstream answers only a blow from behind.
+
+---
+
+## 2026-12-22 — Every skill has a finished effect and a movement that fit it, and no stand-ins; how the 56 Demonic skills are meant to look
+
+**SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects and movements of their own, and
+so has the Demonic Dagger's basic attack, because the basic attack counts too: it is what a player does most. Nobody has played them yet.
+
+**THE OWNER, 2026-12-22, of the effects:** "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that
+fits how the skill is intended to look."
+
+**AND OF THE CHARACTER, the same evening:** "Also, include the character animations when using abilities into that. I don't want a character
+that's standing still doing nothing but casting a kamehameha".
+
+**WHAT FOLLOWS FROM IT**, as the coordinating session read it and told the owner:
+- An effect that comes only from a skill's shape, damage type and size is a stand-in. Parts may be shared; two skills do not look alike with
+  another colour or size.
+- One movement may serve several skills when it fits each of them. The three unarmed punches that every skill plays today are a stand-in.
+- A pull request that adds a skill or changes what one does brings its effect and its movement. `CLAUDE.md` says so.
+- A skill keeps the look it has until its own is finished. There is no round of stand-ins in between.
+
+**THE 56 DEMONIC SKILLS.** The owner read one line on the look and one on the movement for each, and three questions, and answered "Yes, all
+three". They stand in `docs/Skill_Looks.md`, with the three picks: pits, open cracks and rocks only for the Warhammer, on a floor that stays
+flat to walk on; darker, redder fire with black smoke for Wand and Staff; and an effect on the user's own body that is strong for half a
+second and then quiet, except Living Pyre.
+
+**IT CHANGES `docs/Animation_Plan.md`**, confirmed by the owner on 2026-08-12: there the weapon and the slot alone decided the movement, and
+all eight damage types shared it. Now a skill names its movement, and skills share one only where it fits.
+
+**HOW OTHER GAMES FIT MOVEMENTS TO THEIR SKILLS**, read on 2026-12-22:
+- **Path of Exile 2 lets the legs walk on while a ranged skill or a spell plays.** PC Gamer, 2024-03-21, reports from the director, Jonathan
+  Rogers, "massive reworks to a huge number of skill and spell animations", so that they play apart from what the legs do. Most melee
+  attacks there still plant the feet. ([PC Gamer](https://www.pcgamer.com/games/rpg/path-of-exile-2s-developers-ended-up-reworking-the-entire-games-combat-around-a-new-control-scheme-because-of-a-single-class))
+- **It has faster versions of a movement for a high attack or cast speed**, with parts of the start and the end cut away. From a search
+  engine's extract of [the wiki's page](https://www.poewiki.net/wiki/PoE2); the page itself did not open for this check.
+- **Its held skills continue one use for as long as the key is held**, and some strike only on release. The same kind of extract, from
+  [the wiki on channelling](https://www.poe2wiki.net/wiki/Channelling).
+- **Diablo IV shortens a movement with attack speed, in whole frames**, and there a channelled skill does not use attack speed.
+  ([Maxroll](https://maxroll.gg/d4/resources/attack-speed-mechanics))
+- **In Unreal** the usual way is a second slot whose pose replaces the bones from `spine_01` upward, with rotations blended in mesh space, over
+  the walk. ([Epic's page](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-layered-animations-in-unreal-engine))
+
+**WHAT THAT SETTLES, AND WHAT IS A JUDGEMENT.** Settled: attack speed shortens the movement, and a held skill has a start, a held part and
+an end. **A judgement, and the recommendation:** when the player walks, every skill plays from the hips up over the walking legs, melee too,
+because here the player walks on at 70% speed while a skill is in use (the owner, 2026-12-06); when the player stands, the whole body plays
+it. Path of Exile 2's planted feet would slide here. No source was found for how Diablo IV treats the legs.
+
+**THE BODY FACES THE AIM FROM THE PRESS UNTIL THE SWING IS OVER.** Ruled by the coordinating session on 2026-12-22. It completes the owner's
+decision of 2026-09-01, that a skill turns the character to what it is hitting: until now walking turned the body back within a few frames,
+before the blow landed. It is more than a picture:
+- What a strike leaves along the body's direction now lies the way the blow struck, also when the player walks: Molten Cleave's slag,
+  Earthquake's star, Upthrust's ridge and the bowls that open in a line.
+- A blow in the player's back is judged by the new facing too, without an exception.
+- The body follows the aim until the blow and then keeps the way the blow struck. It faces the cursor, not each enemy in turn, when a skill
+  strikes many.
+- **A held attack never turns the body back between two blows.** The hold lasts the swing's whole time, the one attack speed sets, and not
+  only the clip's: a clip may be shorter than the time between two swings.
+- **It ends at once** when a movement skill starts, when the swing is cancelled or cut short, when the player is stunned or knocked down, and
+  when somebody else pushes or pulls the player. A creature's tether that drags the player does not end it yet.
+- A skill whose blow waits for nothing, and a use cast from another place, hold nobody.
+
+**A USE NEVER WAITS FOR ITS PICTURE.** Ruled by the coordinating session on 2026-12-22. The first use of the Dagger's skills after a
+change of weapon stopped the game for 0.36 to 0.41 seconds, because their effects and movements were read from the disk at that moment.
+- What is not loaded at the moment of use is left out of that use, and loads in the background. Blow, damage and timing go on as usual, and
+  the body plays the old swing.
+- The files of the weapon in the hand, of every weapon's model and of the shared effects load before the level's first frame. Another
+  weapon's effects and movements load as it comes into the hand; that takes about 2 seconds.
+- An enemy's warning on the ground is the exception: it must never be missing, so the game would wait for it. Its material loads early.
+- The aim is that no frame above 50 milliseconds comes from loading. Three fights measured in the editor's game kept it.
+
+**THE HAND THAT HOLDS THE WEAPON STRIKES.** Ruled by the coordinating session on 2026-12-23, for the basic attack and for every skill.
+- One weapon: its hand, the right one. Two different weapons: the hand of the weapon the skill belongs to; the basic attack is that of the
+  weapon chosen for it. Two of one type take turns, the right one first, and begin again after two seconds without a strike.
+- A Shield strikes only in its own skills. A movement of the whole body or of both arms stays as it is. The damage does not change.
+- No clip is copied for it. `ABP_Player` has a second slot between two mirrors, and `MDT_Player` says which bone is the other side of which.
+  The arc of light is drawn the other way round with the left hand.
+- It holds for a skill with a movement of its own. A skill that still makes the old punch makes it as before.
+
+**THE LEGS WALK ON.** The player plays `ABP_Player`, our copy of the engine template's `ABP_Unarmed`, made by
+`tools/generate_player_animation.py`. Standing, a clip moves the whole body; walking, only what is above the hips, with 0.15 seconds between
+the two. The Corrupted Stalker, the player's double, plays it too.
+
+---
+
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
 
 **SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
@@ -393,7 +579,7 @@ a recording.
 - **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
   no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
   shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
-  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed (it was the old one, removed 2026-12-23).
 - **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
   delayed the first plays is likely and was not measured.
 

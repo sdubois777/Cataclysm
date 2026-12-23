@@ -1914,6 +1914,118 @@ bool FCataclysmGatekeeperTakenImpsServeItsCommander::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperEveryClipMeetsItsBlowTest,
+	"Cataclysm.Gatekeeper.SoulfallAndSoulHarvestAreSeenToStrikeWhenTheirBlowsLand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Until 2026-12-23 both clips began with their wind-ups, so the hammer was seen to strike 1.1 and 1.4 seconds before the blow.
+ * Now each waits, as Dread Cleave's does. The wind-ups are unchanged: Soulfall's is exactly what the walk out of its area
+ * needs, and Soul Harvest's, at the 2.0 second ceiling, is already shorter than that.
+ */
+bool FCataclysmGatekeeperEveryClipMeetsItsBlowTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Gatekeeper_t* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("a Gatekeeper with its brain"), Brain))
+	{
+		return false;
+	}
+	const struct { int32 Ability; float Strike; float WindUp; const TCHAR* Name; } Attacks[] = {
+		{Gatekeeper_t::SoulfallAbility, Gatekeeper_t::SoulfallStrikeSeconds, Gatekeeper_t::SoulfallWindUpSeconds, TEXT("Soulfall")},
+		{Gatekeeper_t::SoulHarvestAbility, Gatekeeper_t::SoulHarvestStrikeSeconds, Gatekeeper_t::SoulHarvestWindUpSeconds,
+		 TEXT("Soul Harvest")}};
+	for (const auto& Attack : Attacks)
+	{
+		const float Delay = Gatekeeper_t::WindUpDelaySeconds(Attack.Ability);
+		TestEqual(*FString::Printf(TEXT("%s's strike is seen as its blow lands"), Attack.Name),
+				  Delay + Attack.Strike / Gatekeeper_t::WindUpPlayRate(Attack.Ability), Attack.WindUp, 0.01f);
+		Boss->BeginEnemyAbilityWindUp(Attack.Ability, nullptr);
+		Brain->WindingUpAbility = Attack.Ability;
+		AdvanceWorldClock(World, Delay - 0.05);
+		Boss->StartPendingWindUpClip();
+		TestEqual(*FString::Printf(TEXT("%s's clip still waits just before its time"), Attack.Name), Boss->PendingWindUpAbility,
+				  Attack.Ability);
+		AdvanceWorldClock(World, 0.06);
+		Boss->StartPendingWindUpClip();
+		TestEqual(*FString::Printf(TEXT("AND %s'S CLIP HAS BEGUN AT IT"), Attack.Name), Boss->PendingWindUpAbility,
+				  static_cast<int32>(INDEX_NONE));
+		Brain->WindingUpAbility = INDEX_NONE;
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperWalksOutOfItsAttacksTest,
+	"Cataclysm.Gatekeeper.ItWalksOutOfAnAttacksClipInsteadOfSlidingInIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Since its clips wait for their blows, 0.85 to 1.81 seconds of each are left after the blow, and it walks before they end.
+ */
+bool FCataclysmGatekeeperWalksOutOfItsAttacksTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Gatekeeper_t* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("a Gatekeeper with its brain"), Brain))
+	{
+		return false;
+	}
+	const auto EndsWhen = [&](float WalkCm, int32 WindingUp)
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds()) + 5.0f;
+		Boss->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Brain->WindingUpAbility = WindingUp;
+		Boss->UpdateLoopingAnimation();
+		Brain->WindingUpAbility = INDEX_NONE;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	for (const int32 Ability : {Gatekeeper_t::DreadCleaveAbility, Gatekeeper_t::SoulfallAbility, Gatekeeper_t::SoulHarvestAbility})
+	{
+		const FString Which = FString::Printf(TEXT("ability %d: "), Ability);
+		// ITS CLIP STARTED THE WAY THE GAME STARTS IT.
+		const auto Start = [&]
+		{
+			Boss->BeginEnemyAbilityWindUp(Ability, nullptr);
+			Brain->WindingUpAbility = Ability;
+			AdvanceWorldClock(World, Gatekeeper_t::WindUpDelaySeconds(Ability) + 0.01);
+			Boss->StartPendingWindUpClip();
+			TestEqual(*(Which + TEXT("set-up: its clip has begun")), Boss->PendingWindUpAbility, static_cast<int32>(INDEX_NONE));
+		};
+		Start();
+		TestFalse(*(Which + TEXT("CONTROL: standing still, it plays its clip to the end")), EndsWhen(0.0f, INDEX_NONE));
+		TestFalse(*(Which + TEXT("CONTROL: pushed while it still winds up, the clip goes on")), EndsWhen(200.0f, Ability));
+		TestTrue(*(Which + TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS")), EndsWhen(200.0f, INDEX_NONE));
+		Start();
+		Brain->WindingUpAbility = INDEX_NONE;
+		Boss->PlayPhaseChangeClip(1.0f);
+		TestFalse(*(Which + TEXT("CONTROL: a change of phase, which plays Soulfall's clip too, is left alone")),
+				  EndsWhen(200.0f, INDEX_NONE));
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmGatekeeperTakenImpsAreGreenTest,
 	"Cataclysm.Gatekeeper.ATakenGatekeepersImpsWearTheGreenBarOfTheCommanderAtTheTopOfTheirChain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

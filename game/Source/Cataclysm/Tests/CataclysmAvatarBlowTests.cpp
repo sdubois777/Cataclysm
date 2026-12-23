@@ -237,7 +237,13 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarSweetReliefTest,
 	const float Weapon = UCataclysmSkillEffects::WeaponDamageOf(Player.System);
 	TestEqual(TEXT("**a blow between enemies also deals 30% of the weapon damage**"),
 			  TakenFrom(Struck, [&] { Strikes(Mad, Struck); }) - Blow, Weapon * 0.3f, Weapon * 0.001f);
-	Strikes(Mad, Struck);
+	// WHILE THE PLAYER CARRIES WITHERED TOUCH, 80% of it: the blow is the enemy's, and the share is the player's weapon's.
+	const FGameplayTag Withered = UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch"));
+	TestTrue(TEXT("set-up: the player carries the curse"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Struck, Player.Character, Withered, 60.0f));
+	TestEqual(TEXT("**and under Withered Touch 24% of it**"),
+			  TakenFrom(Struck, [&] { Strikes(Mad, Struck); }) - Blow, Weapon * 0.24f, Weapon * 0.001f);
+	UCataclysmSkillEffects::RemoveEffectsGranting(Player.Character, Withered);
 	Strikes(Mad, Player.Character);
 
 	// SWEET RELIEF: two blows on another enemy, the player's own not counted, and nothing of Every Hand.
