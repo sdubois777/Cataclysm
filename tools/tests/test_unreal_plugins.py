@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import sys
 
 import pytest
 
@@ -45,9 +46,12 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 UPROJECT = REPO_ROOT / "game" / "Cataclysm.uproject"
 GAME_README = REPO_ROOT / "game" / "README.md"
 
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+from unreal_build import ENGINE_ROOT  # noqa: E402
+
 #: Where Unreal is installed. Absent on continuous integration, which runs on
 #: Linux with no engine, so every check that needs it skips rather than fails.
-ENGINE = pathlib.Path(r"C:\Program Files\Epic Games\UE_5.8\Engine")
+ENGINE = ENGINE_ROOT / "Engine"
 TOOLSETS = ENGINE / "Plugins" / "Experimental" / "Toolsets"
 
 #: Plugins the project cannot be driven by an agent without. Removing any one of
@@ -63,9 +67,10 @@ REQUIRED = {
 #: project enables each. Keep in step with the table in game/README.md.
 OUTSIDE_THE_AGGREGATOR = {
     "MetaHumanGenerator": True,
-    "ChaosClothAssetToolset": False,
-    "LiveCodingToolset": False,
-    "MVVMToolset": False,
+    "AllMetaHumanToolsets": False,
+    "CaptureManagerToolset": False,
+    "GeometryToolset": False,
+    "KnowledgeBaseToolset": False,
     "SequencerAnimMixerToolset": False,
 }
 
@@ -117,7 +122,7 @@ def test_a_plugin_the_project_depends_on_is_enabled(enabled, name, why):
                          sorted(OUTSIDE_THE_AGGREGATOR.items()))
 def test_each_toolset_outside_the_aggregator_matches_the_readme(
         enabled, name, should_be_on):
-    """`AllToolsets` covers 21 of the 26 toolsets. These five are the rest, and
+    """In 5.9 `AllToolsets` covers 40 of the 46 toolsets in the folder. These six are the rest, and
     the README carries a row for each saying whether it is on and why."""
     assert (name in enabled) is should_be_on, (
         f"{name} is {'not ' if should_be_on else ''}enabled in "
@@ -187,3 +192,30 @@ def test_the_metahuman_dependency_list_still_matches_the_plugin():
         f"MetaHumanGenerator now declares {sorted(declared)} as dependencies, "
         f"not {sorted(METAHUMAN_DEPENDENCIES)}. Check the new ones are "
         f"installed before trusting that the editor will start.")
+
+
+# --------------------------------------------------------------------------
+# ShellToolset: inside AllToolsets, and kept off (ruled 2026-12-17)
+# --------------------------------------------------------------------------
+
+EDITOR_TARGET = UPROJECT.parent / "Source" / "CataclysmEditor.Target.cs"
+
+
+def test_the_shell_toolset_is_disabled_in_the_project_file(project):
+    """It runs any shell command as the user, outside Claude Code's permission checks. game/README.md says why."""
+    entries = [p for p in project["Plugins"] if p["Name"] == "ShellToolset"]
+    assert entries == [{"Name": "ShellToolset", "Enabled": False}], entries
+
+
+def test_the_editor_target_lets_the_project_file_override_the_aggregators_dependency():
+    """Unreal 5.9 re-enables a disabled plugin that an enabled one depends on unless the target sets this, and
+    AllToolsets depends on ShellToolset. Without it the project file's entry above does nothing."""
+    code = "\n".join(line for line in EDITOR_TARGET.read_text(encoding="utf-8").splitlines()
+                     if not line.lstrip().startswith("//"))
+    assert "bDisabledPluginsOverrideDependencies = true;" in code
+
+
+def test_the_readme_says_why_the_shell_toolset_is_off():
+    readme = GAME_README.read_text(encoding="utf-8")
+    row = next((line for line in readme.splitlines() if line.startswith("| `ShellToolset` |")), "")
+    assert "**No" in row and "permission checks" in row, row

@@ -114,6 +114,14 @@ public class Cataclysm : ModuleRules
 			// - A cone-shaped wind-up marker, drawn as a fan of triangles: the Psyker's Mind Lash, a 120 degree cone
 			//   (issue #3037, slice S4).
 			"ProceduralMeshComponent",
+
+			// The particle system components and assets of the older particle system, Cascade:
+			// `UParticleSystemComponent` and `UParticleSystem`, which the Headstone, the Warlord, the Soul Ember, the
+			// dungeon floor and the particle effect helper use. Unreal 5.9 moved them out of the Engine module into
+			// the Cascade plugin's CascadeRuntime module; the plugin is enabled by default, so the project file does
+			// not list it. The include paths did not change. Private for Niagara's reason above: only .cpp files
+			// include them.
+			"CascadeRuntime",
 		});
 	}
 }
