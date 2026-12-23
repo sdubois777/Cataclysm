@@ -243,6 +243,8 @@ void UCataclysmCharacterSheetWidget::WriteStatus()
 		// AND THE POWER SCORE, read from the character as it is now, its four terms on hover. Issue #2824.
 		const FCataclysmPowerBreakdown Power =
 			UCataclysmPowerScore::LiveBreakdownOf(Cast<ACataclysmPlayerCharacter>(Pawn));
+		// VISIBLE, because a text block does not take the mouse by default and then shows no hover text, as the rows above are.
+		StatusLabel->SetVisibility(ESlateVisibility::Visible);
 		StatusLabel->SetToolTipText(FText::FromString(UCataclysmCharacterSheetLayout::PowerScoreTooltip(Power)));
 		StatusLabel->SetText(FText::FromString(FString::Printf(
 			TEXT("Level %d   Difficulty tier %d   %s   %s   %s%s%s"),
