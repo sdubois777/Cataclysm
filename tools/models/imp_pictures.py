@@ -77,16 +77,16 @@ def crust():
 
 
 def _calm(p):
-    """The head's skin, burnt fast to the skull: a step lighter than the body, finely drawn, and only a few deep cracks in it."""
+    """The head's skin, burnt fast to the skull: the body's own colours, but more finely drawn and with fewer cracks, so that sockets and jaw are not lost in them."""
     bent = p + 2.6 * np.stack([noise(p, 8, 561 + k) for k in range(3)], 1) + 0.5 * np.stack([noise(p, 1.8, 564 + k) for k in range(3)], 1)
-    _, gap = shards(bent, 15.0, 567)
-    crack = np.exp(-((gap / (0.17 + 0.16 * step(noise(p, 6, 568), -0.3, 0.6))) ** 2)) * step(noise(p, 8, 569), -0.18, 0.12)
+    _, gap = shards(bent, 9.5, 567)
+    crack = np.exp(-((gap / (0.17 + 0.16 * step(noise(p, 6, 568), -0.3, 0.6))) ** 2)) * step(noise(p, 8, 569), -0.40, -0.05)
     drawn = ridges(bent * (1, 1, 0.55), 2.4, 570, 2)
     fine, grain = noise(p, 1.0, 571) * 0.6 + noise(p, 0.45, 572) * 0.4, noise(p, 0.25, 573)
     pits = step(noise(p, 0.7, 574), 0.52, 0.72) * step(noise(p, 5, 575), 0.0, 0.4)
     lift = 0.24 * (drawn - 0.6) + 0.05 * fine + 0.02 * grain - 0.50 * crack - 0.12 * pits
-    colour = mix((0.036, 0.029, 0.026), (0.080, 0.067, 0.058), step(0.7 * noise(p, 6, 576) + 0.5 * fine, -0.5, 0.6))
-    colour = mix(colour, (0.150, 0.130, 0.112), 0.6 * step(drawn + 0.15 * fine, 0.70, 0.98))
+    colour = mix((0.021, 0.017, 0.0155), (0.046, 0.037, 0.032), step(0.7 * noise(p, 6, 576) + 0.5 * fine, -0.5, 0.6))
+    colour = mix(colour, (0.100, 0.086, 0.076), 0.6 * step(drawn + 0.15 * fine, 0.70, 0.98))
     colour = mix(colour, (0.006, 0.004, 0.003), np.clip(crack + 0.6 * pits, 0, 1))
     return lift, colour, np.clip(0.74 + 0.13 * fine, 0.3, 1), np.clip(1 - 0.8 * crack - 0.4 * pits, 0, 1), np.clip(np.exp(-((gap / 0.5) ** 2)) * 0.8, 0, 1)
 
@@ -154,7 +154,14 @@ def strip(kind):
             colour = mix((0.014, 0.007, 0.005), colour, step(t + 0.05 * fine, 0.12, 0.22))
         rough = 0.46 + 0.15 * fine
     shade = np.clip(0.75 + 1.5 * lift, 0.3, 1)
-    return [k.reshape(high, wide, *k.shape[1:]) for k in (lift, colour, rough, shade, 0 * t)]
+    # THE EYE IS A COAL: hottest where it looks out, dying towards its back, with a dark skin that has split.
+    if kind == "eye":
+        split = step(ridges(p, 0.9, 526, 2), 0.72, 0.93)
+        heat = step(t, 0.36, 1.0) ** 0.8 * (0.34 + 0.66 * np.maximum(split, step(t, 0.80, 0.97))) * np.clip(1 + 0.35 * noise(p, 1.3, 525), 0.4, 1.2)
+        heat = np.clip(heat, 0, 0.92)
+    else:
+        heat = 0 * t
+    return [k.reshape(high, wide, *k.shape[1:]) for k in (lift, colour, rough, shade, heat)]
 
 
 def normal_of(lift, per_cm):

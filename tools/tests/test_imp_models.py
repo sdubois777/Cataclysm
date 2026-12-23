@@ -64,8 +64,12 @@ def test_it_glows_only_in_the_burst_back_the_chest_and_the_mouth(three):
             near = shapes.JOINTS[f"{bone}_{side}"] + rng.uniform(-3, 3, (60, 3))
             deep = np.tile((0.0, 0.0, -1.0), (60, 1))
             assert shapes.colours(m, near, deep, one.seed)[:, 1].max() < 0.02, (one, bone, side)
-        for place, _ in m.cold:  # the eye sockets
-            assert shapes.colours(m, place[None], np.array(((0, -1.0, 0),)), one.seed)[0, 1] == 0
+        # AROUND THE EYES the skin shows only the eyes' own light: strong at the socket's edge, gone a hand's width away.
+        assert len(m.eyes) == 2
+        for eye in m.eyes:
+            out = np.array((0.0, -1.0, 0.0))
+            lit = [shapes.colours(m, (eye + out * far)[None], -out[None], one.seed)[0, 1] for far in (2.0, 8.0)]
+            assert lit[0] > 0.15 and lit[1] < 0.02
         assert max(most for _, _, most in m.hot) == 1
 
 
@@ -87,17 +91,17 @@ def test_the_pictures_strips_do_not_overlap_and_the_bare_flesh_lies_below_the_cr
             assert a + c <= e + 1e-9 or e + g <= a + 1e-9 or b + d <= f + 1e-9 or f + h <= b + 1e-9
 
 
-def test_the_burnt_skin_has_three_parts_a_calm_lighter_head_and_coals_that_burn_only_at_their_edges():
-    """The coordinator's two points of 2026-12-23: at most a third of the open back bright, and a head that is lighter and calmer than the body."""
+def test_the_burnt_skin_has_three_parts_a_calmer_head_of_the_bodys_colour_and_coals_that_burn_only_at_their_edges():
+    """At most a third of the open back bright; and the owner's word of 2026-12-23: the heads "closer to the color of their bodies"."""
     parts = (pictures.CALM, pictures.BROKEN, pictures.COALS)
     assert parts[0][0] == 0 and parts[-1][0] + parts[-1][2] == pytest.approx(1)
     assert all(a[0] + a[2] == pytest.approx(b[0]) for a, b in zip(parts[:-1], parts[1:], strict=True))
     _, colour, _, shade, heat = pictures.crust()
     calm, broken, coals = ((slice(None), slice(round(x * pictures.SIZE), round((x + w) * pictures.SIZE))) for x, _, w, _ in parts)
     assert 0.05 < np.mean(heat[coals] > 0.35) < 0.33
-    assert np.median(colour[calm]) > 1.2 * np.median(colour[broken])
+    assert 0.75 < np.median(colour[calm]) / np.median(colour[broken]) < 1.33
     # Dark cracks: how much of the picture they take.
-    assert np.mean(shade[calm] < 0.6) < 0.5 * np.mean(shade[broken] < 0.6)
+    assert np.mean(shade[calm] < 0.6) < 0.8 * np.mean(shade[broken] < 0.6)
     # BETWEEN THE COALS it is black, not bright.
     assert heat[coals][shade[coals] < 0.3].mean() < 0.2
 
@@ -123,7 +127,7 @@ def skin(corner, burn=1.0, served=0.0, rest=(0.8, 0.9, 1.0)):
     return known
 
 
-COAL, CRUST, EYE = (0.3, 0.9, 0.0, 1.0), (1.0, 0.0, 0.5, 1.0), (0.8, 0.0, 0.0, 0.0)
+COAL, CRUST, EYE = (0.3, 0.9, 0.0, 1.0), (1.0, 0.0, 0.5, 1.0), (0.8, 1 / 2.3, 0.0, 0.0)
 
 
 def test_one_number_puts_out_every_coal_and_the_weakest_go_first():
@@ -136,9 +140,19 @@ def test_one_number_puts_out_every_coal_and_the_weakest_go_first():
             assert skin(corner, burn=0.0, served=served)["Light"].max() == 0
 
 
-def test_the_players_own_are_white_and_glow_only_in_the_eyes():
+def test_every_imp_has_coals_for_eyes_bright_in_the_middle_and_the_players_own_glow_only_there():
     assert skin(COAL, served=1.0)["Light"].max() == 0
-    assert skin(EYE, served=1.0)["Light"][0] > 0.5 and skin(EYE)["Light"].max() == 0
+    for served in (0.0, 1.0):
+        assert skin(EYE, served=served)["Light"][0] > 0.9
+        assert skin(EYE, served=served, rest=(0.8, 0.9, 0.2))["Light"][0] < 0.2
+    # The picture along the eye: from its back, 0, to where it looks out, 1. It is not one flat bright place.
+    _, _, _, _, heat = pictures.strip("eye")  # noqa: B005
+    heat = heat.mean(0)
+    back, rim, middle = (heat[round(t * (len(heat) - 1))] for t in (0.1, 0.65, 0.97))
+    assert back < 0.05 and middle > 0.8 and 0.15 < rim < 0.6 * middle
+
+
+def test_the_players_own_are_white():
     assert skin(CRUST, served=1.0)["Colour"].min() > 1.8 * skin(CRUST)["Colour"].max()
 
 

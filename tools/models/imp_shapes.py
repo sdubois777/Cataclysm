@@ -104,6 +104,7 @@ class Made:
     grown: list = field(default_factory=list)
     hot: list = field(default_factory=list)  # place, how far the heat reaches, how hot
     cold: list = field(default_factory=list)  # place and how far: never hot
+    eyes: list = field(default_factory=list)  # where the coals in the sockets lie
     heavy: str = "r"
 
 
@@ -144,7 +145,7 @@ def _head(one: Imp, m: Made, rng):
     for side in (1, -1):
         # THE BROW and the cheekbone stand far out over deep eye sockets.
         high, thick = rng.uniform(-0.9, 0.7), rng.uniform(0.8, 1.2)
-        f.add(Tube(np.array((h(side * 2.6, 8.6, 4.4), h(side * 5.0, 6.0, 6.6 + high), h(side * 8.4, 0.5, 6.4 + 0.5 * high))), np.array((1.0, 2.2 * thick, 1.7)) * size), 2.2, "head")
+        f.add(Tube(np.array((h(side * 2.6, 8.6, 4.4), h(side * 5.2, 4.2, 6.7 + high), h(side * 8.4, -0.6, 6.2 + 0.5 * high))), np.array((1.0, 2.2 * thick, 1.7)) * size), 2.2, "head")
         f.add(Tube(np.array((h(side * 3.4, 10.5, 0.4), h(side * 8.0, 5.5, -0.2), h(side * 8.2, -2.5, 0.6))), np.array((1.3, 1.9, 1.7)) * size), 1.4, "head")
         torn = one.head == "torn_jaw" and side < 0
         f.add(Tube(np.array((h(side * 6.6, -3, 1.0), h.jaw(side * 6.6, 1.5), h.jaw(side * 5.6, 0.45 * jaw), h.jaw(side * 2.4, 0.96 * jaw))), np.array((2.2, 2.7, 2.3, 1.8)) * size), 1.8, "jaw")
@@ -158,7 +159,9 @@ def _head(one: Imp, m: Made, rng):
         for k in range(5):
             f.add(Cone(h(0, 9 - 4.0 * k, 5.2 + 0.7 * k), h(0.5 * (-1) ** k, 7.0 - 4.2 * k, 9.0 + 0.9 * k), 2.0, 0.9), 1.4, "head")
     for side in (1, -1):
-        f.cut(h.ball((side * 5.6, 7.4, 3.4), (2.6, 3.4, 2.5)), 0.6)
+        # THE SOCKET is open upwards and outwards: the game looks down on them, and the eye has to be seen from there.
+        f.cut(h.ball((side * 5.7, 7.6, 3.6), (2.8, 3.4, 2.7)), 0.6)
+        f.cut(h.ball((side * 6.9, 8.0, 5.4), (2.5, 2.9, 2.6)), 0.9)
         # THE TEMPLES are sunken: from above the skull is narrow behind the brows.
         f.cut(h.ball((side * 7.0, -3.5, 7.2), (2.8, 3.6, 3.0)), 1.2)
         f.cut(h.ball((side * 1.3, jaw - 2.0, 2.9), (0.95, 2.2, 1.3)), 0.4)
@@ -180,11 +183,14 @@ def _head(one: Imp, m: Made, rng):
                 if broken:
                     row, thick = np.array((root, bend * 0.75 + root * 0.25, bend * 0.8 + tip * 0.2)), np.array((1.45, 1.25, 0.95))
                 m.grown.append(Grown("tooth", row, thick, "jaw" if lower else "head", (0.0, 0.55 if broken else 1.0)))
-    # A SMALL HARD BALL in each socket: dark in a living imp, the one ember in a servant.
+    # A COAL in each socket, brightest in the middle.
     for side in (1, -1):
-        eye = h(side * 4.6, 6.0, 3.0)
+        eye = h(side * 5.02, 6.55, 3.42)
         m.cold.append((eye, 7.0))
-        m.grown.append(Grown("eye", np.array((eye + v(0, 1.2, 0), eye, eye + v(0, -1.2, 0))) , np.array((0.9, 1.35, 0.9)), "head"))
+        m.eyes.append(eye)
+        looks = (h(side * 0.62, 0.55, 0.56) - h(0, 0, 0)) / h.size
+        looks /= np.linalg.norm(looks)
+        m.grown.append(Grown("eye", eye + np.outer((-1.7, -0.9, 0.3, 1.3, 1.9), looks), np.array((1.0, 1.6, 1.75, 1.2, 0.35)), "head"))
     _horns(one, m, h, rng)
     m.hot.append((h(0, 6.0, -5.5), 9.0, 1.0))
 
@@ -482,12 +488,20 @@ def colours(m: Made, corners, away, seed) -> np.ndarray:
     # UNEVEN: brightest deep in one place, dead in others and at the edges.
     heat *= np.clip(0.55 + 1.30 * noise(corners, 7, seed + 3) + 0.35 * noise(corners, 2.6, seed + 4), 0.05, 1)
     skull = np.clip(1.5 - np.linalg.norm(corners - JOINTS["head"] - (0, -5, 5), axis=1) / 11, 0, 1)
-    ash = np.clip(0.70 * away[:, 2] - 0.05 + 0.75 * noise(corners, 9, seed + 5) + 0.3 * noise(corners, 3, seed + 6) + 0.32 * skull, 0, 1) * np.clip(open_ * 1.4 - 0.2, 0, 1) * np.clip((corners[:, 2] - 8) / 40, 0.15, 1)
-    # THE HEAD IS THE LIGHTEST PART, so that the eye finds it first: the back keeps less of its ash.
-    ash *= 1 - 0.55 * np.clip((corners[:, 2] - 62) / 16, 0, 1) * (1 - np.clip(skull * 2, 0, 1))
+    ash = np.clip(0.70 * away[:, 2] - 0.05 + 0.75 * noise(corners, 9, seed + 5) + 0.3 * noise(corners, 3, seed + 6), 0, 1) * np.clip(open_ * 1.4 - 0.2, 0, 1) * np.clip((corners[:, 2] - 8) / 40, 0.15, 1)
+    # HEAD AND BODY HAVE ONE COLOUR: the owner's word of 2026-12-23. Dry ash lies thin on all that looks up, thicker only along the upper EDGES of back and brow,
+    # so that the body is read on a dark floor.
+    edge = np.clip((m.field.at(corners - 4.0 * away) / 4.0 + 1 - 0.10) / 0.35, 0, 1) * np.clip(away[:, 2] * 1.6 + 0.1, 0, 1) * np.clip((corners[:, 2] - 45) / 25, 0, 1)
+    ash = np.maximum(0.45 * ash * (1 - 0.8 * skull), (0.85 - 0.30 * skull) * edge * np.clip(0.75 + 0.9 * noise(corners, 5, seed + 9), 0, 1))
     # THE CRUST HAS HELD on the back, the skull and the heavy arm. On the inner sides, the belly and the legs most of it has come off.
     held = 0.30 + 0.48 * away[:, 2] + 0.22 * away[:, 1] + 0.75 * noise(corners, 9, seed + 7) + 0.25 * noise(corners, 3.5, seed + 8)
-    held += 0.45 * np.clip((corners[:, 2] - 70) / 25, -0.8, 1) + 0.35 * near_arm(corners, m.heavy) + 0.5 * skull
+    held += 0.45 * np.clip((corners[:, 2] - 70) / 25, -0.8, 1) + 0.35 * near_arm(corners, m.heavy)
+    held -= 0.62 * np.clip(skull * 1.3, 0, 1)  # as much burnt flesh shows on the head as on the arms
+    # THE EYES' LIGHT falls on what lies round them and is turned to them: the edge of the socket and a little of the cheek.
+    for eye in m.eyes:
+        to = eye - corners
+        far = np.linalg.norm(to, axis=1)
+        heat = np.maximum(heat, 0.30 * np.clip(1 - (far - 1.6) / 5.5, 0, 1) ** 1.6 * np.clip(0.35 + (to * away).sum(1) / np.maximum(far, 1e-6), 0, 1))
     held = np.maximum(held, np.clip(heat * 5, 0, 1))  # what burns is coal, not flesh
     return np.stack((np.clip(open_, 0, 1), heat, ash * (1 - np.clip(heat * 3, 0, 1)), 0.2 + 0.8 * np.clip(held, 0, 1)), 1)
 

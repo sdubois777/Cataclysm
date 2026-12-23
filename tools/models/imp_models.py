@@ -27,7 +27,9 @@ from field import noise, ridges, spline  # noqa: E402
 bpy = kit.bpy
 #: How many triangles the skin has, and how many sides and rows a horn, claw, tooth and eye.
 SKIN = 6200
-ROUND = {"horn": (6, 7), "claw": (5, 4), "tooth": (4, 3), "eye": (6, 3)}
+ROUND = {"horn": (6, 7), "claw": (5, 4), "tooth": (4, 3), "eye": (8, 5)}
+#: How hot the corners of an eye are: so much that the material shows the heat of its picture as it is, middle to edge.
+EYES_HEAT = 1 / 2.3
 #: The pack: ten imps, drawn with this number.
 PACK = shapes.pack(10, 5)
 
@@ -61,9 +63,11 @@ def light_skin(m, most, seed):
     faces = np.array([k.vertices[:] for k in mesh.polygons])
     away = np.array([k.normal[:] for k in mesh.vertices])
     bpy.data.objects.remove(thing)
-    # EACH PART OF THE BODY has its own part of the picture: coals where it burns, the calm skin on the head, broken crust elsewhere.
+    # EACH PART OF THE BODY has its own part of the picture: coals where it burns, a calmer skin of the same colour on the head, broken crust elsewhere.
     middle = corners[faces].mean(1)
     burns = shapes.colours(m, corners, away, seed)[:, 1][faces].mean(1) > 0.06
+    for eye in m.eyes:  # what the eyes shine on is skin and not coal
+        burns &= np.linalg.norm(middle - eye, axis=1) > 9
     head = np.linalg.norm((middle - shapes.JOINTS["head"] - (0, -9, -3)) / (17, 24, 17), axis=1) < 1
     places = np.empty((len(faces), 3, 2))
     for own, box in ((burns, pictures.COALS), (head & ~burns, pictures.CALM), (~head & ~burns, pictures.BROKEN)):
@@ -116,7 +120,7 @@ def body(one: shapes.Imp):
         points, quads, where = light_grown(piece, *how)
         out = points - np.repeat(points.reshape(how[1], how[0], 3).mean(1), how[0], 0)
         what = shapes.colours(m, points, out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9), one.seed)
-        what[:, 1], what[:, 2], what[:, 3] = 0, what[:, 2] * (0.5 if piece.kind == "horn" else 0), piece.kind != "eye"
+        what[:, 1], what[:, 2], what[:, 3] = EYES_HEAT * (piece.kind == "eye"), what[:, 2] * (0.5 if piece.kind == "horn" else 0), piece.kind != "eye"
         mine = np.zeros((len(points), len(shapes.BONES)))
         mine[:, shapes.BONES.index(piece.bone)] = 1
         all_corners.append(points)
@@ -173,7 +177,8 @@ def material(folder, tone="black", burn=1.0, served=0.0):
     # THE CRUST BREAKS OFF PLATE BY PLATE: where it is thin, its cracks show the flesh first. Grown pieces have 1 here and are never bare.
     held = n.fit(n.math("SUBTRACT", known.outputs[1], n.math("MULTIPLY", three(crust["rough_shade_heat"])[2], 0.35)), 0.40, 0.52)
     made = {name: n.mix(bare[name], crust[name], held) for name in crust}
-    rough, shade, crack = three(made["rough_shade_heat"])
+    rough, shade, _ = three(made["rough_shade_heat"])
+    crack = three(crust["rough_shade_heat"])[2]  # the bare flesh does not glow, and beside an eye's strip lies nothing
     red, green, blue = three(made["normal"])
     turned = n.tree.nodes.new("ShaderNodeCombineColor")
     for k, part in enumerate((red, n.math("SUBTRACT", 1.0, green), blue)):
@@ -194,10 +199,15 @@ def material(folder, tone="black", burn=1.0, served=0.0):
     colour = n.mix(colour, (0.27, 0.255, 0.24) if served else (0.150, 0.139, 0.130), n.math("MULTIPLY", n.math("MULTIPLY", lies, n.fit(held, 0, 1, 0.35 + 0.6 * served, 1.0)), 0.9))
     colour = n.mix((0.003, 0.002, 0.002), colour, n.fit(open_, 0.05, 0.6))
     glow = n.math("MULTIPLY", n.math("MULTIPLY", hot, 2.3), crack, clamp=True)
-    glow = n.math("MULTIPLY", glow, n.math("SUBTRACT", 1.0, served))
+    eye = n.fit(known.outputs[1], 0.0, 0.15, 1.0, 0.0)
+    glow = n.math("MULTIPLY", glow, n.math("MAXIMUM", eye, 1.0 - served))
+    lit = n.math("MULTIPLY", n.math("MULTIPLY", hot, 1.0 - served), n.math("SUBTRACT", 1.0, eye))
     n.set(Base_Color=n.mix(colour, (0.01, 0.003, 0.001), glow), Roughness=rough, Normal=way.outputs[0], Specular_IOR_Level=0.35)
-    ember = n.math("MULTIPLY", n.fit(known.outputs[1], 0.0, 0.15, 1.0, 0.0), served)
-    n.set(Emission_Color=n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), glow), Emission_Strength=n.math("ADD", n.math("MULTIPLY", n.math("POWER", glow, 1.3), 3.0 * burn), n.math("MULTIPLY", ember, 4.0)))
+    # WHAT GLOWS, and what its light falls on: the sockets' edges, and the plates over the coals.
+    strong = n.math("MULTIPLY", n.math("POWER", glow, 1.3), n.math("ADD", 3.0, n.math("MULTIPLY", eye, 1.8)))
+    shines = times(n.mix((0.55, 0.018, 0.002), (1.0, 0.26, 0.040), glow), n.tone(strong))
+    falls = times(times(colour, (1.0, 0.22, 0.035)), n.tone(n.math("MULTIPLY", lit, 9.0)))
+    n.set(Emission_Color=n.sum(shines, falls), Emission_Strength=burn)
     return n.material
 
 
@@ -247,6 +257,22 @@ def look_pack(folder, what):
             for far, part in ((800, (0.26, 0.24, 0.74, 0.76)), (500, (0.06, 0.05, 0.94, 0.95))):
                 kit.game_camera(far, (20, 20, 45))
                 kit.picture(folder / f"pack{far}_{floor}.png", (3200, 1800) if far == 800 else (1920, 1080), part)
+    if "eyes" in what:
+        # EACH OF THE FOUR HEADS, turned in eight directions, from the game's camera: from all but behind one eye must be seen.
+        shared.stage(False)
+        first = {one.head: (one, numbers) for one, numbers in reversed(made)}
+        for row, (one, numbers) in enumerate(first.values()):
+            for k in range(8):
+                put("imp", numbers, material(folder, one.tone), stand_of(one), (-350 + 100 * k, 180 - 120 * row, 0), 45 * k)
+        kit.game_camera(800, (0, 0, 45))
+        kit.picture(folder / "eyes.png", (3840, 2160), (0.10, 0.16, 0.90, 0.84))
+    if "heads" in what:
+        for k, (which, place) in enumerate(((0, (70, -190, 115)), (1, (-60, -190, 112)), (2, (95, -175, 118)))):
+            shared.stage(False)
+            one, numbers = made[which]
+            put("imp", numbers, material(folder, one.tone), stand_of(one))
+            kit.camera(place, (0, -18, 62), 24)
+            kit.picture(folder / f"head_{k}.png", (1100, 1100))
     if "fire" in what:
         shared.stage(False)
         for lamp in [k for k in bpy.data.objects if k.type == "LIGHT"]:

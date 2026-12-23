@@ -171,6 +171,19 @@ class Nodes:
         self.put(node.inputs[7], b)
         return node.outputs[2]
 
+    def tone(self, value):
+        """A number as a grey, also above 1."""
+        node = self.tree.nodes.new("ShaderNodeCombineXYZ")
+        for k in range(3):
+            self.put(node.inputs[k], value)
+        return node.outputs[0]
+
+    def sum(self, a, b):
+        node = self.tree.nodes.new("ShaderNodeVectorMath")
+        self.put(node.inputs[0], a)
+        self.put(node.inputs[1], b)
+        return node.outputs[0]
+
     def layer(self, name):
         node = self.tree.nodes.new("ShaderNodeAttribute")
         node.attribute_name = name
