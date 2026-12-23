@@ -6,6 +6,9 @@
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmModelRing.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmVoidSlime.h"
@@ -73,7 +76,7 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 		TestTrue(*(What + TEXT(": it is a designed skill, or what any device or widened strike shows")), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
 		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, Enemy, 300.0f);
 		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
-		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound;
+		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed;
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
 			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);
@@ -111,7 +114,8 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAreaTest, "Cataclysm.VoidLooks.What
 		return Said.IsEmpty() ? 0.0 : Sum / Said.Num();
 	};
 	const TPair<const TCHAR*, EMoment> Rings[] = {{TEXT("Void_Whip_Ultimate"), EMoment::Way}, {TEXT("Void_Whip_Special"), EMoment::Arrive},
-												  {TEXT("Void_AnyStrike"), EMoment::HalfRound}, {TEXT("Void_AnyStrike"), EMoment::AllRound}};
+												  {TEXT("Void_AnyStrike"), EMoment::HalfRound}, {TEXT("Void_AnyStrike"), EMoment::AllRound},
+												  {TEXT("Void_All_Aura"), EMoment::While}};
 	for (const TPair<const TCHAR*, EMoment>& Ring : Rings)
 	{
 		const FCataclysmVoidLook* Row = RowOf(Ring.Key, Ring.Value);
@@ -347,6 +351,52 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSlimeTest, "Cataclysm.VoidLooks.Bla
 	Place.bFromADevice = true;
 	Look.Play(*User, Beckon, EMoment::Way, TEXT("Void"), Place);
 	TestFalse(TEXT("A TRAP'S BECKON PUTS NOTHING ON THE PLAYER"), UCataclysmBodyLayers::Has(*Body, Beckon));
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksAuraTest, "Cataclysm.VoidLooks.FeedingDarksRingDoesNotTurnAndWhatItSwallowsIsGone")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FVector Stood(0.0, 0.0, 96.0);
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(Stood, FRotator::ZeroRotator);
+	ACataclysmImpCharacter* Dead = World->SpawnActor<ACataclysmImpCharacter>(FVector(400.0, 0.0, 96.0), FRotator::ZeroRotator);
+	ACataclysmImpCharacter* Lives = World->SpawnActor<ACataclysmImpCharacter>(FVector(-400.0, 0.0, 96.0), FRotator::ZeroRotator);
+	UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Dead);
+	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: an enemy with abilities"), Its) || !TestNotNull(TEXT("set-up: another"), Lives))
+	{
+		return false;
+	}
+	const FName Aura(TEXT("Void_All_Aura"));
+	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = Stood;
+	Place.RadiusCm = 1000.0f;
+	Place.Body = User;
+	const AActor* Ring = Look.Begin(*User, Aura, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
+	if (!TestNotNull(TEXT("the ring is shown"), Ring))
+	{
+		return false;
+	}
+	TestTrue(TEXT("its middle is in the user"), Ring->GetActorLocation().Equals(Stood, 0.5));
+	const FVector Went(300.0, 200.0, 96.0);
+	User->SetActorLocationAndRotation(Went, FRotator(0.0, 90.0, 0.0));
+	TestTrue(TEXT("IT GOES ALONG"), Ring->GetActorLocation().Equals(Went, 0.5));
+	TestTrue(TEXT("AND DOES NOT TURN"), Ring->GetActorRotation().Equals(FRotator::ZeroRotator, 0.1));
+
+	Its->AddLooseGameplayTag(UCataclysmSkillEffects::DeadTag());
+	for (ACataclysmImpCharacter* Enemy : {Dead, Lives})
+	{
+		Place.At = Enemy->GetActorLocation();
+		Place.Toward = Went;
+		Place.Body = Enemy;
+		Look.Play(*User, Aura, EMoment::Eaten, TEXT("Void"), Place);
+	}
+	TestFalse(TEXT("CONTROL: it is seen until the teeth meet"), Dead->IsHidden());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestTrue(TEXT("WHAT IS SWALLOWED IS GONE"), Dead->IsHidden());
+	TestFalse(TEXT("and one that lives, as a Boss that is bitten does, is not"), Lives->IsHidden());
 	return true;
 }
 

@@ -296,7 +296,9 @@ JAWS = AGE + """
 Told = float4(See, t, saturate(t / 0.16), Left);
 float Gape = smoothstep(0.02, 0.2, t) * (0.94 + 0.06 * sin(Now * 9 + Seed * 9));
 float Bite = saturate((0.40 - Left) / 0.14);
-return Gape * (1 - Bite * Bite);
+// `Shut` KEEPS IT CLOSED but for its lips, which work a little.
+float Lips = saturate(Shut) * (1 - 0.05 * (0.5 + 0.5 * sin(Now * 2.1 + Seed * 40)));
+return Gape * (1 - Bite * Bite) * (1 - Lips);
 """
 #: WHERE THE EYE LOOKS AND HOW FAR IT IS OPEN. It opens slowly, looks about in small jumps, and shuts. `Look` is up and to the side, in degrees.
 LIDS = AGE + """
@@ -494,7 +496,10 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
     def row(at):
         return g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at)
 
-    timed = code(g, timing, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR), *extra))
+    told = {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}
+    if "Shut" in timing:
+        told["Shut"] = code(g, "return Shape.z;", {"Shape": has["Shape"]}, ONE)
+    timed = code(g, timing, told, ONE, (("Told", FOUR), *extra))
     opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
                             **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
     # THE ONLY OUTPUT OF A NODE HAS NO NAME; beside others it is called "return".

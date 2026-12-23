@@ -148,7 +148,7 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
 		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
 		Piece.Stands = Stands(*World, Ask);
-		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole)
+		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.bInTheFloor)
 		{
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
@@ -160,8 +160,12 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
 		Piece.LengthCm = Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
 		Piece.SizeCm = Ask.SizeCm;
-		// WHAT A TEAR IS TOLD HERE IS HOW FAR ROUND IT RUNS.
+		// WHAT A TEAR IS TOLD HERE IS HOW FAR ROUND IT RUNS, and a mouth how far it stays shut.
 		Piece.Bend = Ask.Form == ECataclysmVoidForm::Tear ? FMath::DegreesToRadians(Ask.RoundDegrees) : Ask.Bend;
+		if (Ask.Form == ECataclysmVoidForm::Mouth)
+		{
+			Piece.Bend = Ask.Shut;
+		}
 		Piece.SeeThrough = Ask.SeeThrough;
 	}
 	ACataclysmModelLook* Made = ACataclysmModelLook::Show(User, Pieces, Holds);

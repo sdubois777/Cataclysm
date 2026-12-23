@@ -61,6 +61,12 @@ struct FCataclysmVoidFormAsk
 	 *  looks exactly there. */
 	bool bOutOfABody = false;
 
+	/** It lies in the floor, whatever height `At` says. An arm that comes out of the floor and a hole always do. */
+	bool bInTheFloor = false;
+
+	/** FOR A MOUTH, from 0 to 1: how far it stays shut. At 1 only its lips move. */
+	float Shut = 0.0f;
+
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
 };

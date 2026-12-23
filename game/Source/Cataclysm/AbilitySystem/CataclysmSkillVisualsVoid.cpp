@@ -1,5 +1,6 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
@@ -30,11 +31,13 @@ namespace CataclysmSkillVisualsVoidFile
 	constexpr const TCHAR* Stain = TEXT("/Game/Effects/Systems/Skills/NS_Void_Stain.NS_Void_Stain");
 	constexpr const TCHAR* Ripple = TEXT("/Game/Effects/Systems/Skills/NS_Void_Ripple.NS_Void_Ripple");
 	constexpr const TCHAR* Climb = TEXT("/Game/Effects/Systems/Skills/NS_Void_Climb.NS_Void_Climb");
+	constexpr const TCHAR* Drink = TEXT("/Game/Effects/Systems/Skills/NS_Void_Drink.NS_Void_Drink");
 	constexpr float SplashBodyCm = 180.0f;
 	/** For a blow that comes several times a second: the same, smaller. */
 	constexpr float QuietSplashBodyCm = 260.0f;
 	constexpr float BurstRadiusCm = 100.0f;
 	constexpr float StainLengthCm = 400.0f;
+	constexpr float DrinkLengthCm = 400.0f;
 	constexpr float RippleRadiusCm = 1500.0f;
 
 	/** How long the look of a hold on the feet lasts: as long as Pounce and Snatch hold. */
@@ -106,8 +109,8 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Three small arms round the feet of an enemy that is held. */
-	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	/** Three small arms round the feet of an enemy that is held. Nought seconds is until it is ended. */
+	void HoldTheFeetFor(const FScene& Scene, FParts& Parts, float Seconds)
 	{
 		const AActor* Held = Scene.Place.Body;
 		if (!Held)
@@ -123,9 +126,18 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, Held->GetActorLocation() + Out * (Round + 12.0), Held->GetActorLocation(),
-																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), HeldSeconds, Index * 0.05f));
+																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), Seconds, Index * 0.05f));
 			Arm.Bend = 2.4f;
 		}
+	}
+	void HoldTheFeet(const FScene& Scene, FParts& Parts)
+	{
+		HoldTheFeetFor(Scene, Parts, HeldSeconds);
+	}
+	/** Grasping Dark: for as long as the enemy is crippled and splintered by it. */
+	void HoldTheFeetUntilItEnds(const FScene& Scene, FParts& Parts)
+	{
+		HoldTheFeetFor(Scene, Parts, 0.0f);
 	}
 
 	/** Splinters in the body for as long as it carries the Void Splinter. */
@@ -310,6 +322,42 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
+	// ---------------------------------------------------------------- the aura, with any weapon
+
+	/** Feeding Dark: small, closed mouths in the floor along the edge of what it reaches. They go along under the floor with whoever carries it. */
+	void MouthsAlongTheEdge(const FScene& Scene, FParts& Parts)
+	{
+		constexpr double ApartCm = 430.0;
+		const double Reach = Scene.Place.RadiusCm * 0.97;
+		const int32 Mouths = FMath::Clamp(FMath::RoundToInt32(2.0 * UE_DOUBLE_PI * Reach / ApartCm), 8, 24);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Holds.On = Scene.On;
+		Part.Holds.bKeepsItsDirection = true;
+		for (int32 Index = 0; Index < Mouths; ++Index)
+		{
+			const FVector At = Scene.Place.At + FVector::ForwardVector.RotateAngleAxis((Index + 0.3 * FMath::FRand()) * 360.0 / Mouths, FVector::UpVector) * Reach;
+			FCataclysmVoidFormAsk& Mouth = Part.Asks.Add_GetRef(Form(EForm::Mouth, At, At + FVector::UpVector * 100.0, 22.0f, FMath::FRandRange(48.0f, 60.0f),
+																	 /*Seconds=*/0.0f, FMath::FRand() * 0.4f));
+			Mouth.bOutOfABody = Mouth.bInTheFloor = true;
+			Mouth.Shut = 0.92f;
+		}
+	}
+
+	/** Feeding Dark: the mouth under one that dies opens and swallows it. At a living Boss it snaps once, small. */
+	void SwallowedFromBelow(const FScene& Scene, FParts& Parts)
+	{
+		const AActor* Fed = Scene.Place.Body;
+		const bool bLives = Fed && !UCataclysmSkillEffects::IsDead(Fed);
+		const double Round = RadiusOf(Fed);
+		// A BOSS'S IS BESIDE ITS FEET, on the user's side, where it is seen.
+		const FVector ToTheUser = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+		const FVector At = Scene.Place.At + (bLives ? ToTheUser * (Round + 30.0) : FVector::ZeroVector);
+		const double WideCm = bLives ? 80.0 : FMath::Clamp(Round * 4.2, 130.0, 420.0);
+		FCataclysmVoidFormAsk& Mouth = Parts.AddDefaulted_GetRef().Asks.Add_GetRef(
+			Form(EForm::Mouth, At, At + FVector::UpVector * 100.0, static_cast<float>(WideCm * 0.5), static_cast<float>(WideCm), 0.6f));
+		Mouth.bOutOfABody = Mouth.bInTheFloor = true;
+	}
+
 	// ---------------------------------------------------------------- what a trap or a gadget shows, and a widened strike
 
 	/** An eye on the device that looks at what it strikes. */
@@ -386,6 +434,9 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Movement"), EMoment::Leave, Burst, ESize::Radius, BurstRadiusCm, 3},
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 3},
 		{TEXT("Void_Whip_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+
+		// THE AURA, with any weapon.
+		{TEXT("Void_All_Aura"), EMoment::Eaten, Drink, ESize::Length, DrinkLengthCm, 6},
 	};
 
 	/** AND THE SEVEN FORMS. */
@@ -407,6 +458,7 @@ namespace CataclysmSkillVisualsVoidFile
 
 		{TEXT("Void_Whip_Basic"), EMoment::Way, &OneLash, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::While, &ArmsFeelingAround, EForm::Arm, EForm::Count, 0.5f},
+		{TEXT("Void_Whip_Support"), EMoment::Cursed, &HoldTheFeetUntilItEnds, EForm::Arm},
 		{TEXT("Void_Whip_Support"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 		{TEXT("Void_Whip_Heavy"), EMoment::Way, &ThreeLashes, EForm::Arm},
 		{TEXT("Void_Whip_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
@@ -419,6 +471,9 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Whip_Special"), EMoment::Hit, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+
+		{TEXT("Void_All_Aura"), EMoment::While, &MouthsAlongTheEdge, EForm::Mouth},
+		{TEXT("Void_All_Aura"), EMoment::Eaten, &SwallowedFromBelow, EForm::Mouth},
 	};
 }
 

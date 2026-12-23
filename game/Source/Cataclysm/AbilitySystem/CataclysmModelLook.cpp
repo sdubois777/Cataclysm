@@ -107,7 +107,8 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 #if !UE_BUILD_SHIPPING
 	FWatch Watch;
 #endif
-	const FTransform At(ToDraw[0].Stands.GetLocation());
+	// ONE THAT DOES NOT TURN HAS ITS OWN MIDDLE IN THE BODY'S, or its middle would run round that.
+	const FTransform At(Holds.On && Holds.bKeepsItsDirection ? Holds.On->GetComponentLocation() : ToDraw[0].Stands.GetLocation());
 	UCataclysmModelLookStore* Store = World->GetSubsystem<UCataclysmModelLookStore>();
 	ACataclysmModelLook* Made = Store ? Store->Take(Kinds) : nullptr;
 	const bool bUsedAgain = Made != nullptr;
@@ -144,6 +145,7 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 	{
 		Made->SetLifeSpan(LongestSeconds + 0.1f);
 	}
+	Made->GetRootComponent()->SetUsingAbsoluteRotation(Holds.bKeepsItsDirection);
 	if (Holds.On)
 	{
 		Made->AttachToComponent(Holds.On, FAttachmentTransformRules::KeepWorldTransform, Holds.Bone);

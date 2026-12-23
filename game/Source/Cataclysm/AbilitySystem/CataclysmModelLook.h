@@ -52,6 +52,9 @@ struct FCataclysmModelHold
 	/** It lets go as it begins to end, for what falls off a body and lies where it fell. By `Close` or `BreakIntoDots`, by the body's death or
 	 *  destruction, or `ClosingSeconds` before its own time is over. */
 	bool bStaysWhereItEnds = false;
+
+	/** It goes along with the middle of what it hangs on and DOES NOT TURN WITH IT, for a ring round one that turns all the time. Not for a bone. */
+	bool bKeepsItsDirection = false;
 };
 
 /** What one drawn thing of a look is made of. Those with the same are drawn together. */

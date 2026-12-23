@@ -19496,8 +19496,13 @@ int32 UCataclysmAuraSkill::NoteWhatBossesLost(const TArray<AActor*>& InsideNow)
 			continue;
 		}
 		// ONLY WHAT IT LOST WHILE INSIDE: a Boss that has just come in is measured now and pays from here on.
-		Times += Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy),
-												Params.BossHealthStepPercent);
+		const int32 Steps = Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy),
+														   Params.BossHealthStepPercent);
+		Times += Steps;
+		if (const AActor* Self = Steps > 0 ? Avatar() : nullptr)
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Boss->GetActorLocation(), Self->GetActorLocation(), Boss);
+		}
 		Now.Add(Enemy);
 	}
 	BossesInside = MoveTemp(Now);
@@ -19847,6 +19852,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 			? Boss->NoteHealthForFeedingDark(0.0f, /*bLostInside=*/true, Params.BossHealthStepPercent)
 			: 0;
 		Feed(1 + LastSteps);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Notice.Location, Self->GetActorLocation(), Victim);
 	}
 
 	if (Params.BurnPassesOnDeath <= 0.0f)

@@ -12,7 +12,7 @@ its own. Black alone is lost on a dark floor (seen on the pictures of the first 
 ALL OF IT STAYS LOW OR IS GONE IN 0.6 SECONDS, but for spots on the floor, so that no warning is hidden.
 
 NS_Void_Splash is made for a body 180 cm high, has its middle at the body's middle, and flies off along its own -X: back toward whoever struck.
-NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 100 cm from its middle on the floor. NS_Void_Stain runs 400 cm along its own X on the floor. NS_Void_Ripple reaches 1,500 cm.
+NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 100 cm from its middle on the floor. NS_Void_Stain and NS_Void_Drink run 400 cm along their own X on the floor. NS_Void_Ripple reaches 1,500 cm.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
 """
 from __future__ import annotations
@@ -49,6 +49,9 @@ BACK = f"float3(-cos(({ALONG} - 0.5) * 2.6), sin(({ALONG} - 0.5) * 2.6), 0.0)"
 
 #: And to the side of +X, for what is spat at an enemy.
 AHEAD = BACK.replace("-cos", "cos")
+
+#: What the light under the floor has passed, at its own pace.
+UNDER = f"(Particles.Age < {ALONG} * 0.3 ? 0.0 : 1.0)"
 
 SYSTEMS = {
     "NS_Void_Splash": {
@@ -106,6 +109,23 @@ SYSTEMS = {
                    "at": f"float3({ALONG} * 400.0, (rand(2.0) - 1.0) * 14.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("5.0"), "follows": True,
                    "speed": "float3(rand(60.0), 0.0, 20.0 + rand(40.0))", "drag": 1.5, "along": True, "size": f"float2({THICK}, {THICK})",
                    "colour": f"{VIOLET} * 1.2", "alpha": f"{PASSED} * (1.0 - {{age}})", "grow": "1.0 - 0.5 * {age}"},
+    },
+    "NS_Void_Drink": {
+        # WHAT THE AURA TAKES FROM THE DEAD: a violet light that runs under the floor to the user in 0.3 seconds, whatever the way, and goes in.
+        "Dark": {"material": FILM, "burst": 1, "life": (0.75, 0.75), "wide": (150, 150), "tall": (120, 120), "at": "float3(0.0, 0.0, 1.0)", "floor": True, "tilt": 180,
+                 "size": f"float2({THICK}, {THICK})", "colour": SLIME, "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age} * {age}", "behind": True},
+        "Head": {"material": "MI_FX_Glow", "burst": 1, "life": (0.3, 0.3), "wide": (80, 80), "tall": (56, 56), "at": "float3(0.0, 0.0, 1.5)", "floor": True,
+                 "speed": "float3(1333.0, 0.0, 0.0)", "follows": True, "size": f"float2({THICK}, {THICK})", "colour": f"{VIOLET} * 1.5",
+                 "alpha": "min(1.0, {age} * 6.0)", "grow": "0.8 + 0.3 * {age}"},
+        "Wake": {"material": "MI_FX_Glow", "burst": 26, "life": (0.62, 0.62), "wide": (58, 84), "tall": (22, 34),
+                 "at": f"float3({ALONG} * 400.0, (rand(2.0) - 1.0) * 6.0 * {effects.BESIDE}, 1.5)", "follows": True, "floor": True,
+                 "size": f"float2({THICK}, {THICK})", "colour": f"{VIOLET} * 0.55", "alpha": f"{UNDER} * pow(max(0.0, 1.0 - {{age}}), 2.0)", "grow": "1.0 - 0.5 * {age}"},
+        "Motes": {"material": "MI_FX_Ember", "burst": 10, "life": (0.45, 0.7), "wide": (2, 4), "tall": (8, 15),
+                  "at": f"float3({ALONG} * 400.0, (rand(2.0) - 1.0) * 12.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("4.0"), "follows": True,
+                  "speed": "float3(rand(90.0), 0.0, 25.0 + rand(45.0))", "drag": 1.8, "along": True, "size": f"float2({THICK}, {THICK})",
+                  "colour": f"{VIOLET} * 1.1", "alpha": f"{UNDER} * (1.0 - {{age}})", "grow": "1.0 - 0.6 * {age}"},
+        "In": {"material": "MI_FX_Glow", "burst": 1, "after": 0.29, "life": (0.11, 0.11), "wide": (120, 120), "tall": (90, 90), "at": "float3(400.0, 0.0, 1.5)", "follows": True,
+               "floor": True, "size": f"float2({THICK}, {THICK})", "colour": f"{VIOLET} * 1.3", "alpha": "1.0 - {age}", "grow": "1.0 - 0.6 * {age}"},
     },
     "NS_Void_Ripple": {
         # LOW AND FAST over the floor as far as the wave arms traps, out of one lump that bursts where it begins.

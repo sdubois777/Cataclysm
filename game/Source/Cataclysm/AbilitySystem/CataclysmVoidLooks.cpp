@@ -5,9 +5,13 @@
 
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmModelRing.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
+#include "Algo/AnyOf.h"
+#include "Algo/Find.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 
 namespace CataclysmVoidLooksFile
 {
@@ -19,7 +23,8 @@ namespace CataclysmVoidLooksFile
 	/** Whether it is on an enemy, of which one use may reach forty. */
 	bool IsOnAnEnemy(EMoment Moment)
 	{
-		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten;
+		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten
+			|| Moment == EMoment::Cursed;
 	}
 
 	/** One that is shown, and since which frame. */
@@ -88,8 +93,39 @@ namespace CataclysmVoidLooksFile
 		return First;
 	}
 
+	/** WHAT A MOUTH HAS SWALLOWED IS GONE, and does not play its death to the end beside it: so long after the moment `Eaten` the teeth meet
+	 *  (`CataclysmSkillVisualsVoid.cpp` gives the mouths their times). */
+	struct FSwallows
+	{
+		const TCHAR* SkillRow;
+		float AfterSeconds;
+	};
+	constexpr FSwallows Swallows[] = {{TEXT("Void_Fist_Support"), 0.14f}, {TEXT("Void_Fist_Ultimate"), 0.14f}, {TEXT("Void_All_Aura"), 0.34f}};
+
+	void HideWhatIsSwallowed(const UWorld& World, FName SkillRow, const AActor* Body)
+	{
+		const FSwallows* Its = Algo::FindByPredicate(Swallows, [SkillRow](const FSwallows& One) { return SkillRow == FName(One.SkillRow); });
+		if (!Its || !Body)
+		{
+			return;
+		}
+		FTimerHandle Shut;
+		World.GetTimerManager().SetTimer(Shut, FTimerDelegate::CreateLambda([Whom = TWeakObjectPtr<AActor>(const_cast<AActor*>(Body))]
+		{
+			// A LIVING BOSS IS ONLY BITTEN by the aura.
+			if (AActor* Eaten = Whom.Get(); Eaten && UCataclysmSkillEffects::IsDead(Eaten))
+			{
+				Eaten->SetActorHiddenInGame(true);
+			}
+		}), Its->AfterSeconds, /*bLoop=*/false);
+	}
+
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
+		if (Moment == EMoment::Eaten && Algo::AnyOf(Swallows, [SkillRow](const FSwallows& One) { return SkillRow == FName(One.SkillRow); }))
+		{
+			return true;
+		}
 		const bool bSlime = FCataclysmVoidSlime::Rows().ContainsByPredicate([&](const FCataclysmVoidSlimeRow& Row)
 		{ return SkillRow == FName(Row.SkillRow) && (!Moment.IsSet() || *Moment == Row.Moment); });
 		return bSlime || FCataclysmVoidLooks::Rows().ContainsByPredicate([&](const FCataclysmVoidLook& Row)
@@ -121,6 +157,10 @@ namespace CataclysmVoidLooksFile
 		if (!Place.bFromADevice)
 		{
 			FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored);
+		}
+		if (World && Moment == EMoment::Eaten)
+		{
+			HideWhatIsSwallowed(*World, SkillRow, Place.Body);
 		}
 		for (const FCataclysmVoidLook& Row : FCataclysmVoidLooks::Rows())
 		{
