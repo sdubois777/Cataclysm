@@ -348,6 +348,9 @@ void ACataclysmPsykerCharacter::PlayThePendingClip()
 			PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
 							  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
 		}
+		// WHAT IS LEFT OF IT AFTER THE BLOW ENDS ONCE THE PSYKER WALKS, about 1.1 s of Mind Lash's and 1.8 s of Hurled Ruin's.
+		// NOT THE DIVE'S, in which it flies.
+		bWindUpsClipPlays = !bDive;
 	}
 }
 
@@ -1511,6 +1514,7 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 		}
 		PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
 						  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
+		bWindUpsClipPlays = true;
 		return;
 	}
 	case MindRainAbility:
@@ -1591,6 +1595,7 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 		}
 		PlayOneShotAtRate(PsychicCollapseAnimation.Get(),
 						  StrikeAlignedPlayRate(PsychicCollapseStrikeSeconds, WindUp, MinimumPlayRate, MaximumPlayRate));
+		bWindUpsClipPlays = true;
 		return;
 	}
 	default:

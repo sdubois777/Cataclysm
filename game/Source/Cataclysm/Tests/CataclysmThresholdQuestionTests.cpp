@@ -191,6 +191,13 @@ bool FCataclysmThresholdQuestionWordsAndWhatComesOff::RunTest(const FString& Par
 						   "character is placed in the dungeon and hunts the player: same class, same level, same "
 						   "equipment, same skills. If the double kills the player, the run is lost.")));
 
+	// IN A PRACTICE FIGHT NO RUN IS LOST, and the question said it was until 2026-12-23.
+	Crossing.bPracticeFight = true;
+	const FString InPractice = UCataclysmWearing::ThresholdQuestion(TEXT("Iron Sabatons"), Crossing);
+	TestTrue(TEXT("in a practice fight the double ends the practice fight"),
+			 InPractice.EndsWith(TEXT("If the double kills the player, the practice fight is over.")));
+	TestFalse(TEXT("and no run"), InPractice.Contains(TEXT("the run is lost")));
+
 	// WHAT COMES OFF IS SUBTRACTED: a two-handed weapon over two one-handed ones takes both off.
 	{
 		FCarriedAndWorn Character;

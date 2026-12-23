@@ -108,6 +108,12 @@ struct CATACLYSM_API FCataclysmWeaponSkill
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Weapon Skill")
 	FName RowName;
 
+	/**
+	 * The name its own effects and movements stand under when it has no row: `Demonic_Dagger_Basic` for the basic attack of
+	 * a Dagger that carries Demonic. NOT `RowName`, which a skill's experience is kept under. 2026-12-22.
+	 */
+	FName LooksName;
+
 	/** The row's weapon type, "All" for an Aura. The basic attack's is its weapon's. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Weapon Skill")
 	FString WeaponType;

@@ -28,11 +28,6 @@ static const FCataclysmSoundCue GCataclysmSoundTable[] = {
 	{TEXT("Combat_Hit"), ECataclysmSoundBus::Combat,
 	 TEXT("/Game/Sounds/SFX_Hit_"), TEXT("01 02 03 04"),
 	 0.22f, -16.1f, 0.0f, 0.05f},
-	// THE HIT SOUND UNTIL 2026-12-22. NOTHING IN THE GAME ASKS FOR IT: it is here for the project owner to compare with the
-	// one above through `Cataclysm.PlaySound`. Whichever they do not choose is removed.
-	{TEXT("Combat_HitShockwave"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Vefects/Easy_Shockwaves_VFX/Audio/Waves/SFX_Vefects_Shockwave_"), TEXT("04_500ms 05_500ms 07_500ms"),
-	 0.52f, -6.7f, 0.0f, 0.05f},
 
 	// The player uses a skill, whether it hits anything or not. Each at once, and with no least time between two, so that
 	// every use is heard. 8 dB under the blow that follows, which comes within 0.16 s. Which one: `FCataclysmSoundCues::UseOf`.

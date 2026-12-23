@@ -10,7 +10,10 @@ git history.
 WHAT IS HELD. The repository's workbook holds the three corrected sentences. Taken out by the script's own
 `take_out`, `--check` reports work pending and writes nothing; a run writes them back, reproducing the repository's
 Weapon Skills sheet value for value; a second run writes nothing; a cell holding some third value is refused with
-nothing saved. And the five unbuilt auras keep the drain sentence, because the owner's scope is Demonic, War and Death.
+nothing saved. And the five unbuilt auras kept the drain sentence, because the owner's scope was Demonic, War and Death.
+
+SINCE 2026-12-23 THE FOUR THAT STILL SAID IT SAY THAT THEY RESERVE MANA, by `tools/reapply_bug_batch_9_workbook.py`: no aura
+has drained any since 2026-11-27.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_aura_sentences_2026_12_05 as script  # noqa: E402
 
-UNBUILT_AURAS = ("Exposing Light", "Miasma", "Unreason", "Gnawing Want")
+LATER_AURAS = ("Exposing Light", "Miasma", "Unreason", "Gnawing Want")
 
 
 def _description(path: pathlib.Path, name: str) -> str:
@@ -45,6 +48,6 @@ def test_only_the_last_sentence_differs():
         assert before.removesuffix(script.OLD_SENTENCE) == after.removesuffix(script.NEW_SENTENCE)
 
 
-def test_the_four_unbuilt_auras_still_say_they_drain():
-    for name in UNBUILT_AURAS:
-        assert _description(script.WORKBOOK, name).endswith(script.OLD_SENTENCE), name
+def test_the_four_others_say_they_reserve_too():
+    for name in LATER_AURAS:
+        assert _description(script.WORKBOOK, name).endswith(script.NEW_SENTENCE), name

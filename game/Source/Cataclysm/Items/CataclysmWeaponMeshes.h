@@ -51,6 +51,9 @@ public:
 	/** Loads DT_WeaponMeshes, saying loudly in the log when it cannot. */
 	static const UDataTable* LoadTable();
 
+	/** Every mesh the table names, once each, so that a change of weapon in a fight has nothing to load. */
+	static TArray<FString> AllAssetPaths(const UDataTable* Table);
+
 	/**
 	 * The mesh a base draws, and the scale to draw it at.
 	 *

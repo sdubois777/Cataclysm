@@ -350,7 +350,7 @@ bool FCataclysmTheAnimationGraphRunsAndReadsTheCreaturesSpeed::RunTest(const FSt
 	// issue #430 and recorded in game/Data/animation_graph_readings.json:
 	//
 	//     bMoving  = ground speed > 10
-	//     bChasing = ground speed > 375
+	//     bChasing = ground speed > 290
 	//
 	// Written here as literals on purpose. This test is the other end of that
 	// reading: the record says what the asset contains, and this says the
@@ -366,7 +366,7 @@ bool FCataclysmTheAnimationGraphRunsAndReadsTheCreaturesSpeed::RunTest(const FSt
 	const FCase Cases[] = {
 		{TEXT("standing still"), 0.0f, false, false},
 		{TEXT("wandering at its designed walk speed"), 250.0f, true, false},
-		{TEXT("chasing at its designed chase speed"), 500.0f, true, true},
+		{TEXT("chasing at its designed chase speed"), 330.0f, true, true},
 	};
 
 	for (const FCase& Case : Cases)

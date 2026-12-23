@@ -58,6 +58,7 @@
 #include "Dungeon/CataclysmGuideFootprints.h"
 // Demonic Guide's tether to a strayed player, 2026-12-02.
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -3687,7 +3688,10 @@ void ACataclysmDungeonGameMode::ChooseTheFloorsCommander()
 	ACataclysmEnemyCharacter* Highest = nullptr;
 	for (ACataclysmEnemyCharacter* Enemy : FloorEnemies)
 	{
-		if (!IsValid(Enemy) || !DungeonGameModeMayHoldAPart(Enemy))
+		// NOT THE BODY OF ONE JUST KILLED NOR ONE THE PLAYER HAS TAKEN: since 2026-12-23 this is also asked in the middle
+		// of a floor, when the Commander has run away (Morale Break).
+		if (!IsValid(Enemy) || !DungeonGameModeMayHoldAPart(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)
+			|| DungeonGameModeIsAPlayersFollower(Enemy))
 		{
 			continue;
 		}
@@ -4050,25 +4054,26 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::PlaceStairs()
 
 	Stairs->PlaceAt(CurrentFloor->ExitWorld());
 	Stairs->StartWatching();
-	StandTheStairsClearOfTheVoidNexus();
+	StandTheStairsClearOfTheBoss();
 
 	return Stairs;
 }
 
-void ACataclysmDungeonGameMode::StandTheStairsClearOfTheVoidNexus()
+void ACataclysmDungeonGameMode::StandTheStairsClearOfTheBoss()
 {
 	if (!IsValid(Stairs))
 	{
 		return;
 	}
-	// WHILE IT STANDS, because its wedges, rings and shots begin on the floor found under it, and solid steps would be that
-	// floor, 60 cm up. They would also stop whoever its pull draws in short of its body.
+	// WHILE THE BOSS STANDS, because its wedges, rings and shots begin on the floor found under it, and solid steps would be
+	// that floor, 60 cm up: a Warlord's attack begun before he had walked off them was marked in the air. They would also
+	// stop whoever the Nexus's pull draws in short of its body.
 	//
 	// AND NOT SOLID AFTERWARDS EITHER: the player can be standing against its body as it dies, which is within the lowest
 	// step, and steps that turned solid round them would lift them or hold them fast. Nothing is lost by it: they take the
 	// player at `ACataclysmDungeonStairs::ReachCm`, which is as far from the middle as the lowest step's sides.
 	// THE ROOM IS ASKED AND NOT THE BOSS: a load after its death puts no boss back.
-	const bool bItsRoom = CurrentFloor && CurrentFloor->IsNexusRoom();
+	const bool bItsRoom = CurrentFloor && CurrentFloor->IsACataclysmsRoom();
 	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
 	Stairs->SetActorEnableCollision(!bItsRoom);
 }
@@ -4107,6 +4112,32 @@ FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
 		}
 	}
 	return Best;
+}
+
+void ACataclysmDungeonGameMode::AskAPlayerOnTheStairsToStepOff(const APawn* Standing)
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
+	if (IsValid(Stairs) && Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+}
+
+void ACataclysmDungeonGameMode::NoteTheLootHasFallen(const ACataclysmEnemyCharacter& Dead)
+{
+	const UWorld* World = Dead.GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const TActorIterator<ACataclysmDungeonGameMode> Mode(World);
+	if (Mode && Mode->CataclysmBoss.Get() == &Dead)
+	{
+		const int32 Moved = Mode->MoveDropsOutOfTheStairsReach();
+		UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: %d of the boss's drops moved out of the stairs' reach"), Moved);
+	}
 }
 
 int32 ACataclysmDungeonGameMode::MoveDropsOutOfTheStairsReach()
@@ -4173,14 +4204,7 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwel
 	const FVector Where = CurrentFloor->WorldOfCell(Cell);
 	Stairs->PlaceAt(Where);
 
-	// A PLAYER ALREADY STANDING THERE IS NOT TAKEN OUT, because the stairs take the player on contact: they step off,
-	// and the next time they step on, they leave.
-	const APlayerController* Controller = World->GetFirstPlayerController();
-	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
-	if (Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
-	{
-		Stairs->RequireThePlayerToLeaveFirst();
-	}
+	AskAPlayerOnTheStairsToStepOff(Standing);
 
 	// AND NO DROP IS LEFT WITHIN THE STAIRS' REACH, for the same reason.
 	const int32 Moved = MoveDropsOutOfTheStairsReach();
@@ -4309,6 +4333,14 @@ void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Pl
 void ACataclysmDungeonGameMode::StepTheReaper()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
+
+	// ITS FILES ARE ASKED FOR ON THE FLOOR'S FIRST BEAT, OR A LOAD'S, and load behind the fight until it appears: loaded as it
+	// appeared, they stopped the game. Once for as long as the game runs, because what is asked for is kept.
+	if (!bTheReapersFilesAskedFor)
+	{
+		bTheReapersFilesAskedFor = true;
+		FCataclysmReadyAssets::LoadAhead(ACataclysmWraithCharacter::WhatTheReaperAppearsWith(), /*bWait=*/false);
+	}
 
 	// THE FLOOR'S OWN SECONDS, counted on the beat as Death's Embrace counts them, so a
 	// floor change puts the clock back by putting the count back.
@@ -5910,20 +5942,14 @@ void ACataclysmDungeonGameMode::StepPlagueHarbingers(
 	}
 }
 
-void ACataclysmDungeonGameMode::NoteDeathForPlagueHarbingers(const FCataclysmDeathNotice& Notice)
+bool ACataclysmDungeonGameMode::CleanseTheTrailOf(ACataclysmEnemyCharacter* Harbinger)
 {
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	// ANY DEATH OF A HARBINGER, whoever or whatever caused it.
-	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	const int32 Which = PlagueHarbingerTrails.IndexOfByPredicate(
-		[Fallen](const FPlagueHarbingerTrail& Trail) { return Fallen && Trail.Harbinger.Get() == Fallen; });
+		[Harbinger](const FPlagueHarbingerTrail& Trail) { return Harbinger && Trail.Harbinger.Get() == Harbinger; });
 	if (Which == INDEX_NONE)
 	{
-		return;
+		return false;
 	}
-
-	// ITS TRAIL IS CLEANSED.
 	for (const TWeakObjectPtr<ACataclysmGroundZone>& Patch : PlagueHarbingerTrails[Which].Patches)
 	{
 		if (ACataclysmGroundZone* Standing = Patch.Get())
@@ -5932,7 +5958,20 @@ void ACataclysmDungeonGameMode::NoteDeathForPlagueHarbingers(const FCataclysmDea
 		}
 	}
 	PlagueHarbingerTrails.RemoveAt(Which);
-	Fallen->bPlagueHarbinger = false;
+	Harbinger->bPlagueHarbinger = false;
+	return true;
+}
+
+void ACataclysmDungeonGameMode::NoteDeathForPlagueHarbingers(const FCataclysmDeathNotice& Notice)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// ANY DEATH OF A HARBINGER, whoever or whatever caused it.
+	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
+	if (!CleanseTheTrailOf(Fallen))
+	{
+		return;
+	}
 
 	// AND THE LIVING CREATURES NEAR IT ARE WEAKENED, by the Weaken row of
 	// `game/Data/StatusEffects.csv` at its own strength and duration, given in the name of
@@ -7772,7 +7811,10 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss died on floor %d; the stairs are open"),
 		   FloorNumber);
-	StandTheStairsClearOfTheVoidNexus();
+	StandTheStairsClearOfTheBoss();
+	// A PLAYER WHO FOUGHT IT IN THE MIDDLE STANDS ON THE WAY OUT NOW, and would be taken from the boss's loot at the next
+	// look, a quarter of a second away. Its loot is moved once all of it has fallen: `NoteTheLootHasFallen`.
+	AskAPlayerOnTheStairsToStepOff();
 	RefreshFloorModifierPanel();
 
 	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,
@@ -9653,6 +9695,8 @@ void ACataclysmDungeonGameMode::StepMoraleBreak(ACataclysmPlayerCharacter* Playe
 					}
 				}
 				Group.bReturned = true;
+				// AND A COMMANDER AMONG THEM when the whole floor had run and none was left to be one.
+				ChooseTheFloorsCommander();
 				UE_LOG(LogCataclysm, Log, TEXT("Morale Break: group %d is back, %d creatures"), Group.Group, Back);
 			}
 			continue;
@@ -9695,9 +9739,14 @@ void ACataclysmDungeonGameMode::StepMoraleBreak(ACataclysmPlayerCharacter* Playe
 				continue;
 			}
 			Group.Escaped.Emplace(Kind, Creature->RarityStep);
+			// A PLAGUE HARBINGER THAT LEAVES TAKES ITS TRAIL WITH IT, as one that dies does.
+			CleanseTheTrailOf(Creature);
 			Creature->Destroy();
 		}
 		Group.Panicked.Reset();
+		// AND WHEN THE FLOOR'S COMMANDER RAN AWAY THE NEXT HIGHEST TAKES ITS PLACE, or March of Progress would have no armour
+		// left to earn here. It asks itself whether one still stands or was already paid for.
+		ChooseTheFloorsCommander();
 		Group.bFlightOver = true;
 		// NOTHING ESCAPED, NOTHING COMES BACK.
 		Group.bReturned = Group.Escaped.IsEmpty();
@@ -20714,6 +20763,8 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
+	// MARCH OF PROGRESS: THIS FLOOR'S COMMANDER KILLED.
+	Out.bCommanderSlain = bMarchOfProgressCommanderSlain;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
 	if (FloorBrief.bWaveWalksIn)
 	{
@@ -21004,7 +21055,15 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	{
 		Nexus->GoOnFromASave(State.VoidNexusFightSeconds, State.VoidNexusDarkSeals);
 	}
-	StandTheStairsClearOfTheVoidNexus();
+	StandTheStairsClearOfTheBoss();
+	// SAVED ON THE WAY OUT AFTER THE BOSS'S DEATH, THE PLAYER COMES BACK ON IT, so it waits for them to step off again. The
+	// player is not in their place yet, so it is asked whoever stands where; one who is elsewhere ends it at the first look.
+	if (IsTheCataclysmBossFloor() && CataclysmBossNow() == nullptr && IsValid(Stairs))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+	// AND WHETHER THIS FLOOR'S COMMANDER WAS KILLED, or one chosen after a Morale Break would pay for the floor again.
+	bMarchOfProgressCommanderSlain = State.bCommanderSlain;
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
 	// queued its wave again, and `FCataclysmSaveApply::DungeonFloorInto` cleared only what of it had arrived, so the
@@ -21028,6 +21087,11 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		WaveReleasedNotPlaced = 0;
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+		// AND IT WAITS FOR A PLAYER WHO WAS SAVED ON IT, as a dead boss's way out above.
+		if (IsValid(Stairs))
+		{
+			Stairs->RequireThePlayerToLeaveFirst();
+		}
 	}
 	// **A HORDE WAVE SAVED PART WAY IN LOADS PART WAY IN.** Issue #3213. Building the floor again decided the same wave
 	// in the same order from the floor's seed, queued all of it and put its first creatures down, and

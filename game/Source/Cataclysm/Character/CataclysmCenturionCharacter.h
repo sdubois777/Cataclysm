@@ -67,6 +67,17 @@ public:
 	// ---- Its figures, the model's; the archetype row `Centurion` sets its health, damage and armour ------------------
 
 	static constexpr float DesignedAttackIntervalSeconds = 1.6f;
+
+	/**
+	 * WHEN EACH SWING CONNECTS, in seconds into its clip at its authored speed: when the sword is fastest, 1,365 to 1,887 cm/s,
+	 * by the rules of `tools/measure_attack_impact.py` on the clips' own files, 2026-12-23. The sword is furthest out 0.07 to
+	 * 0.17 seconds later in three of the four; the fastest moment is the one used, as for the Legionary. Until then each blow
+	 * landed as its swing began.
+	 */
+	static constexpr float GreatswordAStrikeSeconds = 0.215f;
+	static constexpr float GreatswordBStrikeSeconds = 0.195f;
+	static constexpr float GreatswordCStrikeSeconds = 0.174f;
+	static constexpr float GreatswordDStrikeSeconds = 0.189f;
 	static constexpr float DesignedResistancePercent = 25.0f;
 	static constexpr float DesignedCritChancePercent = 5.0f;
 	static constexpr float DesignedCritMultiplierPercent = 150.0f;

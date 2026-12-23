@@ -453,6 +453,12 @@ MEASURED_STRIKES = (
     ("Diver", "WingFlapReleaseSeconds", "E_Ability_Wing_Flap"),
     ("Centurion", "ThrowReleaseSeconds", "Ability_Q_Throw"),
     ("Centurion", "ReturnReleaseSeconds", "Ability_Q_Catch"),
+    ("Diver", "BladeCutAStrikeSeconds", "Primary_Attack_A_Fast"),
+    ("Diver", "BladeCutBStrikeSeconds", "Primary_Attack_B_Fast"),
+    ("Centurion", "GreatswordAStrikeSeconds", "PrimaryAttack_A_Slow"),
+    ("Centurion", "GreatswordBStrikeSeconds", "PrimaryAttack_B_Slow"),
+    ("Centurion", "GreatswordCStrikeSeconds", "PrimaryAttack_C_Slow"),
+    ("Centurion", "GreatswordDStrikeSeconds", "PrimaryAttack_D_Slow"),
 )
 
 

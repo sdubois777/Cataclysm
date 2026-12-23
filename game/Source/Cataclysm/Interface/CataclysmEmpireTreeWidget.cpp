@@ -19,6 +19,7 @@
 #include "Interface/CataclysmEmpireTreeLayout.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Interface/CataclysmPassiveTreeWidget.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
@@ -456,6 +457,13 @@ FText UCataclysmEmpireTreeWidget::DescriptionText() const
 		UCataclysmEmpireTree::ExtraOptionGranterName(NodeTable(), UCataclysmEmpireTree::LoadEffectTable())));
 }
 
+void UCataclysmEmpireTreeWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	// AS THE CLASS TREE'S SCREEN DOES, with the refusal where it is always seen. Issue #1080.
+	UCataclysmPassiveTreeWidget::PutTextBesideTheTree(GraphCanvas, RefusalLabel, DescriptionLabel);
+}
+
 void UCataclysmEmpireTreeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -527,11 +535,10 @@ void UCataclysmEmpireTreeWidget::RefreshDisplay()
 	if (RefusalLabel)
 	{
 		RefusalLabel->SetText(RefusalText());
+		UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother(RefusalLabel, RefusalText().ToString(),
+																   LastRefusalShown);
 	}
-	if (DescriptionLabel)
-	{
-		DescriptionLabel->SetText(DescriptionText());
-	}
+	ShowDescription();
 	if (RespecLabel)
 	{
 		RespecLabel->SetText(RespecText());
@@ -716,10 +723,19 @@ void UCataclysmEmpireTreeWidget::HandleNodeHovered(FName Node)
 	}
 	LastTouched = Node;
 	PlaceNodeName();
-	if (DescriptionLabel)
+	ShowDescription();
+}
+
+void UCataclysmEmpireTreeWidget::ShowDescription()
+{
+	if (!DescriptionLabel)
 	{
-		DescriptionLabel->SetText(DescriptionText());
+		return;
 	}
+	DescriptionLabel->SetText(DescriptionText());
+	// THE SAME TEXT WHETHER AN OPTION IS BEING CHOSEN OR NOT, so only another node begins at the top.
+	UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother(
+		DescriptionLabel, (ChoosingOptionFor.IsNone() ? LastTouched : ChoosingOptionFor).ToString(), LastDescribed);
 }
 
 void UCataclysmEmpireTreeWidget::HandleRespecClicked()
@@ -760,7 +776,7 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 		|| UCataclysmEmpireTree::OffersAnExtraOption(NodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Spent, Node);
 
 	// THE SPENT COUNT ON THE MARK, AND NOTHING ELSE, as on the class tree screen: the name and count are drawn beside the
-	// mark of the node hovered or selected (`PlaceNodeName`), and the whole detail goes under the tree.
+	// mark of the node hovered or selected (`PlaceNodeName`), and the whole detail goes beside the tree.
 	Button.SetChoice(Node, FText::FromString(UCataclysmPassiveTreeLayout::MarkCaption(Points, Row->MaxPoints)), Points > 0,
 					 true);
 	Button.SetDimmed(!Refusal.IsEmpty() && !bAwaitsChoice);
@@ -838,8 +854,8 @@ void UCataclysmEmpireTreeWidget::NativeTick(const FGeometry& MyGeometry, float I
 		RefreshDisplay();
 	}
 
-	// FITTED AGAIN WHEN THE PANEL CHANGED SIZE, the class tree screen's issue #1078: the panel gives up the height the
-	// labels under it take, and a zoom fitted to an older size hides nodes behind the panel's edge.
+	// FITTED AGAIN WHEN THE PANEL CHANGED SIZE, the class tree screen's issue #1078: the panel follows the window,
+	// and a zoom fitted to an older size hides nodes behind the panel's edge.
 	const FVector2D Size = CanvasSize();
 	if (!Size.Equals(FittedAgainst, 1.0))
 	{
@@ -1121,11 +1137,8 @@ void UCataclysmEmpireTreeWidget::PlaceChosenOptionLabels()
 		const FString Caption = ChosenOptionCaptionFor(ChosenOptionLabelNodes[Index]);
 		Label->SetText(FText::FromString(Caption));
 		Label->SetVisibility(Caption.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(Label->Slot))
-		{
-			Placement->SetPosition(UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(NodeCentreOnPanel(*Row),
-																							MarkSizeOnPanel(*Row)));
-		}
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Label, NodeCentreOnPanel(*Row), MarkSizeOnPanel(*Row),
+														 CanvasSize().X);
 	}
 }
 
@@ -1144,11 +1157,8 @@ void UCataclysmEmpireTreeWidget::PlaceNodeName()
 	{
 		return;
 	}
-	if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(NodeNameLabel->Slot))
-	{
-		Placement->SetPosition(UCataclysmPassiveTreeLayout::NameCaptionPosition(NodeCentreOnPanel(*Row),
-																				  MarkSizeOnPanel(*Row)));
-	}
+	UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(*NodeNameLabel, NodeCentreOnPanel(*Row), MarkSizeOnPanel(*Row),
+													  CanvasSize().X);
 }
 
 void UCataclysmEmpireTreeWidget::PlaceGraph()

@@ -26,10 +26,10 @@ plan implementation is built to. It answers issue #33.
    licence tied to budget or revenue is a commitment made before there is a
    product, and issue #501 has not even settled whether the game is sold. Free
    with the engine removes a decision that cannot be made yet.
-2. **The engine version is already committed.** The project is Unreal 5.8, and
+2. **The engine version is already committed.** The project is Unreal 5.9 (5.8 until 2026-12-23), and
    Audio Insights — the profiling and debugging view for audio — became production
    ready in 5.8. That is the tooling gap that historically argued for middleware,
-   and it closed in the version this project already uses.
+   and it closed in the version this project used before.
 3. **The design wants procedural variation more than it wants a mixing desk.**
    The one case that dominates everything is twenty Imps attacking at once. Twenty
    copies of one sample is a machine-gun artefact; twenty procedurally varied
@@ -254,7 +254,6 @@ files. A `Telegraph` file is longer than its figure and is faded out over that t
 | Sound | Bus | Asked for when | Files | Longest | Loudest | At least this long between two |
 | :-- | :-- | :-- | :-- | --: | --: | --: |
 | `Combat_Hit` | Combat | the player's own blow gets through | Sounds: `SFX_Hit_` 01, 02, 03, 04 | 0.22 s | -16.1 dB | 0.05 s |
-| `Combat_HitShockwave` | Combat | never: the hit sound until 2026-12-22, kept for the owner to compare | Vefects: `SFX_Vefects_Shockwave_` 04_500ms, 05_500ms, 07_500ms | 0.52 s | -6.7 dB | 0.05 s |
 | `Combat_SwingLight` | Combat | the player uses a melee skill or attack, with any other weapon | Sounds: `SFX_SwingLight_` 01, 02, 03, 04 | 0.24 s | -13.9 dB | none |
 | `Combat_SwingHeavy` | Combat | the same with a greatsword, a greataxe or a warhammer | Sounds: `SFX_SwingHeavy_` 01, 02, 03, 04 | 0.44 s | -12.8 dB | none |
 | `Combat_Shot` | Combat | the player fires a projectile that is no spell | Sounds: `SFX_Shot_` 01, 02, 03, 04 | 0.20 s | -15.2 dB | none |

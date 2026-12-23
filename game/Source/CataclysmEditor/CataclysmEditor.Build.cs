@@ -73,6 +73,12 @@ public class CataclysmEditor : ModuleRules
 			"UMGEditor",
 			"Kismet",
 			"AssetTools",
+
+			// The nodes of an animation Blueprint's graph, for CataclysmAnimationAuthoring, which gives the player's graph a
+			// second way to play a clip.
+			"AnimGraph",
+			"AnimGraphRuntime",
+			"BlueprintGraph",
 		});
 	}
 }

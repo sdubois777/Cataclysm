@@ -210,7 +210,9 @@ void UCataclysmMadnessFear::FearSpreadsAndHurts(UCataclysmAbilitySystemComponent
 		if (Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Enemy))
 		{
 			UCataclysmSkillEffects::ApplyDirectDamage(
-				Self, Enemy, UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Author)),
+				Self, Enemy,
+				UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Author))
+					* UCataclysmSkillEffects::KeptUnderWitheredTouch(Self),
 				FCataclysmHitDelivery::NotAHit(FName(TEXT("Run"))));
 		}
 	}

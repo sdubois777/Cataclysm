@@ -716,6 +716,60 @@ bool FCataclysmHeldButchersBillThrowsOnTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldButchersBillReapAgainTest,
+	"Cataclysm.HeldButchersBill.ReapAgainKeepsItOffCooldownWhenItIsLetGo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With Reap Again ("When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown") and the held line, Butcher's
+ * Bill let go is ready again: its cooldown starts at its end, after the spend that clears it. The second use finds less than
+ * 50 Fervour, spends none, and its cooldown starts: the control.
+ */
+bool FCataclysmHeldButchersBillReapAgainTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkipHeldBankTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	FPlayer Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: the player is usable"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Carry(Player.System, {{UCataclysmProjectileSkill::RackHeldManaPerThrowStat, ManaPerThrow, ButchersBillRowTags},
+						  {UCataclysmSkillTemplate::UltimateCooldownResetFervourCostStat, 50.0f, TEXT("Slot.Ultimate")}});
+	UCataclysmProjectileSkill* Bill = Grant<UCataclysmProjectileSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, ButchersBillCell, ButchersBillTags,
+		TEXT("Butcher's Bill"));
+	if (!TestNotNull(TEXT("set-up: Butcher's Bill is granted"), Bill))
+	{
+		return false;
+	}
+	Bill->CooldownOverride = 12.0f;
+	Bill->FervourCostOverride = 0.0f;
+	const auto PressAndLetGoHolding = [&](float Fervour)
+	{
+		Player.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Fervour);
+		const bool bPressed = Press(Player.System, Bill);
+		Wait(World, 0.5f);
+		LetGo(Bill);
+		return bPressed && !Bill->IsActive();
+	};
+	TestTrue(TEXT("set-up: pressed and let go with 60 Fervour"), PressAndLetGoHolding(60.0f));
+	TestEqual(TEXT("set-up: Reap Again spent 50"), Bill->ReapAgainSpentThisUse, 50.0f, 0.01f);
+	TestFalse(TEXT("LET GO, IT IS NOT ON COOLDOWN"), IsOnCooldown(Player.System, ECataclysmAbilitySlot::Ultimate));
+
+	TestTrue(TEXT("SO IT CAN BE USED AGAIN, with 10 Fervour this time"), PressAndLetGoHolding(10.0f));
+	TestEqual(TEXT("control: Reap Again spent nothing"), Bill->ReapAgainSpentThisUse, 0.0f, 0.01f);
+	TestTrue(TEXT("control: and its cooldown starts"), IsOnCooldown(Player.System, ECataclysmAbilitySlot::Ultimate));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldButchersBillTapTest,
 	"Cataclysm.HeldButchersBill.ATapThrowsOneAxe",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

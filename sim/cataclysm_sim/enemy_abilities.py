@@ -1360,8 +1360,8 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # 12 SECONDS, SET BY PLAYING IT on 2026-08-09, up from 5.
             #
             # THE FLOOR IS THE APPROACH TIME, and it is a floor rather than the
-            # figure. The Brute crosses its own 10 m throwing range in 2 seconds
-            # at its 5 m/s chase speed, so a cooldown under that would let it
+            # figure. The Brute crosses its own 10 m throwing range in 3 seconds
+            # at its 3.3 m/s chase speed, so a cooldown under that would let it
             # throw twice per approach and it would read as a ranged enemy
             # rather than a bruiser with a rock. 12 clears that by a wide
             # margin: the throw is now something that happens once as it comes

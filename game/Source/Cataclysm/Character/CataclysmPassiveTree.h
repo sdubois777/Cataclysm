@@ -309,14 +309,11 @@ public:
 	 * words followed by the NAMES of its three options. Not what they do:
 	 * `FullDescriptionOf` below is that, and it is seven lines.
 	 *
-	 * WHY LENGTH IS A CORRECTNESS QUESTION HERE AND NOT A MATTER OF TASTE. The
-	 * screen draws the tree on the one child of its vertical box with a Fill
-	 * size rule, so the panel gives up whatever height the labels below it take.
-	 * A description that grows makes the panel shorter, and until issue #1078
-	 * the graph kept the zoom it was fitted at and the part that no longer fit
-	 * was clipped away, buttons and all. The refit that issue added means a long
-	 * description no longer hides anything -- but it does shrink the whole tree
-	 * while it is on screen, so what is shown by default is kept to one line.
+	 * WHY IT WAS KEPT TO ONE LINE. Until issue #1080 the text stood under the
+	 * tree, in the same vertical box, so a description that grew made the tree's
+	 * panel shorter; until issue #1078 the part that no longer fit was clipped
+	 * away, buttons and all. The text stands in a column of its own beside the
+	 * tree now and takes no height from it. The short text was left as it was.
 	 *
 	 * WITH AN EFFECT TABLE, A NODE OR AN OPTION WITH NO ROW IN IT IS MARKED (`MarkedNotBuiltYet`): the node's words,
 	 * or the option's number and name. The War vow options' second slice, 2026-11-25. Without one, nothing is marked,

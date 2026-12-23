@@ -83,7 +83,7 @@ void ACataclysmDressedCreatureCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 			return;
 		}
 	}
-	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Release, WindUp, MinimumPlayRate, MaximumPlayRate));
+	PlayWindUpClip(Index, Clip, Release, WindUp);
 }
 
 void ACataclysmDressedCreatureCharacter::StartPendingWindUpClip()
@@ -108,8 +108,16 @@ void ACataclysmDressedCreatureCharacter::StartPendingWindUpClip()
 	{
 		return;
 	}
+	const int32 Index = PendingWindUpAbility;
 	PendingWindUpAbility = INDEX_NONE;
-	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Release, WindUp, MinimumPlayRate, MaximumPlayRate));
+	PlayWindUpClip(Index, Clip, Release, WindUp);
+}
+
+void ACataclysmDressedCreatureCharacter::PlayWindUpClip(int32 Index, UAnimSequence* Clip, float ReleaseSeconds,
+														float WindUpSeconds)
+{
+	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(ReleaseSeconds, WindUpSeconds, MinimumPlayRate, MaximumPlayRate),
+					  AbilityStartSeconds.IsValidIndex(Index) ? AbilityStartSeconds[Index] : 0.0f);
 }
 
 float ACataclysmDressedCreatureCharacter::StrikeSecondsOfSwing(int32 SwingIndex) const
@@ -275,7 +283,7 @@ float ACataclysmDressedCreatureCharacter::PlayOneShot(UAnimSequence* Animation, 
 	return PlayOneShotAtRate(Animation, FMath::Clamp(FMath::Max(1.0f, Length / Hold), MinimumPlayRate, MaximumPlayRate));
 }
 
-float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate)
+float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
 	ForgetFlinch();
@@ -287,7 +295,9 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 		return 0.0f;
 	}
 	// THROUGH THE ONE HELPER, issue #2976: over the loop, so an additive hit reaction has a pose to add to.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
+		MeshComponent, Animation, Rate, UCataclysmCreatureAnimInstance::DefaultBlendSeconds,
+		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;
