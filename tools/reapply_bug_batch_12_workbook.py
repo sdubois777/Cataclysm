@@ -19,6 +19,7 @@ WHAT IT WRITES:
   so a joined workbook with more Heavy skills gets the figures of its own rows.
 - DUNGEON MODIFIERS, the words of Funereal Procession: six Boss pole-bearers and a coffin, in place of a line that burned
   and feared whoever it touched.
+- WEAPON MESHES, MESH of the Wand and the Whip: our own two models, in place of None (#3180).
 - ITEM BASES, BASIC SHAPE PARAMS of the Staff, the Wand and the two Crossbows: how far their basic attack reaches.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file back
@@ -65,6 +66,12 @@ REACHES = (
     ("Wand", "Range=8.4;", "Range=12;"),
     ("Crossbow", "Range=10;", "Range=14;"),
     ("Two-Handed Crossbow", "Range=12;", "Range=14;"),
+)
+
+#: Our own models for the two weapons that drew nothing: the base's name and the mesh. Scale 1 and a grip of nought stand already.
+MODELS = (
+    ("Wand", "/Game/Models/Weapons/SM_Weapon_Wand"),
+    ("Whip", "/Game/Models/Weapons/SM_Weapon_Whip"),
 )
 
 #: What the damage method counted for a bleed's movement until this change: half its ticks, and none doubled.
@@ -131,6 +138,19 @@ def plan(book) -> dict[tuple[str, int, int], object]:
         if not cell.value.startswith(old):
             raise ApplyError(f"{base} reaches neither {old} nor {new}: {cell.value}")
         writes["Item Bases", cell.row, cell.column] = new + cell.value[len(old):]
+
+    sheet = book["Weapon Meshes"]
+    at = columns(sheet)
+    for base, mesh in MODELS:
+        rows_of_it = [row for row in range(2, sheet.max_row + 1) if sheet.cell(row, at["Base Name"]).value == base]
+        if len(rows_of_it) != 1:
+            raise ApplyError(f"Weapon Meshes has {len(rows_of_it)} rows called {base!r}")
+        cell = sheet.cell(rows_of_it[0], at["Mesh"])
+        if cell.value == mesh:
+            continue
+        if cell.value != "None":
+            raise ApplyError(f"{base} already draws {cell.value}")
+        writes["Weapon Meshes", cell.row, cell.column] = mesh
 
     sheet = book["Weapon Skills"]
     at = columns(sheet)

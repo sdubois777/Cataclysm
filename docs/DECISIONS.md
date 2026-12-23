@@ -2,6 +2,23 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Wand and the Whip are drawn in the hand, with our own models
+
+**SAID FIRST.** Nobody has seen either in the game, and the import of the two models had not run when this was written. Until the files are in
+`game/Content/Models/Weapons`, the hand stays empty and the log says so.
+
+**The owner, 2026-12-05, issue [#3180](https://github.com/sdubois777/Cataclysm/issues/3180), verbatim:** "second weapon is a wand, but there isn't a
+wand in my second hand." The weapons pack has nothing suitable for either, so both rows of the sheet Weapon Meshes said None.
+
+- Both rows name a model of our own. Scale 1 and a grip of nought: the hand holds the model's origin, and its length points along +Z, as every weapon
+  held at its origin points.
+- Only the Fist draws nothing now, on purpose.
+- `/Game/Models` is on the list of folders the packaged game takes whole, because these models are loaded by path. The coffin of Funereal Procession
+  needs it too.
+- No genre research applies: this is a picture for a weapon that exists, not a mechanic.
+
+---
+
 ## 2026-12-23 — Funereal Procession is six Boss pole-bearers who carry a coffin to the way out of each floor, and it pays its loot once
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it has run yet. **On about one floor in ten the walk is over in less than two minutes**, so
