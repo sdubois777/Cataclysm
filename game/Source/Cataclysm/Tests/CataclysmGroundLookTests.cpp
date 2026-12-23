@@ -1,0 +1,172 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmTerrain.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * The ground the Warhammer's skills break, 2026-12-23: Crater's pit, Break the World's bowl, Groundbreaker's cracks and Upthrust's
+ * rocks. How they look is judged in pictures. HERE: that each skill has its look and every file of it, that the look is as large as the
+ * terrain, that a ridge stays solid, and that the look closes when its terrain ends.
+ */
+namespace CataclysmGroundLookTest
+{
+	const FName Demonic(TEXT("Demonic"));
+	const FName Crater(TEXT("Demonic_Warhammer_Movement"));
+
+	const ACataclysmGroundLook* OnlyLookOf(FAutomationTestBase& Test, const ACataclysmTerrain& Terrain)
+	{
+		return Test.TestEqual(TEXT("it wears one look"), Terrain.LooksWorn().Num(), 1) ? Terrain.LooksWorn()[0].Get() : nullptr;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookRowsTest, "Cataclysm.GroundLook.EverySkillThatBreaksTheGroundHasItsLookAndItsFiles",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundLookRowsTest::RunTest(const FString&)
+{
+	int32 Breaks = 0;
+	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
+	{
+		if (Visual.Moment != ECataclysmVisualMoment::Ground)
+		{
+			continue;
+		}
+		++Breaks;
+		const FName Row(Visual.SkillRow);
+		TestNotNull(*(Row.ToString() + TEXT(" throws up dust, so its ground is drawn too")), ACataclysmGroundLook::RowFor(Row));
+		const TArray<FString> Ahead = FCataclysmSkillVisuals::FilesOf({Row});
+		for (const FString& File : ACataclysmGroundLook::FilesOf(Row))
+		{
+			TestNotNull(*(File + TEXT(" is there")), LoadObject<UObject>(nullptr, *File));
+			TestTrue(*(File + TEXT(" is loaded ahead with its skill")), Ahead.Contains(File));
+		}
+	}
+	TestEqual(TEXT("four skills of the Warhammer leave broken ground"), Breaks, 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookPitTest, "Cataclysm.GroundLook.APitIsDrawnAsLargeAsItIsAndClosesWhenItEnds",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundLookPitTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmTerrain* Pit = ACataclysmTerrain::Spawn(User, ECataclysmTerrainKind::Pit, FVector(300.0, 0.0, 0.0),
+													  FVector(300.0, 0.0, 0.0), 500.0f, 8.0f, 1.0f);
+	if (!TestNotNull(TEXT("set-up: a pit is left"), Pit))
+	{
+		return false;
+	}
+	Pit->WearTheLookOf(FName(TEXT("Death_Scythe_Movement")), Demonic);
+	TestTrue(TEXT("A SKILL WITHOUT A LOOK KEEPS THE FLAT DISC"), Pit->LooksWorn().IsEmpty() && Pit->DiscDrawing()->IsVisible());
+
+	Pit->WearTheLookOf(Crater, Demonic);
+	const ACataclysmGroundLook* Look = OnlyLookOf(*this, *Pit);
+	if (!Look || !TestNotNull(TEXT("drawn into the floor"), Look->Broken()))
+	{
+		return false;
+	}
+	TestFalse(TEXT("and the flat disc no longer"), Pit->DiscDrawing()->IsVisible());
+	TestEqual(TEXT("AS LARGE AS THE PIT IS, with the picture's border"), static_cast<float>(Look->Broken()->DecalSize.Y),
+			  500.0f * ACataclysmGroundLook::PictureReach, 0.1f);
+	TestEqual(TEXT("under the pit's middle"), static_cast<float>(FVector::Dist2D(Look->GetActorLocation(), Pit->GetActorLocation())),
+			  0.0f, 0.1f);
+	TestTrue(TEXT("with the stones it threw"), Look->RockCount() > 0);
+	TestFalse(TEXT("it stays open while the pit is there"), Look->IsClosing());
+	Pit->Destroy();
+	TestTrue(TEXT("IT CLOSES WHEN THE PIT ENDS, and is not gone at once"), IsValid(Look) && Look->IsClosing());
+	TestEqual(TEXT("and then it goes by itself"), Look->GetLifeSpan(), ACataclysmGroundLook::ClosingSeconds, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookRidgeTest, "Cataclysm.GroundLook.ARidgeIsDrawnAsRocksAndItsWallStaysSolid",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundLookRidgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmTerrain* Ridge = ACataclysmTerrain::Spawn(User, ECataclysmTerrainKind::Wall, FVector(700.0, 300.0, 0.0),
+														FVector(1700.0, 300.0, 0.0), 1000.0f, 8.0f, 1.0f);
+	if (!TestNotNull(TEXT("set-up: a ridge is raised"), Ridge))
+	{
+		return false;
+	}
+	Ridge->WearTheLookOf(FName(TEXT("Demonic_Warhammer_Special")), Demonic);
+	const ACataclysmGroundLook* Look = OnlyLookOf(*this, *Ridge);
+	if (!Look)
+	{
+		return false;
+	}
+	const UInstancedStaticMeshComponent* Wall = Ridge->FindComponentByClass<UInstancedStaticMeshComponent>();
+	TestTrue(TEXT("THE WALL STILL STOPS WHAT COMES"), Wall && Wall->GetInstanceCount() == 1
+			 && Wall->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
+	TestTrue(TEXT("only no longer drawn as a block"), Wall && !Wall->IsVisible());
+	TestTrue(TEXT("rocks stand along it"), Look->RockCount() >= 30);
+	FBox Rocks(ForceInit);
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Shapes(Look);
+	for (const UInstancedStaticMeshComponent* Shape : Shapes)
+	{
+		TestEqual(TEXT("a rock stops nothing itself"), Shape->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		for (int32 Index = 0; Index < Shape->GetInstanceCount(); ++Index)
+		{
+			FTransform Where;
+			Shape->GetInstanceTransform(Index, Where, /*bWorldSpace=*/true);
+			Rocks += Where.GetLocation();
+		}
+	}
+	TestTrue(*FString::Printf(TEXT("FROM ONE END OF THE WALL TO THE OTHER (%s)"), *Rocks.ToString()),
+			 Rocks.Min.X > 640.0 && Rocks.Min.X < 780.0 && Rocks.Max.X > 1620.0 && Rocks.Max.X < 1760.0
+			 && Rocks.Min.Y > 220.0 && Rocks.Max.Y < 380.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookLineTest, "Cataclysm.GroundLook.ACrackAlongALineIsSeveralOneIntoTheNext",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Groundbreaker's skill enchantment runs its fissure 5 m the way of the blow. */
+bool FCataclysmGroundLookLineTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmTerrain* Line = ACataclysmTerrain::Spawn(User, ECataclysmTerrainKind::Fissure, FVector::ZeroVector,
+													   FVector(400.0, 0.0, 0.0), 50.0f, 6.0f, 1.0f);
+	if (!TestNotNull(TEXT("set-up: a fissure is left"), Line))
+	{
+		return false;
+	}
+	Line->WearTheLookOf(FName(TEXT("Demonic_Warhammer_Support")), Demonic);
+	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& Looks = Line->LooksWorn();
+	if (!TestTrue(TEXT("several cracks"), Looks.Num() > 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the first at its near end"), static_cast<float>(Looks[0]->GetActorLocation().X), 0.0f, 0.1f);
+	TestEqual(TEXT("the last at its far end"), static_cast<float>(Looks.Last()->GetActorLocation().X), 400.0f, 0.1f);
+	for (int32 Index = 1; Index < Looks.Num(); ++Index)
+	{
+		TestTrue(TEXT("and each touches the next"),
+				 FVector::Dist2D(Looks[Index - 1]->GetActorLocation(), Looks[Index]->GetActorLocation()) <= 2.0 * 50.0);
+	}
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

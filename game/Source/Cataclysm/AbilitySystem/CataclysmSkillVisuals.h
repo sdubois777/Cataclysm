@@ -25,6 +25,8 @@ enum class ECataclysmVisualMoment : uint8
 	Mark,
 	/** On what a blow of it struck, on the side the blow came from, for as long as that burns. */
 	Wound,
+	/** Where the skill breaks the ground, once, as it opens: `ACataclysmTerrain::WearTheLookOf`. */
+	Ground,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

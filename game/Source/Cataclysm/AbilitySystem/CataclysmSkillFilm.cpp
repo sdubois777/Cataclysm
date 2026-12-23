@@ -23,9 +23,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
-#include "Components/DecalComponent.h"
 #include "UnrealClient.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -54,7 +52,7 @@
 #endif
 
 /**
- * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays the Demonic Dagger's five skills on a dungeon floor by pressing their
+ * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays a Demonic weapon's five skills on a dungeon floor by pressing their
  * keys, saves a picture of every second frame, and quits. `tools/skill_film.py` starts it and joins the pictures into films.
  * Written 2026-12-22, because the owner judges these effects in movement.
  *
@@ -122,15 +120,10 @@ namespace CataclysmSkillFilm
 		FVector2D WarningAt = FVector2D::ZeroVector;
 		TArray<FStand> Enemies;
 		TArray<FAct> Acts;
-		/** EXPERIMENT, 2026-12-23: a painted pit this deep and this wide round the middle. 0 for none. */
-		float PitDepthCm = 0.0f;
-		float PitRadiusCm = 500.0f;
-		/** When it begins to close. */
-		float PitClosesAt = 1000.0f;
 	};
 
-	/** RIGHT IN THE PICTURE IS +Y. */
-	TArray<FTake> Takes()
+	/** RIGHT IN THE PICTURE IS +Y. The scenes of one weapon: `-CataclysmSkillFilmWeapon=`, the Dagger without it. */
+	TArray<FTake> Takes(const FString& Weapon)
 	{
 		using ESlot = ECataclysmAbilitySlot;
 		using FAt = FVector2D;
@@ -141,6 +134,38 @@ namespace CataclysmSkillFilm
 			Take.Acts = Acts;
 			All.Add(MoveTemp(Take));
 		};
+		if (Weapon == TEXT("Warhammer"))
+		{
+			// LONG ENOUGH TO SEE IT CLOSE: the pit lasts 8 seconds and closes in 1.4.
+			Add({TEXT("crater"), 10.6f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
+				 FStand{FAt(-230.0, -230.0), 180.0f}, FStand{FAt(30.0, 440.0), -90.0f}, FStand{FAt(100.0, 740.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}, FAct{4.5f, ESlot::None, FAt(0.0, 4000.0), 1.2f},
+				 FAct{6.0f, ESlot::None, FAt(0.0, -4000.0), 1.2f}});
+			Add({TEXT("break_the_world"), 15.0f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+				{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
+				 FStand{FAt(-200.0, 380.0), 180.0f}, FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(-380.0, 40.0), 0.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}, FAct{4.0f, ESlot::None, FAt(0.0, 4000.0), 1.2f},
+				 FAct{5.8f, ESlot::None, FAt(0.0, -4000.0), 1.2f}});
+			Add({TEXT("upthrust"), 10.4f, FAt(0.0, -450.0), FAt(200.0, 150.0)},
+				{FStand{FAt(20.0, -150.0), -90.0f}, FStand{FAt(-20.0, 120.0), -90.0f}, FStand{FAt(-250.0, 250.0), 0.0f},
+				 FStand{FAt(260.0, 60.0), 180.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 300.0)}});
+			Add({TEXT("groundbreaker"), 9.0f, FAt(0.0, -120.0), FAt(0.0, 200.0)},
+				{FStand{FAt(0.0, 40.0), -90.0f}, FStand{FAt(-20.0, 400.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack},
+				 FAct{3.0f, ESlot::None, FAt(0.0, 4000.0), 0.55f}, FAct{4.0f, ESlot::BasicAttack}});
+			Add({TEXT("molten_crush"), 4.0f, FAt(0.0, -200.0), FAt(0.0, 200.0)},
+				{FStand{FAt(10.0, 10.0), -90.0f}, FStand{FAt(-120.0, 60.0), -90.0f}, FStand{FAt(130.0, 80.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 40.0), -90.0f}},
+				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});
+			// NOT FILMED BUT TIMED: the same place without the bowl, which fills the picture, and with it.
+			Add({TEXT("cost_without"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
+			Add({TEXT("cost_with"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
+			return All;
+		}
 		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
 		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
@@ -169,28 +194,6 @@ namespace CataclysmSkillFilm
 			 FAct{2.5f, ESlot::None, FAt(-200.0, -4000.0), 1.2f},
 			 FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack},
 			 FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
-		// EXPERIMENT, 2026-12-23: THE WARHAMMER'S PIT, painted only. Enemies in its middle, on its slope, at its edge and outside.
-		const auto AddPit = [&All, &Add](const TCHAR* Name, float Seconds, float Depth, float Radius, float ClosesAt)
-		{
-			const float R = Radius;
-			// THE PLAYER IN THE MIDDLE, as after the leap; later it walks out to the right.
-			Add({Name, Seconds, FAt(-0.12 * R, 0.0), FAt(0.3 * R, 0.5 * R)},
-				{FStand{FAt(0.3 * R, 0.1 * R), 180.0f}, FStand{FAt(-0.3 * R, 0.42 * R), 180.0f}, FStand{FAt(0.45 * R, -0.35 * R), 180.0f},
-				 FStand{FAt(-0.45 * R, -0.5 * R), 180.0f}, FStand{FAt(0.1 * R, 0.95 * R), 180.0f}, FStand{FAt(0.2 * R, 1.45 * R), 180.0f}},
-				{FAct{2.5f, ESlot::None, FAt(-0.12 * R, 4000.0), Name[0] == TEXT('c') ? 0.0f : 1.3f}});
-			All.Last().PitDepthCm = Depth;
-			All.Last().PitRadiusCm = Radius;
-			All.Last().PitClosesAt = ClosesAt;
-		};
-		AddPit(TEXT("pit_40"), 2.4f, 40.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("pit_80"), 2.4f, 80.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("pit_whole"), 7.0f, 80.0f, 500.0f, 5.0f);
-		AddPit(TEXT("pit_small"), 2.4f, 60.0f, 250.0f, 1000.0f);
-		// NOT FILMED BUT TIMED: the same place without and with it, twice.
-		AddPit(TEXT("cost_a_without"), 5.0f, 0.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("cost_b_with"), 5.0f, 80.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("cost_c_without"), 5.0f, 0.0f, 500.0f, 1000.0f);
-		AddPit(TEXT("cost_d_with"), 5.0f, 80.0f, 500.0f, 1000.0f);
 		return All;
 	}
 
@@ -213,10 +216,7 @@ namespace CataclysmSkillFilm
 		/** Which modes are filmed. */
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
-		TWeakObjectPtr<AActor> Pit;
-		TWeakObjectPtr<UMaterialInstanceDynamic> PitLook;
 		TArray<float> GpuMs;
-		double PitGameMs = 0.0;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -353,50 +353,6 @@ namespace CataclysmSkillFilm
 		}
 	}
 
-	/** EXPERIMENT, 2026-12-23: the painted pit at this second of the take. It breaks open in a tenth of a second and closes in 1.4. */
-	void DrawThePit(FRun& Run, const FTake& Take, float Seconds)
-	{
-		const float Age = Seconds - PressSeconds;
-		if (Take.PitDepthCm <= 0.0f || Age < 0.0f)
-		{
-			return;
-		}
-		if (!Run.Pit.IsValid())
-		{
-			UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_Pit.M_FX_Pit"));
-			AActor* Made = Run.World->SpawnActor<AActor>();
-			if (!Look || !Made)
-			{
-				Quit(false, TEXT("the pit's material is not there"));
-				return;
-			}
-			UDecalComponent* Drawn = NewObject<UDecalComponent>(Made);
-			Made->SetRootComponent(Drawn);
-			Drawn->RegisterComponent();
-			// A THIN BOX, so that it lies on the floor and hardly touches the feet that stand in it.
-			Drawn->DecalSize = FVector(4.0, Take.PitRadiusCm * 1.25, Take.PitRadiusCm * 1.25);
-			Drawn->SetWorldLocationAndRotation(Run.Middle, FRotator(-90.0f, 0.0f, 0.0f));
-			UMaterialInstanceDynamic* Its = UMaterialInstanceDynamic::Create(Look, Made);
-			Drawn->SetDecalMaterial(Its);
-			Its->SetScalarParameterValue(TEXT("DepthCm"), Take.PitDepthCm);
-			Its->SetScalarParameterValue(TEXT("RadiusCm"), Take.PitRadiusCm);
-			Run.Pit = Made;
-			Run.PitLook = Its;
-			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM PIT: %s, the floor at %.1f, the box %s"), Take.Name, Run.Middle.Z,
-				   *Drawn->Bounds.GetBox().ToString());
-		}
-		if (UMaterialInstanceDynamic* Look = Run.PitLook.Get())
-		{
-			const float Closing = Seconds - Take.PitClosesAt;
-			const float Closed = FMath::SmoothStep(0.25f, 1.05f, Closing);
-			Look->SetScalarParameterValue(TEXT("Grow"), 1.7f * FMath::Clamp(Age / 0.12f, 0.0f, 1.0f));
-			Look->SetScalarParameterValue(TEXT("Open"), FMath::Max(0.02f, FMath::SmoothStep(-0.05f, 0.16f, Age) * (1.0f - Closed)));
-			// WHITE HOT AS IT BREAKS, then an ember's glow; the glow goes out before the slabs rise.
-			Look->SetScalarParameterValue(TEXT("Hot"), (1.0f + 3.0f * FMath::Exp(-5.0f * Age)) * (1.0f - FMath::SmoothStep(0.0f, 0.5f, Closing)));
-			Look->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(0.8f, 1.4f, Closing));
-		}
-	}
-
 	/** Puts everybody in their places. */
 	bool Stage(FRun& Run, const FTake& Take)
 	{
@@ -410,11 +366,6 @@ namespace CataclysmSkillFilm
 			}
 		}
 		Run.Staged.Reset();
-		if (AActor* Old = Run.Pit.Get())
-		{
-			Old->Destroy();
-		}
-		Run.Pit.Reset();
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
@@ -573,13 +524,15 @@ namespace CataclysmSkillFilm
 		Run.World = &World;
 		Run.Player = &Player;
 		ACataclysmPlayerState* State = Player.GetPlayerState<ACataclysmPlayerState>();
+		FString Weapon = TEXT("Dagger");
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWeapon="), Weapon);
 		FString Refused;
 		if (!State
 			|| !State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
-										TEXT("Dagger"), TEXT("Demonic"), Refused)
+										*Weapon, TEXT("Demonic"), Refused)
 			|| !Player.ApplyCreationChoice())
 		{
-			Quit(false, FString::Printf(TEXT("the Demonic dagger was refused: %s"), *Refused));
+			Quit(false, FString::Printf(TEXT("the Demonic %s was refused: %s"), *Weapon, *Refused));
 			return false;
 		}
 		// A SECOND DAGGER, to see the left hand strike.
@@ -595,17 +548,16 @@ namespace CataclysmSkillFilm
 			Player.RefreshWeaponMeshes();
 		}
 		const TPair<ECataclysmAbilitySlot, const TCHAR*> Keys[] = {
-			{ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Dagger_Heavy")},
-			{ECataclysmAbilitySlot::Special, TEXT("Demonic_Dagger_Special")},
-			{ECataclysmAbilitySlot::Support, TEXT("Demonic_Dagger_Support")},
-			{ECataclysmAbilitySlot::Ultimate, TEXT("Demonic_Dagger_Ultimate")},
-			{ECataclysmAbilitySlot::Movement, TEXT("Demonic_Dagger_Movement")},
+			{ECataclysmAbilitySlot::Heavy, TEXT("Heavy")},		 {ECataclysmAbilitySlot::Special, TEXT("Special")},
+			{ECataclysmAbilitySlot::Support, TEXT("Support")},	 {ECataclysmAbilitySlot::Ultimate, TEXT("Ultimate")},
+			{ECataclysmAbilitySlot::Movement, TEXT("Movement")},
 		};
 		for (const TPair<ECataclysmAbilitySlot, const TCHAR*>& Key : Keys)
 		{
-			if (!State->AssignSkill(Key.Key, FName(Key.Value), Refused))
+			const FString Row = FString::Printf(TEXT("Demonic_%s_%s"), *Weapon, Key.Value);
+			if (!State->AssignSkill(Key.Key, FName(*Row), Refused))
 			{
-				Quit(false, FString::Printf(TEXT("%s was refused: %s"), Key.Value, *Refused));
+				Quit(false, FString::Printf(TEXT("%s was refused: %s"), *Row, *Refused));
 				return false;
 			}
 		}
@@ -613,7 +565,7 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
-		Run.Takes = Takes();
+		Run.Takes = Takes(Weapon);
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{
@@ -685,11 +637,9 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
-			const double Before = FPlatformTime::Seconds();
-			DrawThePit(Run, Take, static_cast<float>(Frame) / ASecond);
 			if (FCString::Strncmp(Take.Name, TEXT("cost"), 4) == 0)
 			{
-				// AFTER A SECOND, when it lies there and nothing changes but the time.
+				// AFTER THREE SECONDS, when the dust has gone and the broken ground lies there.
 				if (Frame == 1 && !GEngine->GameViewport->IsStatEnabled(TEXT("Unit")))
 				{
 					GEngine->Exec(World, TEXT("stat unit"));
@@ -701,19 +651,17 @@ namespace CataclysmSkillFilm
 					GEngine->Exec(World, TEXT("ProfileGPU"));
 				}
 				const FStatUnitData* Times = GEngine->GameViewport->GetStatUnitData();
-				if (Times && Frame > ASecond && Frame < Last - 40)
+				if (Times && Frame > 3 * ASecond && Frame < Last - 40)
 				{
-					Run.PitGameMs += (FPlatformTime::Seconds() - Before) * 1000.0;
 					Run.GpuMs.Add(Times->RawGPUFrameTime[0]);
 				}
 				if (Frame == Last - 1 && !Run.GpuMs.IsEmpty())
 				{
 					Run.GpuMs.Sort();
-					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s: median %.3f ms of the graphics card, %.4f ms of the game thread, %d frames"),
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s: median %.3f ms of the graphics card, %d frames"),
 						   Take.Name, Run.bFilming ? TEXT("second") : TEXT("first"), Run.GpuMs[Run.GpuMs.Num() / 2],
-						   Run.PitGameMs / Run.GpuMs.Num(), Run.GpuMs.Num());
+						   Run.GpuMs.Num());
 					Run.GpuMs.Reset();
-					Run.PitGameMs = 0.0;
 				}
 				++Run.Frame;
 				return true;
@@ -735,7 +683,7 @@ namespace CataclysmSkillFilm
 			}
 		}
 		++Run.Frame;
-		if (Frame < Last + FMath::RoundToInt((Take.PitDepthCm > 0.0f ? 0.2f : RestSeconds) * ASecond))
+		if (Frame < Last + FMath::RoundToInt(RestSeconds * ASecond))
 		{
 			return true;
 		}

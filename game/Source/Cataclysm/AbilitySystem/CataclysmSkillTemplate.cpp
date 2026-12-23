@@ -52,6 +52,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
 // For the floor a thrown trap lands on, `FloorSurfaceUnder` (WAR-DAG-S-3, 2026-12-09).
@@ -457,6 +458,11 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	if (!Self || !DrawsItsOwnEffects())
 	{
 		return;
+	}
+	if (Moment == ECataclysmVisualMoment::Way)
+	{
+		// AND THE FLOOR UNDER A HEAVY BLOW BREAKS, for a skill that leaves no terrain there (Molten Crush).
+		ACataclysmGroundLook::OpenWhereItStruck(*Avatar(), LooksAs(), At, Toward, TypeItsEffectsAreDrawnAs());
 	}
 	if (Moment == ECataclysmVisualMoment::Leave && FCataclysmSkillBodies::FallsToAsh(LooksAs()))
 	{
@@ -7088,6 +7094,7 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 
 	if (Terrain)
 	{
+		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs());
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);

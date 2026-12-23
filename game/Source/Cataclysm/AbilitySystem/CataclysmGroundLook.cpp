@@ -1,0 +1,331 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmGroundLook.h"
+
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
+
+namespace CataclysmGroundLookFile
+{
+	constexpr const TCHAR* Pit = TEXT("/Game/Effects/Materials/MI_FX_Ground_Pit.MI_FX_Ground_Pit");
+	constexpr const TCHAR* Bowl = TEXT("/Game/Effects/Materials/MI_FX_Ground_Bowl.MI_FX_Ground_Bowl");
+	constexpr const TCHAR* Split = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack.MI_FX_Ground_Crack");
+	constexpr const TCHAR* RockPaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
+	/** Each one metre high, its foot about half a metre across. */
+	const TCHAR* const RockShapes[] = {
+		TEXT("/Game/Effects/Meshes/SM_FX_Rock_1.SM_FX_Rock_1"), TEXT("/Game/Effects/Meshes/SM_FX_Rock_2.SM_FX_Rock_2"),
+		TEXT("/Game/Effects/Meshes/SM_FX_Rock_3.SM_FX_Rock_3"), TEXT("/Game/Effects/Meshes/SM_FX_Rock_4.SM_FX_Rock_4")};
+
+	/** THE DEPTHS WERE LOOKED AT, 2026-12-23: 80 cm carries from the game's camera, and at 140 a small pit's walls show stripes. */
+	constexpr FCataclysmGroundLookRow Rows[] = {
+		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 16, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Ultimate"), Bowl, 110.0f, 30, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Special"), nullptr, 0.0f, 0, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 6, 150.0f, 2.5f},
+	};
+
+	const FName BornAt(TEXT("BornAt"));
+	const FName ClosesAt(TEXT("ClosesAt"));
+	const FName Fire(TEXT("Fire"));
+
+	/** Where the head of the hammer meets the floor, before the user. `NS_Molten_Demonic` starts from the same place. */
+	constexpr float StrikesAheadCm = 140.0f;
+
+	/** How long the ridge takes to run from one end to the other. `NS_Ridge_Demonic`'s dust runs with it. */
+	constexpr float RidgeRunsSeconds = 0.35f;
+	/**
+	 * Rocks of the ridge stand this far apart. ABOUT AS HIGH AS THE WALL, which is 400 cm: whoever it throws up comes down on it, and
+	 * over lower rocks would stand on nothing (seen 2026-12-23).
+	 */
+	constexpr float RockEveryCm = 58.0f;
+	constexpr float LowestRockCm = 240.0f;
+	constexpr float HighestRockCm = 400.0f;
+	constexpr float CubeSideCm = 100.0f;
+}
+
+ACataclysmGroundLook::ACataclysmGroundLook()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Anchor")));
+}
+
+const FCataclysmGroundLookRow* ACataclysmGroundLook::RowFor(FName SkillRow)
+{
+	for (const FCataclysmGroundLookRow& Row : CataclysmGroundLookFile::Rows)
+	{
+		if (SkillRow == FName(Row.SkillRow))
+		{
+			return &Row;
+		}
+	}
+	return nullptr;
+}
+
+TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
+{
+	using namespace CataclysmGroundLookFile;
+	TArray<FString> Files;
+	if (const FCataclysmGroundLookRow* Row = RowFor(SkillRow))
+	{
+		if (Row->Material)
+		{
+			Files.Add(Row->Material);
+		}
+		if (!Row->Material || Row->Stones > 0)
+		{
+			Files.Add(RockPaint);
+			for (const TCHAR* Shape : RockShapes)
+			{
+				Files.Add(Shape);
+			}
+		}
+	}
+	return Files;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::Make(AActor& User, FName SkillRow, const FVector& OnTheFloor)
+{
+	UWorld* World = User.GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	for (const FString& File : FilesOf(SkillRow))
+	{
+		if (!FCataclysmReadyAssets::Find(*File))
+		{
+			return nullptr;
+		}
+	}
+	FActorSpawnParameters Parameters;
+	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// NOT OWNED BY THE USER: it outlives the terrain that opened it by the time it takes to close.
+	return World->SpawnActor<ACataclysmGroundLook>(StaticClass(), FTransform(OnTheFloor), Parameters);
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm,
+												 FName DamageType)
+{
+	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
+	ACataclysmGroundLook* Made = Row && Row->Material && RadiusCm > 0.0f ? Make(User, SkillRow, OnTheFloor) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	UDecalComponent* Drawn = NewObject<UDecalComponent>(Made);
+	Drawn->SetupAttachment(Made->GetRootComponent());
+	Drawn->DecalSize = FVector(HalfThicknessCm, RadiusCm * PictureReach, RadiusCm * PictureReach);
+	// EACH LIES ANOTHER WAY ROUND, so that two cracks side by side are not the same picture twice.
+	const float Turn = FMath::FRandRange(0.0f, 360.0f);
+	Drawn->SetRelativeRotation(FRotator(-90.0f, Turn, 0.0f));
+	if (UMaterialInstanceDynamic* Paint = Made->Its(Row->Material, DamageType))
+	{
+		Paint->SetScalarParameterValue(TEXT("DepthCm"), Row->DepthCm);
+		Paint->SetScalarParameterValue(TEXT("RadiusCm"), RadiusCm);
+		Paint->SetScalarParameterValue(TEXT("Turn"), FMath::DegreesToRadians(Turn));
+		Drawn->SetDecalMaterial(Paint);
+	}
+	Drawn->RegisterComponent();
+	Made->Decal = Drawn;
+	if (Row->Stones > 0)
+	{
+		Made->ThrowStones(Row->Stones, RadiusCm);
+		Made->PaintTheRocks(DamageType);
+	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From,
+															  const FVector& Toward, FName DamageType)
+{
+	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
+	FVector At = From + (Toward - From).GetSafeNormal2D() * CataclysmGroundLookFile::StrikesAheadCm;
+	float FloorZ = 0.0f;
+	if (!Row || Row->WhereItStruckRadiusCm <= 0.0f || !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ))
+	{
+		return nullptr;
+	}
+	At.Z = FloorZ;
+	ACataclysmGroundLook* Made = Open(User, SkillRow, At, Row->WhereItStruckRadiusCm, DamageType);
+	if (Made)
+	{
+		FTimerHandle Closes;
+		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Row->WhereItStruckSeconds, /*bLoop=*/false);
+	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::Raise(AActor& User, FName SkillRow, const FVector& OnTheFloor,
+												  TConstArrayView<FTransform> Walls, FName DamageType)
+{
+	using namespace CataclysmGroundLookFile;
+	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
+	ACataclysmGroundLook* Made = Row && !Row->Material && !Walls.IsEmpty() ? Make(User, SkillRow, OnTheFloor) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	float WholeCm = 0.0f;
+	for (const FTransform& Wall : Walls)
+	{
+		WholeCm += static_cast<float>(Wall.GetScale3D().X) * CubeSideCm;
+	}
+	FRandomStream Lot(FMath::Rand());
+	float GoneCm = 0.0f;
+	for (const FTransform& Wall : Walls)
+	{
+		const float LongCm = static_cast<float>(Wall.GetScale3D().X) * CubeSideCm;
+		const float HalfThickCm = static_cast<float>(Wall.GetScale3D().Y) * CubeSideCm * 0.5f;
+		const FVector Along = Wall.GetRotation().GetForwardVector();
+		const FVector Beside = Wall.GetRotation().GetRightVector();
+		FVector Near = Wall.GetLocation() - Along * LongCm * 0.5;
+		Near.Z = OnTheFloor.Z;
+		const int32 Count = FMath::Max(1, FMath::RoundToInt(LongCm / RockEveryCm));
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float AtCm = (Index + 0.5f + Lot.FRandRange(-0.25f, 0.25f)) * LongCm / Count;
+			// ONE AFTER ANOTHER ALONG THE LINE, as the approved page says.
+			const float Late = WholeCm > 0.0f ? RidgeRunsSeconds * (GoneCm + AtCm) / WholeCm : 0.0f;
+			const float HighCm = Lot.FRandRange(LowestRockCm, HighestRockCm);
+			const float Wide = Lot.FRandRange(1.8f, 2.6f);
+			// THE TALL ONES STAND ON THE LINE and lean to one side of it and the other.
+			const float Leans = (Index % 2 ? 1.0f : -1.0f) * Lot.FRandRange(2.0f, 11.0f);
+			const FQuat Tilt = FQuat(Along, FMath::DegreesToRadians(Leans))
+				* FQuat(Beside, FMath::DegreesToRadians(Lot.FRandRange(-9.0f, 9.0f)))
+				* FQuat(FVector::UpVector, Lot.FRandRange(0.0f, UE_TWO_PI));
+			Made->AddRock(FTransform(Tilt, Near + Along * AtCm + Beside * Lot.FRandRange(-12.0f, 12.0f),
+									 FVector(Wide, Wide, HighCm / 100.0f)),
+						  Late, HighCm, FVector::ZeroVector, Lot);
+			// AND LOW ONES AT ITS FOOT, where the floor burst.
+			for (int32 Small = 0; Small < 2; ++Small)
+			{
+				const float Side = (Small ? 1.0f : -1.0f) * HalfThickCm * Lot.FRandRange(0.75f, 1.35f);
+				const float LowCm = Lot.FRandRange(45.0f, 130.0f);
+				const FQuat Outward = FQuat(Along, FMath::DegreesToRadians((Small ? -1.0f : 1.0f) * Lot.FRandRange(12.0f, 38.0f)))
+					* FQuat(FVector::UpVector, Lot.FRandRange(0.0f, UE_TWO_PI));
+				Made->AddRock(FTransform(Outward, Near + Along * (AtCm + Lot.FRandRange(-25.0f, 25.0f)) + Beside * Side,
+										 FVector(LowCm / 70.0f, LowCm / 70.0f, LowCm / 100.0f)),
+							  Late + 0.03f, LowCm, FVector::ZeroVector, Lot);
+			}
+		}
+		GoneCm += LongCm;
+	}
+	Made->PaintTheRocks(DamageType);
+	return Made;
+}
+
+void ACataclysmGroundLook::ThrowStones(int32 Count, float RadiusCm)
+{
+	FRandomStream Lot(FMath::Rand());
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Turn = UE_TWO_PI * (Index + Lot.FRandRange(-0.4f, 0.4f)) / Count;
+		const FVector Out(FMath::Cos(Turn), FMath::Sin(Turn), 0.0);
+		const float UpCmASecond = Lot.FRandRange(360.0f, 760.0f);
+		const float FliesSeconds = 2.0f * UpCmASecond / 980.0f;
+		// TO THE EDGE AND A LITTLE PAST IT, from halfway out.
+		const float LandsCm = RadiusCm * Lot.FRandRange(0.8f, 1.2f);
+		const float Size = Lot.FRandRange(0.16f, 0.42f);
+		const FQuat Lies = FRotator(Lot.FRandRange(60.0f, 110.0f), Lot.FRandRange(0.0f, 360.0f), 0.0f).Quaternion();
+		AddRock(FTransform(Lies, GetActorLocation() + Out * LandsCm, FVector(Size * 1.5, Size * 1.5, Size)),
+				Lot.FRandRange(0.0f, 0.06f), 0.0f,
+				Out * (LandsCm - RadiusCm * 0.35f) / FliesSeconds + FVector(0.0, 0.0, UpCmASecond), Lot);
+	}
+}
+
+void ACataclysmGroundLook::AddRock(const FTransform& Where, float LateSeconds, float RisesCm, const FVector& ThrownAt,
+								   FRandomStream& Lot)
+{
+	using namespace CataclysmGroundLookFile;
+	Rocks.SetNum(UE_ARRAY_COUNT(RockShapes));
+	const int32 Shape = Lot.RandHelper(UE_ARRAY_COUNT(RockShapes));
+	if (!Rocks[Shape])
+	{
+		UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this);
+		Made->SetupAttachment(GetRootComponent());
+		Made->SetStaticMesh(FCataclysmReadyAssets::Get<UStaticMesh>(RockShapes[Shape]));
+		// ONLY A LOOK: what stops a body or a shot is the terrain's own wall.
+		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Made->SetGenerateOverlapEvents(false);
+		Made->SetCanEverAffectNavigation(false);
+		Made->SetNumCustomDataFloats(6);
+		Rocks[Shape] = Made;
+	}
+	// FROM THIS ACTOR: a component that is not in the world yet does not know where it stands, and a place in the world given to it
+	// comes out twice as far away.
+	const int32 Added = Rocks[Shape]->AddInstance(Where.GetRelativeTransform(GetActorTransform()), /*bWorldSpace=*/false);
+	const float Told[] = {LateSeconds, RisesCm, 0.0f, static_cast<float>(ThrownAt.X), static_cast<float>(ThrownAt.Y),
+						  static_cast<float>(ThrownAt.Z)};
+	Rocks[Shape]->SetCustomData(Added, MakeArrayView(Told), /*bMarkRenderStateDirty=*/false);
+}
+
+void ACataclysmGroundLook::PaintTheRocks(FName DamageType)
+{
+	UMaterialInstanceDynamic* Paint = Its(CataclysmGroundLookFile::RockPaint, DamageType);
+	for (UInstancedStaticMeshComponent* Shape : Rocks)
+	{
+		if (Shape)
+		{
+			Shape->SetMaterial(0, Paint);
+			// THE INSTANCES FIRST AND THE COMPONENT INTO THE WORLD AFTER, so that it is built once.
+			Shape->RegisterComponent();
+		}
+	}
+}
+
+UMaterialInstanceDynamic* ACataclysmGroundLook::Its(const TCHAR* Path, FName DamageType)
+{
+	using namespace CataclysmGroundLookFile;
+	UMaterialInterface* From = FCataclysmReadyAssets::Get<UMaterialInterface>(Path);
+	UMaterialInstanceDynamic* Made = From ? UMaterialInstanceDynamic::Create(From, this) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	Made->SetScalarParameterValue(BornAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary))
+	{
+		Made->SetVectorParameterValue(Fire, Primary);
+	}
+	Paints.Add(Made);
+	return Made;
+}
+
+int32 ACataclysmGroundLook::RockCount() const
+{
+	int32 Count = 0;
+	for (const UInstancedStaticMeshComponent* Shape : Rocks)
+	{
+		Count += Shape ? Shape->GetInstanceCount() : 0;
+	}
+	return Count;
+}
+
+void ACataclysmGroundLook::Close()
+{
+	if (bClosing)
+	{
+		return;
+	}
+	bClosing = true;
+	for (UMaterialInstanceDynamic* Paint : Paints)
+	{
+		if (Paint)
+		{
+			Paint->SetScalarParameterValue(CataclysmGroundLookFile::ClosesAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
+		}
+	}
+	SetLifeSpan(ClosingSeconds);
+}

@@ -63,6 +63,9 @@ INSTANCES = {
                                                    "Heat": 3.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.42}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
                                                 "Cover": 1.0}),
+    # DUST AND NOT SMOKE: soft, lighter, and still there when it is half transparent, where the smoke's edge is eaten away.
+    "MI_FX_Dust": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "NoiseAmount": 0.4, "Wobble": 0.3, "Softness": 1.0, "Heat": 1.0,
+                                               "Cover": 0.95, "Falloff": 1.2}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15, "Falloff": 2.2}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,

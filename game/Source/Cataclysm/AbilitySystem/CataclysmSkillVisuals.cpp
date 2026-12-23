@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
@@ -44,6 +45,12 @@ namespace CataclysmSkillVisualsFile
 	constexpr const TCHAR* DemonicFlare = TEXT("/Game/Effects/Systems/Skills/NS_Flare_Demonic.NS_Flare_Demonic");
 	constexpr const TCHAR* DemonicImage = TEXT("/Game/Effects/Systems/Skills/NS_Image_Demonic.NS_Image_Demonic");
 	constexpr const TCHAR* DemonicWound = TEXT("/Game/Effects/Systems/Skills/NS_Wound_Demonic.NS_Wound_Demonic");
+	constexpr const TCHAR* DemonicThump = TEXT("/Game/Effects/Systems/Skills/NS_Thump_Demonic.NS_Thump_Demonic");
+	constexpr const TCHAR* DemonicMolten = TEXT("/Game/Effects/Systems/Skills/NS_Molten_Demonic.NS_Molten_Demonic");
+	constexpr const TCHAR* DemonicSlam = TEXT("/Game/Effects/Systems/Skills/NS_Slam_Demonic.NS_Slam_Demonic");
+	constexpr const TCHAR* DemonicCollapse = TEXT("/Game/Effects/Systems/Skills/NS_Collapse_Demonic.NS_Collapse_Demonic");
+	constexpr const TCHAR* DemonicRidge = TEXT("/Game/Effects/Systems/Skills/NS_Ridge_Demonic.NS_Ridge_Demonic");
+	constexpr const TCHAR* DemonicSplit = TEXT("/Game/Effects/Systems/Skills/NS_Split_Demonic.NS_Split_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// The bought pack's: "V1 - Combat VFX [Top-Down]". Its straight effects are left out: they are about 11 m long at
@@ -63,6 +70,11 @@ namespace CataclysmSkillVisualsFile
 	constexpr float BurstRadiusCm = 300.0f;
 	/** A low ring round one body, half as wide as round a circle of 2 m. */
 	constexpr float LowBodyCm = 240.0f;
+	/** The Warhammer's, by the sizes they are built with (`tools/generate_skill_effects.py`). */
+	constexpr float MoltenLengthCm = 350.0f;
+	constexpr float SlamRadiusCm = 500.0f;
+	constexpr float RidgeLengthCm = 1000.0f;
+	constexpr float SplitRadiusCm = 200.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
@@ -100,6 +112,31 @@ namespace CataclysmSkillVisualsFile
 		// (`FCataclysmSkillBodies`), and a flare at every blow from behind.
 		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
 		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicFlare, ESize::Body, GlowBodyCm, 2},
+
+		// THE WARHAMMER, 2026-12-23: the ground takes the blow. What stays, the pit, the bowl, the cracks and the rocks, is
+		// `ACataclysmGroundLook`; these are what bursts out as it breaks. NO ARC for its basic attack, as the approved page says:
+		// a short thump of dust and a few glowing splinters where it hits.
+		{TEXT("Demonic_Warhammer_Basic"), EMoment::Hit, DemonicThump, ESize::Body, NickBodyCm, 3},
+
+		// Molten Crush: molten drops spray forward from the blow, and the floor under it cracks.
+		{TEXT("Demonic_Warhammer_Heavy"), EMoment::Way, DemonicMolten, ESize::Length, MoltenLengthCm, 2},
+		{TEXT("Demonic_Warhammer_Heavy"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
+
+		// Break the World: the floor falls in. Three bowls at once for the skill enchantment that opens a row of them.
+		{TEXT("Demonic_Warhammer_Ultimate"), EMoment::Ground, DemonicCollapse, ESize::Radius, SlamRadiusCm, 3},
+		{TEXT("Demonic_Warhammer_Ultimate"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
+
+		// Crater: dust where the user leaps off, and the ground bursts where it lands.
+		{TEXT("Demonic_Warhammer_Movement"), EMoment::Leave, DemonicThump, ESize::Body, NickBodyCm, 3},
+		{TEXT("Demonic_Warhammer_Movement"), EMoment::Ground, DemonicSlam, ESize::Radius, SlamRadiusCm, 2},
+
+		// Upthrust: dust and sparks run along the line with the rocks.
+		{TEXT("Demonic_Warhammer_Special"), EMoment::Ground, DemonicRidge, ESize::Length, RidgeLengthCm, 2},
+		{TEXT("Demonic_Warhammer_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, 3},
+
+		// Groundbreaker: the stamp of a foot, and then every blow's crack throws up a little dust and embers.
+		{TEXT("Demonic_Warhammer_Support"), EMoment::While, DemonicThump, ESize::Body, NickBodyCm, 3},
+		{TEXT("Demonic_Warhammer_Support"), EMoment::Ground, DemonicSplit, ESize::Radius, SplitRadiusCm, 4},
 	};
 
 	/** Where our effects draw what lies on the ground: this far below themselves. */
@@ -210,6 +247,14 @@ bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
 		bHasRows = true;
 		bAll &= TestAnswer ? bTestAnswerLoads : SystemAt(Visual.Path) != nullptr;
 	}
+	// AND THE GROUND IT BREAKS, so that a skill is never drawn half as its own and half as every skill is.
+	if (bHasRows && !TestAnswer)
+	{
+		for (const FString& File : ACataclysmGroundLook::FilesOf(SkillRow))
+		{
+			bAll &= FCataclysmReadyAssets::Find(*File) != nullptr;
+		}
+	}
 	return bHasRows && bAll;
 }
 
@@ -232,6 +277,10 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows
 	}
 	for (const FName Row : SkillRows)
 	{
+		for (const FString& Ground : ACataclysmGroundLook::FilesOf(Row))
+		{
+			Files.AddUnique(Ground);
+		}
 		if (FCataclysmSkillBodies::FallsToAsh(Row))
 		{
 			Files.AddUnique(FCataclysmSkillBodies::EmbersPath);

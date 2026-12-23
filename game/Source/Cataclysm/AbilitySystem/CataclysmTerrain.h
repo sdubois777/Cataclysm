@@ -10,6 +10,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class USceneComponent;
+class ACataclysmGroundLook;
 
 /**
  * What kind of terrain a skill left, as written in the sheet.
@@ -208,6 +209,13 @@ public:
 
 	/** Every ring of wall in `World` that `Who` passes through, so a trace on `Who`'s behalf can ignore them. */
 	static TArray<AActor*> RingsThatLetThrough(const UWorld* World, const AActor* Who);
+
+	/**
+	 * Draw it as this skill's broken ground in place of the flat disc or the bare blocks, with what bursts out as it opens. The owner's
+	 * rule of 2026-12-22. ONLY THE LOOK: what it stops, trips and holds is unchanged. Nothing happens for a skill without a look.
+	 */
+	void WearTheLookOf(FName SkillRow, FName DamageType);
+	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
 
 	/**
 	 * Whether this actor is standing in any terrain of this kind right now.
@@ -418,6 +426,9 @@ protected:
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
+	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;
 
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();

@@ -2,7 +2,9 @@
 
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 // For `DrawWhole`, which every mesh drawn with the marker material needs.
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -671,6 +673,60 @@ void ACataclysmTerrain::DrawCrack()
 	PaintAndShow(Crack);
 }
 
+void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType)
+{
+	AActor* User = GetOwner();
+	if (!User || !Looks.IsEmpty() || !ACataclysmGroundLook::RowFor(SkillRow) || !FCataclysmSkillVisuals::HasOwn(SkillRow))
+	{
+		return;
+	}
+	const FVector Near = GetActorLocation();
+	const FVector Along(FarEnd.X - Near.X, FarEnd.Y - Near.Y, 0.0);
+	if (Kind == ECataclysmTerrainKind::Wall)
+	{
+		TArray<FTransform> Walls;
+		for (int32 Index = 0; Blocks && Index < Blocks->GetInstanceCount(); ++Index)
+		{
+			Blocks->GetInstanceTransform(Index, Walls.AddDefaulted_GetRef(), /*bWorldSpace=*/true);
+		}
+		Looks.Add(ACataclysmGroundLook::Raise(*User, SkillRow, Near, Walls, DamageType));
+	}
+	else
+	{
+		// A CRACK THAT RUNS ALONG A LINE is several, one into the next.
+		const int32 Steps = FMath::CeilToInt(Along.Size() / (RadiusCm * 1.2f));
+		for (int32 Step = 0; Step <= Steps; ++Step)
+		{
+			Looks.Add(ACataclysmGroundLook::Open(*User, SkillRow, Near + Along * (Steps > 0 ? static_cast<double>(Step) / Steps : 0.0),
+												 RadiusCm, DamageType));
+		}
+	}
+	Looks.RemoveAll([](const TWeakObjectPtr<ACataclysmGroundLook>& One) { return !One.IsValid(); });
+	if (Looks.IsEmpty())
+	{
+		// ITS FILES ARE NOT HERE: it stays drawn as it was.
+		return;
+	}
+	// STILL SOLID, AND STILL IN THE WAY: only no longer drawn.
+	for (UPrimitiveComponent* Plain : {static_cast<UPrimitiveComponent*>(Blocks), static_cast<UPrimitiveComponent*>(Crack),
+									   static_cast<UPrimitiveComponent*>(Disc)})
+	{
+		if (Plain)
+		{
+			Plain->SetVisibility(false);
+		}
+	}
+	// AND WHAT BURSTS OUT OF IT. From a little above the floor, because the search for the floor looks down from there.
+	if (RingRadiusCm <= 0.0f)
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Near + FVector(0.0, 0.0, 50.0);
+		Place.Toward = Place.At + Along;
+		Place.RadiusCm = RadiusCm;
+		FCataclysmSkillVisuals::Play(User, SkillRow, ECataclysmVisualMoment::Ground, DamageType, Place);
+	}
+}
+
 void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
 {
 	if (CrackMaterial)
@@ -903,6 +959,18 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		}
 	}
 	BodiesLetThrough.Reset();
+
+	// WHAT IT WAS DRAWN AS CLOSES AFTER IT, and not when the whole floor goes.
+	if (EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		for (const TWeakObjectPtr<ACataclysmGroundLook>& One : Looks)
+		{
+			if (ACataclysmGroundLook* Look = One.Get())
+			{
+				Look->Close();
+			}
+		}
+	}
 
 	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.
 	ShelteringWalls.RemoveAll([this](const TWeakObjectPtr<ACataclysmTerrain>& Wall)
