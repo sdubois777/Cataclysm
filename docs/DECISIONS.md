@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Reaper raises his scythe for one second over a marked half circle before each blow
+
+**SAID FIRST.** Nobody has played it. No Unreal test of it had run when this was written, and nobody had looked at the slower swing: the moment at which
+the scythe comes down in the clip, 0.75 seconds, is a guess.
+
+The owner chose it on 2026-12-23 from the page of enemy looks (pick 7 of thirteen, "Yes, all thirteen"): "He raises the scythe for one second over a marked
+half circle. Step out and he misses." Until then the blow, which kills at once, came without a sign.
+
+- **A red half circle in front of him, 2.1 metres, for one second.** 0.4 + 2.1 / 3.5 seconds is 1.0, by the rule Attack Telegraphs. It lies where he stood
+  and faces where the player was as he raised the scythe, and neither changes. He stands still meanwhile.
+- **Whoever is outside when it falls is missed. Whoever is inside is struck**, however many they are: every other Wraith's Reap catches three at most, but a
+  marked area promises that it strikes everybody in it.
+- **The next raise begins 1.25 seconds after the blow**, the interval he had, so there are 2.25 seconds from blow to blow.
+- **He begins it at 1.6 metres, where he struck until now**, and not at the edge of the half circle. The player then has to take a step to leave it.
+- **What stays:** one blow kills, he cannot be hurt, he walks at half the player's speed, he goes after the player alone. A silence does not stop the blow,
+  because it is his basic attack. Every other Wraith's Reap stays as it is.
+- **The row says it:** "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If they are hit by his
+  scythe, they instantly die."
+
+---
+
 ## 2026-12-23 — Unbroken's bonus falls while you move instead of being lost with one step
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.

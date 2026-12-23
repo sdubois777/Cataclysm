@@ -4245,8 +4245,9 @@ def test_chaos_touched_row_still_adds_a_random_buff_or_debuff_each_floor_until_c
 def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe():
     """The phrases the rule's readings rest on.
 
-    "The embodiment of death slowly stalks the player. If they are hit by his scythe, they
-    instantly die." SLOWLY is why the Reaper is a creature slower than every class; STALKS is
+    "The embodiment of death slowly stalks the player, raising his scythe over a marked half
+    circle before each blow. If they are hit by his scythe, they instantly die." THE MARKED HALF
+    CIRCLE is the owner's ruling of 2026-12-23: its blow is announced. SLOWLY is why the Reaper is a creature slower than every class; STALKS is
     why it notices the player from anywhere on the floor; HIT BY HIS SCYTHE is why only its
     own landed blow kills; INSTANTLY DIE is why the kill goes straight to health, past
     Nothing Stops It; and the row gives no figure, which is why ten seconds is a ruling. If
@@ -4255,7 +4256,8 @@ def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe
     words = flat(rows()["Death_The_Reaper"]["Description"])
     lower = words.lower()
 
-    for phrase in ("slowly stalks the player", "hit by his scythe", "instantly die"):
+    for phrase in ("slowly stalks the player", "raising his scythe over a marked half circle before each blow",
+                   "hit by his scythe", "instantly die"):
         assert phrase in lower, (
             f"Death_The_Reaper no longer says {phrase.upper()!r}. A reading of the rule rests "
             "on it; see TheReaperKey in CataclysmDungeonModifierEffects.h. " + words)

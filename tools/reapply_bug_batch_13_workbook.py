@@ -1,5 +1,5 @@
-"""Bug batch 13 in the workbook, 2026-12-23: Unbroken's bonus falls while its holder moves (issue #1171).
-`docs/DECISIONS.md` has the entry.
+"""Bug batch 13 in the workbook, 2026-12-23: Unbroken's bonus falls while its holder moves (issue #1171), and The Reaper
+warns of each blow. `docs/DECISIONS.md` has an entry for each.
 
     python tools/reapply_bug_batch_13_workbook.py            # write, then run tools/generate_datatables.py
     python tools/reapply_bug_batch_13_workbook.py --check    # say what would change, write nothing
@@ -11,6 +11,7 @@ WHAT IT WRITES:
 
 - WEAPON SKILLS, Unbroken's Skill Description and Shape Params: 12.5% more damage for each second its holder stands, to at
   most 50%, and 10% lost for each second they move. The words are the owner's.
+- DUNGEON MODIFIERS, the words of The Reaper: his scythe is raised over a marked half circle before each blow.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file
 back and refuses if any other cell changed. Run on a workbook that already holds the edit, it finds nothing to write.
@@ -42,6 +43,10 @@ CELLS = (
      "Duration=10; MoreDamagePer=5; ScalingSource=Second; Requires=Stationary; Immune=Displacement",
      "Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
      "Requires=Stationary; Immune=Displacement"),
+    ("Dungeon Modifiers", "Modifier Name", "The Reaper", "Description",
+     "The embodiment of death slowly stalks the player. If they are hit by his scythe, they instantly die.",
+     "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If "
+     "they are hit by his scythe, they instantly die."),
 )
 
 

@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTerrain.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTaunt.h"
@@ -28537,7 +28538,7 @@ bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
 	TestTrue(*FString::Printf(TEXT("and walking slower than the player: %.1f cm/s"),
 							  AsWraith->GetCharacterMovement()->MaxWalkSpeed),
 			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < Player.Character->GetCharacterMovement()->MaxWalkSpeed);
-	TestEqual(TEXT("with neither the dash nor the pull"), AsWraith->EnemyAbilities().Num(), 0);
+	TestEqual(TEXT("with neither the dash nor the pull, and its marked scythe"), AsWraith->EnemyAbilities().Num(), 1);
 	TestEqual(TEXT("at the Common rung"), First->RarityStep, Effects::TheReaperRung);
 	TestTrue(TEXT("that cannot be hurt"), First->bCannotBeHurt);
 	TestTrue(TEXT("raised by a rule"), First->bRaisedByARule);
@@ -28806,6 +28807,99 @@ bool FCataclysmReaperKillsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("and the player died"), UCataclysmSkillEffects::IsDead(Player.Character));
 	TestEqual(TEXT("with no health left"), HealthOf(Player.Character), 0.0f, 0.001f);
+	return true;
+}
+
+// THE REAPER RAISES ITS SCYTHE FOR A SECOND AND MISSES WHOEVER HAS STEPPED OUT. The owner, 2026-12-23: "He raises the scythe
+// for one second over a marked half circle. Step out and he misses." Driven through its brain: the first blow misses a player
+// who walked out ahead, the second one who stepped behind it, each lives, the next raise begins 1.25 seconds after a blow and
+// not before, and the third kills a player who stayed.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperWarnsTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperRaisesItsScytheForASecondAndMissesWhoeverStepsOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperWarnsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaperCame(*this, World, Player, Mode));
+	ACataclysmEnemyController* Brain = Reaper ? Cast<ACataclysmEnemyController>(Reaper->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("the Reaper's brain"), Brain)
+		|| !TestTrue(TEXT("the Reaper has attack damage"), GiveCreatureAttackDamage(Reaper, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
+	const FVector At = Reaper->GetActorLocation();
+	const auto StandAt = [&](double AheadCm) { Player.Character->SetActorLocation(At + FVector(AheadCm, 0.0, 0.0)); };
+	const auto Raises = [&]
+	{
+		Brain->Think();
+		return Brain->WindingUpAbility == ACataclysmWraithCharacter::TheReapersReap;
+	};
+	const auto Markers = [World]
+	{
+		int32 Shown = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			Shown += It->IsActorBeingDestroyed() ? 0 : 1;
+		}
+		return Shown;
+	};
+	const auto Lives = [&] { return !UCataclysmSkillEffects::IsDead(Player.Character); };
+	const float Between = Reaper->SecondsBetweenAttacks();
+	TestEqual(TEXT("set-up: its attack interval is 1.25 seconds"), Between, 1.25f, 0.001f);
+
+	// THE FIRST: they walk out ahead.
+	StandAt(140.0);
+	const int32 MarkersBefore = Markers();
+	if (!TestTrue(TEXT("**with the player 1.4 m away it raises its scythe**"), Raises()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and marks the ground**"), Markers(), MarkersBefore + 1);
+	World->TimeSeconds += 0.9f;
+	TestTrue(TEXT("nine tenths of a second later it is still raised"), Raises());
+	TestTrue(TEXT("and the player lives"), Lives());
+	StandAt(230.0);
+	World->TimeSeconds += 0.11f;
+	TestFalse(TEXT("**at one second it falls**"), Raises());
+	TestEqual(TEXT("**and catches nobody**"), Reaper->LastReapCaught, 0);
+	TestTrue(TEXT("**the player who stepped out lives**"), Lives());
+	TestEqual(TEXT("the mark is gone"), Markers(), MarkersBefore);
+
+	// THE INTERVAL COUNTS FROM THE BLOW.
+	StandAt(140.0);
+	World->TimeSeconds += Between - 0.1f;
+	TestFalse(TEXT("**a tenth of a second short of 1.25 it raises nothing**"), Raises());
+	TestTrue(TEXT("nor strikes without a warning"), Lives());
+	World->TimeSeconds += 0.11f;
+	TestTrue(TEXT("**then it raises again**"), Raises());
+
+	// THE SECOND: they step behind it.
+	StandAt(-120.0);
+	World->TimeSeconds += 1.01f;
+	TestFalse(TEXT("the second blow falls"), Raises());
+	TestTrue(TEXT("**and the player behind it lives**"), Lives());
+
+	// THE THIRD: they stay.
+	World->TimeSeconds += Between + 0.01f;
+	TestTrue(TEXT("it raises toward where they stand now"), Raises());
+	World->TimeSeconds += 1.01f;
+	Brain->Think();
+	TestEqual(TEXT("the third blow catches them"), Reaper->LastReapCaught, 1);
+	TestFalse(TEXT("**and the player who stayed dies**"), Lives());
 	return true;
 }
 
