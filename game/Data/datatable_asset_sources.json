@@ -179,7 +179,7 @@
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
       "rows": 1452,
-      "csv_sha256": "670e480b58057d018b011a781a63bdf9b839f6dabe37a90e948a6257ccab99c3"
+      "csv_sha256": "017d54ca3828ef4bd8c4f7730f75f71b23f6eb3ac410dfc530ffb59d5170dfc6"
     },
     {
       "asset": "DT_PassiveNodes",
