@@ -13,9 +13,9 @@ THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone 
 low roughness for the game's own lights, highlights of its own that need no light, one small and one soft (`Sheen`), and a little violet on
 what turns away (`Edge`). NO THIN VIOLET LINE ROUND THE OUTLINE (the coordinating session, 2026-12-23): it makes a dark shape look drawn.
 
-THE MOUTH'S AND THE EYE'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
-`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how they open; without them before this runs, that form is
-left out and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
+THE MOUTH'S, THE EYE'S AND THE ARM'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
+`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how the first two open; without them before this runs, those
+two are left out, the arm of `void_form_shapes.py` is made instead, and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
 another name or more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read those texts from.
 
 `M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
@@ -73,6 +73,12 @@ On = float2(UV.x < 1.5 ? UV.x * 2 : UV.x, P.x / 100 * Long / 34);
 Told = float4(See, t, UV.x < 1.5 ? 0 : UV.x - 1, saturate(At / Long));
 return To - P;
 """
+#: The same for an arm modelled in Blender: it stands along Z, three metres long, 14 cm thick just over its foot, its suckers toward +X.
+BEND_MODELLED = """
+const float3 Own = P;
+P = float3(Own.z / 3, Own.y / 1.4, -Own.x / 1.4);
+N = float3(N.z, N.y, -N.x);
+""" + BEND.replace("return To - P;", "return To - Own;")
 #: THE TEAR RUNS OPEN FROM ONE END TO THE OTHER in a tenth of a second and closes from both ends. `Shape` is its length and its width.
 SLIT = AGE + """
 float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
@@ -280,6 +286,8 @@ GROWN = {"Mouth": GROWS + "return To * float3(Shape.x / 220, Shape.y / 200, Shap
 FLESH_SKIN = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
+// DARKER THE DEEPER it lies in a fold or a throat, as the model's own colour says.
+Skins *= 1 - 0.9 * saturate(Fold);
 float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
 // THE PICTURE'S DIRECTIONS FROM THE SCREEN, because the corners have moved and the model's own no longer fit.
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), A = cross(Py, Nn), B = cross(Nn, Px);
@@ -295,7 +303,7 @@ Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
 """
 MODELS = "/Game/Models/VoidForms"
-OTHERS = ("edge", "floor", "ground")
+OTHERS = ("edge", "floor", "ground", "small")
 
 
 def turned(g, source, to_the_world: bool):
@@ -360,25 +368,57 @@ def picture(g, texture, kind):
     return g.node(unreal.MaterialExpressionTextureObject, texture=texture, sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
 
 
-def brought(name: str, word: str, words: str):
+def brought(name: str, word: str, words: str | None):
     """The model `tools/models/skill_import.py` brought in for this form, copied to the name the game loads, its pictures, and the text that
-    moves it. None when one of them is not there, and the log says which."""
-    text = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / words
+    moves it, if it has one. None when one of them is not there, and the log says which."""
+    text = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / (words or "")
     there = sorted(str(path).split(".")[0] for path in unreal.EditorAssetLibrary.list_assets(MODELS))
 
     def first(kind, part):
-        # THE ONES FOR THE GROUND, THE FLOOR AND A HOLE'S EDGE are other things than the large one that hangs in the air.
+        # THE SMALL ONES AND THOSE FOR THE GROUND, THE FLOOR AND A HOLE'S EDGE are other things than the large one that hangs in the air.
         names = [(path, path.rsplit("/", 1)[1].lower()) for path in there]
         return next((path for path, its in names if its.startswith(kind) and part in its and not any(no in its for no in OTHERS)), None)
 
     found = [first("sm_", word), first("t_", "colour"), first("t_", "normal"), first("t_", "rough")]
-    if not text.is_file() or None in found:
-        unreal.log(f"THE VOID'S {name.upper()} IS LEFT OUT: {text} is {'there' if text.is_file() else 'not there'}, and of the assets {found}")
+    if (words and not text.is_file()) or None in found:
+        unreal.log(f"THE VOID'S {name.upper()} HAS NO MODEL: {text} is {'there' if text.exists() else 'not there'}, and of the assets {found}")
         return None
     replace(f"{MESHES}/SM_Void_{name}")
     shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_{name}") or fx.stop(f"{found[0]} was not copied")
     unreal.log(f"The Void's {name.lower()} is {found[0]}")
-    return shape, [unreal.EditorAssetLibrary.load_asset(path) for path in found[1:]], text.read_text(encoding="utf-8")
+    return shape, [unreal.EditorAssetLibrary.load_asset(path) for path in found[1:]], text.read_text(encoding="utf-8") if words else ""
+
+
+def dressed(shape, made, g, has, facing, told, pictures, offset) -> bool:
+    """The skin of every model made in Blender, all from the one set of pictures."""
+    colour, normals, mask = pictures
+    # WITHOUT COLOURS OF ITS OWN every corner reads as white, which would mean the deepest fold everywhere.
+    coloured = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).has_vertex_colors(shape)
+    if not coloured:
+        unreal.log(f"{shape.get_name()} HAS NO COLOURS AT ITS CORNERS, so its folds are not darker")
+    look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, facing, True)), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
+                                "Told": carried(g, told), "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"],
+                                "Where": has["Where"], "Fold": (g.node(unreal.MaterialExpressionVertexColor), "B") if coloured else g.number(0.0),
+                                "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
+                                "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
+    skin = ended(made, g, offset, look)
+    for part in range(len(shape.static_materials)):
+        shape.set_material(part, skin)
+    fx.save(shape)
+    return True
+
+
+def grasping() -> bool:
+    """The arm from Blender, bent by the same text as the one made here."""
+    got = brought("Arm", "arm", None)
+    if not got:
+        return False
+    shape, pictures, _ = got
+    made, g, has = begun("Arm", False)
+    its = code(g, BEND_MODELLED, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate),
+                                  **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt")}}, THREE,
+               (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
+    return dressed(shape, made, g, has, (its, "Bent"), (its, "Told"), pictures, its)
 
 
 def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: dict, feelers: int) -> bool:
@@ -386,7 +426,7 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
     got = brought(name, word, words)
     if not got:
         return False
-    shape, (colour, normals, mask), text = got
+    shape, pictures, text = got
     made, g, has = begun(name, False)
 
     def row(at):
@@ -397,15 +437,7 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
                             **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
     offset = code(g, GROWN[name], {"P": has["P"], "Moved": (opened, "return"), "Told": (timed, "Told"), "Shape": has["Shape"],
                                    "Feel": row(feelers), "Now": has["Now"]}, THREE)
-    look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, (opened, "Facing"), True)), "UV": row(0), "Told": carried(g, (timed, "Told")),
-                                "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"], "Where": has["Where"],
-                                "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
-                                "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
-    skin = ended(made, g, offset, look)
-    for part in range(len(shape.static_materials)):
-        shape.set_material(part, skin)
-    fx.save(shape)
-    return True
+    return dressed(shape, made, g, has, (opened, "Facing"), (timed, "Told"), pictures, offset)
 
 
 def material(name: str, moves: str, skin: str, both_sides: bool, noise):
@@ -467,7 +499,10 @@ def test_floor() -> None:
 
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
+    modelled = grasping()
     for name, (moves, skin, both_sides) in FORMS.items():
+        if name == "Arm" and modelled:
+            continue
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
             fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]

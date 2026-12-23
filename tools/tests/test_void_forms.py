@@ -88,6 +88,22 @@ def test_an_arm_has_the_layout_a_model_can_take_the_place_of():
     assert cups and all(z < 0 for _, _, z in cups)
 
 
+def test_the_modelled_arm_is_turned_into_the_layout_of_the_one_made_here():
+    """It stands along Z with its suckers toward +X; made here, it lies along X with them toward -Z. A turn, so that no side is swapped."""
+    words = re.search(r'^BEND_MODELLED = """(.*?)"""', SCRIPT, re.MULTILINE | re.DOTALL)[1]
+    turns = {}
+    for name in ("P", "N"):
+        rows = [part.strip().split("/")[0].strip() for part in re.search(rf"^{name} = float3\((.*?)\);", words, re.MULTILINE)[1].split(",")]
+        turns[name] = [[(-1 if row.startswith("-") else 1) * (row[-1] == axis) for axis in "xyz"] for row in rows]
+    assert turns["P"] == turns["N"], "the corners and their directions are turned the same way"
+    a, b, c = turns["P"]
+    crossed = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]
+    assert sum(x * y for x, y in zip(a, crossed, strict=True)) == 1
+    assert [row[2] for row in turns["P"]] == [1, 0, 0], "up along the model is out along the arm"
+    assert [row[0] for row in turns["P"]] == [0, 0, -1], "the suckers' side"
+    assert "return To - Own;" in SCRIPT
+
+
 @pytest.mark.parametrize(("name", "axis"), [("SM_Void_Tear", 1), ("SM_Void_Hole", 2)])
 def test_a_tear_and_a_hole_turn_their_front_to_the_camera(name, axis):
     # THE ENGINE TURNS THE LIGHT ROUND on the back of a face, and does not draw the hole's back at all.
