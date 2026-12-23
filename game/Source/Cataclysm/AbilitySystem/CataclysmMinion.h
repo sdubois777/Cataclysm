@@ -2153,12 +2153,15 @@ public:
 	/**
 	 * ONE ATTACK A BOLTED GADGET HOLDS, from a gadget it absorbed (ruled BT3): an attack that gadget made, keyed
 	 * generically -- a slot's cast (`Slot` set, the slot that gadget cast) or a brain attack with its own blow figure
-	 * (`BlowFigure` above nought, the absorbed gadget's `OwnDamagePerHit`). Never a machine class by name.
+	 * (`BlowFigure` above nought, the absorbed gadget's `OwnDamagePerHit`). Never a machine class by name. WITH THE PIN THAT
+	 * ATTACK LAID (`PinSecondsItsBlowsLay`), so Ballista's bolts pin from whatever gadget fires them, and another gadget's
+	 * attack bolted onto a Ballista pins nobody (2026-12-23).
 	 */
 	struct FBoltedAttack
 	{
 		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
 		float BlowFigure = 0.0f;
+		float PinSeconds = 0.0f;
 	};
 
 	/** The attacks this gadget holds from those bolted onto it, in the order they were absorbed. Empty for most. */

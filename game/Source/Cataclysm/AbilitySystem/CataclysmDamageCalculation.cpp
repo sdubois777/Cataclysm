@@ -986,6 +986,12 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 
 	float Damage = Hit.Damage;
 
+	// THE PART OF IT THAT NEITHER OF THE TWO STEPS BELOW CHANGES, set aside until after them: what Shield Bash adds after a
+	// block. A figure of its own, added after the critical and the non-critical step and before every defence (ruled
+	// 2026-12-23). Nought for every other hit.
+	const float NoCriticalChanges = Damage * FMath::Clamp(Hit.ShareNoCriticalChanges, 0.0f, 1.0f);
+	Damage -= NoCriticalChanges;
+
 	// THE CRITICAL STRIKE, WHICH IS NOT ONE OF THE DESIGN'S EIGHT STEPS. Those
 	// eight are what the defender does to a hit. A critical strike belongs to
 	// whoever is swinging, and it multiplies the whole finished hit before any
@@ -1033,6 +1039,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	{
 		Damage *= FMath::Max(0.0f, Hit.NonCriticalDamagePercent) / 100.0f;
 	}
+
+	Damage += NoCriticalChanges;
 
 	// AND THE HIT AS IT WAS STRUCK, KEPT BEFORE ANY DEFENCE MEETS IT, for the Army of One (2026-12-21).
 	Result.Struck = Damage;

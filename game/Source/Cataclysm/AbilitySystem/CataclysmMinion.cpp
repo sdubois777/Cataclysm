@@ -5122,11 +5122,11 @@ void ACataclysmMinion::AbsorbGadget(ACataclysmMinion* Absorbed)
 	// ITS OWN ATTACKS, KEYED BY WHAT IT DID (BT3): the slot it cast, and its brain's blow when it has a figure.
 	if (Absorbed->SkillGadgetSlot != ECataclysmAbilitySlot::None)
 	{
-		BoltedAttacks.Add({Absorbed->SkillGadgetSlot, 0.0f});
+		BoltedAttacks.Add({Absorbed->SkillGadgetSlot, 0.0f, 0.0f});
 	}
 	if (Absorbed->OwnDamagePerHit > 0.0f)
 	{
-		BoltedAttacks.Add({ECataclysmAbilitySlot::None, Absorbed->OwnDamagePerHit});
+		BoltedAttacks.Add({ECataclysmAbilitySlot::None, Absorbed->OwnDamagePerHit, Absorbed->PinSecondsItsBlowsLay});
 	}
 	// AND WHAT IT HELD ALREADY, so a bolted gadget bolted onto another brings its whole list.
 	BoltedAttacks.Append(Absorbed->BoltedAttacks);
@@ -5277,6 +5277,8 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target, const FCataclysmVoll
 			// THE BRAIN ATTACK, PRICED AS THIS GADGET'S OWN BLOW IS, WITH THE ABSORBED ONE'S FIGURE. `AttackTarget` applies
 			// `BoltedMoreMultiplier` and `AskedShotMultiplier` itself (`BlowFiguresNow`).
 			TGuardValue<float> Blow(OwnDamagePerHit, Each.BlowFigure);
+			// AND WITH THE ABSORBED ONE'S PIN, or none, in place of this one's (2026-12-23).
+			TGuardValue<float> Pin(PinSecondsItsBlowsLay, Each.PinSeconds);
 			TGuardValue<bool> NotAHound(bIsWarhound, false);
 			AttackTarget(Target);
 			++Fired;

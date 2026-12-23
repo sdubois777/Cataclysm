@@ -12187,6 +12187,29 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 	return AimedPointWithin(ScaledRangeCm());
 }
 
+AActor* UCataclysmMovementSkill::EnemyHookedFrom(const FVector& Start) const
+{
+	const AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+	// A CURSOR ON AN ENEMY AIMS AT THAT ENEMY'S OWN PLACE (`ACataclysmPlayerController::AimPointUnderCursor`), so the enemy
+	// aimed at is the one whose body holds the point, the nearest to it when two do.
+	const FVector Aim = AimPoint();
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Aim, Params.StunRadiusCm))
+	{
+		const float Body = UCataclysmTargeting::BodyRadiusOf(Near);
+		const FVector At = Near->GetActorLocation();
+		if (FVector::Dist2D(At, Aim) <= Body && FVector::Dist2D(At, Start) - Body <= ScaledRangeCm()
+			&& UCataclysmMovement::CanSee(Self, Near))
+		{
+			return Near;
+		}
+	}
+	return nullptr;
+}
+
 AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 {
 	const bool bToBurning = RequiresCondition(TEXT("Burning"));
@@ -12805,6 +12828,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		CarryEnemiesTo(Start, End);
 	}
 
+	// WHOM THE MOVE HOOKED, for a row whose stun is only for that enemy (`StunTargets`, Whip Swing, 2026-12-23). Asked before the
+	// move, since the aim is measured from where it began; whom Shadow Step went behind was aimed at as well.
+	TWeakObjectPtr<AActor> Hooked;
+	if (Params.StunRadiusCm > 0.0f && Params.StunTargets > 0)
+	{
+		Hooked = SteppedBehind ? SteppedBehind : EnemyHookedFrom(Start);
+	}
+
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
@@ -12813,14 +12844,17 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		Targets.Reset();
 		Allies.Reset();
-		// AND WHOM A STUN HELD TO A RADIUS REACHES, round where the move ends, the nearest first. See `StunReaches`.
+		// AND WHOM A STUN HELD TO A RADIUS REACHES, round where the move ends: everyone there, or of a row stating
+		// `StunTargets` only the enemy it hooked. See `StunReaches`.
 		StunnedByThisMove.Reset();
 		if (Params.StunRadiusCm > 0.0f)
 		{
-			for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, End, Params.StunRadiusCm,
-																		  Params.StunTargets))
+			for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, End, Params.StunRadiusCm))
 			{
-				StunnedByThisMove.Add(Near);
+				if (Params.StunTargets <= 0 || Hooked == Near)
+				{
+					StunnedByThisMove.Add(Near);
+				}
 			}
 		}
 		switch (Params.MovementMode)

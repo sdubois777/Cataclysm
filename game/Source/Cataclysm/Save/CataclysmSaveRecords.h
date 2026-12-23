@@ -1396,6 +1396,10 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> BoltedAttackFigures;
 
+	/** The seconds each held attack pins what it strikes. A FILE WRITTEN BEFORE 2026-12-23 HAS NONE, and its held attacks pin nobody. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> BoltedAttackPins;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GadgetsBoltedIn = 1;
 

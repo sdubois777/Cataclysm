@@ -2958,6 +2958,12 @@ protected:
 	 */
 	void TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const;
 
+public:
+	/** The seconds a machine placed by a row of these figures pins what it strikes: `ForcedMovement=Pin`'s, or nought. */
+	static float PinSecondsStatedBy(const FCataclysmSkillShapeParams& Row);
+
+protected:
+
 	/**
 	 * Apply every effect this skill names to one target.
 	 *

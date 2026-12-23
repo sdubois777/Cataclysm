@@ -195,6 +195,7 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	{
 		Saved.BoltedAttackSlots.Add(Attack.Slot);
 		Saved.BoltedAttackFigures.Add(Attack.BlowFigure);
+		Saved.BoltedAttackPins.Add(Attack.PinSeconds);
 	}
 	Saved.GadgetsBoltedIn = Minion.GadgetsBoltedIn;
 	Saved.EmpoweredFervour = Minion.EmpoweredFervour;

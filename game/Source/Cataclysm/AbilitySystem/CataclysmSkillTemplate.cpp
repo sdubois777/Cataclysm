@@ -3147,6 +3147,17 @@ float UCataclysmSkillTemplate::AppliedEffectSeconds(
 		* OwnDurationMultiplier(/*bIsBuff=*/false);
 }
 
+float UCataclysmSkillTemplate::PinSecondsStatedBy(const FCataclysmSkillShapeParams& Row)
+{
+	TArray<FString> Moves;
+	Row.ForcedMovement.ParseIntoArray(Moves, TEXT(","), /*InCullEmpty=*/true);
+	const bool bPins = Moves.ContainsByPredicate([](const FString& One)
+	{
+		return One.TrimStartAndEnd().Equals(TEXT("Pin"), ESearchCase::IgnoreCase);
+	});
+	return bPins ? Row.ForcedMovementDuration : 0.0f;
+}
+
 void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const
 {
 	if (!Minion)
@@ -3167,13 +3178,7 @@ void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) co
 
 	// AND A PIN THE ROW STATES, for its `ForcedMovementDuration`: Ballista's bolts, "pinning struck enemies in place for 1
 	// second" (2026-12-23). The one forced movement a machine lays; the others move an enemy to or from the skill's user.
-	TArray<FString> Moves;
-	Params.ForcedMovement.ParseIntoArray(Moves, TEXT(","), /*InCullEmpty=*/true);
-	const bool bPins = Moves.ContainsByPredicate([](const FString& One)
-	{
-		return One.TrimStartAndEnd().Equals(TEXT("Pin"), ESearchCase::IgnoreCase);
-	});
-	Minion->PinSecondsItsBlowsLay = bPins ? Params.ForcedMovementDuration : 0.0f;
+	Minion->PinSecondsItsBlowsLay = PinSecondsStatedBy(Params);
 
 	// AND EACH DAMAGE OVER TIME THE ROW NAMES, which `NamedEffectTags` leaves out because it is laid through
 	// `ApplyDamageOverTime` and not granted as a tag. The same reading of the cell: comma separated, trimmed, a name no

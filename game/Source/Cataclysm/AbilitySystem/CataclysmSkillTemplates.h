@@ -4726,8 +4726,9 @@ public:
 	FVector ArrivedAt = FVector::ZeroVector;
 
 	/**
-	 * Of a row stating `StunRadius`, only whoever stood that near the move's end, at most `StunTargets` of them: Shockwave
-	 * Leap stuns who is beneath it, Whip Swing the one enemy it hooked (2026-12-23). Everyone for a row that states none.
+	 * Of a row stating `StunRadius`, only whoever stood that near the move's end: Shockwave Leap stuns who is beneath it. Of one
+	 * stating `StunTargets` too, only the enemy the move was aimed at: Whip Swing stuns the one it hooked, and nobody when it
+	 * hooked the ground or a wall (2026-12-23). Everyone for a row that states neither.
 	 */
 	virtual bool StunReaches(const AActor* Target) const override
 	{
@@ -5453,6 +5454,13 @@ public:
 	 * search finds within reach that meets the requirement, or null. `ConditionalDestination` goes to its feet.
 	 */
 	AActor* RequiredEnemyFrom(const FVector& Start) const;
+
+	/**
+	 * The enemy this use is aimed AT, from `Start`: the aimed point lies within its body, some of its body is within the
+	 * skill's range, and the user sees it. Null for a use aimed at the ground or at a wall. For Whip Swing's stun, "If hooked
+	 * to an enemy" (2026-12-23).
+	 */
+	AActor* EnemyHookedFrom(const FVector& Start) const;
 
 	/**
 	 * The stat by which a worn row makes a leap sink the character into the ground where it stands instead of leaping,

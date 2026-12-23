@@ -701,8 +701,10 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float StunRadiusCm = 0.0f;
 
 	/**
-	 * `StunTargets=<count>` beside `StunRadius`: at most this many of them, the nearest to where the move ends first. Whip
-	 * Swing's one, "if hooked to an enemy". Nought for a row that states none, which is no limit.
+	 * `StunTargets=<count>` beside `StunRadius`: only an enemy the move was AIMED AT is stunned, when it stands that near the
+	 * place the move ends; a move aimed at the ground or at a wall stuns nobody, whoever stands near. Whip Swing's one, "if
+	 * hooked to an enemy" (ruled 2026-12-23). An aim is at one enemy, so a count above 1 stuns one as well. Nought for a row
+	 * that states none, which stuns everyone within the radius.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	int32 StunTargets = 0;
