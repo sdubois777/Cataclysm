@@ -45,7 +45,7 @@ def grid(size):
     return np.meshgrid(line, line)
 
 
-def finished(depth, glow, shade, cover, size):
+def finished(depth, glow, cover, size):
     """The two pictures of one height, with its slopes and how much light falls into it."""
     k = size // 1024
     depth = blur(blur(depth, 2), 1)
@@ -81,8 +81,7 @@ def slag(seed=13, size=1024):
     burnt = smooth(-0.11 - 0.06 * noise(rng, 30, size), -0.005, into)
     glow = 0.8 * smooth(-0.012, 0.0, into) * (1 - smooth(0.0, 0.02, into))
     cover = np.maximum(smooth(-0.01, 0.004, into), 0.75 * burnt * burnt)
-    shade = np.clip(0.3 + 0.7 * (grain - 0.5), 0, 1) * (1 - 0.6 * burnt)
-    return finished(depth * inside, np.clip(glow, 0, 1) * inside, shade, cover * inside, size)
+    return finished(depth * inside, np.clip(glow, 0, 1) * inside, cover * inside, size)
 
 
 def burnt(seed=31, size=1024):
@@ -101,7 +100,7 @@ def burnt(seed=31, size=1024):
     burnt_ = smooth(-0.16 - 0.1 * noise(rng, 40, size), 0.1, into)
     glow = np.maximum(smooth(0.2, 0.8, skin[..., 1]), 0.7 * smooth(0.42, 0.18, skin[..., 2])) * heat
     depth = (0.62 + 0.3 * (skin[..., 0] - 0.5)) * smooth(-0.1, 0.1, into)
-    return finished(np.clip(depth, 0, 1) * inside, glow * inside, 0.2 * skin[..., 2], 0.93 * burnt_ * inside, size)
+    return finished(np.clip(depth, 0, 1) * inside, glow * inside, 0.93 * burnt_ * inside, size)
 
 
 def rock(seed=21, size=512):
@@ -208,7 +207,7 @@ def seen(a, b, floor, radius=250.0, deep=50.0, arm=800.0, pitch=60.0, wide=1100,
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     light = np.array([-0.45, -0.35, 0.82])
     lit = np.clip((n * light).sum(-1), 0, 1) * 0.85 + 0.25
-    stone = np.array([0.105, 0.085, 0.075]) * (0.45 + 1.3 * pa[..., 2:3])
+    stone = np.array([0.105, 0.085, 0.075]) * 1.1
     ground = floor(at[..., :2])
     cov = pa[..., 3:4] * smooth(0.05, 0.6, pa[..., 0:1]) * (np.abs(at[..., :2] / radius / REACH).max(-1) < 1)[..., None]
     base = ground * (1 - cov) + stone * cov

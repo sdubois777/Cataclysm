@@ -15,14 +15,16 @@ with the burn and so never showed on an enemy that carried Necrosis or a bleed; 
 - **A summon's blow and what rises wait for the strike of the body**, as a strike, a shot and a curse do. Not when a trap or a gadget casts it. A worn
   row that delays a blow (`blow_delay_seconds`) does not reach a summon, as before. **How many seconds after the press that is stands in the skill's own
   movement**: the moment its clip marks as the strike, sooner with attack speed. A skill without one waits for the strike of whatever clip its body
-  plays instead, and not at all when it plays none.
+  plays instead, and not at all when it plays none. A use cut short before the strike has paid and raises nothing, as a strike cut short does.
+  **With the leap below this is the second change of timing** that came with the looks; every other blow falls when it fell before.
 - **A trap or gadget that is a skill's own is still placed at the press.** Only its look is new.
 - **An aura draws one ring for each body that carries it** and keeps it while the aura runs. The pulses draw nothing of their own.
 - **A curse stays seen for as long as the enemy carries one of the things it laid**, and goes along when it is passed on.
 - **An effect on a wound stays for as long as the enemy carries one of the things the skill leaves**, and with a skill that leaves none, as long as it burns.
 - **Each damage type names its own looks** for what a trap or gadget shows, for a widened strike, and for the ground it breaks, with its dust and its
   stones. A type without them shows none; it never borrows another's. **This replaces** the last sentence of the entry on traps and gadgets below,
-  "has one shape for every type". A Python test fails when a type has effects and not these.
+  "has one shape for every type". A Python test fails when a type has effects and none for traps or widened strikes; the ground is not checked,
+  because a type need not break any.
 - **A look that is no particle effect**, such as the Void's forms or Death's signs, which are models, takes part in every one of these moments
   (`FCataclysmOtherLook`): a skill with only such a look counts as one with its own, its files load ahead, and it ends as an effect would. None exists
   when this is written.
@@ -91,7 +93,8 @@ lit by it, and lamps without shadows follow the same cooling.
 seconds, bounce once, and sink one after another. Dust stays low and slow, smoke is thin and dark, and small flames burn on for two seconds.
 The ground closes from its rim inward.
 
-**MOVEMENTS.** The Warhammer has seven and the Greataxe nine, made by us from key poses (`tools/own_movements.py`), both hands on the shaft.
+**MOVEMENTS.** The Warhammer has ten and the Greataxe eleven, made by us from key poses (`tools/own_movements.py`), both hands on the shaft except
+once the axe is thrown and at the end of the roar.
 Pyroclasm turns the body once for each of its blows, so it turns faster
 with a higher attack speed.
 
@@ -116,7 +119,7 @@ standing still doing nothing". Until now a leap put the character at its end in 
 ## 2026-12-23 — What a skill draws is as large as what it strikes at any area of effect, every enemy struck shows it, and a skill's enchantments have looks of their own
 
 **SAID FIRST.** Nobody has played it. It is built for the Dagger, the Warhammer and the Greataxe; the other weapons get it with their effects.
-Casts from traps and gadgets and widened sweeps follow.
+Casts from traps and gadgets and widened sweeps have entries of their own above.
 
 **ASKED BY THE OWNER** after the film of the Dagger ("The dagger vid looked great"): the enchantments of the skills, skills that a trap or a
 gadget casts, and "aoe scaling from just the base aoe stat". The coordinating session had the code read for each case and ruled as follows.
@@ -127,8 +130,8 @@ gadget casts, and "aoe scaling from just the base aoe stat". The coordinating se
 - **Emberhurl's axe and its wheel of fire grow** with the width of the line they strike. Enemies 3 meters to the side were struck at 200
   percent by an axe that passed 1.5 meters from them.
 - **Break the World's bowl stays** when only the reach of melee attacks is longer; its shock and its dust run as far as the blow strikes.
-- **Echo's return has a burst of our own.** The bought one stayed 3 meters wide at every size. No skill plays an effect of that pack
-  (V1 - Combat VFX) now, so the packaged game no longer carries it.
+- **Echo's return has a burst of our own.** The bought one stayed 3 meters wide at every size. No skill plays an effect of the
+  bought pack now, so the packaged game no longer carries it.
 - **Fire that lies on the floor starts on the floor** at every size. Ashwalk's and Echo's ring of fire was placed from the body's middle and sank
   as it grew, Echo's 47 cm deep at 100 percent.
 
@@ -145,15 +148,16 @@ why it looks the same. A test compares that list with `game/Data/EnchantmentEffe
 
 ## 2026-12-23 — The Warhammer breaks the ground and the Greataxe burns it: both draw effects of their own, and whoever Upthrust throws up comes down beside its ridge
 
-**SAID FIRST.** Nobody has played it. The movements of both weapons are not made: they wait until the owner has seen the Dagger's on film. The
-owner's rule of 2026-12-22 asks for both, so neither weapon is finished. How each skill is meant to look is the approved page, in the entry
+**SAID FIRST.** Nobody has played it. The movements of both weapons followed the same day: see "The Warhammer and the Greataxe look less drawn"
+above. The owner has not judged them yet. How each skill is meant to look is the approved page, in the entry
 "Every skill has a finished effect" of that day.
 
 **THE GROUND IS BROKEN INTO, NOT PAINTED ON.** The floor is a flat surface without a second layer. A picture of heights is laid on it, and the
 sight is followed into that picture, so that slabs tilt and a pit has walls. It costs one drawn surface and changes no floor. The slabs, the
 rocks and the cracks are made by our own script from numbers; no bought file is in them.
 **ONLY WHAT THE SKILL SAYS IS OPENED** (the approved page): rocks for the Warhammer alone; of the Greataxe only Infernal Plunge opens the
-ground, for its lava. Molten Cleave leaves a curve of slag. Pyroclasm and Emberhurl leave the floor whole and black, with embers.
+ground, for its lava, with a few slabs of the floor leaning at the rim (added on 2026-12-23 by the coordinating session, for the owner to judge
+in the next film) and no stone thrown. Molten Cleave leaves a curve of slag. Pyroclasm and Emberhurl leave the floor whole and black, with embers.
 **THE GROUND CLOSES WITH WHAT BURNS ON IT.** Lava, slag and burnt floor end when the burning ground ends, whatever ended it.
 
 **WHOEVER UPTHRUST THROWS UP COMES DOWN BESIDE THE RIDGE, never on it.** The coordinating session's ruling, a change of the game's rule: on the
