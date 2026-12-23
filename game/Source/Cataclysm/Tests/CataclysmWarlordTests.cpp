@@ -37,11 +37,13 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Interface/CataclysmBossBar.h"
 #include "Misc/ScopeExit.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/UnrealType.h"
 #include "Materials/Material.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -3846,6 +3848,87 @@ bool FCataclysmWarlordKingsfallsArrowsFall::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: it fires"), Boss->KingsfallsFired(), 1);
 	TestEqual(TEXT("**and its arrows are let go, not taken away**"), CountStillThere(Arrows), Arrows.Num());
 	TestEqual(TEXT("**he holds none**"), Boss->KingsfallArrowsFalling().Num(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordWalksOutOfHisLastSwing,
+	"Cataclysm.Warlord.HeWalksOutOfHisLastSwingsClipInsteadOfSlidingInIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** About 1.6 seconds of the third swing's clip are left after its blow, when nothing holds him in place any more. */
+bool FCataclysmWarlordWalksOutOfHisLastSwing::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FWarlordScene Scene;
+	if (!Scene.Make(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	// WHETHER A CLIP WITH FIVE SECONDS LEFT ENDS WHEN HE MOVES AT `WalkCm`, his brain winding nothing up.
+	const auto EndsWhen = [&](float WalkCm)
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(Scene.World->GetTimeSeconds()) + 5.0f;
+		Boss->GetCharacterMovement()->Velocity = FVector(WalkCm, 0.0f, 0.0f);
+		Boss->UpdateLoopingAnimation();
+		Boss->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	Boss->UseEnemyAbility(Warlord_t::SwordChainAbility, Scene.InFront, Scene.InFront->GetActorLocation());
+	UntilTheSwingStrikes(Scene.World, Boss);
+	for (int32 Step = 0; Step < 40 && !Boss->bWindUpsClipPlays; ++Step)
+	{
+		Advance(Scene.World, Boss, 0.05f);
+	}
+	TestEqual(TEXT("set-up: his third swing is under way"), Boss->SwingUnderWay(), 2);
+	TestTrue(TEXT("set-up: and its clip has begun"), Boss->bWindUpsClipPlays);
+	TestFalse(TEXT("CONTROL: pushed before it strikes, the clip goes on"), EndsWhen(200.0f));
+	UntilTheSwingStrikes(Scene.World, Boss);
+	TestFalse(TEXT("set-up: it has struck, and the chain is over"), Boss->IsChaining());
+	TestFalse(TEXT("CONTROL: standing still, he plays the clip to its end"), EndsWhen(0.0f));
+	TestTrue(TEXT("WALKING AFTER THE BLOW, WHAT IS LEFT OF THE CLIP ENDS"), EndsWhen(200.0f));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordStoppedClipIsOver,
+	"Cataclysm.Warlord.AClipHeStopsIsOverAtOnceWhateverTheTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The clip's end was written as the time now, rounded to a float, which can be later than now. */
+bool FCataclysmWarlordStoppedClipIsOver::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FWarlordScene Scene;
+	if (!Scene.Make(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const double RoundsUp = 1000.00004;
+	TestTrue(TEXT("CONTROL: this time is rounded to a later one"), static_cast<double>(static_cast<float>(RoundsUp)) > RoundsUp);
+	Scene.World->TimeSeconds = RoundsUp;
+	// AN EMPTY CLIP MADE HERE, put where the pack's stands: the record is protected, so by its name.
+	UAnimSequence* Pointing = NewObject<UAnimSequence>(Boss);
+	const FObjectProperty* Slot = FindFProperty<FObjectProperty>(Warlord_t::StaticClass(), TEXT("VolleyAnimation"));
+	if (!TestNotNull(TEXT("set-up: his pointing clip's place"), Slot))
+	{
+		return false;
+	}
+	Slot->SetObjectPropertyValue_InContainer(Boss, Pointing);
+	Boss->BeginEnemyAbilityWindUp(Warlord_t::VolleyAbility, Scene.InFront);
+	Boss->LastPlayedAnimation = Pointing;
+	Boss->OneShotEndsAtSeconds = 1010.0f;
+	TestTrue(TEXT("CONTROL: he points until they fire"), Boss->IsPlayingAOneShot());
+	Boss->UseEnemyAbility(Warlord_t::VolleyAbility, Scene.InFront, Scene.InFront->GetActorLocation());
+	TestFalse(TEXT("ONCE THEY FIRE, HIS POINTING IS OVER IN THE SAME MOMENT"), Boss->IsPlayingAOneShot());
 	return true;
 }
 

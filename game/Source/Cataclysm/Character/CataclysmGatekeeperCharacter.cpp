@@ -801,9 +801,10 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	{
 		// WHAT IS LEFT OF AN ATTACK'S CLIP ENDS AS SOON AS IT WALKS, once the blow has landed or been given up, so that it
 		// does not slide over the floor in it: the Lich's rule. Since the clips wait for their blows (2026-12-23), 0.85 to
-		// 1.81 seconds of one are left after it. Every other clip keeps the mesh to its end, as before.
+		// 1.81 seconds of one are left after it. The Warlord's later swings are his own and not the brain's, so an attack a
+		// creature carries on by itself counts as winding up. Every other clip keeps the mesh to its end, as before.
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
 		{
 			return;
 		}

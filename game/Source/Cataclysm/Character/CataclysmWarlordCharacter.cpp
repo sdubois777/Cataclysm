@@ -639,6 +639,8 @@ void ACataclysmWarlordCharacter::StartPendingWindUpClip()
 	{
 		PlayOneShotAtRate(SwingAnimations[ChainSwing].Get(), 1.0f);
 	}
+	// WHAT IS LEFT OF THE LAST SWING'S CLIP ENDS ONCE HE WALKS, about 1.6 s of it.
+	bWindUpsClipPlays = true;
 }
 
 void ACataclysmWarlordCharacter::Tick(float DeltaSeconds)
@@ -1074,10 +1076,8 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 	if (VolleyAnimation && LastPlayedAnimation == VolleyAnimation)
 	{
 		UCataclysmCreatureAnimInstance::StopOneShots(GetMesh());
-		if (World)
-		{
-			OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
-		}
+		// NOUGHT AND NOT NOW: a time rounded to a float can be a little later than now, and the clip then counted as playing.
+		OneShotEndsAtSeconds = 0.0f;
 	}
 	if (!World)
 	{
@@ -2022,10 +2022,7 @@ void ACataclysmWarlordCharacter::EndTheMakeWay()
 	if ((bSpinning || bMakeWayShown) && MakeWayAnimation && LastPlayedAnimation == MakeWayAnimation)
 	{
 		UCataclysmCreatureAnimInstance::StopOneShots(GetMesh());
-		if (const UWorld* World = GetWorld())
-		{
-			OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
-		}
+		OneShotEndsAtSeconds = 0.0f; // Nought and not now, as `FireTheVolley` says.
 	}
 	bSpinning = false;
 	bMakeWayShown = false;
