@@ -178,6 +178,19 @@ namespace CataclysmSkillVisualsDeathFile
 		}
 	}
 
+	/** TWO BODIES A FRAME and the others a moment later: linen for twelve at once took 3 ms of one frame, measured 2026-12-23. */
+	float LinenWaits()
+	{
+		static uint64 Frame = 0;
+		static int32 Bodies = 0;
+		if (Frame != GFrameCounter)
+		{
+			Frame = GFrameCounter;
+			Bodies = 0;
+		}
+		return static_cast<float>(Bodies++ / 2) / 30.0f;
+	}
+
 	/**
 	 * Linen on the arms until this enemy is no longer weakened. ASKED BY ITSELF, because the rot of the same blow lasts longer; and put on again
 	 * when the look of another skill took its own away and this one's still weakens.
@@ -189,7 +202,22 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		PutLinenOn(Scene.User, *Enemy, Scene.Shown);
+		if (const float Waits = LinenWaits(); Waits <= 0.0f)
+		{
+			PutLinenOn(Scene.User, *Enemy, Scene.Shown);
+		}
+		else
+		{
+			FTimerHandle Then;
+			Scene.World.GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(&Scene.Shown,
+				[Shown = &Scene.Shown, Who = TWeakObjectPtr<ACharacter>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User)]
+				{
+					if (!Shown->IsEnding() && Who.IsValid() && Whose.IsValid() && UCataclysmSkillEffects::HasTag(Who.Get(), UCataclysmDebuffs::WeakenTag()))
+					{
+						PutLinenOn(*Whose, *Who, *Shown);
+					}
+				}), Waits, /*bLoop=*/false);
+		}
 		Scene.Shown.Every(0.2f, [Who = TWeakObjectPtr<ACharacter>(Enemy), Whose = TWeakObjectPtr<const AActor>(&Scene.User)](ACataclysmDeathShown& Shown)
 		{
 			if (!Who.IsValid())

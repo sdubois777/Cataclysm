@@ -315,9 +315,9 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 	FCataclysmDeathSignAsk Ask;
 	Ask.Sign = ECataclysmDeathSign::Linen;
 	Ask.Seconds = Seconds;
-	// FOR A BODY 180 CM HIGH strips 60 cm long and 10 wide.
-	Ask.LengthCm = High / 3.0f;
-	Ask.SizeCm = High / 18.0f;
+	// FOR A BODY 180 CM HIGH strips 78 cm long and 14 wide: shorter and narrower ones were hidden by the arm at the game's camera.
+	Ask.LengthCm = High / 2.3f;
+	Ask.SizeCm = High / 13.0f;
 	USkeletalMeshComponent* Body = Enemy.GetMesh();
 	for (const bool bLeft : {true, false})
 	{

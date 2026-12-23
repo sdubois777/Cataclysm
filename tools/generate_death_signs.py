@@ -62,7 +62,7 @@ float3 Joint[2];
 float3 Way = Joint[1] - Joint[0];
 float Long = max(length(Way), 1);
 float3 D = Way / Long, Beside = normalize(cross(float3(0, 0, 1), D)), Above = cross(D, Beside);
-float Fat = Shape.y / 13 * (1 - 0.14 * k);
+float Fat = Shape.y / 9.5 * (1 - 0.14 * k);
 // THE HEADS KEEP THEIR LENGTH when the shaft is drawn long, so that they stay round.
 float Shaft = saturate((P.x - 12) / 76);
 float At = P.x < 12 ? P.x * Fat : P.x > 88 ? Long - (100 - P.x) * Fat : lerp(12 * Fat, Long - 12 * Fat, Shaft);
@@ -89,17 +89,20 @@ float3 Here = 0, Step = 0;
 // direction could be taken that does not jump as it swings.
 float3 Up = -normalize(Fall), Level = normalize(East), Square = cross(Up, Level);
 float Lean = 0, Side = 0;
+// THE GAME'S CAMERA LOOKS STEEPLY DOWN FROM -X, so strips that hang straight down lie behind the arm that carries them. A draught holds them toward
+// the camera, each in another direction, and they turn their width to it.
+const float Fans = 1;
 const int Steps = 8;
 [loop] for (int i = 0; i < Steps; ++i)
 {
     float u = (i + 0.5) / Steps * Down;
-    Lean = Swing * (0.35 + 0.65 * u) + 0.30 * u * sin(Now * 3.1 - 5 * u + Seed * 9 + k * 1.3);
-    Side = 0.10 * sin(Now * 1.3 + k * 2.6 + Seed * 4 - 2 * u);
+    Lean = Swing * (0.35 + 0.65 * u) + 0.30 * u * sin(Now * 3.1 - 5 * u + Seed * 9 + k * 1.3) + Fans * 0.5 * (k - 1) * Open;
+    Side = 0.10 * sin(Now * 1.3 + k * 2.6 + Seed * 4 - 2 * u) - Fans * 0.6 * Open;
     Step = float3(sin(Side), sin(Lean) * cos(Side), -cos(Lean) * cos(Side));
     Here += Step * Long * Down / Steps;
 }
 // IT TWISTS toward its lower end and is bent across like a gutter.
-float Twist = (0.5 + Lot.x) * 1.1 * Down + 0.25 * sin(Now * 1.1 + k * 3) * Down;
+float Twist = Fans * 1.3 + (0.5 + Lot.x) * 1.1 * Down + 0.25 * sin(Now * 1.1 + k * 3) * Down;
 float3 Flat = normalize(float3(cos(Twist), sin(Twist), 0)), Out = normalize(cross(Flat, Step));
 // AT ITS END it lets go of the arm and falls.
 float Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
@@ -476,16 +479,16 @@ float3 RimeColour = lerp(float3(0.105, 0.102, 0.092), float3(0.37, 0.375, 0.36),
 // THE ROT.
 float3 Off = P - Wound;
 float Far = length(Off), Creeps = saturate((Now - RotFrom) / 0.7);
-float Wide = RotCm * (1 - (1 - Creeps) * (1 - Creeps));
+float Wide = 1.4 * RotCm * (1 - (1 - Creeps) * (1 - Creeps));
 float Rot = RotCm > 0.1 ? smoothstep(0.0, 0.45, (Wide - Far) / max(RotCm, 1) + (A - 0.5) * 0.75) : 0;
 // BLACK VEINS RUN OUT FROM THE WOUND, beyond the grey.
 float3 Way = Off / max(Far, 0.1);
 float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, Way.xz * 0.24 + Way.y * 0.13 + Far * 0.0075 + (A - 0.5) * 0.16 + (B - 0.5) * 0.10).r - 1);
-Vein = RotCm > 0.1 ? smoothstep(0.90, 0.97, Vein) * saturate((Wide * 1.55 - Far) / max(RotCm * 0.5, 1)) : 0;
+Vein = RotCm > 0.1 ? smoothstep(0.84, 0.94, Vein) * saturate((Wide * 1.6 - Far) / max(RotCm * 0.5, 1)) : 0;
 float Dust = saturate((Now - RotEnds) / 0.5);
 float Left = Dust > 0 ? smoothstep(0.0, 0.08, C * 0.6 + B * 0.4 - Dust * 1.1) : 1;
-float RotCover = max(Rot * 0.88, Vein * 0.95) * Left;
-float3 RotColour = lerp(float3(0.050, 0.048, 0.044), float3(0.150, 0.146, 0.134), A) * lerp(0.35, 1, saturate(Far / max(RotCm * 0.55, 1)));
+float RotCover = max(Rot * 0.96, Vein) * Left;
+float3 RotColour = lerp(float3(0.022, 0.021, 0.019), float3(0.085, 0.082, 0.074), A) * lerp(0.35, 1, saturate(Far / max(RotCm * 0.55, 1)));
 RotColour = lerp(RotColour, float3(0.006, 0.006, 0.006), Vein);
 // RIME LIES ON TOP, raised; the rot is sunk in.
 Cover = max(RimeCover, RotCover);
@@ -534,7 +537,7 @@ BODY_SCALARS = {"Bottom": 0.0, "Tall": 180.0, "RimeWas": 0.0, "RimeTo": 0.0, "Ri
 #: The model it is put on, what moves it, its skin, and whether both sides are drawn.
 #: THE BANNER that the minion carries round which Pall of Ending stands: three torn strips of linen close beside each other. Its bar turns with
 #: whoever carries it, so these hang along the bar and not along a direction of the room.
-BANNER = HANG.replace("Level = normalize(East)", "Level = normalize(float3(1, 0, 0) - Up * Up.x)").replace("Shape.y * 1.25", "Shape.y * 0.92")
+BANNER = HANG.replace("Level = normalize(East)", "Level = normalize(float3(1, 0, 0) - Up * Up.x)").replace("Shape.y * 1.25", "Shape.y * 0.92").replace("Fans = 1", "Fans = 0")
 #: ITS POLE AND BAR: the game's own spear, old and rusted, upright and stiff. Shape = (0, how high the middle of the model lies over its own nought, its size).
 POLE = AGE + """
 float Up = 1 - pow(1 - saturate(t / 0.45), 3), Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);

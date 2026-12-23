@@ -40,12 +40,13 @@ INSTANCES = {
                                           "Slide": 1.0}),
 }
 
-GREEN = "lerp(float3(0.030, 0.052, 0.014), float3(0.075, 0.115, 0.030), rand(1.0))"
+GREEN = "lerp(float3(0.055, 0.100, 0.022), float3(0.130, 0.210, 0.050), rand(1.0))"
 BLACK_BLOOD = "float3(0.010, 0.007, 0.007)"
 EARTH = "lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.039, 0.029), rand(1.0))"
 #: Dry dust, darker and lighter mixed, so that some of it is seen on every floor.
 DUST = "lerp(float3(0.050, 0.047, 0.043), float3(0.230, 0.212, 0.180), rand(1.0))"
-BONE = "lerp(float3(0.200, 0.155, 0.085), float3(0.420, 0.335, 0.200), rand(1.0))"
+#: LIGHTER THAN A BONE IS, because what gives its own colour is seen darker in a lit room than what the room lights.
+BONE = "lerp(float3(0.480, 0.390, 0.240), float3(0.950, 0.800, 0.540), rand(1.0))"
 #: Dirty white, as in `generate_death_signs.py`: no ice blue, and never pure white.
 RIME = "lerp(float3(0.130, 0.128, 0.118), float3(0.360, 0.365, 0.350), rand(1.0))"
 #: The light of a cold edge: pale ice, never white.
@@ -353,11 +354,11 @@ SYSTEMS = {
         "Dust": dust(8, (0.5, 0.9), (30, 50), f"{OUT} * 26.0 + float3(0.0, 0.0, rand(60.0))", f"{OUT} * 25.0", "0.5 * (1.0 - {age})", falls=-150, follows=True),
     },
     "NS_Death_Poison": {
-        "Drops": {"material": DROP, "rate": 7, "life": (0.45, 0.55), "wide": (5, 8), "tall": (10, 17),
-                  "at": f"{OUT} * (14.0 + rand(10.0)) + float3(0.0, 0.0, -30.0 + rand(35.0))", "speed": "float3(0.0, 0.0, -12.0)", "falls": -640,
+        "Drops": {"material": DROP, "rate": 11, "life": (0.45, 0.55), "wide": (7, 11), "tall": (14, 24),
+                  "at": f"{OUT} * (26.0 + rand(14.0)) + float3(0.0, 0.0, -30.0 + rand(35.0))", "speed": "float3(0.0, 0.0, -12.0)", "falls": -640,
                   "along": True, "colour": GREEN, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "0.55 + 0.45 * min(1.0, {age} * 5.0)"},
         # WHERE THEY FELL, for a moment.
-        "Spots": {"material": DROP, "rate": 5, "life": (0.7, 1.1), "wide": (9, 16), "tall": (9, 16), "at": f"{OUT} * (12.0 + rand(20.0)) + float3(0, 0, 1)",
+        "Spots": {"material": DROP, "rate": 8, "life": (0.9, 1.4), "wide": (12, 22), "tall": (12, 22), "at": f"{OUT} * (24.0 + rand(26.0)) + float3(0, 0, 1)",
                   "floor": True, "colour": GREEN, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.4 + 0.6 * {EASE}", "behind": True},
     },
     "NS_Death_Blood": {
@@ -365,7 +366,7 @@ SYSTEMS = {
                   "at": f"{OUT} * rand(12.0) + float3(0.0, 0.0, -45.0 + rand(20.0))", "speed": "float3(0.0, 0.0, -20.0)", "falls": -700, "along": True,
                   "colour": BLACK_BLOOD, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "0.6 + 0.4 * min(1.0, {age} * 5.0)"},
         # THE TRAIL IT LEAVES, which says more than the drops: it lies for three seconds.
-        "Trail": {"material": DROP, "rate": 6, "life": (2.6, 3.4), "wide": (12, 24), "tall": (10, 19), "at": f"{OUT} * rand(16.0) + float3(0, 0, 1)",
+        "Trail": {"material": DROP, "rate": 7, "life": (2.6, 3.4), "wide": (16, 32), "tall": (13, 25), "at": f"{OUT} * rand(30.0) + float3(0, 0, 1)",
                   "floor": True, "tilt": 180, "colour": BLACK_BLOOD, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}",
                   "behind": True},
     },
@@ -381,7 +382,7 @@ SYSTEMS = {
                  "colour": f"{ICE} * 0.25 + 0.12", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
     "NS_Death_Earth": {
-        "Crumbs": {"material": "MI_FX_Chunk", "burst": 30, "life": (0.4, 0.75), "wide": (6, 15), "tall": (7, 19),
+        "Crumbs": {"material": "MI_FX_Chunk", "burst": 46, "life": (0.4, 0.75), "wide": (7, 17), "tall": (8, 21),
                    "at": f"{OUT} * rand(34.0) + " + effects.on_the_floor("6.0"),
                    "speed": f"{OUT} * (50.0 + rand(120.0)) + float3(0.0, 0.0, 170.0 + rand(190.0))", "falls": -980, "drag": 0.3, "tilt": 180, "spin": 420,
                    "colour": EARTH, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
@@ -403,7 +404,7 @@ SYSTEMS = {
         "Pulled": {"material": DROP, "burst": 18, "life": (PULLED, PULLED), "wide": (4, 7), "tall": (26, 46), "at": f"{OUT} * 62.0",
                    "speed": f"{OUT} * -430.0", "along": True, "colour": DUST, "alpha": "min(1.0, 0.3 + {age})", "grow": "1.0 - 0.5 * {age}"},
         # THEN AS FAR AS THE EXPLOSION REACHES: 100 cm at scale 1, which the game stretches to its radius.
-        "Splinters": {"material": "MI_FX_Chunk", "burst": 40, "after": PULLED, "life": (0.45, 0.7), "wide": (3, 7), "tall": (14, 34), "at": f"{OUT} * 8.0",
+        "Splinters": {"material": "MI_FX_Chunk", "burst": 70, "after": PULLED, "life": (0.45, 0.7), "wide": (4, 8), "tall": (13, 32), "size": THICK, "at": f"{OUT} * 8.0",
                       "speed": f"{OUT} * (220.0 + rand(150.0)) + float3(0.0, 0.0, 30.0 + rand(170.0))", "drag": 3.0, "falls": -520, "tilt": 180, "spin": 620,
                       "colour": BONE, "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.15 * {age}"},
         "Dust": {"material": "MI_FX_Dust", "burst": 20, "after": PULLED, "life": (0.4, 0.8), "wide": (45, 75), "tall": (35, 60),

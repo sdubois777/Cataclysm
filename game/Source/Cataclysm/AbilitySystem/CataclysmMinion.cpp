@@ -3521,9 +3521,9 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	const float Percent = DetonatedPercentOfWeaponDamage
 		* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_explosion_damage"), TypeTags)
 		* UCataclysmDetonation::DamageMultiplierFor(this) * FMath::Max(0.0f, ShareOfFigure);
-	const float ReachCm = ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * UCataclysmDetonation::AreaMultiplierFor(this);
-	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), ReachCm);
-	FCataclysmDeathLooks::ShowABurst(*this, TypeName, GetActorLocation(), ReachCm);
+	const float BlastCm = ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * UCataclysmDetonation::AreaMultiplierFor(this);
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), BlastCm);
+	FCataclysmDeathLooks::ShowABurst(*this, TypeName, GetActorLocation(), BlastCm);
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
