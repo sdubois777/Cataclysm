@@ -11,6 +11,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "TimerManager.h"
 
 const TCHAR* UCataclysmGroundEffect::SystemAssetPath =
 	TEXT("/Game/Effects/Systems/Impacts/NS_Impact_Ground.NS_Impact_Ground");
@@ -67,6 +68,11 @@ namespace
 		}
 		return System;
 	}
+}
+
+const TCHAR* UCataclysmGroundEffect::OwnSystemPathFor(FName DamageType)
+{
+	return DamageType == TEXT("Demonic") ? TEXT("/Game/Effects/Systems/Skills/NS_Ground_Demonic.NS_Ground_Demonic") : nullptr;
 }
 
 float UCataclysmGroundEffect::ScaleFor(float RadiusCm)
@@ -179,6 +185,53 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 	// `HowManyAlong` answers one at least, so neither read is of an empty array.
 	LastDrawnStart = Places[0];
 	LastDrawnFarEnd = Places.Last();
+
+	// ITS OWN EFFECT, which goes on until it is told to stop, and then its last flames burn down.
+	if (const TCHAR* OwnPath = OwnSystemPathFor(DamageType))
+	{
+		// Kept in memory as the shared one is.
+		static TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Kept;
+		TWeakObjectPtr<UNiagaraSystem>& Own = Kept.FindOrAdd(OwnPath);
+		if (!Own.IsValid())
+		{
+			Own = LoadObject<UNiagaraSystem>(nullptr, OwnPath);
+			if (Own.IsValid())
+			{
+				Own->AddToRoot();
+			}
+		}
+		for (const FVector& Where : Places)
+		{
+			UNiagaraComponent* Component = !Own.IsValid() ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				World, Own.Get(), Where, FRotator::ZeroRotator, FVector(RadiusCm / OwnRadiusCm), /*bAutoDestroy=*/true,
+				/*bAutoActivate=*/false);
+			if (!Component)
+			{
+				continue;
+			}
+			FLinearColor Bright;
+			FLinearColor Dark;
+			if (UCataclysmElementVisuals::ColoursFor(DamageType, Bright, Dark))
+			{
+				Component->SetVariableLinearColor(ElementColourParameter, Bright);
+				Component->SetVariableLinearColor(ElementColourDarkParameter, Dark);
+			}
+			Component->SetVariableFloat(ScaleParameter, RadiusCm / OwnRadiusCm);
+			Component->Activate(/*bReset=*/true);
+			if (Duration > 0.0f)
+			{
+				FTimerHandle Stops;
+				World->GetTimerManager().SetTimer(
+					Stops, FTimerDelegate::CreateWeakLambda(Component, [Component]() { Component->Deactivate(); }), Duration,
+					/*bLoop=*/false);
+			}
+			Drawn.Add(Component);
+		}
+		if (Own.IsValid())
+		{
+			return Drawn;
+		}
+	}
 
 	UNiagaraSystem* System = CataclysmLoadGroundSystem();
 	if (!System)

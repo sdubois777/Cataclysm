@@ -18,6 +18,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -30,6 +31,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -58,6 +60,10 @@
  * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
+ * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
+ *
+ * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
+ * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
  * The enemies stand still and do not die, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
@@ -66,6 +72,8 @@ namespace CataclysmSkillFilm
 	constexpr int32 FramesPerSecond = 60;
 	/** Two frames of the game for one of the film: 30 a second. */
 	constexpr int32 FramesPerPicture = 2;
+	/** Near: three times as many pictures of a second as the film shows in one. */
+	constexpr int32 NearFramesPerSecond = 90;
 	/** Between two takes, so that the last one's burning ground has gone and its skill is ready again. */
 	constexpr float RestSeconds = 13.0f;
 	constexpr float PressSeconds = 0.3f;
@@ -124,33 +132,34 @@ namespace CataclysmSkillFilm
 			Take.Acts = Acts;
 			All.Add(MoveTemp(Take));
 		};
-		Add({TEXT("emberpierce"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
+		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
-		Add({TEXT("ashwalk"), 3.6f, FAt(0.0, -300.0), FAt(0.0, 300.0)},
-			{FStand{FAt(100.0, -330.0), -90.0f}, FStand{FAt(-90.0, 330.0), -90.0f}, FStand{FAt(80.0, 390.0), -90.0f}},
-			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}});
-		Add({TEXT("echo"), 5.0f, FAt(0.0, -200.0), FAt(0.0, -200.0)},
+		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
+		Add({TEXT("ashwalk"), 1.9f, FAt(0.0, -190.0), FAt(0.0, 190.0)},
+			{FStand{FAt(150.0, -260.0), -90.0f}, FStand{FAt(-170.0, 230.0), -90.0f}, FStand{FAt(130.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 190.0)}});
+		Add({TEXT("echo"), 3.0f, FAt(0.0, -200.0), FAt(0.0, -200.0)},
 			{FStand{FAt(170.0, -260.0), 0.0f}, FStand{FAt(-150.0, -130.0), 0.0f}},
 			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)},
 			 FAct{PressSeconds + 0.3f, ESlot::None, FAt(0.0, 500.0), 0.9f},
 			 FAct{1.8f, ESlot::Special, FAt(0.0, -200.0)}});
-		Add({TEXT("everywhere_at_once"), 5.2f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+		Add({TEXT("everywhere_at_once"), 3.2f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
 			{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
 			 FStand{FAt(-200.0, 380.0), 180.0f}},
 			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
 		// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
-		Add({TEXT("slipstream"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
+		// EMBERPIERCE AND NOT THE BASIC ATTACK, which tells no running buff of its blows and gives nothing back.
+		Add({TEXT("slipstream"), 3.4f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
-			 FAct{1.8f, ESlot::BasicAttack, FAt(0.0, 150.0)}, FAct{3.0f, ESlot::None, FAt(0.0, -300.0), 1.2f}});
+			 FAct{1.8f, ESlot::Heavy, FAt(0.0, 150.0)}, FAct{2.6f, ESlot::None, FAt(0.0, -300.0), 0.9f}});
 		// SIDEWAYS ALONG A ROW OF ENEMIES, BACK THE OTHER WAY, and then away from them, striking at the nearest all the time.
-		Add({TEXT("walking"), 6.0f, FAt(-200.0, -60.0), FAt(0.0, 70.0)},
+		Add({TEXT("walking"), 3.8f, FAt(-200.0, -60.0), FAt(0.0, 70.0)},
 			{FStand{FAt(-200.0, 70.0), -90.0f}, FStand{FAt(0.0, 70.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
 			 FStand{FAt(400.0, 70.0), -90.0f}},
-			{FAct{0.2f, ESlot::None, FAt(4000.0, -60.0), 1.7f}, FAct{1.9f, ESlot::None, FAt(-4000.0, -60.0), 1.7f},
-			 FAct{3.6f, ESlot::None, FAt(-200.0, -4000.0), 1.6f},
-			 FAct{0.3f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.7f, ESlot::BasicAttack},
-			 FAct{2.4f, ESlot::BasicAttack}, FAct{3.1f, ESlot::Heavy}, FAct{3.8f, ESlot::BasicAttack},
-			 FAct{4.5f, ESlot::Heavy}});
+			{FAct{0.1f, ESlot::None, FAt(4000.0, -60.0), 1.2f}, FAct{1.3f, ESlot::None, FAt(-4000.0, -60.0), 1.2f},
+			 FAct{2.5f, ESlot::None, FAt(-200.0, -4000.0), 1.2f},
+			 FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack},
+			 FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
 		return All;
 	}
 
@@ -175,6 +184,38 @@ namespace CataclysmSkillFilm
 		float ArmCm = 0.0f;
 	};
 	TUniquePtr<FRun> GRun;
+
+	bool IsNear(const FRun& Run)
+	{
+		return static_cast<EMode>(Run.Mode) == EMode::Close;
+	}
+	int32 FramesASecond(const FRun& Run)
+	{
+		return IsNear(Run) ? NearFramesPerSecond : FramesPerSecond;
+	}
+
+	/** Lays the material this option names on these parts of the floor. */
+	void Dress(const TCHAR* Option, std::initializer_list<UInstancedStaticMeshComponent*> Parts)
+	{
+		FString Path;
+		if (!FParse::Value(FCommandLine::Get(), Option, Path))
+		{
+			return;
+		}
+		UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, *Path);
+		if (!Look)
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: there is no material %s"), *Path);
+			return;
+		}
+		for (UInstancedStaticMeshComponent* Part : Parts)
+		{
+			if (Part)
+			{
+				Part->SetMaterial(0, Look);
+			}
+		}
+	}
 
 	void Quit(bool bDone, const FString& Why)
 	{
@@ -281,6 +322,7 @@ namespace CataclysmSkillFilm
 	bool Stage(FRun& Run, const FTake& Take)
 	{
 		ACataclysmPlayerCharacter& Player = *Run.Player;
+		FApp::SetFixedDeltaTime(1.0 / FramesASecond(Run));
 		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Old : Run.Staged)
 		{
 			if (Old.IsValid())
@@ -368,7 +410,7 @@ namespace CataclysmSkillFilm
 		{
 			return;
 		}
-		const auto Now = [Seconds](float At) { return FMath::Abs(Seconds - At) < 0.5f / FramesPerSecond; };
+		const auto Now = [Seconds, Half = 0.5f / FramesASecond(Run)](float At) { return FMath::Abs(Seconds - At) <= Half; };
 		for (const FAct& Act : Take.Acts)
 		{
 			const FVector Point = Spot(Run, Act.Where, 0.0f);
@@ -472,6 +514,9 @@ namespace CataclysmSkillFilm
 			}
 		}
 		Run.Middle = OpenGround(*GameMode.CurrentFloor);
+		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
+		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
+		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
 		Run.Takes = Takes();
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
@@ -537,29 +582,31 @@ namespace CataclysmSkillFilm
 			return false;
 		}
 		// HALF A SECOND TO STAND in, before the take's own clock starts, for the camera and the bodies to come to rest.
-		const int32 Settling = FramesPerSecond / 2;
+		const int32 ASecond = FramesASecond(Run);
+		const int32 Settling = ASecond / 2;
 		const int32 Frame = Run.Frame - Settling;
-		const int32 Last = FMath::RoundToInt(Take.Seconds * FramesPerSecond);
+		const int32 Last = FMath::RoundToInt(Take.Seconds * ASecond);
 		if (Frame >= 0 && Frame < Last)
 		{
-			Do(Run, Take, static_cast<float>(Frame) / FramesPerSecond);
+			Do(Run, Take, static_cast<float>(Frame) / ASecond);
 			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
 			if (Run.bFilming && Frame % 6 == 0)
 			{
 				const ACataclysmPlayerCharacter& Filmed = *Run.Player;
 				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM BODY: %s, %s, %.2f s: faces %.0f, walks %.0f at %.0f cm/s"), Take.Name,
-					   ModeNames[Run.Mode], static_cast<float>(Frame) / FramesPerSecond, Filmed.GetActorRotation().Yaw,
+					   ModeNames[Run.Mode], static_cast<float>(Frame) / ASecond, Filmed.GetActorRotation().Yaw,
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
 			}
-			if (Run.bFilming && Frame % FramesPerPicture == 0)
+			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
+			if (Run.bFilming && Frame % APicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(
-					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / FramesPerPicture),
+					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / APicture),
 					/*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 			}
 		}
 		++Run.Frame;
-		if (Frame < Last + FMath::RoundToInt(RestSeconds * FramesPerSecond))
+		if (Frame < Last + FMath::RoundToInt(RestSeconds * ASecond))
 		{
 			return true;
 		}

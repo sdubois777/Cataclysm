@@ -17,10 +17,14 @@ enum class ECataclysmVisualMoment : uint8
 	Way,
 	/** Where the user came out. */
 	Arrive,
-	/** On what a blow of it struck; for a buff, on the user each time the buff pays out. */
+	/** On what a blow of it struck; for a buff, on the user at each blow the buff asks for. */
 	Hit,
 	/** On the user's body for as long as the skill lasts. */
 	While,
+	/** At the mark a skill leaves to return to, for as long as it stands. */
+	Mark,
+	/** On what a blow of it struck, on the side the blow came from, for as long as that burns. */
+	Wound,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -96,7 +100,11 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 					 const FCataclysmVisualPlace& Place);
 
 	/** Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. */
-	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(AActor* User, FName SkillRow, FName DamageType);
+	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(
+		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While);
+
+	/** Puts a skill's `Wound` effects on an enemy, one of each, and takes each off once the enemy no longer burns. */
+	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType);
 
 	/** Lets each fade out, and empties the list. */
 	static void EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting);

@@ -26,6 +26,25 @@ def test_the_script_and_the_game_name_the_same_films():
     second = re.search(r"FramesPerSecond = (\d+);", text)
     picture = re.search(r"FramesPerPicture = (\d+);", text)
     assert second and picture and int(second[1]) / int(picture[1]) == skill_film.PICTURES_A_SECOND
+    close = re.search(r"NearFramesPerSecond = (\d+);", text)
+    assert close and int(close[1]) == skill_film.NEAR_PICTURES_A_SECOND == 3 * skill_film.PICTURES_A_SECOND
+
+
+def test_the_near_half_shows_seconds_its_take_has_and_the_whole_film_stays_under_a_minute():
+    text = COMMAND.read_text(encoding="utf-8")
+    lasts = {take: float(s) for take, s in re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), ([\d.]+)f,', text, re.M)}
+    assert list(skill_film.NEAR) == list(lasts)
+    assert all(0 <= start < end <= lasts[take] for take, parts in skill_film.NEAR.items() for start, end in parts)
+    slow = sum(end - start for parts in skill_film.NEAR.values() for start, end in parts) * 3
+    assert sum(lasts.values()) + slow < 60
+
+
+def test_the_near_half_takes_the_pictures_round_the_blows():
+    there = [pathlib.Path(f"{n:04d}.png") for n in range(300)]
+    chosen = [int(one.stem) for one in skill_film.near(there, "echo")]
+    assert (chosen[0], chosen[-1]) == (23, 225)
+    assert 100 not in chosen
+    assert len(chosen) == len(set(chosen))
 
 
 def test_films_may_not_go_into_the_repository():

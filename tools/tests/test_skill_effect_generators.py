@@ -69,15 +69,18 @@ def test_every_number_inside_rand_has_a_point(spec):
 
 def test_what_ends_by_itself_and_what_lasts():
     lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
-    assert lasts == {"NS_Body_Glow"}
+    assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic"}
 
 
-#: THE BASIC ATTACK'S TWO PLAY AT ONE BLOW and are judged as one: the arc is meant to be quiet, and the flash and the falling
-#: sparks are where it struck.
-TOGETHER = ("NS_Cut_Demonic", "NS_Nick_Demonic")
+#: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
+#: where it struck; an arrival of Everywhere at Once is its strokes and the fire behind them; Emberpierce's wound begins under its
+#: fire; Slipstream's thin glow has its flare; and ground begins to burn under Ashwalk's fire.
+TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_Demonic"),
+            ("NS_Layer_Demonic", "NS_Wound_Demonic"), ("NS_Body_Glow", "NS_Flare_Demonic"), ("NS_Low_Demonic", "NS_Ground_Demonic"))
+ALONE = [(name,) for name in EFFECTS.SYSTEMS if not any(name in names for names in TOGETHER)]
 
 
-@pytest.mark.parametrize("names", [TOGETHER, *((name,) for name in EFFECTS.SYSTEMS if name not in TOGETHER)], ids="+".join)
+@pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
 def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(names):
     """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
     emitters = [spec for name in names for spec in EFFECTS.SYSTEMS[name].values()]

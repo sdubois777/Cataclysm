@@ -4,8 +4,12 @@
     python tools/skill_film.py join <a folder a run filled>        # the films again, without the game
     python tools/skill_film.py show <worktree root> <a new or empty folder>    # one film: all of it, then all of it closer
 
-`show` plays every skill with its own effect and movement at the game's camera, and the player striking while it walks sideways and
-backward; then the same with the camera as near as the wheel brings it. One MP4, `films/the_dagger.mp4`, of under a minute.
+`show` plays every skill with its own effect and movement at the game's camera, and right after it the same skill with the camera as
+near as the wheel brings it and at a third of the speed; at the end the player strikes while it walks sideways and backward. One MP4,
+`films/the_dagger.mp4`, of under a minute.
+
+THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. When the files of `STONE` are in the worktree (git ignores
+them), `show` lays that stone on floor and walls for the film.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -41,6 +45,12 @@ MODES = ("before", "after", "warned")
 SHOWN = ("after", "close")
 #: Filmed by `show` only.
 WALKING = "walking"
+#: The near half has this many pictures of each second of play, and which seconds of each skill it shows: those round its blows.
+NEAR_PICTURES_A_SECOND = 90
+NEAR = {"emberpierce": ((0.25, 1.35),), "ashwalk": ((0.25, 1.25),), "echo": ((0.25, 0.85), (1.7, 2.5)),
+        "everywhere_at_once": ((0.25, 2.2),), "slipstream": ((0.25, 0.85), (1.85, 2.75)), "walking": ((0.1, 1.5),)}
+#: Floor and walls of a bought pack.
+STONE = ("MysticDungeon/Material/Instances/MI_Floor_Random_Tiles_A", "MysticDungeon/Material/Instances/MI_StoneWall_Block_A")
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
@@ -54,12 +64,20 @@ MP4_QUALITY = (17, 20, 23, 27, 31)
 GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
 
 
+def stone(root: pathlib.Path) -> str:
+    """The words that lay the stone, or none when its files are not here."""
+    if not all((root / "game" / "Content" / f"{one}.uasset").is_file() for one in STONE):
+        return ""
+    floor, walls = (f"/Game/{one}.{one.rsplit('/', 1)[1]}" for one in STONE)
+    return f"-CataclysmSkillFilmFloor={floor} -CataclysmSkillFilmWalls={walls} "
+
+
 def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes: str = "") -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "film.log"
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -161,22 +179,29 @@ def join(folder: pathlib.Path) -> int:
     return 0 if all(done) and seen else 1
 
 
+def near(there: list[pathlib.Path], take: str) -> list[pathlib.Path]:
+    """The pictures round this take's blows."""
+    return [one for start, end in NEAR[take] for one in there
+            if start * NEAR_PICTURES_A_SECOND <= int(one.stem) <= end * NEAR_PICTURES_A_SECOND]
+
+
 def show(folder: pathlib.Path) -> bool:
-    """All takes one after another at the game's camera, then all of them closer."""
+    """Each take at the game's camera, and after it the same near and slower."""
     joined = folder / "joined" / "all"
     shutil.rmtree(joined, ignore_errors=True)
     joined.mkdir(parents=True)
     count = 0
-    for mode in SHOWN:
-        for take, name in (*TAKES.items(), (WALKING, "Basic attack and Emberpierce, walking sideways and backward")):
+    for take, name in (*TAKES.items(), (WALKING, "Basic attack and Emberpierce, walking sideways and backward")):
+        for mode in SHOWN:
             there = pictures(folder, mode, take)
             if not there or missing(there):
                 print(f"{take}, {mode}: {len(there)} pictures, {len(missing(there))} missing between. No film.")
                 return False
-            for one in there:
+            for one in near(there, take) if mode == "close" else there:
                 with Image.open(one) as picture:
                     whole = picture.convert("RGB")
-                ImageDraw.Draw(whole).text((20, 14), name, fill="white", font=letters(30), stroke_width=2, stroke_fill="black")
+                says = f"{name}, near, at a third of the speed" if mode == "close" else name
+                ImageDraw.Draw(whole).text((20, 14), says, fill="white", font=letters(30), stroke_width=2, stroke_fill="black")
                 whole.save(joined / f"{count:05d}.png", compress_level=1)
                 count += 1
     (folder / "films").mkdir(exist_ok=True)

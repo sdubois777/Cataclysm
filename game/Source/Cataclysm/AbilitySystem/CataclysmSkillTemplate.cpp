@@ -44,6 +44,7 @@
 #include "AbilitySystem/CataclysmHealthDebt.h"
 // For the stack a cost paid soon after the last one builds. Issue #1002.
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -449,6 +450,25 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+
+	// AND WHAT IT DOES TO A BODY ITSELF: the user's falls to ash where it leaves, or flares, and a struck one keeps a wound.
+	const ACharacter* const Self = Cast<ACharacter>(Avatar());
+	if (!Self || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	if (Moment == ECataclysmVisualMoment::Leave && FCataclysmSkillBodies::FallsToAsh(LooksAs()))
+	{
+		FCataclysmSkillBodies::FallToAsh(*Self, At, TypeItsEffectsAreDrawnAs());
+	}
+	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && FCataclysmSkillBodies::Heats(LooksAs()))
+	{
+		FCataclysmSkillBodies::Heat(*Self, TypeItsEffectsAreDrawnAs());
+	}
+	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
+	{
+		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs());
+	}
 }
 
 void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds) const

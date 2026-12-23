@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -12,6 +13,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "TimerManager.h"
 
 
 namespace CataclysmSkillVisualsFile
@@ -19,17 +21,21 @@ namespace CataclysmSkillVisualsFile
 	using EMoment = ECataclysmVisualMoment;
 	using ESize = ECataclysmVisualSize;
 
-	// Our own five, which `tools/generate_skill_effects.py` builds.
+	// Our own eleven, which `tools/generate_skill_effects.py` builds.
 	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
 	constexpr const TCHAR* DemonicWay = TEXT("/Game/Effects/Systems/Skills/NS_Way_Demonic.NS_Way_Demonic");
 	constexpr const TCHAR* DemonicCut = TEXT("/Game/Effects/Systems/Skills/NS_Cut_Demonic.NS_Cut_Demonic");
 	constexpr const TCHAR* DemonicNick = TEXT("/Game/Effects/Systems/Skills/NS_Nick_Demonic.NS_Nick_Demonic");
+	constexpr const TCHAR* DemonicLow = TEXT("/Game/Effects/Systems/Skills/NS_Low_Demonic.NS_Low_Demonic");
+	constexpr const TCHAR* DemonicRend = TEXT("/Game/Effects/Systems/Skills/NS_Rend_Demonic.NS_Rend_Demonic");
+	constexpr const TCHAR* DemonicGash = TEXT("/Game/Effects/Systems/Skills/NS_Gash_Demonic.NS_Gash_Demonic");
+	constexpr const TCHAR* DemonicFlare = TEXT("/Game/Effects/Systems/Skills/NS_Flare_Demonic.NS_Flare_Demonic");
+	constexpr const TCHAR* DemonicImage = TEXT("/Game/Effects/Systems/Skills/NS_Image_Demonic.NS_Image_Demonic");
+	constexpr const TCHAR* DemonicWound = TEXT("/Game/Effects/Systems/Skills/NS_Wound_Demonic.NS_Wound_Demonic");
 	constexpr const TCHAR* BodyGlow = TEXT("/Game/Effects/Systems/Skills/NS_Body_Glow.NS_Body_Glow");
 
 	// The bought pack's: "V1 - Combat VFX [Top-Down]". Its straight effects are left out: they are about 11 m long at
 	// every scale, and these skills reach 2.5 to 14 m (measured 2026-12-22).
-	constexpr const TCHAR* Dust = TEXT("/Game/V1_Pack/Niagara/Skill/Skill05/NS_Skill05_02.NS_Skill05_02");
-	constexpr const TCHAR* Sweep = TEXT("/Game/V1_Pack/Niagara/Skill/Skill05/NS_Skill05_03.NS_Skill05_03");
 	constexpr const TCHAR* Burst = TEXT("/Game/V1_Pack/Niagara/Skill/Skill05/NS_Skill05_04.NS_Skill05_04");
 
 	// HOW LARGE EACH IS AT SCALE ONE, measured in pictures at the game's camera on 2026-12-22 (`tools/effect_shots.py`).
@@ -41,14 +47,10 @@ namespace CataclysmSkillVisualsFile
 	constexpr float GlowBodyCm = 180.0f;
 	constexpr float CutLengthCm = 150.0f;
 	constexpr float NickBodyCm = 180.0f;
-	/** Across one struck body, 150 cm to each side of a body 192 cm high. */
-	constexpr float SweepBodyCm = 446.0f;
-	/** ONLY PARTLY FOLLOWS ITS SCALE: 5.2 m across at one and 3.8 m at a half, so 4 m is a little above a half. */
-	constexpr float DustRadiusCm = 360.0f;
 	/** DOES NOT FOLLOW ITS SCALE: about 300 cm to each side at any. It fits Echo, which strikes 3 m, as designed. */
 	constexpr float BurstRadiusCm = 300.0f;
-	/** Within the pack's burst the flames fill two thirds of the circle, or they would hide it. */
-	constexpr float LayerInBurstCm = LayerRadiusCm * 1.5f;
+	/** A low ring round one body, half as wide as round a circle of 2 m. */
+	constexpr float LowBodyCm = 240.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE BASIC ATTACK, seen several times a second and so much quieter than the five skills: a thin arc of light where
@@ -60,30 +62,32 @@ namespace CataclysmSkillVisualsFile
 		// narrowed to the skill's 60 degrees it leaves pale streaks beside and behind the user (seen in play, 2026-12-22).
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Heavy"), EMoment::Wound, DemonicWound, ESize::Body, GlowBodyCm, 4},
 
-		// Everywhere at Once: a small cut and fire at each enemy it arrives at, three times a second, so few at once: two
-		// cuts and two fires cost the game thread 0.20 to 0.23 ms (measured one by one, 2026-12-22). And fire where the user
-		// goes and comes back.
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, Sweep, ESize::Body, SweepBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLayer, ESize::Body, LayerBodyCm, 2},
+		// Everywhere at Once: at each arrival two broad strokes before the user, and fire that is driven out of the enemy's far
+		// side, so that the user's own body stays free. Low fire where the user goes and comes back; its body falls to ash
+		// (`FCataclysmSkillBodies`).
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLow, ESize::Body, LowBodyCm, 2},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Way, DemonicRend, ESize::Length, CutLengthCm, 2},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicGash, ESize::Body, NickBodyCm, 2},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLow, ESize::Body, LowBodyCm, 2},
 
-		// Ashwalk: fire and ash over both circles it strikes, and a line of fire between them.
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, LayerRadiusCm, 3},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, Dust, ESize::Radius, DustRadiusCm, 4},
+		// Ashwalk: the body falls to ash and rises from it, in the middle of a low ring of fire as large as the circle it
+		// strikes, and a line of fire runs between the two.
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerRadiusCm, 3},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, Dust, ESize::Radius, DustRadiusCm, 4},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
 
-		// Echo's return: the line back to the image, and the image's burst.
+		// Echo: embers rise from the burning image while it stands. On the return the line back to it, and its burst.
+		{TEXT("Demonic_Dagger_Special"), EMoment::Mark, DemonicImage, ESize::Body, GlowBodyCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerInBurstCm, 3},
+		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLow, ESize::Radius, LayerRadiusCm, 3},
 
-		// Slipstream: the body burns while it lasts, and flares each time it gives the movement skill back.
+		// Slipstream: catches fire, then a few embers and small tongues at the feet while the outline glows
+		// (`FCataclysmSkillBodies`), and a flare at every blow from behind.
 		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicFlare, ESize::Body, GlowBodyCm, 2},
 	};
 
 	/** Where our effects draw what lies on the ground: this far below themselves. */
@@ -276,8 +280,8 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 	}
 }
 
-TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(AActor* User, FName SkillRow,
-																				FName DamageType)
+TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
+	AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UFXSystemComponent>> Lasting;
@@ -291,7 +295,7 @@ TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
 	Place.Body = User;
 	for (const FCataclysmSkillVisual& Visual : Rows)
 	{
-		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != ECataclysmVisualMoment::While)
+		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != Moment)
 		{
 			continue;
 		}
@@ -310,6 +314,66 @@ TArray<TWeakObjectPtr<UFXSystemComponent>> FCataclysmSkillVisuals::BeginLasting(
 		Lasting.Add(Component);
 	}
 	return Lasting;
+}
+
+void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType)
+{
+	using namespace CataclysmSkillVisualsFile;
+	UWorld* World = User.GetWorld();
+	if (!World || !Struck.GetRootComponent() || !HasOwn(SkillRow))
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	const FVector ToUser = (User.GetActorLocation() - Struck.GetActorLocation()).GetSafeNormal2D();
+	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
+	Place.Toward = Place.At + ToUser;
+	Place.Body = &Struck;
+	for (const FCataclysmSkillVisual& Visual : Rows)
+	{
+		if (SkillRow != FName(Visual.SkillRow) || Visual.Moment != ECataclysmVisualMoment::Wound)
+		{
+			continue;
+		}
+		const float Scale = ScaleFor(Visual, Place);
+		Note(Visual, Place, Scale, DamageType, User.GetActorRotation().Yaw);
+		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
+		if (!System)
+		{
+			continue;
+		}
+		for (const TWeakObjectPtr<UNiagaraComponent>& Before : Playing().FindOrAdd(FName(Visual.Path)))
+		{
+			if (Before.IsValid() && Before->GetAttachParent() == Struck.GetRootComponent())
+			{
+				Before->DestroyComponent();
+			}
+		}
+		MakeRoomFor(Visual);
+		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			System, Struck.GetRootComponent(), NAME_None, Place.At, FacingFor(Place, 0.0f), FVector(Scale),
+			EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None, /*bAutoActivate=*/false);
+		Start(Component, Visual, DamageType, User, Place);
+		if (!Component)
+		{
+			continue;
+		}
+		// ASKED FIVE TIMES A SECOND, and by itself: the burn may end by its time, by a cleanse or by a death.
+		const TSharedRef<FTimerHandle> Asking = MakeShared<FTimerHandle>();
+		World->GetTimerManager().SetTimer(
+			*Asking,
+			FTimerDelegate::CreateWeakLambda(Component, [Component, World, Asking, Enemy = TWeakObjectPtr<AActor>(&Struck)]()
+			{
+				UCataclysmSkillEffects::FRunningAilment Burn;
+				if (!Enemy.IsValid() || UCataclysmSkillEffects::IsDead(Enemy.Get())
+					|| !UCataclysmSkillEffects::RunningAilmentOn(Enemy.Get(), UCataclysmSkillEffects::BurnTag(), Burn))
+				{
+					Component->Deactivate();
+					World->GetTimerManager().ClearTimer(*Asking);
+				}
+			}),
+			0.2f, /*bLoop=*/true);
+	}
 }
 
 void FCataclysmSkillVisuals::EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting)

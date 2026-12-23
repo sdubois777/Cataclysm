@@ -72,6 +72,7 @@
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -7978,6 +7979,11 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs());
+	if (const ACharacter* const Glowing = Cast<ACharacter>(Self);
+		Glowing && DrawsItsOwnEffects() && FCataclysmSkillBodies::Heats(LooksAs()))
+	{
+		FCataclysmSkillBodies::Heat(*Glowing, TypeItsEffectsAreDrawnAs());
+	}
 
 	if (UWorld* World = Self->GetWorld())
 	{
@@ -8080,6 +8086,10 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
+	if (const ACharacter* const Glowing = Cast<ACharacter>(Avatar()); Glowing && FCataclysmSkillBodies::Heats(LooksAs()))
+	{
+		FCataclysmSkillBodies::EndHeat(*Glowing);
+	}
 	RevokeIncrease();
 	// AND THE BANNER IS TAKEN DOWN FIRST, so nothing lays a grant again after the grants are lifted (WAR-GS-P-2).
 	TakeDownTheBanner();
@@ -9292,10 +9302,12 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 	// `RefundCooldown` answers false when there was no cooldown effect to take
 	// off, so a second rear blow while the movement skill is already ready is
 	// counted as nothing rather than banked.
-	if (bFromBehind && RequiresCondition(TEXT("RearHit"))
-		&& RefundCooldown())
+	//
+	// THE FLARE IS DRAWN AT EVERY SUCH BLOW, whether or not it had a cooldown to give back: "flares up with every blow
+	// from behind", the owner's approved line, 2026-12-22.
+	if (bFromBehind && RequiresCondition(TEXT("RearHit")))
 	{
-		++CooldownsReturned;
+		CooldownsReturned += RefundCooldown() ? 1 : 0;
 		if (const AActor* Holder = Avatar())
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
@@ -11733,6 +11745,16 @@ void UCataclysmMovementSkill::LeaveMarkAt(const FVector& At)
 		: 0.0f;
 	DrawnMarkActor = ACataclysmRecallMarker::DrawAt(GetWorld(), Marker, MarkedAt, FloorBelowCm, Window);
 
+	// A SKILL WITH LOOKS OF ITS OWN LEAVES A BURNING IMAGE OF ITS USER AND NO DISC, 2026-12-22, in the pose it has now.
+	if (ACataclysmRecallMarker* const Mark = DrawnMarkActor.Get(); Mark && Body && DrawsItsOwnEffects())
+	{
+		if (FCataclysmSkillBodies::StandIn(*Mark, *Body, TypeItsEffectsAreDrawnAs()) && Mark->Disc)
+		{
+			Mark->Disc->SetVisibility(false);
+		}
+		FCataclysmSkillVisuals::BeginLasting(Mark, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Mark);
+	}
+
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' left a mark, good for %.1f seconds."),
 		*SkillName, Window);
@@ -12806,7 +12828,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// ITS OWN EFFECTS, once it is known where it ended: at both places and between them (2026-12-22).
 	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Start, ArrivedAt, Self);
-	DrawItsOwnEffects(ECataclysmVisualMoment::Way, Start, ArrivedAt, Self);
+	// THE LINE BETWEEN THEM STOPS SHORT OF THE BODY that came out, or its fire lies over it.
+	const FVector Back = Start - ArrivedAt;
+	DrawItsOwnEffects(ECataclysmVisualMoment::Way, Start,
+					  ArrivedAt + Back.GetSafeNormal2D() * FMath::Min(StopsShortOfTheBodyCm, Back.Size2D() * 0.4), Self);
 	DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, ArrivedAt, ArrivedAt, Self);
 	MakeItsOwnMovement(ECataclysmMovementPart::End);
 
@@ -13352,9 +13377,13 @@ void UCataclysmMovementSkill::FlickerOnce()
 		TArray<AActor*> One;
 		One.Add(Next);
 		HitScaled(One, TArray<AActor*>());
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Next->GetActorLocation(), Next->GetActorLocation(), Next);
+		// THE MOVEMENT FIRST, because the strokes go the way its blade goes. The fire goes on past the enemy, away from the user.
 		MakeItsOwnMovement(ECataclysmMovementPart::Again,
 						   FMath::Max(0.0f, GetWorld()->GetTimerManager().GetTimerRate(FlickerTimer)));
+		const FVector Here = Self->GetActorLocation();
+		const FVector There = Next->GetActorLocation();
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Here, There);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There + (There - Here), Next);
 		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
 		if (bThroughEnemies)
 		{
