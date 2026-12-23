@@ -16,6 +16,8 @@ import sys
 from PIL import Image, ImageDraw
 
 READINGS = pathlib.Path(__file__).resolve().parents[1] / "game" / "Saved" / "PlayerMovements" / "readings.json"
+#: Our own clips, which `tools/generate_own_movements.py` made.
+OWN = READINGS.with_name("own.json")
 #: Which bones a line joins, and its colour.
 LINES = [("pelvis", "spine_01", "white"), ("spine_01", "spine_03", "white"), ("spine_03", "neck_01", "white"),
          ("neck_01", "head", "white")]
@@ -40,9 +42,10 @@ def picture(name, reading):
     count = len(reading["ours"]["bones"]["pelvis"])
     image = Image.new("RGB", (CELL * count, CELL * len(rows) + 24), "#404040")
     pen = ImageDraw.Draw(image)
-    pen.text((6, 6), f"{name}: {reading['ours']['seconds']:.2f} s, strikes at {reading['strike']:.2f} s. "
+    says = "no strike" if reading["strike"] is None else f"strikes at {reading['strike']:.2f} s"
+    pen.text((6, 6), f"{name}: {reading['ours']['seconds']:.2f} s, {says}. "
                      "Rows: " + ", ".join(f"{who} from {'the side' if view == 'side' else view}" for who, view in rows) + ".", fill="white")
-    near = round(reading["strike"] / reading["ours"]["seconds"] * (count - 1))
+    near = -1 if reading["strike"] is None else round(reading["strike"] / reading["ours"]["seconds"] * (count - 1))
     for row, (who, view) in enumerate(rows):
         bones = reading["packs" if who == "pack" else "ours"]["bones"]
         for column in range(count):
@@ -61,7 +64,10 @@ def main(words):
         raise SystemExit(__doc__)
     folder = pathlib.Path(words[0])
     folder.mkdir(parents=True, exist_ok=True)
-    readings = json.loads(READINGS.read_text(encoding="utf-8"))
+    readings = json.loads(READINGS.read_text(encoding="utf-8")) if READINGS.is_file() else {}
+    if OWN.is_file():
+        for name, clip in json.loads(OWN.read_text(encoding="utf-8")).items():
+            readings[name] = {"strike": clip["strike"], "ours": {"seconds": clip["seconds"], "bones": clip["bones"]}}
     for name, reading in readings.items():
         picture(name, reading).save(folder / f"{name}.png")
     print(f"{len(readings)} pictures in {folder}")

@@ -31,6 +31,13 @@ def body():
 
 
 @pytest.mark.parametrize("name", own.CLIPS)
+def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
+    """0.95 seconds stopped the editor: "Assertion failed: FMath::IsNearlyZero(SampleFrameTime.GetSubFrame())"."""
+    frames = own.CLIPS[name]["seconds"] * 30
+    assert frames == pytest.approx(round(frames), abs=1e-6)
+
+
+@pytest.mark.parametrize("name", own.CLIPS)
 def test_a_clip_begins_and_ends_standing(name):
     base, parents = body()
     clip = own.CLIPS[name]
@@ -41,7 +48,7 @@ def test_a_clip_begins_and_ends_standing(name):
 
 
 @pytest.mark.parametrize("name", own.CLIPS)
-def test_no_limb_grows_and_both_feet_stay_on_the_floor(name):
+def test_no_limb_grows_and_only_the_stepping_foot_is_lifted(name):
     base, parents = body()
     clip = own.CLIPS[name]
     for frame in range(round(clip["seconds"] * 60) + 1):
@@ -50,8 +57,9 @@ def test_no_limb_grows_and_both_feet_stay_on_the_floor(name):
             if parent and bone != "pelvis":
                 was, now = (own.size(own.less(pose[bone][0], pose[parent][0])) for pose in (base, at))
                 assert now == pytest.approx(was, abs=0.01), f"{name}, picture {frame}: {bone} is {now:.1f} cm from {parent}, not {was:.1f}"
-        for foot in ("foot_l", "foot_r"):
-            assert at[foot][0][2] == pytest.approx(base[foot][0][2], abs=3.0), f"{name}, picture {frame}: {foot} left the floor"
+        for foot, most in (("foot_l", 0.5), ("foot_r", 10.0)):
+            lifted = at[foot][0][2] - base[foot][0][2]
+            assert -0.5 < lifted < most, f"{name}, picture {frame}: {foot} is {lifted:.1f} cm off the floor"
 
 
 def test_the_stab_reaches_forward_as_it_strikes_and_the_blade_leads():
@@ -63,6 +71,18 @@ def test_the_stab_reaches_forward_as_it_strikes_and_the_blade_leads():
     assert max(ahead.values()) - strikes < 5, "the hand goes on forward long after the blow"
     q = own.pose(base, parents, clip["keys"], clip["strike"], BLADE)["hand_r"][1]
     assert own.unit(own.turned(q, BLADE))[1] > math.cos(math.radians(45)), "the blade does not point at what is struck"
+
+
+@pytest.mark.parametrize("name", own.CLIPS)
+def test_no_knee_bends_backward(name):
+    base, parents = body()
+    clip = own.CLIPS[name]
+    for frame in range(round(clip["seconds"] * 60) + 1):
+        at = own.pose(base, parents, clip["keys"], frame / 60, BLADE)
+        for side in "lr":
+            hip, knee, foot = (at[f"{bone}_{side}"][0] for bone in ("thigh", "calf", "foot"))
+            out = own.across(own.less(knee, hip), own.unit(own.less(foot, hip)))
+            assert out[1] > 0.0, f"{name}, picture {frame}: the {side} knee bends backward by {-out[1]:.1f} cm"
 
 
 def test_the_turn_lays_the_blade_right_and_then_left_and_moves_no_foot():

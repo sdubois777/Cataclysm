@@ -4,7 +4,10 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "Animation/AnimInstance.h"
@@ -13,6 +16,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -107,6 +112,53 @@ bool FCataclysmSkillMovementsPlayTest::RunTest(const FString&)
 	TestTrue(TEXT("and its return"), Player->PlaySkillMovement(Echo, ECataclysmMovementPart::End));
 	const FAnimMontageInstance* Back = Body->GetActiveMontageInstance();
 	TestTrue(TEXT("WHICH BEGINS IN THE CLIP, a tenth of a second in"), Back && FMath::IsNearlyEqual(Back->GetPosition(), 0.1f, 0.001f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsMarkTest,
+	"Cataclysm.SkillMovements.LeavingTheMarkOfAReturnMovesTheBody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Echo's first press pays nothing and ends at once, so it never reaches the place where every other use begins to move. */
+bool FCataclysmSkillMovementsMarkTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	if (!TestTrue(TEXT("set-up: a player"), State && Controller && Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	const FName Echo(TEXT("Demonic_Dagger_Special"));
+	const UAnimInstance* Body = Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	if (!FCataclysmSkillMovements::HasOwn(Echo) || !Body)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("Echo's clips or the Mannequin are not here"));
+		return true;
+	}
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	const FGameplayAbilitySpecHandle Handle =
+		System->GiveAbilityInSlot(UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Special, 1, Player);
+	const FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmMovementSkill* Skill = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Echo"), Skill))
+	{
+		return false;
+	}
+	Skill->SkillRow = Echo;
+	Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Recall; Range=14; Radius=3; EffectDuration=8"));
+	TestNull(TEXT("set-up: the body plays nothing before the press"), Body->GetActiveMontageInstance());
+	TestTrue(TEXT("set-up: the press is taken"), System->TryActivateAbility(Handle, false));
+	TestTrue(TEXT("set-up: it leaves the mark"), Skill->HasMark());
+	TestNotNull(TEXT("THE BODY MOVES AS THE MARK IS LEFT"), Body->GetActiveMontageInstance());
 	return true;
 }
 

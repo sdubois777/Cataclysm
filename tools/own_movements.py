@@ -172,8 +172,9 @@ def pose(base, parents, keys, second, blade):
         (place, rotation), _ = feet[side]
         goal = add(place, key(f"foot_{side}"))
         # THE KNEE STAYS ON THE SIDE IT IS BENT TO, so a leg that need not move does not.
-        knee = less(body.at[f"calf_{side}"][0], body.at[f"thigh_{side}"][0])
-        body.reach(f"thigh_{side}", f"calf_{side}", f"foot_{side}", goal, across(knee, unit(less(goal, body.at[f"thigh_{side}"][0]))))
+        hip = body.at[f"thigh_{side}"][0]
+        knee, foot = (less(body.at[f"{bone}_{side}"][0], hip) for bone in ("calf", "foot"))
+        body.reach(f"thigh_{side}", f"calf_{side}", f"foot_{side}", goal, across(knee, unit(foot)))
         body.turn_at(f"foot_{side}", after(rotation, back(body.at[f"foot_{side}"][1])))
         share = key(f"by_key_{side}")
         if share > 0.0:
@@ -208,19 +209,22 @@ def local(at, parents):
 NOTHING = {"pelvis": (0.0, 0.0, 0.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 0.0, "foot_l": (0.0, 0.0, 0.0),
            "foot_r": (0.0, 0.0, 0.0), "by_key_l": 0.0, "by_key_r": 0.0}
 
-#: Our own clips. A TURN IS POSITIVE TO THE LEFT, seen from above, and `lean` is positive forward. `by_key_r` is how much of an arm the
+#: Our own clips. `seconds` MUST BE WHOLE THIRTIETHS: the engine stores a clip at 30 poses a second and ends the editor with an error when
+#: the clip does not end on one (seen 2026-12-22 with 0.95 s). A TURN IS POSITIVE TO THE LEFT, seen from above, and `lean` is positive forward. `by_key_r` is how much of an arm the
 #: keys hold: nought is the standing pose's. `strike` is the second the blow waits for; a clip without a blow has none.
 CLIPS = {
     # Emberpierce: the dagger is drawn back to the hip and driven forward at the height of the belly, the right foot stepping after it.
-    "PM_Own_Dagger_Stab": {"seconds": 0.95, "strike": 0.34, "keys": [
+    "PM_Own_Dagger_Stab": {"seconds": 29 / 30, "strike": 0.34, "keys": [
         {"at": 0.0, **NOTHING, "hand_r": (-30.0, 0.0, 95.0), "hand_l": (25.0, 20.0, 110.0), "blade": (0.0, 1.0, 0.3)},
         {"at": 0.20, "pelvis": (0.0, -9.0, -7.0), "hips_turn": -25.0, "chest_turn": -52.0, "lean": 4.0, "by_key_l": 1.0, "by_key_r": 1.0,
          "hand_r": (-30.0, -26.0, 104.0), "hand_l": (12.0, 40.0, 126.0), "blade": (0.1, 1.0, 0.1), "foot_r": (0.0, 0.0, 0.0)},
-        {"at": 0.34, "pelvis": (0.0, 30.0, -17.0), "hips_turn": 22.0, "chest_turn": 42.0, "lean": 20.0, "by_key_l": 1.0, "by_key_r": 1.0,
-         "hand_r": (2.0, 100.0, 112.0), "hand_l": (42.0, -8.0, 98.0), "blade": (0.0, 1.0, 0.0), "foot_r": (4.0, 52.0, 0.0)},
-        {"at": 0.50, "pelvis": (0.0, 32.0, -18.0), "hips_turn": 22.0, "chest_turn": 44.0, "lean": 21.0, "by_key_l": 1.0, "by_key_r": 1.0,
-         "hand_r": (2.0, 102.0, 111.0), "hand_l": (42.0, -10.0, 97.0), "blade": (0.0, 1.0, 0.0), "foot_r": (4.0, 52.0, 0.0)},
-        {"at": 0.95, **NOTHING, "hand_r": (-30.0, 10.0, 95.0), "hand_l": (28.0, 5.0, 98.0), "blade": (0.0, 1.0, 0.3)},
+        {"at": 0.27, "foot_r": (2.0, 44.0, 9.0)},
+        {"at": 0.34, "pelvis": (0.0, 34.0, -21.0), "hips_turn": 22.0, "chest_turn": 42.0, "lean": 20.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (2.0, 104.0, 108.0), "hand_l": (42.0, -8.0, 98.0), "blade": (0.0, 1.0, 0.0), "foot_r": (4.0, 80.0, 0.0)},
+        {"at": 0.50, "pelvis": (0.0, 36.0, -22.0), "hips_turn": 22.0, "chest_turn": 44.0, "lean": 21.0, "by_key_l": 1.0, "by_key_r": 1.0,
+         "hand_r": (2.0, 106.0, 107.0), "hand_l": (42.0, -10.0, 97.0), "blade": (0.0, 1.0, 0.0), "foot_r": (4.0, 80.0, 0.0)},
+        {"at": 0.70, "foot_r": (2.0, 40.0, 8.0)},
+        {"at": 29 / 30, **NOTHING, "hand_r": (-30.0, 10.0, 95.0), "hand_l": (28.0, 5.0, 98.0), "blade": (0.0, 1.0, 0.3)},
     ]},
     # Slipstream: the hand comes up before the chest and the dagger is turned over from right to left and back. Nothing below the hips.
     "PM_Own_Dagger_Turn": {"seconds": 0.8, "strike": None, "keys": [

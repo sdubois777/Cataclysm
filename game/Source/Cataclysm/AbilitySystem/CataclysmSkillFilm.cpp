@@ -86,7 +86,7 @@ namespace CataclysmSkillFilm
 	struct FAct
 	{
 		float At = 0.0f;
-		/** The key pressed, or `BasicAttack` for a swing at the first enemy, or `None` to walk to `Where`. */
+		/** The key pressed, or `BasicAttack` for a swing at the nearest enemy, or `None` to walk to `Where`. */
 		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
 		/** Where the cursor points, or where the walk goes, in cm from the middle of the scene. */
 		FVector2D Where = FVector2D::ZeroVector;
@@ -142,13 +142,15 @@ namespace CataclysmSkillFilm
 		Add({TEXT("slipstream"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
 			 FAct{1.8f, ESlot::BasicAttack, FAt(0.0, 150.0)}, FAct{3.0f, ESlot::None, FAt(0.0, -300.0), 1.2f}});
-		// SIDEWAYS FROM THE ENEMY, BACK THE OTHER WAY, and then away from it, striking at it all the time.
-		Add({TEXT("walking"), 6.4f, FAt(-150.0, -60.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
-			{FAct{0.2f, ESlot::None, FAt(2000.0, -60.0), 1.0f}, FAct{1.2f, ESlot::None, FAt(-2000.0, -60.0), 2.0f},
-			 FAct{3.2f, ESlot::None, FAt(0.0, -2000.0), 2.6f},
-			 FAct{0.4f, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::Heavy, FAt(0.0, 100.0)},
-			 FAct{2.7f, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{3.5f, ESlot::Heavy, FAt(0.0, 100.0)},
-			 FAct{4.8f, ESlot::Heavy, FAt(0.0, 100.0)}});
+		// SIDEWAYS ALONG A ROW OF ENEMIES, BACK THE OTHER WAY, and then away from them, striking at the nearest all the time.
+		Add({TEXT("walking"), 6.0f, FAt(-200.0, -60.0), FAt(0.0, 70.0)},
+			{FStand{FAt(-200.0, 70.0), -90.0f}, FStand{FAt(0.0, 70.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+			 FStand{FAt(400.0, 70.0), -90.0f}},
+			{FAct{0.2f, ESlot::None, FAt(4000.0, -60.0), 1.7f}, FAct{1.9f, ESlot::None, FAt(-4000.0, -60.0), 1.7f},
+			 FAct{3.6f, ESlot::None, FAt(-200.0, -4000.0), 1.6f},
+			 FAct{0.3f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.7f, ESlot::BasicAttack},
+			 FAct{2.4f, ESlot::BasicAttack}, FAct{3.1f, ESlot::Heavy}, FAct{3.8f, ESlot::BasicAttack},
+			 FAct{4.5f, ESlot::Heavy}});
 		return All;
 	}
 
@@ -336,6 +338,20 @@ namespace CataclysmSkillFilm
 		return true;
 	}
 
+	ACataclysmEnemyCharacter* NearestStaged(const FRun& Run, const FVector& From)
+	{
+		ACataclysmEnemyCharacter* Nearest = nullptr;
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
+		{
+			if (One.IsValid() && (!Nearest || FVector::DistSquared2D(One->GetActorLocation(), From)
+										   < FVector::DistSquared2D(Nearest->GetActorLocation(), From)))
+			{
+				Nearest = One.Get();
+			}
+		}
+		return Nearest;
+	}
+
 	void Do(FRun& Run, const FTake& Take, float Seconds)
 	{
 		ACataclysmPlayerCharacter& Player = *Run.Player;
@@ -359,7 +375,7 @@ namespace CataclysmSkillFilm
 			}
 			if (Now(Act.At))
 			{
-				ACataclysmEnemyCharacter* Enemy = Run.Staged[0].Get();
+				ACataclysmEnemyCharacter* Enemy = NearestStaged(Run, Player.GetActorLocation());
 				const bool bSwings = Act.Slot == ECataclysmAbilitySlot::BasicAttack;
 				Controller->PointCursorForTest(
 					bSwings || Act.Slot == ECataclysmAbilitySlot::Heavy ? Enemy : nullptr, Point);
