@@ -1,0 +1,70 @@
+// How the models of `skill_shapes.py` move. `skill_import.py` puts this text into the material's Custom node, and the test
+// `tools/tests/test_skill_models.py` holds it against the same movements in Python.
+//
+// IN:  P, N      a corner and its direction as modelled, in the model's own centimetres
+//      D1..D5    the further picture places: way to the shut place (xyz) and how late; direction when shut;
+//                place along the arm and its length (above 0: it stands along Z, below 0: it lies along X); a lid's degrees
+//      C         corner colour: how far it sways, when it begins, 1 for the eye's ball
+//      Open, Look (degrees up and to the side), Turn (degrees of the lower, middle and end part), Grow, Reach, Sway, Beat
+// OUT: how far the corner moves, and `Facing`, its new direction. Both in the model's own directions.
+
+float3 p = P, n = N;
+
+// 1. SHUTTING: what lies deeper follows a little later.
+float t = saturate((1 - Open) * 1.35 - D2.y * 0.35);
+t = t * t * (3 - 2 * t);
+p += float3(D1, D2.x) * t;
+float3 o = float3(D3, 1 - abs(D3.x) - abs(D3.y));
+if (o.z < 0) o.xy = (1 - abs(o.yx)) * float2(o.x >= 0 ? 1 : -1, o.y >= 0 ? 1 : -1);
+n = normalize(lerp(n, normalize(o), t) + float3(0, 0, 1e-5));
+
+// 2. AN EYELID turns about the line from one corner of the eye to the other.
+float a = radians(D5.x) * (1 - Open), s = sin(a), c = cos(a);
+p.xz = float2(p.x * c + p.z * s, p.z * c - p.x * s);
+n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s);
+
+// 3. THE BALL turns to what it looks at.
+if (C.b > 0.5)
+{
+	s = sin(radians(Look.x)); c = cos(radians(Look.x));
+	p.xz = float2(p.x * c - p.z * s, p.z * c + p.x * s);
+	n.xz = float2(n.x * c - n.z * s, n.z * c + n.x * s);
+	s = sin(radians(Look.y)); c = cos(radians(Look.y));
+	if (D4.y > 0)
+	{
+		p.yz = float2(p.y * c + p.z * s, p.z * c - p.y * s);
+		n.yz = float2(n.y * c + n.z * s, n.z * c - n.y * s);
+	}
+	else
+	{
+		p.xy = float2(p.x * c - p.y * s, p.y * c + p.x * s);
+		n.xy = float2(n.x * c - n.y * s, n.y * c + n.x * s);
+	}
+}
+
+// 4. IT SWAYS by itself.
+p += C.r * Sway * sin(Beat * float3(3.4, 2.6, 4.6) + C.g * float3(6.28, 18.8, 12.6));
+
+// 5. AN ARM OR A NECK bends in three parts and comes out of its root with the tip first.
+float Long = abs(D4.y);
+if (Long > 0.5)
+{
+	bool Lies = D4.y < 0;
+	if (Lies) { p = float3(-p.z, p.y, p.x); n = float3(-n.z, n.y, n.x); }
+	float Out = max(D4.x - (1 - Grow), 0.0), Whole = Long * Reach;
+	float2 at = float2(0, min(D4.x - (1 - Grow), 0.0) * Whole);
+	#define TURNED(q) dot(radians(Turn), float3(smoothstep(0.0, 0.45, q), smoothstep(0.28, 0.75, q), smoothstep(0.60, 1.0, q)))
+	for (int k = 0; k < 16; k++)
+	{
+		float b = TURNED(Out * (k + 0.5) / 16);
+		at += float2(sin(b), cos(b)) * Out * Whole / 16;
+	}
+	a = TURNED(Out);
+	s = sin(a); c = cos(a);
+	float past = p.z - D4.x * Long;
+	p = float3(at.x + p.x * c + past * s, p.y - sign(a) * 0.09 * Long * max(abs(a) / 6.2831853 - 0.55, 0.0), at.y - p.x * s + past * c);
+	n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s);
+	if (Lies) { p = float3(p.z, p.y, -p.x); n = float3(n.z, n.y, -n.x); }
+}
+Facing = n;
+return p - P;
