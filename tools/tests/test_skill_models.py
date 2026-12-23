@@ -1,7 +1,7 @@
 """The models for what one sees when a skill is used: what they promise about their shapes and their movement, without Blender.
 
-`skill_motion.ush` moves them in the game. It is read here and worked out in Python, corner by corner, so that the game moves
-them the way the pictures of `skill_models.py` show them.
+`skill_mouth.ush` and `skill_eye.ush` move them in the game. They are read here and worked out in Python, corner by corner, so
+that the game moves them the way the pictures of `skill_models.py` show them.
 """
 
 from __future__ import annotations
@@ -71,16 +71,10 @@ def each(do):
     return lambda x: Row(*map(do, x.v)) if isinstance(x, Row) else do(x)
 
 
-def hlsl_smoothstep(low, high, x):
-    t = min(max((x - low) / (high - low), 0), 1)
-    return t * t * (3 - 2 * t)
-
-
 WORDS = {
     "float2": Row, "float3": Row, "sin": each(math.sin), "cos": each(math.cos), "abs": each(abs), "radians": each(math.radians),
-    "saturate": each(lambda x: min(max(x, 0.0), 1.0)), "lerp": lambda a, b, t: a + (b - a) * t, "smoothstep": hlsl_smoothstep,
-    "sign": lambda x: (x > 0) - (x < 0), "dot": lambda a, b: sum(x * y for x, y in zip(a.v, b.v, strict=True)), "min": min, "max": max,
-    "normalize": lambda a: a / math.sqrt(sum(x * x for x in a.v)), "range": range, "Row": Row,
+    "saturate": each(lambda x: min(max(x, 0.0), 1.0)), "lerp": lambda a, b, t: a + (b - a) * t,
+    "normalize": lambda a: a / math.sqrt(sum(x * x for x in a.v)), "Row": Row,
 }
 
 
@@ -97,12 +91,9 @@ def parted(text):
 
 def as_python(text):
     text = re.sub(r"//.*", "", text)
-    define = re.search(r"#define TURNED\(q\) (.*)", text)
-    text = text.replace(define.group(0), "")
+    text = re.sub(r"= ([PN])(?=[,;])", r"= Row(\1)", text)  # HLSL copies here, and Python does not
     text = re.sub(r"([\w.]+) >= 0 \? 1 : -1", r"(1 if \1 >= 0 else -1)", text)
-    text = re.sub(r"\bfalse\b", "False", re.sub(r"\btrue\b", "True", text))
-    text = re.sub(r"for \(int k = 0; k < (\d+); k\+\+\)", r"for k in range(\1)", text)
-    lines, deep, inline = [f"def TURNED(q): return {define.group(1)}"], 0, 0
+    lines, deep = [], 0
     for piece in re.findall(r"[{}]|[^{};]+;?", text):
         piece = piece.strip()
         if not piece:
@@ -113,45 +104,33 @@ def as_python(text):
         if piece == "}":
             deep -= 1
             continue
-        while head := re.match(r"(if|for)\b", piece):
-            if head.group(1) == "for":
-                first = piece.index(")") + 1
-            else:
-                depth = 0
-                first = piece.index("(")
-                while not first or depth or piece[first - 1] != ")":
-                    depth += (piece[first] == "(") - (piece[first] == ")")
-                    first += 1
-            lines.append("    " * (deep + inline) + piece[:first] + ":")
-            piece = piece[first:].strip()
-            inline += bool(piece)
-            if not piece:
-                break
-        if piece == "else":
+        inline = 0
+        if piece.startswith("if"):
+            depth, end = 1, piece.index("(") + 1
+            while depth:
+                depth += (piece[end] == "(") - (piece[end] == ")")
+                end += 1
+            lines.append("    " * deep + piece[:end] + ":")
+            piece, inline = piece[end:].strip(), 1
+        elif piece == "else":
             lines.append("    " * deep + "else:")
             continue
-        if not piece:
-            continue
-        piece = re.sub(r"^(float[23]?|bool) ", "", piece.rstrip(";"))
-        for one in parted(piece):
-            one = one.strip()
-            lines.append("    " * (deep + inline) + (one.replace("return ", "Moved = ") if one.startswith("return") else one))
-        inline = 0
+        for one in parted(re.sub(r"^float[23]? ", "", piece.rstrip(";"))) if piece else []:
+            lines.append("    " * (deep + inline) + re.sub(r"^return ", "Moved = ", one.strip()))
     return "\n".join(lines)
 
 
-def in_the_game(one: shapes.Body, which, **numbers):
+def in_the_game(one: shapes.Body, which, kind="mouth", Open=1.0, Look=(0.0, 0.0), LooksUp=0.0):
     """Where the game's material puts some corners, turned back into the model's own directions, and which way they face."""
-    code = compile(as_python((MODELS / "skill_motion.ush").read_text()), "skill_motion", "exec")
-    pairs, facing = shapes.further_places(one), shapes.directions(one.open, one.faces) * MIRROR
-    known = {"Open": 1.0, "Look": (0, 0), "Turn": (0, 0, 0), "Grow": 1.0, "Reach": 1.0, "Sway": 0.0, "Beat": 0.0} | numbers
-    known = {name: Row(*value) if isinstance(value, tuple) else value for name, value in known.items()}
+    code = compile(as_python((MODELS / f"skill_{kind}.ush").read_text(encoding="utf-8")), kind, "exec")
+    rows, facing = shapes.further_places(one, kind), shapes.directions(one.open, one.faces) * MIRROR
+    # Which picture places the material gives to which word: the head of each text says so.
+    given = {"A": 3, "B": 4, "C": 5} if kind == "mouth" else {"A": 1}
     at, ways = [], []
     for k in which:
         start = one.open[k] * MIRROR
-        names = dict(WORDS) | known | {"P": Row(*start), "N": Row(*facing[k]), "C": Row(one.sway[k], one.phase[k], one.kind[k], 1)}
-        # `float3 p = P` copies in HLSL and not in Python.
-        names |= {f"D{n + 1}": Row(*pair[k]) for n, pair in enumerate(pairs)}
+        names = WORDS | {"P": Row(*start), "N": Row(*facing[k]), "Open": Open, "Look": Row(*Look), "LooksUp": LooksUp}
+        names |= {word: Row(*rows[place - 1][k]) for word, place in given.items()}
         exec(code, names)  # noqa: S102 - our own file
         at.append((start + names["Moved"].v) * MIRROR)
         ways.append(np.array(names["Facing"].v) * MIRROR)
@@ -180,50 +159,70 @@ def test_a_shut_mouths_corners_face_as_its_shut_faces_do():
     assert (ways * shapes.directions(one.shut, one.faces)[which]).sum(1).min() > 0.999
 
 
-@pytest.mark.parametrize(("parts", "grown", "reach"), [((20, 60, 200), 1.0, 1.0), ((-30, 90, -40), 0.6, 1.0), ((0, 0, 0), 0.3, 1.0), ((40, 10, 300), 1.0, 1.4)])
-def test_the_game_bends_an_arm_as_the_pictures_show_it(parts, grown, reach):
-    one = shapes.arm(2)
-    which = some(one)
-    at, ways = in_the_game(one, which, Turn=parts, Grow=grown, Reach=reach)
-    wanted = shapes.bent(one.open, one.along, shapes.ARM_LONG, *parts, grown, reach)
-    assert at == pytest.approx(wanted[which], abs=0.02)
-    assert (ways * shapes.directions(wanted, one.faces)[which]).sum(1).mean() > 0.9
-
-
-def test_the_game_bends_a_neck_with_its_mouth_as_the_pictures_show_it():
-    one = shapes.necked_mouth(3)
-    which = some(one, 90)
-    at, _ = in_the_game(one, which, Turn=(-25, 60, -30), Reach=1.3, Open=0.4)
-    wanted = shapes.bent(one.at(0.4), one.along, shapes.NECK_LONG, -25, 60, -30, 1.0, 1.3, "x")
-    assert at == pytest.approx(wanted[which], abs=0.02)
-
-
 @pytest.mark.parametrize("make", [shapes.large_eye, shapes.small_eye])
 def test_the_game_shuts_an_eye_as_the_pictures_show_it(make):
     one = make(1)
     which = some(one, 90)
-    at, _ = in_the_game(one, which, Open=0.35)
+    at, _ = in_the_game(one, which, "eye", Open=0.35)
     assert at == pytest.approx(one.at(0.35)[which], abs=0.01)
 
 
 @pytest.mark.parametrize(("make", "front", "up"), [(shapes.large_eye, 0, 2), (shapes.small_eye, 2, 0)])
 def test_only_the_ball_turns_when_an_eye_looks_aside(make, front, up):
     one = make(1)
-    ball = np.nonzero(one.kind > 0.5)[0]
+    ball = np.nonzero(one.part == 1)[0]
     pupil = ball[one.open[ball, front].argmax()]
-    lid = np.nonzero(one.kind < 0.5)[0][:5]
-    still, _ = in_the_game(one, [pupil, *lid])
-    risen, _ = in_the_game(one, [pupil, *lid], Look=(30.0, 0.0))
-    aside, _ = in_the_game(one, [pupil, *lid], Look=(0.0, 30.0))
-    assert abs(risen[0] - still[0])[up] > 0.4 * abs(still[0][front]) and abs(aside[0] - still[0])[1] > 0.4 * abs(still[0][front])
+    which = [pupil, *np.nonzero(one.part != 1)[0][::9]]
+    still, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2))
+    risen, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2), Look=(30.0, 0.0))
+    aside, _ = in_the_game(one, which, "eye", LooksUp=float(front == 2), Look=(0.0, 30.0))
+    far = 0.4 * abs(still[0][front])
+    assert abs(risen[0] - still[0])[up] > far
+    # Toward Unreal's +Y, which is the model's own -Y.
+    assert (aside[0] - still[0])[1] < -far
     assert np.allclose(risen[1:], still[1:]) and np.allclose(aside[1:], still[1:])
 
 
-def test_nothing_moves_when_no_number_is_set():
-    for one in (shapes.mouth(shapes.FLOOR, 1), shapes.arm(1), shapes.large_eye(1)):
+def test_nothing_moves_when_a_mouth_and_an_eye_are_wide_open():
+    for one, kind in ((shapes.mouth(shapes.FLOOR, 1), "mouth"), (shapes.large_eye(1), "eye")):
         which = some(one, 30)
-        at, _ = in_the_game(one, which)
-        assert at == pytest.approx(one.open[which], abs=0.02)
+        at, _ = in_the_game(one, which, kind)
+        assert at == pytest.approx(one.open[which], abs=0.001)
+
+
+# what each corner tells the game's material ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("plan", [shapes.SWALLOW, shapes.FLOOR], ids=["swallow", "floor"])
+def test_a_tooths_corners_know_their_root_and_their_ring_and_the_flesh_knows_none(plan):
+    one = shapes.mouth(plan, 1)
+    rows = shapes.further_places(one, "mouth")
+    root, ring = np.c_[rows[0], rows[1][:, 0]] * 100 * MIRROR, rows[1][:, 1]
+    tooth = ring >= 0
+    assert sorted(set(ring)) == [-1.0, *range(len(plan.teeth))]
+    assert np.all(rows[0][~tooth] == 0) and np.all(rows[1][~tooth] == (0, -1))
+    assert np.linalg.norm(one.open[tooth] - root[tooth], axis=1).max() < 0.35 * plan.size
+    assert one.pale[~tooth].max() == 0 and one.pale[tooth].max() > 0.9
+
+
+def test_an_eyes_parts_are_told_apart_and_both_lids_meet():
+    for make in (shapes.large_eye, shapes.small_eye):
+        one = make(1)
+        assert set(one.part) == {0.0, 1.0, 2.0, 3.0}
+        assert np.all(one.lid[one.part == 2] > 0) and np.all(one.lid[one.part == 3] < 0) and np.all(one.lid[one.part == 1] == 0)
+        assert one.glow[one.part == 1].max() == 1 and one.glow[one.part != 1].max() == 0
+
+
+def test_every_number_of_a_colour_lies_between_none_and_full():
+    for one in (shapes.mouth(shapes.SWALLOW, 1), shapes.large_eye(1), shapes.arm(1)):
+        colours = shapes.corner_colours(one)
+        assert colours.shape == (len(one.open), 4) and colours.min() >= 0 and colours.max() <= 1
+
+
+def test_an_arms_rings_stand_evenly_so_that_it_bends_evenly():
+    one = shapes.arm(1)
+    heights = np.unique(one.along.round(6))
+    assert len(heights) >= 31 and np.ptp(np.diff(heights[:-1])) < 1e-4
 
 
 # the shapes -----------------------------------------------------------------------------------------------------------------------

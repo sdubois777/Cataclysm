@@ -2,7 +2,7 @@
 
     blender --background --factory-startup -t 4 --python skill_models.py -- pictures <folder>
     blender --background --factory-startup -t 4 --python skill_models.py -- look <folder> <what> ...
-    blender --background --factory-startup -t 4 --python skill_models.py -- export <folder>
+    blender --background --factory-startup -t 4 --python skill_models.py -- export <folder> [<model> ...]
 
 `pictures` photographs the fine shapes onto the light ones and writes the ONE set of pictures that all of them wear:
 `void_colour.png`, `void_normal.png` (Unreal's way round) and `void_rough_shade_glow.png`. `look` shows a piece from the game's camera
@@ -30,10 +30,9 @@ VIOLET = (0.36, 0.09, 1.0)
 MODELS = {
     **{f"mouth_floor_{k}": lambda k=k: shapes.mouth(shapes.FLOOR, k) for k in (1, 2, 3)},
     **{f"mouth_{k}": lambda k=k: shapes.mouth(shapes.SWALLOW, k) for k in (1, 2)},
-    "mouth_neck": lambda: shapes.necked_mouth(3),
     **{f"eye_{k}": lambda k=k: shapes.large_eye(k) for k in (1, 2)},
     **{f"eye_small_{k}": lambda k=k: shapes.scaled(shapes.small_eye(k), 5.0) for k in (1, 2, 3)},
-    **{f"arm_{k}": lambda k=k: shapes.arm(k) for k in (1, 2, 3, 4)},
+    **{f"arm_{k}": lambda k=k: shapes.arm(k) for k in (1, 2)},
     **{f"arm_small_{k}": lambda k=k: shapes.arm(k + 4, 50.0, 0.30, 6, 16) for k in (1, 2, 3)},
 }
 
@@ -306,26 +305,26 @@ def look(folder, what):
 # the files for the game ---------------------------------------------------------------------------------------------------------
 
 
-def export(folder):
-    for name, make in MODELS.items():
+def export(folder, names):
+    for name in names or MODELS:
         kit.fresh_scene()
-        one = make()
+        one, kind = MODELS[name](), name.split("_")[0]
         thing = light_thing(name, one)
         which = np.empty(len(thing.data.loops), int)
         thing.data.loops.foreach_get("vertex_index", which)
         if len(thing.data.polygons) != len(one.faces):
             raise RuntimeError(f"{name}: Blender dropped a face, so its picture places no longer fit")
-        for k, pair in enumerate(shapes.further_places(one), 1):
-            layer = thing.data.uv_layers.new(name=f"Move{k}")
+        for k, pair in enumerate(shapes.further_places(one, kind), 1):
+            layer = thing.data.uv_layers.new(name=f"More{k}")
             # UNREAL TURNS THE SECOND NUMBER of a picture place round as it reads the file: it keeps 1 minus it.
             layer.uv.foreach_set("vector", np.stack((pair[which, 0], 1 - pair[which, 1]), 1).astype(np.float32).ravel())
         colour = thing.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-        colour.data.foreach_set("color", np.stack((one.sway, one.phase, one.kind, np.ones(len(one.open))), 1)[which].astype(np.float32).ravel())
+        colour.data.foreach_set("color", shapes.corner_colours(one)[which].astype(np.float32).ravel())
         thing.data.materials.append(kit.plain("void_forms", (0.02, 0.02, 0.02)))
         thing.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False, mesh_smooth_type="FACE",
                                  axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
-        print("SM1 file", name, "triangles", one.triangles(), "size", np.ptp(one.open, 0).round())
+        print("SM1 file", name, "triangles", one.triangles(), "size", np.ptp(one.open, 0).round(1))
 
 
 def main():
@@ -335,7 +334,7 @@ def main():
     if what == "pictures":
         pictures(folder)
     elif what == "export":
-        export(folder)
+        export(folder, names)
     for name in (names or SHOWS) if what == "look" else ():
         look(folder, name)
 

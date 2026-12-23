@@ -40,7 +40,12 @@ class Body:
     late: np.ndarray  # 0 moves at once, 1 last
     sway: np.ndarray  # how far it may sway by itself, 0 to 1
     along: np.ndarray  # 0 at the root of an arm or a neck, 1 at its tip
-    kind: np.ndarray  # 1 for a corner that turns with the eye's ball
+    part: np.ndarray  # of an eye: 0 flesh, 1 ball, 2 upper lid, 3 lower lid
+    ring: np.ndarray  # which ring of teeth, from 0 at the lips; -1 is no tooth
+    pale: np.ndarray  # 1 is bone
+    glow: np.ndarray  # how much violet light comes out
+    fold: np.ndarray  # how deep it lies
+    root: np.ndarray  # where its tooth stands
     lid: np.ndarray  # how many degrees a corner of an eyelid turns about the ball's middle until the eye is shut
     phase: np.ndarray  # when its swaying begins, 0 to 1
 
@@ -76,14 +81,21 @@ def join(parts: list[Body]) -> Body:
         faces += [tuple(int(k) + first for k in face) for face in one.faces]
         places += one.places
         first += len(one.open)
-    row = {name: np.concatenate([getattr(one, name) for one in parts]) for name in ("late", "sway", "along", "kind", "lid", "phase")}
+    row = {name: np.concatenate([getattr(one, name) for one in parts]) for name in (*ALONE, "root")}
     return Body(np.vstack([one.open for one in parts]), np.vstack([one.shut for one in parts]), faces, places, **row)
 
 
-def body(corners, shut, faces, places, late=0.0, sway=0.0, along=0.0, kind=0.0, lid=0.0, phase=0.0) -> Body:
+#: What a corner knows that is one number, and what it is when nobody says.
+ALONE = {"late": 0.0, "sway": 0.0, "along": 0.0, "part": 0.0, "ring": -1.0, "pale": 0.0, "glow": 0.0, "fold": 0.0, "lid": 0.0, "phase": 0.0}
+
+
+def body(corners, shut, faces, places, root=(0, 0, 0), **known) -> Body:
     count = len(corners)
-    full = [np.broadcast_to(np.asarray(x, float), (count,)).copy() for x in (late, sway, along, kind, lid, phase)]
-    return Body(np.asarray(corners, float), np.asarray(shut, float), faces, places, *full)
+    full = {name: np.broadcast_to(np.asarray(known.pop(name, usual), float), (count,)).copy() for name, usual in ALONE.items()}
+    if known:
+        raise TypeError(f"a corner knows nothing of {sorted(known)}")
+    full["root"] = np.broadcast_to(np.asarray(root, float), (count, 3)).copy()
+    return Body(np.asarray(corners, float), np.asarray(shut, float), faces, places, **full)
 
 
 def step(x, low, high):
@@ -231,8 +243,8 @@ def mouth_skin(m: Mouth) -> Body:
             else:
                 faces += [(a, c, d), (a, d, b)]
                 places += [(four[0], four[2], four[3]), (four[0], four[3], four[1])]
-    late = np.clip(1 - s.ravel() * 2, 0, 1)
-    return body(m.world(opened), m.world(closed), faces, places, late)
+    deep = np.clip(1 - s.ravel() * 2, 0, 1)
+    return body(m.world(opened), m.world(closed), faces, places, late=deep, glow=step(deep, 0.42, 0.85), fold=deep**0.8)
 
 
 def tooth(sides, stops, seed_turn=0.0):
@@ -330,7 +342,9 @@ def mouth_teeth(m: Mouth) -> list[Body]:
                 x0, y0, w, h = BOXES[f"tooth_{5 if ring == len(plan.teeth) - 1 and ring > 2 else ring + 1}"]
                 places = [tuple((x0 + w * (0.02 + 0.96 * u), y0 + h * (0.06 + 0.88 * v)) for u, v in spot) for spot in spots]
                 late = np.clip(1 - share * 2, 0, 1)
-                made.append(body(m.world(roots[0] + corners @ ways[0].T), m.world(roots[1] + corners @ ways[1].T), faces, places, late))
+                pale = np.where(corners[:, 2] < 0.14 * size, 0.0, 1.0 - 0.13 * ring)
+                made.append(body(m.world(roots[0] + corners @ ways[0].T), m.world(roots[1] + corners @ ways[1].T), faces, places, m.world(root), late=late,
+                                 ring=ring, pale=pale, fold=late))
     return made
 
 
@@ -342,7 +356,8 @@ def set_on(piece: Body, m: Mouth, turn, share, size, spin=0.0, sink=0.0, sway=0.
         way = off - at
         f = turned(way, (np.sin(spin), 0.0, np.cos(spin)))
         made.append(m.world(at - f[:, 2] * sink + size * piece.open @ f.T))
-    return body(made[0], made[1], piece.faces, piece.places, max(0.0, 1 - share * 2), sway * piece.along**1.4, phase=m.rng.random())
+    return body(made[0], made[1], piece.faces, piece.places, late=max(0.0, 1 - share * 2), sway=sway * piece.along**1.4, phase=m.rng.random(),
+                glow=piece.glow, fold=piece.fold)
 
 
 def mouth(plan: MouthPlan, seed: int) -> Body:
@@ -434,7 +449,7 @@ def arm_place(turn, along, seed, lift=0.0, long=ARM_LONG, thick=1.0):
 
 
 def arm(seed: int, long=ARM_LONG, thick=1.0, sides=9, rows=40, box="arm") -> Body:
-    along = np.linspace(0, 1, rows) ** 1.12
+    along = np.linspace(0, 1, rows)
     turn = 2 * np.pi * np.arange(sides) / sides + np.pi / sides
     t, a = (x.ravel() for x in np.meshgrid(along, turn, indexing="ij"))
     corners = arm_place(a, t, seed, 0.0, long, thick)
@@ -450,7 +465,7 @@ def arm(seed: int, long=ARM_LONG, thick=1.0, sides=9, rows=40, box="arm") -> Bod
             u = x0 + wide * (0.003 + 0.994 * along[[i, i + 1]])
             w = y0 + high * (0.03 + 0.94 * v)
             places.append(((u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])))
-    return body(corners, corners, faces, places, 0, t**1.5, t)
+    return body(corners, corners, faces, places, sway=t**1.5, along=t)
 
 
 def feeler(rng, long, thick) -> Body:
@@ -590,7 +605,9 @@ def _lids(turns, shares, seed, flat=0.0) -> Body:
             faces.append((i * turns + j, (i + 1) * turns + j, (i + 1) * turns + n, i * turns + n))
             u, v = x0 + wide * (0.01 + 0.98 * np.array((j, j + 1)) / turns), y0 + high * (0.01 + 0.98 * np.array((shares[i], shares[i + 1])))
             places.append(((u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])))
-    return body(corners, about_y(corners, lid), faces, places, lid=lid)
+    # A LID is what moves; the flesh behind it stays.
+    part = np.where(np.abs(lid) < 0.5, 0, np.where(lid > 0, 2, 3))
+    return body(corners, about_y(corners, lid), faces, places, lid=lid, part=part, fold=1 - step(s, 0.02, 0.17))
 
 
 BALL_SHOWN = 105.0  # degrees of the ball that the picture holds
@@ -611,7 +628,8 @@ def _ball(turns, rings_) -> Body:
             faces.append((1 + i * turns + k, 1 + (i + 1) * turns + k, 1 + (i + 1) * turns + n, 1 + i * turns + n))
     x0, y0, wide, high = BOXES["eyeball"]
     places = [tuple((x0 + wide * (0.5 + 0.49 * spots[i][0]), y0 + high * (0.5 + 0.49 * spots[i][1])) for i in face) for face in faces]
-    return body(corners, corners, faces, places, kind=1.0)
+    shown = np.r_[0.0, np.repeat(rings_, turns)]
+    return body(corners, corners, faces, places, part=1.0, glow=1 - step(shown, 36, 48))
 
 
 def scaled(one: Body, size, move=(0, 0, 0)) -> Body:
@@ -737,15 +755,25 @@ def eight_sided(way):
     return two
 
 
-def further_places(one: Body):
-    """What the material reads of each corner, five pairs of numbers, in Unreal's directions: there the y runs the other way."""
-    turned = np.array((1.0, -1.0, 1.0))
-    lids = bool(np.any(one.lid))
-    gone = np.zeros_like(one.open) if lids else (one.shut - one.open) * turned
-    faces_way = directions(one.open if lids else one.shut, one.faces) * turned
-    long = 0.0
-    if one.along.any():
-        long = -NECK_LONG if one.open[:, 0].max() > 200 else float(one.open[one.along.argmax(), 2])
-    count = len(one.open)
-    return [gone[:, :2], np.stack((gone[:, 2], one.late), 1), eight_sided(faces_way), np.stack((one.along, np.full(count, long)), 1),
-            np.stack((one.lid, np.zeros(count)), 1)]
+def further_places(one: Body, kind: str) -> list[np.ndarray]:
+    """The model's picture places from the second on, in Unreal's directions: there the y runs the other way.
+
+    `mouth` 1: a tooth's root, x and y in metres. 2: the root's z, and the tooth's ring from 0 at the lips; -1 is no tooth.
+            3, 4, 5: what `skill_mouth.ush` reads. 6: how far it may sway by itself, and when that begins, both 0 to 1.
+    `eye`   1: what `skill_eye.ush` reads. 2: how far it may sway by itself, and when that begins.
+    `arm`   none.
+    """
+    turned_y = np.array((1.0, -1.0, 1.0))
+    sways = np.stack((one.sway, one.phase), 1)
+    if kind == "eye":
+        return [np.stack((one.part, one.lid), 1), sways]
+    if kind == "arm":
+        return []
+    root, gone = one.root * turned_y / 100, (one.shut - one.open) * turned_y
+    return [root[:, :2], np.stack((root[:, 2], one.ring), 1), gone[:, :2], np.stack((gone[:, 2], one.late), 1),
+            eight_sided(directions(one.shut, one.faces) * turned_y), sways]
+
+
+def corner_colours(one: Body) -> np.ndarray:
+    """Red: 1 is pale bone, 0 slimy black. Green: how much violet light comes out. Blue: how deep in a fold or a throat it lies."""
+    return np.stack((one.pale, one.glow, one.fold, np.ones(len(one.open))), 1)
