@@ -329,7 +329,8 @@ def editor_command(number: int, share: Share) -> list[str]:
 def start_editor(command: Sequence[str]) -> subprocess.Popen:
     """Start one editor. Its output is thrown away: the results are in its log."""
     return subprocess.Popen(command, cwd=unreal_build.GAME_DIR, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            creationflags=unreal_build.BELOW_NORMAL)
 
 
 @dataclasses.dataclass(frozen=True)

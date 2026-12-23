@@ -136,6 +136,10 @@ MCP_SERVER_OFF = ("-ini:EditorPerProjectUserSettings:"
 #: waits for frames. The engine keeps no console variable set this way.
 MANY_FRAMES_A_SECOND = "t.MaxFPS 1000"
 
+#: How every build, editor and package is started: below normal priority, so a game the owner plays meanwhile gets the
+#: processor first. The compilers inherit it from UnrealBuildTool. 0, which changes nothing, where Windows is not.
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
 DEFAULT_TARGET = "CataclysmEditor"
 DEFAULT_PLATFORM = "Win64"
 DEFAULT_CONFIGURATION = "Development"
@@ -841,7 +845,8 @@ def run_build_once(target: str, platform: str, configuration: str,
     completed = subprocess.run(
         [str(BUILD_BATCH_FILE), target, platform, configuration,
          f"-Project={PROJECT_FILE}", "-WaitMutex"],
-        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False,
+        creationflags=BELOW_NORMAL)
 
     combined = completed.stdout + completed.stderr
     result, compiled, up_to_date, actions = parse_build_output(combined)
@@ -1119,7 +1124,7 @@ def run_editor(command: Sequence[str], timeout: float | None = None) -> int:
     `unreal_parallel.start_editor`, refuse one.
     """
     return subprocess.run(command, capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout,
-                          check=False).returncode
+                          check=False, creationflags=BELOW_NORMAL).returncode
 
 
 def run_automation_tests(prefix: str = "Cataclysm",
