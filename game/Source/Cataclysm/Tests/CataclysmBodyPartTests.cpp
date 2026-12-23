@@ -174,8 +174,13 @@ namespace CataclysmBodyPartTest
 		}
 	};
 
-	/** Every model a character of this game wears here, each once: every class is put into a world and looked at. */
-	TArray<USkeletalMesh*> EveryModelWorn()
+	/**
+	 * Every model a character of this game wears here, each once: every class is put into a world and looked at.
+	 *
+	 * @param OutBare  the classes that wear no model with body parts here, by name: those whose art is missing, and the few
+	 *                 that never have one
+	 */
+	TArray<USkeletalMesh*> EveryModelWorn(TArray<FString>& OutBare)
 	{
 		TArray<USkeletalMesh*> Models = {Mannequin()};
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -201,12 +206,17 @@ namespace CataclysmBodyPartTest
 				World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
 			if (!Made)
 			{
+				OutBare.Add(Kind->GetName() + TEXT(" (not made)"));
 				continue;
 			}
 			USkeletalMesh* Model = Made->GetMesh()->GetSkeletalMeshAsset();
 			if (Model && Model->GetPhysicsAsset())
 			{
 				Models.AddUnique(Model);
+			}
+			else
+			{
+				OutBare.Add(Kind->GetName());
 			}
 			Made->Destroy();
 		}
@@ -379,7 +389,10 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartComparisonTest,
 {
 	using namespace CataclysmBodyPartTest;
 
-	const TArray<USkeletalMesh*> Models = EveryModelWorn();
+	TArray<FString> Bare;
+	const TArray<USkeletalMesh*> Models = EveryModelWorn(Bare);
+	AddInfo(FString::Printf(TEXT("BODY PARTS: %d classes wear no model with body parts here: %s"), Bare.Num(),
+							*FString::Join(Bare, TEXT(", "))));
 	int32 Compared = 0;
 	for (USkeletalMesh* Model : Models)
 	{
@@ -443,6 +456,83 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartComparisonTest,
 			TEXT("only %d models were compared, because the Paragon art is not here; the creatures' own are not checked"),
 			Compared));
 	}
+	return true;
+}
+
+/**
+ * Two poses in one frame, as when a clip's notify searches or a creature is put into its first pose again: each is struck
+ * where it is. The first is folded up small, so the second reaches far outside what was worked out for the first.
+ *
+ * TWO WAYS, because two things tell the poses apart. A pose put in by hand makes no call when it is finished, so only the
+ * buffer it is in gives it away. After two poses that do call, the buffer and the number are those of the first again.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartTwoPosesTest,
+	"Cataclysm.BodyParts.TwoPosesOfOneFrameAreEachStruckWhereTheyAre")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FDressed Dressed(World);
+	const FString ClipPath = FString::Printf(TEXT("%s/%s.%s"), ACataclysmPlayerCharacter::AttackAnimationFolder,
+											 ACataclysmPlayerCharacter::AttackAnimationNames[0],
+											 ACataclysmPlayerCharacter::AttackAnimationNames[0]);
+	UAnimSequence* Swing = Cast<UAnimSequence>(FSoftObjectPath(ClipPath).TryLoad());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	if (!Dressed.IsReady(*this) || !TestNotNull(TEXT("set-up: a swing of the mannequin"), Swing))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Body = Dressed.Body;
+	FCataclysmBodyShapes* Shapes = UCataclysmBodyParts::In(World)->ShapesOf(Dressed.Creature);
+
+	// THE REST POSE with every bone this much as far from the body's origin. The parts keep their size.
+	const auto PoseByHand = [Body](double Share)
+	{
+		const FReferenceSkeleton& Bones = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+		TArray<FTransform>& Pose = Body->GetEditableComponentSpaceTransforms();
+		for (int32 Bone = 0; Bone < Bones.GetRefBonePose().Num() && Bone < Pose.Num(); ++Bone)
+		{
+			const int32 Parent = Bones.GetParentIndex(Bone);
+			FTransform Local = Bones.GetRefBonePose()[Bone];
+			Local.SetTranslation(Local.GetTranslation() * Share);
+			Pose[Bone] = Parent == INDEX_NONE ? Local : Local * Pose[Parent];
+		}
+		Body->ApplyEditedComponentSpaceTransforms();
+	};
+	const auto Bones = [Body]() { return Body->GetComponentSpaceTransforms().GetData(); };
+
+	// WHERE THE HAND IS IN THE CLIP, asked before the frame begins, so that it can be said to lie outside the small pose.
+	Body->PlayAnimation(Swing, /*bLooping=*/true);
+	Body->TickAnimation(0.1f, /*bNeedsValidRootMotion=*/false);
+	Body->RefreshBoneTransforms();
+	const FVector InTheClip = Dressed.WhereItBelongs();
+
+	++GFrameCounter;
+	PoseByHand(0.2);
+	TestTrue(TEXT("the small pose is struck where it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+	const uint32 Number = Body->GetBoneTransformRevisionNumber();
+	const FTransform* First = Bones();
+	TestFalse(TEXT("set-up: the hand in the clip is out of the small pose's reach"), Shapes->MayReach(*Body, InTheClip, 3.0f));
+
+	PoseByHand(1.0);
+	TestTrue(TEXT("set-up: a second pose of this frame has the same number and the other buffer"),
+			 Body->GetBoneTransformRevisionNumber() == Number && Bones() != First);
+	TestTrue(TEXT("the second pose is struck where it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+
+	PoseByHand(0.2);
+	TestTrue(TEXT("a third one, small again, is struck where it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+	const FTransform* Small = Bones();
+	Body->RefreshBoneTransforms();
+	Body->RefreshBoneTransforms();
+	TestTrue(TEXT("set-up: two finished poses later the number and the buffer are the small pose's again"),
+			 Body->GetBoneTransformRevisionNumber() == Number && Bones() == Small);
+	TestTrue(TEXT("set-up: and the hand is where the clip has it"), Dressed.WhereItBelongs().Equals(InTheClip, 1.0));
+	TestTrue(TEXT("and it is struck there"), Dressed.FoundAt(Dressed.WhereItBelongs()));
 	return true;
 }
 #endif // WITH_EDITOR
@@ -589,6 +679,98 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartRayTest,
 	Near.Creature->SetActorEnableCollision(false);
 	TestTrue(TEXT("with the nearer one's collision off it meets the farther"),
 			 Parts->FirstMetByRay(From, From + Along * 4000.0) == Far.Creature);
+	return true;
+}
+
+/**
+ * What the mouse points at, a creature's part or a creature's capsule, is whichever its ray meets first: the display asks the
+ * physics scene for the capsule and then `NearerOf` for the parts. The mouse itself needs a screen, so it is not checked.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartOrCapsuleTest,
+	"Cataclysm.BodyParts.TheMousePointsAtThePartOrTheCapsuleThatIsNearer")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FDressed Dressed(World);
+	if (!Dressed.IsReady(*this))
+	{
+		return false;
+	}
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(World);
+
+	// ONE THAT WEARS NOTHING, ten metres off on the ray through the other's hand: it has a capsule and no part. THE RAY GOES
+	// PAST THE SIDE of the first one's own capsule, across the line from its middle to its hand.
+	const FVector Hand = Dressed.WhereItBelongs();
+	const FVector Out = (Hand - Dressed.Creature->GetActorLocation()).GetSafeNormal2D();
+	const FVector Along(-Out.Y, Out.X, 0.0f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* Bare =
+		World->SpawnActor<ACataclysmEnemyCharacter>(Hand + Along * 1000.0, FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("set-up: another creature"), Bare))
+	{
+		return false;
+	}
+	Bare->GetMesh()->SetSkeletalMesh(nullptr);
+	Bare->SetActorLocation(Hand + Along * 1000.0);
+
+	const auto PointedAt = [&](const FVector& From, const FVector& Toward, float LengthCm, AActor*& OutCapsule)
+	{
+		FHitResult Capsule;
+		World->LineTraceSingleByObjectType(Capsule, From, From + Toward * LengthCm, FCollisionObjectQueryParams(ECC_Pawn));
+		OutCapsule = Capsule.GetActor();
+		return Parts->NearerOf(Capsule, From, Toward, LengthCm);
+	};
+	AActor* Capsule = nullptr;
+	const FVector Before = Hand - Along * 1000.0;
+	const FVector Behind = Hand + Along * 2000.0;
+	TestTrue(TEXT("a hand in front of a capsule is pointed at"), PointedAt(Before, Along, 4000.0f, Capsule) == Dressed.Creature);
+	TestTrue(TEXT("set-up: though the scene met the capsule behind it"), Capsule == Bare);
+	TestTrue(TEXT("a capsule in front of a hand is pointed at"), PointedAt(Behind, -Along, 4000.0f, Capsule) == Bare);
+	TestTrue(TEXT("a hand with no capsule on the ray is pointed at"),
+			 PointedAt(Before, Along, 1500.0f, Capsule) == Dressed.Creature && Capsule == nullptr);
+	TestNull(TEXT("a ray that ends before both points at nothing"), PointedAt(Before, Along, 500.0f, Capsule));
+	return true;
+}
+
+/**
+ * A creature that is hidden and was never drawn is struck where its body is. The engine works out no pose for it, so it
+ * stays in the last one it had; the physics scene had its parts in that pose too.
+ */
+CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartHiddenTest,
+	"Cataclysm.BodyParts.AHiddenCreatureIsStruckWhereItsBodyIs")
+{
+	using namespace CataclysmBodyPartTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FDressed Dressed(World);
+	if (!Dressed.IsReady(*this))
+	{
+		return false;
+	}
+	Dressed.Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Dressed.Creature->SetActorHiddenInGame(true);
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		TickOnce(World);
+	}
+	TestFalse(TEXT("set-up: it was not drawn"), Dressed.Body->bRecentlyRendered);
+	const FVector Before = Dressed.WhereItBelongs();
+	TestTrue(TEXT("hidden, it is struck at its hand"), Dressed.FoundAt(Before));
+	Dressed.Creature->SetActorLocation(Dressed.Creature->GetActorLocation() + FVector(0.0f, 400.0f, 0.0f));
+	TestTrue(TEXT("moved while it is hidden, it is struck where its hand is now"), Dressed.FoundAt(Dressed.WhereItBelongs()));
+	TestFalse(TEXT("and not where it was"), Dressed.FoundAt(Before));
 	return true;
 }
 

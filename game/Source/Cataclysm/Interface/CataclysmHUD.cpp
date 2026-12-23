@@ -1830,16 +1830,11 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	float MouseY = 0.0f;
 	FVector From;
 	FVector Toward;
-	UCataclysmBodyParts* Parts =
-		UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(GetWorld());
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::ToAsk(GetWorld());
 	if (Parts && Player->GetMousePosition(MouseX, MouseY)
 		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
-		const float FarCm = bCapsule ? Hit.Distance : Player->HitResultTraceDistance;
-		if (ACataclysmCharacterBase* Nearer = Parts->FirstMetByRay(From, From + Toward * FarCm))
-		{
-			Under = Nearer;
-		}
+		Under = Parts->NearerOf(bCapsule ? Hit : FHitResult(), From, Toward, Player->HitResultTraceDistance);
 	}
 
 	// A MINION AND THE PLAYER ARE PAWNS TOO, and neither is described here: a

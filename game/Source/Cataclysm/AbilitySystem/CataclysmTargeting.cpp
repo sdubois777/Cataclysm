@@ -344,14 +344,14 @@ TArray<AActor*> UCataclysmTargeting::Gather(
 
 	// AND THE CHARACTERS WHOSE CAPSULE IS OUTSIDE AND WHOSE ARM, LEG OR TAIL IS NOT. Issue #3032: the body parts are in no
 	// physics scene, so they are asked here. The exact test comes last, because it costs the most.
-	if (UCataclysmBodyParts* Parts = UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(World))
+	if (UCataclysmBodyParts* Parts = UCataclysmBodyParts::ToAsk(World))
 	{
-		for (ACataclysmCharacterBase* Near : Parts->MayReachInto(Origin, SearchRadiusCm))
+		for (const UCataclysmBodyParts::FNear& Near : Parts->MayReachInto(Origin, SearchRadiusCm))
 		{
-			if (!Seen.Contains(Near) && (bEveryone || Near != Instigator) && IsWanted(Near)
+			if (!Seen.Contains(Near.Character) && (bEveryone || Near.Character != Instigator) && IsWanted(Near.Character)
 				&& Parts->Touches(Near, Origin, SearchRadiusCm))
 			{
-				Found.Add(Near);
+				Found.Add(Near.Character);
 			}
 		}
 	}

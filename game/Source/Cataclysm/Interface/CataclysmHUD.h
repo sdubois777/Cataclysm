@@ -398,7 +398,8 @@ private:
 	 * NOT TESTABLE, AND DELIBERATELY SHORT BECAUSE OF IT. It needs a player
 	 * controller, a mouse and a physics scene; the automation command in
 	 * tools/unreal_build.py passes -nullrhi. Everything it feeds is testable
-	 * and lives on UCataclysmCreaturePanel.
+	 * and lives on UCataclysmCreaturePanel, and whether a capsule or a body part
+	 * is nearer is UCataclysmBodyParts::NearerOf, which has a test.
 	 */
 	const ACataclysmEnemyCharacter* CreatureUnderCursor() const;
 

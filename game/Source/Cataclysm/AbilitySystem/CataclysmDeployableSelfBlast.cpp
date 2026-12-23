@@ -74,7 +74,7 @@ AActor* UCataclysmDeployableSelfBlast::WearerInSphere(const UWorld* World, AActo
 	}
 
 	// AND ITS BODY PARTS, as the enemy search asks them. Issue #3032: they are in no physics scene.
-	UCataclysmBodyParts* Parts = UCataclysmBodyParts::AreInTheScene() ? nullptr : UCataclysmBodyParts::In(World);
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::ToAsk(World);
 	return Parts && Parts->Touches(Cast<ACataclysmCharacterBase>(Wearer), Origin, RadiusCm) ? Wearer : nullptr;
 }
 

@@ -8,6 +8,7 @@
 #include "Chaos/ShapeInstance.h"
 #include "Chaos/Sphere.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/HitResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -20,7 +21,7 @@
 static TAutoConsoleVariable<int32> CVarBodyPartsInTheScene(
 	TEXT("Cataclysm.BodyPartsInTheScene"), 0,
 	TEXT("0: a search asks a character's body parts itself. 1: the parts are bodies in the physics scene, as they were ")
-	TEXT("before, for every character that begins play from now on. For one measuring run of issue #3032."),
+	TEXT("before, in every world made from now on. For one measuring run of issue #3032."),
 	ECVF_Default);
 
 /** One part: the shapes one bone carries, made at the size the bone had. */
@@ -99,6 +100,22 @@ namespace
 	}
 }
 
+bool FCataclysmBodyShapes::ReachIsOf(const USkeletalMeshComponent& Body) const
+{
+	// WHAT MAKES A REACH OLD. A new pose: it calls `ForgetTheReach`, but after its clip's notifies, and a model put back into
+	// its first pose never does. The engine writes each pose into the other of two buffers and gives it a number, which two
+	// poses of one frame share, so the number and the buffer tell such a pose apart. Another model, and another size.
+	// THE FRAME NUMBER IS NOT ASKED: a pose that nothing changed reaches as far in the next frame.
+	return bReachKnown && KnownForPose == Body.GetBoneTransformRevisionNumber()
+		&& KnownForBones == Body.GetComponentSpaceTransforms().GetData() && KnownForModel == Body.GetSkinnedAsset()
+		&& KnownForScale == Body.GetComponentScale();
+}
+
+bool FCataclysmBodyShapes::IsWithinTheReach(const USkeletalMeshComponent& Body, const FVector& Centre, float RadiusCm) const
+{
+	return FVector::DistSquared(Body.GetComponentLocation(), Centre) <= FMath::Square(ReachCm + RadiusCm + BodyPartRoundingCm);
+}
+
 void FCataclysmBodyShapes::BringUpToDate(const USkeletalMeshComponent& Body)
 {
 	const UPhysicsAsset* Asset = Body.GetPhysicsAsset();
@@ -129,20 +146,16 @@ void FCataclysmBodyShapes::BringUpToDate(const USkeletalMeshComponent& Body)
 		}
 	}
 
-	// A NEW POSE IS WRITTEN INTO THE OTHER OF TWO BUFFERS, so the buffer's address tells it apart too, also between two
-	// poses of one frame, which the engine gives the same number. `ForgetTheReach` comes only after a clip's notifies.
-	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
-	const FVector Scale = Body.GetComponentScale();
-	const uint32 Pose = Body.GetBoneTransformRevisionNumber();
-	if (bReachKnown && KnownOnFrame == GFrameCounter && KnownForPose == Pose && KnownForBones == Bones.GetData()
-		&& KnownForScale == Scale)
+	if (ReachIsOf(Body))
 	{
 		return;
 	}
+	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
+	const FVector Scale = Body.GetComponentScale();
 	bReachKnown = true;
-	KnownOnFrame = GFrameCounter;
-	KnownForPose = Pose;
+	KnownForPose = Body.GetBoneTransformRevisionNumber();
 	KnownForBones = Bones.GetData();
+	KnownForModel = Body.GetSkinnedAsset();
 	KnownForScale = Scale;
 
 	ReachCm = 0.0;
@@ -168,20 +181,27 @@ void FCataclysmBodyShapes::BringUpToDate(const USkeletalMeshComponent& Body)
 
 bool FCataclysmBodyShapes::MayReach(const USkeletalMeshComponent& Body, const FVector& Centre, float RadiusCm)
 {
-	if (!Body.IsRegistered())
+	if (IsWithinTheReach(Body, Centre, RadiusCm))
+	{
+		return true;
+	}
+	if (ReachIsOf(Body))
 	{
 		return false;
 	}
 	BringUpToDate(Body);
-	return ReachCm > 0.0
-		&& FVector::DistSquared(Body.GetComponentLocation(), Centre)
-			   <= FMath::Square(ReachCm + RadiusCm + BodyPartRoundingCm);
+	return IsWithinTheReach(Body, Centre, RadiusCm);
 }
 
 bool FCataclysmBodyShapes::TouchedBySphere(const USkeletalMeshComponent& Body, const FVector& Centre, float RadiusCm,
 										   TArray<int32>* OutParts)
 {
-	if (RadiusCm <= 0.0f || !MayReach(Body, Centre, RadiusCm))
+	if (RadiusCm <= 0.0f || !Body.IsRegistered())
+	{
+		return false;
+	}
+	BringUpToDate(Body);
+	if (!IsWithinTheReach(Body, Centre, RadiusCm))
 	{
 		return false;
 	}
@@ -228,7 +248,12 @@ bool FCataclysmBodyShapes::MetByRay(const USkeletalMeshComponent& Body, const FV
 {
 	const FVector Direction = (To - From).GetSafeNormal();
 	double LengthCm = FVector::Dist(From, To);
-	if (Direction.IsZero() || !MayReach(Body, FMath::ClosestPointOnSegment(Body.GetComponentLocation(), From, To), 0.0f))
+	if (Direction.IsZero() || !Body.IsRegistered())
+	{
+		return false;
+	}
+	BringUpToDate(Body);
+	if (!IsWithinTheReach(Body, FMath::ClosestPointOnSegment(Body.GetComponentLocation(), From, To), 0.0f))
 	{
 		return false;
 	}
@@ -274,9 +299,16 @@ UCataclysmBodyParts* UCataclysmBodyParts::In(const UWorld* World)
 	return World ? World->GetSubsystem<UCataclysmBodyParts>() : nullptr;
 }
 
-bool UCataclysmBodyParts::AreInTheScene()
+UCataclysmBodyParts* UCataclysmBodyParts::ToAsk(const UWorld* World)
 {
-	return CVarBodyPartsInTheScene.GetValueOnGameThread() != 0;
+	UCataclysmBodyParts* Parts = In(World);
+	return Parts && !Parts->AreInTheScene() ? Parts : nullptr;
+}
+
+void UCataclysmBodyParts::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	bInTheScene = CVarBodyPartsInTheScene.GetValueOnGameThread() != 0;
 }
 
 void UCataclysmBodyParts::Deinitialize()
@@ -292,11 +324,12 @@ void UCataclysmBodyParts::SignIn(ACataclysmCharacterBase* Character)
 	{
 		return;
 	}
-	FSignedIn& Entry = SignedIn.AddDefaulted_GetRef();
+	FCataclysmSignedInBody& Entry = SignedIn.AddDefaulted_GetRef();
 	Entry.Character = Character;
+	Entry.Body = Body;
 	Entry.Shapes = MakeShared<FCataclysmBodyShapes>();
-	Body->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateWeakLambda(
-		Body, [Shapes = Entry.Shapes]()
+	Entry.NewPose = Body->RegisterOnBoneTransformsFinalizedDelegate(
+		FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateWeakLambda(Body, [Shapes = Entry.Shapes]()
 		{
 			Shapes->ForgetTheReach();
 		}));
@@ -304,37 +337,49 @@ void UCataclysmBodyParts::SignIn(ACataclysmCharacterBase* Character)
 
 void UCataclysmBodyParts::SignOut(const ACataclysmCharacterBase* Character)
 {
-	SignedIn.RemoveAll([Character](const FSignedIn& Each)
+	SignedIn.RemoveAll([Character](const FCataclysmSignedInBody& Each)
 	{
-		return !Each.Character.IsValid(/*bEvenIfPendingKill=*/true)
-			|| Each.Character.Get(/*bEvenIfPendingKill=*/true) == Character;
+		if (Each.Character != Character)
+		{
+			return false;
+		}
+		if (Each.Body)
+		{
+			Each.Body->UnregisterOnBoneTransformsFinalizedDelegate(Each.NewPose);
+		}
+		return true;
 	});
 }
 
 FCataclysmBodyShapes* UCataclysmBodyParts::ShapesOf(const ACataclysmCharacterBase* Character)
 {
-	const FSignedIn* Found = SignedIn.FindByPredicate([Character](const FSignedIn& Each)
+	const FCataclysmSignedInBody* Found = SignedIn.FindByPredicate([Character](const FCataclysmSignedInBody& Each)
 	{
-		return Each.Character.Get() == Character;
+		return Each.Character == Character;
 	});
 	return Character && Found ? Found->Shapes.Get() : nullptr;
 }
 
-TArray<ACataclysmCharacterBase*> UCataclysmBodyParts::MayReachInto(const FVector& Centre, float RadiusCm)
+UCataclysmBodyParts::FNearOnes UCataclysmBodyParts::MayReachInto(const FVector& Centre, float RadiusCm)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBodyPartsMayReach);
-	TArray<ACataclysmCharacterBase*> Found;
-	for (const FSignedIn& Each : SignedIn)
+	FNearOnes Found;
+	for (const FCataclysmSignedInBody& Each : SignedIn)
 	{
 		// COLLISION SWITCHED OFF hides a character from every search: a dead one, and the Psyker while it is split.
-		ACataclysmCharacterBase* Character = Each.Character.Get();
-		if (Character && Character->GetActorEnableCollision()
-			&& Each.Shapes->MayReach(*Character->GetMesh(), Centre, RadiusCm))
+		if (Each.Body && Each.Shapes->MayReach(*Each.Body, Centre, RadiusCm) && Each.Character
+			&& Each.Character->GetActorEnableCollision())
 		{
-			Found.Add(Character);
+			Found.Add({Each.Character, Each.Body, Each.Shapes.Get()});
 		}
 	}
 	return Found;
+}
+
+bool UCataclysmBodyParts::Touches(const FNear& Near, const FVector& Centre, float RadiusCm)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBodyPartsTouches);
+	return Near.Shapes->TouchedBySphere(*Near.Body, Centre, RadiusCm);
 }
 
 bool UCataclysmBodyParts::Touches(const ACataclysmCharacterBase* Character, const FVector& Centre, float RadiusCm)
@@ -350,18 +395,28 @@ ACataclysmCharacterBase* UCataclysmBodyParts::FirstMetByRay(const FVector& From,
 	TRACE_CPUPROFILER_EVENT_SCOPE(CataclysmBodyPartsRay);
 	ACataclysmCharacterBase* First = nullptr;
 	float NearestCm = TNumericLimits<float>::Max();
-	for (const FSignedIn& Each : SignedIn)
+	for (const FCataclysmSignedInBody& Each : SignedIn)
 	{
-		ACataclysmCharacterBase* Character = Each.Character.Get();
+		if (!Each.Body
+			|| !Each.Shapes->MayReach(*Each.Body, FMath::ClosestPointOnSegment(Each.Body->GetComponentLocation(), From, To), 0.0f)
+			|| !Each.Character || !Each.Character->GetActorEnableCollision())
+		{
+			continue;
+		}
 		float DistanceCm = 0.0f;
 		FVector Point;
 		int32 Part = INDEX_NONE;
-		if (Character && Character->GetActorEnableCollision()
-			&& Each.Shapes->MetByRay(*Character->GetMesh(), From, To, DistanceCm, Point, Part) && DistanceCm < NearestCm)
+		if (Each.Shapes->MetByRay(*Each.Body, From, To, DistanceCm, Point, Part) && DistanceCm < NearestCm)
 		{
 			NearestCm = DistanceCm;
-			First = Character;
+			First = Each.Character;
 		}
 	}
 	return First;
+}
+
+AActor* UCataclysmBodyParts::NearerOf(const FHitResult& Capsule, const FVector& From, const FVector& Toward, float LengthCm)
+{
+	AActor* Nearer = FirstMetByRay(From, From + Toward * (Capsule.bBlockingHit ? Capsule.Distance : LengthCm));
+	return Nearer ? Nearer : Capsule.GetActor();
 }

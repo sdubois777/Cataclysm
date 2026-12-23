@@ -606,9 +606,11 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowHusksPastCreaturesTest,
 
 		int32 Nearer = 0;
 		int32 Rose = 0;
-		for (int32 Spend = 0; Spend < 8; ++Spend)
+		// FORTY AT ONCE RAISES FOUR, 90 DEGREES APART, and the wall is met within 48 degrees of straight ahead, so one of each
+		// four is always cut short, whichever way the first one goes. Two at once could both miss it.
+		for (int32 Spend = 0; Spend < 4; ++Spend)
 		{
-			Rig.System->NoteFervourSpent(20.0f);
+			Rig.System->NoteFervourSpent(40.0f);
 		}
 		for (const ACataclysmMinion* Husk : Rig.Husks())
 		{

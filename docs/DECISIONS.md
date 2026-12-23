@@ -18,8 +18,8 @@ a round area, a blast that can strike its own wearer, and the description of the
 - **A husk of Spent Souls Rise rises behind a creature.** The node says "Every 10 Fervour you spend creates a Risen minion." and names no creature in the
   way, but the capsules and arms of creatures cut the line short. Only walls do now.
 
-**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsInTheScene` (0 unless it is set) lets the same package be played the old way, for
-characters that begin play after it is set to 1. It goes out with that run, and `Cataclysm.BodyPartsOnceAFrame` is gone.
+**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsInTheScene` (0 unless it is set) lets the same package be played the old way. Each
+world reads it once, when it is made, so all of its characters are played one way. It goes out with that run, and `Cataclysm.BodyPartsOnceAFrame` is gone.
 
 ---
 

@@ -156,7 +156,8 @@ void ACataclysmCharacterBase::BeginPlay()
 	// ONLY IN A WORLD THAT STEPS ITS PHYSICS, as the game's does. In one that does not, which is almost every automation
 	// test's, the parts would wait for a step that never comes.
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (MeshComponent && GetWorld() && GetWorld()->bShouldSimulatePhysics && UCataclysmBodyParts::AreInTheScene())
+	const UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
+	if (MeshComponent && Parts && Parts->AreInTheScene() && GetWorld()->bShouldSimulatePhysics)
 	{
 		MeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		MeshComponent->bDeferKinematicBoneUpdate = true;
