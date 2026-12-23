@@ -8,7 +8,7 @@ in the pose the bodies are modelled in and at the player's height.
 
 BARE YELLOW-GREY BONE AND GREY LINEN, with a small cold light only in the eyes: the owner approved that on 2026-12-23. No blue glow, no hood, no black
 cloak, which are the Reaper's. THE GAME TELLS IT TWO NUMBERS: `FallsAt`, the time at which the body falls apart and its eyes go out, and `Seed`, so that the
-linen of two servants does not swing alike. That the bones leave their places is the clips' work and not the material's.
+linen of two servants does not swing alike. ONLY THE SERVANTS WHOSE BODY IS THERE are dressed: they come in one after another. That the bones leave their places is the clips' work and not the material's.
 """
 from __future__ import annotations
 
@@ -36,21 +36,34 @@ float2 By = float2(5.0 * sin(Now * 1.7 + Seed * 6.28 + P.z * 0.05) + 1.8 * sin(N
                    4.0 * sin(Now * 1.3 + Seed * 11 + P.z * 0.04) + 1.5 * sin(Now * 3.7 + Seed * 5 + P.x * 0.3));
 return float3(By * Far, -0.06 * dot(By, By) * Far);
 """
-#: The corner's red, green and blue: loose, lower jaw, eye socket. BLACK EARTH in the pits of the bone; the light sits deep in the sockets and is small.
+#: The corner's red, green and blue: loose, lower jaw, how DARK it is (0 in the open, 1 in a deep fold or black earth). The picture's green is the shade in cracks.
+#: The two together never take more than two thirds of the colour. THE LIGHT IS SMALL AND ONLY IN THE TWO EYES: deep AND near them, because folds everywhere are deep
+#: too, and the skulls on the Bone Reaper's hump have sockets. `SIDE`, `AHEAD` and `UP` are the eyes' place in `servant_places.json`.
 SKIN = """
 float Grain = Noise.Sample(NoiseSampler, UV * 7).r;
-float3 Skins = Colour * Mask.g;
-Skins = lerp(Skins, float3(0.018, 0.014, 0.011), 0.55 * smoothstep(0.45, 0.65, Grain) * (1 - saturate(Told.x * 3)));
+float3 Skins = Colour * max(0.33, (1 - 0.9 * Told.z) * lerp(0.25, 1, saturate(Mask.g / 0.8)));
 Rough = max(Mask.r, 0.7);
 // WHERE THERE IS NO LINEN the picture says so; threads thin out toward a loose end.
 Cover = Mask.b > 0.5 && (Told.x < 0.05 || Grain > 0.55 * Told.x - 0.25) ? 1 : 0;
-float Eye = smoothstep(0.55, 0.95, Told.z) * (1 - saturate((Now - FallsAt) / 0.12)) * (0.88 + 0.12 * sin(Now * 2.3 + Seed * 9));
+float Near = 1 - smoothstep(2.0, 3.0, length(float3(abs(P.x) - SIDE, P.y - AHEAD, P.z - UP)));
+float Eye = Near * smoothstep(0.55, 0.95, Told.z) * (1 - saturate((Now - FallsAt) / 0.12)) * (0.88 + 0.12 * sin(Now * 2.3 + Seed * 9));
 Glow = lerp(Skins * Lift, float3(0.42, 0.62, 0.72) * 2.4, Eye);
 return Skins * (1 - Eye);
 """
 
 
-def look():
+def with_eyes(places: dict) -> str:
+    """The skin's code with the place of the eyes, which stand opposite each other."""
+    left, right = places["eye_l"]["at"], places["eye_r"]["at"]
+    if left != [-right[0], right[1], right[2]]:
+        raise ValueError(f"the eyes at {left} and {right} do not stand opposite each other")
+    said = SKIN
+    for word, number in zip(("SIDE", "AHEAD", "UP"), (abs(left[0]), *left[1:]), strict=True):
+        said = said.replace(word, f"{number:.3f}")
+    return said
+
+
+def look(places: dict):
     replace(f"{fx.MATERIALS}/M_Death_Servant")
     made = fx.create("M_Death_Servant", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
@@ -63,9 +76,10 @@ def look():
     for name, kind in (("colour", "COLOR"), ("normal", "NORMAL"), ("rough_shade_cover", "MASKS")):
         pictures[name] = g.node(unreal.MaterialExpressionTextureSample, texture=signs.found(f"{HERE}/{PICTURES}{name}"),
                                 sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
-    moved = code(g, MOVES, {"P": g.node(unreal.MaterialExpressionPreSkinnedPosition), "Loose": (corner, "R"), "Now": now, "Seed": told["Seed"]}, THREE)
-    seen = code(g, SKIN, {
-        "UV": uv, "Told": corner, "Colour": pictures["colour"], "Mask": pictures["rough_shade_cover"], "Now": now, "FallsAt": told["FallsAt"], "Seed": told["Seed"],
+    at = g.node(unreal.MaterialExpressionPreSkinnedPosition)
+    moved = code(g, MOVES, {"P": at, "Loose": (corner, "R"), "Now": now, "Seed": told["Seed"]}, THREE)
+    seen = code(g, with_eyes(places), {
+        "UV": uv, "P": signs.carried(g, at), "Told": corner, "Colour": pictures["colour"], "Mask": pictures["rough_shade_cover"], "Now": now, "FallsAt": told["FallsAt"], "Seed": told["Seed"],
         "Lift": told["Lift"], "Noise": signs.picture(g, signs.found(f"{fx.TEXTURES}/T_FX_Noise"), "MASKS")}, THREE,
         (("Glow", THREE), ("Rough", ONE), ("Cover", ONE)))
     g.out(moved, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
@@ -87,9 +101,12 @@ def against(place, rotation, at):
 def build() -> None:
     folder = os.environ.get("CATACLYSM_MODEL_FOLDER") or fx.stop("CATACLYSM_MODEL_FOLDER does not name the bodies' folder")
     places = json.loads((pathlib.Path(folder) / "servant_places.json").read_text(encoding="utf-8"))["sockets"]
-    material = look()
+    here = [name for name in SERVANTS if unreal.EditorAssetLibrary.does_asset_exist(f"{HERE}/SK_{name}")]
+    if not here:
+        fx.stop(f"none of the servants' bodies is in {HERE}")
+    material = look(places)
     editor = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem) or unreal.get_default_object(unreal.SkeletalMeshEditorSubsystem)
-    for name in SERVANTS:
+    for name in here:
         body = signs.found(f"{HERE}/SK_{name}")
         slots = list(body.get_editor_property("materials"))
         if len(slots) != 1:
@@ -108,7 +125,7 @@ def build() -> None:
             if not body.find_socket(socket):
                 fx.stop(f"{name}: {socket} was not made")
         fx.save(body)
-    unreal.log(f"Dressed {len(SERVANTS)} of Death's servants, each with {len(places)} places on its bones.")
+    unreal.log(f"Dressed {', '.join(here)}, {len(here)} of Death's {len(SERVANTS)} servants, each with {len(places)} places on its bones.")
 
 
 if __name__ == "__main__":
