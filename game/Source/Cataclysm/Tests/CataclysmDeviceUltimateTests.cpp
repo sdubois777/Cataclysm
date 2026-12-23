@@ -216,7 +216,9 @@ namespace CataclysmDeviceUltimateTest
 		{
 			return nullptr;
 		}
-		const bool bCast = bTrap ? Device->TriggerSkillTrap(Enemy) : Device->CastPlayersSkillFromHere();
+		// A GADGET BY ITS OWN CLOCK, as in play: a cast asked for past the clock starts no wait, and the gadget would cast a
+		// second time on its next step.
+		const bool bCast = bTrap ? Device->TriggerSkillTrap(Enemy) : Device->StepSkillGadget();
 		return Test.TestTrue(FString::Printf(TEXT("**the %s casts %s**"), bTrap ? TEXT("trap") : TEXT("gadget"), Name),
 							 bCast) ? Device : nullptr;
 	}
@@ -292,7 +294,8 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesCastTest,
 			const bool bOnlyBlows = Rig.Ultimate.Name == TEXT("Danse Macabre") || Rig.Ultimate.Name == TEXT("Pale Rider");
 			const float OneBlow = bOnlyBlows ? OneBlowOfFourHundred(*this, World, Rig) : 0.0f;
 			const float Before = HealthOf(Enemy);
-			if (!CastFrom(*this, Rig, Each.Name, bTrap, At, Enemy))
+			const ACataclysmMinion* const Device = CastFrom(*this, Rig, Each.Name, bTrap, At, Enemy);
+			if (!Device)
 			{
 				continue;
 			}
@@ -304,6 +307,10 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesCastTest,
 			TestTrue(FString::Printf(TEXT("**and with %s running the player can use another skill**"), Each.Name),
 					 Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
 			const int32 Swings = RunAndCount(World, Rig, 6.0f);
+			if (!bTrap)
+			{
+				TestEqual(TEXT("set-up: the gadget cast once in that time"), Device->SkillGadgetCastsMade, 1);
+			}
 			TestEqual(FString::Printf(TEXT("%s leaves the player where they stood"), Each.Name),
 					  Rig.Player->GetActorLocation(), Stood, 0.1f);
 			TestTrue(FString::Printf(TEXT("**and it struck the enemy: %.1f lost**"), Before - HealthOf(Enemy)),
