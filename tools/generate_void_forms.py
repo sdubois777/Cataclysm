@@ -188,7 +188,7 @@ Told = float4(See, t, UV.y, Lot.y);
 return To - P;
 """
 #: THE WET BLACK SKIN of every form, its height bent into the light as in `generate_ground_looks.py`. `Pale` is what is not quite black.
-WET = """
+WET_ONLY = """
 float2 Ux = DDX(On), Uy = DDY(On);
 const float2 Moved = float2(0.31, 0.17);
 #define HIGH(U) (Noise.SampleGrad(NoiseSampler, U, Ux, Uy).r + 0.5 * Noise.SampleGrad(NoiseSampler, (U) * 3 + Moved, Ux * 3, Uy * 3).r)
@@ -210,6 +210,8 @@ float Shine = pow(Up, 70) + 0.09 * pow(Up, 9) * (0.3 + 0.7 * Deep);
 float Wet = pow(Rim, 1.4) * Deep * Deep;
 Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen + float3(0.55, 0.53, 0.62) * Wet * 0.07;
 float3 Skins = float3(0.006, 0.005, 0.008) * (0.4 + 1.2 * Deep);
+"""
+WET = WET_ONLY + """
 // FINE DOTS where it must be seen through.
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
@@ -338,6 +340,29 @@ float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameI
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
 """
+#: THE SLIME THAT COMES OVER THE PLAYER'S OWN BODY, out of the hands: a second material on the body, `FCataclysmVoidSlime` lays it on. Everything is
+#: measured on the body AS ITS MODEL WAS MADE, before its bones move it, so nothing has to be told each frame. `HandR` and `HandL` are where the
+#: wrists are in the model, `ReachR` and `ReachL` how far from them it comes, in cm; 0 is not at all, and more than the body's height is all of it.
+COAT = """
+float Out = saturate((Now - BornAt) / 0.22), Share = (1 - (1 - Out) * (1 - Out)) * saturate((ClosesAt + 0.3 - Now) / 0.3);
+float In = max(ReachR > 0 ? ReachR * Share - length(P - HandR) : -1000, ReachL > 0 ? ReachL * Share - length(P - HandL) : -1000);
+"""
+#: IT LIES THICK AND MOVES. Over the whole body it stands up along the back in wet bristles, as an animal's back does. Corners at one place move alike.
+COAT_MOVES = COAT + """
+float On = smoothstep(0.0, 5.0, In), Whole = saturate((max(ReachR, ReachL) - 60) / 60);
+float3 At = round(P * 2);
+float3 Lot = frac(sin(float3(dot(At, float3(12.99, 78.23, 37.72)), dot(At, float3(39.35, 11.14, 83.16)), dot(At, float3(73.16, 52.24, 9.15)))) * 4375.8545);
+float Wave = sin(P.x * 0.55 + Now * 3.1) * sin(P.y * 0.7 - Now * 2.3) * sin(P.z * 0.45 + Now * 2.7);
+// THE MODEL LOOKS ALONG +Y, so its back is what turns to -Y.
+float Bristle = Whole * saturate(-1.6 * Own.y - 0.3) * (Lot.x > 0.62 ? 5 + 9 * Lot.y : 0);
+return normalize(N + float3(0, 0, -0.5) * saturate(Bristle)) * On * (0.8 + 0.5 * Wave + Bristle);
+"""
+COAT_SKIN = WET_ONLY + COAT + """
+float Ragged = In + (Noise.SampleGrad(NoiseSampler, On * 1.7 + 0.3, Ux * 1.7, Uy * 1.7).r - 0.5) * 11;
+Cover = smoothstep(0.0, 0.9, Ragged);
+return Skins;
+"""
+COAT_SCALARS = {"ReachR": 0.0, "ReachL": 0.0}
 MODELS = "/Game/Models/VoidForms"
 OTHERS = ("edge", "floor", "ground", "small")
 
@@ -489,6 +514,40 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     return ended(made, g, (its, "return"), look)
 
 
+def coat(noise) -> None:
+    """The slime over the player's own body, as `COAT` says."""
+    replace(f"{fx.MATERIALS}/M_Void_Slime")
+    made = fx.create("M_Void_Slime", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    fx.set_and_check(made, "tangent_space_normal", False)
+    fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    fx.set_and_check(made, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    g = fx.Graph(made)
+    asked = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
+             for name, value in (SCALARS | COAT_SCALARS).items()}
+    for name, value in (("Violet", VIOLET), ("HandR", (0.0, 0.0, 0.0)), ("HandL", (0.0, 0.0, 0.0))):
+        told = g.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value, 0.0))
+        asked[name] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+        g.wire(told, asked[name], "")
+    now, place, facing = (g.node(kind) for kind in (unreal.MaterialExpressionTime, unreal.MaterialExpressionPreSkinnedPosition,
+                                                    unreal.MaterialExpressionVertexNormalWS))
+    where = {name: asked[name] for name in ("BornAt", "ClosesAt", "ReachR", "ReachL", "HandR", "HandL")}
+    g.out(code(g, COAT_MOVES, where | {"Now": now, "P": place, "N": facing, "Own": g.node(unreal.MaterialExpressionPreSkinnedNormal)}, THREE),
+          unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    # LAID ON FROM THE SIDE AND FROM THE FRONT TOGETHER, because the body's own picture is cut up into pieces.
+    on = code(g, "return float2(P.x + 0.6 * P.y, P.z + 0.3 * P.y) / 34;", {"P": place}, TWO)
+    look = code(g, COAT_SKIN, asked | {"Now": now, "P": carried(g, place), "On": carried(g, on), "N": facing, "V": g.node(unreal.MaterialExpressionCameraVectorWS),
+                                       "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                                                       world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+                                       "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
+    for out, into in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+                      ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
+                      ("Cover", unreal.MaterialProperty.MP_OPACITY), ("Spec", unreal.MaterialProperty.MP_SPECULAR)):
+        g.out((look, out), into)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def model(name: str, faces, look) -> None:
     replace(f"{MESHES}/{name}")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
@@ -544,6 +603,7 @@ def build() -> None:
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
             fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
+    coat(noise)
     test_floor()
     unreal.log(f"Built {len(FORMS) + sum(more)} of the Void's forms.")
 

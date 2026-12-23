@@ -242,8 +242,27 @@ void ACataclysmModelLook::Draw()
 }
 #undef SPENT_ON
 
+void ACataclysmModelLook::BeginToEnd()
+{
+	bEnding = true;
+	if (AlsoEnds)
+	{
+		// TAKEN AWAY FIRST, so that it is said once whatever it does.
+		const TFunction<void()> Also = MoveTemp(AlsoEnds);
+		AlsoEnds = nullptr;
+		Also();
+	}
+}
+
+void ACataclysmModelLook::EndPlay(const EEndPlayReason::Type Reason)
+{
+	BeginToEnd();
+	Super::EndPlay(Reason);
+}
+
 void ACataclysmModelLook::LifeSpanExpired()
 {
+	BeginToEnd();
 	UCataclysmModelLookStore* Store = GetWorld()->GetSubsystem<UCataclysmModelLookStore>();
 	// ONE THAT WAS NEVER DRAWN has nothing worth keeping.
 	if (Store && !IsWaiting() && !Parts.IsEmpty())
@@ -263,7 +282,6 @@ void ACataclysmModelLook::PutAway()
 	}
 	HangsOn.Reset();
 	bHungOnTheDead = false;
-	bEnding = true;
 	Times = {1.0f, 1.0f, 1.0f};
 	Dots = {};
 	Colours.Reset();
@@ -381,7 +399,7 @@ void ACataclysmModelLook::Close()
 		return;
 	}
 	Draw();
-	bEnding = true;
+	BeginToEnd();
 	LetGo();
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
@@ -397,7 +415,7 @@ void ACataclysmModelLook::BreakIntoDots(float OverSeconds)
 		return;
 	}
 	Draw();
-	bEnding = true;
+	BeginToEnd();
 	LetGo();
 	Dots = {0.0f, 1.0f, 0.0f, GetWorld()->GetTimeSeconds(), OverSeconds};
 	BeginToStep();

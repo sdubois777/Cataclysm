@@ -4,14 +4,17 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmModelRing.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "AbilitySystem/CataclysmVoidSlime.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -276,6 +279,74 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSinkTest, "Cataclysm.VoidLooks.Drag
 	CataclysmTestWorld::RunClock(World, 0.3f);
 	TestFalse(TEXT("and is gone within half a second"), Copy.IsValid());
 	TestEqual(TEXT("THE PLAYER IS NOT MOVED BY IT"), Player->GetActorLocation(), Stood, 0.1f);
+	return true;
+}
+
+CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksSlimeTest, "Cataclysm.VoidLooks.BlackSlimeIsOnTheHandsOnlyWhileTheSkillRuns")
+{
+	using namespace CataclysmVoidLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	USkeletalMeshComponent* Body = User ? User->GetMesh() : nullptr;
+	if (!TestTrue(TEXT("set-up: the player wears a mesh"), Body && Body->GetSkeletalMeshAsset()))
+	{
+		return false;
+	}
+	for (const FCataclysmVoidSlimeRow& Row : FCataclysmVoidSlime::Rows())
+	{
+		TestTrue(*FString::Printf(TEXT("%s is a designed skill"), Row.SkillRow), CataclysmTestLooks::IsADesignedName(Row.SkillRow));
+		TestTrue(*FString::Printf(TEXT("%s: its material is loaded ahead"), Row.SkillRow),
+				 FCataclysmVoidLooks::Look.FilesOf(FName(Row.SkillRow)).Contains(FCataclysmVoidSlime::Material));
+		// ONE WITHOUT A TIME ENDS WITH FORMS, so there have to be forms.
+		TestTrue(*FString::Printf(TEXT("%s: something ends it"), Row.SkillRow), Row.Seconds > 0.0f || RowOf(Row.SkillRow, Row.Moment));
+	}
+	const auto Told = [Body](const TCHAR* Name)
+	{
+		const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Body->GetOverlayMaterial());
+		return Paint ? Paint->K2_GetScalarParameterValue(Name) : -1.0f;
+	};
+	const FCataclysmOtherLook& Look = FCataclysmVoidLooks::Look;
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = User->GetActorLocation();
+	Place.Body = User;
+	CataclysmTestWorld::RunClock(World, 0.1f);
+
+	// APPETITE LASTS, and its slime with it.
+	const FName Appetite(TEXT("Void_Fist_Support"));
+	AActor* Lasting = Look.Begin(*User, Appetite, EMoment::While, TEXT("Void"), Place, User->GetRootComponent());
+	if (!TestNotNull(TEXT("Appetite is shown"), Lasting) || !TestTrue(TEXT("BLACK SLIME LIES ON THE BODY"), UCataclysmBodyLayers::Has(*Body, Appetite)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("on both hands"), Told(TEXT("ReachR")) > 0.0f && Told(TEXT("ReachL")) > 0.0f);
+	TestTrue(TEXT("and no further than the forearms"), Told(TEXT("ReachR")) < 40.0f && Told(TEXT("ReachL")) < 40.0f);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestTrue(TEXT("it is still there three seconds later"), UCataclysmBodyLayers::Has(*Body, Appetite));
+	TestTrue(TEXT("Appetite is ended"), Look.End(*Lasting));
+	CataclysmTestWorld::RunClock(World, FCataclysmVoidSlime::GoesSeconds * 0.5f);
+	TestTrue(TEXT("it draws back"), UCataclysmBodyLayers::Has(*Body, Appetite));
+	CataclysmTestWorld::RunClock(World, FCataclysmVoidSlime::GoesSeconds);
+	TestFalse(TEXT("AND IS GONE"), UCataclysmBodyLayers::Has(*Body, Appetite));
+
+	// ONE HAND STRIKES WITH BECKON: the left one's is on the left.
+	const FName Beckon(TEXT("Void_Fist_Heavy"));
+	Place.Toward = Place.At + FVector(500.0, 0.0, 0.0);
+	Place.bMirrored = true;
+	Look.Play(*User, Beckon, EMoment::Way, TEXT("Void"), Place);
+	TestTrue(TEXT("Beckon by the left hand is on the left only"), Told(TEXT("ReachL")) > 0.0f && Told(TEXT("ReachR")) == 0.0f);
+	// USED AGAIN BEFORE IT IS GONE it stays its whole time again.
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	Look.Play(*User, Beckon, EMoment::Way, TEXT("Void"), Place);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestTrue(TEXT("used again it is there for its whole time again"), UCataclysmBodyLayers::Has(*Body, Beckon));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and goes by itself"), UCataclysmBodyLayers::Has(*Body, Beckon));
+
+	// A TRAP THAT CASTS IT leaves the player's hands alone.
+	Place.bFromADevice = true;
+	Look.Play(*User, Beckon, EMoment::Way, TEXT("Void"), Place);
+	TestFalse(TEXT("A TRAP'S BECKON PUTS NOTHING ON THE PLAYER"), UCataclysmBodyLayers::Has(*Body, Beckon));
 	return true;
 }
 

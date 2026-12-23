@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "AbilitySystem/CataclysmVoidSlime.h"
 
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmModelRing.h"
@@ -89,7 +90,9 @@ namespace CataclysmVoidLooksFile
 
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
-		return FCataclysmVoidLooks::Rows().ContainsByPredicate([&](const FCataclysmVoidLook& Row)
+		const bool bSlime = FCataclysmVoidSlime::Rows().ContainsByPredicate([&](const FCataclysmVoidSlimeRow& Row)
+		{ return SkillRow == FName(Row.SkillRow) && (!Moment.IsSet() || *Moment == Row.Moment); });
+		return bSlime || FCataclysmVoidLooks::Rows().ContainsByPredicate([&](const FCataclysmVoidLook& Row)
 		{ return SkillRow == FName(Row.SkillRow) && (!Moment.IsSet() || *Moment == Row.Moment); });
 	}
 
@@ -104,12 +107,21 @@ namespace CataclysmVoidLooksFile
 				Forms.AddUnique(Row.AndForm);
 			}
 		}
-		return FCataclysmVoidForms::FilesOf(Forms);
+		TArray<FString> Files = FCataclysmVoidForms::FilesOf(Forms);
+		if (FCataclysmVoidSlime::Rows().ContainsByPredicate([SkillRow](const FCataclysmVoidSlimeRow& Row) { return SkillRow == FName(Row.SkillRow); }))
+		{
+			Files.Add(FCataclysmVoidSlime::Material);
+		}
+		return Files;
 	}
 
 	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
 	{
 		const UWorld* World = User.GetWorld();
+		if (!Place.bFromADevice)
+		{
+			FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored);
+		}
 		for (const FCataclysmVoidLook& Row : FCataclysmVoidLooks::Rows())
 		{
 			if (World && Row.Moment == Moment && SkillRow == FName(Row.SkillRow))
@@ -138,7 +150,18 @@ namespace CataclysmVoidLooksFile
 		}
 		if (Row->AgainEverySeconds <= 0.0f)
 		{
-			return ShowOne(*Row, {User, *World, Place, On});
+			ACataclysmModelLook* Made = ShowOne(*Row, {User, *World, Place, On});
+			if (Made && !Place.bFromADevice && FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored))
+			{
+				Made->WhenItEnds([Whose = TWeakObjectPtr<const AActor>(&User), SkillRow]
+				{
+					if (const AActor* Its = Whose.Get())
+					{
+						FCataclysmVoidSlime::Uncover(*Its, SkillRow);
+					}
+				});
+			}
+			return Made;
 		}
 		ACataclysmModelRing* Ring = ACataclysmModelRing::Begin(*World, On, Place.At, Row->AgainEverySeconds,
 			[Row, Place, Whose = TWeakObjectPtr<const AActor>(&User)](const FVector& At)

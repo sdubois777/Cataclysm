@@ -133,6 +133,9 @@ public:
 	/** Whether it is on its way out, in either way. A look that is stays so: both may be asked again and do nothing. */
 	bool IsEnding() const { return bEnding; }
 
+	/** What else is to end with it, once: as it begins to end, in whichever way. */
+	void WhenItEnds(TFunction<void()> Also) { AlsoEnds = MoveTemp(Also); }
+
 	/** A colour of the materials: every one that has a parameter of this name takes it. */
 	void Paint(FName Parameter, const FLinearColor& Colour);
 
@@ -165,9 +168,12 @@ public:
 
 protected:
 	virtual void LifeSpanExpired() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	void MakeParts();
+	/** It is on its way out from now on. */
+	void BeginToEnd();
 	void AskWhatItHangsOn();
 	/** From now on it stays where it is, if it was made to. */
 	void LetGo();
@@ -196,6 +202,7 @@ private:
 	TArray<FToDraw> ToDraw;
 	float Born = 0.0f;
 	TArray<TPair<FName, FLinearColor>> Colours;
+	TFunction<void()> AlsoEnds;
 
 	/** A number that goes from one value to another. */
 	struct FGoes
