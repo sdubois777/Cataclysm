@@ -4,10 +4,18 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarCataclysmOwnBodies(
+	TEXT("Cataclysm.OwnBodies"), 0,
+	TEXT("1: a Voidling made from now on wears a body of our own instead of the art pack's, where its files are installed. "
+		 "0, today's: the art pack's. The project owner has not judged the new body yet."),
+	ECVF_Default);
 
 const TCHAR* ACataclysmVoidlingCharacter::BodyMeshPathInUse =
 	TEXT("/Game/ParagonMinions/Characters/Minions/Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk.Minion_Lane_Melee_Dusk");
@@ -16,6 +24,56 @@ const TCHAR* ACataclysmVoidlingCharacter::BodyMeshPathInUse =
 // files, 2026-12-21), and the pack ships no clips under `Dusk_Minions`.
 const TCHAR* ACataclysmVoidlingCharacter::AnimationFolderPath =
 	TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee");
+
+const TCHAR* ACataclysmVoidlingCharacter::OwnAnimationFolderPath = TEXT("/Game/ParagonMade/Voidling/Clips");
+
+const TArray<const TCHAR*>& ACataclysmVoidlingCharacter::OwnBodyMeshPaths()
+{
+	static const TArray<const TCHAR*> Paths = {
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_1.SK_Voidling_1"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_2.SK_Voidling_2"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_3.SK_Voidling_3"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_4.SK_Voidling_4"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_5.SK_Voidling_5"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_6.SK_Voidling_6"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_7.SK_Voidling_7"),
+		TEXT("/Game/ParagonMade/Voidling/SK_Voidling_8.SK_Voidling_8"),
+	};
+	return Paths;
+}
+
+int32 ACataclysmVoidlingCharacter::OwnBodyFor(int32 Number)
+{
+	return FMath::Abs(Number % OwnBodyMeshPaths().Num());
+}
+
+bool ACataclysmVoidlingCharacter::WearsItsOwnBody()
+{
+	return CVarCataclysmOwnBodies.GetValueOnGameThread() == 1;
+}
+
+bool ACataclysmVoidlingCharacter::ChooseItsOwnBody(int32 Which)
+{
+	const TCHAR* Path = OwnBodyMeshPaths()[OwnBodyFor(Which)];
+	if (!CataclysmArtLookup::TryLoad(Path))
+	{
+		return false;
+	}
+	BodyMeshPath = Path;
+	AnimationFolder = OwnAnimationFolderPath;
+	return true;
+}
+
+void ACataclysmVoidlingCharacter::BeginPlay()
+{
+	// BEFORE `Super`, which dresses it. A body already chosen, by the film of the bodies, is left alone.
+	if (WearsItsOwnBody() && BodyMeshPath == BodyMeshPathInUse)
+	{
+		static int32 Number = 0;
+		ChooseItsOwnBody(Number++);
+	}
+	Super::BeginPlay();
+}
 
 ACataclysmVoidlingCharacter::ACataclysmVoidlingCharacter()
 {

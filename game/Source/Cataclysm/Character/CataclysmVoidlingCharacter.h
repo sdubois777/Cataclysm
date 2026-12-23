@@ -43,6 +43,7 @@ class CATACLYSM_API ACataclysmVoidlingCharacter : public ACataclysmDressedCreatu
 public:
 	ACataclysmVoidlingCharacter();
 
+	virtual void BeginPlay() override;
 	virtual void AttackTarget(AActor* Target) override;
 	virtual float DesignedSecondsBetweenAttacks() const override;
 	virtual float RoamRadiusCm() const override { return VoidlingRoamRadiusCm; }
@@ -99,4 +100,25 @@ public:
 
 	static const TCHAR* BodyMeshPathInUse;
 	static const TCHAR* AnimationFolderPath;
+
+	// ---- The body made for it alone, not worn in play yet --------------------------------------------------------------
+
+	/**
+	 * THE BODIES MADE BY `tools/models/`, all of one shape with their eyes, teeth and tentacles set differently. The owner
+	 * asked for bodies of our own on 2026-12-22 and judges this one first, so it is worn only while `Cataclysm.OwnBodies`
+	 * is 1. THEIR FILES ARE NOT IN GIT, because they hang on the pack's skeleton; without them today's body is kept.
+	 */
+	static const TArray<const TCHAR*>& OwnBodyMeshPaths();
+
+	/** Today's clips with the head turned so the mouth opens and closes, made by `tools/models/voidling_import.py`. */
+	static const TCHAR* OwnAnimationFolderPath;
+
+	/** Which of its own bodies the `Number`th Voidling wears: each in turn. */
+	static int32 OwnBodyFor(int32 Number);
+
+	/** Whether Voidlings made from now on wear a body of their own: `Cataclysm.OwnBodies`. */
+	static bool WearsItsOwnBody();
+
+	/** Names one of its own bodies before `BeginPlay` dresses it. False, and nothing changes, when its file is not here. */
+	bool ChooseItsOwnBody(int32 Which);
 };
