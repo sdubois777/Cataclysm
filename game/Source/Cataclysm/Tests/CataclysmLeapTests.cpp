@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -519,8 +520,11 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapStairsTest, "Cataclysm.Leap.StairsWaitUntilItH
 	{
 		return false;
 	}
-	Stairs->PlaceAt(Landing);
+	// ON THE FLOOR, as the dungeon puts them: under the feet, and not at the height of the character's middle.
+	Stairs->PlaceAt(Landing - FVector(0.0f, 0.0f, Leaper.Player->GetSimpleCollisionHalfHeight()));
 	TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill));
+	AddInfo(FString::Printf(TEXT("STAIRS: the player stands %.0f cm from their middle"),
+							FVector::Dist2D(Leaper.Player->GetActorLocation(), Stairs->GetActorLocation())));
 	TestTrue(TEXT("set-up: the player stands within their reach"), Stairs->IsWithinReach(Leaper.Player->GetActorLocation()));
 	TestFalse(TEXT("THEY DO NOT TAKE A PLAYER IN THE AIR"), Stairs->LookForThePlayer());
 	CataclysmTestWorld::RunClock(World, 0.5f);
