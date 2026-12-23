@@ -17,8 +17,9 @@ from weapon_hang import HANG
 
 #: Where each part lies in the one shared picture: left, bottom, wide, high.
 BOXES = {"handle": (0.0, 0.58, 1.0, 0.40), "wand": (0.0, 0.29, 1.0, 0.27), "plait": (0.0, 0.02, 1.0, 0.25)}
-#: The four coils: how far down each reaches, how broad it is, which way it is turned about the plumb line, and where its top lies.
-COILS = ((60, 27, 8, (1.2, 1.5, 1.2)), (47, 33, -34, (-1.4, -1.6, -1.6)), (67, 21, 47, (0.6, 1.9, -2.2)), (38, 26, -12, (-0.4, -1.2, 1.8)))
+#: The four coils, ALL IN ONE PLANE as a coiled whip lies: how far down each reaches, how broad it is, by how many degrees it hangs askew
+#: within that plane, and where its top lies. The third has slipped out of the bundle: it is the longest, the narrowest and the most askew.
+COILS = ((57, 25, 3, (1.4, -2.7, 0.8)), (45, 31, -6, (-1.6, -0.9, -1.4)), (70, 20, 15, (0.8, 2.9, -2.4)), (51, 22, -1, (-0.6, 1.0, 1.6)))
 
 
 def upright(corners):
@@ -41,15 +42,17 @@ def coil_line(count=420):
     """The lash's middle line from the handle's end over four coils to its loose end: along the handle, across it, up; and how far it hangs."""
     rng = np.random.default_rng(77)
     points = [(HANDLE_TO - HANG - 0.8, 0, 0), (HANDLE_TO - HANG + 3.0, 0.2, 0.4), (HANDLE_TO - HANG + 4.6, 0.8, -2.2), (3.8, 1.4, -3.6)]
-    for deep, broad, turn, top in COILS:
-        way = np.array((np.cos(np.radians(turn)), np.sin(np.radians(turn)), 0))
-        beside = np.array((-way[1], way[0], 0))
+    for k, (deep, broad, askew, top) in enumerate(COILS):
+        way = np.array((np.cos(np.radians(askew)), 0, np.sin(np.radians(askew))))
+        down = np.array((way[2], 0, -way[0]))
+        after = COILS[min(k + 1, len(COILS) - 1)][3][1]
         for share in np.arange(0, 1, 0.125):
             a = 2 * np.pi * share
             # A COIL HANGS NARROW at its top and broad at its bottom, and no quarter of it is like another.
             out = broad / 2 * np.sin(a) * (0.58 - 0.42 * np.cos(a)) * (1 + rng.uniform(-0.12, 0.12)) - 1.3 * np.sin(a) ** 2
-            points.append(np.array(top) + way * out + beside * (2.4 * (share - 0.5) + rng.uniform(-0.5, 0.5)) * (1 - np.cos(a)) / 2 + (0, 0, -deep / 2 * (1 - np.cos(a))))
-    points += [(1.0, -2.4, 1.0), (2.6, -3.2, -6), (3.4, -4.6, -15), (1.6, -5.0, -25), (3.0, -6.4, -34), (6.2, -7.4, -40)]
+            points.append(np.array(top) + way * out + (0, 0.5 * share * (after - top[1]) + rng.uniform(-0.25, 0.25), 0) + down * deep / 2 * (1 - np.cos(a)))
+    # THE LOOSE END hangs out at the other side of the bundle and curls at its tip.
+    points += [(-1.6, 2.4, 1.2), (-5.2, 3.0, -5), (-9.0, 3.3, -15), (-14.5, 3.2, -26), (-16.5, 3.0, -38), (-13.6, 3.4, -48), (-15.4, 3.8, -57), (-19.6, 3.9, -61)]
     line = spline(points, 2400)
     far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
     s = np.linspace(0, far[-1], count)
@@ -124,15 +127,15 @@ def whip() -> Body:
     return join([grip, strap(), coils()])
 
 
-def hanging(one: Body, turn, place=(0, 0, 0)):
-    """The corners as the game's material draws them: `turn` is the hand's own turn as a 3 by 3 matrix. The same steps stand in `weapon_import.py`."""
+def hanging(one: Body, turn, place=(0, 0, 0), coils=1.0):
+    """The corners as the game's material draws them: `turn` is the hand's own turn as a 3 by 3 matrix, `coils` 1 to draw them and 0 to hide them. The same steps stand in `weapon_import.py`."""
     p, here = one.open @ np.asarray(turn).T + place, np.array((0, 0, HANG)) @ np.asarray(turn).T + place
     along = np.asarray(turn) @ (0.6, 0, 1.0)
     along[2] = 0
     along /= max(np.linalg.norm(along), 1e-3)
     up = np.array((0, 0, 1.0))
     axes = np.stack((along, np.cross(up, along), up))
-    return p + one.late[:, None] * (here + one.shut @ axes - p)
+    return p + one.late[:, None] * (here + coils * one.shut @ axes - p)
 
 
 # the wand ---------------------------------------------------------------------------------------------------------------------

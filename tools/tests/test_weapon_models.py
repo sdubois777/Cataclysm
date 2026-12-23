@@ -69,6 +69,27 @@ def test_the_coils_keep_their_shape_and_are_never_drawn_inside_out(whip):
         assert np.linalg.det(u @ v) > 0 and np.allclose(a @ u @ v, b, atol=1e-6)  # one turn carries one onto the other: no mirror, no stretching
 
 
+def test_the_coils_lie_flat_and_are_not_alike():
+    """The coordinator on 2026-12-23: "The loops stand round the handle like the wires of a kitchen whisk. A coiled whip lies flat." """
+    line, _ = weapons.coil_line()
+    low = line[line[:, 2] < -8]
+    assert np.ptp(low[:, 1]) < 0.3 * np.ptp(low[:, 0]) and np.ptp(low[:, 1]) < 9
+    deep = sorted(c[0] for c in weapons.COILS)
+    assert min(b - a for a, b in zip(deep, deep[1:], strict=False)) > 5 and deep[-1] > 1.2 * deep[-2]
+    far = [abs(c[2]) for c in weapons.COILS]
+    assert sum(k > 10 for k in far) == 1  # one has slipped out of the bundle
+
+
+def test_one_number_takes_the_coils_into_the_handles_end(whip):
+    turn = turned(60, 30)
+    drawn = weapons.hanging(whip, turn, (100, 50, 90), coils=0.0)
+    end = turn @ (0, 0, weapons.HANG) + (100, 50, 90)
+    assert np.linalg.norm(drawn[whip.late > 0] - end, axis=1).max() < 8  # a stub of 2 cm stays where the lash leaves the handle, whose own end is 5.4 cm away
+    assert np.allclose(drawn[whip.late == 0], weapons.hanging(whip, turn, (100, 50, 90))[whip.late == 0])
+    text = (MODELS / "weapon_import.py").read_text(encoding="utf-8")
+    assert f"saturate({weapon_hang.COILS}) * Size" in weapon_hang.CODE and "parameter_name=weapon_hang.COILS, default_value=1.0" in text
+
+
 def test_every_part_faces_outward(whip, wand):
     """The volume a closed part holds is above nought only when its faces look outward."""
     for one in (whip, wand):

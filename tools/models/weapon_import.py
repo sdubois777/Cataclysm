@@ -5,7 +5,8 @@ It reads `Whip.fbx`, `Wand.fbx` and the three `weapon_*.png` from the folder nam
 
 FOR `game/Data/WeaponMeshes.csv`: scale 1, and nought in all six grip columns. The hand holds the origin and the length points along +Z.
 
-THE MATERIAL HANGS THE WHIP'S COILS STRAIGHT DOWN however the hand is turned, and lets them sway a little. What it reads of each corner stands
+THE MATERIAL HANGS THE WHIP'S COILS STRAIGHT DOWN however the hand is turned, and lets them sway a little. Its number `Coils`
+hides them: set it to 0 on the weapon in the hand while a skill's effect draws the lash, and back to 1 after. What it reads of each corner stands
 at `further` in `weapon_models.py`; the same steps stand in Python at `hanging` in `weapon_shapes.py`, where they are tested.
 
 Nothing here comes from an art pack, so it may go into git once somebody has said so.
@@ -75,7 +76,8 @@ def material(made):
     hang = node("Custom", code=weapon_hang.CODE, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="CoilsHangDown")
     inputs = {"ToHang": (way, ""), "Along": (direction(0, 0, 1), ""), "Side": (direction(1, 0, 0), ""), "One": (node("TextureCoordinate", coordinate_index=1), ""),
               "Two": (node("TextureCoordinate", coordinate_index=2), ""), "Corner": (node("VertexColor"), ""), "Clock": (node("Time"), ""),
-              "Sway": (node("ScalarParameter", parameter_name="Sway", default_value=SWAY), "")}
+              "Sway": (node("ScalarParameter", parameter_name="Sway", default_value=SWAY), ""),
+              weapon_hang.COILS: (node("ScalarParameter", parameter_name=weapon_hang.COILS, default_value=1.0), "")}
     pins = []
     for name in inputs:
         pin = unreal.CustomInput()
