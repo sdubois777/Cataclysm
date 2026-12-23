@@ -7,6 +7,7 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "GenericTeamAgentInterface.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "CataclysmCharacterBase.generated.h"
 
 class FCataclysmTimerSpread;
@@ -60,6 +61,14 @@ struct FCataclysmEnemyAbility
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	float WindUpSeconds = 0.0f;
+
+	/**
+	 * What one of its blows is worth, in percent of the creature's own damage: the constant its own code strikes with. Nought
+	 * for one that deals none, which is then no attack: a summoning, a curse, a guard. Read where an attack strikes the
+	 * creature itself (`UCataclysmMadness::NoteAttackConnects`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	float DamagePercent = 0.0f;
 
 	/**
 	 * What shape of ground marker warns of it, if any.
@@ -348,6 +357,9 @@ public:
 	bool bUndyingWillSpent = false;
 	bool bRoseThroughUndyingWill = false;
 
+	/** What the Void's enemy modifiers are doing to this character, a player or a creature. 2026-12-22. NOT SAVED. */
+	FCataclysmVoidEffectsOnACharacter VoidEffectsOnIt;
+
 	/**
 	 * How far it actually notices a target, once its floor's multiplier is
 	 * applied. This is what the controller asks, and `SightRadiusCm` is the
@@ -622,6 +634,12 @@ public:
 	 * `RefreshPassThroughBody` writes.
 	 */
 	void SetMovesThroughHostiles(bool bThrough);
+
+	/**
+	 * The same for as long as a rule lets this character WALK through hostile creatures: Lean of The Maw's tree (2026-12-22).
+	 * Apart from the one above, so the end of a Movement skill does not end this, nor the end of this cut one short.
+	 */
+	void SetWalksThroughHostiles(bool bThrough);
 
 	/** Whether this character's moves pass through hostile creatures now. */
 	bool MovesThroughHostiles() const;
@@ -978,6 +996,11 @@ protected:
 	 * runtime would need this replicated, and nothing does.
 	 */
 	FGenericTeamId TeamId = FGenericTeamId::NoTeam;
+
+	/** Whether a move, and whether a walk, passes through hostile creatures now; and the capsule told of either. */
+	bool bMovesThroughHostiles = false;
+	bool bWalksThroughHostiles = false;
+	void WriteMovesThroughHostiles();
 
 	/**
 	 * Points the ability system at this pawn and grants the starting kit.

@@ -56,6 +56,14 @@ _WADE_IN = ("the Ravager's Wade In, a passive tree's rule and no skill: damage a
 
 #: The calls that name neither a skill nor a row, by rule, each with its reason.
 CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
+    # THE MADNESS A KILLING HIT PASSES ON, the first node of the Avatar of Madness: it deals no damage of its own. The skill
+    # of the hit is named by `FCataclysmMadnessCause`, and the blows between enemies that follow are credited to it.
+    ("AbilitySystem/CataclysmAilments.cpp", "PassAKillingHitsMadnessOn", "UCataclysmAilments::Apply", 0):
+        "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
+    # AND EACH MADNESS A NODE OF THAT TREE STARTS OR PASSES ON, step 3. The row of the hit or of the madness it came from is
+    # handed in and named the same way; The Voices and Look Too Long have no hit and name none.
+    ("AbilitySystem/CataclysmMadnessSpread.cpp", "UCataclysmMadnessSpread::Madden", "UCataclysmAilments::Apply", 0):
+        "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
     # `BurstOfItsOwn` holds what `Explode` held: `ExplodeAsOneOf` since the shotgun stat (2026-12-05) gave an explosion a
     # group, and this since a detonation sizes it too (the Necromancer tree edit, 2026-12-21).
     ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::BurstOfItsOwn", "ApplyBurn", 0): _EXPLOSION,
@@ -100,6 +108,8 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
         _CREATURE + "; a creature modifier's aura",
     ("Character/CataclysmEnemyModifiers.cpp", "UCataclysmEnemyModifiers::TetherOnHealthLost", "ApplyDamageOverTime", 0):
         _CREATURE + "; Death's Soul Tether, a share of the health a creature lost laid on whoever struck it",
+    ("Character/CataclysmVoidModifiers.cpp", "FCataclysmVoidModifiers::OnHit", "UCataclysmAilments::Apply", 0):
+        _CREATURE + "; the Void's All Consuming, Void Splinter laid by a creature's hit",
     ("Dungeon/CataclysmDungeonGameMode.cpp", "ACataclysmDungeonGameMode::NoteDeathForPlagueHarbingers",
      "UCataclysmAilments::Apply", 0): _CREATURE + "; a dungeon modifier at a creature's death",
     ("Dungeon/CataclysmDungeonGameMode.cpp", "ACataclysmDungeonGameMode::NoteDeathForSporeClouds",

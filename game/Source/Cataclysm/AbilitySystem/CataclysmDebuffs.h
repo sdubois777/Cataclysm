@@ -8,6 +8,7 @@
 #include "CataclysmDebuffs.generated.h"
 
 class UAbilitySystemComponent;
+class UCataclysmAbilitySystemComponent;
 
 /**
  * How many distinct debuffs a character is carrying, and whether one of them is
@@ -196,7 +197,7 @@ public:
 	 * laid or renewed longest ago. IT IS NOT ANNOUNCED AS A CLEANSE, so the stacks a floor rule clears at a cleanse stay.
 	 * Both are judgements.
 	 */
-	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem);
+	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem, FGameplayTagContainer* OutRemoved = nullptr);
 
 	/**
 	 * Cleanse a character: every timed effect on it that grants a tag under `DebuffRoots` and that somebody else put
@@ -357,6 +358,10 @@ public:
 	 */
 	static TArray<AActor*> EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
 													 const TArray<const AActor*>& Excluding = TArray<const AActor*>());
+
+	/** The same round a place, for a question no body stands at the middle of (Heaviest Body, 2026-12-22). */
+	static TArray<AActor*> EnemiesStrongestFirstAt(const FVector& Where, const AActor* Asker, float RadiusCm,
+												   const TArray<const AActor*>& Excluding = TArray<const AActor*>());
 
 	/** How far Blood Debt looks from the body: "the strongest enemy within 10 metres". */
 	static constexpr float BloodDebtReachCm = 1000.0f;

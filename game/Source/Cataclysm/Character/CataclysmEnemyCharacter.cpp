@@ -4,6 +4,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the walking speed a commanded creature takes from its commander. Issue #2793.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -41,6 +42,7 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -252,6 +254,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// dying creature is already dead when its allies are found -- which is
 	// what stops it rallying itself.
 	UCataclysmEnemyModifiers::RallyAlliesOnDeath(this);
+
+	// AND A MAD ENEMY'S DEATH: the other of the two of Folie à Deux comes back to itself, and Contagious maddens the nearest.
+	UCataclysmMadnessSpread::NoteDeath(this);
 
 	// AND WHAT DEATH'S MODIFIERS DO AT A DEATH, 2026-11-24, ahead of their window: Final Curse curses the player, a
 	// creature Shadow Step hid is seen to fall, and one Spectral Shift had out of existence is back in it. After the
@@ -923,8 +928,27 @@ void ACataclysmEnemyCharacter::NoteDisplaced()
 	HeldChargeStartCm = -1.0f;
 }
 
+void ACataclysmEnemyCharacter::KeepFromMovingItself(float Seconds)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		KeptFromMovingItselfUntilSeconds =
+			FMath::Max(KeptFromMovingItselfUntilSeconds, static_cast<float>(World->GetTimeSeconds()) + Seconds);
+	}
+}
+
+bool ACataclysmEnemyCharacter::IsKeptFromMovingItself() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < KeptFromMovingItselfUntilSeconds && !IsBoss();
+}
+
 bool ACataclysmEnemyCharacter::MayMoveItselfTo(const FVector& Landing) const
 {
+	if (IsKeptFromMovingItself())
+	{
+		return false;
+	}
 	if (!IsHeld())
 	{
 		return true;
@@ -1191,6 +1215,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 	// still struck. Issue #2706.
 	if (bMustStayInReach && !ACataclysmEnemyController::IsInReach(this, Target))
 	{
+		UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 		return false;
 	}
 
@@ -1564,6 +1589,23 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 	return 1.0f + Stacks * PerStack / 100.0f;
 }
 
+int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent)
+{
+	if (bLostInside)
+	{
+		UnpaidForFeedingDarkPercent += FMath::Max(0.0f, LowestHealthNotedForFeedingDark - HealthPercentNow);
+	}
+	LowestHealthNotedForFeedingDark = FMath::Min(LowestHealthNotedForFeedingDark, HealthPercentNow);
+	if (StepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	// A HUNDREDTH OF A PERCENT OF ROOM, so shares that sum to a whole step are not a rounding short of it.
+	const int32 Steps = FMath::FloorToInt32((UnpaidForFeedingDarkPercent + 0.01f) / StepPercent);
+	UnpaidForFeedingDarkPercent = FMath::Max(0.0f, UnpaidForFeedingDarkPercent - Steps * StepPercent);
+	return Steps;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
@@ -1817,6 +1859,12 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 		return;
 	}
 
+	// NOR ONE THAT A HOLDER OF LONG HORIZON HAS JUST MOVED. See `KeepFromMovingItself`.
+	if (IsKeptFromMovingItself())
+	{
+		return;
+	}
+
 	// ON THE CREATURE'S OWN HEIGHT, NOT THE POINT'S. The lane is a floor-plane
 	// thing and ToPoint arrives flattened onto the ground -- the controller
 	// captures it through FloorUnder for the same reason issue #471 flattened
@@ -1889,7 +1937,8 @@ void ACataclysmEnemyCharacter::AdvanceCharge(float DeltaSeconds)
 	// and this runs every frame. A charge covers metres inside one thinking pass,
 	// so a creature pinned mid-lane would otherwise keep going for a quarter of a
 	// second after it was held.
-	if (UCataclysmSkillEffects::IsPinned(this))
+	// AND SO DOES A MOVE BY A HOLDER OF LONG HORIZON, whose enemy "cannot charge" while it lasts.
+	if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
 	{
 		CancelCharge();
 		return;
@@ -2548,6 +2597,13 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	const UDataTable* ModifierTable = UCataclysmEnemyModifiers::LoadEnemyModifierTable();
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
+
+	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
+	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
+	if (IsA<ACataclysmGatekeeperCharacter>())
+	{
+		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
+	}
 	const TArray<FName> Drawn = UCataclysmEnemyModifiers::Draw(
 		ModifierTable, DamageType, Shortfall, Stream, NotToDraw);
 
@@ -2725,7 +2781,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 		const float ScaledHealth = StartingMaxHealth * HealthScale
 			* UCataclysmEnemyModifiers::MaxHealthMultiplier(ModifierRows)
 			* CommanderHealthMultiplier
-			+ OneOnOneAddedMaxHealth;
+			+ OneOnOneAddedMaxHealth
+			// AND WHAT THE SECOND HALF OF A SPLIT CREATURE NEEDS TO HOLD ITS SHARE, for the same reason. 2026-12-22.
+			+ VoidModifierState.AddedMaxHealth;
 
 		// MAXIMUM FIRST, THEN CURRENT, and the order is not incidental. The vital
 		// attribute set clamps health to the maximum in PreAttributeChange, so
@@ -3144,6 +3202,7 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 		{
 			Floor->NoteContagiousTouch(this);
 		}
+		UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 		return;
 	}
 
@@ -3162,6 +3221,24 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
 		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
+}
+
+void ACataclysmEnemyCharacter::StrikeItself()
+{
+	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY, a shot for example, cannot aim it at itself: what one blow of it deals lands at
+	// once. Every other one makes its swing, and the blow lands when the swing connects.
+	for (const FCataclysmEnemyAbility& Ability : EnemyAbilities())
+	{
+		if (Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f)
+		{
+			PlayAttackAnimation();
+			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+			UCataclysmMadness::NoteAttackConnects(this, Ability.DamagePercent);
+			return;
+		}
+	}
+	AttackTarget(this);
 }
 
 UAbilitySystemComponent* ACataclysmEnemyCharacter::GetAbilitySystemComponent() const
@@ -3204,6 +3281,8 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		UCataclysmEnemyModifiers::EndOneOnOne(this);
+		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
+		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
 }

@@ -302,8 +302,20 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// said until then that neither scaled the other.
 	Creature->SetRarityStep(Saved.RarityStep);
 	Creature->ModifierRows = Saved.ModifierRows;
+	// VOID TWIN WAS CALLED VOIDLINGS until 2026-12-22. A row's key is made from its name, so an older save holds the old one.
+	for (FName& Row : Creature->ModifierRows)
+	{
+		if (Row == FName(TEXT("Void_Voidlings")))
+		{
+			Row = FName(FCataclysmVoidModifiers::VoidTwinRow);
+		}
+	}
 	// A RISEN CREATURE STILL PAYS NOTHING WHEN IT DIES AGAIN, the owner's decision of 2026-09-17.
 	Creature->bRisenFromTheDead = Saved.bRisenFromTheDead;
+	// AND ONE THAT SPLIT IN TWO DOES NOT SPLIT AGAIN. 2026-12-22.
+	Creature->VoidModifierState.bHasSplit = Saved.bHasSplit;
+	Creature->VoidModifierState.bIsASplitHalf = Saved.bIsASplitHalf;
+	Creature->VoidModifierState.AddedMaxHealth = Saved.SplitHalfHealthAdded;
 
 	// ITS ATTACK DAMAGE, which nothing put back until #753's Group 2. BEFORE THE MAXIMUMS AND VITALS: `SetAttackDamage`
 	// runs `ApplyStartingAttributes`, which rewrites the maximum and the health from the creature's figures, and the
@@ -327,6 +339,8 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// AND HOW FAR IT SEES AND WHICH OF ITS ROWS THE FLOOR GAVE, each its own default when not saved. Issue #753, Group 3a.
 	Creature->SightRadiusMultiplier = Saved.SightRadiusMultiplier;
 	Creature->FloorRealityRow = Saved.FloorRealityRow;
+	// AND WHAT FEEDING DARK HAS PAID FOR, so a load pays nothing twice. 2026-12-22.
+	Creature->LowestHealthNotedForFeedingDark = Saved.LowestHealthNotedForFeedingDark;
 
 	// AND THE VITALS LAST, AFTER THE CREATURE HAS APPLIED ITS OWN STAT BLOCK.
 	// `ApplyStartingAttributes` runs from BeginPlay and writes the archetype's
@@ -1121,6 +1135,8 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 
 	// THE ATTRIBUTE POINTS, AS SPENT.
 	State->RestoreSpentAttributePoints(Record.SpentAttributePoints);
+	// AND THOSE THE MAW ATE.
+	State->RestoreEatenAttributePoints(Record.EatenAttributePoints);
 
 	// AND EACH SKILL'S EXPERIENCE, kept for a skill whose weapon is off as its choice is. Issue #2764. Its level is read
 	// from this and the character's level whenever it is asked, so nothing else is put back.

@@ -657,13 +657,13 @@ class TuningConfig:
     # `UCataclysmRoster::Built` (game/Source/CataclysmEmpire/Empire/
     # CataclysmRoster.cpp); `tools/tests/test_only_built_cataclysms_are_drawn_first.py`
     # holds the two equal. Set it to the whole roster to measure the draw from
-    # before the ruling. DEMONIC, DEATH AND WAR: War was listed at first and
-    # taken out the same day, the owner play-testing: "it put me in the war
+    # before the ruling. DEMONIC, DEATH, WAR AND VOID: War was listed at first
+    # and taken out the same day, the owner play-testing: "it put me in the war
     # cataclysm, which as far as i'm aware is not built yet", and put back on
-    # 2026-12-03, when the owner chose "Count War as built now". The tests
-    # still hold the 2026-11-26 list unless they mark `real_built_list`
+    # 2026-12-03, when the owner chose "Count War as built now". The Void joined
+    # on 2026-12-22, step 7b of the Void plan. The tests still hold the 2026-11-26 list unless they mark `real_built_list`
     # (the root `conftest.py`).
-    BUILT_CATACLYSMS: tuple[str, ...] = ("Demonic", "Death", "War")
+    BUILT_CATACLYSMS: tuple[str, ...] = ("Demonic", "Death", "War", "Void")
 
     # A dungeon carries one modifier per tier. Sacrificial dungeons start with
     # double that -- the player may sacrifice materials to shed the extra ones,

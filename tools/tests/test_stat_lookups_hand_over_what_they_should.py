@@ -356,6 +356,32 @@ INVENTORY = {
         "whether a shape word row reaches the skill, asked of its owner with the skill's tags as a use begins or "
         "outside one; it changes the skill's parameters, so there is no blow or target in hand",
     # THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26).
+    # THE SINGULARITY'S STAGE 3 (2026-12-22): how an area skill strikes.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAreaStrikes.cpp',
+     'FName(Stat), Tags, 0.0f'):
+        "whether and how the Singularity's nodes change an area strike, asked of the striker with the skill's tags before "
+        "anybody is looked for, or with none for Fixed Star; no blow or target in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAreaStrikes::CollapseMorePerFervourStat), SkillTags, 0.0f'):
+        "whether Collapsing Star takes this use's bar, asked of the user with the skill's tags before the use is paid for; no "
+        "blow or target in hand",
+    # AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, and where shots and the player go.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbourHits.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "whether and how much a hit, a control or an enemy's hit does to the enemies near, asked of the holder; each node speaks "
+        "of every hit and names no skill, and its figure is of the hit in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFreefall.cpp',
+     'FName(MetresStat), SkillTags, 0.0f'):
+        "how far Freefall looks for an enemy, asked with the attack's tags before anybody is struck",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFreefall.cpp',
+     'FName(MetresStat), Tags, 0.0f'):
+        "the same distance asked with the basic attack's tags of a click, before the attack is used",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmOrbit.cpp',
+     'FName(UCataclysmOrbit::CaughtShotsWeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "what a shot Orbit caught deals, of the holder's weapon damage; no skill dealt it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
+     'FName(SeeksTheCrowdMetresStat), InSkillTags, 0.0f'):
+        "how far Lens lets a shot look for an enemy, asked with its tags as it is fired; nobody is struck yet",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDetonation.cpp',
      'FName(Stat), Tags, 0.0f'):
         'a summoner\'s detonation stat read with the detonated minion\'s type tags at the detonation, the release, '
@@ -554,10 +580,16 @@ INVENTORY = {
         "skill; no attribute, so nought, the old radius, is the fallback. The "
         "Death trees' slice C4c1",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
-     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent'):
-        "an ailment's chance and magnitude, asked with the skill's tags "
-        'so a row scoped to a kind of skill reaches it; no blow is in '
-        'hand',
+     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target'):
+        "an ailment's chance, asked with the skill's tags so a row scoped to "
+        'a kind of skill reaches it, and with the enemy struck where there is '
+        "one, for the Avatar of Madness' Bad Company and Wear It Down "
+        '(2026-12-22); no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMadness.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, Enemy ? UCataclysmTargeting::MetresBetween(System->GetAvatarActor(), Enemy) : -1.0f, UCataclysmSkillEffects::IsStaggered(Enemy), Enemy'):
+        "every stat of the Avatar of Madness that has no attribute, asked with "
+        'the enemy in hand and no tags, because none is about a skill; no '
+        'blow of the character is in hand (2026-12-22)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
      'FName(Kind.MagnitudeStat), SkillTags, Held, SkillHealthCostPercent'):
         "an ailment's chance and magnitude, asked with the skill's tags "
@@ -802,10 +834,6 @@ INVENTORY = {
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnKillStat), FGameplayTagContainer(), 0.0f'):
-        'class resource generation, asked on a timer with no blow, '
-        'target or skill in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
-     'FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(), Resource->GetHealthRestoredOnKillAtNoCost()'):
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
@@ -1071,6 +1099,22 @@ INVENTORY = {
         "the commander's share of its minion's damage leeched as health (the "
         "Death trees' slice C6d2, Shared Leech), asked of the commander with its "
         "own state; the blow is the minion's, not the commander's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "what a move of an enemy does (the Singularity's tree, stage 2, "
+        "2026-12-22): each of its nodes' own figures or switches, asked of the "
+        "character that moved it when the move has ended, which is no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), HitTags, 0.0f'):
+        "how far a hit pulls the enemy it struck (the Singularity's starting node, 2026-12-22), asked once the hit has "
+        "landed, with the hit's tags, which say whether it is the basic attack's; no row states a condition",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), BasicAttack, 0.0f'):
+        "the same distance, asked a frame later when the pull is made, as the basic attack's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbours.cpp',
+     'FName(CrowdOfOneStat), FGameplayTagContainer(), 0.0f'):
+        "the Singularity's keystone A Crowd of One (2026-12-22), a switch of the "
+        "character's own; which enemy it is asked about is judged beside it",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNecromancerArmy.cpp',
      'FName(Stat), Tags, 0.0f'):
         "one of the Necromancer's army stats (the Death line's finishing slice "
@@ -1254,6 +1298,10 @@ INVENTORY = {
         "whether the character is immune to all crowd control (Immovable Object), asked in IsImmuneTo with the "
         "character's own state; a flag of the character's, so no tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmEnemyMoves::CannotBeMovedStat), NoTags, 0.0f'):
+        "whether the character cannot be pulled, pushed or knocked down (Dense Matter, 2026-12-22), asked in IsImmuneTo; a "
+        "flag of the character's, so no tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("immune_to_stun")), NoTags, 0.0f'):
         "whether the character cannot be stunned (Unbroken, Juggernaut), asked in IsImmuneTo for Stun; no tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
@@ -1347,8 +1395,8 @@ INVENTORY = {
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
-     'FName(MeleeReachMetresStat), SkillTags, 0.0f'):
-        "a strike's own reach, asked with the skill's tags before any blow "
+     'FName(MeleeReachMetresStat), SkillTags, 0.0f, -1.0f, FCataclysmBlowContext(), MovedOnFoot'):
+        "a strike's own reach, asked with the skill's tags and the metres moved on foot before it (Headlong), before any blow "
         'exists',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(MeleeReachCentimetresStat), SkillTags, 0.0f'):
@@ -1395,10 +1443,6 @@ INVENTORY = {
         'ask whether the enemy has been struck. This entry said "a defender '
         'reading with no blow in hand" until then, which was never so: it '
         'is the attacker\'s reading, made while the blow resolves',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'SurvivedEveryStat, FGameplayTagContainer(), 0.0f'):
-        "Nothing Stops It's interval, a flag read off the defender when a hit "
-        'would kill, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
      'FName(SharedBloodStat), FGameplayTagContainer(), 0.0f'):
         "Shared Blood's share, asked of a minion's summoner in the minion's "
@@ -1613,7 +1657,7 @@ INVENTORY = {
         "Sacrificial Ward's interval, a flag read off the defender when a blow "
         'would break its energy shield, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'ImmuneForStat, FGameplayTagContainer(), 0.0f'):
+     'FName(UGuarded::ImmuneAfterLethalHitSecondsStat), FGameplayTagContainer(), 0.0f'):
         "Nothing Stops It's no-damage seconds, read off the defender once a "
         'lethal hit is survived',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
@@ -2519,7 +2563,8 @@ INVENTORY = {
      'FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
         "Miser's Grip's floor for the kill decay, a share of the full bar "
         "(the Death trees' slice C6c, 2026-11-25), asked in KillDecayStep "
-        "and, since the Singularity's tree (2026-12-21), in MoveDecayStep, "
+        "since the Singularity's tree (2026-12-21) in MoveDecayStep and "
+        "since The Maw's (2026-12-22) in HungerStep, "
         "with the character's own state; no tags: it is the character's.",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
      'FName(UCataclysmFervour::DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
@@ -2542,6 +2587,56 @@ INVENTORY = {
         "asked in GainOnEnemyMoved with the enemy moved so Greater Mass's "
         "rarity row is judged; a move is not a blow being priced, and it "
         "pays whatever moved the enemy, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the Fervour an enemy eaten pays (The Maw's tree, 2026-12-22), asked "
+        "in GainOnEnemyEaten with that enemy so its rarity rung picks the "
+        "row; it is dead and no blow is being priced, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HungerDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "the Fervour hunger takes a second in a dungeon (The Maw's tree, "
+        "2026-12-22), asked in HungerStep on the regeneration step; time "
+        "passing is not a blow and no skill is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(ReachMetresStat), FGameplayTagContainer(), 0.0f'):
+        "from how far away a Maw eats (2026-12-22), the character's own at "
+        "every hit whatever skill made it, so no tags, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(LimitPercentStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the eating limit (The Maw's tree, 2026-12-22), the character's own "
+        "whatever skill struck, with the enemy it is asked about; the hit has "
+        "landed and is priced already, so no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f'):
+        "First Bite's reach on an empty belly (The Maw's tree, step 2, "
+        "2026-12-22), the character's own, so no tags, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "every figure of the belly but the next (The Maw's tree, step 2, "
+        "2026-12-22): how long a meal stays, how far it is spat and what a "
+        "meal digested deals. The character's own, asked while time passes "
+        "or a skill begins; no blow, no target and no skill's tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(MealsPerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "how many meals an enemy eaten becomes (the same step), asked in "
+        "TakeIn with that enemy so its rarity rung picks Rich Meat's row; it "
+        "is dead and no blow is being priced, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HungerTakesHealthStat), FGameplayTagContainer(), 0.0f'):
+        "the share of maximum health Ouroboros makes hunger take a second "
+        "(the same step), asked in HungerStep on the regeneration step; no "
+        "blow and no skill",
+    ('game/Source/Cataclysm/Items/CataclysmMawGear.cpp',
+     'FName(EatsGearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the chance that a dropped piece of gear is eaten (The Maw's tree, "
+        "step 4, 2026-12-22): a figure of the character's own, asked as a "
+        "piece drops, with no blow, target or skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMawPrey.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "every figure of The Maw's other keystones and choices but Mouth in "
+        "the Ground's, which asks with the striking skill's tags (the tree's "
+        "step 3, 2026-12-22). The character's own switches and distances: no "
+        "row of theirs asks a blow, a target or a skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         "the Fervour lost a second once the wait after the last move of an "
@@ -2571,13 +2666,36 @@ INVENTORY = {
         "Ravager tree edit, 2026-12-21); its row is scaled by the enemies "
         "within 4 metres, which the character's own state counts, so no "
         "blow, no target and no skill",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
-     'FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f'):
-        "Thronged's Fervour off the Ultimate's cost (the Ravager tree "
-        "rework, 2026-11-24), asked in FervourCostFor with the skill's tags; "
-        "its row is scaled by the enemies within 4 metres, which the "
-        "character's own state counts; a cost is read before any blow, so "
-        "no blow and no target",
+    # THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownStandsStillStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's flag, asked of the character in its step; a cooldown, so no blow, target or skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownTakenOffPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's seconds taken off a second, the same step; its row is scaled by the enemies within 4 metres, which "
+        "the character's own state counts",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWhileEnemiesNearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's share, asked of the character a hit takes health from; what is done with the damage, not a "
+        "modifier of the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's radius, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldMostHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the most Long Hold holds back, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "the seconds Long Hold gives the rest back over, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldRemovedOnKillHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "what a kill takes off Long Hold's damage, asked of the killer once the kill is settled; no blow is priced",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeverLetsGo.cpp',
+     'FName(WithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Never Lets Go's radius, asked of the walking character each frame; no blow and no skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(UGuarded::LethalHitUsesUltimateStat), FGameplayTagContainer(), 0.0f'):
+        "Nothing Stops It's flag, read off the defender when a hit would kill, with no skill of its own in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(TEXT("dot_damage")), TickTags, 100.0f, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(Ticked), Ticked'):
         "the applier's dot_damage on each tick its stats priced, with the "
@@ -2780,6 +2898,20 @@ TARGET_WITHOUT_THE_DISTANCE_OR_THE_STAGGER: dict[tuple[str, str], str] = {
         "asked after an enemy was moved: it is handed over for its rarity rung "
         "(Greater Mass), and the generator refuses a row on this stat asking the "
         "distance or the stagger (the Singularity's tree, 2026-12-21)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was eaten, for its rarity rung; it is dead, and "
+        "the generator refuses a row on this stat asking the distance or the "
+        "stagger (The Maw's tree, 2026-12-22)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmBelly.cpp',
+     'FName(MealsPerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was eaten, for its rarity rung, as the Fervour "
+        "it pays is (The Maw's tree, step 2, 2026-12-22)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(LimitPercentStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the eating limit has no row under a condition, and the generator "
+        "refuses one on it: it is not in CONDITIONED_STATS_WITH_AN_ASKER "
+        "(The Maw's tree, 2026-12-22)",
 }
 
 

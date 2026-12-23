@@ -116,7 +116,6 @@ namespace
 		{ TEXT("while_stationary"),             ECataclysmStatCondition::WhileStationary },
 		{ TEXT("stationary_for_seconds"),       ECataclysmStatCondition::StationaryForSeconds },
 		{ TEXT("player_stationary_for_seconds"), ECataclysmStatCondition::PlayerStationaryForSeconds },
-		{ TEXT("metres_moved_before_attack"),   ECataclysmStatCondition::MetresMovedBeforeAttack },
 		{ TEXT("not_attacked_for_seconds"),     ECataclysmStatCondition::NotAttackedForSeconds },
 		{ TEXT("attacker_beyond_metres"),       ECataclysmStatCondition::OpponentBeyondMetres },
 		{ TEXT("target_within_metres"),         ECataclysmStatCondition::TargetWithinMetres },
@@ -208,6 +207,30 @@ namespace
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
 		// THE SINGULARITY'S CLOCK, 2026-12-21.
 		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
+		// AND WHO STANDS NEAR THE ENEMY STRUCK, AND WHERE IN THE AREA IT STANDS, its tree's stage 2.
+		{ TEXT("target_neighbours_at_least"),   ECataclysmStatCondition::TargetNeighboursAtLeast },
+		{ TEXT("target_stands_alone"),          ECataclysmStatCondition::TargetStandsAlone },
+		{ TEXT("target_in_inner_half_of_area"), ECataclysmStatCondition::TargetInInnerHalfOfArea },
+		// THE MAW'S FOUR, 2026-12-22: its two clocks, the health of whoever strikes, and an enemy that cannot move.
+		{ TEXT("seconds_after_enemy_eaten"),    ECataclysmStatCondition::WithinSecondsOfEnemyEaten },
+		{ TEXT("ate_an_elite_within_seconds"),  ECataclysmStatCondition::WithinSecondsOfEliteEaten },
+		{ TEXT("opponent_health_below"),        ECataclysmStatCondition::OpponentHealthBelowPercent },
+		{ TEXT("target_cannot_move"),           ECataclysmStatCondition::TargetCannotMove },
+		// THE AVATAR OF MADNESS, 2026-12-22.
+		{ TEXT("target_is_mad_or_frightened"),  ECataclysmStatCondition::TargetIsMadOrFrightened },
+		{ TEXT("target_is_frightened"),         ECataclysmStatCondition::TargetIsFrightened },
+		{ TEXT("opponent_is_mad"),              ECataclysmStatCondition::OpponentIsMad },
+		{ TEXT("target_struck_by_an_enemy_within_seconds"), ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds },
+		{ TEXT("opponent_struck_by_an_enemy_within_seconds"), ECataclysmStatCondition::OpponentStruckByAnEnemyWithinSeconds },
+		{ TEXT("target_madness_or_fear_ended_within_seconds"), ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds },
+		{ TEXT("seconds_after_enemy_maddened"), ECataclysmStatCondition::WithinSecondsOfEnemyMaddened },
+		{ TEXT("mad_enemy_near"),               ECataclysmStatCondition::MadEnemyNear },
+		{ TEXT("target_has_another_enemy_within_metres"), ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres },
+		{ TEXT("not_hit_for_seconds"),          ECataclysmStatCondition::NotHitForSeconds },
+		// AND ITS BELLY'S THREE.
+		{ TEXT("seconds_after_meal_digested"),  ECataclysmStatCondition::WithinSecondsOfMealDigested },
+		{ TEXT("meals_held_at_least"),          ECataclysmStatCondition::MealsHeldAtLeast },
+		{ TEXT("belly_empty"),                  ECataclysmStatCondition::BellyEmpty },
 	};
 
 	struct FNamedStatScale
@@ -227,6 +250,10 @@ namespace
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
 		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
+		{ TEXT("target_neighbours"),   ECataclysmStatScale::PerTargetNeighbour },
+		{ TEXT("percent_nearer_the_centre_of_area"), ECataclysmStatScale::PerPercentNearerTheCentreOfArea },
+		{ TEXT("mad_enemies_near"),    ECataclysmStatScale::PerMadEnemyNear },
+		{ TEXT("target_madness_stacks"), ECataclysmStatScale::PerTargetMadnessStack },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -290,6 +317,13 @@ namespace
 		{ TEXT("block_chance"),        ECataclysmStatScale::PerPercentOfBlockChance },
 		{ TEXT("current_health"),      ECataclysmStatScale::PerPointOfCurrentHealth },
 		{ TEXT("minions_near_the_minion"), ECataclysmStatScale::PerOtherMinionNearTheMinion },
+		// THE RAVAGER'S CAPSTONES, 2026-12-22: Headlong.
+		{ TEXT("metres_moved_since_melee_attack"), ECataclysmStatScale::PerMetreMovedSinceMeleeAttack },
+		// AND RENDERING BLOWS'.
+		{ TEXT("armour_taken_from_enemies"), ECataclysmStatScale::PerPointOfArmourTaken },
+		// THE MAW'S BELLY, 2026-12-22.
+		{ TEXT("meals_held"), ECataclysmStatScale::PerMealHeld },
+		{ TEXT("meals_digested_by_ultimate"), ECataclysmStatScale::PerMealDigestedByUltimate },
 	};
 
 	/**
@@ -509,8 +543,16 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
 	case ECataclysmStatCondition::LeechingLife:
+	case ECataclysmStatCondition::TargetStandsAlone:
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+	case ECataclysmStatCondition::TargetCannotMove:
+	case ECataclysmStatCondition::TargetIsMadOrFrightened:
+	case ECataclysmStatCondition::TargetIsFrightened:
+	case ECataclysmStatCondition::OpponentIsMad:
+	case ECataclysmStatCondition::MadEnemyNear:
+	case ECataclysmStatCondition::BellyEmpty:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-three says
+		// nothing for a number to be compared against. Each of the seventy-one says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -667,12 +709,20 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfMeleeHitTaken:
 	case C::WithinSecondsOfCrowdControl:
 	case C::WithinSecondsOfEnemyMoved:
+	case C::WithinSecondsOfEnemyEaten:
+	case C::WithinSecondsOfEliteEaten:
+	case C::WithinSecondsOfEnemyMaddened:
+	// AND THE BELLY, whose meals end on timers of their own.
+	case C::WithinSecondsOfMealDigested:
+	case C::MealsHeldAtLeast:
+	case C::BellyEmpty:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
 	case C::GadgetReprievedBelowFullHealth:
 	case C::GadgetFellBelowQuarterWithinSeconds:
 	case C::NotAttackedForSeconds:
+	case C::NotHitForSeconds:
 	case C::MovedWithinSeconds:
 	case C::InCombat:
 	case C::OutOfCombat:
@@ -712,6 +762,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::EnemiesInReachAtLeast:
 	case C::EnemyOfRarityInReach:
 	case C::MinionsInReachAtLeast:
+	case C::MadEnemyNear:
 		return EOn::Surroundings;
 
 	// THE LAST LABEL OF THIS GROUP, `OpponentFirstStruckByYouSecondsAgo`, IS A
@@ -727,7 +778,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsSpell:
 	case C::OpponentIsBoss:
 	case C::OpponentRarityAtLeast:
-	case C::MetresMovedBeforeAttack:
 	case C::OpponentBeyondMetres:
 	case C::TargetWithinMetres:
 	case C::TargetBeyondMetres:
@@ -796,6 +846,18 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsCritical:
 	case C::HitIsNotCritical:
 	case C::HitTakenWasUnblocked:
+	case C::TargetNeighboursAtLeast:
+	case C::TargetStandsAlone:
+	case C::TargetInInnerHalfOfArea:
+	case C::OpponentHealthBelowPercent:
+	case C::TargetCannotMove:
+	case C::TargetIsMadOrFrightened:
+	case C::TargetIsFrightened:
+	case C::OpponentIsMad:
+	case C::TargetStruckByAnEnemyWithinSeconds:
+	case C::OpponentStruckByAnEnemyWithinSeconds:
+	case C::TargetMadnessOrFearEndedWithinSeconds:
+	case C::TargetHasAnotherEnemyWithinMetres:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
@@ -1030,6 +1092,32 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock.
 		return State.SecondsSinceEnemyMoved >= 0.0f
 			&& State.SecondsSinceEnemyMoved <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyEaten:
+		// The same two rules as every clock.
+		return State.SecondsSinceEnemyEaten >= 0.0f
+			&& State.SecondsSinceEnemyEaten <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEliteEaten:
+		// The same two rules as every clock.
+		return State.SecondsSinceEliteEaten >= 0.0f
+			&& State.SecondsSinceEliteEaten <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfMealDigested:
+		// The same two rules as every clock.
+		return State.SecondsSinceMealDigested >= 0.0f
+			&& State.SecondsSinceMealDigested <= Value;
+
+	case ECataclysmStatCondition::MealsHeldAtLeast:
+		return static_cast<float>(State.MealsHeld) >= Value;
+
+	case ECataclysmStatCondition::BellyEmpty:
+		return State.MealsHeld <= 0;
+
+	case ECataclysmStatCondition::OpponentHealthBelowPercent:
+		// STRICTLY BELOW, as `TargetHealthBelowPercent` is; not known refuses.
+		return State.Blow.OpponentHealthPercent >= 0.0f
+			&& State.Blow.OpponentHealthPercent < Value;
 
 	case ECataclysmStatCondition::SkillHealthCostAbovePercent:
 		// STRICTLY ABOVE, WHICH IS THE OPPOSITE BOUNDARY FROM EVERY OTHER
@@ -1353,6 +1441,54 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// at most `Value` seconds ago. Never read, -1, refuses; the window is inclusive, as every clock's is.
 		return State.SecondsSinceNearYourKill >= 0.0f && State.SecondsSinceNearYourKill <= Value;
 
+	case ECataclysmStatCondition::TargetNeighboursAtLeast:
+		// THE SINGULARITY'S TREE, STAGE 2 (2026-12-21). NOUGHT NEVER HOLDS, so a target nobody read refuses whatever the
+		// row's figure is.
+		return State.TargetNeighbours > 0 && static_cast<float>(State.TargetNeighbours) >= Value;
+
+	case ECataclysmStatCondition::TargetStandsAlone:
+		return State.bTargetStandsAlone;
+
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+		return State.bTargetInInnerHalfOfArea;
+
+	case ECataclysmStatCondition::TargetCannotMove:
+		return State.bTargetCannotMove;
+
+	// THE AVATAR OF MADNESS, 2026-12-22. Every reading's "no" and "never" refuses, and so does a target nobody read; each
+	// window includes its last instant, as every clock's does.
+	case ECataclysmStatCondition::TargetIsMadOrFrightened:
+		return State.bTargetIsMad || State.bTargetIsFrightened;
+
+	case ECataclysmStatCondition::TargetIsFrightened:
+		return State.bTargetIsFrightened;
+
+	case ECataclysmStatCondition::OpponentIsMad:
+		return State.Blow.bOpponentIsMad;
+
+	case ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds:
+		return State.SecondsSinceTargetStruckByAnEnemy >= 0.0f && State.SecondsSinceTargetStruckByAnEnemy <= Value;
+
+	case ECataclysmStatCondition::OpponentStruckByAnEnemyWithinSeconds:
+		return State.Blow.SecondsSinceOpponentStruckByAnEnemy >= 0.0f
+			&& State.Blow.SecondsSinceOpponentStruckByAnEnemy <= Value;
+
+	case ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds:
+		return State.SecondsSinceTargetMadnessEnded >= 0.0f && State.SecondsSinceTargetMadnessEnded <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyMaddened:
+		return State.SecondsSinceEnemyMaddened >= 0.0f && State.SecondsSinceEnemyMaddened <= Value;
+
+	case ECataclysmStatCondition::NotHitForSeconds:
+		// NEGATIVE IS "NEVER HIT", which is not hit in the last seconds either.
+		return State.SecondsSinceHitTaken < 0.0f || State.SecondsSinceHitTaken >= Value;
+
+	case ECataclysmStatCondition::MadEnemyNear:
+		return State.MadEnemiesNear > 0;
+
+	case ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres:
+		return State.NearestOtherEnemyToTargetMetres >= 0.0f && State.NearestOtherEnemyToTargetMetres <= Value;
+
 	case ECataclysmStatCondition::TargetCarriesCripple:
 		// THE EXPLICIT TAG AND NOT AN IMPLIED PARENT. Issue #1515.
 		// `UCataclysmDebuffs::TagsOnActor` fills this with what was really
@@ -1471,12 +1607,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 	case ECataclysmStatCondition::PlayerStationaryForSeconds:
 		// THE SAME, ON THE CHARACTER'S OWN CLOCK. The War trees' window 2 (Siege Mode).
 		return State.PlayerSecondsSinceMoved >= 0.0f && State.PlayerSecondsSinceMoved >= Value;
-
-	case ECataclysmStatCondition::MetresMovedBeforeAttack:
-		// AT LEAST THAT FAR, measured before the blow in hand. Negative means no
-		// blow in hand, the way the skill's cost does, and refuses.
-		return State.MetresMovedBeforeBlow >= 0.0f
-			&& State.MetresMovedBeforeBlow >= Value;
 
 	case ECataclysmStatCondition::NotAttackedForSeconds:
 		// AT LEAST THAT LONG SINCE THE CHARACTER'S OWN ATTACK. Negative is no
@@ -2170,6 +2300,28 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
+	// THE ARMOUR TAKEN FROM ENEMIES, Rendering Blows (2026-12-22). None taken is worth nothing by the arithmetic.
+	case ECataclysmStatScale::PerPointOfArmourTaken:
+	{
+		if (Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.ArmourTaken, Modifier.ScaleStep));
+	}
+
+	case ECataclysmStatScale::PerMetreMovedSinceMeleeAttack:
+	{
+		// WHOLE STEPS UP TO THE ROW'S CAP. Headlong, 2026-12-22. -1 is a lookup with no attack in hand, which is what
+		// keeps the walk to a clicked enemy at the ordinary reach.
+		if (State.MetresMovedBeforeBlow < 0.0f || Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		const float Steps = CataclysmWholeSteps(State.MetresMovedBeforeBlow, Modifier.ScaleStep);
+		return Modifier.Value * FMath::Max(0.0f, Steps);
+	}
+
 	case ECataclysmStatScale::PerSecondStationary:
 	{
 		// THE SAME TWO REFUSALS. Issue #1981. Negative means no movement sample
@@ -2254,6 +2406,21 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// stack arithmetic. An unread target's container is empty and counts none.
 	case ECataclysmStatScale::PerTargetDebuff:
 		return StackedValue(Modifier, State.TargetDebuffs.Num());
+
+	// AND THE OTHER ENEMIES STANDING CLOSE TO THE TARGET, whole things again (the Singularity's tree, 2026-12-21).
+	case ECataclysmStatScale::PerTargetNeighbour:
+		return StackedValue(Modifier, State.TargetNeighbours);
+
+	// AND HOW NEAR THE TARGET STANDS TO THE MIDDLE OF WHAT IS STRUCK, whole percents (Heavy Centre, 2026-12-22).
+	case ECataclysmStatScale::PerPercentNearerTheCentreOfArea:
+		return StackedValue(Modifier, State.TargetPercentOfTheWayToTheCentre);
+
+	// AND THE MAD ENEMIES NEAR, AND A BOSS' STACKS OF MADNESS, whole things (the Avatar of Madness, 2026-12-22).
+	case ECataclysmStatScale::PerMadEnemyNear:
+		return StackedValue(Modifier, State.MadEnemiesNear);
+
+	case ECataclysmStatScale::PerTargetMadnessStack:
+		return StackedValue(Modifier, State.TargetMadnessStacks);
 
 	case ECataclysmStatScale::PerBuffHeld:
 		return StackedValue(Modifier, State.BuffsHeld);
@@ -2455,6 +2622,12 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// THE ENEMIES IN THE CHARACTER'S SIPHON. The Death trees' slice C2 (2026-11-25).
 	case ECataclysmStatScale::PerEnemyInSiphon:
 		return StackedValue(Modifier, State.EnemiesInSiphon);
+
+	// THE MEALS IN THE MAW'S BELLY (2026-12-22).
+	case ECataclysmStatScale::PerMealHeld:
+		return StackedValue(Modifier, State.MealsHeld);
+	case ECataclysmStatScale::PerMealDigestedByUltimate:
+		return StackedValue(Modifier, State.MealsDigestedByUltimate);
 
 	// PER ENEMY STANDING WITHIN THE ROW'S OWN REACH. Issue #1597, and the
 	// third scale that is a count of things after debuffs carried and
@@ -2886,7 +3059,7 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 			Modifier.ConditionValue);
 	}
 
-	// AND THE THREE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
+	// AND THE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
 	// Each compares at least, so a threshold of nothing or less is met by every
 	// character at every moment: standing still for at least no time is standing
 	// still. The node would read as conditional and be unconditional, which is
@@ -2894,8 +3067,7 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	if ((Modifier.Condition == ECataclysmStatCondition::StationaryForSeconds
 			|| Modifier.Condition == ECataclysmStatCondition::PlayerStationaryForSeconds
 			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds
-			|| Modifier.Condition
-				== ECataclysmStatCondition::MetresMovedBeforeAttack)
+			|| Modifier.Condition == ECataclysmStatCondition::NotHitForSeconds)
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(

@@ -30,6 +30,14 @@ class UAbilitySystemComponent;
  * `ACataclysmCharacterBase::RegenerationStep`, runs on a timer no automation test can watch fire, so the job is a
  * function a test can call.
  *
+ * AND A SECOND SENTENCE SINCE 2026-12-22, the Ravager's Long Hold: half of each hit is held back while an enemy is near,
+ * and taken over seconds once none is. It is one amount and not parcels, because every later hit joins it and its seconds
+ * begin only when the last enemy is gone. `UCataclysmAbilitySystemComponent::DamageThatWouldBeHeldBack` and the functions
+ * after it keep it; it is taken, drained and cleared at the same places as the parcels.
+ *
+ * AND A THIRD THE SAME DAY, The Maw's Swallowed Pain: "Half of the damage of each hit you take is taken from your health
+ * over 4 seconds instead of at once. Each enemy you eat removes what is left of it." Parcels, marked as its own.
+ *
  * FOUR PLACES TOUCH IT.
  *
  *   taking     `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, where a blow's damage reaches health after
@@ -87,7 +95,8 @@ public:
 	 *
 	 * @return how much was taken off and held; the caller writes the rest to health
 	 */
-	static float DelayShare(UAbilitySystemComponent* AbilitySystem, float ToHealth, bool bIsDamageOverTime);
+	static float DelayShare(UAbilitySystemComponent* AbilitySystem, float ToHealth, bool bIsDamageOverTime,
+							bool bIsAnAurasPulse = false);
 
 	/**
 	 * What `DelayShare` would take off `ToHealth`, WITH NOTHING HELD. `DelayShare` is written on it.
@@ -101,19 +110,28 @@ public:
 	 * NOUGHT WHERE `DelayShare` TAKES NOTHING: a tick, nothing arriving, a character without both stats, and a
 	 * component with no world, for which no parcel can be held.
 	 *
+	 * WITH LONG HOLD'S PART IN IT, which holds back of a hit and so of no aura's pulse.
+	 *
 	 * @param OutSeconds when given, the seconds the row states, and nought when the share was not asked for
-	 * @return how much `DelayShare` would take off and hold
+	 * @param OutHeldBack when given, the part Long Hold holds back; the rest of the answer is a parcel's
+	 * @param OutSwallowed when given, the part The Maw's Swallowed Pain takes over four seconds, in a parcel of its own
+	 * @return how much `DelayShare` would take off and hold, never more than `ToHealth`
 	 */
 	static float ShareThatWouldBeDelayed(UAbilitySystemComponent* AbilitySystem, float ToHealth,
-										 bool bIsDamageOverTime, float* OutSeconds = nullptr);
+										 bool bIsDamageOverTime, bool bIsAnAurasPulse = false,
+										 float* OutSeconds = nullptr, float* OutHeldBack = nullptr,
+										 float* OutSwallowed = nullptr);
 
 	/**
 	 * Drain what the character's parcels owe by now out of its health. Called every regeneration step.
 	 *
 	 * A DIRECT LOSS OF HEALTH. It is written to the health attribute and not sent as damage, so it meets no
 	 * evasion, block, armour, resistance, damage reduction, mana, energy shield or temporary absorb: the share was
-	 * taken after all of those. It is also not stopped by a window in which the character takes no damage, and
-	 * neither save from a lethal blow looks at it, because all three sit where a blow is resolved.
+	 * taken after all of those. Neither save from a lethal blow looks at it, because both sit where a blow is resolved.
+	 *
+	 * IT WAITS WHILE THE CHARACTER TAKES NO DAMAGE, since 2026-12-22 (`UCataclysmAbilitySystemComponent::IsDamageImmune`),
+	 * and goes on afterwards. Nothing Stops It leaves its holder 1 health and says "take no damage for 3 seconds"; until
+	 * then what was still owed killed inside such a window.
 	 *
 	 * IT CAN KILL. When what is due is at least the health held, the store is cleared, health is written to nought
 	 * and the death is asked for: the pair `UCataclysmHealthDebt::DrainWhileDebtExceedsHealth` uses. THE KILLER IS

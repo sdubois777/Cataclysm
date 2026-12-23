@@ -11,6 +11,7 @@
 #include "Character/CataclysmPlayerBuild.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -1200,6 +1201,10 @@ void ACataclysmPlayerCharacter::OnClassResourceChanged(const FOnAttributeChangeD
 		// filled; a pool sitting at its maximum restores nothing more. Nought
 		// for every character without the node.
 		UCataclysmFervour::RestoreHealthOnFervourFull(Cataclysm);
+
+		// AND BITE OFF MORE IS READY, on the same crossing: hunger takes from a full bar at once, so the hit cannot ask whether it
+		// is full now (The Maw, 2026-12-22).
+		UCataclysmMawPrey::NoteFervourFull(Cataclysm);
 	}
 
 	// EMPTY IS ONLY EVER THE POOL, NOT THE MAXIMUM. "Hits zero" is about what
@@ -1246,6 +1251,11 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		return;
 	}
+
+	// WHAT THIS CHARACTER HAS TAKEN OFF A BOSS, for the pieces The Maw's Bite Through bites off it (2026-12-22): everything that
+	// reached its health, damage over time and damage that is no hit included, because the sentence says "taken".
+	UCataclysmMawPrey::NoteHealthTaken(Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent()), Notice.Target,
+									   Notice.bEvaded ? 0.0f : Notice.DealtToHealth);
 
 	// A FOLLOWER'S BLOW CREDITED HERE IS A HIT OF THIS CHARACTER'S IN FULL: Conduit, under the project owner's rulings of
 	// 2026-12-20 ("any on kill effects you have should be triggered by conduit"; "what the player expects is what we
@@ -1403,6 +1413,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		Acting->AskToCullOnHit(Notice.Target);
 	}
+	// AND THE MAW ASKS TO EAT IT, ON THE SAME HITS (2026-12-22), a hit that an energy shield took included. NOT A BLOW RETURNED
+	// FOR A BLOW TAKEN, which is no blow of a skill or of the basic attack, unless Reciprocity makes it strike as one.
+	if (Notice.Landed > 0.0f && (!Notice.bRetaliation || Notice.bReturnedAsAHit))
+	{
+		UCataclysmEating::AskToEat(Acting, Notice.Target);
+		// AND WHAT A HIT ON LARGE PREY DOES BESIDES: Bite Off More and Gnaw. After the request, which the first of them replaces.
+		UCataclysmMawPrey::NoteHit(Acting, Notice.Target, Notice.DealtToHealth, EventTags);
+	}
 	// AND WHAT AN ATTACK SENT, HELD WHILE THE EVENT'S ROWS ACT, for Thousand Deaths' chain (V3b, 2026-11-25): "your
 	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT AN
 	// ATTACK: a spell, a tick and a retaliation payment. A follower's blow credited here under Conduit is one (2026-12-20).
@@ -1451,6 +1469,15 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedCritical(WasCriticalForHitDealt);
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
+
+	// AND MUTUAL ATTRACTION OF THE SINGULARITY'S TREE, on the same hits: "when you hit an enemy" (2026-12-22). With the hit's
+	// tags, which say whether it is the basic attack's, for the pull of that tree's starting node.
+	UCataclysmEnemyMoves::NoteHit(Acting, Notice.Target, EventTags ? *EventTags : FGameplayTagContainer());
+	// AND WHAT THE ENEMIES NEAR THE STRUCK ONE TAKE, the same tree's stage 3: One Body, Shared Burden, Slow Crush, Quick in the
+	// Press and Pressed Too Close (2026-12-22).
+	UCataclysmNeighbourHits::NoteHit(Acting, Notice, EventTags ? *EventTags : FGameplayTagContainer());
+	// AND WHAT A HIT OF THE AVATAR OF MADNESS DOES WITHOUT A ROLL: First Glance, Steady Voice and Shared Nightmare.
+	UCataclysmMadnessSpread::NoteHit(Acting, Notice);
 
 	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
 	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
@@ -1737,6 +1764,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 	if (UCataclysmAbilitySystemComponent* Acting =
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent()))
 	{
+		// CARRION OF THE MAW'S TREE EATS WHAT ANYBODY ELSE KILLED NEAR THIS CHARACTER, or what died of nothing (2026-12-22). The
+		// kill still belongs to whoever made it. This character's own kills are eaten below.
+		if (Notice.Killer != this && UCataclysmMawPrey::EatsTheDead(Acting, Notice.Victim))
+		{
+			UCataclysmEating::NoteEaten(Acting, Notice.Victim);
+		}
+
 		// A KILL IS THIS CHARACTER'S KILL, including one its damage over time
 		// finished: the ruling of 2026-09-14 credits the character either way,
 		// and "melee kills" is settled by the killing blow's own tags rather
@@ -1773,11 +1807,21 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// `kill_was_an_execute` reads it. Cleared after the rows. The Death trees' slice C4d1 (2026-11-25).
 			Acting->SetActingOnAKillByAnExecute(Notice.bByAnExecute);
 			UCataclysmFervour::GainOnOwnKill(Acting, Notice.Victim);
+			// AND WHAT EATING IT PAYS, when this character ate it: The Maw's Fervour, clocks and event (2026-12-22). Beside the
+			// kill's own, so an execute's mark reaches both.
+			// AND SO DOES CARRION'S, for one that died near this character of its doing but of no hit.
+			if (Notice.bEatenByTheKiller || UCataclysmMawPrey::EatsTheDead(Acting, Notice.Victim))
+			{
+				UCataclysmEating::NoteEaten(Acting, Notice.Victim, Notice.KillingSkillTags);
+			}
 			UCataclysmFervour::NoteOwnKill(Acting, Notice.Victim);
 			// AND GRIM WAKE'S MARK on the enemies near the body, the Death trees' slice C4c2 (2026-11-25).
 			UCataclysmFervour::MarkNearAKill(Acting, Notice.Victim, Notice.Location);
 			// AND WEARER OF THE DEAD'S MODIFIERS, from an Elite or stronger body, the Death trees' slice C4d3 (2026-11-25).
 			UCataclysmFervour::WearTheModifiersOf(Acting, Notice.Victim);
+			// AND INFALL OF THE SINGULARITY'S TREE: "when you kill an enemy, every enemy within 4 metres of it is pulled to
+			// where it fell" (2026-12-22). Every kill credited here.
+			UCataclysmEnemyMoves::NoteKill(Acting, Notice.Location);
 			// AND SHADOW CLONE'S COUNT, every third Elite or stronger kill leaving a clone (the Death line's finishing slice
 			// E, 2026-11-26). Every kill credited here counts, a row's and a clone's own included.
 			UCataclysmShadowImages::NoteKillForShadowClone(this, Notice.Victim);
@@ -1936,12 +1980,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
-		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
-		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
-		// tree's slice 4 (2026-12-20).
-		// `Ravager_capstone_50`'s third option: "Killing an enemy restores 5% of
-		// your maximum health." A kill is this character's kill as above, its
-		// damage over time's included.
+		// AND THE SOUL COLLECTOR'S LAST BREATH, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING: health a kill restores at no
+		// cost. AND THE RAVAGER'S LONG HOLD, whose held-back damage a kill takes from. A kill is this character's kill as
+		// above, its damage over time's included.
 		//
 		// A MINION'S KILL IS NOT ONE OF THEM UNLESS CONDUIT IS TAKEN, since
 		// 2026-09-17. It was until then, because a minion's blow was credited to
@@ -1958,6 +1999,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		if (Notice.Killer == this && Notice.Victim)
 		{
 			UCataclysmFervour::RestoreHealthOnKillAtNoCost(Acting);
+			if (Acting)
+			{
+				Acting->RemoveHeldBackDamageForAKill(Notice.Victim);
+			}
 
 			// AND THE SHADOW'S CLEAN KILL, FOR A KILL BY A CRITICAL STRIKE (a tick of damage over time is never one): the
 			// Death trees' slice C4a (2026-11-25). Beside the restoration above, which costs nothing as this does.
@@ -3082,7 +3127,7 @@ void ACataclysmPlayerCharacter::ApplyChosenClassStats()
 	if (const ACataclysmPlayerState* State = GetPlayerState<ACataclysmPlayerState>())
 	{
 		UCataclysmPlayerClassStats::MergeAttributeBases(
-			State->GetSpentAttributePoints(), Bases);
+			State->AttributePointsThatCount(), Bases);
 		Level = State->GetCharacterLevel();
 	}
 
@@ -4460,8 +4505,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributeP
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 	TEXT("Cataclysm.ShowAttributes"),
-	TEXT("List the eight attributes: points spent, and what each is worth after "
-		 "the gear affixes that increase it."),
+	TEXT("List the eight attributes: points spent, points The Maw has eaten that "
+		 "count now, and what each is worth after the gear affixes that increase it."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -4478,16 +4523,18 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 			const UAbilitySystemComponent* ASC = Character->GetAbilitySystemComponent();
 			const FCataclysmAttributePoints& Spent =
 				PlayerState->GetSpentAttributePoints();
+			const FCataclysmAttributePoints Counted = PlayerState->AttributePointsThatCount();
 
 			Ar.Logf(TEXT("%d of %d attribute points spent."),
 					Spent.Total(), PlayerState->AttributePointsAvailable());
-			Ar.Log(TEXT("  attribute       spent   after gear"));
+			Ar.Log(TEXT("  attribute       spent   eaten   after gear"));
 
 			for (const FString& Name : FCataclysmAttributePoints::Names())
 			{
-				// SPENT AND RESOLVED SIDE BY SIDE, because the difference
-				// between them IS what the eight attribute affixes do. Equal
-				// numbers mean no gear is increasing that attribute.
+				// SPENT, EATEN AND RESOLVED SIDE BY SIDE, because what the
+				// last is above the other two together IS what the eight
+				// attribute affixes do. Equal means no gear is increasing
+				// that attribute.
 				const FGameplayAttribute* Attribute =
 					UCataclysmPlayerClassStats::StatToAttribute().Find(Name);
 				const float Resolved =
@@ -4495,8 +4542,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowAttributes(
 						? ASC->GetNumericAttribute(*Attribute)
 						: 0.0f;
 
-				Ar.Logf(TEXT("  %-14s %5d   %10.2f"),
-						*Name, Spent.PointsIn(Name), Resolved);
+				Ar.Logf(TEXT("  %-14s %5d   %5d   %10.2f"),
+						*Name, Spent.PointsIn(Name), Counted.PointsIn(Name) - Spent.PointsIn(Name), Resolved);
 			}
 		}));
 

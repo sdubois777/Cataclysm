@@ -180,7 +180,7 @@ public:
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
 	 *
-	 * READ BY ALL FOUR DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * READ BY ALL FIVE DECAYS, through `DecayStartsLaterBySeconds`: the
 	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
 	 * (`NoteOwnKill`, which sets how long that one is held), the War classes'
 	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`) and the
@@ -284,53 +284,24 @@ public:
 	static float RestoreHealthOnKill(UAbilitySystemComponent* AbilitySystem);
 
 	/**
-	 * How much of a character's maximum health a kill restores AT NO COST, in
-	 * percent. `Ravager_capstone_50`'s third option, Long Hold, is its only
-	 * source. Issue #1515.
+	 * Restore the health a kill restores at no cost, answering how much really arrived: the Soul Collector's Last Breath,
+	 * "Each kill restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`.
 	 *
-	 * NOT `HealthRestoredOnKillStat` ABOVE, which Wrung Out's kill buys with
-	 * Fervour and which restores nothing when the Fervour is not there. One
-	 * stat for both would make Long Hold cost Fervour or Wrung Out free.
-	 */
-	static const TCHAR* HealthRestoredOnKillAtNoCostStat;
-
-	/**
-	 * Restore the health a kill restores at no cost, answering how much really
-	 * arrived. Issue #1515.
+	 * NOTHING IS READ FROM THE POOL OR SPENT: this is `RestoreHealthOnKill` without the price, and it heals through the
+	 * same `UCataclysmRegeneration::TopUp`, so it obeys the same ceiling and the same received-healing reductions.
 	 *
-	 * "Killing an enemy restores 5% of your maximum health." NOTHING IS READ
-	 * FROM THE POOL OR SPENT: this is `RestoreHealthOnKill` without the price,
-	 * and it heals through the same `UCataclysmRegeneration::TopUp`, so it
-	 * obeys the same ceiling and the same received-healing reductions.
+	 * IT DOES NOT DECIDE WHETHER THIS CHARACTER KILLED ANYTHING. The death handler on `ACataclysmPlayerCharacter` owns
+	 * that, and calls this BEFORE `RestoreHealthOnKill`: ruled 2026-09-17 under the project owner's delegation, so a kill
+	 * this heals to full leaves Wrung Out nothing to buy, and Wrung Out spends nothing at full health. A follower's kill
+	 * Death's Toll makes the character's calls it too.
 	 *
-	 * IT DOES NOT DECIDE WHETHER THIS CHARACTER KILLED ANYTHING. The death
-	 * handler on `ACataclysmPlayerCharacter` owns that, and calls this BEFORE
-	 * `RestoreHealthOnKill`: ruled 2026-09-17 under the project owner's
-	 * delegation, so a kill this heals to full leaves Wrung Out nothing to buy,
-	 * and Wrung Out spends nothing at full health.
-	 *
-	 * ASKED FOR THROUGH THE PIPELINE WITH THE ATTRIBUTE AS THE FALLBACK, as
-	 * `GainOnMinionDeath` asks and for its reason: the row carries no
-	 * condition, so it is folded into the attribute, and a zero fallback would
-	 * throw it away for an ability system with no stat line recorded.
-	 *
-	 * AND LAST BREATH'S SHARE OF CURRENT HEALTH, since the Soul Collector tree's slice 4 (2026-12-20): "Each kill
-	 * restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`. Here, so every kill
-	 * that healed before still heals: the character's own, one a row's action made, and a follower's kill Death's Toll
-	 * makes the character's. BOTH SHARES ARE OF THE HEALTH AT THE KILL, before either heals, and arrive as one
-	 * `TopUp`.
-	 *
-	 * @return the health really restored, which is zero for a character
-	 *         without either option, for one already at full health, and for one
-	 *         with no class resource attribute set
+	 * @return the health really restored, which is zero for a character without the node and for one already at full health
 	 */
 	static float RestoreHealthOnKillAtNoCost(UAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * How much of a character's CURRENT health a kill restores at no cost, in percent: the Soul Collector's Last Breath,
-	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20), which
-	 * moved Last Breath off `HealthRestoredOnKillAtNoCostStat` (a share of maximum health, the Ravager's Long Hold's).
-	 * Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
+	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20). Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
 	 */
 	static const TCHAR* HealthRestoredOnKillOfCurrentPercentStat;
 
@@ -780,6 +751,34 @@ public:
 	static float GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
 
 	/**
+	 * Pay `Stated` Fervour for a pull or push that fell short: Pulled Short of the Singularity's tree (2026-12-22). The
+	 * figure and the second between two payments are `UCataclysmEnemyMoves`'.
+	 */
+	static float GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated);
+
+	/**
+	 * Fervour for each enemy eaten: `fervour_per_enemy_eaten`. The Maw's starting node, "It generates 4 Fervour, or 8 for an
+	 * Elite, 12 for a Legendary and 20 for a Herald" (2026-12-22), one row for each rung, and Worth the Trouble's 1 a point.
+	 */
+	static const TCHAR* PerEnemyEatenStat;
+
+	/**
+	 * Fervour a second that HUNGER takes: `fervour_hunger_decay_per_second`. The Maw's starting node, "While you have this,
+	 * hunger takes 2 Fervour per second in a dungeon. Hunger is a decay of Fervour" (2026-12-22), and Used to Hunger's 0.1
+	 * less a point. A FIFTH DECAY AND ITS OWN STAT, for the reason `KillDecayPerSecondStat` gives.
+	 */
+	static const TCHAR* HungerDecayPerSecondStat;
+
+	/** Ouroboros (`TheMaw_capstone_200`): per cent of maximum health hunger takes each second, instead of Fervour. */
+	static const TCHAR* HungerTakesHealthStat;
+
+	/**
+	 * Pay the Fervour eating `Enemy` is worth, and answer what arrived. Called by `UCataclysmEating::NoteEaten`. ASKED WITH THE
+	 * ENEMY AS THE TARGET, so its rarity picks the row, and scaled by how fast the class resource generates (`GainStated`).
+	 */
+	static float GainOnEnemyEaten(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
+
+	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
 	 * held off until (`UCataclysmAbilitySystemComponent::NoteOwnKill`), with the grace asked against `Slain`.
 	 *
@@ -1102,6 +1101,18 @@ public:
 	 * @return how much Fervour really left
 	 */
 	static float MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
+
+	/**
+	 * Take away the Fervour hunger costs in a step this long, and answer what left. ALL THE TIME, BUT ONLY IN A DUNGEON, asked
+	 * as `ACataclysmPlayerController::IsInADungeon` asks it. ITS OWN FUNCTION BESIDE `MoveDecayStep`, and what that one asks
+	 * before it takes anything this asks too.
+	 *
+	 * NOTHING HOLDS IT OFF BY ITSELF. "Your Fervour starts to decay 1 second later per point" (Stoked, Afterglow) names no
+	 * class, so it holds for hunger too: for those seconds after the last enemy eaten.
+	 *
+	 * @return how much Fervour really left
+	 */
+	static float HungerStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
 
 	/**
 	 * How much Fervour a health change of this size is worth.

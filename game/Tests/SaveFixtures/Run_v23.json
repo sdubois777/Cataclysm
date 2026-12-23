@@ -204,7 +204,11 @@
 				"bIsVengefulWraith": true,
 				"bIsADemonPrince": false,
 				"bIsAVampireLord": true,
-				"bInCurrentWave": true
+				"bInCurrentWave": true,
+				"bHasSplit": true,
+				"bIsASplitHalf": true,
+				"SplitHalfHealthAdded": 37.5,
+				"LowestHealthNotedForFeedingDark": 62.5
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -266,7 +270,11 @@
 				"bIsVengefulWraith": false,
 				"bIsADemonPrince": true,
 				"bIsAVampireLord": false,
-				"bInCurrentWave": false
+				"bInCurrentWave": false,
+				"bHasSplit": false,
+				"bIsASplitHalf": false,
+				"SplitHalfHealthAdded": 0,
+				"LowestHealthNotedForFeedingDark": 100
 			}
 		],
 		"GroundItems": [

@@ -10,6 +10,7 @@
 // For whom a minion or a thrall follows, which `RefusedByARow` asks.
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 // For the attribute the duration stat is folded into. Issue #1033.
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // For refusing a corpse, which `HoldStep` does. Issue #1070.
@@ -269,7 +270,7 @@ int32 UCataclysmDebuffs::Cleanse(AActor* Character)
 
 const TCHAR* UCataclysmDebuffs::SpentOnABigHitStat = TEXT("debuff_spent_on_a_big_hit");
 
-bool UCataclysmDebuffs::RemoveTheOldest(UAbilitySystemComponent* AbilitySystem)
+bool UCataclysmDebuffs::RemoveTheOldest(UAbilitySystemComponent* AbilitySystem, FGameplayTagContainer* OutRemoved)
 {
 	if (!AbilitySystem)
 	{
@@ -306,6 +307,10 @@ bool UCataclysmDebuffs::RemoveTheOldest(UAbilitySystemComponent* AbilitySystem)
 		{
 			bRemoved |= AbilitySystem->RemoveActiveGameplayEffect(Handle);
 		}
+	}
+	if (OutRemoved && bRemoved)
+	{
+		*OutRemoved = Oldest;
 	}
 	return bRemoved;
 }
@@ -426,6 +431,18 @@ AActor* UCataclysmDebuffs::StrongestEnemyNear(const AActor* Of, const AActor* As
 TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
 															 const TArray<const AActor*>& Excluding)
 {
+	if (!Of)
+	{
+		return TArray<AActor*>();
+	}
+	TArray<const AActor*> LeftOut = Excluding;
+	LeftOut.Add(Of);
+	return EnemiesStrongestFirstAt(Of->GetActorLocation(), Asker, RadiusCm, LeftOut);
+}
+
+TArray<AActor*> UCataclysmDebuffs::EnemiesStrongestFirstAt(const FVector& Where, const AActor* Asker, float RadiusCm,
+														   const TArray<const AActor*>& Excluding)
+{
 	struct FStrength
 	{
 		AActor* Enemy = nullptr;
@@ -433,15 +450,14 @@ TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, c
 		float Health = 0.0f;
 	};
 	TArray<FStrength> Found;
-	const UWorld* World = Of ? Of->GetWorld() : nullptr;
-	if (World && Asker)
+	const UWorld* World = Asker ? Asker->GetWorld() : nullptr;
+	if (World)
 	{
-		for (AActor* Candidate :
-			 UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Where, RadiusCm))
 		{
 			// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the
 			// Death trees' slice C6e).
-			if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+			if (UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
 			{
 				continue;
 			}
@@ -1161,11 +1177,22 @@ bool UCataclysmDebuffs::HoldsImmuneAndAppliesNone(const AActor* Actor)
 bool UCataclysmDebuffs::RefusedByARow(const AActor* Instigator, const AActor* Target,
 									  const FGameplayTag& Debuff)
 {
+	// WHAT AN ATTACK LAYS BESIDE A HIT THAT THE MAW TURNED ASIDE, whatever it is: "the hit does nothing" (2026-12-22).
+	if (UCataclysmMawPrey::TurnedAHitOf(Target, Instigator))
+	{
+		return true;
+	}
 	// THE TAG FIRST, because most of what the four functions lay is asked here
 	// too and is no debuff: every buff, a stagger, a pin, a knockdown, a fear.
 	if (!IsADebuff(Debuff))
 	{
 		return false;
+	}
+	// ONE THAT EATING REMOVED A MOMENT AGO: Iron Stomach of The Maw's tree (2026-12-22). A fear, which is no debuff here and
+	// which eating removes too, asks the same in `UCataclysmSkillTemplate::IsImmuneTo`.
+	if (UCataclysmMawPrey::RefusesTheEffect(Target, Debuff))
+	{
+		return true;
 	}
 	// IMMUNE, AND LAYS NONE. Ruled 2026-10-13.
 	if (HoldsImmuneAndAppliesNone(Target) || HoldsImmuneAndAppliesNone(Instigator))

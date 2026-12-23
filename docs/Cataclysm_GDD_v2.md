@@ -317,7 +317,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 ### **Game Start**
 
-**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic, Death and War — are drawn while a tier needs no more than those: a character's first three are those three in a random order, and a tier that needs a fourth adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet"; on 2026-12-03 the owner, asked whether War should count as built now, chose "Count War as built now". A War dungeon is filled with War's own creatures, in squads led by a Centurion (`docs/Proposal_War_Creatures.md`; placed since 2026-12-12), dealing War damage. A run saved before that keeps the Cataclysms it was saved with; a character's next new run draws from the new list, because the order is worked out from the character's seed and the built list when a run begins.
+**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic, Death, War and The Void — are drawn while a tier needs no more than those: a character's first four are those four in a random order, and a tier that needs a fifth adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). The Void joined them on 2026-12-22; its dungeons hold its own Rift Duelists and Voidlings beside Demonic creatures, dealing Void damage. War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet"; on 2026-12-03 the owner, asked whether War should count as built now, chose "Count War as built now". A War dungeon is filled with War's own creatures, in squads led by a Centurion (`docs/Proposal_War_Creatures.md`; placed since 2026-12-12), dealing War damage. A run saved before a Cataclysm joined the list keeps the Cataclysms it was saved with, and so does the run after it: a loss replays them, and a win adds the first of the character's order on the new list that the won run did not face.
 
   
 
@@ -802,9 +802,11 @@ At difficulty tier 8 that puts an ordinary hit at 1,681, a Heavy Attack at 4,202
 
   
 
-**AN AURA DEALS DAMAGE ONLY IF ITS DESCRIPTION SAYS SO, AND THE FIGURE IS THEN ITS OWN.** Ruled by the owner on 2026-11-24 (issue #2875, "No damage unless stated"). An aura whose row states no Damage Percent deals none, on whichever key it sits: it is its burn, poison, curse, pull or ally bonus and nothing more. It never takes the Aura slot's 25%, which is what an aura that does state damage is typically worth. Seven auras on the Aura key state none: Exposing Light, Miasma, Undertow, Pall of Ending, Unreason, Gnawing Want and, since it was given its shape on 2026-11-25, Blood and Iron. **Conflagration states 10% of weapon damage a second**, below the 15–40% band this table gave until the owner's ruling on issue #2869 opened it to 10%. **Living Pyre**, an aura made for the Ultimate key, **states 66.67% a pulse**: the Ultimate's 400% spread over its six pulses, the owner's ruling of 2026-11-24 ("400% spread over 6 pulses"), still raised 8% by every hit its holder takes.
+**AN AURA DEALS DAMAGE ONLY IF ITS DESCRIPTION SAYS SO, AND THE FIGURE IS THEN ITS OWN.** Ruled by the owner on 2026-11-24 (issue #2875, "No damage unless stated"). An aura whose row states no Damage Percent deals none, on whichever key it sits: it is its burn, poison, curse, pull or ally bonus and nothing more. It never takes the Aura slot's 25%, which is what an aura that does state damage is typically worth. Seven auras on the Aura key state none: Exposing Light, Miasma, Feeding Dark, Pall of Ending, Unreason, Gnawing Want and, since it was given its shape on 2026-11-25, Blood and Iron. **Conflagration states 10% of weapon damage a second**, below the 15–40% band this table gave until the owner's ruling on issue #2869 opened it to 10%. **Living Pyre**, an aura made for the Ultimate key, **states 66.67% a pulse**: the Ultimate's 400% spread over its six pulses, the owner's ruling of 2026-11-24 ("400% spread over 6 pulses"), still raised 8% by every hit its holder takes.
 
 **THE THREE DAMAGE-TYPE AURAS EACH HELP THEIR SIDE DIFFERENTLY**, the owner's rulings of 2026-11-25: "I think we should avoid making all of the aura's kinda samey". **Pall of Ending** (Death): you, your minions and your allies within it deal 10% more damage, a separate multiplier ("make it 10% more and I'm good with it"), while enemies within it deal 15% less damage while they stay and for 5 seconds after they leave. **Conflagration** (Demonic): when a burning enemy dies within it, its burn passes to the nearest other enemy within 4 metres, as your burn, with the seconds it had left ("Go with A"); its allies' 8% increased damage is gone. **Blood and Iron** (War): enemies within its 10 metres lose 10% of their armour and 15% of their movement speed, and you and your allies within it cannot be slowed and move 15% faster ("Go with A"); it reserves mana while on, as every aura does. Each enemy effect and the speed last two seconds after an enemy or ally leaves. **And an immunity to Slow now does what it says**: whoever is immune to Slow ignores every movement reduction, which makes Grave Shroud's, Fevered Blood's and Living Pyre's immunity, written in their rows since they were designed, take effect.
+
+**THE VOID'S AURA IS FEEDING DARK**, the owner's choice of 2026-12-21 out of three ("Feeding Dark sound sgood"), in place of Undertow: "Open a hunger in the ground 10 meters around you. When an enemy dies within it, you recover 2% of your maximum health and the remaining cooldowns of your skills become 0.5 seconds shorter. The same happens each time a Boss within it has lost 2% of its maximum health. Reserves part of your maximum mana while active." It moves no enemy, so none of the Void's drags is made shorter by it, as every drag was by Undertow's. The health counts as a healing skill's, so Feeding Dark is the third healing skill beside Living Pyre and Blood Pyre. It does not matter who kills the enemy. A death inside a follower's ring (Hive Mind, below) pays the player, and one death pays once however many rings it is in. A Boss pays only for health it lost inside, once for each 2%, and never again for health it healed back and lost a second time; its death pays as every death does. If the aura is too strong with large groups, the half second is lowered first. **Undertow is no player's skill any more**: Ysolde the Starless, the Void's Corrupted Stalker, keeps it, in a row whose weapon type is "Stalker" (section VIII, the Corrupted Stalker).
 
 **UNDER THE RITUALIST KEYSTONE HIVE MIND EVERY FOLLOWER CARRIES A COPY OF EACH AURA THE PLAYER HAS UP**, the owner's Ritualist tree edit of 2026-12-20: "each one replicates your auras". Each copy is a separate aura source with the aura's own radius around that follower, under exactly the rules above and no exception to them, from the owner's messages that day: "the auras your minions carry stack on enemies otherwise there's no point", and "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage". **So every copy's damage pulse hits**: an enemy inside three rings takes three pulses. **A named effect or ailment is strongest-wins, as it is between any two sources**, so three Shred rings lay one Shred at its normal strength, and Blood and Iron's share is the larger rather than the sum: "We don't need to scale the effects like armor reduction and stuff". The player instigates every copy's blow. Pulls and knockbacks come once, from the player's own ring, and allies are helped once, from the player's ring. A copy stands around every follower, thralls included. `docs/DECISIONS.md`, 2026-12-20.
 
@@ -904,6 +906,7 @@ The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "
 | Ravager (436) | 2 | 2 | 3 | 3 | 4 |
 | Singularity and Saboteur (753) | 2 | 3 | 4 | 4 | 5 |
 | Necromancer (961) | 3 | 3 | 4 | 5 | 6 |
+| Avatar of Madness (1,070) | 3 | 3 | 4 | 5 | 6 |
 | Ritualist (1,278) | 3 | 3 | 4 | 5 | 6 |
 | Any class, the whole pool given to auras | 4 | 4 | 5 | 6 | 7 |
 
@@ -985,7 +988,7 @@ Those seven figures are judgements under the owner's delegation of unstated numb
 
 **The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two examples: the Masochist's Bloodletting grants a flat amount per second while the character is at or below 50% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
 
-The ten generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and the Singularity's on 2026-12-21 with its own:
+The twelve generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, the Singularity's on 2026-12-21 and The Maw's and the Avatar of Madness' on 2026-12-22 with their own:
 
   
 
@@ -1000,7 +1003,9 @@ The ten generators designed so far, one per class, each granted by that class's 
 | Soul Collector (Death) | 1 for each enemy it kills, 3 for an Elite, 5 for a Legendary, 8 for a Herald and 15 for a Boss. Enemies its minions, gadgets and traps kill count as its kills, for its Fervour and for every node of its tree that asks about a kill | Fervour decays at 5 per second once 4 seconds have passed since its last kill, or 8 seconds after it kills an Elite or stronger creature, so a pause between kills empties it |
 | Necromancer (Death) | 1 each time an enemy dies within 10 metres of it or to one of its minions | Nothing. Fervour keeps its default of not decaying, which is what lets its minions reserve it |
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
-| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |
+| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds for each enemy | Fervour decays at 5 per second after 4 seconds without either |
+| The Maw (Void) | 4 for each enemy it eats, 8 for an Elite, 12 for a Legendary and 20 for a Herald, and 3 for each of its hits on a Boss, at most twice a second | Hunger takes 2 per second all the time in a dungeon, and nothing outside one |
+| Avatar of Madness (Void) | 5 for each enemy it maddens or frightens, 1 for each blow between enemies, at most once a second for each enemy that strikes, and 1 for each of its hits on a Boss | An enemy's hit on it removes 5 Fervour, at most once a second |
 
   
 
@@ -1020,11 +1025,11 @@ The ten generators designed so far, one per class, each granted by that class's 
 
   
 
-**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, and the Singularity's alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
+**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, the Singularity's, and The Maw's hunger alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
 
   
 
-The node graphs are the ten files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity, the first of the Void's. The other 14 class trees are not designed; issue #24 covers them.
+The node graphs are the twelve files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the three of the Void's, the Singularity, The Maw and the Avatar of Madness. The other 12 class trees are not designed; issue #24 covers them.
 
   
 
@@ -1136,12 +1141,24 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 | Class | Identity |
 | :-: | :-: |
 | Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies. |
-| Avatar of Madness | Induces madness and psychic confusion. Distorts perceptions and drives enemies to hallucination, paranoia, and fear. |
-| The Maw | Consumes items and enemies for Attribute points. Rarity of consumed entity determines the reward. |
+| Avatar of Madness | Drives enemies mad and frightens them. Its enemies attack each other, and it is paid for each blow they land on one another. |
+| The Maw | Eats enemies for Fervour, and dropped pieces of Legendary or better gear for Attribute points. The rarity of what it eats determines the reward. |
 
   
 
-**The Maw's own rule and the Void Fist's Appetite add up.** As planned, The Maw eats an enemy within 3 metres that its hit leaves below 15% of its health. Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. The Maw has no passive tree yet, so nothing of its own rule is built.
+**The Maw eats an enemy within 3 metres when its hit kills it or leaves it below the eating limit, 15% of its health.** An eaten enemy dies, is the player's kill and drops its loot. Everything that raises the limit is added together, and it never goes above 50%. A Boss cannot be eaten, and neither can an enemy that takes no damage at that moment. Damage over time is not a hit, and a minion's blow is not the player's hit unless Conduit makes it count as theirs. The distance is measured from the character. An enemy behind an energy shield is eaten too, when a hit finds its health below the limit.
+
+**What The Maw eats stays in its belly as a meal for 10 seconds, each meal with its own time, and there is room for 10.** A meal is digested when its time is over, or at once when a new one finds no room; the oldest goes first. The screen shows the number and when the next one is digested. A meal that is spat out is not digested. Digesting by itself gives nothing: nodes pay health, Fervour, damage and a short increase for each meal digested, other nodes make the character tougher and stronger for each meal held, and a third group pays while the belly is empty. What a meal deals, by Bile, Spit It Out or All of It, is not a hit, and an enemy it kills is the player's kill but is not eaten. Spit It Out and All of It choose only enemies the character can see. While the belly is empty, First Bite moves the character to each enemy it eats up to 12 metres away, but not through a wall, over a chasm or out of the ring of a 1 On 1. Dying empties the belly and digests nothing.
+
+  
+
+**The Maw's own rule and the Void Fist's Appetite add up.** Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. An enemy that another effect of a hit kills below a share of its own, as Swallow, Death Sentence and Reaper's Edge do, is eaten as well when it is within reach, because the hit killed it.
+
+  
+
+**Its other keystones and choices are other ways to eat, large prey, and defence.** An enemy is also eaten without a hit: while a skill pulls it (Long Tongue), when it dies within 5 metres (Carrion), where a Movement skill ends (Jaws First), where an area skill has struck (Mouth in the Ground), and when it strikes the character while it is weak enough (Eat the Hand). An enemy that cannot be eaten outright still feeds: each 5% of a Boss's maximum health is a piece that counts as an Elite eaten (Bite Through), and a full bar eats an Elite or stronger enemy whatever its health (Bite Off More). A meal can stop a large hit (Something in the Way); a hit stopped so, or by Eat the Hand, lays no stun, no shove and no harmful effect either. And half of a hit can be put off and forgotten by eating (Swallowed Pain).
+
+**The Maw also eats gear, for ever.** Each piece of Legendary or better gear that drops has a 1.5% chance to be eaten before it reaches the floor, 4% with both nodes that raise it (Particular Taste and Taste for Gold). It gives points in one random attribute: a Legendary piece 1, a Mythical 2, an Ascendant 3 and a Cataclysmic 4. The screen names the piece and the attribute. What a creature, a reward or the last boss's hoard drops can be eaten; what a player puts down cannot, and neither can what a floor lays out again when a saved walk is taken up. The points count only while The Maw is the character's Void class, but they are never lost: a reset of the attributes does not touch them, and the character sheet shows them apart from those spent.
 
   
 
@@ -1591,7 +1608,7 @@ These are the three classes the vertical slice needs, because a damage type unlo
 
   
 
-**Ritualist.** The caster of the three and the only one with an energy shield. The Saboteur deploys objects that sit where they are put; the Ritualist commands things that were alive, and in the case of possession, things that still belong to the enemy. Frailest health, largest mana pool, the only meaningful mana regeneration, slowest on foot, no armor and no evasion. It survives at range and behind what it summons rather than by being hard to hit. Its health is low deliberately: attributes, gear and multiclassing all scale it.
+**Ritualist.** The caster of the three and the only one of them with an energy shield. The Saboteur deploys objects that sit where they are put; the Ritualist commands things that were alive, and in the case of possession, things that still belong to the enemy. Frailest health, largest mana pool, the only meaningful mana regeneration, slowest on foot, no armor and no evasion. It survives at range and behind what it summons rather than by being hard to hit. Its health is low deliberately: attributes, gear and multiclassing all scale it.
 
   
 
@@ -1663,27 +1680,28 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 
-### **The First Void Class Stat Line**
+### **The Void Class Stat Lines**
 
-The Singularity, added on 2026-12-21, before its passive tree. The other two Void classes, the Avatar of Madness and The Maw, get their lines together with their trees. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on this line**, because the Singularity is the first of the Void's three classes.
+The Singularity, added on 2026-12-21, before its passive tree, and The Maw and the Avatar of Madness, each added on 2026-12-22 with its own. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on the Singularity's line**, because the Singularity is the first of the Void's three classes.
 
 
 
-| Stat | Singularity |
-| :-- | :-: |
-| Maximum Health | 1,694 |
-| Maximum Mana | 753 |
-| Maximum Energy Shield | 0 |
-| Health Regeneration | 15.85 |
-| Mana Regeneration | 10.9 |
-| Armor | 267.5 |
-| Evasion | 0 |
-| Damage Reduction | 0 |
-| Crowd Control Resistance | 14.9 |
-| Critical Strike Multiplier | 150% |
-| Area of Effect | 110% |
-| Movement Speed | 3.8 |
-| Class Resource | 100 |
+| Stat | Singularity | The Maw | Avatar of Madness |
+| :-- | :-: | :-: | :-: |
+| Maximum Health | 1,694 | 1,709 | 1,169 |
+| Maximum Mana | 753 | 644 | 1,070 |
+| Maximum Energy Shield | 0 | 0 | 520 |
+| Energy Shield Regeneration | 0 | 0 | 104 |
+| Health Regeneration | 15.85 | 15.85 | 15.85 |
+| Mana Regeneration | 10.9 | 10.9 | 21.6 |
+| Armor | 267.5 | 0 | 0 |
+| Evasion | 0 | 0 | 0 |
+| Damage Reduction | 0 | 4.97% | 0 |
+| Crowd Control Resistance | 14.9 | 0 | 0 |
+| Critical Strike Multiplier | 150% | 150% | 150% |
+| Area of Effect | 110% | 100% | 100% |
+| Movement Speed | 3.8 | 4.3 | 4.2 |
+| Class Resource | 100 | 100 | 100 |
 
 
 
@@ -1691,7 +1709,15 @@ The Singularity, added on 2026-12-21, before its passive tree. The other two Voi
 
 
 
-**Every number is a first guess**, decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class. Nobody has played it. `docs/DECISIONS.md` (2026-12-21) has a reason for each and the pages read.
+**The Maw.** It has to stand within three metres of what it eats. So it has more health than the default line, nearly 5% damage reduction and it is quick on foot. It also has the Ravager's and the Berserker's Life Leech, 2.98%, which this table has no row for. It refuses armor, evasion and energy shield; its tree adds some of the first two.
+
+
+
+**Avatar of Madness.** It keeps its distance from enemies that attack whoever is nearest, so it is faster on foot than the other classes that cast. It has less health than the default line, and an energy shield, which starts to refill after 3 seconds without damage: a madness lasts 3 seconds, and enemies that attack each other do not attack the player. It has the largest mana pool after the Ritualist's and twice the Singularity's mana regeneration. It refuses armor, evasion, damage reduction and leech.
+
+
+
+**Every number is a first guess.** The Singularity's were decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class; The Maw's four stand on the page the owner approved on 2026-12-22, and the Avatar of Madness' six were decided like the Singularity's. Nobody has played it. `docs/DECISIONS.md` has the reasons and the pages read (2026-12-21 and 2026-12-22).
 
 
 
@@ -2039,7 +2065,7 @@ Energy shield is a distinct defence with its own rules, not a second health bar.
 
   
 
-Most classes have no energy shield at all. It is given to classes that thematically warrant it, such as casters.
+Most classes have no energy shield at all. It is given to classes that thematically warrant it, such as casters: the Ritualist and the Avatar of Madness.
 
   
 
@@ -2284,7 +2310,8 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | :-- | :-- |
 | Damage over time, with no cap on it | The damage |
 | A strength with a cap, such as a slow | The strength up to that cap, then the duration instead |
-| No strength axis at all, such as Madness | The duration |
+| No strength axis at all, such as Stun | The duration |
+| Madness | Nothing. A madness lasts its 3 seconds, or the seconds a skill states, however high the chance |
 
   
 
@@ -2300,7 +2327,7 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | Burn | 25 damage a second for 4 seconds | The damage |
 | Void Splinter | 1% of current health per second over 4 seconds | The damage |
 | Necrosis | 10 damage a second for 10 seconds, and denies the target all healing for that time, dealing the denied amount as damage over the following 5 seconds | The damage. The healing denial is already total, so magnitude extends the duration rather than raising it |
-| Madness | The enemy attacks anything nearby, friend or foe, for 3 seconds | The duration |
+| Madness | The enemy attacks anything nearby, friend or foe, for 3 seconds | Nothing |
 | Cripple | Reduces the enemy's movement and attack speed by 30% for 4 seconds | The reduction, to a cap of 80%, then the duration |
 | Shred | Reduces the enemy's resistance by 10 for 6 seconds | The reduction, until that resistance reaches zero, then the duration |
 | Weaken | Reduces the enemy's damage by 20% for 5 seconds | The reduction, to a cap of 80%, then the duration |
@@ -2343,7 +2370,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Stun is the one effect whose scaling stops dead at its cap**, and that is deliberate. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
+**Stun and Madness are the two effects whose scaling stops dead at their cap**, and that is deliberate. A madness lasts its 3 seconds however high the chance, the project owner's answer of 2026-12-22. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
 
   
 
@@ -2363,7 +2390,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Chance to apply is already all three levers.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
+**For Cripple, Weaken and Shred, chance to apply is already all three levers. For Madness it is only the chance.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. A madness has no magnitude and lasts its 3 seconds, so a chance to madden above 100% gives nothing. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
 
   
 
@@ -3037,7 +3064,53 @@ of its uses.
 
   
 
-**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once.
+**A character with the Avatar of Madness' Broken Mind gives a Boss stacks instead.** Each time that character would madden
+a Boss, the Boss gains one stack, at most one a second. At 5 stacks they are used up, and the Boss's next attack also
+strikes the Boss itself for three times that attack's damage, whether or not it hits anybody, but for at most 5% of its
+maximum health. It still attacks the player: nothing holds it out of its own fight. The number of stacks stands above its
+health bar. With Laughing Last an enemy that is no Boss gains stacks too while it refuses a madness, 3 stacks are enough for
+all of them, and only a Boss has the limit of 5%.
+
+  
+
+**"The strongest enemy" is the one of the highest rarity, then the one with the most health now, then the nearest.** The Avatar
+of Madness' Voices, First Glance and Steady Voice each madden it without a roll. With Broken Mind or Laughing Last that is a
+Boss, when one is among them and can gain a stack.
+
+  
+
+**"You madden an enemy" and "a blow between enemies" each mean one thing.** You madden an enemy when a madness starts on it
+by your doing or your minions', whichever skill, item or passive laid it. A blow between enemies is a hit of one enemy on
+another while one of the two is mad because of you, and also a hit of an enemy on itself. A tick of damage over time is none.
+What an enemy loses to such a blow counts as experience for the skill whose hit caused the madness. An enemy that dies from
+one is your kill only with Whose Kill, and it is then a kill without a skill: no melee, ranged or spell kill.
+
+  
+
+**Five things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
+mad enemy strikes itself and nobody else. Else each of the two enemies of Folie à Deux attacks the other. Else it attacks whoever
+taunts it. Else a mad enemy attacks whom Point the Finger names,
+and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
+chooses the character, not even one that taunts it, and it stands still when nobody else is near. With One of Them the same holds
+for an enemy that is not mad, while a mad one is within 10 metres of the character and the character has not hit it for 4 seconds;
+a Boss still attacks. An attack already begun still lands where it was aimed.
+
+**In that tree the character has "hit" an enemy when a blow or a projectile of a skill or of the basic attack struck it.** A tick of
+damage over time, a pulse of an aura and a blow returned for a blow taken are no hits; with Reciprocity a returned blow is one.
+
+**No madness that picks one enemy goes through a wall.** Delirium, Contagious, The Voices, Folie à Deux and the starting node's hit
+that kills each pass over an enemy behind one. Nobody Spared reaches every enemy within its 4 metres, walls or not.
+
+  
+
+**A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
+"increased duration". Only a choice of the Avatar of Madness' tree that says so does: Folie à Deux for two enemies, and Falling
+Further In, which keeps every enemy within 10 metres mad until the character's Fervour is empty. The project owner, 2026-12-22. **The
+Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.
+
+  
+
+**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once. **With the Avatar of Madness' Fight, Not Flight a hit on a feared enemy turns the fear into a madness for the time the fear had left**; the 5 seconds go on as they began. With its Run each madness the character would cause is a fear instead.
 
   
 
@@ -3088,7 +3161,7 @@ of its uses.
 
   
 
-**The pulls that four nodes of the Singularity's tree add are the second exception.** Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21. The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
+**The pulls that five nodes of the Singularity's tree add are the second exception.** The starting node, Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21, and the starting node's pull, 1 metre for each enemy the basic attack hits, at most once every 2 seconds for each enemy, on 2026-12-22: "Yes, pull". The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
 
   
 
@@ -3100,7 +3173,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. Some pulls can land often as well: Death Grip and the Void Warhammer's Weight pull on every blow their user lands, the Void Fist's Beckon is a Heavy with no cooldown that drags the enemy it strikes, the Specials Gallows Chain, Dark Star and Snare Line pull whatever they catch, and the Void Spear's Anchor, ready again after 0.9 seconds, drags the enemies around the one it catches. The Void Whip pulls oftenest: its Ultimate Many Arms nine times in 4 seconds, its Heavy Crack Together with no cooldown, its Special Snatch again after 1.4 seconds. The halving above is what holds all of these, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow, the aura of the Void's Corrupted Stalker, pulls. Some pulls can land often as well: Death Grip and the Void Warhammer's Weight pull on every blow their user lands, the Void Fist's Beckon is a Heavy with no cooldown that drags the enemy it strikes, the Specials Gallows Chain, Dark Star and Snare Line pull whatever they catch, and the Void Spear's Anchor, ready again after 0.9 seconds, drags the enemies around the one it catches. The Void Whip pulls oftenest: its Ultimate Many Arms nine times in 4 seconds, its Heavy Crack Together with no cooldown, its Special Snatch again after 1.4 seconds. The halving above is what holds all of these, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 
@@ -5112,6 +5185,10 @@ The over-corruption mechanic in section VII works offline in full, because the d
 
   
 
+**It can have a skill no player has.** A row of the weapon skills whose weapon type is "Stalker" takes the place of the players' row of the same damage type and slot in a Stalker's kit, and no player's list shows it. There is one: Undertow, the Void's aura until 2026-12-22, which drags every enemy within 8 metres 2 metres closer every 6 seconds. The owner's page of 2026-12-21 let Ysolde the Starless keep it.
+
+  
+
 **How often it appears: one dungeon in twenty.** Every dungeon has an independent 5% chance of carrying this modifier, whatever its Cataclysm Type and whatever fills its modifier slots; it is never drawn into a slot, and it still adds its weight of 20 to the dungeon's Modifier Score — the project owner's decision of 2026-09-05, recorded in `docs/DECISIONS.md` under "2026-09-05 (recorded 2026-10-24) — The Corrupted Stalker is granted by a flat 5% chance on any dungeon, outside the modifier slots".
 
   
@@ -6316,6 +6393,29 @@ done now btw, I just wanted to clarify it all before we got too far ahead". `doc
   
 
 This is the opposite of dungeon modifiers, which do carry a score. That difference is deliberate. A dungeon modifier is environmental and applies to everything inside the dungeon, so a score is the only way its difficulty is expressed at all. An enemy modifier is already expressed by what it does.
+
+  
+
+### **The Void's enemy modifiers**
+
+All nine work since 2026-12-22. Touch of Nothing is the ninth; its sentence says all of it. A creature that takes no
+hostile action does none of them. When one dies or is taken as a thrall, its field and its echoes end, and a rift or a
+patch it left stays for its own time, as Lingering Decay's zones do. A Gatekeeper and a Cataclysm's own boss
+never draw Void Twin, because each is the only one of its kind on its floor.
+
+| Modifier | What it does |
+|---|---|
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life: a Common of its kind stands beside it and each has half of the health that was left. The copy pays nothing |
+| Void Rift | Every 6 seconds, with a player within 20 metres, a 2 metre circle is drawn at the player's feet. A second later a rift opens there for 5 seconds and deals half of one of its hits each second |
+| Nullification Field | A 4 metre ring stands round it for 4 seconds, then is gone for 4. Inside it a player can use only the basic attack |
+| Crawling Insanity | Its hits inflict madness for 3 seconds, inside the 5 second limit that stun and fear share |
+| Echoes of the Void | 25% of the health taken from it is dealt back to whoever took it 3 seconds later, as Void damage their defences reduce. It cannot kill the player |
+| All Consuming | Its hits lay Void Splinter at the strength of 2 stacks: 2% of current health each second for 4 seconds |
+| Corrupted | Every 5 seconds, with a player within 20 metres, it leaves a 3 metre patch at its feet for 10 seconds: a tenth of one of its hits each second, and only the basic attack in it |
+| Event Horizon | At its death a hole stands for 5 seconds. Every drop within 6 metres is drawn to it and destroyed when it closes. Nothing but a drop is touched |
+
+**A maddened player with no living minion can use only the basic attack**, whatever maddened them. With a minion, the
+minion turns on them. `docs/DECISIONS.md`, 2026-12-22.
 
   
 
@@ -8432,7 +8532,7 @@ add are about one in fifteen of its depth.
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the
   0.053 are fitted to that one character (`docs/DECISIONS.md`, 2026-12-18). The five: ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
-  the fight's length. It holds in every arena of all three Cataclysms, at both rungs. So Death's boss, now the Gatekeeper
+  the fight's length. It holds in every arena of every Cataclysm, at both rungs. So Death's boss, now the Gatekeeper
   of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
   Gatekeeper's fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the

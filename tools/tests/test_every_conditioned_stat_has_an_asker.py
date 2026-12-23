@@ -151,7 +151,12 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # Reaper's Due.
     # STILL 58 WITH THE OWNER'S MASOCHIST TREE EDIT (the same day): `nova_damage_of_missing_health` left the code, which no
     # row stated, and `fervour_held_counts_twice_up_to` (Low Life) came.
-    assert sizes["ConditionedProbes"] == 58, sizes
+    # 60 SINCE THE MAW'S TREE (2026-12-22): `fervour_per_enemy_eaten`, by the rarity of what it eats, and
+    # `fervour_hunger_decay_per_second`, for that same enchantment.
+    # 63 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): `madness_chance` (Bad Company, Wear It Down),
+    # `fervour_per_enemy_maddened` (Great Minds, Taste of Fear) and `enemy_blow_damage` (Drag Them Down).
+    # 65 WITH THE REST OF THE MAW'S TREE, THE SAME DAY: `meals_per_enemy_eaten` (Rich Meat) and `walks_through_enemies` (Lean).
+    assert sizes["ConditionedProbes"] == 65, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes

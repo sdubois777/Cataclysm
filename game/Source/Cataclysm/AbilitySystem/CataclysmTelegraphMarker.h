@@ -360,6 +360,20 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	bool bIsAuraRing = false;
 
+	/**
+	 * Whether this warns of an attack that has not landed yet. False for an aura's ring, for ground that is hurting now, and
+	 * for a circle or a lane drawn with `bWarnsOfAnAttack` false. Read by `AnAttackOfIsMarked`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	bool bIsAnAttacksWarning = false;
+
+	/**
+	 * Whether a warning of an attack of `Creature`'s own is on the ground now, whoever drew it: its brain, the creature
+	 * itself or a modifier it carries. For Never Lets Go (2026-12-22), "unless it is preparing an attack marked on the
+	 * ground". A lobbed shot's circle stays until the shot lands, so it answers true until then.
+	 */
+	static bool AnAttackOfIsMarked(const AActor* Creature);
+
 	/** An aura ring's middle colour, sRGB hex; empty for every other marker. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	FString AuraColourHex;

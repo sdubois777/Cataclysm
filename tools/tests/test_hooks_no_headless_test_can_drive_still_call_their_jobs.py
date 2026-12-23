@@ -99,11 +99,39 @@ HOOKS = {
                 "kill generator, 2026-11-24). Deleting it leaves the pool "
                 "never draining between kills, while each test of the decay, "
                 "which calls the step directly, still passes",
+            "UCataclysmAreaStrikes::StandingStillDraws":
+                "the enemies within 10 metres drawn to a player who stands "
+                "still, the Singularity's Fixed Star (2026-12-22). Without "
+                "the call nobody is drawn, while its test, which calls the "
+                "step directly, still passes",
+            "UCataclysmOrbit::Step":
+                "who holds the Singularity's Orbit, and the caught shots that "
+                "damage the first enemy within 3 metres (2026-12-22). Without "
+                "the call no shot is ever caught",
             "UCataclysmFervour::MoveDecayStep":
                 "the Fervour a Singularity loses once 4 seconds have passed "
                 "since it last moved an enemy or hit a Boss (the Singularity's "
                 "tree, 2026-12-21). Without the call its pool never empties by "
                 "itself",
+            "UCataclysmFervour::HungerStep":
+                "the 2 Fervour a second hunger takes from a Maw in a dungeon "
+                "(The Maw's tree, 2026-12-22). Without the call its pool "
+                "never empties by itself, while its test, which calls the "
+                "step directly, still passes",
+            "UCataclysmBelly::Step":
+                "the time of the meals in a Maw's belly, and the digesting of "
+                "those whose time is over (The Maw's tree, step 2, "
+                "2026-12-22). Without the call no meal is ever digested by "
+                "itself",
+            "UCataclysmBelly::ActStep":
+                "what a Maw does by itself: All of It, Jaws of the Abyss and "
+                "Drawn Breath (the same step). Without the call none of the "
+                "three does anything",
+            "UCataclysmMawPrey::Step":
+                "what a Maw's skills have pulled, the mouths its area skills "
+                "opened and its walking through enemies (The Maw's tree, step "
+                "3, 2026-12-22). Without the call Long Tongue and Mouth in the "
+                "Ground eat nobody and Lean opens no way",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "
@@ -257,6 +285,9 @@ HOOKS = {
             "UCataclysmSkillTemplate::NoteKill":
                 "telling the killer's running skills that it killed something, "
                 "which is what feeds the Axe's Butcher's Heat, issue #37",
+            "UCataclysmMadnessSpread::NoteDeath":
+                "a mad enemy's death maddening the nearest (Contagious) and ending the madness of the other of the two "
+                "that fight only each other (Folie a Deux), 2026-12-22",
             "UCataclysmEnemyModifiers::NoteDeathOfACarrier":
                 "Death's Final Curse cursing the player, a creature Shadow Step hid "
                 "being shown as it falls, and one Spectral Shift had out of existence "
@@ -456,6 +487,9 @@ HOOKS = {
                 "announcing a creature's telegraphed ability as a skill "
                 "used, which the movement state reads to know when a "
                 "creature last attacked, issue #41",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": set(),
     },
@@ -466,6 +500,9 @@ HOOKS = {
             "UCataclysmCombatEvents::NoteCreatureAbility":
                 "announcing a creature's ability with no wind-up as a "
                 "skill used, issue #41",
+            "UCataclysmCombatEvents::NoteCreatureBeginsAttack":
+                "announcing a creature beginning an attack, wound up or not, "
+                "which its voice begins with, issue #2817",
             "UCataclysmCombatEvents::NoteWarning":
                 "announcing a wound-up attack that marked nothing on the "
                 "ground, which plays the cast sound, issue #2817",
@@ -475,6 +512,9 @@ HOOKS = {
             "UCataclysmMinionThreat::NoteAttackBegun":
                 "the minion threat table hearing an attack begun at the "
                 "player or one of its minions as its wind-up starts, 2026-12-09",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": {
             "UCataclysmCombatEvents::In",
@@ -519,6 +559,13 @@ HOOKS = {
             "UCataclysmShoulderThrough::Step":
                 "Shoulder Through: walking into an enemy pushes it aside and "
                 "strikes it, issue #1515",
+            "UCataclysmNeverLetsGo::Step":
+                "Never Lets Go: walking away from an enemy that carries the "
+                "player's Cripple drags it along, 2026-12-22",
+            # A member call, written with its brackets.
+            "StepUltimateCooldown()":
+                "Thronged: the Ultimate's cooldown held still on every frame, so "
+                "the skill bar's tenths do not move to and fro, 2026-12-22",
             # Issue #2805: what the player can see of the floor, for the map Tab
             # shows. A member call, written with its brackets.
             "RefreshFloorMapSeen()":
@@ -531,6 +578,8 @@ HOOKS = {
         },
         "questions": {
             "UCataclysmMovementSkill::AdvanceDirectionFor",
+            # Whose Ultimate's cooldown the job above holds still.
+            "UCataclysmTargeting::AbilitySystemOf",
             # Whether the player is feared, and which way it walks them: the
             # JOB is the engine's AddMovementInput beside them. Fear, 2026-09-25.
             "UCataclysmFear::FleeDirectionFor",

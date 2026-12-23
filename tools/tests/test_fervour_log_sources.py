@@ -42,7 +42,12 @@ EXEMPT_FILES = {
 # payment (`FCataclysmWarFervour::LoseFromPool`), which names its source as every other write does.
 # 27 SINCE THE SINGULARITY'S TREE, 2026-12-21: its decay (`UCataclysmFervour::MoveDecayStep`), logged as "decay after a
 # move".
-WRITES_FOUND = 27
+# 28 SINCE THE FILM OF THE DEMONIC DAGGER'S SKILLS, 2026-12-22: it fills the pool before each take (`Stage` in
+# CataclysmSkillFilm.cpp), in a development build only.
+# 29 SINCE THE MAW'S TREE, the same day: its hunger (`UCataclysmFervour::HungerStep`), logged as "hunger".
+# 30 SINCE THE AVATAR OF MADNESS (the same day): what an enemy's hit takes, `UCataclysmMadness::NoteHitTaken`.
+# 31 SINCE ITS STEP 4: the fall of a full bar, `UCataclysmMadnessFear::Fall`, logged as "falling further in".
+WRITES_FOUND = 31
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

@@ -37,8 +37,13 @@ The five of the Dagger, 2026-12-22, brought three and a movement mode:
 - `SwapsWithEnemy=1` on a swap: its other half is the enemy nearest the aim (Trade Places).
 - `Mode=Inside`: into an enemy's body for as long as the key is held, then out through its back (Under Its Skin).
 
+The aura, the same day, brought three, stated together (Feeding Dark):
+
+- `DeathHealthPercent=<percent>` and `DeathCooldownSeconds=<seconds>` on an Aura: what each death inside it pays its holder.
+- `BossHealthStepPercent=<percent>` beside them: the share of its maximum health a Boss loses inside it for the same.
+
 EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal groups `Cataclysm.VoidSkillCode`,
-`Cataclysm.VoidFistAndSpear`, `Cataclysm.VoidWandWhipDagger` and `Cataclysm.VoidDagger`.
+`Cataclysm.VoidFistAndSpear`, `Cataclysm.VoidWandWhipDagger`, `Cataclysm.VoidDagger` and `Cataclysm.FeedingDark`.
 """
 
 from __future__ import annotations
@@ -104,6 +109,8 @@ UNDER_ITS_SKIN = "Mode=Inside; Range=10; Radius=6; Duration=2; MinDamagePercent=
 #: The three cells of the Dagger that needed code.
 DAGGER_CELLS = {"Hollow Edge": HOLLOW_EDGE, "Trade Places": TRADE_PLACES, "Under Its Skin": UNDER_ITS_SKIN}
 
+FEEDING_DARK = "Radius=10; Interval=1; DeathHealthPercent=2; DeathCooldownSeconds=0.5; BossHealthStepPercent=2"
+
 #: The keys these changes added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
     "PullsToLandingPoint": {"Projectile"},
@@ -120,6 +127,9 @@ NEW_KEYS = {
     "HitsAgainPercent": {"SelfBuff"},
     "HitsAgainAfter": {"SelfBuff"},
     "SwapsWithEnemy": {"Movement"},
+    "DeathHealthPercent": {"Aura"},
+    "DeathCooldownSeconds": {"Aura"},
+    "BossHealthStepPercent": {"Aura"},
 }
 
 PULLED = "Range=14; Radius=10; Speed=0; ForcedMovement=Pull"
@@ -132,6 +142,7 @@ NEIGHBOURS_NEED = "PullsNeighboursWithin needs a ForcedMovement naming Pull, and
 FARTHEST_NEEDS = "PullsToFarthest needs a ForcedMovement naming Pull and more than one target"
 ALONG_NEEDS = "TakesEnemiesAlong needs Mode=Blink and a Radius above nought"
 AGAIN_NEEDS = "HitsAgainPercent and HitsAgainAfter are stated together"
+FED_NEEDS = "DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together"
 TRADE_NEEDS = "SwapsWithEnemy needs Mode=Swap and a Range above nought"
 INSIDE_NEEDS = "Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought"
 
@@ -172,6 +183,9 @@ def refused(text: str, shape: str) -> str:
     (HOLLOW_EDGE, "SelfBuff", "HitsAgainAfter", "1.5"),
     (TRADE_PLACES, "Movement", "SwapsWithEnemy", "1"),
     (UNDER_ITS_SKIN, "Movement", "Mode", "Inside"),
+    (FEEDING_DARK, "Aura", "DeathHealthPercent", "2"),
+    (FEEDING_DARK, "Aura", "DeathCooldownSeconds", "0.5"),
+    (FEEDING_DARK, "Aura", "BossHealthStepPercent", "2"),
 ])
 def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
     assert parse(text, shape)[key] == value
@@ -186,8 +200,9 @@ def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
         assert "".join(re.findall(r'"([^"]*)"', typed)) == cell, name
 
 
-@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS, DAGGER_CELLS],
-                         ids=["Fist and Spear", "Wand and Whip", "Dagger"])
+@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS, DAGGER_CELLS,
+                                   {"Feeding Dark": FEEDING_DARK}],
+                         ids=["Fist and Spear", "Wand and Whip", "Dagger", "the aura"])
 def test_the_cells_of_each_later_weapon_here_are_the_rows_own(cells):
     assert cells_of_the_table(cells) == cells
 
@@ -252,6 +267,16 @@ def test_the_cells_of_each_later_weapon_here_are_the_rows_own(cells):
     ("Duration=8; HitsAgainPercent=30; HitsAgainAfter=0", "SelfBuff", "HitsAgainAfter=0 must be above nought"),
     ("Duration=8; HitsAgainPercent=30", "SelfBuff", AGAIN_NEEDS),
     ("Duration=8; HitsAgainAfter=1.5", "SelfBuff", AGAIN_NEEDS),
+    # The aura's.
+    ("Radius=10; DeathHealthPercent=0; DeathCooldownSeconds=0.5; BossHealthStepPercent=2", "Aura",
+     "DeathHealthPercent=0 must be above nought"),
+    ("Radius=10; DeathHealthPercent=2; DeathCooldownSeconds=-1; BossHealthStepPercent=2", "Aura",
+     "DeathCooldownSeconds=-1 must be above nought"),
+    ("Radius=10; DeathHealthPercent=2; DeathCooldownSeconds=0.5; BossHealthStepPercent=0", "Aura",
+     "BossHealthStepPercent=0 must be above nought"),
+    ("Radius=10; DeathHealthPercent=2", "Aura", FED_NEEDS),
+    ("Radius=10; DeathHealthPercent=2; DeathCooldownSeconds=0.5", "Aura", FED_NEEDS),
+    ("Radius=10; DeathCooldownSeconds=0.5; BossHealthStepPercent=2", "Aura", FED_NEEDS),
     ("Mode=Swap; Range=12; SwapsWithEnemy=0", "Movement", "SwapsWithEnemy=0 must be 1"),
     ("Mode=Blink; Range=12; SwapsWithEnemy=1", "Movement", TRADE_NEEDS),
     ("Mode=Swap; SwapsWithEnemy=1", "Movement", TRADE_NEEDS),
@@ -276,7 +301,7 @@ def test_the_controls_of_the_refusals_are_accepted_without_the_new_keys():
                         ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile"),
                         (CURSE, "Debuff"), ("Radius=5; MaxTargets=1; ForcedMovement=Pull", "Strike"),
                         ("Mode=Leap; Range=10; Radius=5", "Movement"), ("Mode=Blink; Range=10", "Movement"),
-                        ("Mode=Swap; Range=12", "Movement")):
+                        ("Mode=Swap; Range=12", "Movement"), ("Radius=10", "Aura")):
         assert not NEW_KEYS.keys() & parse(text, shape).keys()
 
 
@@ -317,6 +342,8 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
                     "SilenceSeconds=%s must be above nought", "FearSeconds=%s must be above nought",
                     "PullsToFarthest=%s must be 1", "TakesEnemiesAlong=%s must be 1", FARTHEST_NEEDS, ALONG_NEEDS,
                     "HitsAgainPercent=%s must be above nought", "HitsAgainAfter=%s must be above nought",
+                    "DeathHealthPercent=%s must be above nought", "DeathCooldownSeconds=%s must be above nought",
+                    "BossHealthStepPercent=%s must be above nought", FED_NEEDS,
                     "SwapsWithEnemy=%s must be 1", AGAIN_NEEDS, TRADE_NEEDS, INSIDE_NEEDS,
                     "StrikesAgainAfter repeats one blow",
                     "GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought"):

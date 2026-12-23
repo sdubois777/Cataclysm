@@ -109,10 +109,10 @@ GDD = DOCS / "Cataclysm_GDD_v2.md"
 #: `Soul_Collector_Class_Tree_Final.json`, which `tree_path` spells.
 #:
 #: THE SINGULARITY JOINED ON 2026-12-21, the first Void class with a tree,
-#: approved by the project owner that day.
+#: approved by the project owner that day. AND THE AVATAR OF MADNESS ON 2026-12-22, approved that day.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
                "Ritualist", "Soul Collector", "Necromancer", "Shadow",
-               "Singularity")
+               "Singularity", "The Maw", "Avatar of Madness")
 
 #: The tree issue #63 added, and the one the Phase 1 vertical slice needs.
 DEMONIC_TREE = "Masochist"
@@ -332,7 +332,14 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 118 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Saturation's, Mechanical Familiar's, Army of One's and
 # Synchronized's "no more than once a second", the word as ordinary English, and Coordinated Strike's "8% more damage per
 # point", a magnitude, so this count rises by five and the two below by one.
-STRINGS_CONTAINING_THE_WORD = 118
+# 115 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go's and Headlong's "more damage", Thronged's
+# "5 less Fervour" and Nothing Stops It's "no more than once" are gone, and Thronged's "six enemies or more" is new.
+# 123 SINCE THE MAW'S TREE (2026-12-22): eight. Three are magnitudes: No Getting Up's "1.5% less damage", Strong
+# Constitution's "4% less long" and the option Everything at Once's "10% more damage". The other five are a smaller or
+# larger plain number, such as "0.1 less Fervour", or ordinary English, such as "less than 30 Fervour".
+# 129 SINCE THE AVATAR OF MADNESS' TREE (the same day): six of its strings hold the word, all as
+# ordinary English: "0.5 more Fervour" twice, "0.5 less Fervour", "5 more in each second", "50 or more" and "more than 6 metres".
+STRINGS_CONTAINING_THE_WORD = 129
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -346,7 +353,10 @@ STRINGS_CONTAINING_THE_WORD = 118
 # 46 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): the seven that STRINGS_CONTAINING_THE_WORD names.
 # 47 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike's "8% more damage", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 47
+# 45 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go's "20% more damage" and Headlong's "50% more
+# damage", as STRINGS_CONTAINING_THE_WORD says.
+# 48 SINCE THE MAW'S TREE (the same day): its three, as STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 48
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -442,7 +452,11 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike, whose gadget "also attacks that enemy for 8%
 # more damage per point". A separate multiplier: the approved sentence says "more", and the engine multiplies that one
 # attack by it.
-NODES_RELYING_ON_THE_WIDENED_RULE = 26
+# 25 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): its choice at 25 points, whose two "more damage" are gone.
+# 28 SINCE THE MAW'S TREE (the same day), by the sentences the owner approved: No Getting Up, whose enemies "deal 1.5%
+# less damage to you per point"; Strong Constitution, "last 4% less long"; and the choice at 100 points, whose Everything
+# at Once deals "10% more damage" for each meal.
+NODES_RELYING_ON_THE_WIDENED_RULE = 28
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
@@ -1223,8 +1237,29 @@ def test_no_death_vow_promises_a_stat_this_game_does_not_have():
 # ---------------------------------------------------------------------------
 
 def test_the_first_void_tree_exists_under_its_class_name():
-    """The Void's other two classes have no tree yet, so a Void character's points go here or nowhere."""
+    """The Void's three classes, in the order they were built."""
     assert load("Singularity")["metadata"]["name"] == "Singularity Class Tree"
+    assert load("Avatar of Madness")["metadata"]["name"] == "Avatar of Madness Class Tree"
+
+
+def test_the_maws_tree_exists_under_its_class_name():
+    """The metadata name is the class's, space included, as `UCataclysmCharacterCreation::ClassesByDamageType` spells it."""
+    assert load("The Maw")["metadata"]["name"] == "The Maw Class Tree"
+    assert tree_path("The Maw").name == "The_Maw_Class_Tree_Final.json"
+
+
+def test_the_maws_generator_says_what_fills_it_and_what_empties_it():
+    """The same question for The Maw, whose generator is eating and whose decay is hunger. The figures stand in the design
+    document's generator table too, so a change to one alone fails."""
+    text = [n["data"]["description"] for n in load("The Maw")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert "It generates 4 Fervour, or 8 for an Elite, 12 for a Legendary and 20 for a Herald." in text, text
+    assert "Your hits on a Boss generate 3 each, at most twice a second." in text, text
+    assert "hunger takes 2 Fervour per second in a dungeon" in text, text
+
+    document = " ".join(GDD.read_text(encoding="utf-8").split())
+    assert ("| The Maw (Void) | 4 for each enemy it eats, 8 for an Elite, 12 for a Legendary and 20 for a Herald, and 3 "
+            "for each of its hits on a Boss, at most twice a second | Hunger takes 2 per second all the time in a dungeon, "
+            "and nothing outside one |") in document
 
 
 def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
@@ -1232,13 +1267,29 @@ def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
     they_empty` asks of the Ravager. The same figures stand in the design document's generator table, so both are
     read here: a change to one alone fails."""
     text = [n["data"]["description"] for n in load("Singularity")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert ("Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds for each enemy."
+            in text), text
     assert "generates 2 Fervour, at most once a second for each enemy" in text, text
     assert "Your hits on a Boss generate 1 each" in text, text
     assert "decays at 5 per second after 4 seconds without either" in text, text
 
     document = " ".join(GDD.read_text(encoding="utf-8").split())
     assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
-            "of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |") in document
+            "of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds "
+            "for each enemy | Fervour decays at 5 per second after 4 seconds without either |") in document
+
+
+def test_the_avatars_generator_says_what_fills_it_and_what_empties_it():
+    """Its first node and the design document's generator table state the same figures."""
+    text = [n["data"]["description"] for n in load("Avatar of Madness")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert ("Each enemy you madden or frighten generates 5 Fervour, each blow between enemies 1, at most once a second for "
+            "each enemy that strikes, and each of your hits on a Boss 1." in text), text
+    assert "an enemy's hit on you removes 5 Fervour, at most once a second" in text, text
+
+    document = " ".join(GDD.read_text(encoding="utf-8").split())
+    assert ("| Avatar of Madness (Void) | 5 for each enemy it maddens or frightens, 1 for each blow between enemies, at most "
+            "once a second for each enemy that strikes, and 1 for each of its hits on a Boss | An enemy's hit on it removes 5 "
+            "Fervour, at most once a second |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

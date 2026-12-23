@@ -1267,11 +1267,11 @@
           },
           {
             "name": "Never Lets Go",
-            "description": "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20% more damage to Crippled enemies."
+            "description": "Enemies you hit are Crippled for 4 seconds. When you walk away from an enemy within 4 metres that carries your Cripple, it is dragged along at the same distance, unless it is preparing an attack marked on the ground. A Movement skill leaves it behind."
           },
           {
             "name": "Headlong",
-            "description": "+25% increased Movement Speed. Your first melee attack after moving 5 metres deals 50% more damage."
+            "description": "Each melee attack reaches 1 metre further for every 2 metres you have moved on foot since your last one, up to 5 metres. Movement skills get no extra reach."
           }
         ],
         "selectedOption": null,
@@ -1302,7 +1302,7 @@
         "options": [
           {
             "name": "Rendering Blows",
-            "description": "Every third melee hit on the same enemy removes 20% of its Armor for 6 seconds."
+            "description": "Every third melee hit on the same enemy removes half its Armor for 6 seconds, and for those 6 seconds you have that Armor yourself."
           },
           {
             "name": "Nothing Wasted",
@@ -1310,7 +1310,7 @@
           },
           {
             "name": "Long Hold",
-            "description": "Killing an enemy restores 1% of your maximum health for each enemy within 4 metres of you."
+            "description": "While an enemy is within 4 metres of you, half of what each hit would take from your health is held back, up to half your maximum health. Each kill removes held-back damage worth 2% of your maximum health for every enemy within 4 metres. Once no enemy is that close, the rest is taken from you over 4 seconds, and that can kill you."
           }
         ],
         "selectedOption": null,
@@ -1345,7 +1345,7 @@
           },
           {
             "name": "Thronged",
-            "description": "Your Ultimate costs 5 less Fervour for each enemy within 4 metres of you when you use it."
+            "description": "Your Ultimate's cooldown no longer runs down by itself. Once the Ultimate has ended, every enemy within 4 metres of you takes half a second off it each second, up to 3 seconds for six enemies or more."
           },
           {
             "name": "Shoulder Through",
@@ -1388,7 +1388,7 @@
           },
           {
             "name": "Nothing Stops It",
-            "description": "A single hit that would kill you leaves you at 1 health instead, and you take no damage for 2 seconds. This happens no more than once every 20 seconds."
+            "description": "If your Ultimate is ready and you can pay for it, a single hit that would kill you uses it at once instead: you are left at 1 health and take no damage for 3 seconds."
           }
         ],
         "selectedOption": null,

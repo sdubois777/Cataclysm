@@ -3,7 +3,8 @@
 FOUR CHECKS, EACH OF SOMETHING THE ENGINE TESTS CANNOT SEE WITHOUT A WINDOW.
 
 1. Every entry `ACataclysmCorruptedStalkerCharacter::Entries` authors with `KitEntry` names a weapon and a damage type
-   whose five weapon rows and Aura row in `game/Data/WeaponSkills.csv` all carry a name and a shape. A row with no
+   whose five weapon rows and Aura row in `game/Data/WeaponSkills.csv` all carry a name and a shape. The Aura row is the
+   Stalker's own where its damage type has one (Undertow, 2026-12-22), and the shared one otherwise. A row with no
    shape is one the Stalker's brain skips, so an entry pointing at an incomplete kit would fight with fewer skills
    and nothing would say so until a window ran.
 2. No row laying Necrosis says its target cannot be healed, or names a potion. The owner ruled on 2026-11-17 that "a
@@ -26,10 +27,16 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
+import sys
 
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+
+import generate_datatables as gen  # noqa: E402
+
 TABLE = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 CLASS_TABLE = REPO_ROOT / "game" / "Data" / "ClassStats.csv"
 STALKER_CPP = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
@@ -83,14 +90,28 @@ def test_the_six_kit_entries_are_read():
 def test_each_kit_entry_wears_a_complete_kit(rows, entry):
     damage, name, weapon, _ = entry
     by_slot = {r["Slot"]: r for r in rows if r["DamageType"] == damage and r["WeaponType"] == weapon}
-    by_slot["Aura"] = next((r for r in rows if r["DamageType"] == damage and r["WeaponType"] == "All"
-                            and r["Slot"] == "Aura"), None)
+    auras = {r["WeaponType"]: r for r in rows if r["DamageType"] == damage and r["Slot"] == "Aura"}
+    by_slot["Aura"] = auras.get(gen.STALKERS_OWN_SKILL, auras.get(gen.WEAPON_INDEPENDENT_SKILL))
     for slot in (*KIT_SLOTS, "Aura"):
         row = by_slot.get(slot)
         assert row is not None, f"{name} carries a {damage} {weapon}, and the table has no {slot} row for it"
         assert row["SkillName"].strip() and row["Shape"].strip(), (
             f"{name} carries a {damage} {weapon}, and its {slot} row {row['Name']} has no name or no shape, so "
             f"its brain would skip that slot")
+
+
+def test_the_only_row_a_stalker_has_of_its_own_is_the_voids_aura(rows):
+    """Undertow, which left the players' kit on 2026-12-22 and stays with Ysolde, the entry whose kit is the Void's."""
+    own = [(r["Name"], r["SkillName"]) for r in rows if r["WeaponType"] == gen.STALKERS_OWN_SKILL]
+    assert own == [("Void_Stalker_Aura", "Undertow")]
+    assert [r["Name"] for r in rows if r["SkillName"] == "Undertow"] == ["Void_Stalker_Aura"]
+
+
+def test_the_game_calls_a_stalkers_own_row_what_the_generator_calls_it():
+    source = STALKER_CPP.parents[1] / "AbilitySystem" / "CataclysmWeaponSkills.cpp"
+    if not source.is_file():
+        pytest.skip(f"{source.name} is not present")
+    assert f'StalkersOwn = TEXT("{gen.STALKERS_OWN_SKILL}")' in source.read_text(encoding="utf-8")
 
 
 def test_a_kit_entry_names_its_class_exactly_when_that_class_has_a_line():

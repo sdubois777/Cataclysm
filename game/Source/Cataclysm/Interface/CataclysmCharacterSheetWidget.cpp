@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmCharacterSheetWidget.h"
+#include "Items/CataclysmMawGear.h"
 
 #include "AbilitySystemComponent.h"
 #include "Components/Button.h"
@@ -282,24 +283,23 @@ void UCataclysmCharacterSheetWidget::WriteStatus()
 			continue;
 		}
 
-		const int32 Spent = State
-			? State->GetSpentAttributePoints().PointsIn(Names[Index])
-			: 0;
+		// WITH WHAT THE MAW ATE, while it counts (2026-12-22): what the attribute does is worked out from both.
+		const int32 Points = State ? State->AttributePointsThatCount().PointsIn(Names[Index]) : 0;
 
 		// UNAVAILABLE WHEN THERE IS NOTHING TO SPEND, rather than hidden. A
 		// player with no points still has to be able to read what they have put
 		// into each attribute, and a list that changed length as points were
 		// earned would move every button under the cursor.
 		Button->SetChoice(AttributeButtonName(Names[Index]),
-						  FText::FromString(FString::Printf(
-							  TEXT("%s %d"), *Names[Index], Spent)),
-						  /*bChosen*/ Spent > 0,
+						  // WHAT THE MAW ATE IS SAID APART FROM WHAT WAS SPENT (2026-12-22).
+						  FText::FromString(UCataclysmMawGear::SheetText(State, Names[Index])),
+						  /*bChosen*/ Points > 0,
 						  /*bAvailable*/ Unspent > 0);
 
 		// AND WHAT THE ATTRIBUTE DOES, ON HOVER: per point, and what these points give now. Issue #2815. Written
 		// whenever the sheet is, so a spend moves the figures with it.
 		Button->SetToolTipText(FText::FromString(UCataclysmCharacterSheetLayout::AttributeTooltipFor(
-			Names[Index], ShownAbilitySystem(), Spent)));
+			Names[Index], ShownAbilitySystem(), Points)));
 	}
 }
 

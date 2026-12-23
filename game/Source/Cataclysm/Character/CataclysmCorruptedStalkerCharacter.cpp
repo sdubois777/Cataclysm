@@ -383,8 +383,11 @@ bool ACataclysmCorruptedStalkerCharacter::WearTheBuild(const FCataclysmStalkerEn
 	// from 416.1 to 0 and crit from 0 to 5.
 	bHoldsAPlayerBuild = true;
 	BasicAttack = UCataclysmWeaponSkills::BasicAttackFor(UCataclysmItemModifiers::LoadBaseTable(), Entry.WeaponType);
-	Skills = UCataclysmWeaponSkills::SkillsFor(UCataclysmWeaponSkills::LoadGeneratedTable(), Entry.WeaponType,
-											   Entry.DamageType.ToString());
+	// THE WEAPON'S SKILLS, AND A STALKER'S OWN IN PLACE OF THEM WHERE A ROW STATES ONE: Ysolde's Undertow.
+	const UDataTable* SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
+	Skills = UCataclysmWeaponSkills::WithAStalkersOwn(
+		SkillTable, Entry.DamageType.ToString(),
+		UCataclysmWeaponSkills::SkillsFor(SkillTable, Entry.WeaponType, Entry.DamageType.ToString()));
 	WornEntryName = Entry.Name;
 
 	// AND IT DEALS ITS ENTRY'S DAMAGE TYPE, as the corrupted former character wearing that build: a Void entry's blows
@@ -544,6 +547,11 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		Choice.MinRangeCm = bMay ? Nearest : 1.0f;
 		Choice.MaxRangeCm = bMay ? Farthest : 0.0f;
 		Choice.Shape = Skill ? Skill->Shape : ECataclysmSkillShape::None;
+		// THE SKILL'S OWN PERCENTAGE. Its aura is switched on and is no attack.
+		if (Skill && Slot != ECataclysmAbilitySlot::Aura)
+		{
+			Choice.DamagePercent = Skill->DamagePercent >= 0.0f ? Skill->DamagePercent : Numbers.DamagePercent;
+		}
 		Choice.CooldownSeconds = Skill
 			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, EffectiveTags) : 0.0f;
 		// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, WAITS ITS USE TIME instead: its Use Time times this
@@ -694,7 +702,7 @@ void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FV
 
 void ACataclysmCorruptedStalkerCharacter::AttackTarget(AActor* Target)
 {
-	if (!bHoldsAPlayerBuild || BasicAttack.Slot == ECataclysmAbilitySlot::None || !Target)
+	if (!bHoldsAPlayerBuild || BasicAttack.Slot == ECataclysmAbilitySlot::None || !Target || Target == this)
 	{
 		Super::AttackTarget(Target);
 		return;

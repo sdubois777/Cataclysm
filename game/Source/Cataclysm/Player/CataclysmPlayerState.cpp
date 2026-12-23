@@ -15,6 +15,7 @@
 #include "Character/CataclysmSkillLevels.h"
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Items/CataclysmMawGear.h"
 // For a passive node's own MaxPoints, which decides whether choosing a capstone
 // option still has a point to put in. Issue #1075.
 #include "Data/CataclysmDataRows.h"
@@ -74,6 +75,7 @@ void ACataclysmPlayerState::GetLifetimeReplicatedProps(
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACataclysmPlayerState, SpentAttributePoints);
+	DOREPLIFETIME(ACataclysmPlayerState, EatenAttributePoints);
 	DOREPLIFETIME(ACataclysmPlayerState, CharacterLevel);
 	DOREPLIFETIME(ACataclysmPlayerState, ExperienceIntoLevel);
 	DOREPLIFETIME(ACataclysmPlayerState, RunKills);
@@ -369,10 +371,48 @@ void ACataclysmPlayerState::SetLifetimeKills(int32 Kills)
 int32 ACataclysmPlayerState::AttributePointsAvailable() const
 {
 	// THE LEVEL AND NOTHING ELSE. `docs/Cataclysm_GDD_v2.md` names two sources,
-	// "1 attribute point per level" and the Maw, which "consumes items and
-	// enemies for Attribute points". The Maw does not exist, so a term for it
-	// here would be a number nobody chose. Issue #50.
+	// "1 attribute point per level" and the gear The Maw eats, whose points go
+	// into an attribute by themselves and are never a player's to spend. Issue #50.
 	return GetCharacterLevel();
+}
+
+FCataclysmAttributePoints ACataclysmPlayerState::AttributePointsThatCount() const
+{
+	FCataclysmAttributePoints Together = SpentAttributePoints;
+	if (EatenAttributePoints.Total() > 0 && UCataclysmMawGear::Counts(this))
+	{
+		for (const FString& Name : FCataclysmAttributePoints::Names())
+		{
+			Together.AddTo(Name, EatenAttributePoints.PointsIn(Name));
+		}
+	}
+	return Together;
+}
+
+void ACataclysmPlayerState::EatAttributePoints(const FString& Attribute, int32 Count, const FString& PieceName)
+{
+	if (Count <= 0 || !EatenAttributePoints.AddTo(Attribute, Count))
+	{
+		return;
+	}
+	const FString Line = FString::Printf(TEXT("Ate %s: +%d %s"), *PieceName, Count, *Attribute);
+	GearEatenLines.Emplace(Line, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f);
+	UE_LOG(LogCataclysm, Log, TEXT("The Maw: %s. %d points eaten in all."), *Line, EatenAttributePoints.Total());
+	RefreshCharacterStats();
+	UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::CharacterBuildChanged);
+}
+
+FString ACataclysmPlayerState::GearEatenLineAt(float WorldSeconds) const
+{
+	TArray<FString> Shown;
+	for (const TPair<FString, float>& Each : GearEatenLines)
+	{
+		if (WorldSeconds >= Each.Value && WorldSeconds - Each.Value <= UCataclysmMawGear::LineSeconds)
+		{
+			Shown.Add(Each.Key);
+		}
+	}
+	return FString::Join(Shown, TEXT(". "));
 }
 
 int32 ACataclysmPlayerState::AttributePointsUnspent() const

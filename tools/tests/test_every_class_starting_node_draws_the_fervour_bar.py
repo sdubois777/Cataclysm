@@ -42,7 +42,7 @@ def listed(path: pathlib.Path, function: str) -> list[str]:
 def gain_stats() -> set[str]:
     fervour = SOURCE / "CataclysmFervour.cpp"
     war = SOURCE / "CataclysmWarFervour.cpp"
-    names = constants(fervour) | constants(war)
+    names = constants(fervour) | constants(war) | constants(SOURCE / "CataclysmMadness.cpp")
     found = set()
     for path, function in ((fervour, "UCataclysmFervour::GainStats"), (war, "FCataclysmWarFervour::GainStats")):
         for constant in listed(path, function):

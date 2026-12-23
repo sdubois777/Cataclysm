@@ -58,6 +58,31 @@ TOO_GENERAL_TO_READ_BACKWARDS = {
 
 #: (node, option, condition): how a sentence that says the condition's words carries it without that condition.
 EXPRESSED_ANOTHER_WAY = {
+    # WHAT AN ENEMY ASKS BEFORE IT ATTACKS, the Avatar of Madness' step 4: the stat is the 4 seconds.
+    ("AvatarofMadness_capstone_200", "3", "mad_enemy_near"):
+        "One of Them's mad enemy within 10 metres is counted where each enemy chooses (UCataclysmMadnessFear::DoesNotNotice, 2026-12-22)",
+    # WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the Singularity's stage 3: the 2 metres say who else it reaches.
+    ("Singularity_keystone_a_kB", "0", "target_neighbours_at_least"):
+        "Shared Burden's 'every other enemy within 2 metres of it' is who takes the share (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_keystone_a_kC", "0", "target_neighbours_at_least"):
+        "Common Fate's 'every other enemy within 2 metres of it' is who suffers the same (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_keystone_b_kC", "0", "target_neighbours_at_least"):
+        "Lens' 'the most other enemies within 2 metres of it' is what its shots compare (ACataclysmProjectile, 2026-12-22)",
+    ("Singularity_capstone_25", "3", "target_neighbours_at_least"):
+        "Pressed Too Close's 'for each other enemy within 2 metres of it' sizes the chance (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_capstone_100", "3", "target_neighbours_at_least"):
+        "Slow Crush's 'for each other enemy within 2 metres of it' sizes the damage (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_capstone_200", "3", "target_neighbours_at_least"):
+        "One Body's 'every other enemy within 2 metres of it' is who the hit also strikes (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_keystone_c_kB", "0", "target_neighbours_at_least"):
+        "A Crowd of One says what counts as a neighbour; its stat, lone_enemy_counts_as_a_crowd, raises the count the "
+        "condition reads (UCataclysmNeighbours::Count, 2026-12-22)",
+    ("Singularity_keystone_a_kA", "0", "target_neighbours_at_least"):
+        "Crushed Together's 'for each other enemy within 2 metres of it' is a count that sizes its damage once the enemy "
+        "has stopped (UCataclysmEnemyMoves::Settle, 2026-12-22), not a condition on a stat",
+    ("Singularity_keystone_c_kB", "0", "target_stands_alone"):
+        "A Crowd of One's 'any enemy with no other enemy within 4 metres of it' is asked by the same function, "
+        "UCataclysmNeighbours::CountsAsACrowd (2026-12-22)",
     ("Berserker_dw_005", "0", "dual_wielding"):
         "Relentless' 'Dual wield only' is carried by its row's 'in_frenzy': Frenzy begins only for a character the "
         "dual_wielding condition holds for (Berserker_dw_001's frenzy_on_full_fervour), so a row under in_frenzy "
@@ -184,15 +209,62 @@ EXPRESSED_ANOTHER_WAY = {
         "condition",
     ("Singularity_basic_b_b1", "0", "target_rarity_is"):
         "What Is Left's 'Each enemy you kill' names every kill, not a rarity: mana on the kill event with no condition",
+    ("Singularity_basic_a_stem0", "0", "target_has_another_enemy_within_metres"):
+        "Shoulder to Shoulder's 'has another enemy within 2 metres of it' is asked by target_neighbours_at_least, whose "
+        "distance is that tree's own 2 metres",
     ("Singularity_basic_b_b2", "0", "target_within_metres"):
         "The Gap It Left's 'within 4 metres of an enemy you killed' is a distance from the killed enemy and not from you, "
         "target_near_your_kill_within_seconds",
+    ("AvatarofMadness_basic_c_a2", "0", "target_rarity_at_least"):
+        "Stare It Down's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
     ("Singularity_basic_c_a2", "0", "target_rarity_at_least"):
         "One to Face's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
         "opponent_rarity_at_least",
     ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
         "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
         "taken, attacker_beyond_metres",
+    # THE MAW'S TREE, step 1 (2026-12-22).
+    ("TheMaw_basic_c_stem2", "0", "target_rarity_at_least"):
+        "Wrestler's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
+    ("TheMaw_basic_c_b2", "0", "target_rarity_at_least"):
+        "Red to the Wrists' 'while an Elite or stronger enemy is within 15 metres of you' is who stands near, "
+        "enemy_of_rarity_in_reach",
+    ("TheMaw_basic_c_c0", "0", "target_rarity_at_least"):
+        "Loud Eater's 'after you eat an Elite or stronger enemy' is what was eaten, ate_an_elite_within_seconds",
+    ("TheMaw_basic_d_c1", "0", "target_within_metres"):
+        "Come Closer's 'Damage Reduction against enemies within 3 metres of you' is the attacker's distance on a blow taken, "
+        "opponent_within_metres",
+    # AND ITS STEP 2, THE BELLY (the same day).
+    ("TheMaw_capstone_200", "1", "target_health_below"):
+        "Jaws of the Abyss' 'every enemy below your eating limit' is what eating asks (UCataclysmEating::EatOutright)",
+    ("TheMaw_capstone_25", "2", "target_neighbours_at_least"):
+        "Spit It Out's 'every enemy within 2 metres of it' is where the meal lands (UCataclysmBelly::NoteSkillUse)",
+    ("TheMaw_capstone_25", "2", "target_rarity_at_least"):
+        "Spit It Out's 'when the meal was an Elite or stronger' is kept with the meal (FCataclysmMeal::bOfAnElite)",
+    ("TheMaw_capstone_200", "2", "meals_held_at_least"):
+        "All of It's 'when there are 10 meals in your belly' is asked before they are spat out (UCataclysmBelly::SpitAll)",
+    ("TheMaw_capstone_25", "3", "belly_empty"):
+        "First Bite's 'while your belly is empty' is asked where the reach is worked out (UCataclysmEating::ReachMetres)",
+    # AND ITS STEP 3, THE OTHER KEYSTONES AND CHOICES (the same day).
+    ("TheMaw_capstone_100", "2", "target_rarity_at_least"):
+        "Bite Off More's 'an Elite or stronger enemy' is asked where the hit is heard (UCataclysmMawPrey::NoteHit)",
+    ("TheMaw_capstone_50", "2", "target_neighbours_at_least"):
+        "Mouth in the Ground's 'within 2 metres of its centre' is how wide a mouth eats (UCataclysmMawPrey::Step)",
+    ("TheMaw_capstone_50", "2", "target_health_below"):
+        "Mouth in the Ground's 'every enemy below your eating limit' is what eating asks (UCataclysmEating::EatOutright)",
+    ("TheMaw_keystone_c_kB", "0", "target_rarity_at_least"):
+        "Gnaw's 'an Elite or stronger enemy' is asked where the hit is heard (UCataclysmMawPrey::NoteHit)",
+    ("TheMaw_keystone_c_kC", "0", "target_rarity_at_least"):
+        "They Watched's 'an Elite or stronger enemy' is the one eaten (UCataclysmMawPrey::NoteEaten)",
+    ("TheMaw_keystone_d_kC", "0", "target_health_below"):
+        "Eat the Hand's 'an enemy below your eating limit' is what eating asks (UCataclysmMawPrey::TurnsTheHitAside)",
+    ("TheMaw_keystone_spine_002", "0", "meals_held_at_least"):
+        "Rich Meat's '2 separate meals in your belly' is what an Elite becomes, a figure and no condition",
+    ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
+        "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
+        "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",
     ("SoulCollector_basic_b_a0", "0", "seconds_after_kill"):
         "Kill Chain's 'within 2 seconds of each other' is its stacks' 2-second life (own_stacks, StackSeconds 2)",
     ("SoulCollector_basic_c_b0", "0", "target_in_your_siphon"):

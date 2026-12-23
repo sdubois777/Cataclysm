@@ -1049,7 +1049,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPlaguePitMadnessTest,
 	"Cataclysm.Remains.PlaguePitPassesAMadnessForTheSecondsItHadLeft",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** A Madness passed runs the 2 seconds it had left. At 100 it runs 2 x 100. Until 2026-12-03 it ran its row's 3 x 100. */
+/**
+ * A Madness passed runs the 2 seconds it had left, at a magnitude of 100 too: no magnitude lengthens a madness, the Avatar of
+ * Madness' rule of 2026-12-22. Until then it ran 2 x 100 at 100, and until 2026-12-03 its row's 3 x 100.
+ */
 bool FCataclysmRemainsPlaguePitMadnessTest::RunTest(const FString&)
 {
 	using namespace CataclysmRemainsTest;
@@ -1065,7 +1068,7 @@ bool FCataclysmRemainsPlaguePitMadnessTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**the passed Madness runs the 2 seconds it had left**"), Pass.OnPassed.Seconds, PassedSecondsLeft,
 			  0.05f);
-	TestEqual(TEXT("CONTROL: laid at 100 it runs 2 x 100"), Pass.OnAtAHundred.Seconds, 200.0f, 0.1f);
+	TestEqual(TEXT("**and laid at 100 it runs the same 2**"), Pass.OnAtAHundred.Seconds, PassedSecondsLeft, 0.05f);
 	return true;
 }
 

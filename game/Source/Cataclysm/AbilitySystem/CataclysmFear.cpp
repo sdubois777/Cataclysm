@@ -5,6 +5,8 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -26,6 +28,7 @@ FGameplayTag UCataclysmFear::FearImmuneTag()
 bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds,
 							   const FVector& From)
 {
+	const float SecondsAsked = Seconds;
 	ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(Target);
 	if (!Character || Seconds <= 0.0f)
 	{
@@ -78,6 +81,7 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 		return false;
 	}
 	OpenTheSharedWindow(Instigator, Target);
+	UCataclysmMadness::NoteFrightened(Instigator, Target);
 
 	// AND IT IS CROWD CONTROL APPLIED, for the rows that read that event.
 	if (UCataclysmAbilitySystemComponent* Applier = Cast<UCataclysmAbilitySystemComponent>(
@@ -87,6 +91,11 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 	}
 	// AND THE CHARACTER IT LANDED ON RECEIVED IT, the War trees' slice E1 (2026-11-27).
 	UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/false);
+	// COMMON FATE, the Singularity's tree (2026-12-22): every other enemy near it is frightened too, from the same place.
+	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked, &From](AActor* Near)
+	{
+		ApplyFear(Instigator, Near, SecondsAsked, From);
+	});
 	return true;
 }
 

@@ -11,12 +11,15 @@ past it into a multiplier on magnitude, so 800% chance applies the effect every
 hit at eight times its strength. Chance is therefore already both levers at once.
 
 AND THE ROLL-OVER RULE IS THE SECOND HALF. `game/Data/StatusEffects.csv`
-describes each of the four, and three of them say the same thing:
+describes each of the four, and Cripple and Weaken say the same thing:
 
     Magnitude raises the reduction to a cap of 80%, then extends the duration
     instead.
 
-So magnitude past a cap becomes duration. Chance is all three levers.
+So magnitude past a cap becomes duration, and Shred's does once the resistance is
+gone. Chance is all three levers. NOT FOR MADNESS since 2026-12-22, when the
+project owner gave it a fixed length: a madness lasts its 3 seconds, and a chance
+to madden above 100% gives nothing.
 
 WHAT THIS SCRIPT MEASURES. How much ailment chance a character can actually
 reach, and how much is needed to fill each ailment's magnitude cap. If the second
@@ -278,8 +281,8 @@ def what_a_magnitude_affix_would_add(rows: dict[str, str]) -> None:
         if base is None:
             print(f"  {name:<9} has no magnitude at all, so a magnitude affix "
                   f"would have nothing to")
-            print(f"  {'':<9} scale, and a duration affix would do what this "
-                  f"ailment's magnitude does.")
+            print(f"  {'':<9} scale, and its length is fixed by the owner's "
+                  f"answer of 2026-12-22.")
             continue
         value, is_percent = base
         at_affix_ceiling = value * from_affixes / af.AILMENT_CHANCE_CAP
@@ -299,7 +302,8 @@ def what_a_magnitude_affix_would_add(rows: dict[str, str]) -> None:
               f"({at_2h / cap:.2f}x with a two-handed weapon). A few sockets "
               f"take it past.")
     print()
-    print("  THE CONCLUSION. Chance to apply is already three levers in one:")
+    print("  THE CONCLUSION, which leaves Madness out since its length is fixed.")
+    print("  Chance to apply is already three levers in one:")
     print("  chance up to 100%, magnitude above that, and duration above the")
     print("  magnitude cap. A magnitude affix would raise a number that is")
     print("  already capped, so it would be worth nothing to any build past the")

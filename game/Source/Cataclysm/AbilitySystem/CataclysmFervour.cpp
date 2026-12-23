@@ -9,6 +9,10 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmBelly.h"
+#include "AbilitySystem/CataclysmEating.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For whether a running buff holds Fervour from decay. Issue #2885, N8.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -49,8 +53,6 @@ const TCHAR* UCataclysmFervour::HealthRestoredOnKillStat =
 const TCHAR* UCataclysmFervour::IncreasedDamageBoughtPerExtraEnemyHitStat =
 	TEXT("increased_damage_bought_per_extra_enemy_hit");
 const TCHAR* UCataclysmFervour::PerEnemyHitStat = TEXT("fervour_per_enemy_hit");
-const TCHAR* UCataclysmFervour::HealthRestoredOnKillAtNoCostStat =
-	TEXT("health_restored_on_kill_at_no_cost");
 const TCHAR* UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat =
 	TEXT("health_restored_on_kill_of_current_percent");
 const TCHAR* UCataclysmFervour::DecayGraceSecondsStat =
@@ -66,6 +68,9 @@ const TCHAR* UCataclysmFervour::KillDecayGraceSecondsStat = TEXT("fervour_kill_d
 const TCHAR* UCataclysmFervour::PerEnemyMovedStat = TEXT("fervour_per_enemy_moved");
 const TCHAR* UCataclysmFervour::MoveDecayPerSecondStat = TEXT("fervour_move_decay_per_second");
 const TCHAR* UCataclysmFervour::MoveDecayGraceSecondsStat = TEXT("fervour_move_decay_grace_seconds");
+const TCHAR* UCataclysmFervour::PerEnemyEatenStat = TEXT("fervour_per_enemy_eaten");
+const TCHAR* UCataclysmFervour::HungerTakesHealthStat = TEXT("hunger_takes_health_percent_per_second");
+const TCHAR* UCataclysmFervour::HungerDecayPerSecondStat = TEXT("fervour_hunger_decay_per_second");
 const TCHAR* UCataclysmFervour::DecayFloorPercentStat = TEXT("fervour_decay_floor_percent");
 const TCHAR* UCataclysmFervour::OverflowAttackSpeedSecondsStat = TEXT("fervour_overflow_attack_speed_seconds");
 const TCHAR* UCataclysmFervour::KillChainSecondsStat = TEXT("kill_chain_seconds");
@@ -202,7 +207,8 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	const UCataclysmClassResourceAttributeSet* Resource =
 		AbilitySystem ? AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
-	if (!Resource || Change <= 0.0f)
+	// AND NOTHING WHILE THE BAR FALLS: "you gain none until it is empty" (Falling Further In, 2026-12-22), so nothing overflows.
+	if (!Resource || Change <= 0.0f || UCataclysmMadnessFear::IsFalling(AbilitySystem))
 	{
 		return 0.0f;
 	}
@@ -231,7 +237,9 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	}
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Added);
-	return AbilitySystem->GetNumericAttribute(Pool) - Before;
+	const float Gained = AbilitySystem->GetNumericAttribute(Pool) - Before;
+	UCataclysmMadnessFear::FallsOnceFull(Cast<UCataclysmAbilitySystemComponent>(AbilitySystem));
+	return Gained;
 }
 
 FGameplayTag UCataclysmFervour::LeechTag()
@@ -384,7 +392,10 @@ const TArray<const TCHAR*>& UCataclysmFervour::GainStats()
 											   PerCastStat,		  OnDroppingLowStat, FromMinionsStat,
 											   OnMinionDeathStat, PerEnemyInReachStat, PerEnemyHitStat,
 											   OnEnemyDeathNearbyStat, PerKillStat,		 PerEnemyMovedStat,
-											   OnFarEnemyDeathToAFollowerStat};
+											   OnFarEnemyDeathToAFollowerStat, PerEnemyEatenStat,
+											   UCataclysmMadness::FervourPerMaddenedStat,
+											   UCataclysmMadness::FervourPerBlowStat,
+											   UCataclysmMadness::FervourPerDeathStat};
 	return Stats;
 }
 
@@ -1046,26 +1057,18 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 		return 0.0f;
 	}
 
-	const UCataclysmClassResourceAttributeSet* Resource =
-		AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>();
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Resource || !Cataclysm)
+	if (!Cataclysm)
 	{
-		// No class resource set means no attribute to hold the option, which is
-		// every enemy.
 		return 0.0f;
 	}
 
-	// THE OPTIONS FIRST, BECAUSE THEY REFUSE ALMOST EVERYONE. Zero for every
-	// character without Long Hold or Last Breath, so nobody else reads their
-	// health on a kill.
-	const float OfMaximum = FMath::Max(0.0f, Cataclysm->StatForSkill(
-		FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(),
-		Resource->GetHealthRestoredOnKillAtNoCost()));
+	// THE NODE FIRST, BECAUSE IT REFUSES ALMOST EVERYONE. Zero for every
+	// character without Last Breath, so nobody else reads their health on a kill.
 	const float OfCurrent = FMath::Max(0.0f, Cataclysm->StatForSkill(
 		FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f));
-	if (OfMaximum <= 0.0f && OfCurrent <= 0.0f)
+	if (OfCurrent <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -1081,11 +1084,9 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 	}
 
 	// `TopUp`, FOR THE REASON `RestoreHealthOnKill` GIVES: the same ceiling and
-	// the same received-healing reductions as every other restoration. Long
-	// Hold's share of maximum and Last Breath's of the health held at the kill,
-	// as one restoration.
-	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth,
-								  Maximum * OfMaximum / 100.0f + Before * OfCurrent / 100.0f);
+	// the same received-healing reductions as every other restoration. A share
+	// of the health held at the kill.
+	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth, Before * OfCurrent / 100.0f);
 
 	return AbilitySystem->GetNumericAttribute(Health) - Before;
 }
@@ -1941,6 +1942,134 @@ float UCataclysmFervour::GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem
 	// SUMMED IN THE FERVOUR LOG AS A PER-SECOND SOURCE, since a steady pull pays for each of a pack every second.
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy moved"), /*bPerSecond=*/true);
 	return GainStated(AbilitySystem, PerMove);
+}
+
+float UCataclysmFervour::GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated)
+{
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a move falling short"), /*bPerSecond=*/true);
+	return GainStated(AbilitySystem, Stated);
+}
+
+float UCataclysmFervour::GainOnEnemyEaten(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || !Cataclysm->GetSet<UCataclysmClassResourceAttributeSet>())
+	{
+		return 0.0f;
+	}
+	const float PerEnemy = Cataclysm->StatForSkill(FName(PerEnemyEatenStat),
+												   FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f,
+												   false, Enemy);
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy eaten"));
+	return GainStated(AbilitySystem, PerEnemy);
+}
+
+float UCataclysmFervour::HungerStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep)
+{
+	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || SecondsInStep <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// NOT A CREATURE HOLDING A PLAYER BUILD, as in `KillDecayStep`.
+	if (const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Cataclysm->GetAvatarActor());
+		Enemy && Enemy->bHoldsAPlayerBuild)
+	{
+		return 0.0f;
+	}
+
+	const UCataclysmClassResourceAttributeSet* Resource = Cataclysm->GetSet<UCataclysmClassResourceAttributeSet>();
+	if (!Resource)
+	{
+		return 0.0f;
+	}
+
+	// THE TWO RATES FIRST, the questions that refuse every character without The Maw's starting node. OUROBOROS'S IS ASKED BY
+	// ITSELF: it is no decay of Fervour, so nothing that slows or stops a decay may stop it.
+	const float PerSecond = Cataclysm->StatForSkill(FName(HungerDecayPerSecondStat), FGameplayTagContainer(), 0.0f);
+	const float HealthShare = Cataclysm->StatForSkill(FName(HungerTakesHealthStat), FGameplayTagContainer(), 0.0f);
+	if (PerSecond <= 0.0f && HealthShare <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// AND ONLY IN A DUNGEON.
+	const UWorld* World = Cataclysm->GetWorld();
+	if (!World || !World->GetAuthGameMode<ACataclysmDungeonGameMode>())
+	{
+		return 0.0f;
+	}
+
+	// OUROBOROS: "Hunger takes 2% of your maximum health per second instead of Fervour, and each second counts as digesting a
+	// meal. Hunger cannot kill you." NEITHER DAMAGE NOR A COST: health is written, as regeneration writes it, and nothing is
+	// told.
+	if (HealthShare > 0.0f)
+	{
+		if (UCataclysmSkillEffects::IsDead(Cataclysm->GetAvatarActor()))
+		{
+			return 0.0f;
+		}
+		const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+		const float Held = Cataclysm->GetNumericAttribute(Health);
+		const float Loses = Cataclysm->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+			* HealthShare / 100.0f * SecondsInStep;
+		if (Held > 1.0f)
+		{
+			Cataclysm->SetNumericAttributeBase(Health, FMath::Max(1.0f, Held - Loses));
+		}
+		UCataclysmBelly::NoteHungerTookHealth(Cataclysm, SecondsInStep);
+		return 0.0f;
+	}
+
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Before = Cataclysm->GetNumericAttribute(Pool);
+	if (Before <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// HELD ONLY FOR STOKED'S AND AFTERGLOW'S SECONDS after the last enemy eaten.
+	const float Since = UCataclysmEating::SecondsSinceEaten(Cataclysm);
+	if (Since >= 0.0f && Since < DecayStartsLaterBySeconds(Cataclysm))
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE A BUFF THAT HOLDS FERVOUR RUNS, as `DecayStep` and `KillDecayStep` ask it.
+	if (UCataclysmSkillTemplate::ARunningBuffHoldsFervour(Cataclysm->GetAvatarActor()))
+	{
+		return 0.0f;
+	}
+
+	// AND NEVER BELOW THE FLOOR, as in `KillDecayStep`.
+	const float FloorPercent = FMath::Clamp(
+		Cataclysm->StatForSkill(FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f), 0.0f, 100.0f);
+	const float Floor = Resource->MaximumClassResourceAsked() * FloorPercent / 100.0f;
+	if (Before <= Floor)
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR, asked last because it may search for bodies.
+	if (NowhereToRunHoldsAnEnemyNear(Cast<ACataclysmCharacterBase>(Cataclysm->GetAvatarActor())))
+	{
+		return 0.0f;
+	}
+
+	const float Change =
+		FMath::Clamp(Before - PerSecond * SecondsInStep, Floor, Resource->MaximumClassResourceAsked()) - Before;
+	if (FMath::IsNearlyZero(Change))
+	{
+		return 0.0f;
+	}
+
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("hunger"), /*bPerSecond=*/true);
+	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
+	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
+	// AND WHAT IT TOOK, as every decay notes it.
+	Cataclysm->NoteFervourDecayed(-Moved);
+	return Moved;
 }
 
 float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep)

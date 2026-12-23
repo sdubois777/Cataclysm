@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmLeech.h"
 // For the nova a character at very low health releases. Issue #1050.
 #include "AbilitySystem/CataclysmNova.h"
+#include "AbilitySystem/CataclysmOrbit.h"
 // For health owed falling due. Issue #991.
 // For the Fervour that arrives from the passage of time. Issue #1008.
 #include "AbilitySystem/CataclysmFervour.h"
@@ -38,8 +39,11 @@
 #include "AbilitySystem/CataclysmTauntAura.h"
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 // WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
 #include "AbilitySystem/CataclysmWadeIn.h"
+#include "AbilitySystem/CataclysmBelly.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
@@ -380,6 +384,19 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// Boss. A rule of its own beside the two above, and nought for every character without that class's starting node.
 		UCataclysmFervour::MoveDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
 
+		// AND THE MAW'S HUNGER, 2026-12-22: 2 a second all the time in a dungeon. Nought for every character without that
+		// class's starting node.
+		UCataclysmFervour::HungerStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+		// AND ITS BELLY, whose meals each have a time of their own. Nothing for a character holding none.
+		if (UCataclysmAbilitySystemComponent* Eater =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this)))
+		{
+			UCataclysmBelly::Step(Eater, UCataclysmRegeneration::StepSeconds);
+			UCataclysmBelly::ActStep(Eater, UCataclysmRegeneration::StepSeconds);
+			// AND THE REST OF ITS TREE: what a skill has pulled, the open mouths, and walking through enemies.
+			UCataclysmMawPrey::Step(Eater);
+		}
+
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
 		if (UCataclysmAbilitySystemComponent* Returning =
@@ -391,6 +408,9 @@ void ACataclysmCharacterBase::RegenerationStep()
 			// Collector tree's slice 4, 2026-12-20), and the fourth vow's faster recovery of running cooldowns (the Death
 			// trees' slice C3d). Its return value is dropped as every call above it is.
 			Returning->FervourThresholdStep(UCataclysmRegeneration::StepSeconds);
+
+			// AND THRONGED'S: the Ultimate's cooldown stands still but for what the enemies near take off (2026-12-22).
+			Returning->StepUltimateCooldown();
 		}
 
 		// AND THE SOUL COLLECTOR'S SIPHON (the Death trees' slice C2, 2026-11-25): who is in it, what each member
@@ -622,6 +642,13 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// nought for every character holding no such row and refuses a corpse itself. Its return value is for tests.
 	UCataclysmTimeLockRift::Step(this);
 
+	// AND ONE THAT STANDS STILL DRAWS ENEMIES TO IT, OR STOPS WHEN IT WALKS: Fixed Star of the Singularity's tree (2026-12-22).
+	// AFTER THE SAMPLE ABOVE, which says whether it moved.
+	UCataclysmAreaStrikes::StandingStillDraws(this);
+
+	// AND THE SHOTS IT HAS CAUGHT ARE SPENT ON THE ENEMIES NEAR: Orbit of the same tree (2026-12-22).
+	UCataclysmOrbit::Step(this);
+
 	// AND A CHARACTER THAT ANOTHER'S DAMAGE OVER TIME IS ENOUGH TO KILL TAKES ALL OF IT NOW. Flagellant, the owner's
 	// Masochist tree edit of 2026-12-21. ASKED OF THE ONE THAT CARRIES IT, because four things can make it true at any
 	// moment: its health falls, the damage over time on it grows, and either of the two gains a debuff the other carries.
@@ -740,6 +767,12 @@ void ACataclysmCharacterBase::RefreshPassThroughBody()
 	const bool bHostile = OwnBit == 0 && TeamId == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
 	Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);
 	Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));
+	// WHICH ENDS A MOVE'S PASSING THROUGH ENEMIES, as it always did, but not a walk's.
+	bMovesThroughHostiles = false;
+	if (bWalksThroughHostiles)
+	{
+		WriteMovesThroughHostiles();
+	}
 
 	// AND A BODY THAT PASSES THROUGH EVERY OTHER, BOTH WAYS, which the bits cannot say: a creature carries no bit, so no
 	// bit lets a creature through. A swept move is blocked only when both bodies block each other's channel, so a
@@ -753,8 +786,21 @@ void ACataclysmCharacterBase::RefreshPassThroughBody()
 
 void ACataclysmCharacterBase::SetMovesThroughHostiles(bool bThrough)
 {
+	bMovesThroughHostiles = bThrough;
+	WriteMovesThroughHostiles();
+}
+
+void ACataclysmCharacterBase::SetWalksThroughHostiles(bool bThrough)
+{
+	bWalksThroughHostiles = bThrough;
+	WriteMovesThroughHostiles();
+}
+
+void ACataclysmCharacterBase::WriteMovesThroughHostiles()
+{
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{
+		const bool bThrough = bMovesThroughHostiles || bWalksThroughHostiles;
 		Capsule->SetMoveIgnoreMask(
 			MovesThroughMaskFor(PassThroughBodyMaskBit()) | (bThrough ? HostileBodyMaskBit : static_cast<uint8>(0)));
 	}

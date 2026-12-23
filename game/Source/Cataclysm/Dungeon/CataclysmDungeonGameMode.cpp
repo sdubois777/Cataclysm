@@ -13800,23 +13800,8 @@ void ACataclysmDungeonGameMode::NoteDeathForLuxuryHoarders(const FCataclysmDeath
 
 bool ACataclysmDungeonGameMode::PlayerHasALivingMinion(const AActor* Player) const
 {
-	UWorld* World = GetWorld();
-	if (!World || !Player)
-	{
-		return false;
-	}
-	// THE SUMMONER, NOT THE OWNER CHAIN. A minion is possessed by its AI controller as it spawns, and the engine's
-	// `APawn::PossessedBy` makes that controller its owner, so no minion's owner chain reaches the player. The first
-	// whole-suite run of this change found it.
-	for (TActorIterator<ACataclysmMinion> It(World); It; ++It)
-	{
-		ACataclysmMinion* Minion = *It;
-		if (IsValid(Minion) && !UCataclysmSkillEffects::IsDead(Minion) && Minion->Summoner == Player)
-		{
-			return true;
-		}
-	}
-	return false;
+	// THE QUESTION MADNESS ITSELF ASKS of a player, so a burst that maddens and the madness it lays cannot disagree.
+	return FCataclysmVoidModifiers::HasALivingMinion(Player);
 }
 
 TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::PhantasmsStanding() const
@@ -15626,6 +15611,40 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling(const FVecto
 	CreaturesRaisedByARule.Add(Raised);
 	Voidlings.Add(Raised);
 	return Raised;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::PlaceACommonBeside(const ACataclysmEnemyCharacter& Living)
+{
+	const ECataclysmDungeonCreature Kind = DungeonGameModeKindOf(&Living);
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || Kind == ECataclysmDungeonCreature::Count)
+	{
+		return nullptr;
+	}
+	// THE NEAREST FLOOR CELL BESIDE IT, from the cells a Necrotic Bloom's wave rises on, which leave out its own.
+	const FVector At = Living.GetActorLocation();
+	const TArray<FIntPoint> Cells = NecroticBloomWaveCells(*CurrentFloor, At);
+	if (Cells.IsEmpty())
+	{
+		return nullptr;
+	}
+	FCataclysmEnemyPlacement Placement;
+	Placement.Creature = Kind;
+	Placement.Cell = Cells[0];
+	for (const FIntPoint& Cell : Cells)
+	{
+		if (FVector::DistSquared2D(CurrentFloor->WorldOfCell(Cell), At)
+			< FVector::DistSquared2D(CurrentFloor->WorldOfCell(Placement.Cell), At))
+		{
+			Placement.Cell = Cell;
+		}
+	}
+	ACataclysmEnemyCharacter* Placed =
+		SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, /*FixedRung=*/0);
+	if (Placed)
+	{
+		FloorEnemies.Add(Placed);
+	}
+	return Placed;
 }
 
 int32 ACataclysmDungeonGameMode::TakeTheVoidlingsOff(const TCHAR* Why)
@@ -19849,7 +19868,11 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 	// run record put the clock's dungeon back, and its day, part day and days owed already hold every floor walked.
 	bOnTheDarkFloor = bOnTheDarkFloorSaved;
 	DarkFloorFellFrom = bOnTheDarkFloorSaved ? DarkFloorFellFromSaved : 0;
-	GoToFloor(Floor);
+	{
+		// AND NOTHING IT LAYS OUT IS EATEN by The Maw: each load would roll again for permanent attribute points (2026-12-22).
+		const TGuardValue<bool> Building(bBuildingASavedFloor, true);
+		GoToFloor(Floor);
+	}
 
 	// AND THE WALK'S COUNTERS, AFTER THE FLOOR IS BUILT: its start added to some of them, and the saved counts
 	// already hold that floor's additions. Issue #753, Group 1.

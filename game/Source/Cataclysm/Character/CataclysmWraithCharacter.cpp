@@ -193,6 +193,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWraithCharacter::EnemyAbilities() const
 	PhaseDash.MaxRangeCm = PhaseDashRangeCm;
 	PhaseDash.CooldownSeconds = PhaseDashCooldownSecondsInUse();
 	PhaseDash.WindUpSeconds = PhaseDashWindUpSeconds;
+	PhaseDash.DamagePercent = PhaseDashDamagePercent;
 	PhaseDash.Shape = ECataclysmSkillShape::Movement;
 	PhaseDash.MarkerRadiusCm = PhaseDashRadiusCm;
 
@@ -203,6 +204,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWraithCharacter::EnemyAbilities() const
 	SoulGrab.MaxRangeCm = SoulGrabRadiusCm;
 	SoulGrab.CooldownSeconds = SoulGrabCooldownSecondsInUse();
 	SoulGrab.WindUpSeconds = SoulGrabWindUpSeconds;
+	SoulGrab.DamagePercent = SoulGrabDamagePercent;
 	SoulGrab.Shape = ECataclysmSkillShape::Strike;
 	SoulGrab.MarkerRadiusCm = SoulGrabRadiusCm;
 
@@ -299,7 +301,8 @@ void ACataclysmWraithCharacter::AttackTarget(AActor* Target)
 	// skipped here; the search is nearest first, so a crowd gives up its nearest two.
 	UWorld* World = GetWorld();
 	LastReapCaught = Target ? 1 : 0;
-	if (!World)
+	// AND NOBODY ELSE WHEN IT STRIKES ITSELF (Turned Inward of the Avatar of Madness, 2026-12-22).
+	if (!World || Target == this)
 	{
 		return;
 	}

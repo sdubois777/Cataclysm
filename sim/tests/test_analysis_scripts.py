@@ -926,12 +926,17 @@ def test_only_the_two_capped_effects_have_a_cap(weakening_run):
         f"one and Shred and Madness as the two that do not.")
 
 
-def test_all_four_roll_their_magnitude_into_duration(weakening_run):
+def test_all_but_madness_roll_their_magnitude_into_duration(weakening_run):
     """The second half of the argument. Without this the chance affix is two
-    levers rather than three, and the case for a duration affix comes back."""
+    levers rather than three, and the case for a duration affix comes back.
+
+    NOT MADNESS SINCE 2026-12-22: the project owner gave it a fixed length."""
     _, ns = weakening_run
     rows = ns["status_effect_rows"]()
+    assert not ns["rolls_over_into_duration"](rows["Madness"]), rows["Madness"]
     for name, description in rows.items():
+        if name == "Madness":
+            continue
         assert ns["rolls_over_into_duration"](description), (
             f"{name} no longer rolls its magnitude into duration. Issue #300 "
             f"decided no duration affix is needed BECAUSE it does. If this is "

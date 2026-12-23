@@ -3,10 +3,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
+
+enum class ECataclysmVisualMoment : uint8;
+class FCataclysmAreaStrike;
+struct FCataclysmStrikeReach;
 
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
@@ -96,6 +102,9 @@ UCLASS(Abstract)
 class CATACLYSM_API UCataclysmSkillTemplate : public UCataclysmGameplayAbility
 {
 	GENERATED_BODY()
+
+	/** One strike of an area, put round the blows by the places that deal them. See `CataclysmAreaStrikes.h`. */
+	friend class FCataclysmAreaStrike;
 
 public:
 	UCataclysmSkillTemplate();
@@ -784,19 +793,14 @@ public:
 	float PayHitFervourFor(AActor* Firer, float& StatedPaidThisUse) const;
 
 	/**
-	 * How far the character had moved since its own last attack when this skill
-	 * was last used, in metres. Issue #41, slice 2.
+	 * How far the character had moved on foot since its own last melee attack when
+	 * this skill was last used, in metres. Issue #41, slice 2.
 	 *
-	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points,
-	 * reads "your first melee attack after moving 5 metres deals 50% increased
-	 * damage". That asks about the attack rather than about this instant, so the
-	 * distance is measured when the skill is paid for and travels with the blow,
-	 * the way the health cost above does.
-	 *
-	 * "FIRST" IS THE RESET RATHER THAN A FLAG. Paying for a skill reads the tally
-	 * the character has been keeping and then clears it, so the next use reads
-	 * whatever has been walked since this one and the second attack in a row
-	 * reads about nothing.
+	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points:
+	 * "Each melee attack reaches 1 metre further for every 2 metres you have moved
+	 * on foot since your last one, up to 5 metres" (2026-12-22). That asks about
+	 * the attack rather than about this instant, so the distance is measured when
+	 * the skill is paid for. `MeleeReachBonusCm` reads it while the attack runs.
 	 *
 	 * IT OUTLIVES THE CAST THAT WROTE IT, for the reason the health cost does: an
 	 * ability is instanced per actor, and a projectile that lands seconds later
@@ -806,7 +810,7 @@ public:
 	 *
 	 * -1 MEANS THE SKILL HAS NOT BEEN USED YET, or that there was no ability
 	 * system component of this project's own to ask. Zero means it was used and
-	 * the character had not moved since its own last attack.
+	 * the character had not moved since its own last melee attack.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float LastMetresMovedBeforeUse = -1.0f;
@@ -1187,6 +1191,9 @@ public:
 	/** Whether this is a movement skill, by its shape or by its slot. A press of one ends the skill-use slow. */
 	bool IsAMovementSkill() const;
 
+	/** Whether this is a melee attack that no Movement skill makes: a strike carrying `Type.Melee`. Headlong, 2026-12-22. */
+	bool IsAMeleeAttackOnFoot() const;
+
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
 	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
@@ -1396,6 +1403,19 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	FGameplayTag ElementTag() const;
+
+	/** Whether this skill draws effects of its own in place of the burst and the swing every skill draws. */
+	bool DrawsItsOwnEffects() const;
+
+	/**
+	 * Draws this skill's own effects of one moment, from `At` toward `Toward`, on `Body` when one is given. Nothing for
+	 * a skill with none. See `FCataclysmSkillVisuals`.
+	 */
+	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+						   const AActor* Body = nullptr) const;
+
+	/** The damage type this skill's effects take their colour from. */
+	FName TypeItsEffectsAreDrawnAs() const;
 
 	/**
 	 * Whether a blow is waiting for its swing to connect: `WhenTheSwingConnects`
@@ -2548,6 +2568,22 @@ protected:
 	TOptional<FVector> PullsThisUseToward;
 
 	/**
+	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
+	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
+	 * where in the area an enemy stands. The Singularity's tree, stage 2 (2026-12-21). A CIRCLE THAT CAN TAKE ONE
+	 * ENEMY ONLY IS NO AREA (`AreaFor`), a judgement of the building session: such a blow is aimed at that enemy. A sweep
+	 * from the player always is one, as the owner's page says of the basic attack.
+	 */
+	TOptional<FCataclysmStruckArea> StrikingArea;
+
+	/** An area round one place, or none for a strike limited to one enemy. */
+	static TOptional<FCataclysmStruckArea> AreaFor(const FVector& Centre, float RadiusCm, int32 MostTargets = 0)
+	{
+		return MostTargets == 1 ? TOptional<FCataclysmStruckArea>()
+								: TOptional<FCataclysmStruckArea>(FCataclysmStruckArea(Centre, RadiusCm));
+	}
+
+	/**
 	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
 	 * there. Nobody, but for two: an enemy a leap carried (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
 	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`), and everybody once a use has made its pull as its cast delay began
@@ -2586,6 +2622,94 @@ protected:
 	 */
 	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
 								  const FCataclysmHitDelivery& Delivery) {}
+
+	/**
+	 * Whether this skill pulls before it strikes, by its own sentence: the pulls that Inversion leaves pulls and after which
+	 * Heaviest Body strikes where the strongest stands (the Singularity's tree, 2026-12-22).
+	 */
+	bool PullsBeforeItStrikes() const;
+
+	/** What a pull this skill's blow makes is told about the attack it is part of. */
+	FCataclysmPullRules PullRules() const;
+
+	/**
+	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
+	 * toward the strongest enemy near `Centre` before anything is struck, and answers where that enemy stands, which is
+	 * where the caller then strikes. The blows of this use make no Pull of their own after it (`bPulledFirst`). Unset, with
+	 * nothing moved, for a player without the choice, with no such enemy, and when it alone was caught.
+	 */
+	TOptional<FVector> PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught);
+
+	/** Whether this strike has made its pull already. Each strike that asks `PullToTheStrongestFirst` clears it first. */
+	bool bPulledFirst = false;
+
+public:
+	/**
+	 * Whether this skill's strikes are those of an area skill: it has the area tag, its blow deals damage, and what it strikes
+	 * is a circle or a sweep. The Singularity's tree, stage 3 (2026-12-22): "Area skill: a skill with the area tag. 'Strikes'
+	 * means that the skill hits. Gravity Well and auras do not hit." An aura's pulse and a buff's blows have no place they land,
+	 * and neither has a beam (`UCataclysmProjectileSkill`) or a charge's path (`UCataclysmMovementSkill`).
+	 */
+	virtual bool StrikesAnArea() const;
+
+	/**
+	 * Whether the player aims where the strike lands, away from themselves: "an area skill you aim" (Satellite). A sweep in
+	 * front of the player is aimed too, but its centre is the player.
+	 */
+	virtual bool AimsItsArea() const { return false; }
+
+	/**
+	 * Pull enemies to where this strike is about to land, for a holder of Collapsing Star or Black Star, and answer where it
+	 * then lands (`UCataclysmAreaStrikes::Gather`). Called by every place that strikes an area, before it looks for whom it
+	 * strikes. Nothing is moved and `Reach.Centre` answered for everybody else.
+	 */
+	FVector GatherBeforeTheStrike(const FCataclysmStrikeReach& Reach);
+
+	/** Whether it would move anybody now. */
+	bool GathersFirst() const { return StrikesAnArea() && (bCollapseIsDue || StrikesHalfAsWide()); }
+
+	/** The same for a circle round `Centre` as wide as this skill's own. */
+	FVector GatherBeforeTheStrike(const FVector& Centre);
+
+	/** COLLAPSING STAR'S ONE PULL OF A USE that spent a full bar, until its first strike makes it. A shot in flight takes it along. */
+	bool bCollapseIsDue = false;
+
+	/** Whether this skill's strikes are half as wide: Black Star, for a skill that `StrikesAnArea`. */
+	bool StrikesHalfAsWide() const;
+
+protected:
+
+	/** Whether this use will spend a full bar for Collapsing Star. Asked before the use pays anything. */
+	bool WillCollapse() const;
+
+	/** Spend the rest of the bar for it, once the use has been paid for and its multiplier is set. */
+	void SpendTheFullBar();
+
+	/** What Collapsing Star took from the bar beside this use's own cost, and what of it Berserking has still to count. */
+	float CollapseSpentThisUse = 0.0f;
+	float CollapseSpentForBerserking = 0.0f;
+
+	/**
+	 * Strike everybody within an area once more, with the skill's blow and the effects its row names: Binary's second strike
+	 * and each of Satellite's. What the skill leaves or makes besides its blow it leaves at its first strike only.
+	 */
+	void StrikeRoundAPoint(const FCataclysmStruckArea& Area, float DamagePercent, int32 MostEnemies,
+						   const TFunction<bool(AActor*)>& MayNotStrike);
+
+	/** Set while Binary's second strike is made, which has no second of its own. */
+	bool bStrikesTheSecondCentre = false;
+
+	/** What the attack of the last area strike had bought with Fervour, which its second strike keeps. */
+	float BoughtByTheLastStrike = 0.0f;
+
+	/** Satellite: begin this use's later strikes, if it has none yet and its area is aimed. */
+	void BeginToCircle(const FCataclysmStruckArea& Struck, float DamagePercent, int32 MostEnemies);
+	void CircleOnce(FCataclysmUseFigures Figures, FVector FirstWay, float RadiusCm, float DamagePercent, int32 MostEnemies,
+					int32 Which);
+
+	/** The uses whose later strikes have begun, the last few, and whether one of those strikes is being made. */
+	TArray<int32> UsesThatCircle;
+	bool bCirclesYou = false;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

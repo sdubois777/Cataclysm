@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -253,6 +254,8 @@ void ACataclysmTether::Check()
 			// AND THE CASTER MOVED IT, each end by itself, for the Singularity's tree (2026-12-21). AN END IMMUNE TO
 			// DISPLACEMENT COUNTS HERE, because the line asks no end whether it refuses and drags that one too.
 			UCataclysmSkillEffects::NoteEnemyMoved(Caster.Get(), End);
+			// AND A DRAG IS A PULL, for The Maw's Long Tongue (2026-12-22).
+			UCataclysmMawPrey::NotePulled(Caster.Get(), End);
 		}
 
 		++TimesDragged;

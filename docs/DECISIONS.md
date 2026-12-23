@@ -2,6 +2,797 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
+
+**SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
+that eating gear is rare and permanent is the owner's rule of 2026-12-21.
+
+**WHAT WORKS NOW:** "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points"
+on the starting node, +0.1% for each point in Particular Taste (33) and +0.15% in Taste for Gold (64). Legendary 1 point, Mythical 2,
+Ascendant 3, Cataclysmic 4, all in one random attribute of the eight. The points count only while The Maw is the character's class for Void,
+stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,504 from 1,501. The rule is
+`UCataclysmMawGear`.
+
+**JUDGEMENTS**, the building session's.
+- **A drop is what the game makes: from a creature, a reward or a chest, and the last boss's hoard.** What a player puts on the floor, and
+  what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten. What a Corrupted Stalker wore has
+  no enchantment and so is never Legendary; nothing asks about it.
+- **A floor that is built again from a saved walk feeds nobody**, though it lays its piles and its special creatures' gear out anew. Otherwise
+  leaving the game and coming back would roll the same pieces a second time, and the points are for ever.
+- **A piece that is eaten counts as given.** What promises one piece, as the hidden chamber's reward does, gives no other in its place.
+- **Pieces that a boss always drops can be eaten too**, because "each dropped piece" names no exception.
+- **The rarity is that of the piece as it drops.** A crafting material and a gem are no gear.
+- **The line stays on screen for 8 seconds**, as long as the line about the cost of a death. Several pieces are named one after the other.
+- **The points are not the player's to spend.** They go into their attribute at once and lower or raise nothing of the level's points. The
+  character sheet says "ferocity 2 + 7 eaten".
+- **The saved character's version stays 19**: a character saved before has eaten nothing, which is the default of the new field.
+- **The double that Consumption raises has them** when they counted at that moment, because it is made from the player's build.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The page's own sources are named in the first entry of the four.
+
+---
+
+## 2026-12-22 — The Maw's other keystones and choices, the third of four steps: five more ways to eat, pieces bitten off a Boss, and three defences, so all 74 of the tree's nodes work but for the gear
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What this step leaves is the
+gear (step 4), which is part of the sentence of three small nodes.
+
+**WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
+First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15
+rows; `PassiveEffects.csv` holds 1,501 from 1,486. No new condition, scale or event: each row is a switch or a distance that one rules file
+reads, `CataclysmMawPrey`.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A skill pulls (3) by a pull, or by ground it leaves that draws enemies in.** A push does not count, nor does Drawn Breath, which is a
+  choice of this tree and no skill. The one second begins again at each moment of a steady pull. While it runs, a hit eats that enemy from
+  any distance too.
+- **The line of a tether pulls (3) while it drags its two enemies.** The coordinating session's ruling of 2026-12-22. An enemy that its line
+  holds without dragging is not pulled.
+- **Carrion (5) eats a dead body once.** The kill still belongs to whoever made it: a companion's kill stays the companion's, and the Maw
+  gets the meal and the Fervour of eating.
+- **Five Courses (6) counts a piece bitten off a Boss**, because that counts as eating an Elite. It also returns every charge of a skill
+  that has several, as every other reset does.
+- **Iron Stomach (9) takes the whole effect**, all of its stacks. A harmful effect is what a cleanse takes off, a stun and a fear among them,
+  and the one longest on the character is the one laid or renewed longest ago.
+- **Bite Through (10) counts everything the character takes from the Boss's health**, damage over time and damage that is no hit included. A
+  Boss has twenty pieces however often it heals. A piece is worth an Elite everywhere: its Fervour, its meals with Rich Meat, They Watched and
+  the nodes that ask for an Elite eaten. First Bite moves nobody for it. Damage that a Boss does not lose, because it is held at a share of
+  its health until something else happens, bites nothing off.
+- **Gnaw (11) has one clock for the character and not one for each enemy.** When the same hit eats the enemy, Gnaw does nothing, so it never
+  takes a meal away. Its damage helps the hit to bring an enemy below the limit.
+- **Lean (14) lets the character walk out of an enemy it stands in** when the belly stops being empty. Until then it still passes.
+- **Eat the Hand (15) is asked before Something in the Way (19)**, so no meal is spent on a hit that is eaten anyway. A character has only one
+  of the choices at 50 points, but it can hold both of these.
+- **"Would take more than 10%" (19) is what gets through armor and resistances**, the energy shield's part included. A meal destroyed so is
+  not digested. Neither of the two stops damage over time.
+- **A mouth (20) opens at the centre of each place the skill strikes**, and one that opens within half a metre of an open one keeps that one
+  open. A skill that strikes one place ten times a second leaves one mouth.
+- **Bite Off More (23) is ready from the moment the bar is full until a hit uses it.** Hunger takes from a full bar within a quarter of a
+  second, so "at full Fervour" asked at the hit alone would hardly ever hold in a dungeon. The screen says "Bite ready" beside the belly. A
+  Berserker's Berserking that spends the same bar on the same attack pays for both; when that attack strikes nobody it can eat, the bite is
+  spent with it and does not wait for a later one. The 1,000% on a Boss is no hit.
+- **A hit that was turned lays nothing either**: no stun, knockdown, shove, fear or silence, no harmful effect and no damage over time. For
+  Eat the Hand (15) the page says "the hit does nothing", and the coordinating session ruled on 2026-12-22 that this means all of it.
+  Something in the Way (19) is built the same.
+- **Withered Touch lowers what these two deal, as it lowers the character's other damage**: Gnaw's share of weapon damage, and the 1,000%.
+  Gnaw's 3% of the enemy's own health stays.
+- **Swallowed Pain (24) forgets only what it put off itself.** What an enchantment or another tree put off stays owed.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the first entry below. They settle no number here.
+
+---
+
+## 2026-12-22 — The Maw's belly, the second of four steps: an enemy eaten is a meal for 10 seconds, ten find room, and 60 of the tree's 74 nodes work, with eight of the twelve options of its four choices
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left are the
+other keystones and choices (step 3) and the gear (step 4).
+
+**WHAT IT IS.** Each enemy eaten goes into the belly as one meal and stays 10 seconds, each meal with its own time. There is room for 10;
+when there is no room, the oldest is digested at once. The number stands on screen beside the Fervour, with the seconds until the next
+is digested. A meal that is spat out is not digested, and dying empties the belly without digesting.
+
+**WHAT WORKS NOW:** Rich Meat (2), Bile (7), Slow Stomach (8), Drawn Breath (16), Spit It Out (17), First Bite (18), Fast Stomach (21),
+Everything at Once (22), Jaws of the Abyss (25), All of It (26), Ouroboros (27) and the twelve small nodes that count meals, digest them or
+want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,486 from 1,452.
+
+**THREE NEW CONDITIONS A ROW MAY ASK**, each refused when the belly is not known.
+- `seconds_after_meal_digested`, a number of seconds: the character digested a meal at most that long ago. It also names the event
+  `meal_digested`, raised once for each meal digested.
+- `meals_held_at_least`, a number of meals from 1 to 10: that many are in the belly now.
+- `belly_empty`, no number: none is.
+
+**AND TWO NEW SCALES:** `meals_held`, the meals in the belly, and `meals_digested_by_ultimate`, those the last Ultimate digested first.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A meal's time is counted down every quarter of a second**, the step of all regeneration. So it is digested at most a quarter of a second
+  late.
+- **"Elite or stronger" is the enemy's rarity when it was eaten**, and with Rich Meat each of its meals keeps it.
+- **Everything at Once digests before the Ultimate's first damage, and the 10% for each meal hold until the next Ultimate is used**,
+  because an Ultimate may deal its damage for many seconds.
+- **An increase that digesting starts is there for that same Ultimate**, because the meals are digested first.
+- **All of It sends one meal at each of the nearest enemies in turn**, and round again until the ten are gone. With one enemy alone it takes
+  three and seven are lost, as "no enemy is hit by more than three" says. Two that stand within 2 metres of each other share theirs.
+- **It happens by itself**, whenever the belly is full and an enemy is within 12 metres.
+- **Jaws of the Abyss and Bile strike what they kill as the player's kill.** Jaws eats it, so it is a meal and pays Fervour; what Bile kills
+  is not eaten.
+- **While the belly is empty, First Bite moves the player to every enemy eaten at most 12 metres away, however it was eaten.** The
+  coordinating session's ruling of 2026-12-22. One eaten further away, by a pull or a mouth in the ground, moves nobody.
+- **It moves nobody through a wall, over a chasm or out of the ring of a 1 On 1**, and not where there is no room, by the check a teleport
+  makes. The enemy is eaten all the same and the player stays.
+- **Spit It Out and All of It choose only enemies in the character's sight.** One behind a wall is passed over, and with nobody else near the
+  meals stay in the belly. What splashes, and what Bile and Jaws of the Abyss strike, asks for no sight, as before.
+- **Withered Touch lowers Bile, Spit It Out and All of It**, because they are the character's own damage.
+- **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
+  drawn, because it cannot be eaten.
+
+**AND THREE THINGS THE PAGE ITSELF SAYS OF OUROBOROS**, so they are no judgements: what slows or stops the decay of Fervour does not touch
+it, for it takes health; it is neither damage nor a cost, so a Masochist gains no Fervour from it; and Fast Stomach's "twice" holds for its
+seconds too. It stops at 1 health, and like hunger it does nothing outside a dungeon.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
+digested or spat out. They settle no number here.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the last of four steps: fear, and the choices that change how madness shows, and each of its 82 lines works
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22, whose page marks
+Falling Further In and One of Them "could be too strong".
+
+**WHAT WORKS NOW**, by the page's numbers: Paranoia (9), Terror (10), Fight, Not Flight (12), Slip Away (15), Falling Further In
+(22), Run (23) and One of Them (27). Each is one row, asked by `UCataclysmMadnessFear`.
+
+**DECIDED ON THE WAY:**
+- **The 5 seconds in which an enemy refuses another fear or madness hold for Paranoia, Terror, Slip Away and Run.** Two things pass
+  them by, because their sentences say so: Fight, Not Flight, whose fear began them, and Falling Further In. Fight, Not Flight does
+  not begin them anew, so fear and madness together stay inside the 3 of 5 seconds.
+- **Whom a frightened enemy runs from:** the character with Terror and Run, the place left with Slip Away, and with Paranoia what
+  the first one runs from.
+- **Fight, Not Flight and Terror look at the hits of one frame on the next frame**, each enemy judged by what it was as the hit
+  landed. So a swing that causes a fear does not use that fear up, whatever the order in which it hits.
+- **Paranoia is asked four times a second**, and an enemy frightened by it passes the fear on in the next of those steps. The fear of
+  the whole group is over when the first one's is.
+- **"For as long" and "for the time its fear has left" are exact:** increased duration of debuffs lengthens neither. It lengthens
+  the 2 seconds of Terror and Slip Away, as it does any fear.
+- **The 4 metres of Slip Away and the 10 of Falling Further In and of The Voices reach an enemy whose body they touch**, as any area does. The 1.5 of
+  Paranoia and the 3 of Terror are from the middle of one enemy to the middle of the other, as each count of neighbours is.
+- **Run hurts after half a second of the fear and then each second**, so a fear of 3 seconds is hurt three times. A fear that began
+  anew counts anew. What a minion frightens counts as frightened by the character.
+- **With Run no madness starts, so nothing passes one on**: Folie à Deux makes no pair and Delirium spreads nothing.
+- **Falling Further In takes 10 Fervour in the first second, 15 in the second, 20 in the third**, evenly over each. A bar of 100 is
+  empty in the fifth second. Spending Fervour while it falls empties it sooner. An enemy that leaves the 10 metres comes to itself
+  half a second later. It begins the 5 seconds for each enemy it maddens.
+- **An enemy that is frightened when Falling Further In begins, or while it lasts, loses its fear and goes mad.** Otherwise it would
+  run and attack nobody, though the sentence says it is mad.
+- **Run frightens only whom the character could madden**, so it does not frighten the Reaper. Another fear still does.
+- **"Have not hit" in One of Them** means a blow or a projectile of a skill or of the basic attack, as the page says. No tick, no
+  pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it a hit.
+- **Slip Away frightens at the place the character moves from in the moment it moves.** Every Movement skill is paid for in that
+  moment. The first use of a skill that leaves a shade to return to moves nobody, is not paid for and frightens nobody.
+- **The character's death ends the fall**, and with it whom it had frightened is forgotten.
+- **One of Them hides the character from a taunt of its own too**, as Not You does. An enemy that has begun an attack still finishes
+  it. The Reaper still attacks: it chooses nobody else.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, seven rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the third of four steps: madness that spreads and madness that needs no roll, and 75 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seven lines
+still do nothing: four keystones and three choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Delirium (3), Contagious (7), Shared Nightmare (8), The Voices (11), Look Too Long
+(14), First Glance (16), Steady Voice (17), Folie à Deux (19), Nobody Spared (25) and Laughing Last (26). Each is one row, asked
+by `UCataclysmMadnessSpread`.
+
+**DECIDED ON THE WAY:**
+- **"The strongest"** is the highest rarity, then the most health now, then the nearest, as everywhere in the game. A Boss that
+  can gain a stack stands on the highest rarities, so "a Boss is chosen first" needs no rule of its own.
+- **Hits that belong together** are those of one use of a skill in one frame; a hit of no skill goes with the others the same
+  actor dealt in that frame. They are looked at on the next frame, when it is known whom they killed. So a shot that pierces
+  decides anew for each frame in which it hits somebody.
+- **"Have never hit before" in First Glance** means a blow or a projectile of a skill or of the basic attack, as the page says. An
+  enemy that only a tick, a pulse of an aura or a blow returned has reached is still one never hit. THE RULING OF 2026-10-12 THAT A TICK
+  COUNTS AS THE FIRST HIT stays for the rows it was made for: the page of this tree says what a hit is, and that counts here.
+- **A wall stands in the way of every madness for which the game picks one enemy:** Delirium, Contagious, The Voices, Folie à Deux
+  and the first node's hit that kills. The one behind the wall is passed over for the next. Nobody Spared reaches all within its 4
+  metres, walls or not, as every area does.
+- **A certain hit of Steady Voice that kills all it strikes maddens the nearest enemy within 6 metres instead**, if the first node
+  is taken, and uses its 2 seconds, as the first node's own hit does.
+- **"At full Fervour" in Delirium** is as full as the bar can be: what a thrall or an imp holds back is no part of it.
+- **The character's death ends the pair of Folie à Deux and the three waits.** A hit in the moment of the death maddens nobody.
+- **First Glance counts every hit credited to the character**, a trap's and a gadget's too. One that goes mad by the hit's own
+  chance has done what the sentence says, and nobody else is chosen.
+- **Steady Voice ends the chance of the character's own hits.** A minion's own chance to madden stays: "your hits".
+- **Shared Nightmare deals half of what the hit sent**, a critical strike included, and each enemy that takes it meets it with its
+  own armour and resistance, as the Singularity's Shared Burden does.
+- **Folie à Deux: the two attack only each other**, a taunt included. When one dies the other is itself again, and after 10
+  seconds both are. The first one's madness is lengthened to 10 seconds, which is no second madness and pays nothing.
+- **Nobody Spared passes a madness only while it lasts:** an enemy that died or came back to itself within the second passes
+  none.
+- **Laughing Last:** a madness that takes hold gives no stack; only one that is refused does, at most one a second.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, ten rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the second of four steps: what follows a mad enemy's blow and whom a mad enemy attacks, and 65 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seventeen
+lines still do nothing: nine keystones and eight choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Every Hand (4), Sweet Relief (5), Mob Rule (6), Not You (13), Catching (18), Point the
+Finger (20), Flailing (21) and Turned Inward (24). Each is one row, asked by `UCataclysmMadness`.
+
+**WHOM AN ENEMY ATTACKS**, the first of these that applies:
+1. Turned Inward: a mad enemy stands and strikes itself. One whose ordinary attack is a shot takes what that shot deals.
+2. Whoever taunts it. **Not You stands above a taunt by the character itself**: "mad enemies do not attack you" has no exception.
+3. Point the Finger for a mad enemy, Mob Rule for one that is not mad.
+4. The nearest, as before. With Not You a mad enemy passes over the character, and stands still when nobody else is near.
+
+**DECIDED ON THE WAY:**
+- **An attack already begun still lands** where it was aimed, as every attack of an enemy does whose target changes.
+- **Mob Rule: the first mad enemy keeps the group it drew** until its madness is over. Two mad enemies side by side would
+  otherwise pull the same group from one to the other with each blow.
+- **Flailing: one attack counts as one blow**, though it hits several at the same moment, so those near the mad enemy are struck
+  once for it. They take 60% of what the blow was worth before the armour of the one it was meant for. A blow of a mad enemy on
+  the character or on a minion strikes those near it too, because the sentence says "each blow".
+- **A mad enemy with Grave Touch hits half again harder below half health, and Flailing asks that of each enemy near for itself.**
+  One near at full health takes 60% of what the blow is worth without Grave Touch.
+- **The last enemy the character hit, for Point the Finger**, is the last one a blow or a projectile of a skill or of the basic attack
+  struck. A tick does not turn the mad enemies, and neither does a blow returned for a blow taken, unless Reciprocity makes it a hit.
+- **A Boss with an energy shield loses at most 5% of its maximum health to one strike on itself**, shield and health together and what
+  Every Hand adds included, as one without a shield does.
+- **An enemy whose ordinary attack is a shot uses its stacks up when it strikes itself** (Turned Inward with Laughing Last), as one with a
+  melee attack does.
+- **What Flailing strikes is itself a blow between enemies:** it pays Fervour, counts for Sweet Relief and draws for Mob Rule.
+- **Sweet Relief takes its half past armour and resistance**, because the sentence names an amount and not a hit. It is no blow
+  between enemies, so it pays no Fervour. It counts for the skill that caused the madness, and with Whose Kill as the character's
+  kill.
+- **Damage that says "this is not a hit" is no blow between enemies.** The first step's text left that open.
+- **An enemy Catching maddens is maddened by the character**, so it pays as any other, and by the skill that maddened the first.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, eight rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.
+The other 25 lines are in the tree and do nothing yet: thirteen keystones and the twelve choices.
+
+**THE OWNER'S ANSWERS**, all of 2026-12-22, to the page's questions:
+- Broken Mind stays a keystone at 14 points: a Boss gains stacks where another enemy would go mad.
+- "What an enemy loses to a blow between enemies" counts as experience for the skill whose hit caused the madness.
+- A madness lasts at most 3 seconds, except where a choice of this tree says otherwise.
+- An enemy's hit takes 5 Fervour from the character.
+
+**WHAT THE GAME NOW KNOWS**, in one class, `UCataclysmMadness`:
+- **You madden an enemy** when a madness starts on it by your doing or your minions', whichever skill, item or passive laid it.
+  A fear is counted the same way.
+- **A blow between enemies** is a hit of one enemy on another while one of the two is mad because of you, and a hit of an enemy
+  on itself. A tick of damage over time is none. What Lent Strength (42) adds belongs to the blow.
+- **With Whose Kill (2)** the record of the enemy's last blow names the character before its health is written, so everything
+  that asks who killed it gets one answer. The kill then names no skill: it is no melee, ranged or spell kill.
+- **A Boss' stacks (1)** stand above its health bar, and in the strip of a Cataclysm boss. Each creature's list of attacks now
+  states what each attack deals, because "three times its damage" needs it. A curse, a summoning or a guard is no attack.
+
+**THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
+`opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
+`target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near`,
+`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`.
+(An event `enemy_maddened` stood here until step 4 of this tree. No row answered it, so it is gone.)
+
+**DECIDED ON THE WAY, each so that no sentence has an exception:**
+- **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did
+  "increased duration" of debuffs. Skills keep the seconds they state: Whisper of Madness 6, Anathema 10. So a chance to madden
+  above 100% gives nothing, and issue #300's reason for no duration affix, that the chance is one already, now holds for
+  Cripple, Weaken and Shred only. Madness still gets no duration affix, because its length is meant to be fixed.
+- **The Reaper cannot be maddened.** It attacks the player and nobody else, so a madness would be paid for and change nothing.
+- **A hit that kills rolls its chance once**, for the enemy struck; when it succeeds, the nearest enemy within 6 metres that can
+  be maddened goes mad instead.
+- **Chances that name the target** ("against Bosses", "that has another enemy within 3 metres") are asked for each enemy by
+  itself, by area skills, by ground that burns and by retaliation too. Until now one chance was read for all of them.
+
+**THE CLASS** stands on six stats of its own, the rest are the default line's: 80 health and 11 a level, 80 mana and 10, 25
+energy shield and 5, 1.8 mana regeneration and 0.2, 5 energy shield regeneration and 1, 4.2 metres a second. It is the second
+class with an energy shield. The shield starts to refill after 3 seconds without damage, which is as long as a madness lasts.
+
+**WHERE THE SHAPES COME FROM.** The page the owner approved names its sources for each node. The rule for a Boss that cannot be
+controlled is the shape of games that turn a refused control into a counter, and the number of stacks, the 5% limit and the
+three times are this project's own judgements, with no other game behind them.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, 83 rows, six stats and one sentence.
+
+---
+
+## 2026-12-22 — The Maw's passive tree, the first of four steps: it eats enemies within 3 metres for Fervour, hunger takes 2 Fervour a second in a dungeon, and 45 of its 74 nodes work
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved. The other 29 nodes, the four
+choices among them, stand in the tree and do nothing until their step; so does the gear half of three nodes that work.
+
+**THE OWNER APPROVED THE TREE ON 2026-12-22** and took the recommended answer to each of its five questions:
+- A Maw eats a dropped piece of Legendary or better gear with a chance of 1.5%, and 4% with 28 points in its tree.
+- The points it gains that way have no limit of their own.
+- An enemy it eats stays in its belly for 10 seconds.
+- A hit that kills an enemy outright eats it too, not only one that leaves it alive below the limit.
+- Everything that raises the eating limit is added together and stops at 50% of an enemy's health.
+
+**THE STEPS:** (1) this one; (2) the belly, its meals and everything that counts, digests or spits them; (3) the other keystones and
+choices; (4) the gear.
+
+**WHAT WORKS NOW.** Eating, the limit and its reach of 3 metres, the Fervour by rarity, the 3 Fervour for a hit on a Boss, hunger, the
+class's four stats, Bigger Bites (1), Second Helping (4) and 43 of the 55 small nodes. The rows are 74 on the tree's own nodes.
+
+**FOUR NEW CONDITIONS A ROW MAY ASK.** Each refuses when what it asks about is not known.
+- `seconds_after_enemy_eaten`, a number of seconds: the character ate an enemy at most that long ago. It also names the event
+  `enemy_eaten`, raised for each enemy eaten.
+- `ate_an_elite_within_seconds`, a number of seconds: the same for an Elite or stronger enemy. It names no event.
+- `opponent_health_below`, a percentage of maximum health: whoever strikes the character is below it.
+- `target_cannot_move`, no number: the enemy struck is held, rooted, stunned or knocked down.
+
+**HUNGER IS A FIFTH KIND OF FERVOUR DECAY.** So a sentence about decay that names no class holds for it, by the rule of 2026-12-21. Four
+nodes of other trees and two enchantments got a row for it: Battle Cry (Berserker), No Ground Given (Ravager), Reaper's Due (Soul
+Collector) and Siege of One (Shadow). Stoked (Ravager) and Afterglow (Singularity) needed none: what
+starts every decay later reaches hunger already, and there "later" is counted from the last enemy eaten. `EnchantmentEffects.csv` holds
+1,048 rows now, from 1,046.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **The distance is from the character** to the enemy, not from the minion or the shot that struck. It is measured to the enemy's
+  middle, as every "within N metres" of a node is.
+- **A hit that an energy shield takes whole eats an enemy whose health was below the limit already.** The sentence asks what the hit
+  leaves of its health.
+- **A blow returned for a blow taken does not eat**, unless Reciprocity makes it strike as a hit of yours.
+- **The order on one hit is: an execute, then eating, then a cull.** So a row that executes starts its cooldown as before.
+- **Reaper's Edge doubles what eating pays too**, for an enemy it kills or that the eating limit kills while the character holds it. A
+  hit that kills outright pays the plain figure, as that node's own rule has it.
+- **"Your other skills" in Eager Hands leaves out the skill whose hit ate the enemy.**
+- **"Cannot move" in Nowhere Quick** means held, rooted, stunned or knocked down, as the page says, and nothing else.
+- **"Less" multiplies**, as in every tree: No Getting Up and Strong Constitution are in the bucket that multiplies.
+- **Dying forgets when the last enemy was eaten**, as it does for the last kill.
+
+**A VOID CHARACTER WITH NO POINT SPENT stays on the Singularity's line of stats**, because it is the first of the three. One point in The
+Maw's tree makes the character The Maw.
+
+**WHERE THE SHAPE COMES FROM**, the page's sources; the first four pages were read, the fifth is known from a search result only:
+- Warframe, Feast: up to 5 enemies in the belly, digested or spat out; bosses cannot be eaten. (wiki.warframe.com, "Feast".)
+- League of Legends, Cho'Gath: eating gives permanent health, and small prey at most 6 stacks of it. (wiki.leagueoflegends.com.)
+- The Binding of Isaac, Void: destroys an item for two random increases that stay. (bindingofisaacrebirth.wiki.gg, "Void".)
+- Path of Exile, Headhunter: a kill lends its powers for 60 seconds. (poedb.tw, "Headhunter".)
+- Dota 2, Devour: one creature at a time, digested over a long time. (liquipedia.net, "Devour".)
+They do not settle any number here.
+
+---
+
+## 2026-12-22 — The sounds of a fight come on time: every skill of the player's is heard as it is used, a blow that lands is never silent, and a creature's voice begins with its wind-up
+
+**THE OWNER, 2026-12-22, playing:** "the sounds seem off, like delayed/not consistent on their timing."
+
+**SAID FIRST.** Nobody has heard the new sounds. They are calculated by a script, and the owner judges them by ear.
+
+**WHAT WAS WRONG,** from a replay of the sound rules over 30 minutes of the owner's own game log. It is a calculation and not
+a recording.
+- Only a blow that landed made a sound. A third of the attacks land nothing before the next one (Emberpierce: 33% of 1,206
+  uses), and those were silent.
+- 22% of the moments in which a blow landed were silent too: a sound held its place for 0.52 s, there were four places, and the
+  next one was refused.
+- Nothing answered the button. The first sound came when the blow landed: 0.16 s after an Emberpierce, 0.38 s after a Null Bolt.
+
+**WHAT WAS CHOSEN, AND WHY.** Judgements of the session that built it, within the coordinating session's work order.
+- **A sound as the skill is paid for,** by `UCataclysmCombatEvents::OnSkillUsed`. A press the cost or the cooldown refuses stays
+  silent. A free repeat is not a use and makes none; its blows do.
+- **Light or heavy goes by the weapon and not by the skill slot.** Emberpierce is a Heavy skill, and a dagger uses it about
+  three times a second.
+- **The oldest combat sound makes room, and the new one is never refused.** The oldest of the same kind first, so that blows do
+  not silence the swing beside them. Voices still refuse the fifth: one cut off in the middle is worse than one that is missing.
+- **Six combat sounds at once and not four,** for the swing beside a burst of blows. Each is at most 0.44 s long.
+- **The swing, the shot and the cast are 8 dB under the blow that lands,** because both play within 0.16 s.
+- **A creature's attack voice begins with its wind-up,** or as it acts for an attack without one, by a new announcement,
+  `UCataclysmCombatEvents::OnCreatureBeginsAttack`. It came when the attack landed. `OnSkillUsed` is unchanged.
+- **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
+  no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
+  shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
+- **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
+  delayed the first plays is likely and was not measured.
+
+**NOT DONE.** A voice is not stopped when its creature's wind-up is interrupted: a wind-up ends early in seven places of the
+creature's brain, and each would have to announce it. What the player's followers and gadgets do makes no sound as it begins. The two warning zaps, from
+another pack of the same seller, are unchanged.
+
+**WHERE.** `game/Source/Cataclysm/Audio/`, `tools/generate_sounds.py`, `tools/generate_sound_assets.py`. Tests:
+`CataclysmSoundTests.cpp`, group `Cataclysm.SoundOnTime.`, and `tools/tests/test_generated_sounds.py`. Issue #2817.
+
+---
+
+## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 229 skills with a shape draw what they drew
+
+**SAID FIRST.**
+- **Nobody has played it, and the owner has not judged it.** It is the sample they asked for ("Make the sample",
+  2026-12-22), before any other skill is touched.
+- Run in Unreal, joined with one other part, at `fb6d3b30b`: 8,683 tests performed, 8,683 succeeded.
+- **It needs a pack that is not in git.** Without `game/Content/V1_Pack/`, or when one of a skill's effects does not load, the
+  skill draws what every skill draws.
+
+**THE STANDARD.** The owner, 2026-12-22, of the pack "V1 - Combat VFX [Top-Down]": "this is the quality I want the game and
+it's effects to be". The pack may not be opened by this project's tools, so its effects are played unchanged and ours were
+learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
+
+**WHAT EACH SKILL DRAWS**, every size from the skill's own numbers:
+
+| Skill | The pack's | Ours |
+| :-- | :-- | :-- |
+| Emberpierce | nothing | a line of flame as long as the stab reaches, and flames on the enemy struck |
+| Everywhere at Once | a small sweep at each arrival, two at once at most | flames at each arrival and where the user goes and comes back, two at once at most |
+| Ashwalk | dust at both ends | flames at both ends and a line of flame between them |
+| Echo | a burst where the user returns | flames in it, and a line of flame on the way back |
+| Slipstream | nothing | a glow on the body while it lasts, and flames each time it gives the movement skill back |
+
+**WHAT WAS DECIDED ON THE WAY:**
+- **The pack's straight effects are left out.** They are about 11 m long at every scale, and these skills reach 2.5 to 14 m.
+- **Emberpierce was to have the pack's sweep, cut to the skill's 60 degrees.** Seen in play it left pale streaks beside and
+  behind the user, outside what the skill strikes, so it was taken out.
+- **The effect every blow draws on what it struck is not drawn for these skills' blows.** Its wide pale rings lay over the new
+  flames. A basic attack and every other skill still draw it.
+- **The pack's effects keep their own colours.** Their colour setting changes nothing from outside. So the pack can only serve
+  damage types near its red and its violet: by a judgement from pictures, 37 of the 228 skills that had a shape when they were counted.
+- **No marker and no ring stays on the floor for a player's skill** (the owner's ruling of 2026-12-14). Our line leaves embers
+  and a thin dark trail until about 1.2 seconds.
+- **An enemy's warning on the ground is drawn over all of these effects.**
+- **A switch, `Cataclysm.SkillEffects 0`, draws the five as before**, to compare the two.
+
+**WHAT IT COSTS**, on the game thread, measured on this desktop in an editor build with each effect started three times a second,
+as an average over its life: our flames 45 to 62 microseconds, our glow 31 to 40, our line with its longer trail 52 to 75; the
+pack's sweep 51 to 54 and burst 15 to 20. The highest figures of ours are all from one run; in the run after it, with nothing
+changed in them, they were 45, 31 and 52. The most at once, in Everywhere at Once, is two sweeps and two flames: about 0.2
+milliseconds, and 0.23 at the highest figures, calculated from the ones above. This work was given 0.3.
+
+---
+
+## 2026-12-22 — The Singularity's passive tree, the last of three stages: how an area skill strikes, and what the enemies near a struck one take
+
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with one other part, at `fb6d3b30b`: 8,683 tests performed, 8,683 succeeded. Every number of
+the tree is a first guess of the owner's approved page. With it each of the tree's 82 numbered lines has code, and a test.
+
+**HOW AN AREA SKILL STRIKES**, seven lines: Collapsing Star (3), Heavy Centre (7), Lasting Pull (16), Binary (19), Fixed Star (23), Black
+Star (25) and Satellite (26). One class, `UCataclysmAreaStrikes`, stands round every strike of a circle or a sweep that a skill with an
+area tag makes. The enemy's place in the area is the one Toward the Middle (53) already asked for.
+
+**WHAT THE ENEMIES NEAR A STRUCK ONE TAKE**, six lines: Shared Burden (5), Common Fate (6), Pressed Too Close (18), Quick in the Press (21),
+Slow Crush (24) and One Body (27), in `UCataclysmNeighbourHits`. **WHERE SHOTS AND THE PLAYER GO**, three: Lens (9) in the projectile, Orbit
+(14) in `UCataclysmOrbit`, Freefall (20) in `UCataclysmFreefall`.
+
+**JUDGEMENTS ABOUT AREA SKILLS.** They are the building session's. None was put to the owner.
+- **A skill with an area tag that strikes a line has no centre**, so the seven lines give nothing for it: Flashpoint, Emberhaul, Cinder
+  Rush, Retch Rush, and the piercing shots Emberhurl and Sundering Throw. Skull Splitter has the tag and strikes one enemy.
+- **Satellite's four strikes stand at a quarter turn from each other**, the first on the side the skill was aimed at. They come though
+  the use has ended, and stop when the skill is taken off its key. A copy of a skill made for one use, as a trap's, has none.
+
+**JUDGEMENTS ABOUT THE NEIGHBOURS**, the building session's too:
+- **"A hit" is what every "when you hit" of the game means**: a retaliation counts, a hit that only repeats an earlier one does not pass on.
+- **Neighbours are taken where they stand at the moment of the hit**; what they take follows one frame later, once the use has struck
+  everybody it strikes itself. Only so can "none it struck itself" and "strikes only one enemy" be known.
+- **One Body copies the hit's damage and whether it was a critical strike.** It is a hit in every other way: it can lay your ailments, leech
+  and answer "when you hit" rows, and the skill gains its experience.
+- **A trap's, a burning ground's or a minion's hits belong to no use of a skill.** The hits one of them deals in one frame count as one
+  use. Quick in the Press gives nothing for them.
+- **Shared Burden and Slow Crush take a share of the damage before the enemy's defences**, a critical strike included. The neighbour's own
+  defences then reduce its share. The weapon's sub-type counts for the share as it did for the hit, once: 10% more to health from a
+  Slashing weapon. The share is no hit, so a Blunt weapon's share stuns nobody.
+- **Slow Crush: an equal hit does not replace the running one**, so it does not last longer either. A larger one takes its place and lasts
+  3 seconds from then.
+- **Quick in the Press and Slow Crush count four neighbours for a Boss with A Crowd of One.** Pressed Too Close and Lens count real enemies.
+- **An enemy killed by another enemy's hit under Pressed Too Close is not your kill.** The nearest neighbour is the one struck.
+- **Common Fate passes on the seconds that were asked for**, and each neighbour's own resistance shortens them. A stagger is not in its
+  sentence and is not passed on. The slow of an aura or of a Siphon is not passed on, because it reaches everybody near already.
+
+**JUDGEMENTS ABOUT SHOTS AND MOVES:**
+- **Freefall: "in its reach" is a distance, on any side of you**, and the attack is then aimed at the enemy you moved to. Its 3 seconds start
+  only with a real move. It obeys the rule of every automatic move: never into a chasm, never out of an arena, only to an enemy in sight.
+  It does not move you for a Movement skill, whose own move is where you want to go, nor for a strike at a fixed place.
+- **A click on an enemy out of reach attacks at once when Freefall would move you**, and does not walk first.
+- **Orbit catches a shot anywhere on its path within 2 metres.** A shot that deals no damage is not caught. A caught shot circles until it is
+  used, you die, or you give the keystone up.
+- **Lens turns a shot toward the nearest enemy when none has a neighbour.** It does not turn shots thrown in an arc, blades split from a
+  weapon, shots on their way back, or shots sent at one enemy. A shot strikes a staggered enemy as it passes through, and that spends none
+  of its pierces.
+
+**WHERE THE SHAPES COME FROM.** The approved page lists its sources. Looked up again for this stage, 2026-12-22:
+- **Path of Exile's Ancestral Call and Melee Splash supports** are the two ways One Body and Shared Burden stand beside each other: extra
+  enemies near the target are struck in full, or take a share. (poewiki.net, "Ancestral Call Support"; poedb.tw, "Melee Splash Support".)
+- **Diablo III's Area Damage** deals a share of a hit to the enemies within 10 yards, the struck one not included, and every enemy struck can
+  set it off for the others. With a crowd it grows with the square of the number. (di.diablowiki.net, "Area Damage".) That growth is why
+  Shared Burden asks for a hit on one enemy only, and One Body strikes nobody twice.
+- **Path of Exile's chaining shots** never go to an enemy that the same use has already hit: the rule One Body keeps.
+  (pathofexile.fandom.com, "Chain".)
+The figures, the 2 metres and the limits of ten enemies are this game's own and come from the page.
+
+---
+
+## 2026-12-22 — The Singularity's basic attack pulls each enemy it hits 1 metre closer
+
+**THE OWNER'S DECISION**, in answer to "Should the Singularity's basic attack pull each enemy it hits 1 meter closer?": "Yes, pull". The
+sentence they were shown was "Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds." The reason
+for the question: none of the ten Void skills for the Wand and the Dagger pulls, pushes or knocks down an enemy, so with those weapons
+little paid the class Fervour.
+
+**IT IS THE FIRST SENTENCE OF THE STARTING NODE** and ends "at most once every 2 seconds for each enemy", the form the node uses for its
+Fervour. It works with every weapon, projectiles included.
+
+**ITS RULES ARE THOSE OF THE TREE'S OTHER PULLS.** Earlier pulls do not shorten it and it does not shorten later ones. It counts as moving
+the enemy, so it pays 2 Fervour at most once a second for each enemy. It staggers for 1 second, a Boss too. Inversion makes it a push.
+Heaviest Body turns it toward the strongest enemy. An enemy that cannot be moved is not pulled and pays nothing.
+
+**BUILT AS** the stat `hit_pulls_the_struck_metres`, a row of 1 for the tag `Slot.Basic`, asked by `UCataclysmEnemyMoves::NoteHit` and
+made one frame after the hit, once the swing has struck everybody. An enemy that already touches the player is not carried further, and
+counts as moved all the same, by the rule for "move an enemy" in the design document.
+
+**WHAT IT DOES TO TWO OTHER NODES, by arithmetic and not by play.** An enemy hit by the basic attack without a pause is staggered 1 of
+every 2 seconds, and with Off Balance at its 6 points 1.9 of every 2, and rooted 0.5 of every 2. With Slingshot each such enemy takes 0.3
+seconds off the Movement skill's cooldown every 2 seconds. Neither figure was changed.
+
+---
+
+## 2026-12-22 — The Void's eight enemy modifiers do what they say: Void Twin, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
+
+**SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Of the Void's nine enemy
+modifiers only Touch of Nothing did anything before; creatures drew the other eight and the panel named them.
+
+**THE OWNER, 2026-12-22, "Yes, as written"**, to a page that described the eight and asked three questions. So Nullification Field
+stands for 4 seconds and is gone for 4; an echo cannot kill the player; and Event Horizon destroys every drop within 6 metres, the
+pieces a boss always drops included.
+
+| Modifier | What it does | Where the figure or the shape comes from |
+| :-- | :-- | :-- |
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life. A Common of its kind stands beside it, and each has half of the health that was left. The copy pays nothing | Diablo IV's Splitter makes "2 non-Elite mobs of the same type". Sharing the health, so that the fight is not longer, is a judgement |
+| Void Rift | Every 6 s, with a player within 20 m: a 2 m circle at the player's feet, and 1 s later a rift there for 5 s, half of one of its hits a second | Diablo III's Desecrator and Poison Enchanted, World of Warcraft's Void Zone; 6 s and 20 m are Artillery Barrage's |
+| Nullification Field | A 4 m ring round it for 4 s, then none for 4 s. Inside it only the basic attack works | A judgement. A ring that never went away would leave a melee character the basic attack for the whole fight |
+| Crawling Insanity | Its hits madden for 3 s, inside the 5 s limit stun and fear share | The status row's 3 s; the limit is the rule of 2026-09-25 |
+| Echoes of the Void | 25% of the health taken from it comes back to whoever took it, 3 s later, as Void damage their defences reduce | The row's two figures. Of health lost and not of the blow, as Soul Tether is |
+| All Consuming | Its hits lay Void Splinter at the strength of two: 2% of current health a second for 4 s, renewed by the next hit | The row's two stacks and the ailment's own 1% and 4 s |
+| Corrupted | Every 5 s, with a player within 20 m: a 3 m patch at its feet for 10 s, a tenth of one of its hits a second, and only the basic attack works in it | Lingering Decay's three figures; Hellfire Aura deals 9% |
+| Event Horizon | At its death a hole for 5 s. Every drop within 6 m is drawn to it and destroyed when it closes | The row's 5 s; 6 m is every enemy aura's reach. Dungeon Crawl's jellies and NetHack's gelatinous cube destroy items on the floor |
+
+**EVENT HORIZON NEVER TOUCHES WHAT THE PLAYER NEEDS TO GO ON:** it takes drops, and the way out, a chest, a shrine and whatever a
+floor's rule waits for are not drops.
+
+**RULES THAT HOLD FOR ALL EIGHT.** A creature that takes no hostile action does none of them (issue #1680). They are the creature's
+own: a player wearing a dead creature's modifiers (issue #2899) is not lent them, as War's are not.
+
+**FIVE CHOICES OF THE BUILDING SESSION.**
+- **The ground a creature left stays for its own time when the creature dies or is taken as a thrall:** a rift and a corrupted
+  patch, with their damage and the patch's lock. That is what the older modifiers' ground does: Lingering Decay's zones stay for
+  their 10 seconds and Funeral Pyre's pyres still explode. Its field, a circle no rift has opened in yet, and its echoes end.
+- **Madness on a player has one meaning, whatever laid it.** A maddened player with no living minion has only the basic attack. So this
+  now also holds after an Insanity Burst that maddened, if the last minion dies before the madness ends.
+- **Damage over time counts for an echo and not for the split.** The sentences say "the health you take from it" and "one hit".
+- **An echo goes to whoever dealt the damage**, so a minion takes the echo of its own blows.
+- **No Gatekeeper and no Cataclysm's own boss draws Void Twin.** Split, it would stand twice on its floor, and the floor's rules know
+  their boss by its kind. It draws another modifier in its place, so its panel never names one that does nothing.
+
+**THE FIRST WAS CALLED VOIDLINGS.** The owner renamed it on 2026-12-22 ("Void Twin"), because the Void has a creature called the
+Voidling. A save from before holds the old row key, `Void_Voidlings`, and it is read as `Void_Void_Twin`.
+
+**SENTENCES.** Five modifiers' sentences and the status row Void Rift changed (`tools/reapply_void_enemy_modifiers_workbook.py`).
+`tools/tests/test_void_enemy_modifiers_match_their_rows.py` holds the figures against them.
+
+**NOT PROVED.**
+- Whether All Consuming beside a character's own Void stacks lowers health faster than leech can follow at tier 1.
+- Whether Corrupted and Void Rift on one creature leave a player enough free ground.
+- Whether echoes are too strong on bosses. By the model at tier 8, before defences, all echoes of one creature's life add up to 11% of the
+  reference character's health for an Elite, 71% for a Boss and 136% for a Cataclysm Boss.
+- The modifiers' clocks, fields, rifts, patches and echoes are not saved: a creature restored from a save starts its clocks again.
+  Whether it has split is saved, so it splits once in its life across a load too.
+
+---
+
+## 2026-12-22 — Six of the Ravager's twelve capstone options do something new: drag, reach by running, take armour, hold damage back, a cooldown that the crowd runs down, and an Ultimate that answers a lethal hit
+
+**SAID FIRST.** Nobody has played it, and every number below is a first guess.
+Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+
+**THE OWNER, 2026-12-21, to the page that proposed them: "Yes, all three"**, which is all six sentences; Headlong as the longer
+reach and not as a ride to the enemy; and Never Lets Go drags a Boss too. The page measured the options against the owner's rule of
+2026-12-20 that a capstone changes how a class's themes play. These six worked by themselves while the player fought as before.
+
+| Option | Sentence |
+| :-- | :-- |
+| Never Lets Go (25) | Enemies you hit are Crippled for 4 seconds. When you walk away from an enemy within 4 metres that carries your Cripple, it is dragged along at the same distance, unless it is preparing an attack marked on the ground. A Movement skill leaves it behind. |
+| Headlong (25) | Each melee attack reaches 1 metre further for every 2 metres you have moved on foot since your last one, up to 5 metres. Movement skills get no extra reach. |
+| Rendering Blows (50) | Every third melee hit on the same enemy removes half its Armor for 6 seconds, and for those 6 seconds you have that Armor yourself. |
+| Long Hold (50) | While an enemy is within 4 metres of you, half of what each hit would take from your health is held back, up to half your maximum health. Each kill removes held-back damage worth 2% of your maximum health for every enemy within 4 metres. Once no enemy is that close, the rest is taken from you over 4 seconds, and that can kill you. |
+| Thronged (100) | Your Ultimate's cooldown no longer runs down by itself. Once the Ultimate has ended, every enemy within 4 metres of you takes half a second off it each second, up to 3 seconds for six enemies or more. |
+| Nothing Stops It (200) | If your Ultimate is ready and you can pay for it, a single hit that would kill you uses it at once instead: you are left at 1 health and take no damage for 3 seconds. |
+
+**WHAT WENT.** 20% more damage to Crippled enemies; 25% Movement Speed and 50% more damage after 5 metres; the 20% of Rendering
+Blows, now 50%; 1% of maximum health a kill; 5 Fervour off the Ultimate; and the save once every 20 seconds. Their code went where
+nothing else used it. A character that chose one of the six keeps the choice and has the new effect.
+
+**HOW THE SENTENCES ARE READ. These are judgements of the session that built them, not the owner's words.**
+- **Never Lets Go** is a steady pull. So an immunity to crowd control stops it and a resistance slows it, as the entry on steady
+  pulls of this date says. An enemy in the middle of a charge is not dragged. A dragged enemy goes on attacking. An enemy is
+  preparing a marked attack for as long as a warning of its own attack is on the ground, a lobbed shot in the air included.
+  It counts as the drags of Reel, Nail Down and Cavalry Charge do: a move of an enemy, which pays the Singularity's Fervour, and
+  which its Inversion does not turn round.
+- **Headlong** counts metres walked, not metres a skill or an enemy moved the character. Only a melee attack that strikes round
+  or before the character uses them up and gets them: a skill that summons, as Exhume does, is not one. A Movement skill neither
+  uses them nor gets them. How near the character walks to a clicked enemy does not change.
+- **Rendering Blows** gives half of the Armor the enemy has with nothing removed. It counts as flat Armor, so the character's
+  increases to Armor raise it. Several enemies add up; the same enemy again starts the 6 seconds anew. It stays when the enemy dies.
+- **Long Hold** counts the enemy just killed as one of those within 4 metres. An enemy that comes near stops the taking, and the
+  next time none is near the rest is spread over 4 seconds again. While the character takes no damage, it waits.
+- **Thronged** counts from the end of the Ultimate. A trap or gadget made from the Ultimate has a clock of its own, which stays.
+- **Nothing Stops It** judges the cost at the hit. The Ultimate starts on the next frame, stunned or not, and ends the skill in use.
+  An Ultimate that is still running is not ready. Damage over time can still kill, as before.
+- **While a character takes no damage, from whatever source,** delayed damage waits, that of the enchantment that delays damage
+  too, and a health cost leaves at least 1 health.
+
+**WHERE THE SHAPES COME FROM.** Dragging: Dota 2's [Flaming Lasso](https://www.dotafire.com/dota-2/skill/flaming-lasso-264) and
+League of Legends' [Skarner](https://wiki.leagueoflegends.com/en-us/Skarner). Walking into range: League's
+[Rapid Firecannon](https://wiki.leagueoflegends.com/en-us/Rapid_Firecannon). Taking an enemy's armour: League's
+[Trundle](https://wiki.leagueoflegends.com/en-us/Trundle). Delayed damage: League's
+[Death's Dance](https://wiki.leagueoflegends.com/en-us/Death%27s_Dance) and World of Warcraft's
+[Stagger](https://warcraft.wiki.gg/wiki/Stagger). A cooldown shortened for each enemy hit: World of Warcraft's
+[Thunderlord](https://warcraft.wiki.gg/wiki/Thunderlord_%28warrior_talent%29). An ability that goes off at low health: Dota 2's
+[Borrowed Time](https://www.dotafire.com/dota-2/skill/borrowed-time-276). None of them settles a figure of this game.
+
+**IF ONE IS TOO STRONG, LOWER THIS NUMBER.** Headlong: the 5 metres, above all with Every Swing Lands and Overreach. Long Hold: the
+half. Thronged: the 3 seconds.
+
+---
+
+## 2026-12-22 — The Void is one of the Cataclysms a character meets first: Demonic, Death, War and the Void
+
+**SAID FIRST.** Nobody has played a campaign against it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Its caster who pulls is not built, because the owner has yet to add the model
+"Paragon: Gideon", and Demonic creatures fill the places the Void has no creature of its own for.
+
+**WHY NOW.** The owner asked for the rest of the Void on 2026-12-22, and this is step 7b of the Void plan they approved on 2026-12-21.
+It waited for the Void's boss, its room, its two creatures and the rule that removes void stacks. All of them are in. The rule is
+the owner's of 2026-11-26: "yeah only draw the ones that are built."
+
+**WHAT A CAMPAIGN DOES NOW.**
+
+| Campaign | The Cataclysms it faces |
+| :-- | :-- |
+| A new character, tier 1 | Demonic, Death, War or the Void, one chance in four each. It was one in three without the Void |
+| A new character, tier 4 | All four, in the character's own order. The fourth was one of the five that are not built |
+| Tier 5 and above | The four, then one that is not built for each tier more |
+| A campaign saved before this | The ones it was saved with |
+| The one after it, when it is lost | The same ones again |
+| The one after it, when it is won | The same ones, and the first of the character's order now that it did not face |
+
+The character's order still comes from its seed alone. The four are shuffled among themselves exactly as before, so taking the Void
+out of a character's order leaves Demonic, Death and War in the order they had.
+
+**ONE PRICE MOVES.** Skills are priced by how many of a floor's creatures are heavily armoured. The Rift Duelist and the Voidling, both
+light, now count: 5 of 16 and not 5 of 14. War's Sundering Arc, which deals 20% more to heavily armoured enemies, goes from 307% to
+309% weapon damage (`tools/apply_void_joins_the_first_draw_2026_12_22.py`). No other skill moves. The list of creatures not yet met,
+`NOT_YET_ON_A_FLOOR`, is empty and is gone, and so is the script of 2026-12-12 that wrote the figures at 5 of 14.
+
+**WHICH TESTS NAMED THE OLD DRAW.** The tests that begin a campaign to measure something else hold the list of 2026-11-26 and do not
+move. Changed: `Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathWarAndTheVoid` (its name and its count),
+`Cataclysm.CataclysmDraw.TwoCharactersWithDifferentSeedsCanFaceDifferentCataclysms` (tier 5, because at tier 4 every character now
+faces the same four), and the Python tests of the drawn order in `sim/tests` and `tools/tests`.
+
+**MEASURED IN THE SIMULATION, NOT IN THE GAME,** on 2026-12-22 with this change: tier 1, the way of playing `triage`, no upgrade
+tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about as often as Death, and more often than Demonic and War.
+
+| Cataclysm | Campaigns won | Cities lost on average |
+|---|---|---|
+| Demonic | 34.0% (give or take 2.1) | 2.09 |
+| Death | 52.75% (give or take 2.2) | 0.58 |
+| War | 12.7% (give or take 1.5) | 19.77 |
+| The Void | 54.65% (give or take 2.2) | 2.53 |
+
+---
+
+## 2026-12-22 — The Void's aura is Feeding Dark: each death within 10 meters gives back 2% health and half a second of every cooldown, and Undertow stays only with Ysolde the Starless
+
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Its strength with large groups is the owner page's judgement and not a measurement.
+
+**THE OWNER'S WORDS**, 2026-12-21, to a page with three ideas in place of Undertow: "Feeding Dark sound sgood". On 2026-12-22 the owner
+asked for "the rest of void". The approved text, word for word:
+
+> Open a hunger in the ground 10 meters around you. When an enemy dies within it, you recover 2% of your maximum health and the remaining cooldowns of your skills become 0.5 seconds shorter. The same happens each time a Boss within it has lost 2% of its maximum health. Reserves part of your maximum mana while active.
+
+**WHY UNDERTOW WENT.** It dragged every enemy near the player every 6 seconds, and a drag within 5 seconds of the last goes half as
+far. So it weakened the Void's 14 other skills that make one drag. That rule stays as it is. Its 8% increased damage helped allies and
+not the player.
+
+**LOOKED AT FIRST: Redemption in Diablo 2** (https://diablo2.wiki.fextralife.com/Redemption), an aura that gives life and mana for dead
+enemies near its user, and uses the bodies up. This one leaves the bodies. The cooldowns and the Boss are this game's own. Slow Time in
+Diablo 3 and Singularity in League of Legends were the models of the two ideas not chosen.
+
+**THE NUMBERS, all on the page the owner approved:** 10 meters, 2% health, half a second, 2% of a Boss's health. No other number was
+chosen. If it is too strong with large groups, the half second is lowered first.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-21, on what the page left open:**
+- The health counts as a healing skill's. So Feeding Dark is the third healing skill, tagged under `Stat.Recovery` as Living Pyre and
+  Blood Pyre are (the owner's decision of 2026-10-09 named those two). The two enchantments on a healing skill's health reach what a
+  death gives back. "Using a healing skill grants 10%-20% increased damage for 5 seconds" is paid when the aura is switched on, and not
+  for each death.
+- A death inside a follower's ring (Hive Mind) pays the player, once however many rings it is in.
+- A Boss that heals never pays twice for the same share.
+
+**HOW THE BOSS IS COUNTED, as built.** Once a second, and at its death, the aura compares a Boss's share of health with the lowest share
+noted for it. What it lost inside is added up, and each whole 2% pays. What it lost outside pays nothing. The blow that kills it pays
+for the health it took and for the death. The lowest share is saved with the creature. The part of a 2% step not yet paid is not saved,
+so a save and a load lose at most one payment for each Boss.
+
+**WHO KILLS DOES NOT MATTER.** The text says "when an enemy dies within it", so a minion's, a friend's and a trap's kill pay as the
+player's own does.
+
+**"YOUR AURAS ARE MORE EFFECTIVE" RAISES BOTH FIGURES A DEATH GIVES**, and leaves the 2% a Boss must lose as it is.
+
+**YSOLDE THE STARLESS KEEPS UNDERTOW**, as the owner's page said. It is a row of its own whose weapon type is "Stalker", the second name
+in that column that is no weapon, after "All". Such a row takes the place of the players' row of its damage type and slot in a Corrupted
+Stalker's kit, and no player's list, drop or character creation reads it. Its last sentence now says that it reserves mana, which is
+what every aura has done since 2026-11-27. So the code of a pulling aura stays, for her.
+
+**FOR THE SINGULARITY.** No Void aura moves an enemy any more, so none gives Fervour. No Void skill of the Wand or the Dagger pulls, pushes or
+knocks down either, so with those two weapons only nodes of the tree do. The Dagger's Trade Places changes places with an enemy.
+
+**NOT PROVED.** Whether it is too strong with large groups. How it looks: it has the plain ring every aura has.
+
+---
+
+## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
+
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Every number of the tree is a first guess of the owner's approved page. The third stage, how an area
+skill strikes and what the enemies near the struck one take, is not in this change, and its lines still do nothing.
+
+**THREE CONDITIONS AND A SCALE.**
+
+| Name | Holds when | Nodes |
+|---|---|---|
+| `target_neighbours_at_least` | the enemy struck has at least that many other enemies within 2 metres | Shoulder to Shoulder (39) with 1, No Room to Dodge (43) with 2 |
+| `target_stands_alone` | it has no other enemy within 4 metres | Cut Off (61), Nothing to Hold (67) |
+| `target_in_inner_half_of_area` | it stands at most half the reach from the middle of the area the blow strikes | Toward the Middle (53) |
+| the scale `target_neighbours` | counts the other enemies within 2 metres, up to 4 for these two nodes | Packed Tight (42), Bone on Bone (44) |
+
+The keystone A Crowd of One (11) is the switch `lone_enemy_counts_as_a_crowd`: a Boss, and an enemy with nobody within 4 metres, counts
+as having at least 4 others near it. It raises the count of `target_neighbours_at_least` and of `target_neighbours`. It does not change
+`target_stands_alone`, as its sentence says.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **The distance between two enemies is measured from middle to middle, along the floor.** A tall creature's middle is higher than a
+  small one's, and height would otherwise count as distance.
+- **An area has one middle, and a blink that strikes where it left and where it arrived has two**; an enemy is measured from the nearer.
+- **A beam, a charge's path, a single shot's contact and an aura strike no area**, so Toward the Middle gives nothing for them. Neither
+  does a placed skill that can hit one enemy only. A sweep from the player always strikes one, the basic attack in melee included, as
+  the approved page says.
+
+**WHAT A MOVE DOES**, ten nodes: Mutual Attraction (1), Long Horizon (2), Crushed Together (4), Infall (8), Spent Distance (10), Heavy
+Landing (12), Dense Matter (13), Heaviest Body (17), Inversion (22) and Pulled Short (64). Each has a stat of its own, asked by
+`UCataclysmEnemyMoves`. A pull and a push now tell it how far they should have gone, how far they went and what stopped them. It acts one
+frame later, once for all moves of the frame, because "once all the enemies of that pull or push have stopped" is only then.
+
+**JUDGEMENTS ABOUT THEM**, the building session's too:
+- **A pull that ends against the body standing at its end has gone its full distance.** That is your own body for a pull to your feet and
+  the strongest enemy's for Heaviest Body. Otherwise every pull to your feet would fall short, by the width of two bodies. Another
+  enemy's body on the way does make it fall short, as the sentence says.
+- **Inversion: only a wall or another enemy counts as pushed into.** You, your minions and your turrets do not.
+- **Inversion's damage is paid for every push you make**, a knockback of your own included, and not only for a pull it turned round.
+- **What stays a pull with Inversion is read from the skill's cells**: a pull to where the skill lands, and a strike whose pull goes the
+  whole way to you. Those are No Way Out, Fallen Moon, Snatch, Collapse, The Gathering, Last Toll, Pandemonium and Snare Line. A trap that
+  pulls before it strikes stays one too. A drag that takes an enemy along with you (Reel, Nail Down, Cavalry Charge) is no pull.
+- **Snatch's sentence now names the drag before the blow**, because the approved page counts it among the skills that pull first.
+  Nothing else about it changed.
+- **"The strongest enemy" is the game's own rule**: the highest rank, then the most health, then the nearest. A steady pull keeps the one
+  it has while no enemy of a higher rank is near, or two alike would take turns as the centre.
+- **Heavy Landing's more damage on a Boss is one amount**, renewed by each move and never added to itself.
+- **Long Horizon slows the walk only.** Its sentence says Movement Speed, and a Cripple would slow attacks too.
+- **Pulled Short's second is the character's**, and the second of 4, 10 and 22 is each enemy's, as the page's notes for the builder say.
+
+**WHERE THE SHAPES COME FROM.** The approved page lists its sources ("Where the ideas come from"). Nothing was added to them here.
+
+---
+
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were
 
 **SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded. The percentages are calculated and not measured in the game.

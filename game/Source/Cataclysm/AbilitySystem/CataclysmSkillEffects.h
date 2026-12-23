@@ -3,6 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "Templates/Function.h"
@@ -82,6 +84,19 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	int32 UseNumber = 0;
 
 	/**
+	 * The use whose hit One Body passed on, for a blow it strikes, and nought for every other: a `UseNumber`, or a number
+	 * below nought for a hit that belonged to no use. NOT `UseNumber` ITSELF, which would record the blow as one the use struck
+	 * by itself. The Singularity's tree, 2026-12-22. See `UCataclysmNeighbourHits`.
+	 */
+	int32 PassedOnFromUse = 0;
+
+	/**
+	 * Whether this blow only repeats one the same use has dealt: Fault's second. One Body passes no such hit on. The echoes of
+	 * Hollow Edge and of Phantom Blades raise no event at all, and an extra strike is told by `bIsAnExtraStrike`.
+	 */
+	bool bOnlyRepeatsAHit = false;
+
+	/**
 	 * Whether this is damage a character converted and has not yet taken: the bleed the Masochist's damage
 	 * conversion lays on its own character. Ruled 2026-10-06. The effect is stamped with
 	 * `UCataclysmSkillEffects::ConvertedDamageDataName`, and `UCataclysmDebuffs::Cleanse` keeps an effect that
@@ -157,11 +172,11 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
 	 *
-	 * SET IN ONE PLACE: `UCataclysmRetaliation::StrikeBack`. The effect is stamped with
-	 * `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
+	 * SET IN TWO PLACES: `UCataclysmRetaliation::StrikeBack`, and an echo of Echoes of the Void (`FCataclysmVoidModifiers`,
+	 * 2026-12-22). The effect is stamped with `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 	 * reads it as the first of its saves from a lethal blow, so a save that costs something (a cooldown, the Fervour
 	 * pool, the Demon King's reprieve) is never spent on a blow that could not have killed. A hit only: a damage over
-	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance. AND THE WHOLE BLOW LANDS AT
+	 * time tick is not saved by it, which is why both also carry no ailment chance. AND THE WHOLE BLOW LANDS AT
 	 * ONCE on the player: no share of it is delayed (`UCataclysmDelayedDamage`) and none becomes Bleeding
 	 * (`UCataclysmDamageConversion`), because either could kill afterwards. Ruled by the coordinating session that day.
 	 */
@@ -602,23 +617,24 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	float SkillHealthCostPercent = -1.0f;
 
 	/**
-	 * How far the attacker had moved since its own last attack when the skill
-	 * behind this blow was paid for, in metres. Issue #41, slice 2.
+	 * How far the attacker had moved on foot since its own last melee attack when
+	 * the skill behind this blow was paid for, in metres. Issue #41, slice 2.
 	 *
 	 * HERE FOR THE REASON THE SKILL'S COST ABOVE IS. It belongs to the skill and
 	 * to the moment it was used, and `UCataclysmSkillEffects::ApplyHit` receives
 	 * the skill's tags rather than the skill, so the number has to travel with the
-	 * blow. Headlong's "first melee attack after moving 5 metres" reads it.
+	 * blow, for a damage row scaled by it. No row is today: Headlong reads the
+	 * same figure for the attack's reach, off the skill itself.
 	 *
 	 * NOT THE DISTANCE TO THE TARGET, which the hit notice carries separately
 	 * under that name.
 	 *
 	 * -1 IS THE ORDINARY CASE. A creature's attack, a minion's blow and a burning
-	 * patch of ground never had a skill behind them, and each correctly refuses a
-	 * condition about how far a skill's user had walked.
+	 * patch of ground never had a skill behind them, and each is worth nothing to a
+	 * scale by how far a skill's user had walked.
 	 *
 	 * ZERO IS A REAL ANSWER, so it cannot be the sentinel: it means the attacker
-	 * had not moved since its own last attack.
+	 * had not moved on foot since its own last melee attack.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	float MetresMovedBeforeBlow = -1.0f;
@@ -630,7 +646,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 *
 	 * NOT `MetresMovedBeforeBlow` ABOVE, AND THAT FIELD IS UNTOUCHED. That one
 	 * is the distance walked BEFORE the skill was pressed and belongs to
-	 * Headlong and to the condition `metres_moved_before_attack`. This is the
+	 * Headlong and to the scale `metres_moved_since_melee_attack`. This is the
 	 * ground the skill itself covered AFTER the press. A scale on the field
 	 * above would have paid a charge for walking up to the press.
 	 *
@@ -844,6 +860,13 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 */
 	bool bStruckFromAPoint = false;
 	FVector StruckFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The area this blow is part of, unset for one that strikes none. Read only while the blow is priced, by a row that asks
+	 * where in the area its target stands (`TargetInInnerHalfOfArea`, the Singularity's tree, 2026-12-21). It changes nothing
+	 * by itself: `bIsArea` says whether a blow is area damage.
+	 */
+	TOptional<FCataclysmStruckArea> StruckArea;
 
 	/**
 	 * Whether this blow is a wearer's share of what another blow did to an ally beside it: the blow
@@ -3327,6 +3350,9 @@ public:
 	 * `ApplyStagger` gives: refusing on an unknown would make the row
 	 * stronger than it says.
 	 *
+	 * AND A HIT THAT THE MAW TURNED ASIDE LAYS NOTHING, whatever the ceiling
+	 * (`UCataclysmMawPrey::TurnedAHitOf`, 2026-12-22).
+	 *
 	 * @return true when the application must be refused. Every caller then
 	 *         answers false, before it shortens, moves, tags or notes
 	 *         anything, so a refused application raises no `crowd_control`
@@ -3799,8 +3825,9 @@ public:
 	 */
 	static bool IsBehindFrom(const FVector& AttackerAt, const AActor* Target);
 	static bool ApplyKnockbackFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm,
-								   bool* bOutStoppedShort = nullptr);
-	static bool ApplyPullFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm);
+								   bool* bOutStoppedShort = nullptr, bool bOutsideTheHalving = false);
+	static bool ApplyPullFrom(AActor* Instigator, AActor* Target, const FVector& Centre, float DistanceCm,
+							  const FCataclysmPullRules& Rules = FCataclysmPullRules());
 
 	/**
 	 * Whether this actor's health has reached zero.
@@ -3951,6 +3978,12 @@ public:
 	static void NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target);
 
 	/**
+	 * The same for one step of a steady pull or push, which is no single one: it never falls short and pays half
+	 * (`UCataclysmEnemyMoves`).
+	 */
+	static void NoteSteadyMove(AActor* Instigator, AActor* Target, bool bPush, bool bAgainstAWallOrAnEnemy);
+
+	/**
 	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
 	 * ceiling a drawback of the instigator's sets, and one immune to displacement, which 100 or more crowd control
 	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
@@ -3971,8 +4004,25 @@ public:
 	 */
 	static bool DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm);
 
+	/**
+	 * The same step towards `Centre` or, with `bAway`, away from it: the steady pull of a holder of Inversion (the
+	 * Singularity's tree, 2026-12-22). `DrawSteadily` is this one towards it.
+	 *
+	 * @param bOutAgainstAWallOrAnEnemy  whether a wall or another enemy of the puller's stopped the step
+	 */
+	static bool MoveSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm, bool bAway,
+							 bool& bOutAgainstAWallOrAnEnemy);
+
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();
+
+	/**
+	 * Start a madness whatever the 5 second rule says: Fight, Not Flight, whose fear stands inside it already, and Falling Further
+	 * In (the Avatar of Madness, step 4, 2026-12-22). An immunity still stops it. The caller leaves Bosses out.
+	 *
+	 * @param bOpensTheWindow  whether the 5 seconds begin with it. Not where a fear became the madness: they began with the fear
+	 */
+	static bool MaddenPastTheWindow(AActor* Instigator, AActor* Target, float Seconds, bool bOpensTheWindow);
 
 private:
 	/**

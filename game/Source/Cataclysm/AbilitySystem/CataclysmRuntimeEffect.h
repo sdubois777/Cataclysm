@@ -64,4 +64,15 @@ public:
 	 */
 	UPROPERTY(Transient)
 	FName BlowName;
+
+	/**
+	 * Which use the blow this effect deals belongs to, and whether it only repeats one of that use's. The Singularity's tree,
+	 * 2026-12-22. From `FCataclysmHitDelivery::PassedOnFromUse`, or `UseNumber` where that is nought, and `bOnlyRepeatsAHit`;
+	 * read by `UCataclysmCombatEvents::NoteBlow`.
+	 */
+	UPROPERTY(Transient)
+	int32 UseNumber = 0;
+
+	UPROPERTY(Transient)
+	bool bOnlyRepeatsAHit = false;
 };

@@ -833,6 +833,11 @@ bool FCataclysmSaveCharacterFixtureReadsCorrectly::RunTest(const FString&)
 	TestEqual(TEXT("the vitality in the file"), Points.Vitality, 20);
 	TestEqual(TEXT("and nothing in agility"), Points.Agility, 0);
 
+	// AND THE POINTS THE MAW ATE, a field of their own (2026-12-22).
+	TestEqual(TEXT("three eaten in ferocity"), Read->EatenAttributePoints.Ferocity, 3);
+	TestEqual(TEXT("one in luck"), Read->EatenAttributePoints.Luck, 1);
+	TestEqual(TEXT("and none elsewhere"), Read->EatenAttributePoints.Total(), 4);
+
 	// AND THE TOTAL IS THE CHARACTER'S LEVEL, which is not a coincidence in the
 	// fixture: the design gives one attribute point per level, so a fully spent
 	// level 42 character has spent exactly 42. A fixture that broke that rule
@@ -929,6 +934,11 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 	TestEqual(TEXT("and which record that thrall is"), Boss.CommandersRecord, 1);
 	TestTrue(TEXT("CONTROL: the second creature is a thrall"), Read->Floor.Creatures[1].bCommandedByThePlayer);
 	TestFalse(TEXT("CONTROL: and follows none"), Read->Floor.Creatures[1].bFollowsAThrall);
+	// AND WHAT FEEDING DARK HAS NOTED OF ITS HEALTH, since 2026-12-22: not the default, which the second holds.
+	TestEqual(TEXT("the lowest share of its health a Feeding Dark has noted"),
+		Boss.LowestHealthNotedForFeedingDark, 62.5f);
+	TestEqual(TEXT("CONTROL: none has noted the second's"),
+		Read->Floor.Creatures[1].LowestHealthNotedForFeedingDark, 100.0f);
 
 	if (Read->Floor.Characters.Num() != 1)
 	{
@@ -1582,6 +1592,65 @@ bool FCataclysmSaveRunFileWithoutMinions::RunTest(const FString&)
 	TestEqual(TEXT("on the floor the file names"), Read->Floor.Floor, 6);
 	TestEqual(TEXT("with its two creatures"), Read->Floor.Creatures.Num(), 2);
 	TestEqual(TEXT("and its one character placement"), Read->Floor.Characters.Num(), 1);
+	return true;
+}
+
+/**
+ * A run file written before 2026-12-22 still loads, and no Feeding Dark has noted the health of any creature in it.
+ * `FCataclysmSavedCreature::LowestHealthNotedForFeedingDark` was added without raising the run record's version, under
+ * the ruling the test above gives. Built from the committed file with the key taken out of each creature.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutFeedingDark,
+	"Cataclysm.SaveRecords.ARunFileWithoutWhatFeedingDarkNotedStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutFeedingDark::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor)
+		|| !(*Floor)->TryGetArrayField(TEXT("Creatures"), Creatures))
+	{
+		AddError(TEXT("Run_v23.json has no creatures, so this test would prove nothing"));
+		return false;
+	}
+	const TCHAR* const Key = TEXT("LowestHealthNotedForFeedingDark");
+	int32 Taken = 0;
+	for (const TSharedPtr<FJsonValue>& Creature : *Creatures)
+	{
+		Taken += Creature->AsObject()->HasField(Key) ? 1 : 0;
+		Creature->AsObject()->RemoveField(Key);
+	}
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestEqual(TEXT("CONTROL: both creatures of the committed file held the key"), Taken, 2)
+		|| !TestTrue(TEXT("set-up: the file without it was written back to text"),
+					 FJsonSerializer::Serialize(Json.ToSharedRef(), Writer))
+		|| !TestFalse(TEXT("the older shape really is missing the key"), Older.Contains(Key)))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(FString::Printf(TEXT("a run file without the key still loads (%s)"), *Message), Read)
+		|| !TestEqual(TEXT("with its two creatures"), Read->Floor.Creatures.Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and none of the first one's health is noted"),
+			  Read->Floor.Creatures[0].LowestHealthNotedForFeedingDark, 100.0f);
+	TestEqual(TEXT("whose health still reads"), Read->Floor.Creatures[0].Health, 812.25f);
 	return true;
 }
 

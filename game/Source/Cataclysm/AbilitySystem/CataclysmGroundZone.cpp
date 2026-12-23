@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For a sweep's level factor, which multiplies it on a creature only. Issue #2764, slice 2a.
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Cataclysm.h"
@@ -223,6 +224,63 @@ ACataclysmGroundZone* ACataclysmGroundZone::SpawnWedge(AActor* Owner, const FVec
 	return Zone;
 }
 
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnPull(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds,
+													  float CmPerSecond, bool bSeen, const FVector& Facing, float Degrees)
+{
+	const FVector Flat(Facing.X, Facing.Y, 0.0);
+	const bool bASlice = Degrees < 360.0f && !Flat.IsNearlyZero();
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || RadiusCm <= 0.0f || Seconds <= 0.0f || CmPerSecond <= 0.0f || Degrees <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// IN TWO STEPS, as `SpawnAlong` says why, and turned to face its middle, as `SpawnWedge` is.
+	const FTransform Placed(bASlice ? Flat.Rotation() : FRotator::ZeroRotator, Where);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Placed, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = RadiusCm;
+	Zone->WedgeDegrees = bASlice ? Degrees : 0.0f;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->bIsNotAPersistentArea = true;
+	Zone->bIsDrawn = bSeen;
+	Zone->SetLifeSpan(Seconds);
+	Zone->FinishSpawning(Placed);
+	Zone->PullEnemiesAt(CmPerSecond);
+	return Zone;
+}
+
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds,
+													  FName DrawnAs)
+{
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || RadiusCm <= 0.0f || Seconds <= 0.0f)
+	{
+		return nullptr;
+	}
+	// IN TWO STEPS, as `SpawnAlong` says why.
+	const FTransform Placed(FRotator::ZeroRotator, Where);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Placed, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = RadiusCm;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->bIsNotAPersistentArea = true;
+	Zone->DrawnAsType = DrawnAs;
+	Zone->SetLifeSpan(Seconds);
+	Zone->FinishSpawning(Placed);
+	return Zone;
+}
+
 void ACataclysmGroundZone::BeginPlay()
 {
 	Super::BeginPlay();
@@ -349,7 +407,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	// NOT FOR GROUND THAT CAN HURT THE PLAYER, which the floor marker draws with its own material and smoke. Ruled by
 	// the coordinating session on 2026-12-12: `NS_Impact_Ground` stays for the player's own ground and is off for
 	// hostile ground, which the marker's look replaces.
-	if (CanHurtThePlayer())
+	if (CanHurtThePlayer() || !bIsDrawn)
 	{
 		return {};
 	}
@@ -463,16 +521,30 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 
 	// THE SEARCH THE SWEEP MAKES, so what this patch slows and what it draws in cannot disagree about who is inside.
 	int32 Moved = 0;
-	const FVector Middle = Centre();
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm))
+	FVector Middle = Centre();
+	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
+	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
+	const TArray<AActor*> Inside = IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+												 WedgeDegrees)
+		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
+	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
+	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))
+	{
+		Middle = Heaviest->GetActorLocation();
+	}
+	for (AActor* Enemy : Inside)
 	{
 		if (!IsValid(Enemy))
 		{
 			continue;
 		}
 		const FVector Stands = Enemy->GetActorLocation();
+		bool bAgainstAWallOrAnEnemy = false;
 		if (AnotherPullIsNearer(Stands)
-			|| !UCataclysmSkillEffects::DrawSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds))
+			|| !UCataclysmSkillEffects::MoveSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds, bAway,
+													 bAgainstAWallOrAnEnemy))
 		{
 			continue;
 		}
@@ -490,7 +562,12 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 
 		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
 		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
-		UCataclysmSkillEffects::NoteEnemyMoved(Source, Enemy);
+		UCataclysmSkillEffects::NoteSteadyMove(Source, Enemy, bAway, bAgainstAWallOrAnEnemy);
+		if (!bAway)
+		{
+			// LONG TONGUE OF THE MAW'S TREE (2026-12-22): ground that a skill left and that draws enemies in is that skill pulling.
+			UCataclysmMawPrey::NotePulled(Source, Enemy);
+		}
 	}
 	return Moved;
 }
@@ -750,6 +827,8 @@ void ACataclysmGroundZone::Sweep()
 		// call below names the owner as instigator. AFTER THE DAMAGE, so a debuff a row of the owner's lays when
 		// that blow lands is still the owner's own. See `UCataclysmDebuffs::NoteLaid`.
 		const FCataclysmZoneLaying LaidByAZone;
+		// AND THE SKILL THAT LEFT THE ZONE MADDENS WHOM IT MADDENS.
+		const FCataclysmMadnessCause Because(SkillRowItWasLeftWith);
 
 		// AND THE CURSE, IF THIS ZONE CARRIES ONE. The Wand's Foul Wake: "the
 		// ground you fled ... strips the Demonic resistance of anything that
@@ -792,7 +871,10 @@ void ACataclysmGroundZone::Sweep()
 		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source
 			&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
 		{
-			UCataclysmAilments::RollChancesOn(ChancesItCarries, Source, Target, Resolved.DealtToHealth,
+			TMap<FName, float> Chances = ChancesItCarries;
+			UCataclysmAilments::AddWhatTheTargetGives(UCataclysmTargeting::AbilitySystemOf(Source), SkillTagsItWasLeftWith,
+													  Target, Chances);
+			UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
 											  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
 		}
 
@@ -945,6 +1027,11 @@ void ACataclysmGroundZone::AlsoHealItsOwner(float Scale)
 	// a zone by reading one field. Every patch in the game but Blood Pyre's is
 	// in that state and never asks the geometry question below.
 	OwnersRegenerationScale = FMath::Max(1.0f, Scale);
+}
+
+void ACataclysmGroundZone::BelongToTheFloor()
+{
+	SetOwner(ACataclysmFloorHazardSource::ForFloor(GetWorld()));
 }
 
 bool ACataclysmGroundZone::Covers(const FVector& Point) const

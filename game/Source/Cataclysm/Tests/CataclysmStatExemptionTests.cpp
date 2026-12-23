@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmFervour.h"
 // For the War classes' Fervour rates and decay. Slice C of plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -71,6 +72,7 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -107,7 +109,19 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmReadyUltimate.h"
+#include "AbilitySystem/CataclysmBelly.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
+#include "Items/CataclysmMawGear.h"
+#include "Tests/CataclysmMawTestPlayer.h"
+#include "Tests/CataclysmMawTestWorld.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmSingularityTestPlayer.h"
+#include "Tests/CataclysmAvatarStatCases.h"
+#include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmOrbit.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
@@ -1725,8 +1739,8 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * Nothing Stops It's two stats, read in
 	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`. Issue #1515.
-	 * `Blows` are dealt in turn to a fighter holding `Stats`, and what it has
-	 * left after each is answered.
+	 * `Blows` are dealt in turn to a fighter holding `Stats` and an Ultimate that
+	 * is ready, and what it has left after each is answered.
 	 */
 	TArray<float> HealthAfterBlows(UWorld* World, const TMap<FName, float>& Stats,
 								   const TArray<float>& Blows)
@@ -1734,6 +1748,7 @@ namespace CataclysmStatExemptionTest
 		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
 		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
 		GrantFlats(Defender.Actor, Stats);
+		CataclysmReadyUltimate::Give(Defender.AbilitySystem, Defender.Actor);
 
 		TArray<float> Left;
 		for (const float Blow : Blows)
@@ -1745,8 +1760,8 @@ namespace CataclysmStatExemptionTest
 		return Left;
 	}
 
-	/** The interval: above zero, a blow worth twice the pool leaves one health. */
-	void ProbeLethalHitSurvived(FAutomationTestBase& Test)
+	/** The flag: with it, a blow worth twice the pool leaves one health. */
+	void ProbeLethalHitUsesUltimate(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -1758,13 +1773,12 @@ namespace CataclysmStatExemptionTest
 		const float Lethal = TargetHealthPool * 2.0f;
 		const TArray<float> Plain = HealthAfterBlows(World, {}, {Lethal});
 		const TArray<float> Held = HealthAfterBlows(World,
-			{{FName(UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat),
-			  20.0f}},
+			{{FName(UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat), 1.0f}},
 			{Lethal});
-		Test.TestEqual(TEXT("a plain fighter is killed by the blow"), Plain[0], 0.0f,
+		Test.TestEqual(TEXT("a fighter with only a ready Ultimate is killed by the blow"), Plain[0], 0.0f,
 					   0.001f);
 		Test.TestEqual(
-			TEXT("and one holding lethal_hit_survived_every_seconds is left at one, "
+			TEXT("and one holding lethal_hit_uses_ultimate is left at one, "
 				 "so PostGameplayEffectExecute really reads it"),
 			Held[0], 1.0f, 0.001f);
 	}
@@ -1782,12 +1796,12 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-		const FName Every(UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat);
+		const FName Uses(UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat);
 		const FName Immune(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat);
 		const TArray<float> Blows = {TargetHealthPool * 2.0f, 0.5f};
-		const TArray<float> Plain = HealthAfterBlows(World, {{Every, 20.0f}}, Blows);
+		const TArray<float> Plain = HealthAfterBlows(World, {{Uses, 1.0f}}, Blows);
 		const TArray<float> Held =
-			HealthAfterBlows(World, {{Every, 20.0f}, {Immune, 2.0f}}, Blows);
+			HealthAfterBlows(World, {{Uses, 1.0f}, {Immune, 3.0f}}, Blows);
 		Test.TestEqual(TEXT("without the window, the second blow hurts"), Plain[1],
 					   0.5f, 0.001f);
 		Test.TestEqual(
@@ -5014,6 +5028,95 @@ namespace CataclysmStatExemptionTest
 	// DECLARED HERE, DEFINED BELOW: the probe that follows uses the holder the Ravager rework's probes made.
 	ACataclysmEnemyCharacter* RavagerReworkHolder(FAutomationTestBase& Test, UWorld* World);
 
+	void ProbeScaledEatingLimitPercent(FAutomationTestBase& Test)
+	{
+		// `eating_limit_percent`, asked by `UCataclysmEating::LimitPercent` through `StatForSkill`. The Maw's tree
+		// (2026-12-22), shipped under `own_stacks` (Second Helping) and `class_resource_held` (Bigger Bites). A holder carries
+		// the line at 15 with 2 per own stack: its limit is 15 with no stack and 19 with two.
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System)
+		{
+			return;
+		}
+		const FName Key(TEXT("Probe:eating_limit_percent"));
+		FCataclysmStatModifier PerStack;
+		PerStack.Bucket = ECataclysmStatBucket::Flat;
+		PerStack.Source = ECataclysmModifierSource::Enchantment;
+		PerStack.Value = 2.0f;
+		PerStack.Scale = ECataclysmStatScale::PerOwnStack;
+		PerStack.ScaleStep = 1.0f;
+		PerStack.ScaleMaxSteps = 5;
+		PerStack.StackKey = Key;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmEating::LimitPercentStat));
+		Line.Base = 15.0f;
+		Line.Modifiers = {PerStack};
+		System->SetStatInputs(MoveTemp(Inputs));
+		const float Plain = UCataclysmEating::LimitPercent(System, nullptr);
+		System->GrantOwnStack(Key, /*WindowSeconds=*/3.0f, /*Cap=*/5);
+		System->GrantOwnStack(Key, /*WindowSeconds=*/3.0f, /*Cap=*/5);
+		Test.TestEqual(TEXT("eating_limit_percent: control, the base with no stack"), Plain, 15.0f, 0.001f);
+		Test.TestEqual(TEXT("and 4 more holding two stacks, so the scaled row is asked for"),
+					   UCataclysmEating::LimitPercent(System, nullptr), 19.0f, 0.001f);
+	}
+
+	void ProbeScaledPreyDrawnMetresPerSecond(FAutomationTestBase& Test)
+	{
+		// `prey_drawn_metres_per_second`, asked by `UCataclysmBelly::DrawPrey` through `StatForSkill`. The Maw's tree
+		// (2026-12-22), shipped under `meals_held` (Drawn Breath): 0.5 for each meal. On the tree's own rows.
+		using namespace CataclysmMawTestPlayer;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FSingularityPlayer Player(World);
+		if (!Player.IsReady(Test))
+		{
+			return;
+		}
+		Player.Take({{MawFervour, 1, 0}, {TEXT("TheMaw_capstone_25"), 1, 1}});
+		const ACataclysmEnemyCharacter* Prey = MawPrey(World, 10.0f, 0, 6.0f);
+		const auto Nearer = [&Player, Prey](int32 Meals)
+		{
+			Player.System->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, Meals);
+			const double Before = Prey->GetActorLocation().X;
+			UCataclysmBelly::DrawPrey(Player.System, 0.1f);
+			return static_cast<float>(Before - Prey->GetActorLocation().X);
+		};
+		Test.TestEqual(TEXT("prey_drawn_metres_per_second: control, no meal draws nobody"), Nearer(0), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and two meals draw by 10 centimetres in a tenth of a second, so the scaled row is asked for"),
+					   Nearer(2), 10.0f, 0.5f);
+	}
+
+	void ProbeEatingReachMetres(FAutomationTestBase& Test)
+	{
+		// `eating_reach_metres`, asked by `UCataclysmEating::ReachMetres` through `StatForSkill`. The Maw's tree (2026-12-22).
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Test.TestEqual(TEXT("eating_reach_metres absent: nobody is near enough to be eaten"),
+					   UCataclysmEating::ReachMetres(Fighter.AbilitySystem), 0.0f, 0.001f);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmEating::ReachMetresStat)).Base = 3.0f;
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		Test.TestEqual(TEXT("eating_reach_metres is asked for, so the reach is its 3 metres"),
+					   UCataclysmEating::ReachMetres(Fighter.AbilitySystem), 3.0f, 0.001f);
+	}
+
 	void ProbeScaledFervourPerHitDealt(FAutomationTestBase& Test)
 	{
 		// `fervour_per_hit_dealt`, asked by `FCataclysmWarFervour::GainByRate` through `StatForSkill`. The War trees'
@@ -5571,7 +5674,7 @@ namespace CataclysmStatExemptionTest
 	// changes; the control is the same reading without it.
 	// ------------------------------------------------------------------------------------------------------------------
 
-	/** A flat row scaled by the enemies within `ReachMetres`, the shape Thronged and Long Hold carry. */
+	/** A flat row scaled by the enemies within `ReachMetres`, the shape Thronged carries. */
 	FCataclysmStatModifier RavagerReworkFlatPerEnemy(float Value, float ReachMetres)
 	{
 		FCataclysmStatModifier Row;
@@ -5625,15 +5728,6 @@ namespace CataclysmStatExemptionTest
 		return Creature;
 	}
 
-	/** A self buff granted in the Ultimate slot, which states the slot's Fervour cost. */
-	UCataclysmSelfBuffSkill* RavagerReworkUltimateOn(UCataclysmAbilitySystemComponent* System, AActor* Owner)
-	{
-		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
-			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Owner);
-		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-		return Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
-	}
-
 	/**
 	 * `armor_overwhelm_halved`, read by `UCataclysmDamageCalculation::Resolve` at the armour step. Ironhide's second
 	 * row. 800 armour at tier 1 removes half a 1,000 blow; 10 points of Overwhelm leave 40% (600) without the flag and
@@ -5667,40 +5761,10 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `ultimate_fervour_cost_reduction`, read by `UCataclysmGameplayAbility::FervourCostFor`. Thronged's row, UNSCALED
-	 * here: the exemption is about the reader, and `ProbeScaledUltimateFervourCostReduction` measures the scale.
+	 * `enemies_with_your_cripple_dragged_within_metres`, read by `UCataclysmNeverLetsGo::Step`: Never Lets Go. The holder's
+	 * last step took it one metre away from an enemy it crippled, which stood two metres off and now stands three.
 	 */
-	void ProbeUltimateFervourCostReduction(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedSwinger Caster(World, FVector::ZeroVector);
-		Caster.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
-		UCataclysmSelfBuffSkill* Ultimate = RavagerReworkUltimateOn(Caster.AbilitySystem, Caster.Actor);
-		if (!Test.TestNotNull(TEXT("ultimate_fervour_cost_reduction: an Ultimate"), Ultimate))
-		{
-			return;
-		}
-		const float Plain = Ultimate->FervourCostFor(Caster.AbilitySystem);
-		GrantFlat(Caster.Actor, UCataclysmGameplayAbility::UltimateFervourCostReductionStat, 5.0f);
-		const float Held = Ultimate->FervourCostFor(Caster.AbilitySystem);
-		if (!Test.TestTrue(TEXT("ultimate_fervour_cost_reduction: the Ultimate costs Fervour"), Plain > 5.0f))
-		{
-			return;
-		}
-		Test.TestEqual(TEXT("and five less with the stat, so FervourCostFor really reads it"), Held, Plain - 5.0f,
-					   0.001f);
-	}
-
-	/**
-	 * The same, SCALED BY THE ENEMIES WITHIN FOUR METRES, as Thronged's row is. A creature on the players' side holds
-	 * the line; a hostile one a metre off takes five off the cost.
-	 */
-	void ProbeScaledUltimateFervourCostReduction(FAutomationTestBase& Test)
+	void ProbeCrippledEnemiesDragged(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -5709,26 +5773,172 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
-		UCataclysmAbilitySystemComponent* System =
-			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
-		UCataclysmSelfBuffSkill* Ultimate = System ? RavagerReworkUltimateOn(System, Holder) : nullptr;
-		if (!Test.TestNotNull(TEXT("ultimate_fervour_cost_reduction by the enemies near: an Ultimate"), Ultimate))
+		ACataclysmEnemyCharacter* Enemy = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		if (!Enemy)
 		{
 			return;
 		}
+		Enemy->SetActorLocation(FVector(3 * M, 0, 0));
+		UCataclysmSkillEffects::ApplyTagForDuration(Holder, Enemy, UCataclysmDebuffs::CrippleTag(), 4.0f, 30.0f);
+		const FVector Away(-1 * M, 0, 0);
+		Test.TestEqual(TEXT("without enemies_with_your_cripple_dragged_within_metres nobody is dragged"),
+					   UCataclysmNeverLetsGo::Step(Holder, Away, 1.0f), 0);
+		GrantFlat(Holder, UCataclysmNeverLetsGo::WithinMetresStat, 4.0f);
+		Test.TestEqual(TEXT("and with it the enemy is, so Step really reads it"),
+					   UCataclysmNeverLetsGo::Step(Holder, Away, 1.0f), 1);
+	}
+
+	/**
+	 * Long Hold's five stats, read by `DamageThatWouldBeHeldBack` (the first four) and `RemoveHeldBackDamageForAKill`. A
+	 * holder of ten thousand health with an enemy a metre away holds all five, and then all but the one asked about.
+	 */
+	void ProbeDamageHeld(FAutomationTestBase& Test, int32 Which)
+	{
+		using FHolder = UCataclysmAbilitySystemComponent;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		FHolder* System = Holder ? Cast<FHolder>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System || !RavagerReworkCreatureNear(Test, World))
+		{
+			return;
+		}
+		const TPair<const TCHAR*, float> Figures[] = {{FHolder::DamageHeldWhileEnemiesNearPercentStat, 50.0f},
+													  {FHolder::DamageHeldWithinMetresStat, 4.0f},
+													  {FHolder::DamageHeldMostHealthPercentStat, 50.0f},
+													  {FHolder::DamageHeldReleasedSecondsStat, 4.0f},
+													  {FHolder::DamageHeldRemovedOnKillHealthPercentStat, 2.0f}};
+		const auto Reading = [&](bool bWithIt)
+		{
+			TMap<FName, float> Stats;
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Figures); ++Index)
+			{
+				if (bWithIt || Index != Which)
+				{
+					Stats.Add(FName(Figures[Index].Key), Figures[Index].Value);
+				}
+			}
+			GrantFlats(Holder, Stats);
+			if (Which < 4)
+			{
+				return System->DamageThatWouldBeHeldBack(1000.0f);
+			}
+			System->HoldBackDamage(500.0f);
+			return System->RemoveHeldBackDamageForAKill(nullptr);
+		};
+		const TCHAR* const Stat = Figures[Which].Key;
+		Test.TestEqual(*FString::Printf(TEXT("%s: control, without it nothing is held or removed"), Stat),
+					   Reading(false), 0.0f, 0.001f);
+		Test.TestEqual(*FString::Printf(TEXT("%s: and with it half of a hit of 1,000 is held, or a kill removes 2%% of ten "
+											 "thousand for the one enemy near, so it is really read"), Stat),
+					   Reading(true), Which < 4 ? 500.0f : 200.0f, 0.01f);
+	}
+
+	/**
+	 * Thronged's two stats, `ultimate_cooldown_stands_still` and `ultimate_cooldown_taken_off_per_second`, read by
+	 * `UCataclysmAbilitySystemComponent::StepUltimateCooldown`, the second SCALED BY THE ENEMIES WITHIN FOUR METRES as its
+	 * row is. A cooldown of twenty seconds, two seconds a step: it runs down, then stands still, then loses half a second a
+	 * second for the one enemy near.
+	 */
+	void ProbeUltimateCooldownTakenOff(FAutomationTestBase& Test)
+	{
+		using FHolder = UCataclysmAbilitySystemComponent;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		FHolder* System = Holder ? Cast<FHolder>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System || !RavagerReworkCreatureNear(Test, World)
+			|| !Test.TestNotNull(TEXT("an Ultimate"), CataclysmReadyUltimate::Give(System, Holder)))
+		{
+			return;
+		}
+		UCataclysmGameplayAbility::ApplyCooldownEffect(
+			System, UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Ultimate), 20.0f);
+		System->StepUltimateCooldown();
+		const auto LeftAfterTwoSeconds = [World, System]()
+		{
+			World->TimeSeconds += 2.0f;
+			System->StepUltimateCooldown();
+			return CataclysmReadyUltimate::CooldownLeft(System);
+		};
+		Test.TestEqual(TEXT("control: with neither stat the cooldown runs down to 18"), LeftAfterTwoSeconds(), 18.0f, 0.01f);
+		GrantFlat(Holder, FHolder::UltimateCooldownStandsStillStat, 1.0f);
+		Test.TestEqual(TEXT("with ultimate_cooldown_stands_still it stays at 18, so the step really reads it"),
+					   LeftAfterTwoSeconds(), 18.0f, 0.01f);
+
+		FCataclysmStatModifier Still;
+		Still.Bucket = ECataclysmStatBucket::Flat;
+		Still.Source = ECataclysmModifierSource::PassiveKeystone;
+		Still.Value = 1.0f;
 		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmGameplayAbility::UltimateFervourCostReductionStat)).Modifiers =
-			{RavagerReworkFlatPerEnemy(5.0f, 4.0f)};
+		Inputs.FindOrAdd(FName(FHolder::UltimateCooldownStandsStillStat)).Modifiers = {Still};
+		Inputs.FindOrAdd(FName(FHolder::UltimateCooldownTakenOffPerSecondStat)).Modifiers =
+			{RavagerReworkFlatPerEnemy(0.5f, 4.0f)};
 		System->SetStatInputs(MoveTemp(Inputs));
-		const float Alone = Ultimate->FervourCostFor(System);
-		if (!RavagerReworkCreatureNear(Test, World))
+		Test.TestEqual(TEXT("and with ultimate_cooldown_taken_off_per_second at half a second an enemy, the one near takes "
+							"one second off in two, so it is asked with the count"),
+					   LeftAfterTwoSeconds(), 17.0f, 0.01f);
+	}
+
+	/**
+	 * `melee_reach_metres` SCALED BY THE METRES MOVED ON FOOT, asked by `UCataclysmSkillTemplate::MeleeReachBonusCm` while a
+	 * melee attack runs: Headlong. A strike of two metres does not reach an enemy four metres off; after ten metres moved it
+	 * reaches five further and does.
+	 */
+	void ProbeScaledMeleeReach(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
 		{
 			return;
 		}
-		const float Crowded = Ultimate->FervourCostFor(System);
-		Test.TestEqual(FString::Printf(TEXT("ultimate_fervour_cost_reduction is asked with the enemies near, so one "
-											"enemy takes five off: %.2f against %.2f"), Crowded, Alone),
-					   Crowded, Alone - 5.0f, 0.001f);
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Swinger(World, FVector::ZeroVector);
+		FScopedSwinger Enemy(World, FVector(4 * M, 0, 0));
+		const FGameplayAbilitySpecHandle Handle = Swinger.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Swinger.Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Swinger.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("melee_reach_metres by the metres moved: a strike"), Strike))
+		{
+			return;
+		}
+		Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2; Angle=360"));
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::PassiveKeystone;
+		Row.Value = 1.0f;
+		Row.Scale = ECataclysmStatScale::PerMetreMovedSinceMeleeAttack;
+		Row.ScaleStep = 2.0f;
+		Row.ScaleMaxSteps = 5;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmSkillTemplate::MeleeReachMetresStat)).Modifiers = {Row};
+		Swinger.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+
+		const float Whole = Enemy.Get(Vital::GetHealthAttribute());
+		const auto TakenByASwing = [&]()
+		{
+			Swinger.Set(Vital::GetManaAttribute(), Swinger.AbilitySystem->GetNumericAttribute(Vital::GetMaxManaAttribute()));
+			FGameplayTagContainer Cooldown(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special));
+			Swinger.AbilitySystem->RemoveActiveEffectsWithGrantedTags(Cooldown);
+			Test.TestTrue(TEXT("melee_reach_metres by the metres moved: the strike is used"),
+						  Swinger.AbilitySystem->TryActivateAbility(Handle));
+			CataclysmTestWorld::RunClock(World, 2.0f);
+			return Whole - Enemy.Get(Vital::GetHealthAttribute());
+		};
+		Test.TestEqual(TEXT("control: with nothing moved the strike does not reach four metres"), TakenByASwing(), 0.0f,
+					   0.001f);
+		Swinger.AbilitySystem->NoteMovedMetres(10.0f);
+		Test.TestTrue(TEXT("and after ten metres it does, so melee_reach_metres is asked with them"), TakenByASwing() > 0.0f);
 	}
 
 	/**
@@ -5907,43 +6117,6 @@ namespace CataclysmStatExemptionTest
 					   1.0f, 0.001f);
 		Test.TestEqual(TEXT("and one enemy within four metres widens it by half, so it is asked with the count"),
 					   Crowded, 1.5f, 0.001f);
-	}
-
-	/**
-	 * `health_restored_on_kill_at_no_cost`, SCALED BY THE ENEMIES WITHIN FOUR METRES, asked by
-	 * `UCataclysmFervour::RestoreHealthOnKillAtNoCost` through `StatForSkill`. Long Hold: "Killing an enemy restores 1%
-	 * of your maximum health for each enemy within 4 metres of you." Alone a kill restores nothing; with one enemy near,
-	 * 1% of ten thousand.
-	 */
-	void ProbeScaledHealthRestoredOnKill(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
-		UCataclysmAbilitySystemComponent* System =
-			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
-		if (!System)
-		{
-			return;
-		}
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat)).Modifiers =
-			{RavagerReworkFlatPerEnemy(1.0f, 4.0f)};
-		System->SetStatInputs(MoveTemp(Inputs));
-		const float Alone = UCataclysmFervour::RestoreHealthOnKillAtNoCost(System);
-		if (!RavagerReworkCreatureNear(Test, World))
-		{
-			return;
-		}
-		const float Crowded = UCataclysmFervour::RestoreHealthOnKillAtNoCost(System);
-		Test.TestEqual(TEXT("health_restored_on_kill_at_no_cost by the enemies near: control, alone nothing"), Alone,
-					   0.0f, 0.001f);
-		Test.TestEqual(TEXT("and with one enemy near, 1% of ten thousand, so it is asked with the count"), Crowded,
-					   100.0f, 0.01f);
 	}
 
 	/**
@@ -6987,6 +7160,9 @@ namespace CataclysmStatExemptionTest
 			// THE WAR TREES' SLICE E1 (2026-11-27): Unyielding Guard, Resolve to Steel and Living Fortress.
 			{TEXT("block_chance"),               &ProbeScaledBlockChance},
 			{TEXT("fervour_per_hit_dealt"),      &ProbeScaledFervourPerHitDealt},
+			// THE MAW'S TREE (2026-12-22): Second Helping and Bigger Bites.
+			{TEXT("eating_limit_percent"),       &ProbeScaledEatingLimitPercent},
+			{TEXT("prey_drawn_metres_per_second"), &ProbeScaledPreyDrawnMetresPerSecond},
 			// THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's attacks by maximum Fervour.
 			{TEXT("attacks_counted_at_full_fervour"), &ProbeScaledAttacksCountedAtFullFervour},
 			{TEXT("resistance_cap"),             &ProbeScaledResistanceCap},
@@ -7001,10 +7177,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("retaliation_radius_metres"),  &ProbeScaledRetaliationRadius},
 			{TEXT("carnage_stack_seconds"),      &ProbeCarnageStackSeconds},
 			{TEXT("area_of_effect"),             &ProbeScaledAreaOfEffect},
-			{TEXT("health_restored_on_kill_at_no_cost"), &ProbeScaledHealthRestoredOnKill},
 			// THE DEATH TREES' SLICE C4a (2026-11-25): Thinning the Herd.
 			{TEXT("fervour_per_kill"), &ProbeScaledFervourPerKill},
-			{TEXT("ultimate_fervour_cost_reduction"), &ProbeScaledUltimateFervourCostReduction},
+			// THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Headlong and Thronged.
+			{TEXT("melee_reach_metres"), &ProbeScaledMeleeReach},
+			{TEXT("ultimate_cooldown_taken_off_per_second"), &ProbeUltimateCooldownTakenOff},
 			{TEXT("siphon_radius_metres"),       &ProbeScaledSiphonRadius},
 			{TEXT("siphon_life_percent"),        &ProbeScaledSiphonLife},
 			// THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951, 2026-11-27): Hungering Siphon's drain by the Fervour held.
@@ -10395,6 +10572,56 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * The three stats of the Avatar of Madness that hold a row asking about the enemy (2026-12-22): the chance to madden, as a
+	 * hit asks for it (Bad Company, Wear It Down), what a madness pays (Great Minds, Taste of Fear), and what a blow between
+	 * enemies deals (Drag Them Down). Here under the health condition, which needs no enemy.
+	 */
+	void ProbeConditionedMadnessStat(FAutomationTestBase& Test, const TCHAR* Stat, ECataclysmStatBucket Bucket,
+									 float AtFullHealth, float BelowHalf,
+									 TFunctionRef<float(const FScopedFighter&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Fighter, Stat, Bucket, 10.0f, 0.0f);
+		Test.TestEqual(*FString::Printf(TEXT("%s at full health"), Stat), Read(Fighter), AtFullHealth, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(*FString::Printf(TEXT("%s is asked for, so below half health its 10 counts"), Stat), Read(Fighter),
+					   BelowHalf, 0.001f);
+	}
+	void ProbeConditionedMadnessChance(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, TEXT("madness_chance"), ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmAilments::ChancesFor(Fighter.AbilitySystem, FGameplayTagContainer())
+											.FindRef(FName(UCataclysmAilments::KindNamed(TEXT("Madness"))->DataName));
+									});
+	}
+	void ProbeConditionedFervourPerEnemyMaddened(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::FervourPerMaddenedStat, ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmMadness::StatOf(Fighter.AbilitySystem,
+																		 UCataclysmMadness::FervourPerMaddenedStat);
+									});
+	}
+	void ProbeConditionedEnemyBlowDamage(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::BlowDamageStat, ECataclysmStatBucket::Increased, 1.0f, 1.1f,
+									[](const FScopedFighter& Fighter)
+									{
+										return Fighter.AbilitySystem->MultiplierForStatAgainst(
+											FName(UCataclysmMadness::BlowDamageStat), FGameplayTagContainer(), nullptr);
+									});
+	}
+
+	/**
 	 * `fervour_per_enemy_moved`, read by `UCataclysmFervour::GainOnEnemyMoved`. The Singularity's tree (2026-12-21),
 	 * shipped under `target_rarity_at_least` (Greater Mass). With no enemy in hand, which the health condition does not
 	 * need.
@@ -10441,6 +10668,119 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_move_decay_per_second is asked for, so below half health a second takes 10"),
 					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_per_enemy_eaten`, read by `UCataclysmFervour::GainOnEnemyEaten`. The Maw's tree (2026-12-22), shipped under
+	 * `target_rarity_is` and `target_rarity_at_least`. With no enemy in hand, which the health condition does not need.
+	 */
+	void ProbeConditionedFervourPerEnemyEaten(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::PerEnemyEatenStat, ECataclysmStatBucket::Flat, 10.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_per_enemy_eaten at full health: an enemy eaten pays nothing"),
+					   UCataclysmFervour::GainOnEnemyEaten(Fighter.AbilitySystem, nullptr), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_per_enemy_eaten is asked for, so below half health one pays its 10"),
+					   UCataclysmFervour::GainOnEnemyEaten(Fighter.AbilitySystem, nullptr), 10.0f, 0.001f);
+	}
+
+	/**
+	 * `meals_per_enemy_eaten`, read by `UCataclysmBelly::TakeIn`. The Maw's tree (2026-12-22), shipped under the rarity of
+	 * the enemy eaten (Rich Meat).
+	 */
+	void ProbeConditionedMealsPerEnemyEaten(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		const ACataclysmEnemyCharacter* Eaten = CataclysmMawTestPlayer::SingularityCreatureAt(World, 2.0f, 0.0f);
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::PassiveKeystone;
+		Row.Value = 2.0f;
+		Row.Condition = ECataclysmStatCondition::HealthBelowPercent;
+		Row.ConditionValue = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmBelly::MealsPerEnemyEatenStat)).Modifiers = {Row};
+		// AND HOW LONG A MEAL STAYS, without which nothing goes in.
+		Inputs.FindOrAdd(FName(UCataclysmBelly::MealSecondsStat)).Base = 10.0f;
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		UCataclysmBelly::TakeIn(Fighter.AbilitySystem, Eaten);
+		Test.TestEqual(TEXT("meals_per_enemy_eaten at full health: an enemy eaten is no meal"),
+					   UCataclysmBelly::MealsHeld(Fighter.AbilitySystem), 0);
+		AtHealthShare(Fighter, 0.4f);
+		UCataclysmBelly::TakeIn(Fighter.AbilitySystem, Eaten);
+		Test.TestEqual(TEXT("meals_per_enemy_eaten is asked for, so below half health one is its 2"),
+					   UCataclysmBelly::MealsHeld(Fighter.AbilitySystem), 2);
+	}
+
+	/**
+	 * `walks_through_enemies`, read by `UCataclysmMawPrey::Step`. The Maw's tree (2026-12-22), shipped under an empty belly
+	 * (Lean).
+	 */
+	void ProbeConditionedWalksThroughEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmMawTestPlayer::FSingularityPlayer Player(World);
+		if (!Player.IsReady(Test))
+		{
+			return;
+		}
+		Player.Take({{CataclysmMawTestPlayer::MawFervour, 1, 0}, {TEXT("TheMaw_keystone_d_kB"), 1, 0}});
+		Player.System->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, 1);
+		UCataclysmMawPrey::Step(Player.System);
+		Test.TestFalse(TEXT("walks_through_enemies with a meal held: enemies are in the way"),
+					   Player.Character->MovesThroughHostiles());
+		Player.System->Belly.Meals.Reset();
+		UCataclysmMawPrey::Step(Player.System);
+		Test.TestTrue(TEXT("walks_through_enemies is asked for, so with an empty belly they are not"),
+					  Player.Character->MovesThroughHostiles());
+	}
+
+	/**
+	 * `fervour_hunger_decay_per_second`, read by `UCataclysmFervour::HungerStep`. The Maw's tree (2026-12-22), conditioned by
+	 * the enchantment "Your Fervour does not decay out of combat". IN A DUNGEON, the one place hunger takes anything.
+	 */
+	void ProbeConditionedFervourHungerDecayPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		if (!Test.TestTrue(TEXT("set-up: the world is a dungeon"), CataclysmMawTestWorld::MakeItADungeon(World)))
+		{
+			return;
+		}
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::HungerDecayPerSecondStat, ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		Test.TestEqual(TEXT("fervour_hunger_decay_per_second at full health: a second of hunger takes nothing"),
+					   UCataclysmFervour::HungerStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_hunger_decay_per_second is asked for, so below half health a second takes 10"),
+					   UCataclysmFervour::HungerStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
 	}
 
 	/**
@@ -20048,7 +20388,7 @@ namespace CataclysmStatExemptionTest
 	 * of 1000. THE CONTROL IS THE SAME ACTOR BEFORE THE STAT IS GRANTED: a kill restores nothing. Granted at 3, a kill
 	 * restores 15, 3% of the 500 held.
 	 *
-	 * WHAT THIS DOES NOT REACH. Long Hold beside it and a kill at full health: `Cataclysm.ThresholdsAndKills.`.
+	 * WHAT THIS DOES NOT REACH. A kill at full health: `Cataclysm.ThresholdsAndKills.`.
 	 */
 	void ProbeHealthRestoredOnKillOfCurrent(FAutomationTestBase& Test)
 	{
@@ -20994,13 +21334,23 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			// AND THE RAVAGER'S DECAY, for the enchantment "Your Fervour does not decay out of combat" (2026-12-21).
 			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
+			// AND THE AVATAR OF MADNESS' THREE (2026-12-22).
+			{TEXT("madness_chance"), &ProbeConditionedMadnessChance},
+			{TEXT("fervour_per_enemy_maddened"), &ProbeConditionedFervourPerEnemyMaddened},
+			{TEXT("enemy_blow_damage"), &ProbeConditionedEnemyBlowDamage},
 			// AND THE SINGULARITY'S GENERATOR, for Greater Mass, and its decay, for that enchantment (2026-12-21).
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			// AND THE MAW'S GENERATOR, by the rarity of what it eats, and its hunger, for that enchantment (2026-12-22).
+			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("meals_per_enemy_eaten"), &ProbeConditionedMealsPerEnemyEaten},
+			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
 			// AND THE DECAY OUT OF COMBAT, for Reaper's Due, which stops every class's decay near a Boss (the same day).
 			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
 			{TEXT("movement_speed_reduction_suppressed"), &ProbeConditionedMovementSpeedReductionSuppressed},
+			// AND WALKING THROUGH ENEMIES WHILE THE BELLY IS EMPTY, The Maw's Lean (2026-12-22).
+			{TEXT("walks_through_enemies"), &ProbeConditionedWalksThroughEnemies},
 			{TEXT("fervour_lost_to_healing"),  &ProbeConditionedFervourLostToHealing},
 			{TEXT("armor_penetration"),        &ProbeConditionedArmorPenetration},
 			{TEXT("block_chance"),             &ProbeConditionedBlockChance},
@@ -24435,6 +24785,660 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	/** Which stat of the Singularity's second stage a probe is about. */
+	enum class ESingularityMove : uint8
+	{
+		Crowd,
+		FervourOnFallingShort,
+		DamagePerMetreShort,
+		DamagePerNeighbour,
+		KnockDown,
+		HitPullsNeighbours,
+		KillPulls,
+		Slowed,
+		CannotBeMoved,
+		PushAway,
+		PushedIntoDamage,
+		ToTheStrongest,
+		BasicAttackPulls
+	};
+
+	/**
+	 * What a move of an enemy does, the Singularity's tree, stage 2 (2026-12-22): `UCataclysmEnemyMoves` and
+	 * `UCataclysmNeighbours` read these. The stat is given by the node that ships it, and the same moves are made without the
+	 * node first.
+	 */
+	void ProbeSingularityMove(FAutomationTestBase& Test, ESingularityMove Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		using FEffects = UCataclysmSkillEffects;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("lone_enemy_counts_as_a_crowd"), {TEXT("Singularity_keystone_c_kB"), 1, 0}},
+			{TEXT("fervour_on_a_move_falling_short"), {TEXT("Singularity_basic_c_a0"), 10, 0}},
+			{TEXT("weapon_damage_per_metre_a_move_falls_short"), {TEXT("Singularity_keystone_c_kA"), 1, 0}},
+			{TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"), {TEXT("Singularity_keystone_a_kA"), 1, 0}},
+			{TEXT("long_moves_knock_down_seconds"), {TEXT("Singularity_keystone_c_kC"), 1, 0}},
+			{TEXT("hit_pulls_neighbours_metres"), {TEXT("Singularity_keystone_spine_001"), 1, 0}},
+			{TEXT("kill_pulls_enemies_within_metres"), {TEXT("Singularity_keystone_b_kB"), 1, 0}},
+			{TEXT("moved_enemies_slowed_percent"), {TEXT("Singularity_keystone_spine_002"), 1, 0}},
+			{TEXT("cannot_be_moved"), {TEXT("Singularity_keystone_d_kA"), 1, 0}},
+			{TEXT("pulls_push_away"), {TEXT("Singularity_capstone_100"), 1, 1}},
+			{TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"), {TEXT("Singularity_capstone_100"), 1, 1}},
+			{TEXT("pulls_go_to_the_strongest"), {TEXT("Singularity_capstone_25"), 1, 2}},
+			{TEXT("hit_pulls_the_struck_metres"), {TEXT("Singularity_basic_spine_000"), 1, 0}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+
+		// A NUMBER THE STAT CHANGES, measured in a world of its own with the node held or not.
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+
+			// ONE ENEMY 5 METRES EAST AND ANOTHER BESIDE IT, a stronger one where a case needs that.
+			const bool bAlone = Which == ESingularityMove::Crowd;
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+			ACataclysmEnemyCharacter* Beside = bAlone ? nullptr
+				: Which == ESingularityMove::PushedIntoDamage
+				? SingularityCreatureAt(World, 5.0f + 2.0f * Enemy->GetSimpleCollisionRadius() / 100.0f + 0.5f, 0.0f)
+				: SingularityCreatureAt(World, 5.0f, 1.9f, Which == ESingularityMove::ToTheStrongest ? 1 : 0);
+			const FVector EnemyStood = Enemy->GetActorLocation();
+			const FVector BesideStood = Beside ? Beside->GetActorLocation() : FVector::ZeroVector;
+			const float Full = SingularityHealthOf(Enemy);
+			const auto Settle = [World] { CataclysmTestWorld::RunClock(World, 0.1f); };
+			const auto MovedCm = [](const AActor* Who, const FVector& From)
+			{
+				return static_cast<float>(FVector::Dist2D(Who->GetActorLocation(), From));
+			};
+			Player.SetFervour(0.0f);
+			switch (Which)
+			{
+			case ESingularityMove::Crowd:
+				return static_cast<float>(UCataclysmNeighbours::Count(Player.System, Enemy));
+			case ESingularityMove::FervourOnFallingShort:
+			case ESingularityMove::DamagePerMetreShort:
+				// THE SECOND PULL OF AN ENEMY INSIDE 5 SECONDS GOES HALF AS FAR, so it falls short.
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				return Which == ESingularityMove::FervourOnFallingShort ? Player.Fervour() : Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::DamagePerNeighbour:
+				FEffects::ApplyPull(Player.Character, Enemy, 20.0f);
+				Settle();
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::KnockDown:
+				FEffects::ApplyPull(Player.Character, Enemy, 400.0f);
+				Settle();
+				return FEffects::IsKnockedDown(Enemy) ? 1.0f : 0.0f;
+			case ESingularityMove::HitPullsNeighbours:
+				Player.Hit(Enemy, SingularityMelee);
+				Settle();
+				return MovedCm(Beside, BesideStood);
+			case ESingularityMove::KillPulls:
+				Enemy->SetHealth(1.0f);
+				Player.Hit(Enemy, SingularityMelee);
+				Settle();
+				return MovedCm(Beside, BesideStood);
+			case ESingularityMove::Slowed:
+				FEffects::ApplyPull(Player.Character, Enemy, 100.0f);
+				return 1.0f - Enemy->WalkSpeedMultiplierWithSlows();
+			case ESingularityMove::CannotBeMoved:
+				return FEffects::ApplyPull(Enemy, Player.Character, 100.0f) ? 0.0f : 1.0f;
+			case ESingularityMove::PushAway:
+				// HOW FAR EAST IT STANDS: a pull brings it nearer than the 5 metres and a push takes it past them.
+				FEffects::ApplyPull(Player.Character, Enemy, 100.0f);
+				return FMath::Max(0.0f, static_cast<float>(Enemy->GetActorLocation().X - EnemyStood.X));
+			case ESingularityMove::PushedIntoDamage:
+				FEffects::ApplyPull(Player.Character, Enemy, 200.0f);
+				Settle();
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityMove::ToTheStrongest:
+				// SIDEWAYS, toward the stronger one beside it; a pull toward the player goes straight west.
+				FEffects::ApplyPull(Player.Character, Enemy, 50.0f);
+				return static_cast<float>(FMath::Abs(Enemy->GetActorLocation().Y - EnemyStood.Y));
+			case ESingularityMove::BasicAttackPulls:
+				Player.HitNamingItsTags(Enemy, TEXT("Type.Strike, Type.Melee, Slot.Basic"));
+				Settle();
+				return MovedCm(Enemy, EnemyStood);
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
+	/** Which stat of the Singularity's third stage a probe is about. */
+	enum class ESingularityArea : uint8
+	{
+		CollapsingStar,
+		KeepsDrawing,
+		SecondCentre,
+		HalfAsWide,
+		CirclesYou,
+		StandingDraws
+	};
+
+	/** How an area skill strikes, that tree's stage 3 (2026-12-22): `UCataclysmAreaStrikes` reads these. As the probe above. */
+	void ProbeSingularityArea(FAutomationTestBase& Test, ESingularityArea Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("area_skill_more_per_fervour_of_a_full_bar"), {TEXT("Singularity_keystone_spine_003"), 1, 0}},
+			{TEXT("area_skills_keep_drawing_metres_per_second"), {TEXT("Singularity_capstone_25"), 1, 1}},
+			{TEXT("area_skills_second_centre_within_metres"), {TEXT("Singularity_capstone_50"), 1, 1}},
+			{TEXT("area_skills_half_as_wide"), {TEXT("Singularity_capstone_200"), 1, 1}},
+			{TEXT("aimed_area_skills_circle_you_percent"), {TEXT("Singularity_capstone_200"), 1, 2}},
+			{TEXT("standing_still_draws_metres_per_second"), {TEXT("Singularity_capstone_100"), 1, 2}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			UCataclysmProjectileSkill* Skill = Player.IsReady(Test) ? SingularityAimed(Player, SingularityFalls) : nullptr;
+			if (!Test.TestNotNull(TEXT("an aimed area skill"), Skill))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+			const float Full = SingularityHealthOf(Enemy);
+			switch (Which)
+			{
+			case ESingularityArea::CollapsingStar:
+				Player.SetFervour(Player.Get(NodeResource::GetMaxClassResourceAttribute()));
+				SingularityUseAt(Player, Skill, 12.0f);
+				return Player.Get(NodeResource::GetMaxClassResourceAttribute()) - Player.Fervour();
+			case ESingularityArea::KeepsDrawing:
+				SingularityUseAt(Player, Skill, 12.0f);
+				return static_cast<float>(SingularityDrawingGrounds(World).Num());
+			case ESingularityArea::SecondCentre:
+				// THE ENEMY STANDS 7 METRES FROM THE AIM, outside the first strike.
+				SingularityUseAt(Player, Skill, 12.0f);
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityArea::HalfAsWide:
+				// 2 METRES WITH IT. Without it the skill reaches more than 3.
+				return FMath::Max(0.0f, 3.0f - Skill->ScaledRadiusCm() / 100.0f);
+			case ESingularityArea::CirclesYou:
+				SingularityUseAt(Player, Skill, 12.0f);
+				CataclysmTestWorld::RunClock(World, 1.2f);
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityArea::StandingDraws:
+				CataclysmTestWorld::RunClock(World, 0.6f);
+				return static_cast<float>(SingularityDrawingGrounds(World).Num());
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
+	/** Which stat of The Maw's belly a probe is about. */
+	enum class EMawBelly : uint8
+	{
+		MealSeconds,
+		TimeRunsNearEnemies,
+		DigestDamage,
+		DigestsTwice,
+		SpitDamage,
+		EmptyBellyReach,
+		UltimateDigests,
+		EatsWithoutAHit,
+		SpitsAllDamage,
+		HungerTakesHealth
+	};
+
+	/** The Maw's tree, step 2 (2026-12-22): `UCataclysmBelly`, with the node or choice that states the stat and without it. */
+	void ProbeMawBelly(FAutomationTestBase& Test, EMawBelly Which)
+	{
+		using namespace CataclysmMawTestPlayer;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("meal_seconds"), {TEXT("TheMaw_basic_b_b1"), 8, 0}},
+			{TEXT("meal_time_runs_near_enemies_metres"), {TEXT("TheMaw_keystone_b_kB"), 1, 0}},
+			{TEXT("weapon_damage_per_meal_digested"), {TEXT("TheMaw_keystone_b_kA"), 1, 0}},
+			{TEXT("meals_digest_twice"), {TEXT("TheMaw_capstone_50"), 1, 3}},
+			{TEXT("weapon_damage_of_a_meal_spat_by_heavy"), {TEXT("TheMaw_capstone_25"), 1, 2}},
+			{TEXT("eating_reach_on_an_empty_belly_metres"), {TEXT("TheMaw_capstone_25"), 1, 3}},
+			{TEXT("ultimate_digests_every_meal"), {TEXT("TheMaw_capstone_100"), 1, 1}},
+			{TEXT("eats_without_a_hit_within_metres"), {TEXT("TheMaw_capstone_200"), 1, 1}},
+			{TEXT("weapon_damage_of_each_meal_of_a_full_belly"), {TEXT("TheMaw_capstone_200"), 1, 2}},
+			{TEXT("hunger_takes_health_percent_per_second"), {TEXT("TheMaw_capstone_200"), 1, 3}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			if (Which == EMawBelly::HungerTakesHealth)
+			{
+				Test.TestTrue(TEXT("set-up: a dungeon"), CataclysmMawTestWorld::MakeItADungeon(World));
+			}
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			TArray<FSingularityPick> Picks = {{MawFervour, 1, 0}};
+			if (bHeld)
+			{
+				Picks.Add(Asked.Node);
+			}
+			// SOMETHING FOR A MEAL DIGESTED TO PAY, for the one stat that doubles it.
+			Picks.Add({TEXT("TheMaw_basic_b_a1"), 8, 0});
+			Player.Take(Picks);
+			const auto Fill = [&Player](int32 Meals)
+			{ Player.System->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, Meals); };
+			const auto Uses = [&Player](const TCHAR* Slot)
+			{
+				const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(Slot);
+				UCataclysmBelly::NoteSkillUse(Player.System, &Tags);
+			};
+			switch (Which)
+			{
+			case EMawBelly::MealSeconds:
+				UCataclysmBelly::TakeIn(Player.System, SingularityCreatureAt(World, 2.0f, 0.0f));
+				return Player.System->Belly.Meals.Num() == 1 ? Player.System->Belly.Meals[0].SecondsLeft - 10.0f : -1.0f;
+			case EMawBelly::TimeRunsNearEnemies:
+				Fill(1);
+				UCataclysmBelly::Step(Player.System, 20.0f);
+				return static_cast<float>(UCataclysmBelly::MealsHeld(Player.System));
+			case EMawBelly::DigestDamage:
+			{
+				const ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 2.0f, 0.0f);
+				const float Before = SingularityHealthOf(Near);
+				Fill(1);
+				UCataclysmBelly::DigestOldest(Player.System, 1);
+				return Before - SingularityHealthOf(Near);
+			}
+			case EMawBelly::DigestsTwice:
+				Fill(1);
+				UCataclysmBelly::DigestOldest(Player.System, 1);
+				return Player.Fervour() - 2.0f;
+			case EMawBelly::SpitDamage:
+				SingularityCreatureAt(World, 5.0f, 0.0f);
+				Fill(1);
+				Uses(TEXT("Type.Melee, Slot.Heavy"));
+				return 1.0f - UCataclysmBelly::MealsHeld(Player.System);
+			case EMawBelly::EmptyBellyReach:
+				return UCataclysmEating::ReachMetres(Player.System) - 3.0f;
+			case EMawBelly::UltimateDigests:
+				Fill(3);
+				Uses(TEXT("Type.Melee, Slot.Ultimate"));
+				return 3.0f - UCataclysmBelly::MealsHeld(Player.System);
+			case EMawBelly::EatsWithoutAHit:
+				MawPrey(World, 5.0f);
+				return static_cast<float>(UCataclysmBelly::EatAroundWithoutAHit(Player.System));
+			case EMawBelly::SpitsAllDamage:
+				SingularityCreatureAt(World, 5.0f, 0.0f);
+				Fill(UCataclysmBelly::MostMeals);
+				return static_cast<float>(UCataclysmBelly::SpitAll(Player.System));
+			case EMawBelly::HungerTakesHealth:
+			{
+				Player.SetHealthShare(0.5f);
+				const float Before = Player.Health();
+				UCataclysmFervour::HungerStep(Player.System, 1.0f);
+				return Before - Player.Health();
+			}
+			}
+			return 0.0f;
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, nothing without its node"), Asked.Stat), Measure(false), 0.0f, 0.001f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for: with its node something happens"), Asked.Stat), Measure(true) > 0.5f);
+	}
+
+	/** Which stat of The Maw's other keystones and choices a probe is about. */
+	enum class EMawPrey : uint8
+	{
+		Pulled,
+		TheDead,
+		Ready,
+		Refuses,
+		BossBite,
+		Gnaw,
+		HoldsOthers,
+		MoveEnds,
+		WhoHits,
+		StopsAHit,
+		Mouths,
+		FullBar,
+		Swallowed
+	};
+
+	/** The Maw's tree, step 4 (2026-12-22): whether a piece that drops is eaten, with the starting node and without it. */
+	void ProbeMawGear(FAutomationTestBase& Test)
+	{
+		using namespace CataclysmMawTestPlayer;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FSingularityPlayer Player(World);
+		if (!Player.IsReady(Test))
+		{
+			return;
+		}
+		Player.Take({});
+		Test.TestEqual(TEXT("eats_dropped_gear_percent: control, nothing without its node"),
+					   UCataclysmMawGear::ChancePercent(Player.State), 0.0f, 0.001f);
+		Player.Take({{MawFervour, 1, 0}});
+		Test.TestEqual(TEXT("eats_dropped_gear_percent is asked for: 1.5% with it"),
+					   UCataclysmMawGear::ChancePercent(Player.State), 1.5f, 0.001f);
+	}
+
+	/** The Maw's tree, step 3 (2026-12-22): `UCataclysmMawPrey`, with the node or choice that states the stat and without it. */
+	void ProbeMawPrey(FAutomationTestBase& Test, EMawPrey Which)
+	{
+		using namespace CataclysmMawTestPlayer;
+		using FPrey = UCataclysmMawPrey;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("pulled_enemies_are_eaten_seconds"), {TEXT("TheMaw_keystone_spine_003"), 1, 0}},
+			{TEXT("eats_the_dead_within_metres"), {TEXT("TheMaw_keystone_a_kB"), 1, 0}},
+			{TEXT("enemies_eaten_per_skills_ready"), {TEXT("TheMaw_keystone_a_kC"), 1, 0}},
+			{TEXT("eating_removes_oldest_debuff_seconds"), {TEXT("TheMaw_keystone_b_kC"), 1, 0}},
+			{TEXT("boss_health_percent_per_bite"), {TEXT("TheMaw_keystone_c_kA"), 1, 0}},
+			{TEXT("gnaw_percent_of_maximum_health"), {TEXT("TheMaw_keystone_c_kB"), 1, 0}},
+			{TEXT("eating_an_elite_holds_others_seconds"), {TEXT("TheMaw_keystone_c_kC"), 1, 0}},
+			{TEXT("eats_where_a_move_ends_within_metres"), {TEXT("TheMaw_keystone_d_kA"), 1, 0}},
+			{TEXT("eats_who_hits_within_metres"), {TEXT("TheMaw_keystone_d_kC"), 1, 0}},
+			{TEXT("meal_stops_a_large_hit_every_seconds"), {TEXT("TheMaw_capstone_50"), 1, 1}},
+			{TEXT("area_skills_open_mouths_seconds"), {TEXT("TheMaw_capstone_50"), 1, 2}},
+			{TEXT("full_fervour_bite_weapon_damage"), {TEXT("TheMaw_capstone_100"), 1, 2}},
+			{TEXT("hit_damage_swallowed_percent"), {TEXT("TheMaw_capstone_100"), 1, 3}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			TArray<FSingularityPick> Picks = {{MawFervour, 1, 0}};
+			if (bHeld)
+			{
+				Picks.Add(Asked.Node);
+			}
+			Player.Take(Picks);
+			const auto Yes = [](bool bIs) { return bIs ? 1.0f : 0.0f; };
+			UCataclysmAbilitySystemComponent* Holder = Player.System;
+			Holder->Belly.Meals.Reset();
+			switch (Which)
+			{
+			case EMawPrey::Pulled:
+			{
+				AActor* Prey = MawPrey(World, 10.0f, 0, 15.0f);
+				FPrey::NotePulled(Player.Character, Prey);
+				return Yes(FPrey::IsPulled(Holder, Prey));
+			}
+			case EMawPrey::TheDead:
+				return Yes(FPrey::EatsTheDead(Holder, MawPrey(World, 10.0f, 0, 4.0f)));
+			case EMawPrey::Ready:
+			{
+				const AActor* Prey = MawPrey(World, 10.0f);
+				for (int32 Enemy = 0; Enemy < 3; ++Enemy)
+				{
+					FPrey::NoteEaten(Holder, Prey);
+				}
+				return static_cast<float>(Holder->MawPrey.EatenTowardReady);
+			}
+			case EMawPrey::Refuses:
+			{
+				const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+				Test.TestTrue(TEXT("set-up: the player burns"), UCataclysmSkillEffects::ApplyDamageOverTime(
+								  SingularityCreatureAt(World, 5.0f, 0.0f), Player.Character, 0.1f, 60.0f, Burn));
+				FPrey::NoteEaten(Holder, MawPrey(World, 10.0f));
+				return Yes(FPrey::RefusesTheEffect(Player.Character, Burn));
+			}
+			case EMawPrey::BossBite:
+			{
+				const ACataclysmEnemyCharacter* Boss =
+					SingularityCreatureAt(World, 5.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep);
+				return static_cast<float>(FPrey::NoteHealthTaken(
+					Holder, Boss,
+					Boss->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * 0.051f));
+			}
+			case EMawPrey::Gnaw:
+			case EMawPrey::FullBar:
+			{
+				ACataclysmEnemyCharacter* Boss =
+					SingularityCreatureAt(World, 2.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep);
+				const float Before = SingularityHealthOf(Boss);
+				Player.SetFervour(Which == EMawPrey::FullBar ? Player.Get(NodeResource::GetMaxClassResourceAttribute()) : 0.0f);
+				FPrey::NoteHit(Holder, Boss, 0.0f, nullptr);
+				return Before - SingularityHealthOf(Boss);
+			}
+			case EMawPrey::HoldsOthers:
+			{
+				const AActor* Other = SingularityCreatureAt(World, 5.0f, 0.0f);
+				FPrey::NoteEaten(Holder, MawPrey(World, 10.0f, 1));
+				return Yes(UCataclysmSkillEffects::IsPinned(Other));
+			}
+			case EMawPrey::MoveEnds:
+				MawPrey(World, 10.0f);
+				return static_cast<float>(FPrey::NoteMovementSkillEnded(Holder));
+			case EMawPrey::WhoHits:
+				return Yes(FPrey::TurnsTheHitAside(Holder, MawPrey(World, 10.0f), 1.0f, Player.MaxHealth()));
+			case EMawPrey::StopsAHit:
+				Holder->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, 1);
+				return Yes(FPrey::TurnsTheHitAside(Holder, SingularityCreatureAt(World, 2.0f, 0.0f), Player.MaxHealth() * 0.2f,
+												   Player.MaxHealth()));
+			case EMawPrey::Mouths:
+				FPrey::OpenMouths(Player.Character, {FVector(1000.0f, 0.0f, 0.0f)}, FGameplayTagContainer());
+				return static_cast<float>(Holder->MawPrey.Mouths.Num());
+			case EMawPrey::Swallowed:
+				return FPrey::ShareSwallowed(Holder, 100.0f);
+			}
+			return 0.0f;
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, nothing without its node"), Asked.Stat), Measure(false), 0.0f, 0.001f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for: with its node something happens"), Asked.Stat), Measure(true) > 0.5f);
+	}
+
+	/** Which stat of what the enemies near a struck one take a probe is about. */
+	enum class ESingularityCrowd : uint8
+	{
+		HitsPassOn,
+		SharesALoneHit,
+		Crushes,
+		ShortensCooldowns,
+		EnemyHitsStray,
+		ControlsPassOn,
+		MovesToTheNearest,
+		CatchesShots,
+		SeeksTheCrowd
+	};
+
+	/** That tree's stage 3, its second half (2026-12-22): `UCataclysmNeighbourHits`, Freefall, Orbit and Lens. As the one above. */
+	void ProbeSingularityCrowd(FAutomationTestBase& Test, ESingularityCrowd Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("hits_pass_on_to_neighbours"), {TEXT("Singularity_capstone_200"), 1, 3}},
+			{TEXT("lone_hit_shared_with_neighbours_percent"), {TEXT("Singularity_keystone_a_kB"), 1, 0}},
+			{TEXT("hit_crushes_percent_per_neighbour"), {TEXT("Singularity_capstone_100"), 1, 3}},
+			{TEXT("hit_shortens_other_cooldowns_percent_per_neighbour"), {TEXT("Singularity_capstone_50"), 1, 3}},
+			{TEXT("enemy_hits_stray_percent_per_neighbour"), {TEXT("Singularity_capstone_25"), 1, 3}},
+			{TEXT("controls_pass_on_to_neighbours"), {TEXT("Singularity_keystone_a_kC"), 1, 0}},
+			{TEXT("melee_attack_moves_to_nearest_metres"), {TEXT("Singularity_capstone_50"), 1, 2}},
+			{TEXT("caught_projectiles_deal_weapon_percent"), {TEXT("Singularity_keystone_d_kB"), 1, 0}},
+			{TEXT("projectiles_seek_the_crowd_metres"), {TEXT("Singularity_keystone_b_kC"), 1, 0}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 6.0f, 0.0f);
+			ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 6.0f, 1.5f);
+			const float Full = SingularityHealthOf(Near);
+			const auto HitIt = [&Player, Enemy]
+			{
+				FCataclysmHitDelivery Delivery;
+				Delivery.UseNumber = 1;
+				FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SingularityMelee);
+				Tags.AddTag(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy));
+				// NAMED AS A SKILL'S OWN HIT IS, or nothing knows whose cooldown is not "another skill's".
+				Delivery.SkillTagsWithNoSkill = &Tags;
+				UCataclysmSkillEffects::ApplyHit(Player.Character, Enemy, 100.0f, Tags, Delivery);
+			};
+			const auto Shoots = [World](AActor* By, float From, float To)
+			{
+				ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+					By, SingularityAreaPlace(From), SingularityAreaPlace(To), 30.0f, 1000.0f, 0, false, 100.0f,
+					UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile")), false);
+				return Shot;
+			};
+			switch (Which)
+			{
+			case ESingularityCrowd::HitsPassOn:
+			case ESingularityCrowd::SharesALoneHit:
+				HitIt();
+				CataclysmTestWorld::RunClock(World, 0.2f);
+				return Full - SingularityHealthOf(Near);
+			case ESingularityCrowd::Crushes:
+			{
+				HitIt();
+				const float Held = SingularityHealthOf(Enemy);
+				CataclysmTestWorld::RunClock(World, 1.2f);
+				return Held - SingularityHealthOf(Enemy);
+			}
+			case ESingularityCrowd::ShortensCooldowns:
+			{
+				SingularityStartMovementCooldown(Player.System, 100.0f);
+				HitIt();
+				const float Held = SingularityMovementCooldownOf(Player.System);
+				CataclysmTestWorld::RunClock(World, 0.1f);
+				// MORE THAN THE CLOCK ITSELF TAKES.
+				return FMath::Max(0.0f, Held - SingularityMovementCooldownOf(Player.System) - 0.2f);
+			}
+			case ESingularityCrowd::EnemyHitsStray:
+			{
+				HitIt();
+				IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PressedTooCloseRoll"));
+				if (Roll)
+				{
+					Roll->Set(0.0f, ECVF_SetByConsole);
+				}
+				UCataclysmSkillEffects::ApplyDirectDamage(Enemy, Player.Character, 40.0f, FCataclysmHitDelivery());
+				if (Roll)
+				{
+					Roll->Set(-1.0f, ECVF_SetByConsole);
+				}
+				return Full - SingularityHealthOf(Near);
+			}
+			case ESingularityCrowd::ControlsPassOn:
+				UCataclysmSkillEffects::ApplyPin(Player.Character, Enemy, 2.0f);
+				return UCataclysmSkillEffects::IsPinned(Near) ? 1.0f : 0.0f;
+			case ESingularityCrowd::MovesToTheNearest:
+			{
+				UCataclysmStrikeSkill* Swing = SingularityAreaSkill<UCataclysmStrikeSkill>(
+					Player, ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=90"), TEXT("Type.Melee, Type.Strike"));
+				if (Swing)
+				{
+					Player.System->TryActivateAbility(Swing->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+				}
+				return SingularityAreaMetres(Player.Character, 0.0f);
+			}
+			case ESingularityCrowd::CatchesShots:
+			{
+				UCataclysmOrbit::Step(Player.Character);
+				if (ACataclysmProjectile* Shot = Shoots(Enemy, 5.0f, -1.0f))
+				{
+					for (int32 Frame = 0; Frame < 60 && IsValid(Shot) && !Shot->bFinished; ++Frame)
+					{
+						Shot->Step(1.0f / 60.0f);
+					}
+				}
+				return static_cast<float>(Player.System->Orbit.Circling.Num());
+			}
+			case ESingularityCrowd::SeeksTheCrowd:
+			{
+				ACataclysmProjectile* Shot = Shoots(Player.Character, 2.0f, 12.0f);
+				if (Shot)
+				{
+					Shot->Step(1.0f / 60.0f);
+				}
+				return Shot && Shot->SoughtEnemy() ? 1.0f : 0.0f;
+			}
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24449,7 +25453,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("melee_reach_centimetres"), &ProbeMeleeReachCentimetres},
 			{TEXT("minion_death_blast_percent_of_maximum_health"), &ProbeDeathBlastPercent},
 			{TEXT("minion_death_blast_radius_metres"), &ProbeDeathBlastRadius},
-			{TEXT("lethal_hit_survived_every_seconds"), &ProbeLethalHitSurvived},
+			{TEXT("lethal_hit_uses_ultimate"), &ProbeLethalHitUsesUltimate},
 			{TEXT("damage_immunity_after_lethal_hit_seconds"), &ProbeImmuneAfterLethalHit},
 			{TEXT("shield_break_destroys_minion_every_seconds"), &ProbeShieldWard},
 			{TEXT("skill_cost_paid_from_health"), &ProbeCostPaidFromHealth},
@@ -24513,6 +25517,161 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
 			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
+			// AND THE MAW'S FOUR (2026-12-22), the same way.
+			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("meals_per_enemy_eaten"), &ProbeConditionedMealsPerEnemyEaten},
+			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
+			{TEXT("eating_limit_percent"), &ProbeScaledEatingLimitPercent},
+			{TEXT("eating_reach_metres"), &ProbeEatingReachMetres},
+			// AND ITS BELLY.
+			{TEXT("prey_drawn_metres_per_second"), &ProbeScaledPreyDrawnMetresPerSecond},
+			{TEXT("meal_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::MealSeconds); }},
+			{TEXT("meal_time_runs_near_enemies_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::TimeRunsNearEnemies); }},
+			{TEXT("weapon_damage_per_meal_digested"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::DigestDamage); }},
+			{TEXT("meals_digest_twice"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::DigestsTwice); }},
+			{TEXT("weapon_damage_of_a_meal_spat_by_heavy"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::SpitDamage); }},
+			{TEXT("eating_reach_on_an_empty_belly_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::EmptyBellyReach); }},
+			{TEXT("ultimate_digests_every_meal"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::UltimateDigests); }},
+			{TEXT("eats_without_a_hit_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::EatsWithoutAHit); }},
+			{TEXT("weapon_damage_of_each_meal_of_a_full_belly"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::SpitsAllDamage); }},
+			{TEXT("hunger_takes_health_percent_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::HungerTakesHealth); }},
+			// AND ITS OTHER KEYSTONES AND CHOICES.
+			{TEXT("pulled_enemies_are_eaten_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Pulled); }},
+			{TEXT("eats_the_dead_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::TheDead); }},
+			{TEXT("enemies_eaten_per_skills_ready"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Ready); }},
+			{TEXT("eating_removes_oldest_debuff_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Refuses); }},
+			{TEXT("boss_health_percent_per_bite"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::BossBite); }},
+			{TEXT("gnaw_percent_of_maximum_health"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Gnaw); }},
+			{TEXT("eating_an_elite_holds_others_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::HoldsOthers); }},
+			{TEXT("eats_where_a_move_ends_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::MoveEnds); }},
+			{TEXT("walks_through_enemies"), &ProbeConditionedWalksThroughEnemies},
+			{TEXT("eats_who_hits_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::WhoHits); }},
+			{TEXT("meal_stops_a_large_hit_every_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::StopsAHit); }},
+			{TEXT("area_skills_open_mouths_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Mouths); }},
+			{TEXT("full_fervour_bite_weapon_damage"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::FullBar); }},
+			{TEXT("hit_damage_swallowed_percent"),
+			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Swallowed); }},
+			{TEXT("eats_dropped_gear_percent"), [](FAutomationTestBase& Test) { ProbeMawGear(Test); }},
+			// AND WHAT A MOVE OF AN ENEMY DOES, THAT TREE'S SECOND STAGE (2026-12-22): one probe, told which stat.
+			{TEXT("lone_enemy_counts_as_a_crowd"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Crowd); }},
+			{TEXT("fervour_on_a_move_falling_short"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::FervourOnFallingShort); }},
+			{TEXT("weapon_damage_per_metre_a_move_falls_short"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::DamagePerMetreShort); }},
+			{TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::DamagePerNeighbour); }},
+			{TEXT("long_moves_knock_down_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::KnockDown); }},
+			{TEXT("hit_pulls_neighbours_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::HitPullsNeighbours); }},
+			{TEXT("kill_pulls_enemies_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::KillPulls); }},
+			{TEXT("moved_enemies_slowed_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Slowed); }},
+			{TEXT("cannot_be_moved"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::CannotBeMoved); }},
+			{TEXT("pulls_push_away"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::PushAway); }},
+			{TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::PushedIntoDamage); }},
+			{TEXT("pulls_go_to_the_strongest"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::ToTheStrongest); }},
+			{TEXT("hit_pulls_the_struck_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::BasicAttackPulls); }},
+			// AND HOW ITS AREA SKILLS STRIKE, THE THIRD STAGE (2026-12-22): one probe, told which stat.
+			{TEXT("area_skill_more_per_fervour_of_a_full_bar"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::CollapsingStar); }},
+			{TEXT("area_skills_keep_drawing_metres_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::KeepsDrawing); }},
+			{TEXT("area_skills_second_centre_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::SecondCentre); }},
+			{TEXT("area_skills_half_as_wide"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::HalfAsWide); }},
+			{TEXT("aimed_area_skills_circle_you_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::CirclesYou); }},
+			{TEXT("standing_still_draws_metres_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::StandingDraws); }},
+			// AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, THE SAME STAGE: one probe again.
+			{TEXT("hits_pass_on_to_neighbours"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::HitsPassOn); }},
+			{TEXT("lone_hit_shared_with_neighbours_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SharesALoneHit); }},
+			{TEXT("hit_crushes_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::Crushes); }},
+			{TEXT("hit_shortens_other_cooldowns_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::ShortensCooldowns); }},
+			{TEXT("enemy_hits_stray_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::EnemyHitsStray); }},
+			{TEXT("controls_pass_on_to_neighbours"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::ControlsPassOn); }},
+			{TEXT("melee_attack_moves_to_nearest_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::MovesToTheNearest); }},
+			{TEXT("caught_projectiles_deal_weapon_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::CatchesShots); }},
+			{TEXT("projectiles_seek_the_crowd_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SeeksTheCrowd); }},
+			// AND THE AVATAR OF MADNESS' OWN (2026-12-22): one probe, told which stat, on that tree's own nodes.
+			{TEXT("fervour_per_enemy_maddened"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_enemy_maddened")); }},
+			{TEXT("fervour_per_blow_between_enemies"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_blow_between_enemies")); }},
+			{TEXT("fervour_lost_per_enemy_hit"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_lost_per_enemy_hit")); }},
+			{TEXT("killing_hit_maddens_nearest_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("killing_hit_maddens_nearest_within_metres")); }},
+			{TEXT("madness_chance_on_critical_strikes"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_chance_on_critical_strikes")); }},
+			{TEXT("mana_restored_per_enemy_maddened_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mana_restored_per_enemy_maddened_percent")); }},
+			{TEXT("health_restored_per_blow_between_enemies_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("health_restored_per_blow_between_enemies_percent")); }},
+			{TEXT("fervour_per_death_by_an_enemys_blow"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_death_by_an_enemys_blow")); }},
+			{TEXT("enemy_blow_damage"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("enemy_blow_damage")); }},
+			{TEXT("enemy_blow_weapon_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("enemy_blow_weapon_percent")); }},
+			{TEXT("mad_enemy_attack_speed"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_attack_speed")); }},
+			{TEXT("mad_enemy_damage_taken"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_damage_taken")); }},
+			{TEXT("boss_gains_madness_stacks"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("boss_gains_madness_stacks")); }},
+			{TEXT("blows_between_enemies_are_your_kills"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("blows_between_enemies_are_your_kills")); }},
+			{TEXT("madness_end_returns_damage_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_end_returns_damage_percent")); }},
+			{TEXT("mad_blow_draws_enemies_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_draws_enemies_within_metres")); }},
+			{TEXT("mad_enemies_do_not_attack_you"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_do_not_attack_you")); }},
+			{TEXT("mad_blow_madness_chance"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_madness_chance")); }},
+			{TEXT("mad_enemies_attack_your_last_hit_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_attack_your_last_hit_within_metres")); }},
+			{TEXT("mad_blow_also_strikes_near_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_also_strikes_near_percent")); }},
+			{TEXT("mad_enemies_strike_themselves"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_strike_themselves")); }},
+			{TEXT("madness_at_full_fervour_also_maddens_nearest"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_at_full_fervour_also_maddens_nearest")); }},
+			{TEXT("mad_enemy_death_maddens_nearest_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_death_maddens_nearest_within_metres")); }},
+			{TEXT("hit_on_a_mad_enemy_hurts_the_others_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("hit_on_a_mad_enemy_hurts_the_others_percent")); }},
+			{TEXT("strongest_enemy_goes_mad_every_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("strongest_enemy_goes_mad_every_seconds")); }},
+			{TEXT("enemy_that_hits_you_goes_mad_every_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("enemy_that_hits_you_goes_mad_every_seconds")); }},
+			{TEXT("first_hit_maddens_the_strongest"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("first_hit_maddens_the_strongest")); }},
+			{TEXT("hit_maddens_the_strongest_every_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("hit_maddens_the_strongest_every_seconds")); }},
+			{TEXT("madness_takes_a_second_enemy_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_takes_a_second_enemy_within_metres")); }},
+			{TEXT("madness_passes_on_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_passes_on_within_metres")); }},
+			{TEXT("madness_stacks_for_every_enemy_needed"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_stacks_for_every_enemy_needed")); }},
+			{TEXT("frightened_enemy_frightens_others_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("frightened_enemy_frightens_others_within_metres")); }},
+			{TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("critical_strike_on_a_mad_enemy_frightens_for_seconds")); }},
+			{TEXT("hit_turns_fear_into_madness"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("hit_turns_fear_into_madness")); }},
+			{TEXT("movement_skill_frightens_for_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("movement_skill_frightens_for_seconds")); }},
+			{TEXT("full_fervour_falls_per_second"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("full_fervour_falls_per_second")); }},
+			{TEXT("frightens_instead_of_maddening_weapon_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("frightens_instead_of_maddening_weapon_percent")); }},
+			{TEXT("unnoticed_near_a_mad_enemy_after_seconds"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("unnoticed_near_a_mad_enemy_after_seconds")); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
@@ -24960,7 +26119,16 @@ namespace CataclysmStatExemptionTest
 			{TEXT("energy_shield_on_minion_death_percent"), &ProbeShieldOnMinionDeath},
 			{TEXT("minion_lifetime_renewed_every_seconds"), &ProbeLifetimeRenewed},
 			{TEXT("armor_overwhelm_halved"), &ProbeArmorOverwhelmHalved},
-			{TEXT("ultimate_fervour_cost_reduction"), &ProbeUltimateFervourCostReduction},
+			// THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go, Long Hold and Thronged.
+			{TEXT("enemies_with_your_cripple_dragged_within_metres"), &ProbeCrippledEnemiesDragged},
+			{TEXT("damage_held_while_enemies_near_percent"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 0); }},
+			{TEXT("damage_held_within_metres"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 1); }},
+			{TEXT("damage_held_most_health_percent"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 2); }},
+			{TEXT("damage_held_released_seconds"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 3); }},
+			{TEXT("damage_held_removed_on_kill_health_percent"),
+			 [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 4); }},
+			{TEXT("ultimate_cooldown_stands_still"), &ProbeUltimateCooldownTakenOff},
+			{TEXT("ultimate_cooldown_taken_off_per_second"), &ProbeUltimateCooldownTakenOff},
 			{TEXT("fervour_decay_grace_seconds"), &ProbeFervourDecayGraceSeconds},
 			{TEXT("health_restored_on_fervour_full"), &ProbeHealthRestoredOnFervourFull},
 			{TEXT("attack_speed_reduction_suppressed"), &ProbeAttackSpeedReductionSuppressed},
@@ -25432,7 +26600,10 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// which Reaper's Due stops near a Boss.
 	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
 	// no row stated it, and Low Life's second count of the Fervour held came.
-	if (!TestEqual(TEXT("the fifty-eight probes are all here"), ConditionedProbes().Num(), 58))
+	// SIXTY-THREE SINCE THE VOID'S TWO TREES OF 2026-12-22. The Maw's two: the Fervour an enemy eaten pays, and hunger. The
+	// Avatar of Madness' three: the chance to madden, Fervour for an enemy maddened, and what a blow between enemies deals.
+	// SIXTY-FIVE WITH THE REST OF THE MAW'S TREE, the same day: the meals an enemy eaten becomes, and walking through enemies.
+	if (!TestEqual(TEXT("the sixty-five probes are all here"), ConditionedProbes().Num(), 65))
 	{
 		return false;
 	}

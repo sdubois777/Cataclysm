@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For the copy of its summoner's last skill a gadget casts. Ruled 2026-10-14.
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -3094,6 +3095,7 @@ int32 ACataclysmMinion::LayTheEffectsItsBlowsLay(AActor* Target)
 	// row's magnitude, held to the effect's cap, and the skill's damage type for a Shred. THE MINION IS THE INSTIGATOR,
 	// as it is of the blow; it carries no stat that lengthens or strengthens an effect, so the figures are the row's.
 	int32 Laid = 0;
+	const FCataclysmMadnessCause Because(SummoningSkillRow);
 	const int32 Count = FMath::Min(EffectTagsItsBlowsLay.Num(), EffectSecondsItsBlowsLay.Num());
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -6061,7 +6063,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 	// along the floor, the enemy that set the trap off among them (J8).
 	const FVector TrapPlace = GetActorLocation();
 	int32 Pulled = 0;
-	for (AActor* Each : HostilesWithin(PullRadiusCm))
+	const TArray<AActor*> Caught = HostilesWithin(PullRadiusCm);
+	// BEFORE THE TRAP'S SKILL STRIKES, so Inversion of the Singularity's tree leaves it a pull (2026-12-22).
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	Rules.bCatchesOthers = Caught.Num() > 1;
+	for (AActor* Each : Caught)
 	{
 		if (!IsValid(Each) || UCataclysmSkillEffects::IsDead(Each))
 		{
@@ -6076,7 +6083,7 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
-		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))
+		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm, Rules))
 		{
 			++Pulled;
 		}

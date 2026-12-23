@@ -6,6 +6,7 @@
 // For the Status.* tag a zone may lay on whatever stands in it. The Wand's
 // Foul Wake strips resistance from anything that walks into its ground.
 #include "GameplayTagContainer.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "GameFramework/Actor.h"
 #include "CataclysmGroundZone.generated.h"
 
@@ -182,6 +183,29 @@ public:
 	 */
 	static ACataclysmGroundZone* SpawnWedge(AActor* Owner, const FVector& Apex, const FVector& Facing, float LengthCm,
 											float AngleDegrees, float Duration, float DamagePerTick);
+
+	/**
+	 * Put ground in the world that only draws its owner's enemies in, toward its centre: Lasting Pull and Fixed Star of the
+	 * Singularity's tree (2026-12-22). It deals no damage and slows nobody, and it is NONE OF ITS OWNER'S PERSISTENT AREAS
+	 * (`bIsNotAPersistentArea`), as `UCataclysmTimeLockRift`'s is not, since no skill of theirs left it.
+	 *
+	 * @param CmPerSecond  how fast it draws; see `PullEnemiesAt`
+	 * @param bSeen        whether it is drawn on the floor
+	 * @param Facing       the middle of a slice of a circle, read when `Degrees` is below 360
+	 * @return the ground, or null if a number is not positive
+	 */
+	static ACataclysmGroundZone* SpawnPull(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, float CmPerSecond,
+										   bool bSeen, const FVector& Facing = FVector::ForwardVector, float Degrees = 360.0f);
+
+	/**
+	 * Ground that is only drawn: it deals nothing, slows nobody, pulls nobody and is none of its owner's persistent areas. The
+	 * Maw's Mouth in the Ground shows with it where a mouth is open (2026-12-22); what is eaten there is `UCataclysmMawPrey`'s.
+	 */
+	static ACataclysmGroundZone* SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, FName DrawnAs);
+
+	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
+	UPROPERTY(Transient)
+	bool bIsDrawn = true;
 
 	/**
 	 * Whether it burns whatever is standing in it, including its own owner.
@@ -692,6 +716,20 @@ public:
 	 * `UCataclysmEnemyModifiers::TimedStep` beside the cut; read by `LingeringDecayHealingLessPercentAt`.
 	 */
 	uint8 HealingLessReachesTeamId = 0;
+
+	/**
+	 * Which of the Void's enemy modifiers left this patch, or `None`, which is every other patch. A player standing in a
+	 * corrupted one can use only the basic attack: `FCataclysmVoidModifiers::LockOn`. 2026-12-22.
+	 */
+	ECataclysmVoidGround VoidGround = ECataclysmVoidGround::None;
+
+	/**
+	 * The floor owns this patch from now on (`ACataclysmFloorHazardSource`), so it goes on hurting the player's side for the
+	 * rest of its time when the creature that left it is gone. A patch whose owner is gone deals nothing, and one whose owner
+	 * was taken as a thrall would hurt the thrall's enemies. FOR A PATCH THAT STATES ITS OWN `DamageType`, because the floor
+	 * has none. A floor's patch deals a floor rule's blow (`Sweep`). 2026-12-22, the Void's rifts and corrupted patches.
+	 */
+	void BelongToTheFloor();
 
 	/** Whether this point falls inside this patch. Read by tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")

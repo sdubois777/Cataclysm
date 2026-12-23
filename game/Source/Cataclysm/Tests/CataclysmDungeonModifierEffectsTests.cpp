@@ -128,6 +128,7 @@
 #include "Components/TextBlock.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
+#include "Tests/CataclysmReadyUltimate.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
@@ -28832,12 +28833,12 @@ bool FCataclysmReaperPastTheSaveTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE RAVAGER'S KEYSTONE, AS ITS ROWS GIVE IT: saved once every 20 seconds, then 2 seconds
+	// THE RAVAGER'S CHOICE, AS ITS ROWS GIVE IT, with an Ultimate that is ready: then 3 seconds
 	// of nothing. Held after the last beat, which rewrites the stat line.
 	TMap<FName, FCataclysmStatInputs> Inputs;
 	for (const TPair<const TCHAR*, float>& Stat :
-		 {TPair<const TCHAR*, float>(Guarded::LethalHitSurvivedEverySecondsStat, 20.0f),
-		  TPair<const TCHAR*, float>(Guarded::ImmuneAfterLethalHitSecondsStat, 2.0f)})
+		 {TPair<const TCHAR*, float>(Guarded::LethalHitUsesUltimateStat, 1.0f),
+		  TPair<const TCHAR*, float>(Guarded::ImmuneAfterLethalHitSecondsStat, 3.0f)})
 	{
 		FCataclysmStatModifier Held;
 		Held.Bucket = ECataclysmStatBucket::Flat;
@@ -28848,6 +28849,11 @@ bool FCataclysmReaperPastTheSaveTest::RunTest(const FString& Parameters)
 		Line.Modifiers = {Held};
 	}
 	Player.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+	if (!TestNotNull(TEXT("an Ultimate that is ready"),
+					 CataclysmReadyUltimate::Give(Player.AbilitySystem, Player.Character)))
+	{
+		return false;
+	}
 	const float Maximum = MaxHealthOf(Player.Character);
 
 	// THE CONTROL: another creature's lethal blow is saved, leaving one health.
@@ -28864,24 +28870,23 @@ bool FCataclysmReaperPastTheSaveTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// PAST THE IMMUNITY AND THE TWENTY SECONDS, AND BACK TO FULL: the save is ready again.
-	World->TimeSeconds += 21.0f;
+	// PAST THE THREE SECONDS AND BACK TO FULL, WITH THE ULTIMATE NOT USED: the save is ready again.
+	World->TimeSeconds += 3.5f;
+	Player.AbilitySystem->NoteLethalHitStoppedByUltimate(ECataclysmAbilitySlot::None, 0.0f);
 	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
 												  Maximum);
-	if (!TestTrue(TEXT("the save is ready again"), Player.AbilitySystem->MaySurviveLethalHit()))
+	if (!TestTrue(TEXT("the save is ready again"), Player.AbilitySystem->UltimateReadyForALethalHit() == ECataclysmAbilitySlot::Ultimate
+					  && !Player.AbilitySystem->IsDamageImmune()))
 	{
 		return false;
 	}
 
 	// THE REAPER'S LETHAL BLOW: the save catches the blow, and the player dies all the same.
-	const float Struck = World->GetTimeSeconds();
 	if (!TestTrue(TEXT("the Reaper's lethal blow landed"),
 				  ABlowLands(Reaper, Player.Character, 100000.0f)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("the save was spent on the blow"),
-			  Player.AbilitySystem->LethalHitSurvivalAllowedAt() - Struck, 20.0f, 0.01f);
 	TestTrue(TEXT("and the player died"), UCataclysmSkillEffects::IsDead(Player.Character));
 	return true;
 }

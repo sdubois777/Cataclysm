@@ -431,6 +431,12 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	int32 AttackerRarityStep = -1;
 
 	/**
+	 * The share of its health, in per cent, that the creature that threw the blow has left, or -1 for anything that is not a
+	 * creature. For `opponent_health_below` (The Maw's No Getting Up, 2026-12-22). Filled where `bFromBoss` is.
+	 */
+	float AttackerHealthPercent = -1.0f;
+
+	/**
 	 * Metres from the character that dealt this blow to the one taking it, or
 	 * -1 when it is not known.
 	 *
@@ -486,6 +492,14 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bFromCrowdControlled = false;
+
+	/** Whether whoever threw the blow is mad, read off the same causer. The Avatar of Madness, 2026-12-22. */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bFromMad = false;
+
+	/** Seconds since one of its own side last struck whoever threw the blow, or -1 for never and for not known. */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	float SecondsSinceAttackerStruckByAnEnemy = -1.0f;
 
 	/**
 	 * Which debuffs whoever threw the blow is carrying. Issue #1515.

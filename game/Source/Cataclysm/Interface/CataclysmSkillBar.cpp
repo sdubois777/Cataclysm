@@ -25,6 +25,7 @@
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "Player/CataclysmPlayerState.h"
 
 const TCHAR* UCataclysmSkillBar::ReadyHex = TEXT("2A2E38FF");
@@ -1181,6 +1182,12 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 				// The skill is the granted instance (see `CataclysmSkillBarAbilityIn`), which knows its own handle.
 				Box.bLocked = Box.bLocked
 					|| Skill->RefusedAsTheSameSkillTwice(Cataclysm, Skill->GetCurrentAbilitySpecHandle());
+
+				// AND LOCKED WHILE THE VOID'S ENEMY MODIFIERS LEAVE ONLY THE BASIC ATTACK, by the function the refusal
+				// asks. The basic attack's own box is not: it still works. 2026-12-22.
+				Box.bLocked = Box.bLocked
+					|| (Slot != ECataclysmAbilitySlot::BasicAttack
+						&& FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Cataclysm->GetAvatarActor()));
 			}
 		}
 

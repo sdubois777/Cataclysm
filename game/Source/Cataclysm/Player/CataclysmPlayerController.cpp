@@ -32,11 +32,13 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmFreefall.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -668,6 +670,21 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 			UCataclysmShoulderThrough::Step(
 				ControlledPawn, Walker->GetCharacterMovement()->GetCurrentAcceleration());
 		}
+
+		// AND NEVER LETS GO DRAGS WHAT CARRIES THE CHARACTER'S CRIPPLE, on every walk, the one to a clicked enemy included:
+		// the sentence says "when you walk away". The velocity is what the last move covered. 2026-12-22.
+		if (Walker && Walker->GetCharacterMovement())
+		{
+			UCataclysmNeverLetsGo::Step(ControlledPawn, Walker->GetCharacterMovement()->Velocity, DeltaTime);
+		}
+
+		// AND THRONGED HOLDS THE ULTIMATE'S COOLDOWN STILL ON EVERY FRAME, beside its call in the regeneration step, so the
+		// tenths the skill bar shows do not move to and fro. 2026-12-22.
+		if (UCataclysmAbilitySystemComponent* Holder =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(ControlledPawn)))
+		{
+			Holder->StepUltimateCooldown();
+		}
 	}
 
 	// A MENU SCREEN THAT OPENS AND THE PLAYER'S DEATH END A HELD ATTACK AS A PAUSE DOES. Issue #2949. BEFORE
@@ -817,12 +834,29 @@ int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed
 	}
 	SlotsPressedByThemselves.Reset();
 
-	const UCataclysmAbilitySystemComponent* Abilities = GetCataclysmAbilitySystem();
+	UCataclysmAbilitySystemComponent* Abilities = GetCataclysmAbilitySystem();
+	int32 Pressed = 0;
+
+	// AN ULTIMATE THAT STOPPED A LETHAL HIT IS USED NOW, `bAllowed` or not: a stun does not stop it. Its start is made here
+	// and not left to the frame's input step, where a held basic attack would begin first and keep it waiting.
+	if (Abilities && Abilities->UltimateOwedForALethalHit() != ECataclysmAbilitySlot::None)
+	{
+		const ECataclysmAbilitySlot Owed = Abilities->UltimateOwedForALethalHit();
+		FVector Aim;
+		if (Abilities->UseTheUltimateOwed(AimPointUnderCursor(Aim) ? &Aim : nullptr))
+		{
+			// NOTHING TO LET GO OF ON A TRAP'S OR A GADGET'S KEY; letting go would place another while the player holds it.
+			if (!Abilities->SlotIsASkillTrap(Owed) && !Abilities->SlotIsASkillGadget(Owed))
+			{
+				SlotsPressedByThemselves.Add(CataclysmAbilitySlots::Tag(Owed));
+			}
+			++Pressed;
+		}
+	}
 	if (!bAllowed || !Abilities)
 	{
-		return 0;
+		return Pressed;
 	}
-	int32 Pressed = 0;
 	for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
 	{
 		if (!Abilities->HoldsTheSlotThatUsesItself(Slot) || !Abilities->IsReadyToUse(Slot))
@@ -3224,9 +3258,11 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 
 	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949. Nor does one made on the spot
 	// by a player who cannot walk into reach.
+	// AND A HOLDER OF FREEFALL SWINGS FROM AFAR, since the swing then first moves them to the nearest enemy (2026-12-22).
 	if (Target && !bOnTheSpot && !UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
-			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
+			UCataclysmBasicAttack::ReachCmOf(AbilitySystem))
+		&& !UCataclysmFreefall::BasicAttackWouldMove(AbilitySystem, Target))
 	{
 		return false;
 	}
@@ -3311,7 +3347,8 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 
 	if (UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
-			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
+			UCataclysmBasicAttack::ReachCmOf(AbilitySystem))
+		|| UCataclysmFreefall::BasicAttackWouldMove(AbilitySystem, Target))
 	{
 		// CLOSE ENOUGH. Swing whenever the weapon is ready. The target is KEPT
 		// rather than cleared, so a held button keeps swinging and a click that

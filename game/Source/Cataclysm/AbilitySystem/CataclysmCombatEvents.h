@@ -197,6 +197,15 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExtraStrike = false;
 
 	/**
+	 * Which use dealt the blow, whether it only repeats one of that use's, and the skill row it is credited to. Nought, false
+	 * and None for a blow that says none. Read by `UCataclysmNeighbourHits` (the Singularity's tree, 2026-12-22). See
+	 * `FCataclysmHitDelivery::PassedOnFromUse`, whose number is this one for a hit One Body passed on.
+	 */
+	int32 UseNumber = 0;
+	bool bOnlyRepeatsAHit = false;
+	FName SkillRowToCredit;
+
+	/**
 	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
 	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
 	 */
@@ -371,6 +380,12 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	 * Fervour reads it through the kill handler's mark. The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool bByAnExecute = false;
+
+	/**
+	 * Whether the killer ate it: The Maw's hit killed it or left it below the eating limit (`UCataclysmEating`, 2026-12-22).
+	 * Read while the health loss is being written, as `bByAnExecute` is.
+	 */
+	bool bEatenByTheKiller = false;
 
 	/**
 	 * Whether the killing blow was a minion's detonation: a hit of the killer's own skill, struck from where a minion of
@@ -555,6 +570,13 @@ struct CATACLYSM_API FCataclysmWarningNotice
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnWarning, const FCataclysmWarningNotice&);
 
 /**
+ * A creature begins an attack: at the first moment of its wind-up, or as it acts for an attack with none. `OnSkillUsed`
+ * says the same attack was made when it LANDS, so an attack that is interrupted is announced here and not there. The
+ * sounds are the one listener. 2026-12-22.
+ */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnCreatureBeginsAttack, const AActor*);
+
+/**
  * The one place a hit, a death or a skill used is announced. Issue #41, slice 4.
  *
  * WHAT WAS HERE BEFORE IT. No hit or death notice existed. The game's multicast
@@ -591,6 +613,7 @@ public:
 	FCataclysmOnLootTaken OnLootTaken;
 	FCataclysmOnCleansed OnCleansed;
 	FCataclysmOnWarning OnWarning;
+	FCataclysmOnCreatureBeginsAttack OnCreatureBeginsAttack;
 
 	/**
 	 * Whose blow this is: the minion that dealt it, unless its summoner holds
@@ -748,6 +771,9 @@ public:
 	/** Announces a warning as it is shown. Called by `ACataclysmTelegraphMarker`'s four warning shapes, and by
 	 *  `ACataclysmEnemyController` for a wind-up that marked nothing on the ground, a quick cast for example. */
 	static void NoteWarning(const AActor* Source, bool bOnTheGround);
+
+	/** Announces a creature beginning an attack. Called by `ACataclysmEnemyController::UseAbilitiesOn` only. */
+	static void NoteCreatureBeginsAttack(const AActor* Creature);
 
 	/** How many of each have been sent in this world. Read by tests. */
 	uint32 HitsSent() const { return Hits; }

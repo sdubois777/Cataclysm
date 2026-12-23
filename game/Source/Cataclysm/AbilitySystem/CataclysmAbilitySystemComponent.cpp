@@ -7,6 +7,7 @@
 #include "Misc/ScopeExit.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmMinion.h"
 // For Colossus's Earthquake, cast through the free start (the War weapon skills' slice WS1, issue #2972).
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -1424,8 +1425,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 			GetSet<UCataclysmVitalAttributeSet>())
 	{
 		// THE HEALTH THE CHARACTER COUNTS AS HAVING, which leaves out what it owes under Deficit.
-		State = FCataclysmStatConditions::FromHealth(UCataclysmHealthDebt::HealthCounted(this),
-													 Vitals->GetMaxHealth());
+		// AND 1 WHILE AN ULTIMATE IS ASKED WHETHER IT CAN ANSWER A LETHAL HIT, which is what is left when it is used.
+		State = FCataclysmStatConditions::FromHealth(
+			bAskedForALethalHit ? 1.0f : UCataclysmHealthDebt::HealthCounted(this), Vitals->GetMaxHealth());
 
 		// AND THE MAXIMUM ITSELF, WHICH `FromHealth` DOES NOT KEEP. Issue
 		// #1515. It divides the health in hand by the maximum and stores the
@@ -1436,6 +1438,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 		// energy shield readings give: `FromHealth` returns a whole state and
 		// replaces every field, so a reading taken first would be discarded.
 		State.MaximumHealth = Vitals->GetMaxHealth();
+
+		// AND THE ARMOUR TAKEN FROM ENEMIES, for Rendering Blows (2026-12-22). After the assignment, as the maximum is.
+		State.ArmourTaken = ArmourTakenNow();
 
 		// AND THE ARMOR ATTRIBUTE, for "for every 100 points of armor you have".
 		// Issue #1833. The attribute, as the maximum above is, so no row can scale
@@ -1547,6 +1552,12 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceMeleeHitTaken = SecondsSinceMeleeHitTaken();
 	State.SecondsSinceCrowdControl = SecondsSinceCrowdControlApplied();
 	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
+	State.SecondsSinceEnemyEaten = UCataclysmEating::SecondsSinceEaten(this);
+	State.SecondsSinceEliteEaten = UCataclysmEating::SecondsSinceEliteEaten(this);
+	State.SecondsSinceEnemyMaddened = UCataclysmMadness::SecondsSinceMaddened(this);
+	State.SecondsSinceMealDigested = UCataclysmBelly::SecondsSinceDigested(this);
+	State.MealsHeld = UCataclysmBelly::MealsHeld(this);
+	State.MealsDigestedByUltimate = Belly.DigestedByUltimate;
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -2277,8 +2288,16 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 	// AND WHETHER A ROW SCALES BY THE CLASS RESOURCE'S MAXIMUM. The War vow options' second slice, 2026-11-25, Titan and
 	// Unbridled. Filled here for the movement speed reading's reason: the maximum is a pipeline pass of its own.
 	bool bWantsMaximumClassResource = false;
+	// AND WHETHER A ROW ASKS FOR THE MAD ENEMIES NEAR. The Avatar of Madness, 2026-12-22.
+	bool bWantsMadEnemies = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
+		if (Modifier.Condition == ECataclysmStatCondition::MadEnemyNear
+			|| Modifier.Condition2 == ECataclysmStatCondition::MadEnemyNear
+			|| Modifier.Scale == ECataclysmStatScale::PerMadEnemyNear)
+		{
+			bWantsMadEnemies = true;
+		}
 		if (Modifier.Scale == ECataclysmStatScale::PerPercentOfIncreasedMovementSpeed)
 		{
 			bWantsIncreasedMovementSpeed = true;
@@ -2324,6 +2343,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 				WidestMinions = FMath::Max(WidestMinions, Modifier.ReachMetres);
 			}
 		}
+	}
+
+	if (bWantsMadEnemies)
+	{
+		State.MadEnemiesNear = UCataclysmMadness::MadEnemiesNear(GetAvatarActor());
 	}
 
 	// THE CLASS RESOURCE'S MAXIMUM WITH ITS ROWS COUNTED, ONLY WHEN A ROW ASKS: Ragnarok's doubling, under "Two-handed
@@ -2579,6 +2603,12 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	bool bWantsThreatAgainstYou = false;
 	bool bWantsRarity = false;
 	bool bWantsTrapHistory = false;
+	bool bWantsNeighbours = false;
+	bool bWantsAlone = false;
+	bool bWantsInnerHalf = false;
+	bool bWantsCannotMove = false;
+	bool bWantsMadness = false;
+	bool bWantsNearestOther = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
 		// BOTH CONDITIONS ASK, the second as the first does. Issue #1833, ruled
@@ -2688,6 +2718,31 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			case ECataclysmStatCondition::TargetNotYetTriggeredYourTrap:
 				bWantsTrapHistory = true;
 				break;
+			// AND WHO STANDS NEAR THE TARGET, WHETHER NOBODY DOES, AND WHERE IT STANDS IN THE AREA STRUCK: the Singularity's
+			// tree, stage 2 (2026-12-21).
+			case ECataclysmStatCondition::TargetNeighboursAtLeast:
+				bWantsNeighbours = true;
+				break;
+			case ECataclysmStatCondition::TargetStandsAlone:
+				bWantsAlone = true;
+				break;
+			case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+				bWantsInnerHalf = true;
+				break;
+			// AND WHETHER IT CANNOT MOVE: The Maw's Nowhere Quick (2026-12-22).
+			case ECataclysmStatCondition::TargetCannotMove:
+				bWantsCannotMove = true;
+				break;
+			// AND ITS MADNESS AND FEAR, AND WHO OF ITS OWN SIDE STANDS NEAREST: the Avatar of Madness (2026-12-22).
+			case ECataclysmStatCondition::TargetIsMadOrFrightened:
+			case ECataclysmStatCondition::TargetIsFrightened:
+			case ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds:
+			case ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds:
+				bWantsMadness = true;
+				break;
+			case ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres:
+				bWantsNearestOther = true;
+				break;
 			default:
 				break;
 			}
@@ -2708,6 +2763,24 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			bWantsHealth = true;
 		}
 
+		// AND THE OTHER ENEMIES NEAR THE TARGET, the count the condition above reads.
+		if (Modifier.Scale == ECataclysmStatScale::PerTargetNeighbour)
+		{
+			bWantsNeighbours = true;
+		}
+
+		// AND WHERE THE TARGET STANDS IN THE AREA STRUCK, as the inner-half condition above asks.
+		if (Modifier.Scale == ECataclysmStatScale::PerPercentNearerTheCentreOfArea)
+		{
+			bWantsInnerHalf = true;
+		}
+
+		// AND ITS STACKS OF MADNESS, which the same reading gives.
+		if (Modifier.Scale == ECataclysmStatScale::PerTargetMadnessStack)
+		{
+			bWantsMadness = true;
+		}
+
 		// EVERY FLAG DECLARED ABOVE IS IN THIS LIST AND THE ONE BELOW. The Death trees' slice C4c2 (2026-11-25) found
 		// three that were in neither -- the Siphon's of slice C2, the poison-or-bleed of C4a and its own near kill -- so
 		// a stat line whose only question about the target was one of them returned below before the fill, and the
@@ -2718,7 +2791,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		if (bWantsAilments && bWantsHealth && bWantsBoss && bWantsHistory && bWantsZone && bWantsSiphon
 			&& bWantsSilence && bWantsMoving && bWantsYourCurse && bWantsYourPoisonOrBleed && bWantsNearKill
 			&& bWantsBehind && bWantsMovementSkillHit && bWantsRarity && bWantsNecrosis && bWantsShadowMark
-			&& bWantsThreatAgainstYou && bWantsTrapHistory)
+			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf
+			&& bWantsCannotMove && bWantsMadness && bWantsNearestOther)
 		{
 			// NOTHING LEFT TO LEARN, so stop rather than walking the rest.
 			break;
@@ -2734,9 +2808,58 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		|| (!bWantsAilments && !bWantsHealth && !bWantsBoss && !bWantsHistory && !bWantsZone && !bWantsSiphon
 			&& !bWantsSilence && !bWantsMoving && !bWantsYourCurse && !bWantsYourPoisonOrBleed && !bWantsNearKill
 			&& !bWantsBehind && !bWantsMovementSkillHit && !bWantsRarity && !bWantsNecrosis && !bWantsShadowMark
-			&& !bWantsThreatAgainstYou && !bWantsTrapHistory))
+			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf
+			&& !bWantsCannotMove && !bWantsMadness && !bWantsNearestOther))
 	{
 		return State;
+	}
+
+	// WHETHER IT CANNOT MOVE: "held, rooted, stunned or knocked down" (The Maw, 2026-12-22). A root is a pin.
+	if (bWantsCannotMove)
+	{
+		State.bTargetCannotMove = UCataclysmSkillEffects::IsPinned(Target) || UCataclysmSkillEffects::CannotAct(Target);
+	}
+
+	// WHO STANDS NEAR THE TARGET, AND WHETHER NOBODY DOES: the Singularity's tree, stage 2 (2026-12-21). THE ASKER'S OWN
+	// ENEMIES, counted by the one function that counts them.
+	if (bWantsNeighbours && State.AskingAbilitySystem)
+	{
+		State.TargetNeighbours = UCataclysmNeighbours::Count(State.AskingAbilitySystem, Target);
+	}
+	if (bWantsAlone && State.AskingAbilitySystem)
+	{
+		State.bTargetStandsAlone = UCataclysmNeighbours::RealCount(
+			State.AskingAbilitySystem->GetAvatarActor(), Target, UCataclysmNeighbours::AloneMetres) == 0;
+	}
+
+	// AND ITS MADNESS AND FEAR, AND THE ENEMY NEAREST TO IT (the Avatar of Madness, 2026-12-22).
+	if (bWantsMadness)
+	{
+		const FCataclysmMadnessReading Reading = UCataclysmMadness::ReadingOf(Target);
+		State.bTargetIsMad = Reading.bMad;
+		State.bTargetIsFrightened = Reading.bFrightened;
+		State.SecondsSinceTargetStruckByAnEnemy = Reading.SecondsSinceStruckByAnEnemy;
+		State.SecondsSinceTargetMadnessEnded = Reading.SecondsSinceEnded;
+		State.TargetMadnessStacks = Reading.Stacks;
+	}
+	if (bWantsNearestOther && State.AskingAbilitySystem)
+	{
+		TArray<float> Metres;
+		UCataclysmNeighbours::Around(State.AskingAbilitySystem->GetAvatarActor(), Target,
+									 UCataclysmMadness::MadEnemiesNearMetres, &Metres);
+		State.NearestOtherEnemyToTargetMetres = Metres.IsEmpty() ? -1.0f : Metres[0];
+	}
+
+	// AND WHERE IT STANDS IN THE AREA THE BLOW BEING PRICED STRIKES, which `ApplyHit` puts on the striker.
+	if (bWantsInnerHalf)
+	{
+		const UCataclysmAbilitySystemComponent* Asker =
+			Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
+		State.bTargetInInnerHalfOfArea = Asker && Asker->StrikingArea().IsSet()
+			&& Asker->StrikingArea()->InnerHalfHolds(Target->GetActorLocation());
+		State.TargetPercentOfTheWayToTheCentre = Asker && Asker->StrikingArea().IsSet()
+			? FMath::RoundToInt32(100.0f * (1.0f - Asker->StrikingArea()->ShareOfTheWayToTheEdge(Target->GetActorLocation())))
+			: 0;
 	}
 
 	// WHETHER THE TARGET CARRIES A CURSE THE ASKER LAID. The demonic tree rework of 2026-11-24. THE ASKER IS THE
@@ -2827,7 +2950,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	{
 		if (const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Target))
 		{
-			State.TargetRarityStep = Creature->RarityStep;
+			State.TargetRarityStep = UCataclysmEating::RungCounted(
+				Cast<UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem), Target, Creature->RarityStep);
 		}
 	}
 
@@ -3084,14 +3208,14 @@ float UCataclysmAbilitySystemComponent::SecondsSinceHealthCostPaid() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastHealthCostAtSeconds);
 }
 
-void UCataclysmAbilitySystemComponent::NoteMovedMetres(float Metres)
+void UCataclysmAbilitySystemComponent::NoteMovedMetres(float Metres, bool bOnFoot)
 {
 	bMovedInLastSample = true;
 
 	// THE DISTANCE IS COUNTED WHETHER OR NOT THERE IS A WORLD, because it needs
 	// no clock. A negative distance is refused rather than subtracted: a sampler
 	// measures a length, and a length is not negative.
-	MetresMovedSinceOwnAttackSoFar += FMath::Max(0.0f, Metres);
+	MetresMovedSinceMeleeAttackSoFar += bOnFoot ? FMath::Max(0.0f, Metres) : 0.0f;
 
 	// AND THE TOTAL, WHICH NO ATTACK RESETS. Issue #41, slice 2.
 	MetresWalkedTotalSoFar += FMath::Max(0.0f, Metres);
@@ -3187,8 +3311,27 @@ float UCataclysmAbilitySystemComponent::TravelSpeedCmPerSecond(float WindowSecon
 	return Seconds > 0.0 ? static_cast<float>(Cm / Seconds) : 0.0f;
 }
 
+void UCataclysmAbilitySystemComponent::CountStepsTo(const FVector& Location, const bool bOnFoot)
+{
+	if (bOnFoot && StepsCountedTo.IsSet())
+	{
+		// FLAT, as the sampler measures: a fall is not walked.
+		MetresMovedSinceMeleeAttackSoFar +=
+			static_cast<float>(FVector::Dist2D(StepsCountedTo.GetValue(), Location)) / 100.0f;
+	}
+	StepsCountedTo = Location;
+}
+
 void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Displacement)
 {
+	// THE STEPS UP TO WHERE IT WAS TAKEN FROM ARE COUNTED, AND NONE OF THE RELOCATION.
+	if (const AActor* Body = GetAvatarActor(); Body && AreStepsCounted())
+	{
+		const FVector Now = Body->GetActorLocation();
+		CountStepsTo(Now - Displacement, !bCarriedAtTheLastSample && !bMovedNotOnFootSinceTheLastSample);
+		CountStepsTo(Now, /*bOnFoot=*/false);
+	}
+
 	// NOT GROUND WALKED. Until issue #2388 nothing in the game called this, and it stamped the clock only, so the
 	// sampler's next step counted the whole relocation as walked. The place it last saw the character moves with the
 	// character, so that step measures only what was walked since the last one. Nothing is moved when there has been
@@ -3208,11 +3351,6 @@ void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Dis
 
 void UCataclysmAbilitySystemComponent::NoteOwnAttack()
 {
-	// THE TALLY GOES BACK TO NOTHING WHETHER OR NOT THERE IS A WORLD, because
-	// that is what makes the next attack the first one after moving: the distance
-	// is counted from here.
-	MetresMovedSinceOwnAttackSoFar = 0.0f;
-
 	if (const UWorld* World = GetWorld())
 	{
 		LastOwnAttackAtSeconds = World->GetTimeSeconds();
@@ -3437,8 +3575,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::LethalHitSurvivedAboveHealthStat 
 	TEXT("lethal_hit_survived_above_health");
 const TCHAR* UCataclysmAbilitySystemComponent::MaxHealthIncreasesCountTwiceStat =
 	TEXT("max_health_increases_count_twice");
-const TCHAR* UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat =
-	TEXT("lethal_hit_survived_every_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat = TEXT("lethal_hit_uses_ultimate");
 const TCHAR* UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat =
 	TEXT("damage_immunity_after_lethal_hit_seconds");
 const TCHAR* UCataclysmAbilitySystemComponent::BlockedLethalHitSurvivedEverySecondsStat =
@@ -3474,33 +3611,6 @@ void UCataclysmAbilitySystemComponent::NoteShoulderedThrough(const AActor* Enemy
 		}
 	}
 	ShoulderedThroughUntil.Add(Enemy, UntilSeconds);
-}
-
-bool UCataclysmAbilitySystemComponent::MaySurviveLethalHit() const
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	return LethalHitSurvivalNextAllowedSeconds < 0.0f
-		|| World->GetTimeSeconds() >= LethalHitSurvivalNextAllowedSeconds;
-}
-
-void UCataclysmAbilitySystemComponent::NoteLethalHitSurvived(float IntervalSeconds,
-															 float ImmuneSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || IntervalSeconds <= 0.0f)
-	{
-		return;
-	}
-
-	const float Now = World->GetTimeSeconds();
-	LethalHitSurvivalNextAllowedSeconds = Now + IntervalSeconds;
-	DamageImmuneUntilSeconds =
-		ImmuneSeconds > 0.0f ? Now + ImmuneSeconds : -1.0f;
 }
 
 bool UCataclysmAbilitySystemComponent::MaySurviveBlockedLethalHit() const
@@ -4277,6 +4387,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	}
 	PlacedStacks.Empty();
 
+	// AND THE ARMOUR TAKEN FROM ENEMIES, Rendering Blows.
+	ArmourTakenFrom.Reset();
+
 	// AND WHAT RODE ON ITS AILMENTS. Issue #1833, 2026-10-06. A maximum one of
 	// them held down returns with them, since 2026-10-08.
 	AilmentRiders.Empty();
@@ -4408,7 +4521,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastOwnKillAtSeconds = -1.0f;
 	KillDecayHeldUntilSeconds = -1.0f;
 	LastFervourSpentAtSeconds = -1.0f;
-	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as Nothing Stops It's wait is cleared (slice C3c, 2026-11-25). A share
+	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as every wait is cleared (slice C3c, 2026-11-25). A share
 	// spent before a death does not arrive after the revival. Phylactery's wait was cleared here too until the Soul
 	// Collector tree's slice 8a (2026-12-20) replaced that save with a revival once per dungeon, which a death does not
 	// reset.
@@ -4446,6 +4559,32 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	EnemyMovePaysAgainAtSeconds.Reset();
 	EnemyMovedRowActedAtSeconds.Reset();
 	QueuedEnemiesMoved.Reset();
+	EnemyMoves = FCataclysmEnemyMoveState();
+	// AND WHAT THE MAW'S EATING LEFT (2026-12-22): its two clocks, and any enemy eaten still waiting for its event. NOT WHO IS
+	// EATING THIS CHARACTER, which is another's and stands only while a hit is written.
+	Eating.LastEatenAtSeconds = -1.0f;
+	Eating.LastEliteEatenAtSeconds = -1.0f;
+	Eating.Waiting.Reset();
+	// AND WHAT THE AVATAR OF MADNESS HAD RUNNING. The watch on the two tags stands, or it would be set up twice.
+	const bool bMadnessIsWatched = Madness.bEndIsWatched;
+	Madness = FCataclysmMadnessState();
+	Madness.bEndIsWatched = bMadnessIsWatched;
+	// AND ITS BELLY: the meals are gone, and none of them is digested.
+	Belly.Meals.Reset();
+	Belly.DigestsWaiting = 0;
+	Belly.LastDigestedAtSeconds = -1.0;
+	Belly.DigestedByUltimate = 0;
+	Belly.SecondsTowardJaws = 0.0f;
+	Belly.SecondsTowardHungerDigest = 0.0f;
+	// AND THE REST OF ITS KEYSTONES AND CHOICES: what is pulled, the open mouths, the bites off a Boss, what cannot be suffered
+	// again, and a bite made ready by a full bar.
+	UCataclysmMawPrey::Clear(this);
+	// ITS WAITS, THE PAIR OF FOLIE À DEUX, WHOM IT FRIGHTENED AND A FALL OF THE BAR AS WELL. A look at this frame's hits that is
+	// already set for the next frame still comes, and finds none.
+	const bool bSettleIsDue = MadnessSpread.bSettleIsDue;
+	MadnessSpread = FCataclysmMadnessSpreadState();
+	MadnessSpread.bSettleIsDue = bSettleIsDue;
+	MadnessFear = FCataclysmMadnessFearState();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -4459,12 +4598,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LowHealthReliefNextAllowedSeconds = -1.0f;
 	NovaNextAllowedSeconds = -1.0f;
 	AuraNextAllowedSeconds = -1.0f;
-	LethalHitSurvivalNextAllowedSeconds = -1.0f;
+	UltimateOwedOnKey = ECataclysmAbilitySlot::None;
 	DamageImmuneUntilSeconds = -1.0f;
 	// AND THE WINDOWS AGAINST ONE DAMAGE TYPE, as the no-damage window above. Ruled 2026-10-12.
 	DamageTypeImmuneUntilSeconds.Reset();
 	ShieldWardNextAllowedSeconds = -1.0f;
-	// AND THE REPRIEVE'S CLOCK AND ITS DEATH SENTENCE, as Nothing Stops It's clock above. Ruled 2026-10-18.
+	// AND THE REPRIEVE'S CLOCK AND ITS DEATH SENTENCE. Ruled 2026-10-18.
 	LethalHitReprieveNextAllowedSeconds = -1.0f;
 	DeathSentenceDueAtSeconds = -1.0f;
 	DeathSentenceLiftingRarity = 0;
@@ -5522,6 +5661,94 @@ bool UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself(ECataclysmAbil
 
 bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) const
 {
+	return IsReadyFor(Slot, /*bForALethalHit=*/false);
+}
+
+ECataclysmAbilitySlot UCataclysmAbilitySystemComponent::UltimateReadyForALethalHit() const
+{
+	const TGuardValue<bool> Asking(bAskedForALethalHit, true);
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		const UCataclysmGameplayAbility* Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+		Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+		// ONLY A SKILL A KEY REACHES, which carries its key's tag on the spec: a free start has none.
+		if (Ability && Ability->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate
+			&& Ability->Slot != ECataclysmAbilitySlot::None
+			&& Spec.GetDynamicSpecSourceTags().HasTagExact(CataclysmAbilitySlots::Tag(Ability->Slot))
+			&& IsReadyFor(Ability->Slot, /*bForALethalHit=*/true))
+		{
+			return Ability->Slot;
+		}
+	}
+	return ECataclysmAbilitySlot::None;
+}
+
+void UCataclysmAbilitySystemComponent::NoteLethalHitStoppedByUltimate(const ECataclysmAbilitySlot Key,
+																	  const float ImmuneSeconds)
+{
+	UltimateOwedOnKey = Key;
+	GrantDamageImmunity(ImmuneSeconds);
+}
+
+bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
+{
+	const ECataclysmAbilitySlot Key = UltimateOwedOnKey;
+	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(Key);
+	UltimateOwedOnKey = ECataclysmAbilitySlot::None;
+	if (!KeyTag.IsValid() || UCataclysmSkillEffects::IsDead(GetAvatarActor()))
+	{
+		return false;
+	}
+	// WHAT IS IN USE ENDS FIRST: no Ultimate starts beside a running skill (the owner, 2026-12-12), and this one is used
+	// "at once".
+	EndSkillsInUse();
+	// A KEY MADE INTO A TRAP OR A GADGET PLACES ONE EACH TIME IT GOES DOWN, and does nothing more while it is held. So a key
+	// the player is holding counts as up for this press, and as held again after it.
+	const bool bTrapKeyIsHeld = SkillTrapSlotsHeldDown.Remove(Key) > 0;
+	const bool bGadgetKeyIsHeld = SkillGadgetSlotsHeldDown.Remove(Key) > 0;
+	const TGuardValue<bool> Using(bUsedForALethalHit, true);
+	AbilityInputTagPressed(KeyTag, AimAt);
+	ProcessAbilityInput();
+	if (!bTrapKeyIsHeld)
+	{
+		SkillTrapSlotsHeldDown.Remove(Key);
+	}
+	if (!bGadgetKeyIsHeld)
+	{
+		SkillGadgetSlotsHeldDown.Remove(Key);
+	}
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::EndSkillsInUse()
+{
+	CancelTheSwingInUse();
+	// A COPY, because ending a skill takes it off the list.
+	for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse.Array())
+	{
+		CancelAbilityHandle(Running);
+	}
+	WholeRunsInUse.Reset();
+	// AND A MOVEMENT SKILL THAT IS STILL RUNNING, which no other skill waits for and so is in neither list: a leap held sunk
+	// uses no other skill until it bursts, and a flight would carry the character on.
+	TArray<FGameplayAbilitySpecHandle> Moving;
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (Spec.IsActive() && Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
+		{
+			Moving.Add(Spec.Handle);
+		}
+	}
+	for (const FGameplayAbilitySpecHandle& Running : Moving)
+	{
+		CancelAbilityHandle(Running);
+	}
+	// AND THE PRESS THAT WAITED FOR ONE OF THEM, which would start before what this makes room for.
+	ForgetTheSavedPress();
+}
+
+bool UCataclysmAbilitySystemComponent::IsReadyFor(const ECataclysmAbilitySlot Slot, const bool bForALethalHit) const
+{
 	// THE BASIC ATTACK IS NOT ONE OF "YOUR SKILLS" (ruling Q1), and a slot of None holds nothing.
 	if (Slot == ECataclysmAbilitySlot::None || Slot == ECataclysmAbilitySlot::BasicAttack)
 	{
@@ -5562,13 +5789,13 @@ bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) 
 		// THE QUESTIONS A PRESS MEETS, in `ProcessAbilityInput`'s order: a use of another skill keeping it waiting
 		// (which a skill that never waits does not ask), the delay between two charges, and the activation test.
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Instance);
-		if (Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
+		if (!bForALethalHit && Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
 		{
 			return false;
 		}
 		// NOR A SKILL WHOSE OWN RUN IS STILL GOING: the engine refuses a second start of it. Its cooldown answered this
 		// until a flicker's cooldown began to wait for its end (2026-12-22).
-		if (Template && Spec.IsActive() && Template->ItsWholeRunBlocksOtherSkills())
+		if (Template && Spec.IsActive() && (bForALethalHit || Template->ItsWholeRunBlocksOtherSkills()))
 		{
 			return false;
 		}
@@ -6520,6 +6747,82 @@ int32 UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits()
 	return Struck;
 }
 
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateCooldownStandsStillStat =
+	TEXT("ultimate_cooldown_stands_still");
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateCooldownTakenOffPerSecondStat =
+	TEXT("ultimate_cooldown_taken_off_per_second");
+
+bool UCataclysmAbilitySystemComponent::IsAnUltimateRunning() const
+{
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		const UCataclysmGameplayAbility* Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+		Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+		if (Ability && Spec.IsActive() && Ability->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float UCataclysmAbilitySystemComponent::StepUltimateCooldown()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	const float Now = World->GetTimeSeconds();
+	const float Since = UltimateCooldownSteppedAtSeconds;
+	UltimateCooldownSteppedAtSeconds = Now;
+	const float Passed = Since < 0.0f ? 0.0f : Now - Since;
+	if (Passed <= 0.0f || StatForSkill(FName(UltimateCooldownStandsStillStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// IT STANDS STILL: what ran since the last call is put back. NO MORE THAN HAS RUN, so a cooldown begun in between is not
+	// made longer than it began.
+	const FGameplayTagContainer Keys = CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate);
+	bool bAnyRuns = false;
+	for (const FActiveGameplayEffectHandle& Handle :
+		 GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Keys)))
+	{
+		if (const FActiveGameplayEffect* Running = GetActiveGameplayEffect(Handle))
+		{
+			bAnyRuns = true;
+			ModifyActiveEffectStartTime(Handle, FMath::Clamp(Now - Running->StartWorldTime, 0.0f, Passed));
+		}
+	}
+	for (TPair<FName, TPair<float, FSkillCharges>>& Kept : CooldownsOffTheKeys)
+	{
+		if (Kept.Value.Value.bOfAnUltimate && Kept.Value.Key > Since)
+		{
+			bAnyRuns = true;
+			Kept.Value.Key += Passed;
+		}
+	}
+
+	// AND THE ENEMIES NEAR TAKE THEIR SECONDS OFF, once the Ultimate has ended.
+	if (!bAnyRuns || IsAnUltimateRunning())
+	{
+		return 0.0f;
+	}
+	const float Taken =
+		Passed * StatForSkill(FName(UltimateCooldownTakenOffPerSecondStat), FGameplayTagContainer(), 0.0f);
+	if (Taken <= 0.0f)
+	{
+		return 0.0f;
+	}
+	ShortenRunningCooldowns(Keys, Taken, /*bShare=*/false);
+	for (TPair<FName, TPair<float, FSkillCharges>>& Kept : CooldownsOffTheKeys)
+	{
+		Kept.Value.Key -= Kept.Value.Value.bOfAnUltimate ? Taken : 0.0f;
+	}
+	return Taken;
+}
+
 float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 {
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
@@ -6655,7 +6958,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::RendSecondsStat =
 	TEXT("third_melee_hit_armour_removed_seconds");
 
 void UCataclysmAbilitySystemComponent::NoteLandedMeleeHitFrom(
-	const UCataclysmAbilitySystemComponent* Striker)
+	UCataclysmAbilitySystemComponent* Striker)
 {
 	if (!Striker || Striker == this)
 	{
@@ -6687,6 +6990,55 @@ void UCataclysmAbilitySystemComponent::NoteLandedMeleeHitFrom(
 	const bool bRunning = Now < ArmourRemovedUntil;
 	ArmourRemovedPercent = bRunning ? FMath::Max(ArmourRemovedPercent, Percent) : Percent;
 	ArmourRemovedUntil = Now + Seconds;
+
+	// AND THE STRIKER HAS THAT ARMOUR FOR THE SAME SECONDS: its share of the armour a blow would meet with nothing removed.
+	// The owner, 2026-12-21.
+	const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
+	const float Armour =
+		StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+	Striker->TakeArmourFrom(this, Armour * FMath::Clamp(Percent, 0.0f, 100.0f) / 100.0f, Seconds);
+}
+
+void UCataclysmAbilitySystemComponent::TakeArmourFrom(const UAbilitySystemComponent* Enemy, float Amount, float Seconds)
+{
+	const UWorld* World = GetWorld();
+	if (!Enemy || !World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	for (auto It = ArmourTakenFrom.CreateIterator(); It; ++It)
+	{
+		if (It.Value().UntilSeconds <= Now)
+		{
+			It.RemoveCurrent();
+		}
+	}
+	FArmourTaken& Taken = ArmourTakenFrom.FindOrAdd(FObjectKey(Enemy));
+	Taken.Amount = FMath::Max(0.0f, Amount);
+	Taken.UntilSeconds = Now + Seconds;
+}
+
+float UCataclysmAbilitySystemComponent::ArmourTakenNow() const
+{
+	const UWorld* World = GetWorld();
+	float Sum = 0.0f;
+	for (const TPair<FObjectKey, FArmourTaken>& Taken : ArmourTakenFrom)
+	{
+		Sum += World && World->GetTimeSeconds() < Taken.Value.UntilSeconds ? Taken.Value.Amount : 0.0f;
+	}
+	return Sum;
+}
+
+float UCataclysmAbilitySystemComponent::ArmourTakenSecondsLeft() const
+{
+	const UWorld* World = GetWorld();
+	float Left = 0.0f;
+	for (const TPair<FObjectKey, FArmourTaken>& Taken : ArmourTakenFrom)
+	{
+		Left = FMath::Max(Left, World ? Taken.Value.UntilSeconds - World->GetTimeSeconds() : 0.0f);
+	}
+	return Left;
 }
 
 float UCataclysmAbilitySystemComponent::ArmourRemovedPercentNow() const
@@ -7109,6 +7461,8 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillUsed()
 	}
 
 	ActOnEvent(FName(TEXT("movement_skill")));
+	// SLIP AWAY OF THE AVATAR OF MADNESS (2026-12-22): asked here, where the character still stands at the place it leaves.
+	UCataclysmMadnessFear::NoteMovementSkill(this);
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillUsed() const
@@ -7128,6 +7482,9 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillEnded()
 	{
 		LastMovementSkillEndedAtSeconds = World->GetTimeSeconds();
 	}
+
+	// JAWS FIRST OF THE MAW'S TREE EATS WHERE IT ENDED (2026-12-22), and then the rows hear that it did.
+	UCataclysmMawPrey::NoteMovementSkillEnded(this);
 
 	ActOnEvent(FName(TEXT("movement_skill_ends")));
 }
@@ -7418,6 +7775,8 @@ void UCataclysmAbilitySystemComponent::NoteEnemyMoved(AActor* Enemy)
 	const float Now = World->GetTimeSeconds();
 	LastEnemyMovedAtSeconds = Now;
 	NoteMoveDecayRestarted();
+	// AND LONG HORIZON'S 3 SECONDS, which are counted from the last move too.
+	UCataclysmEnemyMoves::SlowAMovedEnemy(this, Enemy);
 
 	// THE REST AT MOST ONCE A SECOND FOR EACH ENEMY.
 	const TWeakObjectPtr<const AActor> Moved(Enemy);
@@ -8763,6 +9122,27 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 	return ShortenRunningCooldowns(Reducing, Action.Percent, Action.bCooldownReduceShare);
 }
 
+void UCataclysmAbilitySystemComponent::ShortenOtherSkillsCooldowns(const FGameplayTagContainer& SkillTags,
+																	float SharePercent)
+{
+	const ECataclysmAbilitySlot Mine = SlotOfTheEventsSkill(&SkillTags);
+	if (Mine == ECataclysmAbilitySlot::None || Mine == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return;
+	}
+	FGameplayTagContainer Others;
+	for (const ECataclysmAbilitySlot Slot : CataclysmAbilitySlots::All())
+	{
+		if (Slot != Mine)
+		{
+			Others.AppendTags(CooldownTagsOfSkillsDesignedFor(Slot));
+		}
+	}
+	Others.RemoveTags(CooldownTagsOfSkillsDesignedFor(Mine));
+	// THE COOLDOWNS RUNNING ON THE KEYS, as every other share of one takes (`ReduceCooldowns`).
+	ShortenRunningCooldowns(Others, SharePercent, /*bShare=*/true);
+}
+
 int32 UCataclysmAbilitySystemComponent::ShortenRunningCooldowns(const FGameplayTagContainer& Keys, float Taken,
 																bool bShare)
 {
@@ -9060,6 +9440,29 @@ int32 UCataclysmAbilitySystemComponent::RollAndResetCooldowns(
 	return RemoveActiveEffectsWithGrantedTags(Clearing);
 }
 
+int32 UCataclysmAbilitySystemComponent::MakeSkillsReadyButTheUltimate()
+{
+	FGameplayTagContainer Clearing;
+	for (const ECataclysmAbilitySlot Slot : CataclysmAbilitySlots::All())
+	{
+		if (Slot != ECataclysmAbilitySlot::Ultimate)
+		{
+			Clearing.AppendTags(CooldownTagsOfSkillsDesignedFor(Slot));
+		}
+	}
+	// AN ULTIMATE ON ANOTHER SLOT'S KEY KEEPS ITS COOLDOWN, as "all other" leaves out the skill that fired.
+	Clearing.RemoveTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate));
+	for (auto Kept = CooldownsOffTheKeys.CreateIterator(); Kept; ++Kept)
+	{
+		if (!Kept.Value().Value.bOfAnUltimate)
+		{
+			Kept.RemoveCurrent();
+		}
+	}
+	RefillSkillCharges(Clearing);
+	return Clearing.IsEmpty() ? 0 : RemoveActiveEffectsWithGrantedTags(Clearing);
+}
+
 ECataclysmAbilitySlot UCataclysmAbilitySystemComponent::SlotOfTheEventsSkill(const FGameplayTagContainer* EventTags)
 {
 	if (EventTags)
@@ -9173,6 +9576,7 @@ void UCataclysmAbilitySystemComponent::SpendSkillCharge(
 	Charges.Spent = Spent;
 	Charges.RechargeSeconds = Seconds;
 	Charges.SkillTags = SkillTags;
+	Charges.bOfAnUltimate = CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate).HasTagExact(Tag);
 	if (!Charges.bWatching)
 	{
 		RegisterGameplayTagEvent(Tag, EGameplayTagEventType::NewOrRemoved)
@@ -9338,6 +9742,7 @@ void UCataclysmAbilitySystemComponent::CarryCooldownsToNewKeys(const TMap<ECatac
 			Charges.Spent = FMath::Max(Move.Value.Value.Spent, 1);
 			Charges.RechargeSeconds = Move.Value.Value.RechargeSeconds;
 			Charges.bBegunByAGadgetMove = Move.Value.Value.bBegunByAGadgetMove;
+			Charges.bOfAnUltimate = Move.Value.Value.bOfAnUltimate;
 		}
 	}
 }
@@ -10923,7 +11328,7 @@ void UCataclysmAbilitySystemComponent::ForgetKeptStacksOfAnotherDungeon()
 	}
 }
 
-bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Seconds)
+bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Seconds, bool bSwallowed)
 {
 	const UWorld* World = GetWorld();
 	if (!World || Amount <= 0.0f || Seconds <= 0.0f)
@@ -10940,8 +11345,14 @@ bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Sec
 	Parcel.DungeonId = DungeonBeingWalked();
 	// AND WHETHER THE BLOW BEING TAKEN NOW IS THE CORRUPTED DOUBLE'S, since the parcel names nobody. Issue #2693.
 	Parcel.bTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
+	Parcel.bSwallowed = bSwallowed;
 	DelayedDamageParcels.Add(Parcel);
 	return true;
+}
+
+void UCataclysmAbilitySystemComponent::ForgetSwallowedDamage()
+{
+	DelayedDamageParcels.RemoveAll([](const FDelayedDamageParcel& Parcel) { return Parcel.bSwallowed; });
 }
 
 float UCataclysmAbilitySystemComponent::DelayedDamageOwed() const
@@ -10991,6 +11402,7 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDouble
 
 	const double NowSeconds = World->GetTimeSeconds();
 	const int32 Dungeon = DungeonBeingWalked();
+	const bool bTakesNoDamage = IsDamageImmune();
 	float Due = 0.0f;
 	// FROM THE LAST TO THE FIRST, because a parcel may be removed as it is read.
 	for (int32 Index = DelayedDamageParcels.Num() - 1; Index >= 0; --Index)
@@ -11001,6 +11413,14 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDouble
 		if (Parcel.DungeonId != Dungeon)
 		{
 			DelayedDamageParcels.RemoveAt(Index);
+			continue;
+		}
+
+		// WHILE THE CHARACTER TAKES NO DAMAGE THE PARCEL WAITS, 2026-12-22: "take no damage" is about all damage, and this
+		// is damage. Its start is moved so that by now it owes what it has paid, and it goes on from there afterwards.
+		if (bTakesNoDamage)
+		{
+			Parcel.TakenAtSeconds = NowSeconds - Parcel.Paid / Parcel.Amount * Parcel.Seconds;
 			continue;
 		}
 
@@ -11035,7 +11455,165 @@ float UCataclysmAbilitySystemComponent::ClearDelayedDamage()
 		Owed += FMath::Max(0.0f, Parcel.Amount - Parcel.Paid);
 	}
 	DelayedDamageParcels.Reset();
+	Owed += HeldBack.Amount;
+	HeldBack = FHeldBackDamage();
 	return Owed;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldWhileEnemiesNearPercentStat =
+	TEXT("damage_held_while_enemies_near_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldWithinMetresStat = TEXT("damage_held_within_metres");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldMostHealthPercentStat =
+	TEXT("damage_held_most_health_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldReleasedSecondsStat = TEXT("damage_held_released_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldRemovedOnKillHealthPercentStat =
+	TEXT("damage_held_removed_on_kill_health_percent");
+
+int32 UCataclysmAbilitySystemComponent::LivingEnemiesWithinMetres(const float Metres, const AActor* Slain) const
+{
+	const ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(GetAvatarActor());
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld());
+	if (!Character || !Candidates || Metres <= 0.0f)
+	{
+		return 0;
+	}
+	TArray<float> Distances;
+	TArray<ACataclysmCharacterBase*> Bodies;
+	Candidates->HostileActorsWithinMetres(Character, Character->GetActorLocation(), Metres, Distances, Bodies);
+	int32 Count = 0;
+	for (const ACataclysmCharacterBase* Body : Bodies)
+	{
+		Count += Body && Body != Slain && !UCataclysmSkillEffects::IsDead(Body) ? 1 : 0;
+	}
+	// THE ONE THAT JUST DIED APART, because whether the walk still finds it depends on how far its death has gone.
+	if (Slain && UCataclysmTargeting::MetresBetween(Character, Slain) <= Metres)
+	{
+		++Count;
+	}
+	return Count;
+}
+
+float UCataclysmAbilitySystemComponent::DamageThatWouldBeHeldBack(const float ToHealth) const
+{
+	if (ToHealth <= 0.0f || !GetWorld())
+	{
+		return 0.0f;
+	}
+	// THE SHARE FIRST, so a character without the choice is asked for one stat and no more.
+	const float Share = StatForSkill(FName(DamageHeldWhileEnemiesNearPercentStat), FGameplayTagContainer(), 0.0f);
+	if (Share <= 0.0f
+		|| LivingEnemiesWithinMetres(StatForSkill(FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f)) <= 0
+		|| StatForSkill(FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Most = GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		* StatForSkill(FName(DamageHeldMostHealthPercentStat), FGameplayTagContainer(), 0.0f) / 100.0f;
+	return FMath::Clamp(Most - DamageHeldBack(), 0.0f, ToHealth * FMath::Min(Share, 100.0f) / 100.0f);
+}
+
+bool UCataclysmAbilitySystemComponent::HoldBackDamage(const float Amount)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Amount <= 0.0f)
+	{
+		return false;
+	}
+	// WHAT WAS HELD IN ANOTHER DUNGEON IS FORGOTTEN, as its parcels are.
+	const int32 Dungeon = DungeonBeingWalked();
+	if (HeldBack.DungeonId != Dungeon)
+	{
+		HeldBack = FHeldBackDamage();
+		HeldBack.DungeonId = Dungeon;
+	}
+	HeldBack.Amount += Amount;
+	HeldBack.PerSecond = 0.0f;
+	HeldBack.SteppedAtSeconds = World->GetTimeSeconds();
+	HeldBack.Seconds = StatForSkill(FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f);
+	HeldBack.WithinMetres = StatForSkill(FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f);
+	HeldBack.bTheDoubles = HeldBack.bTheDoubles || HealthTaker == ECataclysmHealthTaker::TheDouble;
+	return true;
+}
+
+float UCataclysmAbilitySystemComponent::DamageHeldBack() const
+{
+	return HeldBack.Amount > 0.0f && HeldBack.DungeonId == DungeonBeingWalked() ? HeldBack.Amount : 0.0f;
+}
+
+float UCataclysmAbilitySystemComponent::TakeHeldBackDamageDue(bool* bOutTheDoubles)
+{
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = false;
+	}
+	const UWorld* World = GetWorld();
+	if (!World || HeldBack.Amount <= 0.0f)
+	{
+		return 0.0f;
+	}
+	if (HeldBack.DungeonId != DungeonBeingWalked())
+	{
+		HeldBack = FHeldBackDamage();
+		return 0.0f;
+	}
+
+	const double Now = World->GetTimeSeconds();
+	const float Passed = static_cast<float>(Now - HeldBack.SteppedAtSeconds);
+	HeldBack.SteppedAtSeconds = Now;
+	if (LivingEnemiesWithinMetres(HeldBack.WithinMetres) > 0)
+	{
+		HeldBack.PerSecond = 0.0f;
+		return 0.0f;
+	}
+	if (HeldBack.PerSecond <= 0.0f)
+	{
+		// THE STRETCH BEGINS WITH THIS STEP, so its first part is taken at the next.
+		HeldBack.PerSecond = HeldBack.Amount / FMath::Max(HeldBack.Seconds, UE_KINDA_SMALL_NUMBER);
+		return 0.0f;
+	}
+	if (IsDamageImmune())
+	{
+		return 0.0f;
+	}
+
+	// A REST TOO SMALL TO SEE GOES WITH THE LAST PART, so the sum of many steps ends at the seconds and not a step later.
+	float Due = FMath::Min(HeldBack.Amount, HeldBack.PerSecond * Passed);
+	if (HeldBack.Amount - Due < 0.01f)
+	{
+		Due = HeldBack.Amount;
+	}
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = Due > 0.0f && HeldBack.bTheDoubles;
+	}
+	HeldBack.Amount -= Due;
+	if (HeldBack.Amount <= 0.0f)
+	{
+		HeldBack = FHeldBackDamage();
+	}
+	return Due;
+}
+
+float UCataclysmAbilitySystemComponent::RemoveHeldBackDamageForAKill(const AActor* Slain)
+{
+	const float Held = DamageHeldBack();
+	if (Held <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float ForEach = GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		* StatForSkill(FName(DamageHeldRemovedOnKillHealthPercentStat), FGameplayTagContainer(), 0.0f) / 100.0f;
+	if (ForEach <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Removed = FMath::Min(Held, ForEach * LivingEnemiesWithinMetres(HeldBack.WithinMetres, Slain));
+	HeldBack.Amount -= Removed;
+	if (HeldBack.Amount <= 0.0f)
+	{
+		HeldBack = FHeldBackDamage();
+	}
+	return Removed;
 }
 
 void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGameplayTagContainer* SkillTags,
@@ -11060,6 +11638,8 @@ void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGam
 	// NOT `skill_use` FOR THE BASIC ATTACK, as ruled 2026-09-14. `attack_use` is for every paid use.
 	if (!bBasicAttack)
 	{
+		// THE MAW'S BELLY FIRST: "Your Ultimate FIRST digests every meal" (2026-12-22).
+		UCataclysmBelly::NoteSkillUse(this, SkillTags);
 		ActOnEvent(FName(TEXT("skill_use")), SkillTags);
 
 		// AND `healing_skill_use`, ONLY FOR A SKILL CARRYING A TAG UNDER `Stat.Recovery`. Ruled 2026-10-10, for
@@ -11219,6 +11799,58 @@ void UCataclysmAbilitySystemComponent::DrainQueuedEnemiesMoved()
 	}
 }
 
+void UCataclysmAbilitySystemComponent::DrainEnemiesEaten()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT, as `DrainQueuedEnemiesMoved` says of itself.
+	if (PoolActionDepth > 0 || Eating.bDraining)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(Eating.bDraining, true);
+	while (!Eating.Waiting.IsEmpty())
+	{
+		if (!GetAvatarActor())
+		{
+			Eating.Waiting.Reset();
+			return;
+		}
+		// ONE GONE SINCE WAS EATEN ALL THE SAME, so its event is raised naming nobody.
+		const FCataclysmEatenWaiting Next = Eating.Waiting[0];
+		Eating.Waiting.RemoveAt(0);
+		if (Next.MoveTo)
+		{
+			UCataclysmEating::MoveToWhatWasEaten(this, *Next.MoveTo);
+		}
+		// A PIECE OF A BOSS COUNTS AS AN ELITE FOR THE ROWS TOO.
+		const TGuardValue<TWeakObjectPtr<const AActor>> Whom(Eating.CountsAs, Next.Enemy);
+		const TGuardValue<int32> As(Eating.CountsAsRung, Next.CountsAsRung);
+		ActOnEvent(FName(TEXT("enemy_eaten")), Next.SkillTags.GetPtrOrNull(), 0.0f, /*bLanded=*/true,
+				   Next.Enemy.Get());
+	}
+}
+
+void UCataclysmAbilitySystemComponent::DrainMealsDigested()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT, as `DrainQueuedEnemiesMoved` says of itself.
+	if (PoolActionDepth > 0 || Belly.bDraining)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(Belly.bDraining, true);
+	while (Belly.DigestsWaiting > 0)
+	{
+		if (!GetAvatarActor() || UCataclysmSkillEffects::IsDead(GetAvatarActor()))
+		{
+			Belly.DigestsWaiting = 0;
+			return;
+		}
+		--Belly.DigestsWaiting;
+		UCataclysmBelly::DealDigestDamage(this);
+		ActOnEvent(FName(TEXT("meal_digested")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true,
+				   /*EventActor=*/nullptr);
+	}
+}
+
 /**
  * Whether a status a row names is an ailment of the ailment table: the stun, a random debuff and all five damage over
  * time draw from it, and a name of the table is one. Stagger and silence are not. For the two drawbacks that change the
@@ -11305,6 +11937,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 	{
 		DrainQueuedAfflictedDeaths();
 		DrainQueuedEnemiesMoved();
+		DrainEnemiesEaten();
+		DrainMealsDigested();
 		DrainQueuedSkillTrapSetOffs();
 	};
 	TGuardValue<int32> Depth(PoolActionDepth, 1);
@@ -12743,7 +13377,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 						// made twice and the worse result kept" (D2-5). The new-code drawbacks' slice 5.
 						if (bHitMayInflictAilments)
 						{
-							UCataclysmAilments::RollChancesOn(Chances, Roller, Target, /*DealtToHealth=*/-1.0f,
+							TMap<FName, float> AgainstIt = Chances;
+							UCataclysmAilments::AddWhatTheTargetGives(
+								this, EventTags ? *EventTags : FGameplayTagContainer(), Target, AgainstIt);
+							UCataclysmAilments::RollChancesOn(AgainstIt, Roller, Target, /*DealtToHealth=*/-1.0f,
 															  /*bIsBlunt=*/false, /*bCritical=*/false, /*Skill=*/nullptr,
 															  /*LaidByAMinion=*/nullptr, /*RolledForAHitOf=*/HitOfTheWearer);
 						}
@@ -13182,14 +13819,7 @@ bool UCataclysmAbilitySystemComponent::ExecuteIfLeftBelow(const FExecuteAsked& A
 	{
 		return false;
 	}
-	// MARKED AS AN EXECUTE WHILE IT KILLS, so the death notice built inside the kill says so: Reaper's Edge's double
-	// Fervour reads it (the Death trees' slice C4d1, 2026-11-25). A cull, which shares `KillIfLeftBelow`, is not marked.
-	bool bKilled = false;
-	{
-		TGuardValue<bool> Executing(bBeingExecuted, true);
-		bKilled = KillIfLeftBelow(By, Asked.BelowPercent);
-	}
-	if (!bKilled)
+	if (!ExecuteWithNoRow(By, Asked.BelowPercent))
 	{
 		return false;
 	}
@@ -13199,6 +13829,14 @@ bool UCataclysmAbilitySystemComponent::ExecuteIfLeftBelow(const FExecuteAsked& A
 		Asker->NoteExecuteMade(Asked.TriggerKey, Asked.TriggerCooldownSeconds);
 	}
 	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::ExecuteWithNoRow(AActor* By, float BelowPercent)
+{
+	// MARKED AS AN EXECUTE WHILE IT KILLS, so the death notice built inside the kill says so: Reaper's Edge's double
+	// Fervour reads it (the Death trees' slice C4d1, 2026-11-25). A cull, which shares `KillIfLeftBelow`, is not marked.
+	TGuardValue<bool> Executing(bBeingExecuted, true);
+	return KillIfLeftBelow(By, BelowPercent);
 }
 
 bool UCataclysmAbilitySystemComponent::KillIfLeftBelow(AActor* By, float BelowPercent)
@@ -15166,7 +15804,8 @@ bool UCataclysmAbilitySystemComponent::SkillTrapMayBePlacedNow(ECataclysmAbility
 		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
 		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
-			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
+			&& (StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f
+				|| FCataclysmVoidModifiers::OnlyTheBasicAttackFor(GetAvatarActor()));
 		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
 		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
 		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
@@ -15726,6 +16365,8 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 	DrainWaitingGadgetDeathCasts();
 	DrainQueuedAfflictedDeaths();
 	DrainQueuedEnemiesMoved();
+	DrainEnemiesEaten();
+	DrainMealsDigested();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
 	// AND THE VOLLEYS THE ACTIVATION CALLED FOR, Phalanx Stance's. 2026-12-21.

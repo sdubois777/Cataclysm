@@ -99,6 +99,12 @@ public:
 	static void NoteRelocatedInstantly(AActor* Character, const FVector& From);
 
 	/**
+	 * Count this character's steps up to where it stands: on foot, unless a skill carries it now or did when the sampler
+	 * last looked. Headlong's "moved on foot" (2026-12-22). `bStart` begins the counting for one not counted yet.
+	 */
+	static void CountStepsHere(AActor* Character, bool bStart = false);
+
+	/**
 	 * Move `Actor` by `Delta`, swept, so a wall stops it, AND NOT REFUSED FOR STARTING ON THE FLOOR. Issues #2203 and
 	 * #2505, ruled by the coordinating session on 2026-10-26.
 	 *
@@ -123,8 +129,11 @@ public:
 	 * skill asks, so that what its arrival does is done where it really ended (2026-12-21). FALSE WHEN A BODY STOPPED
 	 * IT, a creature's or a character's: a charge that stops against the first enemy still strikes the whole line it
 	 * was aimed along.
+	 *
+	 * @param OutHit  when given, what the move ran against, as the engine tells it: `bBlockingHit` is false when nothing
+	 * stopped it. For who an enemy was pushed into (the Singularity's Inversion, 2026-12-22).
 	 */
-	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta);
+	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta, FHitResult* OutHit = nullptr);
 
 	/**
 	 * A mover whose capsule overlaps a living hostile creature is put back along the line toward `LineStart`, in steps
@@ -162,6 +171,13 @@ public:
 	static void BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta);
 
 	/**
+	 * For a movement skill the player did not press, once it has ended: back to `From`, where it began, when it ended where
+	 * such a move may not end (`AutomaticMoveMayEndAt`). To where it began and not along its line, because a skill that
+	 * goes from enemy to enemy has no line. An Ultimate that Nothing Stops It used, 2026-12-22.
+	 */
+	static void BringBackFromWhereItMayNotEnd(AActor* Mover, const FVector& From);
+
+	/**
 	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where
 	 * it stood, so it stands beside the creature. Noted as an instant relocation. Ruled for Thousand Cuts (Q6), which
 	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this;
@@ -188,6 +204,9 @@ public:
 	 */
 	static bool PlaceBesideInSight(AActor* Mover, const AActor* Creature);
 
+	/** Whether `PlaceBesideInSight` would put the mover beside this creature now, and where. Moves nobody. */
+	static bool MayBePlacedBesideInSight(const AActor* Mover, const AActor* Creature, FVector& OutSpot);
+
 	/**
 	 * WHETHER A MOVE THE PLAYER DID NOT CHOOSE MAY PUT THEM AT `Spot`, beside `Creature` when it is beside one. Ruled by
 	 * the coordinating session on 2026-12-21, on the owner's words of 2026-10-08 about chasms: "The point is that players
@@ -198,7 +217,7 @@ public:
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
 	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
-	 * Cuts, the Lunge enchantment and Searing Hook's (DEM-FST-H-1), through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * Cuts, the Lunge enchantment, Searing Hook's (DEM-FST-H-1) and Freefall, through `PlaceBesideInSight`; Emberpierce's step from behind, through
 	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
 	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
 	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival

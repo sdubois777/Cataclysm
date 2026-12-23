@@ -414,7 +414,7 @@ public:
 	 *            (`ACataclysmGameMode::GearRarityTierIn`: the next tier's on a Cow Level). A test gives one, because a
 	 *            test world has no game mode to ask
 	 *
-	 * @return how many actors were spawned
+	 * @return how many drops were given: each actor spawned, and each piece The Maw ate instead
 	 */
 	static int32 SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 							   float MagicFind, float LootQuantity,

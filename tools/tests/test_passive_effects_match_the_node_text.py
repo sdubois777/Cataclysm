@@ -929,7 +929,27 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Presence, Mechanical Familiar and Army of One each go to one row (from two, four and four); Symbiosis, Persistent
 #: Systems, Volatile Mixture, Death Ground, Reinforced Frame, Field Engineer, Combat Engineer and Trapsmith each gain one;
 #: every other node rewritten keeps its count, the Ritualist's eight among them.
-AUTHORED_ROWS = 1241
+#: 1253 SINCE THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): twelve rows on eight nodes that ask who stands near an enemy or
+#: where in an area it stands. AND 1265 WITH WHAT A MOVE DOES (2026-12-22): twelve rows on nine nodes and one option each
+#: of two capstones.
+#: AND 1266 WITH THE PULL OF THE BASIC ATTACK on the Singularity's starting node (the owner's "Yes, pull", 2026-12-22).
+#: 1246 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Long Hold goes from one row to five, Rendering Blows from
+#: two to three and Thronged from one to two, Headlong from two to one, and Never Lets Go and Nothing Stops It keep two.
+#: 1271 WITH BOTH, in the joined branch.
+#: AND 1281 WITH HOW AN AREA SKILL STRIKES, THE SINGULARITY'S STAGE 3 (2026-12-22): ten rows on seven lines.
+#: AND 1290 WITH WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the same stage: nine rows, and every line of the tree has one.
+#: 1369 SINCE THE MAW'S TREE, STEP 1 (2026-12-22, `tools/reapply_maw_tree_workbook.py`): 74 rows on the 45 of its nodes that
+#: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
+#: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
+#: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
+#: AND 1486 WITH THE MAW'S STEP 2, THE BELLY (the same day): 34 rows on 23 lines, two of them on the starting node.
+#: AND 1501 WITH ITS STEP 3, THE OTHER KEYSTONES AND CHOICES: 15 rows on 14 lines, two of them on Lean.
+#: AND 1504 WITH ITS STEP 4, THE GEAR: a row more on the starting node, Particular Taste and Taste for Gold.
+#: 1460 SINCE THAT TREE'S STEP 2 (2026-12-22): one row for each of four keystones and four choices.
+#: 1470 SINCE ITS STEP 3 (2026-12-22): one row for each of five keystones and five choices.
+#: 1477 SINCE ITS STEP 4 (2026-12-22): one row for each of four keystones and three choices.
+#: 1529 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_ROWS = 1529
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1472,7 +1492,18 @@ AUTHORED_ROWS = 1241
 #: AND 661, EVERY NODE, SINCE THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972, 2026-11-28) gave Colossus its row.
 #: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
-AUTHORED_NODES = 709
+#: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
+#: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
+#: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
+#: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
+#: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
+#: AND 856 WITH THE MAW'S STEP 2, THE BELLY: twelve small nodes, three keystones and the four choices.
+#: AND 866 WITH ITS STEP 3: the other ten keystones. The choices of the tree had a row already.
+#: AND 844 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): four keystones and three capstones.
+#: AND 850 SINCE ITS STEP 3 (2026-12-22): five keystones and the last capstone.
+#: AND 854 SINCE ITS STEP 4 (2026-12-22): Paranoia, Terror, Fight, Not Flight and Slip Away.
+#: 883 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_NODES = 883
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1638,7 +1669,18 @@ AUTHORED_NODES = 709
 #: War line's 72 less the 36 both had.
 #: AND TO 108 ON 2026-11-26, THE DEATH LINE'S FINISHING BUNDLE, every slice: C's two, E's four, D's two, A's
 #: one and B's four, on 95.
-AUTHORED_OPTIONS = 108
+#: AND TO 110 ON 2026-12-22, the Singularity's stage 2: Heaviest Body and Inversion.
+#: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
+#: Satellite.
+#: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
+#: AND TO 128 WITH THE MAW'S BELLY (the same day): its three at 25 points, Fast Stomach, Everything at Once and its three at
+#: 200.
+#: AND TO 132 WITH ITS STEP 3: Something in the Way, Mouth in the Ground, Bite Off More and Swallowed Pain.
+#: 124 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): Catching, Point the Finger, Flailing and Turned Inward.
+#: 129 SINCE ITS STEP 3 (2026-12-22): First Glance, Steady Voice, Folie à Deux, Nobody Spared and Laughing Last.
+#: 132 SINCE ITS STEP 4 (2026-12-22): Falling Further In, Run and One of Them.
+#: 144 WITH BOTH CLASSES' STEPS 2 TO 4, in the joined branch.
+AUTHORED_OPTIONS = 144
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -1650,7 +1692,9 @@ AUTHORED_OPTIONS = 108
 #: 2026-11-24, were written into its four oaths (`tools/apply_war_vow_sentences_2026_11_25.py`).
 #: AND TO 120 ON 2026-12-21, when the Singularity's tree landed with twelve. None of its options has a row yet, so
 #: `AUTHORED_OPTIONS` does not move.
-NAMED_OPTIONS = 120
+#: AND TO 132 ON 2026-12-22, when The Maw's tree landed with twelve.
+#: AND TO 144 ON 2026-12-22, when the Avatar of Madness' tree landed with twelve, none with a row yet.
+NAMED_OPTIONS = 144
 
 #: How many nodes there are altogether, so the share is visible in the failure
 #: message rather than needing to be worked out.
@@ -1669,7 +1713,10 @@ NAMED_OPTIONS = 120
 #: the Abomination half moved off Gathered Remains: 73.
 #:
 #: 661 UNTIL 2026-12-21, when the Singularity's tree landed with 74 nodes.
-TOTAL_NODES = 735
+#:
+#: 735 UNTIL 2026-12-22, when The Maw's tree landed with 74 nodes.
+#: 809 until the Avatar of Madness' 74 the same day.
+TOTAL_NODES = 883
 
 
 def rows_of(path: pathlib.Path) -> list[dict]:
@@ -1992,7 +2039,8 @@ CONDITION_WORDS = {
     "fervour_threshold_reached": ("or more fervour", "{value:g}"),
     # EMPTY HANDS, the Death trees' slice C3e (2026-11-25): "while you hold
     # fewer than 20 Fervour".
-    "class_resource_points_below": ("fewer than", "{value:g} fervour"),
+    # AND THE MAW'S EMPTY STOMACH (2026-12-22): "while you hold less than 30 Fervour".
+    "class_resource_points_below": (("fewer than", "hold less than"), "{value:g} fervour"),
     # DEATH'S FOCUS, the Soul Collector tree's slice 3 (2026-12-20): "While
     # above 100 Fervour", STRICTLY above, as the owner ruled for this node on
     # 2026-12-19. `class_resource_points_at_least` also accepts "while above"
@@ -2045,7 +2093,8 @@ CONDITION_WORDS = {
     #     (Ritualist)                   the rework added to the game
     # AND COUNTER STANCE'S "for 3 seconds after taking a hit" (the War trees' engine slice E2, 2026-11-27).
     # AND "IF YOU HAVE BEEN HIT IN THE LAST 4 SECONDS": Blood and Sweat, the owner's Bulwark tree edit of 2026-12-21.
-    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last"),
+    # AND THE MAW'S DO NOT TOUCH (2026-12-22): "for 3 seconds after an enemy hits you".
+    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last", "after an enemy hits you"),
                                 "{value:g} second"),
     # COUNTER STANCE'S "If you take two hits within 1 second", the War trees' engine slice E2 (2026-11-27).
     "two_hits_taken_within_seconds": ("take two hits within", "{value:g} second"),
@@ -2096,7 +2145,8 @@ CONDITION_WORDS = {
     # still is what this predicate is. Widening the entry is what this
     # table's own comment says to do rather than wording the design prose
     # around the test.
-    "while_stationary": (("while stationary", "while standing still"), None),
+    # AND THE SINGULARITY'S Fixed Star, 2026-12-22, says "While you stand still".
+    "while_stationary": (("while stationary", "while standing still", "while you stand still"), None),
 
     # TWO WORDINGS EXIST FOR THIS ONE IN THE NODES, and the fragment chosen here
     # matches only the first: "after remaining stationary for 3 seconds" and
@@ -2118,13 +2168,9 @@ CONDITION_WORDS = {
     # "while you have not attacked in the last 3 seconds" is the only wording in
     # the trees, and "not attacked" is unique to it.
     "not_attacked_for_seconds": ("not attacked", "{value:g} second"),
+    # THE OTHER WAY ROUND, the Avatar of Madness' Quiet Corner: "while no enemy has hit you in the last 3 seconds".
+    "not_hit_for_seconds": ("no enemy has hit you in the last", "{value:g} second"),
 
-    # "your first melee attack after moving 5 metres deals 50% increased
-    # damage". The fragment is the distance half and not the word "first",
-    # because what the condition promises is the distance; "first" is the
-    # reset, which happens because the tally restarts at every attack the
-    # character makes.
-    "metres_moved_before_attack": ("after moving", "{value:g} metre"),
     # THE FIRST PREDICATE THAT COMPARES A DISTANCE. Standing Apart, the
     # Ritualist's 100-point capstone third option, reads "You take 25% less
     # damage from enemies more than 6 metres away from you" and is the only node
@@ -2223,7 +2269,8 @@ CONDITION_WORDS = {
     # are the Fervour held that the rows add damage for.
     "fervour_held_adds_damage": ("1% more damage for every 2 fervour you hold", None),
     # AND TITHE OF THE DEAD'S "against enemies within 6 metres of you" (issue #2951): the struck enemy's distance.
-    "target_within_metres": ("against enemies within", "{value:g} metres"),
+    # AND THE SINGULARITY'S Fixed Star, 2026-12-22: "enemies within 3 metres of you take 30% more damage from you".
+    "target_within_metres": (("against enemies within", "enemies within 3 metres of you take"), "{value:g} metres"),
     "in_wrath": ("while in wrath", None),
     "in_frenzy": ("while in frenzy", None),
     # THE WAR TREES' SLICE E1 (2026-11-27): Executioner's "Melee attacks made at maximum Fervour", Vital Strike's "on
@@ -2256,6 +2303,30 @@ CONDITION_WORDS = {
     # Reduction ... against staggered enemies" (the enemy that strikes), "for hits that strike only one enemy", "enemies
     # inside them take 1% increased damage from you" (the areas your skills leave), and "against ranged attacks and spells".
     "seconds_after_enemy_moved": ("after you move an enemy", "{value:g} second"),
+    # THE MAW'S FOUR, 2026-12-22: "for 4 seconds after you eat an enemy", "for 6 seconds after you eat an Elite or stronger
+    # enemy", "Enemies below 50% health deal 1.5% less damage to you" and "against enemies that cannot move".
+    "seconds_after_enemy_eaten": ("after you eat an enemy", "{value:g} second"),
+    "ate_an_elite_within_seconds": ("after you eat an elite", "{value:g} second"),
+    "opponent_health_below": ("% health deal", {50.0: "50%"}),
+    "target_cannot_move": ("enemies that cannot move", None),
+    # THE AVATAR OF MADNESS' NINE, 2026-12-22.
+    "target_is_mad_or_frightened": (("against mad and frightened enemies", "of a mad or frightened enemy"), None),
+    "target_is_frightened": (("against frightened enemies", "enemy you frighten"), None),
+    "opponent_is_mad": ("against mad enemies", None),
+    "target_struck_by_an_enemy_within_seconds": ("took a blow between enemies in the last", "{value:g} second"),
+    "opponent_struck_by_an_enemy_within_seconds": ("took a blow between enemies in the last", "{value:g} second"),
+    "target_madness_or_fear_ended_within_seconds": ("whose madness or fear ended in the last", "{value:g} second"),
+    "seconds_after_enemy_maddened": ("after you madden or frighten an enemy", "{value:g} second"),
+    "mad_enemy_near": ("while a mad enemy is within 10 metres of you", None),
+    "target_has_another_enemy_within_metres": ("has another enemy within", "within {value:g} metres of it"),
+    # AND THE MAW'S BELLY'S THREE, THE SAME DAY: Acid, Hard to Budge, and the four about an empty belly.
+    "seconds_after_meal_digested": ("after you digest a meal", "{value:g} second"),
+    "meals_held_at_least": ("meals in your belly", "at least {value:g} meals"),
+    "belly_empty": ("while your belly is empty", None),
+    # AND ITS STAGE 2'S THREE, 2026-12-22.
+    "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
+    "target_stands_alone": ("no other enemy within 4 metres of it", None),
+    "target_in_inner_half_of_area": ("in the inner half of an area you strike", None),
     "opponent_is_staggered": ("against staggered enemies", None),
     "enemies_hit_at_most": ("hits that strike only", {1.0: "hits that strike only one enemy"}),
     "target_in_your_zone": ("areas your skills leave on the ground", None),
@@ -2311,8 +2382,9 @@ CONDITION_WORDS = {
     # AND THE SINGULARITY'S "Damage Reduction per point against Elite and stronger enemies".
     "opponent_rarity_at_least": (("attacks from elite", "damage reduction per point against elite"),
                                  {1.0: "elite and stronger enemies"}),
-    "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
-                                 {1.0: "elite or stronger creature is within",
+    # AND THE MAW'S "while an Elite or stronger enemy is within 15 metres of you" (2026-12-22).
+    "enemy_of_rarity_in_reach": (("stronger creature is within", "stronger enemy is within", "a boss is within"),
+                                 {1.0: ("elite or stronger creature is within", "elite or stronger enemy is within"),
                                   4.0: "a boss is within"}),
     # AND THE SINGULARITY'S "against enemies your Movement skill hit in the last 4 seconds".
     "target_struck_by_your_movement_skill_within_seconds": (("your movement skill hits", "your movement skill hit in the last"),
@@ -2398,10 +2470,12 @@ CONDITION_WORDS = {
     # schedule "1 for each enemy you kill, 3 for an Elite, 5 for a Legendary, 8
     # for a Herald and 15 for a Boss", one row a rung, and "Elite or stronger" or
     # "Elite and stronger" for rung 1 and up.
+    # AND THE MAW'S "It generates 4 Fervour, or 8 for an Elite, ..." (2026-12-22), whose first figure is for a Common enemy.
+    # AND ITS RICH MEAT'S "An Elite you eat becomes 2 separate meals in your belly, a Legendary 3 and a Herald 5".
     "target_rarity_is": (("each enemy you kill", "for an elite", "for a legendary",
-                          "for a herald"),
-                         {0.0: "each enemy you kill", 1.0: "for an elite",
-                          2.0: "for a legendary", 3.0: "for a herald"}),
+                          "for a herald", "an elite you eat becomes"),
+                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: ("for an elite", "an elite you eat"),
+                          2.0: ("for a legendary", "a legendary 3"), 3.0: ("for a herald", "a herald 5")}),
     # AND DEATH SENTENCE'S "Bosses take double damage from you", its second condition, which this check reads since
     # the War line's riders (the bundle 3 merge, 2026-11-25).
     "target_rarity_at_least": (("elite or stronger", "elite and stronger", "for a boss", "bosses take"),
@@ -2826,6 +2900,9 @@ SCALE_WORDS = {
     # each say "each enemy in your Siphon", and count single enemies, so the
     # step is 1. Their caps ("up to 10 enemies") are the rows' Scale Max Steps.
     "enemies_in_siphon": (("each enemy in your siphon",), None, None),
+    # THE MEALS IN THE MAW'S BELLY (2026-12-22), and those its Ultimate digested: "10% more damage for each of them".
+    "meals_held": (("each meal in your belly",), None, None),
+    "meals_digested_by_ultimate": (("each of them",), None, None),
     # THE FERVOUR THRESHOLDS REACHED, the Death trees' slice C3d (2026-11-25):
     # Steady Count's "for each Fervour threshold you are at or above".
     "fervour_thresholds_reached": (("each fervour threshold",), None, None),
@@ -2961,6 +3038,13 @@ SCALE_WORDS = {
     # increased movement speed, a scale the rework added ("for every 2% increased
     # Movement Speed you have").
     "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
+    # THE SINGULARITY'S PACKED TIGHT AND BONE ON BONE, 2026-12-22.
+    "target_neighbours": (("for each other enemy within 2 metres of the enemy you hit",), None, None),
+    # THE AVATAR OF MADNESS' TWO, 2026-12-22.
+    "mad_enemies_near": (("for each mad enemy within 10 metres of you, up to 4",), None, None),
+    "target_madness_stacks": (("against a boss for each stack it has",), None, None),
+    # ITS HEAVY CENTRE, 2026-12-22. The step of 1 is a percent of the way in from the edge, which the sentence does not count.
+    "percent_nearer_the_centre_of_area": (("the nearer an enemy is to their centre", "falling evenly"), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
                          None),
     "increased_movement_speed": (("for every", "increased movement speed"),
@@ -2991,6 +3075,12 @@ SCALE_WORDS = {
     # `minion_seconds_active` above. Each says "for each", so the step is 1; each
     # cap is the row's Scale Max Steps ("up to 5").
     "minions_near_the_minion": (("for each other minion of yours within",), None, None),
+
+    # THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22. Headlong's "for every 2 metres you have moved on foot since your last
+    # one"; and Rendering Blows' "you have that Armor yourself", all of it, so the step is one.
+    "metres_moved_since_melee_attack": (("you have moved on foot since your last one",), "for every {value:g} metres",
+                                        None),
+    "armour_taken_from_enemies": (("you have that armor yourself",), None, None),
 
     # THE SABOTEUR'S SCALES OF THE WAR TREES' WINDOW 2 (2026-11-28), each the clause of its node that counts it. Steady
     # Power's "for each point of Fervour above 50% of your maximum"; Hot Deploy's "for every 10 Fervour spent in the last
@@ -3029,6 +3119,8 @@ SCALES_STATED_AS_A_SHARE = {
     ("Singularity_basic_d_a2", "max_health"): "of your maximum health",
     # AND BONE KNIT'S, the same words (the owner's Necromancer tree edit, the same day).
     ("Necromancer_basic_gr_b2", "max_health"): "of your maximum health",
+    # AND QUIET CORNER'S (the Avatar of Madness, 2026-12-22).
+    ("AvatarofMadness_basic_d_a2", "max_health"): "of your maximum health",
 }
 
 
@@ -3100,6 +3192,8 @@ OWN_STACK_EVENT_WORDS = {
     "minion_detonated": ("for each detonation of yours",),
     # AND GATHERED SOULS' "Each enemy that dies within 6 metres of you" (the Soul Collector keystone rework, issue #2951).
     "nearby_death": ("dies within",),
+    # AND THE MAW'S SECOND HELPING (2026-12-22): "Each enemy you eat raises your eating limit".
+    "enemy_eaten": ("each enemy you eat",),
     # AND THE WAR TREES' DATA ROWS (2026-11-27, `tools/reapply_war_trees_data_rows_workbook.py`): Flurry of Blows'
     # "each melee attack you have landed", Blur's "Each melee hit", and Martyrdom's "a hit that reduces you below 50% HP".
     "melee_attack_use": ("melee attack",),
@@ -3151,6 +3245,8 @@ STACK_SECONDS_NOT_STATED = {
 #: within 2 seconds of each other form a chain" is the 2-second window each kill renews.
 STACK_SECONDS_IN_OTHER_WORDS = {
     "SoulCollector_basic_b_a0": "within {seconds:g} seconds of each other",
+    # The Maw's Second Helping (2026-12-22): "This ends when you eat nothing for 3 seconds".
+    "TheMaw_keystone_a_kA": "eat nothing for {seconds:g} seconds",
     # Bursting Ranks (the finishing of the Death Cataclysm, slice C): "in the last 2 seconds" is the 2-second window each
     # detonation renews.
     "Necromancer_basic_ch_a2": "in the last {seconds:g} seconds",
@@ -3406,8 +3502,28 @@ VALUE_FORMS = {
     # "Your melee attacks reach 2 metres further and pull each enemy they hit to
     # within 2 metres of you": two flat distances, written with their unit.
     # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
-    "melee_reach_metres": "{value:g} metres",
+    # AND HEADLONG'S "reaches 1 metre further", 2026-12-22.
+    "melee_reach_metres": ("{value:g} metres", "{value:g} metre further"),
+
+    # WHAT A MOVE OF AN ENEMY DOES, the Singularity's stage 2 (2026-12-22).
+    "hit_pulls_neighbours_metres": "up to {value:g} metres",
+    "hit_pulls_the_struck_metres": "each enemy it hits {value:g} metre",
+    "kill_pulls_enemies_within_metres": "within {value:g} metres",
+    "long_moves_knock_down_seconds": "knocked down for {value:g} second",
+    "fervour_on_a_move_falling_short": "{value:g} Fervour",
     "melee_hits_pull_to_within_metres": "to within {value:g} metres",
+    # AND HOW AN AREA SKILL STRIKES, its stage 3 (2026-12-22).
+    "area_skills_keep_drawing_metres_per_second": "at {value:g} metres per second",
+    "standing_still_draws_metres_per_second": "at {value:g} metres per second",
+    "area_skills_second_centre_within_metres": "within {value:g} metres of that centre",
+    # AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, and where shots and the player go, the same stage.
+    "lone_hit_shared_with_neighbours_percent": "takes {value:g}% of that hit's damage",
+    "hit_crushes_percent_per_neighbour": "{value:g}% of that hit's damage for each other enemy",
+    "hit_shortens_other_cooldowns_percent_per_neighbour": "takes {value:g}% off the remaining cooldown",
+    "enemy_hits_stray_percent_per_neighbour": "{value:g}% chance for each other enemy",
+    "melee_attack_moves_to_nearest_metres": "nearest enemy within {value:g} metres",
+    "caught_projectiles_deal_weapon_percent": "deals {value:g}% of your weapon damage",
+    "projectiles_seek_the_crowd_metres": "within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
     # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
@@ -3577,13 +3693,10 @@ VALUE_FORMS = {
                               "{value:g} Fervour for every",
                               "{value:g} Fervour per point"),
 
-    # THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Long Hold reads
-    # "Killing an enemy restores 5% of your maximum health", so the form carries
-    # the words that say what the percentage is of. Fed by the Fallen reads "You
+    # A DEATH RULE THAT COSTS NOTHING. Issue #1515. Fed by the Fallen reads "You
     # gain 10 Fervour whenever an enemy dies within 10 metres of you": the
     # sentence holds a second "10" for the radius, and a bare "{value:g}"
     # would be satisfied by either.
-    "health_restored_on_kill_at_no_cost": "{value:g}% of your maximum health",
     # THREE FORMS SINCE 2026-11-24: the Masochist's Gorge, "1 Fervour whenever an enemy
     # dies ..., per point", the Ravager's Swing Through, "1 Fervour per point whenever",
     # and the Necromancer's starting node, "1 each time an enemy dies within 10 metres
@@ -3604,7 +3717,66 @@ VALUE_FORMS = {
     # THE SINGULARITY'S OWN FERVOUR, 2026-12-21: "Each enemy you move ... generates 2 Fervour", "Each Elite or stronger
     # enemy you move generates 0.5 more Fervour per point", "Fervour decays at 5 per second after 4 seconds without either".
     "fervour_per_enemy_moved": ("generates {value:g} Fervour", "generates {value:g} more Fervour"),
+    # THE AVATAR OF MADNESS, step 1, 2026-12-22.
+    "killing_hit_maddens_nearest_within_metres": "within {value:g} metres that can be maddened",
+    "fervour_per_enemy_maddened": ("madden or frighten generates {value:g} Fervour", "generates {value:g} more Fervour"),
+    "fervour_per_blow_between_enemies": "each blow between enemies {value:g},",
+    "fervour_lost_per_enemy_hit": ("removes {value:g} Fervour", "removes {value:g} less Fervour"),
+    "madness_chance_on_critical_strikes": "{value:g}% chance to madden per point for critical strikes",
+    "mana_restored_per_enemy_maddened_percent": "restores {value:g}% of your maximum mana",
+    "health_restored_per_blow_between_enemies_percent": "restores {value:g}% of your maximum health",
+    "fervour_per_death_by_an_enemys_blow": "generates {value:g} Fervour",
+    "enemy_blow_damage": "deal {value:g}% increased damage",
+    "enemy_blow_weapon_percent": "deals {value:g}% of your weapon damage",
+    # ITS STEP 2: Mob Rule, Catching, Point the Finger and Flailing.
+    "mad_blow_draws_enemies_within_metres": "every other enemy within {value:g} metres of it",
+    "mad_blow_madness_chance": "a {value:g}% chance to madden the enemy it strikes",
+    "mad_enemies_attack_your_last_hit_within_metres": "within {value:g} metres of you attack the last enemy you hit",
+    "mad_blow_also_strikes_near_percent": "for {value:g}% of its own damage",
+    # ITS STEP 3: Contagious, Shared Nightmare, The Voices, Look Too Long, Steady Voice, Folie à Deux, Nobody Spared, Laughing Last.
+    "mad_enemy_death_maddens_nearest_within_metres": "the nearest enemy within {value:g} metres that can be maddened goes mad",
+    "hit_on_a_mad_enemy_hurts_the_others_percent": "takes {value:g}% of that hit's damage",
+    "strongest_enemy_goes_mad_every_seconds": "Every {value:g} seconds the strongest enemy",
+    "enemy_that_hits_you_goes_mad_every_seconds": "at most one every {value:g} seconds",
+    "hit_maddens_the_strongest_every_seconds": "once every {value:g} seconds, your next hit maddens the strongest enemy",
+    "madness_takes_a_second_enemy_within_metres": "within {value:g} metres that can be maddened goes mad with it",
+    "madness_passes_on_within_metres": "passes to every enemy within {value:g} metres of it",
+    "madness_stacks_for_every_enemy_needed": "{value:g} stacks are enough",
+    # ITS STEP 4: Paranoia, Terror, Slip Away, Falling Further In, Run, One of Them.
+    "frightened_enemy_frightens_others_within_metres": "comes within {value:g} metres of another enemy",
+    "critical_strike_on_a_mad_enemy_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "movement_skill_frightens_for_seconds": "is frightened for {value:g} seconds",
+    "full_fervour_falls_per_second": "{value:g} in the first second",
+    "frightens_instead_of_maddening_weapon_percent": "take {value:g}% of your weapon damage each second",
+    "unnoticed_near_a_mad_enemy_after_seconds": "have not hit in the last {value:g} seconds",
+    "mad_enemy_attack_speed": "attack {value:g}% faster",
+    "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
+    # THE MAW'S, 2026-12-22: "your eating limit, which is 15% of its health", "rises by 0.5% per point" and "by 1% for every
+    # 10 Fervour"; "within 3 metres when your hit" and "from 0.1 metres further away"; "generates 4 Fervour, or 8 for" and
+    # "generates 1 more Fervour"; "hunger takes 2 Fervour per second" and "Hunger takes 0.1 less Fervour per second".
+    "eating_limit_percent": ("which is {value:g}% of its health", "rises by {value:g}%", "eating limit by {value:g}%"),
+    "eating_reach_metres": ("within {value:g} metres when your hit", "from {value:g} metres further away"),
+    "fervour_per_enemy_eaten": ("generates {value:g} Fervour", ", or {value:g} for", ", {value:g} for", "and {value:g} for",
+                                "generates {value:g} more Fervour"),
+    "fervour_hunger_decay_per_second": "takes {value:g} Fervour per second",
+    # AND ITS BELLY'S (2026-12-22). What is not named here is a share of weapon damage, in per cent.
+    "meal_seconds": ("as a meal for {value:g} seconds", "{value:g} seconds longer"),
+    "meal_time_runs_near_enemies_metres": "within {value:g} metres of you",
+    "prey_drawn_metres_per_second": "at {value:g} metres per second",
+    "eating_reach_on_an_empty_belly_metres": "up to {value:g} metres away",
+    "eats_without_a_hit_within_metres": "within {value:g} metres, without a hit",
+    "hunger_takes_health_percent_per_second": "takes {value:g}% of your maximum health per second",
+    # AND ITS OTHER KEYSTONES AND CHOICES (the same day).
+    "eats_the_dead_within_metres": "dies within {value:g} metres of you",
+    "eating_removes_oldest_debuff_seconds": "again for {value:g} seconds",
+    "boss_health_percent_per_bite": "taken {value:g}% of a Boss's maximum health",
+    "gnaw_percent_of_maximum_health": "take {value:g}% of its maximum health",
+    "eating_an_elite_holds_others_seconds": "held for {value:g} seconds",
+    "eats_where_a_move_ends_within_metres": "every enemy within {value:g} metres",
+    "eats_who_hits_within_metres": "from within {value:g} metres",
+    "meal_stops_a_large_hit_every_seconds": "once every {value:g} seconds",
+    "area_skills_open_mouths_seconds": "opens for {value:g} seconds",
     "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
     # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
     "stagger_root_seconds": "rooted for {value:g} second",
@@ -3690,8 +3862,7 @@ VALUE_FORMS = {
     # THE DEMONIC OPTIONS BUILT ENGINE FIRST, 2026-09-24. Issue #1515. Each is a
     # distance or a time written with its unit. "Everything within 4 metres"
     # (Shared Ruin), "within 4 metres of you" (Ground Down, No Second Wind),
-    # "no damage for 2 seconds, no more than once every 20 seconds" (Nothing
-    # Stops It), "for 6 seconds" (Rendering Blows) and "once every 3 seconds"
+    # "take no damage for 3 seconds" (Nothing Stops It), "for 6 seconds" (Rendering Blows) and "once every 3 seconds"
     # (Sacrificial Ward). The singular matches the plural, as above.
     "minion_death_blast_radius_metres": "{value:g} metres",
     "enemies_near_slowed_within_metres": "{value:g} metres",
@@ -3699,7 +3870,12 @@ VALUE_FORMS = {
     # Ravager tree edit of 2026-12-21.
     "enemies_near_damaged_within_metres": "{value:g} metres",
     "applied_cripple_and_weaken_held_within_metres": "{value:g} metres",
-    "lethal_hit_survived_every_seconds": "{value:g} second",
+    # AND THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22: Never Lets Go's "an enemy within 4 metres that carries your
+    # Cripple"; and Long Hold's "within 4 metres of you", "over 4 seconds" and "2% of your maximum health for every enemy".
+    "enemies_with_your_cripple_dragged_within_metres": "within {value:g} metres that carries your Cripple",
+    "damage_held_within_metres": "within {value:g} metres of you",
+    "damage_held_released_seconds": "over {value:g} seconds",
+    "damage_held_removed_on_kill_health_percent": "{value:g}% of your maximum health for every enemy",
     "damage_immunity_after_lethal_hit_seconds": "{value:g} second",
     "third_melee_hit_armour_removed_seconds": "{value:g} second",
     "shield_break_destroys_minion_every_seconds": "{value:g} second",
@@ -3736,7 +3912,6 @@ VALUE_FORMS = {
     "carnage_stack_seconds": "{value:g} second",
     "fervour_decay_grace_seconds": "{value:g} second",
     "cripple_and_weaken_spread_on_death_metres": "{value:g} metre",
-    "ultimate_fervour_cost_reduction": "{value:g} less Fervour",
     "minion_lifetime_renewed_every_seconds": "{value:g} second",
     # IRONBLOOD'S RULED "+2 flat HP Regen per second per point" (R26, slice D,
     # 2026-11-24), the first flat health_regen row; the percent form stays for
@@ -3835,6 +4010,10 @@ VALUE_FORMS = {
     "trap_first_trigger_stun_seconds": "stunned for {value:g} second",
 }
 
+#: The stats "all resistances" names, in alphabetical order.
+EVERY_RESISTANCE = [f"resistance_{kind}" for kind in
+                    ("celestial", "chaos", "death", "demonic", "famine", "pestilence", "void", "war")]
+
 #: Rows whose value the node states in WORDS instead of digits.
 #:
 #: THE ONLY WAY TO WRITE "NEVER" AS A NUMBER IS TO WRITE THE NUMBER. The
@@ -3852,6 +4031,43 @@ VALUE_FORMS = {
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # THE MAW'S BELLY (2026-12-22). Rich Meat's rows are what comes ON TOP of the one meal every enemy eaten is, so each is
+    # named by its rung; Fast Stomach's is what it takes off the 10 seconds.
+    ("TheMaw_basic_spine_000", "meals_per_enemy_eaten"): ("stays in your belly as a meal", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 1"): ("becomes 2 separate meals", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 2"): ("a legendary 3", 2.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 3"): ("a herald 5", 4.0),
+    ("TheMaw_capstone_50", "meal_seconds"): ("3 seconds instead of 10", -7.0),
+    ("TheMaw_capstone_50", "meals_digest_twice"): ("happens twice", 1.0),
+    ("TheMaw_capstone_100", "ultimate_digests_every_meal"): ("first digests every meal in your belly at once", 1.0),
+    ("TheMaw_keystone_spine_003", "pulled_enemies_are_eaten_seconds"): ("a single pull counts for 1 second", 1.0),
+    ("TheMaw_keystone_a_kC", "enemies_eaten_per_skills_ready"): ("every fifth enemy you eat", 5.0),
+    ("TheMaw_keystone_d_kB", "walks_through_enemies"): ("you pass through enemies", 1.0),
+    ("TheMaw_keystone_d_kB", "movement_speed_reduction_suppressed"): ("nothing can lower your movement speed", 1.0),
+    ("TheMaw_capstone_100", "full_fervour_bite_weapon_damage"): ("1,000% of your weapon damage", 1000.0),
+    ("TheMaw_capstone_100", "hit_damage_swallowed_percent"): ("half of the damage of each hit you take", 50.0),
+    # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
+    # THE AVATAR OF MADNESS' TWO SWITCHES, 2026-12-22.
+    ("AvatarofMadness_keystone_spine_001", "boss_gains_madness_stacks"): ("it gains a stack instead", 1.0),
+    ("AvatarofMadness_keystone_spine_002", "blows_between_enemies_are_your_kills"): ("counts as your kill", 1.0),
+    ("AvatarofMadness_keystone_a_kB", "madness_end_returns_damage_percent"): ("half of the damage its own blows dealt", 50.0),
+    ("AvatarofMadness_keystone_d_kA", "mad_enemies_do_not_attack_you"): ("mad enemies do not attack you", 1.0),
+    ("AvatarofMadness_capstone_100", "mad_enemies_strike_themselves"): ("mad enemies strike themselves", 1.0),
+    ("AvatarofMadness_keystone_spine_003", "madness_at_full_fervour_also_maddens_nearest"): (
+        "also reaches the two nearest enemies", 2.0),
+    ("AvatarofMadness_capstone_25", "first_hit_maddens_the_strongest"): ("always goes mad", 1.0),
+    ("AvatarofMadness_keystone_c_kC", "hit_turns_fear_into_madness"): ("its fear becomes madness", 1.0),
+    ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
+    ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
+    ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
+    ("Singularity_capstone_100", "pulls_push_away"): ("your pulls push enemies away instead", 1.0),
+    # AND ITS STAGE 3 (2026-12-22): Black Star's switch, and Heavy Centre's half a point of damage for each per cent of the
+    # way from the edge to the centre, which is the sentence's 50% at the middle.
+    ("Singularity_capstone_200", "area_skills_half_as_wide"): ("your area skills strike half as wide", 1.0),
+    ("Singularity_capstone_200", "hits_pass_on_to_neighbours"): ("also strikes every other enemy within 2 metres of it", 1.0),
+    ("Singularity_keystone_a_kC", "controls_pass_on_to_neighbours"): ("suffers the same", 1.0),
+    ("Singularity_keystone_b_kA", "attack_damage"): ("50% more in the middle", 0.5),
+    ("Singularity_keystone_b_kA", "spell_damage"): ("50% more in the middle", 0.5),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
     # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
     # "oh, yeah those should be moved to minion chance".
@@ -3922,6 +4138,8 @@ VALUE_IN_WORDS = {
     # REAPER'S EDGE, the Death trees' slice C4d1 (2026-11-25): "those kills give
     # double Fervour" is 100% more on the kill's payment.
     ("SoulCollector_capstone_100", "fervour_per_kill"): ("give double fervour", 100.0),
+    # AND WHAT AN ENEMY EATEN PAYS, since a Maw's eating can be that kill (2026-12-22).
+    ("SoulCollector_capstone_100", "fervour_per_enemy_eaten"): ("give double fervour", 100.0),
     # WEARER OF THE DEAD, the Death trees' slice C4d3 (2026-11-25): "gives you its
     # modifiers" states each worn modifier's own figure, read off the enemy
     # modifier it copies: Titanic Resolve's 50% more health, Overpowered's crit
@@ -3952,6 +4170,11 @@ VALUE_IN_WORDS = {
     ("SoulCollector_capstone_25", "fervour_decay_per_second"): ("fervour does not decay", 1.0),
     ("SoulCollector_capstone_25", "fervour_decay_out_of_combat_per_second"): ("fervour does not decay", 1.0),
     ("SoulCollector_capstone_25", "fervour_move_decay_per_second"): ("fervour does not decay", 1.0),
+    # AND OF THE MAW'S HUNGER, the fifth kind (2026-12-22).
+    ("SoulCollector_capstone_25", "fervour_hunger_decay_per_second"): ("fervour does not decay", 1.0),
+    # USED TO POISON'S EIGHT ROWS, one for each damage type's resistance.
+    **{("TheMaw_basic_b_c1", stat): ("+2 to all resistances", 2.0) for stat in EVERY_RESISTANCE},
+    ("TheMaw_basic_spine_009", "fervour_hunger_decay_per_second"): ("hunger takes 0.1 less fervour per second", -0.1),
     ("Shadow_keystone_spine_002", "fervour_kill_decay_per_second"): ("your fervour does not drain", 1.0),
     # DEATH SENTENCE'S BOSS HALF, the Death trees' slice C1 (2026-11-25):
     # "Bosses take double damage from you below 15%" is 100% more, in a word.
@@ -3994,6 +4217,7 @@ VALUE_IN_WORDS = {
     ("Berserker_trunk_007", "fervour_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     ("Berserker_trunk_007", "fervour_kill_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     ("Berserker_trunk_007", "fervour_move_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
+    ("Berserker_trunk_007", "fervour_hunger_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     # Indomitable's "+2% of your total Block Chance is added as flat damage reduction" (the same): 0.02 for each 1%.
     ("Bulwark_basic_ic_final_001", "damage_reduction"): ("2% of your total block chance", 0.02),
     # Overkill's "lasts 2 seconds" (the same): the window of the overflow stacks, whose stat is named for the attack
@@ -4374,14 +4598,23 @@ VALUE_IN_WORDS = {
         ("nothing lowers your movement speed except using a skill", 1.0),
 
     # AND THE FIRST ONSLAUGHT'S SECOND OPTION, NEVER LETS GO. Issue #1515.
-    # "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20%
-    # increased damage to Crippled enemies." A hundred per cent chance is what
-    # "are Crippled" means for a stat that is rolled, and the sentence states
+    # "Enemies you hit are Crippled for 4 seconds." A hundred per cent chance is
+    # what "are Crippled" means for a stat that is rolled, and the sentence states
     # no chance in digits. The 4 is Cripple's own duration in
-    # game/Data/StatusEffects.csv and belongs to no row; the 20 belongs to the
-    # attack damage row, which the digit check matches with no exemption.
+    # game/Data/StatusEffects.csv and belongs to no row.
     ("Ravager_capstone_25", "cripple_chance"):
         ("enemies you hit are crippled", 100.0),
+
+    # AND THE RAVAGER'S OTHER CAPSTONE OPTIONS OF 2026-12-22, whose sentences say
+    # "half" and state their flags as rules.
+    ("Ravager_capstone_50", "armor"): ("you have that armor yourself", 1.0),
+    ("Ravager_capstone_50", "third_melee_hit_armour_removed_percent"): ("removes half its armor", 50.0),
+    ("Ravager_capstone_50", "damage_held_while_enemies_near_percent"):
+        ("half of what each hit would take from your health is held back", 50.0),
+    ("Ravager_capstone_50", "damage_held_most_health_percent"): ("up to half your maximum health", 50.0),
+    ("Ravager_capstone_100", "ultimate_cooldown_stands_still"): ("no longer runs down by itself", 1.0),
+    ("Ravager_capstone_100", "ultimate_cooldown_taken_off_per_second"): ("takes half a second off it each second", 0.5),
+    ("Ravager_capstone_200", "lethal_hit_uses_ultimate"): ("a single hit that would kill you uses it at once", 1.0),
 
     # AND THE TWO RITUALIST FLAGS OF 2026-09-17, neither of whose sentences
     # holds a digit at all. Issue #1515.
@@ -4516,6 +4749,9 @@ VALUE_IN_WORDS = {
     # AND THE SINGULARITY'S, counted from the last enemy it moved, with its tree the same day.
     ("Ravager_keystone_d_kC", "fervour_move_decay_per_second"):
         ("your fervour does not decay", 1.0),
+    # AND THE MAW'S HUNGER, which its tree calls a decay of Fervour (2026-12-22).
+    ("Ravager_keystone_d_kC", "fervour_hunger_decay_per_second"):
+        ("your fervour does not decay", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4552,6 +4788,11 @@ def in_words(row: dict):
     by_option = VALUE_IN_WORDS.get((row["Node"], f"option {row.get('Option') or '0'}", row["Stat"]))
     if by_option:
         return by_option
+    # AND BY THE CONDITION'S OWN VALUE, for rows of one stat that differ only in it: Rich Meat's three rarities (2026-12-22).
+    by_value = VALUE_IN_WORDS.get((row["Node"], row["Stat"],
+                                   f"{row['Condition'].strip()} = {float(row.get('ConditionValue') or 0):g}"))
+    if by_value:
+        return by_value
     return (VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
                                 row["ValueKind"].strip().lower(), min_points))
             or VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
@@ -4689,7 +4930,8 @@ ACTION_VALUE_FORMS = {
     "mana": ("{value:g}% of your maximum mana",),
     "energy_shield": ("{value:g}% of your Maximum Energy Shield",),
     "smite_nearby": ("{value:g}% of your weapon damage",),
-    "cooldown_reduce_others": ("{value:g} second off",),
+    # AND THE MAW'S EAGER HANDS (2026-12-22), "takes 0.05 seconds per point off".
+    "cooldown_reduce_others": ("{value:g} second off", "takes {value:g} seconds per point off"),
     # RELENTLESS, the Death trees' slice C4d1 (2026-11-25): "takes 1 second off
     # all your skill cooldowns for every 100 Fervour held".
     "cooldown_reduce_all": ("{value:g} second off all",),
@@ -4709,7 +4951,8 @@ ACTION_VALUE_FORMS = {
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour". AND THE SINGULARITY'S "Your hits on a Boss generate 1 each".
-    "class_resource": ("{value:g} Fervour", "generate {value:g} each"),
+    # AND THE AVATAR OF MADNESS' "each of your hits on a Boss 1" (2026-12-22).
+    "class_resource": ("{value:g} Fervour", "generate {value:g} each", "each of your hits on a Boss {value:g}"),
     # BLADE ECHO'S "for 100% weapon damage" (the Death trees' slice C6e).
     # AND GLEANING'S AND UNQUIET SOULS' "for 50% of your weapon damage" (the Soul Collector keystone rework).
     "strike_strongest_near": ("{value:g}% weapon damage", "{value:g}% of your weapon damage"),
@@ -5090,6 +5333,8 @@ TAKES_AWAY = ("reduce", "less", "fewer", "lower", "removed by")
 #: A node that takes something away in other words, by node. Weaving (R12, 2026-11-27): "each stack you gain costs 3
 #: Fervour", a class_resource row of -3.
 TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour",
+                             # THE MAW'S FAST STOMACH (2026-12-22): "Meals last 3 seconds instead of 10".
+                             "TheMaw_capstone_50": "3 seconds instead of 10",
                              # SHIELD OATH, the owner's Bulwark tree edit of 2026-12-21: a block "removes half as much".
                              "Bulwark_capstone_25": "removes half as much",
                              # BATTLE SCARS, the same edit: Fervour "decays at 2.5 per second rather than 5".
@@ -5209,7 +5454,14 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # The owner's Saboteur tree edit (2026-12-21): Coordinated Strike's "for 8% more
                                       # damage per point" (gadgets_attack_hit_enemy), a More the engine applies to the
                                       # gadgets' attack.
-                                      ("Saboteur_basic_gadget_deep_002", 0)})
+                                      ("Saboteur_basic_gadget_deep_002", 0),
+                                      # The Singularity tree's stage 3 (2026-12-22): Collapsing Star's "deals 1% more
+                                      # damage for each Fervour spent", a More `FCataclysmAreaStrike` puts on the use
+                                      # that spent it.
+                                      ("Singularity_keystone_spine_003", 0),
+                                      # And Binary's "Each strike deals 35% less damage", on both strikes of a use that
+                                      # finds a second centre and on neither of one that does not.
+                                      ("Singularity_capstone_50", 1)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO

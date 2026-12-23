@@ -272,11 +272,16 @@ def test_the_buff_divides_the_interval_rather_than_multiplying_it():
     # same rule. A Cataclysm boss's Timed contributions give "+2% attack and
     # cast speed" and name no movement, so it is a factor here. A plain field,
     # clamped where it is read, as the Darkness one is. Issue #3037, slice S4.
+    #
+    # AND THE AVATAR OF MADNESS' FIFTH SINCE 2026-12-22, under the same rule:
+    # Short Tempers says "mad enemies attack faster" and names no movement. The
+    # function clamps itself.
     body = " ".join(match.group(1).split())
     assert body == ("DesignedSecondsBetweenAttacks() "
                     "/ (SpeedMultiplier() * FeastingMultiplier() "
                     "* FMath::Max(0.01f, DarknessAttackSpeedMultiplier) "
-                    "* FMath::Max(0.01f, ContributedAttackSpeedMultiplier))"), (
+                    "* FMath::Max(0.01f, ContributedAttackSpeedMultiplier) "
+                    "* UCataclysmMadness::AttackSpeedMultiplierOf(this))"), (
         f"SecondsBetweenAttacks returns {body!r}. It must DIVIDE the designed "
         f"interval by the multipliers: more attack speed means less time "
         f"between attacks, and less attack speed means more.")
