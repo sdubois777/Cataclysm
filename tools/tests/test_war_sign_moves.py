@@ -18,21 +18,25 @@ def kind(many):
     return "float" if many == 1 else f"float{many}"
 
 
-def words(name):
-    _, move, skin, _ = moves.SIGNS[name]
+def function(called, body, asks, gives, pictures=()):
+    handed = [f"{kind(many)} {what}" for what, many in asks.items()]
+    handed += [f"Texture2D {what}, SamplerState {what}Sampler" for what in pictures] + [f"out {kind(many)} {what}" for what, many in gives.items()]
+    return f"float3 {called}({', '.join(['Told_ Parameters', *handed])})\n{{\n{body}\n}}\n"
 
-    def function(called, body, asks, gives, pictures=()):
-        handed = [f"{kind(many)} {what}" for what, many in asks.items()]
-        handed += [f"Texture2D {what}, SamplerState {what}Sampler" for what in pictures] + [f"out {kind(many)} {what}" for what, many in gives.items()]
-        return f"float3 {called}({', '.join(['Told_ Parameters', *handed])})\n{{\n{body}\n}}\n"
 
-    return f"""
+BEGIN = """
 #define DDX ddx
 #define DDY ddy
-struct Told_ {{ float4 SvPosition; }};
-struct View_ {{ uint StateFrameIndexMod8; }};
-static const View_ View = {{ 0 }};
-float InterleavedGradientNoise(float2 At, float Frame) {{ return frac(dot(At, float2(0.06711056, 0.00583715)) + Frame); }}
+struct Told_ { float4 SvPosition; };
+struct View_ { uint StateFrameIndexMod8; };
+static const View_ View = { 0 };
+float InterleavedGradientNoise(float2 At, float Frame) { return frac(dot(At, float2(0.06711056, 0.00583715)) + Frame); }
+"""
+
+
+def words(name):
+    _, move, skin, _ = moves.SIGNS[name]
+    return BEGIN + f"""
 cbuffer All {{ {' '.join(f'{kind(many)} In{what};' for what, many in (moves.MOVE_ASKS | moves.SKIN_ASKS).items())} }};
 {' '.join(f'Texture2D In{what}; SamplerState In{what}Sampler;' for what in moves.SKIN_PICTURES)}
 {function('Move', move, moves.MOVE_ASKS, moves.MOVE_GIVES)}
@@ -48,13 +52,29 @@ float4 main(float4 At : SV_Position) : SV_Target
 """
 
 
-@pytest.mark.parametrize("name", moves.SIGNS)
+def stripe():
+    asks = {"P": 3, "N": 3, "Now": 1} | dict.fromkeys(moves.STRIPE_NUMBERS, 1)
+    return BEGIN + f"""
+cbuffer All {{ {' '.join(f'{kind(many)} In{what};' for what, many in asks.items())} }};
+Texture2D InNoise; SamplerState InNoiseSampler;
+{function('Stripe', moves.STRIPE, asks, moves.SKIN_GIVES, ('Noise',))}
+float4 main(float4 At : SV_Position) : SV_Target
+{{
+    Told_ Parameters = {{ At }};
+    float3 Glow, Skin; float Rough, Metal, Cover;
+    float3 a = Stripe(Parameters, {', '.join('In' + what for what in asks)}, InNoise, InNoiseSampler, Glow, Skin, Rough, Metal, Cover);
+    return float4(a + Glow + Skin, Rough + Metal + Cover);
+}}
+"""
+
+
+@pytest.mark.parametrize("name", [*moves.SIGNS, "Stripe"])
 def test_the_words_compile(name, tmp_path):
     compilers = sorted(KITS.glob("*/x64/dxc.exe"))
     if not compilers:
         pytest.skip(f"no dxc.exe under {KITS}")
     file = tmp_path / f"{name}.hlsl"
-    file.write_text(words(name), encoding="utf-8")
+    file.write_text(stripe() if name == "Stripe" else words(name), encoding="utf-8")
     ran = subprocess.run([str(compilers[-1]), "-T", "ps_6_0", "-E", "main", "-WX", "-Fo", str(tmp_path / "out"), str(file)], capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stderr[:3000]
 

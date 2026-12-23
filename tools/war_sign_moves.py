@@ -175,6 +175,29 @@ float3 Skins = lerp(float3(0.060, 0.018, 0.013), float3(0.034, 0.0022, 0.0016), 
 Glow = Skins * Lift;
 return Skins;
 """
+#: THE CHALK-WHITE STRIPE lies over a body's own material (`UCataclysmBodyLayers` puts it on). Everything is measured on the body AS ITS MODEL WAS MADE,
+#: before its bones move it: x to its left, z up. It slants over chest and back, and stops before the arms. It is slapped on from one side in 0.05 s, with
+#: the streaks of the fingers in it, and crumbles from its edges at the end.
+STRIPE = """
+float Lean = 0.62, C = cos(Lean), S = sin(Lean);
+float Across = (P.z - Middle) * C + P.x * S, Along = P.x * C - (P.z - Middle) * S;
+float A = Noise.Sample(NoiseSampler, float2(Along, P.y) / 31 + 0.2).r, B = Noise.Sample(NoiseSampler, float2(Along * 0.12, Across + P.y * 0.3) / 7).r;
+float Crumbs = Noise.Sample(NoiseSampler, float2(Along + P.y, Across) / 5.5).r;
+float Goes = saturate((Now - Ends) / 0.5), Comes = saturate((Now - From) / 0.05);
+// ITS EDGE IS ROUGH, and at the end eats its way inward.
+float In = WideCm * 0.5 * (1 - 1.15 * Goes) - abs(Across) + (A - 0.5) * 5 + (Crumbs - 0.5) * 3 * (1 + 2 * Goes);
+float On = smoothstep(0.0, 1.2, In) * step((Along + Half) / max(2.4 * Half, 1), Comes * 1.05);
+On *= smoothstep(Half, Half * 0.86, abs(P.x)) * (Now < From ? 0 : 1);
+// THE FINGERS LEFT STREAKS, and where the body is worn it shows through.
+Cover = On * lerp(0.35, 0.94, smoothstep(0.30, 0.55, B * 0.75 + Crumbs * 0.35)) * (Goes > 0 ? step(Goes, 0.2 + Crumbs * 1.1) : 1);
+Skin = normalize(N);
+Rough = 0.97;
+Metal = 0;
+float3 Skins = lerp(float3(0.42, 0.40, 0.36), float3(0.66, 0.64, 0.60), Crumbs);
+Glow = Skins * Lift;
+return Skins;
+"""
+STRIPE_NUMBERS = {"Middle": 128.0, "Half": 19.0, "WideCm": 12.0, "From": 0.0, "Ends": 1.0e9, "Lift": 0.05}
 #: The sign: the models it is put on, what moves it, its skin, whether both sides are drawn.
 SIGNS = {"Plates": (("PlatesIron", "PlatesHide", "PlatesShell"), PLATES, SKIN, False), "Earth": (("EarthShin", "EarthThigh"), EARTH, SKIN, False),
          "Iron": (("IronBolt", "IronStake", "IronSpike"), IRON, SKIN, False), "Leather": (("LeatherEnds",), WOUND, LEATHER_SKIN, True),
