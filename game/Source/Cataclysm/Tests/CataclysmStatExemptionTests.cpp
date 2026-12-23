@@ -23052,7 +23052,9 @@ namespace CataclysmStatExemptionTest
 				return -1;
 			}
 			ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
-			return UCataclysmHordeAscendant::EveryFollowerNearCasts(Fighter.Actor, Skill, FVector(6.0f * M, 0.0f, 0.0f));
+			// AN ENEMY THE STRIKE REACHES FROM THE IMP: a follower casts at nobody else (2026-12-23).
+			const FScopedSwinger Struck(World, FVector(6.0f * M, 0.0f, 0.0f));
+			return UCataclysmHordeAscendant::EveryFollowerNearCasts(Fighter.Actor, Skill);
 		};
 		const int32 Plain = Once(false, 0.0f);
 		const int32 Held = Once(true, 200.0f * M);

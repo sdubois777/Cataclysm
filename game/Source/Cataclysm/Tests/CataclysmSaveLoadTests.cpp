@@ -15025,7 +15025,11 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 	StaysSaved.bSkillTrapCastsItsOwnRow = true;
 	StaysSaved.SkillTrapOwnRow = FName(TEXT("War_Dagger_Heavy"));
 	StaysSaved.bSkillTrapStaysForEach = true;
+	// AIMED ALONG +X, SO THE WIRE LIES ALONG Y. The other as a file written before the way it lies was saved: with none, and it
+	// lies across the way its player faces, which is +X here too.
+	StaysSaved.SkillTrapFacing = FVector(1.0f, 0.0f, 0.0f);
 	FCataclysmSavedMinion OnceSaved = StaysSaved;
+	OnceSaved.SkillTrapFacing = FVector::ZeroVector;
 	OnceSaved.Location = At + FVector(-800.0f, 0.0f, 0.0f);
 	OnceSaved.bSkillTrapStaysForEach = false;
 
@@ -15036,18 +15040,20 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("set-up: both are traps that cast a skill"), Stays->IsSkillTrap() && Once->IsSkillTrap());
+	TestTrue(TEXT("a wire of an older file lies across the way its player faces"),
+			 Once->SkillTrapFacing.Equals(Scene.Character->GetActorForwardVector().GetSafeNormal2D(), 0.01f));
 	TestTrue(TEXT("IT STANDS FOR EACH ENEMY ONCE"), Stays->SkillTrapStrikesEachEnemyOnce());
 	TestTrue(TEXT("and a save written now says so"), FCataclysmSaveGather::MinionFrom(*Stays).bSkillTrapStaysForEach);
 	TestFalse(TEXT("CONTROL: the other does not"), Once->SkillTrapStrikesEachEnemyOnce());
 	TestFalse(TEXT("CONTROL: nor does its save say so"), FCataclysmSaveGather::MinionFrom(*Once).bSkillTrapStaysForEach);
 
-	// ONE ENEMY ON EACH, SPAWNED AFTER THE LOAD, and each wire stepped by hand: a test world runs no quarter-second step.
+	// ONE ENEMY ON EACH, a metre from its middle along the wire, SPAWNED AFTER THE LOAD, and each wire stepped by hand: a test world runs no quarter-second step.
 	for (const ACataclysmMinion* Trap : {Stays, Once})
 	{
 		FActorSpawnParameters Always;
 		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
-			ACataclysmEnemyCharacter::StaticClass(), Trap->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+			ACataclysmEnemyCharacter::StaticClass(), Trap->GetActorLocation() + FVector(0.0f, 100.0f, 0.0f),
 			FRotator::ZeroRotator, Always);
 		if (!TestNotNull(TEXT("set-up: an enemy on the wire"), Enemy))
 		{

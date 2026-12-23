@@ -699,7 +699,7 @@ bool FCataclysmAStrikeThatStatesAStunStunsTest::RunTest(const FString&)
 	// Shield Bash's cell, verbatim from the Weapon Skills sheet.
 	UCataclysmStrikeSkill* Bash = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Heavy,
-		TEXT("Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5"),
+		TEXT("Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5; BlockedDamageWithin=3"),
 		TEXT("Shield Bash"));
 	if (!Bash)
 	{
@@ -738,7 +738,7 @@ bool FCataclysmStunIsARiderTest::RunTest(const FString&)
 	// uses, and it states both a knockback and a stun.
 	UCataclysmMovementSkill* Leap = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
-		TEXT("Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1"),
+		TEXT("Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1; StunRadius=1.5"),
 		TEXT("Shockwave Leap"));
 	if (!Leap)
 	{
@@ -901,7 +901,7 @@ bool FCataclysmKnockbackIsARiderTest::RunTest(const FString&)
 	// Shockwave Leap's cell, verbatim from the Weapon Skills sheet.
 	UCataclysmMovementSkill* Leap = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
-		TEXT("Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1"),
+		TEXT("Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1; StunRadius=1.5"),
 		TEXT("Shockwave Leap"));
 	if (!Leap)
 	{
@@ -8276,7 +8276,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMovementLeavesAPitTest,
 bool FCataclysmMovementLeavesAPitTest::RunTest(const FString&)
 {
 	// THE WARHAMMER'S CRATER: "Rise and fall on a point up to 9 meters away,
-	// breaking the ground open into a pit 5 meters across."
+	// breaking the ground open into a pit 10 meters across."
 	using namespace CataclysmSkillTest;
 
 	UWorld* World = MakeWorld();

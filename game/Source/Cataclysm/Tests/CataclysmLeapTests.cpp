@@ -645,6 +645,82 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapCutShortTest, "Cataclysm.Leap.CutShortInTheAir
 	return true;
 }
 
+/**
+ * WHAT FOLLOWS A LEAP STARTS WHEN IT HAS LANDED, as behind a swing (`UCataclysmAbilitySystemComponent::CastAfterTheUse`): a leap has no swing
+ * that waits, so it says itself that its blow is to come. It is let go with a leap cut short. And another use's blow that is given up
+ * meanwhile stops no clip of the leap.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmLeapFollowersTest, "Cataclysm.Leap.WhatFollowsItStartsAfterTheLandingAndABlowGivenUpDoesNotStopItsMovement")
+{
+	CATACLYSM_LEAP_WORLD();
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Landing);
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+	if (!TestTrue(TEXT("set-up: an enemy and a leap"), Enemy && Skill))
+	{
+		return false;
+	}
+	Skill->CooldownOverride = 0.0f;
+	FString Order;
+	float LostAsItStarted = 0.0f;
+	const auto Follow = [&]()
+	{
+		UCataclysmAbilitySystemComponent::FFollowsTheUse Next;
+		Next.Skill.Name = TEXT("Heavy");
+		Next.Skill.Shape = ECataclysmSkillShape::Strike;
+		Next.Skill.Slot = ECataclysmAbilitySlot::Heavy;
+		Next.Skill.Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360"));
+		Next.Skill.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic, Type.Melee"));
+		Next.Aim = Landing;
+		Next.Then = [&, Enemy](bool bStarted)
+		{
+			Order += bStarted ? TEXT("a") : TEXT("-");
+			LostAsItStarted = LostBy(Enemy);
+		};
+		return Leaper.System->CastAfterTheUse(MoveTemp(Next));
+	};
+
+	if (!TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)) || !TestTrue(TEXT("set-up: and in the air"), Skill->bInTheAir))
+	{
+		return false;
+	}
+	TestTrue(TEXT("what follows it is taken"), Follow());
+	CataclysmTestWorld::RunClock(World, UCataclysmMovementSkill::LeapSeconds * 0.5f);
+	TestEqual(TEXT("NOTHING STARTS IN THE AIR"), Order, FString());
+	TestFalse(TEXT("and it is no key pressed there"), UCataclysmMovementSkill::ItsOwnKeyWaitsInTheAir(Leaper.Player) || Leaper.System->HasASavedPress());
+
+	// ANOTHER USE'S BLOW IS GIVEN UP MEANWHILE.
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(TEXT("Demonic_Greataxe_Movement"), ECataclysmMovementPart::Air, 0);
+	UAnimInstance* Body = Leaper.Player->GetMesh()->GetAnimInstance();
+	if (Movement && Body && FCataclysmSkillMovements::ClipAt(Movement->Path))
+	{
+		Leaper.Player->PlaySkillMovement(TEXT("Demonic_Greataxe_Movement"), ECataclysmMovementPart::Air, 1.0f);
+		Leaper.Player->BreakOffTheSwing();
+		TestNotNull(TEXT("ITS MOVEMENT GOES ON"), Body->GetActiveMontageInstance());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the clip or the body it moves is not here"));
+	}
+
+	CataclysmTestWorld::RunClock(World, UCataclysmMovementSkill::LeapSeconds);
+	TestEqual(TEXT("IT STARTS ONCE THE LEAP HAS LANDED"), Order, FString(TEXT("a")));
+	TestTrue(TEXT("and its blow has fallen by then"), LostAsItStarted > 0.0f);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+
+	// CUT SHORT IN THE AIR.
+	Order.Reset();
+	Leaper.Player->SetActorLocation(FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: it is used again"), Leaper.Leap(Skill)) || !TestTrue(TEXT("set-up: and in the air again"), Skill->bInTheAir))
+	{
+		return false;
+	}
+	Follow();
+	Leaper.System->CancelAbilityHandle(Skill->GetCurrentAbilitySpecHandle());
+	TestEqual(TEXT("WHAT WAITED FOR ITS BLOW IS LET GO"), Order, FString(TEXT("-")));
+	TestEqual(TEXT("and nothing waits any more"), Leaper.System->WhatFollowsTheUseCount(), 0);
+	return true;
+}
+
 /** A trap and a gadget have no body to fly (`bFreeRepeatHasOrigin`), so their blow is not late. */
 CATACLYSM_LEAP_TEST(FCataclysmLeapDeviceTest, "Cataclysm.Leap.ATrapsOrAGadgetsBlowIsNotLate")
 {

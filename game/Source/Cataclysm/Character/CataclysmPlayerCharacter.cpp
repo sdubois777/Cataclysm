@@ -1229,6 +1229,17 @@ void ACataclysmPlayerCharacter::StopFacingTheAim()
 	}
 }
 
+void ACataclysmPlayerCharacter::BreakOffTheSwing()
+{
+	StopFacingTheAim();
+	++SwingsBrokenOff;
+	// THE CLIP OF A LEAP IN THE AIR IS NO SWING: it plays to the landing, whatever other use gives up its blow meanwhile.
+	if (!UCataclysmMovementSkill::IsInTheAir(this))
+	{
+		StopTheMovement(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds);
+	}
+}
+
 bool ACataclysmPlayerCharacter::KeepFacingTheAim()
 {
 	if (FacesTheAimUntil <= 0.0)
@@ -1941,10 +1952,9 @@ void ACataclysmPlayerCharacter::OnSkillWasUsed(
 			// Magnum Opus's skills, and ON THE NEXT TICK for its reason; who is near is asked then.
 			if (UCataclysmHordeAscendant::Holds(this))
 			{
-				const FVector Aimed = Notice.Aim;
-				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used, Aimed]()
+				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used]()
 				{
-					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed);
+					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used);
 				}));
 			}
 		}

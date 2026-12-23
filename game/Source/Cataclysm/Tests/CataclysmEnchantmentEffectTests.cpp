@@ -30756,7 +30756,7 @@ namespace CataclysmSkillEnchantmentRowsTest
 	const TCHAR* const SkullSplitterRow = TEXT("Positive_Each_kill_with_Skull_Splitter_has_a_25_50_chan");
 	const TCHAR* const FlashpointRow = TEXT("Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets");
 	const TCHAR* const SnareLineRow = TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete");
-	const TCHAR* const QuenchRow = TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_at_once");
+	const TCHAR* const QuenchRow = TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_for_60");
 
 	/** The real weapon skill of this damage type named `Name`, from the generated table, or null. */
 	TOptional<FCataclysmWeaponSkill> RealSkill(const TCHAR* DamageType, const TCHAR* Name)
@@ -30943,7 +30943,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuenchRepeatRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Quench cuts twice: a second cut follows at once for 60% of the damage", its real row's actions on a possessed
+ * "Quench cuts twice: a second cut follows for 60% of the damage", its real row's actions on a possessed
  * player: using Quench records one repeat of Quench at a share of 0.6, at a repeat roll pinned at 99, as a row stating
  * 100 never fails. THE CONTROL, first: using Flashpoint, which shares `Item.Weapon.Sword` and `Element.Demonic` and
  * differs in its slot, records nothing.
@@ -32558,11 +32558,11 @@ namespace CataclysmSkillEnchantmentBatch3Test
 	const TCHAR* const UpthrustRow = TEXT("Positive_Enemies_Upthrust_throws_are_knocked_down_for_1_2");
 	const TCHAR* const TetherRow = TEXT("Positive_Tether_has_100_Madness_chance_so_every_enemy_i");
 	const TCHAR* const ShieldBashRow = TEXT("Positive_Your_Shield_Bash_sends_a_shockwave_6_meters_on_f");
-	const TCHAR* const EarthquakeRow = TEXT("Positive_Your_Earthquake_strikes_twice_at_once_the_secon");
+	const TCHAR* const EarthquakeRow = TEXT("Positive_Your_Earthquake_strikes_twice_the_second_strike");
 	const TCHAR* const FortressRow = TEXT("Positive_When_your_Fortress_ends_it_strikes_every_enemy");
 	const TCHAR* const ThrownAxeRow = TEXT("Positive_Enemies_your_Thrown_Axe_kills_burst_for_50_of_t");
 	const TCHAR* const ShockwaveLeapRow = TEXT("Positive_Your_Shockwave_Leap_leaves_broken_ground_3_meter");
-	const TCHAR* const GravepointRow = TEXT("Positive_Gravepoint_strikes_twice_at_once_but_deals_25");
+	const TCHAR* const GravepointRow = TEXT("Positive_Gravepoint_strikes_twice_but_deals_25_less_dam");
 	const TCHAR* const GrimSwathRow = TEXT("Positive_Grim_Swath_leaves_grave_cold_ground_3_meters_acr");
 	const TCHAR* const OpenGraveRow = TEXT("Positive_Open_Grave_s_landing_always_Silences_every_enemy");
 	const TCHAR* const PartingShotRow = TEXT("Positive_Parting_Shot_looses_a_bolt_at_2_4_more_of_the_ne");
@@ -32709,7 +32709,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarthquakeRepeatRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your Earthquake strikes twice at once, the second strike dealing 50% of its damage": one `repeat_skill` action on
+ * "Your Earthquake strikes twice, the second strike dealing 50% of its damage": one `repeat_skill` action on
  * `skill_use`, every time, at a share of 50, for Earthquake's events and not another War heavy's.
  */
 bool FCataclysmEarthquakeRepeatRowTest::RunTest(const FString&)
@@ -32870,7 +32870,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointRepeatRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Gravepoint strikes twice at once, but deals 25% less damage": one `repeat_skill` action on `skill_use`, every time, at
+ * "Gravepoint strikes twice, but deals 25% less damage": one `repeat_skill` action on `skill_use`, every time, at
  * the whole of the damage, for Gravepoint's events and not another Death heavy's; and Gravepoint deals 0.75 of its damage
  * while the control deals all of it.
  */

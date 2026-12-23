@@ -49,7 +49,7 @@ namespace CataclysmPloughPlungeSwingTest
 
 	/** Shockwave Leap, the War Warhammer's movement, verbatim from the Weapon Skills sheet. */
 	constexpr const TCHAR* ShockwaveLeapCell = TEXT("Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; "
-													"StunSeconds=1");
+													"StunSeconds=1; StunRadius=1.5");
 	constexpr const TCHAR* ShockwaveLeapTags = TEXT("Item.Weapon.Warhammer, Element.War, Type.AOE.PointBlank, "
 													"Keyword.CC, Type.Melee, Slot.Movement");
 	constexpr const TCHAR* ShockwaveLeapRowTags = TEXT("Item.Weapon.Warhammer, Element.War, Slot.Movement");
