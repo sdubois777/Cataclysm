@@ -126,7 +126,7 @@ def fine_body(f):
 
 def fine_claw(chipped):
     """A claw of horn, `pieces.TOOTH_LONG` long: flat at its sides, ridged across where it grew, and worn or broken at its point."""
-    long, end = pieces.TOOTH_LONG, 0.80 if chipped else 1.0
+    long, end = pieces.TOOTH_LONG, 0.88 if chipped else 1.0
     t, a = np.linspace(0, end, 260), 2 * np.pi * np.arange(72) / 72
     tt, aa = np.meshgrid(t, a, indexing="ij")
     r = 0.80 * np.interp(tt, (0, 0.08, 0.22, 0.55, 0.85, 1), (0.95, 1.12, 0.95, 0.62, 0.26, 0.03))
@@ -137,11 +137,12 @@ def fine_claw(chipped):
     r = r * (1 + 0.055 * grown + 0.10 * grooves - 0.9 * bite)
     p = np.stack((0.78 * r * np.cos(aa), r * np.sin(aa), tt * long), -1)
     if chipped:
-        last = np.clip((tt - 0.74) / 0.06, 0, 1)
-        p[..., 2] += last * 0.9 * noise(np.stack((np.cos(aa) * 2, np.sin(aa) * 2, 0 * aa), -1), 1.0, 6)
-        p[..., :2] *= (1 - np.clip((tt - 0.79) / 0.01, 0, 1) * 0.98)[..., None]
-    p[..., 1] += 0.30 * long * tt**2.2
-    return pieces.Fine(p.reshape(-1, 3), pieces.grid_faces(260, 72), {"tip": tt.ravel(), "bare": np.clip(bite * 6 + chipped * np.clip((tt - 0.76) / 0.03, 0, 1), 0, 1).ravel()}, "horn")
+        # broken off aslant, so that what is left still ends in a sharp edge
+        last = np.clip((tt - 0.80) / 0.07, 0, 1)
+        p[..., 2] += last * (0.55 * np.cos(aa) + 0.5 * noise(np.stack((np.cos(aa) * 2, np.sin(aa) * 2, 0 * aa), -1), 1.0, 6))
+        p[..., :2] *= (1 - np.clip((tt - 0.87) / 0.01, 0, 1) * 0.98)[..., None]
+    p[..., 1] += 0.42 * long * tt**2
+    return pieces.Fine(p.reshape(-1, 3), pieces.grid_faces(260, 72), {"tip": tt.ravel(), "bare": np.clip(bite * 6 + chipped * np.clip((tt - 0.85) / 0.02, 0, 1), 0, 1).ravel()}, "horn")
 
 
 def horn_material():
@@ -183,6 +184,8 @@ class Scene:
                 if node.type == "BSDF_PRINCIPLED":
                     node.inputs["Emission Color"].default_value = (*colour, 1)
         self.meshes, self.long = {}, pieces.fine_round("tentacle", 300, 48)[0]
+        # ITS LAST TENTH RUNS OUT TO A POINT: the piece itself ends in a flat cut, which shows at this size.
+        self.long.corners[:, :2] *= np.sqrt(np.clip((1 - self.long.corners[:, 2:] / pieces.LONG) / 0.1, 0, 1))
         # A FINGER is a tentacle without the wide foot, which would stand out of the narrow wrist.
         along = self.long.corners[:, 2:] / pieces.LONG
         slim = np.hstack((self.long.corners[:, :2] / (1 + 1.5 * np.exp(-along / 0.032)) * (0.8 + 0.9 * along), self.long.corners[:, 2:]))
@@ -305,10 +308,14 @@ def claws(scene, rng):
         aside = np.array((flat[1], -flat[0], 0))
         for n, spread in enumerate((-1.05, -0.38, 0.30, 0.98)):
             go = flat * np.cos(spread) + aside * np.sin(spread)
-            knuckle, end = wrist + go * 24 * big + (0, 0, 17 * big), wrist + go * 42 * big
-            end[2] = 27 * big
+            kind, size, out = "claw_chipped" if (hand, n) in chipped else "claw", rng.uniform(46, 55) * big, go * 0.62 - (0, 0, 0.50)
+            # THE POINT RESTS ON THE FLOOR: a claw set lower goes through it and looks cut off.
+            low = (fine_claw(kind == "claw_chipped").corners @ pieces.frame(out, np.pi).T)[:, 2].min() * size / pieces.TOOTH_LONG
+            knuckle, end = wrist + go * 22 * big + (0, 0, 17 * big), wrist + go * 36 * big
+            end[2] = 0.8 - low - 9 * big
             scene.tentacle([wrist + go * 4, wrist + go * 13 * big + (0, 0, 11 * big), knuckle, (knuckle + end) / 2 + go * 4 * big, end + go * 5 * big - (0, 0, 6)], 13 * big, finger=True)
-            scene.set_down("claw_chipped" if (hand, n) in chipped else "claw", end - go * 6 * big + (0, 0, 9 * big), go * 0.42 - (0, 0, 0.62), rng.uniform(44, 53) * big, np.pi)
+            scene.set_down(kind, end - go * 6 * big + (0, 0, 9 * big), out, size, np.pi)
+            print(f"OM1 claw {hand} {n}: its root {end[2] + 9 * big:.0f} above the floor, the wrist {wrist[2]:.0f}")
 
 
 def room_light():
