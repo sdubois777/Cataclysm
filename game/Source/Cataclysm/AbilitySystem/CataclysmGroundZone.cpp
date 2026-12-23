@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -680,6 +681,14 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	if (ACataclysmTelegraphMarker* Marker = HazardMarker.Get())
 	{
 		Marker->AddActorWorldOffset(Delta);
+	}
+	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
+	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
+	{
+		if (Look.IsValid())
+		{
+			Look->MoveBy(Delta);
+		}
 	}
 
 	TravelledCm += Delta.Size();

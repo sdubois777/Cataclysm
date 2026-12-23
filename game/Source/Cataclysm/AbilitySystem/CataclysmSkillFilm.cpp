@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -1037,6 +1038,38 @@ namespace CataclysmSkillFilm
 						UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s breaks the ground once in %.3f ms of the game thread"),
 							   *Row.ToString(), Ms / 10.0);
 					}
+					// AND FORTY FISSURES OF GROUNDBREAKER'S AT ONCE, as a blow on forty enemies leaves them; the first time left out.
+					double CrowdMs = 0.0;
+					for (int32 Time = 0; Time < 6; ++Time)
+					{
+						TArray<ACataclysmTerrain*> Cracks;
+						const double Before = FPlatformTime::Seconds();
+						for (int32 Enemy = 0; Enemy < 40; ++Enemy)
+						{
+							const FVector Under = Run.Middle + FVector((Enemy % 8 - 3.5) * 150.0, (Enemy / 8 - 2.0) * 150.0, 0.0);
+							if (ACataclysmTerrain* Crack = ACataclysmTerrain::Spawn(Run.Player.Get(), ECataclysmTerrainKind::Fissure, Under, Under,
+																					200.0f, 6.0f, 1.0f))
+							{
+								Crack->WearTheLookOf(FName(TEXT("Demonic_Warhammer_Support")), FName(TEXT("Demonic")));
+								Cracks.Add(Crack);
+							}
+						}
+						CrowdMs += Time > 0 ? (FPlatformTime::Seconds() - Before) * 1000.0 : 0.0;
+						for (ACataclysmTerrain* Crack : Cracks)
+						{
+							// ITS LOOKS WITH IT: they would count as this frame's for the next time.
+							for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : TArray<TWeakObjectPtr<ACataclysmGroundLook>>(Crack->LooksWorn()))
+							{
+								if (Look.IsValid())
+								{
+									Look->Destroy();
+								}
+							}
+							Crack->Destroy();
+						}
+					}
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: Groundbreaker under forty enemies at once in %.3f ms of the game thread"),
+						   CrowdMs / 5.0);
 				}
 				// EVERY PASS BY NAME, once the times are taken.
 				if (Frame == Last - 30)
