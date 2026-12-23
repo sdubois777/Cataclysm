@@ -4965,6 +4965,15 @@ bool UCataclysmAbilitySystemComponent::CountedToNth(const FCataclysmPoolAction& 
 	return true;
 }
 
+void UCataclysmAbilitySystemComponent::KeepTheCountFull(const FCataclysmPoolAction& Action)
+{
+	if (Action.EveryNth > 1)
+	{
+		const UWorld* World = GetWorld();
+		EventCountTimes.FindOrAdd(Action.TriggerKey).Init(World ? World->GetTimeSeconds() : 0.0f, Action.EveryNth - 1);
+	}
+}
+
 float UCataclysmAbilitySystemComponent::SecondsSinceBlocked() const
 {
 	const UWorld* World = GetWorld();
@@ -12639,7 +12648,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					for (ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Self))
 					{
-						if (Each && Each->CanFireAShot())
+						if (Each && Each->CanFireAShotAt(Enemy))
 						{
 							QueueGadgetShot(Each, Enemy, Multiplier);
 							bAny = true;
@@ -12647,7 +12656,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					}
 				}
 				else if (ACataclysmMinion* Nearest =
-							 ACataclysmMinion::GadgetThatCanFireNearestTo(Self, Self->GetActorLocation(), 0.0f))
+							 ACataclysmMinion::GadgetThatCanFireNearestTo(Self, Self->GetActorLocation(), 0.0f, Enemy))
 				{
 					QueueGadgetShot(Nearest, Enemy, Multiplier);
 					bAny = true;
@@ -13434,17 +13443,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// THE WEARER'S NEAREST GADGET FIRES AT THE ENEMY THAT SET THE TRAP OFF. Ruled 2026-10-22 (traps layer 6, J1 to
 		// J10). Landed only, once per row per event; NO MORE OFTEN THAN ITS OWN TRIGGER COOLDOWN SAYS, for a row that states
 		// one (2026-12-21). FOR A ROW THAT COUNTS, ONLY ON THE Nth TRAP
-		// TRIGGERED, with no window (J4), counted before the gadget and the enemy are asked, so a third trigger with no enemy
-		// or no gadget still starts the count again (J5). RECORDED HERE AND FIRED AT DEPTH NOUGHT, by the drain above.
+		// TRIGGERED, with no window (J4). A THIRD TRIGGER WITH NO ENEMY, OR WITH NO GADGET WHOSE SHOT REACHES IT, SPENDS NOTHING
+		// (ruled 2026-12-23, in place of J5's "still starts the count again"): the next trap triggered asks again. RECORDED HERE AND FIRED AT DEPTH NOUGHT, by the drain above.
 		if (Action.bGadgetFiresAtTrapEnemy)
 		{
 			// THE KEY TAKEN BEFORE THE COUNT, so two copies of the row count one trap once: one count per player (J4).
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
-				if (CountedToNth(Action) && QueueGadgetShotAtTrapEnemy(Action, EventTarget))
+				if (CountedToNth(Action))
 				{
-					NoteTriggerFired(Action);
+					if (QueueGadgetShotAtTrapEnemy(Action, EventTarget))
+					{
+						NoteTriggerFired(Action);
+					}
+					else
+					{
+						KeepTheCountFull(Action);
+					}
 				}
 			}
 			continue;
@@ -15764,9 +15780,12 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
 	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
 
-	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
+	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from; AND POINTING THE WAY THE
+	// PLAYER AIMS from there, for a cast with no enemy near (2026-12-23).
+	const FVector Feet = FeetForAConvertedSlot(*this, Player, Slot, AimAt);
+	const FVector Way = AimAt ? *AimAt - Feet : FVector::ZeroVector;
 	const ACataclysmMinion* Placed =
-		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+		ACataclysmMinion::PlaceSkillTrap(Player, Slot, Feet, /*Beside=*/nullptr, AimAt ? &Way : nullptr);
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();
@@ -16240,9 +16259,10 @@ bool UCataclysmAbilitySystemComponent::QueueGadgetShotAtTrapEnemy(const FCatacly
 		return false;
 	}
 
-	// THE NEAREST GADGET TO THAT TRAP THAT CAN FIRE, within the row's metres or at any distance for nought (J1, J5).
+	// THE NEAREST GADGET TO THAT TRAP WHOSE SHOT REACHES THE ENEMY (2026-12-23), within the row's metres of the trap or at
+	// any distance from it for nought (J1, J5).
 	ACataclysmMinion* Gadget = ACataclysmMinion::GadgetThatCanFireNearestTo(
-		Wearer, TrapThatTriggered->GetActorLocation(), Action.EventValue * 100.0f);
+		Wearer, TrapThatTriggered->GetActorLocation(), Action.EventValue * 100.0f, EventTarget);
 	if (!Gadget)
 	{
 		return false;

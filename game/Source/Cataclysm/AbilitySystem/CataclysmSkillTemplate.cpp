@@ -1756,6 +1756,7 @@ void UCataclysmSkillTemplate::EndAbility(
 	// AND THE PLACE A USE WAS CAST FROM, ruled 2026-10-14. Only a one-use grant ever holds one, and it is removed as
 	// it ends; cleared all the same, so nothing that outlives the use can read it.
 	bFreeRepeatHasOrigin = false;
+	FreeRepeatFacing = FVector::ZeroVector;
 	// AND THE ACTOR IT WAS CAST FROM, ruled 2026-10-15, for the same reason.
 	FreeRepeatCastBy.Reset();
 	// AND THAT IT WAS A LATER BLOW OF A USE (2026-12-21), for the same reason.
@@ -4358,6 +4359,7 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	{
 		const float WornRearmSeconds = TrapWornRearmSeconds();
 		const float ThrownCm = TrapThrownCm();
+		const FVector Ahead = AimDirection();
 		FVector Place = CastOrigin();
 		if (WornRearmSeconds > 0.0f)
 		{
@@ -4377,7 +4379,8 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 			ItsRow.Params.TrapLifeSeconds = CutsEachSeconds;
 			ItsRow.Params.bTrapStrikesEach = true;
 		}
-		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, ItsRow, Place);
+		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, ItsRow, Place, /*bReservesFervour=*/true,
+																	 /*Beside=*/nullptr, &Ahead);
 		PutInItsVolley(Placed);
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
@@ -4656,9 +4659,11 @@ FVector UCataclysmSkillTemplate::AimDirection() const
 	// Nearly zero means the cursor is on the caster, or there is no cursor at
 	// all. Either way there is no aimed direction, so the character's own facing
 	// is the only sensible answer -- and it is never the zero vector.
+	//
+	// OR THE WAY A TRAP POINTS, for a trap's cast at the very place it is cast from (2026-12-23): see `FreeRepeatFacing`.
 	if (Direction.IsNearlyZero())
 	{
-		FVector Facing = Self->GetActorForwardVector();
+		FVector Facing = bFreeRepeat && !FreeRepeatFacing.IsNearlyZero() ? FreeRepeatFacing : Self->GetActorForwardVector();
 		Facing.Z = 0.0f;
 		return Facing.IsNearlyZero() ? FVector::ForwardVector : Facing.GetSafeNormal();
 	}
@@ -6763,8 +6768,10 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 
 		// AND A MELEE STRIKE'S FLAT REACH LAST, after the range increase.
 		// Issue #1515, Overreach.
-		return WithMeleeReachBonusCm(Params.RadiusCm
-			* (1.0f + HeldRangeIncreasePercent(Avatar()) / 100.0f));
+		//
+		// AND NEVER LESS THAN A TRAP'S TRIGGER RADIUS, for a strike cast from the trap (2026-12-23): see `LeastReachCm`.
+		return FMath::Max(Params.LeastReachCm, WithMeleeReachBonusCm(Params.RadiusCm
+			* (1.0f + HeldRangeIncreasePercent(Avatar()) / 100.0f)));
 	}
 
 	// AND AFTER AREA OF EFFECT TOO, for a melee strike that also carries an area
@@ -6772,8 +6779,52 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 	//
 	// AND HALF OF ALL THAT FOR A HOLDER OF BLACK STAR (the Singularity's tree, 2026-12-22), last, so that "half as wide" is half
 	// of what the skill would have reached.
-	return WithMeleeReachBonusCm(Params.RadiusCm * AreaOfEffectMultiplier())
-		* (StrikesHalfAsWide() ? UCataclysmAreaStrikes::HalfWidth : 1.0f);
+	return FMath::Max(Params.LeastReachCm, WithMeleeReachBonusCm(Params.RadiusCm * AreaOfEffectMultiplier())
+		* (StrikesHalfAsWide() ? UCataclysmAreaStrikes::HalfWidth : 1.0f));
+}
+
+float UCataclysmSkillTemplate::SurelyReachesCm(const AActor* User, const FCataclysmWeaponSkill& Skill)
+{
+	const UAbilitySystemComponent* Source = UCataclysmTargeting::AbilitySystemOf(User);
+	const UCataclysmAbilitySystemComponent* Theirs = Cast<const UCataclysmAbilitySystemComponent>(Source);
+	const FGameplayTagContainer Tags = UCataclysmAbilitySystemComponent::EffectiveTagsFor(Skill.Tags, User);
+	if (Skill.Shape == ECataclysmSkillShape::Projectile || Skill.Shape == ECataclysmSkillShape::Debuff)
+	{
+		const float Longer = Theirs ? Theirs->IncreasesForStat(FName(SkillRangeStat), Tags) : 0.0f;
+		return Skill.Params.RangeCm * FMath::Clamp(1.0f + Longer, 0.0f, 1.0f);
+	}
+	if (Skill.Shape != ECataclysmSkillShape::Strike)
+	{
+		return 0.0f;
+	}
+	if (Skill.Params.StrikeLineCm > 0.0f)
+	{
+		return Skill.Params.StrikeLineCm;
+	}
+
+	// THE SAME STEPS AS `ScaledRadiusCm`, EACH TAKEN ONLY WHERE IT SHORTENS.
+	const float StatedCm = Skill.Params.RadiusCm;
+	float ReachCm = StatedCm;
+	const bool bArea = Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag());
+	if (bArea && Source)
+	{
+		ReachCm *= FMath::Clamp(UCataclysmSkillEffects::AsMultiplierForSkill(
+			Source, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
+			FName(UCataclysmItemModifiers::AreaOfEffectStat), Tags), 0.0f, 1.0f);
+	}
+	const float LessCm = Theirs
+		? FMath::Min(0.0f, Theirs->StatForSkill(FName(MeleeReachMetresStat), Tags, 0.0f) * 100.0f
+			+ Theirs->StatForSkill(FName(MeleeReachCentimetresStat), Tags, 0.0f))
+		: 0.0f;
+	if (LessCm < 0.0f)
+	{
+		ReachCm = FMath::Max(ReachCm + LessCm, FMath::Min(ReachCm, StatedCm * MeleeReachFloorShare));
+	}
+	if (bArea && UCataclysmAreaStrikes::StatOf(User, UCataclysmAreaStrikes::HalfAsWideStat, Tags) > 0.0f)
+	{
+		ReachCm *= UCataclysmAreaStrikes::HalfWidth;
+	}
+	return FMath::Max(ReachCm, Skill.Params.LeastReachCm);
 }
 
 bool UCataclysmSkillTemplate::StrikesAnArea() const

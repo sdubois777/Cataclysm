@@ -8144,7 +8144,9 @@ public:
 	 * gadget within 10 m of the trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
 	 * 200%-400% of its normal damage" (value 200 to 400, a "more" on that one shot, J6; Event Value nought, any distance,
 	 * J5; Every Nth 3 with no window, one count per player, forced triggers included, emptied at death, J4). AT THE
-	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until
+	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. THE NEAREST GADGET WHOSE SHOT REACHES THAT ENEMY, and
+	 * with none, or no enemy, the count of three and the row's cooldown are kept (ruled 2026-12-23; until then J5 started the
+	 * count again). A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until
 	 * 2026-12-21 none could, J9): Synchronized's and the first enchantment's say "no more than once a second".
 	 * `tools/generate_datatables.py` holds the same name as `GADGET_FIRES_AT_TRAP_ENEMY_ACTION`.
 	 */
@@ -8898,6 +8900,9 @@ protected:
 	 * again. True at once for an action with no count. Issue #1833 group E part 3.
 	 */
 	bool CountedToNth(const FCataclysmPoolAction& Action);
+
+	/** Put back the count `CountedToNth` has just emptied, one short of the Nth, for an action that then did nothing. */
+	void KeepTheCountFull(const FCataclysmPoolAction& Action);
 
 	/** The times of the events each windowed count holds, by trigger key. */
 	TMap<FName, TArray<float>> EventCountTimes;

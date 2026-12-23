@@ -2075,6 +2075,12 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float StrikeLineCm = 0.0f;
 
 	/**
+	 * THE LEAST A TRAP'S STRIKE REACHES FROM THE TRAP, 2026-12-23: the trap's own trigger radius, so the enemy that set it
+	 * off is struck. Written by `ACataclysmMinion` alone and by no row, as the two above. Read by `ScaledRadiusCm`, last.
+	 */
+	float LeastReachCm = 0.0f;
+
+	/**
 	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
 	 * blink left goes with its user and is put down round where the user arrived
 	 * (`UCataclysmMovementSkill::CarryEnemiesTo`), before the blow, which strikes them there. Never a boss, nor an

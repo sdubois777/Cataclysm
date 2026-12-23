@@ -1814,10 +1814,9 @@ void ACataclysmPlayerCharacter::OnSkillWasUsed(
 			// Magnum Opus's skills, and ON THE NEXT TICK for its reason; who is near is asked then.
 			if (UCataclysmHordeAscendant::Holds(this))
 			{
-				const FVector Aimed = Notice.Aim;
-				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used, Aimed]()
+				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used]()
 				{
-					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed);
+					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used);
 				}));
 			}
 		}

@@ -1107,7 +1107,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTurretsShotsTest,
 	"Cataclysm.SaboteurTreeEdit.ABoltTurretFiresForSynchronizedAndCoordinatedStrikeAndAnEffigyIsPassedOver")
 {
 	using namespace CataclysmSaboteurTreeEditTest;
-	// TWO BOLT TURRETS, 5 and 10 metres from the player, and an Effigy 1 metre away, which attacks nothing. SYNCHRONIZED'S
+	// TWO BOLT TURRETS, 5 and 9 metres from a creature their 10 metres reach, 15 and 22 from the player, and an Effigy 1
+	// metre from the player, which attacks nothing. SYNCHRONIZED'S
 	// ROW, no more than once a second: a Proximity Mine set off by hand is answered by the nearest turret to the mine with
 	// one blow at the creature that set it off; a second mine at once by none; one a second later by one again. THE CONTROL
 	// is the mine's own blow, measured with no row held. COORDINATED STRIKE'S ROW at 24%, once every 3 seconds: a hit on a
@@ -1122,8 +1123,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTurretsShotsTest,
 	const FVector East(TreeEditMetre, 0.0f, 0.0f);
 	const FVector North(0.0f, TreeEditMetre, 0.0f);
 	ACataclysmEnemyCharacter* Creature = TreeEditCreature(In.World, North * 20.0f);
-	ACataclysmMinion* Near = Player.IsUsable() ? TreeEditTurret(Player, East * 5.0f) : nullptr;
-	ACataclysmMinion* Far = Player.IsUsable() ? TreeEditTurret(Player, East * 10.0f) : nullptr;
+	ACataclysmMinion* Near = Player.IsUsable() ? TreeEditTurret(Player, North * 15.0f) : nullptr;
+	ACataclysmMinion* Far = Player.IsUsable() ? TreeEditTurret(Player, North * 20.0f + East * 9.0f) : nullptr;
 	ACataclysmMinion* Effigy = Player.IsUsable()
 		? ACataclysmMinion::Spawn(Player.Character, East * -1.0f, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Effigy"))
 		: nullptr;

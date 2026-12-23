@@ -166,6 +166,14 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * The way a free start points when it is aimed at the very place it is cast from: a trap's cast round the enemy that set
+	 * it off, or at its own place with nobody near. Ruled by the coordinating session 2026-12-23: from the trap through the
+	 * enemy, or, with no enemy, the way the player was aiming when the trap was placed. Read by `AimDirection` alone; zero, for
+	 * every other free start, leaves the user's own facing. Cleared when the use ends.
+	 */
+	FVector FreeRepeatFacing = FVector::ZeroVector;
+
+	/**
 	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
 	 *
 	 * - A row of the skill's own that names one: Compel's skill enchantment, "Compel can be cast through a creature you
@@ -385,6 +393,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float ScaledRadiusCm() const;
+
+	/**
+	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
+	 * ("30%-50% less area", "50-100 centimetres less far", Black Star's half width). WHAT LENGTHENS IT IS NOT COUNTED, so a
+	 * gadget that chooses an enemy by this never chooses one its skill falls short of. 2026-12-23. Nought for a shape that
+	 * reaches out to nobody.
+	 */
+	static float SurelyReachesCm(const AActor* User, const FCataclysmWeaponSkill& Skill);
 
 	/**
 	 * The flat reach a STRIKE gains from `melee_reach_metres` and

@@ -89,7 +89,8 @@ bool UCataclysmTriggeredSkill::FindSkillRowNamed(FName Named, const FString& Dam
 
 bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 									   float DamageShare, bool bPaysCost, const FVector* CastFrom, AActor* CastBy,
-									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf)
+									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf,
+									   const FVector* Facing)
 {
 	UCataclysmAbilitySystemComponent* System =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
@@ -128,6 +129,7 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 	// so nothing else reads it; see `UCataclysmSkillTemplate::bFreeRepeatHasOrigin`.
 	Template->bFreeRepeatHasOrigin = CastFrom != nullptr;
 	Template->FreeRepeatOrigin = CastFrom ? *CastFrom : FVector::ZeroVector;
+	Template->FreeRepeatFacing = Facing ? *Facing : FVector::ZeroVector;
 	// AND THE ACTOR IT IS CAST FROM, when the caller names one: the gadget. Ruled 2026-10-15; see
 	// `UCataclysmSkillTemplate::FreeRepeatCastBy`.
 	Template->FreeRepeatCastBy = CastBy;
