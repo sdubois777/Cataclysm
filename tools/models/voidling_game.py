@@ -48,7 +48,7 @@ def skin_material():
     colour = n.mix(colour, raw, flesh)
     colour = n.mix(colour, (0.005, 0.002, 0.006), n.fit(open_, 0.58, 0.15))
     n.set(Base_Color=colour, Roughness=n.fit(fine, 0.3, 0.7, 0.16, 0.44), Specular_IOR_Level=0.6)
-    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("MULTIPLY", throat, n.fit(wide, 0.35, 0.65, 0.02, 0.15)))
+    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("MULTIPLY", throat, n.fit(wide, 0.35, 0.65, 0.0, 0.07)))
     lines = n.bump(n.noise(1.1, 4, 0.55, (1, 1, 0.35)), 0.16)
     n.set(Normal=n.bump(veins, 0.12, lines))
     return n.material
@@ -114,7 +114,7 @@ def fine_skin(f):
     shade = f.shade(corners, away)
     corners = corners + away * lift[:, None]
     layers = {"open": np.clip(shade - 0.5 * np.clip(0.55 - sinew, 0, 1), 0, 1), "flesh": inside, "pale": pale,
-              "throat": np.clip((deep - 13) / 9, 0, 1) * inside, "tip": np.zeros(len(corners))}
+              "throat": np.clip((deep - 16) / 8, 0, 1) * inside, "tip": np.zeros(len(corners))}
     return pieces.Fine(corners, faces, layers, "skin")
 
 

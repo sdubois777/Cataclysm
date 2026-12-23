@@ -26,9 +26,13 @@ MOUTH_WIDE, MOUTH_HIGH = 23.0, 15.5
 
 
 def joints_from(path) -> dict[str, np.ndarray]:
-    """Joint places from a file written outside the repository; its y is turned round, as Unreal's is the other way."""
+    """Joint places from a file written outside the repository; its y is turned round, as Unreal's is the other way.
+
+    Only the joints the body today has a bone for: the skeleton names more, but a point that hangs on one of those stays
+    behind when the body moves. The places of the others are kept under `more/<name>`, to shape things after them.
+    """
     rows = json.loads(pathlib.Path(path).read_text())
-    return {row["name"]: np.array([row["pos"][0], -row["pos"][1], row["pos"][2]]) for row in rows}
+    return {("" if row.get("in_body", True) else "more/") + row["name"]: np.array([row["pos"][0], -row["pos"][1], row["pos"][2]]) for row in rows}
 
 
 def mouth_axes():
@@ -64,7 +68,7 @@ class Piece:
 def mouth_hollow():
     """The two hollows of the mouth: the wide one the teeth stand in and the throat below it."""
     out, _, _ = mouth_axes()
-    return (Ball(MOUTH_MIDDLE - out * 6, (MOUTH_WIDE * 0.92, MOUTH_HIGH * 0.92, 15), (MOUTH_TILT, 0, 0)),
+    return (Ball(MOUTH_MIDDLE - out * 6, (MOUTH_WIDE * 0.84, MOUTH_HIGH * 0.86, 14), (MOUTH_TILT, 0, 0)),
             Ball(MOUTH_MIDDLE - out * 17, (10, 7, 9), (MOUTH_TILT, 0, 0)))
 
 
@@ -77,7 +81,7 @@ def skin(j) -> Field:
     f.add(Ball((0, 1, 110), (20, 15, 14)), 8, "spine_02")
     f.add(Ball((0, 5, 121), (25, 17, 17)), 8, "spine_03")
     f.add(Ball((-3, 13, 128), (19, 12, 13)), 8, "spine_03")
-    f.add(Ball((0, 0, 131), (23, 16, 10)), 7, "neck_01")
+    f.add(Ball((0, -1, 130), (25, 17.5, 11)), 7, "neck_01")
     f.add(Ball((-1, 9, 139), (23, 9.5, 13), (-28, 0, 0)), 6, "head")
     f.add(Ball((-9, 14, 137), (9, 8, 9)), 4, "head")
     for x, y, z, r, long in ((9, -11, 88, 6.5, 11), (-3, -12, 83, 5, 10), (-11, -7, 86, 4.5, 8), (15, 2, 84, 6, 9)):
@@ -120,7 +124,7 @@ def skin(j) -> Field:
         row = [(-20 + k * 0.4, 5, z + 2), (-23.5 + k * 0.5, -5, z), (-19 + k * 0.5, -14.5, z - 3.4), (-10 - k * 0.9, -17.5 + 0.7 * k, z - 6)]
         f.add(Tube(spline(row[: 4 if k % 2 else 3], 12), np.linspace(2.0, 0.8, 12)), 1.5, "spine_02" if k > 1 else "spine_03")
     # the lip stands out over the chest: a groove below it
-    f.cut(Tube(lip(np.linspace(np.pi * 0.98, np.pi * 2.02, 20), 1.16, 8.5), 4.2), 3.5)
+    f.cut(Tube(lip(np.linspace(np.pi * 0.98, np.pi * 2.02, 20), 1.24, 8.5), 3.6), 3.0)
     # folds of the belly that hang over each other
     for x, y, z, wide, turn in ((4, -13, 99, 13, 8), (-2, -14, 91, 12, -10), (8, -12, 84, 10, 14)):
         f.add(Ball((x, y, z), (wide, 6.5, 5.0), (24, turn, 0)), 2.2, "spine_01" if z > 88 else "pelvis")
@@ -223,7 +227,7 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         if any(np.linalg.norm(p - q) < r * 1.6 + 2 for q, r in taken):
             p, _ = f.hit(np.array((0, 7, 116)) + way * 60, -way)
         long = rng.uniform(40, 74)
-        pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.45, 1.0), None, 1.0))
+        pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.7, 1.15), None, 1.0))
     # and from the hips, between and round the legs
     count = int(rng.integers(8, 11))
     for k in range(count):
@@ -245,13 +249,15 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         way = out + (np.cos(a) * side + np.sin(a) * back) * 0.5
         row = [p + way * t * 26 + side * 3.0 * np.sin(t * 5 + a) * t + back * 3.0 * np.cos(t * 4 + a) * t for t in np.linspace(0, 1, 9)]
         pieces.append(Piece("tentacle", p, way, 1.5, 0.0, "neck_01", spline(row, 40), [], 0.5))
-    # FINGERS: along the skeleton's own finger bones, so they grip as the fingers did
+    # FINGERS: along the skeleton's own finger joints, on their bones or on the hand where the body has none
     for s in ("l", "r"):
         hand = j[f"hand_{s}"]
         arm_thick = 1.18 if s == "r" else 0.95
         for finger in FINGERS:
             names = [n for n in (f"{finger}_0{k}_{s}" for k in (1, 2, 3)) if n in j]
-            row = [hand + (j[names[0]] - hand) * 0.3] + [j[n] for n in names]
+            more = [j[f"more/{finger}_0{k}_{s}"] for k in (1, 2, 3) if f"more/{finger}_0{k}_{s}" in j]
+            spots = [j[n] for n in names] + more
+            row = [hand + (spots[0] - hand) * 0.3, *spots]
             way = row[-1] - row[-2]
             way = way / np.linalg.norm(way)
             long = 21.0 * rng.uniform(0.7, 1.3) * (0.7 if finger == "thumb" else 1)
@@ -263,6 +269,6 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
                 row.append(end)
             hung = [(Cone(row[0], row[1], 1, 1), f"hand_{s}")]
             hung += [(Cone(j[a], j[b], 1, 1), a) for a, b in zip(names, names[1:], strict=False)]
-            hung += [(Tube(row[len(names):], 1), names[-1])]
-            pieces.append(Piece("tentacle", row[0], way, 2.1 * arm_thick, 0.0, None, spline(row, 40), hung, 0.0))
+            hung += [(Tube(row[len(names):], 1), names[-1])] if names else []
+            pieces.append(Piece("tentacle", row[0], way, 2.1 * arm_thick, 0.0, None, spline(row, 40), hung, 0.3))
     return pieces
