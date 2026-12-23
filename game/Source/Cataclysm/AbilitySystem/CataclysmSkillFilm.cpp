@@ -1,14 +1,16 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
-#include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmSkillFilm.h"
 
 #if !UE_BUILD_SHIPPING
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
-#include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmRemains.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -39,6 +41,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Materials/MaterialInterface.h"
@@ -60,9 +63,12 @@
 #endif
 
 /**
- * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays a Demonic weapon's five skills on a dungeon floor by pressing their
+ * `-CataclysmSkillFilm=<folder>`: DEVELOPMENT ONLY. Plays a weapon's skills on a dungeon floor by pressing their
  * keys, saves a picture of every second frame, and quits. `tools/skill_film.py` starts it and joins the pictures into films.
  * Written 2026-12-22, because the owner judges these effects in movement.
+ *
+ * THE WEAPON is `-CataclysmSkillFilmWeapon=`, the Dagger without it, and its damage type `-CataclysmSkillFilmType=`, Demonic without it.
+ * Demonic's scenes stand here; another type's stand in a file of its own, which gives them to `FTakesOf`.
  *
  * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
  * those over an enemy's warning on the ground; and `close`, as `after` with the camera as near as the wheel brings it.
@@ -74,7 +80,7 @@
  *
  * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
  * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
- * The enemies stand still and do not die, and the interface is taken away. The rest is the game: its floor, its light, its
+ * The enemies stand still and do not die unless a scene says so, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
 namespace CataclysmSkillFilm
@@ -86,7 +92,6 @@ namespace CataclysmSkillFilm
 	constexpr int32 NearFramesPerSecond = 90;
 	/** Between two takes, so that the last one's burning ground has gone and its skill is ready again. */
 	constexpr float RestSeconds = 13.0f;
-	constexpr float PressSeconds = 0.3f;
 	constexpr float HeldSeconds = 0.1f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -100,48 +105,18 @@ namespace CataclysmSkillFilm
 	};
 	const TCHAR* const ModeNames[] = {TEXT("before"), TEXT("after"), TEXT("warned"), TEXT("close")};
 
-	/** One thing the player does in a take. */
-	struct FAct
+	/** Every damage type's scenes. */
+	TArray<TPair<FString, FMakeTakes>>& TakesByType()
 	{
-		float At = 0.0f;
-		/** The key pressed, or `BasicAttack` for a swing at the nearest enemy, or `None` to walk to `Where`. */
-		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
-		/** Where the cursor points, or where the walk goes, in cm from the middle of the scene. */
-		FVector2D Where = FVector2D::ZeroVector;
-		/** How long a walk lasts. */
-		float WalkSeconds = 0.0f;
-	};
+		static TArray<TPair<FString, FMakeTakes>> All;
+		return All;
+	}
 
-	/** Where an enemy stands, and which way it looks. */
-	struct FStand
+	FTakesOf::FTakesOf(const TCHAR* DamageType, FMakeTakes Make)
 	{
-		FVector2D At = FVector2D::ZeroVector;
-		float Yaw = 0.0f;
-	};
+		TakesByType().Emplace(DamageType, Make);
+	}
 
-	struct FTake
-	{
-		const TCHAR* Name = nullptr;
-		float Seconds = 0.0f;
-		FVector2D PlayerAt = FVector2D::ZeroVector;
-		/** The middle of the warning drawn in the third mode. */
-		FVector2D WarningAt = FVector2D::ZeroVector;
-		TArray<FStand> Enemies;
-		TArray<FAct> Acts;
-		/** The enchantment the user wears in it, a row of `game/Data/EnchantmentsPositive.csv`, or null. */
-		const TCHAR* Wears = nullptr;
-		/** The drawback on that helm, a row of `game/Data/EnchantmentsNegative.csv`, or null. */
-		const TCHAR* Suffers = nullptr;
-		/** The passive node the user holds in it, with its first option when it has several, or null. */
-		const TCHAR* Holds = nullptr;
-		/** How many gems of 50% area of effect are in that helm. */
-		int32 AreaGems = 0;
-		/** The skill whose true reach is drawn as a thin ring on the floor round `RingAt`, or none. */
-		ECataclysmAbilitySlot RingOf = ECataclysmAbilitySlot::None;
-		FVector2D RingAt = FVector2D::ZeroVector;
-	};
-
-	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */
 	void AddAtThreeSizes(TArray<FTake>& All, const TCHAR* What, FTake Take, std::initializer_list<FStand> Enemies,
 						 std::initializer_list<FAct> Acts)
 	{
@@ -158,8 +133,8 @@ namespace CataclysmSkillFilm
 		}
 	}
 
-	/** RIGHT IN THE PICTURE IS +Y. The scenes of one weapon: `-CataclysmSkillFilmWeapon=`, the Dagger without it. */
-	TArray<FTake> Takes(const FString& Weapon)
+	/** RIGHT IN THE PICTURE IS +Y. The scenes of one Demonic weapon, or none for a weapon without scenes. */
+	TArray<FTake> DemonicTakes(const FString& Weapon)
 	{
 		using ESlot = ECataclysmAbilitySlot;
 		using FAt = FVector2D;
@@ -353,6 +328,10 @@ namespace CataclysmSkillFilm
 				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
 			return All;
 		}
+		if (Weapon != TEXT("Dagger"))
+		{
+			return TArray<FTake>();
+		}
 		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
 		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
@@ -426,6 +405,7 @@ namespace CataclysmSkillFilm
 			 FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
 		return All;
 	}
+	const FTakesOf Demonic(TEXT("Demonic"), &DemonicTakes);
 
 	struct FRun
 	{
@@ -575,6 +555,11 @@ namespace CataclysmSkillFilm
 				Widget->RemoveFromParent();
 			}
 		}
+		// NOR WHAT AN ENEMY THAT DIED DROPPED.
+		for (TActorIterator<ACataclysmDroppedItem> Dropped(World); Dropped; ++Dropped)
+		{
+			Dropped->Destroy();
+		}
 		// AND WHAT IS PAINTED RATHER THAN BUILT OF WIDGETS: the skill bar, the pools and the damage figures.
 		APlayerController* Controller = World->GetFirstPlayerController();
 		if (AHUD* Painted = Controller ? Controller->GetHUD() : nullptr)
@@ -596,6 +581,17 @@ namespace CataclysmSkillFilm
 			}
 		}
 		Run.Staged.Reset();
+		if (Take.bStartsEmpty)
+		{
+			for (TActorIterator<ACataclysmMinion> Left(Run.World.Get()); Left; ++Left)
+			{
+				Left->Destroy();
+			}
+			for (TActorIterator<ACataclysmRemainsMarker> Left(Run.World.Get()); Left; ++Left)
+			{
+				Left->Destroy();
+			}
+		}
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
@@ -604,21 +600,21 @@ namespace CataclysmSkillFilm
 		{
 			FActorSpawnParameters Parameters;
 			Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			UClass* const Kind = One.Kind ? One.Kind() : ACataclysmImpCharacter::StaticClass();
 			const float HalfHeight =
-				GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmImpCharacter>(
-				ACataclysmImpCharacter::StaticClass(), Spot(Run, One.At, HalfHeight), FRotator(0.0f, One.Yaw, 0.0f),
-				Parameters);
+				GetDefault<ACataclysmEnemyCharacter>(Kind)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(
+				Kind, Spot(Run, One.At, HalfHeight), FRotator(0.0f, One.Yaw, 0.0f), Parameters);
 			if (!Enemy)
 			{
 				Quit(false, TEXT("an enemy could not be made"));
 				return false;
 			}
-			// IT STANDS STILL, DOES NOT DIE AND EVADES NOTHING, so both films of a skill show the same scene.
+			// IT STANDS STILL, DOES NOT DIE UNLESS ITS SCENE SAYS SO AND EVADES NOTHING, so both films of a skill show the same scene.
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-			Enemy->SetHealth(100000000.0f);
+			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{
 				Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
@@ -786,8 +782,9 @@ namespace CataclysmSkillFilm
 		ACataclysmEnemyCharacter* Nearest = nullptr;
 		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
 		{
-			if (One.IsValid() && (!Nearest || FVector::DistSquared2D(One->GetActorLocation(), From)
-										   < FVector::DistSquared2D(Nearest->GetActorLocation(), From)))
+			if (One.IsValid() && !UCataclysmSkillEffects::IsDead(One.Get())
+				&& (!Nearest || FVector::DistSquared2D(One->GetActorLocation(), From)
+									< FVector::DistSquared2D(Nearest->GetActorLocation(), From)))
 			{
 				Nearest = One.Get();
 			}
@@ -878,6 +875,18 @@ namespace CataclysmSkillFilm
 		return !bWasFilming;
 	}
 
+	/** Puts this row of this weapon on its key, or ends the film. */
+	bool Assign(ACataclysmPlayerState& State, ECataclysmAbilitySlot Slot, const FString& Row)
+	{
+		FString Refused;
+		if (!State.AssignSkill(Slot, FName(*Row), Refused))
+		{
+			Quit(false, FString::Printf(TEXT("%s was refused: %s"), *Row, *Refused));
+			return false;
+		}
+		return true;
+	}
+
 	bool Begin(FRun& Run, UWorld& World, ACataclysmDungeonGameMode& GameMode, ACataclysmPlayerCharacter& Player)
 	{
 		Run.World = &World;
@@ -885,13 +894,27 @@ namespace CataclysmSkillFilm
 		ACataclysmPlayerState* State = Player.GetPlayerState<ACataclysmPlayerState>();
 		FString Weapon = TEXT("Dagger");
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWeapon="), Weapon);
+		FString Type = TEXT("Demonic");
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmType="), Type);
+		for (const TPair<FString, FMakeTakes>& One : TakesByType())
+		{
+			if (One.Key == Type)
+			{
+				Run.Takes.Append(One.Value(Weapon));
+			}
+		}
+		if (Run.Takes.IsEmpty())
+		{
+			Quit(false, FString::Printf(TEXT("there are no scenes of the %s %s"), *Type, *Weapon));
+			return false;
+		}
 		FString Refused;
 		if (!State
 			|| !State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(), UCataclysmItemModifiers::LoadBaseTable(),
-										*Weapon, TEXT("Demonic"), Refused)
+										*Weapon, *Type, Refused)
 			|| !Player.ApplyCreationChoice())
 		{
-			Quit(false, FString::Printf(TEXT("the Demonic %s was refused: %s"), *Weapon, *Refused));
+			Quit(false, FString::Printf(TEXT("the %s %s was refused: %s"), *Type, *Weapon, *Refused));
 			return false;
 		}
 		// A SECOND DAGGER, to see the left hand strike.
@@ -899,7 +922,7 @@ namespace CataclysmSkillFilm
 		{
 			FCataclysmItem Second;
 			Second.Base = FName(TEXT("Weapon_Dagger"));
-			Second.DamageTypes = {FName(TEXT("Demonic"))};
+			Second.DamageTypes = {FName(*Type)};
 			FCataclysmItem Off;
 			FCataclysmItem AlsoOff;
 			ECataclysmGearSlot Into;
@@ -913,10 +936,8 @@ namespace CataclysmSkillFilm
 		};
 		for (const TPair<ECataclysmAbilitySlot, const TCHAR*>& Key : Keys)
 		{
-			const FString Row = FString::Printf(TEXT("Demonic_%s_%s"), *Weapon, Key.Value);
-			if (!State->AssignSkill(Key.Key, FName(*Row), Refused))
+			if (!Assign(*State, Key.Key, FString::Printf(TEXT("%s_%s_%s"), *Type, *Weapon, Key.Value)))
 			{
-				Quit(false, FString::Printf(TEXT("%s was refused: %s"), *Row, *Refused));
 				return false;
 			}
 		}
@@ -924,18 +945,27 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
-		Run.Takes = Takes(Weapon);
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{
 			TArray<FString> Names;
 			Wanted.ParseIntoArray(Names, TEXT(","));
-			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
-			if (Run.Takes.IsEmpty())
+			for (const FString& Name : Names)
 			{
-				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmTakes=%s names no take"), *Wanted));
-				return false;
+				if (!Run.Takes.ContainsByPredicate([&Name](const FTake& Take) { return Name == Take.Name; }))
+				{
+					Quit(false, FString::Printf(TEXT("the %s %s has no scene called %s"), *Type, *Weapon, *Name));
+					return false;
+				}
 			}
+			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
+		}
+		// THE TYPE'S AURA, WHICH EVERY WEAPON HAS, only for scenes that press its key.
+		const auto UsesTheAura = [](const FTake& Take)
+		{ return Take.Acts.ContainsByPredicate([](const FAct& Act) { return Act.Slot == ECataclysmAbilitySlot::Aura; }); };
+		if (Run.Takes.ContainsByPredicate(UsesTheAura) && !Assign(*State, ECataclysmAbilitySlot::Aura, Type + TEXT("_All_Aura")))
+		{
+			return false;
 		}
 		Run.bReady = true;
 		return true;

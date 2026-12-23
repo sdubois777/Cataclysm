@@ -3,10 +3,17 @@
     python tools/skill_film.py run <worktree root> <a new or empty folder>
     python tools/skill_film.py join <a folder a run filled>        # the films again, without the game
     python tools/skill_film.py show <worktree root> <a new or empty folder>    # one film: all of it, then all of it closer
+    python tools/skill_film.py parts <worktree root> <a new or empty folder> <a film's list>    # one film of any damage type's weapons
 
 `show` plays every skill with its own effect and movement at the game's camera, and right after it the same skill with the camera as
 near as the wheel brings it and at a third of the speed; at the end the player strikes while it walks sideways and backward. One MP4,
 `films/the_dagger.mp4`, of under a minute.
+
+`parts` joins the seconds that a JSON file names, in its order, from the scenes of one damage type and any of its weapons:
+    {"type": "Death", "file": "death_1", "at_most": 30, "parts": [
+        {"weapon": "Dagger", "take": "wraith_knife", "says": "Wraith Knife", "mode": "after", "from": 0.2, "to": 2.0}]}
+A part of the mode `close` shows at a third of the speed. A list that is longer than its `at_most` seconds is refused before the game
+starts. The game is started once for each weapon.
 
 THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. When the files of `STONE` are in the worktree (git ignores
 them), `show` lays that stone on floor and walls for the film.
@@ -24,6 +31,7 @@ their files they draw nothing, so a run is refused when those are missing.
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import shutil
 import subprocess
@@ -186,6 +194,74 @@ def near(there: list[pathlib.Path], take: str) -> list[pathlib.Path]:
             if start * NEAR_PICTURES_A_SECOND <= int(one.stem) <= end * NEAR_PICTURES_A_SECOND]
 
 
+def seconds_shown(part: dict) -> float:
+    """How long a part of a film's list is on the screen."""
+    return (part["to"] - part["from"]) * (NEAR_PICTURES_A_SECOND / PICTURES_A_SECOND if part["mode"] == "close" else 1)
+
+
+def join_parts(folder: pathlib.Path, film: dict) -> bool:
+    """The film of a list, from the pictures in `<folder>/<weapon>`. False when a picture is missing or the file stays too large."""
+    joined = folder / "joined"
+    shutil.rmtree(joined, ignore_errors=True)
+    joined.mkdir(parents=True)
+    count = 0
+    for part in film["parts"]:
+        rate = NEAR_PICTURES_A_SECOND if part["mode"] == "close" else PICTURES_A_SECOND
+        for n in range(round(part["from"] * rate), round(part["to"] * rate)):
+            one = folder / part["weapon"] / part["mode"] / part["take"] / f"{n:04d}.png"
+            if not one.is_file():
+                print(f"{part['weapon']}, {part['take']}, {part['mode']}: no picture at {n / rate:.2f} s. No film.")
+                return False
+            with Image.open(one) as picture:
+                whole = picture.convert("RGB")
+            ImageDraw.Draw(whole).text((20, 14), part["says"], fill="white", font=letters(30), stroke_width=2, stroke_fill="black")
+            whole.save(joined / f"{count:05d}.png", compress_level=1)
+            count += 1
+    (folder / "films").mkdir(exist_ok=True)
+    print(f"{count / PICTURES_A_SECOND:.1f} seconds")
+    return joined_film(joined, folder / "films" / f"{film['file']}.mp4")
+
+
+def joined_film(joined: pathlib.Path, mp4: pathlib.Path) -> bool:
+    """The numbered pictures of a folder as one MP4."""
+    return first_small_enough(mp4, MP4_QUALITY, lambda crf: ffmpeg(
+        "-framerate", str(PICTURES_A_SECOND), "-i", str(joined / "%05d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)))
+
+
+def run_parts(root: pathlib.Path, folder: pathlib.Path, film: dict) -> int:
+    """Plays what a film's list needs, one game for each weapon, and joins it."""
+    lasts = sum(seconds_shown(part) for part in film["parts"])
+    if lasts > film["at_most"]:
+        print(f"The film would last {lasts:.1f} seconds, and its list allows {film['at_most']}")
+        return 2
+    if not a_folder_of_its_own(folder):
+        return 2
+    done = True
+    for weapon in dict.fromkeys(part["weapon"] for part in film["parts"]):
+        its = [part for part in film["parts"] if part["weapon"] == weapon]
+        modes, takes = (tuple(dict.fromkeys(part[what] for part in its)) for what in ("mode", "take"))
+        for mode in modes:
+            for take in takes:
+                (folder / weapon / mode / take).mkdir(parents=True)
+        log = play(root, folder / weapon, modes, ",".join(takes),
+                   f"-CataclysmSkillFilmType={film['type']} -CataclysmSkillFilmWeapon={weapon}")
+        print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line and "BODY" not in line))
+        done = done and "SKILL FILM: done" in log
+    return 0 if join_parts(folder, film) and done else 1
+
+
+def a_folder_of_its_own(folder: pathlib.Path) -> bool:
+    """Whether pictures may go there: outside the repository, and nothing in it yet."""
+    if not outside_the_repository(folder):
+        print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
+        return False
+    if folder.exists() and any(folder.iterdir()):
+        print(f"{folder} is not empty; a run needs a folder of its own")
+        return False
+    return True
+
+
 def show(folder: pathlib.Path) -> bool:
     """Each take at the game's camera, and after it the same near and slower."""
     joined = folder / "joined" / "all"
@@ -206,24 +282,16 @@ def show(folder: pathlib.Path) -> bool:
                 whole.save(joined / f"{count:05d}.png", compress_level=1)
                 count += 1
     (folder / "films").mkdir(exist_ok=True)
-    mp4 = folder / "films" / "the_dagger.mp4"
     print(f"{count / PICTURES_A_SECOND:.1f} seconds")
-    return first_small_enough(mp4, MP4_QUALITY, lambda crf: ffmpeg(
-        "-framerate", str(PICTURES_A_SECOND), "-i", str(joined / "%05d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)))
+    return joined_film(joined, folder / "films" / "the_dagger.mp4")
 
 
 def run(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...] = MODES) -> int:
-    if not outside_the_repository(folder):
-        print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
+    if not a_folder_of_its_own(folder):
         return 2
     lacking = [pack for pack in OLDER_PACKS if not (root / "game" / "Content" / pack).is_file()]
     if lacking and "before" in modes:
         print(f"Without {', '.join(lacking)} the film before would show less than the game draws today")
-        return 2
-    folder.mkdir(parents=True, exist_ok=True)
-    if any(folder.iterdir()):
-        print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
     for mode in modes:
         for take in (*TAKES, WALKING):
@@ -237,14 +305,18 @@ def run(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...] = MODES
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     what = parser.add_subparsers(dest="what", required=True)
-    for word in ("run", "show"):
+    for word in ("run", "show", "parts"):
         one = what.add_parser(word)
         one.add_argument("root", type=pathlib.Path)
         one.add_argument("folder", type=pathlib.Path)
+        if word == "parts":
+            one.add_argument("list", type=pathlib.Path)
     what.add_parser("join").add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     if asked.what == "join":
         return join(asked.folder.resolve())
+    if asked.what == "parts":
+        return run_parts(asked.root.resolve(), asked.folder.resolve(), json.loads(asked.list.read_text(encoding="utf-8")))
     return run(asked.root.resolve(), asked.folder.resolve(), SHOWN if asked.what == "show" else MODES)
 
 
