@@ -2,22 +2,26 @@
 
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
+#include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
-#include "AbilitySystem/CataclysmParticleEffect.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
+#include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
-#include "Cataclysm.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
-#include "Engine/AssetManager.h"
-#include "Engine/StreamableManager.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
-#include "Misc/App.h"
-#include "Misc/PackageName.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -114,24 +118,10 @@ namespace CataclysmSkillVisualsFile
 	FCataclysmSkillVisuals::FScopedTestAnswer* TestAnswer = nullptr;
 	bool bTestAnswerLoads = false;
 
-	/** The effect at a path, asked of the disk once and kept, or null when it did not load. */
+	/** The effect at a path, or null when there is none or it is not here yet. */
 	UNiagaraSystem* SystemAt(const TCHAR* Path)
 	{
-		static TMap<FName, TWeakObjectPtr<UNiagaraSystem>> Known;
-		if (const TWeakObjectPtr<UNiagaraSystem>* Before = Known.Find(FName(Path)))
-		{
-			return Before->Get();
-		}
-		const bool bWasThere = FindObject<UNiagaraSystem>(nullptr, Path) != nullptr;
-		UNiagaraSystem* System = Cast<UNiagaraSystem>(FCataclysmParticleEffect::Load(Path));
-		if (System)
-		{
-			UE_CLOG(!bWasThere, LogCataclysm, Log, TEXT("LOOKS: %s was loaded at its first use"), Path);
-			// KEPT ALIVE, as `UCataclysmStrikeEffect` keeps its system: nothing else refers to it.
-			System->AddToRoot();
-		}
-		Known.Add(FName(Path), System);
-		return System;
+		return FCataclysmReadyAssets::Get<UNiagaraSystem>(Path);
 	}
 
 	/** The effects of each path playing now, oldest first. */
@@ -209,19 +199,18 @@ bool FCataclysmSkillVisuals::HasOwn(FName SkillRow)
 		return false;
 	}
 	bool bHasRows = false;
+	bool bAll = true;
 	for (const FCataclysmSkillVisual& Visual : Rows)
 	{
 		if (SkillRow != FName(Visual.SkillRow))
 		{
 			continue;
 		}
+		// EACH IS ASKED FOR, so that what is not here yet comes for the next use.
 		bHasRows = true;
-		if (TestAnswer ? !bTestAnswerLoads : SystemAt(Visual.Path) == nullptr)
-		{
-			return false;
-		}
+		bAll &= TestAnswer ? bTestAnswerLoads : SystemAt(Visual.Path) != nullptr;
 	}
-	return bHasRows;
+	return bHasRows && bAll;
 }
 
 TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows)
@@ -263,42 +252,27 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> SkillRows
 	return Files;
 }
 
-void FCataclysmSkillVisuals::LoadInTheBackground(TConstArrayView<FName> SkillRows)
+TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 {
-	// A GAME THAT DRAWS NOTHING SHOWS NONE OF IT: the automation tests put weapons into hands thousands of times.
-	if (!FApp::CanEverRender())
-	{
-		return;
-	}
-	TArray<FSoftObjectPath> Wanted;
-	for (const FString& File : FilesOf(SkillRows))
-	{
-		const FSoftObjectPath Path(File);
-		if (!Path.ResolveObject() && FPackageName::DoesPackageExist(Path.GetLongPackageName()))
-		{
-			Wanted.Add(Path);
-		}
-	}
-	if (Wanted.IsEmpty())
-	{
-		return;
-	}
-	const double Asked = FPlatformTime::Seconds();
-	UAssetManager::GetStreamableManager().RequestAsyncLoad(Wanted, FStreamableDelegate::CreateLambda([Wanted, Asked]()
-	{
-		int32 Kept = 0;
-		for (const FSoftObjectPath& Path : Wanted)
-		{
-			if (UObject* Loaded = Path.ResolveObject())
-			{
-				// KEPT, as the first use keeps it.
-				Loaded->AddToRoot();
-				++Kept;
-			}
-		}
-		UE_LOG(LogCataclysm, Log, TEXT("LOOKS: %d of %d files are ready, %.2f s after the weapon came into the hand"), Kept,
-			   Wanted.Num(), FPlatformTime::Seconds() - Asked);
-	}));
+	TArray<FString> Files = {UCataclysmCastEffect::SystemAssetPath,		 UCataclysmGroundEffect::SystemAssetPath,
+			UCataclysmImpactEffect::SystemAssetPath,	 UCataclysmProjectileEffect::SystemAssetPath,
+			UCataclysmStrikeEffect::SystemAssetPath,	 FCataclysmFallingArrow::MeshPath,
+			FCataclysmShotModels::BoulderPath,			 FCataclysmShotModels::PotionBottlePath,
+			FCataclysmShotModels::SwordPath,			 FCataclysmShotModels::CometPath,
+			ACataclysmTelegraphMarker::HazardMaterialPath,
+			TEXT("/Game/Data/DT_ElementVisuals.DT_ElementVisuals"),
+			TEXT("/Game/Data/DT_StatusEffects.DT_StatusEffects"),
+			UCataclysmDropRoll::EnemyDropTableAssetPath,
+			UCataclysmDropRoll::GoldTableAssetPath};
+	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
+	return Files;
+}
+
+void FCataclysmSkillVisuals::LoadAhead(TConstArrayView<FName> SkillRows, bool bWait)
+{
+	TArray<FString> Files = FilesForAnyWeapon();
+	Files.Append(FilesOf(SkillRows));
+	FCataclysmReadyAssets::LoadAhead(Files, bWait);
 }
 
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)

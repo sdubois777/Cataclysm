@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "Components/CapsuleComponent.h"
@@ -10,20 +11,16 @@
 #include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "UObject/StrongObjectPtr.h"
 
 namespace CataclysmSkillBodiesFile
 {
-	/** Asked of the disk once and kept. */
 	UMaterialInterface* Embers()
 	{
-		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, FCataclysmSkillBodies::EmbersPath));
-		return Kept.Get();
+		return FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmSkillBodies::EmbersPath);
 	}
 	UMaterialInterface* HeatMaterial()
 	{
-		static const TStrongObjectPtr<UMaterialInterface> Kept(LoadObject<UMaterialInterface>(nullptr, FCataclysmSkillBodies::HeatPath));
-		return Kept.Get();
+		return FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmSkillBodies::HeatPath);
 	}
 
 	void Colour(UMaterialInstanceDynamic& Paint, FName DamageType)

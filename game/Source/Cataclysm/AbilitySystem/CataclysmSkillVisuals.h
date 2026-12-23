@@ -90,10 +90,17 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<FString> FilesOf(TConstArrayView<FName> SkillRows);
 
 	/**
-	 * Loads those while the game runs on. Asked when a weapon comes into the hand, because the first use of each skill
-	 * loaded them and stopped the game for it (0.4 seconds more on the first frame of a fight, measured 2026-12-22).
+	 * What any weapon's fight may need: the shared effects, the models that fly, the enemies' marked ground, every weapon's
+	 * own model, and four tables. The tables are here because each was read from the disk in the middle of a fight, the
+	 * drops' and the gold's at the first death (up to 0.07 seconds, measured 2026-12-22).
 	 */
-	static void LoadInTheBackground(TConstArrayView<FName> SkillRows);
+	static TArray<FString> FilesForAnyWeapon();
+
+	/**
+	 * Loads both. Asked when a weapon comes into the hand, because a use never waits for its picture
+	 * (`FCataclysmReadyAssets`). `bWait` as there.
+	 */
+	static void LoadAhead(TConstArrayView<FName> SkillRows, bool bWait);
 
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);

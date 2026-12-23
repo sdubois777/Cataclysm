@@ -77,7 +77,8 @@ def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes
     log = folder / "film.log"
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        # A FILM WAITS for what it shows; the game does not (`FCataclysmReadyAssets`), and would leave out the first use's.
+        f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

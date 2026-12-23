@@ -509,13 +509,14 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 		return 0;
 	}
 
-	// WHAT THEY LOOK LIKE IS LOADED NOW, while nothing waits for it.
+	// WHAT THEY LOOK LIKE IS LOADED NOW, before the first use asks for it. Before the level's first frame the game waits
+	// until it is here.
 	TArray<FName> Looks;
 	for (const FCataclysmWeaponSkill& Skill : AvailableSkills)
 	{
 		Looks.Add(Skill.RowName.IsNone() ? Skill.LooksName : Skill.RowName);
 	}
-	FCataclysmSkillVisuals::LoadInTheBackground(Looks);
+	FCataclysmSkillVisuals::LoadAhead(Looks, /*bWait=*/GetWorld() && GetWorld()->GetTimeSeconds() <= 0.0);
 
 	int32 Filled = 0;
 	GrantedIn = AbilitySystem;

@@ -439,6 +439,15 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	TestTrue(TEXT("the material a body falls to ash with"), Files.Contains(FCataclysmSkillBodies::EmbersPath));
 	TestTrue(TEXT("the outline"), Files.Contains(FCataclysmSkillBodies::HeatPath));
 	TestTrue(TEXT("the ground"), Files.Contains(UCataclysmGroundEffect::OwnSystemPathFor(TEXT("Demonic"))));
+	const TArray<FString> Any = FCataclysmSkillVisuals::FilesForAnyWeapon();
+	TestTrue(TEXT("whatever the weapon, the dagger's own model"),
+			 Any.Contains(TEXT("/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger.SM_Dagger")));
+	for (const FString& File : Any)
+	{
+		// The tables are ours, so a wrong name among them is a fault wherever this runs.
+		TestTrue(*FString::Printf(TEXT("the table %s is there"), *File),
+				 !File.StartsWith(TEXT("/Game/Data/")) || FSoftObjectPath(File).TryLoad() != nullptr);
+	}
 	const FName Undrawn[] = {TEXT("War_Sword_Heavy"), NAME_None};
 	TestEqual(TEXT("a skill without looks of its own asks for none"), FCataclysmSkillVisuals::FilesOf(Undrawn).Num(), 0);
 	return true;

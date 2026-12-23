@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 
 #include "Animation/AnimSequence.h"
 #include "HAL/IConsoleManager.h"
@@ -67,18 +68,17 @@ bool FCataclysmSkillMovements::HasOwn(FName SkillRow)
 		return false;
 	}
 	bool bAny = false;
+	bool bAll = true;
 	for (const FCataclysmSkillMovement& Row : Table())
 	{
 		if (SkillRow == Row.SkillRow)
 		{
-			if (!ClipAt(Row.Path))
-			{
-				return false;
-			}
+			// EACH IS ASKED FOR, so that what is not here yet comes for the next use.
 			bAny = true;
+			bAll &= ClipAt(Row.Path) != nullptr;
 		}
 	}
-	return bAny;
+	return bAny && bAll;
 }
 
 const FCataclysmSkillMovement* FCataclysmSkillMovements::Find(FName SkillRow, ECataclysmMovementPart Part, int32 Turn)
@@ -96,20 +96,5 @@ const FCataclysmSkillMovement* FCataclysmSkillMovements::Find(FName SkillRow, EC
 
 UAnimSequence* FCataclysmSkillMovements::ClipAt(const TCHAR* Path)
 {
-	static TMap<FName, TWeakObjectPtr<UAnimSequence>> Known;
-	if (const TWeakObjectPtr<UAnimSequence>* Before = Known.Find(FName(Path)))
-	{
-		return Before->Get();
-	}
-	// ASKED FIRST WHETHER IT IS THERE, so a checkout without the clips logs no warning for each.
-	const FString Package = FSoftObjectPath(Path).GetLongPackageName();
-	UAnimSequence* Clip =
-		FPackageName::DoesPackageExist(Package) ? LoadObject<UAnimSequence>(nullptr, Path) : nullptr;
-	if (Clip)
-	{
-		// KEPT ALIVE, because nothing else refers to it.
-		Clip->AddToRoot();
-	}
-	Known.Add(FName(Path), Clip);
-	return Clip;
+	return FCataclysmReadyAssets::Get<UAnimSequence>(Path);
 }

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 // For the owner-then-skill answer `DamageTypeFor` gives. Issue #818.
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -59,8 +60,8 @@ namespace
 			return CataclysmCachedGroundSystem.Get();
 		}
 
-		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(
-			nullptr, UCataclysmGroundEffect::SystemAssetPath);
+		UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(
+			UCataclysmGroundEffect::SystemAssetPath);
 		if (System)
 		{
 			System->AddToRoot();
@@ -189,21 +190,11 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 	// ITS OWN EFFECT, which goes on until it is told to stop, and then its last flames burn down.
 	if (const TCHAR* OwnPath = OwnSystemPathFor(DamageType))
 	{
-		// Kept in memory as the shared one is.
-		static TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Kept;
-		TWeakObjectPtr<UNiagaraSystem>& Own = Kept.FindOrAdd(OwnPath);
-		if (!Own.IsValid())
-		{
-			Own = LoadObject<UNiagaraSystem>(nullptr, OwnPath);
-			if (Own.IsValid())
-			{
-				Own->AddToRoot();
-			}
-		}
+		UNiagaraSystem* const Own = FCataclysmReadyAssets::Get<UNiagaraSystem>(OwnPath);
 		for (const FVector& Where : Places)
 		{
-			UNiagaraComponent* Component = !Own.IsValid() ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-				World, Own.Get(), Where, FRotator::ZeroRotator, FVector(RadiusCm / OwnRadiusCm), /*bAutoDestroy=*/true,
+			UNiagaraComponent* Component = !Own ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				World, Own, Where, FRotator::ZeroRotator, FVector(RadiusCm / OwnRadiusCm), /*bAutoDestroy=*/true,
 				/*bAutoActivate=*/false);
 			if (!Component)
 			{
@@ -227,7 +218,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 			}
 			Drawn.Add(Component);
 		}
-		if (Own.IsValid())
+		if (Own)
 		{
 			return Drawn;
 		}

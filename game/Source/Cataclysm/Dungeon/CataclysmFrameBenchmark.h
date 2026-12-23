@@ -58,6 +58,16 @@ namespace CataclysmFrameBenchmark
 	constexpr int32 KeyHeldFrames = 45;
 
 	/**
+	 * `-CataclysmBenchmarkChangeTo=Demonic_Dagger` puts that weapon into the hand on this frame, in the middle of the
+	 * fight, and `-CataclysmBenchmarkRest=<frames>` leaves its skills alone for so long afterwards. For what a change of
+	 * weapon costs and for whether the first use of its skills stops the game. The frame is measured and on a key beat.
+	 */
+	constexpr int32 ChangeFrame = WarmUpFrames + 600;
+
+	/** Whether the player strikes on `Frame`, when the weapon changes and `RestFrames` follow. */
+	CATACLYSM_API bool StrikesOn(int32 Frame, bool bChanges, int32 RestFrames);
+
+	/**
 	 * Whether `CommandLine` asks for a benchmark, and which scene. False for every command line without the switch,
 	 * which is every ordinary start of the game.
 	 */

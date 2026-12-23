@@ -293,7 +293,8 @@ def capture_in(place: pathlib.Path) -> pathlib.Path:
 
 
 def command_for(exe: pathlib.Path, folder: pathlib.Path, settings: Sequence[str] = (), trace: bool = False,
-                project: pathlib.Path | None = None, weapon: str = "", quiet: bool = False) -> list[str]:
+                project: pathlib.Path | None = None, weapon: str = "", quiet: bool = False,
+                change_to: str = "", rest: int = 0) -> list[str]:
     """The command line of one run. `project` when `exe` is the editor's, which plays the game without a package."""
     command = [str(exe)]
     if project is not None:
@@ -306,6 +307,8 @@ def command_for(exe: pathlib.Path, folder: pathlib.Path, settings: Sequence[str]
                 "-nosplash", "-csvGpuStats"]
     if weapon:
         command.append(f"-CataclysmBenchmarkWeapon={weapon}")
+    if change_to:
+        command += [f"-CataclysmBenchmarkChangeTo={change_to}", f"-CataclysmBenchmarkRest={rest}"]
     if quiet:
         command.append("-nosound")
     if settings:
@@ -368,7 +371,8 @@ def run(args: argparse.Namespace) -> int:
         done = []
         for number in range(1, args.runs + 1):
             folder = args.out.resolve() / f"run{number}"
-            command = command_for(args.exe.resolve(), folder, args.set, args.trace, args.project, args.weapon, args.quiet)
+            command = command_for(args.exe.resolve(), folder, args.set, args.trace, args.project, args.weapon, args.quiet,
+                                  args.change_to, args.rest)
             print(f"run {number} of {args.runs}: {subprocess.list2cmdline(command)}", flush=True)
             started = time.monotonic()
             wrong = run_once(command, folder)
@@ -397,6 +401,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     play.add_argument("--runs", type=int, default=2)
     play.add_argument("--weapon", default="", help="the weapon it is fought with, Demonic_Dagger for example, in place of the "
                                                    "Death staff; compare only runs with the same one")
+    play.add_argument("--change-to", default="", help="a weapon that comes into the hand in the middle of the fight")
+    play.add_argument("--rest", type=int, default=0, help="for how many frames its skills are left alone after that")
     play.add_argument("--quiet", action="store_true", help="without sound; compare only runs that are alike in this")
     play.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                       help="a console variable to start with, to price one thing by turning it off")
