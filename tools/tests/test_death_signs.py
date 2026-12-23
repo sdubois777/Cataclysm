@@ -195,3 +195,36 @@ def test_the_pall_reaches_as_far_as_its_aura_and_hangs_as_a_banner():
     # THE TWO WORDS THE BANNER CHANGES in the linen's own shader are there to be changed.
     hangs = SCRIPT.split('HANG = AGE + """')[1].split('"""')[0]
     assert hangs.count("Level = normalize(East)") == 1 and hangs.count("Shape.y * 1.25") == 1
+
+
+def test_every_card_takes_its_pictures_while_its_sign_is_there(tmp_path):
+    """The times and places of the cards are written a second time in C++; a card of a moment before its sign shows an empty floor."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import death_sign_cards as cards
+    from PIL import Image
+
+    shots = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSignShots.cpp").read_text(encoding="utf-8")
+    begins = {name: float(at) for at, name in re.findall(r"\{([\d.]+)f, &(\w+)\}", shots)}
+    shown_by = {"bones": "Bones", "rime": "Rime", "linen": "Linen", "rot": "Rot", "poison": "Poisoned", "blood": "Bleeding", "breath": "BreathToThePlayer",
+                "grave": "GraveAndBurst", "burst": "GraveAndBurst", "soul half": "SoulsHalfOut", "soul": "SoulsFly", "chain": "Dragged", "rope": "Dragged",
+                "cloth": "Cloths"}
+    order = sorted(begins.values())
+    for name, (comes, full, places) in cards.CARDS.items():
+        start = begins[next(moment for sign, moment in shown_by.items() if name.startswith(sign))]
+        ends = next((at for at in order if at > start), 24.6)
+        assert start < comes < full < ends, name
+        for place in places:
+            bare = re.sub(r"_(pale|dark)$", "", place)
+            assert f'"{place}"' in shots or f'"{bare}"' in shots or f'"{bare}_%s"' in shots, place
+
+    # AND IT CUTS THEM: one picture for each second, all places in the middle.
+    lines = []
+    for comes, full, places in cards.CARDS.values():
+        for at in (cards.BEFORE, comes, full):
+            file = cards.file_at(tmp_path, "today", at)
+            file.parent.mkdir(exist_ok=True)
+            Image.new("RGB", (640, 480), "grey").save(file)
+        lines += [f"MODEL LOOK AT: today {place} 300 200 340 280" for place in places]
+    (tmp_path / "looks.log").write_text("\n".join(lines), encoding="utf-8")
+    assert cards.main([str(tmp_path)]) == 0
+    assert len(list((tmp_path / "cards/unnamed").glob("*.png"))) == len(cards.CARDS) == len(list((tmp_path / "cards/named").glob("*.png")))

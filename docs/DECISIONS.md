@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Death with the Dagger and the Greataxe, and Pall of Ending, have effects and movements of their own, and twelve signs that mean one thing each
+
+**SAID FIRST.** Nobody has played it, and when this is written the skills have been read by the compiler and not run. Of the signs, eight were seen in
+pictures once, were found hard to see from the game's distance, and were made anew; the new ones have not been seen. No damage, reach or price changes.
+
+**RULED by the project owner**, who approved Death's page in `docs/Skill_Looks.md` line by line, with three answers: the user's own body looks dead only in
+Pale Stride, Wraithwalk, Grave Return and Effigy; the user's own dead are bare bones without glow, but for the eyes; the floor has real depth only in Open
+Grave, Grave Mouth and Grave Return.
+
+**RULED by the coordinating session:**
+- **The blow, and whatever climbs out with it, comes when the body strikes.** From the press, with no attack speed: Wraith Knife 0.26 seconds, Shallow
+  Graves 0.32, Gravepoint 0.36, Death Rattle 0.36, Exhume 0.42, Grim Swath 0.48, Reaping Hour 0.9. Open Grave's blow comes 0.1 seconds after its leap has
+  landed. Attack speed shortens all of them. **From a trap or a gadget nothing is late.**
+- **Whoever is slowed by a skill of Death wears rime**, laid on by the skill and not by Cripple, so that a slow of another damage type shows none.
+- **A trap or a gadget strikes with a bony arm** that holds a rusted copy of the weapon: through the open middle of the iron jaw, or out of the floor at the
+  foot of the lantern staff. Nothing is drawn on the player then.
+- **At most twelve enemies show a use**, the nearest first.
+
+**JUDGED while building:**
+- **Linen hangs toward the camera and not straight down.** The game's camera looks steeply down, and a strip that hangs straight down is behind the arm
+  that carries it: in the first pictures no linen was seen.
+- **Linen and hoarfrost of all enemies are one thing** (`ACataclysmDeathWorn`) that moves them each frame, and not two for each enemy. Twelve enemies at
+  once had taken 2.3 to 3.2 milliseconds of one frame. What it takes now is not measured yet; the limit is 1.0.
+- **Rime stands out of the body** as a crust with points of 4 to 11 centimetres and a thin pale blue upper border. How high that border lies is what tells a
+  slow of 20, 40 and 50 percent apart. Hoarfrost lies on the floor under the feet and goes along.
+- **What a repeat of Gravepoint shows** is a second wound beside the first.
+
+**NOT DRAWN YET:** the second, smaller body of Exhume's enchantment with its broken blade; the husk that holds the ankles in Shallow Graves; and Pall of
+Ending does not dull a weapon that is part of a minion's own body.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
