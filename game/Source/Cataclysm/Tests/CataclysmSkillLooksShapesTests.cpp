@@ -288,4 +288,84 @@ bool FCataclysmLooksDeviceTypeTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmSkillLooksShapesTest
+{
+	/** A look that is no effect: an empty actor for each time it is asked. */
+	struct FSigns
+	{
+		TArray<TWeakObjectPtr<AActor>> Lasting;
+		TArray<AActor*> Ended;
+		int32 Once = 0;
+	};
+	FSigns Signs;
+	const FName TheSkill(TEXT("Death_Sword_Special"));
+
+	AActor* MakeOne(const AActor& User, FName, EMoment, FName, const FCataclysmVisualPlace& Place, USceneComponent*)
+	{
+		AActor* One = User.GetWorld()->SpawnActor<ATargetPoint>(Place.At, FRotator::ZeroRotator);
+		Signs.Lasting.Add(One);
+		return One;
+	}
+
+	bool EndOne(AActor& Shown)
+	{
+		if (!Signs.Lasting.Contains(&Shown))
+		{
+			return false;
+		}
+		Signs.Ended.Add(&Shown);
+		Shown.Destroy();
+		return true;
+	}
+
+	const FCataclysmOtherLook SignsLook = {
+		[](FName Row, TOptional<EMoment> Moment) { return Row == TheSkill && (!Moment.IsSet() || *Moment == EMoment::Cast || *Moment == EMoment::Cursed); },
+		[](FName) { return TArray<FString>{TEXT("/Game/None.Sign")}; },
+		[](const AActor&, FName, EMoment, FName, const FCataclysmVisualPlace&) { ++Signs.Once; }, &MakeOne, &EndOne};
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksOtherTest, "Cataclysm.SkillLooksShapes.ALookMadeOfModelsIsShownAndEndedAsAnEffectIs")
+
+/** Death Warrant with a sign and no row at all: it counts as the skill's own look, is loaded ahead, is worn once and ends with the curse. */
+bool FCataclysmLooksOtherTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	Signs = FSigns();
+	ON_SCOPE_EXIT { Signs = FSigns(); };
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&SignsLook);
+	TestTrue(TEXT("a skill with only that has a look of its own"), FCataclysmSkillVisuals::HasOwn(TheSkill));
+	TestTrue(TEXT("at that moment"), FCataclysmSkillVisuals::HasFor(TheSkill, EMoment::Cursed));
+	TestFalse(TEXT("and at no other"), FCataclysmSkillVisuals::HasFor(TheSkill, EMoment::Hit));
+	TestTrue(TEXT("its file is loaded ahead"), FCataclysmSkillVisuals::FilesOf({TheSkill}).Contains(TEXT("/Game/None.Sign")));
+
+	FUser User(World, TEXT("Sword"));
+	UCataclysmSkillTemplate* Skill = User.System ? User.Learn(TheSkill) : nullptr;
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: the skill and an enemy"), Skill && Enemy)
+		|| !TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, Enemy->GetActorLocation())))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestEqual(TEXT("**shown once for the gesture**"), Signs.Once, 1);
+	TestEqual(TEXT("**and one is on the enemy**"), Signs.Lasting.Num(), 1);
+	TestEqual(TEXT("where it stays while the curse does"), Signs.Ended.Num(), 0);
+	Skill->DrawItsCurseOn(Enemy);
+	TestEqual(TEXT("cursed again, it wears a new one"), Signs.Lasting.Num(), 2);
+	TestEqual(TEXT("and the first ends"), Signs.Ended.Num(), 1);
+	Enemy->Destroy();
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("**and when the enemy is gone the second**"), Signs.Ended.Num(), 2);
+
+	TArray<TWeakObjectPtr<UObject>> Held = FCataclysmSkillVisuals::BeginStanding(*User.Character, TheSkill, TEXT("Death"), EMoment::Cursed,
+																				  FVector::ZeroVector, 100.0f);
+	TestEqual(TEXT("one that a skill holds"), Held.Num(), 1);
+	FCataclysmSkillVisuals::EndLasting(Held);
+	TestTrue(TEXT("ends when the skill ends it"), Signs.Ended.Num() == 3 && Held.IsEmpty());
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

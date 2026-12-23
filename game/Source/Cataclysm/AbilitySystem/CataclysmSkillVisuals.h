@@ -135,6 +135,29 @@ struct FCataclysmVisualPlace
 };
 
 /**
+ * LOOKS THAT ARE NO PARTICLE EFFECT: actors made of models, such as the Void's forms and Death's signs. Each kind is one of these, and a
+ * skill's moment is asked of it beside the rows of the table: it counts as a look of the skill's own, its files are loaded ahead, and it
+ * lasts and ends as an effect does. The kinds are listed in `CataclysmSkillOtherLooks.cpp`. No member may be null.
+ */
+struct FCataclysmOtherLook
+{
+	/** Whether it shows something of this skill at this moment, or at any when none is given. */
+	bool (*Has)(FName SkillRow, TOptional<ECataclysmVisualMoment> Moment);
+	/** The files it shows this skill with. The skill draws nothing of its own until each is here. */
+	TArray<FString> (*FilesOf)(FName SkillRow);
+	/** Shows it once. It goes by itself. */
+	void (*Play)(const AActor& User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType, const FCataclysmVisualPlace& Place);
+	/** Shows it until `End`, on `On` or, when that is null, at the place. Null when it could not. */
+	AActor* (*Begin)(const AActor& User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType, const FCataclysmVisualPlace& Place,
+					 USceneComponent* On);
+	/** Ends one of its own as it ends by itself, and answers false for an actor of another kind. MAY BE ASKED TWICE for one that is ending. */
+	bool (*End)(AActor& Shown);
+
+	/** Every kind there is. */
+	static TConstArrayView<const FCataclysmOtherLook*> All();
+};
+
+/**
  * THE EFFECTS A SKILL HAS OF ITS OWN, in place of the burst and the swing every skill draws. Begun 2026-12-22 with the
  * Demonic Dagger's five as a sample.
  *
@@ -211,12 +234,12 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its
 	 * `Socket` or at `Offset` in its own space, and then upright and in its own size however that part is turned and scaled.
 	 */
-	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginLasting(
+	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
 		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f);
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
-	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
+	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
 
 	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
 	 *  As wide as it strikes to each side, for one that is sized by a radius. */
@@ -230,17 +253,18 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 						   TConstArrayView<FGameplayTag> KeptBy = {}, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
 
 	/** Puts a skill's effects of a moment at a place, `RadiusCm` wide. They go on until the caller ends them with `EndLasting`. */
-	static TArray<TWeakObjectPtr<UFXSystemComponent>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
+	static TArray<TWeakObjectPtr<UObject>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
 																	ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm);
 
-	/** Lets each fade out, and empties the list. */
-	static void EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting);
+	/** Lets each fade out, and empties the list: an effect's component, or the actor of an `FCataclysmOtherLook`. */
+	static void EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting);
 
 	/** One effect asked for. Kept for tests: the harness has no rendering device, so none is ever made there. */
 	struct FAsked
 	{
 		FName SkillRow;
 		ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Leave;
+		/** Null for a look that is no effect (`FCataclysmOtherLook`). */
 		const TCHAR* Path = nullptr;
 		FVector At = FVector::ZeroVector;
 		FVector Toward = FVector::ZeroVector;
@@ -267,5 +291,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<FAsked> Asked;
 		/** The table for as long as it lives, when it holds anything: for a kind of skill none of whose looks is made yet. */
 		TArray<FCataclysmSkillVisual> InPlaceOfTheTable;
+		/** The other kinds of look for as long as it lives, when it holds any. ONLY THESE ARE MADE while it lives; the game's are noted alone. */
+		TArray<const FCataclysmOtherLook*> InPlaceOfTheOtherLooks;
 	};
 };

@@ -13,7 +13,9 @@ with the burn and so never showed on an enemy that carried Necrosis or a bleed; 
 
 **RULED by the coordinating session**: these are added once for all damage types. What was judged while building:
 - **A summon's blow and what rises wait for the strike of the body**, as a strike, a shot and a curse do. Not when a trap or a gadget casts it. A worn
-  row that delays a blow (`blow_delay_seconds`) does not reach a summon, as before.
+  row that delays a blow (`blow_delay_seconds`) does not reach a summon, as before. **How many seconds after the press that is stands in the skill's own
+  movement**: the moment its clip marks as the strike, sooner with attack speed. A skill without one waits for the strike of whatever clip its body
+  plays instead, and not at all when it plays none.
 - **A trap or gadget that is a skill's own is still placed at the press.** Only its look is new.
 - **An aura draws one ring for each body that carries it** and keeps it while the aura runs. The pulses draw nothing of their own.
 - **A curse stays seen for as long as the enemy carries one of the things it laid**, and goes along when it is passed on.
@@ -21,6 +23,9 @@ with the burn and so never showed on an enemy that carried Necrosis or a bleed; 
 - **Each damage type names its own looks** for what a trap or gadget shows, for a widened strike, and for the ground it breaks, with its dust and its
   stones. A type without them shows none; it never borrows another's. **This replaces** the last sentence of the entry on traps and gadgets below,
   "has one shape for every type". A Python test fails when a type has effects and not these.
+- **A look that is no particle effect**, such as the Void's forms or Death's signs, which are models, takes part in every one of these moments
+  (`FCataclysmOtherLook`): a skill with only such a look counts as one with its own, its files load ahead, and it ends as an effect would. None exists
+  when this is written.
 
 ---
 

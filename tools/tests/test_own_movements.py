@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import own_movements as own  # noqa: E402
 
+CLIPS = own.every_clip()
 STRAIGHT = (0.0, 0.0, 0.0, 1.0)
 BLADE = (0.0, 1.0, 0.0)
 
@@ -30,10 +31,18 @@ def body():
     return {bone: (tuple(map(float, place)), STRAIGHT) for bone, place in places.items()}, parents
 
 
-@pytest.mark.parametrize("name", own.CLIPS)
+def test_two_files_may_not_name_one_clip(tmp_path, monkeypatch):
+    (tmp_path / "own_movements_twice.py").write_text('CLIPS = {"PM_Own_Dagger_Stab": {}}\n', encoding="utf-8")
+    monkeypatch.setattr(own, "__file__", str(tmp_path / "own_movements.py"))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(ValueError, match="PM_Own_Dagger_Stab in own_movements_twice.py"):
+        own.every_clip()
+
+
+@pytest.mark.parametrize("name", CLIPS)
 def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
     """0.95 seconds stopped the editor: "Assertion failed: FMath::IsNearlyZero(SampleFrameTime.GetSubFrame())"."""
-    frames = own.CLIPS[name]["seconds"] * 30
+    frames = CLIPS[name]["seconds"] * 30
     assert frames == pytest.approx(round(frames), abs=1e-6)
 
 
@@ -44,26 +53,26 @@ GOES_ON = {"PM_Own_Axe_Spin_Begin", "PM_Own_Axe_Spin", "PM_Own_Hammer_Leap", "PM
 #: A leap's way through the air, and the clip it lands with.
 LEAPS = {"PM_Own_Hammer_Leap": "PM_Own_Hammer_Land", "PM_Own_Axe_Leap": "PM_Own_Axe_Bury"}
 #: The clips that lift the left foot as well, or go up onto the toes.
-LEFT_FOOT = {name for name in own.CLIPS if "_Hammer_" in name or "_Axe_" in name or name.endswith("_Round")}
+LEFT_FOOT = {name for name in CLIPS if "_Hammer_" in name or "_Axe_" in name or name.endswith("_Round")}
 #: Groundbreaker's stamp lifts it that high, in cm.
 HIGH = {"PM_Own_Hammer_Stamp": 35.0}
 TWO_HANDED = sorted(name for name in LEFT_FOOT if "_Dagger_" not in name)
 
 
-@pytest.mark.parametrize("name", own.CLIPS)
+@pytest.mark.parametrize("name", CLIPS)
 def test_a_clip_begins_and_ends_standing(name):
     base, parents = body()
-    clip = own.CLIPS[name]
+    clip = CLIPS[name]
     for second in [0.0] * (name not in COMES_FROM_ANOTHER) + [clip["seconds"]] * (name not in GOES_ON):
         at = own.pose(base, parents, clip["keys"], second, BLADE)
         for bone in base:
             assert own.size(own.less(at[bone][0], base[bone][0])) < 0.6, f"{name} at {second}: {bone} is not where it stands"
 
 
-@pytest.mark.parametrize("name", own.CLIPS)
+@pytest.mark.parametrize("name", CLIPS)
 def test_no_limb_grows_and_only_the_stepping_foot_is_lifted(name):
     base, parents = body()
-    clip = own.CLIPS[name]
+    clip = CLIPS[name]
     for frame in range(round(clip["seconds"] * 60) + 1):
         at = own.pose(base, parents, clip["keys"], frame / 60, BLADE)
         for bone, parent in parents.items():
@@ -78,7 +87,7 @@ def test_no_limb_grows_and_only_the_stepping_foot_is_lifted(name):
 
 def test_the_stab_reaches_forward_as_it_strikes_and_the_blade_leads():
     base, parents = body()
-    clip = own.CLIPS["PM_Own_Dagger_Stab"]
+    clip = CLIPS["PM_Own_Dagger_Stab"]
     ahead = {frame: own.pose(base, parents, clip["keys"], frame / 60, BLADE)["hand_r"][0][1] for frame in range(58)}
     drawn_back, strikes = ahead[12], ahead[round(clip["strike"] * 60)]
     assert drawn_back < -10 and strikes > 70, (drawn_back, strikes)
@@ -87,10 +96,10 @@ def test_the_stab_reaches_forward_as_it_strikes_and_the_blade_leads():
     assert own.unit(own.turned(q, BLADE))[1] > math.cos(math.radians(45)), "the blade does not point at what is struck"
 
 
-@pytest.mark.parametrize("name", own.CLIPS)
+@pytest.mark.parametrize("name", CLIPS)
 def test_no_knee_bends_backward(name):
     base, parents = body()
-    clip = own.CLIPS[name]
+    clip = CLIPS[name]
     for frame in range(round(clip["seconds"] * 60) + 1):
         at = own.pose(base, parents, clip["keys"], frame / 60, BLADE)
         for side in "lr":
@@ -103,7 +112,7 @@ def test_no_knee_bends_backward(name):
 
 def test_the_turn_lays_the_blade_right_and_then_left_and_moves_no_foot():
     base, parents = body()
-    keys = own.CLIPS["PM_Own_Dagger_Turn"]["keys"]
+    keys = CLIPS["PM_Own_Dagger_Turn"]["keys"]
     right, left = (own.turned(own.pose(base, parents, keys, second, BLADE)["hand_r"][1], BLADE)[0] for second in (0.18, 0.44))
     assert right < -0.5 and left > 0.5, (right, left)
     for frame in range(49):
@@ -113,7 +122,7 @@ def test_the_turn_lays_the_blade_right_and_then_left_and_moves_no_foot():
 
 def test_what_a_clip_stores_puts_every_bone_back_in_its_place():
     base, parents = body()
-    at = own.pose(base, parents, own.CLIPS["PM_Own_Dagger_Stab"]["keys"], 0.34, BLADE)
+    at = own.pose(base, parents, CLIPS["PM_Own_Dagger_Stab"]["keys"], 0.34, BLADE)
     against, again = own.local(at, parents), {}
     for bone in parents:
         chain = [bone]
@@ -130,7 +139,7 @@ def test_what_a_clip_stores_puts_every_bone_back_in_its_place():
 def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
     """The blow falls as the leap ends, so the weapon must be down by then, and the landing's clip plays on from there."""
     base, parents = body()
-    air, lands = own.CLIPS[name], own.CLIPS[LEAPS[name]]
+    air, lands = CLIPS[name], CLIPS[LEAPS[name]]
     last = own.pose(base, parents, air["keys"], air["seconds"], BLADE)
     first = own.pose(base, parents, lands["keys"], lands["strike"], BLADE)
     for bone in base:
@@ -143,7 +152,7 @@ def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
 def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
     """The left hand is 17 cm from the right along the shaft, from the end of the first tenth of a second until the blow."""
     base, parents = body()
-    clip = own.CLIPS[name]
+    clip = CLIPS[name]
     until = clip["strike"] or 0.3
     for second in (until * 0.5, until):
         at = own.pose(base, parents, clip["keys"], second, BLADE)
@@ -158,7 +167,7 @@ def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
 
 def test_one_turn_of_the_spin_takes_half_a_second_and_the_next_begins_where_it_was():
     base, parents = body()
-    begin, turn = own.CLIPS["PM_Own_Axe_Spin_Begin"], own.CLIPS["PM_Own_Axe_Spin"]
+    begin, turn = CLIPS["PM_Own_Axe_Spin_Begin"], CLIPS["PM_Own_Axe_Spin"]
     for clip, second in ((begin, begin["strike"] + 0.5), (turn, 0.5)):
         there, here = own.pose(base, parents, clip["keys"], second, BLADE), own.pose(base, parents, turn["keys"], 0.0, BLADE)
         assert own.size(own.less(there["hand_r"][0], here["hand_r"][0])) < 3.0

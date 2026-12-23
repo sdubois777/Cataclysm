@@ -1,4 +1,5 @@
-"""Make the clips that no bought pack has, on the player's skeleton, from the key poses in `tools/own_movements.py`.
+"""Make the clips that no bought pack has, on the player's skeleton, from the key poses in `tools/own_movements.py`
+and the files `tools/own_movements_<damage type>.py`.
 
 Runs inside the Unreal editor's Python interpreter, not the system Python:
 
@@ -106,7 +107,7 @@ def main():
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "standing.json"), "w", encoding="utf-8") as file:
         json.dump({"base": base, "parents": parents, "blade": blade}, file)
-    made = {name: write(name, wanted, base, parents, blade, skeleton, mesh) for name, wanted in own_movements.CLIPS.items()}
+    made = {name: write(name, wanted, base, parents, blade, skeleton, mesh) for name, wanted in own_movements.every_clip().items()}
     with open(os.path.join(folder, "own.json"), "w", encoding="utf-8") as file:
         json.dump(made, file)
     unreal.log(f"OWN MOVEMENT| DONE: {len(made)} clips made.")

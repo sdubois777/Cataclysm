@@ -8299,10 +8299,10 @@ float UCataclysmSelfBuffSkill::FlameSizeFor(int32 Units)
 
 void UCataclysmSelfBuffSkill::SizeItsFlames()
 {
-	for (const TWeakObjectPtr<UFXSystemComponent>& One : LastingEffects)
+	for (const TWeakObjectPtr<UObject>& One : LastingEffects)
 	{
 		// THE FIRE ON THE WEAPON AND THE SHOULDERS, which alone keeps its own size: "larger for every enemy that burns near you".
-		if (UFXSystemComponent* Flames = One.Get(); Flames && Flames->IsUsingAbsoluteScale())
+		if (UFXSystemComponent* Flames = Cast<UFXSystemComponent>(One.Get()); Flames && Flames->IsUsingAbsoluteScale())
 		{
 			Flames->SetWorldScale3D(FVector(FlameSizeFor(UnitsGranted)));
 		}

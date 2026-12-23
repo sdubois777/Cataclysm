@@ -377,6 +377,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float ScaledRadiusCm() const;
 
+	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
 	/**
 	 * The flat reach a STRIKE gains from `melee_reach_metres` and
 	 * `melee_reach_centimetres` together, in centimetres, or nothing. Issue #1515: `Ravager_keystone_b_kC` Overreach, "Your melee
@@ -3510,9 +3513,6 @@ protected:
 	 * Only the look. False, and nothing drawn, for a skill without effects of its own.
 	 */
 	bool DrawTheStrikeAt(const FVector& At, float RadiusCm) const;
-
-	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
-	virtual ECataclysmMovementPart BeginsWithMovement() const;
 
 	/** The seconds a worn row puts before this blow (`BlowDelaySecondsStat`), nought for a later blow of a use. */
 	float SecondsARowDelaysTheBlow() const;

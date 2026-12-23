@@ -5,7 +5,9 @@ centimetres: +Y is forward, +Z is up, and the right hand is on the side of negat
 """
 from __future__ import annotations
 
+import importlib
 import math
+import pathlib
 
 SPINE = ("spine_01", "spine_02", "spine_03", "spine_04", "spine_05")
 #: How far the wrist bends to lay the blade where it is wanted, in degrees. The blade leaves a fist across the forearm.
@@ -550,3 +552,14 @@ CLIPS = {
         {"at": 1.3, **NOTHING, **CARRIED},
     ]},
 }
+
+
+def every_clip():
+    """`CLIPS` and those of each file `own_movements_<damage type>.py` beside this one. A name used twice stops it."""
+    clips = dict(CLIPS)
+    for path in sorted(pathlib.Path(__file__).parent.glob("own_movements_*.py")):
+        for name, clip in importlib.import_module(path.stem).CLIPS.items():
+            if name in clips:
+                raise ValueError(f"{name} in {path.name} is the name of another clip")
+            clips[name] = clip
+    return clips

@@ -203,6 +203,13 @@ type takes the ones its text needs.
 | `Cursed` | On an enemy for as long as it carries what the curse laid, whoever passed it on. |
 | `Wound` | On an enemy for as long as it carries what the blow left: a burn, Necrosis, poison, a bleed, Cripple, Weaken. |
 
+**What is made of models and is no particle effect**, the Void's forms for example, is shown at the same moments. Its kind is described once as an
+`FCataclysmOtherLook` and listed in `CataclysmSkillOtherLooks.cpp`; the skills themselves need nothing more.
+
+**Movements we make ourselves** stand in `tools/own_movements.py`, and each damage type may have a file of its own beside it,
+`own_movements_<type>.py`, with a table `CLIPS`. `tools/generate_own_movements.py` makes the clips of all of them. A movement that one of them has is
+used by every skill it fits; no name may be used twice.
+
 ## What a widened strike and the Singularity's tree show
 
 The same for every weapon of a damage type (the rows named `Demonic_AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`, and so for each type; a

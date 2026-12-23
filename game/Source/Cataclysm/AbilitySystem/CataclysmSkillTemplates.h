@@ -3511,7 +3511,7 @@ public:
 	int32 CooldownsReturned = 0;
 
 	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> LastingEffects;
+	TArray<TWeakObjectPtr<UObject>> LastingEffects;
 
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
@@ -6417,7 +6417,7 @@ private:
 	bool bFlightIsDrawn = false;
 	FTimerHandle FormsTimer;
 	TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenForTheFlight;
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> FlightEffects;
+	TArray<TWeakObjectPtr<UObject>> FlightEffects;
 	TWeakObjectPtr<class UPoseableMeshComponent> FormingBody;
 
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
@@ -7062,7 +7062,7 @@ private:
 	void SummonAtTheBlow();
 
 	/** What is drawn at the rift for as long as it is open. */
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> RiftEffects;
+	TArray<TWeakObjectPtr<UObject>> RiftEffects;
 
 	/** Fixed at activation: a rift does not follow the cursor. */
 	FVector RiftLocation = FVector::ZeroVector;
@@ -7361,9 +7361,9 @@ private:
 	/** Shows a ring round whoever carries one now, and ends it round whoever no longer does. Asked at the start and after every pulse. */
 	void DrawItsRings();
 	void EndItsRings();
-	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<class UFXSystemComponent>>> RingsDrawn;
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
 	/** The ring where the enemy it was set on died. */
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> RingAtAPlace;
+	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
 
 public:
 
