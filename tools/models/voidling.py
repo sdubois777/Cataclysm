@@ -18,11 +18,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from field import Ball, Cone, Field, Tube, spline
+from pieces import frame
 
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 MOUTH_MIDDLE = np.array((0.0, -7.0, 138.0))
 MOUTH_TILT = 44.0
 MOUTH_WIDE, MOUTH_HIGH = 23.0, 15.5
+#: The rings of teeth from the lip inward: how many, how deep below the lip, how long, and how much wider than high the ring is.
+TEETH = ((28, 1.0, 10.5, 1.5), (34, 4.6, 8.6, 1.5), (36, 8.6, 7.2, 1.5), (32, 12.4, 6.2, 1.5), (26, 16.0, 5.2, 1.45))
 
 
 def joints_from(path) -> dict[str, np.ndarray]:
@@ -66,10 +69,10 @@ class Piece:
 
 
 def mouth_hollow():
-    """The two hollows of the mouth: the wide one the teeth stand in and the throat below it."""
+    """The two hollows of the mouth: the wide one the teeth stand in and the throat below it, which goes on into the dark."""
     out, _, _ = mouth_axes()
     return (Ball(MOUTH_MIDDLE - out * 6, (MOUTH_WIDE * 0.84, MOUTH_HIGH * 0.86, 14), (MOUTH_TILT, 0, 0)),
-            Ball(MOUTH_MIDDLE - out * 17, (10, 7, 9), (MOUTH_TILT, 0, 0)))
+            Ball(MOUTH_MIDDLE - out * 18, (10.5, 7.5, 13), (MOUTH_TILT, 0, 0)))
 
 
 def skin(j) -> Field:
@@ -177,7 +180,7 @@ def build_of(seed: int) -> dict[str, float]:
     """How heavy each part of one Voidling is, 1 being the body as the script draws it. No two of a pack are built alike."""
     # NOT DRAWN AT RANDOM: two random draws may fall close together. The square roots of primes spread any few numbers in
     # a row evenly over each range, so the creatures of one pack are always apart.
-    share = iter(np.sqrt((2, 3, 5, 7, 11, 13, 17, 19, 23)) * seed % 1)
+    share = iter(np.sqrt((2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)) * seed % 1)
 
     def between(low, high):
         return float(low + (high - low) * next(share))
@@ -188,7 +191,7 @@ def build_of(seed: int) -> dict[str, float]:
     for bit, limb, weak, strong in ((1, "arm", (0.60, 0.95), (1.25, 1.75)), (2, "leg", (0.70, 0.95), (1.05, 1.40))):
         sides = ("l", "r") if seed & bit else ("r", "l")
         out[f"{limb}_{sides[0]}"], out[f"{limb}_{sides[1]}"] = between(*strong), between(*weak)
-    return out
+    return out | {"rings": between(3.7, 5.4), "teeth": between(0.86, 1.14), "close": between(0.92, 1.12)}
 
 
 def shaped(corners, share, names, j, seed: int) -> np.ndarray:
@@ -218,29 +221,51 @@ def shaped(corners, share, names, j, seed: int) -> np.ndarray:
     return moved
 
 
+def teeth(rng, f: Field, seed: int) -> list[Piece]:
+    """Closed rings of teeth all round the mouth, one behind the other down into the throat, like a lamprey's.
+
+    Every tooth stands on the wall of the mouth, points to the mouth's middle and a little down the throat, and is bent that
+    way. Each ring is shorter and closer than the one before it and stands half a tooth further round. About one tooth in
+    twelve is broken, crooked or missing.
+    """
+    out, back, side = mouth_axes()
+    how = build_of(seed)
+    made = []
+    # THE MOUTH IS AN OVAL: equal steps of the angle would crowd the teeth at its corners.
+    round_ = np.linspace(0, 2 * np.pi, 721)
+    for ring, (count, sink, long, wide) in enumerate(TEETH[: round(how["rings"])]):
+        count = round(count * how["close"])
+        way = np.hypot(*(np.diff(np.stack((wide * np.cos(round_), np.sin(round_))), axis=1)))
+        gone = np.r_[0, np.cumsum(way)] / way.sum()
+        for k in range(count):
+            turn = np.interp((k + 0.5 * (ring % 2) + rng.uniform(-0.12, 0.12)) / count % 1, gone, round_)
+            fault = rng.random() * 36
+            if fault < 1:
+                continue
+            middle = MOUTH_MIDDLE - out * (sink + rng.uniform(-0.4, 0.4))
+            outward = np.cos(turn) * wide * side + np.sin(turn) * back
+            root, wall = f.hit(middle, outward)
+            inward = middle - root
+            room = np.linalg.norm(inward)
+            lean = inward / room - out * 0.38
+            # IT GROWS OUT OF THE GUM and does not lie on it.
+            lean = lean / np.linalg.norm(lean)
+            lean = lean + wall * max(0.0, 0.55 - lean @ wall) + rng.normal(0, 0.30 if fault < 2 else 0.05, 3)
+            lean = lean / np.linalg.norm(lean)
+            size = min(long * how["teeth"], 0.64 * room) * rng.uniform(0.88, 1.12)
+            broken = 2 <= fault < 3
+            kind = "tooth_deep" if ring > 1 else "tooth_broken" if broken else "tooth"
+            x, y, _ = frame(lean).T
+            made.append(Piece(kind, root - lean * 0.12 * size, lean, size * (0.55 if broken and ring > 1 else 1), np.arctan2(out @ x, -(out @ y))))
+    return made
+
+
 def dress(f: Field, j, seed: int) -> list[Piece]:
     """Where the eyes, teeth and tentacles of one Voidling sit. The same seed gives the same one."""
     rng = np.random.default_rng(seed)
     out, back, side = mouth_axes()
     pieces: list[Piece] = []
-    # TEETH: three uneven rows, some broken, some bent outward
-    squeeze = rng.uniform(0, 6.28)
-    for row, (count, shrink, sink, long) in enumerate(((25, 0.98, -0.6, 12.5), (17, 0.80, 4.5, 9.0), (11, 0.60, 9.0, 6.5))):
-        for k in range(count):
-            # GAPS AND CLUSTERS: the row is squeezed together in some places and drawn apart in others.
-            turn = (k + 0.5 * (row % 2) + rng.uniform(-0.4, 0.4)) / count * 2 * np.pi
-            turn += 0.22 * np.sin(3 * turn + squeeze + row) + 0.12 * np.sin(5 * turn + 2 * squeeze)
-            if rng.random() < 0.16:
-                continue
-            foot = lip(turn, shrink, sink)
-            inward = MOUTH_MIDDLE - out * sink - foot
-            inward /= np.linalg.norm(inward)
-            bent = rng.random() < 0.16 and row == 0
-            lean = out * (1.0 - 0.28 * row) + inward * (-0.5 if bent else 0.35 + 0.35 * row) + rng.normal(0, 0.14, 3)
-            size = long * rng.uniform(0.38, 1.15) * (1.55 if rng.random() < 0.15 else 1)
-            broken = rng.random() < 0.2
-            pieces.append(Piece("tooth_broken" if broken else "tooth", foot - lean / np.linalg.norm(lean) * 0.8, lean, size,
-                                rng.uniform(0, 6.28), "head" if np.sin(turn) > 0 else "neck_01"))
+    pieces += teeth(rng, f, seed)
     # EYES: one large, a few of middle size, many small, none in a row
     taken: list[tuple[np.ndarray, float]] = []
 
@@ -253,7 +278,7 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
             except ValueError:
                 continue
             ring = (p - MOUTH_MIDDLE) @ np.stack((side / MOUTH_WIDE, back / MOUTH_HIGH), 1)
-            if np.linalg.norm(ring) < 1.28 and (p - MOUTH_MIDDLE) @ out > -9:
+            if np.linalg.norm(ring) < 1.28 and (p - MOUTH_MIDDLE) @ out > -40:
                 continue
             if all(np.linalg.norm(p - q) > (size + r) * 1.45 for q, r in taken):
                 taken.append((p, size))
@@ -296,13 +321,6 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         p = lip(a, 1.1, 1.5)
         way = np.array((np.cos(a) * 0.5, -0.8, -0.5))
         pieces.append(_tentacle(rng, f, p, way, rng.uniform(13, 34), rng.uniform(1.3, 2.1), 1.3, "neck_01", 0.35, "strand", 9))
-    # and three out of the throat
-    for k in range(3):
-        a = k / 3 * 2 * np.pi + rng.uniform(0, 1)
-        p = MOUTH_MIDDLE - out * 15 + (np.cos(a) * side + np.sin(a) * back) * 4
-        way = out + (np.cos(a) * side + np.sin(a) * back) * 0.5
-        row = [p + way * t * 26 + side * 3.0 * np.sin(t * 5 + a) * t + back * 3.0 * np.cos(t * 4 + a) * t for t in np.linspace(0, 1, 9)]
-        pieces.append(Piece("tentacle", p, way, 1.5, 0.0, "neck_01", spline(row, 40), [], 0.5))
     # FINGERS: along the skeleton's own finger joints, on their bones or on the hand where the body has none
     for s in ("l", "r"):
         hand = j[f"hand_{s}"]

@@ -6,7 +6,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.** Normal play still shows the old body: `Cataclysm.OwnBodies` is 0. Nobody has played with the new one. **The owner saw the
 pictures and the film on 2026-12-23:** "The voidling is incredible, great job with that. One critique, the like pink looking lips can be made
-the same slimy black as the rest of the creature, it makes it look kinda odd right now." So the whole creature is black since then. The skeleton and the movements are still those of "Paragon: Minions"; only the body is ours. The own body has no
+the same slimy black as the rest of the creature, it makes it look kinda odd right now." So the whole creature is black since then. Then: "one more
+thing for the voidling if you want. Make the teeth make sense and have a ton of them circling the entire inside of the mouth?" So 120 to 170 teeth
+stand in four or five closed rings down into the throat, as in a lamprey's mouth. The skeleton and the movements are still those of "Paragon: Minions"; only the body is ours. The own body has no
 voice of its own yet, because the game finds a creature's voice by the folder of its mesh.
 
 **THE OWNER'S WORDS, 2026-12-22.** "Hopefully blender works well and we can create all of our own enemy models instead of using the paragon

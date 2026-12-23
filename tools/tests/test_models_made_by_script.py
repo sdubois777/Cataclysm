@@ -100,16 +100,45 @@ def test_the_mouth_has_a_wall_all_round_and_opens_only_where_it_looks(body):
 
 
 @pytest.mark.parametrize("seed", range(1, 9))
-def test_every_voidling_of_a_pack_has_eyes_on_its_back_and_teeth(joints, body, seed):
-    kinds = [p.kind for p in voidling.dress(body, joints, seed)]
+def test_every_voidling_of_a_pack_has_eyes_on_its_back_and_none_in_its_mouth(joints, body, seed):
+    out, back, side = voidling.mouth_axes()
     eyes = [p for p in voidling.dress(body, joints, seed) if p.kind.startswith("eye")]
-    # OF 53 PLACES about one in six is left empty on purpose since the second round; it was one in eleven, and 40 then.
-    assert len(eyes) >= 9 and max(p.size for p in eyes) > 5 and sum(k.startswith("tooth") for k in kinds) >= 34
+    assert len(eyes) >= 9 and max(p.size for p in eyes) > 5
+    for eye in eyes:
+        off = eye.place - voidling.MOUTH_MIDDLE
+        assert np.hypot(off @ side / voidling.MOUTH_WIDE, off @ back / voidling.MOUTH_HIGH) > 1 or off @ out < -35
 
 
-@pytest.mark.parametrize("kind", ["tentacle", "strand", "tooth", "tooth_broken"])
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_the_teeth_stand_in_closed_rings_and_point_into_the_mouth(joints, body, seed):
+    """The project owner, 2026-12-23: "Make the teeth make sense and have a ton of them circling the entire inside of the mouth"."""
+    out, back, side = voidling.mouth_axes()
+    teeth = [p for p in voidling.dress(body, joints, seed) if p.kind.startswith("tooth")]
+    assert 110 <= len(teeth) <= 180
+    rings, lengths = {}, {}
+    for tooth in teeth:
+        off = tooth.place - voidling.MOUTH_MIDDLE
+        ring = min(range(len(voidling.TEETH)), key=lambda k: abs(voidling.TEETH[k][1] + off @ out))
+        across = np.array((off @ side, off @ back))
+        rings.setdefault(ring, []).append(np.arctan2(across[1] * 1.5, across[0]))
+        lengths.setdefault(ring, []).append(tooth.size)
+        way = tooth.out / np.linalg.norm(tooth.out)
+        assert way @ (-across[0] * side - across[1] * back) > 0, "it points away from the middle"
+        assert off @ out + way @ out * tooth.size < 1.5, "it stands out of the mouth"
+        bend = pieces.frame(tooth.out, tooth.turn)[:, 1]
+        assert bend @ out < 0, "it is bent out of the mouth"
+    assert len(rings) in (4, 5)
+    for ring, turns in rings.items():
+        turns = np.sort(turns)
+        gap = np.diff(np.r_[turns, turns[0] + 2 * np.pi]).max()
+        assert gap < 0.9, f"ring {ring} is open over {np.degrees(gap):.0f} degrees"
+    means = [np.mean(lengths[ring]) for ring in sorted(lengths)]
+    assert means == sorted(means, reverse=True)
+
+
+@pytest.mark.parametrize("kind", ["tentacle", "strand", "tooth", "tooth_broken", "tooth_deep"])
 def test_a_light_piece_has_a_picture_place_for_every_corner_of_every_face(kind):
-    light = pieces.light_round(kind, (0.1, 0.2, 0.5, 0.1), 5, 4)
+    light = pieces.light_round(kind, (0.1, 0.2, 0.5, 0.1), 5, (0, 0.2, 0.4, 0.62) if kind.startswith("tooth") else 4)
     assert len(light.places) == len(light.faces)
     for face, places in zip(light.faces, light.places, strict=True):
         assert len(face) == len(places)

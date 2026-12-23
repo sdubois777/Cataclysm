@@ -25,7 +25,8 @@ SKIN_FACES = 5200
 SKIN_BOX = (0.0, 0.30, 1.0, 0.70)
 EYE_TILES = {"eye_open": (0.0, 0.0, 0.2), "eye_half": (0.2, 0.0, 0.2), "eye_slit": (0.4, 0.0, 0.2)}
 ROUND = {"tentacle": ((0.0, 0.25, 1.0, 0.05), 6, 11), "strand": ((0.0, 0.20, 1.0, 0.05), 5, 9),
-         "tooth": ((0.6, 0.10, 0.2, 0.10), 5, 4), "tooth_broken": ((0.6, 0.0, 0.2, 0.10), 5, 3)}
+         "tooth": ((0.6, 0.10, 0.2, 0.10), 5, (0, 0.08, 0.2, 0.6, 1)), "tooth_broken": ((0.6, 0.0, 0.2, 0.10), 5, (0, 0.08, 0.2, 0.62)),
+         "tooth_deep": ((0.8, 0.10, 0.2, 0.10), 4, (0, 0.09, 0.22, 1))}
 KINDS = (*EYE_TILES, *ROUND)
 
 
@@ -46,23 +47,25 @@ def skin_material():
     sick = n.mix(sick, (0.007, 0.003, 0.007), n.math("MULTIPLY", veins, 0.85))
     edge = n.math("ADD", pale, n.fit(n.noise(5, 6, 0.6), 0.32, 0.68, -0.42, 0.18))
     colour = n.mix(dark, sick, n.fit(edge, 0.20, 0.78))
-    raw = n.mix((0.17, 0.026, 0.075), (0.055, 0.006, 0.030), n.fit(wide, 0.35, 0.65))
+    raw = n.mix((0.105, 0.014, 0.046), (0.022, 0.003, 0.014), n.fit(wide, 0.35, 0.65))
     colour = n.mix(colour, raw, flesh)
     colour = n.mix(colour, (0.005, 0.002, 0.006), n.fit(open_, 0.58, 0.15))
     n.set(Base_Color=colour, Roughness=n.math("MULTIPLY", n.fit(fine, 0.3, 0.7, 0.16, 0.44), n.fit(pale, 0.0, 1.0, 1.0, 0.55)), Specular_IOR_Level=0.6)
-    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("MULTIPLY", throat, n.fit(wide, 0.35, 0.65, 0.0, 0.07)))
+    n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("MULTIPLY", throat, n.fit(wide, 0.35, 0.65, 0.0, 0.16)))
     lines = n.bump(n.noise(1.1, 4, 0.55, (1, 1, 0.35)), 0.16)
     n.set(Normal=n.bump(veins, 0.12, lines))
     return n.material
 
 
-def tooth_material():
+def tooth_material(light=1.0):
+    """Black gum round the root, then bone; the teeth deeper in the mouth are darker."""
     n = kit.Nodes("fine_tooth")
     along, streaks = n.layer("tip"), n.noise(0.7, 4, 0.6, (1, 1, 0.12))
-    colour = n.mix((0.05, 0.018, 0.022), (0.36, 0.26, 0.15), n.fit(along, 0.10, 0.32))
-    colour = n.mix(colour, (0.70, 0.62, 0.46), n.fit(along, 0.28, 0.7))
+    colour = n.mix([0.30 * light, 0.20 * light, 0.115 * light], [0.70 * light, 0.61 * light, 0.45 * light], n.fit(along, 0.24, 0.62))
     colour = n.mix(colour, (0.13, 0.075, 0.045), n.fit(streaks, 0.52, 0.72, 0, 0.65))
-    n.set(Base_Color=colour, Roughness=n.fit(streaks, 0.3, 0.7, 0.18, 0.42), Emission_Strength=0.0)
+    bone = n.math("ADD", along, n.fit(streaks, 0.3, 0.7, -0.02, 0.02))
+    colour = n.mix((0.014, 0.009, 0.012), colour, n.fit(bone, 0.165, 0.205))
+    n.set(Base_Color=colour, Roughness=n.math("MULTIPLY", n.fit(streaks, 0.3, 0.7, 0.18, 0.42), n.fit(bone, 0.165, 0.205, 0.7, 1.0)), Emission_Strength=0.0)
     return n.material
 
 
@@ -113,10 +116,13 @@ def fine_skin(f):
     folds = ridges(corners + 2 * np.sin(corners[:, ::-1] / 5), 6.5, 6, 2)
     gums = np.sin(np.arctan2(ring @ back / voidling.MOUTH_HIGH, ring @ side / voidling.MOUTH_WIDE) * 30) * inside
     lift = 1.1 * (sinew - 0.62) * (1 - inside) + 0.7 * (folds - 0.62) + 0.28 * gums
+    # A ROLL OF GUM under every ring of teeth, and a groove between two rings.
+    for _, sink, _, _ in voidling.TEETH:
+        lift += 0.9 * np.exp(-(((deep - sink) / 1.1) ** 2)) * inside
     shade = f.shade(corners, away)
     corners = corners + away * lift[:, None]
     layers = {"open": np.clip(shade - 0.5 * np.clip(0.55 - sinew, 0, 1), 0, 1), "flesh": inside, "pale": pale,
-              "throat": np.clip((deep - 16) / 8, 0, 1) * inside, "tip": np.zeros(len(corners))}
+              "throat": np.clip((deep - 13) / 14, 0, 1) ** 1.6 * inside, "tip": np.zeros(len(corners))}
     return pieces.Fine(corners, faces, layers, "skin")
 
 
@@ -165,7 +171,7 @@ def bake(folder, make_skin, make_material=skin_material, name="voidling", faces=
     """`make_skin` answers the fine shape of the thing itself; the eyes, teeth and tentacles are the same for everything."""
     kit.fresh_scene()
     kit.use_graphics_card(8)
-    materials = {"body": make_material(), "skin": skin_material(), "tooth": tooth_material(), "eye": eye_material()}
+    materials = {"body": make_material(), "skin": skin_material(), "tooth": tooth_material(), "tooth_deep": tooth_material(0.5), "eye": eye_material()}
     body = make_skin()
     body.look = "body"
     fine = {"skin": [body]}
