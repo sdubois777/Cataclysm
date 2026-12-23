@@ -168,7 +168,7 @@ namespace CataclysmBodyFilm
 			Pack.Cast.Add(FOne{Each, FAt(330.0 + 120.0 * (Each % 2), -490.0 + 140.0 * Each), 180.0f, EDoes::Fights});
 		}
 		All.Add(Pack);
-		// WHAT THE OWNER JUDGES THE MOVEMENTS BY, all at the game's own camera.
+		// WHAT THE OWNER JUDGES THE MOVEMENTS BY, all at the game's own camera; those at the end of the list from 5 m as well.
 		FTake Runs{TEXT("runs"), 1.8f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
 		for (int32 Each = 0; Each < 5; ++Each)
 		{
@@ -203,9 +203,17 @@ namespace CataclysmBodyFilm
 		Dies.TheyDie = 0.95f;
 		for (int32 Each = 0; Each < 3; ++Each)
 		{
-			Dies.Cast.Add(FOne{Each + 5, FAt(640.0, -260.0 + 260.0 * Each), 180.0f, EDoes::RunsAtThePlayer});
+			// PAST the player and not at them, so that the three fall side by side and none on another.
+			const double Lane = -230.0 + 230.0 * Each;
+			Dies.Cast.Add(FOne{Each + 5, FAt(640.0, Lane), 180.0f, EDoes::RunsPast, FAt(-900.0, Lane)});
 		}
 		All.Add(Dies);
+		for (FTake Near : {Runs, Moves, Dies})
+		{
+			Near.Name = Near.Name == Runs.Name ? TEXT("runs_near") : Near.Name == Moves.Name ? TEXT("moves_near") : TEXT("dies_near");
+			Near.GameCameraCm = 500.0f;
+			All.Add(MoveTemp(Near));
+		}
 		All.Add({TEXT("things"), 2.0f, FAt(-250.0, 0.0), 1000.0f, FVector::ZeroVector, false, true, true, {}});
 		All.Add({TEXT("things_near"), 2.0f, FAt(-1200.0, 0.0), 0.0f, FVector(-820.0, 0.0, 520.0), false, false, true, {}});
 		return All;
@@ -581,12 +589,18 @@ namespace CataclysmBodyFilm
 		if (Take.TheyDie >= 0.0f && Seconds > Take.TheyDie && !Run.bTheyDied)
 		{
 			Run.bTheyDied = true;
-			for (const TWeakObjectPtr<ACataclysmVoidlingCharacter>& Voidling : Run.Staged)
+			for (int32 Each = 0; Each < Run.Staged.Num(); ++Each)
 			{
-				if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Voidling.Get()))
+				ACataclysmVoidlingCharacter* Voidling = Run.Staged[Each].Get();
+				if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Voidling))
 				{
+					// THE GAME DRAWS A DEATH BY CHANCE. The film shows each of them once.
+					if (Voidling->DeathAnimations.Num() > 1)
+					{
+						Voidling->DeathAnimations = {Voidling->DeathAnimations[Each % Voidling->DeathAnimations.Num()]};
+					}
 					Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
-					UCataclysmSkillEffects::ApplyHit(Run.Player.Get(), Voidling.Get(), 1000000.0f);
+					UCataclysmSkillEffects::ApplyHit(Run.Player.Get(), Voidling, 1000000.0f);
 				}
 			}
 		}

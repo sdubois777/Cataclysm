@@ -30,10 +30,11 @@ MOST_SECONDS = 2400.0
 MOST_BYTES = 10_000_000
 #: The parts of the film in order: the takes shown side by side, the first and last second shown, and what is written on them.
 FILM = (
-    (("runs",), 0.0, 1.8, ("they run",)),
-    (("moves",), 0.0, 3.5, ("climbs, strikes, is stunned, knocked down, struck, dragged and frightened",)),
-    (("cling",), 0.0, 6.9, ("one clings, then five, then the player walks into a light",)),
-    (("dies",), 0.0, 2.8, ("three die from one blow",)),
+    (("runs_near",), 0.0, 1.8, ("they run, seen from 5 m",)),
+    (("moves_near",), 0.0, 3.5, ("climbs, strikes, is stunned, knocked down, struck, dragged and frightened",)),
+    (("dies_near",), 0.0, 2.7, ("three die from one blow, each in its own way",)),
+    (("cling",), 0.0, 6.9, ("from the game's 8 m: one clings, then five, then the player walks into a light",)),
+    (("moves",), 0.0, 3.0, ("the same movements from the game's 8 m",)),
 )
 #: THE GENERAL EFFECTS OF A BLOW AND A DEATH are not drawn in a checkout without the bought packs they use: there each of
 #: their pictures is a large grey square that hides the body. For the film only; the game itself is not changed.

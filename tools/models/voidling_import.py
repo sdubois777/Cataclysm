@@ -123,7 +123,7 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
         grey = since("DriedAt", 0.45)
         dry = node("LinearInterpolate")
         link(skin, "", dry, "A")
-        link(two("Multiply", node("Constant3Vector", constant=unreal.LinearColor(0.20, 0.19, 0.18, 1.0)), shade), "", dry, "B")
+        link(two("Multiply", node("Constant3Vector", constant=unreal.LinearColor(0.050, 0.046, 0.043, 1.0)), shade), "", dry, "B")
         link(grey, "", dry, "Alpha")
         skin = dry
         dull = node("LinearInterpolate", const_b=0.97)
