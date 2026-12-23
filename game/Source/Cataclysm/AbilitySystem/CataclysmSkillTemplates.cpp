@@ -1918,11 +1918,37 @@ void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Fac
 		WaveStruck.Add(Struck);
 	}
 	bWaveTravelling = true;
+	DrawTheWave();
 
 	World->GetTimerManager().SetTimer(WaveTimer, this, &UCataclysmStrikeSkill::TravelTheWave, WaveTickSeconds,
 									  /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent a wave on from %.0fcm to %.0fcm, for %.1f%%."), *SkillName,
 		   WaveFromCm, WaveToCm, WavePercent);
+}
+
+void UCataclysmStrikeSkill::DrawTheWave() const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	const FName Row = FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Wave)
+		? LooksAs()
+		: FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type);
+	const FVector Toward = WaveApex + WaveFacing.GetSafeNormal2D() * WaveToCm;
+	if (!FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::Wave))
+	{
+		DrawASweep(WaveApex, Toward, WaveToCm, /*bAllRound=*/WaveArcDegrees > 180.0f);
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = WaveApex;
+	Place.Toward = Toward;
+	Place.RadiusCm = WaveToCm;
+	Place.Seconds = FMath::Max(0.0f, WaveToCm - WaveFromCm) / WaveSpeedCmPerSecond;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	FCataclysmSkillVisuals::Play(Avatar(), Row, ECataclysmVisualMoment::Wave, Type, Place);
 }
 
 void UCataclysmStrikeSkill::TravelTheWave()
@@ -1955,9 +1981,18 @@ void UCataclysmStrikeSkill::TravelTheWave()
 	{
 		// THE WAVE'S SHARE OF THE SWING'S FIGURE, and what the swing's blow carries on each it landed on.
 		HitTargets(Reached, WavePercent);
+		TArray<AActor*> Landed;
 		for (AActor* Target : Reached)
 		{
 			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				Landed.Add(Target);
+			}
+		}
+		DrawOnTheStruck(Landed, WaveApex);
+		for (AActor* Target : Landed)
+		{
+			if (IsValid(Target))
 			{
 				ApplyNamedEffectsTo(Target);
 			}
@@ -2245,6 +2280,7 @@ void UCataclysmStrikeSkill::ThrowABladeBeyondReach(float Cm, float Percent)
 	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a blade that never touches it strikes nobody.
 	Blade->StrikeOnly(Chosen);
 	Blade->bDetonatesWhenItStops = false;
+	FCataclysmSkillVisuals::BeginFlight(Self, *Blade, LooksAs(), TypeItsEffectsAreDrawnAs(), Blade->BodyRadiusCm, CastingDevice() != nullptr);
 	BladesThrownThisUse.Add(Blade);
 	ThrownAtThisUse.Add(Chosen);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw a blade at %s, %.0fcm away."), *SkillName, *GetNameSafe(Chosen),
@@ -2432,6 +2468,7 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	Shot->StrikesFromPoint = From;
 	Shot->CastBy = FreeRepeatCastBy;
 	Shot->StartedFrom = StartsFrom.Body;
+	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), Shot->BodyRadiusCm, CastingDevice() != nullptr);
 
 	// AND A THROW THAT COMES BACK SETS OFF THE THROWER'S MINIONS ON ITS PATH AND ORDERS THE COMMAND STRIKE WHEN IT IS
 	// BACK, as the swing it replaces does in its arc (DTH-GS-H-2). See `FinishTheReturningThrow`.
@@ -8271,6 +8308,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND A ROW STATING A WALL RAISES IT NOW, ONCE (slice WS4d, P13): the War Shield's Shield Wall.
 	WallThisCast = nullptr;
 	RaiseItsWall();
+	DrawWhoItShelters();
 
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
@@ -8557,6 +8595,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
+
+	// AFTER THE BASE, WHICH STOPS EVERY TIMER OF THE ABILITY'S: its allies are let go by now, and its wall may stand on.
+	DrawWhoItShelters();
 }
 
 void UCataclysmSelfBuffSkill::Finish()
@@ -10623,6 +10664,101 @@ ACataclysmTerrain* UCataclysmSelfBuffSkill::WallRaisedThisCast() const
 	return WallThisCast.Get();
 }
 
+namespace
+{
+	/** Ends what is shown on each of these that does not stay. */
+	void EndOnWhoeverLeft(TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>>& Shown, TFunctionRef<bool(AActor*)> Stays)
+	{
+		for (auto It = Shown.CreateIterator(); It; ++It)
+		{
+			AActor* const One = It.Key().Get();
+			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || !Stays(One))
+			{
+				FCataclysmSkillVisuals::EndLasting(It.Value());
+				It.RemoveCurrent();
+			}
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::DrawWhoItShelters()
+{
+	AActor* const Self = Avatar();
+	UWorld* const World = GetWorld();
+	const ACataclysmTerrain* const Wall = WallThisCast.Get();
+	TArray<AActor*> Now;
+	bool bMayChange = false;
+	if (Self && World && !Params.bHeldByItsGadget && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Sheltered))
+	{
+		for (const FHelpedAtTheCast& Helped : HelpedAtTheCast)
+		{
+			if (AActor* const Ally = Helped.Ally.Get())
+			{
+				Now.AddUnique(Ally);
+			}
+		}
+		bMayChange = !Now.IsEmpty();
+		if (Wall && Wall->ShelterLessPercent > 0.0f)
+		{
+			// BEHIND IT NOW, as the wall itself would say of a blow from straight ahead.
+			bMayChange = true;
+			const auto IsBehind = [Wall](const AActor* One)
+			{
+				return Wall->Shelters(One, One->GetActorLocation() + Wall->ShelterFront * 10000.0);
+			};
+			TArray<AActor*> Near = UCataclysmTargeting::FindAlliesInSphere(
+				World, Self, Wall->GetActorLocation(), Params.TerrainSizeCm + WallHalfRingLengthCm() + WallShelterDepthCm);
+			Near.Add(Self);
+			for (AActor* const One : Near)
+			{
+				if (IsValid(One) && IsBehind(One))
+				{
+					Now.AddUnique(One);
+				}
+			}
+		}
+	}
+	EndOnWhoeverLeft(ShownOnItsSide, [&Now](AActor* One) { return Now.Contains(One); });
+	if (Self)
+	{
+		const FVector Here = Self->GetActorLocation();
+		Now.StableSort([&Here](const AActor& One, const AActor& Other)
+		{
+			return FVector::DistSquared2D(One.GetActorLocation(), Here) < FVector::DistSquared2D(Other.GetActorLocation(), Here);
+		});
+	}
+	for (AActor* const One : Now)
+	{
+		if (ShownOnItsSide.Num() >= CataclysmSkillVisualRows::StruckAtOnce)
+		{
+			break;
+		}
+		if (!ShownOnItsSide.Contains(One) && !UCataclysmSkillEffects::IsDead(One))
+		{
+			ShownOnItsSide.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Sheltered));
+		}
+	}
+	if (World)
+	{
+		FTimerManager& Timers = World->GetTimerManager();
+		if (!bMayChange)
+		{
+			Timers.ClearTimer(ShelterDrawTimer);
+		}
+		else if (!Timers.IsTimerActive(ShelterDrawTimer))
+		{
+			Timers.SetTimer(ShelterDrawTimer, this, &UCataclysmSelfBuffSkill::DrawWhoItShelters, ShelterDrawnEverySeconds, /*bLoop=*/true);
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec)
+{
+	// NOBODY ASKS ANY MORE ONCE THE SKILL IS GONE, though its wall may stand.
+	EndOnWhoeverLeft(ShownOnItsSide, [](AActor*) { return false; });
+	Super::OnRemoveAbility(ActorInfo, Spec);
+}
+
 void UCataclysmSelfBuffSkill::RaiseItsWall()
 {
 	AActor* Self = Avatar();
@@ -11342,6 +11478,7 @@ void UCataclysmSelfBuffSkill::TendTheBanner()
 		}
 	}
 	AlliesHelpedAtCast = HelpedAtTheCast.Num();
+	DrawWhoItShelters();
 }
 
 void UCataclysmSelfBuffSkill::TakeDownTheBanner()
@@ -13941,6 +14078,15 @@ bool UCataclysmMovementSkill::OpenTheReturnWindow(const FVector& From)
 	}
 	bMayReturn = true;
 	ReturnTo = From;
+	// SEEN FOR AS LONG AS A PRESS GOES BACK THERE, as a mark that a skill leaves is.
+	if (AActor* const Self = Avatar())
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = From;
+		Place.Body = Self;
+		FCataclysmSkillVisuals::EndLasting(MarkOfTheReturn);
+		MarkOfTheReturn = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Mark, Place);
+	}
 	bKeyReleasedSinceTheLeap = bKeyCameUpInTheAir;
 	bKeyCameUpInTheAir = false;
 
@@ -14015,6 +14161,9 @@ void UCataclysmMovementSkill::LeapBack()
 	const FVector Here = Self->GetActorLocation();
 	Self->TeleportTo(FVector(ReturnTo.X, ReturnTo.Y, Here.Z), Self->GetActorRotation(), /*bIsATest=*/false,
 					 /*bNoCheck=*/true);
+	const FVector There = Self->GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Leave, Here, There, Self);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Back, There, There + (There - Here).GetSafeNormal2D() * 100.0, Self);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' leapt %s back %.0f cm to where it began."), *SkillName, *GetNameSafe(Self),
 		   FVector::Dist2D(Here, ReturnTo));
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
@@ -15772,6 +15921,7 @@ void UCataclysmMovementSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(RushTimer);
 	}
 	bMayReturn = false;
+	FCataclysmSkillVisuals::EndLasting(MarkOfTheReturn);
 	bKeyReleasedSinceTheLeap = false;
 	bRushKeyHeld = false;
 	// AND A FLIGHT CUT SHORT IS OVER WHERE IT IS: its timers are cleared above, its force by the engine as a walk's is, and
@@ -18492,23 +18642,6 @@ void UCataclysmAuraSkill::ActivateAbility(
 	DrawWhoIsInside();
 }
 
-namespace
-{
-	/** Ends what is shown on each of these that does not stay. */
-	void EndOnWhoeverLeft(TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>>& Shown, TFunctionRef<bool(AActor*)> Stays)
-	{
-		for (auto It = Shown.CreateIterator(); It; ++It)
-		{
-			AActor* const One = It.Key().Get();
-			if (!IsValid(One) || UCataclysmSkillEffects::IsDead(One) || !Stays(One))
-			{
-				FCataclysmSkillVisuals::EndLasting(It.Value());
-				It.RemoveCurrent();
-			}
-		}
-	}
-}
-
 void UCataclysmAuraSkill::DrawWhoIsInside()
 {
 	AActor* const Self = Avatar();
@@ -18970,6 +19103,10 @@ AActor* UCataclysmAuraSkill::StrikeTheMostArmoured()
 		TGuardValue<FString> Bleeds(Params.Ailment, FString(TEXT("Bleed")));
 		TGuardValue<float> Always(Params.AilmentChancePercent, 100.0f);
 		HitTargets(TArray<AActor*>{Chosen}, MoreEffective(Percent));
+	}
+	if (IsValid(Chosen) && BlowLandedOn(Chosen))
+	{
+		DrawOnTheStruck(TArray<AActor*>{Chosen}, Centre);
 	}
 	++MostArmouredStrikes;
 	LastMostArmouredStruck = Chosen;

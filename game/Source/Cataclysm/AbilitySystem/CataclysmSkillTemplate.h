@@ -1538,6 +1538,9 @@ public:
 	 */
 	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
 
+	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
+	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
+
 	/**
 	 * What this skill's blows may leave on an enemy, as the tags it then carries: its burn, its stated ailment, its named effects. The effect
 	 * on a wound goes on for as long as one of them does.

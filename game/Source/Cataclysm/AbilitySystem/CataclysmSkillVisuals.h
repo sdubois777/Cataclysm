@@ -102,10 +102,20 @@ enum class ECataclysmVisualMoment : uint8
 	Blocked,
 	/** On an enemy that the user's store is spent on, away from the user. Larger for a fuller store, when it is sized by a body. */
 	Spent,
-	/** On the user and on each ally inside its aura, for as long as they are inside. */
+	/** On whoever of the user's side its aura, its buff or its wall helps, the user included, for as long as it does. */
 	Sheltered,
 	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. */
 	LineAhead,
+	// AND WHAT DEATH'S GREATAXE NEEDED, 2026-12-23: three things an enchantment adds.
+	/**
+	 * From where a strike was made, as its blow goes on beyond its reach as a wave: `RadiusCm` is how far it comes and `Seconds` how long that
+	 * takes. A row of `AnyStrike`, or the skill's own; with neither, the sweep of a widened strike.
+	 */
+	Wave,
+	/** Where the user is again when a press brings it back to where its leap began. IT STRIKES NOBODY THERE, so this is not `Arrive`. */
+	Back,
+	/** On ground the skill leaves because an enchantment says so, as wide as that is and for as long as it lies, in place of its flames. */
+	LeftBehind,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -152,7 +162,7 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
-	/** For the `Cast` of a strike: how long until its blow falls. */
+	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
 	float Seconds = 0.0f;
 };
 

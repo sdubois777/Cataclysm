@@ -12630,6 +12630,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				StackedThisEvent.Add(Action.TriggerKey);
 				// THE MOVE FIRST, AND THE STRIKE IS FOR THE ONE IT WENT TO. With no enemy it may go to, the wearer stays where
 				// it is and strikes nobody, and no wait begins.
+				const FVector StepsFrom = Self->GetActorLocation();
 				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
 					Struck = MoveBesideTheStrongestNear(Self, EventTarget, Action.bDashToStrongestAndStrike);
@@ -12669,6 +12670,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bCertainBleed)
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
+				}
+				// AND SEEN AS THE SKILL THE ROW NAMES: the Lunge enchantment's second step.
+				if (Action.bDashToStrongestAndStrike && IsValid(Struck))
+				{
+					if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
+					{
+						Skill->DrawAnAddedStep(StepsFrom, *Struck);
+					}
 				}
 			}
 			continue;
@@ -15176,22 +15185,30 @@ static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 	return Delivery;
 }
 
-void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,
-															const FVector& Toward, float RadiusCm, bool bAlongALine)
+const UCataclysmSkillTemplate* UCataclysmAbilitySystemComponent::SkillARowNames(const FCataclysmPoolAction& Action)
 {
 	static const FGameplayTag Slots = FGameplayTag::RequestGameplayTag(TEXT("Slot"), /*ErrorIfNotFound=*/false);
 	if (!Slots.IsValid() || !Action.RequiredTags.HasTag(Slots))
 	{
-		return;
+		return nullptr;
 	}
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
 		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
 		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
 		{
-			Skill->DrawAnAddedStrike(At, Toward, RadiusCm, bAlongALine);
-			return;
+			return Skill;
 		}
+	}
+	return nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,
+															const FVector& Toward, float RadiusCm, bool bAlongALine)
+{
+	if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
+	{
+		Skill->DrawAnAddedStrike(At, Toward, RadiusCm, bAlongALine);
 	}
 }
 

@@ -27,6 +27,16 @@ not seen at all.
   ends. Every other movement comes before it, and it comes back afterwards. Of two at once the newer is seen. Not for a buff that is held as an aura.
 - **A strike that an enchantment adds looks like the skill it is added to**, as far as it reaches. A row that names no skill, which is a passive's or
   an item's, shows nothing here.
+- **A strike that is thrown flies as what its skill throws**: the blow itself, or a blade at whoever stands beyond the swing.
+- **A second step after a kill** is seen from where the user stood to where it went, with its blow, as the skill that the enchantment names.
+- **A strike that goes on as a wave** is seen as far as it comes, and on each enemy it strikes. A damage type with no look for a wave shows the sweep of
+  a widened strike as far as that.
+- **A buff is seen on whom it helps**: on each ally it gave its figures, and for Shield Wall on whoever of the user's side stands behind the wall, the user
+  included. It is asked twice a second and lasts as long as the wall stands, also after the buff. Twelve at most, the nearest to the user first.
+- **A leap that a second press takes back** marks where it goes back to for as long as it may. Going back is no landing and does not look like one, because it
+  strikes nobody.
+- **Ground that a skill leaves because of an enchantment** is shown as the skill's own look for it, as wide as it is and for as long as it lies, in place of
+  the flames. Without such a look it stays as it is.
 
 ---
 

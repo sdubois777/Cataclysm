@@ -1479,6 +1479,9 @@ private:
 	void BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
 					  const TArray<AActor*>& SwingStruck);
 
+	/** Shows the wave as it sets out, for a skill with effects of its own: `Wave`, or a sweep as far as it comes. */
+	void DrawTheWave() const;
+
 	/** One look of the wave: strike every enemy its edge has newly reached; end the use when it is out. */
 	void TravelTheWave();
 
@@ -4272,6 +4275,17 @@ private:
 	 */
 	void RaiseItsWall();
 
+	/**
+	 * Shows the buff on whom it helps (`Sheltered`), for a skill with a look for it: each ally it has given its figures, and whoever of the
+	 * user's side stands behind its wall. Takes it off whoever it no longer does. ASKS AGAIN BY ITSELF twice a second while that may change,
+	 * which is for as long as the wall stands, even after the buff.
+	 */
+	void DrawWhoItShelters();
+	static constexpr float ShelterDrawnEverySeconds = 0.5f;
+	FTimerHandle ShelterDrawTimer;
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
+	virtual void OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec) override;
+
 	/** What `CloudLaidThisCast` and `WallRaisedThisCast` answer. */
 	TWeakObjectPtr<ACataclysmGroundZone> CloudThisCast;
 	TWeakObjectPtr<ACataclysmTerrain> WallThisCast;
@@ -4936,6 +4950,9 @@ public:
 
 	/** Where the leap began, which the return goes back to. Read by tests. */
 	FVector ReturnTo = FVector::ZeroVector;
+
+	/** What is shown there while a press goes back (`Mark`). */
+	TArray<TWeakObjectPtr<UObject>> MarkOfTheReturn;
 
 	/**
 	 * `movement_rushes_while_held` and `movement_rush_metres`: "Hold Severing Rush to rush 3 times in a row, each 6 meters

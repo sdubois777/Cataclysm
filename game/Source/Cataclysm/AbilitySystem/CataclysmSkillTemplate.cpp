@@ -493,6 +493,17 @@ void UCataclysmSkillTemplate::DrawAnAddedStrike(const FVector& At, const FVector
 	}
 }
 
+void UCataclysmSkillTemplate::DrawAnAddedStep(const FVector& From, const AActor& Struck) const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FVector There = Struck.GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From, Avatar()->GetActorLocation(), &Struck);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, &Struck);
+}
+
 void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const
 {
 	FCataclysmVisualPlace Place;
@@ -7824,8 +7835,16 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 
 	// THE ROW'S ZONE STAT IS ITS SOURCE in the merge key, so a skill under both zone rows keeps two kinds of zone
 	// that never merge into each other. Ruled 2026-12-06.
-	return LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
-						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+	ACataclysmGroundZone* const Zone =
+		LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
+					   RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+	// SHOWN AS THE SKILL'S OWN LOOK FOR IT, AS WIDE AS IT IS: one merged into an earlier patch has grown by now.
+	if (Zone && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
+	{
+		Zone->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind,
+														   Zone->GetActorLocation(), Zone->RadiusCm));
+	}
+	return Zone;
 }
 
 const TCHAR* UCataclysmSkillTemplate::TrapBurningPatchSecondsStat = TEXT("trap_burning_patch_seconds");

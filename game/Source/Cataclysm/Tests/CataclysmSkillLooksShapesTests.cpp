@@ -8,6 +8,8 @@
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -118,6 +120,21 @@ namespace CataclysmSkillLooksShapesTest
 			Made->SetAttackDamage(0.0f);
 		}
 		return Made;
+	}
+
+	/** The whole of what this user wears: a flat row for each of these stats, for every skill. */
+	void Wears(const FUser& User, const TArray<TPair<const TCHAR*, float>>& Rows)
+	{
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<const TCHAR*, float>& Row : Rows)
+		{
+			FCataclysmStatModifier Worn;
+			Worn.Bucket = ECataclysmStatBucket::Flat;
+			Worn.Source = ECataclysmModifierSource::Enchantment;
+			Worn.Value = Row.Value;
+			Lines.FindOrAdd(FName(Row.Key)).Modifiers.Add(Worn);
+		}
+		User.System->SetStatInputs(MoveTemp(Lines));
 	}
 
 	/** A row for each of these moments of one skill. */
@@ -804,6 +821,267 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 	if (TestEqual(TEXT("**AND ALONG A LINE**"), AskedAt(Answer, EMoment::LineAhead).Num(), 1))
 	{
 		TestEqual(TEXT("as long as it is"), Answer.Asked[0].DrawnCm, 6.0f * M, 0.1f);
+	}
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksShelterTest, "Cataclysm.SkillLooksShapes.AWallIsSeenOnWhoeverItSheltersForAsLongAsTheyStandBehindIt")
+
+/** Shield Wall stands 1 m before the user, 4 m long, for 8 seconds. */
+bool FCataclysmLooksShelterTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Row = TEXT("War_Shield_Special");
+	Give(Answer, Row, {EMoment::Sheltered}, ESize::Body);
+	FUser User(World, TEXT("Sword"));
+	UCataclysmSelfBuffSkill* Skill = User.System ? Cast<UCataclysmSelfBuffSkill>(User.Learn(Row)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Shield Wall"), Skill)
+		|| !TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(5.0f * M, 0.0f, 0.0f)))
+		|| !TestNotNull(TEXT("set-up: its wall stands"), Skill->WallRaisedThisCast()))
+	{
+		return false;
+	}
+	const FVector Behind = User.Character->GetActorLocation();
+	const auto First = AskedOf(Answer, Row, EMoment::Sheltered);
+	if (TestEqual(TEXT("**THE USER BEHIND IT WEARS IT**"), First.Num(), 1))
+	{
+		TestTrue(TEXT("the user"), First[0].Body.Get() == User.Character);
+	}
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("and one look of it, however often it is asked"), AskedOf(Answer, Row, EMoment::Sheltered).Num(), 1);
+	User.Character->SetActorLocation(Behind + FVector(4.0f * M, 0.0f, 0.0f));
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("CONTROL: none before the wall"), AskedOf(Answer, Row, EMoment::Sheltered).Num(), 1);
+	User.Character->SetActorLocation(Behind);
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("**BEHIND IT AGAIN, A NEW ONE**: the first ended as the user left"), AskedOf(Answer, Row, EMoment::Sheltered).Num(), 2);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksWaveTest, "Cataclysm.SkillLooksShapes.AStrikeThatGoesOnAsAWaveIsSeenAsFarAsItComesAndOnWhatItStrikes")
+
+/** Rending Strike reaches 3 m, and a row sends it on as a wave to 10. */
+bool FCataclysmLooksWaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Row = TEXT("War_Sword_Heavy");
+	const FName Any(TEXT("War_AnyStrike"));
+	Give(Answer, Row, {EMoment::Hit}, ESize::Body);
+	Give(Answer, TEXT("War_AnyStrike"), {EMoment::HalfRound}, ESize::Radius);
+	FUser User(World, TEXT("Sword"));
+	UCataclysmStrikeSkill* Skill = User.System ? Cast<UCataclysmStrikeSkill>(User.Learn(Row)) : nullptr;
+	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(7.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Rending Strike and an enemy beyond its reach"), Skill && Far))
+	{
+		return false;
+	}
+	Wears(User, {{UCataclysmStrikeSkill::StrikeWaveMetresStat, 10.0f}, {UCataclysmStrikeSkill::StrikeWaveDamagePercentStat, 50.0f}});
+	const auto Use = [&]()
+	{
+		Answer.Asked.Reset();
+		const bool bUsed = User.UseAimedAt(*Skill, FVector(2.0f * M, 0.0f, 0.0f));
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		return bUsed;
+	};
+	if (!TestTrue(TEXT("set-up: it is used"), Use()))
+	{
+		return false;
+	}
+	const auto Sweeps = AskedOf(Answer, Any, EMoment::HalfRound);
+	if (TestEqual(TEXT("**WITH NO LOOK FOR A WAVE IT IS A WIDENED STRIKE'S SWEEP**"), Sweeps.Num(), 1))
+	{
+		TestEqual(TEXT("as far as it comes"), Sweeps[0].DrawnCm, 10.0f * M, 0.1f);
+	}
+	const auto Hits = AskedOf(Answer, Row, EMoment::Hit);
+	if (TestEqual(TEXT("**AND THE ONE IT STRIKES SHOWS THE BLOW**"), Hits.Num(), 1))
+	{
+		TestTrue(TEXT("the far one"), Hits[0].Body.Get() == Far);
+	}
+
+	Give(Answer, Row, {EMoment::Wave}, ESize::Radius);
+	CataclysmTestWorld::RunClock(World, 30.0f);
+	if (!TestTrue(TEXT("set-up: it is used again"), Use()))
+	{
+		return false;
+	}
+	const auto Waves = AskedOf(Answer, Row, EMoment::Wave);
+	if (TestEqual(TEXT("**WITH ONE, THAT**"), Waves.Num(), 1))
+	{
+		TestEqual(TEXT("as far as it comes"), Waves[0].DrawnCm, 10.0f * M, 0.1f);
+		TestEqual(TEXT("for as long as it takes from the strike's reach"), Waves[0].Seconds,
+				  (10.0f * M - Skill->ScaledRadiusCm()) / UCataclysmStrikeSkill::WaveSpeedCmPerSecond, 0.001f);
+	}
+	TestEqual(TEXT("and no sweep"), AskedOf(Answer, Any, EMoment::HalfRound).Num(), 0);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksLeapBackTest, "Cataclysm.SkillLooksShapes.ALeapThatMayGoBackShowsWhereToAndTheGroundItLeavesShowsAsTheSkills")
+
+/** Savage Leap with a row that lets a second press go back within 6 seconds, and one that leaves ground where it lands. */
+bool FCataclysmLooksLeapBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Row = TEXT("War_Greataxe_Movement");
+	Give(Answer, Row, {EMoment::Leave, EMoment::Arrive, EMoment::Mark, EMoment::Back}, ESize::Body);
+	Give(Answer, Row, {EMoment::LeftBehind}, ESize::Radius);
+	FUser User(World, TEXT("Greataxe"));
+	UCataclysmMovementSkill* Skill = User.System ? Cast<UCataclysmMovementSkill>(User.Learn(Row)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Savage Leap"), Skill))
+	{
+		return false;
+	}
+	Wears(User, {{UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 6.0f}, {UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, 4.0f}});
+	const FVector Start = User.Character->GetActorLocation();
+	if (!TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(8.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	if (!TestTrue(TEXT("set-up: it has landed and may go back"), Skill->bMayReturn))
+	{
+		return false;
+	}
+	const auto Marks = AskedAt(Answer, EMoment::Mark);
+	if (TestEqual(TEXT("**WHERE IT MAY GO BACK TO IS MARKED**"), Marks.Num(), 1))
+	{
+		TestTrue(TEXT("where the leap began"), FVector::Dist2D(Marks[0].At, Start) < 1.0f);
+	}
+	const ACataclysmGroundZone* Ground = nullptr;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Ground = *It;
+	}
+	const auto Left = AskedAt(Answer, EMoment::LeftBehind);
+	if (TestNotNull(TEXT("set-up: the row left ground"), Ground)
+		&& TestEqual(TEXT("**THE GROUND IT LEFT IS SHOWN AS THE SKILL'S**"), Left.Num(), 1))
+	{
+		TestTrue(TEXT("where it lies"), FVector::Dist2D(Left[0].At, Ground->GetActorLocation()) < 1.0f);
+		TestEqual(TEXT("as wide as it is"), Left[0].DrawnCm, Ground->RadiusCm, 0.1f);
+	}
+	const int32 Leaves = AskedAt(Answer, EMoment::Leave).Num();
+	const int32 Landings = AskedAt(Answer, EMoment::Arrive).Num();
+	TestEqual(TEXT("CONTROL: it has not gone back"), AskedAt(Answer, EMoment::Back).Num(), 0);
+	Skill->LeapBack();
+	const auto Backs = AskedAt(Answer, EMoment::Back);
+	if (TestEqual(TEXT("**THE WAY BACK IS SEEN WHERE IT ENDS**"), Backs.Num(), 1))
+	{
+		TestTrue(TEXT("where the leap began"), FVector::Dist2D(Backs[0].At, Start) < 5.0f);
+	}
+	TestEqual(TEXT("and where it began"), AskedAt(Answer, EMoment::Leave).Num(), Leaves + 1);
+	TestEqual(TEXT("and it is no landing, for it strikes nobody"), AskedAt(Answer, EMoment::Arrive).Num(), Landings);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksThrownStrikeTest, "Cataclysm.SkillLooksShapes.AStrikeThatIsThrownFliesAsItsSkillDoes")
+
+/** One row throws the blow itself, 8 m. The other throws a blade at whoever stands beyond the swing's reach. */
+bool FCataclysmLooksThrownStrikeTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	const TCHAR* const Row = TEXT("War_Sword_Heavy");
+	const auto Flights = [&](const TCHAR* Stat, float Metres)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Give(Answer, Row, {EMoment::Flight}, ESize::Body);
+		FUser User(World, TEXT("Sword"));
+		UCataclysmSkillTemplate* Skill = User.System ? User.Learn(Row) : nullptr;
+		if (!TestTrue(TEXT("set-up: Rending Strike and an enemy beyond its reach"), Skill && EnemyAt(World, FVector(6.0f * M, 0.0f, 0.0f))))
+		{
+			return -1;
+		}
+		if (Stat)
+		{
+			Wears(User, {{Stat, Metres}});
+		}
+		if (!TestTrue(TEXT("set-up: it is used"), User.UseAimedAt(*Skill, FVector(2.0f * M, 0.0f, 0.0f))))
+		{
+			return -1;
+		}
+		CataclysmTestWorld::RunClock(World, 2.0f);
+		return AskedAt(Answer, EMoment::Flight).Num();
+	};
+	TestEqual(TEXT("CONTROL: a swing throws nothing"), Flights(nullptr, 0.0f), 0);
+	TestEqual(TEXT("**THE THROWN BLOW**"), Flights(UCataclysmStrikeSkill::StrikeThrownMetresStat, 8.0f), 1);
+	TestEqual(TEXT("**THE BLADE THROWN BEYOND ITS REACH**"), Flights(UCataclysmStrikeSkill::StrikeThrowsBeyondReachMetresStat, 8.0f), 1);
+	return true;
+}
+
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksAddedStepTest, "Cataclysm.SkillLooksShapes.AStepAnEnchantmentAddsAfterAKillLooksLikeItsSkillsOwn")
+
+/** The Lunge enchantment's action, and the strike an aura's row makes at the most armoured enemy inside. */
+bool FCataclysmLooksAddedStepTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLooksShapesTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	const TCHAR* const Lunge = TEXT("War_Sword_Movement");
+	const TCHAR* const Iron = TEXT("War_All_Aura");
+	Give(Answer, Lunge, {EMoment::Way}, ESize::Length);
+	Give(Answer, Lunge, {EMoment::Hit}, ESize::Body);
+	Give(Answer, Iron, {EMoment::Hit}, ESize::Body);
+	FUser User(World, TEXT("Sword"));
+	ACataclysmEnemyCharacter* Next = EnemyAt(World, FVector(8.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: Lunge and an enemy"), User.System && User.Learn(Lunge) && Next))
+	{
+		return false;
+	}
+	const FVector Start = User.Character->GetActorLocation();
+	const auto Kills = [&](const FGameplayTagContainer& Named)
+	{
+		FCataclysmPoolAction Action;
+		Action.Event = FName(TEXT("kill"));
+		Action.Pool = FName(UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction);
+		Action.Percent = 100.0f;
+		Action.bDashToStrongestAndStrike = true;
+		Action.TriggerKey = FName(TEXT("Lunge:kill"));
+		Action.RequiredTags = Named;
+		User.System->SetPoolActions({Action});
+		User.Character->SetActorLocation(Start);
+		Answer.Asked.Reset();
+		const FGameplayTagContainer Killed(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement")));
+		User.System->ActOnEvent(Action.Event, &Killed, 0.0f);
+	};
+	Kills(FGameplayTagContainer());
+	TestEqual(TEXT("CONTROL: a row that names no slot shows nothing"), Answer.Asked.Num(), 0);
+	TestTrue(TEXT("CONTROL: and yet it stepped"), FVector::Dist2D(User.Character->GetActorLocation(), Start) > M);
+	Kills(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Slot.Movement"))));
+	const auto Ways = AskedOf(Answer, Lunge, EMoment::Way);
+	if (TestEqual(TEXT("**THE STEP IS SEEN**"), Ways.Num(), 1))
+	{
+		TestTrue(TEXT("from where the user stood"), FVector::Dist2D(Ways[0].At, Start) < 1.0f);
+		TestTrue(TEXT("to where it is"), FVector::Dist2D(Ways[0].Toward, User.Character->GetActorLocation()) < 1.0f);
+	}
+	const auto Hits = AskedOf(Answer, Lunge, EMoment::Hit);
+	if (TestEqual(TEXT("**AND ITS BLOW**"), Hits.Num(), 1))
+	{
+		TestTrue(TEXT("on the one it went to"), Hits[0].Body.Get() == Next);
+	}
+
+	User.System->SetPoolActions({});
+	Wears(User, {{UCataclysmAuraSkill::AuraStrikesMostArmouredPercentStat, 40.0f}});
+	UCataclysmSkillTemplate* Aura = User.Learn(Iron);
+	Answer.Asked.Reset();
+	if (!TestTrue(TEXT("set-up: Blood and Iron is switched on"), Aura && User.UseAimedAt(*Aura, FVector(M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 12.0f);
+	const auto Struck = AskedOf(Answer, Iron, EMoment::Hit);
+	if (TestTrue(TEXT("**THE STRIKE AT THE MOST ARMOURED IS SEEN**"), Struck.Num() >= 1))
+	{
+		TestTrue(TEXT("on that enemy"), Struck[0].Body.Get() == Next);
 	}
 	return true;
 }

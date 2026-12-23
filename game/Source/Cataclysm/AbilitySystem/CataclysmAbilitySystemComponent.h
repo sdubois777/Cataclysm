@@ -8983,6 +8983,9 @@ protected:
 	 */
 	void DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine);
 
+	/** The skill of this character's whose slot and tags the row names, or null for a row that names no slot. */
+	const class UCataclysmSkillTemplate* SkillARowNames(const FCataclysmPoolAction& Action);
+
 	/**
 	 * Count one event for an action with an "every Nth" count in a window, and
 	 * answer whether it is the Nth inside that window; if it is, the count starts
