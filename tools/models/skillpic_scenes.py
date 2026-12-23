@@ -320,31 +320,30 @@ def slipstream():
 
 
 def emberpierce():
-    """A dagger driven through a burnt body; the line of fire goes on where the point comes out."""
-    way = np.array((0.80, -0.10, -0.60))
+    """A dagger driven through a horned enemy's chest, half turned toward us; the line of fire goes on where the point comes out of its back."""
+    way = np.array((0.88, -0.10, -0.46))
     way /= np.linalg.norm(way)
-    start = -way * 23
-    put_dagger(pointing(way, 62), start, 1.18, lambda c: np.clip((c[:, 2] - 9) / 14, 0, 1) * 0.9)
-    f = shapes.Field((-13, -13, -34), (13, 13, 34), 0.3)
-    f.add(shapes.Tube(((-1.5, 2, -34), (1, 1, -14), (-0.5, 0, 0), (1, 1, 14), (-1, 2, 34)), (8.4, 7.6, 8.4, 8.0, 8.8)), 1)
-    f.cut(shapes.Cone(-way * 14, -way * 2, 2.5, 1.5), 1.2)
-    f.cut(shapes.Cone(way * 2, way * 14, 1.5, 3.0), 1.2)
+    put_dagger(pointing(way, 62), -way * 23, 1.18, lambda c: np.clip((c[:, 2] - 9) / 14, 0, 1) * 0.9)
+    big, chest = 0.47, np.array((5.0, 0, 114))
+    place = np.array((4.0, 0, 0)) - chest * big
 
     def layers(c):
-        near = np.minimum(np.linalg.norm(c + way * 7.5, axis=1), np.linalg.norm(c - way * 7.5, axis=1))
-        return {"hot": np.clip(1.15 - near / 12, 0, 1) ** 1.6}
-    solid("body", f, charred(6.5, 24, 0.12, (0.040, 0.030, 0.026), (0.17, 0.135, 0.115), "hot", 0.60), (1.1, 6), None, (4, 0, 0), layers)
+        at = (c - chest) * big
+        near = np.minimum(np.linalg.norm(at + way * 8, axis=1), np.linalg.norm(at - way * 8, axis=1))
+        return {"hot": np.clip(1.15 - near / 13, 0, 1) ** 1.6}
+    burnt = charred(6.0, 24, 0.12, (0.040, 0.030, 0.026), (0.17, 0.135, 0.115), "hot", 0.60)
+    put_figure("pierced", burnt, black_steel(1.0), None, np.eye(3) * big, place, 0.7, layers, step=0.6, hood=False, cloak=False, bulk=1.12, horns=True)
     # THE LINE OF FIRE, thin, through the wound and out of the picture.
     t = np.linspace(0, 1, 30)[:, None]
-    line = way * (9 + 34 * t) + (4, 0, 0)
+    line = way * (11 + 36 * t) + (4, 0, 0)
     fuel_tube(line, np.interp(t[:, 0], (0, 0.25, 1), (1.6, 1.0, 0.45)), front=1.0, line=1.0)
     lamp = bpy.data.lights.new("wound", "POINT")
     lamp.energy, lamp.color, lamp.shadow_soft_size = 9e4, (1.0, 0.33, 0.06), 3
     thing = bpy.data.objects.new("wound", lamp)
     thing.location = way * 14 + np.array((4, -9, 0))
     bpy.context.scene.collection.objects.link(thing)
-    lights((0, 0, 0), 60, 0.9)
-    straight_view(54, (1, 0, 0))
+    lights((0, 0, 0), 60, 1.3)
+    straight_view(59, (0, 0, 4.5))
 
 
 def everywhere_at_once():

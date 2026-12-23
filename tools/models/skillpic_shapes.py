@@ -134,6 +134,9 @@ POSES = {
              "elbows": ((-2, 26, 112), (36, -27, 104)), "hands": ((-28, 27, 105), (60, -20, 112)), "knees": ((36, 8, 66), (-20, -8, 52)), "feet": ((30, 9, 24), (-62, -8, 40))},
     "hunched": {"hip": (0, 0, 84), "chest": (0, -14, 122), "neck": (0, -26, 135), "head": (0, -36, 139), "shoulders": 27, "turn": 0,
                 "elbows": ((45, -14, 100), (-45, -14, 100)), "hands": ((44, -36, 74), (-44, -36, 74)), "knees": ((20, -14, 46), (-20, -10, 46)), "feet": ((25, 0, 6), (-25, 4, 6))},
+    # PIERCED through the chest by a blade that comes from -X, half turned toward us: the head goes back, one arm flies out behind the blow.
+    "pierced": {"hip": (-3, 0, 82), "chest": (6, 0, 120), "neck": (9, -2, 139), "head": (9, -5, 152), "shoulders": 22, "turn": -42,
+                "elbows": ((42, -18, 131), (-26, 24, 108)), "hands": ((64, -14, 150), (-38, 20, 84)), "knees": ((-4, -16, 46), (-16, 10, 44)), "feet": ((6, -14, 6), (-6, 14, 8))},
 }
 
 
