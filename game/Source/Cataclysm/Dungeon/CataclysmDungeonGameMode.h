@@ -5265,9 +5265,10 @@ private:
 
 	/**
 	 * Funereal Procession: the floor its start and its way are chosen on, THE SAME WHENEVER IT IS ASKED, so that a loaded
-	 * floor gives the way the saved distance belongs to. Every section barrier's and every shortcut gate's cell is open, as
-	 * each opens during play, and `OutMayBeShut` names them; every statue's cell is rock, woken or not, and every chasm's; a
-	 * pillar or pit raised during play is not there, and none is raised on the way (`CellsHeldOrWarned`).
+	 * floor gives the way the saved distance belongs to. Every section barrier's cell is open, because the player opens it on
+	 * the way to the stairs, and `OutMayBeShut` names them. EVERY SHORTCUT GATE'S CELL IS ROCK, OPEN OR SHUT: some stay shut
+	 * for the whole floor, and there is always a way round a shortcut. So is every statue's, woken or not, and every chasm's.
+	 * A pillar or pit raised during play is not there, and none is raised on the way (`CellsHeldOrWarned`).
 	 */
 	struct FCataclysmFloorPlan PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const;
 

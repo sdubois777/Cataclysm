@@ -12062,7 +12062,7 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsHeldOrWarned(const ACataclysmFlo
 		}
 	}
 	// AND THE WAY FUNEREAL PROCESSION HAS YET TO WALK, which nothing may close for the rest of the floor. Here and not in
-	// `CellsTheFloorHolds`, because a gate on that way may shut and open again: they wait before it. Issue #3025.
+	// `CellsTheFloorHolds`, because a section's barrier stands on that way until it opens: they wait before it. Issue #3025.
 	if (const ACataclysmFunerealProcession* Procession = FunerealProcession.Get())
 	{
 		Held.Append(Procession->CellsStillToWalk());
@@ -13628,10 +13628,6 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoi
 	{
 		OutMayBeShut.Remove(Cell); // A barricade never opens.
 	}
-	for (const FGatedShortcut& One : GatedShortcuts)
-	{
-		OutMayBeShut.Append(One.Shortcut.Gate);
-	}
 	for (const FIntPoint& Cell : OutMayBeShut)
 	{
 		Plan.Carve(Cell);
@@ -13645,6 +13641,13 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoi
 			{
 				Plan.Carve(Cell);
 			}
+		}
+	}
+	for (const FGatedShortcut& One : GatedShortcuts)
+	{
+		for (const FIntPoint& Cell : One.Shortcut.Gate)
+		{
+			Plan.Fill(Cell);
 		}
 	}
 	for (const FAngelicStatue& One : AngelicStatues)

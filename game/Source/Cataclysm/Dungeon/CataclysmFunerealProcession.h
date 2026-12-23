@@ -119,7 +119,7 @@ public:
 	 * `LeastShareOfTheLongestWalk` of the longest walk from the way out, that cannot be seen from the entrance, which is
 	 * how "never in the room the player arrives in" is asked of a floor that keeps no list of its rooms. Where a small
 	 * cavern has no such cell, the one furthest from the entrance of those far enough from the way out. (-1, -1) on a
-	 * floor with none. Never on or beside a cell of `MayBeShut`, which `Plan` shows open and a barrier or gate can shut.
+	 * floor with none. Never on or beside a cell of `MayBeShut`, which `Plan` shows open and a barrier shuts.
 	 */
 	static FIntPoint StartCellFor(const FCataclysmFloorPlan& Plan, FRandomStream& Stream,
 								  const TSet<FIntPoint>& MayBeShut = TSet<FIntPoint>());
@@ -134,7 +134,7 @@ public:
 
 	/**
 	 * Places the bearers and the coffin on `InWay`, `AlongCm` of the way walked. A null bearer has fallen. With none left
-	 * the coffin lies alone. `InMayBeShut` is the cells of `InFloor` that a barrier or a gate shuts and opens: they stand
+	 * the coffin lies alone. `InMayBeShut` is the cells of `InFloor` that a barrier shuts until it opens: they stand
 	 * still before one that is shut, and walk on when it opens.
 	 */
 	void Begin(const TArray<FVector>& InWay, const TArray<ACataclysmEnemyCharacter*>& InBearers,
@@ -170,7 +170,7 @@ public:
 	float WalkedCm() const { return Along; }
 	float WayLengthCm() const { return Length; }
 
-	/** Whether a barrier or a gate on their way is shut before them, or on them. */
+	/** Whether a barrier on their way is shut before them, or on them. */
 	bool IsTheWayShut() const;
 
 	/** The cells they have yet to walk over, wide enough for all six: none once they are past walking. For obstacles. */

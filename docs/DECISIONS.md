@@ -78,7 +78,7 @@ it touched every sixty seconds.
 | Each bearer drops | What a Boss drops, and one certain item one step below the difficulty tier's best rarity |
 | The coffin drops | Four certain items: two of the tier's best rarity and two one step below |
 | The next floor | Has those that are still alive, at full health. The dead stay dead |
-| At a barrier or a gate | It stands still before one that is shut and walks on when it opens. It can be attacked there as everywhere |
+| At a barrier of Lightforged Walls | It stands still before one that is shut and walks on when it opens. It can be attacked there as everywhere |
 | It does not walk | In a Horde arena and on a Cataclysm boss's floor. Those who are left walk again on the floor after |
 
 - The floor map marks the coffin from the moment the floor begins, seen or not, and the mark moves with it. The panel says what they are doing.
@@ -108,8 +108,8 @@ speed, the three that fight first and the ten seconds are our judgement.**
   count for Nihil's Embrace, which asks for any Boss.
 - **None of them is an illusion** where Illusory Enemies is active.
 - They hold the coffin's two poles in their hands. One bearer left alone carries it on its head.
-- **Its start and its way are chosen as if every barrier and gate that can open were open**, and round every statue and chasm. So Lightforged Walls no
-  longer put it in the last section, near the way out. A gate that stays shut for the whole floor holds it there for the whole floor.
+- **Its start and its way are chosen as if every barrier of Lightforged Walls were open**, so those walls do not put it in the last section, near the way
+  out. They lead round every statue and chasm, and round every shortcut's gate, open or shut, because some gates stay shut for the whole floor.
 - **No pillar or pit is raised on the way it has yet to walk**, because that would close it for good.
 - **The six are not the floor's own creatures**: Blood Gates and Rule of Chaos do not count them.
 - **A loaded floor's bearers have the modifiers they had.**

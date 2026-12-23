@@ -722,7 +722,7 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 	}
 
 	// ON ONLY WHILE EVERY BEARER IS WHERE IT SHOULD BE. One that something holds up is put in its place after three seconds,
-	// so nothing on a floor can stop them for good BUT A BARRIER OR A GATE THAT IS SHUT: they stand before it until it opens.
+	// so nothing on a floor can stop them for good BUT A SECTION'S BARRIER THAT IS SHUT: they stand before it until it opens.
 	const bool bShut = IsTheWayShut();
 	float Behind = 0.0f;
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)

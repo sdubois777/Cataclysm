@@ -58464,6 +58464,53 @@ bool FCataclysmRuleOfChaosKillClearsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ITS WAY NEVER LEADS THROUGH A SHORTCUT'S GATE, which may stay shut for the whole floor, though it would be shorter.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionGateTest,
+	"Cataclysm.DungeonModifierEffects.TheProcessionsWayAvoidsEveryShortcutGate",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionGateTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {LabrynthRow, ProcessionRow};
+	int32 Gates = 0;
+	int32 Processions = 0;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!Mode->GoToFloor(2) || !Mode->FunerealProcessionNow())
+		{
+			continue;
+		}
+		++Processions;
+		const TSet<FIntPoint> Way = Mode->FunerealProcessionNow()->CellsStillToWalk();
+		for (const FCataclysmFloorShortcut& One : Mode->GatedShortcutsOf(LabrynthRow))
+		{
+			++Gates;
+			TestTrue(FString::Printf(TEXT("dungeon seed %d: no cell of a gate is on the way"), Seed),
+					 Way.Intersect(TSet<FIntPoint>(One.Gate)).IsEmpty());
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: gates were compared (%d on %d floors with a procession)"), Gates, Processions),
+			 Gates >= 3 && Processions >= 5);
+	return true;
+}
+
 // THE PROCESSION'S WAY IS CHOSEN AS IF EVERY BARRIER WERE OPEN, AND ROUND EVERY STATUE. It stands before a barrier that is
 // shut, a load in the middle gives the same way, and it walks on when the barrier opens.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionBarrierTest,
