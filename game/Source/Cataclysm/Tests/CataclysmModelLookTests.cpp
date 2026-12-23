@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -317,11 +318,16 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookBodyTest, "Cataclysm.ModelLook.ItEn
 	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 	// A PLAYER, WHO IS NOT DESTROYED WHEN HE DIES, so that only the death can end it.
 	ACataclysmPlayerCharacter* Dies = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 500.0, 100.0), FRotator::ZeroRotator);
+	// WITH HIS STATE, which holds what a death is written on: without it `MarkDead` refuses, and he never dies.
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
 	AActor* Destroyed = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 900.0, 100.0), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: a player"), Dies) || !TestNotNull(TEXT("set-up: an enemy"), Destroyed))
+	if (!TestNotNull(TEXT("set-up: a player"), Dies) || !TestNotNull(TEXT("set-up: his state"), State)
+		|| !TestNotNull(TEXT("set-up: an enemy"), Destroyed))
 	{
 		return false;
 	}
+	Dies->SetPlayerState(State);
+	Dies->OnRep_PlayerState();
 	const FCataclysmModelPiece One[] = {Piece(FVector(0.0, 500.0, 100.0))};
 	const FCataclysmModelPiece Other[] = {Piece(FVector(0.0, 900.0, 100.0))};
 	const ACataclysmModelLook* OnTheDying = ACataclysmModelLook::Show(*User, One, {Dies->GetRootComponent()});
@@ -333,7 +339,10 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookBodyTest, "Cataclysm.ModelLook.ItEn
 	}
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestFalse(TEXT("CONTROL: while they live nothing ends"), OnTheDying->IsEnding() || OnTheDestroyed->IsEnding());
-	UCataclysmSkillEffects::MarkDead(Dies);
+	if (!TestTrue(TEXT("set-up: the player dies"), UCataclysmSkillEffects::MarkDead(Dies)))
+	{
+		return false;
+	}
 	Destroyed->Destroy();
 	CataclysmTestWorld::RunClock(World, 0.15f);
 	TestTrue(TEXT("it closes when its body dies"), OnTheDying->IsEnding());
