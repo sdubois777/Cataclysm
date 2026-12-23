@@ -15,6 +15,7 @@ TOOLS = pathlib.Path(__file__).resolve().parents[1] / "models"
 sys.path.insert(0, str(TOOLS))
 
 import death_body_shapes as bodies  # noqa: E402
+import death_servant_masses as masses  # noqa: E402
 import death_servant_shapes as shapes  # noqa: E402
 
 
@@ -35,6 +36,16 @@ def made():
     return {name: make(a_figure()) for name, make in shapes.MODELS.items()}
 
 
+def in_the_picture(one, *names):
+    """The corners of the faces that lie in these parts of the picture."""
+    boxes, found = [shapes.BOXES[n] for n in names], set()
+    for face, places in zip(one.faces, one.places, strict=True):
+        u, v = np.mean(places, axis=0)
+        if any(x <= u <= x + w and y <= v <= y + h for x, y, w, h in boxes):
+            found.update(face)
+    return sorted(found)
+
+
 def test_the_figure_has_every_joint_the_servants_need():
     assert set(a_figure()) == set(bodies.BONES)
 
@@ -42,7 +53,8 @@ def test_the_figure_has_every_joint_the_servants_need():
 @pytest.mark.parametrize("name", shapes.MODELS)
 def test_each_keeps_its_limit_and_has_its_place_in_the_picture(name, made):
     one = made[name]
-    assert 0 < one.triangles() <= shapes.MOST_TRIANGLES
+    volumes = sum(k.most for k in masses.MASSES.get(name, lambda _: [])(a_figure()))  # what Blender makes of them is no more than this
+    assert 0 < one.triangles() + volumes <= shapes.MOST_TRIANGLES
     assert np.isfinite(one.open).all()
     for face, places in zip(one.faces, one.places, strict=True):
         assert len(face) == len(places) == len(set(face))
@@ -65,10 +77,10 @@ def test_every_corner_hangs_wholly_on_bones_that_exist(name, made):
 
 
 @pytest.mark.parametrize("name", shapes.MODELS)
-def test_a_piece_of_bone_never_bends(name, made):
-    one, bare = made[name], bodies.human(a_figure(), 1).phase.max()
-    bone = one.phase < np.floor(bare)
-    assert bone.any() and not one.sway[bone].any() and not one.along[bone].any()
+def test_a_piece_of_bone_or_iron_never_bends(name, made):
+    one = made[name]
+    hard = in_the_picture(one, "shaft", "skull", "teeth", "horn", "iron")
+    assert len(hard) > 1000 and not one.sway[hard].any() and not one.along[hard].any()
 
 
 @pytest.mark.parametrize("name", shapes.MODELS)
@@ -124,7 +136,7 @@ def test_who_draws_the_reaper_is_told_where_the_shaft_and_the_blade_really_are(m
         assert np.linalg.norm(held - told[hand], axis=1).min() < 14  # the shaft has a ring of corners every 22 to 26 cm
     corners, ways = blade(made)
     up = np.abs(ways @ told["blade_flat_side_up"]).sum() / np.linalg.norm(ways, axis=1).sum()
-    assert up > 0.95
+    assert up > 0.9  # the rest is its ground edge and its back, which is as thick as a thumb
     assert np.dot(corners.mean(0) - told["blade_root"], told["blade_root_to_tip"]) > 20
 
 
@@ -151,23 +163,55 @@ def test_the_reapers_blade_is_broad_at_its_root(made):
     assert 25 < broad < 33  # agreed: 25 to 30; the bow of its back over these 16 cm adds a little
 
 
-def around_a_bone(one, whose, share):
-    """How far the bare bone's own corners lie from the line between its two joints, in the middle of its length."""
+def test_the_reapers_limbs_are_tied_from_the_bones_of_several_dead(made):
+    """The second round's order of 2026-12-23. Until then each was one thin bone, as death-looks had asked."""
+    one, joints = made["BoneReaper"], a_figure()
+    shafts = np.zeros(len(one.open), bool)
+    shafts[in_the_picture(one, "shaft")] = True
+    for s, fewest in (("l", 3), ("r", 6)):
+        for bone, end in (("upperarm", "lowerarm"), ("lowerarm", "hand"), ("thigh", "calf"), ("calf", "foot")):
+            a, b = joints[f"{bone}_{s}"], joints[f"{end}_{s}"]
+            mine = shafts & (one.part == bodies.BONES.index(f"{bone}_{s}"))
+            long = [k for k in set(np.floor(one.phase[mine])) if np.ptp((one.open[mine & (np.floor(one.phase) == k)] - a) @ (b - a)) > 0.5 * ((b - a) @ (b - a))]
+            assert len(long) >= (fewest if "arm" in bone else 5), (bone, s, len(long))
+
+
+def inside(solid, point):
+    return any(((k.field.low <= point) & (point <= k.field.low + k.field.step * (k.field.size - 1))).all() and k.field.at(point[None])[0] < 0 for k in solid)
+
+
+@pytest.mark.parametrize("name", masses.MASSES)
+def test_nothing_is_hollow_between_the_chest_and_the_hips(name):
+    """The second round's order: from no side does one look into an empty skirt."""
     joints = a_figure()
-    a, b = joints[whose], joints[whose.replace("thigh", "calf").replace("upperarm", "lowerarm")]
-    first = one.phase < np.floor(bodies.human(joints, 1).phase.max())
-    points = one.open[first & (one.part == bodies.BONES.index(whose))]
-    t = (points - a) @ (b - a) / ((b - a) @ (b - a))
-    points, t = points[(t > 0.5 - share) & (t < 0.5 + share)], t[(t > 0.5 - share) & (t < 0.5 + share)]
-    beside = points - a - t[:, None] * (b - a)
-    return np.linalg.norm(beside - beside.mean(0), axis=1).max()
+    solid = masses.MASSES[name](joints)
+    for z in np.arange(97.0, 142.0, 3.0):
+        middle = bodies.spine_line(joints, z)
+        assert any(inside(solid, middle + bodies.at(0, ahead, 0)) for ahead in np.arange(-3.0, 10.0, 1.0)), z
 
 
-@pytest.mark.parametrize("whose", ["thigh_l", "upperarm_r"])
-def test_the_reapers_bones_are_no_thicker_than_a_mans_at_its_own_height(whose, made):
-    """Asked for by death-looks on 2026-12-23: the game enlarges it to 290 cm, and it must stay thin. The husk has a man's bones."""
-    reaper = around_a_bone(made["BoneReaper"], whose, 0.2) * shapes.HEIGHTS["BoneReaper"] / 180
-    assert reaper < 1.1 * around_a_bone(made["Husk"], whose, 0.2)
+@pytest.mark.parametrize("name", masses.MASSES)
+def test_a_volume_hangs_on_bones_that_exist(name):
+    joints = a_figure()
+    for one in masses.MASSES[name](joints):
+        points = np.array(list(joints.values()))
+        first, second, share = one.hung(points)
+        for whose in (first, second):
+            assert whose.min() >= 0 and whose.max() < len(bodies.BONES)
+        assert (share >= 0).all() and (share <= 0.5 + 1e-9).all()
+
+
+def test_the_husks_backbone_stands_out_behind_its_skin(made):
+    """What it is known by from the game's camera: pale vertebrae from the neck to the hips, and no linen over them."""
+    joints, one = a_figure(), made["Husk"]
+    solid = masses.husk_masses(joints)
+    bone = one.open[in_the_picture(one, "shaft")]
+    cloth = one.open[in_the_picture(one, "linen")]
+    for z in np.arange(102.0, 146.0, 4.0):
+        row = bone[(np.abs(bone[:, 2] - z) < 3) & (np.abs(bone[:, 0]) < 3)]
+        assert row[:, 1].max() > masses.behind(solid, np.zeros((1, 1)), np.full((1, 1), z))[0, 0] + 5, z
+        over = cloth[(np.abs(cloth[:, 2] - z) < 3) & (np.abs(cloth[:, 0]) < 3) & (cloth[:, 1] > row[:, 1].max())]
+        assert not len(over), z
 
 
 def test_the_guard_is_broad_in_the_model_itself(made):
@@ -197,8 +241,11 @@ def test_iron_and_stone_plates_face_outward(name, made):
     one, pieces = made[name], {}
     for face, places in zip(one.faces, one.places, strict=True):
         u, v = np.mean(places, axis=0)
-        if any(x <= u <= x + w and y <= v <= y + h for x, y, w, h in (shapes.BOXES["blade"], shapes.BOXES["stone"])):
-            pieces.setdefault(int(one.phase[face[0]]), []).append(face)
+        for box in ("blade", "stone"):
+            x, y, w, h = shapes.BOXES[box]
+            if x <= u <= x + w and y <= v <= y + h:
+                # THE BLADE is put together from sheets, each with a number of its own: only all of them close.
+                pieces.setdefault((box, 0 if box == "blade" else int(one.phase[face[0]])), []).append(face)
     assert pieces
     for faces in pieces.values():
         middle = np.mean([one.open[list(f)].mean(0) for f in faces], axis=0)
@@ -221,11 +268,6 @@ def test_no_two_parts_share_a_place_in_the_picture():
         assert x + w <= 1 and y + h <= 1
         for a, b, c, d in boxes[k + 1 :]:
             assert x + w <= a or a + c <= x or y + h <= b or b + d <= y
-
-
-def test_the_skin_meets_itself_behind():
-    v = np.linspace(0, 1, 50)
-    assert np.allclose(shapes.hide_cover(0 * v, v)[0], shapes.hide_cover(0 * v + 1, v)[0], atol=1e-6)
 
 
 def test_the_import_finds_the_editors_mesh_tools_in_a_script_run(monkeypatch):

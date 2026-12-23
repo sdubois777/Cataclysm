@@ -90,7 +90,7 @@ def head(joints, rng, open_=9.0) -> list[Body]:
     to_front = np.array(((0, 1.0, 0), (-1.0, 0, 0), (0, 0, 1.0)))
     middle = joints["head"] + at(*SKULL)
     round_ = np.array((-180, -145, -112, -84, -62, -46, -33, -20, -9, 0, 9, 20, 33, 46, 62, 84, 112, 145), float)
-    up = np.array((-60, -44, -30, -18, -8, 3, 13, 28, 48, 68), float)
+    up = np.array((-60, -44, -30, -18, -8, 3, 13, 26, 41, 56, 71), float)
     corners, _ = skull_place(round_[None], up[:, None])
     tips = [skull_place(0.0, k)[0] for k in (-89.0, 89.0)]
     made = sheet(corners, (np.r_[round_, 180.0] + 180)[None] / 360, (up[:, None] + 90) / 180, "skull", True, tips)
@@ -100,7 +100,15 @@ def head(joints, rng, open_=9.0) -> list[Body]:
     # THE JAW: a bow from hinge to hinge, taller at its chin, with a row of teeth on it.
     a = np.radians(np.array((-104, -80, -52, -26, 0, 26, 52, 80, 104)))
     bow = np.stack((8.3 * np.cos(a) - 0.4, 5.3 * np.sin(a), np.interp(np.abs(a), (0, 0.9, 1.4, 1.82), (-11.6, -11.0, -9.4, -3.6))), 1)
-    jaw = hose(bow, np.array((1.05, 1.5, 1.35, 1.35, 1.6, 1.35, 1.35, 1.45, 1.05)), 6, "shaft", np.linspace(0.3, 0.55, 9), 0.55, spin=np.pi / 2)
+    # A PLATE OF BONE and not a bow of even thickness: high at the chin, low at the side, broad where it turns up to the hinge.
+    out = np.stack((np.cos(a), np.sin(a), 0 * a), 1)
+    edge = np.array(((-0.86, 0, 0.5), (-0.42, 0, 0.91), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (-0.42, 0, 0.91), (-0.86, 0, 0.5)))
+    c = TAU * np.arange(6) / 6
+    high = np.array((1.5, 2.5, 1.65, 1.5, 2.1, 1.6, 1.45, 2.4, 1.35))[:, None] * (np.cos(c) - 0.22 * (np.cos(c) < 0))
+    deep = np.array((0.55, 0.62, 0.75, 0.85, 1.15, 0.85, 0.75, 0.62, 0.55))[:, None] * np.sin(c) + 0.5 * (np.cos(c) < -0.4) * np.array((0, 0, 0, 0.4, 1.0, 0.4, 0, 0, 0))[:, None]
+    jaw = sheet(bow[:, None] + high[..., None] * edge[:, None] + deep[..., None] * out[:, None], np.linspace(0.3, 0.55, 9)[:, None], np.linspace(0, 1, 7)[None], "shaft", True, (bow[0], bow[-1]))
+    # EARTH clings to its lower rim and inside it, and one side of it is browner than the other.
+    jaw.fold[:] = np.clip(0.20 + 0.30 * (np.cos(c) < -0.4) + 0.22 * (np.sin(c) < -0.5) + np.linspace(0.22, -0.02, 9)[:, None], 0, 1).ravel().tolist() + [0.5, 0.5]
     b = np.linspace(-1.05, 1.05, 7)
     root = np.stack((8.2 * np.cos(b) - 0.6, 5.2 * np.sin(b), np.full(7, -10.7)), 1)
     row = np.stack((root, root + (0.15, 0, 2.3)))
@@ -213,6 +221,55 @@ def hips(joints, rng, stout, lean=1.0) -> list[Body]:
     return parts
 
 
+def foot(joints, s, rng, lean=1.0) -> list[Body]:
+    parts, side = [], 1 if s == "l" else -1
+    j = {name[:-2]: place for name, place in joints.items() if name.endswith(f"_{s}")}
+    ankle = j["foot"]
+    # A FOOT: the heel, the lump under the ankle, and four rays with their toes.
+    parts.append(rod(np.array([ankle + at(0, -5.6, -5.2), ankle + at(0, -3.4, -4.4), ankle + at(0, 0.4, -2.6), ankle + at(side * 0.4, 4.4, -3.4)]), np.array((1.7, 2.3, 2.5, 2.1)) * lean, f"foot_{s}", 6, 0.0))
+    ball = j["ball"]
+    ahead = ball - ankle
+    ahead[2] = 0
+    ahead /= np.linalg.norm(ahead)
+    across = np.array((-ahead[1], ahead[0], 0)) * side
+    across *= np.sign(across[0] * side)
+    for k, wide in enumerate((-3.3, -1.1, 1.1, 3.2)):
+        long = (7.2, 7.4, 6.4, 5.0)[k]
+        line = np.array([ankle + ahead * 3.6 + across * wide * 0.45, ankle + ahead * 9 + across * wide * 0.8, ball + across * wide - ahead * (k * 0.8), ball + across * wide * 1.08 + ahead * long * 0.55, ball + across * wide * 1.1 + ahead * long])
+        line[:, 2] = (ankle[2] - 3.6, 4.0, 1.5, 1.9 + rng.uniform(0, 0.5), 0.8)
+        one = rod(line, np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55)) * lean, f"foot_{s}", 4, 0.3)
+        far = (one.open - ball) @ ahead
+        parts.append(hung(one, [f"ball_{s}" if f > -0.8 - k * 0.8 else f"foot_{s}" for f in far]))
+    return parts
+
+
+def hand(joints, s, stout=1.0, lean=1.0) -> list[Body]:
+    parts = []
+    j = {name[:-2]: place for name, place in joints.items() if name.endswith(f"_{s}")}
+    wrist = j["hand"]
+    way = (wrist - j["lowerarm"]) / np.linalg.norm(wrist - j["lowerarm"])
+    # A HAND: the wrist's lump, and each finger one line of bones that turn at its joints.
+    middle = (j["index_metacarpal"] + j["pinky_metacarpal"]) / 2
+    parts.append(rod(np.array([wrist - way * 0.8, wrist + (middle - wrist) * 0.6, middle + (middle - wrist) * 0.35]), np.array((1.8, 2.7, 2.3)) * lean, f"hand_{s}", 6, 0.0, 0.55))
+    for finger in (*FINGERS, "thumb"):
+        names = ["thumb_01", "thumb_02", "thumb_03"] if finger == "thumb" else [f"{finger}_metacarpal", f"{finger}_01", f"{finger}_02", f"{finger}_03"]
+        points = [j[n] for n in names]
+        points.append(points[-1] + (points[-1] - points[-2]) * (0.85 if finger == "thumb" else 1.05))
+        line, thick, bones = [], [], []
+        for k in range(len(points) - 1):
+            a, b = points[k], points[k + 1]
+            line += [a, a + (b - a) * 0.5]
+            thick += [0.88 if k else 0.85, 0.64]
+            bones += [f"{names[k]}_{s}"] * 2
+        line.append(points[-1])
+        thick.append(0.34)
+        bones.append(bones[-1])
+        one = rod(np.array(line), np.array(thick) * (0.7 + 0.3 * stout) * lean * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
+        whose = [b for b in bones for _ in range(4)] + [bones[0], bones[-1]]
+        parts.append(hung(one, whose))
+    return parts
+
+
 def limbs(joints, rng, stout, lean=1.0) -> list[Body]:
     parts = []
     for s, side in (("l", 1), ("r", -1)):
@@ -224,21 +281,7 @@ def limbs(joints, rng, stout, lean=1.0) -> list[Body]:
         thin = np.array([knee + at(side * 2.2, -1.6, -4.0), knee + (ankle - knee) * 0.5 + at(side * 1.9, -1.8, 0), ankle + at(side * 2.0, -0.6, -1.4)])
         parts.append(rod(thin, np.array((1.2, 0.75, 1.35)) * stout * lean, f"calf_{s}", 4, 0.3))
         parts.append(rod(np.array([knee + at(0, 3.6, 2.2), knee + at(0, 4.4, 0.6), knee + at(0, 3.8, -1.2)]), np.array((1.0, 1.9, 0.9)) * stout * lean, f"calf_{s}", 5, 0.02, 0.7))
-        # A FOOT: the heel, the lump under the ankle, and four rays with their toes.
-        parts.append(rod(np.array([ankle + at(0, -5.6, -5.2), ankle + at(0, -3.4, -4.4), ankle + at(0, 0.4, -2.6), ankle + at(side * 0.4, 4.4, -3.4)]), np.array((1.7, 2.3, 2.5, 2.1)) * lean, f"foot_{s}", 6, 0.0))
-        ball = j["ball"]
-        ahead = ball - ankle
-        ahead[2] = 0
-        ahead /= np.linalg.norm(ahead)
-        across = np.array((-ahead[1], ahead[0], 0)) * side
-        across *= np.sign(across[0] * side)
-        for k, wide in enumerate((-3.3, -1.1, 1.1, 3.2)):
-            long = (7.2, 7.4, 6.4, 5.0)[k]
-            line = np.array([ankle + ahead * 3.6 + across * wide * 0.45, ankle + ahead * 9 + across * wide * 0.8, ball + across * wide - ahead * (k * 0.8), ball + across * wide * 1.08 + ahead * long * 0.55, ball + across * wide * 1.1 + ahead * long])
-            line[:, 2] = (ankle[2] - 3.6, 4.0, 1.5, 1.9 + rng.uniform(0, 0.5), 0.8)
-            one = rod(line, np.array((1.25, 0.8, 1.3 if k == 0 else 1.0, 0.7, 0.55)) * lean, f"foot_{s}", 4, 0.3)
-            far = (one.open - ball) @ ahead
-            parts.append(hung(one, [f"ball_{s}" if f > -0.8 - k * 0.8 else f"foot_{s}" for f in far]))
+        parts += foot(joints, s, rng, lean)
         # AN ARM: from the elbow up to the shoulder, and the two bones below it.
         elbow, wrist = j["lowerarm"], j["hand"]
         parts.append(hung(between(long_bone(0, 7, FEW), elbow + at(0, 0, 0.4), j["upperarm"], 0.47 * stout * lean, at(0, 0.4, 0) + at(side, 0, 0)), f"upperarm_{s}"))
@@ -247,25 +290,7 @@ def limbs(joints, rng, stout, lean=1.0) -> list[Body]:
         beside /= np.linalg.norm(beside)
         parts.append(hung(between(long_bone(1, 6, FEW), elbow - way * 1.6 + beside * 1.3, wrist + beside * 1.5, 0.34 * stout * lean), f"lowerarm_{s}"))
         parts.append(hung(between(long_bone(2, 6, FEW), wrist - beside * 1.3 - way * 0.4, elbow - beside * 1.5 + way * 1.4, 0.34 * stout * lean), f"lowerarm_{s}"))
-        # A HAND: the wrist's lump, and each finger one line of bones that turn at its joints.
-        middle = (j["index_metacarpal"] + j["pinky_metacarpal"]) / 2
-        parts.append(rod(np.array([wrist - way * 0.8, wrist + (middle - wrist) * 0.6, middle + (middle - wrist) * 0.35]), np.array((1.8, 2.7, 2.3)) * lean, f"hand_{s}", 6, 0.0, 0.55))
-        for finger in (*FINGERS, "thumb"):
-            names = ["thumb_01", "thumb_02", "thumb_03"] if finger == "thumb" else [f"{finger}_metacarpal", f"{finger}_01", f"{finger}_02", f"{finger}_03"]
-            points = [j[n] for n in names]
-            points.append(points[-1] + (points[-1] - points[-2]) * (0.85 if finger == "thumb" else 1.05))
-            line, thick, bones = [], [], []
-            for k in range(len(points) - 1):
-                a, b = points[k], points[k + 1]
-                line += [a, a + (b - a) * 0.5]
-                thick += [0.98 if k else 0.85, 0.58]
-                bones += [f"{names[k]}_{s}"] * 2
-            line.append(points[-1])
-            thick.append(0.34)
-            bones.append(bones[-1])
-            one = rod(np.array(line), np.array(thick) * (0.7 + 0.3 * stout) * lean * (0.86 if finger == "pinky" else 1.0), "pelvis", 4, 0.3)
-            whose = [b for b in bones for _ in range(4)] + [bones[0], bones[-1]]
-            parts.append(hung(one, whose))
+        parts += hand(joints, s, stout, lean)
     return parts
 
 

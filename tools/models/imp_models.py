@@ -50,57 +50,13 @@ def light_skin(m, most):
             setattr(change, name, value)
         bpy.ops.object.modifier_apply(modifier=change.name)
     thing.data.validate()
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=0.002, margin_method="FRACTION", scale_to_bounds=False, correct_aspect=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    uv = kit.unfolded(thing)
     mesh = thing.data
-    uv = np.empty(len(mesh.loops) * 2, np.float32)
-    mesh.uv_layers.active.uv.foreach_get("vector", uv)
     corners = np.array([k.co[:] for k in mesh.vertices])
     faces = np.array([k.vertices[:] for k in mesh.polygons])
     away = np.array([k.normal[:] for k in mesh.vertices])
     bpy.data.objects.remove(thing)
-    return corners, faces, laid(corners, faces, uv.reshape(-1, 3, 2).astype(float)), away
-
-
-def laid(corners, faces, uv):
-    """Every piece of the unfolded skin at its true size, somewhere in the crust. Pieces may lie on each other: it is the same crust."""
-    a, b, c = (corners[faces[:, k]] for k in range(3))
-    true = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-    p, q = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
-    flat = np.abs(p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0])
-    uv = uv * np.sqrt(np.median(true[flat > 1e-12] / flat[flat > 1e-12])) * pictures.FINE / pictures.SIZE
-    owner = np.arange(len(faces))
-
-    def find(k):
-        while owner[k] != k:
-            owner[k] = owner[owner[k]]
-            k = owner[k]
-        return k
-
-    seen = {}
-    for f in range(len(faces)):
-        for k in range(3):
-            n = (k + 1) % 3
-            ends = sorted(((int(faces[f, k]), *uv[f, k].round(6)), (int(faces[f, n]), *uv[f, n].round(6))))
-            other = seen.setdefault(tuple(ends), f)
-            if other != f:
-                owner[find(f)] = find(other)
-    owner = np.array([find(k) for k in range(len(faces))])
-    rng = np.random.default_rng(len(faces))
-    x, y, wide, high = pictures.CRUST
-    edge = 2 / pictures.SIZE
-    for piece in np.unique(owner):
-        mine = uv[owner == piece]
-        if np.ptp(mine[..., 1]) > np.ptp(mine[..., 0]):
-            mine = np.stack((mine[..., 1], -mine[..., 0]), -1)
-        low, size = mine.min((0, 1)), np.ptp(mine.reshape(-1, 2), axis=0)
-        room = np.array((wide, high)) - 2 * edge
-        shrink = min(1.0, (room / np.maximum(size, 1e-9)).min())
-        free = room - size * shrink
-        uv[owner == piece] = (mine - low) * shrink + (x + edge, y + edge) + rng.uniform(0, 1, 2) * free
-    return uv
+    return corners, faces, kit.laid(corners, faces, uv, pictures.CRUST, pictures.FINE, pictures.SIZE), away
 
 
 def light_grown(one, sides, rows):
