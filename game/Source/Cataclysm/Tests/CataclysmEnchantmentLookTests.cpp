@@ -6,6 +6,7 @@
 
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "Interface/CataclysmForgeLayout.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmForge.h"
 #include "Items/CataclysmItem.h"
@@ -115,6 +116,18 @@ bool FCataclysmEnchantmentLookLearnTest::RunTest(const FString&)
 	Helm.EnchantmentCount = Helm.Enchantments.Num();
 	const TArray<FName> Taught = UCataclysmForge::EnchantmentsTaughtByDismantling(Helm, {}, Benefits);
 	TestTrue(TEXT("**a piece with both teaches the one that is seen**"), Taught.Num() == 1 && Taught[0] == LookSeen);
+
+	// AND THE DISMANTLE LIST SAYS WHY, and does not call it a set's.
+	TArray<FString> Said;
+	for (const FCataclysmCraftLine& Line : UCataclysmForgeLayout::DismantleLinesFor(
+			 Helm, TEXT("Helm +0"), FCataclysmForgeDismantle(), {}, {}, Benefits, LookDrawbacks(*this)))
+	{
+		if (Line.Left.StartsWith(TEXT("Enchantment ")))
+		{
+			Said.Add(Line.Right);
+		}
+	}
+	TestEqual(TEXT("**its words**"), FString::Join(Said, TEXT(" | ")), FString(TEXT("not in the game yet | new")));
 	return true;
 }
 

@@ -281,6 +281,20 @@ def test_the_generator_refuses_a_mark_typed_another_way(cell):
         generate_datatables.waits_for_its_look(cell, 7)
 
 
+def test_the_generator_refuses_a_mark_beside_a_set_number(taken_out):
+    """Ruled 2026-12-23: a set's drop gives its benefit without asking the mark, so the mark would keep it from nobody. The
+    same workbook without the set number is read, so the refusal is of the two together."""
+    assert script.main(["--workbook", str(taken_out)]) == 0
+    assert generate_datatables.enchantments(openpyxl.load_workbook(taken_out), False)
+    book = openpyxl.load_workbook(taken_out)
+    sheet = book["Enchantments"]
+    marked = next(row for row in range(2, sheet.max_row + 1) if sheet.cell(row, script.LOOK).value == script.LOOK_MARK)
+    sheet.cell(marked, generate_datatables.SET_COLUMN_POSITIVE + 1).value = 1
+    book.save(taken_out)
+    with pytest.raises(generate_datatables.DataError, match=f"row {marked}: it waits for its look and has set number"):
+        generate_datatables.enchantments(openpyxl.load_workbook(taken_out), False)
+
+
 def test_no_other_sheet_is_written(taken_out):
     """The script writes the two enchantment sheets and nothing else: every other sheet is the same before and after a
     run."""

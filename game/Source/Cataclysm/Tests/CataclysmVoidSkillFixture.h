@@ -189,7 +189,7 @@ namespace CataclysmVoidLastSkillsTest
 	/** A creature on the monsters' side that stands still, with health to spare and no defences. */
 	struct FLastVoidCreature
 	{
-		FLastVoidCreature(UWorld* World, const FVector& Where, int32 RarityStep = 0)
+		FLastVoidCreature(UWorld* World, const FVector& Where, int32 RarityStep = 0, bool bKeepsItsBrain = false)
 		{
 			Actor = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator);
 			check(Actor);
@@ -206,8 +206,11 @@ namespace CataclysmVoidLastSkillsTest
 			Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
 			Set(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute(), 0.0f);
 			Began = Health();
-			// ITS BRAIN TAKEN AWAY, or it would walk and swing while a test runs the clock.
-			Actor->DetachFromControllerPendingDestroy();
+			// ITS BRAIN TAKEN AWAY, or it would walk and swing while a test runs the clock. Kept for a test that asks it.
+			if (!bKeepsItsBrain)
+			{
+				Actor->DetachFromControllerPendingDestroy();
+			}
 		}
 
 		~FLastVoidCreature()
@@ -258,15 +261,19 @@ namespace CataclysmVoidLastSkillsTest
 		UCataclysmAbilitySystemComponent* System = nullptr;
 	};
 
-	/** Give `System`'s holder the lines the benefit `Row` of the generated table gives, and no other. How many there are. */
-	inline int32 WearVoidRowOn(UCataclysmAbilitySystemComponent& System, const TCHAR* Row)
+	/** Give `System`'s holder the lines the benefits `Rows` of the generated table give, and each stat of `AlsoFlat` with its
+	 *  figure, and no other. How many lines the rows gave. */
+	inline int32 WearVoidRowsOn(UCataclysmAbilitySystemComponent& System, const TArray<const TCHAR*>& Rows,
+								const TMap<FName, float>& AlsoFlat = {})
 	{
 		FCataclysmItem Item;
 		Item.Base = FName(TEXT("Head_Helm"));
-		FCataclysmRolledEnchantment Rolled;
-		Rolled.Positive = FName(Row);
-		Item.Enchantments.Add(Rolled);
-		Item.EnchantmentCount = 1;
+		for (const TCHAR* Row : Rows)
+		{
+			FCataclysmRolledEnchantment& Rolled = Item.Enchantments.AddDefaulted_GetRef();
+			Rolled.Positive = FName(Row);
+		}
+		Item.EnchantmentCount = Item.Enchantments.Num();
 
 		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
 		const int32 Added = UCataclysmItemModifiers::AccumulateEnchantmentsInto(
@@ -277,8 +284,18 @@ namespace CataclysmVoidLastSkillsTest
 		{
 			Inputs.FindOrAdd(Each.Key).Modifiers = Each.Value;
 		}
+		for (const TPair<FName, float>& Each : AlsoFlat)
+		{
+			Inputs.FindOrAdd(Each.Key).Base = Each.Value;
+		}
 		System.SetStatInputs(MoveTemp(Inputs));
 		return Added;
+	}
+
+	/** The same for one row and nothing beside it. */
+	inline int32 WearVoidRowOn(UCataclysmAbilitySystemComponent& System, const TCHAR* Row)
+	{
+		return WearVoidRowsOn(System, {Row});
 	}
 
 	inline int32 WearVoidRow(const FLastVoidFighter& Who, const TCHAR* Row) { return WearVoidRowOn(*Who.System, Row); }
