@@ -522,9 +522,9 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapStairsTest, "Cataclysm.Leap.StairsWaitUntilItH
 	}
 	// ON THE FLOOR, as the dungeon puts them: under the feet, and not at the height of the character's middle.
 	Stairs->PlaceAt(Landing - FVector(0.0f, 0.0f, Leaper.Player->GetSimpleCollisionHalfHeight()));
+	// AND NOT IN THE WAY: solid steps put a body that is set down on them beside them, 238 cm from their middle, which is out of their reach.
+	Stairs->SetActorEnableCollision(false);
 	TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill));
-	AddInfo(FString::Printf(TEXT("STAIRS: the player stands %.0f cm from their middle"),
-							FVector::Dist2D(Leaper.Player->GetActorLocation(), Stairs->GetActorLocation())));
 	TestTrue(TEXT("set-up: the player stands within their reach"), Stairs->IsWithinReach(Leaper.Player->GetActorLocation()));
 	TestFalse(TEXT("THEY DO NOT TAKE A PLAYER IN THE AIR"), Stairs->LookForThePlayer());
 	CataclysmTestWorld::RunClock(World, 0.5f);

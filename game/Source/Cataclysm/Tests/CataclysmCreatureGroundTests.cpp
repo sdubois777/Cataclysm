@@ -160,7 +160,12 @@ bool FCataclysmCreatureGroundTakenTest::RunTest(const FString&)
 		{TEXT("the whole floor no longer solid"),
 		 [](ACataclysmDungeonFloor& Floor) { Floor.SetActorEnableCollision(false); }},
 		{TEXT("the ground no longer in a creature's way"),
-		 [](ACataclysmDungeonFloor& Floor) { Floor.Ground->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); }},
+		 [](ACataclysmDungeonFloor& Floor)
+		 {
+			 Floor.Ground->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			 // THE ENGINE TELLS ONLY THE COMPONENT, not the bodies of the tiles that stand already: they are made again to answer so.
+			 Floor.Ground->RecreatePhysicsState();
+		 }},
 	};
 	for (const FWay& Way : Ways)
 	{

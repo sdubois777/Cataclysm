@@ -77,10 +77,10 @@ namespace CataclysmGoldTest
 		}
 	}
 
-	/** Waits for any write to the slot to finish, giving up after two seconds. */
+	/** Waits for any write to the slot to finish, giving up after twenty seconds: with four editors writing, two were not enough (2026-12-23). */
 	void WaitForTheSlot(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
