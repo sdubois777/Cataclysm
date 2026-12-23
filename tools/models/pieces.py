@@ -158,14 +158,14 @@ def fine_round(kind, down=420, around=96) -> list[Fine]:
             off = -np.pi / 2 + (0.42 if k % 2 else -0.42)
             q = np.hypot((tt - place) * long, ((aa - off + np.pi) % (2 * np.pi) - np.pi) * r) / size
             lift += size * (0.42 * np.exp(-(((q - 0.8) / 0.24) ** 2)) - 0.30 * np.exp(-((q / 0.5) ** 2)))
-            flesh = np.maximum(flesh, 0.8 * np.exp(-((q / 0.55) ** 2)))
+            flesh = np.maximum(flesh, 0.35 * np.exp(-((q / 0.55) ** 2)))
             pale = np.maximum(pale, np.exp(-(((q - 0.8) / 0.3) ** 2)))
             place += size * 1.05 / long
             k += 1
     elif kind == "strand":
         lift = 0.16 * r * (ridges(p * (1, 1, 0.35), 1.5, 5, 2) - 0.6)
         pale = np.clip(0.35 + 0.8 * noise(p, 6, 8) + 0.5 * tt, 0, 1)
-        flesh = np.clip(0.5 * noise(p, 4, 21) + 0.35 * tt, 0, 0.7)
+        flesh = np.clip(0.2 * noise(p, 4, 21) + 0.12 * tt, 0, 0.22)
     else:
         lift = 0.07 * r * (ridges(np.stack((np.cos(aa) * 3, np.sin(aa) * 3, tt * 0.9), -1), 0.9, 4, 2) - 0.6)
         if kind == "tooth_broken":
