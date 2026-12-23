@@ -338,8 +338,6 @@ void UCataclysmMadness::PayForMaddening(UCataclysmAbilitySystemComponent* Author
 			Author->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()) * Percent / 100.0f,
 			FGameplayTagContainer());
 	}
-	// AND THE EVENT ITS CLOCK `seconds_after_enemy_maddened` IS NAMED FOR, which any row may act on.
-	Author->ActOnEvent(FName(TEXT("enemy_maddened")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true, Enemy);
 }
 
 void UCataclysmMadness::NoteMaddened(AActor* Instigator, AActor* Target)

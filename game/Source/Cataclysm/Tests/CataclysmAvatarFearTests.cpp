@@ -57,8 +57,21 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarParanoiaTest,
 	Scene.Wait(0.25f);
 	StepOf(Player);
 	TestEqual(TEXT("**in the next step that one is, for as long as the fear it came from**"), FearLeft(C), 1.75f, 0.02f);
-	CataclysmTestWorld::RunClock(Scene.World, 2.0f);
-	TestFalse(TEXT("**the whole fear is over when the first one's would have been**"), Afraid(A) || Afraid(B) || Afraid(C));
+
+	// AND ONCE MORE WITH THE TIMERS THAT END A FEAR: all three run for the 3 seconds of the first.
+	for (ACataclysmEnemyCharacter* Each : {A, B, C})
+	{
+		Calm(Each);
+	}
+	Frighten(Player, A);
+	for (int32 Quarter = 0; Quarter < 11; ++Quarter)
+	{
+		QuarterSecond(Player);
+	}
+	TestTrue(TEXT("set-up: after 2.75 seconds all three are afraid"), Afraid(A) && Afraid(B) && Afraid(C));
+	QuarterSecond(Player);
+	QuarterSecond(Player);
+	TestFalse(TEXT("**the whole fear is over when the first one's is**"), Afraid(A) || Afraid(B) || Afraid(C));
 
 	for (ACataclysmEnemyCharacter* Each : {A, B, C, Far})
 	{
@@ -185,8 +198,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFallTest,
 	{
 		for (int32 Quarter = 0; Quarter < 4; ++Quarter)
 		{
-			Scene.Wait(0.25f);
-			StepOf(Player);
+			QuarterSecond(Player);
 		}
 		TestEqual(*FString::Printf(TEXT("**lost after %d seconds**"), Second), Full - Player.Fervour(), Lost[Second - 1], 0.02f);
 	}
@@ -194,8 +206,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFallTest,
 	TestEqual(TEXT("**and the Boss has gained a stack each second and used five up**"),
 			  UCataclysmMadness::ReadingOf(Boss).Stacks, 0);
 	Player.SetFervour(1.0f);
-	Scene.Wait(0.25f);
-	StepOf(Player);
+	QuarterSecond(Player);
 	TestEqual(TEXT("the bar is empty"), Player.Fervour(), 0.0f, 0.001f);
 	CataclysmTestWorld::RunClock(Scene.World, 0.6f);
 	TestFalse(TEXT("**half a second later nobody is mad**"), Mad(Near));
@@ -234,15 +245,14 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarRunTest,
 	{
 		for (int32 Quarter = 0; Quarter < 4; ++Quarter)
 		{
-			Scene.Wait(0.25f);
-			StepOf(Player);
+			QuarterSecond(Player);
 		}
 	};
 	TestEqual(TEXT("**in its first second it takes 40% of your weapon damage**"), TakenFrom(Enemy, OneMoreSecond), OneSecond,
 			  OneSecond * 0.001f);
 	TestEqual(TEXT("**and as much in each of the next two**"), TakenFrom(Enemy, [&] { OneMoreSecond(); OneMoreSecond(); }),
 			  OneSecond * 2.0f, OneSecond * 0.002f);
-	CataclysmTestWorld::RunClock(Scene.World, 0.1f);
+	QuarterSecond(Player);
 	TestFalse(TEXT("set-up: its fear is over"), Afraid(Enemy));
 	TestEqual(TEXT("control: after it nothing"), TakenFrom(Enemy, OneMoreSecond), 0.0f, 0.001f);
 	Madden(Player, Boss);

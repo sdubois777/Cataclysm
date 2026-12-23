@@ -50,6 +50,16 @@ namespace CataclysmAvatarTest
 		UCataclysmRegeneration::ApplyStep(Player.Character, UCataclysmRegeneration::StepSeconds, 100.0f);
 	}
 
+	/**
+	 * Let a quarter of a second pass and make one step. The clock AND the timers, so that an effect ends when its time is over;
+	 * in steps a float holds exactly, so that four of these are one second and not a little less.
+	 */
+	inline void QuarterSecond(const FSingularityPlayer& Player)
+	{
+		CataclysmTestWorld::RunClock(Player.Character->GetWorld(), 0.25f, 0.0625f);
+		StepOf(Player);
+	}
+
 	/** How many seconds this madness or fear still lasts, or nought. */
 	inline float SecondsLeftOf(const AActor* Enemy, const FGameplayTag& Tag)
 	{
