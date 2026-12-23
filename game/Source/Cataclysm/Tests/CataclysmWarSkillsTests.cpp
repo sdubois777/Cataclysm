@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -7059,26 +7060,34 @@ bool FCataclysmWarSkillsWhirlwindOfSteelTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// THE BLOWS ALONE, from the notice each sends, and not every loss of health: a creature that stands still bleeds too
+	// (#2929), so its bleeding alone would be counted as being struck again.
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the world announces hits"), Events))
+	{
+		return false;
+	}
+	int32 TimesStruck = 0;
+	const FDelegateHandle Listening = Events->OnHit.AddLambda([&TimesStruck, Inside](const FCataclysmHitNotice& Notice)
+	{
+		TimesStruck += Notice.Target == Inside && !Notice.bDamageOverTime && Notice.DealtToHealth > 0.0f ? 1 : 0;
+	});
 	TestTrue(TEXT("Whirlwind of Steel is spun"), Spinner.Use(Whirl));
 
 	const double Began = World->GetTimeSeconds();
 	float MostStated = 0.0f;
-	int32 TimesStruck = 0;
-	float LastLost = WarSkillsHealthLost(Inside);
 	bool bOutsideEverCrippled = false;
 	for (int32 Step = 0; Step < 100 && Whirl->IsActive(); ++Step)
 	{
 		CataclysmTestWorld::RunClock(World, 0.05f);
 		MostStated = FMath::Max(MostStated, UCataclysmSkillEffects::StatedStrengthOn(Inside, Cripple));
-		const float Lost = WarSkillsHealthLost(Inside);
-		TimesStruck += Lost > LastLost + 0.01f ? 1 : 0;
-		LastLost = Lost;
 		bOutsideEverCrippled = bOutsideEverCrippled || UCataclysmSkillEffects::HasTag(Outside, Cripple);
 	}
+	Events->OnHit.Remove(Listening);
 	const float Lasted = static_cast<float>(World->GetTimeSeconds() - Began);
 	TestFalse(TEXT("the spin has ended"), Whirl->IsActive());
 	TestTrue(FString::Printf(TEXT("after about 4 seconds (%.2f s)"), Lasted), Lasted >= 3.9f && Lasted <= 4.2f);
-	TestTrue(FString::Printf(TEXT("the creature inside was struck repeatedly (%d times seen)"), TimesStruck),
+	TestTrue(FString::Printf(TEXT("the creature inside was struck repeatedly (%d blows)"), TimesStruck),
 			 TimesStruck >= 2);
 	TestEqual(TEXT("and Crippled, stated at 30"), MostStated, 30.0f, 0.01f);
 	TestTrue(TEXT("and it bleeds"), WarSkillsBleedPerSecond(Inside) > 0.0f);

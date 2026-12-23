@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DESIGN = (ROOT / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
 CONTROLLER = (ROOT / "game/Source/Cataclysm/Character/CataclysmEnemyController.h").read_text(encoding="utf-8")
 
-#: The longest range any player attack has, in metres: the design's own words are checked below.
+#: The farthest any BASIC attack reaches, in metres; four skills reach 15. The design's own words are checked below.
 LONGEST_M = 14.0
 
 
@@ -46,7 +46,7 @@ def test_the_four_ranged_weapons_reach_twelve_and_fourteen_metres():
     ranged = {weapon: built[weapon] for weapon in ("Staff", "Wand", "Crossbow", "2H Crossbow")}
     assert ranged == {"Staff": 12.0, "Wand": 12.0, "Crossbow": 14.0, "2H Crossbow": 14.0}
     assert max(built.values()) == LONGEST_M
-    assert "**14 metres**, which is the longest range any player attack reaches" in DESIGN
+    assert "**14 metres**. No basic attack of the player reaches farther" in DESIGN
 
 
 def constant(name: str) -> float:

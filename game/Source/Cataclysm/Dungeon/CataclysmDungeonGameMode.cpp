@@ -2965,9 +2965,6 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// keep it. Issues #1820 and #41.
 		PlaceTheGuide();
 
-		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, FOR THE SAME REASON: those that are left. Issue #3025.
-		PlaceTheProcession();
-
 		// AND INFESTED VEINS, FOR THE SAME REASON; a new arena starts its destroyed count again, and a
 		// Horde arena's waves keep it. Issues #1820 and #41.
 		ForgetTheVeins();
@@ -3024,6 +3021,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// candidate. Before the creatures below, which may stand on a chasm: creatures do not fall. Forgotten above,
 		// before the first object was placed. Issues #1820 and #41.
 		PlaceTheChasms();
+
+		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
+		// chosen round the statues and the chasms. Issue #3025.
+		PlaceTheProcession();
 	}
 	else
 	{
@@ -12060,6 +12061,12 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsHeldOrWarned(const ACataclysmFlo
 			Held.Append(Pending->CoveredCells());
 		}
 	}
+	// AND THE WAY FUNEREAL PROCESSION HAS YET TO WALK, which nothing may close for the rest of the floor. Here and not in
+	// `CellsTheFloorHolds`, because a gate on that way may shut and open again: they wait before it. Issue #3025.
+	if (const ACataclysmFunerealProcession* Procession = FunerealProcession.Get())
+	{
+		Held.Append(Procession->CellsStillToWalk());
+	}
 	return Held;
 }
 
@@ -13609,6 +13616,48 @@ float ACataclysmDungeonGameMode::ProcessionCoffinHealth() const
 		? Built.Health : WraithHealth;
 }
 
+FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const
+{
+	OutMayBeShut.Reset();
+	FCataclysmFloorPlan Plan = CurrentFloor ? CurrentFloor->GetPlan() : FCataclysmFloorPlan();
+	for (const TArray<FIntPoint>& Boundary : FloorSections.Boundaries)
+	{
+		OutMayBeShut.Append(Boundary);
+	}
+	for (const FIntPoint& Cell : SiegeLineCells)
+	{
+		OutMayBeShut.Remove(Cell); // A barricade never opens.
+	}
+	for (const FGatedShortcut& One : GatedShortcuts)
+	{
+		OutMayBeShut.Append(One.Shortcut.Gate);
+	}
+	for (const FIntPoint& Cell : OutMayBeShut)
+	{
+		Plan.Carve(Cell);
+	}
+	for (const TWeakObjectPtr<ACataclysmFloorObstacle>& One : FloorObstacles)
+	{
+		const ACataclysmFloorObstacle* Obstacle = One.Get();
+		if (IsValid(Obstacle) && !Obstacle->IsWarning())
+		{
+			for (const FIntPoint& Cell : Obstacle->CoveredCells())
+			{
+				Plan.Carve(Cell);
+			}
+		}
+	}
+	for (const FAngelicStatue& One : AngelicStatues)
+	{
+		Plan.Fill(One.Cell);
+	}
+	for (const FIntPoint& Cell : ThoseInTheDarkChasmCells)
+	{
+		Plan.Fill(Cell);
+	}
+	return Plan;
+}
+
 void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Saved)
 {
 	ForgetTheProcession();
@@ -13627,9 +13676,10 @@ void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Sa
 	}
 
 	// WHERE IT BEGINS AND WHICH WAY IT GOES ARE THE FLOOR'S OWN, so a loaded floor's procession is on the same way.
-	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	TSet<FIntPoint> MayBeShut;
+	const FCataclysmFloorPlan Plan = PlanForTheProcession(MayBeShut);
 	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ProcessionStartSalt));
-	const FIntPoint Start = ACataclysmFunerealProcession::StartCellFor(Plan, Stream);
+	const FIntPoint Start = ACataclysmFunerealProcession::StartCellFor(Plan, Stream, MayBeShut);
 	TArray<FVector> Way;
 	for (const FVector2D& Point : ACataclysmFunerealProcession::WayToTheExit(Plan, Start))
 	{
@@ -13650,12 +13700,17 @@ void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Sa
 	FCataclysmEnemyPlacement Placement;
 	Placement.Cell = Start;
 	Placement.Creature = ECataclysmDungeonCreature::Wraith;
+	// NO DRAW FROM THE FLOOR'S OWN STREAM OF ILLUSIONS: a load places six before it knows how many are left, and the floor's
+	// other creatures would then be other illusions than they were.
+	TGuardValue<bool> NotFromTheFloorsStream(bIllusionsFromTheFloorsSeed, false);
 	TArray<ACataclysmEnemyCharacter*> Bearers;
 	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
 	{
 		const float Share = bOnTheWay
 			? (Saved->ProcessionBearersHealth.IsValidIndex(Index) ? Saved->ProcessionBearersHealth[Index] : 0.0f)
 			: (Index < ProcessionBearersLeft ? 1.0f : 0.0f);
+		// EACH ONE'S MODIFIERS FROM THE FLOOR AND ITS PLACE, so a loaded floor's bearers have the ones they had.
+		TGuardValue<int32> ModifiersFromTheFloor(ModifierSeedNow, ModifierSeedForPlacement(Index, ProcessionStartSalt));
 		ACataclysmEnemyCharacter* Bearer = Share <= 0.0f
 			? nullptr
 			: SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, ACataclysmFunerealProcession::BearersRung);
@@ -13694,7 +13749,7 @@ void ACataclysmDungeonGameMode::PlaceTheProcession(const FCataclysmSavedWalk* Sa
 											 * Its->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 		}
 	}
-	Procession->Begin(Way, Bearers, Coffin, bOnTheWay ? Saved->ProcessionWalkedCm : 0.0f);
+	Procession->Begin(Way, Bearers, Coffin, bOnTheWay ? Saved->ProcessionWalkedCm : 0.0f, MayBeShut, CurrentFloor);
 	FunerealProcession = Procession;
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Funereal Procession: %d bearer(s) on floor %d, %.0f m from the way out along their way, %.0f m walked"),
@@ -19081,8 +19136,10 @@ int32 ACataclysmDungeonGameMode::BloodGatesPlacedCount() const
 
 bool ACataclysmDungeonGameMode::CountsTowardsTheBloodGates(const ACataclysmEnemyCharacter* Creature) const
 {
+	// BY EITHER MARK OF A RULE'S CREATURE: `CreaturesRaisedByARule` is emptied after a floor's objects are placed, so one
+	// placed with them carries its own mark alone.
 	return IsValid(Creature) && !UCataclysmSkillEffects::IsDead(Creature) && Creature->PaysForItsDeath()
-		&& !CreaturesRaisedByARule.Contains(Creature);
+		&& !Creature->bRaisedByARule && !CreaturesRaisedByARule.Contains(Creature);
 }
 
 void ACataclysmDungeonGameMode::ChooseTheSealBearers()
@@ -19293,7 +19350,7 @@ void ACataclysmDungeonGameMode::NoteDeathForRuleOfChaos(const FCataclysmDeathNot
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
 	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly
-		|| CreaturesRaisedByARule.Contains(Fallen))
+		|| Fallen->bRaisedByARule || CreaturesRaisedByARule.Contains(Fallen))
 	{
 		return;
 	}
@@ -19448,7 +19505,7 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodGates(
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
 	if (Fallen && Fallen->PaysForItsDeath() && Player && UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) && !Notice.bByAnAreaSkillShareOnAnAlly
-		&& !CreaturesRaisedByARule.Contains(Fallen))
+		&& !Fallen->bRaisedByARule && !CreaturesRaisedByARule.Contains(Fallen))
 	{
 		++BloodGatesSlain;
 	}

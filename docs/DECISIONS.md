@@ -71,13 +71,14 @@ it touched every sixty seconds.
 | :-- | :-- |
 | Where it begins | A random place at least half the floor's longest walk from the way out, which cannot be seen from the entrance |
 | How fast | 0.8 m a second |
-| Who fights | Nobody, until one of them is struck. Then that one and the two nearest it; the other three stay at the coffin |
-| When the others join | When the first three are dead, or when one of the three is struck later than the first second |
+| Who fights | Nobody, until one of them is struck: a blow at the coffin alone begins nothing. Then that one and the two nearest it; the other three stay at the coffin |
+| When the others join | When the first three are dead, or when one of the others is struck later than the first second, whether it lives or dies of the blow |
 | When they walk on | After 10 seconds with nobody to fight. They keep their wounds |
 | The coffin | Cannot be hurt, and nobody goes for it, until all six are dead. Then it has the health of one Common Wraith of that floor |
 | Each bearer drops | What a Boss drops, and one certain item one step below the difficulty tier's best rarity |
 | The coffin drops | Four certain items: two of the tier's best rarity and two one step below |
 | The next floor | Has those that are still alive, at full health. The dead stay dead |
+| At a barrier or a gate | It stands still before one that is shut and walks on when it opens. It can be attacked there as everywhere |
 | It does not walk | In a Horde arena and on a Cataclysm boss's floor. Those who are left walk again on the floor after |
 
 - The floor map marks the coffin from the moment the floor begins, seen or not, and the mark moves with it. The panel says what they are doing.
@@ -106,7 +107,12 @@ speed, the three that fight first and the ten seconds are our judgement.**
 - **A bearer is a Boss but no floor's boss**: its death does not do what a dungeon rule ties to the floor's boss, such as clearing Raw Sewage. It does
   count for Nihil's Embrace, which asks for any Boss.
 - **None of them is an illusion** where Illusory Enemies is active.
-- One bearer left alone carries the coffin from under its middle.
+- They hold the coffin's two poles in their hands. One bearer left alone carries it on its head.
+- **Its start and its way are chosen as if every barrier and gate that can open were open**, and round every statue and chasm. So Lightforged Walls no
+  longer put it in the last section, near the way out. A gate that stays shut for the whole floor holds it there for the whole floor.
+- **No pillar or pit is raised on the way it has yet to walk**, because that would close it for good.
+- **The six are not the floor's own creatures**: Blood Gates and Rule of Chaos do not count them.
+- **A loaded floor's bearers have the modifiers they had.**
 
 **What went out of the code:** the line, its clock, its burn and its fear, with their figures and five tests.
 
@@ -127,7 +133,7 @@ the coordinating session's.
 | Crossbow | 10 m | 14 m | 1.75 times |
 | Two-Handed Crossbow | 12 m | 14 m | 1.75 times; its bolt stays the wider one |
 
-14 m stays the longest range any player attack has (Emberbolt, Hellbrand).
+No basic attack reaches farther than 14 m. Four skills reach 15 m and stay as they are: Death Warrant, Whisper of Madness, Quarry and Subjugate.
 
 **Research, read twice by the coordinating session.**
 - Path of Exile: a projectile flies at most 150 units, and the side edge of the screen is about 85 away, 1.8 times

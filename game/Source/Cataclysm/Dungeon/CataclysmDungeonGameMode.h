@@ -5263,6 +5263,14 @@ private:
 	 */
 	void PlaceTheProcession(const struct FCataclysmSavedWalk* Saved = nullptr);
 
+	/**
+	 * Funereal Procession: the floor its start and its way are chosen on, THE SAME WHENEVER IT IS ASKED, so that a loaded
+	 * floor gives the way the saved distance belongs to. Every section barrier's and every shortcut gate's cell is open, as
+	 * each opens during play, and `OutMayBeShut` names them; every statue's cell is rock, woken or not, and every chasm's; a
+	 * pillar or pit raised during play is not there, and none is raised on the way (`CellsHeldOrWarned`).
+	 */
+	struct FCataclysmFloorPlan PlanForTheProcession(TSet<FIntPoint>& OutMayBeShut) const;
+
 	/** Funereal Procession: this floor's bearers, coffin and drawing taken away. How many are left is kept. */
 	void ForgetTheProcession();
 

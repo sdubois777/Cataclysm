@@ -38958,6 +38958,27 @@ bool FCataclysmProcessionFightsTest::RunTest(const FString& Parameters)
 	StrikeABearer(*this, Player, Stayed, /*bKill=*/false);
 	WalkTheProcession(Procession, 0.1f);
 	TestEqual(TEXT("a blow on one that stayed brings all six"), BearersFighting(*Procession), 6);
+
+	// A THIRD FIGHT. ONE THAT STAYED AND DIES OF ONE BLOW CALLS THE OTHERS AS ONE THAT LIVED THROUGH IT DOES.
+	WalkTheProcession(Procession, 12.0f);
+	if (!TestTrue(TEXT("set-up: they carry it again"), Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying))
+	{
+		return false;
+	}
+	StrikeABearer(*this, Player, Struck, /*bKill=*/false);
+	WalkTheProcession(Procession, 1.2f);
+	TestEqual(TEXT("set-up: three fight"), BearersFighting(*Procession), 3);
+	Stayed = nullptr;
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		Stayed = Procession->BearerAt(Index)->bBearsTheCoffin ? Procession->BearerAt(Index) : Stayed;
+	}
+	if (!StrikeABearer(*this, Player, Stayed, /*bKill=*/true))
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 0.1f);
+	TestEqual(TEXT("**the five that are left all fight**"), BearersFighting(*Procession), 5);
 	return true;
 }
 
@@ -38988,20 +39009,27 @@ bool FCataclysmProcessionLootTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Coffin = Procession->CoffinNow();
 	const float Whole = HealthOf(static_cast<const AActor*>(Coffin));
 	TestEqual(TEXT("the coffin has one ordinary creature's health"), Whole, Mode->ProcessionCoffinHealth(), 1.0f);
-	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	for (int32 Fallen = 1; Fallen <= ACataclysmFunerealProcession::Bearers; ++Fallen)
 	{
 		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Coffin, 100000.0f);
 		TestEqual(TEXT("no blow hurts the coffin while one stands"), HealthOf(static_cast<const AActor*>(Coffin)), Whole);
-		if (!StrikeABearer(*this, Player, Procession->BearerAt(Index), /*bKill=*/true))
+		// THE FIRST AT ONE BLOW WHILE THEY CARRY, and from then on one of those that fight.
+		ACataclysmEnemyCharacter* Next = nullptr;
+		for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers && !Next; ++Index)
+		{
+			ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+			Next = Bearer && (Fallen == 1 || !Bearer->bBearsTheCoffin) ? Bearer : nullptr;
+		}
+		if (!StrikeABearer(*this, Player, Next, /*bKill=*/true))
 		{
 			return false;
 		}
-		TestEqual(TEXT("each drops one certain item"), CertainItemsLying(World), Index + 1);
+		TestEqual(TEXT("each drops one certain item"), CertainItemsLying(World), Fallen);
 		WalkTheProcession(Procession, 0.1f);
-		if (Index == 2)
-		{
-			TestEqual(TEXT("with the first three fallen the others fight"), BearersFighting(*Procession), 3);
-		}
+		// AFTER THE FIRST THREE FIGHT AND TWO STAY; THE TWO COME WHEN THE THREE HAVE FALLEN, AND NOT BEFORE.
+		constexpr int32 FightingThen[ACataclysmFunerealProcession::Bearers] = {3, 2, 1, 2, 1, 0};
+		TestEqual(FString::Printf(TEXT("how many fight when %d have fallen"), Fallen), BearersFighting(*Procession),
+				  FightingThen[Fallen - 1]);
 	}
 	TestTrue(TEXT("the coffin is alone"), Procession->PhaseNow() == ECataclysmProcessionPhase::CoffinAlone);
 	TestFalse(TEXT("and can be hurt"), Coffin->bCannotBeHurt);
@@ -39060,6 +39088,8 @@ bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
 	}
 	const float Wounded = Procession->BearersHealthShare(4);
 	const float Walked = Procession->WalkedCm();
+	const TArray<FName> Carried[] = {Procession->BearerAt(1)->ModifierRows, Procession->BearerAt(5)->ModifierRows};
+	TestTrue(TEXT("set-up: a Boss has modifiers"), !Carried[0].IsEmpty() && !Carried[1].IsEmpty());
 
 	// SAVED AND LOADED ON THE SAME FLOOR.
 	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
@@ -39074,6 +39104,8 @@ bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("nor the fourth"), Procession->BearerAt(3));
 	TestEqual(TEXT("the wounded one as wounded"), Procession->BearersHealthShare(4), Wounded, 0.001f);
 	TestEqual(TEXT("as far along"), Procession->WalkedCm(), Walked, 0.5f);
+	TestTrue(TEXT("**with the modifiers they had**"),
+			 Procession->BearerAt(1)->ModifierRows == Carried[0] && Procession->BearerAt(5)->ModifierRows == Carried[1]);
 
 	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3))
 		|| !TestNotNull(TEXT("where they walk"), Mode->FunerealProcessionNow()))
@@ -58429,6 +58461,199 @@ bool FCataclysmRuleOfChaosKillClearsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the skill holds every use again"),
 			  Player.AbilitySystem->SkillChargesHeld(ECataclysmAbilitySlot::Movement, Step->SkillTags), Uses);
 	TestEqual(TEXT("and is counted as one kill that cleared"), Mode->RuleOfChaosKillsCount(), 1);
+	return true;
+}
+
+// THE PROCESSION'S WAY IS CHOSEN AS IF EVERY BARRIER WERE OPEN, AND ROUND EVERY STATUE. It stands before a barrier that is
+// shut, a load in the middle gives the same way, and it walks on when the barrier opens.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProcessionBarrierTest,
+	"Cataclysm.DungeonModifierEffects.TheProcessionWaitsBeforeAShutBarrierAndWalksRoundStatues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmProcessionBarrierTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {WallsRow, AngelicWardensRow, ProcessionRow};
+
+	// A FLOOR OF THREE SECTIONS, BOTH BARRIERS SHUT, WITH STATUES, WHOSE PROCESSION HAS A SHUT BARRIER TO PASS.
+	ACataclysmFunerealProcession* Procession = nullptr;
+	TSet<FIntPoint> Statues;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried && !Procession; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!Mode->GoToFloor(2) || Mode->FloorSectionsNow().SectionCount() != 3 || SectionBarriersStanding(Mode) != 2
+			|| !Mode->FunerealProcessionNow() || Mode->AngelicStatueCellsStanding().IsEmpty())
+		{
+			continue;
+		}
+		Statues = TSet<FIntPoint>(Mode->AngelicStatueCellsStanding());
+		const TSet<FIntPoint> Way = Mode->FunerealProcessionNow()->CellsStillToWalk();
+		TestTrue(FString::Printf(TEXT("dungeon seed %d: no statue stands on the way"), Seed), Way.Intersect(Statues).IsEmpty());
+		for (const TArray<FIntPoint>& Boundary : Mode->FloorSectionsNow().Boundaries)
+		{
+			if (!Way.Intersect(TSet<FIntPoint>(Boundary)).IsEmpty())
+			{
+				AddInfo(FString::Printf(TEXT("set-up: dungeon seed %d"), Seed));
+				Procession = Mode->FunerealProcessionNow();
+			}
+		}
+	}
+	if (!TestNotNull(TEXT("**a floor whose procession must pass a shut barrier**"), Procession))
+	{
+		return false;
+	}
+
+	// IT WALKS UP TO THE BARRIER AND STANDS THERE.
+	WalkTheProcession(Procession, Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
+	const float Length = Procession->WayLengthCm();
+	const float Walked = Procession->WalkedCm();
+	TestTrue(TEXT("it carries the coffin still"), Procession->PhaseNow() == ECataclysmProcessionPhase::Carrying);
+	TestTrue(TEXT("**a shut barrier is before it**"), Procession->IsTheWayShut());
+	TestTrue(FString::Printf(TEXT("it has not passed it (%.0f of %.0f cm)"), Walked, Length), Walked < Length);
+	for (int32 Index = 0; Index < ACataclysmFunerealProcession::Bearers; ++Index)
+	{
+		const ACataclysmEnemyCharacter* Bearer = Procession->BearerAt(Index);
+		if (TestNotNull(TEXT("every bearer stands"), Bearer))
+		{
+			TestTrue(TEXT("on open ground, not in the barrier"),
+					 Mode->CurrentFloor->GetPlan().IsFloor(Mode->CurrentFloor->CellOfWorld(Bearer->GetActorLocation())));
+		}
+	}
+
+	// SAVED AND LOADED THERE: THE SAME WAY, AS FAR ALONG, STILL WAITING.
+	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
+	Mode->RestoreWalkState(Walk);
+	Procession = Mode->FunerealProcessionNow();
+	if (!TestNotNull(TEXT("the loaded floor has it"), Procession))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**with the same way**"), Procession->WayLengthCm(), Length, 0.5f);
+	TestEqual(TEXT("**as far along it**"), Procession->WalkedCm(), Walked, 0.5f);
+	WalkTheProcession(Procession, 2.0f);
+	TestEqual(TEXT("and it waits there still"), Procession->WalkedCm(), Walked, 0.5f);
+
+	// BOTH BARRIERS OPEN, AND IT WALKS ON.
+	if (!SlayTheSection(*this, Player, Mode, 0) || !SlayTheSection(*this, Player, Mode, 1))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestEqual(TEXT("set-up: no barrier stands"), SectionBarriersStanding(Mode), 0))
+	{
+		return false;
+	}
+	WalkTheProcession(Procession, 3.0f);
+	TestTrue(TEXT("**it walks on**"), Procession->WalkedCm() > Walked + ACataclysmFunerealProcession::WalkCmPerSecond);
+	return true;
+}
+
+// A CREATURE A RULE PLACED WITH THE FLOOR'S OBJECTS IS NOT THE FLOOR'S TO COUNT: Funereal Procession's bearers, who pay for
+// their deaths and carry the creature's own mark alone.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesPoleBearerTest,
+	"Cataclysm.DungeonModifierEffects.APoleBearerIsNotCountedTowardTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesPoleBearerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {BloodGates, ProcessionRow};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("with a procession"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* Bearer = Mode->FunerealProcessionNow()->BearerAt(0);
+	ACataclysmEnemyCharacter* Own = PlaceCreatureAtRung(World, Mode, FVector(400.0f, 0.0f, 0.0f), 0);
+	if (!TestNotNull(TEXT("a bearer"), Bearer) || !TestNotNull(TEXT("and a creature of the floor's own"), Own))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: a bearer pays for its death"), Bearer->PaysForItsDeath());
+	TestFalse(TEXT("**it is not one of the floor's**"), Mode->CountsTowardsTheBloodGates(Bearer));
+	if (!StrikeABearer(*this, Player, Bearer, /*bKill=*/true))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and its death is not counted**"), Mode->BloodGatesSlainCount(), 0);
+	if (!ThePlayerKills(*this, Player, Own))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: the floor's own is"), Mode->BloodGatesSlainCount(), 1);
+	return true;
+}
+
+// NOR DOES THE DEATH OF A CREATURE A RULE PLACED WITH THE FLOOR'S OBJECTS CLEAR ANYTHING: Funereal Procession's bearers.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRuleOfChaosPoleBearerTest,
+	"Cataclysm.DungeonModifierEffects.UnderRuleOfChaosAPoleBearersDeathClearsNoCooldown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRuleOfChaosPoleBearerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Rules = FCataclysmDungeonFloorRules;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	int32 Floor = 0;
+	if (!Mode || !GoToAFloorThatDrew(*this, Mode, {RuleOfChaosRow, ProcessionRow}, Rules::RuleOfChaosKillsClearCooldowns, Floor)
+		|| !TestNotNull(TEXT("with a procession"), Mode->FunerealProcessionNow()))
+	{
+		return false;
+	}
+	const TArray<FVector> Places = RuleOfChaosFreePlaces(Mode, Player, 1);
+	const int32 Cooling = RuleOfChaosPutEverySlotOnCooldown(Player);
+	if (!TestEqual(TEXT("set-up: a free place for a creature of the floor's own"), Places.Num(), 1)
+		|| !TestTrue(TEXT("set-up: more than one slot is cooling down"), Cooling > 1)
+		|| !StrikeABearer(*this, Player, Mode->FunerealProcessionNow()->BearerAt(0), /*bKill=*/true))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**a bearer's death clears nothing**"), RuleOfChaosSlotsCoolingDown(Player), Cooling);
+	TestEqual(TEXT("and is not counted"), Mode->RuleOfChaosKillsCount(), 0);
+	if (!ThePlayerKills(*this, Player, PlaceCreatureAtRung(World, Mode, Places[0], 0)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a kill of the floor's own clears every slot"), RuleOfChaosSlotsCoolingDown(Player), 0);
 	return true;
 }
 

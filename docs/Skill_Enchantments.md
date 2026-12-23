@@ -3033,7 +3033,7 @@ Built: yes (Recall mode `STs.cpp:4553, 4743, 4991`; `bDetonates`).
 Status notes: M-4 `Taunts` on a minion (Effigy). M-6 `Ailment`/`Effect` keys on a movement (`LayTheRowsEffectsOn`, `STs.cpp:4509`). Not checked: whether `zone_at_impact_seconds` reaches a Recall arrival, so no zone proposal.
 
 #### Death_Wand_Ultimate -- Requiem (Ultimate, Strike)
-What it does now: spends all Fervour; a 14 m wave for 250%, 1% more per Fervour spent to 700%, Cripples 40% for 6 s.
+What it does now: spends all Fervour; a 14 m wave for 400%, 1% more per Fervour spent to 1100%, Cripples 40% for 6 s.
 Built: yes (`bSpendsAllFervour` `STs.cpp:190`; `ScalingSource=FervourSpent` `ST.cpp:2696-2851`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |

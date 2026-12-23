@@ -2476,7 +2476,7 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 
   
 
-**The four ranged reaches are 12 and 14 metres since 2026-12-23** (issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948)); they were 7.2, 8.4, 10 and 12. From the middle of a 16:9 screen to its side edge is 8 metres, so a Staff's or a Wand's shot reaches 1.5 times that and a Crossbow's 1.75 times. Path of Exile and Diablo III let a basic shot fly about 1.8 times it. 14 metres is the longest range any player attack reaches. An enemy struck from beyond its own notice distance goes after the attacker ("How an enemy notices the player").
+**The four ranged reaches are 12 and 14 metres since 2026-12-23** (issue [#2948](https://github.com/sdubois777/Cataclysm/issues/2948)); they were 7.2, 8.4, 10 and 12. From the middle of a 16:9 screen to its side edge is 8 metres, so a Staff's or a Wand's shot reaches 1.5 times that and a Crossbow's 1.75 times. Path of Exile and Diablo III let a basic shot fly about 1.8 times it. No basic attack reaches farther than 14 metres; four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate. An enemy struck from beyond its own notice distance goes after the attacker ("How an enemy notices the player").
 
   
 
@@ -7399,7 +7399,7 @@ That ceiling is why the stomp is a ring. A slow-turning enemy whose only heavy a
 
   
 
-**14 metres**, which is the longest range any player attack reaches: Emberbolt on the wand and Hellbrand on the greatsword both state `Range=14` in `game/Data/WeaponSkills.csv`, and no attack states more.
+**14 metres**. No basic attack of the player reaches farther, and Emberbolt on the wand and Hellbrand on the greatsword state `Range=14` in `game/Data/WeaponSkills.csv` too. Four skills reach 15: Death Warrant, Whisper of Madness, Quarry and Subjugate.
 
   
 

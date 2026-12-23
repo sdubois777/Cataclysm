@@ -12,6 +12,7 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/StaticMesh.h"
 #include "Interface/CataclysmFloorMap.h"
@@ -19,22 +20,22 @@
 #include "UObject/SoftObjectPath.h"
 
 const TCHAR* const ACataclysmFunerealProcession::WholeCoffinPath =
-	TEXT("/Game/Models/DeathThings/SM_Death_coffin_whole.SM_Death_coffin_whole");
+	TEXT("/Game/Models/DeathThings/SM_Death_coffin_carried.SM_Death_coffin_carried");
 const TCHAR* const ACataclysmFunerealProcession::BrokenCoffinPath =
-	TEXT("/Game/Models/DeathThings/SM_Death_coffin_open.SM_Death_coffin_open");
+	TEXT("/Game/Models/DeathThings/SM_Death_coffin_fallen.SM_Death_coffin_fallen");
 
 namespace
 {
 	/**
 	 * WHERE THE SIX STAND ROUND THE COFFIN, at a Common's size and drawn larger with the rung: three rows, 125 cm apart,
-	 * and 53 cm to each side of the middle, where the two poles are. A Boss's body is 2 m across at its rung, so the rows
-	 * are 2.6 m apart and the six are 4.2 m wide in a corridor of 8 m.
+	 * and 70 cm to each side of the middle. The model's two poles lie 44 cm from the middle, in the hands on the inner side.
+	 * A Boss is drawn about twice as large, so the rows are 2.6 m apart and the six are 4.6 m wide in a corridor of 8 m.
 	 */
 	constexpr float ProcessionRowCm = 125.0f;
-	constexpr float ProcessionPoleCm = 53.0f;
+	constexpr float ProcessionSideCm = 70.0f;
 
-	/** A shoulder's height as a share of the body's. A judgement, to be looked at in the pictures. */
-	constexpr float ProcessionShoulderShare = 0.82f;
+	/** A hanging hand's height as a share of the body's. A judgement, to be looked at in the pictures. */
+	constexpr float ProcessionHandShare = 0.47f;
 
 	/** A bearer aims this far ahead of its place, and walks as much faster or slower as it is behind or ahead. */
 	constexpr float ProcessionAheadCm = 150.0f;
@@ -58,13 +59,17 @@ namespace
 	const FVector ProcessionStandInCm(220.0f, 70.0f, 50.0f);
 	constexpr double ProcessionClearCells = 0.6;
 
-	bool ProcessionOpenAllRound(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
+	/** They look this far ahead for a barrier: from the coffin's middle to the front of the first two, at a Common's size. */
+	constexpr float ProcessionFrontCm = ProcessionRowCm + 50.0f;
+	constexpr float ProcessionLookEveryCm = 100.0f;
+
+	bool ProcessionOpenAllRound(const FCataclysmFloorPlan& Plan, FIntPoint Cell, const TSet<FIntPoint>& MayBeShut)
 	{
 		for (int32 Y = -1; Y <= 1; ++Y)
 		{
 			for (int32 X = -1; X <= 1; ++X)
 			{
-				if (!Plan.IsFloor(Cell + FIntPoint(X, Y)))
+				if (!Plan.IsFloor(Cell + FIntPoint(X, Y)) || MayBeShut.Contains(Cell + FIntPoint(X, Y)))
 				{
 					return false;
 				}
@@ -150,7 +155,8 @@ void ACataclysmProcessionCoffinCharacter::LayBare()
 // Where it begins and which way it goes
 // ---------------------------------------------------------------------------------------------------------------------
 
-FIntPoint ACataclysmFunerealProcession::StartCellFor(const FCataclysmFloorPlan& Plan, FRandomStream& Stream)
+FIntPoint ACataclysmFunerealProcession::StartCellFor(const FCataclysmFloorPlan& Plan, FRandomStream& Stream,
+													 const TSet<FIntPoint>& MayBeShut)
 {
 	const TArray<int32> ToTheExit = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
 	int32 Longest = 0;
@@ -165,7 +171,7 @@ FIntPoint ACataclysmFunerealProcession::StartCellFor(const FCataclysmFloorPlan& 
 	for (int32 Index = 0; Index < ToTheExit.Num(); ++Index)
 	{
 		const FIntPoint Cell = Plan.CellAt(Index);
-		if (ToTheExit[Index] < Least || !ProcessionOpenAllRound(Plan, Cell))
+		if (ToTheExit[Index] < Least || !ProcessionOpenAllRound(Plan, Cell, MayBeShut))
 		{
 			continue;
 		}
@@ -318,16 +324,16 @@ TArray<FVector2D> ACataclysmFunerealProcession::WayToTheExit(const FCataclysmFlo
 
 FVector2D ACataclysmFunerealProcession::PlaceBesideTheCoffin(int32 Slot, int32 Standing)
 {
-	// ONE LEFT CARRIES IT ALONE, FROM UNDER ITS MIDDLE. Two take the front of one pole and the back of the other, and so on,
-	// so that whoever is left holds it as evenly as they can.
+	// ONE LEFT CARRIES IT ALONE, ON ITS HEAD, FROM UNDER ITS MIDDLE. Two take the front of one pole and the back of the
+	// other, and so on, so that whoever is left holds it as evenly as they can.
 	if (Standing <= 1)
 	{
 		return FVector2D::ZeroVector;
 	}
 	static const FVector2D Places[Bearers] = {
-		FVector2D(ProcessionRowCm, -ProcessionPoleCm), FVector2D(-ProcessionRowCm, ProcessionPoleCm),
-		FVector2D(ProcessionRowCm, ProcessionPoleCm),  FVector2D(-ProcessionRowCm, -ProcessionPoleCm),
-		FVector2D(0.0, -ProcessionPoleCm),			   FVector2D(0.0, ProcessionPoleCm)};
+		FVector2D(ProcessionRowCm, -ProcessionSideCm), FVector2D(-ProcessionRowCm, ProcessionSideCm),
+		FVector2D(ProcessionRowCm, ProcessionSideCm),  FVector2D(-ProcessionRowCm, -ProcessionSideCm),
+		FVector2D(0.0, -ProcessionSideCm),			   FVector2D(0.0, ProcessionSideCm)};
 	return Places[FMath::Clamp(Slot, 0, Bearers - 1)];
 }
 
@@ -353,8 +359,11 @@ ACataclysmFunerealProcession::ACataclysmFunerealProcession()
 }
 
 void ACataclysmFunerealProcession::Begin(const TArray<FVector>& InWay, const TArray<ACataclysmEnemyCharacter*>& InBearers,
-										 ACataclysmProcessionCoffinCharacter* InCoffin, float AlongCm)
+										 ACataclysmProcessionCoffinCharacter* InCoffin, float AlongCm,
+										 const TSet<FIntPoint>& InMayBeShut, const ACataclysmDungeonFloor* InFloor)
 {
+	Floor = InFloor;
+	MayBeShut = InMayBeShut;
 	Way = InWay;
 	WayAlong.Reset();
 	Length = 0.0f;
@@ -379,7 +388,7 @@ void ACataclysmFunerealProcession::Begin(const TArray<FVector>& InWay, const TAr
 		{
 			Bearer->bIsAPoleBearer = true;
 			CallToItsPlace(*Bearer);
-			ShoulderCm = 2.0f * ProcessionShoulderShare
+			BodyHeightCm = 2.0f
 				* (Bearer->GetCapsuleComponent() ? Bearer->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
 		}
 	}
@@ -396,7 +405,7 @@ void ACataclysmFunerealProcession::Begin(const TArray<FVector>& InWay, const TAr
 
 	Phase = ECataclysmProcessionPhase::Carrying;
 	SecondsInPhase = QuietSeconds = HeldSeconds = 0.0f;
-	LiftCm = There.IsEmpty() ? 0.0f : ShoulderCm;
+	LiftCm = There.IsEmpty() ? 0.0f : CarriedAtCm();
 	if (There.IsEmpty())
 	{
 		SetPhase(ECataclysmProcessionPhase::CoffinAlone);
@@ -516,6 +525,54 @@ FVector ACataclysmFunerealProcession::WayAt(float AtCm) const
 	return Way.IsEmpty() ? FVector::ZeroVector : Way.Last();
 }
 
+void ACataclysmFunerealProcession::AddCellsAt(float AtCm, TSet<FIntPoint>& Out) const
+{
+	const FVector2D Middle = Floor->CellPositionOfWorld(WayAt(AtCm));
+	for (int32 Y = -1; Y <= 1; ++Y)
+	{
+		for (int32 X = -1; X <= 1; ++X)
+		{
+			Out.Add(FIntPoint(FMath::RoundToInt(Middle.X + X * ProcessionClearCells),
+							  FMath::RoundToInt(Middle.Y + Y * ProcessionClearCells)));
+		}
+	}
+}
+
+bool ACataclysmFunerealProcession::IsTheWayShut() const
+{
+	if (MayBeShut.IsEmpty() || !Floor.IsValid())
+	{
+		return false;
+	}
+	TSet<FIntPoint> Before;
+	const float Front = ProcessionFrontCm * BodyScale;
+	for (float Ahead = 0.0f; Ahead < Front; Ahead += ProcessionLookEveryCm)
+	{
+		AddCellsAt(FMath::Min(Along + Ahead, Length), Before);
+	}
+	AddCellsAt(FMath::Min(Along + Front, Length), Before);
+	for (const FIntPoint& Cell : Before)
+	{
+		if (MayBeShut.Contains(Cell) && !Floor->GetPlan().IsFloor(Cell))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+TSet<FIntPoint> ACataclysmFunerealProcession::CellsStillToWalk() const
+{
+	TSet<FIntPoint> Cells;
+	const bool bWalks = Phase == ECataclysmProcessionPhase::Carrying || Phase == ECataclysmProcessionPhase::Fighting
+		|| Phase == ECataclysmProcessionPhase::Returning;
+	for (float At = Along; bWalks && Floor.IsValid() && At < Length; At += ProcessionLookEveryCm)
+	{
+		AddCellsAt(At, Cells);
+	}
+	return Cells;
+}
+
 FVector ACataclysmFunerealProcession::SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const
 {
 	return Middle + FRotator(0.0f, Yaw, 0.0f).RotateVector(FVector(PlaceBesideTheCoffin(Slot, Standing) * BodyScale, 0.0));
@@ -556,12 +613,15 @@ void ACataclysmFunerealProcession::SetPhase(ECataclysmProcessionPhase NewPhase)
 void ACataclysmFunerealProcession::SeeWhoFell()
 {
 	bool bOneFell = false;
+	bool bOneThatWaitedFell = false;
 	for (int32 Index = 0; Index < Bearers; ++Index)
 	{
 		if (bStood[Index] && !BearerAt(Index))
 		{
 			bStood[Index] = false;
 			bOneFell = true;
+			const ACataclysmEnemyCharacter* Fallen = TheSix[Index].Get(/*bEvenIfPendingKill=*/true);
+			bOneThatWaitedFell |= Fallen && Fallen->bBearsTheCoffin;
 		}
 	}
 	if (!bOneFell)
@@ -576,6 +636,23 @@ void ACataclysmFunerealProcession::SeeWhoFell()
 	{
 		BeginTheFight();
 	}
+	else if (Phase == ECataclysmProcessionPhase::Fighting && bOneThatWaitedFell && SecondsInPhase > FirstBlowsSeconds)
+	{
+		// ONE THAT DIED OF THE BLOW CALLS THE OTHERS AS ONE THAT LIVED THROUGH IT DOES.
+		SendTheOthersToFight();
+	}
+}
+
+void ACataclysmFunerealProcession::SendTheOthersToFight()
+{
+	for (ACataclysmEnemyCharacter* Bearer : Standing())
+	{
+		if (Bearer->bBearsTheCoffin)
+		{
+			SendToFight(*Bearer);
+		}
+	}
+	QuietSeconds = 0.0f;
 }
 
 void ACataclysmFunerealProcession::CallToItsPlace(ACataclysmEnemyCharacter& Bearer)
@@ -645,7 +722,8 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 	}
 
 	// ON ONLY WHILE EVERY BEARER IS WHERE IT SHOULD BE. One that something holds up is put in its place after three seconds,
-	// so nothing on a floor can stop them for good.
+	// so nothing on a floor can stop them for good BUT A BARRIER OR A GATE THAT IS SHUT: they stand before it until it opens.
+	const bool bShut = IsTheWayShut();
 	float Behind = 0.0f;
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
@@ -655,7 +733,7 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 	if (Behind <= ProcessionBehindCm)
 	{
 		HeldSeconds = 0.0f;
-		Along = FMath::Min(Along + WalkCmPerSecond * Seconds, Length);
+		Along = FMath::Min(Along + (bShut ? 0.0f : WalkCmPerSecond * Seconds), Length);
 		Ground = WayAt(Along);
 	}
 	else
@@ -684,7 +762,7 @@ void ACataclysmFunerealProcession::StepCarrying(float Seconds)
 		Yaw = FMath::FixedTurn(Yaw, static_cast<float>((Ahead - Ground).Rotation().Yaw),
 							   ProcessionTurnDegreesPerSecond * Seconds);
 	}
-	const FVector Forward = FRotator(0.0f, Yaw, 0.0f).Vector() * ProcessionAheadCm;
+	const FVector Forward = FRotator(0.0f, Yaw, 0.0f).Vector() * (bShut ? 0.0f : ProcessionAheadCm);
 	for (int32 Slot = 0; Slot < There.Num(); ++Slot)
 	{
 		ACataclysmEnemyCharacter& Bearer = *There[Slot];
@@ -713,14 +791,7 @@ void ACataclysmFunerealProcession::StepFighting(float Seconds)
 	}
 	if (!bOneFights || bCalled)
 	{
-		for (ACataclysmEnemyCharacter* Bearer : There)
-		{
-			if (Bearer->bBearsTheCoffin)
-			{
-				SendToFight(*Bearer);
-			}
-		}
-		QuietSeconds = 0.0f;
+		SendTheOthersToFight();
 		return;
 	}
 
@@ -760,14 +831,26 @@ void ACataclysmFunerealProcession::StepReturning(float Seconds)
 	}
 }
 
+float ACataclysmFunerealProcession::CarriedAtCm() const
+{
+	const UStaticMesh* Drawn = CoffinLook->GetStaticMesh();
+	if (!Drawn || Standing().Num() <= 1)
+	{
+		return BodyHeightCm;
+	}
+	// THE MODEL'S NOUGHT IS THE MIDDLE OF ITS POLES, which is where the hands are.
+	return BodyHeightCm * ProcessionHandShare
+		+ static_cast<float>(Drawn->GetBoundingBox().Min.Z * CoffinLook->GetRelativeScale3D().Z);
+}
+
 void ACataclysmFunerealProcession::DrawTheCoffin(float Seconds)
 {
-	const float Wanted = Phase == ECataclysmProcessionPhase::Carrying ? ShoulderCm : 0.0f;
-	LiftCm = FMath::FInterpConstantTo(LiftCm, Wanted, Seconds, ShoulderCm / ProcessionLiftSeconds);
+	const float Wanted = Phase == ECataclysmProcessionPhase::Carrying ? CarriedAtCm() : 0.0f;
+	LiftCm = FMath::FInterpConstantTo(LiftCm, Wanted, Seconds, BodyHeightCm / ProcessionLiftSeconds);
 	SetActorLocationAndRotation(Ground, FRotator(0.0f, Yaw, 0.0f));
 	if (const UStaticMesh* Drawn = CoffinLook->GetStaticMesh())
 	{
-		// ITS FOOT AT THAT HEIGHT, wherever the model's own middle is.
+		// ITS LOWEST POINT AT THAT HEIGHT, wherever the model's own middle is.
 		CoffinLook->SetRelativeLocation(
 			FVector(0.0, 0.0, LiftCm - Drawn->GetBoundingBox().Min.Z * CoffinLook->GetRelativeScale3D().Z));
 	}

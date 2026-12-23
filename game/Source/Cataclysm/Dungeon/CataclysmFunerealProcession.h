@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmFunerealProcession.generated.h"
 
+class ACataclysmDungeonFloor;
 class UStaticMesh;
 class UStaticMeshComponent;
 struct FCataclysmFloorPlan;
@@ -41,7 +42,7 @@ public:
 UENUM(BlueprintType)
 enum class ECataclysmProcessionPhase : uint8
 {
-	/** The bearers walk to the way out with the coffin on their shoulders, and harm nobody. */
+	/** The bearers walk to the way out with the coffin between them, and harm nobody. */
 	Carrying,
 
 	/** One of them was struck: the coffin is set down and they fight. */
@@ -104,8 +105,8 @@ public:
 	static constexpr float LiftsAfterSeconds = 10.0f;
 
 	/**
-	 * A blow on one that stayed at the coffin brings those three in as well, but not in this first second: one area blow
-	 * strikes several of them at once, and it would always bring all six. A judgement.
+	 * A blow on one that stayed at the coffin brings all the others in as well, whether it lives or dies of it, but not in
+	 * this first second: one area blow strikes several of them at once, and it would always bring all six. A judgement.
 	 */
 	static constexpr float FirstBlowsSeconds = 1.0f;
 
@@ -118,9 +119,10 @@ public:
 	 * `LeastShareOfTheLongestWalk` of the longest walk from the way out, that cannot be seen from the entrance, which is
 	 * how "never in the room the player arrives in" is asked of a floor that keeps no list of its rooms. Where a small
 	 * cavern has no such cell, the one furthest from the entrance of those far enough from the way out. (-1, -1) on a
-	 * floor with none.
+	 * floor with none. Never on or beside a cell of `MayBeShut`, which `Plan` shows open and a barrier or gate can shut.
 	 */
-	static FIntPoint StartCellFor(const FCataclysmFloorPlan& Plan, FRandomStream& Stream);
+	static FIntPoint StartCellFor(const FCataclysmFloorPlan& Plan, FRandomStream& Stream,
+								  const TSet<FIntPoint>& MayBeShut = TSet<FIntPoint>());
 
 	/**
 	 * The way from `From` to the plan's exit, in cell coordinates, where a cell's middle is a whole number. Along the
@@ -132,10 +134,12 @@ public:
 
 	/**
 	 * Places the bearers and the coffin on `InWay`, `AlongCm` of the way walked. A null bearer has fallen. With none left
-	 * the coffin lies alone.
+	 * the coffin lies alone. `InMayBeShut` is the cells of `InFloor` that a barrier or a gate shuts and opens: they stand
+	 * still before one that is shut, and walk on when it opens.
 	 */
 	void Begin(const TArray<FVector>& InWay, const TArray<ACataclysmEnemyCharacter*>& InBearers,
-			   ACataclysmProcessionCoffinCharacter* InCoffin, float AlongCm);
+			   ACataclysmProcessionCoffinCharacter* InCoffin, float AlongCm, const TSet<FIntPoint>& InMayBeShut,
+			   const ACataclysmDungeonFloor* InFloor);
 
 	/** `Seconds` of all of it. */
 	void Step(float Seconds);
@@ -166,6 +170,12 @@ public:
 	float WalkedCm() const { return Along; }
 	float WayLengthCm() const { return Length; }
 
+	/** Whether a barrier or a gate on their way is shut before them, or on them. */
+	bool IsTheWayShut() const;
+
+	/** The cells they have yet to walk over, wide enough for all six: none once they are past walking. For obstacles. */
+	TSet<FIntPoint> CellsStillToWalk() const;
+
 	/** Where the coffin is, on the ground: what the floor map marks. */
 	FVector GroundPlace() const { return Ground; }
 
@@ -177,11 +187,14 @@ public:
 
 private:
 	FVector WayAt(float AtCm) const;
+	/** Every cell the six are on or beside with the coffin `AtCm` along the way. */
+	void AddCellsAt(float AtCm, TSet<FIntPoint>& Out) const;
 	FVector SlotAt(const FVector& Middle, int32 Slot, int32 Standing) const;
 	void SetPhase(ECataclysmProcessionPhase NewPhase);
 	void SeeWhoFell();
 	void BeginTheFight();
 	void SendToFight(ACataclysmEnemyCharacter& Bearer);
+	void SendTheOthersToFight();
 	void CallToItsPlace(ACataclysmEnemyCharacter& Bearer);
 	void PutInItsPlace(ACataclysmEnemyCharacter& Bearer, int32 Slot, int32 Standing) const;
 	void StepCarrying(float Seconds);
@@ -201,6 +214,8 @@ private:
 	bool bStood[Bearers] = {};
 	TWeakObjectPtr<ACataclysmProcessionCoffinCharacter> Coffin;
 
+	TWeakObjectPtr<const ACataclysmDungeonFloor> Floor;
+	TSet<FIntPoint> MayBeShut;
 	TArray<FVector> Way;
 	TArray<float> WayAlong;
 	float Length = 0.0f;
@@ -212,9 +227,12 @@ private:
 	float SecondsInPhase = 0.0f;
 	float QuietSeconds = 0.0f;
 	float HeldSeconds = 0.0f;
-	/** How high the coffin is drawn now, between the ground and the bearers' shoulders. */
+	/** How high the coffin's lowest point is while they carry it: its poles in their hands, or on the head of the last one. */
+	float CarriedAtCm() const;
+
+	/** How high the coffin's lowest point is drawn now, between the ground and `CarriedAtCm`. */
 	float LiftCm = 0.0f;
-	float ShoulderCm = 0.0f;
+	float BodyHeightCm = 0.0f;
 	/** How many times a Common's size the bearers and the coffin are. */
 	float BodyScale = 1.0f;
 	/** How many stood when the last part of it began: how many left, once they have. */

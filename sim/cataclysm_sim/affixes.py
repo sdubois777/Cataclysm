@@ -2227,7 +2227,7 @@ def max_damage_types(hands: int) -> int:
 #: THE FOUR RANGED ONES ARE 12 m (Staff, Wand) AND 14 m (both Crossbows) SINCE
 #: 2026-12-23, issue #2948; they were 7.2, 8.4, 10 and 12. From the middle of the
 #: screen to its side edge is 8 m, and Path of Exile and Diablo III let a basic shot
-#: fly about 1.8 times that distance. 14 m is the longest range any player attack has.
+#: fly about 1.8 times that distance. No basic attack reaches farther than 14 m; four skills reach 15.
 #:
 #: NO RIDERS, ON ANY OF THEM. A basic attack is 100% weapon damage and nothing
 #: else, which is what makes it the anchor every other slot is measured against.
