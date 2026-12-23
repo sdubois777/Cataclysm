@@ -74,6 +74,32 @@ them.
 
 ---
 
+## 2026-12-23 — The project is built with Unreal Engine 5.9
+
+**SAID FIRST.** The owner played the trial package of 2026-12-22 for about 25 minutes, not this commit. The continuous integration runner had
+never compiled with 5.9 when this was written.
+
+**THE OWNER, 2026-12-23, after playing the trial package:** "game is closed, let's switch to 5.9 it looks good". The order was the owner's too
+(2026-12-21): the project changes its engine only after they have played it.
+
+**WHAT CHANGES.** The engine is 5.9.0, changelist 61469031, in `C:\Users\iamst\Epic Games\UE_5.9`. It was 5.8.1. `ENGINE_ROOT` in
+`tools/unreal_build.py`, the project file, the "Unreal" workflow and `game/README.md` name it.
+
+**WHAT DOES NOT.** No asset is saved again: 5.9 reads what 5.8 saved, and 5.8 cannot open what 5.9 saved, so with none saved again the switch can
+be taken back by one revert. An asset becomes a 5.9 file when its own generator next runs.
+
+**MEASURED ON THE TRIAL, 2026-12-22**, on development `db75884da`: 8,756 of 8,756 Unreal tests passed. A character and a run saved by either
+engine opened in the other. The fixed fight ran at 62.6 and 65.3 frames a second on 5.8 and at 64.9 and 64.8 on 5.9, which is no measurable
+difference. **Not tested between the engines: the account's save**, with gold, stash and empire tree.
+
+**FOR A SCRIPT THAT DRIVES THE EDITOR.**
+- One that builds a material needs `--allow-rendering`.
+- The engine's Niagara tools renamed arguments: `emitterRef` and `rendererRef` in place of `emitterToRemove`, `emitter`, `rendererToRemove` and
+  `renderer`. The old names are refused.
+- A light's `bUseInverseSquaredFalloff` is turned off in a call before the one that sets `DefaultExponent`.
+
+---
+
 ## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.

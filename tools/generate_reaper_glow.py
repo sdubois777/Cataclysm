@@ -1,6 +1,9 @@
 """Build what tells the Reaper from every other Wraith: a cold light on its outline, and pale mist and light round it. Issue #3502.
 
-    python tools/run_editor_python.py tools/generate_reaper_glow.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_reaper_glow.py
+
+`--allow-rendering` is needed from Unreal 5.9, which compiles no material without a renderer
+(`run_editor_python.ALLOW_RENDERING`).
 
 This runs inside the editor's interpreter, not the system Python (`tools/run_editor_python.py`), after
 `tools/generate_effect_materials.py`. It builds what has no file: to build one anew, remove `M_FX_ReaperGlow.uasset` or
