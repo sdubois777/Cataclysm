@@ -184,6 +184,8 @@ ACataclysmModelLook* FCataclysmDeathSigns::Show(const AActor& User, TConstArrayV
 			Piece.OverTheFloorCm = 0.0f;
 			Piece.LengthCm = static_cast<float>(Way.Size2D());
 			Piece.Bend = Ask.HighCm;
+			// AS HIGH AS A BODY'S KNEE OR HIGHER they stand there as a body does.
+			Piece.bCastsShadow = Ask.HighCm >= 50.0f;
 		}
 		else
 		{
@@ -224,6 +226,8 @@ TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor
 			Ask.Toward = Ask.At + Enemy.GetActorForwardVector();
 			Holds = {Enemy.GetRootComponent()};
 		}
+		// IT LETS GO OF THE ARM as it ends, and falls where it hung.
+		Holds.bStaysWhereItEnds = true;
 		if (ACataclysmModelLook* One = Show(User, MakeArrayView(&Ask, 1), Holds))
 		{
 			Made.Add(One);

@@ -213,6 +213,19 @@ namespace CataclysmDeathSignShots
 		}
 	}
 
+	/** What Pall of Ending and the slows leave on an enemy. */
+	ACataclysmModelLook* OnOneBody(FStage& Stage, AActor& Body)
+	{
+		const ACharacter* One = Cast<ACharacter>(&Body);
+		if (!One)
+		{
+			return nullptr;
+		}
+		FCataclysmDeathSigns::Rime(*One->GetMesh(), 0.52f, 0.8f);
+		const TArray<ACataclysmModelLook*> Linen = FCataclysmDeathSigns::LinenOnTheArmsOf(*Stage.Player, *One, 0.8f);
+		return Linen.IsEmpty() ? nullptr : Linen[0];
+	}
+
 	TArray<FString> Files()
 	{
 		TArray<FString> All = FCataclysmDeathSigns::FilesOf({ECataclysmDeathSign::Bones, ECataclysmDeathSign::Linen});
@@ -222,7 +235,8 @@ namespace CataclysmDeathSignShots
 
 	const FMoment Moments[] = {{0.2f, &Bones}, {2.0f, &LinenAndRime}, {3.8f, &RimeCracksOff}, {4.7f, &RotAndDrops}, {7.2f, &EarthAndBurst}};
 
-	const FAdds Deaths(FList{TEXT("Death"), &Files, Moments, 8.4f, &Costliest, TEXT("twelve bones, and rime, rot and linen on every body")});
+	const FAdds Deaths(FList{TEXT("Death"), &Files, Moments, 8.4f, &Costliest, TEXT("twelve bones, and rime, rot and linen on every body"),
+								  &OnOneBody, TEXT("rime, and linen on both arms")});
 }
 
 #endif // !UE_BUILD_SHIPPING

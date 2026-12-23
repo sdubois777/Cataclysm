@@ -62,6 +62,7 @@ bool FCataclysmDeathSignModelsTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("bones are as long as their way over the floor"), Its->PerInstanceSMCustomData[3], 300.0f, 0.01f);
 	TestEqual(TEXT("and their point stands as high as it was asked for"), Its->PerInstanceSMCustomData[5], 80.0f, 0.01f);
+	TestTrue(TEXT("high bones cast a shadow, linen does not"), Its->CastShadow && !Strips->CastShadow);
 	FTransform Stands;
 	Its->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
 	TestTrue(TEXT("LEVEL, though the other place is two meters higher"), Stands.GetUnitAxis(EAxis::X).Equals(FVector::RightVector, 0.001));
