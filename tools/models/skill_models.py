@@ -30,10 +30,13 @@ VIOLET = (0.36, 0.09, 1.0)
 MODELS = {
     **{f"mouth_floor_{k}": lambda k=k: shapes.mouth(shapes.FLOOR, k) for k in (1, 2, 3)},
     **{f"mouth_{k}": lambda k=k: shapes.mouth(shapes.SWALLOW, k) for k in (1, 2)},
+    "mouth_edge": lambda: shapes.edge_teeth(1),
     **{f"eye_{k}": lambda k=k: shapes.large_eye(k) for k in (1, 2)},
     **{f"eye_small_{k}": lambda k=k: shapes.scaled(shapes.small_eye(k), 5.0) for k in (1, 2, 3)},
     **{f"arm_{k}": lambda k=k: shapes.arm(k) for k in (1, 2)},
     **{f"arm_small_{k}": lambda k=k: shapes.arm(k + 4, 50.0, 0.30, 6, 16) for k in (1, 2, 3)},
+    **{f"lash_{k}": lambda k=k: shapes.lash(k) for k in (1, 2)},
+    "whip_handle": shapes.handle,
 }
 
 
@@ -59,6 +62,22 @@ def black_skin(size=1.0):
     glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.10))
     n.set(Emission_Color=(1, 1, 1), Emission_Strength=n.math("ADD", glow, n.math("MULTIPLY", cup, 0.05)))
     n.set(Normal=n.bump(veins, 0.35 * size, n.bump(n.noise(1.6 * size, 5, 0.6), 0.30 * size)))
+    return n.material
+
+
+def grip():
+    """Worn dark leather, and iron that rusts where no hand comes."""
+    n = kit.Nodes("fine_grip")
+    open_, rim, iron = n.layer("open"), n.layer("rim"), n.layer("iron")
+    fine, wide = n.noise(0.35, 6, 0.65), n.noise(2.4, 4, 0.6)
+    leather = n.mix((0.030, 0.019, 0.013), (0.070, 0.042, 0.026), n.fit(wide, 0.36, 0.66))
+    leather = n.mix(leather, (0.135, 0.085, 0.052), n.math("MULTIPLY", rim, n.fit(fine, 0.35, 0.65, 0.2, 0.8)))
+    leather = n.mix((0.006, 0.004, 0.003), leather, n.fit(open_, 0.15, 0.75))
+    metal = n.mix((0.060, 0.057, 0.055), (0.19, 0.185, 0.18), n.math("MULTIPLY", rim, n.fit(fine, 0.3, 0.7, 0.3, 1.0)))
+    metal = n.mix(metal, (0.085, 0.036, 0.016), n.fit(wide, 0.50, 0.66, 0, 0.75))
+    n.set(Base_Color=n.mix(leather, metal, iron), Emission_Strength=0.0)
+    n.set(Roughness=n.math("ADD", n.fit(fine, 0.3, 0.7, 0.34, 0.62), n.math("MULTIPLY", rim, -0.12)))
+    n.set(Normal=n.bump(fine, 0.03))
     return n.material
 
 
@@ -120,6 +139,7 @@ def pairs():
     yield "mouth", (m.world(fine), faces, layers), black_skin(), shapes.mouth_skin(m), 9.0
     yield "arm", shapes.fine_arm(1), black_skin(0.45), shapes.arm(1, sides=24, rows=90), 3.0
     yield "neck", shapes.fine_neck(), black_skin(0.7), shapes.neck_skin(1, 24, 60), 4.0
+    yield "handle", shapes.fine_handle(), grip(), shapes.handle_skin(np.linspace(0, 1, 140), 32), 0.35
     fine, faces, layers = shapes.fine_lids(1)
     yield "lids", (fine * 39, faces, layers), black_skin(0.45), shapes.scaled(shapes._lids(60, np.linspace(0, 1, 26), 1), 39), 4.0
     fine, faces, layers = shapes.fine_ball()
@@ -142,7 +162,7 @@ def pictures(folder):
         # THE GRAIN OF A MATERIAL is measured in the thing's own directions, so the thing is moved and not its corners.
         high = kit.new_mesh(f"fine_{name}", corners, faces)
         high.location = move
-        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit"):
+        for layer in ("open", "rim", "throat", "inside", "cup", "tip", "slit", "iron"):
             kit.paint(high, layer, layers.get(layer, np.zeros(len(corners))))
         high.data.materials.append(material)
         low = light_thing(f"light_{name}", light)
@@ -280,13 +300,35 @@ def show_arm(material):
     return (0, -10, 60), [((-300, -430, 330), (-70, 50, 90), 42), ((150, -270, 130), (250, -110, 15), 30)]
 
 
+def show_whip(material):
+    """The lash as it lies on the floor, as it cracks, and the handle it leaves."""
+    for k, (parts, place, turn) in enumerate((((60, 150, 140), (-120, 60, 90), 200), ((95, -40, -160), (-60, -110, 8), 15))):
+        put(shapes.lash(1 + k), material, place, turn, 0, 1.0, bend={"parts": parts})
+        grip_ = put(shapes.handle(), material, place, turn, 0, 1.0)
+        grip_.rotation_euler = (0, -np.pi / 2, np.radians(turn))
+        grip_.location.z -= 19
+    put(shapes.handle(), material, (150, -150, 3), 30)
+    return (0, -10, 60), [((-10, -300, 160), (-60, 40, 90), 60), ((160, -215, 45), (150, -148, 3), 34)]
+
+
+def show_edge(material):
+    """Two holes whose edges bite: hidden, and shut. The hole itself is a black disc here; void-looks makes the real one."""
+    for k, share in enumerate((1.0, 0.45, 0.0)):
+        a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+        hole = kit.new_mesh("hole", np.stack((np.cos(a) * 82, np.sin(a) * 82, a * 0 + 0.5), 1), [tuple(range(40))], False)
+        hole.location = (-230 + 230 * k, 0, 0)
+        hole.data.materials.append(kit.plain("hole", (0.001, 0.001, 0.002)))
+        put(shapes.edge_teeth(1), material, (-230 + 230 * k, 0, 0), 70 * k, 0, 0.9, share)
+    return (0, 0, 20), [((230, -330, 170), (230, 0, 0), 44)]
+
+
 def show_neck(material):
     put(shapes.necked_mouth(3), material, (-420, 60, 90), 0, 10, 1.0, 1.0, {"parts": (-25, 60, -30), "reach": 1.3}, "neck")
     put(shapes.necked_mouth(3), material, (-420, -160, 90), 0, 10, 1.0, 0.0, {"parts": (20, -40, 30), "reach": 0.9}, "neck")
     return (-60, -20, 60), [((20, -430, 330), (-40, 0, 100), 50)]
 
 
-SHOWS = {"mouth": show_mouth, "eye": show_eye, "arm": show_arm, "neck": show_neck}
+SHOWS = {"mouth": show_mouth, "eye": show_eye, "arm": show_arm, "whip": show_whip, "edge": show_edge, "neck": show_neck}
 
 
 def look(folder, what):
@@ -318,7 +360,7 @@ def export(folder, names):
             layer = thing.data.uv_layers.new(name=f"More{k}")
             # UNREAL TURNS THE SECOND NUMBER of a picture place round as it reads the file: it keeps 1 minus it.
             layer.uv.foreach_set("vector", np.stack((pair[which, 0], 1 - pair[which, 1]), 1).astype(np.float32).ravel())
-        colour = thing.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+        colour = thing.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         colour.data.foreach_set("color", shapes.corner_colours(one)[which].astype(np.float32).ravel())
         thing.data.materials.append(kit.plain("void_forms", (0.02, 0.02, 0.02)))
         thing.select_set(True)

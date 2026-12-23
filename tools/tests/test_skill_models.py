@@ -232,6 +232,7 @@ LIMITS = [
     ("swallow", lambda seed: shapes.mouth(shapes.SWALLOW, seed), 4000), ("floor mouth", lambda seed: shapes.mouth(shapes.FLOOR, seed), 600),
     ("neck", shapes.necked_mouth, 4000), ("eye", shapes.large_eye, 4000), ("small eye", shapes.small_eye, 600), ("arm", shapes.arm, 1000),
     ("small arm", lambda seed: shapes.arm(seed, 50.0, 0.30, 6, 16), 600),
+    ("lash", shapes.lash, 1000), ("edge", shapes.edge_teeth, 4000),
 ]
 
 
@@ -279,12 +280,33 @@ def test_the_teeth_stand_in_closed_rings_and_point_into_the_mouth(seed):
         assert np.diff(np.r_[turns, turns[0] + 2 * np.pi]).max() < 0.95
 
 
+def test_the_teeth_of_a_holes_edge_hide_below_the_floor_and_bite_over_the_hole():
+    one = shapes.edge_teeth(1)
+    tooth = one.ring >= 0
+    tips = np.nonzero(tooth & (np.linalg.norm(one.open - one.root, axis=1) > 18))[0]
+    assert one.open[tooth, 2].max() < 6 and np.median(one.open[tips, 2]) < -12
+    assert np.median(np.hypot(*one.shut[tips, :2].T)) < 0.85 * shapes.EDGE and one.shut[tips, 2].max() > 8
+
+
 def test_a_lid_slides_over_the_ball_and_never_into_it():
     turn, share = np.meshgrid(np.linspace(0, 2 * np.pi, 60), np.linspace(0, 1, 30))
     for seed in (1, 2, 3):
         points, lid = shapes.lid_place(turn.ravel(), share.ravel(), seed)
         for part in (0.0, 0.5, 1.0):
             assert np.linalg.norm(shapes.about_y(points, lid * part), axis=1).min() > 1.0
+
+
+def test_the_lash_is_as_long_as_an_arm_and_ends_in_a_claw_of_bone():
+    one = shapes.lash(1)
+    assert one.open[:, 2].min() == pytest.approx(0, abs=1) and one.open[:, 2].max() == pytest.approx(shapes.ARM_LONG, abs=1)
+    bone = one.pale > 0.5
+    assert one.open[bone, 2].min() > 0.9 * shapes.ARM_LONG and one.open[~bone, 2].max() < 0.95 * shapes.ARM_LONG
+
+
+def test_the_whips_handle_is_thirty_centimetres_and_the_hand_grips_at_the_middle_of_its_axes():
+    one = shapes.handle()
+    assert np.ptp(one.open[:, 0]) == pytest.approx(30, abs=0.5) and one.open[:, 0].min() < -7 and one.open[:, 0].max() > 7
+    assert one.triangles() <= 600
 
 
 def test_no_two_arms_of_a_ring_are_alike():

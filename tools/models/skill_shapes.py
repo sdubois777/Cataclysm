@@ -18,7 +18,8 @@ from field import noise, ridges, spline
 BOXES = {
     "mouth": (0.0, 0.5, 1.0, 0.5),
     "arm": (0.0, 0.375, 1.0, 0.125),
-    "neck": (0.0, 0.25, 1.0, 0.125),
+    "neck": (0.0, 0.25, 0.5, 0.125),
+    "handle": (0.5, 0.3125, 0.5, 0.0625),
     "eyeball": (0.0, 0.0, 0.25, 0.25),
     "lids": (0.25, 0.0, 0.25, 0.25),
     "tooth_1": (0.5, 0.19, 0.25, 0.06),
@@ -378,6 +379,51 @@ def mouth(plan: MouthPlan, seed: int) -> Body:
     return join(parts)
 
 
+EDGE = 100.0  # the radius of the hole whose edge bites
+
+
+def edge_teeth(seed: int, columns=44) -> Body:
+    """The edge of a hole in the floor that bites: a black gum, and two closed rings of teeth on it.
+
+    OPEN the teeth hang down inside the hole, where one does not see them; SHUT they stand out over it towards its middle.
+    The pivot is the hole's middle at the height of the floor. Each tooth bites a little before or after the next.
+    """
+    rng = np.random.default_rng(seed + 1100)
+    p = rng.uniform(0, 6.28, 4)
+
+    def rim(turn):
+        return EDGE * (1 + 0.030 * np.sin(3 * turn + p[0]) + 0.022 * np.sin(5 * turn + p[1]) + 0.012 * np.sin(9 * turn + p[2]))
+
+    # THE GUM, from the hole's wall over the edge to the floor: how far out from the edge, how high, and where in the picture.
+    line = ((-3, -26, 0.40), (-5, -9, 0.45), (0, 3.5, 0.50), (9, 3.0, 0.54), (19, -3, 0.60))
+    turn = 2 * np.pi * np.arange(columns) / columns
+    corners = np.array([((rim(a) + out) * np.cos(a), (rim(a) + out) * np.sin(a), high * (1 + 0.25 * np.sin(4 * a + p[3]) * (high > 0))) for out, high, _ in line for a in turn])
+    x0, y0, wide, high_ = BOXES["mouth"]
+    faces, places = [], []
+    for i in range(len(line) - 1):
+        for j in range(columns):
+            n = (j + 1) % columns
+            faces.append((i * columns + j, (i + 1) * columns + j, (i + 1) * columns + n, i * columns + n))
+            u, v = [x0 + wide * k / columns for k in (j, j + 1)], [y0 + high_ * line[k][2] for k in (i, i + 1)]
+            places.append(((u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])))
+    parts = [body(corners, corners, faces, places, fold=np.repeat((1.0, 0.4, 0, 0, 0), columns))]
+    for ring, (count, long, high, sides, rows) in enumerate(((36, 44.0, -1.0, 4, 3), (32, 30.0, -9.0, 3, 2))):
+        for k in range(count):
+            a = 2 * np.pi * (k + 0.5 * ring + rng.uniform(-0.16, 0.16)) / count
+            inward = -np.array((np.cos(a), np.sin(a), 0.0))
+            size = long * rng.uniform(0.68, 1.22)
+            root = -inward * (rim(a) - 1) + (0, 0, high)
+            slip = rng.normal(0, 0.08, 3)
+            tooth_corners, tooth_faces, spots = tooth(sides, STOPS[rows], rng.uniform(0, 6.28))
+            tooth_corners = tooth_corners * (rng.uniform(0.9, 1.25), rng.uniform(0.9, 1.25), 1.0) * size
+            hidden, out = turned(inward * 0.12 - (0, 0, 1.0) + slip, inward), turned(inward * 0.86 + (0, 0, 0.50 - 0.25 * ring) + slip, inward - (0, 0, 1.0))
+            tx, ty, tw, th = BOXES[f"tooth_{ring + 1}"]
+            tooth_places = [tuple((tx + tw * (0.02 + 0.96 * u), ty + th * (0.06 + 0.88 * v)) for u, v in spot) for spot in spots]
+            parts.append(body(root + tooth_corners @ hidden.T, root + tooth_corners @ out.T, tooth_faces, tooth_places, root, late=rng.random(), ring=ring,
+                              pale=np.where(tooth_corners[:, 2] < 0.14 * size, 0.0, 1.0 - 0.13 * ring)))
+    return join(parts)
+
+
 def fine_mouth(plan: MouthPlan, seed: int, around=1500, down=900):
     """The same skin with all its folds, warts and veins, only to be photographed: corners, faces and what its look reads."""
     m = Mouth(plan, seed)
@@ -466,6 +512,103 @@ def arm(seed: int, long=ARM_LONG, thick=1.0, sides=9, rows=40, box="arm") -> Bod
             w = y0 + high * (0.03 + 0.94 * v)
             places.append(((u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])))
     return body(corners, corners, faces, places, sway=t**1.5, along=t)
+
+
+CLAW = 0.08  # which share of the lash is claw
+
+
+def lash(seed: int, long=ARM_LONG, sides=7, rows=44) -> Body:
+    """The Void's whip: a thin arm, straight along +Z like the others, with a claw of bone as its last part."""
+    skin = arm(seed, long * (1 - CLAW), 0.24, sides, rows)
+    # IT DOES NOT RUN OUT TO A POINT but ends as thick as the claw's root, in a small swelling round it.
+    t = skin.along
+    middle = _middles(skin, sides)
+    round_ = skin.open[:, :2] - middle
+    round_ /= np.maximum(np.linalg.norm(round_, axis=1, keepdims=True), 1e-9)
+    own = np.linalg.norm(skin.open[:, :2] - middle, axis=1)
+    thick = np.maximum(own, 1.05 + 0.95 * np.exp(-(((t - 0.975) / 0.022) ** 2)) - 0.5 * step(t, 0.985, 1.0))
+    skin.open[:, :2] = middle + round_ * thick[:, None]
+    skin.shut, skin.along = skin.open, t * (1 - CLAW)
+    corners, faces, spots = tooth(6, (0, 0.12, 0.3, 0.5, 0.7, 0.87))
+    size = long * CLAW * 1.12
+    # THE CLAW HOOKS toward the suckers' side, more than a tooth does.
+    hook = np.stack((corners[:, 1] + 0.30 * corners[:, 2] ** 2.2, -corners[:, 0], corners[:, 2]), 1) * (size, size, size)
+    hook += (*middle[-1], long * (1 - CLAW * 1.12))
+    x0, y0, w, h = BOXES["tooth_1"]
+    places = [tuple((x0 + w * (0.02 + 0.96 * u), y0 + h * (0.06 + 0.88 * v)) for u, v in spot) for spot in spots]
+    claw = body(hook, hook, faces, places, along=np.clip(hook[:, 2] / long, 0, 1), sway=1.0, pale=(corners[:, 2] > 0.13).astype(float))
+    return join([skin, claw])
+
+
+def _middles(one: Body, sides):
+    """The middle of the ring that each corner stands on."""
+    rings_ = one.open[:, :2].reshape(-1, sides, 2)
+    return np.repeat(rings_.mean(1), sides, axis=0)
+
+
+# the whip's handle ------------------------------------------------------------------------------------------------------------
+#
+# It is for every Cataclysm, so nothing of the Void is on it: worn leather wound round wood, an iron collar and an iron knob.
+
+HANDLE_FROM, HANDLE_TO = -11.0, 19.0  # the hand grips at nought; the lash leaves at the far end
+
+
+def handle_thickness(x):
+    """How thick the handle is, from the knob over the grip to the collar the lash comes out of."""
+    at = (-11.0, -10.7, -9.6, -8.2, -7.4, -7.0, -6.2, -3.0, 1.0, 5.5, 8.4, 8.8, 9.6, 10.3, 10.8, 13.5, 16.4, 16.8, 17.8, 18.5, 19.0)
+    r = (0.3, 1.25, 1.95, 1.85, 1.25, 1.65, 1.42, 1.50, 1.72, 1.55, 1.38, 1.80, 1.95, 1.80, 1.30, 1.22, 1.12, 1.42, 1.45, 1.20, 0.80)
+    return np.interp(x, at, r)
+
+
+def handle_place(turn, share, lift=0.0):
+    turn, share = np.broadcast_arrays(np.asarray(turn, float), np.asarray(share, float))
+    x = HANDLE_FROM + (HANDLE_TO - HANDLE_FROM) * share
+    r = handle_thickness(x)
+    # HAND-MADE: the knob is hammered, the grip is worn on one side and the whole is a little bent.
+    iron = (x < -7.2) | ((x > 8.5) & (x < 10.6)) | (x > 16.5)
+    r = r * np.where(iron, 1 + 0.045 * np.sin(3 * turn + 1.3 * x) + 0.03 * np.sin(5 * turn + 1), 1 - 0.07 * np.cos(turn - 0.6) * np.exp(-((x / 4.5) ** 2))) + lift
+    return np.stack((x, r * np.cos(turn), r * np.sin(turn) + 0.22 * np.sin((x + 11) / 9.5)), -1), iron
+
+
+def handle(seed=1, sides=9) -> Body:
+    """The seed changes nothing yet: there is one handle."""
+    stops = (np.array((-11, -10.7, -9.6, -8.2, -7.4, -7.0, -6.2, -3.0, 1.0, 5.5, 8.4, 8.8, 9.6, 10.3, 10.8, 13.5, 16.4, 16.8, 17.8, 18.5, 19.0)) - HANDLE_FROM) / (HANDLE_TO - HANDLE_FROM)
+    return handle_skin(stops, sides)
+
+
+def handle_skin(stops, sides) -> Body:
+    turn = 2 * np.pi * np.arange(sides) / sides
+    t, a = (x.ravel() for x in np.meshgrid(stops, turn, indexing="ij"))
+    corners, _ = handle_place(a, t)
+    x0, y0, wide, high = BOXES["handle"]
+    faces, places = [], []
+    for i in range(len(stops) - 1):
+        for j in range(sides):
+            n = (j + 1) % sides
+            faces.append((i * sides + j, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + j))
+            u = [x0 + wide * (0.006 + 0.988 * stops[k]) for k in (i, i + 1)]
+            v = [y0 + high * (0.05 + 0.90 * k / sides) for k in (j, j + 1)]
+            places.append(((u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])))
+    return body(corners, corners, faces, places, along=t)
+
+
+def fine_handle(around=400, down=1700):
+    """The leather's windings, its stitches worn flat by the hand, and the hammer's marks on the iron, to be photographed."""
+    t, a = (x.ravel() for x in np.meshgrid(np.linspace(0, 1, down), np.linspace(0, 2 * np.pi, around, endpoint=False), indexing="ij"))
+    _, iron = handle_place(a, t)
+    x = HANDLE_FROM + (HANDLE_TO - HANDLE_FROM) * t
+    at = np.stack((x, 1.6 * np.cos(a), 1.6 * np.sin(a)), -1)
+    # STRIPS OF LEATHER, one over the edge of the next, no two of one width.
+    wound = x / 1.15 + a / (2 * np.pi) + 0.10 * np.sin(x * 1.9) + 0.05 * noise(at, 1.2, 3)
+    strip = wound % 1.0
+    worn_flat = np.exp(-((x / 5.0) ** 2)) * (0.6 + 0.4 * np.cos(a - 0.6))
+    edge = np.exp(-((np.minimum(strip, 1 - strip) / 0.10) ** 2))
+    leather = 0.10 * strip**0.7 - 0.10 * edge * (1 - 0.45 * worn_flat) + 0.025 * (ridges(at, 0.35, 5, 2) - 0.6)
+    dents = 0.05 * noise(at, 0.8, 8) + 0.035 * noise(at, 0.3, 9)
+    lift = np.where(iron, dents, leather)
+    corners, _ = handle_place(a, t, lift)
+    layers = {"open": np.where(iron, 1.0, 1 - 0.85 * edge), "rim": np.where(iron, np.clip(dents * 9 + 0.35, 0, 1), worn_flat), "iron": iron.astype(float)}
+    return corners, _grid(down, around)[:, ::-1], layers
 
 
 def feeler(rng, long, thick) -> Body:
@@ -761,13 +904,13 @@ def further_places(one: Body, kind: str) -> list[np.ndarray]:
     `mouth` 1: a tooth's root, x and y in metres. 2: the root's z, and the tooth's ring from 0 at the lips; -1 is no tooth.
             3, 4, 5: what `skill_mouth.ush` reads. 6: how far it may sway by itself, and when that begins, both 0 to 1.
     `eye`   1: what `skill_eye.ush` reads. 2: how far it may sway by itself, and when that begins.
-    `arm`   none.
+    `arm`, `lash`, `whip`   none.
     """
     turned_y = np.array((1.0, -1.0, 1.0))
     sways = np.stack((one.sway, one.phase), 1)
     if kind == "eye":
         return [np.stack((one.part, one.lid), 1), sways]
-    if kind == "arm":
+    if kind in ("arm", "lash", "whip"):
         return []
     root, gone = one.root * turned_y / 100, (one.shut - one.open) * turned_y
     return [root[:, :2], np.stack((root[:, 2], one.ring), 1), gone[:, :2], np.stack((gone[:, 2], one.late), 1),
