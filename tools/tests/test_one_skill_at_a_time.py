@@ -73,11 +73,15 @@ def test_a_keys_press_tries_the_saved_press_first_and_saves_one_that_must_wait()
         "the saved press must also wait out its own charge delay, or it is tried, refused and lost"
     )
 
-    saved = process.find("SavedPress = Handle; continue;", loop)
+    assert "&& !UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))" in process[:loop], (
+        "the saved press must also wait until a leap has landed, or a Field Engineer's gadget is placed in the air"
+    )
+
+    saved = process.find("SavedPress = Handle; SavedPlacing.Reset(); continue;", loop)
     tried = process.find("TryActivateAbility(Handle", loop)
-    # A MOVEMENT SKILL AND AN AURA WAIT TOO while the user is in the air of a leap (2026-12-23).
-    asked = process.find("ASkillInUseBlocks(Handle) && (!Pressed->NeverWaitsForAnotherSkill() || "
-                         "UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()))", loop)
+    # EVERY SKILL WAITS while the user is in the air of a leap (2026-12-23), a movement skill, an aura and a gadget too.
+    asked = process.find("if (Pressed && (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor()) || "
+                         "(ASkillInUseBlocks(Handle) && !Pressed->NeverWaitsForAnotherSkill())))", loop)
     assert asked != -1, "a press no longer asks whether another skill keeps it waiting"
     assert saved != -1 and tried != -1 and asked < saved < tried, (
         "a press that must wait has to be saved and skipped before it is tried, or it is paid for at once"

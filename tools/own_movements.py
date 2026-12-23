@@ -394,7 +394,7 @@ CLIPS = {
     # Groundbreaker: one foot stamped down as the hammer goes up.
     "PM_Own_Hammer_Stamp": {"seconds": 0.8, "strike": None, "lifts": 35.0, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
-        {"at": 0.2, "pelvis": (5.0, 0.0, -3.0), "chest_turn": -10.0, "lean": -6.0, **HELD, "hand_r": (-22.0, 34.0, 120.0),
+        {"at": 0.2, "pelvis": (5.0, 0.0, -3.0), "chest_turn": -14.0, "lean": -6.0, **HELD, "hand_r": (-14.0, 32.0, 122.0),
          "blade": (-0.1, 0.35, 0.9), "foot_r": (0.0, 20.0, 34.0)},
         {"at": 0.34, "pelvis": (0.0, 4.0, -17.0), "chest_turn": 6.0, "lean": 10.0, **HELD, "hand_r": (-18.0, 38.0, 142.0),
          "blade": (0.0, 0.2, 1.0), "foot_r": (-2.0, 20.0, 0.0)},
