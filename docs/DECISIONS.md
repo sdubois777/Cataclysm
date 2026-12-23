@@ -50,6 +50,8 @@ numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and 
   notice it. A crack that closes the last way is left out of that roar, the nearest to the player first, and stays open. Where the ring alone leaves
   none, as in a corner of the room, it does not roar until there is one.
 - **After the phase change it roars only after the third charge**, and not on the 12 seconds as well. A row that cannot go on for 4 seconds ends.
+  **The next row begins 6 seconds after the last one ended at the earliest**, a figure of the coordinating session: without it the charge was ready again
+  before anything else, and from half health on the boss never split the floor and never used its fists.
 - **The Stampede's warning stays 0.83 seconds**, which the page gives as 0.8.
 - **It charges its 12 metres in the 0.7 seconds of its clip**, as the ordinary one its 8, so it runs faster.
 

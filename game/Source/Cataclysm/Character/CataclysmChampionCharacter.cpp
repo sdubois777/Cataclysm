@@ -72,14 +72,12 @@ TArray<FCataclysmEnemyAbility> ACataclysmChampionCharacter::EnemyAbilities() con
 	// HE MARKS THE LANE BETWEEN THE SWORDS HIMSELF; his brain would mark a circle round him.
 	Run.bDrawsNoMarker = true;
 
-	if (bHasTwo)
+	if (bHasTwo && IsSecondSwordOut())
 	{
-		// THE RUN BRINGS BOTH SWORDS BACK. One whose time runs out is back in his hand, as below half health's.
+		// THE RUN BRINGS BOTH SWORDS BACK. With one out he may still return to it: a player too near for the second throw
+		// (`ThrowMinimumRangeCm`) would else see that sword vanish with nothing done. The throw is tried first.
 		Abilities[ReturnAbility].MaxRangeCm = ChampionNobodyIsThisClose;
-		if (IsSecondSwordOut())
-		{
-			Abilities[ThrowAbility].MaxRangeCm = ChampionNobodyIsThisClose;
-		}
+		Abilities[ThrowAbility].MaxRangeCm = ChampionNobodyIsThisClose;
 	}
 	Abilities.Append({Cut, Second, Run});
 	return Abilities;

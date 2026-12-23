@@ -69,6 +69,9 @@ public:
 	/** A row whose next move finds nobody for this long ends. */
 	static constexpr float RowGivenUpAfterSeconds = 4.0f;
 
+	/** The player's time to strike: after a row it splits the floor and uses its fists, and begins no new row for this long. */
+	static constexpr float SecondsBetweenRows = 6.0f;
+
 	/** Where the open cracks lie, the oldest first. */
 	TArray<FVector> OpenCracks() const;
 
@@ -103,7 +106,12 @@ private:
 
 	/** What the roar would break open now, or unset where it leaves no way out. */
 	TOptional<TArray<int32>> CracksARoarWouldOpen(const AActor* Target) const;
+	/** Asked once before each search over the floor, not for every point of it. */
+	void FindTheFloor() const;
 	bool IsFloorAt(const FVector2D& Point) const;
+
+	/** Whether nothing of its own keeps the row's next move back. */
+	bool MayMakeTheRowsNextMove() const;
 
 	TArray<FCrack> Cracks;
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> Markers;
@@ -111,6 +119,8 @@ private:
 	FVector SplitFrom = FVector::ZeroVector;
 	FVector SplitTo = FVector::ZeroVector;
 	double RowGivenUpAtSeconds = 0.0;
+	double NextRowAtSeconds = 0.0;
+	double LooksForAWayOutAtSeconds = 0.0;
 	bool bWasCharging = false;
 	bool bARoarLeavesAWayOut = true;
 };

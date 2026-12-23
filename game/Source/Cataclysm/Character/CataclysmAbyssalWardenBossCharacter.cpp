@@ -3,6 +3,7 @@
 #include "Character/CataclysmAbyssalWardenBossCharacter.h"
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -42,8 +43,14 @@ FName ACataclysmAbyssalWardenBossCharacter::FiguresRow() const
 
 float ACataclysmAbyssalWardenBossCharacter::DesignedSecondsBetweenAttacks() const
 {
-	// ITS BRAIN HOLDS EVERY ABILITY BACK BY THIS, so a row of charges needs a shorter one than its swings.
-	return IsInARow() ? SecondsBetweenMovesOfARow : Super::DesignedSecondsBetweenAttacks();
+	// ITS BRAIN HOLDS EVERY ABILITY BACK BY THIS, so a row of charges needs a shorter one than its swings. The fist asks the
+	// same figure, so while the row's next move is refused it is the ordinary one, or it would strike every 0.9 seconds.
+	return IsInARow() && MayMakeTheRowsNextMove() ? SecondsBetweenMovesOfARow : Super::DesignedSecondsBetweenAttacks();
+}
+
+bool ACataclysmAbyssalWardenBossCharacter::MayMakeTheRowsNextMove() const
+{
+	return !UCataclysmSilence::IsSilenced(this) && (ChargesLeft > 0 || bARoarLeavesAWayOut);
 }
 
 TArray<FCataclysmEnemyAbility> ACataclysmAbyssalWardenBossCharacter::EnemyAbilities() const
@@ -80,6 +87,11 @@ TArray<FCataclysmEnemyAbility> ACataclysmAbyssalWardenBossCharacter::EnemyAbilit
 		// THE ROAR COMES WITH A ROW, AND A ROW WITH A CHARGE, so a player who stays at its feet is charged past as well.
 		Roar.MaxRangeCm = WardenBossNobodyIsThisClose;
 		Stampede.MinRangeCm = 0.0f;
+		const UWorld* World = GetWorld();
+		if (World && World->GetTimeSeconds() < NextRowAtSeconds)
+		{
+			Stampede.MaxRangeCm = WardenBossNobodyIsThisClose;
+		}
 	}
 	if (!bARoarLeavesAWayOut)
 	{
@@ -106,6 +118,8 @@ void ACataclysmAbyssalWardenBossCharacter::EndTheRow()
 {
 	ChargesLeft = 0;
 	bRoarEndsTheRow = false;
+	const UWorld* World = GetWorld();
+	NextRowAtSeconds = (World ? World->GetTimeSeconds() : 0.0) + SecondsBetweenRows;
 }
 
 void ACataclysmAbyssalWardenBossCharacter::PlayPhaseChangeClip(float Seconds)
@@ -143,7 +157,11 @@ void ACataclysmAbyssalWardenBossCharacter::UseEnemyAbility(int32 Index, AActor* 
 	{
 	case MoltenRoarAbility:
 		LandTheRoar();
-		EndTheRow();
+		// NOT A ROAR IT HAD BEGUN BEFORE HALF HEALTH: the first row begins there and its charges are still to come.
+		if (ChargesLeft == 0)
+		{
+			EndTheRow();
+		}
 		break;
 	case StampedeAbility:
 		// FROM HALF HEALTH ON EVERY CHARGE IS THE FIRST OF A ROW.
@@ -195,24 +213,31 @@ void ACataclysmAbyssalWardenBossCharacter::Tick(float DeltaSeconds)
 		// A WIND-UP GIVEN UP, by a stun or by fear. One that landed took its markers away itself.
 		DismissItsMarkers();
 	}
-	if (!bWindsUp)
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	if (!bWindsUp && Now >= LooksForAWayOutAtSeconds)
 	{
+		// AS OFTEN AS ITS BRAIN THINKS. A roar that begins looks again (`MarkTheRoar`).
+		LooksForAWayOutAtSeconds = Now + ACataclysmEnemyController::ThinkIntervalSeconds;
 		bARoarLeavesAWayOut = CracksARoarWouldOpen(Brain ? Brain->CurrentTarget.Get() : nullptr).IsSet();
 	}
-	const UWorld* World = GetWorld();
-	if (IsInARow() && !bWindsUp && !IsCharging() && World && World->GetTimeSeconds() > RowGivenUpAtSeconds)
+	if (IsInARow() && !bWindsUp && !IsCharging() && Now > RowGivenUpAtSeconds)
 	{
 		EndTheRow();
 	}
 }
 
-bool ACataclysmAbyssalWardenBossCharacter::IsFloorAt(const FVector2D& Point) const
+void ACataclysmAbyssalWardenBossCharacter::FindTheFloor() const
 {
 	if (!Floor.IsValid())
 	{
 		const TActorIterator<ACataclysmDungeonFloor> Found(GetWorld());
 		Floor = Found ? *Found : nullptr;
 	}
+}
+
+bool ACataclysmAbyssalWardenBossCharacter::IsFloorAt(const FVector2D& Point) const
+{
 	// A WORLD WITH NO DUNGEON FLOOR HAS NO WALLS TO ASK ABOUT, the sandbox for one.
 	return !Floor.IsValid() || !Floor->IsBuilt()
 		|| Floor->GetPlan().IsFloor(Floor->CellOfWorld(FVector(Point, GetActorLocation().Z)));
@@ -246,6 +271,7 @@ TOptional<TArray<int32>> ACataclysmAbyssalWardenBossCharacter::CracksARoarWouldO
 	Roar.Player = FVector2D(Who->GetActorLocation());
 	Roar.PlayerRadiusCm = Who->GetSimpleCollisionRadius();
 	Roar.RoarersRadiusCm = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	FindTheFloor();
 	return FCataclysmWardenCracks::ThatBreakOpen(Roar, Places, [this](const FVector2D& Point) { return IsFloorAt(Point); });
 }
 
@@ -292,10 +318,10 @@ void ACataclysmAbyssalWardenBossCharacter::LandTheRoar()
 			}
 		}
 	}
-	const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(MoltenRoarTags);
+	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(MoltenRoarTags);
 	for (AActor* One : Caught)
 	{
-		UCataclysmSkillEffects::ApplyHit(this, One, MoltenRoarDamagePercent, Tags);
+		UCataclysmSkillEffects::ApplyHit(this, One, MoltenRoarDamagePercent, HitTags);
 	}
 	for (const FCrack& Crack : Cracks)
 	{
@@ -314,6 +340,7 @@ void ACataclysmAbyssalWardenBossCharacter::MarkTheSplit(const AActor* Target)
 	Along = Along.GetSafeNormal(UE_SMALL_NUMBER, GetActorForwardVector());
 
 	// TO THE WALL AND NO FARTHER: the crack at its end has to lie on floor.
+	FindTheFloor();
 	float Length = 0.0f;
 	while (Length < SplitLengthCm
 		   && IsFloorAt(FVector2D(GetActorLocation() + Along * (Length + FCataclysmWardenCracks::StepCm))))
@@ -328,11 +355,11 @@ void ACataclysmAbyssalWardenBossCharacter::MarkTheSplit(const AActor* Target)
 
 void ACataclysmAbyssalWardenBossCharacter::LandTheSplit()
 {
-	const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SplitTags);
+	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(SplitTags);
 	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), this, SplitFrom + WardenCrackStruckFrom,
 															  SplitTo + WardenCrackStruckFrom, SplitHalfWidthCm))
 	{
-		UCataclysmSkillEffects::ApplyHit(this, One, SplitDamagePercent, Tags);
+		UCataclysmSkillEffects::ApplyHit(this, One, SplitDamagePercent, HitTags);
 	}
 	OpenACrack(SplitTo);
 	SplitTo = SplitFrom;

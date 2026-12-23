@@ -43,6 +43,8 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
@@ -2609,9 +2611,11 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
 
-	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
-	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
-	if (IsA<ACataclysmGatekeeperCharacter>())
+	// AND NO GATEKEEPER, NOR EITHER OTHER FLOOR'S BOSS, DRAWS VOID TWIN, which would stand a second one beside it: a floor's
+	// boss or a Cataclysm's own is one creature, and its floor knows it by this class. So its panel never names a modifier
+	// that does nothing. 2026-12-22, and the Abyssal Warden and the Champion as bosses 2026-12-23.
+	if (IsA<ACataclysmGatekeeperCharacter>() || IsA<ACataclysmAbyssalWardenBossCharacter>()
+		|| IsA<ACataclysmChampionCharacter>())
 	{
 		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
 	}

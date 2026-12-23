@@ -14,6 +14,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmWardenCracks.h"
+#include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Math/RandomStream.h"
@@ -124,6 +125,34 @@ namespace CataclysmFloorBossesTest
 			Target->SetActorLocation(Where);
 		}
 		return Target;
+	}
+
+	/** Turns the body to the player by hand, because nothing moves a character's rotation in a test world. */
+	void FaceThePlayer(const FNexusFight& Fight, ACataclysmEnemyCharacter* Boss)
+	{
+		if (!Boss->IsCharging())
+		{
+			FVector Toward = Fight.Player->GetActorLocation() - Boss->GetActorLocation();
+			Toward.Z = 0.0;
+			Boss->SetActorRotation(Toward.Rotation());
+		}
+	}
+
+	/** Stands the player this far from the boss, on the side of the room's middle, so that both stay in the room. */
+	void StandThemApart(const FNexusFight& Fight, const ACataclysmEnemyCharacter* Boss, double Apart)
+	{
+		FVector ToTheMiddle = Fight.Room.Floor->GetActorLocation() - Boss->GetActorLocation();
+		ToTheMiddle.Z = 0.0;
+		const FVector Feet = FVector(Boss->GetActorLocation().X, Boss->GetActorLocation().Y, Fight.Room.At(0.0, 0.0, 0.0).Z);
+		Fight.Player->SetActorLocation(
+			FNexusFight::Standing(*Fight.Player, Feet + ToTheMiddle.GetSafeNormal(1.0, FVector::ForwardVector) * Apart));
+	}
+
+	/** Where the two bodies touch, which is within the reach of its fist. */
+	double WhereTheyTouch(const FNexusFight& Fight, const ACataclysmEnemyCharacter* Boss)
+	{
+		return Boss->GetCapsuleComponent()->GetScaledCapsuleRadius()
+			+ Fight.Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + 2.0;
 	}
 }
 
@@ -415,6 +444,238 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossRowTest, "Cataclysm.FloorBosses.Fro
 	return true;
 }
 
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossBetweenRowsTest, "Cataclysm.FloorBosses.BetweenTwoRowsItSplitsTheFloorAndUsesItsFists")
+{
+	using namespace CataclysmFloorBossesTest;
+	// THE MOVES AS LETTERS: R roar, C charge, S split, f a fist. 40 seconds with the player at its feet and again at 8 m.
+	const TCHAR Letters[] = {TEXT('R'), TEXT('C'), TEXT('S')};
+	for (const bool bAtItsFeet : {true, false})
+	{
+		FNexusFight Fight(*this);
+		FWarden* Boss = StandTheFloorBoss<FWarden>(*this, Fight, /*bWithItsBrain=*/true);
+		const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+		if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+		{
+			return false;
+		}
+		const FCataclysmEnemyAbility Split = Boss->EnemyAbilities()[FWarden::SplitTheFloorAbility];
+		TestEqual(TEXT("**Split the Floor strikes for 200%**"), Split.DamagePercent, 200.0f);
+		TestEqual(TEXT("**and every 8 seconds**"), Split.CooldownSeconds, 8.0f);
+		const double Apart = bAtItsFeet ? WhereTheyTouch(Fight, Boss) : 800.0;
+		StandThemApart(Fight, Boss, Apart);
+		WoundTo(Boss, 0.45f);
+
+		FString Moves;
+		TArray<float> Roars;
+		int32 Before = INDEX_NONE;
+		int32 Fists = Brain->AttacksOrdered;
+		const auto Watch = [&]
+		{
+			if (!Boss->IsCharging())
+			{
+				StandThemApart(Fight, Boss, Apart);
+				FaceThePlayer(Fight, Boss);
+			}
+			if (Brain->WindingUpAbility != Before && Brain->WindingUpAbility >= 0 && Brain->WindingUpAbility < 3)
+			{
+				Moves.AppendChar(Letters[Brain->WindingUpAbility]);
+				if (Brain->WindingUpAbility == FWarden::MoltenRoarAbility)
+				{
+					Roars.Add(Fight.Room.World->GetTimeSeconds());
+				}
+			}
+			Before = Brain->WindingUpAbility;
+			for (; Fists < Brain->AttacksOrdered; ++Fists)
+			{
+				Moves.AppendChar(TEXT('f'));
+			}
+		};
+		Fight.Pass(Boss, 40.0f, Watch);
+		const FString Where = bAtItsFeet ? TEXT("at its feet: ") : TEXT("at 8 m: ");
+		AddInfo(FString::Printf(TEXT("WARDEN BETWEEN ROWS %s%s; %.1f s from the first roar to the second"), *Where, *Moves,
+								Roars.Num() > 1 ? Roars[1] - Roars[0] : -1.0f));
+		// WHAT STANDS BEFORE EACH ROW BUT THE FIRST, each row being three charges and a roar.
+		TArray<FString> Between;
+		Moves.ParseIntoArray(Between, TEXT("CCCR"), /*InCullEmpty=*/false);
+		TestTrue(Where + TEXT("**at least two whole rows in 40 seconds**"), Between.Num() >= 3);
+		for (int32 Index = 1; Index + 1 < Between.Num(); ++Index)
+		{
+			TestTrue(Where + TEXT("**between two rows at least one split or fist**"),
+					 Between[Index].Contains(TEXT("S")) || Between[Index].Contains(TEXT("f")));
+		}
+		TestTrue(Where + TEXT("**it splits the floor**"), Moves.Contains(TEXT("S")));
+		if (bAtItsFeet)
+		{
+			TestTrue(Where + TEXT("**and it uses its fists**"), Moves.Contains(TEXT("f")));
+		}
+	}
+	return true;
+}
+
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossRefusedRoarTest, "Cataclysm.FloorBosses.AtAWallItRefusesTheRoarAndStrikesNoFasterThanEver")
+{
+	using namespace CataclysmFloorBossesTest;
+	FNexusFight Fight(*this);
+	FWarden* Boss = StandTheFloorBoss<FWarden>(*this, Fight, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	// THE PLAYER BETWEEN IT AND THE WALL, 1 m from the wall: no walk of 5.6 m leaves the ring. Only the roar is left of its row.
+	double Players = 1700.0;
+	const auto Hold = [&]
+	{
+		Boss->SetActorLocation(FNexusFight::Standing(*Boss, Fight.Room.At(0.0, Players - WhereTheyTouch(Fight, Boss), 0.0)));
+		Fight.PutThePlayer(0.0, Players);
+		FaceThePlayer(Fight, Boss);
+	};
+	Hold();
+	WoundTo(Boss, 0.45f);
+	Boss->ChargesLeft = 0;
+	TestTrue(TEXT("set-up: the roar is left of the row"), Boss->bRoarEndsTheRow);
+	while (Boss->IsChangingPhase())
+	{
+		Fight.Pass(Boss, 0.05f, Hold);
+	}
+	const int32 Before = Brain->AttacksOrdered;
+	bool bRoared = false;
+	Fight.Pass(Boss, 3.9f, [&] {
+		Hold();
+		bRoared |= Brain->WindingUpAbility == FWarden::MoltenRoarAbility;
+	});
+	const int32 Fists = Brain->AttacksOrdered - Before;
+	TestFalse(TEXT("**it does not roar at a player it leaves no way out**"), bRoared);
+	TestTrue(FString::Printf(TEXT("**it strikes, and at most twice in four seconds** (%d)"), Fists), Fists >= 1 && Fists <= 2);
+
+	// AND NOT WHEN THE PLAYER STEPS THERE AFTER IT CHOSE. A crack lies far off and stays shut.
+	Boss->OpenACrack(Fight.Room.At(180.0, 1000.0, 0.0));
+	Boss->BeginEnemyAbilityWindUp(FWarden::MoltenRoarAbility, Fight.Player);
+	TestEqual(TEXT("**a roar begun there marks no crack**"), Boss->CracksBreakingOpen(), 0);
+
+	// CONTROL: IN THE MIDDLE OF THE ROOM THE SAME BOSS ROARS.
+	Players = 200.0;
+	Boss->ChargesLeft = 0;
+	Boss->bRoarEndsTheRow = true;
+	Fight.Pass(Boss, 3.0f, [&] {
+		Hold();
+		Boss->bRoarEndsTheRow = true;
+		bRoared |= Brain->WindingUpAbility == FWarden::MoltenRoarAbility;
+	});
+	TestTrue(TEXT("CONTROL: with room to walk it does"), bRoared);
+	return true;
+}
+
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossCrackLeftShutTest, "Cataclysm.FloorBosses.ACrackLeftOutOfARoarStaysOpenAndUnmarked")
+{
+	using namespace CataclysmFloorBossesTest;
+	FNexusFight Fight(*this);
+	FWarden* Boss = StandTheFloorBoss<FWarden>(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss)
+	{
+		return false;
+	}
+	// THREE CRACKS THAT TOGETHER CLOSE EVERY WAY OUT OF THE RING: the one straight behind the player is the nearest.
+	const FVector Middle = Fight.Room.At(0.0, 0.0, 0.0);
+	const FVector Nearest = Middle + FVector(850.0, 0.0, 0.0);
+	Fight.PutThePlayer(0.0, 400.0);
+	Boss->OpenACrack(Nearest);
+	Boss->OpenACrack(Middle + FVector(650.0, 420.0, 0.0));
+	Boss->OpenACrack(Middle + FVector(650.0, -420.0, 0.0));
+	Boss->BeginEnemyAbilityWindUp(FWarden::MoltenRoarAbility, Fight.Player);
+	TestEqual(TEXT("**two of the three break open**"), Boss->CracksBreakingOpen(), 2);
+	int32 Marked = 0;
+	bool bNearestMarked = false;
+	for (const ACataclysmTelegraphMarker* Warning : Warnings(Fight.Room.World))
+	{
+		const bool bACrack = FMath::IsNearlyEqual(Warning->RadiusCm, FCataclysmWardenCracks::RadiusCm, 0.1f);
+		Marked += bACrack ? 1 : 0;
+		bNearestMarked |= bACrack && FVector::Dist2D(Warning->GetActorLocation(), Nearest) < 50.0;
+	}
+	TestEqual(TEXT("**two are marked**"), Marked, 2);
+	TestFalse(TEXT("**the nearest is not**"), bNearestMarked);
+	Fight.PutThePlayer(0.0, 850.0);
+	const float InTheOneLeftOut = LostTo(Fight, [&] {
+		Boss->UseEnemyAbility(FWarden::MoltenRoarAbility, Fight.Player, Fight.Player->GetActorLocation());
+	});
+	TestEqual(TEXT("**whoever stands in it is not struck**"), InTheOneLeftOut, 0.0f, 0.2f);
+	const TArray<FVector> Open = Boss->OpenCracks();
+	TestTrue(TEXT("**and it stays, alone**"), Open.Num() == 1 && FVector::Dist2D(Open[0], Nearest) < 5.0);
+	return true;
+}
+
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossRoarAcrossHalfHealthTest,
+	"Cataclysm.FloorBosses.ARoarBegunBeforeHalfHealthLeavesTheFirstRowWhole")
+{
+	using namespace CataclysmFloorBossesTest;
+	FNexusFight Fight(*this);
+	FWarden* Boss = StandTheFloorBoss<FWarden>(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(0.0, 400.0);
+	Boss->BeginEnemyAbilityWindUp(FWarden::MoltenRoarAbility, Fight.Player);
+	WoundTo(Boss, 0.45f);
+	TestEqual(TEXT("set-up: the row has begun"), Boss->ChargesLeft, FWarden::ChargesInARow);
+	Boss->UseEnemyAbility(FWarden::MoltenRoarAbility, Fight.Player, Fight.Player->GetActorLocation());
+	TestTrue(TEXT("**the roar that was under way takes nothing from it**"),
+			 Boss->ChargesLeft == FWarden::ChargesInARow && Boss->bRoarEndsTheRow);
+	Boss->ChargesLeft = 0;
+	Boss->UseEnemyAbility(FWarden::MoltenRoarAbility, Fight.Player, Fight.Player->GetActorLocation());
+	TestFalse(TEXT("CONTROL: a roar with no charge left ends it"), Boss->IsInARow());
+	return true;
+}
+
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossChargesAnewTest, "Cataclysm.FloorBosses.EachChargeOfARowGoesForWhereThePlayerNowIs")
+{
+	using namespace CataclysmFloorBossesTest;
+	FNexusFight Fight(*this);
+	FWarden* Boss = StandTheFloorBoss<FWarden>(*this, Fight, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	double Bearing = 0.0;
+	Fight.PutThePlayer(Bearing, 900.0);
+	WoundTo(Boss, 0.45f);
+	int32 Charges = 0;
+	bool bWasCharging = false;
+	FVector From = Boss->GetActorLocation();
+	FVector Toward = FVector::ZeroVector;
+	int32 Before = INDEX_NONE;
+	const auto Watch = [&]
+	{
+		if (Brain->WindingUpAbility == FWarden::StampedeAbility && Before != FWarden::StampedeAbility)
+		{
+			From = Boss->GetActorLocation();
+			Toward = (Fight.Player->GetActorLocation() - From).GetSafeNormal2D();
+		}
+		Before = Brain->WindingUpAbility;
+		if (bWasCharging && !Boss->IsCharging())
+		{
+			++Charges;
+			const FVector Went = (Boss->GetActorLocation() - From).GetSafeNormal2D();
+			TestTrue(FString::Printf(TEXT("**charge %d goes for where the player now is** (cosine %.3f)"), Charges,
+									 FVector::DotProduct(Went, Toward)), FVector::DotProduct(Went, Toward) > 0.98);
+			Bearing += 120.0;
+		}
+		bWasCharging = Boss->IsCharging();
+		if (!bWasCharging)
+		{
+			Fight.PutThePlayer(Bearing, 900.0);
+		}
+		FaceThePlayer(Fight, Boss);
+	};
+	for (int32 Step = 0; Step < 240 && Charges < 3; ++Step)
+	{
+		Fight.Pass(Boss, 0.05f, Watch);
+	}
+	TestEqual(TEXT("three charges"), Charges, 3);
+	return true;
+}
+
 CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossRowGivenUpTest, "Cataclysm.FloorBosses.ARowThatCannotGoOnEnds")
 {
 	using namespace CataclysmFloorBossesTest;
@@ -527,6 +788,10 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossBroadCutTest,
 		return false;
 	}
 	TestEqual(TEXT("**the cut warns a second and a half**"), Abilities[FChampion::BroadCutAbility].WindUpSeconds, 1.5f);
+	TestEqual(TEXT("**strikes for 200%**"), Abilities[FChampion::BroadCutAbility].DamagePercent, 200.0f);
+	TestEqual(TEXT("**and every 8 seconds**"), Abilities[FChampion::BroadCutAbility].CooldownSeconds, 8.0f);
+	TestEqual(TEXT("**the run strikes for 250%**"), Abilities[FChampion::RunAbility].DamagePercent, 250.0f);
+	TestEqual(TEXT("**and warns 1.2 seconds**"), Abilities[FChampion::RunAbility].WindUpSeconds, 1.2f);
 	TestTrue(TEXT("above half health he has one sword"),
 			 Abilities[FChampion::SecondThrowAbility].MaxRangeCm < 0.0f && Abilities[FChampion::RunAbility].MaxRangeCm < 0.0f);
 
@@ -543,8 +808,10 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossBroadCutTest,
 	TestTrue(FString::Printf(TEXT("**it strikes the player far round to one side** (%.1f)"), Lost), Lost > 1.0f);
 	TestEqual(TEXT("**and one only**"), Boss->LastBroadCutCaught, 1);
 	TestEqual(TEXT("CONTROL: not whoever stands behind him"), FloorBossTestHealthOf(Behind), BehindBefore, 0.01f);
-	TestTrue(FString::Printf(TEXT("**and pushes them back** (now %.0f cm away)"), Fight.PlayersDistance()),
-			 Fight.PlayersDistance() > 350.0);
+	// FROM 3 m BY 4 m, less what the player's class resists.
+	TestEqual(FString::Printf(TEXT("**and pushes them back 4 m** (now %.0f cm away)"), Fight.PlayersDistance()),
+			  static_cast<float>(Fight.PlayersDistance()), static_cast<float>(300.0 + Fight.Pulled(400.0)), 15.0f);
+	TestTrue(TEXT("**which is near 7 m**"), Fight.PlayersDistance() > 640.0);
 	return true;
 }
 
@@ -608,6 +875,54 @@ CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossTwoSwordsTest,
 	FChampion::LaneBetween(First, First, FVector(0.0, 1.0, 0.0), From, To);
 	TestTrue(TEXT("**never shorter than 4 m**"),
 			 From.Equals(First, 0.1) && To.Equals(First + FVector(0.0, FChampion::RunShortestCm, 0.0), 0.1));
+	return true;
+}
+
+CATACLYSM_FLOOR_BOSS_TEST(FCataclysmFloorBossSwordsByHisBrainTest,
+	"Cataclysm.FloorBosses.HisOwnBrainThrowsBothSwordsAndRunsAndWithOneOutHeMayReturn")
+{
+	using namespace CataclysmFloorBossesTest;
+	FNexusFight Fight(*this);
+	FChampion* Boss = StandTheFloorBoss<FChampion>(*this, Fight, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: with his brain"), Brain))
+	{
+		return false;
+	}
+	StandThemApart(Fight, Boss, 700.0);
+	WoundTo(Boss, 0.45f);
+	FString Moves;
+	int32 Before = INDEX_NONE;
+	bool bAsked = false;
+	const auto Watch = [&]
+	{
+		if (!Boss->IsCharging())
+		{
+			StandThemApart(Fight, Boss, 700.0);
+			FaceThePlayer(Fight, Boss);
+		}
+		if (Brain->WindingUpAbility != Before && Brain->WindingUpAbility != INDEX_NONE)
+		{
+			Moves += FString::FromInt(Brain->WindingUpAbility);
+		}
+		Before = Brain->WindingUpAbility;
+		// WITH THE FIRST IN THE GROUND AND THE SECOND IN HIS HAND, a player too near for the throw is returned past.
+		if (!bAsked && Boss->IsSwordInTheGround() && !Boss->IsSecondSwordOut())
+		{
+			bAsked = true;
+			TestEqual(TEXT("**at 7 m he would throw the second**"), Brain->ChooseAbility(700.0f),
+					  static_cast<int32>(FChampion::SecondThrowAbility));
+			TestEqual(TEXT("**at 2 m he would return to the first**"), Brain->ChooseAbility(200.0f),
+					  static_cast<int32>(FChampion::ReturnAbility));
+		}
+	};
+	for (int32 Step = 0; Step < 300 && Moves.Len() < 3; ++Step)
+	{
+		Fight.Pass(Boss, 0.05f, Watch);
+	}
+	AddInfo(FString::Printf(TEXT("CHAMPION MOVES: %s (0 return, 1 throw, 2 broad cut, 3 second throw, 4 run)"), *Moves));
+	TestEqual(TEXT("**he throws, throws again and runs**"), Moves, FString(TEXT("134")));
+	TestTrue(TEXT("one sword stood alone for a moment"), bAsked);
 	return true;
 }
 
