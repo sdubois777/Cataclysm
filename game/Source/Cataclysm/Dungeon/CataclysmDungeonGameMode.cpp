@@ -270,7 +270,7 @@ namespace
 		TEXT("Cataclysm.DungeonLayout"),
 		GCataclysmDungeonLayoutOverride,
 		TEXT("Which layout family carves the floor. -1 uses the game mode's own "
-			 "setting, 0 Halls, 1 Caverns, 2 Arena."),
+			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown."),
 		ECVF_Default);
 
 	/**
@@ -2086,7 +2086,7 @@ int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World
 	const FBox Had = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
 #if WITH_EDITOR
 	// IN AN EDITOR BUILD A BOX MADE FROM POLYGONS IS KEPT, and the one given below is not looked at. The level's volume
-	// was made for a floor of 48 cells and a town is up to 64 long, so there the volume itself is moved over the floor and
+	// was made for a floor of 48 cells and a town is up to 62 long, so there the volume itself is moved over the floor and
 	// stretched to its size.
 	if (Had.IsValid && Had.GetExtent().GetMin() > 1.0 && Brush->Brush && Brush->Brush->Polys
 		&& Brush->Brush->Polys->Element.Num() > 0)

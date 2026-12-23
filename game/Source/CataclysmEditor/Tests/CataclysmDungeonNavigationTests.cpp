@@ -40,6 +40,9 @@
 // The crowd on a navigable floor. Issue #761. (AIController.h is above.)
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
+// And round a break in a town, 2026-12-23.
+#include "Character/CataclysmVoidlingCharacter.h"
+#include "Dungeon/CataclysmTownPlan.h"
 // The ring of the player's and the monsters' Imps round the guide, 2026-12-02.
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Engine/World.h"
@@ -3273,6 +3276,213 @@ bool FCataclysmStalkerWalksByAccelerationTest::RunTest(const FString& Parameters
 	{
 		TestEqual(TEXT("CONTROL: and every frame of that has no acceleration"), ByVelocity.FramesWithNoAcceleration,
 				  ByVelocity.Frames);
+	}
+	return true;
+}
+
+namespace CataclysmTownNavTest
+{
+	/** Two cells of walked ground with two or three cells of depth between them in a straight line. */
+	struct FBreak
+	{
+		FIntPoint Near;
+		FIntPoint Far;
+	};
+
+	/** The breaks of a town, each cell on either side with walked ground beside it too. */
+	TArray<FBreak> BreaksOf(const FCataclysmFloorPlan& Plan)
+	{
+		TArray<FBreak> Found;
+		const auto IsDepth = [&Plan](FIntPoint Cell)
+		{
+			const int32 Index = Plan.IndexOf(Cell);
+			return Index != INDEX_NONE && Plan.Town.Cells[Index] == ECataclysmTownCell::Depth;
+		};
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1)})
+			{
+				const FIntPoint Across(Step.Y, Step.X);
+				int32 Deep = 0;
+				while (Deep < 4 && IsDepth(Cell + Step * (Deep + 1)))
+				{
+					++Deep;
+				}
+				const FIntPoint Far = Cell + Step * (Deep + 1);
+				if ((Deep == 2 || Deep == 3) && Plan.IsFloor(Cell) && Plan.IsFloor(Cell + Across) && Plan.IsFloor(Cell - Across)
+					&& Plan.IsFloor(Far) && Plan.IsFloor(Far + Across) && Plan.IsFloor(Far - Across))
+				{
+					Found.Add({Cell, Far});
+				}
+			}
+		}
+		return Found;
+	}
+
+	/** The length of the way from one place to another, below nought when there is none. `OutOff` counts the places on it,
+	 *  one each half metre, with no ground under them. */
+	double WayBetween(const CataclysmDungeonNavTest::FNavigableFloor& Setup, FIntPoint From, FIntPoint To, int32& OutOff)
+	{
+		FPathFindingQuery Query(nullptr, *Setup.NavData, Setup.Floor->WorldOfCell(From), Setup.Floor->WorldOfCell(To));
+		Query.SetAllowPartialPaths(false);
+		const FPathFindingResult Result = Setup.Navigation->FindPathSync(Query);
+		if (!Result.IsSuccessful() || !Result.Path.IsValid() || Result.Path->IsPartial())
+		{
+			return -1.0;
+		}
+		const TArray<FNavPathPoint>& Points = Result.Path->GetPathPoints();
+		for (int32 Leg = 1; Leg < Points.Num(); ++Leg)
+		{
+			const FVector Begins = Points[Leg - 1].Location;
+			const FVector Along = Points[Leg].Location - Begins;
+			const int32 Parts = FMath::Max(1, FMath::CeilToInt32(Along.Size2D() / 50.0));
+			for (int32 Part = 0; Part <= Parts; ++Part)
+			{
+				OutOff += Setup.Floor->HasTownGroundUnder(Begins + Along * (static_cast<double>(Part) / Parts)) ? 0 : 1;
+			}
+		}
+		return Result.Path->GetLength();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTownWayRoundTest,
+	"Cataclysm.VoidTown.AWayLeadsRoundEveryBreakInTheGroundAndNeverOverIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * One town of each of the four outlines, with the navigation mesh every creature walks by. From each side of every break of
+ * two or three cells to the other there is a whole way, and no place on it is over the depth. Prints "TOWN WAYS".
+ */
+bool FCataclysmTownWayRoundTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmTownNavTest;
+
+	TSet<ECataclysmTownOutline> Seen;
+	int32 Breaks = 0;
+	int32 WithNoWay = 0;
+	int32 Off = 0;
+	double Longest = 0.0;
+	for (int32 Seed = 1; Seed <= 40 && Seen.Num() < static_cast<int32>(ECataclysmTownOutline::Count); ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::VoidTown;
+		if (Seen.Contains(FCataclysmFloorGenerator::Generate(Request).Town.Outline))
+		{
+			continue;
+		}
+		FNavigableFloor Setup = Build(Seed, ECataclysmFloorLayout::VoidTown);
+		ON_SCOPE_EXIT { TearDown(Setup); };
+		if (!TestTrue(FString::Printf(TEXT("a navigable town was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+		{
+			return false;
+		}
+		Seen.Add(Setup.Floor->GetPlan().Town.Outline);
+		for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
+		{
+			const double Way = WayBetween(Setup, One.Near, One.Far, Off);
+			++Breaks;
+			WithNoWay += Way < 0.0 ? 1 : 0;
+			Longest = FMath::Max(Longest, Way);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("TOWN WAYS: %d outlines, %d breaks, %d with no way round, the longest way %.0f m, %d places "
+								 "over the depth"),
+							Seen.Num(), Breaks, WithNoWay, Longest / 100.0, Off));
+	TestEqual(TEXT("all four outlines were asked"), Seen.Num(), static_cast<int32>(ECataclysmTownOutline::Count));
+	TestTrue(TEXT("set-up: at least twenty breaks were asked"), Breaks >= 20);
+	TestEqual(TEXT("**breaks with no way round them**"), WithNoWay, 0);
+	TestEqual(TEXT("**places on those ways with no ground under them**"), Off, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTownChaseRoundTest,
+	"Cataclysm.VoidTown.CreaturesWalkRoundABreakToThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An Imp, a Brute and a Voidling, one after another, see the player across a break and walk round it to them by their own
+ * brains. Each comes within five metres, and on no frame is it over the depth. Prints "TOWN CHASE".
+ */
+bool FCataclysmTownChaseRoundTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmSteadyWalkTest;
+	using namespace CataclysmTownNavTest;
+
+	UClass* const Kinds[] = {ACataclysmImpCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
+							 ACataclysmVoidlingCharacter::StaticClass()};
+	for (UClass* Kind : Kinds)
+	{
+		// THE SAME TOWN AND THE SAME BREAK FOR EACH, in a world of its own: the first break whose way round is 20 to 60 m.
+		FNavigableFloor Setup;
+		FBreak Chosen{FIntPoint(-1, -1), FIntPoint(-1, -1)};
+		double Way = -1.0;
+		for (int32 Seed = 1; Seed <= 20 && Way < 0.0; ++Seed)
+		{
+			TearDown(Setup);
+			Setup = Build(Seed, ECataclysmFloorLayout::VoidTown);
+			if (!Setup.IsReady())
+			{
+				break;
+			}
+			for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
+			{
+				int32 Off = 0;
+				const double Length = WayBetween(Setup, One.Near, One.Far, Off);
+				if (Length >= 2000.0 && Length <= 6000.0)
+				{
+					Chosen = One;
+					Way = Length;
+					break;
+				}
+			}
+		}
+		ON_SCOPE_EXIT { TearDown(Setup); };
+		if (!TestTrue(FString::Printf(TEXT("set-up: a town with a break one walks 20 to 60 m round: %s"), *Setup.Trouble),
+					  Way > 0.0))
+		{
+			return false;
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+			ACataclysmPlayerCharacter::StaticClass(), Setup.Floor->WorldOfCell(Chosen.Far) + FVector(0.0, 0.0, 100.0),
+			FRotator::ZeroRotator, Params);
+		ACataclysmEnemyCharacter* Creature = Setup.World->SpawnActor<ACataclysmEnemyCharacter>(
+			Kind, Setup.Floor->WorldOfCell(Chosen.Near) + FVector(0.0, 0.0, 120.0), FRotator::ZeroRotator, Params);
+		if (!TestTrue(TEXT("set-up: a player who can be chased and a creature with its brain"),
+					  Player && Creature && Cast<ACataclysmEnemyController>(Creature->GetController())
+						  && MakeItAPlayerToChase(*Setup.World, *Player)))
+		{
+			return false;
+		}
+		Creature->NoticeRadiusCm = 6000.0f;
+		Creature->SetAttackDamage(0.0f);
+
+		// AT MOST THE WAY AT 100 CM A SECOND, and five seconds more.
+		const int32 MostFrames = FMath::CeilToInt32((Way / 100.0 + 5.0) / StepSeconds);
+		int32 Frames = 0;
+		int32 OverTheDepth = 0;
+		double Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
+		const double ApartAtFirst = Apart;
+		for (; Frames < MostFrames && Apart > 500.0; ++Frames)
+		{
+			++GFrameCounter;
+			Setup.World->Tick(LEVELTICK_All, StepSeconds);
+			OverTheDepth += Setup.Floor->HasTownGroundUnder(Creature->GetActorLocation()) ? 0 : 1;
+			Apart = FVector::Dist2D(Creature->GetActorLocation(), Player->GetActorLocation());
+		}
+		AddInfo(FString::Printf(TEXT("TOWN CHASE: %s, %.0f m apart, %.0f m round: %.0f m apart after %.1f s, %d frames over "
+									 "the depth"),
+								*Kind->GetName(), ApartAtFirst / 100.0, Way / 100.0, Apart / 100.0, Frames * StepSeconds,
+								OverTheDepth));
+		TestTrue(TEXT("set-up: it began on the other side"), ApartAtFirst > 1100.0);
+		TestTrue(FString::Printf(TEXT("**%s came round to the player**"), *Kind->GetName()), Apart <= 500.0);
+		TestEqual(FString::Printf(TEXT("**frames on which %s was over the depth**"), *Kind->GetName()), OverTheDepth, 0);
 	}
 	return true;
 }

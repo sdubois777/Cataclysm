@@ -724,8 +724,19 @@ namespace CataclysmFrameBenchmarkRun
 			Settings->SetFrameRateLimit(0.0f);
 			Settings->ApplyNonResolutionSettings();
 		}
+		// THE HALLS, OR THE VOID'S TOWN WHEN IT IS NAMED, with everything else alike, so the two can be compared.
+		FString FloorName;
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkFloor="), FloorName);
+		if (!FloorName.IsEmpty() && FloorName != TEXT("town"))
+		{
+			End(ExitBadScene, FString::Printf(TEXT("there is no floor called \"%s\"; the one there is, is town"), *FloorName));
+			return;
+		}
+		const ECataclysmFloorLayout Layout =
+			FloorName.IsEmpty() ? ECataclysmFloorLayout::Halls : ECataclysmFloorLayout::VoidTown;
 		const bool bAllSet = Set(TEXT("Cataclysm.DungeonSeed"), *FString::FromInt(Seed))
-			&& Set(TEXT("Cataclysm.DungeonFloor"), TEXT("1")) && Set(TEXT("Cataclysm.DungeonLayout"), TEXT("0"))
+			&& Set(TEXT("Cataclysm.DungeonFloor"), TEXT("1"))
+			&& Set(TEXT("Cataclysm.DungeonLayout"), *FString::FromInt(static_cast<int32>(Layout)))
 			&& Set(TEXT("Cataclysm.DungeonEnemyScale"), TEXT("1")) && Set(TEXT("Cataclysm.PlayerLevel"), TEXT("100"))
 			&& Set(TEXT("r.VSync"), TEXT("0")) && Set(TEXT("t.MaxFPS"), TEXT("0"))
 			&& Set(TEXT("csv.CompressionMode"), TEXT("0"));
