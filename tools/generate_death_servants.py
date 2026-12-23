@@ -27,7 +27,7 @@ from generate_ground_looks import NEVER, ONE, THREE, code, replace  # noqa: E402
 
 HERE, PICTURES = "/Game/Models/DeathServants", "T_Death_Servants_"
 SERVANTS = ("BarrowGuard", "Husk", "BoneReaper", "SkeletalMage")
-SCALARS = {"FallsAt": NEVER, "Seed": 0.0, "Lift": 0.10, "Deep": 0.9, "Least": 0.33}
+SCALARS = {"FallsAt": NEVER, "Seed": 0.0, "Lift": 0.10, "Deep": 0.9, "Least": 0.10}
 
 #: LOOSE ENDS SWING, the more the farther from where they are tied. `Loose` is the corner's red. In the world, so that they swing the same however a bone turns.
 MOVES = """
