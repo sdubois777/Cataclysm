@@ -10,15 +10,29 @@ class ACataclysmGroundZone;
 class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UStaticMesh;
 
 /** What every broken ground of one damage type is drawn with besides its own material. */
 struct FCataclysmGroundLookParts
 {
 	/** The dust as it shuts, made for a radius of 5 m. */
 	const TCHAR* Settle;
-	/** The material and the shapes of its stones, each shape one metre high. */
-	const TCHAR* RockPaint;
-	TConstArrayView<const TCHAR*> RockShapes;
+	/** The material of its stones. */
+	const TCHAR* StonePaint;
+	/** Broken stones from the smallest to the largest, their middle at nought. Each is drawn as large as it is asked for. */
+	TConstArrayView<const TCHAR*> Flying;
+	/** Pieces of the floor from the smallest to the largest: they lie, the floor's old top at nought, longer along X than wide. */
+	TConstArrayView<const TCHAR*> Slabs;
+	/** Tall ones that stand, from the highest to the lowest, wider along X than deep. 40 cm of each are below the floor. */
+	TConstArrayView<const TCHAR*> Tall;
+};
+
+/** Where a slab of the floor leans at the edge of what broke, as a share of its radius along the picture's two sides, and which way it faces. */
+struct FCataclysmSlabPlace
+{
+	float Across;
+	float Down;
+	float FacesDegrees;
 };
 
 /** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
@@ -27,13 +41,13 @@ struct FCataclysmGroundLookRow
 	/** The skill's row in the skill table. */
 	const TCHAR* SkillRow;
 
-	/** The material of the broken ground, or null for a ridge, which is rocks alone. */
+	/** The material of the broken ground, or null for a ridge, which is stones alone and the cracks at its foot. */
 	const TCHAR* Material;
 
 	/** How deep it looks at its deepest. The floor itself stays flat. */
 	float DepthCm;
 
-	/** How many stones are thrown out as it breaks. They lie where they fell until it closes. */
+	/** How many stones break loose, fewer where it is less than 2 m wide. Two in three fly outward. They lie where they fell until it closes. */
 	int32 Stones;
 
 	/** Above nought: no terrain draws it. It opens where the strike came down, this wide and for so long. */
@@ -48,9 +62,12 @@ struct FCataclysmGroundLookRow
 
 	/**
 	 * Other pictures of the same break, or null. Each time one of them all is drawn at random. A break that has some is a crack, and a blow
-	 * into one that is still open opens that one further instead of laying another over it.
+	 * into one that is still open opens that one further instead of laying another over it. For a ridge: the cracks at its foot.
 	 */
 	const TCHAR* Others[2] = {nullptr, nullptr};
+
+	/** Where slabs of the floor lean, in the picture its material shows: along the edges that are deep there. */
+	TConstArrayView<FCataclysmSlabPlace> Slabs;
 
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
@@ -115,7 +132,7 @@ public:
 
 	bool IsClosing() const { return bClosing; }
 	const UDecalComponent* Broken() const { return Decal; }
-	int32 RockCount() const;
+	int32 StoneCount() const;
 
 	/** Shut after 1.3 seconds; a stain of soot stays two seconds longer. */
 	static constexpr float ClosingSeconds = 3.5f;
@@ -129,10 +146,16 @@ private:
 	static ACataclysmGroundLook* Make(AActor& User, FName SkillRow, const FVector& OnTheFloor);
 	/** Its own copy of a material, told when it opened and in which colour it burns. */
 	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);
-	/** One rock: where it stands, how late it comes, and how far it rises or how fast it was thrown. */
-	void AddRock(const FTransform& Where, float LateSeconds, float RisesCm, const FVector& ThrownAt, FRandomStream& Lot);
-	void PaintTheRocks(FName DamageType);
+	/** A picture of broken ground laid into the floor here, one of the row's at random. Null when its material is not here. */
+	UDecalComponent* LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType, float LateSeconds);
+	/** The mesh of a stone and how far it reaches at its longest, or null when it is not here. */
+	static UStaticMesh* Stone(const TCHAR* Path, FVector& OutSizeCm);
+	/** One stone: where it stands, how late it comes, and how far it rises or how fast it was thrown. */
+	void AddStone(UStaticMesh* Shape, const FTransform& Where, float LateSeconds, float RisesCm, const FVector& ThrownAt, FRandomStream& Lot);
+	void PaintTheStones(FName DamageType);
 	void ThrowStones(int32 Count, float RadiusCm);
+	/** A slab lifted at the edge that looks back along `Out`, about as long as `LongCm`, its far edge in the floor. */
+	void LeanASlab(const FVector& At, const FVector& Out, float LongCm, float LiftDegrees, float LateSeconds, FRandomStream& Lot);
 
 	/** The row it was made from, which lives as long as the program. */
 	const FCataclysmGroundLookRow* Look = nullptr;
@@ -140,9 +163,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDecalComponent> Decal;
 
-	/** One for each shape of rock, made when the first of that shape is needed. */
+	/** One for each shape of stone, made when the first of that shape is needed. */
 	UPROPERTY()
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rocks;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Stones;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;

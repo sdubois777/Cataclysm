@@ -37,7 +37,8 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
   repeat one blow.
 - **How much of the floor looks broken.** The floor stays flat to walk on; a pit is
   a picture with depth in it. Pits, open cracks and rocks belong to the Warhammer
-  only. The Greataxe's Infernal Plunge opens the ground for its lava. All other
+  only. The Greataxe's Infernal Plunge opens the ground for its lava, with a few
+  slabs of the floor and small stones at the rim. All other
   skills only crack or burn it.
 - **Curses and summons burn differently from weapons.** Wand and Staff have darker,
   redder fire with black smoke; weapons have bright orange fire.
@@ -65,7 +66,7 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 | **Molten Crush** | The hammer's head glows white; where it lands, molten drops spray forward over the enemies and the floor cracks. | Swings overhead and down with both hands. |
 | **Break the World** | The floor looks broken into slabs and sunken like a wide bowl; fire shows between the slabs for 12 seconds. | Rises onto the toes, then falls into one huge blow. |
 | **Crater** | Where you land, the floor looks smashed in: a pit with broken edges, dust, and glowing stone below. | Leaps with the hammer overhead and lands on the blow. |
-| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
+| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks, with plates of the floor lifted at their foot; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
 
 ### Axe
 

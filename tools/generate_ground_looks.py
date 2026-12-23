@@ -1,17 +1,19 @@
-"""Build what the Warhammer's and the Greataxe's skills break out of the ground: pit, bowl, crack, lava, slag, burnt floor and rocks. Runs inside the editor:
+"""Build what the Warhammer's and the Greataxe's skills break out of the ground: pit, bowl, crack, lava, slag, burnt floor and stones. Runs inside the editor:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_ground_looks.py
 
 It makes the pictures (`ground_pictures.py`) in a temporary folder, imports them and builds
 - `M_FX_BrokenGround`, a decal whose material follows the line of sight down into the height picture, so that flat floor looks broken
   open; and `MI_FX_Ground_Pit`, `_Bowl`, `_Crack`, `_Lava`, `_Slag` and `_Burnt`;
-- `SM_FX_Rock_1` to `_4`, broken rocks one metre high, and `M_FX_Rock`, with which they rise, fly, lie and sink.
-It replaces what it built before, and builds a sprite material that is new in `generate_effect_materials.py`.
+- `M_FX_Rock`, with which stones rise, fly, lie and sink, and the seventeen `SM_FX_Stone_<name>` that wear it.
+PIT, BOWL, CRACKS AND STONES COME FROM MODELS: `tools/models/broken_ground.py` and `broken_stones.py` write them into a folder, and
+`CATACLYSM_GROUND_PICTURES` names it. Without it those the game has are kept. Everything else is built anew. It also builds a sprite material that is new in `generate_effect_materials.py`.
 `CataclysmGroundLook.cpp` places them and says WHEN each opened and closes; the materials work out the rest from the time, so nothing is
 told to them each frame.
 """
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,12 +22,18 @@ import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
-import ground_rocks  # noqa: E402
 
 MESHES = "/Game/Effects/Meshes"
 FIRE = (1.0, 0.194618, 0.027321)
 NEVER = 1.0e9
 ROCK = "T_Ground_Rock"
+#: The stones, and how far each reaches at its longest, in cm: six that fly, six slabs that lay in the floor, five tall ones for a ridge.
+#: `CataclysmGroundLooksDemonic.cpp` names them.
+STONES = {"Flying_1": 11, "Flying_2": 15, "Flying_3": 20, "Flying_4": 26, "Flying_5": 33, "Flying_6": 40,
+          "Slab_1": 42, "Slab_2": 60, "Slab_3": 78, "Slab_4": 100, "Slab_5": 128, "Slab_6": 158,
+          "Tall_1": 440, "Tall_2": 385, "Tall_3": 340, "Tall_4": 290, "Tall_5": 245}
+#: The one set of pictures all of them wear.
+STONES_N, STONES_S = "T_Stones_N", "T_Stones_S"
 #: The lava of Infernal Plunge fills the same broken pit.
 SAME_PICTURE = {"Lava": "Pit"}
 #: What `CataclysmGroundLook.cpp` sets. `Spread` is how long the break takes to reach the edge, `Steps` how finely the sight is followed.
@@ -164,36 +172,18 @@ else
 }
 return Off;
 """
-#: THE SURFACE OF THE PICTURE `T_Ground_Rock`, coarse and once more fine, laid on from the side a face looks to and in its own size: laid
-#: round the rock it was drawn out on tall ones and ran together in a star on their tops (seen 2026-12-23). Its height bends the light as
-#: if the face were as broken as the picture, worked out from the height's own slope on the screen, so the rock needs no more faces for it.
+#: `S` is the stones' picture: R its own shade, G where the old floor's top is still on it, B how open to the light, A thin seams.
 STONE = """
-float3 M = abs(N), Px = DDX(P), Py = DDY(P);
-int Side = M.x > M.y && M.x > M.z ? 0 : (M.y > M.z ? 1 : 2);
-float2 U = Side == 0 ? P.yz : (Side == 1 ? P.xz : P.xy);
-float2 Ux = Side == 0 ? Px.yz : (Side == 1 ? Px.xz : Px.xy), Uy = Side == 0 ? Py.yz : (Side == 1 ? Py.xz : Py.xy);
-const float Coarse = 1 / 170.0, Fine = 1 / 53.0;
-const float2 Moved = float2(0.3, 0.2);
-float4 c = T.SampleGrad(TSampler, U * Coarse, Ux * Coarse, Uy * Coarse), f = T.SampleGrad(TSampler, U * Fine + Moved, Ux * Fine, Uy * Fine);
-float H = c.r + 0.35 * f.r;
-float Hx = T.SampleGrad(TSampler, (U + Ux) * Coarse, Ux * Coarse, Uy * Coarse).r
-    + 0.35 * T.SampleGrad(TSampler, (U + Ux) * Fine + Moved, Ux * Fine, Uy * Fine).r - H;
-float Hy = T.SampleGrad(TSampler, (U + Uy) * Coarse, Ux * Coarse, Uy * Coarse).r
-    + 0.35 * T.SampleGrad(TSampler, (U + Uy) * Fine + Moved, Ux * Fine, Uy * Fine).r - H;
-float3 A = cross(Py, N), B = cross(N, Px);
-float Area = dot(Px, A);
-// 9 CM DEEP at the coarse size.
-Bent = normalize(abs(Area) * N - 9 * sign(Area) * (Hx * A + Hy * B) + N * 0.0000001);
-float Open = c.b * (0.5 + 0.5 * f.b);
 float Age = max(Now - BornAt - Its.x, 0);
-// ITS CRACKS STILL GLOW, thin and dull: on a rock that rose, at the foot, dark red after a second; on one that was thrown, on one in three, cold after
+// ITS SEAMS STILL GLOW, thin and dull: at the foot of one that rose, dark red after a second; on one that was thrown, on one in three, cold after
 // half a second. Nothing else of it glows.
-float Foot = 1 - smoothstep(0.03, 0.5, UV.y);
-float Heat = Its.y > 0 ? Foot * lerp(1.0, 0.22, smoothstep(0.15, 1.2, Age)) * (1 - 0.6 * smoothstep(1.2, 3.0, Age))
+float Heat = Its.y > 0 ? lerp(1.0, 0.22, smoothstep(0.15, 1.2, Age)) * (1 - 0.6 * smoothstep(1.2, 3.0, Age))
     : (Its.z > 0.66 ? 0.62 * (1 - smoothstep(0.1, 0.5, Age)) : 0);
-float Hot = saturate(smoothstep(0.15, 0.85, c.g) * Heat) * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
+float Hot = saturate(S.a * 1.6) * Heat * (1 - smoothstep(0.0, 0.5, Now - ClosesAt));
 Glow = Fire * Fire * 1.5 * smoothstep(0.01, 0.30, Hot) * (0.3 + Hot) + Fire * float3(3.0, 2.6, 2.0) * pow(smoothstep(0.22, 0.85, Hot), 1.5);
-return float3(0.066, 0.062, 0.058) * (0.22 + 1.6 * Open) * (0.4 + 0.6 * smoothstep(0.0, 0.5, UV.y));
+// BROKEN STONE IS DARKER THAN THE FLOOR'S OLD TOP, and grey as it is.
+float3 Broken = float3(0.072, 0.068, 0.064) * (0.25 + 1.9 * S.r), Top = float3(0.105, 0.102, 0.098) * (0.45 + S.r);
+return lerp(Broken, Top, 0.9 * S.g) * (0.35 + 0.65 * S.b);
 """
 
 
@@ -202,17 +192,29 @@ def replace(path: str) -> None:
         fx.stop(f"could not remove {path}")
 
 
+def models() -> pathlib.Path | None:
+    """The folder with what was made from models, or None when nothing new of it is to be brought in."""
+    named = os.environ.get("CATACLYSM_GROUND_PICTURES")
+    return pathlib.Path(named) if named else None
+
+
 def pictures() -> dict[str, unreal.Texture2D]:
     folder = pathlib.Path(tempfile.mkdtemp(prefix="ground_"))
     # BY THE PYTHON OF THIS MACHINE: the editor's own has neither numpy nor Pillow.
-    from_models = [os.environ["CATACLYSM_GROUND_PICTURES"]] if os.environ.get("CATACLYSM_GROUND_PICTURES") else []
+    from_models = [str(models())] if models() else []
     made = subprocess.run(["python", str(pathlib.Path(__file__).with_name("ground_pictures.py")), str(folder), *from_models],
                           capture_output=True, text=True, check=False)
     if made.returncode:
         fx.stop(f"the pictures were not made: {made.stderr[-600:]}")
     names = [f"T_Ground_{look}_{letter}" for look in LOOKS if look not in SAME_PICTURE for letter in "AB"] + [ROCK]
+    if models():
+        for name in (STONES_N, STONES_S):
+            shutil.copyfile(models() / f"{name[2:].lower()[:-1]}{name[-1]}.png", folder / f"{name}.png")
+    names += [STONES_N, STONES_S]
     tasks = []
     for name in names:
+        if not (folder / f"{name}.png").is_file():
+            continue
         replace(f"{fx.TEXTURES}/{name}")
         task = unreal.AssetImportTask()
         for key, value in {"filename": str(folder / f"{name}.png"), "destination_path": fx.TEXTURES, "destination_name": name,
@@ -222,9 +224,10 @@ def pictures() -> dict[str, unreal.Texture2D]:
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
     found = {}
     for name in names:
-        made = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{name}") or fx.stop(f"{name} was not imported")
-        edge = unreal.TextureAddress.TA_WRAP if name == ROCK else unreal.TextureAddress.TA_CLAMP
-        for key, value in {"srgb": False, "compression_settings": unreal.TextureCompressionSettings.TC_BC7,
+        made = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{name}") or fx.stop(
+            f"{name} is not there: name the folder of the models' pictures in CATACLYSM_GROUND_PICTURES")
+        kinds, edge = unreal.TextureCompressionSettings, unreal.TextureAddress.TA_WRAP if name == ROCK else unreal.TextureAddress.TA_CLAMP
+        for key, value in {"srgb": False, "compression_settings": kinds.TC_NORMALMAP if name == STONES_N else kinds.TC_BC7,
                            "address_x": edge, "address_y": edge}.items():
             fx.set_and_check(made, key, value)
         fx.save(made)
@@ -305,11 +308,10 @@ def ground(found) -> None:
         fx.save(one)
 
 
-def rock_material(picture):
+def stone_material(bends, surface):
     replace(f"{fx.MATERIALS}/M_FX_Rock")
     made = fx.create("M_FX_Rock", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
-    fx.set_and_check(made, "tangent_space_normal", False)
     g = fx.Graph(made)
     now = g.node(unreal.MaterialExpressionTime)
     times = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=SCALARS[name])
@@ -330,14 +332,11 @@ def rock_material(picture):
     g.out(moves, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     told = g.node(unreal.MaterialExpressionVertexInterpolator)
     g.wire(first, told, "")
-    lies = g.node(unreal.MaterialExpressionVertexInterpolator)
-    g.wire(beside, lies, "")
-    look = code(g, STONE, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Now": now, "Its": told, "Fire": fire(g),
-                           "T": g.node(unreal.MaterialExpressionTextureObject, texture=picture,
-                                       sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR),
-                           "N": g.node(unreal.MaterialExpressionVertexNormalWS), "P": lies, **times}, THREE,
-                (("Glow", THREE), ("Bent", THREE)))
-    g.out((look, "Bent"), unreal.MaterialProperty.MP_NORMAL)
+    normal = g.node(unreal.MaterialExpressionTextureSample, texture=bends, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    skin = g.node(unreal.MaterialExpressionTextureSample, texture=surface,
+                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    look = code(g, STONE, {"S": (skin, "RGBA"), "Now": now, "Its": told, "Fire": fire(g), **times}, THREE, (("Glow", THREE),))
+    g.out((normal, "RGB"), unreal.MaterialProperty.MP_NORMAL)
     g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
     g.out((look, "Glow"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.number(0.88), unreal.MaterialProperty.MP_ROUGHNESS)
@@ -347,30 +346,33 @@ def rock_material(picture):
     return made
 
 
-def rock(name: str, seed: int, sides: int, look) -> None:
-    """The broken rock of `ground_rocks.py`, one metre high, its foot 50 cm across."""
-    faces = ground_rocks.faces(seed, sides)
-    replace(f"{MESHES}/{name}")
-    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
-    told = unreal.StaticMesh.create_static_mesh_description(made)
-    group = told.create_polygon_group()
-    vertices = {}
-    for face in faces:
-        corners = []
-        # THE ENGINE'S FRONT is the other way round from the order there.
-        for at, on_the_picture, number in reversed(face):
-            if number not in vertices:
-                vertices[number] = told.create_vertex()
-                told.set_vertex_position(vertices[number], unreal.Vector(*at))
-            one = told.create_vertex_instance(vertices[number])
-            told.set_vertex_instance_uv(one, unreal.Vector2D(*on_the_picture), 0)
-            corners.append(one)
-        told.create_triangle(group, corners)
-    made.build_from_static_mesh_descriptions([told], False, False)
+def stone(name: str, long: int, look) -> None:
+    """One of the broken stones, in its true size. Brought in anew when the models' folder is named, and always given its material."""
+    path = f"{MESHES}/SM_FX_Stone_{name}"
+    if models():
+        replace(path)
+        ui = unreal.FbxImportUI()
+        ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
+        ui.import_mesh, ui.automated_import_should_detect_type = True, False
+        ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+        for key, value in {"combine_meshes": True, "auto_generate_collision": False, "generate_lightmap_u_vs": False,
+                           "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS}.items():
+            ui.static_mesh_import_data.set_editor_property(key, value)
+        task = unreal.AssetImportTask()
+        for key, value in {"filename": str(models() / f"{name.lower()}.fbx"), "destination_path": MESHES,
+                           "destination_name": f"SM_FX_Stone_{name}", "automated": True, "save": False, "replace_existing": True,
+                           "options": ui, "factory": unreal.FbxFactory()}.items():
+            task.set_editor_property(key, value)
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    made = unreal.EditorAssetLibrary.load_asset(path) or fx.stop(f"{path} is not there: CATACLYSM_GROUND_PICTURES names the models' folder")
     made.set_material(0, look)
-    size = made.get_bounding_box()
-    if made.get_num_triangles(0) != len(faces) or not 80 < size.max.z < 130:
-        fx.stop(f"{name}: {made.get_num_triangles(0)} faces instead of {len(faces)}, {size.max.z:.0f} cm high")
+    box = made.get_bounding_box()
+    size = [getattr(box.max, one) - getattr(box.min, one) for one in "xyz"]
+    unreal.log(f"STONE| {name}: {made.get_num_triangles(0)} triangles, {size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} cm, from {box.min.z:.0f}")
+    # A TALL ONE STANDS UP and 40 cm of it are below the floor; a slab lies, with the floor's old top at nought.
+    lies_wrong = {"T": size[2] < max(size[:2]) or not -48 < box.min.z < -32, "S": size[2] > min(size[:2]) or abs(box.max.z) > 8, "F": False}
+    if not 0.85 * long < max(size) < 1.15 * long or lies_wrong[name[0]]:
+        fx.stop(f"{name} is {size} and lies from {box.min} to {box.max}")
     fx.save(made)
 
 
@@ -388,10 +390,10 @@ def build() -> None:
     missing_sprites()
     found = pictures()
     ground(found)
-    look = rock_material(found[ROCK])
-    for i, (seed, sides) in enumerate(((3, 6), (11, 5), (29, 6), (47, 7)), 1):
-        rock(f"SM_FX_Rock_{i}", seed, sides, look)
-    unreal.log("Built the ground looks and the rocks.")
+    look = stone_material(found[STONES_N], found[STONES_S])
+    for name, long in STONES.items():
+        stone(name, long, look)
+    unreal.log("Built the ground looks and the stones.")
 
 
 if __name__ == "__main__":

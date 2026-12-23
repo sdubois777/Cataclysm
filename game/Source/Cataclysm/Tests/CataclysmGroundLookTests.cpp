@@ -11,6 +11,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -86,7 +87,7 @@ bool FCataclysmGroundLookPitTest::RunTest(const FString&)
 			  500.0f * ACataclysmGroundLook::PictureReach, 0.1f);
 	TestEqual(TEXT("under the pit's middle"), static_cast<float>(FVector::Dist2D(Look->GetActorLocation(), Pit->GetActorLocation())),
 			  0.0f, 0.1f);
-	TestTrue(TEXT("with the stones it threw"), Look->RockCount() > 0);
+	TestEqual(TEXT("with 13 slabs that lean at its edge and the 54 stones it threw"), Look->StoneCount(), 13 + 54);
 	TestFalse(TEXT("it stays open while the pit is there"), Look->IsClosing());
 	Pit->Destroy();
 	TestTrue(TEXT("IT CLOSES WHEN THE PIT ENDS, and is not gone at once"), IsValid(Look) && Look->IsClosing());
@@ -119,7 +120,9 @@ bool FCataclysmGroundLookRidgeTest::RunTest(const FString&)
 	TestTrue(TEXT("THE WALL STILL STOPS WHAT COMES"), Wall && Wall->GetInstanceCount() == 1
 			 && Wall->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
 	TestTrue(TEXT("only no longer drawn as a block"), Wall && !Wall->IsVisible());
-	TestTrue(TEXT("rocks stand along it"), Look->RockCount() >= 30);
+	TestTrue(TEXT("stones stand along it, with slabs at its foot"), Look->StoneCount() >= 24);
+	TInlineComponentArray<UDecalComponent*> Cracks(Look);
+	TestEqual(TEXT("and cracks run out from under it"), Cracks.Num(), 4);
 	FBox Rocks(ForceInit);
 	TInlineComponentArray<UInstancedStaticMeshComponent*> Shapes(Look);
 	for (const UInstancedStaticMeshComponent* Shape : Shapes)
@@ -133,8 +136,8 @@ bool FCataclysmGroundLookRidgeTest::RunTest(const FString&)
 		}
 	}
 	TestTrue(*FString::Printf(TEXT("FROM ONE END OF THE WALL TO THE OTHER (%s)"), *Rocks.ToString()),
-			 Rocks.Min.X > 640.0 && Rocks.Min.X < 780.0 && Rocks.Max.X > 1620.0 && Rocks.Max.X < 1760.0
-			 && Rocks.Min.Y > 220.0 && Rocks.Max.Y < 380.0);
+			 Rocks.Min.X > 640.0 && Rocks.Min.X < 780.0 && Rocks.Max.X > 1620.0 && Rocks.Max.X < 1770.0
+			 && Rocks.Min.Y > 140.0 && Rocks.Max.Y < 460.0);
 	return true;
 }
 
@@ -214,7 +217,8 @@ bool FCataclysmGroundLookLavaTest::RunTest(const FString&)
 	for (const FName Row : {Plunge, Cleave})
 	{
 		const TArray<FString> Files = ACataclysmGroundLook::FilesOf(Row);
-		TestEqual(*(Row.ToString() + TEXT(" names its ground and what bubbles on it, AND NO ROCKS")), Files.Num(), 2);
+		// THE SLAG: its ground, what bubbles on it and the dust as it shuts. THE POOL ALSO its stones' material, six stones and six slabs.
+		TestEqual(*(Row.ToString() + TEXT(" names its ground, and only the pool has stones")), Files.Num(), Row == Plunge ? 16 : 3);
 		for (const FString& File : Files)
 		{
 			TestNotNull(*(File + TEXT(" is there")), LoadObject<UObject>(nullptr, *File));
@@ -287,7 +291,7 @@ bool FCataclysmGroundLookRingTest::RunTest(const FString&)
 			Shape->GetInstanceTransform(Index, Where, /*bWorldSpace=*/true);
 			const int32 In = (Where.GetLocation().X > 0.0 ? 1 : 0) + (Where.GetLocation().Y > 0.0 ? 2 : 0);
 			++Quarter[In];
-			Tallest[In] = FMath::Max(Tallest[In], static_cast<float>(Where.GetScale3D().Z));
+			Tallest[In] = FMath::Max(Tallest[In], static_cast<float>(Shape->GetStaticMesh()->GetBoundingBox().TransformBy(Where).Max.Z));
 		}
 	}
 	for (int32 In = 0; In < 4; ++In)
