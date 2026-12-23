@@ -8,7 +8,7 @@
 has no engine, so the list is checked in, and `--check` (run by a test wherever the engine is installed) says when it
 no longer matches the headers.
 
-THE ENGINE is found at `CATACLYSM_UE_ROOT` when set, else at the default install path below. Each class's header is
+THE ENGINE is found at `CATACLYSM_UE_ROOT` when set, else at `unreal_build.ENGINE_ROOT` (which `UE_ROOT` overrides). Each class's header is
 named in ENGINE_CLASSES; a class whose engine parent is not in that table stops the chain there, and a missing header
 or class is an error rather than an empty entry.
 """
@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from check_hidden_members import ENGINE_MEMBERS, class_blocks, data_members, prepared  # noqa: E402
 
-DEFAULT_ENGINE = pathlib.Path("C:/Program Files/Epic Games/UE_5.8")
+from unreal_build import ENGINE_ROOT as DEFAULT_ENGINE  # noqa: E402
 
 # Each engine class the project derives from (directly or through another listed class), and its header under
 # Engine/Source/Runtime. UObject is where every chain stops; its members are not listed.
