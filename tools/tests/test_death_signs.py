@@ -59,7 +59,11 @@ def test_a_clocks_hand_cuts_when_it_stops_and_a_cloths_hem_reaches_as_far_as_it_
 
 
 def test_the_arm_and_the_weapon_in_its_fist_turn_together_and_strike_when_the_game_says():
-    assert re.findall(r"^(\w+) = HEWS", SCRIPT, re.MULTILINE) == ["ARM", "COPY"]
+    # EACH SAYS WHICH KIND IT IS IN ITS OWN WAY, and the game tells it so.
+    kinds = dict(re.findall(r'^(\w+) = AGE \+ "float Kind = ([^;"]+);" \+ HEWS', SCRIPT, re.MULTILINE))
+    assert kinds == {"ARM": "Shape.z", "COPY": "Seed >= 1 ? 1 : 0"} and SCRIPT.count("+ HEWS") == 2
+    game = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.cpp").read_text(encoding="utf-8")
+    assert "KindStabs = 1.0f" in game and "KindHolds = 2.0f" in game and "(Arm.Bend == KindStabs ? 1.0f : 0.0f)" in game
     header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.h").read_text(encoding="utf-8")
     struck = float(re.search(r"ArmStruckAfterSeconds = ([\d.]+)f;", header)[1])
     begins, takes = map(float, re.search(r"Hew = pow\(saturate\(\(t - ([\d.]+)\) / ([\d.]+)\), 2\)", SCRIPT).groups())
