@@ -5031,7 +5031,20 @@ namespace CataclysmStatExemptionTest
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
-		ScaledBy(Defender.Actor, TEXT("immune_to_crowd_control"), 1.0f, ECataclysmStatScale::PerDeployableActive, /*Base=*/0.0f);
+		// A FLAT 1, as every row of this stat is, and not `ScaledBy`'s increase: an increase of a base of nought is nought.
+		FCataclysmStatModifier PerMachine;
+		PerMachine.Bucket = ECataclysmStatBucket::Flat;
+		PerMachine.Source = ECataclysmModifierSource::PassiveKeystone;
+		PerMachine.Value = 1.0f;
+		PerMachine.Scale = ECataclysmStatScale::PerDeployableActive;
+		PerMachine.ScaleStep = 1.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(TEXT("immune_to_crowd_control"))).Modifiers = {PerMachine};
+		if (UCataclysmAbilitySystemComponent* System =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Defender.Actor)))
+		{
+			System->SetStatInputs(MoveTemp(Inputs));
+		}
 		Test.TestFalse(TEXT("with no machine commanded a stun is not refused"),
 					   UCataclysmSkillTemplate::IsImmuneTo(Defender.Actor, TEXT("Stun")));
 		ACataclysmMinion* Ballista = ACataclysmMinion::Spawn(Defender.Actor, FVector(300.0f, 0.0f, 0.0f), /*Lifetime=*/20.0f,
