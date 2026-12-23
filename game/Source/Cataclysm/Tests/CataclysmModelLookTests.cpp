@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -265,7 +266,7 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookGoesTest, "Cataclysm.ModelLook.ItGo
 	Closed->Close();
 	TestTrue(TEXT("closed, it is on its way out"), Closed->IsEnding());
 	TestEqual(TEXT("its material is told when"), MaterialsOwn(*Closed, ACataclysmModelLook::ClosesAt), NowIn(*World), 0.001f);
-	TestEqual(TEXT("and it is gone when the last part has played"), Closed->GetLifeSpan(), ACataclysmModelLook::ClosingSeconds, 0.001f);
+	TestEqual(TEXT("and it is gone when the last part has played"), Closed->GetLifeSpan(), FCataclysmModelHold().ClosingSeconds, 0.001f);
 	CataclysmTestWorld::RunClock(World, 0.2f);
 	Closed->Close();
 	Closed->BreakIntoDots(5.0f);
@@ -345,6 +346,126 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookBodyTest, "Cataclysm.ModelLook.ItEn
 	return true;
 }
 
+CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookHiddenTest, "Cataclysm.ModelLook.ItIsHiddenWhileItsBodyIs")
+{
+	using namespace CataclysmModelLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AActor* Enemy = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 500.0, 100.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	const FCataclysmModelPiece One[] = {Piece(FVector(0.0, 500.0, 100.0))};
+	const ACataclysmModelLook* Sign = ACataclysmModelLook::Show(*User, One, {Enemy->GetRootComponent()});
+	const ACataclysmModelLook* OnNobody = ACataclysmModelLook::Show(*User, One);
+	if (!TestNotNull(TEXT("a sign is on it"), Sign) || !TestNotNull(TEXT("and one stands by itself"), OnNobody))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestFalse(TEXT("CONTROL: while the enemy is seen so is its sign"), Sign->IsHidden());
+	Enemy->SetActorHiddenInGame(true);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestTrue(TEXT("THE ENEMY IS HIDDEN AND ITS SIGN DOES NOT GIVE IT AWAY"), Sign->IsHidden());
+	TestFalse(TEXT("it is not ending"), Sign->IsEnding());
+	TestFalse(TEXT("one on nobody is seen as before"), OnNobody->IsHidden());
+	const ACataclysmModelLook* Later = ACataclysmModelLook::Show(*User, One, {Enemy->GetRootComponent()});
+	TestTrue(TEXT("one put on a hidden enemy is hidden from its first moment"), Later && Later->IsHidden());
+	Enemy->SetActorHiddenInGame(false);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestTrue(TEXT("the enemy is seen again and so are both"), !Sign->IsHidden() && Later && !Later->IsHidden());
+	return true;
+}
+
+CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookLetsGoTest, "Cataclysm.ModelLook.WhatFallsOffABodyStaysWhereItFellForAsLongAsItsMaterialTakes")
+{
+	using namespace CataclysmModelLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	const FVector Began(0.0, 500.0, 100.0);
+	const FVector Walked(300.0, 500.0, 100.0);
+	const FVector WalkedOn(700.0, 500.0, 100.0);
+	AActor* Walks = World->SpawnActor<ACataclysmImpCharacter>(Began, FRotator::ZeroRotator);
+	AActor* Goes = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 900.0, 100.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: an enemy that walks"), Walks) || !TestNotNull(TEXT("set-up: one that is destroyed"), Goes))
+	{
+		return false;
+	}
+	const auto Hold = [](AActor& Body, bool bStays) { return FCataclysmModelHold{Body.GetRootComponent(), NAME_None, 1.5f, bStays}; };
+	const FCataclysmModelPiece One[] = {Piece(Began)};
+	const FCataclysmModelPiece Timed[] = {Piece(Began, 2.0f)};
+	const FCataclysmModelPiece Other[] = {Piece(FVector(0.0, 900.0, 100.0))};
+	ACataclysmModelLook* Plates = ACataclysmModelLook::Show(*User, One, Hold(*Walks, true));
+	ACataclysmModelLook* Usual = ACataclysmModelLook::Show(*User, One, Hold(*Walks, false));
+	const ACataclysmModelLook* RunsOut = ACataclysmModelLook::Show(*User, Timed, Hold(*Walks, true));
+	const TWeakObjectPtr<ACataclysmModelLook> OnTheDestroyed = ACataclysmModelLook::Show(*User, Other, Hold(*Goes, true));
+	if (!TestTrue(TEXT("set-up: all four are shown"), Plates && Usual && RunsOut && OnTheDestroyed.IsValid()))
+	{
+		return false;
+	}
+	Walks->SetActorLocation(Walked);
+	TestEqual(TEXT("CONTROL: until it ends it goes with the body"), PlaceOf(*Plates), Walked, 0.5f);
+	Plates->Close();
+	Usual->Close();
+	TestEqual(TEXT("ITS OWN CLOSING TIME, not the usual one"), Plates->GetLifeSpan(), 1.5f, 0.001f);
+	Walks->SetActorLocation(WalkedOn);
+	TestEqual(TEXT("WHAT FELL STAYS WHERE IT FELL"), PlaceOf(*Plates), Walked, 0.5f);
+	TestEqual(TEXT("one that was not told to goes on with the body"), PlaceOf(*Usual), WalkedOn, 0.5f);
+	TestEqual(TEXT("and so does one whose time still runs"), PlaceOf(*RunsOut), WalkedOn, 0.5f);
+
+	Goes->Destroy();
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	Walks->SetActorLocation(Began);
+	TestEqual(TEXT("THAT ONE LETS GO A CLOSING TIME BEFORE ITS END, though nobody closes it"), PlaceOf(*RunsOut), WalkedOn, 0.5f);
+	TestTrue(TEXT("one outlives a body that is destroyed"), OnTheDestroyed.IsValid() && OnTheDestroyed->IsEnding());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestTrue(TEXT("for longer than the usual closing time"), OnTheDestroyed.IsValid());
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestFalse(TEXT("and then goes"), OnTheDestroyed.IsValid());
+
+	ACataclysmModelLook* Fallen = ACataclysmModelLook::Show(*User, One, Hold(*Walks, true));
+	if (!TestNotNull(TEXT("set-up: one more"), Fallen))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmModelLook> OnTheFloor = Fallen;
+	Fallen->Close();
+	ACataclysmModelLook::EndWithTheFloor(*World);
+	TestFalse(TEXT("what has fallen goes with the floor, though its enemy is still there"), OnTheFloor.IsValid());
+	return true;
+}
+
+CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookShadowTest, "Cataclysm.ModelLook.OnlyWhatIsToldToCastsAShadowAndNothingIsInTheRoomsLighting")
+{
+	using namespace CataclysmModelLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	// THE SAME MODEL WITH ONE AND WITHOUT, which cannot be one drawn thing.
+	FCataclysmModelPiece Pieces[] = {Piece(FVector::ZeroVector), Piece(FVector(100.0, 0.0, 0.0)), Piece(FVector(200.0, 0.0, 0.0))};
+	Pieces[1].bCastsShadow = true;
+	const ACataclysmModelLook* Look = ACataclysmModelLook::Show(*User, Pieces);
+	if (!TestNotNull(TEXT("it is shown"), Look))
+	{
+		return false;
+	}
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Look);
+	TestEqual(TEXT("two drawn things"), Parts.Num(), 2);
+	int32 Cast = 0;
+	int32 CastNone = 0;
+	for (const UInstancedStaticMeshComponent* Part : Parts)
+	{
+		(Part->CastShadow ? Cast : CastNone) += Part->GetInstanceCount();
+		TestFalse(TEXT("THE LIGHTING OF THE ROOM DOES NOT KNOW ITS UNBENT SHAPE"), Part->bAffectDistanceFieldLighting || Part->bAffectDynamicIndirectLighting);
+	}
+	TestEqual(TEXT("one casts a shadow"), Cast, 1);
+	TestEqual(TEXT("and the two that were not told to cast none"), CastNone, 2);
+	return true;
+}
+
 CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookFloorTest, "Cataclysm.ModelLook.ItGoesWhenTheFloorIsLeftUnlessItsBodyGoesAlong")
 {
 	using namespace CataclysmModelLookTest;
@@ -360,13 +481,21 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookFloorTest, "Cataclysm.ModelLook.ItG
 	const TWeakObjectPtr<ACataclysmModelLook> OnTheFloor = ACataclysmModelLook::Show(*Player, One);
 	const TWeakObjectPtr<ACataclysmModelLook> OnTheEnemy = ACataclysmModelLook::Show(*Player, One, {Enemy->GetRootComponent()});
 	const TWeakObjectPtr<ACataclysmModelLook> OnThePlayer = ACataclysmModelLook::Show(*Player, One, {Player->GetRootComponent()});
-	if (!TestTrue(TEXT("CONTROL: all three are shown"), OnTheFloor.IsValid() && OnTheEnemy.IsValid() && OnThePlayer.IsValid()))
+	// A HOLE THAT ENDS WITH ITS GROUND hangs on the zone, which is cleared after the creatures are.
+	ACataclysmGroundZone* Ground = ACataclysmGroundZone::Spawn(Player, FVector(0.0, 300.0, 0.0), 200.0f, 30.0f, 1.0f);
+	if (!TestTrue(TEXT("set-up: a zone with a root to hang on"), Ground && Ground->GetRootComponent()))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmModelLook> OnTheZone = ACataclysmModelLook::Show(*Player, One, {Ground->GetRootComponent()});
+	if (!TestTrue(TEXT("CONTROL: all four are shown"), OnTheFloor.IsValid() && OnTheEnemy.IsValid() && OnThePlayer.IsValid() && OnTheZone.IsValid()))
 	{
 		return false;
 	}
 	UCataclysmFloorContents::ClearTheFloor(*World, /*bCarryFollowers=*/true);
 	TestFalse(TEXT("the one on the floor is gone"), OnTheFloor.IsValid());
 	TestFalse(TEXT("and the one on an enemy of that floor"), OnTheEnemy.IsValid());
+	TestFalse(TEXT("AND THE ONE ON A ZONE OF IT"), OnTheZone.IsValid());
 	TestTrue(TEXT("THE ONE ON THE PLAYER GOES ALONG, as an aura does"), OnThePlayer.IsValid() && !OnThePlayer->IsEnding());
 	return true;
 }
