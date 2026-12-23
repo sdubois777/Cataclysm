@@ -362,7 +362,7 @@ Ravager_keystone_d_kA,Ravager,keystone_d_kA,keystone,Relentless,"Your Movement S
 Ravager_basic_d_b0,Ravager,basic_d_b0,basic,Held Ground,+5% increased Fervour gained per point.,8,0,360.0,655.0,,,,,,
 Ravager_basic_d_b1,Ravager,basic_d_b1,basic,Stoked Further,+5 maximum Fervour per point.,6,0,310.0,790.0,,,,,,
 Ravager_basic_d_b2,Ravager,basic_d_b2,basic,Banked Ruin,+1% increased Attack Speed per point for every full 20 Fervour you hold.,6,0,185.0,925.0,,,,,,
-Ravager_keystone_d_kB,Ravager,keystone_d_kB,keystone,In Among Them,"Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never repeat.",1,0,75.0,1035.0,,,,,,
+Ravager_keystone_d_kB,Ravager,keystone_d_kB,keystone,In Among Them,"Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never repeat.",1,0,75.0,1035.0,,,,,,
 Ravager_basic_d_c0,Ravager,basic_d_c0,basic,Sustained Assault,"After 5 seconds in combat, +3% increased Attack Speed per point.",6,0,150.0,485.0,,,,,,
 Ravager_basic_d_c1,Ravager,basic_d_c1,basic,Wrung Out,Killing an enemy spends 5 Fervour to restore 1% of your maximum health per point. If you have no Fervour it restores nothing.,6,0,132.0,625.0,,,,,,
 Ravager_keystone_d_kC,Ravager,keystone_d_kC,keystone,No Ground Given,Your Fervour does not decay.,1,0,115.0,765.0,,,,,,

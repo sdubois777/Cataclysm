@@ -153,6 +153,11 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
+    "LaidAsWire": "how it is delivered", "LaidAhead": "how it is delivered",
+    "StunRadius": "read with StunSeconds", "StunTargets": "read with StunSeconds",
+    "BlockedDamageWithin": "earned by a block, and as large as the attack blocked: the row's own figure is what the bash "
+                           "deals without one (judgement)",
+    "RingRadius": "where what it places stands",
     "ConsumeBurn": "read with ScalingSource=Consume", "ChargeBreaksOn": "read with ChargeTime",
     "MinDamagePercent": "the ramp's floor, which is D", "MaxDamagePercent": "the ramp's ceiling, kept in ratio to D",
     "MoreDamagePer": "read with its ScalingSource", "IncreasedDamagePer": "read with its ScalingSource",

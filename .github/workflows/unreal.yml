@@ -227,8 +227,13 @@ jobs:
         working-directory: game
         # BELOW NORMAL PRIORITY, which the compilers inherit, so a game the owner plays on this desktop gets the processor
         # first. The runner is a service, so nothing outside this step can lower it.
+        # AND ONLY THE UPPER HALF OF THE 16 LOGICAL PROCESSORS WHILE THE GAME RUNS: priority alone was not enough. On
+        # 2026-12-23 the game ran at 34 frames a second beside four test editors of lower priority, and at 76 beside a
+        # compile. Asked once, as the compile starts. The packaged game's step below does the same.
         run: |
-          start "" /b /wait /belownormal cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
+          set CORES=FFFF
+          tasklist /fi "imagename eq Cataclysm.exe" /nh | "%SystemRoot%\System32\find.exe" /i "Cataclysm.exe" >nul && set CORES=FF00
+          start "" /b /wait /belownormal /affinity %CORES% cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
 
       # ------------------------------------------------------------------
       # THE PACKAGED GAME AS WELL, since 2026-12-23. Pull request 3507 passed
@@ -249,7 +254,9 @@ jobs:
         shell: cmd
         working-directory: game
         run: |
-          start "" /b /wait /belownormal cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
+          set CORES=FFFF
+          tasklist /fi "imagename eq Cataclysm.exe" /nh | "%SystemRoot%\System32\find.exe" /i "Cataclysm.exe" >nul && set CORES=FF00
+          start "" /b /wait /belownormal /affinity %CORES% cmd /d /c ""C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex"
 
       # Only after both targets compiled. "Keep the last build" reads it.
       - name: Say that this build may be kept

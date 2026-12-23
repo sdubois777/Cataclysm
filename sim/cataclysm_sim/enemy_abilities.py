@@ -104,6 +104,9 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # Proximity Mine, Snare Line, Impaler, Gut Wire). No enemy
                # ability places a trap.
                "PlacesTrap", "TriggerRadius", "ArmingSeconds",
+               # Gut Wire's line a metre ahead and Shield Bash's bonus after a
+               # block, joined on 2026-12-23. No enemy ability uses any.
+               "LaidAsWire", "LaidAhead", "BlockedDamageWithin",
                # Executioner's Arc's execute and gated stagger, and a share of
                # armour each blow ignores, joined on 2026-11-29 with slice WS4a
                # (issue #2972). No enemy ability uses them.
@@ -265,7 +268,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "SilenceSeconds", "TakesEnemiesAlong",
                  # The Void Dagger's Trade Places, a swap with an enemy, joined
                  # on 2026-12-22. No enemy ability uses it.
-                 "SwapsWithEnemy"),
+                 "SwapsWithEnemy",
+                 # Whom Shockwave Leap and Whip Swing stun, joined on
+                 # 2026-12-23. No enemy ability uses either.
+                 "StunRadius", "StunTargets"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -287,9 +293,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # `TrapFervourReserve` joined on 2026-12-02 with the Saboteur rework's slice
     # (a): what each trap a Deployable row places reserves (Iron Fortress's spike
     # traps). No enemy ability uses it.
+    # `RingRadius` joined on 2026-12-23: Iron Fortress's five stand round its
+    # user. No enemy ability uses it.
     "Deployable": ("Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
-                   "TrapFervourReserve", "Taunts", "SiphonsAround"),
+                   "TrapFervourReserve", "Taunts", "SiphonsAround",
+                   "RingRadius"),
     # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
     # caster's hits count as from behind for that long. No enemy ability uses it.
     # The last three joined on 2026-12-22 (Feeding Dark): what a death inside pays,

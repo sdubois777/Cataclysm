@@ -43,7 +43,8 @@ namespace CataclysmShieldThrowTest
 	constexpr float LaneApart = 60.0f * Metre;
 
 	/** Shield Bash's cell and tags, verbatim from the Weapon Skills sheet. */
-	constexpr const TCHAR* BashCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5");
+	constexpr const TCHAR* BashCell =
+		TEXT("Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5; BlockedDamageWithin=3");
 	constexpr const TCHAR* BashTags =
 		TEXT("Item.Weapon.Shield, Element.War, Type.Strike, Type.Melee, Keyword.CC, Stat.Defense.Block, Slot.Heavy");
 

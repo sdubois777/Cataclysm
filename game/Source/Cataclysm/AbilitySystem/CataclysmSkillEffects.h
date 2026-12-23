@@ -390,6 +390,16 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	float CarriedCritMultiplier = 0.0f;
 
 	/**
+	 * What part of this blow, from nought to 1, neither a critical strike nor "non-critical strikes deal less" changes.
+	 * ONE WRITER: `UCataclysmSkillEffects::ApplyHit`, for what Shield Bash adds after a block, "bonus damage equal to the
+	 * largest amount you blocked" (ruled 2026-12-23). A SHARE OF THE BLOW AND NOT AN AMOUNT, so a rule that raises, lowers or
+	 * divides the whole blow on its way changes this part by as much. Handed to the defender as
+	 * `ShareNoCriticalChangesDataName`.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
+	float ShareNoCriticalChanges = 0.0f;
+
+	/**
 	 * This blow is a critical strike ALREADY PRICED at this multiplier, in per cent; nought, the default, for every other
 	 * blow. ONE WRITER: a raised minion's blow that Master's Edge made critical (`ACataclysmMinion::PriceBlowAgainst`),
 	 * whose figure already holds the multiplier. The defender reports the hit critical, should it land, at this
@@ -2705,6 +2715,12 @@ public:
 	 * #3258 (2026-12-11).
 	 */
 	static const TCHAR* CarriedCritMultiplierDataName;
+
+	/**
+	 * The name the part of a blow that no critical strike changes is stamped under:
+	 * `FCataclysmHitDelivery::ShareNoCriticalChanges`, read by `UCataclysmVitalAttributeSet`. Shield Bash, 2026-12-23.
+	 */
+	static const TCHAR* ShareNoCriticalChangesDataName;
 
 	/**
 	 * The name a blow's already-priced critical strike multiplier is stamped under:

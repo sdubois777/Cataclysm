@@ -486,8 +486,11 @@ def test_the_paragraph_split_actually_splits() -> None:
         "check below is no longer asking whether a sentence sits under the "
         "lead that cites it."
     )
-    assert max(len(block) for block in blocks) < 5000, (
-        "one paragraph came back longer than 5000 characters, which means the "
+    # The longest block is the table of the skill shapes, one block because a
+    # table has no blank line in it: 5,673 characters on 2026-12-23. The whole
+    # document is more than a hundred times as long.
+    assert max(len(block) for block in blocks) < 8000, (
+        "one paragraph came back longer than 8000 characters, which means the "
         "split is not finding the blank lines."
     )
 
