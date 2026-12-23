@@ -74,6 +74,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
 // For the drawn mark of a return skill (Echo), 2026-12-12.
