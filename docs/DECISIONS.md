@@ -83,10 +83,12 @@ game follows it; how the sentences are read was ruled by the coordinating sessio
   half a metre, as at the Saboteur's wire between two gadgets, or within the enemy's own body where that is wider. An increase of a trap's trigger
   radius makes the wire longer. A wire thrown by an enchantment lies where it lands. This replaces the judgement of 2026-11-29 that placed it at the
   feet.
-- **With Bolted Together the pin belongs to the attack.** A Ballista bolted onto another gadget still pins; what is bolted onto a Ballista does not.
+- **With Bolted Together the pin and the bleed belong to the attack they came with.** A Ballista bolted onto another gadget still pins, and a Bolt
+  Turret bolted onto another still makes its target bleed; what is bolted onto a Ballista does not pin, and what is bolted onto a Bolt Turret lays no
+  bleed. One rule for every bolted attack. The bleed belonged to the gadget that stayed until 2026-12-23.
 - **A loaded Ballista still pins and a loaded wire still lies as it lay.** In a save made before this change a Ballista takes its pin from its row, and
   a wire, whose direction such a save does not hold, lies across the way the player faces as it is loaded. A Ballista that was already bolted onto
-  another gadget in such a save does not pin.
+  another gadget in such a save does not pin, and a Bolt Turret that was makes nobody bleed.
 
 **THIRTEEN CIRCLES GROW WITH AREA OF EFFECT NOW.** Ten skills had a circle and no area tag, and have `Type.AOE.PointBlank` now: Impaler, Veilstep,
 Death Rattle, Nightshade, Hex of Cinders, Unmaking, Soul Snare, Dread Whisper, Grasping Dead and Lurch. Grapple's mine has it in the code

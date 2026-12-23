@@ -769,6 +769,10 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		Attack.Slot = Saved.BoltedAttackSlots[Index];
 		Attack.BlowFigure = Saved.BoltedAttackFigures[Index];
 		Attack.PinSeconds = Saved.BoltedAttackPins.IsValidIndex(Index) ? Saved.BoltedAttackPins[Index] : 0.0f;
+		if (Saved.BoltedAttackDamageOverTime.IsValidIndex(Index))
+		{
+			Attack.DamageOverTimeTags = TagListNamed(Saved.BoltedAttackDamageOverTime[Index].Names);
+		}
 		Minion->BoltedAttacks.Add(Attack);
 	}
 	Minion->GadgetsBoltedIn = FMath::Max(1, Saved.GadgetsBoltedIn);

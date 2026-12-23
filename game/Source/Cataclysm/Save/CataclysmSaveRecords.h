@@ -1231,6 +1231,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	TArray<int32> VoidNexusDarkSeals;
 };
 
+/** A list of gameplay tags by their names, for a list that has one such list for each of its entries. */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSavedTagNames
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FName> Names;
+};
+
 /**
  * The floor being fought on, as it stands.
  *
@@ -1399,6 +1409,10 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	/** The seconds each held attack pins what it strikes. A FILE WRITTEN BEFORE 2026-12-23 HAS NONE, and its held attacks pin nobody. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> BoltedAttackPins;
+
+	/** The damage over time each held attack lays (Bolt Turret's Bleed). A FILE WRITTEN BEFORE 2026-12-23 HAS NONE, as above. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FCataclysmSavedTagNames> BoltedAttackDamageOverTime;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GadgetsBoltedIn = 1;

@@ -577,12 +577,12 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBallistaTest,
 }
 
 CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBoltedPinTest,
-	"Cataclysm.WarFollowsItsText.ABoltedOnBallistaStillPinsAndWhatIsBoltedOntoABallistaDoesNot")
+	"Cataclysm.WarFollowsItsText.ABoltedAttackPinsOrBleedsAsTheGadgetItCameFromDoes")
 {
 	using namespace CataclysmWarFollowsItsTextTest;
-	// BOLTED TOGETHER FIRES "ALL THEIR ATTACKS", each as its own gadget made it. A Ballista bolted onto a Bolt Turret pins with
-	// its own attack, after a save and a load too. A Bolt Turret bolted onto a Ballista pins nobody with its own, and the
-	// Ballista's own attack still pins. Each bolted attack is fired alone, at an enemy of its own.
+	// BOLTED TOGETHER FIRES "ALL THEIR ATTACKS", each as its own gadget made it: Ballista's attack pins and makes nobody bleed,
+	// Bolt Turret's makes its target bleed and pins nobody, whichever of the two is bolted onto the other, and after a save and
+	// a load too. The attack of the gadget that stays does what it did. Each attack is fired alone, at an enemy of its own.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -590,6 +590,13 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBoltedPinTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	const FGameplayTag Bleed = FGameplayTag::RequestGameplayTag(FName(TEXT("Effect.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	const auto Bleeds = [&Bleed](const ACataclysmEnemyCharacter* Enemy)
+	{
+		const UAbilitySystemComponent* System = Enemy->GetAbilitySystemComponent();
+		return System
+			&& System->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Bleed))).Num() > 0;
+	};
 
 	for (const bool bBallistaStays : {false, true})
 	{
@@ -600,48 +607,65 @@ CATACLYSM_WAR_TEXT_TEST(FCataclysmWarTextBoltedPinTest,
 		{
 			return false;
 		}
-		const auto Machine = [&](const TCHAR* Type, float PinSeconds, float North)
+		const auto Machine = [&](const TCHAR* Type, float North)
 		{
 			ACataclysmMinion* Made = ACataclysmMinion::Spawn(Player.Character, Origin + FVector(0.0f, North * M, 0.0f),
 															 /*Lifetime=*/600.0f, /*bBurns=*/false, Type);
 			if (Made)
 			{
 				Made->OwnDamagePerHit = 50.0f;
-				Made->PinSecondsItsBlowsLay = PinSeconds;
 			}
 			return Made;
 		};
-		ACataclysmMinion* Ballista = Machine(TEXT("Ballista"), 1.0f, 2.0f);
-		ACataclysmMinion* Turret = Machine(TEXT("BoltTurret"), 0.0f, -2.0f);
-		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(8.0f * M, 0.0f, 0.0f));
-		ACataclysmEnemyCharacter* Second = EnemyAt(World, Origin + FVector(8.0f * M, 4.0f * M, 0.0f));
-		if (!TestTrue(Said + TEXT(": two machines and two enemies"), Ballista && Turret && First && Second))
+		// EACH TAUGHT WHAT ITS SKILL'S ROW TEACHES IT.
+		ACataclysmMinion* Ballista = Machine(TEXT("Ballista"), 2.0f);
+		ACataclysmMinion* Turret = Machine(TEXT("BoltTurret"), -2.0f);
+		if (!TestTrue(Said + TEXT(": two machines"), Ballista && Turret) || !TestTrue(TEXT("set-up: the tag Bleed"), Bleed.IsValid()))
 		{
 			return false;
 		}
+		Ballista->PinSecondsItsBlowsLay = 1.0f;
+		Turret->DamageOverTimeTagsItsBlowsLay = {Bleed};
+
+		float North = 0.0f;
+		const auto Strikes = [&](const TCHAR* Which, bool bBallistasAttack, TFunctionRef<void(AActor*)> Attack)
+		{
+			ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Origin + FVector(8.0f * M, North, 0.0f));
+			North += 4.0f * M;
+			const FString Here = FString::Printf(TEXT("%s, %s"), *Said, Which);
+			if (!TestNotNull(Here + TEXT(": an enemy"), Enemy))
+			{
+				return;
+			}
+			Attack(Enemy);
+			TestTrue(Here + TEXT(": it lands"), LostBy(Enemy) > 0.0f);
+			TestEqual(Here + (bBallistasAttack ? TEXT(": PINS") : TEXT(": PINS NOBODY")), UCataclysmSkillEffects::IsPinned(Enemy),
+					  bBallistasAttack);
+			TestEqual(Here + (bBallistasAttack ? TEXT(": MAKES NOBODY BLEED") : TEXT(": MAKES IT BLEED")), Bleeds(Enemy),
+					  !bBallistasAttack);
+		};
+
 		ACataclysmMinion* Stays = bBallistaStays ? Ballista : Turret;
 		Stays->AbsorbGadget(bBallistaStays ? Turret : Ballista);
-		TestEqual(Said + TEXT(": it fires the one attack"), Stays->FireBoltedAttacksAt(First), 1);
-		TestTrue(Said + TEXT(": which lands"), LostBy(First) > 0.0f);
-		TestEqual(Said + (bBallistaStays ? TEXT(": AND PINS NOBODY") : TEXT(": AND PINS")),
-				  UCataclysmSkillEffects::IsPinned(First), !bBallistaStays);
-		TestEqual(Said + TEXT(": the pin of its own attacks is what it was"), Stays->PinSecondsItsBlowsLay,
-				  bBallistaStays ? 1.0f : 0.0f);
-		if (bBallistaStays)
+		Strikes(TEXT("the bolted attack"), !bBallistaStays, [&](AActor* Enemy)
 		{
-			Stays->AttackTarget(Second);
-			TestTrue(TEXT("the Ballista's own attack still pins"), UCataclysmSkillEffects::IsPinned(Second));
-			continue;
-		}
+			TestEqual(Said + TEXT(": one bolted attack is fired"), Stays->FireBoltedAttacksAt(Enemy), 1);
+		});
 		const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Stays);
+		// ITS OWN BLOW WITHOUT THE HELD ONE, which `AttackTarget` would fire at the same enemy.
+		Stays->BoltedAttacks.Reset();
+		Strikes(TEXT("the attack of the one that stays"), bBallistaStays, [&](AActor* Enemy) { Stays->AttackTarget(Enemy); });
 		Stays->Destroy();
+
 		ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*World, Saved, *Player.Character);
-		if (!TestNotNull(TEXT("the turret came back"), Back))
+		if (!TestNotNull(Said + TEXT(": it came back"), Back))
 		{
 			return false;
 		}
-		TestEqual(TEXT("with the Ballista's attack"), Back->FireBoltedAttacksAt(Second), 1);
-		TestTrue(TEXT("WHICH STILL PINS"), UCataclysmSkillEffects::IsPinned(Second));
+		Strikes(TEXT("the bolted attack after a load"), !bBallistaStays, [&](AActor* Enemy)
+		{
+			TestEqual(Said + TEXT(": one bolted attack is fired after a load"), Back->FireBoltedAttacksAt(Enemy), 1);
+		});
 	}
 	return true;
 }

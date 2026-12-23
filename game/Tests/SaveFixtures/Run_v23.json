@@ -632,6 +632,13 @@
 				"BoltedAttackPins": [
 					0.5
 				],
+				"BoltedAttackDamageOverTime": [
+					{
+						"Names": [
+							"Effect.DoT.Bleed"
+						]
+					}
+				],
 				"GadgetsBoltedIn": 2,
 				"EmpoweredFervour": 1.5,
 				"OverclockFervourDrained": 0.25,
