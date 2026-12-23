@@ -271,17 +271,19 @@ namespace CataclysmVoidTownTest
 		return Plan.IndexOf(Cell) != INDEX_NONE && !Plan.IsFloor(Cell) && !FBrokenGround::Deep(Plan, Cell);
 	}
 
-	/** How much of the straight line between two places lies in solid cells, in cm. */
+	/** The longest unbroken part of the straight line between two places that lies in solid cells, in cm. */
 	int32 SolidCmBetween(const ACataclysmDungeonFloor& Floor, const FVector& From, const FVector& To)
 	{
 		const int32 Steps = FMath::Max(1, FMath::CeilToInt32(FVector::Dist2D(From, To)));
-		int32 Found = 0;
+		int32 Longest = 0;
+		int32 Running = 0;
 		for (int32 Step = 0; Step <= Steps; ++Step)
 		{
-			Found += IsSolid(Floor.GetPlan(),
-							 Floor.CellOfWorld(FMath::Lerp(From, To, static_cast<double>(Step) / Steps))) ? 1 : 0;
+			const FIntPoint Cell = Floor.CellOfWorld(FMath::Lerp(From, To, static_cast<double>(Step) / Steps));
+			Running = IsSolid(Floor.GetPlan(), Cell) ? Running + 1 : 0;
+			Longest = FMath::Max(Longest, Running);
 		}
-		return Found;
+		return Longest;
 	}
 }
 
@@ -675,10 +677,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownHouseTest,
 
 /**
  * A LEAP AIMED AT A HOUSE FROM BESIDE IT IS PAID FOR AND ENDS AT ITS WALL, through a real press. ONE AIMED AT A HOUSE ACROSS
- * THE DEPTH ends on ground with nothing solid between. And over the towns of ten seeds, from every place where a solid thing
- * stands straight over the depth, the ground a stopped body is put on has nothing solid before it. The ground nearest in a
- * straight line, which it was put on before 2026-12-23, is behind something solid for some of those places, or this would
- * prove nothing.
+ * THE DEPTH ends on ground with nothing solid between. And over the towns of ten seeds, for every ground cell with one to four
+ * cells of depth and then a solid one straight ahead, the ground a body stopped there is put on has nothing solid before it.
+ * The nearest ground, which it was put on before 2026-12-23, is behind something solid for some of them, or this would prove
+ * nothing.
  */
 bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 {
@@ -722,14 +724,26 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 			{
 				const FIntPoint Across(Step.Y, Step.X);
 				const FVector Way(Step.X, Step.Y, 0.0);
-				if (FBrokenGround::Deep(Plan, Cell) && IsSolid(Plan, Cell + Step))
+				if (!Plan.IsFloor(Cell))
+				{
+					continue;
+				}
+				// HOW FAR AHEAD THE FIRST CELL IS THAT IS NOT DEPTH, and whether something solid stands on it.
+				int32 Ahead = 1;
+				while (Ahead <= 4 && FBrokenGround::Deep(Plan, Cell + Step * Ahead))
+				{
+					++Ahead;
+				}
+				const bool bSolidOverTheDepth = Ahead > 1 && IsSolid(Plan, Cell + Step * Ahead);
+				if (bSolidOverTheDepth)
 				{
 					// JUST BEFORE THE SOLID CELL, and a little inside it, where a house that stands inside its cells stops a body.
 					for (const float Past : {-40.0f, 30.0f})
 					{
-						const FVector Stopped = Break.At(Cell, 100.0f) + Way * (200.0f + Past);
-						const FVector Outside = Break.At(Cell, 100.0f) + Way * FMath::Min(200.0f + Past, 199.0f);
-						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, Break.At(Plan.Entrance, 100.0f));
+						const FVector Last = Break.At(Cell + Step * (Ahead - 1), 100.0f);
+						const FVector Stopped = Last + Way * (200.0f + Past);
+						const FVector Outside = Last + Way * FMath::Min(200.0f + Past, 199.0f);
+						const FVector Now = Floor->NearestTownGroundInTheOpen(Stopped, 36.0f, Break.At(Cell, 100.0f));
 						++Tried;
 						// 10 CM OF SLACK: the line is looked at every 10 cm, so a corner narrower than that may be cut.
 						BehindNow += SolidCmBetween(*Floor, Outside, Now) > 10 ? 1 : 0;
@@ -765,24 +779,26 @@ bool FCataclysmVoidTownHouseTest::RunTest(const FString&)
 							 UCataclysmMovement::LandingInReach(Player.Body, AtTheHouse, 1000.0f, Lands)
 								 && Lands.Equals(Asked, 0.1));
 				}
-				if (!bAcrossTried && FBrokenGround::Deep(Plan, Cell + Step) && FBrokenGround::Deep(Plan, Cell + Step * 2)
-					&& IsHouse(Plan, Cell + Step * 3))
+				if (!bAcrossTried && bSolidOverTheDepth && IsHouse(Plan, Cell + Step * Ahead))
 				{
 					bAcrossTried = true;
 					const FVector From = Break.Stand(Player.Body, Cell);
-					FVector Lands = From + Way * 1200.0f;
+					const float ReachCm = Ahead * 400.0f;
+					FVector Lands = From + Way * ReachCm;
 					const FVector Asked = Lands;
 					TestTrue(TEXT("a leap aimed at a house across the depth is not turned"),
-							 UCataclysmMovement::LandingInReach(Player.Body, From, 1200.0f, Lands) && Lands.Equals(Asked, 0.1));
+							 UCataclysmMovement::LandingInReach(Player.Body, From, ReachCm, Lands)
+								 && Lands.Equals(Asked, 0.1));
 					TestTrue(TEXT("**the house stops it**"),
 							 UCataclysmMovement::LeapWithoutSticking(Player.Body, Lands - From));
 					const FVector Ended = Player.Body->GetActorLocation();
 					AddInfo(FString::Printf(TEXT("TOWN HOUSE: seed %d, from %s over the depth toward %s: ended on %s"), Seed,
-											*Cell.ToString(), *(Cell + Step * 3).ToString(),
+											*Cell.ToString(), *(Cell + Step * Ahead).ToString(),
 											*Floor->CellOfWorld(Ended).ToString()));
 					TestTrue(TEXT("**and it ends on ground**"), Floor->HasTownGroundUnder(Ended, 30.0f));
 					TestTrue(TEXT("**with nothing solid between the house's wall and there**"),
-							 SolidCmBetween(*Floor, Break.At(Cell + Step * 2, 100.0f) + Way * 199.0f, Ended) <= 10);
+							 SolidCmBetween(*Floor, Break.At(Cell + Step * (Ahead - 1), 100.0f) + Way * 199.0f, Ended)
+								 <= 10);
 				}
 			}
 		}
