@@ -164,6 +164,8 @@ namespace CataclysmSkillVisualsFile
 				One.DamageType = DamageType;
 				One.Yaw = static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw);
 				One.bMirrored = Place.bMirrored;
+				One.Body = Place.Body;
+				One.Seconds = Place.Seconds;
 				if (TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
 				{
 					continue;
@@ -255,7 +257,7 @@ namespace CataclysmSkillVisualsFile
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale, Visual.Size, Scale * Visual.MadeSizeCm,
 								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
-								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored});
+								   DamageType, Place.bFromTheLeft ? 180.0f : 0.0f, Place.bMirrored, Place.Body, Place.Seconds});
 		}
 	}
 
@@ -546,8 +548,9 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		const FVector Size(Scale, Place.bMirrored ? -Scale : Scale, Scale);
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
-		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester) && Place.Body
-			&& Place.Body->GetRootComponent();
+		const bool bGoesAlong = (Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester
+								 || Moment == EMoment::Blocked || Moment == EMoment::Spent)
+			&& Place.Body && Place.Body->GetRootComponent();
 		UNiagaraComponent* Component = bGoesAlong
 			? UNiagaraFunctionLibrary::SpawnSystemAttached(
 				  System, Place.Body->GetRootComponent(), NAME_None, Place.At, Facing, Size,
@@ -664,8 +667,32 @@ void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName Skill
 	}
 }
 
+float FCataclysmSkillVisuals::SpentTimesAsLarge(float ShareOfWhatItHolds)
+{
+	return FMath::Lerp(0.6f, 1.4f, FMath::Clamp(ShareOfWhatItHolds, 0.0f, 1.0f));
+}
+
+void FCataclysmSkillVisuals::PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds)
+{
+	FCataclysmVisualPlace Place;
+	Place.At = Struck.GetActorLocation();
+	Place.Toward = Place.At + (Place.At - User.GetActorLocation()).GetSafeNormal2D() * 100.0;
+	Place.Body = &Struck;
+	Place.TimesAsLarge = SpentTimesAsLarge(ShareOfWhatItHolds);
+	Play(&User, SkillRow, ECataclysmVisualMoment::Spent, DamageType, Place);
+}
+
 TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	const AActor& User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm)
+{
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = At;
+	Place.RadiusCm = RadiusCm;
+	return BeginStanding(User, SkillRow, DamageType, Moment, Place);
+}
+
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
+	const AActor& User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place)
 {
 	using namespace CataclysmSkillVisualsFile;
 	TArray<TWeakObjectPtr<UObject>> Lasting;
@@ -673,9 +700,6 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	{
 		return Lasting;
 	}
-	FCataclysmVisualPlace Place;
-	Place.At = Place.Toward = At;
-	Place.RadiusCm = RadiusCm;
 	for (const FCataclysmSkillVisual* Row : RowsOf(SkillRow))
 	{
 		const FCataclysmSkillVisual& Visual = *Row;
@@ -687,12 +711,12 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 		const float Yaw = User.GetActorRotation().Yaw;
 		Note(Visual, Place, Scale, DamageType, Yaw);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
-		if (!System || !MakeRoomFor(Visual))
+		if (!System || !MakeRoomFor(Visual, Place.bFromADevice))
 		{
 			continue;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			User.GetWorld(), System, At, FacingFor(Place, Yaw), FVector(Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
+			User.GetWorld(), System, Place.At, FacingFor(Place, Yaw), FVector(Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
 		Start(Component, Visual, DamageType, User, Place);
 		Lasting.Add(Component);
 	}
@@ -703,14 +727,16 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	return Lasting;
 }
 
-void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom,
-										TConstArrayView<FGameplayTag> KeptBy, ECataclysmVisualMoment Moment)
+TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginWound(
+	const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
+	ECataclysmVisualMoment Moment)
 {
 	using namespace CataclysmSkillVisualsFile;
+	TArray<TWeakObjectPtr<UObject>> Lasting;
 	UWorld* World = User.GetWorld();
 	if (!World || !Struck.GetRootComponent() || !HasOwn(SkillRow))
 	{
-		return;
+		return Lasting;
 	}
 	FCataclysmVisualPlace Place;
 	// WHERE THE BLOW CAME FROM, which is not the user's place when a trap or a gadget struck it.
@@ -751,6 +777,7 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		{
 			continue;
 		}
+		Lasting.Add(Component);
 		EndWithWhatKeepsIt(*Component, *World, Struck, KeptBy, [Component]() { Component->Deactivate(); });
 	}
 	WithOthers(SkillRow, Moment, DamageType, Place, User.GetActorRotation().Yaw, [&](const FCataclysmOtherLook& Other)
@@ -770,8 +797,25 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		if (AActor* Made = Other.Begin(User, SkillRow, Moment, DamageType, Place, Struck.GetRootComponent()))
 		{
 			Worn().Add(Its, Made);
+			Lasting.Add(Made);
 			EndWithWhatKeepsIt(*Made, *World, Struck, KeptBy, [Made, &Other]() { Other.End(*Made); });
 		}
+	});
+	return Lasting;
+}
+
+bool FCataclysmSkillVisuals::IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting)
+{
+	using namespace CataclysmSkillVisualsFile;
+	if (TestAnswer && TestAnswer->InPlaceOfTheOtherLooks.IsEmpty())
+	{
+		return true;
+	}
+	return Lasting.ContainsByPredicate([](const TWeakObjectPtr<UObject>& One)
+	{
+		const UObject* const Shown = One.Get();
+		const UFXSystemComponent* const Effect = Cast<UFXSystemComponent>(Shown);
+		return Shown && (!Effect || Effect->IsActive());
 	});
 }
 

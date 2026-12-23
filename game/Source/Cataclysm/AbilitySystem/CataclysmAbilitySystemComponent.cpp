@@ -508,7 +508,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// NOT TWO USES OF A SKILL WITH CHARGES INSIDE THE DELAY BETWEEN THEM, held key or fresh press. The owner,
 		// 2026-12-12: "it's fine if the player wants to hold down an ability to cast it off cooldown. But there should
 		// be some kind of internal delay between presses for things with multiple charges." A key is pressed again on
-		// every frame it is held, and Grapple, whose pull ends in the frame it starts, spent three uses on three frames
+		// every frame it is held, and Grapple, whose pull then ended in the frame it started, spent three uses on three frames
 		// in a row. Asked before the skill is tried, so before its charges and the borrowed step, which would otherwise
 		// let the frame after the last charge borrow a use; and asked here rather than in `CheckCooldown`, so a use no
 		// key made is not held to it. The key's slot, which keys the charges. See `SkillChargeDelaySecondsLeft`.
@@ -524,7 +524,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
 		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
 		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
-		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, a movement skill, an aura and a Field Engineer's gadget too: 0.3 seconds (2026-12-23).
+		// AND EVERY SKILL WAITS FOR A LEAP TO LAND, and for a charge of the same length to arrive, a movement skill, an aura and a Field Engineer's gadget too: 0.3 seconds (2026-12-23).
 		if (Pressed && (UCataclysmMovementSkill::IsInTheAir(GetAvatarActor())
 						|| (ASkillInUseBlocks(Handle) && !Pressed->NeverWaitsForAnotherSkill())))
 		{
@@ -10937,7 +10937,7 @@ void UCataclysmAbilitySystemComponent::NoteBigHitTaken(float GotThrough, float B
 	ActOnEvent(FName(TEXT("big_hit_taken")), nullptr, GotThrough, /*bLanded=*/true, Attacker);
 }
 
-float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamage)
+float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamage, const AActor* StruckByIt)
 {
 	if (HitDamage <= 0.0f)
 	{
@@ -10995,6 +10995,11 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		const int32 Due = FMath::Max(1, BlockedDamageHitsLeft);
 		const float Share = BlockedDamageForNextAttack / static_cast<float>(Due);
 		Added += Share;
+		// AND IT IS SEEN, larger the more of what the store could hold is spent now.
+		if (const AActor* const Self = GetAvatarActor(); Self && StruckByIt && !BlockedDamageStoredBy.IsNone() && BlockedDamageCeiling > 0.0f)
+		{
+			FCataclysmSkillVisuals::PlaySpent(*Self, *StruckByIt, BlockedDamageStoredBy, BlockedDamageDrawnAs, Share / BlockedDamageCeiling);
+		}
 		BlockedDamageHitsLeft = Due - 1;
 		BlockedDamageForNextAttack = BlockedDamageHitsLeft > 0 ? BlockedDamageForNextAttack - Share : 0.0f;
 	}
@@ -11002,7 +11007,8 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 }
 
 void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling,
-																	   int32 SpreadOverHits)
+																	   int32 SpreadOverHits, FName StoringSkill,
+																	   FName StoringType)
 {
 	if (DamageBlocked <= 0.0f || Ceiling <= 0.0f || BlockedDamageForNextAttack >= Ceiling)
 	{
@@ -11015,6 +11021,9 @@ void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float Dam
 		BlockedDamageHitsLeft = FMath::Max(1, SpreadOverHits);
 	}
 	BlockedDamageForNextAttack = FMath::Min(BlockedDamageForNextAttack + DamageBlocked, Ceiling);
+	BlockedDamageStoredBy = StoringSkill;
+	BlockedDamageDrawnAs = StoringType;
+	BlockedDamageCeiling = Ceiling;
 }
 
 float UCataclysmAbilitySystemComponent::MaximumHealthNow() const
@@ -12625,6 +12634,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				StackedThisEvent.Add(Action.TriggerKey);
 				// THE MOVE FIRST, AND THE STRIKE IS FOR THE ONE IT WENT TO. With no enemy it may go to, the wearer stays where
 				// it is and strikes nobody, and no wait begins.
+				const FVector StepsFrom = Self->GetActorLocation();
 				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
 					Struck = MoveBesideTheStrongestNear(Self, EventTarget, Action.bDashToStrongestAndStrike);
@@ -12664,6 +12674,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bCertainBleed)
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
+				}
+				// AND SEEN AS THE SKILL THE ROW NAMES: the Lunge enchantment's second step.
+				if (Action.bDashToStrongestAndStrike && IsValid(Struck))
+				{
+					if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
+					{
+						Skill->DrawAnAddedStep(StepsFrom, *Struck);
+					}
 				}
 			}
 			continue;
@@ -13849,9 +13867,14 @@ bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 	// would count the move as ground walked and strike along it. A Flicker between arrivals is moved by its own
 	// timer. A blink, a leap, a recall and a swap have ended by the time anything can hit, and are not running.
 	// A judgement of the writing session: the character stays put and the skill goes on.
+	//
+	// BUT IN THE 0.3 SECONDS OF A LEAP OR A CHARGE IT IS MOVED, as a push moves it, and the blow falls where it then stands (ruled
+	// 2026-12-23): until those took time, an item's move before the landing and one after it were the same.
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
-		if (Spec.IsActive() && Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
+		const UCataclysmMovementSkill* const Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && !Running->bInTheAir)
 		{
 			return false;
 		}
@@ -15171,6 +15194,33 @@ static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 	return Delivery;
 }
 
+const UCataclysmSkillTemplate* UCataclysmAbilitySystemComponent::SkillARowNames(const FCataclysmPoolAction& Action)
+{
+	static const FGameplayTag Slots = FGameplayTag::RequestGameplayTag(TEXT("Slot"), /*ErrorIfNotFound=*/false);
+	if (!Slots.IsValid() || !Action.RequiredTags.HasTag(Slots))
+	{
+		return nullptr;
+	}
+	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		{
+			return Skill;
+		}
+	}
+	return nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,
+															const FVector& Toward, float RadiusCm, bool bAlongALine)
+{
+	if (const UCataclysmSkillTemplate* const Skill = SkillARowNames(Action))
+	{
+		Skill->DrawAnAddedStrike(At, Toward, RadiusCm, bAlongALine);
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount)
 {
 	// FROM THE CHARACTER, NOT THE PLAYER STATE THAT OWNS THIS COMPONENT: the
@@ -15202,6 +15252,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		}
 		const FVector Start = Self->GetActorLocation();
 		const FVector End = Start + Self->GetActorForwardVector() * Action.EventValue * 100.0f;
+		DrawAnAddedStrikeOf(Action, Start, End, Action.EventValue * 100.0f, /*bAlongALine=*/true);
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
 		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
@@ -15238,6 +15289,13 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 	// searches, because "On death" fires after the death is marked.
 	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
 		World, Self, Self->GetActorLocation(), RadiusCm);
+
+	// AND A BLOW IS SEEN, whether or not anyone is there to take it, as a swing at nobody is. A heal and a lowered armour are no blow.
+	if (Action.Nearby != ECataclysmNearbyAction::HealEnemies && Action.Nearby != ECataclysmNearbyAction::ArmourRemoved)
+	{
+		const FVector Here = Self->GetActorLocation();
+		DrawAnAddedStrikeOf(Action, Here, Here + Self->GetActorForwardVector() * RadiusCm, RadiusCm, /*bAlongALine=*/false);
+	}
 
 	for (AActor* Other : Nearby)
 	{

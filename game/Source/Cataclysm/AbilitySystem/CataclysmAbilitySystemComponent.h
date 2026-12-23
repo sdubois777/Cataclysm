@@ -3249,8 +3249,10 @@ public:
 	 *
 	 * THE CALLER DECIDES WHICH BLOW: any hit that is not a spell and not a
 	 * tick, the basic attack included. SPENT WHEN SENT, as Nothing Wasted's is.
+	 *
+	 * `StruckByIt` is whom the blow is sent to, when there is one: Braced Guard's store is seen being spent on it.
 	 */
-	float SpendStoredAbsorbedDamage(float HitDamage);
+	float SpendStoredAbsorbedDamage(float HitDamage, const AActor* StruckByIt = nullptr);
 
 	/** What each store holds now, for the line above the skill bar. */
 	float StoredShieldAbsorbedDamageNow() const { return StoredShieldAbsorbedDamage; }
@@ -5828,8 +5830,12 @@ public:
 	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
 	 * already at or above the ceiling is not lowered. A store begun from empty with `SpreadOverHits` above one is paid
 	 * over that many such hits instead (Braced Guard's skill enchantment, WAR-SHD-P-2): see `BlockedDamageHitsLeftNow`.
+	 *
+	 * `StoringSkill` and `StoringType` are the row and the damage type the store is drawn as when it is spent, which may be long
+	 * after the buff is over. None draws nothing.
 	 */
-	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1);
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1,
+										 FName StoringSkill = NAME_None, FName StoringType = NAME_None);
 
 	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
 	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
@@ -8739,6 +8745,12 @@ protected:
 
 	/** The hits Braced Guard's store is still to be paid over. See `BlockedDamageHitsLeftNow`. WAR-SHD-P-2. */
 	int32 BlockedDamageHitsLeft = 0;
+
+	/** What that store is drawn as when it is spent, and the most it could hold when it was last filled. */
+	FName BlockedDamageStoredBy;
+	FName BlockedDamageDrawnAs;
+	float BlockedDamageCeiling = 0.0f;
+
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;
@@ -8964,6 +8976,15 @@ protected:
 	 * 2026-11-25); that one reaches its own `EventValue` in metres.
 	 */
 	void ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount);
+
+	/**
+	 * Shows a blow `ActOnNearby` deals, as a strike of the skill the row names, as far as it reaches: a skill enchantment's added
+	 * strike. Nothing for a row that names no skill slot, which is a passive's or an item's and adds a strike to no one skill.
+	 */
+	void DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine);
+
+	/** The skill of this character's whose slot and tags the row names, or null for a row that names no slot. */
+	const class UCataclysmSkillTemplate* SkillARowNames(const FCataclysmPoolAction& Action);
 
 	/**
 	 * Count one event for an action with an "every Nth" count in a window, and

@@ -151,7 +151,7 @@ FLARE = {
     "Flash": GLOW["Flash"] | {"wide": (240, 240), "tall": (300, 300), "colour": f"{FIRE} * 5.0"},
     "Catch": GLOW["Catch"] | {"burst": 16, "life": (0.28, 0.5), "wide": (45, 80), "tall": (55, 105), "at": f"{OUT} * 50.0 + float3(0, 0, -84.0)"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 22, "life": (0.3, 0.7), "wide": (4, 8), "tall": (20, 40),
-               "at": f"{OUT} * 35.0 + float3(0, 0, -60.0 + rand(90.0))",
+               "at": f"{OUT} * rand(35.0) + float3(0, 0, -60.0 + rand(90.0))",
                "speed": f"{OUT} * (120.0 + rand(200.0)) + float3(0, 0, 150.0 + rand(250.0))", "drag": 1.4, "falls": -700,
                "along": True, "colour": f"{FIRE} * (5.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.7 * {age}"},
@@ -292,13 +292,15 @@ CUT = {
              "alpha": f"{CUT_SEEN} * (1.0 - {{age}})", "grow": "1.0 - 0.2 * {age}", "behind": True},
 }
 #: WHERE IT STRUCK: a small flash and a few sparks.
+# SPARKS BEGIN ANYWHERE IN THE BLOW AND FLY AT VERY DIFFERENT SPEEDS, here and in the thump: from one distance they stood in a circle in
+# their first pictures, which looked drawn (the film of 2026-12-23).
 NICK = {
     "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (150, 150), "tall": (150, 150),
               "at": "float3(0, 0, 80)", "colour": f"({FIRE} * 0.8 + 0.2) * 5.0", "alpha": "1.0 - 0.6 * {age}",
               "grow": "1.0 - 0.6 * {age}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 14, "life": (0.2, 0.45), "wide": (5, 9), "tall": (24, 48),
-               "at": f"{OUT} * 30.0 + float3(0, 0, 70)",
-               "speed": f"{OUT} * (180.0 + rand(260.0)) + float3(0, 0, 60.0 + rand(200.0))", "drag": 1.8, "falls": -800,
+               "at": f"{OUT} * rand(28.0) + float3(0, 0, 55.0 + rand(30.0))",
+               "speed": f"{OUT} * (60.0 + rand(420.0)) + float3(0, 0, 40.0 + rand(260.0))", "drag": 1.8, "falls": -800,
                "along": True, "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.7 * {age}"},
 }
@@ -395,7 +397,8 @@ GROUND = {
 # THE WARHAMMER'S, 2026-12-23. ITS WEIGHT IS IN THE GROUND, so what flies is dust and stone, and fire only glows through it.
 # DARK PUFFS AND LIGHT ONES MIXED: dust of the floor's own colour could not be seen on a light floor (looked at, 2026-12-23).
 DUST_COLOUR = "lerp(float3(0.045, 0.042, 0.04), float3(0.24, 0.215, 0.19), rand(1.0))"
-DARK_STONE = "lerp(float3(0.02, 0.018, 0.017), float3(0.07, 0.066, 0.062), rand(1.0))"
+#: NOT BLACK: on a pale floor the first chips looked like drawn dots (2026-12-23).
+DARK_STONE = "lerp(float3(0.045, 0.041, 0.038), float3(0.19, 0.178, 0.165), rand(1.0))"
 
 
 #: THE BASIC ATTACK, several times a second: a short thump of dust at the feet of what it struck, and a few glowing splinters. Made for a
@@ -409,7 +412,7 @@ THUMP = {
              "at": f"{OUT} * 55.0 + " + on_the_floor("22.0"), "speed": f"{OUT} * (310.0 + rand(150.0)) + float3(0, 0, 20.0 + rand(30.0))",
              "drag": 3.6, "tilt": 180, "colour": DUST_COLOUR, "alpha": "0.85 * (1.0 - {age})", "grow": f"0.45 + 0.75 * {EASE}"},
     "Splinters": {"material": "MI_FX_Ember", "burst": 13, "life": (0.28, 0.55), "wide": (8, 14), "tall": (26, 52),
-                  "at": f"{OUT} * 40.0", "speed": f"{OUT} * (240.0 + rand(300.0)) + float3(0, 0, 90.0 + rand(200.0))", "drag": 1.4,
+                  "at": f"{OUT} * rand(36.0)", "speed": f"{OUT} * (70.0 + rand(490.0)) + float3(0, 0, 60.0 + rand(270.0))", "drag": 1.4,
                   "falls": -900, "along": True, "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}",
                   "grow": "1.0 - 0.7 * {age}"},
     "Chips": {"material": "MI_FX_Chunk", "burst": 7, "life": (0.35, 0.6), "wide": (9, 17), "tall": (13, 25),
@@ -631,8 +634,9 @@ def rising(spec: dict, up: str) -> dict:
 
 
 #: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, gone 0.15 seconds after it began, and a few sparks out to the side.
+# A THIN ARC WITH GAPS: a third as broad as in the film of 2026-12-23, where it looked like a red cloth.
 HEW = {
-    "Body": fire_sweep(172.0, 1.05, 0.07, 0.08, (50, 92), (70, 160), f"{DARK_RED} * 0.3", 30, 84.0, behind=True),
+    "Body": fire_sweep(190.0, 1.05, 0.07, 0.08, (22, 44), (60, 130), f"{DARK_RED} * (0.2 + rand(0.35))", 26, 34.0, behind=True),
     "Edge": sweep(207.0, 1.05, 0.07, 0.08, 17.0, f"{DARK_RED} * 0.42 + {FIRE} * 0.08", 34),
     "Rags": rising(torn(18, 180.0, 1.0, 0.07, 90.0, 260.0, material="MI_FX_FlameDeep", life=(0.1, 0.15), wide=(18, 40), tall=(44, 104),
                         drag=3.5, colour=f"{DARK_RED} * 0.34", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(40.0)"),
@@ -732,17 +736,18 @@ BLAST = {
 #: INFERNAL PLUNGE as it lands, made for 500 cm: the line it came down along, from high behind it, still burns, the top going out first;
 #: and the ground bursts.
 FELL = f"({ALONG})"
+# THE TRAIL COMES DOWN THE WAY THE BODY DOES, from 260 cm: from 555 it began far above the body that leapt (the film of 2026-12-23).
 PLUNGE = {
-    "Streak": {"follows": True, "material": "MI_FX_Slash", "burst": 3, "life": (0.28, 0.4), "wide": (110, 190), "tall": (760, 760),
-               "at": "float3(-190.0, 0.0, 270.0)", "speed": "float3(0.575, 0.0, -0.818) * 5.0", "along": True,
+    "Streak": {"follows": True, "material": "MI_FX_Slash", "burst": 3, "life": (0.28, 0.4), "wide": (110, 190), "tall": (560, 560),
+               "at": "float3(-205.0, 0.0, 125.0)", "speed": "float3(0.848, 0.0, -0.53) * 5.0", "along": True,
                "colour": f"{FIRE} * 2.2 + 0.25", "alpha": "1.0 - {age}", "grow": "1.0 - 0.35 * {age}"},
     "Trail": {"follows": True, "material": "MI_FX_Flame", "burst": 40, "life": (0.45, 0.95), "wide": (60, 115), "tall": (120, 230),
-              "at": f"float3(-390.0, 0.0, 555.0) * (1.0 - {FELL}) + float3(rand(50.0) - 25.0, rand(50.0) - 25.0, rand(40.0) - 40.0)",
+              "at": f"float3(-415.0, 0.0, 260.0) * (1.0 - {FELL}) + float3(rand(50.0) - 25.0, rand(50.0) - 25.0, rand(40.0) - 40.0)",
               "speed": "float3(rand(40.0) - 20.0, (rand(2.0) - 1.0) * 45.0, 50.0 + rand(110.0))", "drag": 1.5, "tilt": 18,
               "colour": f"{FIRE} * (0.7 + rand(0.6))", "alpha": f"saturate((1.0 - {{age}}) * (0.5 + 1.0 * {FELL}))",
               "grow": f"(0.5 + 0.6 * {FELL}) * (0.6 + 0.5 * {EASE})"},
     "Cinders": {"follows": True, "material": "MI_FX_Ember", "burst": 50, "life": (0.5, 1.2), "wide": (5, 9), "tall": (16, 36),
-                "at": f"float3(-390.0, 0.0, 555.0) * (1.0 - {FELL}) + float3(rand(60.0) - 30.0, rand(60.0) - 30.0, 0.0)",
+                "at": f"float3(-415.0, 0.0, 260.0) * (1.0 - {FELL}) + float3(rand(60.0) - 30.0, rand(60.0) - 30.0, 0.0)",
                 "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, rand(60.0) - 60.0)", "drag": 0.6, "falls": -160, "along": True,
                 "colour": f"{FIRE} * (5.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
 } | slam(20, 70, 22)

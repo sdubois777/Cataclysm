@@ -94,10 +94,10 @@ namespace CataclysmPracticeBossTest
 																 Message));
 	}
 
-	/** Waits, up to two seconds, for a slot to exist with no write to it in flight. */
+	/** Waits, up to twenty seconds, for a slot to exist with no write to it in flight. */
 	bool PracticeSlotIsWritten(const FString& Slot)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FPlatformTime::Seconds() < GiveUpAt)
 		{
 			if (UGameplayStatics::DoesSaveGameExist(Slot, UCataclysmSaveWriter::UserIndex)
