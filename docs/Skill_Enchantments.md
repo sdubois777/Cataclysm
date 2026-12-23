@@ -20,6 +20,9 @@ like your ballistas fire x-y additional projectiles in a fan or x ability ricoch
 is homing or explodes at the end or whatever. We're looking for fun effects that players will want to chase. Don't
 have it implement anything, just propose 5-10 new enchantments per skill for demonic/war/death."
 
+**The Void was added on 2026-12-23**, in a section of its own after Death: 59 lines the owner had approved, for 41 skills
+and one aura. The counts below and the title are of the first three classes only.
+
 ## Summary
 
 | | Demonic | War | Death | All three |
@@ -3127,6 +3130,129 @@ Built: yes (Strike, `Angle=360`; `ForcedMovement=Pull, Knockdown`; `KillFervour`
 | DTH-WHP-U-7 | Your Last Toll leaves a patch of grave-cold 3 meters across at your feet, where it piled everything, for 3-5 seconds | A zone on the pile | Stand-and-fight | EXISTS: zone_at_impact_seconds. BUILT in Death's slice 1 (#2882, 2026-12-05), reworded as Gravebell's, the coordinating session's judgement | S | 4 | Original | - |
 
 Status notes: U-1 `OnDeath=Rise` + `Taunts`; Last Toll lays no `Effect`, so `Applied > 0` (`ST.cpp:2179`) does not hold today. U-2 `Duration`/`Interval` repeat pulses on a Strike (`STs.cpp:355-375`). U-3 two forced movements in sequence. U-4 `repeat_skill` with a kill-count condition that does not exist. U-7 a Strike's zone is at the caster's feet (`STs.cpp:295`), which is where Last Toll piles the enemies.
+
+# Void
+
+**Approved by the owner, 2026-12-23:** "void enchantments looks good", of all 59 lines below, none of them changed. They read
+the lines with three questions, each with a recommendation, and changed none of the three.
+
+**What is different from the three classes above.** These are 59 lines the owner approved, not a pool to choose from: one or
+two for each of the 41 skills of the Void's eight weapons and two for its aura, Feeding Dark. So each is meant to be built.
+Undertow, Ysolde's aura, has none, because no player has it. They are in none of the counts under "Summary" and in none of the
+stories at the end. One table stands for each weapon, with the skill named in the row.
+
+**Every number is a first guess**, and some percentages become a range when their line is built. "Splinter" is the Void
+Splinter: for 4 seconds the enemy loses 1% of its current health every second. "Drag" follows the owner's rule: the same enemy
+dragged again within 5 seconds goes half as far.
+
+**Notes on status.** Read in the code at origin/development `db75884da`, 2026-12-23. The status words are those defined near the
+top. A line that adds something to be seen drops only when that can be seen; how each skill is meant to look was approved the
+same day. **Research was thin:** one page about Diablo III's Black Hole could be read, and the sites tried for Last Epoch and
+Diablo IV refused or did not load. Every line with the source "Original" is a judgement.
+
+### Greatsword
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-GS-P-1 | When Swallowed Light ends, what is left in its store bursts out: every enemy within 6 meters takes that much damage | Swallowed Light (Support) | - | PARTIAL: an end-of-skill strike exists (smite_nearby); it must read the store instead of weapon damage. The store's own cap, twice weapon damage, is the limit | S | 3 | Original | - |
+| VOI-GS-P-2 | While Swallowed Light lasts, it also swallows an enemy projectile that comes within 3 meters of you, at most one each second: it does not hit you, and 40% of its damage goes into the store | Swallowed Light (Support) | - | PARTIAL: buff_catches_projectiles_metres (Coil of Embers) catches shots; new: once a second, and into the store instead of thrown back | S | 2 | Diablo III, Black Hole (absorbs projectiles) | - |
+| VOI-GS-H-1 | Within 2 seconds after your movement skill ends, Erasure sweeps a full circle around you | Erasure (Heavy) | - | EXISTS when proposed: melee_arc_full_circle with the condition seconds_after_movement_skill_ends = 2, as Reaping Arc's row has it with 1. BUILT 2026-12-23 as `melee_arc_full_circle` 1, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 4 | Original | - |
+| VOI-GS-H-2 | Erasure's cut stays in the air for 2 seconds where you made it: each enemy that comes into it takes 50% of the swing's damage, once | Erasure (Heavy) | Good with everything that drags | NEW: an arc that stands and strikes whoever enters, once each | M | 2 | Original | - |
+| VOI-GS-U-1 | Collapse leaves a hole at your feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters a second | Collapse (Ultimate) | - | PARTIAL: the pulling ground exists as a parameter (GroundPullSpeed); new: a row that gives it to a skill with no ground of its own, without damage | S | 3 | Original | - |
+| VOI-GS-M-1 | If Fall Inward drags at least 4 enemies, it is ready again at once, at most twice in a row | Fall Inward (Movement) | - | NEW: count of enemies dragged by one use, then the existing cooldown reset | S | 2 | Original | - |
+| VOI-GS-S-1 | Dark Star drags enemies to its own center instead of toward you | Dark Star (Special) | - | PARTIAL: PullsToLandingPoint does this, but is refused for a skill with a Speed; new: a row stat, and the point where the sphere burst | S | 4 | Original | - |
+| VOI-GS-S-2 | Dark Star hangs at its point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second | Dark Star (Special) | - | NEW: a delay between arrival and burst, with pulling ground under it | M | 2 | Original | - |
+
+### Dagger
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-DAG-P-1 | If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy within 6 meters instead | Hollow Edge (Support) | - | PARTIAL: HoldAnEchoOfThisHit keeps the target; new: another target when that one is dead | S | 3 | Original | - |
+| VOI-DAG-H-1 | Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each | Absent Cut (Heavy) | You splinter many first, then stab one | NEW: a second strike on enemies carrying a Void Splinter; it lays no new splinter | S | 2 | Original | - |
+| VOI-DAG-U-1 | If the enemy you cut your way out of dies, you step at once into the nearest enemy within 6 meters and come out of it for 400%, up to 2 more times | Under Its Skin (Ultimate) | - | NEW: the inside move repeated with no hold; three exits at most | M | 2 | Original | - |
+| VOI-DAG-U-2 | While you are inside an enemy, it walks where you aim and attacks other enemies, and you can stay up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey | Under Its Skin (Ultimate) | Approved with the question whether you should steer it at all: yes, built last | NEW: the enemy's own movement and attacks under the player's aim. The largest piece of work on the page | L | 1 | Original | - |
+| VOI-DAG-M-1 | Each enemy Slip Out kills adds 3 meters to the run, up to 28 meters | Slip Out (Movement) | - | EXISTS when proposed: charge_extends_per_kill_metres (Pale Rider); the limit of 28 meters is fixed in the code. Slip Out is a walked charge, which is what the reader asks for, and it lengthens the untargetable time too. BUILT 2026-12-23 as `charge_extends_per_kill_metres` 3, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 3 | Original | - |
+| VOI-DAG-S-1 | Within 4 seconds you may use Trade Places again to trade back with the same enemy, striking it a second time | Trade Places (Special) | - | PARTIAL: movement_returns_within_seconds works for leaps only; new for a swap, and it must remember the enemy | M | 3 | Original | - |
+| VOI-DAG-S-2 | For 3 seconds after you trade places, every enemy within 8 meters of the place you left attacks the enemy that now stands there | Trade Places (Special) | A Boss cannot be traded with | PARTIAL: the order to attack one enemy exists (Mob Rule in the Avatar of Madness's tree); new: given by the swap. Bosses do not follow it, as there | S | 2 | Original | - |
+
+### Spear
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-SPR-P-1 | While Long Dark lasts, each hit on an enemy within 5 meters throws it 3 meters away from you. Each throw within 5 seconds of the last on the same enemy goes half as far | Long Dark (Support) | - | PARTIAL: blows_throw_instead_of_drag_metres exists only for a buff whose every blow already drags (EveryBlow); new: for one without, and only within 5 meters | S | 3 | Original | - |
+| VOI-SPR-H-1 | Lance of Nothing turns at its end and comes back to you, striking everything again and still counting the enemies it has struck | Lance of Nothing (Heavy) | The limit of 100% more damage stays | EXISTS when proposed: shape_returns. The shot forgets whom it struck when it turns, but keeps its count; the count stops at 5 enemies = 100%. BUILT 2026-12-23 as `shape_returns` 1, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 2 | Original | - |
+| VOI-SPR-H-2 | While your Axis stands, each Lance of Nothing also goes out from it, in the direction you aim, for 50% of its damage | Lance of Nothing (Heavy) | - | PARTIAL: a shot can already start from a gadget (projectile_fired_from_a_gadget); new: from Axis's ground, and a second one beside the first | S | 3 | Original | - |
+| VOI-SPR-U-1 | Use Axis again while the spear stands to pull it back to your hand: every enemy within 8 meters of it is dragged along to you and struck for 150% weapon damage, and the pull ends | Axis (Ultimate) | A Boss is struck, not dragged | NEW: a second press that ends the ground, then a pull along the line. Skills with a second press exist (Soul Lance's recall) | M | 2 | Original | - |
+| VOI-SPR-M-1 | Vanishing Point drags the enemies it strikes to where you arrive, not to where you left | Vanishing Point (Movement) | It becomes an attack instead of an escape | PARTIAL: PullsThisUseToward holds the start; new: a row stat that puts the arrival there | S | 4 | Original | - |
+| VOI-SPR-S-1 | Anchor takes hold of the farthest enemy within 14 meters instead of the first, passing over the others | Anchor (Special) | - | EXISTS when proposed: projectile_hooks_furthest (Gallows Chain); the drag of the neighbours happens at the enemy it strikes. BUILT 2026-12-23 as `projectile_hooks_furthest` 1, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 4 | Original | - |
+| VOI-SPR-S-2 | When the enemy Anchor holds dies, the spear flies on to the nearest enemy within 8 meters and holds it for 2 seconds, up to 3 more times | Anchor (Special) | - | NEW: a watch on the held enemy's death. The soul that splits to new hosts (Hungering Soul) is the nearest model | M | 2 | Original | - |
+
+### Fist
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-FST-P-1 | When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy within 4 meters | Appetite (Support) | That damage can bring the next one below 10%, but it is not a hit and does not set off Appetite | PARTIAL: KillIfLeftBelow knows the health left; new: deal it to one neighbour, not as a hit, so nothing can go round in a circle | S | 2 | Original | - |
+| VOI-FST-H-1 | Used on an enemy within 2 meters of you, Beckon throws it 5 meters toward your aim instead. Each enemy it lands on takes 50% of the hit and is knocked back as well | Beckon (Heavy) | Far away it pulls, close by it throws | PARTIAL: knockback_throws_into_others_percent and strike_knockback_toward_aim_degrees exist; new: the change from pull to throw by distance | S | 2 | Original | - |
+| VOI-FST-H-2 | Beckon also drags every splintered enemy within 10 meters 2 meters closer to you | Beckon (Heavy) | - | NEW: a second, weaker pull on enemies carrying a Void Splinter; the 5 second rule halves repeated pulls | S | 3 | Original | - |
+| VOI-FST-U-1 | Swallow reaches up to 8 meters: the enemy is dragged to you, then struck | Swallow (Ultimate) | A Boss is struck where it stands | NEW: reach by a row, and the pull before the blow, which Collapse already has | S | 3 | Original | - |
+| VOI-FST-U-2 | When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds | Swallow (Ultimate) | - | PARTIAL: ApplyFear exists; new: on a kill by this skill. A Boss does not run | S | 3 | Original | - |
+| VOI-FST-M-1 | After landing, Pounce leaps on to the nearest enemy within 8 meters, up to 2 more times. Each landing deals 30% less damage than the first | Pounce (Movement) | - | EXISTS when proposed: movement_leap_chain_reach_metres = 8 and movement_leap_chain_leaps = 2 (Savage Leap); the 30% is fixed in the code. Each landing lays the hold by the same blow; a test must show it. BUILT 2026-12-23 as `movement_leap_chain_reach_metres` 8 and `movement_leap_chain_leaps` 2, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 2 | Original | - |
+| VOI-FST-S-1 | Rip Away tears out an eye: the enemy goes mad for 3 seconds and attacks whatever is nearest to it | Rip Away (Special) | The rule of 5 seconds between two madnesses stays. A Boss does not go mad | EXISTS when proposed: madness_chance = 100 (Tether). Every Avatar of Madness gets a sure madness from it, inside the 5 second rule. BUILT 2026-12-23 as `madness_chance` 100, written by `tools/apply_void_skill_enchantments_batch1_2026_12_23.py` | S | 3 | Original | Avatar of Madness: a sure madness on a cheap skill, within the rule of 5 seconds |
+
+### Wand
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-WND-P-1 | When an enemy cursed by Unmaking dies, the curse passes to the nearest enemy within 6 meters that does not carry it, for 8 seconds | Unmaking (Support) | It ends when no such enemy is near | PARTIAL: shape_on_death_spread_debuff exists, but needs the row's own range (OnDeathRange), which Unmaking does not state; new: the range from a row. Check that the damage-taken part is passed too | S | 3 | Original | - |
+| VOI-WND-H-1 | Null Bolt turns toward the nearest enemy ahead of it that carries no Void Splinter | Null Bolt (Heavy) | - | PARTIAL: projectile_seeks_cursed_metres seeks cursed enemies; new: the opposite question | S | 4 | Original | - |
+| VOI-WND-H-2 | Where Null Bolt ends, an eye opens for 4 seconds: once a second it looses a bolt at the nearest enemy within 10 meters for 25% weapon damage. You can have 3 eyes at once | Null Bolt (Heavy) | - | PARTIAL: a thing that stands and shoots exists (deployable_shoots_weapon_percent, Effigy); new: opened by a shot's end, three at most. Needs an effect of its own | M | 1 | Original | - |
+| VOI-WND-U-1 | When Silence ends on an enemy, or it dies before that, it screams: every other enemy within 3 meters takes 60% weapon damage. An enemy takes at most 3 screams from one use | Silence (Ultimate) | - | NEW: a watch on the silence's end; the count for each enemy is the limit | M | 2 | Original | - |
+| VOI-WND-M-1 | Step Between leaves a tear for 3 seconds between the place you left and the place you reached. Each enemy that crosses it is silenced for 1.5 seconds and splintered, once | Step Between (Movement) | - | PARTIAL: a line on the ground that lays an effect on who crosses it exists (Bone Choir's line, 40% Cripple); new: silence and splinter, and left by a blink | S | 2 | Original | - |
+| VOI-WND-S-1 | Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds they walk toward you and do not attack | Dread Whisper (Special) | Approved with the question whether it should turn the fear round: yes | NEW: the direction of a fear, turned round. It must still count as a fear, for the 5 second rule and for the Avatar of Madness's nodes | S | 2 | Original | - |
+
+### Staff
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-STF-P-1 | Gravity Well follows your aim at 3 meters a second | Gravity Well (Support) | - | PARTIAL: projectile_rack_follows_aim_metres_per_second (Artillery Barrage) and ground_sweeps_forward_metres exist; new: the pulling ground follows, center included | S | 2 | Original | - |
+| VOI-STF-P-2 | When Gravity Well ends, it closes: every enemy within 2 meters of its center takes 150% weapon damage | Gravity Well (Support) | - | NEW: a strike when a skill's ground ends. The skill itself has ended long before, so smite_nearby at the skill's end does not do it | S | 3 | Diablo III, Black Hole (explodes at its end) | - |
+| VOI-STF-H-1 | Crush first drags every enemy within 5 meters to its point, but deals 20% less damage | Crush (Heavy) | - | PARTIAL: PullsToLandingPoint does this for No Way Out; new: by a row, with a wider reach for the drag than for the blow | S | 3 | Original | - |
+| VOI-STF-H-2 | A Crush that lands in your Gravity Well strikes every enemy in the well | Crush (Heavy) | - | NEW: ask whether the point is in the player's own pulling ground, then take its radius. Molten Cleave asks a like question of its slag | S | 3 | Original | - |
+| VOI-STF-U-1 | For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged back to it, once | No Way Out (Ultimate) | - | NEW: a watch on the enemies struck; one drag each is the limit | M | 2 | Original | - |
+| VOI-STF-M-1 | Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you left, and those around where you left are put where you arrive. It does not drag them | Fold Space (Movement) | A way to send away what stands in your way. A Boss stays | PARTIAL: TakesEnemiesAlong (Dragged Under) carries one group; new: both groups at once, never behind a wall, by the same rule | M | 1 | Original | - |
+| VOI-STF-S-1 | Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all of them fly at once at the enemy nearest your aim | Shard Rain (Special) | - | NEW: a volley kept back while a key is held | M | 2 | Original | - |
+| VOI-STF-S-2 | A shard that kills an enemy flies on to the nearest enemy within 6 meters | Shard Rain (Special) | - | PARTIAL: projectile_bounces exists for every hit; new: only after a kill | S | 3 | Original | - |
+
+### Whip
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-WHP-P-1 | Where an enemy dies in Grasping Dark, more arms grow: they cripple and splinter every enemy within 3 meters of that place until Grasping Dark ends, in up to 4 places | Grasping Dark (Support) | - | NEW: more centers for one aura skill | M | 2 | Original | - |
+| VOI-WHP-H-1 | The enemies Crack Together drags to one place are bound for 3 seconds, up to 6 of them: each takes 20% of the damage your hits deal to the others | Crack Together (Heavy) | Damage passed on is not a hit and is not passed on again | PARTIAL: debuff_ties_to_nearest_metres and Tether's web bind enemies; new: laid by a strike, sharing damage | S | 2 | Original | - |
+| VOI-WHP-U-1 | Many Arms comes out of a point up to 10 meters away and drags everything there, not to you | Many Arms (Ultimate) | - | PARTIAL: strike_cast_at_aim_metres (Warlord's Decree) moves the area; to check: a skill that strikes for 4 seconds, and the drag to that point | S | 3 | Original | - |
+| VOI-WHP-U-2 | Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more | Many Arms (Ultimate) | - | PARTIAL: rack_throws_added_by_kills does it for thrown volleys only; new for a spin. 15 lashes in 7 seconds at most | S | 2 | Original | - |
+| VOI-WHP-M-1 | Hold Dragged Under to stay under the floor for up to 2 seconds, with the enemies you took along. Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to come up | Dragged Under (Movement) | - | PARTIAL: leap_held_sink_seconds (Barrow Leap) works for leaps only; new for a blink, and the enemies hidden with the player. Enemies must come back when the player dies, leaves the floor or is moved | M | 1 | Original | - |
+| VOI-WHP-S-1 | The arms of Snatch bring what they seize to your feet instead of to the point | Snatch (Special) | - | NEW: a row stat that lets the pull go to where the skill is cast from; Collapse's pull does that | S | 4 | Original | - |
+| VOI-WHP-S-2 | The arms of Snatch stay at the point for 5 seconds and seize the next enemy that comes within 3 meters of it as well, once | Snatch (Special) | - | NEW: a trap left by the skill. Snare Line is the model | M | 3 | Original | - |
+
+### Warhammer
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-HAM-P-1 | When Weight ends, every enemy within 6 meters is dragged to your feet and knocked down for 1 second | Weight (Support) | - | PARTIAL: the event at a skill's end exists; new: a pull and a knockdown as what it does | S | 3 | Original | - |
+| VOI-HAM-H-1 | Fault's second blow lands where you stand by then, not where the first one landed | Fault (Heavy) | You strike, walk, and strike again | PARTIAL: StrikesAgainAfter keeps the place; new: a row stat that takes the player's place | S | 3 | Original | - |
+| VOI-HAM-H-2 | Just before Fault's second blow, every enemy within 6 meters of its place is dragged 3 meters toward it | Fault (Heavy) | - | NEW: a pull before the repeated blow; the pull itself exists. The 5 second rule halves it when Fault is used again and again | S | 3 | Original | - |
+| VOI-HAM-U-1 | After it lands, the moon rolls on 10 meters, away from you: it pushes every enemy in its way along and strikes each once for 150% weapon damage | Fallen Moon (Ultimate) | - | NEW: a rolling body. Shockwave Leap's ploughing charge and the charge that carries enemies are the models. Needs an effect of its own | M | 2 | Original | - |
+| VOI-HAM-M-1 | Hold Gravity Drop to hang above the point for up to 1.5 seconds: every enemy within 8 meters of it is drawn toward it at 3 meters a second until you let go and fall | Gravity Drop (Movement) | - | PARTIAL: leap_held_sink_seconds (Barrow Leap) holds a leap before it starts; new: the hold at the top, with pulling ground below | M | 2 | Original | - |
+| VOI-HAM-S-1 | Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a second | Dent (Special) | - | PARTIAL: GroundPullSpeed exists as a parameter of the skill's row; new: a row stat that raises it | S | 4 | Original | - |
+| VOI-HAM-S-2 | Using Dent inside your own dent makes that dent 1 meter wider, up to 8 meters, and starts its 5 seconds again | Dent (Special) | - | NEW: widen ground that stands. The new blow strikes as wide as the dent has become | S | 2 | Original | - |
+
+### All (aura)
+
+| ID | Enchantment (player sentence) | Skill | Remark | Status | Size | Wt | Source | Passive flag |
+|---|---|---|---|---|---|---|---|---|
+| VOI-ALL-A-1 | The first time an enemy within Feeding Dark falls below half of its health, you get half of what its death gives. A Boss pays as before | Feeding Dark (Aura) | Approved with the question whether wounds should pay too: yes, and halved if it proves too strong in play | PARTIAL: the aura already counts a Boss's lost health; new: one mark on each other enemy | S | 2 | Original | Classes paid for deaths |
+| VOI-ALL-A-2 | Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use | Feeding Dark (Aura) | Ground skills such as Gravity Well too | PARTIAL: Cold Blood and Butcher's Heat lengthen themselves on kills; new: from the aura, for any Support skill | S | 2 | Original | Classes paid for deaths |
 
 ## The stories: one GitHub issue per weapon type and damage type
 

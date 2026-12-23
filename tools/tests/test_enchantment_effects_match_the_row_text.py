@@ -1417,8 +1417,10 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
 #: AND 1048 OVER THE SAME 828 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): the two Fervour decay enchantments gain a row for
 #: its kind of decay, hunger.
-AUTHORED_ROWS = 1048
-AUTHORED_ENCHANTMENTS = 828
+#: AND 1055 OVER 834 SINCE THE FIRST SIX ENCHANTMENTS FOR SINGLE VOID SKILLS
+#: (`tools/apply_void_skill_enchantments_batch1_2026_12_23.py`, 2026-12-23): one effect row each but Pounce's two.
+AUTHORED_ROWS = 1055
+AUTHORED_ENCHANTMENTS = 834
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1962,6 +1964,11 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # Fervour of one": one more Reaper shares what one would reserve, so the two together reserve exactly that.
     ("Positive_Your_Shield_Charge_turns_to_follow_your_aim_as_i", "skill_range", 40.0),
     ("Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of", "summon_reserve_shared_with", 1.0),
+    # TWO OF THE FIRST SIX FOR SINGLE VOID SKILLS, 2026-12-23, whose sentences the owner approved word for word. "Comes back" is
+    # `shape_returns`' 1, on or off, as Thrown Axe's "returns" is. "The enemy goes mad" states no chance, so it happens every
+    # time, as Mercy Stroke's "kills outright" does: a chance of 100.
+    ("Positive_Lance_of_Nothing_turns_at_its_end_and_comes_back", "shape_returns", 1.0),
+    ("Positive_Rip_Away_tears_out_an_eye_the_enemy_goes_mad_fo", "madness_chance", 100.0),
 }
 
 

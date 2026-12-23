@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first six are written
+
+**SAID FIRST.** Six of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 53 need code and are
+not in the game.
+
+**THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
+changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread
+Whisper can turn its fear round; Feeding Dark can pay for wounds too, and pays half of that if it proves too strong in play.
+The lines, their weights and what each needs are in `docs/Skill_Enchantments.md`, section "Void". The weights were proposed by
+the session that wrote the lines and accepted by the coordinating session.
+
+**THE FIRST SIX NEED NO NEW CODE.** Each gives a Void skill a stat that another skill's enchantment already uses:
+
+| Skill | What it does | Stat | Its limit |
+|---|---|---|---|
+| Erasure | a full circle for 2 seconds after a movement skill ends | `melee_arc_full_circle`, with the condition | Reaping Arc's has 1 second |
+| Slip Out | 3 meters more for each kill | `charge_extends_per_kill_metres` 3 | 28 meters for the whole run, in the code |
+| Lance of Nothing | comes back, and goes on counting whom it struck | `shape_returns` 1 | five enemies counted, 100% more, as without it |
+| Anchor | the farthest enemy instead of the first | `projectile_hooks_furthest` 1 | the shot's own 14 meters |
+| Pounce | leaps on twice, and each landing holds | `movement_leap_chain_reach_metres` 8, `movement_leap_chain_leaps` 2 | each at 70% of the first, in the code |
+| Rip Away | the enemy goes mad | `madness_chance` 100 | 5 seconds between two madnesses, and no Boss |
+
+**THE NUMBERS** are first guesses. No number of these six is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read, and none of these six comes from it.
+
+**TESTS.** `Cataclysm.VoidSkillEnchantment.` wears each of the six from the game's own table, uses the skill, and has the same
+use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments_batch1.py` holds the workbook rows. The
+fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that both files use
+them.
+
+---
+
 ## 2026-12-23 — Traps and gadgets cast six more Ultimates, the words of both trees stand beside them, the Brute can be outrun, and smaller corrections
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed.
