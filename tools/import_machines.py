@@ -4,12 +4,15 @@
     copy the devices' .fbx files and device_*.png to game/Saved/Models/Devices
     python tools/run_editor_python.py --allow-rendering tools/import_machines.py
 
-This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. A set whose folder is not
-there is left as it is. `--allow-rendering` is required: without a renderer Unreal 5.9 compiles no material here.
+This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. `--allow-rendering` is
+required: without a renderer Unreal 5.9 compiles no material here.
+
+IT BRINGS IN EVERYTHING OR ENDS WITH AN ERROR. Before anything is written it looks whether a file from Blender is missing and
+whether anything it makes is there already. At its end it compares each model's size with the .fbx file's (`tools/fbx_size.py`).
 
 THE FILES IT MAKES are named in `CataclysmMinionBodiesWar.cpp` and `CataclysmMinionBodiesCommon.cpp`:
-`/Game/Models/War/SM_War_<Machine>_<part>` and `/Game/Models/Devices/SM_Device_<part>`. **Remove a material before it is made
-again**, as `tools/generate_stone_material.py` says: this refuses to run over one. A model is brought in over the old one.
+`/Game/Models/War/SM_War_<Machine>_<part>` and `/Game/Models/Devices/SM_Device_<part>`. **To make them again, remove the two
+folders first.**
 
 NOTHING HERE COMES FROM AN ART PACK. The models and pictures are the project's own, made in Blender.
 
@@ -22,8 +25,12 @@ blue, where it glows, and that glow takes the colour of the skill inside (`FCata
 from __future__ import annotations
 
 import pathlib
+import sys
 
 import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fbx_size  # noqa: E402  its folder has to be known first
 
 WAR = "/Game/Models/War"
 DEVICES = "/Game/Models/Devices"
@@ -43,6 +50,8 @@ MACHINES = {
 HAND_DEVICES = {"IronJaw": "frame plate jaw_left jaw_right", "LanternStaff": "staff cage"}
 #: How far the free end of the cloth swings, in cm.
 CLOTH_SWINGS_CM = 9.0
+#: How far a side of a model may lie from where the .fbx file has it.
+MAY_DIFFER_CM = 1.0
 
 #: Where the files from Blender are laid. Git ignores the folder.
 FROM = pathlib.Path(__file__).resolve().parents[1] / "game" / "Saved" / "Models"
@@ -196,13 +205,14 @@ def model(file, place, begins, wears):
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     made = bring(file, place, f"{begins}{file.stem}", ui, unreal.FbxFactory())
+    # MEASURED BEFORE THE CLOTH'S BOX IS MADE LARGER.
+    box = made.get_bounding_box()
     made.set_material(0, wears)
     if file.stem in CLOTH:
         # IT MOVES OUT OF ITS OWN BOX, and must not be left out at the screen's edge for that.
         for side in ("positive_bounds_extension", "negative_bounds_extension"):
             made.set_editor_property(side, unreal.Vector(CLOTH_SWINGS_CM, CLOTH_SWINGS_CM, CLOTH_SWINGS_CM))
     assets.save_loaded_asset(made)
-    box = made.get_bounding_box()
     say(f"{file.stem}: {made.get_num_triangles(0)} triangles, from {box.min.x:.1f} {box.min.y:.1f} {box.min.z:.1f} "
         f"to {box.max.x:.1f} {box.max.y:.1f} {box.max.z:.1f}")
     return box
@@ -212,34 +222,54 @@ def names(sets):
     return [f"{thing}_{part}" for thing, parts in sets.items() for part in parts.split()]
 
 
-def files_of(folder, wanted):
-    """The models of these names in the folder, which may hold others too."""
-    found = [folder / f"{name}.fbx" for name in wanted]
-    missing = [one.name for one in found if not one.exists()]
-    if missing:
-        raise RuntimeError(f"{folder} does not hold {missing}")
-    return found
+def sources(folder, begins, third, wanted):
+    """Every file from Blender for one set."""
+    return [folder / f"{begins}_{name}.png" for name in ("colour", "normal", third)] + [folder / f"{name}.fbx" for name in wanted]
+
+
+def made_from(place, begins, third, model_begins, wanted, materials):
+    """Everything that is made for one set."""
+    prefix = "War" if begins == "war" else "Devices"
+    names_of_all = [f"T_{prefix}_{name}" for name in ("colour", "normal", third)] + [f"{model_begins}{name}" for name in wanted]
+    return [f"{place}/{name}" for name in names_of_all + list(materials)]
+
+
+def differs(file, box):
+    """What is wrong with a model's size, or nothing."""
+    low, high = fbx_size.in_unreal(*fbx_size.corners(file))
+    is_low, is_high = (box.min.x, box.min.y, box.min.z), (box.max.x, box.max.y, box.max.z)
+    if max(abs(one - other) for one, other in zip(low + high, is_low + is_high, strict=True)) <= MAY_DIFFER_CM:
+        return None
+    return f"{file.stem} reaches from {is_low} to {is_high}, and in its .fbx file from {low} to {high}"
 
 
 def main():
     war, devices = FROM / "War", FROM / "Devices"
-    if not war.is_dir() and not devices.is_dir():
-        raise RuntimeError(f"neither {war} nor {devices} is there")
-    if war.is_dir():
-        made = pictures(war, WAR, "war", "orm")
-        hard, soft = war_material(made, cloth=False), war_material(made, cloth=True)
-        boxes = {file.stem: model(file, WAR, "SM_War_", soft if file.stem in CLOTH else hard) for file in files_of(war, names(MACHINES))}
-        bolt = boxes["Ballista_bolt"]
-        if not 165.0 < bolt.max.x - bolt.min.x < 178.0:
-            raise RuntimeError(f"the Ballista's bolt is not 171 cm long along x: {bolt}")
-        # THE LEFT WING IS THE ONE TOWARD -Y in Unreal, as the table has it. Mirrored, every machine would be.
-        if boxes["ShieldWall_left"].max.y > 12.0 or boxes["ShieldWall_right"].min.y < -12.0:
-            raise RuntimeError(f"the shield wall came in mirrored: {boxes['ShieldWall_left']}")
-    if devices.is_dir():
-        wears = device_material(pictures(devices, DEVICES, "device", "rough_shade_glow"))
-        for file in files_of(devices, names(HAND_DEVICES)):
-            model(file, DEVICES, "SM_Device_", wears)
-    say("done")
+    machines, hand_devices = names(MACHINES), names(HAND_DEVICES)
+    files = sources(war, "war", "orm", machines) + sources(devices, "device", "rough_shade_glow", hand_devices)
+    if missing := [str(one) for one in files if not one.is_file()]:
+        raise RuntimeError(f"{len(missing)} files from Blender are missing, and nothing was made: {missing}")
+    makes = made_from(WAR, "war", "orm", "SM_War_", machines, ("M_War", "M_War_Cloth")) + made_from(
+        DEVICES, "device", "rough_shade_glow", "SM_Device_", hand_devices, ("M_Devices",))
+    if there := [one for one in makes if assets.does_asset_exist(one)]:
+        raise RuntimeError(f"{len(there)} of {len(makes)} are there already, and nothing was made: {there}")
+
+    made = pictures(war, WAR, "war", "orm")
+    hard, soft = war_material(made, cloth=False), war_material(made, cloth=True)
+    wears = device_material(pictures(devices, DEVICES, "device", "rough_shade_glow"))
+    wrong = []
+    for name in machines:
+        file = war / f"{name}.fbx"
+        wrong.append(differs(file, model(file, WAR, "SM_War_", soft if name in CLOTH else hard)))
+    for name in hand_devices:
+        file = devices / f"{name}.fbx"
+        wrong.append(differs(file, model(file, DEVICES, "SM_Device_", wears)))
+    # AFTER ALL OF THEM, so that one run names every model that came in wrong. Mirrored, a wing of the shield wall would be.
+    if wrong := [one for one in wrong if one]:
+        raise RuntimeError(f"{len(wrong)} models are not as large as in their files: {'; '.join(wrong)}")
+    if lost := [one for one in makes if not assets.does_asset_exist(one)]:
+        raise RuntimeError(f"not made: {lost}")
+    say(f"done: {len(makes)} files made, {len(machines) + len(hand_devices)} models as large as Blender made them")
 
 
 if __name__ == "__main__":

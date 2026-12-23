@@ -15,6 +15,9 @@ namespace CataclysmMinionBodiesWarFile
 	constexpr float StakesStandOffCm = 100.0f;
 	constexpr float StakesComeFromBehindCm = 34.0f;
 	constexpr float StakesComeFromBelowCm = 112.0f;
+	constexpr float StakesRiseInSeconds = 0.1f;
+	/** When they sink back, counted from the strike. */
+	constexpr float StakesSinkBackAfterSeconds = 0.8f;
 
 	/** One stake of five, leaning in toward the enemy. */
 	FCataclysmBodyPart Stake(const TCHAR* Mesh, int32 Index)
@@ -25,7 +28,8 @@ namespace CataclysmMinionBodiesWarFile
 				.OpenTurned = Leans,
 				.ClosedMoved = Leans.RotateVector(FVector(-StakesComeFromBehindCm, 0.0f, -StakesComeFromBelowCm)),
 				.SetOff = ECataclysmBodyPartSetOff::RisesRoundTheEnemy,
-				.SetOffSeconds = 0.1f};
+				.SetOffSeconds = StakesRiseInSeconds,
+				.SetOffHolds = StakesSinkBackAfterSeconds - StakesRiseInSeconds};
 	}
 }
 
@@ -86,13 +90,14 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("StakePlate_plate"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .ClosedTurned = FRotator(-9.0f, 0.0f, 0.0f),
 		 .Lasts = 0.1f},
 		Stake(Stakes[0], 0), Stake(Stakes[1], 1), Stake(Stakes[2], 2), Stake(Stakes[0], 3), Stake(Stakes[1], 4)};
+	// THE FIRST TO CROSS RIPS BOTH PEGS OUT, AND WHERE THE WIRE STAYS THE PEGS HOLD. How far apart they stand is the skill's.
 	static const FCataclysmBodyPart GutWire[] = {
 		{.Mesh = CATACLYSM_WAR("GutWire_peg1"), .OpenAt = FVector(0.0f, 150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f), .Lasts = 0.1f,
 		 .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 0.0f, 80.0f), .SetOffSeconds = 0.2f},
 		{.Mesh = CATACLYSM_WAR("GutWire_peg2"), .OpenAt = FVector(0.0f, -150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f),
 		 .Starts = 0.06f, .Lasts = 0.1f, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 0.0f, -80.0f), .SetOffSeconds = 0.2f},
 		{.Mesh = CATACLYSM_WAR("GutWire_wire"), .OpenAt = FVector(0.0f, 0.0f, 80.0f), .ClosedMoved = FVector(0.0f, 0.0f, -60.0f),
-		 .Starts = 0.14f, .Lasts = 0.08f, .SetOff = ESetOff::Hidden},
+		 .Starts = 0.14f, .Lasts = 0.08f, .SetOff = ESetOff::Hidden, .bLongAsTheWire = true},
 	};
 	// THE LID IS LIFTED A LITTLE ONCE THE MINE IS ARMED, as the page says.
 	static const FCataclysmBodyPart Mine[] = {
@@ -195,7 +200,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.TypeName = TEXT("SpikeTrap"), .Parts = SpikePost},
 		{.TypeName = TEXT("BoltTurret"), .Parts = BoltTurret, .RocksBackCm = 5.0f, .RocksForSeconds = 0.3f},
 		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f},
-		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire},
+		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire, .WireHalfCm = 150.0f},
 		{.SkillRow = TEXT("War_Dagger_Special"), .TypeName = ATrap, .Parts = Mine},
 		{.SkillRow = TEXT("War_Dagger_Ultimate"), .TypeName = ATrap, .Parts = KnifePot, .EndSeconds = 0.8f},
 		{.SkillRow = TEXT("War_Dagger_Movement"), .TypeName = ATrap, .Parts = BladeTrap, .HeadSpinsDegrees = 360.0f},

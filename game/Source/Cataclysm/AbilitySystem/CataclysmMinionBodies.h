@@ -44,7 +44,10 @@ enum class ECataclysmBodyPartSetOff : uint8
 	Moves,
 	/** The same, and then it is hidden: the skill's effect goes on from there. */
 	MovesAndIsHidden,
-	/** Not seen until then. It opens where the enemy that set the trap off stands, `OpenAt` counted from that enemy's foot. */
+	/**
+	 * Not seen until then. It opens where the enemy that set the trap off stands, `OpenAt` counted from that enemy's foot,
+	 * and after `SetOffHolds` it goes back to where it came from and is seen no more.
+	 */
 	RisesRoundTheEnemy,
 };
 
@@ -67,11 +70,16 @@ struct CATACLYSM_API FCataclysmBodyPart
 	ECataclysmBodyPartJob Job = ECataclysmBodyPartJob::Stands;
 	ECataclysmBodyPartOpens Opens = ECataclysmBodyPartOpens::AsPlaced;
 	ECataclysmBodyPartSetOff SetOff = ECataclysmBodyPartSetOff::Stays;
-	/** Where it goes as the trap goes off, how long it takes, and how long it stays there; below nought for good. */
+	/**
+	 * Where it goes as the trap goes off, how long it takes, and how long it stays there; below nought for good. FOR GOOD IT
+	 * ONLY MOVES WHERE THE TRAP IS USED UP: one that stays for each enemy keeps that part in its place, as Gut Wire's pegs hold.
+	 */
 	FVector SetOffMoved = FVector::ZeroVector;
 	FRotator SetOffTurned = FRotator::ZeroRotator;
 	float SetOffSeconds = 0.1f;
 	float SetOffHolds = -1.0f;
+	/** Whether it is drawn out to the length of its trap's wire (`FCataclysmMinionBody::WireHalfCm`). */
+	bool bLongAsTheWire = false;
 	/** Whether its material's light takes the colour of the skill inside (`FCataclysmMinionBodies::LightParameter`). */
 	bool bLightOfTheSkill = false;
 
@@ -134,6 +142,12 @@ struct FCataclysmMinionBody
 	float HeadSpinsDegrees = 0.0f;
 	float HeadSpinsInSeconds = 0.25f;
 
+	/**
+	 * How far from the middle the ends of its wire stand in the models, along Y. Nought for what is no wire. Every part's place
+	 * along Y is then moved out or in, so that the ends stand where the wire that sets it off ends (`ACataclysmMinion::WireEnds`).
+	 */
+	float WireHalfCm = 0.0f;
+
 	/** How long its end is seen when it is destroyed. At most `ACataclysmBodyRemains::MostSeconds`. */
 	float EndSeconds = 0.6f;
 
@@ -168,7 +182,14 @@ struct CATACLYSM_API FCataclysmBodyPose
 	/** Below it, its shot is away. */
 	double ShotIsBackAt = Never;
 	double WentOffAt = Never;
+	/** When what its trap's going off had taken away began to open again. */
+	double BackAt = Never;
 	bool bArmed = false;
+	/** Its trap went off for one enemy and stays for the next. */
+	bool bStays = false;
+
+	/** How long its wire is beside the model's. */
+	float WireLength = 1.0f;
 
 	/** The world's directions: of the machine, of its head, and of its head before its trap went off. */
 	float StandYaw = 0.0f;
@@ -185,12 +206,19 @@ struct CATACLYSM_API FCataclysmBodyPose
 	bool Moves(const FCataclysmMinionBody& Body, double Time) const;
 
 	/**
+	 * Its trap is live again: what had gone opens as it did when it was placed, the first part of it at once.
+	 */
+	void IsBack(const FCataclysmMinionBody& Body, double Time);
+
+	/**
 	 * The same machine folding up again, begun at nought: what opened last shuts first. For one whose time has run out.
 	 * `OutSeconds` is how long that takes.
 	 */
 	FCataclysmBodyPose FoldingUp(const FCataclysmMinionBody& Body, float& OutSeconds) const;
 
 private:
+	/** Whether a part is not where it was once its trap has gone off. */
+	bool LeavesItsPlace(const FCataclysmBodyPart& Part) const;
 	FTransform OwnPlaceOf(const FCataclysmBodyPart& Part, double Time) const;
 	FTransform HeadPlace(const FCataclysmMinionBody& Body, const FCataclysmBodyPart& Head, double Time) const;
 };
@@ -219,8 +247,8 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	/** The row that fits best, or null. */
 	static const FCataclysmMinionBody* Find(FName SkillRow, const FString& TypeName, FName DamageType);
 
-	/** The same, for a minion as it stands. */
-	static const FCataclysmMinionBody* For(const ACataclysmMinion& Minion);
+	/** The same, for a minion as it stands, or as one that this skill placed. */
+	static const FCataclysmMinionBody* For(const ACataclysmMinion& Minion, FName AsPlacedBy = NAME_None);
 
 	/** The damage type of the skill inside a trap or a gadget; none for any other minion. */
 	static FName DamageTypeInside(const ACataclysmMinion& Minion);

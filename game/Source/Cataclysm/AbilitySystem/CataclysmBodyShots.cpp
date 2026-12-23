@@ -5,9 +5,12 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -27,6 +30,7 @@
 #include "GameplayTagContainer.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -70,6 +74,10 @@ namespace CataclysmBodyShots
 		Minion,
 		/** A trap that holds the skill `Skill`, of the damage type `Name`. */
 		Trap,
+		/** The same, worn by the player. */
+		WornTrap,
+		/** A gadget made of the skill of the Special slot of the weapon `Skill`, of the damage type `Name`, cast by its own clock. */
+		GadgetOfTheSlot,
 		/** No minion: an empty actor with the body that names `Skill` and `Name`. */
 		Thing,
 	};
@@ -134,7 +142,11 @@ namespace CataclysmBodyShots
 				{TEXT("others"), Others},
 				{TEXT("things"), Things},
 				{TEXT("film"), Moving, 800.0f, /*bFilm=*/true},
-				{TEXT("cost"), {}, 1200.0f, false, /*bCost=*/true}};
+				{TEXT("cost"), {}, 1200.0f, false, /*bCost=*/true},
+				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
+				{TEXT("worn_and_echo"),
+				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
+				 500.0f}};
 	}
 
 	struct FRun
@@ -282,7 +294,29 @@ namespace CataclysmBodyShots
 	{
 		const FVector Foot = Run.Middle + FVector(Stand.At, 0.0);
 		ACataclysmPlayerCharacter* const Player = Run.Player.Get();
-		if (Stand.Made == EMade::Trap)
+		if (Stand.Made == EMade::GadgetOfTheSlot)
+		{
+			// AS A WORN ITEM TURNS THE SLOT INTO ONE.
+			UCataclysmAbilitySystemComponent* const System =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+			UCataclysmWeaponSlotsComponent* const Slots = Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+			if (!System || !Slots)
+			{
+				return nullptr;
+			}
+			Slots->SetDamageType(Stand.Name);
+			Slots->EquipWeaponType(Stand.Skill);
+			FCataclysmStatModifier Turns;
+			Turns.Bucket = ECataclysmStatBucket::Flat;
+			Turns.Source = ECataclysmModifierSource::Enchantment;
+			Turns.Value = 1.0f;
+			Turns.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Slot.Special"), /*ErrorIfNotFound=*/false));
+			TMap<FName, FCataclysmStatInputs> Stats;
+			Stats.FindOrAdd(FName(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat)).Modifiers.Add(Turns);
+			System->SetStatInputs(MoveTemp(Stats));
+			return ACataclysmMinion::PlaceSkillGadget(Player, ECataclysmAbilitySlot::Special, Foot);
+		}
+		if (Stand.Made == EMade::Trap || Stand.Made == EMade::WornTrap)
 		{
 			// AS A SKILL THAT PLACES ITS OWN TRAP HANDS IT OVER.
 			FCataclysmWeaponSkill Row;
@@ -296,8 +330,19 @@ namespace CataclysmBodyShots
 			Row.Params.RadiusCm = 100.0f;
 			Row.Params.AngleDegrees = 360.0f;
 			Row.Params.TrapTriggerRadiusCm = 100.0f;
+			if (Row.RowName == FName(TEXT("War_Dagger_Heavy")))
+			{
+				// AS ITS ROW LAYS IT: a wire, 1.25 m to each side.
+				Row.Params.bTrapIsAWire = true;
+				Row.Params.TrapTriggerRadiusCm = 125.0f;
+			}
 			Row.Params.TrapArmingSeconds = 0.6f;
-			return ACataclysmMinion::PlaceRowTrap(Player, Row, Foot, /*bReservesFervour=*/false);
+			ACataclysmMinion* const Trap = ACataclysmMinion::PlaceRowTrap(Player, Row, Foot, /*bReservesFervour=*/false);
+			if (Trap && Stand.Made == EMade::WornTrap)
+			{
+				Trap->WearOn(Player, /*RearmSeconds=*/3.0f);
+			}
+			return Trap;
 		}
 		if (Stand.Made == EMade::Minion)
 		{

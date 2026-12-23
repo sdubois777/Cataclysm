@@ -12,6 +12,7 @@
 
 class ACataclysmMinion;
 class UAnimSequence;
+struct FCataclysmWeaponSkill;
 class USkeletalMeshComponent;
 class UPrimitiveComponent;
 class UStaticMeshComponent;
@@ -58,6 +59,14 @@ public:
 	static constexpr float AskAgainSeconds = 0.25f;
 	static constexpr int32 AsksAtMost = 40;
 
+	/** How long after it went off a trap that stays for each enemy is seen live again. */
+	static constexpr float LiveAgainSeconds = 0.35f;
+
+	/** A trap the player wears: how large it is then, and how far beside the bone of the hips it hangs. */
+	static constexpr float WornSize = 0.3f;
+	static constexpr float WornBesideCm = 16.0f;
+	static const FName WornOnBone;
+
 	UCataclysmMinionBodyComponent();
 
 	/** Gives a minion just made its body, on the next tick. A machine stands turned by `FacingYaw`. */
@@ -81,6 +90,10 @@ public:
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
 	/** Put back by a save: it is shown as it stands, without unfolding or rising again. */
 	static void StandsAlready(const ACataclysmMinion& Minion);
+	/** A minion just made looks like one this skill placed. A PICTURE ONLY: `SummoningSkillRow`, which its blows credit, stays. */
+	static void LooksAsPlacedBy(const ACataclysmMinion& Minion, FName SkillRow);
+	/** What a trap or a gadget holds. When its damage type is another than before, so are the light and the body. */
+	static void Holds(const ACataclysmMinion& Minion, const FCataclysmWeaponSkill& Skill);
 	//~
 
 	/** Chooses and makes the body, or asks again later. Called a tick after `Give`; a test may call it at once. */
@@ -116,7 +129,16 @@ private:
 	/** The foot of what wears it, in the world. */
 	FVector Foot() const;
 	void ShowTheCone(bool bShown) const;
+
+	/** Which way it faces, how long its wire is and where the floor under it lies: all that is known once it is placed. */
+	void ReadHowItIsPlaced();
+	/** Where the static parts stand, in the world. */
+	FVector StandsAt();
 	void MakeParts();
+	/** At the right hip of the player who wears the trap, small. False for one that nobody wears. */
+	bool HangOnItsWearer();
+	/** What went off with the trap is back. */
+	void IsBack();
 	void MakeSkeletal();
 	void End(ECataclysmBodyEnd How);
 
@@ -142,7 +164,17 @@ private:
 
 	FCataclysmBodyPose Pose;
 
-	/** What another thing than a minion is found by in the table, and where it stands. */
+	/**
+	 * The surface under a trap, looked for once. A TRAP IS PLACED AT ITS PLAYER'S MIDDLE AND FALLS, and is seen on the floor from
+	 * its first frame. Once it has landed it is followed wherever it goes. Unset for anything else, and where no floor is found.
+	 */
+	TOptional<double> FloorZ;
+	bool bLanded = false;
+
+	/** The damage type its light shows. */
+	FName LightOf;
+
+	/** What another thing than a minion is found by in the table, and where it stands. For a minion, `LooksAsPlacedBy`. */
 	FName GivenSkillRow;
 	FName GivenTypeName;
 	FVector GivenFootAt = FVector::ZeroVector;
@@ -171,5 +203,6 @@ private:
 	FTimerHandle AskAgain;
 	FTimerHandle Stepping;
 	FTimerHandle NextStrike;
+	FTimerHandle LiveAgain;
 	FDelegateHandle Moving;
 };

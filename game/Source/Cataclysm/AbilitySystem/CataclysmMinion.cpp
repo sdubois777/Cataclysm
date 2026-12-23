@@ -1824,6 +1824,7 @@ bool ACataclysmMinion::StepItsAura(const FCataclysmWeaponSkill& Held)
 		}
 	}
 	++SkillGadgetCastsMade;
+	UCataclysmMinionBodyComponent::Strikes(*this, /*Target=*/nullptr);
 	bSkillGadgetHasCast = true;
 	LastSkillGadgetCastAtAgeSeconds = Age;
 
@@ -2120,6 +2121,7 @@ bool ACataclysmMinion::StepSkillGadget()
 	{
 		EndItsAura();
 		AurasRow = Holds.RowName;
+		UCataclysmMinionBodyComponent::Holds(*this, Holds);
 	}
 	if (bHoldsASkill && HeldAsAnAura(Holds))
 	{
@@ -3714,6 +3716,7 @@ ACataclysmMinion* ACataclysmMinion::LeaveScrapTrapOf(const ACataclysmMinion* Gon
 		Scrap->TypeTags.AddTag(Trap);
 	}
 	Scrap->bIsScrapTrap = true;
+	UCataclysmMinionBodyComponent::LooksAsPlacedBy(*Scrap, Gone->SummoningSkillRow);
 	Scrap->SkillGadgetSlot = Gone->SkillGadgetSlot;
 	// AND WHAT A BOLTED GADGET HELD, so its scrap trap's shot fires the whole list (V5c, BT3).
 	Scrap->BoltedAttacks = Gone->BoltedAttacks;
@@ -6020,7 +6023,10 @@ bool ACataclysmMinion::StepSkillTrap()
 	}
 
 	// AND TOUCH OFF'S TRAP ONLY BY AN ENEMY THAT BURNS (2026-12-23): the others walk over it.
-	if (FCataclysmWeaponSkill Holds; SkillTrapsSkill(Holds) && NeedsABurningEnemy(Holds))
+	FCataclysmWeaponSkill Holds;
+	const bool bHoldsASkill = SkillTrapsSkill(Holds);
+	UCataclysmMinionBodyComponent::Holds(*this, Holds);
+	if (bHoldsASkill && NeedsABurningEnemy(Holds))
 	{
 		Near.RemoveAll([](const AActor* One) { return !Burns(One); });
 	}
