@@ -9159,7 +9159,7 @@ void UCataclysmSelfBuffSkill::SwallowAShot()
 		return;
 	}
 	const float SentWith = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Nearest->GetOwner()))
-		* Nearest->DamagePercent / 100.0f;
+		* Nearest->DamagePercentOfAHit() / 100.0f;
 	Nearest->EndCaughtByCoils();
 	LastSwallowedAt = Now;
 	++ShotsSwallowed;

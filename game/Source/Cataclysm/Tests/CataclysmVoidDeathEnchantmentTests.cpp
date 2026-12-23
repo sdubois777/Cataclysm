@@ -437,10 +437,10 @@ bool FCataclysmVoidAppetitePassesTest::RunTest(const FString&)
 	FLastVoidCreature PlainEaten(World, DeathWithoutTheRow + DeathMetres(2.0f, 0.0f));
 	FLastVoidCreature PlainNext(World, DeathWithoutTheRow + DeathMetres(5.0f, 0.0f));
 	const FString Swings(TEXT("Radius=3; Angle=90; MaxTargets=1"));
-	UCataclysmStrikeSkill* Swing = User.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Primary, Swings,
+	UCataclysmStrikeSkill* Swing = User.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::BasicAttack, Swings,
 		TEXT("Swing"));
 	UCataclysmStrikeSkill* PlainSwing =
-		Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Primary, Swings, TEXT("Swing"));
+		Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::BasicAttack, Swings, TEXT("Swing"));
 	UCataclysmSelfBuffSkill* Skill = User.GrantRow<UCataclysmSelfBuffSkill>(TEXT("Void_Fist_Support"));
 	UCataclysmSelfBuffSkill* PlainSkill = Plain.GrantRow<UCataclysmSelfBuffSkill>(TEXT("Void_Fist_Support"));
 	if (!TestTrue(TEXT("set-up: the skill is granted twice"), Skill && PlainSkill)
