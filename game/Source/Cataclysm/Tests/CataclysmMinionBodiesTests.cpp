@@ -1083,7 +1083,13 @@ bool FCataclysmBodiesSword::RunTest(const FString&)
 		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=0; LandsAtAim=1; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
 			 "GroundAilment=Bleed; DisarmsUntilRecalled=1"),
 		TEXT("War_Greatsword_Special"));
-	const ACataclysmPlantedWeapon* const Sword = Skill ? ACataclysmPlantedWeapon::HeldBy(Here.Player) : nullptr;
+	const ACataclysmPlantedWeapon* Sword = nullptr;
+	// THE ARM SWINGS FIRST: a player with a body throws at the end of the wind-up.
+	for (int32 Step = 0; Skill && !Sword && Step < 40; ++Step)
+	{
+		Here.Run(0.05f);
+		Sword = ACataclysmPlantedWeapon::HeldBy(Here.Player);
+	}
 	if (!TestNotNull(TEXT("set-up: a sword stands in the floor"), Sword))
 	{
 		return false;
