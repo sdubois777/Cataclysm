@@ -23,8 +23,9 @@ def open_grave(seed=57, size=1024):
     x, y = grid(size)
     broad, middle, fine = noise(rng, 6, size), noise(rng, 21, size), noise(rng, 75, size)
     # HOW FAR INSIDE THE RIM. The rim stays between 0.86 and 1.0 of what is struck, so that nobody stands safe on what looks fallen in.
-    into = 0.93 + 0.14 * (broad - 0.5) + 0.05 * (middle - 0.5) - np.hypot(x, y)
-    step = 0.13 + 0.12 * noise(rng, 9, size)
+    torn = 0.045 * (np.abs(2 * middle - 1) - 0.35) + 0.035 * (fine - 0.5)
+    into = 0.93 + 0.12 * (broad - 0.5) + torn - np.hypot(x, y)
+    step = 0.13 + 0.14 * noise(rng, 9, size) + 0.05 * (middle - 0.5)
     walls = 0.52 * smooth(0.0, 0.035, into) + 0.42 * smooth(0.0, 0.04, into - step)
     heaps = 0.20 * smooth(0.35, 0.8, noise(rng, 8, size)) * smooth(0.2, 0.5, into) + 0.10 * (middle - 0.5) + 0.07 * (fine - 0.5)
     depth = walls - heaps * smooth(0.0, 0.05, into)

@@ -124,7 +124,8 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     folder = ROOT / "game/Source/Cataclysm/AbilitySystem"
     header, code, shots = ((folder / name).read_text(encoding="utf-8")
                            for name in ("CataclysmDeathSign.h", "CataclysmDeathSign.cpp", "CataclysmDeathSignShots.cpp"))
-    signs = re.findall(r'"(\w+)": \("SM_Death_', SCRIPT)
+    # A SIGN NAMES ITS MATERIAL'S CODE after its model; another model of a sign names that sign.
+    signs = re.findall(r'"(\w+)": \("SM_Death_\w+", [A-Z]', SCRIPT)
     files, others = (code[code.index(f"{table}[] = "):].split("};")[0] for table in ("FFiles Files", "FOther Others"))
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.

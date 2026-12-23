@@ -80,7 +80,10 @@ def enchantments_of_skills_with_effects():
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)
         weapon, slot = rest.rsplit("_", 1)
-        asked[skill] = {f"Item.Weapon.{weapon.replace('_', '')}", f"Element.{damage}", f"Slot.{slot}"}
+        asked[skill] = {f"Element.{damage}", f"Slot.{slot}"}
+        # AN AURA IS EVERY WEAPON'S (`Death_All_Aura`), so its enchantments name none.
+        if weapon != "All":
+            asked[skill].add(f"Item.Weapon.{weapon.replace('_', '')}")
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
             if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 
