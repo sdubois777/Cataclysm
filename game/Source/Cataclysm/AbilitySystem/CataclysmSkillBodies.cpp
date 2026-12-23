@@ -4,6 +4,8 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
@@ -111,6 +113,73 @@ AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At
 		return nullptr;
 	}
 	return Ash;
+}
+
+AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType)
+{
+	UWorld* World = Of.GetWorld();
+	const USkeletalMeshComponent* Theirs = Of.GetMesh();
+	UMaterialInterface* Material = CataclysmSkillBodiesFile::Embers();
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, ECataclysmMovementPart::Start, 0);
+	UAnimSequence* Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : Of.OrdinarySwing();
+	if (!World || !Theirs || !Theirs->GetSkeletalMeshAsset() || !Material || !Clip)
+	{
+		return nullptr;
+	}
+	AActor* Figure = World->SpawnActor<AActor>();
+	if (!Figure)
+	{
+		return nullptr;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Figure);
+	Figure->SetRootComponent(Root);
+	Root->RegisterComponent();
+	const FVector Way = (Toward - Of.GetActorLocation()).GetSafeNormal2D();
+	Figure->SetActorLocationAndRotation(Of.GetActorLocation(), Way.IsNearlyZero() ? Of.GetActorRotation() : Way.Rotation());
+	Figure->SetLifeSpan(GhostSeconds);
+
+	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Figure);
+	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
+	const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+	Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(Of.GetActorLocation().Z) - Half);
+	Paint->SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(World->GetTimeSeconds()) + GhostSeconds * 0.55f);
+	Paint->SetScalarParameterValue(TEXT("FallsIn"), GhostSeconds * 0.45f);
+	const auto Dress = [Paint](UMeshComponent& Part)
+	{
+		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part.SetCanEverAffectNavigation(false);
+		Part.SetCastShadow(false);
+		Part.RegisterComponent();
+		for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+		{
+			Part.SetMaterial(Slot, Paint);
+		}
+	};
+	USkeletalMeshComponent* Look = NewObject<USkeletalMeshComponent>(Figure);
+	Look->SetupAttachment(Root);
+	Look->SetRelativeTransform(Theirs->GetRelativeTransform());
+	Look->SetSkeletalMeshAsset(Theirs->GetSkeletalMeshAsset());
+	Dress(*Look);
+	// AND WHAT IS IN ITS HANDS.
+	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
+	for (const UStaticMeshComponent* One : Held)
+	{
+		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible())
+		{
+			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
+			Copied->SetStaticMesh(One->GetStaticMesh());
+			Copied->SetupAttachment(Look, One->GetAttachSocketName());
+			Copied->SetRelativeTransform(One->GetRelativeTransform());
+			Dress(*Copied);
+		}
+	}
+	// AS LONG AS IT STANDS, and never slower than the clip was made.
+	const float From = Movement ? Movement->From : 0.0f;
+	const float Until = Movement && Movement->Until > 0.0f ? Movement->Until : Clip->GetPlayLength();
+	Look->PlayAnimation(Clip, /*bLooping=*/false);
+	Look->SetPosition(From, /*bFireNotifies=*/false);
+	Look->SetPlayRate(FMath::Max(1.0f, (Until - From) / GhostSeconds));
+	return Figure;
 }
 
 TArray<TWeakObjectPtr<UPrimitiveComponent>> FCataclysmSkillBodies::Hide(const ACharacter& Body)

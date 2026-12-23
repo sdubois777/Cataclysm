@@ -45,6 +45,9 @@ namespace CataclysmSkillMovementsDemonicFile
 		{TEXT("Demonic_Dagger_Special"), EPart::Start, COUNTESS("Ability_E"), EGoes::NotAcross, 0.0f, 0.45f, EHand::Both},
 		{TEXT("Demonic_Dagger_Special"), EPart::End, COUNTESS("Ability_Q"), EGoes::NotAcross, 0.10f, 0.0f, EHand::Both},
 
+		// SETTING A TRAP OR A GADGET DOWN, with any weapon.
+		{TEXT("Device"), EPart::End, OURS("Set_Down"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
 		// THE WARHAMMER, both hands on its shaft in every one (2026-12-23). The basic attack: a heavy swing down from the right
 		// shoulder, and a short one back up from the left hip.
 		{TEXT("Demonic_Warhammer_Basic"), EPart::Start, OURS("Hammer_Down"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},

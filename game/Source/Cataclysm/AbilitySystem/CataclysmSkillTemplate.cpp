@@ -466,6 +466,13 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck) c
 	}
 }
 
+namespace
+{
+	/** A gadget's shot is drawn as a greater one from half as much damage again: the overcharged shot does two to four times it. */
+	constexpr float GreaterShotIsSeenFrom = 1.5f;
+	constexpr float GreaterShotIsLargerBy = 1.7f;
+}
+
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 												const AActor* Body) const
 {
@@ -474,10 +481,30 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.Toward = Toward;
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Body;
-	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
+	// CAST BY A TRAP OR A GADGET, it does not follow the player's blade, and it takes its place among many cast in one frame.
+	const ACataclysmMinion* const Device = CastingDevice();
+	const bool bGreater = Device && FreeRepeatDamageShare >= GreaterShotIsSeenFrom;
+	Place.bFromADevice = Device != nullptr;
+	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
+	const ACataclysmPlayerCharacter* const Player = Device ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
 	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+	if (Device && DrawsItsOwnEffects())
+	{
+		// WHERE THE DEVICE STANDS, and not `CastOrigin`, which for a trap that strikes round its enemy is that enemy's place.
+		const FVector Top = Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5);
+		if (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment))
+		{
+			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward);
+		}
+		if (bGreater && (Moment == ECataclysmVisualMoment::Way || Moment == ECataclysmVisualMoment::Hit))
+		{
+			const bool bAtIt = Moment == ECataclysmVisualMoment::Way;
+			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceFlares, bAtIt ? Top : At, bAtIt ? Toward : At, 0.0f,
+												   GreaterShotIsLargerBy);
+		}
+	}
 
 	// AND WHAT IT DOES TO A BODY ITSELF: the user's falls to ash where it leaves, or flares, and a struck one keeps a wound.
 	const ACharacter* const Self = Cast<ACharacter>(Avatar());
@@ -500,7 +527,8 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs());
+		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs(),
+										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
 	}
 }
 
@@ -4279,6 +4307,11 @@ AActor* UCataclysmSkillTemplate::Avatar() const
 {
 	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
 	return Info ? Info->AvatarActor.Get() : nullptr;
+}
+
+const ACataclysmMinion* UCataclysmSkillTemplate::CastingDevice() const
+{
+	return bFreeRepeatHasOrigin ? Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()) : nullptr;
 }
 
 FVector UCataclysmSkillTemplate::CastOrigin() const

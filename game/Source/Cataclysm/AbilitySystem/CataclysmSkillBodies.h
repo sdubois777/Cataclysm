@@ -28,6 +28,14 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	/** A copy of `Of` that stands with its middle at `At` and falls to ash within `AshSeconds`. Null as `StandIn`. */
 	static AActor* FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType);
 
+	/**
+	 * A FIGURE OF EMBERS THAT MAKES THE USER'S OWN MOVEMENT FOR THIS SKILL TOWARD ANOTHER PLACE, where the user stands, and falls to ash as
+	 * it ends: the copy a dungeon's Echo Chamber makes of a skill (2026-12-23). The user's body neither turns nor moves for it.
+	 * Null when the body has no mesh or the skill no clip.
+	 */
+	static AActor* Ghost(const class ACataclysmPlayerCharacter& Of, const FVector& Toward, FName SkillRow, FName DamageType);
+	static constexpr float GhostSeconds = 0.9f;
+
 	/** Whether the user is drawn. A blink that flies hides what it wears and holds, and shows it again: only what was drawn before. */
 	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Hide(const ACharacter& Body);
 	static void Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden);

@@ -172,6 +172,20 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 |---|---|---|
 | **Conflagration** | A low ring of hellfire burns around you; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
 
+## What a trap or a gadget shows
+
+A skill cast by a trap or a gadget is drawn where the device stands, and nothing of it on the player's own body, blade or hands. One look
+for every skill, in the colours of its damage type (the rows named `Device` in `CataclysmSkillVisualsDemonic.cpp`).
+
+| What happens | What is seen |
+|---|---|
+| The device casts | The skill's own effects, from the device; and a flash with sparks toward the enemy when the skill draws nothing on the way. |
+| It gives the player a buff | Fire stamped out of the floor at the device, a line of it to the player, and small flames that climb the body once. |
+| An overcharged shot | A column of fire at the gadget and on what it strikes, and the blow drawn 1.7 times as large. |
+| A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
+| A shockwave arms traps | A thin ring and dust run out as far as it arms; each trap it arms flares. |
+| The player places it | The body bends down and sets it on the floor with the left hand. |
+
 ## What the skill enchantments change
 
 One line for each working enchantment of a skill that has effects of its own (`CataclysmSkillVisuals<type>.cpp`): "looks:" and what is different,

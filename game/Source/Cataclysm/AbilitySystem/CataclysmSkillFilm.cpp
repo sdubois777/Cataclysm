@@ -215,6 +215,19 @@ namespace CataclysmSkillFilm
 				{FStand{FAt(0.0, 180.0), -90.0f}, FStand{FAt(-160.0, -60.0), 0.0f}, FStand{FAt(700.0, 100.0), 180.0f}},
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 180.0)}},
 				TEXT("Positive_Upthrust_raises_a_5_meter_ring_of_rock_around_yo"));
+			// PLACED BY A TRAP OR A GADGET.
+			Add({TEXT("trap_support"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_support_ability_is_converted_into_a_placeab"));
+			Add({TEXT("gadget_heavy"), 4.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 60.0), 180.0f}, FStand{FAt(-60.0, 380.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_heavy_attack_is_converted_into_a_deployable"));
+			Add({TEXT("trap_ultimate"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 1.2f}},
+				TEXT("Positive_Your_ultimate_ability_is_converted_into_a_placea"));
 			// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself.
 			Sized(TEXT("break_the_world"), 2.2f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 			Sized(TEXT("crater"), 2.4f, ESlot::Movement, FAt(0.0, -420.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
@@ -280,6 +293,15 @@ namespace CataclysmSkillFilm
 				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-150.0, 250.0), 0.0f}, FStand{FAt(0.0, 420.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 260.0)}},
 				TEXT("Positive_Each_turn_of_Pyroclasm_carries_you_1_5_meters_to"));
+			// PLACED BY A TRAP OR A GADGET.
+			Add({TEXT("trap_heavy"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
+			Add({TEXT("gadget_special"), 4.8f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 160.0), 180.0f}, FStand{FAt(60.0, 480.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+				TEXT("Positive_Your_special_ability_is_converted_into_a_deploya"));
 			// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself. Emberhurl's ring is the width of its line.
 			Sized(TEXT("cleave"), 1.8f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 			Sized(TEXT("pyroclasm"), 4.2f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
@@ -330,6 +352,15 @@ namespace CataclysmSkillFilm
 			{FStand{FAt(160.0, 200.0), 180.0f}, FStand{FAt(-150.0, 330.0), 0.0f}},
 			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 260.0)}, FAct{1.9f, ESlot::Special, FAt(0.0, 260.0)}},
 			TEXT("Positive_Echo_places_its_after_image_where_you_aim_up_to"));
+		// PLACED BY A TRAP OR A GADGET: the user sets it down and walks away, and it strikes from where it stands.
+		Add({TEXT("trap_heavy"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+			{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
+		Add({TEXT("gadget_basic"), 4.6f, FAt(0.0, 0.0), FAt(0.0, 200.0)},
+			{FStand{FAt(170.0, 60.0), 180.0f}, FStand{FAt(-60.0, 380.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_basic_attack_is_converted_into_a_deployable"));
 		// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself.
 		{
 			FTake Take;
@@ -672,7 +703,7 @@ namespace CataclysmSkillFilm
 						Place.At = Place.Toward = One->GetActorLocation();
 						Place.Body = One.Get();
 						FCataclysmSkillVisuals::Play(Run.Player.Get(), Skill, ECataclysmVisualMoment::Hit, TEXT("Demonic"), Place);
-						FCataclysmSkillVisuals::BeginWound(*Run.Player, *One, Skill, TEXT("Demonic"));
+						FCataclysmSkillVisuals::BeginWound(*Run.Player, *One, Skill, TEXT("Demonic"), Run.Player->GetActorLocation());
 					}
 				}
 				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s, %s, %d struck: begun in %.3f ms of the game thread"), Row.Key,

@@ -116,6 +116,7 @@
 #include "Misc/ScopeExit.h"
 #include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Empire/CataclysmSeedMix.h"
 
 namespace
@@ -2166,6 +2167,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 				{
 					if (TrapKiller.IsValid())
 					{
+						// AS WIDE AS IT STRIKES, at the dead enemy (2026-12-23).
+						FCataclysmSkillVisuals::PlayForADevice(TrapKiller.Get(), ECataclysmVisualMoment::DeviceBursts, TrapKilledAt, TrapKilledAt,
+															   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);
 						UCataclysmSkillEffects::ExplodeForOverkill(TrapKiller.Get(), TrapKilled.Get(), TrapKilledAt,
 																   KillingBlowFigure, TrapKillExplosionShare,
 																   UCataclysmSkillEffects::KillingBlowExplosionRadiusCm);

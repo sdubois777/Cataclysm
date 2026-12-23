@@ -43,7 +43,9 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -15478,6 +15480,18 @@ namespace
 	}
 }
 
+namespace
+{
+	/** The player bends down and sets a trap or a gadget on the floor (2026-12-23). `End`, because a blow that still waits is not this one's. */
+	void ShowSettingDown(AActor* Player)
+	{
+		if (ACataclysmPlayerCharacter* const Body = Cast<ACataclysmPlayerCharacter>(Player))
+		{
+			Body->PlaySkillMovement(FName(FCataclysmSkillVisuals::Device), ECataclysmMovementPart::End);
+		}
+	}
+}
+
 bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
 {
 	const ECataclysmAbilitySlot Slot = SkillGadgetSlotNamedBy(SlotTag);
@@ -15514,7 +15528,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// there is no longer one per slot.
 	if (SkillGadgetMayBePlacedNow(Slot))
 	{
-		ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+		if (ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt)))
+		{
+			ShowSettingDown(Player);
+		}
 		return true;
 	}
 	// AND WITH NO ROOM, EVERY GADGET MOVES TO WHERE THE PLAYER AIMS (G1), keeping each one's health and clock, at the
@@ -15754,6 +15771,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
 	const ACataclysmMinion* Placed =
 		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
+	if (Placed)
+	{
+		ShowSettingDown(Player);
+	}
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();

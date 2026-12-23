@@ -86,7 +86,7 @@ namespace CataclysmSkillVisualsFile
 	}
 
 	/** Ends the oldest of an effect until one more may begin. False when none may: see `HowManyToEnd`. */
-	bool MakeRoomFor(const FCataclysmSkillVisual& Visual)
+	bool MakeRoomFor(const FCataclysmSkillVisual& Visual, bool bFromADevice = false)
 	{
 		TArray<FPlaying>& Now = Playing().FindOrAdd(FName(Visual.Path));
 		Now.RemoveAll([](const FPlaying& One) { return !One.Effect.IsValid() || !One.Effect->IsActive(); });
@@ -95,7 +95,8 @@ namespace CataclysmSkillVisualsFile
 		{
 			Began.Add(One.BeganInFrame);
 		}
-		const int32 End = FCataclysmSkillVisuals::HowManyToEnd(Began, Visual.MostAtOnce, GFrameCounter);
+		const int32 End = FCataclysmSkillVisuals::HowManyToEnd(
+			Began, bFromADevice ? FMath::Max(Visual.MostAtOnce, CataclysmSkillVisualRows::StruckAtOnce) : Visual.MostAtOnce, GFrameCounter);
 		for (int32 Index = 0; Index < End; ++Index)
 		{
 			Now[Index].Effect->DestroyComponent();
@@ -252,6 +253,9 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmDropRoll::EnemyDropTableAssetPath,
 			UCataclysmDropRoll::GoldTableAssetPath};
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
+	// AND WHAT A TRAP OR A GADGET SHOWS, which any weapon's skill may become.
+	const FName Devices(Device);
+	Files.Append(FilesOf(MakeArrayView(&Devices, 1)));
 	return Files;
 }
 
@@ -275,6 +279,26 @@ int32 FCataclysmSkillVisuals::HowManyToEnd(TConstArrayView<uint64> BeganInFrame,
 	return TooMany;
 }
 
+const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
+
+void FCataclysmSkillVisuals::PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+											float RadiusCm, float TimesAsLarge, const AActor* Body)
+{
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.TimesAsLarge = TimesAsLarge;
+	Place.Body = Body;
+	Place.bFromADevice = true;
+	Play(User, FName(Device), Moment, UCataclysmCastEffect::DamageTypeFor(User, FGameplayTag()), Place);
+}
+
+bool FCataclysmSkillVisuals::HasFor(FName SkillRow, ECataclysmVisualMoment Moment)
+{
+	return CataclysmSkillVisualsFile::HasAt(SkillRow, Moment);
+}
+
 float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
 {
 	float SizeCm = 0.0f;
@@ -287,7 +311,7 @@ float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, cons
 		SizeCm = static_cast<float>(FVector::Dist2D(Place.At, Place.Toward));
 		break;
 	case ECataclysmVisualSize::Body:
-		SizeCm = Place.Body ? Place.Body->GetSimpleCollisionHalfHeight() * 2.0f : 0.0f;
+		SizeCm = (Place.Body ? Place.Body->GetSimpleCollisionHalfHeight() * 2.0f : Visual.MadeSizeCm) * Place.TimesAsLarge;
 		break;
 	}
 	return SizeCm > 0.0f && Visual.MadeSizeCm > 0.0f ? SizeCm / Visual.MadeSizeCm : 1.0f;
@@ -325,7 +349,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		{
 			continue;
 		}
-		if (!MakeRoomFor(Visual))
+		if (!MakeRoomFor(Visual, Place.bFromADevice))
 		{
 			continue;
 		}
@@ -436,7 +460,7 @@ void FCataclysmSkillVisuals::BeginFlight(AActor* User, AActor& Shot, FName Skill
 				 StrikesToEachSideCm);
 }
 
-void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType)
+void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom)
 {
 	using namespace CataclysmSkillVisualsFile;
 	UWorld* World = User.GetWorld();
@@ -445,7 +469,8 @@ void FCataclysmSkillVisuals::BeginWound(const AActor& User, AActor& Struck, FNam
 		return;
 	}
 	FCataclysmVisualPlace Place;
-	const FVector ToUser = (User.GetActorLocation() - Struck.GetActorLocation()).GetSafeNormal2D();
+	// WHERE THE BLOW CAME FROM, which is not the user's place when a trap or a gadget struck it.
+	const FVector ToUser = (StruckFrom - Struck.GetActorLocation()).GetSafeNormal2D();
 	Place.At = Struck.GetActorLocation() + ToUser * Struck.GetSimpleCollisionRadius() * 0.7f + FVector(0.0f, 0.0f, 20.0f);
 	Place.Toward = Place.At + ToUser;
 	Place.Body = &Struck;

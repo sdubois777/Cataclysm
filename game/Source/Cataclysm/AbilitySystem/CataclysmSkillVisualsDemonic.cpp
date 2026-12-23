@@ -10,6 +10,11 @@ namespace CataclysmSkillVisualsDemonicFile
 	using CataclysmSkillVisualRows::StruckAtOnce;
 
 	// Our own, which `tools/generate_skill_effects.py` builds.
+	constexpr const TCHAR* DeviceStrike = TEXT("/Game/Effects/Systems/Skills/NS_Device_Strike.NS_Device_Strike");
+	constexpr const TCHAR* DeviceFlare = TEXT("/Game/Effects/Systems/Skills/NS_Device_Flare.NS_Device_Flare");
+	constexpr const TCHAR* DevicePull = TEXT("/Game/Effects/Systems/Skills/NS_Device_Pull.NS_Device_Pull");
+	constexpr const TCHAR* DeviceWave = TEXT("/Game/Effects/Systems/Skills/NS_Device_Wave.NS_Device_Wave");
+	constexpr const TCHAR* DeviceGiven = TEXT("/Game/Effects/Systems/Skills/NS_Device_Given.NS_Device_Given");
 	constexpr const TCHAR* DemonicLayer = TEXT("/Game/Effects/Systems/Skills/NS_Layer_Demonic.NS_Layer_Demonic");
 	constexpr const TCHAR* DemonicWay = TEXT("/Game/Effects/Systems/Skills/NS_Way_Demonic.NS_Way_Demonic");
 	constexpr const TCHAR* DemonicCut = TEXT("/Game/Effects/Systems/Skills/NS_Cut_Demonic.NS_Cut_Demonic");
@@ -69,6 +74,8 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float RuptureRadiusCm = 250.0f;
 	/** Echo's burst. OUR OWN since 2026-12-23: the pack's stayed 3 m wide however far Echo struck. */
 	constexpr float ReturnRadiusCm = 300.0f;
+	constexpr float PullRadiusCm = 500.0f;
+	constexpr float WaveRadiusCm = 1500.0f;
 	constexpr float RingRadiusCm = 500.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
@@ -144,6 +151,7 @@ namespace CataclysmSkillVisualsDemonicFile
 
 		// Groundbreaker: the stamp of a foot, and then every blow's crack throws up a little dust and embers.
 		{TEXT("Demonic_Warhammer_Support"), EMoment::While, DemonicThump, ESize::Body, NickBodyCm, 3},
+		{TEXT("Demonic_Warhammer_Support"), EMoment::Stamp, DemonicThump, ESize::Body, NickBodyCm, 3},
 		{TEXT("Demonic_Warhammer_Support"), EMoment::Ground, DemonicSplit, ESize::Radius, SplitRadiusCm, 4},
 
 		// THE GREATAXE, 2026-12-23: wide arcs of heavy, dark fire. Its basic attack is a dark red arc with a ragged edge, sparks out to
@@ -171,6 +179,15 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Emberhurl: the axe is a burning wheel, as wide as the line it strikes.
 		{TEXT("Demonic_Greataxe_Special"), EMoment::Flight, DemonicFlight, ESize::Radius, FlightRadiusCm, 6},
 		{TEXT("Demonic_Greataxe_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
+
+		// WHAT ANY TRAP OR GADGET SHOWS ITSELF, whatever skill it holds.
+		{TEXT("Device"), EMoment::DeviceStrikes, DeviceStrike, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Device"), EMoment::DeviceFlares, DeviceFlare, ESize::Body, NickBodyCm, 6},
+		{TEXT("Device"), EMoment::DevicePulls, DevicePull, ESize::Radius, PullRadiusCm, 6},
+		{TEXT("Device"), EMoment::DeviceWave, DeviceWave, ESize::Radius, WaveRadiusCm, 4},
+		{TEXT("Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
+		{TEXT("Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
+		{TEXT("Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

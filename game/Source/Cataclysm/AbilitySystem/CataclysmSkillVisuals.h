@@ -49,6 +49,24 @@ enum class ECataclysmVisualMoment : uint8
 	Rupture,
 	/** Round the user where the ground rises as a ring. */
 	Round,
+	// AND THOSE OF A TRAP OR A GADGET THAT CASTS THE SKILL, 2026-12-23: the user makes no movement then, so the device has to show it. All
+	// but the first are rows of `Device`, whatever the skill is.
+	/** Where a device gives the user a buff that the user would have stamped out of the ground. */
+	Stamp,
+	/** At a device that strikes with a skill whose own look is only on what it struck, toward that. */
+	DeviceStrikes,
+	/** At a gadget whose shot is a greater one, and on what that struck. */
+	DeviceFlares,
+	/** Round a trap that draws enemies in. */
+	DevicePulls,
+	/** Round a trap whose shockwave arms others, as far as it goes. */
+	DeviceWave,
+	/** Where an enemy that a trap killed bursts, as far as that strikes. */
+	DeviceBursts,
+	/** Along the line from a device to the user it gives a buff. */
+	DeviceGives,
+	/** On the user as that arrives. */
+	DeviceGiven,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -91,6 +109,10 @@ struct FCataclysmVisualPlace
 	bool bFromTheLeft = false;
 	/** Whether the left hand struck: left and right change places, and what rose still rises. */
 	bool bMirrored = false;
+	/** For what is sized by a body: a blow that does several times its damage is drawn larger. */
+	float TimesAsLarge = 1.0f;
+	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
+	bool bFromADevice = false;
 };
 
 /**
@@ -106,6 +128,16 @@ struct FCataclysmVisualPlace
  */
 struct CATACLYSM_API FCataclysmSkillVisuals
 {
+	/** What the rows of the looks any trap or gadget has are under. */
+	static const TCHAR* const Device;
+
+	/** Draws one of those, in the colours of the user's damage type. Nothing until its effects are loaded. */
+	static void PlayForADevice(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+							   float RadiusCm = 0.0f, float TimesAsLarge = 1.0f, const AActor* Body = nullptr);
+
+	/** Whether a skill has a look for this moment. */
+	static bool HasFor(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** Every row of the table. */
 	static TConstArrayView<FCataclysmSkillVisual> Table();
 
@@ -164,7 +196,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f);
 
 	/** Puts a skill's `Wound` effects on an enemy, one of each, and takes each off once the enemy no longer burns. */
-	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType);
+	static void BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType, const FVector& StruckFrom);
 
 	/** Lets each fade out, and empties the list. */
 	static void EndLasting(TArray<TWeakObjectPtr<UFXSystemComponent>>& Lasting);

@@ -2119,6 +2119,9 @@ protected:
 	/** Whether that is another place than the avatar's own. */
 	bool StartsElsewhere() const { return bFreeRepeatHasOrigin || StartsFrom.IsSet(); }
 
+	/** The trap or gadget, or other minion, that casts this use, or null: then the user's own body shows nothing of it (2026-12-23). */
+	const ACataclysmMinion* CastingDevice() const;
+
 	/** Have this use start from `Body`, or from the avatar for null. See `StartsFrom`. */
 	void StartFrom(AActor* Body);
 

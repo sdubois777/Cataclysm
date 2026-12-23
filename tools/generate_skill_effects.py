@@ -895,6 +895,71 @@ RETURN = {
                                  "speed": f"{OUT} * (200.0 + rand(560.0)) + float3(0, 0, 100.0 + rand(360.0))"},
     "Smoke": RUPTURE["Smoke"] | {"burst": 22, "at": f"{OUT} * (120.0 + rand(130.0)) + " + on_the_floor("40.0 + rand(30.0)")},
 }
+#: WHAT A TRAP OR A GADGET SHOWS ITSELF, 2026-12-23. The player makes no movement for its cast, so the device has to be seen doing it.
+#: IT STRIKES, for a skill that draws nothing between the user and the enemy: a flash at its top and sparks that leave it that way (+X).
+DEVICE_STRIKE = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (170, 170), "tall": (170, 170), "at": "float3(10, 0, 0)",
+              "follows": True, "colour": f"({FIRE} * 0.6 + 0.4) * 9.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Jet": {"material": "MI_FX_Flame", "burst": 9, "life": (0.16, 0.3), "wide": (26, 42), "tall": (70, 130), "at": "float3(15.0, 0.0, 0.0)",
+            "speed": "float3(420.0 + rand(260.0), (rand(2.0) - 1.0) * 90.0, (rand(2.0) - 1.0) * 50.0)", "follows": True, "drag": 4.0, "along": True,
+            "colour": f"{FIRE} * (0.9 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 22, "life": (0.2, 0.5), "wide": (5, 9), "tall": (30, 60), "at": "float3(15.0, 0.0, 0.0)",
+               "speed": "float3(500.0 + rand(500.0), (rand(2.0) - 1.0) * 190.0, rand(190.0) - 40.0)", "follows": True, "drag": 1.6, "falls": -500,
+               "along": True, "colour": f"{FIRE} * (6.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+}
+#: AND FLARES for a shot of several times its damage, at the gadget and on what that struck: a column of fire and a ring on the floor.
+DEVICE_FLARE = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (420, 420), "tall": (420, 420), "at": "float3(0, 0, 10)",
+              "colour": f"({FIRE} * 0.6 + 0.4) * 12.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Light": LAYER["Light"] | {"light": 620.0, "colour": f"{FIRE} * 34.0"},
+    "Ring": LAYER["Ring"] | {"wide": (380, 380), "tall": (380, 380), "life": (0.36, 0.36), "at": "float3(0, 0, 2)"},
+    "Column": {"material": "MI_FX_Flame", "burst": 16, "life": (0.3, 0.6), "wide": (60, 100), "tall": (150, 260), "at": f"{OUT} * rand(22.0)",
+               "speed": f"{OUT} * rand(50.0) + float3(0, 0, 260.0 + rand(330.0))", "drag": 2.4, "along": True,
+               "colour": f"{FIRE} * (1.0 + rand(0.7))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+    "Sparks": LAYER["Sparks"] | {"burst": 46, "speed": f"{OUT} * (120.0 + rand(360.0)) + float3(0, 0, 260.0 + rand(560.0))"},
+}
+#: ENEMIES ARE DRAWN IN from 500 cm: streaks that run in along the floor, and a ring that closes. `drag` would stop them short.
+DEVICE_PULL = {
+    "Ring": LAYER["Ring"] | {"wide": (1000, 1000), "tall": (1000, 1000), "life": (0.3, 0.3), "at": "float3(0, 0, 1)", "alpha": "0.3 + 0.7 * {age}",
+                             "grow": f"1.0 - 0.9 * {EASE}"},
+    "Streaks": {"material": "MI_FX_Slash", "burst": 34, "life": (0.22, 0.34), "wide": (12, 24), "tall": (150, 280),
+                "at": f"{OUT} * (300.0 + rand(200.0)) + " + on_the_floor("25.0 + rand(55.0)"), "speed": f"{OUT} * (-900.0 - rand(300.0))",
+                "along": True, "colour": f"{FIRE} * 0.8 + 0.25", "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.5 * {age}"},
+    "Dust": {"material": "MI_FX_Dust", "burst": 22, "life": (0.3, 0.45), "wide": (80, 130), "tall": (70, 110),
+             "at": f"{OUT} * (260.0 + rand(200.0)) + " + on_the_floor("25.0"), "speed": f"{OUT} * (-620.0 - rand(250.0))", "tilt": 180,
+             "colour": DUST_COLOUR, "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0 - 0.4 * {age}"},
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "after": 0.22, "life": (0.1, 0.1), "wide": (190, 190), "tall": (190, 190), "at": "float3(0, 0, 0)",
+              "colour": f"({FIRE} * 0.6 + 0.4) * 7.0", "alpha": "1.0 - 0.6 * {age}", "grow": "0.4 + 0.6 * {age}"},
+    # WHERE THEY MEET embers are thrown up and fall back.
+    "Embers": {"material": "MI_FX_Ember", "burst": 26, "after": 0.22, "life": (0.4, 0.8), "wide": (4, 8), "tall": (16, 34),
+               "at": f"{OUT} * rand(40.0) + " + on_the_floor("25.0"), "speed": f"{OUT} * (40.0 + rand(120.0)) + float3(0, 0, 220.0 + rand(260.0))",
+               "drag": 0.6, "falls": -700, "along": True, "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+}
+#: A SHOCKWAVE OF 1500 cm along the floor. Thin, since it harms nobody.
+DEVICE_WAVE = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.1, 0.1), "wide": (420, 420), "tall": (260, 260), "at": on_the_floor("50.0"),
+              "colour": f"({FIRE} * 0.6 + 0.4) * 7.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Ring": LAYER["Ring"] | {"wide": (3000, 3000), "tall": (3000, 3000), "life": (0.6, 0.6), "at": "float3(0, 0, 1)",
+                             "alpha": "0.8 * (1.0 - {age} * {age})", "grow": f"0.05 + 0.95 * {EASE}"},
+    "Runs": {"material": "MI_FX_Dust", "burst": 48, "life": (0.45, 0.7), "wide": (110, 180), "tall": (60, 100),
+             "at": f"{OUT} * 120.0 + " + on_the_floor("22.0"), "speed": f"{OUT} * (4600.0 + rand(500.0))", "drag": 3.4, "tilt": 180,
+             "colour": DUST_COLOUR, "alpha": "0.45 * (1.0 - {age})", "grow": f"0.4 + 0.9 * {EASE}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 60, "life": (0.4, 0.7), "wide": (6, 11), "tall": (50, 100), "at": f"{OUT} * 120.0 + " + on_the_floor("18.0"),
+               "speed": f"{OUT} * (3600.0 + rand(1500.0)) + float3(0, 0, 140.0 + rand(200.0))", "drag": 3.2, "falls": -520, "along": True,
+               "colour": f"{FIRE} * (5.0 + rand(6.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+}
+#: A BUFF THAT A DEVICE GIVES ARRIVES on the user: sparks and small flames climb the body once, and it is over.
+DEVICE_GIVEN = {
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (230, 230), "tall": (260, 260), "at": "float3(0, 0, 0)", "follows": True,
+              "colour": f"({FIRE} * 0.7 + 0.3) * 3.0", "alpha": "1.0 - 0.6 * {age}", "grow": "0.7 + 0.3 * {age}", "behind": True},
+    "Ring": LAYER["Ring"] | {"wide": (210, 210), "tall": (210, 210), "life": (0.4, 0.4), "follows": True, "at": "float3(0, 0, 2)"},
+    "Climbs": {"material": "MI_FX_Flame", "burst": 16, "life": (0.35, 0.6), "wide": (22, 38), "tall": (60, 110), "follows": True,
+               "at": f"{OUT} * (32.0 + rand(10.0)) + float3(0, 0, -80.0 + rand(40.0))", "speed": "float3(0.0, 0.0, 170.0 + rand(130.0))", "drag": 1.2,
+               "along": True, "colour": f"{FIRE} * (0.8 + rand(0.5))", "alpha": "sin({age} * 3.14159)", "grow": f"0.5 + 0.5 * {EASE}"},
+    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.5, 1.0), "wide": (4, 7), "tall": (14, 30), "follows": True,
+               "at": f"{OUT} * (28.0 + rand(18.0)) + float3(0, 0, -80.0 + rand(70.0))", "speed": f"{OUT} * rand(26.0) + float3(0, 0, 150.0 + rand(200.0))",
+               "drag": 1.0, "falls": -40, "along": True, "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+}
 #: UPTHRUST'S RING of 500 cm: what bursts out with each rock, all round, in the order in which they rise (`ACataclysmGroundLook::Raise`).
 #: NOT TURNED WITH THE USER: the first rock of a whole ring always stands at the world's X, so the game starts this unturned.
 AROUND = f"({ALONG} * 6.28319)"
@@ -928,7 +993,9 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_Plunge_Demonic": PLUNGE, "NS_Flight_Demonic": FLIGHT, "NS_Blaze_Demonic": BLAZE, "NS_Lava_Demonic": LAVA,
            "NS_Blazing_Demonic": BLAZING, "NS_Trail_Demonic": TRAIL,
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
-           "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE}
+           "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE,
+           "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
+           "NS_Device_Given": DEVICE_GIVEN}
 
 
 def stop(why: str) -> None:

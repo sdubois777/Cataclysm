@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A skill cast by a trap or a gadget is drawn at the device and never on the player, and the Echo Chamber's copy is made by a figure of embers
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23): a device's cast drew parts of itself on the player's own body, blade and hands, a buff given by a
+device looked like one the player had cast, a trap's pull and the shockwave that arms traps drew nothing, and an overcharged shot looked like any other.
+
+**RULED by the coordinating session**, to which the owner left it with "go with your recommendation":
+- **Nothing of a device's cast shows on the player's own body, blade or hands.** The body effects, the glow of the weapon and the side the blade came
+  from belong to the player's own cast only. A wound sits on the side of the enemy that faces the device.
+- **The device is seen to do it**: a flash and sparks leave it toward the enemy when the skill draws nothing on the way itself.
+- **A buff given by a device** is stamped out of the ground at the device, runs to the player, and shows its arrival on the body once. That is
+  the only thing on the body.
+- **A shot of at least one and a half times its damage** is drawn 1.7 times as large on what it strikes, with a column of fire at the gadget and there.
+- **A trap that pulls first** shows streaks that run in from as far as it pulls; **a shockwave** runs along the floor as far as it arms, and each
+  trap it arms flares.
+- **The player bends down** and sets the trap or gadget on the floor, in 0.7 seconds. The device stands from the first moment: a use never waits
+  for its picture.
+- **The Echo Chamber's copy** is made by a figure of embers that stands where the player stands, turned the copy's way, and makes the skill's own movement.
+
+It holds for skills that have effects of their own. What a device shows itself is in the damage type's colours but has one shape for every type.
+
+---
+
 ## 2026-12-23 — The Warhammer and the Greataxe look less drawn: the glow lies deep, cools and lights the stone; and both have movements of their own
 
 **SAID FIRST.** Nobody has played it. The numbers are starting values taken from pictures and films, and the picture decides.

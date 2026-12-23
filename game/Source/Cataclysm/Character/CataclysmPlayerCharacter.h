@@ -819,6 +819,12 @@ public:
 	 */
 	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
 
+	/** The first swing of a skill that has no movement of its own, or null. */
+	UAnimSequence* OrdinarySwing() const { return AttackAnimations.IsEmpty() ? nullptr : AttackAnimations[0].Get(); }
+
+	/** How many movements of its own skills this body has begun. */
+	int32 SkillMovementsMade() const { return SkillMovementsBegun; }
+
 	/**
 	 * THE DRAWN BODY FLIES HERE FROM `From`, in an arc, while the character stands here already: a leap
 	 * (`UCataclysmMovementSkill::LeapSeconds`). The camera goes with it along the ground and does not rise. Nothing that strikes
