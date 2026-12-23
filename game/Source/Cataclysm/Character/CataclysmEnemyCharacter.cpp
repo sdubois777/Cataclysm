@@ -1211,6 +1211,7 @@ bool ACataclysmEnemyCharacter::LandPendingBasicAttack()
 	// still struck. Issue #2706.
 	if (bMustStayInReach && !ACataclysmEnemyController::IsInReach(this, Target))
 	{
+		UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 		return false;
 	}
 
@@ -3197,6 +3198,7 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 		{
 			Floor->NoteContagiousTouch(this);
 		}
+		UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 		return;
 	}
 
@@ -3215,6 +3217,7 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
 		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 }
 
 UAbilitySystemComponent* ACataclysmEnemyCharacter::GetAbilitySystemComponent() const

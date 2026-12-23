@@ -69,6 +69,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 // For the flee step Compel's order asks. Issue #2560.
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
@@ -10625,6 +10626,25 @@ UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::TakingKillsForTime(const UAbil
 	return nullptr;
 }
 
+float UCataclysmSelfBuffSkill::ShareEveryBlowKillsBelow(const UAbilitySystemComponent* AbilitySystem)
+{
+	float Share = 0.0f;
+	if (!AbilitySystem)
+	{
+		return Share;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && Buff->Params.bEveryBlow)
+		{
+			Share += Buff->Params.KillsBelowPercent;
+		}
+	}
+	return Share;
+}
+
 void UCataclysmSelfBuffSkill::LengthenForAKill()
 {
 	// "UP TO 12 SECONDS" IS THE WHOLE BUFF, a judgement: what it was cast with and every second a kill has added.
@@ -19276,6 +19296,7 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 		return false;
 	}
 
+	const FCataclysmMadnessCause Because(UCataclysmSkillLevels::RowThatLevels(Passing.Skill.Get()));
 	// ONE STILL CARRYING THE CURSE, the last taken first, so it goes on through the pack rather than round the first.
 	bool bAnybodyCarriesIt = false;
 	for (int32 Index = Passing.Taken.Num() - 1; Index >= 0; --Index)

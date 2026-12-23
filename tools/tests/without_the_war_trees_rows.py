@@ -30,6 +30,7 @@ import apply_ravager_tree_edit_2026_12_21 as ravager_tree_edit  # noqa: E402
 import apply_ritualist_tree_edit_2026_12_20 as ritualist_tree_edit  # noqa: E402
 import apply_saboteur_tree_edit_2026_12_21 as saboteur_tree_edit  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
+import reapply_maw_tree_workbook as maw_tree  # noqa: E402
 import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 import reapply_war_class_stats_workbook as class_lines  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
@@ -47,7 +48,9 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE RAVAGER'S SIX NEW CAPSTONE OPTIONS OF 2026-12-22 FIRST, the latest of all: they rewrote rows and sentences the
+    # THE MAW'S TREE OF 2026-12-22 BEFORE ALL OF THEM: a second row on Reaper's Edge, and the class's stats at the end.
+    maw_tree.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THE RAVAGER'S SIX NEW CAPSTONE OPTIONS OF 2026-12-22 NEXT: they rewrote rows and sentences the
     # Demonic tree rework and the Ravager tree edit wrote.
     ravager_capstones.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     # THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21 NEXT: it rewrote rows and sentences the War trees'

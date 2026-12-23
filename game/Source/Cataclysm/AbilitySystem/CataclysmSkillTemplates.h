@@ -4089,6 +4089,13 @@ public:
 	/** The buff running on this ability system that takes its kills for time instead of Fervour, or null. */
 	static UCataclysmSelfBuffSkill* TakingKillsForTime(const UAbilitySystemComponent* AbilitySystem);
 
+	/**
+	 * The share of health, in per cent, below which every blow of this ability system's kills while its self buffs run: the
+	 * Void Fist's Appetite (`EveryBlow=1` with `KillsBelowPercent`), and nought with none running. Asked by
+	 * `UCataclysmEating::LimitPercent`, since the owner accepted on 2026-12-21 that the two shares are added.
+	 */
+	static float ShareEveryBlowKillsBelow(const UAbilitySystemComponent* AbilitySystem);
+
 	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. */
 	void LengthenForAKill();
 

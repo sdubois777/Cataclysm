@@ -116,6 +116,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCenturionCharacter::EnemyAbilities() co
 	Return.MaxRangeCm = IsSwordInTheGround() ? ReturnRangeCm : NobodyIsThisClose;
 	Return.CooldownSeconds = ReturnCooldownSeconds;
 	Return.WindUpSeconds = ReturnWindUpSeconds;
+	Return.DamagePercent = ReturnDamagePercent;
 	Return.Shape = ECataclysmSkillShape::Movement;
 	Return.bArcsOntoItsTarget = false;
 	Return.MarkerRadiusCm = ReturnRadiusCm;
@@ -128,6 +129,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCenturionCharacter::EnemyAbilities() co
 	Throw.MaxRangeCm = IsSwordOut() ? NobodyIsThisClose : ThrowRangeCm;
 	Throw.CooldownSeconds = ThrowCooldownSeconds;
 	Throw.WindUpSeconds = ThrowWindUpSeconds;
+	Throw.DamagePercent = ThrowDamagePercent;
 	Throw.Shape = ECataclysmSkillShape::Projectile;
 	// LOBBED, SO ITS BRAIN MARKS WHERE IT COMES DOWN and keeps the circle until it lands (issue #3217).
 	Throw.bArcsOntoItsTarget = true;

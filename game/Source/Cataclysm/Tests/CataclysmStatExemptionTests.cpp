@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmFervour.h"
 // For the War classes' Fervour rates and decay. Slice C of plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -109,8 +110,11 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmReadyUltimate.h"
+#include "Tests/CataclysmMawTestWorld.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
+#include "Tests/CataclysmAvatarStatCases.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
@@ -5020,6 +5024,65 @@ namespace CataclysmStatExemptionTest
 	// DECLARED HERE, DEFINED BELOW: the probe that follows uses the holder the Ravager rework's probes made.
 	ACataclysmEnemyCharacter* RavagerReworkHolder(FAutomationTestBase& Test, UWorld* World);
 
+	void ProbeScaledEatingLimitPercent(FAutomationTestBase& Test)
+	{
+		// `eating_limit_percent`, asked by `UCataclysmEating::LimitPercent` through `StatForSkill`. The Maw's tree
+		// (2026-12-22), shipped under `own_stacks` (Second Helping) and `class_resource_held` (Bigger Bites). A holder carries
+		// the line at 15 with 2 per own stack: its limit is 15 with no stack and 19 with two.
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System)
+		{
+			return;
+		}
+		const FName Key(TEXT("Probe:eating_limit_percent"));
+		FCataclysmStatModifier PerStack;
+		PerStack.Bucket = ECataclysmStatBucket::Flat;
+		PerStack.Source = ECataclysmModifierSource::Enchantment;
+		PerStack.Value = 2.0f;
+		PerStack.Scale = ECataclysmStatScale::PerOwnStack;
+		PerStack.ScaleStep = 1.0f;
+		PerStack.ScaleMaxSteps = 5;
+		PerStack.StackKey = Key;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmEating::LimitPercentStat));
+		Line.Base = 15.0f;
+		Line.Modifiers = {PerStack};
+		System->SetStatInputs(MoveTemp(Inputs));
+		const float Plain = UCataclysmEating::LimitPercent(System, nullptr);
+		System->GrantOwnStack(Key, /*WindowSeconds=*/3.0f, /*Cap=*/5);
+		System->GrantOwnStack(Key, /*WindowSeconds=*/3.0f, /*Cap=*/5);
+		Test.TestEqual(TEXT("eating_limit_percent: control, the base with no stack"), Plain, 15.0f, 0.001f);
+		Test.TestEqual(TEXT("and 4 more holding two stacks, so the scaled row is asked for"),
+					   UCataclysmEating::LimitPercent(System, nullptr), 19.0f, 0.001f);
+	}
+
+	void ProbeEatingReachMetres(FAutomationTestBase& Test)
+	{
+		// `eating_reach_metres`, asked by `UCataclysmEating::ReachMetres` through `StatForSkill`. The Maw's tree (2026-12-22).
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Test.TestEqual(TEXT("eating_reach_metres absent: nobody is near enough to be eaten"),
+					   UCataclysmEating::ReachMetres(Fighter.AbilitySystem), 0.0f, 0.001f);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmEating::ReachMetresStat)).Base = 3.0f;
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		Test.TestEqual(TEXT("eating_reach_metres is asked for, so the reach is its 3 metres"),
+					   UCataclysmEating::ReachMetres(Fighter.AbilitySystem), 3.0f, 0.001f);
+	}
+
 	void ProbeScaledFervourPerHitDealt(FAutomationTestBase& Test)
 	{
 		// `fervour_per_hit_dealt`, asked by `FCataclysmWarFervour::GainByRate` through `StatForSkill`. The War trees'
@@ -7063,6 +7126,8 @@ namespace CataclysmStatExemptionTest
 			// THE WAR TREES' SLICE E1 (2026-11-27): Unyielding Guard, Resolve to Steel and Living Fortress.
 			{TEXT("block_chance"),               &ProbeScaledBlockChance},
 			{TEXT("fervour_per_hit_dealt"),      &ProbeScaledFervourPerHitDealt},
+			// THE MAW'S TREE (2026-12-22): Second Helping and Bigger Bites.
+			{TEXT("eating_limit_percent"),       &ProbeScaledEatingLimitPercent},
 			// THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's attacks by maximum Fervour.
 			{TEXT("attacks_counted_at_full_fervour"), &ProbeScaledAttacksCountedAtFullFervour},
 			{TEXT("resistance_cap"),             &ProbeScaledResistanceCap},
@@ -10472,6 +10537,56 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * The three stats of the Avatar of Madness that hold a row asking about the enemy (2026-12-22): the chance to madden, as a
+	 * hit asks for it (Bad Company, Wear It Down), what a madness pays (Great Minds, Taste of Fear), and what a blow between
+	 * enemies deals (Drag Them Down). Here under the health condition, which needs no enemy.
+	 */
+	void ProbeConditionedMadnessStat(FAutomationTestBase& Test, const TCHAR* Stat, ECataclysmStatBucket Bucket,
+									 float AtFullHealth, float BelowHalf,
+									 TFunctionRef<float(const FScopedFighter&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Fighter, Stat, Bucket, 10.0f, 0.0f);
+		Test.TestEqual(*FString::Printf(TEXT("%s at full health"), Stat), Read(Fighter), AtFullHealth, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(*FString::Printf(TEXT("%s is asked for, so below half health its 10 counts"), Stat), Read(Fighter),
+					   BelowHalf, 0.001f);
+	}
+	void ProbeConditionedMadnessChance(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, TEXT("madness_chance"), ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmAilments::ChancesFor(Fighter.AbilitySystem, FGameplayTagContainer())
+											.FindRef(FName(UCataclysmAilments::KindNamed(TEXT("Madness"))->DataName));
+									});
+	}
+	void ProbeConditionedFervourPerEnemyMaddened(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::FervourPerMaddenedStat, ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmMadness::StatOf(Fighter.AbilitySystem,
+																		 UCataclysmMadness::FervourPerMaddenedStat);
+									});
+	}
+	void ProbeConditionedEnemyBlowDamage(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::BlowDamageStat, ECataclysmStatBucket::Increased, 1.0f, 1.1f,
+									[](const FScopedFighter& Fighter)
+									{
+										return Fighter.AbilitySystem->MultiplierForStatAgainst(
+											FName(UCataclysmMadness::BlowDamageStat), FGameplayTagContainer(), nullptr);
+									});
+	}
+
+	/**
 	 * `fervour_per_enemy_moved`, read by `UCataclysmFervour::GainOnEnemyMoved`. The Singularity's tree (2026-12-21),
 	 * shipped under `target_rarity_at_least` (Greater Mass). With no enemy in hand, which the health condition does not
 	 * need.
@@ -10518,6 +10633,57 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_move_decay_per_second is asked for, so below half health a second takes 10"),
 					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_per_enemy_eaten`, read by `UCataclysmFervour::GainOnEnemyEaten`. The Maw's tree (2026-12-22), shipped under
+	 * `target_rarity_is` and `target_rarity_at_least`. With no enemy in hand, which the health condition does not need.
+	 */
+	void ProbeConditionedFervourPerEnemyEaten(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::PerEnemyEatenStat, ECataclysmStatBucket::Flat, 10.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_per_enemy_eaten at full health: an enemy eaten pays nothing"),
+					   UCataclysmFervour::GainOnEnemyEaten(Fighter.AbilitySystem, nullptr), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_per_enemy_eaten is asked for, so below half health one pays its 10"),
+					   UCataclysmFervour::GainOnEnemyEaten(Fighter.AbilitySystem, nullptr), 10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_hunger_decay_per_second`, read by `UCataclysmFervour::HungerStep`. The Maw's tree (2026-12-22), conditioned by
+	 * the enchantment "Your Fervour does not decay out of combat". IN A DUNGEON, the one place hunger takes anything.
+	 */
+	void ProbeConditionedFervourHungerDecayPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		if (!Test.TestTrue(TEXT("set-up: the world is a dungeon"), CataclysmMawTestWorld::MakeItADungeon(World)))
+		{
+			return;
+		}
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::HungerDecayPerSecondStat, ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		Test.TestEqual(TEXT("fervour_hunger_decay_per_second at full health: a second of hunger takes nothing"),
+					   UCataclysmFervour::HungerStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_hunger_decay_per_second is asked for, so below half health a second takes 10"),
+					   UCataclysmFervour::HungerStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
 	}
 
 	/**
@@ -21071,9 +21237,16 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			// AND THE RAVAGER'S DECAY, for the enchantment "Your Fervour does not decay out of combat" (2026-12-21).
 			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
+			// AND THE AVATAR OF MADNESS' THREE (2026-12-22).
+			{TEXT("madness_chance"), &ProbeConditionedMadnessChance},
+			{TEXT("fervour_per_enemy_maddened"), &ProbeConditionedFervourPerEnemyMaddened},
+			{TEXT("enemy_blow_damage"), &ProbeConditionedEnemyBlowDamage},
 			// AND THE SINGULARITY'S GENERATOR, for Greater Mass, and its decay, for that enchantment (2026-12-21).
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			// AND THE MAW'S GENERATOR, by the rarity of what it eats, and its hunger, for that enchantment (2026-12-22).
+			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
 			// AND THE DECAY OUT OF COMBAT, for Reaper's Due, which stops every class's decay near a Boss (the same day).
 			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
@@ -24961,6 +25134,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
 			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
+			// AND THE MAW'S FOUR (2026-12-22), the same way.
+			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
+			{TEXT("eating_limit_percent"), &ProbeScaledEatingLimitPercent},
+			{TEXT("eating_reach_metres"), &ProbeEatingReachMetres},
 			// AND WHAT A MOVE OF AN ENEMY DOES, THAT TREE'S SECOND STAGE (2026-12-22): one probe, told which stat.
 			{TEXT("lone_enemy_counts_as_a_crowd"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Crowd); }},
@@ -25020,6 +25198,21 @@ namespace CataclysmStatExemptionTest
 			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::CatchesShots); }},
 			{TEXT("projectiles_seek_the_crowd_metres"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SeeksTheCrowd); }},
+			// AND THE AVATAR OF MADNESS' OWN (2026-12-22): one probe, told which stat, on that tree's own nodes.
+			{TEXT("fervour_per_enemy_maddened"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_enemy_maddened")); }},
+			{TEXT("fervour_per_blow_between_enemies"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_blow_between_enemies")); }},
+			{TEXT("fervour_lost_per_enemy_hit"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_lost_per_enemy_hit")); }},
+			{TEXT("killing_hit_maddens_nearest_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("killing_hit_maddens_nearest_within_metres")); }},
+			{TEXT("madness_chance_on_critical_strikes"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_chance_on_critical_strikes")); }},
+			{TEXT("mana_restored_per_enemy_maddened_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mana_restored_per_enemy_maddened_percent")); }},
+			{TEXT("health_restored_per_blow_between_enemies_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("health_restored_per_blow_between_enemies_percent")); }},
+			{TEXT("fervour_per_death_by_an_enemys_blow"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("fervour_per_death_by_an_enemys_blow")); }},
+			{TEXT("enemy_blow_damage"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("enemy_blow_damage")); }},
+			{TEXT("enemy_blow_weapon_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("enemy_blow_weapon_percent")); }},
+			{TEXT("mad_enemy_attack_speed"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_attack_speed")); }},
+			{TEXT("mad_enemy_damage_taken"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_damage_taken")); }},
+			{TEXT("boss_gains_madness_stacks"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("boss_gains_madness_stacks")); }},
+			{TEXT("blows_between_enemies_are_your_kills"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("blows_between_enemies_are_your_kills")); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
@@ -25948,7 +26141,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// which Reaper's Due stops near a Boss.
 	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
 	// no row stated it, and Low Life's second count of the Fervour held came.
-	if (!TestEqual(TEXT("the fifty-eight probes are all here"), ConditionedProbes().Num(), 58))
+	// SIXTY-THREE SINCE THE VOID'S TWO TREES OF 2026-12-22. The Maw's two: the Fervour an enemy eaten pays, and hunger. The
+	// Avatar of Madness' three: the chance to madden, Fervour for an enemy maddened, and what a blow between enemies deals.
+	if (!TestEqual(TEXT("the sixty-three probes are all here"), ConditionedProbes().Num(), 63))
 	{
 		return false;
 	}

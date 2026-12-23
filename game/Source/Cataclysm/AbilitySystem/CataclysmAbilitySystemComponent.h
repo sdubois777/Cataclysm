@@ -21,6 +21,8 @@
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
 #include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmEating.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
@@ -1237,6 +1239,12 @@ public:
 	 * @return whether this character died of it. The asking row's trigger cooldown is started then, on `Asked.By`.
 	 */
 	bool ExecuteIfLeftBelow(const FExecuteAsked& Asked);
+
+	/**
+	 * The same execution with no row behind it, so no cooldown to start: `KillIfLeftBelow`, marked as an execute while it
+	 * kills. `ExecuteIfLeftBelow` makes its own through this, and so does The Maw's eating (`UCataclysmEating`).
+	 */
+	bool ExecuteWithNoRow(AActor* By, float BelowPercent);
 
 	/**
 	 * Start a row's trigger cooldown on this character, the wearer, because an execute its row asked for killed.
@@ -7038,8 +7046,21 @@ public:
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
 
+	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
+	FCataclysmMadnessState Madness;
+
 	/** What its nodes about the enemies near a struck one remember between hits. Kept by `UCataclysmNeighbourHits`. */
 	FCataclysmNeighbourHitState NeighbourHits;
+
+	/** What The Maw's rules remember, of what this character ate and of who is eating it. Kept by `UCataclysmEating`. */
+	FCataclysmEatingState Eating;
+
+	/**
+	 * Raise `enemy_eaten` for each enemy eaten and not told yet, in the order eaten, unless this character is acting on an
+	 * event: that one's end calls this again. One that a row answering it kills and eats joins the end of the queue, and
+	 * that ends because each enemy dies once. Dropped whole if this character has no avatar.
+	 */
+	void DrainEnemiesEaten();
 
 	/** The enemy shots it has caught that still circle it. Kept by `UCataclysmOrbit`. */
 	FCataclysmOrbitState Orbit;

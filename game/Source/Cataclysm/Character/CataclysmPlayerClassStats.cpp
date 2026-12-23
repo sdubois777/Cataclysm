@@ -2113,7 +2113,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
-		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// THE MAW'S, 2026-12-22: its eating limit in per cent and its reach in metres, asked by UCataclysmEating with the
+		// enemy struck as the target; Fervour for each enemy eaten, asked by UCataclysmFervour::GainOnEnemyEaten the same
+		// way; and hunger's rate, asked by UCataclysmFervour::HungerStep. No attribute and no base.
+		TEXT("eating_limit_percent"),
+		TEXT("eating_reach_metres"),
+		TEXT("fervour_per_enemy_eaten"),
+		TEXT("fervour_hunger_decay_per_second"),
+		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),
 		// AND WHAT A MOVE OF AN ENEMY DOES, 2026-12-22, all of them asked by UCataclysmEnemyMoves: Pulled Short's Fervour,
@@ -2154,6 +2161,22 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("melee_attack_moves_to_nearest_metres"),
 		TEXT("caught_projectiles_deal_weapon_percent"),
 		TEXT("projectiles_seek_the_crowd_metres"),
+		// THE AVATAR OF MADNESS' TREE, STEP 1 (2026-12-22): what its first node, Broken Mind, Whose Kill and its small nodes say of
+		// madness, fear and the blows of enemies on each other, all asked by `UCataclysmMadness`.
+		TEXT("fervour_per_enemy_maddened"),
+		TEXT("fervour_per_blow_between_enemies"),
+		TEXT("fervour_lost_per_enemy_hit"),
+		TEXT("killing_hit_maddens_nearest_within_metres"),
+		TEXT("madness_chance_on_critical_strikes"),
+		TEXT("mana_restored_per_enemy_maddened_percent"),
+		TEXT("health_restored_per_blow_between_enemies_percent"),
+		TEXT("fervour_per_death_by_an_enemys_blow"),
+		TEXT("enemy_blow_damage"),
+		TEXT("enemy_blow_weapon_percent"),
+		TEXT("mad_enemy_attack_speed"),
+		TEXT("mad_enemy_damage_taken"),
+		TEXT("boss_gains_madness_stacks"),
+		TEXT("blows_between_enemies_are_your_kills"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

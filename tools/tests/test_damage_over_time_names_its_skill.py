@@ -56,6 +56,10 @@ _WADE_IN = ("the Ravager's Wade In, a passive tree's rule and no skill: damage a
 
 #: The calls that name neither a skill nor a row, by rule, each with its reason.
 CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
+    # THE MADNESS A KILLING HIT PASSES ON, the first node of the Avatar of Madness: it deals no damage of its own. The skill
+    # of the hit is named by `FCataclysmMadnessCause`, and the blows between enemies that follow are credited to it.
+    ("AbilitySystem/CataclysmAilments.cpp", "PassAKillingHitsMadnessOn", "UCataclysmAilments::Apply", 0):
+        "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
     # `BurstOfItsOwn` holds what `Explode` held: `ExplodeAsOneOf` since the shotgun stat (2026-12-05) gave an explosion a
     # group, and this since a detonation sizes it too (the Necromancer tree edit, 2026-12-21).
     ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::BurstOfItsOwn", "ApplyBurn", 0): _EXPLOSION,

@@ -180,7 +180,7 @@ public:
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
 	 *
-	 * READ BY ALL FOUR DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * READ BY ALL FIVE DECAYS, through `DecayStartsLaterBySeconds`: the
 	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
 	 * (`NoteOwnKill`, which sets how long that one is held), the War classes'
 	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`) and the
@@ -757,6 +757,25 @@ public:
 	static float GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated);
 
 	/**
+	 * Fervour for each enemy eaten: `fervour_per_enemy_eaten`. The Maw's starting node, "It generates 4 Fervour, or 8 for an
+	 * Elite, 12 for a Legendary and 20 for a Herald" (2026-12-22), one row for each rung, and Worth the Trouble's 1 a point.
+	 */
+	static const TCHAR* PerEnemyEatenStat;
+
+	/**
+	 * Fervour a second that HUNGER takes: `fervour_hunger_decay_per_second`. The Maw's starting node, "While you have this,
+	 * hunger takes 2 Fervour per second in a dungeon. Hunger is a decay of Fervour" (2026-12-22), and Used to Hunger's 0.1
+	 * less a point. A FIFTH DECAY AND ITS OWN STAT, for the reason `KillDecayPerSecondStat` gives.
+	 */
+	static const TCHAR* HungerDecayPerSecondStat;
+
+	/**
+	 * Pay the Fervour eating `Enemy` is worth, and answer what arrived. Called by `UCataclysmEating::NoteEaten`. ASKED WITH THE
+	 * ENEMY AS THE TARGET, so its rarity picks the row, and scaled by how fast the class resource generates (`GainStated`).
+	 */
+	static float GainOnEnemyEaten(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
+
+	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
 	 * held off until (`UCataclysmAbilitySystemComponent::NoteOwnKill`), with the grace asked against `Slain`.
 	 *
@@ -1079,6 +1098,18 @@ public:
 	 * @return how much Fervour really left
 	 */
 	static float MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
+
+	/**
+	 * Take away the Fervour hunger costs in a step this long, and answer what left. ALL THE TIME, BUT ONLY IN A DUNGEON, asked
+	 * as `ACataclysmPlayerController::IsInADungeon` asks it. ITS OWN FUNCTION BESIDE `MoveDecayStep`, and what that one asks
+	 * before it takes anything this asks too.
+	 *
+	 * NOTHING HOLDS IT OFF BY ITSELF. "Your Fervour starts to decay 1 second later per point" (Stoked, Afterglow) names no
+	 * class, so it holds for hunger too: for those seconds after the last enemy eaten.
+	 *
+	 * @return how much Fervour really left
+	 */
+	static float HungerStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
 
 	/**
 	 * How much Fervour a health change of this size is worth.

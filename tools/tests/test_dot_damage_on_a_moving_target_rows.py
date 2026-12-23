@@ -158,7 +158,12 @@ def test_the_same_blow_conditions_still_pass_where_a_blow_is_priced():
         # Boss and no blow.
         "boss_ticks_pay_a_kill_every_seconds", "boss_hits_counted_as_a_kill_every",
         # AND WHAT A MOVE OF AN ENEMY PAYS (2026-12-21), asked with the enemy moved and no blow.
-        "fervour_per_enemy_moved"}
+        "fervour_per_enemy_moved",
+        # AND THE AVATAR OF MADNESS' THREE (2026-12-22): the chance to madden, what a madness pays, and what a blow
+        # between enemies deals, each asked with the enemy and no blow of the character's.
+        "madness_chance", "fervour_per_enemy_maddened", "enemy_blow_damage",
+        # AND WHAT AN ENEMY EATEN PAYS (The Maw, the same day), asked with the enemy eaten and no blow.
+        "fervour_per_enemy_eaten"}
     assert refused("attack_damage", "enemies_hit_at_least") == []
     assert refused("armor_penetration", "enemies_hit_at_least") == []
 

@@ -83,7 +83,7 @@ def test_it_writes_death_rows_only():
                          (reapply.Row("max_health", "increased", 1),))
     with pytest.raises(reapply.ReapplyError, match="not a Death node"):
         reapply.plan_effects(book[reapply.EFFECTS_SHEET], reapply.NODES + (stray,))
-    with pytest.raises(reapply.ReapplyError, match="not a Death class"):
+    with pytest.raises(reapply.ReapplyError, match="Ravager is not one of Soul Collector, Necromancer, Shadow"):
         reapply.plan_class_stats(book[reapply.CLASS_SHEET],
                                  reapply.CLASS_STATS + (("Ravager", "evasion", 1, 0),))
 

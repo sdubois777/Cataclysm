@@ -278,7 +278,7 @@ void UCataclysmNeighbourHits::PassOn(UCataclysmAbilitySystemComponent* Hitter, A
 		Strike.SkillRowToCredit = Hit.SkillRowToCredit;
 		Strike.SkillElement = UCataclysmDamageCalculation::ElementTagFor(UCataclysmDamageCalculation::DamageTypeFromTags(Hit.Tags));
 		Strike.BlowName = FName(TEXT("One Body"));
-		Strike.AilmentChances = UCataclysmAilments::ChancesFor(Hitter, Hit.Tags);
+		Strike.AilmentChances = UCataclysmAilments::ChancesFor(Hitter, Hit.Tags, -1.0f, Target);
 		UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Hit.Sent, Strike);
 	}
 }

@@ -181,10 +181,11 @@ bool FCataclysmBruteThrowStoneTest::RunTest(const FString&)
 			 Rock && Rock->PlaceholderBody && Rock->PlaceholderBody->GetStaticMesh() == Cube
 				 && Rock->PlaceholderBody->GetMaterial(0) == Stone);
 
-	// A SECOND INTO A THROW: the hands reached the ground a quarter of a second in.
+	// A MOMENT AFTER THE HANDS REACHED THE GROUND: a quarter of a second in with the art pack, 1.395 seconds without it.
 	Brute->RockCraterMesh = Cube;
 	Thrower.Brain->WindingUpAbility = ACataclysmBruteCharacter::RockThrowAbility;
-	Brute->AbilityWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds()) - 1.0f;
+	Brute->AbilityWindUpBeganAtSeconds =
+		static_cast<float>(World->GetTimeSeconds()) - Brute->RipReachesGroundAtSeconds() - 0.1f;
 	Brute->bCraterLeftForThisThrow = false;
 	Brute->UpdateRipCrater();
 	const ACataclysmDebrisBurst* Hole = nullptr;

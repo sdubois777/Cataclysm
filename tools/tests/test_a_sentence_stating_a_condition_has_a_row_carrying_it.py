@@ -206,15 +206,33 @@ EXPRESSED_ANOTHER_WAY = {
         "condition",
     ("Singularity_basic_b_b1", "0", "target_rarity_is"):
         "What Is Left's 'Each enemy you kill' names every kill, not a rarity: mana on the kill event with no condition",
+    ("Singularity_basic_a_stem0", "0", "target_has_another_enemy_within_metres"):
+        "Shoulder to Shoulder's 'has another enemy within 2 metres of it' is asked by target_neighbours_at_least, whose "
+        "distance is that tree's own 2 metres",
     ("Singularity_basic_b_b2", "0", "target_within_metres"):
         "The Gap It Left's 'within 4 metres of an enemy you killed' is a distance from the killed enemy and not from you, "
         "target_near_your_kill_within_seconds",
+    ("AvatarofMadness_basic_c_a2", "0", "target_rarity_at_least"):
+        "Stare It Down's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
     ("Singularity_basic_c_a2", "0", "target_rarity_at_least"):
         "One to Face's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
         "opponent_rarity_at_least",
     ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
         "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
         "taken, attacker_beyond_metres",
+    # THE MAW'S TREE, step 1 (2026-12-22).
+    ("TheMaw_basic_c_stem2", "0", "target_rarity_at_least"):
+        "Wrestler's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
+    ("TheMaw_basic_c_b2", "0", "target_rarity_at_least"):
+        "Red to the Wrists' 'while an Elite or stronger enemy is within 15 metres of you' is who stands near, "
+        "enemy_of_rarity_in_reach",
+    ("TheMaw_basic_c_c0", "0", "target_rarity_at_least"):
+        "Loud Eater's 'after you eat an Elite or stronger enemy' is what was eaten, ate_an_elite_within_seconds",
+    ("TheMaw_basic_d_c1", "0", "target_within_metres"):
+        "Come Closer's 'Damage Reduction against enemies within 3 metres of you' is the attacker's distance on a blow taken, "
+        "opponent_within_metres",
     ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
         "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
         "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",

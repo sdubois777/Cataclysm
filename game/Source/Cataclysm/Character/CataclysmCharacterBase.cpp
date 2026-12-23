@@ -382,6 +382,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// Boss. A rule of its own beside the two above, and nought for every character without that class's starting node.
 		UCataclysmFervour::MoveDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
 
+		// AND THE MAW'S HUNGER, 2026-12-22: 2 a second all the time in a dungeon. Nought for every character without that
+		// class's starting node.
+		UCataclysmFervour::HungerStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
 		if (UCataclysmAbilitySystemComponent* Returning =

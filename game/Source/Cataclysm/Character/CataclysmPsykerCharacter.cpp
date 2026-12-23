@@ -1305,6 +1305,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Echo.MaxRangeCm = GatekeeperNoticeRadiusCm;
 	Echo.CooldownSeconds = PsychicEchoCooldownSeconds;
 	Echo.WindUpSeconds = PsychicEchoGlowSeconds;
+	Echo.DamagePercent = PsychicEchoDamagePercent;
 	Echo.Shape = ECataclysmSkillShape::Strike;
 	Echo.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS THE GLOWING PATH ITSELF (`MarkTheEcho`): the controller draws one marker, and a path is
@@ -1319,6 +1320,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Ruin.MaxRangeCm = HurledRuinRangeCm;
 	Ruin.CooldownSeconds = HurledRuinCooldownSeconds;
 	Ruin.WindUpSeconds = HurledRuinWindUpSeconds;
+	Ruin.DamagePercent = HurledRuinDamagePercent;
 	Ruin.Shape = ECataclysmSkillShape::Projectile;
 	Ruin.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS CIRCLE ITSELF, where its target stands, for the lift and the flight together
@@ -1333,6 +1335,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Lash.MaxRangeCm = MindLashRadiusCm;
 	Lash.CooldownSeconds = 0.0f;
 	Lash.WindUpSeconds = MindLashWindUpSeconds;
+	Lash.DamagePercent = MindLashDamagePercent;
 	Lash.Shape = ECataclysmSkillShape::Strike;
 	Lash.bArcsOntoItsTarget = false;
 	Lash.MarkerRadiusCm = MindLashRadiusCm;
@@ -1349,6 +1352,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Rain.MaxRangeCm = PsykerAirReachCm;
 	Rain.CooldownSeconds = MindRainCooldownSeconds;
 	Rain.WindUpSeconds = MindRainWindUpSeconds;
+	Rain.DamagePercent = MindRainDamagePercent;
 	Rain.Shape = ECataclysmSkillShape::Strike;
 	Rain.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS THREE CIRCLES ITSELF (`MarkTheRain`): the controller draws one marker.
@@ -1364,6 +1368,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Dive.MaxRangeCm = PsykerAirReachCm;
 	Dive.CooldownSeconds = DiveCooldownSeconds;
 	Dive.WindUpSeconds = DiveWindUpSeconds;
+	Dive.DamagePercent = DiveDamagePercent;
 	Dive.Shape = ECataclysmSkillShape::Movement;
 	Dive.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS LINE ITSELF, to the room's wall (`BeginEnemyAbilityWindUp`): the brain's runs
@@ -1379,6 +1384,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Collapse.MaxRangeCm = PsykerAirReachCm;
 	Collapse.CooldownSeconds = PsychicCollapseCooldownSeconds;
 	Collapse.WindUpSeconds = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+	Collapse.DamagePercent = PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin);
 	Collapse.Shape = ECataclysmSkillShape::Strike;
 	Collapse.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS MARKING ITSELF, from its room's middle (`BeginEnemyAbilityWindUp`).
@@ -1395,6 +1401,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Bolt.MaxRangeCm = GatekeeperNoticeRadiusCm;
 	Bolt.CooldownSeconds = 0.0f;
 	Bolt.WindUpSeconds = FCataclysmEnemyAbility::QuickCastSeconds;
+	Bolt.DamagePercent = PsychicBoltDamagePercent;
 	Bolt.Shape = ECataclysmSkillShape::Projectile;
 	Bolt.bArcsOntoItsTarget = false;
 	// A QUICK CAST: NO LANE ON THE GROUND. The bolt in flight is the warning.
@@ -1411,6 +1418,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	// ITS OWN INTERVAL, NOT A COOLDOWN: `NextPsychicNovaAtSeconds`.
 	Nova.CooldownSeconds = 0.0f;
 	Nova.WindUpSeconds = PsychicNovaWindUpSeconds;
+	Nova.DamagePercent = PsychicNovaDamagePercent;
 	Nova.Shape = ECataclysmSkillShape::Strike;
 	Nova.bArcsOntoItsTarget = false;
 	Nova.bDrawsNoMarker = true;

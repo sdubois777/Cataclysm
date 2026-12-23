@@ -26,6 +26,7 @@
 // For the share of a blow that is taken later instead of now. Ruled 2026-10-12.
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
+#include "AbilitySystem/CataclysmEating.h"
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
@@ -60,6 +61,7 @@
 // apart from its own. Issue #975.
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -803,6 +805,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				Hit.bFromBoss = Striker->IsBoss();
 				// AND ITS RARITY RUNG, for Read the Blow (the Death trees' slice C6b3, 2026-11-25).
 				Hit.AttackerRarityStep = Striker->RarityStep;
+				// AND THE SHARE OF ITS HEALTH IT HAS LEFT, for No Getting Up of The Maw's tree (2026-12-22), counted as
+				// `target_health_below` counts a target's.
+				if (const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Striker))
+				{
+					Hit.AttackerHealthPercent = FCataclysmStatConditions::FromHealth(
+						UCataclysmHealthDebt::HealthCounted(Theirs),
+						Theirs->GetNumericAttribute(GetMaxHealthAttribute())).HealthPercent;
+				}
 			}
 
 			// AND THREE OF DEATH'S MODIFIERS ON THE CAUSER, WHOEVER IT IS: a creature carrying its own, or a player one
@@ -834,6 +844,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// damage reaches its ticks. One for every other causer. See `UndyingWillDamageMultiplierFor`.
 				Hit.Damage *= UCataclysmEnemyModifiers::UndyingWillDamageMultiplierFor(DeathCauser);
 			}
+
+			// EMPTY STARE OF THE AVATAR OF MADNESS: an enemy mad or frightened because of that character takes more damage,
+			// whoever deals it, ticks included. AND A BLOW BETWEEN ENEMIES, which Bad Blood and Drag Them Down raise.
+			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
+			FCataclysmMadnessBlow MadnessBlow =
+				UCataclysmMadness::ReadABlow(CataclysmDefendingBody(*this), Data.EffectSpec, Hit);
 
 			// AND WHETHER THE BLOW ITSELF SAYS IT CANNOT BE EVADED. Ruled 2026-10-07.
 			// `FCataclysmHitDelivery::bCannotBeEvaded` is stamped on the effect by
@@ -884,6 +900,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// causer, outside the creature cast for the same reason.
 			Hit.bFromCrowdControlled = UCataclysmSkillEffects::IsCrowdControlled(
 				Data.EffectSpec.GetContext().GetEffectCauser());
+
+			// AND WHETHER IT IS MAD, AND HOW LONG AGO ONE OF ITS OWN SIDE STRUCK IT. The Avatar of Madness, 2026-12-22.
+			const FCataclysmMadnessReading StrikersMadness =
+				UCataclysmMadness::ReadingOf(Data.EffectSpec.GetContext().GetEffectCauser());
+			Hit.bFromMad = StrikersMadness.bMad;
+			Hit.SecondsSinceAttackerStruckByAnEnemy = StrikersMadness.SecondsSinceStruckByAnEnemy;
 
 			// AND WHICH DEBUFFS IT IS CARRYING, for "+2% increased Damage
 			// Reduction per point against enemies you have Weakened". Issue
@@ -2314,6 +2336,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// point, and a creature no damage reaches. ONE LINE AFTER ALL OF THEM rather than one in each, so a
 			// step added later is covered without having to know of this. A blow that deals nothing kills
 			// nothing.
+			UCataclysmMadness::LimitABlow(MadnessBlow, Resolved);
 			if (Resolved.DealtToHealth <= 0.0f || Resolved.DealtToHealth < GetHealth())
 			{
 				Resolved.Overkill = 0.0f;
@@ -2958,6 +2981,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// Reaper's Embrace's ten-piece. See `UCataclysmAbilitySystemComponent::AskToBeCulled`.
 			const UCataclysmAbilitySystemComponent::FExecuteAsked CullBeforeThisHit =
 				Executable ? Executable->TakeCullAsked() : UCataclysmAbilitySystemComponent::FExecuteAsked();
+			// AND THE MAW'S, THE SAME WAY, BESIDE THE TWO: an enemy that the hit leaves below the striker's eating limit is
+			// eaten (2026-12-22). See `UCataclysmEating::AskToEat`.
+			const FCataclysmEatAsked EatBeforeThisHit = UCataclysmEating::TakeAsked(Executable);
 			UCataclysmCombatEvents::NoteBlow(
 				Data, Hit, Outcome, AssetTags,
 				/*bLethal=*/bWouldKill && !bHeldAlive, bFirstFromAttacker);
@@ -2965,10 +2991,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				Executable ? Executable->TakeExecuteAsked() : UCataclysmAbilitySystemComponent::FExecuteAsked();
 			const UCataclysmAbilitySystemComponent::FExecuteAsked CullByThisHit =
 				Executable ? Executable->TakeCullAsked() : UCataclysmAbilitySystemComponent::FExecuteAsked();
+			const FCataclysmEatAsked EatByThisHit = UCataclysmEating::TakeAsked(Executable);
 			if (Executable)
 			{
 				Executable->PutBackExecuteAsked(AskedBeforeThisHit);
 				Executable->PutBackCullAsked(CullBeforeThisHit);
+				Executable->Eating.Asked = EatBeforeThisHit;
 			}
 
 			// "YOU TAKE 5%-15% DAMAGE DONE TO NEARBY ALLIES": THE WEARERS BESIDE THIS CHARACTER ARE FOUND NOW, BEFORE THE
@@ -2984,6 +3012,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				: TArray<AActor*>();
 			const float HealthBeforeTheWrite = GetHealth();
 			float TakenFromHealth = 0.0f;
+			UCataclysmMadness::BeforeTheHealthIsWritten(MadnessBlow, Outcome, bWouldKill && !bHeldAlive);
+
+			// WHILE THIS HIT'S DAMAGE IS WRITTEN, AND WHILE WHAT IT ASKED FOR IS DONE, a death here is one its striker eats,
+			// if it asked to: "your hit kills it or leaves it below your eating limit" (The Maw, 2026-12-22).
+			TOptional<FCataclysmEatenIfItDies> EatenIfItDies;
+			EatenIfItDies.Emplace(Executable, EatByThisHit.IsAsked() ? EatByThisHit.By.Get() : nullptr);
 
 			if (ToHealth > 0.0f)
 			{
@@ -3008,6 +3042,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					CataclysmCombatSummary::NoteCreatureHealthLost(this, TakenFromHealth);
 				}
 				NotifyIfHealthReachedZero();
+				UCataclysmMadness::AfterTheHealthIsWritten(MadnessBlow);
 				NotifyHealthChanged();
 
 				// AND THE EXECUTE THIS HIT'S ANNOUNCEMENT ASKED FOR, NOW THAT THE HIT'S DAMAGE IS WRITTEN. Ruled
@@ -3020,6 +3055,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				{
 					Executable->ExecuteIfLeftBelow(AskedByThisHit);
 				}
+				// AND THE MAW'S EATING, BETWEEN THE TWO: after the execute, so an execute row starts its cooldown as before,
+				// and before the cull, so an enemy below both shares is killed by eating.
+				UCataclysmEating::EatIfLeftBelow(Executable, EatByThisHit);
 				// AND THE CULL THIS HIT ASKED FOR, AFTER THE EXECUTE, on the same health the write left (C4). Ruled
 				// 2026-10-19, for Reaper's Embrace's ten-piece. An execute that killed leaves a dead character, which
 				// `KillIfLeftBelow` refuses, so an execute row acts and starts its cooldown exactly as before (C1).
@@ -3028,6 +3066,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Executable->CullIfLeftBelow(CullByThisHit);
 				}
 			}
+			else
+			{
+				// AN ENERGY SHIELD OR A BARRIER TOOK THE WHOLE HIT, AND IT IS EATEN ALL THE SAME when it is below the limit: the
+				// sentence asks what a hit leaves of an enemy's health, and not what the hit took from it.
+				UCataclysmEating::EatIfLeftBelow(Executable, EatByThisHit);
+			}
+			EatenIfItDies.Reset();
 
 			// AND HEALTH LOST TO DAMAGE FILLS FERVOUR, AND SO DOES WHAT THE ENERGY SHIELD TOOK. Issue #954 for health,
 			// issue #2873 for the shield. The Masochist's starting node states the rule -- 1 Fervour per 1% of maximum
@@ -3361,6 +3406,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// every character without `fervour_per_hit_taken`. Slice C, 2026-11-24.
 					FCataclysmWarFervour::GainOnHitTaken(Cataclysm);
 				}
+				// AND THE AVATAR OF MADNESS LOSES FERVOUR TO A HIT, a blocked one included. An aura's pulse is no hit.
+				if (!Outcome.bEvaded && !Outcome.bRefusedByImmunityToAttacker && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+				{
+					UCataclysmMadness::NoteHitTaken(
+						Cataclysm, UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()));
+				}
 
 				// AND A HIT THAT WAS TAKEN MAY MAKE ITS WEARER IMMUNE TO ITS DAMAGE TYPE FOR A TIME. Ruled
 				// 2026-10-12 under the owner's delegation, for "Shard of Anarchy (6-Piece Bonus): When you take
@@ -3635,6 +3686,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					/*bCritical=*/Outcome.bWasCritical,
 					/*HitOf=*/HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime));
 			}
+			UCataclysmMadness::AfterABlow(MadnessBlow, TakenFromHealth);
 
 			// A MELEE CRITICAL STRIKE MAY APPLY BLEEDING TO WHAT IT HIT.
 			// Issue #1032. The Masochist's Mutilation Mastery: "Your melee

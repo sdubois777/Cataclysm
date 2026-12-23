@@ -65,6 +65,7 @@ STEPS = {
     "fervour_decay_out_of_combat_per_second": ("FCataclysmWarFervour::OutOfCombatDecayStep",),
     "fervour_kill_decay_per_second": ("UCataclysmFervour::KillDecayStep", "UCataclysmFervour::NoteOwnKill"),
     "fervour_move_decay_per_second": ("UCataclysmFervour::MoveDecayStep",),
+    "fervour_hunger_decay_per_second": ("UCataclysmFervour::HungerStep",),
 }
 #: WHAT EACH OF THEM ASKS FOR ITSELF, and the general sentences that rest on it.
 ASKED_BY_EVERY_KIND = {
@@ -181,7 +182,8 @@ def test_the_removal_holds_out_of_combat_only():
     """The Bulwark's and the Berserker's decay runs only out of combat, so its row needs no condition."""
     conditions = {row["Stat"]: row["Condition"] for row in _by_enchantment(_rows("EnchantmentEffects.csv"))[NO_DECAY]}
     assert conditions == {"fervour_decay_per_second": "out_of_combat", "fervour_decay_out_of_combat_per_second": "",
-                          "fervour_kill_decay_per_second": "out_of_combat", "fervour_move_decay_per_second": "out_of_combat"}
+                          "fervour_kill_decay_per_second": "out_of_combat", "fervour_move_decay_per_second": "out_of_combat",
+                          "fervour_hunger_decay_per_second": "out_of_combat"}
 
 
 def test_the_repository_workbook_holds_the_rows():

@@ -1403,6 +1403,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		Acting->AskToCullOnHit(Notice.Target);
 	}
+	// AND THE MAW ASKS TO EAT IT, ON THE SAME HITS (2026-12-22), a hit that an energy shield took included. NOT A BLOW RETURNED
+	// FOR A BLOW TAKEN, which is no blow of a skill or of the basic attack, unless Reciprocity makes it strike as one.
+	if (Notice.Landed > 0.0f && (!Notice.bRetaliation || Notice.bReturnedAsAHit))
+	{
+		UCataclysmEating::AskToEat(Acting, Notice.Target);
+	}
 	// AND WHAT AN ATTACK SENT, HELD WHILE THE EVENT'S ROWS ACT, for Thousand Deaths' chain (V3b, 2026-11-25): "your
 	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT AN
 	// ATTACK: a spell, a tick and a retaliation payment. A follower's blow credited here under Conduit is one (2026-12-20).
@@ -1780,6 +1786,12 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// `kill_was_an_execute` reads it. Cleared after the rows. The Death trees' slice C4d1 (2026-11-25).
 			Acting->SetActingOnAKillByAnExecute(Notice.bByAnExecute);
 			UCataclysmFervour::GainOnOwnKill(Acting, Notice.Victim);
+			// AND WHAT EATING IT PAYS, when this character ate it: The Maw's Fervour, clocks and event (2026-12-22). Beside the
+			// kill's own, so an execute's mark reaches both.
+			if (Notice.bEatenByTheKiller)
+			{
+				UCataclysmEating::NoteEaten(Acting, Notice.Victim, Notice.KillingSkillTags);
+			}
 			UCataclysmFervour::NoteOwnKill(Acting, Notice.Victim);
 			// AND GRIM WAKE'S MARK on the enemies near the body, the Death trees' slice C4c2 (2026-11-25).
 			UCataclysmFervour::MarkNearAKill(Acting, Notice.Victim, Notice.Location);

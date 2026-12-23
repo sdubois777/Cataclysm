@@ -127,6 +127,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmLichCharacter::EnemyAbilities() const
 	Burst.MaxRangeCm = GraveBurstRadiusCm;
 	Burst.CooldownSeconds = GraveBurstCooldownSeconds;
 	Burst.WindUpSeconds = GraveBurstWindUpSeconds;
+	Burst.DamagePercent = GraveBurstDamagePercent;
 	Burst.Shape = ECataclysmSkillShape::Strike;
 	Burst.bArcsOntoItsTarget = false;
 	Burst.MarkerRadiusCm = GraveBurstRadiusCm;
@@ -137,6 +138,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmLichCharacter::EnemyAbilities() const
 	Bolt.MaxRangeCm = GraveBoltRangeCm;
 	Bolt.CooldownSeconds = 0.0f;
 	Bolt.WindUpSeconds = GraveBoltWindUpSeconds;
+	Bolt.DamagePercent = GraveBoltDamagePercent;
 	Bolt.Shape = ECataclysmSkillShape::Projectile;
 	Bolt.bArcsOntoItsTarget = false;
 	Bolt.MarkerRadiusCm = GraveBoltRadiusCm;

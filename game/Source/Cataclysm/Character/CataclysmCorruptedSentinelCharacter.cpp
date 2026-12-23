@@ -227,6 +227,7 @@ ACataclysmCorruptedSentinelCharacter::EnemyAbilities() const
 	// The shell rises over everything between the creature and its target and
 	// endangers only the ground it comes down on. Issue #459 is where the Brute
 	// learned that; this is the same shape.
+	Mortar.DamagePercent = BrimstoneMortarDamagePercent;
 	Mortar.Shape = ECataclysmSkillShape::Projectile;
 	Mortar.bArcsOntoItsTarget = true;
 	Mortar.MarkerRadiusCm = BrimstoneMortarRadiusCm;
@@ -249,6 +250,7 @@ ACataclysmCorruptedSentinelCharacter::EnemyAbilities() const
 	Bolt.WindUpSeconds = SiegeBoltWindUpSeconds;
 
 	// A FLAT PROJECTILE, so the creature still turns to face before it casts.
+	Bolt.DamagePercent = SiegeBoltDamagePercent;
 	Bolt.Shape = ECataclysmSkillShape::Projectile;
 	Bolt.bArcsOntoItsTarget = false;
 	Bolt.MarkerRadiusCm = SiegeBoltRadiusCm;

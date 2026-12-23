@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For a sweep's level factor, which multiplies it on a creature only. Issue #2764, slice 2a.
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Cataclysm.h"
@@ -795,6 +796,8 @@ void ACataclysmGroundZone::Sweep()
 		// call below names the owner as instigator. AFTER THE DAMAGE, so a debuff a row of the owner's lays when
 		// that blow lands is still the owner's own. See `UCataclysmDebuffs::NoteLaid`.
 		const FCataclysmZoneLaying LaidByAZone;
+		// AND THE SKILL THAT LEFT THE ZONE MADDENS WHOM IT MADDENS.
+		const FCataclysmMadnessCause Because(SkillRowItWasLeftWith);
 
 		// AND THE CURSE, IF THIS ZONE CARRIES ONE. The Wand's Foul Wake: "the
 		// ground you fled ... strips the Demonic resistance of anything that
@@ -837,7 +840,10 @@ void ACataclysmGroundZone::Sweep()
 		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source
 			&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
 		{
-			UCataclysmAilments::RollChancesOn(ChancesItCarries, Source, Target, Resolved.DealtToHealth,
+			TMap<FName, float> Chances = ChancesItCarries;
+			UCataclysmAilments::AddWhatTheTargetGives(UCataclysmTargeting::AbilitySystemOf(Source), SkillTagsItWasLeftWith,
+													  Target, Chances);
+			UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
 											  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
 		}
 

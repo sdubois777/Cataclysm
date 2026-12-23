@@ -2652,8 +2652,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
 	//
 	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
+	//
+	// TWELVE SINCE 2026-12-22, when The Maw's and the Avatar of Madness' were added.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 12);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2664,6 +2666,8 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
 	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
+	TestTrue(TEXT("The Maw"), Trees.Contains(TEXT("The Maw")));
+	TestTrue(TEXT("Avatar of Madness"), Trees.Contains(TEXT("Avatar of Madness")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
@@ -3536,6 +3540,11 @@ namespace CataclysmPassiveConditionTest
 			// THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): two states of the character struck.
 			|| Name == TEXT("target_stands_alone")
 			|| Name == TEXT("target_in_inner_half_of_area")
+			// THE AVATAR OF MADNESS (the same day): madness and fear on the other character, and a mad enemy near this one.
+			|| Name == TEXT("target_is_mad_or_frightened")
+			|| Name == TEXT("target_is_frightened")
+			|| Name == TEXT("opponent_is_mad")
+			|| Name == TEXT("mad_enemy_near")
 			|| Name == TEXT("class_resource_at_maximum")
 			|| Name == TEXT("hit_is_melee_attack")
 			|| Name == TEXT("hit_is_ranged_attack")
@@ -3618,6 +3627,9 @@ namespace CataclysmPassiveConditionTest
 			// RULED 2026-10-23 (#2235), "WHILE THE ENEMY IS MOVING": the character struck is moving. It names a
 			// state, so it compares nothing.
 			|| Name == TEXT("target_is_moving")
+			// THE MAW'S "ENEMIES THAT CANNOT MOVE" (2026-12-22): the character struck is held, rooted, stunned or knocked down.
+			// It names a state, so it compares nothing.
+			|| Name == TEXT("target_cannot_move")
 			// THE DEMONIC TREE REWORK OF 2026-11-24, "ENEMIES CARRYING YOUR CURSE": the character struck carries a
 			// curse the asker laid. It names a state, so it compares nothing.
 			|| Name == TEXT("target_carries_your_curse")
@@ -12776,11 +12788,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
  *
- * FOUR ROWS SINCE 2026-12-21, one for each rate at which Fervour decays, because
+ * FIVE ROWS SINCE 2026-12-22, one for each rate at which Fervour decays, because
  * a character of another class may take this node: the Ravager's, named above,
  * `fervour_kill_decay_per_second` (the Shadow's and the Soul Collector's),
- * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's) and
- * `fervour_move_decay_per_second` (the Singularity's). This test measures the
+ * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's),
+ * `fervour_move_decay_per_second` (the Singularity's) and
+ * `fervour_hunger_decay_per_second` (The Maw's). This test measures the
  * Ravager's.
  * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
  * measures the first three, and
@@ -12812,7 +12825,7 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries four rows"), Effects.Num(), 4))
+	if (!TestEqual(TEXT("No Ground Given carries five rows"), Effects.Num(), 5))
 	{
 		return false;
 	}
@@ -12828,8 +12841,10 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
 	TestTrue(TEXT("one is on the decay rate out of combat"),
 			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
-	TestTrue(TEXT("and one is on the decay rate after a move"),
+	TestTrue(TEXT("one is on the decay rate after a move"),
 			 Removed.Contains(FString(UCataclysmFervour::MoveDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate of a character that has eaten nobody"),
+			 Removed.Contains(FString(TEXT("fervour_hunger_decay_per_second"))));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});

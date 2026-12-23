@@ -545,6 +545,7 @@ ACataclysmAbyssalWardenCharacter::EnemyAbilities() const
 	// A RING ON THE GROUND, DRAWN FROM THE SAME CONSTANT THE DAMAGE USES.
 	// UseEnemyAbility below sweeps at MoltenRoarRadiusCm, so the circle the
 	// player sees is exactly the circle that hits them.
+	MoltenRoar.DamagePercent = MoltenRoarDamagePercent;
 	MoltenRoar.Shape = ECataclysmSkillShape::Strike;
 	MoltenRoar.MarkerRadiusCm = MoltenRoarRadiusCm;
 
@@ -567,6 +568,7 @@ ACataclysmAbyssalWardenCharacter::EnemyAbilities() const
 	// A LANE, DRAWN FROM THE SAME HALF-WIDTH THE CHARGE HITS WITH.
 	// UseEnemyAbility below passes StampedeRadiusCm to BeginCharge as the lane's
 	// half-width, so the corridor the player sees is the corridor that hurts.
+	Stampede.DamagePercent = StampedeDamagePercent;
 	Stampede.Shape = ECataclysmSkillShape::Movement;
 	Stampede.MarkerRadiusCm = StampedeRadiusCm;
 

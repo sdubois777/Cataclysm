@@ -32,6 +32,7 @@ CALL = re.compile(r"\bApplyModToAttribute\s*\(")
 FERVOUR = "game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp"
 ASC = "game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp"
 WAR = "game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp"
+MADNESS = "game/Source/Cataclysm/AbilitySystem/CataclysmMadness.cpp"
 
 #: Every `ApplyModToAttribute` call outside the tests: (file, function) -> (how many, why it is not a gain to the pool).
 INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
@@ -41,6 +42,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     (FERVOUR, "UCataclysmFervour::KillDecayStep"): (1, "the Death classes' decay after a kill, a negative change"),
     (FERVOUR, "UCataclysmFervour::MoveDecayStep"): (
         1, "the Singularity's decay after a move of an enemy or a hit on a Boss, a negative change"),
+    (FERVOUR, "UCataclysmFervour::HungerStep"): (1, "The Maw's hunger, a decay in a dungeon, a negative change"),
+    (MADNESS, "UCataclysmMadness::NoteHitTaken"): (1, "what an enemy's hit takes from an Avatar of Madness, a negative change"),
     (FERVOUR, "UCataclysmFervour::RestoreHealthOnKill"): (1, "Wrung Out's spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::BuyDamageForEnemiesStruckTogether"): (1, "a spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::SpendAll"): (1, "Requiem's spend of every Fervour held, a negative change"),

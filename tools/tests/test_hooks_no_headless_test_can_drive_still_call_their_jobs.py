@@ -113,6 +113,11 @@ HOOKS = {
                 "since it last moved an enemy or hit a Boss (the Singularity's "
                 "tree, 2026-12-21). Without the call its pool never empties by "
                 "itself",
+            "UCataclysmFervour::HungerStep":
+                "the 2 Fervour a second hunger takes from a Maw in a dungeon "
+                "(The Maw's tree, 2026-12-22). Without the call its pool "
+                "never empties by itself, while its test, which calls the "
+                "step directly, still passes",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "
@@ -465,6 +470,9 @@ HOOKS = {
                 "announcing a creature's telegraphed ability as a skill "
                 "used, which the movement state reads to know when a "
                 "creature last attacked, issue #41",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": set(),
     },
@@ -487,6 +495,9 @@ HOOKS = {
             "UCataclysmMinionThreat::NoteAttackBegun":
                 "the minion threat table hearing an attack begun at the "
                 "player or one of its minions as its wind-up starts, 2026-12-09",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": {
             "UCataclysmCombatEvents::In",
