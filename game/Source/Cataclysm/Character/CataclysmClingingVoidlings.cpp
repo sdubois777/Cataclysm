@@ -35,7 +35,7 @@ namespace CataclysmClingingVoidlings
 
 	/** THE COORDINATING SESSION'S FIVE, 2026-12-23: "back, left shoulder, right hip, left thigh, right upper arm". */
 	const FPlace All[UCataclysmClingingVoidlings::Places] = {
-		{TEXT("spine_04"), TEXT("spine_05"), 0.0f, 13.0f, FVector(-0.15, -1.0, 0.0), FVector(0.15, 0.0, 1.0)},
+		{TEXT("spine_04"), TEXT("spine_05"), 0.0f, 22.0f, FVector(-0.15, -1.0, 0.0), FVector(0.15, 0.0, 1.0)},
 		{TEXT("upperarm_l"), TEXT("lowerarm_l"), 0.05f, 8.0f, FVector(0.45, -0.55, 0.7), FVector(-0.7, 0.2, 0.6)},
 		{TEXT("thigh_r"), TEXT("calf_r"), 0.08f, 11.0f, FVector(-1.0, -0.35, 0.1), FVector(0.1, 0.0, 1.0)},
 		{TEXT("thigh_l"), TEXT("calf_l"), 0.55f, 8.5f, FVector(0.75, 0.65, 0.0), FVector(0.0, 0.0, 1.0)},

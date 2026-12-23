@@ -47,6 +47,7 @@
 #include "Interface/CataclysmOffScreenArrow.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Rendering/SkeletalMeshModel.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -1158,6 +1159,88 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSeenClingingTest, "Cataclysm.Voidling.
 	TestEqual(TEXT("**three that nobody saw spring hold at once, after a loaded save**"), Seen->Holding(), 3);
 	Seen->Follow(0, 0.05f);
 	TestEqual(TEXT("**and with no light they are gone at once**"), Seen->Holding() + Seen->Falling(), 0);
+	return true;
+}
+
+/**
+ * NONE THAT CLINGS IS SUNK INTO THE PLAYER. For each of the five: how far the player's skin stands out past its belly, along
+ * the way it holds on, measured in the pose the player's body was made in. The first film of 2026-12-23 showed the one on
+ * the back with only a dark patch of it outside. Prints "VOIDLING SINKS".
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingOutsideTheSkinTest, "Cataclysm.Voidling.NoneThatClingsIsSunkIntoThePlayer")
+{
+	using namespace CataclysmVoidlingTest;
+	/** `BellyCm` in CataclysmClingingVoidlings.cpp, at the size the creature is made in. */
+	constexpr double BellyCm = 15.0;
+	constexpr double RoundItCm = 6.0;
+	constexpr double NoFartherCm = 20.0;
+	constexpr double MostSunkCm = 4.0;
+
+	IConsoleVariable* OwnBodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+	if (!TestNotNull(TEXT("the switch for the bodies of our own"), OwnBodies))
+	{
+		return false;
+	}
+	const int32 Was = OwnBodies->GetInt();
+	OwnBodies->SetWithCurrentPriority(1);
+	ON_SCOPE_EXIT { OwnBodies->SetWithCurrentPriority(Was); };
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Player = Scene.Player->GetMesh();
+	const USkeletalMesh* Mesh = Player->GetSkeletalMeshAsset();
+	if (!Voidling_t::LoadOwnClip(TEXT("Cling")) || !Mesh || !Mesh->GetImportedModel() || Mesh->GetImportedModel()->LODModels.IsEmpty())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Voidling's own body or the player's is not installed, so nothing was measured."));
+		return true;
+	}
+	UCataclysmClingingVoidlings* Seen = Scene.Player->ClingingVoidlings;
+	Seen->Follow(UCataclysmClingingVoidlings::Places, 0.05f);
+	if (!TestEqual(TEXT("five hold"), Seen->Holding(), UCataclysmClingingVoidlings::Places))
+	{
+		return false;
+	}
+
+	TArray<FSoftSkinVertex> Skin;
+	Mesh->GetImportedModel()->LODModels[0].GetVertices(Skin);
+	const FReferenceSkeleton& Bones = Mesh->GetRefSkeleton();
+	for (int32 Place = 0; Place < UCataclysmClingingVoidlings::Places; ++Place)
+	{
+		const FName Name = UCataclysmClingingVoidlings::BoneOf(Place);
+		const TObjectPtr<USceneComponent>* One = Player->GetAttachChildren().FindByPredicate(
+			[Name](const TObjectPtr<USceneComponent>& Child) { return Child && Child->GetAttachSocketName() == Name && Child->IsA<USkeletalMeshComponent>(); });
+		if (!TestNotNull(FString::Printf(TEXT("one holds %s"), *Name.ToString()), One))
+		{
+			continue;
+		}
+		FTransform Made = FTransform::Identity;
+		for (int32 Bone = Bones.FindBoneIndex(Name); Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
+		{
+			Made = Made * Bones.GetRefBonePose()[Bone];
+		}
+		const FTransform Held = (*One)->GetComponentTransform().GetRelativeTransform(Player->GetSocketTransform(Name)) * Made;
+		const FVector Out = -Held.GetUnitAxis(EAxis::Y);
+		const FVector Belly = Held.GetLocation() + Out * BellyCm * Held.GetScale3D().Y;
+		double Sunk = -NoFartherCm;
+		int32 Measured = 0;
+		for (const FSoftSkinVertex& Point : Skin)
+		{
+			const FVector From = FVector(Point.Position) - Belly;
+			const double Along = From | Out;
+			if ((From - Out * Along).Size() < RoundItCm && FMath::Abs(Along) < NoFartherCm)
+			{
+				Sunk = FMath::Max(Sunk, Along);
+				++Measured;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("VOIDLING SINKS: %s %.1f cm past its belly, %d points"), *Name.ToString(), Sunk, Measured));
+		TestTrue(FString::Printf(TEXT("the player's skin is found at %s"), *Name.ToString()), Measured > 0);
+		TestTrue(FString::Printf(TEXT("**the one on %s is outside the skin** (%.1f cm)"), *Name.ToString(), Sunk), Sunk <= MostSunkCm);
+	}
 	return true;
 }
 
