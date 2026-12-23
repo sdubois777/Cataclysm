@@ -13,7 +13,8 @@ the aura Feeding Dark (two). ITS SCOPE is the two tags that name a damage type's
 The Void has a second aura, Undertow, which is Ysolde the Starless's alone and which no player can hold.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
-is the skill's three tags in `game/Data/WeaponSkills.csv`, weapon, element and slot, and reaches exactly one skill.
+is the skill's three tags in `game/Data/WeaponSkills.csv`, weapon, element and slot, and reaches exactly one skill
+a player can have.
 
 EACH ROW WAITS FOR ITS LOOK, ruled by the coordinating session the same day. Column M of the sheet, "Waits For Its Look",
 holds `yes` beside it, and the game then rolls it on no drop, teaches it to nobody and offers it at no forge
@@ -195,7 +196,8 @@ SKILL_ENCHANTMENTS = (
         (_flat("hits_again_passes_on_within_metres", 6),)),
     SkillEnchantment(
         "VOI-DAG-H-1",
-        "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each",
+        "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each. "
+        "The bonus from behind counts only for the stab",
         2, "Item.Weapon.Dagger, Element.Void, Slot.Heavy",
         (_flat("strike_also_cuts_splintered_most", 8),
          _flat("strike_also_cuts_splintered_within_metres", 6),
@@ -246,7 +248,7 @@ SKILL_ENCHANTMENTS = (
         (_flat("projectile_flies_on_after_a_kill_metres", 6),)),
     SkillEnchantment(
         "VOI-WHP-U-2",
-        "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more",
+        "Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more",
         2, "Item.Weapon.Whip, Element.Void, Slot.Ultimate",
         (_flat("strike_lashes_added_by_deaths", 6),)),
     SkillEnchantment(

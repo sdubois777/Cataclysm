@@ -2786,6 +2786,10 @@ def enchantments(book, negative: bool) -> list[dict]:
         set_cell = raw[set_column] if len(raw) > set_column else None
         # A DRAWBACK HAS NO SUCH MARK: the column is the benefits' alone.
         look_cell = raw[LOOK_COLUMN] if not negative and len(raw) > LOOK_COLUMN else None
+        # NOR HAS A SET'S BENEFIT: a set's drop gives it without asking the mark, so the mark would keep it from nobody.
+        if waits_for_its_look(look_cell, index) == "True" and set_number(set_cell, index) != "0":
+            raise DataError(f"Enchantments row {index}: it waits for its look and has set number {set_cell!r}. A set's "
+                            f"drop does not ask for the mark, so take one of the two out.")
         out.append({"Name": row_name(kind, text[:48]),
                     "Effect": text,
                     "EnchantmentType": clean(raw[first + 1]),

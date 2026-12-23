@@ -1488,15 +1488,16 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Hollow Edge: "If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy
 		// within 6 meters instead" (VOI-DAG-P-1).
 		TEXT("hits_again_passes_on_within_metres"),
-		// Absent Cut: "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each"
-		// (VOI-DAG-H-1).
+		// Absent Cut: "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each.
+		// The bonus from behind counts only for the stab" (VOI-DAG-H-1).
 		TEXT("strike_also_cuts_splintered_most"),
 		TEXT("strike_also_cuts_splintered_within_metres"),
 		TEXT("strike_also_cuts_splintered_percent"),
 		// Appetite: "When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy
 		// within 4 meters" (VOI-FST-P-1).
 		TEXT("kill_below_passes_health_within_metres"),
-		// Swallow: "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds" (VOI-FST-U-2).
+		// Swallow: "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds. A Boss does
+		// not run" (VOI-FST-U-2).
 		TEXT("kill_frightens_within_metres"),
 		TEXT("kill_frightens_seconds"),
 		// Unmaking: "When an enemy cursed by Unmaking dies, the curse passes to the nearest enemy within 6 meters that
@@ -1515,8 +1516,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fear_draws_to_its_user"),
 		// Shard Rain: "A shard that kills an enemy flies on to the nearest enemy within 6 meters" (VOI-STF-S-2).
 		TEXT("projectile_flies_on_after_a_kill_metres"),
-		// Many Arms: "Each enemy that dies in Many Arms adds one lash and half a second, up to 6 lashes more" (VOI-
-		// WHP-U-2).
+		// Many Arms: "Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more" (VOI-WHP-U-2).
 		TEXT("strike_lashes_added_by_deaths"),
 		// Feeding Dark: "The first time an enemy within Feeding Dark falls below half of its health, you get half of what
 		// its death gives. A Boss pays as before" (VOI-ALL-A-1).

@@ -71,19 +71,19 @@ leaves open; each entry there is the session's judgement.
 |---|---|---|
 | Swallowed Light | its store bursts however the buff ends, but not by its holder's death; each enemy takes the whole of it; it is not a hit | `store_bursts_at_end_within_metres` |
 | Swallowed Light | the swallowed shot counts with the damage it was sent with, before armor; swallowed with a full store too | `buff_swallows_a_shot_within_metres`, `buff_swallowed_shot_stores_percent` |
-| Fall Inward | one the landing kills counts as dragged; a use that drags fewer starts the count again; mana is paid each time | `movement_ready_again_dragging`, `movement_ready_again_times` |
+| Fall Inward | one the landing kills counts as dragged; a use that drags fewer starts the count again, and so does one made after the cooldown would have run out; mana is paid each time | `movement_ready_again_dragging`, `movement_ready_again_times` |
 | Hollow Edge | the 6 meters are measured from where the dead enemy was last seen alive | `hits_again_passes_on_within_metres` |
-| Absent Cut | the nearest first, whoever laid the splinter; a cut lays none and has none of the damage from behind | `strike_also_cuts_splintered_most`, `strike_also_cuts_splintered_within_metres`, `strike_also_cuts_splintered_percent` |
-| Appetite | the health passed on is not a hit, so it never kills a third by the same rule | `kill_below_passes_health_within_metres` |
+| Absent Cut | the nearest first, whoever laid the splinter; a cut lays none; what the use spent or bought counts for it, and the bonus from behind does not, as its sentence says | `strike_also_cuts_splintered_most`, `strike_also_cuts_splintered_within_metres`, `strike_also_cuts_splintered_percent` |
+| Appetite | the health passed on is not a hit, so it never kills a third by the same rule; an enemy that The Maw eats while Appetite runs counts as killed by it | `kill_below_passes_health_within_metres` |
 | Swallow | an ordinary fear, with its rule of five seconds; its sentence says that a Boss does not run | `kill_frightens_within_metres`, `kill_frightens_seconds` |
 | Unmaking | the increased damage taken passes too, and the curse passes on again when the next one dies | `curse_passes_on_within_metres`, `curse_passes_on_seconds` |
-| Null Bolt | turns again after every enemy it passes through | `projectile_seeks_unsplintered` |
+| Null Bolt | turns again after every enemy it passes through; with nobody ahead without a splinter it turns as its user's other shots do | `projectile_seeks_unsplintered` |
 | Silence | one the blow kills was never silenced and does not scream; a scream silences nobody | `silence_ends_in_a_scream_within_metres`, `silence_scream_percent`, `silence_screams_taken_most` |
 | Dread Whisper | still a fear for every rule; the skill's own text names the Boss | `fear_draws_to_its_user` |
-| Shard Rain | again after every kill, never to one it has struck | `projectile_flies_on_after_a_kill_metres` |
-| Many Arms | whoever kills them; attack speed shortens an added half second as the others | `strike_lashes_added_by_deaths` |
+| Shard Rain | again after every kill, never to one it has struck; for a player whose spells pierce it does both | `projectile_flies_on_after_a_kill_metres` |
+| Many Arms | whoever kills them; each lash lengthens the spin by the skill's own interval, which attack speed shortens | `strike_lashes_added_by_deaths` |
 | Feeding Dark | once for each enemy, whoever wounds it; one that dies from above half pays both | `aura_pays_below_half_health_percent` |
-| Feeding Dark | every Support skill running on its user or on the ground, not a curse on an enemy | `aura_deaths_lengthen_support_seconds`, `aura_deaths_lengthen_support_most_seconds` |
+| Feeding Dark | every Support skill running on its user, on the ground, or as a curse on an enemy; a curse with all its parts and the mark that passes it on; 8 seconds for each activation, an aura's pulses together | `aura_deaths_lengthen_support_seconds`, `aura_deaths_lengthen_support_most_seconds` |
 
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
