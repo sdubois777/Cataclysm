@@ -54,7 +54,7 @@ FTransform ACataclysmBodyRemains::PlaceOf(const FTransform& From, const FVector&
 		Place.SetLocation(Heart + (From.GetLocation() - Heart) * Drawn);
 		return Place;
 	}
-	if (How != ECataclysmBodyEnd::SetOff)
+	if (How == ECataclysmBodyEnd::Killed)
 	{
 		// AWAY FROM THE MIDDLE, OR ITS OWN WAY for a part that stands in it: a third of the circle and a little further on
 		// each time, so no two go together.
@@ -113,6 +113,25 @@ ACataclysmBodyRemains* ACataclysmBodyRemains::TakeOver(const UCataclysmMinionBod
 	}
 	Standing.Add(Made);
 	Made->How = How;
+	Made->Body = *Body;
+	Made->Pose = Shown.GetPose();
+	Made->PoseBegan = Shown.Now();
+	if (Shown.GetStand())
+	{
+		Made->StoodAt = Shown.GetStand()->GetComponentTransform();
+	}
+	if (How == ECataclysmBodyEnd::SetOff)
+	{
+		Made->PoseRuns = 1.0;
+	}
+	else if (How == ECataclysmBodyEnd::Expired)
+	{
+		// BACKWARDS, AND NO FURTHER THAN ITS BEGINNING, where it is shut.
+		float Folds = 0.0f;
+		Made->Pose = Shown.GetPose().FoldingUp(*Body, Folds);
+		Made->PoseBegan = Folds;
+		Made->PoseRuns = -1.0;
+	}
 	Made->Lasts = SecondsOf(*Body, How);
 	Made->SetLifeSpan(Made->Lasts);
 
@@ -147,7 +166,8 @@ ACataclysmBodyRemains* ACataclysmBodyRemains::TakeOver(const UCataclysmMinionBod
 	{
 		const UStaticMeshComponent* const Was = Shown.GetParts()[Index];
 		const FCataclysmBodyPart& Part = Body->Parts[Index];
-		if (!Was || !Shown.PartIsSeenNow(Index))
+		// WHAT IS NOT SEEN NOW IS LEFT OUT, but for what a trap going off still brings up.
+		if (!Was || (!Shown.PartIsSeenNow(Index) && Part.SetOff != ECataclysmBodyPartSetOff::RisesRoundTheEnemy))
 		{
 			continue;
 		}
@@ -160,13 +180,10 @@ ACataclysmBodyRemains* ACataclysmBodyRemains::TakeOver(const UCataclysmMinionBod
 		{
 			Left->SetMaterial(Slot, Was->GetMaterial(Slot));
 		}
-		Left->SetWorldTransform(Was->GetComponentTransform());
 		Made->Parts.Add(Left);
-		Made->Began.Add(Was->GetComponentTransform());
-		Made->ShutsAt.Add(How == ECataclysmBodyEnd::SetOff && Part.SetOff == ECataclysmBodyPartSetOff::Closes && Shown.GetStand()
-							  ? TOptional<FTransform>(Part.PlaceAfter(0.0f) * Shown.GetStand()->GetComponentTransform())
-							  : TOptional<FTransform>());
+		Made->Which.Add(Index);
 	}
+	Made->ShowAfter(0.0f);
 	return Made;
 }
 
@@ -180,14 +197,12 @@ void ACataclysmBodyRemains::ShowAfter(float Seconds)
 {
 	const float Share = Lasts > 0.0f ? Seconds / Lasts : 1.0f;
 	const FVector Middle = GetActorLocation();
+	const double Time = PoseRuns < 0.0 ? FMath::Max(0.0, PoseBegan + PoseRuns * Seconds) : PoseBegan + PoseRuns * Seconds;
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
-		FTransform From = Began[Index];
-		if (ShutsAt[Index])
-		{
-			From.BlendWith(*ShutsAt[Index], FMath::Clamp(Seconds / UCataclysmMinionBodyComponent::ShutsInSeconds, 0.0f, 1.0f));
-		}
+		const FTransform From = Pose.PlaceOf(Body, Which[Index], Time) * StoodAt;
 		Parts[Index]->SetWorldTransform(PlaceOf(From, Middle, Index, How, Share));
+		Parts[Index]->SetVisibility(Pose.IsSeen(Body, Which[Index], Time));
 	}
 	if (Skeletal && How == ECataclysmBodyEnd::Explodes)
 	{

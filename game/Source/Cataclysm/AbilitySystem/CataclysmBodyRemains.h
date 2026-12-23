@@ -10,7 +10,6 @@
 
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
-struct FCataclysmMinionBody;
 
 /**
  * What is seen of a minion's body after the minion is gone. A minion that explodes, expires or is a used-up trap is
@@ -40,8 +39,8 @@ public:
 	static float SecondsOf(const FCataclysmMinionBody& Body, ECataclysmBodyEnd How);
 
 	/**
-	 * Where a part that began at `From` is, `Share` of the way through its end: 0 as it begins, 1 as it is over. `Middle`
-	 * is the body's foot; a part falls away from it, and no lower than it until it sinks.
+	 * Where a part that would be at `From` is, `Share` of the way through its end: 0 as it begins, 1 as it is over. `Middle`
+	 * is the body's foot. A killed body's part falls away from it, and no lower than it until it sinks; any other sinks.
 	 */
 	static FTransform PlaceOf(const FTransform& From, const FVector& Middle, int32 Index, ECataclysmBodyEnd How, float Share);
 
@@ -61,9 +60,17 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> Skeletal;
 
-	/** Where each part began, and where it goes to first: its closed place for one that shuts. */
-	TArray<FTransform> Began;
-	TArray<TOptional<FTransform>> ShutsAt;
+	/**
+	 * What it goes on doing: a trap goes off, one whose time has run out folds up, and any other stays as it was. `PoseBegan`
+	 * is the moment of its clock at which the end begins, and `PoseRuns` how fast that clock runs.
+	 */
+	FCataclysmMinionBody Body;
+	FCataclysmBodyPose Pose;
+	double PoseBegan = 0.0;
+	double PoseRuns = 0.0;
+	/** Which part of the body each of `Parts` is, and where the body stood. */
+	TArray<int32> Which;
+	FTransform StoodAt;
 	FTransform SkeletalBegan;
 
 	ECataclysmBodyEnd How = ECataclysmBodyEnd::Killed;

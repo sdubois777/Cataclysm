@@ -3347,7 +3347,7 @@ bool ACataclysmMinion::FireScrapTrapAt(AActor* Enemy)
 		AttackTarget(Enemy);
 		bFired = true;
 	}
-	UCataclysmMinionBodyComponent::GoesOff(*this);
+	UCataclysmMinionBodyComponent::GoesOff(*this, Enemy);
 	// USED UP, as a skill trap is: destroyed, with no death, so no `gadget_destroyed` and no second scrap.
 	Destroy();
 	return bFired;
@@ -5690,7 +5690,7 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 		return false;
 	}
 
-	UCataclysmMinionBodyComponent::GoesOff(*this);
+	UCataclysmMinionBodyComponent::GoesOff(*this, Enemy);
 
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's

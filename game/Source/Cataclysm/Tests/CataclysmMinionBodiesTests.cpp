@@ -10,7 +10,11 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -20,6 +24,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -28,6 +33,7 @@
 #include "GameFramework/Controller.h"
 #include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -70,6 +76,17 @@ namespace CataclysmMinionBodiesTest
 	/** A pole, and a cage that hangs from its end. */
 	const FCataclysmBodyPart LanternParts[] = {
 		{.Mesh = Cube}, {.Mesh = Cube, .OpenAt = FVector(38.0f, 0.0f, 128.0f), .Job = ECataclysmBodyPartJob::Head}};
+	/** A shield, and a wing that swings out beside it. */
+	const FCataclysmBodyPart WallParts[] = {{.Mesh = Cube}, {.Mesh = Cube, .ClosedTurned = FRotator(0.0f, 88.0f, 0.0f), .Lasts = 0.25f}};
+	/** A sword that is taken away, and the rut it leaves. */
+	const FCataclysmBodyPart SwordParts[] = {{.Mesh = Cube, .SetOff = ECataclysmBodyPartSetOff::Hidden}, {.Mesh = Cube}};
+	/** A plate, and two stakes that rise 100 cm before and behind the enemy, from 112 cm below. */
+	const FCataclysmBodyPart StakeParts[] = {
+		{.Mesh = Cube},
+		{.Mesh = Cube, .OpenAt = FVector(-100.0f, 0.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, -112.0f),
+		 .SetOff = ECataclysmBodyPartSetOff::RisesRoundTheEnemy},
+		{.Mesh = Cube, .OpenAt = FVector(100.0f, 0.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, -112.0f),
+		 .SetOff = ECataclysmBodyPartSetOff::RisesRoundTheEnemy}};
 	const FCataclysmBodyPart MissingParts[] = {{.Mesh = Cube}, {.Mesh = NoSuchFile}};
 
 	TArray<FCataclysmMinionBody> TestBodies()
@@ -77,13 +94,53 @@ namespace CataclysmMinionBodiesTest
 		return {
 			{.TypeName = TEXT("Ballista"), .Parts = TurretParts, .RocksBackCm = 14.0f},
 			{.TypeName = TEXT("SkillTrap"), .Parts = TrapParts},
-			{.TypeName = TEXT("SkillGadget"), .Parts = LanternParts, .TipsForwardDegrees = 42.0f},
+			{.TypeName = TEXT("SkillGadget"), .Parts = LanternParts, .SwingsToPitch = 42.0f},
 			{.TypeName = TEXT("BoltTurret"), .Parts = MissingParts},
 			{.TypeName = TEXT("BarrowGuard"),
 			 .Skeletal = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
 			 .Clips = {.Waits = Waits, .Walks = Walks, .Strikes = Strikes, .FallsApart = FallsApart,
 					   .WalkMadeCmPerSecond = 500.0f}},
 		};
+	}
+
+	/** Moments of a pose that stands open since long ago, and whose trap went off at 10 seconds. */
+	FCataclysmBodyPose WentOffAtTen()
+	{
+		FCataclysmBodyPose Pose;
+		Pose.WentOffAt = 10.0;
+		return Pose;
+	}
+
+	/** A skill of `T` with this cell and this row's name, given to the player of `World` and used. */
+	template <typename T>
+	T* UseSkill(UWorld* World, ACataclysmPlayerCharacter* Player, const TCHAR* Cell, const TCHAR* RowName)
+	{
+		ACataclysmPlayerState* const State = World->SpawnActor<ACataclysmPlayerState>();
+		if (!State || !Player)
+		{
+			return nullptr;
+		}
+		Player->SetPlayerState(State);
+		Player->OnRep_PlayerState();
+		UCataclysmAbilitySystemComponent* const Its = State->GetCataclysmAbilitySystemComponent();
+		if (!Its)
+		{
+			return nullptr;
+		}
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+		const FGameplayAbilitySpecHandle Handle =
+			Its->GiveAbilityInSlot(T::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Player);
+		FGameplayAbilitySpec* const Spec = Handle.IsValid() ? Its->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* const Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Skill)
+		{
+			return nullptr;
+		}
+		Skill->SkillName = RowName;
+		Skill->SkillRow = FName(RowName);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+		return Its->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false) ? Skill : nullptr;
 	}
 
 	/** A world with a player in it, and the test's bodies in place of the table. */
@@ -494,7 +551,7 @@ bool FCataclysmBodiesShot::RunTest(const FString&)
 	TestEqual(TEXT("it has rocked back 14 cm"), FVector::Dist2D(Rocked, FVector::ZeroVector), 14.0, 1.0);
 	Here.Run(0.5f);
 	TestEqual(TEXT("and returned"), FVector::Dist2D(Shown->PartPlaceNow(1).GetLocation(), FVector::ZeroVector), 0.0, 0.01);
-	Here.Run(Between - 0.55f - UCataclysmMinionBodyComponent::LoadsInSeconds - 0.1f);
+	Here.Run(Between - 0.55f - FCataclysmBodyPose::LoadsInSeconds - 0.1f);
 	TestFalse(TEXT("the bolt stays away"), Shown->PartIsSeenNow(2));
 	Here.Run(0.2f);
 	TestTrue(TEXT("slides in"), Shown->PartIsSeenNow(2) && Shown->GetParts()[2]->IsVisible() && Shown->IsComponentTickEnabled());
@@ -520,7 +577,7 @@ bool FCataclysmBodiesTips::RunTest(const FString&)
 	const FVector Under(0.0f, 0.0f, -36.7f);
 	TestTrue(TEXT("its light hangs straight down"), Shown->PartPlaceNow(1).TransformPosition(Under).Equals(FVector(38.0f, 0.0f, 91.3f), 0.1));
 	UCataclysmMinionBodyComponent::Strikes(*Lantern, nullptr);
-	Here.Run(0.05f);
+	Here.Run(FCataclysmBodyPose::SwingsInSeconds);
 	const FTransform Tipped = Shown->PartPlaceNow(1);
 	TestTrue(TEXT("it swings forward"), Tipped.TransformPosition(Under).X > 38.0 + 20.0);
 	TestTrue(TEXT("from the hook it hangs on"), Tipped.GetLocation().Equals(FVector(38.0f, 0.0f, 128.0f), 0.1));
@@ -552,7 +609,7 @@ bool FCataclysmBodiesTrap::RunTest(const FString&)
 	Here.Run(0.35f);
 	TestEqual(TEXT("and is open"), LidPitch(), 0.0, 0.1);
 
-	UCataclysmMinionBodyComponent::GoesOff(*Trap);
+	UCataclysmMinionBodyComponent::GoesOff(*Trap, nullptr);
 	TestFalse(TEXT("as it goes off the teeth are the blast's to draw"), Shown->GetParts()[2]->IsVisible());
 	Here.Run(0.1f);
 	TestEqual(TEXT("and the lid has shut"), LidPitch(), 90.0, 0.1);
@@ -563,20 +620,259 @@ bool FCataclysmBodiesTrap::RunTest(const FString&)
 	Trap->ShowSkillTrapTint();
 	Here.Run(0.35f);
 	TestTrue(TEXT("armed again it is whole and open"), Shown->PartIsSeenNow(2) && FMath::Abs(LidPitch()) < 0.1);
-	UCataclysmMinionBodyComponent::GoesOff(*Trap);
+	UCataclysmMinionBodyComponent::GoesOff(*Trap, nullptr);
 	Trap->ShowSkillTrapTint();
 	Here.Run(0.35f);
 	TestTrue(TEXT("and so it is when it is armed again at once"), Shown->PartIsSeenNow(2) && FMath::Abs(LidPitch()) < 0.1);
 
-	UCataclysmMinionBodyComponent::GoesOff(*Trap);
+	UCataclysmMinionBodyComponent::GoesOff(*Trap, nullptr);
 	Trap->Destroy();
 	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
 	if (TestEqual(TEXT("used up by going off, it is seen a moment longer"), Left.Num(), 1))
 	{
 		TestEqual(TEXT("as a trap that went off"), static_cast<int32>(Left[0]->GetHow()), static_cast<int32>(ECataclysmBodyEnd::SetOff));
 		TestEqual(TEXT("without its teeth"), Left[0]->GetParts().Num(), 2);
-		Left[0]->ShowAfter(UCataclysmMinionBodyComponent::ShutsInSeconds);
+		Left[0]->ShowAfter(FCataclysmBodyPose::ShutsInSeconds);
 		TestEqual(TEXT("its lid shuts"), FMath::Abs(Left[0]->GetParts()[1]->GetComponentRotation().Pitch), 90.0, 0.5);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesTrapMoves,
+	"Cataclysm.MinionBodies.WhatATrapsPartsDoAsItGoesOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesTrapMoves::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FCataclysmBodyPart Parts[] = {
+		{.SetOff = ECataclysmBodyPartSetOff::MovesAndIsHidden, .SetOffMoved = FVector(0.0f, 0.0f, 60.0f), .SetOffSeconds = 0.1f},
+		{.SetOff = ECataclysmBodyPartSetOff::Moves, .SetOffTurned = FRotator(0.0f, 40.0f, 0.0f), .SetOffSeconds = 0.08f, .SetOffHolds = 0.08f},
+		{.SetOff = ECataclysmBodyPartSetOff::Moves, .SetOffTurned = FRotator(-900.0f, 0.0f, 0.0f), .SetOffSeconds = 1.0f},
+	};
+	const FCataclysmMinionBody Body{.Parts = Parts};
+	const FCataclysmBodyPose Pose = WentOffAtTen();
+	TestEqual(TEXT("a mine jumps"), Pose.PlaceOf(Body, 0, 10.05).GetLocation().Z, 30.0, 0.1);
+	TestTrue(TEXT("and is seen until it is up"), Pose.IsSeen(Body, 0, 10.09));
+	TestFalse(TEXT("then the blast is drawn instead"), Pose.IsSeen(Body, 0, 10.11));
+	TestEqual(TEXT("a sickle swings out"), Pose.PlaceOf(Body, 1, 10.12).Rotator().Yaw, 40.0, 0.1);
+	TestEqual(TEXT("and comes back"), Pose.PlaceOf(Body, 1, 10.3).Rotator().Yaw, 0.0, 0.1);
+	// A QUARTER OF A SECOND IS 225 DEGREES of the way it turns. The short way round would be a turn of 45 in the whole second.
+	const FQuat Drum = Pose.PlaceOf(Body, 2, 10.25).GetRotation();
+	TestTrue(TEXT("a drum goes round more than once"), Drum.Equals(FRotator(-225.0f, 0.0f, 0.0f).Quaternion(), 0.01)
+			 || Drum.Equals(FRotator(-225.0f, 0.0f, 0.0f).Quaternion() * -1.0, 0.01));
+	TestTrue(TEXT("something moves"), Pose.Moves(Body, 10.9));
+	TestFalse(TEXT("until all have come to rest"), Pose.Moves(Body, 11.1));
+	const FCataclysmBodyPose Still;
+	TestTrue(TEXT("control: a trap that did not go off keeps still"), Still.PlaceOf(Body, 0, 10.05).Equals(FTransform::Identity, 0.001)
+			 && !Still.Moves(Body, 10.05) && Still.IsSeen(Body, 0, 11.0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesHeadParts,
+	"Cataclysm.MinionBodies.WhatStandsOnAHeadGoesWithItAndASpikeIsSeenOnlyAsItStabs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesHeadParts::RunTest(const FString&)
+{
+	const FCataclysmBodyPart Parts[] = {
+		{.OpenAt = FVector(0.0f, 0.0f, 40.0f), .ClosedSize = 0.5f, .Lasts = 0.2f, .Job = ECataclysmBodyPartJob::Head},
+		{.OpenAt = FVector(60.0f, 0.0f, 40.0f), .Job = ECataclysmBodyPartJob::WithHead},
+		{.OpenAt = FVector(20.0f, 0.0f, 50.0f), .ClosedMoved = FVector(-10.0f, 0.0f, 0.0f), .Job = ECataclysmBodyPartJob::Stabs},
+	};
+	const FCataclysmMinionBody Body{.Parts = Parts, .SwingsFromPitch = 50.0f, .SwingsToPitch = -30.0f, .bHeadWhipsRound = true,
+									.HeadSpinsDegrees = 360.0f};
+	FCataclysmBodyPose Pose;
+	Pose.PlacedAt = 5.0;
+	const FTransform Early = Pose.PlaceOf(Body, 1, 5.0);
+	TestTrue(TEXT("while the head is half its size, so is what stands on it, half as far out"),
+			 Early.GetLocation().Equals(FVector(30.0f, 0.0f, 40.0f), 0.1) && FMath::IsNearlyEqual(Early.GetScale3D().X, 0.5, 0.01));
+	Pose.StruckAt = 8.0;
+	TestEqual(TEXT("a throwing arm begins far back"), Pose.PlaceOf(Body, 0, 8.0).Rotator().Pitch, 50.0, 0.1);
+	TestEqual(TEXT("and is through in 0.15 seconds"), Pose.PlaceOf(Body, 0, 8.15).Rotator().Pitch, -30.0, 0.5);
+	TestTrue(TEXT("with its load"), Pose.PlaceOf(Body, 1, 8.15).GetLocation().Equals(FVector(51.96f, 0.0f, 10.0f), 0.6));
+
+	Pose.HeadYaw = 90.0f;
+	TestFalse(TEXT("a spike is not seen before it stabs"), Pose.IsSeen(Body, 2, 7.9));
+	TestTrue(TEXT("nor once it is back"), Pose.IsSeen(Body, 2, 8.1) && !Pose.IsSeen(Body, 2, 8.5));
+	TestTrue(TEXT("it stabs toward the enemy"), Pose.PlaceOf(Body, 2, 8.06).GetLocation().Equals(FVector(0.0f, 20.0f, 50.0f), 0.1));
+
+	Pose.HeadYawBefore = 0.0f;
+	Pose.WentOffAt = 10.0;
+	TestEqual(TEXT("a head that goes off starts as it looked"), Pose.PlaceOf(Body, 0, 10.0).Rotator().Yaw, 0.0, 0.1);
+	const double Then = Pose.PlaceOf(Body, 0, 10.125).Rotator().Yaw;
+	TestEqual(TEXT("halfway round it looks away from the enemy"), Then, -90.0, 0.5);
+	TestEqual(TEXT("and at last at it"), Pose.PlaceOf(Body, 0, 10.25).Rotator().Yaw, 90.0, 0.1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesStakes,
+	"Cataclysm.MinionBodies.StakesRiseRoundTheEnemyThatSetTheTrapOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesStakes::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	FBodiesWorld Here;
+	const FCataclysmMinionBody Stakes[] = {{.TypeName = TEXT("SkillTrap"), .Parts = StakeParts}};
+	const FCataclysmMinionBodies::FScopedRows Scoped(Stakes);
+	ACataclysmMinion* const Trap = Here.MakeDressed(TEXT("SkillTrap"));
+	const ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(6.0f * M, 1.5f * M, 0.0f));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Trap);
+	if (!Shown || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	TestFalse(TEXT("nobody sees a stake before that"), Shown->GetParts()[1]->IsVisible());
+	UCataclysmMinionBodyComponent::GoesOff(*Trap, Enemy);
+	Trap->Destroy();
+	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+	if (!TestEqual(TEXT("it is seen a moment longer"), Left.Num(), 1) || !TestEqual(TEXT("with its stakes"), Left[0]->GetParts().Num(), 3))
+	{
+		return false;
+	}
+	const double Floor = Left[0]->GetActorLocation().Z;
+	TestEqual(TEXT("they come from below"), Left[0]->GetParts()[1]->GetComponentLocation().Z, Floor - 112.0, 0.5);
+	Left[0]->ShowAfter(0.1f);
+	for (const int32 Index : {1, 2})
+	{
+		const UStaticMeshComponent* const Stake = Left[0]->GetParts()[Index];
+		TestTrue(TEXT("a stake is seen"), Stake->IsVisible());
+		TestEqual(TEXT("a meter from the enemy"), FVector::Dist2D(Stake->GetComponentLocation(), Enemy->GetActorLocation()), 100.0, 0.5);
+		TestEqual(TEXT("out of the floor"), Stake->GetComponentLocation().Z, Floor, 0.5);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// What is no minion
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesWall,
+	"Cataclysm.MinionBodies.AShieldWallShowsItsModelAndItsBlocksGoOnStopping",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesWall::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	const FCataclysmMinionBody Walls[] = {
+		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = WallParts}};
+	const TCHAR* const Cell = TEXT("Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50");
+	const FCataclysmMinionBodies::FScopedRows Scoped(Walls);
+	const UCataclysmSelfBuffSkill* const Skill =
+		UseSkill<UCataclysmSelfBuffSkill>(Here.World, Here.Player, Cell, TEXT("War_Shield_Special"));
+	ACataclysmTerrain* const Wall = Skill ? Skill->WallRaisedThisCast() : nullptr;
+	const UInstancedStaticMeshComponent* const Blocks = Wall ? Wall->FindComponentByClass<UInstancedStaticMeshComponent>() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a wall is raised"), Blocks))
+	{
+		return false;
+	}
+	Here.Run(0.05f);
+	const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Wall);
+	if (!TestTrue(TEXT("it shows its model"), Shown && Shown->GetBody() && Shown->GetParts().Num() == 2))
+	{
+		return false;
+	}
+	TestFalse(TEXT("and not its blocks"), Blocks->IsVisible());
+	TestEqual(TEXT("which still stop everything"), static_cast<int32>(Blocks->GetCollisionEnabled()), static_cast<int32>(ECollisionEnabled::QueryAndPhysics));
+	const FVector Middle = (Wall->GetActorLocation() + Wall->FarEnd) * 0.5;
+	TestEqual(TEXT("the model stands in the middle"), FVector::Dist2D(Shown->GetStand()->GetComponentLocation(), Middle), 0.0, 0.5);
+	const FVector Front = Shown->GetStand()->GetForwardVector();
+	TestTrue(TEXT("facing what the wall faces"), Front.Equals(Wall->ShelterFront, 0.01));
+	Wall->SetLifeSpan(0.2f);
+	Here.Run(0.4f);
+	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+	if (TestEqual(TEXT("its time run out, it is seen folding up"), Left.Num(), 1))
+	{
+		TestEqual(TEXT("as that"), static_cast<int32>(Left[0]->GetHow()), static_cast<int32>(ECataclysmBodyEnd::Expired));
+		Left[0]->ShowAfter(0.3f);
+		TestEqual(TEXT("its wing is shut again"), FMath::Abs(FRotator::NormalizeAxis(Left[0]->GetParts()[1]->GetComponentRotation().Yaw - Front.Rotation().Yaw)), 88.0, 0.5);
+	}
+
+	// CONTROL: a wall of another skill keeps its blocks.
+	const UCataclysmSelfBuffSkill* const Other = UseSkill<UCataclysmSelfBuffSkill>(Here.World, Here.Player, Cell, TEXT("War_Test_Special"));
+	const ACataclysmTerrain* const Plain = Other ? Other->WallRaisedThisCast() : nullptr;
+	Here.Run(0.05f);
+	TestTrue(TEXT("control: a wall with no model shows its blocks"), Plain && Plain->FindComponentByClass<UInstancedStaticMeshComponent>()->IsVisible());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesSword,
+	"Cataclysm.MinionBodies.AThrownSwordIsSeenInTheFloorUntilItComesBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesSword::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	const FCataclysmMinionBody Swords[] = {
+		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = SwordParts}};
+	const FCataclysmMinionBodies::FScopedRows Scoped(Swords);
+	const UCataclysmProjectileSkill* const Skill = UseSkill<UCataclysmProjectileSkill>(
+		Here.World, Here.Player,
+		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=0; LandsAtAim=1; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+			 "GroundAilment=Bleed; DisarmsUntilRecalled=1"),
+		TEXT("War_Greatsword_Special"));
+	const ACataclysmPlantedWeapon* const Sword = Skill ? ACataclysmPlantedWeapon::HeldBy(Here.Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a sword stands in the floor"), Sword))
+	{
+		return false;
+	}
+	Here.Run(0.05f);
+	const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Sword);
+	if (!TestTrue(TEXT("it is seen"), Shown && Shown->GetBody() && Shown->GetParts().Num() == 2 && Shown->GetParts()[0]->IsVisible()))
+	{
+		return false;
+	}
+	const FVector Flew = (Sword->GetActorLocation() - Here.Player->GetActorLocation()).GetSafeNormal2D();
+	TestTrue(TEXT("slanting the way it flew"), Shown->GetStand()->GetForwardVector().Equals(Flew, 0.01));
+	Here.Run(5.2f);
+	TestNull(TEXT("it comes back when it did before"), ACataclysmPlantedWeapon::HeldBy(Here.Player));
+	const TArray<ACataclysmBodyRemains*> Left = Here.Remains();
+	if (TestEqual(TEXT("what it broke is seen a moment longer"), Left.Num(), 1))
+	{
+		TestEqual(TEXT("without the sword"), Left[0]->GetParts().Num(), 1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesOfWar,
+	"Cataclysm.MinionBodies.EveryMachineOfWarIsFoundByWhatPlacesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesOfWar::RunTest(const FString&)
+{
+	struct FPlaced
+	{
+		const TCHAR* Skill;
+		const TCHAR* Type;
+		const TCHAR* Damage;
+		const TCHAR* Shows;
+	};
+	const FPlaced All[] = {
+		{TEXT("War_Spear_Special"), TEXT("Ballista"), TEXT("None"), TEXT("War_Ballista_base")},
+		{TEXT("War_Spear_Ultimate"), TEXT("Ballista"), TEXT("None"), TEXT("War_PlatedBallista_base")},
+		{TEXT("War_Spear_Ultimate"), TEXT("SpikeTrap"), TEXT("None"), TEXT("War_SpikePost_post")},
+		{TEXT("War_Crossbow_Special"), TEXT("BoltTurret"), TEXT("None"), TEXT("War_BoltTurret_post")},
+		{TEXT("War_Spear_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_StakePlate_plate")},
+		{TEXT("War_Dagger_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_GutWire_peg1")},
+		{TEXT("War_Dagger_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_Mine_earth")},
+		{TEXT("War_Dagger_Ultimate"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_KnifePot_pot")},
+		{TEXT("War_Dagger_Movement"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_BladeTrap_base")},
+		{TEXT("War_Whip_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_Winch_frame")},
+		{TEXT("War_Crossbow_Movement"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TripMine_box")},
+		{TEXT("War_Crossbow_Ultimate"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TailMine_tail")},
+		{TEXT("War_2H_Crossbow_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_BoltTrap_base")},
+		{TEXT("None"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TrapLid_frame")},
+		{TEXT("None"), TEXT("SkillGadget"), TEXT("War"), TEXT("War_Gadget_frame")},
+		{TEXT("None"), TEXT("SkillTrap"), TEXT("Death"), TEXT("Device_IronJaw_frame")},
+		{TEXT("None"), TEXT("SkillGadget"), TEXT("Demonic"), TEXT("Device_LanternStaff_staff")},
+	};
+	for (const FPlaced& Each : All)
+	{
+		const FCataclysmMinionBody* const Body = FCataclysmMinionBodies::Find(FName(Each.Skill), Each.Type, FName(Each.Damage));
+		const FString Shows = Body && !Body->Parts.IsEmpty() ? FString(Body->Parts[0].Mesh) : FString();
+		TestTrue(FString::Printf(TEXT("%s, %s: %s"), Each.Skill, Each.Type, *Shows), Shows.EndsWith(FString(TEXT(".SM_")) + Each.Shows));
 	}
 	return true;
 }

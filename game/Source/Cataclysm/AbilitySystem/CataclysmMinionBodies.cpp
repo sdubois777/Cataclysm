@@ -57,21 +57,220 @@ namespace CataclysmMinionBodiesFile
 
 const FName FCataclysmMinionBodies::LightParameter(TEXT("LightColor"));
 
+FTransform FCataclysmBodyPart::PlaceOpenBy(float Share) const
+{
+	const float Closed = 1.0f - Share;
+	return FTransform(OpenTurned + ClosedTurned * Closed, OpenAt + ClosedMoved * Closed,
+					  FVector(FMath::Max(0.01f, FMath::Lerp(1.0f, ClosedSize, Closed))));
+}
+
 FTransform FCataclysmBodyPart::PlaceAfter(float Seconds) const
 {
 	if (Lasts <= 0.0f)
 	{
-		return FTransform(OpenTurned, OpenAt);
+		return PlaceOpenBy(1.0f);
 	}
 	const float Along = FMath::Clamp((Seconds - Starts) / Lasts, 0.0f, 1.0f);
 	// PAST THE END BY A TWENTIETH OF THE WAY AND BACK, the usual curve for it: a cubic with a square beside it.
 	constexpr float Swing = 1.3f;
 	const float Left = Along - 1.0f;
-	const float Open = 1.0f + (Swing + 1.0f) * Left * Left * Left + Swing * Left * Left;
-	const float Closed = 1.0f - Open;
-	return FTransform(OpenTurned + ClosedTurned * Closed, OpenAt + ClosedMoved * Closed,
-					  FVector(FMath::Max(0.01f, FMath::Lerp(1.0f, ClosedSize, Closed))));
+	return PlaceOpenBy(1.0f + (Swing + 1.0f) * Left * Left * Left + Swing * Left * Left);
 }
+
+const FCataclysmBodyPart* FCataclysmMinionBody::Head() const
+{
+	return Parts.FindByPredicate([](const FCataclysmBodyPart& Each) { return Each.Job == ECataclysmBodyPartJob::Head; });
+}
+
+// ==========================================================================
+// Where the parts are
+// ==========================================================================
+
+namespace CataclysmMinionBodiesFile
+{
+	/** From nought to one while a thing begun `Since` seconds ago takes `Lasts`, and one after it. */
+	float Share(double Since, float Lasts)
+	{
+		return Lasts > 0.0f ? static_cast<float>(FMath::Clamp(Since / Lasts, 0.0, 1.0)) : 1.0f;
+	}
+
+	/** One at the end of `Out`, and back at nought `Back` later. */
+	float ThereAndBack(double Since, float Out, float Back)
+	{
+		return Since < 0.0 ? 0.0f : Since < Out ? Share(Since, Out) : 1.0f - Share(Since - Out, Back);
+	}
+
+	/** How long a part takes for all it does as its trap goes off. */
+	float SetOffLasts(const FCataclysmBodyPart& Part)
+	{
+		switch (Part.SetOff)
+		{
+		case ECataclysmBodyPartSetOff::Closes:
+			return FCataclysmBodyPose::ShutsInSeconds;
+		case ECataclysmBodyPartSetOff::Moves:
+			return Part.SetOffSeconds
+				+ (Part.SetOffHolds >= 0.0f ? Part.SetOffHolds + FCataclysmBodyPose::ComesBackInSeconds : 0.0f);
+		case ECataclysmBodyPartSetOff::MovesAndIsHidden:
+		case ECataclysmBodyPartSetOff::RisesRoundTheEnemy:
+			return Part.SetOffSeconds;
+		default:
+			return 0.0f;
+		}
+	}
+}
+
+FTransform FCataclysmBodyPose::OwnPlaceOf(const FCataclysmBodyPart& Part, double Time) const
+{
+	using namespace CataclysmMinionBodiesFile;
+	const double SinceOff = Time - WentOffAt;
+	const bool bWentOff = WentOffAt != Never;
+	if (Part.Job == ECataclysmBodyPartJob::Stabs)
+	{
+		return Part.PlaceOpenBy(ThereAndBack(Time - StruckAt, StabsInSeconds, SlidesInSeconds));
+	}
+	if (Part.SetOff == ECataclysmBodyPartSetOff::RisesRoundTheEnemy)
+	{
+		FTransform Risen = Part.PlaceOpenBy(bWentOff ? Share(SinceOff, Part.SetOffSeconds) : 0.0f);
+		Risen.AddToTranslation(EnemyAt);
+		return Risen;
+	}
+
+	const float OpenAfter = Part.Starts + Part.Lasts;
+	double Along = Time - PlacedAt;
+	if (Part.IsAShot() && ShotIsBackAt != Never)
+	{
+		Along = Part.Starts + Part.Lasts * (Time - ShotIsBackAt) / LoadsInSeconds;
+	}
+	else if (Part.Opens == ECataclysmBodyPartOpens::AsArmed)
+	{
+		// THE WAY BACK is the way there, run backwards; and never armed is closed.
+		Along = bArmed ? Time - ArmedChangedAt : (ArmedChangedAt == Never ? 0.0 : OpenAfter - (Time - ArmedChangedAt));
+	}
+	FTransform Place = Part.PlaceAfter(static_cast<float>(FMath::Clamp(Along, 0.0, static_cast<double>(OpenAfter))));
+	if (!bWentOff)
+	{
+		return Place;
+	}
+	if (Part.SetOff == ECataclysmBodyPartSetOff::Closes)
+	{
+		return Part.PlaceOpenBy(1.0f - Share(SinceOff, ShutsInSeconds));
+	}
+	if (Part.SetOff == ECataclysmBodyPartSetOff::Moves || Part.SetOff == ECataclysmBodyPartSetOff::MovesAndIsHidden)
+	{
+		const float Gone = Part.SetOffHolds < 0.0f || SinceOff < Part.SetOffSeconds + Part.SetOffHolds
+			? Share(SinceOff, Part.SetOffSeconds)
+			: 1.0f - Share(SinceOff - Part.SetOffSeconds - Part.SetOffHolds, ComesBackInSeconds);
+		// DEGREES ARE SHARED OUT, NOT A TURN, so a part may go round more than once.
+		Place.AddToTranslation(Part.SetOffMoved * Gone);
+		Place.SetRotation((Part.SetOffTurned * Gone).Quaternion() * Place.GetRotation());
+	}
+	return Place;
+}
+
+FTransform FCataclysmBodyPose::HeadPlace(const FCataclysmMinionBody& Body, const FCataclysmBodyPart& Head, double Time) const
+{
+	using namespace CataclysmMinionBodiesFile;
+	const double Since = Time - StruckAt;
+	const double SinceOff = Time - WentOffAt;
+	float Yaw = HeadYaw - StandYaw;
+	if (WentOffAt != Never)
+	{
+		const float Whips = Body.bHeadWhipsRound ? 1.0f - Share(SinceOff, ShutsInSeconds) : 0.0f;
+		Yaw += FMath::FindDeltaAngleDegrees(HeadYaw, HeadYawBefore) * Whips
+			+ Body.HeadSpinsDegrees * Share(SinceOff, Body.HeadSpinsInSeconds);
+	}
+	float Pitch = 0.0f;
+	if (Since >= 0.0 && Since < Body.RocksForSeconds)
+	{
+		Pitch = Since < SwingsInSeconds
+			? FMath::Lerp(Body.SwingsFromPitch, Body.SwingsToPitch, Share(Since, SwingsInSeconds))
+			: Body.SwingsToPitch * (1.0f - FMath::SmoothStep(SwingsInSeconds, Body.RocksForSeconds, static_cast<float>(Since)));
+	}
+	const float Back = Body.RocksBackCm * ThereAndBack(Since, RocksBackInSeconds, FMath::Max(0.01f, Body.RocksForSeconds - RocksBackInSeconds));
+
+	// ROUND THE HEAD'S OWN TURNING POINT. What hangs below that point goes forward as it pitches up.
+	FTransform Place = OwnPlaceOf(Head, Time);
+	Place.AddToTranslation(FRotator(0.0f, Yaw, 0.0f).RotateVector(FVector(-Back, 0.0f, 0.0f)));
+	Place.SetRotation(FRotator(Pitch, Yaw, 0.0f).Quaternion() * Place.GetRotation());
+	return Place;
+}
+
+FTransform FCataclysmBodyPose::PlaceOf(const FCataclysmMinionBody& Body, int32 Index, double Time) const
+{
+	const FCataclysmBodyPart& Part = Body.Parts[Index];
+	if (Part.Job == ECataclysmBodyPartJob::Head)
+	{
+		return HeadPlace(Body, Part, Time);
+	}
+	const FTransform Own = OwnPlaceOf(Part, Time);
+	if (Part.Job == ECataclysmBodyPartJob::Stabs)
+	{
+		return Own * FTransform(FRotator(0.0f, HeadYaw - StandYaw, 0.0f));
+	}
+	const FCataclysmBodyPart* const Head = Part.GoesWithTheHead() ? Body.Head() : nullptr;
+	return Head ? Own.GetRelativeTransform(Head->PlaceOpenBy(1.0f)) * HeadPlace(Body, *Head, Time) : Own;
+}
+
+bool FCataclysmBodyPose::IsSeen(const FCataclysmMinionBody& Body, int32 Index, double Time) const
+{
+	const FCataclysmBodyPart& Part = Body.Parts[Index];
+	if (Part.IsAShot() && Time < ShotIsBackAt)
+	{
+		return false;
+	}
+	if (Part.Job == ECataclysmBodyPartJob::Stabs)
+	{
+		return Time >= StruckAt && Time < StruckAt + StabsInSeconds + SlidesInSeconds;
+	}
+	const bool bWentOff = WentOffAt != Never;
+	switch (Part.SetOff)
+	{
+	case ECataclysmBodyPartSetOff::Hidden:
+		return !bWentOff;
+	case ECataclysmBodyPartSetOff::MovesAndIsHidden:
+		return !bWentOff || Time < WentOffAt + Part.SetOffSeconds;
+	case ECataclysmBodyPartSetOff::RisesRoundTheEnemy:
+		return bWentOff;
+	default:
+		return true;
+	}
+}
+
+bool FCataclysmBodyPose::Moves(const FCataclysmMinionBody& Body, double Time) const
+{
+	const auto Runs = [Time](double Began, float Lasts) { return Began != Never && Time >= Began && Time < Began + Lasts; };
+	bool bAny = Runs(StruckAt, Body.Head() ? Body.RocksForSeconds : 0.0f)
+		|| Runs(WentOffAt, Body.HeadSpinsDegrees != 0.0f ? Body.HeadSpinsInSeconds : 0.0f)
+		|| Runs(WentOffAt, Body.bHeadWhipsRound ? ShutsInSeconds : 0.0f);
+	for (const FCataclysmBodyPart& Part : Body.Parts)
+	{
+		bAny |= Runs(Part.Opens == ECataclysmBodyPartOpens::AsArmed ? ArmedChangedAt : PlacedAt, Part.Starts + Part.Lasts)
+			|| Runs(ShotIsBackAt, Part.IsAShot() ? LoadsInSeconds : 0.0f)
+			|| Runs(StruckAt, Part.Job == ECataclysmBodyPartJob::Stabs ? StabsInSeconds + SlidesInSeconds : 0.0f)
+			|| Runs(WentOffAt, CataclysmMinionBodiesFile::SetOffLasts(Part));
+	}
+	return bAny;
+}
+
+FCataclysmBodyPose FCataclysmBodyPose::FoldingUp(const FCataclysmMinionBody& Body, float& OutSeconds) const
+{
+	OutSeconds = 0.0f;
+	for (const FCataclysmBodyPart& Part : Body.Parts)
+	{
+		OutSeconds = FMath::Max(OutSeconds, Part.Starts + Part.Lasts);
+	}
+	FCataclysmBodyPose Folds;
+	Folds.PlacedAt = 0.0;
+	Folds.bArmed = bArmed;
+	Folds.ArmedChangedAt = bArmed ? 0.0 : Never;
+	Folds.StandYaw = StandYaw;
+	Folds.HeadYaw = HeadYaw;
+	return Folds;
+}
+
+// ==========================================================================
+// The table
+// ==========================================================================
 
 TArray<const FCataclysmMinionBody*> FCataclysmMinionBodies::All()
 {
@@ -163,13 +362,20 @@ TArray<FString> FCataclysmMinionBodies::FilesFor(TConstArrayView<FCataclysmWeapo
 	};
 	for (const FCataclysmWeaponSkill& Skill : Skills)
 	{
+		if (!Skill.RowName.IsNone())
+		{
+			for (const FCataclysmMinionBody* Row : All())
+			{
+				Add(Row->SkillRow && FName(Row->SkillRow) == Skill.RowName ? Row : nullptr);
+			}
+		}
 		const FName DamageType = UCataclysmDamageCalculation::DamageTypeFromTags(Skill.Tags);
 		for (const FCataclysmMinionSpawn& Each : Skill.Params.Minions)
 		{
 			Add(Find(Skill.RowName, Each.Type, NAME_None));
 		}
-		// ANY SKILL MAY BE TURNED INTO ONE by what is worn, and some rows place a trap themselves.
-		Add(Find(Skill.RowName, ACataclysmMinion::SkillTrapTypeName, DamageType));
+		// ANY SKILL MAY BE TURNED INTO ONE by what is worn.
+		Add(Find(NAME_None, ACataclysmMinion::SkillTrapTypeName, DamageType));
 		Add(Find(NAME_None, ACataclysmMinion::SkillGadgetTypeName, DamageType));
 	}
 	return Files;

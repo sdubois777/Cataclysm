@@ -2,8 +2,213 @@
 
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 
+/**
+ * War's machines, as "The bodies of War's machines" in `docs/Skill_Looks.md` describes them. `tools/import_machines.py` makes
+ * the files. The places are those of the models (`tools/models/war_machine_places.py`), turned from Blender's axes to
+ * Unreal's: Y the other way, pitch and yaw the other way, roll as it is.
+ */
+#define CATACLYSM_WAR(Name) TEXT("/Game/Models/War/SM_War_" Name ".SM_War_" Name)
+
+namespace CataclysmMinionBodiesWarFile
+{
+	/** How far from the enemy the stakes of Impaler rise, and how far back and down each comes from. */
+	constexpr float StakesStandOffCm = 100.0f;
+	constexpr float StakesComeFromBehindCm = 34.0f;
+	constexpr float StakesComeFromBelowCm = 112.0f;
+
+	/** One stake of five, leaning in toward the enemy. */
+	FCataclysmBodyPart Stake(const TCHAR* Mesh, int32 Index)
+	{
+		const FRotator Leans(0.0f, 72.0f * Index, 0.0f);
+		return {.Mesh = Mesh,
+				.OpenAt = Leans.RotateVector(FVector(-StakesStandOffCm, 0.0f, 0.0f)),
+				.OpenTurned = Leans,
+				.ClosedMoved = Leans.RotateVector(FVector(-StakesComeFromBehindCm, 0.0f, -StakesComeFromBelowCm)),
+				.SetOff = ECataclysmBodyPartSetOff::RisesRoundTheEnemy,
+				.SetOffSeconds = 0.1f};
+	}
+}
+
 TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 {
-	// NO MODEL IS FINISHED YET, so these minions keep the plain cone.
-	return {};
+	using namespace CataclysmMinionBodiesWarFile;
+	using EJob = ECataclysmBodyPartJob;
+	using EOpens = ECataclysmBodyPartOpens;
+	using ESetOff = ECataclysmBodyPartSetOff;
+
+	// ---- Turrets ----
+	const auto BallistaBase = [](const TCHAR* Mesh) -> FCataclysmBodyPart
+	{
+		return {.Mesh = Mesh, .ClosedMoved = FVector(0.0f, 0.0f, -46.0f), .Lasts = 0.12f};
+	};
+	const auto BallistaHead = [](const TCHAR* Mesh) -> FCataclysmBodyPart
+	{
+		return {.Mesh = Mesh, .OpenAt = FVector(0.0f, 0.0f, 49.5f), .ClosedMoved = FVector(0.0f, 0.0f, -34.0f),
+				.ClosedTurned = FRotator(0.0f, -90.0f, 0.0f), .ClosedSize = 0.85f, .Starts = 0.08f, .Lasts = 0.27f, .Job = EJob::Head};
+	};
+	const auto BallistaBolt = [](const TCHAR* Mesh) -> FCataclysmBodyPart
+	{
+		return {.Mesh = Mesh, .OpenAt = FVector(-34.0f, 0.0f, 77.6f), .ClosedMoved = FVector(-40.0f, 0.0f, 0.0f), .Starts = 0.32f,
+				.Lasts = 0.12f, .Job = EJob::ShotWithHead};
+	};
+	static const FCataclysmBodyPart Ballista[] = {BallistaBase(CATACLYSM_WAR("Ballista_base")), BallistaHead(CATACLYSM_WAR("Ballista_head")),
+												  BallistaBolt(CATACLYSM_WAR("Ballista_bolt"))};
+	static const FCataclysmBodyPart PlatedBallista[] = {
+		BallistaBase(CATACLYSM_WAR("PlatedBallista_base")), BallistaHead(CATACLYSM_WAR("PlatedBallista_head")),
+		BallistaBolt(CATACLYSM_WAR("PlatedBallista_bolt")),
+		{.Mesh = CATACLYSM_WAR("PlatedBallista_plates"), .OpenAt = FVector(0.0f, 0.0f, 49.5f), .Job = EJob::WithHead}};
+	static const FCataclysmBodyPart BoltTurret[] = {
+		{.Mesh = CATACLYSM_WAR("BoltTurret_post"), .OpenAt = FVector(0.0f, 0.0f, 20.0f), .ClosedMoved = FVector(0.0f, 0.0f, -16.0f),
+		 .Starts = 0.05f, .Lasts = 0.15f},
+		{.Mesh = CATACLYSM_WAR("BoltTurret_leg1"), .OpenAt = FVector(2.3f, -3.98f, 25.0f), .ClosedMoved = FVector(0.0f, 0.0f, -16.0f),
+		 .ClosedSize = 0.35f, .Starts = 0.05f, .Lasts = 0.2f},
+		{.Mesh = CATACLYSM_WAR("BoltTurret_leg2"), .OpenAt = FVector(-4.6f, 0.0f, 25.0f), .ClosedMoved = FVector(0.0f, 0.0f, -16.0f),
+		 .ClosedSize = 0.35f, .Starts = 0.08f, .Lasts = 0.2f},
+		{.Mesh = CATACLYSM_WAR("BoltTurret_leg3"), .OpenAt = FVector(2.3f, 3.98f, 25.0f), .ClosedMoved = FVector(0.0f, 0.0f, -16.0f),
+		 .ClosedSize = 0.35f, .Starts = 0.11f, .Lasts = 0.2f},
+		{.Mesh = CATACLYSM_WAR("BoltTurret_head"), .OpenAt = FVector(0.0f, 0.0f, 35.0f), .ClosedMoved = FVector(0.0f, 0.0f, -28.0f),
+		 .ClosedTurned = FRotator(80.0f, 0.0f, 0.0f), .ClosedSize = 0.6f, .Starts = 0.15f, .Lasts = 0.22f, .Job = EJob::Head},
+		{.Mesh = CATACLYSM_WAR("BoltTurret_bolt"), .OpenAt = FVector(-8.0f, 0.0f, 46.0f), .ClosedMoved = FVector(-14.0f, 0.0f, 0.0f),
+		 .Starts = 0.34f, .Lasts = 0.08f, .Job = EJob::ShotWithHead},
+	};
+	// THE SPIKE GROWS OUT OF THE POST rather than sliding through it: it is longer than the post is wide, so slid back whole it
+	// would stick out behind.
+	static const FCataclysmBodyPart SpikePost[] = {
+		{.Mesh = CATACLYSM_WAR("SpikePost_post"), .ClosedMoved = FVector(0.0f, 0.0f, -104.0f), .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("SpikePost_spike"), .OpenAt = FVector(0.0f, 0.0f, 50.0f), .ClosedMoved = FVector(-6.0f, 0.0f, 0.0f),
+		 .ClosedSize = 0.17f, .Job = EJob::Stabs},
+	};
+
+	// ---- Traps a skill of War places or leaves ----
+	static const TCHAR* const Stakes[] = {CATACLYSM_WAR("StakePlate_stake1"), CATACLYSM_WAR("StakePlate_stake2"),
+										  CATACLYSM_WAR("StakePlate_stake3")};
+	static const FCataclysmBodyPart StakePlate[] = {
+		{.Mesh = CATACLYSM_WAR("StakePlate_plate"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .ClosedTurned = FRotator(-9.0f, 0.0f, 0.0f),
+		 .Lasts = 0.1f},
+		Stake(Stakes[0], 0), Stake(Stakes[1], 1), Stake(Stakes[2], 2), Stake(Stakes[0], 3), Stake(Stakes[1], 4)};
+	static const FCataclysmBodyPart GutWire[] = {
+		{.Mesh = CATACLYSM_WAR("GutWire_peg1"), .OpenAt = FVector(0.0f, 150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f), .Lasts = 0.1f,
+		 .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 0.0f, 80.0f), .SetOffSeconds = 0.2f},
+		{.Mesh = CATACLYSM_WAR("GutWire_peg2"), .OpenAt = FVector(0.0f, -150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f),
+		 .Starts = 0.06f, .Lasts = 0.1f, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 0.0f, -80.0f), .SetOffSeconds = 0.2f},
+		{.Mesh = CATACLYSM_WAR("GutWire_wire"), .OpenAt = FVector(0.0f, 0.0f, 80.0f), .ClosedMoved = FVector(0.0f, 0.0f, -60.0f),
+		 .Starts = 0.14f, .Lasts = 0.08f, .SetOff = ESetOff::Hidden},
+	};
+	// THE LID IS LIFTED A LITTLE ONCE THE MINE IS ARMED, as the page says.
+	static const FCataclysmBodyPart Mine[] = {
+		{.Mesh = CATACLYSM_WAR("Mine_earth"), .ClosedMoved = FVector(0.0f, 0.0f, -6.0f), .ClosedSize = 0.6f, .Lasts = 0.15f},
+		{.Mesh = CATACLYSM_WAR("Mine_pot"), .OpenAt = FVector(0.0f, 0.0f, -14.0f), .SetOff = ESetOff::MovesAndIsHidden,
+		 .SetOffMoved = FVector(0.0f, 0.0f, 60.0f), .SetOffSeconds = 0.1f},
+		{.Mesh = CATACLYSM_WAR("Mine_lid"), .OpenAt = FVector(0.0f, 0.0f, 4.5f), .ClosedMoved = FVector(0.0f, 0.0f, -3.5f),
+		 .ClosedTurned = FRotator(0.0f, 40.0f, 0.0f), .Lasts = 0.12f, .Opens = EOpens::AsArmed, .SetOff = ESetOff::MovesAndIsHidden,
+		 .SetOffMoved = FVector(0.0f, 0.0f, 60.0f), .SetOffSeconds = 0.1f},
+	};
+	static const FCataclysmBodyPart KnifePot[] = {
+		{.Mesh = CATACLYSM_WAR("KnifePot_pot"), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f), .ClosedTurned = FRotator(0.0f, -120.0f, 0.0f),
+		 .Lasts = 0.12f},
+		{.Mesh = CATACLYSM_WAR("KnifePot_knives"), .OpenAt = FVector(0.0f, 0.0f, 15.0f), .ClosedSize = 0.62f, .Lasts = 0.1f,
+		 .Opens = EOpens::AsArmed, .SetOff = ESetOff::Hidden},
+		{.Mesh = CATACLYSM_WAR("KnifePot_lid"), .OpenAt = FVector(-18.0f, 0.0f, 33.0f), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f),
+		 .Lasts = 0.12f, .SetOff = ESetOff::Moves, .SetOffMoved = FVector(-14.0f, 0.0f, -28.0f),
+		 .SetOffTurned = FRotator(165.0f, 0.0f, 0.0f), .SetOffSeconds = 0.3f},
+	};
+	static const FCataclysmBodyPart BladeTrap[] = {
+		{.Mesh = CATACLYSM_WAR("BladeTrap_base"), .ClosedMoved = FVector(0.0f, 0.0f, 30.0f), .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("BladeTrap_wheel"), .OpenAt = FVector(0.0f, 0.0f, 4.0f), .ClosedMoved = FVector(0.0f, 0.0f, 30.0f),
+		 .ClosedTurned = FRotator(0.0f, 160.0f, 0.0f), .ClosedSize = 0.8f, .Lasts = 0.2f, .Job = EJob::Head},
+		{.Mesh = CATACLYSM_WAR("BladeTrap_sickle1"), .OpenAt = FVector(32.909f, -19.0f, 7.6f), .ClosedTurned = FRotator(0.0f, -110.0f, 0.0f),
+		 .Starts = 0.18f, .Lasts = 0.15f, .Job = EJob::WithHead, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 40.0f, 0.0f),
+		 .SetOffSeconds = 0.08f, .SetOffHolds = 0.08f},
+		{.Mesh = CATACLYSM_WAR("BladeTrap_sickle2"), .OpenAt = FVector(-32.909f, -19.0f, 7.6f), .ClosedTurned = FRotator(0.0f, -110.0f, 0.0f),
+		 .Starts = 0.2f, .Lasts = 0.15f, .Job = EJob::WithHead, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 40.0f, 0.0f),
+		 .SetOffSeconds = 0.08f, .SetOffHolds = 0.08f},
+		{.Mesh = CATACLYSM_WAR("BladeTrap_sickle3"), .OpenAt = FVector(0.0f, 38.0f, 7.6f), .ClosedTurned = FRotator(0.0f, -110.0f, 0.0f),
+		 .Starts = 0.22f, .Lasts = 0.15f, .Job = EJob::WithHead, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(0.0f, 40.0f, 0.0f),
+		 .SetOffSeconds = 0.08f, .SetOffHolds = 0.08f},
+	};
+	static const FCataclysmBodyPart Winch[] = {
+		{.Mesh = CATACLYSM_WAR("Winch_frame"), .ClosedMoved = FVector(0.0f, 0.0f, 34.0f), .Lasts = 0.12f},
+		{.Mesh = CATACLYSM_WAR("Winch_drum"), .OpenAt = FVector(0.0f, 0.0f, 36.0f), .ClosedMoved = FVector(0.0f, 0.0f, 34.0f),
+		 .ClosedTurned = FRotator(-200.0f, 0.0f, 0.0f), .Lasts = 0.4f, .SetOff = ESetOff::Moves,
+		 .SetOffTurned = FRotator(-900.0f, 0.0f, 0.0f), .SetOffSeconds = 1.0f},
+	};
+	static const FCataclysmBodyPart TripMine[] = {
+		{.Mesh = CATACLYSM_WAR("TripMine_box"), .OpenAt = FVector(0.0f, 0.0f, 8.5f), .ClosedMoved = FVector(0.0f, 0.0f, 24.0f), .Lasts = 0.1f,
+		 .SetOff = ESetOff::Hidden},
+		{.Mesh = CATACLYSM_WAR("TripMine_pegs"), .OpenAt = FVector(0.0f, 0.0f, 6.5f), .ClosedMoved = FVector(0.0f, 0.0f, 24.0f),
+		 .ClosedSize = 0.75f, .Lasts = 0.16f},
+	};
+	static const FCataclysmBodyPart TailMine[] = {
+		{.Mesh = CATACLYSM_WAR("TailMine_tail"), .OpenAt = FVector(0.0f, 0.0f, 9.0f), .SetOff = ESetOff::Hidden},
+		{.Mesh = CATACLYSM_WAR("TailMine_leg1"), .OpenAt = FVector(5.826f, -2.121f, 22.0f), .ClosedSize = 0.25f, .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("TailMine_leg2"), .OpenAt = FVector(-4.749f, -3.985f, 22.0f), .ClosedSize = 0.25f, .Starts = 0.03f,
+		 .Lasts = 0.14f},
+		{.Mesh = CATACLYSM_WAR("TailMine_leg3"), .OpenAt = FVector(-1.077f, 6.106f, 22.0f), .ClosedSize = 0.25f, .Starts = 0.06f,
+		 .Lasts = 0.14f},
+	};
+	static const FCataclysmBodyPart BoltTrap[] = {
+		{.Mesh = CATACLYSM_WAR("BoltTrap_base"), .ClosedMoved = FVector(0.0f, 0.0f, 20.0f), .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("BoltTrap_table"), .OpenAt = FVector(0.0f, 0.0f, 4.0f), .ClosedMoved = FVector(0.0f, 0.0f, 20.0f),
+		 .ClosedTurned = FRotator(0.0f, 90.0f, 0.0f), .Lasts = 0.3f, .Job = EJob::Head},
+		{.Mesh = CATACLYSM_WAR("BoltTrap_bow"), .OpenAt = FVector(28.0f, 0.0f, 15.0f), .ClosedMoved = FVector(-9.0f, 0.0f, 0.0f),
+		 .ClosedSize = 0.8f, .Lasts = 0.15f, .Job = EJob::WithHead, .Opens = EOpens::AsArmed, .SetOff = ESetOff::Closes},
+		{.Mesh = CATACLYSM_WAR("BoltTrap_bolt"), .OpenAt = FVector(-11.0f, 0.0f, 17.0f), .ClosedMoved = FVector(-22.0f, 0.0f, 0.0f),
+		 .Starts = 0.1f, .Lasts = 0.08f, .Job = EJob::WithHead, .Opens = EOpens::AsArmed, .SetOff = ESetOff::Hidden},
+	};
+
+	// ---- What any skill of War is turned into ----
+	static const FCataclysmBodyPart TrapLid[] = {
+		{.Mesh = CATACLYSM_WAR("TrapLid_frame"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .Lasts = 0.12f},
+		{.Mesh = CATACLYSM_WAR("TrapLid_lid"), .OpenAt = FVector(-37.0f, 0.0f, 4.6f), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f),
+		 .Lasts = 0.12f, .SetOff = ESetOff::Moves, .SetOffTurned = FRotator(115.0f, 0.0f, 0.0f), .SetOffSeconds = 0.08f,
+		 .SetOffHolds = 0.42f},
+		{.Mesh = CATACLYSM_WAR("TrapLid_bolts"), .OpenAt = FVector(36.0f, 0.0f, 7.6f), .ClosedMoved = FVector(9.0f, 0.0f, 0.0f),
+		 .Lasts = 0.1f, .Opens = EOpens::AsArmed, .SetOff = ESetOff::Closes},
+	};
+	static const FCataclysmBodyPart Gadget[] = {
+		{.Mesh = CATACLYSM_WAR("Gadget_frame"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .ClosedSize = 0.7f, .Lasts = 0.2f},
+		{.Mesh = CATACLYSM_WAR("Gadget_arm"), .OpenAt = FVector(0.0f, 0.0f, 40.0f), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f),
+		 .ClosedTurned = FRotator(-75.0f, 0.0f, 0.0f), .ClosedSize = 0.7f, .Starts = 0.1f, .Lasts = 0.25f, .Job = EJob::Head},
+		{.Mesh = CATACLYSM_WAR("Gadget_weapon"), .OpenAt = FVector(62.0f, -10.4f, 102.6f), .Job = EJob::WithHead},
+	};
+
+	// ---- What is no minion ----
+	static const FCataclysmBodyPart ShieldWall[] = {
+		{.Mesh = CATACLYSM_WAR("ShieldWall_shield"), .OpenAt = FVector(8.0f, 0.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 30.0f),
+		 .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("ShieldWall_left"), .OpenAt = FVector(-2.0f, -36.0f, 0.0f), .ClosedTurned = FRotator(0.0f, -88.0f, 0.0f),
+		 .Starts = 0.1f, .Lasts = 0.25f},
+		{.Mesh = CATACLYSM_WAR("ShieldWall_right"), .OpenAt = FVector(-2.0f, 36.0f, 0.0f), .ClosedTurned = FRotator(0.0f, 88.0f, 0.0f),
+		 .Starts = 0.14f, .Lasts = 0.25f},
+	};
+	// THE SWORD LEAVES FOR THE HAND; what it broke sinks away.
+	static const FCataclysmBodyPart StandingSword[] = {
+		{.Mesh = CATACLYSM_WAR("StandingSword_sword"), .OpenAt = FVector(6.0f, 0.0f, -14.0f), .SetOff = ESetOff::Hidden},
+		{.Mesh = CATACLYSM_WAR("StandingSword_rut"), .ClosedMoved = FVector(0.0f, 0.0f, -8.0f), .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f},
+	};
+
+	static const TCHAR* const ATrap = TEXT("SkillTrap");
+	static const FCataclysmMinionBody Rows[] = {
+		{.TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f},
+		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f},
+		{.TypeName = TEXT("SpikeTrap"), .Parts = SpikePost},
+		{.TypeName = TEXT("BoltTurret"), .Parts = BoltTurret, .RocksBackCm = 5.0f, .RocksForSeconds = 0.3f},
+		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f},
+		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire},
+		{.SkillRow = TEXT("War_Dagger_Special"), .TypeName = ATrap, .Parts = Mine},
+		{.SkillRow = TEXT("War_Dagger_Ultimate"), .TypeName = ATrap, .Parts = KnifePot, .EndSeconds = 0.8f},
+		{.SkillRow = TEXT("War_Dagger_Movement"), .TypeName = ATrap, .Parts = BladeTrap, .HeadSpinsDegrees = 360.0f},
+		{.SkillRow = TEXT("War_Whip_Special"), .TypeName = ATrap, .Parts = Winch, .EndSeconds = 1.0f},
+		{.SkillRow = TEXT("War_Crossbow_Movement"), .TypeName = ATrap, .Parts = TripMine},
+		{.SkillRow = TEXT("War_Crossbow_Ultimate"), .TypeName = ATrap, .Parts = TailMine},
+		{.SkillRow = TEXT("War_2H_Crossbow_Special"), .TypeName = ATrap, .Parts = BoltTrap, .bHeadWhipsRound = true},
+		{.TypeName = ATrap, .DamageType = TEXT("War"), .Parts = TrapLid, .EndSeconds = 0.9f},
+		{.TypeName = TEXT("SkillGadget"), .DamageType = TEXT("War"), .Parts = Gadget, .SwingsFromPitch = 50.0f, .SwingsToPitch = -35.0f},
+		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = ShieldWall},
+		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = StandingSword},
+	};
+	return Rows;
 }
+
+#undef CATACLYSM_WAR

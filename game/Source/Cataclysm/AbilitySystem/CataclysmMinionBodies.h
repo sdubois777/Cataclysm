@@ -21,6 +21,8 @@ enum class ECataclysmBodyPartJob : uint8
 	/** Leaves at a shot, and is put back shortly before the next one. */
 	Shot,
 	ShotWithHead,
+	/** Stabs out toward the enemy at a strike and slides back in, where it is not seen. */
+	Stabs,
 };
 
 /** What moves a part from its closed place to its open one. */
@@ -38,6 +40,12 @@ enum class ECataclysmBodyPartSetOff : uint8
 	/** The skill's effect draws it from here on. */
 	Hidden,
 	Closes,
+	/** By `SetOffMoved` and `SetOffTurned`. */
+	Moves,
+	/** The same, and then it is hidden: the skill's effect goes on from there. */
+	MovesAndIsHidden,
+	/** Not seen until then. It opens where the enemy that set the trap off stands, `OpenAt` counted from that enemy's foot. */
+	RisesRoundTheEnemy,
 };
 
 /** One static part of a machine. All in centimetres and degrees, as Unreal counts them; the machine looks along +X and stands at Z = 0. */
@@ -59,11 +67,19 @@ struct CATACLYSM_API FCataclysmBodyPart
 	ECataclysmBodyPartJob Job = ECataclysmBodyPartJob::Stands;
 	ECataclysmBodyPartOpens Opens = ECataclysmBodyPartOpens::AsPlaced;
 	ECataclysmBodyPartSetOff SetOff = ECataclysmBodyPartSetOff::Stays;
+	/** Where it goes as the trap goes off, how long it takes, and how long it stays there; below nought for good. */
+	FVector SetOffMoved = FVector::ZeroVector;
+	FRotator SetOffTurned = FRotator::ZeroRotator;
+	float SetOffSeconds = 0.1f;
+	float SetOffHolds = -1.0f;
 	/** Whether its material's light takes the colour of the skill inside (`FCataclysmMinionBodies::LightParameter`). */
 	bool bLightOfTheSkill = false;
 
 	bool IsAShot() const { return Job == ECataclysmBodyPartJob::Shot || Job == ECataclysmBodyPartJob::ShotWithHead; }
-	bool GoesWithTheHead() const { return Job != ECataclysmBodyPartJob::Stands && Job != ECataclysmBodyPartJob::Shot; }
+	bool GoesWithTheHead() const { return Job == ECataclysmBodyPartJob::WithHead || Job == ECataclysmBodyPartJob::ShotWithHead; }
+
+	/** Where it is, open by this share. Above one it is past its open place. */
+	FTransform PlaceOpenBy(float Share) const;
 
 	/** Where it is this long after its opening began, `Starts` included: it swings a little past its open place and comes back. */
 	FTransform PlaceAfter(float Seconds) const;
@@ -91,7 +107,10 @@ struct FCataclysmMinionBody
 {
 	/** The row of `game/Data/WeaponSkills.csv` that places it. */
 	const TCHAR* SkillRow = nullptr;
-	/** The row of `game/Data/MinionTypes.csv`. `SkillTrap` and `SkillGadget` for any skill turned into one. */
+	/**
+	 * The row of `game/Data/MinionTypes.csv`. `SkillTrap` and `SkillGadget` for any skill turned into one; for what is no
+	 * minion one of the names `FCataclysmMinionBodies` has.
+	 */
 	const TCHAR* TypeName = nullptr;
 	const TCHAR* DamageType = nullptr;
 
@@ -104,13 +123,76 @@ struct FCataclysmMinionBody
 	/** How the mesh is turned to look along +X. The project's mannequin looks along +Y. */
 	FRotator SkeletalTurned = FRotator(0.0f, -90.0f, 0.0f);
 
-	/** How far the head rocks back at a shot, how far it tips forward, and until when it has returned. */
+	/** How far the head rocks back at a shot, from which pitch to which it swings, and until when it has returned. */
 	float RocksBackCm = 0.0f;
-	float TipsForwardDegrees = 0.0f;
+	float SwingsFromPitch = 0.0f;
+	float SwingsToPitch = 0.0f;
 	float RocksForSeconds = 0.5f;
+
+	/** Whether the head whips round to the enemy that sets a trap off, and how far it spins then, in how long. */
+	bool bHeadWhipsRound = false;
+	float HeadSpinsDegrees = 0.0f;
+	float HeadSpinsInSeconds = 0.25f;
 
 	/** How long its end is seen when it is destroyed. At most `ACataclysmBodyRemains::MostSeconds`. */
 	float EndSeconds = 0.6f;
+
+	const FCataclysmBodyPart* Head() const;
+};
+
+/**
+ * What a machine does at the moment: when what began, and which way it looks. Everything a part's place is worked out from,
+ * so that the machine and what is left of it once it is gone place their parts alike.
+ *
+ * All moments are in one clock's seconds. A place is seen from where the machine stands.
+ */
+struct CATACLYSM_API FCataclysmBodyPose
+{
+	/** For a moment that has not come. */
+	static constexpr double Never = -1.0e6;
+
+	/** How long a new shot takes to lie ready, up to the moment the next is due. */
+	static constexpr float LoadsInSeconds = 0.4f;
+	/** How fast a part that shuts as its trap goes off is shut, and how fast a head whips round then. */
+	static constexpr float ShutsInSeconds = 0.06f;
+	/** How long a part that moved as its trap went off takes to come back. */
+	static constexpr float ComesBackInSeconds = 0.12f;
+	static constexpr float StabsInSeconds = 0.06f;
+	static constexpr float SlidesInSeconds = 0.4f;
+	static constexpr float RocksBackInSeconds = 0.05f;
+	static constexpr float SwingsInSeconds = 0.15f;
+
+	double PlacedAt = Never;
+	double ArmedChangedAt = Never;
+	double StruckAt = Never;
+	/** Below it, its shot is away. */
+	double ShotIsBackAt = Never;
+	double WentOffAt = Never;
+	bool bArmed = false;
+
+	/** The world's directions: of the machine, of its head, and of its head before its trap went off. */
+	float StandYaw = 0.0f;
+	float HeadYaw = 0.0f;
+	float HeadYawBefore = 0.0f;
+
+	/** The foot of the enemy that set it off, seen from where it stands. */
+	FVector EnemyAt = FVector::ZeroVector;
+
+	FTransform PlaceOf(const FCataclysmMinionBody& Body, int32 Index, double Time) const;
+	bool IsSeen(const FCataclysmMinionBody& Body, int32 Index, double Time) const;
+
+	/** Whether anything of it moves then. */
+	bool Moves(const FCataclysmMinionBody& Body, double Time) const;
+
+	/**
+	 * The same machine folding up again, begun at nought: what opened last shuts first. For one whose time has run out.
+	 * `OutSeconds` is how long that takes.
+	 */
+	FCataclysmBodyPose FoldingUp(const FCataclysmMinionBody& Body, float& OutSeconds) const;
+
+private:
+	FTransform OwnPlaceOf(const FCataclysmBodyPart& Part, double Time) const;
+	FTransform HeadPlace(const FCataclysmMinionBody& Body, const FCataclysmBodyPart& Head, double Time) const;
 };
 
 /**
@@ -124,6 +206,10 @@ struct FCataclysmMinionBody
 struct CATACLYSM_API FCataclysmMinionBodies
 {
 	static constexpr int32 MostParts = 6;
+
+	/** The `TypeName` of what a skill puts on the floor that is no minion (`UCataclysmMinionBodyComponent::GiveTo`). */
+	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
+	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
 
 	/** The colour a part's light has, as its material names it. */
 	static const FName LightParameter;
@@ -143,8 +229,8 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static TArray<FString> FilesOf(const FCataclysmMinionBody& Body);
 
 	/**
-	 * Every file the bodies these skills may place show: what a skill's own row or its minions' types name, and what any
-	 * skill turned into a trap or a gadget becomes.
+	 * Every file the bodies these skills may place show: what names the skill or its minions' types, and what any skill
+	 * turned into a trap or a gadget becomes.
 	 */
 	static TArray<FString> FilesFor(TConstArrayView<FCataclysmWeaponSkill> Skills);
 
