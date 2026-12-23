@@ -1173,7 +1173,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Staff"), ESlot::Ultimate, TEXT("Bone Choir"), EShape::Summon, 5.0f, 12.0f, 300.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 10.0f, /*bPermanent=*/true, /*bDetonates=*/false, /*bCommandStrike=*/false,
 		 /*bMinionsLayEffect=*/true},
-		{TEXT("Wand"), ESlot::Movement, TEXT("Grave Return"), EShape::Movement, 3.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Wand"), ESlot::Movement, TEXT("Grave Return"), EShape::Movement, 3.0f, 14.0f, 150.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
 		{TEXT("Fist"), ESlot::Movement, TEXT("Severing Rush"), EShape::Movement, 2.0f, 12.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT("Bleed"), false, 0.0f},
@@ -1205,7 +1205,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 false, 2.0f},
 		{TEXT("Wand"), ESlot::Support, TEXT("Soul Snare"), EShape::Debuff, 4.0f, 14.0f, -1.0f, TEXT("Shred"), 15.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Wand"), ESlot::Ultimate, TEXT("Requiem"), EShape::Strike, 14.0f, 0.0f, 250.0f, TEXT("Cripple"), 40.0f,
+		{TEXT("Wand"), ESlot::Ultimate, TEXT("Requiem"), EShape::Strike, 14.0f, 0.0f, 400.0f, TEXT("Cripple"), 40.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Fist"), ESlot::Support, TEXT("Hemlock"), EShape::SelfBuff, 0.0f, 0.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT("Poison"), false, 0.0f},
@@ -2895,8 +2895,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsGraveReturnTest,
 
 /**
  * The Wand's Grave Return, its own row: "Leave a shade of yourself where you stand. For 8 seconds you may return to it
- * from anywhere within 14 meters. As you arrive it bursts, throwing every enemy within 3 meters 3 meters back, and every
- * minion of yours within it explodes too." N3 at a return. The first press leaves the shade at the origin and explodes
+ * from anywhere within 14 meters. As you arrive it bursts for 150% weapon damage, throwing every enemy within 3 meters 3 meters
+ * back, and every minion of yours within it explodes too." N3 at a return. The first press leaves the shade at the origin and explodes
  * nothing; the caster is moved 10 m along +X; the second press returns it to the origin, where the caster's minion
  * nearly 2 m from the shade explodes and its minion 5 m from it, beyond the 3 m, stands.
  */
@@ -5293,16 +5293,16 @@ bool FCataclysmDeathSkillsSoulSnareKeepsToItsRadiusTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsRequiemTest,
-	"Cataclysm.DeathSkills.RequiemSpendsEveryFervourStrikesHarderForWhatItSpentToSevenHundredAndCripplesByForty",
+	"Cataclysm.DeathSkills.RequiemSpendsEveryFervourStrikesHarderForWhatItSpentToElevenHundredAndCripplesByForty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The Wand's Requiem, its own row: "Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A
- * wave of grave-cold rolls out 14 meters for 250% weapon damage, 1% more for every Fervour spent, to at most 700%, and
+ * wave of grave-cold rolls out 14 meters for 400% weapon damage, 1% more for every Fervour spent, to at most 1100%, and
  * Cripples everything it touches, 40% slower for 6 seconds." Each press a fresh singer and a creature 2 m off, 100 m
- * apart, read as ratios of the health taken. At 50 Fervour it spends all 50 (375%), THE CONTROL the others are read
- * against; at 100 it spends all 100 and the pool is empty (500%, 4/3 as hard); at a pool of 200 it spends all 200 and
- * strikes for its 700% ceiling (28/15 as hard), where its rate would make 750%. A creature 13 m off is Crippled at 40
+ * apart, read as ratios of the health taken. At 50 Fervour it spends all 50 (600%), THE CONTROL the others are read
+ * against; at 100 it spends all 100 and the pool is empty (800%, 4/3 as hard); at a pool of 200 it spends all 200 and
+ * strikes for its 1100% ceiling (11/6 as hard), where its rate would make 1200%. A creature 13 m off is Crippled at 40
  * for 6 s, and one 15 m off, beyond the wave, is untouched.
  */
 bool FCataclysmDeathSkillsRequiemTest::RunTest(const FString&)
@@ -5356,14 +5356,14 @@ bool FCataclysmDeathSkillsRequiemTest::RunTest(const FString&)
 	const float AtHundred = SingAt(100.0f, 100.0f, SpentAtHundred, LeftAtHundred);
 	TestEqual(TEXT("at 100 it spent all 100, the Ultimate's 50 among it"), SpentAtHundred, 100.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and the pool is empty"), LeftAtHundred, 0.0f, DeathSkillAllowance);
-	TestEqual(TEXT("and it struck 4/3 as hard: 500% against 375%"), AtHundred / AtFifty, 500.0f / 375.0f,
+	TestEqual(TEXT("and it struck 4/3 as hard: 800% against 600%"), AtHundred / AtFifty, 800.0f / 600.0f,
 			  DeathSkillAllowance);
 
 	float SpentAtCeiling = -1.0f;
 	float LeftAtCeiling = -1.0f;
 	const float AtCeiling = SingAt(200.0f, 200.0f, SpentAtCeiling, LeftAtCeiling);
 	TestEqual(TEXT("at a pool of 200 it spent all 200"), SpentAtCeiling, 200.0f, DeathSkillAllowance);
-	TestEqual(TEXT("and struck for its 700% ceiling, not the 750% its rate makes"), AtCeiling / AtFifty, 700.0f / 375.0f,
+	TestEqual(TEXT("and struck for its 1100% ceiling, not the 1200% its rate makes"), AtCeiling / AtFifty, 1100.0f / 600.0f,
 			  DeathSkillAllowance);
 
 	// THE WAVE'S REACH AND ITS CRIPPLE.

@@ -461,23 +461,25 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Wand', 'Ultimate', 'Requiem',
         ("Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A wave of grave-"
-         'cold rolls out 14 meters for 250% weapon damage, 1% more for every Fervour spent, to at most '
-         '700%, and Cripples everything it touches, 40% slower for 6 seconds.'),
+         'cold rolls out 14 meters for 400% weapon damage, 1% more for every Fervour spent, to at most '
+         '1100%, and Cripples everything it touches, 40% slower for 6 seconds.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Type.Debuff, '
          'Stat.Offense.Global, Stat.Resource.ClassResource, Keyword.CC'),
         'Strike',
         ('Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; '
-         'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700'),
-        damage=250, mana=117, cooldown=15.6, needs=('N13',)),
+         'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=1100'),
+        # 400% SINCE 2026-12-23 (#3019); it was 250%, at most 700%. Its mana and cooldown are still those of 250%.
+        damage=400, mana=117, cooldown=15.6, needs=('N13',)),
     DeathRow(
         'Wand', 'Movement', 'Grave Return',
         ('Leave a shade of yourself where you stand. For 8 seconds you may return to it from anywhere '
-         'within 14 meters. As you arrive it bursts, throwing every enemy within 3 meters 3 meters back, '
-         'and every minion of yours within it explodes too.'),
+         'within 14 meters. As you arrive it bursts for 150% weapon damage, throwing every enemy within '
+         '3 meters 3 meters back, and every minion of yours within it explodes too.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Keyword.Summon, Keyword.CC'),
         'Movement',
         ('Mode=Recall; Range=14; Radius=3; EffectDuration=8; Knockback=3; Detonates=1'),
-        mana=17, cooldown=4.8, needs=('N3',)),
+        # 150% SINCE 2026-12-23 (#3019); it was the slot's 100%.
+        damage=150, mana=22, cooldown=4.8, needs=('N3',)),
     DeathRow(
         'Wand', 'Special', 'Restless Spirits',
         ('Let six restless spirits loose over 2 seconds. Each flies at the nearest enemy within 12 meters '
@@ -520,7 +522,8 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Fist', 'Movement', 'Severing Rush',
         ('Rush 12 meters through everything in your way, knocking each enemy 2 meters aside and opening a '
-         'Bleed on it. A Bleed hurts only while its victim moves, so whatever chases you pays for it.'),
+         'Bleed on it. A Bleed deals double damage while its victim moves, so whatever chases you pays more '
+         'for it.'),
         ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1'),

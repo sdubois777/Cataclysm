@@ -19,6 +19,7 @@ WHAT IT WRITES:
   so a joined workbook with more Heavy skills gets the figures of its own rows.
 - DUNGEON MODIFIERS, the words of Funereal Procession: six Boss pole-bearers and a coffin, in place of a line that burned
   and feared whoever it touched.
+- WEAPON SKILLS, Requiem and Grave Return: more damage for the Death Wand's two weakest skills (#3019).
 - WEAPON MESHES, MESH of the Wand and the Whip: our own two models, in place of None (#3180).
 - ITEM BASES, BASIC SHAPE PARAMS of the Staff, the Wand and the two Crossbows: how far their basic attack reaches.
 
@@ -58,6 +59,19 @@ TEXTS = (
      "Six Boss pole-bearers carry a coffin across the floor to the way out, and harm nobody until one of them is struck. "
      "If they reach it, those still alive do it again on the next floor. The coffin cannot be damaged until all six are "
      "dead. Each bearer and the coffin always drop items of high rarity, once in the dungeon."),
+)
+
+#: The Death Wand's two skills that deal more (#3019): the skill, its Damage Percent before (None: the slot's own) and after, and
+#: the mana by the cost method, the words and the Shape Params that follow it, each before and after. The words are what a player
+#: reads. Requiem's mana and cooldown stay as they are, below the method's (`STATED_BELOW_THE_METHOD` in test_skill_costs.py).
+STRONGER = (
+    ("Requiem", 250, 400, None,
+     ("for 250% weapon damage, 1% more for every Fervour spent, to at most 700%,",
+      "for 400% weapon damage, 1% more for every Fervour spent, to at most 1100%,"),
+     ("MaxDamagePercent=700", "MaxDamagePercent=1100")),
+    ("Grave Return", None, 150, (17, 22),
+     ("As you arrive it bursts, throwing every enemy", "As you arrive it bursts for 150% weapon damage, throwing every enemy"),
+     None),
 )
 
 #: How far each ranged weapon's basic attack reaches: (the base's name, the words before, the words after).
@@ -167,6 +181,26 @@ def plan(book) -> dict[tuple[str, int, int], object]:
         rows.append(skill_damage.Row(name, slot or "", shape or "", params or "", stated,
                                      None if use_time in (None, "") or float(use_time) <= 0.0 else float(use_time),
                                      weapon or ""))
+    for name, old, new, mana, words, params in STRONGER:
+        row, stated = held[name]
+        if stated not in (old, new):
+            raise ApplyError(f"{name} states {stated}, neither {old} nor {new}")
+        if stated != new:
+            writes["Weapon Skills", row, at["Damage Percent"]] = new
+        if mana is not None:
+            costs = sheet.cell(row, at["Mana Cost"]).value
+            if costs not in mana:
+                raise ApplyError(f"{name} costs {costs} mana, neither {mana[0]} nor {mana[1]}")
+            if costs != mana[1]:
+                writes["Weapon Skills", row, at["Mana Cost"]] = mana[1]
+        for column, pair in (("Skill Description", words), ("Shape Params", params)):
+            text = sheet.cell(row, at[column]).value
+            if pair is None or text.count(pair[1]) == 1:
+                continue
+            if text.count(pair[0]) != 1:
+                raise ApplyError(f"{name}'s {column} holds neither text: {text}")
+            writes["Weapon Skills", row, at[column]] = text.replace(*pair)
+
     before = method_figures(rows, WORTH_BEFORE)
     for name, figure in method_figures(rows).items():
         row, stated = held[name]

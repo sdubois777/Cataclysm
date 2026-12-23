@@ -4192,9 +4192,9 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 	if (Source.Equals(TEXT("FervourSpent"), ESearchCase::IgnoreCase))
 	{
 		// THE FERVOUR THIS USE SPENT, ITS COST AMONG IT. Issue #2885, the Death draft's N13, slice DS4: the Wand's
-		// Requiem, "spend every Fervour you hold, the Ultimate's 50 among it ... 250% weapon damage, 1% more for every
-		// Fervour spent, to at most 700%", written as `SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent;
-		// MaxDamagePercent=700`. Spent when the use was paid for (`UCataclysmStrikeSkill::ActivateAbility`), so the pool
+		// Requiem, "spend every Fervour you hold, the Ultimate's 50 among it ... 400% weapon damage, 1% more for every
+		// Fervour spent, to at most 1,100%", written as `SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent;
+		// MaxDamagePercent=1100`. Spent when the use was paid for (`UCataclysmStrikeSkill::ActivateAbility`), so the pool
 		// is empty by the time the blow lands and only this remembers it.
 		return FervourSpentThisUse;
 	}

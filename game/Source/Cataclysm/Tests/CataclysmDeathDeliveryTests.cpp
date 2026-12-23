@@ -111,15 +111,15 @@ namespace CataclysmDeathDeliveryTest
 	constexpr const TCHAR* SoulLashRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Heavy");
 	constexpr float SoulLashPercent = 233.0f;
 
-	/** Requiem, the Death Wand's ultimate, verbatim, and its 250%. */
+	/** Requiem, the Death Wand's ultimate, verbatim, and its 400%. */
 	constexpr const TCHAR* RequiemCell =
 		TEXT("Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; SpendsAllFervour=1; "
-			 "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700");
+			 "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=1100");
 	constexpr const TCHAR* RequiemTags = TEXT("Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, "
 											  "Type.Debuff, Stat.Offense.Global, Stat.Resource.ClassResource, "
 											  "Keyword.CC, Slot.Ultimate");
 	constexpr const TCHAR* RequiemRowTags = TEXT("Item.Weapon.Wand, Element.Death, Slot.Ultimate");
-	constexpr float RequiemPercent = 250.0f;
+	constexpr float RequiemPercent = 400.0f;
 
 	/** Soul Herd, the Death Whip's movement, verbatim. */
 	constexpr const TCHAR* SoulHerdCell = TEXT("Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3");

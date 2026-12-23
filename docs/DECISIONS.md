@@ -2,6 +2,40 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Requiem and Grave Return, the two Death wand skills that were behind, deal more
+
+**SAID FIRST.** This is arithmetic from the tables. Nobody has played it. It leaves out minions, healing and the Fervour a character gains, and how
+long a fight really lasts.
+
+**The owner, 2026-12-02, issue [#3019](https://github.com/sdubois777/Cataclysm/issues/3019), about beginning with a Death wand:** "extremely weak...
+to the point where it isn't fun to play with". Ruled by the coordinating session on 2026-12-23, from the measurement below.
+
+All figures are percent of weapon damage. A second is one use divided by its cooldown, or by its swing for a Heavy. A pack is five enemies close
+together. There is no War wand, so War is the middle value of all its skills of the slot.
+
+| Slot | Death wand | Demonic wand | Middle of Demonic | Middle of War |
+| :-- | :-- | :-- | :-- | :-- |
+| Heavy, one enemy, a second | Hungering Soul 293 | Malefice 293 | 235 | 259 |
+| Special, one enemy, a second | Restless Spirits 189 | Whisper of Madness: no direct damage | 101 | 150 |
+| Movement, one enemy, a second | Grave Return 21, **now 31** | Foul Wake 45 | 34 | 26 |
+| Movement, pack, a second | Grave Return 31, **now 46** | Foul Wake 89 | 55 | 40 |
+| Ultimate, one enemy, one use | Requiem 438, **now 700** (at 75 Fervour) | Anathema 362 | 432 | 689 |
+| Ultimate, one enemy, a second | Requiem 28, **now 45** | | | |
+| Ultimate, pack, a second | Requiem 70, **now 112** | Anathema 41 | 41 | 48 |
+
+- **Requiem deals 400%, and 1% more for every Fervour spent, to at most 1,100%.** It was 250% and at most 700%. Between 50 and 100 Fervour that is 600%
+  to 800%, about the middle of War's Ultimates.
+- **Grave Return's burst deals 150%** instead of 100%, the most a Movement skill may deal.
+- **Requiem keeps its price: 117 mana and 15.6 seconds. A judgement by the session that built it.** The cost method, which reads the damage alone, asks 188
+  mana and 25 seconds for it now, and at that price it would deal no more in a second than before. Requiem also spends ALL Fervour, which the method
+  does not count. **What speaks against it: against a pack it now deals 112 in a second, more than twice the middle of War's Ultimates.**
+- **Grave Return follows the method**: 22 mana instead of 17.
+- **NOT CHANGED, and the largest gap of all: the weapon.** At +0 one Wand has 15 attack damage, two have 30, and a Greataxe has 58. Every one-handed weapon
+  stands like that and not only the wand. It is the owner's question.
+- No genre research was done for this: the figures were set by comparing the game's own skills of the same slot.
+
+---
+
 ## 2026-12-23 — The Wand and the Whip are drawn in the hand, with our own models
 
 **SAID FIRST.** Nobody has seen either in the game, and the import of the two models had not run when this was written. Until the files are in
