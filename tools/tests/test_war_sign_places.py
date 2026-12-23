@@ -48,3 +48,18 @@ def test_the_counts_of_plates_and_clay_are_the_models_own():
         high.setdefault(int(told[0, 0]), set()).add(round(float(told[0, 4]) * 100, 1))
     ankle = int(number("ToTheAnkle"))
     assert max(max(high[k]) for k in range(ankle)) < min(min(high[k]) for k in range(ankle, len(high)))
+
+
+def test_the_game_keeps_each_sign_as_long_as_its_material_needs_to_end_it():
+    told = re.search(r"float ClosingSecondsOf\(.*?\n\t\}\n", PLACED, re.DOTALL)[0]
+    found, waiting = {}, []
+    for sign, seconds in re.findall(r"case ECataclysmWarSign::(\w+):|return ([\d.]+)f;", told):
+        if sign:
+            waiting.append(sign)
+        else:
+            found |= dict.fromkeys(waiting or ["others"], float(seconds))
+            waiting = []
+    kinds = {"Plates": "Plates", "Earth": "Earth", "Bolt": "Iron", "Stake": "Iron", "Spike": "Iron"}
+    assert set(found) == set(kinds) | {"others"}
+    assert all(found[sign] == moves.CLOSING[kind] for sign, kind in kinds.items())
+    assert {moves.CLOSING[kind] for kind in ("Leather", "Cloth", "Cut")} == {found["others"]}

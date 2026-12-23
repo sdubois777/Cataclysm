@@ -141,6 +141,20 @@ namespace CataclysmWarSignFile
 		return FTransform(FRotationMatrix::MakeFromZX(Up, Front).ToQuat(), At, FVector(Scale));
 	}
 
+	/** How long each still needs once it is told to go. Its material holds the same number (`CLOSING` in `tools/war_sign_moves.py`). */
+	float ClosingSecondsOf(ECataclysmWarSign Sign)
+	{
+		switch (Sign)
+		{
+		case ECataclysmWarSign::Plates: return 1.5f;
+		case ECataclysmWarSign::Earth: return 0.7f;
+		case ECataclysmWarSign::Bolt:
+		case ECataclysmWarSign::Stake:
+		case ECataclysmWarSign::Spike: return 0.9f;
+		default: return 0.6f;
+		}
+	}
+
 	const FFiles& PlatesOf(const AActor& Of)
 	{
 		if (Of.IsA<ACataclysmWarCreatureCharacter>() || Of.IsA<ACataclysmWarlordCharacter>())
@@ -237,6 +251,7 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 		Put(*Irons[Kind], Standing(Floor, FVector::UpVector, (From - Foot).GetSafeNormal2D(UE_SMALL_NUMBER, Body.Ahead), IronTimes),
 			{On.GetRootComponent()}, 160.0 / IronTimes, Leans[Kind], 0.0);
 		Made.Last().Piece.OverTheFloorCm = 0.0f;
+		Made.Last().Piece.bCastsShadow = true;
 		break;
 	}
 	case ECataclysmWarSign::LeatherEnds:
@@ -268,6 +283,12 @@ TArray<FCataclysmWarSigns::FPlaced> FCataclysmWarSigns::PlacesOn(const AActor& O
 	}
 	default:
 		break;
+	}
+	for (FPlaced& One : Made)
+	{
+		// WHAT FALLS OFF LIES WHERE IT FELL and does not go on with the body.
+		One.Holds.bStaysWhereItEnds = true;
+		One.Holds.ClosingSeconds = ClosingSecondsOf(Ask.Sign);
 	}
 	return Made;
 }

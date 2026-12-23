@@ -151,6 +151,8 @@ CATACLYSM_WAR_SIGN_TEST(FCataclysmWarSignNoBonesTest, "Cataclysm.WarSign.ABodyWi
 			TestTrue(*FString::Printf(TEXT("sign %d is larger on the larger body"), Index),
 					 OnLarge[One].Piece.Stands.GetScale3D().X > 1.4 * Stands.GetScale3D().X);
 		}
+		TestTrue(*FString::Printf(TEXT("sign %d stays where it falls, for longer than is usual"), Index),
+				 OnSmall[0].Holds.bStaysWhereItEnds && OnSmall[0].Holds.ClosingSeconds > FCataclysmModelHold().ClosingSeconds);
 		const TArray<FString> Files = FCataclysmWarSigns::FilesOf({Sign});
 		TestTrue(*FString::Printf(TEXT("sign %d names the files it needs"), Index),
 				 Files.Contains(OnSmall[0].Piece.Model) && Files.Contains(OnSmall[0].Piece.Material));
