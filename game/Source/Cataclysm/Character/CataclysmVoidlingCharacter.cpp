@@ -123,8 +123,18 @@ void ACataclysmVoidlingCharacter::AttackTarget(AActor* Target)
 	PlaySwingAt(Target);
 }
 
+#if !UE_BUILD_SHIPPING
+bool ACataclysmVoidlingCharacter::bNoneClings = false;
+#endif
+
 bool ACataclysmVoidlingCharacter::MayClingTo(const AActor* Player) const
 {
+#if !UE_BUILD_SHIPPING
+	if (bNoneClings)
+	{
+		return false;
+	}
+#endif
 	// THE PLAYER FIRST: with nobody to compare sides with, `IsHostileTo` calls everything an enemy. It answers no for a
 	// dead voidling and for one that fights for the player.
 	FVector FledFrom;

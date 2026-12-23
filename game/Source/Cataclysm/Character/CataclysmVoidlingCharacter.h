@@ -57,6 +57,14 @@ public:
 	 */
 	bool MayClingTo(const AActor* Player) const;
 
+#if !UE_BUILD_SHIPPING
+	/**
+	 * FOR THE BODY FILM ONLY (`CataclysmBodyFilm.cpp`), which sets it: no voidling clings, so that one can be seen striking
+	 * and twenty stay to be measured. A shipping build does not have it.
+	 */
+	static bool bNoneClings;
+#endif
+
 	// ---- Its figures, the model's; the archetype row `Voidling` sets its health and damage -----------------------------
 
 	static constexpr float DesignedAttackIntervalSeconds = 0.9f;

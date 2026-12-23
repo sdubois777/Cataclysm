@@ -173,6 +173,51 @@ def _tentacle(rng, f, start, out, long, thick, droop, bone, sway, kind="tentacle
     return Piece(kind, np.array(start, float), np.array(out, float), thick, 0.0, bone, spline(row, 40), [], sway)
 
 
+def build_of(seed: int) -> dict[str, float]:
+    """How heavy each part of one Voidling is, 1 being the body as the script draws it. No two of a pack are built alike."""
+    # NOT DRAWN AT RANDOM: two random draws may fall close together. The square roots of primes spread any few numbers in
+    # a row evenly over each range, so the creatures of one pack are always apart.
+    share = iter(np.sqrt((2, 3, 5, 7, 11, 13, 17, 19, 23)) * seed % 1)
+
+    def between(low, high):
+        return float(low + (high - low) * next(share))
+
+    heavy = between(-0.2, 0.2)
+    out = {"mouth": between(0.76, 1.28), "hump": 1 + heavy + between(-0.08, 0.12), "belly": 1 + heavy + between(-0.12, 0.2)}
+    # ONE ARM AND ONE LEG ARE ALWAYS CLEARLY THE STRONGER: two alike would make it a person again.
+    for bit, limb, weak, strong in ((1, "arm", (0.60, 0.95), (1.25, 1.75)), (2, "leg", (0.70, 0.95), (1.05, 1.40))):
+        sides = ("l", "r") if seed & bit else ("r", "l")
+        out[f"{limb}_{sides[0]}"], out[f"{limb}_{sides[1]}"] = between(*strong), between(*weak)
+    return out
+
+
+def shaped(corners, share, names, j, seed: int) -> np.ndarray:
+    """The corners moved to that build: each bone draws what hangs on it nearer to its own line or further from it.
+
+    The line itself stays, so every clip still fits, and a corner between two bones moves by its share of both.
+    """
+    how, moved = build_of(seed), np.array(corners, float)
+    line = {"pelvis": ("spine_01", "belly"), "spine_01": ("spine_02", "belly"), "spine_02": ("spine_03", "hump"), "spine_03": ("neck_01", "hump")}
+    for s in ("l", "r"):
+        line |= {f"upperarm_{s}": (f"lowerarm_{s}", f"arm_{s}"), f"lowerarm_{s}": (f"hand_{s}", f"arm_{s}"),
+                 f"thigh_{s}": (f"calf_{s}", f"leg_{s}"), f"calf_{s}": (f"foot_{s}", f"leg_{s}")}
+    for k, name in enumerate(names):
+        if name in ("head", "neck_01"):
+            away = corners - MOUTH_MIDDLE
+            more = how["mouth"] - 1
+        elif name in line:
+            end, part = line[name]
+            way = j[end] - j[name]
+            way = way / np.linalg.norm(way)
+            away = corners - j[name]
+            away = away - np.outer(away @ way, way)
+            more = how[part] - 1
+        else:
+            continue
+        moved += share[:, k : k + 1] * away * more
+    return moved
+
+
 def dress(f: Field, j, seed: int) -> list[Piece]:
     """Where the eyes, teeth and tentacles of one Voidling sit. The same seed gives the same one."""
     rng = np.random.default_rng(seed)

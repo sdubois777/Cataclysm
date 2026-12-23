@@ -8978,6 +8978,11 @@ follows the theme directly** — a Demonic dungeon is lava, fire and smoke — s
 art direction for a Cataclysm falls out of its theme rather than being designed
 separately.
 
+**Creatures and objects are dark, worn and realistic, in the direction of Path of
+Exile 2 and Diablo IV**: broken outlines, wet or dusty surfaces, and few bright
+points, which mark what the player must see (eyes, mouth, weapon). A creature is
+never made simpler or more like a cartoon because that is easier to build.
+
   
 
 | Cataclysm | Theme | The environment is |
@@ -8986,7 +8991,7 @@ separately.
 | War | Grey, steel, pride | Steel, banners, fortification |
 | Death | Black, shadows | Shadow, bone, cold |
 | Famine | Brown, dying | Withered, cracked, drained |
-| Void | Black and purple, nothingness | Absence, erasure, warped space |
+| Void | Black and purple, nothingness, eldritch horror | Absence, erasure, warped space, and living flesh in the stone: tentacles, many eyes, many teeth |
 | Celestial | Gold and white, holy | Light, gilding, ward |
 | Pestilence | Putrid green and brown, rot | Rot, spores, wet decay |
 | Chaos | Black and white, no hue at all | Unstable, streaking, never settling. See below |

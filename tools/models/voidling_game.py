@@ -287,8 +287,8 @@ def assemble(f, joints, light, seed):
 def build(f, joints, light, seed):
     names, parts = assemble(f, joints, light, seed)
     corners, faces, places, first = [], [], [], 0
-    for c, one, _, _ in parts:
-        corners.append(c)
+    for c, one, share, _ in parts:
+        corners.append(voidling.shaped(c, share, names, joints, seed))
         faces += [tuple(k + first for k in face) for face in one.faces]
         places += one.places
         first += len(c)
@@ -300,8 +300,10 @@ def build(f, joints, light, seed):
             group.add([int(i)], float(share[i, k]), "REPLACE")
     colour = thing.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
     which = np.empty(len(thing.data.loops), int)
+    # THE BLUE OF A CORNER'S COLOUR is how pale the whole creature is, which the game's material reads.
+    tone = np.full(len(which), np.random.default_rng(seed + 7000).random())
     thing.data.loops.foreach_get("vertex_index", which)
-    colour.data.foreach_set("color", np.c_[sway[which], np.zeros(len(which)), np.ones(len(which))].astype(np.float32).ravel())
+    colour.data.foreach_set("color", np.c_[sway[which], tone, np.ones(len(which))].astype(np.float32).ravel())
     print("OM1 voidling", seed, "triangles", sum(len(x) - 2 for x in faces), "corners", len(share), "bones", len(names))
     return thing
 

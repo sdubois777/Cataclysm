@@ -139,7 +139,7 @@ namespace CataclysmBodyFilm
 		}
 		All.Add(Pack);
 		All.Add({TEXT("things"), 2.0f, FAt(-250.0, 0.0), 1000.0f, FVector::ZeroVector, false, true, true, {}});
-		All.Add({TEXT("things_near"), 2.0f, FAt(-1200.0, 0.0), 0.0f, FVector(-620.0, 0.0, 260.0), false, false, true, {}});
+		All.Add({TEXT("things_near"), 2.0f, FAt(-1200.0, 0.0), 0.0f, FVector(-820.0, 0.0, 520.0), false, false, true, {}});
 		return All;
 	}
 
@@ -574,6 +574,7 @@ namespace CataclysmBodyFilm
 			// THE ROOM OF THE VOID'S BOSS: the one floor of the Void with its own dark stone, and one without the dungeon rule
 			// that Voidlings cling to the player and are gone. The boss itself is taken out by `ClearTheScene`.
 			GEngine->Exec(&World, TEXT("Cataclysm.PracticeBoss Void 1"));
+			ACataclysmVoidlingCharacter::bNoneClings = true;
 			if (Run.bMeasure)
 			{
 				GEngine->Exec(&World, TEXT("stat unit"));

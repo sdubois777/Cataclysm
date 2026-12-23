@@ -121,3 +121,23 @@ def test_a_tentacle_laid_along_a_path_begins_and_ends_with_it():
     path = np.stack((np.linspace(0, 30, 40), np.zeros(40), 10 * np.sin(np.linspace(0, 3, 40))), 1)
     laid = pieces.bent(light, path, 2.2).reshape(9, 6, 3).mean(1)
     assert laid[0] == pytest.approx(path[0], abs=0.1) and laid[-1] == pytest.approx(path[-1], abs=0.1)
+
+
+def test_no_two_of_a_pack_are_built_alike_and_one_arm_is_always_the_stronger():
+    pack = [voidling.build_of(seed) for seed in range(1, 9)]
+    for one in pack:
+        assert max(one["arm_l"], one["arm_r"]) >= 1.25 and min(one["arm_l"], one["arm_r"]) <= 0.95
+    for a in range(8):
+        for b in range(a):
+            assert max(abs(pack[a][part] - pack[b][part]) for part in pack[a]) > 0.15, f"{a + 1} and {b + 1} are built alike"
+
+
+def test_a_heavier_arm_grows_round_its_bone_and_the_bone_stays(joints):
+    way = joints["lowerarm_l"] - joints["upperarm_l"]
+    middle = joints["upperarm_l"] + way / 2
+    side = np.cross(way, (0, 1, 0))
+    side = side / np.linalg.norm(side) * 5
+    heavy = voidling.build_of(3)["arm_l"]
+    got = voidling.shaped(np.array((middle, middle + side)), np.ones((2, 1)), ["upperarm_l"], joints, 3)
+    assert np.allclose(got[0], middle)
+    assert np.isclose(np.linalg.norm(got[1] - middle), 5 * heavy)

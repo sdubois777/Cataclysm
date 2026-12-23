@@ -63,7 +63,7 @@ def pictures(thing="voidling", title="Voidling"):
     return out
 
 
-def material(made, title="Voidling", moves=5.0):
+def material(made, title="Voidling", moves=5.0, tones=True):
     path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
@@ -96,7 +96,15 @@ def material(made, title="Voidling", moves=5.0):
     into = unreal.MaterialProperty
     shade = node("LinearInterpolate", const_a=0.35, const_b=1.0)
     link(rest, "G", shade, "Alpha")
-    edit.connect_material_property(two("Multiply", colour, shade, "RGB"), "", into.MP_BASE_COLOR)
+    skin = two("Multiply", colour, shade, "RGB")
+    if tones:
+        # EACH CREATURE ITS OWN TONE, from the blue of its corners' colour: from darker and colder to paler and warmer.
+        tint = node("LinearInterpolate")
+        link(node("Constant3Vector", constant=unreal.LinearColor(0.60, 0.56, 0.66, 1.0)), "", tint, "A")
+        link(node("Constant3Vector", constant=unreal.LinearColor(1.40, 1.25, 1.10, 1.0)), "", tint, "B")
+        link(node("VertexColor"), "B", tint, "Alpha")
+        skin = two("Multiply", skin, tint)
+    edit.connect_material_property(skin, "", into.MP_BASE_COLOR)
     edit.connect_material_property(normal, "RGB", into.MP_NORMAL)
     edit.connect_material_property(rest, "R", into.MP_ROUGHNESS)
     edit.connect_material_property(rest, "G", into.MP_AMBIENT_OCCLUSION)
