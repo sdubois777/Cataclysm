@@ -76,6 +76,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
 STAT_FAMILY: tuple[tuple[str, str], ...] = (
     (r"energy_shield|^shield_recharge|^shield_absorbed", "ENERGY_SHIELD"),
     (r"^ailment_immunity$|^damage_type_immunity_on_hit|^damage_done_to_nearby_allies_taken", "DEFENSE"),
+    # Being immune to crowd control rolls where resisting it does, as it did while the row was 100 of that resistance.
+    (r"^immune_to_crowd_control$", "CC_RESIST"),
     (r"^cooldown_lengthening$", "UTILITY"),
     (r"^skill_cost_paid_from_health", "MANA"),
     (r"^resistance_|^resistance_cap$", "RESIST"),

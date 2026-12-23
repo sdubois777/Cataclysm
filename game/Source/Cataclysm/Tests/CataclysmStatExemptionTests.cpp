@@ -5018,6 +5018,34 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `immune_to_crowd_control`, asked by `UCataclysmSkillTemplate::IsImmuneTo` on every crowd control. The Demon King's
+	 * Regalia scales it by its own stacks since 2026-12-23. Measured as the resistance above is, with a machine commanded.
+	 */
+	void ProbeScaledCrowdControlImmunity(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+		ScaledBy(Defender.Actor, TEXT("immune_to_crowd_control"), 1.0f, ECataclysmStatScale::PerDeployableActive, /*Base=*/0.0f);
+		Test.TestFalse(TEXT("with no machine commanded a stun is not refused"),
+					   UCataclysmSkillTemplate::IsImmuneTo(Defender.Actor, TEXT("Stun")));
+		ACataclysmMinion* Ballista = ACataclysmMinion::Spawn(Defender.Actor, FVector(300.0f, 0.0f, 0.0f), /*Lifetime=*/20.0f,
+															 /*bBurns=*/false, TEXT("Ballista"));
+		if (!Test.TestNotNull(TEXT("a ballista commanded"), Ballista))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { if (IsValid(Ballista)) { Ballista->Destroy(); } };
+		Test.TestTrue(TEXT("the immunity is asked for with its scale, so a machine commanded refuses the stun"),
+					  UCataclysmSkillTemplate::IsImmuneTo(Defender.Actor, TEXT("Stun")));
+	}
+
+	/**
 	 * `block_damage_reduction`, scaled by own stacks, read by
 	 * `UCataclysmDamageCalculation::BlockShareOf` at the block step. Issue #1833
 	 * group E part 2, "Consecutive blocks within 3 seconds each block 5%-10% more
@@ -7125,6 +7153,7 @@ namespace CataclysmStatExemptionTest
 			// THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26): a detonation's damage, scaled three ways.
 			{TEXT("minion_detonation_damage"),   &ProbeScaledMinionDetonationDamage},
 			{TEXT("crowd_control_resistance"),   &ProbeScaledCrowdControlResistance},
+			{TEXT("immune_to_crowd_control"),    &ProbeScaledCrowdControlImmunity},
 			// THE DEATH TREES' SLICE C6a (2026-11-25): projectiles by the Fervour held, built for Soul Barrage, which spends
 			// Fervour instead since the Soul Collector tree's slice 7 (2026-12-20); the scale is kept for any row.
 			{TEXT("projectile_count"),           &ProbeScaledProjectileCount},

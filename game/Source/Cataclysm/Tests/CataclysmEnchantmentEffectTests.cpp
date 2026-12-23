@@ -3579,15 +3579,10 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	using namespace CataclysmEnchantmentEffectTest;
 
 	// "While below 30% HP you are immune to crowd control" IS
-	// `crowd_control_resistance`, flat 100, under `health_below` 30. Ruled
-	// 2026-09-17 under the project owner's delegation. At 100
-	// `UCataclysmSkillEffects::AfterCrowdControlResistance` lets nothing land,
-	// which is the one place this game lets a stat reach immunity -- the owner's
-	// choice of 2026-09-05.
-	//
-	// THE KNOCKDOWN HALF IS ONLY TRUE SINCE A KNOCKDOWN READ THE STAT, issue
-	// #1815 again. Until then this row would have left a low-health wearer on the
-	// floor while saying it was immune, which is why the row waited for it.
+	// `immune_to_crowd_control`, flat 1, under `health_below` 30, since 2026-12-23.
+	// It was `crowd_control_resistance`, flat 100, and the drawback "CC effects
+	// applied to you last 40%-70% longer" is -40 to -70 of that stat, which left
+	// 30 to 60 and stopped nothing. SO THE FIRST WEARER CARRIES THAT DRAWBACK.
 	//
 	// TWO WEARERS, BECAUSE A HOLD THAT LANDS OPENS A FIVE SECOND WINDOW that
 	// refuses the next one. The low-health assertions come first and land
@@ -3617,7 +3612,7 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Wearer.Equipment->Equip(
-		Carrying(TEXT("Head_Helm"), CrowdControlImmunity, DrawbackWithNoEffect),
+		Carrying(TEXT("Head_Helm"), CrowdControlImmunity, TEXT("Negative_CC_effects_applied_to_you_last_40_70_longer")),
 		Removed, AlsoRemoved, Slot);
 	Wearer.Equipment->RefreshAttributes(&ASC);
 
@@ -3625,12 +3620,16 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	GivePools(ASC, /*Health=*/200.0f, /*MaxHealth=*/1000.0f);
 
 	const FCataclysmStatModifier* FromRow =
+		TheEnchantmentModifierOn(ASC, TEXT("immune_to_crowd_control"));
+	const FCataclysmStatModifier* FromTheDrawback =
 		TheEnchantmentModifierOn(ASC, TEXT("crowd_control_resistance"));
+	TestTrue(TEXT("set-up: the drawback lowers the resistance by 40 or more"),
+			 FromTheDrawback && FromTheDrawback->Value <= -40.0f);
 	if (!FromRow)
 	{
 		AddError(FString::Printf(
 			TEXT("Wearing %s did not put exactly one enchantment modifier on "
-				 "crowd control resistance. DT_EnchantmentEffects may be older "
+				 "the immunity to crowd control. DT_EnchantmentEffects may be older "
 				 "than the row: run  python tools/run_editor_python.py "
 				 "tools/generate_datatable_assets.py"),
 			CrowdControlImmunity));
@@ -3638,7 +3637,7 @@ bool FCataclysmLowHealthCrowdControlImmunity::RunTest(const FString&)
 	}
 	TestEqual(TEXT("the row arrived as a flat value"), FromRow->Bucket,
 			  ECataclysmStatBucket::Flat);
-	TestEqual(TEXT("of a hundred"), FromRow->Value, 100.0f, 0.001f);
+	TestEqual(TEXT("of one, which is on"), FromRow->Value, 1.0f, 0.001f);
 	TestEqual(TEXT("under a health threshold"), FromRow->Condition,
 			  ECataclysmStatCondition::HealthBelowPercent);
 	TestEqual(TEXT("of thirty per cent"), FromRow->ConditionValue, 30.0f, 0.001f);
