@@ -13863,9 +13863,14 @@ bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 	// would count the move as ground walked and strike along it. A Flicker between arrivals is moved by its own
 	// timer. A blink, a leap, a recall and a swap have ended by the time anything can hit, and are not running.
 	// A judgement of the writing session: the character stays put and the skill goes on.
+	//
+	// BUT IN THE 0.3 SECONDS OF A LEAP OR A CHARGE IT IS MOVED, as a push moves it, and the blow falls where it then stands (ruled
+	// 2026-12-23): until those took time, an item's move before the landing and one after it were the same.
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
-		if (Spec.IsActive() && Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
+		const UCataclysmMovementSkill* const Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && !Running->bInTheAir)
 		{
 			return false;
 		}
