@@ -34,6 +34,7 @@
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For a skill gadget's clock, its skill and which skills it may cast. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -1814,6 +1815,7 @@ bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor
 		return false;
 	}
 	++SkillGadgetCastsMade;
+	UCataclysmMinionBodyComponent::Strikes(*this, LastSkillStartedAt.Get());
 	// AND EVERY ATTACK IT HOLDS FROM BOLTING, AT THE ENEMY THE CAST AIMED AT (ruled BT3).
 	FireBoltedAttacksAt(LastSkillStartedAt.Get(), OfAVolley);
 	return true;
@@ -2284,6 +2286,9 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	Minion->SetActorTickEnabled(!Minion->StaysWhereItIsPut());
 	Minion->RefreshWalkSpeed();
 
+	// AND WHAT IT LOOKS LIKE, a machine turned as its summoner stands. No rule reads it.
+	UCataclysmMinionBodyComponent::Give(*Minion, static_cast<float>(InSummoner->GetActorRotation().Yaw));
+
 	return Minion;
 }
 
@@ -2437,6 +2442,7 @@ void ACataclysmMinion::AttackTargetInAVolley(AActor* Target, const FCataclysmVol
 	{
 		AbilitySystemComponent->SetAttacksFirstHitPending(true);
 	}
+	UCataclysmMinionBodyComponent::Strikes(*this, Target);
 	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
 }
 
@@ -3019,6 +3025,7 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 	{
 		AbilitySystemComponent->SetAttacksFirstHitPending(true);
 	}
+	UCataclysmMinionBodyComponent::Strikes(*this, Target);
 
 	// AND BOLTED TOGETHER'S ATTACKS, ONCE A SHOT, AT THE SAME TARGET, after the bolts leave (the plan's J5): each is a
 	// blow that lands at once, as `AttackTarget` fires them.
@@ -3268,6 +3275,7 @@ void ACataclysmMinion::LifeSpanExpired()
 			Theirs->ActOnEvent(FName(TEXT("gadget_expired")), &GadgetTags, /*EventAmount=*/0.0f, /*bLanded=*/true, this);
 		}
 	}
+	UCataclysmMinionBodyComponent::Ends(*this, ECataclysmBodyEnd::Expired);
 	Super::LifeSpanExpired();
 }
 
@@ -3339,6 +3347,7 @@ bool ACataclysmMinion::FireScrapTrapAt(AActor* Enemy)
 		AttackTarget(Enemy);
 		bFired = true;
 	}
+	UCataclysmMinionBodyComponent::GoesOff(*this);
 	// USED UP, as a skill trap is: destroyed, with no death, so no `gadget_destroyed` and no second scrap.
 	Destroy();
 	return bFired;
@@ -3450,6 +3459,7 @@ void ACataclysmMinion::HandleDeath()
 		Movement->DisableMovement();
 	}
 	SetActorEnableCollision(false);
+	UCataclysmMinionBodyComponent::Ends(*this, ECataclysmBodyEnd::Killed);
 	SetLifeSpan(DeadBodySeconds);
 }
 
@@ -5680,6 +5690,8 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 		return false;
 	}
 
+	UCataclysmMinionBodyComponent::GoesOff(*this);
+
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's
 	// `target_not_yet_triggered_your_trap`. Written once the cast has started; this triggering's blows on that enemy, a
@@ -5792,6 +5804,7 @@ FLinearColor ACataclysmMinion::SkillTrapTintFor(bool bArmed)
 void ACataclysmMinion::ShowSkillTrapTint()
 {
 	SkillTrapTintShown = SkillTrapTintFor(bSkillTrapArmed);
+	UCataclysmMinionBodyComponent::Armed(*this, bSkillTrapArmed);
 	if (PlaceholderBody)
 	{
 		if (UMaterialInstanceDynamic* Paint = PlaceholderBody->CreateDynamicMaterialInstance(0))

@@ -67,11 +67,11 @@ public:
 	 *
 	 * BEGUN `StartSeconds` INTO THE CLIP it still plays the whole of it: to its end, and then on from its beginning to where it
 	 * was begun. For a clip whose end leads into its own beginning, as the Archer's shot does. In single-node mode it stops
-	 * at the clip's end.
+	 * at the clip's end, and so it does without `bThenItsBeginning`.
 	 */
 	static float PlayOneShot(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Clip, float PlayRate = 1.0f,
 							 float BlendInSeconds = DefaultBlendSeconds, float BlendOutSeconds = DefaultBlendSeconds,
-							 float StartSeconds = 0.0f);
+							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
 
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
