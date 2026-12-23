@@ -120,6 +120,14 @@ bool FCataclysmFrameBenchmarkKeys::RunTest(const FString& Parameters)
 	TestEqual(TEXT("so does the ultimate key"), Presses(ECataclysmAbilitySlot::Ultimate), Beats);
 	TestEqual(TEXT("the aura key goes down once"), Presses(ECataclysmAbilitySlot::Aura), 1);
 	TestEqual(TEXT("the movement key never does"), Presses(ECataclysmAbilitySlot::Movement), 0);
+
+	TestEqual(TEXT("a weapon changes on a key beat"), ChangeFrame % FramesPerKeyBeat, 0);
+	TestTrue(TEXT("without a change the player always strikes"), StrikesOn(ChangeFrame, false, 240));
+	TestTrue(TEXT("and strikes before one"), StrikesOn(ChangeFrame - 1, true, 240));
+	TestFalse(TEXT("rests from the change"), StrikesOn(ChangeFrame, true, 240));
+	TestFalse(TEXT("to the end of the rest"), StrikesOn(ChangeFrame + 239, true, 240));
+	TestTrue(TEXT("and strikes again after it"), StrikesOn(ChangeFrame + 240, true, 240));
+	TestTrue(TEXT("a change without a rest leaves none out"), StrikesOn(ChangeFrame, true, 0));
 	return true;
 }
 

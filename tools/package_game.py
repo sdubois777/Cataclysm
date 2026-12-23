@@ -322,6 +322,35 @@ def missing_sounds(game_dir: pathlib.Path) -> list[str]:
             if not content.joinpath(*path.split("/")[2:]).with_suffix(".uasset").is_file()]
 
 
+#: The table of the movements the player's skills make, whose rows are written with a macro for each place clips come from.
+MOVEMENT_TABLE = pathlib.PurePosixPath("Source/Cataclysm/AbilitySystem/CataclysmSkillMovements.cpp")
+MOVEMENT_MACRO = re.compile(r'^#define (\w+)\(Clip\) TEXT\("([^"]+)" Clip "[^"]*" Clip\)', re.MULTILINE)
+
+#: What makes the clips that are not in git, in a checkout that is built and has the hero packs.
+MAKE_MOVEMENTS = "python tools/run_editor_python.py tools/generate_player_movements.py"
+
+
+def movement_clips(game_dir: pathlib.Path) -> dict[str, list[str]]:
+    """Every clip the movement table names, as a package path, with the skills that move with it."""
+    table = game_dir / MOVEMENT_TABLE
+    text = table.read_text(encoding="utf-8") if table.is_file() else ""
+    clips: dict[str, list[str]] = {}
+    for macro, start in MOVEMENT_MACRO.findall(text):
+        for skill, clip in re.findall(rf'\{{TEXT\("(\w+)"\),\s*EPart::\w+,\s*{macro}\("(\w+)"\)', text):
+            skills = clips.setdefault(start + clip, [])
+            if skill not in skills:
+                skills.append(skill)
+    return clips
+
+
+def missing_movements(game_dir: pathlib.Path) -> list[str]:
+    """Clips the movement table names that are not in this checkout's Content. A skill with one of them missing makes the old
+    punch in its place, and the game says so nowhere."""
+    content = game_dir / "Content"
+    return [f"{path} ({', '.join(skills)})" for path, skills in movement_clips(game_dir).items()
+            if not content.joinpath(*path.split("/")[2:]).with_suffix(".uasset").is_file()]
+
+
 def uncovered_paths(game_dir: pathlib.Path,
                     settings: PackagingSettings | None = None) -> dict[str, list[str]]:
     """Every swept path the package would not hold, with where each is named.
@@ -568,6 +597,9 @@ def preflight(game_dir: pathlib.Path) -> list[str]:
         problems.append(f"MapsToCook lists {game_map}, which has no .umap.")
     for sound in missing_sounds(game_dir):
         problems.append(f"The sound table names {sound}, which has no .uasset.")
+    for clip in missing_movements(game_dir):
+        problems.append(f"The movement table names {clip}, which has no .uasset. The clips taken from hero packs are not in "
+                        f"git; build, and then make them in this checkout: {MAKE_MOVEMENTS}")
     if not settings.maps:
         problems.append("DefaultGame.ini lists no MapsToCook.")
     return problems

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmStrikeEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -48,8 +49,8 @@ namespace
 			return CataclysmCachedStrikeArcSystem.Get();
 		}
 
-		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(
-			nullptr, UCataclysmStrikeEffect::SystemAssetPath);
+		UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(
+			UCataclysmStrikeEffect::SystemAssetPath);
 		if (System)
 		{
 			System->AddToRoot();

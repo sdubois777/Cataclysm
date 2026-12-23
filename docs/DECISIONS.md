@@ -2,6 +2,87 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — Every skill has a finished effect and a movement that fit it, and no stand-ins; how the 56 Demonic skills are meant to look
+
+**SAID FIRST.** This is the rule and the plan. Of the 56 Demonic skills only the Dagger's five have effects and movements of their own, and
+so has the Demonic Dagger's basic attack, because the basic attack counts too: it is what a player does most. Nobody has played them yet.
+
+**THE OWNER, 2026-12-22, of the effects:** "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that
+fits how the skill is intended to look."
+
+**AND OF THE CHARACTER, the same evening:** "Also, include the character animations when using abilities into that. I don't want a character
+that's standing still doing nothing but casting a kamehameha".
+
+**WHAT FOLLOWS FROM IT**, as the coordinating session read it and told the owner:
+- An effect that comes only from a skill's shape, damage type and size is a stand-in. Parts may be shared; two skills do not look alike with
+  another colour or size.
+- One movement may serve several skills when it fits each of them. The three unarmed punches that every skill plays today are a stand-in.
+- A pull request that adds a skill or changes what one does brings its effect and its movement. `CLAUDE.md` says so.
+- A skill keeps the look it has until its own is finished. There is no round of stand-ins in between.
+
+**THE 56 DEMONIC SKILLS.** The owner read one line on the look and one on the movement for each, and three questions, and answered "Yes, all
+three". They stand in `docs/Skill_Looks.md`, with the three picks: pits, open cracks and rocks only for the Warhammer, on a floor that stays
+flat to walk on; darker, redder fire with black smoke for Wand and Staff; and an effect on the user's own body that is strong for half a
+second and then quiet, except Living Pyre.
+
+**IT CHANGES `docs/Animation_Plan.md`**, confirmed by the owner on 2026-08-12: there the weapon and the slot alone decided the movement, and
+all eight damage types shared it. Now a skill names its movement, and skills share one only where it fits.
+
+**HOW OTHER GAMES FIT MOVEMENTS TO THEIR SKILLS**, read on 2026-12-22:
+- **Path of Exile 2 lets the legs walk on while a ranged skill or a spell plays.** PC Gamer, 2024-03-21, reports from the director, Jonathan
+  Rogers, "massive reworks to a huge number of skill and spell animations", so that they play apart from what the legs do. Most melee
+  attacks there still plant the feet. ([PC Gamer](https://www.pcgamer.com/games/rpg/path-of-exile-2s-developers-ended-up-reworking-the-entire-games-combat-around-a-new-control-scheme-because-of-a-single-class))
+- **It has faster versions of a movement for a high attack or cast speed**, with parts of the start and the end cut away. From a search
+  engine's extract of [the wiki's page](https://www.poewiki.net/wiki/PoE2); the page itself did not open for this check.
+- **Its held skills continue one use for as long as the key is held**, and some strike only on release. The same kind of extract, from
+  [the wiki on channelling](https://www.poe2wiki.net/wiki/Channelling).
+- **Diablo IV shortens a movement with attack speed, in whole frames**, and there a channelled skill does not use attack speed.
+  ([Maxroll](https://maxroll.gg/d4/resources/attack-speed-mechanics))
+- **In Unreal** the usual way is a second slot whose pose replaces the bones from `spine_01` upward, with rotations blended in mesh space, over
+  the walk. ([Epic's page](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-layered-animations-in-unreal-engine))
+
+**WHAT THAT SETTLES, AND WHAT IS A JUDGEMENT.** Settled: attack speed shortens the movement, and a held skill has a start, a held part and
+an end. **A judgement, and the recommendation:** when the player walks, every skill plays from the hips up over the walking legs, melee too,
+because here the player walks on at 70% speed while a skill is in use (the owner, 2026-12-06); when the player stands, the whole body plays
+it. Path of Exile 2's planted feet would slide here. No source was found for how Diablo IV treats the legs.
+
+**THE BODY FACES THE AIM FROM THE PRESS UNTIL THE SWING IS OVER.** Ruled by the coordinating session on 2026-12-22. It completes the owner's
+decision of 2026-09-01, that a skill turns the character to what it is hitting: until now walking turned the body back within a few frames,
+before the blow landed. It is more than a picture:
+- What a strike leaves along the body's direction now lies the way the blow struck, also when the player walks: Molten Cleave's slag,
+  Earthquake's star, Upthrust's ridge and the bowls that open in a line.
+- A blow in the player's back is judged by the new facing too, without an exception.
+- The body follows the aim until the blow and then keeps the way the blow struck. It faces the cursor, not each enemy in turn, when a skill
+  strikes many.
+- **A held attack never turns the body back between two blows.** The hold lasts the swing's whole time, the one attack speed sets, and not
+  only the clip's: a clip may be shorter than the time between two swings.
+- **It ends at once** when a movement skill starts, when the swing is cancelled or cut short, when the player is stunned or knocked down, and
+  when somebody else pushes or pulls the player. A creature's tether that drags the player does not end it yet.
+- A skill whose blow waits for nothing, and a use cast from another place, hold nobody.
+
+**A USE NEVER WAITS FOR ITS PICTURE.** Ruled by the coordinating session on 2026-12-22. The first use of the Dagger's skills after a
+change of weapon stopped the game for 0.36 to 0.41 seconds, because their effects and movements were read from the disk at that moment.
+- What is not loaded at the moment of use is left out of that use, and loads in the background. Blow, damage and timing go on as usual, and
+  the body plays the old swing.
+- The files of the weapon in the hand, of every weapon's model and of the shared effects load before the level's first frame. Another
+  weapon's effects and movements load as it comes into the hand; that takes about 2 seconds.
+- An enemy's warning on the ground is the exception: it must never be missing, so the game would wait for it. Its material loads early.
+- The aim is that no frame above 50 milliseconds comes from loading. Three fights measured in the editor's game kept it.
+
+**THE HAND THAT HOLDS THE WEAPON STRIKES.** Ruled by the coordinating session on 2026-12-23, for the basic attack and for every skill.
+- One weapon: its hand, the right one. Two different weapons: the hand of the weapon the skill belongs to; the basic attack is that of the
+  weapon chosen for it. Two of one type take turns, the right one first, and begin again after two seconds without a strike.
+- A Shield strikes only in its own skills. A movement of the whole body or of both arms stays as it is. The damage does not change.
+- No clip is copied for it. `ABP_Player` has a second slot between two mirrors, and `MDT_Player` says which bone is the other side of which.
+  The arc of light is drawn the other way round with the left hand.
+- It holds for a skill with a movement of its own. A skill that still makes the old punch makes it as before.
+
+**THE LEGS WALK ON.** The player plays `ABP_Player`, our copy of the engine template's `ABP_Unarmed`, made by
+`tools/generate_player_animation.py`. Standing, a clip moves the whole body; walking, only what is above the hips, with 0.15 seconds between
+the two. The Corrupted Stalker, the player's double, plays it too.
+
+---
+
 ## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
 
 **SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);

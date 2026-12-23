@@ -5020,6 +5020,11 @@ namespace
 		const FVector Asked = Resisted * Share;
 		const FVector Before = Target->GetActorLocation();
 		FHitResult RanAgainst;
+		// A PLAYER MOVED BY SOMEBODY ELSE FACES ITS AIM NO LONGER (2026-12-22).
+		if (ACataclysmPlayerCharacter* Moved = Cast<ACataclysmPlayerCharacter>(Target))
+		{
+			Moved->StopFacingTheAim();
+		}
 		UCataclysmMovement::MoveWithoutSticking(Target, Asked, &RanAgainst);
 
 		// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, for the War Fist's Haymaker (issue #2972): "If the target hits a
@@ -5422,6 +5427,11 @@ bool UCataclysmSkillEffects::MoveSteadily(const AActor* Puller, AActor* Target, 
 		const float Step = bAway ? Resisted : FMath::Min(Away, Resisted);
 		const FVector Before = Target->GetActorLocation();
 		FHitResult RanAgainst;
+		// A PLAYER MOVED BY SOMEBODY ELSE FACES ITS AIM NO LONGER (2026-12-22).
+		if (ACataclysmPlayerCharacter* Moved = Cast<ACataclysmPlayerCharacter>(Target))
+		{
+			Moved->StopFacingTheAim();
+		}
 		UCataclysmMovement::MoveWithoutSticking(Target, Toward / Away * (bAway ? -Step : Step), &RanAgainst);
 		// A STEP IS A FEW CENTIMETRES, so the centimetre a single push is judged by would miss a wall: less than half of it
 		// covered is a step that something stopped.

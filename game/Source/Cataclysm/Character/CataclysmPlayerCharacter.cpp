@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -158,8 +159,10 @@ const TCHAR* ACataclysmPlayerCharacter::BodyMeshPath =
 		 "SKM_Manny_Simple.SKM_Manny_Simple");
 
 const TCHAR* ACataclysmPlayerCharacter::AnimationBlueprintPath =
+	// OUR COPY OF `ABP_Unarmed`, in which the legs walk on while a clip plays above the hips. Made by
+	// `tools/generate_player_animation.py`, 2026-12-22. What comments here say of `ABP_Unarmed`'s walk holds for it too.
 	TEXT("/Game/Characters/Mannequins/Anims/Unarmed/"
-		 "ABP_Unarmed.ABP_Unarmed_C");
+		 "ABP_Player.ABP_Player_C");
 
 const TCHAR* ACataclysmPlayerCharacter::AttackAnimationFolder =
 	TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack");
@@ -173,6 +176,7 @@ const TCHAR* ACataclysmPlayerCharacter::AttackAnimationNames[3] = {
 };
 
 const FName ACataclysmPlayerCharacter::AttackSlotName = TEXT("DefaultSlot");
+const FName ACataclysmPlayerCharacter::LeftHandSlotName = TEXT("LeftHandSlot");
 
 const TCHAR* ACataclysmPlayerCharacter::DeathAnimationFolder =
 	TEXT("/Game/Characters/Mannequins/Anims/Death");
@@ -552,6 +556,90 @@ void ACataclysmPlayerCharacter::PlayAttackAnimationForSkill(const FGameplayTagCo
 {
 	SwingConnectsInSeconds = PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations,
 													NextAttackAnimation, &SkillTags, UseTime);
+}
+
+bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds,
+												  float UseTime)
+{
+	if (Part == ECataclysmMovementPart::Start)
+	{
+		// NOUGHT UNLESS A CLIP BEGINS BELOW, so a blow never waits for the swing before it. Issue #1133.
+		SwingConnectsInSeconds = 0.0f;
+	}
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(SkillRow, Part, SkillMovementsBegun);
+	UAnimSequence* Clip = Movement ? FCataclysmSkillMovements::ClipAt(Movement->Path) : nullptr;
+	UAnimInstance* AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Clip || !AnimInstance)
+	{
+		return false;
+	}
+	const float Whole = Clip->GetPlayLength();
+	const float Until = Movement->Until > 0.0f ? FMath::Min(Movement->Until, Whole) : Whole;
+	const float Length = Until - Movement->From;
+	if (Length <= 0.0f)
+	{
+		return false;
+	}
+	const float Rate = AttackClipPlayRate(Length, SwingSeconds, UseTime);
+	if (Part == ECataclysmMovementPart::Start)
+	{
+		// A CUT THAT LEAVES THE CLIP'S MARKER OUT HAS NONE, and connects in its middle as every unmarked clip does.
+		const float Marked = UCataclysmSwingTiming::MarkedStrikeSeconds(Clip);
+		const bool bInTheCut = Marked >= Movement->From && Marked <= Until;
+		SwingConnectsInSeconds = UCataclysmSwingTiming::SecondsUntilSwingConnects(
+			Length, bInTheCut ? Marked - Movement->From : -1.0f, Rate, SwingSeconds * FMath::Max(UseTime, 0.0f));
+	}
+	++SkillMovementsBegun;
+	LastSkillMovement = Movement;
+
+	const FCataclysmItem* InRightHand = nullptr;
+	const FCataclysmItem* InLeftHand = nullptr;
+	WeaponsInHands(Equipment, InRightHand, InLeftHand);
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bLeftIsNext = bLeftStrikesNext && Now - LastStrikeBeganAt <= HandsBeginAgainAfterSeconds;
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const auto TypeOf = [Bases](const FCataclysmItem* Weapon)
+	{
+		const FCataclysmItemBaseRow* Base = Weapon && Bases
+			? Bases->FindRow<FCataclysmItemBaseRow>(Weapon->Base, TEXT("PlaySkillMovement"), /*bWarnIfMissing=*/false)
+			: nullptr;
+		return Base ? Base->WeaponType : FString();
+	};
+	bLastMovementWasTheLefts = MovesTheLeft(*Movement, TypeOf(InRightHand), TypeOf(InLeftHand), bLeftIsNext);
+	if (Movement->Hand == ECataclysmMovementHand::Strikes)
+	{
+		bLeftStrikesNext = !bLastMovementWasTheLefts;
+		LastStrikeBeganAt = Now;
+	}
+	// ENDED EARLY BY BLENDING OUT AT `Until`: the engine counts that from the clip's end, and takes a negative figure for the
+	// usual blending at the very end.
+	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, bLastMovementWasTheLefts ? LeftHandSlotName : AttackSlotName,
+													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
+													Until < Whole ? Whole - Until : -1.0f, Movement->From);
+	return true;
+}
+
+bool ACataclysmPlayerCharacter::BladeCameFromTheLeft(FName SkillRow) const
+{
+	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow
+		&& LastSkillMovement->Goes == ECataclysmBladeGoes::FromTheLeft;
+}
+
+bool ACataclysmPlayerCharacter::StruckWithTheLeft(FName SkillRow) const
+{
+	return LastSkillMovement && SkillRow == LastSkillMovement->SkillRow && bLastMovementWasTheLefts;
+}
+
+bool ACataclysmPlayerCharacter::MovesTheLeft(const FCataclysmSkillMovement& Movement, const FString& TypeInRight,
+											 const FString& TypeInLeft, bool bLeftIsNext)
+{
+	const FName Skill(Movement.SkillRow);
+	if (Movement.Hand == ECataclysmMovementHand::Both || !FCataclysmSkillMovements::BelongsTo(Skill, TypeInLeft))
+	{
+		return false;
+	}
+	return !FCataclysmSkillMovements::BelongsTo(Skill, TypeInRight)
+		|| (Movement.Hand == ECataclysmMovementHand::Strikes && bLeftIsNext);
 }
 
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)
@@ -969,6 +1057,7 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	const bool bFacesAnAim = KeepFacingTheAim();
 	const float Current = CameraBoom->TargetArmLength;
 
 	// Half a centimetre. FInterpTo approaches its target without ever arriving,
@@ -976,12 +1065,66 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 	if (FMath::IsNearlyEqual(Current, TargetCameraDistance, 0.5f))
 	{
 		CameraBoom->TargetArmLength = TargetCameraDistance;
-		SetActorTickEnabled(false);
+		SetActorTickEnabled(bFacesAnAim);
 		return;
 	}
 
 	CameraBoom->TargetArmLength = FMath::FInterpTo(Current, TargetCameraDistance,
 		DeltaSeconds, CameraZoomInterpSpeed);
+}
+
+void ACataclysmPlayerCharacter::FaceTheAimDuring(UCataclysmSkillTemplate* Skill, float Seconds)
+{
+	const UWorld* World = GetWorld();
+	FacesTheAimOf = Skill;
+	FacesTheAimUntil = World ? World->GetTimeSeconds() + Seconds : 0.0;
+	// OFF, OR THE MOVEMENT COMPONENT TURNS A WALKING BODY BACK TO THE WAY IT WALKS between two ticks. `StopFacingTheAim`
+	// switches it on again.
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	SetActorTickEnabled(true);
+}
+
+void ACataclysmPlayerCharacter::KeepTheFacingOfTheBlow(const UCataclysmSkillTemplate* Skill)
+{
+	if (FacesTheAimOf == Skill)
+	{
+		FacesTheAimOf.Reset();
+	}
+}
+
+void ACataclysmPlayerCharacter::StopFacingTheAim()
+{
+	if (FacesTheAimUntil > 0.0)
+	{
+		FacesTheAimOf.Reset();
+		FacesTheAimUntil = 0.0;
+		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+}
+
+bool ACataclysmPlayerCharacter::KeepFacingTheAim()
+{
+	if (FacesTheAimUntil <= 0.0)
+	{
+		return false;
+	}
+	const UWorld* World = GetWorld();
+	const bool bBlowIsToCome = !FacesTheAimOf.IsExplicitlyNull();
+	UCataclysmSkillTemplate* const Skill = FacesTheAimOf.Get();
+	// A USE CANCELLED BEFORE ITS BLOW WAITS FOR NOTHING ANY MORE, and gives the turning back although its time still runs.
+	const bool bCancelled = bBlowIsToCome && !(Skill && Skill->IsWaitingForTheSwingToConnect());
+	if (bCancelled || !World || World->GetTimeSeconds() >= FacesTheAimUntil || UCataclysmSkillEffects::CannotAct(this)
+		|| UCataclysmSkillEffects::IsDead(this))
+	{
+		StopFacingTheAim();
+		return false;
+	}
+	// BEFORE THE BLOW THE BODY FOLLOWS THE AIM; after it, it keeps the way the blow struck.
+	if (Skill)
+	{
+		Skill->FaceTheAim();
+	}
+	return true;
 }
 
 void ACataclysmPlayerCharacter::ContinueFollowThrough()

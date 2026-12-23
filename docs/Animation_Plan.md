@@ -7,6 +7,13 @@ motion. Confirmed by the project owner on 2026-08-12. It answers issue #18.
 Demonic enemies, which are dressed from Paragon packs and retargeted per creature.
 This is the rule player animation is built to.
 
+**CHANGED BY THE OWNER ON 2026-12-22, and what follows here counts before tier 1
+and the total below.** Each skill now names a movement that fits it, with the weapon
+in the hand (`docs/Skill_Looks.md`). One movement may serve several skills, of
+several damage types too, when it fits each of them; weapon and slot alone no
+longer decide it. The counts below were made for the older rule. Open since then
+and answered: the player's skeleton is the Unreal Mannequin's (issue #1124).
+
 ---
 
 ## The rule

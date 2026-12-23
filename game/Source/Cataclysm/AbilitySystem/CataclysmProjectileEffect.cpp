@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -41,8 +42,8 @@ namespace
 			return CachedProjectileSystem.Get();
 		}
 
-		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(
-			nullptr, UCataclysmProjectileEffect::SystemAssetPath);
+		UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(
+			UCataclysmProjectileEffect::SystemAssetPath);
 		if (System)
 		{
 			System->AddToRoot();

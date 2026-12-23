@@ -18,6 +18,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -26,9 +27,12 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -51,10 +55,16 @@
  * keys, saves a picture of every second frame, and quits. `tools/skill_film.py` starts it and joins the pictures into films.
  * Written 2026-12-22, because the owner judges these effects in movement.
  *
- * EACH SKILL THREE TIMES: `before`, drawn as every skill is drawn; `after`, with its own effects; and `warned`, with its own
- * effects over an enemy's warning on the ground. Everything is played once unseen first, so that its shaders are compiled.
+ * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
+ * those over an enemy's warning on the ground; and `close`, as `after` with the camera as near as the wheel brings it.
+ * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take. Everything is played once unseen first, so that its shaders are
+ * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
+ * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
+ *
+ * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
+ * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
  * The enemies stand still and do not die, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
@@ -63,6 +73,8 @@ namespace CataclysmSkillFilm
 	constexpr int32 FramesPerSecond = 60;
 	/** Two frames of the game for one of the film: 30 a second. */
 	constexpr int32 FramesPerPicture = 2;
+	/** Near: three times as many pictures of a second as the film shows in one. */
+	constexpr int32 NearFramesPerSecond = 90;
 	/** Between two takes, so that the last one's burning ground has gone and its skill is ready again. */
 	constexpr float RestSeconds = 13.0f;
 	constexpr float PressSeconds = 0.3f;
@@ -74,15 +86,16 @@ namespace CataclysmSkillFilm
 		Before,
 		After,
 		Warned,
+		Close,
 		Count
 	};
-	const TCHAR* const ModeNames[] = {TEXT("before"), TEXT("after"), TEXT("warned")};
+	const TCHAR* const ModeNames[] = {TEXT("before"), TEXT("after"), TEXT("warned"), TEXT("close")};
 
 	/** One thing the player does in a take. */
 	struct FAct
 	{
 		float At = 0.0f;
-		/** The key pressed, or `BasicAttack` for a swing at the first enemy, or `None` to walk to `Where`. */
+		/** The key pressed, or `BasicAttack` for a swing at the nearest enemy, or `None` to walk to `Where`. */
 		ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
 		/** Where the cursor points, or where the walk goes, in cm from the middle of the scene. */
 		FVector2D Where = FVector2D::ZeroVector;
@@ -120,24 +133,34 @@ namespace CataclysmSkillFilm
 			Take.Acts = Acts;
 			All.Add(MoveTemp(Take));
 		};
-		Add({TEXT("emberpierce"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
+		Add({TEXT("emberpierce"), 2.4f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
-		Add({TEXT("ashwalk"), 3.6f, FAt(0.0, -300.0), FAt(0.0, 300.0)},
-			{FStand{FAt(100.0, -330.0), -90.0f}, FStand{FAt(-90.0, 330.0), -90.0f}, FStand{FAt(80.0, 390.0), -90.0f}},
-			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}});
-		Add({TEXT("echo"), 5.0f, FAt(0.0, -200.0), FAt(0.0, -200.0)},
+		// NOT ITS WHOLE REACH, so that the place it leaves and the place it comes out are both in the near picture.
+		Add({TEXT("ashwalk"), 1.9f, FAt(0.0, -190.0), FAt(0.0, 190.0)},
+			{FStand{FAt(150.0, -260.0), -90.0f}, FStand{FAt(-170.0, 230.0), -90.0f}, FStand{FAt(130.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 190.0)}});
+		Add({TEXT("echo"), 3.0f, FAt(0.0, -200.0), FAt(0.0, -200.0)},
 			{FStand{FAt(170.0, -260.0), 0.0f}, FStand{FAt(-150.0, -130.0), 0.0f}},
 			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)},
 			 FAct{PressSeconds + 0.3f, ESlot::None, FAt(0.0, 500.0), 0.9f},
 			 FAct{1.8f, ESlot::Special, FAt(0.0, -200.0)}});
-		Add({TEXT("everywhere_at_once"), 5.2f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
+		Add({TEXT("everywhere_at_once"), 3.2f, FAt(0.0, 0.0), FAt(250.0, -350.0)},
 			{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
 			 FStand{FAt(-200.0, 380.0), 180.0f}},
 			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
 		// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
-		Add({TEXT("slipstream"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
+		// EMBERPIERCE AND NOT THE BASIC ATTACK, which tells no running buff of its blows and gives nothing back.
+		Add({TEXT("slipstream"), 3.4f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
-			 FAct{1.8f, ESlot::BasicAttack, FAt(0.0, 150.0)}, FAct{3.0f, ESlot::None, FAt(0.0, -300.0), 1.2f}});
+			 FAct{1.8f, ESlot::Heavy, FAt(0.0, 150.0)}, FAct{2.6f, ESlot::None, FAt(0.0, -300.0), 0.9f}});
+		// SIDEWAYS ALONG A ROW OF ENEMIES, BACK THE OTHER WAY, and then away from them, striking at the nearest all the time.
+		Add({TEXT("walking"), 3.8f, FAt(-200.0, -60.0), FAt(0.0, 70.0)},
+			{FStand{FAt(-200.0, 70.0), -90.0f}, FStand{FAt(0.0, 70.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
+			 FStand{FAt(400.0, 70.0), -90.0f}},
+			{FAct{0.1f, ESlot::None, FAt(4000.0, -60.0), 1.2f}, FAct{1.3f, ESlot::None, FAt(-4000.0, -60.0), 1.2f},
+			 FAct{2.5f, ESlot::None, FAt(-200.0, -4000.0), 1.2f},
+			 FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack},
+			 FAct{2.3f, ESlot::BasicAttack}, FAct{3.0f, ESlot::Heavy}});
 		return All;
 	}
 
@@ -157,8 +180,43 @@ namespace CataclysmSkillFilm
 		int32 QuietFrames = 0;
 		int32 Uses = 0;
 		bool bReady = false;
+		/** Which modes are filmed. */
+		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
+		float ArmCm = 0.0f;
 	};
 	TUniquePtr<FRun> GRun;
+
+	bool IsNear(const FRun& Run)
+	{
+		return static_cast<EMode>(Run.Mode) == EMode::Close;
+	}
+	int32 FramesASecond(const FRun& Run)
+	{
+		return IsNear(Run) ? NearFramesPerSecond : FramesPerSecond;
+	}
+
+	/** Lays the material this option names on these parts of the floor. */
+	void Dress(const TCHAR* Option, std::initializer_list<UInstancedStaticMeshComponent*> Parts)
+	{
+		FString Path;
+		if (!FParse::Value(FCommandLine::Get(), Option, Path))
+		{
+			return;
+		}
+		UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, *Path);
+		if (!Look)
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: there is no material %s"), *Path);
+			return;
+		}
+		for (UInstancedStaticMeshComponent* Part : Parts)
+		{
+			if (Part)
+			{
+				Part->SetMaterial(0, Look);
+			}
+		}
+	}
 
 	void Quit(bool bDone, const FString& Why)
 	{
@@ -265,6 +323,7 @@ namespace CataclysmSkillFilm
 	bool Stage(FRun& Run, const FTake& Take)
 	{
 		ACataclysmPlayerCharacter& Player = *Run.Player;
+		FApp::SetFixedDeltaTime(1.0 / FramesASecond(Run));
 		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Old : Run.Staged)
 		{
 			if (Old.IsValid())
@@ -311,8 +370,36 @@ namespace CataclysmSkillFilm
 				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
 		}
-		Set(TEXT("Cataclysm.SkillEffects"), static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1"));
+		const TCHAR* const Own = static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1");
+		Set(TEXT("Cataclysm.SkillEffects"), Own);
+		Set(TEXT("Cataclysm.SkillMovements"), Own);
+		if (USpringArmComponent* Arm = Player.FindComponentByClass<USpringArmComponent>())
+		{
+			// BY THE GAME'S OWN ZOOM, as the wheel does it: a length written into the boom alone is drawn back at the next tick.
+			// `close` is as near as the wheel goes.
+			Run.ArmCm = Run.ArmCm > 0.0f ? Run.ArmCm : Player.GetTargetCameraDistance();
+			Player.AddCameraZoom(static_cast<EMode>(Run.Mode) == EMode::Close ? 100.0f : -100.0f);
+			if (static_cast<EMode>(Run.Mode) != EMode::Close)
+			{
+				Player.AddCameraZoom((Player.GetTargetCameraDistance() - Run.ArmCm) / 100.0f);
+			}
+			Arm->TargetArmLength = Player.GetTargetCameraDistance();
+		}
 		return true;
+	}
+
+	ACataclysmEnemyCharacter* NearestStaged(const FRun& Run, const FVector& From)
+	{
+		ACataclysmEnemyCharacter* Nearest = nullptr;
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& One : Run.Staged)
+		{
+			if (One.IsValid() && (!Nearest || FVector::DistSquared2D(One->GetActorLocation(), From)
+										   < FVector::DistSquared2D(Nearest->GetActorLocation(), From)))
+			{
+				Nearest = One.Get();
+			}
+		}
+		return Nearest;
 	}
 
 	void Do(FRun& Run, const FTake& Take, float Seconds)
@@ -324,7 +411,7 @@ namespace CataclysmSkillFilm
 		{
 			return;
 		}
-		const auto Now = [Seconds](float At) { return FMath::Abs(Seconds - At) < 0.5f / FramesPerSecond; };
+		const auto Now = [Seconds, Half = 0.5f / FramesASecond(Run)](float At) { return FMath::Abs(Seconds - At) <= Half; };
 		for (const FAct& Act : Take.Acts)
 		{
 			const FVector Point = Spot(Run, Act.Where, 0.0f);
@@ -338,7 +425,7 @@ namespace CataclysmSkillFilm
 			}
 			if (Now(Act.At))
 			{
-				ACataclysmEnemyCharacter* Enemy = Run.Staged[0].Get();
+				ACataclysmEnemyCharacter* Enemy = NearestStaged(Run, Player.GetActorLocation());
 				const bool bSwings = Act.Slot == ECataclysmAbilitySlot::BasicAttack;
 				Controller->PointCursorForTest(
 					bSwings || Act.Slot == ECataclysmAbilitySlot::Heavy ? Enemy : nullptr, Point);
@@ -366,15 +453,28 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	int32 FirstMode(const FRun& Run)
+	{
+		int32 First = 0;
+		while (!Run.bWanted[First])
+		{
+			++First;
+		}
+		return First;
+	}
+
 	/** Goes on to the next mode, take or round. False when there is none. */
 	bool Next(FRun& Run)
 	{
 		Run.Frame = 0;
-		if (++Run.Mode < static_cast<int32>(EMode::Count))
+		while (++Run.Mode < static_cast<int32>(EMode::Count))
 		{
-			return true;
+			if (Run.bWanted[Run.Mode])
+			{
+				return true;
+			}
 		}
-		Run.Mode = 0;
+		Run.Mode = FirstMode(Run);
 		if (++Run.Take < Run.Takes.Num())
 		{
 			return true;
@@ -399,6 +499,18 @@ namespace CataclysmSkillFilm
 			Quit(false, FString::Printf(TEXT("the Demonic dagger was refused: %s"), *Refused));
 			return false;
 		}
+		// A SECOND DAGGER, to see the left hand strike.
+		if (FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmTwoDaggers")))
+		{
+			FCataclysmItem Second;
+			Second.Base = FName(TEXT("Weapon_Dagger"));
+			Second.DamageTypes = {FName(TEXT("Demonic"))};
+			FCataclysmItem Off;
+			FCataclysmItem AlsoOff;
+			ECataclysmGearSlot Into;
+			Player.GetEquipment()->Equip(Second, Off, AlsoOff, Into);
+			Player.RefreshWeaponMeshes();
+		}
 		const TPair<ECataclysmAbilitySlot, const TCHAR*> Keys[] = {
 			{ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Dagger_Heavy")},
 			{ECataclysmAbilitySlot::Special, TEXT("Demonic_Dagger_Special")},
@@ -415,7 +527,22 @@ namespace CataclysmSkillFilm
 			}
 		}
 		Run.Middle = OpenGround(*GameMode.CurrentFloor);
+		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
+		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
+		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
 		Run.Takes = Takes();
+		FString Wanted;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Names;
+			Wanted.ParseIntoArray(Names, TEXT(","));
+			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
+			if (Run.Takes.IsEmpty())
+			{
+				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmTakes=%s names no take"), *Wanted));
+				return false;
+			}
+		}
 		Run.bReady = true;
 		return true;
 	}
@@ -453,7 +580,7 @@ namespace CataclysmSkillFilm
 		ClearTheScene(Run, World);
 
 		// NOTHING IS FILMED WHILE A SHADER COMPILES: an effect whose shader is not ready is not drawn.
-		if (Run.bFilming && Run.Take == 0 && Run.Mode == 0 && Run.Frame == 0)
+		if (Run.bFilming && Run.Take == 0 && Run.Mode == FirstMode(Run) && Run.Frame == 0)
 		{
 			Run.QuietFrames = ShadersLeft() ? 0 : Run.QuietFrames + 1;
 			if (Run.QuietFrames < FramesPerSecond)
@@ -468,21 +595,31 @@ namespace CataclysmSkillFilm
 			return false;
 		}
 		// HALF A SECOND TO STAND in, before the take's own clock starts, for the camera and the bodies to come to rest.
-		const int32 Settling = FramesPerSecond / 2;
+		const int32 ASecond = FramesASecond(Run);
+		const int32 Settling = ASecond / 2;
 		const int32 Frame = Run.Frame - Settling;
-		const int32 Last = FMath::RoundToInt(Take.Seconds * FramesPerSecond);
+		const int32 Last = FMath::RoundToInt(Take.Seconds * ASecond);
 		if (Frame >= 0 && Frame < Last)
 		{
-			Do(Run, Take, static_cast<float>(Frame) / FramesPerSecond);
-			if (Run.bFilming && Frame % FramesPerPicture == 0)
+			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			// WHICH WAY THE BODY FACES AND WHICH WAY IT WALKS, in degrees from the top of the picture to the right.
+			if (Run.bFilming && Frame % 6 == 0)
+			{
+				const ACataclysmPlayerCharacter& Filmed = *Run.Player;
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM BODY: %s, %s, %.2f s: faces %.0f, walks %.0f at %.0f cm/s"), Take.Name,
+					   ModeNames[Run.Mode], static_cast<float>(Frame) / ASecond, Filmed.GetActorRotation().Yaw,
+					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
+			}
+			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
+			if (Run.bFilming && Frame % APicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(
-					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / FramesPerPicture),
+					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / APicture),
 					/*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 			}
 		}
 		++Run.Frame;
-		if (Frame < Last + FMath::RoundToInt(RestSeconds * FramesPerSecond))
+		if (Frame < Last + FMath::RoundToInt(RestSeconds * ASecond))
 		{
 			return true;
 		}
@@ -500,6 +637,24 @@ namespace CataclysmSkillFilm
 		GRun = MakeUnique<FRun>();
 		GRun->StartedAt = FPlatformTime::Seconds();
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilm="), GRun->Folder);
+		FString Modes;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmModes="), Modes, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Asked;
+			Modes.ParseIntoArray(Asked, TEXT(","));
+			bool bAny = false;
+			for (int32 Mode = 0; Mode < static_cast<int32>(EMode::Count); ++Mode)
+			{
+				GRun->bWanted[Mode] = Asked.Contains(ModeNames[Mode]);
+				bAny |= GRun->bWanted[Mode];
+			}
+			if (!bAny)
+			{
+				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmModes=%s names no mode"), *Modes));
+				return;
+			}
+			GRun->Mode = FirstMode(*GRun);
+		}
 		// A FOLDER OF ITS OWN, because the game saves this run as play does, and those files must not join the player's.
 		FString UserFolder;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("-UserDir="), UserFolder) || UserFolder.IsEmpty())

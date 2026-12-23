@@ -59,6 +59,7 @@ it. It is the worse source for three reasons.
 | `Rigs/PA_Mannequin` | the physics asset the mesh names |
 | `Rigs/CR_Mannequin_FootIK` | the Control Rig `ABP_Unarmed` runs for foot placement |
 | `Anims/Unarmed/ABP_Unarmed` | the animation Blueprint |
+| `Anims/Unarmed/ABP_Player` | our copy of it, which the player and its copies play since 2026-12-22: the legs walk on while a clip plays above the hips (`tools/generate_player_animation.py`) |
 | `Anims/Unarmed/BS_Idle_Walk_Run` | the locomotion blend space |
 | `Anims/Unarmed/MM_Idle`, `Walk/`, `Jog/` | idle and eight directions each of walk and jog |
 | `Anims/Unarmed/Jump/` (three of five) | `MM_Jump`, `MM_Fall_Loop`, `MM_Land` |
