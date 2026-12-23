@@ -71,7 +71,8 @@ Told = float4(See, t, abs(Along - 0.5) * 2, To.z);
 return To - P;
 """
 #: STRIPS OF LINEN HANG FROM AN ARM that lies along X. They fall open from above, swing slowly, each to its own beat, and lag behind the
-#: arm the more the further down they are. `Shape` is their length, their width, and how far they lag to the back of X's left, in radians.
+#: arm the more the further down they are. THE ARM TURNS WITH ITS BONE AND THE LINEN STILL HANGS TO THE FLOOR: `Fall` and `East` are the world's down and
+#: its X, seen from the model. `Shape` is their length, their width, and how far they lean toward the world's Y, in radians.
 HANG = AGE + """
 float k = min(floor(UV.x), 2), Across = (UV.x - k) / 0.96 - 0.5, Down = UV.y;
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453) - 0.5;
@@ -80,7 +81,10 @@ Open = Open * Open * (3 - 2 * Open);
 float Long = Shape.x * (0.8 + 0.5 * Lot.x) * lerp(0.12, 1, Open), Wide = Shape.y * (0.85 + 0.5 * Lot.y);
 // IT FALLS OPEN AND SWINGS ON, less and less; after that only the air moves it.
 float Swing = 0.55 * exp(-2.6 * max(t, 0)) * sin(7.5 * t + k) + 0.13 * sin(Now * 1.7 + Seed * 6.28 + k * 2.1) + Shape.z;
-float3 Here = float3((k - 1) * Shape.y * 1.25 + Lot.z * 6, 0, 0), Step = 0;
+float3 Here = 0, Step = 0;
+// WHICH WAY A STRIP FACES IS FIXED IN THE ROOM and not taken from the arm: of an arm that hangs nearly straight down, as at rest, no level
+// direction could be taken that does not jump as it swings.
+float3 Up = -normalize(Fall), Level = normalize(East), Square = cross(Up, Level);
 float Lean = 0, Side = 0;
 const int Steps = 8;
 [loop] for (int i = 0; i < Steps; ++i)
@@ -97,7 +101,9 @@ float3 Flat = normalize(float3(cos(Twist), sin(Twist), 0)), Out = normalize(cros
 // AT ITS END it lets go of the arm and falls.
 float Gone = saturate((ClosingSeconds - Left) / ClosingSeconds);
 float3 To = Here + Flat * Across * Wide + Out * (0.06 * Wide * (1 - 4 * Across * Across)) - float3(0, 0, 1) * 490 * pow(Gone * ClosingSeconds, 2);
+To = float3((k - 1) * Shape.y * 1.25 + Lot.z * 6, 0, 0) + Level * To.x + Square * To.y + Up * To.z;
 Bent = normalize(Out + Flat * 0.45 * Across);
+Bent = Level * Bent.x + Square * Bent.y + Up * Bent.z;
 On = float2(k * 0.37 + Across * Wide / 60, Down * Long / 60 + Seed);
 Told = float4(See, t, Down, Gone);
 return To - P;
@@ -236,6 +242,8 @@ def material(name: str, moves: str, skin: str, both_sides: bool, colour, noise):
         "See": g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=6, const_default_value=0.0),
         "P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
                     local_origin=unreal.LocalPositionOrigin.INSTANCE),
+        "Fall": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, -1.0, 0.0)), False),
+        "East": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), False),
         "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)}, THREE, (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
     paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Colour", default_value=unreal.LinearColor(*colour, 1.0))
     only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)

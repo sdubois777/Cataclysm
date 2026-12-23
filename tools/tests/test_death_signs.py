@@ -68,6 +68,12 @@ def test_the_shapes_have_the_layout_a_blender_model_can_take_the_place_of():
     assert len(shapes.bones()) <= 1000 and len(shapes.linen()) <= 600
 
 
+def test_the_linen_hangs_to_the_worlds_floor_and_not_to_the_arms():
+    hang = SCRIPT[SCRIPT.index('HANG = AGE'):SCRIPT.index("#: WHAT BOTH SKINS")]
+    assert "Up = -normalize(Fall)" in hang and "Up * To.z" in hang and "Up * Bent.z" in hang
+    assert re.search(r'"Fall": turned\(g, .*LinearColor\(0\.0, 0\.0, -1\.0, 0\.0\)\), False\)', SCRIPT)
+
+
 def test_the_rime_and_the_rot_read_every_number_they_are_given():
     text = SCRIPT[SCRIPT.index('BODY = """'):]
     shader, numbers = text[:text.index('"""\nBODY_SCALARS')], text[text.index("BODY_SCALARS"):text.index("#: What moves it")]
