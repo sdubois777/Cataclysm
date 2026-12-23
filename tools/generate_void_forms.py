@@ -61,14 +61,19 @@ float Step = max(At, 0) / Steps;
 [loop] for (int i = 0; i < Steps; ++i)
 {
     float u = (i + 0.5) * Step / Long;
-    float Lean = 0.12 + Bends * pow(u, 1.4) + 0.30 * u * sin(Now * 2.6 + Seed * 6.28 - 4 * u);
-    float Side = 0.35 * u * sin(Now * 1.9 + Seed * 17 - 3 * u);
+    // ITS TIP CURLS IN, and the whole of it winds: nearly straight it looked like a horn (2026-12-23).
+    float Lean = 0.12 + Bends * (pow(u, 1.4) + 0.9 * smoothstep(0.62, 1.0, u)) + (0.18 + 0.42 * u) * sin(Now * 2.6 + Seed * 6.28 - 5.5 * u);
+    float Side = (0.12 + 0.45 * u) * sin(Now * 1.9 + Seed * 17 - 4.5 * u);
     D = float3(sin(Lean) * cos(Side), sin(Side), cos(Lean) * cos(Side));
     Inner = float3(cos(Lean), 0, -sin(Lean));
     Here += D * Step;
 }
-// THE SUCKERS LOOK TO THE SIDE IT BENDS TO.
+// THE SUCKERS LOOK TO THE SIDE IT BENDS TO at its foot and run half round it toward the tip, so that some are seen from every side.
 float3 Beside = normalize(cross(-Inner, D)), Above = cross(D, Beside);
+float Twist = (Seed < 0.5 ? -1 : 1) * 2.4 * saturate(At / Long), Ct = cos(Twist), St = sin(Twist);
+float3 Turned = Beside * Ct + Above * St;
+Above = Above * Ct - Beside * St;
+Beside = Turned;
 float3 To = Here + (Beside * P.y + Above * P.z) * Fat;
 Bent = D * N.x + Beside * N.y + Above * N.z;
 On = float2(UV.x < 1.5 ? UV.x * 2 : UV.x, P.x / 100 * Long / 34);
@@ -107,7 +112,8 @@ else
     float Rest = 1 - In;
     To = float3(c * Shape.x * 0.5 * Rest, -0.6 * Shape.y * Lid * (1 - Rest * Rest) + Shape.y * 0.05 * sin(Turn * 11) * In * Rest, Z * Rest);
     Bent = float3(0, 1, 0);
-    On = float2(UV.x * 9, In * 1.3);
+    // MEASURED ACROSS AND UP, not toward the middle: that drew a violet star.
+    On = float2(c * Shape.x * 0.5 * Rest, Z * Rest) / max(Shape.y, 1);
 }
 if (Shape.z > 0.01)
 {
@@ -159,7 +165,7 @@ float Loose = 1 - Pull, Fan = pow(1 - s, 1.4);
 To.y = Lot.x * (44 * Fan + 8) + Mid * Loose * (7 * sin(s * 8 + Now * 13 + k * 2.1) + 22 * Lot.z);
 To.z = Lot.y * (70 * Fan + 6) - Mid * Loose * (10 + 16 * (Lot.z + 0.5)) + Mid * 3 * sin(s * 11 - Now * 17 + k);
 // DROPS HANG ON IT, and it is thicker where it holds. THINNER THAN FOUR PIXELS a string is not seen from the game's camera (2026-12-23).
-float Fat = 1.15 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
+float Fat = 1.5 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
     * saturate(Left / 0.12) * saturate(Shot * 6);
 Bent = float3(0, cos(About), sin(About));
 To += Bent * Fat;
@@ -173,7 +179,7 @@ float k = min(floor(UV.x), 6);
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
 float Turn = k * 0.8976 + (Lot.x - 0.5) * 0.6 + Seed * 6.28, Rise = 0.15 + 0.75 * Lot.y;
 float3 D = normalize(float3(cos(Turn), sin(Turn), Rise)), Beside = float3(-sin(Turn), cos(Turn), 0), Above = cross(D, Beside);
-float In = saturate((t - k * 0.02) / 0.07), Big = (0.7 + 0.75 * Lot.z) * saturate(Left / 0.3) * saturate(In * 5);
+float In = saturate((t - k * 0.02) / 0.07), Big = (1.15 + 0.95 * Lot.z) * saturate(Left / 0.3) * saturate(In * 5);
 float3 Root = float3(cos(Turn), sin(Turn), 0) * Shape.y * 0.36 + float3(0, 0, (Lot.z - 0.42) * 0.62 * Shape.x);
 float3 To = Root + D * (P.x * Big + 110 * (1 - In)) + (Beside * P.y + Above * P.z) * Big;
 Bent = D * N.x + Beside * N.y + Above * N.z;
@@ -219,13 +225,14 @@ TEAR_SKIN = WET + """
 float In = Told.z - 1;
 if (Told.z > 0.5)
 {
-    // BEHIND THE EDGE: dark, then folds, and only far in a little deep violet that moves slowly. NOTHING IN IT SHINES or takes the room's
-    // light: in the first pictures it was a light lilac from edge to edge.
-    float f = Noise.SampleGrad(NoiseSampler, On + float2(0, -Now * 0.12), Ux, Uy).r;
-    float g = Noise.SampleGrad(NoiseSampler, On * float2(0.44444, 0.7) + float2(0.4, Now * 0.07), Ux, Uy).r;
-    float Strings = 1 - 0.85 * smoothstep(0.5, 0.66, f) * (1 - In * 0.6);
-    float Light = pow(saturate(In), 1.7) * (0.6 + 1.6 * g) * Strings * (1 + 2.5 * exp(-8 * Told.y)) * saturate(Told.w * 3);
-    Glow = lerp(Violet * Violet, Violet, saturate(In * In * g)) * Light * 0.45;
+    // BEHIND THE EDGE: black, as the hole is. A deep violet shows only in places far in, black strings of slime hang through it from lip to
+    // lip and sway, and what is behind lies still while they move. NOTHING IN IT SHINES or takes the room's light.
+    const float2 Hung = float2(0.9, 0.12), Behind = float2(0.35, 0.5);
+    float f = Noise.SampleGrad(NoiseSampler, On * Hung + float2(0.03 * sin(Now * 1.7 + On.y * 3), Now * 0.05), Ux * Hung, Uy * Hung).r;
+    float g = Noise.SampleGrad(NoiseSampler, On * Behind + float2(0.4, Now * 0.03), Ux * Behind, Uy * Behind).r;
+    float Strings = 1 - smoothstep(0.42, 0.56, f);
+    float Light = smoothstep(0.15, 0.95, In) * (0.12 + 1.5 * pow(saturate(g * 1.25), 3)) * lerp(Strings, 1, 0.1);
+    Glow = Violet * Violet * Light * (0.5 + 2.2 * exp(-9 * Told.y)) * saturate(Told.w * 3);
     Skins = float3(0.002, 0.0015, 0.003);
     Rough = 1;
     Spec = 0;
@@ -261,16 +268,25 @@ if (Told.z > 0.5)
 }
 return Skins;
 """
+#: SMOOTH, with one long light along each string: the bumps of the skin are finer than a pixel on it and broke it up into dots.
 THREAD_SKIN = WET + """
-return Skins;
+Skin = normalize(lerp(Nn, Skin, 0.15));
+Rough = 0.08;
+float Along = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
+Glow = lerp(float3(1, 1, 1), Violet, 0.35) * (0.5 * pow(Along, 24) + 0.05 * pow(Along, 5)) * Sheen
+    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * 0.05;
+return float3(0.006, 0.005, 0.008);
 """
-#: BLACK GLASS, smoother than the slime, violet where it stands in the body, and there it beats slowly.
+#: BLACK GLASS, smoother than the slime: each face takes the light as a whole, some bright and some black. A deep violet only where it stands
+#: in the body, and there it beats slowly: violet to its tip it looked like a gem.
 SHARD_SKIN = WET + """
-Skin = normalize(lerp(Nn, Skin, 0.35));
-Rough = 0.07;
-float Root = 1 - smoothstep(0.25, 0.62, Told.z);
-Glow += Violet * Violet * Root * (0.35 + 0.2 * sin(Now * 3.1 + Told.w * 6.28) + 2 * exp(-9 * Told.y));
-return Skins * 0.6;
+Skin = normalize(lerp(Nn, Skin, 0.12));
+Rough = 0.05;
+float Face = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
+Glow = lerp(float3(1, 1, 1), Violet, 0.3) * (0.7 * pow(Face, 40) + 0.12 * pow(Face, 4)) * Sheen + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * 0.10;
+float Root = 1 - smoothstep(0.2, 0.42, Told.z);
+Glow += Violet * Violet * Root * (0.12 + 0.07 * sin(Now * 3.1 + Told.w * 6.28) + 1.2 * exp(-9 * Told.y));
+return float3(0.004, 0.003, 0.006);
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
 #: WHEN THE MOUTH IS HOW FAR OPEN. It grows out of nothing, gapes, SNAPS SHUT in a seventh of a second and is drawn back.
@@ -317,7 +333,7 @@ Spec = 0.6;
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
 Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g
-    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * saturate(1.2 - 2 * Rough) * Of.g * 0.07;
+    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 2.4) * saturate(1.2 - 2 * Rough) * Of.g * 0.16;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;

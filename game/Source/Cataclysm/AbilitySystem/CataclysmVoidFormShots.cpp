@@ -44,7 +44,7 @@ namespace CataclysmVoidFormShots
 		for (int32 Low = 0; Low < 3; ++Low)
 		{
 			const FVector2D Out = FVector2D(45.0, 0.0).GetRotated(Low * 120.0 + 20.0);
-			Asks.Add(ArmAt(Stage, EnemiesAt[2] + Out, EnemiesAt[2], 85.0f, 13.0f, 0.0f));
+			Asks.Add(ArmAt(Stage, EnemiesAt[2] + Out, EnemiesAt[2], 95.0f, 18.0f, 0.0f));
 			Asks.Last().LateSeconds = Low * 0.06f;
 			Asks.Last().Bend = 2.4f;
 		}

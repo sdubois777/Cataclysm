@@ -123,7 +123,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * 120.0, FVector::UpVector);
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(Form(EForm::Arm, Held->GetActorLocation() + Out * (Round + 12.0), Held->GetActorLocation(),
-																   static_cast<float>(85.0 * Times), static_cast<float>(13.0 * Times), HeldSeconds, Index * 0.05f));
+																   static_cast<float>(95.0 * Times), static_cast<float>(18.0 * Times), HeldSeconds, Index * 0.05f));
 			Arm.Bend = 2.4f;
 		}
 	}
