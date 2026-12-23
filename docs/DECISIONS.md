@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Each Cataclysm has its own boss at the end of its ordinary dungeons, and War's Quest dungeon has eight floors
+
+**SAID FIRST.** Nobody has played any of it, and none of it is built when this is written. How long the fights last is an aim (about one minute) and has
+not been calculated. What eight floors do to a campaign of War has not been measured.
+
+**THE OWNER, 2026-12-23**, on the page that describes the five fights, War's siege dungeon and three picks, verbatim: "Yes, all six". The fights and their
+numbers are in `docs/Cataclysm_GDD_v2.md`, "The bosses of the last floors", and the siege's floors under "World War". The three picks:
+- **The Cursed Abomination is a creature of its own**, not a stronger Lich. A Lich is thin, slow and keeps away, and cannot show that it grows with every
+  fallen city.
+- **War's siege dungeon has three army floors**, so eight in all; two or five were the other choices. To be looked at again after the first battlefield
+  has been played.
+- **The Siege Commander wears the War Gunner's body** in other armour with a long coat; the Shieldbearer's was the other choice.
+
+**RULED by the coordinating session**, not by the owner:
+- **The order of building**: the Abyssal Warden, then the Champion, the Lich once the Unburied exist, the Abomination once it has a body, the Commander once
+  the battlefield exists. Until a boss is built the Gatekeeper keeps its place.
+- **At the Boss rung health and damage are the Gatekeeper's shares**, 5.0 and 2.1, and the ordinary creatures keep theirs (Warden 3.5 and 1.9, Centurion 2.5
+  and 1.6). So a boss floor is as strong as it was. Armour comes from the same row, and the Warden as boss has the Gatekeeper's 30% resistance.
+
+**JUDGED by the session that builds it:**
+- **An Abyssal Warden at the Boss rung is the boss, wherever it is placed**, and a Centurion at the Boss rung is the Champion. A saved floor therefore needs
+  no new field: the kind and the rung say it.
+- **The roar closes the cracks it broke open.** Were they to stay, four circles would lie on the floor at every roar after the first minute.
+- **"A way out is always left" is measured as a walk**: 5.6 metres, which is what the slowest class walks in the warning's 2 seconds after 0.4 seconds to
+  notice it. A crack that closes the last way is left out of that roar, the nearest to the player first, and stays open. Where the ring alone leaves
+  none, as in a corner of the room, it does not roar until there is one.
+- **After the phase change it roars only after the third charge**, and not on the 12 seconds as well. A row that cannot go on for 4 seconds ends.
+- **The Stampede's warning stays 0.83 seconds**, which the page gives as 0.8.
+- **It charges its 12 metres in the 0.7 seconds of its clip**, as the ordinary one its 8, so it runs faster.
+
+**Researched:** in Diablo II's siege quest the overseer stands among catapults with his horde (https://diablo.fandom.com/wiki/Siege_on_Harrogath_(Quest)).
+Nothing found settles the other fights; they are judgements.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.
