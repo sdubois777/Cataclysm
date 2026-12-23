@@ -2274,6 +2274,9 @@ public:
 	static const TCHAR* EyeBoltPercentStat;
 	static const TCHAR* EyesAtOnceStat;
 	static constexpr float EyeBoltFliesPastCm = 100.0f;
+
+	/** How far back along its flight from where the bolt ended the eye opens, never past the last corner of the flight. */
+	static constexpr float EyeOpensBackCm = 20.0f;
 	void OpenAnEyeAt(const FVector& Where) const;
 
 	/**
@@ -5240,9 +5243,13 @@ public:
 	/**
 	 * The second press of a trade: the two change places again, from wherever each stands now, and the enemy is struck and
 	 * splintered as by the first. REFUSED, WITH THE WINDOW LEFT OPEN, when the first trade would be too: the enemy out of the
-	 * skill's range or out of sight, or no room for one of the two. It is free and starts no new cooldown.
+	 * skill's range or out of sight, or no room for one of the two. It is free and starts no new cooldown. BUT WHEN THE SKILL IS
+	 * READY AGAIN a refused press is an ordinary new use, and when the enemy is dead or gone the window closes with the press.
 	 */
 	void TradeBack();
+
+	/** Whether `Who` is no longer there, or dead, or at no health. */
+	static bool IsGoneOrDead(const AActor* Who);
 
 	/**
 	 * `swap_sets_on_partner_seconds` and `swap_sets_on_partner_within_metres`: "For 3 seconds after you trade places, every
@@ -5826,6 +5833,16 @@ public:
 	 * other skill.
 	 */
 	static bool IsSinking(const AActor* Who);
+
+	/** That skill of `Who`'s, or null: sunk, inside an enemy, hanging over its point, or under the floor with others. */
+	static UCataclysmMovementSkill* StayOf(const AActor* Who);
+
+	/**
+	 * End every such stay in `World`, for the floor under it is gone (`UCataclysmFloorContents::ClearTheFloor`). NOBODY IS STRUCK,
+	 * nothing lands, nobody steps on into another enemy and nobody is moved: each is seen again, solid and touchable, where they
+	 * stand. Ruled by the coordinating session 2026-12-23. @return how many
+	 */
+	static int32 EndEveryStay(UWorld& World);
 
 	/**
 	 * UNDER ITS SKIN, `Mode=Inside` (2026-12-22, the owner's choice of 2026-12-21): "You step inside an enemy up to 10
@@ -6947,6 +6964,10 @@ private:
 
 	/** Ends the stay without a blow: behind the enemy, in sight, touchable and solid again. */
 	void LeaveTheHost();
+
+	/** Ends the use without a blow and without moving the character. See `EndEveryStay`; and for an enemy gone without dying. */
+	void EndWhereItStands();
+	bool bEndsWhereItStands = false;
 
 	/** Inside `HostOfTheStay`, from the press until it comes out. */
 	bool bInside = false;

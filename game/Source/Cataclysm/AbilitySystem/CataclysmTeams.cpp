@@ -131,13 +131,6 @@ ETeamAttitude::Type UCataclysmTeams::AttitudeBetween(const AActor* Actor, const 
 		return ETeamAttitude::Hostile;
 	}
 
-	// AND TWO OF WHOM ONE IS SET UPON THE OTHER BY A SKILL (`UCataclysmMadness::SetUpon`, 2026-12-23), both ways for the
-	// same reason. That pair alone: each is still on its side toward everybody else.
-	if (UCataclysmMadness::VictimOf(Actor) == Other || UCataclysmMadness::VictimOf(Other) == Actor)
-	{
-		return ETeamAttitude::Hostile;
-	}
-
 	// OWNERSHIP BEATS THE TEAM NUMBER, and it has to come first: anything a
 	// character puts in the world and nobody possesses -- a projectile, burning
 	// ground -- is on that character's side even if nothing gave it a team.
@@ -165,5 +158,15 @@ ETeamAttitude::Type UCataclysmTeams::AttitudeBetween(const AActor* Actor, const 
 		return ETeamAttitude::Hostile;
 	}
 
-	return Mine == Theirs ? ETeamAttitude::Friendly : ETeamAttitude::Hostile;
+	if (Mine != Theirs)
+	{
+		return ETeamAttitude::Hostile;
+	}
+
+	// TWO OF ONE SIDE OF WHOM ONE IS SET UPON THE OTHER BY A SKILL (`UCataclysmMadness::SetUpon`, 2026-12-23) are hostile both
+	// ways, as the maddened are. That pair alone: each is still on its side toward everybody else. Asked last, because every
+	// other pair has its answer already.
+	return UCataclysmMadness::VictimOf(Actor) == Other || UCataclysmMadness::VictimOf(Other) == Actor
+		? ETeamAttitude::Hostile
+		: ETeamAttitude::Friendly;
 }

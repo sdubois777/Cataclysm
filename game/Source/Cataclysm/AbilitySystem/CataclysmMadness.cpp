@@ -308,7 +308,9 @@ bool UCataclysmMadness::SetUpon(AActor* Enemy, AActor* Victim, float Seconds)
 {
 	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
 	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	// NOR THE REAPER, which attacks only the player (the owner's rule; `UCataclysmSkillTemplate::IsImmuneTo` has it for madness).
 	if (!Creature || !Theirs || !IsValid(Victim) || Victim == Enemy || Seconds <= 0.0f || Creature->IsBoss()
+		|| Creature->HuntsOnlyThePlayer()
 		|| UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(Victim) || UCataclysmTeams::IsMaddened(Enemy))
 	{
 		return false;
@@ -336,7 +338,7 @@ void UCataclysmMadness::SendTo(AActor* Enemy, const FVector& Where, float Second
 {
 	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
 	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
-	if (Creature && Theirs && !Creature->IsBoss())
+	if (Creature && Theirs && !Creature->IsBoss() && !Creature->HuntsOnlyThePlayer())
 	{
 		Theirs->Madness.SentTo = Where;
 		Theirs->Madness.SentUntilSeconds = static_cast<double>(MadnessNow(Theirs)) + Seconds;

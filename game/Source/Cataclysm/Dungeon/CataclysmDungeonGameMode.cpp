@@ -11395,8 +11395,9 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 
 	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
 	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	// NOR ONE INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR. The beat after it comes out takes it.
 	FIntPoint Chasm(-1, -1);
-	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	if (!UCataclysmMovementSkill::IsSinking(Player) && APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
 	{
 		ThePlayerFellIntoAChasm(Player, Chasm);
 	}
@@ -14073,7 +14074,9 @@ void ACataclysmDungeonGameMode::StepRealityRifts(
 		// A STEP INTO A PAIRED RIFT, THE RIFTS OPEN: carried to the other of its pair, on its cell, as the player is
 		// put at the entrance: unswept, so no wall between stops it. Then the rifts rest, so the player is not carried
 		// straight back.
-		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f; ++Index)
+		// NOR ONE INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR, as the stairs wait for it.
+		const bool bStaysInside = UCataclysmMovementSkill::IsSinking(Player);
+		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f && !bStaysInside; ++Index)
 		{
 			const ACataclysmGroundZone* Rift = RealityRiftZones[Index].Get();
 			if (!Rift || !Rift->Covers(Feet))
@@ -14272,7 +14275,8 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		bRealityChamberRiftArmed = true;
 		return;
 	}
-	if (!bRealityChamberRiftArmed)
+	// NOR ONE INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR, as with the pairs.
+	if (!bRealityChamberRiftArmed || UCataclysmMovementSkill::IsSinking(Player))
 	{
 		return;
 	}

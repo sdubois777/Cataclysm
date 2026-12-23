@@ -133,22 +133,28 @@ second column is what the sentence leaves open; each entry there is the session'
 | Skill | What was decided | Stat |
 |---|---|---|
 | Under Its Skin | coming out of the next enemy strikes that one alone, from behind; an enemy that dies while its user is still inside counts too; only into an enemy in sight of the dead one | `inside_steps_on_within_metres`, `inside_steps_on_percent`, `inside_steps_on_times` |
-| Under Its Skin | the enemy attacks the one nearest the aim, within 3 meters of it, and with nobody there walks to the aim; its sentence says that a Boss does not obey | `inside_stay_seconds`, `inside_host_obeys` |
-| Trade Places | from wherever the two stand at the second press, while the enemy is in reach and in sight; free, with no new cooldown; a press that is refused leaves the time running | `movement_returns_within_seconds` |
+| Under Its Skin | the enemy attacks the one nearest the aim, within 3 meters of it, and with nobody there walks to the aim; its sentence says that a Boss does not obey. The Reaper obeys as little, for it hunts only the player, and no skill sets it upon anybody else | `inside_stay_seconds`, `inside_host_obeys` |
+| Trade Places | from wherever the two stand at the second press, while the enemy is in reach and in sight; free, with no new cooldown; a press that is refused leaves the time running, but is an ordinary new use when the skill is ready again; an enemy that is dead leaves nothing to trade back with, and the time ends | `movement_returns_within_seconds` |
 | Trade Places | the two sides fight each other for those seconds, so the enemy fights back; a mad enemy goes on as it is; the trade back does the same; its sentence says that a Boss does not | `swap_sets_on_partner_seconds`, `swap_sets_on_partner_within_metres` |
-| Null Bolt | the first bolt after a second, the last as the eye closes, at the nearest enemy it can see; each splinters as Null Bolt does and opens no eye; a fourth eye closes the oldest | `projectile_opens_an_eye_seconds`, `eye_bolt_within_metres`, `eye_bolt_percent`, `eyes_at_once` |
-| No Way Out | those it struck, once each, the whole way; the drag stands outside the rule of five seconds | `landing_drags_back_seconds`, `landing_drags_back_beyond_metres` |
+| Null Bolt | the first bolt after a second, the last as the eye closes, at the nearest enemy it can see; each splinters as Null Bolt does and opens no eye; a fourth eye closes the oldest; the eye stands 20 cm back along the flight, so in front of a wall that stopped the bolt | `projectile_opens_an_eye_seconds`, `eye_bolt_within_metres`, `eye_bolt_percent`, `eyes_at_once` |
+| No Way Out | those it struck, once each, the whole way, and so for a player whose spells pierce, whose skill is a line to the point; the drag stands outside the rule of five seconds | `landing_drags_back_seconds`, `landing_drags_back_beyond_metres` |
 | Fold Space | each enemy keeps its place in its circle, or stands near the point where that is in a wall; one that stood in both circles belongs to the nearer point; its sentence says that a Boss stays | `blink_changes_the_two_places` |
 | Shard Rain | the first shard gathers at once; they wait as long as the key is held; a tap looses one; attack speed gathers them sooner and does not raise the eight; not for a copy that a gadget or a trap makes, which looses them as without the row | `rack_gathers_while_held` |
 | Dragged Under | its user comes up where they aim as they let go; the damage is no hit; nothing else touches those held, and they do nothing; paid for at the press; not for a copy | `blink_held_under_seconds`, `blink_held_under_percent_per_second` |
-| Snatch | dragged, struck, held and splintered as the first ones; not one of those it seized already; with the row that brings them to its user, this one comes there too | `landing_seizes_the_next_seconds`, `landing_seizes_the_next_within_metres` |
-| Fallen Moon | 3 meters wide, at 10 meters a second; each enemy is pushed as far as the moon rolls, by a steady push outside the rule of five seconds; a wall stops it | `landing_rolls_on_metres`, `landing_rolls_on_percent` |
-| Gravity Drop | over the point at once; its user takes no step, uses nothing else and can be struck; a tap falls at once; paid for at the press; not for a copy | `leap_held_hang_seconds`, `leap_hang_draws_within_metres`, `leap_hang_draws_metres_per_second` |
+| Snatch | dragged, struck, held and splintered as the first ones; not one of those it seized already; with the row that brings them to its user, this one comes there too: to where the player stands by then, or to the place a trap or a gadget cast it from | `landing_seizes_the_next_seconds`, `landing_seizes_the_next_within_metres` |
+| Fallen Moon | 3 meters wide, at 10 meters a second; away from the player's own place for every kind of cast, a trap's and a gadget's too, and the way the player faces when it lands on them; each enemy is pushed as far as the moon rolls, by a steady push outside the rule of five seconds; a wall stops it | `landing_rolls_on_metres`, `landing_rolls_on_percent` |
+| Gravity Drop | over the point at once; its user takes no step, uses nothing else and can be struck; a tap falls at once; paid for at the press; not for a copy; when Shadow Step or Grave Swap makes the move there is no hang, as was ruled for Pale Vault (DTH-SPR-M-4) | `leap_held_hang_seconds`, `leap_hang_draws_within_metres`, `leap_hang_draws_metres_per_second` |
 
 **WHAT READING THE THIRTEEN CORRECTED THE SAME DAY**, before any player had them: Crush strikes everybody in the well for a player whose
 spells pierce too, by the well's own shape. Erasure's cut deals half of what the swing really dealt, with all it spent or bought, and
 stands all round when the swing struck all round. Axis can be pulled back only while its ground is there. What a use leaves at work at a
 place ends when its floor is left. Anchor flies on only from an enemy seen dead.
+
+**WHAT READING THE TWELVE CORRECTED THE SAME DAY**, ruled by the coordinating session. A tapped skill that had to wait for another one is
+told that its key is up as it starts; before, a tapped Shard Rain waited for a release that never came. Stairs, rifts and chasms do not
+take a player who is inside an enemy, hangs over a point, or is under the floor, Barrow Leap's hold included: they wait until the player
+is out. When the floor goes all the same, or the enemy is gone without having died, the player comes out where they stand, and nobody is
+struck.
 
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.

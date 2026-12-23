@@ -421,6 +421,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 	// owner, 2026-12-12: "Save the latest press (Recommended)": the last skill pressed while another was in use fires
 	// when that use ends, and pays nothing until then. A pause or a stun keeps it (this function is not called on
 	// those frames); a death and the controller letting go of the pawn forget it (`ForgetTheSavedPress`).
+	FGameplayAbilitySpecHandle WaitedToStart;
 	if (SavedPress.IsValid())
 	{
 		if (!FindAbilitySpecFromHandle(SavedPress))
@@ -432,6 +433,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			ToActivate.Remove(SavedPress);
 			ToActivate.Insert(SavedPress, 0);
+			WaitedToStart = SavedPress;
 			ForgetTheSavedPress();
 		}
 	}
@@ -503,6 +505,14 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		}
 		// AND WHAT WAITED FOR ITS END, #2472.
 		ActOnWhatWaitedForTheAbilityList();
+	}
+
+	// ONE THAT WAITED AND WHOSE KEY CAME UP MEANWHILE IS TOLD SO AS IT STARTS, for no release will come: a tapped Shard Rain
+	// (2026-12-23), or any other skill that goes on until its key is let go, would otherwise start as one that is held.
+	if (FGameplayAbilitySpec* Waited = FindAbilitySpecFromHandle(WaitedToStart);
+		Waited && Waited->IsActive() && !Waited->InputPressed)
+	{
+		AbilitySpecInputReleased(*Waited);
 	}
 
 	for (const FGameplayAbilitySpecHandle& Handle : InputReleasedSpecHandles)
@@ -5898,6 +5908,11 @@ void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::LeftHandSlotName);
 		}
 	}
+}
+
+void UCataclysmAbilitySystemComponent::SaveThePress(const FGameplayAbilitySpecHandle& Handle)
+{
+	SavedPress = Handle;
 }
 
 void UCataclysmAbilitySystemComponent::ForgetTheSavedPress()

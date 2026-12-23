@@ -11,6 +11,9 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmWraithCharacter.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmFloorContents.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmVoidSkillFixture.h"
@@ -306,6 +309,138 @@ bool FCataclysmVoidTradesBackTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTradePlacesKeyTest,
+	"Cataclysm.VoidHeldEnchantment.TradePlacesDoesNotKeepItsKeyWhenThePartnerIsDeadOrOutOfReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WHAT THE ROW OF THE TRADE BACK DOES WHEN THERE IS NO TRADE BACK TO MAKE (corrected 2026-12-23). An enemy the trade itself kills
+ * opens no time to trade back: the use is over. One that dies a second later ends the use at the next press. And with the partner
+ * 40 m away and the skill ready again, that same press, a real one of the key, is a new use: it trades places with another enemy
+ * and is paid for. THE CONTROL: with the skill not ready, the press does nothing and the time runs on.
+ */
+bool FCataclysmVoidTradePlacesKeyTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	enum class EWho { DiesOfTheTrade, DiesLater, OutOfReachAndReady, OutOfReachNotReady };
+	const FGameplayTag Key = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Special);
+	int32 Place = 0;
+	for (const EWho Each : {EWho::DiesOfTheTrade, EWho::DiesLater, EWho::OutOfReachAndReady, EWho::OutOfReachNotReady})
+	{
+		const FVector Here = HeldElsewhere * static_cast<float>(Place++);
+		const FVector There = Here + HeldMetres(6.0f, 0.0f);
+		FLastVoidFighter User(World, Here);
+		FLastVoidCreature Partner(World, There);
+		UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Special"));
+		if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+			|| !TestEqual(TEXT("set-up: the row gives its line"), WearVoidRow(User,
+				TEXT("Positive_Within_4_seconds_you_may_use_Trade_Places_again")), 1))
+		{
+			return false;
+		}
+		if (Each == EWho::DiesOfTheTrade)
+		{
+			HeldLeaveAPoint(Partner);
+		}
+		TestTrue(TEXT("it is used"), User.Use(Skill));
+		TestTrue(TEXT("set-up: the fighter stands where the enemy stood"), HeldApart(User.Actor, There) < 50.0f);
+		if (Each == EWho::DiesOfTheTrade)
+		{
+			TestTrue(TEXT("set-up: the trade killed it"), Partner.IsDead());
+			TestFalse(TEXT("**the use is over**"), Skill->IsActive());
+			continue;
+		}
+		TestTrue(TEXT("set-up: the time to trade back runs"), Skill->IsActive());
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		if (Each == EWho::DiesLater)
+		{
+			UCataclysmSkillEffects::MarkDead(Partner.Actor);
+			HeldPressAgain(User, Skill);
+			TestFalse(TEXT("**a press after it died ends the use**"), Skill->IsActive());
+			continue;
+		}
+
+		HeldWalk(Partner, There + HeldMetres(40.0f, 0.0f));
+		const FVector OtherAt = There + HeldMetres(0.0f, 5.0f);
+		FLastVoidCreature Other(World, OtherAt);
+		const bool bReady = Each == EWho::OutOfReachAndReady;
+		TestTrue(TEXT("set-up: it waits for its cooldown"), User.WaitsFor(ECataclysmAbilitySlot::Special));
+		if (bReady)
+		{
+			User.System->RemoveActiveEffectsWithGrantedTags(
+				FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special)));
+			TestFalse(TEXT("set-up: and is ready again"), User.WaitsFor(ECataclysmAbilitySlot::Special));
+		}
+		const float Mana = User.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute());
+		User.System->AbilityInputTagReleased(Key);
+		User.System->ProcessAbilityInput();
+		User.System->AbilityInputTagPressed(Key);
+		User.System->ProcessAbilityInput();
+		TestEqual(TEXT("**whether that press trades places with the other enemy**"),
+				  HeldApart(User.Actor, OtherAt) < 50.0f && Other.From(There) < 50.0f, bReady);
+		TestEqual(TEXT("and strikes it"), Other.Lost() > 0.0f, bReady);
+		TestEqual(TEXT("and is paid for"),
+				  User.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()) < Mana - 1.0f, bReady);
+		TestTrue(TEXT("and the time to trade back runs"), Skill->IsActive());
+		TestFalse(TEXT("and no press is saved"), User.System->HasASavedPress());
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidReaperObeysNobodyTest,
+	"Cataclysm.VoidHeldEnchantment.TheReaperIsNeitherSetUponAnotherNorSentAnywhere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE REAPER HUNTS ONLY THE PLAYER, the owner's rule: no skill sets it upon another enemy (`UCataclysmMadness::SetUpon`) and none
+ * makes it walk elsewhere (`SendTo`). THE CONTROL: an ordinary Wraith takes both.
+ */
+bool FCataclysmVoidReaperObeysNobodyTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	for (const bool bIsTheReaper : {true, false})
+	{
+		const FVector Here = bIsTheReaper ? FVector::ZeroVector : HeldElsewhere;
+		ACataclysmWraithCharacter* Wraith = World->SpawnActor<ACataclysmWraithCharacter>(Here, FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("set-up: a Wraith"), Wraith))
+		{
+			return false;
+		}
+		Wraith->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Wraith->SetHealth(100000.0f);
+		FLastVoidCreature Other(World, Here + HeldMetres(3.0f, 0.0f));
+		if (bIsTheReaper)
+		{
+			Wraith->BecomeTheReaper();
+		}
+		UCataclysmMadness::SendTo(Wraith, Here + HeldMetres(9.0f, 0.0f), 3.0f);
+		FVector SentTo = FVector::ZeroVector;
+		TestEqual(TEXT("whether it walks where it is sent"), UCataclysmMadness::WalksWhereItIsSent(Wraith, SentTo), !bIsTheReaper);
+		TestEqual(TEXT("whether it is set upon another"), UCataclysmMadness::SetUpon(Wraith, Other.Actor, 3.0f), !bIsTheReaper);
+		TestEqual(TEXT("and the two are hostile"),
+				  UCataclysmTeams::AttitudeBetween(Other.Actor, Wraith) == ETeamAttitude::Hostile, !bIsTheReaper);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSetsOnPartnerTest,
 	"Cataclysm.VoidHeldEnchantment.AfterTradePlacesEveryEnemyWithinEightMetresButABossAttacksTheOnePutThereForThreeSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -442,6 +577,56 @@ bool FCataclysmVoidEyeOpensTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidEyeAtAWallTest,
+	"Cataclysm.VoidHeldEnchantment.TheEyeOfANullBoltThatAWallStoppedStandsInFrontOfTheWallAndSees",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A NULL BOLT THAT A WALL STOPS ENDS ON THE WALL'S FACE. Its eye opens 20 cm in front of it, sees an enemy 4 m off on that side, and
+ * its first bolt reaches it, for what a hit for 25% takes. THE CONTROL: one behind the wall is never shot at.
+ */
+bool FCataclysmVoidEyeAtAWallTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	LastVoidWall(World, HeldMetres(8.0f, 0.0f), FVector(20.0f, 1000.0f, 1000.0f));
+	FLastVoidCreature Behind(World, HeldMetres(9.5f, 0.0f));
+	FLastVoidCreature InFront(World, HeldMetres(6.0f, 4.0f));
+	FLastVoidCreature Measured(World, HeldMetres(-30.0f, 0.0f));
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Wand_Heavy"));
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+		|| !TestEqual(TEXT("set-up: the row gives its lines"), WearVoidRow(User,
+			TEXT("Positive_Where_Null_Bolt_ends_an_eye_opens_for_4_seconds")), 4))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ApplyHit(User.Actor, Measured.Actor, /*DamagePercent=*/25.0f, Skill->SkillTags);
+	const float Quarter = Measured.Lost();
+	TestTrue(TEXT("it is loosed"), User.Use(Skill));
+	LastVoidFlyEveryShot(World);
+	if (!TestEqual(TEXT("an eye is open"), User.System->OpenEyes.Num(), 1))
+	{
+		return false;
+	}
+	const double WallsFaceCm = 8.0 * LastVoidMetre - 20.0;
+	TestEqual(TEXT("**20 cm in front of the wall's face**"), WallsFaceCm - User.System->OpenEyes[0]->At.X, 20.0, 2.0);
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	LastVoidFlyEveryShot(World);
+	TestEqual(TEXT("**its first bolt reaches the enemy on this side**"), InFront.Lost(), Quarter, Quarter * 0.02f);
+	TestEqual(TEXT("control: and none is loosed at the one behind the wall"), Behind.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDragsBackTest,
 	"Cataclysm.VoidHeldEnchantment.NoWayOutDragsBackOnceWhoeverGetsMoreThanSixMetresFromItsPointWithinFourSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -449,8 +634,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDragsBackTest,
 /**
  * "For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged back to it, once". One that
  * walks 7 m away is back at the point, the whole way, although the skill itself dragged it a moment before. It walks away again and
- * stays there. One that walks away after 4.3 seconds stays. THE CONTROLS: one 5 m from the point is left alone, and without the row
- * one 7 m away is.
+ * stays there. One that walks away after 4.3 seconds stays. FOR A USER WHOSE SPELLS PIERCE the skill is a line to the point, and one
+ * it struck half way is held to the point as well. THE CONTROLS: one 5 m from the point is left alone, and without the row one 7 m
+ * away is.
  */
 bool FCataclysmVoidDragsBackTest::RunTest(const FString&)
 {
@@ -497,6 +683,26 @@ bool FCataclysmVoidDragsBackTest::RunTest(const FString&)
 	HeldWalk(Late, Point + HeldMetres(-7.0f, 0.0f));
 	CataclysmTestWorld::RunClock(World, 0.3f);
 	TestEqual(TEXT("control: one that goes after 4.3 seconds stays there"), Late.From(Point), 7.0f * LastVoidMetre, 5.0f);
+
+	const FVector There = HeldElsewhere * 2.0f;
+	FLastVoidFighter Piercing(World, There);
+	FLastVoidCreature OnTheLine(World, There + HeldMetres(4.0f, 0.0f));
+	UCataclysmProjectileSkill* PiercingSkill = Piercing.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Staff_Ultimate"));
+	if (!TestNotNull(TEXT("set-up: the skill is granted to one whose spells pierce"), PiercingSkill)
+		|| !TestTrue(TEXT("set-up: the two rows give their lines"), WearVoidRowsOn(*Piercing.System,
+			{TEXT("Positive_For_4_seconds_an_enemy_that_gets_more_than_6_me"),
+			 TEXT("Positive_Spells_pierce_through_all_enemies_in_their_path")}) >= 3))
+	{
+		return false;
+	}
+	TestTrue(TEXT("it is used"), Piercing.UseAimedAt(PiercingSkill, There + Point));
+	TestTrue(TEXT("set-up: the one half way is struck"), OnTheLine.Lost() > 0.0f);
+	TestTrue(TEXT("and dragged to the point"), OnTheLine.From(There + Point) < LastVoidHeapedCm);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	HeldWalk(OnTheLine, There + Away);
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestTrue(FString::Printf(TEXT("**and dragged back to it (%.0f cm from the point)**"), OnTheLine.From(There + Point)),
+			 OnTheLine.From(There + Point) < LastVoidHeapedCm);
 	return true;
 }
 
@@ -857,6 +1063,57 @@ bool FCataclysmVoidArmsGrowWithAreaTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidArmsBringToWhomTest,
+	"Cataclysm.VoidHeldEnchantment.SnatchsWaitingArmsBringTheNextToWhereTheCastCameFromOrToWhereThePlayerStandsByThen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE TWO ROWS OF SNATCH TOGETHER: its arms wait at the point, and what they seize is brought to the user. Cast by a trap or a gadget,
+ * the next enemy is brought to the place the cast came from (ruled 2026-12-23), 40 m from the player here. The player's own cast
+ * brings it to where the player stands by then, who has walked 6 m in between.
+ */
+bool FCataclysmVoidArmsBringToWhomTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	for (const bool bFromAGadget : {true, false})
+	{
+		const FVector Here = bFromAGadget ? FVector::ZeroVector : HeldElsewhere;
+		const FVector CastFrom = bFromAGadget ? Here + HeldMetres(40.0f, 0.0f) : Here;
+		const FVector Point = CastFrom + HeldMetres(8.0f, 0.0f);
+		FLastVoidFighter User(World, Here);
+		FLastVoidCreature Comes(World, Point + HeldMetres(0.0f, 9.0f));
+		UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Whip_Special"));
+		if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+			|| !TestEqual(TEXT("set-up: the two rows give their lines"), WearVoidRowsOn(*User.System,
+				{TEXT("Positive_The_arms_of_Snatch_stay_at_the_point_for_5_secon"),
+				 TEXT("Positive_The_arms_of_Snatch_bring_what_they_seize_to_your")}), 3))
+		{
+			return false;
+		}
+		Skill->bFreeRepeatHasOrigin = bFromAGadget;
+		Skill->FreeRepeatOrigin = CastFrom;
+		TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
+		Skill->bFreeRepeatHasOrigin = false;
+		const FVector StandsNow = Here - HeldMetres(0.0f, 6.0f);
+		User.Actor->SetActorLocation(StandsNow);
+		HeldWalk(Comes, Point + HeldMetres(0.0f, 2.5f));
+		CataclysmTestWorld::RunClock(World, 0.2f);
+		TestTrue(TEXT("set-up: the one that comes is seized"), Comes.Lost() > 0.0f);
+		const FVector To = bFromAGadget ? CastFrom : StandsNow;
+		TestTrue(FString::Printf(TEXT("**and brought there: it stands %.0f cm from it**"), Comes.From(To)),
+				 Comes.From(To) < LastVoidHeapedCm);
+	}
+	return true;
+}
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidMoonRollsOnTest,
 	"Cataclysm.VoidHeldEnchantment.FallenMoonRollsOnTenMetresPushingEveryEnemyInItsWayAndStrikingEachOnceUntilAWall",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -912,6 +1169,166 @@ bool FCataclysmVoidMoonRollsOnTest::RunTest(const FString&)
 		TestEqual(TEXT("whether it is pushed on"), InTheWay.From(Lands) > 9.8f * LastVoidMetre, bRolls);
 		TestEqual(TEXT("control: the one beside the way is not struck"), Beside.Lost(), 0.0f, 0.01f);
 		TestEqual(TEXT("control: nor moved"), Beside.From(Lands + HeldMetres(8.0f, 3.5f)), 0.0f, 5.0f);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidMoonRollsAwayFromThePlayerTest,
+	"Cataclysm.VoidHeldEnchantment.TheMoonOfAGadgetRollsAwayFromThePlayerAndNotFromTheGadget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "THE MOON ROLLS ON 10 METERS, AWAY FROM YOU", ruled for every kind of cast 2026-12-23. A gadget 12 m east of the player casts it at
+ * the point half way between the two. It rolls on east, past the gadget, and strikes one 8 m beyond the point. THE CONTROL: one as
+ * far on the other side of the player, where it would roll by going away from the gadget, is not struck.
+ */
+bool FCataclysmVoidMoonRollsAwayFromThePlayerTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Lands = HeldMetres(6.0f, 0.0f);
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Beyond(World, Lands + HeldMetres(8.0f, 0.0f));
+	FLastVoidCreature BehindThePlayer(World, Lands - HeldMetres(8.0f, 0.0f));
+	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Warhammer_Ultimate"));
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+		|| !TestEqual(TEXT("set-up: the row gives its lines"), WearVoidRow(User,
+			TEXT("Positive_After_it_lands_the_moon_rolls_on_10_meters_awa")), 2))
+	{
+		return false;
+	}
+	Skill->bFreeRepeatHasOrigin = true;
+	Skill->FreeRepeatOrigin = HeldMetres(12.0f, 0.0f);
+	TestTrue(TEXT("it is cast from the gadget's place"), User.UseAimedAt(Skill, Lands));
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestTrue(TEXT("**the one beyond the point is struck**"), Beyond.Lost() > 0.0f);
+	TestEqual(TEXT("control: the one behind the player is not"), BehindThePlayer.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFloorGoneWhileInsideTest,
+	"Cataclysm.VoidHeldEnchantment.WhenTheFloorIsGoneWhoeverIsInsideAnEnemyHangsOrIsUnderItComesOutWhereTheyStandAndNobodyIsStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A FLOOR TAKEN AWAY UNDER A PLAYER WHO IS INSIDE AN ENEMY, HANGS OVER A POINT OR IS UNDER THE FLOOR (corrected 2026-12-23). The stay
+ * ends: the player is seen, can be struck, stands where they stood and is stopped by bodies again, and may act. Nobody is struck,
+ * nothing lands and nobody steps on into another enemy, though the rows that step on, hang and stay under are worn. So it is when the
+ * whole floor is cleared, after which the player stays where the game puts them, and when the enemy alone is gone without dying.
+ * AND THE STAIRS WAIT: standing on them inside an enemy takes nobody down, and coming out does.
+ */
+bool FCataclysmVoidFloorGoneWhileInsideTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidHeldEnchantmentTest;
+	struct FTry
+	{
+		const TCHAR* What;
+		const TCHAR* Skill;
+		const TCHAR* Row;
+		bool bTheWholeFloor;
+		bool bTheHostAlone;
+	};
+	const TCHAR* const StepsOn = TEXT("Positive_If_the_enemy_you_cut_your_way_out_of_dies_you_s");
+	for (const FTry& Each : {
+			 FTry{TEXT("inside"), TEXT("Void_Dagger_Ultimate"), StepsOn, false, false},
+			 FTry{TEXT("inside, the whole floor"), TEXT("Void_Dagger_Ultimate"), StepsOn, true, false},
+			 FTry{TEXT("inside, the enemy alone"), TEXT("Void_Dagger_Ultimate"), StepsOn, false, true},
+			 FTry{TEXT("hanging"), TEXT("Void_Warhammer_Movement"),
+				  TEXT("Positive_Hold_Gravity_Drop_to_hang_above_the_point_for_up"), false, false},
+			 FTry{TEXT("under"), TEXT("Void_Whip_Movement"), TEXT("Positive_Hold_Dragged_Under_to_stay_under_the_floor_for_u"),
+				  false, false}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FVector HostAt = HeldMetres(2.5f, 0.0f);
+		FStandPlayer Who(World);
+		FLastVoidCreature Host(World, HostAt);
+		FLastVoidCreature Beside(World, HostAt + HeldMetres(0.0f, 3.0f));
+		if (!TestTrue(TEXT("set-up: a player whose skills find its cursor"), Who.IsReady()))
+		{
+			return false;
+		}
+		UCataclysmMovementSkill* Skill = Who.GrantRow<UCataclysmMovementSkill>(Each.Skill);
+		if (!TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+			|| !TestTrue(TEXT("set-up: the row gives its lines"), WearVoidRowOn(*Who.System, Each.Row) > 0))
+		{
+			return false;
+		}
+		Who.Fill(/*Attack=*/100.0f);
+		const UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Who.Player->GetRootComponent());
+		const ECollisionResponse MetPawnsWith = Body ? Body->GetCollisionResponseToChannel(ECC_Pawn) : ECR_Ignore;
+		TestTrue(FString::Printf(TEXT("%s: it is pressed"), Each.What), Who.UseAt(Skill, HostAt));
+		CataclysmTestWorld::RunClock(World, 0.3f);
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s: and the stay runs"), Each.What),
+					  UCataclysmMovementSkill::IsSinking(Who.Player)))
+		{
+			return false;
+		}
+		const FVector Stood = Who.Player->GetActorLocation();
+		// ONE HELD UNDER THE FLOOR HAS LOST SOMETHING BY NOW.
+		const float HostsLoss = Host.Lost();
+		const float BesidesLoss = Beside.Lost();
+		ACataclysmDungeonStairs* Stairs = World->SpawnActor<ACataclysmDungeonStairs>();
+		if (!TestNotNull(TEXT("set-up: stairs"), Stairs))
+		{
+			return false;
+		}
+		Stairs->PlaceAt(Stood);
+		TestTrue(TEXT("set-up: under the player"), Stairs->IsWithinReach(Stood));
+		TestFalse(FString::Printf(TEXT("**%s: the stairs do not take the player**"), Each.What), Stairs->LookForThePlayer());
+
+		if (Each.bTheWholeFloor)
+		{
+			UCataclysmFloorContents::ClearTheFloor(*World);
+		}
+		else if (Each.bTheHostAlone)
+		{
+			Stairs->StopWatching();
+			Host.Actor->Destroy();
+			CataclysmTestWorld::RunClock(World, 0.1f);
+		}
+		else
+		{
+			TestEqual(FString::Printf(TEXT("%s: one stay ends"), Each.What), UCataclysmMovementSkill::EndEveryStay(*World), 1);
+		}
+		TestFalse(FString::Printf(TEXT("**%s: the use is over**"), Each.What),
+				  Skill->IsActive() || UCataclysmMovementSkill::IsSinking(Who.Player));
+		TestFalse(FString::Printf(TEXT("**%s: the player is seen**"), Each.What), Who.Player->IsHidden());
+		TestFalse(FString::Printf(TEXT("**%s: and can be struck**"), Each.What), UCataclysmSkillEffects::IsUntargetable(Who.Player));
+		TestTrue(FString::Printf(TEXT("**%s: where they stood**"), Each.What), HeldApart(Who.Player, Stood) < 2.0f);
+		TestTrue(FString::Printf(TEXT("%s: stopped by bodies again"), Each.What),
+				 Body && Body->GetCollisionResponseToChannel(ECC_Pawn) == MetPawnsWith);
+		if (!Each.bTheWholeFloor)
+		{
+			TestEqual(FString::Printf(TEXT("**%s: nobody is struck**"), Each.What),
+					  Beside.Lost() - BesidesLoss + (Each.bTheHostAlone ? 0.0f : Host.Lost() - HostsLoss), 0.0f, 0.01f);
+			TestFalse(FString::Printf(TEXT("%s: and everybody is seen"), Each.What), Beside.Actor->IsHidden());
+		}
+
+		TestTrue(FString::Printf(TEXT("%s: and now the stairs take them"), Each.What), Stairs->LookForThePlayer());
+
+		// WHERE THE GAME PUTS THEM NEXT THEY STAY, and nothing of the stay comes after.
+		const FVector Put = HeldMetres(-30.0f, 20.0f) + FVector(0.0f, 0.0f, Stood.Z);
+		Who.Player->SetActorLocation(Put);
+		FLastVoidCreature Fresh(World, HeldMetres(-30.0f, 18.0f));
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		TestTrue(FString::Printf(TEXT("%s: three seconds on they stand where they were put"), Each.What),
+				 HeldApart(Who.Player, Put) < 2.0f);
+		TestEqual(FString::Printf(TEXT("%s: and one beside them there is not struck"), Each.What), Fresh.Lost(), 0.0f, 0.01f);
 	}
 	return true;
 }

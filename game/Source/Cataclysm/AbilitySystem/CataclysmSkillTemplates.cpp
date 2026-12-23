@@ -7223,8 +7223,12 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		const TArray<FVector> Path = Projectile->PathFlown();
 		LeaveGroundForFlight(Path, Projectile->FurthestReached);
 
-		// AND AN EYE OPENS WHERE IT ENDS, WHEN A ROW SAYS SO (Null Bolt, 2026-12-23).
-		OpenAnEyeAt(Projectile->GetActorLocation());
+		// AND AN EYE OPENS WHERE IT ENDS, WHEN A ROW SAYS SO (Null Bolt, 2026-12-23): a little back along the last piece of its
+		// flight, since one that a wall stopped ends on the wall's face, from where the eye might see nobody.
+		const FVector Ended = Projectile->GetActorLocation();
+		const int32 Before = Path.FindLastByPredicate([&Ended](const FVector& Each) { return !Each.Equals(Ended, 1.0); });
+		OpenAnEyeAt(Before == INDEX_NONE ? Ended
+										 : Ended + (Path[Before] - Ended).GetClampedToMaxSize(EyeOpensBackCm));
 
 		// AND THE CASTER'S OWN MINIONS ON THE LINE IT FLEW EXPLODE, IF THE ROW SAYS SO. Issue #2885, the Death draft's
 		// N3: the Staff's Marrow Lance, "every minion of yours on the line explodes". ONCE, AS IT FINISHES, ALONG THE
@@ -8118,6 +8122,8 @@ void UCataclysmProjectileSkill::EndAbility(
 	// NOT WHEN REAP AGAIN PAID FOR IT, as `UCataclysmMovementSkill::EndAbility` has it: that spend clears the cooldown the use
 	// started, and this one had not started when it was made.
 	bHeldRackThisUse = false;
+	bGathering = false;
+	ThrowsGathered = 0;
 	if (bCooldownWaitsForTheEnd)
 	{
 		bCooldownWaitsForTheEnd = false;
@@ -8630,12 +8636,9 @@ int32 UCataclysmProjectileSkill::Land()
 	}
 
 	// AND WHAT THREE ROWS OF THE VOID'S LEAVE AT WORK ROUND THE POINT (2026-12-23), each nothing with no row.
-	if (Pierces <= 0)
-	{
-		HoldThemToThePoint(Targets);
-		LeaveTheArmsSeizing(Targets);
-		RollTheMoonOn(!Targets.IsEmpty());
-	}
+	HoldThemToThePoint(Targets);
+	LeaveTheArmsSeizing(Targets);
+	RollTheMoonOn(!Targets.IsEmpty());
 
 	++Landings;
 	return Targets.Num();
@@ -8718,12 +8721,15 @@ void UCataclysmProjectileSkill::LeaveTheArmsSeizing(const TArray<AActor*>& Struc
 
 	// ALL THAT THE SKILL DOES TO ONE, with the figures of this use: it is long over by then.
 	const FCataclysmHitDelivery Delivery = LaterBlowOfThisUse(!Struck.IsEmpty());
-	Arms->Does = [Point = Destination, bToItsUser = FromWornRows(PullsToItsUserStat) > 0.0f, Percent = GetDamagePercent(),
+	// TO ITS USER, WHERE A ROW SAYS SO, WHEREVER THEY STAND BY THEN; a cast from elsewhere to the place it came from, as the
+	// skill's own drag goes (ruled by the coordinating session 2026-12-23).
+	const TOptional<FVector> CameFrom = StartsElsewhere() ? TOptional<FVector>(CastOrigin()) : TOptional<FVector>();
+	Arms->Does = [Point = Destination, bToItsUser = FromWornRows(PullsToItsUserStat) > 0.0f, CameFrom, Percent = GetDamagePercent(),
 				  DragsCm = Params.ForcedMovementDistanceCm, HoldsSeconds = Params.ForcedMovementDuration,
 				  bSplinters = Params.Ailment.Equals(TEXT("VoidSplinter")), Tags = SkillTags, Delivery,
 				  Skill = TWeakObjectPtr<const UCataclysmProjectileSkill>(this)](AActor& By, AActor& Each)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(&By, &Each, bToItsUser ? By.GetActorLocation() : Point, DragsCm,
+		UCataclysmSkillEffects::ApplyPullFrom(&By, &Each, bToItsUser ? CameFrom.Get(By.GetActorLocation()) : Point, DragsCm,
 											  FCataclysmPullRules());
 		UCataclysmSkillEffects::ApplyHit(&By, &Each, Percent, Tags, Delivery);
 		if (UCataclysmSkillEffects::IsDead(&Each) || AtNoHealth(&Each))
@@ -8753,7 +8759,8 @@ void UCataclysmProjectileSkill::RollTheMoonOn(bool bStruckSomebody) const
 	{
 		return;
 	}
-	FVector Along = (Destination - CastOrigin()) * FVector(1.0, 1.0, 0.0);
+	// "AWAY FROM YOU": from the player's own place, a trap's or a gadget's cast too. Landed on the player, the way they face.
+	FVector Along = (Destination - Self->GetActorLocation()) * FVector(1.0, 1.0, 0.0);
 	Along = Along.IsNearlyZero(1.0) ? Self->GetActorForwardVector().GetSafeNormal2D() : Along.GetSafeNormal();
 
 	const FCataclysmHitDelivery Delivery = LaterBlowOfThisUse(bStruckSomebody);
@@ -14722,11 +14729,22 @@ void UCataclysmMovementSkill::RushAgain()
 	bRushingAgain = false;
 }
 
+bool UCataclysmMovementSkill::IsGoneOrDead(const AActor* Who)
+{
+	return !IsValid(Who) || UCataclysmSkillEffects::IsDead(Who) || AtNoHealth(Who);
+}
+
 bool UCataclysmMovementSkill::OpenTheReturnWindow(const FVector& From)
 {
 	UWorld* World = GetWorld();
 	const float Seconds = ReturnsWithinSeconds();
 	if (!World || Seconds <= 0.0f || bMayReturn)
+	{
+		return false;
+	}
+	// NONE FOR A PARTNER THE TRADE ITSELF KILLED: there is nobody to trade back with, and the key would wait for nothing.
+	const bool bTrades = Params.MovementMode == ECataclysmMovementMode::Swap;
+	if (bTrades && IsGoneOrDead(SwappedWith.Get()))
 	{
 		return false;
 	}
@@ -14749,7 +14767,7 @@ bool UCataclysmMovementSkill::OpenTheReturnWindow(const FVector& From)
 
 	World->GetTimerManager().SetTimer(ReturnWindowTimer, this, &UCataclysmMovementSkill::ReturnWindowIsOver, Seconds,
 									  /*bLoop=*/false);
-	TradedWith = Params.MovementMode == ECataclysmMovementMode::Swap ? SwappedWith.Get() : nullptr;
+	TradedWith = bTrades ? SwappedWith.Get() : nullptr;
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' may go back within %.1f seconds."), *SkillName, Seconds);
 	return true;
 }
@@ -14806,12 +14824,30 @@ void UCataclysmMovementSkill::TradeBack()
 	AActor* Partner = TradedWith.Get();
 	FVector SelfTo = FVector::ZeroVector;
 	FVector PartnerTo = FVector::ZeroVector;
-	if (!bMayReturn || !Self || !IsActive() || !IsValid(Partner)
-		|| !EnemiesNearestTheAim(Self, /*bToBeMoved=*/true).Contains(Partner)
+	if (!bMayReturn || !Self || !IsActive())
+	{
+		return;
+	}
+	const bool bNobodyToTradeWith = IsGoneOrDead(Partner);
+	if (bNobodyToTradeWith || !EnemiesNearestTheAim(Self, /*bToBeMoved=*/true).Contains(Partner)
 		|| !FitInEachOthersPlaces(Self, Partner, SelfTo, PartnerTo))
 	{
 		// THE KEY HAS TO COME UP AGAIN, or a held one would ask on every frame.
 		bKeyReleasedSinceTheLeap = false;
+		// THE PLAYER PRESSED A KEY THAT IS READY AGAIN: then this press is a new use. And with nobody left to trade back with
+		// the use is over, ready or not.
+		const FGameplayAbilitySpecHandle Handle = GetCurrentAbilitySpecHandle();
+		const bool bIsReady = CanActivateAbility(Handle, GetCurrentActorInfo());
+		if (bIsReady || bNobodyToTradeWith)
+		{
+			UCataclysmAbilitySystemComponent* const Mine =
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+			EndAbility(Handle, GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+			if (bIsReady && Mine)
+			{
+				Mine->SaveThePress(Handle);
+			}
+		}
 		return;
 	}
 	bMayReturn = false;
@@ -15310,22 +15346,27 @@ float UCataclysmMovementSkill::HeldSinkSeconds() const
 
 bool UCataclysmMovementSkill::IsSinking(const AActor* Who)
 {
+	return StayOf(Who) != nullptr;
+}
+
+UCataclysmMovementSkill* UCataclysmMovementSkill::StayOf(const AActor* Who)
+{
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
 	if (!AbilitySystem)
 	{
-		return false;
+		return nullptr;
 	}
 	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
 	{
-		const UCataclysmMovementSkill* Running = Spec.IsActive()
+		UCataclysmMovementSkill* Running = Spec.IsActive()
 			? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance())
 			: nullptr;
 		if (Running && (Running->IsSunk() || Running->IsInside() || Running->bHanging || Running->bUnderTheFloor))
 		{
-			return true;
+			return Running;
 		}
 	}
-	return false;
+	return nullptr;
 }
 
 void UCataclysmMovementSkill::BeginTheSink()
@@ -15448,6 +15489,7 @@ void UCataclysmMovementSkill::FollowTheHost()
 	{
 		return;
 	}
+	// ONE THAT DIED IS CUT OUT OF AS ANY OTHER. ONE THAT IS GONE WITHOUT HAVING DIED is not (`ComeOut` ends the stay).
 	if (!IsValid(Host) || UCataclysmSkillEffects::IsDead(Host))
 	{
 		ComeOut();
@@ -15487,9 +15529,9 @@ void UCataclysmMovementSkill::LeaveTheHost()
 		World->GetTimerManager().ClearTimer(FollowTimer);
 	}
 	AActor* Self = Avatar();
-	if (Self)
+	LetOtherBodiesPass(false);
+	if (Self && !bEndsWhereItStands)
 	{
-		LetOtherBodiesPass(false);
 		// "OUT THROUGH ITS BACK". WITH NO ROOM BEHIND IT OR BESIDE IT, back toward where the character went in, until
 		// it stands in nobody.
 		const FVector Was = Self->GetActorLocation();
@@ -15512,6 +15554,11 @@ void UCataclysmMovementSkill::ComeOut()
 		return;
 	}
 	AActor* Host = HostOfTheStay.Get();
+	if (!IsValid(Host))
+	{
+		EndWhereItStands();
+		return;
+	}
 	const float Held = bFreeRepeat ? 0.0f : static_cast<float>(World->GetTimeSeconds() - WentInAtSeconds);
 	const float ShareHeld = FMath::Clamp(Held / FMath::Max(Params.Duration, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
 	const float Percent = FMath::Lerp(Params.MinDamagePercent, Params.MaxDamagePercent, ShareHeld);
@@ -15573,6 +15620,30 @@ void UCataclysmMovementSkill::ComeOut()
 		return;
 	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+}
+
+void UCataclysmMovementSkill::EndWhereItStands()
+{
+	TGuardValue<bool> WhereItStands(bEndsWhereItStands, true);
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, /*bWasCancelled=*/true);
+}
+
+int32 UCataclysmMovementSkill::EndEveryStay(UWorld& World)
+{
+	TArray<UCataclysmMovementSkill*> Staying;
+	for (TActorIterator<APawn> Who(&World); Who; ++Who)
+	{
+		if (UCataclysmMovementSkill* const Stay = StayOf(*Who))
+		{
+			Staying.Add(Stay);
+		}
+	}
+	for (UCataclysmMovementSkill* Each : Staying)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' ends where its user stands: the floor is gone."), *Each->SkillName);
+		Each->EndWhereItStands();
+	}
+	return Staying.Num();
 }
 
 const TCHAR* UCataclysmMovementSkill::InsideStepsOnWithinMetresStat = TEXT("inside_steps_on_within_metres");
@@ -15692,7 +15763,10 @@ void UCataclysmMovementSkill::StopHanging()
 	}
 	HangDraws.Reset();
 	LetOtherBodiesPass(false);
-	StepOutOfEnemies(FlightStart);
+	if (!bEndsWhereItStands)
+	{
+		StepOutOfEnemies(FlightStart);
+	}
 }
 
 void UCataclysmMovementSkill::FallFromTheHang()

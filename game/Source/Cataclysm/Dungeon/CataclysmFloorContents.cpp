@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -67,6 +68,9 @@ namespace
 int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers, bool bKeepTheRulesCreatures)
 {
 	int32 Destroyed = 0;
+
+	// FIRST, WHILE THE ENEMIES STILL STAND: whoever is inside one, hangs over a point or is under the floor comes out where they are.
+	UCataclysmMovementSkill::EndEveryStay(World);
 
 	if (bCarryFollowers)
 	{
