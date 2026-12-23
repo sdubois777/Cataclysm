@@ -100,12 +100,21 @@ def test_it_says_the_four_have_one_affix_each(document):
 
 def test_it_says_why_one_affix_is_enough(document):
     """A rule with no reason gets reversed by the next reader who counts three
-    affixes on one family and one on the other."""
-    assert "Chance to apply is already all three levers" in document, (
+    affixes on one family and one on the other.
+
+    TWO HALVES SINCE 2026-12-22: the owner ruled that nothing but a choice of the
+    Avatar of Madness' tree makes a madness longer than its 3 seconds, so a
+    chance above 100% raises nothing for Madness."""
+    assert ("For Cripple, Weaken and Shred, chance to apply is already all "
+            "three levers" in document), (
         "the design document says the four have one affix without saying why "
         "that is enough. The reason is the overflow rule: chance above 100% "
         "becomes magnitude and magnitude above the cap becomes duration. "
         "Issue #300.")
+    assert "For Madness it is only the chance." in document, (
+        "the design document no longer says that a chance to madden is the "
+        "chance alone. A chance above 100% gives a madness neither magnitude "
+        "nor more seconds.")
 
 
 def test_it_gives_the_measured_figures(document):
