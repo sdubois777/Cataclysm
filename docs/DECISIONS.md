@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Two dungeon rules renew a creature's buff once in a beat instead of once for every giver
+
+**SAID FIRST.** Nobody has played it, and what it saves had not been measured when this was written. Issue #3032: the frame rate.
+
+**WHY.** Four times a second Commander's Aura renewed the buff of each creature once for every commander within 8 metres of it, and
+Hallowed Groundfall once for every crater it stood in. With Commander's Aura that beat cost about 4.5 milliseconds in one frame of
+fifteen in the fixed fight. How much of it is the renewing and how much is the search for the allies is not known.
+
+**WHAT CHANGED.** Each beat renews each creature once, from the first commander or crater that reaches it.
+
+**WHAT DOES NOT CHANGE.** Which creatures hold the buff, how strong it is and when it ends. The buff is one effect that a renewal brings
+back to its full second and never stacks, and its length does not depend on who gives it. Plague Harbingers already worked this way.
+
+**TESTS.** `Cataclysm.CommanderBuffRenewedOnce.`: a creature between two commanders, and one in several craters, is renewed once and has one
+buff with its full time left.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.*`.
+
+---
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
