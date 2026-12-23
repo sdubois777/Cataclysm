@@ -8,10 +8,7 @@
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
-#include "Character/CataclysmPlayerCharacter.h"
 #include "Misc/ScopeExit.h"
-#include "Player/CataclysmPlayerController.h"
-#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmVoidSkillFixture.h"
 
@@ -47,91 +44,6 @@ namespace CataclysmVoidStandingEnchantmentTest
 	{
 		Who.Actor->SetActorLocation(FVector(Where.X, Where.Y, Who.Actor->GetActorLocation().Z));
 	}
-
-	/**
-	 * A player character with the game's own controller, whose cursor a test can point. THE PLAYER STATE IS OWNED BY THE
-	 * CONTROLLER, or a skill finds no controller to ask for its aim (`CataclysmWhipAimTests.cpp`).
-	 */
-	struct FStandPlayer
-	{
-		explicit FStandPlayer(UWorld* World)
-		{
-			Controller = World->SpawnActor<ACataclysmPlayerController>();
-			FActorSpawnParameters OwnedByTheController;
-			OwnedByTheController.Owner = Controller;
-			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>(OwnedByTheController);
-			Player = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
-			if (State && Controller && Player)
-			{
-				Controller->SetPlayerState(State);
-				Controller->Possess(Player);
-				System = State->GetCataclysmAbilitySystemComponent();
-			}
-		}
-
-		bool IsReady() const
-		{
-			return System && System->AbilityActorInfo.IsValid() && System->AbilityActorInfo->PlayerController.Get() == Controller;
-		}
-
-		/** The pools an Ultimate asks, and `Attack` weapon damage. EACH MAXIMUM FIRST. */
-		void Fill(float Attack) const
-		{
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
-			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
-			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 150.0f);
-			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), Attack);
-		}
-
-		template <typename T>
-		T* GrantRow(const TCHAR* RowName) const
-		{
-			FCataclysmWeaponSkill Row;
-			if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(RowName), Row))
-			{
-				return nullptr;
-			}
-			const FGameplayAbilitySpecHandle Handle =
-				System->GiveAbilityInSlot(T::StaticClass(), UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/1, Player);
-			FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
-			T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
-			if (Skill)
-			{
-				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
-			}
-			return Skill;
-		}
-
-		/** Press the key of `Skill` with the cursor on the floor at `Aim`. */
-		bool UseAt(const UCataclysmSkillTemplate* Skill, const FVector& Aim) const
-		{
-			Controller->PointCursorForTest(nullptr, Aim);
-			return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
-		}
-
-		/** The key let go and pressed again while `Skill` runs. */
-		void PressAgain(const UCataclysmSkillTemplate* Skill) const
-		{
-			if (FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()))
-			{
-				System->AbilitySpecInputReleased(*Spec);
-				System->AbilitySpecInputPressed(*Spec);
-			}
-		}
-
-		/** A plain hit for all its weapon damage, and what `Who` lost by it. */
-		float Hit(const FLastVoidCreature& Who) const
-		{
-			const float Before = Who.Lost();
-			UCataclysmSkillEffects::ApplyHit(Player, Who.Actor, /*DamagePercent=*/100.0f);
-			return Who.Lost() - Before;
-		}
-
-		ACataclysmPlayerController* Controller = nullptr;
-		ACataclysmPlayerCharacter* Player = nullptr;
-		UCataclysmAbilitySystemComponent* System = nullptr;
-	};
 }
 
 // ---------------------------------------------------------------------------

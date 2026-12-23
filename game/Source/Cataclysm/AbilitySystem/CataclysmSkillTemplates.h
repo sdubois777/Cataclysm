@@ -601,7 +601,8 @@ public:
 	static const TCHAR* StrikeStaysPercentStat;
 
 	/** Leave the cut of a swing standing for the two above: from `Apex`, `SweptDegrees` wide, dealing its share of `Percent`. */
-	void LeaveTheCutStanding(const FVector& Apex, float SweptDegrees, bool bToTheBodyEdge, float Percent) const;
+	void LeaveTheCutStanding(const FVector& Apex, float ReachCm, float SweptDegrees, bool bToTheBodyEdge, float Percent,
+							 bool bStruckSomebody) const;
 
 	/**
 	 * `strike_binds_seconds`, `strike_binds_most` and `bound_share_percent`: "The enemies Crack Together drags to one place are
@@ -2227,6 +2228,81 @@ public:
 	FTimerHandle SpearStays;
 
 	/**
+	 * `landing_drags_back_seconds` and `landing_drags_back_beyond_metres`: "For 4 seconds, an enemy that gets more than 6 meters
+	 * away from the point of No Way Out is dragged back to it, once" (VOI-STF-U-1, approved by the owner 2026-12-23). Each enemy
+	 * the landing struck, once each. THE WHOLE WAY, however lately it was dragged: "back to it". One that stood farther than that
+	 * from the start has to come nearer first. A Boss as the skill itself drags one. No gameplay attribute.
+	 */
+	static const TCHAR* LandingDragsBackSecondsStat;
+	static const TCHAR* LandingDragsBackBeyondMetresStat;
+	void HoldThemToThePoint(const TArray<AActor*>& Struck) const;
+
+	/**
+	 * `landing_seizes_the_next_seconds` and `landing_seizes_the_next_within_metres`: "The arms of Snatch stay at the point for 5
+	 * seconds and seize the next enemy that comes within 3 meters of it as well, once" (VOI-WHP-S-2, approved by the owner
+	 * 2026-12-23). ONE ENEMY, and not one the landing seized; it is dragged, struck, held and splintered as those were. With the
+	 * row that brings what they seize to the user (`PullsToItsUserStat`), it is brought there. No gameplay attribute.
+	 */
+	static const TCHAR* LandingSeizesTheNextSecondsStat;
+	static const TCHAR* LandingSeizesTheNextWithinMetresStat;
+	void LeaveTheArmsSeizing(const TArray<AActor*>& Struck) const;
+
+	/**
+	 * `landing_rolls_on_metres` and `landing_rolls_on_percent`: "After it lands, the moon rolls on 10 meters, away from you: it
+	 * pushes every enemy in its way along and strikes each once for 150% weapon damage" (VOI-HAM-U-1, approved by the owner
+	 * 2026-12-23). IN ITS WAY is within `MoonDrawnRadiusCm` of its middle. Each is pushed as far as the moon rolls, a steady push
+	 * that no earlier push shortens and that crowd control resistance and walls do. A wall stops the moon. The speed is a
+	 * judgement. No gameplay attribute.
+	 */
+	static const TCHAR* LandingRollsOnMetresStat;
+	static const TCHAR* LandingRollsOnPercentStat;
+	static constexpr float MoonRollsCmPerSecond = 1000.0f;
+
+	/** How far ahead the point lies that a rolled enemy is moved toward: any distance longer than one step. */
+	static constexpr float RollsAwayFromCm = 1000.0f;
+	void RollTheMoonOn(bool bStruckSomebody) const;
+
+	/**
+	 * `projectile_opens_an_eye_seconds`, `eye_bolt_within_metres`, `eye_bolt_percent` and `eyes_at_once`: "Where Null Bolt ends, an
+	 * eye opens for 4 seconds: once a second it looses a bolt at the nearest enemy within 10 meters for 25% weapon damage. You can
+	 * have 3 eyes at once" (VOI-WND-H-2, approved by the owner 2026-12-23). The first bolt after one second and the last as it
+	 * closes. The nearest IT CAN SEE. The bolt is one of the skill's own, so it splinters; it opens no eye. A fourth eye closes the
+	 * oldest. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileOpensAnEyeSecondsStat;
+	static const TCHAR* EyeBoltWithinMetresStat;
+	static const TCHAR* EyeBoltPercentStat;
+	static const TCHAR* EyesAtOnceStat;
+	static constexpr float EyeBoltFliesPastCm = 100.0f;
+	void OpenAnEyeAt(const FVector& Where) const;
+
+	/**
+	 * `rack_gathers_while_held`: "Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all
+	 * of them fly at once at the enemy nearest your aim" (VOI-STF-S-1, approved by the owner 2026-12-23). The first gathers at
+	 * once, and attack speed gathers the others sooner; the 8 are the skill's own `Count`, which attack speed does not raise here.
+	 * THEY WAIT FOR THE KEY, with no limit in time, and a tap looses one. THE ENEMY is the nearest to the aim within the skill's
+	 * range; with none they fly where the aim is. Paid for at the press. NOT A FREE COPY, which nobody holds: it looses its shards
+	 * one after another as without the row. 1 or absent. No gameplay attribute.
+	 */
+	static const TCHAR* RackGathersWhileHeldStat;
+	bool GathersWhileHeld() const;
+
+	/** How many throws this use has gathered and not yet loosed. Read by tests. */
+	int32 ThrowsGathered = 0;
+
+	/** How far from the user the gathered throws wait, a judgement for the look: they fly from there. */
+	static constexpr float GatheredRingCm = 80.0f;
+
+	/** Whether this use is gathering now. */
+	bool bGathering = false;
+
+	/** Gather one more, up to the most. */
+	void GatherOne();
+
+	/** The key is let go: loose all of them and end the use. */
+	void LooseTheGathered();
+
+	/**
 	 * `projectile_swung_around_metres`: "Your Gallows Chain is swung once around you instead of thrown: it hooks every
 	 * enemy within 6 meters with 100% Cripple chance and hauls each to your feet, but its cooldown is 4 seconds"
 	 * (DTH-WHP-S-6, accepted by the coordinating session 2026-12-13). Flat, the reach in metres, asked with this skill's
@@ -3126,6 +3202,9 @@ private:
 
 	/** Start the rack: throw the first and set the timer for the rest. */
 	void BeginEmptyingTheRack();
+
+	/** One throw of a rack at `Aim`: every projectile it has, fanned. The first of them, or null when none has a speed. */
+	ACataclysmProjectile* LooseOneThrow(AActor* Self, const FVector& From, const FVector& Aim);
 
 	/** Stop throwing and end the ability. */
 	void StopThrowing();
@@ -5147,8 +5226,34 @@ public:
 	 */
 	static const TCHAR* MovementReturnsWithinSecondsStat;
 
-	/** The seconds a row gives this skill under `MovementReturnsWithinSecondsStat`, nought for anything but a leap. */
+	/**
+	 * The seconds a row gives this skill under `MovementReturnsWithinSecondsStat`, nought for anything but a leap AND A TRADE
+	 * WITH AN ENEMY: "Within 4 seconds you may use Trade Places again to trade back with the same enemy, striking it a second
+	 * time" (VOI-DAG-S-1, approved by the owner 2026-12-23), whose second press is `TradeBack`. Not a free copy's trade, which
+	 * nobody presses again.
+	 */
 	float ReturnsWithinSeconds() const;
+
+	/** Whom the trade that opened the window was made with. */
+	TWeakObjectPtr<AActor> TradedWith;
+
+	/**
+	 * The second press of a trade: the two change places again, from wherever each stands now, and the enemy is struck and
+	 * splintered as by the first. REFUSED, WITH THE WINDOW LEFT OPEN, when the first trade would be too: the enemy out of the
+	 * skill's range or out of sight, or no room for one of the two. It is free and starts no new cooldown.
+	 */
+	void TradeBack();
+
+	/**
+	 * `swap_sets_on_partner_seconds` and `swap_sets_on_partner_within_metres`: "For 3 seconds after you trade places, every
+	 * enemy within 8 meters of the place you left attacks the enemy that now stands there. A Boss does not" (VOI-DAG-S-2,
+	 * approved by the owner 2026-12-23). `UCataclysmMadness::SetUpon`. The trade back is a trade too. No gameplay attribute.
+	 */
+	static const TCHAR* SwapSetsOnPartnerSecondsStat;
+	static const TCHAR* SwapSetsOnPartnerWithinMetresStat;
+
+	/** Set those near `Left` upon `Partner`, for the two above. Nothing with no row. */
+	void SetTheOthersOn(AActor* Partner, const FVector& Left) const;
 
 	/** True from the landing until the return or the end of its seconds: a press now goes back. Read by tests. */
 	bool bMayReturn = false;
@@ -5738,6 +5843,62 @@ public:
 	 */
 	bool IsInside() const { return bInside; }
 
+	/**
+	 * `inside_steps_on_within_metres`, `inside_steps_on_percent` and `inside_steps_on_times`: "If the enemy you cut your way out of
+	 * dies, you step at once into the nearest enemy within 6 meters and come out of it for 400%, up to 2 more times" (VOI-DAG-U-1,
+	 * approved by the owner 2026-12-23). The nearest to the dead one that is in its sight. Each step shows for
+	 * `StepOnStaysSeconds`, and coming out of it strikes that enemy alone, from behind; the others were struck once, by the first.
+	 * An enemy that died while the character was still inside it counts as one it cut its way out of. No gameplay attribute.
+	 */
+	static const TCHAR* InsideStepsOnWithinMetresStat;
+	static const TCHAR* InsideStepsOnPercentStat;
+	static const TCHAR* InsideStepsOnTimesStat;
+	static constexpr float StepOnStaysSeconds = 0.15f;
+
+	/** How many times this use has stepped on. Read by tests. */
+	int32 StepsOnMade = 0;
+
+	/**
+	 * `inside_stay_seconds` and `inside_host_obeys`: "While you are inside an enemy, it walks where you aim and attacks other
+	 * enemies, and you can stay up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey"
+	 * (VOI-DAG-U-2, approved by the owner 2026-12-23). It attacks the enemy nearest the aim within `HostAttacksWithinCm` of it, and
+	 * with none there it walks to the aim. For as long as the character is inside, and `HostObeysForSeconds` more. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* InsideStaySecondsStat;
+	static const TCHAR* InsideHostObeysStat;
+	static constexpr float HostAttacksWithinCm = 300.0f;
+	static constexpr float HostObeysForSeconds = 0.3f;
+
+	/**
+	 * `leap_held_hang_seconds`, `leap_hang_draws_within_metres` and `leap_hang_draws_metres_per_second`: "Hold Gravity Drop to hang
+	 * above the point for up to 1.5 seconds: every enemy within 8 meters of it is drawn toward it at 3 meters a second until you let
+	 * go and fall" (VOI-HAM-M-1, approved by the owner 2026-12-23). Paid for at the press. The character is over the point at once,
+	 * takes no step and uses no other skill, and bodies pass under it; it CAN be struck. A tap falls at once. The landing is the
+	 * skill's own. Not a free copy, which nobody holds. HOW HIGH IT IS SEEN is the look's. No gameplay attribute.
+	 */
+	static const TCHAR* LeapHeldHangSecondsStat;
+	static const TCHAR* LeapHangDrawsWithinMetresStat;
+	static const TCHAR* LeapHangDrawsMetresPerSecondStat;
+
+	/** Whether the character hangs over the point now. Read by the look and by tests. */
+	bool bHanging = false;
+
+	/**
+	 * `blink_held_under_seconds` and `blink_held_under_percent_per_second`: "Hold Dragged Under to stay under the floor for up to 2
+	 * seconds, with the enemies you took along. Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to
+	 * come up" (VOI-WHP-M-1, approved by the owner 2026-12-23). THE ENEMIES THE SKILL TAKES ALONG are those beside the character at
+	 * the press that may be moved: they are out of sight, act not, and nothing else touches them either. The damage is not a hit.
+	 * The aim at the release says where everybody comes up, and then the skill does what it always does there. Paid for at the
+	 * press. Not a free copy, which nobody holds. No gameplay attribute.
+	 */
+	static const TCHAR* BlinkHeldUnderSecondsStat;
+	static const TCHAR* BlinkHeldUnderPercentPerSecondStat;
+
+	/** Whether the character is under the floor now, and with how many. Read by the look and by tests. */
+	bool bUnderTheFloor = false;
+	int32 HowManyAreHeldUnder() const { return HeldUnder.Num(); }
+
 	/** The enemy it is inside, or null. */
 	AActor* InsideOf() const { return HostOfTheStay.Get(); }
 
@@ -6255,6 +6416,22 @@ public:
 	void LeaveATear(const FVector& Left, const FVector& Reached) const;
 
 	/**
+	 * `blink_changes_the_two_places`: "Fold Space changes the two places: enemies within 5 meters of where you arrive are put
+	 * where you left, and those around where you left are put where you arrive. It does not drag them. A Boss stays where it is"
+	 * (VOI-STF-M-1, approved by the owner 2026-12-23). For a blink, and the 5 meters are its own radius, so whoever it strikes is
+	 * moved. EACH KEEPS ITS PLACE IN ITS CIRCLE: one that stood 2 meters north of the one point stands 2 meters north of the
+	 * other. Where that is in a wall or behind one it is put near the point instead, as `CarryEnemiesTo` puts one, and with no
+	 * room there it stays. One that stood in both circles belongs to the nearer point. 1 or absent. No gameplay attribute.
+	 */
+	static const TCHAR* BlinkChangesTheTwoPlacesStat;
+
+	/** Whether a row makes this blink do that. */
+	bool ChangesTheTwoPlaces() const;
+
+	/** Exchange those round the two points. Nothing with no row, or when the two are less than a metre apart. */
+	void ChangeTheTwoPlaces(const FVector& Left, const FVector& Reached);
+
+	/**
 	 * `movement_ready_again_dragging` and `movement_ready_again_times`: "If Fall Inward drags at least 4 enemies, it is ready
 	 * again at once, at most twice in a row" (VOI-GS-M-1, approved by the owner 2026-12-23). Its own cooldown comes back; the
 	 * mana is paid each time. DRAGGED is moved by the landing, OR KILLED BY IT, so a blow strong enough to kill four does not
@@ -6630,6 +6807,50 @@ private:
 	 */
 	FTimerHandle StopTimer;
 
+	/** Let every other body pass through the character's own, or put that back: inside an enemy, hanging, and under the floor. */
+	void LetOtherBodiesPass(bool bPass);
+	bool bOtherBodiesPass = false;
+
+	/** Go to the point and hang there. False, and nothing begun, with no row, for a free copy, and when it already hangs. */
+	bool BeginTheHang(const FVector& From, const FVector& To);
+
+	/** The key is let go or the time is up: land where it hangs. */
+	void FallFromTheHang();
+
+	/** Take back what the hang did: the draw, the timer and the body. */
+	void StopHanging();
+	FTimerHandle HangTimer;
+	TWeakObjectPtr<ACataclysmGroundZone> HangDraws;
+
+	/** Go under the floor with those beside the character. False with no row and for a free copy. */
+	bool GoUnder();
+
+	/** Deal those held under what they are owed for the time since they were last dealt it. */
+	void HurtThoseUnder();
+
+	/** The key is let go or the time is up: everybody is back where they went under, and the blink is made. */
+	void ComeUp();
+
+	/** Take back what going under did to everybody. */
+	void BringEverybodyUp();
+
+	/** One enemy held under, and how its body met others before. */
+	struct FHeldUnder
+	{
+		TWeakObjectPtr<AActor> Who;
+		TEnumAsByte<ECollisionResponse> MetPawnsWith = ECR_Block;
+	};
+	TArray<FHeldUnder> HeldUnder;
+	static void LetUp(FHeldUnder& Each);
+	double WentUnderAtSeconds = 0.0;
+	double UnderDealtForSeconds = 0.0;
+	static constexpr float UnderHurtsEverySeconds = 0.5f;
+	FTimerHandle UnderTimer;
+	FTimerHandle UnderHurtsTimer;
+
+	/** True while `ComeUp` runs the use again, which then neither commits nor pays and goes under no more. */
+	bool bComingUp = false;
+
 	/** Sunk by a held leap (`LeapHeldSinkSecondsStat`), from the press until the burst. */
 	bool bSunk = false;
 
@@ -6714,6 +6935,12 @@ private:
 
 	/** Goes into `Host`. See `IsInside`. */
 	void StepInside(AActor* Host);
+
+	/** Out of a dead one and into the next (`InsideStepsOnTimesStat`). False when there is none, or it may step on no more. */
+	bool StepOnFromTheDead();
+
+	/** Have the enemy it is inside go where the user aims and attack others (`InsideHostObeysStat`). */
+	void SteerTheHost(AActor* Host) const;
 
 	/** Keeps the character where the enemy it is inside stands, and brings it out when that enemy is dead or gone. */
 	void FollowTheHost();

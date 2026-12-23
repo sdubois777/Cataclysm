@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "GameFramework/Actor.h"
 
@@ -126,6 +127,13 @@ ETeamAttitude::Type UCataclysmTeams::AttitudeBetween(const AActor* Actor, const 
 	// that a maddened enemy's neighbours fight back rather than standing still
 	// while it hits them.
 	if (IsMaddened(Actor) || IsMaddened(Other))
+	{
+		return ETeamAttitude::Hostile;
+	}
+
+	// AND TWO OF WHOM ONE IS SET UPON THE OTHER BY A SKILL (`UCataclysmMadness::SetUpon`, 2026-12-23), both ways for the
+	// same reason. That pair alone: each is still on its side toward everybody else.
+	if (UCataclysmMadness::VictimOf(Actor) == Other || UCataclysmMadness::VictimOf(Other) == Actor)
 	{
 		return ETeamAttitude::Hostile;
 	}

@@ -18282,6 +18282,31 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     # And VOI-HAM-S-2.
     "strike_own_ground_widens_metres": CodeBuiltStat(above=0.0),
     "strike_own_ground_widest_metres": CodeBuiltStat(above=0.0),
+    # Twelve more for single Void skills (VOI-DAG-U-1 to VOI-HAM-M-1), approved by the owner 2026-12-23.
+    "inside_steps_on_within_metres": CodeBuiltStat(above=0.0),
+    "inside_steps_on_percent": CodeBuiltStat(above=0.0),
+    "inside_steps_on_times": CodeBuiltStat(above=0.0),
+    "inside_stay_seconds": CodeBuiltStat(above=0.0),
+    "inside_host_obeys": CodeBuiltStat(exactly=1.0),
+    "swap_sets_on_partner_seconds": CodeBuiltStat(above=0.0),
+    "swap_sets_on_partner_within_metres": CodeBuiltStat(above=0.0),
+    "projectile_opens_an_eye_seconds": CodeBuiltStat(above=0.0),
+    "eye_bolt_within_metres": CodeBuiltStat(above=0.0),
+    "eye_bolt_percent": CodeBuiltStat(above=0.0),
+    "eyes_at_once": CodeBuiltStat(above=0.0),
+    "landing_drags_back_seconds": CodeBuiltStat(above=0.0),
+    "landing_drags_back_beyond_metres": CodeBuiltStat(above=0.0),
+    "blink_changes_the_two_places": CodeBuiltStat(exactly=1.0),
+    "rack_gathers_while_held": CodeBuiltStat(exactly=1.0),
+    "blink_held_under_seconds": CodeBuiltStat(above=0.0),
+    "blink_held_under_percent_per_second": CodeBuiltStat(above=0.0),
+    "landing_seizes_the_next_seconds": CodeBuiltStat(above=0.0),
+    "landing_seizes_the_next_within_metres": CodeBuiltStat(above=0.0),
+    "landing_rolls_on_metres": CodeBuiltStat(above=0.0),
+    "landing_rolls_on_percent": CodeBuiltStat(above=0.0),
+    "leap_held_hang_seconds": CodeBuiltStat(above=0.0),
+    "leap_hang_draws_within_metres": CodeBuiltStat(above=0.0),
+    "leap_hang_draws_metres_per_second": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

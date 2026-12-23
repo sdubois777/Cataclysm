@@ -1,4 +1,4 @@
-"""Write the first forty-five skill enchantments of the Void into the design workbook, approved 2026-12-23.
+"""Write fifty-seven skill enchantments of the Void into the design workbook, approved 2026-12-23.
 
     python tools/apply_void_skill_enchantments_2026_12_23.py
     python tools/apply_void_skill_enchantments_2026_12_23.py --check
@@ -11,7 +11,9 @@ AND FIFTEEN ABOUT THOSE A SKILL KILLS, WOUNDS, FRIGHTENS OR SILENCES, every stat
 Inward, Hollow Edge, Absent Cut, Appetite, Swallow, Unmaking, Null Bolt, Silence, Dread Whisper, Shard Rain, Many Arms and
 the aura Feeding Dark (two). AND THIRTEEN THAT LEAVE SOMETHING STANDING OR ASK FOR WHAT ALREADY STANDS: Erasure, Long Dark, Lance
 of Nothing, Axis, Anchor, Beckon, Step Between, Gravity Well (two), Crush, Grasping Dark, Crack Together and Dent; every stat of them is
-new but the two by which what Beckon throws lands on others. FEEDING DARK'S SCOPE is the two tags that name a damage type's aura, because every weapon has it.
+new but the two by which what Beckon throws lands on others. AND TWELVE THAT ARE HELD, ROLL ON, WAIT OR TURN THE ENEMIES: Under Its Skin (two), Trade Places (two), Null Bolt,
+No Way Out, Fold Space, Shard Rain, Dragged Under, Snatch, Fallen Moon and Gravity Drop; every stat of them is new but the first of
+Trade Places. FEEDING DARK'S SCOPE is the two tags that name a damage type's aura, because every weapon has it.
 The Void has a second aura, Undertow, which is Ysolde the Starless's alone and which no player can hold.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
@@ -355,6 +357,92 @@ SKILL_ENCHANTMENTS = (
         2, "Item.Weapon.Warhammer, Element.Void, Slot.Special",
         (_flat("strike_own_ground_widens_metres", 1),
          _flat("strike_own_ground_widest_metres", 8))),
+    SkillEnchantment(
+        "VOI-DAG-U-1",
+        "If the enemy you cut your way out of dies, you step at once into the nearest enemy within 6 meters "
+        "and come out of it for 400%, up to 2 more times",
+        2, "Item.Weapon.Dagger, Element.Void, Slot.Ultimate",
+        (_flat("inside_steps_on_within_metres", 6),
+         _flat("inside_steps_on_percent", 400),
+         _flat("inside_steps_on_times", 2))),
+    SkillEnchantment(
+        "VOI-DAG-U-2",
+        "While you are inside an enemy, it walks where you aim and attacks other enemies, and you can stay "
+        "up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey",
+        1, "Item.Weapon.Dagger, Element.Void, Slot.Ultimate",
+        (_flat("inside_stay_seconds", 4),
+         _flat("inside_host_obeys", 1))),
+    SkillEnchantment(
+        "VOI-DAG-S-1",
+        "Within 4 seconds you may use Trade Places again to trade back with the same enemy, striking it a "
+        "second time",
+        3, "Item.Weapon.Dagger, Element.Void, Slot.Special",
+        (_flat("movement_returns_within_seconds", 4),)),
+    SkillEnchantment(
+        "VOI-DAG-S-2",
+        "For 3 seconds after you trade places, every enemy within 8 meters of the place you left attacks "
+        "the enemy that now stands there. A Boss does not",
+        2, "Item.Weapon.Dagger, Element.Void, Slot.Special",
+        (_flat("swap_sets_on_partner_seconds", 3),
+         _flat("swap_sets_on_partner_within_metres", 8))),
+    SkillEnchantment(
+        "VOI-WND-H-2",
+        "Where Null Bolt ends, an eye opens for 4 seconds: once a second it looses a bolt at the nearest "
+        "enemy within 10 meters for 25% weapon damage. You can have 3 eyes at once",
+        1, "Item.Weapon.Wand, Element.Void, Slot.Heavy",
+        (_flat("projectile_opens_an_eye_seconds", 4),
+         _flat("eye_bolt_within_metres", 10),
+         _flat("eye_bolt_percent", 25),
+         _flat("eyes_at_once", 3))),
+    SkillEnchantment(
+        "VOI-STF-U-1",
+        "For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged "
+        "back to it, once",
+        2, "Item.Weapon.Staff, Element.Void, Slot.Ultimate",
+        (_flat("landing_drags_back_seconds", 4),
+         _flat("landing_drags_back_beyond_metres", 6))),
+    SkillEnchantment(
+        "VOI-STF-M-1",
+        "Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you "
+        "left, and those around where you left are put where you arrive. It does not drag them. A Boss "
+        "stays where it is",
+        1, "Item.Weapon.Staff, Element.Void, Slot.Movement",
+        (_flat("blink_changes_the_two_places", 1),)),
+    SkillEnchantment(
+        "VOI-STF-S-1",
+        "Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all "
+        "of them fly at once at the enemy nearest your aim",
+        2, "Item.Weapon.Staff, Element.Void, Slot.Special",
+        (_flat("rack_gathers_while_held", 1),)),
+    SkillEnchantment(
+        "VOI-WHP-M-1",
+        "Hold Dragged Under to stay under the floor for up to 2 seconds, with the enemies you took along. "
+        "Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to come up",
+        1, "Item.Weapon.Whip, Element.Void, Slot.Movement",
+        (_flat("blink_held_under_seconds", 2),
+         _flat("blink_held_under_percent_per_second", 50))),
+    SkillEnchantment(
+        "VOI-WHP-S-2",
+        "The arms of Snatch stay at the point for 5 seconds and seize the next enemy that comes within 3 "
+        "meters of it as well, once",
+        3, "Item.Weapon.Whip, Element.Void, Slot.Special",
+        (_flat("landing_seizes_the_next_seconds", 5),
+         _flat("landing_seizes_the_next_within_metres", 3))),
+    SkillEnchantment(
+        "VOI-HAM-U-1",
+        "After it lands, the moon rolls on 10 meters, away from you: it pushes every enemy in its way along "
+        "and strikes each once for 150% weapon damage",
+        2, "Item.Weapon.Warhammer, Element.Void, Slot.Ultimate",
+        (_flat("landing_rolls_on_metres", 10),
+         _flat("landing_rolls_on_percent", 150))),
+    SkillEnchantment(
+        "VOI-HAM-M-1",
+        "Hold Gravity Drop to hang above the point for up to 1.5 seconds: every enemy within 8 meters of it "
+        "is drawn toward it at 3 meters a second until you let go and fall",
+        2, "Item.Weapon.Warhammer, Element.Void, Slot.Movement",
+        (_flat("leap_held_hang_seconds", 1.5),
+         _flat("leap_hang_draws_within_metres", 8),
+         _flat("leap_hang_draws_metres_per_second", 3))),
 )
 
 #: Every row this script writes, in the order it writes them.

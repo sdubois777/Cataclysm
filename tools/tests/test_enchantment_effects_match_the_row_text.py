@@ -477,6 +477,10 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "aura_pays_below_half_health_percent": {"half": 50.0},
     # AND ONE OF THE FOURTH, ON OR OFF: "strikes every enemy in the well" (VOI-STF-H-2, 2026-12-23).
     "strikes_all_in_own_pulling_ground": {"well": 1.0},
+    # AND THREE OF THE FIFTH, ON OR OFF: VOI-DAG-U-2, VOI-STF-M-1 and VOI-STF-S-1, 2026-12-23.
+    "inside_host_obeys": {"obey": 1.0},
+    "blink_changes_the_two_places": {"changes": 1.0},
+    "rack_gathers_while_held": {"gather": 1.0},
     # "TOWARD YOUR AIM" IS 180 ON THIS STAT, the widest turn there is: "throws it 5 meters toward your aim instead" (VOI-FST-H-1).
     "strike_knockback_toward_aim_degrees": {"toward": 180.0},
     # AND TWO MORE ON OR OFF, 2026-12-12: "FARTHEST" IS 1 ON `projectile_hooks_furthest`, for "Your Gallows Chain hooks
@@ -1438,8 +1442,8 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1074 OVER 845 SINCE THE FIRST SEVENTEEN ENCHANTMENTS FOR SINGLE VOID SKILLS
 #: (`tools/apply_void_skill_enchantments_2026_12_23.py`, 2026-12-23): 26 effect rows.
 #: AND 1098 OVER 860 SINCE THE THIRD BATCH OF THE SAME SCRIPT, THE SAME DAY: 24 effect rows for fifteen more.
-AUTHORED_ROWS = 1123
-AUTHORED_ENCHANTMENTS = 873
+AUTHORED_ROWS = 1148
+AUTHORED_ENCHANTMENTS = 885
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

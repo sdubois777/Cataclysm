@@ -16,6 +16,7 @@
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
+#include "AbilitySystem/CataclysmUntilOver.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmOneOnOneArena.h"
@@ -178,6 +179,8 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
 	// so it is not among those counted.
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
+	// AND WHAT A USE LEFT AT WORK AT A PLACE: a standing cut, a tear, a spear that flies on, an eye (2026-12-23).
+	FCataclysmUntilOver::EndAll(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)

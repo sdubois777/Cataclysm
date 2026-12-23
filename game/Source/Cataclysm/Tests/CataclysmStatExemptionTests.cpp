@@ -18057,6 +18057,126 @@ namespace CataclysmStatExemptionTest
 		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::StrikeOwnGroundWidestMetresStat, 8.0f, TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=5; GroundPercent=20"));
 	}
 
+	void ProbeInsideStepsOnWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::InsideStepsOnWithinMetresStat, 6.0f, TEXT("Mode=Inside; Range=10; Radius=6; Duration=2"));
+	}
+
+	void ProbeInsideStepsOnPercent(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::InsideStepsOnPercentStat, 400.0f, TEXT("Mode=Inside; Range=10; Radius=6; Duration=2"));
+	}
+
+	void ProbeInsideStepsOnTimes(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::InsideStepsOnTimesStat, 2.0f, TEXT("Mode=Inside; Range=10; Radius=6; Duration=2"));
+	}
+
+	void ProbeInsideStaySeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::InsideStaySecondsStat, 4.0f, TEXT("Mode=Inside; Range=10; Radius=6; Duration=2"));
+	}
+
+	void ProbeInsideHostObeys(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::InsideHostObeysStat, 1.0f, TEXT("Mode=Inside; Range=10; Radius=6; Duration=2"));
+	}
+
+	void ProbeSwapSetsOnPartnerSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::SwapSetsOnPartnerSecondsStat, 3.0f, TEXT("Mode=Swap; Range=12; SwapsWithEnemy=1"));
+	}
+
+	void ProbeSwapSetsOnPartnerWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::SwapSetsOnPartnerWithinMetresStat, 8.0f, TEXT("Mode=Swap; Range=12; SwapsWithEnemy=1"));
+	}
+
+	void ProbeProjectileOpensAnEyeSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::ProjectileOpensAnEyeSecondsStat, 4.0f, TEXT("Range=14; Radius=1; Pierce=99; Speed=2600"));
+	}
+
+	void ProbeEyeBoltWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::EyeBoltWithinMetresStat, 10.0f, TEXT("Range=14; Radius=1; Pierce=99; Speed=2600"));
+	}
+
+	void ProbeEyeBoltPercent(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::EyeBoltPercentStat, 25.0f, TEXT("Range=14; Radius=1; Pierce=99; Speed=2600"));
+	}
+
+	void ProbeEyesAtOnce(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::EyesAtOnceStat, 3.0f, TEXT("Range=14; Radius=1; Pierce=99; Speed=2600"));
+	}
+
+	void ProbeLandingDragsBackSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingDragsBackSecondsStat, 4.0f, TEXT("Range=14; Radius=10; Speed=0; Pierce=0"));
+	}
+
+	void ProbeLandingDragsBackBeyondMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingDragsBackBeyondMetresStat, 6.0f, TEXT("Range=14; Radius=10; Speed=0; Pierce=0"));
+	}
+
+	void ProbeBlinkChangesTheTwoPlaces(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::BlinkChangesTheTwoPlacesStat, 1.0f, TEXT("Mode=Blink; Range=12; Radius=5"));
+	}
+
+	void ProbeRackGathersWhileHeld(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::RackGathersWhileHeldStat, 1.0f, TEXT("Range=12; Radius=1; Speed=1800; Count=8; Duration=2; Interval=0.25; Nearest=1"));
+	}
+
+	void ProbeBlinkHeldUnderSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::BlinkHeldUnderSecondsStat, 2.0f, TEXT("Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"));
+	}
+
+	void ProbeBlinkHeldUnderPercentPerSecond(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::BlinkHeldUnderPercentPerSecondStat, 50.0f, TEXT("Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"));
+	}
+
+	void ProbeLandingSeizesTheNextSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingSeizesTheNextSecondsStat, 5.0f, TEXT("Range=14; Radius=3; Speed=0; Pierce=0"));
+	}
+
+	void ProbeLandingSeizesTheNextWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingSeizesTheNextWithinMetresStat, 3.0f, TEXT("Range=14; Radius=3; Speed=0; Pierce=0"));
+	}
+
+	void ProbeLandingRollsOnMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingRollsOnMetresStat, 10.0f, TEXT("Range=8; Radius=6; Speed=0; Pierce=0"));
+	}
+
+	void ProbeLandingRollsOnPercent(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmProjectileSkill>(Test, UCataclysmProjectileSkill::LandingRollsOnPercentStat, 150.0f, TEXT("Range=8; Radius=6; Speed=0; Pierce=0"));
+	}
+
+	void ProbeLeapHeldHangSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::LeapHeldHangSecondsStat, 1.5f, TEXT("Mode=Leap; Range=9; Radius=5"));
+	}
+
+	void ProbeLeapHangDrawsWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::LeapHangDrawsWithinMetresStat, 8.0f, TEXT("Mode=Leap; Range=9; Radius=5"));
+	}
+
+	void ProbeLeapHangDrawsMetresPerSecond(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmMovementSkill>(Test, UCataclysmMovementSkill::LeapHangDrawsMetresPerSecondStat, 3.0f, TEXT("Mode=Leap; Range=9; Radius=5"));
+	}
+
 	void ProbeStrikeDragsTheSplinteredWithinMetres(FAutomationTestBase& Test)
 	{
 		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::StrikeDragsTheSplinteredWithinMetresStat, 10.0f, TEXT("Radius=5; Angle=45; MaxTargets=1"));
@@ -26268,6 +26388,30 @@ namespace CataclysmStatExemptionTest
 			{TEXT("bound_share_percent"), &ProbeBoundSharePercent},
 			{TEXT("strike_own_ground_widens_metres"), &ProbeStrikeOwnGroundWidensMetres},
 			{TEXT("strike_own_ground_widest_metres"), &ProbeStrikeOwnGroundWidestMetres},
+			{TEXT("inside_steps_on_within_metres"), &ProbeInsideStepsOnWithinMetres},
+			{TEXT("inside_steps_on_percent"), &ProbeInsideStepsOnPercent},
+			{TEXT("inside_steps_on_times"), &ProbeInsideStepsOnTimes},
+			{TEXT("inside_stay_seconds"), &ProbeInsideStaySeconds},
+			{TEXT("inside_host_obeys"), &ProbeInsideHostObeys},
+			{TEXT("swap_sets_on_partner_seconds"), &ProbeSwapSetsOnPartnerSeconds},
+			{TEXT("swap_sets_on_partner_within_metres"), &ProbeSwapSetsOnPartnerWithinMetres},
+			{TEXT("projectile_opens_an_eye_seconds"), &ProbeProjectileOpensAnEyeSeconds},
+			{TEXT("eye_bolt_within_metres"), &ProbeEyeBoltWithinMetres},
+			{TEXT("eye_bolt_percent"), &ProbeEyeBoltPercent},
+			{TEXT("eyes_at_once"), &ProbeEyesAtOnce},
+			{TEXT("landing_drags_back_seconds"), &ProbeLandingDragsBackSeconds},
+			{TEXT("landing_drags_back_beyond_metres"), &ProbeLandingDragsBackBeyondMetres},
+			{TEXT("blink_changes_the_two_places"), &ProbeBlinkChangesTheTwoPlaces},
+			{TEXT("rack_gathers_while_held"), &ProbeRackGathersWhileHeld},
+			{TEXT("blink_held_under_seconds"), &ProbeBlinkHeldUnderSeconds},
+			{TEXT("blink_held_under_percent_per_second"), &ProbeBlinkHeldUnderPercentPerSecond},
+			{TEXT("landing_seizes_the_next_seconds"), &ProbeLandingSeizesTheNextSeconds},
+			{TEXT("landing_seizes_the_next_within_metres"), &ProbeLandingSeizesTheNextWithinMetres},
+			{TEXT("landing_rolls_on_metres"), &ProbeLandingRollsOnMetres},
+			{TEXT("landing_rolls_on_percent"), &ProbeLandingRollsOnPercent},
+			{TEXT("leap_held_hang_seconds"), &ProbeLeapHeldHangSeconds},
+			{TEXT("leap_hang_draws_within_metres"), &ProbeLeapHangDrawsWithinMetres},
+			{TEXT("leap_hang_draws_metres_per_second"), &ProbeLeapHangDrawsMetresPerSecond},
 			{TEXT("pulls_to_where_it_bursts"), &ProbePullsToWhereItBursts},
 			{TEXT("pulls_to_its_user"), &ProbePullsToItsUser},
 			{TEXT("pulls_to_its_arrival"), &ProbePullsToItsArrival},

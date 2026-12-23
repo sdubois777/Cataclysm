@@ -47,6 +47,19 @@ class ACataclysmMinion;
 class ACataclysmDeviceWire;
 
 /**
+ * An eye a skill has opened, which looses bolts until it closes: Null Bolt's skill enchantment (VOI-WND-H-2, 2026-12-23). See
+ * `UCataclysmProjectileSkill::ProjectileOpensAnEyeSecondsStat`.
+ */
+struct FCataclysmOpenEye
+{
+	FVector At = FVector::ZeroVector;
+	double ClosesAtSeconds = 0.0;
+
+	/** How many bolts it has loosed. Read by tests. */
+	int32 Bolts = 0;
+};
+
+/**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
  * player stood back up after dying. Issue #1535.
  *
@@ -7082,6 +7095,12 @@ public:
 
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
+
+	/** The skill that holds this creature under the floor, while it does. See `UCataclysmMovementSkill::BlinkHeldUnderSecondsStat`. */
+	TWeakObjectPtr<const UObject> HeldUnderTheFloorBy;
+
+	/** The eyes this character has open, the oldest first. Kept by `UCataclysmProjectileSkill::OpenAnEyeAt`. */
+	TArray<TSharedPtr<FCataclysmOpenEye>> OpenEyes;
 
 	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
 	FCataclysmMadnessState Madness;

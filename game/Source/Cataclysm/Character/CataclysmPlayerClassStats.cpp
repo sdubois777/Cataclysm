@@ -1573,6 +1573,53 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// again" (VOI-HAM-S-2).
 		TEXT("strike_own_ground_widens_metres"),
 		TEXT("strike_own_ground_widest_metres"),
+		// Under Its Skin: "If the enemy you cut your way out of dies, you step at once into the nearest enemy within 6
+		// meters and come out of it for 400%, up to 2 more times" (VOI-DAG-U-1).
+		TEXT("inside_steps_on_within_metres"),
+		TEXT("inside_steps_on_percent"),
+		TEXT("inside_steps_on_times"),
+		// Under Its Skin: "While you are inside an enemy, it walks where you aim and attacks other enemies, and you can
+		// stay up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey" (VOI-DAG-U-2).
+		TEXT("inside_stay_seconds"),
+		TEXT("inside_host_obeys"),
+		// Trade Places: "For 3 seconds after you trade places, every enemy within 8 meters of the place you left attacks
+		// the enemy that now stands there. A Boss does not" (VOI-DAG-S-2).
+		TEXT("swap_sets_on_partner_seconds"),
+		TEXT("swap_sets_on_partner_within_metres"),
+		// Null Bolt: "Where Null Bolt ends, an eye opens for 4 seconds: once a second it looses a bolt at the nearest
+		// enemy within 10 meters for 25% weapon damage. You can have 3 eyes at once" (VOI-WND-H-2).
+		TEXT("projectile_opens_an_eye_seconds"),
+		TEXT("eye_bolt_within_metres"),
+		TEXT("eye_bolt_percent"),
+		TEXT("eyes_at_once"),
+		// No Way Out: "For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged
+		// back to it, once" (VOI-STF-U-1).
+		TEXT("landing_drags_back_seconds"),
+		TEXT("landing_drags_back_beyond_metres"),
+		// Fold Space: "Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you
+		// left, and those around where you left are put where you arrive. It does not drag them. A Boss stays where it is"
+		// (VOI-STF-M-1).
+		TEXT("blink_changes_the_two_places"),
+		// Shard Rain: "Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all
+		// of them fly at once at the enemy nearest your aim" (VOI-STF-S-1).
+		TEXT("rack_gathers_while_held"),
+		// Dragged Under: "Hold Dragged Under to stay under the floor for up to 2 seconds, with the enemies you took along.
+		// Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to come up" (VOI-WHP-M-1).
+		TEXT("blink_held_under_seconds"),
+		TEXT("blink_held_under_percent_per_second"),
+		// Snatch: "The arms of Snatch stay at the point for 5 seconds and seize the next enemy that comes within 3 meters
+		// of it as well, once" (VOI-WHP-S-2).
+		TEXT("landing_seizes_the_next_seconds"),
+		TEXT("landing_seizes_the_next_within_metres"),
+		// Fallen Moon: "After it lands, the moon rolls on 10 meters, away from you: it pushes every enemy in its way along
+		// and strikes each once for 150% weapon damage" (VOI-HAM-U-1).
+		TEXT("landing_rolls_on_metres"),
+		TEXT("landing_rolls_on_percent"),
+		// Gravity Drop: "Hold Gravity Drop to hang above the point for up to 1.5 seconds: every enemy within 8 meters of
+		// it is drawn toward it at 3 meters a second until you let go and fall" (VOI-HAM-M-1).
+		TEXT("leap_held_hang_seconds"),
+		TEXT("leap_hang_draws_within_metres"),
+		TEXT("leap_hang_draws_metres_per_second"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

@@ -75,6 +75,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "EngineUtils.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmUntilOver.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
@@ -6361,6 +6362,30 @@ float UCataclysmSkillTemplate::FromWornRows(const TCHAR* Stat) const
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), SkillTags, 0.0f)) : 0.0f;
 }
 
+float UCataclysmSkillTemplate::AreaFromWornRowsCm(const TCHAR* Stat) const
+{
+	const float Cm = FromWornRows(Stat) * 100.0f;
+	const FGameplayTag Area = FGameplayTag::RequestGameplayTag(
+		FName(UCataclysmDamageCalculation::AreaDamageTagName), /*ErrorIfNotFound=*/false);
+	return Cm > 0.0f && Area.IsValid() && SkillTags.HasTag(Area) ? Cm * AreaOfEffectMultiplier() : Cm;
+}
+
+FCataclysmHitDelivery UCataclysmSkillTemplate::LaterBlowOfThisUse(bool bWithWhatItBought) const
+{
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::Area();
+	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
+	Delivery.IncreasedDamageBoughtPercent = bWithWhatItBought ? BoughtByTheLastStrike : 0.0f;
+	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
+	Delivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
+	Delivery.bStruckFromAPoint = StartsElsewhere();
+	Delivery.StruckFromPoint = CastOrigin();
+	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber;
+	Delivery.CastBy = FreeRepeatCastBy;
+	return Delivery;
+}
+
 TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float WithinCm, float MostCm,
 													bool bBeforeTheStrike,
 													TFunctionRef<bool(const AActor*)> LeavesOut,
@@ -6445,19 +6470,19 @@ namespace
 		float WithinCm = 0.0f;
 		float Seconds = 0.0f;
 		int32 Left = 0;
-		FTimerHandle Timer;
 
 		/** False once it holds nobody and flies on no more. */
 		bool Ask()
 		{
 			AActor* const By = Thrower.Get();
-			const AActor* const Now = Held.Get();
+			// ONLY FROM ONE SEEN DEAD: one that is no more, without a death seen, was taken away and not killed.
+			const AActor* const Now = Held.Get(/*bEvenIfPendingKill=*/true);
 			if (Now && !UCataclysmSkillEffects::IsDead(Now) && !UCataclysmSkillTemplate::AtNoHealth(Now))
 			{
 				At = Now->GetActorLocation();
 				return By && UCataclysmSkillEffects::IsPinned(Now);
 			}
-			if (!By || Left <= 0 || UCataclysmSkillEffects::IsDead(By))
+			if (!Now || !By || Left <= 0 || UCataclysmSkillEffects::IsDead(By))
 			{
 				return false;
 			}
@@ -6492,28 +6517,14 @@ void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
 	Pin->Thrower = Self;
 	Pin->Held = Held;
 	Pin->At = Held->GetActorLocation();
-	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL, which a change of weapon takes back.
 	constexpr float AskedEverySeconds = 0.05f;
-	const TWeakObjectPtr<UWorld> In(World);
-	World->GetTimerManager().SetTimer(Pin->Timer, FTimerDelegate::CreateWeakLambda(Mine, [In, Pin]()
-	{
-		if (Pin->Ask())
-		{
-			return;
-		}
-		// OVER. BY A COPY OF THE HANDLE: clearing the timer destroys this very lambda.
-		if (UWorld* Where = In.Get())
-		{
-			FTimerHandle Timer = Pin->Timer;
-			Where->GetTimerManager().ClearTimer(Timer);
-		}
-	}), AskedEverySeconds, /*bLoop=*/true);
+	FCataclysmUntilOver::Ask(*Mine, *World, AskedEverySeconds, [Pin]() { return Pin->Ask(); });
 }
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const
 {
 	// `SpawnPull` REFUSES A FIGURE OF NOUGHT, which is what each is with no row.
-	return ACataclysmGroundZone::SpawnPull(Avatar(), Where, FromWornRows(HoleDrawsWithinMetresStat) * 100.0f,
+	return ACataclysmGroundZone::SpawnPull(Avatar(), Where, AreaFromWornRowsCm(HoleDrawsWithinMetresStat),
 										   FromWornRows(LeavesAHoleSecondsStat),
 										   FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f, /*bSeen=*/true);
 }
@@ -7744,7 +7755,7 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 			{
 				Zone->FollowTheAimAt(FollowsCm, ScaledRangeCm());
 			}
-			const float ClosesCm = FromWornRows(GroundClosesWithinMetresStat) * 100.0f;
+			const float ClosesCm = AreaFromWornRowsCm(GroundClosesWithinMetresStat);
 			const float ClosesPercent = FromWornRows(GroundClosesPercentStat);
 			if (ClosesCm > 0.0f && ClosesPercent > 0.0f)
 			{

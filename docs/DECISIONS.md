@@ -2,10 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first forty-five are written
+## 2026-12-23 — Which distances of an enchantment grow with area of effect
 
-**SAID FIRST.** Forty-five of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 14 are not
-in the game.
+**SAID FIRST.** This was ruled from reading the code. Nobody has played it.
+
+**THE COORDINATING SESSION, 2026-12-23**, for every line of the Void and for every new row after them: what strikes or stays as an area of
+the skill grows with the character's area of effect, like the skill's own circle, when the skill has the area tag. A distance that only
+says whom something seeks, jumps to or chooses, or how far it goes, stays as written.
+
+**IN THE CODE** a row's distance of the first kind is read with `UCataclysmSkillTemplate::AreaFromWornRowsCm` and one of the second with
+`FromWornRows`. Which kind each distance is, of the Void's lines:
+
+| Grows | Stays as written |
+|---|---|
+| Erasure's standing cut, with the swing; the holes of Collapse and Dark Star; the first drag of Crush; Silence's scream; Axis pulled back, 8 meters; Gravity Well closing, 2 meters; Grasping Dark's grown arms, 3 meters; Snatch's waiting arms, 3 meters; the width of the rolling moon; what draws below a held Gravity Drop, 8 meters | how far Lance, moon, throws and leaps go; Step Between's tear, which is as long as the way; Anchor's 8 meters; Absent Cut's and Hollow Edge's 6; Beckon's 10 and 2; Swallow's reach of 8; Many Arms' 10; Unmaking's 6; Appetite's 4; Long Dark's 5; the eye's 10; No Way Out's 6; Trade Places' 8; Under Its Skin's 6; Dent's one meter more and its most of 8 |
+
+Swallowed Light's burst and what it swallows, Weight's last drag and Swallow's fear are areas too. Those four skills have no area tag, so
+these stay as written until one of them gets it.
+
+**NOT CHANGED:** older rows of other Cataclysms that treat their meters otherwise.
+
+**TESTS.** `Cataclysm.VoidHeldEnchantment.SnatchsWaitingArmsReachHalfAsFarAgainWithHalfAsMuchAreaOfEffect`.
+
+---
+
+## 2026-12-23 — 59 enchantments for single Void skills are approved, and fifty-seven are written
+
+**SAID FIRST.** Fifty-seven of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The two for Fault are
+not in the game.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
 changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread
@@ -26,7 +50,7 @@ the session that wrote the lines and accepted by the coordinating session.
 
 **NONE OF THEM REACHES A PLAYER BEFORE ITS LOOK IS IN THE GAME**, ruled by the coordinating session 2026-12-23, so that the rules
 can land before the pictures. The Enchantments sheet has a new column, "Waits For Its Look". A benefit marked `yes` there is rolled by no
-drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All forty-five are marked. The mark
+drop, taught by no dismantling and offered by no forge, and it counts for no weight's share of the draw. All fifty-seven are marked. The mark
 comes off row by row: `LOOK_IS_IN_THE_GAME` in `tools/apply_void_skill_enchantments_2026_12_23.py`.
 
 **ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
@@ -49,8 +73,7 @@ in the sentences are the session's judgements; the coordinating session accepted
 **WHAT COUNTS FOR THE RULE OF FIVE SECONDS.** Each drag that happens at once does, so the same enemy dragged again within five seconds
 goes half as far. Ground that draws steadily (Collapse's hole, Dark Star's while it hangs, Dent's) does not, as Gravity Well's does
 not. WEIGHT'S LAST DRAG STANDS OUTSIDE THE RULE, once for each use (ruled 2026-12-23): Weight's own blows drag the same enemies for eight
-seconds, so inside the rule the last drag moved them a few centimeters, and "dragged to your feet" was not true. None of the distances
-grows with area of effect. The Singularity's
+seconds, so inside the rule the last drag moved them a few centimeters, and "dragged to your feet" was not true. The Singularity's
 Inversion turns those of Beckon and Weight into pushes, and not those of Swallow, Crush and Snatch, which pull before they strike.
 
 **WHAT READING THE CODE CORRECTED THE SAME DAY**, before any player had them. Four readers and a checker read the first seventeen, and the
@@ -104,15 +127,38 @@ lands on others. The second column is what the sentence leaves open; each entry 
 | Crack Together | the six nearest to the place, the farthest one and Bosses included; one bond for each enemy, the newest; what is passed on is not a hit, and each one's own defenses count for it | `strike_binds_seconds`, `strike_binds_most`, `bound_share_percent` |
 | Dent | the new blow strikes as wide as the dent becomes; never narrower than two dents merge to without the row | `strike_own_ground_widens_metres`, `strike_own_ground_widest_metres` |
 
+**TWELVE MORE ARE HELD, ROLL ON, WAIT, OR TURN THE ENEMIES.** Every stat is new but Trade Places' first, which leaps used already. The
+second column is what the sentence leaves open; each entry there is the session's judgement.
+
+| Skill | What was decided | Stat |
+|---|---|---|
+| Under Its Skin | coming out of the next enemy strikes that one alone, from behind; an enemy that dies while its user is still inside counts too; only into an enemy in sight of the dead one | `inside_steps_on_within_metres`, `inside_steps_on_percent`, `inside_steps_on_times` |
+| Under Its Skin | the enemy attacks the one nearest the aim, within 3 meters of it, and with nobody there walks to the aim; its sentence says that a Boss does not obey | `inside_stay_seconds`, `inside_host_obeys` |
+| Trade Places | from wherever the two stand at the second press, while the enemy is in reach and in sight; free, with no new cooldown; a press that is refused leaves the time running | `movement_returns_within_seconds` |
+| Trade Places | the two sides fight each other for those seconds, so the enemy fights back; a mad enemy goes on as it is; the trade back does the same; its sentence says that a Boss does not | `swap_sets_on_partner_seconds`, `swap_sets_on_partner_within_metres` |
+| Null Bolt | the first bolt after a second, the last as the eye closes, at the nearest enemy it can see; each splinters as Null Bolt does and opens no eye; a fourth eye closes the oldest | `projectile_opens_an_eye_seconds`, `eye_bolt_within_metres`, `eye_bolt_percent`, `eyes_at_once` |
+| No Way Out | those it struck, once each, the whole way; the drag stands outside the rule of five seconds | `landing_drags_back_seconds`, `landing_drags_back_beyond_metres` |
+| Fold Space | each enemy keeps its place in its circle, or stands near the point where that is in a wall; one that stood in both circles belongs to the nearer point; its sentence says that a Boss stays | `blink_changes_the_two_places` |
+| Shard Rain | the first shard gathers at once; they wait as long as the key is held; a tap looses one; attack speed gathers them sooner and does not raise the eight; not for a copy that a gadget or a trap makes, which looses them as without the row | `rack_gathers_while_held` |
+| Dragged Under | its user comes up where they aim as they let go; the damage is no hit; nothing else touches those held, and they do nothing; paid for at the press; not for a copy | `blink_held_under_seconds`, `blink_held_under_percent_per_second` |
+| Snatch | dragged, struck, held and splintered as the first ones; not one of those it seized already; with the row that brings them to its user, this one comes there too | `landing_seizes_the_next_seconds`, `landing_seizes_the_next_within_metres` |
+| Fallen Moon | 3 meters wide, at 10 meters a second; each enemy is pushed as far as the moon rolls, by a steady push outside the rule of five seconds; a wall stops it | `landing_rolls_on_metres`, `landing_rolls_on_percent` |
+| Gravity Drop | over the point at once; its user takes no step, uses nothing else and can be struck; a tap falls at once; paid for at the press; not for a copy | `leap_held_hang_seconds`, `leap_hang_draws_within_metres`, `leap_hang_draws_metres_per_second` |
+
+**WHAT READING THE THIRTEEN CORRECTED THE SAME DAY**, before any player had them: Crush strikes everybody in the well for a player whose
+spells pierce too, by the well's own shape. Erasure's cut deals half of what the swing really dealt, with all it spent or bought, and
+stands all round when the swing struck all round. Axis can be pulled back only while its ground is there. What a use leaves at work at a
+place ends when its floor is left. Anchor flies on only from an enemy seen dead.
+
 **A LINE THAT SPARES A BOSS SAYS SO**, ruled by the coordinating session 2026-12-23: when a line makes enemies run, go mad or be dragged
 and a Boss is spared, its sentence says so in a few words, unless the skill's own text already does.
 
-**THE NUMBERS** are first guesses. No number of these forty-five is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
-could be read. Two of the forty-five come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
+**THE NUMBERS** are first guesses. No number of these fifty-seven is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read. Two of the fifty-seven come from it: Swallowed Light swallows a projectile, as Black Hole absorbs them, and Gravity Well
 strikes as it ends, as Black Hole explodes at its end.
 
-**TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.`, `Cataclysm.VoidDeathEnchantment.` and
-`Cataclysm.VoidStandingEnchantment.` wear each of them from the game's own table, use
+**TESTS.** `Cataclysm.VoidSkillEnchantment.`, `Cataclysm.VoidDragEnchantment.`, `Cataclysm.VoidDeathEnchantment.`,
+`Cataclysm.VoidStandingEnchantment.` and `Cataclysm.VoidHeldEnchantment.` wear each of them from the game's own table, use
 the skill, and have the same use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments.py` holds the workbook rows. The
 fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that all of these files
 use them.

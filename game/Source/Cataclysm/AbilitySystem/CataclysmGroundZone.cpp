@@ -543,6 +543,14 @@ bool ACataclysmGroundZone::AnotherPullIsNearer(const FVector& Point) const
 	return false;
 }
 
+TArray<AActor*> ACataclysmGroundZone::EnemiesInside(const AActor& Of) const
+{
+	return IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), &Of, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+												 WedgeDegrees)
+		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), &Of, GetActorLocation(), FarEnd, RadiusCm);
+}
+
 int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 {
 	AActor* Source = GetOwner();
@@ -556,10 +564,7 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 	FVector Middle = Centre();
 	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
 	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
-	const TArray<AActor*> Inside = IsWedge()
-		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm,
-												 WedgeDegrees)
-		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	const TArray<AActor*> Inside = EnemiesInside(*Source);
 	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
 	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
 	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))

@@ -794,6 +794,9 @@ public:
 	 */
 	TFunction<void(const FVector&)> AsItEnds;
 
+	/** The enemies of `Of` that stand in this patch, by its own shape: a circle, a line or a wedge. */
+	TArray<AActor*> EnemiesInside(const AActor& Of) const;
+
 	/** Do what `AsItEnds` says, once. Nothing for a patch that has none. */
 	void ClosesNow();
 

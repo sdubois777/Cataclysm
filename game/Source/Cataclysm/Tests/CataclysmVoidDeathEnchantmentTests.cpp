@@ -1166,8 +1166,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidFallInwardRowEndsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "At most twice in a row". Fall Inward has made itself ready once; 22 seconds later, when its own cooldown of 21 would have
- * run out, a use that drags four counts as the first of a new row. THE CONTROL: pressed at once, it counts as the second.
+ * "At most twice in a row". Fall Inward has made itself ready once; 5 seconds later, when its own cooldown of 4.4 would have run
+ * out, a use that drags four counts as the first of a new row. THE CONTROL: used after 4 seconds, it counts as the second.
  */
 bool FCataclysmVoidFallInwardRowEndsTest::RunTest(const FString&)
 {
@@ -1181,7 +1181,7 @@ bool FCataclysmVoidFallInwardRowEndsTest::RunTest(const FString&)
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
 	FLastVoidFighter Waits(World, FVector::ZeroVector);
-	FLastVoidFighter AtOnce(World, DeathWithoutTheRow);
+	FLastVoidFighter Sooner(World, DeathWithoutTheRow);
 	TArray<TUniquePtr<FLastVoidCreature>> Crowd;
 	for (const FVector& Lane : {FVector::ZeroVector, DeathWithoutTheRow})
 	{
@@ -1195,19 +1195,20 @@ bool FCataclysmVoidFallInwardRowEndsTest::RunTest(const FString&)
 		}
 	}
 	UCataclysmMovementSkill* Skill = Waits.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Greatsword_Movement"));
-	UCataclysmMovementSkill* OtherSkill = AtOnce.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Greatsword_Movement"));
+	UCataclysmMovementSkill* OtherSkill = Sooner.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Greatsword_Movement"));
 	const TCHAR* const Row = TEXT("Positive_If_Fall_Inward_drags_at_least_4_enemies_it_is_r");
 	if (!TestTrue(TEXT("set-up: the skill is granted twice"), Skill && OtherSkill)
-		|| !TestEqual(TEXT("set-up: the row gives its lines"), WearVoidRow(Waits, Row) + WearVoidRow(AtOnce, Row), 4))
+		|| !TestEqual(TEXT("set-up: the row gives its lines"), WearVoidRow(Waits, Row) + WearVoidRow(Sooner, Row), 4))
 	{
 		return false;
 	}
-	TestTrue(TEXT("both are used"), Waits.Use(Skill) && AtOnce.Use(OtherSkill));
+	TestTrue(TEXT("both are used"), Waits.Use(Skill) && Sooner.Use(OtherSkill));
 	TestTrue(TEXT("set-up: each is ready once"), Skill->ReadyAgainInARow == 1 && OtherSkill->ReadyAgainInARow == 1);
-	TestTrue(TEXT("control: used at once"), AtOnce.Use(OtherSkill));
+	CataclysmTestWorld::RunClock(World, 4.0f);
+	TestTrue(TEXT("control: used after 4 seconds"), Sooner.Use(OtherSkill));
 	TestEqual(TEXT("control: that is the second in a row"), OtherSkill->ReadyAgainInARow, 2);
-	CataclysmTestWorld::RunClock(World, 22.0f);
-	TestTrue(TEXT("used 22 seconds later"), Waits.Use(Skill));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("used after 5 seconds"), Waits.Use(Skill));
 	TestEqual(TEXT("that is the first of a new row"), Skill->ReadyAgainInARow, 1);
 	TestFalse(TEXT("and it is ready"), Waits.WaitsFor(ECataclysmAbilitySlot::Movement));
 	return true;

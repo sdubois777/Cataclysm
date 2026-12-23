@@ -1171,6 +1171,32 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return OrderTheOrdinaryAttack(Driven, Driven);
 	}
 
+	// ONE THAT A SKILL SENDS SOMEWHERE WALKS THERE AND ATTACKS NOBODY ON THE WAY: Under Its Skin's skill enchantment, 2026-12-23
+	// ("it walks where you aim"). Below an attack already begun, which lands. The walk is the guide's.
+	if (FVector SentTo; UCataclysmMadness::WalksWhereItIsSent(Driven, SentTo))
+	{
+		CurrentTarget = nullptr;
+		bHasRoamTarget = false;
+		if (UCataclysmSkillEffects::IsPinned(Driven)
+			|| FVector::Dist2D(Driven->GetActorLocation(), SentTo) <= RoamAcceptanceRadiusCm)
+		{
+			StopMovement();
+			LastAction = ECataclysmBrainAction::Idle;
+			return LastAction;
+		}
+		FaceTravelDirection(Driven);
+		FAIMoveRequest Request(SentTo);
+		Request.SetAcceptanceRadius(RoamAcceptanceRadiusCm);
+		Request.SetUsePathfinding(true);
+		if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+		{
+			Request.SetUsePathfinding(false);
+			MoveTo(Request);
+		}
+		LastAction = ECataclysmBrainAction::Guiding;
+		return LastAction;
+	}
+
 	AActor* Target = ChooseTarget();
 
 	// A FLOOR RULE'S HUNGRY CREATURE WALKS TO THE NEAREST DROP WITHIN REACH AND EATS IT BEFORE IT CHASES THE PLAYER,

@@ -4835,7 +4835,11 @@ bool UCataclysmSkillEffects::CannotAct(const AActor* Actor)
 	//
 	// A PIN IS NOT HERE. It stops movement and leaves everything else, which is
 	// the whole difference between the two groups.
-	return IsStunned(Actor) || IsKnockedDown(Actor);
+	//
+	// NOR CAN ONE HELD UNDER THE FLOOR, out of sight and out of reach (Dragged Under's skill enchantment, 2026-12-23).
+	const UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return IsStunned(Actor) || IsKnockedDown(Actor) || (Theirs && Theirs->HeldUnderTheFloorBy.IsValid());
 }
 
 bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,

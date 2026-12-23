@@ -2704,6 +2704,20 @@ public:
 	float FromWornRows(const TCHAR* Stat) const;
 
 	/**
+	 * A distance in metres that a row states for something that STRIKES OR STAYS AS AN AREA of the skill, in centimetres: it
+	 * grows with the character's area of effect as the skill's own circle does, when the skill has the area tag. A distance that
+	 * only says whom something seeks, jumps to or chooses, or how far it goes, is read with `FromWornRows` and stays as written.
+	 * Ruled by the coordinating session 2026-12-23, for the Void's lines and every new row after them.
+	 */
+	float AreaFromWornRowsCm(const TCHAR* Stat) const;
+
+	/**
+	 * How a blow lands that a use deals after it has ended, or beside its own: as an area's, with what the use spent, and with
+	 * what it bought when `bWithWhatItBought`, struck from the place the use was made from. Ruled 2026-12-23.
+	 */
+	FCataclysmHitDelivery LaterBlowOfThisUse(bool bWithWhatItBought) const;
+
+	/**
 	 * `ground_draws_metres_per_second`: "Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a
 	 * second" (VOI-HAM-S-1, approved by the owner 2026-12-23). Added to what the skill's own row states (`GroundPullSpeed`),
 	 * for the ground the skill itself leaves. No gameplay attribute.
