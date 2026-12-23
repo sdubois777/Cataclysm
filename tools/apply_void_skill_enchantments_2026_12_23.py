@@ -1,11 +1,12 @@
-"""Write the first six skill enchantments of the Void into the design workbook, approved 2026-12-23.
+"""Write the first seventeen skill enchantments of the Void into the design workbook, approved 2026-12-23.
 
-    python tools/apply_void_skill_enchantments_batch1_2026_12_23.py
-    python tools/apply_void_skill_enchantments_batch1_2026_12_23.py --check
+    python tools/apply_void_skill_enchantments_2026_12_23.py
+    python tools/apply_void_skill_enchantments_2026_12_23.py --check
 
 Erasure, Slip Out, Lance of Nothing, Anchor, Pounce and Rip Away. The owner approved all 59 enchantments for single Void
 skills on 2026-12-23: "void enchantments looks good". These six need no new code: each is a stat that another skill's
-enchantment already uses, given to a Void skill.
+enchantment already uses, given to a Void skill. AND ELEVEN THAT DRAG MORE, OR TO ANOTHER PLACE, whose stats are new but for
+one: Collapse, Dark Star (two), Vanishing Point, Beckon, Swallow, Crush, Many Arms, Snatch, Weight and Dent.
 
 WHAT EACH ROW IS: the sentence is the approved one, word for word; the weight is the one accepted the same day; the scope
 is the skill's three tags in `game/Data/WeaponSkills.csv`, weapon, element and slot, and reaches exactly one skill.
@@ -41,7 +42,7 @@ from apply_death_skill_enchantments_slice1_2026_12_05 import (  # noqa: E402
     _enchantments,
 )
 from apply_skill_enchantments_2026_12_04 import RulingError, _Plan, take_out_rows  # noqa: E402
-from apply_war_skill_enchantments_batch1_2026_12_09 import _flat  # noqa: E402
+from apply_war_skill_enchantments_batch1_2026_12_09 import _flat, _less_damage  # noqa: E402
 
 SKILL_ENCHANTMENTS = (
     # Two seconds, where Reaping Arc's row of the same shape has one.
@@ -78,6 +79,68 @@ SKILL_ENCHANTMENTS = (
         "Rip Away tears out an eye: the enemy goes mad for 3 seconds and attacks whatever is nearest to it",
         3, "Item.Weapon.Fist, Element.Void, Slot.Special",
         (_flat("madness_chance", 100),)),
+    # THE ELEVEN THAT DRAG. A stat that is 1 is on or off. Two rows of a hole's reach and speed are scoped to two skills.
+    SkillEnchantment(
+        "VOI-GS-U-1",
+        "Collapse leaves a hole at your feet for 4 seconds that draws every enemy within 8 meters toward it at 2 "
+        "meters a second",
+        3, "Item.Weapon.Greatsword, Element.Void, Slot.Ultimate",
+        (_flat("leaves_a_hole_seconds", 4),
+         _flat("hole_draws_within_metres", 8),
+         _flat("hole_draws_metres_per_second", 2))),
+    SkillEnchantment(
+        "VOI-GS-S-1",
+        "Dark Star drags enemies to its own center instead of toward you",
+        4, "Item.Weapon.Greatsword, Element.Void, Slot.Special",
+        (_flat("pulls_to_where_it_bursts", 1),)),
+    SkillEnchantment(
+        "VOI-GS-S-2",
+        "Dark Star hangs at its point for 3 seconds before it bursts, and draws every enemy within 5 meters "
+        "toward it at 1.5 meters a second",
+        2, "Item.Weapon.Greatsword, Element.Void, Slot.Special",
+        (_flat("hangs_before_it_bursts_seconds", 3),
+         _flat("hole_draws_within_metres", 5),
+         _flat("hole_draws_metres_per_second", 1.5))),
+    SkillEnchantment(
+        "VOI-SPR-M-1",
+        "Vanishing Point drags the enemies it strikes to where you arrive, not to where you left",
+        4, "Item.Weapon.Spear, Element.Void, Slot.Movement",
+        (_flat("pulls_to_its_arrival", 1),)),
+    SkillEnchantment(
+        "VOI-FST-H-2",
+        "Beckon also drags every splintered enemy within 10 meters 2 meters closer to you",
+        3, "Item.Weapon.Fist, Element.Void, Slot.Heavy",
+        (_flat("strike_drags_the_splintered_within_metres", 10), _flat("strike_drags_the_splintered_metres", 2))),
+    SkillEnchantment(
+        "VOI-FST-U-1",
+        "Swallow reaches up to 8 meters: the enemy is dragged to you, then struck",
+        3, "Item.Weapon.Fist, Element.Void, Slot.Ultimate",
+        (_flat("strike_drags_its_target_from_metres", 8),)),
+    SkillEnchantment(
+        "VOI-STF-H-1",
+        "Crush first drags every enemy within 5 meters to its point, but deals 20% less damage",
+        3, "Item.Weapon.Staff, Element.Void, Slot.Heavy",
+        (_flat("projectile_drags_first_within_metres", 5), *_less_damage(20))),
+    SkillEnchantment(
+        "VOI-WHP-U-1",
+        "Many Arms comes out of a point up to 10 meters away and drags everything there, not to you",
+        3, "Item.Weapon.Whip, Element.Void, Slot.Ultimate",
+        (_flat("strike_cast_at_aim_metres", 10),)),
+    SkillEnchantment(
+        "VOI-WHP-S-1",
+        "The arms of Snatch bring what they seize to your feet instead of to the point",
+        4, "Item.Weapon.Whip, Element.Void, Slot.Special",
+        (_flat("pulls_to_its_user", 1),)),
+    SkillEnchantment(
+        "VOI-HAM-P-1",
+        "When Weight ends, every enemy within 6 meters is dragged to your feet and knocked down for 1 second",
+        3, "Item.Weapon.Warhammer, Element.Void, Slot.Support",
+        (_flat("buff_end_drags_within_metres", 6), _flat("buff_end_knocks_down_seconds", 1))),
+    SkillEnchantment(
+        "VOI-HAM-S-1",
+        "Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a second",
+        4, "Item.Weapon.Warhammer, Element.Void, Slot.Special",
+        (_flat("ground_draws_metres_per_second", 1),)),
 )
 
 #: Every row this script writes, in the order it writes them.

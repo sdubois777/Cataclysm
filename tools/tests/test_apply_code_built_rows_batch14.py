@@ -5,7 +5,7 @@ repository's own workbook already holds what this script writes. That one still 
 row or cell this script wrote. Nothing runs the script again, so the tests that ran it on a copy were removed, by the
 owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE
 THIS FILE AS IT WAS BEFORE THAT; the removed tests are in git history. They were removed when
-`apply_void_skill_enchantments_batch1_2026_12_23` became the newest script in
+`apply_void_skill_enchantments_2026_12_23` became the newest script in
 `tools/tests/enchantment_scripts_in_order.py`, so this one is no longer the newest.
 
 WHAT IS HELD, as `test_apply_code_built_rows_batch13.py` held its seven before it stopped being the newest. The

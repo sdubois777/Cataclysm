@@ -1,15 +1,16 @@
-"""`tools/apply_void_skill_enchantments_batch1_2026_12_23.py`, run on copies of the real workbook.
+"""`tools/apply_void_skill_enchantments_2026_12_23.py`, run on copies of the real workbook.
 
 WHAT IS HELD, as `test_apply_code_built_rows_batch14.py` held its ten before it stopped being the newest. The repository's
-workbook holds the first six of the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
+workbook holds the first seventeen of the 59 enchantments for single Void skills that the owner approved on 2026-12-23. Taken out
 by the script's own `take_out`, `--check` reports work pending and writes nothing; a run writes them back, reproducing the
 repository's two sheets value for value; a second run writes nothing; a cell holding some third value is refused with nothing
-saved; rows moved by another branch are still found by their keys. And the seven effect rows are written out below, each
-flat, scoped to its one skill, at the pool's weights; one has a condition.
+saved; rows moved by another branch are still found by their keys. And the 26 effect rows are written out below, each
+scoped to its one skill, at the pool's weights; one has a condition and Crush's two of less damage are not flat.
 
 THE STATS ARE THE GAME'S. Each row's stat is named in game code outside the tests (`TEXT("<stat>")` in a `.cpp`), so a row
-naming a stat the game was renamed away from fails here, not silently in play. The Unreal group
-`Cataclysm.VoidSkillEnchantment.` wears each of the six from the generated table and uses the skill.
+naming a stat the game was renamed away from fails here, not silently in play. The Unreal groups
+`Cataclysm.VoidSkillEnchantment.` and `Cataclysm.VoidDragEnchantment.` wear each of them from the generated table and use the
+skill.
 
 THE SCOPE TEST READS THE SCOPE FROM THE SCRIPT, not from a tag list of its own, so a change to the script's scope reaches it.
 
@@ -32,7 +33,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
-import apply_void_skill_enchantments_batch1_2026_12_23 as script  # noqa: E402
+import apply_void_skill_enchantments_2026_12_23 as script  # noqa: E402
 from apply_skill_enchantments_2026_12_04 import POSITIVES, WEIGHT  # noqa: E402
 from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
@@ -44,6 +45,17 @@ SKILLS = (
     'Anchor',
     'Pounce',
     'Rip Away',
+    'Collapse',
+    'Dark Star',
+    'Dark Star',
+    'Vanishing Point',
+    'Beckon',
+    'Swallow',
+    'Crush',
+    'Many Arms',
+    'Snatch',
+    'Weight',
+    'Dent',
 )
 
 
@@ -79,7 +91,7 @@ def _values(path: pathlib.Path, name: str) -> list[tuple]:
     return rows
 
 
-def test_the_repository_holds_the_six():
+def test_the_repository_holds_them():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
 
 
@@ -110,7 +122,7 @@ def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out)
     before = taken_out.read_bytes()
     assert script.main(["--workbook", str(taken_out)]) == 2
     assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="VOI-FST-S-1 weight is 9"):
+    with pytest.raises(script.RulingError, match="VOI-HAM-S-1 weight is 9"):
         script.apply(taken_out)
 
 
@@ -128,9 +140,9 @@ def test_take_out_refuses_a_copy_that_does_not_hold_them(taken_out):
         script.take_out(taken_out)
 
 
-def test_the_seven_effect_rows_are_written_as_ruled(taken_out):
-    """Written out, so a change to a stat, a figure, the kind, the condition or a tag shows here. No action, no tag row,
-    all flat."""
+def test_the_effect_rows_are_written_as_ruled(taken_out):
+    """Written out, so a change to a stat, a figure, the kind, the condition or a tag shows here. No action and no
+    tag row."""
     assert script.main(["--workbook", str(taken_out)]) == 0
     book = openpyxl.load_workbook(taken_out, read_only=True)
     rows = list(book["Enchantment Effects"].iter_rows(values_only=True))
@@ -152,8 +164,27 @@ def test_the_seven_effect_rows_are_written_as_ruled(taken_out):
         (4, "movement_leap_chain_leaps", "flat", 2, 2, "Item.Weapon.Fist, Element.Void, Slot.Movement", None,
          None),  # VOI-FST-M-1
         (5, "madness_chance", "flat", 100, 100, "Item.Weapon.Fist, Element.Void, Slot.Special", None, None),  # VOI-FST-S-1
+        (6, "leaves_a_hole_seconds", "flat", 4, 4, "Item.Weapon.Greatsword, Element.Void, Slot.Ultimate", None, None),  # VOI-GS-U-1
+        (6, "hole_draws_within_metres", "flat", 8, 8, "Item.Weapon.Greatsword, Element.Void, Slot.Ultimate", None, None),  # VOI-GS-U-1
+        (6, "hole_draws_metres_per_second", "flat", 2, 2, "Item.Weapon.Greatsword, Element.Void, Slot.Ultimate", None, None),  # VOI-GS-U-1
+        (7, "pulls_to_where_it_bursts", "flat", 1, 1, "Item.Weapon.Greatsword, Element.Void, Slot.Special", None, None),  # VOI-GS-S-1
+        (8, "hangs_before_it_bursts_seconds", "flat", 3, 3, "Item.Weapon.Greatsword, Element.Void, Slot.Special", None, None),  # VOI-GS-S-2
+        (8, "hole_draws_within_metres", "flat", 5, 5, "Item.Weapon.Greatsword, Element.Void, Slot.Special", None, None),  # VOI-GS-S-2
+        (8, "hole_draws_metres_per_second", "flat", 1.5, 1.5, "Item.Weapon.Greatsword, Element.Void, Slot.Special", None, None),  # VOI-GS-S-2
+        (9, "pulls_to_its_arrival", "flat", 1, 1, "Item.Weapon.Spear, Element.Void, Slot.Movement", None, None),  # VOI-SPR-M-1
+        (10, "strike_drags_the_splintered_within_metres", "flat", 10, 10, "Item.Weapon.Fist, Element.Void, Slot.Heavy", None, None),  # VOI-FST-H-2
+        (10, "strike_drags_the_splintered_metres", "flat", 2, 2, "Item.Weapon.Fist, Element.Void, Slot.Heavy", None, None),  # VOI-FST-H-2
+        (11, "strike_drags_its_target_from_metres", "flat", 8, 8, "Item.Weapon.Fist, Element.Void, Slot.Ultimate", None, None),  # VOI-FST-U-1
+        (12, "projectile_drags_first_within_metres", "flat", 5, 5, "Item.Weapon.Staff, Element.Void, Slot.Heavy", None, None),  # VOI-STF-H-1
+        (12, "attack_damage", "more", -20, -20, "Item.Weapon.Staff, Element.Void, Slot.Heavy", None, None),  # VOI-STF-H-1
+        (12, "spell_damage", "more", -20, -20, "Item.Weapon.Staff, Element.Void, Slot.Heavy", None, None),  # VOI-STF-H-1
+        (13, "strike_cast_at_aim_metres", "flat", 10, 10, "Item.Weapon.Whip, Element.Void, Slot.Ultimate", None, None),  # VOI-WHP-U-1
+        (14, "pulls_to_its_user", "flat", 1, 1, "Item.Weapon.Whip, Element.Void, Slot.Special", None, None),  # VOI-WHP-S-1
+        (15, "buff_end_drags_within_metres", "flat", 6, 6, "Item.Weapon.Warhammer, Element.Void, Slot.Support", None, None),  # VOI-HAM-P-1
+        (15, "buff_end_knocks_down_seconds", "flat", 1, 1, "Item.Weapon.Warhammer, Element.Void, Slot.Support", None, None),  # VOI-HAM-P-1
+        (16, "ground_draws_metres_per_second", "flat", 1, 1, "Item.Weapon.Warhammer, Element.Void, Slot.Special", None, None),  # VOI-HAM-S-1
     ]
-    # EVERY OTHER CELL OF THE SEVEN IS EMPTY: no action, cooldown or tag is written.
+    # EVERY OTHER CELL OF THEM IS EMPTY: no action, cooldown or tag is written.
     assert [name for row in own for name, index in headers.items() if name not in stated and row[index] is not None] == []
 
 
@@ -180,8 +211,8 @@ def test_each_stat_is_named_in_game_code(stat):
 
 
 def test_they_are_the_pool_s_sentences_and_weights():
-    """`docs/Skill_Enchantments.md` gives each of the six this sentence and its "Wt"."""
-    assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [4, 3, 2, 4, 2, 3]
+    """`docs/Skill_Enchantments.md` gives each of them this sentence and its "Wt"."""
+    assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [4, 3, 2, 4, 2, 3, 3, 4, 2, 4, 3, 3, 3, 3, 4, 3, 4]
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
     for each in script.SKILL_ENCHANTMENTS:
         (line,) = [one for one in pool.splitlines() if one.startswith(f"| {each.pool_id} |")]

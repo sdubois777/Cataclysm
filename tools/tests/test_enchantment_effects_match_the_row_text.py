@@ -461,6 +461,12 @@ COMPLEMENT_STATS: set[str] = {"healing_ceiling_reduction",
 #: so 100 is all of it. The same reasoning as "immune" above, on one stat.
 STATED_BY_WORD: dict[str, dict[str, float]] = {
     "immune_to_crowd_control": {"immune": 1.0},
+    # THREE THAT SAY WHERE A VOID SKILL'S PULL GOES, 2026-12-23, each on or off: "drags enemies to its own center" (VOI-GS-S-1),
+    # "drags the enemies it strikes to where you arrive" (VOI-SPR-M-1), "bring what they seize to your feet" (VOI-WHP-S-1). The
+    # first rows of each stat; one word on one stat each.
+    "pulls_to_where_it_bursts": {"center": 1.0},
+    "pulls_to_its_arrival": {"arrive": 1.0},
+    "pulls_to_its_user": {"feet": 1.0},
     # AND TWO MORE ON OR OFF, 2026-12-12: "FARTHEST" IS 1 ON `projectile_hooks_furthest`, for "Your Gallows Chain hooks
     # the farthest enemy within 14 meters instead of the first" (DTH-WHP-S-7), and "FORTH" IS 1 ON
     # `projectile_glances_between_first_two`, for "Your Carom glances back and forth between the first two enemies it
@@ -1417,10 +1423,10 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
 #: AND 1048 OVER THE SAME 828 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): the two Fervour decay enchantments gain a row for
 #: its kind of decay, hunger.
-#: AND 1055 OVER 834 SINCE THE FIRST SIX ENCHANTMENTS FOR SINGLE VOID SKILLS
-#: (`tools/apply_void_skill_enchantments_batch1_2026_12_23.py`, 2026-12-23): one effect row each but Pounce's two.
-AUTHORED_ROWS = 1055
-AUTHORED_ENCHANTMENTS = 834
+#: AND 1074 OVER 845 SINCE THE FIRST SEVENTEEN ENCHANTMENTS FOR SINGLE VOID SKILLS
+#: (`tools/apply_void_skill_enchantments_2026_12_23.py`, 2026-12-23): 26 effect rows.
+AUTHORED_ROWS = 1074
+AUTHORED_ENCHANTMENTS = 845
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1964,7 +1970,7 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # Fervour of one": one more Reaper shares what one would reserve, so the two together reserve exactly that.
     ("Positive_Your_Shield_Charge_turns_to_follow_your_aim_as_i", "skill_range", 40.0),
     ("Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of", "summon_reserve_shared_with", 1.0),
-    # TWO OF THE FIRST SIX FOR SINGLE VOID SKILLS, 2026-12-23, whose sentences the owner approved word for word. "Comes back" is
+    # TWO OF THOSE FOR SINGLE VOID SKILLS, 2026-12-23, whose sentences the owner approved word for word. "Comes back" is
     # `shape_returns`' 1, on or off, as Thrown Axe's "returns" is. "The enemy goes mad" states no chance, so it happens every
     # time, as Mercy Stroke's "kills outright" does: a chance of 100.
     ("Positive_Lance_of_Nothing_turns_at_its_end_and_comes_back", "shape_returns", 1.0),

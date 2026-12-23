@@ -2,10 +2,10 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first six are written
+## 2026-12-23 — 59 enchantments for single Void skills are approved, and the first seventeen are written
 
-**SAID FIRST.** Six of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 53 need code and are
-not in the game.
+**SAID FIRST.** Seventeen of the 59 are written, and nobody has played them. THEIR UNREAL TESTS HAVE NOT RUN YET. The other 42 are not in
+the game.
 
 **THE OWNER, 2026-12-23**, after reading all 59 lines with three questions: "void enchantments looks good". No line was
 changed, so the recommendation on each question stands: Under Its Skin's steering of the enemy is built, last of all; Dread
@@ -24,11 +24,33 @@ the session that wrote the lines and accepted by the coordinating session.
 | Pounce | leaps on twice, and each landing holds | `movement_leap_chain_reach_metres` 8, `movement_leap_chain_leaps` 2 | each at 70% of the first, in the code |
 | Rip Away | the enemy goes mad | `madness_chance` 100 | 5 seconds between two madnesses, and no Boss |
 
-**THE NUMBERS** are first guesses. No number of these six is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
-could be read, and none of these six comes from it.
+**ELEVEN MORE DRAG FARTHER, OR TO ANOTHER PLACE.** Each has new code but Many Arms', which has half of it. The places and limits not
+in the sentences are the session's judgements; the coordinating session accepted those on Dark Star and Swallow the same day.
 
-**TESTS.** `Cataclysm.VoidSkillEnchantment.` wears each of the six from the game's own table, uses the skill, and has the same
-use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments_batch1.py` holds the workbook rows. The
+| Skill | What it does | Stat |
+|---|---|---|
+| Collapse | a hole that draws for 4 seconds and deals no damage | `leaves_a_hole_seconds`, `hole_draws_within_metres`, `hole_draws_metres_per_second` |
+| Dark Star | drags the whole way to its own center, not 3 meters | `pulls_to_where_it_bursts` |
+| Dark Star | hangs for 3 seconds and draws, then bursts; its use ends as it leaves the hand, so two can hang at once | `hangs_before_it_bursts_seconds` and the two of a hole |
+| Vanishing Point | drags to where its user arrives | `pulls_to_its_arrival` |
+| Beckon | drags the splintered 2 meters, but not the enemy it strikes | `strike_drags_the_splintered_within_metres`, `strike_drags_the_splintered_metres` |
+| Swallow | when nobody is within its own reach, takes the nearest enemy in its arc within 8 meters; a Boss is struck where it stands | `strike_drags_its_target_from_metres` |
+| Crush | drags first, for 20% less damage | `projectile_drags_first_within_metres` |
+| Many Arms | at a point; the pull goes there too | `strike_cast_at_aim_metres`, as Warlord's Decree |
+| Snatch | brings them to its user | `pulls_to_its_user` |
+| Weight | drags and knocks down when it runs out or is used again, not at its user's death; a Boss is dragged and not knocked down | `buff_end_drags_within_metres`, `buff_end_knocks_down_seconds` |
+| Dent | its ground draws inward | `ground_draws_metres_per_second` |
+
+**WHAT COUNTS FOR THE RULE OF FIVE SECONDS.** Each drag that happens at once does, so the same enemy dragged again within five seconds
+goes half as far. Ground that draws steadily (Collapse's hole, Dark Star's while it hangs, Dent's) does not, as Gravity Well's does
+not. None of the distances grows with area of effect. The Singularity's
+Inversion turns those of Beckon and Weight into pushes, and not those of Swallow, Crush and Snatch, which pull before they strike.
+
+**THE NUMBERS** are first guesses. No number of these seventeen is a range. **RESEARCH WAS THIN:** only a page about Diablo III's Black Hole
+could be read, and none of these seventeen comes from it.
+
+**TESTS.** `Cataclysm.VoidSkillEnchantment.` and `Cataclysm.VoidDragEnchantment.` wear each of them from the game's own table, use
+the skill, and have the same use without the enchantment beside it. `tools/tests/test_apply_void_skill_enchantments.py` holds the workbook rows. The
 fighter and the creature of the Void skills' tests moved to `CataclysmVoidSkillFixture.h`, unchanged, so that both files use
 them.
 
