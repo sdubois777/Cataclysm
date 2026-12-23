@@ -2,14 +2,16 @@
 the slag of the Greataxe's Molten Cleave
 and its burnt floor.
 
-    python tools/ground_pictures.py <folder outside the repository>
+    python tools/ground_pictures.py <folder outside the repository> [<folder with the pictures made from models>]
 
-Made by our own arithmetic, the same picture every time. `generate_ground_looks.py` runs this and imports them; run it by hand to see
+Made by our own arithmetic, the same picture every time. Pit, bowl and cracks MADE FROM MODELS take the place of these where
+`CATACLYSM_GROUND_PICTURES` names their folder: `packed` puts them into the same form. `generate_ground_looks.py` runs this and imports them; run it by hand to see
 `preview.png`, how each looks from the game's camera, without Unreal.
 
 Two pictures of each, and the broken ground's edge lies at 0.8 of half their width.
-_A: R how deep (0 the floor, 1 the bottom), G what glows, B the stone's own shade, A how much of the floor is replaced.
-_B: R and G the slope of R along x and y (0.5 is level, the full range is +-8 a radius), B how open to the light.
+_A: R how deep (0 the floor, 1 the bottom), G what glows, B when it gives way (0 first, 1 last), A how much of the floor is replaced.
+_B: R and G the slope of R along x and y (0.5 is level, the full range is +-8 a radius), B how open to the light, A where the old floor's
+top is still whole.
 T_Ground_Rock is the surface of the rocks (`ground_rocks.py` is their shape): see `rock`.
 """
 import pathlib
@@ -44,14 +46,21 @@ def grid(size):
     return np.meshgrid(line, line)
 
 
+def falls(size):
+    """THE HEAT LIES WHERE THE BLOW CAME DOWN: all of it there, a half at half the radius, none at the rim."""
+    x, y = grid(size)
+    return np.interp(np.hypot(x, y), (0, 0.5, 0.75, 0.95), (1.0, 0.6, 0.15, 0.0))
+
+
 def finished(depth, glow, shade, cover, size):
     """The two pictures of one height, with its slopes and how much light falls into it."""
     k = size // 1024
     depth = blur(blur(depth, 2), 1)
     gy, gx = np.gradient(depth, 2 * REACH / size)
     open_ = np.clip(1 - 2.4 * np.clip(depth - blur(depth, 22 * k), 0, 1) - 1.6 * np.clip(depth - blur(depth, 7 * k), 0, 1), 0, 1)
-    a = np.stack([depth, glow, shade, blur(cover, 1)], -1)
-    b = np.stack([gx / 16 + 0.5, gy / 16 + 0.5, open_, np.ones_like(depth)], -1)
+    x, y = grid(size)
+    a = np.stack([depth, glow, np.clip(np.hypot(x, y), 0, 1), blur(cover, 1)], -1)
+    b = np.stack([gx / 16 + 0.5, gy / 16 + 0.5, open_, np.zeros_like(depth)], -1)
     return np.clip(a, 0, 1), np.clip(b, 0, 1)
 
 
@@ -122,7 +131,7 @@ def slabs(seed, size, gap, fall, holes, lean, ledge, sink, rings):
     # NOTHING REACHES THE PICTURE'S BORDER.
     inside = smooth(1.21, 1.12, r)
     cover = inside * np.clip(np.maximum(open_gap * smooth(1.22, 1.02, r), fell[first] * 1.0), 0, 1)
-    return finished(depth * inside, glow * inside, shade, cover, size)
+    return finished(depth * inside, glow * inside * falls(size), shade, cover, size)
 
 
 def jagged(rng, a, b, times, throw):
@@ -176,7 +185,7 @@ def crack(seed=5, size=1024):
     glow = 0.95 * edge * (0.75 + 0.9 * (grain - 0.4)) + 0.7 * embers
     cover = np.maximum(smooth(-0.008, 0.006, into), 0.62 * lip)
     shade = np.clip(0.45 + 0.7 * (grain - 0.5), 0, 1)
-    return finished(depth * inside, np.clip(glow, 0, 1) * inside, shade, cover * inside, size)
+    return finished(depth * inside, np.clip(glow, 0, 1) * inside * falls(size), shade, cover * inside, size)
 
 
 def slag(seed=13, size=1024):
@@ -271,9 +280,26 @@ def rock(seed=21, size=512):
     return np.stack([high, crack_near, light, np.ones_like(high)], -1).astype(np.float32)
 
 
+#: The pictures made from models, and the look each is for. The broken ground's edge lies at 0.8 of half their width as well.
+FROM_MODELS = {"crater": "Pit", "bowl": "Bowl", "crack_1": "Crack", "crack_2": "Crack_2", "crack_3": "Crack_3"}
+
+
+def packed(source, folder):
+    """The pictures made from models, put into the form above. Theirs: _H the depth in 16 bit; _A when each slab gives way, heat, shade, cover;
+    _B the slopes, the light, the old floor's top."""
+    source, folder = pathlib.Path(source), pathlib.Path(folder)
+    for theirs, ours in FROM_MODELS.items():
+        depth = np.asarray(Image.open(source / f"{theirs}_H.png")).astype(np.float32) / 65535
+        a = np.asarray(Image.open(source / f"{theirs}_A.png").convert("RGBA"))
+        eight = (depth * 255 + 0.5).astype(np.uint8)
+        Image.fromarray(np.dstack([eight, a[..., 1], a[..., 0], a[..., 3]]), "RGBA").save(folder / f"T_Ground_{ours}_A.png")
+        Image.open(source / f"{theirs}_B.png").convert("RGBA").save(folder / f"T_Ground_{ours}_B.png")
+
+
 def everything():
     """Each look's name, its two pictures, its radius and depth in play."""
     return {"Pit": (*slabs(**PIT), 500.0, 80.0), "Bowl": (*slabs(**BOWL), 1200.0, 110.0), "Crack": (*crack(), 200.0, 60.0),
+            "Crack_2": (*crack(6), 200.0, 60.0), "Crack_3": (*crack(7), 200.0, 60.0),
             "Slag": (*slag(), 500.0, 25.0), "Burnt": (*burnt(), 500.0, 6.0)}
 
 
@@ -335,6 +361,8 @@ def blocks(level):
 
 if __name__ == "__main__":
     looks = write(sys.argv[1])
+    if len(sys.argv) > 2:
+        packed(sys.argv[2], sys.argv[1])
     rows = [np.hstack([seen(a, b, blocks(level), radius=radius, deep=deep, wide=620, high=400) for a, b, radius, deep in looks.values()])
             for level in (0.45, 0.07)]
     Image.fromarray((np.vstack(rows) * 255).astype(np.uint8)).save(pathlib.Path(sys.argv[1]) / "preview.png")

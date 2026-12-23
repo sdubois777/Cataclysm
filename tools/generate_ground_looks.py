@@ -12,7 +12,6 @@ told to them each frame.
 """
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,26 +29,28 @@ ROCK = "T_Ground_Rock"
 #: The lava of Infernal Plunge fills the same broken pit.
 SAME_PICTURE = {"Lava": "Pit"}
 #: What `CataclysmGroundLook.cpp` sets. `Spread` is how long the break takes to reach the edge, `Steps` how finely the sight is followed.
-SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0, "Lava": 0.0,
+SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "HotAt": 0.0, "ClosesAt": NEVER, "Turn": 0.0, "Spread": 0.12, "Steps": 32.0, "Lava": 0.0,
            "Char": 0.0, "Stays": 0.14, "Cools": 1.0, "Even": 0.0, "Shines": 1.0}
 #: `Char` blackens the broken stone. `Stays` is what is left of the heat for as long as the ground is open, `Cools` how fast it gets there.
-#: `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
+#: `HotAt`: when a later blow made it hot again. `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
 #: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
 LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0},
+         "Crack_2": {"Spread": 0.1, "Steps": 20.0}, "Crack_3": {"Spread": 0.1, "Steps": 20.0},
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
          "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
 GROUND = """
-float Age = max(Now - BornAt, 0), Closing = Now - ClosesAt;
+float Age = max(Now - BornAt, 0), Closing = Now - ClosesAt, Burns = max(Now - max(BornAt, HotAt), 0);
 float Grow = 1.7 * saturate(Age / Spread);
 Cover = 0; N = float3(0, 0, 1); Glow = 0;
 float Out = length(UV - 0.5) / 0.4;
 if (Out > Grow || Out > 1.56) return 0;
-// IT CLOSES FROM THE RIM TO THE MIDDLE, each crack narrowing until it is shut: the depth is taken away, never the cover.
-float Shut = smoothstep(0.0, 0.75, Closing - 0.55 * (1 - saturate(Out)));
+// EVERY SLAB HAS ITS TURN, `Order`: it gives way within a tenth of a second when the break reaches it, from the middle outward, and rises
+// again when its turn comes, from the rim inward.
+#define GONE(Order) (saturate((Age + 0.02 - (Order) * Spread) * 9) * saturate(1 - (Closing - 0.9 * (1 - (Order))) * 2.8))
 // THE DECAL'S AXES, turned round by `Turn`, lie along the floor.
 float2 Across = float2(cos(Turn), sin(Turn)), Down = float2(-Across.y, Across.x);
-float Deep = DepthCm * max(0.02, smoothstep(-0.05, 0.16, Age));
+float Deep = DepthCm;
 float2 Along = -V.xy / max(V.z, 0.25) * Deep / (2.5 * RadiusCm);
 float2 Shift = float2(dot(Along, Across), dot(Along, Down));
 // LAVA RISES FROM THE BOTTOM and stands level: the sight goes no deeper than it. When the ground closes it sinks away.
@@ -59,17 +60,19 @@ float Before = 0, After = 1;
 [loop] for (int i = 1; i <= int(Steps); ++i)
 {
     float At = i / Steps;
-    if (min(A.SampleLevel(ASampler, UV + Shift * At, 0).r - Shut, Level) <= At) { After = At; break; }
+    float4 Here = A.SampleLevel(ASampler, UV + Shift * At, 0);
+    if (min(Here.r * GONE(Here.b), Level) <= At) { After = At; break; }
     Before = At;
 }
 [loop] for (int k = 0; k < 5; ++k)
 {
     float Mid = 0.5 * (Before + After);
-    if (min(A.SampleLevel(ASampler, UV + Shift * Mid, 0).r - Shut, Level) <= Mid) After = Mid; else Before = Mid;
+    float4 Here = A.SampleLevel(ASampler, UV + Shift * Mid, 0);
+    if (min(Here.r * GONE(Here.b), Level) <= Mid) After = Mid; else Before = Mid;
 }
 float2 Q = UV + Shift * After;
 float4 a = A.SampleLevel(ASampler, Q, 0), b = B.SampleLevel(BSampler, Q, 0);
-float Low = a.r, High = saturate(a.r - Shut), Still = 1 - Shut;
+float Still = GONE(a.b), Low = a.r, High = a.r * Still, Top = b.a;
 float Front = 1 - smoothstep(Grow - 0.18, Grow, Out);
 // THE STONE'S OWN SURFACE, 90 cm across and once more 40: broken faces are rough, and no two are lit alike.
 float2 W = Q * RadiusCm / 150;
@@ -78,26 +81,28 @@ float4 q = Crust.SampleLevel(CrustSampler, Fine, 1), q2 = Crust.SampleLevel(Crus
 const float Aside = 0.006;
 float2 Rough = float2(Crust.SampleLevel(CrustSampler, Fine + float2(Aside, 0), 1).r - q.r, Crust.SampleLevel(CrustSampler, Fine + float2(0, Aside), 1).r - q.r) * 4.5
     + float2(Crust.SampleLevel(CrustSampler, Finer + float2(Aside, 0), 1).r - q2.r, Crust.SampleLevel(CrustSampler, Finer + float2(0, Aside), 1).r - q2.r) * 3;
-// THE HEAT LIES DEEP: none in the upper half of a wall, all of it where the blow came down, a half at half the radius, none at the rim.
-float Falls = Even > 0 ? 1 : (Out < 0.5 ? lerp(1.0, 0.6, Out / 0.5) : (Out < 0.75 ? lerp(0.6, 0.15, (Out - 0.5) / 0.25) : lerp(0.15, 0.0, saturate((Out - 0.75) / 0.2))));
+// THE HEAT LIES DEEP: none in the upper half of a wall. That it is strongest where the blow came down is in the pictures.
 float Lot = Noise.SampleLevel(NoiseSampler, Q * 3.1 + Turn, 0).r;
-float Heat = saturate(pow(a.g, 1.2) * 1.2) * lerp(smoothstep(0.35, 0.8, Low), 1, Even) * Falls;
+float Heat = saturate(pow(a.g, 1.2) * 1.2) * lerp(smoothstep(0.2, 0.55, Low), 1, Even);
 // A CRUST GROWS OVER IT within half a second; what stays open are thin uneven veins.
 float Veins = smoothstep(0.10, 0.65, q.g) * (0.45 + 0.8 * Lot) + 0.6 * smoothstep(0.25, 0.85, q2.g) * smoothstep(0.4, 0.7, Lot) + 0.10 * (1.1 - q.b);
-float Bare = lerp(1, saturate(Veins), smoothstep(0.08, 0.45, Age));
+float Bare = lerp(1, saturate(Veins), smoothstep(0.08, 0.45, Burns));
 // IT COOLS: about a half after 0.4 seconds, a third after one, a twentieth after three; from its edges inward, and each place at its own speed.
-float s = max(Age - 0.1, 0) * (0.7 + 0.7 * Lot) * (1.5 - 0.6 * Heat) * Cools;
+float s = max(Burns - 0.1, 0) * (0.7 + 0.7 * Lot) * (1.5 - 0.6 * Heat) * Cools;
 float Alive = 1 - smoothstep(0.0, 0.7, Closing);
 float Left = max(exp(-0.35 * s) / (1 + 2 * s), Stays * (1 - 0.8 * smoothstep(0.15, 0.7, Out) * (1 - Even))) * (0.9 + 0.1 * sin(Now * (2.0 + 2.5 * Lot) + Lot * 40)) * Alive;
 float T = Heat * Bare * Left;
 // WHAT THE MELT LIGHTS AND CHARS, 40 cm round it: the picture of the heat once more, small and soft.
-float Around = saturate((A.SampleLevel(ASampler, Q, 4.6).g + A.SampleLevel(ASampler, Q, 5.6).g) * 1.6) * Falls * (Even > 0 ? 0.6 : 1);
+float Wide, High_;
+A.GetDimensions(Wide, High_);
+float Soft = 4.6 + log2(Wide / 1024);
+float Around = saturate((A.SampleLevel(ASampler, Q, Soft).g + A.SampleLevel(ASampler, Q, Soft + 1).g) * 1.6) * (Even > 0 ? 0.6 : 1);
 float Soot = 0.72 * smoothstep(0.03, 0.45, Around) * smoothstep(0.0, 0.2, Age) * (1 - smoothstep(1.5, 3.3, Closing));
-float Own = a.a * lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)) * Still;
-float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - 0.85 * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a), Still);
+float Own = a.a * lerp(lerp(0.38, 0.9, smoothstep(0.04, 0.35, High)), 0.22, Top) * saturate(Still * 3);
+float Dim = lerp(1, (0.14 + 0.86 * b.b) * (1 - lerp(0.85, 0.4, Top) * smoothstep(0.12, 0.92, High)) * (1 - 0.28 * a.a), Still);
 Dim = lerp(1, Dim, saturate(a.a * 1.5));
 // THE FLOOR'S OWN COLOUR SHOWS THROUGH, darker; the broken stone is a plain dark grey, hardly warmer.
-float Light = (0.25 + 1.25 * a.b) * (0.35 + 0.95 * q.b * (0.55 + 0.45 * q2.b));
+float Light = (0.6 + 0.6 * Lot) * (0.35 + 0.95 * q.b * (0.55 + 0.45 * q2.b));
 float3 Stone = float3(0.088, 0.083, 0.078) * Light * (1 - Char) * (1 - 0.8 * Soot);
 Cover = 1 - (1 - Own) * (1 - Soot) * Dim;
 float3 Base = (Stone * Own * Dim + float3(0.006, 0.005, 0.005) * (1 - Own) * Soot) / max(Cover, 0.001);
@@ -200,14 +205,11 @@ def replace(path: str) -> None:
 def pictures() -> dict[str, unreal.Texture2D]:
     folder = pathlib.Path(tempfile.mkdtemp(prefix="ground_"))
     # BY THE PYTHON OF THIS MACHINE: the editor's own has neither numpy nor Pillow.
-    made = subprocess.run(["python", str(pathlib.Path(__file__).with_name("ground_pictures.py")), str(folder)], capture_output=True,
-                          text=True, check=False)
+    from_models = [os.environ["CATACLYSM_GROUND_PICTURES"]] if os.environ.get("CATACLYSM_GROUND_PICTURES") else []
+    made = subprocess.run(["python", str(pathlib.Path(__file__).with_name("ground_pictures.py")), str(folder), *from_models],
+                          capture_output=True, text=True, check=False)
     if made.returncode:
         fx.stop(f"the pictures were not made: {made.stderr[-600:]}")
-    # PICTURES MADE ELSEWHERE take the place of these, where there are some.
-    for own in sorted(pathlib.Path(os.environ.get("CATACLYSM_GROUND_PICTURES", folder)).glob("T_Ground_*.png")):
-        if own.parent != folder:
-            shutil.copy(own, folder / own.name)
     names = [f"T_Ground_{look}_{letter}" for look in LOOKS if look not in SAME_PICTURE for letter in "AB"] + [ROCK]
     tasks = []
     for name in names:

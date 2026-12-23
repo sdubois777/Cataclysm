@@ -8,6 +8,8 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr const TCHAR* Pit = TEXT("/Game/Effects/Materials/MI_FX_Ground_Pit.MI_FX_Ground_Pit");
 	constexpr const TCHAR* Bowl = TEXT("/Game/Effects/Materials/MI_FX_Ground_Bowl.MI_FX_Ground_Bowl");
 	constexpr const TCHAR* Split = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack.MI_FX_Ground_Crack");
+	constexpr const TCHAR* SplitTwo = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack_2.MI_FX_Ground_Crack_2");
+	constexpr const TCHAR* SplitThree = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack_3.MI_FX_Ground_Crack_3");
 	constexpr const TCHAR* Lava = TEXT("/Game/Effects/Materials/MI_FX_Ground_Lava.MI_FX_Ground_Lava");
 	constexpr const TCHAR* Slag = TEXT("/Game/Effects/Materials/MI_FX_Ground_Slag.MI_FX_Ground_Slag");
 	constexpr const TCHAR* Burnt = TEXT("/Game/Effects/Materials/MI_FX_Ground_Burnt.MI_FX_Ground_Burnt");
@@ -25,9 +27,9 @@ namespace CataclysmGroundLooksDemonicFile
 	constexpr FCataclysmGroundLookRow DemonicRows[] = {
 		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 36, 0.0f, 0.0f},
 		{TEXT("Demonic_Warhammer_Ultimate"), Bowl, 110.0f, 60, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f},
+		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Warhammer_Special"), nullptr, 0.0f, 0, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 9, 150.0f, 2.5f},
+		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 9, 150.0f, 2.5f, nullptr, false, {SplitTwo, SplitThree}},
 		// NO STONES FLY: "rocks only for the Warhammer" (the approved page).
 		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 0, 0.0f, 0.0f, LavaBubbles},
 		{TEXT("Demonic_Greataxe_Heavy"), Slag, 25.0f, 0, 0.0f, 0.0f, LavaBubbles},

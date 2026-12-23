@@ -46,6 +46,12 @@ struct FCataclysmGroundLookRow
 	/** Under a line: several side by side along it, and not one as large as the whole line. */
 	bool bOneAfterAnother = false;
 
+	/**
+	 * Other pictures of the same break, or null. Each time one of them all is drawn at random. A break that has some is a crack, and a blow
+	 * into one that is still open opens that one further instead of laying another over it.
+	 */
+	const TCHAR* Others[2] = {nullptr, nullptr};
+
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
 };
@@ -101,6 +107,12 @@ public:
 	 *  over it: `ClosingSeconds` in all. Then it is gone. */
 	void Close();
 
+	/** A later blow into it: hot again, a little deeper, and as large as both reach. It then closes when the last of them ends. */
+	void StrikeAgain(const FVector& OnTheFloor, float RadiusCm);
+
+	/** How many blows hold it open. */
+	int32 HeldOpenBy() const { return Holds; }
+
 	bool IsClosing() const { return bClosing; }
 	const UDecalComponent* Broken() const { return Decal; }
 	int32 RockCount() const;
@@ -142,6 +154,10 @@ private:
 		float RadiusCm;
 	};
 	TArray<FSettles> Settles;
+
+	/** Whose skill broke it: another's blow opens its own. */
+	TWeakObjectPtr<AActor> BrokenBy;
+	int32 Holds = 1;
 
 	bool bClosing = false;
 };

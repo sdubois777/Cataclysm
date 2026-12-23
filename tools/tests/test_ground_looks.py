@@ -9,6 +9,7 @@ import re
 import sys
 
 import numpy as np
+from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -33,7 +34,7 @@ def test_the_game_places_only_what_the_script_builds():
 
 def test_every_number_the_game_sets_is_one_the_materials_read():
     told = set(re.findall(r'(?:ParameterValue\(TEXT\(|const FName \w+\(TEXT\()"(\w+)"', PLACED))
-    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "ClosesAt", "Fire"}
+    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire"}
     scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE | re.DOTALL)[1]))
     assert told - {"Fire"} <= scalars and 'parameter_name="Fire"' in SCRIPT
 
@@ -48,6 +49,21 @@ def test_a_crack_fills_its_circle_and_nothing_reaches_the_pictures_border():
     assert 0.85 <= broken.max() <= 1.15
     assert ground_pictures.REACH == 1.25 and "PictureReach = 1.25f" in (
         ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmGroundLook.h").read_text(encoding="utf-8")
+
+
+def test_pictures_made_from_models_are_put_into_the_same_form(tmp_path):
+    """Depth, heat, when each slab gives way and the cover, in the order the material reads them (2026-12-23)."""
+    theirs, ours = tmp_path / "theirs", tmp_path / "ours"
+    theirs.mkdir()
+    ours.mkdir()
+    for name in ground_pictures.FROM_MODELS:
+        Image.fromarray(np.full((8, 8), 51 * 257, np.uint16)).save(theirs / f"{name}_H.png")
+        Image.fromarray(np.full((8, 8, 4), (10, 20, 30, 40), np.uint8), "RGBA").save(theirs / f"{name}_A.png")
+        Image.fromarray(np.full((8, 8, 4), (50, 60, 70, 80), np.uint8), "RGBA").save(theirs / f"{name}_B.png")
+    ground_pictures.packed(theirs, ours)
+    for look in ("Pit", "Bowl", "Crack", "Crack_2", "Crack_3"):
+        assert tuple(np.asarray(Image.open(ours / f"T_Ground_{look}_A.png"))[3, 3]) == (51, 20, 10, 40)
+        assert tuple(np.asarray(Image.open(ours / f"T_Ground_{look}_B.png"))[3, 3]) == (50, 60, 70, 80)
 
 
 def test_the_rocks_surface_repeats_without_a_seam():

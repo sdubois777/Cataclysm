@@ -170,6 +170,38 @@ bool FCataclysmGroundLookLineTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookAgainTest, "Cataclysm.GroundLook.ASecondBlowIntoAnOpenCrackOpensThatOneFurther",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Three stars on one place ran together into a coral. A blow beside it, or another user's, still breaks its own. */
+bool FCataclysmGroundLookAgainTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AActor* Other = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	const FName Row(TEXT("Demonic_Warhammer_Support"));
+	ACataclysmGroundLook* First = User ? ACataclysmGroundLook::Open(*User, Row, FVector::ZeroVector, 200.0f, Demonic) : nullptr;
+	if (!TestTrue(TEXT("set-up: a crack"), First && First->Broken() && Other))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**half a metre beside its middle it is the same crack**"),
+			 ACataclysmGroundLook::Open(*User, Row, FVector(50.0, 0.0, 0.0), 200.0f, Demonic) == First);
+	TestEqual(TEXT("AS LARGE AS BOTH REACH, so nobody trips over what is not drawn"), static_cast<float>(First->Broken()->DecalSize.Y),
+			  250.0f * ACataclysmGroundLook::PictureReach, 0.1f);
+	const ACataclysmGroundLook* Beside = ACataclysmGroundLook::Open(*User, Row, FVector(150.0, 0.0, 0.0), 200.0f, Demonic);
+	TestTrue(TEXT("farther away it is another"), Beside && Beside != First);
+	const ACataclysmGroundLook* Theirs = ACataclysmGroundLook::Open(*Other, Row, FVector::ZeroVector, 200.0f, Demonic);
+	TestTrue(TEXT("and so is another user's"), Theirs && Theirs != First);
+	First->Close();
+	TestFalse(TEXT("**the end of one blow's fissure leaves it open for the other**"), First->IsClosing());
+	First->Close();
+	TestTrue(TEXT("and the end of the last closes it"), First->IsClosing());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookLavaTest, "Cataclysm.GroundLook.LavaAndSlagLieWhereTheGroundBurnsAndCloseWithIt",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

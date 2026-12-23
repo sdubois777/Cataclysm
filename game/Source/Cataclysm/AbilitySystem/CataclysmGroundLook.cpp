@@ -17,6 +17,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 
 namespace CataclysmGroundLookFile
@@ -44,8 +45,12 @@ namespace CataclysmGroundLookFile
 	}
 
 	const FName BornAt(TEXT("BornAt"));
+	const FName HotAt(TEXT("HotAt"));
 	const FName ClosesAt(TEXT("ClosesAt"));
 	const FName Fire(TEXT("Fire"));
+
+	/** A blow this near to the middle of an open crack, as a share of its radius, falls into that crack. */
+	constexpr float SamePlaceShare = 0.35f;
 
 	/** Where the head of the hammer meets the floor, before the user. `NS_Molten_Demonic` starts from the same place. */
 	constexpr float StrikesAheadCm = 140.0f;
@@ -95,6 +100,13 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			Files.Add(Row->GroundSystem);
 		}
+		for (const TCHAR* Other : Row->Others)
+		{
+			if (Other)
+			{
+				Files.Add(Other);
+			}
+		}
 		Files.Add(Row->Parts->Settle);
 		if (!Row->Material || Row->Stones > 0)
 		{
@@ -129,6 +141,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::Make(AActor& User, FName SkillRow, c
 	if (Made)
 	{
 		Made->Look = RowFor(SkillRow);
+		Made->BrokenBy = &User;
 	}
 	return Made;
 }
@@ -137,6 +150,19 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 												 FName DamageType, TOptional<float> FacingDegrees)
 {
 	const FCataclysmGroundLookRow* Row = RowFor(SkillRow);
+	if (Row && Row->Others[0] && RadiusCm > 0.0f && User.GetWorld())
+	{
+		// NOT ANOTHER STAR ON THE SAME PLACE.
+		for (TActorIterator<ACataclysmGroundLook> It(User.GetWorld()); It; ++It)
+		{
+			if (It->Look == Row && !It->bClosing && It->Decal && It->BrokenBy == &User
+				&& FVector::Dist2D(It->GetActorLocation(), OnTheFloor) < CataclysmGroundLookFile::SamePlaceShare * RadiusCm)
+			{
+				It->StrikeAgain(OnTheFloor, RadiusCm);
+				return *It;
+			}
+		}
+	}
 	ACataclysmGroundLook* Made = Row && Row->Material && RadiusCm > 0.0f ? Make(User, SkillRow, OnTheFloor) : nullptr;
 	if (!Made)
 	{
@@ -148,7 +174,9 @@ ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, c
 	// EACH LIES ANOTHER WAY ROUND, so that two cracks side by side are not the same picture twice.
 	const float Turn = FacingDegrees.Get(FMath::FRandRange(0.0f, 360.0f));
 	Drawn->SetRelativeRotation(FRotator(-90.0f, Turn, 0.0f));
-	if (UMaterialInstanceDynamic* Paint = Made->Its(Row->Material, DamageType))
+	const int32 HowMany = 1 + (Row->Others[0] ? 1 : 0) + (Row->Others[1] ? 1 : 0);
+	const int32 Which = FMath::RandHelper(HowMany);
+	if (UMaterialInstanceDynamic* Paint = Made->Its(Which == 0 ? Row->Material : Row->Others[Which - 1], DamageType))
 	{
 		Paint->SetScalarParameterValue(TEXT("DepthCm"), Row->DepthCm);
 		Paint->SetScalarParameterValue(TEXT("RadiusCm"), RadiusCm);
@@ -404,9 +432,29 @@ int32 ACataclysmGroundLook::RockCount() const
 	return Count;
 }
 
+void ACataclysmGroundLook::StrikeAgain(const FVector& OnTheFloor, float RadiusCm)
+{
+	++Holds;
+	const float Was = static_cast<float>(Decal->DecalSize.Y) / PictureReach;
+	const float Now = FMath::Max(Was, static_cast<float>(FVector::Dist2D(GetActorLocation(), OnTheFloor)) + RadiusCm);
+	Decal->DecalSize = FVector(HalfThicknessCm, Now * PictureReach, Now * PictureReach);
+	Decal->MarkRenderStateDirty();
+	for (FSettles& One : Settles)
+	{
+		One.RadiusCm = Now;
+	}
+	for (UMaterialInstanceDynamic* Paint : Paints)
+	{
+		Paint->SetScalarParameterValue(CataclysmGroundLookFile::HotAt, static_cast<float>(GetWorld()->GetTimeSeconds()));
+		Paint->SetScalarParameterValue(TEXT("RadiusCm"), Now);
+		// A QUARTER DEEPER, once.
+		Paint->SetScalarParameterValue(TEXT("DepthCm"), Look->DepthCm * 1.25f);
+	}
+}
+
 void ACataclysmGroundLook::Close()
 {
-	if (bClosing)
+	if (bClosing || --Holds > 0)
 	{
 		return;
 	}
