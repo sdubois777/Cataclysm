@@ -25,7 +25,7 @@ MOUTH_MIDDLE = np.array((0.0, -7.0, 138.0))
 MOUTH_TILT = 44.0
 MOUTH_WIDE, MOUTH_HIGH = 23.0, 15.5
 #: The rings of teeth from the lip inward: how many, how deep below the lip, how long, and how much wider than high the ring is.
-TEETH = ((28, 1.0, 10.5, 1.5), (34, 4.6, 8.6, 1.5), (36, 8.6, 7.2, 1.5), (32, 12.4, 6.2, 1.5), (26, 16.0, 5.2, 1.45))
+TEETH = ((30, 1.0, 10.5, 1.5), (34, 4.6, 8.6, 1.5), (36, 8.6, 7.2, 1.5), (32, 12.4, 6.2, 1.5), (26, 16.0, 5.2, 1.45))
 
 
 def joints_from(path) -> dict[str, np.ndarray]:
@@ -66,6 +66,16 @@ class Piece:
     path: np.ndarray | None = None
     hung: list = field(default_factory=list)
     sway: float = 0.0
+
+
+def in_mouth(p):
+    """Whether a point of the skin lies on the lip or in the mouth, where neither an eye nor a tentacle may grow."""
+    out, back, side = mouth_axes()
+    off = np.asarray(p) - MOUTH_MIDDLE
+    if off @ out > -9:
+        return np.hypot(off @ side / MOUTH_WIDE, off @ back / MOUTH_HIGH) < 1.28
+    # DEEPER DOWN ONLY THE HOLLOW COUNTS: the creature's back lies behind it.
+    return min(float(shape(np.asarray(p)[None])[0]) for shape in mouth_hollow()) < 1.5
 
 
 def mouth_hollow():
@@ -226,21 +236,25 @@ def teeth(rng, f: Field, seed: int) -> list[Piece]:
 
     Every tooth stands on the wall of the mouth, points to the mouth's middle and a little down the throat, and is bent that
     way. Each ring is shorter and closer than the one before it and stands half a tooth further round. About one tooth in
-    twelve is broken, crooked or missing.
+    twelve is broken, crooked or missing; none is missing in the first ring, which has to look closed.
     """
     out, back, side = mouth_axes()
     how = build_of(seed)
     made = []
-    # THE MOUTH IS AN OVAL: equal steps of the angle would crowd the teeth at its corners.
-    round_ = np.linspace(0, 2 * np.pi, 721)
-    for ring, (count, sink, long, wide) in enumerate(TEETH[: round(how["rings"])]):
+    round_ = np.linspace(0, 2 * np.pi, 97)
+    rings = round(how["rings"])
+    for ring, (count, sink, long, wide) in enumerate(TEETH[:rings]):
         count = round(count * how["close"])
-        way = np.hypot(*(np.diff(np.stack((wide * np.cos(round_), np.sin(round_))), axis=1)))
-        gone = np.r_[0, np.cumsum(way)] / way.sum()
+        # EVEN STEPS ALONG THE GUM as it is, not of the angle: the mouth is an uneven oval, and its corners would get few teeth.
+        ways = np.cos(round_)[:, None] * wide * side + np.sin(round_)[:, None] * back
+        gum = np.array([f.hit(MOUTH_MIDDLE - out * sink, way)[0] for way in ways])
+        # THE BODY'S OWN WAY OF STANDING draws its left corner apart, so more teeth stand there (seen 2026-12-23).
+        stretch = 1 + 0.55 * np.exp(-((((round_[1:] + np.pi) % (2 * np.pi) - np.pi) / 0.75) ** 2))
+        gone = np.r_[0, np.cumsum(np.linalg.norm(np.diff(gum, axis=0), axis=1) * stretch)]
         for k in range(count):
-            turn = np.interp((k + 0.5 * (ring % 2) + rng.uniform(-0.12, 0.12)) / count % 1, gone, round_)
+            turn = np.interp((k + 0.5 * (ring % 2) + rng.uniform(-0.12, 0.12)) / count % 1, gone / gone[-1], round_)
             fault = rng.random() * 36
-            if fault < 1:
+            if fault < 1 and ring:
                 continue
             middle = MOUTH_MIDDLE - out * (sink + rng.uniform(-0.4, 0.4))
             outward = np.cos(turn) * wide * side + np.sin(turn) * back
@@ -254,7 +268,7 @@ def teeth(rng, f: Field, seed: int) -> list[Piece]:
             lean = lean / np.linalg.norm(lean)
             size = min(long * how["teeth"], 0.64 * room) * rng.uniform(0.88, 1.12)
             broken = 2 <= fault < 3
-            kind = "tooth_deep" if ring > 1 else "tooth_broken" if broken else "tooth"
+            kind = "tooth_broken" if broken and ring < 2 else f"tooth_{5 if ring == rings - 1 else ring + 1}" if ring else "tooth"
             x, y, _ = frame(lean).T
             made.append(Piece(kind, root - lean * 0.12 * size, lean, size * (0.55 if broken and ring > 1 else 1), np.arctan2(out @ x, -(out @ y))))
     return made
@@ -277,8 +291,7 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
                 p, n = f.hit(np.array(centre) - towards * 60, towards)
             except ValueError:
                 continue
-            ring = (p - MOUTH_MIDDLE) @ np.stack((side / MOUTH_WIDE, back / MOUTH_HIGH), 1)
-            if np.linalg.norm(ring) < 1.28 and (p - MOUTH_MIDDLE) @ out > -40:
+            if in_mouth(p):
                 continue
             if all(np.linalg.norm(p - q) > (size + r) * 1.45 for q, r in taken):
                 taken.append((p, size))
@@ -306,6 +319,8 @@ def dress(f: Field, j, seed: int) -> list[Piece]:
         if any(np.linalg.norm(p - q) < r * 1.6 + 2 for q, r in taken):
             p, _ = f.hit(np.array((0, 7, 116)) + way * 60, -way)
         long = rng.uniform(40, 74)
+        if in_mouth(p):
+            continue
         pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.7, 1.15), None, 1.0))
     # and from the hips, between and round the legs
     count = int(rng.integers(8, 11))

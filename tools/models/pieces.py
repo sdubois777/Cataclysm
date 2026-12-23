@@ -32,7 +32,7 @@ class Fine:
     corners: np.ndarray
     faces: np.ndarray
     layers: dict[str, np.ndarray]
-    look: str  # "skin", "tooth", "tooth_deep" or "eye"
+    look: str  # "skin", "eye", or "tooth" and "tooth_2" to "tooth_5" for the rings behind the first
 
 
 def grid_faces(rows, columns, closed=True):
@@ -114,14 +114,14 @@ def thickness(kind, t):
     """How thick a piece is along its length, 1 at its normal thickness."""
     t = np.asarray(t, float)
     if kind == "tentacle":
-        return (1 - 0.90 * t**0.85) * (1 + 0.9 * np.exp(-t / 0.035))
+        return (1 - 0.90 * t**0.85) * (1 + 1.5 * np.exp(-t / 0.032))
     if kind == "strand":
         lumps = 1 + 0.22 * np.sin(t * 23 + 1) + 0.16 * np.sin(t * 41)
         return (1 - 0.80 * t) * lumps * (1 + 1.1 * np.exp(-t / 0.05)) + 0.28 * np.exp(-(((t - 0.93) / 0.05) ** 2))
     # EVERY TOOTH BRINGS THE SWELLING OF THE GUM it grows out of.
     if kind == "tooth_broken":
-        return np.interp(t, (0, 0.07, 0.15, 0.20, 0.55, 0.62), (1.7, 1.75, 1.45, 1.0, 0.72, 0.60))
-    return np.interp(t, (0, 0.07, 0.15, 0.20, 0.6, 0.9, 1), (1.7, 1.75, 1.45, 1.0, 0.62, 0.2, 0.03))
+        return np.interp(t, (0, 0.05, 0.10, 0.15, 0.20, 0.55, 0.62), (0.5, 1.45, 1.62, 1.40, 1.0, 0.72, 0.60))
+    return np.interp(t, (0, 0.05, 0.10, 0.15, 0.20, 0.6, 0.9, 1), (0.5, 1.45, 1.62, 1.40, 1.0, 0.62, 0.2, 0.03))
 
 
 def _bend(kind, t, long):
@@ -178,16 +178,16 @@ def fine_round(kind, down=420, around=96) -> list[Fine]:
     p = p + np.repeat(_bend(kind, t, long)[:, None] * (1, 1, 0), around, 1)
     if kind.startswith("tooth"):
         layers = {"tip": tt.ravel()}
-        return [Fine(p.reshape(-1, 3), grid_faces(down, around), layers, "tooth_deep" if kind == "tooth_deep" else "tooth")]
+        return [Fine(p.reshape(-1, 3), grid_faces(down, around), layers, "tooth" if kind == "tooth_broken" else kind)]
     layers = {"open": np.clip(0.95 - 0.5 * flesh, 0, 1), "pale": pale, "flesh": flesh, "throat": 0 * r, "tip": 0 * r}
     return [Fine(p.reshape(-1, 3), grid_faces(down, around), {k: v.ravel() for k, v in layers.items()}, "skin")]
 
 
 def light_round(kind, box, sides, rings) -> Light:
-    """`rings` is how many there are, or for a tooth where they lie. `box` is the piece's part of the picture: left, bottom, wide, high. Its length lies along the wide side."""
+    """`rings` is how many there are, or where they lie from 0 to 1. `box` is the piece's part of the picture: left, bottom, wide, high. Its length lies along the wide side."""
     long, thick, end = _measures(kind)
     x0, y0, wide, high = box
-    t = np.array(rings) if kind.startswith("tooth") else np.linspace(0, 1, rings) ** 1.25
+    t = np.array(rings) if np.ndim(rings) else np.linspace(0, 1, rings) ** 1.25 * end
     rings = len(t)
     r = thick * thickness(kind, t)
     line = _bend(kind, t, long)

@@ -101,12 +101,12 @@ def test_the_mouth_has_a_wall_all_round_and_opens_only_where_it_looks(body):
 
 @pytest.mark.parametrize("seed", range(1, 9))
 def test_every_voidling_of_a_pack_has_eyes_on_its_back_and_none_in_its_mouth(joints, body, seed):
-    out, back, side = voidling.mouth_axes()
     eyes = [p for p in voidling.dress(body, joints, seed) if p.kind.startswith("eye")]
     assert len(eyes) >= 9 and max(p.size for p in eyes) > 5
-    for eye in eyes:
-        off = eye.place - voidling.MOUTH_MIDDLE
-        assert np.hypot(off @ side / voidling.MOUTH_WIDE, off @ back / voidling.MOUTH_HIGH) > 1 or off @ out < -35
+    grown = [p for p in voidling.dress(body, joints, seed) if p.kind == "tentacle" and p.bone is None and not p.hung]
+    assert len(grown) >= 7, "too few tentacles on its back"
+    for piece in eyes + grown:
+        assert min(shape(piece.place[None])[0] for shape in voidling.mouth_hollow()) > 1
 
 
 @pytest.mark.parametrize("seed", range(1, 9))
@@ -136,7 +136,7 @@ def test_the_teeth_stand_in_closed_rings_and_point_into_the_mouth(joints, body, 
     assert means == sorted(means, reverse=True)
 
 
-@pytest.mark.parametrize("kind", ["tentacle", "strand", "tooth", "tooth_broken", "tooth_deep"])
+@pytest.mark.parametrize("kind", ["tentacle", "strand", "tooth", "tooth_broken", "tooth_2", "tooth_5"])
 def test_a_light_piece_has_a_picture_place_for_every_corner_of_every_face(kind):
     light = pieces.light_round(kind, (0.1, 0.2, 0.5, 0.1), 5, (0, 0.2, 0.4, 0.62) if kind.startswith("tooth") else 4)
     assert len(light.places) == len(light.faces)

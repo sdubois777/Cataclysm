@@ -21,12 +21,15 @@ from field import bone_weights, keep_most, ridges  # noqa: E402
 
 bpy = kit.bpy
 SIZE = 2048
-SKIN_FACES = 5200
+SKIN_FACES = 4500
 SKIN_BOX = (0.0, 0.30, 1.0, 0.70)
 EYE_TILES = {"eye_open": (0.0, 0.0, 0.2), "eye_half": (0.2, 0.0, 0.2), "eye_slit": (0.4, 0.0, 0.2)}
-ROUND = {"tentacle": ((0.0, 0.25, 1.0, 0.05), 6, 11), "strand": ((0.0, 0.20, 1.0, 0.05), 5, 9),
-         "tooth": ((0.6, 0.10, 0.2, 0.10), 5, (0, 0.08, 0.2, 0.6, 1)), "tooth_broken": ((0.6, 0.0, 0.2, 0.10), 5, (0, 0.08, 0.2, 0.62)),
-         "tooth_deep": ((0.8, 0.10, 0.2, 0.10), 4, (0, 0.09, 0.22, 1))}
+ROUND = {"tentacle": ((0.0, 0.25, 1.0, 0.05), 6, (0, 0.022, 0.065, 0.15, 0.26, 0.38, 0.51, 0.64, 0.77, 0.89, 1)), "strand": ((0.0, 0.20, 1.0, 0.05), 5, 9),
+         "tooth": ((0.6, 0.10, 0.2, 0.10), 6, (0, 0.05, 0.13, 0.2, 0.6, 1)), "tooth_broken": ((0.6, 0.0, 0.2, 0.10), 6, (0, 0.05, 0.13, 0.2, 0.62)),
+         "tooth_2": ((0.8, 0.15, 0.2, 0.05), 5, (0, 0.08, 0.2, 0.6, 1)), "tooth_3": ((0.8, 0.10, 0.2, 0.05), 4, (0, 0.09, 0.2, 1)),
+         "tooth_4": ((0.8, 0.05, 0.2, 0.05), 4, (0, 0.09, 0.2, 1)), "tooth_5": ((0.8, 0.0, 0.2, 0.05), 4, (0, 0.09, 0.2, 1))}
+#: How light the bone of each ring of teeth is, from the lip inward: only the last goes into the dark.
+BONE = {"tooth": 1.0, "tooth_2": 0.95, "tooth_3": 0.80, "tooth_4": 0.62, "tooth_5": 0.30}
 KINDS = (*EYE_TILES, *ROUND)
 
 
@@ -47,7 +50,8 @@ def skin_material():
     sick = n.mix(sick, (0.007, 0.003, 0.007), n.math("MULTIPLY", veins, 0.85))
     edge = n.math("ADD", pale, n.fit(n.noise(5, 6, 0.6), 0.32, 0.68, -0.42, 0.18))
     colour = n.mix(dark, sick, n.fit(edge, 0.20, 0.78))
-    raw = n.mix((0.105, 0.014, 0.046), (0.022, 0.003, 0.014), n.fit(wide, 0.35, 0.65))
+    # THE INSIDE OF THE MOUTH and the rims of the eyes are the same wet black: "no pink anywhere", 2026-12-23.
+    raw = n.mix((0.016, 0.010, 0.014), (0.007, 0.004, 0.007), n.fit(wide, 0.35, 0.65))
     colour = n.mix(colour, raw, flesh)
     colour = n.mix(colour, (0.005, 0.002, 0.006), n.fit(open_, 0.58, 0.15))
     n.set(Base_Color=colour, Roughness=n.math("MULTIPLY", n.fit(fine, 0.3, 0.7, 0.16, 0.44), n.fit(pale, 0.0, 1.0, 1.0, 0.55)), Specular_IOR_Level=0.6)
@@ -171,7 +175,7 @@ def bake(folder, make_skin, make_material=skin_material, name="voidling", faces=
     """`make_skin` answers the fine shape of the thing itself; the eyes, teeth and tentacles are the same for everything."""
     kit.fresh_scene()
     kit.use_graphics_card(8)
-    materials = {"body": make_material(), "skin": skin_material(), "tooth": tooth_material(), "tooth_deep": tooth_material(0.5), "eye": eye_material()}
+    materials = {"body": make_material(), "skin": skin_material(), "eye": eye_material(), **{ring: tooth_material(light) for ring, light in BONE.items()}}
     body = make_skin()
     body.look = "body"
     fine = {"skin": [body]}
