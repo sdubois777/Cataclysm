@@ -34,7 +34,8 @@ dash, a push, a pull and a drag stop there, the player's and an enemy's.
 - **Every other instant move that ends over the depth ends on the nearest ground.** One place sees to it
   (`UCataclysmMovement::NoteRelocatedInstantly`), so a move added later keeps the rule too. A move the player did not choose is not made toward the
   depth, as with a chasm.
-- **What a player picks up, a summon, a trap and a gadget never lie over the depth**: they go to the nearest ground.
+- **What a player picks up, a summon, a trap, a gadget, a planted weapon and a creature called to a free point never lie over the depth**: they go to
+  the nearest ground.
 - The cursor over the depth finds a place at the ground's height, so a skill can be aimed there.
 
 **WHAT STANDS BETWEEN THE CAMERA AND GROUND ONE CAN WALK ON IS LOW**, 85 cm, so no house hides a fight. Shots pass over a low thing as over any

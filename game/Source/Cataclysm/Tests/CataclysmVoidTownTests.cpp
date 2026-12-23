@@ -555,13 +555,19 @@ bool FCataclysmVoidTownEdgeTest::RunTest(const FString&)
 	Lands = Break.At(Break.Over + (Break.Over - Break.Near), AtTheEdge.Z);
 	TestTrue(TEXT("aimed at the depth it lands on the ground nearest to that"),
 			 UCataclysmMovement::LandingInReach(Player, AtTheEdge, 2000.0f, Lands)
-				 && Break.Floor->CellOfWorld(Lands) == Break.Far);
+				 && Break.Floor->HasTownGroundUnder(Lands, UCataclysmTargeting::BodyRadiusOf(Player))
+				 // HALF A CELL TO THE NEAREST GROUND, and a body's width into it.
+				 && FVector::Dist2D(Lands, Break.At(Break.Over + (Break.Over - Break.Near), 0.0f)) < 300.0);
 	TestFalse(TEXT("a move the player did not choose may not end over the depth"),
 			  UCataclysmMovement::AutomaticMoveMayEndAt(Player, Break.At(Break.Over, AtTheEdge.Z)));
 	TestTrue(TEXT("and may end on ground"), UCataclysmMovement::AutomaticMoveMayEndAt(Player, Middle));
 
-	Player->SetActorLocation(Break.Floor->EntranceWorld() + FVector(0.0f, 0.0f, 200.0f), false, nullptr,
-							 ETeleportType::TeleportPhysics);
+	// BOTH OUT OF THE LINE, so nothing but the edge could stop the shot.
+	for (ACharacter* Who : Both)
+	{
+		Who->SetActorLocation(Break.Floor->EntranceWorld() + FVector(0.0f, 0.0f, 200.0f), false, nullptr,
+							  ETeleportType::TeleportPhysics);
+	}
 	FHitResult Hit;
 	TestFalse(TEXT("**a shot crosses the break**"),
 			  Break.World->LineTraceSingleByChannel(Hit, Break.At(Break.Near, 90.0f), Break.At(Break.Far, 90.0f),
@@ -581,7 +587,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownThingsTest,
 	"Cataclysm.VoidTown.WhatIsDroppedOrSummonedOverTheDepthLiesOnGround",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Gold dropped and a minion called over the depth are on the nearest ground; on ground each is where it was asked for. */
+/** Gold dropped, a minion and a creature called over the depth are on the nearest ground; on ground each is where asked. */
 bool FCataclysmVoidTownThingsTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidTownTest;
@@ -604,7 +610,11 @@ bool FCataclysmVoidTownThingsTest::RunTest(const FString&)
 		const ACataclysmDroppedItem* Gold =
 			UCataclysmDropSpawner::PutOnTheFloor(Break.World, Asked, FCataclysmItem(), NAME_None, 0, /*Gold=*/10);
 		const ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player, Asked, 30.0f, false);
-		if (!TestTrue(TEXT("a pile of gold and a minion"), Gold && Minion))
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const ACataclysmEnemyCharacter* Creature = Break.World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Break.At(Cell, 100.0f), FRotator::ZeroRotator, Always);
+		if (!TestTrue(TEXT("a pile of gold, a minion and a creature"), Gold && Minion && Creature))
 		{
 			return false;
 		}
@@ -612,6 +622,8 @@ bool FCataclysmVoidTownThingsTest::RunTest(const FString&)
 				 Break.Floor->HasTownGroundUnder(Gold->GetActorLocation()));
 		TestTrue(FString::Printf(TEXT("**a minion called %s stands on ground**"), bOver ? TEXT("over the depth") : TEXT("on it")),
 				 Break.Floor->HasTownGroundUnder(Minion->GetActorLocation()));
+		TestTrue(FString::Printf(TEXT("**a creature called %s stands on ground**"), bOver ? TEXT("over the depth") : TEXT("on it")),
+				 Break.Floor->HasTownGroundUnder(Creature->GetActorLocation()));
 		if (!bOver)
 		{
 			TestTrue(TEXT("control: on ground the gold lies where it was dropped"),
