@@ -10303,9 +10303,6 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The Maw's tree, 2026-12-22. `enemy_eaten` carries the enemy eaten, which is
     # dead: nothing a row may strike.
     "enemy_eaten",
-    # The Avatar of Madness' tree, 2026-12-22. `enemy_maddened` carries the enemy
-    # that went mad or took fright, and NO STRIKE ON IT IS RULED either.
-    "enemy_maddened",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -18637,9 +18634,7 @@ ENEMY_EATEN_CLOCK = "seconds_after_enemy_eaten"
 #: Each event whose own clock is stamped before its rows act, with that clock.
 EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
                                      ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK,
-                                     ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK,
-                                     # The Avatar of Madness' tree (2026-12-22).
-                                     "enemy_maddened": "seconds_after_enemy_maddened"}
+                                     ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,

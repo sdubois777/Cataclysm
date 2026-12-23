@@ -123,8 +123,8 @@ The other 25 lines are in the tree and do nothing yet: thirteen keystones and th
 **THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
 `opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
 `target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near`,
-`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`. The event
-`enemy_maddened` is raised for each madness, fear or stack that pays.
+`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`.
+(An event `enemy_maddened` stood here until step 4 of this tree. No row answered it, so it is gone.)
 
 **DECIDED ON THE WAY, each so that no sentence has an exception:**
 - **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did
