@@ -105,6 +105,9 @@ public:
 	/** The curses that skill laid, which "while the warrant holds" asks about. Issue #2885, N6. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Curse")
 	TArray<FGameplayTag> Curses;
+
+	/** The skill that laid the curse, for what it shows on each enemy it passes to. None when nobody said. */
+	TWeakObjectPtr<const class UCataclysmSkillTemplate> LaidBy;
 };
 
 /** One skill's own curse, by value: what it lays on the next enemy when the one that carries it dies. */

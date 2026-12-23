@@ -203,7 +203,7 @@ public:
 	 */
 	static ACataclysmGroundZone* SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, FName DrawnAs);
 
-	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
+	/** Whether it is drawn on the floor. Set before it begins play, or by `ShowAs`. True for all but that and `SpawnPull`'s unseen ground. */
 	UPROPERTY(Transient)
 	bool bIsDrawn = true;
 
@@ -656,6 +656,23 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FName DrawnAsType;
+
+	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
+	void DrawWith(const TCHAR* SystemPath);
+	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
+	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
+
+	/**
+	 * Show it as these, which `FCataclysmSkillVisuals::BeginStanding` began at its place, in place of the flames. They go along when it moves
+	 * and end when it does. Nothing changes when none of them could begin.
+	 */
+	void ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun);
+	TArray<TWeakObjectPtr<UObject>> ShownAs;
+
+	/** Back to its flames when what it was shown as was ended to make room for a newer one: ground that hurts is always seen. ASKED AT EACH
+	 *  PULSE and not every frame. Ruled 2026-12-23. */
+	void ShowItsFlamesAgain();
+	const TCHAR* DrawnWith = nullptr;
 
 	/**
 	 * Which of the defender's resistances this patch's damage is met by, or

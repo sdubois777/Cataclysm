@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -185,6 +186,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
 	// AND WHAT A USE LEFT AT WORK AT A PLACE: a standing cut, a tear, a spear that flies on, an eye (2026-12-23).
 	FCataclysmUntilOver::EndAll(World);
+	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
+	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);
 	// NOT ON A SAVE'S RESTORE INSIDE A DUNGEON, which runs after the floor was rebuilt: what is lying there is the
 	// rebuilt floor's, and the zones its creatures left were taken above with them. Issue #753, Group 3a.
 	if (!bKeepTheRulesCreatures || bCarryFollowers)

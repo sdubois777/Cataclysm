@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "Cataclysm.h"
@@ -47,6 +48,7 @@ UCataclysmCurseSpread* UCataclysmCurseSpread::MarkOn(AActor* Target,
 	Mark->KillFervour = 0.0f;
 	Mark->SkillName.Reset();
 	Mark->Curses.Reset();
+	Mark->LaidBy.Reset();
 	return Mark;
 }
 
@@ -75,6 +77,7 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 	const float PaysOnDeath = Mark->KillFervour;
 	const FString PayingSkill = Mark->SkillName;
 	const TArray<FGameplayTag> PayingCurses = Mark->Curses;
+	const TWeakObjectPtr<const UCataclysmSkillTemplate> LaidBy = Mark->LaidBy;
 
 	// AND A DEATH WHILE THE CURSE HOLDS PAYS ITS CASTER, whether or not anything is in reach to pass it to. Issue #2885,
 	// the Death draft's N6, slice DS3: the Sword's Death Warrant, "if it dies while the warrant holds, you gain 10
@@ -144,6 +147,12 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 			Passed->Curses = PayingCurses;
 		}
 		UCataclysmSupportCurses::PassOn(Dying, Next[0]);
+		// AND IT IS SEEN ON THE NEXT ONE AS ON THE FIRST.
+		if (Passed && LaidBy.IsValid())
+		{
+			Passed->LaidBy = LaidBy;
+			LaidBy->DrawItsCurseOn(Next[0]);
+		}
 
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s died carrying a spreading curse; %d applications passed to "

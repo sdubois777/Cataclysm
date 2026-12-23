@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -479,6 +480,126 @@ bool FCataclysmSkillMovementsTwoTest::RunTest(const FString&)
 			TestEqual(*FString::Printf(TEXT("swing %d: THE ARC IS MIRRORED WITH THE LEFT HAND"), Swing), Arc->bMirrored, Swing % 2 == 1);
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsHeldTest,
+	"Cataclysm.SkillMovements.AStanceIsHeldRoundAndRoundAndComesBackAfterASwingUntilItIsLetGoOf",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillMovementsHeldTest::RunTest(const FString&)
+{
+	const FName Stance(TEXT("War_Sword_Support"));
+	const FName Newer(TEXT("War_Shield_Support"));
+	const TCHAR* const Clip = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Turn.PM_Own_Dagger_Turn");
+	const TCHAR* const Other = TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Stab.PM_Own_Dagger_Stab");
+	FCataclysmSkillMovements::FScopedTestRows Rows({
+		{TEXT("War_Sword_Support"), ECataclysmMovementPart::Held, Clip, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both},
+		{TEXT("War_Sword_Heavy"), ECataclysmMovementPart::Start, Other, ECataclysmBladeGoes::NotAcross},
+		{TEXT("War_Shield_Support"), ECataclysmMovementPart::Held, Other, ECataclysmBladeGoes::NotAcross, 0.0f, 0.0f, ECataclysmMovementHand::Both}});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
+	UAnimInstance* Body = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	const UAnimSequence* const Held = FCataclysmSkillMovements::ClipAt(Clip);
+	const UAnimSequence* const Swing = FCataclysmSkillMovements::ClipAt(Other);
+	if (!TestTrue(TEXT("set-up: a player's body and the two clips, which are in git"), Body && Held && Swing))
+	{
+		return false;
+	}
+	const auto Playing = [Body]() -> const UAnimSequenceBase*
+	{
+		const UAnimMontage* const Montage = Body->GetCurrentActiveMontage();
+		return Montage && !Montage->SlotAnimTracks.IsEmpty() && !Montage->SlotAnimTracks[0].AnimTrack.AnimSegments.IsEmpty()
+			? Montage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference().Get()
+			: nullptr;
+	};
+	const auto Pass = [&](float Seconds)
+	{
+		for (float Gone = 0.0f; Gone < Seconds; Gone += 0.05f)
+		{
+			Mesh->TickAnimation(0.05f, /*bNeedsValidRootMotion=*/false);
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+	};
+	TestFalse(TEXT("a skill with no such movement holds none"), Player->HoldSkillMovement(FName(TEXT("War_Sword_Heavy"))));
+	TestTrue(TEXT("the stance is held"), Player->HoldSkillMovement(Stance));
+	TestTrue(TEXT("the body goes into it at once"), Playing() == Held);
+	const UAnimMontage* const First = Body->GetCurrentActiveMontage();
+	Pass(Held->GetPlayLength() * 2.5f);
+	TestTrue(TEXT("**AND IS STILL IN IT AFTER TWO AND A HALF OF ITS CLIP**"), First && Body->GetCurrentActiveMontage() == First);
+
+	TestTrue(TEXT("set-up: a swing"), Player->PlaySkillMovement(FName(TEXT("War_Sword_Heavy")), ECataclysmMovementPart::Start));
+	Pass(0.1f);
+	TestTrue(TEXT("a swing comes before it"), Playing() == Swing);
+	Pass(Swing->GetPlayLength() + 0.2f);
+	TestTrue(TEXT("**AND IT COMES BACK AFTER THE SWING**"), Playing() == Held);
+
+	TestTrue(TEXT("set-up: a newer one is held as well"), Player->HoldSkillMovement(Newer));
+	TestTrue(TEXT("the newer one is seen"), Playing() == Swing);
+	TestTrue(TEXT("it was the one seen as it is let go of"), Player->LetGoOfSkillMovement(Newer));
+	Pass(0.3f);
+	TestTrue(TEXT("and the older one comes back"), Playing() == Held);
+
+	TestTrue(TEXT("set-up: a second skill holds the same one"), Player->HoldSkillMovement(Stance));
+	TestFalse(TEXT("**ONE OF TWO LETS GO, AND THE BODY STAYS IN IT**"), Player->LetGoOfSkillMovement(Stance));
+	Pass(0.3f);
+	TestTrue(TEXT("for the other"), Playing() == Held);
+	TestTrue(TEXT("let go of, it was the one seen"), Player->LetGoOfSkillMovement(Stance));
+	Pass(0.5f);
+	TestNull(TEXT("**AND THE BODY IS FREE**"), Playing());
+	TestFalse(TEXT("let go of twice, it was not"), Player->LetGoOfSkillMovement(Stance));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsHeldSkillTest,
+	"Cataclysm.SkillMovements.ABuffHoldsItsUserInItsStanceUntilItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Combat Stance, for two seconds. */
+bool FCataclysmSkillMovementsHeldSkillTest::RunTest(const FString&)
+{
+	const FName Stance(TEXT("War_Sword_Support"));
+	FCataclysmSkillMovements::FScopedTestRows Rows({{TEXT("War_Sword_Support"), ECataclysmMovementPart::Held,
+		TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_Dagger_Turn.PM_Own_Dagger_Turn"), ECataclysmBladeGoes::NotAcross}});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	if (!TestTrue(TEXT("set-up: a player"), State && Controller && Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	const FGameplayAbilitySpecHandle Handle =
+		System->GiveAbilityInSlot(UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, 1, Player);
+	const FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmSelfBuffSkill* Skill = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the buff"), Skill))
+	{
+		return false;
+	}
+	Skill->SkillRow = Stance;
+	Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=2; Grants=block_chance:flat:20"));
+	TestTrue(TEXT("set-up: it is used"), System->TryActivateAbility(Handle, false));
+	TestEqual(TEXT("**THE BODY IS HELD IN ITS STANCE**"), Player->HeldInTheMovementOf(), Stance);
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestTrue(TEXT("while the buff runs"), Skill->IsActive() && Player->HeldInTheMovementOf() == Stance);
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestFalse(TEXT("set-up: it has run out"), Skill->IsActive());
+	TestTrue(TEXT("**AND IS LET GO OF WITH IT**"), Player->HeldInTheMovementOf().IsNone());
 	return true;
 }
 

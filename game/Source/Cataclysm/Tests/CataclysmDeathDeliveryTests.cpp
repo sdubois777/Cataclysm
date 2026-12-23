@@ -2369,6 +2369,8 @@ bool FCataclysmOpenGraveWindowBlocksNothingTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// A PLAYER'S LEAP TAKES ITS TIME IN THE AIR (2026-12-23).
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestTrue(TEXT("set-up: its window is open"), Grave->IsActive() && Grave->bMayReturn);
 	AddInfo(FString::Printf(TEXT("walking speed %.1f before, %.1f in the window"), WalkBefore, Walk->MaxWalkSpeed));
 	TestEqual(TEXT("**IN THE WINDOW THE PLAYER WALKS AT ITS FULL SPEED**"), Walk->MaxWalkSpeed, WalkBefore, 0.01f);

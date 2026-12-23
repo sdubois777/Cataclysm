@@ -293,6 +293,69 @@ bool FCataclysmOneSkillLatestPressTest::RunTest(const FString&)
 
 // --------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillHeldKeyTest,
+	"Cataclysm.OneSkillAtATime.AKeyTappedWhileAnotherIsHeldIsUsedNextAndTheHeldOneAfterIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Special key is held, and inside another skill's swing the Ultimate key is tapped. A held key is pressed again on every frame, and is
+ * no new press: the owner's "Save the latest press" gives the next use to the tap (2026-12-23, from the owner's own play). Then the held one
+ * is used. THE CONTROL: with no tap the held one is next. That a held key goes on repeating is `Cataclysm.HeavyNoCooldown.`'s.
+ */
+bool FCataclysmOneSkillHeldKeyTest::RunTest(const FString&)
+{
+	using namespace CataclysmOneSkillAtATimeTest;
+	for (const bool bTapped : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FOneSkillPlayer P(World);
+		if (!TestTrue(TEXT("set-up: a possessed player with an ability system"), P.IsUsable()))
+		{
+			return false;
+		}
+		const TCHAR* Melee = TEXT("Element.Demonic, Type.Melee");
+		UCataclysmStrikeSkill* Heavy = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Heavy"), Melee);
+		UCataclysmStrikeSkill* Special = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Special, StrikeParams, TEXT("Special"), Melee);
+		UCataclysmStrikeSkill* Ultimate = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Ultimate, StrikeParams, TEXT("Ultimate"), Melee);
+		if (!TestTrue(TEXT("set-up: three strikes"), Heavy && Special && Ultimate))
+		{
+			return false;
+		}
+		const FString What = bTapped ? TEXT("WITH A TAP: ") : TEXT("held alone: ");
+		// THE SPECIAL'S KEY IS DOWN FROM HERE ON, in every frame.
+		const auto FrameWithTheHeldKey = [&P]() { P.Press(ECataclysmAbilitySlot::Special); };
+
+		P.Tap(ECataclysmAbilitySlot::Heavy);
+		FrameWithTheHeldKey();
+		FrameWithTheHeldKey();
+		TestTrue(*(What + TEXT("the held key is kept while nothing else waits")), P.System->SavedPressHandle() == HandleOf(Special));
+		if (bTapped)
+		{
+			P.System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Ultimate));
+			FrameWithTheHeldKey();
+			P.System->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Ultimate));
+			FrameWithTheHeldKey();
+			TestTrue(TEXT("**THE TAP TAKES ITS PLACE AND KEEPS IT**"), P.System->SavedPressHandle() == HandleOf(Ultimate));
+		}
+		P.Wait(PastTheSwingSeconds);
+		FrameWithTheHeldKey();
+		TestEqual(*(What + TEXT("whether the tapped one is used next")), P.HasUsed(ECataclysmAbilitySlot::Ultimate), bTapped);
+		TestEqual(*(What + TEXT("whether the held one is")), P.HasUsed(ECataclysmAbilitySlot::Special), !bTapped);
+		P.Wait(PastTheSwingSeconds);
+		FrameWithTheHeldKey();
+		TestTrue(*(What + TEXT("**AND THEN THE HELD ONE**")), P.HasUsed(ECataclysmAbilitySlot::Special));
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillMovementCancelsTest,
 	"Cataclysm.OneSkillAtATime.AMovementPressGoesAtOnceAndCancelsABlowStillWaiting",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

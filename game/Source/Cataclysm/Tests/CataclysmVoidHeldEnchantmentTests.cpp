@@ -1625,6 +1625,12 @@ bool FCataclysmVoidFollowsAHeldUseTest::RunTest(const FString&)
 			Told.Reset();
 
 			TestTrue(FString::Printf(TEXT("%s: it is pressed"), Each.Skill), Who.UseAt(Skill, HeldMetres(4.0f, 0.0f)));
+			if (FString(Each.Skill) == TEXT("Void_Warhammer_Movement"))
+			{
+				// A PLAYER'S LEAP TAKES 0.3 SECONDS AND LANDS; ONE THAT IS HELD IS SEEN TO GO THERE AND DOES NOT LAND.
+				TestTrue(TEXT("the body is seen on its way to the point"), Who.Player->IsTheBodyFlying());
+				TestFalse(TEXT("and it is no leap that lands by itself"), UCataclysmMovementSkill::IsInTheAir(Who.Player));
+			}
 			CataclysmTestWorld::RunClock(World, 0.6f);
 			TestTrue(FString::Printf(TEXT("%s: and held back"), Each.Skill), Skill->IsActive() && Skill->HoldsItsBlowBack());
 			TestTrue(FString::Printf(TEXT("%s: what follows is taken"), Each.Skill), Follow());
