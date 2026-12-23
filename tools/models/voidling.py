@@ -1,22 +1,28 @@
 """The Voidling: a small eldritch horror, all of its surface made from nothing by this script.
 
-Black wet skin, one wide mouth with rows of teeth where a head would be, eyes where no eyes belong, thin tentacles in place of
-fingers and on its back. It is built on the joints of a skeleton that a file outside the repository names, so it walks and
-strikes with that skeleton's clips. The front is towards minus y and the lengths are centimetres.
+Black wet skin that runs into pale flesh round one wide mouth, which opens where a head would be; eyes on its back; thin
+tentacles in place of fingers, on its back and from its hips. It is built on the joints of a skeleton that a file outside
+the repository names, so it walks and strikes with that skeleton's clips. The front is towards minus y and the lengths are
+centimetres, before the game makes it 0.7 of its size.
 
-`describe(joints, shape, seed)` returns everything `blender_kit.py` needs. The same shape and seed give the same body.
+TWO PARTS. `skin(joints)` is the same for every Voidling, so its pictures are made once. `dress(skin, seed)` says where eyes,
+teeth and tentacles go, and every seed gives another one: each is a small finished piece that is set down on the skin, so a
+new Voidling needs no new picture and no new material.
 """
 
 from __future__ import annotations
 
 import json
 import pathlib
+from dataclasses import dataclass, field
 
 import numpy as np
 from field import Ball, Cone, Field, Tube, spline
 
-SHAPES = ("crater", "lamprey", "split")
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+MOUTH_MIDDLE = np.array((0.0, -7.0, 138.0))
+MOUTH_TILT = 44.0
+MOUTH_WIDE, MOUTH_HIGH = 23.0, 15.5
 
 
 def joints_from(path) -> dict[str, np.ndarray]:
@@ -25,238 +31,238 @@ def joints_from(path) -> dict[str, np.ndarray]:
     return {row["name"]: np.array([row["pos"][0], -row["pos"][1], row["pos"][2]]) for row in rows}
 
 
-class Body:
-    def __init__(self, joints, seed):
-        self.j = joints
-        self.rng = np.random.default_rng(seed)
-        self.seed = seed
-        self.f = Field((-78, -48, -4), (78, 52, 178), 0.5)
-        self.tubes, self.teeth, self.eyes, self.flesh, self.lines = [], [], [], [], []
+def mouth_axes():
+    """Where the mouth looks, the direction to its upper lip, and its side."""
+    t = np.radians(MOUTH_TILT)
+    return np.array((0, -np.sin(t), np.cos(t))), np.array((0, np.cos(t), np.sin(t))), np.array((1.0, 0, 0))
 
-    # the body's trunk and limbs -------------------------------------------------------------------------------------
 
-    def limbs(self, arm=1.0, forearm=1.0, leg=1.0):
-        f, j = self.f, self.j
-        for s, x in (("l", 1), ("r", -1)):
-            up, low, hand = j[f"upperarm_{s}"], j[f"lowerarm_{s}"], j[f"hand_{s}"]
-            f.add(Cone(up, low, 6.2 * arm, 3.9 * arm), 5, f"upperarm_{s}")
-            f.add(Ball(up + (x * 1, 0, 0), np.array((7.5, 7.5, 7.0)) * arm), 6, f"upperarm_{s}")
-            f.add(Ball(up * 0.55 + low * 0.45 + (x * 1.5, 2, 0), np.array((3.6, 3.6, 8)) * arm), 3, f"upperarm_{s}")
-            f.add(Ball(low + (x, 2.5, 0), 3.3 * arm), 2, f"lowerarm_{s}")
-            f.add(Cone(low, hand, 4.2 * arm, 3.0 * forearm), 4, f"lowerarm_{s}")
-            mid = low * 0.62 + hand * 0.38
-            f.add(Ball(mid + (x * 1.6, 1, 0), np.array((4.4, 4.6, 10)) * forearm, (0, -14 * x, 0)), 4, f"lowerarm_{s}")
-            f.add(Ball(hand + (0, -1.5, -3), np.array((3.6, 5.6, 5.4)) * forearm), 4, f"hand_{s}")
-            hip, knee, foot, toe = (j[f"{n}_{s}"] for n in ("thigh", "calf", "foot", "ball"))
-            f.add(Cone(hip, knee, 7.6 * leg, 4.0 * leg), 6, f"thigh_{s}")
-            f.add(Ball(hip * 0.6 + knee * 0.4 + (x * 1.5, -2, 0), np.array((5.4, 6, 12)) * leg), 4, f"thigh_{s}")
-            f.add(Ball(knee + (0, -2.2, 0), 3.6 * leg), 2.5, f"calf_{s}")
-            f.add(Cone(knee, foot, 3.8 * leg, 2.5), 3, f"calf_{s}")
-            f.add(Ball(knee * 0.7 + foot * 0.3 + (0, 2.6, 0), np.array((3.6, 3.8, 9)) * leg), 3, f"calf_{s}")
-            f.add(Cone(foot + (0, 3, -3), toe + (0, -1, 3.2), 3.0, 2.8), 3, f"foot_{s}")
-            for k, side in enumerate((-1, 0, 1)):
-                start = toe + (side * 2.4, -1, 3.0)
-                tip = toe + (side * 6.0 + x * 1.2, -12.5 + abs(side) * 2, 0.9)
-                bend = (start + tip) / 2 + (0, 0, 2.4)
-                f.add(Tube(spline((start, bend, tip), 6), np.linspace(2.3, 0.7, 6)), 1.2, f"ball_{s}")
-                self.teeth.append((tip + (0, 1.0, 0.4), (side * 0.25, -1, -0.35), 4.2, 0.85, f"ball_{s}", k))
+def lip(turn, scale=1.0, sink=0.0):
+    """A point of the lip: `turn` 0 is the left corner, half a circle later the right one, the upper lip between them."""
+    out, back, side = mouth_axes()
+    turn = np.asarray(turn, float)[..., None]
+    uneven = 1 + 0.08 * np.sin(3 * turn + 0.7) + 0.06 * np.sin(5 * turn)
+    ring = MOUTH_WIDE * np.cos(turn) * side + MOUTH_HIGH * np.sin(turn) * back
+    return MOUTH_MIDDLE + scale * uneven * ring + out * (1.7 * np.sin(turn * 4 + 1.0) + 0.9 * np.sin(turn * 7) - sink)
 
-    def trunk(self, waist=1.0, chest=(21, 14, 17), chest_at=(0, 2, 118)):
-        f, j = self.f, self.j
-        f.add(Ball(j["pelvis"] + (0, 1, 0), np.array((12.5, 9, 9)) * waist), 5, "pelvis")
-        f.add(Cone(j["pelvis"], j["spine_02"], 8.5 * waist, 8.0 * waist), 5, "spine_01")
-        f.add(Cone(j["spine_02"], j["spine_03"], 8.5 * waist, 11), 5, "spine_02")
-        f.add(Ball(chest_at, chest), 7, "spine_03")
-        for s, x in (("l", 1), ("r", -1)):
-            f.add(Cone((x * 12, 2, 124), j[f"upperarm_{s}"], 10, 7), 8, f"clavicle_{s}")
 
-    def spine(self, low=80, high=122, size=2.3, y=9.0, bulge=5.0):
-        for k, z in enumerate(np.arange(low, high, 5.2)):
-            t = (z - low) / (high - low)
-            bone = "pelvis" if z < 88 else "spine_01" if z < 97 else "spine_02" if z < 108 else "spine_03"
+@dataclass
+class Piece:
+    """One finished piece set down on the skin."""
+
+    kind: str
+    place: np.ndarray
+    out: np.ndarray
+    size: float
+    turn: float = 0.0
+    bone: str | None = None
+    path: np.ndarray | None = None
+    hung: list = field(default_factory=list)
+    sway: float = 0.0
+
+
+def mouth_hollow():
+    """The two hollows of the mouth: the wide one the teeth stand in and the throat below it."""
+    out, _, _ = mouth_axes()
+    return (Ball(MOUTH_MIDDLE - out * 6, (MOUTH_WIDE * 0.92, MOUTH_HIGH * 0.92, 15), (MOUTH_TILT, 0, 0)),
+            Ball(MOUTH_MIDDLE - out * 17, (10, 7, 9), (MOUTH_TILT, 0, 0)))
+
+
+def skin(j) -> Field:
+    """The body without what grows on it. One leg and one arm are thicker, there is no waist, and one side lies open."""
+    f = Field((-78, -44, -4), (78, 46, 164), 0.5)
+    # the trunk: a sagging sack from the shoulders to the hips
+    f.add(Ball(j["pelvis"] + (1, 0, 0), (16, 12, 11)), 6, "pelvis")
+    f.add(Ball((3, -3, 97), (18, 14.5, 15)), 8, "spine_01")
+    f.add(Ball((0, 1, 110), (20, 15, 14)), 8, "spine_02")
+    f.add(Ball((0, 5, 121), (25, 17, 17)), 8, "spine_03")
+    f.add(Ball((-3, 13, 128), (19, 12, 13)), 8, "spine_03")
+    f.add(Ball((0, 0, 131), (23, 16, 10)), 7, "neck_01")
+    f.add(Ball((-1, 9, 139), (23, 9.5, 13), (-28, 0, 0)), 6, "head")
+    f.add(Ball((-9, 14, 137), (9, 8, 9)), 4, "head")
+    for x, y, z, r, long in ((9, -11, 88, 6.5, 11), (-3, -12, 83, 5, 10), (-11, -7, 86, 4.5, 8), (15, 2, 84, 6, 9)):
+        f.add(Ball((x, y, z), (r, r * 0.9, long)), 4, "pelvis")
+    for s, x in (("l", 1), ("r", -1)):
+        up, low, hand = j[f"upperarm_{s}"], j[f"lowerarm_{s}"], j[f"hand_{s}"]
+        arm = 1.18 if s == "r" else 0.9
+        f.add(Cone((x * 12, 3, 125), up, 11, 7.5), 9, f"clavicle_{s}")
+        f.add(Ball(up + (x * 1, 1, 1), np.array((8.5, 8.5, 7.5)) * arm), 6, f"upperarm_{s}")
+        f.add(Cone(up, low, 6.4 * arm, 4.0 * arm), 5, f"upperarm_{s}")
+        f.add(Ball(up * 0.45 + low * 0.55 + (x * 2, 3, 0), np.array((4.4, 4.2, 7)) * arm), 3, f"upperarm_{s}")
+        f.add(Ball(low + (x, 3, 0), 3.7 * arm), 2, f"lowerarm_{s}")
+        f.add(Cone(low, hand, 4.4 * arm, 3.6 * arm), 4, f"lowerarm_{s}")
+        f.add(Ball(low * 0.6 + hand * 0.4 + (x * 2.0, 1.5, 0), np.array((5.2, 5.2, 11)) * arm, (0, -14 * x, 0)), 4, f"lowerarm_{s}")
+        f.add(Ball(hand + (0, -1.5, -3), np.array((4.2, 6.2, 5.6)) * arm), 4, f"hand_{s}")
+        # the legs: the left one swollen, the right one thin with a spur at its heel
+        hip, knee, foot, toe = (j[f"{n}_{s}"] for n in ("thigh", "calf", "foot", "ball"))
+        leg = 1.38 if s == "l" else 0.88
+        f.add(Cone(hip, knee, 8.2 * leg, 4.6 * leg), 6, f"thigh_{s}")
+        f.add(Ball(hip * 0.62 + knee * 0.38 + (x * 3, -2, 0), np.array((6, 6.5, 12)) * leg), 4, f"thigh_{s}")
+        f.add(Ball(hip * 0.3 + knee * 0.7 + (-x * 1, 3.5, 0), np.array((4.4, 4.2, 6)) * leg), 3, f"thigh_{s}")
+        f.add(Ball(knee + (0, -2.6, 0), 4.0 * leg), 2.5, f"calf_{s}")
+        f.add(Cone(knee, foot, 4.2 * leg, 2.8 * leg), 3, f"calf_{s}")
+        f.add(Ball(knee * 0.68 + foot * 0.32 + (x, 3.2, 0), np.array((4.2, 4.6, 9)) * leg), 3, f"calf_{s}")
+        spur = foot + (0, 4, 4)
+        f.add(Tube(spline((spur, spur + (0, 6, 3), spur + (x * 1, 9, 9)), 6), np.linspace(3.0, 0.6, 6)), 2, f"foot_{s}")
+        f.add(Cone(foot + (0, 3, -2.4), toe + (0, -1, 3.4), 3.2 * leg, 3.0 * leg), 3, f"foot_{s}")
+        for side in (-1, 0, 1):
+            start, tip = toe + (side * 2.6 * leg, -1, 3.2), toe + (side * 7.0 + x * 1.5, -14 + abs(side) * 3, 0.8)
+            f.add(Tube(spline((start, (start + tip) / 2 + (0, 0, 2.6), tip), 6), np.linspace(2.5 * leg, 0.6, 6)), 1.4, f"ball_{s}")
+    # the back: a row of knuckles that is not straight
+    for k, z in enumerate(np.arange(80, 126, 5.4)):
+        bone = "pelvis" if z < 88 else "spine_01" if z < 98 else "spine_02" if z < 110 else "spine_03"
+        p, _ = f.hit((1.8 * np.sin(k * 1.1), 44, z), (0, -1, 0))
+        f.add(Cone(p + (0, -1, 0.8), p + (0, 1.8 + k % 2, -1.2), 2.7, 1.4), 1.3, bone)
+    # the open side: ribs that stand free over a hollow
+    f.cut(Ball((-14, -13, 107), (11, 11, 13), (0, 12, 0)), 3)
+    for k in range(5):
+        z = 116 - 4.9 * k
+        row = [(-20 + k * 0.4, 5, z + 2), (-23.5 + k * 0.5, -5, z), (-19 + k * 0.5, -14.5, z - 3.4), (-10 - k * 0.9, -17.5 + 0.7 * k, z - 6)]
+        f.add(Tube(spline(row[: 4 if k % 2 else 3], 12), np.linspace(2.0, 0.8, 12)), 1.5, "spine_02" if k > 1 else "spine_03")
+    # the lip stands out over the chest: a groove below it
+    f.cut(Tube(lip(np.linspace(np.pi * 0.98, np.pi * 2.02, 20), 1.16, 8.5), 4.2), 3.5)
+    # folds of the belly that hang over each other
+    for x, y, z, wide, turn in ((4, -13, 99, 13, 8), (-2, -14, 91, 12, -10), (8, -12, 84, 10, 14)):
+        f.add(Ball((x, y, z), (wide, 6.5, 5.0), (24, turn, 0)), 2.2, "spine_01" if z > 88 else "pelvis")
+    # strands of flesh that run from the lip to the shoulders and the chest
+    for turn, end, bone in ((0.35, (30, -1, 127), "clavicle_l"), (2.75, (-31, -1, 127), "clavicle_r"), (3.7, (-17, -11, 118), "spine_03"),
+                            (4.3, (-6, -14, 108), "spine_03"), (5.0, (7, -15, 104), "spine_03"), (5.8, (19, -10, 114), "spine_03")):
+        a = lip(turn, 1.02)
+        mid = (a + np.array(end)) / 2 + mouth_axes()[0] * 1.5
+        f.add(Tube(spline((a, mid, end), 9), 1.9 + 0.7 * np.sin(np.linspace(0, 6, 9))), 2.6, bone)
+    # the mouth: the upper lip hangs on the head's bone, so it opens and closes with it
+    out, _, _ = mouth_axes()
+    for half, bone in ((np.linspace(-0.05, np.pi + 0.05, 18), "head"), (np.linspace(np.pi, 2 * np.pi, 18), "neck_01")):
+        f.add(Tube(lip(half), 3.3 + 0.8 * np.sin(half * 5 + 1)), 3.5, bone)
+    for shape, soft in zip(mouth_hollow(), (2.0, 3.0), strict=True):
+        f.cut(shape, soft)
+    return f
+
+
+def _tentacle(rng, f, start, out, long, thick, droop, bone, sway, kind="tentacle", steps=14):
+    """A tentacle that leaves the skin at `start` along `out`, sinks, waves and curls up at its end."""
+    way = np.array(out, float) / np.linalg.norm(out)
+    aside = np.cross(way, (0.02, 0.01, 1.0))
+    aside /= np.linalg.norm(aside)
+    row, p = [np.array(start, float) - way * thick * 1.0], np.array(start, float)
+    phase, curl = rng.uniform(0, 2 * np.pi), rng.uniform(-1, 1)
+    for k in range(steps):
+        row.append(p)
+        t = k / steps
+        wave = np.sin(phase + t * 8.5) * (0.25 + 0.55 * t)
+        way = way + aside * (curl * 0.15 + wave * 0.5) + np.array((0, 0, 1.0)) * (-droop * 0.34 * (1 - t) + 0.42 * t * t * droop)
+        way /= np.linalg.norm(way)
+        p = p + way * long / steps
+        # not into the body: a step that would end inside the skin turns away from it
+        deep = float(f.at(p[None])[0])
+        if k > 1 and deep < thick * 1.2:
+            push = f.slope(p[None])[0]
+            p = p + push * (thick * 1.2 - deep)
+            way = way + push * 0.35
+            way /= np.linalg.norm(way)
+    return Piece(kind, np.array(start, float), np.array(out, float), thick, 0.0, bone, spline(row, 40), [], sway)
+
+
+def dress(f: Field, j, seed: int) -> list[Piece]:
+    """Where the eyes, teeth and tentacles of one Voidling sit. The same seed gives the same one."""
+    rng = np.random.default_rng(seed)
+    out, back, side = mouth_axes()
+    pieces: list[Piece] = []
+    # TEETH: three uneven rows, some broken, some bent outward
+    for row, (count, shrink, sink, long) in enumerate(((25, 0.98, -0.6, 12.5), (17, 0.80, 4.5, 9.0), (11, 0.60, 9.0, 6.5))):
+        for k in range(count):
+            if rng.random() < 0.09:
+                continue
+            turn = (k + 0.5 * (row % 2) + rng.uniform(-0.33, 0.33)) / count * 2 * np.pi
+            foot = lip(turn, shrink, sink)
+            inward = MOUTH_MIDDLE - out * sink - foot
+            inward /= np.linalg.norm(inward)
+            bent = rng.random() < 0.16 and row == 0
+            lean = out * (1.0 - 0.28 * row) + inward * (-0.5 if bent else 0.35 + 0.35 * row) + rng.normal(0, 0.14, 3)
+            size = long * rng.uniform(0.55, 1.2) * (1.3 if rng.random() < 0.13 else 1)
+            broken = rng.random() < 0.2
+            pieces.append(Piece("tooth_broken" if broken else "tooth", foot - lean / np.linalg.norm(lean) * 0.8, lean, size,
+                                rng.uniform(0, 6.28), "head" if np.sin(turn) > 0 else "neck_01"))
+    # EYES: one large, a few of middle size, many small, none in a row
+    taken: list[tuple[np.ndarray, float]] = []
+
+    def eye(centre, turns, rises, size, bones=None):
+        for _ in range(40):
+            a, b = np.radians(rng.uniform(*turns)), np.radians(rng.uniform(*rises))
+            towards = -np.array((np.sin(a) * np.cos(b), np.cos(a) * np.cos(b), np.sin(b)))
             try:
-                p, _ = self.f.hit((0, 45, z), (0, -1, 0))
+                p, n = f.hit(np.array(centre) - towards * 60, towards)
             except ValueError:
                 continue
-            grown = size * (0.75 + 0.6 * np.sin(np.pi * t))
-            self.f.add(Cone(p + (0, -1, 0.8), p + (0, 1.4 + (k % 2) * 0.5, -1.4), grown, grown * 0.55), 1.2, bone)
+            ring = (p - MOUTH_MIDDLE) @ np.stack((side / MOUTH_WIDE, back / MOUTH_HIGH), 1)
+            if np.linalg.norm(ring) < 1.28 and (p - MOUTH_MIDDLE) @ out > -9:
+                continue
+            if all(np.linalg.norm(p - q) > (size + r) * 1.45 for q, r in taken):
+                taken.append((p, size))
+                kind = rng.choice(("eye_open", "eye_half", "eye_slit"), p=(0.5, 0.33, 0.17) if size > 1.6 else (0.4, 0.3, 0.3))
+                pieces.append(Piece(kind if size < 4 else "eye_open", p, n + rng.normal(0, 0.1, 3), size, rng.uniform(-0.5, 0.5), bones))
+                return
 
-    def ribs(self, count=5, top=121, gap=5.0, depth=0.9):
-        """Arches round the chest that stand out of the skin."""
-        for k in range(count):
-            z = top - gap * k
-            for x in (1, -1):
-                row = []
-                for turn in np.radians(np.linspace(20, 158, 9)):
-                    out = np.array((x * np.sin(turn), np.cos(turn), 0.0))
-                    drop = -7.0 * (1 - np.cos(turn)) / 2
-                    try:
-                        p, _ = self.f.hit(np.array((0, 2, z + drop)) + out * 45, -out)
-                    except ValueError:
-                        continue
-                    row.append(p - out * 0.3)
-                if len(row) > 3:
-                    self.f.add(Tube(spline(row, 14), depth * 1.3), 1.4, "spine_02" if z < 106 else "spine_03")
-
-    # what grows on it ------------------------------------------------------------------------------------------------
-
-    def fingers(self, length=17.0, thick=2.0):
-        """Tentacles in place of fingers, along the skeleton's own finger bones, so they grip as the fingers did."""
-        for s in ("l", "r"):
-            hand = self.j[f"hand_{s}"]
-            for finger in FINGERS:
-                names = [n for n in (f"{finger}_0{k}_{s}" for k in (1, 2, 3)) if n in self.j]
-                row = [hand + (self.j[names[0]] - hand) * 0.35] + [self.j[n] for n in names]
-                way = row[-1] - row[-2]
-                way = way / np.linalg.norm(way)
-                long = length * self.rng.uniform(0.75, 1.25) * (0.7 if finger == "thumb" else 1)
-                curl = np.array((0, -1.0, 0.1)) * self.rng.uniform(0.3, 1.1)
-                end = row[-1]
-                for k in range(3):
-                    way = way + curl * 0.38 * (k + 0.5)
-                    way /= np.linalg.norm(way)
-                    end = end + way * long / 3
-                    row.append(end)
-                points = spline(row, 15)
-                radii = thick * (1 - np.linspace(0, 1, 15) ** 1.4 * 0.82)
-                hung = [(Cone(row[0], row[1], 1, 1), f"hand_{s}")]
-                hung += [(Cone(self.j[a], self.j[b], 1, 1), a) for a, b in zip(names, names[1:], strict=False)]
-                hung += [(Tube(row[len(names) :], 1), names[-1])]
-                self.tubes.append((points, radii, hung, 0.0))
-                self.f.add(Cone(points[0], points[3], thick * 1.1, thick * 0.9), 2.5, f"hand_{s}")
-
-    def tentacle(self, start, out, length, thick, bone="spine_03", droop=0.5, curl=0.0, sway=1.0):
-        """One tentacle that leaves the body at `start` along `out`, sinks and curls to the side."""
-        way = np.array(out, float) / np.linalg.norm(out)
-        aside = np.cross(way, (0, 0, 1.0))
-        aside /= max(np.linalg.norm(aside), 1e-6)
-        row, p = [np.array(start, float) - way * thick * 1.2], np.array(start, float)
-        steps, phase = 14, self.rng.uniform(0, 2 * np.pi)
-        for k in range(steps):
-            row.append(p)
-            t = k / steps
-            wave = np.sin(phase + t * 7.5) * (0.15 + 0.55 * t)
-            way = way + aside * (curl * 0.16 + wave * 0.5) + np.array((0, 0, 1.0)) * (-droop * 0.34 * (1 - t) + 0.42 * t * t)
-            way /= np.linalg.norm(way)
-            p = p + way * length / steps
-        points = spline(row, 26)
-        radii = thick * (1 - np.linspace(0, 1, 26) ** 0.8 * 0.9)
-        self.f.add(Cone(points[0], points[3], thick * 1.7, thick * 0.9), thick * 2.0, bone)
-        self.tubes.append((points, radii, [(Tube(points, 1), bone)], sway))
-
-    def back_tentacles(self, centre, count, length=(46, 78), thick=(1.7, 3.0), spread=150, rise=(5, 60), sway=1.0):
-        for k in range(count):
-            turn = np.radians((k + 0.5) / count * 2 * spread - spread + self.rng.uniform(-9, 9))
-            up = np.radians(self.rng.uniform(*rise))
-            out = np.array((np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)))
-            p, _ = self.f.hit(np.array(centre) + out * 60, -out)
-            self.tentacle(p, out + (0, 0, 0.35), self.rng.uniform(*length), self.rng.uniform(*thick),
-                          droop=self.rng.uniform(0.45, 1.0), curl=self.rng.uniform(-1, 1), sway=sway)
-
-    def eye(self, start, towards, size, bone="spine_03", look=None):
-        """An eye where a line from `start` meets the skin: a hollow, a lid round it and the ball."""
-        try:
-            p, n = self.f.hit(start, towards)
-        except ValueError:
-            return False
-        for at, _, r, _ in self.eyes:
-            if np.linalg.norm(at - p) < (r + size) * 1.12:
-                return False
-        middle = p - n * size * 0.35
-        self.f.add(Ball(p - n * size * 0.4, size * 1.42), size * 0.9, bone)
-        self.f.cut(Ball(p + n * size * 0.25, size * 1.02), size * 0.35)
-        look = n if look is None else n + np.array(look)
-        self.eyes.append((middle, look / np.linalg.norm(look), size * 1.02, bone))
-        return True
-
-    def eyes_on(self, centre, count, sizes, turns, rises, bone="spine_03"):
-        """Eyes of different sizes over one part of the body; the large ones find their place first."""
-        wanted = np.sort(self.rng.uniform(0, 1, count) ** 2.2)[::-1] * (sizes[1] - sizes[0]) + sizes[0]
-        for size in wanted:
-            for _ in range(12):
-                a, b = np.radians(self.rng.uniform(*turns)), np.radians(self.rng.uniform(*rises))
-                out = np.array((np.sin(a) * np.cos(b), np.cos(a) * np.cos(b), np.sin(b)))
-                if self.eye(np.array(centre) + out * 60, -out, size, bone):
-                    break
-
-    def mouth(self, middle, tilt, wide, high, deep, lip=3.0, rows=3, count=26, tooth=(5.0, 9.0), upper="head", lower="spine_03"):
-        """A ring of flesh with rows of teeth round a pit. `tilt` is how far the opening looks forward from straight up."""
-        t = np.radians(tilt)
-        out = np.array((0, -np.sin(t), np.cos(t)))
-        back = np.array((0, np.cos(t), np.sin(t)))
-        side = np.array((1.0, 0, 0))
-        middle = np.array(middle, float)
-
-        def ring(a, scale=1.0, sink=0.0):
-            a = np.asarray(a)[..., None]
-            return middle + scale * (wide * np.cos(a) * side + high * np.sin(a) * back) - out * sink
-
-        for half, bone in ((np.linspace(-0.1, np.pi + 0.1, 16), upper), (np.linspace(np.pi, 2 * np.pi, 16), lower)):
-            row = ring(half) + 0.9 * np.sin(half * 9 + self.seed)[:, None] * out
-            self.f.add(Tube(row, lip * (1 + 0.18 * np.sin(half * 5 + 1))), 3.5, bone)
-        self.f.cut(Ball(middle - out * deep * 0.42, (wide * 0.9, high * 0.9, deep * 0.72), (tilt, 0, 0)), 2.0)
-        self.flesh.append(Ball(middle - out * deep * 0.3, (wide * 1.05, high * 1.05, deep), (tilt, 0, 0)))
-        for r in range(rows):
-            n = int(count * (1 - 0.18 * r))
-            for k in range(n):
-                a = (k + 0.5 * (r % 2) + self.rng.uniform(-0.28, 0.28)) / n * 2 * np.pi
-                bone = upper if np.sin(a) > 0.0 else lower
-                foot = ring(a, 0.95 - 0.17 * r, sink=-0.6 + deep * 0.26 * r)
-                inward = middle - ring(a)
-                inward /= np.linalg.norm(inward)
-                lean = out * (0.95 - 0.25 * r) + inward * (0.45 + 0.3 * r) + self.rng.normal(0, 0.12, 3)
-                long = self.rng.uniform(*tooth) * (1 - 0.22 * r) * (1.25 if self.rng.random() < 0.18 else 1)
-                self.teeth.append((foot, lean, long, long * 0.135 + 0.22, bone, k + 31 * r))
-        return middle, out, back
-
-
-def crater(b: Body):
-    """No head at all: the shoulders open into a wide pit of teeth that looks up and forward."""
-    b.trunk(waist=0.82, chest=(25, 16, 18), chest_at=(0, 3, 119))
-    b.f.add(Ball((0, 4, 128), (23, 15, 12)), 6, "neck_01")
-    b.ribs(count=5, top=112, depth=0.8)
-    b.limbs(arm=0.95, forearm=1.15, leg=0.9)
-    b.spine()
-    b.mouth((0, -5, 137), 42, 19, 12.5, 17, lip=3.4, rows=3, count=26)
-    b.back_tentacles((0, 4, 122), 9, spread=118, rise=(10, 48))
-    b.eyes_on((0, 6, 124), 16, (1.1, 4.4), (-95, 95), (5, 62))
-    b.fingers()
-
-
-def lamprey(b: Body):
-    """A gaunt body whose neck reaches forward and ends in a round mouth; eyes cover the hump behind it."""
-    b.trunk(waist=0.72, chest=(18, 14, 17), chest_at=(0, 5, 117))
-    b.f.add(Ball((0, 9, 129), (17, 13, 12)), 7, "spine_03")
-    b.f.add(Tube(spline(((0, 5, 130), (0, -6, 139), (0, -17, 141)), 8), np.linspace(11, 9.5, 8)), 5, "neck_01")
-    b.ribs(count=6, top=119, depth=1.0)
-    b.f.add(Ball((0, -14, 139), (12.5, 13, 12)), 5, "head")
-    b.limbs(arm=0.78, forearm=0.95, leg=0.8)
-    b.spine(size=2.8)
-    b.mouth((0, -24, 145), 62, 11.5, 11.5, 11, lip=2.8, rows=4, count=20, tooth=(3.5, 6.0), upper="head", lower="head")
-    b.back_tentacles((0, 8, 122), 12, length=(50, 88), thick=(1.4, 2.5), spread=125, rise=(-5, 45))
-    b.eyes_on((0, 9, 128), 20, (0.9, 3.8), (-120, 120), (15, 80))
-    b.fingers(length=22, thick=1.7)
-
-
-def split(b: Body):
-    """The head has opened down the middle, from the crown to the belly, and the ribs have become teeth."""
-    b.trunk(waist=0.95, chest=(22, 15, 18), chest_at=(0, 3, 117))
-    for x, turn in ((1, -20), (-1, 20)):
-        b.f.add(Ball((x * 9.5, -1, 141), (8, 11, 17), (14, -turn, 0)), 5, "head")
-    b.limbs(arm=1.05, forearm=1.3, leg=0.95)
-    b.spine()
-    t = np.radians(68)
-    b.mouth((0, -11, 128), 68, 9.5, 27, 15, lip=3.0, rows=2, count=34, tooth=(5.0, 9.5))
-    b.f.cut(Ball((0, -6, 150), (4.2, 16, 15), (np.degrees(t) * 0.2, 0, 0)), 2)
-    b.back_tentacles((0, 4, 124), 7, length=(38, 62), thick=(2.2, 3.5), spread=110, rise=(20, 60))
-    b.eyes_on((0, 3, 134), 14, (1.0, 3.6), (-140, 140), (0, 60), "neck_01")
-    for s, x in (("l", 1), ("r", -1)):
-        for z in (82, 90, 75):
-            b.eye((x * 80, b.rng.uniform(-6, 4), z), (-x, 0, 0), b.rng.uniform(1.0, 2.2), f"lowerarm_{s}")
-    b.fingers(length=15, thick=2.5)
-
-
-def describe(joints, shape="crater", seed=1) -> Body:
-    body = Body(joints, seed)
-    {"crater": crater, "lamprey": lamprey, "split": split}[shape](body)
-    return body
+    hump = (-2, 8, 124)
+    eye(hump, (-50, 50), (20, 55), rng.uniform(5.6, 6.6))
+    for _ in range(int(rng.integers(3, 5))):
+        eye(hump, (-125, 125), (0, 62), rng.uniform(3.0, 3.9))
+    for _ in range(int(rng.integers(9, 14))):
+        eye(hump, (-150, 150), (-20, 65), rng.uniform(1.2, 1.9))
+    arm = rng.choice(("l", "r"))
+    middle = j[f"lowerarm_{arm}"] * rng.uniform(0.3, 0.7) + j[f"upperarm_{arm}"] * 0.4
+    eye(middle, (-150, 150), (0, 40), rng.uniform(1.4, 2.2))
+    eye(j[f"lowerarm_{'r' if arm == 'l' else 'l'}"] * 0.6 + j[f"hand_{'r' if arm == 'l' else 'l'}"] * 0.4, (-180, 180), (-10, 30), rng.uniform(1.0, 1.7))
+    # TENTACLES on the back
+    count = int(rng.integers(9, 13))
+    for k in range(count):
+        turn = np.radians((k + 0.5) / count * 250 - 125 + rng.uniform(-10, 10))
+        up = np.radians(rng.uniform(-5, 50))
+        way = np.array((np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)))
+        p, _ = f.hit(np.array((0, 7, 122)) + way * 60, -way)
+        if any(np.linalg.norm(p - q) < r * 1.6 + 2 for q, r in taken):
+            p, _ = f.hit(np.array((0, 7, 116)) + way * 60, -way)
+        long = rng.uniform(40, 74)
+        pieces.append(_tentacle(rng, f, p, way + (0, 0, 0.35), long, 1.3 + long * 0.021, rng.uniform(0.45, 1.0), None, 1.0))
+    # and from the hips, between and round the legs
+    count = int(rng.integers(8, 11))
+    for k in range(count):
+        turn = np.radians(k / count * 360 + rng.uniform(-14, 14))
+        way = np.array((np.sin(turn), np.cos(turn), -0.35))
+        p, _ = f.hit(np.array((1, 0, rng.uniform(76, 92))) + way * 45, -way)
+        long = rng.uniform(26, 56)
+        pieces.append(_tentacle(rng, f, p, way * (0.6, 0.6, 1) + (0, 0, -0.5), long, 1.2 + long * 0.022, 1.0, None, 0.6, "strand"))
+    # short strands of flesh from the lower lip
+    for k in range(int(rng.integers(5, 8))):
+        a = np.pi * (1.08 + 0.84 * (k + rng.uniform(0.2, 0.8)) / 7)
+        p = lip(a, 1.1, 1.5)
+        way = np.array((np.cos(a) * 0.5, -0.8, -0.5))
+        pieces.append(_tentacle(rng, f, p, way, rng.uniform(13, 34), rng.uniform(1.3, 2.1), 1.3, "neck_01", 0.35, "strand", 9))
+    # and three out of the throat
+    for k in range(3):
+        a = k / 3 * 2 * np.pi + rng.uniform(0, 1)
+        p = MOUTH_MIDDLE - out * 15 + (np.cos(a) * side + np.sin(a) * back) * 4
+        way = out + (np.cos(a) * side + np.sin(a) * back) * 0.5
+        row = [p + way * t * 26 + side * 3.0 * np.sin(t * 5 + a) * t + back * 3.0 * np.cos(t * 4 + a) * t for t in np.linspace(0, 1, 9)]
+        pieces.append(Piece("tentacle", p, way, 1.5, 0.0, "neck_01", spline(row, 40), [], 0.5))
+    # FINGERS: along the skeleton's own finger bones, so they grip as the fingers did
+    for s in ("l", "r"):
+        hand = j[f"hand_{s}"]
+        arm_thick = 1.18 if s == "r" else 0.95
+        for finger in FINGERS:
+            names = [n for n in (f"{finger}_0{k}_{s}" for k in (1, 2, 3)) if n in j]
+            row = [hand + (j[names[0]] - hand) * 0.3] + [j[n] for n in names]
+            way = row[-1] - row[-2]
+            way = way / np.linalg.norm(way)
+            long = 21.0 * rng.uniform(0.7, 1.3) * (0.7 if finger == "thumb" else 1)
+            curl, end = np.array((0, -1.0, 0.15)) * rng.uniform(0.2, 1.1), row[-1]
+            for k in range(4):
+                way = way + curl * 0.3 * (k + 0.5)
+                way /= np.linalg.norm(way)
+                end = end + way * long / 4
+                row.append(end)
+            hung = [(Cone(row[0], row[1], 1, 1), f"hand_{s}")]
+            hung += [(Cone(j[a], j[b], 1, 1), a) for a, b in zip(names, names[1:], strict=False)]
+            hung += [(Tube(row[len(names):], 1), names[-1])]
+            pieces.append(Piece("tentacle", row[0], way, 2.1 * arm_thick, 0.0, None, spline(row, 40), hung, 0.0))
+    return pieces
