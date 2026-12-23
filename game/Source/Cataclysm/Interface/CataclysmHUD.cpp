@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
@@ -58,6 +59,50 @@
 // The frame benchmark reads them. Nothing is recorded unless a capture is running, and a build without the profiler
 // compiles them out.
 CSV_DEFINE_CATEGORY(CataclysmHud, true);
+
+namespace
+{
+	/**
+	 * A TEXT DRAWN SEVERAL TIMES IN ONE COLOUR, EACH TIME AT ANOTHER OFFSET, IN ONE CALL: the outline of
+	 * `ACataclysmHUD::DrawOutlinedText`. Issue #3032: each of the eight copies was a call of its own, and each call finds
+	 * the font, its characters and its texture again. The engine's own text items draw a text's copies in one go
+	 * (`FTextEffect`), but offer four at a distance of one pixel; this one hands it the offsets asked for.
+	 *
+	 * THE TEXT ITSELF IS NOT PART OF IT. The engine goes through a text character by character, so in one call a
+	 * character's outline would cover the edge of the character before it. The copies are all of one colour, so in which
+	 * order they are drawn changes nothing.
+	 */
+	class FCataclysmTextCopies final : public FCanvasTextStringViewItem
+	{
+	public:
+		FCataclysmTextCopies(const FVector2D& At, const FString& InText, const UFont* InFont, const FLinearColor& Colour,
+							 TConstArrayView<FVector2D> InOffsets)
+			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
+		{
+		}
+
+	protected:
+		virtual void DrawStringInternal(FCanvas* InCanvas, const FVector2D& DrawPos, const FLinearColor& DrawColor,
+										TArrayView<FTextEffect> /*TextEffects*/) override
+		{
+			if (Offsets.IsEmpty())
+			{
+				return;
+			}
+			// THE LAST COPY IS WHAT THE ENGINE CALLS THE TEXT, and the others are placed from it.
+			const FVector2D Last = Offsets.Last();
+			TArray<FTextEffect, TInlineAllocator<8>> Others;
+			for (const FVector2D& Offset : Offsets.LeftChop(1))
+			{
+				Others.Add({FVector2f(Offset - Last), DrawColor});
+			}
+			FCanvasTextStringViewItem::DrawStringInternal(InCanvas, DrawPos + Last, DrawColor, Others);
+		}
+
+	private:
+		TConstArrayView<FVector2D> Offsets;
+	};
+}
 
 ACataclysmHUD::ACataclysmHUD()
 {
@@ -473,7 +518,11 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 									 const FLinearColor& Colour, float Left,
 									 float Top, float Scale)
 {
-	UFont* Font = OverlayFont();
+	if (!Canvas || Text.IsEmpty())
+	{
+		return;
+	}
+	const UFont* Font = OverlayFont();
 	const float Sized = Scale * TextScale * HudScale; // As `MeasureTextCentred` sizes it.
 
 	// A BLACK OUTLINE, BECAUSE A COLOUR ALONE DOES NOT SURVIVE THE FLOOR IT IS
@@ -489,10 +538,8 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	// a property of the text rather than of wherever it is drawn.
 	//
 	// EIGHT OFFSETS RATHER THAN FOUR. Four leaves the diagonals thin, and it
-	// shows at this size. The cost is eight extra text draws per number, bounded
-	// by UCataclysmCombatOverlay::MaxNumbersWaiting at 96 numbers, so the worst
-	// frame draws 864 of them. That is a real number and it is why the ceiling
-	// on waiting numbers exists.
+	// shows at this size. The eight go to the engine in one call, since issue
+	// #3032: see `FCataclysmTextCopies`.
 	const float Spread = OutlineSpreadFor(Sized);
 	const FVector2D Offsets[] = {
 		{ -Spread, -Spread }, { 0.0f, -Spread }, { Spread, -Spread },
@@ -503,12 +550,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	FLinearColor Outline = FLinearColor::Black;
 	Outline.A = Colour.A;
 
-	for (const FVector2D& Offset : Offsets)
-	{
-		DrawText(Text, Outline, Left + Offset.X, Top + Offset.Y, Font, Sized);
-	}
+	const FVector2D At(Left, Top);
+	FCataclysmTextCopies Around(At, Text, Font, Outline, Offsets);
+	Around.Scale = FVector2D(Sized, Sized);
+	Canvas->DrawItem(Around);
 
-	DrawText(Text, Colour, Left, Top, Font, Sized);
+	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
+	Words.Scale = FVector2D(Sized, Sized);
+	Canvas->DrawItem(Words);
 }
 
 void ACataclysmHUD::DrawEmpireStatusBar()
