@@ -372,6 +372,7 @@
    "NetPlayerIndex",
    "NetworkPhysicsTickOffset",
    "NetworkPhysicsTickOffsetDesyncAccumulatedTime",
+   "NetworkPhysicsTickOffsetLastAssignedTime",
    "OverridePlayerInputClass",
    "PendingMapChangeLevelNames",
    "PendingSwapConnection",
@@ -406,6 +407,7 @@
    "bEnableTouchEvents",
    "bEnableTouchOverEvents",
    "bForceFeedbackEnabled",
+   "bForceSuppressionOfLegacyInputDelegates",
    "bHidePawnInCinematicMode",
    "bInputEnabled",
    "bIsLocalPlayerController",
@@ -420,7 +422,8 @@
    "bShouldPerformFullTickWhenPaused",
    "bShowMouseCursor",
    "bStreamingSourceShouldActivate",
-   "bStreamingSourceShouldBlockOnSlowStreaming"
+   "bStreamingSourceShouldBlockOnSlowStreaming",
+   "bSuppressLegacyInputDelegates"
   ],
   "parent": "AController"
  },

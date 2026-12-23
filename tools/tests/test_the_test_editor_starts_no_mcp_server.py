@@ -50,7 +50,7 @@ def test_the_automation_run_starts_its_editor_with_the_mcp_server_off(
     without its "Default" prefix.
     """
     settings = PROJECT_SETTINGS.read_text(encoding="utf-8")
-    section = "[/Script/ModelContextProtocolEngine.ModelContextProtocolSettings]"
+    section = "[/Script/ModelContextProtocol.ModelContextProtocolSettings]"
     assert re.search(r"^" + re.escape(section) + r"\s*$", settings, re.M), (
         f"{PROJECT_SETTINGS.name} no longer holds {section}; the override would name a section nothing reads")
     assert re.search(r"^bAutoStartServer=True\s*$", settings, re.M), settings

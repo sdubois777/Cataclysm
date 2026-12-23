@@ -2,6 +2,9 @@
 
     python tools/run_editor_python.py --allow-rendering tools/generate_body_materials.py
 
+`--allow-rendering` is needed from Unreal 5.9, which compiles no material without a renderer
+(`run_editor_python.ALLOW_RENDERING`).
+
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It builds the one that has no
 file: remove `M_FX_BodyEmbers.uasset`, `M_FX_BodyHeat.uasset` or `M_FX_WeaponHeat.uasset` from `game/Content/Effects/Materials/` and run it again.
 

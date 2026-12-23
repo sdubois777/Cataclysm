@@ -2,6 +2,9 @@
 
     python tools/run_editor_python.py --allow-rendering tools/generate_effect_materials.py
 
+`--allow-rendering` is needed from Unreal 5.9, which compiles no material without a renderer
+(`run_editor_python.ALLOW_RENDERING`).
+
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It only builds from
 nothing: remove what it says exists (`game/Content/Effects/Materials/M_FX_*`, `MI_FX_*` and
 `game/Content/Effects/Textures/T_FX_*`) and run it again.
