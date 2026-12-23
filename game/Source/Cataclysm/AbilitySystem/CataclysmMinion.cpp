@@ -886,7 +886,7 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 		UCataclysmAbilitySystemComponent* Theirs = IsValid(Summoner)
 			? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner)) : nullptr;
 		if (PowerSurgeStacks >= PowerSurgeMostStacks && Theirs && CanFireAShot()
-			&& (!IsSkillGadget() || SkillGadgetsSkill(Skill)))
+			&& (!IsSkillGadget() || (SkillGadgetsSkill(Skill) && !WaitsForAFire(Skill))))
 		{
 			PowerSurgeStacks = 0;
 			const TArray<AActor*> InItsReach = IsSkillGadget()
@@ -1674,6 +1674,9 @@ namespace
 			&& UCataclysmShapeParamRows::ListHolds(Skill.Params.Requires, TEXT("Burning"));
 	}
 
+	/** Defined further down, where the devices' own slots are read. */
+	const FCataclysmWeaponSkill* SkillHeldOn(const AActor* Player, ECataclysmAbilitySlot Slot);
+
 	bool Burns(const AActor* Enemy)
 	{
 		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
@@ -1791,15 +1794,26 @@ bool ACataclysmMinion::StepItsAura(const FCataclysmWeaponSkill& Held)
 		// THE GROUND, ON THE GADGET'S CLOCK, AND AGAIN AT ONCE WHERE THE GADGET HAS MOVED TO. GROUND THAT IS GONE BEFORE ITS TIME
 		// WAITS FOR THE CLOCK: a row that lets the player hold only one persistent area ended it.
 		ShowAurasImage(Held);
-		const ACataclysmGroundZone* const Lying = AurasGround.Get();
+		ACataclysmGroundZone* const Lying = AurasGround.Get();
 		const bool bLeftBehind = IsValid(Lying)
 			&& FVector::Dist2D(Lying->GetActorLocation(), GetActorLocation()) > AurasGroundFollowsAtCm;
 		if (!bClockHasRun && !bLeftBehind)
 		{
 			return false;
 		}
+		// THAT ROW DOES NOT END THIS GADGET'S OWN PATCH FOR ITS NEXT ONE: `TakeItsAurasGround` takes the sweeps over from it and
+		// ends it. Ended here, a gadget that walks would lay ground that is gone before its first sweep.
+		if (IsValid(Lying))
+		{
+			Lying->bIsNotAPersistentArea = true;
+		}
 		const FVector Here = GetActorLocation();
-		if (!StartPlayersSkillFromHere(Player, Aura, /*SkillReachCm=*/0.0f, /*AimedAt=*/nullptr, &Here))
+		const bool bLaid = StartPlayersSkillFromHere(Player, Aura, /*SkillReachCm=*/0.0f, /*AimedAt=*/nullptr, &Here);
+		if (IsValid(Lying))
+		{
+			Lying->bIsNotAPersistentArea = false;
+		}
+		if (!bLaid)
 		{
 			return false;
 		}
@@ -1931,6 +1945,11 @@ bool ACataclysmMinion::AnEnemyBurnsWithin(float WithinCm) const
 {
 	return WithinCm > 0.0f
 		&& HostilesWithin(WithinCm).ContainsByPredicate([](const AActor* Each) { return Burns(Each); });
+}
+
+bool ACataclysmMinion::WaitsForAFire(const FCataclysmWeaponSkill& Skill) const
+{
+	return NeedsABurningEnemy(Skill) && !AnEnemyBurnsWithin(SkillGadgetReachCm(Skill));
 }
 
 bool ACataclysmMinion::MayGiveTheBuff(const AActor* Player, const UCataclysmAbilitySystemComponent& Theirs,
@@ -2232,7 +2251,7 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	const FCataclysmWeaponSkill& Skill = *Held;
 
 	// NOR TOUCH OFF WHILE NOBODY IN ITS REACH BURNS (2026-12-23): it would refuse itself, and the cast waits ready instead.
-	if (NeedsABurningEnemy(Skill) && !AnEnemyBurnsWithin(SkillGadgetReachCm(Skill)))
+	if (WaitsForAFire(Skill))
 	{
 		return false;
 	}
@@ -3700,13 +3719,23 @@ bool ACataclysmMinion::StepScrapTrap()
 	{
 		return false;
 	}
-	const TArray<AActor*> Within = HostilesWithin(ScrapTriggerRadiusCm);
+	TArray<AActor*> Within = HostilesWithin(ScrapTriggerRadiusCm);
+	// THE SCRAP OF A TOUCH OFF GADGET ONLY BY AN ENEMY THAT BURNS, as Touch Off's own trap (2026-12-23).
+	if (const FCataclysmWeaponSkill* const Held = SkillHeldOn(Summoner, SkillGadgetSlot); Held && NeedsABurningEnemy(*Held))
+	{
+		Within.RemoveAll([](const AActor* One) { return !Burns(One); });
+	}
 	return !Within.IsEmpty() && FireScrapTrapAt(Within[0]);
 }
 
 bool ACataclysmMinion::FireScrapTrapAt(AActor* Enemy)
 {
 	if (!bIsScrapTrap || !IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || IsActorBeingDestroyed())
+	{
+		return false;
+	}
+	// NOT USED UP ON A TOUCH OFF THAT WOULD REFUSE ITSELF, whatever sets the trap off (2026-12-23).
+	if (const FCataclysmWeaponSkill* const Held = SkillHeldOn(Summoner, SkillGadgetSlot); Held && WaitsForAFire(*Held))
 	{
 		return false;
 	}
@@ -6523,7 +6552,8 @@ bool ACataclysmMinion::CanFireAShotAt(const AActor* Enemy) const
 	if (IsSkillGadget())
 	{
 		FCataclysmWeaponSkill Skill;
-		return SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) && SkillGadgetReaches(Skill, Enemy);
+		return SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) && SkillGadgetReaches(Skill, Enemy)
+			&& !WaitsForAFire(Skill);
 	}
 	if (FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation()) <= ReachCm + ReachAllowanceCm)
 	{
@@ -6533,7 +6563,7 @@ bool ACataclysmMinion::CanFireAShotAt(const AActor* Enemy) const
 	return BoltedAttacks.ContainsByPredicate([this, Enemy](const FBoltedAttack& Each)
 	{
 		const FCataclysmWeaponSkill* Held = SkillHeldOn(Summoner, Each.Slot);
-		return Held && SkillGadgetMayCast(*Held) && SkillGadgetReaches(*Held, Enemy);
+		return Held && SkillGadgetMayCast(*Held) && SkillGadgetReaches(*Held, Enemy) && !WaitsForAFire(*Held);
 	});
 }
 

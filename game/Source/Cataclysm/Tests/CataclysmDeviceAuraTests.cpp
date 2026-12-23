@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
@@ -123,8 +124,8 @@ namespace CataclysmDeviceAuraTest
 			}
 		}
 
-		/** The slot becomes a trap or a gadget, by the stat the worn row grants. */
-		void Converts(const TCHAR* Stat) const
+		/** The slot becomes a trap or a gadget, by the stat the worn row grants, and `Also` is a second row's stat of 1. */
+		void Converts(const TCHAR* Stat, const TCHAR* Also = nullptr) const
 		{
 			FCataclysmStatModifier Row;
 			Row.Bucket = ECataclysmStatBucket::Flat;
@@ -133,6 +134,11 @@ namespace CataclysmDeviceAuraTest
 			Row.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(FName(SlotTag), /*ErrorIfNotFound=*/false));
 			TMap<FName, FCataclysmStatInputs> Stats;
 			Stats.FindOrAdd(FName(Stat)).Modifiers.Add(Row);
+			if (Also)
+			{
+				Row.RequiredTags = FGameplayTagContainer();
+				Stats.FindOrAdd(FName(Also)).Modifiers.Add(Row);
+			}
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -293,6 +299,40 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraEchoTrapTest,
 	return true;
 }
 
+/** For a player whose worn row reads "You can only have 1 persistent AOE effect active at a time". */
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraEchoWalksTest,
+	"Cataclysm.DeviceAuras.AGadgetHoldingEchoGoesOnBurningWhileItWalksThoughOnlyOneAreaMayStand")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	if (!TestNotNull(TEXT("set-up: a gadget"), Gadget))
+	{
+		return false;
+	}
+	Rig.Converts(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, UCataclysmDamageCalculation::OnlyOnePersistentAreaStat);
+	Gadget->StepSkillGadget();
+	if (!TestTrue(TEXT("set-up: ground burns round it"), Gadget->AurasGround.IsValid()))
+	{
+		return false;
+	}
+
+	// 1.2 m EVERY HALF SECOND FOR 6 SECONDS, so no patch lies for a whole second.
+	for (int32 Step = 1; Step <= 12; ++Step)
+	{
+		Gadget->MoveGadgetTo(At + FVector(0.0f, 1.2f * M * Step, 0.0f));
+		CataclysmTestWorld::RunClock(World, 0.5f);
+	}
+	if (TestTrue(TEXT("it burns still"), Gadget->AurasGround.IsValid()))
+	{
+		TestTrue(TEXT("under the gadget"),
+				 FVector::Dist2D(Gadget->AurasGround->GetActorLocation(), Gadget->GetActorLocation()) < 1.0f * M);
+		TestTrue(FString::Printf(TEXT("**and has swept once a second all the way: %d in 6 s**"), Gadget->AurasGround->TicksElapsed),
+				 FMath::Abs(Gadget->AurasGround->TicksElapsed - 6) <= 1);
+	}
+	TestEqual(TEXT("and it is the only area"), GroundsIn(World), 1);
+	return true;
+}
+
 // ==========================================================================
 // 2. Touch Off
 // ==========================================================================
@@ -336,6 +376,46 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraTouchOffGadgetTest,
 	TestTrue(FString::Printf(TEXT("**about once in each of its intervals of %.1f s: %d in three**"), Every, More),
 			 More >= 2 && More <= 3);
 	TestTrue(TEXT("and each hurts"), HealthOf(Enemy) < AfterOne);
+	return true;
+}
+
+/** The shot a row asks a gadget for, the charge of Power Surge, and the trap the gadget leaves when it is gone. */
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraTouchOffKeepsTest,
+	"Cataclysm.DeviceAuras.WithNobodyBurningTouchOffsGadgetTakesNoShotAndKeepsItsChargeAndItsScrapTrapStays")
+{
+	CATACLYSM_AURA_RIG("Sword", ECataclysmAbilitySlot::Special, "Slot.Special", "Touch Off");
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, At + FVector(2.0f * M, 0.0f, 0.0f));
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	if (!TestTrue(TEXT("set-up: an enemy and a gadget"), Enemy && Gadget))
+	{
+		return false;
+	}
+	Rig.Converts(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, ACataclysmMinion::GadgetPowerSurgeStat);
+	Gadget->PowerSurgeStacks = ACataclysmMinion::PowerSurgeMostStacks;
+	TestFalse(TEXT("**with nobody burning it is no gadget that can fire at the enemy**"), Gadget->CanFireAShotAt(Enemy));
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestEqual(TEXT("**and its full charge is kept**"), Gadget->PowerSurgeStacks, ACataclysmMinion::PowerSurgeMostStacks);
+
+	const TWeakObjectPtr<ACataclysmMinion> Scrap = ACataclysmMinion::LeaveScrapTrapOf(Gadget, 1.0f, 3.0f * M);
+	if (!TestTrue(TEXT("set-up: a scrap trap 2 m from the enemy"), Scrap.IsValid()))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestTrue(TEXT("**the enemy that does not burn does not use the scrap trap up**"), Scrap.IsValid());
+	TestFalse(TEXT("nor does a shot asked of it"), Scrap.IsValid() && Scrap->FireScrapTrapAt(Enemy));
+	TestTrue(TEXT("so it stands"), Scrap.IsValid());
+
+	UCataclysmSkillEffects::ApplyBurn(Rig.Player, Enemy, 100.0f, true, /*bBurnIsDesigned=*/true);
+	TestTrue(TEXT("control: with the enemy burning the gadget can fire at it"), Gadget->CanFireAShotAt(Enemy));
+	// LIT AGAIN ALL ALONG, because a burst may use the burn up before the next device asks.
+	for (int32 Step = 0; Step < 10; ++Step)
+	{
+		UCataclysmSkillEffects::ApplyBurn(Rig.Player, Enemy, 100.0f, true, /*bBurnIsDesigned=*/true);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+	}
+	TestTrue(TEXT("control: and the charge is spent"), Gadget->PowerSurgeStacks < ACataclysmMinion::PowerSurgeMostStacks);
+	TestFalse(TEXT("control: and the scrap trap goes off"), Scrap.IsValid());
 	return true;
 }
 

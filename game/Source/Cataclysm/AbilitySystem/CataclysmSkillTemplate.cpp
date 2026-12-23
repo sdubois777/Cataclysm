@@ -1778,9 +1778,21 @@ void UCataclysmSkillTemplate::EndAbility(
 	{
 		if (!bWasCancelled)
 		{
-			// THE ENGINE CLEARS THE WAIT OF A USE THAT ENDS. What follows it starts on the next tick, outside this end.
-			GetWorld()->GetTimerManager().SetTimerForNextTick(
-				Users, &UCataclysmAbilitySystemComponent::StartWhatFollowsTheUse);
+			// THE ENGINE CLEARS THE WAIT OF A USE THAT ENDS. What follows it starts on the next tick, outside this end. BUT NOT
+			// BEHIND A SKILL THAT WAS TAKEN AWAY, by a change of weapon during its swing: that blow never lands (issue #3215), so
+			// what waited behind it is let go. A free repeat's own grant goes with every end of it and says nothing.
+			GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Users,
+				[Users, Handle, bFree = bFreeRepeat]()
+				{
+					if (bFree || Users->FindAbilitySpecFromHandle(Handle))
+					{
+						Users->StartWhatFollowsTheUse();
+					}
+					else
+					{
+						Users->DropWhatFollowsTheUse();
+					}
+				}));
 		}
 		else
 		{

@@ -970,6 +970,21 @@ bool FCataclysmOneSkillFollowersTest::RunTest(const FString&)
 	const int32 BeforeTheHit = P.Player->SwingsBrokenOff;
 	P.System->CancelAbilityHandle(Heavy->GetCurrentAbilitySpecHandle());
 	TestEqual(TEXT("**a use a hit ends breaks its swing off as well**"), P.Player->SwingsBrokenOff, BeforeTheHit + 1);
+
+	// AND A SKILL TAKEN AWAY DURING ITS SWING, as a change of weapon does: its blow never lands (issue #3215).
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+	Order.Reset();
+	P.System->RemoveActiveEffectsWithGrantedTags(
+		FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy)));
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: the Heavy's blow waits a third time"), Heavy->IsWaitingForTheSwingToConnect()))
+	{
+		return false;
+	}
+	Follow(TEXT("d"));
+	P.System->ClearAbility(Heavy->GetCurrentAbilitySpecHandle());
+	CataclysmTestWorld::RunClock(World, PastTheSwingSeconds);
+	TestEqual(TEXT("**what waited behind the skill that was taken away is let go**"), Order, FString(TEXT("-")));
 	return true;
 }
 
