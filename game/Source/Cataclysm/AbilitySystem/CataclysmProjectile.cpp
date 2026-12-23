@@ -510,8 +510,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	if (const UCataclysmAbilitySystemComponent* Asking =
 			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Instigator)))
 	{
+		// AS WIDE AS THE SKILL'S AREA OF EFFECT MAKES IT, as every other circle a skill strikes (2026-12-23).
+		const UCataclysmSkillTemplate* const Its = Cast<const UCataclysmSkillTemplate>(InFiringSkill);
 		Projectile->EndBurstRadiusCm =
-			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f;
+			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f
+			* (Its ? Its->AreaOfEffectMultiplier() : 1.0f);
 		Projectile->EndBurstDamagePercent =
 			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstDamageStat), InSkillTags, 100.0f));
 

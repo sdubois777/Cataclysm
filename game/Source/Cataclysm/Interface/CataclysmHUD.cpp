@@ -28,6 +28,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
@@ -59,6 +60,50 @@
 // compiles them out.
 CSV_DEFINE_CATEGORY(CataclysmHud, true);
 
+namespace
+{
+	/**
+	 * A TEXT DRAWN SEVERAL TIMES IN ONE COLOUR, EACH TIME AT ANOTHER OFFSET, IN ONE CALL: the outline of
+	 * `ACataclysmHUD::DrawOutlinedText`. Issue #3032: each of the eight copies was a call of its own, and each call finds
+	 * the font, its characters and its texture again. The engine's own text items draw a text's copies in one go
+	 * (`FTextEffect`), but offer four at a distance of one pixel; this one hands it the offsets asked for.
+	 *
+	 * THE TEXT ITSELF IS NOT PART OF IT. The engine goes through a text character by character, so in one call a
+	 * character's outline would cover the edge of the character before it. The copies are all of one colour, so in which
+	 * order they are drawn changes nothing.
+	 */
+	class FCataclysmTextCopies final : public FCanvasTextStringViewItem
+	{
+	public:
+		FCataclysmTextCopies(const FVector2D& At, const FString& InText, const UFont* InFont, const FLinearColor& Colour,
+							 TConstArrayView<FVector2D> InOffsets)
+			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
+		{
+		}
+
+	protected:
+		virtual void DrawStringInternal(FCanvas* InCanvas, const FVector2D& DrawPos, const FLinearColor& DrawColor,
+										TArrayView<FTextEffect> /*TextEffects*/) override
+		{
+			if (Offsets.IsEmpty())
+			{
+				return;
+			}
+			// THE LAST COPY IS WHAT THE ENGINE CALLS THE TEXT, and the others are placed from it.
+			const FVector2D Last = Offsets.Last();
+			TArray<FTextEffect, TInlineAllocator<8>> Others;
+			for (const FVector2D& Offset : Offsets.LeftChop(1))
+			{
+				Others.Add({FVector2f(Offset - Last), DrawColor});
+			}
+			FCanvasTextStringViewItem::DrawStringInternal(InCanvas, DrawPos + Last, DrawColor, Others);
+		}
+
+	private:
+		TConstArrayView<FVector2D> Offsets;
+	};
+}
+
 ACataclysmHUD::ACataclysmHUD()
 {
 	// NOTHING HERE TICKS. AHUD is driven by PostRender, which the player
@@ -70,7 +115,10 @@ ACataclysmHUD::ACataclysmHUD()
 void ACataclysmHUD::DrawHUD()
 {
 	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(CataclysmHud);
-	Super::DrawHUD();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, EnginesOwn);
+		Super::DrawHUD();
+	}
 
 	// A HEADS-UP DISPLAY WITH NO CANVAS IS NOT AN ERROR. PostRender only
 	// supplies one when there is something to draw on, and the checks the
@@ -144,19 +192,25 @@ void ACataclysmHUD::DrawHUD()
 	DrawDamageNumbers();
 	DrawDropNames();
 	DrawFloorObjectNames();
-	DrawReaperSoulNames();
-	DrawRemainsNames();
-	DrawHarvestedSoulNames();
-	DrawSoulShardNames();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, SoulAndRemainsNames);
+		DrawReaperSoulNames();
+		DrawRemainsNames();
+		DrawHarvestedSoulNames();
+		DrawSoulShardNames();
+	}
 
-	// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
-	DrawDeathCostNotice();
-	DrawSkillPoolNotice();
-	DrawDoubleWarning();
-	DrawTimedClock();
+	{
+		CSV_SCOPED_TIMING_STAT(CataclysmHud, Notices);
+		// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
+		DrawDeathCostNotice();
+		DrawSkillPoolNotice();
+		DrawDoubleWarning();
+		DrawTimedClock();
 
-	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
-	DrawResumeHoldLine();
+		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
+		DrawResumeHoldLine();
+	}
 
 	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN, row 11 of the Death boss, and for each lit seal
 	// off screen in the Void Nexus's room.
@@ -187,6 +241,7 @@ void ACataclysmHUD::DrawHUD()
 
 void ACataclysmHUD::DrawBossFightArrows()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, BossFightArrows);
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -208,6 +263,7 @@ void ACataclysmHUD::DrawBossFightArrows()
 
 void ACataclysmHUD::DrawLightArrow()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, LightArrow);
 	const UWorld* World = GetWorld();
 	const APawn* Player = GetOwningPawn();
 	if (!World || !Player)
@@ -353,9 +409,17 @@ FBox2D ACataclysmHUD::MeasureTextCentred(const FString& Text, float CentreX,
 	// AND THE DISPLAY'S SCALE HERE TOO, `HudScaleDrawn`, so every caller's size stays its size at 1080 and 100%.
 	const float Sized = Scale * TextScale * HudScale;
 
-	float Width = 0.0f;
-	float Height = 0.0f;
-	GetTextSize(Text, Width, Height, Font, Sized);
+	// MEASURED ONCE AND KEPT, since issue #3032: see `FCataclysmTextSizes`. NOT WITHOUT A CANVAS, which measures
+	// nothing: that answer must not be kept.
+	const FVector2D Size = !Canvas ? FVector2D::ZeroVector : TextSizes.SizeOf(Text, Sized, [this, &Text, Font, Sized]()
+	{
+		float Wide = 0.0f;
+		float High = 0.0f;
+		GetTextSize(Text, Wide, High, Font, Sized);
+		return FVector2D(Wide, High);
+	});
+	const float Width = static_cast<float>(Size.X);
+	const float Height = static_cast<float>(Size.Y);
 
 	const float Left = CentreX - Width * 0.5f;
 
@@ -473,7 +537,11 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 									 const FLinearColor& Colour, float Left,
 									 float Top, float Scale)
 {
-	UFont* Font = OverlayFont();
+	if (!Canvas || Text.IsEmpty())
+	{
+		return;
+	}
+	const UFont* Font = OverlayFont();
 	const float Sized = Scale * TextScale * HudScale; // As `MeasureTextCentred` sizes it.
 
 	// A BLACK OUTLINE, BECAUSE A COLOUR ALONE DOES NOT SURVIVE THE FLOOR IT IS
@@ -489,10 +557,8 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	// a property of the text rather than of wherever it is drawn.
 	//
 	// EIGHT OFFSETS RATHER THAN FOUR. Four leaves the diagonals thin, and it
-	// shows at this size. The cost is eight extra text draws per number, bounded
-	// by UCataclysmCombatOverlay::MaxNumbersWaiting at 96 numbers, so the worst
-	// frame draws 864 of them. That is a real number and it is why the ceiling
-	// on waiting numbers exists.
+	// shows at this size. The eight go to the engine in one call, since issue
+	// #3032: see `FCataclysmTextCopies`.
 	const float Spread = OutlineSpreadFor(Sized);
 	const FVector2D Offsets[] = {
 		{ -Spread, -Spread }, { 0.0f, -Spread }, { Spread, -Spread },
@@ -503,12 +569,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	FLinearColor Outline = FLinearColor::Black;
 	Outline.A = Colour.A;
 
-	for (const FVector2D& Offset : Offsets)
-	{
-		DrawText(Text, Outline, Left + Offset.X, Top + Offset.Y, Font, Sized);
-	}
+	const FVector2D At(Left, Top);
+	FCataclysmTextCopies Around(At, Text, Font, Outline, Offsets);
+	Around.Scale = FVector2D(Sized, Sized);
+	Canvas->DrawItem(Around);
 
-	DrawText(Text, Colour, Left, Top, Font, Sized);
+	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
+	Words.Scale = FVector2D(Sized, Sized);
+	Canvas->DrawItem(Words);
 }
 
 void ACataclysmHUD::DrawEmpireStatusBar()
@@ -784,7 +852,8 @@ void ACataclysmHUD::DrawPotions()
 	const auto Measure = [this](const FString& Text, float Sized) { return MeasureAtSize(Text, Sized); };
 	// THE ROW'S OWN SCALE: the display's, unless at it the row would meet the skill bar and its "K: skills", which a
 	// narrow screen at a large Interface size reaches. See `UCataclysmSkillBar::PotionScaleFor`.
-	const int32 BarBoxes = UCataclysmSkillBar::Enabled() ? UCataclysmSkillBar::Read(Pawn).Num() : 0;
+	// THE BAR HAS A BOX FOR EVERY SLOT IT SHOWS, whatever is in it, so the boxes are counted without reading the skills.
+	const int32 BarBoxes = UCataclysmSkillBar::Enabled() ? UCataclysmSkillBar::SlotsShown().Num() : 0;
 	const float RowScale = UCataclysmSkillBar::PotionScaleFor(BarBoxes, Canvas->SizeX, Canvas->SizeY, Measure, HudScale);
 	const float Size = UCataclysmPotions::BoxSizePx * RowScale;
 	const float Inset = BarBackingInsetPx * RowScale;
@@ -1062,7 +1131,7 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn);
+	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
 	if (Slots.Num() == 0)
 	{
 		return;
@@ -1255,9 +1324,12 @@ void ACataclysmHUD::DrawSkillBar()
 	{
 		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
 														   Canvas->SizeY, Scale);
-		if (Slots.IsValidIndex(Hovered))
+		// WHAT ONLY A POP-UP SAYS IS READ ONLY WHILE ONE IS SHOWN. Issue #3032.
+		const TArray<FCataclysmSkillBarSlot> Told =
+			Slots.IsValidIndex(Hovered) ? UCataclysmSkillBar::Read(Pawn) : TArray<FCataclysmSkillBarSlot>();
+		if (Told.IsValidIndex(Hovered))
 		{
-			DrawSkillPopup(Slots[Hovered],
+			DrawSkillPopup(Told[Hovered],
 						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale));
 		}
 	}
@@ -1659,12 +1731,21 @@ void ACataclysmHUD::DrawStatusLines(const TArray<FOverhead>& Overheads)
 	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(
 		UCataclysmCombatOverlay::RarityNameHex);
 
+	// ASKED TEN TIMES A SECOND AND DRAWN IN EVERY FRAME, since issue #3032, but for a stun, a knockdown and a death, which
+	// have the line asked for at once: see `FCataclysmStatusLines`.
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetRealTimeSeconds() : 0.0;
+
 	// EVERY CHARACTER AND NOT ONLY A CREATURE, since issue #1515: an imp can be
 	// A Second Self's chosen minion, and its line is where that is said.
 	for (const FOverhead& Overhead : Overheads)
 	{
 		// WITH THE OWNING PAWN, since 2026-10-12: one text on the line, "Immune to you", depends on who is looking.
-		const FString Words = UCataclysmCombatOverlay::StatusLineFor(Overhead.Character, LocalPawn);
+		const FString& Words = StatusLinesKept.LineFor(
+			Overhead.Character, FCataclysmStatusLines::ShownAtOnce(Overhead.Character), Now, [&Overhead, LocalPawn]()
+			{
+				return UCataclysmCombatOverlay::StatusLineFor(Overhead.Character, LocalPawn);
+			});
 		if (Words.IsEmpty())
 		{
 			continue;
@@ -1674,6 +1755,7 @@ void ACataclysmHUD::DrawStatusLines(const TArray<FOverhead>& Overheads)
 		DrawTextCentred(Words, Ink, Overhead.At.X, OverheadStatusTop(static_cast<float>(Overhead.At.Y), HudScale),
 						UCataclysmCombatOverlay::RarityNameScale);
 	}
+	StatusLinesKept.KeepOnlyThoseSeenAt(Now);
 }
 
 const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const

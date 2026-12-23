@@ -1105,6 +1105,17 @@ void ACataclysmPlayerCharacter::StopFacingTheAim()
 	}
 }
 
+void ACataclysmPlayerCharacter::BreakOffTheSwing()
+{
+	StopFacingTheAim();
+	++SwingsBrokenOff;
+	if (UAnimInstance* Animation = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		Animation->StopSlotAnimation(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds, AttackSlotName);
+		Animation->StopSlotAnimation(UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds, LeftHandSlotName);
+	}
+}
+
 bool ACataclysmPlayerCharacter::KeepFacingTheAim()
 {
 	if (FacesTheAimUntil <= 0.0)
@@ -1817,10 +1828,9 @@ void ACataclysmPlayerCharacter::OnSkillWasUsed(
 			// Magnum Opus's skills, and ON THE NEXT TICK for its reason; who is near is asked then.
 			if (UCataclysmHordeAscendant::Holds(this))
 			{
-				const FVector Aimed = Notice.Aim;
-				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used, Aimed]()
+				GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Used]()
 				{
-					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used, Aimed);
+					UCataclysmHordeAscendant::EveryFollowerNearCasts(this, Used);
 				}));
 			}
 		}

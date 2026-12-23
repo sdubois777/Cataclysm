@@ -2669,7 +2669,9 @@ void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
 			// the same way. Ruled 2026-10-21 (traps layer 2, L1). FIRST, because a slot converted both ways makes a trap
 			// (T17). The press answers true for a converted slot whatever it placed, so a click its clock refuses (L2)
 			// still swings nothing.
-			if (Placing->PressOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack)))
+			// AIMED AT THE ENEMY CLICKED, which is the way the trap points with nobody near it (2026-12-23).
+			const FVector Clicked = Enemy->GetActorLocation();
+			if (Placing->PressOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack), &Clicked))
 			{
 				PendingAttack = nullptr;
 				return;

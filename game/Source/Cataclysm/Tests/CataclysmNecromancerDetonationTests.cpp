@@ -1065,11 +1065,26 @@ bool FCataclysmNecromancerDetonationHordeAscendantTest::RunTest(const FString&)
 		Out.bSetUp = true;
 		const float NearBefore = NearEnemy.Health();
 		const float FarBefore = FarEnemy.Health();
-		Out.Casts = UCataclysmHordeAscendant::EveryFollowerNearCasts(Player.Actor, Skill, NearEnemy.Actor->GetActorLocation());
+		Out.Casts = UCataclysmHordeAscendant::EveryFollowerNearCasts(Player.Actor, Skill);
 		Out.NearLost = NearBefore - NearEnemy.Health();
 		Out.FarLost = FarBefore - FarEnemy.Health();
 		return Out;
 	};
+
+	// A FOLLOWER WITH NOBODY WITHIN THE STRIKE'S 3 M CASTS NOTHING (ruled 2026-12-23): its one enemy stands 5 m from it.
+	{
+		const float Y = 300.0f * Metre;
+		FDetonationFighter Player(World, FVector(0.0f, Y, 0.0f));
+		SideWithThePlayers(Player, Side);
+		Player.Lines({{UCataclysmHordeAscendant::ReachMetresStat, Flat(10.0f)},
+					  {UCataclysmHordeAscendant::DamagePercentStat, Flat(10.0f)}});
+		ACataclysmMinion* Imp = ImpOf(Player.Actor, FVector(5.0f * Metre, Y, 0.0f));
+		Made.Add(Imp);
+		FDetonationFighter OutOfReach(World, FVector(10.0f * Metre, Y, 0.0f));
+		TestTrue(TEXT("set-up: an Imp 5 m from its one enemy"), Imp != nullptr);
+		TestEqual(TEXT("**an Imp whose enemy the skill does not reach casts nothing**"),
+				  UCataclysmHordeAscendant::EveryFollowerNearCasts(Player.Actor, Skill), 0);
+	}
 
 	const FCast Tenth = CastWith(10.0f, 10.0f, 0.0f);
 	const FCast Whole = CastWith(10.0f, 100.0f, 100.0f);
