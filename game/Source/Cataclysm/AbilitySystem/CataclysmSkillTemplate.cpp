@@ -6319,6 +6319,17 @@ TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float
 }
 
 const TCHAR* UCataclysmSkillTemplate::GroundDrawsMetresPerSecondStat = TEXT("ground_draws_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::LeavesAHoleSecondsStat = TEXT("leaves_a_hole_seconds");
+const TCHAR* UCataclysmSkillTemplate::HoleDrawsWithinMetresStat = TEXT("hole_draws_within_metres");
+const TCHAR* UCataclysmSkillTemplate::HoleDrawsMetresPerSecondStat = TEXT("hole_draws_metres_per_second");
+
+ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const
+{
+	// `SpawnPull` REFUSES A FIGURE OF NOUGHT, which is what each is with no row.
+	return ACataclysmGroundZone::SpawnPull(Avatar(), Where, FromWornRows(HoleDrawsWithinMetresStat) * 100.0f,
+										   FromWornRows(LeavesAHoleSecondsStat),
+										   FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f, /*bSeen=*/true);
+}
 
 TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
 {

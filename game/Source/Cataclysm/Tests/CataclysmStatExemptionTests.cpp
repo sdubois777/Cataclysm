@@ -17852,6 +17852,21 @@ namespace CataclysmStatExemptionTest
 		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::GroundDrawsMetresPerSecondStat, 1.0f, TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=5; GroundPercent=20"));
 	}
 
+	void ProbeLeavesAHoleSeconds(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::LeavesAHoleSecondsStat, 4.0f, TEXT("Radius=10; Angle=360"));
+	}
+
+	void ProbeHoleDrawsWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::HoleDrawsWithinMetresStat, 8.0f, TEXT("Radius=10; Angle=360"));
+	}
+
+	void ProbeHoleDrawsMetresPerSecond(FAutomationTestBase& Test)
+	{
+		ProbeFromWornRows<UCataclysmStrikeSkill>(Test, UCataclysmStrikeSkill::HoleDrawsMetresPerSecondStat, 2.0f, TEXT("Radius=10; Angle=360"));
+	}
+
 	/** `strike_drags_its_target_from_metres` as the strike asks for it: only for one that takes one enemy. */
 	void ProbeStrikeDragsItsTargetFromMetres(FAutomationTestBase& Test)
 	{
@@ -25950,6 +25965,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_end_drags_within_metres"), &ProbeBuffEndDragsWithinMetres},
 			{TEXT("buff_end_knocks_down_seconds"), &ProbeBuffEndKnocksDownSeconds},
 			{TEXT("ground_draws_metres_per_second"), &ProbeGroundDrawsMetresPerSecond},
+			{TEXT("leaves_a_hole_seconds"), &ProbeLeavesAHoleSeconds},
+			{TEXT("hole_draws_within_metres"), &ProbeHoleDrawsWithinMetres},
+			{TEXT("hole_draws_metres_per_second"), &ProbeHoleDrawsMetresPerSecond},
 			{TEXT("strike_drags_its_target_from_metres"), &ProbeStrikeDragsItsTargetFromMetres},
 			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
 			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},

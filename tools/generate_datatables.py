@@ -18176,6 +18176,10 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_end_drags_within_metres": CodeBuiltStat(above=0.0),
     "buff_end_knocks_down_seconds": CodeBuiltStat(above=0.0),
     "ground_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-GS-U-1.
+    "leaves_a_hole_seconds": CodeBuiltStat(above=0.0),
+    "hole_draws_within_metres": CodeBuiltStat(above=0.0),
+    "hole_draws_metres_per_second": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

@@ -3067,6 +3067,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		HitScaledSharingWithAllies(Blows, Consumed, AlliesStruck);
 	}
+	// AND A HOLE STAYS WHERE IT WAS SWUNG, WHEN A ROW LEAVES ONE (Collapse, 2026-12-23): once the blow has fallen, so the blow's
+	// own pull is done. See `LeavesAHoleSecondsStat`.
+	LeaveAHoleAt(Apex);
 	// WHOM THE SWING'S OWN BLOWS LANDED ON, WORKED OUT NOW: each further set of blows below empties the record of who evaded
 	// (`EvadedLastBlow`), so asked after them an enemy that evaded the swing would read as struck by it.
 	TArray<AActor*> Landed;

@@ -327,4 +327,60 @@ bool FCataclysmVoidDentDrawsTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidCollapseHoleTest,
+	"Cataclysm.VoidDragEnchantment.CollapseLeavesAHoleThatDrawsWithinEightMetresForFourSecondsAndHurtsNobody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Collapse leaves a hole at your feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters a second".
+ * Two creatures come only after the blow: one 7 m from the hole is about 4 m nearer after 2 seconds and has lost nothing,
+ * one 9 m from it stays. 4.2 seconds after the use the hole is gone. THE CONTROL: without the row there is none.
+ */
+bool FCataclysmVoidCollapseHoleTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidDragEnchantmentTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FLastVoidFighter User(World, FVector::ZeroVector);
+	FLastVoidCreature Comes(World, DragMetres(0.0f, 30.0f));
+	FLastVoidCreature StaysOut(World, DragMetres(0.0f, -30.0f));
+	FLastVoidFighter Plain(World, DragWithoutTheRow);
+	UCataclysmStrikeSkill* Skill = User.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Greatsword_Ultimate"));
+	UCataclysmStrikeSkill* PlainSkill = Plain.GrantRow<UCataclysmStrikeSkill>(TEXT("Void_Greatsword_Ultimate"));
+	if (!TestTrue(TEXT("set-up: Collapse is granted twice"), Skill && PlainSkill)
+		|| !TestEqual(TEXT("set-up: the row gives three lines"),
+					  WearVoidRow(User, TEXT("Positive_Collapse_leaves_a_hole_at_your_feet_for_4_second")), 3))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, DragMetres(5.0f, 0.0f)));
+	TestTrue(TEXT("control: and without the row"), Plain.UseAimedAt(PlainSkill, DragWithoutTheRow + DragMetres(5.0f, 0.0f)));
+	const ACataclysmGroundZone* Hole = LastVoidOnlyZoneOf(World, User.Actor);
+	if (!TestNotNull(TEXT("one hole stands"), Hole))
+	{
+		return false;
+	}
+	TestTrue(TEXT("where its user stood"), FVector::Dist2D(Hole->GetActorLocation(), FVector::ZeroVector) < 1.0f);
+	TestNull(TEXT("control: without the row there is none"), LastVoidOnlyZoneOf(World, Plain.Actor));
+
+	Comes.Actor->SetActorLocation(DragMetres(7.0f, 0.0f));
+	StaysOut.Actor->SetActorLocation(DragMetres(-9.0f, 0.0f));
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("2 seconds later the one 7 m away is 4 m nearer"), Comes.From(FVector::ZeroVector), 3.0f * LastVoidMetre,
+			  40.0f);
+	TestEqual(TEXT("and the hole has not hurt it"), Comes.Lost(), 0.0f, 0.01f);
+	TestEqual(TEXT("control: the one 9 m away stays"), StaysOut.From(FVector::ZeroVector), 9.0f * LastVoidMetre, 1.0f);
+	CataclysmTestWorld::RunClock(World, 2.2f);
+	TestNull(TEXT("4.2 seconds after the use the hole is gone"), LastVoidOnlyZoneOf(World, User.Actor));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

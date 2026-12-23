@@ -2696,6 +2696,19 @@ public:
 	static const TCHAR* GroundDrawsMetresPerSecondStat;
 
 	/**
+	 * `leaves_a_hole_seconds`, `hole_draws_within_metres` and `hole_draws_metres_per_second`: "Collapse leaves a hole at your
+	 * feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters a second" (VOI-GS-U-1, approved by the
+	 * owner 2026-12-23). A hole is ground that only draws (`ACataclysmGroundZone::SpawnPull`): it deals no damage and is none
+	 * of its owner's persistent areas. All three above nought, or there is none. No gameplay attribute.
+	 */
+	static const TCHAR* LeavesAHoleSecondsStat;
+	static const TCHAR* HoleDrawsWithinMetresStat;
+	static const TCHAR* HoleDrawsMetresPerSecondStat;
+
+	/** Leave such a hole at `Where`. Null, with nothing left, for a user without the rows. */
+	ACataclysmGroundZone* LeaveAHoleAt(const FVector& Where) const;
+
+	/**
 	 * Whether this skill's strikes are those of an area skill: it has the area tag, its blow deals damage, and what it strikes
 	 * is a circle or a sweep. The Singularity's tree, stage 3 (2026-12-22): "Area skill: a skill with the area tag. 'Strikes'
 	 * means that the skill hits. Gravity Well and auras do not hit." An aura's pulse and a buff's blows have no place they land,
