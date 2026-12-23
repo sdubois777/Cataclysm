@@ -34,16 +34,17 @@ struct FCataclysmVoidFormAsk
 {
 	ECataclysmVoidForm Form = ECataclysmVoidForm::Arm;
 
-	/** An arm's or a hole's place on the floor; the middle of a tear, an eye or a mouth; where threads begin. */
+	/** An arm's or a hole's place on the floor; the middle of a tear, an eye, a mouth or of the body shards stick in; the dragged enemy's middle. */
 	FVector At = FVector::ZeroVector;
 
-	/** A PLACE and not a direction: what an arm bends to, where a tear runs to, what an eye or a mouth looks at, where threads end. */
+	/** A PLACE and not a direction: what an arm bends to, where a tear runs to, what an eye or a mouth looks at, where the enemy on threads
+	 *  is dragged to. Threads slide along their way by themselves in the time they last, so they need not follow the enemy. */
 	FVector Toward = FVector::ZeroVector;
 
-	/** How thick an arm is at its foot, how wide a tear opens, how wide a hole, an eye or a mouth is. */
+	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth or the body with shards is. */
 	float SizeCm = 30.0f;
 
-	/** How long an arm or a tear is. */
+	/** How long an arm or a tear is, how high the body with shards is. Threads take the way between their two places. */
 	float LengthCm = 200.0f;
 
 	/** From its first moment to its last. NOUGHT STAYS UNTIL `Close`. */

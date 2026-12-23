@@ -29,12 +29,13 @@ MAP = "/Game/Maps/L_Dungeon"
 WIDTH, HEIGHT = 1920, 1080
 FLOORS = ("today", "light", "dark", "mirror")
 PICTURES_A_SECOND = 30
-#: When each picture of a sheet is taken, in seconds of the scene. The arms come at 0.2 and last 1.6, the tears come at 1.9.
-MOMENTS = (0.27, 0.33, 0.47, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67)
+#: When each picture of a sheet is taken, in seconds of the scene. The arms come at 0.2 and last 1.6, the tears at 1.9, threads
+#: and shards at 3.2.
+MOMENTS = (0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4)
 #: Before anything of the Void is there. The warning is there already.
 BEFORE = 0.13
 #: When each form is measured.
-MEASURED = {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2}
+MEASURED = {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87}
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12
 MOST_SECONDS = 2700.0
@@ -65,7 +66,7 @@ def sheets(folder: pathlib.Path, floor: str) -> bool:
     if not all(one.is_file() for one in there):
         return False
     size = (WIDTH // 2, HEIGHT // 2)
-    whole = Image.new("RGB", (size[0] * 3, size[1] * 3))
+    whole = Image.new("RGB", (size[0] * 3, size[1] * 4))
     for at, (seconds, file) in enumerate(zip(MOMENTS, there, strict=True)):
         one = Image.open(file).convert("RGB").resize(size, Image.Resampling.LANCZOS)
         ImageDraw.Draw(one).text((10, 8), f"{floor}, {seconds:.2f} s", fill="white", stroke_width=2, stroke_fill="black")

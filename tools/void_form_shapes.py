@@ -4,7 +4,10 @@ AN ARM LIES STRAIGHT ALONG X, one metre long, its foot at 0 with a radius of 10 
 sets its real length and its real thickness (`generate_void_forms.py`). Any arm made elsewhere with this layout can take its place.
 
 A TEAR carries only where each corner belongs: the wet edge as (round the slit, round the edge), the light behind it as (round the slit,
-1 + how far in). The material works out the place from the slit's length, its width and how far it is open.
+2 + how far in). The material works out the place from the slit's length, its width and how far it is open.
+
+THREADS are five thin strings along X, one metre long, and SHARDS seven splinters that point along X. Which one a corner belongs to is the
+whole part of its first number, so that the material gives each a place, a beat and a size of its own.
 """
 from __future__ import annotations
 
@@ -14,6 +17,12 @@ ARM_LONG, ARM_THICK = 100.0, 10.0
 RINGS, SIDES = 44, 14
 SUCKERS, CUP_SIDES = 15, 8
 ROUND, EDGE, INWARD = 72, 8, 7
+STRINGS, PIECES, STRING_SIDES = 5, 26, 5
+SPLINTERS = 7
+#: How far round goes within one string's or splinter's whole number, so that the last corner does not count as the next one's.
+WITHIN = 0.96
+#: Whose faces keep hard edges between them.
+SHARP = {"SM_Void_Shards"}
 
 Corner = tuple[tuple[float, float, float], tuple[float, float], int]
 
@@ -91,10 +100,49 @@ def tear() -> list[tuple[Corner, Corner, Corner]]:
     return faces + _grid(points, INWARD, ROUND, first)
 
 
+def threads() -> list[tuple[Corner, Corner, Corner]]:
+    points: list = []
+    faces: list = []
+    for string in range(STRINGS):
+        first = len(points)
+        for piece in range(PIECES + 1):
+            along = piece / PIECES
+            for side in range(STRING_SIDES + 1):
+                turn = side / STRING_SIDES * math.tau
+                points.append(((along * 100, 6.0 * (string - STRINGS // 2) + math.cos(turn), math.sin(turn)),
+                               (string + WITHIN * side / STRING_SIDES, along)))
+        faces += _grid(points, PIECES, STRING_SIDES, first)
+    return faces
+
+
+def shards() -> list[tuple[Corner, Corner, Corner]]:
+    """Each splinter 34 cm long, its root at 0 and a third of it behind that, in the body; uneven, as broken glass is."""
+    points: list = []
+    faces: list = []
+    rings = ((-10.0, 0.25), (-1.0, 1.0), (9.0, 0.78), (18.0, 0.3))
+    for splinter in range(SPLINTERS):
+        sides = 4 + splinter % 2
+        first = len(points)
+        for x, wide in rings:
+            for side in range(sides + 1):
+                turn = side / sides * math.tau + 0.5 * math.sin(splinter * 3.1 + side % sides * 1.9)
+                out = 3.6 * wide * (1 + 0.3 * math.sin(splinter * 5.3 + side % sides * 2.7))
+                points.append(((x + 1.6 * math.sin(side % sides * 2.3 + splinter), out * math.cos(turn), out * math.sin(turn) * 0.7),
+                               (splinter + WITHIN * side / sides, (x + 10) / 34)))
+        faces += _grid(points, len(rings) - 1, sides, first)
+        for ring, x, up in ((len(rings) - 1, 24.0, True), (0, -10.0, False)):
+            tip = len(points)
+            points.append(((x, 0.4, 0.2), (splinter + WITHIN / 2, (x + 10) / 34)))
+            at = first + ring * (sides + 1)
+            order = [(at + side, at + side + 1, tip) if up else (at + side + 1, at + side, tip) for side in range(sides)]
+            faces += [tuple((points[i][0], points[i][1], i) for i in face) for face in order]
+    return faces
+
+
 def normal(face) -> tuple[float, float, float]:
     p, q, r = (corner[0] for corner in face)
     u, v = [q[i] - p[i] for i in range(3)], [r[i] - p[i] for i in range(3)]
     return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
 
 
-SHAPES = {"SM_Void_Arm": arm, "SM_Void_Tear": tear}
+SHAPES = {"SM_Void_Arm": arm, "SM_Void_Tear": tear, "SM_Void_Threads": threads, "SM_Void_Shards": shards}

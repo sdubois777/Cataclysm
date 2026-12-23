@@ -2,7 +2,8 @@
 
     python tools/run_editor_python.py tools/generate_void_forms.py
 
-It makes `SM_Void_Arm` and `SM_Void_Tear` (`void_form_shapes.py`) with `M_Void_Arm` and `M_Void_Tear`, and replaces what it built before.
+It makes the models `SM_Void_*` (`void_form_shapes.py`), each with its material `M_Void_*`, for every form in `FORMS`, and replaces what it built
+before.
 `CataclysmVoidForm.cpp` places them and tells each one when it comes, how long it lasts, how long and how thick it is and which way it
 bends; the materials work out the rest from the time, so nothing is told to them each frame.
 
@@ -93,6 +94,43 @@ else
 Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
 return To - P;
 """
+#: THREADS HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out, tighten, and their end at the enemy
+#: slides to the other end, faster and faster. `Shape` is the way's length and how thick a string is.
+PULL = AGE + """
+float k = min(floor(UV.x), 4), About = (UV.x - k) / 0.96 * 6.2831853, s = P.x / 100;
+float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453) - 0.5;
+float Shot = saturate(t / 0.09 - k * 0.22);
+float Pull = When.y > 0 ? saturate((t - 0.14) / max(When.y - 0.26, 0.08)) : 0;
+Pull *= Pull;
+float Long = Shape.x, From = Pull * Long, Mid = sin(3.14159 * s);
+float3 To = float3(lerp(From, lerp(From, Long, Shot), s), 0, 0);
+// SPREAD OVER THE BODY at the enemy's end, close together at the other.
+float Loose = 1 - Pull, Fan = pow(1 - s, 1.4);
+To.y = Lot.x * (44 * Fan + 8) + Mid * Loose * (7 * sin(s * 8 + Now * 13 + k * 2.1) + 22 * Lot.z);
+To.z = Lot.y * (70 * Fan + 6) - Mid * Loose * (10 + 16 * (Lot.z + 0.5)) + Mid * 3 * sin(s * 11 - Now * 17 + k);
+// DROPS HANG ON IT, and it is thicker where it holds.
+float Fat = 0.5 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
+    * saturate(Left / 0.12) * saturate(Shot * 6);
+Bent = float3(0, cos(About), sin(About));
+To += Bent * Fat;
+On = float2(k + About / 6.2831853, s * Long / 26);
+Told = float4(See, t, 0, 1);
+return To - P;
+"""
+#: SHARDS FLY INTO THE BODY round which this stands and stay there. `Shape` is the body's height and its width.
+STUCK = AGE + """
+float k = min(floor(UV.x), 6);
+float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
+float Turn = k * 0.8976 + (Lot.x - 0.5) * 0.6 + Seed * 6.28, Rise = 0.15 + 0.75 * Lot.y;
+float3 D = normalize(float3(cos(Turn), sin(Turn), Rise)), Beside = float3(-sin(Turn), cos(Turn), 0), Above = cross(D, Beside);
+float In = saturate((t - k * 0.02) / 0.07), Big = (0.7 + 0.75 * Lot.z) * saturate(Left / 0.3) * saturate(In * 5);
+float3 Root = float3(cos(Turn), sin(Turn), 0) * Shape.y * 0.36 + float3(0, 0, (Lot.z - 0.42) * 0.62 * Shape.x);
+float3 To = Root + D * (P.x * Big + 110 * (1 - In)) + (Beside * P.y + Above * P.z) * Big;
+Bent = D * N.x + Beside * N.y + Above * N.z;
+On = float2(k * 0.37 + UV.x * 0.5, UV.y * 0.8 + Lot.x);
+Told = float4(See, t, UV.y, Lot.y);
+return To - P;
+"""
 #: THE WET BLACK SKIN of every form, its height bent into the light as in `generate_ground_looks.py`. `Pale` is what is not quite black.
 WET = """
 float2 Ux = DDX(On), Uy = DDY(On);
@@ -137,7 +175,18 @@ if (Told.z > 0.5)
 }
 return Skins;
 """
-FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True)}
+THREAD_SKIN = WET + """
+return Skins;
+"""
+#: BLACK GLASS, smoother than the slime, violet where it stands in the body, and there it beats slowly.
+SHARD_SKIN = WET + """
+Skin = normalize(lerp(Nn, Skin, 0.35));
+Rough = 0.07;
+float Root = 1 - smoothstep(0.25, 0.62, Told.z);
+Glow += Violet * Root * (0.55 + 0.35 * sin(Now * 3.1 + Told.w * 6.28) + 4 * exp(-9 * Told.y));
+return Skins * 0.6;
+"""
+FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
 
 
 def turned(g, source, to_the_world: bool):
@@ -205,7 +254,7 @@ def model(name: str, faces, look) -> None:
     told = unreal.StaticMesh.create_static_mesh_description(made)
     group = told.create_polygon_group()
     vertices, built = {}, 0
-    for face in faces:
+    for number, face in enumerate(faces):
         # ONE CORNER FOR ONE PLACE, or a seam shows where the picture's edges meet.
         places = [tuple(round(one, 3) for one in at) for at, _, _ in face]
         if len(set(places)) < 3:
@@ -213,10 +262,12 @@ def model(name: str, faces, look) -> None:
         corners = []
         # THE ENGINE'S FRONT is the other way round from the order there.
         for place, (_, on, _) in reversed(list(zip(places, face, strict=True))):
-            if place not in vertices:
-                vertices[place] = told.create_vertex()
-                told.set_vertex_position(vertices[place], unreal.Vector(*place))
-            one = told.create_vertex_instance(vertices[place])
+            # WHAT IS SHARP shares no corner between two faces.
+            known = (place, number) if name in void_form_shapes.SHARP else place
+            if known not in vertices:
+                vertices[known] = told.create_vertex()
+                told.set_vertex_position(vertices[known], unreal.Vector(*place))
+            one = told.create_vertex_instance(vertices[known])
             told.set_vertex_instance_uv(one, unreal.Vector2D(*on), 0)
             corners.append(one)
         told.create_triangle(group, corners)

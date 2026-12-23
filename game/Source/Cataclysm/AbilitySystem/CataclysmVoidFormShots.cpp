@@ -59,9 +59,10 @@ namespace CataclysmVoidFormShots
 	constexpr int32 FramesPerSecond = 60;
 	constexpr int32 FramesPerPicture = 2;
 	constexpr float SettleSeconds = 0.7f;
-	constexpr float TakeSeconds = 3.2f;
+	constexpr float TakeSeconds = 5.0f;
 	constexpr float RestSeconds = 0.6f;
 	constexpr float TearAtSeconds = 1.9f;
+	constexpr float ThreadsAtSeconds = 3.2f;
 	constexpr float CostSeconds = 2.5f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
@@ -345,6 +346,29 @@ namespace CataclysmVoidFormShots
 			ShowForms(Run, Asks);
 			SayWhere(Run, TEXT("tear"), From - FVector(0.0, 0.0, 25.0), To + FVector(0.0, 0.0, 25.0));
 		}
+		if (Frame == FMath::RoundToInt(ThreadsAtSeconds * FramesPerSecond))
+		{
+			// TWO ENEMIES ON THREADS TO THE PLAYER'S FEET, and the third with shards in it. Nobody is moved: only the look is judged.
+			TArray<FCataclysmVoidFormAsk> Asks;
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				FCataclysmVoidFormAsk& Ask = Asks.AddDefaulted_GetRef();
+				Ask.Form = ECataclysmVoidForm::Threads;
+				Ask.At = Spot(Run, EnemiesAt[Index], 70.0f);
+				Ask.Toward = Spot(Run, FVector2D(30.0, 0.0), 25.0f);
+				Ask.SizeCm = 4.5f;
+				Ask.Seconds = 1.1f;
+			}
+			FCataclysmVoidFormAsk& Shards = Asks.AddDefaulted_GetRef();
+			Shards.Form = ECataclysmVoidForm::Shards;
+			Shards.At = Spot(Run, EnemiesAt[2], 75.0f);
+			Shards.SizeCm = 60.0f;
+			Shards.LengthCm = 130.0f;
+			Shards.Seconds = 1.6f;
+			ShowForms(Run, Asks);
+			SayWhere(Run, TEXT("threads"), Asks[0].Toward, Asks[0].At);
+			SayWhere(Run, TEXT("shards"), Asks[2].At - FVector(0.0, 30.0, 50.0), Asks[2].At + FVector(0.0, 30.0, 50.0));
+		}
 	}
 
 	/** Answers whether there is more to measure. */
@@ -409,7 +433,8 @@ namespace CataclysmVoidFormShots
 				Run.Room = GameMode->CurrentFloor;
 				Run.Middle = OpenGround(*GameMode->CurrentFloor);
 				Run.bReady = true;
-				const ECataclysmVoidForm Forms[] = {ECataclysmVoidForm::Arm, ECataclysmVoidForm::Tear};
+				const ECataclysmVoidForm Forms[] = {ECataclysmVoidForm::Arm, ECataclysmVoidForm::Tear, ECataclysmVoidForm::Threads,
+													 ECataclysmVoidForm::Shards};
 				FCataclysmReadyAssets::LoadAhead(ACataclysmVoidForm::FilesOf(Forms), /*bWait=*/true);
 				return Stage(Run);
 			}

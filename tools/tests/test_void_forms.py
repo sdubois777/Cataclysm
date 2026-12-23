@@ -43,7 +43,8 @@ def test_both_sides_agree_on_the_numbers_of_each_form():
     # THE ORDER IS THE MEANING: late, seconds, own number | length, size, bend | see through.
     told = re.search(r"const float Told\[\] = \{(.*?)\};", PLACED)[1]
     assert re.findall(r"Ask\.(\w+)|(FRand)", told) == [
-        ("LateSeconds", ""), ("Seconds", ""), ("", "FRand"), ("LengthCm", ""), ("SizeCm", ""), ("Bend", ""), ("SeeThrough", "")]
+        ("LateSeconds", ""), ("Seconds", ""), ("", "FRand"), ("SizeCm", ""), ("Bend", ""), ("SeeThrough", "")]
+    assert ", LongCm, Ask.SizeCm" in told
     assert "NumbersEach = 7" in HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
     closing = re.search(r"ClosingSeconds = ([\d.]+)f;", HEADER)[1]
     assert f"const float ClosingSeconds = {closing};" in SCRIPT
@@ -60,9 +61,20 @@ def test_a_shape_has_no_hole_but_an_arms_foot(name):
         foot = [edge for edge in open_ones if edge[0][0] == edge[1][0] == 0]
         assert len(foot) == shapes.SIDES
         assert len(open_ones) - len(foot) == 2 * 2 * shapes.SUCKERS * shapes.CUP_SIDES
-    else:
+    elif name == "SM_Void_Tear":
         # The light behind the slit ends at the wet edge's middle line.
         assert len(open_ones) == shapes.ROUND
+    else:
+        # A string is open at both its ends, where it holds; a splinter is closed.
+        assert len(open_ones) == (2 * shapes.STRINGS * shapes.STRING_SIDES if name == "SM_Void_Threads" else 0)
+
+
+@pytest.mark.parametrize(("name", "count"), [("SM_Void_Threads", shapes.STRINGS), ("SM_Void_Shards", shapes.SPLINTERS)])
+def test_every_corner_says_which_string_or_splinter_it_belongs_to(name, count):
+    for face in shapes.SHAPES[name]():
+        assert len({int(on[0]) for _, on, _ in face}) == 1
+    assert {int(on[0]) for face in shapes.SHAPES[name]() for _, on, _ in face} == set(range(count))
+    assert f"min(floor(UV.x), {count - 1})" in SCRIPT
 
 
 def test_an_arm_has_the_layout_a_model_can_take_the_place_of():

@@ -24,13 +24,13 @@ namespace CataclysmVoidFormFile
 
 	/** In the order of `ECataclysmVoidForm`. Null where it is not built yet. */
 	constexpr FFiles Files[] = {
-		{nullptr, nullptr},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Threads.SM_Void_Threads"), TEXT("/Game/Effects/Materials/M_Void_Threads.M_Void_Threads")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Tear.SM_Void_Tear"), TEXT("/Game/Effects/Materials/M_Void_Tear.M_Void_Tear")},
 		{nullptr, nullptr},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
 		{nullptr, nullptr},
 		{nullptr, nullptr},
-		{nullptr, nullptr},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
@@ -65,6 +65,14 @@ namespace CataclysmVoidFormFile
 			// ALONG ITS LINE, AND ITS OPEN SIDE TO THE CAMERA as far as the line allows: seen from the edge a tear is a line.
 			const FVector Along = (Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
 			return FTransform(FRotationMatrix::MakeFromXY(Along, -CameraLooks(World)).ToQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Threads)
+		{
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards)
+		{
+			return FTransform(At);
 		}
 		float FloorZ = 0.0f;
 		if (CataclysmEffectPlacement::FloorSurfaceUnder(&World, At, FloorZ))
@@ -132,7 +140,10 @@ ACataclysmVoidForm* ACataclysmVoidForm::Show(AActor& User, TConstArrayView<FCata
 		}
 		// FROM THIS ACTOR: the component is not in the world yet and does not know where it stands.
 		const int32 Added = Part->AddInstance(Stands(*World, Ask).GetRelativeTransform(Made->GetActorTransform()), /*bWorldSpace=*/false);
-		const float Told[] = {Ask.LateSeconds, Ask.Seconds, FMath::FRand(), Ask.LengthCm, Ask.SizeCm, Ask.Bend, Ask.SeeThrough};
+		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
+		const float LongCm =
+			Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
+		const float Told[] = {Ask.LateSeconds, Ask.Seconds, FMath::FRand(), LongCm, Ask.SizeCm, Ask.Bend, Ask.SeeThrough};
 		static_assert(UE_ARRAY_COUNT(Told) == NumbersEach);
 		Part->SetCustomData(Added, MakeArrayView(Told), /*bMarkRenderStateDirty=*/false);
 		bOneStays |= Ask.Seconds <= 0.0f;
