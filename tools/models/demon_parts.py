@@ -90,14 +90,17 @@ class Drum:
 
 
 class Crack:
-    """A bent sheet through a stone, `wide` cm open. `where` is a place on it, `across` the way that is square to it; it ends `far` from `where`."""
+    """A bent sheet through a stone, `wide` cm open. `where` is a place on it, `across` the way that is square to it; it ends `far` from `where`.
 
-    def __init__(self, where, across, wide=3.0, far=90.0, deep=13.0, seed=0, bend=7.0):
+    `coarse` makes the sheet's bends larger: a break through a stone of four metres has not the bumps of one through a small stone."""
+
+    def __init__(self, where, across, wide=3.0, far=90.0, deep=13.0, seed=0, bend=7.0, coarse=1.0):
+        self.coarse = coarse
         self.where, self.across, self.wide, self.far, self.deep, self.seed, self.bend = np.asarray(where, float), unit(across), wide, far, deep, seed, bend
 
     def side(self, p):
         """How far a point lies before the sheet (more than 0) or behind it."""
-        return (p - self.where) @ self.across + self.bend * noise(p, 27, self.seed) + 0.36 * self.bend * noise(p, 9, self.seed + 1)
+        return (p - self.where) @ self.across + self.bend * noise(p, 27 * self.coarse, self.seed) + 0.36 * self.bend * noise(p, 9 * self.coarse, self.seed + 1)
 
     def gap(self, p):
         """How far a point is from the open crack's walls, less than 0 inside. It grows thinner toward its end, never the same twice."""

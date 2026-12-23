@@ -1,0 +1,262 @@
+"""What stands in the Psyker's round room: Soul Anchor, Psychic Conduit and the stone pillar the player hides behind.
+
+Lengths are centimetres, z is up, a thing's zero lies on the floor in its middle and its front looks toward +x. After the page of looks the
+owner approved on 2026-12-23. A part that moves has its zero where it turns; its state says where that place is and how it is turned there.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from altar_shapes import NOWHERE, stake
+from demon_parts import AHEAD, LEFT, UP, Block, Crack, Dark, Rock
+from field import Cone, noise
+from war_parts import smooth_way, turn, unit
+
+MOST = 6000
+
+
+# the Soul Anchor -------------------------------------------------------------------------------------------------------------
+
+#: The way of the stake from the floor to its bent head: thick, crooked, three metres high. The soul sits where its bars part.
+WAY = np.array(((-8, 4, -4), (4, -6, 58), (-6, 2, 118), (2, 4, 176), (-8, -4, 232), (10, 2, 276), (40, 8, 292)), float)
+SOUL = np.array((-1.0, 3.0, 165.0))
+#: Where the chains stand in the floor: a star, but no two alike.
+STAR = ((8, 148), (71, 138), (146, 154), (214, 142), (291, 150))
+
+
+def mound(p, seed, most, high=26):
+    """The floor where the stake was driven in: its slabs broken and thrown up round it."""
+    rng = np.random.default_rng(seed)
+    rock = Rock((-74, -74, -8), (74, 74, 62), 1.8, seed)
+    for k in range(7):
+        a, r = 2 * np.pi * (k + rng.uniform(-0.3, 0.3)) / 7, rng.uniform(24, 38)
+        block = Block((np.cos(a) * r, np.sin(a) * r, high * 0.35), (rng.uniform(30, 46), rng.uniform(28, 42), 17), UP, np.degrees(a), (0.9, 0.9), 5, seed * 10 + k, 0.14)
+        block.normals = turn(block.normals, (-np.sin(a), np.cos(a), 0), -rng.uniform(18, 40))
+        rock.add(block)
+    p.stone(rock, most)
+
+
+def bars(p, low, high, apart, twist, seed, gone=()):
+    """Four bars that part, wind round the soul and meet again: the stake split open."""
+    way = smooth_way(WAY, 60)
+    where = lambda z: np.array([np.interp(z, way[:, 2], way[:, k]) for k in (0, 1)] + [z])  # noqa: E731
+    rng = np.random.default_rng(seed)
+    for k in range(4):
+        points = []
+        for s in np.linspace(0, 1, 7):
+            a = np.radians(90 * k + twist * s + rng.uniform(-5, 5))
+            out = 5.5 + apart * np.sin(np.pi * s) ** 0.8
+            points.append(where(low + (high - low) * s) + out * np.array((np.cos(a), np.sin(a), 0)))
+        points = np.array(points)
+        if k in gone:
+            points = points[:4]
+            points[-1] += unit(points[-1] - (*SOUL[:2], points[-1][2])) * 15
+        p.iron(points, 7.0, 6.2, (np.cos(k), np.sin(k), 0.1), 1.3, 26, 0.5)
+
+
+def shaft(p, part, wide, surface="iron"):
+    p.iron(part, wide, np.asarray(wide) * 0.88, AHEAD, 2.6, 26, 0.9, surface)
+
+
+def anchor_iron(p, cracked):
+    low = [q for q in WAY if q[2] < 125]
+    shaft(p, low, (25, 23, 18))
+    shaft(p, WAY[4:], (17, 14, 7))
+    bars(p, 116, 226, 19, 75, 12, (1,) if cracked else ())
+    # RINGS hold the parted bars together above and below, and one lies loose over the stake's foot.
+    for at, axis, radius in ((WAY[2] - (0, 0, 2), (0.1, 0.05, 1), 15.5), (WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14)):
+        p.hoop(at, axis, radius, 5, 8, 12)
+    p.ring((3, -5, 48), (0.35, -0.2, 1), 20, 3.0, 5, 12)
+    for k, (a, far) in enumerate(STAR):
+        a = np.radians(a)
+        out = np.array((np.cos(a), np.sin(a), 0))
+        root = WAY[4] * (1, 1, 0) + out * 13 + (0, 0, 226 - 5 * k)
+        foot = out * far + (0, 0, 14)
+        if cracked and k == 1:
+            p.chain([root, root + out * 5 - (0, 0, 74)], 30, 2.9, bends=5)
+        else:
+            p.chain([root, foot], 30, 2.9, bends=5, sag=9 + 3 * (k % 3))
+        stake(p, foot[:2] + out[:2] * 4, out + (0, 0, 2.0), 20)
+
+
+def soul(p, at=SOUL, burn=1.0):
+    """What is held there: a twisted drop of heat with a hollow like an open mouth, its lower end drawn to a tail."""
+    at = np.asarray(at, float)
+    around, rows = 10, 9
+    rings, hot = [], []
+    for s in np.linspace(0, 1, rows):
+        r = 13.5 * np.sin(np.pi * min(s * 0.78 + 0.20, 1.0)) ** 1.1 * (1 - 0.15 * s)
+        middle = at + (5 * np.sin(s * 6), 4 * np.cos(s * 5 + 1), 34 - 74 * s)
+        a = np.arange(around) / around * 2 * np.pi + s * 1.6
+        bump = 1 + 0.16 * noise(np.stack((np.cos(a) * 3, np.sin(a) * 3, 0 * a + 5 * s), 1), 1.2, 7)
+        mouth = 0.55 * np.exp(-(((np.cos(a - 1.6 * s - 0.3) - 1) / 0.35) ** 2) - ((s - 0.34) / 0.12) ** 2)
+        rings.append(middle + np.column_stack((np.cos(a) * r * bump * (1 - mouth), np.sin(a) * r * bump * (1 - mouth), 0 * a)))
+        hot.append(np.clip(1.15 - 0.7 * s - mouth, 0.15, 1))
+    first = len(p.faces)
+    p.loft(np.array(rings)[::-1], "coal", "coal")
+    hot = np.array(hot[::-1])
+    for k in range(first, len(p.faces)):
+        ring = (np.asarray(p.faces[k]) - (p.count - rows * around)) // around
+        p.colours[k][:, 3] = 1 - burn * np.where((ring >= 0) & (ring < rows), hot[np.clip(ring, 0, rows - 1), 0], 0.5)
+
+
+def anchor_whole():
+    p = Dark(601)
+    mound(p, 61, 900)
+    anchor_iron(p, False)
+    soul(p)
+    return {"whole": (p, NOWHERE, NOWHERE)}
+
+
+def anchor_cracked():
+    p = Dark(601)
+    mound(p, 61, 900)
+    anchor_iron(p, True)
+    soul(p)
+    return {"cracked": (p, NOWHERE, NOWHERE)}
+
+
+def anchor_broken():
+    """Snapped above its foot: the stump stands to the knee, the upper part lies beside it with its bars sprung open, empty."""
+    p = Dark(603)
+    mound(p, 61, 900)
+    p.iron([WAY[0], (2, -4, 26), (5, -7, 44)], (25, 24, 13), (22, 21, 9), AHEAD, 2.6, 22, 1.4)
+    first = p.piece()
+    shaft(p, WAY[4:], (17, 14, 7))
+    bars(p, 116, 226, 24, 75, 12, (1, 3))
+    p.hoop(WAY[4] - (0, 0, 3), (-0.12, 0.1, 1), 14, 5, 8, 12)
+    p.iron([(2, 0, 74), (-6, 2, 118)], (12, 19), (9, 17), AHEAD, 2.6, 22, 1.4)
+    p.lay(first, LEFT, 84)
+    p.lay(first, UP, 38)
+    p.lay(first, to=(-66, 26, 0))
+    p.on_floor(first, 2)
+    p.ring((34, -44, 4), (0.1, 0.2, 1), 20, 3.0, 5, 12)
+    for a, far in STAR:
+        a = np.radians(a)
+        out, side = np.array((np.cos(a), np.sin(a), 0)), np.array((-np.sin(a), np.cos(a), 0)) * p.rng.uniform(-26, 26)
+        stake(p, (out * (far + 4))[:2], out * 1.3 + (0, 0, 1.5), 18)
+        p.chain([out * far + (0, 0, 9), out * far * 0.82 + side + (0, 0, 3), out * far * 0.62 + side * 1.6 + (0, 0, 3)], 30, 2.9, bends=5)
+    return {"broken": (p, NOWHERE, NOWHERE)}
+
+
+ANCHOR = {"whole": (anchor_whole, 1.0), "cracked": (anchor_cracked, 0.6), "broken": (anchor_broken, 0.0)}
+
+
+# the Psychic Conduit ---------------------------------------------------------------------------------------------------------
+
+#: Each horn: the direction it stands in, how far from the middle, how high, how thick, how far its tip bends in.
+HORNS = ((95, 70, 300, 23, 62), (212, 74, 252, 26, 58), (333, 67, 274, 21, 54))
+EMBER = np.array((3.0, -4.0, 178.0))
+
+
+def horn(k):
+    """A curved horn of black stone in rings, split at its foot. Its zero is where it comes out of the floor; it leans toward -x of its own."""
+    _, _, high, thick, bend = HORNS[k]
+    rng = np.random.default_rng(640 + k)
+    rock = Rock((-bend - 34, -46, -34), (80, 46, high + 12), 1.9, 64 + k)
+    s = np.linspace(0, 1, 13)
+    way = np.stack((40 * np.sin(np.pi * s**0.85) - bend * s**2.6, 7 * np.sin(4 * s + k), -26 + (high + 26) * (s - 0.10 * s**3) / 0.9), 1)
+    for i in range(12):
+        # EACH RING begins a little thicker than the one below it ended, as a horn's do.
+        a, b = thick * (1 - s[i]) ** 0.72 + 2.6, thick * (1 - s[i + 1]) ** 0.72 + 1.4
+        rock.field.add(Cone(way[i], way[i + 1], a * rng.uniform(1.10, 1.22), b * rng.uniform(0.84, 0.94)), 0.3)
+    for a in (40, 170, 285):
+        a = np.radians(a + 20 * k)
+        rock.add(Block((np.cos(a) * thick * 0.95, np.sin(a) * thick * 0.95, 6), (26, 22, 38), (-np.sin(a), np.cos(a), 0), 24, (0.6, 0.6), 5, 700 + 10 * k + int(a), 0.14))
+    rock.crack(Crack(way[4] + (0, 0, 6), (0.5, 0.3, 1), 3.2, 40, 9, 65 + k, 7))
+    p = Dark(650 + k)
+    p.sunk = False
+    p.stone(rock, 1650, heat=0.8)
+    return p
+
+
+def ember():
+    """The one ember that hangs between the three horns: a cracked coal as large as a head and splinters that keep near it."""
+    p = Dark(660)
+    p.coal((0, 0, 0), 17, 1.0)
+    for at, size in (((17, 6, 12), 5), ((-14, -13, -8), 6), ((4, -18, 15), 3.5), ((-9, 15, 20), 4), ((8, 11, -21), 4.5), ((-3, -4, -34), 3)):
+        p.coal(at, size, 0.75)
+    return p
+
+
+def conduit(up=1.0, fall=0.0, burning=True):
+    """`up` is how far the horns have come out of the floor, `fall` how far they have fallen outward, in degrees."""
+    def made():
+        parts = {}
+        for k, (a, far, high, *_) in enumerate(HORNS):
+            at = np.array((np.cos(np.radians(a)) * far, np.sin(np.radians(a)) * far, -(1 - up) * (high + 12)))
+            # TURNED ABOUT ITS OWN FOOT: first outward, then to its place in the ring.
+            parts[f"horn{k + 1}"] = (horn(k), at + (0, 0, 20 if fall else 0), (0.0, fall * (1, 0.96, 1.02)[k], a + (9, -14, 11)[k] * (fall > 0)))
+        if burning:
+            parts["ember"] = (ember(), EMBER * (1, 1, up), NOWHERE)
+        return parts
+
+    return made
+
+
+CONDUIT = {"rising": (conduit(0.45), 1.0), "whole": (conduit(), 1.0), "fallen": (conduit(1.0, 88.0, False), 0.0)}
+
+
+# the stone pillar ------------------------------------------------------------------------------------------------------------
+
+
+def pillar_stone(seed=9):
+    """Round, dark rock, two metres across and four high: drums that stand on each other, none quite true."""
+    rock = Rock((-112, -112, -6), (112, 112, 412), 2.7, seed)
+    rng = np.random.default_rng(seed)
+    x, y, z = (rock.points[..., k] for k in range(3))
+    ends = (-6, 58, 131, 214, 289, 346, 402)
+    for k, (a, b) in enumerate(zip(ends[:-1], ends[1:], strict=True)):
+        off, lean, wide = rng.uniform(-2.5, 2.5, 2), rng.uniform(-0.012, 0.012, 2), 97 + rng.uniform(-3, 1)
+        round_ = np.hypot(x - off[0] - lean[0] * (z - a), y - off[1] - lean[1] * (z - a)) - wide
+        side = np.maximum(round_, np.maximum(a - z, z - b))
+        # THE SHARP EDGES of a drum are broken off, more at some places than at others.
+        edge = (round_ + np.maximum(a - z, z - b)) / 1.414 + 3.6 + 3.0 * noise(rock.points, 34, seed + k)
+        rock.field.d = np.minimum(rock.field.d, np.maximum(side, edge)).astype(np.float32)
+    return rock
+
+
+#: The sheets that break it: one takes a third away, two more leave only a core.
+def pillar_breaks():
+    return (Crack((34, 18, 210), (1, 0.45, 0.10), 1, 400, 1, 91, 26, 2.6), Crack((-34, 26, 200), (-0.72, 1, -0.06), 1, 400, 1, 92, 24, 2.6), Crack((-22, -40, 190), (-0.35, -1, 0.12), 1, 400, 1, 93, 22, 2.6))
+
+
+def lumps(p, places, seed):
+    """What has fallen off it: large pieces at its foot."""
+    for k, (at, size, about, degrees, most) in enumerate(places):
+        rock = Rock(np.array(at) - max(size) * 0.75, np.array(at) + max(size) * 0.75, 1.9, seed + k)
+        rock.add(Block(at, size, about, degrees, (0.8, 0.85), 7, seed * 3 + k, 0.17))
+        first = p.piece()
+        p.sunk = False
+        p.stone(rock, most)
+        p.on_floor(first, 5)
+
+
+def pillar_state(taken, most):
+    def made():
+        p, rock = Dark(700), pillar_stone()
+        cuts = pillar_breaks()[:taken]
+        if cuts:
+            # WHERE ONLY A CORE IS LEFT it is cracked, and hangs together by little.
+            rock = rock.piece(*((c, -1) for c in cuts))
+            if taken > 1:
+                rock.crack(Crack((-4, 0, 150), (0.3, 0.25, 1), 5, 110, 16, 94, 12), Crack((-6, -4, 272), (-0.4, 0.2, 1), 4.5, 110, 14, 95, 12))
+        p.stone(rock, most, chips=13, heat=0.0)
+        if taken == 1:
+            lumps(p, (((118, 40, 24), (74, 56, 44), UP, 25, 260), ((96, 92, 16), (44, 40, 32), LEFT, 30, 160), ((128, -26, 14), (40, 34, 26), AHEAD, 40, 130)), 710)
+        elif taken > 1:
+            lumps(p, (((118, 40, 24), (74, 56, 44), UP, 25, 230), ((-60, 112, 26), (80, 58, 46), UP, -20, 230), ((-34, -118, 22), (70, 52, 42), UP, 12, 230), ((96, 92, 16), (44, 40, 32), LEFT, 30, 130), ((-116, 40, 15), (42, 38, 30), AHEAD, 50, 130)), 720)
+        return {("whole", "worn", "core")[min(taken, 2)]: (p, NOWHERE, NOWHERE)}
+
+    return made
+
+
+def pillar_rubble():
+    """Only rubble, knee-high: nobody can hide behind it, and that must be seen at once."""
+    p, rock = Dark(730), pillar_stone()
+    p.stone(rock.piece((Crack((0, 0, 20), (0.12, -0.05, 1), 1, 400, 1, 96, 14, 2.2), -1)), 900, chips=13)
+    lumps(p, (((-8, 10, 30), (92, 74, 40), UP, 15, 330), ((112, 34, 20), (84, 62, 40), UP, 28, 330), ((-104, 58, 20), (76, 70, 38), UP, -24, 330), ((-58, -104, 20), (88, 58, 40), UP, 9, 330), ((66, -104, 18), (62, 54, 36), UP, 47, 280), ((42, 118, 15), (50, 46, 32), UP, 70, 220)), 740)
+    return {"rubble": (p, NOWHERE, NOWHERE)}
+
+
+PILLAR = {"whole": (pillar_state(0, 3000), 0.0), "one block": (pillar_state(1, 3000), 0.0), "two blocks": (pillar_state(3, 3000), 0.0), "rubble": (pillar_rubble, 0.0)}
