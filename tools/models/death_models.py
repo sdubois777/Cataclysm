@@ -57,7 +57,7 @@ def grey_cloth(low, high, stain, worn_, cover=True):
     return n.material
 
 
-def dead_skin():
+def dead_skin(cover=False):
     """Dry grey skin, darker where it is sunken, and bone where it has torn."""
     n = kit.Nodes("fine_dead_skin")
     fine, wide = n.noise(0.5, 6, 0.65), n.noise(5, 5, 0.6)
@@ -67,6 +67,8 @@ def dead_skin():
     colour = n.mix(colour, (0.082, 0.066, 0.052), n.math("MULTIPLY", n.layer("inside"), 0.75))
     colour = n.mix(colour, (0.090, 0.085, 0.078), n.fit(n.noise(1.6, 5), 0.56, 0.72, 0, 0.6))
     n.set(Base_Color=n.mix((0.006, 0.005, 0.005), colour, n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.70, 0.90), Specular_IOR_Level=0.3, Normal=n.bump(fine, 0.05), **THERE)
+    if cover:
+        n.set(Emission_Strength=n.layer("edge"))
     return n.material
 
 
@@ -126,9 +128,9 @@ def pairs():
 # a look at them ---------------------------------------------------------------------------------------------------------------------------
 
 
-def worn(folder):
+def worn(folder, first="death"):
     """The pictures as the game's material shows them, torn where there is no cloth, and an eye socket darker still."""
-    material = shared.worn(folder, 0.0, 0.0, "death", third="rough_shade_cover")
+    material = shared.worn(folder, 0.0, 0.0, first, third="rough_shade_cover")
     tree, skin = material.node_tree, next(k for k in material.node_tree.nodes if k.type == "BSDF_PRINCIPLED")
     picture = next(k for k in tree.nodes if k.type == "TEX_IMAGE" and "cover" in k.image.name)
     parts, cut = tree.nodes.new("ShaderNodeSeparateColor"), tree.nodes.new("ShaderNodeMath")
