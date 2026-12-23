@@ -282,14 +282,21 @@ public:
 	void FitToTree();
 
 	/**
-	 * Move `Texts` out from under a tree into a column beside it, `TextColumnWidth` wide, in the order given. The empire
-	 * tree's screen uses it too. Issue #1080: under the tree, every line of a capstone's options was height taken from the
+	 * Move two texts out from under a tree into a column beside it, `TextColumnWidth` wide: `AlwaysSeen` at its top and
+	 * `Scrolled` in what is left, which scrolls when it is longer. The empire tree's screen uses it too. Issue #1080: under the tree, every line of a capstone's options was height taken from the
 	 * tree, so it shrank as they opened.
 	 *
 	 * BEFORE THE SCREEN IS FIRST DRAWN, so from `NativeOnInitialized`: a panel already drawn does not show such a change.
 	 * False, and nothing moved, when `Tree` does not stand in a vertical box, which is how the two Blueprints place it.
 	 */
-	static bool PutTextBesideTheTree(class UWidget* Tree, const TArray<class UWidget*>& Texts);
+	static bool PutTextBesideTheTree(class UWidget* Tree, class UWidget* AlwaysSeen, class UWidget* Scrolled);
+
+	/**
+	 * Put a node's name beside its mark: to the right, or to the left where the panel's right edge would cut it off, since
+	 * the panel draws nothing outside itself. The empire tree's screen uses it too.
+	 */
+	static void PlaceNameBesideAMark(class UTextBlock& Name, const FVector2D& MarkCentre, const FVector2D& MarkSize,
+									 double PanelWidth);
 
 	/** How wide that column is, and how far from the tree, in the units of a 1080 screen. */
 	static constexpr float TextColumnWidth = 400.0f;

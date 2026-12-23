@@ -26,7 +26,8 @@
  * passive tree screen and the character sheet can be photographed with nobody at the keyboard, as `Cataclysm.MerchantShots`
  * does for the merchant. That many seconds after the command it makes the character level 30, spends ten class passive
  * points and ten attribute points, begins a run if none is being played and makes one of its dungeons due in three days.
- * Then, for each screen, it opens it and captures the button at rest, after the first press, and after the second. Each
+ * Then, for each screen, it opens it and captures the button at rest, after the first press, and after the second, and last
+ * the empire tree's screen once. Each
  * capture writes a "RESPEC SHOT n" line with the button's words and the screen's. It has no automated test: it is a
  * camera, and its captures are its check. IT SPENDS AND RESPECS FOR REAL, so use it in `L_Sandbox`, which saves nothing.
  */
@@ -137,6 +138,20 @@ namespace CataclysmRespecShots
 			}
 		});
 		Photograph<UCataclysmCharacterSheetWidget>(World, /*At*/ 8.5f, /*FirstNumber*/ 4);
+		// AND THE EMPIRE TREE ONCE, which has no Respec, for the words beside it (issue #1080).
+		After(15.0f, [World]()
+		{
+			if (ACataclysmPlayerController* Still = ControllerIn(World))
+			{
+				Still->ToggleCharacterSheet(); // Closes it.
+				Still->ToggleEmpireTree();
+			}
+		});
+		After(17.0f, []()
+		{
+			FScreenshotRequest::RequestScreenshot(/*bInShowUI=*/true);
+			UE_LOG(LogCataclysm, Log, TEXT("RESPEC SHOT 7: the empire tree"));
+		});
 	}
 }
 
@@ -158,7 +173,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmRespecShotsComm
 			World->GetTimerManager().SetTimer(
 				Opening, FTimerDelegate::CreateStatic(&CataclysmRespecShots::Begin, TWeakObjectPtr<UWorld>(World)), Start,
 				false);
-			Ar.Logf(TEXT("Respec shots: the first screen opens at %.1f s; 6 captures follow it in 14 real seconds."), Start);
+			Ar.Logf(TEXT("Respec shots: the first screen opens at %.1f s; 7 captures follow it in 17 real seconds."), Start);
 		}));
 
 #endif // !UE_BUILD_SHIPPING

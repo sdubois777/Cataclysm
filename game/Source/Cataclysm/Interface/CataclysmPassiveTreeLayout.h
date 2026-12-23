@@ -163,7 +163,8 @@ public:
 	static FString NameCaption(const FString& Name, int32 Points, int32 MaxPoints);
 
 	/**
-	 * Where a node's name is drawn: beside its mark's right edge, level with its centre.
+	 * Where a node's name is drawn: beside its mark's right edge, level with its centre. The tree screens put it on the other
+	 * side where the panel would cut it off (`UCataclysmPassiveTreeWidget::PlaceNameBesideAMark`).
 	 *
 	 * @param MarkCentre  the mark's centre on the panel
 	 * @param MarkSize    the mark's size on the panel, scale and zoom applied

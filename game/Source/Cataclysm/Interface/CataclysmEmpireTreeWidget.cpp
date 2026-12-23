@@ -460,8 +460,8 @@ FText UCataclysmEmpireTreeWidget::DescriptionText() const
 void UCataclysmEmpireTreeWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	// AS THE CLASS TREE'S SCREEN DOES, with the refusal first. Issue #1080.
-	UCataclysmPassiveTreeWidget::PutTextBesideTheTree(GraphCanvas, {RefusalLabel, DescriptionLabel});
+	// AS THE CLASS TREE'S SCREEN DOES, with the refusal where it is always seen. Issue #1080.
+	UCataclysmPassiveTreeWidget::PutTextBesideTheTree(GraphCanvas, RefusalLabel, DescriptionLabel);
 }
 
 void UCataclysmEmpireTreeWidget::NativeConstruct()
@@ -846,8 +846,8 @@ void UCataclysmEmpireTreeWidget::NativeTick(const FGeometry& MyGeometry, float I
 		RefreshDisplay();
 	}
 
-	// FITTED AGAIN WHEN THE PANEL CHANGED SIZE, the class tree screen's issue #1078: the panel gives up the height the
-	// labels under it take, and a zoom fitted to an older size hides nodes behind the panel's edge.
+	// FITTED AGAIN WHEN THE PANEL CHANGED SIZE, the class tree screen's issue #1078: the panel follows the window,
+	// and a zoom fitted to an older size hides nodes behind the panel's edge.
 	const FVector2D Size = CanvasSize();
 	if (!Size.Equals(FittedAgainst, 1.0))
 	{
@@ -1152,11 +1152,8 @@ void UCataclysmEmpireTreeWidget::PlaceNodeName()
 	{
 		return;
 	}
-	if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(NodeNameLabel->Slot))
-	{
-		Placement->SetPosition(UCataclysmPassiveTreeLayout::NameCaptionPosition(NodeCentreOnPanel(*Row),
-																				  MarkSizeOnPanel(*Row)));
-	}
+	UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(*NodeNameLabel, NodeCentreOnPanel(*Row), MarkSizeOnPanel(*Row),
+													  CanvasSize().X);
 }
 
 void UCataclysmEmpireTreeWidget::PlaceGraph()

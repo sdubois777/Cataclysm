@@ -302,7 +302,7 @@ FText UCataclysmPassiveTreeWidget::TreeText() const
 				   "applies")));
 }
 
-bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, const TArray<UWidget*>& Texts)
+bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, UWidget* AlwaysSeen, UWidget* Scrolled)
 {
 	UVerticalBox* const Body = Tree ? Cast<UVerticalBox>(Tree->GetParent()) : nullptr;
 	if (!Body)
@@ -328,23 +328,51 @@ bool UCataclysmPassiveTreeWidget::PutTextBesideTheTree(UWidget* Tree, const TArr
 	{
 		Placed->SetPadding(FMargin(TextColumnGap, 0.0f, 0.0f, 0.0f));
 	}
-	UScrollBox* const Lines = NewObject<UScrollBox>(Owner);
-	Column->AddChild(Lines);
-	for (UWidget* Text : Texts)
+	UVerticalBox* const Stack = NewObject<UVerticalBox>(Owner);
+	Column->AddChild(Stack);
+	if (AlwaysSeen)
 	{
-		if (Text)
-		{
-			Lines->AddChild(Text);
-		}
+		Stack->AddChildToVerticalBox(AlwaysSeen);
+	}
+	UScrollBox* const Lines = NewObject<UScrollBox>(Owner);
+	// THE WHEEL OVER THE TEXT NEVER ZOOMS THE TREE, not even at the text's end.
+	Lines->SetConsumeMouseWheel(EConsumeMouseWheel::Always);
+	if (UVerticalBoxSlot* Placed = Stack->AddChildToVerticalBox(Lines))
+	{
+		Placed->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	if (Scrolled)
+	{
+		Lines->AddChild(Scrolled);
 	}
 	return true;
+}
+
+void UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(UTextBlock& Name, const FVector2D& MarkCentre,
+														const FVector2D& MarkSize, double PanelWidth)
+{
+	UCanvasPanelSlot* const Placement = Cast<UCanvasPanelSlot>(Name.Slot);
+	if (!Placement)
+	{
+		return;
+	}
+	// MEASURED NOW, because the words have just changed and are not drawn yet. Nought when nothing draws the screen.
+	Name.ForceLayoutPrepass();
+	const double Wide = Name.GetDesiredSize().X;
+	const FVector2D ToTheRight = UCataclysmPassiveTreeLayout::NameCaptionPosition(MarkCentre, MarkSize);
+	const FVector2D ToTheLeft(2.0 * MarkCentre.X - ToTheRight.X, ToTheRight.Y);
+	// TO THE LEFT ONLY WHERE THE PANEL'S EDGE WOULD CUT IT AND THE LEFT HAS MORE ROOM.
+	const bool bLeft = ToTheRight.X + Wide > PanelWidth && ToTheLeft.X > PanelWidth - ToTheRight.X;
+	Placement->SetAlignment(FVector2D(bLeft ? 1.0 : 0.0, 0.5));
+	Placement->SetPosition(bLeft ? ToTheLeft : ToTheRight);
 }
 
 void UCataclysmPassiveTreeWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	// THE REFUSAL FIRST, so that a long description never pushes it out of sight.
-	PutTextBesideTheTree(GraphCanvas, {RefusalLabel, DescriptionLabel});
+	// THE REFUSAL OUTSIDE WHAT SCROLLS. It holds the question before a capstone is bought for good, and a long
+	// description is scrolled down when its last option is pressed.
+	PutTextBesideTheTree(GraphCanvas, RefusalLabel, DescriptionLabel);
 }
 
 void UCataclysmPassiveTreeWidget::NativeConstruct()
@@ -839,8 +867,8 @@ void UCataclysmPassiveTreeWidget::HandleNodeHovered(FName Node)
 	LastTouched = Node;
 
 	// THE NAME BESIDE THE MARK FOLLOWS THE CURSOR. Since 2026-11-24 the mark holds no name, so this is how a node is
-	// read before it is clicked. It moves while a capstone's options are on offer too: it is one short line beside
-	// the graph, and the description label below, which is what the player is reading then, is left alone.
+	// read before it is clicked. It moves while a capstone's options are on offer too: it is one short line inside
+	// the graph, and the description label beside the graph, which is what the player is reading then, is left alone.
 	PlaceNodeName();
 
 	// AND NOT WHILE A CAPSTONE'S THREE OPTIONS ARE ON OFFER. Issue #1078. The
@@ -928,9 +956,9 @@ void UCataclysmPassiveTreeWidget::NativeTick(const FGeometry& MyGeometry,
 	}
 
 	// THE PANEL THE TREE IS DRAWN ON CHANGES SIZE WHILE THE SCREEN IS OPEN.
-	// Issue #1078. It is the one child of the screen's vertical box with a Fill
-	// size rule, so it gives up whatever height the two labels below it take,
-	// and the description label grows with the text put in it. It also clips to
+	// Issue #1078. It fills what the rest of the screen leaves it, so it follows
+	// the window; until issue #1080 the two labels stood below it and took height
+	// from it, which the description did more of the longer it was. It clips to
 	// its own bounds, so anything the old zoom pushes outside is not drawn and
 	// cannot be pressed.
 	//
@@ -1231,8 +1259,8 @@ void UCataclysmPassiveTreeWidget::BuildGraph()
 	}
 
 	// THE NAME OF THE NODE HOVERED OR SELECTED, ADDED LAST SO IT IS DRAWN OVER THE MARKS. Since 2026-11-24. Hit-test
-	// invisible, so a click meant for a mark under it reaches the mark. Aligned to the middle of its own left edge, so
-	// `NameCaptionPosition` puts it beside the mark, level with its centre.
+	// invisible, so a click meant for a mark under it reaches the mark. `PlaceNameBesideAMark` puts it beside the mark,
+	// level with its centre.
 	NodeNameLabel = NewObject<UTextBlock>(this);
 	if (NodeNameLabel)
 	{
@@ -1356,13 +1384,11 @@ void UCataclysmPassiveTreeWidget::PlaceNodeName()
 	{
 		return;
 	}
-	if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(NodeNameLabel->Slot))
-	{
-		const FVector2D Centre = UCataclysmPassiveTreeLayout::ScreenPositionFor(
-			FVector2D(Row->PositionX, Row->PositionY), Focus, Zoom, CanvasSize());
-		Placement->SetPosition(UCataclysmPassiveTreeLayout::NameCaptionPosition(
-			Centre, UCataclysmPassiveTreeLayout::MarkSizeForNode(NodeTable(), LastTouched) * BuiltMarkScale * Zoom));
-	}
+	const FVector2D Panel = CanvasSize();
+	PlaceNameBesideAMark(
+		*NodeNameLabel,
+		UCataclysmPassiveTreeLayout::ScreenPositionFor(FVector2D(Row->PositionX, Row->PositionY), Focus, Zoom, Panel),
+		UCataclysmPassiveTreeLayout::MarkSizeForNode(NodeTable(), LastTouched) * BuiltMarkScale * Zoom, Panel.X);
 }
 
 void UCataclysmPassiveTreeWidget::PlaceGraph()

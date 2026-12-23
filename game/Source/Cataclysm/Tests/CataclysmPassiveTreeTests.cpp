@@ -73,6 +73,9 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Blueprint/WidgetTree.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/PanelWidget.h"
+#include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
@@ -9223,9 +9226,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveShortCapstoneTextTest,
 /**
  * The short form of a capstone's description. Issue #1078.
  *
- * WHY LENGTH IS A CORRECTNESS QUESTION ON THIS SCREEN. The tree is drawn on the
- * one child of the screen's vertical box with a Fill size rule, so the panel
- * gives up whatever height the labels below it take. Issue #1076 put seven lines
+ * WHY LENGTH WAS A CORRECTNESS QUESTION ON THIS SCREEN. Until issue #1080 the tree was
+ * drawn on the one child of the screen's vertical box with a Fill size rule, so the panel
+ * gave up whatever height the labels below it took. Issue #1076 put seven lines
  * of option text in one of those labels and the tree lost half the screen; the
  * project owner could not click a capstone.
  *
@@ -9314,8 +9317,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveRefitOnResizeTest,
  * Issue #1078.
  *
  * WHAT WENT WRONG IN PLAY. `FitToTree` ran when a different tree was shown and
- * at no other time. The panel is the one child of the screen's vertical box with
- * a Fill size rule, so it gives up whatever height the labels below it take, and
+ * at no other time. The panel was the one child of the screen's vertical box with
+ * a Fill size rule, so it gave up whatever height the labels below it took, and
  * it clips to its own bounds. A longer description made it shorter, the graph
  * kept the zoom it had been fitted at, and the part that no longer fitted was
  * not drawn -- so the project owner could see a capstone and could not click it.
@@ -22507,6 +22510,26 @@ bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
 				 OneLine.X > 1300.0 && OneLine.Y > 600.0);
 		TestEqual(*FString::Printf(TEXT("%s: THE TREE IS AS HIGH WITH TWELVE LINES AS WITH ONE"), Path), TwelveLines.Y, OneLine.Y, 0.5);
 		TestEqual(TEXT("and as wide"), TwelveLines.X, OneLine.X, 0.5);
+
+		// THE QUESTION BEFORE A CAPSTONE IS BOUGHT IS IN THE REFUSAL'S LINE, and must not scroll away with the text.
+		const UWidget* const Refusal = Screen->WidgetTree->FindWidget(TEXT("RefusalLabel"));
+		TestTrue(TEXT("the long text scrolls"), Says->GetParent() && Says->GetParent()->IsA<UScrollBox>());
+		TestTrue(TEXT("AND THE REFUSAL DOES NOT SCROLL WITH IT"),
+				 Refusal && Refusal->GetParent() && !Refusal->GetParent()->IsA<UScrollBox>());
+
+		// A NAME THE PANEL'S RIGHT EDGE WOULD CUT OFF STANDS TO THE LEFT OF ITS MARK.
+		UTextBlock* const Name = NewObject<UTextBlock>(Screen);
+		Name->SetText(FText::FromString(TEXT("The Royal Engineer's Blessing  0/1")));
+		UCanvasPanelSlot* const Placement = Cast<UCanvasPanelSlot>(CastChecked<UPanelWidget>(Tree)->AddChild(Name));
+		const TSharedRef<SWidget> NameDrawn = Name->TakeWidget();
+		const FVector2D Mark(40.0, 40.0);
+		UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(*Name, FVector2D(100.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("CONTROL: at the left of the panel a name stands right of its mark"), Placement->GetPosition().X, 128.0, 0.1);
+		TestEqual(TEXT("CONTROL: and begins there"), Placement->GetAlignment().X, 0.0, 0.01);
+		TestTrue(TEXT("CONTROL: the name has a width"), Name->GetDesiredSize().X > 100.0);
+		UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(*Name, FVector2D(OneLine.X - 60.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("**AT ITS RIGHT EDGE A NAME ENDS LEFT OF ITS MARK**"), Placement->GetPosition().X, OneLine.X - 88.0, 0.1);
+		TestEqual(TEXT("**and is not cut off**"), Placement->GetAlignment().X, 1.0, 0.01);
 	}
 	return true;
 }
