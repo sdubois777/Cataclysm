@@ -37,6 +37,16 @@ def grave_stone():
     return n.material
 
 
+def ground_iron():
+    """The edge of a blade: pale where the stone passed over it, rusted where it did not. It is dull, so that it is pale in any light."""
+    n = kit.Nodes("fine_ground_iron")
+    fine = n.noise(0.5, 6, 0.65)
+    metal = n.mix((0.085, 0.080, 0.075), (0.300, 0.288, 0.265), n.math("MULTIPLY", n.layer("rim"), n.fit(fine, 0.3, 0.7, 0.7, 1.0)))
+    rust = n.mix((0.048, 0.027, 0.018), (0.118, 0.066, 0.040), n.fit(fine, 0.38, 0.62))
+    n.set(Base_Color=n.mix((0.020, 0.014, 0.010), n.mix(metal, rust, n.layer("iron")), n.layer("open")), Roughness=n.fit(fine, 0.3, 0.7, 0.50, 0.68), Normal=n.bump(fine, 0.03), **death.THERE)
+    return n.material
+
+
 def black_earth():
     n = kit.Nodes("fine_black_earth")
     fine = n.noise(0.4, 6, 0.7)
@@ -47,12 +57,13 @@ def black_earth():
 
 
 def pairs():
-    """What the servants share with Death's other models, moved to its place here, and four parts of their own."""
+    """What the servants share with Death's other models, moved to its place here, and five parts of their own."""
     for name, fine, material, light, reach in death.pairs():
         if name in shapes.BOXES:
             yield name, fine, material, shapes.moved(light), reach
     yield "hide", shapes.fine_hide(), death.dead_skin(True), shapes.flat_skin("hide", 60, 60), 2.6
     yield "plate", shapes.fine_plate(), death.rusted(), shapes.flat_skin("plate", 40, 40), 1.2
+    yield "whetted", shapes.fine_whetted(), ground_iron(), shapes.flat_skin("whetted", 5, 80), 0.6
     yield "stone", shapes.fine_stone(), grave_stone(), shapes.flat_skin("stone", 60, 60), 2.6
     yield "earth", shapes.fine_earth(), black_earth(), shapes.flat_skin("earth", 40, 20), 1.6
 

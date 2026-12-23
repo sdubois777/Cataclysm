@@ -100,6 +100,33 @@ def test_the_reapers_scythe_is_as_long_as_agreed(made):
     assert 240 < far < 300
 
 
+def blade(made):
+    """The faces of the Reaper's blade: iron in its right hand. Answers their corners and the way each looks, times its size."""
+    one = made["BoneReaper"]
+    boxes = [shapes.BOXES[k] for k in ("plate", "whetted") if k in shapes.BOXES]
+    mine = [f for f, p in zip(one.faces, one.places, strict=True)
+            if one.part[f[0]] == bodies.BONES.index("hand_r") and any(x <= np.mean(p, 0)[0] <= x + w and y <= np.mean(p, 0)[1] <= y + h for x, y, w, h in boxes)]
+    ways = np.array([sum(np.cross(one.open[f[k]] - one.open[f[0]], one.open[f[k + 1]] - one.open[f[0]]) for k in range(1, len(f) - 1)) for f in mine])
+    return one.open[sorted({k for f in mine for k in f})], ways
+
+
+def test_the_camera_above_sees_the_flat_side_of_the_reapers_blade(made):
+    _, way, _ = shapes.grip(a_figure())
+    _, ways = blade(made)
+    along_shaft = np.abs(ways @ way).sum() / np.linalg.norm(ways, axis=1).sum()
+    assert 0.55 < along_shaft < 0.75  # the sine of 33 and of 49 degrees; nought is a blade seen from its edge
+
+
+def test_the_reapers_blade_is_broad_at_its_root(made):
+    _, _, out = shapes.grip(a_figure())
+    corners, _ = blade(made)
+    far = (corners - corners[np.argmin(corners @ out)]) @ out
+    root = corners[(far > 4) & (far < 20)]
+    across = root - (root @ out)[:, None] * out
+    broad = np.linalg.norm(across[:, None] - across[None], axis=-1).max() * shapes.HEIGHTS["BoneReaper"] / 180
+    assert 25 < broad < 33  # agreed: 25 to 30; the bow of its back over these 16 cm adds a little
+
+
 def around_a_bone(one, whose, share):
     """How far the bare bone's own corners lie from the line between its two joints, in the middle of its length."""
     joints = a_figure()

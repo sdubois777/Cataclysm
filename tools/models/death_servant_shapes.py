@@ -28,6 +28,7 @@ BOXES = {
     "skull": (0.0, 0.5, 0.25, 0.25),
     "teeth": (0.25, 0.5, 0.25, 0.125),
     "marrow": (0.25, 0.625, 0.125, 0.125),
+    "whetted": (0.375, 0.625, 0.125, 0.125),
     "wood": (0.5, 0.625, 0.25, 0.125),
     "earth": (0.5, 0.5, 0.25, 0.125),
     "linen": (0.75, 0.25, 0.25, 0.5),
@@ -38,6 +39,8 @@ BOXES = {
 }
 #: How tall each stands in the game, in centimetres. The player's body is 180.
 HEIGHTS = {"BarrowGuard": 205, "Husk": 165, "BoneReaper": 290, "SkeletalMage": 185}
+#: By how many degrees the scythe's blade is tilted about its own length. The game's camera looks down on it: with 0 it sees only the edge.
+BLADE_TILT = 40
 
 
 def moved(one: Body) -> Body:
@@ -346,6 +349,39 @@ def husk(joints) -> Body:
     return _finished(parts, rng)
 
 
+def scythe(joints) -> list[Body]:
+    """In the right hand, 2.6 metres when the body is 2.9 tall: a crooked shaft with a handle, a broad blade eaten by rust and ground pale at its edge."""
+    where, way, out = grip(joints)
+    parts = []
+    x = np.array((-58.0, -36, -12, 10, 34, 60, 84, 101))
+    bow = 5.0 * np.sin((x + 58) / 159 * TAU) + 1.2 * np.sin(x / 9)
+    bow -= np.interp(0.0, x, bow)
+    line = where + x[:, None] * way + bow[:, None] * out
+    parts.append(hung(hose(line, np.array((1.5, 1.6, 1.45, 1.5, 1.6, 1.5, 1.7, 1.9)), 7, BOXES["wood"], np.linspace(0.02, 0.98, 8), v=(0.05, 0.4)), "hand_r"))
+    parts.append(hung(hose(np.array((line[1], line[1] + 6 * out + 1.5 * way, line[1] + 11 * out + 2 * way)), np.array((1.2, 1.0, 1.3)), 5, BOXES["horn"], np.array((0.1, 0.3, 0.5))), "hand_r"))
+    head, side = line[-1] - 3 * way, np.cross(way, out)
+    tilt = np.radians(BLADE_TILT)
+    up, flat = np.cos(tilt) * way + np.sin(tilt) * side, np.cos(tilt) * side - np.sin(tilt) * way
+    t = np.array((0, 0.06, 0.14, 0.22, 0.30, 0.375, 0.395, 0.425, 0.55, 0.66, 0.715, 0.73, 0.87, 0.95, 1))
+    back = head + (74 * t)[:, None] * out + (8 + 13 * np.sin(np.pi * t * 0.62) - 27 * t**2)[:, None] * up
+    wide = np.interp(t, (0, 0.06, 0.16, 0.4, 0.7, 0.92, 1), (7.0, 15.5, 17.5, 15.0, 10.0, 4.4, 0.2))
+    wide -= np.array((0, 0, 0.3, 0, 0.35, 0, 1.7, 0.5, 0, 0.2, 0, 0.9, 0.3, 0, 0))  # what stones and bones broke out of it
+    ahead = np.gradient(back, t, axis=0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    inward = np.cross(ahead, flat)
+    inward *= np.sign(inward[4] @ -up)
+    cut, rib = back + wide[:, None] * inward, back + (wide * 0.20)[:, None] * inward
+    ground = np.maximum(0.55 * wide, wide - 3.0 + 0.6 * np.sin(t * 11))
+    for sign in (1, -1):
+        thick = (1.0 - 0.8 * t)[:, None] * flat * sign
+        start = back + ground[:, None] * inward + 0.35 * thick
+        parts.append(hung(graves.facing(np.stack((back, rib + thick, start), 1), np.array((0.02, 0.22, 0.80))[None], (0.03 + 0.94 * t)[:, None], BOXES["plate"], sign * flat), "hand_r"))
+        parts.append(hung(graves.facing(np.stack((start, cut), 1), np.array((0.03, 0.97))[None], (0.02 + 0.96 * t)[:, None], BOXES["whetted"], sign * flat), "hand_r"))
+    c = np.linspace(0, TAU * 2.6, 19)
+    parts.append(hung(hose(head + np.linspace(-2, 6, 19)[:, None] * way + 2.7 * (np.cos(c)[:, None] * out + np.sin(c)[:, None] * side), np.full(19, 0.6), 4, BOXES["rope"], np.linspace(0.05, 0.9, 19)), "hand_r"))
+    return parts
+
+
 def bone_reaper(joints) -> Body:
     rng = np.random.default_rng(4103)
     j, parts = joints, [moved(human(joints, 3, 0.92, 20.0, ((2, 1), (8, -1)), 0.66))]
@@ -386,29 +422,7 @@ def bone_reaper(joints) -> Body:
         if bone == "pelvis":
             parts.append(hung(hose(np.array((place + at(0, 0, 5.4), place + at(-0.12 * place[0], 0, 11), at(place[0] * 0.8, -place[1] * 0.8, 104))), np.full(3, 0.5), 4, BOXES["rope"], np.array((0.1, 0.2, 0.35))), bone))
     parts += _skirt(j, rng, (-88, -46, -12, 31, 79, 128, 190, 236), (26, 62), 2)
-    # THE SCYTHE, 2.6 metres when the body is 2.9 tall: a crooked shaft, two handles, a long blade worn thin.
-    where, way, out = grip(j)
-    x = np.array((-58.0, -36, -12, 10, 34, 60, 84, 101))
-    bow = 5.0 * np.sin((x + 58) / 159 * TAU) + 1.2 * np.sin(x / 9)
-    bow -= np.interp(0.0, x, bow)
-    line = where + x[:, None] * way + bow[:, None] * out
-    parts.append(hung(hose(line, np.array((1.5, 1.6, 1.45, 1.5, 1.6, 1.5, 1.7, 1.9)), 7, BOXES["wood"], np.linspace(0.02, 0.98, 8), v=(0.05, 0.4)), "hand_r"))
-    parts.append(hung(hose(np.array((line[1], line[1] + 6 * out + 1.5 * way, line[1] + 11 * out + 2 * way)), np.array((1.2, 1.0, 1.3)), 5, BOXES["horn"], np.array((0.1, 0.3, 0.5))), "hand_r"))
-    head, flat = line[-1] - 3 * way, np.cross(way, out)
-    t = np.linspace(0, 1, 10)
-    back = head + (74 * t)[:, None] * out + (8 + 13 * np.sin(np.pi * t * 0.62) - 27 * t**2)[:, None] * way
-    wide = np.interp(t, (0, 0.08, 0.3, 0.7, 0.92, 1), (4.0, 8.0, 9.4, 6.4, 3.0, 0.2)) + np.array((0, 0, -0.9, 0.3, -0.5, 0.2, -1.1, 0, -0.3, 0))
-    ahead = np.gradient(back, axis=0)
-    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
-    inward = np.cross(ahead, flat)
-    inward *= np.sign(inward[4] @ -way)
-    cut = back + wide[:, None] * inward
-    rib = back + (wide * 0.22)[:, None] * inward
-    for sign in (1, -1):
-        thick = (0.95 * np.interp(t, (0, 1), (1, 0.2)))[:, None] * flat * sign
-        parts.append(hung(graves.facing(np.stack((back, rib + thick, cut), 1), np.array((0.02, 0.25, 0.98))[None], (0.03 + 0.94 * t)[:, None], BOXES["plate"], sign * flat), "hand_r"))
-    c = np.linspace(0, TAU * 2.6, 19)
-    parts.append(hung(hose(head + np.linspace(-2, 6, 19)[:, None] * way + 2.7 * (np.cos(c)[:, None] * out + np.sin(c)[:, None] * flat), np.full(19, 0.6), 4, BOXES["rope"], np.linspace(0.05, 0.9, 19)), "hand_r"))
+    parts += scythe(j)
     return _finished(parts, rng)
 
 
@@ -557,6 +571,17 @@ def fine_plate(many=900):
     scratch = step(ridges(at_ @ np.array(((0.9, 0.4, 0), (-0.4, 0.9, 0), (0, 0, 1.0))) * (0.06, 1, 1), 1.8, 428, 2), 0.93, 0.99)
     corners = at_ + np.stack((0 * u - 20, 0 * u - 20, 0.24 * dents + 0.09 * scale - 0.30 * pits - 0.05 * scratch), -1)
     return corners, faces, {"open": np.clip(1 - 1.4 * pits, 0, 1), "rim": np.maximum(step(dents, 0.25, 0.8) * (1 - scale), 0.7 * scratch * (1 - scale)), "iron": scale, "wet": 0 * u}
+
+
+def fine_whetted(many=220, more=1900):
+    """The ground edge of a blade, 5 cm across and 80 long: drawn over a stone many times, bright at the edge, eaten by rust from the back."""
+    u, v, at_, faces = _flat(5, 80, many, more)
+    strokes = ridges(at_ @ np.array(((0.94, 0.34, 0), (-0.34, 0.94, 0), (0, 0, 1.0))) * (0.05, 1, 1), 0.7, 451, 2)
+    rough = noise(at_ * (1, 0.5, 1), 2.6, 452) + 0.5 * noise(at_, 0.9, 453)
+    rust = 1 - step(u + 0.22 * rough, 0.24, 0.42)
+    spots = step(noise(at_, 1.6, 454) + 0.5 * noise(at_, 0.5, 455), 0.45, 0.7)
+    corners = at_ + np.stack((0 * u - 2.5, 0 * u - 40, 0.05 * rust - 0.03 * strokes - 0.05 * spots), -1)
+    return corners, faces, {"open": 1 - 0.35 * spots, "rim": np.clip(0.35 + 0.65 * step(u, 0.35, 0.9) - 0.4 * step(strokes, 0.7, 0.95), 0, 1), "iron": np.maximum(rust, 0.6 * spots), "wet": 0 * u}
 
 
 def fine_stone(many=1000):
