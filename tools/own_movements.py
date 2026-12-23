@@ -246,7 +246,8 @@ SPINNING = {**NOTHING, "pelvis": (0.0, -4.0, -15.0), "hips_turn": 0.0, "chest_tu
 
 #: Our own clips. `seconds` MUST BE WHOLE THIRTIETHS: the engine stores a clip at 30 poses a second and ends the editor with an error when
 #: the clip does not end on one (seen 2026-12-22 with 0.95 s). A TURN IS POSITIVE TO THE LEFT, seen from above, and `lean` is positive forward. `by_key_r` is how much of an arm the
-#: keys hold: nought is the standing pose's. `strike` is the second the blow waits for; a clip without a blow has none.
+#: keys hold: nought is the standing pose's. `strike` is the second the blow waits for; a clip without a blow has none. What else a clip may
+#: say of itself is listed in `tools/tests/test_own_movements.py`.
 CLIPS = {
     # Emberpierce: the dagger is drawn back to the hip and driven forward at the height of the belly, the right foot stepping after it.
     "PM_Own_Dagger_Stab": {"seconds": 29 / 30, "strike": 0.34, "keys": [
@@ -371,7 +372,7 @@ CLIPS = {
         {"at": 1.1, **NOTHING, **CARRIED},
     ]},
     # Crater, as the user comes down: the hammer still behind the head, and the blow at the moment the feet land.
-    "PM_Own_Hammer_Land": {"seconds": 0.9, "strike": 0.1, "keys": [
+    "PM_Own_Hammer_Land": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "keys": [
         {"at": 0.0, **NOTHING, "pelvis": (0.0, -2.0, -8.0), "lean": -16.0, **HELD, "hand_r": (-9.0, 2.0, 196.0), "blade": (0.0, -0.7, 0.6),
          "hand_l": (25.0, 15.0, 100.0)},
         {"at": 0.1, "pelvis": (0.0, 14.0, -44.0), "chest_turn": 6.0, "lean": 50.0, **HELD, "hand_r": (-4.0, 74.0, 52.0),
@@ -381,7 +382,7 @@ CLIPS = {
         {"at": 0.9, **NOTHING, **CARRIED},
     ]},
     # Crater's way through the air: the legs drawn up, the hammer over the head, and down in the last tenth. It ends as `_Land` strikes.
-    "PM_Own_Hammer_Leap": {"seconds": 0.3, "strike": None, "keys": [
+    "PM_Own_Hammer_Leap": {"seconds": 0.3, "strike": None, "goes_on": True, "lands_with": "PM_Own_Hammer_Land", "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.1, "pelvis": (0.0, -4.0, -4.0), "lean": -8.0, **HELD, "hand_r": (-14.0, 14.0, 172.0), "blade": (0.0, -0.5, 0.8),
          "foot_l": (0.0, 16.0, 22.0), "foot_r": (0.0, -14.0, 16.0)},
@@ -391,7 +392,7 @@ CLIPS = {
          "blade": (0.0, 0.92, -0.38), "foot_l": (6.0, 38.0, 0.0), "foot_r": (-6.0, -20.0, 0.0)},
     ]},
     # Groundbreaker: one foot stamped down as the hammer goes up.
-    "PM_Own_Hammer_Stamp": {"seconds": 0.8, "strike": None, "keys": [
+    "PM_Own_Hammer_Stamp": {"seconds": 0.8, "strike": None, "lifts": 35.0, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.2, "pelvis": (5.0, 0.0, -3.0), "chest_turn": -10.0, "lean": -6.0, **HELD, "hand_r": (-22.0, 34.0, 120.0),
          "blade": (-0.1, 0.35, 0.9), "foot_r": (0.0, 20.0, 34.0)},
@@ -464,7 +465,7 @@ CLIPS = {
     ]},
     # Pyroclasm, as it begins: wound up to the right, then round. FROM THE STRIKE ON ONE TURN TAKES HALF A SECOND, as in the next clip,
     # which begins half a second after it in the same pose. What follows that moment is only seen when no turn comes.
-    "PM_Own_Axe_Spin_Begin": {"seconds": 1.0, "strike": 0.3, "keys": [
+    "PM_Own_Axe_Spin_Begin": {"seconds": 1.0, "strike": 0.3, "goes_on": True, "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.15, "pelvis": (-4.0, -8.0, -16.0), "hips_turn": -30.0, "chest_turn": -70.0, "lean": 10.0, **HELD, "hand_r": (-46.0, -6.0, 104.0),
          "blade": (-0.4, -0.9, 0.1), "spins": 0.0},
@@ -474,7 +475,7 @@ CLIPS = {
         {"at": 1.0, **SPINNING, "spins": 504.0},
     ]},
     # Each further turn: once round in half a second, and on for a fifth of a second, over which the next one blends in.
-    "PM_Own_Axe_Spin": {"seconds": 0.7, "strike": None, "keys": [
+    "PM_Own_Axe_Spin": {"seconds": 0.7, "strike": None, "comes_from_another": True, "goes_on": True, "keys": [
         {"at": 0.0, **SPINNING},
         {"at": 0.12, "foot_l": (4.0, 10.0, 9.0), "foot_r": (-4.0, -10.0, 1.0)},
         {"at": 0.25, "foot_l": (4.0, 10.0, 1.0), "foot_r": (-4.0, -10.0, 9.0)},
@@ -495,7 +496,7 @@ CLIPS = {
         {"at": 1.0, **NOTHING, **CARRIED, "spins": 360.0},
     ]},
     # Its closing blow, out of the turn: up over the head and down. The part that is played begins just before it strikes.
-    "PM_Own_Axe_Spin_End": {"seconds": 0.9, "strike": 0.12, "keys": [
+    "PM_Own_Axe_Spin_End": {"seconds": 0.9, "strike": 0.12, "comes_from_another": True, "keys": [
         {"at": 0.0, **SPINNING, "pelvis": (0.0, -2.0, -4.0), "chest_turn": -10.0, "lean": -8.0, "hand_r": (-10.0, 10.0, 184.0), "blade": (-0.1, -0.5, 0.8)},
         {"at": 0.12, "pelvis": (0.0, 14.0, -40.0), "chest_turn": 8.0, "lean": 46.0, **HELD, "hand_r": (-4.0, 74.0, 60.0),
          "blade": (0.0, 0.9, -0.42), "foot_l": (6.0, 38.0, 0.0), "foot_r": (-6.0, -20.0, 0.0)},
@@ -504,7 +505,7 @@ CLIPS = {
         {"at": 0.9, **NOTHING, **CARRIED},
     ]},
     # Infernal Plunge, as the user comes down: the axe driven into the ground, held there, and torn out again.
-    "PM_Own_Axe_Bury": {"seconds": 1.1, "strike": 0.1, "keys": [
+    "PM_Own_Axe_Bury": {"seconds": 1.1, "strike": 0.1, "comes_from_another": True, "keys": [
         {"at": 0.0, **NOTHING, "pelvis": (0.0, 2.0, -4.0), "lean": -14.0, **HELD, "hand_r": (-9.0, 6.0, 194.0), "blade": (0.0, -0.8, 0.5),
          "hand_l": (25.0, 15.0, 100.0)},
         {"at": 0.1, "pelvis": (0.0, 6.0, -52.0), "chest_turn": 4.0, "lean": 58.0, **HELD, "hand_r": (-4.0, 66.0, 62.0),
@@ -516,7 +517,7 @@ CLIPS = {
         {"at": 1.1, **NOTHING, **CARRIED},
     ]},
     # Infernal Plunge's way through the air. It ends as `_Bury` strikes.
-    "PM_Own_Axe_Leap": {"seconds": 0.3, "strike": None, "keys": [
+    "PM_Own_Axe_Leap": {"seconds": 0.3, "strike": None, "goes_on": True, "lands_with": "PM_Own_Axe_Bury", "keys": [
         {"at": 0.0, **NOTHING, **CARRIED},
         {"at": 0.1, "pelvis": (0.0, -2.0, -6.0), "chest_turn": -10.0, "lean": -6.0, **HELD, "hand_r": (-16.0, 14.0, 168.0),
          "blade": (-0.1, -0.5, 0.8), "foot_l": (2.0, 6.0, 26.0), "foot_r": (-2.0, -18.0, 30.0)},

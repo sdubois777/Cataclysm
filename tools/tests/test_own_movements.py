@@ -46,24 +46,33 @@ def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
     assert frames == pytest.approx(round(frames), abs=1e-6)
 
 
-#: These begin in the middle of a movement: as the user lands, or out of a turn.
-COMES_FROM_ANOTHER = {"PM_Own_Hammer_Land", "PM_Own_Axe_Bury", "PM_Own_Axe_Spin", "PM_Own_Axe_Spin_End"}
-#: And these go on turning at their end, until the next turn takes over.
-GOES_ON = {"PM_Own_Axe_Spin_Begin", "PM_Own_Axe_Spin", "PM_Own_Hammer_Leap", "PM_Own_Axe_Leap"}
-#: A leap's way through the air, and the clip it lands with.
-LEAPS = {"PM_Own_Hammer_Leap": "PM_Own_Hammer_Land", "PM_Own_Axe_Leap": "PM_Own_Axe_Bury"}
-#: The clips that lift the left foot as well, or go up onto the toes.
-LEFT_FOOT = {name for name in CLIPS if "_Hammer_" in name or "_Axe_" in name or name.endswith("_Round")}
-#: Groundbreaker's stamp lifts it that high, in cm.
-HIGH = {"PM_Own_Hammer_Stamp": 35.0}
-TWO_HANDED = sorted(name for name in LEFT_FOOT if "_Dagger_" not in name)
+#: WHAT A CLIP SAYS OF ITSELF, beside its seconds, so that each damage type's file names its own exceptions:
+#: `comes_from_another`: it begins in the middle of a movement, as the user lands or out of a turn. `goes_on`: it ends in one.
+#: `lands_with`: it is a leap's way through the air, and that clip is its landing. `both_feet`: it lifts the left foot as well.
+#: `lifts`: how high a foot goes at most, in cm. `upright`: the weapon is not held as a shaft that points at what is struck.
+SAYS = {"seconds", "strike", "keys", "comes_from_another", "goes_on", "lands_with", "both_feet", "lifts", "upright"}
+LEAPS = {name: clip["lands_with"] for name, clip in CLIPS.items() if "lands_with" in clip}
+TWO_HANDED = sorted(name for name in CLIPS if "_Hammer_" in name or "_Axe_" in name)
+
+
+def highest(name) -> tuple[float, float]:
+    """How high the left foot and the right one may go."""
+    clip = CLIPS[name]
+    most = clip.get("lifts", 45.0 if name in LEAPS else 10.0)
+    left = "lifts" in clip or name in LEAPS or name in TWO_HANDED or name.endswith("_Round") or clip.get("both_feet")
+    return most if left else 0.5, most
+
+
+@pytest.mark.parametrize("name", CLIPS)
+def test_a_clip_says_only_what_is_asked_of_it(name):
+    assert set(CLIPS[name]) <= SAYS
 
 
 @pytest.mark.parametrize("name", CLIPS)
 def test_a_clip_begins_and_ends_standing(name):
     base, parents = body()
     clip = CLIPS[name]
-    for second in [0.0] * (name not in COMES_FROM_ANOTHER) + [clip["seconds"]] * (name not in GOES_ON):
+    for second in [0.0] * (not clip.get("comes_from_another")) + [clip["seconds"]] * (not clip.get("goes_on")):
         at = own.pose(base, parents, clip["keys"], second, BLADE)
         for bone in base:
             assert own.size(own.less(at[bone][0], base[bone][0])) < 0.6, f"{name} at {second}: {bone} is not where it stands"
@@ -79,8 +88,7 @@ def test_no_limb_grows_and_only_the_stepping_foot_is_lifted(name):
             if parent and bone != "pelvis":
                 was, now = (own.size(own.less(pose[bone][0], pose[parent][0])) for pose in (base, at))
                 assert now == pytest.approx(was, abs=0.01), f"{name}, picture {frame}: {bone} is {now:.1f} cm from {parent}, not {was:.1f}"
-        both = [("foot_l", 10.0 if name in LEFT_FOOT else 0.5), ("foot_r", HIGH.get(name, 10.0))]
-        for foot, most in [(foot, 45.0) for foot, _ in both] if name in LEAPS else both:
+        for foot, most in zip(("foot_l", "foot_r"), highest(name), strict=True):
             lifted = at[foot][0][2] - base[foot][0][2]
             assert -0.5 < lifted < most, f"{name}, picture {frame}: {foot} is {lifted:.1f} cm off the floor"
 
@@ -144,11 +152,11 @@ def test_a_leap_ends_in_the_pose_its_landing_strikes_in(name):
     first = own.pose(base, parents, lands["keys"], lands["strike"], BLADE)
     for bone in base:
         assert own.size(own.less(last[bone][0], first[bone][0])) < 0.5, bone
-    highest = own.pose(base, parents, air["keys"], 0.2, BLADE)
-    assert highest["foot_l"][0][2] - base["foot_l"][0][2] > 25.0, "the legs hang down in the air"
+    top = own.pose(base, parents, air["keys"], 0.2, BLADE)
+    assert top["foot_l"][0][2] - base["foot_l"][0][2] > 25.0, "the legs hang down in the air"
 
 
-@pytest.mark.parametrize("name", TWO_HANDED)
+@pytest.mark.parametrize("name", [name for name in TWO_HANDED if not CLIPS[name].get("upright")])
 def test_both_hands_hold_the_shaft_and_the_weapon_points_where_it_strikes(name):
     """The left hand is 17 cm from the right along the shaft, from the end of the first tenth of a second until the blow."""
     base, parents = body()
