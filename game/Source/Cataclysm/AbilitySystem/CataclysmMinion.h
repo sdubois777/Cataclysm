@@ -950,6 +950,9 @@ public:
 	 * (V5c), whose bolted gadget casts every slot it holds. Counts nothing and fires no bolted attack.
 	 *
 	 * AS A CAST OF `OfAVolley`, WHEN GIVEN (2026-12-21): refused at an enemy an earlier cast of that volley struck.
+	 *
+	 * A SKILL THAT STRIKES ONE ENEMY IN TURN is not cast at an `AimedAt` a wall hides: it chooses one in sight, or casts
+	 * nothing when there is none or when it is a volley's. A scrap trap's cast is left as it is.
 	 */
 	bool CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
 							   float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley = nullptr);

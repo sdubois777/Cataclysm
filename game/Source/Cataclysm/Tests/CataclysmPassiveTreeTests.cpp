@@ -22558,6 +22558,23 @@ bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
 			TestEqual(TEXT("**ANOTHER NODE'S BEGINS AT THE TOP**"), Lines->GetScrollOffset(), 0.0f, 0.1f);
 		}
 
+		// AND SO DOES ANOTHER REFUSAL. With no character and no run a press of Respec is refused, twice in the same words.
+		UFunction* const Respecs = Screen->FindFunction(TEXT("HandleRespecClicked"));
+		UScrollBox* const RefusalsLines = Cast<UScrollBox>(Refusal->GetParent());
+		if (TestNotNull(TEXT("set-up: what the Respec button calls"), Respecs)
+			&& TestNotNull(TEXT("set-up: the refusal scrolls by itself"), RefusalsLines))
+		{
+			RefusalsLines->SetScrollOffset(50.0f);
+			Screen->ProcessEvent(Respecs, nullptr);
+			const FString Said = Refusal->GetText().ToString();
+			TestFalse(TEXT("set-up: the press was refused in words"), Said.IsEmpty());
+			TestEqual(TEXT("**ANOTHER REFUSAL BEGINS AT THE TOP**"), RefusalsLines->GetScrollOffset(), 0.0f, 0.1f);
+			RefusalsLines->SetScrollOffset(50.0f);
+			Screen->ProcessEvent(Respecs, nullptr);
+			TestEqual(TEXT("set-up: the second press says the same"), Refusal->GetText().ToString(), Said);
+			TestEqual(TEXT("CONTROL: the same refusal stays scrolled"), RefusalsLines->GetScrollOffset(), 50.0f, 0.1f);
+		}
+
 		// A NAME THE PANEL'S RIGHT EDGE WOULD CUT OFF STANDS TO THE LEFT OF ITS MARK.
 		UTextBlock* const Name = NewObject<UTextBlock>(Screen);
 		Name->SetText(FText::FromString(TEXT("The Royal Engineer's Blessing  0/1")));
@@ -22581,6 +22598,10 @@ bool FCataclysmTreeKeepsItsSizeWhateverTheTextSays::RunTest(const FString&)
 		TestEqual(TEXT("**AT THE LEFT EDGE IT BEGINS AT THE EDGE**"), Placement->GetPosition().X, Half, 0.1);
 		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(OneLine.X - 30.0, 300.0), Mark, OneLine.X);
 		TestEqual(TEXT("**AND AT THE RIGHT EDGE IT ENDS THERE**"), Placement->GetPosition().X, OneLine.X - Half, 0.1);
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(-200.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("**A MARK OUT OF THE PANEL TAKES ITS NAME ALONG**"), Placement->GetPosition().X, -200.0, 0.1);
+		UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(*Name, FVector2D(OneLine.X + 200.0, 300.0), Mark, OneLine.X);
+		TestEqual(TEXT("**on either side**"), Placement->GetPosition().X, OneLine.X + 200.0, 0.1);
 	}
 	return true;
 }

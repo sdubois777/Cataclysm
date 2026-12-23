@@ -1856,6 +1856,19 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	}
 	const FCataclysmWeaponSkill& Skill = *Held;
 
+	// ONE THAT STRIKES ONE ENEMY IN TURN IS NOT CAST AT AN ENEMY A WALL HIDES, which it could not strike: the enemy its
+	// caller names may be another skill's, as a bolted gadget's is. It chooses one in sight instead, or in a volley leaves
+	// those to the volley's other casts. A scrap trap keeps the enemy that set it off, as every trap does.
+	if (IsValid(AimedAt) && !bIsScrapTrap && AsADeviceCasts(Skill).Params.bStrikesOneInTurn
+		&& !UCataclysmStrikeSkill::NoWallHides(AimedAt, GetActorLocation(), this, Player))
+	{
+		if (OfAVolley.IsValid())
+		{
+			return false;
+		}
+		AimedAt = nullptr;
+	}
+
 	// THE PLAYER'S OWN ROW, WITH `Type.Deployable` ADDED TO ITS TAGS (S5), which `StampOnto` makes the one-use grant's
 	// skill tags inside `Trigger`. AIMED BY THE SKILL'S OWN REACH (S4) AND STARTED FROM HERE by the part a Tyrant's
 	// Minion shares, `StartPlayersSkillFromHere`, since Tyrant's Chains' ten-piece: the self buff's 8 m and its

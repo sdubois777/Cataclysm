@@ -302,8 +302,8 @@ public:
 	static void ShowFromTheTopWhenItIsAnother(class UWidget* Scrolled, const FString& What, FString& Last);
 
 	/**
-	 * Put a taken option's name under its capstone's mark, moved sideways where an edge of the panel would cut it off. The
-	 * empire tree's screen uses it too.
+	 * Put a taken option's name under its capstone's mark, moved sideways where an edge of the panel would cut it off while
+	 * the mark is in the panel. The empire tree's screen uses it too.
 	 */
 	static void PlaceNameUnderAMark(class UTextBlock& Name, const FVector2D& MarkCentre, const FVector2D& MarkSize,
 									double PanelWidth);
@@ -577,6 +577,9 @@ private:
 
 	/** What the description described last, for `ShowFromTheTopWhenItIsAnother`. */
 	FString LastDescribed;
+
+	/** And what the refusal's text said last. */
+	FString LastRefusalShown;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UDataTable> Nodes;

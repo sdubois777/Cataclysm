@@ -376,12 +376,16 @@ void UCataclysmPassiveTreeWidget::PlaceNameUnderAMark(UTextBlock& Name, const FV
 		return;
 	}
 	// MEASURED NOW, as `PlaceNameBesideAMark` measures. HALF THE NAME STAYS ON EACH SIDE of its centre; one wider than the
-	// whole panel stands in the panel's middle.
+	// whole panel stands in the panel's middle. ONLY WHILE ANY OF THE MARK IS IN THE PANEL: zoomed or dragged out of it, the
+	// mark takes its name along.
 	Name.ForceLayoutPrepass();
 	const double Half = FMath::Min(Name.GetDesiredSize().X, PanelWidth) * 0.5;
 	const FVector2D Under = UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(MarkCentre, MarkSize);
 	Placement->SetAlignment(FVector2D(0.5, 0.0));
-	Placement->SetPosition(FVector2D(FMath::Clamp(Under.X, Half, PanelWidth - Half), Under.Y));
+	const bool bMarkIsInThePanel =
+		MarkCentre.X + MarkSize.X * 0.5 > 0.0 && MarkCentre.X - MarkSize.X * 0.5 < PanelWidth;
+	Placement->SetPosition(
+		FVector2D(bMarkIsInThePanel ? FMath::Clamp(Under.X, Half, PanelWidth - Half) : Under.X, Under.Y));
 }
 
 void UCataclysmPassiveTreeWidget::PlaceNameBesideAMark(UTextBlock& Name, const FVector2D& MarkCentre,
@@ -482,6 +486,7 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 	if (RefusalLabel)
 	{
 		RefusalLabel->SetText(RefusalText());
+		ShowFromTheTopWhenItIsAnother(RefusalLabel, RefusalText().ToString(), LastRefusalShown);
 	}
 
 	if (RespecLabel)

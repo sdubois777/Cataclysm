@@ -139,7 +139,7 @@ namespace CataclysmRespecShots
 			}
 		});
 		Photograph<UCataclysmCharacterSheetWidget>(World, /*At*/ 8.5f, /*FirstNumber*/ 4);
-		// AND THE EMPIRE TREE ONCE, which has no Respec, for the words beside it (issue #1080).
+		// AND THE EMPIRE TREE ONCE, whose Respec is not pressed here, for the words beside it (issue #1080).
 		After(15.0f, [World]()
 		{
 			if (ACataclysmPlayerController* Still = ControllerIn(World))

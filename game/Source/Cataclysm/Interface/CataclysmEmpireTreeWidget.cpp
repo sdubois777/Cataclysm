@@ -535,6 +535,8 @@ void UCataclysmEmpireTreeWidget::RefreshDisplay()
 	if (RefusalLabel)
 	{
 		RefusalLabel->SetText(RefusalText());
+		UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother(RefusalLabel, RefusalText().ToString(),
+																   LastRefusalShown);
 	}
 	ShowDescription();
 	if (RespecLabel)

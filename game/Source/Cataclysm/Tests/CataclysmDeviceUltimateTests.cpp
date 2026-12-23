@@ -431,6 +431,9 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesWallTest,
 	TestFalse(TEXT("**with its only enemy behind a wall it casts nothing**"), Gadget->StepSkillGadget());
 	TestTrue(TEXT("**and a volley would be fired at nobody**"), Gadget->VolleyTargets().IsEmpty());
 	TestEqual(TEXT("no cast is counted"), Gadget->SkillGadgetCastsMade, 0);
+	// AND NEITHER DOES A FLICKER BOLTED ONTO A GADGET that aims at the hidden enemy: what `AbsorbGadget` adds for one.
+	Gadget->BoltedAttacks.Add({ECataclysmAbilitySlot::Ultimate, 0.0f});
+	TestEqual(TEXT("**a bolted flicker is not cast at the hidden enemy**"), Gadget->FireBoltedAttacksAt(Hidden), 0);
 
 	// ONE IN SIGHT, further off and with less health: it is the one, and at once, because no wait was spent.
 	ACataclysmEnemyCharacter* Seen = EnemyAt(World, At + FVector(6.0f * M, 0.0f, 0.0f));
@@ -442,6 +445,9 @@ CATACLYSM_TEST(FCataclysmDeviceUltimatesWallTest,
 	TestEqual(TEXT("**a volley would be fired at the one in sight**"), Gadget->VolleyTargets().Num(), 1);
 	TestTrue(TEXT("**and on the next step it casts**"), Gadget->StepSkillGadget());
 	TestTrue(TEXT("**at the one in sight**"), Gadget->LastSkillStartedAt.Get() == Seen);
+	Gadget->LastSkillStartedAt = nullptr;
+	TestEqual(TEXT("**and a bolted flicker told to aim at the hidden enemy is cast**"), Gadget->FireBoltedAttacksAt(Hidden), 1);
+	TestTrue(TEXT("**at the one in sight instead**"), Gadget->LastSkillStartedAt.Get() == Seen);
 	return true;
 }
 

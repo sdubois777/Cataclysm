@@ -960,6 +960,13 @@ bool FCataclysmNexusStepsTest::RunTest(const FString&)
 	TestFalse(TEXT("**and nothing solid is in the body of a player who stood against it**"), IsSolidThere());
 	TestTrue(TEXT("**and they wait for the player**"), Steps->IsWatching());
 
+	// SAVED ON THE WAY OUT AND LOADED: the floor's rules come back while the player stands elsewhere, and the player's own
+	// place last, as a load does it. The first look after it takes nobody.
+	TestFalse(TEXT("CONTROL: before the load the way out waits for nobody to step off"), Steps->WaitsForThePlayerToLeave());
+	Level.Floors->RestoreFloorRuleState(Level.Floors->FloorRuleStateNow());
+	StandInTheMiddle();
+	CheckNobodyIsTakenFromTheLoot(TEXT("the Void Nexus, dead before the save,"));
+
 	for (const ECataclysmType Next : {ECataclysmType::War, ECataclysmType::Death, ECataclysmType::Demonic})
 	{
 		const FString Named = UEnum::GetValueAsString(Next);

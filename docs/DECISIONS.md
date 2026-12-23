@@ -17,7 +17,7 @@ the coordinating session on 2026-12-23:
 - **What each does in place of moving its user, judgements.** The three spins strike round the place they are cast from. The two flickers strike
   13 times in 4 seconds, one enemy a strike, the one struck least so far and then the nearest, within 10 metres and never through a wall; a
   death does not lengthen the dance. Pale Rider is one blow along the 14 metres it would have ridden, from the device toward its enemy.
-- **A gadget or a Tyrant's Minion casts a flicker's copy only at an enemy no wall hides.** With none in sight nothing is cast, and the cast
+- **A gadget or a Tyrant's Minion casts a flicker's copy only at an enemy no wall hides**, a flicker bolted onto another gadget included. With none in sight nothing is cast, and the cast
   stays ready. **A flicker's copy sets off none of a Necromancer's remains**, as the player's own flicker sets off none.
 - **A Tyrant's Minion casts them too**, because it refuses what a skill gadget refuses. A summon and The Whole Weight, which is held before it
   lands, are still refused, and Wild Magic and repeats still leave all six out.
@@ -29,7 +29,7 @@ and 4.6, so nobody could walk away from it.
 options used to take height from the tree, which shrank as they opened. The question before a capstone is bought stays in view when the text
 is scrolled; it takes at most half the column and scrolls by itself when it is longer, as a respec's warning can be. The text of another node
 begins at its top. A node's name stands to the left of its mark where the panel's right edge would cut it off, and the name of a capstone's
-taken option stays whole inside the panel.
+taken option stays whole inside the panel while its capstone is in view.
 
 **CREATURES.**
 - **The Psyker and the Warlord walk out of the rest of an attack** when they walk, and no longer slide in it.
@@ -37,8 +37,9 @@ taken option stays whole inside the panel.
   is still 0.5 s.
 - **The attacks of the Warlord, the Gatekeeper and the Death boss are marked on the floor.** Each begins its fight on the steps of the way out,
   so an attack begun there was marked 60 cm up. In all four boss rooms the steps are away until the boss is dead, as the Void Nexus's were.
-- **The steps never take a player away from a dead boss's loot.** Ruled 2026-12-23, for every arena and all four bosses: a player who stands
-  where the steps come back has to step off first, and what the boss and the hoard dropped is moved out of the steps' reach.
+- **The steps do not take a player who stood on them when the boss died until they step off, and none of its loot lies within their reach.**
+  Ruled 2026-12-23, for every arena and all four bosses, and for the hoard's loot too. A load asks the same of a player who was saved on them,
+  and of one saved on the stairwell of a cleared Horde arena.
 - **A stun stops a charge at once**, not at the creature's next decision up to 0.25 s later.
 
 **RULES THAT MISSED A CASE.**

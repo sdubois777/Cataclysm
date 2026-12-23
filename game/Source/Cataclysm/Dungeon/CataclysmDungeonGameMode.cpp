@@ -21087,6 +21087,11 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		WaveReleasedNotPlaced = 0;
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+		// AND IT WAITS FOR A PLAYER WHO WAS SAVED ON IT, as a dead boss's way out above.
+		if (IsValid(Stairs))
+		{
+			Stairs->RequireThePlayerToLeaveFirst();
+		}
 	}
 	// **A HORDE WAVE SAVED PART WAY IN LOADS PART WAY IN.** Issue #3213. Building the floor again decided the same wave
 	// in the same order from the floor's seed, queued all of it and put its first creatures down, and

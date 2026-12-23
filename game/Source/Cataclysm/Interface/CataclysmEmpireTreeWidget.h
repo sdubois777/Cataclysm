@@ -403,6 +403,8 @@ private:
 	FName LastTouched;
 	/** What the description described last, for `UCataclysmPassiveTreeWidget::ShowFromTheTopWhenItIsAnother`. */
 	FString LastDescribed;
+	/** And what the refusal's text said last. */
+	FString LastRefusalShown;
 	bool bAwaitingTheSecondRespecPress = false;
 
 	/** The run's day when the first press of Respec asked. */
