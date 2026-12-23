@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -22,6 +23,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
@@ -256,7 +258,33 @@ void UCataclysmMadness::NoteEnemyHit(AActor* Striker, AActor* Struck)
 	if (Theirs && Theirs->GetSet<UCataclysmClassResourceAttributeSet>())
 	{
 		Theirs->Madness.LastEnemyHit = Struck;
+		if (UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Struck))
+		{
+			FCataclysmMadnessState::FHitBy& Hit = Its->Madness.HitBy.FindOrAdd(Theirs);
+			Hit.bWasTheFirst = Hit.LastAtSeconds < 0.0f;
+			Hit.LastAtSeconds = MadnessNow(Its);
+		}
 	}
+}
+
+float UCataclysmMadness::SecondsSinceHitBy(const AActor* Enemy, const UCataclysmAbilitySystemComponent* By)
+{
+	const UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
+	const FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
+	return Hit ? MadnessSecondsSince(Its, Hit->LastAtSeconds) : -1.0f;
+}
+
+bool UCataclysmMadness::TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By)
+{
+	UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
+	FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
+	const bool bFirst = Hit && Hit->bWasTheFirst;
+	if (Hit)
+	{
+		// TAKEN, so that a blow this tree calls no hit, an explosion at a death for example, cannot read it again.
+		Hit->bWasTheFirst = false;
+	}
+	return bFirst;
 }
 
 bool UCataclysmMadness::StrikesOnlyItself(const AActor* Enemy)
@@ -354,9 +382,10 @@ void UCataclysmMadness::NoteMaddened(AActor* Instigator, AActor* Target)
 	if (Author)
 	{
 		// READ BEFORE THIS MADNESS PAYS: Delirium asks for a bar that was full when the enemy went mad.
-		const float Most = Author->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
-		const bool bAtFullFervour = Most > 0.0f
-			&& Author->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) >= Most;
+		// FULL IS AS FULL AS IT CAN BE: what a thrall or an imp holds back is no part of it, as for Falling Further In.
+		const UCataclysmClassResourceAttributeSet* const Resource = Author->GetSet<UCataclysmClassResourceAttributeSet>();
+		const float Most = Resource ? Resource->MaximumClassResourceAsked() : 0.0f;
+		const bool bAtFullFervour = Most > 0.0f && Resource->GetClassResource() >= Most - KINDA_SMALL_NUMBER;
 		PayForMaddening(Author, Target);
 		UCataclysmMadnessSpread::NoteMaddened(Author, Target, bAtFullFervour);
 	}
@@ -475,7 +504,14 @@ FCataclysmMadnessBlow UCataclysmMadness::ReadABlow(AActor* Struck, const FGamepl
 		}
 		Blow.Striker = Striker;
 		Blow.Struck = Struck;
-		Blow.OwnDamage = Hit.Damage;
+		// WITHOUT GRAVE TOUCH, which asks each enemy's own health: those Flailing strikes are asked for themselves.
+		const UCataclysmAbilitySystemComponent* const Defender = MadnessSystemOf(Struck);
+		Blow.OwnDamage = Defender
+			? Hit.Damage / UCataclysmEnemyModifiers::GraveTouchMultiplier(
+				  UCataclysmEnemyModifiers::RowsCarriedBy(Spec.GetContext().GetEffectCauser()),
+				  UCataclysmHealthDebt::HealthCounted(Defender),
+				  Defender->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()))
+			: Hit.Damage;
 		Blow.bIsAFlail = MadnessFlailing == Striker;
 		Blow.StrikersMadnessBy = Striker != Struck ? MadnessAuthorOf(Striker) : nullptr;
 		if (!MadnessEnemy(Struck))
@@ -544,6 +580,7 @@ void UCataclysmMadness::BeforeTheHealthIsWritten(FCataclysmMadnessBlow& Blow, co
 		return;
 	}
 	Blow.bLanded = true;
+	Blow.Took = Outcome.DealtToHealth + Outcome.AbsorbedByShield;
 	if (!Blow.By.IsValid())
 	{
 		return;
@@ -588,7 +625,7 @@ void UCataclysmMadness::AfterTheHealthIsWritten(const FCataclysmMadnessBlow& Blo
 	}
 }
 
-void UCataclysmMadness::AfterABlow(FCataclysmMadnessBlow& Blow, float TakenFromHealth)
+void UCataclysmMadness::AfterABlow(FCataclysmMadnessBlow& Blow)
 {
 	if (!Blow.bLanded || Blow.bAdded || Blow.bIsRelief)
 	{
@@ -599,7 +636,7 @@ void UCataclysmMadness::AfterABlow(FCataclysmMadnessBlow& Blow, float TakenFromH
 		PayForABlow(Blow);
 		if (!Blow.bIsAFlail)
 		{
-			AddWeaponDamage(Blow, TakenFromHealth);
+			AddWeaponDamage(Blow);
 		}
 		if (Blow.StrikersMadnessBy.IsValid())
 		{
@@ -717,7 +754,7 @@ void UCataclysmMadness::PayForABlow(const FCataclysmMadnessBlow& Blow)
 	}
 }
 
-void UCataclysmMadness::AddWeaponDamage(FCataclysmMadnessBlow& Blow, float TakenFromHealth)
+void UCataclysmMadness::AddWeaponDamage(FCataclysmMadnessBlow& Blow)
 {
 	// WHAT LENT STRENGTH AND EVERY HAND ADD TO THE BLOW, dealt by the enemy that struck.
 	AActor* const Struck = Blow.Struck.Get();
@@ -731,7 +768,7 @@ void UCataclysmMadness::AddWeaponDamage(FCataclysmMadnessBlow& Blow, float Taken
 	const float Added = UCataclysmNova::AmountFromWeaponDamage(Percent, UCataclysmSkillEffects::WeaponDamageOf(Author));
 	if (Blow.HealthLimit >= 0.0f)
 	{
-		Blow.HealthLimit = FMath::Max(0.0f, Blow.HealthLimit - TakenFromHealth);
+		Blow.HealthLimit = FMath::Max(0.0f, Blow.HealthLimit - Blow.Took);
 	}
 	if (Added > 0.0f && Blow.HealthLimit != 0.0f)
 	{

@@ -27,6 +27,19 @@ struct FCataclysmMadnessState
 	/** Whose doing its fear is. Read only while it is frightened. */
 	TWeakObjectPtr<UCataclysmAbilitySystemComponent> FrightenedBy;
 
+	/**
+	 * When each character last HIT it: a blow or a projectile of a skill or of the basic attack, as the tree's page says "hit". No
+	 * tick, no pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it strike as a hit.
+	 */
+	struct FHitBy
+	{
+		float LastAtSeconds = -1.0f;
+
+		/** That hit was that character's first on it, and First Glance has not asked yet. */
+		bool bWasTheFirst = false;
+	};
+	TMap<TWeakObjectPtr<const UCataclysmAbilitySystemComponent>, FHitBy> HitBy;
+
 	/** When its last madness or fear ended, and when a blow between enemies last hit it. Below nought is never. */
 	float EndedAtSeconds = -1.0f;
 	float StruckByAnEnemyAtSeconds = -1.0f;
@@ -105,6 +118,9 @@ struct FCataclysmMadnessBlow
 
 	/** What the blow was worth before anything of this tree or of the struck one's defences changed it. */
 	float OwnDamage = 0.0f;
+
+	/** What it took from the energy shield and from health together, which is what `HealthLimit` counts. */
+	float Took = 0.0f;
 };
 
 /** What a stat line asks about the enemy in hand. */
@@ -276,10 +292,16 @@ public:
 	static void AfterTheHealthIsWritten(const FCataclysmMadnessBlow& Blow);
 
 	/** Pays for the blow and adds what nodes add to it, once everything else about it is done. */
-	static void AfterABlow(FCataclysmMadnessBlow& Blow, float TakenFromHealth);
+	static void AfterABlow(FCataclysmMadnessBlow& Blow);
 
-	/** A hit got through to `Struck`: it is the last enemy that whoever struck it hit. */
+	/** A hit (see `FCataclysmMadnessState::FHitBy`) got through to `Struck`: it is the last enemy that whoever struck it hit. */
 	static void NoteEnemyHit(AActor* Striker, AActor* Struck);
+
+	/** How long ago `By` last hit this enemy, or below nought for never. */
+	static float SecondsSinceHitBy(const AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
+
+	/** Whether the hit that has just landed was the first `By` ever landed on this enemy. Answers yes once for each hit. */
+	static bool TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
 
 	/** Turned Inward: this enemy is mad and strikes only itself. */
 	static bool StrikesOnlyItself(const AActor* Enemy);
@@ -307,7 +329,7 @@ public:
 private:
 	static void WatchTheEnd(UCataclysmAbilitySystemComponent* Theirs);
 	static void Relieve(UCataclysmAbilitySystemComponent* Theirs);
-	static void AddWeaponDamage(FCataclysmMadnessBlow& Blow, float TakenFromHealth);
+	static void AddWeaponDamage(FCataclysmMadnessBlow& Blow);
 	static void PayForABlow(const FCataclysmMadnessBlow& Blow);
 	static void DrawTheMob(const FCataclysmMadnessBlow& Blow);
 	static void Flail(const FCataclysmMadnessBlow& Blow);

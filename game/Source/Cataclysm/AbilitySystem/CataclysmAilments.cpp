@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -394,7 +395,7 @@ namespace
 		}
 		for (AActor* Near : UCataclysmNeighbours::Around(By, Killed, Within))
 		{
-			if (UCataclysmMadness::CanBeMaddened(Near)
+			if (UCataclysmMadness::CanBeMaddened(Near) && UCataclysmMovement::CanSee(Killed, Near)
 				&& UCataclysmAilments::Apply(By, Near, *Madness, /*Magnitude=*/1.0f))
 			{
 				return true;

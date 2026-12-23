@@ -26,7 +26,7 @@ struct FCataclysmMadnessSpreadState
 		float Sent = 0.0f;
 		FName SkillRow;
 
-		/** The character had never hit this enemy before. */
+		/** The character had never hit this enemy before. A tick or an aura's pulse is no hit. */
 		bool bFirst = false;
 
 		/** It could go mad, or gain a stack, as the hit landed. */
@@ -134,6 +134,9 @@ private:
 	static AActor* Strongest(const UCataclysmAbilitySystemComponent* Author, const TArray<AActor*>& Among);
 	static AActor* NearestThatCan(const UCataclysmAbilitySystemComponent* Author, const AActor* Of, float Metres);
 	static void Settle(UCataclysmAbilitySystemComponent* Hitter);
+
+	/** The enemy that a certain hit maddens instead of those it killed: the strongest of them that has one near decides. */
+	static AActor* NearestToTheKilled(const UCataclysmAbilitySystemComponent* Hitter, TArray<AActor*> Killed);
 	static void ShareTheNightmare(UCataclysmAbilitySystemComponent* Hitter, const FCataclysmMadnessSpreadState::FHit& Hit,
 								  float Percent);
 	static void Pair(UCataclysmAbilitySystemComponent* Author, AActor* Enemy);

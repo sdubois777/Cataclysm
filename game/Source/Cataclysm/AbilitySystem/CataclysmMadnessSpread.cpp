@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMadnessFear.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -158,9 +159,10 @@ AActor* UCataclysmMadnessSpread::Strongest(const UCataclysmAbilitySystemComponen
 
 AActor* UCataclysmMadnessSpread::NearestThatCan(const UCataclysmAbilitySystemComponent* Author, const AActor* Of, float Metres)
 {
+	// ONE BEHIND A WALL IS PASSED OVER, as everywhere the game picks one enemy.
 	for (AActor* const Near : UCataclysmNeighbours::Around(Author->GetAvatarActor(), Of, Metres))
 	{
-		if (UCataclysmMadness::CanBeMaddened(Near))
+		if (UCataclysmMadness::CanBeMaddened(Near) && UCataclysmMovement::CanSee(Of, Near))
 		{
 			return Near;
 		}
@@ -274,6 +276,7 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	{
 		return;
 	}
+	const bool bFirst = UCataclysmMadness::TakeTheFirstHit(Notice.Target, Hitter);
 	// A BLOW RETURNED FOR A BLOW TAKEN IS NO HIT OF THE CHARACTER'S, unless Reciprocity makes it strike as one.
 	if ((Notice.bRetaliation && !Notice.bReturnedAsAHit)
 		|| (StatOf(Hitter, FirstGlanceStat) <= 0.0f && StatOf(Hitter, SteadySecondsStat) <= 0.0f
@@ -287,7 +290,7 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	Hit.DealtBy = Notice.DealtBy;
 	Hit.Sent = Notice.Sent * (Notice.bCritical ? Notice.CritMultiplier / 100.0f : 1.0f);
 	Hit.SkillRow = Notice.SkillRowToCredit;
-	Hit.bFirst = Notice.bFirstFromAttacker;
+	Hit.bFirst = bFirst;
 	Hit.bCould = Could(Hitter, Notice.Target);
 	Hit.bWasMad = UCataclysmTeams::IsMaddened(Notice.Target);
 	Hit.bWasFrightened = UCataclysmFear::IsFeared(Notice.Target);
@@ -304,6 +307,12 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 {
 	FCataclysmMadnessSpreadState& State = Hitter->MadnessSpread;
+	if (UCataclysmSkillEffects::IsDead(Hitter->GetAvatarActor()))
+	{
+		State.Hits.Reset();
+		State.bSettleIsDue = false;
+		return;
+	}
 	// FEAR FIRST (step 4): each enemy is judged by what it was as the hit landed, whatever the order of the hits.
 	UCataclysmMadnessFear::AfterHits(Hitter, State);
 	TArray<FCataclysmMadnessSpreadState::FHit> Hits = MoveTemp(State.Hits);
@@ -319,6 +328,7 @@ void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 		const FCataclysmMadnessSpreadState::FHit First = Hits[0];
 		TArray<AActor*> Struck;
 		TArray<AActor*> StruckFirst;
+		TArray<AActor*> Killed;
 		for (int32 Index = 0; Index < Hits.Num();)
 		{
 			const FCataclysmMadnessSpreadState::FHit& Hit = Hits[Index];
@@ -332,7 +342,11 @@ void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 				ShareTheNightmare(Hitter, Hit, Nightmare);
 			}
 			AActor* const Enemy = Hit.Struck.Get();
-			if (Enemy && Hit.bCould && !UCataclysmSkillEffects::IsDead(Enemy))
+			if (Enemy && UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				Killed.AddUnique(Enemy);
+			}
+			else if (Enemy && Hit.bCould)
 			{
 				Struck.AddUnique(Enemy);
 				if (Hit.bFirst)
@@ -355,8 +369,28 @@ void UCataclysmMadnessSpread::Settle(UCataclysmAbilitySystemComponent* Hitter)
 				State.SteadyAgainAtSeconds = SpreadNow(Hitter) + SteadySeconds;
 				Madden(Hitter, Chosen, First.SkillRow);
 			}
+			// AND A HIT THAT KILLED ALL IT STRUCK PASSES ON, as the first node's does: "the nearest enemy within 6 metres".
+			else if (AActor* const Near = NearestToTheKilled(Hitter, Killed))
+			{
+				State.SteadyAgainAtSeconds = SpreadNow(Hitter) + SteadySeconds;
+				Madden(Hitter, Near, First.SkillRow);
+			}
 		}
 	}
+}
+
+AActor* UCataclysmMadnessSpread::NearestToTheKilled(const UCataclysmAbilitySystemComponent* Hitter, TArray<AActor*> Killed)
+{
+	const float Within = StatOf(Hitter, UCataclysmMadness::KillMaddensWithinMetresStat);
+	while (AActor* const Dead = Within > 0.0f ? Strongest(Hitter, Killed) : nullptr)
+	{
+		if (AActor* const Near = NearestThatCan(Hitter, Dead, Within))
+		{
+			return Near;
+		}
+		Killed.Remove(Dead);
+	}
+	return nullptr;
 }
 
 void UCataclysmMadnessSpread::ShareTheNightmare(UCataclysmAbilitySystemComponent* Hitter,
@@ -441,7 +475,7 @@ void UCataclysmMadnessSpread::Step(AActor* Character)
 	TArray<AActor*> Can;
 	for (AActor* const Each : UCataclysmDebuffs::EnemiesNearStrongestFirst(Character, Character, VoicesWithinMetres * 100.0f))
 	{
-		if (Could(Author, Each))
+		if (Could(Author, Each) && UCataclysmMovement::CanSee(Character, Each))
 		{
 			Can.Add(Each);
 		}

@@ -154,11 +154,6 @@ void UCataclysmMadnessFear::Step(AActor* Character)
 	{
 		return;
 	}
-	if (UCataclysmSkillEffects::IsDead(Character))
-	{
-		Author->MadnessFear = FCataclysmMadnessFearState();
-		return;
-	}
 	FearSpreadsAndHurts(Author);
 	Fall(Author);
 }
@@ -295,8 +290,14 @@ void UCataclysmMadnessFear::Fall(UCataclysmAbilitySystemComponent* Author)
 		{
 			// AT MOST ONE STACK A SECOND, WHICH IS ASKED THERE, and only with Broken Mind or Laughing Last.
 			UCataclysmMadness::NoteRefused(Self, Each);
+			continue;
 		}
-		else if (UCataclysmTeams::IsMaddened(Each))
+		if (UCataclysmFear::IsFeared(Each) && !UCataclysmSkillTemplate::IsImmuneTo(Each, TEXT("Madness")))
+		{
+			// "EVERY ENEMY WITHIN 10 METRES IS MAD": one that is frightened would run and attack nobody.
+			UCataclysmSkillEffects::RemoveEffectsGranting(Each, UCataclysmFear::FearedTag());
+		}
+		if (UCataclysmTeams::IsMaddened(Each))
 		{
 			UCataclysmSkillEffects::ApplyTagForDuration(Self, Each, UCataclysmTeams::MadnessTag(), FallHoldsSeconds);
 		}
@@ -312,7 +313,9 @@ bool UCataclysmMadnessFear::FrightensInstead(AActor* Instigator, AActor* Target,
 	const UCataclysmAbilitySystemComponent* const Author =
 		Cast<ACataclysmEnemyCharacter>(Target) ? UCataclysmMadness::AuthorOf(Instigator) : nullptr;
 	AActor* const Self = Author ? Author->GetAvatarActor() : nullptr;
-	if (!Self || UCataclysmMadness::StatOf(Author, RunWeaponPercentStat, Target) <= 0.0f)
+	// "EACH ENEMY YOU WOULD MADDEN": one that no madness reaches, the Reaper for example, is not frightened either.
+	if (!Self || UCataclysmMadness::StatOf(Author, RunWeaponPercentStat, Target) <= 0.0f
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Madness")))
 	{
 		return false;
 	}
@@ -331,7 +334,6 @@ bool UCataclysmMadnessFear::DoesNotNotice(const AActor* Enemy, const AActor* Can
 		return false;
 	}
 	const float Within = UCataclysmMadness::StatOf(Theirs, UnnoticedSecondsStat, Enemy);
-	const UCataclysmAbilitySystemComponent* const Its = Within > 0.0f ? FearSystemOf(Enemy) : nullptr;
-	const float Since = Its ? Its->SecondsSinceStruckBy(Theirs) : 0.0f;
-	return Its && (Since < 0.0f || Since >= Within) && UCataclysmMadness::MadEnemiesNear(Candidate) > 0;
+	const float Since = Within > 0.0f ? UCataclysmMadness::SecondsSinceHitBy(Enemy, Theirs) : 0.0f;
+	return Within > 0.0f && (Since < 0.0f || Since >= Within) && UCataclysmMadness::MadEnemiesNear(Candidate) > 0;
 }

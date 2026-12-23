@@ -4565,6 +4565,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	const bool bMadnessIsWatched = Madness.bEndIsWatched;
 	Madness = FCataclysmMadnessState();
 	Madness.bEndIsWatched = bMadnessIsWatched;
+	// ITS WAITS, THE PAIR OF FOLIE À DEUX, WHOM IT FRIGHTENED AND A FALL OF THE BAR AS WELL. A look at this frame's hits that is
+	// already set for the next frame still comes, and finds none.
+	const bool bSettleIsDue = MadnessSpread.bSettleIsDue;
+	MadnessSpread = FCataclysmMadnessSpreadState();
+	MadnessSpread.bSettleIsDue = bSettleIsDue;
+	MadnessFear = FCataclysmMadnessFearState();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;

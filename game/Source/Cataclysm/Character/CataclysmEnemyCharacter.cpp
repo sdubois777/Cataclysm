@@ -3234,6 +3234,7 @@ void ACataclysmEnemyCharacter::StrikeItself()
 		{
 			PlayAttackAnimation();
 			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+			UCataclysmMadness::NoteAttackConnects(this, Ability.DamagePercent);
 			return;
 		}
 	}

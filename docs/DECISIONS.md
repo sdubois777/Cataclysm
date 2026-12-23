@@ -30,6 +30,14 @@ Falling Further In and One of Them "could be too strong".
 - **Falling Further In takes 10 Fervour in the first second, 15 in the second, 20 in the third**, evenly over each. A bar of 100 is
   empty in the fifth second. Spending Fervour while it falls empties it sooner. An enemy that leaves the 10 metres comes to itself
   half a second later. It begins the 5 seconds for each enemy it maddens.
+- **An enemy that is frightened when Falling Further In begins, or while it lasts, loses its fear and goes mad.** Otherwise it would
+  run and attack nobody, though the sentence says it is mad.
+- **Run frightens only whom the character could madden**, so it does not frighten the Reaper. Another fear still does.
+- **"Have not hit" in One of Them** means a blow or a projectile of a skill or of the basic attack, as the page says. No tick, no
+  pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it a hit.
+- **Slip Away frightens at the place the character moves from in the moment it moves.** Every Movement skill is paid for in that
+  moment. The first use of a skill that leaves a shade to return to moves nobody, is not paid for and frightens nobody.
+- **The character's death ends the fall**, and with it whom it had frightened is forgotten.
 - **One of Them hides the character from a taunt of its own too**, as Not You does. An enemy that has begun an attack still finishes
   it. The Reaper still attacks: it chooses nobody else.
 
@@ -52,6 +60,16 @@ by `UCataclysmMadnessSpread`.
 - **Hits that belong together** are those of one use of a skill in one frame; a hit of no skill goes with the others the same
   actor dealt in that frame. They are looked at on the next frame, when it is known whom they killed. So a shot that pierces
   decides anew for each frame in which it hits somebody.
+- **"Have never hit before" in First Glance** means a blow or a projectile of a skill or of the basic attack, as the page says. An
+  enemy that only a tick, a pulse of an aura or a blow returned has reached is still one never hit. THE RULING OF 2026-10-12 THAT A TICK
+  COUNTS AS THE FIRST HIT stays for the rows it was made for: the page of this tree says what a hit is, and that counts here.
+- **A wall stands in the way of every madness for which the game picks one enemy:** Delirium, Contagious, The Voices, Folie à Deux
+  and the first node's hit that kills. The one behind the wall is passed over for the next. Nobody Spared reaches all within its 4
+  metres, walls or not, as every area does.
+- **A certain hit of Steady Voice that kills all it strikes maddens the nearest enemy within 6 metres instead**, if the first node
+  is taken, and uses its 2 seconds, as the first node's own hit does.
+- **"At full Fervour" in Delirium** is as full as the bar can be: what a thrall or an imp holds back is no part of it.
+- **The character's death ends the pair of Folie à Deux and the three waits.** A hit in the moment of the death maddens nobody.
 - **First Glance counts every hit credited to the character**, a trap's and a gadget's too. One that goes mad by the hit's own
   chance has done what the sentence says, and nobody else is chosen.
 - **Steady Voice ends the chance of the character's own hits.** A minion's own chance to madden stays: "your hits".
@@ -88,6 +106,14 @@ Finger (20), Flailing (21) and Turned Inward (24). Each is one row, asked by `UC
 - **Flailing: one attack counts as one blow**, though it hits several at the same moment, so those near the mad enemy are struck
   once for it. They take 60% of what the blow was worth before the armour of the one it was meant for. A blow of a mad enemy on
   the character or on a minion strikes those near it too, because the sentence says "each blow".
+- **A mad enemy with Grave Touch hits half again harder below half health, and Flailing asks that of each enemy near for itself.**
+  One near at full health takes 60% of what the blow is worth without Grave Touch.
+- **The last enemy the character hit, for Point the Finger**, is the last one a blow or a projectile of a skill or of the basic attack
+  struck. A tick does not turn the mad enemies, and neither does a blow returned for a blow taken, unless Reciprocity makes it a hit.
+- **A Boss with an energy shield loses at most 5% of its maximum health to one strike on itself**, shield and health together and what
+  Every Hand adds included, as one without a shield does.
+- **An enemy whose ordinary attack is a shot uses its stacks up when it strikes itself** (Turned Inward with Laughing Last), as one with a
+  melee attack does.
 - **What Flailing strikes is itself a blow between enemies:** it pays Fervour, counts for Sweet Relief and draws for Mob Rule.
 - **Sweet Relief takes its half past armour and resistance**, because the sentence names an amount and not a hit. It is no blow
   between enemies, so it pays no Fervour. It counts for the skill that caused the madness, and with Whose Kill as the character's

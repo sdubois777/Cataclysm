@@ -2540,13 +2540,6 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// holds the Ritualist keystone Conduit. Reading the instigator
 				// here would answer "the minion" always and the keystone would
 				// apply to the kill credit and not to this.
-				if (AsEnemy && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
-					&& !UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec))
-				{
-					// AND IT IS THE LAST ENEMY THIS ATTACKER HIT: Point the Finger of the Avatar of Madness, 2026-12-22.
-					UCataclysmMadness::NoteEnemyHit(UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
-													CataclysmDefendingBody(*this));
-				}
 				if (AsEnemy && AsEnemy->IsBoss())
 				{
 					if (UCataclysmAbilitySystemComponent* Striker =
@@ -2620,6 +2613,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							UCataclysmCombatEvents::AttackerOf(
 								Data.EffectSpec.GetContext())),
 						Outcome.bWasCritical);
+				}
+				// AND A HIT AS THE AVATAR OF MADNESS' PAGE MEANS IT (2026-12-22), a blow or a projectile of a skill or of the
+				// basic attack: none of what is left out above, and no tick, no pulse and no blow returned for a blow taken
+				// unless Reciprocity makes it strike as a hit. Point the Finger, First Glance and One of Them ask for it.
+				if (AsEnemy && Struck && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
+																/*WarnIfNotFound=*/false, 0.0f) <= 0.0f
+						|| UCataclysmSkillEffects::IsReturnedAsAHit(Data.EffectSpec)))
+				{
+					UCataclysmMadness::NoteEnemyHit(UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
+													CataclysmDefendingBody(*this));
 				}
 
 				// AND THE DEFENDER DEALS ITS RETALIATION BACK. Issue #895: the
@@ -3697,7 +3701,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					/*bCritical=*/Outcome.bWasCritical,
 					/*HitOf=*/HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime));
 			}
-			UCataclysmMadness::AfterABlow(MadnessBlow, TakenFromHealth);
+			UCataclysmMadness::AfterABlow(MadnessBlow);
 
 			// A MELEE CRITICAL STRIKE MAY APPLY BLEEDING TO WHAT IT HIT.
 			// Issue #1032. The Masochist's Mutilation Mastery: "Your melee
