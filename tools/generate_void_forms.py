@@ -353,7 +353,7 @@ LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
 
 
 def ended(made, g, offset, look):
-    g.out(turned(g, (offset, "return"), True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    g.out(turned(g, offset, True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
                        ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK)):
@@ -393,7 +393,9 @@ def dressed(shape, made, g, has, facing, told, pictures, offset) -> bool:
     """The skin of every model made in Blender, all from the one set of pictures."""
     colour, normals, mask = pictures
     # WITHOUT COLOURS OF ITS OWN every corner reads as white, which would mean the deepest fold everywhere.
-    coloured = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).has_vertex_colors(shape)
+    # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9), and the function needs none: the class's own object answers as well.
+    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    coloured = meshes.has_vertex_colors(shape)
     if not coloured:
         unreal.log(f"{shape.get_name()} HAS NO COLOURS AT ITS CORNERS, so its folds are not darker")
     look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, facing, True)), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
@@ -418,7 +420,7 @@ def grasping() -> bool:
     its = code(g, BEND_MODELLED, {"UV": g.node(unreal.MaterialExpressionTextureCoordinate),
                                   **{key: has[key] for key in ("P", "N", "When", "Shape", "See", "Now", "BornAt", "ClosesAt")}}, THREE,
                (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
-    return dressed(shape, made, g, has, (its, "Bent"), (its, "Told"), pictures, its)
+    return dressed(shape, made, g, has, (its, "Bent"), (its, "Told"), pictures, (its, "return"))
 
 
 def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: dict, feelers: int) -> bool:
@@ -435,6 +437,7 @@ def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: d
     timed = code(g, timing, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR), *extra))
     opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
                             **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
+    # THE ONLY OUTPUT OF A NODE HAS NO NAME; beside others it is called "return".
     offset = code(g, GROWN[name], {"P": has["P"], "Moved": (opened, "return"), "Told": (timed, "Told"), "Shape": has["Shape"],
                                    "Feel": row(feelers), "Now": has["Now"]}, THREE)
     return dressed(shape, made, g, has, (opened, "Facing"), (timed, "Told"), pictures, offset)
@@ -448,7 +451,7 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
                           **{key: has[key] for key in ("V", "Now", "Violet", "Sheen", "Edge", "Where")},
                           "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
-    return ended(made, g, its, look)
+    return ended(made, g, (its, "return"), look)
 
 
 def model(name: str, faces, look) -> None:
