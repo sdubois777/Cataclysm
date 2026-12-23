@@ -477,6 +477,25 @@ public:
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
 
 	/**
+	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
+	 * WITH ATTACK RANGE, as a tagged one's does: an enchantment makes the strike a full circle, lobs the shot or turns the
+	 * charge into a leap onto a crowd, Warcry's cry reaches everyone round it, and Held Fast sets every pinned enemy round
+	 * it alight. Ruled by the coordinating session on 2026-12-23; see `FCataclysmRowAreas`.
+	 * THE SIZE ALONE: the blow is no area damage by this, and Black Star does not halve it.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const { return false; }
+
+	/**
+	 * Whether starting this skill only switches it on: an aura that reserves mana, with no duration, no cooldown and no price
+	 * of its own. THAT IS NO USE OF A SKILL, for any row, node or dungeon modifier (the coordinating session, 2026-12-23):
+	 * otherwise "each skill use generates 1%-3% of your maximum Fervour" pays for every second press of the aura's key, at
+	 * no cost and with no wait. So it raises no use event, spends no charge kept for the next use, pays no health a row asks
+	 * of every skill, opens no window and is not the last skill used. `CommitAndBegin` asks it. The sound, the effect and the
+	 * experience a skill earns are as before.
+	 */
+	virtual bool OnlySwitchesOn() const { return false; }
+
+	/**
 	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
 	 * ("30%-50% less area", "50-100 centimetres less far", Black Star's half width). WHAT LENGTHENS IT IS NOT COUNTED, so a
 	 * gadget that chooses an enemy by this never chooses one its skill falls short of. 2026-12-23. Nought for a shape that
@@ -3691,9 +3710,9 @@ protected:
 	 *
 	 * EACH FISSURE IS THE SKILL'S OWN GROUND ALONG A LINE (`LeaveGroundAlong`), from `Centre` outward: as wide as the
 	 * ground radius, dealing the ground's percent each second for the ground's duration. Spaced evenly round the circle,
-	 * the first along `Ahead` flattened to the ground. THE LENGTH IS LENGTHENED BY AREA OF EFFECT, by the multiplier
-	 * that widens the ground (K5), which also carries a free start's radius share, so Colossus's Earthquake opens its
-	 * star at the share of length its radius share gives (K6).
+	 * the first along `Ahead` flattened to the ground. AREA OF EFFECT MAKES THEM WIDER AND NEVER LONGER, ruled
+	 * 2026-12-23 in place of K5. A free start's radius share does shorten them, so Colossus's Earthquake opens its star
+	 * at the share of length its radius share gives (K6).
 	 *
 	 * THE CENTRE CIRCLE STAYS (K1): `CentreZone` is the patch the skill already left at `Centre`, or null. It and the
 	 * fissures share one `FCataclysmOneCastsSweeps`, so an enemy standing in several is damaged once a second between

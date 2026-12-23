@@ -623,6 +623,8 @@
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
 				"bSkillTrapStaysForEach": true,
+				"SkillTrapWornRearmSeconds": 3,
+				"SkillTrapWornHeightCm": -40.5,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],

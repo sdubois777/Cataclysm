@@ -1546,7 +1546,7 @@ Every skill carries gameplay tags, which is how the game knows which enchantment
 
   
 
-An item granting increased area of effect is not a property of any one skill. The character holds it, and it applies to every skill tagged for area of effect.
+An item granting increased area of effect is not a property of any one skill. The character holds it, and it applies to every skill tagged for area of effect. Area of effect enlarges every skill with the area tag. It also enlarges every circle or cone in which another skill, or an enchantment, does something to everyone at once, whether it harms enemies or helps your side. It makes lines wider, never longer. A weapon's swing of less than a full circle is the weapon's reach: attack range makes it longer, and area of effect does not, unless the skill has the area tag. A distance stays as written when it only says whom a skill picks or counts, what sets something off, or how far something goes. So does an area that belongs to no single skill. What grows with area of effect does not also grow with attack range.
 
   
 

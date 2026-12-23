@@ -887,14 +887,19 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// slice 4. Every one of the eight skill shapes and the basic attack pass
 	// through here, and a skill the cost or the cooldown refused has already
 	// returned, so a refused press announces nothing.
+	//
+	// SWITCHING AN AURA ON IS NO USE, and is announced as none, so that only the sound answers it. See `OnlySwitchesOn`.
+	const bool bNoUse = !bFreeRepeat && OnlySwitchesOn();
 	if (!bFreeRepeat)
 	{
 		// AND WHERE IT IS AIMED, read as the skill's own body will read it. `Chaos_Wild_Magic` aims the skill it
 		// triggers at the same point. Issue #41.
 		const FVector AimedAt = AimPoint();
 		UCataclysmCombatEvents::NoteSkillUsed(Avatar(), SkillName, SkillTags, GetDesignedSlot(), &AimedAt,
-											  /*bHasCooldown=*/GetBaseCooldown() > 0.0f);
-
+											  /*bHasCooldown=*/GetBaseCooldown() > 0.0f, /*bOnlySwitchedOn=*/bNoUse);
+	}
+	if (!bFreeRepeat && !bNoUse)
+	{
 		// AND A REPEAT THE NOTICE ABOVE MADE A ROW ASK FOR IS PART OF THIS USE, for a skill that makes its own. See
 		// `MakesItsRepeatItself`.
 		if (UCataclysmAbilitySystemComponent* Asked =
@@ -935,7 +940,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	//
 	// ONLY A MELEE ATTACK THAT IS NO MOVEMENT SKILL CLEARS IT, since 2026-12-22: "since your last one" is said of melee
 	// attacks, so a spell between two of them costs none of the run.
-	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat ? nullptr
+	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat || bNoUse ? nullptr
 			: Cast<UCataclysmAbilitySystemComponent>(
 				GetAbilitySystemComponentFromActorInfo()))
 	{
@@ -1166,8 +1171,13 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// NOTHING OF THIS PROJECT'S OWN MEASURED ANYTHING, and -1 is the reading
 		// the condition refuses on rather than treating as no distance. A
 		// Follow Through repeat lands here too: it is not a use, so it has no
-		// distance moved before it and no next-use charge spent on it.
+		// distance moved before it and no next-use charge spent on it. AND SO
+		// DOES AN AURA SWITCHED ON, which is no use either (`OnlySwitchesOn`).
 		LastMetresMovedBeforeUse = -1.0f;
+		if (bNoUse)
+		{
+			bThisUseDealsNoDamage = false;
+		}
 		LastNextUseIncreasePercent = 0.0f;
 
 		// AND THE SHARE A FREE START WAS GIVEN, which is 1 for Follow Through, Wild Magic and Echo Chamber and less
@@ -2511,12 +2521,13 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		return false;
 	}
 
-	// A CHARACTER STANDING IN A PIT CANNOT LEAP OUT OF IT. The Warhammer's
+	// A CHARACTER STANDING IN AN ENEMY'S PIT CANNOT LEAP OUT OF IT. The Warhammer's
 	// Crater: "anything inside has to climb out: enemies in the pit cannot charge
 	// or leap." An enemy's charge is refused in
 	// `ACataclysmEnemyCharacter::BeginCharge`, which is C++ on the creature
 	// rather than a skill template; this is the other half, and it covers the
-	// player as well as any creature that ever gets a Movement skill.
+	// player as well as any creature that ever gets a Movement skill. NOT IN ONE
+	// THE CHARACTER OR ITS SIDE OPENED (2026-12-23): the sentence says "enemies".
 	//
 	// HERE RATHER THAN IN `ActivateAbility`, so a refused leap costs no mana and
 	// starts no cooldown. By the time `ActivateAbility` runs, `CommitAndBegin`
@@ -2527,9 +2538,8 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// pit that stopped one arc and let a blink through would be a hole with a
 	// door in it.
 	if (Shape() == ECataclysmSkillShape::Movement
-		&& ACataclysmTerrain::IsStandingIn(ActorInfo ? ActorInfo->AvatarActor.Get()
-													: Avatar(),
-										   ECataclysmTerrainKind::Pit))
+		&& ACataclysmTerrain::IsHeldInAPit(ActorInfo ? ActorInfo->AvatarActor.Get()
+													 : Avatar()))
 	{
 		return false;
 	}
@@ -6497,9 +6507,9 @@ int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 		}
 	}
 
-	// THE ROW'S OWN RADIUS, NOT WIDENED BY AREA OF EFFECT, a judgement of slice DS4: the sentence's "within 10 meters"
-	// is a reach that decides whose ailments are cashed, as a taunt's radius is the row's own (C3), not an area the blow
-	// strikes. Every enemy in it, with no limit on how many, as the precedent's "on nearby enemies" has none.
+	// GROWN BY AREA OF EFFECT, ruled 2026-12-23 in place of slice DS4's judgement: every enemy in this circle is dealt its
+	// ailments at once. THOUGH QUIETUS HAS NO AREA TAG, which would make its one blow an area hit. Every enemy in it, with no
+	// limit on how many, as the precedent's "on nearby enemies" has none.
 	// WHAT IT ALL TOOK IS KEPT, for a row that deals a share of it to the enemy struck (Quietus's skill enchantment,
 	// DTH-FST-U-1, 2026-12-21): each enemy's health and energy shield before its ailments are cashed in, less what it has
 	// after. So no damage past an enemy's last point is counted, and an enemy the cash-in killed and removed counts for all it
@@ -6511,7 +6521,8 @@ int32 UCataclysmSkillTemplate::CashInOwnAilmentsAround(const FVector& Centre)
 				+ FMath::Max(0.0f, Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute()))
 				   : 0.0f;
 	};
-	for (AActor* Ailing : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Centre, Params.CashInRadiusCm))
+	for (AActor* Ailing : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Centre,
+																 Params.CashInRadiusCm * AreaOfEffectMultiplier()))
 	{
 		const float Had = HealthAndShieldOf(Ailing);
 		for (const FGameplayTag& Granting : CashedInTags)
@@ -7568,7 +7579,10 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 	// radius is how far it reaches and a plain Projectile's is how wide the bolt
 	// is; neither is an area of effect, and growing them is not what the affix
 	// says it does.
-	if (!SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()))
+	//
+	// AND AN AREA WITHOUT THE TAG IS TREATED AS ONE WITH IT: area of effect lengthens it and a range increase does not. One or
+	// the other, never both (2026-12-23). See `RadiusIsAnAreaWithoutItsTag`.
+	if (!SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()) && !RadiusIsAnAreaWithoutItsTag())
 	{
 		// AND THAT REACH IS WHAT A RANGE INCREASE LENGTHENS. The Whip's Coil of
 		// Embers: "your attack range is increased by 30%". The paragraph above
@@ -7578,9 +7592,9 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 		//
 		// A SELF BUFF IS EXEMPT FROM ITS OWN INCREASE, and without this line Coil
 		// of Embers would grow its own three metre coil to 3.9 while it ran. A
-		// buff does not reach out and hit anything: its radius says how close
-		// something has to come, which the row states as a plain number and means
-		// as one.
+		// buff's radius that is no area (`RadiusIsAnAreaWithoutItsTag`) says how
+		// close something has to come or whom the buff counts, which the row states
+		// as a plain number and means as one.
 		if (Shape() == ECataclysmSkillShape::SelfBuff)
 		{
 			return Params.RadiusCm;
@@ -7626,7 +7640,9 @@ float UCataclysmSkillTemplate::SurelyReachesCm(const AActor* User, const FCatacl
 	const float StatedCm = Skill.Params.RadiusCm;
 	float ReachCm = StatedCm;
 	const bool bArea = Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag());
-	if (bArea && Source)
+	// AND THE ONE A ROW MAKES A FULL CIRCLE (`UCataclysmStrikeSkill::RadiusIsAnAreaWithoutItsTag`).
+	const bool bGrows = bArea || UCataclysmStrikeSkill::RowsMakeItAFullCircle(Theirs, Tags, Skill.Params.MaxTargets);
+	if (bGrows && Source)
 	{
 		ReachCm *= FMath::Clamp(UCataclysmSkillEffects::AsMultiplierForSkill(
 			Source, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
@@ -8086,10 +8102,12 @@ TArray<ACataclysmGroundZone*> UCataclysmSkillTemplate::LeaveGroundStarAt(
 	// stating a fraction of one, and this rounds whatever several rows add up to.
 	const int32 Count = FMath::RoundToInt(
 		Asking->StatForSkill(FName(UCataclysmDamageCalculation::GroundStarFissuresStat), SkillTags, 0.0f));
-	// LENGTHENED BY THE MULTIPLIER THAT WIDENS THE GROUND, K5, which carries a free start's radius share, K6.
+	// THE LENGTH AS WRITTEN: area of effect makes the ground wider and never longer. Ruled 2026-12-23, in place of K5, which
+	// lengthened it too: at 200% more area a fissure was 24 metres long, longer than the screen shows. A FREE START'S RADIUS
+	// SHARE STILL SHORTENS IT, K6: Colossus's own Earthquake is that much smaller in every direction.
 	const float LengthCm =
 		Asking->StatForSkill(FName(UCataclysmDamageCalculation::GroundStarLengthMetresStat), SkillTags, 0.0f) * 100.0f
-		* AreaOfEffectMultiplier();
+		* (bFreeRepeat ? FMath::Max(0.0f, FreeRepeatRadiusShare) : 1.0f);
 	if (Count < 1 || LengthCm <= 0.0f)
 	{
 		return Fissures;

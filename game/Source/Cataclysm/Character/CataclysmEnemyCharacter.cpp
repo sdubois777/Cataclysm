@@ -1872,7 +1872,7 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 	// interrupt one; a pit is somewhere the creature is standing before it
 	// decides, so the decision is what is refused. The creature keeps walking,
 	// which is the ordinary way out of a hole.
-	if (ACataclysmTerrain::IsStandingIn(this, ECataclysmTerrainKind::Pit))
+	if (ACataclysmTerrain::IsHeldInAPit(this))
 	{
 		return;
 	}

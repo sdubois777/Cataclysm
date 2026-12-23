@@ -34,9 +34,6 @@ struct FCataclysmMadnessState
 	struct FHitBy
 	{
 		float LastAtSeconds = -1.0f;
-
-		/** That hit was that character's first on it, and First Glance has not asked yet. */
-		bool bWasTheFirst = false;
 	};
 	TMap<TWeakObjectPtr<const UCataclysmAbilitySystemComponent>, FHitBy> HitBy;
 
@@ -307,9 +304,6 @@ public:
 
 	/** How long ago `By` last hit this enemy, or below nought for never. */
 	static float SecondsSinceHitBy(const AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
-
-	/** Whether the hit that has just landed was the first `By` ever landed on this enemy. Answers yes once for each hit. */
-	static bool TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By);
 
 	/** Turned Inward: this enemy is mad and strikes only itself. */
 	static bool StrikesOnlyItself(const AActor* Enemy);

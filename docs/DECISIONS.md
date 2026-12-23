@@ -469,6 +469,109 @@ Test: `Cataclysm.Terrain.`, with a guard proof.
 
 ---
 
+## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading, and switching on an aura is no use of a skill
+
+**SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
+session's own and can be changed.
+
+**THE FIRST HIT AGAINST AN ENEMY IS A HIT**, by the definition that decides whether a blow sets off the character's on-hit rows. This REPLACES
+ruling R2 of 2026-10-12, "A tick counts as the first hit". The reason, as ruled: "the sentence says "hit", and a player should not have to find out
+by testing that a burn has used it up."
+- **What is no first hit:** a tick of damage over time, which every sweep of burning ground is; a blow returned for a blow taken, unless
+  Reciprocity makes it strike as a hit; what a row deals in answer to an event; the consequence of a death; an ailment's explosion at its end;
+  damage that is stated to be no hit; a share struck at an ally; an echo of Phantom Blades. None of these uses the first hit up, and none has its
+  bonus: no tick on an enemy never hit is raised or ignores armor.
+- **An aura's pulse is a first hit**, because it sets the on-hit rows off. A judgement on the wording of the ruling, "a pulse that is no hit".
+- **It holds for all of them:** the five enchantments "Your first hit against each enemy", the drawback "deals no damage", Onset, The First Cut,
+  First Glance, the enemies that become immune 15 seconds after your first hit, and what enemies deal more 5 seconds after it. First Glance's
+  own exception of 2026-12-22 is gone. One of Them and Point the Finger keep the page's own meaning of a hit, which leaves an aura's pulse out.
+- **What a row deals in answer to an event is every such blow since this change:** the strikes at everyone nearby, a share of maximum or of missing
+  health, and the chain of Frenzy. Until then only two kinds were left out, so pressing Held Fast with its enchantment used the first hit up on every
+  enemy in the circle. **Such a blow also sets off no other effect of your hits:** no extra strike of Flurry of the Dead, no crow at a critical strike, no
+  chain of a melee hit, no count of hits on burning enemies, and nothing for a commander under Conduit. The coordinating session's ruling.
+- **What did not change:** "damaged by you in the last 2 seconds" and the like still count every blow, ticks and what a row deals included. For the
+  blows a row deals that is a judgement.
+
+**AREA OF EFFECT, THE RULE IN FULL**, the coordinating session's:
+
+> Area of effect enlarges every skill with the area tag. It also enlarges every circle or cone in which another skill, or an enchantment, does
+> something to everyone at once, whether it harms enemies or helps your side. It makes lines wider, never longer. A weapon's swing of less than a
+> full circle is the weapon's reach: attack range makes it longer, and area of effect does not, unless the skill has the area tag. A distance stays
+> as written when it only says whom a skill picks or counts, what sets something off, or how far something goes. So does an area that belongs to no
+> single skill.
+
+- **One or the other, never both:** what grows with area of effect does not also grow with attack range. An area without the tag is treated exactly
+  like one with it. So it keeps the flat meters of melee reach, as a tagged one always has.
+
+- **Before it** 7 areas that enchantments add to skills without the area tag grew and 17 did not, and of the skills with the tag 10 areas did not.
+- **Now they grow:** the circles at a use or an end (Carrion Crows, War Shout, Combat Stance, Held Fast, Shield Wall 5 m, Fortress 6, Iron Skin 4,
+  Whirlwind of Steel's 12, Grave Shroud's 5); Thrown Axe's kill bursts 4; Bolas 2.5; Summon Imp's arrival 3; Nail Down 1.5; Searing Hook 3; Gut Wire
+  1; Snare Line's "seizes every enemy within 4 meters"; Reaping Arc's 2 m behind; Soul Herd's 6; Grave Return's 4; Hex of Cinders' splash 3, at the
+  size the hex was laid with; Grim Swath's wave 10. And, in the code only, Held Fast's own circle of 12, which sets every pinned enemy in it alight and
+  counts them. Anchor's 4 and Weight's 4 did so already.
+- **"Your movement abilities pull all nearby enemies to you on arrival" grows**, 5 m: it moves everyone in a circle at once.
+- **The circles that help your own side grow, without exception:** War Shout's 10 m, Phalanx Stance's 10 and the volley its enchantment has every gadget
+  within 10 m fire, Fortress's 6, and the 6 m banner of War Shout's enchantment.
+- **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike, and the way a planted sword takes back to
+  the hand (DEM-GS-S-2).
+- **Warcry's cone of 20 m grows and gets no wider angle, and so does its round 10 m**: "a cry that taunts everyone in a circle is the same thing as
+  Dread Whisper". This REPLACES point 2 of the rulings of 2026-12-12, "not grown by area of effect".
+- **Earthquake's fissures grow in width and no longer in length.** This REPLACES K5 of 2026-12-10. The reason: at 200% more area they were 24 meters
+  long, longer than the screen shows.
+- **Quietus' 10 m and Gravetouch's 4 m grow**, in the code only. Their rows get no area tag, because it would make their one blow an area hit. This
+  REPLACES N14's "not widened by area of effect, as no death blast in the game is" and N15's "not widened by area of effect".
+- **What stays:** Effigy's 8 m, because a minion does not take its summoner's area of effect; the 4 m that set Snare Line off, and
+  Snare Line worn at the belt, which picks one enemy; retaliation, trap kills, the pull of traps and every other area of no single skill; the
+  15 m within which Burning Wrath and Blood Frenzy count; and Coil of Embers' 3 m, because "any enemy that comes within 3 meters" says what sets the haul
+  off, and a larger circle would throw enemies past the edge of the user's reach, which its text rules out.
+- **Swings of less than a full circle keep the weapon's reach**, and attack range lengthens them: the nine heavy swings without the area tag, Soul Lash and
+  Crack Together among them, are all alike. An enchantment that only makes a swing wider does not make it an area: the 180 degrees of heavy attacks,
+  Flaying Lash's fan. One that makes it a full circle does: The Whole Weight, Gut Wire, Snare Line.
+- **Judgements of the bug session on what the rule leaves open.** Blood Frenzy's bleed within 15 m grows, since it rolls on everyone there. Rending
+  Strike's thrust gets wider. Skull Splitter's explosion of 5 m grows; the skill has the tag. The circle Artillery Barrage scatters its bolts over stays,
+  since it says how far they go. The coordinating session kept these four.
+- **A full circle from a passive or an enchantment is an area too**, as the coordinating session confirmed: the passives and enchantments that make melee
+  attacks strike in a full circle (the Ravager's and the Berserker's keystone, Quench, Reaping Arc after a movement skill) make those swings areas as well,
+  so with them area of effect lengthens the swing and attack range no longer does. A full circle that strikes a set number of enemies stays a reach.
+- **How the next one is not forgotten:** `CataclysmRowAreas.cpp` lists what each stat or action that states meters is, and a test fails for an
+  enchantment whose text states meters, or says "nearby", "near you" or "around you", and whose stat is not on the list.
+
+**SWITCHING ON AN AURA THAT ONLY RESERVES MANA IS NO USE OF A SKILL**, for any rule. The coordinating session's ruling. "Each skill use generates 1%-3% of
+your maximum Fervour" was paid each time the aura's key switched it on, without a cost and without a wait, because every skill that starts was announced as used.
+- **Which:** an aura with no duration, no cooldown and no price of its own: the nine of the aura slot. And a buff an enchantment holds as an aura (Burning
+  Wrath). An aura with a cooldown or a price is used as before, Living Pyre and Grave Shroud among them.
+- **What switching it on no longer does, in a player's words:**
+  - Nothing you wear or have learned that says "when you use a skill", "a healing skill" or "an attack" happens.
+  - It costs you no health, also when your skills cost health.
+  - It uses up no bonus and no free cast meant for your next skill.
+  - It is not repeated, and it does not count as the last skill you used.
+  - Final Curse does not hurt you for it.
+  - It does not end the hiding Shadow Step gives.
+  - Echo Chamber does not copy it, Wild Magic triggers no other skill for it, and Angelic Wardens and Divine Laws take no notice of it.
+- **What stays:** the skill experience, and its sound.
+- **This REPLACES** the sentence of 2026-12-21 that the bonus for using a healing skill "is paid when the aura is switched on" (Feeding Dark). No other row or
+  node was designed to be paid by switching an aura on.
+
+**THE SKILL SCREEN** priced each skill on an object nobody holds, and two questions about a buff held as an aura asked that object for its owner. The
+engine wrote an error with the whole call stack once per start, which stopped the game for 0.65 seconds. They now use the character they are
+handed. The screen says of an aura and of a buff held as one what it reserves, and that it has no cooldown. It also names what each machine of War
+reserves, as the skill bar does.
+
+**A TRAP WORN AT THE BELT** (Snare Line) was not saved as worn, so after a load it stood on the floor as an ordinary trap. It is worn again. And it
+follows the player in every frame, where it moved four times a second.
+
+**THE CORRUPTED STALKER** is left out of the classes a save puts back by their row, because the dungeon raises it again itself. That ends a warning in
+the log at each load; nothing in play changes.
+
+**ONE'S OWN GRAVE HOLDS NOBODY OF ONE'S OWN.** "Enemies in the grave cannot charge or leap" (Open Grave, Crater) stopped the player's movement skill
+in the player's own pit too. A pit now stops only the enemies of whoever opened it. A pit whose opener is gone holds everybody. A judgement on the words
+of both skills.
+
+**CHECKED AND FOUND SETTLED, no change:** Withered Touch cuts the damage of an orbit and of an enemy moved against another since pull request
+3507; a timed aura makes the pulse that falls due as it ends (3507); Conflagration passes a burn on from a death in a follower's ring too (3499).
+
+---
+
 ## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
@@ -1591,7 +1694,7 @@ chosen. If it is too strong with large groups, the half second is lowered first.
 - The health counts as a healing skill's. So Feeding Dark is the third healing skill, tagged under `Stat.Recovery` as Living Pyre and
   Blood Pyre are (the owner's decision of 2026-10-09 named those two). The two enchantments on a healing skill's health reach what a
   death gives back. "Using a healing skill grants 10%-20% increased damage for 5 seconds" is paid when the aura is switched on, and not
-  for each death.
+  for each death. **REPLACED 2026-12-23:** switching the aura on is no use of a skill, so it is paid by neither.
 - A death inside a follower's ring (Hive Mind) pays the player, once however many rings it is in.
 - A Boss that heals never pays twice for the same share.
 
@@ -5912,7 +6015,7 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
   creature is not a gadget and does not either. A gadget that casts one of the character's skills casts it at every enemy
   within that skill's reach, and each enemy takes the damage of one of those casts. The 10 metres are not widened by area
-  of effect, as the stance's own ally radius is not.
+  of effect, as the stance's own ally radius is not. **REPLACED 2026-12-23:** both grow with area of effect.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
   28 metres are the whole charge, its own 14 included. A charge that has rebounded off a wall or is drifting back is not
@@ -9695,7 +9798,7 @@ on 2026-12-19; "judgement" means the building session chose it.
   the shout's grants while inside and not while outside; each ally inside, minions included, holds the whole bonus, not
   the row's half, and gives it back on leaving or dying (ruled: full bonus inside, none outside, re-checked as they
   move). The row's own 10 metres round the caster is not used while the banner stands. The reach is not widened by area
-  of effect, as the row's own ally radius is not (judgement).
+  of effect, as the row's own ally radius is not (judgement). **REPLACED 2026-12-23:** both grow with area of effect.
 - **Blood and Iron's strike (WAR-ALL-A-2).** Every 2 seconds from the switching on, the living enemy inside the aura's
   ring with the most armour is struck once for 40% of weapon damage, raised by a row making auras more effective as the
   pulse's damage is (judgement), with bleed at 100% chance. Armour is compared as the enemy has it at that moment: its
@@ -19403,7 +19506,8 @@ sentences, and each judgement below is labelled as one.
 **The coordinating session's rulings, 2026-12-12.**
 
 1. **All three on one branch**, in the order above, as proposed.
-2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not, and **it is drawn
+2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not (REPLACED 2026-12-23: both
+   grow), and **it is drawn
    on the floor for 0.5 s at the cry** (`UCataclysmSelfBuffSkill::TauntDrawnSeconds`), with the existing
    `ACataclysmTelegraphMarker::ShowCone`.
 3. **The round 10 m cry is drawn too**, as a circle for the same 0.5 s, with or without the row, by the owner's rule that
@@ -21255,7 +21359,7 @@ lasts what the centre circle does. The fissures are evenly spaced; the first run
 | K2 | An enemy standing in several patches of one cast | It is damaged once a second between them. The circle and every fissure of one cast share one record of whom they last damaged (`FCataclysmOneCastsSweeps`) | Otherwise the caster's feet are worth four patches, which no row asked for. Precedents: the floor rule's once-a-second rule, `ACataclysmFloorHazardSource::MayBurn` ([#2074](https://github.com/sdubois777/Cataclysm/issues/2074)), whose slack it uses, and the code's own note on Path of Exile's Flame Wall in `CataclysmGroundZone.h`. |
 | K3 | Do fissures of one cast merge into each other? | No. A patch merges only into patches of earlier casts | **It does not act on the row as written.** A line merges into another only when its midpoint lies inside it, and each fissure's midpoint is half a length from every other fissure, so they cover each other only when the ground is wider either side than half a fissure's length: 4 m for this row's 2 m ground and 8 m fissures. An area increase never gets there, because it lengthens the fissures by the factor that widens them (K5). K3 keeps the star when ground is widened without being lengthened, which nothing does today, or when a row adds many more fissures (about 12 or more at 2 m and 8 m). The 2026-12-06 merge rule is unchanged for earlier casts. |
 | K4 | Under "only 1 persistent AOE", what is left? | The whole of the newest cast: its circle and all its fissures count as one area | Otherwise a player wearing both rows has one fissure instead of a star. Earthquake's skill row carries `Type.AOE.Persistent`. |
-| K5 | Do area increases lengthen the fissures? | Yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
+| K5 | Do area increases lengthen the fissures? | REPLACED 2026-12-23: no, they make them wider only. Until then yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
 | K6 | Does Colossus's cast open the star? | Yes, at the same share of length as its radius share | It casts the same row with the same tags, and `AreaOfEffectMultiplier` already carries the share. Colossus casts Earthquake at every landing in Wrath, so this is measured before the pull request opens (test 7). |
 | K7 | Does a second cast lay a second star? | Yes, and its patches merge into the first's under the 2026-12-06 rule | Each use already leaves its own ground. |
 
@@ -21283,7 +21387,8 @@ Required Tags that reach no Strike stating a ground radius, duration and percent
      enemy in one fissure alone as the control;
   5. Earthquake's row copied with its ground raised to 5 m either side, so that each fissure's midpoint lies inside
      both others (a set-up check asserts it): no fissure merges into its own cast (K3), and a second cast's four
-     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5);
+     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5; 8 m
+     and three times as wide since 2026-12-23);
   6. under only-one, the newest cast's four patches all stay (K4);
   7. Colossus's real Earthquake opens the star, a quarter share gives 2 m fissures, and one printed line gives four
      figures with and without the row (K6);
@@ -57159,7 +57264,8 @@ checkout has its modules built, so nothing is missing".
   - *N14, what the burst is.* The dying creature's own maximum health, read as it dies, times the row's share, sent as
     it stands -- no increase of the caster's raises it and no skill level scales it, as Shared Ruin's death blast and the
     overkill explosion send theirs; the struck creatures' defences meet it. In the caster's name, at every enemy of the
-    caster's within the row's own 4 m of where it fell, NOT WIDENED BY AREA OF EFFECT, as no death blast in the game is.
+    caster's within the row's own 4 m of where it fell, NOT WIDENED BY AREA OF EFFECT, as no death blast in the game is
+    (REPLACED 2026-12-23: it is widened).
     The consequence of a death (`bIsConsequenceOfADeath`), as the overkill explosion and Contagion's blast are: area,
     never a critical strike, no weapon sub-type, no leech, not retaliated, and no on-hit row of the caster's fires.
   - *N14, whether the burst credits Gravetouch* (slice DS2's "ruling-sized question"): **it names the skill**
@@ -57411,7 +57517,7 @@ in `test_a_death_is_marked_once_from_inside_its_own_hooks.py`, the burst's place
     cost (ruled 2026-10-06) spends all. The rest of the pool raises no second `resource_consumed` event: the cost
     already raised one, "once per payment whatever its size" (issue #1833), and this is the same payment.
   - *N15, Quietus's cash-in,* is centred on where the use is cast (the caster), reaches the row's own 10 m, not widened
-    by area of effect (as C3's taunt radius is the row's own), and goes off with every swing, whether or not its blow
+    by area of effect (as C3's taunt radius is the row's own; REPLACED 2026-12-23: it is widened), and goes off with every swing, whether or not its blow
     landed: the sentence ties it to "the same instant", not to the hit. After the blow, the sentence's order. The
     caster's own Poison, Bleed and Necrosis only: not a burn, a disease or a splinter (the sentence names three), not a
     minion's (a minion's ailment is the minion's, ruled 2026-09-17) and not another's.
@@ -147404,7 +147510,7 @@ Each was ruled on 2026-10-12 by the coordinating session under the owner's deleg
 | | Ruling | Where it is |
 | :-- | :-- | :-- |
 | R1 | Keep the time of each striker's first hit beside the latest. | `UCataclysmAbilitySystemComponent::FirstStruckBy`, written by `NoteStruckBy` only on the call that answers true, and read by `SecondsSinceFirstStruckBy`. |
-| R2 | A tick counts as the first hit. | Nothing new: `NoteStruckBy` is called for a tick as for a hit, at the one place in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` that calls it. |
+| R2 | A tick counts as the first hit. REPLACED on 2026-12-23: only a hit does. | Nothing new: `NoteStruckBy` is called for a tick as for a hit, at the one place in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` that calls it. |
 | R3 | A row's answer to an event and the consequence of a death do not start the clock. | Nothing new: that same place skips `NoteStruckBy` for both stamps, so neither record is written. |
 | R4 | The record is cleared where the existing one is cleared. | `ClearWhatDeathEnds`, one line after `StruckBy.Reset()`. |
 | R5 | One new opponent condition on a blow taken: the opponent was first struck by you at least N seconds ago. | `ECataclysmStatCondition::OpponentFirstStruckByYouSecondsAgo`, named `opponent_first_struck_by_you_seconds_ago`, judged in `UCataclysmStatPipeline::ConditionHolds` on `FCataclysmBlowContext::SecondsSinceYouFirstStruckOpponent`. |

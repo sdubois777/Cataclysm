@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -70,65 +71,14 @@ namespace
 		for (TObjectIterator<UClass> It; It; ++It)
 		{
 			UClass* Class = *It;
-			if (!Class || !Class->IsChildOf(ACataclysmEnemyCharacter::StaticClass()))
+			if (!FCataclysmSaveApply::IsPutBackByItsRow(Class))
 			{
 				continue;
 			}
+			const FName Archetype = Class->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow;
 
-			// NOT A FLOOR SOURCE -- an Eternal Chorus's source, a Necrotic Bloom's flower -- which names
-			// no archetype row, as the base class -- the sandbox's training dummy -- names none. Without
-			// this they would all claim that empty name and a saved dummy could come back as a source. A
-			// source is never saved anyway: it is raised by a rule, and `FCataclysmSaveGather::FloorFrom`
-			// skips those. Issues #1820 and #41.
-			if (Class->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()))
-			{
-				continue;
-			}
-
-			// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its
-			// tag (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
-			if (Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass()))
-			{
-				continue;
-			}
-
-			if (Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated
-										| CLASS_NewerVersionExists))
-			{
-				continue;
-			}
-
-			const FString Name = Class->GetName();
-			if (Name.StartsWith(TEXT("SKEL_")) || Name.StartsWith(TEXT("REINST_")))
-			{
-				continue;
-			}
-
-			const ACataclysmEnemyCharacter* Default =
-				Class->GetDefaultObject<ACataclysmEnemyCharacter>();
-			if (!Default)
-			{
-				continue;
-			}
-
-			// FIRST CLAIM WINS AND THE SECOND IS REPORTED. Two classes answering
-			// to one archetype name means a saved floor could come back as
-			// either of them, which is a coin toss a player would see as a
-			// different monster. There is no such pair today and this says so if
-			// one is ever made.
-			const FName Archetype = Default->ArchetypeRow;
-
-			// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's
-			// (ruled 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
-			// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
-			const UClass* Parent = Class->GetSuperClass();
-			if (Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
-				&& Parent != ACataclysmEnemyCharacter::StaticClass()
-				&& Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Archetype)
-			{
-				continue;
-			}
-
+			// FIRST CLAIM WINS AND THE SECOND IS REPORTED. Two classes answering to one archetype name means a saved floor
+			// could come back as either of them, which is a coin toss a player would see as a different monster.
 			if (const TSubclassOf<ACataclysmEnemyCharacter>* Already = Map.Find(Archetype))
 			{
 				UE_LOG(LogCataclysm, Warning,
@@ -136,7 +86,7 @@ namespace
 						 "%s. A saved floor holding that archetype will come back as "
 						 "the first. Give one of them its own row in "
 						 "game/Data/EnemyArchetypes.csv."),
-					*Archetype.ToString(), *(*Already)->GetName(), *Name);
+					*Archetype.ToString(), *(*Already)->GetName(), *Class->GetName());
 				continue;
 			}
 
@@ -145,6 +95,45 @@ namespace
 
 		return Map;
 	}
+}
+
+bool FCataclysmSaveApply::IsPutBackByItsRow(const UClass* Class)
+{
+	if (!Class || !Class->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+		|| Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+	{
+		return false;
+	}
+
+	// NOT A FLOOR SOURCE -- an Eternal Chorus's source, a Necrotic Bloom's flower -- which names no archetype row, as the
+	// base class -- the sandbox's training dummy -- names none. Without this they would all claim that empty name and a
+	// saved dummy could come back as a source. A source is never saved anyway: it is raised by a rule, and
+	// `FCataclysmSaveGather::FloorFrom` skips those. Issues #1820 and #41.
+	// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its tag
+	// (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
+	// NOR THE CORRUPTED STALKER, nor the corrupted double, which is one: each is raised by a rule and names no row, and the
+	// dungeon raises it again where it stood (`FCataclysmSavedFloorRuleState::bCorruptedStalkerStanding`). 2026-12-23.
+	if (Class->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass())
+		|| Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass())
+		|| Class->IsChildOf(ACataclysmCorruptedStalkerCharacter::StaticClass()))
+	{
+		return false;
+	}
+
+	const FString Name = Class->GetName();
+	const ACataclysmEnemyCharacter* Default = Class->GetDefaultObject<ACataclysmEnemyCharacter>();
+	if (!Default || Name.StartsWith(TEXT("SKEL_")) || Name.StartsWith(TEXT("REINST_")))
+	{
+		return false;
+	}
+
+	// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's (ruled
+	// 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
+	// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
+	const UClass* Parent = Class->GetSuperClass();
+	return !(Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+			 && Parent != ACataclysmEnemyCharacter::StaticClass()
+			 && Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Default->ArchetypeRow);
 }
 
 TSubclassOf<ACataclysmEnemyCharacter> FCataclysmSaveApply::ClassForArchetype(
@@ -759,6 +748,14 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		else
 		{
 			Minion->BeginSkillTrapArming(Saved.SkillTrapSecondsToArm);
+		}
+		// AND WORN AGAIN BY THE PLAYER WHO WORE IT. The height it was kept at is the saved one: what `WearOn` measures here is
+		// from wherever the player stands at this moment of the load.
+		if (Saved.SkillTrapWornRearmSeconds > 0.0f)
+		{
+			Minion->WearOn(&Player, Saved.SkillTrapWornRearmSeconds);
+			Minion->WornHeightAboveWearerCm = Saved.SkillTrapWornHeightCm;
+			Minion->KeepOnItsWearer();
 		}
 	}
 

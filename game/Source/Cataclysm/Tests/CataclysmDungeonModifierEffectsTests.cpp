@@ -30668,8 +30668,7 @@ bool FCataclysmGhostLookTest::RunTest(const FString& Parameters)
 }
 
 // AN ECHO RAISED BY THE FLOOR IS DRAWN GHOSTLY (issue #3041): every slot of every mesh it carries wears the ghost
-// material below full opacity. Where the creature art is absent an Imp has no mesh slot, so this half is reported as
-// skipped and the test above carries the check. Prints "ECHO GHOSTLY".
+// material below full opacity. With no creature art that is the placeholder body's slot. Prints "ECHO GHOSTLY".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoGhostlyTest,
 	"Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -30713,12 +30712,9 @@ bool FCataclysmEchoGhostlyTest::RunTest(const FString& Parameters)
 		Ghostly += Each.Ghostly;
 	}
 	AddInfo(FString::Printf(TEXT("ECHO GHOSTLY: %d slots across the two echoes, %d ghostly"), Slots, Ghostly));
-	if (Slots == 0)
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("an echo's slots are not checked: the Imp's art is absent, so its "
-														 "mesh has none. The skeletal cube test checks the call itself."));
-		return true;
-	}
+	// NEVER NOUGHT, WITH OR WITHOUT THE CREATURE ART: every creature carries its placeholder body, an engine cylinder, hidden
+	// where it has art of its own. So nought is a fault and no skip (issue #3061).
+	TestTrue(TEXT("the echoes carry mesh slots to check"), Slots > 0);
 	TestEqual(TEXT("**every slot of every echo is ghostly**"), Ghostly, Slots);
 	return true;
 }

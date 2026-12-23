@@ -16523,11 +16523,11 @@ namespace CataclysmStatExemptionTest
 		{
 			return;
 		}
-		Test.TestFalse(TEXT("nothing granted: it is the timed buff"), Skill->HeldAsAuraWithRows());
+		Test.TestFalse(TEXT("nothing granted: it is the timed buff"), Skill->HeldAsAuraWithRows(Holder.AbilitySystem));
 		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, TEXT("Slot.Support"));
-		Test.TestTrue(TEXT("buff_held_as_aura is read: 1 granted holds it as an aura"), Skill->HeldAsAuraWithRows());
+		Test.TestTrue(TEXT("buff_held_as_aura is read: 1 granted holds it as an aura"), Skill->HeldAsAuraWithRows(Holder.AbilitySystem));
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
-		Test.TestFalse(TEXT("and the same skill retagged off the support slot does not"), Skill->HeldAsAuraWithRows());
+		Test.TestFalse(TEXT("and the same skill retagged off the support slot does not"), Skill->HeldAsAuraWithRows(Holder.AbilitySystem));
 	}
 
 	/**

@@ -6306,6 +6306,9 @@ public:
 		/** The effect the hex is on this character, and the world second it ends at (`NoteHexThatSplashesBurnTicks`). */
 		FGameplayTag HexTag;
 		double UntilSeconds = 0.0;
+
+		/** How far a splash reaches, in centimetres, with the area of effect the hex was laid with (2026-12-23). */
+		float WithinCm = 0.0f;
 	};
 
 	/**
@@ -6426,16 +6429,50 @@ public:
 	 * beside the Boss clock, where a blow has got through, on
 	 * `UCataclysmCombatEvents::AttackerOf`.
 	 *
-	 * @return whether this was the first blow of `Striker`'s to get through to
+	 * @param bAHit  whether it is a hit, as what sets off `Striker`'s on-hit rows is one: no tick and no blow returned
+	 *         (`FCataclysmHitDelivery::IsAHitOfItsDealer`). ONLY A HIT IS A FIRST HIT, ruled 2026-12-23 in place of the
+	 *         ruling of 2026-10-12 that a tick is one too. What is no hit is still written down as a blow that got through,
+	 *         for what asks whom `Striker` damaged a moment ago.
+	 *
+	 * @return whether this was the first HIT of `Striker`'s to get through to
 	 *         this character, which the hit's announcement carries as
 	 *         `FCataclysmHitNotice::bFirstFromAttacker`. Issue #1833 group E
 	 *         part 1: the record is written before the blow is announced, so
 	 *         by `hit_dealt` it already holds this blow.
 	 */
-	bool NoteStruckBy(const UAbilitySystemComponent* Striker, bool bCritical);
+	bool NoteStruckBy(const UAbilitySystemComponent* Striker, bool bCritical, bool bAHit = true);
 
-	/** Whether a blow of `Striker`'s has got through to this character. */
-	bool WasStruckBy(const UAbilitySystemComponent* Striker) const;
+	/** Whether a hit of `Striker`'s has got through to this character: the first hit on it is used up. */
+	bool WasHitBy(const UAbilitySystemComponent* Striker) const;
+
+	/**
+	 * While one lives, a blow of `Dealer`'s is being priced, and `Dealer` knows whether that blow is a hit. A row about "your
+	 * first hit against each enemy" gives a blow that is no hit nothing: a tick never uses the first hit up, so without this
+	 * every tick on an enemy never hit would have had the first hit's bonus. Asked by `WithTargetState`. 2026-12-23.
+	 */
+	struct CATACLYSM_API FPricingABlow
+	{
+		FPricingABlow(UCataclysmAbilitySystemComponent* InDealer, bool bAHit) : Dealer(InDealer)
+		{
+			if (Dealer)
+			{
+				bWas = Dealer->bBlowInHandIsNoHit;
+				Dealer->bBlowInHandIsNoHit = !bAHit;
+			}
+		}
+		~FPricingABlow()
+		{
+			if (Dealer)
+			{
+				Dealer->bBlowInHandIsNoHit = bWas;
+			}
+		}
+		UE_NONCOPYABLE(FPricingABlow);
+
+	private:
+		UCataclysmAbilitySystemComponent* Dealer = nullptr;
+		bool bWas = false;
+	};
 
 	/**
 	 * This character set off `Trap`, a skill trap of the player whose ability system is `TrapsPlayer`, for the
@@ -6685,7 +6722,7 @@ public:
 	 * in seconds, or -1 if none has. Issue #1515, Set Upon and Set the Pack On:
 	 * "enemies you have damaged in the last 2 seconds".
 	 *
-	 * THE RECORD `WasStruckBy` READS, WITH THE TIME KEPT, rather than a second
+	 * THE RECORD `NoteStruckBy` WRITES FOR EVERY BLOW, WITH THE TIME KEPT, rather than a second
 	 * record beside it, ruled on 2026-09-23 under the owner's delegation: one
 	 * record means "struck by you" and "damaged by you" cannot disagree about
 	 * one blow. Each striker's entry is overwritten by its next blow, and the
@@ -6702,13 +6739,12 @@ public:
 	 * A SECOND RECORD BESIDE `StruckBy`, WRITTEN ONCE. `StruckBy` holds each
 	 * striker's most recent blow and is overwritten by the next, so the time of
 	 * the first cannot be read from it. `NoteStruckBy` writes this one only on
-	 * the call that returns true, so the two cannot disagree about which blow
-	 * was the first: what does not write `StruckBy` does not write this.
+	 * the call that returns true.
 	 *
-	 * SO A TICK STARTS IT, and a blow that is a row's answer to an event or the
-	 * consequence of a death does not, exactly as for `WasStruckBy`. Cleared
-	 * where `StruckBy` is cleared, on revival, and nowhere else: leaving combat
-	 * does not clear it.
+	 * SO ONLY A HIT STARTS IT, as it alone uses the first hit up (`WasHitBy`): no
+	 * tick, no blow returned, no row's answer to an event and no consequence of a
+	 * death. Cleared where `StruckBy` is cleared, on revival, and nowhere else:
+	 * leaving combat does not clear it.
 	 *
 	 * READ BY `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` ON THE
 	 * CHARACTER THAT THREW A BLOW, asked about the character taking it, into
@@ -6789,9 +6825,8 @@ public:
 	 * A TIME STANDS WHILE THE STRIKER HAS BEEN IN COMBAT WITHOUT A BREAK SINCE
 	 * IT WAS WRITTEN: the striker is in combat now, and the time is not older
 	 * than the start of that combat. `NoteStruckBy` writes the time when none
-	 * stands, and leaves a standing one alone. So it is written by the blows
-	 * that write the other two records: a tick writes it, and a row's answer to
-	 * an event and the consequence of a death do not.
+	 * stands, and leaves a standing one alone. ONLY A HIT WRITES IT, as only a
+	 * hit writes `FirstStruckBy` (2026-12-23).
 	 *
 	 * NOTHING IS CLEARED WHEN THE STRIKER'S COMBAT LAPSES. The time stops
 	 * standing at that moment and is overwritten by the striker's next blow to
@@ -8206,6 +8241,20 @@ public:
 	float PendingKillingBlowExplosionSharePercent = 0.0f;
 
 	/**
+	 * How far that explosion reaches, in centimetres, the furthest any row that asked gives; read once and cleared.
+	 * `UCataclysmSkillEffects::KillingBlowExplosionRadiusCm`, with the area of effect of the skill the row names (Thrown
+	 * Axe, 2026-12-23); the row for every trap names no single skill and keeps the 4 metres.
+	 */
+	float TakePendingKillingBlowExplosionRadiusCm()
+	{
+		const float Was = PendingKillingBlowExplosionRadiusCm;
+		PendingKillingBlowExplosionRadiusCm = 0.0f;
+		return Was;
+	}
+
+	float PendingKillingBlowExplosionRadiusCm = 0.0f;
+
+	/**
 	 * TRAPS LAYER 5, the player's other traps. Ruled 2026-10-22 by the coordinating session (H1 to H11), and H5 (b) by the
 	 * owner: "Chain the group (Recommended)" — "Every trap in a connected group within range goes off, each at most once.
 	 * Each counts as triggered, so it slows its own enemy and adds a damage stack. Needs a small queue in the code."
@@ -9474,11 +9523,14 @@ protected:
 	TSet<TWeakObjectPtr<const UAbilitySystemComponent>> CriticallyStruckBy;
 
 	/**
-	 * When each striker's FIRST blow got through to this character, in world
+	 * When each striker's FIRST HIT got through to this character, in world
 	 * seconds. Ruled 2026-10-12. Written once a striker by `NoteStruckBy`, never
 	 * overwritten, and cleared with `StruckBy`. See `SecondsSinceFirstStruckBy`.
 	 */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> FirstStruckBy;
+
+	/** See `FPricingABlow`. */
+	bool bBlowInHandIsNoHit = false;
 
 	/** A triggering of a skill trap: the trap, and which of its triggerings, counted from one. */
 	struct FTrapTriggering

@@ -1596,6 +1596,20 @@ INVENTORY = {
         "2026-12-09), asked with the strike's tags as it throws, before "
         "any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeArcAtLeastDegreesStat), Tags, 0.0f'):
+        "whether a row makes a strike a full circle, whose radius area of effect "
+        "then enlarges (ruled 2026-12-23), asked before the strike picks its "
+        "targets; with the tags of the skill, and no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MeleeArcFullCircleStat), Tags, 0.0f'):
+        "the same question of the rows that make every melee swing a full "
+        "circle; with the tags of the skill, and no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat), SkillTags, 0.0f'):
+        "whether a row makes a shot burst where it lands, an area although the "
+        "skill lacks the tag (2026-12-23); with the tags of the skill, before "
+        "any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeArcAtLeastDegreesStat), SkillTags, 0.0f'):
         "the least width of a strike's arc (ruled 2026-10-07), asked as a "
         "strike picks its targets; with the tags of the skill, which carry "

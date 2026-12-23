@@ -247,14 +247,19 @@ struct CATACLYSM_API FCataclysmHitDelivery
 
 	/**
 	 * Whether this blow was struck by a worn row in answer to an event, and not by the character's own skill or
-	 * basic attack: the hit the action `strike_target` deals. Ruled 2026-10-07.
+	 * basic attack: the hit the action `strike_target` deals (ruled 2026-10-07), and since 2026-12-23 every blow a row
+	 * deals so: the smites of `ActOnNearby`, a share of maximum or of missing health, and Frenzy's chain.
 	 *
 	 * SUCH A BLOW IS NOT RECORDED AS ITS ATTACKER'S FIRST BLOW ON THE TARGET. A row's hit is dealt while its wearer
 	 * is acting on an event, when none of the wearer's own rows can act. Recorded then, it would use up the
 	 * wearer's "first hit against each enemy" for that enemy at a moment the row for it cannot fire, and the row
 	 * would never fire for that enemy at all. The effect is stamped with
 	 * `UCataclysmSkillEffects::RowsAnswerToAnEventDataName` and `UCataclysmVitalAttributeSet` skips `NoteStruckBy`
-	 * for it. It changes nothing else about the blow. A MARK OF ITS OWN, and not `bIsConsequenceOfADeath`: this is
+	 * for it, though it still notes the time, for what asks whom the attacker damaged a moment ago.
+	 *
+	 * AND `ApplyHit` SETS NONE OF THE ATTACKER'S ON-HIT EFFECTS OFF FOR IT: no extra strike of Flurry of the Dead, no crow at
+	 * a critical strike, no chain of a melee hit, no count of hits on burning enemies, and none of a commander's under
+	 * Conduit. A MARK OF ITS OWN, and not `bIsConsequenceOfADeath`: this is
 	 * a blow the character struck, where an explosion at a death is not.
 	 */
 	bool bIsARowsAnswerToAnEvent = false;
@@ -1033,6 +1038,17 @@ struct CATACLYSM_API FCataclysmHitDelivery
 		return !bIsConsequenceOfADeath && !bIsARowsAnswerToAnEvent && !bIsAnExplosionAtAnAilmentsEnd
 			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage
 			&& !bIsNotAHit;
+	}
+
+	/**
+	 * Whether this blow is a HIT of its dealer's as the rows about a hit mean it: one that sets off the dealer's on-hit rows.
+	 * No tick of damage over time, none of the seven blows above, and no blow returned for a blow taken unless Reciprocity
+	 * makes it strike as a hit. ONE MEANING FOR EVERY "FIRST HIT", ruled by the coordinating session on 2026-12-23. The
+	 * struck side reads the same from the effect's stamps: `IsAHitOfItsDealer` in `CataclysmVitalAttributeSet.cpp`.
+	 */
+	bool IsAHitOfItsDealer() const
+	{
+		return !bIsDamageOverTime && MayMarkItsTarget() && (!bIsRetaliation || !bCannotCriticallyStrike);
 	}
 
 	/** A hit that covers ground rather than touching one target. */

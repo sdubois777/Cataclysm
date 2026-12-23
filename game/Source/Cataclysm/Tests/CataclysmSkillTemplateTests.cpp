@@ -8427,9 +8427,11 @@ bool FCataclysmPitRefusesAMovementSkillTest::RunTest(const FString&)
 	// near the other.
 	FScopedFighter Free(World, FVector::ZeroVector);
 	FScopedFighter Trapped(World, FVector(30 * M, 0, 0));
+	FScopedFighter Digger(World, FVector(-30 * M, 0, 0));
 
+	// THE PIT IS SOMEBODY ELSE'S, an enemy's: these bare fighters are all each other's enemies.
 	ACataclysmTerrain* Hole = ACataclysmTerrain::Spawn(
-		Trapped.Actor, ECataclysmTerrainKind::Pit,
+		Digger.Actor, ECataclysmTerrainKind::Pit,
 		Trapped.Actor->GetActorLocation(), Trapped.Actor->GetActorLocation(),
 		/*SizeCm=*/5 * M, /*Duration=*/12.0f, /*HoldSeconds=*/2.0f);
 	if (!Hole)
@@ -8477,6 +8479,21 @@ bool FCataclysmPitRefusesAMovementSkillTest::RunTest(const FString&)
 	// already spent the mana and started the cooldown.
 	TestEqual(TEXT("and spends no mana"), Trapped.Mana(), TrappedManaBefore,
 			  0.01f);
+
+	// BUT ONE'S OWN PIT HOLDS NOBODY OF ONE'S OWN: "enemies in the grave cannot charge or leap" (2026-12-23).
+	ACataclysmTerrain* Own = ACataclysmTerrain::Spawn(
+		Digger.Actor, ECataclysmTerrainKind::Pit, Digger.Actor->GetActorLocation(), Digger.Actor->GetActorLocation(),
+		/*SizeCm=*/5 * M, /*Duration=*/12.0f, /*HoldSeconds=*/2.0f);
+	UCataclysmMovementSkill* DiggersStep = GrantSkill<UCataclysmMovementSkill>(
+		Digger, ECataclysmAbilitySlot::Movement, Row, TEXT("Ashwalk"));
+	if (!TestTrue(TEXT("set-up: a pit of its own under the digger, and a movement skill"), Own && DiggersStep))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { if (IsValid(Own)) { Own->Destroy(); } };
+	TestTrue(TEXT("the digger stands in its own pit"),
+			 ACataclysmTerrain::IsStandingIn(Digger.Actor, ECataclysmTerrainKind::Pit));
+	TestTrue(TEXT("**and may use a movement skill out of it**"), Activate(Digger, DiggersStep));
 
 	return true;
 }

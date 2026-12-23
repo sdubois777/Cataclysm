@@ -260,9 +260,7 @@ void UCataclysmMadness::NoteEnemyHit(AActor* Striker, AActor* Struck)
 		Theirs->Madness.LastEnemyHit = Struck;
 		if (UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Struck))
 		{
-			FCataclysmMadnessState::FHitBy& Hit = Its->Madness.HitBy.FindOrAdd(Theirs);
-			Hit.bWasTheFirst = Hit.LastAtSeconds < 0.0f;
-			Hit.LastAtSeconds = MadnessNow(Its);
+			Its->Madness.HitBy.FindOrAdd(Theirs).LastAtSeconds = MadnessNow(Its);
 		}
 	}
 }
@@ -272,19 +270,6 @@ float UCataclysmMadness::SecondsSinceHitBy(const AActor* Enemy, const UCataclysm
 	const UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
 	const FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
 	return Hit ? MadnessSecondsSince(Its, Hit->LastAtSeconds) : -1.0f;
-}
-
-bool UCataclysmMadness::TakeTheFirstHit(AActor* Enemy, const UCataclysmAbilitySystemComponent* By)
-{
-	UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Enemy);
-	FCataclysmMadnessState::FHitBy* const Hit = Its ? Its->Madness.HitBy.Find(By) : nullptr;
-	const bool bFirst = Hit && Hit->bWasTheFirst;
-	if (Hit)
-	{
-		// TAKEN, so that a blow this tree calls no hit, an explosion at a death for example, cannot read it again.
-		Hit->bWasTheFirst = false;
-	}
-	return bFirst;
 }
 
 bool UCataclysmMadness::StrikesOnlyItself(const AActor* Enemy)

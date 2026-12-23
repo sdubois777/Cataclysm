@@ -564,19 +564,27 @@ void UCataclysmCombatEvents::DoWorkAfterDeaths()
 
 void UCataclysmCombatEvents::NoteSkillUsed(AActor* User, const FString& SkillName,
 										   const FGameplayTagContainer& SkillTags,
-										   ECataclysmAbilitySlot Slot, const FVector* Aim, bool bHasCooldown)
+										   ECataclysmAbilitySlot Slot, const FVector* Aim, bool bHasCooldown,
+										   bool bOnlySwitchedOn)
 {
 	// DEATH'S FINAL CURSE IS PAID HERE, BEFORE THE ANNOUNCEMENT AND WHETHER OR NOT ANYTHING LISTENS, 2026-11-24, ahead of
 	// its window: "causing them to take damage when using abilities". This is the one place every skill paid for is
 	// announced -- the eight shapes, the basic attack and a trap's press -- so one call reaches every use, and the
 	// basic attack is told apart by its slot. It does nothing for a user who is not cursed.
-	UCataclysmEnemyModifiers::FinalCurseOnSkillUse(User, Slot == ECataclysmAbilitySlot::BasicAttack);
+	// AND NOTHING FOR AN AURA SWITCHED ON, which is no use of a skill (2026-12-23).
+	if (!bOnlySwitchedOn)
+	{
+		UCataclysmEnemyModifiers::FinalCurseOnSkillUse(User, Slot == ECataclysmAbilitySlot::BasicAttack);
+	}
 
 	// AND DEATH'S SHADOW STEP ON A USER WEARING IT: an attack has begun, so it is seen now and for a second after.
 	// Issue #2899 (2026-11-26), a player wearing it: every skill used is an attack here, the basic attack included,
 	// because the row's "when not attacking" names none. A creature is also revealed by its brain, as before. Nothing for
-	// a user not wearing it.
-	UCataclysmEnemyModifiers::RevealForShadowStep(User);
+	// a user not wearing it, and nothing for an aura switched on, which is no attack.
+	if (!bOnlySwitchedOn)
+	{
+		UCataclysmEnemyModifiers::RevealForShadowStep(User);
+	}
 
 	UCataclysmCombatEvents* Events = User ? In(User->GetWorld()) : nullptr;
 	if (!Events || !Events->OnSkillUsed.IsBound())
@@ -592,8 +600,9 @@ void UCataclysmCombatEvents::NoteSkillUsed(AActor* User, const FString& SkillNam
 	Notice.Location = User->GetActorLocation();
 	Notice.Aim = Aim ? *Aim : Notice.Location;
 	Notice.bHasCooldown = bHasCooldown;
+	Notice.bOnlySwitchedOn = bOnlySwitchedOn;
 
-	++Events->SkillUses;
+	Events->SkillUses += bOnlySwitchedOn ? 0 : 1;
 	Events->OnSkillUsed.Broadcast(Notice);
 }
 

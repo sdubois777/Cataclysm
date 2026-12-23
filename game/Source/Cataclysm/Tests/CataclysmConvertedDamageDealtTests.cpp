@@ -185,7 +185,7 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNobodysBlowTest,
 		TestTrue(TEXT("control: the burn's tick is on record"), ControlBlow.IsOnRecord());
 		TestTrue(TEXT("control: and names the enemy as its attacker"), ControlBlow.Attacker.Get() == Enemy.Actor);
 		TestTrue(TEXT("control: and the enemy is recorded as having struck the control"),
-			Control.AbilitySystem->WasStruckBy(Enemy.AbilitySystem));
+			Control.AbilitySystem->WasHitBy(Enemy.AbilitySystem));
 
 		const FCataclysmLastBlow& OwnBlow = Masochist.AbilitySystem->GetLastBlow();
 		TestTrue(TEXT("set-up: the converted tick is on record as the Masochist's last blow"), OwnBlow.IsOnRecord());
@@ -193,7 +193,7 @@ CATACLYSM_CONVERTED_DEALT_TEST(FCataclysmConvertedDamageIsNobodysBlowTest,
 			OwnBlow.Attacker.Get() == nullptr);
 		TestTrue(TEXT("and no dealer"), OwnBlow.DealtBy.Get() == nullptr);
 		TestFalse(TEXT("and the Masochist is not recorded as struck by itself"),
-			Masochist.AbilitySystem->WasStruckBy(Masochist.AbilitySystem));
+			Masochist.AbilitySystem->WasHitBy(Masochist.AbilitySystem));
 	}
 
 	World->DestroyWorld(false);

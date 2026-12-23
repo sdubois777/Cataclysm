@@ -243,6 +243,21 @@ public:
 	float ArcAtLeastDegrees() const;
 
 	/**
+	 * A FULL CIRCLE a row makes of this strike, which strikes everyone in it, is an area. A swing a row only makes wider is
+	 * the weapon's reach, as every swing without the area tag is: attack range lengthens it and area of effect does not. See
+	 * the base.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override;
+
+	/**
+	 * Whether the rows of `Holder` make a strike with these tags, which takes at most `MaxTargets` enemies (nought for no
+	 * limit), a full circle that strikes everyone in it: `StrikeArcAtLeastDegreesStat` at 360, or `MeleeArcFullCircleStat`
+	 * for a melee strike with no limit.
+	 */
+	static bool RowsMakeItAFullCircle(const UCataclysmAbilitySystemComponent* Holder, const FGameplayTagContainer& Tags,
+									  int32 MaxTargets);
+
+	/**
 	 * `strike_thrown_metres`: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then
 	 * ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1). Flat, in metres,
 	 * asked with the skill's tags, so its row's `RequiredTags` name the one skill. Above nought, every swing of this
@@ -777,7 +792,7 @@ public:
 	static const TCHAR* StrikeWaveMetresStat;
 	static const TCHAR* StrikeWaveDamagePercentStat;
 
-	/** What `StrikeWaveMetresStat` comes to for this skill, in centimetres; nought with no row. */
+	/** What `StrikeWaveMetresStat` comes to for this skill, in centimetres, with its area of effect; nought with no row. */
 	float WaveReachCm() const;
 
 	/** What `StrikeWaveDamagePercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
@@ -879,7 +894,7 @@ public:
 	static const TCHAR* StrikeRearMetresStat;
 	static const TCHAR* StrikeRearDamagePercentStat;
 
-	/** What `StrikeRearMetresStat` comes to for this skill, in centimetres; nought for a strike with no rear reach. */
+	/** What `StrikeRearMetresStat` comes to, in centimetres, with this skill's area of effect; nought with no row. */
 	float RearReachCm() const;
 
 	/** What `StrikeRearDamagePercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
@@ -1027,7 +1042,7 @@ public:
 	 *   is then laid on it as without the row. ONE THE LASH KILLED is torn from too.
 	 *
 	 * WITH NO SUCH OTHER ENEMY NOTHING IS TORN OUT. An evaded lash tears nothing out, and neither does one that may inflict no
-	 * ailment. The metres are not widened by area of effect, as the reach of a cash-in is not. No gameplay attribute.
+	 * ailment. The metres are not widened by area of effect: they say whom it picks. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeMovesNecrosisMetresStat;
 
@@ -1114,10 +1129,10 @@ public:
 	 * The enemies a line of `ReachCm` from `Apex` along `Aim` strikes, nearest first. The line ENDS so that an enemy
 	 * dead ahead is struck when its centre is within `ReachCm` of the apex: `UCataclysmTargeting::IsInLine` rounds the
 	 * ends by the half width, so the segment searched stops that half width short. Public and static so a test can
-	 * measure the shape without a swing.
+	 * measure the shape without a swing. `HalfWidthCm` is how far either side: a swing passes its area of effect in it.
 	 */
 	static TArray<AActor*> EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
-										 const FVector& Aim, float ReachCm);
+										 const FVector& Aim, float ReachCm, float HalfWidthCm = LineWidthCm * 0.5f);
 
 	/**
 	 * How fast a thrown strike flies, and how wide it is. The War Axe's Thrown Axe row's figures (`Speed=2000;
@@ -1779,6 +1794,9 @@ public:
 
 	/** One that pierces strikes a line and not an area. One that does not lands where it was aimed. */
 	virtual bool StrikesAnArea() const override { return Super::StrikesAnArea() && PierceWithRows() <= 0; }
+
+	/** What a shot a row lobs lands on is an area (Bolas). See the base. */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override;
 	virtual bool AimsItsArea() const override { return true; }
 
 	/**
@@ -3717,8 +3735,12 @@ public:
 	 */
 	static const TCHAR* BuffHeldAsAuraStat;
 
-	/** Whether a row gives this skill `BuffHeldAsAuraStat`. */
-	bool HeldAsAuraWithRows() const;
+	/**
+	 * Whether a row gives this skill `BuffHeldAsAuraStat`, asked of the character `AbilitySystem` belongs to. HANDED IN AND
+	 * NOT ASKED OF THE HOLDER: the skill assignment screen prices a skill object nobody holds, and the engine's check on
+	 * such an object wrote a whole call stack, which stopped the game for 0.65 seconds (the owner's log of 2026-12-23).
+	 */
+	bool HeldAsAuraWithRows(const UAbilitySystemComponent* AbilitySystem) const;
 
 	/** How often a buff held as an aura takes its count of burning enemies again: every second, as the row's sentence. */
 	static constexpr float HeldRecountEverySeconds = 1.0f;
@@ -3731,6 +3753,22 @@ public:
 
 	/** Whether the holder has room for this buff's reservation as an aura, against the maximum less what is reserved. */
 	bool HasRoomToHoldAsAnAura(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
+	 * A cry taunts everyone round it at once (Warcry), and a buff that sets alight again and again does so to everyone within
+	 * its radius (Held Fast). A radius that only says whom the buff counts (Burning Wrath, Blood Frenzy) or what sets it off
+	 * (Coil of Embers: "any enemy that comes within 3 meters") is no area. See the base.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override
+	{
+		return Params.bTaunts || (Params.bBurns && Params.Interval > 0.0f);
+	}
+
+	/** How far from where the use is cast an ally or a gadget is helped: the row's `AllyRadius`, grown by area of effect. */
+	float HelpsWithinCm() const { return Params.AllyRadiusCm * AreaOfEffectMultiplier(); }
+
+	/** A buff a row holds as an aura is only switched on (Burning Wrath's enchantment): no cost, no cooldown. See the base. */
+	virtual bool OnlySwitchesOn() const override;
 
 	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const override;
 	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
@@ -4105,13 +4143,14 @@ public:
 	 * Warcry's skill enchantment (WAR-HAM-P-2, accepted by the coordinating session 2026-12-12), "Your Warcry carries 20
 	 * meters in a 60 degree cone toward your aim, instead of 10 meters all round". Flat, asked with the skill's tags: the
 	 * cone's length in metres and its whole angle in degrees. THE TAUNT IS IN THE CONE ONLY WHEN BOTH ARE ABOVE NOUGHT.
-	 * The length is not grown by area of effect, as the round radius is not. No gameplay attribute; both are in
+	 * The length grows with area of effect, as the round radius does (2026-12-23), and the angle never. No gameplay
+	 * attribute; both are in
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
 	 */
 	static const TCHAR* TauntConeMetresStat;
 	static const TCHAR* TauntConeDegreesStat;
 
-	/** What `TauntConeMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
+	/** What `TauntConeMetresStat` holds, in centimetres, with this skill's area of effect. Nought with no row. */
 	float TauntConeCm() const;
 
 	/** What `TauntConeDegreesStat` holds for this skill, never below nought. Nought with no row. */
@@ -4159,7 +4198,7 @@ public:
 	/** The row's "staggers enemies for 1 second". */
 	static constexpr float StaggerShockwaveSeconds = 1.0f;
 
-	/** What `BuffStaggerShockwaveMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	/** What `BuffStaggerShockwaveMetresStat` comes to, in centimetres, with this skill's area of effect: nought with no row. */
 	float StaggerShockwaveCm() const;
 
 	/** How many shockwaves this buff has released, and how many enemies they staggered, over its life. Read by tests. */
@@ -4322,7 +4361,7 @@ public:
 	/**
 	 * `buff_gadgets_volley_metres`: "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
-	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
+	 * tags and grown by area of effect (2026-12-23). At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
 	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS CASTS IT AT EVERY ENEMY
 	 * WITHIN THAT SKILL'S REACH, at full damage, and an enemy takes damage from only one of those casts; it does so as this
@@ -4331,7 +4370,7 @@ public:
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
-	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres, area of effect in it: nought with no row. */
 	float GadgetsVolleyCm() const;
 
 	/** How many gadgets this activation had fire a volley, and how many attacks those volleys made inside it: a gadget that
@@ -4530,7 +4569,7 @@ public:
 	/** The banner ring's colour when the War colour cannot be read: sRGB hex, no hash. */
 	static const TCHAR* const BannerRingFallbackHex;
 
-	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres, area of effect in it: nought with no row. */
 	float BannerReachCmWithRows() const;
 
 	/** Whether this use planted a banner, where, how far it reaches, and whether the caster stands within it. */
@@ -5842,7 +5881,8 @@ public:
 	 */
 	static const TCHAR* MovementReturnCarriesMetresStat;
 
-	/** What `MovementReturnCarriesMetresStat` comes to for this skill, in centimetres; nought with no row or no return. */
+	/** What `MovementReturnCarriesMetresStat` comes to, in centimetres, with this skill's area of effect; nought with no row
+	 *  or no return. */
 	float ReturnCarriesCm() const;
 
 	/**
@@ -5858,11 +5898,15 @@ public:
 	 */
 	static const TCHAR* MovementLeapCarriesMetresStat;
 
-	/** What `MovementLeapCarriesMetresStat` comes to for this skill, in centimetres; nought with no row or no leap. */
+	/** What `MovementLeapCarriesMetresStat` comes to, in centimetres, with this skill's area of effect; nought with no row or
+	 *  no leap. */
 	float LeapCarriesCm() const;
 
 	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const override;
+
+	/** Where a charge a row turns into a leap comes down on a crowd is an area (Nail Down). See the base. */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override;
 
 	/**
 	 * How far from the mark a carried enemy is put, in centimetres: inside Grave Return's 3 m burst, so the burst
@@ -6795,7 +6839,8 @@ private:
 	/** `movement_explodes_at_both_ends`: the two explosions, where the skill began and where it arrived. */
 	void ExplodeAtBothEnds(const FVector& Began, const FVector& Ended);
 
-	/** `movement_pulls_nearby_on_arrival`: hauls the enemies near where the user now stands to 1.5 metres from it. */
+	/** `movement_pulls_nearby_on_arrival`: hauls the enemies near where the user now stands to 1.5 metres from it.
+	 *  `PullReachCm`, grown by area of effect. */
 	void PullNearbyToWhereItArrived();
 
 	/**
@@ -7225,6 +7270,12 @@ public:
 
 	/** One with a range is sent to where the player aims; one without comes up at the player's feet. */
 	virtual bool AimsItsArea() const override { return Params.RangeCm > 0.0f || ThrownCm() > 0.0f; }
+
+	/** What a summon a row gives an arrival blow bursts in is an area (Summon Imp). See the base. */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const override
+	{
+		return DamagePercentOverride <= 0.0f && ArrivalDamagePercent() > 0.0f;
+	}
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,
@@ -7854,8 +7905,10 @@ public:
 	/**
 	 * What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. One
 	 * GADGET of the set, and one of the set's first kind where it holds none: the figure the skill's pop-up names.
+	 *
+	 * @param Self  for whom, or null for the skill's own holder. The skill screen prices a skill nobody holds and names one.
 	 */
-	float FervourReserveOfOne() const;
+	float FervourReserveOfOne(const AActor* Self = nullptr) const;
 
 	/**
 	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a
@@ -8046,6 +8099,9 @@ public:
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
 						   const FGameplayAbilityActorInfo* ActorInfo,
 						   FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+
+	/** One with no duration, no cooldown and no price of its own is only switched on. See the base. */
+	virtual bool OnlySwitchesOn() const override;
 
 	/** Whether this aura, switched on, would hold a reservation: toggled, and its slot reserves something. */
 	bool Reserves(const UAbilitySystemComponent* AbilitySystem) const;
@@ -8754,7 +8810,7 @@ public:
 	 */
 	static const TCHAR* DebuffBurnTicksSplashPercentStat;
 
-	/** The sentence's "within 3 meters". */
+	/** The sentence's "within 3 meters", before the area of effect the hex was laid with (`FSplashingHex::WithinCm`). */
 	static constexpr float BurnTickSplashWithinCm = 300.0f;
 
 	/** The percent of a burn tick a row's `DebuffBurnTicksSplashPercentStat` splashes: 0 without one. */
