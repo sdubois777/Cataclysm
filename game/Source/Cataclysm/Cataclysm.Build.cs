@@ -124,8 +124,10 @@ public class Cataclysm : ModuleRules
 			"CascadeRuntime",
 
 			// A character's body parts, asked by a search with the engine's own shape tests: `CataclysmBodyParts`, issue
-			// #3032. Private for Niagara's reason above: its header names no type of either.
+			// #3032. Private for Niagara's reason above: its header names no type of them. ChaosCore holds the boxes that the
+			// shapes are made of; without it the editor's build compiles and does not link.
 			"Chaos",
+			"ChaosCore",
 			"PhysicsCore",
 		});
 	}
