@@ -4,7 +4,9 @@ THE OWNER, 2026-10-16, VERBATIM: "Oh I should be more clear. War quest dungeons
 WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and
 "I really thought you would have picked horde for dead rising... as the whole
 undead zombie swarm thing kinda makes sense there. I assumed hell on earth would
-be Elite." The mapping is `TuningConfig.QUEST_SUBTYPE_BY_CATACLYSM`; Ascendant and
+be Elite." DEMONIC'S IS SACRIFICIAL SINCE ISSUE #3028: the owner, 2026-12-02, "I think
+instead they should just be sacrificial dungeons. Same effect, less overwhelming on
+low tiers." The mapping is `TuningConfig.QUEST_SUBTYPE_BY_CATACLYSM`; Ascendant and
 Hollow are new names whose rules come later. A War Quest dungeon re-draws its city
 away from a besieged one (ruled by the coordinating session the same day).
 
@@ -18,7 +20,7 @@ from cataclysm_sim.config import TREE_NONE, CityTier, DungeonType, TuningConfig
 from cataclysm_sim.engine import Simulation
 from cataclysm_sim.patterns import PATTERNS
 
-MAPPING = {"War": "Siege", "Death": "Horde", "Demonic": "Elite", "Pestilence": "Timed",
+MAPPING = {"War": "Siege", "Death": "Horde", "Demonic": "Sacrificial", "Pestilence": "Timed",
            "Famine": "Sacrificial", "Chaos": "Volatile", "Celestial": "Ascendant", "Void": "Hollow"}
 
 

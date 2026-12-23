@@ -3162,7 +3162,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 
 				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one Gatekeeper the population places there (at the exit, at
 				// most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At the Boss rung since issue #3047, as every floor's boss. Issue #51
-				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Elite, never a Horde, and a Horde floor has no
+				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Sacrificial, never a Horde, and a Horde floor has no
 				// stairs to seal.
 				if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsARift() && IsOnTheLastFloor())
 				{

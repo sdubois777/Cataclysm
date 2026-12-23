@@ -3209,9 +3209,9 @@ def test_every_dungeon_a_tier_one_campaign_clears_on_this_ring_is_won_with_healt
     from cataclysm_sim import enemy_stats as es
 
     failed = []
-    # A RIFT IS LEFT OUT, since issue #51 slice B2: the owner made it harder on purpose ("Keep it spicy", eight dungeon
-    # modifiers, "(b) 8 modifiers only (Recommended)"), so a ring's figure is not fitted to it, or every ordinary dungeon
-    # on the ring would be made easier to make it survivable. With the model's Rifts on, 4 of these campaigns' Bulwark
+    # A RIFT IS LEFT OUT, since issue #51 slice B2: the owner made it harder on purpose (eight dungeon modifiers then, a
+    # Sacrificial dungeon's two at tier 1 since issue #3028), so a ring's figure is not fitted to it, or every ordinary
+    # dungeon on the ring would be made easier to make it survivable. With eight modifiers, 4 of these campaigns' Bulwark
     # and Sanctuary clears were Rifts lost or won under 10% health (seed 12, levels 8 to 11). RULED BY THE
     # COORDINATING SESSION ON 2026-11-24: "the guard fits ordinary content, and softening Rifts or lowering the rings
     # would undo a ruling or make every ordinary dungeon easier". `test_the_campaigns_clear_rifts_and_the_guard_leaves_
@@ -3230,12 +3230,12 @@ def test_every_dungeon_a_tier_one_campaign_clears_on_this_ring_is_won_with_healt
 def test_the_campaigns_clear_rifts_and_the_guard_leaves_them_out(clears) -> None:
     """The ring guard above leaves Rifts out (its comment says why). This holds that the campaigns do clear Rifts on the
     inner rings, so leaving them out is a choice and not a check over nothing, and that what is left out is Rifts
-    alone: four floors, Elite, as the owner ruled."""
+    alone: four floors, Sacrificial, as the owner ruled."""
     rifts = [c for c in clears if c.is_rift]
     inner = [c for c in rifts if c.ring in ("Bulwark", "Sanctuary")]
     assert inner, "no campaign cleared a Rift on a Bulwark or a Sanctuary, so the guard leaves out nothing there"
-    assert all((c.dungeon_type, c.subtype, c.floors) == ("Quest", "Elite", 4) for c in rifts), (
-        "a clear marked as a Rift is not a four-floor Elite Quest dungeon")
+    assert all((c.dungeon_type, c.subtype, c.floors) == ("Quest", "Sacrificial", 4) for c in rifts), (
+        "a clear marked as a Rift is not a four-floor Sacrificial Quest dungeon")
 
 
 def test_control_the_bulwarks_clears_are_lost_at_four_times_an_outposts_figure(

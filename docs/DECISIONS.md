@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Demonic's rifts are Sacrificial dungeons: two modifiers a difficulty tier in place of always eight, and a boss on the last floor only
+
+**SAID FIRST.** Nobody has played it. **Above difficulty tier 4 a rift now carries MORE than eight modifiers**: 10 at tier 5, 16 at tier 8. The
+simulation's figures for rifts of 2026-11-24 were measured with eight and not again since, except the walks: over 10,000 campaigns at tier 1 the
+middle walk to an Outpost, a Bulwark, a Sanctuary and the Pillar is 6, 15, 4 and 125 days, as it was, and the middle campaign lasts 165 days where it
+lasted 163.5.
+
+**The owner, 2026-12-02, issue [#3028](https://github.com/sdubois777/Cataclysm/issues/3028), verbatim:** "I know we just changed demonic rifts to
+always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." This REPLACES
+the owner's rulings of 2026-11-24, "Rifts always have 8 dungeon modifiers" and "(b) 8 modifiers only", and for Demonic the one of 2026-10-16, "I
+assumed hell on earth would be Elite".
+
+| Difficulty tier | Modifiers until now | Modifiers now |
+| :-- | :-- | :-- |
+| 1 | 8 | 2 |
+| 2 | 8 | 4 |
+| 4 | 8 | 8 |
+| 8 | 8 | 16 |
+
+**What follows from the sub-type:**
+- **A rift has one boss, at the last floor's exit.** As an Elite dungeon it had one on every floor. On floors 1 to 3 the altar alone seals the stairs.
+- **Its floors count 0.2 for the sub-type in the enemies' strength**, where Elite counts 0.15.
+- **A sealed rift strengthens a Cataclysm's boss as a Sacrificial dungeon does**, by damage, where an Elite one did by health.
+- **Famine's Quest dungeons are Sacrificial too.** Nothing tells the two apart by the sub-type: a rift is a Quest dungeon that Demonic sent.
+- **Nothing lets a player shed the extra modifiers yet**, for a rift as for any Sacrificial dungeon (issue #41).
+
+**What stays:** four floors, one altar on each, the timer, where it opens and what it sends; and no Demonic Guide at tier 1, a wish of its own.
+
+**A saved run with a rift in it loads.** A rift that already stands keeps the sub-type Elite and its eight modifiers until it is sealed, because both are
+saved with the dungeon and a load draws neither again. Every rift that opens afterwards is Sacrificial. The save's version does not change.
+
+**Out of the code with it:** `UCataclysmDungeonModifierRules::RiftModifierCount` and the model's `rift_modifiers`. In the game every dungeon that is no rift
+draws the modifiers it drew before in a run with the same seed: a rift still takes one draw a tier from the run's shared stream, and draws its own from
+its own. In the model a campaign that faces Demonic differs from its first rift on.
+
+---
+
 ## 2026-12-23 — "First hit" means one thing everywhere, area of effect enlarges every area of a skill, the skill screen prices a skill without an engine error, and a worn trap is worn again after loading, and switching on an aura is no use of a skill
 
 **SAID FIRST.** Nobody has played it. The ruling on the first hit is the coordinating session's; the rules marked as judgements are the bug
@@ -51414,8 +51451,8 @@ Each is the owner's chosen option or words, verbatim, from issue #51 (comment 71
 | A death in one | "Every death, no gap (Recommended)" | An ordinary surge at once, no least-interval brake |
 | Its depth | "let's make them 4 floors?" | Exactly four floors, whatever a city's floor upgrades or the tree would add |
 | Its timer | "Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter." | The ordinary Quest timer for four floors |
-| Its modifiers | "Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy" | Eight, whatever the tier, drawn as any dungeon's are, no repeats |
-| Its difficulty | "(b) 8 modifiers only (Recommended)" | The eight modifiers are all of it: its floors are an ordinary four-floor dungeon's |
+| Its modifiers. **REPLACED 2026-12-23** | "Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy" | Until then eight; now a Sacrificial dungeon's, two a tier. Eight, whatever the tier, drawn as any dungeon's are, no repeats |
+| Its difficulty. **REPLACED 2026-12-23** | "(b) 8 modifiers only (Recommended)" | The eight modifiers are all of it: its floors are an ordinary four-floor dungeon's |
 | A limit on sending | "No limit" | None: a Rift sends whatever of its dungeons still stand |
 
 ### Judgements of this slice, each labelled where it is written
@@ -52243,6 +52280,9 @@ every variable read, so none should stop the build on an unused variable.
 ---
 
 ## 2026-11-24 — A Rift's four altars: each of a Rift's floors holds an altar that seals its stairs until it falls, and the Rift is sealed when the last altar and its boss have fallen (#51, slice B1)
+
+**IN PART REPLACED 2026-12-23 (issue #3028): a Rift is a Sacrificial dungeon, so it has one boss, on its last floor, and no boss at the exits of
+floors 1 to 3. The altars stay as they are here.**
 
 **Said first:**
 

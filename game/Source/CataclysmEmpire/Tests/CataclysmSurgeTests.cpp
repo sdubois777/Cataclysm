@@ -4330,7 +4330,7 @@ bool FCataclysmSurgeQuestSubTypeForTest::RunTest(const FString& Parameters)
 
 	const FPairing Fixed[] = {
 		{ ECataclysmType::Death,		ECataclysmDungeonSubType::Horde },
-		{ ECataclysmType::Demonic,		ECataclysmDungeonSubType::Elite },
+		{ ECataclysmType::Demonic,		ECataclysmDungeonSubType::Sacrificial },
 		{ ECataclysmType::Pestilence,	ECataclysmDungeonSubType::Timed },
 		{ ECataclysmType::Famine,		ECataclysmDungeonSubType::Sacrificial },
 		{ ECataclysmType::Chaos,		ECataclysmDungeonSubType::Volatile },
@@ -4587,7 +4587,7 @@ bool FCataclysmSurgeQuestSubTypeRunTest::RunTest(const FString& Parameters)
 
 	TMap<ECataclysmType, ECataclysmDungeonSubType> Expected;
 	Expected.Add(ECataclysmType::Death, ECataclysmDungeonSubType::Horde);
-	Expected.Add(ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite);
+	Expected.Add(ECataclysmType::Demonic, ECataclysmDungeonSubType::Sacrificial);
 	Expected.Add(ECataclysmType::Pestilence, ECataclysmDungeonSubType::Timed);
 	Expected.Add(ECataclysmType::Famine, ECataclysmDungeonSubType::Sacrificial);
 	Expected.Add(ECataclysmType::Chaos, ECataclysmDungeonSubType::Volatile);

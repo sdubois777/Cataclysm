@@ -631,8 +631,12 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * Demonic's quest objectives, as it counts any Quest dungeon.
 	 *
 	 * BY ITS SENDER, NOT ITS SUB-TYPE, unlike `IsHollow` and `IsAscendant`, whose sub-types only their own Cataclysm's
-	 * Quest dungeons carry. A Rift's sub-type is Elite (`UCataclysmSurgeScheduler::QuestSubTypeFor`), and an ordinary
-	 * dungeon can roll Elite, so the sub-type cannot say which Elite dungeons are Rifts.
+	 * Quest dungeons carry. A Rift's sub-type is Sacrificial (`UCataclysmSurgeScheduler::QuestSubTypeFor`) since
+	 * issue #3028, the owner, 2026-12-02: "they should just be sacrificial dungeons". An ordinary dungeon can roll
+	 * Sacrificial and Famine's Quest dungeons are Sacrificial, so the sub-type cannot say which of them are Rifts.
+	 *
+	 * A RIFT SAVED BEFORE THAT IS ELITE WITH EIGHT MODIFIERS, AND STAYS SO UNTIL IT IS SEALED: both are saved on the
+	 * dungeon and a load draws neither again.
 	 *
 	 * ONE DEFINITION FOR BOTH HALVES OF HELL ON EARTH: `ACataclysmDungeonGameMode::IsARift` asks this of the dungeon
 	 * being walked (the four altars, slice B1), and the map's Rifts (slice B2) are the dungeons answering true here.
@@ -2214,8 +2218,8 @@ public:
 	//
 	// THE OWNER'S RULINGS OF 2026-11-24, on issue #51, each verbatim: "Rift = Quest dungeon (Recommended)", "Anywhere
 	// but the Pillar (Recommended)", "Every death, no gap (Recommended)", "let's make them 4 floors?", "Keep the short
-	// timer for rifts", the eight modifiers (`UCataclysmDungeonModifierRules::RiftModifierCount` quotes that ruling), "No
-	// limit" and "(b) 8 modifiers only (Recommended)".
+	// timer for rifts" and "No limit". Its eight modifiers of that day were replaced on 2026-12-02 (issue #3028): it is a
+	// Sacrificial dungeon and carries two a tier, as any of them does.
 	// A Rift is `FCataclysmDungeon::IsARift`: a Quest dungeon Demonic sent. `sim/cataclysm_sim/engine.py` holds the
 	// same rules (`Simulation.trigger_surge`, `_rift_spawns`, `_surge_for_a_rift_death`), and
 	// `tools/tests/test_demonic_rifts_port.py` holds the two halves equal.
@@ -2249,7 +2253,7 @@ public:
 	 * The seed of one of a Rift's draws: `CataclysmSeedMix::Mix` of the run's seed and the Rift's identifier, mixed
 	 * again with the draw. Never nought.
 	 *
-	 * **A RIFT TAKES NO NUMBER OFF THE STREAMS THE REST OF THE RUN DRAWS FROM.** Its city, its eight modifiers and
+	 * **A RIFT TAKES NO NUMBER OFF THE STREAMS THE REST OF THE RUN DRAWS FROM.** Its city, its modifiers and
 	 * every dungeon it sends come from streams made from this, so every other dungeon of a fixed-seed run rolls what it
 	 * rolled before Rifts existed, and nothing new is saved: the run's seed (`UCataclysmEmpireRun::
 	 * CorruptedStalkerSeed`, saved), the Rift's identifier and its `SpawnedDay` (saved on the dungeon) say all of it.

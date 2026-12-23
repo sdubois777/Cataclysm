@@ -784,7 +784,7 @@ class TuningConfig:
     QUEST_SUBTYPE_BY_CATACLYSM: dict[str, str] = field(default_factory=lambda: {
         "War": "Siege",
         "Death": "Horde",
-        "Demonic": "Elite",
+        "Demonic": "Sacrificial",  # Elite until issue #3028, below
         "Pestilence": "Timed",
         "Famine": "Sacrificial",
         "Chaos": "Volatile",
@@ -797,7 +797,8 @@ class TuningConfig:
     # THE OWNER'S RULINGS OF 2026-11-24, on issue #51 (comment 7149391315), each
     # the option they chose, verbatim:
     #   Q1 "Rift = Quest dungeon (Recommended)": a Rift IS a Demonic Quest
-    #      dungeon. Sealing one is one quest objective; it is Elite, hits its
+    #      dungeon. Sealing one is one quest objective; it is Sacrificial
+    #      (Elite until issue #3028), hits its
     #      city on its timer and moves when its city falls, as any Quest
     #      dungeon does.
     #   Q3/Q4 "Anywhere but the Pillar (Recommended)": it opens on any standing
@@ -814,11 +815,14 @@ class TuningConfig:
     # yes, but we determined they have 4 pillars the player needs to destroy.
     # So... let's make them 4 floors?", "Keep the short timer for rifts. It's
     # only fair, it has 4 floors. If you keep on top of them it wont matter.",
-    # "Also, I think we should make it so Rifts always have 8 dungeon modifiers.
-    # Keep it spicy", "No limit" and "(b) 8 modifiers only (Recommended)". So a
-    # Rift is exactly 4 floors, one altar on each, with the quest timer of 4
-    # floors, exactly 8 modifiers, and the enemies of an ordinary 4-floor
-    # dungeon; it sends with no limit on how many of its dungeons stand.
+    # and "No limit". So a Rift is exactly 4 floors, one altar on each, with the
+    # quest timer of 4 floors and the enemies of an ordinary 4-floor dungeon; it
+    # sends with no limit on how many of its dungeons stand.
+    #
+    # ITS MODIFIERS WERE ALWAYS EIGHT UNTIL ISSUE #3028. The owner, 2026-12-02,
+    # verbatim: "I think instead they should just be sacrificial dungeons. Same
+    # effect, less overwhelming on low tiers." So a Rift is a Sacrificial
+    # dungeon and carries two modifiers a tier, as every Sacrificial one does.
     #
     # THE RIFTS SHIP ON, IN THE SAME CHANGE AS THE GAME'S (slice B2), ruled by
     # the coordinating session on 2026-11-24 "so the model and the game agree".
@@ -850,9 +854,6 @@ class TuningConfig:
     #: own, as an ordinary dungeon of that many floors (False, ruled: "(b) 8
     #: modifiers only").
     rift_strength_from_quest_depth: bool = False
-    #: How many dungeon modifiers a Rift carries, whatever the tier; 0 carries
-    #: what any dungeon of the tier does (one a tier). 8, ruled above.
-    rift_modifiers: int = 8
     #: The highest difficulty tier at which a Rift never draws the Demonic
     #: Guide; above it a Rift draws it as any row. The owner, 2026-11-25,
     #: issue #51, verbatim: "Make demonic guide not spawn on the Rifts. It
