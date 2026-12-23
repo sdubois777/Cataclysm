@@ -29,6 +29,8 @@ def test_only_what_is_near_an_eye_shines(servants):
     said = servants.with_eyes(eyes())
     assert "float3(abs(P.x) - 3.200, P.y - 9.463, P.z - 169.775)" in said
     assert not any(word in said for word in ("SIDE", "AHEAD", "UP)"))
+    assert servants.SCALARS["Deep"] == 0.9
+    assert servants.SCALARS["Least"] == pytest.approx(1 / 3, abs=0.01)
     assert "float Eye = Near * smoothstep(0.55, 0.95, Told.z)" in said
 
 
