@@ -53,15 +53,15 @@ def black_skin(size=1.0):
     n = kit.Nodes("fine_black")
     open_, rim, throat, inside, cup, wet = (n.layer(k) for k in ("open", "rim", "throat", "inside", "cup", "wet"))
     fine, wide = n.noise(2.2 * size, 6, 0.65), n.noise(15 * size, 4, 0.55)
-    colour = n.mix((0.009, 0.007, 0.009), (0.032, 0.025, 0.030), n.fit(wide, 0.36, 0.66))
+    colour = n.mix((0.0075, 0.0075, 0.0090), (0.0265, 0.0262, 0.0300), n.fit(wide, 0.36, 0.66))
     # WHERE THE SKIN IS STRETCHED THIN it is a little greyer, so that a lip, a wart or a sucker's edge shows its shape.
-    colour = n.mix(colour, (0.060, 0.051, 0.058), n.math("MULTIPLY", rim, n.fit(fine, 0.34, 0.66, 0.15, 0.85)))
-    colour = n.mix(colour, (0.075, 0.064, 0.070), n.math("MULTIPLY", n.fit(open_, 0.86, 1.0), n.fit(fine, 0.56, 0.78, 0, 0.35)))
+    colour = n.mix(colour, (0.0530, 0.0530, 0.0590), n.math("MULTIPLY", rim, n.fit(fine, 0.34, 0.66, 0.15, 0.85)))
+    colour = n.mix(colour, (0.0660, 0.0660, 0.0710), n.math("MULTIPLY", n.fit(open_, 0.86, 1.0), n.fit(fine, 0.56, 0.78, 0, 0.35)))
     veins = n.math("MULTIPLY", n.fit(n.cells(10 * size), 0.032, 0.0), n.fit(n.noise(14 * size, 3), 0.53, 0.66))
     colour = n.mix(colour, (0.020, 0.006, 0.046), n.math("MULTIPLY", veins, 0.9))
     colour = n.mix(colour, (0.012, 0.005, 0.024), cup)
     # A SUCKER'S EDGE is the palest thing on an arm: it carries the arm on a dark floor.
-    colour = n.mix(colour, (0.150, 0.130, 0.128), n.math("MULTIPLY", n.layer("edge"), n.fit(fine, 0.32, 0.66, 0.35, 1.0)))
+    colour = n.mix(colour, (0.136, 0.133, 0.128), n.math("MULTIPLY", n.layer("edge"), n.fit(fine, 0.32, 0.66, 0.35, 1.0)))
     colour = n.mix(colour, (0.003, 0.002, 0.005), n.fit(open_, 0.62, 0.12))
     # IT IS WET ONLY IN PATCHES AND ON THE RIDGES, and dull between them: wet all over it looks like polished plastic.
     patches = n.fit(n.noise(26 * size, 4, 0.6, (1, 1, 1), 0.8), 0.50, 0.60)
@@ -69,7 +69,7 @@ def black_skin(size=1.0):
     rough = n.mix(n.fit(fine, 0.3, 0.7, 0.50, 0.74), n.fit(fine, 0.3, 0.7, 0.10, 0.24), shine)
     # In the corner of an eye the flesh is pale and wet.
     corner = n.layer("corner")
-    colour, rough = n.mix(colour, (0.105, 0.088, 0.100), n.math("MULTIPLY", corner, 0.7)), n.mix(rough, (0.07,) * 3, corner)
+    colour, rough = n.mix(colour, (0.0900, 0.0915, 0.0980), n.math("MULTIPLY", corner, 0.7)), n.mix(rough, (0.07,) * 3, corner)
     n.set(Base_Color=colour, Roughness=n.mix(rough, (0.70,) * 3, n.fit(open_, 0.55, 0.15)), Specular_IOR_Level=0.6)
     clouds = n.fit(n.noise(22 * size, 5, 0.6, (1, 1, 1), 1.5), 0.40, 0.66, 0.03, 1.0)
     glow = n.math("ADD", n.math("MULTIPLY", throat, clouds), n.math("MULTIPLY", n.math("MULTIPLY", veins, inside), 0.03))
@@ -83,8 +83,8 @@ def grip(wood=False):
     n = kit.Nodes("fine_grip")
     open_, rim, iron = n.layer("open"), n.layer("rim"), n.layer("iron")
     fine, wide = n.noise(0.35, 6, 0.65), n.noise(2.4, 4, 0.6)
-    leather = n.mix((0.030, 0.019, 0.013), (0.070, 0.042, 0.026), n.fit(wide, 0.36, 0.66))
-    leather = n.mix(leather, (0.135, 0.085, 0.052), n.math("MULTIPLY", rim, n.fit(fine, 0.35, 0.65, 0.2, 0.8)))
+    leather = n.mix((0.021, 0.015, 0.011), (0.050, 0.034, 0.023), n.fit(wide, 0.36, 0.66))
+    leather = n.mix(leather, (0.105, 0.074, 0.050), n.math("MULTIPLY", rim, n.fit(fine, 0.35, 0.65, 0.2, 0.8)))
     leather = n.mix((0.006, 0.004, 0.003), leather, n.fit(open_, 0.15, 0.75))
     if wood:
         grown = n.mix((0.022, 0.014, 0.009), (0.078, 0.047, 0.027), n.fit(wide, 0.34, 0.68))
@@ -112,7 +112,7 @@ def bone(light=1.0):
     edge = n.math("ADD", along, n.fit(ragged, 0.3, 0.7, -0.055, 0.055))
     share = n.fit(edge, 0.205, 0.225)
     colour = n.mix(n.mix((0.045, 0.024, 0.014), colour, 0.25), colour, n.fit(edge, 0.215, 0.30))
-    gum = n.mix((0.009, 0.007, 0.009), (0.034, 0.026, 0.031), n.fit(ragged, 0.36, 0.66))
+    gum = n.mix((0.0080, 0.0078, 0.0090), (0.0290, 0.0285, 0.0320), n.fit(ragged, 0.36, 0.66))
     wet = n.fit(n.noise(0.16, 3), 0.44, 0.58, 0.58, 0.14)
     n.set(Base_Color=n.mix(gum, colour, share), Roughness=n.mix(wet, n.fit(streaks, 0.3, 0.7, 0.30, 0.55), share), Emission_Strength=0.0)
     n.set(Normal=n.bump(streaks, 0.010, n.bump(share, -0.020)))
@@ -132,14 +132,16 @@ def eyeball():
     # THE IRIS RUNS OUT unevenly into the white.
     ragged = n.math("ADD", r, n.fit(fibre, 0.3, 0.75, 0.022, -0.022))
     inside = n.fit(ragged, edge + 0.03, edge - 0.03)
-    iris = n.mix((0.010, 0.005, 0.024), (0.155, 0.098, 0.245), n.fit(fibre, 0.38, 0.74))
+    iris = n.mix((0.010, 0.005, 0.024), (0.115, 0.076, 0.185), n.fit(fibre, 0.38, 0.74))
     # DARK AT ITS RIM; a paler, greyer ring lies round the slit.
-    iris = n.mix(iris, (0.20, 0.165, 0.215), n.math("MULTIPLY", n.fit(r, edge * 0.55, edge * 0.20), n.fit(fibre, 0.42, 0.72, 0.0, 0.6)))
+    iris = n.mix(iris, (0.150, 0.132, 0.165), n.math("MULTIPLY", n.fit(r, edge * 0.55, edge * 0.20), n.fit(fibre, 0.42, 0.72, 0.0, 0.6)))
     iris = n.mix(iris, (0.003, 0.002, 0.008), n.fit(ragged, edge * 0.58, edge * 0.95))
     colour = n.mix(n.mix(white, iris, inside), (0.001, 0.001, 0.001), n.fit(slit, 1.10, 0.92))
     n.set(Base_Color=colour, Roughness=n.fit(fine, 0.3, 0.7, 0.05, 0.13), Emission_Color=(1, 1, 1))
+    # A WET FILM lies unevenly over the ball, so a lamp is mirrored as a few small, bent pieces and not as a disc.
+    n.set(Normal=n.bump(n.noise(0.24, 2, 0.5, (1, 1, 0.55), 0.6), 0.030, n.bump(fine, 0.003)))
     # THE LIGHT comes from round the slit and gets lost long before the iris's edge.
-    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.5), n.fit(r, edge * 0.90, edge * 0.15, 0.0, 0.34))
+    bright = n.math("MULTIPLY", n.fit(slit, 0.95, 1.5), n.fit(r, edge * 0.90, edge * 0.15, 0.0, 0.17))
     bright = n.math("MULTIPLY", bright, n.fit(fibre, 0.45, 0.76, 0.05, 1.0))
     n.set(Emission_Strength=n.math("MULTIPLY", inside, n.math("MULTIPLY", bright, n.fit(fine, 0.3, 0.7, 0.75, 1.0))))
     return n.material
@@ -149,7 +151,7 @@ def film():
     """The thin second lid: dull grey-violet skin with vessels in it."""
     n = kit.Nodes("fine_film")
     veins, fine = n.layer("vein"), n.noise(0.10, 5)
-    colour = n.mix((0.085, 0.074, 0.092), (0.150, 0.132, 0.140), n.fit(fine, 0.34, 0.66))
+    colour = n.mix((0.076, 0.076, 0.088), (0.134, 0.134, 0.138), n.fit(fine, 0.34, 0.66))
     n.set(Base_Color=n.mix(colour, (0.022, 0.009, 0.034), n.math("MULTIPLY", veins, 0.85)), Roughness=n.fit(fine, 0.3, 0.7, 0.12, 0.30), Emission_Strength=0.0)
     return n.material
 
@@ -161,6 +163,7 @@ def light_thing(name, one: shapes.Body, corners=None):
     thing = kit.new_mesh(name, one.open if corners is None else corners, one.faces)
     layer = thing.data.uv_layers.new(name="UVMap")
     layer.uv.foreach_set("vector", np.array([p for face in one.places for p in face], np.float32).ravel())
+    kit.paint(thing, "Depth", one.fold)
     return thing
 
 
@@ -282,7 +285,8 @@ def worn(folder, glow=1.7, edge=0.02):
     n.put(back.inputs[2], way[2])
     normal = n.tree.nodes.new("ShaderNodeNormalMap")
     n.put(normal.inputs["Color"], back.outputs[0])
-    n.set(Base_Color=n.mix((0, 0, 0), made["colour"], n.fit(rest[1], 0.0, 0.8, 0.25, 1)), Roughness=rest[0], Normal=normal.outputs[0], Specular_IOR_Level=0.6)
+    colour = n.mix(made["colour"], (0, 0, 0), n.math("MULTIPLY", n.layer("Depth"), 0.9))
+    n.set(Base_Color=n.mix((0, 0, 0), colour, n.fit(rest[1], 0.0, 0.8, 0.25, 1)), Roughness=rest[0], Normal=normal.outputs[0], Specular_IOR_Level=0.6)
     facing = n.tree.nodes.new("ShaderNodeLayerWeight")
     n.put(facing.inputs["Blend"], 0.5)
     n.put(facing.inputs["Normal"], normal.outputs[0])

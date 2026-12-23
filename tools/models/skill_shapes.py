@@ -365,14 +365,14 @@ def fine_ball(around=720, down=420):
 def _vessels(p, down):
     """Dark vessels over the white of an eye: they come from behind, wander, fork, get thinner and end before the iris."""
     rng, lines = np.random.default_rng(77), []
-    todo = [(np.radians(112), 2 * np.pi * (k + rng.uniform(-0.35, 0.35)) / 15, rng.uniform(0.030, 0.052), rng.uniform(-0.3, 0.3)) for k in range(15)]
+    todo = [(np.radians(112), 2 * np.pi * (k + rng.uniform(-0.35, 0.35)) / 21, rng.uniform(0.030, 0.052), rng.uniform(-0.3, 0.3)) for k in range(21)]
     while todo:
         b, a, thick, slope = todo.pop()
-        end = np.radians(rng.uniform(IRIS + 2, IRIS + 26))
+        end = np.radians(rng.uniform(IRIS + 2, IRIS + 14))
         while b > end and thick > 0.007:
             lines.append((b, a, thick))
             slope = 0.86 * slope + rng.normal(0, 0.34)
-            b, a, thick = b - 0.012, a + 0.012 * slope / np.sin(b), thick * 0.988
+            b, a, thick = b - 0.012, a + 0.012 * slope / np.sin(b), thick * 0.9925
             if rng.random() < 0.030 and len(lines) < 5000:
                 todo.append((b, a, thick * 0.72, slope + rng.choice((-1.3, 1.3))))
                 thick *= 0.85
@@ -407,6 +407,14 @@ def turned(out, bend):
 
 
 STOPS = {4: (0.0, 0.12, 0.23, 0.62), 3: (0.04, 0.20, 0.62), 2: (0.07, 0.40)}
+
+
+def grown_out(corners):
+    """A tooth that comes straight out of a shaft: its gum is only a little thicker than its bone, without a broad foot."""
+    out, low = corners.copy(), corners[:, 2] < 0.215
+    r = np.linalg.norm(out[low, :2], axis=1, keepdims=True)
+    out[low, :2] *= np.minimum(1, (0.150 - 0.10 * np.abs(out[low, 2:3] - 0.12)) / r)
+    return out
 
 
 def _broken(corners, sides, at, rng):
@@ -652,17 +660,18 @@ CLAW = 0.08  # which share of the lash is claw
 
 def lash(seed: int, long=ARM_LONG, sides=7, rows=44) -> Body:
     """The Void's whip: a thin arm, straight along +Z like the others, with a claw of bone as its last part."""
-    skin = arm(seed, long * (1 - CLAW), 0.24, sides, rows)
+    skin = arm(seed, long * (1 - CLAW), 0.31, sides, rows)
     # IT DOES NOT RUN OUT TO A POINT but ends as thick as the claw's root, in a small swelling round it.
     t = skin.along
     middle = _middles(skin, sides)
     round_ = skin.open[:, :2] - middle
     round_ /= np.maximum(np.linalg.norm(round_, axis=1, keepdims=True), 1e-9)
     own = np.linalg.norm(skin.open[:, :2] - middle, axis=1)
-    thick = np.maximum(own, 1.05 + 0.95 * np.exp(-(((t - 0.975) / 0.022) ** 2)) - 0.5 * step(t, 0.985, 1.0))
+    thick = np.maximum(own, 1.30 + 1.15 * np.exp(-(((t - 0.975) / 0.022) ** 2)) - 0.5 * step(t, 0.985, 1.0))
     skin.open[:, :2] = middle + round_ * thick[:, None]
     skin.shut, skin.along = skin.open, t * (1 - CLAW)
     corners, faces, spots = tooth(6, (0, 0.12, 0.3, 0.5, 0.7, 0.87))
+    corners = grown_out(corners)
     size = long * CLAW * 1.12
     # THE CLAW HOOKS toward the suckers' side, more than a tooth does.
     hook = np.stack((corners[:, 1] + 0.30 * corners[:, 2] ** 2.2, -corners[:, 0], corners[:, 2]), 1) * (size, size, size)
@@ -1105,11 +1114,11 @@ def large_eye(seed: int, size=39.0, hangs=True) -> Body:
         # THEY COME OUT OF THE BACK, close together, and none from the side that is seen: at the side they looked like legs.
         turn, back = 2.4 * k + rng.uniform(-0.4, 0.4), np.radians(180 - 48 * np.sqrt((k + 0.5) / 19))
         way = np.array((np.cos(back), np.sin(back) * np.cos(turn), np.sin(back) * np.sin(turn)))
-        long = size * (0.7 + 2.6 * rng.random() ** 1.5)
+        long = size * (1.0 + 2.6 * rng.random() ** 1.5)
         one = strand(rng, long, rng.uniform(0.10, 0.20) * size)
         laid = way * size * 1.02 + one.open @ turned(way + (-0.5, 0, 0), rng.normal(size=3)).T
         # THEY HANG DOWN and trail behind.
-        laid[:, 2] -= 0.42 * long * one.along**1.6
+        laid[:, 2] -= 0.70 * long * one.along**1.5
         laid[:, 0] -= 0.30 * long * one.along**1.3
         one.open = one.shut = laid
         parts.append(one)
@@ -1171,7 +1180,7 @@ def necked_mouth(seed: int, size=0.62) -> Body:
 def _neck_thickness(share, seed=1, size=0.62):
     p = np.random.default_rng(seed + 80).uniform(0, 6.28, 2)
     knots = 1 + 0.10 * np.sin(share * 21 + p[0]) + 0.06 * np.sin(share * 47 + p[1])
-    return size * (17 + 13 * step(share, 0.75, 1.0) + 9 * np.exp(-share / 0.06)) * knots
+    return size * (17 + 20 * step(share, 0.76, 1.02) + 9 * np.exp(-share / 0.06)) * knots
 
 
 def fine_neck(around=360, down=2200):
@@ -1244,10 +1253,11 @@ def spear(seed: int, sides=7) -> Body:
     # NOT A TURNED POLE: it goes aside a little, has knots, and swells where the bone comes out of it.
     middle = np.stack((x, 1.3 * np.sin(x / 31 + p[0]) + 0.5 * np.sin(x / 11 + p[1]), 1.1 * np.sin(x / 37 + p[2]) + 0.4 * np.sin(x / 13 + p[3])), 1)
     a = 2 * np.pi * np.arange(sides) / sides
-    thick = 2.1 * (1 + 0.14 * np.sin(x / 6.1 + p[4])) + 2.3 * step(x, 22, 52) * (1 - 0.35 * step(x, 58, 66)) - 1.7 * (1 - step(x, SPEAR_FROM, SPEAR_FROM + 22))
+    thick = 2.1 * (1 + 0.14 * np.sin(x / 6.1 + p[4])) + 2.7 * step(x, 14, 48) * (1 - 0.25 * step(x, 58, 66)) - 1.7 * (1 - step(x, SPEAR_FROM, SPEAR_FROM + 22))
     thick = thick[:, None] * (1 + 0.20 * np.cos(2 * (a[None] - x[:, None] / 19)))
     parts = [_hose(middle, thick, sides, 1.0)]
     corners, faces, spots = tooth(6, (0.0, 0.06, 0.12, 0.23, 0.45, 0.7, 0.9))
+    corners = grown_out(corners)
     long = (SPEAR_TO - middle[-1, 0]) / (1 - SUNK)
     parts.append(_stand(_bone(corners, faces, spots, "tooth_1", long, 0.72), middle[-1] - (long * SUNK, 0, 0), (1, 0, 0), (0, 0.3, -1)))
     # THE HOOKS stand round the front part, each a different length; they let the spear in and not out again.
@@ -1256,13 +1266,14 @@ def spear(seed: int, sides=7) -> Body:
         turn = 2.4 * k + rng.uniform(-0.35, 0.35)
         out = np.array((0.0, np.cos(turn), np.sin(turn)))
         root = np.array([np.interp(at, x, middle[:, i]) for i in range(3)]) + out * 1.4
-        corners, faces, spots = tooth(4, STOPS[4])
+        corners, faces, spots = tooth(4, (0.0, 0.12, 0.23, 0.42, 0.62, 0.82))
+        corners = grown_out(corners)
         # A HOOK bends more than a tooth.
-        corners[:, 1] += 0.34 * corners[:, 2] ** 2.2
-        size = rng.uniform(13, 23) * (1 - 0.045 * k)
+        corners[:, 1] += 0.42 * corners[:, 2] ** 2.2
+        size = rng.uniform(16, 26) * (1 - 0.040 * k)
         if k == 5:
             corners = _broken(corners, 4, 0.55, rng)
-        parts.append(_stand(_bone(corners, faces, spots, f"tooth_{1 + k % 2}", size), root, out + (0.45, 0, 0), (-1, 0, 0)))
+        parts.append(_stand(_bone(corners, faces, spots, f"tooth_{1 + k % 2}", size), root, out + (-0.30, 0, 0), (-1, 0, 0)))
     return join(parts)
 
 
@@ -1307,19 +1318,19 @@ MOON_WIDE, MOON_EYE = 200.0, 88.0  # the moon's radius, and the radius of the ba
 def _moon_holes(seed):
     """Where the holes are, as directions, how wide in degrees and how deep in shares of the radius. None lies under the eye."""
     rng, made = np.random.default_rng(seed + 1700), []
-    for wide in (*rng.uniform(17, 23, 6), *rng.uniform(10, 15, 14), *rng.uniform(6.5, 9, 26)):
+    for wide in (*rng.uniform(19, 26, 7), *rng.uniform(12, 16, 13), *rng.uniform(8, 10, 22)):
         for _ in range(200):
             way = rng.normal(size=3)
             way /= np.linalg.norm(way)
             if np.degrees(np.arccos(way[0])) > 44 + wide and all(np.degrees(np.arccos(np.clip(way @ w, -1, 1))) > (wide + other) * 1.12 for w, other, _ in made):
-                made.append((way, wide, rng.uniform(0.5, 0.95) * np.sin(np.radians(wide))))
+                made.append((way, wide, rng.uniform(0.9, 1.4) * np.sin(np.radians(wide))))
                 break
     return made
 
 
-def moon(seed: int, across=15) -> Body:
+def moon(seed: int, across=14) -> Body:
     """Fallen Moon: a black ball full of holes. Its one eye looks along +X and blinks and looks about like the large eye."""
-    x0, y0, wide, high = BOXES["neck"]
+    x0, y0, wide, high = BOXES["mouth"]
     line = np.tan(np.linspace(-np.pi / 4, np.pi / 4, across + 1))
     u, v = (g.ravel() for g in np.meshgrid(line, line, indexing="ij"))
     ways, faces, places, first = [], [], [], 0
@@ -1332,10 +1343,10 @@ def moon(seed: int, across=15) -> Body:
                 for j in range(across):
                     k = first + i * (across + 1) + j
                     faces.append((k, k + across + 1, k + across + 2, k + 1))
-                    # THE PICTURE LIES THREE TIMES across each side, to and fro, so that no seam shows in it.
-                    spot = [(g / across, h / across * 3) for g, h in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
-                    row = j * 3 // across
-                    places.append(tuple((x0 + wide * (0.02 + 0.96 * g), y0 + high * (0.05 + 0.90 * (h - row if row % 2 == 0 else row + 1 - h))) for g, h in spot))
+                    # THE SKIN is that of the large mouth's outside, half its round on each side of the ball and twice across, to and fro.
+                    spot = [(g / across, h / across * 2) for g, h in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+                    row, half = j * 2 // across, 0.25 * (axis + (sign > 0)) % 0.5
+                    places.append(tuple((x0 + wide * (0.01 + half + 0.48 * g), y0 + high * (0.64 + 0.33 * (h - row if row == 0 else 2 - h))) for g, h in spot))
             first += len(u)
     way = np.vstack(ways)
     holes = _moon_holes(seed)
@@ -1351,7 +1362,7 @@ def moon(seed: int, across=15) -> Body:
     height, deep = 1 + 0.045 * noise(way * 100, 55, seed) + 0.018 * noise(way * 100, 21, seed + 1), np.zeros(len(way))
     for middle, broad, down in holes:
         far = np.degrees(np.arccos(np.clip(way @ middle, -1, 1))) / broad
-        inside = 1 - step(far, 0.55, 1.0)
+        inside = 1 - step(far, 0.70, 1.02)
         height += 0.030 * np.exp(-(((far - 1.12) / 0.16) ** 2)) - down * inside
         deep = np.maximum(deep, inside)
     # A HOLLOW FOR THE EYE, with its edge heaped up.

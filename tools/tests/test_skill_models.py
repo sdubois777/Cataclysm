@@ -314,8 +314,8 @@ def test_the_moon_is_a_closed_ball_of_four_metres_that_faces_outward_on_every_si
     one = shapes.moon(seed)
     skin = (one.part == 0) & (one.phase == 0) & (np.linalg.norm(one.open, axis=1) > 0)
     assert 390 < np.ptp(one.open[:, 1]) < 440 and 390 < np.ptp(one.open[:, 2]) < 440
-    moon = [f for f in one.faces if len(f) == 4 and max(f) < 6 * 15 * 15 + 2 and all(skin[list(f)])]
-    assert len(moon) == 6 * 15 * 15
+    moon = [f for f in one.faces if len(f) == 4 and max(f) < 6 * 14 * 14 + 2 and all(skin[list(f)])]
+    assert len(moon) == 6 * 14 * 14
     edges = {}
     for f in moon:
         for a, b in zip(f, (*f[1:], f[0]), strict=True):
@@ -328,19 +328,19 @@ def test_the_moons_eye_stands_out_of_the_moon_and_its_skin_does_not_move_with_th
     one = shapes.moon(1)
     ball = one.open[one.part == 1]
     assert ball[:, 0].max() > one.open[(one.part == 0)][:, 0].max() - 25
-    skin = slice(0, 6 * 15 * 15 + 2)  # the moon itself; the flesh round the eye goes a little with the lids
+    skin = slice(0, 6 * 14 * 14 + 2)  # the moon itself; the flesh round the eye goes a little with the lids
     assert np.allclose(one.at(0.0)[skin], one.open[skin])
 
 
 def test_the_spears_hooks_point_backwards():
     one = shapes.spear(1)
     first = 26 * 7 + 7 * 6 + 1  # after the shaft and the point
-    count = 4 * 4 + 1
+    count = 4 * 6 + 1
     hooks = [one.open[first + k * count : first + (k + 1) * count] for k in range(9)]
     assert first + 9 * count == len(one.open)
-    for hook in hooks:
+    for k, hook in enumerate(hooks):
         assert np.hypot(*hook[-1][1:]) > np.hypot(*hook[:4].mean(0)[1:]) + 3
-        assert hook[-1][0] < hook[8:12].mean(0)[0] + 1.5
+        assert hook[-1][0] < hook[8:12].mean(0)[0] - (1 if k == 5 else 3)  # the sixth is broken off, so it bends less
 
 
 def test_the_teeth_of_a_holes_edge_hide_below_the_floor_and_bite_over_the_hole():
