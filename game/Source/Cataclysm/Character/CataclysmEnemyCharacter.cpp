@@ -1683,14 +1683,16 @@ float ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows() const
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	if (UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")))
-	{
-		return CommanderMultiplier() * (bWalkSpeedFollowsACommander ? 1.0f : WraithMultiplier()) * Raised;
-	}
+	const float Raises =
+		SpeedRaisesWithWraithFactor(bWalkSpeedFollowsACommander ? 1.0f : WraithMultiplier()) * Raised;
 	const float Reduced = 1.0f
 		- FMath::Clamp(Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementReduced) : 0.0f,
 					   0.0f, 99.0f) / 100.0f;
-	return WalkSpeedMultiplier() * AilmentWalkMultiplier() * Reduced * Raised;
+	const float Slows = SpeedSlows() * AilmentWalkMultiplier() * Reduced;
+
+	// THE IMMUNITY IS ASKED FOR ONLY WHEN SOMETHING SLOWS IT. Issue #3032. This runs in every frame for every creature, and
+	// that question searches its stats up to four times and walks its abilities. With no slow the answer changes nothing.
+	return Slows >= 1.0f || UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")) ? Raises : Raises * Slows;
 }
 
 void ACataclysmEnemyCharacter::RefreshWalkSpeed()

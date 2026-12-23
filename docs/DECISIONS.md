@@ -2,6 +2,22 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — An immunity to slows takes away only what makes a creature slower
+
+**SAID FIRST.** Nobody has played it, and no Unreal test had run on it when this was written.
+
+**THE RULE.** A creature immune to slows loses nothing that makes it faster. Ruled by the coordinating session on 2026-12-23. Its text on Drums of
+War says "Increases nearby allies move speed and attack speed by 50%", and until now a creature immune to slows walked without that 50%. Commander's
+increase, the Vengeful Wraiths rule's and an aura's were kept already, so Drums of War was the one exception.
+
+**WHAT RAISES:** Commander, Drums of War, the Vengeful Wraiths rule, an aura's faster walk. **WHAT SLOWS:** Cripple, Ground Down, the slow of both
+speeds, an ailment's two slows, an aura's slower walk.
+
+**THE IMMUNITY IS LOOKED UP ONLY WHILE SOMETHING SLOWS THE CREATURE.** It was looked up in every frame for every creature (issue #3032). With no slow
+the answer changes nothing, so no other speed changes. A test compares the old formula and the new one over 512 combinations.
+
+---
+
 ## 2026-12-23 — Unreal tests and builds wait less, and give way to a game being played
 
 **SAID FIRST.** Nobody has played it. What the changes save was not measured when this was written; the pull request holds the figures.
