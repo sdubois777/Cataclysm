@@ -22,13 +22,13 @@ namespace CataclysmVoidFormFile
 		const TCHAR* Material;
 	};
 
-	/** In the order of `ECataclysmVoidForm`. Null where it is not built yet. */
+	/** In the order of `ECataclysmVoidForm`. Null for one that is not made yet; one whose files are not there is left out. */
 	constexpr FFiles Files[] = {
 		{TEXT("/Game/Effects/Meshes/SM_Void_Threads.SM_Void_Threads"), TEXT("/Game/Effects/Materials/M_Void_Threads.M_Void_Threads")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Tear.SM_Void_Tear"), TEXT("/Game/Effects/Materials/M_Void_Tear.M_Void_Tear")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Hole.SM_Void_Hole"), TEXT("/Game/Effects/Materials/M_Void_Hole.M_Void_Hole")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
-		{nullptr, nullptr},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Eye.SM_Void_Eye"), TEXT("/Game/Effects/Materials/M_Void_Eye.M_Void_Eye")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Mouth.SM_Void_Mouth"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
 	};
@@ -69,6 +69,13 @@ namespace CataclysmVoidFormFile
 		if (Ask.Form == ECataclysmVoidForm::Threads)
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Eye)
+		{
+			// HALF WAY BETWEEN WHAT IT WATCHES AND THE CAMERA: of an eye that looks straight down one would see only the back.
+			const FVector Camera = -CameraLooks(World);
+			const FVector Looks = ((Ask.Toward - Ask.At).GetSafeNormal() + Camera).GetSafeNormal(UE_SMALL_NUMBER, Camera);
+			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{

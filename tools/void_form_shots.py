@@ -31,12 +31,12 @@ FLOORS = ("today", "light", "dark", "mirror")
 PICTURES_A_SECOND = 30
 #: When each picture of a sheet is taken, in seconds of the scene. The arms come at 0.2 and last 1.6, the tears at 1.9, threads
 #: and shards at 3.2, holes at 5.0,
-#: a mouth at 6.7.
+#: a mouth and an eye at 6.7.
 MOMENTS = (0.27, 0.4, 0.73, 1.2, 1.67, 1.97, 2.1, 2.67, 3.27, 3.4, 3.87, 4.4, 5.07, 5.2, 5.8, 6.8, 7.1, 7.47)
 #: Before anything of the Void is there. The warning is there already.
 BEFORE = 0.13
 #: When each form is measured.
-MEASURED = {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8, "mouth": 7.1}
+MEASURED = {"arm": 1.2, "arm_dissolved": 1.2, "arms_low": 1.2, "tear": 2.2, "threads": 3.5, "shards": 3.87, "hole": 5.8, "hole_flat": 5.8, "mouth": 7.1, "eye": 7.1}
 #: A place counts as changed when its brightness moved by more than this, of 255.
 SEEN = 12
 MOST_SECONDS = 2700.0

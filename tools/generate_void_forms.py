@@ -13,10 +13,10 @@ THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone 
 low roughness for the game's own lights, highlights of its own that need no light, one small and one soft (`Sheen`), and a little violet on
 what turns away (`Edge`). NO THIN VIOLET LINE ROUND THE OUTLINE (the coordinating session, 2026-12-23): it makes a dark shape look drawn.
 
-THE MOUTH'S MODEL IS NOT MADE HERE. `tools/models/skill_import.py` brings it and its pictures into `/Game/Models/VoidForms`, and
-`skill_mouth.ush` beside it says how it opens; both must be there before this runs, or the mouth is left out and the log says so. The first
-model there with "mouth" in its name is copied to `SM_Void_Mouth`, which is what the game loads, so a newer one may have another name or
-more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read that text from.
+THE MOUTH'S AND THE EYE'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
+`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how they open; without them before this runs, that form is
+left out and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
+another name or more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read those texts from.
 
 `M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
 """
@@ -258,14 +258,26 @@ float Gape = smoothstep(0.02, 0.2, t) * (0.94 + 0.06 * sin(Now * 9 + Seed * 9));
 float Bite = saturate((0.40 - Left) / 0.14);
 return Gape * (1 - Bite * Bite);
 """
-#: Its size, after `skill_mouth.ush` has opened it. `Shape` is its depth and its width; the model is 220 cm deep and 200 wide.
-GULLET = """
+#: WHERE THE EYE LOOKS AND HOW FAR IT IS OPEN. It opens slowly, looks about in small jumps, and shuts. `Look` is up and to the side, in degrees.
+LIDS = AGE + """
+Told = float4(See, t, saturate(t / 0.2), Left);
+float Beat = Now * 1.4 + Seed * 31, Whole = floor(Beat);
+float2 Last = frac(sin(float2(Whole * 12.9, Whole * 39.3) + Seed * 7) * 43758.5453) - 0.5;
+float2 Next = frac(sin(float2((Whole + 1) * 12.9, (Whole + 1) * 39.3) + Seed * 7) * 43758.5453) - 0.5;
+Look = lerp(Last, Next, smoothstep(0.88, 1.0, Beat - Whole)) * float2(16, 26);
+LooksUp = 0;
+return smoothstep(0.08, 0.34, t) * smoothstep(0.1, 0.24, Left);
+"""
+#: The size of what has a model of its own, after its text has opened it. `Shape` is its depth and its width; the mouth's model is 220 cm deep
+#: and 200 wide, the eye's 100 all round.
+GROWS = """
 float Grown = Told.z - 1;
 float Big = (1 + 2.2 * Grown * Grown * Grown + 1.2 * Grown * Grown) * smoothstep(0.0, 0.16, Told.w);
 float3 To = P + Moved + float3(0, sin(Now * 7 + Feel.y * 6.28), cos(Now * 5 + Feel.y * 6.28)) * Feel.x * 9;
-return To * float3(Shape.x / 220, Shape.y / 200, Shape.y / 200) * Big - P;
 """
-MOUTH_SKIN = """
+GROWN = {"Mouth": GROWS + "return To * float3(Shape.x / 220, Shape.y / 200, Shape.y / 200) * Big - P;",
+         "Eye": GROWS + "return To * (Shape.y / 100) * Big - P;"}
+FLESH_SKIN = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
 float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
@@ -283,6 +295,7 @@ Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
 """
 MODELS = "/Game/Models/VoidForms"
+OTHERS = ("edge", "floor", "ground")
 
 
 def turned(g, source, to_the_world: bool):
@@ -347,26 +360,44 @@ def picture(g, texture, kind):
     return g.node(unreal.MaterialExpressionTextureObject, texture=texture, sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
 
 
-def mouth() -> bool:
-    words = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / "skill_mouth.ush"
+def brought(name: str, word: str, words: str):
+    """The model `tools/models/skill_import.py` brought in for this form, copied to the name the game loads, its pictures, and the text that
+    moves it. None when one of them is not there, and the log says which."""
+    text = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / words
     there = sorted(str(path).split(".")[0] for path in unreal.EditorAssetLibrary.list_assets(MODELS))
-    found = [next((path for path in there if path.rsplit("/", 1)[1].startswith(kind) and word in path.rsplit("/", 1)[1].lower()), None)
-             for kind, word in (("SM_", "mouth"), ("T_", "colour"), ("T_", "normal"), ("T_", "rough"))]
-    if not words.is_file() or None in found:
-        unreal.log(f"THE VOID'S MOUTH IS LEFT OUT: {words} is {'there' if words.is_file() else 'not there'}, and of the assets {found}")
+
+    def first(kind, part):
+        # THE ONES FOR THE GROUND, THE FLOOR AND A HOLE'S EDGE are other things than the large one that hangs in the air.
+        names = [(path, path.rsplit("/", 1)[1].lower()) for path in there]
+        return next((path for path, its in names if its.startswith(kind) and part in its and not any(no in its for no in OTHERS)), None)
+
+    found = [first("sm_", word), first("t_", "colour"), first("t_", "normal"), first("t_", "rough")]
+    if not text.is_file() or None in found:
+        unreal.log(f"THE VOID'S {name.upper()} IS LEFT OUT: {text} is {'there' if text.is_file() else 'not there'}, and of the assets {found}")
+        return None
+    replace(f"{MESHES}/SM_Void_{name}")
+    shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_{name}") or fx.stop(f"{found[0]} was not copied")
+    unreal.log(f"The Void's {name.lower()} is {found[0]}")
+    return shape, [unreal.EditorAssetLibrary.load_asset(path) for path in found[1:]], text.read_text(encoding="utf-8")
+
+
+def fleshed(name: str, word: str, words: str, timing: str, extra: tuple, rows: dict, feelers: int) -> bool:
+    """A form with a model of its own: `timing` says how far open it is, `words` moves its corners, `GROWN` gives it its size."""
+    got = brought(name, word, words)
+    if not got:
         return False
-    replace(f"{MESHES}/SM_Void_Mouth")
-    shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_Mouth") or fx.stop(f"{found[0]} was not copied")
-    unreal.log(f"The Void's mouth is {found[0]}")
-    colour, normals, mask = (unreal.EditorAssetLibrary.load_asset(path) for path in found[1:])
-    made, g, has = begun("Mouth", False)
-    row = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at) for at in range(7)]
-    jaws = code(g, JAWS, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR),))
-    opened = code(g, words.read_text(encoding="utf-8"),
-                  {"P": has["P"], "N": has["N"], "A": row[3], "B": row[4], "C": row[5], "Open": (jaws, "return")}, THREE, (("Facing", THREE),))
-    offset = code(g, GULLET, {"P": has["P"], "Moved": (opened, "return"), "Told": (jaws, "Told"), "Shape": has["Shape"], "Feel": row[6],
-                              "Now": has["Now"]}, THREE)
-    look = code(g, MOUTH_SKIN, {"N": carried(g, turned(g, (opened, "Facing"), True)), "UV": row[0], "Told": carried(g, (jaws, "Told")),
+    shape, (colour, normals, mask), text = got
+    made, g, has = begun(name, False)
+
+    def row(at):
+        return g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=at)
+
+    timed = code(g, timing, {key: has[key] for key in ("When", "See", "Now", "BornAt", "ClosesAt")}, ONE, (("Told", FOUR), *extra))
+    opened = code(g, text, {"P": has["P"], "N": has["N"], **{key: row(at) for key, at in rows.items()}, "Open": (timed, "return"),
+                            **{key: (timed, key) for key, _ in extra}}, THREE, (("Facing", THREE),))
+    offset = code(g, GROWN[name], {"P": has["P"], "Moved": (opened, "return"), "Told": (timed, "Told"), "Shape": has["Shape"],
+                                   "Feel": row(feelers), "Now": has["Now"]}, THREE)
+    look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, (opened, "Facing"), True)), "UV": row(0), "Told": carried(g, (timed, "Told")),
                                 "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"], "Where": has["Where"],
                                 "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
                                 "Mask": picture(g, mask, "MASKS")}, THREE, LOOKS)
@@ -438,9 +469,10 @@ def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
     for name, (moves, skin, both_sides) in FORMS.items():
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
-    with_mouth = mouth()
+    more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
+            fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
     test_floor()
-    unreal.log(f"Built {len(FORMS) + with_mouth} of the Void's forms.")
+    unreal.log(f"Built {len(FORMS) + sum(more)} of the Void's forms.")
 
 
 if __name__ == "__main__":

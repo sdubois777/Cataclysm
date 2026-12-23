@@ -28,9 +28,10 @@ def built():
 
 def test_the_game_places_only_what_the_script_builds():
     placed = set(re.findall(r'TEXT\("/Game/\w+/\w+/(\w+)\.', PLACED))
-    # THE MOUTH'S MODEL is brought in by a script of its own; here it is copied and given its material.
-    assert 'begun("Mouth"' in SCRIPT and 'f"{MESHES}/SM_Void_Mouth"' in SCRIPT
-    assert built() and placed == {f"{kind}_Void_{form}" for form in built() | {"Mouth"} for kind in ("SM", "M")}
+    # THESE TWO HAVE MODELS that a script of their own brings in; here they are copied and given their material.
+    more = set(re.findall(r'fleshed\("(\w+)"', SCRIPT))
+    assert more == {"Mouth", "Eye"} and 'f"{MESHES}/SM_Void_{name}"' in SCRIPT
+    assert built() and placed == {f"{kind}_Void_{form}" for form in built() | more for kind in ("SM", "M")}
     assert set(shapes.SHAPES) == {f"SM_Void_{form}" for form in built()}
 
 

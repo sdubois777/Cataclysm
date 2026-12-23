@@ -399,8 +399,16 @@ namespace CataclysmVoidFormShots
 			Ask.SizeCm = 170.0f;
 			Ask.LengthCm = 190.0f;
 			Ask.Seconds = 1.0f;
+			// AND AN EYE ABOVE THE ENEMY AT THE LEFT, once its model is there.
+			FCataclysmVoidFormAsk& Eye = Asks.AddDefaulted_GetRef();
+			Eye.Form = ECataclysmVoidForm::Eye;
+			Eye.At = Spot(Run, EnemiesAt[1], 250.0f);
+			Eye.Toward = Spot(Run, EnemiesAt[1], 90.0f);
+			Eye.SizeCm = 80.0f;
+			Eye.Seconds = 1.1f;
 			ShowForms(Run, Asks);
 			SayWhere(Run, TEXT("mouth"), Asks[0].At - FVector(40.0, 60.0, 20.0), Asks[0].Toward + FVector(40.0, 60.0, 90.0));
+			SayWhere(Run, TEXT("eye"), Asks[1].At - FVector(0.0, 45.0, 45.0), Asks[1].At + FVector(0.0, 45.0, 45.0));
 		}
 	}
 
@@ -467,7 +475,8 @@ namespace CataclysmVoidFormShots
 				Run.Middle = OpenGround(*GameMode->CurrentFloor);
 				Run.bReady = true;
 				const ECataclysmVoidForm Forms[] = {ECataclysmVoidForm::Arm, ECataclysmVoidForm::Tear, ECataclysmVoidForm::Threads,
-													 ECataclysmVoidForm::Shards, ECataclysmVoidForm::Hole, ECataclysmVoidForm::Mouth};
+													 ECataclysmVoidForm::Shards, ECataclysmVoidForm::Hole, ECataclysmVoidForm::Mouth,
+													 ECataclysmVoidForm::Eye};
 				FCataclysmReadyAssets::LoadAhead(ACataclysmVoidForm::FilesOf(Forms), /*bWait=*/true);
 				return Stage(Run);
 			}
