@@ -585,8 +585,24 @@ public:
 	static FString CostLineFor(const FCataclysmSkillBarSlot& Slot);
 
 	/**
+	 * How long a use puts `Ability` on cooldown for the character `Abilities` belongs to, or 0 for none: the base after the
+	 * character's rows and reductions, and none for a buff a row holds as an aura (`ReservesAsAnAura`), which starts none.
+	 * One function for the skill bar and the skill assignment screen, as `UseTimeSecondsFor` is, and like it answers for a
+	 * skill object nobody holds.
+	 */
+	static float CooldownLengthFor(const class UCataclysmGameplayAbility& Ability,
+								   const class UAbilitySystemComponent* Abilities);
+
+	/**
+	 * What `Ability` holds reserved while it is on, or 0: a toggled aura's, and that of a buff a row holds as an aura. The
+	 * skill bar's and the skill assignment screen's one figure.
+	 */
+	static float AuraReserveFor(const class UCataclysmGameplayAbility& Ability,
+								const class UAbilitySystemComponent* Abilities);
+
+	/**
 	 * Seconds one use of `Ability` takes now, for a cost line, or 0. A skill with a cooldown after the character's
-	 * reductions (`CooldownLength` above 0) shows that instead, and the basic attack and an aura show neither. Otherwise
+	 * reductions (`CooldownLength` above 0) shows that instead, and the basic attack, an aura and a buff held as one show neither. Otherwise
 	 * the holder's swing with the skill's tags times its Use Time, as `UCataclysmSkillTemplate::SecondsOfTheWholeSwing`
 	 * times a use: a Heavy since 2026-12-16. One function, so the skill bar and the skill assignment screen cannot state
 	 * different figures for one skill.

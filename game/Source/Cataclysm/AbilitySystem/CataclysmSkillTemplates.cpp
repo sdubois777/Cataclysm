@@ -7929,7 +7929,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 
 	// A ROW MAY HOLD THE BUFF AS AN AURA, WITH NO DURATION (Burning Wrath's skill enchantment, DEM-GAX-P-5, 2026-12-19).
 	// See `BuffHeldAsAuraStat`. Asked once, here, for the whole of this activation.
-	const bool bHoldsAsAura = HeldAsAuraWithRows();
+	const bool bHoldsAsAura = HeldAsAuraWithRows(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
 	bHeldAsAura = false;
 	AActor* Self = Avatar();
 	if (!Self || (Params.Duration <= 0.0f && !bHoldsAsAura))
@@ -8907,11 +8907,10 @@ void UCataclysmSelfBuffSkill::CatchShots()
 
 const TCHAR* UCataclysmSelfBuffSkill::BuffHeldAsAuraStat = TEXT("buff_held_as_aura");
 
-bool UCataclysmSelfBuffSkill::HeldAsAuraWithRows() const
+bool UCataclysmSelfBuffSkill::HeldAsAuraWithRows(const UAbilitySystemComponent* AbilitySystem) const
 {
 	// ASKED WITH THE SKILL'S OWN TAGS: the row names Burning Wrath's tag set.
-	const UCataclysmAbilitySystemComponent* Mine =
-		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 	return Mine && Mine->StatForSkill(FName(BuffHeldAsAuraStat), SkillTags, 0.0f) > 0.0f;
 }
 
@@ -8940,13 +8939,13 @@ bool UCataclysmSelfBuffSkill::HasRoomToHoldAsAnAura(const UAbilitySystemComponen
 bool UCataclysmSelfBuffSkill::ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const
 {
 	// WHILE IT IS ON, WHATEVER THE ROWS SAY NOW, so a reprice keeps the hold it took; and with the row, before it is on.
-	return bHeldAsAura || HeldAsAuraWithRows();
+	return bHeldAsAura || HeldAsAuraWithRows(AbilitySystem);
 }
 
 float UCataclysmSelfBuffSkill::ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const
 {
 	// "NO COOLDOWN, RESERVING MANA WHILE IT IS ON": turning it on costs nothing, as an aura's switch-on costs nothing.
-	return HeldAsAuraWithRows() ? 0.0f : -1.0f;
+	return HeldAsAuraWithRows(AbilitySystem) ? 0.0f : -1.0f;
 }
 
 bool UCataclysmSelfBuffSkill::CheckCost(const FGameplayAbilitySpecHandle Handle,
@@ -8959,11 +8958,8 @@ bool UCataclysmSelfBuffSkill::CheckCost(const FGameplayAbilitySpecHandle Handle,
 	}
 	// AND ROOM FOR THE RESERVATION, for a buff a row holds as an aura that is not on yet, as `UCataclysmAuraSkill::CheckCost`
 	// asks it. Every timed buff, and one already on, is not asked.
-	if (bHeldAsAura || !HeldAsAuraWithRows())
-	{
-		return true;
-	}
-	return HasRoomToHoldAsAnAura(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	const UAbilitySystemComponent* Theirs = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	return bHeldAsAura || !HeldAsAuraWithRows(Theirs) || HasRoomToHoldAsAnAura(Theirs);
 }
 
 void UCataclysmSelfBuffSkill::RetakeTheBurningCount()
@@ -9734,7 +9730,7 @@ void UCataclysmSelfBuffSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Han
 {
 	// "NO COOLDOWN": a buff a row holds as an aura starts none, as an aura's slot has none (Burning Wrath's skill
 	// enchantment, DEM-GAX-P-5). Asked first: such a buff never has its cooldown put off to its end either.
-	if (HeldAsAuraWithRows())
+	if (HeldAsAuraWithRows(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
 	{
 		return;
 	}

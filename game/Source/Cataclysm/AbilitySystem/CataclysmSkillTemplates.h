@@ -3415,8 +3415,12 @@ public:
 	 */
 	static const TCHAR* BuffHeldAsAuraStat;
 
-	/** Whether a row gives this skill `BuffHeldAsAuraStat`. */
-	bool HeldAsAuraWithRows() const;
+	/**
+	 * Whether a row gives this skill `BuffHeldAsAuraStat`, asked of the character `AbilitySystem` belongs to. HANDED IN AND
+	 * NOT ASKED OF THE HOLDER: the skill assignment screen prices a skill object nobody holds, and the engine's check on
+	 * such an object wrote a whole call stack, which stopped the game for 0.65 seconds (the owner's log of 2026-12-23).
+	 */
+	bool HeldAsAuraWithRows(const UAbilitySystemComponent* AbilitySystem) const;
 
 	/** How often a buff held as an aura takes its count of burning enemies again: every second, as the row's sentence. */
 	static constexpr float HeldRecountEverySeconds = 1.0f;

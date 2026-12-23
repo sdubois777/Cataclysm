@@ -758,6 +758,22 @@ const TCHAR* const UCataclysmSkillBar::GadgetPressRule =
 	TEXT("Press again to place another while you can pay for it and your Fervour can hold it; otherwise every gadget "
 		 "moves to where you aim, at no cost.");
 
+float UCataclysmSkillBar::CooldownLengthFor(const UCataclysmGameplayAbility& Ability,
+											 const UAbilitySystemComponent* Abilities)
+{
+	const float Base = Ability.ReservesAsAnAura(Abilities) ? 0.0f : Ability.BaseCooldownFor(Abilities);
+	return Base > 0.0f ? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Base, Ability.SkillTagsForStats())
+					   : 0.0f;
+}
+
+float UCataclysmSkillBar::AuraReserveFor(const UCataclysmGameplayAbility& Ability,
+										  const UAbilitySystemComponent* Abilities)
+{
+	const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(&Ability);
+	return Ability.ReservesAsAnAura(Abilities) || (Aura && Aura->Reserves(Abilities)) ? Ability.ManaReservationFor(Abilities)
+																					  : 0.0f;
+}
+
 float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Ability,
 											 const UAbilitySystemComponent* Abilities, float CooldownLength)
 {
@@ -765,7 +781,7 @@ float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Abi
 	const ECataclysmAbilitySlot Designed = Ability.GetDesignedSlot();
 	const UCataclysmAbilitySystemComponent* Swinging = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
 	if (CooldownLength > 0.0f || !Swinging || Designed == ECataclysmAbilitySlot::BasicAttack
-		|| Designed == ECataclysmAbilitySlot::Aura)
+		|| Designed == ECataclysmAbilitySlot::Aura || Ability.ReservesAsAnAura(Abilities))
 	{
 		return 0.0f;
 	}
@@ -1111,10 +1127,7 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		{
 			Box.bCostPaidFromHealth = Pool == UCataclysmVitalAttributeSet::GetHealthAttribute();
 			Box.HealthCostPercent = Ability->ManaCostPaidAsHealthPercent(Abilities);
-			Box.CooldownLength = Ability->GetBaseCooldown() > 0.0f
-				? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
-																	 Ability->SkillTagsForStats())
-				: 0.0f;
+			Box.CooldownLength = CooldownLengthFor(*Ability, Abilities);
 			// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
 			Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
 		}
@@ -1150,14 +1163,20 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 
 		// AND A TOGGLED AURA'S RESERVATION, the question its own `CheckCost` asks. Ruled 2026-11-27: switching it on
 		// costs nothing and needs room, so an aura that is off and does not fit is greyed out as an unaffordable press
-		// is. One already on holds its own and is not asked: its next press switches it off.
-		if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
+		// is. One already on holds its own and is not asked: its next press switches it off. A BUFF A ROW HOLDS AS AN AURA
+		// (Burning Wrath's, DEM-GAX-P-5) is asked the same, since 2026-12-23: its press was refused for want of room while
+		// its box showed it as ready.
+		Box.AuraReserves = AuraReserveFor(*Ability, Abilities);
+		if (Box.AuraReserves > 0.0f)
 		{
-			if (Aura->Reserves(Abilities))
+			if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
 			{
-				Box.AuraReserves = Aura->ManaReservationFor(Abilities);
 				const bool bOn = Aura->IsInstantiated() && Aura->IsHeld();
 				Box.bAffordable = Box.bAffordable && (bOn || Aura->HasRoomToReserve(Abilities));
+			}
+			else if (const UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Ability))
+			{
+				Box.bAffordable = Box.bAffordable && (Buff->IsHeldAsAura() || Buff->HasRoomToHoldAsAnAura(Abilities));
 			}
 		}
 
