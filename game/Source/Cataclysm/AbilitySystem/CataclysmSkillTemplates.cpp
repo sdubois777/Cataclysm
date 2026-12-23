@@ -8360,8 +8360,8 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND ITS OWN EFFECT ON THE BODY FOR AS LONG AS IT LASTS, which `EndAbility` ends however the buff stops.
 	FCataclysmSkillVisuals::EndLasting(LastingEffects);
 	const ACataclysmMinion* const Giver = CastingDevice();
-	// NOT YET FOR ONE A GADGET HOLDS ROUND ITSELF (`bHeldByItsGadget`): what shows it is the gadget's ring.
-	if (Giver && Self && DrawsItsOwnEffects() && !Params.bHeldByItsGadget)
+	// ONE A GADGET HOLDS ROUND ITSELF (`bHeldByItsGadget`) TOO, each time the user comes into its circle; the circle shows how long it lasts.
+	if (Giver && Self && DrawsItsOwnEffects())
 	{
 		// GIVEN BY A TRAP OR A GADGET (2026-12-23): it is stamped out of the ground where that casts it, and runs from there to the user, whose
 		// own body and weapon show nothing but its arrival.

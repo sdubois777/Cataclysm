@@ -1899,6 +1899,20 @@ void ACataclysmMinion::ShowAurasImage(const FCataclysmWeaponSkill& Skill)
 
 void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float WithinCm)
 {
+	if (bAurasLooksBegun)
+	{
+		return;
+	}
+	// ITS DAMAGE TYPE'S OWN LOOK, which hangs on the gadget and so goes where that goes (2026-12-23).
+	const FName Type = TypeDrawnFor(Summoner.Get(), Skill);
+	const FName Row = FCataclysmSkillVisuals::ForType(TEXT("Device"), Type);
+	if (FCataclysmSkillVisuals::HasFor(Row, ECataclysmVisualMoment::DeviceHolds))
+	{
+		bAurasLooksBegun = true;
+		AurasLooks = FCataclysmSkillVisuals::BeginLasting(this, Row, Type, ECataclysmVisualMoment::DeviceHolds, /*On=*/nullptr, NAME_None,
+														  FVector::ZeroVector, WithinCm, /*bFromADevice=*/true);
+		return;
+	}
 	const FVector Lies = CataclysmEffectPlacement::OnTheFloor(GetWorld(), GetActorLocation());
 	if (ACataclysmTelegraphMarker* const Ring = AurasRing.Get())
 	{
@@ -1907,7 +1921,7 @@ void ACataclysmMinion::ShowAurasRing(const FCataclysmWeaponSkill& Skill, float W
 	}
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	const FString Hex = UCataclysmElementVisuals::ColoursFor(TypeDrawnFor(Summoner.Get(), Skill), Primary, Secondary)
+	const FString Hex = UCataclysmElementVisuals::ColoursFor(Type, Primary, Secondary)
 		? Primary.ToFColor(/*bSRGB=*/true).ToHex().Left(6)
 		: FString(TEXT("FF7A1A"));
 	AurasRing = ACataclysmTelegraphMarker::ShowAuraRing(this, Lies, WithinCm, *Hex);
@@ -1930,6 +1944,8 @@ void ACataclysmMinion::EndItsAura()
 	AurasGround.Reset();
 	AurasImage.Reset();
 	AurasRing.Reset();
+	FCataclysmSkillVisuals::EndLasting(AurasLooks);
+	bAurasLooksBegun = false;
 }
 
 void ACataclysmMinion::EndPlay(const EEndPlayReason::Type EndPlayReason)

@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — A skill a gadget holds round itself has a look of its own, and its buff is seen to arrive; a strike an item adds is drawn as the skill that was used
+
+**SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this is written. It changes no damage, no reach and no time.
+
+**WHAT WAS MISSING.** A gadget that holds Slipstream or Unbroken, or Touch Off while it waits for a fire, showed only the plain ring that marks an area.
+A player who walked into the circle of Slipstream or Unbroken saw nothing of the buff they were given.
+
+**JUDGED by the session that builds the effects**, within the coordinating session's rulings on devices of the same day:
+- **The circle is a thin line of embers in the floor** where the aura ends, with small dark flames on it, and a faint ring that runs out to it from the
+  gadget every two seconds. It is low and dark because it may lie there for a whole fight. It hangs on the gadget and goes where that goes.
+- **Each time the player comes into the circle**, a line of fire runs from the gadget to them and the buff's arrival is seen on the body once, as for any
+  buff a device gives. Nothing more is drawn on the body. That the circle is left is seen by the circle.
+- **Echo needs none of it**: its burning image and its burning ground show where it is.
+- Only the Demonic look is made. A damage type without one goes on showing the plain ring.
+
+**A STRIKE THAT AN ENCHANTMENT ADDS** is drawn as the skill that was used last, when two skills have all that the enchantment names. The first in the
+list was taken before, so the strike could wear the look of a skill on another key. Which skill deals the damage, and how much, was never in question.
+
+---
+
 ## 2026-12-23 — A charge that states no duration is seen to run: 0.3 seconds along the ground, as a leap takes in the air
 
 **SAID FIRST.** Nobody has played it, and it has not been built when this is written.

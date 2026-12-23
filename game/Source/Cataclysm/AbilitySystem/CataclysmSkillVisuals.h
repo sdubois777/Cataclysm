@@ -68,6 +68,8 @@ enum class ECataclysmVisualMoment : uint8
 	DeviceGives,
 	/** On the user as that arrives. */
 	DeviceGiven,
+	/** Round a gadget that holds one of the user's skills as an aura, as far as that reaches, for as long as it does. */
+	DeviceHolds,
 	// AND WHAT A STRIKE DRAWS THAT AN ENCHANTMENT OR A NODE HAS WIDENED, 2026-12-23: rows of `AnyStrike`, or of the skill itself when it has
 	// a look of its own for it.
 	/** Half a circle before the user, as far as it reaches. */

@@ -15197,15 +15197,23 @@ const UCataclysmSkillTemplate* UCataclysmAbilitySystemComponent::SkillARowNames(
 	{
 		return nullptr;
 	}
+	// THE ONE USED LAST, when more than one has what the row asks for: what a row adds follows a use, and that is the use it follows. The
+	// first in the list was taken until 2026-12-23, so a strike could be drawn as a skill that lay on another key.
+	const UCataclysmSkillTemplate* First = nullptr;
 	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
 	{
 		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
-		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		if (!Skill || !Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		{
+			continue;
+		}
+		if (IsTheLastSkillUsed(Spec.Handle))
 		{
 			return Skill;
 		}
+		First = First ? First : Skill;
 	}
-	return nullptr;
+	return First;
 }
 
 void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,

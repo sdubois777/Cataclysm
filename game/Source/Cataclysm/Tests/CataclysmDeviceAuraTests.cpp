@@ -353,7 +353,8 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraTouchOffGadgetTest,
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	TestEqual(TEXT("and counts no cast"), Gadget->SkillGadgetCastsMade, 0);
 	TestEqual(TEXT("and hurts nobody"), HealthOf(Enemy), Before);
-	TestTrue(TEXT("**its reach is drawn all the same**"), Gadget->AurasRing.IsValid());
+	TestTrue(TEXT("**its reach is drawn all the same**"), Gadget->bAurasLooksBegun);
+	TestFalse(TEXT("as its damage type draws it, and not with the plain ring besides"), Gadget->AurasRing.IsValid());
 
 	if (!TestTrue(TEXT("set-up: the enemy burns"),
 				  UCataclysmSkillEffects::ApplyBurn(Rig.Player, Enemy, 100.0f, true, /*bBurnIsDesigned=*/true) && Burns(Enemy)))
@@ -462,15 +463,34 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraSlipstreamGadgetTest,
 	}
 	const FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
 	TestTrue(TEXT("**the gadget gives the buff**"), Gadget->StepSkillGadget());
-	TestFalse(TEXT("**and nothing is drawn on the player for it**"), Looks.Asked.ContainsByPredicate(
-		[&Rig](const FCataclysmSkillVisuals::FAsked& One) { return FVector::Dist2D(One.At, Rig.Player->GetActorLocation()) < 1.0f * M; }));
-	TestTrue(TEXT("its circle is drawn"), Gadget->AurasRing.IsValid());
+	const auto Drawn = [&Looks](ECataclysmVisualMoment Moment)
+	{
+		return Looks.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	};
+	const TArray<FCataclysmSkillVisuals::FAsked> Circle = Drawn(ECataclysmVisualMoment::DeviceHolds);
+	if (TestEqual(TEXT("**its circle is drawn once**"), Circle.Num(), 1))
+	{
+		TestTrue(TEXT("round the gadget"), FVector::Dist2D(Circle[0].At, Gadget->GetActorLocation()) < 1.0f);
+		TestEqual(TEXT("**as wide as the buff reaches, 8 m**"), Circle[0].Scale, 1.0f, 0.001f);
+	}
+	TestFalse(TEXT("and not with the plain ring besides"), Gadget->AurasRing.IsValid());
+	const auto OnThePlayer = [&Looks, &Rig]
+	{
+		return Looks.Asked.FilterByPredicate([&Rig](const FCataclysmSkillVisuals::FAsked& One)
+											 { return FVector::Dist2D(One.At, Rig.Player->GetActorLocation()) < 1.0f * M; });
+	};
+	if (TestEqual(TEXT("**one thing is drawn on the player**"), OnThePlayer().Num(), 1))
+	{
+		TestTrue(TEXT("and that is the buff's arrival"), OnThePlayer()[0].Moment == ECataclysmVisualMoment::DeviceGiven);
+	}
 	CataclysmTestWorld::RunClock(World, 12.0f);
 	if (!TestEqual(TEXT("**it runs past its 8 seconds, once**"), Rig.Buffs().Num(), 1))
 	{
 		return false;
 	}
 	TestTrue(TEXT("and it is the same one"), Rig.Buffs()[0]->Params.bHeldByItsGadget);
+	TestEqual(TEXT("**twelve seconds in it draw nothing more on the player**"), OnThePlayer().Num(), 1);
+	TestEqual(TEXT("and no second circle"), Drawn(ECataclysmVisualMoment::DeviceHolds).Num(), 1);
 	TestTrue(TEXT("**and still asks for a blow from behind**"), Rig.Buffs()[0]->Params.Requires.Contains(TEXT("RearHit")));
 
 	// A SECOND GADGET OF THE SAME SKILL ADDS NOTHING.
@@ -485,12 +505,14 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraSlipstreamGadgetTest,
 	Rig.Player->SetActorLocation(FVector::ZeroVector);
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestEqual(TEXT("**and back within 8 m it is there again**"), Rig.Buffs().Num(), 1);
+	TestEqual(TEXT("and is seen to arrive again"), Drawn(ECataclysmVisualMoment::DeviceGiven).Num(), 2);
 
 	// AND WITH THE GADGETS GONE IT IS GONE.
 	Gadget->HandleDeath();
 	const_cast<ACataclysmMinion*>(Second)->HandleDeath();
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestEqual(TEXT("**with both destroyed it is gone**"), Rig.Buffs().Num(), 0);
+	TestFalse(TEXT("and so is the circle"), Gadget->bAurasLooksBegun);
 	return true;
 }
 

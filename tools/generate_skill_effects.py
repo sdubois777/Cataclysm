@@ -997,6 +997,23 @@ DEVICE_GIVEN = {
                "at": f"{OUT} * (28.0 + rand(18.0)) + float3(0, 0, -80.0 + rand(70.0))", "speed": f"{OUT} * rand(26.0) + float3(0, 0, 150.0 + rand(200.0))",
                "drag": 1.0, "falls": -40, "along": True, "colour": f"{FIRE} * (5.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
 }
+#: A SKILL HELD ROUND A GADGET as an aura, 800 cm: a thin line of embers in the floor where it ends, which is what the player has to see, and a
+#: faint ring that runs out to it from the gadget every two seconds. LOW AND DARK, because it may lie there for a whole fight.
+DEVICE_HOLDS = {
+    "Edge": {"material": "MI_FX_Ring", "floor": True, "rate": 1.4, "wide": (1600, 1600), "tall": (1600, 1600), "life": (1.6, 1.6), "at": "float3(0, 0, 1)", "follows": True,
+                             "colour": f"{FIRE} * 0.4", "alpha": "sin({age} * 3.14159)", "grow": "0.99 + 0.01 * {age}"},
+    "Beat": {"material": "MI_FX_Ring", "floor": True, "rate": 0.5, "wide": (1600, 1600), "tall": (1600, 1600), "life": (0.9, 0.9), "at": "float3(0, 0, 1)", "follows": True,
+                             "colour": f"{FIRE} * 0.3", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.05 + 0.95 * {EASE}"},
+    "Tongues": {"material": "MI_FX_FlameDeep", "rate": 56, "life": (0.4, 0.8), "wide": (14, 34), "tall": (20, 62), "size": THICK, "follows": True,
+                "at": f"{OUT} * (776.0 + rand(22.0)) + " + on_the_floor("14.0"), "speed": "float3(0.0, 0.0, 25.0 + rand(45.0))", "drag": 0.8, "tilt": 14,
+                "colour": f"{FIRE} * (0.35 + rand(0.5))", "alpha": "sin({age} * 3.14159)", "grow": f"0.4 + 0.7 * {EASE}"},
+    "Embers": {"material": "MI_FX_Ember", "rate": 40, "life": (0.7, 1.6), "wide": (4, 8), "tall": (10, 24), "size": THICK, "follows": True,
+               "at": f"{OUT} * (770.0 + rand(30.0)) + " + on_the_floor("6.0"), "speed": f"{OUT} * (-20.0 - rand(40.0)) + float3(0, 0, 30.0 + rand(90.0))",
+               "drag": 0.8, "along": True, "colour": f"{FIRE} * (3.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 9, "life": (1.2, 2.2), "wide": (50, 90), "tall": (50, 90), "size": THICK, "follows": True,
+              "at": f"{OUT} * (775.0 + rand(25.0)) + " + on_the_floor("24.0"), "speed": "float3(8.0, 4.0, 22.0 + rand(20.0))", "drag": 0.5, "tilt": 180,
+              "colour": f"{ASH} * 0.8", "alpha": "0.35 * sin({age} * 3.14159)", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+}
 #: UPTHRUST'S RING of 500 cm: what bursts out with each rock, all round, in the order in which they rise (`ACataclysmGroundLook::Raise`).
 #: NOT TURNED WITH THE USER: the first rock of a whole ring always stands at the world's X, so the game starts this unturned.
 AROUND = f"({ALONG} * 6.28319)"
@@ -1032,7 +1049,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
            "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE,
            "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
-           "NS_Device_Given": DEVICE_GIVEN, "NS_Sweep_Half": SWEEP_HALF, "NS_Sweep_Round": SWEEP_ROUND}
+           "NS_Device_Given": DEVICE_GIVEN, "NS_Device_Holds": DEVICE_HOLDS, "NS_Sweep_Half": SWEEP_HALF, "NS_Sweep_Round": SWEEP_ROUND}
 
 
 def stop(why: str) -> None:

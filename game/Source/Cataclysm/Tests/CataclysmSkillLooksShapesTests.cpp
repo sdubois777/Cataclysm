@@ -977,9 +977,12 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 	Give(Answer, TEXT("War_Sword_Heavy"), {EMoment::Hit}, ESize::Body);
 	Give(Answer, TEXT("War_AnyStrike"), {EMoment::AllRound}, ESize::Radius);
 	Give(Answer, TEXT("War_AnyStrike"), {EMoment::LineAhead}, ESize::Length);
+	Give(Answer, TEXT("Demonic_Greataxe_Heavy"), {EMoment::Hit}, ESize::Body);
+	Give(Answer, TEXT("Demonic_AnyStrike"), {EMoment::AllRound}, ESize::Radius);
 	FUser User(World, TEXT("Sword"));
 	User.ForgetsItsWeaponsSkills();
-	if (!TestTrue(TEXT("set-up: Rending Strike"), User.System && User.Learn(TEXT("War_Sword_Heavy"))))
+	const UCataclysmSkillTemplate* const Rending = User.System ? User.Learn(TEXT("War_Sword_Heavy")) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Rending Strike"), Rending))
 	{
 		return false;
 	}
@@ -1010,6 +1013,22 @@ bool FCataclysmLooksAddedStrikeTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("as long as it is"), Answer.Asked[0].DrawnCm, 6.0f * M, 0.1f);
 	}
+
+	// TWO SKILLS THE ROW'S WORDS FIT, which an item can bring about: the blow follows the one that was used.
+	const UCataclysmSkillTemplate* const Cleave = User.Learn(TEXT("Demonic_Greataxe_Heavy"));
+	if (!TestNotNull(TEXT("set-up: Molten Cleave besides"), Cleave))
+	{
+		return false;
+	}
+	const auto LooksAfter = [&](const UCataclysmSkillTemplate* Used)
+	{
+		User.System->NoteSkillUsedLast(Used->GetCurrentAbilitySpecHandle());
+		After(ECataclysmNearbyAction::SmiteByHit, 4.0f, Heavy);
+		const auto Round = AskedAt(Answer, EMoment::AllRound);
+		return Round.Num() == 1 ? Round[0].SkillRow : NAME_None;
+	};
+	TestEqual(TEXT("**AFTER THE SECOND ONE'S USE IT IS THE SECOND ONE'S**"), LooksAfter(Cleave), FName(TEXT("Demonic_AnyStrike")));
+	TestEqual(TEXT("and after the first one's the first one's"), LooksAfter(Rending), FName(TEXT("War_AnyStrike")));
 	return true;
 }
 
