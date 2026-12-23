@@ -11,6 +11,7 @@
 #include "Character/CataclysmPlayerBuild.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -1475,6 +1476,8 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// AND WHAT THE ENEMIES NEAR THE STRUCK ONE TAKE, the same tree's stage 3: One Body, Shared Burden, Slow Crush, Quick in the
 	// Press and Pressed Too Close (2026-12-22).
 	UCataclysmNeighbourHits::NoteHit(Acting, Notice, EventTags ? *EventTags : FGameplayTagContainer());
+	// AND WHAT A HIT OF THE AVATAR OF MADNESS DOES WITHOUT A ROLL: First Glance, Steady Voice and Shared Nightmare.
+	UCataclysmMadnessSpread::NoteHit(Acting, Notice);
 
 	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
 	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because

@@ -4579,6 +4579,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND THE REST OF ITS KEYSTONES AND CHOICES: what is pulled, the open mouths, the bites off a Boss, what cannot be suffered
 	// again, and a bite made ready by a full bar.
 	UCataclysmMawPrey::Clear(this);
+	// ITS WAITS, THE PAIR OF FOLIE À DEUX, WHOM IT FRIGHTENED AND A FALL OF THE BAR AS WELL. A look at this frame's hits that is
+	// already set for the next frame still comes, and finds none.
+	const bool bSettleIsDue = MadnessSpread.bSettleIsDue;
+	MadnessSpread = FCataclysmMadnessSpreadState();
+	MadnessSpread.bSettleIsDue = bSettleIsDue;
+	MadnessFear = FCataclysmMadnessFearState();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7455,6 +7461,8 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillUsed()
 	}
 
 	ActOnEvent(FName(TEXT("movement_skill")));
+	// SLIP AWAY OF THE AVATAR OF MADNESS (2026-12-22): asked here, where the character still stands at the place it leaves.
+	UCataclysmMadnessFear::NoteMovementSkill(this);
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillUsed() const

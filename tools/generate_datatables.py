@@ -10317,9 +10317,6 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The Maw's tree, 2026-12-22. `enemy_eaten` carries the enemy eaten, which is
     # dead: nothing a row may strike.
     "enemy_eaten",
-    # The Avatar of Madness' tree, 2026-12-22. `enemy_maddened` carries the enemy
-    # that went mad or took fright, and NO STRIKE ON IT IS RULED either.
-    "enemy_maddened",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -10569,6 +10566,11 @@ FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 #: the two cannot drift apart. Issue #1833 argued for one vocabulary serving
 #: both.
 ACTION_EVENT_PREFIX = "seconds_after_"
+
+#: THE CLOCKS NO EVENT STANDS BEHIND: the game keeps the time and raises nothing,
+#: so an action row on that name would do nothing and is refused. The Avatar of
+#: Madness' tree (2026-12-22): no row acts when an enemy is maddened.
+CLOCKS_WITHOUT_AN_EVENT = ("seconds_after_enemy_maddened",)
 
 #: The event of a row that grants on a clock rather than on something that
 #: happened: "Every 10 seconds gain a stack of momentum". Issue #1833, timed
@@ -11038,7 +11040,7 @@ def action_events() -> set[str]:
     have no clock to derive from.
     """
     return {name[len(ACTION_EVENT_PREFIX):] for name in CONDITIONS
-            if name.startswith(ACTION_EVENT_PREFIX)} | set(ACTION_ONLY_EVENTS)
+            if name.startswith(ACTION_EVENT_PREFIX) and name not in CLOCKS_WITHOUT_AN_EVENT} | set(ACTION_ONLY_EVENTS)
 
 def granting_events() -> set[str]:
     """Every event a row may grant or act on: the ones the game fires by
@@ -18664,8 +18666,6 @@ MEAL_DIGESTED_CLOCK = "seconds_after_meal_digested"
 EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
                                      ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK,
                                      ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK,
-                                     # The Avatar of Madness' tree (2026-12-22).
-                                     "enemy_maddened": "seconds_after_enemy_maddened",
                                      MEAL_DIGESTED_EVENT: MEAL_DIGESTED_CLOCK}
 
 

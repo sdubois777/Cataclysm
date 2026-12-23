@@ -301,7 +301,8 @@ void ACataclysmWraithCharacter::AttackTarget(AActor* Target)
 	// skipped here; the search is nearest first, so a crowd gives up its nearest two.
 	UWorld* World = GetWorld();
 	LastReapCaught = Target ? 1 : 0;
-	if (!World)
+	// AND NOBODY ELSE WHEN IT STRIKES ITSELF (Turned Inward of the Avatar of Madness, 2026-12-22).
+	if (!World || Target == this)
 	{
 		return;
 	}

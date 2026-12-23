@@ -9,7 +9,9 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -378,8 +380,8 @@ namespace
 		const FCataclysmAilmentKind* const Madness = UCataclysmAilments::KindNamed(TEXT("Madness"));
 		const float Within = UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::KillMaddensWithinMetresStat);
 		// THE SIDES ASKED OF `UCataclysmTeams`: `UCataclysmTargeting::IsHostileTo` says no of everything dead.
-		if (Within <= 0.0f || !Madness || !UCataclysmSkillEffects::IsDead(Killed)
-			|| UCataclysmTeams::AttitudeBetween(By, Killed) != ETeamAttitude::Hostile)
+		if (Within <= 0.0f || !Madness || !UCataclysmMadnessSpread::HitsMaddenByChance(Theirs)
+			|| !UCataclysmSkillEffects::IsDead(Killed) || UCataclysmTeams::AttitudeBetween(By, Killed) != ETeamAttitude::Hostile)
 		{
 			return false;
 		}
@@ -393,7 +395,7 @@ namespace
 		}
 		for (AActor* Near : UCataclysmNeighbours::Around(By, Killed, Within))
 		{
-			if (UCataclysmMadness::CanBeMaddened(Near)
+			if (UCataclysmMadness::CanBeMaddened(Near) && UCataclysmMovement::CanSee(Killed, Near)
 				&& UCataclysmAilments::Apply(By, Near, *Madness, /*Magnitude=*/1.0f))
 			{
 				return true;
@@ -401,6 +403,13 @@ namespace
 		}
 		return false;
 	}
+}
+
+bool UCataclysmAilments::MaddenByChance(AActor* By, AActor* Target, float Chance)
+{
+	const FCataclysmAilmentKind* const Madness = KindNamed(TEXT("Madness"));
+	return By && Target && Madness && Chance > 0.0f && (Chance >= ChanceCap || AilmentRoll(/*HitOf=*/nullptr) < Chance)
+		&& Apply(By, Target, *Madness, /*Magnitude=*/1.0f);
 }
 
 int32 UCataclysmAilments::RollForAFollowersBlow(AActor* Follower, AActor* Defender, float Landed, float DealtToHealth,
@@ -832,7 +841,11 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)),
 				UCataclysmMadness::ChanceOnCriticalStrikesStat, Defender);
 		}
-		if (Total <= 0.0f)
+		// STEADY VOICE: "your hits no longer madden by chance", whatever gave the chance.
+		if (Total <= 0.0f
+			|| (Kind.Shape == EShape::AtItsRowsDuration
+				&& !UCataclysmMadnessSpread::HitsMaddenByChance(
+					Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)))))
 		{
 			continue;
 		}

@@ -1,4 +1,4 @@
-"""Write the Avatar of Madness' passive tree and class line into the design workbook, step 1 of four.
+"""Write the Avatar of Madness' passive tree and class line into the design workbook, all four steps.
 
     python tools/reapply_avatar_tree_workbook.py
     python tools/reapply_avatar_tree_workbook.py --check
@@ -65,6 +65,35 @@ A_MAD_ENEMY_NEAR = dict(cond="mad_enemy_near")
 NODES: tuple[Node, ...] = (
     Node(AVATAR + "keystone_spine_001", "Broken Mind", (R("boss_gains_madness_stacks", "flat", 1),)),
     Node(AVATAR + "keystone_spine_002", "Whose Kill", (R("blows_between_enemies_are_your_kills", "flat", 1),)),
+    # STEP 2: what follows a mad enemy's blow, and whom a mad enemy attacks.
+    Node(AVATAR + "keystone_a_kA", "Every Hand", (R("enemy_blow_weapon_percent", "flat", 30),)),
+    Node(AVATAR + "keystone_a_kB", "Sweet Relief", (R("madness_end_returns_damage_percent", "flat", 50),)),
+    Node(AVATAR + "keystone_a_kC", "Mob Rule", (R("mad_blow_draws_enemies_within_metres", "flat", 4),)),
+    Node(AVATAR + "keystone_d_kA", "Not You", (R("mad_enemies_do_not_attack_you", "flat", 1),)),
+    Node(AVATAR + "capstone_25", "Catching", (R("mad_blow_madness_chance", "flat", 20),), option=3),
+    Node(AVATAR + "capstone_50", "Point the Finger",
+         (R("mad_enemies_attack_your_last_hit_within_metres", "flat", 12),), option=2),
+    Node(AVATAR + "capstone_50", "Flailing", (R("mad_blow_also_strikes_near_percent", "flat", 60),), option=3),
+    Node(AVATAR + "capstone_100", "Turned Inward", (R("mad_enemies_strike_themselves", "flat", 1),), option=3),
+    # STEP 3: madness that spreads, and madness that needs no roll.
+    Node(AVATAR + "keystone_spine_003", "Delirium", (R("madness_at_full_fervour_also_maddens_nearest", "flat", 2),)),
+    Node(AVATAR + "keystone_b_kA", "Contagious", (R("mad_enemy_death_maddens_nearest_within_metres", "flat", 6),)),
+    Node(AVATAR + "keystone_b_kB", "Shared Nightmare", (R("hit_on_a_mad_enemy_hurts_the_others_percent", "flat", 50),)),
+    Node(AVATAR + "keystone_c_kB", "The Voices", (R("strongest_enemy_goes_mad_every_seconds", "flat", 5),)),
+    Node(AVATAR + "keystone_d_kB", "Look Too Long", (R("enemy_that_hits_you_goes_mad_every_seconds", "flat", 3),)),
+    Node(AVATAR + "capstone_25", "First Glance", (R("first_hit_maddens_the_strongest", "flat", 1),), option=1),
+    Node(AVATAR + "capstone_25", "Steady Voice", (R("hit_maddens_the_strongest_every_seconds", "flat", 2),), option=2),
+    Node(AVATAR + "capstone_50", "Folie à Deux", (R("madness_takes_a_second_enemy_within_metres", "flat", 6),), option=1),
+    Node(AVATAR + "capstone_200", "Nobody Spared", (R("madness_passes_on_within_metres", "flat", 4),), option=1),
+    Node(AVATAR + "capstone_200", "Laughing Last", (R("madness_stacks_for_every_enemy_needed", "flat", 3),), option=2),
+    # STEP 4: fear, and how madness shows. The other distances and seconds of these sentences are the game's.
+    Node(AVATAR + "keystone_b_kC", "Paranoia", (R("frightened_enemy_frightens_others_within_metres", "flat", 1.5),)),
+    Node(AVATAR + "keystone_c_kA", "Terror", (R("critical_strike_on_a_mad_enemy_frightens_for_seconds", "flat", 2),)),
+    Node(AVATAR + "keystone_c_kC", "Fight, Not Flight", (R("hit_turns_fear_into_madness", "flat", 1),)),
+    Node(AVATAR + "keystone_d_kC", "Slip Away", (R("movement_skill_frightens_for_seconds", "flat", 2),)),
+    Node(AVATAR + "capstone_100", "Falling Further In", (R("full_fervour_falls_per_second", "flat", 10),), option=1),
+    Node(AVATAR + "capstone_100", "Run", (R("frightens_instead_of_maddening_weapon_percent", "flat", 40),), option=2),
+    Node(AVATAR + "capstone_200", "One of Them", (R("unnoticed_near_a_mad_enemy_after_seconds", "flat", 4),), option=3),
 
     # FERVOUR, the first node: the chance, 5 for each enemy maddened or frightened, 1 for each blow between enemies, 1 for each
     # hit on a Boss and 5 lost to an enemy's hit. The seconds and "at most once a second" are the game's. A HIT-FIRED ACTION

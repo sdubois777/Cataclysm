@@ -5084,7 +5084,12 @@ class TestEnchantmentEffects:
         clocks = {name[len("seconds_after_"):] for name in gen.CONDITIONS
                   if name.startswith("seconds_after_")}
 
-        assert gen.action_events() == clocks | set(gen.ACTION_ONLY_EVENTS)
+        # A CLOCK THE GAME KEEPS WITHOUT RAISING ANYTHING IS NO EVENT, and each
+        # name on that list is a clock (2026-12-22).
+        silent = {name[len("seconds_after_"):] for name in gen.CLOCKS_WITHOUT_AN_EVENT}
+        assert silent == {"enemy_maddened"} and silent <= clocks
+
+        assert gen.action_events() == (clocks - silent) | set(gen.ACTION_ONLY_EVENTS)
         assert clocks, "no clock names were derived at all"
         assert gen.ACTION_ONLY_EVENTS, "the clockless list is empty"
         assert not (clocks & set(gen.ACTION_ONLY_EVENTS)), (

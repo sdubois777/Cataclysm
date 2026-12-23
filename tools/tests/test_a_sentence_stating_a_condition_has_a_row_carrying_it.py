@@ -58,6 +58,9 @@ TOO_GENERAL_TO_READ_BACKWARDS = {
 
 #: (node, option, condition): how a sentence that says the condition's words carries it without that condition.
 EXPRESSED_ANOTHER_WAY = {
+    # WHAT AN ENEMY ASKS BEFORE IT ATTACKS, the Avatar of Madness' step 4: the stat is the 4 seconds.
+    ("AvatarofMadness_capstone_200", "3", "mad_enemy_near"):
+        "One of Them's mad enemy within 10 metres is counted where each enemy chooses (UCataclysmMadnessFear::DoesNotNotice, 2026-12-22)",
     # WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the Singularity's stage 3: the 2 metres say who else it reaches.
     ("Singularity_keystone_a_kB", "0", "target_neighbours_at_least"):
         "Shared Burden's 'every other enemy within 2 metres of it' is who takes the share (UCataclysmNeighbourHits, 2026-12-22)",

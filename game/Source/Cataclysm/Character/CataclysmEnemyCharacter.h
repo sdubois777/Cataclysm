@@ -1508,6 +1508,9 @@ public:
 	virtual float SightRadiusCm() const override { return NoticeRadiusCm; }
 	virtual void AttackTarget(AActor* Target) override;
 
+	/** Its ordinary attack, made on itself: Turned Inward of the Avatar of Madness (2026-12-22). Ordered by its controller. */
+	void StrikeItself();
+
 	/**
 	 * Whether `AttackReachCm` is a CONTACT reach -- how far this creature's own blow carries from its body, designed
 	 * against the player's -- rather than a range measured from its centre. Issue #2706.

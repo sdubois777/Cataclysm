@@ -3068,7 +3068,14 @@ of its uses.
 a Boss, the Boss gains one stack, at most one a second. At 5 stacks they are used up, and the Boss's next attack also
 strikes the Boss itself for three times that attack's damage, whether or not it hits anybody, but for at most 5% of its
 maximum health. It still attacks the player: nothing holds it out of its own fight. The number of stacks stands above its
-health bar.
+health bar. With Laughing Last an enemy that is no Boss gains stacks too while it refuses a madness, 3 stacks are enough for
+all of them, and only a Boss has the limit of 5%.
+
+  
+
+**"The strongest enemy" is the one of the highest rarity, then the one with the most health now, then the nearest.** The Avatar
+of Madness' Voices, First Glance and Steady Voice each madden it without a roll. With Broken Mind or Laughing Last that is a
+Boss, when one is among them and can gain a stack.
 
   
 
@@ -3080,13 +3087,30 @@ one is your kill only with Whose Kill, and it is then a kill without a skill: no
 
   
 
+**Five things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
+mad enemy strikes itself and nobody else. Else each of the two enemies of Folie à Deux attacks the other. Else it attacks whoever
+taunts it. Else a mad enemy attacks whom Point the Finger names,
+and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
+chooses the character, not even one that taunts it, and it stands still when nobody else is near. With One of Them the same holds
+for an enemy that is not mad, while a mad one is within 10 metres of the character and the character has not hit it for 4 seconds;
+a Boss still attacks. An attack already begun still lands where it was aimed.
+
+**In that tree the character has "hit" an enemy when a blow or a projectile of a skill or of the basic attack struck it.** A tick of
+damage over time, a pulse of an aura and a blow returned for a blow taken are no hits; with Reciprocity a returned blow is one.
+
+**No madness that picks one enemy goes through a wall.** Delirium, Contagious, The Voices, Folie à Deux and the starting node's hit
+that kills each pass over an enemy behind one. Nobody Spared reaches every enemy within its 4 metres, walls or not.
+
+  
+
 **A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
-"increased duration". Only a choice of the Avatar of Madness' tree that says so does. The project owner, 2026-12-22. **The
+"increased duration". Only a choice of the Avatar of Madness' tree that says so does: Folie à Deux for two enemies, and Falling
+Further In, which keeps every enemy within 10 metres mad until the character's Fervour is empty. The project owner, 2026-12-22. **The
 Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.
 
   
 
-**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once.
+**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once. **With the Avatar of Madness' Fight, Not Flight a hit on a feared enemy turns the fear into a madness for the time the fear had left**; the 5 seconds go on as they began. With its Run each madness the character would cause is a fear instead.
 
   
 

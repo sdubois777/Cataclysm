@@ -285,6 +285,9 @@ HOOKS = {
             "UCataclysmSkillTemplate::NoteKill":
                 "telling the killer's running skills that it killed something, "
                 "which is what feeds the Axe's Butcher's Heat, issue #37",
+            "UCataclysmMadnessSpread::NoteDeath":
+                "a mad enemy's death maddening the nearest (Contagious) and ending the madness of the other of the two "
+                "that fight only each other (Folie a Deux), 2026-12-22",
             "UCataclysmEnemyModifiers::NoteDeathOfACarrier":
                 "Death's Final Curse cursing the player, a creature Shadow Step hid "
                 "being shown as it falls, and one Spectral Shift had out of existence "

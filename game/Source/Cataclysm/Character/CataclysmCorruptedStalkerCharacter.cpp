@@ -710,7 +710,7 @@ void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FV
 
 void ACataclysmCorruptedStalkerCharacter::AttackTarget(AActor* Target)
 {
-	if (!bHoldsAPlayerBuild || BasicAttack.Slot == ECataclysmAbilitySlot::None || !Target)
+	if (!bHoldsAPlayerBuild || BasicAttack.Slot == ECataclysmAbilitySlot::None || !Target || Target == this)
 	{
 		Super::AttackTarget(Target);
 		return;

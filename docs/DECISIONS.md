@@ -133,6 +133,129 @@ digested or spat out. They settle no number here.
 
 ---
 
+## 2026-12-22 — The Avatar of Madness' tree, the last of four steps: fear, and the choices that change how madness shows, and each of its 82 lines works
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22, whose page marks
+Falling Further In and One of Them "could be too strong".
+
+**WHAT WORKS NOW**, by the page's numbers: Paranoia (9), Terror (10), Fight, Not Flight (12), Slip Away (15), Falling Further In
+(22), Run (23) and One of Them (27). Each is one row, asked by `UCataclysmMadnessFear`.
+
+**DECIDED ON THE WAY:**
+- **The 5 seconds in which an enemy refuses another fear or madness hold for Paranoia, Terror, Slip Away and Run.** Two things pass
+  them by, because their sentences say so: Fight, Not Flight, whose fear began them, and Falling Further In. Fight, Not Flight does
+  not begin them anew, so fear and madness together stay inside the 3 of 5 seconds.
+- **Whom a frightened enemy runs from:** the character with Terror and Run, the place left with Slip Away, and with Paranoia what
+  the first one runs from.
+- **Fight, Not Flight and Terror look at the hits of one frame on the next frame**, each enemy judged by what it was as the hit
+  landed. So a swing that causes a fear does not use that fear up, whatever the order in which it hits.
+- **Paranoia is asked four times a second**, and an enemy frightened by it passes the fear on in the next of those steps. The fear of
+  the whole group is over when the first one's is.
+- **"For as long" and "for the time its fear has left" are exact:** increased duration of debuffs lengthens neither. It lengthens
+  the 2 seconds of Terror and Slip Away, as it does any fear.
+- **The 4 metres of Slip Away and the 10 of Falling Further In and of The Voices reach an enemy whose body they touch**, as any area does. The 1.5 of
+  Paranoia and the 3 of Terror are from the middle of one enemy to the middle of the other, as each count of neighbours is.
+- **Run hurts after half a second of the fear and then each second**, so a fear of 3 seconds is hurt three times. A fear that began
+  anew counts anew. What a minion frightens counts as frightened by the character.
+- **With Run no madness starts, so nothing passes one on**: Folie à Deux makes no pair and Delirium spreads nothing.
+- **Falling Further In takes 10 Fervour in the first second, 15 in the second, 20 in the third**, evenly over each. A bar of 100 is
+  empty in the fifth second. Spending Fervour while it falls empties it sooner. An enemy that leaves the 10 metres comes to itself
+  half a second later. It begins the 5 seconds for each enemy it maddens.
+- **An enemy that is frightened when Falling Further In begins, or while it lasts, loses its fear and goes mad.** Otherwise it would
+  run and attack nobody, though the sentence says it is mad.
+- **Run frightens only whom the character could madden**, so it does not frighten the Reaper. Another fear still does.
+- **"Have not hit" in One of Them** means a blow or a projectile of a skill or of the basic attack, as the page says. No tick, no
+  pulse of an aura, and no blow returned for a blow taken unless Reciprocity makes it a hit.
+- **Slip Away frightens at the place the character moves from in the moment it moves.** Every Movement skill is paid for in that
+  moment. The first use of a skill that leaves a shade to return to moves nobody, is not paid for and frightens nobody.
+- **The character's death ends the fall**, and with it whom it had frightened is forgotten.
+- **One of Them hides the character from a taunt of its own too**, as Not You does. An enemy that has begun an attack still finishes
+  it. The Reaper still attacks: it chooses nobody else.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, seven rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the third of four steps: madness that spreads and madness that needs no roll, and 75 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seven lines
+still do nothing: four keystones and three choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Delirium (3), Contagious (7), Shared Nightmare (8), The Voices (11), Look Too Long
+(14), First Glance (16), Steady Voice (17), Folie à Deux (19), Nobody Spared (25) and Laughing Last (26). Each is one row, asked
+by `UCataclysmMadnessSpread`.
+
+**DECIDED ON THE WAY:**
+- **"The strongest"** is the highest rarity, then the most health now, then the nearest, as everywhere in the game. A Boss that
+  can gain a stack stands on the highest rarities, so "a Boss is chosen first" needs no rule of its own.
+- **Hits that belong together** are those of one use of a skill in one frame; a hit of no skill goes with the others the same
+  actor dealt in that frame. They are looked at on the next frame, when it is known whom they killed. So a shot that pierces
+  decides anew for each frame in which it hits somebody.
+- **"Have never hit before" in First Glance** means a blow or a projectile of a skill or of the basic attack, as the page says. An
+  enemy that only a tick, a pulse of an aura or a blow returned has reached is still one never hit. THE RULING OF 2026-10-12 THAT A TICK
+  COUNTS AS THE FIRST HIT stays for the rows it was made for: the page of this tree says what a hit is, and that counts here.
+- **A wall stands in the way of every madness for which the game picks one enemy:** Delirium, Contagious, The Voices, Folie à Deux
+  and the first node's hit that kills. The one behind the wall is passed over for the next. Nobody Spared reaches all within its 4
+  metres, walls or not, as every area does.
+- **A certain hit of Steady Voice that kills all it strikes maddens the nearest enemy within 6 metres instead**, if the first node
+  is taken, and uses its 2 seconds, as the first node's own hit does.
+- **"At full Fervour" in Delirium** is as full as the bar can be: what a thrall or an imp holds back is no part of it.
+- **The character's death ends the pair of Folie à Deux and the three waits.** A hit in the moment of the death maddens nobody.
+- **First Glance counts every hit credited to the character**, a trap's and a gadget's too. One that goes mad by the hit's own
+  chance has done what the sentence says, and nobody else is chosen.
+- **Steady Voice ends the chance of the character's own hits.** A minion's own chance to madden stays: "your hits".
+- **Shared Nightmare deals half of what the hit sent**, a critical strike included, and each enemy that takes it meets it with its
+  own armour and resistance, as the Singularity's Shared Burden does.
+- **Folie à Deux: the two attack only each other**, a taunt included. When one dies the other is itself again, and after 10
+  seconds both are. The first one's madness is lengthened to 10 seconds, which is no second madness and pays nothing.
+- **Nobody Spared passes a madness only while it lasts:** an enemy that died or came back to itself within the second passes
+  none.
+- **Laughing Last:** a madness that takes hold gives no stack; only one that is refused does, at most one a second.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, ten rows more.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' tree, the second of four steps: what follows a mad enemy's blow and whom a mad enemy attacks, and 65 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seventeen
+lines still do nothing: nine keystones and eight choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Every Hand (4), Sweet Relief (5), Mob Rule (6), Not You (13), Catching (18), Point the
+Finger (20), Flailing (21) and Turned Inward (24). Each is one row, asked by `UCataclysmMadness`.
+
+**WHOM AN ENEMY ATTACKS**, the first of these that applies:
+1. Turned Inward: a mad enemy stands and strikes itself. One whose ordinary attack is a shot takes what that shot deals.
+2. Whoever taunts it. **Not You stands above a taunt by the character itself**: "mad enemies do not attack you" has no exception.
+3. Point the Finger for a mad enemy, Mob Rule for one that is not mad.
+4. The nearest, as before. With Not You a mad enemy passes over the character, and stands still when nobody else is near.
+
+**DECIDED ON THE WAY:**
+- **An attack already begun still lands** where it was aimed, as every attack of an enemy does whose target changes.
+- **Mob Rule: the first mad enemy keeps the group it drew** until its madness is over. Two mad enemies side by side would
+  otherwise pull the same group from one to the other with each blow.
+- **Flailing: one attack counts as one blow**, though it hits several at the same moment, so those near the mad enemy are struck
+  once for it. They take 60% of what the blow was worth before the armour of the one it was meant for. A blow of a mad enemy on
+  the character or on a minion strikes those near it too, because the sentence says "each blow".
+- **A mad enemy with Grave Touch hits half again harder below half health, and Flailing asks that of each enemy near for itself.**
+  One near at full health takes 60% of what the blow is worth without Grave Touch.
+- **The last enemy the character hit, for Point the Finger**, is the last one a blow or a projectile of a skill or of the basic attack
+  struck. A tick does not turn the mad enemies, and neither does a blow returned for a blow taken, unless Reciprocity makes it a hit.
+- **A Boss with an energy shield loses at most 5% of its maximum health to one strike on itself**, shield and health together and what
+  Every Hand adds included, as one without a shield does.
+- **An enemy whose ordinary attack is a shot uses its stacks up when it strikes itself** (Turned Inward with Laughing Last), as one with a
+  melee attack does.
+- **What Flailing strikes is itself a blow between enemies:** it pays Fervour, counts for Sweet Relief and draws for Mob Rule.
+- **Sweet Relief takes its half past armour and resistance**, because the sentence names an amount and not a hit. It is no blow
+  between enemies, so it pays no Fervour. It counts for the skill that caused the madness, and with Whose Kill as the character's
+  kill.
+- **Damage that says "this is not a hit" is no blow between enemies.** The first step's text left that open.
+- **An enemy Catching maddens is maddened by the character**, so it pays as any other, and by the skill that maddened the first.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, eight rows more.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.
@@ -157,8 +280,8 @@ The other 25 lines are in the tree and do nothing yet: thirteen keystones and th
 **THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
 `opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
 `target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near`,
-`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`. The event
-`enemy_maddened` is raised for each madness, fear or stack that pays.
+`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`.
+(An event `enemy_maddened` stood here until step 4 of this tree. No row answered it, so it is gone.)
 
 **DECIDED ON THE WAY, each so that no sentence has an exception:**
 - **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did

@@ -63,6 +63,7 @@
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -848,9 +849,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 
 			// EMPTY STARE OF THE AVATAR OF MADNESS: an enemy mad or frightened because of that character takes more damage,
 			// whoever deals it, ticks included. AND A BLOW BETWEEN ENEMIES, which Bad Blood and Drag Them Down raise.
-			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
+			// THE BLOW IS READ FIRST, because Flailing passes on what it was worth before this enemy's madness raised it.
 			FCataclysmMadnessBlow MadnessBlow =
 				UCataclysmMadness::ReadABlow(CataclysmDefendingBody(*this), Data.EffectSpec, Hit);
+			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
 
 			// AND WHETHER THE BLOW ITSELF SAYS IT CANNOT BE EVADED. Ruled 2026-10-07.
 			// `FCataclysmHitDelivery::bCannotBeEvaded` is stamped on the effect by
@@ -2625,6 +2627,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								Data.EffectSpec.GetContext())),
 						Outcome.bWasCritical);
 				}
+				// AND A HIT AS THE AVATAR OF MADNESS' PAGE MEANS IT (2026-12-22), a blow or a projectile of a skill or of the
+				// basic attack: none of what is left out above, and no tick, no pulse and no blow returned for a blow taken
+				// unless Reciprocity makes it strike as a hit. Point the Finger, First Glance and One of Them ask for it.
+				if (AsEnemy && Struck && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
+																/*WarnIfNotFound=*/false, 0.0f) <= 0.0f
+						|| UCataclysmSkillEffects::IsReturnedAsAHit(Data.EffectSpec)))
+				{
+					UCataclysmMadness::NoteEnemyHit(UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
+													CataclysmDefendingBody(*this));
+				}
 
 				// AND THE DEFENDER DEALS ITS RETALIATION BACK. Issue #895: the
 				// `Retaliation` attribute existed, was clamped, was replicated,
@@ -3422,8 +3435,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// AND THE AVATAR OF MADNESS LOSES FERVOUR TO A HIT, a blocked one included. An aura's pulse is no hit.
 				if (!Outcome.bEvaded && !Outcome.bRefusedByImmunityToAttacker && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
 				{
-					UCataclysmMadness::NoteHitTaken(
-						Cataclysm, UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()));
+					AActor* const HitBy = UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext());
+					UCataclysmMadness::NoteHitTaken(Cataclysm, HitBy);
+					// AND WITH LOOK TOO LONG WHOEVER HIT IT GOES MAD.
+					UCataclysmMadnessSpread::NoteHitTaken(Cataclysm, HitBy);
 				}
 
 				// AND A HIT THAT WAS TAKEN MAY MAKE ITS WEARER IMMUNE TO ITS DAMAGE TYPE FOR A TIME. Ruled
@@ -3699,7 +3714,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					/*bCritical=*/Outcome.bWasCritical,
 					/*HitOf=*/HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime));
 			}
-			UCataclysmMadness::AfterABlow(MadnessBlow, TakenFromHealth);
+			UCataclysmMadness::AfterABlow(MadnessBlow);
 
 			// A MELEE CRITICAL STRIKE MAY APPLY BLEEDING TO WHAT IT HIT.
 			// Issue #1032. The Masochist's Mutilation Mastery: "Your melee

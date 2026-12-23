@@ -207,7 +207,8 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	const UCataclysmClassResourceAttributeSet* Resource =
 		AbilitySystem ? AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
-	if (!Resource || Change <= 0.0f)
+	// AND NOTHING WHILE THE BAR FALLS: "you gain none until it is empty" (Falling Further In, 2026-12-22), so nothing overflows.
+	if (!Resource || Change <= 0.0f || UCataclysmMadnessFear::IsFalling(AbilitySystem))
 	{
 		return 0.0f;
 	}
@@ -236,7 +237,9 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	}
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Added);
-	return AbilitySystem->GetNumericAttribute(Pool) - Before;
+	const float Gained = AbilitySystem->GetNumericAttribute(Pool) - Before;
+	UCataclysmMadnessFear::FallsOnceFull(Cast<UCataclysmAbilitySystemComponent>(AbilitySystem));
+	return Gained;
 }
 
 FGameplayTag UCataclysmFervour::LeechTag()

@@ -106,6 +106,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     (WAR, "FCataclysmWarFervour::TradeForEnemiesStruckTogether"): (
         1, "Cleave's net loss only; its net gain calls RaisePool"),
     (WAR, "FCataclysmWarFervour::OutOfCombatDecayStep"): (1, "the War classes' decay out of combat, a negative change"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmMadnessFear.cpp", "UCataclysmMadnessFear::Fall"): (
+        1, "Falling Further In of the Avatar of Madness, a negative change"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp", "FCataclysmBerserkerStates::DrainStep"): (1, "Wrath's and Frenzy's drain, a negative change"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp", "FCataclysmBerserkerStates::SpendBerserking"): (1, "Berserking's spend of Fervour, a negative change"),
 }
