@@ -1735,6 +1735,18 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Arrived.bIsDamageOverTime && !bAShareOnAnAlly && NamedCastBy.IsExplicitlyNull())
 	{
 		Sent += UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Source);
+
+		// AND THE LARGEST AMOUNT ITS USER BLOCKED A MOMENT AGO, for a skill whose row says so: Shield Bash, "If you have
+		// blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the largest amount you blocked
+		// in that time" (2026-12-23; until then nothing gave the bonus its sentence promised). Whole, as the share above.
+		// ON THE SKILL'S OWN BLOWS, and on another strike of one, but not on a blow a row answers it with: a shockwave or an
+		// echo is priced from what the bash dealt, which holds the bonus already.
+		const UCataclysmAbilitySystemComponent* const Blocker = Cast<const UCataclysmAbilitySystemComponent>(Source);
+		if (Blocker && DeliveredBy && DeliveredBy->Params.BlockedDamageWithinSeconds > 0.0f
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			Sent += Blocker->DamageBlockedWithin(DeliveredBy->Params.BlockedDamageWithinSeconds);
+		}
 	}
 
 	// THE PRICING ENDS BEFORE THE BLOW IS DEALT, so whatever the blow provokes is judged on the player and not on

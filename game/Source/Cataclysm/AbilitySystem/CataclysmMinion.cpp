@@ -3134,6 +3134,12 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		LayTheEffectsItsBlowsLay(Target);
 	}
 
+	// AND THE PIN IT WAS TAUGHT, on the same blows: Ballista's bolts (2026-12-23).
+	if (PinSecondsItsBlowsLay > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+	{
+		UCataclysmSkillEffects::ApplyPin(this, Target, PinSecondsItsBlowsLay);
+	}
+
 	// AND THE DAMAGE OVER TIME IT WAS TAUGHT, on a blow that landed and on a target still alive. The Bolt Turret's Bleed,
 	// the Saboteur rework's slice (a), 2026-12-02. AS THE IMP'S BURN ABOVE, a judgement of that slice: the table's figure,
 	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
@@ -5427,7 +5433,7 @@ bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
 	// NOT WHILE AN ENEMY IS ALREADY WITHIN ITS TRIGGER RADIUS: then it goes off rather than moves.
 	const float Trigger =
 		IsSkillTrap() ? SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()) : ReachCm;
-	if (!HostilesWithin(Trigger).IsEmpty())
+	if (!(IsSkillTrap() ? HostilesThatWouldSetItOff(Trigger) : HostilesWithin(Trigger)).IsEmpty())
 	{
 		return false;
 	}
@@ -5888,6 +5894,66 @@ bool ACataclysmMinion::SkillTrapsSkill(FCataclysmWeaponSkill& Out) const
 	return true;
 }
 
+bool ACataclysmMinion::IsAWire() const
+{
+	return bSkillTrapCastsItsOwnRow && SkillTrapOwnRow.Params.bTrapIsAWire;
+}
+
+void ACataclysmMinion::WireEnds(float HalfCm, FVector& OutFrom, FVector& OutTo) const
+{
+	const FVector Ahead = SkillTrapFacing.IsNearlyZero() ? FVector::ForwardVector : SkillTrapFacing.GetSafeNormal2D();
+	const FVector Across(-Ahead.Y, Ahead.X, 0.0f);
+	OutFrom = GetActorLocation() - Across * HalfCm;
+	OutTo = GetActorLocation() + Across * HalfCm;
+}
+
+TArray<AActor*> ACataclysmMinion::HostilesThatWouldSetItOff(float TriggerCm) const
+{
+	if (!IsAWire())
+	{
+		return HostilesWithin(TriggerCm);
+	}
+	FVector From;
+	FVector To;
+	WireEnds(TriggerCm, From, To);
+	// ALONG THE GROUND, whatever the height an enemy's middle stands at.
+	const auto OnTheGround = [](const FVector& At) { return FVector(At.X, At.Y, 0.0f); };
+	const UWorld* World = GetWorld();
+	// WHERE EACH STOOD AT THE LAST STEP, and only while that step was the last one due: a wire that waited after a trigger
+	// is not set off by who walked over it meanwhile.
+	const bool bLookedJustNow = World && WireLastLookedAtSeconds >= 0.0
+		&& World->GetTimeSeconds() - WireLastLookedAtSeconds <= 2.0 * DeviceStepSeconds;
+	TArray<AActor*> Near = HostilesWithin(TriggerCm + WireWatchesPastItCm);
+	Near.RemoveAll([&](const AActor* Each)
+	{
+		const FVector Here = OnTheGround(Each->GetActorLocation());
+		const float Touch = FMath::Max(WireTouchCm, UCataclysmTargeting::BodyRadiusOf(Each));
+		if (FMath::PointDistToSegment(Here, OnTheGround(From), OnTheGround(To)) <= Touch)
+		{
+			return false;
+		}
+		const FVector* const Was = bLookedJustNow ? WireSawEachAt.Find(Each) : nullptr;
+		FVector Where;
+		return !Was || !FMath::SegmentIntersection2D(OnTheGround(*Was), Here, OnTheGround(From), OnTheGround(To), Where);
+	});
+	return Near;
+}
+
+void ACataclysmMinion::RememberWhoIsNearTheWire(float TriggerCm)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsAWire())
+	{
+		return;
+	}
+	WireSawEachAt.Reset();
+	for (AActor* Each : HostilesWithin(TriggerCm + WireWatchesPastItCm))
+	{
+		WireSawEachAt.Add(Each, Each->GetActorLocation());
+	}
+	WireLastLookedAtSeconds = World->GetTimeSeconds();
+}
+
 bool ACataclysmMinion::StepSkillTrap()
 {
 	if (!IsSkillTrap() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this))
@@ -5923,8 +5989,10 @@ bool ACataclysmMinion::StepSkillTrap()
 	}
 
 	// THE FIRST ENEMY WITHIN ITS RADIUS, NEAREST FIRST (T2, M4), by the brain's measure along the floor.
-	TArray<AActor*> Near =
-		HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()));
+	// OR, FOR A WIRE, THE FIRST ENEMY ON ITS LINE OR GONE OVER IT SINCE THE LAST STEP (Gut Wire, 2026-12-23).
+	const float TriggerCm = SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm());
+	TArray<AActor*> Near = HostilesThatWouldSetItOff(TriggerCm);
+	RememberWhoIsNearTheWire(TriggerCm);
 
 	// NOR ONE ANOTHER CAST OF ITS VOLLEY HAS STRUCK, when a cast of a gadget's volley placed it (`FCataclysmVolley`,
 	// 2026-12-21): it could not strike that one, and would be used up on nobody. So an enemy that one wire of a volley cut
@@ -6514,7 +6582,7 @@ AActor* ACataclysmMinion::SkillTrapEnemyForAForcedTrigger() const
 {
 	// ITS OWN TRIGGER RADIUS, as its step measures it, nearest first and leaving out the dead.
 	const TArray<AActor*> Near =
-		HostilesWithin(SkillTrapTriggerRadiusCmFor(Summoner.Get(), TypeTags, SkillTrapBaseTriggerRadiusCm()));
+		HostilesThatWouldSetItOff(SkillTrapTriggerRadiusCmFor(Summoner.Get(), TypeTags, SkillTrapBaseTriggerRadiusCm()));
 	return Near.IsEmpty() ? nullptr : Near[0];
 }
 

@@ -5323,6 +5323,14 @@ public:
 	float SecondsSinceBlocked() const;
 
 	/**
+	 * The largest amount a block of this character's took off an attack in the last `Seconds`, or nought. Shield Bash's
+	 * bonus (`FCataclysmSkillShapeParams::BlockedDamageWithinSeconds`, ruled 2026-12-23): THE LARGEST and not the last, so an
+	 * imp's scratch does not wipe out the slam blocked just before it, and not the sum, which among twenty enemies would be
+	 * more than the bash itself. The bash does not use it up.
+	 */
+	float DamageBlockedWithin(float Seconds) const;
+
+	/**
 	 * Record that this character has just used a skill carrying `Type.Summon`.
 	 * Issue #1815.
 	 *
@@ -9231,6 +9239,25 @@ protected:
 	 * Negative means never, as above.
 	 */
 	float LastBlockAtSeconds = -1.0f;
+
+	/** One block: when it was, in world seconds, and what it took off the attack. */
+	struct FAmountBlocked
+	{
+		double AtSeconds = 0.0;
+		float Amount = 0.0f;
+	};
+
+	/**
+	 * The blocks `DamageBlockedWithin` can still answer with, the oldest and LARGEST FIRST: a new one takes away every one
+	 * before it that is not larger, which it outlasts and outdoes. So the first young enough is the largest young enough.
+	 */
+	TArray<FAmountBlocked> AmountsBlocked;
+
+	/** Add a block of `Amount`, now. Nought is not kept. */
+	void KeepTheAmountBlocked(float Amount);
+
+	/** The most blocks kept. Each is smaller than the one before, so only the smallest of a long run is let go. */
+	static constexpr int32 MostAmountsBlockedKept = 32;
 
 	/**
 	 * When this character last used a skill carrying `Type.Summon`, in world

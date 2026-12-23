@@ -330,8 +330,8 @@ description says. None had been filed as an issue when this pool was written (20
 | Skill | Description says | Code does | Checked by |
 |---|---|---|---|
 | Molten Cleave (Demonic Greataxe Heavy) | "The arc drags a line of molten slag across the ground behind it" | Leaves one round 4 m patch where the swing started (`CataclysmSkillTemplates.cpp` about line 290, `LeaveGroundAt(CastOrigin())`). **Fixed 2026-12-18:** the row states `GroundAcrossArc=1; GroundRadius=1.5`, and the slag is one line from one end of the arc to the other at the swing's reach (`tools/apply_molten_cleave_line_across_arc_2026_12_18.py`; `docs/DECISIONS.md`, 2026-12-18) | Assembling session, in the code |
-| Shield Bash (War Shield Heavy) | "If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked" | The row states no key for it, and no code for it was found | Drafting batch, and a search by the assembling session for "blocked in the last", `BlockedRecently`, `RecentBlock` that found nothing |
-| Ballista and Iron Fortress (War Spear Special and Ultimate) | Bolts pin struck enemies for 1 second | Not acted: a machine's blow lays only Status Effects rows, and Pin is forced movement. The drafting batch says `docs/DECISIONS.md` recorded this gap on 2026-08-15 | Drafting batch only |
+| Shield Bash (War Shield Heavy) | "If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked" | The row states no key for it, and no code for it was found | Drafting batch, and a search by the assembling session for "blocked in the last", `BlockedRecently`, `RecentBlock` that found nothing. **Fixed 2026-12-23:** the bash adds the largest amount blocked in the last 3 seconds (`BlockedDamageWithin=3`; `docs/DECISIONS.md`, 2026-12-23) |
+| Ballista and Iron Fortress (War Spear Special and Ultimate) | Bolts pin struck enemies for 1 second | Not acted: a machine's blow lays only Status Effects rows, and Pin is forced movement. The drafting batch says `docs/DECISIONS.md` recorded this gap on 2026-08-15. **Fixed 2026-12-23 for Ballista** (`ForcedMovement=Pin; ForcedMovementDuration=1`); Iron Fortress's text promises no pin and its ballistas lay none | Drafting batch only |
 | Conflagration (Demonic aura), and Blood and Iron and Pall of Ending, the other two built auras | "Drains mana per second while active" | Auras reserve maximum mana and drain none since #2963. **Fixed 2026-12-05:** all three descriptions now end "Reserves part of your maximum mana while active." (`tools/apply_aura_sentences_2026_12_05.py`; `docs/DECISIONS.md`, 2026-12-05). The five unbuilt auras keep the old sentence | Assembling session (the row text and the commit) |
 | Foul Wake (Demonic Wand Movement) | "Slip backward 8 meters" | Blinks toward the aim; the row has no `Backward=1` | Drafting batch only |
 | Nail Down (Demonic Spear Movement) | "carrying them to the end of the run" | Stops at the enemy; the drafting batch says `docs/DECISIONS.md` records this as ruled, so it may be intended | Drafting batch only |
@@ -1556,7 +1556,7 @@ repeated. P-1 reuses `RearHits` (Danse Macabre, `ST.cpp:3343, 3385`). P-2 reuses
 (`STs.cpp:3959-3977`). P-6: fact 5 and fact 9.
 
 #### War_Dagger_Heavy -- Gut Wire (Heavy, Strike placing a trap)
-What it does now: lays a close-range wire trap that cuts the next enemy to cross it, bleeding it at double strength; reserves 5 Fervour.
+What it does now: lays a wire 2.5 m long across the aim, a metre ahead, that cuts the next enemy to cross it, bleeding it at double strength; reserves 5 Fervour.
 Built: yes (`PlacesTrap` acted `ST.cpp:3040`, `STs.cpp:175`; `AilmentMagnitude` parsed and applied)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -1965,7 +1965,7 @@ Built: yes (`StoresBlockedDamage`/`StoreCapPercent`, STs.cpp:3842-3869; blocking
 
 #### War_Shield_Heavy -- Shield Bash (Heavy, Strike)
 What it does now: hits one enemy in a 2.5 m, 60 degree cone and stuns it for 1.5 s.
-Built: yes, with caveat (the sentence's "bonus damage equal to the amount blocked in the last 3 seconds" has no ShapeParams key and no code: the cell is `Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5`, and nothing adds blocked damage to this row, though the block clock exists, ASC.cpp:4614 `SecondsSinceBlocked`).
+Built: yes, with caveat (the sentence's "bonus damage equal to the amount blocked in the last 3 seconds" has no ShapeParams key and no code: the cell is `Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5`, and nothing adds blocked damage to this row, though the block clock exists, ASC.cpp:4614 `SecondsSinceBlocked`). **Fixed 2026-12-23:** `BlockedDamageWithin=3`.
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
@@ -2046,7 +2046,7 @@ Built: yes (`PlacesTrap`, `PlaceItsTrapInstead` ST.cpp:3040; slice WS3).
 
 #### War_Spear_Special -- Ballista (Special, Deployable)
 What it does now: places a ballista that every 2.1 s strikes the furthest enemy within 15 m; it stands until destroyed and reserves 20 Fervour.
-Built: yes, with caveat (the sentence's "pinning struck enemies in place for 1 second" is not acted: the row states no `Effect` and no `ForcedMovement`; the deployable path teaches a machine only the row's `Effect` (`TeachTheRowsEffectsTo`, STs.cpp about 6085; ST.cpp:2025-2040); a machine lays only Status Effects rows (Minion.cpp:2508-2523), and Pin is a `ForcedMovement` verb, not a Status Effects row. `docs/DECISIONS.md` 2026-08-15 "The ballista's one-second pin" recorded the gap and nothing has filled it since. No test asserts a ballista pin.)
+Built: yes, with caveat (the sentence's "pinning struck enemies in place for 1 second" is not acted: the row states no `Effect` and no `ForcedMovement`; the deployable path teaches a machine only the row's `Effect` (`TeachTheRowsEffectsTo`, STs.cpp about 6085; ST.cpp:2025-2040); a machine lays only Status Effects rows (Minion.cpp:2508-2523), and Pin is a `ForcedMovement` verb, not a Status Effects row. `docs/DECISIONS.md` 2026-08-15 "The ballista's one-second pin" recorded the gap and nothing had filled it when this was written. **Fixed 2026-12-23:** the row states the pin and every bolt lays it.)
 
 All rows below need N3 (machine scoping) and work against N4 (the shot is a direct blow).
 
@@ -2076,7 +2076,7 @@ Built: yes (`ForcedMovement=Drag`, `SetsOffTrapsWithin` read three times; slice 
 
 #### War_Spear_Ultimate -- Iron Fortress (Ultimate, Deployable)
 What it does now: places 2 ballistas and 3 spike traps around you, all armed at once and with 150% health; ballistas stand until destroyed (20 Fervour each), spike traps last as a trap does (5 each), 55 in all.
-Built: yes, with caveat (its ballistas are the `Ballista` type and carry the Ballista's caveat: no pin; `HealthPercent` and the mixed `Minions=` list are read, Shape.cpp:588, 1457).
+Built: yes, with caveat (its ballistas are the `Ballista` type and lay no pin, which this sentence does not promise; `HealthPercent` and the mixed `Minions=` list are read, Shape.cpp:588, 1457).
 
 All rows below need N3; for the ballista rows N4 applies too.
 

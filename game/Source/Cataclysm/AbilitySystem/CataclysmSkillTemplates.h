@@ -4725,6 +4725,19 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FVector ArrivedAt = FVector::ZeroVector;
 
+	/**
+	 * Of a row stating `StunRadius`, only whoever stood that near the move's end, at most `StunTargets` of them: Shockwave
+	 * Leap stuns who is beneath it, Whip Swing the one enemy it hooked (2026-12-23). Everyone for a row that states none.
+	 */
+	virtual bool StunReaches(const AActor* Target) const override
+	{
+		return Params.StunRadiusCm <= 0.0f
+			|| StunnedByThisMove.ContainsByPredicate([Target](const TWeakObjectPtr<AActor>& One) { return One == Target; });
+	}
+
+	/** Whom this use's stun reaches, of a row stating `StunRadius`. Found with whom the arrival strikes. */
+	TArray<TWeakObjectPtr<AActor>> StunnedByThisMove;
+
 	/** How many enemies the move hit. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 EnemiesHit = 0;
@@ -7223,6 +7236,17 @@ public:
 private:
 	/** Fixed at activation: what is put down does not follow the cursor. */
 	FVector DeployLocation = FVector::ZeroVector;
+
+	/**
+	 * Where the `Index`th of the `Count` things a use places stands, of a row stating `RingRadius`: evenly round `Centre`,
+	 * the row's FIRST KIND SHARING THE FRONT, the way the use is aimed, and the rest round the sides and behind. Iron
+	 * Fortress's two ballistas stand in front to the left and right, its three spike traps at the sides and behind. Short of
+	 * a wall that stands nearer than the ring.
+	 */
+	FVector PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const;
+
+	/** How far from its place on the ring something is moved, at most, when a wall or a body fills that place. */
+	static constexpr float MostOffTheRingCm = 150.0f;
 
 	/** Whether this use's key has come up since the use, so a press is a second press. */
 	bool bKeyReleasedThisUse = false;

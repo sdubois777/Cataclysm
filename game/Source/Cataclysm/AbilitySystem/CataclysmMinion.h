@@ -2333,6 +2333,31 @@ public:
 	 */
 	FVector SkillTrapFacing = FVector::ZeroVector;
 
+	/** Whether this trap is a wire that an enemy sets off by crossing it (`FCataclysmSkillShapeParams::bTrapIsAWire`). */
+	bool IsAWire() const;
+
+	/**
+	 * The two ends of a wire reaching `HalfCm` to each side of this trap, across the way its player aimed when it was
+	 * placed. Along the ground, at the trap's own height.
+	 */
+	void WireEnds(float HalfCm, FVector& OutFrom, FVector& OutTo) const;
+
+	/**
+	 * The living enemies that would set this trap off now, the nearest first: everyone within `TriggerCm`, or for a wire
+	 * (`IsAWire`), whose half length `TriggerCm` is, everyone standing on it or gone over it since the last step.
+	 *
+	 * STANDING ON IT is the enemy's middle within `WireTouchCm` of the line, or within its own body's radius when that is
+	 * more: the 50 cm the Saboteur's wire between two devices is crossed at (`DeviceWireCrossingCm`). GONE OVER IT is the
+	 * straight way from where it stood at the last step crossing the line, so a runner is not missed between two steps a
+	 * quarter of a second apart. `StepSkillTrap` keeps where each stood.
+	 */
+	TArray<AActor*> HostilesThatWouldSetItOff(float TriggerCm) const;
+
+	static constexpr float WireTouchCm = 50.0f;
+
+	/** How far past a wire's reach enemies are watched, so one that runs over it was seen on its near side. */
+	static constexpr float WireWatchesPastItCm = 400.0f;
+
 	/** Whether this is a skill trap: a trap placed for a slot. Never a Spike Trap (T15). */
 	bool IsSkillTrap() const;
 
@@ -3292,6 +3317,14 @@ public:
 	TArray<FGameplayTag> DamageOverTimeTagsItsBlowsLay;
 
 	/**
+	 * The seconds this machine's blows pin what they strike, told by the skill that placed it from its row's
+	 * `ForcedMovement=Pin` (`TeachTheRowsEffectsTo`): Ballista's "pinning struck enemies in place for 1 second", 2026-12-23.
+	 * By a blow that landed, as `EffectTagsItsBlowsLay`'s are, and by every bolt that strikes, a fan's included. Nought for
+	 * every other minion, Iron Fortress's ballistas among them: its sentence promises none.
+	 */
+	float PinSecondsItsBlowsLay = 0.0f;
+
+	/**
 	 * Lay every effect in `EffectTagsItsBlowsLay` on `Target`; answers how many were laid. Called by `AttackTarget` for
 	 * a blow that landed. Public so a test can lay them without a swing.
 	 */
@@ -3386,6 +3419,13 @@ protected:
 
 	/** The next of `BeginPassesThroughEnemies`' passes, toward the nearest living enemy; false with none in reach. */
 	bool BeginNextPass();
+
+	/** Keep where every enemy near this wire stands now, for `HostilesThatWouldSetItOff` at the next step. */
+	void RememberWhoIsNearTheWire(float TriggerCm);
+
+	/** Where each enemy near this wire stood at its last step, and when that step was. Not saved: a loaded wire looks anew. */
+	TMap<TWeakObjectPtr<const AActor>, FVector> WireSawEachAt;
+	double WireLastLookedAtSeconds = -1.0;
 
 	bool bMinionCharging = false;
 	bool bMakesPasses = false;

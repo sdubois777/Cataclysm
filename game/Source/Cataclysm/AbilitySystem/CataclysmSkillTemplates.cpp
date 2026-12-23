@@ -12813,6 +12813,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		Targets.Reset();
 		Allies.Reset();
+		// AND WHOM A STUN HELD TO A RADIUS REACHES, round where the move ends, the nearest first. See `StunReaches`.
+		StunnedByThisMove.Reset();
+		if (Params.StunRadiusCm > 0.0f)
+		{
+			for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, End, Params.StunRadiusCm,
+																		  Params.StunTargets))
+			{
+				StunnedByThisMove.Add(Near);
+			}
+		}
 		switch (Params.MovementMode)
 		{
 		case ECataclysmMovementMode::Charge:
@@ -15950,6 +15960,17 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		{
 			Machine->SetLifeSpan(0.0f);
 		}
+		// ONE THAT STANDS ON A RING IS NOT LEFT INSIDE A WALL OR A BODY: the nearest free place, which `FindTeleportSpot`
+		// gives unchanged when the place is free. One with none near keeps its place.
+		if (Params.RingRadiusCm > 0.0f)
+		{
+			FVector Free = DeployLocation;
+			if (Machine->GetWorld()->FindTeleportSpot(Machine, Free, Machine->GetActorRotation())
+				&& FVector::Dist2D(Free, DeployLocation) <= MostOffTheRingCm)
+			{
+				Machine->SetActorLocation(Free, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
 		Deployed.Add(Machine);
 
 		// THE ROW AND THE LEVEL FACTOR OF THE SKILL THAT PLACED IT, READ NOW, ONCE, as Summon Imp records them on an imp
@@ -15971,8 +15992,9 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
 		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its
 		// `Effect=Bleed`, which until the Saboteur rework's slice (a), 2026-12-02, reached nothing. The only Deployable
-		// row stating an `Effect` then. Nothing a Deployable skill does itself reads the cell: it hits nobody.
-		if (!Params.Effect.IsEmpty())
+		// row stating an `Effect` then. Nothing a Deployable skill does itself reads the cell: it hits nobody. OR A PIN,
+		// which Ballista's row states (2026-12-23).
+		if (!Params.Effect.IsEmpty() || !Params.ForcedMovement.IsEmpty())
 		{
 			TeachTheRowsEffectsTo(Machine);
 		}
@@ -16141,10 +16163,18 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// is the same number said twice; multiplying them would deploy one turret
 	// per turret and quietly double anything that stated both.
 	int32 Placed = 0;
+	int32 Place = 0;
+	const FVector Centre = DeployLocation;
 	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
 	{
-		for (int32 Index = 0; Index < Kind.Count; ++Index)
+		for (int32 Index = 0; Index < Kind.Count; ++Index, ++Place)
 		{
+			// ROUND THE PLACE RATHER THAN ALL ON IT, for a row that states a ring: Iron Fortress, "arranged around your
+			// position" (2026-12-23). Until then its five stood on one point.
+			if (Params.RingRadiusCm > 0.0f)
+			{
+				DeployLocation = PlaceOnTheRing(Centre, Place, Machines);
+			}
 			if (DeployOne(Kind.Type))
 			{
 				++Placed;
@@ -16179,6 +16209,14 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// list of what is out, and the cap only works if the same instance is used
 	// next time, which InstancedPerActor guarantees.
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+FVector UCataclysmDeployableSkill::PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const
+{
+	const float Step = 360.0f / static_cast<float>(FMath::Max(1, Count));
+	const float ToTheFirst = -0.5f * Step * static_cast<float>((Params.Minions.IsEmpty() ? 1 : Params.Minions[0].Count) - 1);
+	const FVector Way = AimDirection().RotateAngleAxis(ToTheFirst + Step * static_cast<float>(Index), FVector::UpVector);
+	return LaidFrom(Centre, Way, Params.RingRadiusCm);
 }
 
 const TCHAR* UCataclysmDeployableSkill::DeployablePressAgainRecallsStat = TEXT("deployable_press_again_recalls");

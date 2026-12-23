@@ -3165,6 +3165,16 @@ void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) co
 	Minion->EffectMagnitudeItsBlowsLay = Params.EffectMagnitude;
 	Minion->EffectDamageTypeItsBlowsLay = DamageTypeName();
 
+	// AND A PIN THE ROW STATES, for its `ForcedMovementDuration`: Ballista's bolts, "pinning struck enemies in place for 1
+	// second" (2026-12-23). The one forced movement a machine lays; the others move an enemy to or from the skill's user.
+	TArray<FString> Moves;
+	Params.ForcedMovement.ParseIntoArray(Moves, TEXT(","), /*InCullEmpty=*/true);
+	const bool bPins = Moves.ContainsByPredicate([](const FString& One)
+	{
+		return One.TrimStartAndEnd().Equals(TEXT("Pin"), ESearchCase::IgnoreCase);
+	});
+	Minion->PinSecondsItsBlowsLay = bPins ? Params.ForcedMovementDuration : 0.0f;
+
 	// AND EACH DAMAGE OVER TIME THE ROW NAMES, which `NamedEffectTags` leaves out because it is laid through
 	// `ApplyDamageOverTime` and not granted as a tag. The same reading of the cell: comma separated, trimmed, a name no
 	// sheet carries skipped, and `bUsable` the sheet's answer to "is this damage over time". The Bolt Turret's
@@ -4520,6 +4530,10 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 		{
 			Place = ThrownLandingWithin(ThrownCm);
 		}
+		else if (Params.TrapLaidAheadCm > 0.0f)
+		{
+			Place = LaidFrom(Place, Ahead, Params.TrapLaidAheadCm);
+		}
 		// AND STANDING FOR EACH ENEMY ONCE, FOR A TIME, INSTEAD OF BEING USED UP BY THE FIRST, while
 		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21). THE TRAP TAKES IT FROM THE ROW
 		// (`ACataclysmMinion::CastAs`), so a second one Scattershot places stands so too.
@@ -4835,10 +4849,33 @@ FVector UCataclysmSkillTemplate::AimDirection() const
 	return Direction.GetSafeNormal();
 }
 
+FVector UCataclysmSkillTemplate::LaidFrom(const FVector& From, const FVector& Way, float Cm) const
+{
+	const AActor* Self = Avatar();
+	const UWorld* World = Self ? Self->GetWorld() : nullptr;
+	FVector Place = From + Way * Cm;
+	// SHORT OF A WALL THAT STANDS NEARER, by the sight a flicker asks (`UCataclysmStrikeSkill::NoWallHides`), so the trap is
+	// never laid inside a wall or on its far side.
+	if (World)
+	{
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmLaidAhead), /*bInTraceComplex=*/false, Self);
+		Query.AddIgnoredActor(FreeRepeatCastBy.Get());
+		FHitResult Wall;
+		if (World->LineTraceSingleByChannel(Wall, From, Place, ECC_Visibility, Query))
+		{
+			Place = From + Way * FMath::Max(0.0f, Wall.Distance - LaidShortOfAWallCm);
+		}
+	}
+	return OnTheFloorAsAt(From, Place);
+}
+
 FVector UCataclysmSkillTemplate::ThrownLandingWithin(float ReachCm) const
 {
-	const FVector Origin = CastOrigin();
-	FVector Landing = AimedPointWithin(ReachCm);
+	return OnTheFloorAsAt(CastOrigin(), AimedPointWithin(ReachCm));
+}
+
+FVector UCataclysmSkillTemplate::OnTheFloorAsAt(const FVector& Origin, FVector Landing) const
+{
 	const AActor* Self = Avatar();
 	const UWorld* World = Self ? Self->GetWorld() : nullptr;
 	float OriginFloorZ = static_cast<float>(Origin.Z);
@@ -5611,6 +5648,12 @@ void UCataclysmSkillTemplate::ApplyStunTo(AActor* Self, AActor* Target,
 	// A STUN IS AN AILMENT OF THE TABLE, so a non-critical blow of a holder of "Non-critical hits cannot inflict
 	// ailments" stuns nothing (D2-4; the coordinating session's Q6). The new-code drawbacks' slice 5, 2026-12-18.
 	if (!CataclysmChanceRolls::HitMayInflictAilments(Self, bCritical))
+	{
+		return;
+	}
+	// NOR AN ENEMY THE ROW'S STUN DOES NOT REACH: Shockwave Leap stuns only who is beneath it, Whip Swing only the enemy it
+	// hooked (2026-12-23).
+	if (!StunReaches(Target))
 	{
 		return;
 	}

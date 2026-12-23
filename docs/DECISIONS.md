@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, and thirteen circles grow with area
+## 2026-12-23 — Four Specials a trap or a gadget could not cast become auras, a skill that goes off twice is seen twice, devices reach whom they aim at, six skills of War do what they say, and thirteen circles grow with area
 
 **SAID FIRST.** Nobody has played it. The rules marked as judgements are the bug session's own and can be changed. The rulings without a name are
 the coordinating session's, of the same day.
@@ -57,6 +57,30 @@ A stun ends no use, as before.
 - **When no gadget reaches the enemy of a third trap, the shot is not lost:** the count of three stays, and the next trap with a gadget in reach has
   it. This replaces the sentence of 2026-10-22, "With no enemy or no gadget the third fires nothing and the count still starts again".
 - **A trap's cast points from the trap through its enemy**, or, with none near, the way the player aimed when placing it. That is also Upthrust's.
+
+**SIX SKILLS OF WAR DO WHAT THEIR SENTENCES SAY.** Each promised something the game did not do. The owner's rule is that the design stands and the
+game follows it; how the sentences are read was ruled by the coordinating session. No other game was looked up for it.
+
+| Skill | Before | Now |
+|---|---|---|
+| Shield Bash | Nothing gave the bonus after a block | Every hit of the bash also deals the largest amount its user blocked in the last 3 seconds |
+| Ballista | Its bolts pinned nobody | Every bolt that strikes pins for 1 second, the extra bolts of its fan too. Iron Fortress's ballistas promise none and pin nobody |
+| Shockwave Leap | Stunned everyone within 5 m of the landing | Stuns only enemies within 1.5 m of it; the 5 m still hurt and knock back |
+| Whip Swing | Stunned everyone within 1.5 m of both its ends | Stuns one enemy, the nearest to where it ends, within 1.5 m |
+| Iron Fortress | All five stood on one point | They stand 2.5 m from the player, evenly round them, the two ballistas in front |
+| Gut Wire | A circle of 1.5 m at the player's feet | A line 2.5 m long across the aim, one metre ahead |
+
+- **Shield Bash: the largest block, not the last and not the sum.** With the last one, an imp's scratch would wipe out the boss's slam blocked just
+  before it, and nobody could learn that but by testing. The sum among twenty enemies would be more than the bash itself. The bash does not use it
+  up. No increase and no critical strike raises it. A shockwave or an echo of the bash does not add it a second time. The bash keeps its 290%.
+- **The stun's 1.5 m does not grow with area of effect.** "Directly beneath you" stays that. A judgement.
+- **Iron Fortress: the ballistas stand 2.9 m from each other**, so Bolted Together, which joins gadgets within 4 m, still joins them. What would stand
+  in a wall stands before it, and what would stand in a body in the nearest free place.
+- **Gut Wire goes off when an enemy stands on the line or has gone over it since the trap last looked, a quarter of a second before.** On it is within
+  half a metre, as at the Saboteur's wire between two gadgets, or within the enemy's own body where that is wider. An increase of a trap's trigger
+  radius makes the wire longer. A wire thrown by an enchantment lies where it lands. This replaces the judgement of 2026-11-29 that placed it at the
+  feet.
+- **A loaded Ballista still pins and a loaded wire still lies as it lay.**
 
 **THIRTEEN CIRCLES GROW WITH AREA OF EFFECT NOW.** Ten skills had a circle and no area tag, and have `Type.AOE.PointBlank` now: Impaler, Veilstep,
 Death Rattle, Nightshade, Hex of Cinders, Unmaking, Soul Snare, Dread Whisper, Grasping Dead and Lurch. Grapple's mine has it in the code
@@ -20842,7 +20866,7 @@ and the kill burst.
   was flagged in the plan and accepted. If play shows it to be too much, the fallback is once per shot.
 - **A ballista's blow lays no pin today.** The Ballista skill's sentence says "pinning struck enemies in place for 1
   second", but its Weapon Skills row states no effect, so no blow of a ballista's lays one, before this change or after.
-  This is recorded and not changed here.
+  This is recorded and not changed here. (Changed on 2026-12-23: its bolts pin for the 1 second its sentence states.)
 
 **A row can reach one machine skill.** A machine placed by a deployable skill records that skill's ROW tags
 (`ACataclysmMinion::SummoningSkillTags`), read again from the saved row name on a load, so the save version is
@@ -33885,7 +33909,7 @@ WS4 list.
 
 - Bolt Trap's bolt figures copied from Siege Bolt; arming defaults to the machinery's 1 s where a sentence states none.
 - "Walks over" and "crosses" read as a 1.5 m trigger radius with a 1 m strike; Gut Wire is placed at the feet, not
-  "directly in front of you"; "immobilize" reads as the existing Pin.
+  "directly in front of you" (changed on 2026-12-23: a line a metre ahead); "immobilize" reads as the existing Pin.
 - A Strike trap's cast is centred on the enemy that set it off (unless its row pulls, above); a Projectile trap fires
   from the trap at that enemy.
 - Grapple moves by Charge (a straight move along the line, which reads as a pull; a Leap rises and falls, a Blink does not

@@ -212,6 +212,8 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.EffectMagnitudeItsBlowsLay = Minion.EffectMagnitudeItsBlowsLay;
 	Saved.EffectDamageTypeItsBlowsLay = Minion.EffectDamageTypeItsBlowsLay;
 	Saved.DamageOverTimeTagsItsBlowsLay = TagNamesOf(Minion.DamageOverTimeTagsItsBlowsLay);
+	Saved.PinSecondsItsBlowsLay = Minion.PinSecondsItsBlowsLay;
+	Saved.SkillTrapFacing = Minion.SkillTrapFacing;
 
 	Saved.SecondsSinceRisen = Minion.RisenAtSeconds >= 0.0f ? FMath::Max(0.0f, Now - Minion.RisenAtSeconds) : -1.0f;
 

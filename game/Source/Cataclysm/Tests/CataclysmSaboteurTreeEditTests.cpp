@@ -602,7 +602,8 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapWaitsTest,
 
 		const FVector FirstAt = Home + FVector(0.0f, 30.0f * TreeEditMetre, 0.0f);
 		const FVector SecondAt = FirstAt + FVector(0.0f, 6.0f * TreeEditMetre, 0.0f);
-		const FVector Beside(TreeEditMetre, 0.0f, 0.0f);
+		// ON THE WIRE, which lies along Y for a player facing +X (2026-12-23).
+		const FVector Beside(0.0f, TreeEditMetre, 0.0f);
 		ACataclysmMinion* First = TreeEditTrap(*this, Player, TreeEditGutWire, FirstAt);
 		ACataclysmMinion* Second = TreeEditTrap(*this, Player, TreeEditGutWire, SecondAt);
 		ACataclysmMinion* Mine = TreeEditTrap(*this, Player, TreeEditProximityMine,
@@ -705,7 +706,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapDamageTest,
 	Player.Holds(Rows);
 
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
-	const FVector Beside(TreeEditMetre, 0.0f, 0.0f);
+	const FVector Beside(0.0f, TreeEditMetre, 0.0f);
 	ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, North);
 	ACataclysmMinion* PlainWire = TreeEditTrap(*this, Plain, TreeEditGutWire, PlainHome + North);
 	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + Beside);
@@ -788,7 +789,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapAmbushTest,
 	Player.Holds(Rows);
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
 	ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, North);
-	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + FVector(TreeEditMetre, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* Struck = TreeEditCreature(World, North + FVector(0.0f, TreeEditMetre, 0.0f));
 	if (!Wire || !TestNotNull(TEXT("set-up: an enemy in the wire"), Struck))
 	{
 		return false;
@@ -934,6 +935,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapSaveTest,
 		return false;
 	}
 	TreeEditPass(World, 1.0f);
+	Wire->SkillTrapFacing = FVector(0.0f, 1.0f, 0.0f);
 	const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Wire);
 	const FCataclysmSavedMinion FreshSaved = FCataclysmSaveGather::MinionFrom(*Fresh);
 	Wire->Destroy();
@@ -949,6 +951,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapSaveTest,
 	TestTrue(TEXT("control: the wire that had not gone off is armed"), FreshBack->bSkillTrapArmed);
 	TestEqual(TEXT("control: and has gone off no times"), FreshBack->SkillTrapTriggersMade, 0);
 	TestEqual(TEXT("the other knows it has gone off once"), Back->SkillTrapTriggersMade, 1);
+	TestEqual(TEXT("and lies as it lay, across the way its player aimed"), Back->SkillTrapFacing, FVector(0.0f, 1.0f, 0.0f));
 	TestTrue(TEXT("and still waits"), Back->WaitsAfterATrigger());
 	TestEqual(TEXT("for the 2 seconds it had left"),
 			  Back->SkillTrapArmsAtAgeSeconds - Back->GetGameTimeSinceCreation(), 2.0f, 0.01f);
@@ -1807,7 +1810,7 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditOldestMakeRoomTest,
 	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
 	const FVector East(TreeEditMetre, 0.0f, 0.0f);
 	ACataclysmEnemyCharacter* Measure = TreeEditCreature(In.World, North + East);
-	ACataclysmEnemyCharacter* InTheOldest = TreeEditCreature(In.World, East - North);
+	ACataclysmEnemyCharacter* InTheOldest = TreeEditCreature(In.World, FVector(0.0f, TreeEditMetre, 0.0f) - North);
 	FCataclysmWeaponSkill WireRow;
 	if (!TestTrue(TEXT("set-up: a player and two creatures"), Player.IsUsable() && Measure && InTheOldest)
 		|| !TreeEditTrapRow(*this, TreeEditGutWire, WireRow))

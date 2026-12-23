@@ -649,6 +649,12 @@
 				"DamageOverTimeTagsItsBlowsLay": [
 					"Effect.DoT.Bleed"
 				],
+				"PinSecondsItsBlowsLay": 1.5,
+				"SkillTrapFacing": {
+					"X": 0,
+					"Y": 1,
+					"Z": 0
+				},
 				"SecondsSinceRisen": 9.5,
 				"bHasArmyMark": true,
 				"bRaisedFromTheDead": true,

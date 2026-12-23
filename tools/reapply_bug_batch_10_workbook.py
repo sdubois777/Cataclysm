@@ -11,6 +11,9 @@ WHAT IT WRITES:
 - WEAPON SKILLS, TAGS: ten skills that strike or curse everything in a circle get `Type.AOE.PointBlank`, so the circle grows
   with area of effect. Grapple is not among them: only the mine it leaves grows, and the code gives the mine the tag.
 - WEAPON SKILLS, DESCRIPTIONS: the pits of Crater and Open Grave are 10 metres across, as they always were.
+- WEAPON SKILLS, SHAPE PARAMS: six skills of War do what their sentences say. Shield Bash adds what was blocked, and its last
+  sentence says which block: the largest of the 3 seconds. Ballista's
+  bolts pin, Shockwave Leap and Whip Swing stun whom they name, Iron Fortress stands round its user, Gut Wire is a wire.
 - ENCHANTMENTS and ENCHANTMENT EFFECTS: Earthquake and Gravepoint strike "twice" and no longer "twice at once", and
   Quench's second cut "follows" and no longer "follows at once", because a repeat starts when the first blow has landed.
   The three rows get a new name by it (`FCataclysmEnchantmentRenames`).
@@ -59,6 +62,31 @@ CONVERTS = (("Your special ability is converted into a placeable trap.", "Trade 
             ("Your ultimate ability is converted into a deployable gadget ", "Under Its Skin"))
 
 
+#: Shield Bash's last sentence, before and after the coordinating session's ruling of 2026-12-23.
+BASH_SENTENCE = (
+    "the bash also deals bonus damage equal to the amount blocked.",
+    "the bash also deals bonus damage equal to the largest amount you blocked in that time.",
+)
+
+#: (the skill, its Shape Params cell before, the cell after)
+WAR = (
+    ("Shield Bash", "Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5",
+     "Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5; BlockedDamageWithin=3"),
+    ("Ballista", "Count=1; Minions=Ballista:1; FervourReserve=20",
+     "Count=1; Minions=Ballista:1; FervourReserve=20; ForcedMovement=Pin; ForcedMovementDuration=1"),
+    ("Shockwave Leap", "Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1",
+     "Mode=Leap; Range=9; Radius=5; Knockback=3; Effect=Stun; StunSeconds=1; StunRadius=1.5"),
+    ("Whip Swing", "Mode=Blink; Range=10; Radius=1.5; Effect=Stun; StunSeconds=0.75",
+     "Mode=Blink; Range=10; Radius=1.5; Effect=Stun; StunSeconds=0.75; StunRadius=1.5; StunTargets=1"),
+    ("Iron Fortress", "Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5; HealthPercent=150",
+     "Minions=Ballista:2, SpikeTrap:3; RingRadius=2.5; FervourReserve=20; TrapFervourReserve=5; HealthPercent=150"),
+    ("Gut Wire", "PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
+     "AilmentMagnitude=2",
+     "PlacesTrap=1; ArmingSeconds=0; LaidAsWire=1; LaidAhead=1; TriggerRadius=1.25; Radius=1; Angle=360; MaxTargets=1; "
+     "Ailment=Bleed; AilmentMagnitude=2"),
+)
+
+
 class ApplyError(RuntimeError):
     """The workbook does not hold what this expects."""
 
@@ -102,6 +130,22 @@ def plan(book) -> dict[tuple[str, int, int], object]:
             writes["Weapon Skills", row, at["Skill Description"]] = text.replace(old, new)
         elif new not in text:
             raise ApplyError(f"{name} says neither size: {text}")
+
+    for name, old, new in WAR:
+        row = the_row_of(name)
+        held = skills.cell(row, at["Shape Params"]).value
+        if held == old:
+            writes["Weapon Skills", row, at["Shape Params"]] = new
+        elif held != new:
+            raise ApplyError(f"{name} holds {held!r}")
+
+    bash = the_row_of("Shield Bash")
+    text = skills.cell(bash, at["Skill Description"]).value
+    old, new = BASH_SENTENCE
+    if text.endswith(old):
+        writes["Weapon Skills", bash, at["Skill Description"]] = text.removesuffix(old) + new
+    elif not text.endswith(new):
+        raise ApplyError(f"Shield Bash's description ends {text[-80:]!r}")
 
     lines = book["Enchantments"]
     effects = book["Enchantment Effects"]

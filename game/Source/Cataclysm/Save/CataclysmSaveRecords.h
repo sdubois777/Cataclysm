@@ -1440,6 +1440,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<FName> DamageOverTimeTagsItsBlowsLay;
 
+	/** The seconds its blows pin what they strike (Ballista's, 2026-12-23). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float PinSecondsItsBlowsLay = 0.0f;
+
+	/** The way a trap's player was aiming when it was placed, which a wire lies across (Gut Wire, 2026-12-23). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FVector SkillTrapFacing = FVector::ZeroVector;
+
 	/** Seconds since it rose from a dying creature, or a negative number if it never did. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float SecondsSinceRisen = -1.0f;

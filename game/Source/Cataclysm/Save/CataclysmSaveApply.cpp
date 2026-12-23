@@ -783,6 +783,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->EffectMagnitudeItsBlowsLay = Saved.EffectMagnitudeItsBlowsLay;
 	Minion->EffectDamageTypeItsBlowsLay = Saved.EffectDamageTypeItsBlowsLay;
 	Minion->DamageOverTimeTagsItsBlowsLay = TagListNamed(Saved.DamageOverTimeTagsItsBlowsLay);
+	Minion->PinSecondsItsBlowsLay = Saved.PinSecondsItsBlowsLay;
+	Minion->SkillTrapFacing = Saved.SkillTrapFacing;
 
 	if (Saved.SecondsSinceRisen >= 0.0f)
 	{

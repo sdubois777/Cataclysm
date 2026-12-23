@@ -4510,6 +4510,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastChargeSkillAtSeconds = -1.0f;
 	LastBasicAttackAtSeconds = -1.0f;
 	LastBlockAtSeconds = -1.0f;
+	AmountsBlocked.Reset();
 	LastSummonAtSeconds = -1.0f;
 	LastEvadeAtSeconds = -1.0f;
 	// AND THE SABOTEUR'S GADGET-STRUCK WINDOW, 2026-11-25, a window like the rest.
@@ -4929,6 +4930,7 @@ void UCataclysmAbilitySystemComponent::NoteBlocked(const AActor* Attacker, float
 	{
 		LastBlockAtSeconds = World->GetTimeSeconds();
 	}
+	KeepTheAmountBlocked(DamageBlocked);
 
 	// AND SPITEFUL GUARD'S STORE, before the block's rows act (V2b, 2026-11-25).
 	NoteBlockedDamageForRetaliation(DamageBlocked);
@@ -4984,6 +4986,34 @@ float UCataclysmAbilitySystemComponent::SecondsSinceBlocked() const
 	}
 
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastBlockAtSeconds);
+}
+
+float UCataclysmAbilitySystemComponent::DamageBlockedWithin(float Seconds) const
+{
+	const UWorld* World = GetWorld();
+	const FAmountBlocked* const Largest = World ? AmountsBlocked.FindByPredicate([&](const FAmountBlocked& Each)
+	{
+		return World->GetTimeSeconds() - Each.AtSeconds <= Seconds;
+	}) : nullptr;
+	return Largest ? Largest->Amount : 0.0f;
+}
+
+void UCataclysmAbilitySystemComponent::KeepTheAmountBlocked(float Amount)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Amount <= 0.0f)
+	{
+		return;
+	}
+	while (!AmountsBlocked.IsEmpty() && AmountsBlocked.Last().Amount <= Amount)
+	{
+		AmountsBlocked.Pop();
+	}
+	if (AmountsBlocked.Num() >= MostAmountsBlockedKept)
+	{
+		AmountsBlocked.RemoveAt(0);
+	}
+	AmountsBlocked.Add({World->GetTimeSeconds(), Amount});
 }
 
 void UCataclysmAbilitySystemComponent::NoteSummonUsed()

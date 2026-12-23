@@ -2284,6 +2284,19 @@ protected:
 	FVector ThrownLandingWithin(float ReachCm) const;
 
 	/**
+	 * Where something laid `Cm` along `Way` from `From` goes: `LaidShortOfAWallCm` short of a wall that stands nearer than
+	 * that, and as high above its floor as `From` is above its own. Gut Wire's place "directly in front of you"
+	 * (`FCataclysmSkillShapeParams::TrapLaidAheadCm`) and Iron Fortress's places round its user (`RingRadiusCm`), 2026-12-23.
+	 */
+	FVector LaidFrom(const FVector& From, const FVector& Way, float Cm) const;
+
+	/** How far short of a wall `LaidFrom` stops, in centimetres. */
+	static constexpr float LaidShortOfAWallCm = 20.0f;
+
+	/** `Landing` moved up or down by as much as the floor under it differs from the floor under `Origin`. */
+	FVector OnTheFloorAsAt(const FVector& Origin, FVector Landing) const;
+
+	/**
 	 * Deal one hit to each target and set them alight if the skill says so.
 	 *
 	 * @param DamagePercent  negative takes the slot's figure
@@ -2452,6 +2465,9 @@ protected:
 	 * than assumed. See StatesStunAsItsEffect below.
 	 */
 	void ApplyStunTo(AActor* Self, AActor* Target, float DamageDealt, bool bCritical = false) const;
+
+	/** Whether this use's stated stun reaches `Target`, whom its blow struck. Everyone, but for a move stating `StunRadius`. */
+	virtual bool StunReaches(const AActor* Target) const { return true; }
 
 public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cataclysm.WarSkills.` can lay them (issue #2972).
 	/**
