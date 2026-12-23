@@ -22,6 +22,12 @@ enum class ECataclysmMovementPart : uint8
 	Wide,
 	/** To a whole circle: once round on the spot. */
 	Round,
+	/**
+	 * FOR AS LONG AS A SKILL LASTS, 2026-12-23: a buff's stance, or how a charge is run. The whole clip over and over, at the speed it was made,
+	 * so its last pose must be its first. It begins when `Start` is over, or at once without one, comes back when another movement of the
+	 * body is over, and is let go of however the skill ends. `End` follows when nothing else moves the body then.
+	 */
+	Held,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */
@@ -90,4 +96,12 @@ struct CATACLYSM_API FCataclysmSkillMovements
 
 	/** The clip at a path, asked of the disk once and kept, or null. */
 	static UAnimSequence* ClipAt(const TCHAR* Path);
+
+	/** FOR TESTS ONLY. While one of these lives its rows are the table: for a part no skill has a movement for yet. */
+	struct CATACLYSM_API FScopedTestRows
+	{
+		explicit FScopedTestRows(TArray<FCataclysmSkillMovement>&& InRows);
+		~FScopedTestRows();
+		TArray<FCataclysmSkillMovement> Rows;
+	};
 };

@@ -276,6 +276,9 @@ public:
 	 */
 	FVector SwingApex();
 
+	/** Shows where the blow of a swing that begins now will fall (`ECataclysmVisualMoment::Cast`), until it falls. */
+	void ShowTheStrikeToCome();
+
 	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
 	bool bCentredOnAnEnemy = false;
 
@@ -4402,6 +4405,10 @@ private:
 	const UGameplayAbility* SpendingSkillNow = nullptr;
 	int32 SpendingUseNow = 0;
 
+	/** The attack this buff has already been shown at, so that one attack on many enemies shows it once. */
+	TWeakObjectPtr<const UGameplayAbility> AttackShownOf;
+	int32 AttackShownInUse = 0;
+
 	/** The use whose struck enemies `StruckInEchoUse` holds, and those enemies, directly or by an echo. */
 	TWeakObjectPtr<const UGameplayAbility> EchoUseSkill;
 	int32 EchoUseNumber = 0;
@@ -7443,6 +7450,15 @@ private:
 	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
 	/** The ring where the enemy it was set on died. */
 	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
+
+	/**
+	 * Shows the aura on the enemies it has hold of (`Cursed`) and on its own side (`Sheltered`), for a skill with a look for either, and
+	 * takes it off whoever it no longer does. As many as may show it at once. Asked when the rings are, which end both.
+	 */
+	void DrawWhoIsInside();
+	/** What each wears. EMPTY FOR AN ENEMY whose look ends by itself with what the aura laid on it. */
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnEnemies;
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> ShownOnItsSide;
 
 public:
 

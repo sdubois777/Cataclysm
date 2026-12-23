@@ -10933,7 +10933,7 @@ void UCataclysmAbilitySystemComponent::NoteBigHitTaken(float GotThrough, float B
 	ActOnEvent(FName(TEXT("big_hit_taken")), nullptr, GotThrough, /*bLanded=*/true, Attacker);
 }
 
-float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamage)
+float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamage, const AActor* StruckByIt)
 {
 	if (HitDamage <= 0.0f)
 	{
@@ -10991,6 +10991,11 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		const int32 Due = FMath::Max(1, BlockedDamageHitsLeft);
 		const float Share = BlockedDamageForNextAttack / static_cast<float>(Due);
 		Added += Share;
+		// AND IT IS SEEN, larger the more of what the store could hold is spent now.
+		if (const AActor* const Self = GetAvatarActor(); Self && StruckByIt && !BlockedDamageStoredBy.IsNone() && BlockedDamageCeiling > 0.0f)
+		{
+			FCataclysmSkillVisuals::PlaySpent(*Self, *StruckByIt, BlockedDamageStoredBy, BlockedDamageDrawnAs, Share / BlockedDamageCeiling);
+		}
 		BlockedDamageHitsLeft = Due - 1;
 		BlockedDamageForNextAttack = BlockedDamageHitsLeft > 0 ? BlockedDamageForNextAttack - Share : 0.0f;
 	}
@@ -10998,7 +11003,8 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 }
 
 void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling,
-																	   int32 SpreadOverHits)
+																	   int32 SpreadOverHits, FName StoringSkill,
+																	   FName StoringType)
 {
 	if (DamageBlocked <= 0.0f || Ceiling <= 0.0f || BlockedDamageForNextAttack >= Ceiling)
 	{
@@ -11011,6 +11017,9 @@ void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float Dam
 		BlockedDamageHitsLeft = FMath::Max(1, SpreadOverHits);
 	}
 	BlockedDamageForNextAttack = FMath::Min(BlockedDamageForNextAttack + DamageBlocked, Ceiling);
+	BlockedDamageStoredBy = StoringSkill;
+	BlockedDamageDrawnAs = StoringType;
+	BlockedDamageCeiling = Ceiling;
 }
 
 float UCataclysmAbilitySystemComponent::MaximumHealthNow() const
@@ -15167,6 +15176,25 @@ static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 	return Delivery;
 }
 
+void UCataclysmAbilitySystemComponent::DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At,
+															const FVector& Toward, float RadiusCm, bool bAlongALine)
+{
+	static const FGameplayTag Slots = FGameplayTag::RequestGameplayTag(TEXT("Slot"), /*ErrorIfNotFound=*/false);
+	if (!Slots.IsValid() || !Action.RequiredTags.HasTag(Slots))
+	{
+		return;
+	}
+	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		const UCataclysmSkillTemplate* const Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		if (Skill && Skill->SkillTagsForStats().HasAll(Action.RequiredTags))
+		{
+			Skill->DrawAnAddedStrike(At, Toward, RadiusCm, bAlongALine);
+			return;
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount)
 {
 	// FROM THE CHARACTER, NOT THE PLAYER STATE THAT OWNS THIS COMPONENT: the
@@ -15198,6 +15226,7 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		}
 		const FVector Start = Self->GetActorLocation();
 		const FVector End = Start + Self->GetActorForwardVector() * Action.EventValue * 100.0f;
+		DrawAnAddedStrikeOf(Action, Start, End, Action.EventValue * 100.0f, /*bAlongALine=*/true);
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
 		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
 		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
@@ -15234,6 +15263,13 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 	// searches, because "On death" fires after the death is marked.
 	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
 		World, Self, Self->GetActorLocation(), RadiusCm);
+
+	// AND A BLOW IS SEEN, whether or not anyone is there to take it, as a swing at nobody is. A heal and a lowered armour are no blow.
+	if (Action.Nearby != ECataclysmNearbyAction::HealEnemies && Action.Nearby != ECataclysmNearbyAction::ArmourRemoved)
+	{
+		const FVector Here = Self->GetActorLocation();
+		DrawAnAddedStrikeOf(Action, Here, Here + Self->GetActorForwardVector() * RadiusCm, RadiusCm, /*bAlongALine=*/false);
+	}
 
 	for (AActor* Other : Nearby)
 	{

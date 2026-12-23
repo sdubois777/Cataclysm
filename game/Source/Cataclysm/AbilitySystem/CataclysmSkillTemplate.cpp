@@ -482,7 +482,19 @@ ECataclysmMovementPart UCataclysmSkillTemplate::BeginsWithMovement() const
 
 void UCataclysmSkillTemplate::DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const
 {
-	const ECataclysmVisualMoment Moment = bAllRound ? ECataclysmVisualMoment::AllRound : ECataclysmVisualMoment::HalfRound;
+	DrawAsAnyStrike(bAllRound ? ECataclysmVisualMoment::AllRound : ECataclysmVisualMoment::HalfRound, At, Toward, RadiusCm);
+}
+
+void UCataclysmSkillTemplate::DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const
+{
+	if (Avatar() && DrawsItsOwnEffects())
+	{
+		DrawAsAnyStrike(bAlongALine ? ECataclysmVisualMoment::LineAhead : ECataclysmVisualMoment::AllRound, At, Toward, RadiusCm);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const
+{
 	FCataclysmVisualPlace Place;
 	Place.At = At;
 	Place.Toward = Toward;
@@ -629,6 +641,23 @@ bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, cons
 	return bPulled;
 }
 
+void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self || !IsValid(Struck) || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Struck->GetActorLocation();
+	Place.Toward = Place.At + (Place.At - CameFrom).GetSafeNormal2D() * 100.0;
+	Place.RadiusCm = ScaledRadiusCm();
+	Place.Body = Struck;
+	Place.bFromADevice = bFromADevice;
+	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
+	FCataclysmSkillVisuals::BeginWound(*Self, *Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), CameFrom, WhatItsBlowsLeave());
+}
+
 void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
 {
 	const TArray<FGameplayTag> Laid = NamedEffectTags();
@@ -657,6 +686,12 @@ void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, fl
 	{
 		Player->PlaySkillMovement(LooksAs(), Part, FitSeconds);
 	}
+}
+
+void UCataclysmSkillTemplate::HoldItsMovement()
+{
+	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
+	bHoldsAMovement = Player && FCataclysmSkillMovements::HasOwn(LooksAs()) && Player->HoldSkillMovement(LooksAs());
 }
 
 FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
@@ -1972,6 +2007,18 @@ void UCataclysmSkillTemplate::EndAbility(
 		}
 	}
 	WeaponGlow = nullptr;
+	// AND WHAT SHOWED WHERE ITS BLOW WOULD FALL GOES WITH A BLOW THAT IS GIVEN UP. The blow itself ends it otherwise.
+	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
+	// AND THE BODY IS LET GO OF. A skill that ran its time out rises from its stance, if that was what the body was doing.
+	if (bHoldsAMovement)
+	{
+		bHoldsAMovement = false;
+		ACataclysmPlayerCharacter* const Holder = Cast<ACataclysmPlayerCharacter>(Avatar());
+		if (Holder && Holder->LetGoOfSkillMovement(LooksAs()) && !bWasCancelled)
+		{
+			MakeItsOwnMovement(ECataclysmMovementPart::End);
+		}
+	}
 
 	// A CANCELLED SKILL STRIKES NOTHING. That is one of the four things issue
 	// #1133 requires to still hold once damage moves later in time. Before that
