@@ -1481,6 +1481,13 @@ public:
 	 */
 	static TSubclassOf<ACataclysmEnemyCharacter> ClassFor(ECataclysmDungeonCreature Creature);
 
+	/**
+	 * The class a creature of this kind is at that rung: from the Boss rung on an Abyssal Warden is the Demonic floors' boss
+	 * and a Centurion is War's Champion, and everything else is the class of its kind. Asked where a creature is placed and
+	 * where a saved one is put back, so a record needs no field that says which it was. 2026-12-23.
+	 */
+	static TSubclassOf<ACataclysmEnemyCharacter> ClassAtRung(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung);
+
 	// ----------------------------------------------------------------------
 	// The stairs down
 	// ----------------------------------------------------------------------

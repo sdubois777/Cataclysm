@@ -25636,9 +25636,9 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	bool bAGatekeeperStands = false;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		bAGatekeeperStands |= IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>();
+		bAGatekeeperStands |= IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature);
 	}
-	TestTrue(TEXT("a Gatekeeper stands there"), bAGatekeeperStands);
+	TestTrue(TEXT("a floor's boss stands there"), bAGatekeeperStands);
 	TestNull(TEXT("and it is not fed: floor 1 is not the last"), Mode->NothingIsForgottenFinalBoss());
 
 	// FLOOR 2, THE LAST.
@@ -25651,8 +25651,8 @@ bool FCataclysmVoidFinalFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("and it is the floor's Gatekeeper"),
-			 Fed->IsA<ACataclysmGatekeeperCharacter>() && Mode->FloorEnemies.Contains(Fed));
+	TestTrue(TEXT("and it is the floor's boss"),
+			 ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Fed) && Mode->FloorEnemies.Contains(Fed));
 	return true;
 }
 
@@ -43583,7 +43583,7 @@ bool FCataclysmShadowyExitTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Gatekeeper = nullptr;
 	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Gatekeeper = Creature;
 		}
@@ -54731,7 +54731,7 @@ bool FCataclysmWallsSectionsBeginTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Boss = nullptr;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
 	{
-		if (IsValid(Creature) && Creature->IsA<ACataclysmGatekeeperCharacter>())
+		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
 		{
 			Boss = Creature.Get();
 		}
@@ -60321,8 +60321,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("CONTROL: floor 6 of 6 reached without a fall is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("CONTROL: its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("CONTROL: and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("CONTROL: and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 
 	// THE FALL FROM FLOOR 3 OF 6: TEN DEEPER IS PAST THE BOTTOM, SO THE DARK FLOOR CARRIES THE NUMBER 6.
 	int32 Seed = 0;
@@ -60340,8 +60341,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the dark floor is not the last floor, though its number is the final floor's"),
 			  Mode->IsOnTheLastFloor());
 	TestFalse(TEXT("its brief puts no boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestEqual(TEXT("and its population holds no Gatekeeper"),
-			  Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper), 0);
+	TestEqual(TEXT("and its population holds no boss"),
+			  Mode->FloorPopulationNow().Enemies.FilterByPredicate(
+				  [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }).Num(), 0);
 	TestTrue(TEXT("set-up: the dark floor placed creatures that stand"), Mode->LightforgedWallsStanding() > 0);
 	TestTrue(TEXT("the dungeon still stands while the dark floor is walked"), DarkFloorDungeonStands(Run, DungeonId));
 
@@ -60355,8 +60357,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and spent no day"), Run->DaysOwed(), OwedBefore);
 	TestTrue(TEXT("the floor arrived on is the last floor"), Mode->IsOnTheLastFloor());
 	TestTrue(TEXT("its brief puts a boss at the exit"), Mode->FloorBrief.bBossAtTheExit);
-	TestTrue(TEXT("and its population holds a Gatekeeper"),
-			 Mode->FloorPopulationNow().HowMany(ECataclysmDungeonCreature::Gatekeeper) > 0);
+	TestTrue(TEXT("and its population holds a boss"),
+			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
+				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 	TestEqual(TEXT("the last floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 
 	// THE CONTROL: THE FINAL FLOOR'S OWN STAIRS CLEAR THE DUNGEON.

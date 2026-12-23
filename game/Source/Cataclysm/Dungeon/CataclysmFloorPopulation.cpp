@@ -424,6 +424,13 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 				Boss.Rung = ACataclysmEnemyCharacter::FirstBossRarityStep;
 				WarBossAt = Out.Enemies.Num();
 			}
+			// ON THE DEMONIC CATACLYSM IT IS THE ABYSSAL WARDEN AT THE BOSS RUNG, approved by the owner on 2026-12-23. Not in
+			// the arena, which is the Psyker's. The other Cataclysms keep the Gatekeeper until their own bosses are built.
+			else if (!Brief.bArena && Brief.Cataclysm == ECataclysmType::Demonic)
+			{
+				Boss.Creature = ECataclysmDungeonCreature::AbyssalWarden;
+				Boss.Rung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+			}
 
 			// `Pack` IS `INDEX_NONE` HERE. A boss is not one of the groups the
 			// floor is made of, so it is in no group and `PackCount` does not

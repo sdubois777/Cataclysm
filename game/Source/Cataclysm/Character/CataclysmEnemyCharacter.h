@@ -413,6 +413,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FName ArchetypeRow;
 
+	/**
+	 * The row its health, attack damage and armour are built from: its own, unless a class says another. A creature that is a
+	 * floor's boss keeps its own row for its name and its record and reads the Gatekeeper's here (2026-12-23), as every
+	 * floor's boss did before the Cataclysms had their own.
+	 */
+	virtual FName FiguresRow() const { return ArchetypeRow; }
+
 	// WHICH ROWS OF `game/Data/EnemyModifiers.csv` THIS CREATURE CARRIES IS `ModifierRows`, ON
 	// `ACataclysmCharacterBase` SINCE ISSUE #2899, so a player can carry one as well. THE DESIGN GIVES A
 	// CREATURE ONE PER RUNG ABOVE COMMON, up to five for a Cataclysm Boss. `SetRarityStep` tops the list up to the
