@@ -293,6 +293,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// `IsDead` as well, for a caller that is not Tick.
 	ForgetPendingBasicAttack();
 
+	// AND WHAT AN ATTACK WAS SHOWING ON ITS BODY FADES. Tick, which ends it otherwise, stops below.
+	WindUpLook.End();
+
 	// AND SO DOES EVERY PER-FRAME JOB THE CREATURE HAD, which matters more
 	// than it looks now that the body stays on screen for a clip's length.
 	// The Abyssal Warden's UpdateLoopingAnimation runs from Tick and would
@@ -843,6 +846,8 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	// AFTER BOTH, which end the look of an attack that lands: what is left here was broken off.
+	WindUpLook.EndIfBrokenOff(*this);
 	StepTheClimb(DeltaSeconds);
 }
 
@@ -1158,6 +1163,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	// `StrikeAsARuleOrders`.
 	bPendingBasicAttackMustStayInReach = !bStrikeOrderedByARule
 		&& ACataclysmEnemyController::IsInReach(this, Target);
+	WindUpLook.Begin(*this, FName(FCataclysmEnemyVisuals::Swing), INDEX_NONE);
 }
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
@@ -3209,6 +3215,13 @@ void ACataclysmEnemyCharacter::SetEnergyShieldFraction(float NewFraction)
 
 void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 {
+	const FName Swing(FCataclysmEnemyVisuals::Swing);
+	const FCataclysmEnemyVisuals::FScopedAttack ItsSwing(this, Swing);
+	if (Target)
+	{
+		FCataclysmEnemyVisuals::PlayStrike(*this, Swing, Target->GetActorLocation(), 0.0f, Target);
+	}
+
 	// ON A FLOOR CARRYING CONTAGIOUS TOUCH, A SWING AT THE PLAYER IS A TOUCH: it deals nothing and, unless the player
 	// evades it, adds one Contagion stack. Issues #1820 and #41. Only the basic attack is contact, as ruled; a charge, a
 	// stomp, a leap, a projectile or an aura still deals its damage, and a swing at anything but the player (a minion,
@@ -3303,6 +3316,8 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	{
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
+
+	FCataclysmEnemyVisuals::LoadAhead(ArchetypeRow);
 }
 
 void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -3316,6 +3331,7 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
+	WindUpLook.End();
 	Super::EndPlay(EndPlayReason);
 }
 

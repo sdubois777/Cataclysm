@@ -3991,6 +3991,11 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	{
 		return;
 	}
+	// AND SO DOES A CREATURE'S ATTACK THAT HAS A STRIKE OF ITS OWN (2026-12-23).
+	if (FCataclysmEnemyVisuals::DrawsTheBlowLanding(Data.EffectSpec.GetContext().GetInstigator()))
+	{
+		return;
+	}
 
 	// WHERE THE BLOW LANDED. The choice lives in UCataclysmImpactEffect so a
 	// test can reach it without a world or a rendering device, which is the only

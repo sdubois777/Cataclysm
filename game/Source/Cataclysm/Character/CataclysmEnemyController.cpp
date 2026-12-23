@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmDetonation.h"
 // For the walking surface under an aim point. Issue #2878.
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -2057,7 +2058,10 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
 	WindUpStruckInstead.Reset();
-	Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	{
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Landing);
+		Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
+	}
 	if (LobWarning)
 	{
 		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
@@ -2511,6 +2515,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
 		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+		if (ACataclysmEnemyCharacter* const Seen = Cast<ACataclysmEnemyCharacter>(Driven))
+		{
+			Seen->WindUpLook.Begin(*Seen, Abilities[Chosen].Name, Chosen);
+		}
 		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
 		{
 			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
@@ -2541,8 +2549,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
 	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
 	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
-	Driven->UseEnemyAbility(Chosen, Target,
-							AimPointFor(Driven, Target, Abilities[Chosen]));
+	{
+		const FCataclysmEnemyVisuals::FScopedAttack Its(Driven, Chosen);
+		Driven->UseEnemyAbility(Chosen, Target, AimPointFor(Driven, Target, Abilities[Chosen]));
+	}
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.
 	UCataclysmCombatEvents::NoteCreatureAbility(Driven, Chosen);

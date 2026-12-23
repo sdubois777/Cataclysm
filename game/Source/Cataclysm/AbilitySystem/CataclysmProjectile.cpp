@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -541,7 +542,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	// NOT FOR A SHOT `FallOnto` WAS ASKED TO DRAW WITHOUT ONE: a massed volley's arrow, the model alone.
 	if (!bNextShotDrawsNoGlow)
 	{
-		UCataclysmProjectileEffect::AttachTo(Projectile);
+		// AN ATTACK OF A CREATURE THAT HAS A LOOK OF ITS OWN IS DRAWN WITH THAT INSTEAD.
+		if (!FCataclysmEnemyVisuals::BeginShot(*Projectile))
+		{
+			UCataclysmProjectileEffect::AttachTo(Projectile);
+		}
 		Projectile->bAskedForAGlow = true;
 	}
 
@@ -1342,6 +1347,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		return;
 	}
+	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it
