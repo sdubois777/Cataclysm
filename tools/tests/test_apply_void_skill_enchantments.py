@@ -164,7 +164,7 @@ def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out)
     before = taken_out.read_bytes()
     assert script.main(["--workbook", str(taken_out)]) == 2
     assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="VOI-HAM-M-1 weight is 9"):
+    with pytest.raises(script.RulingError, match="VOI-HAM-H-2 weight is 9"):
         script.apply(taken_out)
 
 
@@ -401,7 +401,8 @@ def test_they_are_the_pool_s_sentences_and_weights():
     assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [
         4, 3, 2, 4, 2, 3, 3, 4, 2, 4, 3, 3, 3, 3, 4, 3, 4, 3, 2, 2, 3, 2, 2, 3, 3, 4, 2, 2, 3, 2, 2, 2,
         2, 3, 3, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2,
-        2, 1, 3, 2, 1, 2, 1, 2, 1, 3, 2, 2]
+        2, 1, 3, 2, 1, 2, 1, 2, 1, 3, 2, 2,
+        3, 3]
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
     for each in script.SKILL_ENCHANTMENTS:
         (line,) = [one for one in pool.splitlines() if one.startswith(f"| {each.pool_id} |")]

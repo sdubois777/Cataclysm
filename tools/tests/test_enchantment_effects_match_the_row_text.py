@@ -467,6 +467,8 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "pulls_to_where_it_bursts": {"center": 1.0},
     "pulls_to_its_arrival": {"arrive": 1.0},
     "pulls_to_its_user": {"feet": 1.0},
+    # AND WHERE FAULT'S SECOND BLOW LANDS, on or off: "where you stand by then" (VOI-HAM-H-1).
+    "later_blow_where_you_stand": {"stand": 1.0},
     # AND FOUR OF THE VOID'S THIRD BATCH, 2026-12-23. TWO ON OR OFF: "turns toward the nearest enemy ahead of it that carries no
     # Void Splinter" (VOI-WND-H-1) and "come to you instead of running away" (VOI-WND-S-1). "TWICE" IS 2 ON
     # `movement_ready_again_times`, a count of uses (VOI-GS-M-1), and "HALF" IS 50 ON `aura_pays_below_half_health_percent`, the
