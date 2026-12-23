@@ -356,6 +356,9 @@ public:
 	 */
 	static constexpr int32 LeastCellsBetweenPacks = 4;
 
+	/** The most creatures one group has in a street of a town, where there is no free circle of 12 metres. 2026-12-23. */
+	static constexpr int32 MostInAStreetOfATown = 3;
+
 	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *

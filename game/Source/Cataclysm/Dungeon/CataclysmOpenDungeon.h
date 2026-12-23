@@ -65,9 +65,23 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 	/**
 	 * Which of a fresh run's dungeons to walk: the shallowest ordinary one, whatever its sub-type, since every dungeon a
 	 * surge makes has one; and when no ordinary one stands, the shallowest of any kind. `INDEX_NONE` when nothing stands.
+	 * With `bNoHorde` a Horde dungeon is passed over, whose waves are fought in one open room.
 	 */
-	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run);
+	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run, bool bNoHorde = false);
 
 	/** The whole command: read the line, begin the run, and walk the dungeon. Answers what to print, whatever happened. */
-	static FString Open(UWorld* World, const TArray<FString>& Words);
+	static FString Open(UWorld* World, const TArray<FString>& Words) { return OpenAs(World, Words, /*bAsATown=*/false); }
+
+	/**
+	 * `Cataclysm.VoidTown [tier] [seed] yes`: the same for the Void, and every floor of the dungeon it walks is a TOWN
+	 * (`FCataclysmDungeon::bVoidTown`), with the creatures and the loot any Void dungeon has. The town is not finished and
+	 * no other dungeon uses it (2026-12-23).
+	 */
+	static FString OpenATown(UWorld* World, const TArray<FString>& Words);
+
+	/** How that line is written: what one that is not understood is answered with. */
+	static FString TownUsageText();
+
+private:
+	static FString OpenAs(UWorld* World, const TArray<FString>& Words, bool bAsATown);
 };

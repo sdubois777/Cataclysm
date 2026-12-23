@@ -1490,7 +1490,9 @@ void ACataclysmMinion::MoveGadgetTo(const FVector& Location)
 {
 	// MOVED, NOT REPLACED: its health, its clock and its age are its own and stay. S6.
 	const FVector Was = GetActorLocation();
-	SetActorLocation(Location, /*bSweep=*/false, /*OutSweepHitResult=*/nullptr, ETeleportType::TeleportPhysics);
+	// AND ON GROUND: pointed over a town's depth, it goes to the nearest.
+	SetActorLocation(UCataclysmMovement::NearestGround(GetWorld(), Location, UCataclysmTargeting::BodyRadiusOf(this)),
+					 /*bSweep=*/false, /*OutSweepHitResult=*/nullptr, ETeleportType::TeleportPhysics);
 
 	// AN INSTANT RELOCATION, not ground walked. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(this, Was);
@@ -2065,8 +2067,12 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	SpawnParams.SpawnCollisionHandlingOverride =
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
+	// HALF A METRE FROM WHERE THE GROUND ENDS: its own width is known only once it is made.
+	constexpr float GroundInsideCm = 50.0f;
 	ACataclysmMinion* Minion = World->SpawnActor<ACataclysmMinion>(
-		ACataclysmMinion::StaticClass(), Location, FRotator::ZeroRotator, SpawnParams);
+		ACataclysmMinion::StaticClass(),
+		// ON GROUND, WHATEVER IT IS: a summon, a trap or a gadget asked for over a town's depth stands on the nearest.
+		UCataclysmMovement::NearestGround(World, Location, GroundInsideCm), FRotator::ZeroRotator, SpawnParams);
 	if (!Minion)
 	{
 		return nullptr;
@@ -5021,6 +5027,14 @@ bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
 	const TArray<AActor*> Near = HostilesWithin(Reach);
 	if (Near.IsEmpty())
 	{
+		// IT MAY CROSS A TOWN'S DEPTH ON ITS WAY AND NEVER STANDS OVER IT: with nothing left to go to, the nearest ground.
+		const FVector Stopped = GetActorLocation();
+		const FVector Ground = UCataclysmMovement::NearestGround(GetWorld(), Stopped, 0.0f);
+		if (!Ground.Equals(Stopped, 0.1))
+		{
+			SetActorLocation(Ground, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+			return true;
+		}
 		return false;
 	}
 	const FVector Here = GetActorLocation();

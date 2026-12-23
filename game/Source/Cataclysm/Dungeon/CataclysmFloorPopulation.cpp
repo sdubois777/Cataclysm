@@ -653,6 +653,37 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
+	// IN A TOWN A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle of 12 metres, which is the cell and the
+	// eight round it. Those cells are asked first, in the order the shuffle gave them, and a street holds only a small
+	// group (below). 2026-12-23. IT DRAWS NO NUMBERS, and on every other layout nothing changes.
+	const bool bTown = Plan.Layout == ECataclysmFloorLayout::VoidTown;
+	const auto HasAFreeCircle = [&Plan](int32 Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		for (int32 Y = -1; Y <= 1; ++Y)
+		{
+			for (int32 X = -1; X <= 1; ++X)
+			{
+				if (!Plan.IsFloor(Cell + FIntPoint(X, Y)))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	};
+	if (bTown && !bOrdered)
+	{
+		TArray<int32> InTheOpen;
+		TArray<int32> InAStreet;
+		for (const int32 Index : Candidates)
+		{
+			(HasAFreeCircle(Index) ? InTheOpen : InAStreet).Add(Index);
+		}
+		Candidates = MoveTemp(InTheOpen);
+		Candidates.Append(InAStreet);
+	}
+
 	/** Cells too close to a group already placed to hold the middle of another. */
 	TSet<int32> Claimed;
 
@@ -765,7 +796,9 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
 		// abandoned: two Brutes in a corridor that fits one is one Brute.
-		const int32 FullHere = FMath::Min(Kind.Count, Nearby.Num());
+		// NOR MORE THAN `MostInAStreetOfATown` WHERE A TOWN HAS NO FREE CIRCLE.
+		const int32 Asked = bTown && !HasAFreeCircle(SiteIndex) ? FMath::Min(Kind.Count, MostInAStreetOfATown) : Kind.Count;
+		const int32 FullHere = FMath::Min(Asked, Nearby.Num());
 		if (FullHere <= 0)
 		{
 			continue;

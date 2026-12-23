@@ -6422,7 +6422,10 @@ bool UCataclysmProjectileSkill::GoToTheShot()
 
 	const FVector Knife = Shot->GetActorLocation();
 	FVector Spot(Knife.X, Knife.Y, Self->GetActorLocation().Z);
-	if (!World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
+	// A SHOT OVER A TOWN'S DEPTH TAKES THE THROWER TO THE NEAREST GROUND, no farther than the shot is.
+	const FVector Here = Self->GetActorLocation();
+	if (!UCataclysmMovement::LandingInReach(Self, Here, FVector::Dist2D(Here, Spot), Spot)
+		|| !World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no room where its projectile is, so the press did nothing."),
 			   *SkillName);
@@ -10254,11 +10257,11 @@ void UCataclysmSelfBuffSkill::BlinkTheCasterTo(const FVector& Where)
 	// a ring of bodies". A wall still stops it.
 	if (UCataclysmMovement::ClearsBodies(Self))
 	{
-		UCataclysmMovement::BlinkThroughEnemies(Self, Where - From);
+		UCataclysmMovement::BlinkThroughEnemies(Self, Where - From, /*bCrossesTheEdge=*/true);
 	}
 	else
 	{
-		UCataclysmMovement::MoveWithoutSticking(Self, Where - From);
+		UCataclysmMovement::LeapWithoutSticking(Self, Where - From);
 	}
 	UCataclysmMovement::NoteRelocatedInstantly(Self, From);
 }
@@ -11294,6 +11297,8 @@ bool UCataclysmMovementSkill::BeginTheFlight(const FVector& From, const FVector&
 	// "PASS THROUGH ENEMIES", FOR THE WHOLE FLIGHT: undone when it lands, and on every other way out (`EndAbility`).
 	PassingThroughFrom = From;
 	PassThroughEnemies(true);
+	// AND PAST THE EDGE OF A TOWN'S GROUND, as every blink crosses it: undone with the bodies.
+	UCataclysmMovement::LetCrossTheEdge(Self, true);
 
 	// MOVED BY THE ENGINE, as a walked charge is (`BeginAdvance` has the reasons): a root motion force in `Override` mode,
 	// at the speed that covers the way in the stated seconds, stopping dead at the end. A wall still stops it.
@@ -11372,6 +11377,7 @@ void UCataclysmMovementSkill::LandTheFlight()
 	// SOLID AGAIN. The landing below steps the caster out of any body it ended inside, back along the line toward where
 	// the flight began, as every Blink of the player's does.
 	PassThroughEnemies(false);
+	UCataclysmMovement::LetCrossTheEdge(Avatar(), false);
 
 	// THE BLINK LANDS: its activation again, neither committing nor paying, from `FlightStart` to here.
 	bLandingFromTheFlight = true;
@@ -11861,7 +11867,8 @@ void UCataclysmMovementSkill::LeaveMarkAt(const FVector& At)
 	{
 		return;
 	}
-	MarkedAt = At;
+	// NEVER OVER A TOWN'S DEPTH: a mark is a place to come back to.
+	MarkedAt = UCataclysmMovement::NearestGround(World, At, UCataclysmTargeting::BodyRadiusOf(Marker));
 
 	// LENGTHENED BY `skill_duration`, issue #1833, as every duration a
 	// skill sets is.
@@ -12031,6 +12038,7 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 			Spot.Z = To.Z - SelfHalf + EnemyHalf;
 			FHitResult Wall;
 			bFound = World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation())
+				&& UCataclysmMovement::IsOnGround(World, Spot)
 				&& !World->LineTraceSingleByChannel(Wall, To, Spot, ECC_Visibility, Sight);
 		}
 		if (!bFound)
@@ -12284,6 +12292,26 @@ void UCataclysmMovementSkill::ActivateAbility(
 			return;
 		}
 		Host = Hosts[0];
+	}
+
+	// A LEAP OR A BLINK AIMED OVER A TOWN'S DEPTH, with no ground in its reach but where its user stands, does not happen
+	// and costs nothing (2026-12-23). Asked before the cost, for a move that goes where the player pointed: one that goes
+	// to an enemy or trades places ends where a body stands.
+	const bool bCrossesTheEdge = Params.MovementMode == ECataclysmMovementMode::Leap
+		|| Params.MovementMode == ECataclysmMovementMode::Blink || Params.MovementMode == ECataclysmMovementMode::Recall;
+	if (AActor* Leaper = Avatar(); Leaper && bCrossesTheEdge && Params.MovementMode != ECataclysmMovementMode::Recall
+		&& !bRushingAgain && !bLandingFromTheFlight && !bBurstingFromTheSink && !ChainsFromEnemyToEnemy()
+		&& !UCataclysmShadowImages::ShadowStepTarget(Leaper, AimPoint(), SkillTags))
+	{
+		const FVector Stands = Leaper->GetActorLocation();
+		FVector Lands = ConditionalDestination(Stands);
+		if (!UCataclysmMovement::LandingInReach(Leaper, Stands, ScaledRangeCm(), Lands))
+		{
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was aimed where no ground is in its reach, so nothing was spent."),
+				   *SkillName);
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
 	}
 
 	// A HELD CHAIN'S LATER RUSHES ARE THE SAME USE (DTH-FST-M-1, 2026-12-14): committed and paid once, at the press.
@@ -12703,6 +12731,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 	}
 
+	// AND ITS END IS ON GROUND: aimed over a town's depth, the nearest ground in its reach. Nothing on any other floor.
+	if (bCrossesTheEdge && !SteppedBehind && !bGraveSwapped && !SwappedTarget)
+	{
+		UCataclysmMovement::LandingInReach(
+			Self, Start, FMath::Max(ScaledRangeCm(), static_cast<float>(FVector::Dist2D(Start, End))), End);
+	}
+
 	// A BURST FROM THE SINK LANDS WHERE THE CHARACTER SANK (DTH-GS-M-4, 2026-12-13): no leap, and everything below is
 	// the landing's own, its Cripple and its detonations included. Last, so no shadow step or rolled way moves it.
 	if (bBurstingFromTheSink)
@@ -12922,7 +12957,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 		{
 			PassThroughEnemies(true);
 		}
-		bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
+		// A LEAP, A BLINK AND A RETURN CROSS THE EDGE OF A TOWN'S GROUND; a charge stops at it.
+		bStoppedByAWall = bCrossesTheEdge
+			? UCataclysmMovement::LeapWithoutSticking(Self, End - Self->GetActorLocation())
+			: UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
 		ArrivedAt = Self->GetActorLocation();
 		if (bThroughEnemies)
 		{
@@ -14425,7 +14463,7 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	FVector To = Next->GetActorLocation();
 	To.Z = SelfWas.Z;
 	PassThroughEnemies(true);
-	const bool bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	const bool bStoppedByAWall = UCataclysmMovement::LeapWithoutSticking(Self, To - SelfWas);
 	PassThroughEnemies(false);
 	StepOutOfEnemies(SelfWas);
 	ArrivedAt = Self->GetActorLocation();
@@ -15142,7 +15180,13 @@ void UCataclysmMovementSkill::EndAbility(
 	bKeyReleasedSinceTheLeap = false;
 	bRushKeyHeld = false;
 	// AND A FLIGHT CUT SHORT IS OVER WHERE IT IS: its timers are cleared above, its force by the engine as a walk's is, and
-	// its pass through bodies below. It does not land. See `MovementBlinkFliesSecondsStat`.
+	// its pass through bodies below. It does not land. See `MovementBlinkFliesSecondsStat`. OVER A TOWN'S DEPTH it is put
+	// on the nearest ground.
+	if (bFlying)
+	{
+		UCataclysmMovement::LetCrossTheEdge(Avatar(), false);
+		UCataclysmMovement::LeapWithoutSticking(Avatar(), FVector::ZeroVector);
+	}
 	bFlying = false;
 
 	// HOLLOW STEP'S MASK IS RESTORED ON EVERY WAY OUT, a cancelled or interrupted walked Charge included, and the mover
@@ -19594,8 +19638,10 @@ int32 UCataclysmDebuffSkill::BringCommandedTo(const AActor* Marked)
 		const double Half = Body ? Body->GetCollisionShape().GetExtent().Z : 0.0;
 		const FVector OnTheRing = Centre + Toward.RotateAngleAxis(Step * Index, FVector::UpVector) * RingCm;
 		const FVector Asked(OnTheRing.X, OnTheRing.Y, Centre.Z - MarkedHalf + Half);
-		FVector Spot = Asked;
+		// AND ON GROUND: a place over a town's depth is given up for the nearest ground to it.
+		FVector Spot = UCataclysmMovement::NearestGround(World, Asked, UCataclysmTargeting::BodyRadiusOf(Creature));
 		if (!World->FindTeleportSpot(Creature, Spot, Creature->GetActorRotation())
+			|| !UCataclysmMovement::IsOnGround(World, Spot)
 			|| FVector::Dist2D(Spot, Asked) > BroughtMostOffTheRingCm)
 		{
 			continue;

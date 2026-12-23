@@ -2269,6 +2269,14 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	{
 		return CataclysmNexusRoomPlan(Seed);
 	}
+	// AND THE VOID'S TOWN IS CARVED BY ITS OWN MAKER, which re-rolls for itself and takes its outline from the dungeon's
+	// seed and the floor's number. A request's width and height do not change it.
+	if (Request.Layout == ECataclysmFloorLayout::VoidTown)
+	{
+		FCataclysmFloorPlan Town;
+		FCataclysmTownMaker::Make(Town, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		return Town;
+	}
 
 	FCataclysmFloorPlan Plan;
 

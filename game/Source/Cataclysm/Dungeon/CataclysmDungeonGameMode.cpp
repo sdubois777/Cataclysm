@@ -143,6 +143,8 @@
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "Components/BrushComponent.h"
+#include "Engine/Polys.h"
+#include "Model.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -1865,6 +1867,7 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 		&& GCataclysmDungeonLayoutOverride < static_cast<int32>(ECataclysmFloorLayout::Count))
 		|| BoundDungeon() == nullptr;
 	Dungeon.bNeedsHalls = ModifiersNeedHalls(Dungeon.Modifiers);
+	Dungeon.bVoidTown = BoundDungeon() != nullptr && BoundDungeon()->bVoidTown;
 	Dungeon.ModifierPool = DungeonModifierPool;
 	Dungeon.EveryBuiltModifier = DungeonEveryBuiltModifier;
 	// AND THE DUNGEON'S OWN SEED, NOT THE DARK FLOOR'S, for an Ascendant's Edicts, which are drawn once for the whole
@@ -2078,9 +2081,22 @@ int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World
 	// was saved with none. Its box was then a point, the engine sized the mesh for 3 tiles -- "calculated required (3, 2
 	// bits)" in the owner's log of 2026-12-02 -- and the exit, and most of every floor, had no mesh. So the volume is
 	// given a box over the floor, and the navigation system told, which resizes the mesh and rebuilds it whole
-	// (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor the polygons give the volume its size and this
-	// does nothing.
+	// (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In an editor build the polygons give the volume its size: see
+	// below.
 	const FBox Had = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
+#if WITH_EDITOR
+	// IN AN EDITOR BUILD A BOX MADE FROM POLYGONS IS KEPT, and the one given below is not looked at. The level's volume
+	// was made for a floor of 48 cells and a town is up to 64 long, so there the volume itself is moved over the floor and
+	// stretched to its size.
+	if (Had.IsValid && Had.GetExtent().GetMin() > 1.0 && Brush->Brush && Brush->Brush->Polys
+		&& Brush->Brush->Polys->Element.Num() > 0)
+	{
+		Brush->SetMobility(EComponentMobility::Movable);
+		First->SetActorScale3D(First->GetActorScale3D() * (Floor.GetExtent() / Had.GetExtent()));
+		const FBox Now = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
+		First->AddActorWorldOffset(Floor.GetCenter() - Now.GetCenter());
+	}
+#endif
 	if (!Brush->BrushBodySetup)
 	{
 		Brush->BrushBodySetup = NewObject<UBodySetup>(Brush);

@@ -184,6 +184,11 @@ bool FCataclysmFloorWallsEncloseTest::RunTest(const FString& Parameters)
 	// NOT THE CATACLYSM BOSS ROOM, whose wall and pillars are round and have no blocks. Issue #3037.
 	for (const ECataclysmFloorLayout Layout : EveryLayoutBuiltOfBlocks())
 	{
+		// NOR A TOWN, whose edge is unseen and its own actor's: `Cataclysm.VoidTown.ItsPiecesStandOnlyOnATownsFloor`.
+		if (Layout == ECataclysmFloorLayout::VoidTown)
+		{
+			continue;
+		}
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
 			const FCataclysmFloorPlan Plan = PlanFor(Seed, Layout);

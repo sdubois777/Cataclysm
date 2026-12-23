@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Dungeon/CataclysmTownPlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
 /**
@@ -102,6 +103,18 @@ enum class ECataclysmFloorLayout : uint8
 	 * and raises the five seals (`ACataclysmNexusSeal`).
 	 */
 	CataclysmNexusRoom UMETA(DisplayName = "Cataclysm Nexus Room"),
+
+	/**
+	 * A piece of a town that floats in the Void's depth (`FCataclysmTownMaker`). The owner, 2026-12-23, on the pictures of
+	 * it: "yes the void one looks incredible".
+	 *
+	 * CARVED FROM THE SEED, as halls and caverns are, and kept to the same guarantees. WHAT IS PAST ITS GROUND IS NOT
+	 * ROCK: a `Solid` cell is a house, a wall or the depth, and `FCataclysmFloorPlan::Town` says which. Bodies stop at the
+	 * depth's edge and shots pass over it.
+	 *
+	 * ORDINARY VOID DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one.
+	 */
+	VoidTown UMETA(DisplayName = "Void Town"),
 
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
@@ -257,6 +270,9 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 * after three blocks is P4's work, on these cells.
 	 */
 	TArray<FIntPoint> PillarSpots;
+
+	/** What stands on each cell of a town (`ECataclysmFloorLayout::VoidTown`). Empty on every other layout. */
+	FCataclysmTownPlan Town;
 
 	/** Whether the floor has a boss room. */
 	bool HasBossRoom() const

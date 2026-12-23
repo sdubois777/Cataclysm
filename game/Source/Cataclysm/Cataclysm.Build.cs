@@ -102,9 +102,14 @@ public class Cataclysm : ModuleRules
 			"Niagara",
 
 			// The Death boss's graveyard test reads the steps mesh's vertex positions from its mesh description, which
-			// the editor keeps whatever the renderer. Only that test names a mesh description type, inside
-			// WITH_EDITORONLY_DATA, and no header in this module does, so it is private for Niagara's reason above.
+			// the editor keeps whatever the renderer. That test names a mesh description type inside
+			// WITH_EDITORONLY_DATA, and the Void town's models are made of one; no header in this module does, so it is
+			// private for Niagara's reason above.
 			"MeshDescription",
+
+			// The Void town's grey models are made in code when the first town is built (`ACataclysmTownGround`), through the
+			// engine's own mesh description of a static mesh, which this module names. Private: no header here does.
+			"StaticMeshDescription",
 
 			// Two things built from triangles in code, both with the engine's own plugin, which is enabled by
 			// default, so the project file does not list it. Private for Niagara's reason above: both headers only

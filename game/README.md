@@ -520,6 +520,11 @@ by `git add` with no error and no warning. Guarded by
   prints, so the same floors can be opened again (step 5a of the Void plan,
   2026-12-21).
 
+  **`Cataclysm.VoidTown [tier] [seed] yes` does the same for the Void and makes
+  every floor of that dungeon a town** over a depth, in plain grey blocks: the first
+  of four steps, and no other dungeon uses it yet. It throws away the run in
+  progress in the same way (`docs/DECISIONS.md`, 2026-12-23).
+
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it
   has already built, and one button per upgrade it can still buy; pressing one

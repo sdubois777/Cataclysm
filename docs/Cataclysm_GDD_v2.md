@@ -4819,6 +4819,8 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **A floor is built on a grid of cells, and a cell is four metres.** How many cells is rolled per floor, between 32 and 48 on each axis, so floors differ in size and shape rather than all being the same square: 128 to 192 metres across. The grid decides which cells can be walked on before any art is chosen, and room pieces are placed onto the result afterwards. Deciding walkability separately is what makes two properties testable: the same seed always produces the same floor, and the stairs down can always be walked to.
 
+**The Void's town is the one floor with a larger grid**, up to 62 cells on its longer axis (2026-12-23). It has as much ground to walk on as any other floor: the rest of its grid is depth. No ordinary dungeon uses it yet; `docs/DECISIONS.md` has its rules.
+
   
 
 **More than one layout family carves that grid**, so floors differ by theme rather than all looking alike:

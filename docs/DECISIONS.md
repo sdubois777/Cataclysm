@@ -2,6 +2,48 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — The Void's town as a floor, in grey: a floor over a depth, which leaps cross and nothing falls into
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first of four
+steps; the next three give it its look.
+
+**WHERE IT COMES FROM.** The owner approved three pictures of a Void town on 2026-12-23. The owner's words on dungeons, 2026-12-21: they are small
+worlds with natural edges and not halls with other textures.
+
+**THE CONSOLE LINE `Cataclysm.VoidTown [tier] [seed] yes`** walks a dungeon of the Void whose every floor is a town, with the creatures and the loot
+any Void dungeon has. It throws away the run in progress, as `Cataclysm.OpenDungeon` does. The dungeon carries the mark
+(`FCataclysmDungeon::bVoidTown`), so a walk saved in a town loads the same town. **No save version is raised:** an older file has no such dungeon and
+keeps the default.
+
+**THE PLAN.**
+- Four outlines: one piece, two pieces joined by bridges, a ring round a hole, a long ridge. Two following floors never share one.
+- Ten to fifteen places, joined by streets: a gate, squares, yards, gardens, rows of houses, broken ground, and a chapel that holds the stairs. No two
+  of one kind stand side by side, and no passage is under two cells, which is 8 m.
+- 600 cells or more to walk on, and at most 420 m to the stairs. Both limits are today's floors': over 200 floors of halls and caverns the middle
+  one had 969 cells and the longest walk was 420 m. Over the same 200 seeds the towns have 711 to 1,166 cells, middle 951, and 164 to 408 m,
+  middle 248.
+- **A TOWN'S GRID IS LARGER THAN 48 CELLS A SIDE**, up to 62. The number of creatures for each cell stays as it is, so a smaller town would have had
+  fewer. From corner to corner it has at most 75 cells, because three rules need a creature to see 300 m across a floor.
+
+**GROUPS.** A group stands where the cell and the eight round it are free, which is a circle of 12 m. A street holds three creatures at most.
+
+**THE EDGE. NOBODY FALLS.** An unseen edge stands where the ground ends, by the rule of the game's pits: it stops every body and lets shots over. A run, a
+dash, a push, a pull and a drag stop there, the player's and an enemy's.
+- **A leap and a blink cross it**, the player's and an enemy's, when they land on ground. Aimed at the depth, they land on the nearest ground in
+  their reach. With no ground in reach but where the user stands, the move does not happen and costs nothing, as against a wall.
+- **Every other instant move that ends over the depth ends on the nearest ground.** One place sees to it
+  (`UCataclysmMovement::NoteRelocatedInstantly`), so a move added later keeps the rule too. A move the player did not choose is not made toward the
+  depth, as with a chasm.
+- **What a player picks up, a summon, a trap and a gadget never lie over the depth**: they go to the nearest ground.
+- The cursor over the depth finds a place at the ground's height, so a skill can be aimed there.
+
+**WHAT STANDS BETWEEN THE CAMERA AND GROUND ONE CAN WALK ON IS LOW**, 85 cm, so no house hides a fight. Shots pass over a low thing as over any
+low wall. A judgement of the session that built it.
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a town costs in frame time and on the stairs. The pull request holds the figures.
+
+---
+
 ## 2026-12-23 — Unreal tests and builds wait less, and give way to a game being played
 
 **SAID FIRST.** Nobody has played it. What the changes save was not measured when this was written; the pull request holds the figures.

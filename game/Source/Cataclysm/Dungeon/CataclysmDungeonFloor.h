@@ -12,6 +12,7 @@ class ACataclysmArenaGate;
 class ACataclysmArenaStands;
 class ACataclysmBreakablePillar;
 class ACataclysmNexusSeal;
+class ACataclysmTownGround;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
@@ -596,6 +597,33 @@ public:
 	 */
 	bool IsNexusRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom; }
 
+	/**
+	 * Whether the floor built is the Void's town: ground with a torn edge and the depth beyond it, rather than halls in
+	 * rock. Its ground is a block a cell as everywhere, not drawn; `TownGround` holds the rest.
+	 */
+	bool IsTown() const { return Plan.Layout == ECataclysmFloorLayout::VoidTown; }
+
+	/** The town's edge, houses and what is drawn of it, raised by `Build`; null on any other floor. */
+	ACataclysmTownGround* TownGround() const { return Town; }
+
+	/** The built town in `World`, or null when the floor there is anything else. */
+	static const ACataclysmDungeonFloor* FindTown(const UWorld* World);
+
+	/**
+	 * Whether a body whose middle is at `World` has the town's ground under it, `InsideCm` or more from the edge. True on
+	 * every other floor, whose ground ends at walls no body passes.
+	 */
+	bool HasTownGroundUnder(const FVector& World, float InsideCm = 0.0f) const;
+
+	/**
+	 * The nearest place to `World` with the town's ground under it and `InsideCm` free to every side where the ground ends,
+	 * at `World`'s own height. `World` itself on every other floor.
+	 *
+	 * WITH `From`, only places within `ReachCm` of it along the ground are answered with, and `From` when none is.
+	 */
+	FVector NearestTownGround(const FVector& World, float InsideCm, const FVector* From = nullptr,
+							  float ReachCm = 0.0f) const;
+
 	/** Whether the floor built is one of the four above: a room whose boss begins on the cell of the way out, its middle. */
 	bool IsACataclysmsRoom() const { return IsRoundRoom() || IsGraveyard() || IsColosseum() || IsNexusRoom(); }
 
@@ -686,6 +714,8 @@ public:
 	 * it, taking a shortcut the floor plan says is solid.
 	 *
 	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall is `RoundRoom`'s and its pillars are actors of their own. Issue #3037.
+	 *
+	 * NOR DOES A TOWN: the same pieces stand at the same places and are its unseen edge (`ACataclysmTownGround::Edge`).
 	 */
 	static int32 WallPiecesFor(const FCataclysmFloorPlan& Plan);
 
@@ -725,6 +755,10 @@ private:
 
 	/** Destroys every section `ColosseumStands` holds and empties it. */
 	void DestroyColosseumStands();
+
+	/** See `TownGround`. Destroyed by `Build` for any floor that is not a town, and by the floor's own end. */
+	UPROPERTY()
+	TObjectPtr<ACataclysmTownGround> Town;
 
 	/** `Build`'s Nexus room: the three sections and the five seals. */
 	bool BuildTheNexusRoom();

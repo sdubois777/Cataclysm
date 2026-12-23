@@ -118,6 +118,13 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 		return ECataclysmFloorLayout::Arena;
 	}
 
+	// THE VOID'S TOWN, for a dungeon marked as one (2026-12-23). ORDINARY VOID DUNGEONS ARE NOT: they are Halls and Caverns
+	// as every other's until the town has its own look.
+	if (Dungeon.bVoidTown)
+	{
+		return ECataclysmFloorLayout::VoidTown;
+	}
+
 	// ONE DUNGEON IN THREE IS A CAVERN, from the dungeon's seed, unless the layout was chosen by hand, the dungeon
 	// needs Halls, or it was set to something other than Halls already. Issue #3036.
 	if (!Dungeon.bLayoutChosenByHand && !Dungeon.bNeedsHalls && Dungeon.Layout == ECataclysmFloorLayout::Halls
