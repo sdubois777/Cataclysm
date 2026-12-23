@@ -358,18 +358,9 @@ def game_material(folder, thing="voidling"):
     return n.material
 
 
-def void_light():
-    """A floor and light like the Void's in the game: plain dark grey, even light from above."""
-    floor = kit.new_mesh("floor", [(-3000, -3000, 0), (3000, -3000, 0), (3000, 3000, 0), (-3000, 3000, 0)], [(0, 1, 2, 3)], False)
-    floor.data.materials.append(kit.plain("floor", (0.036, 0.033, 0.034), 0.85))
-    kit.lamp((-260, -160, 620), (0, 0, 40), 260, 300, (1.0, 0.95, 0.9))
-    kit.lamp((330, 380, 420), (0, 0, 60), 200, 160, (0.72, 0.74, 1.0))
-    kit.background((0.45, 0.45, 0.52), 0.22)
-
-
 def look(things, folder, name, quick=False):
     kit.use_graphics_card(48)
-    void_light()
+    kit.void_light()
     spots = [(-95, 0, 25), (95, 0, 200)] if len(things) == 1 else []
     if spots:
         copy = things[0].copy()

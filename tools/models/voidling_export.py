@@ -88,7 +88,7 @@ def show(folder, seed, clips):
     bones = skeleton()
     hang(thing, bones)
     bones.scale = (rig.SIZE_IN_GAME,) * 3
-    game.void_light()
+    kit.void_light()
     for clip in clips:
         clip, _, count = clip.partition(":")
         last, count = play(bones, clip) - 1, int(count or 6)

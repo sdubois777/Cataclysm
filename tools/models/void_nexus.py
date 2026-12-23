@@ -258,7 +258,7 @@ def main():
     eyes(scene, f, rng)
     tentacles(scene, f, rng)
     claws(scene, rng)
-    game.void_light()
+    kit.void_light()
     kit.person(place=(-120, -330, 0))
     kit.use_graphics_card(64)
     for name in wanted:

@@ -23,7 +23,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import blender_kit as kit  # noqa: E402
 import numpy as np  # noqa: E402
 import pieces  # noqa: E402
-import voidling_game as game  # noqa: E402
 from field import Field, noise, shards  # noqa: E402
 
 bpy = kit.bpy
@@ -76,7 +75,8 @@ def slab(k):
     far = np.hypot(flat[:, 0] * long / 2, flat[:, 1] * wide / 2) * rng.uniform(0.78, 1.0, count)
     # ITS UNDER SIDE is a break of two or three faces, thinner toward one end; its top is the floor.
     under = [(rng.uniform(-0.16, 0.16), rng.uniform(-0.16, 0.16), -1) for _ in range(3)]
-    reach = np.array((long * 0.62, wide * 0.66, thick + 14))
+    # FIVE SIDES CAN MEET FAR OUT, so its box is as wide as it is long.
+    reach = np.array((long * 0.66, long * 0.66, thick + 14))
     return Hull(np.vstack((flat, [(0, 0, 1)], under)), np.r_[far, 0, thick * rng.uniform(0.75, 1.0, 3)], -reach, (reach[0], reach[1], 3)), min(thick / 24, 0.75)
 
 
@@ -97,8 +97,8 @@ def tall(k):
         reach = 0.18 * wide if point else (0.0, 0.25 * wide)[part]
         tops.append((top, top[2] * (high - (0 if point else (0.08, 0.0)[part] * high)) + (0 if point else reach * np.sin(slant))))
     steps = [(int(rng.integers(count)), rng.uniform(0.15, 0.8) * high, rng.uniform(4, 13), 310 + k * 9 + n) for n in range(5)]
-    box = np.array((wide * 0.75, deep * 0.85))
-    return Hull(np.vstack((ways, [t for t, _ in tops], [(0, 0, -1)])), np.r_[far, [d for _, d in tops], 40], (*-box, -42), (*box, high + 6), steps), 1.0
+    box = np.array((wide * 0.85, deep * 0.95))
+    return Hull(np.vstack((ways, [t for t, _ in tops], [(0, 0, -1)])), np.r_[far, [d for _, d in tops], 40], (*-box, -44), (*box, high + 14), steps), 1.0
 
 
 SHAPES = {"flying": flying, "slab": slab, "tall": tall}
@@ -311,7 +311,7 @@ def main():
         thing.location = {"flying": (x * 55 - 300, -250, 14), "slab": (x * 150 - 420, -90, 20), "tall": (x * 170 - 340, 160, 0)}[kind]
         if kind == "slab":
             thing.rotation_euler = (np.radians(28), np.radians(-8), 0)
-    game.void_light()
+    kit.void_light()
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy, sun.angle = 5.0, 0.03
     lamp = bpy.data.objects.new("sun", sun)
