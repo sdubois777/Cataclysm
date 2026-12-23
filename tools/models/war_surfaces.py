@@ -198,9 +198,10 @@ def earth():
 def shell():
     """What grows on creatures instead of iron: dark, in ridges across, a little shiny, with pale scratches."""
     s = Strip("shell")
-    ridges = np.sin(s.u * 2 * np.pi * 125 / LONG_CM + 1.6 * s.rough(4, 1, 3))
+    # RIDGES OF UNEVEN WIDTH: even ones looked like corrugated sheet.
+    ridges = np.sin(s.u * 2 * np.pi * 70 / LONG_CM + 4.5 * s.rough(6, 1, 3))
     old, scratches = s.rough(7, 2, 4), step(s.crests(3.0, 3, long=2.5), 0.93, 0.99)
-    colour = mix((0.021, 0.017, 0.014), (0.098, 0.074, 0.050), step(old + 0.45 * ridges, -0.6, 0.9))
+    colour = mix((0.021, 0.017, 0.014), (0.098, 0.074, 0.050), step(old + 0.18 * ridges, -0.6, 0.9))
     colour = mix(colour, (0.190, 0.165, 0.130), 0.55 * scratches)
     return colour, 0.07 * ridges - 0.05 * scratches, 0.46 + 0.10 * old + 0.2 * scratches, np.zeros_like(old)
 
