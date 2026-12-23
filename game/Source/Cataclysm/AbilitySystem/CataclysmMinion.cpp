@@ -2736,6 +2736,8 @@ bool ACataclysmMinion::KeepOnItsWearer()
 	{
 		return false;
 	}
+	// UNSEEN WITH ITS WEARER, whom Under Its Skin hides: what hangs at the hip belongs to the trap.
+	SetActorHiddenInGame(WornBy->IsHidden());
 	FVector At = WornBy->GetActorLocation();
 	At.Z += WornHeightAboveWearerCm;
 	if (GetActorLocation().Equals(At, 0.1f))

@@ -192,21 +192,27 @@ void UCataclysmMinionBodyComponent::Holds(const ACataclysmMinion& Minion, const 
 	{
 		return;
 	}
-	for (UStaticMeshComponent* const Part : Shown->Parts)
+	Shown->LightOf = DamageType;
+	Shown->bChanges = true;
+	Shown->Asks = 0;
+	Shown->Dress();
+}
+
+void UCataclysmMinionBodyComponent::TakeOffTheParts()
+{
+	for (UStaticMeshComponent* const Part : Parts)
 	{
 		if (Part)
 		{
 			Part->DestroyComponent();
 		}
 	}
-	Shown->Parts.Reset();
-	Shown->Stand->DestroyComponent();
-	Shown->Stand = nullptr;
-	Shown->Body = nullptr;
-	// IT STANDS THERE ALREADY, and does not unfold a second time.
-	Shown->Pose.PlacedAt = FCataclysmBodyPose::Never;
-	Shown->Asks = 0;
-	Shown->Dress();
+	Parts.Reset();
+	if (Stand)
+	{
+		Stand->DestroyComponent();
+		Stand = nullptr;
+	}
 }
 
 void UCataclysmMinionBodyComponent::IsBack()
@@ -233,7 +239,7 @@ const FCataclysmMinionBody* UCataclysmMinionBodyComponent::Choose() const
 void UCataclysmMinionBodyComponent::Dress()
 {
 	const AActor* const Owner = GetOwner();
-	if (!Owner || Body || bEnded)
+	if (!Owner || (Body && !bChanges) || bEnded)
 	{
 		return;
 	}
@@ -249,10 +255,15 @@ void UCataclysmMinionBodyComponent::Dress()
 	}
 	if (!bAllHere)
 	{
-		ShowTheCone(true);
+		// ONE THAT CHANGES STANDS AND MOVES AS IT IS UNTIL EVERY FILE OF THE NEW BODY IS HERE, and for good when one never comes.
+		ShowTheCone(!Body);
 		if (!Row || ++Asks >= AsksAtMost)
 		{
-			DestroyComponent();
+			bChanges = false;
+			if (!Body)
+			{
+				DestroyComponent();
+			}
 			return;
 		}
 		GetWorld()->GetTimerManager().SetTimer(AskAgain, this, &UCataclysmMinionBodyComponent::Dress, AskAgainSeconds,
@@ -260,6 +271,13 @@ void UCataclysmMinionBodyComponent::Dress()
 		return;
 	}
 
+	if (Body)
+	{
+		TakeOffTheParts();
+		// IT STANDS THERE ALREADY, and does not unfold a second time.
+		Pose.PlacedAt = FCataclysmBodyPose::Never;
+	}
+	bChanges = false;
 	Body = Row;
 	ShowTheCone(false);
 	if (Body->Skeletal && Minion())

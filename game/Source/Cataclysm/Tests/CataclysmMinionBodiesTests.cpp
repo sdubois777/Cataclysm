@@ -967,6 +967,12 @@ bool FCataclysmBodiesWorn::RunTest(const FString&)
 	{
 		TestTrue(TEXT("nothing touches it"), Part && Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 	}
+	Here.Player->SetActorHiddenInGame(true);
+	Trap->KeepOnItsWearer();
+	TestTrue(TEXT("it is unseen while its wearer is"), Trap->IsHidden());
+	Here.Player->SetActorHiddenInGame(false);
+	Trap->KeepOnItsWearer();
+	TestFalse(TEXT("and seen again with them"), Trap->IsHidden());
 	const FVector Was = Stand->GetComponentLocation();
 	Here.Player->SetActorLocation(Here.Player->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f));
 	TestTrue(TEXT("it goes with the player"), (Stand->GetComponentLocation() - Was).Equals(FVector(5.0f * M, 0.0f, 0.0f), 0.1));

@@ -135,6 +135,7 @@ private:
 	/** Where the static parts stand, in the world. */
 	FVector StandsAt();
 	void MakeParts();
+	void TakeOffTheParts();
 	/** At the right hip of the player who wears the trap, small. False for one that nobody wears. */
 	bool HangOnItsWearer();
 	/** What went off with the trap is back. */
@@ -171,8 +172,10 @@ private:
 	TOptional<double> FloorZ;
 	bool bLanded = false;
 
-	/** The damage type its light shows. */
+	/** The damage type its light shows, or is to show once the files are here. */
 	FName LightOf;
+	/** It has a body and waits for the files of another. */
+	bool bChanges = false;
 
 	/** What another thing than a minion is found by in the table, and where it stands. For a minion, `LooksAsPlacedBy`. */
 	FName GivenSkillRow;
