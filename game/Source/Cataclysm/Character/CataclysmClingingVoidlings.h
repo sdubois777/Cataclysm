@@ -51,6 +51,9 @@ public:
 	/** The skin of one that has let go: it turns grey and falls apart (`tools/models/voidling_import.py`). */
 	static const TCHAR* DryingSkinPath;
 
+	/** Every file that is needed from the spring to the falling apart, but the bodies: the one that springs has its own. */
+	static TArray<FString> WhatClings();
+
 	/** One of them is off the floor now and clings: where its body stood, and which body it wore. */
 	void Springs(const FTransform& From, class USkeletalMesh* Body);
 

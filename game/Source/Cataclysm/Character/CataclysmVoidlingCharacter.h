@@ -125,6 +125,9 @@ public:
 	/** One of those movements by its name there, such as `Run`; null where its files are not installed. */
 	static UAnimSequence* LoadOwnClip(const TCHAR* Name);
 
+	/** Where that movement lies. */
+	static FString OwnClipPath(const TCHAR* Name);
+
 	/**
 	 * How fast its own run carries it at the size it was made: `RUN_SPEED` there, which is its designed speed over its size,
 	 * so the run plays at its own pace and the hands and feet stand still on the floor.

@@ -2,10 +2,12 @@
 
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -83,7 +85,12 @@ bool ACataclysmVoidlingCharacter::ChooseItsOwnBody(int32 Which)
 
 UAnimSequence* ACataclysmVoidlingCharacter::LoadOwnClip(const TCHAR* Name)
 {
-	return Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(OwnAnimationFolderPath, Name)).TryLoad());
+	return Cast<UAnimSequence>(FSoftObjectPath(OwnClipPath(Name)).TryLoad());
+}
+
+FString ACataclysmVoidlingCharacter::OwnClipPath(const TCHAR* Name)
+{
+	return ClipPathIn(OwnAnimationFolderPath, Name);
 }
 
 void ACataclysmVoidlingCharacter::LoadItsOtherClips()
@@ -103,6 +110,8 @@ void ACataclysmVoidlingCharacter::LoadItsOtherClips()
 		Moves->bTentaclesTrail = true;
 	}
 	WasAt = GetActorLocation();
+	// AND WHAT IT CLINGS WITH, for once it reaches the player nothing may wait for the disk.
+	FCataclysmReadyAssets::LoadAhead(UCataclysmClingingVoidlings::WhatClings(), /*bWait=*/false);
 }
 
 UAnimSequence* ACataclysmVoidlingCharacter::LoopInsteadOf(UAnimSequence* Usual) const

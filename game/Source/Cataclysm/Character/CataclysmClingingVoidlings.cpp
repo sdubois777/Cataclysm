@@ -1,9 +1,9 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmClingingVoidlings.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Algo/Count.h"
 #include "Animation/AnimSequence.h"
-#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -89,13 +89,19 @@ USkeletalMeshComponent* UCataclysmClingingVoidlings::PlayersBody() const
 	return Player ? Player->GetMesh() : nullptr;
 }
 
+TArray<FString> UCataclysmClingingVoidlings::WhatClings()
+{
+	return {ACataclysmVoidlingCharacter::OwnClipPath(TEXT("Cling_Spring")), ACataclysmVoidlingCharacter::OwnClipPath(TEXT("Cling")),
+			ACataclysmVoidlingCharacter::OwnClipPath(TEXT("Cling_LetGo")), DryingSkinPath};
+}
+
 bool UCataclysmClingingVoidlings::LoadClips()
 {
 	const auto Load = [](TObjectPtr<UAnimSequence>& Clip, const TCHAR* Name)
 	{
 		if (!Clip)
 		{
-			Clip = ACataclysmVoidlingCharacter::LoadOwnClip(Name);
+			Clip = FCataclysmReadyAssets::Get<UAnimSequence>(*ACataclysmVoidlingCharacter::OwnClipPath(Name));
 		}
 		return Clip != nullptr;
 	};
@@ -175,7 +181,7 @@ bool UCataclysmClingingVoidlings::Add(const FSpring* Spring)
 	if (!Body)
 	{
 		const TArray<const TCHAR*>& Paths = ACataclysmVoidlingCharacter::OwnBodyMeshPaths();
-		Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(Paths[BodiesMade % Paths.Num()]));
+		Body = FCataclysmReadyAssets::Get<USkeletalMesh>(Paths[BodiesMade % Paths.Num()]);
 	}
 	if (!Owner || !Body || !LoadClips() || !FindThePlaces())
 	{
@@ -277,7 +283,7 @@ void UCataclysmClingingVoidlings::Follow(int32 Count, float DeltaSeconds)
 			const FVector Away = (Mesh->GetComponentLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D();
 			One.Falls = Away * 90.0 + FVector(0.0, 0.0, 60.0);
 			UCataclysmCreatureAnimInstance::PlayLoop(Mesh, LetGoClip, /*bLooping=*/false);
-			UMaterialInterface* Dries = Cast<UMaterialInterface>(CataclysmArtLookup::TryLoad(DryingSkinPath));
+			UMaterialInterface* Dries = FCataclysmReadyAssets::Get<UMaterialInterface>(DryingSkinPath);
 			UMaterialInstanceDynamic* Skin = Dries ? Mesh->CreateDynamicMaterialInstance(0, Dries) : nullptr;
 			if (Skin && World)
 			{
@@ -288,7 +294,8 @@ void UCataclysmClingingVoidlings::Follow(int32 Count, float DeltaSeconds)
 	}
 	bToldToLetGo = false;
 
-	// THOSE THAT SPRANG, and for any the count has besides, one that holds already: a loaded save.
+	// THOSE THAT SPRANG, and for any the count has besides, one that holds already: a loaded save, or one whose files were
+	// still on their way.
 	for (const FSpring& Spring : Waiting)
 	{
 		Add(&Spring);
