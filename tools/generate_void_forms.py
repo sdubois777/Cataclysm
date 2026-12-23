@@ -34,8 +34,8 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # no
 TWO, FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT4
 #: The Void's own colour in `game/Data/ElementVisuals.csv`; the game sets it.
 VIOLET = (0.485, 0.188, 0.913)
-#: `Sheen` is the highlights that need no light, `Edge` the violet on what turns away: a third of the first try's 0.5, and wider.
-SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.16}
+#: `Sheen` is the highlights that need no light, `Edge` the violet on what turns away: at 0.16 it was still a line round the hole.
+SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.05}
 
 #: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
 #: `CataclysmModelLook.h` holds the same closing time as `ClosingSeconds`.
@@ -158,8 +158,8 @@ float3 To = float3(lerp(From, lerp(From, Long, Shot), s), 0, 0);
 float Loose = 1 - Pull, Fan = pow(1 - s, 1.4);
 To.y = Lot.x * (44 * Fan + 8) + Mid * Loose * (7 * sin(s * 8 + Now * 13 + k * 2.1) + 22 * Lot.z);
 To.z = Lot.y * (70 * Fan + 6) - Mid * Loose * (10 + 16 * (Lot.z + 0.5)) + Mid * 3 * sin(s * 11 - Now * 17 + k);
-// DROPS HANG ON IT, and it is thicker where it holds.
-float Fat = 0.5 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
+// DROPS HANG ON IT, and it is thicker where it holds. THINNER THAN FOUR PIXELS a string is not seen from the game's camera (2026-12-23).
+float Fat = 1.15 * Shape.y * (0.55 + 0.7 * pow(saturate(sin(s * (19 + 6 * Lot.x) + k * 2 + Now * 3)), 4) + 0.9 * pow(1 - s, 8)) * (0.8 + 0.5 * Lot.z)
     * saturate(Left / 0.12) * saturate(Shot * 6);
 Bent = float3(0, cos(About), sin(About));
 To += Bent * Fat;
@@ -193,6 +193,7 @@ float Area = dot(Px, A);
 Skin = normalize(abs(Area) * Nn - 2.6 * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
 float Deep = saturate(H / 1.5);
 Rough = 0.09 + 0.24 * (1 - Deep);
+Spec = 0.6;
 float Rim = pow(1 - saturate(dot(Skin, V)), 2.2);
 float3 Back = reflect(-V, Skin);
 // HIGHLIGHTS THAT NEED NO LIGHT, from above and a little behind, broken up by the skin: a small sharp one, and a soft one that shows the
@@ -200,7 +201,7 @@ float3 Back = reflect(-V, Skin);
 float Up = saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89))));
 float Shine = pow(Up, 70) + 0.09 * pow(Up, 9) * (0.3 + 0.7 * Deep);
 Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen;
-float3 Skins = float3(0.011, 0.009, 0.014) * (0.4 + 1.2 * Deep);
+float3 Skins = float3(0.006, 0.005, 0.008) * (0.4 + 1.2 * Deep);
 // FINE DOTS where it must be seen through.
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
@@ -216,14 +217,16 @@ TEAR_SKIN = WET + """
 float In = Told.z - 1;
 if (Told.z > 0.5)
 {
-    // BEHIND THE EDGE: dark first, then folds, and violet light far in, that moves slowly.
+    // BEHIND THE EDGE: dark, then folds, and only far in a little deep violet that moves slowly. NOTHING IN IT SHINES or takes the room's
+    // light: in the first pictures it was a light lilac from edge to edge.
     float f = Noise.SampleGrad(NoiseSampler, On + float2(0, -Now * 0.12), Ux, Uy).r;
     float g = Noise.SampleGrad(NoiseSampler, On * float2(0.44444, 0.7) + float2(0.4, Now * 0.07), Ux, Uy).r;
     float Strings = 1 - 0.85 * smoothstep(0.5, 0.66, f) * (1 - In * 0.6);
     float Light = pow(saturate(In), 1.7) * (0.6 + 1.6 * g) * Strings * (1 + 2.5 * exp(-8 * Told.y)) * saturate(Told.w * 3);
-    Glow = lerp(Violet, float3(0.86, 0.74, 1), saturate(In * In * 0.7 * g * 1.6)) * Light * 2.4;
-    Skins = float3(0.004, 0.003, 0.006);
-    Rough = 0.8;
+    Glow = lerp(Violet * Violet, Violet, saturate(In * In * g)) * Light * 0.45;
+    Skins = float3(0.002, 0.0015, 0.003);
+    Rough = 1;
+    Spec = 0;
 }
 return Skins;
 """
@@ -246,11 +249,13 @@ if (Told.z > 0.5)
     float2 U = Ground ? At / 90 + Now * float2(0.03, 0.05) : float2((atan2(At.y, At.x) / 6.2831853 + Down * 0.0008) * 5, Down / 150 - Now * 0.09);
     float f = Noise.SampleGrad(NoiseSampler, U, Gx, Gy).r, g = Noise.SampleGrad(NoiseSampler, U * 3 + 0.37, Gx * 3, Gy * 3).r;
     float Fold = saturate(f * 1.3 - 0.15 + 0.35 * (g - 0.5)), Near = exp(-Down / max(R, 40)), Low = Depth > 1 ? saturate(Down / Depth) : 0;
-    Glow = Violet * (Ground ? 0.55 + 1.3 * f * f : 0.75 * pow(Low, 2.6) * (0.25 + 1.2 * Fold)) * saturate(Depth / 60)
-        + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.22 * saturate(Depth / 60);
-    Skins = float3(0.012, 0.009, 0.016) * Fold * Near;
+    // BLACK FIRST: violet only as strings far down, and the folds just under the edge catch a little light.
+    Glow = Violet * Violet * (Ground ? 0.03 + 0.5 * pow(f, 5) : 0.10 * pow(Low, 3) * (0.1 + 1.2 * Fold)) * saturate(Depth / 60)
+        + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.12 * saturate(Depth / 60);
+    Skins = float3(0.006, 0.0045, 0.008) * Fold * Near;
     Skin = float3(0, 0, 1);
-    Rough = 0.9;
+    Rough = 1;
+    Spec = 0;
 }
 return Skins;
 """
@@ -262,7 +267,7 @@ SHARD_SKIN = WET + """
 Skin = normalize(lerp(Nn, Skin, 0.35));
 Rough = 0.07;
 float Root = 1 - smoothstep(0.25, 0.62, Told.z);
-Glow += Violet * Root * (0.55 + 0.35 * sin(Now * 3.1 + Told.w * 6.28) + 4 * exp(-9 * Told.y));
+Glow += Violet * Violet * Root * (0.35 + 0.2 * sin(Now * 3.1 + Told.w * 6.28) + 2 * exp(-9 * Told.y));
 return Skins * 0.6;
 """
 FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True), "Hole": (THROAT, HOLE_SKIN, False), "Threads": (PULL, THREAD_SKIN, False), "Shards": (STUCK, SHARD_SKIN, False)}
@@ -295,6 +300,8 @@ GROWN = {"Mouth": GROWS + "return To * float3(Shape.x / 220, Shape.y / 200, Shap
 FLESH_SKIN = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
+// BLACK WHERE IT IS SLIME: only what is light in the picture, teeth and iris, stays as light as it is.
+Skins *= lerp(0.35, 1, smoothstep(0.12, 0.4, max(Skins.r, max(Skins.g, Skins.b))));
 // DARKER THE DEEPER it lies in a fold or a throat, as the model's own colour says.
 Skins *= 1 - 0.9 * saturate(Fold);
 float2 Bump = Normals.SampleGrad(NormalsSampler, UV, Ux, Uy).rg * 2 - 1;
@@ -304,9 +311,10 @@ float3 T = A * Ux.x + B * Uy.x, S = A * Ux.y + B * Uy.y;
 float Most = sign(dot(Px, A)) / sqrt(max(max(dot(T, T), dot(S, S)), 0.0000000001));
 Skin = normalize((T * Bump.x + S * Bump.y) * Most + Nn * sqrt(saturate(1 - dot(Bump, Bump))) + Nn * 0.0001);
 Rough = Of.r;
+Spec = 0.6;
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
-Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * 0.6 * Of.g;
+Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
@@ -358,16 +366,15 @@ def begun(name: str, both_sides: bool):
     return made, g, has
 
 
-LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE))
+LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE), ("Spec", ONE))
 
 
 def ended(made, g, offset, look):
     g.out(turned(g, offset, True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
-                       ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK)):
+                       ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK), ("Spec", unreal.MaterialProperty.MP_SPECULAR)):
         g.out((look, out), where)
-    g.out(g.number(0.6), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
     return made

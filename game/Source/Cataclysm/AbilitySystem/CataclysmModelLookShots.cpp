@@ -13,6 +13,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -211,6 +213,21 @@ namespace CataclysmModelLookShots
 			Enemy->DetachFromControllerPendingDestroy();
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			Enemy->SetHealth(100000000.0f);
+			// WHERE ITS ART IS NOT INSTALLED it wears the player's figure and pose instead of a cylinder, which hid what stood in or behind it
+			// and says nothing of how large a look is on a body.
+			USkeletalMeshComponent* Body = Enemy->GetMesh();
+			USkeletalMeshComponent* Players = Run.Player->GetMesh();
+			if (Body && Players && Players->GetSkeletalMeshAsset() && !Body->GetSkeletalMeshAsset())
+			{
+				Body->SetSkeletalMesh(Players->GetSkeletalMeshAsset());
+				Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -HalfHeight), Players->GetRelativeRotation());
+				Body->SetLeaderPoseComponent(Players);
+				Body->SetVisibility(true);
+				if (Enemy->PlaceholderBody)
+				{
+					Enemy->PlaceholderBody->SetVisibility(false);
+				}
+			}
 			Run.Staged.Add(Enemy);
 		}
 		return Enemy;

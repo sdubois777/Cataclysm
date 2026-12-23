@@ -37,6 +37,14 @@ namespace CataclysmVoidFormFile
 															 : FRotator(-60.0f, 0.0f, 0.0f).Vector();
 	}
 
+	/** This direction, brought round until it is at most so far from the way to the camera. */
+	FVector TowardCameraWithin(const FVector& Wanted, const FVector& Camera, double MostDegrees)
+	{
+		const double Apart = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Wanted, Camera), -1.0, 1.0)));
+		const FVector About = FVector::CrossProduct(Wanted, Camera).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		return Apart <= MostDegrees ? Wanted : Wanted.RotateAngleAxis(Apart - MostDegrees, About);
+	}
+
 	/** Where one stands and which way round. */
 	FTransform Stands(const UWorld& World, const FCataclysmVoidFormAsk& Ask)
 	{
@@ -59,9 +67,9 @@ namespace CataclysmVoidFormFile
 		}
 		if (Ask.Form == ECataclysmVoidForm::Eye)
 		{
-			// HALF WAY BETWEEN WHAT IT WATCHES AND THE CAMERA: of an eye that looks straight down one would see only the back.
+			// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
 			const FVector Camera = -CameraLooks(World);
-			const FVector Looks = ((Ask.Toward - Ask.At).GetSafeNormal() + Camera).GetSafeNormal(UE_SMALL_NUMBER, Camera);
+			const FVector Looks = TowardCameraWithin((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
 			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
@@ -70,10 +78,11 @@ namespace CataclysmVoidFormFile
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{
-			// TILTED UP: the camera looks steeply down, and of a mouth that looks level ahead it would see only the back.
-			constexpr float UpDegrees = 40.0f;
+			// TURNED UP UNTIL THE CAMERA SEES ITS THROAT AND THE RINGS OF TEETH: tilted by 40 degrees and away from the camera, it showed its
+			// back (2026-12-23).
 			const FVector Ahead = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
-			return FTransform(FRotator(UpDegrees, Ahead.Rotation().Yaw, 0.0f), At);
+			const FVector Looks = TowardCameraWithin(Ahead, -CameraLooks(World), 50.0);
+			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole)
 		{

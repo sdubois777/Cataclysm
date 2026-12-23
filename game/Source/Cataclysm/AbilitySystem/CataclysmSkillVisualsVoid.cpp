@@ -217,7 +217,7 @@ namespace CataclysmSkillVisualsVoidFile
 		AtTheUser.At = Scene.User.GetActorLocation();
 		AtTheUser.bFromADevice = false;
 		const FHand Hand = HandOf({Scene.User, Scene.World, AtTheUser}, false);
-		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 10.0f, 0.55f));
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 6.0f, 0.55f));
 	}
 
 	// ---------------------------------------------------------------- the Whip: the lash is an arm
