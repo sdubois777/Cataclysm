@@ -76,6 +76,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmArcherCharacter::EnemyAbilities() const
 	Arrow.MaxRangeCm = ArrowRangeCm;
 	Arrow.CooldownSeconds = 0.0f;
 	Arrow.WindUpSeconds = ArrowWindUpSeconds;
+	Arrow.DamagePercent = ArrowDamagePercent;
 	Arrow.Shape = ECataclysmSkillShape::Projectile;
 	Arrow.bArcsOntoItsTarget = false;
 	Arrow.MarkerRadiusCm = ArrowRadiusCm;

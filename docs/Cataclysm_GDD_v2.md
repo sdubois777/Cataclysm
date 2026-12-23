@@ -906,6 +906,7 @@ The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "
 | Ravager (436) | 2 | 2 | 3 | 3 | 4 |
 | Singularity and Saboteur (753) | 2 | 3 | 4 | 4 | 5 |
 | Necromancer (961) | 3 | 3 | 4 | 5 | 6 |
+| Avatar of Madness (1,070) | 3 | 3 | 4 | 5 | 6 |
 | Ritualist (1,278) | 3 | 3 | 4 | 5 | 6 |
 | Any class, the whole pool given to auras | 4 | 4 | 5 | 6 | 7 |
 
@@ -987,7 +988,7 @@ Those seven figures are judgements under the owner's delegation of unstated numb
 
 **The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two examples: the Masochist's Bloodletting grants a flat amount per second while the character is at or below 50% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
 
-The eleven generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, the Singularity's on 2026-12-21 and The Maw's on 2026-12-22 with their own:
+The twelve generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, the Singularity's on 2026-12-21 and The Maw's and the Avatar of Madness' on 2026-12-22 with their own:
 
   
 
@@ -1004,6 +1005,7 @@ The eleven generators designed so far, one per class, each granted by that class
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
 | Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds for each enemy | Fervour decays at 5 per second after 4 seconds without either |
 | The Maw (Void) | 4 for each enemy it eats, 8 for an Elite, 12 for a Legendary and 20 for a Herald, and 3 for each of its hits on a Boss, at most twice a second | Hunger takes 2 per second all the time in a dungeon, and nothing outside one |
+| Avatar of Madness (Void) | 5 for each enemy it maddens or frightens, 1 for each blow between enemies, at most once a second for each enemy that strikes, and 1 for each of its hits on a Boss | An enemy's hit on it removes 5 Fervour, at most once a second |
 
   
 
@@ -1027,7 +1029,7 @@ The eleven generators designed so far, one per class, each granted by that class
 
   
 
-The node graphs are the eleven files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity and The Maw of the Void's. The other 13 class trees are not designed; issue #24 covers them.
+The node graphs are the twelve files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the three of the Void's, the Singularity, The Maw and the Avatar of Madness. The other 12 class trees are not designed; issue #24 covers them.
 
   
 
@@ -1139,7 +1141,7 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 | Class | Identity |
 | :-: | :-: |
 | Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies. |
-| Avatar of Madness | Induces madness and psychic confusion. Distorts perceptions and drives enemies to hallucination, paranoia, and fear. |
+| Avatar of Madness | Drives enemies mad and frightens them. Its enemies attack each other, and it is paid for each blow they land on one another. |
 | The Maw | Eats enemies for Fervour, and dropped pieces of Legendary or better gear for Attribute points. The rarity of what it eats determines the reward. |
 
   
@@ -1606,7 +1608,7 @@ These are the three classes the vertical slice needs, because a damage type unlo
 
   
 
-**Ritualist.** The caster of the three and the only one with an energy shield. The Saboteur deploys objects that sit where they are put; the Ritualist commands things that were alive, and in the case of possession, things that still belong to the enemy. Frailest health, largest mana pool, the only meaningful mana regeneration, slowest on foot, no armor and no evasion. It survives at range and behind what it summons rather than by being hard to hit. Its health is low deliberately: attributes, gear and multiclassing all scale it.
+**Ritualist.** The caster of the three and the only one of them with an energy shield. The Saboteur deploys objects that sit where they are put; the Ritualist commands things that were alive, and in the case of possession, things that still belong to the enemy. Frailest health, largest mana pool, the only meaningful mana regeneration, slowest on foot, no armor and no evasion. It survives at range and behind what it summons rather than by being hard to hit. Its health is low deliberately: attributes, gear and multiclassing all scale it.
 
   
 
@@ -1678,27 +1680,28 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 
-### **The Two Void Class Stat Lines**
+### **The Void Class Stat Lines**
 
-The Singularity, added on 2026-12-21, before its passive tree, and The Maw, added on 2026-12-22 with its own. The third Void class, the Avatar of Madness, gets its line together with its tree. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on the Singularity's line**, because the Singularity is the first of the Void's three classes.
+The Singularity, added on 2026-12-21, before its passive tree, and The Maw and the Avatar of Madness, each added on 2026-12-22 with its own. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on the Singularity's line**, because the Singularity is the first of the Void's three classes.
 
 
 
-| Stat | Singularity | The Maw |
-| :-- | :-: | :-: |
-| Maximum Health | 1,694 | 1,709 |
-| Maximum Mana | 753 | 644 |
-| Maximum Energy Shield | 0 | 0 |
-| Health Regeneration | 15.85 | 15.85 |
-| Mana Regeneration | 10.9 | 10.9 |
-| Armor | 267.5 | 0 |
-| Evasion | 0 | 0 |
-| Damage Reduction | 0 | 4.97% |
-| Crowd Control Resistance | 14.9 | 0 |
-| Critical Strike Multiplier | 150% | 150% |
-| Area of Effect | 110% | 100% |
-| Movement Speed | 3.8 | 4.3 |
-| Class Resource | 100 | 100 |
+| Stat | Singularity | The Maw | Avatar of Madness |
+| :-- | :-: | :-: | :-: |
+| Maximum Health | 1,694 | 1,709 | 1,169 |
+| Maximum Mana | 753 | 644 | 1,070 |
+| Maximum Energy Shield | 0 | 0 | 520 |
+| Energy Shield Regeneration | 0 | 0 | 104 |
+| Health Regeneration | 15.85 | 15.85 | 15.85 |
+| Mana Regeneration | 10.9 | 10.9 | 21.6 |
+| Armor | 267.5 | 0 | 0 |
+| Evasion | 0 | 0 | 0 |
+| Damage Reduction | 0 | 4.97% | 0 |
+| Crowd Control Resistance | 14.9 | 0 | 0 |
+| Critical Strike Multiplier | 150% | 150% | 150% |
+| Area of Effect | 110% | 100% | 100% |
+| Movement Speed | 3.8 | 4.3 | 4.2 |
+| Class Resource | 100 | 100 | 100 |
 
 
 
@@ -1710,7 +1713,11 @@ The Singularity, added on 2026-12-21, before its passive tree, and The Maw, adde
 
 
 
-**Every number is a first guess.** The Singularity's were decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class; The Maw's four stand on the page the owner approved on 2026-12-22. Nobody has played it. `docs/DECISIONS.md` has the reasons and the pages read (2026-12-21 and 2026-12-22).
+**Avatar of Madness.** It keeps its distance from enemies that attack whoever is nearest, so it is faster on foot than the other classes that cast. It has less health than the default line, and an energy shield, which starts to refill after 3 seconds without damage: a madness lasts 3 seconds, and enemies that attack each other do not attack the player. It has the largest mana pool after the Ritualist's and twice the Singularity's mana regeneration. It refuses armor, evasion, damage reduction and leech.
+
+
+
+**Every number is a first guess.** The Singularity's were decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class; The Maw's four stand on the page the owner approved on 2026-12-22, and the Avatar of Madness' six were decided like the Singularity's. Nobody has played it. `docs/DECISIONS.md` has the reasons and the pages read (2026-12-21 and 2026-12-22).
 
 
 
@@ -2058,7 +2065,7 @@ Energy shield is a distinct defence with its own rules, not a second health bar.
 
   
 
-Most classes have no energy shield at all. It is given to classes that thematically warrant it, such as casters.
+Most classes have no energy shield at all. It is given to classes that thematically warrant it, such as casters: the Ritualist and the Avatar of Madness.
 
   
 
@@ -2303,7 +2310,8 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | :-- | :-- |
 | Damage over time, with no cap on it | The damage |
 | A strength with a cap, such as a slow | The strength up to that cap, then the duration instead |
-| No strength axis at all, such as Madness | The duration |
+| No strength axis at all, such as Stun | The duration |
+| Madness | Nothing. A madness lasts its 3 seconds, or the seconds a skill states, however high the chance |
 
   
 
@@ -2319,7 +2327,7 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | Burn | 25 damage a second for 4 seconds | The damage |
 | Void Splinter | 1% of current health per second over 4 seconds | The damage |
 | Necrosis | 10 damage a second for 10 seconds, and denies the target all healing for that time, dealing the denied amount as damage over the following 5 seconds | The damage. The healing denial is already total, so magnitude extends the duration rather than raising it |
-| Madness | The enemy attacks anything nearby, friend or foe, for 3 seconds | The duration |
+| Madness | The enemy attacks anything nearby, friend or foe, for 3 seconds | Nothing |
 | Cripple | Reduces the enemy's movement and attack speed by 30% for 4 seconds | The reduction, to a cap of 80%, then the duration |
 | Shred | Reduces the enemy's resistance by 10 for 6 seconds | The reduction, until that resistance reaches zero, then the duration |
 | Weaken | Reduces the enemy's damage by 20% for 5 seconds | The reduction, to a cap of 80%, then the duration |
@@ -2362,7 +2370,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Stun is the one effect whose scaling stops dead at its cap**, and that is deliberate. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
+**Stun and Madness are the two effects whose scaling stops dead at their cap**, and that is deliberate. A madness lasts its 3 seconds however high the chance, the project owner's answer of 2026-12-22. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
 
   
 
@@ -2382,7 +2390,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Chance to apply is already all three levers.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
+**For Cripple, Weaken and Shred, chance to apply is already all three levers. For Madness it is only the chance.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. A madness has no magnitude and lasts its 3 seconds, so a chance to madden above 100% gives nothing. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
 
   
 
@@ -3053,6 +3061,28 @@ outcome this whole section exists to prevent.
 **Subjugate therefore does nothing to a boss, and that is accepted.** It still
 works on everything else, which is where the Staff support slot will spend most
 of its uses.
+
+  
+
+**A character with the Avatar of Madness' Broken Mind gives a Boss stacks instead.** Each time that character would madden
+a Boss, the Boss gains one stack, at most one a second. At 5 stacks they are used up, and the Boss's next attack also
+strikes the Boss itself for three times that attack's damage, whether or not it hits anybody, but for at most 5% of its
+maximum health. It still attacks the player: nothing holds it out of its own fight. The number of stacks stands above its
+health bar.
+
+  
+
+**"You madden an enemy" and "a blow between enemies" each mean one thing.** You madden an enemy when a madness starts on it
+by your doing or your minions', whichever skill, item or passive laid it. A blow between enemies is a hit of one enemy on
+another while one of the two is mad because of you, and also a hit of an enemy on itself. A tick of damage over time is none.
+What an enemy loses to such a blow counts as experience for the skill whose hit caused the madness. An enemy that dies from
+one is your kill only with Whose Kill, and it is then a kill without a skill: no melee, ranged or spell kill.
+
+  
+
+**A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
+"increased duration". Only a choice of the Avatar of Madness' tree that says so does. The project owner, 2026-12-22. **The
+Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.
 
   
 

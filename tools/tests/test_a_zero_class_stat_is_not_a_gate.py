@@ -21,8 +21,8 @@ WHAT IS ASSERTED HERE.
 
     the stat table still shows the zeros this rule is about, so the rule is not
       being held for a table that no longer has any
-    the class stat data agrees with the table: only the Ritualist has an energy
-      shield stat line at all
+    the class stat data agrees with the tables: only the Ritualist and the Avatar of
+      Madness have an energy shield stat line at all
     the stat table says plainly that a zero is a starting value and not a gate
     it says gear supplies it, and names a source that really exists in the
       generated item data
@@ -66,8 +66,8 @@ STAT_SECTION = "### **The Three Demonic Class Stat Lines**"
 #: The stat the question was asked about, as the generated data spells it.
 STAT = "max_energy_shield"
 
-#: The one class that has it as a base value.
-CLASS_WITH_A_SHIELD = "Ritualist"
+#: The classes that have it as a base value: the Ritualist, and since 2026-12-22 the Avatar of Madness.
+CLASSES_WITH_A_SHIELD = ["Avatar of Madness", "Ritualist"]
 
 
 def unwrapped(text: str) -> str:
@@ -126,9 +126,9 @@ def test_the_generated_class_data_agrees_with_the_table(stat_lines) -> None:
         rows = list(csv.DictReader(handle))
 
     with_shield = sorted(r["ClassName"] for r in rows if r["Stat"] == STAT)
-    assert with_shield == [CLASS_WITH_A_SHIELD], (
+    assert with_shield == CLASSES_WITH_A_SHIELD, (
         f"game/Data/ClassStats.csv gives a {STAT} base to {with_shield}, and "
-        f"the design document's table gives one to {CLASS_WITH_A_SHIELD} alone. "
+        f"the design document's tables give one to {CLASSES_WITH_A_SHIELD} alone. "
         f"A class with no row has a base of 0 by absence. Issue #345.")
 
 

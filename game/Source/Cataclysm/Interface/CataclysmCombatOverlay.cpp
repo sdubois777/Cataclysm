@@ -1371,6 +1371,16 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	return FString::Join(Parts, TEXT("  "));
 }
 
+FString UCataclysmCombatOverlay::WordsAboveTheBar(const FString& RarityName, int32 MadnessStacks)
+{
+	if (MadnessStacks <= 0)
+	{
+		return RarityName;
+	}
+	const FString Stacks = FString::Printf(TEXT("Madness %d"), MadnessStacks);
+	return RarityName.IsEmpty() ? Stacks : RarityName + TEXT("  ") + Stacks;
+}
+
 FString UCataclysmCombatOverlay::ImmuneToPlayerTextFor(const AActor* Actor, const AActor* LocalPlayerPawn)
 {
 	if (!Actor || !LocalPlayerPawn || Actor == LocalPlayerPawn || UCataclysmSkillEffects::IsDead(Actor))

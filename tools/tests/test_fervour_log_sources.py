@@ -45,7 +45,8 @@ EXEMPT_FILES = {
 # 28 SINCE THE FILM OF THE DEMONIC DAGGER'S SKILLS, 2026-12-22: it fills the pool before each take (`Stage` in
 # CataclysmSkillFilm.cpp), in a development build only.
 # 29 SINCE THE MAW'S TREE, the same day: its hunger (`UCataclysmFervour::HungerStep`), logged as "hunger".
-WRITES_FOUND = 29
+# 30 SINCE THE AVATAR OF MADNESS (the same day): what an enemy's hit takes, `UCataclysmMadness::NoteHitTaken`.
+WRITES_FOUND = 30
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

@@ -28,8 +28,8 @@
     {
       "asset": "DT_ClassStats",
       "csv": "ClassStats.csv",
-      "rows": 71,
-      "csv_sha256": "afe785c2a688752dea041b668611327cf860c1cd52318f6ac91408c8c2bfb0e5"
+      "rows": 81,
+      "csv_sha256": "8c77aee38b6955c5d07f410317256bbab633a951ad1be28fa2f036706a54694a"
     },
     {
       "asset": "DT_CraftingMaterials",
@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 1046,
-      "csv_sha256": "f92361d67927d2fd6f0203ed465deb2936670c7735f5022c0358ba67c9afe74e"
+      "rows": 1048,
+      "csv_sha256": "e01e3c409f981a7d88f2299c198efb5812512a36f082f9933dda697f168c64cc"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -172,20 +172,20 @@
     {
       "asset": "DT_PassiveEdges",
       "csv": "PassiveEdges.csv",
-      "rows": 690,
-      "csv_sha256": "1c3a1df668bfda9b4dcefcced187d3699b3821be2fae698af964c1fc7d5e28ec"
+      "rows": 828,
+      "csv_sha256": "710281d2463da3c4c6815e7883e7cdec9755e3d268ee072f15d4c00076dd0939"
     },
     {
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
-      "rows": 1290,
-      "csv_sha256": "24ee5b7b9a2f01b0159a8b367ed4499043f0b7e28978069bdcc682ca7bd6580b"
+      "rows": 1452,
+      "csv_sha256": "017d54ca3828ef4bd8c4f7730f75f71b23f6eb3ac410dfc530ffb59d5170dfc6"
     },
     {
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
-      "rows": 735,
-      "csv_sha256": "642de69a45f01777f49e996f0a15ec9a324bf85d950387e34530ea16feec2efb"
+      "rows": 883,
+      "csv_sha256": "edc3a13c8622e5e8036d7f62ec8a089cf2bfcf11b9bb59a4b5b6ee87f196fe1b"
     },
     {
       "asset": "DT_SkillSlots",
@@ -197,7 +197,7 @@
       "asset": "DT_StatusEffects",
       "csv": "StatusEffects.csv",
       "rows": 55,
-      "csv_sha256": "183abf79f74a7ffc9f3869f8a940e5b5901f96c7498cce460eceb4ceedbae245"
+      "csv_sha256": "9079acb57cc716b02c69511f8124513c09199572ded6ef2c7e17b75ee69e5c81"
     },
     {
       "asset": "DT_WeaponMeshes",

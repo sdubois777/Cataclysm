@@ -412,6 +412,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmBruteCharacter::EnemyAbilities() const
 	// A RING ON THE GROUND, DRAWN FROM THE SAME CONSTANT THE DAMAGE USES.
 	// UseEnemyAbility below sweeps FindEnemiesInSphere at StompRadiusCm, so the
 	// circle the player sees is exactly the circle that hits them. Issue #396.
+	Stomp.DamagePercent = StompDamagePercent;
 	Stomp.Shape = ECataclysmSkillShape::Strike;
 	Stomp.MarkerRadiusCm = StompRadiusCm;
 
@@ -461,6 +462,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmBruteCharacter::EnemyAbilities() const
 	// The radius is the same constant UseEnemyAbility passes to
 	// ACataclysmProjectile::Fire, so the circle drawn is the blast that follows.
 	// Issue #396.
+	RockThrow.DamagePercent = RockThrowDamagePercent;
 	RockThrow.Shape = ECataclysmSkillShape::Projectile;
 	RockThrow.bArcsOntoItsTarget = true;
 	RockThrow.MarkerRadiusCm = RockThrowRadiusCm;

@@ -254,6 +254,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Harvest.CooldownSeconds = 0.0f;
 	// THE MOVE TO THE BIER AND THE WIND-UP THERE. It draws its own reach as it arrives (`StepTheHarvest`).
 	Harvest.WindUpSeconds = FCataclysmGraveHarvest::TravelSeconds + FCataclysmGraveHarvest::WindUpSeconds;
+	Harvest.DamagePercent = FCataclysmGraveHarvest::DamagePercent;
 	Harvest.Shape = ECataclysmSkillShape::Strike;
 	Harvest.bArcsOntoItsTarget = false;
 	Harvest.bDrawsNoMarker = true;
@@ -264,6 +265,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	using Attacks = FCataclysmDeathBossAttacks;
 	FCataclysmEnemyAbility& Cleave = Abilities[DreadCleaveAbility];
 	Cleave.MaxRangeCm = Attacks::CleaveRadiusCm;
+	Cleave.DamagePercent = Attacks::CleaveDamagePercent;
 	Cleave.WindUpSeconds = Attacks::WarningSeconds;
 	Cleave.MarkerRadiusCm = Attacks::CleaveRadiusCm;
 	Cleave.ConeAngleDegrees = Attacks::CleaveAngleDegrees;
@@ -275,6 +277,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Soulfall.MaxRangeCm = 10000.0f;
 	Soulfall.CooldownSeconds = Attacks::SoulfallCooldownSeconds;
 	Soulfall.WindUpSeconds = Attacks::WarningSeconds;
+	Soulfall.DamagePercent = Attacks::SoulfallDamagePercent;
 	Soulfall.Shape = ECataclysmSkillShape::Strike;
 	Soulfall.bArcsOntoItsTarget = false;
 	Soulfall.bDrawsNoMarker = true;
@@ -289,6 +292,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Grasp.MaxRangeCm = 10000.0f;
 	Grasp.CooldownSeconds = Attacks::GraspCooldownSeconds;
 	Grasp.WindUpSeconds = Attacks::WarningSeconds;
+	Grasp.DamagePercent = Attacks::GraspDamagePercent;
 	Grasp.Shape = ECataclysmSkillShape::Strike;
 	Grasp.bArcsOntoItsTarget = false;
 	Grasp.bDrawsNoMarker = true;
@@ -308,6 +312,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Siphon.MaxRangeCm = Attacks::SiphonLengthCm;
 	Siphon.CooldownSeconds = Attacks::SiphonCooldownSeconds;
 	Siphon.WindUpSeconds = Attacks::SiphonWarningSeconds;
+	Siphon.DamagePercent = Attacks::SiphonDamagePercent;
 	Siphon.Shape = ECataclysmSkillShape::Strike;
 	Siphon.bArcsOntoItsTarget = false;
 	Siphon.bDrawsNoMarker = true;
@@ -327,6 +332,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Reaping.MaxRangeCm = 10000.0f;
 	Reaping.CooldownSeconds = 0.0f;
 	Reaping.WindUpSeconds = Attacks::ReapingTravelSeconds + Attacks::ReapingLightSeconds;
+	Reaping.DamagePercent = Attacks::ReapingDamagePercent;
 	Reaping.Shape = ECataclysmSkillShape::Strike;
 	Reaping.bArcsOntoItsTarget = false;
 	Reaping.bDrawsNoMarker = true;

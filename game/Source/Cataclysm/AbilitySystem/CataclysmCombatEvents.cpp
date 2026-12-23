@@ -261,7 +261,7 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 		Data.EffectSpec.GetAllGrantedTags(Granted);
 	}
 
-	if (bReachedHealth)
+	const auto PutOnRecord = [&]
 	{
 		if (UCataclysmAbilitySystemComponent* Cataclysm =
 				Cast<UCataclysmAbilitySystemComponent>(TargetSystem))
@@ -320,6 +320,10 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 			}
 			Cataclysm->RecordLastBlow(MoveTemp(Blow));
 		}
+	};
+	if (bReachedHealth)
+	{
+		PutOnRecord();
 	}
 
 	if (!bListening)
@@ -411,6 +415,14 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 
 	++Events->Hits;
 	Events->OnHit.Broadcast(Notice);
+
+	// AND A BLOW THAT REACHED NO HEALTH, WHEN ITS STRIKER ASKED TO EAT WHAT IT STRUCK (The Maw, 2026-12-22): an enemy behind an
+	// energy shield is eaten if it is below the limit, and only a blow on record is credited with a death.
+	if (const UCataclysmAbilitySystemComponent* Eaten = Cast<UCataclysmAbilitySystemComponent>(TargetSystem);
+		!bReachedHealth && Eaten && Eaten->Eating.Asked.IsAsked())
+	{
+		PutOnRecord();
+	}
 }
 
 void UCataclysmCombatEvents::NoteDeath(AActor* Victim)
@@ -638,6 +650,15 @@ void UCataclysmCombatEvents::NoteWarning(const AActor* Source, const bool bOnThe
 	if (Events && Events->OnWarning.IsBound())
 	{
 		Events->OnWarning.Broadcast({Source, bOnTheGround});
+	}
+}
+
+void UCataclysmCombatEvents::NoteCreatureBeginsAttack(const AActor* Creature)
+{
+	UCataclysmCombatEvents* Events = Creature ? In(Creature->GetWorld()) : nullptr;
+	if (Events)
+	{
+		Events->OnCreatureBeginsAttack.Broadcast(Creature);
 	}
 }
 

@@ -10,7 +10,7 @@ that eating gear is rare and permanent is the owner's rule of 2026-12-21.
 **WHAT WORKS NOW:** "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points"
 on the starting node, +0.1% for each point in Particular Taste (33) and +0.15% in Taste for Gold (64). Legendary 1 point, Mythical 2,
 Ascendant 3, Cataclysmic 4, all in one random attribute of the eight. The points count only while The Maw is the character's class for Void,
-stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,421 from 1,418. The rule is
+stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,504 from 1,501. The rule is
 `UCataclysmMawGear`.
 
 **JUDGEMENTS**, the building session's.
@@ -35,7 +35,7 @@ gear (step 4), which is part of the sentence of three small nodes.
 
 **WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
 First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15
-rows; `PassiveEffects.csv` holds 1,418 from 1,403. No new condition, scale or event: each row is a switch or a distance that one rules file
+rows; `PassiveEffects.csv` holds 1,501 from 1,486. No new condition, scale or event: each row is a switch or a distance that one rules file
 reads, `CataclysmMawPrey`.
 
 **JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
@@ -80,7 +80,7 @@ is digested. A meal that is spat out is not digested, and dying empties the bell
 
 **WHAT WORKS NOW:** Rich Meat (2), Bile (7), Slow Stomach (8), Drawn Breath (16), Spit It Out (17), First Bite (18), Fast Stomach (21),
 Everything at Once (22), Jaws of the Abyss (25), All of It (26), Ouroboros (27) and the twelve small nodes that count meals, digest them or
-want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,403 from 1,369.
+want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,486 from 1,452.
 
 **THREE NEW CONDITIONS A ROW MAY ASK**, each refused when the belly is not known.
 - `seconds_after_meal_digested`, a number of seconds: the character digested a meal at most that long ago. It also names the event
@@ -112,6 +112,56 @@ seconds too. It stops at 1 health, and like hunger it does nothing outside a dun
 
 **NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
 digested or spat out. They settle no number here.
+
+---
+
+## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.
+The other 25 lines are in the tree and do nothing yet: thirteen keystones and the twelve choices.
+
+**THE OWNER'S ANSWERS**, all of 2026-12-22, to the page's questions:
+- Broken Mind stays a keystone at 14 points: a Boss gains stacks where another enemy would go mad.
+- "What an enemy loses to a blow between enemies" counts as experience for the skill whose hit caused the madness.
+- A madness lasts at most 3 seconds, except where a choice of this tree says otherwise.
+- An enemy's hit takes 5 Fervour from the character.
+
+**WHAT THE GAME NOW KNOWS**, in one class, `UCataclysmMadness`:
+- **You madden an enemy** when a madness starts on it by your doing or your minions', whichever skill, item or passive laid it.
+  A fear is counted the same way.
+- **A blow between enemies** is a hit of one enemy on another while one of the two is mad because of you, and a hit of an enemy
+  on itself. A tick of damage over time is none. What Lent Strength (42) adds belongs to the blow.
+- **With Whose Kill (2)** the record of the enemy's last blow names the character before its health is written, so everything
+  that asks who killed it gets one answer. The kill then names no skill: it is no melee, ranged or spell kill.
+- **A Boss' stacks (1)** stand above its health bar, and in the strip of a Cataclysm boss. Each creature's list of attacks now
+  states what each attack deals, because "three times its damage" needs it. A curse, a summoning or a guard is no attack.
+
+**THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
+`opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
+`target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near`,
+`target_has_another_enemy_within_metres` and `not_hit_for_seconds`, which a character nobody has hit yet meets. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`. The event
+`enemy_maddened` is raised for each madness, fear or stack that pays.
+
+**DECIDED ON THE WAY, each so that no sentence has an exception:**
+- **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did
+  "increased duration" of debuffs. Skills keep the seconds they state: Whisper of Madness 6, Anathema 10. So a chance to madden
+  above 100% gives nothing, and issue #300's reason for no duration affix, that the chance is one already, now holds for
+  Cripple, Weaken and Shred only. Madness still gets no duration affix, because its length is meant to be fixed.
+- **The Reaper cannot be maddened.** It attacks the player and nobody else, so a madness would be paid for and change nothing.
+- **A hit that kills rolls its chance once**, for the enemy struck; when it succeeds, the nearest enemy within 6 metres that can
+  be maddened goes mad instead.
+- **Chances that name the target** ("against Bosses", "that has another enemy within 3 metres") are asked for each enemy by
+  itself, by area skills, by ground that burns and by retaliation too. Until now one chance was read for all of them.
+
+**THE CLASS** stands on six stats of its own, the rest are the default line's: 80 health and 11 a level, 80 mana and 10, 25
+energy shield and 5, 1.8 mana regeneration and 0.2, 5 energy shield regeneration and 1, 4.2 metres a second. It is the second
+class with an energy shield. The shield starts to refill after 3 seconds without damage, which is as long as a madness lasts.
+
+**WHERE THE SHAPES COME FROM.** The page the owner approved names its sources for each node. The rule for a Boss that cannot be
+controlled is the shape of games that turn a refused control into a counter, and the number of stacks, the 5% limit and the
+three times are this project's own judgements, with no other game behind them.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, 83 rows, six stats and one sentence.
 
 ---
 
@@ -170,6 +220,47 @@ Maw's tree makes the character The Maw.
 - Path of Exile, Headhunter: a kill lends its powers for 60 seconds. (poedb.tw, "Headhunter".)
 - Dota 2, Devour: one creature at a time, digested over a long time. (liquipedia.net, "Devour".)
 They do not settle any number here.
+
+---
+
+## 2026-12-22 — The sounds of a fight come on time: every skill of the player's is heard as it is used, a blow that lands is never silent, and a creature's voice begins with its wind-up
+
+**THE OWNER, 2026-12-22, playing:** "the sounds seem off, like delayed/not consistent on their timing."
+
+**SAID FIRST.** Nobody has heard the new sounds. They are calculated by a script, and the owner judges them by ear.
+
+**WHAT WAS WRONG,** from a replay of the sound rules over 30 minutes of the owner's own game log. It is a calculation and not
+a recording.
+- Only a blow that landed made a sound. A third of the attacks land nothing before the next one (Emberpierce: 33% of 1,206
+  uses), and those were silent.
+- 22% of the moments in which a blow landed were silent too: a sound held its place for 0.52 s, there were four places, and the
+  next one was refused.
+- Nothing answered the button. The first sound came when the blow landed: 0.16 s after an Emberpierce, 0.38 s after a Null Bolt.
+
+**WHAT WAS CHOSEN, AND WHY.** Judgements of the session that built it, within the coordinating session's work order.
+- **A sound as the skill is paid for,** by `UCataclysmCombatEvents::OnSkillUsed`. A press the cost or the cooldown refuses stays
+  silent. A free repeat is not a use and makes none; its blows do.
+- **Light or heavy goes by the weapon and not by the skill slot.** Emberpierce is a Heavy skill, and a dagger uses it about
+  three times a second.
+- **The oldest combat sound makes room, and the new one is never refused.** The oldest of the same kind first, so that blows do
+  not silence the swing beside them. Voices still refuse the fifth: one cut off in the middle is worse than one that is missing.
+- **Six combat sounds at once and not four,** for the swing beside a burst of blows. Each is at most 0.44 s long.
+- **The swing, the shot and the cast are 8 dB under the blow that lands,** because both play within 0.16 s.
+- **A creature's attack voice begins with its wind-up,** or as it acts for an attack without one, by a new announcement,
+  `UCataclysmCombatEvents::OnCreatureBeginsAttack`. It came when the attack landed. `OnSkillUsed` is unchanged.
+- **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
+  no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
+  shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
+- **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
+  delayed the first plays is likely and was not measured.
+
+**NOT DONE.** A voice is not stopped when its creature's wind-up is interrupted: a wind-up ends early in seven places of the
+creature's brain, and each would have to announce it. What the player's followers and gadgets do makes no sound as it begins. The two warning zaps, from
+another pack of the same seller, are unchanged.
+
+**WHERE.** `game/Source/Cataclysm/Audio/`, `tools/generate_sounds.py`, `tools/generate_sound_assets.py`. Tests:
+`CataclysmSoundTests.cpp`, group `Cataclysm.SoundOnTime.`, and `tools/tests/test_generated_sounds.py`. Issue #2817.
 
 ---
 

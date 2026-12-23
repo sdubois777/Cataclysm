@@ -42,6 +42,7 @@
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmSilence.h"
@@ -425,9 +426,14 @@ float UCataclysmSkillEffects::SecondsLaidOn(AActor* Instigator, AActor* Target, 
 	// buff or a state, and "debuffs you apply to enemies" is the sentence. Ruled
 	// 2026-09-30. `IsHostileTo` answers no for the instigator itself, so no
 	// separate "not the target" test is needed.
-	const float Lengthened = UCataclysmTargeting::IsHostileTo(Target, Instigator)
-		? Seconds * DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator))
-		: Seconds;
+	//
+	// BUT NEVER A MADNESS, the owner's answer of 2026-12-22 to "May gear make madness longer than 3 seconds?": "(a) No, 3
+	// seconds is the most, except for what a choice of this tree says". What shortens it still does.
+	const float Multiplier = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+		? DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator))
+		: 1.0f;
+	const float Lengthened =
+		Seconds * (EffectTag == UCataclysmTeams::MadnessTag() ? FMath::Min(1.0f, Multiplier) : Multiplier);
 
 	// THEN THE TARGET'S OWN STAT DECIDES HOW LONG IT REALLY LASTS. Issue #1033.
 	// Two Masochist nodes lengthen the harmful effects on the character itself,
@@ -1653,7 +1659,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Arrived.bCarriesNoAilmentChance && !Arrived.bIsDamageOverTime)
 	{
 		for (const TPair<FName, float>& Chance : UCataclysmAilments::ChancesFor(
-				 Source, SkillTags, Delivery.SkillHealthCostPercent))
+				 Source, SkillTags, Delivery.SkillHealthCostPercent, AilmentTarget))
 		{
 			Arrived.AilmentChances.FindOrAdd(Chance.Key) += Chance.Value;
 		}
@@ -6818,6 +6824,8 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	const bool bMadness = EffectTag.IsValid() && EffectTag == UCataclysmTeams::MadnessTag();
 	if (bMadness && UCataclysmFear::RefusedByTheRedirectionRules(Target))
 	{
+		// BROKEN MIND: where another enemy would go mad, a Boss gains a stack.
+		UCataclysmMadness::NoteRefusedByABoss(Instigator, Target);
 		return false;
 	}
 	// AND AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
@@ -6833,6 +6841,7 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	if (bMadness && bApplied)
 	{
 		UCataclysmFear::OpenTheSharedWindow(Instigator, Target);
+		UCataclysmMadness::NoteMaddened(Instigator, Target);
 	}
 	return bApplied;
 }

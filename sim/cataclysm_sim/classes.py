@@ -346,8 +346,7 @@ WAR_CLASSES: dict[str, ClassDefinition] = {
 # THE FIRST OF THE THREE VOID LINES, decided by the coordinating session on
 # 2026-12-21 under the owner's delegation of unstated numbers, and not played.
 # `tools/reapply_void_skills_workbook.py` writes the same numbers into the
-# workbook, which is authoritative; `docs/DECISIONS.md` has the reasons. The
-# Avatar of Madness gets its line with its tree.
+# workbook, which is authoritative; `docs/DECISIONS.md` has the reasons.
 #
 # "Manipulates gravity for area control." It stands beside the enemies it pulls
 # together and has no minions in front of it, so more health than the default and
@@ -383,8 +382,25 @@ THE_MAW = ClassDefinition(
     },
 )
 
+# THE AVATAR OF MADNESS, with its tree (2026-12-22): the six figures of the page
+# the owner approved that day. `tools/reapply_avatar_tree_workbook.py` writes them
+# into the workbook. It stays out of reach of enemies that attack whoever is
+# nearest: less health than the default line, an energy shield, much mana, and it
+# is quick on foot.
+AVATAR_OF_MADNESS = ClassDefinition(
+    name="Avatar of Madness",
+    overrides={
+        "max_health": Scaling(base=80.0, per_level=11.0),       # L100: 1,169
+        "max_mana": Scaling(base=80.0, per_level=10.0),         # L100: 1,070
+        "max_energy_shield": Scaling(base=25.0, per_level=5.0),  # L100: 520
+        "mana_regen": Scaling(base=1.8, per_level=0.20),        # L100: 21.6
+        "energy_shield_regen": Scaling(base=5.0, per_level=1.00),  # L100: 104
+        "movement_speed": Scaling(base=4.2),
+    },
+)
+
 VOID_CLASSES: dict[str, ClassDefinition] = {
-    c.name: c for c in (SINGULARITY, THE_MAW)
+    c.name: c for c in (SINGULARITY, THE_MAW, AVATAR_OF_MADNESS)
 }
 
 #: Every class that has a stat line, which is every class `Class Stats` in the

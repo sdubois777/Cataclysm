@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmEating.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
@@ -7047,6 +7048,9 @@ public:
 
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
+
+	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
+	FCataclysmMadnessState Madness;
 
 	/** What its nodes about the enemies near a struck one remember between hits. Kept by `UCataclysmNeighbourHits`. */
 	FCataclysmNeighbourHitState NeighbourHits;

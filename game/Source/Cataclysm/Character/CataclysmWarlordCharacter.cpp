@@ -354,6 +354,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Chain.MaxRangeCm = SwordChainRadiusCm;
 	Chain.CooldownSeconds = 0.0f;
 	Chain.WindUpSeconds = SwingWindUpSeconds;
+	Chain.DamagePercent = SwordChainDamagePercent;
 	Chain.Shape = ECataclysmSkillShape::Strike;
 	Chain.bArcsOntoItsTarget = false;
 	Chain.MarkerRadiusCm = SwordChainRadiusCm;
@@ -368,6 +369,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Charge.MaxRangeCm = 10000.0f;
 	Charge.CooldownSeconds = ShieldChargeCooldownSeconds;
 	Charge.WindUpSeconds = ShieldChargeWindUpSeconds;
+	Charge.DamagePercent = ShieldChargeDamagePercent;
 	Charge.Shape = ECataclysmSkillShape::Movement;
 	Charge.bArcsOntoItsTarget = false;
 	Charge.bDrawsNoMarker = true;
@@ -382,6 +384,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Volley.MaxRangeCm = 10000.0f;
 	Volley.CooldownSeconds = VolleyCooldownSeconds;
 	Volley.WindUpSeconds = VolleyWindUpSeconds;
+	Volley.DamagePercent = VolleyDamagePercent;
 	Volley.Shape = ECataclysmSkillShape::Strike;
 	Volley.bArcsOntoItsTarget = false;
 	Volley.bDrawsNoMarker = true;
@@ -396,6 +399,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	MakeWay.MaxRangeCm = MakeWayMaxRangeCm;
 	MakeWay.CooldownSeconds = MakeWayCooldownSeconds;
 	MakeWay.WindUpSeconds = MakeWayWindUpSeconds;
+	MakeWay.DamagePercent = MakeWayDamagePercent;
 	MakeWay.Shape = ECataclysmSkillShape::Strike;
 	MakeWay.bArcsOntoItsTarget = false;
 	MakeWay.bDrawsNoMarker = true;
@@ -410,6 +414,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Kingsfall.MaxRangeCm = 10000.0f;
 	Kingsfall.CooldownSeconds = 0.0f;
 	Kingsfall.WindUpSeconds = ReforgeLeapSeconds + KingsfallWarningSeconds;
+	Kingsfall.DamagePercent = KingsfallDamagePercent;
 	Kingsfall.Shape = ECataclysmSkillShape::Strike;
 	Kingsfall.bArcsOntoItsTarget = false;
 	Kingsfall.bDrawsNoMarker = true;

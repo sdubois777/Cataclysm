@@ -223,6 +223,7 @@ ACataclysmHellhoundCharacter::EnemyAbilities() const
 	// half-width the fire is left along. UseEnemyAbility below passes this one
 	// constant to all three, so the corridor the player sees is the corridor
 	// that hurts and the corridor that goes on burning.
+	Hellrush.DamagePercent = HellrushDamagePercent;
 	Hellrush.Shape = ECataclysmSkillShape::Movement;
 	Hellrush.MarkerRadiusCm = HellrushRadiusCm;
 

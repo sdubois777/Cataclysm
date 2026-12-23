@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
@@ -1620,14 +1621,16 @@ void ACataclysmHUD::DrawRarityNames(const TArray<FOverhead>& Overheads)
 			continue;
 		}
 
-		if (!UCataclysmCombatOverlay::ShouldShowRarityNameFor(
-				Enemy->RarityStep, Health, MaxHealth))
+		// AND ITS STACKS OF MADNESS, which a creature of any rarity shows while it lives.
+		const int32 Stacks = Health > 0.0f ? UCataclysmMadness::ReadingOf(Enemy).Stacks : 0;
+		const bool bRarity = UCataclysmCombatOverlay::ShouldShowRarityNameFor(Enemy->RarityStep, Health, MaxHealth);
+		if (!bRarity && Stacks <= 0)
 		{
 			continue;
 		}
 
-		const FString Word =
-			UCataclysmEnemyRarity::RarityNameForStep(Rarities, Enemy->RarityStep);
+		const FString Word = UCataclysmCombatOverlay::WordsAboveTheBar(
+			bRarity ? UCataclysmEnemyRarity::RarityNameForStep(Rarities, Enemy->RarityStep) : FString(), Stacks);
 		if (Word.IsEmpty())
 		{
 			// A RUNG THE TABLE DOES NOT NAME DRAWS NOTHING, rather than an empty
@@ -1977,8 +1980,12 @@ void ACataclysmHUD::DrawBossBar()
 															 HeadstoneMode->GraveRisenStanding().Num(),
 															 Grave ? Grave->SoulsHeld() : 0);
 	}
+	// THE STACKS OF MADNESS BESIDE THE NAME, as above every other enemy's bar.
 	FString Left = UCataclysmBossBar::NameLineFor(
-		UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), StandingCount);
+		UCataclysmCombatOverlay::WordsAboveTheBar(
+			UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()),
+			UCataclysmMadness::ReadingOf(Boss).Stacks),
+		StandingCount);
 	const FString Figures = UCataclysmCombatOverlay::PoolTextFor(Health, MaxHealth);
 
 	const float Scale = UCataclysmBossBar::StripTextScale;

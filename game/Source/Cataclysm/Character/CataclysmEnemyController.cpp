@@ -14,6 +14,7 @@
 // For the walking surface under an aim point. Issue #2878.
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSilence.h"
 // For the target a gadget takes when its summoner's row says the most health. Ruled 2026-10-13.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -2033,6 +2034,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	{
 		Recorded->LastAttackUsed = Landing;
 	}
+	UCataclysmMadness::NoteAttackConnects(Driven, Abilities.IsValidIndex(Landing) ? Abilities[Landing].DamagePercent : 0.0f);
 
 	// AN ABILITY THAT LANDS COUNTS AS AN ATTACK FOR THE ATTACK INTERVAL.
 	//
@@ -2472,6 +2474,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		{
 			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
 		}
+		// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
+		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),
 			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
@@ -2494,6 +2498,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// SAID AS IT BEGINS, as a wound-up one is above.
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
+	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
 	Driven->UseEnemyAbility(Chosen, Target,
 							AimPointFor(Driven, Target, Abilities[Chosen]));
 	++AbilitiesUsed;
@@ -2504,6 +2510,7 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	{
 		Recorded->LastAttackUsed = Chosen;
 	}
+	UCataclysmMadness::NoteAttackConnects(Driven, Abilities[Chosen].DamagePercent);
 
 	LastAction = ECataclysmBrainAction::Attacking;
 	return LastAction;

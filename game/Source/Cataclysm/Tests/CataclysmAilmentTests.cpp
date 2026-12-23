@@ -887,15 +887,15 @@ CATACLYSM_AILMENT_TEST(FCataclysmChancePastCertaintyTest,
 	}
 
 	{
-		// MADNESS'S ROW SAYS "MAGNITUDE EXTENDS THE DURATION".
+		// MADNESS LASTS ITS ROW'S 3 SECONDS HOWEVER HIGH THE CHANCE, the owner's answer of 2026-12-22. It said 7.5 until then.
 		const FScopedFighter Attacker(World);
 		Attacker.ArmFor(1'000.0f);
 		Attacker.SetChance(*Madness, 250.0f);
 		const FScopedFighter Defender(World);
 		UCataclysmSkillEffects::ApplyHit(Attacker.Actor, Defender.Actor, 100.0f);
 
-		TestEqual(TEXT("250% to madden lasts 7.5 seconds"),
-			Defender.SecondsLeftOn(Madness->TagName), 7.5f, 0.05f);
+		TestEqual(TEXT("250% to madden lasts 3 seconds"),
+			Defender.SecondsLeftOn(Madness->TagName), 3.0f, 0.05f);
 	}
 
 	{

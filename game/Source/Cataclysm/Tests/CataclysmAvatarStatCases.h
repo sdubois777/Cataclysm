@@ -1,0 +1,238 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Tests/CataclysmAvatarTestPlayer.h"
+
+/**
+ * What each stat of the Avatar of Madness that has no attribute does in play, measured with its node and without it. One table
+ * for two readers: `CataclysmAvatarNodeTests.cpp`, which holds the nodes to their sentences, and
+ * `CataclysmStatExemptionTests.cpp`, which asks of every such stat whether the game reads it.
+ */
+namespace CataclysmAvatarStatTest
+{
+	using namespace CataclysmAvatarTest;
+
+	/** One stat, the points that grant it, what is measured, and the figure without the node and with it. */
+	struct FStatCase
+	{
+		const TCHAR* Stat;
+		const TCHAR* Says;
+		TArray<FSingularityPick> Picks;
+		TFunction<float(const FSingularityPlayer&, UWorld*)> Measure;
+		float Without;
+		float With;
+		float Tolerance;
+	};
+
+	/** What a mad creature's blow takes from a sane one beside it, over what the same blow took before it was mad. */
+	inline float BlowOfAMadOneOverASaneOnes(const FSingularityPlayer& Player, UWorld* World, int32 StruckRarity)
+	{
+		ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+		ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f, StruckRarity);
+		const float Sane = Strikes(Striker, Struck).DealtToHealth;
+		Madden(Player, Striker);
+		return Sane > 0.0f ? Strikes(Striker, Struck).DealtToHealth / Sane : -1.0f;
+	}
+
+	/** The Fervour a player gains when a mad creature's blow kills another. */
+	inline float FervourForADeathByAMadOne(const FSingularityPlayer& Player, UWorld* World)
+	{
+		ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+		Madden(Player, Striker);
+		ACataclysmEnemyCharacter* Weak = SingularityCreatureAt(World, 5.0f, 2.0f, 0, /*Health=*/1.0f);
+		return Gained(Player, [&] { Strikes(Striker, Weak); });
+	}
+
+	inline const TArray<FStatCase>& StatCases()
+	{
+		static const TArray<FStatCase> Cases = {
+			{TEXT("fervour_per_enemy_maddened"),
+			 TEXT("Great Minds at 8 points: an Elite you madden generates 4 more Fervour"),
+			 {{TEXT("AvatarofMadness_basic_spine_008"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Elite = SingularityCreatureAt(World, 5.0f, 0.0f, 1);
+				 return Gained(Player, [&] { Madden(Player, Elite); });
+			 },
+			 0.0f, 4.0f, 0.001f},
+			{TEXT("fervour_per_blow_between_enemies"),
+			 TEXT("Fervour: a blow between enemies generates 1"),
+			 {{TEXT("AvatarofMadness_basic_spine_000"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f);
+				 Madden(Player, Striker);
+				 return Gained(Player, [&] { Strikes(Striker, Struck); });
+			 },
+			 0.0f, 1.0f, 0.001f},
+			{TEXT("fervour_lost_per_enemy_hit"),
+			 TEXT("Keep the Thought at 6 points: an enemy's hit removes 2 of the 5 Fervour"),
+			 {{TEXT("AvatarofMadness_basic_spine_000"), 1, 0}, {TEXT("AvatarofMadness_basic_spine_009"), 6, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 2.0f, 0.0f);
+				 return Gained(Player, [&] { Strikes(Striker, Player.Character); });
+			 },
+			 0.0f, -2.0f, 0.001f},
+			{TEXT("killing_hit_maddens_nearest_within_metres"),
+			 TEXT("Fervour: a killing hit maddens the nearest enemy instead"),
+			 {{TEXT("AvatarofMadness_basic_spine_000"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedAilmentRoll Certain(0.0f);
+				 ACataclysmEnemyCharacter* Weak = SingularityCreatureAt(World, 3.0f, 0.0f, 0, /*Health=*/1.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 3.0f, 5.0f);
+				 Player.Hit(Weak, SingularityMelee);
+				 return UCataclysmTeams::IsMaddened(Near) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("madness_chance_on_critical_strikes"),
+			 TEXT("Straight to the Head at 8 points: a critical strike maddens on a roll of 15.5, no other hit does"),
+			 {{TEXT("AvatarofMadness_basic_b_a0"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedAilmentRoll Pinned(15.5f);
+				 const auto Maddens = [&](float Y, float CritRoll)
+				 {
+					 const CataclysmTestWorld::FScopedCritRoll Critical(CritRoll);
+					 ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 3.0f, Y);
+					 Player.Hit(Enemy, SingularityMelee);
+					 return UCataclysmTeams::IsMaddened(Enemy) ? 1.0f : 0.0f;
+				 };
+				 return Maddens(0.0f, 0.0f) - Maddens(9.0f, 100.0f);
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("mana_restored_per_enemy_maddened_percent"),
+			 TEXT("Borrowed Calm at 6 points: an enemy you frighten restores 1.8% of maximum mana"),
+			 {{TEXT("AvatarofMadness_basic_a_c1"), 6, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const float Most = Player.Get(NodeVital::GetMaxManaAttribute());
+				 Player.Set(NodeVital::GetManaAttribute(), Most * 0.5f);
+				 Frighten(Player, SingularityCreatureAt(World, 5.0f, 0.0f));
+				 return (Player.Get(NodeVital::GetManaAttribute()) / Most - 0.5f) * 100.0f;
+			 },
+			 0.0f, 1.8f, 0.01f},
+			{TEXT("health_restored_per_blow_between_enemies_percent"),
+			 TEXT("Good to Watch at 8 points: a blow between enemies near you restores 0.4% of maximum health, one far away "
+				  "nothing, once a second"),
+			 {{TEXT("AvatarofMadness_basic_a_b1"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 Player.SetHealthShare(0.5f);
+				 ACataclysmEnemyCharacter* Far = StrikerAt(World, 20.0f, 0.0f);
+				 Madden(Player, Far);
+				 Strikes(Far, SingularityCreatureAt(World, 20.0f, 2.0f));
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f);
+				 Madden(Player, Striker);
+				 Strikes(Striker, Struck);
+				 Strikes(Striker, Struck);
+				 return (Player.Health() / Player.MaxHealth() - 0.5f) * 100.0f;
+			 },
+			 0.0f, 0.4f, 0.01f},
+			{TEXT("fervour_per_death_by_an_enemys_blow"),
+			 TEXT("One Fewer at 8 points: an enemy that dies from a blow between enemies generates 4 Fervour"),
+			 {{TEXT("AvatarofMadness_basic_a_b2"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World) { return FervourForADeathByAMadOne(Player, World); },
+			 0.0f, 4.0f, 0.001f},
+			{TEXT("enemy_blow_damage"),
+			 TEXT("Bad Blood at 8 points and Drag Them Down at 6: a blow between enemies deals 48% more to an Elite"),
+			 {{TEXT("AvatarofMadness_basic_a_stem0"), 8, 0}, {TEXT("AvatarofMadness_basic_a_c0"), 6, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World) { return BlowOfAMadOneOverASaneOnes(Player, World, 1); },
+			 1.0f, 1.48f, 0.002f},
+			{TEXT("enemy_blow_weapon_percent"),
+			 TEXT("Lent Strength at 12 points: a blow between enemies also deals 12% of your weapon damage"),
+			 {{TEXT("AvatarofMadness_basic_a_a0"), 12, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f);
+				 Madden(Player, Striker);
+				 const float Before = SingularityHealthOf(Struck);
+				 const float Blow = Strikes(Striker, Struck).DealtToHealth;
+				 const float Weapon = UCataclysmSkillEffects::WeaponDamageOf(Player.System);
+				 return Weapon > 0.0f ? (Before - SingularityHealthOf(Struck) - Blow) / Weapon * 100.0f : -1.0f;
+			 },
+			 0.0f, 12.0f, 0.1f},
+			{TEXT("mad_enemy_attack_speed"),
+			 TEXT("Short Tempers at 8 points: an enemy you maddened attacks 24% faster"),
+			 {{TEXT("AvatarofMadness_basic_a_b0"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Enemy = StrikerAt(World, 5.0f, 0.0f);
+				 const float Sane = Enemy->SecondsBetweenAttacks();
+				 Madden(Player, Enemy);
+				 return Sane / Enemy->SecondsBetweenAttacks();
+			 },
+			 1.0f, 1.24f, 0.001f},
+			{TEXT("mad_enemy_damage_taken"),
+			 TEXT("Empty Stare at 8 points: an enemy you frightened takes 8% more damage from another enemy's blow"),
+			 {{TEXT("AvatarofMadness_basic_b_a1"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f);
+				 const float Before = Strikes(Striker, Struck).DealtToHealth;
+				 Frighten(Player, Struck);
+				 return Before > 0.0f ? Strikes(Striker, Struck).DealtToHealth / Before : -1.0f;
+			 },
+			 1.0f, 1.08f, 0.002f},
+			{TEXT("boss_gains_madness_stacks"),
+			 TEXT("Broken Mind: a Boss gains a stack where another enemy would go mad"),
+			 {{TEXT("AvatarofMadness_keystone_spine_001"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Boss =
+					 SingularityCreatureAt(World, 5.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep);
+				 Madden(Player, Boss);
+				 return static_cast<float>(UCataclysmMadness::ReadingOf(Boss).Stacks);
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("blows_between_enemies_are_your_kills"),
+			 TEXT("Whose Kill: a death by a blow between enemies pays What They Weighed's 4 Fervour for a kill"),
+			 {{TEXT("AvatarofMadness_keystone_spine_002"), 1, 0}, {TEXT("Singularity_basic_b_b0"), 8, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World) { return FervourForADeathByAMadOne(Player, World); },
+			 0.0f, 4.0f, 0.001f},
+		};
+		return Cases;
+	}
+
+	/** Measure one case without its node and with it, each in a world of its own. */
+	inline void ProbeStat(FAutomationTestBase& Test, const TCHAR* Stat)
+	{
+		const FStatCase* const Case =
+			StatCases().FindByPredicate([Stat](const FStatCase& Each) { return FCString::Strcmp(Each.Stat, Stat) == 0; });
+		if (!Test.TestNotNull(*FString::Printf(TEXT("%s has a case"), Stat), Case))
+		{
+			return;
+		}
+		const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			World->TimeSeconds += 10.0f;
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return;
+			}
+			Player.Take(bHeld ? Case->Picks : TArray<FSingularityPick>());
+			Test.TestEqual(*FString::Printf(TEXT("%s, %s. %s"), Stat, bHeld ? TEXT("**with it**") : TEXT("without it"), Case->Says),
+						   Case->Measure(Player, World), bHeld ? Case->With : Case->Without, Case->Tolerance);
+		}
+	}
+}
+
+#endif // WITH_AUTOMATION_TESTS

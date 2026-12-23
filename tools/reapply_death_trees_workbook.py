@@ -1559,17 +1559,17 @@ def plan_effects(sheet, nodes: tuple[Node, ...] = NODES, any_tree: bool = False)
     return SheetPlan(header, old, new + added, report, changed)
 
 
-def plan_class_stats(sheet, lines=CLASS_STATS) -> SheetPlan:
-    """Work out the Class Stats sheet's new rows, refusing a Death class stat that
-    already holds other numbers."""
+def plan_class_stats(sheet, lines=CLASS_STATS, classes: tuple[str, ...] = DEATH_CLASSES) -> SheetPlan:
+    """Work out the Class Stats sheet's new rows, refusing a stat of one of `classes` that
+    already holds other numbers. The Avatar of Madness' script passes its own class."""
     header, old = _read(sheet, CLASS_COLUMNS)
     report: list[str] = []
     added: list[dict[str, object]] = []
     changed = 0
     seen: set[tuple[str, str]] = set()
     for class_name, stat, base, per_level in lines:
-        if class_name not in DEATH_CLASSES:
-            raise ReapplyError(f"{class_name} is not a Death class; this script writes Death lines only")
+        if class_name not in classes:
+            raise ReapplyError(f"{class_name} is not one of {', '.join(classes)}; this script writes their lines only")
         if (class_name, stat) in seen:
             raise ReapplyError(f"{class_name} {stat} is listed twice")
         seen.add((class_name, stat))

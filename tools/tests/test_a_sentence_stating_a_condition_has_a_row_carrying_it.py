@@ -206,9 +206,15 @@ EXPRESSED_ANOTHER_WAY = {
         "condition",
     ("Singularity_basic_b_b1", "0", "target_rarity_is"):
         "What Is Left's 'Each enemy you kill' names every kill, not a rarity: mana on the kill event with no condition",
+    ("Singularity_basic_a_stem0", "0", "target_has_another_enemy_within_metres"):
+        "Shoulder to Shoulder's 'has another enemy within 2 metres of it' is asked by target_neighbours_at_least, whose "
+        "distance is that tree's own 2 metres",
     ("Singularity_basic_b_b2", "0", "target_within_metres"):
         "The Gap It Left's 'within 4 metres of an enemy you killed' is a distance from the killed enemy and not from you, "
         "target_near_your_kill_within_seconds",
+    ("AvatarofMadness_basic_c_a2", "0", "target_rarity_at_least"):
+        "Stare It Down's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
     ("Singularity_basic_c_a2", "0", "target_rarity_at_least"):
         "One to Face's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
         "opponent_rarity_at_least",

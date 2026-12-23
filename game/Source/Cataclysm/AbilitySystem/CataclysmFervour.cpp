@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmEating.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For whether a running buff holds Fervour from decay. Issue #2885, N8.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -388,7 +389,10 @@ const TArray<const TCHAR*>& UCataclysmFervour::GainStats()
 											   PerCastStat,		  OnDroppingLowStat, FromMinionsStat,
 											   OnMinionDeathStat, PerEnemyInReachStat, PerEnemyHitStat,
 											   OnEnemyDeathNearbyStat, PerKillStat,		 PerEnemyMovedStat,
-											   OnFarEnemyDeathToAFollowerStat, PerEnemyEatenStat};
+											   OnFarEnemyDeathToAFollowerStat, PerEnemyEatenStat,
+											   UCataclysmMadness::FervourPerMaddenedStat,
+											   UCataclysmMadness::FervourPerBlowStat,
+											   UCataclysmMadness::FervourPerDeathStat};
 	return Stats;
 }
 

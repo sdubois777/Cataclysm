@@ -57,8 +57,8 @@ def test_no_two_of_the_six_classes_have_the_same_stat_line():
                                 for s in ch.ALL_STATS))
              for name, d in cl.CLASSES.items()}
     # TEN SINCE THE SINGULARITY'S LINE (2026-12-21); the name says six, the count is every class with a line.
-    # ELEVEN SINCE THE MAW'S (2026-12-22).
-    assert len(set(lines.values())) == len(lines) == 11
+    # ELEVEN SINCE THE MAW'S AND TWELVE SINCE THE AVATAR OF MADNESS' (2026-12-22).
+    assert len(set(lines.values())) == len(lines) == 12
 
 
 def test_no_class_has_a_base_of_evasion_and_the_shadow_takes_less_area():
@@ -166,11 +166,11 @@ def test_every_stat_the_tree_increases_has_a_base_on_the_class_line(name):
 
 @pytest.mark.parametrize(("marker", "names"), [
     ("### **The Three Death Class Stat Lines**", DEATH),
-    ("### **The Two Void Class Stat Lines**", ("Singularity", "The Maw")),
+    ("### **The Void Class Stat Lines**", ("Singularity", "The Maw", "Avatar of Madness")),
 ])
 def test_the_design_documents_table_matches_the_model(marker, names):
-    """`docs/Cataclysm_GDD_v2.md` carries the Death lines and, since 2026-12-21, the Singularity's and The
-    Maw's as tables typed by hand. The Demonic table has the same check in `test_classes.py`."""
+    """`docs/Cataclysm_GDD_v2.md` carries the Death lines and, since 2026-12-21, those of the
+    Void's classes as tables typed by hand. The Demonic table has the same check in `test_classes.py`."""
     gdd = (REPO / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
     assert gdd.count(marker) == 1
     section = gdd[gdd.index(marker) + len(marker):]

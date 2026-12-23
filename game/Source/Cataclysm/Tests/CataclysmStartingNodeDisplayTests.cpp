@@ -49,6 +49,7 @@ namespace CataclysmStartingNodeDisplayTest
 			{TEXT("Shadow"), TEXT("Shadow_basic_spine_000")},
 			{TEXT("Singularity"), TEXT("Singularity_basic_spine_000")},
 			{TEXT("The Maw"), TEXT("TheMaw_basic_spine_000")},
+			{TEXT("Avatar of Madness"), TEXT("AvatarofMadness_basic_spine_000")},
 		};
 		return Nodes;
 	}
@@ -72,7 +73,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStartingNodeDrawsTheBarTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * For each of the eleven class trees, a creature with a Fervour pool of 100 is given that tree's starting node's rows from
+ * For each of the twelve class trees, a creature with a Fervour pool of 100 is given that tree's starting node's rows from
  * the generated table, and the bar must be drawn (`UCataclysmCombatOverlay::FervourOf`). THE CONTROL: with no node, no
  * bar. Before 2026-11-26 the Soul Collector, the Necromancer and the Ravager failed here, and so did the Masochist and
  * the Ritualist, whose rate attributes stat lines alone do not fill.
