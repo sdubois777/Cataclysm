@@ -905,14 +905,15 @@ bool FCataclysmOneSkillFollowersTest::RunTest(const FString&)
 		Next.Then = [&Order, Letter](bool bStarted) { Order += bStarted ? Letter : TEXT("-"); };
 		return P.System->CastAfterTheUse(MoveTemp(Next));
 	};
-	const auto RepeatWaiting = [&P]() -> float
+	const auto RepeatWaiting = [&P, &Delay]() -> float
 	{
 		for (const FGameplayAbilitySpec& Spec : P.System->GetActivatableAbilities())
 		{
 			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
 			if (Skill && Skill->bFreeRepeat && Skill->IsWaitingForTheSwingToConnect())
 			{
-				return P.Player->SecondsUntilTheSwingConnects();
+				// THE BODY'S SWING AND THE ROW'S SECOND, of which a repeat waits its share.
+				return P.Player->SecondsUntilTheSwingConnects() + Delay.Value * Skill->FreeRepeatTimeShare;
 			}
 		}
 		return 0.0f;
@@ -925,7 +926,7 @@ bool FCataclysmOneSkillFollowersTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("the first repeat is taken"), Follow(TEXT("a")));
 	TestTrue(TEXT("and the second"), Follow(TEXT("b")));
-	const float WholeWait = P.Player->SecondsUntilTheSwingConnects();
+	const float WholeWait = P.Player->SecondsUntilTheSwingConnects() + Delay.Value;
 	CataclysmTestWorld::RunClock(World, WholeWait - 0.2f);
 	TestEqual(TEXT("**before the blow has landed neither has started**"), Order, FString());
 	TestEqual(TEXT("and both wait"), P.System->WhatFollowsTheUseCount(), 2);

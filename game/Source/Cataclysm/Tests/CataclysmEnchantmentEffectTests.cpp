@@ -63,6 +63,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Data/CataclysmDataRows.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "Interface/CataclysmCombatOverlay.h"
@@ -14392,6 +14393,19 @@ namespace CataclysmSkillRepeatTest
 
 		bool IsUsable() const { return Player && System && Projectile; }
 
+		/**
+		 * The body plays no clip, so every blow lands where its use starts and no cast waits for the one before it. For a test
+		 * of WHICH casts are made: that each waits for the blow before it is tested by
+		 * `Cataclysm.OneSkillAtATime.WhatFollowsAUseStartsOneAfterAnother...` (2026-12-23).
+		 */
+		void PlayNoClips() const
+		{
+			if (Player && Player->GetMesh())
+			{
+				Player->GetMesh()->SetAnimInstanceClass(nullptr);
+			}
+		}
+
 		ACataclysmPlayerCharacter* Player = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
 		TArray<FCataclysmWeaponSkill> Skills;
@@ -14966,6 +14980,7 @@ bool FCataclysmKeptStacksSpentTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	FRepeatRig Rig(World);
+	Rig.PlayNoClips();
 	FKeptDrawPinned Pinned(1);
 	if (!TestTrue(TEXT("set-up: a possessed player and the Carom row"), Rig.IsUsable())
 		|| !TestNotNull(TEXT("set-up: the draw can be pinned"), Pinned.Variable))
@@ -15224,6 +15239,7 @@ bool FCataclysmKeptStacksBesideARepeatRowTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	FRepeatRig Rig(World);
+	Rig.PlayNoClips();
 	FKeptDrawPinned Pinned(2);
 	FRepeatRollPinned Roll(TEXT("0"));
 	if (!TestTrue(TEXT("set-up: a possessed player and the Carom row"), Rig.IsUsable())
@@ -16197,6 +16213,7 @@ bool FCataclysmHeldTriggerSpellPaysTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	FRepeatRig Rig(World);
+	Rig.PlayNoClips();
 	FHeldTriggerPinned Roll(TEXT("Cataclysm.TriggerHeldSkillRoll"), TEXT("0"));
 	FHeldTriggerPinned Pick(TEXT("Cataclysm.TriggerHeldSkillPick"), TEXT("0"));
 	FCataclysmWeaponSkill Basic;
@@ -23519,6 +23536,7 @@ bool FCataclysmShardOfAnarchyTenPieceRowTest::RunTest(const FString&)
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
 		CataclysmSkillRepeatTest::FRepeatRig Rig(World);
+		Rig.PlayNoClips();
 		UCataclysmEquipmentComponent* Equipment = Rig.Player ? Rig.Player->GetEquipment() : nullptr;
 		if (!TestTrue(*FString::Printf(TEXT("set-up, %d pieces: a possessed player and the Carom row"), Pieces),
 				Rig.IsUsable())
@@ -23966,6 +23984,7 @@ bool FCataclysmRandomBuffTemporalFluxTest::RunTest(const FString&)
 	const int32 CastsPinned = 3;
 	CataclysmKeptStacksTest::FKeptDrawPinned Draw(CastsPinned);
 	CataclysmSkillRepeatTest::FRepeatRig Rig(World);
+	Rig.PlayNoClips();
 	if (!TestTrue(TEXT("set-up: a possessed player and the Carom row"), Rig.IsUsable())
 		|| !TestNotNull(TEXT("set-up: the draw of casts can be pinned"), Draw.Variable))
 	{
