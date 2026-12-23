@@ -1,0 +1,90 @@
+"""The scripts that make the Void's forms and the code that places them name the same things and mean the same by each number.
+
+`generate_void_forms.py` runs inside the editor, so it is read here and not run. How the forms look is judged in pictures.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import void_form_shapes as shapes  # noqa: E402
+import void_form_shots as shots  # noqa: E402
+from PIL import Image  # noqa: E402
+
+ABILITY = ROOT / "game/Source/Cataclysm/AbilitySystem"
+SCRIPT = (ROOT / "tools/generate_void_forms.py").read_text(encoding="utf-8")
+PLACED = (ABILITY / "CataclysmVoidForm.cpp").read_text(encoding="utf-8")
+HEADER = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+
+
+def built():
+    return set(re.findall(r'"(\w+)": \([A-Z]+, \w+, (?:True|False)\)', re.search(r"^FORMS = \{(.*?)\}$", SCRIPT, re.MULTILINE)[1]))
+
+
+def test_the_game_places_only_what_the_script_builds():
+    placed = set(re.findall(r'TEXT\("/Game/Effects/\w+/(\w+)\.', PLACED))
+    assert built() and placed == {f"{kind}_Void_{form}" for form in built() for kind in ("SM", "M")}
+    assert set(shapes.SHAPES) == {f"SM_Void_{form}" for form in built()}
+
+
+def test_every_name_the_game_sets_is_one_the_materials_read():
+    told = set(re.findall(r'const FName \w+\(TEXT\("(\w+)"', PLACED))
+    scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE)[1]))
+    assert told == {"BornAt", "ClosesAt", "Violet"}
+    assert told - {"Violet"} <= scalars and 'parameter_name="Violet"' in SCRIPT
+
+
+def test_both_sides_agree_on_the_numbers_of_each_form():
+    # THE ORDER IS THE MEANING: late, seconds, own number | length, size, bend | see through.
+    told = re.search(r"const float Told\[\] = \{(.*?)\};", PLACED)[1]
+    assert re.findall(r"Ask\.(\w+)|(FRand)", told) == [
+        ("LateSeconds", ""), ("Seconds", ""), ("", "FRand"), ("LengthCm", ""), ("SizeCm", ""), ("Bend", ""), ("SeeThrough", "")]
+    assert "NumbersEach = 7" in HEADER and "for at in (0, 3)" in SCRIPT and "data_index=6" in SCRIPT
+    closing = re.search(r"ClosingSeconds = ([\d.]+)f;", HEADER)[1]
+    assert f"const float ClosingSeconds = {closing};" in SCRIPT
+
+
+@pytest.mark.parametrize("name", shapes.SHAPES)
+def test_a_shape_has_no_hole_but_an_arms_foot(name):
+    corners = [[tuple(round(one, 3) for one in at) for at, _, _ in face] for face in shapes.SHAPES[name]()]
+    corners = [face for face in corners if len(set(face)) == 3]
+    edges = {(face[i - 1], face[i]) for face in corners for i in range(3)}
+    open_ones = [edge for edge in edges if edge[::-1] not in edges]
+    if name == "SM_Void_Arm":
+        # THE FOOT IS UNDER THE FLOOR, and the cups are set on the arm, their outer ring sunk into it.
+        foot = [edge for edge in open_ones if edge[0][0] == edge[1][0] == 0]
+        assert len(foot) == shapes.SIDES
+        assert len(open_ones) - len(foot) == 2 * 2 * shapes.SUCKERS * shapes.CUP_SIDES
+    else:
+        # The light behind the slit ends at the wet edge's middle line.
+        assert len(open_ones) == shapes.ROUND
+
+
+def test_an_arm_has_the_layout_a_model_can_take_the_place_of():
+    corners = [at for face in shapes.arm() for at, _, _ in face]
+    assert min(x for x, _, _ in corners) == 0 and 100 <= max(x for x, _, _ in corners) < 102
+    assert max(abs(y) for x, y, _ in corners if x == 0) == pytest.approx(10, abs=0.5)
+    cups = [at for face in shapes.arm() for at, on, _ in face if on[0] >= 2]
+    assert cups and all(z < 0 for _, _, z in cups)
+
+
+def test_a_form_that_changes_nothing_measures_nothing():
+    grey = Image.new("RGB", (100, 100), (90, 90, 90))
+    assert shots.measured(grey, grey, (0, 0, 100, 100)) == (0, 0, 0)
+    half = grey.copy()
+    half.paste((10, 10, 10), (0, 0, 50, 100))
+    part, down, up = shots.measured(grey, half, (0, 0, 100, 100))
+    assert (part, down, up) == (50, 80, 0)
+
+
+def test_the_tool_reads_what_the_game_writes():
+    code = (ABILITY / "CataclysmVoidFormShots.cpp").read_text(encoding="utf-8")
+    assert "VOID FORM AT: %s %s %.0f %.0f %.0f %.0f" in code and "VOID FORMS: done" in code and "VOID FORMS COST: " in code
+    assert tuple(re.findall(r'\{TEXT\("(\w+)"\), (?:nullptr|TEXT)', code)) == shots.FLOORS
+    assert set(shots.MEASURED) == set(re.findall(r'SayWhere\(Run, TEXT\("(\w+)"\)', code))
+    assert shots.boxes("VOID FORM AT: dark arm 900 500 960 300\n") == {("dark", "arm"): (860, 270, 1000, 530)}

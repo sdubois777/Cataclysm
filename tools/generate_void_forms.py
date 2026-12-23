@@ -1,0 +1,261 @@
+"""Build the models and the wet black materials of the Void's forms. Runs inside the editor:
+
+    python tools/run_editor_python.py tools/generate_void_forms.py
+
+It makes `SM_Void_Arm` and `SM_Void_Tear` (`void_form_shapes.py`) with `M_Void_Arm` and `M_Void_Tear`, and replaces what it built before.
+`CataclysmVoidForm.cpp` places them and tells each one when it comes, how long it lasts, how long and how thick it is and which way it
+bends; the materials work out the rest from the time, so nothing is told to them each frame.
+
+THEY ARE LIT, unlike our sprites: only a lit surface can shine wet. Black alone is not seen on a dark floor, so three things carry it: a
+low roughness for the game's own lights, one highlight of its own that needs no light (`Sheen`), and violet along its outline (`Edge`).
+
+`M_Void_TestFloor` is only for the pictures of `tools/void_form_shots.py`. It is never committed.
+"""
+import pathlib
+import sys
+
+import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import generate_effect_materials as fx  # noqa: E402
+import void_form_shapes  # noqa: E402
+from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, replace  # noqa: E402
+
+TWO, FOUR = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT4
+#: The Void's own colour in `game/Data/ElementVisuals.csv`; the game sets it.
+VIOLET = (0.485, 0.188, 0.913)
+#: `Sheen` is the highlight that needs no light, `Edge` the violet along the outline.
+SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Sheen": 0.55, "Edge": 0.5}
+
+#: HOW FAR THROUGH ITS LIFE IT IS. `When` is how late it comes, how long it lasts and its own number; 0 lasts until it is closed.
+#: `CataclysmVoidForm.h` holds the same closing time as `ClosingSeconds`.
+AGE = """
+const float ClosingSeconds = 0.45;
+float t = Now - BornAt - When.x;
+float Left = min(When.y > 0 ? When.y - t : 1e9, ClosesAt + ClosingSeconds - Now);
+float Seed = When.z;
+"""
+#: THE ARM IS PUSHED OUT OF THE FLOOR TIP FIRST, a little too far and back, then bends toward what it wants. Each corner walks up the bent
+#: line to its own place. `Shape` is its length, its thickness at the foot, and how far it bends in all, in radians.
+BEND = AGE + """
+float r = saturate(t / 0.28) - 1;
+float Out = (1 + 2.2 * r * r * r + 1.2 * r * r) * smoothstep(0.0, ClosingSeconds, Left);
+float Long = Shape.x, Fat = Shape.y / 20 * lerp(0.6, 1, saturate(Out));
+float At = P.x / 100 * Long - (1 - Out) * Long;
+float Bends = Shape.z * smoothstep(0.1, 0.5, t);
+float3 Here = float3(0, 0, min(At, 0)), D = float3(0, 0, 1), Inner = float3(1, 0, 0);
+const int Steps = 14;
+float Step = max(At, 0) / Steps;
+[loop] for (int i = 0; i < Steps; ++i)
+{
+    float u = (i + 0.5) * Step / Long;
+    float Lean = 0.12 + Bends * pow(u, 1.4) + 0.30 * u * sin(Now * 2.6 + Seed * 6.28 - 4 * u);
+    float Side = 0.35 * u * sin(Now * 1.9 + Seed * 17 - 3 * u);
+    D = float3(sin(Lean) * cos(Side), sin(Side), cos(Lean) * cos(Side));
+    Inner = float3(cos(Lean), 0, -sin(Lean));
+    Here += D * Step;
+}
+// THE SUCKERS LOOK TO THE SIDE IT BENDS TO.
+float3 Beside = normalize(cross(-Inner, D)), Above = cross(D, Beside);
+float3 To = Here + (Beside * P.y + Above * P.z) * Fat;
+Bent = D * N.x + Beside * N.y + Above * N.z;
+On = float2(UV.x < 1.5 ? UV.x * 2 : UV.x, P.x / 100 * Long / 34);
+Told = float4(See, t, UV.x < 1.5 ? 0 : UV.x - 1, saturate(At / Long));
+return To - P;
+"""
+#: THE TEAR RUNS OPEN FROM ONE END TO THE OTHER in a tenth of a second and closes from both ends. `Shape` is its length and its width.
+SLIT = AGE + """
+float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
+float Open = smoothstep(0.0, 0.7, saturate(t / 0.1) * 2.7 - 1 - c) * (1 + 0.3 * exp(-9 * max(t, 0)));
+float Lid = Open * smoothstep(0.0, 0.45, saturate(Left / 0.35) * 1.5 - abs(c)) * (1 + 0.07 * sin(Now * 7 + c * 5 + Seed * 9));
+float Jag = 1 + 0.35 * sin(c * 9 + Seed * 40) * sin(c * 23 + Seed * 11 + (s > 0 ? 2 : 0));
+float Half = 0.5 * Shape.y * Lid, Z = sign(s) * pow(abs(s), 1.4) * Half * Jag;
+float3 To;
+float In = 0;
+if (UV.y < 1.5)
+{
+    float b = UV.y * 6.2831853;
+    float2 Away = normalize(float2(c * 0.35, s + (s < 0 ? -0.001 : 0.001)));
+    float Fat = Shape.y * 0.09 * (0.35 + 0.65 * abs(s)) * (0.2 + 0.8 * Lid) * (1 + 0.45 * sin(Turn * 7 + Seed * 20) * sin(Turn * 13))
+        * saturate(Lid * 8);
+    Bent = float3(Away.x * cos(b), sin(b), Away.y * cos(b));
+    To = float3(c * Shape.x * 0.5, 0, Z) + Bent * Fat;
+    On = float2(UV.y, UV.x * round(Shape.x / 30));
+}
+else
+{
+    In = UV.y - 2;
+    float Rest = 1 - In;
+    To = float3(c * Shape.x * 0.5 * Rest, -0.6 * Shape.y * Lid * (1 - Rest * Rest) + Shape.y * 0.05 * sin(Turn * 11) * In * Rest, Z * Rest);
+    Bent = float3(0, 1, 0);
+    On = float2(UV.x * 9, In * 1.3);
+}
+Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
+return To - P;
+"""
+#: THE WET BLACK SKIN of every form, its height bent into the light as in `generate_ground_looks.py`. `Pale` is what is not quite black.
+WET = """
+float2 Ux = DDX(On), Uy = DDY(On);
+const float2 Moved = float2(0.31, 0.17);
+#define HIGH(U) (Noise.SampleGrad(NoiseSampler, U, Ux, Uy).r + 0.5 * Noise.SampleGrad(NoiseSampler, (U) * 3 + Moved, Ux * 3, Uy * 3).r)
+float H = HIGH(On), Hx = HIGH(On + Ux) - H, Hy = HIGH(On + Uy) - H;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
+float3 A = cross(Py, Nn), B = cross(Nn, Px);
+float Area = dot(Px, A);
+Skin = normalize(abs(Area) * Nn - 2.6 * sign(Area) * (Hx * A + Hy * B) + Nn * 0.0000001);
+float Deep = saturate(H / 1.5);
+Rough = 0.09 + 0.24 * (1 - Deep);
+float Rim = pow(1 - saturate(dot(Skin, V)), 3.2);
+float3 Back = reflect(-V, Skin);
+// ONE HIGHLIGHT THAT NEEDS NO LIGHT, from above and a little behind, broken up by the skin.
+float Shine = pow(saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89)))), 70);
+Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen;
+float3 Skins = float3(0.011, 0.009, 0.014) * (0.4 + 1.2 * Deep);
+// FINE DOTS where it must be seen through.
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
+"""
+ARM_SKIN = WET + """
+// THE CUPS are a little lighter and dull violet inside.
+float Cup = saturate(Told.z);
+Skins = lerp(Skins, float3(0.052, 0.04, 0.066), Cup * 0.8);
+Glow += Violet * 0.05 * smoothstep(1.6, 2.0, Told.z);
+return Skins;
+"""
+TEAR_SKIN = WET + """
+float In = Told.z - 1;
+if (Told.z > 0.5)
+{
+    // BEHIND THE EDGE: dark first, then folds, and violet light far in, that moves slowly.
+    float f = Noise.SampleGrad(NoiseSampler, On + float2(0, -Now * 0.12), Ux, Uy).r;
+    float g = Noise.SampleGrad(NoiseSampler, On * float2(0.44444, 0.7) + float2(0.4, Now * 0.07), Ux, Uy).r;
+    float Strings = 1 - 0.85 * smoothstep(0.5, 0.66, f) * (1 - In * 0.6);
+    float Light = pow(saturate(In), 1.7) * (0.6 + 1.6 * g) * Strings * (1 + 2.5 * exp(-8 * Told.y)) * saturate(Told.w * 3);
+    Glow = lerp(Violet, float3(0.86, 0.74, 1), saturate(In * In * 0.7 * g * 1.6)) * Light * 2.4;
+    Skins = float3(0.004, 0.003, 0.006);
+    Rough = 0.8;
+}
+return Skins;
+"""
+FORMS = {"Arm": (BEND, ARM_SKIN, False), "Tear": (SLIT, TEAR_SKIN, True)}
+
+
+def turned(g, source, to_the_world: bool):
+    """A direction from the model's own axes to the world's, or back."""
+    world, own = (unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE)
+    to_world, to_own = unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD, unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE
+    made = g.node(unreal.MaterialExpressionTransform, transform_source_type=own if to_the_world else world,
+                  transform_type=to_world if to_the_world else to_own)
+    g.wire(source, made, "")
+    return made
+
+
+def carried(g, source):
+    """Worked out at the corners and carried to the pixels."""
+    made = g.node(unreal.MaterialExpressionVertexInterpolator)
+    g.wire(source, made, "")
+    return made
+
+
+def material(name: str, moves: str, skin: str, both_sides: bool, noise):
+    replace(f"{fx.MATERIALS}/M_Void_{name}")
+    made = fx.create(f"M_Void_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_instanced_static_meshes", True)
+    fx.set_and_check(made, "tangent_space_normal", False)
+    fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_MASKED)
+    fx.set_and_check(made, "two_sided", both_sides)
+    g = fx.Graph(made)
+    told = [g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
+                   const_default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0)) for at in (0, 3)]
+    see = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=6, const_default_value=0.0)
+    now = g.node(unreal.MaterialExpressionTime)
+    scalar = {key: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=key, default_value=value)
+              for key, value in SCALARS.items()}
+    own = g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                 local_origin=unreal.LocalPositionOrigin.INSTANCE)
+    its = code(g, moves, {"P": own, "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False),
+                          "UV": g.node(unreal.MaterialExpressionTextureCoordinate), "When": told[0], "Shape": told[1], "See": see,
+                          "Now": now, "BornAt": scalar["BornAt"], "ClosesAt": scalar["ClosesAt"]}, THREE,
+               (("Bent", THREE), ("On", TWO), ("Told", FOUR)))
+    g.out(turned(g, (its, "return"), True), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*VIOLET, 1.0))
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(violet, only, "")
+    look = code(g, skin, {"N": carried(g, turned(g, (its, "Bent"), True)), "On": carried(g, (its, "On")), "Told": carried(g, (its, "Told")),
+                          "V": g.node(unreal.MaterialExpressionCameraVectorWS), "Now": now, "Violet": only, "Sheen": scalar["Sheen"],
+                          "Edge": scalar["Edge"],
+                          "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                                          world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+                          "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
+                                          sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}, THREE,
+                (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE)))
+    for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+                       ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
+                       ("Cover", unreal.MaterialProperty.MP_OPACITY_MASK)):
+        g.out((look, out), where)
+    g.out(g.number(0.6), unreal.MaterialProperty.MP_SPECULAR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+    return made
+
+
+def model(name: str, faces, look) -> None:
+    replace(f"{MESHES}/{name}")
+    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
+    told = unreal.StaticMesh.create_static_mesh_description(made)
+    group = told.create_polygon_group()
+    vertices, built = {}, 0
+    for face in faces:
+        # ONE CORNER FOR ONE PLACE, or a seam shows where the picture's edges meet.
+        places = [tuple(round(one, 3) for one in at) for at, _, _ in face]
+        if len(set(places)) < 3:
+            continue
+        corners = []
+        # THE ENGINE'S FRONT is the other way round from the order there.
+        for place, (_, on, _) in reversed(list(zip(places, face, strict=True))):
+            if place not in vertices:
+                vertices[place] = told.create_vertex()
+                told.set_vertex_position(vertices[place], unreal.Vector(*place))
+            one = told.create_vertex_instance(vertices[place])
+            told.set_vertex_instance_uv(one, unreal.Vector2D(*on), 0)
+            corners.append(one)
+        told.create_triangle(group, corners)
+        built += 1
+    made.build_from_static_mesh_descriptions([told], False, False)
+    made.set_material(0, look)
+    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. Longer than this no form is made.
+    for side in ("positive_bounds_extension", "negative_bounds_extension"):
+        made.set_editor_property(side, unreal.Vector(600.0, 600.0, 600.0))
+    if made.get_num_triangles(0) != built:
+        fx.stop(f"{name}: {made.get_num_triangles(0)} faces instead of {built}")
+    fx.save(made)
+
+
+def test_floor() -> None:
+    replace(f"{fx.MATERIALS}/M_Void_TestFloor")
+    made = fx.create("M_Void_TestFloor", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    fx.set_and_check(made, "used_with_instanced_static_meshes", True)
+    g = fx.Graph(made)
+    g.out(g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Color", default_value=unreal.LinearColor(0.2, 0.2, 0.2, 1.0)),
+          unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out(g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Rough", default_value=0.9), unreal.MaterialProperty.MP_ROUGHNESS)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
+def build() -> None:
+    noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
+    for name, (moves, skin, both_sides) in FORMS.items():
+        model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
+    test_floor()
+    unreal.log(f"Built {len(FORMS)} of the Void's forms.")
+
+
+if __name__ == "__main__":
+    try:
+        build()
+    except SystemExit:
+        raise
+    except Exception as error:  # noqa: BLE001 -- report and fail, do not hide
+        unreal.log_error(f"Building the Void's forms raised {type(error).__name__}: {error}")
+        sys.exit(1)
