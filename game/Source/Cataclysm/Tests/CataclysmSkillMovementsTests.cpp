@@ -86,8 +86,8 @@ bool FCataclysmSkillMovementsPlayTest::RunTest(const FString&)
 		return false;
 	}
 	Player->PlayAttackAnimation();
-	TestFalse(TEXT("a skill with no movement of its own begins none"),
-			  Player->PlaySkillMovement(FName(TEXT("Demonic_Dagger_Heavy")), ECataclysmMovementPart::Start, 0.7f));
+	TestFalse(TEXT("a skill with no movement for its start begins none"),
+			  Player->PlaySkillMovement(FName(TEXT("Demonic_Dagger_Movement")), ECataclysmMovementPart::Start, 0.7f));
 	TestEqual(TEXT("AND ITS BLOW DOES NOT WAIT FOR THE SWING BEFORE IT"), Player->SecondsUntilTheSwingConnects(), 0.0f);
 
 	const FName Echo(TEXT("Demonic_Dagger_Special"));

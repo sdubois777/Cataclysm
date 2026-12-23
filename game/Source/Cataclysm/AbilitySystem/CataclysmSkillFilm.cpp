@@ -26,6 +26,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Items/CataclysmItem.h"
@@ -51,8 +52,10 @@
  * keys, saves a picture of every second frame, and quits. `tools/skill_film.py` starts it and joins the pictures into films.
  * Written 2026-12-22, because the owner judges these effects in movement.
  *
- * EACH SKILL THREE TIMES: `before`, drawn as every skill is drawn; `after`, with its own effects; and `warned`, with its own
- * effects over an enemy's warning on the ground. Everything is played once unseen first, so that its shaders are compiled.
+ * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
+ * those over an enemy's warning on the ground; and `close`, as `after` with the camera at half its distance.
+ * `-CataclysmSkillFilmModes=after,close` films only those. Everything is played once unseen first, so that its shaders are
+ * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
  * The enemies stand still and do not die, and the interface is taken away. The rest is the game: its floor, its light, its
@@ -74,9 +77,10 @@ namespace CataclysmSkillFilm
 		Before,
 		After,
 		Warned,
+		Close,
 		Count
 	};
-	const TCHAR* const ModeNames[] = {TEXT("before"), TEXT("after"), TEXT("warned")};
+	const TCHAR* const ModeNames[] = {TEXT("before"), TEXT("after"), TEXT("warned"), TEXT("close")};
 
 	/** One thing the player does in a take. */
 	struct FAct
@@ -138,6 +142,13 @@ namespace CataclysmSkillFilm
 		Add({TEXT("slipstream"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
 			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
 			 FAct{1.8f, ESlot::BasicAttack, FAt(0.0, 150.0)}, FAct{3.0f, ESlot::None, FAt(0.0, -300.0), 1.2f}});
+		// SIDEWAYS FROM THE ENEMY, BACK THE OTHER WAY, and then away from it, striking at it all the time.
+		Add({TEXT("walking"), 6.4f, FAt(-150.0, -60.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
+			{FAct{0.2f, ESlot::None, FAt(2000.0, -60.0), 1.0f}, FAct{1.2f, ESlot::None, FAt(-2000.0, -60.0), 2.0f},
+			 FAct{3.2f, ESlot::None, FAt(0.0, -2000.0), 2.6f},
+			 FAct{0.4f, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::Heavy, FAt(0.0, 100.0)},
+			 FAct{2.7f, ESlot::BasicAttack, FAt(0.0, 100.0)}, FAct{3.5f, ESlot::Heavy, FAt(0.0, 100.0)},
+			 FAct{4.8f, ESlot::Heavy, FAt(0.0, 100.0)}});
 		return All;
 	}
 
@@ -157,6 +168,9 @@ namespace CataclysmSkillFilm
 		int32 QuietFrames = 0;
 		int32 Uses = 0;
 		bool bReady = false;
+		/** Which modes are filmed. */
+		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
+		float ArmCm = 0.0f;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -311,7 +325,14 @@ namespace CataclysmSkillFilm
 				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
 		}
-		Set(TEXT("Cataclysm.SkillEffects"), static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1"));
+		const TCHAR* const Own = static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1");
+		Set(TEXT("Cataclysm.SkillEffects"), Own);
+		Set(TEXT("Cataclysm.SkillMovements"), Own);
+		if (USpringArmComponent* Arm = Player.FindComponentByClass<USpringArmComponent>())
+		{
+			Run.ArmCm = Run.ArmCm > 0.0f ? Run.ArmCm : Arm->TargetArmLength;
+			Arm->TargetArmLength = Run.ArmCm * (static_cast<EMode>(Run.Mode) == EMode::Close ? 0.5f : 1.0f);
+		}
 		return true;
 	}
 
@@ -366,15 +387,28 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	int32 FirstMode(const FRun& Run)
+	{
+		int32 First = 0;
+		while (!Run.bWanted[First])
+		{
+			++First;
+		}
+		return First;
+	}
+
 	/** Goes on to the next mode, take or round. False when there is none. */
 	bool Next(FRun& Run)
 	{
 		Run.Frame = 0;
-		if (++Run.Mode < static_cast<int32>(EMode::Count))
+		while (++Run.Mode < static_cast<int32>(EMode::Count))
 		{
-			return true;
+			if (Run.bWanted[Run.Mode])
+			{
+				return true;
+			}
 		}
-		Run.Mode = 0;
+		Run.Mode = FirstMode(Run);
 		if (++Run.Take < Run.Takes.Num())
 		{
 			return true;
@@ -453,7 +487,7 @@ namespace CataclysmSkillFilm
 		ClearTheScene(Run, World);
 
 		// NOTHING IS FILMED WHILE A SHADER COMPILES: an effect whose shader is not ready is not drawn.
-		if (Run.bFilming && Run.Take == 0 && Run.Mode == 0 && Run.Frame == 0)
+		if (Run.bFilming && Run.Take == 0 && Run.Mode == FirstMode(Run) && Run.Frame == 0)
 		{
 			Run.QuietFrames = ShadersLeft() ? 0 : Run.QuietFrames + 1;
 			if (Run.QuietFrames < FramesPerSecond)
@@ -500,6 +534,24 @@ namespace CataclysmSkillFilm
 		GRun = MakeUnique<FRun>();
 		GRun->StartedAt = FPlatformTime::Seconds();
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilm="), GRun->Folder);
+		FString Modes;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmModes="), Modes, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Asked;
+			Modes.ParseIntoArray(Asked, TEXT(","));
+			bool bAny = false;
+			for (int32 Mode = 0; Mode < static_cast<int32>(EMode::Count); ++Mode)
+			{
+				GRun->bWanted[Mode] = Asked.Contains(ModeNames[Mode]);
+				bAny |= GRun->bWanted[Mode];
+			}
+			if (!bAny)
+			{
+				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmModes=%s names no mode"), *Modes));
+				return;
+			}
+			GRun->Mode = FirstMode(*GRun);
+		}
 		// A FOLDER OF ITS OWN, because the game saves this run as play does, and those files must not join the player's.
 		FString UserFolder;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("-UserDir="), UserFolder) || UserFolder.IsEmpty())

@@ -36,12 +36,12 @@ def spot(where, middle, view):
 
 
 def picture(name, reading):
-    rows = [("pack", "side"), ("ours", "side"), ("pack", "above"), ("ours", "above")]
+    rows = [(who, view) for view in ("side", "above") for who in ("pack", "ours") if who == "ours" or "packs" in reading]
     count = len(reading["ours"]["bones"]["pelvis"])
     image = Image.new("RGB", (CELL * count, CELL * len(rows) + 24), "#404040")
     pen = ImageDraw.Draw(image)
     pen.text((6, 6), f"{name}: {reading['ours']['seconds']:.2f} s, strikes at {reading['strike']:.2f} s. "
-                     "Rows: pack from the side, ours from the side, pack from above, ours from above.", fill="white")
+                     "Rows: " + ", ".join(f"{who} from {'the side' if view == 'side' else view}" for who, view in rows) + ".", fill="white")
     near = round(reading["strike"] / reading["ours"]["seconds"] * (count - 1))
     for row, (who, view) in enumerate(rows):
         bones = reading["packs" if who == "pack" else "ours"]["bones"]

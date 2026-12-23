@@ -2,6 +2,10 @@
 
     python tools/skill_film.py run <worktree root> <a new or empty folder>
     python tools/skill_film.py join <a folder a run filled>        # the films again, without the game
+    python tools/skill_film.py show <worktree root> <a new or empty folder>    # one film: all of it, then all of it closer
+
+`show` plays every skill with its own effect and movement at the game's camera, and the player striking while it walks sideways and
+backward; then the same with the camera at half its distance. One MP4, `films/the_dagger.mp4`, of under a minute.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -34,6 +38,9 @@ PICTURES_A_SECOND = 30
 MOST_BYTES = 10_000_000
 MOST_SECONDS = 2700.0
 MODES = ("before", "after", "warned")
+SHOWN = ("after", "close")
+#: Filmed by `show` only.
+WALKING = "walking"
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
@@ -47,12 +54,12 @@ MP4_QUALITY = (17, 20, 23, 27, 31)
 GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
 
 
-def play(root: pathlib.Path, folder: pathlib.Path) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...]) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "film.log"
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
-        f'-unattended -nosplash -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
+        f'-unattended -nosplash -nosound -CataclysmSkillFilmModes={",".join(modes)} -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
@@ -154,36 +161,65 @@ def join(folder: pathlib.Path) -> int:
     return 0 if all(done) and seen else 1
 
 
-def run(root: pathlib.Path, folder: pathlib.Path) -> int:
+def show(folder: pathlib.Path) -> bool:
+    """All takes one after another at the game's camera, then all of them closer."""
+    joined = folder / "joined" / "all"
+    shutil.rmtree(joined, ignore_errors=True)
+    joined.mkdir(parents=True)
+    count = 0
+    for mode in SHOWN:
+        for take, name in (*TAKES.items(), (WALKING, "Striking while walking sideways and backward")):
+            there = pictures(folder, mode, take)
+            if not there or missing(there):
+                print(f"{take}, {mode}: {len(there)} pictures, {len(missing(there))} missing between. No film.")
+                return False
+            for one in there:
+                with Image.open(one) as picture:
+                    whole = picture.convert("RGB")
+                ImageDraw.Draw(whole).text((20, 14), name, fill="white", font=letters(30), stroke_width=2, stroke_fill="black")
+                whole.save(joined / f"{count:05d}.png", compress_level=1)
+                count += 1
+    (folder / "films").mkdir(exist_ok=True)
+    mp4 = folder / "films" / "the_dagger.mp4"
+    print(f"{count / PICTURES_A_SECOND:.1f} seconds")
+    return first_small_enough(mp4, MP4_QUALITY, lambda crf: ffmpeg(
+        "-framerate", str(PICTURES_A_SECOND), "-i", str(joined / "%05d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)))
+
+
+def run(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...] = MODES) -> int:
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
     lacking = [pack for pack in OLDER_PACKS if not (root / "game" / "Content" / pack).is_file()]
-    if lacking:
+    if lacking and "before" in modes:
         print(f"Without {', '.join(lacking)} the film before would show less than the game draws today")
         return 2
     folder.mkdir(parents=True, exist_ok=True)
     if any(folder.iterdir()):
         print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
-    for mode in MODES:
-        for take in TAKES:
+    for mode in modes:
+        for take in (*TAKES, WALKING):
             (folder / mode / take).mkdir(parents=True)
-    log = play(root, folder)
+    log = play(root, folder, modes)
     print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line))
-    joined = join(folder)
+    joined = join(folder) if modes == MODES else 0 if show(folder) else 1
     return joined if "SKILL FILM: done" in log else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     what = parser.add_subparsers(dest="what", required=True)
-    one = what.add_parser("run")
-    one.add_argument("root", type=pathlib.Path)
-    one.add_argument("folder", type=pathlib.Path)
+    for word in ("run", "show"):
+        one = what.add_parser(word)
+        one.add_argument("root", type=pathlib.Path)
+        one.add_argument("folder", type=pathlib.Path)
     what.add_parser("join").add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
-    return join(asked.folder.resolve()) if asked.what == "join" else run(asked.root.resolve(), asked.folder.resolve())
+    if asked.what == "join":
+        return join(asked.folder.resolve())
+    return run(asked.root.resolve(), asked.folder.resolve(), SHOWN if asked.what == "show" else MODES)
 
 
 if __name__ == "__main__":

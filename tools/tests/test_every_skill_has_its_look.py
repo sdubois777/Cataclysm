@@ -15,7 +15,7 @@ SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 TABLES = {"effect": SOURCE / "CataclysmSkillVisuals.cpp", "movement": SOURCE / "CataclysmSkillMovements.cpp"}
 
 #: How many waited when the lists began, 2026-12-22. ONLY EVER LOWER THESE, in the change that shortens the list.
-AT_MOST = {"effect": 229, "movement": 231}
+AT_MOST = {"effect": 229, "movement": 229}
 
 
 def built_skills():

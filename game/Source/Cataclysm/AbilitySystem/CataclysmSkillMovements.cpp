@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 
 #include "Animation/AnimSequence.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 
 namespace CataclysmSkillMovementsFile
@@ -12,9 +13,19 @@ namespace CataclysmSkillMovementsFile
 // Clips made from a hero pack by `tools/generate_player_movements.py`; `tools/player_movements.json` says what each shows.
 #define COUNTESS(Clip) TEXT("/Game/PlayerMovementsFromPacks/PM_Countess_" Clip ".PM_Countess_" Clip)
 
+// Clips made by us from key poses, `tools/own_movements.py`. In git.
+#define OURS(Clip) TEXT("/Game/Characters/Mannequins/Anims/Skills/PM_Own_" Clip ".PM_Own_" Clip)
+
 	// THE SECONDS ARE READ OFF THE CLIPS AS FIGURES OF LINES (`tools/draw_player_movements.py`, 2026-12-22), and are to be
 	// judged in the game.
 	constexpr FCataclysmSkillMovement Rows[] = {
+		// Emberpierce: the dagger drawn back to the hip and driven forward, the foot stepping after it.
+		{TEXT("Demonic_Dagger_Heavy"), EPart::Start, OURS("Dagger_Stab")},
+
+		// Slipstream: a short gesture above the hips, the dagger turned over before the chest. The attacks after it are the
+		// movement of the eight seconds.
+		{TEXT("Demonic_Dagger_Support"), EPart::Start, OURS("Dagger_Turn")},
+
 		// Everywhere at Once: her right-handed cuts in turn, each from just before it strikes, because the blow lands as the
 		// user arrives. At the end the user turns once and comes down on one knee.
 		{TEXT("Demonic_Dagger_Ultimate"), EPart::Again, COUNTESS("Primary_Attack_Fast_V1"), 0.10f, 0.42f},
@@ -29,7 +40,12 @@ namespace CataclysmSkillMovementsFile
 		{TEXT("Demonic_Dagger_Special"), EPart::Start, COUNTESS("Ability_E"), 0.0f, 0.45f},
 		{TEXT("Demonic_Dagger_Special"), EPart::End, COUNTESS("Ability_Q"), 0.10f},
 	};
+
+	TAutoConsoleVariable<int32> CVarSkillMovements(
+		TEXT("Cataclysm.SkillMovements"), 1,
+		TEXT("1: a skill with movements of its own makes them. 0: it moves as every skill moved before, to compare the two."));
 #undef COUNTESS
+#undef OURS
 }
 
 TConstArrayView<FCataclysmSkillMovement> FCataclysmSkillMovements::Table()
@@ -39,6 +55,10 @@ TConstArrayView<FCataclysmSkillMovement> FCataclysmSkillMovements::Table()
 
 bool FCataclysmSkillMovements::HasOwn(FName SkillRow)
 {
+	if (CataclysmSkillMovementsFile::CVarSkillMovements.GetValueOnGameThread() == 0)
+	{
+		return false;
+	}
 	bool bAny = false;
 	for (const FCataclysmSkillMovement& Row : Table())
 	{
