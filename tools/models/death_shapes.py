@@ -43,7 +43,7 @@ def sheet(corners, u, v, box, closed=False, tips=(None, None), flip=False, **kno
     rows, columns = corners.shape[:2]
     wide = columns + 1 if closed else columns
     u, v = (np.broadcast_to(np.asarray(k, float), (rows, wide)) for k in (u, v))
-    x0, y0, w, h = BOXES[box]
+    x0, y0, w, h = BOXES[box] if isinstance(box, str) else box
     spot = lambda a, b: (x0 + w * (0.006 + 0.988 * float(a)), y0 + h * (0.02 + 0.96 * float(b)))  # noqa: E731
     faces, places = [], []
     for i in range(rows - 1):
