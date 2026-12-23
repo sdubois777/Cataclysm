@@ -18,7 +18,7 @@ namespace CataclysmTestLooks
 	inline bool IsADesignedName(const FString& Name)
 	{
 		// WHAT ANY TRAP OR GADGET SHOWS, AND ANY WIDENED STRIKE, is under these names and no skill's.
-		if (Name == TEXT("Device") || Name == TEXT("AnyStrike"))
+		if (Name.EndsWith(TEXT("_Device")) || Name.EndsWith(TEXT("_AnyStrike")))
 		{
 			return true;
 		}

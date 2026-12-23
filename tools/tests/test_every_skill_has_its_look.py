@@ -36,8 +36,20 @@ def built_skills():
 
 def with_one(kind):
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES[kind])))
-    # WHAT ANY TRAP OR GADGET SHOWS stands under `Device`, and any widened strike's sweep under `AnyStrike`. Neither is a skill.
-    return set(re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text)) - {"Device", "AnyStrike"}
+    # WHAT ANY TRAP OR GADGET SHOWS stands under `<type>_Device`, and any widened strike's sweep under `<type>_AnyStrike`. Neither is a skill.
+    return {name for name in re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text) if name != "Device" and not name.endswith(("_Device", "_AnyStrike"))}
+
+
+def test_every_damage_type_with_effects_has_its_own_for_traps_and_widened_strikes():
+    """A trap that holds a Death skill must not show Demonic fire, so each type names its own (2026-12-23)."""
+    text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES["effect"])))
+    have = set(re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+)', text))
+    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven")}
+    needs |= {("AnyStrike", "HalfRound"), ("AnyStrike", "AllRound")}
+    types = {name.split("_", 1)[0] for name in with_one("effect")}
+    assert "Demonic" in types
+    missing = sorted((f"{kind}_{name}", moment) for kind in types for name, moment in needs if (f"{kind}_{name}", moment) not in have)
+    assert not missing, f"these have no effect: {missing}"
 
 
 def waiting(kind):

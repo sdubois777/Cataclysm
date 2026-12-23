@@ -458,7 +458,9 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	TSet<FString> Daggers;
 	for (const FCataclysmSkillVisual& Visual : FCataclysmSkillVisuals::Table())
 	{
-		if (FString(Visual.SkillRow).StartsWith(TEXT("Demonic_Dagger_")))
+		// AND WHAT A TRAP, A GADGET AND A WIDENED STRIKE OF ITS DAMAGE TYPE SHOW, which any of these skills may become.
+		const FString Row(Visual.SkillRow);
+		if (Row.StartsWith(TEXT("Demonic_Dagger_")) || Row == TEXT("Demonic_Device") || Row == TEXT("Demonic_AnyStrike"))
 		{
 			Daggers.Add(Visual.Path);
 		}

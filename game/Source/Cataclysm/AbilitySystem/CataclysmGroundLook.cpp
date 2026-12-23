@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmGroundLookRows.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
@@ -20,37 +21,27 @@
 
 namespace CataclysmGroundLookFile
 {
-	constexpr const TCHAR* Pit = TEXT("/Game/Effects/Materials/MI_FX_Ground_Pit.MI_FX_Ground_Pit");
-	constexpr const TCHAR* Bowl = TEXT("/Game/Effects/Materials/MI_FX_Ground_Bowl.MI_FX_Ground_Bowl");
-	constexpr const TCHAR* Split = TEXT("/Game/Effects/Materials/MI_FX_Ground_Crack.MI_FX_Ground_Crack");
-	constexpr const TCHAR* Lava = TEXT("/Game/Effects/Materials/MI_FX_Ground_Lava.MI_FX_Ground_Lava");
-	constexpr const TCHAR* Slag = TEXT("/Game/Effects/Materials/MI_FX_Ground_Slag.MI_FX_Ground_Slag");
-	constexpr const TCHAR* Burnt = TEXT("/Game/Effects/Materials/MI_FX_Ground_Burnt.MI_FX_Ground_Burnt");
-	constexpr const TCHAR* LavaBubbles = TEXT("/Game/Effects/Systems/Skills/NS_Lava_Demonic.NS_Lava_Demonic");
-	constexpr const TCHAR* Blazing = TEXT("/Game/Effects/Systems/Skills/NS_Blazing_Demonic.NS_Blazing_Demonic");
-	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_Trail_Demonic.NS_Trail_Demonic");
-	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
+	/** How wide a type's settling dust is at scale one. */
 	constexpr float SettleRadiusCm = 500.0f;
-	constexpr const TCHAR* RockPaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
-	/** Each one metre high, its foot about half a metre across. */
-	const TCHAR* const RockShapes[] = {
-		TEXT("/Game/Effects/Meshes/SM_FX_Rock_1.SM_FX_Rock_1"), TEXT("/Game/Effects/Meshes/SM_FX_Rock_2.SM_FX_Rock_2"),
-		TEXT("/Game/Effects/Meshes/SM_FX_Rock_3.SM_FX_Rock_3"), TEXT("/Game/Effects/Meshes/SM_FX_Rock_4.SM_FX_Rock_4")};
 
-	/** THE DEPTHS WERE LOOKED AT, 2026-12-23: 80 cm carries from the game's camera, and at 140 a small pit's walls show stripes. */
-	constexpr FCataclysmGroundLookRow Rows[] = {
-		{TEXT("Demonic_Warhammer_Movement"), Pit, 80.0f, 36, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Ultimate"), Bowl, 110.0f, 60, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Support"), Split, 60.0f, 0, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Special"), nullptr, 0.0f, 0, 0.0f, 0.0f},
-		{TEXT("Demonic_Warhammer_Heavy"), Split, 45.0f, 9, 150.0f, 2.5f},
-		// NO STONES FLY: "rocks only for the Warhammer" (the approved page).
-		{TEXT("Demonic_Greataxe_Movement"), Lava, 80.0f, 0, 0.0f, 0.0f, LavaBubbles},
-		{TEXT("Demonic_Greataxe_Heavy"), Slag, 25.0f, 0, 0.0f, 0.0f, LavaBubbles},
-		// ONLY BURNT: the floor stays whole under these two.
-		{TEXT("Demonic_Greataxe_Ultimate"), Burnt, 6.0f, 0, 0.0f, 0.0f, Blazing},
-		{TEXT("Demonic_Greataxe_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
-	};
+	/** Every damage type's rows, joined once, each with what its type throws up. */
+	TConstArrayView<FCataclysmGroundLookRow> Rows()
+	{
+		static const TArray<FCataclysmGroundLookRow> All = []
+		{
+			TArray<FCataclysmGroundLookRow> Joined;
+			for (const CataclysmGroundLookRows::FOfAType& Type : {CataclysmGroundLookRows::Demonic()})
+			{
+				for (FCataclysmGroundLookRow Row : Type.Rows)
+				{
+					Row.Parts = Type.Parts;
+					Joined.Add(Row);
+				}
+			}
+			return Joined;
+		}();
+		return All;
+	}
 
 	const FName BornAt(TEXT("BornAt"));
 	const FName ClosesAt(TEXT("ClosesAt"));
@@ -80,7 +71,7 @@ ACataclysmGroundLook::ACataclysmGroundLook()
 
 const FCataclysmGroundLookRow* ACataclysmGroundLook::RowFor(FName SkillRow)
 {
-	for (const FCataclysmGroundLookRow& Row : CataclysmGroundLookFile::Rows)
+	for (const FCataclysmGroundLookRow& Row : CataclysmGroundLookFile::Rows())
 	{
 		if (SkillRow == FName(Row.SkillRow))
 		{
@@ -104,11 +95,11 @@ TArray<FString> ACataclysmGroundLook::FilesOf(FName SkillRow)
 		{
 			Files.Add(Row->GroundSystem);
 		}
-		Files.Add(Settle);
+		Files.Add(Row->Parts->Settle);
 		if (!Row->Material || Row->Stones > 0)
 		{
-			Files.Add(RockPaint);
-			for (const TCHAR* Shape : RockShapes)
+			Files.Add(Row->Parts->RockPaint);
+			for (const TCHAR* Shape : Row->Parts->RockShapes)
 			{
 				Files.Add(Shape);
 			}
@@ -134,7 +125,12 @@ ACataclysmGroundLook* ACataclysmGroundLook::Make(AActor& User, FName SkillRow, c
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	// NOT OWNED BY THE USER: it outlives the terrain that opened it by the time it takes to close.
-	return World->SpawnActor<ACataclysmGroundLook>(StaticClass(), FTransform(OnTheFloor), Parameters);
+	ACataclysmGroundLook* const Made = World->SpawnActor<ACataclysmGroundLook>(StaticClass(), FTransform(OnTheFloor), Parameters);
+	if (Made)
+	{
+		Made->Look = RowFor(SkillRow);
+	}
+	return Made;
 }
 
 ACataclysmGroundLook* ACataclysmGroundLook::Open(AActor& User, FName SkillRow, const FVector& OnTheFloor, float RadiusCm,
@@ -341,13 +337,14 @@ void ACataclysmGroundLook::AddRock(const FTransform& Where, float LateSeconds, f
 								   FRandomStream& Lot)
 {
 	using namespace CataclysmGroundLookFile;
-	Rocks.SetNum(UE_ARRAY_COUNT(RockShapes));
-	const int32 Shape = Lot.RandHelper(UE_ARRAY_COUNT(RockShapes));
+	const TConstArrayView<const TCHAR*> Shapes = Look->Parts->RockShapes;
+	Rocks.SetNum(Shapes.Num());
+	const int32 Shape = Lot.RandHelper(Shapes.Num());
 	if (!Rocks[Shape])
 	{
 		UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this);
 		Made->SetupAttachment(GetRootComponent());
-		Made->SetStaticMesh(FCataclysmReadyAssets::Get<UStaticMesh>(RockShapes[Shape]));
+		Made->SetStaticMesh(FCataclysmReadyAssets::Get<UStaticMesh>(Shapes[Shape]));
 		// ONLY A LOOK: what stops a body or a shot is the terrain's own wall.
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Made->SetGenerateOverlapEvents(false);
@@ -365,7 +362,7 @@ void ACataclysmGroundLook::AddRock(const FTransform& Where, float LateSeconds, f
 
 void ACataclysmGroundLook::PaintTheRocks(FName DamageType)
 {
-	UMaterialInstanceDynamic* Paint = Its(CataclysmGroundLookFile::RockPaint, DamageType);
+	UMaterialInstanceDynamic* Paint = Its(Look->Parts->RockPaint, DamageType);
 	for (UInstancedStaticMeshComponent* Shape : Rocks)
 	{
 		if (Shape)
@@ -422,7 +419,7 @@ void ACataclysmGroundLook::Close()
 		}
 	}
 	// LOW DUST AND CRUMBS where it shuts.
-	if (UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(CataclysmGroundLookFile::Settle))
+	if (UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(Look ? Look->Parts->Settle : TEXT("")))
 	{
 		for (const FSettles& One : Settles)
 		{

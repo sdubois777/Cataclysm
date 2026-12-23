@@ -8057,10 +8057,13 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Stamp, TypeItsEffectsAreDrawnAs(), Stamped);
 		if (!FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Stamp))
 		{
-			FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceStrikes, Giver->GetActorLocation(), Self->GetActorLocation());
+			FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceStrikes, Giver->GetActorLocation(), Self->GetActorLocation(), 0.0f, 1.0f, nullptr,
+												   TypeItsEffectsAreDrawnAs());
 		}
-		FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceGives, Giver->GetActorLocation(), Self->GetActorLocation());
-		FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceGiven, Self->GetActorLocation(), Self->GetActorLocation(), 0.0f, 1.0f, Self);
+		FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceGives, Giver->GetActorLocation(), Self->GetActorLocation(), 0.0f, 1.0f, nullptr,
+												   TypeItsEffectsAreDrawnAs());
+		FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DeviceGiven, Self->GetActorLocation(), Self->GetActorLocation(), 0.0f, 1.0f, Self,
+											   TypeItsEffectsAreDrawnAs());
 	}
 	else if (!Giver)
 	{
@@ -11925,7 +11928,8 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 
 	const FVector Here = Self->GetActorLocation();
 	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm);
-	FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DevicePulls, Here, Here, PullReachCm);
+	FCataclysmSkillVisuals::PlayForADevice(Self, ECataclysmVisualMoment::DevicePulls, Here, Here, PullReachCm, 1.0f, nullptr,
+										   TypeItsEffectsAreDrawnAs());
 	FCataclysmPullRules Rules;
 	Rules.bCatchesOthers = Nearby.Num() > 1;
 	for (AActor* Near : Nearby)
@@ -16145,6 +16149,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			Deployed.Remove(Machine);
 			Machine = Into;
 		}
+		DrawWhatRose(Machine);
 	}
 	return Machine;
 }
@@ -16235,6 +16240,7 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	DeployLocation = Params.RangeCm > 0.0f
 		? AimedPointWithin(ScaledRangeCm())
 		: Self->GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), DeployLocation, Self);
 
 	// EVERY KIND THE ROW NAMES, NOT JUST THE FIRST. Iron Fortress writes
 	// `Ballista:2, SpikeTrap:3`, and placing only ballistae would be a fortress
@@ -16487,6 +16493,7 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 		{
 			Minion->BeginTaunting(Now.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
 		}
+		DrawWhatRose(Minion);
 	}
 	return Minion;
 }
@@ -16706,6 +16713,17 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		}
 	}
 
+	// THE BLOW IS SEEN WHETHER OR NOT IT REACHES ANYBODY: toward the one enemy it hews, or as wide as the ring it strikes.
+	if (Params.MaxTargets == 1)
+	{
+		const FVector HewsAt = Struck.IsEmpty() ? AimedPointWithin(ScaledRangeCm()) : Struck[0]->GetActorLocation();
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Self->GetActorLocation(), HewsAt);
+	}
+	else
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, StrikesAt, StrikesAt);
+	}
+
 	if (Struck.IsEmpty())
 	{
 		return 0;
@@ -16759,13 +16777,16 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		HitTargets(Struck, RisesFor);
 	}
 	PutTheSpentFiguresBack();
+	TArray<AActor*> Landed;
 	for (AActor* Target : Struck)
 	{
 		if (BlowLandedOn(Target))
 		{
 			ApplyNamedEffectsTo(Target);
+			Landed.Add(Target);
 		}
 	}
+	DrawOnTheStruck(Landed);
 	StruckAsItRose = Struck.Num();
 	return StruckAsItRose;
 }
@@ -17147,6 +17168,7 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonOne()
 			bExtraRaiseRolledThisUse = true;
 			RaiseOneMoreIfRolled(Minion);
 		}
+		DrawWhatRose(Minion);
 
 		// AND RISE TOGETHER'S ROLL FOR A SECOND BESIDE IT, for a permanent minion: the Death line's finishing slice B
 		// (2026-11-26). Nothing for any other row or a commander with no such row.
@@ -17208,10 +17230,27 @@ void UCataclysmSummonSkill::ActivateAbility(
 	// A NEW USE, WHICH MAY ROLL ONCE FOR ONE MORE (Teeming Grave; `RaiseOneMoreIfRolled`).
 	bExtraRaiseRolledThisUse = false;
 
+	if (!Avatar())
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		return;
+	}
+
+	// ITS BLOW AND WHAT RISES WAIT FOR THE BODY, as a strike, a shot and a curse do (the coordinating session's ruling of 2026-12-23). Not
+	// from a trap or a gadget, whose use waits for nobody's body: `SecondsUntilTheSwingConnects`.
+	WhenTheSwingConnects([this]() { SummonAtTheBlow(); });
+}
+
+void UCataclysmSummonSkill::SummonAtTheBlow()
+{
+	const auto Done = [this](bool bCancelled = false)
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, bCancelled);
+	};
 	AActor* Self = Avatar();
 	if (!Self)
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		Done(/*bCancelled=*/true);
 		return;
 	}
 
@@ -17228,8 +17267,9 @@ void UCataclysmSummonSkill::ActivateAbility(
 	// possession has neither.
 	if (Params.bPossess)
 	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), AimedPointWithin(ScaledRangeCm()), Self);
 		Possess();
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		Done();
 		return;
 	}
 
@@ -17244,6 +17284,7 @@ void UCataclysmSummonSkill::ActivateAbility(
 		: Params.RangeCm > 0.0f
 			? AimedPointWithin(ScaledRangeCm())
 			: Self->GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), RiftLocation, Self);
 
 	// THE BURST AND THE RAISE WAIT FOR THE LANDING (ruled Q1 of batch 7, 2026-12-13). The use ends now and keeps no other
 	// skill waiting; the instance, which is per actor, is still there when the shot lands. A row spawning over time is
@@ -17251,7 +17292,7 @@ void UCataclysmSummonSkill::ActivateAbility(
 	const bool bSpawnsOverTimeAtAll = Params.Interval > 0.0f && Params.Duration > 0.0f;
 	if (ThrowsCm > 0.0f && !bSpawnsOverTimeAtAll && ThrowTheSummon())
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		Done();
 		return;
 	}
 
@@ -17280,6 +17321,9 @@ void UCataclysmSummonSkill::ActivateAbility(
 
 		// "Lasts 10 seconds, burns every enemy within 6 meters."
 		LeaveGroundAt(RiftLocation);
+		FCataclysmSkillVisuals::EndLasting(RiftEffects);
+		RiftEffects = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Open,
+															RiftLocation, ScaledRadiusCm());
 
 		World->GetTimerManager().SetTimer(
 			SpawnTimer, this, &UCataclysmSummonSkill::SpawnTick,
@@ -17296,7 +17340,7 @@ void UCataclysmSummonSkill::ActivateAbility(
 	// list, and ending it is fine -- the list lives on the instance, which is
 	// per actor and outlives the activation -- but the cap only works if the
 	// same instance is used next time, which InstancedPerActor guarantees.
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	Done();
 }
 
 const TCHAR* UCataclysmSummonSkill::SummonRisesAtEnemiesPinSecondsStat = TEXT("summon_rises_at_enemies_pin_seconds");
@@ -17625,6 +17669,7 @@ void UCataclysmSummonSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(SpawnTimer);
 		World->GetTimerManager().ClearTimer(CollapseTimer);
 	}
+	FCataclysmSkillVisuals::EndLasting(RiftEffects);
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
@@ -17685,6 +17730,7 @@ void UCataclysmSummonSkill::Collapse()
 
 	AActor* Self = Avatar();
 	BurstAtCollapse = 0;
+	DrawItsOwnEffects(ECataclysmVisualMoment::Finish, RiftLocation, RiftLocation);
 
 	// "When the rift closes it collapses, dealing 400% weapon damage in its
 	// radius and destroying the imps it spawned."
@@ -17698,6 +17744,7 @@ void UCataclysmSummonSkill::Collapse()
 		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
 		FCataclysmAreaStrike Collapsing(*this, AreaFor(ClosesAt, ScaledRadiusCm()), Params.FinalHitPercent);
 		HitTargets(Caught, Params.FinalHitPercent);
+		DrawOnTheStruck(Caught);
 	}
 
 	// AND WHAT THE RIFT MADE BURSTS, WHEN THE ROW SAYS SO, BEFORE WHAT IS LEFT IS DESTROYED. Issue #2885, the Death
@@ -17877,6 +17924,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	// too (`RepriceAuraReservations`), ruled 2026-11-27, "reprice auras LIVE, as Fervour reserves are". Out of health,
 	// the same percentage of the maximum, for a character whose mana pool became health (Water to Blood).
 	bTookAReservation = false;
+	DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), Self->GetActorLocation(), Self);
 	// A ROW THAT MAKES A TIMED AURA ONE CALL (Grave Muster, DTH-GS-P-6) CALLS ONCE AND ENDS: no reservation, no pulse
 	// and no finish timer. Only a timed aura, which reserves nothing, so nothing taken above needs giving back.
 	if (Params.Duration > 0.0f && BecomesOneCallWithRows())
@@ -17926,6 +17974,57 @@ void UCataclysmAuraSkill::ActivateAbility(
 			FinishTimer, this, &UCataclysmAuraSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
 	}
+	DrawItsRings();
+}
+
+void UCataclysmAuraSkill::DrawItsRings()
+{
+	AActor* const Self = Avatar();
+	if (!bHeld || !Self || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	// ROUND WHOEVER `PulseCentre` STANDS IT ROUND, and round nobody but at a place once the enemy it was set on has died.
+	const FVector Centre = PulseCentre();
+	AActor* const OnTheEnemy = Host.Get();
+	AActor* const Carrier = !bSetOnAnEnemy ? (MinionHost.IsValid() ? MinionHost.Get() : Self)
+		: OnTheEnemy && !UCataclysmSkillEffects::IsDead(OnTheEnemy) ? OnTheEnemy : nullptr;
+	TArray<AActor*> Carriers = FollowersWithARing();
+	if (Carrier)
+	{
+		Carriers.AddUnique(Carrier);
+	}
+	for (auto It = RingsDrawn.CreateIterator(); It; ++It)
+	{
+		if (!Carriers.Contains(It.Key().Get()))
+		{
+			FCataclysmSkillVisuals::EndLasting(It.Value());
+			It.RemoveCurrent();
+		}
+	}
+	for (AActor* const One : Carriers)
+	{
+		if (!RingsDrawn.Contains(One))
+		{
+			RingsDrawn.Add(One, FCataclysmSkillVisuals::BeginLasting(One, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
+																	 nullptr, NAME_None, FVector::ZeroVector, ScaledRadiusCm()));
+		}
+	}
+	if (!Carrier && RingAtAPlace.IsEmpty())
+	{
+		RingAtAPlace = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While,
+															 Centre, ScaledRadiusCm());
+	}
+}
+
+void UCataclysmAuraSkill::EndItsRings()
+{
+	for (auto& One : RingsDrawn)
+	{
+		FCataclysmSkillVisuals::EndLasting(One.Value);
+	}
+	RingsDrawn.Reset();
+	FCataclysmSkillVisuals::EndLasting(RingAtAPlace);
 }
 
 bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
@@ -19142,6 +19241,7 @@ void UCataclysmAuraSkill::PulseTick()
 	// one enemy for as long as it stays on. The first pulse is the switching on's own use.
 	BeginANewUse();
 	Pulse();
+	DrawItsRings();
 }
 
 void UCataclysmAuraSkill::Finish()
@@ -19157,6 +19257,7 @@ void UCataclysmAuraSkill::EndAbility(
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
 	bHeld = false;
+	EndItsRings();
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(PulseTimer);
@@ -19388,6 +19489,10 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		// THE ENEMIES THIS USE MARKED, for a row bringing the caster's creatures to each (DEM-STF-P-1, 2026-12-18).
 		TArray<AActor*> MarkedThisUse;
 
+		DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Caster->GetActorLocation(),
+						  Targets.IsEmpty() ? AimedPointWithin(ScaledRangeCm()) : Targets[0]->GetActorLocation(), Caster);
+		DrawOnTheStruck(Targets);
+
 		for (AActor* Target : Targets)
 		{
 			// "The whisper lasts twice as long in a mind that is already
@@ -19404,6 +19509,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 									: AppliedEffectSeconds(Named[0]) * Scale;
 				++EnemiesAffected;
 				MarkedThisUse.Add(Target);
+				DrawItsCurseOn(Target);
 				// AND ITS BURN TICKS SPLASH WHILE THE HEX LASTS, when a row says so (DEM-WND-P-6, 2026-12-21).
 				if (!Named.IsEmpty())
 				{
@@ -19697,6 +19803,7 @@ bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 			if (UCataclysmDebuffSkill* Cursing = Passing.Skill.Get())
 			{
 				Cursing->PassedOnTo.Add(Next);
+				Cursing->DrawItsCurseOn(Next);
 			}
 			--Passing.Left;
 			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' passed from %s to %s; %d more."), *Passing.SkillName,

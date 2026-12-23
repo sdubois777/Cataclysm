@@ -479,8 +479,12 @@ void UCataclysmSkillTemplate::DrawASweep(const FVector& At, const FVector& Towar
 	Place.Toward = Toward;
 	Place.RadiusCm = RadiusCm;
 	Place.bFromADevice = CastingDevice() != nullptr;
-	FCataclysmSkillVisuals::Play(Avatar(), FCataclysmSkillVisuals::HasFor(LooksAs(), Moment) ? LooksAs() : FName(FCataclysmSkillVisuals::AnyStrike),
-								 Moment, TypeItsEffectsAreDrawnAs(), Place);
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	FCataclysmSkillVisuals::Play(Avatar(),
+								 FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)
+									 ? LooksAs()
+									 : FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type),
+								 Moment, Type, Place);
 }
 
 bool UCataclysmSkillTemplate::DrawTheStrikeAt(const FVector& At, float RadiusCm) const
@@ -534,20 +538,26 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmPlayerCharacter* const Player = Device ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
-	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+	// THE USER'S BODY DOES NOTHING when a device casts it, so what is drawn on that body as it does is the device's.
+	const bool bTheDeviceDoesIt = Device && Moment == ECataclysmVisualMoment::Cast;
+	if (!bTheDeviceDoesIt)
+	{
+		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+	}
 	if (Device && DrawsItsOwnEffects())
 	{
 		// WHERE THE DEVICE STANDS, and not `CastOrigin`, which for a trap that strikes round its enemy is that enemy's place.
 		const FVector Top = Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5);
-		if (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment))
+		if (bTheDeviceDoesIt || (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)))
 		{
-			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward);
+			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward, 0.0f, 1.0f, nullptr,
+												   TypeItsEffectsAreDrawnAs());
 		}
 		if (bGreater && (Moment == ECataclysmVisualMoment::Way || Moment == ECataclysmVisualMoment::Hit))
 		{
 			const bool bAtIt = Moment == ECataclysmVisualMoment::Way;
 			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceFlares, bAtIt ? Top : At, bAtIt ? Toward : At, 0.0f,
-												   GreaterShotIsLargerBy);
+												   GreaterShotIsLargerBy, nullptr, TypeItsEffectsAreDrawnAs());
 		}
 	}
 
@@ -573,7 +583,43 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
 		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs(),
-										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
+										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(),
+										   WhatItsBlowsLeave());
+	}
+}
+
+TArray<FGameplayTag> UCataclysmSkillTemplate::WhatItsBlowsLeave() const
+{
+	TArray<FGameplayTag> Left = NamedEffectTags();
+	if (const FCataclysmAilmentKind* const Kind = Params.Ailment.IsEmpty() ? nullptr : UCataclysmAilments::KindNamedInASkillRow(Params.Ailment))
+	{
+		Left.AddUnique(UGameplayTagsManager::Get().RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+	}
+	if (Params.bBurns)
+	{
+		Left.AddUnique(UCataclysmSkillEffects::BurnTag());
+	}
+	return Left;
+}
+
+void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
+{
+	const TArray<FGameplayTag> Laid = NamedEffectTags();
+	if (const AActor* const Self = Avatar(); Self && IsValid(Cursed) && !Laid.IsEmpty())
+	{
+		FCataclysmSkillVisuals::BeginWound(*Self, *Cursed, LooksAs(), TypeItsEffectsAreDrawnAs(), Cursed->GetActorLocation(), Laid,
+										   ECataclysmVisualMoment::Cursed);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose) const
+{
+	if (IsValid(Rose) && DrawsItsOwnEffects())
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, Rose->GetActorLocation(), Rose->GetActorLocation(), Rose);
+		// NOBODY ENDS IT: it goes with the body it is on.
+		FCataclysmSkillVisuals::BeginLasting(Rose, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Stands, nullptr, NAME_None,
+											 FVector::ZeroVector, ScaledRadiusCm());
 	}
 }
 
@@ -1127,7 +1173,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		//
 		// IT COSTS THE MOVEMENT SHAPE NOTHING ELSE. `SecondsUntilTheSwingConnects`
 		// reads a figure `PlayAttackAnimation` leaves behind, and only the
-		// Strike, Projectile and Debuff shapes wait on it -- a Movement skill
+		// Strike, Projectile, Debuff and (2026-12-23) Summon shapes wait on it -- a Movement skill
 		// never asks, so skipping the clip cannot move a blow.
 		//
 		// AND NOT AN AURA TOGGLE, SINCE ISSUE #1180'S RULING. Ruled 2026-09-14
@@ -1270,10 +1316,11 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	// firing": `blow_delay_seconds`, asked with this skill's own tags so the
 	// row's Required Tags decide which skills it reaches.
 	//
-	// ONLY A SKILL THAT ASKS THIS IS DELAYED, and three shapes do: a strike, a
-	// projectile skill and a curse, each through `WhenTheSwingConnects`. A
-	// movement skill, a self buff, a summon, a deployable and an aura never ask,
-	// and neither does a strike that is held, so a row cannot delay them.
+	// ONLY A SKILL THAT ASKS THIS IS DELAYED, and three shapes are: a strike, a
+	// projectile skill and a curse, each through `WhenTheSwingConnects`. A summon
+	// asks since 2026-12-23 and is told nought for the row (`SecondsARowDelaysTheBlow`).
+	// A movement skill, a self buff, a deployable and an aura never ask, and
+	// neither does a strike that is held, so a row cannot delay them.
 	//
 	// NO BLOW IS IN HAND AND NOTHING MORE IS HANDED OVER. The skill has been
 	// paid for and has struck nothing yet.
@@ -1291,7 +1338,8 @@ float UCataclysmSkillTemplate::SecondsARowDelaysTheBlow() const
 {
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	return Mine && !bLaterBlowOfAUse ? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f) : 0.0f;
+	// NOR FOR A SUMMON, which waits for its body's gesture since 2026-12-23 and which no such row has ever reached.
+	return Mine && !bLaterBlowOfAUse && Shape() != ECataclysmSkillShape::Summon ? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f) : 0.0f;
 }
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
@@ -3280,6 +3328,11 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 		&& UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("SpreadDebuff")))
 	{
 		UCataclysmCurseSpread* Mark = UCataclysmCurseSpread::MarkOn(Target, Self, Params.OnDeathRangeCm);
+
+		if (Mark)
+		{
+			Mark->LaidBy = this;
+		}
 
 		// AND WHAT A DEATH UNDER IT PAYS, WHEN THE ROW SAYS SO. Issue #2885, the Death draft's N6, slice DS3: the Sword's
 		// Death Warrant, "if it dies while the warrant holds, you gain 10 Fervour and the warrant passes to the nearest

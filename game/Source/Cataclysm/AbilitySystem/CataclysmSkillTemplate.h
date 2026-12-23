@@ -1427,6 +1427,18 @@ public:
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
 
+	/**
+	 * What this skill's blows may leave on an enemy, as the tags it then carries: its burn, its stated ailment, its named effects. The effect
+	 * on a wound goes on for as long as one of them does.
+	 */
+	TArray<FGameplayTag> WhatItsBlowsLeave() const;
+
+	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
+	void DrawItsCurseOn(AActor* Cursed) const;
+
+	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
+	void DrawWhatRose(AActor* Rose) const;
+
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;
 
@@ -1453,9 +1465,10 @@ public:
 	 * tags, so the row's Required Tags decide which skills it reaches.
 	 *
 	 * IT REACHES ONLY A SKILL THAT WAITS BEFORE A BLOW: a strike, a projectile
-	 * skill and a curse, the three shapes that call `WhenTheSwingConnects`. A
-	 * movement skill, a self buff, a summon, a deployable, an aura and a strike
-	 * that is held never ask, so a row naming one of them delays nothing.
+	 * skill and a curse, through `WhenTheSwingConnects`. A summon waits there
+	 * too since 2026-12-23, for its body and not for such a row. A movement
+	 * skill, a self buff, a deployable, an aura and a strike that is held never
+	 * ask, so a row naming one of them delays nothing.
 	 *
 	 * THE COST AND THE COOLDOWN ARE PAID AT THE PRESS, before the delay, because
 	 * `CommitAndBegin` has returned before the wait is asked for.

@@ -184,16 +184,16 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Greataxe_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// WHAT ANY TRAP OR GADGET SHOWS ITSELF, whatever skill it holds.
-		{TEXT("Device"), EMoment::DeviceStrikes, DeviceStrike, ESize::Body, NickBodyCm, StruckAtOnce},
-		{TEXT("Device"), EMoment::DeviceFlares, DeviceFlare, ESize::Body, NickBodyCm, 6},
-		{TEXT("Device"), EMoment::DevicePulls, DevicePull, ESize::Radius, PullRadiusCm, 6},
-		{TEXT("Device"), EMoment::DeviceWave, DeviceWave, ESize::Radius, WaveRadiusCm, 4},
-		{TEXT("Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
-		{TEXT("Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
-		{TEXT("Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
+		{TEXT("Demonic_Device"), EMoment::DeviceStrikes, DeviceStrike, ESize::Body, NickBodyCm, StruckAtOnce},
+		{TEXT("Demonic_Device"), EMoment::DeviceFlares, DeviceFlare, ESize::Body, NickBodyCm, 6},
+		{TEXT("Demonic_Device"), EMoment::DevicePulls, DevicePull, ESize::Radius, PullRadiusCm, 6},
+		{TEXT("Demonic_Device"), EMoment::DeviceWave, DeviceWave, ESize::Radius, WaveRadiusCm, 4},
+		{TEXT("Demonic_Device"), EMoment::DeviceBursts, DemonicRupture, ESize::Radius, RuptureRadiusCm, 6},
+		{TEXT("Demonic_Device"), EMoment::DeviceGives, DemonicWay, ESize::Length, WayLengthCm, 4},
+		{TEXT("Demonic_Device"), EMoment::DeviceGiven, DeviceGiven, ESize::Body, GlowBodyCm, 3},
 		// AND WHAT ANY STRIKE SHOWS that an enchantment or a node has widened.
-		{TEXT("AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 4},
-		{TEXT("AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 4},
+		{TEXT("Demonic_AnyStrike"), EMoment::HalfRound, SweepHalf, ESize::Radius, SweepRadiusCm, 4},
+		{TEXT("Demonic_AnyStrike"), EMoment::AllRound, SweepRound, ESize::Radius, SweepRadiusCm, 4},
 
 		// Burning Wrath: flames break out of the axe and the shoulders, larger for every enemy that burned near the user.
 		{TEXT("Demonic_Greataxe_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},

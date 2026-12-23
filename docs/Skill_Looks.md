@@ -175,7 +175,8 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 ## What a trap or a gadget shows
 
 A skill cast by a trap or a gadget is drawn where the device stands, and nothing of it on the player's own body, blade or hands. One look
-for every skill, in the colours of its damage type (the rows named `Device` in `CataclysmSkillVisualsDemonic.cpp`).
+for every skill of a damage type, and each damage type has its own (the rows named `Demonic_Device` in `CataclysmSkillVisualsDemonic.cpp`; a trap
+that holds a Death skill takes `Death_Device`). The table says what every type's own must show; the fire is Demonic's.
 
 | What happens | What is seen |
 |---|---|
@@ -186,10 +187,26 @@ for every skill, in the colours of its damage type (the rows named `Device` in `
 | A shockwave arms traps | A thin ring and dust run out as far as it arms; each trap it arms flares. |
 | The player places it | The body bends down and sets it on the floor with the left hand. |
 
+## When a summon, an aura, a curse and a placed device are drawn
+
+None of these strikes with a blade, so each has moments of its own (`ECataclysmVisualMoment` in `CataclysmSkillVisuals.h`). A skill of any damage
+type takes the ones its text needs.
+
+| Moment | When and where |
+|---|---|
+| `Cast` | On the user as the body does it, toward the place it is done to: a summon, a curse, an aura switched on, a trap or gadget of the skill's own put down. From a trap or a gadget, the device's flash instead. |
+| `Arrive`, or `Way` for one enemy | A summon that strikes as it rises, as wide as it strikes. It and what rises wait for the body, as every other blow does. |
+| `Rises` | On the body of each minion, trap or gadget as it arrives, one that comes later or in place of another included. |
+| `Stands` | On that body for as long as it stands. |
+| `Open`, then `Finish` | At a place the skill holds open, such as a rift, for as long as it does; and as it closes. |
+| `While` | An aura's ring, as wide as it reaches, round whoever carries it: the user, a minion, the enemy it was set on, or the place where that enemy died. One for each carrier, for as long as the aura runs. |
+| `Cursed` | On an enemy for as long as it carries what the curse laid, whoever passed it on. |
+| `Wound` | On an enemy for as long as it carries what the blow left: a burn, Necrosis, poison, a bleed, Cripple, Weaken. |
+
 ## What a widened strike and the Singularity's tree show
 
-The same for every weapon, in the colours of the damage type (the rows named `AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`; a skill may have
-a row of its own for it). The movements are the parts `Wide` and `Round` in `CataclysmSkillMovementsDemonic.cpp`.
+The same for every weapon of a damage type (the rows named `Demonic_AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`, and so for each type; a
+skill may have a row of its own for it). The movements are the parts `Wide` and `Round` in `CataclysmSkillMovementsDemonic.cpp`.
 
 | What happens | What is seen |
 |---|---|

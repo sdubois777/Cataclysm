@@ -11,7 +11,17 @@ class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
-/** How a skill breaks the ground, as it is drawn. One row a skill. */
+/** What every broken ground of one damage type is drawn with besides its own material. */
+struct FCataclysmGroundLookParts
+{
+	/** The dust as it shuts, made for a radius of 5 m. */
+	const TCHAR* Settle;
+	/** The material and the shapes of its stones, each shape one metre high. */
+	const TCHAR* RockPaint;
+	TConstArrayView<const TCHAR*> RockShapes;
+};
+
+/** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
 struct FCataclysmGroundLookRow
 {
 	/** The skill's row in the skill table. */
@@ -35,6 +45,9 @@ struct FCataclysmGroundLookRow
 
 	/** Under a line: several side by side along it, and not one as large as the whole line. */
 	bool bOneAfterAnother = false;
+
+	/** Its damage type's, filled in as the types are joined. */
+	const FCataclysmGroundLookParts* Parts = nullptr;
 };
 
 /**
@@ -108,6 +121,9 @@ private:
 	void AddRock(const FTransform& Where, float LateSeconds, float RisesCm, const FVector& ThrownAt, FRandomStream& Lot);
 	void PaintTheRocks(FName DamageType);
 	void ThrowStones(int32 Count, float RadiusCm);
+
+	/** The row it was made from, which lives as long as the program. */
+	const FCataclysmGroundLookRow* Look = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UDecalComponent> Decal;

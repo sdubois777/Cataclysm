@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Summons, auras, curses and placed devices have moments of their own to be drawn at, a summon waits for its body, and every damage type has its own looks for traps, widened strikes and broken ground
+
+**SAID FIRST.** Nobody has played it. No skill of these shapes has an effect when this is written, so nothing of it is seen in the game yet, apart
+from the wait and from Demonic's own, which look as before.
+
+**WHAT WAS WRONG** (read out of the code on 2026-12-23 by the sessions that build the Void's and Death's looks): a summon, an aura and a curse had no
+call that draws an effect of their own; a summon struck and its minions stood there at the press, before the body had moved; an effect on a wound ended
+with the burn and so never showed on an enemy that carried Necrosis or a bleed; and a trap that held a Death skill would have shown Demonic fire.
+
+**RULED by the coordinating session**: these are added once for all damage types. What was judged while building:
+- **A summon's blow and what rises wait for the strike of the body**, as a strike, a shot and a curse do. Not when a trap or a gadget casts it. A worn
+  row that delays a blow (`blow_delay_seconds`) does not reach a summon, as before.
+- **A trap or gadget that is a skill's own is still placed at the press.** Only its look is new.
+- **An aura draws one ring for each body that carries it** and keeps it while the aura runs. The pulses draw nothing of their own.
+- **A curse stays seen for as long as the enemy carries one of the things it laid**, and goes along when it is passed on.
+- **An effect on a wound stays for as long as the enemy carries one of the things the skill leaves**, and with a skill that leaves none, as long as it burns.
+- **Each damage type names its own looks** for what a trap or gadget shows, for a widened strike, and for the ground it breaks, with its dust and its
+  stones. A type without them shows none; it never borrows another's. **This replaces** the last sentence of the entry on traps and gadgets below,
+  "has one shape for every type". A Python test fails when a type has effects and not these.
+
+---
+
 ## 2026-12-23 — A strike that an enchantment or a node widens is drawn as the half or whole circle it strikes in, and the body turns with it
 
 **SAID FIRST.** Nobody has played it, and no picture of it has been looked at when this was written.

@@ -16,7 +16,8 @@ import ground_pictures  # noqa: E402
 import ground_rocks  # noqa: E402
 
 SCRIPT = (ROOT / "tools/generate_ground_looks.py").read_text(encoding="utf-8")
-PLACED = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmGroundLook.cpp").read_text(encoding="utf-8")
+#: The code that places them, and one file of rows for each damage type.
+PLACED = "".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "game/Source/Cataclysm/AbilitySystem").glob("CataclysmGroundLook*.cpp")))
 
 
 def test_the_game_places_only_what_the_script_builds():

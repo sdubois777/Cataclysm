@@ -149,7 +149,7 @@ def drawn_by_radius():
         shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
     for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', PLAYED):
         # WHAT ANY WIDENED STRIKE SHOWS is drawn as far as that reaches, 2.5 m for a sword and up to 5 m for one that hits all round.
-        no_skill = row in ("Device", "AnyStrike")
+        no_skill = row.endswith(("_Device", "_AnyStrike"))
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=") for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m and the ring's 5 m, which the effects are made at.

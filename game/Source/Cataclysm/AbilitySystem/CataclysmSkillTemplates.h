@@ -7058,6 +7058,12 @@ private:
 	 */
 	void RecordTheSkillOn(ACataclysmMinion* Minion) const;
 
+	/** Everything a use does once the body's gesture reaches its point: take, throw, open a rift, or strike and raise. */
+	void SummonAtTheBlow();
+
+	/** What is drawn at the rift for as long as it is open. */
+	TArray<TWeakObjectPtr<class UFXSystemComponent>> RiftEffects;
+
 	/** Fixed at activation: a rift does not follow the cursor. */
 	FVector RiftLocation = FVector::ZeroVector;
 
@@ -7351,6 +7357,13 @@ public:
 private:
 	/** Whether this activation took a hold, so `EndAbility` gives one back. */
 	bool bTookAReservation = false;
+
+	/** Shows a ring round whoever carries one now, and ends it round whoever no longer does. Asked at the start and after every pulse. */
+	void DrawItsRings();
+	void EndItsRings();
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<class UFXSystemComponent>>> RingsDrawn;
+	/** The ring where the enemy it was set on died. */
+	TArray<TWeakObjectPtr<class UFXSystemComponent>> RingAtAPlace;
 
 public:
 
