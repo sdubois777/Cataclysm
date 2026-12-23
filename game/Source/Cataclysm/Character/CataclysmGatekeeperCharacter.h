@@ -608,6 +608,21 @@ public:
 	static float CleavePlayRate();
 	static float CleaveDelaySeconds();
 
+	/**
+	 * When Soulfall's lob and Soul Harvest's swing strike, in seconds into their clips: when the hammer is fastest, by the rules
+	 * of `tools/measure_attack_impact.py` on the clips' own files, 2026-12-23. Until then each clip was stretched over its
+	 * wind-up, and its strike was seen 1.1 and 1.4 seconds before the blow.
+	 *
+	 * THE CLIP WAITS AND THE BLOW IS NOT MOVED: both wind-ups are exactly as long as the walk out of their area needs. Ruled
+	 * by the coordinating session, 2026-12-23.
+	 */
+	static constexpr float SoulfallStrikeSeconds = 0.252f;
+	static constexpr float SoulHarvestStrikeSeconds = 0.823f;
+
+	/** The rate a wind-up's clip plays at, and how long after the wind-up begins it starts, so that its strike meets the blow. */
+	static float WindUpPlayRate(int32 Ability);
+	static float WindUpDelaySeconds(int32 Ability);
+
 	/** Which ability's clip is waiting to start, or -1 for none. Read by tests. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PendingWindUpAbility = -1;

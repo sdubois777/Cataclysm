@@ -204,6 +204,24 @@ float ACataclysmGatekeeperCharacter::CleaveDelaySeconds()
 									 MinimumPlayRate, MaximumPlayRate);
 }
 
+float ACataclysmGatekeeperCharacter::WindUpPlayRate(int32 Ability)
+{
+	return Ability == SoulfallAbility
+		? StrikeAlignedPlayRate(SoulfallStrikeSeconds, SoulfallWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: Ability == SoulHarvestAbility
+		? StrikeAlignedPlayRate(SoulHarvestStrikeSeconds, SoulHarvestWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: CleavePlayRate();
+}
+
+float ACataclysmGatekeeperCharacter::WindUpDelaySeconds(int32 Ability)
+{
+	return Ability == SoulfallAbility
+		? StrikeAlignedDelaySeconds(SoulfallStrikeSeconds, SoulfallWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: Ability == SoulHarvestAbility
+		? StrikeAlignedDelaySeconds(SoulHarvestStrikeSeconds, SoulHarvestWindUpSeconds, MinimumPlayRate, MaximumPlayRate)
+		: CleaveDelaySeconds();
+}
+
 void ACataclysmGatekeeperCharacter::StartPendingWindUpClip()
 {
 	if (PendingWindUpAbility == INDEX_NONE)
@@ -234,13 +252,16 @@ void ACataclysmGatekeeperCharacter::StartPendingWindUpClip()
 	// the Brute came to fire on the wrong side of the pass that landed its
 	// ability. This cannot be out of order with anything.
 	const float Elapsed = World->GetTimeSeconds() - WindUpBeganAtSeconds;
-	if (Elapsed + UE_KINDA_SMALL_NUMBER < CleaveDelaySeconds())
+	if (Elapsed + UE_KINDA_SMALL_NUMBER < WindUpDelaySeconds(PendingWindUpAbility))
 	{
 		return;
 	}
 
+	const int32 Ability = PendingWindUpAbility;
 	PendingWindUpAbility = INDEX_NONE;
-	PlayOneShotAtRate(CleaveAnimation.Get(), CleavePlayRate());
+	PlayOneShotAtRate(Ability == SoulfallAbility ? SoulfallAnimation.Get()
+						  : Ability == SoulHarvestAbility ? UltimateAnimation.Get() : CleaveAnimation.Get(),
+					  WindUpPlayRate(Ability));
 }
 
 float ACataclysmGatekeeperCharacter::AttackIntervalSecondsInUse()
@@ -400,38 +421,17 @@ void ACataclysmGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 	// hammer through the player 0.73 seconds before the damage. Issue #784.
 	// StartPendingWindUpClip, from Tick, starts it once the delay has passed.
 	//
-	// THE OTHER TWO STILL START AT ONCE, and that is not an oversight: their
-	// strike moments have not been measured. Issue #526 measured the ordinary
-	// attack of all seven creatures and nothing else.
+	// AND SO DO THE OTHER TWO, since their strikes were measured on 2026-12-23: Soulfall's 0.252 seconds in and Soul Harvest's
+	// 0.823. THE PACK AUTHORS THE SECOND AS THREE CLIPS and only the release is played. Issue #779.
 	PendingWindUpAbility = INDEX_NONE;
-
-	switch (Index)
+	if (Index != DreadCleaveAbility && Index != SoulfallAbility && Index != SoulHarvestAbility)
 	{
-	case DreadCleaveAbility:
-		if (const UWorld* World = GetWorld())
-		{
-			WindUpBeganAtSeconds = World->GetTimeSeconds();
-			if (CleaveDelaySeconds() > 0.0f)
-			{
-				PendingWindUpAbility = DreadCleaveAbility;
-				return;
-			}
-		}
-		PlayOneShotAtRate(CleaveAnimation.Get(), CleavePlayRate());
 		return;
-
-	case SoulfallAbility:
-		PlayOneShot(SoulfallAnimation.Get(), SoulfallWindUpSeconds);
-		return;
-
-	case SoulHarvestAbility:
-		// THE PACK AUTHORS THIS AS THREE CLIPS and only the release is played.
-		// Issue #779.
-		PlayOneShot(UltimateAnimation.Get(), SoulHarvestWindUpSeconds);
-		return;
-
-	default:
-		return;
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		WindUpBeganAtSeconds = World->GetTimeSeconds();
+		PendingWindUpAbility = Index;
 	}
 }
 
