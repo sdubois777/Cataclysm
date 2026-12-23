@@ -204,7 +204,12 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				Outside = EnemyAt(World, Middle + Out * (Reach + 2.0f * Body + 15.0f));
 			}
 			TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, bReturns ? FVector::ZeroVector : Aim));
-			CataclysmTestWorld::RunClock(World, bMoves ? 1.6f : 1.0f);
+			// PYROCLASM'S BURNING GROUND reaches farther than its blows and first strikes a second after it is laid, so who stands outside is
+			// asked before that. NOT CHECKED: the ground Emberhurl leaves along its way, because no shot flies in a test world.
+			constexpr float BeforeTheGroundStrikes = 0.9f;
+			CataclysmTestWorld::RunClock(World, BeforeTheGroundStrikes);
+			const bool bStruckOutside = Outside && WasStruck(Outside);
+			CataclysmTestWorld::RunClock(World, (bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
 			if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 			{
 				if (ACataclysmEnemyCharacter* Struck = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f)))
@@ -216,7 +221,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				++Probed;
 				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), WasStruck(Inside));
-				TestFalse(*(What + TEXT(": and one just outside is not")), WasStruck(Outside));
+				TestFalse(*(What + TEXT(": and one just outside is not")), bStruckOutside);
 			}
 
 			for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
