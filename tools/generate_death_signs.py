@@ -294,9 +294,18 @@ return To - P;
 EARTH = AGE + """
 float2 q = P.xy / 100;
 Bent = float3(0, 0, N.z < 0 ? -1 : 1);
+float High = 1.2;
+if (Shape.z > 1.5)
+{
+    // A HEAP is the same sheet raised in the middle, a sixth as high as it is wide. It rises as it comes and falls flat as it ends.
+    float2 v = q * 1.25;
+    float In = saturate(1 - dot(v, v)), Tall = Shape.y / 6 * saturate(t / 0.18) * (1 - saturate((ClosingSeconds - Left) / ClosingSeconds * 1.6));
+    High += Tall * In * In;
+    Bent = Bent.z * normalize(float3(4 * Tall * In * v / (0.5 * Shape.xy), 1));
+}
 // WHAT THE PIXELS NEED: which kind and how narrow in one number, how far it has closed and its own number in another.
 Told = float4(See, t, floor(Shape.z + 0.5) + 0.98 * saturate(Shape.y / max(Shape.x, 1)), floor(Seed * 15) + 0.98 * saturate((ClosingSeconds - Left) / ClosingSeconds));
-return float3(q * Shape.xy * 0.5 * 1.25, 1.2) - P;
+return float3(q * Shape.xy * 0.5 * 1.25, High) - P;
 """
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
@@ -395,6 +404,14 @@ if (Kind < 0.5)
     Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.10, Hole);
     Cover = In > 0 || (In > -0.24 && C > 0.60 - 0.5 * In) ? 1 : 0;
 }
+else if (Kind > 1.5)
+{
+    // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
+    In += Gone * 1.25 - 2.5 * saturate(Gone - 0.55);
+    High = 9 * C + 5 * B;
+    Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.062, 0.049, 0.037), saturate(0.7 * C + 0.5 * B));
+    Cover = In > 0.06 || (In > -0.16 && C > 0.58) ? 1 : 0;
+}
 else
 {
     float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, At * 1.7 + (B - 0.5) * 0.16).r - 1), Crack = smoothstep(0.93, 0.985, Vein), Frost = smoothstep(0.80, 0.95, Vein) * (1 - Crack);
@@ -409,7 +426,7 @@ float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
 float3 Ax = cross(Py, Nn), Bx = cross(Nn, Px);
 float Area = dot(Px, Ax);
 Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
-Rough = Kind < 0.5 ? 0.97 : 0.75;
+Rough = Kind < 0.5 || Kind > 1.5 ? 0.97 : 0.75;
 Glow = Skins * Lift;
 return Skins;
 """

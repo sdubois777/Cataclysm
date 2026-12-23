@@ -39,6 +39,9 @@ struct CATACLYSM_API FCataclysmDeathGraves
 	static ACataclysmModelLook* Earth(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, bool bFrozen, float Seconds,
 									  const FCataclysmModelHold& Holds = {});
 
+	/** A small heap of black earth. It falls flat as it ends. */
+	static ACataclysmModelLook* Heap(const AActor& User, const FVector& At, float WideCm, float Seconds, const FCataclysmModelHold& Holds = {});
+
 	/** A torn grey banner on a rusted spear behind the shoulders of whoever carries it. */
 	static ACataclysmModelLook* BannerOn(const AActor& User, const AActor& Carrier, float Seconds);
 

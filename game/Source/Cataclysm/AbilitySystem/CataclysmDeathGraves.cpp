@@ -233,6 +233,19 @@ ACataclysmModelLook* FCataclysmDeathGraves::Earth(const AActor& User, const FVec
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Torn, 1), Holds);
 }
 
+ACataclysmModelLook* FCataclysmDeathGraves::Heap(const AActor& User, const FVector& At, float WideCm, float Seconds, const FCataclysmModelHold& Holds)
+{
+	using namespace CataclysmDeathGravesFile;
+	/** What its material raises in the middle (`EARTH` in `tools/generate_death_signs.py`). */
+	constexpr float IsAHeap = 2.0f;
+	FCataclysmModelPiece Raised = PieceOf(ESign::Earth, Seconds);
+	Raised.Stands = FTransform(At);
+	Raised.OverTheFloorCm = 0.0f;
+	Raised.LengthCm = Raised.SizeCm = WideCm;
+	Raised.Bend = IsAHeap;
+	return ACataclysmModelLook::Show(User, MakeArrayView(&Raised, 1), Holds);
+}
+
 ACataclysmModelLook* FCataclysmDeathGraves::BannerOn(const AActor& User, const AActor& Carrier, float Seconds)
 {
 	using namespace CataclysmDeathGravesFile;

@@ -96,6 +96,8 @@ def swath(burst: int, half: float, run: float, nearest: float, farthest: float, 
 STRAW = "lerp(float3(0.085, 0.078, 0.060), float3(0.230, 0.212, 0.165), rand(1.0))"
 #: Half of Grim Swath's angle of 160 degrees, and how long its blade takes: `FCataclysmDeathGraves::MowsInSeconds`.
 MOWN_HALF, MOWN_RUN = 1.3963, 0.12
+#: Straight out from the middle, for what `swath` lays over a field: the same turn as that gives each piece.
+AHEAD = f"float3(cos((0.5 - frac({NUMBER} * 0.618034)) * {2 * MOWN_HALF:.4f}), sin((0.5 - frac({NUMBER} * 0.618034)) * {2 * MOWN_HALF:.4f}), 0.0)"
 
 SYSTEMS = {
     # THE DAGGER'S. The basic cut is made for 150 cm, as the others are, and level, because the game turns it half round for a cut from the left.
@@ -241,6 +243,15 @@ SYSTEMS = {
                         grow="1.0 - 0.1 * {age}"),
         "Dust": swath(24, MOWN_HALF, MOWN_RUN, 80.0, 380.0, "14.0", "WAY * (90.0 + rand(120.0)) + float3(0.0, 0.0, 15.0 + rand(30.0))", material="MI_FX_Dust",
                       life=(0.5, 0.9), wide=(60, 105), tall=(44, 78), drag=2.4, tilt=180, colour=DUST, alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True),
+    },
+    # GRIM SWATH GOING ON AS A WAVE, 500 cm: one short piece of its low curved edge. THE GAME PLAYS IT AGAIN each few hundredths of a second where the
+    # edge has come to by then, so that it is seen where it strikes, however far that is.
+    "NS_Death_Wave_Line": {
+        "Dust": swath(26, MOWN_HALF, 0.02, 470.0, 495.0, "9.0", f"{AHEAD} * (120.0 + rand(120.0)) + float3(0.0, 0.0, 12.0 + rand(26.0))", material="MI_FX_Dust",
+                      life=(0.24, 0.46), wide=(58, 96), tall=(30, 50), drag=2.6, tilt=20, colour=DUST, alpha="0.55 * (1.0 - {age})", grow=f"0.5 + 0.6 * {EASE}", behind=True),
+        "Stalks": swath(16, MOWN_HALF, 0.02, 440.0, 495.0, "10.0 + rand(12.0)", f"{AHEAD} * (90.0 + rand(150.0)) + float3(0.0, 0.0, 50.0 + rand(90.0))", material=DROP,
+                        life=(0.32, 0.6), wide=(1.6, 3.0), tall=(16, 32), falls=-480, drag=0.9, tilt=180, spin=240, colour=STRAW, alpha="1.0 - {age} * {age} * {age} * {age}",
+                        grow="1.0 - 0.1 * {age}"),
     },
     # EXHUME'S CUT, 400 cm along X: it splits the floor from the user's feet to the enemy, and earth jumps up along the line.
     "NS_Death_Split": {
