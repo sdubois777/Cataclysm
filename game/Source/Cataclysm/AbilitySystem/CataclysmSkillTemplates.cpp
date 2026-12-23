@@ -2086,7 +2086,7 @@ int32 UCataclysmStrikeSkill::DragToTheFarthestOf(const TArray<AActor*>& Landed, 
 	int32 Dragged = 0;
 	for (AActor* Each : Others)
 	{
-		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm, Rules) ? 1 : 0;
+		Dragged += PullAndShowIt(Self, Each, There, Params.ForcedMovementDistanceCm, Rules) ? 1 : 0;
 	}
 	return Dragged;
 }
@@ -5880,7 +5880,7 @@ int32 UCataclysmProjectileSkill::PullToTheMarkedPoint()
 	}
 	for (AActor* Enemy : Caught)
 	{
-		if (UCataclysmSkillEffects::ApplyPullFrom(Self, Enemy, Destination, Params.ForcedMovementDistanceCm, Rules))
+		if (PullAndShowIt(Self, Enemy, Destination, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++PulledAtDelayStart;
 		}
@@ -7729,6 +7729,12 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	const AActor* Self = Avatar();
 	if (!Self)
 	{
+		return;
+	}
+	// ITS OWN LOOK IN PLACE OF THE BURST every skill draws.
+	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward);
 		return;
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
@@ -12166,7 +12172,7 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 		// EVERYTHING A PULL IN THIS GAME DOES, AND NO DAMAGE. A target immune to displacement is not moved; its
 		// crowd control resistance shortens the haul; a second displacement inside five seconds moves it half
 		// as far; and a pull that landed leaves it staggered for a second.
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Near, Here, GapCm - PullStandsAtCm, Rules);
+		PullAndShowIt(Self, Near, Here, GapCm - PullStandsAtCm, Rules);
 	}
 }
 
