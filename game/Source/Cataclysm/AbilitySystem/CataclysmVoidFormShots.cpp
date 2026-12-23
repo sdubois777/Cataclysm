@@ -98,13 +98,13 @@ namespace CataclysmVoidFormShots
 
 	void Holes(FStage& Stage)
 	{
-		// A DEEP ONE HALF UNDER THE WARNING'S EDGE, which must stay whole over it, and a small flat one.
+		// A DEEP ONE HALF UNDER THE WARNING'S EDGE, which must stay whole over it, and a small flat one under an enemy.
 		TArray<FCataclysmVoidFormAsk> Asks;
 		for (const bool bDeep : {true, false})
 		{
 			FCataclysmVoidFormAsk& Ask = Asks.AddDefaulted_GetRef();
 			Ask.Form = ECataclysmVoidForm::Hole;
-			Ask.At = Stage.Spot(bDeep ? FVector2D(-60.0, 130.0) : FVector2D(-170.0, -60.0));
+			Ask.At = Stage.Spot(bDeep ? FVector2D(-60.0, 130.0) : EnemiesAt[1]);
 			Ask.SizeCm = bDeep ? 220.0f : 90.0f;
 			Ask.LengthCm = bDeep ? 420.0f : 0.0f;
 			Ask.Seconds = 1.5f;

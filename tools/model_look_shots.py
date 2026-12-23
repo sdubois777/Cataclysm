@@ -1,4 +1,4 @@
-"""Show looks made of models in a dungeon room on four floors, and judge whether each is seen there.
+"""Show looks made of models in a dungeon room on five floors, and judge whether each is seen there.
 
     python tools/model_look_shots.py run <Void> <worktree root> <a new or empty folder>
     python tools/model_look_shots.py read <Void> <a folder a run filled>        # the sheets and the figures again, without the game
@@ -10,7 +10,8 @@ IT STARTS THE GAME, without sound, so run it only while holding the Unreal lock 
 script that makes the looks. The game is started once and quits by itself. Only a game this script started is ever ended by it.
 
 WHAT COMES OUT, in `<folder>/sheets`: for each floor one sheet in colour, one in grey and one small, because a look that is told apart
-only by its colour or only from near is not told apart in a fight; one film of all four floors side by side; and `figures.md`: how much of
+only by its colour or only from near is not told apart in a fight; one film of the first four floors side by side, `<floor>_near.png` with each look as large as
+in the game, cut out round its place; and `figures.md`: how much of
 the place of a look changes when it is there, in steps of brightness from 0 to 255, and what the graphics card needs.
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public.
@@ -30,7 +31,8 @@ from PIL import Image, ImageChops, ImageDraw
 
 MAP = "/Game/Maps/L_Dungeon"
 WIDTH, HEIGHT = 1920, 1080
-FLOORS = ("today", "light", "dark", "mirror")
+#: The film shows the first four.
+FLOORS = ("today", "light", "dark", "mirror", "black")
 PICTURES_A_SECOND = 30
 
 
@@ -114,6 +116,22 @@ def sheets(folder: pathlib.Path, floor: str, moments: tuple[float, ...]) -> bool
     return True
 
 
+def near(folder: pathlib.Path, floor: str, where: dict, measured_at: dict[str, float]) -> None:
+    """Each look cut out of its picture, not made smaller: this is how large it is in the game."""
+    size, there = (480, 420), [(look, at) for look, at in measured_at.items() if (floor, look) in where]
+    if not there:
+        return
+    whole = Image.new("RGB", (size[0] * 4, size[1] * -(-len(there) // 4)))
+    for number, (look, at) in enumerate(there):
+        x, y, u, v = where[floor, look]
+        left = min(max((x + u - size[0]) // 2, 0), WIDTH - size[0])
+        top = min(max((y + v - size[1]) // 2, 0), HEIGHT - size[1])
+        one = Image.open(file_at(folder, floor, at)).convert("RGB").crop((left, top, left + size[0], top + size[1]))
+        ImageDraw.Draw(one).text((10, 8), f"{floor}, {look}", fill="white", stroke_width=2, stroke_fill="black")
+        whole.paste(one, (number % 4 * size[0], number // 4 * size[1]))
+    whole.save(folder / "sheets" / f"{floor}_near.png")
+
+
 def boxes(log: str) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     """Where the game says each look stands, a little widened."""
     found = {}
@@ -142,6 +160,7 @@ def read(name: str, folder: pathlib.Path) -> int:
             print(f"{floor}: pictures are missing")
             continue
         whole += 1
+        near(folder, floor, where, kind.measured)
         before = Image.open(file_at(folder, floor, kind.before))
         for look, at in kind.measured.items():
             if (floor, look) not in where:

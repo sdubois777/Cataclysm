@@ -66,6 +66,8 @@ namespace CataclysmModelLookShots
 		{TEXT("light"), TEXT("B4B0A8"), 0.9f},
 		{TEXT("dark"), TEXT("2A2622"), 0.85f},
 		{TEXT("mirror"), TEXT("17102A"), 0.12f},
+		// THE HARD CASE FOR WHAT IS BLACK (the coordinator, 2026-12-23): it must be read by its wet edge and by its movement.
+		{TEXT("black"), TEXT("0E0C0B"), 0.85f},
 	};
 
 	TArray<FList>& Lists()

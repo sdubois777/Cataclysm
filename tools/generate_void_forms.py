@@ -200,7 +200,9 @@ float3 Back = reflect(-V, Skin);
 // roundness of what is black.
 float Up = saturate(dot(Back, normalize(float3(0.35, -0.3, 0.89))));
 float Shine = pow(Up, 70) + 0.09 * pow(Up, 9) * (0.3 + 0.7 * Deep);
-Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen;
+// AND A WET EDGE, grey and broken up by the skin, never a whole line: on a floor as black as it is nothing else shows its shape.
+float Wet = pow(Rim, 1.4) * Deep * Deep;
+Glow = Violet * Rim * Edge * (0.3 + 0.9 * Deep) + lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen + float3(0.55, 0.53, 0.62) * Wet * 0.07;
 float3 Skins = float3(0.006, 0.005, 0.008) * (0.4 + 1.2 * Deep);
 // FINE DOTS where it must be seen through.
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
@@ -314,7 +316,8 @@ Rough = Of.r;
 Spec = 0.6;
 float Up = saturate(dot(reflect(-V, Skin), normalize(float3(0.35, -0.3, 0.89))));
 float Shine = (pow(Up, 70) + 0.09 * pow(Up, 9)) * saturate(1.2 - 2 * Rough);
-Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g;
+Glow = Violet * (Of.b * 1.7 + 0.2 * Edge * pow(1 - saturate(dot(Skin, V)), 5) * Of.g) + Shine * Sheen * Of.g
+    + float3(0.55, 0.53, 0.62) * pow(1 - saturate(dot(Skin, V)), 3) * saturate(1.2 - 2 * Rough) * Of.g * 0.07;
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 ? 0 : 1;
 return Skins;
