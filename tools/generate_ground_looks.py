@@ -27,7 +27,7 @@ MESHES = "/Game/Effects/Meshes"
 FIRE = (1.0, 0.194618, 0.027321)
 NEVER = 1.0e9
 ROCK = "T_Ground_Rock"
-#: The stones, and how far each reaches at its longest, in cm: six that fly, six slabs that lay in the floor, five tall ones for a ridge.
+#: The stones, and about how far each reaches at its longest, in cm (they are broken at random, so one may be a quarter shorter): six that fly, six slabs that lay in the floor, five tall ones for a ridge.
 #: `CataclysmGroundLooksDemonic.cpp` names them.
 STONES = {"Flying_1": 11, "Flying_2": 15, "Flying_3": 20, "Flying_4": 26, "Flying_5": 33, "Flying_6": 40,
           "Slab_1": 42, "Slab_2": 60, "Slab_3": 78, "Slab_4": 100, "Slab_5": 128, "Slab_6": 158,
@@ -42,8 +42,11 @@ SCALARS = {"DepthCm": 80.0, "RadiusCm": 500.0, "BornAt": 0.0, "HotAt": 0.0, "Clo
 #: `Char` blackens the broken stone. `Stays` is what is left of the heat for as long as the ground is open, `Cools` how fast it gets there.
 #: `HotAt`: when a later blow made it hot again. `Even`: as hot at the rim as in the middle. `Shines`: how brightly the lava's shore glows.
 #: Each look: its spread, its steps, and how deep the lava stands in it that rises from its bottom, as a part of its depth; 0 is none.
-LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0}, "Bowl": {"Spread": 0.35, "Steps": 32.0}, "Crack": {"Spread": 0.1, "Steps": 20.0},
-         "Crack_2": {"Spread": 0.1, "Steps": 20.0}, "Crack_3": {"Spread": 0.1, "Steps": 20.0},
+#: FIRE SHOWS BETWEEN BREAK THE WORLD'S SLABS FOR ALL ITS 12 SECONDS, Groundbreaker's crack keeps glowing edges and Crater glowing stone below, as
+#: `docs/Skill_Looks.md` says: at the 0.14 they had until the film of 2026-12-23 all three were dark after two seconds, and at half of these a dull red.
+LOOKS = {"Pit": {"Spread": 0.12, "Steps": 32.0, "Stays": 0.65}, "Bowl": {"Spread": 0.35, "Steps": 32.0, "Stays": 0.85},
+         "Crack": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7}, "Crack_2": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
+         "Crack_3": {"Spread": 0.1, "Steps": 20.0, "Stays": 0.7},
          "Lava": {"Spread": 0.12, "Steps": 24.0, "Lava": 0.42, "Stays": 0.7, "Cools": 0.5, "Shines": 0.5},
          "Slag": {"Spread": 0.2, "Steps": 14.0, "Lava": 0.35, "Stays": 0.3, "Cools": 1.0, "Even": 1.0, "Shines": 0.0},
          "Burnt": {"Spread": 0.4, "Steps": 6.0, "Char": 0.85, "Stays": 0.34, "Cools": 0.8, "Even": 1.0}}
@@ -371,7 +374,8 @@ def stone(name: str, long: int, look) -> None:
     unreal.log(f"STONE| {name}: {made.get_num_triangles(0)} triangles, {size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} cm, from {box.min.z:.0f}")
     # A TALL ONE STANDS UP and 40 cm of it are below the floor; a slab lies, with the floor's old top at nought.
     lies_wrong = {"T": size[2] < max(size[:2]) or not -48 < box.min.z < -32, "S": size[2] > min(size[:2]) or abs(box.max.z) > 8, "F": False}
-    if not 0.85 * long < max(size) < 1.15 * long or lies_wrong[name[0]]:
+    # WIDE, for it is to find a wrong unit and not a small stone: the third is 16 cm long and not 20.
+    if not 0.7 * long < max(size) < 1.3 * long or lies_wrong[name[0]]:
         fx.stop(f"{name} is {size} and lies from {box.min} to {box.max}")
     fx.save(made)
 

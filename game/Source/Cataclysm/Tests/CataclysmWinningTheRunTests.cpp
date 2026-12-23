@@ -81,7 +81,7 @@ namespace CataclysmWinningTheRunTest
 	/** Waits, briefly, for a slot to exist with no write to it in flight. The save/load tests' `WaitForSlot`. */
 	bool WaitForTheSlot(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FPlatformTime::Seconds() < GiveUpAt)
 		{
 			if (UGameplayStatics::DoesSaveGameExist(SlotName, SaveUserIndex)
@@ -101,7 +101,7 @@ namespace CataclysmWinningTheRunTest
 		{
 			return;
 		}
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);

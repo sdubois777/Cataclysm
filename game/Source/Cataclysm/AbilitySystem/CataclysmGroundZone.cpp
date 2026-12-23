@@ -436,6 +436,17 @@ void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
 	Drawings.Reset();
 }
 
+void ACataclysmGroundZone::ShowItsFlamesAgain()
+{
+	if (ShownAs.IsEmpty() || FCataclysmSkillVisuals::IsAnySeen(ShownAs))
+	{
+		return;
+	}
+	ShownAs.Reset();
+	bIsDrawn = true;
+	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+}
+
 void ACataclysmGroundZone::Redraw()
 {
 	// GROUND THAT CAN HURT THE PLAYER IS NOT REDRAWN: its marker lasts as long as it does. See
@@ -722,6 +733,7 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 void ACataclysmGroundZone::Sweep()
 {
 	const TGuardValue<bool> Sweeping(bIsSweeping, true);
+	ShowItsFlamesAgain();
 
 	// Named Source rather than Instigator: AActor already has a member of that
 	// name, and shadowing it is an error at this project's warning level.

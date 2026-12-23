@@ -668,6 +668,10 @@ public:
 	 */
 	void ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun);
 	TArray<TWeakObjectPtr<UObject>> ShownAs;
+
+	/** Back to its flames when what it was shown as was ended to make room for a newer one: ground that hurts is always seen. ASKED AT EACH
+	 *  PULSE and not every frame. Ruled 2026-12-23. */
+	void ShowItsFlamesAgain();
 	const TCHAR* DrawnWith = nullptr;
 
 	/**

@@ -37,7 +37,8 @@ namespace CataclysmDeviceLooksTest
 {
 	constexpr float M = 100.0f;
 	const FVector DeviceAt(0.0f, 6.0f * M, 0.0f);
-	const FVector EnemyIsAt(1.4f * M, 6.8f * M, 0.0f);
+	// WITHIN A DAGGER'S REACH OF THE DEVICE, 1.5 m: a gadget does not cast at one beyond it.
+	const FVector EnemyIsAt(1.2f * M, 6.6f * M, 0.0f);
 
 	struct FCaster
 	{
@@ -199,7 +200,9 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 					const FString Each = FString::Printf(TEXT("%s: %s"), *What, One.Path);
 					const float FromPlayer = FVector::Dist2D(One.At, User.Player->GetActorLocation());
 					const float FromDevice = FVector::Dist2D(One.At, Stands);
-					bAtTheDevice |= FromDevice < 0.8f * M;
+					// OR AT THE ENEMY THAT SET IT OFF, for a trap whose slot casts round that enemy.
+					bAtTheDevice |= FromDevice < 0.8f * M
+						|| (bTrap && ACataclysmMinion::SkillTrapCastsAroundItsEnemy(Slot) && FVector::Dist2D(One.At, EnemyIsAt) < 0.8f * M);
 					switch (One.Moment)
 					{
 					case ECataclysmVisualMoment::DeviceGiven:
@@ -228,7 +231,7 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 						TestTrue(*(Each + TEXT(": THE WOUND IS ON THE SIDE OF THE DEVICE")), FVector::DotProduct(Side, ToDevice) > 0.95f);
 					}
 				}
-				TestTrue(*(What + TEXT(": SOMETHING IS DRAWN AT THE DEVICE")), bAtTheDevice);
+				TestTrue(*(What + TEXT(": SOMETHING IS DRAWN WHERE THE DEVICE CASTS IT")), bAtTheDevice);
 			}
 		}
 	}

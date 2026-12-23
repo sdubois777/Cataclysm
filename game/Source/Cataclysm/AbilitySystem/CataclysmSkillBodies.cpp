@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
@@ -215,9 +216,8 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 			Dress(*Copied);
 		}
 	}
-	Look->PlayAnimation(Plays.Clip, /*bLooping=*/false);
-	Look->SetPosition(Plays.From, /*bFireNotifies=*/false);
-	Look->SetPlayRate(Plays.Rate);
+	// THROUGH THE ONE HELPER, which refuses a clip that is only laid over another: played alone it would show the bare rest pose.
+	UCataclysmCreatureAnimInstance::PlayOneShot(Look, Plays.Clip, Plays.Rate, /*BlendInSeconds=*/0.0f, /*BlendOutSeconds=*/0.0f, Plays.From);
 	return Figure;
 }
 
