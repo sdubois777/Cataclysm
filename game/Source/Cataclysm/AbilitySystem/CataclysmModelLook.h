@@ -41,11 +41,17 @@ struct FCataclysmModelPiece
 	bool bCastsShadow = false;
 };
 
-/** What a look hangs on: a body's root component, or a bone or socket of one. Nothing when it stands on its own. */
+/** What a look hangs on: a body's root component, or a bone or socket of one. Nothing when it stands on its own. And how it parts from it. */
 struct FCataclysmModelHold
 {
 	USceneComponent* On = nullptr;
 	FName Bone;
+
+	/** How long the last part of every piece takes after `Close`. ITS MATERIALS HOLD THE SAME NUMBER. */
+	float ClosingSeconds = 0.45f;
+	/** It lets go as it begins to end, for what falls off a body and lies where it fell. By `Close` or `BreakIntoDots`, by the body's death or
+	 *  destruction, or `ClosingSeconds` before its own time is over. */
+	bool bStaysWhereItEnds = false;
 };
 
 /**
@@ -115,8 +121,6 @@ public:
 	/** How many of a model are drawn. Read by tests. */
 	int32 CountOf(const TCHAR* Model) const;
 
-	/** How long the last part of every piece takes after `Close`. The materials hold the same number. */
-	static constexpr float ClosingSeconds = 0.45f;
 	/** What a material reads of each piece, in this order: late, seconds, its own number, length, size, bend, see through. */
 	static constexpr int32 NumbersEach = 7;
 	/** The world's time at which the look was made, and the one at which it began to close: scalar parameters of the materials. */
@@ -126,6 +130,8 @@ public:
 private:
 	UInstancedStaticMeshComponent* PartFor(UStaticMesh& Model, UMaterialInterface& Material, bool bCastsShadow);
 	void AskWhatItHangsOn();
+	/** From now on it stays where it is, if it was made to. */
+	void LetGo();
 	/** Tells the pieces how far they have grown and dissolved by now. */
 	void Step();
 	void BeginToStep();
@@ -156,7 +162,10 @@ private:
 	/** Whether that body was dead when the look was hung on it: such a one ends only when the body goes. */
 	bool bHungOnTheDead = false;
 	bool bEnding = false;
+	float ClosingSeconds = 0.45f;
+	bool bStaysWhereItEnds = false;
 
 	FTimerHandle Asking;
+	FTimerHandle LettingGo;
 	FTimerHandle Stepping;
 };

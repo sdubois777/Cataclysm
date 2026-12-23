@@ -98,7 +98,7 @@ bool FCataclysmVoidFormStaysTest::RunTest(const FString&)
 	TestTrue(TEXT("and looks up at the camera"), Slit.GetUnitAxis(EAxis::Y).Z > 0.7);
 	Shown->Close();
 	TestTrue(TEXT("closed"), Shown->IsEnding());
-	TestEqual(TEXT("it is gone when its last part has played"), Shown->GetLifeSpan(), ACataclysmModelLook::ClosingSeconds, 0.001f);
+	TestEqual(TEXT("it is gone when its last part has played"), Shown->GetLifeSpan(), FCataclysmModelHold().ClosingSeconds, 0.001f);
 	return true;
 }
 
