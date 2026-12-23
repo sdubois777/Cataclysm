@@ -244,7 +244,7 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 		// count as playing for one more step.
 		OneShotEndsAtSeconds = 0.0f;
 	}
-	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
+	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
 	{
 		return;

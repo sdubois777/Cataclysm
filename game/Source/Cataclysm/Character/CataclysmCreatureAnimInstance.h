@@ -95,6 +95,18 @@ public:
 	 */
 	static constexpr float DefaultBlendSeconds = 0.15f;
 
+	/**
+	 * How long a new loop takes to come up out of the pose before it. Nought, a cut, for every creature but the Voidling in
+	 * its own body, whose loops were made to be blended.
+	 */
+	float LoopBlendSeconds = 0.0f;
+
+	/**
+	 * Lets the rows of tentacle bones on its back stay behind when the creature turns, starts
+	 * and stops, and swing past when it does no longer. Drawing only. See `FCataclysmTrailingBones`.
+	 */
+	bool bTentaclesTrail = false;
+
 	/** The clip under the slot, its rate, whether it loops, and its time as of the last animation update. */
 	UAnimSequence* GetLoopClip() const { return LoopClip; }
 	float GetLoopRate() const { return LoopRate; }

@@ -46,4 +46,28 @@ def test_the_bodies_the_game_names_are_the_ones_the_import_makes() -> None:
     script = (ROOT / "tools" / "models" / "voidling_import.py").read_text(encoding="utf-8")
     seeds = re.search(r'"CATACLYSM_MODEL_SEEDS", "([\d ]+)"', script).group(1).split()
     assert re.findall(r"SK_Voidling_(\d)\.", VOIDLING) == seeds
-    assert 'HERE = "/Game/ParagonMade/Voidling"' in script and "/Game/ParagonMade/Voidling/Clips" in VOIDLING
+    assert 'HERE = "/Game/Creatures/Voidling"' in script and "/Game/Creatures/Voidling/Clips" in VOIDLING
+
+
+def test_every_movement_the_game_names_is_one_the_script_makes() -> None:
+    np = pytest.importorskip("numpy")
+    sys.path.insert(0, str(ROOT / "tools" / "models"))
+    import voidling_rig
+
+    own = VOIDLING[VOIDLING.index("ChooseItsOwnBody(int32 Which)\n"):VOIDLING.index("void ACataclysmVoidlingCharacter::StepItsOwnRules")]
+    clinging = (CHARACTER / "CataclysmClingingVoidlings.cpp").read_text(encoding="utf-8")
+    named = set(re.findall(r'TEXT\("([A-Z]\w+)"\)', own)) | set(re.findall(r'TEXT\("(Cling\w*)"\)', clinging))
+    assert named == set(voidling_rig.CLIPS)
+    # WHAT THE GAME DIVIDES ITS SPEED BY is what the run was made with, or the hands and feet would slide.
+    assert np.isclose(voidling_rig.RUN_SPEED * voidling_rig.SIZE_IN_GAME, 650.0)
+
+
+def test_each_rake_strikes_when_the_blow_falls() -> None:
+    pytest.importorskip("numpy")
+    sys.path.insert(0, str(ROOT / "tools" / "models"))
+    import voidling_rig
+
+    imp = (CHARACTER / "CataclysmImpCharacter.h").read_text(encoding="utf-8")
+    a, d, e = (float(re.search(rf"Rend{k}StrikeSeconds = ([\d.]+)f", imp).group(1)) for k in "ADE")
+    middle = (a + d + e) / 3
+    assert [strike for strike, _ in voidling_rig.RAKES] == pytest.approx([a, middle, middle, d, e], abs=0.001)

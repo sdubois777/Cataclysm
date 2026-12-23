@@ -1,11 +1,7 @@
-"""The scripts that make the game's own models: what they promise about the shapes, without Blender.
-
-The Voidling is built here on made-up joints, because the real ones come from a bought pack's skeleton and stay outside git.
-"""
+"""The scripts that make the game's own models: what they promise about the shapes, without Blender."""
 
 from __future__ import annotations
 
-import json
 import pathlib
 import sys
 
@@ -18,20 +14,10 @@ import pieces  # noqa: E402
 import voidling  # noqa: E402
 from field import Ball, Cone, Field, bone_weights, keep_most  # noqa: E402
 
-ONE_SIDE = {
-    "clavicle": (2, 5, 128), "upperarm": (32, 5, 123), "lowerarm": (45, 6, 98), "hand": (55, -5, 65), "index_01": (55, -14, 53),
-    "middle_01": (57, -10, 53), "ring_01": (60, -5, 53), "pinky_01": (60, 0, 53), "thumb_01": (49, -12, 61),
-    "thigh": (8, -1, 83), "calf": (14, -1, 47), "foot": (14, 4, 8), "ball": (16, 0, 0),
-}
-MIDDLE = {"pelvis": (0, -2, 81), "spine_01": (0, -1, 91), "spine_02": (0, -1, 101), "spine_03": (0, 0, 113), "neck_01": (0, 0, 133), "head": (0, -3, 139)}
-
 
 @pytest.fixture(scope="module")
 def joints():
-    out = {name: np.array(place, float) for name, place in MIDDLE.items()}
-    for name, (x, y, z) in ONE_SIDE.items():
-        out[f"{name}_l"], out[f"{name}_r"] = np.array((x, y, z), float), np.array((-x, y, z), float)
-    return out
+    return voidling.joints()
 
 
 @pytest.fixture(scope="module")
@@ -68,13 +54,6 @@ def test_the_same_seed_gives_the_same_voidling_and_another_seed_another(joints, 
 
 def test_the_skin_is_the_same_each_time(joints, body):
     assert np.array_equal(voidling.skin(joints).d, body.d)
-
-
-def test_nothing_hangs_on_a_bone_the_body_has_not(tmp_path):
-    rows = [{"name": "hand_l", "pos": [55, 5, 65], "in_body": True}, {"name": "index_02_l", "pos": [54, 14, 47], "in_body": False}]
-    (tmp_path / "joints.json").write_text(json.dumps(rows))
-    found = voidling.joints_from(tmp_path / "joints.json")
-    assert set(found) == {"hand_l", "more/index_02_l"} and tuple(found["hand_l"]) == (55, -5, 65)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

@@ -13,6 +13,131 @@ const FName UCataclysmCreatureAnimInstance::SlotName(TEXT("DefaultSlot"));
 int32 UCataclysmCreatureAnimInstance::AdditiveClipsRefused = 0;
 
 /**
+ * THE ROWS OF TENTACLE BONES THAT STAY BEHIND: `back_<row>_<1 to 3>`, the names `tools/models/voidling_rig.py` gives them. A
+ * clip says how the tentacles are held; only the game knows how the creature turns, starts and stops. Each of the three
+ * bones of a row is a spring of its own, slower the further out it is, and none is damped enough to stop at once: a quick
+ * turn leaves them behind and they swing past when it ends. All rows share the three springs.
+ */
+struct FCataclysmTrailingBones
+{
+	static constexpr int32 Joints = 3;
+
+	/** How far a turn of a degree a second leaves a bone behind, in degrees, and a push of a cm a second a second. */
+	static constexpr float BehindPerTurn = 0.055f;
+	static constexpr float BehindPerPush = 0.010f;
+	static constexpr float MostDegrees = 32.0f;
+	/** Swings a second of the first bone and of the last, and how much each swing keeps. */
+	static constexpr float FirstSwings = 2.7f;
+	static constexpr float LastSwings = 1.7f;
+	static constexpr float Damping = 0.32f;
+	/** A creature put elsewhere did not run there. */
+	static constexpr float PutElsewhereCm = 200.0f;
+
+	/** On the game thread: how the mesh turned and was pushed since the last frame, as the mesh itself sees it. */
+	void Watch(const FTransform& Now, float Seconds)
+	{
+		if (Seconds <= UE_SMALL_NUMBER)
+		{
+			return;
+		}
+		const FVector Moved = Now.GetLocation() - Last.GetLocation();
+		const FVector Velocity = Now.InverseTransformVectorNoScale(Moved / Seconds);
+		if (!bWatching || Moved.Size() > PutElsewhereCm)
+		{
+			TurnRate = 0.0f;
+			Push = 0.0f;
+			LastForward = bWatching ? 0.0f : Velocity.Y;
+			bWatching = true;
+		}
+		else
+		{
+			TurnRate = FMath::FindDeltaAngleDegrees(Last.Rotator().Yaw, Now.Rotator().Yaw) / Seconds;
+			Push = (Velocity.Y - LastForward) / Seconds;
+			LastForward = Velocity.Y;
+		}
+		Last = Now;
+	}
+
+	void Step(float Seconds)
+	{
+		const FVector2f Wanted(FMath::Clamp(-TurnRate * BehindPerTurn, -MostDegrees, MostDegrees),
+							   FMath::Clamp(Push * BehindPerPush, -MostDegrees, MostDegrees));
+		// IN SHORT STEPS, or a slow frame would throw the springs about.
+		for (float Left = FMath::Min(Seconds, 0.1f); Left > UE_SMALL_NUMBER; Left -= 1.0f / 120.0f)
+		{
+			const float Step = FMath::Min(Left, 1.0f / 120.0f);
+			for (int32 Joint = 0; Joint < Joints; ++Joint)
+			{
+				const float Swings = FMath::Lerp(FirstSwings, LastSwings, Joint / float(Joints - 1)) * UE_TWO_PI;
+				Speed[Joint] += (Swings * Swings * (Wanted - Behind[Joint]) - 2.0f * Damping * Swings * Speed[Joint]) * Step;
+				Behind[Joint] += Speed[Joint] * Step;
+			}
+		}
+	}
+
+	/** Turns the rows in `Pose`, whose bones hold their own turns within the bone above. */
+	void Turn(FCompactPose& Pose)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		if (Bones.GetSerialNumber() != FoundIn)
+		{
+			FoundIn = Bones.GetSerialNumber();
+			Rows.Reset();
+			for (int32 Row = 1;; ++Row)
+			{
+				TStaticArray<FCompactPoseBoneIndex, Joints> Found(InPlace, FCompactPoseBoneIndex(INDEX_NONE));
+				for (int32 Joint = 0; Joint < Joints; ++Joint)
+				{
+					const FName Name(*FString::Printf(TEXT("back_%d_%d"), Row, Joint + 1));
+					const int32 Index = Bones.GetPoseBoneIndexForBoneName(Name);
+					Found[Joint] = Index == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE)
+													   : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+				}
+				if (Found[0] == INDEX_NONE)
+				{
+					break;
+				}
+				Rows.Add(Found);
+			}
+		}
+		if (Rows.IsEmpty())
+		{
+			return;
+		}
+		FQuat Above = FQuat::Identity;
+		for (FCompactPoseBoneIndex Bone = Pose.GetParentBoneIndex(Rows[0][0]); Bone != INDEX_NONE;
+			 Bone = Pose.GetParentBoneIndex(Bone))
+		{
+			Above = Pose[Bone].GetRotation() * Above;
+		}
+		for (const TStaticArray<FCompactPoseBoneIndex, Joints>& Row : Rows)
+		{
+			FQuat Over = Above;
+			for (int32 Joint = 0; Joint < Joints && Row[Joint] != INDEX_NONE; ++Joint)
+			{
+				// THE MESH'S FRONT IS +Y, so a turn about +X leans what stands up to the back.
+				const FQuat More = FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Behind[Joint].X))
+					* FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Behind[Joint].Y));
+				const FQuat Whole = (More * Over * Pose[Row[Joint]].GetRotation()).GetNormalized();
+				Pose[Row[Joint]].SetRotation((Over.Inverse() * Whole).GetNormalized());
+				Over = Whole;
+			}
+		}
+	}
+
+private:
+	FTransform Last;
+	bool bWatching = false;
+	float LastForward = 0.0f;
+	float TurnRate = 0.0f;
+	float Push = 0.0f;
+	TStaticArray<FVector2f, Joints> Behind{InPlace, FVector2f::ZeroVector};
+	TStaticArray<FVector2f, Joints> Speed{InPlace, FVector2f::ZeroVector};
+	uint16 FoundIn = 0;
+	TArray<TStaticArray<FCompactPoseBoneIndex, Joints>> Rows;
+};
+
+/**
  * The worker-thread half. It does what an animation graph of "sequence player -> Slot -> output" would, with no graph:
  * `UpdateAnimationNode` keeps the slot registered and its weight current and ticks the loop; `Evaluate` evaluates the
  * loop and, while a montage plays in the slot, passes it to `SlotEvaluatePose` as the source pose.
@@ -37,6 +162,14 @@ protected:
 			LoopTime = 0.0f;
 			DeltaTimeRecord = FDeltaTimeRecord();
 			MarkerTickRecord.Reset();
+			BlendFrom = LastLoopPose;
+			BlendLeft = BlendFrom.IsEmpty() ? 0.0f : Instance->LoopBlendSeconds;
+		}
+		BlendSeconds = Instance->LoopBlendSeconds;
+		bTentaclesTrail = Instance->bTentaclesTrail;
+		if (bTentaclesTrail && InAnimInstance->GetSkelMeshComponent())
+		{
+			Tentacles.Watch(InAnimInstance->GetSkelMeshComponent()->GetComponentTransform(), DeltaSeconds);
 		}
 	}
 
@@ -52,6 +185,12 @@ protected:
 		GetSlotWeight(UCataclysmCreatureAnimInstance::SlotName, SlotNodeWeight, SourceWeight, TotalNodeWeight);
 		UpdateSlotNodeWeight(UCataclysmCreatureAnimInstance::SlotName, SlotNodeWeight, InContext.GetFinalBlendWeight());
 
+		BlendLeft = FMath::Max(0.0f, BlendLeft - InContext.GetDeltaTime());
+		if (bTentaclesTrail)
+		{
+			Tentacles.Step(InContext.GetDeltaTime());
+		}
+
 		// THE LOOP, TICKED AS THE ENGINE'S SINGLE-NODE PLAYER TICKS A SEQUENCE: through a tick record, which advances
 		// its time, wraps or holds it, and fires its notifies.
 		if (Loop)
@@ -66,11 +205,21 @@ protected:
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
+		EvaluateLoopAndSlot(Output);
+		if (bTentaclesTrail)
+		{
+			Tentacles.Turn(Output.Pose);
+		}
+		return true;
+	}
+
+	void EvaluateLoopAndSlot(FPoseContext& Output)
+	{
 		// NO MONTAGE IN THE SLOT: the loop alone, as the slot node passes its source through.
 		if (SlotNodeWeight <= ZERO_ANIMWEIGHT_THRESH)
 		{
 			EvaluateLoop(Output);
-			return true;
+			return;
 		}
 
 		FPoseContext SourceContext(Output);
@@ -86,7 +235,6 @@ protected:
 		FAnimationPoseData OutputPoseData(Output);
 		SlotEvaluatePose(UCataclysmCreatureAnimInstance::SlotName, SourcePoseData, SourceWeight, OutputPoseData,
 						 SlotNodeWeight, TotalNodeWeight);
-		return true;
 	}
 
 	virtual void PostUpdate(UAnimInstance* InAnimInstance) const override
@@ -97,7 +245,7 @@ protected:
 
 private:
 	/** The loop's pose; the reference pose with none, as a creature with no clip stands. Never additive (refused). */
-	void EvaluateLoop(FPoseContext& Output) const
+	void EvaluateLoop(FPoseContext& Output)
 	{
 		if (!Loop)
 		{
@@ -108,6 +256,25 @@ private:
 		const FAnimExtractContext Extraction(static_cast<double>(LoopTime), Loop->bEnableRootMotion, DeltaTimeRecord,
 											 bLoopLooping);
 		Loop->GetAnimationPose(PoseData, Extraction);
+		if (BlendSeconds <= 0.0f)
+		{
+			return;
+		}
+		// THE POSE BEFORE THE NEW LOOP BEGAN fades out of it. A mesh that changed how many bones it needs cuts instead.
+		const int32 Count = Output.Pose.GetNumBones();
+		if (BlendLeft > 0.0f && BlendFrom.Num() == Count)
+		{
+			const float Share = FMath::SmoothStep(0.0f, 1.0f, BlendLeft / BlendSeconds);
+			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+			{
+				Output.Pose[Bone].BlendWith(BlendFrom[Bone.GetInt()], Share);
+			}
+		}
+		LastLoopPose.SetNumUninitialized(Count);
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			LastLoopPose[Bone.GetInt()] = Output.Pose[Bone];
+		}
 	}
 
 	UAnimSequence* Loop = nullptr;
@@ -117,6 +284,15 @@ private:
 	float LoopTime = 0.0f;
 	FDeltaTimeRecord DeltaTimeRecord;
 	FMarkerTickRecord MarkerTickRecord;
+
+	/** The loop's pose as last drawn, kept only for a creature whose loops blend, and the one a new loop fades out of. */
+	TArray<FTransform> LastLoopPose;
+	TArray<FTransform> BlendFrom;
+	float BlendSeconds = 0.0f;
+	float BlendLeft = 0.0f;
+
+	bool bTentaclesTrail = false;
+	FCataclysmTrailingBones Tentacles;
 
 	FGraphTraversalCounter SlotRegistration;
 	float SlotNodeWeight = 0.0f;

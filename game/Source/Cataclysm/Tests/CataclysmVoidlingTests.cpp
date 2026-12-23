@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -40,6 +41,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Interface/CataclysmOffScreenArrow.h"
@@ -1074,6 +1076,138 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingBodyTest, "Cataclysm.Voidling.ItWearsT
 	for (const TObjectPtr<UAnimSequence>& Clip : Voidling->HitReactionAnimations)
 	{
 		TestNotNull(TEXT("each hit reaction loaded"), Clip.Get());
+	}
+	return true;
+}
+
+/**
+ * THOSE THAT CLING ARE SEEN ON THE PLAYER, as many as the dungeon counts and never more than five: one springs and then
+ * holds; a sixth takes a place and the count stays five; a light makes all let go, and they are gone after they have fallen
+ * apart; and when the count goes to nought without a light, as when a floor ends, they are gone at once. A count that
+ * nobody sprang for, a loaded save's, is shown at once.
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSeenClingingTest, "Cataclysm.Voidling.AsManyAreSeenOnThePlayerAsCling")
+{
+	using namespace CataclysmVoidlingTest;
+	IConsoleVariable* OwnBodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+	if (!TestNotNull(TEXT("the switch for the bodies of our own"), OwnBodies))
+	{
+		return false;
+	}
+	const int32 Was = OwnBodies->GetInt();
+	OwnBodies->SetWithCurrentPriority(1);
+	ON_SCOPE_EXIT { OwnBodies->SetWithCurrentPriority(Was); };
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	UCataclysmClingingVoidlings* Seen = Scene.Player->ClingingVoidlings;
+	if (!TestNotNull(TEXT("what draws them"), Seen))
+	{
+		return false;
+	}
+	const auto Follow = [&Scene, Seen](float Seconds)
+	{
+		for (float Left = Seconds; Left > 0.0f; Left -= 0.05f)
+		{
+			Seen->Follow(Scene.Mode->VoidParasiteStacksHeld(), 0.05f);
+		}
+	};
+	if (!Voidling_t::LoadOwnClip(TEXT("Cling")) || !Scene.Player->GetMesh()->GetSkeletalMeshAsset())
+	{
+		if (!Scene.LetThemCling(*this, 1))
+		{
+			return false;
+		}
+		Follow(0.1f);
+		TestEqual(TEXT("without the body's files nothing is drawn"), Seen->Holding(), 0);
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Voidling's own body or the player's is not installed, so what was checked is that one clings by the rule "
+				 "and nothing is drawn; the drawn bodies were not."));
+		return true;
+	}
+
+	if (!Scene.LetThemCling(*this, 1))
+	{
+		return false;
+	}
+	Follow(0.05f);
+	TestEqual(TEXT("**one that clings is seen at once**"), Seen->Holding(), 1);
+	if (!Scene.LetThemCling(*this, 4))
+	{
+		return false;
+	}
+	Follow(0.5f);
+	TestEqual(TEXT("**and five when five cling**"), Seen->Holding(), 5);
+	Scene.OneOfTheFloors(100.0f);
+	Scene.Beat();
+	TestEqual(TEXT("a sixth leaves the count at five"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+	Follow(0.5f);
+	TestEqual(TEXT("**and five are seen**"), Seen->Holding(), 5);
+
+	Scene.Mode->TakeTheVoidlingsOff(TEXT("a test's light"));
+	Follow(0.05f);
+	TestEqual(TEXT("**in a light none holds**"), Seen->Holding(), 0);
+	TestEqual(TEXT("and all five let go"), Seen->Falling(), 5);
+	Follow(UCataclysmClingingVoidlings::LetGoSeconds + UCataclysmClingingVoidlings::FallsApartSeconds + 0.2f);
+	TestEqual(TEXT("and are gone once they have fallen apart"), Seen->Falling(), 0);
+
+	Seen->Follow(3, 0.05f);
+	TestEqual(TEXT("**three that nobody saw spring hold at once, after a loaded save**"), Seen->Holding(), 3);
+	Seen->Follow(0, 0.05f);
+	TestEqual(TEXT("**and with no light they are gone at once**"), Seen->Holding() + Seen->Falling(), 0);
+	return true;
+}
+
+/** ITS OWN BODY HAS ITS OWN MOVEMENTS, every one of them installed, and each swipe is as long as today's. */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingOwnMovementsTest, "Cataclysm.Voidling.ItsOwnBodyHasItsOwnMovements")
+{
+	using namespace CataclysmVoidlingTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasNotBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	Voidling_t* Voidling = SpawnVoidlingAt(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("a voidling"), Voidling))
+	{
+		return false;
+	}
+	TestFalse(TEXT("it wears none of its own until one is chosen"), Voidling->IsInItsOwnBody());
+	if (!Voidling->ChooseItsOwnBody(0))
+	{
+		TestFalse(TEXT("and none when the files are absent"), Voidling->IsInItsOwnBody());
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Voidling's own body is not installed; its movements were not checked."));
+		return true;
+	}
+	TestTrue(TEXT("it is dressed"), Voidling->ResolveBody(/*bIncludeAnimation=*/true));
+	TestNotNull(TEXT("it stands"), Voidling->IdleAnimation.Get());
+	TestNotNull(TEXT("it runs"), Voidling->JogAnimation.Get());
+	TestEqual(TEXT("five swipes"), Voidling->SwingAnimations.Num(), 5);
+	for (const TObjectPtr<UAnimSequence>& Clip : Voidling->SwingAnimations)
+	{
+		if (TestNotNull(TEXT("each installed"), Clip.Get()))
+		{
+			TestEqual(TEXT("0.8 s long, as today's"), Clip->GetPlayLength(), 0.8f, 0.01f);
+		}
+	}
+	TestEqual(TEXT("three deaths"), Voidling->DeathAnimations.Num(), 3);
+	TestEqual(TEXT("four hit reactions"), Voidling->HitReactionAnimations.Num(), 4);
+	for (const TObjectPtr<UAnimSequence>& Clip : Voidling->DeathAnimations)
+	{
+		TestNotNull(TEXT("each death installed"), Clip.Get());
+	}
+	for (const TObjectPtr<UAnimSequence>& Clip : Voidling->HitReactionAnimations)
+	{
+		TestNotNull(TEXT("each hit reaction installed"), Clip.Get());
+	}
+	for (const TCHAR* Name : {TEXT("Climb"), TEXT("Stunned"), TEXT("Down"), TEXT("Dragged"), TEXT("Run_Afraid"),
+							  TEXT("Cling_Spring"), TEXT("Cling"), TEXT("Cling_LetGo")})
+	{
+		TestNotNull(FString::Printf(TEXT("%s is installed"), Name), Voidling_t::LoadOwnClip(Name));
 	}
 	return true;
 }

@@ -1,31 +1,24 @@
-"""Brings the Voidling's own bodies into the game's files. Run inside the Unreal editor, by `tools/run_editor_python.py`.
+"""Brings the Voidling's own bodies and movements into the game's files. Run inside the Unreal editor, by `tools/run_editor_python.py`.
 
-It reads the folder named by the environment variable `CATACLYSM_MODEL_FOLDER`, which `voidling_game.py` and
-`voidling_export.py` filled, and writes everything into `/Game/ParagonMade/Voidling`. THAT FOLDER IS NOT IN GIT AND MUST NOT
-BE: the bodies hang on the pack's skeleton and the clips are the pack's, with one bone turned.
+It reads the folder named by the environment variable `CATACLYSM_MODEL_FOLDER`, which `voidling_game.py bake` and
+`voidling_export.py fbx` and `clips` filled, and writes everything into `/Game/Creatures/Voidling`. NOTHING OF IT COMES FROM AN
+ART PACK: the bodies, their skeleton and every movement are made by the scripts beside this one.
 
-WHAT IT MAKES: the three pictures; one material; the bodies, on the skeleton of today's body, with that body's physics
-parts and two simpler levels for the distance; and a copy of each of today's clips in which the head is tipped, so that the
-mouth, whose upper lip hangs on the head and whose lower lip on the neck, is nearly shut while the creature stands or runs,
-opens as it strikes, and falls open as it dies.
+WHAT IT MAKES: the three pictures; two materials, the second for one that has let go of the player and falls apart; the bodies
+with two simpler levels for the distance, on one skeleton with one set of physics parts; and the movements in `Clips`.
 """
 
-import math
+import json
 import os
+import pathlib
 
 import unreal
 
 FOLDER = os.environ["CATACLYSM_MODEL_FOLDER"].replace("\\", "/")
 SEEDS = [int(n) for n in os.environ.get("CATACLYSM_MODEL_SEEDS", "1 2 3 4 5 6 7 8").split()]
-PACK = "/Game/ParagonMinions/Characters/Minions/"
-TODAY = PACK + "Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk"
-SKELETON = PACK + "Down_Minions/Meshes/Minion_Lane_Core_Skeleton"
-CLIPS = PACK + "Down_Minions/Animations/Melee/"
-HERE = "/Game/ParagonMade/Voidling"
-#: How far the head is tipped, in degrees: below nought the mouth shuts, above it opens.
-SHUT, STANDING, OPEN = -24.0, -10.0, 26.0
-#: When each swing strikes, as a share of its 0.8 seconds (`CataclysmImpCharacter.h`). The mouth is widest just before it.
-STRIKES = {"Attack_A_SetA": 0.30, "Attack_B_SetA": 0.345, "Attack_C_SetA": 0.345, "Attack_D_SetA": 0.35, "Attack_E_SetA": 0.385}
+HERE = "/Game/Creatures/Voidling"
+#: Later than any game lasts, in seconds: the moment of a death that has not happened.
+NEVER = 1000000.0
 
 assets = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -36,16 +29,16 @@ def say(text):
     unreal.log(f"VOIDLING IMPORT: {text}")
 
 
-def bring(source, name, options=None, factory=None):
+def bring(source, name, options=None, factory=None, folder=HERE):
     task = unreal.AssetImportTask()
-    task.filename, task.destination_path, task.destination_name = source, HERE, name
+    task.filename, task.destination_path, task.destination_name = source, folder, name
     task.automated = task.replace_existing = task.save = True
     if options:
         task.options = options
     if factory:
         task.factory = factory
     tools.import_asset_tasks([task])
-    made = unreal.load_asset(f"{HERE}/{name}")
+    made = unreal.load_asset(f"{folder}/{name}")
     if not made:
         raise RuntimeError(f"{source} was not imported")
     return made
@@ -63,12 +56,15 @@ def pictures(thing="voidling", title="Voidling"):
     return out
 
 
-def material(made, title="Voidling", moves=5.0, tones=True):
+def material(made, title="Voidling", moves=5.0, tones=True, dries=False):
+    """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart."""
     path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
     m = tools.create_asset(f"M_{title}", HERE, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property("used_with_skeletal_mesh", title == "Voidling")
+    m.set_editor_property("used_with_skeletal_mesh", title.startswith("Voidling"))
+    if dries:
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
 
     def node(kind, **settings):
         one = edit.create_material_expression(m, getattr(unreal, f"MaterialExpression{kind}"), -600, 0)
@@ -92,6 +88,20 @@ def material(made, title="Voidling", moves=5.0, tones=True):
     def picture(name, kind):
         return node("TextureSample", texture=made[name], sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
 
+    clock = node("Time")
+
+    def since(name, seconds, after=0.0):
+        """0 before the moment `name`, and 1 from `seconds` after it on."""
+        gone = two("Subtract", clock, node("ScalarParameter", parameter_name=name, default_value=NEVER))
+        share = node("Saturate")
+        link(two("Divide", two("Subtract", gone, number(after)), number(seconds)), "", share, "")
+        return share
+
+    def less(one):
+        rest_ = node("OneMinus")
+        link(one, "", rest_, "")
+        return rest_
+
     colour, normal, rest = picture("colour", "COLOR"), picture("normal", "NORMAL"), picture("rough_shade_glow", "MASKS")
     into = unreal.MaterialProperty
     shade = node("LinearInterpolate", const_a=0.35, const_b=1.0)
@@ -104,17 +114,41 @@ def material(made, title="Voidling", moves=5.0, tones=True):
         link(node("Constant3Vector", constant=unreal.LinearColor(1.40, 1.25, 1.10, 1.0)), "", tint, "B")
         link(node("VertexColor"), "B", tint, "Alpha")
         skin = two("Multiply", skin, tint)
+    rough, rough_pin = rest, "R"
+    if dries:
+        grey = since("DriedAt", 0.45)
+        dry = node("LinearInterpolate")
+        link(skin, "", dry, "A")
+        link(two("Multiply", node("Constant3Vector", constant=unreal.LinearColor(0.20, 0.19, 0.18, 1.0)), shade), "", dry, "B")
+        link(grey, "", dry, "Alpha")
+        skin = dry
+        dull = node("LinearInterpolate", const_b=0.97)
+        link(rest, "R", dull, "A")
+        link(grey, "", dull, "Alpha")
+        rough, rough_pin = dull, ""
+        # IT FALLS APART IN LUMPS once it lies still, so the lumps are looked for where they are on the body.
+        inside = node("TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                      transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        link(node("WorldPosition"), "", inside, "")
+        lumps = node("Noise", scale=0.16, levels=3, output_min=0.0, output_max=1.0)
+        link(inside, "", lumps, "Position")
+        left = two("Subtract", two("Add", lumps, number(0.5)), two("Multiply", since("DriedAt", 1.0, 0.75), number(1.2)))
+        edit.connect_material_property(left, "", into.MP_OPACITY_MASK)
     edit.connect_material_property(skin, "", into.MP_BASE_COLOR)
     edit.connect_material_property(normal, "RGB", into.MP_NORMAL)
-    edit.connect_material_property(rest, "R", into.MP_ROUGHNESS)
+    edit.connect_material_property(rough, rough_pin, into.MP_ROUGHNESS)
     edit.connect_material_property(rest, "G", into.MP_AMBIENT_OCCLUSION)
     violet = node("Constant3Vector", constant=unreal.LinearColor(0.36, 0.09, 1.0, 1.0))
     glow = node("ScalarParameter", parameter_name="Glow", default_value=6.0)
+    # THE LIGHT GOES OUT when it dies, and when it dries.
+    glow = two("Multiply", glow, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 0.7)))
     edit.connect_material_property(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.
-    corner, clock = node("VertexColor"), node("Time")
+    corner = node("VertexColor")
     sway = node("ScalarParameter", parameter_name="Sway", default_value=moves)
+    if title.startswith("Voidling"):
+        sway = two("Multiply", sway, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 1.6)))
 
     def wave(speed, share):
         begins = two("Multiply", corner, number(share), "G")
@@ -130,10 +164,12 @@ def material(made, title="Voidling", moves=5.0, tones=True):
     return m
 
 
-def body(seed, wears, skeleton, today):
+def body(seed, wears, skeleton, parts):
+    """One body. The first makes the skeleton and the physics parts, and the others are given them."""
     ui = unreal.FbxImportUI()
     ui.import_as_skeletal = ui.import_mesh = True
-    ui.import_animations = ui.import_materials = ui.import_textures = ui.create_physics_asset = False
+    ui.import_animations = ui.import_materials = ui.import_textures = False
+    ui.create_physics_asset = parts is None
     ui.automated_import_should_detect_type = False
     ui.mesh_type_to_import, ui.skeleton = unreal.FBXImportType.FBXIT_SKELETAL_MESH, skeleton
     data = ui.skeletal_mesh_import_data
@@ -145,75 +181,46 @@ def body(seed, wears, skeleton, today):
     slot = made.get_editor_property("materials")[0]
     slot.set_editor_property("material_interface", wears)
     made.set_editor_property("materials", [slot])
-    made.set_editor_property("physics_asset", today.get_editor_property("physics_asset"))
+    if parts:
+        made.set_editor_property("physics_asset", parts)
     meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     meshes.regenerate_lod(made, 3, False, False)
     assets.save_loaded_asset(made)
-    if made.skeleton != skeleton:
+    if skeleton and made.skeleton != skeleton:
         raise RuntimeError("the body is on another skeleton")
-    return [meshes.get_num_verts(made, level) for level in range(meshes.get_lod_count(made))]
+    return made, [meshes.get_num_verts(made, level) for level in range(meshes.get_lod_count(made))]
 
 
-def ease(x):
-    x = min(max(x, 0.0), 1.0)
-    return x * x * (3 - 2 * x)
-
-
-def mouth(name, share):
-    """How far the head is tipped at this share of the clip."""
-    if name in STRIKES:
-        strike = STRIKES[name]
-        if share < strike:
-            return SHUT + (OPEN - SHUT) * ease(share / (strike * 0.8))
-        return OPEN + (SHUT - OPEN) * ease((share - strike) / 0.12)
-    if name.startswith("Death"):
-        return STANDING + (OPEN - STANDING) * ease(share * 1.6)
-    if name.startswith("NonCombat_Jog"):
-        return SHUT
-    return STANDING + 5.0 * math.sin(2 * math.pi * share)
-
-
-def clip(name):
-    path = f"{HERE}/Clips/{name}"
-    if assets.does_asset_exist(path):
-        assets.delete_asset(path)
-    made = assets.duplicate_asset(CLIPS + name, path)
-    count = unreal.AnimationLibrary.get_num_frames(made) + 1
-    poses, how = unreal.AnimPoseExtensions, unreal.AnimPoseEvaluationOptions()
-    space = unreal.AnimPoseSpaces
-    places, turns, sizes = [], [], []
-    for k in range(count):
-        pose = poses.get_anim_pose_at_frame(made, k, how)
-        # THE CREATURE'S LEFT-RIGHT LINE AS THE HEAD SEES IT in the pose it was made in: tipping about it opens the mouth.
-        rest = poses.get_ref_bone_pose(pose, "head", space.WORLD).rotation
-        line = rest.inversed().rotate_vector(unreal.Vector(1, 0, 0))
-        now = poses.get_bone_pose(pose, "head", space.LOCAL)
-        half = math.radians(mouth(name, k / max(count - 1, 1))) / 2
-        tip = unreal.Quat(line.x * math.sin(half), line.y * math.sin(half), line.z * math.sin(half), math.cos(half))
-        places.append(now.translation)
-        turns.append(now.rotation.multiply(tip) if hasattr(now.rotation, "multiply") else now.rotation * tip)
-        sizes.append(now.scale3d)
-    control = made.controller
-    control.open_bracket(unreal.Text("the mouth"), False)
-    done = control.set_bone_track_keys("head", places, turns, sizes, False)
-    control.close_bracket(False)
-    assets.save_loaded_asset(made)
-    if not done:
-        raise RuntimeError(f"the head of {name} was not turned")
-    return count
+def movement(name, rate, seconds, skeleton):
+    ui = unreal.FbxImportUI()
+    ui.import_mesh = ui.import_materials = ui.import_textures = ui.create_physics_asset = False
+    ui.import_as_skeletal = ui.import_animations = True
+    ui.automated_import_should_detect_type = False
+    ui.mesh_type_to_import, ui.skeleton = unreal.FBXImportType.FBXIT_ANIMATION, skeleton
+    data = ui.anim_sequence_import_data
+    data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
+    data.set_editor_property("use_default_sample_rate", False)
+    data.set_editor_property("custom_sample_rate", rate)
+    data.set_editor_property("remove_redundant_keys", False)
+    made = bring(f"{FOLDER}/Voidling_{name}.fbx", name, ui, unreal.FbxFactory(), HERE + "/Clips")
+    long = made.get_play_length()
+    if abs(long - seconds) > 0.51 / rate:
+        raise RuntimeError(f"{name} is {long} seconds long and not {seconds}")
+    return long
 
 
 def main():
-    skeleton, today = unreal.load_asset(SKELETON), unreal.load_asset(TODAY)
-    if not skeleton or not today:
-        raise RuntimeError("the pack Paragon: Minions is not installed here")
-    wears = material(pictures())
-    meshes = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
-    say(f"today's body: corners at each distance {[meshes.get_num_verts(today, n) for n in range(meshes.get_lod_count(today))]}")
+    made = pictures()
+    wears = material(made)
+    material(made, "Voidling_Dries", dries=True)
+    skeleton = parts = None
     for seed in SEEDS:
-        say(f"body {seed}: corners at each distance {body(seed, wears, skeleton, today)}")
-    for name in ("NonCombat_Idle", "NonCombat_JogFwd_B", *STRIKES, *(f"Death_{x}" for x in "ABCDE")):
-        say(f"clip {name}: {clip(name)} pictures")
+        one, corners = body(seed, wears, skeleton, parts)
+        if not skeleton:
+            skeleton, parts = one.skeleton, one.get_editor_property("physics_asset")
+        say(f"body {seed}: corners at each distance {corners}")
+    for name, clip in json.loads(pathlib.Path(FOLDER, "clips.json").read_text()).items():
+        say(f"movement {name}: {movement(name, clip['rate'], clip['seconds'], skeleton):.3f} seconds")
     say("done")
 
 

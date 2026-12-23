@@ -1,6 +1,6 @@
 """The Voidling as the game gets it: one light body with one set of pictures, on the skeleton's bones.
 
-    blender --background --factory-startup --python voidling_game.py -- <what> <joints.json> <folder> [<seed> ...]
+    blender --background --factory-startup --python voidling_game.py -- <what> <folder> [<seed> ...]
 
 `bake` makes the skin and every piece fine and light, and photographs the fine ones onto the light ones: `voidling_colour.png`,
 `voidling_normal.png` (Unreal's way round, green turned), `voidling_rough_shade_glow.png` and the light parts as `light.npz`.
@@ -17,16 +17,19 @@ import blender_kit as kit  # noqa: E402
 import numpy as np  # noqa: E402
 import pieces  # noqa: E402
 import voidling  # noqa: E402
+import voidling_rig as rig  # noqa: E402
 from field import bone_weights, keep_most, ridges  # noqa: E402
 
 bpy = kit.bpy
 SIZE = 2048
-SKIN_FACES = 4500
+SKIN_FACES = 4300
+#: Of a whole Voidling. One with more leaves out strands of flesh at its lower lip.
+MOST_TRIANGLES = 15000
 SKIN_BOX = (0.0, 0.30, 1.0, 0.70)
 EYE_TILES = {"eye_open": (0.0, 0.0, 0.2), "eye_half": (0.2, 0.0, 0.2), "eye_slit": (0.4, 0.0, 0.2)}
 ROUND = {"tentacle": ((0.0, 0.25, 1.0, 0.05), 6, (0, 0.022, 0.065, 0.15, 0.26, 0.38, 0.51, 0.64, 0.77, 0.89, 1)), "strand": ((0.0, 0.20, 1.0, 0.05), 5, 9),
          "tooth": ((0.6, 0.10, 0.2, 0.10), 6, (0, 0.05, 0.13, 0.2, 0.6, 1)), "tooth_broken": ((0.6, 0.0, 0.2, 0.10), 6, (0, 0.05, 0.13, 0.2, 0.62)),
-         "tooth_2": ((0.8, 0.15, 0.2, 0.05), 5, (0, 0.08, 0.2, 0.6, 1)), "tooth_3": ((0.8, 0.10, 0.2, 0.05), 4, (0, 0.09, 0.2, 1)),
+         "tooth_2": ((0.8, 0.15, 0.2, 0.05), 4, (0, 0.08, 0.2, 0.6, 1)), "tooth_3": ((0.8, 0.10, 0.2, 0.05), 4, (0, 0.09, 0.2, 1)),
          "tooth_4": ((0.8, 0.05, 0.2, 0.05), 4, (0, 0.09, 0.2, 1)), "tooth_5": ((0.8, 0.0, 0.2, 0.05), 4, (0, 0.09, 0.2, 1))}
 #: How light the bone of each ring of teeth is, from the lip inward: only the last goes into the dark.
 BONE = {"tooth": 1.0, "tooth_2": 0.95, "tooth_3": 0.80, "tooth_4": 0.62, "tooth_5": 0.30}
@@ -257,7 +260,10 @@ def light_parts(folder):
 
 
 def skin_weights(f, light):
+    """What the skin hangs on: the nearest parts of the body, and round the mouth its own bones instead of those."""
     names, share = bone_weights(f.hung, light.corners, 3.2, 99)
+    round_mouth, mine = rig.mouth_shares(light.corners)
+    names, share = [*names, *round_mouth], np.hstack((share * (1 - mine.sum(1, keepdims=True)), mine))
     near = np.zeros((len(light.corners), len(light.corners)), np.float32)
     for face in light.faces:
         for a in face:
@@ -271,7 +277,7 @@ def skin_weights(f, light):
 def assemble(f, joints, light, seed):
     """All corners, faces, picture places, bone shares and the two numbers the swaying reads, for one Voidling."""
     bones, share = skin_weights(f, light["skin"])
-    names = sorted({*bones, *(b for p in voidling.dress(f, joints, seed) for _, b in p.hung), "head", "neck_01"})
+    names = list(rig.NAMES)
     whole = np.zeros((len(share), len(names)))
     whole[:, [names.index(b) for b in bones]] = share
     parts = [(light["skin"].corners, light["skin"], whole, np.zeros((len(share), 2)))]
@@ -292,12 +298,19 @@ def assemble(f, joints, light, seed):
             mine[:, names.index(piece.bone)] = 1
         else:
             mine[:] = whole[np.argmin(np.linalg.norm(light["skin"].corners - piece.place, axis=1))]
+        if piece.row:
+            row, along = rig.row_shares(piece.row, one.along)
+            mine *= 1 - along.sum(1, keepdims=True)
+            mine[:, [names.index(b) for b in row]] += along
+            mine = keep_most(mine)
         parts.append((corners, one, mine, np.stack((piece.sway * one.along**1.4, np.full(len(corners), rng.random())), 1)))
     return names, parts
 
 
 def build(f, joints, light, seed):
     names, parts = assemble(f, joints, light, seed)
+    while sum(len(face) - 2 for part in parts for face in part[1].faces) > MOST_TRIANGLES:
+        del parts[max(k for k, part in enumerate(parts) if part[1] is light["strand"])]
     corners, faces, places, first = [], [], [], 0
     for c, one, share, _ in parts:
         corners.append(voidling.shaped(c, share, names, joints, seed))
@@ -375,10 +388,10 @@ def look(things, folder, name, quick=False):
 
 
 def main():
-    what, where, folder, *seeds = sys.argv[sys.argv.index("--") + 1 :]
+    what, folder, *seeds = sys.argv[sys.argv.index("--") + 1 :]
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    joints = voidling.joints_from(where)
+    joints = voidling.joints()
     if what in ("bake", "all"):
         bake(folder, lambda: fine_skin(voidling.skin(joints)))
     if what in ("look", "all"):

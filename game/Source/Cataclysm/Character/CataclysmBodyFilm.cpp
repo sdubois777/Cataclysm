@@ -5,7 +5,9 @@
 #if !UE_BUILD_SHIPPING
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -14,6 +16,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -22,6 +25,8 @@
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -87,6 +92,10 @@ namespace CataclysmBodyFilm
 		Fights,
 		/** Runs to `RunsTo` and swings there at the air. */
 		RunsAndSwings,
+		/** Runs to `RunsTo` and on, past the edge of the picture. */
+		RunsPast,
+		/** Stands until `After` and then runs at the player, to cling where the take lets it. */
+		RunsAtThePlayer,
 	};
 
 	struct FOne
@@ -96,6 +105,7 @@ namespace CataclysmBodyFilm
 		float Yaw = 180.0f;
 		EDoes Does = EDoes::Stands;
 		FVector2D RunsTo = FVector2D::ZeroVector;
+		float After = 0.0f;
 	};
 
 	struct FTake
@@ -111,7 +121,16 @@ namespace CataclysmBodyFilm
 		bool bPlayerSeen = true;
 		bool bThings = false;
 		TArray<FOne> Cast;
+		/** Those that reach the player cling, as on any floor but this one. */
+		bool bTheyCling = false;
+		/** When the player walks into the light that lies to its right, in seconds; never when below nought. */
+		float WalksIntoTheLight = -1.0f;
+		/** When one blow of the player kills all of them; never when below nought. */
+		float TheyDie = -1.0f;
 	};
+
+	/** Where that light lies from the scene's middle. */
+	const FVector2D LightAt(0.0, 430.0);
 
 	/** RIGHT IN THE PICTURE IS +Y, and the game's camera looks along +X. */
 	TArray<FTake> Takes()
@@ -138,6 +157,31 @@ namespace CataclysmBodyFilm
 			Pack.Cast.Add(FOne{Each, FAt(330.0 + 120.0 * (Each % 2), -490.0 + 140.0 * Each), 180.0f, EDoes::Fights});
 		}
 		All.Add(Pack);
+		// WHAT THE OWNER JUDGES THE MOVEMENTS BY, all at the game's own camera.
+		FTake Runs{TEXT("runs"), 2.6f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		for (int32 Each = 0; Each < 5; ++Each)
+		{
+			const double Row = 110.0 + 95.0 * Each;
+			Runs.Cast.Add(FOne{Each, FAt(Row, -760.0 - 130.0 * (Each * 3 % 5)), 90.0f, EDoes::RunsPast, FAt(Row, 2600.0)});
+		}
+		All.Add(Runs);
+		FTake Cling{TEXT("cling"), 8.0f, FAt(-40.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		Cling.bTheyCling = true;
+		Cling.WalksIntoTheLight = 4.6f;
+		Cling.Cast.Add(FOne{0, FAt(420.0, -520.0), 130.0f, EDoes::RunsAtThePlayer, FAt::ZeroVector, 0.1f});
+		for (int32 Each = 0; Each < 4; ++Each)
+		{
+			Cling.Cast.Add(FOne{Each + 1, FAt(520.0 - 40.0 * (Each % 2), -420.0 + 280.0 * Each), 180.0f, EDoes::RunsAtThePlayer,
+								FAt::ZeroVector, 2.2f + 0.22f * Each});
+		}
+		All.Add(Cling);
+		FTake Dies{TEXT("dies"), 3.4f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		Dies.TheyDie = 0.95f;
+		for (int32 Each = 0; Each < 3; ++Each)
+		{
+			Dies.Cast.Add(FOne{Each + 5, FAt(640.0, -260.0 + 260.0 * Each), 180.0f, EDoes::RunsAtThePlayer});
+		}
+		All.Add(Dies);
 		All.Add({TEXT("things"), 2.0f, FAt(-250.0, 0.0), 1000.0f, FVector::ZeroVector, false, true, true, {}});
 		All.Add({TEXT("things_near"), 2.0f, FAt(-1200.0, 0.0), 0.0f, FVector(-820.0, 0.0, 520.0), false, false, true, {}});
 		return All;
@@ -170,6 +214,9 @@ namespace CataclysmBodyFilm
 		int32 FloorFrames = 0;
 		int32 Take = 0;
 		int32 Frame = 0;
+		TWeakObjectPtr<AActor> Light;
+		bool bLetGo = false;
+		bool bTheyDied = false;
 		int32 QuietFrames = 0;
 		// ---- measuring
 		int32 Setup = 0;
@@ -341,6 +388,30 @@ namespace CataclysmBodyFilm
 	{
 		TakeAway(Run);
 		PutPlayer(Run, Take.PlayerAt, Take.bPlayerSeen);
+		// TODAY'S BODY clings unseen, so the drawn ones belong to the takes without it.
+		const bool bOwn = !Take.Cast.ContainsByPredicate([](const FOne& One) { return One.Body == Today; });
+		Set(TEXT("Cataclysm.OwnBodies"), bOwn ? TEXT("1") : TEXT("0"));
+		ACataclysmVoidlingCharacter::bNoneClings = !Take.bTheyCling;
+		// THOSE STILL ON THE PLAYER from the take before are gone at once.
+		Run.Player->ClingingVoidlings->Follow(0, 0.0f);
+		if (ACataclysmDungeonGameMode* Mode = Run.World->GetAuthGameMode<ACataclysmDungeonGameMode>())
+		{
+			Mode->TakeTheVoidlingsOff(TEXT("the film's next take"));
+		}
+		Run.bLetGo = false;
+		Run.bTheyDied = false;
+		if (Run.Light.IsValid())
+		{
+			Run.Light->Destroy();
+		}
+		if (Take.WalksIntoTheLight >= 0.0f)
+		{
+			// AS A FLOOR OF THE VOID DRAWS ITS LIGHTS (`ACataclysmDungeonGameMode::StepVoidParasite`).
+			const FVector Where = Run.Middle + FVector(LightAt, 0.0);
+			Run.Light = ACataclysmGroundZone::SpawnForTheFloor(ACataclysmFloorHazardSource::ForFloor(Run.World.Get()), Where, Where,
+															   UCataclysmDungeonModifierEffects::VoidParasiteLightRadiusCm, 0.0f,
+															   /*bAffectsEveryone=*/false, FName(TEXT("Celestial")));
+		}
 		for (const FOne& One : Take.Cast)
 		{
 			if (!Make(Run, One))
@@ -386,15 +457,46 @@ namespace CataclysmBodyFilm
 	void Do(FRun& Run, const FTake& Take, float Seconds)
 	{
 		KeepAlive(Run.Player.Get());
+		if (Take.WalksIntoTheLight >= 0.0f && Seconds > Take.WalksIntoTheLight)
+		{
+			const FVector Way = Run.Middle + FVector(LightAt, 0.0) - Run.Player->GetActorLocation();
+			if (Way.Size2D() > 120.0)
+			{
+				Run.Player->AddMovementInput(Way.GetSafeNormal2D());
+			}
+			ACataclysmDungeonGameMode* Mode = Run.World->GetAuthGameMode<ACataclysmDungeonGameMode>();
+			if (!Run.bLetGo && Mode && Way.Size2D() < UCataclysmDungeonModifierEffects::VoidParasiteLightRadiusCm)
+			{
+				Run.bLetGo = true;
+				Mode->TakeTheVoidlingsOff(TEXT("the film's light"));
+			}
+		}
+		if (Take.TheyDie >= 0.0f && Seconds > Take.TheyDie && !Run.bTheyDied)
+		{
+			Run.bTheyDied = true;
+			for (const TWeakObjectPtr<ACataclysmVoidlingCharacter>& Voidling : Run.Staged)
+			{
+				if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Voidling.Get()))
+				{
+					Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+					UCataclysmSkillEffects::ApplyHit(Run.Player.Get(), Voidling.Get(), 1000000.0f);
+				}
+			}
+		}
 		for (int32 Each = 0; Each < Run.Staged.Num(); ++Each)
 		{
 			ACataclysmVoidlingCharacter* Voidling = Run.Staged[Each].Get();
-			if (!Voidling)
+			if (!Voidling || UCataclysmSkillEffects::IsDead(Voidling))
 			{
 				continue;
 			}
 			KeepAlive(Voidling);
 			const FOne& One = Take.Cast[Each];
+			if ((One.Does == EDoes::RunsPast || One.Does == EDoes::RunsAtThePlayer) && Seconds >= One.After)
+			{
+				const FVector Goal = One.Does == EDoes::RunsPast ? Run.Middle + FVector(One.RunsTo, 0.0) : Run.Player->GetActorLocation();
+				Voidling->AddMovementInput((Goal - Voidling->GetActorLocation()).GetSafeNormal2D());
+			}
 			if (One.Does == EDoes::RunsAndSwings && Seconds > 0.6f)
 			{
 				const FVector Way = Run.Middle + FVector(One.RunsTo, 0.0) - Voidling->GetActorLocation();
