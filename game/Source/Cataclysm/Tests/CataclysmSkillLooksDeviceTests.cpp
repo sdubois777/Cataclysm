@@ -6,19 +6,27 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/StrongObjectPtr.h"
 
 /**
  * WHAT A TRAP OR A GADGET CASTS IS DRAWN WHERE THE DEVICE STANDS, and nothing of it on the player's body, blade or hands. The owner asked on
@@ -93,6 +101,38 @@ namespace CataclysmDeviceLooksTest
 		}
 		return Made;
 	}
+
+	/** Which way the player's body is turned, how many movements it has made, and what glows on it and on the weapon in its hand. */
+	struct FBody
+	{
+		explicit FBody(const ACataclysmPlayerCharacter& Of)
+			: Yaw(Of.GetActorRotation().Yaw)
+			, Moved(Of.SkillMovementsMade())
+			, OnTheBody(Of.GetMesh() ? Of.GetMesh()->GetOverlayMaterial() : nullptr)
+			, OnTheWeapon(Hand(Of) ? Hand(Of)->GetOverlayMaterial() : nullptr)
+		{
+		}
+		static UStaticMeshComponent* Hand(const ACataclysmPlayerCharacter& Of)
+		{
+			TInlineComponentArray<UStaticMeshComponent*> All(&Of);
+			UStaticMeshComponent** Found =
+				All.FindByPredicate([](const UStaticMeshComponent* One) { return One->GetFName() == TEXT("RightHandWeapon"); });
+			return Found ? *Found : nullptr;
+		}
+		double Yaw;
+		int32 Moved;
+		const UMaterialInterface* OnTheBody;
+		const UMaterialInterface* OnTheWeapon;
+	};
+
+	/** ANY MODEL in the hand: the weapons' own are a bought pack's. */
+	void GiveItAModel(const ACataclysmPlayerCharacter& Player)
+	{
+		if (UStaticMeshComponent* const Weapon = FBody::Hand(Player); Weapon && !Weapon->GetStaticMesh())
+		{
+			Weapon->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		}
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeviceLooksTest,
@@ -139,14 +179,19 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 				{
 					continue;
 				}
-				const int32 MovedBefore = User.Player->SkillMovementsMade();
+				GiveItAModel(*User.Player);
+				const FBody Before(*User.Player);
 				const FVector Stands = Device->GetActorLocation();
 				Answer.Asked.Reset();
 				TestTrue(*(What + TEXT(": it casts")), bTrap ? Device->TriggerSkillTrap(Enemy, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true)
 															 : Device->CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, bBuff ? nullptr : Enemy));
 				CataclysmTestWorld::RunClock(World, 1.5f);
 				++Casts;
-				TestEqual(*(What + TEXT(": THE PLAYER'S BODY MAKES NO MOVEMENT")), User.Player->SkillMovementsMade(), MovedBefore);
+				const FBody After(*User.Player);
+				TestEqual(*(What + TEXT(": THE PLAYER'S BODY MAKES NO MOVEMENT")), After.Moved, Before.Moved);
+				TestEqual(*(What + TEXT(": IT DOES NOT TURN")), After.Yaw, Before.Yaw, 0.1);
+				TestTrue(*(What + TEXT(": AND NOTHING GLOWS ON IT OR ITS WEAPON")),
+						 After.OnTheBody == Before.OnTheBody && After.OnTheWeapon == Before.OnTheWeapon);
 
 				bool bAtTheDevice = false;
 				for (const FCataclysmSkillVisuals::FAsked& One : Answer.Asked)
@@ -190,6 +235,91 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 	TestTrue(TEXT("control: casts were made"), Casts >= 18);
 	TestTrue(TEXT("control: a wound was left"), Wounds >= 2);
 	TestTrue(TEXT("control: a buff was given"), Buffs >= 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFigureLooksTest,
+								 "Cataclysm.SkillLooksDevice.ACopyAFigureMakesLeavesThePlayersBodyAndWeaponAlone",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The Echo Chamber's copy. THE SAME START WITHOUT THE FIGURE IS THE CONTROL: that one turns the body, moves it and heats the weapon. */
+bool FCataclysmFigureLooksTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	for (const TCHAR* Weapon : {TEXT("Warhammer"), TEXT("Greataxe")})
+	{
+		for (const bool bFigure : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			FCaster User(World, Weapon);
+			const FCataclysmWeaponSkill* Heavy = User.Slots ? User.Slots->GetAvailableSkills().FindByPredicate(
+				[](const FCataclysmWeaponSkill& One) { return One.Slot == ECataclysmAbilitySlot::Heavy; }) : nullptr;
+			const FString What = FString::Printf(TEXT("%s, %s"), Weapon, bFigure ? TEXT("made by a figure") : TEXT("made by the player"));
+			ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(0.0f, 2.0f * M, 0.0f));
+			if (!TestTrue(*(What + TEXT(": set-up")), User.Player && Heavy && Enemy))
+			{
+				continue;
+			}
+			GiveItAModel(*User.Player);
+			const FCataclysmWeaponSkill Skill = *Heavy;
+			const FBody Before(*User.Player);
+			TestTrue(*(What + TEXT(": it starts")), UCataclysmTriggeredSkill::Trigger(User.Player, Skill, Enemy->GetActorLocation(), 1.0f, false,
+																					  nullptr, nullptr, 1.0f, nullptr, bFigure));
+			const FBody Begun(*User.Player);
+			TestEqual(*(What + TEXT(": THE BODY TURNS ONLY FOR THE PLAYER'S OWN")), !FMath::IsNearlyEqual(Begun.Yaw, Before.Yaw, 1.0), !bFigure);
+			TestEqual(*(What + TEXT(": AND ONLY THEN ITS WEAPON GLOWS")), Begun.OnTheWeapon != Before.OnTheWeapon, !bFigure);
+			if (!bFigure && Begun.Moved == Before.Moved)
+			{
+				CataclysmTestSkip::ReportSkippedHalf(*this, What + TEXT(": the skill's own clip is not here, so its movement is not looked at"));
+			}
+			CataclysmTestWorld::RunClock(World, 1.6f);
+			const FBody After(*User.Player);
+			TestTrue(*(What + TEXT(": the enemy is struck all the same")),
+					 !Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::Hit; }).IsEmpty());
+			if (bFigure)
+			{
+				TestEqual(*(What + TEXT(": THE BODY MADE NO MOVEMENT")), After.Moved, Before.Moved);
+				TestEqual(*(What + TEXT(": AND HAS NOT TURNED WHEN THE BLOW LANDED")), After.Yaw, Before.Yaw, 0.1);
+			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTwoGlowsTest, "Cataclysm.SkillLooksDevice.AGlowThatLastsComesBackAfterAShorterOneOverIt",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Burning Wrath heats the axe for ten seconds; Molten Cleave heats it for its own blow on top. And only whoever laid a glow cools it. */
+bool FCataclysmTwoGlowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCaster User(World, TEXT("Greataxe"));
+	if (User.Player)
+	{
+		GiveItAModel(*User.Player);
+	}
+	UStaticMeshComponent* const Axe = User.Player ? FBody::Hand(*User.Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an axe in the hand"), Axe))
+	{
+		return false;
+	}
+	const FName Demonic(TEXT("Demonic"));
+	const TStrongObjectPtr<UMaterialInstanceDynamic> Lasting(
+		FCataclysmSkillBodies::HeatWeapon(*User.Player, TEXT("Demonic_Greataxe_Support"), Demonic, 0.2f));
+	UMaterialInstanceDynamic* const Short = FCataclysmSkillBodies::HeatWeapon(*User.Player, TEXT("Demonic_Greataxe_Heavy"), Demonic, 0.3f);
+	TestTrue(TEXT("set-up: two glows, the shorter one seen"), Lasting.IsValid() && Short && Axe->GetOverlayMaterial() == Short);
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestTrue(TEXT("THE LASTING GLOW IS BACK"), Lasting.IsValid() && Axe->GetOverlayMaterial() == Lasting.Get());
+	FCataclysmSkillBodies::CoolWeapon(*User.Player, Short);
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestTrue(TEXT("AND A USE THAT DID NOT LAY IT DOES NOT COOL IT"), Axe->GetOverlayMaterial() == Lasting.Get());
+	FCataclysmSkillBodies::CoolWeapon(*User.Player, Lasting.Get());
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestNull(TEXT("the one that laid it does"), Axe->GetOverlayMaterial());
 	return true;
 }
 

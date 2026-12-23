@@ -28,6 +28,9 @@ Approved by the owner on 2026-12-22 ("Yes, all three", to the page with these 56
 lines and three questions). The lines named "Basic attack" came later, because a
 weapon's basic attack is what a player does most and the rule covers it too. The owner
 approved those on 2026-12-23: "the rulings and the basic attacks look good".
+Added on 2026-12-23 by the coordinating session after the owner's "a little too
+cartoony", to be judged by the owner in the next film: the lifted plates at
+Upthrust's foot, and the leaning slabs at the rim of Infernal Plunge.
 
 **For all of them:**
 
@@ -37,8 +40,9 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
   repeat one blow.
 - **How much of the floor looks broken.** The floor stays flat to walk on; a pit is
   a picture with depth in it. Pits, open cracks and rocks belong to the Warhammer
-  only. The Greataxe's Infernal Plunge opens the ground for its lava. All other
-  skills only crack or burn it.
+  only. The Greataxe's Infernal Plunge opens the ground for its lava, with a few
+  slabs of the floor leaning at the rim and no stone thrown. All other skills only
+  crack or burn it.
 - **Curses and summons burn differently from weapons.** Wand and Staff have darker,
   redder fire with black smoke; weapons have bright orange fire.
 - **An effect that stays on the user's own body** is strong for the first half second
@@ -65,7 +69,7 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 | **Molten Crush** | The hammer's head glows white; where it lands, molten drops spray forward over the enemies and the floor cracks. | Swings overhead and down with both hands. |
 | **Break the World** | The floor looks broken into slabs and sunken like a wide bowl; fire shows between the slabs for 12 seconds. | Rises onto the toes, then falls into one huge blow. |
 | **Crater** | Where you land, the floor looks smashed in: a pit with broken edges, dust, and glowing stone below. | Leaps with the hammer overhead and lands on the blow. |
-| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
+| **Upthrust** | Big rocks break out one after another along the line, fire in their cracks, with plates of the floor lifted at their foot; after 8 seconds they sink. | Drops to one knee and slams the hammer down. |
 
 ### Axe
 
@@ -175,7 +179,8 @@ approved those on 2026-12-23: "the rulings and the basic attacks look good".
 ## What a trap or a gadget shows
 
 A skill cast by a trap or a gadget is drawn where the device stands, and nothing of it on the player's own body, blade or hands. One look
-for every skill, in the colours of its damage type (the rows named `Device` in `CataclysmSkillVisualsDemonic.cpp`).
+for every skill of a damage type, and each damage type has its own (the rows named `Demonic_Device` in `CataclysmSkillVisualsDemonic.cpp`; a trap
+that holds a Death skill takes `Death_Device`). The table says what every type's own must show; the fire is Demonic's.
 
 | What happens | What is seen |
 |---|---|
@@ -185,6 +190,44 @@ for every skill, in the colours of its damage type (the rows named `Device` in `
 | A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
 | A shockwave arms traps | A thin ring and dust run out as far as it arms; each trap it arms flares. |
 | The player places it | The body bends down and sets it on the floor with the left hand. |
+
+## When a summon, an aura, a curse and a placed device are drawn
+
+None of these strikes with a blade, so each has moments of its own (`ECataclysmVisualMoment` in `CataclysmSkillVisuals.h`). A skill of any damage
+type takes the ones its text needs.
+
+| Moment | When and where |
+|---|---|
+| `Cast` | On the user as the body does it, toward the place it is done to: a summon, a curse, an aura switched on, a trap or gadget of the skill's own put down. From a trap or a gadget, the device's flash instead. |
+| `Arrive`, or `Way` for one enemy | A summon that strikes as it rises, as wide as it strikes. It and what rises wait for the body, as every other blow does. |
+| `Rises` | On the body of each minion, trap or gadget as it arrives, one that comes later or in place of another included. |
+| `Stands` | On that body for as long as it stands. |
+| `Open`, then `Finish` | At a place the skill holds open, such as a rift, for as long as it does; and as it closes. |
+| `While` | An aura's ring, as wide as it reaches, round whoever carries it: the user, a minion, the enemy it was set on, or the place where that enemy died. One for each carrier, for as long as the aura runs. |
+| `Cursed` | On an enemy for as long as it carries what the curse laid, whoever passed it on. |
+| `Wound` | On an enemy for as long as it carries what the blow left: a burn, Necrosis, poison, a bleed, Cripple, Weaken. |
+
+**What is made of models and is no particle effect**, the Void's forms for example, is shown at the same moments. Its kind is described once as an
+`FCataclysmOtherLook` and listed in `CataclysmSkillOtherLooks.cpp`; the skills themselves need nothing more.
+
+**Movements we make ourselves** stand in `tools/own_movements.py`, and each damage type may have a file of its own beside it,
+`own_movements_<type>.py`, with a table `CLIPS`. `tools/generate_own_movements.py` makes the clips of all of them. A movement that one of them has is
+used by every skill it fits; no name may be used twice.
+
+## What a widened strike and the Singularity's tree show
+
+The same for every weapon of a damage type (the rows named `Demonic_AnyStrike` in `CataclysmSkillVisualsDemonic.cpp`, and so for each type; a
+skill may have a row of its own for it). The movements are the parts `Wide` and `Round` in `CataclysmSkillMovementsDemonic.cpp`.
+
+| What happens | What is seen |
+|---|---|
+| A strike is widened to half a circle | A level sweep of the weapon from far right to far left, and half a ring of dark fire as far as it reaches. |
+| A strike is widened to a whole circle, or one use hits all around you | The body turns once round on the spot with the weapon out, and a whole ring runs round as far as it reaches. |
+| The same for a strike that still takes one enemy | The body turns, and the skill's own line goes to the enemy it struck, wherever that stands. No ring, because nobody else is struck. |
+| An area skill strikes at a second centre, or circles you | The skill's own burst there, as wide as it strikes; ground that it breaks lies open for 1.2 seconds. |
+| An area skill strikes half as wide | Its burst is half as large. Terrain it leaves keeps its size, as the rules do. |
+| A skill pulls enemies in before it strikes | Streaks run in along the floor from as far as it pulls, and a ring closes, where the enemies are pulled to. Always a full circle, also for a strike in front. |
+| A cast delay is added to a blow | The weapon stays raised for as long, and comes down with the blow. |
 
 ## What the skill enchantments change
 

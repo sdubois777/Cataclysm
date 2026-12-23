@@ -2669,6 +2669,8 @@ bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
 
 	TestTrue(TEXT("control: the plain leap is used"),
 			 WarSkillsUseAimedAt(Other.System, PlainLeap, Other.East(10.0f)));
+	// ONCE IT HAS LANDED: a leap leaves its trap then.
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("control of the key: a move without it leaves no trap"),
 			  ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 0);
 	TestNull(TEXT("control of the key: and records none"), PlainLeap->DepartureTrapLeft.Get());

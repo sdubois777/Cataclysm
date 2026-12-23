@@ -822,7 +822,7 @@ void ACataclysmTerrain::DrawCrack()
 	PaintAndShow(Crack);
 }
 
-void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm)
+void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm, bool bOnlyAsFarAsTheBlow)
 {
 	AActor* User = GetOwner();
 	if (!User || !Looks.IsEmpty() || !ACataclysmGroundLook::RowFor(SkillRow) || !FCataclysmSkillVisuals::HasOwn(SkillRow))
@@ -844,6 +844,11 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	{
 		// A CRACK THAT RUNS ALONG A LINE is several, one into the next.
 		const int32 Steps = FMath::CeilToInt(Along.Size() / (RadiusCm * 1.2f));
+		// NOT FOR EVERY ENEMY OF A LARGE CROWD: past the first twelve of one blow a fissure stays the flat mark it is without a look.
+		if (!ACataclysmGroundLook::HasRoomFor(*User, SkillRow, Near, RadiusCm, Steps + 1))
+		{
+			return;
+		}
 		for (int32 Step = 0; Step <= Steps; ++Step)
 		{
 			Looks.Add(ACataclysmGroundLook::Open(*User, SkillRow, Near + Along * (Steps > 0 ? static_cast<double>(Step) / Steps : 0.0),
@@ -870,9 +875,11 @@ void ACataclysmTerrain::WearTheLookOf(FName SkillRow, FName DamageType, float Bl
 	Place.At = Near + FVector(0.0, 0.0, 50.0);
 	// A RING'S FIRST PIECE STANDS AT THE WORLD'S X (`BuildWallRing`), whichever way its user faces, and its dust runs round with the rocks.
 	const bool bRing = RingRadiusCm > 0.0f;
-	Place.Toward = Place.At
-		+ (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * FMath::Max(Along.Size(), static_cast<double>(BlowReachCm)));
-	Place.RadiusCm = bRing ? RingRadiusCm : FMath::Max(RadiusCm, BlowReachCm);
+	// ONLY AS FAR AS THE BLOW when that is shorter, a line's length as well as a circle's radius.
+	const bool bShorter = bOnlyAsFarAsTheBlow && BlowReachCm > 0.0f;
+	const double LongCm = bShorter ? BlowReachCm : FMath::Max(Along.Size(), static_cast<double>(BlowReachCm));
+	Place.Toward = Place.At + (bRing ? FVector::ForwardVector * 100.0 : Along.GetSafeNormal() * LongCm);
+	Place.RadiusCm = bRing ? RingRadiusCm : bShorter ? BlowReachCm : FMath::Max(RadiusCm, BlowReachCm);
 	FCataclysmSkillVisuals::Play(User, SkillRow, bRing ? ECataclysmVisualMoment::Round : ECataclysmVisualMoment::Ground, DamageType,
 								 Place);
 }
@@ -1110,7 +1117,7 @@ void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	BodiesLetThrough.Reset();
 
-	// WHAT IT WAS DRAWN AS CLOSES AFTER IT, and not when the whole floor goes.
+	// WHAT IT WAS DRAWN AS CLOSES AFTER IT. When the floor is swept it is gone already: `UCataclysmFloorContents::ClearTheFloor` takes it first.
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		for (const TWeakObjectPtr<ACataclysmGroundLook>& One : Looks)

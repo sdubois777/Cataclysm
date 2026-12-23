@@ -85,7 +85,8 @@ def test_what_ends_by_itself_and_what_lasts():
 TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_Demonic"),
             ("NS_Layer_Demonic", "NS_Wound_Demonic"), ("NS_Body_Glow", "NS_Flare_Demonic"), ("NS_Low_Demonic", "NS_Ground_Demonic"),
             # The Greataxe: every blow opens the small hit where it lands, and lava begins under the plunge.
-            *((name, "NS_Nick_Demonic") for name in ("NS_Hew_Demonic", "NS_Cleave_Demonic", "NS_Wheel_Demonic", "NS_Flight_Demonic")),
+            *((name, "NS_Nick_Demonic") for name in ("NS_Hew_Demonic", "NS_Cleave_Demonic", "NS_Wheel_Demonic", "NS_Flight_Demonic",
+                                                           "NS_Sweep_Half", "NS_Sweep_Round")),
             ("NS_Body_Glow", "NS_Flare_Demonic", "NS_Blaze_Demonic"), ("NS_Plunge_Demonic", "NS_Lava_Demonic"),
             ("NS_Blast_Demonic", "NS_Blazing_Demonic"),
             # Broken ground shuts under low dust, the last of what the slam began.
@@ -147,10 +148,12 @@ def drawn_by_radius():
     with open(ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8-sig", newline="") as file:
         shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
     for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', PLAYED):
+        # WHAT ANY WIDENED STRIKE SHOWS is drawn as far as that reaches, 2.5 m for a sword and up to 5 m for one that hits all round.
+        no_skill = row.endswith(("_Device", "_AnyStrike"))
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
-        said = dict(part.strip().split("=") for part in shapes[row].split(";")) if row != "Device" else {}
+        said = dict(part.strip().split("=") for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m and the ring's 5 m, which the effects are made at.
-        metres = base[size] / 100.0 if row == "Device" or moment in ("Rupture", "Round") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
+        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round") else float(said["TerrainSize" if moment == "Ground" else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

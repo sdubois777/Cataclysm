@@ -16,11 +16,13 @@
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -128,6 +130,10 @@ namespace CataclysmSkillFilm
 		TArray<FAct> Acts;
 		/** The enchantment the user wears in it, a row of `game/Data/EnchantmentsPositive.csv`, or null. */
 		const TCHAR* Wears = nullptr;
+		/** The drawback on that helm, a row of `game/Data/EnchantmentsNegative.csv`, or null. */
+		const TCHAR* Suffers = nullptr;
+		/** The passive node the user holds in it, with its first option when it has several, or null. */
+		const TCHAR* Holds = nullptr;
 		/** How many gems of 50% area of effect are in that helm. */
 		int32 AreaGems = 0;
 		/** The skill whose true reach is drawn as a thin ring on the floor round `RingAt`, or none. */
@@ -166,6 +172,26 @@ namespace CataclysmSkillFilm
 			Take.Wears = Wears;
 			All.Add(MoveTemp(Take));
 		};
+		// A STRIKE THAT IS WIDENED, OR MADE AT ANOTHER PLACE, by a passive node or a drawback; the Heavy to half a circle by an enchantment.
+		const auto Holding = [&All](FTake Take, const TCHAR* Node, const TCHAR* Drawback, std::initializer_list<FStand> Enemies,
+									std::initializer_list<FAct> Acts)
+		{
+			Take.Enemies = Enemies;
+			Take.Acts = Acts;
+			Take.Holds = Node;
+			Take.Suffers = Drawback;
+			All.Add(MoveTemp(Take));
+		};
+		const std::initializer_list<FStand> AllRound = {FStand{FAt(0.0, 170.0), -90.0f}, FStand{FAt(170.0, 0.0), 180.0f},
+														FStand{FAt(0.0, -170.0), 90.0f}, FStand{FAt(-170.0, 0.0), 0.0f}};
+		const TCHAR* const EverySwing = TEXT("Ravager_keystone_spine_002");
+		Add({TEXT("wide_heavy"), 2.4f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, AllRound, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 170.0)}},
+			TEXT("Positive_Your_heavy_attack_hits_all_enemies_in_a_180_degr"));
+		Holding({TEXT("round_heavy"), 2.4f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, EverySwing, nullptr, AllRound,
+				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 170.0)}});
+		Holding({TEXT("round_basic"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, EverySwing, nullptr, AllRound,
+				{FAct{PressSeconds, ESlot::BasicAttack, FAt(0.0, 170.0)}, FAct{1.0f, ESlot::BasicAttack, FAt(0.0, 170.0)},
+				 FAct{1.7f, ESlot::BasicAttack, FAt(0.0, 170.0)}});
 		// ONE ENEMY AND THE SKILL'S REACH AS A RING, at three sizes.
 		const auto Sized = [&All](const TCHAR* What, float Seconds, ESlot Slot, FAt From, FAt Ring, FAt Aim)
 		{
@@ -228,6 +254,19 @@ namespace CataclysmSkillFilm
 				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 1.2f}},
 				TEXT("Positive_Your_ultimate_ability_is_converted_into_a_placea"));
+			// THE SINGULARITY'S TREE ON CRATER: a second centre in the crowd to the right, half as wide, and the pull before it strikes.
+			for (const TPair<const TCHAR*, const TCHAR*>& Node : {TPair<const TCHAR*, const TCHAR*>{TEXT("second_crater"), TEXT("Singularity_capstone_50")},
+																  TPair<const TCHAR*, const TCHAR*>{TEXT("half_crater"), TEXT("Singularity_capstone_200")},
+																  TPair<const TCHAR*, const TCHAR*>{TEXT("pull_crater"), TEXT("Singularity_keystone_spine_003")}})
+			{
+				Holding({Node.Key, 4.0f, FAt(0.0, -420.0), FAt(120.0, 250.0)}, Node.Value, nullptr,
+						{FStand{FAt(80.0, 0.0), 180.0f}, FStand{FAt(-420.0, 0.0), 0.0f}, FStand{FAt(420.0, 420.0), 180.0f},
+						 FStand{FAt(560.0, 420.0), 180.0f}, FStand{FAt(490.0, 540.0), -90.0f}},
+						{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 0.0)}});
+			}
+			Holding({TEXT("late_world"), 4.5f, FAt(0.0, 0.0), FAt(0.0, 190.0)}, nullptr,
+					TEXT("Negative_Point_blank_AOE_skills_have_a_1_2_second_cast_de"), {FStand{FAt(0.0, 190.0), -90.0f}},
+					{FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 190.0)}});
 			// MORE AREA OF EFFECT, WORN: what is drawn beside the reach itself.
 			Sized(TEXT("break_the_world"), 2.2f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 			Sized(TEXT("crater"), 2.4f, ESlot::Movement, FAt(0.0, -420.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
@@ -593,14 +632,28 @@ namespace CataclysmSkillFilm
 			{
 				FCataclysmItem Off;
 				Worn->Unequip(ECataclysmGearSlot::Head, Off);
-				if (Take.Wears || Take.AreaGems > 0)
+				if (ACataclysmPlayerState* const Its = Player.GetPlayerState<ACataclysmPlayerState>())
+				{
+					FCataclysmPassiveAllocation Nodes;
+					if (Take.Holds)
+					{
+						Nodes.Add(FName(Take.Holds), 1);
+						if (FString(Take.Holds).Contains(TEXT("_capstone_")))
+						{
+							Nodes.SetChosenOption(FName(Take.Holds), 1);
+						}
+					}
+					Its->SetPassiveAllocation(Nodes, TArray<FName>());
+				}
+				if (Take.Wears || Take.Suffers || Take.AreaGems > 0)
 				{
 					FCataclysmItem Helm;
 					Helm.Base = FName(TEXT("Head_Helm"));
-					if (Take.Wears)
+					if (Take.Wears || Take.Suffers)
 					{
 						FCataclysmRolledEnchantment Rolled;
-						Rolled.Positive = FName(Take.Wears);
+						Rolled.Positive = Take.Wears ? FName(Take.Wears) : NAME_None;
+						Rolled.Negative = Take.Suffers ? FName(Take.Suffers) : NAME_None;
 						Helm.Enchantments.Add(Rolled);
 						Helm.EnchantmentCount = 1;
 					}
@@ -985,6 +1038,38 @@ namespace CataclysmSkillFilm
 						UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: %s breaks the ground once in %.3f ms of the game thread"),
 							   *Row.ToString(), Ms / 10.0);
 					}
+					// AND FORTY FISSURES OF GROUNDBREAKER'S AT ONCE, as a blow on forty enemies leaves them; the first time left out.
+					double CrowdMs = 0.0;
+					for (int32 Time = 0; Time < 6; ++Time)
+					{
+						TArray<ACataclysmTerrain*> Cracks;
+						const double Before = FPlatformTime::Seconds();
+						for (int32 Enemy = 0; Enemy < 40; ++Enemy)
+						{
+							const FVector Under = Run.Middle + FVector((Enemy % 8 - 3.5) * 150.0, (Enemy / 8 - 2.0) * 150.0, 0.0);
+							if (ACataclysmTerrain* Crack = ACataclysmTerrain::Spawn(Run.Player.Get(), ECataclysmTerrainKind::Fissure, Under, Under,
+																					200.0f, 6.0f, 1.0f))
+							{
+								Crack->WearTheLookOf(FName(TEXT("Demonic_Warhammer_Support")), FName(TEXT("Demonic")));
+								Cracks.Add(Crack);
+							}
+						}
+						CrowdMs += Time > 0 ? (FPlatformTime::Seconds() - Before) * 1000.0 : 0.0;
+						for (ACataclysmTerrain* Crack : Cracks)
+						{
+							// ITS LOOKS WITH IT: they would count as this frame's for the next time.
+							for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : TArray<TWeakObjectPtr<ACataclysmGroundLook>>(Crack->LooksWorn()))
+							{
+								if (Look.IsValid())
+								{
+									Look->Destroy();
+								}
+							}
+							Crack->Destroy();
+						}
+					}
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM COST: Groundbreaker under forty enemies at once in %.3f ms of the game thread"),
+						   CrowdMs / 5.0);
 				}
 				// EVERY PASS BY NAME, once the times are taken.
 				if (Frame == Last - 30)

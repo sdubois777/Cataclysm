@@ -17,8 +17,8 @@ namespace CataclysmTestLooks
 	/** Whether a name in the table of effects or of movements is a designed skill's row, or a basic attack's own name. */
 	inline bool IsADesignedName(const FString& Name)
 	{
-		// WHAT ANY TRAP OR GADGET SHOWS is under this name and no skill's.
-		if (Name == TEXT("Device"))
+		// WHAT ANY TRAP OR GADGET SHOWS, AND ANY WIDENED STRIKE, is under these names and no skill's.
+		if (Name.EndsWith(TEXT("_Device")) || Name.EndsWith(TEXT("_AnyStrike")))
 		{
 			return true;
 		}

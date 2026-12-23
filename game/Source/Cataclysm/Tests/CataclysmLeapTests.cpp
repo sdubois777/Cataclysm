@@ -6,6 +6,8 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -14,12 +16,16 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -74,6 +80,27 @@ namespace CataclysmLeapTest
 				Made->FervourCostOverride = 0.0f;
 			}
 			return Made;
+		}
+
+		/** The whole of what this player wears and has: one line of a stat, with its base and one row, or none for a value of nought. */
+		void Wears(const TCHAR* Stat, float Base, ECataclysmStatBucket Bucket, float Value, const TCHAR* Tag = nullptr) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+			Line.Base = Base;
+			if (Value != 0.0f)
+			{
+				FCataclysmStatModifier Row;
+				Row.Bucket = Bucket;
+				Row.Source = ECataclysmModifierSource::Enchantment;
+				Row.Value = Value;
+				if (Tag)
+				{
+					Row.RequiredTags.AddTag(FGameplayTag::RequestGameplayTag(FName(Tag)));
+				}
+				Line.Modifiers.Add(Row);
+			}
+			System->SetStatInputs(MoveTemp(Inputs));
 		}
 
 		void Aim(UCataclysmSkillTemplate* Skill, const FVector& At) const
@@ -221,13 +248,18 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapSpeedTest, "Cataclysm.Leap.AttackSpeedShortens
 	{
 		return false;
 	}
-	const FGameplayAttribute Speed = UCataclysmCombatAttributeSet::GetAttackSpeedAttribute();
-	const float Was = Leaper.System->GetNumericAttribute(Speed);
+	const TCHAR* const Speed = TEXT("attack_speed");
+	Leaper.Wears(Speed, 1.0f, ECataclysmStatBucket::Increased, 0.0f);
 	const float Expected = Skill->ScaledByAttackSpeed(UCataclysmMovementSkill::LeapSeconds);
 	TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill));
 	TestEqual(TEXT("the blow comes when the leap ends"), SecondsUntilStruck(World, Enemy), Expected, 0.021f);
 
-	Leaper.Set(Speed, Was * 2.0f);
+	Leaper.Wears(Speed, 1.0f, ECataclysmStatBucket::Increased, 100.0f);
+	if (!TestEqual(TEXT("set-up: the skill's own time is halved"), Skill->ScaledByAttackSpeed(UCataclysmMovementSkill::LeapSeconds),
+				   Expected * 0.5f, 0.001f))
+	{
+		return false;
+	}
 	CataclysmTestWorld::RunClock(World, 31.0f, 0.5f);
 	Enemy->SetHealth(Pool);
 	Leaper.Player->SetActorLocation(FVector::ZeroVector);
@@ -276,15 +308,7 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapBackTest, "Cataclysm.Leap.ItsOwnKeyPressedAgai
 	{
 		return false;
 	}
-	TMap<FName, FCataclysmStatInputs> Inputs;
-	FCataclysmStatModifier Line;
-	Line.Bucket = ECataclysmStatBucket::Flat;
-	Line.Source = ECataclysmModifierSource::Enchantment;
-	Line.Value = 6.0f;
-	FCataclysmStatInputs& Stat = Inputs.FindOrAdd(FName(UCataclysmMovementSkill::MovementReturnsWithinSecondsStat));
-	Stat.Base = 0.0f;
-	Stat.Modifiers.Add(Line);
-	Leaper.System->SetStatInputs(MoveTemp(Inputs));
+	Leaper.Wears(UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 0.0f, ECataclysmStatBucket::Flat, 6.0f);
 	Skill->CooldownOverride = 1.0f;
 
 	for (const bool bPressedAgain : {false, true})
@@ -308,7 +332,156 @@ CATACLYSM_LEAP_TEST(FCataclysmLeapBackTest, "Cataclysm.Leap.ItsOwnKeyPressedAgai
 	return true;
 }
 
-/** Ended in the air, as a stun or a death ends it. */
+/** The leap's own key and a strike's, each pressed in the air after the other. The owner, 2026-12-12: "Save the latest press". */
+CATACLYSM_LEAP_TEST(FCataclysmLeapLatestKeyTest, "Cataclysm.Leap.OfItsOwnKeyAndAnotherTheLatestPressedInTheAirIsCarriedOut")
+{
+	for (const bool bItsOwnLast : {false, true})
+	{
+		CATACLYSM_LEAP_WORLD();
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+		UCataclysmStrikeSkill* Strike = Leaper.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=90"));
+		if (!TestTrue(TEXT("set-up: a leap and a strike"), Skill && Strike))
+		{
+			return false;
+		}
+		const FString What = bItsOwnLast ? TEXT("ITS OWN KEY LAST: ") : TEXT("the strike's key last: ");
+		Leaper.Wears(UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 0.0f, ECataclysmStatBucket::Flat, 6.0f);
+		Leaper.Aim(Skill, Landing);
+		Leaper.Press(ECataclysmAbilitySlot::Movement);
+		Leaper.Release(ECataclysmAbilitySlot::Movement);
+		TestTrue(*(What + TEXT("set-up: it is in the air")), Skill->bInTheAir);
+		for (const bool bItsOwn : {!bItsOwnLast, bItsOwnLast})
+		{
+			Leaper.Press(bItsOwn ? ECataclysmAbilitySlot::Movement : ECataclysmAbilitySlot::Heavy);
+			Leaper.Release(bItsOwn ? ECataclysmAbilitySlot::Movement : ECataclysmAbilitySlot::Heavy);
+		}
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		Leaper.Frame();
+		TestEqual(*(What + TEXT("the player has leapt back")), Leaper.FromLanding() > M, bItsOwnLast);
+		TestEqual(*(What + TEXT("the strike is made")), Leaper.HasUsed(ECataclysmAbilitySlot::Heavy), !bItsOwnLast);
+	}
+	return true;
+}
+
+/** A key that places a trap, pressed in the air: one trap, where the player lands, and none before. */
+CATACLYSM_LEAP_TEST(FCataclysmLeapTrapKeyTest, "Cataclysm.Leap.ATrapsKeyPressedInTheAirPlacesItOnLanding")
+{
+	CATACLYSM_LEAP_WORLD();
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+	UCataclysmStrikeSkill* Strike = Leaper.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=90"));
+	if (!TestTrue(TEXT("set-up: a leap and a strike"), Skill && Strike))
+	{
+		return false;
+	}
+	Leaper.Wears(UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat, 0.0f, ECataclysmStatBucket::Flat, 1.0f, TEXT("Slot.Heavy"));
+	TestTrue(TEXT("set-up: the Heavy key places a trap"), Leaper.System->SlotIsASkillTrap(ECataclysmAbilitySlot::Heavy));
+	Leaper.Aim(Skill, Landing);
+	Leaper.Press(ECataclysmAbilitySlot::Movement);
+	TestTrue(TEXT("set-up: it is in the air"), Skill->bInTheAir);
+	Leaper.Press(ECataclysmAbilitySlot::Heavy);
+	Leaper.Press(ECataclysmAbilitySlot::Heavy);
+	Leaper.Release(ECataclysmAbilitySlot::Heavy);
+	TestEqual(TEXT("NO TRAP IS PLACED IN THE AIR"), ACataclysmMinion::SkillTrapsOf(Leaper.Player).Num(), 0);
+	TestTrue(TEXT("its press is saved"), Leaper.System->HasASavedPress());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	Leaper.Frame();
+	Leaper.Frame();
+	TestEqual(TEXT("ONE IS PLACED ON LANDING"), ACataclysmMinion::SkillTrapsOf(Leaper.Player).Num(), 1);
+	TestFalse(TEXT("and nothing is saved after it"), Leaper.System->HasASavedPress());
+	TestTrue(TEXT("the key may be pressed again"), Leaper.System->SkillTrapSlotsHeldDown.IsEmpty());
+	return true;
+}
+
+/** Onto the stairs: they wait until the blow has fallen. */
+CATACLYSM_LEAP_TEST(FCataclysmLeapStairsTest, "Cataclysm.Leap.StairsWaitUntilItHasLanded")
+{
+	CATACLYSM_LEAP_WORLD();
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Landing + FVector(0.0f, 2.0f * M, 0.0f));
+	UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+	ACataclysmDungeonStairs* Stairs = World->SpawnActor<ACataclysmDungeonStairs>();
+	if (!TestTrue(TEXT("set-up: an enemy, a leap and stairs"), Enemy && Skill && Stairs))
+	{
+		return false;
+	}
+	Stairs->PlaceAt(Landing);
+	TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill));
+	TestTrue(TEXT("set-up: the player stands within their reach"), Stairs->IsWithinReach(Leaper.Player->GetActorLocation()));
+	TestFalse(TEXT("THEY DO NOT TAKE A PLAYER IN THE AIR"), Stairs->LookForThePlayer());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestTrue(TEXT("the blow falls beside them"), LostBy(Enemy) > 0.0f);
+	TestTrue(TEXT("and then they take the player"), Stairs->LookForThePlayer());
+	return true;
+}
+
+/** Put somewhere else in the air, as the next floor's entrance puts a player: neither place is struck. A push is the control. */
+CATACLYSM_LEAP_TEST(FCataclysmLeapElsewhereTest, "Cataclysm.Leap.PutSomewhereElseInTheAirItStrikesNobodyAndPushedItDoes")
+{
+	for (const bool bPushed : {false, true})
+	{
+		CATACLYSM_LEAP_WORLD();
+		const FVector Elsewhere = Landing + FVector(0.0f, 20.0f * M, 0.0f);
+		ACataclysmEnemyCharacter* There = EnemyAt(World, Elsewhere + FVector(2.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* WhereItWent = EnemyAt(World, Landing + FVector(2.0f * M, 0.0f, 0.0f));
+		UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, LeapCell);
+		if (!TestTrue(TEXT("set-up: two enemies and a leap"), There && WhereItWent && Skill)
+			|| !TestTrue(TEXT("set-up: it is used"), Leaper.Leap(Skill)))
+		{
+			return false;
+		}
+		const FString What = bPushed ? TEXT("pushed: ") : TEXT("PUT ELSEWHERE: ");
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		if (bPushed)
+		{
+			Leaper.Player->SetActorLocation(Elsewhere);
+		}
+		else
+		{
+			TestTrue(TEXT("set-up: it is put there"), Leaper.Player->TeleportTo(Elsewhere, FRotator::ZeroRotator, false, true));
+			TestEqual(TEXT("its body stands there at once"), Leaper.BodyIsOff(), 0.0f, 0.01f);
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(*(What + TEXT("whether it strikes where it is now")), LostBy(There) > 0.0f, bPushed);
+		TestEqual(*(What + TEXT("where it was going nobody is struck")), LostBy(WhereItWent), 0.0f);
+		TestFalse(*(What + TEXT("the use is over")), Skill->IsActive());
+	}
+	return true;
+}
+
+/** The clip in the air of a leap made slower: it lasts as long as the leap and does not begin to fade before its end. */
+CATACLYSM_LEAP_TEST(FCataclysmLeapClipTest, "Cataclysm.Leap.TheMovementInTheAirLastsAsLongAsTheLeapAndHoldsItsLastPose")
+{
+	CATACLYSM_LEAP_WORLD();
+	const FName Row(TEXT("Demonic_Greataxe_Movement"));
+	const FCataclysmSkillMovement* Movement = FCataclysmSkillMovements::Find(Row, ECataclysmMovementPart::Air, 0);
+	if (!TestNotNull(TEXT("Infernal Plunge has a movement in the air"), Movement))
+	{
+		return false;
+	}
+	const UAnimSequence* Clip = FCataclysmSkillMovements::ClipAt(Movement->Path);
+	UAnimInstance* Body = Leaper.Player->GetMesh()->GetAnimInstance();
+	if (!Clip || !Body)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the clip or the body it moves is not here"));
+		return true;
+	}
+	const float Leap = Clip->GetPlayLength() * 2.0f;
+	TestTrue(TEXT("it plays"), Leaper.Player->PlaySkillMovement(Row, ECataclysmMovementPart::Air, Leap));
+	const FAnimMontageInstance* Playing = Body->GetActiveMontageInstance();
+	if (!TestTrue(TEXT("as a montage"), Playing && Playing->Montage))
+	{
+		return false;
+	}
+	TestEqual(TEXT("IT LASTS AS LONG AS THE LEAP"), Playing->Montage->GetPlayLength() / (Playing->GetPlayRate() * Playing->Montage->RateScale), Leap, 0.02f);
+	TestEqual(TEXT("AND BEGINS TO FADE ONLY AT ITS END"), Playing->Montage->BlendOutTriggerTime, 0.0f);
+	Leaper.Player->StopTheMovement(0.0f);
+	TestNull(TEXT("a leap cut short ends it"), Body->GetActiveMontageInstance());
+	return true;
+}
+
+/**
+ * Ended in the air, as a hit under the row that cancels skills or an Ultimate used for a lethal hit ends it. A STUN OR A DEATH DOES NOT:
+ * the blow falls.
+ */
 CATACLYSM_LEAP_TEST(FCataclysmLeapCutShortTest, "Cataclysm.Leap.CutShortInTheAirItStrikesNobodyAndTheBodyIsBackOnTheCharacter")
 {
 	CATACLYSM_LEAP_WORLD();

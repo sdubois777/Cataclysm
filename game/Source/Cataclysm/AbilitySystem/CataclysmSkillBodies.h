@@ -67,11 +67,18 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	};
 	static const FWeaponHeat* WeaponHeatOf(FName SkillRow);
 
-	/** The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand. */
-	static void HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
+	/**
+	 * The weapon begins to glow and is at its hottest after `BlowInSeconds`. Nothing for a body with no weapon in its hand.
+	 * A GLOW THAT LASTS AS LONG AS ITS SKILL COMES BACK when a shorter one laid over it has cooled (Molten Cleave during Burning Wrath).
+	 * @return the glow. For one that lasts THE CALLER KEEPS IT ALIVE until it cools it: while another lies over it nothing else holds it.
+	 */
+	static class UMaterialInstanceDynamic* HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds);
 
-	/** What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. */
-	static void CoolWeapon(const ACharacter& Body);
+	/**
+	 * What glows in either hand cools now: a skill that lasted has ended, or its blow has been given up. With `Only`, that glow and no
+	 * other; one that another lies over does not come back.
+	 */
+	static void CoolWeapon(const ACharacter& Body, const class UMaterialInstanceDynamic* Only = nullptr);
 
 	/** What `Body` holds in its right hand, or in its left when that is the hand that strikes with this skill; or null. */
 	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body, FName SkillRow = NAME_None);

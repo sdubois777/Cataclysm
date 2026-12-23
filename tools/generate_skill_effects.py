@@ -630,16 +630,38 @@ def rising(spec: dict, up: str) -> dict:
     return spec | {"speed": spec["speed"].replace("UPWARD", up)}
 
 
-#: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, and sparks out to the side.
+#: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, gone 0.15 seconds after it began, and a few sparks out to the side.
 HEW = {
-    "Body": fire_sweep(172.0, 1.05, 0.07, 0.11, (50, 92), (70, 160), f"{DARK_RED} * 0.3", 30, 84.0, behind=True),
+    "Body": fire_sweep(172.0, 1.05, 0.07, 0.08, (50, 92), (70, 160), f"{DARK_RED} * 0.3", 30, 84.0, behind=True),
     "Edge": sweep(207.0, 1.05, 0.07, 0.08, 17.0, f"{DARK_RED} * 0.42 + {FIRE} * 0.08", 34),
-    "Rags": rising(torn(18, 180.0, 1.0, 0.07, 90.0, 260.0, material="MI_FX_FlameDeep", life=(0.12, 0.24), wide=(18, 40), tall=(44, 104),
+    "Rags": rising(torn(18, 180.0, 1.0, 0.07, 90.0, 260.0, material="MI_FX_FlameDeep", life=(0.1, 0.15), wide=(18, 40), tall=(44, 104),
                         drag=3.5, colour=f"{DARK_RED} * 0.34", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(40.0)"),
-    "Sparks": rising(torn(22, 210.0, 1.0, 0.08, 330.0, 420.0, material="MI_FX_Ember", life=(0.22, 0.5), wide=(5, 9), tall=(22, 46), drag=1.4,
+    "Sparks": rising(torn(22, 210.0, 1.0, 0.08, 330.0, 420.0, material="MI_FX_Ember", life=(0.15, 0.32), wide=(5, 9), tall=(22, 46), drag=1.4,
                           falls=-600, colour=f"{FIRE} * (3.0 + rand(5.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"),
                      "40.0 + rand(150.0)"),
 }
+#: A STRIKE THAT AN ENCHANTMENT OR A NODE WIDENS, made for 250 cm, 2026-12-23: to half a circle before the user, and to a whole one. Any
+#: weapon's strike may become one, so it shows how far and how wide it reaches and nothing of one skill. The whole one begins behind the user
+#: and goes round by their right, as the body turns.
+def widened(half: float, run: float, count: int, ends: bool) -> dict:
+    most = min(half, 3.0)
+    return {
+        "Body": fire_sweep(182.0, half, run, 0.16, (44, 84), (90, 180), f"{DARK_RED} * 0.42", count, 96.0, behind=True),
+        "Heat": fire_sweep(214.0, half, run, 0.12, (26, 48), (80, 150), f"{FIRE} * 0.55", count, 34.0),
+        "Edge": sweep(236.0, half, run, 0.09, 14.0, f"{DARK_RED} * 0.4 + {FIRE} * 0.35", count + 8, ends=ends),
+        "Rags": rising(torn(count, 205.0, most, run, 110.0, 280.0, material="MI_FX_FlameDeep", life=(0.16, 0.34), wide=(22, 46), tall=(56, 124),
+                            drag=3.5, colour=f"{FIRE} * 0.4", alpha="1.0 - {age}", grow=f"0.45 + 0.6 * {EASE}"), "rand(50.0)"),
+        "Sparks": rising(torn(count + 6, 238.0, most, run, 330.0, 420.0, material="MI_FX_Ember", life=(0.25, 0.6), wide=(5, 9), tall=(22, 46),
+                              drag=1.4, falls=-650, colour=f"{FIRE} * (3.5 + rand(6.0))", alpha="1.0 - {age} * {age}",
+                              grow="1.0 - 0.7 * {age}"), "40.0 + rand(170.0)"),
+        "Smoke": rising(torn(count // 4, 200.0, most, run, 50.0, 90.0, material="MI_FX_Smoke", after=0.06, life=(0.45, 0.8), wide=(80, 130),
+                             tall=(80, 130), colour=f"{ASH} * 0.7", alpha="0.35 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True),
+                        "25.0 + rand(30.0)"),
+    }
+
+
+SWEEP_HALF = widened(1.5708, 0.1, 34, True)
+SWEEP_ROUND = widened(3.1416, 0.18, 58, False)
 #: MOLTEN CLEAVE, made for 400 cm: a white edge inside a broad sheet of fire, and molten drops thrown far over the ones it struck.
 CLEAVE = {
     "Light": LAYER["Light"] | {"light": 620.0, "at": "float3(230, 0, 40)", "follows": True, "colour": f"{FIRE} * 26.0"},
@@ -755,13 +777,13 @@ BLAZE = {
                "colour": f"{FIRE} * (4.0 + rand(7.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
 }
 #: OVER LAVA AND SLAG, for as long as it lies there, made for a radius of 2 m like `GROUND`: bubbles that swell on it and burst, a few low
-#: flames, and heat. The lava itself is the ground's material (`generate_ground_looks.py`).
+#: flames, and heat. THE BUBBLES ARE SOLID, bright in the middle: as rings they looked drawn (2026-12-23). The lava itself is the ground's material (`generate_ground_looks.py`).
 IN_THE_POOL = f"{OUT} * (125.0 * sqrt(rand(1.0)))"
 LAVA = {
     "Haze": {"material": "MI_FX_Glow", "rate": 2, "life": (1.0, 1.4), "wide": (380, 440), "tall": (190, 230), "at": "float3(0, 0, 20.0)",
              "colour": f"{FIRE} * 0.05", "alpha": "sin({age} * 3.14159)", "grow": "0.9 + 0.2 * {age}", "behind": True},
-    "Bubbles": {"material": "MI_FX_Ring", "rate": 9, "size": THICK, "life": (0.45, 0.9), "wide": (22, 54), "tall": (22, 54),
-                "at": f"{IN_THE_POOL} + float3(0, 0, 4.0)", "floor": True, "colour": f"{FIRE} * 1.5 + 0.1",
+    "Bubbles": {"material": "MI_FX_Ember", "rate": 9, "size": THICK, "life": (0.45, 0.9), "wide": (18, 40), "tall": (18, 40),
+                "at": f"{IN_THE_POOL} + float3(0, 0, 4.0)", "floor": True, "colour": f"{FIRE} * 2.2",
                 "alpha": "min(1.0, {age} * 5.0) * (1.0 - {age} * {age} * {age} * {age})", "grow": f"0.25 + 0.75 * {EASE}"},
     "Pops": {"material": "MI_FX_Ember", "rate": 15, "size": THICK, "life": (0.4, 0.8), "wide": (7, 14), "tall": (14, 32),
              "at": f"{IN_THE_POOL} + float3(0, 0, 5.0)", "speed": f"{OUT} * (15.0 + rand(45.0)) + float3(0, 0, 90.0 + rand(110.0))", "falls": -420,
@@ -997,7 +1019,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
            "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE,
            "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
-           "NS_Device_Given": DEVICE_GIVEN}
+           "NS_Device_Given": DEVICE_GIVEN, "NS_Sweep_Half": SWEEP_HALF, "NS_Sweep_Round": SWEEP_ROUND}
 
 
 def stop(why: str) -> None:

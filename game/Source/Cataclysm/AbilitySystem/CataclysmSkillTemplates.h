@@ -65,6 +65,12 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
+	/** Once round for one that an enchantment or a node lets strike on every side, a level sweep for half a circle. */
+	virtual ECataclysmMovementPart BeginsWithMovement() const override;
+
+	/** How wide this use strikes, in degrees, when that is a half or a whole circle and wider than its row says, else nought. */
+	float WidenedToDegrees(float SweptDegrees) const;
+
 	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
 	virtual bool AimsItsArea() const override
 	{
@@ -3520,7 +3526,10 @@ public:
 	int32 CooldownsReturned = 0;
 
 	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> LastingEffects;
+	TArray<TWeakObjectPtr<UObject>> LastingEffects;
+
+	/** Whether this use laid the glow on its user's body, and so takes it off. */
+	bool bHeatedTheBody = false;
 
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
@@ -4963,8 +4972,9 @@ public:
 	 * THE CHARACTER IS MOVED AT THE PRESS, as it always was, and only the drawn body and the camera fly
 	 * (`ACataclysmPlayerCharacter::FlyTheBodyHereFrom`), so nothing that happens in the air leaves it in a wall or over a hole.
 	 * What strikes characters where it lands strikes it in the air too. Everything else the skill does, its blow, its
-	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that;
-	 * a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
+	 * ground, its trap where it left, happens at the end, on whoever stands there then. No other skill starts before that,
+	 * and no trap or gadget is set down: a press waits for it (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`). Stairs and
+	 * rifts wait for it too. A LEAP WHOSE CHARACTER IS PUT SOMEWHERE ELSE ALL THE SAME ends without its blow.
 	 *
 	 * AT ONCE, AS BEFORE: a leap cast by a trap, a gadget or a follower, which has no body to fly; a burst from the sink; one
 	 * a lethal hit makes; one that steps behind an enemy or trades places; and the leaps a row chains after the first.
@@ -4979,6 +4989,9 @@ public:
 
 	/** Whether `Who` is in the air of a leap now. */
 	static bool IsInTheAir(const AActor* Who);
+
+	/** A later press replaces the leap's own key pressed in the air: only the latest press is carried out on landing. */
+	static void ForgetItsOwnKeyInTheAir(const AActor* Who);
 
 	/** True from the press of such a leap until its blow. Read by tests. */
 	bool bInTheAir = false;
@@ -6393,6 +6406,9 @@ private:
 	FVector LeapLandsAt = FVector::ZeroVector;
 	bool bLeapMetAWall = false;
 
+	/** `ACataclysmPlayerCharacter::TimesTeleported` as the leap began. */
+	int32 TeleportedBeforeTheLeap = 0;
+
 	/** The leap's own key, while it is in the air: up again, and pressed again after that. The press is answered as it lands. */
 	bool bKeyCameUpInTheAir = false;
 	bool bPressedAgainInTheAir = false;
@@ -6426,7 +6442,7 @@ private:
 	bool bFlightIsDrawn = false;
 	FTimerHandle FormsTimer;
 	TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenForTheFlight;
-	TArray<TWeakObjectPtr<class UFXSystemComponent>> FlightEffects;
+	TArray<TWeakObjectPtr<UObject>> FlightEffects;
 	TWeakObjectPtr<class UPoseableMeshComponent> FormingBody;
 
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
@@ -7067,6 +7083,12 @@ private:
 	 */
 	void RecordTheSkillOn(ACataclysmMinion* Minion) const;
 
+	/** Everything a use does once the body's gesture reaches its point: take, throw, open a rift, or strike and raise. */
+	void SummonAtTheBlow();
+
+	/** What is drawn at the rift for as long as it is open. */
+	TArray<TWeakObjectPtr<UObject>> RiftEffects;
+
 	/** Fixed at activation: a rift does not follow the cursor. */
 	FVector RiftLocation = FVector::ZeroVector;
 
@@ -7360,6 +7382,13 @@ public:
 private:
 	/** Whether this activation took a hold, so `EndAbility` gives one back. */
 	bool bTookAReservation = false;
+
+	/** Shows a ring round whoever carries one now, and ends it round whoever no longer does. Asked at the start and after every pulse. */
+	void DrawItsRings();
+	void EndItsRings();
+	TMap<TWeakObjectPtr<AActor>, TArray<TWeakObjectPtr<UObject>>> RingsDrawn;
+	/** The ring where the enemy it was set on died. */
+	TArray<TWeakObjectPtr<UObject>> RingAtAPlace;
 
 public:
 
