@@ -275,7 +275,7 @@ SYSTEMS = {
     # AND THE FOOT OF THE THIGH IT STICKS IN DRAGS: scuffs that touch each other while the enemy walks, so that a groove stays behind it for a second.
     "NS_War_Drags": {
         "Groove": {"material": "MI_FX_Chunk", "rate": 22, "life": (0.9, 1.4), "wide": (13, 21), "tall": (11, 18), "at": "float3(0.0, 14.0 + rand(4.0), 0.0) + " + on_the_floor("1.0"),
-                   "floor": True, "tilt": 180, "colour": "float3(0.026, 0.021, 0.016) * (0.7 + rand(0.6))", "alpha": "0.8 * (1.0 - {age} * {age} * {age})", "grow": "1.0", "behind": True},
+                   "floor": True, "tilt": 180, "colour": "float3(0.026, 0.021, 0.016) * (0.7 + rand(0.6))", "alpha": "0.8 * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.25 * {age}", "behind": True},
         "Grit": {"material": "MI_FX_Dust", "rate": 9, "life": (0.3, 0.55), "wide": (22, 40), "tall": (16, 28), "at": "float3(0.0, 14.0, 0.0) + " + on_the_floor("8.0"),
                  "speed": f"{OUT} * (20.0 + rand(30.0)) + float3(0.0, 0.0, 14.0 + rand(16.0))", "drag": 1.5, "tilt": 180, "colour": DUST, "alpha": "0.4 * (1.0 - {age})",
                  "grow": f"0.5 + 0.7 * {EASE}", "behind": True},

@@ -16,6 +16,9 @@ import war_signs as signs  # noqa: E402
 
 PLACED = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmWarSign.cpp").read_text(encoding="utf-8")
 SCRIPT = (ROOT / "tools/generate_war_signs.py").read_text(encoding="utf-8")
+#: WHAT A SKILL PUTS ON A BODY IN THE SAME WAY and is no sign: the small shield of Combat Stance, and the sword that sticks after Skirmish.
+WORN = {name: moves.GEAR[name] for name in ("RoundShield", "Blade")}
+PUT_ON = moves.SIGNS | WORN
 
 
 def number(name):
@@ -27,9 +30,9 @@ def pieces(name):
 
 
 def test_the_game_asks_for_exactly_the_files_that_are_built():
-    models = {model for these, *_ in moves.SIGNS.values() for model in these}
-    assert set(re.findall(r'/Game/Effects/Meshes/SM_War_(\w+)\.', PLACED)) == models == set(signs.signs())
-    assert set(re.findall(r'/Game/Effects/Materials/M_War_(\w+)\.', PLACED)) == set(moves.SIGNS)
+    models = {model for these, *_ in PUT_ON.values() for model in these}
+    assert set(re.findall(r'/Game/Effects/Meshes/SM_War_(\w+)\.', PLACED)) == models == set(signs.signs()) | {"RoundShield", "ThrownSword"}
+    assert set(re.findall(r'/Game/Effects/Materials/M_War_(\w+)\.', PLACED)) == set(PUT_ON)
     assert '"/Game/Effects/Meshes"' in SCRIPT and 'f"SM_War_{name}"' in SCRIPT and 'f"M_War_{name}"' in SCRIPT
 
 
@@ -37,7 +40,7 @@ def test_each_model_gets_the_material_that_moves_it():
     of = {}
     for name, model, material in re.findall(r"FFiles (\w+)\{TEXT\(\"[^\"]*SM_War_(\w+)\"\), (.*?)\};", PLACED):
         of[name] = (model, re.search(r"M_War_(\w+)\"", material)[1] if "M_War" in material else of[material.split(".")[0]][1])
-    assert {model: material for model, material in of.values()} == {model: name for name, (these, *_) in moves.SIGNS.items() for model in these}
+    assert {model: material for model, material in of.values()} == {model: name for name, (these, *_) in PUT_ON.items() for model in these}
 
 
 def test_the_counts_of_plates_and_clay_are_the_models_own():
@@ -60,7 +63,7 @@ def test_the_game_keeps_each_sign_as_long_as_its_material_needs_to_end_it():
         else:
             found |= dict.fromkeys(waiting or ["others"], float(seconds))
             waiting = []
-    kinds = {"Plates": "Plates", "Earth": "Earth", "Bolt": "Iron", "Stake": "Iron", "Spike": "Iron"}
+    kinds = {"Plates": "Plates", "Earth": "Earth", "Bolt": "Iron", "Stake": "Iron", "Spike": "Iron", "RoundShield": "RoundShield", "StuckSword": "Blade"}
     assert set(found) == set(kinds) | {"others"}
     assert all(found[sign] == moves.CLOSING[kind] for sign, kind in kinds.items())
     assert {moves.CLOSING[kind] for kind in ("Leather", "Cloth", "Cut")} == {found["others"]}
