@@ -31,7 +31,8 @@ by testing that a burn has used it up."
   Whirlwind of Steel's 12, Grave Shroud's 5); Thrown Axe's kill bursts 4; Bolas 2.5; Summon Imp's arrival 3; Nail Down 1.5; Searing Hook 3; Gut Wire
   1; Snare Line's "seizes every enemy within 4 meters"; Reaping Arc's 2 m behind; Soul Herd's 6; Grave Return's 4; Hex of Cinders' splash 3, at the
   size the hex was laid with; Grim Swath's wave 10.
-- **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike.
+- **Lines get wider only:** Reaping Arc, Executioner's Arc, Leaping Cleave, Shield Bash, Rending Strike, and the way a planted sword takes back to
+  the hand (DEM-GS-S-2).
 - **Warcry's cone of 20 m grows and gets no wider angle, and so does its round 10 m**: "a cry that taunts everyone in a circle is the same thing as
   Dread Whisper". This REPLACES point 2 of the rulings of 2026-12-12, "not grown by area of effect".
 - **Earthquake's fissures grow in width and no longer in length.** This REPLACES K5 of 2026-12-10. The reason: at 200% more area they were 24 meters

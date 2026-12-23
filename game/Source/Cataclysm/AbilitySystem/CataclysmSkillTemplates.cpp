@@ -3945,7 +3945,7 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	if (RecallStrikesTheLineWithRows())
 	{
 		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
-				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f))
+				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f * AreaOfEffectMultiplier()))
 		{
 			Caught.AddUnique(OnTheWay);
 		}
