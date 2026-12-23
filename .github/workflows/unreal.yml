@@ -180,6 +180,27 @@ jobs:
         run: |
           "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 
+      # ------------------------------------------------------------------
+      # THE PACKAGED GAME AS WELL, since 2026-12-23. Pull request 3507 passed
+      # the step above and every Unreal test, and then stopped the owner's
+      # package with a compile error: it called an engine function that stands
+      # inside #if WITH_EDITOR. The editor target always has those functions.
+      # This target never has, and it links, so a function whose body only the
+      # editor has is found too.
+      #
+      # IN THE SAME JOB, so "Game compiles" stays the one required check.
+      # Built with Unreal 5.9 the game holds none of the files in Tests/.
+      # COST: 1 min 29 s for everything in it and the link, with the engine's
+      # precompiled header already there (a worktree on this machine,
+      # 2026-12-23). On this runner: not measured yet.
+      # ------------------------------------------------------------------
+      - name: Compile the packaged game's target
+        if: github.event_name != 'pull_request' || steps.scope.outputs.build == 'true'
+        shell: cmd
+        working-directory: game
+        run: |
+          "C:\Users\iamst\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
+
       # Ends the log with something a person can read at a glance rather than
       # the tail of a build log. `if: always()` so it still reports after a
       # failed compile, where knowing what was and was not produced is the
@@ -189,3 +210,4 @@ jobs:
         shell: cmd
         run: |
           dir game\Binaries\Win64\UnrealEditor-Cataclysm*.dll 2>nul || echo No Cataclysm module libraries were produced.
+          dir game\Binaries\Win64\Cataclysm.exe 2>nul || echo No packaged game program was produced.
