@@ -30,9 +30,10 @@ MOST_SECONDS = 2400.0
 MOST_BYTES = 10_000_000
 #: The parts of the film in order: the takes shown side by side, the first and last second shown, and what is written on them.
 FILM = (
-    (("runs",), 0.0, 2.6, ("they run",)),
-    (("cling",), 0.0, 8.0, ("one clings, then five, then the player walks into a light",)),
-    (("dies",), 0.0, 3.4, ("three die from one blow",)),
+    (("runs",), 0.0, 1.8, ("they run",)),
+    (("moves",), 0.0, 3.5, ("climbs, strikes, is stunned, knocked down, struck, dragged and frightened",)),
+    (("cling",), 0.0, 6.9, ("one clings, then five, then the player walks into a light",)),
+    (("dies",), 0.0, 2.8, ("three die from one blow",)),
 )
 COST = re.compile(r"BODY COST(?: SETUP)?: (.*)")
 

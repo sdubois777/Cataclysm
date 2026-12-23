@@ -22,8 +22,16 @@ def test_every_part_of_the_film_is_a_take_the_game_films() -> None:
     assert names and all(f'TEXT("{name}")' in FILM for name in names)
 
 
-def test_the_film_is_no_longer_than_twenty_seconds() -> None:
-    assert sum(last - first for _, first, last, _ in body_film.FILM) <= 20.0
+def test_the_film_is_no_longer_than_fifteen_seconds() -> None:
+    """The coordinating session's limit for what the owner is shown, 2026-12-23."""
+    assert sum(last - first for _, first, last, _ in body_film.FILM) <= 15.001
+
+
+def test_a_part_of_the_film_is_no_longer_than_its_take() -> None:
+    """A longer part would end early without a word, because the pictures run out."""
+    lengths = {name: float(seconds) for name, seconds in re.findall(r'TEXT\("(\w+)"\), ([\d.]+)f', FILM)}
+    for takes, _, last, _ in body_film.FILM:
+        assert all(last <= lengths[name] for name in takes)
 
 
 def test_two_takes_stand_side_by_side_in_one_picture(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -5,6 +5,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -96,6 +97,14 @@ namespace CataclysmBodyFilm
 		RunsPast,
 		/** Stands until `After` and then runs at the player, to cling where the take lets it. */
 		RunsAtThePlayer,
+		/** One of the rest: each stands where it is put, and from `After` on shows what is done to it. */
+		Climbs,
+		Swings,
+		IsStruck,
+		IsStunned,
+		IsKnockedDown,
+		IsDragged,
+		IsFrightened,
 	};
 
 	struct FOne
@@ -106,6 +115,8 @@ namespace CataclysmBodyFilm
 		EDoes Does = EDoes::Stands;
 		FVector2D RunsTo = FVector2D::ZeroVector;
 		float After = 0.0f;
+		/** How many of its five blows it has already behind it, so that two show all five in a short film. */
+		int32 BlowsBefore = 0;
 	};
 
 	struct FTake
@@ -158,24 +169,37 @@ namespace CataclysmBodyFilm
 		}
 		All.Add(Pack);
 		// WHAT THE OWNER JUDGES THE MOVEMENTS BY, all at the game's own camera.
-		FTake Runs{TEXT("runs"), 2.6f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		FTake Runs{TEXT("runs"), 1.8f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
 		for (int32 Each = 0; Each < 5; ++Each)
 		{
 			const double Row = 110.0 + 95.0 * Each;
-			Runs.Cast.Add(FOne{Each, FAt(Row, -760.0 - 130.0 * (Each * 3 % 5)), 90.0f, EDoes::RunsPast, FAt(Row, 2600.0)});
+			Runs.Cast.Add(FOne{Each, FAt(Row, -560.0 - 110.0 * (Each * 3 % 5)), 90.0f, EDoes::RunsPast, FAt(Row, 2600.0)});
 		}
 		All.Add(Runs);
-		FTake Cling{TEXT("cling"), 8.0f, FAt(-40.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		// EVERY OTHER MOVEMENT ONCE, all at the same time: two rows, and the frightened one before them.
+		FTake Moves{TEXT("moves"), 3.5f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		Moves.Cast = {
+			FOne{0, FAt(420.0, -450.0), 180.0f, EDoes::Climbs, FAt::ZeroVector, 0.2f},
+			FOne{1, FAt(420.0, -150.0), 180.0f, EDoes::IsStunned, FAt::ZeroVector, 0.6f},
+			FOne{2, FAt(420.0, 150.0), 180.0f, EDoes::IsKnockedDown, FAt::ZeroVector, 0.6f},
+			FOne{3, FAt(420.0, 450.0), 180.0f, EDoes::IsStruck, FAt::ZeroVector, 0.4f},
+			FOne{4, FAt(170.0, -430.0), 180.0f, EDoes::Swings, FAt::ZeroVector, 0.1f},
+			FOne{5, FAt(170.0, -190.0), 180.0f, EDoes::Swings, FAt::ZeroVector, 0.4f, 3},
+			FOne{6, FAt(190.0, 480.0), -90.0f, EDoes::IsDragged, FAt(190.0, 130.0), 0.8f},
+			FOne{7, FAt(-60.0, 150.0), 90.0f, EDoes::IsFrightened, FAt::ZeroVector, 1.2f},
+		};
+		All.Add(Moves);
+		FTake Cling{TEXT("cling"), 6.9f, FAt(-40.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
 		Cling.bTheyCling = true;
-		Cling.WalksIntoTheLight = 4.6f;
+		Cling.WalksIntoTheLight = 3.5f;
 		Cling.Cast.Add(FOne{0, FAt(420.0, -520.0), 130.0f, EDoes::RunsAtThePlayer, FAt::ZeroVector, 0.1f});
 		for (int32 Each = 0; Each < 4; ++Each)
 		{
 			Cling.Cast.Add(FOne{Each + 1, FAt(520.0 - 40.0 * (Each % 2), -420.0 + 280.0 * Each), 180.0f, EDoes::RunsAtThePlayer,
-								FAt::ZeroVector, 2.2f + 0.22f * Each});
+								FAt::ZeroVector, 1.3f + 0.2f * Each});
 		}
 		All.Add(Cling);
-		FTake Dies{TEXT("dies"), 3.4f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
+		FTake Dies{TEXT("dies"), 2.8f, FAt(-60.0, 0.0), 800.0f, FVector::ZeroVector, false, true, false, {}};
 		Dies.TheyDie = 0.95f;
 		for (int32 Each = 0; Each < 3; ++Each)
 		{
@@ -217,6 +241,8 @@ namespace CataclysmBodyFilm
 		TWeakObjectPtr<AActor> Light;
 		bool bLetGo = false;
 		bool bTheyDied = false;
+		/** How often each of those staged was already struck, stunned and so on in this take. */
+		TArray<int32> Done;
 		int32 QuietFrames = 0;
 		// ---- measuring
 		int32 Setup = 0;
@@ -350,7 +376,12 @@ namespace CataclysmBodyFilm
 		{
 			Voidling->SpawnDefaultController();
 		}
+		for (int32 Blow = 0; Blow < One.BlowsBefore; ++Blow)
+		{
+			Voidling->AttackTarget(nullptr);
+		}
 		Run.Staged.Add(Voidling);
+		Run.Done.Add(0);
 		return Voidling;
 	}
 
@@ -364,6 +395,7 @@ namespace CataclysmBodyFilm
 			}
 		}
 		Run.Staged.Reset();
+		Run.Done.Reset();
 		for (const TWeakObjectPtr<AStaticMeshActor>& Old : Run.Standing)
 		{
 			if (Old.IsValid())
@@ -454,6 +486,81 @@ namespace CataclysmBodyFilm
 		return true;
 	}
 
+	/** What is done to one of the take `moves`, `Seconds` after its own beginning, by the game's own rules. */
+	void ShowItsMovement(FRun& Run, ACataclysmVoidlingCharacter& Voidling, const FOne& One, float Seconds, int32& Done)
+	{
+		constexpr float LastsSeconds = 1.9f;
+		const FVector Here = Voidling.GetActorLocation();
+		bool bTaken = true;
+		switch (One.Does)
+		{
+		case EDoes::Climbs:
+			// UNSEEN UNTIL IT COMES: it would stand there for the first moments.
+			Voidling.SetActorHiddenInGame(Seconds < 0.0f);
+			if (Seconds >= 0.0f && Done == 0)
+			{
+				Voidling.BeginTheClimb(Here.Z);
+				++Done;
+			}
+			return;
+		case EDoes::Swings:
+			if (Seconds >= 0.0f && !Voidling.IsPlayingAOneShot())
+			{
+				Voidling.AttackTarget(nullptr);
+			}
+			return;
+		case EDoes::IsStruck:
+			// FROM EACH OF ITS FOUR SIDES.
+			if (Seconds >= 0.7f * Done && Done < 4)
+			{
+				bTaken = Voidling.FlinchFrom(Here + Voidling.GetActorQuat().RotateVector(FRotator(0.0, 90.0 * Done, 0.0).Vector()) * 200.0);
+				++Done;
+			}
+			break;
+		case EDoes::IsStunned:
+			if (Seconds >= 0.0f && Done == 0)
+			{
+				bTaken = UCataclysmSkillEffects::ApplyStun(Run.Player.Get(), &Voidling, LastsSeconds, 0.0f, /*bStunIsDesigned=*/true);
+				++Done;
+			}
+			break;
+		case EDoes::IsKnockedDown:
+			if (Seconds >= 0.0f && Done == 0)
+			{
+				bTaken = UCataclysmSkillEffects::ApplyKnockdown(Run.Player.Get(), &Voidling, LastsSeconds, 0.0f,
+																/*bKnockdownIsDesigned=*/true);
+				++Done;
+			}
+			break;
+		case EDoes::IsDragged:
+			if (Seconds >= 0.0f)
+			{
+				const FVector Goal = Run.Middle + FVector(One.RunsTo, 0.0);
+				Voidling.SetActorLocation(FVector(FMath::Vector2DInterpConstantTo(FVector2D(Here), FVector2D(Goal),
+																				 1.0f / FramesPerSecond, 200.0f), Here.Z));
+			}
+			return;
+		case EDoes::IsFrightened:
+			if (Seconds >= 0.0f)
+			{
+				if (Done == 0)
+				{
+					bTaken = UCataclysmFear::ApplyFear(Run.Player.Get(), &Voidling, 5.0f, Run.Player->GetActorLocation());
+					++Done;
+				}
+				Voidling.AddMovementInput((Here - Run.Player->GetActorLocation()).GetSafeNormal2D());
+			}
+			break;
+		default:
+			return;
+		}
+		if (!bTaken)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("BODY FILM: the Voidling with the body %d was refused its movement, so it is not in the film"),
+				   One.Body);
+		}
+	}
+
 	void Do(FRun& Run, const FTake& Take, float Seconds)
 	{
 		KeepAlive(Run.Player.Get());
@@ -492,6 +599,7 @@ namespace CataclysmBodyFilm
 			}
 			KeepAlive(Voidling);
 			const FOne& One = Take.Cast[Each];
+			ShowItsMovement(Run, *Voidling, One, Seconds - One.After, Run.Done[Each]);
 			if ((One.Does == EDoes::RunsPast || One.Does == EDoes::RunsAtThePlayer) && Seconds >= One.After)
 			{
 				const FVector Goal = One.Does == EDoes::RunsPast ? Run.Middle + FVector(One.RunsTo, 0.0) : Run.Player->GetActorLocation();
