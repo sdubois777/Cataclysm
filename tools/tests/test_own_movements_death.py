@@ -113,3 +113,18 @@ def test_the_axe_is_where_it_strikes(name, second, end, low, high):
     hand, blade = (own.between(CLIPS[name]["keys"], what, second) for what in ("hand_r", "blade"))
     height = hand[2] + end * own.unit(blade)[2]
     assert low <= height <= high, f"{height:.1f} cm"
+
+
+@pytest.mark.parametrize("name", [name for name in CLIPS if "_Axe_" in name and name != "PM_Own_Axe_Shake"])
+def test_the_left_hand_is_on_the_shaft_whenever_the_clip_says_so(name):
+    """`shaft_at` says how far from the right hand it holds, in cm: below it as a rule, above it where the axe stands upright. Death Rattle shakes the
+    axe in one fist. THE TEST'S BODY has shorter arms than the player's: what lies beyond them the hand reaches for with a straight arm."""
+    keys, held = CLIPS[name]["keys"], 0
+    for second, at in frames(name):
+        if own.between(keys, "on_shaft", second) > 0.99:
+            held += 1
+            wanted = own.add(at["hand_r"][0], own.times(own.turned(at["hand_r"][1], BLADE), own.between(keys, "shaft_at", second)))
+            arm = sum(own.size(own.less(at[a][0], at[b][0])) for a, b in (("upperarm_l", "lowerarm_l"), ("lowerarm_l", "hand_l")))
+            short = max(own.size(own.less(wanted, at["upperarm_l"][0])) - arm, 0.0)
+            assert own.size(own.less(at["hand_l"][0], wanted)) < short + 2.0 and short < 12.0, f"{name} at {second:.2f}: {short:.1f} cm too far"
+    assert held > 10
