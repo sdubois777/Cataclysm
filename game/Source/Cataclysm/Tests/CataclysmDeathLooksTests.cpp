@@ -191,7 +191,10 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.
 	Place.At = User->GetActorLocation();
 	Place.Toward = Place.At + FVector(400.0, 0.0, 0.0);
 	Place.RadiusCm = 400.0f;
-	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), Place);
+	// WHAT A SWING THAT BEGINS TELLS is the middle of its strike (`UCataclysmStrikeSkill::ShowTheStrikeToCome`).
+	FCataclysmVisualPlace ToCome = Place;
+	ToCome.At = (Place.At + Place.Toward) * 0.5;
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
 	TestEqual(TEXT("grass stands before the user as the swing begins"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 1);
 	FCataclysmVisualPlace FromATrap = Place;
 	FromATrap.At = Place.At + FVector(0.0, 900.0, 0.0);
@@ -203,6 +206,9 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksGrassTest, "Cataclysm.DeathLooks.
 	TestEqual(TEXT("the user's blow mows what stood there and grows no more"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 2);
 	CataclysmTestWorld::RunClock(World, 2.8f);
 	TestEqual(TEXT("and all of it goes"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
+	FCataclysmDeathLooks::Look.Play(*User, Swath, EMoment::Cast, TEXT("Death"), ToCome);
+	CataclysmTestWorld::RunClock(World, 2.8f);
+	TestEqual(TEXT("GRASS THAT NO BLOW COMES FOR goes too"), Drawn(*World, ECataclysmDeathSign::Grass).Num(), 0);
 	return true;
 }
 

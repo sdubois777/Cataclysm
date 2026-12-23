@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "TimerManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 
@@ -586,9 +587,18 @@ namespace CataclysmSkillVisualsDeathFile
 		return FMath::Lerp(LowCm, HighCm, FMath::Clamp(Share, 0.0f, 1.0f));
 	}
 
-	/** As the swing begins, dead grass shoots up as far as it will reach. */
+	/**
+	 * As the swing begins, dead grass shoots up as far as it will reach. THIS LOOK IS ENDED AS THE BLOW FALLS, a moment before the blow is drawn, so the
+	 * grass is not held by it: it goes by itself when no blow has mown it shortly after, because the swing was given up. A TRAP OR A GADGET swings
+	 * at once, and its grass comes with its blow.
+	 */
 	void GrassStands(const FScene& Scene)
 	{
+		constexpr float WaitsForTheBlowSeconds = 0.15f;
+		if (Scene.Place.bFromADevice)
+		{
+			return;
+		}
 		TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>& All = Standing();
 		for (auto It = All.CreateIterator(); It; ++It)
 		{
@@ -597,12 +607,33 @@ namespace CataclysmSkillVisualsDeathFile
 				It.RemoveCurrent();
 			}
 		}
-		if (ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Scene.Place.At, Scene.Place.Toward, Scene.Place.RadiusCm, SwathHalfDegrees,
-																		   GrassFor(Scene.User), 0.0f))
+		// THE PLACE IT IS TOLD IS THE MIDDLE of the strike to come, half way from the user's feet to its far end.
+		const FVector Feet = Scene.Place.At * 2.0 - Scene.Place.Toward;
+		ACataclysmModelLook* Grass = FCataclysmDeathGraves::GrassBefore(Scene.User, Feet, Scene.Place.Toward, Scene.Place.RadiusCm, SwathHalfDegrees,
+																		GrassFor(Scene.User), 0.0f);
+		if (!Grass)
 		{
-			Scene.Shown.Add(Grass);
-			All.Add(&Scene.User, Grass);
+			return;
 		}
+		All.Add(&Scene.User, Grass);
+		Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<ACataclysmModelLook>(Grass), Whose = TWeakObjectPtr<const AActor>(&Scene.User)]
+		{
+			UWorld* World = Its.IsValid() ? Its->GetWorld() : nullptr;
+			if (!World)
+			{
+				return;
+			}
+			FTimerHandle Then;
+			World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Its.Get(), [Its, Whose]
+			{
+				const TWeakObjectPtr<ACataclysmModelLook>* Still = Standing().Find(Whose);
+				if (Still && *Still == Its)
+				{
+					Standing().Remove(Whose);
+					Its->Close();
+				}
+			}), WaitsForTheBlowSeconds, /*bLoop=*/false);
+		});
 	}
 
 	/** And as it lands, the axe goes through that. WHAT NOBODY SAW GROW stands there already: a trap's, a copy's, and every one while the swing's
