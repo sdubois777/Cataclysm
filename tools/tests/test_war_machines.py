@@ -138,7 +138,7 @@ def test_every_part_that_opens_or_moves_exists_and_opens_in_half_a_second():
     for name, machine in told.items():
         parts = set(machine["parts"])
         assert set(places.CLOSED[name]) <= parts and set(places.DOES.get(name, {})) <= parts, name
-        assert len(parts) <= 7, "the game's code holds up to seven parts for one body"
+        assert len(parts) <= (7 if name == "ShieldWallRound" else 6), "six parts at most for one body, and seven for the half circle alone"
         for part in machine["parts"].values():
             if part["opens"]:
                 assert part["opens"]["starts"] + part["opens"]["lasts"] <= 0.5 + 1e-9, name

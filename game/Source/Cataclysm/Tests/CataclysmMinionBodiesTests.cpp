@@ -260,7 +260,8 @@ namespace CataclysmMinionBodiesTest
 			{
 				Faults.Add(Key + TEXT(": is not either parts or one mesh with bones"));
 			}
-			if (Row->Parts.Num() > FCataclysmMinionBodies::MostParts)
+			const bool bRoundWall = Row->TypeName && FString(Row->TypeName) == FCataclysmMinionBodies::ShieldWallRound;
+			if (Row->Parts.Num() > (bRoundWall ? FCataclysmMinionBodies::MostPartsOfTheRoundWall : FCataclysmMinionBodies::MostParts))
 			{
 				Faults.Add(Key + TEXT(": has too many parts"));
 			}
