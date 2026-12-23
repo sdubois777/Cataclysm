@@ -68,11 +68,11 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarMobRuleTest,
 	Madden(Player, Mad);
 	TestTrue(TEXT("control: a later madness of the same enemy draws nobody before it strikes"), AttacksThePlayer(Struck));
 
-	// ONE THAT GOES MAD ITSELF CHOOSES AS MAD ENEMIES DO, and the player is the nearest.
+	// ONE THAT GOES MAD ITSELF CHOOSES AS MAD ENEMIES DO, whoever is nearest: the Boss, 2 metres away. The player stands 3 from it.
 	Strikes(Mad, Struck);
 	TestTrue(TEXT("set-up: drawn again"), ChoiceOf(Struck) == Mad);
 	Madden(Player, Struck);
-	TestTrue(TEXT("one that is mad itself is not drawn"), AttacksThePlayer(Struck));
+	TestTrue(TEXT("one that is mad itself is not drawn"), ChoiceOf(Struck) == Boss);
 	return true;
 }
 

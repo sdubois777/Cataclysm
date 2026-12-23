@@ -14,8 +14,9 @@ stay through a reset of the attributes, and are saved with the character. Three 
 `UCataclysmMawGear`.
 
 **JUDGEMENTS**, the building session's.
-- **A drop is what the game makes: from a creature, a reward or a chest, the last boss's hoard, and what a Corrupted Stalker wore.** What a
-  player puts on the floor, and what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten.
+- **A drop is what the game makes: from a creature, a reward or a chest, and the last boss's hoard.** What a player puts on the floor, and
+  what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten. What a Corrupted Stalker wore has
+  no enchantment and so is never Legendary; nothing asks about it.
 - **A floor that is built again from a saved walk feeds nobody**, though it lays its piles and its special creatures' gear out anew. Otherwise
   leaving the game and coming back would roll the same pieces a second time, and the points are for ever.
 - **A piece that is eaten counts as given.** What promises one piece, as the hidden chamber's reward does, gives no other in its place.

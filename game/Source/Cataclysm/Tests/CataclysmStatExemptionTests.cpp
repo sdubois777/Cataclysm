@@ -25244,8 +25244,13 @@ namespace CataclysmStatExemptionTest
 				return Yes(FPrey::RefusesTheEffect(Player.Character, Burn));
 			}
 			case EMawPrey::BossBite:
+			{
+				const ACataclysmEnemyCharacter* Boss =
+					SingularityCreatureAt(World, 5.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep);
 				return static_cast<float>(FPrey::NoteHealthTaken(
-					Holder, SingularityCreatureAt(World, 5.0f, 0.0f, ACataclysmEnemyCharacter::FirstBossRarityStep), 5100.0f));
+					Holder, Boss,
+					Boss->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * 0.051f));
+			}
 			case EMawPrey::Gnaw:
 			case EMawPrey::FullBar:
 			{

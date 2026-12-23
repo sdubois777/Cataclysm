@@ -16,9 +16,9 @@ enum class ECataclysmRarity : uint8;
  * THE GEAR THAT THE MAW EATS: step 4 of the tree the project owner approved on 2026-12-22. "Each dropped piece of Legendary or
  * better gear has a 1.5% chance to be eaten too, and gives permanent attribute points."
  *
- * A PIECE THAT DROPS, and not one that a player puts down or a saved floor lays out again. So the three places that make gear
- * ask it -- what a creature or a reward drops, the final boss's hoard, and what a Corrupted Stalker wore -- and
- * `UCataclysmDropSpawner::PutOnTheFloor` does not. THE PIECE NEVER REACHES THE FLOOR, so it is not sold, teaches no recipe and
+ * A PIECE THAT DROPS, and not one that a player puts down or a saved floor lays out again. So the two places that make gear
+ * ask it -- what a creature or a reward drops, and the final boss's hoard -- and `UCataclysmDropSpawner::PutOnTheFloor` does
+ * not. What a Corrupted Stalker wore goes by that one: its pieces have no enchantment, so none is ever Legendary. THE PIECE NEVER REACHES THE FLOOR, so it is not sold, teaches no recipe and
  * gives no dust.
  *
  * THE POINTS ARE KEPT APART FROM THOSE SPENT, so a reset of the attributes does not hand them back, and they count only while The

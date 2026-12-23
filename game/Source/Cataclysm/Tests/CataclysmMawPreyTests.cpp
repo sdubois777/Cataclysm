@@ -440,21 +440,25 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyBiteThroughTest, "Cataclysm.MawPrey.BiteThro
 	Psyker->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 	Psyker->SetRarityStep(MawBossRung);
 	Psyker->SetHealth(100000.0f);
+	// ITS RARITY MULTIPLIES THE HEALTH IT IS GIVEN, so every figure is a share of what it has.
+	const float Its = Psyker->GetAbilitySystemComponent()->GetNumericAttribute(NodeVital::GetMaxHealthAttribute());
 	Player.SetFervour(0.0f);
-	MawBlow(Player.Character, Psyker, 5100.0f, /*bTick=*/true);
+	MawBlow(Player.Character, Psyker, Its * 0.051f, /*bTick=*/true);
 	TestEqual(TEXT("control: 5.1% of the Psyker is a piece"), Player.Fervour(), 8.0f, 0.001f);
-	Psyker->GetAbilitySystemComponent()->SetNumericAttributeBase(NodeVital::GetHealthAttribute(), 31000.0f);
-	TestEqual(TEXT("set-up: at 31% it is held there"), Psyker->HealthItCannotFallBelow(), 31000.0f, 1.0f);
+	Psyker->GetAbilitySystemComponent()->SetNumericAttributeBase(NodeVital::GetHealthAttribute(), Its * 0.31f);
+	TestEqual(TEXT("set-up: at 31% it is held there"), Psyker->HealthItCannotFallBelow(), Its * 0.31f, Its * 0.0001f);
 	Player.SetFervour(0.0f);
-	MawBlow(Player.Character, Psyker, 20000.0f, /*bTick=*/true);
-	TestEqual(TEXT("set-up: and loses nothing"), SingularityHealthOf(Psyker), 31000.0f, 1.0f);
+	MawBlow(Player.Character, Psyker, Its * 0.2f, /*bTick=*/true);
+	TestEqual(TEXT("set-up: and loses nothing"), SingularityHealthOf(Psyker), Its * 0.31f, Its * 0.0001f);
 	TestEqual(TEXT("**so no piece is bitten off it**"), Player.Fervour(), 0.0f, 0.001f);
 
 	// A PIECE BITTEN OFF INSIDE A HIT LEAVES THE HIT'S RESULT AS IT WAS, though a full belly digests for it and Bile strikes too.
 	Player.Take({{MawFervour, 1, 0}, {TEXT("TheMaw_keystone_c_kA"), 1, 0}, {TEXT("TheMaw_keystone_b_kA"), 1, 0}});
 	const CataclysmTestWorld::FScopedCritRoll Critical(0.0f);
-	ACataclysmEnemyCharacter* Close = SingularityCreatureAt(World, 0.0f, -3.0f, MawBossRung);
-	MawBlow(Player.Character, Close, 4999.0f, /*bTick=*/true);
+	ACataclysmEnemyCharacter* Close = SingularityCreatureAt(World, 0.0f, -3.0f, MawBossRung, /*Health=*/10000.0f);
+	MawBlow(Player.Character, Close,
+			Close->GetAbilitySystemComponent()->GetNumericAttribute(NodeVital::GetMaxHealthAttribute()) * 0.0499f, /*bTick=*/true);
+	World->TimeSeconds += 1.0f;
 	MawPreyFill(Player, UCataclysmBelly::MostMeals);
 	const float Before = SingularityHealthOf(Close);
 	const FCataclysmDamageResult OfTheHit = Player.Hit(Close, SingularityMelee);
@@ -483,7 +487,7 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyGnawTest, "Cataclysm.MawPrey.GnawTakesThreeP
 		return Before - SingularityHealthOf(Who);
 	};
 	ACataclysmEnemyCharacter* Elite = SingularityCreatureAt(World, 2.0f, 0.0f, 1);
-	ACataclysmEnemyCharacter* Small = SingularityCreatureAt(World, 0.0f, 2.0f, 1, /*Health=*/Weapon * 20.0f);
+	ACataclysmEnemyCharacter* Small = SingularityCreatureAt(World, 0.0f, 2.0f, 1, /*Health=*/Weapon * 8.0f);
 	ACataclysmEnemyCharacter* Boss = SingularityCreatureAt(World, 0.0f, -2.0f, MawBossRung);
 	ACataclysmEnemyCharacter* Common = SingularityCreatureAt(World, -2.0f, 0.0f);
 	ACataclysmEnemyCharacter* Far = SingularityCreatureAt(World, 3.2f, 0.0f, 1);

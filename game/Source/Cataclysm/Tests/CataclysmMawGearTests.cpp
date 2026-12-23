@@ -2,10 +2,11 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "HAL/IConsoleManager.h"
+
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
-#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -172,7 +173,7 @@ CATACLYSM_MAW_TEST(FCataclysmMawGearCountsTest, "Cataclysm.MawGear.ThePointsStay
 	return true;
 }
 
-CATACLYSM_MAW_TEST(FCataclysmMawGearPlacesTest, "Cataclysm.MawGear.TheHoardAndAStalkersPiecesAreEatenAndWhatIsPutDownIsNot")
+CATACLYSM_MAW_TEST(FCataclysmMawGearPlacesTest, "Cataclysm.MawGear.TheHoardIsEatenAndWhatIsPutDownIsNot")
 {
 	using namespace CataclysmMawGearTest;
 	CATACLYSM_MAW_PLAYER();
@@ -192,49 +193,19 @@ CATACLYSM_MAW_TEST(FCataclysmMawGearPlacesTest, "Cataclysm.MawGear.TheHoardAndAS
 	TestEqual(TEXT("control: a piece that lies on the floor counts as one"), MawGearGiven(World, 0.9f), 1);
 	TestEqual(TEXT("**and so does one that is eaten**"), MawGearGiven(World, 0.0f), 1);
 
-	// WHAT A CORRUPTED STALKER WORE, on the same draw with and without.
-	FCataclysmStalkerEntry Entry;
-	for (const FCataclysmStalkerEntry& Each : ACataclysmCorruptedStalkerCharacter::AuthoredEntries())
-	{
-		Entry = Each.IsAuthored() ? Each : Entry;
-	}
-	ACataclysmCorruptedStalkerCharacter* Stalker = World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
-		ACataclysmCorruptedStalkerCharacter::StaticClass(), FVector(3000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
-	FRandomStream Rolls(6);
-	if (!TestNotNull(TEXT("set-up: a Stalker"), Stalker)
-		|| !TestTrue(TEXT("set-up: it wears a build of tier 8"), Stalker->WearTheBuild(Entry, 8, Rolls)))
-	{
-		return false;
-	}
-	int32 Eatable = 0;
-	FRandomStream Same(11);
-	const TArray<int32> Dropping = ACataclysmCorruptedStalkerCharacter::WornPiecesThatDrop(Stalker->WornPieces().Num(), Same);
-	for (const int32 Index : Dropping)
-	{
-		const FCataclysmItem& Piece = Stalker->WornPieces()[Index];
-		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
-		UCataclysmItemValues::RarityOf(Piece.EnchantmentCount, Piece.Affixes.Num(), Rarity);
-		Eatable += UCataclysmMawGear::PointsFor(Rarity) > 0 ? 1 : 0;
-	}
-	TestTrue(TEXT("set-up: at least one piece that drops is Legendary or better"), Eatable > 0);
-	const auto Falls = [&](float Roll)
-	{
-		const TGuardValue<TOptional<float>> Rolled(UCataclysmMawGear::RollForTests, Roll);
-		FRandomStream Stream(11);
-		const int32 Lying = MawGearLying(World);
-		Stalker->DropWhatItWore(World, FVector::ZeroVector, Stream);
-		return MawGearLying(World) - Lying;
-	};
-	TestEqual(TEXT("control: a high roll leaves all it drops"), Falls(0.9f), Dropping.Num());
-	TestEqual(TEXT("**a low one eats those that are Legendary or better**"), Falls(0.0f), Dropping.Num() - Eatable);
-
 	// WHAT IS PUT ON THE FLOOR IS NO DROP: from the bag, or by a saved floor.
 	const TGuardValue<TOptional<float>> Rolled(UCataclysmMawGear::RollForTests, 0.0f);
 	const int32 Points = MawGearPoints(Player);
-	for (const int32 Index : Dropping)
+	TArray<FCataclysmItem> Lying;
+	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
 	{
-		TestNotNull(TEXT("**a piece put down is there**"), UCataclysmDropSpawner::PutOnTheFloor(
-			World, FVector::ZeroVector, Stalker->WornPieces()[Index], NAME_None, 0));
+		Lying.Add(It->Item);
+	}
+	TestTrue(TEXT("set-up: pieces the Maw could eat lie there"), Lying.Num() >= 3);
+	for (const FCataclysmItem& Piece : Lying)
+	{
+		TestNotNull(TEXT("**a piece put down is there**"),
+					UCataclysmDropSpawner::PutOnTheFloor(World, FVector::ZeroVector, Piece, NAME_None, 0));
 	}
 	TestEqual(TEXT("**and feeds nobody**"), MawGearPoints(Player), Points);
 	return true;
@@ -284,12 +255,21 @@ CATACLYSM_MAW_TEST(FCataclysmMawGearSavedFloorTest, "Cataclysm.MawGear.AFloorBui
 		return false;
 	}
 
-	// SO MUCH MORE LOOT OF SO MUCH BETTER A RARITY that the first floor holds some piece the Maw can eat, whatever the seed.
+	IConsoleVariable* TierVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+	if (!TestNotNull(TEXT("set-up: the difficulty tier"), TierVariable))
+	{
+		return false;
+	}
+	const int32 TierBefore = TierVariable->GetInt();
+	ON_SCOPE_EXIT { TierVariable->Set(TierBefore, ECVF_SetByConsole); };
+	TierVariable->Set(8, ECVF_SetByConsole);
+
+	// AT THE LAST TIER, SO MUCH MORE LOOT OF SO MUCH BETTER A RARITY that the first floor holds some piece the Maw can eat, whatever the seed.
 	Player.Take({{MawFervour, 1, 0}});
 	const auto MuchLoot = [&Player]
 	{
-		Player.Set(NodeCombat::GetMagicFindAttribute(), 1000.0f);
-		Player.Set(NodeCombat::GetLootQuantityAttribute(), 1000.0f);
+		Player.Set(NodeCombat::GetMagicFindAttribute(), 100000.0f);
+		Player.Set(NodeCombat::GetLootQuantityAttribute(), 5000.0f);
 	};
 	MuchLoot();
 	const TGuardValue<TOptional<float>> Rolled(UCataclysmMawGear::RollForTests, 0.0f);
