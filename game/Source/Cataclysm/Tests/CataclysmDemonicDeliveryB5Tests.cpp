@@ -23,7 +23,10 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -83,7 +86,7 @@ namespace CataclysmDemonicDeliveryB5Test
 
 	/** Foul Wake, the Demonic Wand's movement, verbatim. */
 	constexpr const TCHAR* WakeCell = TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; "
-										   "GroundPercent=16.7; Effect=Shred");
+										   "GroundPercent=16.7; Effect=Shred; Backward=1");
 	constexpr const TCHAR* WakeTags = TEXT("Item.Weapon.Wand, Element.Demonic, Type.Spell, Type.AOE.Persistent, "
 										   "Type.Debuff, Stat.Defense.Resist, Keyword.DoT.Burn, Slot.Movement");
 	constexpr const TCHAR* WakeRowTags = TEXT("Item.Weapon.Wand, Element.Demonic, Slot.Movement");
@@ -483,8 +486,9 @@ namespace CataclysmDemonicDeliveryB5Test
 		return FRow{UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat, 3.0f, WakeRowTags};
 	}
 
-	/** Where every Foul Wake test blinks to, from a user at the origin. */
-	const FVector WakeArrival(6.0f * M, 0.0f, 0.0f);
+	/** Where every Foul Wake test aims, from a user at the origin, and where the blink goes: its 8 m AWAY from there. */
+	const FVector WakeAim(6.0f * M, 0.0f, 0.0f);
+	const FVector WakeArrival(-8.0f * M, 0.0f, 0.0f);
 
 	/** A user at the origin carrying `Rows`, with a Fervour pool of `Pool` (none for 0), holding Foul Wake. */
 	UCataclysmMovementSkill* WakeOn(UWorld* World, std::initializer_list<FRow> Rows, float Pool,
@@ -504,10 +508,10 @@ namespace CataclysmDemonicDeliveryB5Test
 											  TEXT("Foul Wake"));
 	}
 
-	/** Blinks `User` to `WakeArrival` with `Wake`; whether it was used and arrived within a metre. */
+	/** Aims `Wake` at `WakeAim`; whether it was used and `User` arrived within a metre of `WakeArrival`. */
 	bool BlinkAway(UWorld* World, ACataclysmEnemyCharacter* User, UCataclysmMovementSkill* Wake)
 	{
-		return UseAimedAt(User, Wake, WakeArrival)
+		return UseAimedAt(User, Wake, WakeAim)
 			&& RunUntil(World, [User]() { return Apart(User, WakeArrival) < M; }, 1.0f);
 	}
 
@@ -1238,7 +1242,7 @@ bool FCataclysmB5DecoyTauntsTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(0.0f, 7.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(0.0f, -9.0f * M, 0.0f));
 	if (!TestTrue(TEXT("set-up: a user, its Foul Wake and two enemies"), Wake && Near && Far)
-		|| !TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake)))
+		|| !TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake)))
 	{
 		return false;
 	}
@@ -1258,6 +1262,76 @@ bool FCataclysmB5DecoyTauntsTest::RunTest(const FString&)
 	TestEqual(TEXT("IT RESERVES ITS 5 FERVOUR"), ReservedBy(User), ACataclysmMinion::FoulWakeDecoyFervourReserve, 0.01f);
 	TestTrue(TEXT("THE ENEMY 7 M FROM IT IS TAUNTED BY IT"), UCataclysmTaunt::TaunterOf(Near) == Decoy);
 	TestTrue(TEXT("THE ONE 9 M FROM IT IS NOT"), UCataclysmTaunt::TaunterOf(Far) != Decoy);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5WakeGoesBackwardTest,
+	"Cataclysm.DemonicDeliveryB5.FoulWakesOwnRowSlipsEightMetresAwayFromTheAimAndLeavesItsFireAndItsDecoyBehind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Slip backward 8 meters and leave your curse behind you." THE ROW'S OWN CELL, out of the imported table: until 2026-12-23
+ * it had no `Backward=1` and took the user TOWARD the aim. Aimed 6 m ahead, the user ends 8 m behind where they stood; one
+ * of the user's grounds lies where they stood, and so does the decoy. THE CONTROL: the same cell without `Backward=1` goes
+ * toward the aim, so the setting is what turns it.
+ */
+bool FCataclysmB5WakeGoesBackwardTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB5Test;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row =
+		Skills ? Skills->FindRow<FCataclysmWeaponSkillRow>(TEXT("Demonic_Wand_Movement"), TEXT("Foul Wake")) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Foul Wake's row"), Row))
+	{
+		return false;
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmEnemyCharacter* User = nullptr;
+	UCataclysmMovementSkill* Wake = WakeOn(World, {DecoyRow()}, 100.0f, User);
+	if (!TestNotNull(TEXT("set-up: a user and its Foul Wake"), Wake))
+	{
+		return false;
+	}
+	Wake->Params = UCataclysmSkillShapes::ParseParams(Row->ShapeParams);
+	if (!TestTrue(TEXT("set-up: it was used"), UseAimedAt(User, Wake, WakeAim)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	const FVector Ended = User->GetActorLocation();
+	TestEqual(TEXT("AIMED 6 M AHEAD, THE USER ENDS 8 M BEHIND WHERE THEY STOOD. If ahead, DT_WeaponSkills may be older than "
+				   "the CSV"), static_cast<float>(Ended.X), -8.0f * M, 10.0f);
+	TestEqual(TEXT("and to neither side"), static_cast<float>(Ended.Y), 0.0f, 10.0f);
+	bool bGroundWhereTheyStood = false;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		bGroundWhereTheyStood |= IsValid(*It) && It->GetOwner() == User && Apart(*It, FVector::ZeroVector) < 0.5f * M;
+	}
+	TestTrue(TEXT("THE GROUND THEY FLED BURNS"), bGroundWhereTheyStood);
+	const TArray<ACataclysmMinion*> Decoys = DecoysIn(World);
+	if (TestEqual(TEXT("a decoy is left"), Decoys.Num(), 1))
+	{
+		TestTrue(TEXT("AND IT STANDS WHERE THEY STOOD"), Apart(Decoys[0], FVector::ZeroVector) < 0.5f * M);
+	}
+
+	// THE CONTROL, a lane away: without the setting the same blink goes toward the aim.
+	const FVector Lane(0.0f, LaneApart, 0.0f);
+	ACataclysmEnemyCharacter* Other = UserAt(World, Lane);
+	UCataclysmMovementSkill* Forward = Grant<UCataclysmMovementSkill>(
+		Other, ECataclysmAbilitySlot::Movement, *Row->ShapeParams.Replace(TEXT("Backward=1"), TEXT("Backward=0")), WakeTags,
+		TEXT("Foul Wake, forward"));
+	if (TestTrue(TEXT("control: used"), Forward && UseAimedAt(Other, Forward, Lane + WakeAim)))
+	{
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		TestTrue(TEXT("control: without the setting it goes toward the aim"), Other->GetActorLocation().X > 1.0f * M);
+	}
 	return true;
 }
 
@@ -1287,7 +1361,7 @@ bool FCataclysmB5DecoyBurstsTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(0.0f, 2.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* Outside = EnemyAt(World, FVector(0.0f, -5.0f * M, 0.0f));
 	if (!TestTrue(TEXT("set-up: a user, its Foul Wake and two enemies"), Wake && Near && Outside)
-		|| !TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake))
+		|| !TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake))
 		|| !TestEqual(TEXT("set-up: a decoy was left"), DecoysIn(World).Num(), 1))
 	{
 		return false;
@@ -1343,7 +1417,7 @@ bool FCataclysmB5DecoyKilledBurstsTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* Near = EnemyAt(World, FVector(0.0f, 2.0f * M, 0.0f));
 	ACataclysmEnemyCharacter* Killer = EnemyAt(World, FVector(0.0f, -30.0f * M, 0.0f));
 	if (!TestTrue(TEXT("set-up: a user, its Foul Wake and two enemies"), Wake && Near && Killer)
-		|| !TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake))
+		|| !TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake))
 		|| !TestEqual(TEXT("set-up: a decoy was left"), DecoysIn(World).Num(), 1))
 	{
 		return false;
@@ -1394,7 +1468,7 @@ bool FCataclysmB5DecoyFoolsNoBossTest::RunTest(const FString&)
 	}
 	Boss->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
 	if (!TestTrue(TEXT("set-up: one of them is a boss"), Boss->IsBoss())
-		|| !TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake))
+		|| !TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake))
 		|| !TestEqual(TEXT("set-up: a decoy was left"), DecoysIn(World).Num(), 1))
 	{
 		return false;
@@ -1411,7 +1485,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5DecoyNeedsRoomTest,
 
 /**
  * The decoy reserves its Fervour like any minion (ruled 2026-12-19). With the row and a pool of 3, too little for its 5,
- * the blink still takes the user 6 m ahead, no decoy is left and nothing is reserved.
+ * the blink still takes the user 8 m back, no decoy is left and nothing is reserved.
  */
 bool FCataclysmB5DecoyNeedsRoomTest::RunTest(const FString&)
 {
@@ -1431,7 +1505,7 @@ bool FCataclysmB5DecoyNeedsRoomTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("THE BLINK STILL TAKES THE USER 6 M AHEAD"), BlinkAway(World, User, Wake));
+	TestTrue(TEXT("THE BLINK STILL TAKES THE USER 8 M BACK"), BlinkAway(World, User, Wake));
 	TestEqual(TEXT("NO DECOY IS LEFT"), DecoysIn(World).Num(), 0);
 	TestFalse(TEXT("and the skill holds none"), Wake->DecoyLeft.IsValid());
 	TestEqual(TEXT("nothing is reserved"), ReservedBy(User), 0.0f, 0.01f);
@@ -1462,7 +1536,7 @@ bool FCataclysmB5DecoyControlTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("the blink takes the user 6 m ahead"), BlinkAway(World, User, Wake));
+	TestTrue(TEXT("the blink takes the user 8 m back"), BlinkAway(World, User, Wake));
 	TestEqual(TEXT("NO DECOY"), DecoysIn(World).Num(), 0);
 	TestEqual(TEXT("nothing reserved"), ReservedBy(User), 0.0f, 0.01f);
 	TestTrue(TEXT("and the enemy 7 m from where it stood is not taunted"), UCataclysmTaunt::TaunterOf(Near) == nullptr);
@@ -1498,7 +1572,7 @@ bool FCataclysmB5DecoyBurstFreesItsReserveTest::RunTest(const FString&)
 		return false;
 	}
 	const float Before = ReservedBy(User);
-	if (!TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake))
+	if (!TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake))
 		|| !TestEqual(TEXT("set-up: a decoy was left"), DecoysIn(World).Num(), 1))
 	{
 		return false;
@@ -1540,7 +1614,7 @@ bool FCataclysmB5DecoyKilledFreesItsReserveTest::RunTest(const FString&)
 		return false;
 	}
 	const float Before = ReservedBy(User);
-	if (!TestTrue(TEXT("set-up: the blink took the user 6 m ahead"), BlinkAway(World, User, Wake))
+	if (!TestTrue(TEXT("set-up: the blink took the user 8 m back"), BlinkAway(World, User, Wake))
 		|| !TestEqual(TEXT("set-up: a decoy was left"), DecoysIn(World).Num(), 1))
 	{
 		return false;

@@ -719,11 +719,12 @@ bool FCataclysmDeathSkillsOwnGroundKeepsTheCurseTest::RunTest(const FString&)
 	}
 
 	FDeathSkillFighter Fleer(World, FVector::ZeroVector);
-	FDeathSkillFighter AtArrival(World, FVector(9.0f * DeathSkillMetre, 0.0f, 0.0f));
+	// BEHIND IT: the skill slips backward, and with no aim that is away from where its user faces.
+	FDeathSkillFighter AtArrival(World, FVector(-9.0f * DeathSkillMetre, 0.0f, 0.0f));
 	UCataclysmMovementSkill* FoulWake = GrantDeathSkill<UCataclysmMovementSkill>(
 		Fleer.AbilitySystem, Fleer.Actor, ECataclysmAbilitySlot::Movement,
 		TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; "
-			 "Effect=Shred"),
+			 "Effect=Shred; Backward=1"),
 		TEXT("Foul Wake"));
 	if (!TestNotNull(TEXT("set-up: Foul Wake's cell is granted"), FoulWake))
 	{

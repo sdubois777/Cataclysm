@@ -2,6 +2,16 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-23 — Foul Wake slips backward, as its text says
+
+**SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written.
+
+"Slip backward 8 meters and leave your curse behind you." The row had no `Backward=1`, so the player went toward the aim. It has it now, as Recoil Dash
+does; the words stay. The burning ground and the after-image of its enchantment (DEM-WND-M-1) lie where the player started. The ground still burns where
+the player arrives as well, as after every blink; the text names only the ground they fled.
+
+---
+
 ## 2026-12-23 — Supply Lines: a wagon rolls to the way out while the player is with it, and the dungeon is lost with it
 
 **SAID FIRST.** Nobody has played it, and no Unreal test of it had run when this was written. Nobody has seen it in the game either: it

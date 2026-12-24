@@ -6667,7 +6667,7 @@ bool FCataclysmGroundCarriesACurseTest::RunTest(const FString&)
 	UCataclysmMovementSkill* Slip = GrantSkill<UCataclysmMovementSkill>(
 		Caster, ECataclysmAbilitySlot::Movement,
 		TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; "
-			 "GroundDuration=6; GroundPercent=16.7; Effect=Shred"),
+			 "GroundDuration=6; GroundPercent=16.7; Effect=Shred; Backward=1"),
 		TEXT("Foul Wake"),
 		TEXT("Item.Weapon.Wand, Element.Demonic, Type.AOE.Persistent"));
 	if (!Slip)

@@ -1,5 +1,5 @@
-"""Bug batch 13 in the workbook, 2026-12-23: Unbroken's bonus falls while its holder moves (issue #1171), and The Reaper
-warns of each blow. `docs/DECISIONS.md` has an entry for each.
+"""Bug batch 13 in the workbook, 2026-12-23: Unbroken's bonus falls while its holder moves (issue #1171), The Reaper
+warns of each blow, and Foul Wake goes backward as its text says. `docs/DECISIONS.md` has an entry for each.
 
     python tools/reapply_bug_batch_13_workbook.py            # write, then run tools/generate_datatables.py
     python tools/reapply_bug_batch_13_workbook.py --check    # say what would change, write nothing
@@ -11,6 +11,7 @@ WHAT IT WRITES:
 
 - WEAPON SKILLS, Unbroken's Skill Description and Shape Params: 12.5% more damage for each second its holder stands, to at
   most 50%, and 10% lost for each second they move. The words are the owner's.
+- WEAPON SKILLS, Foul Wake's Shape Params: `Backward=1`, which Recoil Dash has. Its words stay.
 - DUNGEON MODIFIERS, the words of The Reaper: his scythe is raised over a marked half circle before each blow.
 
 Cells are found by what they hold, never by position. It refuses a cell that holds neither the old nor the new, reads the file
@@ -43,6 +44,10 @@ CELLS = (
      "Duration=10; MoreDamagePer=5; ScalingSource=Second; Requires=Stationary; Immune=Displacement",
      "Duration=10; MoreDamagePer=12.5; ScalingSource=Second; MostMoreDamage=50; MovingLosesMoreDamage=10; "
      "Requires=Stationary; Immune=Displacement"),
+    ("Weapon Skills", "Skill Name", "Foul Wake", "Shape Params",
+     "Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; Effect=Shred",
+     "Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; Effect=Shred; "
+     "Backward=1"),
     ("Dungeon Modifiers", "Modifier Name", "The Reaper", "Description",
      "The embodiment of death slowly stalks the player. If they are hit by his scythe, they instantly die.",
      "The embodiment of death slowly stalks the player, raising his scythe over a marked half circle before each blow. If "
