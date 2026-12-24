@@ -1,7 +1,7 @@
 """The C++ figures of the six creatures agreed to on 2026-12-24 must be the simulation's.
 
 `ARCHETYPES` and `ABILITIES` in `sim/cataclysm_sim` are authoritative; each creature's header hard-codes them. The Gorge,
-the Splinterer, the Unburied, the Pallbearer and the Nailer are here; the last joins as it is written.
+the Splinterer, the Unburied, the Pallbearer, the Nailer and the Walking Grave are all here.
 
 This reads the source, since continuous integration runs no automation test.
 """
@@ -27,9 +27,16 @@ from cataclysm_sim.enemy_abilities import (  # noqa: E402
 from cataclysm_sim.enemy_stats import archetype, stats_on_floor  # noqa: E402
 
 CHARACTERS = SOURCE / "Character"
-HEADER = {name: CHARACTERS / f"Cataclysm{name}Character.h" for name in ("Gorge", "Splinterer", "Unburied", "Pallbearer", "Nailer")}
-CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death", "Pallbearer": "Death", "Nailer": "Death"}
-CPP = {name: CHARACTERS / f"Cataclysm{name}Character.cpp" for name in HEADER}
+CATACLYSM = {"Gorge": "Void", "Splinterer": "Void", "Unburied": "Death", "Pallbearer": "Death", "Nailer": "Death", "Walking Grave": "Death"}
+
+
+def joined(name: str) -> str:
+    """Its name in the code: "WalkingGrave". Its row in the table is "Walking_Grave"."""
+    return name.replace(" ", "")
+
+
+HEADER = {name: CHARACTERS / f"Cataclysm{joined(name)}Character.h" for name in CATACLYSM}
+CPP = {name: CHARACTERS / f"Cataclysm{joined(name)}Character.cpp" for name in HEADER}
 
 
 @pytest.mark.parametrize("name", HEADER)
@@ -48,17 +55,18 @@ def test_a_stat_is_the_models(name, cpp_name, field):
 @pytest.mark.parametrize("name", HEADER)
 def test_its_walk_its_row_and_its_fallback_figures_are_the_models(name):
     kind = archetype(name)
+    row = name.replace(" ", "_")
     assert kind.cataclysm == CATACLYSM[name]
-    assert f'ArchetypeRow = TEXT("{name}");' in source(CPP[name])
+    assert f'ArchetypeRow = TEXT("{row}");' in source(CPP[name])
     assert math.isclose(constant("DesignedWalkSpeedCmPerSecond", HEADER[name]), kind.move_speed * CM_PER_METRE)
     stats = stats_on_floor("Common", 1, "Cataclysm", kind=name)
-    assert constant(f"{name}Health", GAME_MODE_HEADER) == pytest.approx(stats.health, abs=0.51)
-    assert math.isclose(constant(f"{name}AttackDamage", GAME_MODE_HEADER), 20.0 * kind.damage_share)
+    assert constant(f"{joined(name)}Health", GAME_MODE_HEADER) == pytest.approx(stats.health, abs=0.51)
+    assert math.isclose(constant(f"{joined(name)}AttackDamage", GAME_MODE_HEADER), 20.0 * kind.damage_share)
     armour = "nullptr"
     if stats.armor:
-        armour = f"&{name}Armour"
-        assert constant(f"{name}Armour", GAME_MODE_HEADER) == pytest.approx(stats.armor, abs=0.51)
-    assert f"Build({name}RarityStep, {name}Health, {name}AttackDamage, {armour});" in source(DUNGEON_GAME_MODE)
+        armour = f"&{joined(name)}Armour"
+        assert constant(f"{joined(name)}Armour", GAME_MODE_HEADER) == pytest.approx(stats.armor, abs=0.51)
+    assert f"Build({joined(name)}RarityStep, {joined(name)}Health, {joined(name)}AttackDamage, {armour});" in source(DUNGEON_GAME_MODE)
 
 
 def test_the_gorges_attacks_are_the_models():
@@ -149,6 +157,32 @@ def test_the_nailers_triangle_can_be_walked_out_of():
     assert REACTION_ALLOWANCE + nail / WALK_OUT_SPEED <= constant("NailWarnsSeconds", header) + 0.01
 
 
+def test_the_walking_graves_attacks_are_the_models():
+    falls, grave = abilities("Walking Grave")
+    header = HEADER["Walking Grave"]
+    for ability, radius, warns, waits in ((falls, "FallRadiusCm", "FallWindUpSeconds", "FallCooldownSeconds"),
+                                          (grave, "GraveHalfWidthCm", "GraveWindUpSeconds", "GraveCooldownSeconds")):
+        assert math.isclose(constant(radius, header), ability.params["Radius"] * CM_PER_METRE)
+        assert math.isclose(constant(warns, header), warning_seconds(ability))
+        assert math.isclose(constant(waits, header), ability.cooldown)
+        assert is_telegraphed(ability, "Walking Grave")
+    reach = constant("FallAheadCm", header) + constant("FallRadiusCm", header)
+    assert reach == constant("FallsWithinCm", header) == ATTACK_REACH["Walking Grave"] * CM_PER_METRE
+    assert constant("BodyRadiusCm", header) == archetype("Walking Grave").body_radius * CM_PER_METRE
+    assert constant("GraveLaneCm", header) == 800.0 and "8 metres long" in grave.note
+    assert constant("GetsUpSeconds", header) == 1.2 and "1.2 seconds" in falls.note
+
+
+def test_the_walking_graves_circle_can_be_walked_out_of():
+    """FROM ITS FRONT, where a player stands against it, past its middle to the far edge or out of its side."""
+    header = HEADER["Walking Grave"]
+    ahead, radius = (constant(name, header) / CM_PER_METRE for name in ("FallAheadCm", "FallRadiusCm"))
+    stands = constant("BodyRadiusCm", header) / CM_PER_METRE + PLAYER_BODY_RADIUS - ahead
+    assert stands > 0.0, "the player would stand behind the circle's middle"
+    way_out = radius + PLAYER_BODY_RADIUS - stands
+    assert REACTION_ALLOWANCE + way_out / WALK_OUT_SPEED <= constant("FallWindUpSeconds", header)
+
+
 def test_three_unburied_round_one_player_can_be_walked_out_of():
     """BETWEEN TWO OF THREE CIRCLES that stand 120 degrees apart, the longest way out there is, the whole body as well."""
     header = HEADER["Unburied"]
@@ -164,6 +198,7 @@ def test_three_unburied_round_one_player_can_be_walked_out_of():
     ("Gorge", "BiteHalfWidthCm", "BiteWindUpSeconds"),
     ("Splinterer", "ShardRadiusCm", "ShardWindUpSeconds"),
     ("Pallbearer", "CoffinHalfWidthCm", "CoffinWindUpSeconds"),
+    ("Walking Grave", "GraveHalfWidthCm", "GraveWindUpSeconds"),
 ])
 def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
     """OUT OF ITS SIDE, the whole body as well, after the time it takes to notice."""
@@ -175,11 +210,11 @@ def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
 def test_only_the_table_of_bodies_names_what_it_wears(name):
     code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
     assert "/Game/" not in code
-    assert f"FCataclysmVoidBodies::{name}()" in code
+    assert f"FCataclysmVoidBodies::{joined(name)}()" in code
 
 
 @pytest.mark.parametrize("name", HEADER)
 def test_no_build_has_it_before_its_body(name):
     """THE SWITCH. It is turned in the change that brings the body, and this line with it."""
     population = source(SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp")
-    assert f"bool FCataclysmFloorPopulator::bThe{name}IsPlaced = false;" in population
+    assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = false;" in population

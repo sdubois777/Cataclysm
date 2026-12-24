@@ -1016,6 +1016,7 @@ ATTACK_REACH: dict[str, float] = {
     "Unburied": 1.2,
     "Pallbearer": 1.3,
     "Nailer": 14.0,
+    "Walking Grave": 5.0,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2257,6 +2258,30 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
                  "dragged to the middle. One triangle at a time on a floor, and none where there is no room for it.",
         ),
     ),
+    "Walking Grave": (
+        Ability(
+            name="Falls Forward",
+            shape="Strike",
+            slot="Heavy",
+            # Its middle lies 1 metre ahead of its own, so it reaches 5 metres before it.
+            params={"Radius": 4.0, "Angle": 360},
+            cooldown=7.0,
+            animation_seconds=1.6,
+            note="Throws its whole weight on the ground before it, and needs 1.2 seconds to get up. Its ordinary attack: a "
+                 "silenced one still falls.",
+        ),
+        Ability(
+            name="Open Grave",
+            shape="Strike",
+            slot="Special",
+            # A lane 8 metres long, which a strike has no parameter for, and 1.4 metres wide.
+            params={"Radius": 0.7},
+            cooldown=10.0,
+            narrow_lane=True,
+            animation_seconds=1.3,
+            note="The earth tears open in a lane 8 metres long towards the player, and bone hands strike out of it.",
+        ),
+    ),
 }
 
 #: Where each multi-phase enemy's phases begin, as fractions of maximum health,
@@ -2326,11 +2351,20 @@ def _check_every_ability_declares_a_real_slot() -> None:
                 f"not one of the seven: {list(SLOTS)}")
 
 
+# WHO HAS NO BASIC ATTACK, because every attack it has is on a cooldown of its own. Its attack interval is then the least time
+# between two of its attacks, and between their cooldowns it only walks.
+EVERY_ATTACK_ON_A_COOLDOWN = ("Walking Grave",)
+
+
 def _check_every_designed_enemy_has_exactly_one_basic_attack() -> None:
     """Two basic attacks means nothing decides which one runs on the interval,
-    and none means the creature stands there."""
+    and none means the creature stands there, but for those named above."""
     for name, entries in ABILITIES.items():
         basics = [a for a in entries if a.is_basic_attack]
+        if name in EVERY_ATTACK_ON_A_COOLDOWN:
+            assert not basics and all(a.cooldown > 0.0 for a in entries), (
+                f"{name} is named as having every attack on a cooldown and has not.")
+            continue
         assert len(basics) == 1, (
             f"{name} has {len(basics)} abilities in the Basic slot. Exactly one "
             "is its basic attack, which runs on its attack interval.")

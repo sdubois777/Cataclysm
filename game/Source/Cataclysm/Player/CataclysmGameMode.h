@@ -1084,6 +1084,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
 	float NailerAttackDamage = 11.0f;
 
+	/** The Walking Grave's. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float WalkingGraveHealth = 873.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float WalkingGraveArmour = 150.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float WalkingGraveAttackDamage = 36.0f;
+
 	/**
 	 * How many Imps to place. Zero for none.
 	 *
@@ -1541,7 +1551,7 @@ public:
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 SplintererRarityStep = -1;
 
-	/** Which rung each Unburied, each Pallbearer and each Nailer spawns at, or -1 to draw one. */
+	/** Which rung each Unburied, each Pallbearer, each Nailer and each Walking Grave spawns at, or -1 to draw one. */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 UnburiedRarityStep = -1;
@@ -1553,6 +1563,10 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 NailerRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 WalkingGraveRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

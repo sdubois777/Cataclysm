@@ -39,6 +39,7 @@
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
+#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
@@ -183,6 +184,10 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmNailerCharacter::NailTags },
 		{ TEXT("the Nailer's chains"),
 		  ACataclysmNailerCharacter::ChainsTags },
+		{ TEXT("the Walking Grave's fall"),
+		  ACataclysmWalkingGraveCharacter::FallTags },
+		{ TEXT("the Walking Grave's open grave"),
+		  ACataclysmWalkingGraveCharacter::GraveTags },
 	};
 
 	/**
@@ -737,6 +742,10 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmNailerCharacter::NailTags, true, false },
 		{ TEXT("the Nailer's chains"),
 		  ACataclysmNailerCharacter::ChainsTags, false, false },
+		{ TEXT("the Walking Grave's fall"),
+		  ACataclysmWalkingGraveCharacter::FallTags, false, false },
+		{ TEXT("the Walking Grave's open grave"),
+		  ACataclysmWalkingGraveCharacter::GraveTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

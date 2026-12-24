@@ -57,10 +57,11 @@ namespace CataclysmSixCreaturesTest
 		return Before - Health();
 	}
 
-	/** What twenty floors of a dungeon of `Whose` hold. */
-	inline TMap<ECataclysmDungeonCreature, int32> WhatFloorsHold(ECataclysmType Whose)
+	/** What twenty floors of a dungeon of `Whose` hold, each the floor of this number of its dungeon. */
+	inline TMap<ECataclysmDungeonCreature, int32> WhatFloorsHold(ECataclysmType Whose, int32 FloorNumber = 1)
 	{
 		FCataclysmFloorBrief Brief;
+		Brief.FloorNumber = FloorNumber;
 		Brief.Cataclysm = Whose;
 		TMap<ECataclysmDungeonCreature, int32> Held;
 		for (int32 Seed = 11; Seed < 31; ++Seed)

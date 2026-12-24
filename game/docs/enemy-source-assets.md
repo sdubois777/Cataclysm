@@ -292,6 +292,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Pallbearer | 1.8 s | `AS_BarrowGuard_Strikes` | 1.00 s | 1.00 | Passes as made; the clip of the player's own Barrow Guard, until his own body is made; no floor holds him before |
 | Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Passes at the agreed length; its body and this clip are not in the game, and no floor holds it before |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
+| Walking Grave | 2.4 s | `AS_BarrowGuard_Strikes` | 1.00 s | 1.00 | Passes as made; for both of its attacks; the clip of the player's own Barrow Guard, until its own body is made; no floor holds it before |
 | Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | Passes as made; the Angler's clip, until its own body is made; no floor holds it before |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 | Nailer | 6.5 s | `AS_SkeletalMage_Throws` | 1.20 s | 1.00 | Passes as made; played once for each of three nails; the clip of the player's own Skeletal Mage, until his own body is made; no floor holds him before |

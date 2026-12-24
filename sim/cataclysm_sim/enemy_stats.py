@@ -811,6 +811,15 @@ ARCHETYPES: dict[str, Archetype] = {
             attack_interval=6.5, move_speed=3.0, evasion=0.0,
             resistance=20.0,
         ),
+        # DEATH'S LARGE ONE. Its interval lies between its two attacks and is the Abyssal Warden's, whose place it takes.
+        Archetype(
+            name="Walking Grave",
+            cataclysm="Death",
+            role="Large, one alone. Throws its weight on the ground, and loses coffins with Unburied in them as it is struck",
+            health_share=3.5, damage_share=1.8, armor_share=3.0,
+            attack_interval=2.4, move_speed=2.0, evasion=0.0,
+            resistance=35.0, body_radius=1.0,
+        ),
     )
 }
 

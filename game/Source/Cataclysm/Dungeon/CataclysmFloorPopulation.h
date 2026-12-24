@@ -98,12 +98,14 @@ enum class ECataclysmDungeonCreature : uint8
 	Splinterer,
 
 	/**
-	 * Death's swarm, its heavy fighter and its far shooter, 2026-12-24, on no floor until each has its own body
-	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`, `bTheNailerIsPlaced`).
+	 * Death's swarm, its heavy fighter, its far shooter and its large one, 2026-12-24, on no floor until each has its own body
+	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`, `bTheNailerIsPlaced`,
+	 * `bTheWalkingGraveIsPlaced`).
 	 */
 	Unburied,
 	Pallbearer,
 	Nailer,
+	WalkingGrave,
 
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
@@ -526,6 +528,13 @@ public:
 	static bool bTheNailerIsPlaced;
 
 	/**
+	 * A Walking Grave takes the Abyssal Warden's, FROM THE SECOND FLOOR DOWN, so that a player meets the Unburied before what
+	 * carries them. NOT BEFORE THE UNBURIED HAS ITS BODY: they climb out of it.
+	 */
+	static bool bTheWalkingGraveIsPlaced;
+	static constexpr int32 WalkingGraveFromFloor = 2;
+
+	/**
 	 * Every kind of group a floor draws from.
 	 *
 	 * GROUPS RATHER THAN CREATURES, WHICH IS BOTH THE GENRE AND THIS PROJECT'S
@@ -582,7 +591,7 @@ public:
 	 * THE BOSS AND THE ESCORT ARE NOT IN IT, as they are not in `PackKinds()`: `Populate` places them by their own
 	 * rules.
 	 */
-	static const TArray<FPackKind>& PackKindsFor(ECataclysmType Cataclysm);
+	static const TArray<FPackKind>& PackKindsFor(ECataclysmType Cataclysm, int32 FloorNumber = 1);
 
 	// ----------------------------------------------------------------------
 

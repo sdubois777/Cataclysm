@@ -399,12 +399,13 @@ def test_swarm_fodder_resists_nothing_at_all():
 
 def test_the_enemy_the_design_calls_highly_resistant_is_the_most_resistant():
     """The design describes the Abyssal Warden, and only the Abyssal Warden, as
-    having high damage resistance. THE GORGE HAS AS MUCH since 2026-12-24: the Void's
-    large creature, which stands where a Warden stands."""
+    having high damage resistance. THE GORGE AND THE WALKING GRAVE HAVE AS MUCH since
+    2026-12-24: the Void's and Death's large creatures, which stand where a Warden stands."""
     warden = es.archetype("Abyssal Warden")
-    others = [k for k in es.ARCHETYPES.values() if k.name not in ("Abyssal Warden", "Gorge")]
+    others = [k for k in es.ARCHETYPES.values() if k.name not in ("Abyssal Warden", "Gorge", "Walking Grave")]
     assert all(warden.resistance > k.resistance for k in others)
-    assert es.archetype("Gorge").resistance == warden.resistance
+    for name in ("Gorge", "Walking Grave"):
+        assert es.archetype(name).resistance == warden.resistance
 
 
 def test_resistance_is_counted_when_reporting_what_gear_has_to_deliver():
@@ -778,11 +779,11 @@ def test_an_archetype_that_never_gets_armour_is_bounded_without_it():
 def test_the_worst_creature_in_the_slice_is_the_one_the_design_calls_resistant():
     """The Abyssal Warden is the design's deliberate maximum, so it should be
     what sits closest to the ceiling, and it should still fit under it. The Gorge
-    has its armour and its resistance (2026-12-24)."""
+    and the Walking Grave stop as much of a blow (2026-12-24)."""
     stopped = {name: es.most_damage_stopped(name, "Herald") for name in es.ARCHETYPES}
     most = max(stopped.values())
     assert {name for name, share in stopped.items()
-            if share == pytest.approx(most)} == {"Abyssal Warden", "Gorge"}
+            if share == pytest.approx(most)} == {"Abyssal Warden", "Gorge", "Walking Grave"}
     assert es.most_damage_stopped("Abyssal Warden", "Herald") == pytest.approx(
         83.75)
 

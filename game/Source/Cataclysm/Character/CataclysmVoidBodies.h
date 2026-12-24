@@ -139,4 +139,5 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	static const FCataclysmVoidBody& Unburied();
 	static const FCataclysmVoidBody& Pallbearer();
 	static const FCataclysmVoidBody& Nailer();
+	static const FCataclysmVoidBody& WalkingGrave();
 };

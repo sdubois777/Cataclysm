@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-24 — The Walking Grave, Death's large one, is written and stands on no floor yet
+
+**SAID FIRST.** It has no body of its own, nobody has played it, and nothing here has been built or run in Unreal when this is written. It waits behind
+`FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced`; with it off a Death floor holds what it held. It must not be switched on before the Unburied has its body.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": it falls forward, it opens the earth in a lane, and at three quarters, half and one quarter of its
+health a coffin falls off and two Unburied climb out, worth nothing; from the second floor down (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, resistance 35%, falls forward 300%,
+open grave 200%.
+
+**JUDGEMENT, this session's:**
+- **The circle's middle lies 1 metre ahead of its own.** The agreed page gives the circle's 4 metres and "before it"; the simulation counted a reach of 5.
+- **A blow that passes two marks throws off two coffins, and one that kills it none.** A coffin that is already falling still opens.
+- **Each mark counts once**, however often it is healed, and after a saved game is loaded too. The Unburied that had climbed out are not saved.
+- **The coffins are not a boss's phases** (`PhaseHealthFractions`), which would make it take 90% less damage for 2 seconds at each mark.
+- **One that fights for somebody else keeps its coffins**, and so does an echo of the past: who climbs out would fight against that one.
+- **Its fall is its ordinary attack**, so a silenced one falls and opens no grave.
+- **A knockdown holds it as it holds every creature.** "No knocking over" on the list of its movements is read as: it has no movement for lying on its back.
+- **It turns as fast as every other creature but the Brute and the Pallbearer.** The agreed page says that it walks slowly and says nothing of its turn.
+
+---
+
 ## 2026-12-24 — The Nailer, Death's far shooter, is written and stands on no floor yet
 
 **SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind

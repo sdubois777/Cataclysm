@@ -591,7 +591,7 @@ def scale_of(rows: list[Row], slot: str) -> float:
 
 
 #: Creatures no build the owner plays has yet; each is counted once its body is in the game.
-WAIT_FOR_THEIR_BODIES = ("Angler", "Gorge", "Splinterer", "Unburied", "Pallbearer", "Nailer")
+WAIT_FOR_THEIR_BODIES = ("Angler", "Gorge", "Splinterer", "Unburied", "Pallbearer", "Nailer", "Walking_Grave")
 
 
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:

@@ -92,6 +92,9 @@ public:
 	/** Where it comes up beside `Whom`; false when no side has floor. */
 	bool FindsAPlaceBeside(const AActor* Whom, FVector& OutPlace) const;
 
+	/** OUT OF THE GROUND ON ITS ARMS, and never a heap: out of a Walking Grave's coffin. It does nothing until it stands. */
+	void ClimbOut(double StandingZ, float Seconds);
+
 	/** The others that are deep round `Whom` now. */
 	TArray<const ACataclysmUnburiedCharacter*> OthersDeepRound(const AActor* Whom) const;
 

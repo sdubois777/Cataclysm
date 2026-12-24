@@ -294,3 +294,25 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Nailer()
 	}();
 	return Body;
 }
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::WalkingGrave()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE BARROW GUARD OF THE PLAYER'S OWN DEAD, TWICE AS TALL AS THE PLAYER, UNTIL ITS OWN IS MADE: only its size is right.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_BarrowGuard.SK_BarrowGuard");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_BarrowGuard_Waits");
+		One.Walk = TEXT("AS_BarrowGuard_Runs");
+		One.Death = TEXT("AS_BarrowGuard_FallsApart");
+		One.Attacks = {{TEXT("Falls Forward"), TEXT("AS_BarrowGuard_Strikes"), 0.4f},
+					   {TEXT("Open Grave"), TEXT("AS_BarrowGuard_Strikes"), 0.4f}};
+		One.MeshScale = 1.75f;
+		One.CapsuleRadiusCm = 100.0f;
+		One.CapsuleHalfHeightCm = 180.0f;
+		return One;
+	}();
+	return Body;
+}

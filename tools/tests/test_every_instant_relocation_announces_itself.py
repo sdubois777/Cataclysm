@@ -224,6 +224,8 @@ JUMPS = frozenset({
     "ACataclysmDungeonGameMode::StepRealityRifts",
     "ACataclysmDungeonGameMode::StepTheRealityChamber",
     "ACataclysmEnemyCharacter::BeginPlay",
+    # Who climbs out of a coffin is put beside it in the frame they are made in.
+    "ACataclysmGravesCoffin::Open",
     "ACataclysmEnemyCharacter::BeginTheClimb",
     "ACataclysmEnemyCharacter::EndTheClimb",
     "ACataclysmFloorSourceCharacter::BeginPlay",

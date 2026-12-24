@@ -150,6 +150,12 @@ void ACataclysmUnburiedCharacter::ComeUpHere()
 	}
 }
 
+void ACataclysmUnburiedCharacter::ClimbOut(double StandingZ, float Seconds)
+{
+	Become(EIs::Up);
+	BeginTheClimb(StandingZ, Seconds);
+}
+
 void ACataclysmUnburiedCharacter::StandAt(const FVector& Feet)
 {
 	const FVector Was = GetActorLocation();
@@ -164,7 +170,7 @@ void ACataclysmUnburiedCharacter::StandAt(const FVector& Feet)
 void ACataclysmUnburiedCharacter::StepItsOwnRules()
 {
 	const UWorld* World = GetWorld();
-	if (!World || UCataclysmSkillEffects::IsDead(this))
+	if (!World || UCataclysmSkillEffects::IsDead(this) || IsClimbing())
 	{
 		return;
 	}

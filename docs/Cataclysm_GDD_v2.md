@@ -6181,6 +6181,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
 | Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Pallbearer | 1.8 s | 1.8 m | **No**, for its basic attack |
+| Walking Grave | 2.4 s | 2.8 m | Yes: a circle of 4 m, on its own 7 s cooldown |
 | Nailer | 6.5 s | 10.0 m | Yes: three circles of 1 m |
 | Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
@@ -6796,7 +6797,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Nailer, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's five creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied, the Pallbearer and the Nailer on 2026-12-24.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Nailer, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling, the Walking Grave and the Wraith are designed** — the seven Demonic enemies, Death's six creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied, the Pallbearer, the Nailer and the Walking Grave on 2026-12-24.
 
   
 
@@ -7853,6 +7854,21 @@ He throws from up to 14 metres and must see whom he throws at. In one movement t
 Then the triangle between them is marked, and 1.3 seconds later chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
 
 **One triangle at a time on a floor.** Another Nailer waits with his nails until the first is done. Where a triangle finds no room he throws his three nails, no chains come, and the nails stay in the floor for 8 seconds.
+
+### **The Walking Grave**
+
+**The Walking Grave is Death's large one, one alone.** The project owner agreed to it on 2026-12-24. It is a hill of black earth twice as tall as the player, with leaning gravestones on its back and coffins in its sides, and many dead arms carry it. **No floor holds it until its own body is made** (`bTheWalkingGraveIsPlaced`), nor before the Unburied has its own; then one takes the Abyssal Warden's place in a Death dungeon, from the second floor down, so that the player meets the Unburied before the thing that carries them. Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Falls Forward | Heavy | Strike | `Radius=4; Angle=360` | a 7 s cooldown | Yes: a circle for 1.6 s |
+| Open Grave | Special | Strike | `Radius=0.7` | a 10 s cooldown | Yes: a lane for 1.3 s |
+
+#### **It carries what the player must fight**
+
+It walks at 2 metres a second, slower than every class. When somebody is within 5 metres it throws its whole weight on the ground before it: a circle 4 metres in radius, whose middle lies 1 metre ahead of its own, for 300% of its damage. It needs 1.2 seconds to get up. When somebody is within 8 metres the earth tears open toward them in a lane 8 metres long and 1.4 metres wide, and hands strike out of it for 200%.
+
+At three quarters, half and one quarter of its health a coffin falls off. It falls for 0.8 seconds, then two Unburied climb out of the ground beside it in 1 second, on their arms and not as heaps, and do nothing until they stand. They are worth nothing. A blow that passes two marks throws off two coffins, and what is killed throws off no more. The player kills it quickly, or fights what it carries.
 
 ### **The Shieldbearer**
 

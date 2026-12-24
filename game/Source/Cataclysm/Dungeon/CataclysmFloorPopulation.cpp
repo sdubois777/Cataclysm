@@ -34,6 +34,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Unburied:			return TEXT("Unburied");
 	case ECataclysmDungeonCreature::Pallbearer:			return TEXT("Pallbearer");
 	case ECataclysmDungeonCreature::Nailer:				return TEXT("Nailer");
+	case ECataclysmDungeonCreature::WalkingGrave:		return TEXT("Walking Grave");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -161,6 +162,7 @@ bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
 bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = false;
 bool FCataclysmFloorPopulator::bTheNailerIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced = false;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
@@ -178,7 +180,7 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	return Kinds;
 }
 
-const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKindsFor(ECataclysmType Cataclysm)
+const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKindsFor(ECataclysmType Cataclysm, int32 FloorNumber)
 {
 	// THE DEMONIC GROUPS WITH THE HELLHOUND'S GIVEN TO ANOTHER CREATURE: the same sizes, the same weights and the same
 	// order, so such a floor draws exactly the floor any other Cataclysm would with that one kind changed.
@@ -212,7 +214,7 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 		using ECreature = ECataclysmDungeonCreature;
 		static const TPair<ECreature, ECreature> Instead[] = {
 			{ ECreature::Imp, ECreature::Unburied }, { ECreature::Brute, ECreature::Pallbearer },
-			{ ECreature::CorruptedSentinel, ECreature::Nailer } };
+			{ ECreature::CorruptedSentinel, ECreature::Nailer }, { ECreature::AbyssalWarden, ECreature::WalkingGrave } };
 		static const TArray<TArray<FPackKind>> WithThoseWhoWait = []
 		{
 			TArray<TArray<FPackKind>> Every;
@@ -234,7 +236,8 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 			}
 			return Every;
 		}();
-		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0) + (bTheNailerIsPlaced ? 4 : 0)];
+		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0) + (bTheNailerIsPlaced ? 4 : 0)
+								 + (bTheWalkingGraveIsPlaced && FloorNumber >= WalkingGraveFromFloor ? 8 : 0)];
 	}
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is
@@ -914,7 +917,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 
 		// FROM THE ROSTER OF THE CATACLYSM THAT SENT THE DUNGEON, which is the Demonic seven for every one but Death and
 		// War: `PackKindsFor`. Slice B3, 2026-11-25.
-		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm), Stream);
+		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm, Brief.FloorNumber), Stream);
 
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
