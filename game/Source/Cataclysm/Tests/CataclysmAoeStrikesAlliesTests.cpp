@@ -913,6 +913,7 @@ CATACLYSM_AOE_ALLIES_TEST(FCataclysmAoeStrikesAlliesGadgetCopyTest,
 		return false;
 	}
 
+	Turret->StandsReady();
 	ACataclysmMinion::GadgetStep(Turret);
 	if (!TestEqual(TEXT("set-up: the turret casts one copy on its step"), Turret->SkillCopiesMade, 1)
 		|| !TestTrue(*FString::Printf(TEXT("control: the copy strikes the turret's target: %.2f"),

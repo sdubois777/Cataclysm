@@ -85,7 +85,7 @@ namespace CataclysmSaveCostTest
  * of them and comes back, and it is asked once more.
  *
  * COUNTED BY THE WRITER, which has been told no run and so counts each trigger instead of writing. Nothing dies, is
- * picked up or loses health here, and the world's clock never moves, so a fight starting is the only trigger there is.
+ * picked up or loses health here, and no timer runs, so a fight starting is the only trigger there is.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveCostPack,
 	"Cataclysm.SaveCost.APackNoticingThePlayerIsSavedOnceAndAgainWhenThePlayerComesBack",
@@ -142,6 +142,8 @@ bool FCataclysmSaveCostPack::RunTest(const FString&)
 	TestEqual(TEXT("**the other five add no save**"), Writer->TriggersWithNowhereToWrite() - Before, 1);
 
 	Player->SetActorLocation(FVector(1000.0f * M, 0.0f, 0.0f));
+	// ONCE THEY HAVE FORGOTTEN THE PLAYER: for five seconds each goes on after whom it noticed (2026-12-23).
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1f;
 	TestEqual(TEXT("set-up: with the player a kilometre away nobody is fighting"), EachThinks(nullptr), PackSize);
 	TestEqual(TEXT("losing the player is not a save"), Writer->TriggersWithNowhereToWrite() - Before, 1);
 
@@ -182,6 +184,10 @@ bool FCataclysmSaveCostMinions::RunTest(const FString&)
 		ACataclysmMinion* Imp = Player ? ACataclysmMinion::Spawn(Player, FVector(0.0f, Side * M, 0.0f), 60.0f, false,
 															   TEXT("Imp"))
 									   : nullptr;
+		if (Imp)
+		{
+			Imp->StandsReady();
+		}
 		Imps.Add(Imp ? Cast<ACataclysmEnemyController>(Imp->GetController()) : nullptr);
 	}
 	// NEITHER MONSTER THINKS IN THIS TEST, so only the minions fight.

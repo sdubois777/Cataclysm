@@ -1,0 +1,179 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmVoidForm.h"
+
+#include "AbilitySystem/CataclysmElementVisuals.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+namespace CataclysmVoidFormFile
+{
+	struct FFiles
+	{
+		const TCHAR* Model;
+		const TCHAR* Material;
+	};
+
+	/** In the order of `ECataclysmVoidForm`. Null for one that is not made yet; one whose files are not there is left out. */
+	constexpr FFiles Files[] = {
+		{TEXT("/Game/Effects/Meshes/SM_Void_Threads.SM_Void_Threads"), TEXT("/Game/Effects/Materials/M_Void_Threads.M_Void_Threads")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Tear.SM_Void_Tear"), TEXT("/Game/Effects/Materials/M_Void_Tear.M_Void_Tear")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Hole.SM_Void_Hole"), TEXT("/Game/Effects/Materials/M_Void_Hole.M_Void_Hole")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Eye.SM_Void_Eye"), TEXT("/Game/Effects/Materials/M_Void_Eye.M_Void_Eye")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Mouth.SM_Void_Mouth"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
+	};
+	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
+
+	const FName Violet(TEXT("Violet"));
+
+	/** Which way the game's camera looks, or its usual way when there is none. */
+	FVector CameraLooks(const UWorld& World)
+	{
+		const APlayerController* Controller = World.GetFirstPlayerController();
+		return Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraRotation().Vector()
+															 : FRotator(-60.0f, 0.0f, 0.0f).Vector();
+	}
+
+	/** This direction, brought round until it is at most so far from the way to the camera. */
+	FVector TowardCameraWithin(const FVector& Wanted, const FVector& Camera, double MostDegrees)
+	{
+		const double Apart = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Wanted, Camera), -1.0, 1.0)));
+		const FVector About = FVector::CrossProduct(Wanted, Camera).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		return Apart <= MostDegrees ? Wanted : Wanted.RotateAngleAxis(Apart - MostDegrees, About);
+	}
+
+	/** Where one stands and which way round. */
+	FTransform Stands(const UWorld& World, const FCataclysmVoidFormAsk& Ask)
+	{
+		const FVector& At = Ask.At;
+		if (Ask.Form == ECataclysmVoidForm::Tear && Ask.RoundDegrees > 0.0f)
+		{
+			// LYING, its middle on the side of its own +Z, and it runs open from the user's right to the left.
+			const FVector Inward = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+			return FTransform(FRotationMatrix::MakeFromZX(Inward, FVector::CrossProduct(FVector::UpVector, Inward)).ToQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Tear)
+		{
+			// ALONG ITS LINE, AND ITS OPEN SIDE TO THE CAMERA as far as the line allows: seen from the edge a tear is a line.
+			const FVector Along = (Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+			return FTransform(FRotationMatrix::MakeFromXY(Along, -CameraLooks(World)).ToQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Threads)
+		{
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Eye)
+		{
+			// AT WHAT IT WATCHES, BUT NEVER FAR FROM THE CAMERA: half way between them, only the lower rim of its iris was seen (2026-12-23).
+			const FVector Camera = -CameraLooks(World);
+			const FVector Looks = TowardCameraWithin((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, Camera), Camera, 35.0);
+			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
+		{
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Mouth)
+		{
+			// TURNED UP UNTIL THE CAMERA SEES ITS THROAT AND THE RINGS OF TEETH: tilted by 40 degrees and away from the camera, it showed its
+			// back (2026-12-23).
+			const FVector Ahead = (Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+			const FVector Looks = TowardCameraWithin(Ahead, -CameraLooks(World), 50.0);
+			return FTransform(FRotationMatrix::MakeFromXZ(Looks, FVector::UpVector).ToQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole)
+		{
+			// UNTURNED: a hole's material takes the world's directions for its own.
+			return FTransform(At);
+		}
+		if (Ask.bOutOfABody)
+		{
+			// AN ARM OUT OF A HAND begins a little higher than its way, by as much as it bends down on it on average (`BEND` in
+			// `tools/generate_void_forms.py`), so that its tip comes down where it was sent.
+			const FVector Way = (Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+			const FQuat Along = FRotationMatrix::MakeFromZX(Way, FVector::DownVector).ToQuat();
+			const float Higher = 0.12f + Ask.Bend / 2.4f;
+			return FTransform(Along * FQuat(FVector::YAxisVector, -Higher), At);
+		}
+		return FTransform(
+			FRotationMatrix::MakeFromXZ((Ask.Toward - Ask.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector), FVector::UpVector)
+				.ToQuat(),
+			At);
+	}
+}
+
+FVector FCataclysmVoidForms::TowardTheCamera(const UWorld& World)
+{
+	return (-CataclysmVoidFormFile::CameraLooks(World)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+}
+
+const TCHAR* FCataclysmVoidForms::ModelOf(ECataclysmVoidForm Form)
+{
+	return Form < ECataclysmVoidForm::Count ? CataclysmVoidFormFile::Files[static_cast<int32>(Form)].Model : nullptr;
+}
+
+TArray<FString> FCataclysmVoidForms::FilesOf(TConstArrayView<ECataclysmVoidForm> Forms)
+{
+	TArray<FString> Files;
+	for (const ECataclysmVoidForm Form : Forms)
+	{
+		if (const TCHAR* Model = ModelOf(Form))
+		{
+			Files.AddUnique(Model);
+			Files.AddUnique(CataclysmVoidFormFile::Files[static_cast<int32>(Form)].Material);
+		}
+	}
+	return Files;
+}
+
+ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds)
+{
+	using namespace CataclysmVoidFormFile;
+	const UWorld* World = User.GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	TArray<FCataclysmModelPiece> Pieces;
+	for (const FCataclysmVoidFormAsk& Ask : Asks)
+	{
+		if (!ModelOf(Ask.Form))
+		{
+			continue;
+		}
+		FCataclysmModelPiece& Piece = Pieces.AddDefaulted_GetRef();
+		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
+		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
+		Piece.Stands = Stands(*World, Ask);
+		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.bInTheFloor)
+		{
+			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
+			Piece.OverTheFloorCm = 0.0f;
+		}
+		// AN ARM OUT OF THE FLOOR stands there as a body does. Out of a hand it is in the air. Round an enemy's feet it is a sign on that enemy, and casts none.
+		Piece.bCastsShadow = Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody && !Holds.On;
+		Piece.LateSeconds = Ask.LateSeconds;
+		Piece.Seconds = Ask.Seconds;
+		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
+		Piece.LengthCm = Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
+		Piece.SizeCm = Ask.SizeCm;
+		// WHAT A TEAR IS TOLD HERE IS HOW FAR ROUND IT RUNS, and a mouth how far it stays shut.
+		Piece.Bend = Ask.Form == ECataclysmVoidForm::Tear ? FMath::DegreesToRadians(Ask.RoundDegrees) : Ask.Bend;
+		if (Ask.Form == ECataclysmVoidForm::Mouth)
+		{
+			Piece.Bend = Ask.Shut;
+		}
+		Piece.SeeThrough = Ask.SeeThrough;
+	}
+	ACataclysmModelLook* Made = ACataclysmModelLook::Show(User, Pieces, Holds);
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (Made && UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))
+	{
+		Made->Paint(Violet, Primary);
+	}
+	return Made;
+}

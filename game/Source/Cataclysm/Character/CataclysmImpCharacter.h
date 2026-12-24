@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmImpCharacter.generated.h"
 
 /**
@@ -56,6 +57,9 @@ public:
 	//~ Flinching when hit. Issue #745; see ACataclysmEnemyCharacter::FlinchFrom.
 	virtual bool IsPlayingAOneShot() const override;
 	virtual float PlayFlinchClip(class UAnimSequence* Clip) override;
+
+	virtual void HandleDeath() override;
+	virtual float SeenHeightCm() const override;
 
 	/**
 	 * Seconds between its attacks, BEFORE any buff.
@@ -182,25 +186,20 @@ public:
 	 * and the creature's reach is computed from that. Change this and the reach
 	 * has to move with it.
 	 *
-	 * AND THE MESH REALLY IS THIS WIDE, which is not something anybody had
-	 * checked. `tools/probe_imp_animation.py` measured the shoulders of
-	 * `Minion_Lane_Melee_Dawn` at **63.5 cm apart** at the mesh's authored size,
-	 * against the 60 cm this capsule is across. See ImpMeshScale.
+	 * Its own bodies (`FCataclysmImpBodies`) were made for this width.
 	 */
 	static constexpr float ImpCapsuleRadius = 30.0f;
 
 	/**
 	 * Half the capsule's height, in centimetres.
 	 *
-	 * FROM THE MESH. `tools/probe_imp_animation.py` read
-	 * `Minion_Lane_Melee_Dawn` at 175.9 cm tall on 2026-08-20, and
-	 * `game/docs/enemy-source-assets.md` records the same figure, so half of it
-	 * is 87.95. The mesh is dropped by exactly this in `ResolveBody`, which is
-	 * what puts its feet on the capsule's bottom.
+	 * FROM THE BODY IT WORE UNTIL 2026-12-23, an art pack's of 175.9 cm. The
+	 * bodies made for it stand 1.1 m high and the capsule stayed as it was, for
+	 * what can be hit, walked round and stood on is a rule and not a picture.
+	 * `ResolveBody` drops the mesh by this, which puts its feet on the
+	 * capsule's bottom, and `SeenHeightCm` keeps the health bar at the body.
 	 *
-	 * **THE DESIGN DOES NOT STATE A HEIGHT FOR THIS CREATURE.** It states a body
-	 * radius and nothing else, so this comes from the art. See ImpMeshScale for
-	 * why the art is worn at the size it was authored at.
+	 * **THE DESIGN DOES NOT STATE A HEIGHT FOR THIS CREATURE.**
 	 */
 	static constexpr float ImpCapsuleHalfHeight = 87.95f;
 
@@ -214,100 +213,48 @@ public:
 	static constexpr float ImpRoamRadiusCm = 600.0f;
 
 	// ----------------------------------------------------------------------
-	// Where its art lives
+	// Its movements
 	// ----------------------------------------------------------------------
 
-	static const TCHAR* BodyMeshPath;
-	static const TCHAR* IdleAnimationPath;
-	static const TCHAR* JogAnimationPath;
-
-	/** The folder every clip this creature plays lives in. */
-	static const TCHAR* AnimationFolder;
-
-	/** How many claw swipes the pack ships that fit inside the attack interval,
-	 *  and how many ways there are to fall over. Both are read by `ResolveBody`
-	 *  to build its arrays and by the tests to check it built them. */
+	/** How many claw swipes are drawn between and how many ways there are to
+	 *  fall. `ResolveBody` builds its arrays by them. */
 	static constexpr int32 RendAnimationCount = 5;
-	static constexpr int32 DeathAnimationCount = 5;
+	static constexpr int32 DeathAnimationCount = 3;
 
 	/**
-	 * The clips themselves, by asset name.
-	 *
-	 * WRITTEN OUT RATHER THAN LETTERED IN A LOOP, and that is not only taste.
-	 * `FString::Printf` in Unreal 5.8 takes a `TCheckedFormatString`, which has
-	 * to be a literal at the call site, so a format string held in a variable
-	 * does not compile at all -- error C2664, and the message is about a
-	 * conversion rather than about the rule. Naming each clip also means a
-	 * reader searching the repository for `Attack_C_SetA` finds it.
+	 * The movement each of the five swipes is drawn with, by its name in
+	 * `tools/models/imp_rig.py`. THERE ARE THREE: the light hand, the heavy
+	 * hand and both, whose blows fall at 0.242, 0.276 and 0.308 s. Which of the
+	 * five is drawn and when its blow lands (`RendStrikeSecondsFor`) is a rule
+	 * and older than these movements; each swipe takes the movement whose blow
+	 * falls nearest to it.
 	 */
 	static const TCHAR* RendAnimationNames[RendAnimationCount];
+
+	/** Burnt out, thrown on its back, crawling. */
 	static const TCHAR* DeathAnimationNames[DeathAnimationCount];
 
-	/**
-	 * The size the mesh is worn at, as a multiple of the size it was authored.
-	 *
-	 * **ONE, AND THAT IS A DECISION RATHER THAN A DEFAULT.**
-	 * `game/docs/enemy-source-assets.md` said the opposite before this creature
-	 * was built -- "The Imp's mesh is 1.76 metres tall, roughly a person, so
-	 * playing a small swarming creature with it means scaling it down rather
-	 * than using it as authored" -- and that note was written from the mesh's
-	 * height and its reference-pose bounds, which are an ARM SPAN because the
-	 * reference pose has the arms out. Nobody had measured the body.
-	 *
-	 * MEASURED ON 2026-08-20 BY `tools/probe_imp_animation.py`: the shoulders
-	 * are **63.5 cm apart** and the hips 16.7 cm, against the 60 cm across that
-	 * this creature's designed 0.30 m body radius gives it. **The mesh at its
-	 * authored size already is the width the design specifies**, to within 6%,
-	 * so scaling it down would make the creature narrower than its own collision
-	 * and leave visible gaps between the bodies in a pack.
-	 *
-	 * AND SCALING IT DOWN CANNOT BE PAID FOR ANYWAY. A scaled mesh's foot
-	 * travels proportionally less far per stride, so the play rate its walk
-	 * needs rises by the same factor. At the authored size the walk needs 1.699
-	 * against a ceiling of 2.5; at the 0.5117 that would make it 90 cm tall --
-	 * the height of the summoned lesser imp's capsule -- it needs **3.32**,
-	 * which is beyond the ceiling and would slide. The largest scale the ceiling
-	 * permits is 0.68, about 1.20 metres, and that leaves no margin at all.
-	 *
-	 * SO THE CREATURE IS PERSON-SIZED, and whether a swarm of person-sized imps
-	 * reads as a swarm is a judgement only the project owner can make from a
-	 * play session. Issue #760.
-	 */
+	/** The size its body is worn at. The bodies were made in their game size,
+	 *  1.04 to 1.12 m high, which answers issue #760. */
 	static constexpr float ImpMeshScale = 1.0f;
 
-	/**
-	 * How long each `_SetA` claw swipe runs, in seconds.
-	 *
-	 * MEASURED, NOT CHOSEN. `tools/probe_imp_animation.py` read 0.8000 from all
-	 * five on 2026-08-20, and `game/docs/enemy-source-assets.md` records the
-	 * same figure. The `_SetB` variants are 0.8333 and the four unsuffixed
-	 * attacks are 1.0000, which is longer than the interval between swipes and
-	 * is why they are not used.
-	 */
+	/** How long each claw swipe runs, in seconds: all three were made for it. */
 	static constexpr float RendAnimationSeconds = 0.8f;
 
 	static_assert(RendAnimationSeconds < DesignedAttackIntervalSeconds,
 		"The Imp's claw swipe is longer than the interval between swipes, so one "
 		"would still be playing when the next began. Either the clip changed or "
-		"the designed interval did; see tools/probe_imp_animation.py and "
+		"the designed interval did; see tools/models/imp_rig.py and "
 		"sim/cataclysm_sim/enemy_stats.py.");
 
 	/**
-	 * When each measured claw swipe connects, in seconds into the clip at its
-	 * authored speed. Issue #783.
+	 * When a claw swipe connects, in seconds into its movement. Issue #783.
 	 *
-	 * MEASURED, NOT CHOSEN. `tools/measure_attack_impact.py` read these on
-	 * 2026-08-21, each with peak speed and furthest reach agreeing, and
-	 * `game/docs/enemy-source-assets.md` records them:
-	 *
-	 *     Attack_A_SetA   0.242 s
-	 *     Attack_B_SetA   not measured, the three rules disagree by 0.167 s
-	 *     Attack_C_SetA   not measured, the three rules disagree by 0.330 s
-	 *     Attack_D_SetA   0.278 s
-	 *     Attack_E_SetA   0.308 s
-	 *
-	 * `tools/tests/test_attack_impact_is_recorded.py` fails when a figure here
-	 * and the one in the notes differ.
+	 * MEASURED ON 2026-08-21 on the art pack's swipes this creature had then,
+	 * `Attack_A_SetA`, `Attack_D_SetA` and `Attack_E_SetA`, which the Voidling
+	 * still wears (`game/docs/enemy-source-assets.md`,
+	 * `tools/tests/test_attack_impact_is_recorded.py`). Its own movements were
+	 * made for these moments.
 	 */
 	static constexpr float RendAStrikeSeconds = 0.242f;
 	static constexpr float RendDStrikeSeconds = 0.278f;
@@ -342,32 +289,10 @@ public:
 	static float RendStrikeSecondsFor(int32 Index);
 
 	/**
-	 * The ground speed `NonCombat_JogFwd_B` was authored for, in centimetres per
-	 * second.
-	 *
-	 * MEASURED, NOT GUESSED. `tools/measure_animation_stride.py` samples the
-	 * planted foot every frame and averages how fast it travels backwards over
-	 * the gait cycle. Run 2026-08-20 it reports **382.6 cm/s** on the -Y axis for
-	 * this clip, with `NonCombat_Idle` reading 0.0 as the control that shows the
-	 * method is on the right axis for this rig.
-	 *
-	 * **AND THAT RUN IS THE ONE THAT FOUND THE TOOL WAS LYING.** This rig has no
-	 * inverse kinematics bones at all -- `Minion_Lane_Core_Skeleton` animates 69
-	 * bones and not one of them is an `ik_` bone -- and the tool read the planted
-	 * foot through `ik_foot_l` and `ik_foot_r`. A bone the skeleton does not have
-	 * returns an identity transform rather than raising, so both walks and the
-	 * idle all measured 0.0 cm/s and the walks looked like idles. The tool now
-	 * picks the rig from the bones the clip really drives and refuses out loud
-	 * when it recognises none.
-	 *
-	 * **`NonCombat_JogFwd_B` IS THE FASTEST WALK IN THE PACK AND THE ONLY USABLE
-	 * ONE.** `Combat_JogFwd` measures 241.1 cm/s, which needs a play rate of
-	 * 2.696 -- above the ceiling -- so the combat walk cannot be used by a
-	 * creature this fast. `NonCombat_JogFwd` and `_A` are 277.9. That is worth
-	 * knowing before somebody wonders why an aggressive creature wears a clip
-	 * named for not being in combat.
+	 * The ground speed its run was made for, in centimetres per second: a bound
+	 * of 2.73 m in 0.42 s (`tools/models/imp_rig.py`).
 	 */
-	static constexpr float AuthoredJogSpeedCmPerSecond = 382.6f;
+	static constexpr float AuthoredJogSpeedCmPerSecond = 650.0f;
 
 	/** Above this the creature is walking, below it is standing. A threshold
 	 *  rather than zero, because a character's velocity is rarely exactly zero
@@ -375,8 +300,7 @@ public:
 	static constexpr float WalkingThresholdCmPerSecond = 10.0f;
 
 	/** Play rate floor and ceiling, the same two figures every other creature
-	 *  clamps to. **This creature's walk sits at 1.699**, which is comfortable
-	 *  against the Hellhound's 2.478. */
+	 *  clamps to. This creature's run plays at 1. */
 	static constexpr float MinimumPlayRate = 0.2f;
 	static constexpr float MaximumPlayRate = 2.5f;
 
@@ -401,7 +325,7 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * Puts the real mesh and its animations on, if the art pack is installed.
+	 * Puts one of its ten bodies and its movements on, where their files are.
 	 *
 	 * PUBLIC SO A TEST CAN CALL IT, the same reason the other three creatures'
 	 * are public: whether `BeginPlay` runs at all depends on how the world was
@@ -418,6 +342,29 @@ public:
 	 */
 	void UpdateLoopingAnimation();
 
+	// ----------------------------------------------------------------------
+	// The bodies made for it alone (`FCataclysmImpBodies`)
+	// ----------------------------------------------------------------------
+
+	/** Names one of the ten bodies, which `ResolveBody` then puts on. It does so itself, each imp the next, unless one was named. */
+	void ChooseItsBody(int32 Which);
+
+	/**
+	 * How long an Imp takes to claw its way out of the ground: its movement for it. The player's own takes as long
+	 * (`ACataclysmMinion::SecondsToRise`).
+	 */
+	static constexpr float ClawsOutSeconds = 0.9f;
+
+	/**
+	 * It claws its way out of the ground at `FloorZ`, below where it stands: it does nothing hostile until it is out and can be
+	 * struck meanwhile (`BeginTheClimb`). FOR WHAT IS SAID TO COME OUT OF THE GROUND, ruled 2026-12-23: the Gatekeeper's Call
+	 * the Damned, Grave Tide and Cryptquake. Every other Imp that a rule brings stands there at once, as before.
+	 */
+	void ClawOutOfTheGround(double FloorZ);
+
+	/** Which of the ten it wears, or `INDEX_NONE` before one was chosen. */
+	int32 GetBody() const { return WhichBody; }
+
 	/** Standing and walking, once loaded. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> IdleAnimation;
@@ -432,8 +379,8 @@ public:
 	 * Hellhound has one bite and says so: "one clip, not three... there is
 	 * nothing to queue". That reasoning holds for a creature you meet alone.
 	 * Ten of these swinging the same 0.8 second clip is the one place in this
-	 * project where a single clip is visibly wrong, and the pack ships five that
-	 * all fit the interval, so there is nothing to pay for using them.
+	 * project where a single clip is visibly wrong. Its
+	 * bodies have three movements, each for the one heavy arm and for the other.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TArray<TObjectPtr<class UAnimSequence>> RendAnimations;
@@ -502,4 +449,30 @@ private:
 	/** Draws a swipe and plays it if the art is here. Returns the index drawn,
 	 *  which is drawn either way; see `LastRendDrawn`. */
 	int32 PlayRendAnimation();
+
+	/** Names the hit reactions of one of the ten bodies. */
+	void NameItsHitReactions(int32 ForBody);
+
+	/** Loads every movement of its body. */
+	void LoadItsClips();
+
+	/** Shows it clawing its way out of the ground. True while it does. */
+	bool ShowItClimb();
+
+	/** Shows it stunned or knocked down. True while it is, and then nothing else says what loops. */
+	bool ShowItHeld();
+	virtual bool ShowsItsOwnStun() const override { return bDressed && Held.Stunned; }
+
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
+
+	/** Whether that body is on. */
+	bool bDressed = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> AfraidClip;
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> ClimbClip;
+	/** Whether its climb has begun to be shown. */
+	bool bClimbShown = false;
 };

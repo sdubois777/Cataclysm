@@ -47,7 +47,7 @@
       "asset": "DT_DungeonModifiers",
       "csv": "DungeonModifiers.csv",
       "rows": 123,
-      "csv_sha256": "4cabfc215c141b1c34b2a6a59662411e7f9c509aec62b3e3854d79fbc7a001ea"
+      "csv_sha256": "25befd75f786bff1bb3a87ec9f28e23c9ac5b3d8cd6f5cd69d96e9ed3ba5d17c"
     },
     {
       "asset": "DT_ElementVisuals",
@@ -82,26 +82,26 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 1048,
-      "csv_sha256": "19db9df31b2fc8f21525df5999b20516d3e1e1d8df3b083623d343a842919230"
+      "rows": 1151,
+      "csv_sha256": "1cbef7f11da6a4fee46557dd95b11ea681304e3d757854ef6b9b1b8f8c2bf2d0"
     },
     {
       "asset": "DT_EnchantmentsNegative",
       "csv": "EnchantmentsNegative.csv",
       "rows": 204,
-      "csv_sha256": "394aea6aa0709263df057513d2bb0f41cdd2527f8895cca6ac0f9afd33d8af83"
+      "csv_sha256": "26647b3bbcf800db98c7c37d20622d7c9d1df875bba544dc7aa9e537383ec4aa"
     },
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 627,
-      "csv_sha256": "8c881e8730f04c88e1164790d4eac34a6bfb3acbedafb9a37ab7dab861a96f59"
+      "rows": 686,
+      "csv_sha256": "4812c977df8023c1bfa4c75a4a288c6275708afd6a3c2c906444e057042b24da"
     },
     {
       "asset": "DT_EnemyArchetypes",
       "csv": "EnemyArchetypes.csv",
-      "rows": 18,
-      "csv_sha256": "4de6a770062714f4bdd3753966522e27b824033573c076f2e0838fd7aa91cf47"
+      "rows": 19,
+      "csv_sha256": "2852e529038024acc6eac4aee8fda3c95a6f3a318f1e3e13e88addd04d96d09a"
     },
     {
       "asset": "DT_EnemyDrops",
@@ -143,7 +143,7 @@
       "asset": "DT_ItemBases",
       "csv": "ItemBases.csv",
       "rows": 55,
-      "csv_sha256": "4d91ff7f1bae86fd435a8c3197cdf4df867414345313394965c507ccfe2b02e7"
+      "csv_sha256": "5bd5b0ffad5d56b637b0cbfe617d8b29ed8df5dc822e87601686e70bdd8654d2"
     },
     {
       "asset": "DT_ItemSockets",
@@ -197,19 +197,19 @@
       "asset": "DT_StatusEffects",
       "csv": "StatusEffects.csv",
       "rows": 55,
-      "csv_sha256": "9079acb57cc716b02c69511f8124513c09199572ded6ef2c7e17b75ee69e5c81"
+      "csv_sha256": "b059bec7e9f894208499bca1750e598b1a0445575e5814975dd7dee6f5a1d225"
     },
     {
       "asset": "DT_WeaponMeshes",
       "csv": "WeaponMeshes.csv",
       "rows": 14,
-      "csv_sha256": "0dff306967cd565b5046c039a2cc252a50b21181b4271b78a507ca6bc6f5f9c8"
+      "csv_sha256": "96b53efb0ee448bbcb0a4ec5a571b784b022b7f102db7c43550b7dfd3aca55ef"
     },
     {
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 409,
-      "csv_sha256": "a9da6a038dcbfd6a0b13a6c9558ce27a10150f15b816df31430aa38ab8a423ea"
+      "csv_sha256": "122e12ceb336de409d8076c35ac5ec070c99fc16c4f5b97a626d831645046c0f"
     }
   ]
 }

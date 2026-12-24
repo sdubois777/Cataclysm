@@ -79,8 +79,30 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	FLinearColor NameColour = FLinearColor(0.85f, 0.75f, 1.0f, 1.0f);
 
-	/** How far above the object its name is drawn, as a drop's is. */
+	/** Which of its rule's kinds it is, for a rule that places several: a Battlefield Relic's. It chooses the look. */
+	FName Kind;
+
+	/** How far above an object without a model its name is drawn, as a drop's is. */
 	static constexpr float NameHeightCm = 120.0f;
+	/** And how far above the top of its model. */
+	static constexpr float NameAboveTheModelCm = 30.0f;
+
+	/** How far above the object its name is drawn. */
+	float NameHeight() const;
+
+	/** Puts on the model of its rule and kind, where the game has it (`CataclysmPlacedThingRows.cpp`). */
+	void PutOnItsLook();
+
+	/** What is seen of it, or null: then only its name is. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UCataclysmPlacedThingLook> Look;
+
+	/** What stops whoever walks into it, as wide as it looks. Null without a model, and where it would close a way. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UCapsuleComponent> Body;
+
+	/** Whether somebody standing here can lay a hand on it: a drop's reach, measured to its edge. */
+	bool IsWithinReachOf(const FVector& Standing) const;
 
 	/** The choice of this key, or null. */
 	const FCataclysmFloorObjectChoice* ChoiceOf(FName ChoiceKey) const;

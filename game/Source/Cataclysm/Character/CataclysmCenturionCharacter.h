@@ -180,8 +180,13 @@ public:
 	static const TCHAR* BodyMeshPathInUse;
 	static const TCHAR* AnimationFolderPath;
 
+protected:
+	/** Lobs a sword onto that place, and answers the seconds until it lands. What becomes of the sword is the caller's. */
+	float LobASwordOnto(const FVector& AimedAt);
+
+	float Now() const;
+
 private:
 	void ThrowTheSword(const FVector& AimedAt);
 	void ReturnToTheSword();
-	float Now() const;
 };

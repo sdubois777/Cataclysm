@@ -21,6 +21,8 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmChampionCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEventHorizon.h"
@@ -942,7 +944,7 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
 	using namespace CataclysmVoidModifiersTest;
 	CATACLYSM_VOID_MODIFIER_WORLD();
 
-	// AT ONE RUNG AND ON THE SAME SEEDS, a Gatekeeper and a plain creature of the Void's draw their modifiers. THE CONTROL
+	// AT ONE RUNG AND ON THE SAME SEEDS, a Gatekeeper, the Abyssal Warden and the Champion as bosses, and a plain creature of the Void's draw their modifiers. THE CONTROL
 	// is the plain one, which draws Void Twin on some of them. Prints "VOID TWIN DRAWN".
 	constexpr int32 Seeds = 60;
 	constexpr int32 LegendaryRung = 2;
@@ -952,10 +954,10 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
 	const int32 Count = UCataclysmEnemyModifiers::CountForRarityStep(LegendaryRung);
 	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
 	{
-		for (const bool bBoss : {true, false})
+		for (UClass* Class : {ACataclysmGatekeeperCharacter::StaticClass(), ACataclysmAbyssalWardenBossCharacter::StaticClass(),
+							  ACataclysmChampionCharacter::StaticClass(), ACataclysmEnemyCharacter::StaticClass()})
 		{
-			const TSubclassOf<ACataclysmEnemyCharacter> Class =
-				bBoss ? ACataclysmGatekeeperCharacter::StaticClass() : ACataclysmEnemyCharacter::StaticClass();
+			const bool bBoss = Class != ACataclysmEnemyCharacter::StaticClass();
 			FActorSpawnParameters Spawn;
 			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			ACataclysmEnemyCharacter* Creature = World->SpawnActor<ACataclysmEnemyCharacter>(
@@ -974,10 +976,10 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
 			Creature->Destroy();
 		}
 	}
-	AddInfo(FString::Printf(TEXT("VOID TWIN DRAWN: %d of %d Gatekeepers, %d of %d plain creatures"), ByABoss, Seeds,
+	AddInfo(FString::Printf(TEXT("VOID TWIN DRAWN: %d of %d bosses, %d of %d plain creatures"), ByABoss, 3 * Seeds,
 							ByAPlainOne, Seeds));
-	TestEqual(TEXT("no Gatekeeper draws Void Twin"), ByABoss, 0);
-	TestEqual(TEXT("and each still draws its rung's count"), BossesThatDrewTheirCount, Seeds);
+	TestEqual(TEXT("no Gatekeeper, no Warden as boss and no Champion draws Void Twin"), ByABoss, 0);
+	TestEqual(TEXT("and each still draws its rung's count"), BossesThatDrewTheirCount, 3 * Seeds);
 	TestTrue(TEXT("CONTROL: a plain creature on the same seeds does"), ByAPlainOne > 0);
 	return true;
 }

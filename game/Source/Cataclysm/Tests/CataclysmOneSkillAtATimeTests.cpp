@@ -18,12 +18,15 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmVoidSkillFixture.h"
 
 /**
  * One active skill at a time. The owner, 2026-12-12: "all abilities should be prevented from being used while another
@@ -533,6 +536,88 @@ bool FCataclysmOneSkillChannelTest::RunTest(const FString&)
 	TestFalse(TEXT("set-up: 3.5 s on, the spin has ended by its own timer"), Spin->IsActive());
 	P.Frame();
 	TestTrue(TEXT("**the next frame uses the saved Special**"), P.HasUsed(ECataclysmAbilitySlot::Special));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillSavedTapTest,
+	"Cataclysm.OneSkillAtATime.ATapThatWaitedIsToldItsKeyIsUpAsItStarts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * SHARD RAIN WITH THE ROW THAT GATHERS ITS SHARDS WHILE THE KEY IS HELD, pressed while a spin is in use. TAPPED, the press is saved
+ * and the key comes up before the spin is over: as the spin ends the skill starts, looses one shard and is over (corrected
+ * 2026-12-23; no release came for it, and it held its shard for ever). THE CONTROL: with the key still down it gathers and looses
+ * nothing. Broken off then, it has nothing gathered left for a later use.
+ */
+bool FCataclysmOneSkillSavedTapTest::RunTest(const FString&)
+{
+	using namespace CataclysmOneSkillAtATimeTest;
+	for (const bool bTapped : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FOneSkillPlayer P(World);
+		if (!TestTrue(TEXT("set-up: a possessed player with an ability system"), P.IsUsable()))
+		{
+			return false;
+		}
+		UCataclysmStrikeSkill* Spin = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, SpinParams, TEXT("Spin"),
+																	  TEXT("Element.Demonic, Type.Melee, Type.Channel"));
+		UCataclysmProjectileSkill* Rain =
+			P.Grant<UCataclysmProjectileSkill>(ECataclysmAbilitySlot::Special, TEXT(""), TEXT("Shard Rain"), TEXT(""));
+		FCataclysmWeaponSkill Row;
+		if (!TestTrue(TEXT("set-up: both skills"), Spin && Rain)
+			|| !TestTrue(TEXT("set-up: Shard Rain's row"), UCataclysmWeaponSkills::SkillOfRow(
+				UCataclysmWeaponSkills::LoadGeneratedTable(), FName(TEXT("Void_Staff_Special")), Row)))
+		{
+			return false;
+		}
+		UCataclysmWeaponSkills::StampOnto(*Rain, Row);
+		// NO CLIPS, so that a shard is loosed in the frame its use starts.
+		if (P.Player->GetMesh())
+		{
+			P.Player->GetMesh()->SetAnimInstanceClass(nullptr);
+		}
+		TestEqual(TEXT("set-up: the enchantment gives its line"), CataclysmVoidLastSkillsTest::WearVoidRowOn(*P.System,
+			TEXT("Positive_Hold_Shard_Rain_and_its_shards_gather_around_you")), 1);
+
+		const auto InTheAir = [World, &P]
+		{
+			int32 Count = 0;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				Count += It->GetOwner() == P.Player && !It->IsActorBeingDestroyed() ? 1 : 0;
+			}
+			return Count;
+		};
+		P.Press(ECataclysmAbilitySlot::Heavy);
+		TestTrue(TEXT("set-up: the spin is in use"), Spin->IsActive());
+		P.Press(ECataclysmAbilitySlot::Special);
+		if (bTapped)
+		{
+			P.Release(ECataclysmAbilitySlot::Special);
+		}
+		TestTrue(TEXT("set-up: the press waits"), P.System->SavedPressHandle() == HandleOf(Rain) && !Rain->IsActive());
+		// PAST THE SPIN'S OWN SWING, whose time blocks as any swing's does. No timer runs here, so the spin itself goes on.
+		P.Wait(PastTheSwingSeconds);
+		P.System->CancelAbilityHandle(HandleOf(Spin));
+		P.Frame();
+		TestTrue(TEXT("the spin over, it is used"), P.HasUsed(ECataclysmAbilitySlot::Special));
+		TestEqual(TEXT("**a tap has loosed one shard, a key still down none**"), InTheAir(), bTapped ? 1 : 0);
+		TestEqual(TEXT("**and a tap's use is over**"), Rain->IsActive(), !bTapped);
+		if (!bTapped)
+		{
+			TestEqual(TEXT("control: one is gathered"), Rain->ThrowsGathered, 1);
+			P.System->CancelAbilityHandle(HandleOf(Rain));
+		}
+		TestTrue(TEXT("and nothing gathered is left"), Rain->ThrowsGathered == 0 && !Rain->bGathering);
+	}
 	return true;
 }
 

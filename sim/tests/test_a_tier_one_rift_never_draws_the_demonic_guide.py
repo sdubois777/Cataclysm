@@ -55,11 +55,11 @@ def test_the_guide_is_a_row_of_demonics_column() -> None:
     assert DEMONIC_GUIDE in {name for name, _ in MODIFIERS["Demonic"]}
 
 
-def test_no_tier_one_rift_holds_the_guide_and_each_still_holds_eight_different() -> None:
+def test_no_tier_one_rift_holds_the_guide_and_each_still_holds_two_different() -> None:
     for seed in SEEDS:
         names = slotted(made(simulation(seed), DungeonType.QUEST))
         assert DEMONIC_GUIDE not in names, (seed, names)
-        assert len(names) == 8 and len(set(names)) == 8, (seed, names)
+        assert len(names) == 2 and len(set(names)) == 2, (seed, names)
 
 
 def test_control_with_the_switch_at_nought_a_tier_one_rift_draws_the_guide() -> None:
@@ -72,7 +72,7 @@ def test_control_a_tier_two_rift_can_draw_the_guide() -> None:
     held = 0
     for seed in SEEDS:
         names = slotted(made(simulation(seed, tier=2, active=("Demonic", "Death")), DungeonType.QUEST))
-        assert len(names) == 8 and len(set(names)) == 8, (seed, names)
+        assert len(names) == 4 and len(set(names)) == 4, (seed, names)
         held += DEMONIC_GUIDE in names
     assert held > 0
 

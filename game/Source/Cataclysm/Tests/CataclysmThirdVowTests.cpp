@@ -541,8 +541,9 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowSpentSoulsTest,
 	}
 	for (const ACataclysmMinion* Husk : Two)
 	{
-		TestEqual(TEXT("each lasts 8 seconds"), Husk->GetLifeSpan(),
-				  UCataclysmAbilitySystemComponent::SpentSoulsRiseHuskSeconds, 0.01f);
+		TestEqual(TEXT("each lasts 8 seconds after it has risen"), Husk->GetLifeSpan(),
+				  UCataclysmAbilitySystemComponent::SpentSoulsRiseHuskSeconds
+					  + ACataclysmMinion::SecondsToRise(TEXT("Husk"), /*bRaisedByARule=*/true), 0.01f);
 		TestEqual(TEXT("each reserves 3 Fervour"), Husk->ReservedFervourInAll(), 3.0f, 0.001f);
 		TestTrue(TEXT("each stands within 2 m of the player"),
 				 FVector::Dist2D(Husk->GetActorLocation(), Rig.Player->GetActorLocation())

@@ -222,6 +222,9 @@ const TCHAR* UCataclysmDungeonModifierEffects::InsanityBurstsKey =
 const TCHAR* UCataclysmDungeonModifierEffects::FunerealProcessionKey =
 	TEXT("Death_Funereal_Procession");
 
+const TCHAR* UCataclysmDungeonModifierEffects::SupplyLinesKey =
+	TEXT("War_Supply_Lines");
+
 const TCHAR* UCataclysmDungeonModifierEffects::BloodDebtKey =
 	TEXT("War_Blood_Debt");
 
@@ -835,6 +838,7 @@ ECataclysmModifierBuilt UCataclysmDungeonModifierEffects::BuiltStateOf(FName Row
 		|| RowKey == FName(MindShatteringIllusionsKey)
 		|| RowKey == FName(LuxuryHoardersKey)
 		|| RowKey == FName(FunerealProcessionKey)
+		|| RowKey == FName(SupplyLinesKey)
 		|| RowKey == FName(BloodDebtKey)
 		|| RowKey == FName(QuarantineBreachKey)
 		|| RowKey == FName(InfectionBloomKey)
@@ -1150,6 +1154,7 @@ TArray<FName> UCataclysmDungeonModifierEffects::KeysWithARule()
 		FName(LuxuryHoardersKey),
 		FName(InsanityBurstsKey),
 		FName(FunerealProcessionKey),
+		FName(SupplyLinesKey),
 		FName(BloodDebtKey),
 		FName(QuarantineBreachKey),
 		FName(InfectionBloomKey),
@@ -2835,21 +2840,6 @@ float UCataclysmDungeonModifierEffects::BloodDebtCurseLessPercentFor(int32 Paid,
 	return bOnTheFinalBossFloor && Paid < Owed ? BloodDebtCurseLessPercent : 0.0f;
 }
 
-bool UCataclysmDungeonModifierEffects::FunerealProcessionIsDue(float SecondsSinceLast)
-{
-	return SecondsSinceLast >= FunerealProcessionSecondsBetween;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionLastsSeconds()
-{
-	return FunerealProcessionTravelsCm / FunerealProcessionSpeedCmPerSecond;
-}
-
-float UCataclysmDungeonModifierEffects::FunerealProcessionBurn(float MaximumHealth)
-{
-	return FMath::Max(0.0f, MaximumHealth) * FunerealProcessionPercentPerSecond / 100.0f;
-}
-
 bool UCataclysmDungeonModifierEffects::InsanityBurstsIsDue(float SecondsSinceLast)
 {
 	return SecondsSinceLast >= InsanityBurstsSecondsBetween;
@@ -3201,6 +3191,86 @@ int32 UCataclysmDungeonModifierEffects::SiegeLinesFor(const FCataclysmFloorSecti
 		}
 	}
 	return Lines.Num();
+}
+
+int32 UCataclysmDungeonModifierEffects::SiegeLinesOnAField(const FCataclysmFloorPlan& Plan, const TSet<FIntPoint>& Held,
+														   TArray<FIntPoint>& OutBarricaded, TArray<FIntPoint>& OutGaps,
+														   FCataclysmFloorSections& OutStrips)
+{
+	OutBarricaded.Reset();
+	OutGaps.Reset();
+	OutStrips = FCataclysmFloorSections();
+	if (Plan.Layout != ECataclysmFloorLayout::WarField || Plan.Field.Trenches.IsEmpty())
+	{
+		return 0;
+	}
+
+	OutStrips.Section.Init(INDEX_NONE, Plan.Cells.Num());
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		int32 Before = 0;
+		bool bInATrench = false;
+		for (const FCataclysmFieldTrench& Trench : Plan.Field.Trenches)
+		{
+			Before += Trench.X < Cell.X ? 1 : 0;
+			bInATrench |= Trench.X == Cell.X;
+		}
+		if (Plan.IsFloor(Cell) && !bInATrench)
+		{
+			OutStrips.Section[Index] = Before;
+		}
+	}
+
+	const auto CellsOf = [](const FCataclysmFieldTrench& Trench, int32 Way)
+	{
+		TArray<FIntPoint> Cells;
+		for (int32 Across = 0; Across < FCataclysmFieldMaker::WayWide; ++Across)
+		{
+			Cells.Add(FIntPoint(Trench.X, Trench.Ways[Way] + Across));
+		}
+		return Cells;
+	};
+	int32 Closed = 0;
+	for (int32 Number = 0; Number < Plan.Field.Trenches.Num(); ++Number)
+	{
+		const FCataclysmFieldTrench& Trench = Plan.Field.Trenches[Number];
+		int32 First = FCataclysmFloorGenerator::SeedForFloor(
+			FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, SiegeLinesOpenWaySalt), Number) % FCataclysmFieldMaker::Ways;
+		int32 Tries = FCataclysmFieldMaker::Ways;
+		if (Plan.Field.HasSword() && Plan.Field.Sword.Min.X == Trench.X)
+		{
+			for (int32 Way = 0; Way < FCataclysmFieldMaker::Ways; ++Way)
+			{
+				if (Trench.Ways[Way] == Plan.Field.Sword.Min.Y)
+				{
+					First = Way;
+					Tries = 1;
+				}
+			}
+		}
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			const int32 Open = (First + Try) % FCataclysmFieldMaker::Ways;
+			TArray<FIntPoint> Shut = OutBarricaded;
+			for (int32 Way = 0; Way < FCataclysmFieldMaker::Ways; ++Way)
+			{
+				if (Way != Open)
+				{
+					Shut.Append(CellsOf(Trench, Way));
+				}
+			}
+			// WITH EVERY TRENCH BEFORE IT ALREADY CLOSED SO, no ground may be cut off.
+			if (CataclysmFloorCanBlock(Plan, Shut, Plan.Entrance, Held))
+			{
+				OutBarricaded = Shut;
+				OutGaps.Append(CellsOf(Trench, Open));
+				++Closed;
+				break;
+			}
+		}
+	}
+	return Closed;
 }
 
 int32 UCataclysmDungeonModifierEffects::SiegeLinesFarSideOf(const FCataclysmFloorPlan& Plan,

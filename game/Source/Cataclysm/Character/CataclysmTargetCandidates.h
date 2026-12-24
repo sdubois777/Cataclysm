@@ -165,6 +165,15 @@ public:
 								   TArray<float>& OutMetres,
 								   TArray<ACataclysmCharacterBase*>& OutActors);
 
+	/**
+	 * Whether the searcher may choose this character at all, `DistanceSquared` (in square centimetres) from it: hostile to
+	 * it, and hidden from it by nothing. WHAT `NearestHostile` ASKS of each character in its sphere, in one place since
+	 * 2026-12-23, so that an enemy going after somebody it can no longer see asks the same
+	 * (`ACataclysmEnemyController::NoticedEarlier`). It does not ask whether the character is alive or near.
+	 */
+	static bool MayChoose(const ACataclysmCharacterBase* Searcher, ACataclysmCharacterBase* Candidate,
+						  double DistanceSquared);
+
 	/** How many list entries the last search looked at. Read by tests. */
 	int32 LookedAtByTheLastSearch() const { return LookedAt; }
 

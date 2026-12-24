@@ -52,7 +52,8 @@ STEPS = [
     ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::EnterEmpireDungeon(", "EnteredLine"),
     ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::GoDownOneFloor(", "FloorLine"),
     ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::ClearEmpireDungeon()", "ClearLine"),
-    ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()", "DeathLine"),
+    ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(", "DeathLine"),
+    ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::EndTheWalkAsLost(", "LostWagonLine"),
     ("Player/CataclysmPlayerState.cpp", "int32 ACataclysmPlayerState::GrantExperience(int64 Amount)", "LevelGainedLine"),
     # THE EMPIRE UPGRADE TREE, issue #2741 slice 2: a point bought, an option chosen, a respec. Said by the game
     # instance rather than the tree's screen, so a console command or a test that changes the tree logs it too.
@@ -131,7 +132,7 @@ AFTER = {
     "EnterEmpireDungeon": "SpendFloorTimeInTheEmpire();",
     "GoDownOneFloor": "SpendFloorTimeInTheEmpire();",
     "ClearEmpireDungeon": "Run->NoteDaysAway(",
-    "EndTheDungeonForADeath": "Run->AdvanceDays(DaysTheDeathCost)",
+    "EndTheWalkAsLost": "Run->AdvanceDays(DaysTheDeathCost)",
     "GrantExperience": "CharacterLevel = Level;",
     "BuyEmpireTreePoint": "UCataclysmEmpireTree::Spend(",
     "ChooseEmpireTreeOption": "UCataclysmEmpireTree::ChooseOption(",
@@ -251,7 +252,7 @@ def test_the_capital_lists_the_dungeons_standing_and_says_the_days_away_once() -
 
 @pytest.mark.parametrize("signature, first", [
     ("bool ACataclysmDungeonGameMode::ClearEmpireDungeon()", "LeaveEmpireDungeon();"),
-    ("bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()", "Run->ResolveDungeonOnDeath("),
+    ("bool ACataclysmDungeonGameMode::EndTheWalkAsLost(", "Run->ResolveDungeonOnDeath("),
 ], ids=["clear", "death"])
 def test_the_dungeons_are_named_before_the_days_run_and_the_account_is_left_for_the_capital(
         signature: str, first: str) -> None:

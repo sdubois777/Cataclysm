@@ -196,18 +196,22 @@ def walker():
 
 
 def test_the_owners_tier_two_character_wins_most_first_floors_of_tier_three(walker):
-    """MEASURED 2026-12-21: 75 floors, 5 lost, the lowest health on a won floor a median 70.2% of the pool. Tier 1's
+    """MEASURED 2026-12-24: 77 floors, 1 lost, the lowest health on a won floor a median 77.4% of the pool. It was 78
+    floors, 2 lost and 76.5% the day before, and 75, 5 and 70.2% on 2026-12-21: every rule that moves a campaign's draws
+    moves them, the last one the five floor modifiers that a Horde and a Cataclysm dungeon no longer carry. And the same
+    commit can draw another campaign on another machine, so the number of floors is held from below only. Tier 1's
     boss-beater on tier 2's first floors, the walk the owner called good, loses 2 of 90 at a median of 76.7%; one tier
-    on, the step is a little harder, as the ruled 5% and 10% rise makes it. At most 5, and a median of at least 65%."""
+    on, the step is a little harder, as the ruled 5% and 10% rise makes it. At least 60 floors, at most 5
+    lost, and a median of at least 65%."""
     floors, lost, median_lowest = walker(3, OWNER_GEAR)
-    assert floors == 75, f"{floors} tier 3 opening dungeons on seeds 0 and 1, not the 75 measured"
+    assert floors >= 60, f"only {floors} tier 3 opening dungeons on seeds 0 and 1, not at least 60"
     assert lost <= 5, f"the owner's tier 2 character lost {lost} of tier 3's {floors} first floors, not at most 5"
     assert median_lowest >= 0.65, f"the median lowest health on a tier 3 first floor is {median_lowest:.0%}"
 
 
 def test_tier_threes_figures_before_the_ruling_lose_those_floors(walker, monkeypatch):
     """THE CONTROL: the same walk at tier 3's figures before 2026-12-21 -- the line's damage scale of 0.20 + 0.80 x 2 /
-    7 on every ring, no health scale and no Herald and Legendary cut -- loses all 75 (measured 2026-12-21). At least
+    7 on every ring, no health scale and no Herald and Legendary cut -- loses 77 of 77 (measured 2026-12-24). At least
     60. Without it, the test above could pass because the walk had stopped reaching tier 3's figures at all."""
     monkeypatch.setattr(enemy_stats, "HEALTH_SCALE_BY_TIER", (1.0,) * 8)
     monkeypatch.setattr(enemy_stats, "HERALD_AND_LEGENDARY_CUT_BY_TIER",

@@ -29,6 +29,9 @@ KEPT_BEFORE_HEAVY = {**KEPT_COOLDOWNS, "Mercy Stroke": 4.0}
 #: The skill whose mana and cooldown the owner's accepted list states above the method's figures (2026-12-21): the method
 #: does not count the health Rip Away gives back. Its mana and its seconds.
 STATED_ABOVE_THE_METHOD = {"Rip Away": (15.0, 1.5)}
+#: The skill whose mana and cooldown stay below the method's (2026-12-23, #3019): Requiem deals 400% since then and keeps
+#: the price of its former 250%, because it also spends all the Fervour its user holds, which the method does not count.
+STATED_BELOW_THE_METHOD = {"Requiem": (117.0, 15.6)}
 #: Each weapon type's base attacks per second, which turn a Heavy's Use Time into seconds.
 RATES = skill_costs.weapon_attacks_per_second()
 
@@ -78,12 +81,13 @@ def test_every_heavy_and_only_a_heavy_has_no_cooldown():
     assert {"Gut Wire", "Impaler"} <= heavies
 
 
-def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns_and_the_one_accepted_above_it():
+def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns_and_the_two_accepted_beside_it():
     wrong = []
     for row in named_rows():
         price = method_price(row)
         name = row["SkillName"]
-        mana, cooldown = STATED_ABOVE_THE_METHOD.get(name, (price.mana, KEPT_COOLDOWNS.get(name, price.cooldown)))
+        mana, cooldown = {**STATED_ABOVE_THE_METHOD, **STATED_BELOW_THE_METHOD}.get(
+            name, (price.mana, KEPT_COOLDOWNS.get(name, price.cooldown)))
         if float(row["ManaCost"]) != mana or float(row["Cooldown"]) != cooldown:
             wrong.append((name, row["ManaCost"], row["Cooldown"], mana, cooldown))
     assert wrong == [], "the CSV and the method disagree; rerun tools/reapply_skill_costs_workbook.py"
@@ -104,6 +108,13 @@ def test_the_skill_accepted_above_the_method_is_above_it_in_both_figures():
     for name, price in above.items():
         mana, cooldown = STATED_ABOVE_THE_METHOD[name]
         assert price.mana < mana and price.cooldown < cooldown, name
+
+
+def test_the_skill_that_kept_its_price_is_below_the_method_in_both_figures():
+    [requiem] = [method_price(row) for row in named_rows() if row["SkillName"] == "Requiem"]
+    assert (requiem.mana, requiem.cooldown) == (188, 25.0)
+    mana, cooldown = STATED_BELOW_THE_METHOD["Requiem"]
+    assert mana < requiem.mana and cooldown < requiem.cooldown
 
 
 @pytest.mark.parametrize(("name", "rule", "mana", "cooldown"), [
@@ -186,7 +197,7 @@ def test_the_death_scripts_rows_carry_the_methods_figures():
         # PRICED WITHOUT A USE TIME, as the rows were written before 2026-12-16, with the six cooldowns kept then.
         price = skill_costs.price(row.name, row.slot, row.shape, row.damage, row.params, slot_damage)
         cooldown = KEPT_BEFORE_HEAVY.get(row.name, price.cooldown)
-        if (row.mana, row.cooldown) != (price.mana, cooldown):
+        if (row.mana, row.cooldown) != STATED_BELOW_THE_METHOD.get(row.name, (price.mana, cooldown)):
             wrong.append((row.name, row.mana, row.cooldown, price.mana, cooldown))
     assert wrong == []
 
@@ -206,8 +217,9 @@ def test_the_committed_workbook_holds_the_edit(workbook_script, tmp_path):
 
     writes, kept = workbook_script.plan(openpyxl.load_workbook(workbook(tmp_path)))
     assert writes == []
-    above = {(name, figure) for name, figures in STATED_ABOVE_THE_METHOD.items() for figure in figures}
-    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items()) | above
+    beside = {(name, figure) for name, figures in (*STATED_ABOVE_THE_METHOD.items(), *STATED_BELOW_THE_METHOD.items())
+              for figure in figures}
+    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items()) | beside
 
 
 def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(workbook_script, tmp_path):

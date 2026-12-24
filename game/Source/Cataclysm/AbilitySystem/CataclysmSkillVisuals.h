@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 
 class AActor;
+class ACataclysmEnemyCharacter;
 class UFXSystemAsset;
 class UFXSystemComponent;
 class USceneComponent;
@@ -68,6 +69,8 @@ enum class ECataclysmVisualMoment : uint8
 	DeviceGives,
 	/** On the user as that arrives. */
 	DeviceGiven,
+	/** Round a gadget that holds one of the user's skills as an aura, as far as that reaches, for as long as it does. */
+	DeviceHolds,
 	// AND WHAT A STRIKE DRAWS THAT AN ENCHANTMENT OR A NODE HAS WIDENED, 2026-12-23: rows of `AnyStrike`, or of the skill itself when it has
 	// a look of its own for it.
 	/** Half a circle before the user, as far as it reaches. */
@@ -95,7 +98,7 @@ enum class ECataclysmVisualMoment : uint8
 	// AND TWO THINGS A SKILL DOES TO AN ENEMY.
 	/** From where an enemy stood to where the skill has pulled it, on its body. */
 	Dragged,
-	/** On an enemy the skill killed because its blow left it below a share of its health, toward the user. */
+	/** On an enemy the skill killed because its blow left it below a share of its health, or whose death gave the skill back, toward the user. */
 	Eaten,
 	// AND WHAT WAR'S SKILLS NEEDED FIRST, 2026-12-23.
 	/** On the user, toward the attacker, as a blow is blocked during a buff that stores or returns what is blocked. */
@@ -104,7 +107,8 @@ enum class ECataclysmVisualMoment : uint8
 	Spent,
 	/** On whoever of the user's side its aura, its buff or its wall helps, the user included, for as long as it does. */
 	Sheltered,
-	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. */
+	/** Along a line from the user, as far as a strike reaches that an enchantment adds to a skill. A row of `AnyStrike`, or the skill's own. AND FOR
+	 *  BURSTS THAT AN ENCHANTMENT THROWS AWAY FROM THE USER, from the enemy each comes from. */
 	LineAhead,
 	// AND WHAT DEATH'S GREATAXE NEEDED, 2026-12-23: three things an enchantment adds.
 	/**
@@ -116,6 +120,57 @@ enum class ECataclysmVisualMoment : uint8
 	Back,
 	/** On ground the skill leaves because an enchantment says so, as wide as that is and for as long as it lies, in place of its flames. */
 	LeftBehind,
+	// AND WHAT FOLLOWS A BLOW WITHOUT A SKILL OF ITS OWN, 2026-12-23: rows of `AnyStrike`.
+	/** On an enemy that is struck again by the same hit, once for each time that is shown. */
+	StruckAgain,
+	/** On an enemy that the ghost of a blade strikes some time after the blow it repeats. */
+	Phantom,
+	/** Where something bursts because of a row: a slain enemy, one whose ailment ends, both ends of a movement. As far as that strikes. */
+	Blast,
+	// AND A WEAPON LEFT IN AN ENEMY, 2026-12-23 (`UCataclysmBuriedWeapon`).
+	/** On the weapon that stays in an enemy, or on that enemy where no weapon is drawn, until it is out of it. */
+	Buried,
+	/** Along the line from the body a buried weapon tears free of to the next it strikes, on that next one. And from a marked enemy that died to
+	 *  the next one its mark goes to. */
+	TornFree,
+	// AND THREE THAT AN ENCHANTMENT OF THE AXE, THE WARHAMMER AND THE GREATAXE ADDS, 2026-12-23.
+	/** Where a charge that needs an enemy went to the aimed place in its stead, because a row lets it. */
+	AtAPlace,
+	/** From where a thrown enemy met another one to that one, on it. A skill without a look for it draws `StruckAgain`. */
+	ThrownInto,
+	/** On the user beside `While`, for as long as a buff that runs out for others is held as an aura. */
+	HeldOn,
+	/** On a wall the skill raised, where a shot stopped in it, for as long as the wall stands. */
+	Stuck,
+	// AND WHAT THE GREATSWORD AND THE SPEAR NEEDED, 2026-12-23.
+	/** On an enemy for as long as it is pinned, by whatever pinned it: what holds it there. */
+	Pinned,
+	/** Along the line from the first to the last of the enemies a shot pinned together, until that line is freed. */
+	HeldLine,
+	/** From the user to whoever struck it in melee and is cut for it while a swing is held. */
+	Answers,
+	/** At the head of an enemy for as long as it is mad, whatever skill made it so: one look for each damage type (`BeginOnTheMad`). */
+	Mad,
+	// AND WHAT THE SWORD AND THE STAFF NEEDED, 2026-12-23.
+	/** On an enemy whose fire the skill puts out, toward whoever takes it. */
+	FireTaken,
+	/** From where the skill's fire was to an enemy it leaps on to, on that one. The skill's own look, or the one of `AnyStrike`. */
+	FireLeaps,
+	/** From a creature the user commands to the enemy it strikes by the user's order, on that enemy. */
+	Ordered,
+	/** On a creature taken from the enemy's side for as long as it is the user's (`BeginOnTheCommanded`): dark, at no strength, while its old
+	 *  pack still counts it as one of theirs. */
+	Commanded,
+	/** A line between two creatures for as long as it holds (`FCataclysmLineBetween`). `Strength` is how taut it is: 0 slack, 1 as it pulls. */
+	Between,
+	/** From an enemy that carries the skill's curse to one the curse goes on to, on that one. */
+	HandedOn,
+	/** From a cursed enemy to one that a tick of its burn splashes on to, on that one. */
+	Splashes,
+	/** From the user to an enemy that its buff throws away from it, on that one. */
+	ThrownOut,
+	/** Where a buff catches a shot, toward whom it throws it back, or toward nobody. */
+	Caught,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -142,6 +197,11 @@ struct FCataclysmSkillVisual
 	float MadeSizeCm;
 	/** How many of it may play at once, over every user. The oldest ends when one more begins. */
 	int32 MostAtOnce;
+	/**
+	 * FOR ONE THAT STAYS ON A STRUCK ENEMY AS THE SIGN OF ONE CONDITION: that condition's tag, and it ends as soon as the enemy carries that no
+	 * more, whatever else the skill has left on it. Null for one that stays as long as anything the skill leaves.
+	 */
+	const TCHAR* KeptByTag = nullptr;
 };
 
 /** Where one moment of a use happens, and the figures its effects are sized by. All in centimetres. */
@@ -162,14 +222,28 @@ struct FCataclysmVisualPlace
 	float TimesAsLarge = 1.0f;
 	/** Whether a trap or a gadget cast it. Many of those may strike in one frame, each with a line of its own. */
 	bool bFromADevice = false;
-	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. */
+	/** Whether a clone, a shadow or a figure makes this use, from a place of its own: the user's own body does nothing, so nothing is drawn on it. */
+	bool bFromACopy = false;
+	/** Whether it is the second blow of ONE use that a row made twice, and not the blow of the next press (`UCataclysmSkillTemplate::bRepeatsTheUse`). */
+	bool bLaterBlow = false;
+	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
+	bool bByItself = false;
+	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
+	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
+	/** For a `Wound`: how long this use's own named effects last, nought for none. IT ENDS NOTHING BY ITSELF, unlike the seconds above. */
+	float LaidSeconds = 0.0f;
+	/**
+	 * HOW FULL WHAT THE EFFECT SHOWS IS, from 0 to 1: a store, a count of kills or of blows taken, how often a shot has glanced. An effect
+	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
+	 */
+	float Strength = 1.0f;
 };
 
 /**
  * LOOKS THAT ARE NO PARTICLE EFFECT: actors made of models, such as the Void's forms and Death's signs. Each kind is one of these, and a
  * skill's moment is asked of it beside the rows of the table: it counts as a look of the skill's own, its files are loaded ahead, and it
- * lasts and ends as an effect does. The kinds are listed in `CataclysmSkillOtherLooks.cpp`. No member may be null.
+ * lasts and ends as an effect does. The kinds are listed in `CataclysmSkillOtherLooks.cpp`. No member but the last may be null.
  */
 struct FCataclysmOtherLook
 {
@@ -184,6 +258,16 @@ struct FCataclysmOtherLook
 					 USceneComponent* On);
 	/** Ends one of its own as it ends by itself, and answers false for an actor of another kind. MAY BE ASKED TWICE for one that is ending. */
 	bool (*End)(AActor& Shown);
+	/**
+	 * Shows one of its own as full as this, from 0 to 1 (`FCataclysmVisualPlace::Strength`), and leaves an actor of another kind alone. MAY BE
+	 * NULL, for a kind that looks the same however full it is.
+	 */
+	void (*SetStrength)(AActor& Shown, float Strength) = nullptr;
+	/**
+	 * Whether one is ended when its reach changes, for its skill to begin it anew as large as it is by then (`FCataclysmSkillVisuals::Resize`).
+	 * For a ring of models: made larger as a whole, its models would leave the floor and grow with it.
+	 */
+	bool bBeginsAnewToResize = false;
 
 	/** Every kind there is. */
 	static TConstArrayView<const FCataclysmOtherLook*> All();
@@ -216,7 +300,20 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 							   float RadiusCm = 0.0f, float TimesAsLarge = 1.0f, const AActor* Body = nullptr,
 							   FName DamageType = NAME_None);
 
-	/** Whether a skill has a look for this moment. */
+	/**
+	 * Draws one that any strike may bring about (`AnyStrike`), of this damage type or of the user's own. With `Body`, on that body.
+	 * @return whether the type has a look for it; when not, what was drawn before goes on being drawn
+	 */
+	static bool PlayForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+								 float RadiusCm = 0.0f, const AActor* Body = nullptr, FName DamageType = NAME_None);
+
+	/** Whether it would. */
+	static bool HasForAnyStrike(const AActor* User, ECataclysmVisualMoment Moment, FName DamageType = NAME_None);
+
+	/** This damage type, or for none the user's own; a player has the type of the weapon in its hand. */
+	static FName TypeOrOf(const AActor* User, FName DamageType);
+
+	/** Whether a skill has a look for this moment, and that is shown when it is asked for. */
 	static bool HasFor(FName SkillRow, ECataclysmVisualMoment Moment);
 
 	/** Every row of the table. */
@@ -249,6 +346,15 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static int32 HowManyToEnd(TConstArrayView<uint64> BeganInFrame, int32 MostAtOnce, uint64 ThisFrame);
 
+	/** How many of a skill's looks of a moment are seen at once, the fewest of its rows. No limit for one that has none. */
+	static int32 MostAtOnce(FName SkillRow, ECataclysmVisualMoment Moment);
+
+	/** Whether one of a skill's looks of a moment is drawn as long as the way from where it begins to where it goes. */
+	static bool IsALine(FName SkillRow, ECataclysmVisualMoment Moment);
+
+	/** Whether one of a skill's looks of a moment is drawn as wide as the skill strikes, so that it shows more than one spot. */
+	static bool IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisualMoment Moment);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
@@ -256,7 +362,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);
 
 	/**
-	 * Draws a skill's effects of one moment. Nothing when `HasOwn` is false. `Moment` must not be `While`, which
+	 * Draws a skill's effects of one moment. Nothing when `HasOwn` is false, and no line shorter than `ShortestLineCm`. `Moment` must not be `While`, which
 	 * `BeginLasting` draws.
 	 */
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
@@ -269,23 +375,66 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
 		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f,
-		bool bFromADevice = false);
+		bool bFromADevice = false, float Strength = 1.0f);
+
+	/**
+	 * The same on the user's body, for one whose strength follows what its skill holds, counts or has walked: `Strength` is what its first
+	 * picture shows, and `SetStrength` every later one. Without it such a look begins at its strongest and falls (Inexorable's wall, 2026-12-23).
+	 */
+	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength)
+	{
+		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength);
+	}
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
-	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType);
+	static TArray<TWeakObjectPtr<UObject>> BeginOnWeaponAndShoulders(AActor* User, FName SkillRow, FName DamageType, float Strength = 1.0f);
 
 	/** Puts a skill's `Flight` effects on `Shot`, and takes off the ones every shot is drawn with. Nothing for a skill without.
 	 *  As wide as it strikes to each side, for one that is sized by a radius. A shot whose own may not begin keeps the usual ones. */
-	static void BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType, float StrikesToEachSideCm = 0.0f,
-							bool bFromADevice = false);
+	static TArray<TWeakObjectPtr<UObject>> BeginFlight(AActor* User, AActor& Shot, FName SkillRow, FName DamageType,
+														   float StrikesToEachSideCm = 0.0f, bool bFromADevice = false, float Strength = 1.0f);
 
 	/**
 	 * Puts a skill's `Wound` effects on an enemy, one of each, or those of another moment, and takes each off once the enemy carries none
 	 * of `KeptBy` any more. With none given, once it no longer burns.
+	 *
+	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
+	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
+	 * `LaidSeconds` only tells a look made of models how long the use's own effects last (`FCataclysmVisualPlace::LaidSeconds`).
+	 * The last two are the place's own.
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
-													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound);
+													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
+													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f, bool bFromADevice = false,
+													  bool bLaterBlow = false);
+	/** REFUSED BY THE COMPILER: a yes or no where the seconds belong, which it would otherwise take as one second or none and say nothing. */
+	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
+													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
+													  ECataclysmVisualMoment Moment, bool, bool = false) = delete;
+
+	/**
+	 * Puts a skill's `HeldLine` effects from the first of these to the last, and takes them off once the first carries none of `KeptBy` any
+	 * more: whoever of a line dies frees all of it. Nothing for fewer than two.
+	 */
+	static void BeginHeldLine(const AActor& User, TConstArrayView<AActor*> Line, FName SkillRow, FName DamageType,
+							  TConstArrayView<FGameplayTag> KeptBy);
+
+	/**
+	 * Shows that this enemy has been driven mad, in the look its maddener's damage type has for that, until the madness ends. `SkillRow` is the
+	 * skill that did it, or none when it was a hit of the weapon's.
+	 */
+	static void BeginOnTheMad(const AActor& By, AActor& Mad, FName SkillRow);
+
+	/**
+	 * Shows that this creature belongs to the player now, from its take or its return with a saved game until its death or its release: the look
+	 * of the skill that took it, or the one its commander's damage type has. No type has one yet, so A CREATURE NO SKILL TOOK (Dominion) SHOWS
+	 * NOTHING. ASKED AGAIN AS OFTEN AS ONE LIKES: nothing happens while it shows, nor while as many show it as may at once.
+	 */
+	static void BeginOnTheCommanded(const AActor& Commander, ACataclysmEnemyCharacter& Taken);
+
+	/** What is sized by a line has none to follow when it begins and ends in one place: a sword called back on the spot. */
+	static constexpr float ShortestLineCm = 30.0f;
 
 	/** Draws the user's store being spent on this enemy (`Spent`), larger the more of what it may hold was spent. */
 	static void PlaySpent(const AActor& User, const AActor& Struck, FName SkillRow, FName DamageType, float ShareOfWhatItHolds);
@@ -301,6 +450,23 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginStanding(const AActor& User, FName SkillRow, FName DamageType,
 																	ECataclysmVisualMoment Moment, const FVector& At, float RadiusCm);
 
+	/**
+	 * Shows looks that last as full as this from now on, from 0 to 1 (`FCataclysmVisualPlace::Strength`). Asked by the skill each time what it
+	 * counts changes. It costs one figure for each look, so a blow may ask it.
+	 */
+	static void SetStrength(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Strength);
+
+	/** How full a count without a highest figure is: half at `Half`, and never quite 1. */
+	static float StrengthOfACount(int32 Count, int32 Half);
+
+	/** What a shot that has glanced `Bounces` times shows its blow as: larger with each up to the fourth, and as strong. Below nought: one that
+	 * cannot glance, whose blow is as large as it is made and as strong as it gets. */
+	static float BounceTimesAsLarge(int32 Bounces);
+	static float BounceStrength(int32 Bounces);
+
+	/** Whether any of what `BeginLasting` was asked for is there: with too many of one kind at once it begins none. In a test, always. */
+	static bool AnyBegan(const TArray<TWeakObjectPtr<UObject>>& Lasting);
+
 	/** Lets each fade out, and empties the list: an effect's component, or the actor of an `FCataclysmOtherLook`. */
 	static void EndLasting(TArray<TWeakObjectPtr<UObject>>& Lasting);
 
@@ -309,6 +475,21 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * ASKS FOR IS NEVER MADE, so it counts as seen, unless the test brought looks of its own (`InPlaceOfTheOtherLooks`).
 	 */
 	static bool IsAnySeen(const TArray<TWeakObjectPtr<UObject>>& Lasting);
+
+	/** What keeps one of these on an enemy: its own condition when its row names one, else `KeptBy`. */
+	static TArray<FGameplayTag> WhatKeeps(const FCataclysmSkillVisual& Visual, TConstArrayView<FGameplayTag> KeptBy);
+
+	/** What `BeginWound` gave a latest end ends this many seconds from now instead: the same was laid again. Nothing for what has none. */
+	static void KeepFor(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Seconds);
+
+	/** The marks with a latest end that this skill of `User`'s has on `Struck` last so many seconds longer, because the curse they are of does. */
+	static void LengthenMarks(const AActor& User, const AActor& Struck, FName SkillRow, float Seconds);
+
+	/** Draws looks that last this many times as large as they are now. */
+	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
+
+	/** Whether one more of a skill's looks of a moment may begin without ending an older one. */
+	static bool HasRoomFor(FName SkillRow, ECataclysmVisualMoment Moment);
 
 	/** One effect asked for. Kept for tests: the harness has no rendering device, so none is ever made there. */
 	struct FAsked
@@ -332,6 +513,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		/** As the place gave them. */
 		TWeakObjectPtr<const AActor> Body;
 		float Seconds = 0.0f;
+		float Strength = 1.0f;
+		bool bFromACopy = false;
+		float LaidSeconds = 0.0f;
 	};
 
 	/**
@@ -343,9 +527,48 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		explicit FScopedTestAnswer(bool bEveryEffectLoads);
 		~FScopedTestAnswer();
 		TArray<FAsked> Asked;
+		/** What `SetStrength` was asked for, in order. */
+		TArray<float> Strengths;
 		/** The table for as long as it lives, when it holds anything: for a kind of skill none of whose looks is made yet. */
 		TArray<FCataclysmSkillVisual> InPlaceOfTheTable;
 		/** The other kinds of look for as long as it lives, when it holds any. ONLY THESE ARE MADE while it lives; the game's are noted alone. */
 		TArray<const FCataclysmOtherLook*> InPlaceOfTheOtherLooks;
+		/** Both ends of every line that was moved (`FCataclysmLineBetween::Follow`), in order. */
+		TArray<TPair<FVector, FVector>> Followed;
+		/** As if as many of everything were seen as may be at once. */
+		bool bNoRoom = false;
 	};
+
+	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */
+	static void StretchBetween(const TArray<TWeakObjectPtr<UObject>>& Lasting, const TArray<float>& ScaleForACm, const FVector& From, const FVector& To);
+};
+
+/**
+ * A LINE HELD BETWEEN TWO POINTS THAT MOVE: Tether's chain, and the line between two mages of Death's Staff. Its owner calls `Follow` in every
+ * frame. The skill's row for `Between` must be sized by `Length`, and its effect must keep its particles in its own space, or what is already
+ * drawn stays behind.
+ */
+struct CATACLYSM_API FCataclysmLineBetween
+{
+	/**
+	 * Draws it. False, and it may be asked again, for a skill without a look for it, two points nearer than `ShortestLineCm`, or as many lines
+	 * already as are seen at once: A LINE THAT IS SEEN IS NOT ENDED FOR ANOTHER, because it still holds.
+	 */
+	bool Begin(const AActor& User, FName SkillRow, FName DamageType, const FVector& From, const FVector& To, float Taut);
+
+	/** Where its ends are now and how taut it is, from 0 to 1. Nothing before `Begin`. */
+	void Follow(const FVector& From, const FVector& To, float Taut);
+
+	/** Lets it fade. */
+	void End();
+
+	/** Whether it is drawn now. Not any more once something else ended what was. */
+	bool HasBegun() const { return bHasBegun && FCataclysmSkillVisuals::IsAnySeen(Lasting); }
+
+private:
+	TArray<TWeakObjectPtr<UObject>> Lasting;
+	/** For each of those, its scale for each centimetre of length. */
+	TArray<float> ScaleForACm;
+	float LastTaut = -1.0f;
+	bool bHasBegun = false;
 };

@@ -21,9 +21,10 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * Issue #918, ruled 2026-10-31: "Deals a base of 20 damage a second for 5 seconds, and ticks only while the affected
- * target is moving, stopping after 4 seconds of movement." The gate is in `UCataclysmVitalAttributeSet`, where a tick
- * lands. A gated tick is no tick at all: no damage, and no hit notice.
+ * Issue #2929, the owner, 2026-11-25, verbatim: "Correction, bleeds still tick, their magnitude increases against moving
+ * targets though". So a bleed ticks on a target that stands still, and each tick deals double while the target moves. The
+ * doubling is in `UCataclysmVitalAttributeSet`, where a tick lands. Until 2026-12-23 a bleed ticked only while its target
+ * moved and stopped after four seconds of it (issue #918).
  *
  * THE BLEEDS ARE REAL AND SO ARE THEIR TICKS. Each is laid by `UCataclysmSkillEffects::ApplyDamageOverTime`, and the
  * world's clock is moved in steps of 0.05 s by `CataclysmTestWorld::RunClock`, which fires the engine's own period
@@ -244,15 +245,12 @@ namespace CataclysmBleedMovementTest
 	bool TestClass::RunTest(const FString& Parameters)
 
 /**
- * A CREATURE THAT STANDS STILL FOR THE WHOLE OF ITS BLEED TAKES NOTHING FROM IT, AND THE BLEED STILL RUNS OUT. Two
- * creatures stand for 5.5 s. The first carries a bleed of ten a tick for 5 s and a burn of ten a tick for 5 s; the
- * second, the control, carries the same burn and no bleed. The first loses exactly what the control loses, so the
- * bleed took nothing. Its burn's ticks were announced as the control's were, and its bleed's were not announced at all:
- * a gated tick is no tick. The bleed is gone at the end, so its window ran while the creature stood, and none of the
- * four seconds of movement was used.
+ * A CREATURE THAT STANDS STILL TAKES THE WHOLE OF ITS BLEED: ten a tick for 5 s, five ticks, each the same and more than
+ * nothing, each announced; then the bleed is gone and takes no more. THE CONTROL: a second creature beside it, carrying no
+ * bleed, loses nothing.
  */
 CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedStandingStillTest,
-	"Cataclysm.Ailments.ABleedDealsNothingToATargetStandingStill")
+	"Cataclysm.Ailments.ABleedTicksForItsWholeTimeOnATargetStandingStill")
 {
 	using namespace CataclysmBleedMovementTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -264,15 +262,13 @@ CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedStandingStillTest,
 	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
 
 	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
-	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
 	FBleedApplier Applier(World);
 	ACataclysmEnemyCharacter* Bled = BleedCreatureAt(World, BleedFirstAt);
 	ACataclysmEnemyCharacter* Control = BleedCreatureAt(World, BleedSecondAt);
-	if (!TestTrue(TEXT("set-up: the bleed and burn tags"), Bleed.IsValid() && Burn.IsValid())
+	if (!TestTrue(TEXT("set-up: the bleed tag"), Bleed.IsValid())
 		|| !TestTrue(TEXT("set-up: the applier"), Applier.IsComplete())
-		|| !TestNotNull(TEXT("set-up: creature 0, bleeding and burning"), Bled)
-		|| !TestNotNull(TEXT("set-up: creature 1, the control, burning only"), Control)
-		|| !TestNotNull(TEXT("set-up: creature 0's ability system"), BleedSystemOf(Bled)))
+		|| !TestNotNull(TEXT("set-up: the bleeding creature"), Bled)
+		|| !TestNotNull(TEXT("set-up: the control"), Control))
 	{
 		return false;
 	}
@@ -280,126 +276,46 @@ CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedStandingStillTest,
 
 	FBleedNoticeCount Notices(World);
 	if (!TestNotNull(TEXT("set-up: the hit notices"), Notices.Events)
-		|| !TestTrue(TEXT("set-up: creature 0's bleed is laid"),
-			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Bled, PerTick, 5.0f, Bleed,
-														/*bScalesWithInstigator=*/false))
-		|| !TestTrue(TEXT("set-up: creature 0's burn is laid"),
-			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Bled, PerTick, 5.0f, Burn,
-														/*bScalesWithInstigator=*/false))
-		|| !TestTrue(TEXT("set-up: the control's burn is laid"),
-			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Control, PerTick, 5.0f, Burn,
-														/*bScalesWithInstigator=*/false))
-		|| !TestTrue(TEXT("set-up: creature 0 carries the bleed"), CarriesTag(Bled, Bleed)))
-	{
-		return false;
-	}
-
-	const TArray<float> Lost = PaceTheBled(World, {}, {Bled, Control}, 5.5f);
-	TestFalse(TEXT("set-up: creature 0 reads as standing at the end"), BleedReadsAsMoving(Bled));
-	TestFalse(TEXT("set-up: the control reads as standing at the end"), BleedReadsAsMoving(Control));
-	if (!TestTrue(FString::Printf(TEXT("control: the burn took %.3f from the control"), Lost[1]), Lost[1] > 0.0f)
-		|| !TestTrue(TEXT("control: the control's burn ticks were announced"), Notices.On(Control, Burn) > 0))
-	{
-		return false;
-	}
-	TestEqual(FString::Printf(TEXT("creature 0 lost only what its burn took (%.3f against the control's %.3f)"),
-							  Lost[0], Lost[1]),
-			  Lost[0], Lost[1], 0.001f);
-	TestEqual(TEXT("creature 0's burn ticks were announced as the control's were"),
-			  Notices.On(Bled, Burn), Notices.On(Control, Burn));
-	TestEqual(TEXT("and not one of its bleed's ticks was announced"), Notices.On(Bled, Bleed), 0);
-	TestFalse(TEXT("the bleed's window ran out while the creature stood"), CarriesTag(Bled, Bleed));
-	TestEqual(TEXT("and it used none of the four seconds of movement"),
-			  BleedSystemOf(Bled)->BleedMovingSeconds, 0.0f, 0.0001f);
-	return true;
-}
-
-/**
- * A BLEED ON A CREATURE THAT NEVER STOPS WALKING DEALS FOUR TICKS AND NO MORE, AND STAYS ON IT. The bleed is ten a tick
- * for 8 s, longer than the designed 5 s, so a fifth to an eighth tick fall due inside its window and only the four
- * seconds of movement can stop them; a duration stat lengthens a real bleed the same way. The creature walks from the
- * moment the bleed is laid. Eight one-second windows, each holding one tick: the first four each lose the same and
- * more than nothing, the last four lose nothing, four ticks are announced in all, and the count stands at four
- * seconds. At the end of the fifth window, 5.5 s after the bleed was laid, it is still carried with its ticks
- * stopped; once its 8 s have run, it is gone.
- */
-CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedStopsAfterFourSecondsTest,
-	"Cataclysm.Ailments.ABleedOnAMovingTargetStopsAfterFourSecondsOfMovement")
-{
-	using namespace CataclysmBleedMovementTest;
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("set-up: a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
-
-	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
-	FBleedApplier Applier(World);
-	ACataclysmEnemyCharacter* Walker = BleedCreatureAt(World, BleedFirstAt);
-	if (!TestTrue(TEXT("set-up: the bleed tag"), Bleed.IsValid())
-		|| !TestTrue(TEXT("set-up: the applier"), Applier.IsComplete())
-		|| !TestNotNull(TEXT("set-up: the walker"), Walker)
-		|| !TestNotNull(TEXT("set-up: the walker's ability system"), BleedSystemOf(Walker)))
-	{
-		return false;
-	}
-	PaceTheBled(World, {}, {Walker}, 1.1f);
-
-	FBleedNoticeCount Notices(World);
-	if (!TestNotNull(TEXT("set-up: the hit notices"), Notices.Events)
 		|| !TestTrue(TEXT("set-up: the bleed is laid"),
-			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Walker, PerTick, 8.0f, Bleed,
+			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Bled, PerTick, 5.0f, Bleed,
 														/*bScalesWithInstigator=*/false)))
 	{
 		return false;
 	}
 
-	// HALF A SECOND OF WALKING, WITH NO TICK IN IT, then eight windows of a second each holding one tick.
-	PaceTheBled(World, {Walker}, {}, 0.5f);
+	// HALF A SECOND WITH NO TICK IN IT, then five windows of a second each holding one tick, and one more with none.
+	PaceTheBled(World, {}, {Bled, Control}, 0.5f);
 	TArray<float> Windows;
-	for (int32 Window = 0; Window < 8; ++Window)
+	for (int32 Window = 0; Window < 6; ++Window)
 	{
-		Windows.Add(PaceTheBled(World, {Walker}, {}, 1.0f)[0]);
-		TestTrue(FString::Printf(TEXT("set-up: the walker reads as moving at the end of window %d"), Window + 1),
-				 BleedReadsAsMoving(Walker));
-		if (Window == 4)
-		{
-			TestTrue(TEXT("5.5 s after it was laid, a tick after its last, the bleed is still carried"),
-					 CarriesTag(Walker, Bleed));
-		}
+		const TArray<float> Lost = PaceTheBled(World, {}, {Bled, Control}, 1.0f);
+		Windows.Add(Lost[0]);
+		TestEqual(FString::Printf(TEXT("control: the creature with no bleed lost nothing in window %d"), Window + 1),
+				  Lost[1], 0.0f, 0.001f);
 	}
-
-	if (!TestTrue(FString::Printf(TEXT("control: the first tick took %.3f"), Windows[0]), Windows[0] > 0.0f))
+	TestFalse(TEXT("set-up: the creature reads as standing at the end"), BleedReadsAsMoving(Bled));
+	TestTrue(FString::Printf(TEXT("the first tick took health from the standing creature: %.3f"), Windows[0]),
+			 Windows[0] > 0.0f);
+	for (int32 Window = 1; Window < 5; ++Window)
 	{
-		return false;
+		TestEqual(FString::Printf(TEXT("tick %d took what the first did"), Window + 1), Windows[Window], Windows[0],
+				  0.001f);
 	}
-	for (int32 Window = 1; Window < 4; ++Window)
-	{
-		TestEqual(FString::Printf(TEXT("tick %d, inside the four seconds, took what the first did"), Window + 1),
-				  Windows[Window], Windows[0], 0.001f);
-	}
-	for (int32 Window = 4; Window < 8; ++Window)
-	{
-		TestEqual(FString::Printf(TEXT("tick %d, after four seconds of movement, took nothing"), Window + 1),
-				  Windows[Window], 0.0f, 0.001f);
-	}
-	TestEqual(TEXT("four of the bleed's ticks were announced, and no more"), Notices.On(Walker, Bleed), 4);
-	TestEqual(TEXT("the count stands at the four seconds"),
-			  BleedSystemOf(Walker)->BleedMovingSeconds, UCataclysmDebuffs::BleedMovingSecondsCap, 0.001f);
-	TestFalse(TEXT("and once its 8 s have run, the bleed is gone"), CarriesTag(Walker, Bleed));
+	TestEqual(TEXT("and once its 5 s have run it takes no more"), Windows[5], 0.0f, 0.001f);
+	TestEqual(TEXT("five of its ticks were announced"), Notices.On(Bled, Bleed), 5);
+	TestFalse(TEXT("and it is gone"), CarriesTag(Bled, Bleed));
 	return true;
 }
 
 /**
- * THE FOUR ARE SECONDS OF MOVEMENT AND NOT FOUR TICKS, ruled 2026-10-31, so the tick-frequency stat still works. The
- * applier's `dot_frequency` is 200, written by hand from a base of 100 with nothing on it, so its bleed ticks every
- * half second; `dot_damage` and `dot_duration` are 100, unchanged. The bleed is ten a tick for 8 s on a creature that
- * walks throughout: sixteen ticks fall due, and eight land, the ones in the first four seconds.
+ * EACH TICK DEALS DOUBLE WHILE ITS TARGET MOVES, ASKED TICK BY TICK, AND MOVING NEVER STOPS IT. Two creatures each carry a
+ * bleed of ten a tick for 8 s. The one stands throughout: it is the measure of a single tick. The other walks for five
+ * ticks, stands for one and walks for two. It loses twice the measure in every window it walks, the fifth, seventh and
+ * eighth among them, which the four seconds of movement stopped until 2026-12-23, and exactly the measure in the one it
+ * stands.
  */
-CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedSecondsNotTicksTest,
-	"Cataclysm.Ailments.ABleedTickingTwiceASecondStopsAfterFourSecondsOfMovementNotAfterFourTicks")
+CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedDoublesWhileMovingTest,
+	"Cataclysm.Ailments.ABleedDealsDoubleAtEachTickItsTargetIsMovingAndDoesNotStop")
 {
 	using namespace CataclysmBleedMovementTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -413,46 +329,48 @@ CATACLYSM_BLEED_MOVEMENT_TEST(FCataclysmBleedSecondsNotTicksTest,
 	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
 	FBleedApplier Applier(World);
 	ACataclysmEnemyCharacter* Walker = BleedCreatureAt(World, BleedFirstAt);
-	UCataclysmAbilitySystemComponent* WalkerSystem = BleedSystemOf(Walker);
+	ACataclysmEnemyCharacter* Stander = BleedCreatureAt(World, BleedSecondAt);
 	if (!TestTrue(TEXT("set-up: the bleed tag"), Bleed.IsValid())
 		|| !TestTrue(TEXT("set-up: the applier"), Applier.IsComplete())
-		|| !TestNotNull(TEXT("set-up: the walker's ability system"), WalkerSystem))
+		|| !TestNotNull(TEXT("set-up: the walker"), Walker)
+		|| !TestNotNull(TEXT("set-up: the stander"), Stander))
 	{
 		return false;
 	}
-	{
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(TEXT("dot_frequency"))).Base = 200.0f;
-		Inputs.FindOrAdd(FName(TEXT("dot_damage"))).Base = 100.0f;
-		Inputs.FindOrAdd(FName(TEXT("dot_duration"))).Base = 100.0f;
-		Applier.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
-	}
-	PaceTheBled(World, {}, {Walker}, 1.1f);
+	PaceTheBled(World, {}, {Walker, Stander}, 1.1f);
 
 	FBleedNoticeCount Notices(World);
-	if (!TestNotNull(TEXT("set-up: the hit notices"), Notices.Events)
-		|| !TestTrue(TEXT("set-up: the bleed is laid, priced by the applier's stats"),
-			UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, Walker, PerTick, 8.0f, Bleed,
-														/*bScalesWithInstigator=*/true)))
+	for (ACataclysmEnemyCharacter* One : {Walker, Stander})
 	{
-		return false;
-	}
-	const TArray<FActiveGameplayEffectHandle> Handles = WalkerSystem->GetActiveEffects(
-		FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Bleed)));
-	const FActiveGameplayEffect* Laid =
-		Handles.Num() == 1 ? WalkerSystem->GetActiveGameplayEffect(Handles[0]) : nullptr;
-	if (!TestNotNull(TEXT("set-up: one bleed effect"), Laid)
-		|| !TestEqual(TEXT("set-up: it ticks every half second"), Laid->GetPeriod(), 0.5f, 0.001f))
-	{
-		return false;
+		if (!TestTrue(TEXT("set-up: the bleed is laid"),
+				UCataclysmSkillEffects::ApplyDamageOverTime(Applier.Character, One, PerTick, 8.0f, Bleed,
+															/*bScalesWithInstigator=*/false)))
+		{
+			return false;
+		}
 	}
 
-	PaceTheBled(World, {Walker}, {}, 8.5f);
-	TestTrue(TEXT("set-up: the walker reads as moving at the end"), BleedReadsAsMoving(Walker));
-	TestEqual(TEXT("eight ticks of half a second were announced, four seconds of movement"),
-			  Notices.On(Walker, Bleed), 8);
-	TestEqual(TEXT("the count stands at the four seconds"), WalkerSystem->BleedMovingSeconds,
-			  UCataclysmDebuffs::BleedMovingSecondsCap, 0.001f);
+	// HALF A SECOND WITH NO TICK IN IT, then eight windows of a second each holding one tick on each creature.
+	PaceTheBled(World, {Walker}, {Stander}, 0.5f);
+	for (int32 Window = 0; Window < 8; ++Window)
+	{
+		const bool bWalks = Window != 5;
+		// `PaceTheBled` ANSWERS THE WALKING FIRST, and the walker is first of the standing too.
+		const TArray<float> Lost = bWalks ? PaceTheBled(World, {Walker}, {Stander}, 1.0f)
+										  : PaceTheBled(World, {}, {Walker, Stander}, 1.0f);
+		TestEqual(FString::Printf(TEXT("set-up: the walker reads as it was told in window %d"), Window + 1),
+				  BleedReadsAsMoving(Walker), bWalks);
+		if (!TestTrue(FString::Printf(TEXT("control: tick %d took %.3f from the standing creature"), Window + 1, Lost[1]),
+					  Lost[1] > 0.0f))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("tick %d took %.3f from the walker, %s"), Window + 1, Lost[0],
+								  bWalks ? TEXT("double while it walks") : TEXT("the single figure while it stands")),
+				  Lost[0], Lost[1] * (bWalks ? UCataclysmDebuffs::BleedDamageMultiplierWhileMoving : 1.0f), 0.01f);
+	}
+	TestEqual(TEXT("eight of the walker's ticks were announced"), Notices.On(Walker, Bleed), 8);
+	TestFalse(TEXT("and once its 8 s have run, the bleed is gone"), CarriesTag(Walker, Bleed));
 	return true;
 }
 

@@ -3,7 +3,7 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-NINE PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+THIRTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.
@@ -15,6 +15,10 @@ slide over each other and are multiplied never seem to repeat, and a soft shape 
     T_FX_Comet      a sharp head above and a tail that thins out below: a stroke with a direction.
     T_FX_Chunk      an angular splinter of ash, dark, with a glowing side.
     T_FX_Scorch     cracks that run out from the middle: what is left on the ground.
+    T_FX_Claws      three torn strokes side by side, as claws leave them: Quarry's mark.
+    T_FX_Chain      a link seen from the front between two seen from the side: laid end to end they are a chain.
+    T_FX_Sign       one burning letter, which brands an enemy. OF NO ALPHABET: our own strokes, and no known symbol.
+    T_FX_SignRing   twelve such letters round a circle, which closes on a hexed enemy.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -73,10 +77,10 @@ def clouds(seed: int, across: int, down: int, octaves: int) -> list[float]:
     return [0.15 + 0.85 * (t - low) / (high - low) for t in total]
 
 
-def drawn(shape) -> list[float]:
+def drawn(shape, size: int = SIZE) -> list[float]:
     """`shape(x, y)` over the picture, both from -1 to 1, y upward."""
-    return [min(1.0, max(0.0, shape((x + 0.5) / SIZE * 2.0 - 1.0, 1.0 - (y + 0.5) / SIZE * 2.0)))
-            for y in range(SIZE) for x in range(SIZE)]
+    return [min(1.0, max(0.0, shape((x + 0.5) / size * 2.0 - 1.0, 1.0 - (y + 0.5) / size * 2.0)))
+            for y in range(size) for x in range(size)]
 
 
 def fall(distance: float, power: float) -> float:
@@ -158,6 +162,81 @@ def scorch() -> list[float]:
     return drawn(at)
 
 
+def claws() -> list[float]:
+    """Three strokes that lean and bend the same way, thickest a third of the way down, with torn edges."""
+    torn = clouds(83, 5, 9, 4)
+
+    def at(x: float, y: float) -> float:
+        rough = torn[int((y + 1.0) / 2.0 * (SIZE - 1)) * SIZE + int((x + 1.0) / 2.0 * (SIZE - 1))] - 0.55
+        most = 0.0
+        for middle, high, low in ((-0.52, 0.66, -0.72), (0.0, 0.90, -0.90), (0.52, 0.74, -0.60)):
+            down = (high - y) / (high - low)
+            if not 0.0 < down < 1.0:
+                continue
+            width = 0.150 * (down / 0.3) ** 0.7 if down < 0.3 else 0.150 * ((1.0 - down) / 0.7) ** 0.9
+            line = middle + 0.30 * y - 0.10 * math.cos(y * 1.6)
+            most = max(most, 1.0 - (abs(x - line) + 0.10 * rough * min(1.0, width / 0.12)) / max(width, 1e-6))
+        return min(1.0, max(0.0, most) * 1.5)
+    return drawn(at)
+
+
+def chain(x: float, y: float) -> float:
+    # THE FRONT ONE IS A LONG RING, and half of a side one stands above it and below it, so that a chain can go on at both ends.
+    way = max(0.0, abs(y) - 0.24)
+    ring_at = abs(math.hypot(x, way) - 0.30)
+    front = max(0.0, 1.0 - ring_at / 0.13)
+    side = max(0.0, 1.0 - abs(x) / 0.12) if abs(y) > 0.36 else 0.0
+    # AND THE SIDE ONE LIES OVER THE RING at the top and behind it at the bottom, as links hold each other.
+    return min(1.0, 1.7 * (max(front, side) if y > 0.0 else max(front, side * (1.0 if ring_at > 0.15 else 0.35))))
+
+
+
+#: THE LETTERS OF A CURSE, each of strokes with a thick beginning and a thin end: from, to, in a box from -1 to 1. Made up here; they stand for nothing.
+SIGNS = (
+    ((-0.50, 0.90, -0.30, -0.80), (-0.42, 0.30, 0.55, 0.62), (0.55, 0.62, 0.30, -0.35)),
+    ((0.45, 0.90, -0.45, 0.15), (-0.45, 0.15, 0.40, -0.90), (0.05, -0.32, -0.60, -0.62)),
+    ((-0.60, 0.55, 0.62, 0.80), (0.20, 0.74, 0.02, -0.92), (0.10, -0.10, 0.62, -0.52)),
+    ((-0.10, 0.92, -0.55, -0.10), (-0.55, -0.10, 0.48, -0.30), (0.48, -0.30, 0.22, -0.92), (0.30, 0.70, 0.45, 0.20)),
+    ((-0.55, 0.82, 0.10, 0.30), (0.10, 0.30, 0.02, -0.92), (0.58, 0.62, 0.52, -0.30), (0.52, -0.30, 0.06, -0.52)),
+    ((0.42, 0.92, 0.28, -0.88), (0.34, 0.20, -0.58, 0.66), (0.30, -0.45, -0.52, -0.12)),
+    ((-0.40, 0.90, -0.52, -0.40), (-0.52, -0.40, 0.50, -0.86), (-0.12, 0.42, 0.56, 0.10)),
+    ((0.05, 0.92, 0.55, 0.12), (0.55, 0.12, 0.10, -0.86), (-0.52, 0.52, -0.40, -0.44), (-0.40, -0.44, 0.24, -0.48)),
+    ((-0.58, 0.20, 0.58, 0.52), (-0.20, 0.90, -0.10, 0.36), (0.22, 0.42, -0.06, -0.90), (-0.06, -0.90, -0.50, -0.55)),
+    ((0.58, 0.86, 0.36, -0.30), (0.36, -0.30, -0.42, -0.92), (0.46, 0.24, -0.58, 0.34), (-0.58, 0.34, -0.50, -0.24)),
+    ((-0.30, 0.92, 0.10, -0.90), (-0.14, 0.20, 0.60, 0.50), (0.02, -0.52, -0.58, -0.28)),
+    ((0.50, 0.90, 0.02, 0.24), (0.02, 0.24, 0.52, -0.42), (0.52, -0.42, -0.42, -0.90), (-0.56, 0.60, -0.36, 0.00)),
+)
+
+#: AND THE ONE THAT BRANDS, larger than the others. NOT THE SAME WHEN IT IS TURNED HALF ROUND, and no upright with a hook at each end: that is a known mark of hate.
+BRAND = ((-0.62, 0.50, 0.46, 0.92), (0.34, 0.86, 0.52, 0.06), (0.52, 0.06, -0.48, -0.16), (-0.48, -0.16, -0.10, -0.94), (-0.36, 0.42, -0.12, 0.12),
+         (0.22, -0.30, 0.62, -0.66))
+
+
+def strokes(sign, x: float, y: float) -> float:
+    """How far a point lies inside a letter's strokes, 0 to 1, with a faint glow round them."""
+    most = 0.0
+    for ax, ay, bx, by in sign:
+        across, up = bx - ax, by - ay
+        on = min(1.0, max(0.0, ((x - ax) * across + (y - ay) * up) / (across * across + up * up)))
+        away = math.hypot(x - ax - on * across, y - ay - on * up)
+        width = 0.19 - 0.11 * on
+        most = max(most, min(1.0, 1.6 * (1.0 - away / width)), 0.16 * (1.0 - away / 0.42))
+    return max(0.0, most)
+
+
+def sign(x: float, y: float) -> float:
+    return strokes(BRAND, x / 0.82, y / 0.82)
+
+
+def sign_ring(x: float, y: float) -> float:
+    # EACH STANDS UPRIGHT TOWARD THE OUTSIDE, a little more than its own width from the next.
+    turn = math.atan2(y, x) % math.tau
+    which = int(turn / math.tau * 12) % 12
+    middle = (which + 0.5) / 12 * math.tau
+    out, side = x * math.cos(middle) + y * math.sin(middle), y * math.cos(middle) - x * math.sin(middle)
+    return strokes(SIGNS[which], -side / 0.165, (out - 0.76) / 0.165)
+
+
 PICTURES = {
     "T_FX_Noise": lambda: clouds(11, 4, 4, 5),
     "T_FX_Streaks": lambda: clouds(29, 8, 2, 4),
@@ -168,12 +247,18 @@ PICTURES = {
     "T_FX_Comet": lambda: drawn(comet),
     "T_FX_Chunk": lambda: drawn(chunk),
     "T_FX_Scorch": scorch,
+    "T_FX_Claws": claws,
+    "T_FX_Chain": lambda: drawn(chain),
+    "T_FX_Sign": lambda: drawn(sign),
+    "T_FX_SignRing": lambda: drawn(sign_ring, 512),
 }
 
 
 def picture(name: str) -> Image.Image:
-    made = Image.new("L", (SIZE, SIZE))
-    made.putdata([round(value * 255.0) for value in PICTURES[name]()])
+    values = PICTURES[name]()
+    size = math.isqrt(len(values))
+    made = Image.new("L", (size, size))
+    made.putdata([round(value * 255.0) for value in values])
     return made
 
 

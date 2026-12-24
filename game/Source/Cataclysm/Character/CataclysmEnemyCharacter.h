@@ -413,6 +413,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FName ArchetypeRow;
 
+	/**
+	 * The row its health, attack damage and armour are built from: its own, unless a class says another. A creature that is a
+	 * floor's boss keeps its own row for its name and its record and reads the Gatekeeper's here (2026-12-23), as every
+	 * floor's boss did before the Cataclysms had their own.
+	 */
+	virtual FName FiguresRow() const { return ArchetypeRow; }
+
 	// WHICH ROWS OF `game/Data/EnemyModifiers.csv` THIS CREATURE CARRIES IS `ModifierRows`, ON
 	// `ACataclysmCharacterBase` SINCE ISSUE #2899, so a player can carry one as well. THE DESIGN GIVES A
 	// CREATURE ONE PER RUNG ABOVE COMMON, up to five for a Cataclysm Boss. `SetRarityStep` tops the list up to the
@@ -1154,6 +1161,23 @@ public:
 	void SetGuideWalkSpeed(float CmPerSecond);
 
 	/**
+	 * Funereal Procession's bearer: whether it is one of the six, whether it is in its place at the coffin now, where
+	 * that place is, and whether somebody has struck it since `ACataclysmFunerealProcession` last looked. Issue #3025.
+	 *
+	 * WRITTEN BY `ACataclysmFunerealProcession` AND READ BY THE BRAIN, which walks a bearer in its place to `CoffinPlace`
+	 * and does nothing else: it notices nobody and takes no hostile action. A bearer that fights is an ordinary creature.
+	 * NOT SAVED: the walk's record holds who is left, and the floor places them again.
+	 */
+	bool bIsAPoleBearer = false;
+	bool bBearsTheCoffin = false;
+	bool bStruckAsABearer = false;
+	FVector CoffinPlace = FVector::ZeroVector;
+
+	/** The walk of a bearer in its place, in cm/s, in place of its own, as a guide's is. 0 for everybody else. */
+	float CoffinWalkSpeedCmPerSecond = 0.0f;
+	void SetCoffinWalkSpeed(float CmPerSecond);
+
+	/**
 	 * Draws this creature as an Echo of the Past: ghostly and partly see-through. The owner, 2026-12-02 (issue #3041,
 	 * split from #3033): echoes are "drawn at a ghostly, partly see-through opacity".
 	 *
@@ -1528,6 +1552,18 @@ public:
 	//~ Driven by ACataclysmEnemyController
 	virtual float AttackReachCm() const override { return MeleeReachCm; }
 	virtual float SightRadiusCm() const override { return NoticeRadiusCm; }
+
+	/**
+	 * How far it is from this creature's middle to the first wall towards `Way`, and at most `UpToCm`. A wall is whatever a walking
+	 * body cannot pass; other creatures and the player are none.
+	 */
+	float RoomToward(const FVector& Way, float UpToCm) const;
+
+	/** How much of `NeedsRoomBehindCm`, at the size it has, is missing behind it while it faces `Way`. 0 when none is. */
+	float RoomMissingBehindCm(const FVector& Way) const;
+
+	/** Where it is best set down facing: `Wished` when it has its room behind it there, else the nearest facing with the most. */
+	FRotator FacingWithRoomBehind(const FRotator& Wished) const;
 	virtual void AttackTarget(AActor* Target) override;
 
 	/** Its ordinary attack, made on itself: Turned Inward of the Avatar of Madness (2026-12-22). Ordered by its controller. */
@@ -1549,6 +1585,12 @@ public:
 	 * weapon's basic attack). Each overrides this beside its `AttackReachCm`.
 	 */
 	virtual bool AttackReachIsAContactReach() const { return true; }
+
+	/** Whether nothing shows it standing on feet: stunned without a kneeling clip it then sinks as well as leaning (`FCataclysmKneel`). */
+	virtual bool FloatsOrWearsARobe() const { return false; }
+
+	/** Whether it shows that it is stunned with a movement of its own. `FCataclysmKneel` then lays nothing over it and moves nothing. */
+	virtual bool ShowsItsOwnStun() const { return false; }
 
 	/**
 	 * How much this creature's body has grown past its designed size, in centimetres: `max(0, its capsule's scaled
@@ -1588,9 +1630,10 @@ public:
 	 * CLIMB OUT OF THE GROUND: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
 	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds`. It does nothing hostile meanwhile and can be struck
 	 * throughout. THE DEATH ARENA'S RISEN DO, from their graves (slice 3c of the Death boss, G6), and since 2026-12-22 THE
-	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way.
+	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way. AN IMP takes less time
+	 * (`ACataclysmImpCharacter::ClawOutOfTheGround`). `LastsSeconds` at nought is `FCataclysmOpenGrave::ClimbSeconds`.
 	 */
-	void BeginTheClimb(double StandingZ);
+	void BeginTheClimb(double StandingZ, float LastsSeconds = 0.0f);
 
 	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
 	void StepTheClimb(float Seconds);
@@ -1606,6 +1649,9 @@ public:
 
 	/** Seconds since its climb began. */
 	float ClimbedSeconds() const { return ClimbSeconds; }
+
+	/** How far below the height it will stand at it is now, in cm. */
+	float ClimbDepthNow() const;
 
 	/**
 	 * A creature the floor made its medic starts nothing hostile.
@@ -1629,9 +1675,11 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
-		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands. AND A HOLLOW'S SLEEPING BOSS, whose modifier
+		// rows would otherwise strike a player who holds a seal near him.
+		// AND A BEARER OF FUNEREAL PROCESSION IN ITS PLACE AT THE COFFIN, until it is sent to fight. Issue #3025.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction || bClimbing;
+			|| bWaitsForThePlayersFirstAction || bClimbing || bAsleepForTheFloorRule || bBearsTheCoffin;
 	}
 
 	/**
@@ -1645,13 +1693,14 @@ public:
 	 * - An echo of the past: issue #3033, the owner, 2026-12-02, "make sure minions can't target them either". It still
 	 *   strikes the player: its one strike is the game mode's own call, which asks only of its target.
 	 * - Obsidian Sarcophagi's coffin answers true in its own class (issue #2996).
+	 * - A Hollow's boss while it sleeps (`bAsleepForTheFloorRule`), 2026-12-23.
 	 *
 	 * The Reaper, a rift and the floor's other objects that cannot be hurt are still found and struck for nothing, as
 	 * their own rulings have them.
 	 */
 	virtual bool IsNeverATarget() const override
 	{
-		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast;
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bAsleepForTheFloorRule;
 	}
 
 	/**
@@ -1670,7 +1719,9 @@ public:
 		// coordinating session after #3033's precedent: the player and minions pass through it as through an Echo, both
 		// ways, and a creature still blocks it. `ACataclysmDungeonGameMode` refreshes the body whenever the bond is made
 		// or let go.
-		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast
+		//
+		// AND A BEARER'S OF FUNEREAL PROCESSION IN ITS PLACE, so that nobody can hold the coffin up by standing in front of it.
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bBearsTheCoffin
 			? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
 
@@ -1678,9 +1729,10 @@ public:
 	 * DEMONIC GUIDE'S GUIDE PASSES THROUGH EVERY BODY, A CREATURE'S INCLUDED, AND EVERY BODY THROUGH IT. The owner,
 	 * 2026-12-02: "It should also be able to phase through you/minion/enemies/etc." This reverses, for the guide only,
 	 * the 2026-11-24 judgement that a creature blocks it. An echo of the past is not included: its ruling (issue #3033,
-	 * option A) keeps a creature blocking it.
+	 * option A) keeps a creature blocking it. FUNEREAL PROCESSION'S BEARERS DO TOO while they are in their places at the
+	 * coffin, and are solid again when they fight.
 	 */
-	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule; }
+	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule || bBearsTheCoffin; }
 	//~ End
 
 	// ----------------------------------------------------------------------
@@ -2008,8 +2060,21 @@ public:
 	 */
 	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
 
+	/**
+	 * Whether this creature, no Boss, has now fallen below half of its health for the first time a Feeding Dark noted
+	 * (`UCataclysmAuraSkill::AuraPaysBelowHalfHealthPercentStat`, 2026-12-23). True once and never again, whatever it heals: the
+	 * lowest share noted is the same one a Boss's losses are kept in, and is saved with the creature.
+	 */
+	bool NoteFellBelowHalfForFeedingDark(float HealthPercentNow);
+
 	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;
+
+	/**
+	 * WHICH OF ITS KIND'S BODIES IT WEARS, counted from 0; `INDEX_NONE` for a kind with one body and until one was chosen. Chosen
+	 * once: it is saved, and a load gives it back before the creature is dressed (`FCataclysmSaveApply::CreatureInto`).
+	 */
+	int32 WhichBody = INDEX_NONE;
 
 	/** The share Ground Down or the Siphon takes off both speeds right now, the
 	 *  larger of the two, 0 to 100. */
@@ -2208,6 +2273,9 @@ public:
 	 */
 	double IgnoredByOldPackUntilSeconds = -1.0;
 
+	/** Whose creature its body shows it to be now, or null (`FCataclysmSkillVisuals::BeginOnTheCommanded`, which alone writes it). Not saved. */
+	TWeakObjectPtr<const AActor> ShownAsCommandedBy;
+
 	/**
 	 * Whether `Searcher`, choosing whom to attack, passes over `Candidate` because the candidate is a thrall its old pack
 	 * still counts one of theirs: the candidate's `IgnoredByOldPackUntilSeconds` has not run out, the searcher is on the
@@ -2380,7 +2448,23 @@ public:
 	 * resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum and a
 	 * shrouded or phased creature where it is.
 	 */
-	bool TakesNoDamage() const { return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f; }
+	bool TakesNoDamage() const
+	{
+		return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
+	}
+
+	/**
+	 * Whether it sleeps for a floor's rule: the boss of a Hollow's last floor, until the floor's seals are shut. It does
+	 * nothing (`UCataclysmSkillEffects::CannotAct`), is nobody's target and takes no damage. The coordinating session,
+	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, for the reason `bShrouded` is. Written by the dungeon game mode
+	 * (`SettleTheHollowsBoss`) on every beat, and by nothing else. Not saved: the seals are, and they decide it.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bAsleepForTheFloorRule = false;
+
+	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bFromAHollowsWave = false;
 
 	/**
 	 * Whether this creature's death is to pay nothing: a Blood Bond's elite, which dies because
@@ -2801,6 +2885,22 @@ public:
 	 */
 	virtual FString NameInsteadOfItsRow() const { return FString(); }
 
+	/**
+	 * How far back the player's camera moves while this one fights, in centimetres, or 0 for not at all. For a creature so
+	 * tall that the ordinary distance does not show it. Only the Void Nexus has one: the owner was asked about its room
+	 * alone, 2026-12-23. A creature that has one calls `KeepTheFightsCamera` itself.
+	 */
+	virtual float FightCameraDistanceCm() const { return 0.0f; }
+
+protected:
+	/** Tells the player's camera whether this one's fight is on. Said again it does nothing. */
+	void KeepTheFightsCamera(bool bFightIsOn, bool bAtOnce = false);
+
+private:
+	bool bKeepsTheCamera = false;
+
+public:
+
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage
 	//
@@ -2953,8 +3053,21 @@ public:
 	 * the coordinating session ruled on 2026-11-18 that its swing is measured
 	 * when it lands, as every creature's ordinary attack is: the game mode calls
 	 * `AttackTarget` itself.
+	 *
+	 * A CREATURE WHOSE ORDINARY ATTACK IS AN ABILITY MAKES THAT ONE (`OrdinaryAttackAbility`): the Archer's arrow, the Lich's
+	 * bolt, the Gatekeeper's sweep. Their `AttackTarget` does nothing, so until 2026-12-23 an order did nothing either.
+	 * Ruled that day: at once, whatever its cooldown and the distance, and what it was about to do is dropped.
 	 */
 	void StrikeAsARuleOrders(AActor* Target);
+
+	/** The first of `EnemyAbilities` that is this creature's ordinary attack and deals damage, or INDEX_NONE: it swings. */
+	int32 OrdinaryAttackAbility() const;
+
+	/**
+	 * Lands the ordinary attack at `Index` on `Target` wherever it stands: a shot is aimed at it and flies as far as that is;
+	 * a sweep that does not reach it deals it the one blow besides. For a strike a rule ordered.
+	 */
+	void UseOrdinaryAttackOn(int32 Index, AActor* Target);
 
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
@@ -2989,6 +3102,14 @@ public:
 	/** How far it notices something to attack, in centimetres. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
 	float NoticeRadiusCm = 1500.0f;
+
+	/**
+	 * How much free floor it needs behind its middle to stand and attack, in centimetres, for a creature whose body reaches far
+	 * behind it: with less, that part of it stands in the wall. 0 asks for nothing, and is every creature's but the Corrupted
+	 * Sentinel's. The coordinating session's ruling of 2026-12-24.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
+	float NeedsRoomBehindCm = 0.0f;
 
 	/** Seconds between its attacks. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.01"))
@@ -3355,6 +3476,12 @@ private:
 	 *  in the gap is simply not hit. Issue #783. */
 	TWeakObjectPtr<AActor> PendingBasicAttackTarget;
 
+	/** The skill whose order that blow obeys, or null (`StrikesByOrderOf`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> PendingBasicAttackByOrderOf;
+
+	/** The same for an ordered attack that is an ability, from the order until it is made (`UseOrdinaryAttackOn`). */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> OrderedAttackByOrderOf;
+
 	/**
 	 * Whether the waiting blow misses a target that has left this creature's
 	 * reach by the time it lands.
@@ -3506,5 +3633,6 @@ private:
 	/** The climb out of the ground (`BeginTheClimb`): whether one is under way, for how long, and where it will stand. */
 	bool bClimbing = false;
 	float ClimbSeconds = 0.0f;
+	float ClimbLastsSeconds = 0.0f;
 	double ClimbStandingZ = 0.0;
 };

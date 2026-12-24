@@ -105,9 +105,12 @@ class TestTheArenas:
         sim.current = d
         sim._finish_current()
         assert sim.contributions == []
-        # CONTROL: an ordinary one on the same run does.
-        clear(sim, sim.active_types[0])
+        # CONTROL: an ordinary one on the same run does. Of another Cataclysm, because a Quest dungeon cleared first takes
+        # the next ordinary one of its own, the owner, 2026-12-23.
+        clear(sim, sim.active_types[1])
         assert len(sim.contributions) == 1 == sim.basic_cleared
+        clear(sim, sim.active_types[0])
+        assert len(sim.contributions) == 1 and sim.basic_cleared == 2, "the first Cataclysm's next one is taken"
 
 
 class TestTheLastStand:

@@ -235,6 +235,7 @@ void ACataclysmHUD::DrawHUD()
 		DrawSkillPoolNotice();
 		DrawDoubleWarning();
 		DrawTimedClock();
+		DrawTheHollowsSeals();
 
 		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 		DrawResumeHoldLine();
@@ -778,6 +779,42 @@ void ACataclysmHUD::DrawTimedClock()
 	}
 }
 
+void ACataclysmHUD::DrawTheHollowsSeals()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	const FString Goal = Mode ? Mode->HollowGoalLine() : FString();
+	if (Canvas == nullptr || Goal.IsEmpty())
+	{
+		return;
+	}
+	// WHERE A TIMED DUNGEON'S CLOCK IS: a Hollow has none. How many seals are shut, under it a thin bar while one is neither
+	// open nor shut, and under that what to do.
+	const float Middle = Canvas->SizeX * 0.5f;
+	float Top = static_cast<float>(DrawTextCentred(Goal, FLinearColor::White, Middle, Canvas->SizeY * TimedClockTopShare,
+												   TimedLootLineScale).Max.Y);
+	if (const FCataclysmHollowSeal* Seal = Mode->HollowSealOnTheBar())
+	{
+		const float Width = Canvas->SizeX * 0.12f;
+		const float Height = FMath::Max(3.0f, Canvas->SizeY * 0.006f);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
+		DrawRect(FLinearColor(FColor::FromHex(ACataclysmHollowSeal::ShutHex)), Middle - Width * 0.5f, Top + Height,
+				 Width * Seal->Progress(), Height);
+		// A MARK WHERE EACH WAVE BUT THE FIRST COMES, dark once it has come.
+		for (int32 Wave = 1; Wave < FCataclysmHollowSeal::WavesASeal; ++Wave)
+		{
+			const float At = Middle - Width * 0.5f + Width * Wave / FCataclysmHollowSeal::WavesASeal;
+			DrawRect(Wave < Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
+					 Top + Height * 0.5f, 2.0f, Height * 2.0f);
+		}
+		Top += Height * 3.5f;
+	}
+	const FString Help = Mode->HollowHelpLine();
+	if (!Help.IsEmpty())
+	{
+		DrawTextCentred(Help, FLinearColor::White, Middle, Top, TimedLootLineScale);
+	}
+}
+
 void ACataclysmHUD::DrawDeathCostNotice()
 {
 	// NOTHING HERE DECIDES ANYTHING, for the reason this class's header gives. Whether the notice is up and what it
@@ -1131,6 +1168,40 @@ void ACataclysmHUD::DrawFloorMap()
 		// THE COUNT IN WHITE, the arrow in red: red was the weakest thing on the map (2026-12-16).
 		MapText(Count, UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex), static_cast<float>(Measured.Min.X),
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
+	}
+
+	// FUNEREAL PROCESSION'S COFFIN, issue #3025: its outline where it is now, so a player can choose to go after it.
+	FVector2D CoffinCell;
+	if (UCataclysmFloorMap::ProcessionToMark(*Mode, CoffinCell))
+	{
+		const FLinearColor CoffinColour = UCataclysmCombatOverlay::ColourFromHex(Map::ProcessionHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(CoffinCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ProcessionMarkerPxAt1080 * Scale;
+		FVector2D Corners[6];
+		Map::CoffinCorners(At, Size, Corners);
+		FVector2D Ends[12];
+		for (int32 Side = 0; Side < 6; ++Side)
+		{
+			Ends[Side * 2] = Corners[Side];
+			Ends[Side * 2 + 1] = Corners[(Side + 1) % 6];
+		}
+		Lines(MakeArrayView(Ends), CoffinColour);
+		EdgeChevron(At, bOnTheEdge, Size, CoffinColour);
+	}
+
+	// SUPPLY LINES' WAGON, its outline where it is now: the player must come back to it wherever they are.
+	FVector2D WagonCell;
+	if (UCataclysmFloorMap::SupplyWagonToMark(*Mode, WagonCell))
+	{
+		const FLinearColor WagonColour = UCataclysmCombatOverlay::ColourFromHex(Map::SupplyWagonHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(WagonCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::SupplyWagonMarkerPxAt1080 * Scale;
+		FVector2D Ends[24];
+		Map::WagonEnds(At, Size, Ends);
+		Lines(MakeArrayView(Ends), WagonColour);
+		EdgeChevron(At, bOnTheEdge, Size, WagonColour);
 	}
 
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
@@ -2386,7 +2457,7 @@ void ACataclysmHUD::DrawFloorObjectNames()
 	for (ACataclysmFloorObject* Object : Nearby)
 	{
 		const FVector Screen = Project(
-			Object->GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmFloorObject::NameHeightCm),
+			Object->GetActorLocation() + FVector(0.0f, 0.0f, Object->NameHeight()),
 			/*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{

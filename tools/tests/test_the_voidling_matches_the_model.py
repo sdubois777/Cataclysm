@@ -135,7 +135,7 @@ def test_gnaw_is_the_models_unmarked_swing():
 
 
 def test_each_swipe_has_the_moment_the_imps_connects():
-    """The five clips are the Imp's, so each lands when `ACataclysmImpCharacter` says its own does."""
+    """The five clips are those the Imp wore until 2026-12-23, and its swipes still land when they did."""
     text = body_of(CPP, "ACataclysmVoidlingCharacter::ACataclysmVoidlingCharacter()")
     clips = re.search(r"SwingClipNames\s*=\s*\{(.*?)\};", text, flags=re.DOTALL)
     strikes = re.search(r"SwingStrikeSeconds\s*=\s*\{(.*?)\};", text, flags=re.DOTALL)
@@ -145,14 +145,9 @@ def test_each_swipe_has_the_moment_the_imps_connects():
         "A", "Unmeasured", "Unmeasured", "D", "E"]
 
 
-def test_it_plays_the_imps_clips():
-    def folder_of(path: pathlib.Path, name: str) -> str:
-        # The Imp's is two literals side by side, which the compiler joins.
-        found = re.search(rf"{name}::AnimationFolder\w*\s*=\s*TEXT\(((?:\s*\"[^\"]*\")+)\s*\)", source(path))
-        assert found, f"{path.name} names no animation folder"
-        return "".join(re.findall(r'"([^"]*)"', found.group(1)))
-
-    assert folder_of(CPP, "ACataclysmVoidlingCharacter") == folder_of(IMP_CPP, "ACataclysmImpCharacter")
+def test_it_plays_the_clips_made_for_its_skeleton():
+    found = re.search(r'ACataclysmVoidlingCharacter::AnimationFolder\w*\s*=\s*TEXT\("([^"]*)"\)', source(CPP))
+    assert found and found.group(1) == "/Game/ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee"
 
 
 def test_its_walk_needs_no_more_than_the_ceiling():

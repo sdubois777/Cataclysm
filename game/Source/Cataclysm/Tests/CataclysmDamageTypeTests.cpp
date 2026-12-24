@@ -795,10 +795,6 @@ CATACLYSM_TEST(FCataclysmDamageOverTimeBypassesTheShieldTest,
 
 		// A REAL BLEED, ONE TICK: it deals nothing while the shield holds, neither to health nor to the shield (the
 		// owner, 2026-11-26).
-		//
-		// ON A DEFENDER THAT IS MOVING, because a bleed ticks only while its target moves (issue #918, ruled
-		// 2026-10-31). A plain actor, which no movement sample reads, and no clock runs, so one note holds.
-		Defender.AbilitySystem->NoteMovedMetres(1.0f);
 		const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
 		const float ShieldBeforeBleed = Defender.Vitals->GetEnergyShield();
 		TestTrue(TEXT("a bleed is applied"),
@@ -816,7 +812,6 @@ CATACLYSM_TEST(FCataclysmDamageOverTimeBypassesTheShieldTest,
 		CataclysmDamageTypeTest::FScopedCombatant Bare(World);
 		Bare.LastHealth = Bare.Vitals->GetHealth();
 		TestEqual(TEXT("control set-up: the bare defender holds no shield"), Bare.Vitals->GetEnergyShield(), 0.0f, 0.01f);
-		Bare.AbilitySystem->NoteMovedMetres(1.0f);
 		TestTrue(TEXT("control: a bleed is applied to the bare defender"),
 			UCataclysmSkillEffects::ApplyDamageOverTime(
 				Attacker, Bare.Actor, /*DamagePerTick=*/1000.0f,

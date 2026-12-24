@@ -126,7 +126,7 @@ bool ACataclysmRiftDuelistCharacter::CannotRoll() const
 {
 	// THE TWO THINGS THAT STOP A CHARGE AT ITS START: `AdvanceCharge` cancels one for a pin and `BeginCharge` refuses one
 	// from inside a pit. Without this it would mark a circle, roll on the spot and cut nothing.
-	return UCataclysmSkillEffects::IsPinned(this) || ACataclysmTerrain::IsStandingIn(this, ECataclysmTerrainKind::Pit);
+	return UCataclysmSkillEffects::IsPinned(this) || ACataclysmTerrain::IsHeldInAPit(this);
 }
 
 bool ACataclysmRiftDuelistCharacter::HoldsTheTwinCutBack(const AActor& Target) const

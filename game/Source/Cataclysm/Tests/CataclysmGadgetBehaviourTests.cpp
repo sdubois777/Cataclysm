@@ -175,6 +175,8 @@ namespace CataclysmGadgetBehaviourTest
 				Type));
 			return nullptr;
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made->StandsReady();
 		return Made;
 	}
 

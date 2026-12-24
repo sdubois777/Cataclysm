@@ -33,7 +33,7 @@
  * - K2, an enemy standing in several patches of one cast is damaged once a second between them;
  * - K3, the fissures of one cast never merge into each other, only into patches an earlier cast laid;
  * - K4, under "You can only have 1 persistent AOE effect active at a time" the newest cast's circle and fissures stay;
- * - K5, area of effect lengthens the fissures by the multiplier that widens them;
+ * - K5, area of effect makes the fissures wider and never longer. Until 2026-12-23 it lengthened them too;
  * - K6, Colossus's Earthquake opens the star, at its radius share of the length;
  * - K7, a second Earthquake's star merges into the first's (here, through K3's second half and test 7).
  *
@@ -436,8 +436,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	}
 	// K3: EARTHQUAKE'S OWN ROW WITH ITS GROUND RAISED TO 5 M EITHER SIDE, nothing else changed. Each 8 m fissure's
 	// midpoint then lies 4 m out, and 4 m from where the other two start, so inside both: where lines of one cast
-	// would merge. An area increase cannot reach this, because it lengthens the fissures by the factor that widens
-	// them (K5), so their midpoints always stay outside each other.
+	// would merge. A large enough area increase reaches this too, since it widens the fissures and not their length (K5).
 	FCataclysmWeaponSkill Wide = Earthquake;
 	Wide.Params.GroundRadiusCm = 5.0f * M;
 	{
@@ -497,7 +496,8 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 		}
 	}
 
-	// K5: 200% INCREASED AREA OF EFFECT, on Earthquake's own row, lengthens each fissure to 24 m.
+	// K5: 200% INCREASED AREA OF EFFECT, on Earthquake's own row, makes each fissure three times as wide and leaves it 8 m
+	// long.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -522,8 +522,10 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	}
 	for (int32 Each = 1; Each < 4; ++Each)
 	{
-		TestEqual(*FString::Printf(TEXT("fissure %d is lengthened by the area increase, to 24 m (K5)"), Each),
-				  static_cast<float>((Zones[Each]->FarEnd - Zones[Each]->GetActorLocation()).Size2D()), 24.0f * M, 1.0f);
+		TestEqual(*FString::Printf(TEXT("fissure %d is as long as its row states, 8 m (K5)"), Each),
+				  static_cast<float>((Zones[Each]->FarEnd - Zones[Each]->GetActorLocation()).Size2D()), LengthMetres * M, 1.0f);
+		TestEqual(*FString::Printf(TEXT("and fissure %d is three times as wide (K5)"), Each), Zones[Each]->RadiusCm,
+				  3.0f * Earthquake.Params.GroundRadiusCm, 1.0f);
 	}
 	return true;
 }

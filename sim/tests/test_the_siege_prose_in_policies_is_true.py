@@ -166,7 +166,13 @@ REPORT_SETTINGS = dict(
 #: 27, outside the day this file allows; the seeds it reads, 0 to 319, give 25,
 #: and the Bulwark keeps its one day, as the coordinating session ruled that
 #: day. Seeds 0 to 319 give 22,566 dungeons.
-CAMPAIGNS = 320
+#:
+#: IT WAS 320 UNTIL 2026-12-23. With Demonic's Rifts carrying a Sacrificial dungeon's modifiers (issue #3028), 10,000
+#: campaigns give 6 / 15 / 4 / 125 as before, and seeds 0 to 319 give 13 for the Bulwark. Over ten disjoint blocks of 320
+#: (seeds 0 to 3199) the Bulwark's ran 13 to 16. THE REASON IS A HOLE IN ITS WALKS: 39% are a Rift's four days, only 9%
+#: lie between 8 and 14, and the median sits at the upper edge of that hole, so a sample with a few more Rifts lands days
+#: lower. The one day allowed is kept and the sample doubled instead, over which the Bulwark gives 15.
+CAMPAIGNS = 640
 
 #: How far a measured median may sit from the stated one. See the module
 #: docstring: the walk distribution is flat where the median falls.

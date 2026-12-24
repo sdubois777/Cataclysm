@@ -108,45 +108,10 @@ int32 FCataclysmDungeon::WalkSeed(int32 RunMask) const
 	return FMath::Max(1, (DungeonId + 1) ^ RunMask);
 }
 
-int32 FCataclysmDungeon::HollowMinimum() const
+int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks, int32 Hit) const
 {
-	// HALF, ROUNDED UP, AND ONE AT LEAST. Every whole number up to sixteen
-	// million is exact as a float, and so is half of it, so the ceiling sees
-	// the true half and not a value a hair above it.
-	return FMath::Max(1, FMath::CeilToInt(
-		HollowFrom * UCataclysmSurgeScheduler::HollowShareKept));
-}
-
-int32 FCataclysmDungeon::HollowFloorsLeftToLose() const
-{
-	if (!IsHollow() || HollowFrom <= 0)
-	{
-		return 0;
-	}
-
-	// BY THE NATURAL FLOORS, AND NEVER DOWN TO NONE. The header says why both.
-	const int32 Natural = Floors - UpgradeFloors;
-	return FMath::Max(0, FMath::Min(Natural - HollowMinimum(), Floors - 1));
-}
-
-int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks) const
-{
-	const int32 Span = HollowFrom - HollowMinimum();
-
-	// ONE THAT CANNOT SHRINK ADDS THE MOST, as one that has shrunk all the way
-	// does: `Simulation._hollow_stacks_for` answers 3 for it.
-	int32 Stacks = 3;
-
-	if (Span > 0)
-	{
-		const int32 Natural = Floors - UpgradeFloors;
-		const int32 Lost = FMath::Clamp(HollowFrom - Natural, 0, Span);
-
-		// ROUNDED HALF UP, as the model's `int(x + 0.5)` is. A share exactly
-		// halfway, a quarter or three quarters of the way down, is exact in a
-		// float, so it rounds up here as it does there.
-		Stacks = FMath::FloorToInt(1.0f + 2.0f * Lost / Span + 0.5f);
-	}
+	// ONE MORE EACH TIME, UP TO THREE.
+	int32 Stacks = FMath::Clamp(Hit, 1, UCataclysmSurgeScheduler::HollowMostStacksAHit);
 
 	// NO SINGLE HIT ERASES A CITY BELOW EIGHT. The owner's sentence is quoted
 	// in the header.
@@ -482,7 +447,7 @@ ECataclysmDungeonSubType UCataclysmSurgeScheduler::QuestSubTypeFor(
 	switch (Cataclysm)
 	{
 	case ECataclysmType::Death:			return ECataclysmDungeonSubType::Horde;
-	case ECataclysmType::Demonic:		return ECataclysmDungeonSubType::Elite;
+	case ECataclysmType::Demonic:		return ECataclysmDungeonSubType::Sacrificial; // Elite until issue #3028.
 	case ECataclysmType::Pestilence:	return ECataclysmDungeonSubType::Timed;
 	case ECataclysmType::Famine:		return ECataclysmDungeonSubType::Sacrificial;
 	case ECataclysmType::Chaos:			return ECataclysmDungeonSubType::Volatile;
@@ -1543,6 +1508,16 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		Spec.MostFloors = RiftFloors;
 	}
 
+	// AND SO IS A HOLLOW, THE VOID'S, since 2026-12-23: four floors, one seal on each, by the same means and with the same
+	// one draw. Until then it was rolled as any Quest dungeon and lost a floor a day.
+	const bool bAHollow = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::Void;
+	if (bAHollow)
+	{
+		Spec.LeastFloors = HollowFloors;
+		Spec.MostFloors = HollowFloors;
+	}
+	const bool bFixedFloors = bARift || bAHollow;
+
 	FCataclysmDungeon Dungeon;
 	Dungeon.DungeonId = DungeonId;
 	Dungeon.Type = Kind;
@@ -1566,9 +1541,9 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 													Spec.MostFloors));
 
 	// TACTICAL ENTRY HALVES THE ROLL, BEFORE EVERY FLOOR MODIFIER: the owner, 2026-12-17, "it's reduced to half before
-	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's, as no
-	// floor modifier below moves one.
-	if (!bARift)
+	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's nor a
+	// Hollow's, as no floor modifier below moves one.
+	if (!bFixedFloors)
 	{
 		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
 	}
@@ -1589,10 +1564,10 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// AND THE EMPIRE UPGRADE TREE'S FLOORS WITH THEM, which are added floors in the same sense: counted in `UpgradeFloors`
 	// below, so the timer and the walk grow with them and the hit does not. Issue #2741 slice 4, W3. Exclusionary
 	// Mapping can make it negative, and the clamp at one floor below holds then too.
-	const int32 Deeper = bARift ? 0 : FMath::RoundToInt(
+	const int32 Deeper = bFixedFloors ? 0 : FMath::RoundToInt(
 		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsMore)) + FloorsTheTreeAdds;
 
-	const int32 Shallower = bARift ? 0 : FMath::RoundToInt(
+	const int32 Shallower = bFixedFloors ? 0 : FMath::RoundToInt(
 		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
 
 	// A MINIMUM OF ONE, which is what "to a minimum of 1" in the sheet says and
@@ -1636,16 +1611,6 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		&& Fixed != ECataclysmDungeonSubType::None)
 	{
 		Dungeon.SubType = Fixed;
-	}
-
-	// A HOLLOW REMEMBERS THE FLOORS IT WAS MADE WITH, since 2026-10-22, because
-	// it shrinks from them to half and its hit grows as it does; see
-	// `FCataclysmDungeon::HollowFrom`. `Rolled`, the plain roll: what the
-	// city's upgrades moved is not natural depth. Every other dungeon keeps
-	// nought. NO DRAW: the sub-type above was fixed without one.
-	if (Dungeon.IsHollow())
-	{
-		Dungeon.HollowFrom = Rolled;
 	}
 
 	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP

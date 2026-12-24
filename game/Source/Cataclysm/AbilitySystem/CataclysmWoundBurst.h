@@ -34,7 +34,8 @@ class UCataclysmSkillTemplate;
  *     the sentence states, as Shared Ruin's death blast and the overkill explosion send theirs. No increase of the
  *     caster's raises it and no skill level scales it; the struck creatures' defences meet it.
  *   - DEALT IN THE CASTER'S NAME, at every enemy of the caster's within the row's own `OnDeathRange` of where the
- *     creature fell, the creature itself excluded. NOT WIDENED BY AREA OF EFFECT, as no death blast in the game is.
+ *     creature fell, the creature itself excluded. TIMES THE SKILL'S AREA OF EFFECT, ruled 2026-12-23, though Gravetouch has
+ *     no area tag: that would make its one blow an area hit.
  *   - THE CONSEQUENCE OF A DEATH (`FCataclysmHitDelivery::bIsConsequenceOfADeath`), as the overkill explosion and
  *     Contagion's blast are: area damage, never a critical strike, no weapon sub-type, no leech, not retaliated, and
  *     it fires none of the caster's on-hit rows.
@@ -108,8 +109,8 @@ public:
 	 * CALLED FROM `MarkDead` BESIDE THE KILL'S FERVOUR, before the death is recorded, so the dying creature is excluded
 	 * from the search BY NAME, as `BurstFromDying` excludes it. Judgements of slice WS4c: the explosion deals no damage of
 	 * its own (the sentence gives it only the bleed); the ailment is laid in the caster's name and the skill's, whatever
-	 * the neighbour's energy shield, as a ground's ailment is, since no blow carries it; the range is the row's own, not
-	 * widened by area of effect, as no death blast's is; the caster must still be here and the dying creature's enemy.
+	 * the neighbour's energy shield, as a ground's ailment is, since no blow carries it; the range is the row's own
+	 * times the skill's area of effect (2026-12-23); the caster must still be here and the dying creature's enemy.
 	 *
 	 * @return the enemies the ailment was laid on: nought for every death but one a stating skill's blow dealt
 	 */

@@ -257,13 +257,13 @@ bool FCataclysmShotModelDrawBodyAsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotModelPlayerLobsTest,
-	"Cataclysm.ShotModel.CatapultStoneArtilleryStrikeBloodPyreAndBileFlaskAreDrawnAsTheirModelsAndSkirmishIsNot",
+	"Cataclysm.ShotModel.CatapultStoneArtilleryStrikeAndBileFlaskAreDrawnAsTheirModelsAndSkirmishAndBloodPyreAreNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The four player skills with a lob model, each its row of DT_WeaponSkills used once: Catapult Stone the boulder,
- * Artillery Strike the arrow pointing along its flight, Blood Pyre and Bile Flask the bottle. THE CONTROL: Skirmish, a
- * projectile skill with no model in the table, asks for none.
+ * The three player skills with a lob model, each its row of DT_WeaponSkills used once: Catapult Stone the boulder,
+ * Artillery Strike the arrow pointing along its flight, Bile Flask the bottle. THE CONTROLS ask for none: Skirmish, a
+ * projectile skill with no model in the table, and Blood Pyre, whose lob is burning blood since 2026-12-23.
  */
 bool FCataclysmShotModelPlayerLobsTest::RunTest(const FString&)
 {
@@ -297,9 +297,9 @@ bool FCataclysmShotModelPlayerLobsTest::RunTest(const FString&)
 			continue;
 		}
 		const FCataclysmShotModel* Model = FCataclysmShotModels::ForSkillRow(FName(RowName));
-		if (FName(RowName) == FName(TEXT("War_Sword_Special")))
+		if (FName(RowName) == FName(TEXT("War_Sword_Special")) || FName(RowName) == FName(TEXT("Demonic_Fist_Special")))
 		{
-			TestNull(TEXT("CONTROL: Skirmish has no lob model"), Model);
+			TestNull(*FString::Printf(TEXT("CONTROL: %s has no lob model"), *Row->SkillName), Model);
 			TestTrue(TEXT("**CONTROL: and its shot asks for none**"), Shots[0]->ModelAskedFor().IsEmpty());
 			continue;
 		}

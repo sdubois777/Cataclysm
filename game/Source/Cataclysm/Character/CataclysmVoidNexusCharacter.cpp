@@ -67,6 +67,7 @@ ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 	// whatever hastens it, so a floor rule that needs a creature led somewhere knows this one cannot be
 	// (`ACataclysmDungeonGameMode::CreatureCannotMove`).
 	GetCharacterMovement()->MaxWalkSpeed = 0.0f;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, FCataclysmVoidNexusFight::TurnDegreesPerSecond, 0.0f);
 }
 
 TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints(bool bTorso)
@@ -262,6 +263,7 @@ void ACataclysmVoidNexusCharacter::GoOnFromASave(float Seconds, const TArray<int
 	{
 		return;
 	}
+	bGoesOnFromASave = true;
 	SecondsBeforeTheLoad = Fight::ResumeAt(Seconds);
 	DevoursLanded = Fight::DevoursBy(SecondsBeforeTheLoad);
 	ErasesBegun = Fight::ErasesDueBy(SecondsBeforeTheLoad);
@@ -292,6 +294,7 @@ FVector ACataclysmVoidNexusCharacter::FloorBelowIt() const
 void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	StepTheCamera();
 
 	// NOTHING OF ITS OWN WHILE IT WAITS FOR THE PLAYER'S FIRST ACTION, its pull and its clock included.
 	const UWorld* World = GetWorld();
@@ -313,10 +316,29 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	if (!Brain || Brain->WindingUpAbility == INDEX_NONE)
 	{
 		DismissItsMarkers();
+		GetCharacterMovement()->RotationRate.Yaw = FCataclysmVoidNexusFight::TurnDegreesPerSecond;
 	}
 	StepDevour();
 	LetALitSealTakeThemOff();
 	DrawThemIn(DeltaSeconds);
+}
+
+void ACataclysmVoidNexusCharacter::StepTheCamera()
+{
+	bool bLives = false;
+	bool bIsHere = false;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (!UCataclysmSkillEffects::IsDead(*It))
+		{
+			bLives = true;
+			bIsHere |= FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < ACataclysmDungeonFloor::NexusRoomWallRadiusCm;
+		}
+	}
+	bGoesOnFromASave &= bLives;
+	KeepTheFightsCamera(bIsHere && !UCataclysmSkillEffects::IsDead(this)
+							&& (!bWaitsForThePlayersFirstAction || bGoesOnFromASave),
+						/*bAtOnce=*/bWaitsForThePlayersFirstAction);
 }
 
 ACataclysmDungeonGameMode* ACataclysmVoidNexusCharacter::Dungeon() const
@@ -535,6 +557,15 @@ void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 	// EACH MARKER OUTLASTS THE BLOW BY A THOUGHT, as the brain's own do; the blow takes it away.
 	const FVector Middle = FloorBelowIt();
 	const FVector Way = Fight::WayTo(Middle, AimedAt, GetActorForwardVector());
+
+	// IT LOOKS AT THE MARKED PLACE WHEN THE BLOW FALLS. Its brain has already pointed it there (`FaceTarget`).
+	if (Brain && Brain->WindingUpAbility == Index)
+	{
+		const double Off = FMath::Abs(FRotator::NormalizeAxis(Way.Rotation().Yaw - GetActorRotation().Yaw));
+		GetCharacterMovement()->RotationRate.Yaw = Fight::WindUpTurnDegreesPerSecond(
+			static_cast<float>(Off), Brain->WindUpLandsAt - WindUpBeganAtSeconds);
+	}
+
 	if (Index == EraseAbility)
 	{
 		// ONE LET GO BY IS NOT MADE UP FOR, so a roar never leaves it with two to do in a row.
@@ -743,10 +774,12 @@ void ACataclysmVoidNexusCharacter::HandleDeath()
 		Brain->CancelWindUp();
 	}
 	Super::HandleDeath();
+	KeepTheFightsCamera(false);
 }
 
 void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearTheFloorOfItsAttacks();
+	KeepTheFightsCamera(false);
 	Super::EndPlay(EndPlayReason);
 }

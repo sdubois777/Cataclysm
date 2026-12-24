@@ -81,7 +81,7 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 | Dagger | 1 | `SM_Dagger` | 1.00 | 34 cm | exact |
 | Axe | 1 | `SM_Axe` | 1.00 | 91 cm | exact |
 | Shield | 1 | `SM_Shield_1` | 1.00 | 76 cm | exact, three to choose from |
-| Crossbow | 1 | `SM_Crossbow` | 1.00 | 89 cm wide | exact |
+| Crossbow | 1 | `SM_Crossbow` | 0.60 | 53 cm wide | the owner asked for a smaller one (issue #1131) |
 | Spear | 2 | `SM_Spear` | 1.00 | 244 cm | already two-handed |
 | Staff | 2 | `SM_Staff` | 1.00 | 106 cm | already two-handed |
 | Greatsword | 2 | `SM_Sword_3` | 1.75 | 163 cm | the longest sword, scaled |
@@ -89,8 +89,8 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 | Warhammer | 2 | `SM_Mace` | 1.75 | 145 cm | the mace, scaled |
 | Two-Handed Crossbow | 2 | `SM_Crossbow` | 1.75 | 156 cm wide | the same crossbow, larger |
 | Fist | 1 | none | — | — | **unarmed draws nothing, by design** |
-| Wand | 1 | none | — | — | nothing suitable in the pack |
-| Whip | 1 | none | — | — | nothing suitable in the pack |
+| Wand | 1 | `SM_Weapon_Wand` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
+| Whip | 1 | `SM_Weapon_Whip` | 1.00 | — | our own model, `/Game/Models/Weapons`; nothing suitable in the pack |
 
 ### Why the scale figures are what they are
 
@@ -115,7 +115,7 @@ scythe as an alternative and answered its own question: a scythe is not an axe. 
 scaled axe is still recognisably an axe, and recognising the weapon matters more
 than avoiding the scale.
 
-### Three bases draw nothing, and that is recorded rather than left blank
+### One base draws nothing, and that is recorded rather than left blank
 
 The workbook writes the word `None` in the Mesh column rather than leaving the
 cell empty, and `tools/generate_datatables.py` refuses a blank cell. That is so a
@@ -123,9 +123,14 @@ base nobody filled in can be told apart from a weapon that is meant to be
 invisible — issue #1125 asked for exactly that: "Drawing nothing is a reasonable
 answer; drawing nothing silently is not."
 
-**The Fist is a design decision and the other two are a gap in the art.** Unarmed
-should show no weapon. The Wand and the Whip have nothing suitable in this pack,
-so buying another pack should fix two of these three and must not fix the first.
+**The Fist is a design decision.** Unarmed should show no weapon. **The Wand and
+the Whip drew nothing until 2026-12-23**, because the pack has nothing suitable
+(issue #3180). They are our own models now, made by `tools/models/weapon_models.py`
+and `weapon_import.py` of the models branch: the hand holds the origin and the
+length points along +Z, so the scale is 1 and all six grip figures are 0. The
+whip's material hangs its coils straight down however the hand is turned.
+Both were looked at in the character's hand on 2026-12-23, in
+pictures of `tools/weapon_grip_pictures.py`; nobody has played with them.
 
 ### Four pack meshes go unused
 
@@ -165,9 +170,9 @@ sizes in the table above (SM_Sword_3: 22.5 x 3.1 x 92.7 cm against 23 x 3 x 93).
 | `SM_Mace` | on its plain shaft | wrapped grip -30 to -9, shaft -9 to 9, head 30-51 | held the right way, about 19 cm above its grip's middle | the grip's extent is a reading of the widths |
 | `SM_Axe` | on its shaft, just above its butt | butt -19 to -4, shaft to 42, head 42-72 | right | yes |
 | `SM_Staff` | on its shaft | foot -38, head 41-68 | right | yes |
-| `SM_Spear` | at its butt | butt 0.8-41, shaft, head 163-244 | right way round, held at the very end | yes |
-| `SM_Crossbow` | its middle | lies in X and Y, 12 cm deep in Z | not judged: which way its stock points was not read | no |
-| `SM_Shield_1` | its middle | 60 x 13 x 76 cm | held at its middle | the strap's position was not read |
+| `SM_Spear` | at its butt | butt 0.8-41, shaft, head 163-244 | right way round, held at the very end; at Z 90 since 2026-12-23 | yes |
+| `SM_Crossbow` | its middle | lies in X and Y, 12 cm deep in Z | across the hand; seen in the pictures of 2026-12-23: the bow is at -X, the butt at +X, the trigger at about X 18 | by looking |
+| `SM_Shield_1` | its middle | 60 x 13 x 76 cm | lay flat in the hand; seen on 2026-12-23: the outer face is +Y | by looking |
 
 **What changed.** The Weapon Meshes sheet gained six columns, written by
 `tools/apply_weapon_grips_2026_11_27.py`: **Grip X, Grip Y, Grip Z**, the mesh
@@ -183,17 +188,26 @@ transform, which puts that point on the socket at the row's scale, and
 | Dagger | `SM_Dagger` | 26.5 | 180 | the same |
 | Greatsword | `SM_Sword_3` | 83 | 180 | the same |
 | Warhammer | `SM_Mace` | -19 | 0 | the wrapped grip's middle, a judgement |
-| every other base | | 0 | 0 | held at its origin, as before |
+| every other base | | 0 | 0 | held at its origin, as before, but for the four below |
 
 **180 degrees of roll** is a turn about the mesh's X axis, the blade's width, so
 the flat of the blade stays in the same plane and +Z, the direction a mesh held at
 its origin points away from the hand, becomes the blade's direction.
 
-**Not done, and recorded:** the Spear is still held at its butt; the Crossbow's
-and the Shield's grips were not judged. **None of this has been seen in the game**:
-automation tests do not render. The owner is asked to look at the Greatsword,
-Sword, Dagger and Warhammer in the hand, and at the Spear, Crossbow and Shield.
-Correcting one is a change to six cells of the sheet and no rebuild.
+**The crossbows, the shield and the spear were laid by looking, 2026-12-23** (issue #1131, the owner: "my character holds the
+1h crossbow by the neck instead of correctly by the handle"). `tools/weapon_grip_pictures.py` shows the character standing and
+running with a weapon in many placements at once, and `tools/reapply_bug_batch_13_workbook.py` writes the chosen ones:
+
+| Base | Grip X, Y, Z | Pitch, Yaw, Roll | Why |
+|---|---|---|---|
+| Crossbow, Two-Handed Crossbow | 18, 0, 0 | -90, -90, 0 | held at the trigger; it points where a blade points, its bow level |
+| Shield | -8, -4, -8 | -45.8, -163.4, 82.3 | its outer face away from the body while standing, forward while running; the arm behind it |
+| Spear | 0, 0, 90 | 0, 0, 0 | 90 cm of shaft behind the hand, 154 before it |
+
+The Axe, the Greataxe and the Staff were looked at in the same pictures and stay as they were. A staff laid upright would run
+along the forearm and not through the fist. In the left hand a crossbow points forward and inward, as every blade there does.
+**Not looked at:** the Two-Handed Crossbow at its size of 1.75 (its pictures show it at 1 and 1.15), and any of them during an
+attack. Correcting one is a change to six cells of the sheet and no rebuild.
 
 ## Where it attaches
 

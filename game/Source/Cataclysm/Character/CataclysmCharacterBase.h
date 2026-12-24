@@ -10,10 +10,14 @@
 #include "Character/CataclysmVoidModifiers.h"
 #include "CataclysmCharacterBase.generated.h"
 
+enum class ECataclysmMovementPart : uint8;
+struct FCataclysmSkillMovement;
+
 class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
+class UCataclysmSkillTemplate;
 
 /**
  * One thing an enemy can do, described so the brain can choose between them.
@@ -192,8 +196,8 @@ struct FCataclysmEnemyAbility
 	 * Whether this entry IS the creature's basic attack, which a silence leaves usable. Ruled 2026-10-17 by the
 	 * owner (O1): a silenced creature loses every ability except its basic attack.
 	 *
-	 * THREE CREATURES' BASIC ATTACKS ARE ENTRIES HERE, because each is telegraphed: the Corrupted Sentinel's Siege
-	 * Bolt, the Gatekeeper's Dread Cleave and the Succubus's Soulfire. Each of the three overrides `AttackTarget` to
+	 * FOUR CREATURES' BASIC ATTACKS ARE ENTRIES HERE, because each is telegraphed: the Corrupted Sentinel's Siege
+	 * Bolt, the Gatekeeper's Dread Cleave, the Succubus's Soulfire and the Reaper's Reap. Each of the four overrides `AttackTarget` to
 	 * do nothing, so without this a silence would leave them no attack at all. Every other creature's basic attack is
 	 * its `AttackTarget` swing, which silence does not reach, and leaves this false on every entry.
 	 *
@@ -244,6 +248,12 @@ public:
 	 * control.
 	 */
 	static constexpr float BasicShapeSize = 100.0f;
+
+	/**
+	 * How high above its feet its body is seen to end, for one whose body is lower than its capsule: its bar and the numbers of
+	 * the blows on it hang there. Nought for every other, whose bounds say it (`UCataclysmCombatOverlay::AnchorHeightFor`).
+	 */
+	virtual float SeenHeightCm() const { return 0.0f; }
 
 	//~ IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
@@ -489,10 +499,12 @@ public:
 	/**
 	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
 	 *
-	 * ONE CREATURE SAYS SO, the Void Nexus, "which stands in the middle and never walks" (the owner, 2026-12-21). A shove
+	 * THE VOID NEXUS SAYS SO, "which stands in the middle and never walks" (the owner, 2026-12-21), and everything a floor's or
+	 * an enemy's modifier or a boss sets down (`ACataclysmFloorSourceCharacter`, ruled 2026-12-23). A shove
 	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, and that is no wall: a
 	 * skill that hurts who it knocks into one does not. Asked where every such move is made,
-	 * `UCataclysmMovement::MoveWithoutSticking`, and where a shove says that a wall stopped it.
+	 * `UCataclysmMovement::MoveWithoutSticking`, where a shove says that a wall stopped it, and before a skill takes an enemy
+	 * along or changes places with it (`UCataclysmMovementSkill::CanBeRelocatedByARow`).
 	 *
 	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
 	 */
@@ -617,7 +629,8 @@ public:
 	 * Whether this character's capsule passes through every other character's, both ways, whatever its bits say: it
 	 * ignores the `ECC_Pawn` channel, which every character's capsule is. Its object type stays `ECC_Pawn`, so a target
 	 * search still finds it. Nought here; Demonic Guide's guide answers true, the owner's ruling of 2026-12-02: "It
-	 * should also be able to phase through you/minion/enemies/etc." Read by `RefreshPassThroughBody`.
+	 * should also be able to phase through you/minion/enemies/etc.", and so do Funereal Procession's bearers in their
+	 * places at the coffin. Read by `RefreshPassThroughBody`, which makes a body solid again when the answer changes.
 	 */
 	virtual bool PassesThroughEveryBody() const { return false; }
 
@@ -671,6 +684,15 @@ public:
 	virtual void AttackTarget(AActor* Target) {}
 
 	/**
+	 * THE SKILL WHOSE ORDER THE STRIKE BEING MADE NOW OBEYS, or null: Compel's, set round `AttackTarget` alone. A strike whose blow waits for
+	 * its swing keeps it with the blow and sets it again round that. `ShowTheObeyedBlow` reads it.
+	 */
+	TWeakObjectPtr<const UCataclysmSkillTemplate> StrikesByOrderOf;
+
+	/** Called for each blow of this creature's that LANDED on whom it attacks. Shows it as its order's skill does; nothing for its own strike. */
+	void ShowTheObeyedBlow(const AActor* Struck) const;
+
+	/**
 	 * The attack the controller makes when its swing is due: `AttackTarget` here, for every creature. A minion that
 	 * fires its shot as a bolt overrides it (`ACataclysmMinion::AttackChosenByItsBrain`). Ballista's fan, ruled by the
 	 * coordinating session 2026-12-10: only this call fires a bolt, and every other caller of `AttackTarget` keeps the
@@ -721,6 +743,19 @@ public:
 	 * had no skeleton to play anything on.
 	 */
 	virtual void PlayAttackAnimation() {}
+
+	/**
+	 * Whether this body makes the movements that skills have of their own (`FCataclysmSkillMovements`): the player's, and since 2026-12-23
+	 * that of a creature that wears the player's body and uses the player's skills.
+	 */
+	virtual bool MakesSkillMovements() const { return false; }
+
+	/** Makes one of them; see `ACataclysmPlayerCharacter::PlaySkillMovement`. */
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) { return false; }
+
+	/** Whether the last of them, when it was one of `SkillRow`'s, cuts from the left as it was made, and whether the left hand made it. */
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const { return false; }
+	virtual bool StruckWithTheLeft(FName SkillRow) const { return false; }
 
 	/**
 	 * How long from now until the swing just started lands its blow.
@@ -879,6 +914,10 @@ public:
 	 */
 	FVector FearSource = FVector::ZeroVector;
 
+	/** Whether that fear draws this character in instead, and to whom; to `FearSource` with nobody. Written with it by every fear. */
+	bool bFearDrawsIn = false;
+	TWeakObjectPtr<const AActor> FearDrawnTo;
+
 	/**
 	 * The Fervour this character holds back from its commander's pool while it
 	 * is commanded, or zero. Issues #1160 and #1934.
@@ -1008,6 +1047,9 @@ protected:
 
 	/** Whether a move, and whether a walk, passes through hostile creatures now; and the capsule told of either. */
 	bool bMovesThroughHostiles = false;
+
+	/** Whether `RefreshPassThroughBody` has made the capsule ignore every character's, so that it knows to undo it. */
+	bool bIgnoresEveryBody = false;
 	bool bWalksThroughHostiles = false;
 	void WriteMovesThroughHostiles();
 

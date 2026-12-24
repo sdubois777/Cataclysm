@@ -101,9 +101,10 @@ def test_the_search_refuses_nobodys_target_on_every_side() -> None:
 
 def test_the_guide_is_nobodys_target_and_a_blow_at_it_is_refused() -> None:
     enemy = squeeze(code(ENEMY_H))
-    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033.
+    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033, and a Hollow's sleeping boss,
+    # 2026-12-23.
     assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule || bBloodBonded "
-            "|| bIsAnEchoOfThePast; }"
+            "|| bIsAnEchoOfThePast || bAsleepForTheFloorRule; }"
             in enemy), "Demonic Guide's guide is no longer the character that is nobody's target"
     base = squeeze(code(BASE_H))
     assert "virtual bool IsNeverATarget() const { return false; }" in base, (
@@ -200,8 +201,8 @@ def test_a_body_is_written_at_begin_play_and_with_its_side() -> None:
     assert ("virtual uint8 PassThroughBodyMaskBit() const override { return PlayerBodyMaskBit; }"
             in squeeze(code(PLAYER_H))), "the player is no longer the player's body"
     # AND AN ECHO OF THE PAST'S BODY since issue #3033, and Blood Bond's bonded elite's since 2026-12-13: the player
-    # and minions walk through both.
-    assert ("return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast ? GuideBodyMaskBit "
+    # and minions walk through both. AND A FUNEREAL PROCESSION'S BEARER in its place at the coffin, issue #3025.
+    assert ("return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast || bBearsTheCoffin ? GuideBodyMaskBit "
             ": Super::PassThroughBodyMaskBit();"
             in squeeze(code(ENEMY_H))), "the guide is no longer the guide's body, or a thrall no longer a commanded one"
 

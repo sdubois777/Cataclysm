@@ -38,7 +38,8 @@
 				"Demonic_Blood_Altar"
 			],
 			"ModifierScore": 25.0,
-			"bBonus": false
+			"bBonus": false,
+			"Place": "Carved"
 		}
 	],
 	"DungeonTimers": [
@@ -150,6 +151,7 @@
 				"EnergyShield": 0,
 				"MaxEnergyShield": 0,
 				"bRisenFromTheDead": true,
+				"bFromAHollowsWave": true,
 				"bCommandedByThePlayer": false,
 				"bSecondSelf": false,
 				"ReservedFervour": 0,
@@ -208,7 +210,8 @@
 				"bHasSplit": true,
 				"bIsASplitHalf": true,
 				"SplitHalfHealthAdded": 37.5,
-				"LowestHealthNotedForFeedingDark": 62.5
+				"LowestHealthNotedForFeedingDark": 62.5,
+				"WhichBody": 6
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -225,6 +228,7 @@
 				"EnergyShield": 60.5,
 				"MaxEnergyShield": 121,
 				"bRisenFromTheDead": false,
+				"bFromAHollowsWave": false,
 				"bCommandedByThePlayer": true,
 				"bSecondSelf": true,
 				"ReservedFervour": 30,
@@ -274,7 +278,8 @@
 				"bHasSplit": false,
 				"bIsASplitHalf": false,
 				"SplitHalfHealthAdded": 0,
-				"LowestHealthNotedForFeedingDark": 100
+				"LowestHealthNotedForFeedingDark": 100,
+				"WhichBody": -1
 			}
 		],
 		"GroundItems": [
@@ -530,6 +535,23 @@
 				0,
 				2
 			],
+			"HollowSealSecondsHeld": [
+				120,
+				37.5
+			],
+			"HollowSealWaves": [
+				4,
+				1
+			],
+			"HollowSealRisen": [
+				0,
+				3
+			],
+			"HollowSealShut": [
+				true,
+				false
+			],
+			"bQuestFloorFinished": true,
 			"HeadstoneStates": [
 				0,
 				1,
@@ -623,6 +645,8 @@
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
 				"bSkillTrapStaysForEach": true,
+				"SkillTrapWornRearmSeconds": 3,
+				"SkillTrapWornHeightCm": -40.5,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],
@@ -674,7 +698,8 @@
 				"HealthShare": 0.5,
 				"DamageShare": 0.75,
 				"RaisedAtRarityStep": 3,
-				"ReserveSharedBetween": 2
+				"ReserveSharedBetween": 2,
+				"BodyNumber": 3
 			}
 		]
 	},
@@ -758,12 +783,33 @@
 		"TimedSecondsLeft": 187.5,
 		"TimedSecondsGiven": 642.5,
 		"GoldDroppedThisWalk": 1234,
-		"GoldPickedUpThisWalk": 1000
+		"GoldPickedUpThisWalk": 1000,
+		"ProcessionBearersLeft": 4,
+		"ProcessionBearersHealth": [
+			0.75,
+			0.5,
+			0,
+			0.25,
+			0,
+			1
+		],
+		"ProcessionCoffinHealth": 0.5,
+		"ProcessionWalkedCm": 1250,
+		"bProcessionOverHere": true,
+		"SupplyWagonHealth": 0.75,
+		"SupplyWagonRolledCm": 640,
+		"bSupplyWagonDelivered": true
 	},
 	"QuestObjectives": 3,
 	"QuestObjectivesByCataclysm": {
 		"demonic": 2
 	},
+	"ContributionsTakenByQuests": 0,
+	"ContributionsOwedToQuests": {
+		"pestilence": 1
+	},
+	"LastClearWeakenedTheBossOf": "Pestilence",
+	"LastDeathCityTook": "2 Void stacks",
 	"BasicDungeonsCleared": 11,
 	"DungeonsCleared": 14,
 	"DungeonsDetonated": 5,

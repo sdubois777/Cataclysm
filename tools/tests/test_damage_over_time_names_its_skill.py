@@ -64,6 +64,9 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
     # handed in and named the same way; The Voices and Look Too Long have no hit and name none.
     ("AbilitySystem/CataclysmMadnessSpread.cpp", "UCataclysmMadnessSpread::Madden", "UCataclysmAilments::Apply", 0):
         "madness deals no damage; its skill is named by FCataclysmMadnessCause, 2026-12-22",
+    # THE FILM OF THE SKILLS sets an enemy of its scene alight before the skill it shows is used, so no skill lit that fire.
+    ("AbilitySystem/CataclysmSkillFilm.cpp", "Do", "ApplyBurn", 0):
+        "a scene of the skill film, set up by the film and by no skill, 2026-12-23",
     # `BurstOfItsOwn` holds what `Explode` held: `ExplodeAsOneOf` since the shotgun stat (2026-12-05) gave an explosion a
     # group, and this since a detonation sizes it too (the Necromancer tree edit, 2026-12-21).
     ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::BurstOfItsOwn", "ApplyBurn", 0): _EXPLOSION,
@@ -119,7 +122,7 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
     ("AbilitySystem/CataclysmWadeIn.cpp", "FCataclysmWadeIn::Step", DAMAGE_OVER_TIME_DELIVERY, 0): _WADE_IN,
     **{("Dungeon/CataclysmDungeonGameMode.cpp", f"ACataclysmDungeonGameMode::{step}", DAMAGE_OVER_TIME_DELIVERY, 0): _FLOOR
        for step in ("StepPlagueConvergence", "StepRawSewage", "StepSwarmOfLocusts", "StepInfestedHoard",
-                    "StepFunerealProcession", "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",
+                    "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",
                     # DEMONIC GUIDE'S DRAIN on a player beyond its chain, the owner's ruling of 2026-12-02.
                     "StepDemonicGuide")},
 }

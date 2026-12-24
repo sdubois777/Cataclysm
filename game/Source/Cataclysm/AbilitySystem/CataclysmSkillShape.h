@@ -380,6 +380,20 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float MoreDamagePer = 0.0f;
 
 	/**
+	 * A self buff whose bonus grows with time and falls while its holder moves: the Greatsword's Unbroken, "While you stand
+	 * still you gain 12.5% more damage every second, up to 50% ... While you move, the bonus falls by 10% every second."
+	 * `MoreDamagePer` with `ScalingSource=Second` is what a second standing adds, `MostMoreDamage` the most it reaches, and
+	 * `MovingLosesMoreDamage` what a second of moving takes, all in percentage points of more damage. A row states both or
+	 * neither. Counted in steps of a tenth of a second (`UCataclysmSelfBuffSkill::StandingBeat`). Issue #1171, the owner,
+	 * 2026-12-23.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MostMoreDamage = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MovingLosesMoreDamage = 0.0f;
+
+	/**
 	 * Percentage points of MORE damage on a blow landed from behind.
 	 *
 	 * ONE ROW STATES IT: the Dagger's Emberpierce, "the strike deals 40% more
@@ -1322,7 +1336,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Centimetres around the caster within which its own Poison, Bleed and Necrosis deal all the damage they had left,
 	 * and end, as the strike lands; nought for none. `CashInRadius=10`, on a Strike. Issue #2885, the Death draft's N15,
 	 * slice DS4: the Fist's Quietus, "every Poison, Bleed and Necrosis you have laid on enemies within 10 meters deals
-	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`.
+	 * all the damage it had left, and ends". `UCataclysmSkillTemplate::CashInOwnAilmentsAround`. Times area of effect since
+	 * 2026-12-23.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float CashInRadiusCm = 0.0f;
@@ -1544,6 +1559,10 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * (`UCataclysmMovementSkill::BeginAdvance`); SINCE 2026-12-02 an instant charge reads it too, so Grapple, Reel, Retch
 	 * Rush and Severing Rush arrive where they were sent rather than against the first enemy body on the line (the
 	 * owner's report: "Grapple doesn't let you move past enemies"). The generator refuses it on anything but a charge.
+	 *
+	 * BESIDE `Requires=Target` THE RUN GOES ON PAST ITS ENEMY to the full range along the same line, and the enemy is
+	 * carried along by the row's Drag: Nail Down, 2026-12-23 (`UCataclysmMovementSkill::EnemyItRunsOnWith`). BESIDE A
+	 * Drag AND A MaxTargets, with nothing required, the run to the aim carries on whom it reaches first: Cavalry Charge.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;
@@ -1588,7 +1607,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * (`ACataclysmMinion::SetOffSkillTrapsNear`). The War weapon skills' W11 (issue #2972), for the Spear's Cavalry
 	 * Charge: "any active trap within 3 meters of the landing point is immediately triggered centered on the slammed
 	 * enemy"; the plan's reading 11, accepted 2026-11-28: skill traps only, through the existing set-off. Centimetres;
-	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect, as `CashInRadius` is.
+	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect: it says
+	 * which traps go off.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float SetsOffTrapsWithinCm = 0.0f;
@@ -1804,8 +1824,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * and an ally refusing buffs from allies is passed over. THE OWNER'S "minions=allies" (2026-11-28): the player's
 	 * minions are allies. What each ally receives is stated by the keys beside it -- `AllySharePercent`,
 	 * `AllyIncreasedDamage`, `AllyDamageTakenLess`, `GadgetHealthPercent` -- and `UCataclysmSelfBuffSkill::
-	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Not widened by area of effect, as
-	 * a taunt's reach is the row's own. Nought for every row that states none; the parser refuses nought or less, and an
+	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Area of effect widens it
+	 * (`UCataclysmSelfBuffSkill::HelpsWithinCm`, 2026-12-23). Nought for every row that states none; the parser refuses nought or less, and an
 	 * `AllyRadius` that gives its allies nothing.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
@@ -2155,6 +2175,14 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bTakesEnemiesAlong = false;
+
+	/**
+	 * `GroundAtStartOnly=1` on a Movement skill of `Mode=Blink` with a ground of its own: the ground is left where the blink
+	 * began and none where it arrives. Foul Wake, "The ground you fled burns" (2026-12-23); Ashwalk, "Both points burn",
+	 * states none. The parser refuses any figure but 1, and the key with another mode or with no ground.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bGroundAtStartOnly = false;
 
 	/**
 	 * THE VOID DAGGER'S (2026-12-22), three keys. `HitsAgainPercent=<percent>` and `HitsAgainAfter=<seconds>` on a
