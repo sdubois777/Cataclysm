@@ -402,8 +402,8 @@ def hungering_soul():
     """A starved pale face bites into an enemy's dark chest; its torn tail streams behind."""
     g.dark_enemy("pierced", _rotation((0, 0, 64)), (22, 0, -84), 1.15, 1.5)
     rng = np.random.default_rng(5)
-    turn = frame((0.30, 0.0, 1.0), (0.90, 0.44, 0))   # it bites in from the front and half looks at us: from the side nobody sees a face
-    g.put_face(turn, np.array((-5.0, -34, 6)), 1.75, 1.0, g.ghostly(0.9), 44, rng)
+    turn = frame((0.34, 0.0, 1.0), (0.96, 0.28, 0))   # it bites in from the front and looks nearly at us: from the side nobody sees a face
+    g.put_face(turn, np.array((-7.0, -58, 5)), 1.75, 1.0, g.ghostly(0.9), 44, rng)
     for k in range(7):
         t = np.linspace(0, 1, 50)
         wisp(np.stack((-24 - 40 * t, 10 + 0 * t, 12 - 4 * k + 5 * np.sin(5 * t + k)), 1), np.interp(t, (0, 0.3, 1), (0.8, 2.0, 0.1)), back=0.40)

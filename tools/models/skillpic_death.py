@@ -631,11 +631,11 @@ def open_grave():
     into = np.clip((92 - r) / 20, 0, 1)
     z = 3.0 * ridges(at, 22, 7) * (1 - 0.4 * into) - 105 * into**0.8 - 3 * noise(at, 7, 5) * into + 7 * np.exp(-(((r - 98) / 7) ** 2))
     s.ground(x, y, z, g.earth(1.25), rime=0 * x, fuel_back=0 * x, fuel_front=0 * x, gone=np.clip((np.hypot(x, y) - 118) / 26, 0, 1))
-    for degrees, high, down, lean, out in ((8, -30, -0.30, 0.10, 74), (52, -44, -0.12, -0.18, 70), (97, -22, -0.42, 0.30, 72), (141, -50, -0.10, 0.06, 68), (176, -26, -0.55, -0.35, 74)):
+    for degrees, high, down, lean, out in ((28, -40, -0.10, -0.22, 86), (92, -30, -0.55, 0.16, 84), (150, -46, -0.05, 0.28, 88)):
         a = np.radians(degrees)
         inward = np.array((-np.cos(a), -np.sin(a), down))
         turn = frame(inward, (-np.sin(a), np.cos(a), lean))
-        s.solid("coffin", g.coffin(112, 52, 32, True), g.old_wood(2.0), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
+        s.solid("coffin", g.coffin(98, 42, 27, True), g.old_wood(1.35), (0.5, 4), turn, np.array((np.cos(a) * out, np.sin(a) * out, high)))
     g.light((0, 0, -60), 1.6e5, 24)
     g.cold_lights((0, 0, 0), 220, 2.2)
     kit.camera((0, -315, 285), (0, 4, -26), 31)

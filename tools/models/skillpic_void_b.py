@@ -567,28 +567,20 @@ def gravity_drop():
 
 
 def dent():
-    """A smooth round hollow in the stone floor, with black slime at its bottom; nothing is broken."""
+    """Steeply from above: a smooth round hollow in the stone floor, black slime at its bottom; nothing is broken. Light from low on the left
+    draws it: one half lies in shadow, the other is lit."""
     def bowl(x, y):
         r = np.hypot(x, y)
-        return np.where(r < 62, -np.sqrt(np.clip(74**2 - r**2, 0, None)) + np.sqrt(74**2 - 62.0**2), 0) * 0.98 + 2.6 * np.exp(-(((r - 65) / 6.0) ** 2))
-
-    def runs(x, y):
-        # IT HAS RUN DOWN the wall of the hollow in streams of unequal length.
-        r, a = np.hypot(x, y), np.arctan2(y, x)
-        long = 40 + 26 * noise(np.stack((7 * np.cos(a), 7 * np.sin(a), 0 * a), -1), 1.6, 4)
-        return np.clip((long - r) / 3, 0, 1)
-    v.floor((0, 0), (135, 120), extra=bowl, step=0.8, cell=17, crack=0.35, slime_=runs)
-    # THE SLIME is level and shines.
-    x, y = s.grid((-46, -46), (46, 46), 0.6)
-    r = np.hypot(x, y) + 2.6 * noise(np.stack((x, y, 0 * x), -1), 12, 6)
-    s.ground(x, y, -28.5 + 0.5 * noise(np.stack((x, y, 0 * x), -1), 9, 2) - 7 * np.clip((r - 34) / 6, 0, 1), v.wet(1.2, 0.10), fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
-    for x0, y0, size in ((-9, 4, 6.0), (12, -5, 4.4), (3, 13, 3.2), (-16, -9, 2.8)):
-        q = np.linspace(-0.2, 1, 12)
-        c, f, _ = tube_mesh(np.array((x0, y0, -28.6)) + np.outer(q, (0, 0, size * 0.75)), size * np.sqrt(np.clip(1 - np.clip(q, 0, 1) ** 2, 0.01, 1)), 24)
-        kit.new_mesh("bubble", c, f).data.materials.append(v.wet(1.2, 0.05))
-    light((10, 30, 6), 1.6e4, 5, v.VIOLET)
-    v.lights((0, 0, 0), 140, 2.9, 0.35, 0.12)
-    s.straight_view(150, (0, 0, -8), 35)
+        return np.where(r < 62, -np.sqrt(np.clip(72**2 - r**2, 0, None)) + np.sqrt(72**2 - 62.0**2), 0) * 1.05 + 3.2 * np.exp(-(((r - 65) / 5.0) ** 2))
+    v.floor((0, 0), (135, 125), extra=bowl, step=0.8, cell=17, crack=0.30, slime_=lambda x, y: np.clip((40 + 7 * noise(np.stack((x, y, 0 * x), -1), 9, 3) - np.hypot(x, y)) / 5, 0, 1))
+    # THE SLIME is level, black and still.
+    x, y = s.grid((-40, -40), (40, 40), 0.5)
+    r = np.hypot(x, y) + 2.0 * noise(np.stack((x, y, 0 * x), -1), 12, 6)
+    s.ground(x, y, -31.0 + 0.35 * noise(np.stack((x, y, 0 * x), -1), 11, 2) - 9 * np.clip((r - 30) / 6, 0, 1), v.wet(0.35, 0.05), fuel_back=0 * x, fuel_front=0 * x, gone=0 * x)
+    light((-165, 10, 78), 2.6e6, 14, (0.90, 0.93, 1.0))
+    light((44, 44, 4), 3.0e4, 5, v.VIOLET)
+    v.lights((0, 0, 0), 140, 0.7, 0.35, 0.12)
+    s.straight_view(158, (0, 0, -8), 58)
 
 
 # the aura -------------------------------------------------------------------------------------------------------------------------------------
