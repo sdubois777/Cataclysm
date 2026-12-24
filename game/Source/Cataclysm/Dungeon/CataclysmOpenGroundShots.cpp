@@ -31,10 +31,11 @@
 
 /**
  * `Cataclysm.TownShots <folder> <seed>` and `Cataclysm.FieldShots <folder> <seed>`: DEVELOPMENT ONLY. Opens the Void's town
- * or War's field of that seed as `Cataclysm.VoidTown` and `Cataclysm.WarField` do, saves four pictures of its first floor and
- * quits the game. Three are from the game's own camera with the player standing there: `square`, `street` and `edge` of a
- * town, `trench`, `passage` and `pit` of a field. `above` has the whole floor in view. No creature and no interface is in
- * them. IT THROWS AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own.
+ * or War's field of that seed as `Cataclysm.VoidTown` and `Cataclysm.WarField` do, saves pictures of its first floor and
+ * quits the game. All but the last are from the game's own camera with the player standing there: `square`, `street` and
+ * `edge` of a town, `trench`, `passage`, `pit` and `end` of a field. `above` has the whole floor in view. No interface is in
+ * them. A town is empty; a field keeps its creatures where the game placed them, without a brain, so they stand still.
+ * IT THROWS AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own.
  *
  * It has no automated test: it is a camera, and its pictures are its check.
  */
@@ -44,9 +45,13 @@ namespace CataclysmOpenGroundShots
 	/** Frames a view stands before its picture, and after it: the picture is taken at the end of a frame. */
 	constexpr int32 FramesBefore = 90;
 	constexpr int32 FramesAfter = 5;
-	constexpr int32 ViewCount = 4;
-	const TCHAR* const TownViews[ViewCount] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
-	const TCHAR* const FieldViews[ViewCount] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("above")};
+	/** The last view of each is `above`. */
+	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
+	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
+	/** A creature this near a gun pit's middle is in the picture of the pit. */
+	constexpr double NearAPitCm = 1200.0;
+	/** A creature this near the player would stand in or over them. */
+	constexpr double OnThePlayerCm = 250.0;
 
 	struct FRun
 	{
@@ -61,7 +66,17 @@ namespace CataclysmOpenGroundShots
 
 		const TCHAR* ViewName() const
 		{
-			return Place == ECataclysmDungeonPlace::WarField ? FieldViews[View] : TownViews[View];
+			return IsAField() ? FieldViews[View] : TownViews[View];
+		}
+
+		int32 ViewCount() const
+		{
+			return IsAField() ? UE_ARRAY_COUNT(FieldViews) : UE_ARRAY_COUNT(TownViews);
+		}
+
+		bool IsAField() const
+		{
+			return Place == ECataclysmDungeonPlace::WarField;
 		}
 	};
 
@@ -130,10 +145,12 @@ namespace CataclysmOpenGroundShots
 
 	/**
 	 * The walkable cell of a field that shows the view best. THE CAMERA LOOKS ALONG +X, so what is to be seen lies ahead of
-	 * the player: two cells before a trench with a way over it at each side, on a way, or behind a gun pit.
+	 * the player: two cells before a trench with a way over it at each side, on a way, behind the gun pit with the most
+	 * creatures at it, or at the far end above the city.
 	 */
-	FIntPoint FieldCellFor(const FCataclysmFloorPlan& Plan, int32 View)
+	FIntPoint FieldCellFor(const ACataclysmDungeonFloor& Floor, int32 View)
 	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const FCataclysmFieldPlan& Field = Plan.Field;
 		FIntPoint Wanted = Plan.Entrance;
 		if (View == 0 && Field.Trenches.Num() > 1)
@@ -149,7 +166,26 @@ namespace CataclysmOpenGroundShots
 		}
 		else if (View == 2 && !Field.Pits.IsEmpty())
 		{
-			Wanted = FIntPoint(Field.Pits[0].Min.X - 1, Field.Pits[0].Min.Y + 1);
+			int32 Most = -1;
+			for (const FIntRect& Pit : Field.Pits)
+			{
+				const FVector Middle = (Floor.WorldOfCell(Pit.Min) + Floor.WorldOfCell(Pit.Max - FIntPoint(1, 1))) * 0.5;
+				int32 There = 0;
+				for (TActorIterator<ACataclysmEnemyCharacter> Enemy(Floor.GetWorld()); Enemy; ++Enemy)
+				{
+					There += FVector::Dist2D(Enemy->GetActorLocation(), Middle) < NearAPitCm ? 1 : 0;
+				}
+				if (There > Most)
+				{
+					Most = There;
+					Wanted = FIntPoint(Pit.Min.X - 1, Pit.Min.Y + 1);
+				}
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %d creatures at the pit"), Most);
+		}
+		else if (View == 3 && !Field.Strips.IsEmpty())
+		{
+			Wanted = FIntPoint(Field.Strips.Last().Max.X - 1, Plan.Height / 2);
 		}
 		FIntPoint Best = Plan.Entrance;
 		int32 Nearest = TNumericLimits<int32>::Max();
@@ -171,12 +207,18 @@ namespace CataclysmOpenGroundShots
 	{
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		APawn* Pawn = Controller.GetPawn();
-		if (Run.View < ViewCount - 1)
+		if (Run.View < Run.ViewCount() - 1)
 		{
-			const FIntPoint Cell = Run.Place == ECataclysmDungeonPlace::WarField ? FieldCellFor(Plan, Run.View)
-																				 : TownCellFor(Plan, Run.View);
+			const FIntPoint Cell = Run.IsAField() ? FieldCellFor(Floor, Run.View) : TownCellFor(Plan, Run.View);
 			const FVector Ground = Floor.WorldOfCell(Cell);
 			// AT THE HEIGHT IT STANDS AT, which is the same everywhere on such a floor.
+			for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
+			{
+				if (FVector::Dist2D(Enemy->GetActorLocation(), Ground) < OnThePlayerCm)
+				{
+					Enemy->Destroy();
+				}
+			}
 			Pawn->TeleportTo(FVector(Ground.X, Ground.Y, Pawn->GetActorLocation().Z), FRotator::ZeroRotator);
 			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s, seed %s, cell %d %d"), Run.ViewName(), *Run.Seed, Cell.X, Cell.Y);
 			return;
@@ -199,12 +241,19 @@ namespace CataclysmOpenGroundShots
 			   Plan.Height, Up / 100.0);
 	}
 
-	/** No creature and no interface: the creatures would come at the player, and the pictures are of the ground. */
-	void ClearTheScene(UWorld* World)
+	/** No interface, and no creature that comes at the player: a town's are taken away, a field's lose their brain. */
+	void ClearTheScene(const FRun& Run, UWorld* World)
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			Enemy->Destroy();
+			if (!Run.IsAField())
+			{
+				Enemy->Destroy();
+			}
+			else if (Enemy->GetController())
+			{
+				Enemy->DetachFromControllerPendingDestroy();
+			}
 		}
 		for (TObjectIterator<UUserWidget> Widget; Widget; ++Widget)
 		{
@@ -236,7 +285,7 @@ namespace CataclysmOpenGroundShots
 			}
 			return true;
 		}
-		ClearTheScene(World);
+		ClearTheScene(Run, World);
 		if (Run.Frame == 0)
 		{
 			Stage(Run, World, *Floor, *Controller);
@@ -255,7 +304,7 @@ namespace CataclysmOpenGroundShots
 			Run.Frame = 0;
 			++Run.View;
 		}
-		return Run.View < ViewCount;
+		return Run.View < Run.ViewCount();
 	}
 
 	void Start(ECataclysmDungeonPlace Place, const TCHAR* Command, const TArray<FString>& Args, UWorld* World,
@@ -278,7 +327,7 @@ namespace CataclysmOpenGroundShots
 			{
 				return true;
 			}
-			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: ended after %d of %d views"), Run->View, ViewCount);
+			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: ended after %d of %d views"), Run->View, Run->ViewCount());
 			FPlatformMisc::RequestExit(/*Force=*/false);
 			return false;
 		}));
@@ -297,7 +346,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmTownShotsComman
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmFieldShotsCommand(
 	TEXT("Cataclysm.FieldShots"),
-	TEXT("DEVELOPMENT ONLY. Open War's field of a seed, save four pictures of it into a folder and quit the game: "
+	TEXT("DEVELOPMENT ONLY. Open War's field of a seed, save five pictures of it into a folder and quit the game: "
 		 "Cataclysm.FieldShots <folder> <seed>. IT THROWS AWAY THE RUN IN PROGRESS."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
