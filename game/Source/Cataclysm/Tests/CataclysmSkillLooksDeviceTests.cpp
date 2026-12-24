@@ -45,7 +45,7 @@ namespace CataclysmDeviceLooksTest
 
 	struct FCaster
 	{
-		FCaster(UWorld* World, const TCHAR* Weapon)
+		FCaster(UWorld* World, const TCHAR* Weapon, const TCHAR* DamageType = TEXT("Demonic"))
 		{
 			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* Controller = World->SpawnActor<APlayerController>();
@@ -62,7 +62,7 @@ namespace CataclysmDeviceLooksTest
 			{
 				return;
 			}
-			Slots->SetDamageType(TEXT("Demonic"));
+			Slots->SetDamageType(DamageType);
 			Slots->EquipWeaponType(Weapon);
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), UCataclysmVitalAttributeSet::GetHealthAttribute(),
 												   UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute()})
@@ -246,6 +246,103 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 	TestTrue(TEXT("control: casts were made"), Casts >= 18);
 	TestTrue(TEXT("control: a wound was left"), Wounds >= 2);
 	TestTrue(TEXT("control: a buff was given"), Buffs >= 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDevicesShotLooksTest, "Cataclysm.SkillLooksDevice.AShotOutOfATrapOrAGadgetShowsWhereItComesDown",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * BLOOD PYRE'S SPLASH IS NOT AMONG THEM: it costs health, and no device casts a skill that does. The look as wide as its skill strikes is
+ * therefore Catapult Stone's, given here because its own is not made yet, and Malefice has one of a single spot.
+ */
+bool FCataclysmDevicesShotLooksTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	struct FShot
+	{
+		const TCHAR* DamageType;
+		const TCHAR* Weapon;
+		ECataclysmAbilitySlot Slot;
+		const TCHAR* Row;
+		bool bADeviceMayCastIt;
+		bool bGiveItALook;
+	};
+	int32 Wide = 0, Spots = 0;
+	for (const FShot& Shot : {FShot{TEXT("Demonic"), TEXT("Fist"), ECataclysmAbilitySlot::Special, TEXT("Demonic_Fist_Special"), false, false},
+							  FShot{TEXT("Demonic"), TEXT("Wand"), ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Wand_Heavy"), true, false},
+							  FShot{TEXT("War"), TEXT("Warhammer"), ECataclysmAbilitySlot::Special, TEXT("War_Warhammer_Special"), true, true}})
+	{
+		const ECataclysmAbilitySlot Slot = Shot.Slot;
+		for (const bool bTrap : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			if (Shot.bGiveItALook)
+			{
+				Answer.InPlaceOfTheTable.Add({Shot.Row, ECataclysmVisualMoment::Arrive, TEXT("/Game/None.None"), ECataclysmVisualSize::Radius, 100.0f, 12});
+				Answer.InPlaceOfTheTable.Add({Shot.Row, ECataclysmVisualMoment::Hit, TEXT("/Game/None.None"), ECataclysmVisualSize::Body, 100.0f, 12});
+			}
+			FCaster User(World, Shot.Weapon, Shot.DamageType);
+			if (!TestNotNull(TEXT("set-up: the player's weapon slots"), User.Slots))
+			{
+				return false;
+			}
+			const FCataclysmWeaponSkill* Skill = User.Slots->GetAvailableSkills().FindByPredicate(
+				[Slot](const FCataclysmWeaponSkill& One) { return One.Slot == Slot; });
+			if (!TestTrue(*FString::Printf(TEXT("set-up: %s is held, flies, and has a look for its end"), Shot.Row),
+						  Skill && Skill->RowName == FName(Shot.Row) && Skill->Shape == ECataclysmSkillShape::Projectile
+							  && Skill->Params.SpeedCmPerSecond > 0.0f && FCataclysmSkillVisuals::HasFor(Skill->RowName, ECataclysmVisualMoment::Arrive)))
+			{
+				continue;
+			}
+			TestEqual(*FString::Printf(TEXT("whether a device may cast %s"), Shot.Row), ACataclysmMinion::SkillGadgetMayCast(*Skill), Shot.bADeviceMayCastIt);
+			if (!Shot.bADeviceMayCastIt)
+			{
+				continue;
+			}
+			const FName Row = Skill->RowName;
+			const FString What = FString::Printf(TEXT("%s from a %s"), *Row.ToString(), bTrap ? TEXT("trap") : TEXT("gadget"));
+			User.Turns(Slot, bTrap ? UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat : UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat);
+			ACataclysmMinion* Device = bTrap ? ACataclysmMinion::PlaceSkillTrap(User.Player, Slot, DeviceAt)
+											 : ACataclysmMinion::PlaceSkillGadget(User.Player, Slot, DeviceAt);
+			ACataclysmEnemyCharacter* Enemy = EnemyAt(World, EnemyIsAt);
+			if (!TestTrue(*(What + TEXT(": set-up: it stands, and an enemy beside it")), Device && Enemy))
+			{
+				continue;
+			}
+			Answer.Asked.Reset();
+			TestTrue(*(What + TEXT(": set-up: it casts")), bTrap ? Device->TriggerSkillTrap(Enemy, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true)
+																  : Device->CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Enemy));
+			CataclysmTestWorld::RunClock(World, 1.5f);
+			int32 Shots = 0;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				++Shots;
+				for (float Flown = 0.0f; Flown < 5.0f && !It->bFinished; Flown += 0.02f)
+				{
+					It->Step(0.02f);
+				}
+			}
+			TestTrue(*(What + TEXT(": set-up: a shot flew")), Shots > 0);
+			const auto At = [&Answer, Row](ECataclysmVisualMoment Moment)
+			{
+				return Answer.Asked.FilterByPredicate([Row, Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.SkillRow == Row && One.Moment == Moment; });
+			};
+			TestTrue(*(What + TEXT(": set-up: it struck")), !At(ECataclysmVisualMoment::Hit).IsEmpty());
+			const bool bWide = FCataclysmSkillVisuals::IsAsWideAsItStrikes(Row, ECataclysmVisualMoment::Arrive);
+			++(bWide ? Wide : Spots);
+			const TArray<FCataclysmSkillVisuals::FAsked> Ends = At(ECataclysmVisualMoment::Arrive);
+			TestEqual(*(What + TEXT(": **ITS END IS SEEN ONCE FOR EACH SHOT, UNLESS ITS BLOW SHOWS THAT SPOT**")), Ends.Num(), bWide ? Shots : 0);
+			for (const FCataclysmSkillVisuals::FAsked& One : Ends)
+			{
+				TestTrue(*(What + TEXT(": **AT THE ENEMY AND NOT AT THE PLAYER**")), FVector::Dist2D(One.At, EnemyIsAt) < 1.5f * M);
+			}
+		}
+	}
+	TestEqual(TEXT("control: a splash out of a gadget and one out of a trap"), Wide, 2);
+	TestEqual(TEXT("control: and a skill with a look for a single spot out of each"), Spots, 2);
 	return true;
 }
 

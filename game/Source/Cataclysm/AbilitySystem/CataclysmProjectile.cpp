@@ -2686,6 +2686,9 @@ void ACataclysmProjectile::Finish()
 				StrikeTheWearerInItsBlast(Wearer, LandedBefore);
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+			// WHERE THE FIRING SKILL DRAWS IT (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
+			BurstAt = BurstsAt;
+			bItsBurstLanded = bAnyLanded;
 
 			// AND IT BOUNCES ON TO THE NEAREST ENEMY NO VIAL OF ITS THROW HAS BROKEN ON, WHEN A ROW SAYS SO (DTH-FST-S-2,
 			// 2026-12-14). See `BreakBounces`. Only chosen here; the firing skill flies it (`OnSplit` below).
