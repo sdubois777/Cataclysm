@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
@@ -109,28 +110,31 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- what several skills show
 
-	/** Its drawn body, when that has all of these bones; else null, for a ghost and for a creature whose model is not here. */
-	USkeletalMeshComponent* BodyWith(const AActor* Of, std::initializer_list<const TCHAR*> Bones)
+	using EPart = ECataclysmBodyPart;
+
+	/** Its drawn body, when that has all of these parts; else null, for a ghost and for a creature whose model is not here. */
+	USkeletalMeshComponent* BodyWith(const AActor* Of, std::initializer_list<EPart> Parts)
 	{
 		const ACharacter* Character = Cast<ACharacter>(Of);
 		USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : nullptr;
-		if (!Mesh || !Mesh->GetSkeletalMeshAsset())
+		for (const EPart Part : Parts)
 		{
-			return nullptr;
-		}
-		for (const TCHAR* Bone : Bones)
-		{
-			if (Mesh->GetBoneIndex(Bone) == INDEX_NONE)
+			if (FCataclysmBodyBones::Find(Mesh, Part).IsNone())
 			{
 				return nullptr;
 			}
 		}
 		return Mesh;
 	}
+	FVector PlaceOf(const USkeletalMeshComponent& Mesh, EPart Part)
+	{
+		return Mesh.GetSocketLocation(FCataclysmBodyBones::Find(&Mesh, Part));
+	}
 
 	/**
 	 * Two arms out of the floor, until they are ended: a thick one round the hips, a thinner one ROUND ONE LEG. No two are alike. With both round
-	 * the middle of an enemy that stands with its legs apart, the lower one lay round the air between them (2026-12-24).
+	 * the middle of an enemy that stands with its legs apart, the lower one lay round the air between them (2026-12-24). ONE THAT GOES ON FOUR LEGS
+	 * is held by both hind legs: a loop lies level, and no level loop goes round a trunk that does too.
 	 */
 	void Grip(const FScene& Scene, FParts& Parts, bool bGoesAlong)
 	{
@@ -142,12 +146,12 @@ namespace CataclysmSkillVisualsVoidFile
 		const double Round = RadiusOf(Held);
 		const double Times = FMath::Clamp(Round / 34.0, 1.0, 2.5);
 		const bool bLeft = FMath::RandBool();
-		const TCHAR* const Thigh = bLeft ? TEXT("thigh_l") : TEXT("thigh_r");
-		const TCHAR* const Shin = bLeft ? TEXT("calf_l") : TEXT("calf_r");
-		const TCHAR* const Hips = TEXT("pelvis");
-		const USkeletalMeshComponent* Mesh = BodyWith(Held, {Thigh, Shin, Hips});
+		const USkeletalMeshComponent* Mesh = BodyWith(Held, {EPart::LeftThigh, EPart::LeftShin, EPart::RightThigh, EPart::RightShin, EPart::Hips});
+		const TOptional<FCataclysmBodyTrunk> Trunk = Mesh ? FCataclysmBodyTrunk::Of(*Held) : TOptional<FCataclysmBodyTrunk>();
+		const bool bOnFourLegs = Trunk && Trunk->bLevel;
 		const double Floor = Held->GetActorLocation().Z - 0.5 * HeightOf(Held);
 		const double Begins = FMath::FRand() * 360.0;
+		double HighOfTheFirst = UE_BIG_NUMBER;
 		// ON THE DRAWN BODY, which comes along later than the actor when it is pulled (`FCataclysmBodySlide`).
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		Part.Holds.On = FCataclysmBodySlide::HangsOn(*Held);
@@ -155,25 +159,31 @@ namespace CataclysmSkillVisualsVoidFile
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			const bool bHips = Index == 0;
-			const bool bLeg = !bHips && Mesh;
+			const bool bLeg = Mesh && (!bHips || bOnFourLegs);
 			// BELOW ITS WAIST, so that no warning is hidden behind what stays for seconds.
 			FVector Middle = FCataclysmBodySlide::SeenAt(*Held);
 			double High = HeightOf(Held) * (bHips ? 0.47 : 0.28);
 			if (bLeg)
 			{
-				// A LITTLE OVER THE KNEE.
-				Middle = FMath::Lerp(Mesh->GetSocketLocation(Shin), Mesh->GetSocketLocation(Thigh), 0.3);
+				// A LITTLE OVER THE KNEE, and of four legs the other one higher up.
+				const bool bThisLeft = bLeft != bHips;
+				Middle = FMath::Lerp(PlaceOf(*Mesh, bThisLeft ? EPart::LeftShin : EPart::RightShin), PlaceOf(*Mesh, bThisLeft ? EPart::LeftThigh : EPart::RightThigh),
+									 bHips ? 0.7 : bOnFourLegs ? 0.1 : 0.3);
 				High = FMath::Clamp(Middle.Z - Floor, 20.0, 0.38 * HeightOf(Held));
 			}
 			else if (Mesh)
 			{
 				// ROUND THE HIPS THEMSELVES: a body leans, and round the middle of the shape it collides with the loop hung before it in the air
 				// (2026-12-24).
-				Middle = Mesh->GetSocketLocation(Hips);
-				High = FMath::Clamp(Middle.Z - Floor, 0.38 * HeightOf(Held), 0.49 * HeightOf(Held));
+				Middle = PlaceOf(*Mesh, EPart::Hips);
+				// AN IMP'S HIPS ARE LOWER than those of others as high as it.
+				High = FMath::Clamp(Middle.Z - Floor, 20.0, 0.49 * HeightOf(Held));
 			}
+			// THE SECOND CLEARLY LOWER, also on a body with short legs.
+			High = FMath::Min(High, 0.8 * HighOfTheFirst);
+			HighOfTheFirst = High;
 			// A BODY IS THINNER than the shape it collides with, and a leg thinner still.
-			const float Thick = static_cast<float>(Round * (bLeg ? 0.22 : 0.42));
+			const float Thick = static_cast<float>(Round * (bLeg ? (bHips ? 0.30 : 0.22) : 0.42));
 			const float SizeCm = static_cast<float>((bHips ? 26.0 : 18.0) * Times);
 			const FVector Out = FVector::ForwardVector.RotateAngleAxis(Begins + Index * FMath::FRandRange(110.0, 200.0), FVector::UpVector);
 			FCataclysmVoidFormAsk& Arm = Part.Asks.Add_GetRef(
@@ -232,9 +242,9 @@ namespace CataclysmSkillVisualsVoidFile
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		Part.Holds.On = Scene.On;
 		const bool bLeft = FMath::RandBool();
-		const TCHAR* const Shoulder = bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r");
-		const TCHAR* const Hip = bLeft ? TEXT("thigh_r") : TEXT("thigh_l");
-		constexpr const TCHAR* Chest = TEXT("spine_03");
+		const EPart Shoulder = bLeft ? EPart::LeftUpperArm : EPart::RightUpperArm;
+		const EPart Hip = bLeft ? EPart::RightThigh : EPart::LeftThigh;
+		constexpr EPart Chest = EPart::Chest;
 		USkeletalMeshComponent* Mesh = BodyWith(Struck, {Shoulder, Hip, Chest});
 		if (!Mesh)
 		{
@@ -245,23 +255,27 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			// WITH THE CHEST: it leans, turns and falls with the body.
 			Part.Holds.On = Mesh;
-			Part.Holds.Bone = Chest;
+			Part.Holds.Bone = FCataclysmBodyBones::Find(Mesh, Chest);
 		}
 		const FVector Ahead = Struck->GetActorForwardVector();
 		const FVector Side = Struck->GetActorRightVector() * (bLeft ? -1.0 : 1.0);
+		const double Radius = RadiusOf(Struck);
+		const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(*Struck);
+		const bool bOnFourLegs = Trunk && Trunk->bLevel;
 		const struct
 		{
-			const TCHAR* Bone;
+			EPart Bone;
 			FVector Way;
-			/** How far the skin is from the bone, as a share of the body's radius. */
-			double Skin;
-		} Bundles[] = {{Shoulder, Side * 0.55 + FVector::UpVector - Ahead * 0.15, 0.20},
-					   {Chest, FVector::UpVector * 0.45 - Ahead, 0.32},
-					   {Hip, Ahead * 0.55 - Side + FVector::UpVector * 0.15, 0.24}};
+			/** How far the skin is from the bone. */
+			double SkinCm;
+		} Bundles[] = {{Shoulder, Side * 0.55 + FVector::UpVector - Ahead * 0.15, 0.20 * Radius},
+					   // OUT OF THE BACK, which is on top of one that goes on four legs.
+					   {Chest, FVector::UpVector * (bOnFourLegs ? 1.0 : 0.45) - Ahead * (bOnFourLegs ? 0.3 : 1.0), bOnFourLegs ? 0.24 * Trunk->LongCm : 0.32 * Radius},
+					   {Hip, Ahead * 0.55 - Side + FVector::UpVector * 0.15, 0.24 * Radius}};
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Bundles); ++Index)
 		{
 			const FVector Way = Bundles[Index].Way.GetSafeNormal();
-			const FVector At = Mesh->GetSocketLocation(Bundles[Index].Bone) + Way * Bundles[Index].Skin * RadiusOf(Struck);
+			const FVector At = PlaceOf(*Mesh, Bundles[Index].Bone) + Way * Bundles[Index].SkinCm;
 			FCataclysmVoidFormAsk& Bundle = Part.Asks.Add_GetRef(Form(EForm::Shards, At, At + Way * 100.0, HighCm, WideCm, /*Seconds=*/0.0f));
 			Bundle.OnlyBundle = Index + 1;
 		}

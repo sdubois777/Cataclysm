@@ -2,8 +2,9 @@
 
 #include "Character/CataclysmBodyBones.h"
 
-#include "Components/SkinnedMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "GameFramework/Character.h"
 #include "ReferenceSkeleton.h"
 
 namespace CataclysmBodyBonesFile
@@ -14,7 +15,9 @@ namespace CataclysmBodyBonesFile
 	 * Splinterer goes on three pairs of arms, of which the last is its feet and the first its hands; its `upperarm_bl` is raised.
 	 */
 	const TCHAR* const ChestNames[] = {TEXT("spine_03"), TEXT("spine_3"), TEXT("chest"), TEXT("spine_02"), TEXT("front")};
+	const TCHAR* const WaistNames[] = {TEXT("spine_01"), TEXT("spine_1"), TEXT("waist")};
 	const TCHAR* const HipsNames[] = {TEXT("pelvis"), TEXT("back"), TEXT("back_3")};
+	const TCHAR* const NeckNames[] = {TEXT("neck_01"), TEXT("neck"), TEXT("neck_1")};
 	const TCHAR* const HeadNames[] = {TEXT("head")};
 	const TCHAR* const ThighNames[] = {TEXT("thigh_*"), TEXT("upperarm_*2"), TEXT("upperarm_b*")};
 	const TCHAR* const ShinNames[] = {TEXT("calf_*"), TEXT("shin_*"), TEXT("lowerarm_*2"), TEXT("lowerarm_b*")};
@@ -35,7 +38,9 @@ namespace CataclysmBodyBonesFile
 			}
 		};
 		Add(ChestNames, TEXT(""));
+		Add(WaistNames, TEXT(""));
 		Add(HipsNames, TEXT(""));
+		Add(NeckNames, TEXT(""));
 		Add(HeadNames, TEXT(""));
 		for (const TCHAR* const Side : {TEXT("l"), TEXT("r")})
 		{
@@ -57,22 +62,57 @@ const TArray<FName>& FCataclysmBodyBones::NamesOf(ECataclysmBodyPart Part)
 	return Every[static_cast<int32>(Part)];
 }
 
-FName FCataclysmBodyBones::Find(const USkeletalMesh* Body, ECataclysmBodyPart Part)
+FName FCataclysmBodyBones::Find(const FReferenceSkeleton& Bones, ECataclysmBodyPart Part)
 {
-	if (Body)
+	for (const FName& Name : NamesOf(Part))
 	{
-		for (const FName& Name : NamesOf(Part))
+		if (Bones.FindBoneIndex(Name) != INDEX_NONE)
 		{
-			if (Body->GetRefSkeleton().FindBoneIndex(Name) != INDEX_NONE)
-			{
-				return Name;
-			}
+			return Name;
 		}
 	}
 	return NAME_None;
 }
 
+FName FCataclysmBodyBones::Find(const USkeletalMesh* Body, ECataclysmBodyPart Part)
+{
+	return Body ? Find(Body->GetRefSkeleton(), Part) : NAME_None;
+}
+
 FName FCataclysmBodyBones::Find(const USkinnedMeshComponent* Skin, ECataclysmBodyPart Part)
 {
 	return Skin ? Find(Cast<USkeletalMesh>(Skin->GetSkinnedAsset()), Part) : NAME_None;
+}
+
+FCataclysmBodyTrunk FCataclysmBodyTrunk::Between(const FVector (&Shoulders)[2], const FVector (&Hips)[2], const FVector& Ahead)
+{
+	FCataclysmBodyTrunk Its;
+	Its.Shoulders = 0.5 * (Shoulders[0] + Shoulders[1]);
+	Its.Hips = 0.5 * (Hips[0] + Hips[1]);
+	Its.Along = (Its.Shoulders - Its.Hips).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	Its.LongCm = FVector::Dist(Its.Shoulders, Its.Hips);
+	Its.HalfWideCm = 0.5 * FVector::Dist(Shoulders[0], Shoulders[1]);
+	Its.bLevel = FMath::Abs(Its.Along | Ahead) > 0.8;
+	const FVector Looks = Its.bLevel ? FVector::UpVector : Ahead;
+	Its.Front = FVector::VectorPlaneProject(Looks, Its.Along).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	return Its;
+}
+
+TOptional<FCataclysmBodyTrunk> FCataclysmBodyTrunk::Of(const AActor& Who)
+{
+	using EPart = ECataclysmBodyPart;
+	const ACharacter* const Character = Cast<ACharacter>(&Who);
+	const USkeletalMeshComponent* const Skin = Character ? Character->GetMesh() : nullptr;
+	const EPart Parts[] = {EPart::LeftUpperArm, EPart::RightUpperArm, EPart::LeftThigh, EPart::RightThigh};
+	FVector At[4];
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		const FName Bone = FCataclysmBodyBones::Find(Skin, Parts[Index]);
+		if (Bone.IsNone())
+		{
+			return {};
+		}
+		At[Index] = Skin->GetSocketLocation(Bone);
+	}
+	return Between({At[0], At[1]}, {At[2], At[3]}, Who.GetActorForwardVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector));
 }

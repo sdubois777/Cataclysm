@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystemGlobals.h"
 #include "AnimationRuntime.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -76,9 +77,12 @@ namespace CataclysmWarPaintFile
 
 TOptional<FCataclysmWarPaint::FStripe> FCataclysmWarPaint::StripeFor(const FReferenceSkeleton& Bones)
 {
-	const int32 Left = Bones.FindBoneIndex(TEXT("upperarm_l"));
-	const int32 Right = Bones.FindBoneIndex(TEXT("upperarm_r"));
-	const int32 Hips = Bones.FindBoneIndex(TEXT("pelvis"));
+	using EPart = ECataclysmBodyPart;
+	const auto Find = [&Bones](EPart Part) { return Bones.FindBoneIndex(FCataclysmBodyBones::Find(Bones, Part)); };
+	const int32 Left = Find(EPart::LeftUpperArm);
+	const int32 Right = Find(EPart::RightUpperArm);
+	const int32 Hips = Find(EPart::Hips);
+	const int32 Chest = Find(EPart::Chest);
 	if (Left == INDEX_NONE || Right == INDEX_NONE || Hips == INDEX_NONE)
 	{
 		return {};
@@ -92,6 +96,15 @@ TOptional<FCataclysmWarPaint::FStripe> FCataclysmWarPaint::StripeFor(const FRefe
 	Its.Half = FMath::Max(Half, 6.0);
 	Its.WideCm = FMath::Clamp(12.0 * Half / 19.0, 7.0, 40.0);
 	Its.Middle = FMath::Lerp(Shoulders.Z, Whole[Hips].GetLocation().Z, 0.32);
+	const FVector Trunk = Shoulders - Whole[Hips].GetLocation();
+	if (Chest != INDEX_NONE && FMath::Abs(Trunk.Z) < 0.6 * Trunk.Size())
+	{
+		// ONE THAT GOES ON FOUR LEGS: along the back and down both sides of it, at the height of its backbone and over it. Its shoulders are lower, and
+		// far narrower than its ribs.
+		Its.Half = FMath::Max(1.3 * Half, 0.25 * Trunk.Size());
+		Its.WideCm = FMath::Clamp(12.0 * Its.Half / 19.0, 12.0, 40.0);
+		Its.Middle = Whole[Chest].GetLocation().Z;
+	}
 	return Its;
 }
 

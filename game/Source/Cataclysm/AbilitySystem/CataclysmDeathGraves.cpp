@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -20,8 +21,6 @@ const FName FCataclysmDeathGraves::Mown(TEXT("Mown"));
 namespace CataclysmDeathGravesFile
 {
 	using ESign = ECataclysmDeathSign;
-
-	const FName Neck(TEXT("neck_01"));
 
 	FCataclysmModelPiece PieceOf(ESign Sign, float Seconds, int32 Which = 0)
 	{
@@ -91,7 +90,8 @@ ACataclysmModelLook* FCataclysmDeathGraves::StringRound(const AActor& User, cons
 	const double High = FMath::Max(80.0, 2.0 * static_cast<double>(Wearer.GetSimpleCollisionHalfHeight()));
 	const ACharacter* Character = Cast<ACharacter>(&Wearer);
 	USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
-	const bool bNeck = Body && Body->GetBoneIndex(Neck) != INDEX_NONE;
+	const FName Neck = FCataclysmBodyBones::Find(Body, ECataclysmBodyPart::Neck);
+	const bool bNeck = !Neck.IsNone();
 	FCataclysmModelPiece Bones = PieceOf(ESign::String, Seconds);
 	// A BODY WITHOUT A NECK wears it as high as a man's shoulders are.
 	const FVector At = bNeck ? Body->GetBoneLocation(Neck) : FCataclysmBodySlide::SeenAt(Wearer) + FVector(0.0, 0.0, High * 0.28);
@@ -100,6 +100,18 @@ ACataclysmModelLook* FCataclysmDeathGraves::StringRound(const AActor& User, cons
 	Bones.LengthCm = static_cast<float>(FMath::Clamp(High * (bNeck ? 0.27 : 0.38), 26.0, 220.0));
 	Bones.SizeCm = static_cast<float>(FMath::Clamp(High / 1.8, 55.0, 260.0));
 	Bones.Bend = PulledTo ? 1.0f : 0.0f;
+	const FName Head = FCataclysmBodyBones::Find(Body, ECataclysmBodyPart::Head);
+	if (const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(Wearer); Trunk && Trunk->bLevel && bNeck && !Head.IsNone())
+	{
+		// AS A COLLAR on one that goes on four legs, round a neck that runs ahead: it drops over the head from there. A level ring lay beside that neck in the
+		// air. ITS BODY IS LOWER than the shape it collides with, so it is as large as the trunk says.
+		const double AsHigh = FMath::Min(High, 1.75 * Trunk->LongCm);
+		const FVector Way = (Body->GetBoneLocation(Head) - At).GetSafeNormal(UE_SMALL_NUMBER, Trunk->Along);
+		Bones.Stands = FTransform(FRotationMatrix::MakeFromZX(Way, PulledTo ? Ahead : FVector::DownVector).ToQuat(),
+								  FMath::Lerp(At, Body->GetBoneLocation(Head), 0.35));
+		Bones.LengthCm = static_cast<float>(FMath::Clamp(AsHigh * 0.27, 26.0, 220.0));
+		Bones.SizeCm = static_cast<float>(FMath::Clamp(AsHigh / 1.8, 55.0, 260.0));
+	}
 	FCataclysmModelHold Holds;
 	Holds.On = bNeck ? static_cast<USceneComponent*>(Body) : FCataclysmBodySlide::HangsOn(Wearer);
 	Holds.Bone = bNeck ? Neck : NAME_None;
@@ -230,7 +242,8 @@ ACataclysmModelLook* FCataclysmDeathGraves::CoffinsRound(const AActor& User, con
 ACataclysmModelLook* FCataclysmDeathGraves::BellOn(const AActor& User, USkeletalMeshComponent& Body, float Seconds)
 {
 	using namespace CataclysmDeathGravesFile;
-	if (Body.GetBoneIndex(Neck) == INDEX_NONE)
+	const FName Neck = FCataclysmBodyBones::Find(&Body, ECataclysmBodyPart::Neck);
+	if (Neck.IsNone())
 	{
 		return nullptr;
 	}
