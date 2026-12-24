@@ -833,11 +833,72 @@ public:
 	 */
 	bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f);
 
+	/**
+	 * Stops the swing now playing with the weapon raised and lets it go on `Seconds` later, for a blow that a worn row delays by as much
+	 * ("have a 0.75-1.5 second cast delay before firing"). Nothing for nought, or when no movement plays.
+	 */
+	void HoldTheSwingRaised(float Seconds);
+
+	/**
+	 * Keeps the body in a movement `SkillRow` has for as long as it lasts (`ECataclysmMovementPart::Held`), whenever no other movement
+	 * plays, until `LetGoOfSkillMovement`. With several held at once the last one is seen, and the one before it when that is let go of.
+	 *
+	 * @return whether the skill has one
+	 */
+	bool HoldSkillMovement(FName SkillRow);
+
+	/** @return whether the body was in it, and in no other movement, as it was let go of */
+	bool LetGoOfSkillMovement(FName SkillRow);
+
+	/** The skill whose movement the body is held in now, or none. Read by tests. */
+	FName HeldInTheMovementOf() const { return HeldMovements.IsEmpty() ? NAME_None : HeldMovements.Last(); }
+
+	/** Ends the movement now playing, in either hand's slot. */
+	void StopTheMovement(float BlendOutSeconds);
+
+	/** The dungeon has put this character at a floor's entrance: a body in the air of a leap stands there. */
+	void NotePutOnAFloor();
+
+	/** How often it has. A leap asks it at its end: see `UCataclysmMovementSkill::LandTheLeap`. */
+	int32 TimesPutOnAFloor() const { return PutOnAFloor; }
+
+	/** How much of the time before the strike has passed when it stops: the weapon is at its highest about then in the clips made here. */
+	static constexpr float RaisedAtShare = 0.6f;
+
+	/** The first swing of a skill that has no movement of its own, or null. */
+	UAnimSequence* OrdinarySwing() const { return AttackAnimations.IsEmpty() ? nullptr : AttackAnimations[0].Get(); }
+
+	/** How many movements of its own skills this body has begun. */
+	int32 SkillMovementsMade() const { return SkillMovementsBegun; }
+
+	/**
+	 * THE DRAWN BODY FLIES HERE FROM `From`, in an arc, while the character stands here already: a leap
+	 * (`UCataclysmMovementSkill::LeapSeconds`). The camera goes with it along the ground and does not rise. Nothing that strikes
+	 * or is struck moves.
+	 */
+	void FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm);
+
+	/** The body back where the character stands. Does nothing when it is there. */
+	void LandTheBody();
+
+	bool IsTheBodyFlying() const { return FliesForSeconds > 0.0f; }
+
+	/** How high the body is at `Share` of its flight, of its highest: slowest a little past the middle, and it falls faster than it rose. */
+	static float HeightInTheAir(float Share);
+
 	/** Whether the last movement's clip cuts from the left as it was made, when that was one of `SkillRow`'s. */
 	bool BladeCameFromTheLeft(FName SkillRow) const;
 
 	/** Whether that movement was made with the left hand, so that everything about it is the other way round. */
 	bool StruckWithTheLeft(FName SkillRow) const;
+
+	/**
+	 * Whether the left hand is the one that makes this skill's blow: as its movement went, and for a skill without one the left hand when
+	 * only that holds the skill's weapon.
+	 */
+	bool StrikesFromTheLeft(FName SkillRow) const;
+	static FString WeaponTypeOf(const FCataclysmItem* Weapon);
+	static bool OnlyTheLeftHolds(FName SkillRow, const FString& TypeInRight, const FString& TypeInLeft);
 
 	/**
 	 * The hand a movement is made with. Ruled 2026-12-23: the hand that holds the weapon the skill belongs to; two weapons of
@@ -1104,6 +1165,16 @@ protected:
 	/** Whether that one was made with the left hand. */
 	bool bLastMovementWasTheLefts = false;
 
+	/** The skills that hold the body in a movement, the last one seen, and the clip one of them plays now. */
+	TArray<FName> HeldMovements;
+	TWeakObjectPtr<class UAnimMontage> HeldMontage;
+	FName HeldMontageIsOf;
+	FTimerHandle HeldMovementTimer;
+
+	/** How often it is asked whether the body is free for it again, in seconds: a swing's end has begun to blend out by then. */
+	static constexpr float HeldMovementAskedEverySeconds = 0.05f;
+	void KeepTheHeldMovement();
+
 	/** Whose turn it is with two weapons of one type, and when the last strike began, in the world's seconds. */
 	bool bLeftStrikesNext = false;
 	double LastStrikeBeganAt = -1.0;
@@ -1342,6 +1413,19 @@ private:
 	/** Where the camera is heading. Set from the boom's own length at BeginPlay,
 	 *  so the resting distance is stated once, in the constructor. */
 	float TargetCameraDistance = 0.0f;
+
+	int32 PutOnAFloor = 0;
+
+	/** One frame of `FlyTheBodyHereFrom`. */
+	void DrawTheBodyInTheAir();
+
+	/** Where the flight began, seen from the character, and where the mesh and the camera's boom rest without one. */
+	FVector FliesFrom = FVector::ZeroVector;
+	FVector BodyRestsAt = FVector::ZeroVector;
+	FVector BoomRestsAt = FVector::ZeroVector;
+	float FliesForSeconds = 0.0f;
+	float FliesHighestCm = 0.0f;
+	double FlewOffAt = 0.0;
 
 	/** One frame of `FaceTheAimDuring`. Whether the body is still held. */
 	bool KeepFacingTheAim();

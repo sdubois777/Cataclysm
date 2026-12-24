@@ -45,6 +45,8 @@
 // For the stack a cost paid soon after the last one builds. Issue #1002.
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmRowAreas.h"
+#include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -52,6 +54,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -76,6 +79,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "EngineUtils.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmUntilOver.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
@@ -97,6 +101,7 @@
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 // For the wait between a swing starting and its blow landing. Issue #1133.
+#include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagsManager.h"
@@ -440,18 +445,161 @@ bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
 	return FCataclysmSkillVisuals::HasOwn(LooksAs());
 }
 
+void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past) const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	TArray<const AActor*> Nearest;
+	for (const AActor* One : Struck)
+	{
+		if (IsValid(One))
+		{
+			Nearest.Add(One);
+		}
+	}
+	Nearest.StableSort([&StrikesAt](const AActor& One, const AActor& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), StrikesAt) < FVector::DistSquared2D(Other.GetActorLocation(), StrikesAt);
+	});
+	// THE REST ARE NOT ASKED FOR AT ALL, so a blow on forty costs what one on twelve does.
+	const UWorld* const World = GetWorld();
+	const int32 Kept = World && World->GetTimeSeconds() == PlacesKeptAtSeconds ? PlacesKeptForAnotherCentre : 0;
+	const int32 Most = FMath::Max(0, CataclysmSkillVisualRows::StruckAtOnce - Kept);
+	if (Nearest.Num() > Most)
+	{
+		Nearest.SetNum(Most);
+	}
+	for (const AActor* One : Nearest)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, One->GetActorLocation(), One->GetActorLocation() + Past, One);
+	}
+}
+
+ECataclysmMovementPart UCataclysmSkillTemplate::BeginsWithMovement() const
+{
+	return ECataclysmMovementPart::Start;
+}
+
+void UCataclysmSkillTemplate::DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const
+{
+	DrawAsAnyStrike(bAllRound ? ECataclysmVisualMoment::AllRound : ECataclysmVisualMoment::HalfRound, At, Toward, RadiusCm);
+}
+
+void UCataclysmSkillTemplate::DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const
+{
+	if (Avatar() && DrawsItsOwnEffects())
+	{
+		DrawAsAnyStrike(bAlongALine ? ECataclysmVisualMoment::LineAhead : ECataclysmVisualMoment::AllRound, At, Toward, RadiusCm);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawAnAddedStep(const FVector& From, const AActor& Struck) const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const FVector There = Struck.GetActorLocation();
+	DrawItsOwnEffects(ECataclysmVisualMoment::Way, From, Avatar()->GetActorLocation(), &Struck);
+	DrawItsOwnEffects(ECataclysmVisualMoment::Hit, There, There, &Struck);
+}
+
+void UCataclysmSkillTemplate::DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const
+{
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = RadiusCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	const FName Type = TypeItsEffectsAreDrawnAs();
+	FCataclysmSkillVisuals::Play(Avatar(),
+								 FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)
+									 ? LooksAs()
+									 : FCataclysmSkillVisuals::ForType(FCataclysmSkillVisuals::AnyStrike, Type),
+								 Moment, Type, Place);
+}
+
+bool UCataclysmSkillTemplate::DrawTheStrikeAt(const FVector& At, float RadiusCm) const
+{
+	if (!Avatar() || !DrawsItsOwnEffects())
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = At;
+	Place.RadiusCm = RadiusCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	// NOT A WALL'S: what bursts out as one rises is drawn along its line, and there is no wall there.
+	const FCataclysmGroundLookRow* const Ground = ACataclysmGroundLook::RowFor(LooksAs());
+	const bool bBreaksTheGround = Ground && Ground->Material && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Ground);
+	if (bBreaksTheGround || FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), bBreaksTheGround ? ECataclysmVisualMoment::Ground : ECataclysmVisualMoment::Arrive,
+									 TypeItsEffectsAreDrawnAs(), Place);
+		if (bBreaksTheGround)
+		{
+			ACataclysmGroundLook::OpenForAWhile(*Avatar(), LooksAs(), At, RadiusCm, TypeItsEffectsAreDrawnAs());
+		}
+		return true;
+	}
+	DrawASweep(At, At, RadiusCm, /*bAllRound=*/true);
+	return true;
+}
+
+namespace
+{
+	/** A gadget's shot is drawn as a greater one from half as much damage again: the overcharged shot does two to four times it. */
+	constexpr float GreaterShotIsSeenFrom = 1.5f;
+	constexpr float GreaterShotIsLargerBy = 1.7f;
+}
+
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
 												const AActor* Body) const
 {
+	// NOTHING AT THE PLAYER'S BODY FOR A BUFF A GADGET HOLDS ROUND ITSELF, which its ring shows.
+	if (Params.bHeldByItsGadget)
+	{
+		return;
+	}
 	FCataclysmVisualPlace Place;
 	Place.At = At;
 	Place.Toward = Toward;
 	Place.RadiusCm = ScaledRadiusCm();
 	Place.Body = Body;
-	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
+	// CAST BY A TRAP OR A GADGET, it does not follow the player's blade, and it takes its place among many cast in one frame.
+	const ACataclysmMinion* const Device = CastingDevice();
+	const bool bGreater = Device && FreeRepeatDamageShare >= GreaterShotIsSeenFrom;
+	Place.bFromADevice = Device != nullptr;
+	Place.TimesAsLarge = bGreater && Moment == ECataclysmVisualMoment::Hit ? GreaterShotIsLargerBy : 1.0f;
+	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
+	const ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
-	FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+	// THE USER'S BODY DOES NOTHING when a device casts it, so what is drawn on that body as it does is the device's.
+	const bool bTheDeviceDoesIt = Device && Moment == ECataclysmVisualMoment::Cast;
+	if (!bTheDeviceDoesIt)
+	{
+		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+	}
+	if (Device && DrawsItsOwnEffects())
+	{
+		// WHERE THE DEVICE STANDS, and not `CastOrigin`, which for a trap that strikes round its enemy is that enemy's place.
+		const FVector Top = Device->GetActorLocation() + FVector(0.0, 0.0, Device->GetSimpleCollisionHalfHeight() * 0.5);
+		if (bTheDeviceDoesIt || (Moment == ECataclysmVisualMoment::Way && !FCataclysmSkillVisuals::HasFor(LooksAs(), Moment)))
+		{
+			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceStrikes, Top, Toward, 0.0f, 1.0f, nullptr,
+												   TypeItsEffectsAreDrawnAs());
+		}
+		if (bGreater && (Moment == ECataclysmVisualMoment::Way || Moment == ECataclysmVisualMoment::Hit))
+		{
+			const bool bAtIt = Moment == ECataclysmVisualMoment::Way;
+			FCataclysmSkillVisuals::PlayForADevice(Avatar(), ECataclysmVisualMoment::DeviceFlares, bAtIt ? Top : At, bAtIt ? Toward : At, 0.0f,
+												   GreaterShotIsLargerBy, nullptr, TypeItsEffectsAreDrawnAs());
+		}
+	}
 
 	// AND WHAT IT DOES TO A BODY ITSELF: the user's falls to ash where it leaves, or flares, and a struck one keeps a wound.
 	const ACharacter* const Self = Cast<ACharacter>(Avatar());
@@ -459,27 +607,119 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		return;
 	}
+	if (Moment == ECataclysmVisualMoment::Way)
+	{
+		// AND THE FLOOR UNDER A HEAVY BLOW BREAKS, for a skill that leaves no terrain there (Molten Crush).
+		ACataclysmGroundLook::OpenWhereItStruck(*Avatar(), LooksAs(), At, Toward, TypeItsEffectsAreDrawnAs());
+	}
 	if (Moment == ECataclysmVisualMoment::Leave && FCataclysmSkillBodies::FallsToAsh(LooksAs()))
 	{
 		FCataclysmSkillBodies::FallToAsh(*Self, At, TypeItsEffectsAreDrawnAs());
 	}
-	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && FCataclysmSkillBodies::Heats(LooksAs()))
+	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && !bFreeRepeatHasOrigin && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
 		FCataclysmSkillBodies::Heat(*Self, TypeItsEffectsAreDrawnAs());
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs());
+		FCataclysmSkillVisuals::BeginWound(*Self, *const_cast<AActor*>(Body), LooksAs(), TypeItsEffectsAreDrawnAs(),
+										   Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(),
+										   WhatItsBlowsLeave());
+	}
+}
+
+TArray<FGameplayTag> UCataclysmSkillTemplate::WhatItsBlowsLeave() const
+{
+	TArray<FGameplayTag> Left = NamedEffectTags();
+	if (const FCataclysmAilmentKind* const Kind = Params.Ailment.IsEmpty() ? nullptr : UCataclysmAilments::KindNamedInASkillRow(Params.Ailment))
+	{
+		Left.AddUnique(UGameplayTagsManager::Get().RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+	}
+	if (Params.bBurns)
+	{
+		Left.AddUnique(UCataclysmSkillEffects::BurnTag());
+	}
+	return Left;
+}
+
+bool UCataclysmSkillTemplate::PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm,
+											const FCataclysmPullRules& Rules) const
+{
+	const FVector Stood = IsValid(Pulled) ? Pulled->GetActorLocation() : FVector::ZeroVector;
+	const bool bPulled = UCataclysmSkillEffects::ApplyPullFrom(Puller, Pulled, Centre, DistanceCm, Rules);
+	if (IsValid(Pulled) && FVector::Dist2D(Stood, Pulled->GetActorLocation()) > SeenAsDraggedCm)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Dragged, Stood, Pulled->GetActorLocation(), Pulled);
+	}
+	return bPulled;
+}
+
+void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const
+{
+	const AActor* const Self = Avatar();
+	const UWorld* const World = GetWorld();
+	if (!Self || !World || !IsValid(Struck) || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	if (ShotsDrawnAtSeconds != World->GetTimeSeconds())
+	{
+		ShotsDrawnAtSeconds = World->GetTimeSeconds();
+		ShotsDrawnThen = 0;
+	}
+	if (++ShotsDrawnThen > CataclysmSkillVisualRows::StruckAtOnce)
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Struck->GetActorLocation();
+	Place.Toward = Place.At + (Place.At - CameFrom).GetSafeNormal2D() * 100.0;
+	Place.RadiusCm = ScaledRadiusCm();
+	Place.Body = Struck;
+	Place.bFromADevice = bFromADevice;
+	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
+	FCataclysmSkillVisuals::BeginWound(*Self, *Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), CameFrom, WhatItsBlowsLeave());
+}
+
+void UCataclysmSkillTemplate::DrawItsCurseOn(AActor* Cursed) const
+{
+	const TArray<FGameplayTag> Laid = NamedEffectTags();
+	if (const AActor* const Self = Avatar(); Self && IsValid(Cursed) && !Laid.IsEmpty())
+	{
+		FCataclysmSkillVisuals::BeginWound(*Self, *Cursed, LooksAs(), TypeItsEffectsAreDrawnAs(), Cursed->GetActorLocation(), Laid,
+										   ECataclysmVisualMoment::Cursed);
+	}
+}
+
+void UCataclysmSkillTemplate::DrawWhatRose(AActor* Rose) const
+{
+	if (IsValid(Rose) && DrawsItsOwnEffects())
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Rises, Rose->GetActorLocation(), Rose->GetActorLocation(), Rose);
+		// NOBODY ENDS IT: it goes with the body it is on.
+		FCataclysmSkillVisuals::BeginLasting(Rose, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Stands, nullptr, NAME_None,
+											 FVector::ZeroVector, ScaledRadiusCm());
 	}
 }
 
 void UCataclysmSkillTemplate::MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds) const
 {
-	ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Avatar());
+	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
 	if (Player && FCataclysmSkillMovements::HasOwn(LooksAs()))
 	{
 		Player->PlaySkillMovement(LooksAs(), Part, FitSeconds);
 	}
+}
+
+void UCataclysmSkillTemplate::HoldItsMovement()
+{
+	// ONCE FOR A USE, however often it asks (each rush of a held chain does): it lets go once.
+	if (bHoldsAMovement)
+	{
+		return;
+	}
+	ACataclysmPlayerCharacter* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar());
+	bHoldsAMovement = Player && FCataclysmSkillMovements::HasOwn(LooksAs()) && Player->HoldSkillMovement(LooksAs());
 }
 
 FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
@@ -552,6 +792,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// A NEW USE, NUMBERED AND AIMED, BEFORE ANYTHING READS THE AIM: the skill-use announcement below reads it. The new-code
 	// drawbacks' slice 1 (2026-12-18): D1-1 and D3-4. See `BeginANewUse`.
 	BeginANewUse();
+
+	// AND WITH NO SECOND ADDED BY A DEATH. Once for each activation and not in `BeginANewUse`, which an aura calls for each pulse.
+	SecondsAddedByDeaths = 0.0f;
 
 	// AND EVERY USE BEGINS HAVING SPENT NO FERVOUR, its last use's mark taken off before the commit reads the tags. The
 	// Death finish slice A (2026-11-26): the commit below adds what a cost takes (`FervourPaidThisCommit`), Soul Fuel adds
@@ -1056,7 +1299,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		//
 		// IT COSTS THE MOVEMENT SHAPE NOTHING ELSE. `SecondsUntilTheSwingConnects`
 		// reads a figure `PlayAttackAnimation` leaves behind, and only the
-		// Strike, Projectile and Debuff shapes wait on it -- a Movement skill
+		// Strike, Projectile, Debuff and (2026-12-23) Summon shapes wait on it -- a Movement skill
 		// never asks, so skipping the clip cannot move a blow.
 		//
 		// AND NOT AN AURA TOGGLE, SINCE ISSUE #1180'S RULING. Ruled 2026-09-14
@@ -1098,7 +1341,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		if (!bPlacedDuringAnother && FCataclysmSkillMovements::HasOwn(LooksAs()) && Cast<ACataclysmPlayerCharacter>(Self))
 		{
 			CastChecked<ACataclysmPlayerCharacter>(Self)->PlaySkillMovement(
-				LooksAs(), ECataclysmMovementPart::Start,
+				LooksAs(), BeginsWithMovement(),
 				UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
 					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats()),
 				UseTimeOfThisStart());
@@ -1115,6 +1358,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			{
 				Character->PlayAttackAnimation();
 			}
+		}
+		// AND THE WEAPON BEGINS TO GLOW as it is raised, for a skill that heats it.
+		if (const ACharacter* const Holder = Cast<ACharacter>(Self);
+			Holder && !bPlacedDuringAnother && FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) && DrawsItsOwnEffects())
+		{
+			WeaponGlow = FCataclysmSkillBodies::HeatWeapon(*Holder, LooksAs(), TypeItsEffectsAreDrawnAs(),
+											  // A MOVEMENT SKILL PLAYS NO CLIP HERE, and what the character still holds is its last swing's.
+											  IsAMovementSkill() ? 0.0f : SecondsUntilTheSwingConnects());
 		}
 	}
 
@@ -1184,17 +1435,22 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	// figure the character holds is its last swing's and not this one's. The row's delay below is still added.
 	const ACataclysmCharacterBase* Character =
 		bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
-	const float WindUp = Character ? Character->SecondsUntilTheSwingConnects() : 0.0f;
+	const ACataclysmPlayerCharacter* const Copied = bMadeByAFigure ? Cast<ACataclysmPlayerCharacter>(Avatar()) : nullptr;
+	// UNLESS A FIGURE OF EMBERS SWINGS THERE: the blow falls when the figure strikes.
+	const float WindUp = Character ? Character->SecondsUntilTheSwingConnects()
+						 : Copied  ? FCataclysmSkillBodies::GhostStrikesInSeconds(*Copied, LooksAs())
+								   : 0.0f;
 
 	// AND THE CAST DELAY A WORN ROW ADDS, AT THIS ONE PLACE. Ruled 2026-10-08,
 	// for "Point blank AOE skills have a 0.75-1.5 second cast delay before
 	// firing": `blow_delay_seconds`, asked with this skill's own tags so the
 	// row's Required Tags decide which skills it reaches.
 	//
-	// ONLY A SKILL THAT ASKS THIS IS DELAYED, and three shapes do: a strike, a
-	// projectile skill and a curse, each through `WhenTheSwingConnects`. A
-	// movement skill, a self buff, a summon, a deployable and an aura never ask,
-	// and neither does a strike that is held, so a row cannot delay them.
+	// ONLY A SKILL THAT ASKS THIS IS DELAYED, and three shapes are: a strike, a
+	// projectile skill and a curse, each through `WhenTheSwingConnects`. A summon
+	// asks since 2026-12-23 and is told nought for the row (`SecondsARowDelaysTheBlow`).
+	// A movement skill, a self buff, a deployable and an aura never ask, and
+	// neither does a strike that is held, so a row cannot delay them.
 	//
 	// NO BLOW IS IN HAND AND NOTHING MORE IS HANDED OVER. The skill has been
 	// paid for and has struck nothing yet.
@@ -1205,13 +1461,17 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	//
 	// NOT FOR A LATER BLOW OF A USE (Fault's second blow, 2026-12-21): the use has fired already, and its row states how
 	// long after the first blow the second lands.
+	return SwingWaitWithDelay(WindUp, SecondsARowDelaysTheBlow());
+}
+
+float UCataclysmSkillTemplate::SecondsARowDelaysTheBlow() const
+{
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	const float RowDelay = Mine && !bLaterBlowOfAUse
+	// NOR FOR A SUMMON, which waits for its body's gesture since 2026-12-23 and which no such row has ever reached.
+	return Mine && !bLaterBlowOfAUse && Shape() != ECataclysmSkillShape::Summon
 		? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f) * FreeRepeatTimeShare // half, for a repeat
 		: 0.0f;
-
-	return SwingWaitWithDelay(WindUp, RowDelay);
 }
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
@@ -1335,7 +1595,8 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		return CastDelayHoldsItsCaster();
 	case ECataclysmSkillShape::Movement:
 	{
-		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts. AND A FLICKER
+		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts, but a player's
+		// leap and charge, which keep the others waiting only until they land (`UCataclysmMovementSkill::BeginTheLeap`). AND A FLICKER
 		// THAT CHAINS FROM ENEMY TO ENEMY, which runs for its steps however long its row states (Veilstep's skill
 		// enchantment, DTH-DAG-M-6, ruled 2026-12-13). A charge sending a wave ends in the frame it fires, and states a
 		// duration, so it is excluded by name (DEM-FST-M-4, ruled 2026-12-13).
@@ -1427,7 +1688,8 @@ float UCataclysmSkillTemplate::IntervalWhenMadeTwice(float Stated, float Seconds
 }
 
 void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& Again, const FCataclysmUseFigures& Figures,
-												  const FVector& Where, const FVector& Aim, float Seconds) const
+												  const FVector& Where, const FVector& Aim, float Seconds,
+												  const FCataclysmLaterBlow& How) const
 {
 	AActor* Self = Avatar();
 	UAbilitySystemComponent* Mine = GetAbilitySystemComponentFromActorInfo();
@@ -1441,19 +1703,54 @@ void UCataclysmSkillTemplate::StrikeOnceMoreLater(const FCataclysmWeaponSkill& A
 	const TWeakObjectPtr<AActor> Striker(Self);
 
 	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer an ability holds as the ability
-	// ends, and this use ends with its swing.
-	FTimerHandle Unheld;
-	World->GetTimerManager().SetTimer(Unheld, FTimerDelegate::CreateWeakLambda(Mine, [Striker, Again, Figures, Where, Aim, AreaShare]()
+	// ends, and this use ends with its swing. AND IT GOES WITH ITS FLOOR: its place is a place of that floor (2026-12-23).
+	FCataclysmUntilOver::Ask(*Mine, *World, Seconds, [Striker, Again, Figures, Where, Aim, AreaShare, How]()
 	{
 		AActor* const Player = Striker.Get();
 		if (!Player || UCataclysmSkillEffects::IsDead(Player))
 		{
-			return;
+			return false;
 		}
-		UCataclysmTriggeredSkill::Trigger(Player, Again, Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
-										  /*CastFrom=*/&Where, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
+		FVector Lands = Where;
+		if (How.bWhereTheUserStands)
+		{
+			// A TRAP OR A GADGET THAT IS GONE LEAVES IT WHERE THE FIRST BLOW WAS, which is where that stood.
+			const AActor* const Device = Figures.CastBy.Get();
+			Lands = !Figures.CastBy.IsExplicitlyNull() ? (IsValid(Device) ? Device->GetActorLocation() : Where)
+													   : Player->GetActorLocation();
+		}
+		if (How.DragsWithinCm > 0.0f && How.DragsCm > 0.0f)
+		{
+			// AND WHERE HEAVIEST BODY TAKES THEM TO THE STRONGEST ENEMY INSTEAD, IT STRIKES THERE, as Crush does.
+			const AActor* const Heaviest = UCataclysmEnemyMoves::HeaviestNear(Player, Lands);
+			const FVector There = Heaviest ? Heaviest->GetActorLocation() : Lands;
+			const TArray<AActor*> Dragged = DragTowardFor(Player, Lands, How.DragsWithinCm, How.DragsCm,
+														  /*bBeforeTheStrike=*/true, [](const AActor*) { return false; });
+			if (Heaviest && Dragged.ContainsByPredicate([Heaviest](const AActor* Each) { return Each != Heaviest; }))
+			{
+				Lands = There;
+			}
+		}
+		UCataclysmTriggeredSkill::Trigger(Player, Again, Lands + (Aim - Where), /*DamageShare=*/1.0f, /*bPaysCost=*/false,
+										  /*CastFrom=*/&Lands, /*CastBy=*/nullptr, /*RadiusShare=*/AreaShare,
 										  /*LaterBlowOf=*/&Figures);
-	}), Seconds, /*bLoop=*/false);
+		return false;
+	});
+}
+
+void UCataclysmSkillTemplate::TheHeldBlowIsOut()
+{
+	if (!bHoldsItsBlowBack)
+	{
+		return;
+	}
+	bHoldsItsBlowBack = false;
+	UCataclysmAbilitySystemComponent* const User =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (User && !bFreeRepeatHasOrigin)
+	{
+		User->StartWhatFollowsTheUse();
+	}
 }
 
 float UCataclysmSkillTemplate::UseTimeOfThisStart() const
@@ -1613,7 +1910,8 @@ bool UCataclysmSkillTemplate::TurnsItsPlayerToTheBlow() const
 {
 	// NOT A USE CAST FROM ANOTHER PLACE, which turned nobody when it began, and not a dead player's waiting blow, which
 	// still lands (issue #1549) and must not turn the body on the floor.
-	return !StartsElsewhere() && Cast<ACataclysmPlayerCharacter>(Avatar()) && !UCataclysmSkillEffects::IsDead(Avatar());
+	return !StartsElsewhere() && Cast<ACataclysmPlayerCharacter>(Avatar())
+		&& !UCataclysmSkillEffects::IsDead(Avatar());
 }
 
 bool UCataclysmSkillTemplate::IsWaitingForTheSwingToConnect() const
@@ -1686,6 +1984,11 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 	{
 		CastChecked<ACataclysmPlayerCharacter>(Avatar())
 			->FaceTheAimDuring(this, SecondsOfTheWholeSwing() + SkillUseSlowGraceSeconds);
+	}
+	// AND THE WEAPON STAYS RAISED FOR AS LONG AS A WORN ROW DELAYS THE BLOW, so that the body strikes when the blow does (2026-12-23).
+	if (ACataclysmPlayerCharacter* const Raised = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmPlayerCharacter>(Avatar()))
+	{
+		Raised->HoldTheSwingRaised(SecondsARowDelaysTheBlow());
 	}
 	World->GetTimerManager().SetTimer(
 		SwingTimer,
@@ -1770,6 +2073,30 @@ void UCataclysmSkillTemplate::EndAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
+	// A WEAPON THAT GLOWED FOR AS LONG AS THE SKILL LASTED COOLS NOW, however it ended. AND ONE HEATED FOR A BLOW THAT IS GIVEN UP.
+	// ONLY THE GLOW THIS USE LAID ITSELF: a trap's or a gadget's copy laid none, and another skill's may be on the weapon by now.
+	if (const FCataclysmSkillBodies::FWeaponHeat* Heat = WeaponGlow ? FCataclysmSkillBodies::WeaponHeatOf(LooksAs()) : nullptr;
+		Heat && (Heat->bForAsLongAsItLasts || (bWasCancelled && IsWaitingForTheSwingToConnect())))
+	{
+		if (const ACharacter* const Holder = Cast<ACharacter>(Avatar()))
+		{
+			FCataclysmSkillBodies::CoolWeapon(*Holder, WeaponGlow);
+		}
+	}
+	WeaponGlow = nullptr;
+	// AND WHAT SHOWED WHERE ITS BLOW WOULD FALL GOES WITH A BLOW THAT IS GIVEN UP. The blow itself ends it otherwise.
+	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
+	// AND THE BODY IS LET GO OF. A skill that ran its time out rises from its stance, if that was what the body was doing.
+	if (bHoldsAMovement)
+	{
+		bHoldsAMovement = false;
+		ACataclysmPlayerCharacter* const Holder = Cast<ACataclysmPlayerCharacter>(Avatar());
+		if (Holder && Holder->LetGoOfSkillMovement(LooksAs()) && !bWasCancelled)
+		{
+			MakeItsOwnMovement(ECataclysmMovementPart::End);
+		}
+	}
+
 	// A CANCELLED SKILL STRIKES NOTHING. That is one of the four things issue
 	// #1133 requires to still hold once damage moves later in time. Before that
 	// issue a refused skill could not deal damage because the refusal and the
@@ -1784,7 +2111,11 @@ void UCataclysmSkillTemplate::EndAbility(
 	// movement skill's press or a hit (ruled 2026-12-23). A use cast from elsewhere is no swing of the player's body.
 	UCataclysmAbilitySystemComponent* const Users = Cast<UCataclysmAbilitySystemComponent>(
 		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
-	if (Users && !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect())
+	// AND A USE ITS PLAYER HELD BACK (`HoldsItsBlowBack`): let go it has struck by now, broken off it never will.
+	const bool bASwingWaits = IsWaitingForTheSwingToConnect();
+	const bool bABlowWaits = bASwingWaits || bHoldsItsBlowBack;
+	bHoldsItsBlowBack = false;
+	if (Users && !bFreeRepeatHasOrigin && bABlowWaits)
 	{
 		if (!bWasCancelled)
 		{
@@ -1807,7 +2138,7 @@ void UCataclysmSkillTemplate::EndAbility(
 		else
 		{
 			Users->DropWhatFollowsTheUse();
-			if (TurnsItsPlayerToTheBlow())
+			if (bASwingWaits && TurnsItsPlayerToTheBlow())
 			{
 				CastChecked<ACataclysmPlayerCharacter>(Avatar())->BreakOffTheSwing();
 			}
@@ -1911,6 +2242,8 @@ void UCataclysmSkillTemplate::EndAbility(
 	// AND THE PLACE A USE WAS CAST FROM, ruled 2026-10-14. Only a one-use grant ever holds one, and it is removed as
 	// it ends; cleared all the same, so nothing that outlives the use can read it.
 	bFreeRepeatHasOrigin = false;
+	// AND THAT A FIGURE MADE IT, for the same reason.
+	bMadeByAFigure = false;
 	FreeRepeatFacing = FVector::ZeroVector;
 	FreeRepeatTimeShare = 1.0f;
 	// AND THE ACTOR IT WAS CAST FROM, ruled 2026-10-15, for the same reason.
@@ -3340,6 +3673,11 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 	{
 		UCataclysmCurseSpread* Mark = UCataclysmCurseSpread::MarkOn(Target, Self, Params.OnDeathRangeCm);
 
+		if (Mark)
+		{
+			Mark->LaidBy = this;
+		}
+
 		// AND WHAT A DEATH UNDER IT PAYS, WHEN THE ROW SAYS SO. Issue #2885, the Death draft's N6, slice DS3: the Sword's
 		// Death Warrant, "if it dies while the warrant holds, you gain 10 Fervour and the warrant passes to the nearest
 		// enemy within 10 meters". The curses this application laid are what "the warrant holds" asks about, so a
@@ -4419,6 +4757,11 @@ AActor* UCataclysmSkillTemplate::Avatar() const
 	return Info ? Info->AvatarActor.Get() : nullptr;
 }
 
+const ACataclysmMinion* UCataclysmSkillTemplate::CastingDevice() const
+{
+	return bFreeRepeatHasOrigin ? Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()) : nullptr;
+}
+
 bool UCataclysmSkillTemplate::ItsGadgetIsGone() const
 {
 	if (!bCastByASkillGadget)
@@ -4934,7 +5277,9 @@ FVector UCataclysmSkillTemplate::AimedPointWithin(float RangeCm) const
 	FVector Offset = FVector(Aim.X, Aim.Y, Origin.Z) - Origin;
 	if (Offset.IsNearlyZero())
 	{
-		return Origin + AimDirection() * RangeCm;
+		// A CAST GIVEN ITS PLACE AND AIMED AT THAT PLACE LANDS THERE (2026-12-23): a trap's, "centered on the triggering
+		// enemy", which came down a whole range past that enemy until then.
+		return bFreeRepeatHasOrigin ? Origin : Origin + AimDirection() * RangeCm;
 	}
 	if (Offset.SizeSquared() > RangeCm * RangeCm)
 	{
@@ -5742,18 +6087,30 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const float RowPullCm = bDisplacesNothing || GatherCm > 0.0f ? 0.0f : PullTowardAimCm();
 	const bool bRowPulls = RowPullCm > 0.0f || GatherCm > 0.0f;
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
+	TGuardValue<float> ThrownInstead(ThrowsThisBlowCm, bRowPulls || bDisplacesNothing ? 0.0f : ThrowsTheNearCm(Target));
 	if (GatherCm > 0.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
+		PullAndShowIt(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
 											  PullRules());
 	}
 	else if (bRowPulls)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
+		PullAndShowIt(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
 	}
-	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
+	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ThrowsThisBlowCm <= 0.0f
+			 && ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
+	}
+
+	// OR A NEAR ENEMY IS THROWN INSTEAD OF PULLED, FOR A ROW THAT SAYS SO (Beckon, 2026-12-23): toward the aim, as
+	// `ApplyKnockbackTo` knocks toward it, or straight away from where the use is cast with no aim to turn to.
+	if (ThrowsThisBlowCm > 0.0f)
+	{
+		const FVector Toward = KnockbackTowardAimDirection(Self, Target);
+		UCataclysmSkillEffects::ApplyKnockbackFrom(
+			Self, Target, Toward.IsNearlyZero() ? CastOrigin() : Target->GetActorLocation() - Toward * 100.0f,
+			ThrowsThisBlowCm);
 	}
 
 	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
@@ -5770,12 +6127,13 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// put it. TOWARD THE USER WHEREVER THE BLOW WAS CAST, a trap's blow and a gadget's copy included, because the sentence
 	// says "of you". AN ENEMY ALREADY THAT NEAR IS LEFT ALONE, to a centimetre: a pull of nought is the whole way
 	// (`ApplyPullFrom`), and one of a hair would stagger it and spend its displacement share on every swing.
-	const float PullToWithinCm = bRowPulls || bDisplacesNothing ? 0.0f : MeleePullToWithinCm();
+	const float PullToWithinCm =
+		bRowPulls || bDisplacesNothing || ThrowsThisBlowCm > 0.0f ? 0.0f : MeleePullToWithinCm();
 	const float TooFarCm = static_cast<float>(FVector::Dist2D(Self->GetActorLocation(), Target->GetActorLocation()))
 		- PullToWithinCm;
 	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
+		PullAndShowIt(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
 	}
 	else if (PullToWithinCm > 0.0f)
 	{
@@ -5827,7 +6185,8 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// records. A haul, a drag or a pull is something the blow carries, and an
 	// evaded blow carries nothing to its target.
 	const bool bPinned =
-		ApplyForcedMovementTo(Self, Target, Dealt, /*bDisplacementsReplaced=*/bRowPulls || bDisplacesNothing);
+		ApplyForcedMovementTo(Self, Target, Dealt,
+							  /*bDisplacementsReplaced=*/bRowPulls || bDisplacesNothing || ThrowsThisBlowCm > 0.0f);
 
 	// AND A KNOCKDOWN THIS CHARACTER CARRIES RATHER THAN THE ROW STATING
 	// ONE. Issue #45, for "Charge skills knock down enemies they hit for 1-2
@@ -5871,8 +6230,10 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	return bPinned;
 }
 
-bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical) const
+bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical,
+														const TOptional<FVector>& BurstsAt) const
 {
+	TGuardValue<TOptional<FVector>> Bursting(ItsShotBurstsAt, BurstsAt);
 	// THE HOLDS FIRST AND THE NAMED EFFECTS AFTER, the order a Strike keeps: `HitTargets` lays the first on each blow
 	// and `SwingOnce` the second once the blows are dealt, so a Shred never lowers the resistance its own blow met.
 	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
@@ -5883,6 +6244,12 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	if (Params.PullsNeighboursWithinCm > 0.0f && Target)
 	{
 		DrawTheNeighboursTo(Firer, Target, Target->GetActorLocation());
+	}
+
+	// AND THE SPEAR FLIES ON FROM IT WHEN IT DIES, WHEN A ROW SAYS SO (Anchor, 2026-12-23).
+	if (Target && (bPinned || UCataclysmSkillEffects::IsDead(Target) || AtNoHealth(Target)))
+	{
+		SendThePinOnFrom(Firer, Target);
 	}
 
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
@@ -5914,7 +6281,7 @@ int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor*
 	Rules.bCatchesOthers = Neighbours.Num() > 1;
 	for (AActor* Near : Neighbours)
 	{
-		if (UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
+		if (PullAndShowIt(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++Pulled;
 		}
@@ -6058,7 +6425,11 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 	// an enemy inside the 5 seconds that stun, knockdown and fear share.
 	if (Params.FearSeconds > 0.0f)
 	{
-		UCataclysmFear::ApplyFear(Self, Target, Params.FearSeconds, CastOrigin());
+		// OR TOWARD IT, FOR A ROW THAT TURNS THE FEAR ROUND (Dread Whisper, 2026-12-23): toward the user, who may walk on, unless
+		// the copy was cast from a place of its own.
+		const bool bDraws = FromWornRows(FearDrawsToItsUserStat) > 0.0f;
+		UCataclysmFear::ApplyFear(Self, Target, Params.FearSeconds, CastOrigin(), bDraws,
+								  bDraws && !bFreeRepeatHasOrigin ? Self : nullptr);
 	}
 
 	// AND THE EXECUTE, JUDGED ON WHAT THE BLOW LEFT (slice WS4a, `KillsBelowPercent`): the War Greatsword's Executioner's
@@ -6073,7 +6444,48 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 			Theirs,
 			UCataclysmEating::WouldEat(Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)), Target)
 				? Self : nullptr);
-		Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent);
+		const float Left = Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		const FVector Fell = Target->GetActorLocation();
+		if (Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Eaten, Fell, CastOrigin(), Target);
+			PassTheHealthLeftOn(Self, Target, Fell, Left);
+		}
+	}
+}
+
+const TCHAR* UCataclysmSkillTemplate::KillBelowPassesHealthWithinMetresStat =
+	TEXT("kill_below_passes_health_within_metres");
+const TCHAR* UCataclysmSkillTemplate::FearDrawsToItsUserStat = TEXT("fear_draws_to_its_user");
+
+void UCataclysmSkillTemplate::LengthenedByADeath(float Seconds, float MostSeconds)
+{
+	// EACH ACTIVATION ITS OWN COUNT, which `CommitAndBegin` starts.
+	const float Adds = FMath::Min(Seconds, MostSeconds - SecondsAddedByDeaths);
+	if (Adds > KINDA_SMALL_NUMBER)
+	{
+		SecondsAddedByDeaths += Adds;
+		LengthenWhatIsLeft(Adds);
+	}
+}
+
+void UCataclysmSkillTemplate::PassTheHealthLeftOn(AActor* Self, const AActor* Killed, const FVector& Where, float Health) const
+{
+	const float WithinCm = FromWornRows(KillBelowPassesHealthWithinMetresStat) * 100.0f;
+	if (WithinCm <= 0.0f || Health <= 0.0f)
+	{
+		return;
+	}
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Where, WithinCm))
+	{
+		if (Near == Killed || !IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
+		{
+			continue;
+		}
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::NotAHit(FName(*SkillName));
+		Delivery.Skill = this;
+		UCataclysmSkillEffects::ApplyDirectDamage(Self, Near, Health, Delivery);
+		return;
 	}
 }
 
@@ -6281,7 +6693,8 @@ bool UCataclysmSkillTemplate::WasThrownIntoThisUse(const AActor* Enemy) const
 
 void UCataclysmSkillTemplate::NoteThrownIntoOthersTargets(const TArray<AActor*>& Targets) const
 {
-	if (Params.KnockbackCm <= 0.0f || ThrowsIntoOthersPercent() <= 0.0f)
+	if ((Params.KnockbackCm <= 0.0f && FromWornRows(StrikeThrowsTheNearMetresStat) <= 0.0f)
+		|| ThrowsIntoOthersPercent() <= 0.0f)
 	{
 		return;
 	}
@@ -6369,7 +6782,7 @@ TArray<AActor*> UCataclysmSkillTemplate::EnemiesAMoveLandedOn(const AActor* Self
 void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, const FVector& ThrownFrom, float Sent) const
 {
 	const float Percent = ThrowsIntoOthersPercent();
-	if (Percent <= 0.0f || Params.KnockbackCm <= 0.0f || Sent <= 0.0f || !IsValid(Self) || !IsValid(Thrown))
+	if (Percent <= 0.0f || KnockbackOfThisBlowCm() <= 0.0f || Sent <= 0.0f || !IsValid(Self) || !IsValid(Thrown))
 	{
 		return;
 	}
@@ -6442,7 +6855,7 @@ void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, cons
 			// that body stood as the two met. Through the one knockback every shove goes through, so immunity, resistance
 			// and the five-second halving all apply.
 			const FVector OtherFrom = Other->GetActorLocation();
-			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], Params.KnockbackCm))
+			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], KnockbackOfThisBlowCm()))
 			{
 				Moved.Add(FThrownBody{Other, OtherFrom});
 			}
@@ -6520,6 +6933,184 @@ FCataclysmPullRules UCataclysmSkillTemplate::PullRules() const
 	return Rules;
 }
 
+float UCataclysmSkillTemplate::FromWornRows(const TCHAR* Stat) const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), SkillTags, 0.0f)) : 0.0f;
+}
+
+float UCataclysmSkillTemplate::AreaFromWornRowsCm(const TCHAR* Stat) const
+{
+	return FCataclysmRowAreas::GrownCm(FName(Stat), FromWornRows(Stat) * 100.0f, *this);
+}
+
+FCataclysmHitDelivery UCataclysmSkillTemplate::LaterBlowOfThisUse(bool bWithWhatItBought) const
+{
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::Area();
+	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
+	Delivery.IncreasedDamageBoughtPercent = bWithWhatItBought ? BoughtByTheLastStrike : 0.0f;
+	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
+	Delivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
+	Delivery.bStruckFromAPoint = StartsElsewhere();
+	Delivery.StruckFromPoint = CastOrigin();
+	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber;
+	Delivery.CastBy = FreeRepeatCastBy;
+	return Delivery;
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::DragToward(const FVector& Toward, float WithinCm, float MostCm,
+													bool bBeforeTheStrike,
+													TFunctionRef<bool(const AActor*)> LeavesOut,
+													bool bOutsideTheHalving) const
+{
+	return DragTowardFor(Avatar(), Toward, WithinCm, MostCm, bBeforeTheStrike, LeavesOut, bOutsideTheHalving);
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm,
+													   bool bBeforeTheStrike,
+													   TFunctionRef<bool(const AActor*)> LeavesOut,
+													   bool bOutsideTheHalving)
+{
+	TArray<AActor*> Dragged;
+	if (!Self || WithinCm <= 0.0f)
+	{
+		return Dragged;
+	}
+	Dragged = UCataclysmTargeting::FindEnemiesInSphere(Self->GetWorld(), Self, Toward, WithinCm);
+	Dragged.RemoveAll([&LeavesOut](const AActor* Each) { return !IsValid(Each) || LeavesOut(Each); });
+
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = bBeforeTheStrike;
+	Rules.bOutsideTheHalving = bOutsideTheHalving;
+	Rules.bCatchesOthers = Dragged.Num() > 1;
+	for (AActor* Each : Dragged)
+	{
+		// A PULL CAN KILL, through what the Singularity's tree makes a move deal, so each is asked again.
+		if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Toward, MostCm, Rules);
+		}
+	}
+	return Dragged;
+}
+
+const TCHAR* UCataclysmSkillTemplate::GroundDrawsMetresPerSecondStat = TEXT("ground_draws_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::StrikeOwnGroundWidensMetresStat = TEXT("strike_own_ground_widens_metres");
+const TCHAR* UCataclysmSkillTemplate::StrikeOwnGroundWidestMetresStat = TEXT("strike_own_ground_widest_metres");
+const TCHAR* UCataclysmSkillTemplate::GroundFollowsAimStat = TEXT("ground_follows_aim_metres_per_second");
+const TCHAR* UCataclysmSkillTemplate::GroundClosesWithinMetresStat = TEXT("ground_closes_within_metres");
+const TCHAR* UCataclysmSkillTemplate::GroundClosesPercentStat = TEXT("ground_closes_percent");
+const TCHAR* UCataclysmSkillTemplate::PinFliesOnWithinMetresStat = TEXT("pin_flies_on_within_metres");
+const TCHAR* UCataclysmSkillTemplate::PinFliesOnTimesStat = TEXT("pin_flies_on_times");
+const TCHAR* UCataclysmSkillTemplate::StrikeThrowsTheNearWithinMetresStat = TEXT("strike_throws_the_near_within_metres");
+const TCHAR* UCataclysmSkillTemplate::StrikeThrowsTheNearMetresStat = TEXT("strike_throws_the_near_metres");
+const TCHAR* UCataclysmSkillTemplate::PullsToWhereItBurstsStat = TEXT("pulls_to_where_it_bursts");
+const TCHAR* UCataclysmSkillTemplate::PullsToItsUserStat = TEXT("pulls_to_its_user");
+const TCHAR* UCataclysmSkillTemplate::LeavesAHoleSecondsStat = TEXT("leaves_a_hole_seconds");
+const TCHAR* UCataclysmSkillTemplate::HoleDrawsWithinMetresStat = TEXT("hole_draws_within_metres");
+const TCHAR* UCataclysmSkillTemplate::HoleDrawsMetresPerSecondStat = TEXT("hole_draws_metres_per_second");
+
+float UCataclysmSkillTemplate::OwnGroundWidensToCm(const FVector& Start, const FVector& End, float LaidCm) const
+{
+	const float EachUseCm = AreaFromWornRowsCm(StrikeOwnGroundWidensMetresStat);
+	const float WidestCm = AreaFromWornRowsCm(StrikeOwnGroundWidestMetresStat);
+	if (EachUseCm <= 0.0f || WidestCm <= 0.0f || !Params.LeavesGround())
+	{
+		return 0.0f;
+	}
+	const ACataclysmGroundZone* const Earlier = ACataclysmGroundZone::LiveZoneToMergeInto(
+		Avatar(), MergeKeyFor(OwnGroundSource), Start, End, LayingForOneCast.Get());
+	if (!Earlier)
+	{
+		return 0.0f;
+	}
+	return FMath::Max3(Earlier->RadiusCm, FMath::Min(Earlier->RadiusCm + EachUseCm, WidestCm),
+					   LaidCm * ACataclysmGroundZone::RadiusScaleAfterMerges(Earlier->MergesTaken + 1));
+}
+
+float UCataclysmSkillTemplate::ThrowsTheNearCm(const AActor* Target) const
+{
+	const float WithinCm = FromWornRows(StrikeThrowsTheNearWithinMetresStat) * 100.0f;
+	// TO ITS NEAR EDGE, as a strike from the player's own body reaches.
+	return Target && WithinCm > 0.0f
+			&& FVector::Dist2D(CastOrigin(), Target->GetActorLocation()) - UCataclysmTargeting::BodyRadiusOf(Target) <= WithinCm
+		? FromWornRows(StrikeThrowsTheNearMetresStat) * 100.0f
+		: 0.0f;
+}
+
+namespace
+{
+	/** A spear that holds an enemy and flies on when that enemy dies: `UCataclysmSkillTemplate::PinFliesOnWithinMetresStat`. */
+	struct FPinThatFliesOn
+	{
+		TWeakObjectPtr<AActor> Thrower;
+		TWeakObjectPtr<AActor> Held;
+		FVector At = FVector::ZeroVector;
+		float WithinCm = 0.0f;
+		float Seconds = 0.0f;
+		int32 Left = 0;
+
+		/** False once it holds nobody and flies on no more. */
+		bool FliesOnAfterADeath()
+		{
+			AActor* const By = Thrower.Get();
+			// ONLY FROM ONE SEEN DEAD: one that is no more, without a death seen, was taken away and not killed.
+			const AActor* const Now = Held.Get(/*bEvenIfPendingKill=*/true);
+			if (Now && !UCataclysmSkillEffects::IsDead(Now) && !UCataclysmSkillTemplate::AtNoHealth(Now))
+			{
+				At = Now->GetActorLocation();
+				return By && UCataclysmSkillEffects::IsPinned(Now);
+			}
+			if (!Now || !By || Left <= 0 || UCataclysmSkillEffects::IsDead(By))
+			{
+				return false;
+			}
+			--Left;
+			for (AActor* Next : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, At, WithinCm))
+			{
+				if (IsValid(Next) && Next != Now && !UCataclysmSkillEffects::IsDead(Next)
+					&& !UCataclysmSkillTemplate::AtNoHealth(Next) && UCataclysmSkillEffects::ApplyPin(By, Next, Seconds))
+				{
+					Held = Next;
+					At = Next->GetActorLocation();
+					return true;
+				}
+			}
+			return false;
+		}
+	};
+}
+
+void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
+{
+	UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self);
+	UWorld* World = Self ? Self->GetWorld() : nullptr;
+	const TSharedRef<FPinThatFliesOn> Pin = MakeShared<FPinThatFliesOn>();
+	Pin->WithinCm = FromWornRows(PinFliesOnWithinMetresStat) * 100.0f;
+	Pin->Left = FMath::RoundToInt(FromWornRows(PinFliesOnTimesStat));
+	Pin->Seconds = Params.ForcedMovementDuration;
+	if (!Mine || !World || !Held || Pin->WithinCm <= 0.0f || Pin->Left <= 0)
+	{
+		return;
+	}
+	Pin->Thrower = Self;
+	Pin->Held = Held;
+	Pin->At = Held->GetActorLocation();
+	constexpr float AskedEverySeconds = 0.05f;
+	FCataclysmUntilOver::Ask(*Mine, *World, AskedEverySeconds, [Pin]() { return Pin->FliesOnAfterADeath(); });
+}
+
+ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const
+{
+	// `SpawnPull` REFUSES A FIGURE OF NOUGHT, which is what each is with no row.
+	return ACataclysmGroundZone::SpawnPull(Avatar(), Where, AreaFromWornRowsCm(HoleDrawsWithinMetresStat),
+										   FromWornRows(LeavesAHoleSecondsStat),
+										   FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f, /*bSeen=*/true);
+}
+
 TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
 {
 	AActor* Self = Avatar();
@@ -6537,7 +7128,7 @@ TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVecto
 	const FVector There = Heaviest->GetActorLocation();
 	for (AActor* Each : Caught)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
+		PullAndShowIt(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
 	}
 	bPulledFirst = true;
 	return There;
@@ -6579,9 +7170,21 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		Rules.bStaysAPull = PullsBeforeItStrikes();
 		Rules.bCarriedAlong = Names(TEXT("Drag"));
 
+		// TWO ROWS OF THE VOID'S ENCHANTMENTS SAY WHERE FIRST (2026-12-23), before every point the skill has of its own.
+		// DARK STAR'S, TO THE MIDDLE OF ITS BURST, the whole way (`PullsToWhereItBurstsStat`). SET ONLY FOR A BURST THAT PULLS
+		// THERE, so a star thrown with the row keeps it when the row is taken off before it bursts.
+		if (ItsShotBurstsAt.IsSet())
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, ItsShotBurstsAt.GetValue(), /*DistanceCm=*/0.0f, Rules);
+		}
+		// AND SNATCH'S, TO WHERE THE USE IS CAST FROM (`PullsToItsUserStat`).
+		else if (Params.bPullsToLandingPoint && FromWornRows(PullsToItsUserStat) > 0.0f)
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(), Params.ForcedMovementDistanceCm, Rules);
+		}
 		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
 		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
-		if (PullsThisUseToward.IsSet())
+		else if (PullsThisUseToward.IsSet())
 		{
 			UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Target->GetRootComponent());
 			const bool bIgnoredAlready = Body && Body->GetMoveIgnoreActors().Contains(Self);
@@ -6589,7 +7192,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 			{
 				Body->IgnoreActorWhenMoving(Self, true);
 			}
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
+			PullAndShowIt(Self, Target, PullsThisUseToward.GetValue(),
 												  Params.ForcedMovementDistanceCm, Rules);
 			if (Body && !bIgnoredAlready)
 			{
@@ -6604,7 +7207,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		// that starts from a minion hauls it to the minion (Gathering Dark, 2026-12-21).
 		else if (Params.bPullsToLandingPoint)
 		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
+			PullAndShowIt(Self, Target, PullTowardAimPoint(),
 												  Params.ForcedMovementDistanceCm, Rules);
 		}
 		else
@@ -6615,7 +7218,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 			{
 				Carried->SetMovesThroughHostiles(true);
 			}
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
+			PullAndShowIt(Self, Target, CastOrigin(),
 												  Params.ForcedMovementDistanceCm, Rules);
 			if (Carried)
 			{
@@ -6637,8 +7240,11 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 
 	if (!bDisplacementsReplaced && Names(TEXT("Launch")))
 	{
-		UCataclysmSkillEffects::ApplyLaunch(Self, Target,
-											Params.ForcedMovementDistanceCm);
+		if (UCataclysmSkillEffects::ApplyLaunch(Self, Target, Params.ForcedMovementDistanceCm)
+			&& ACataclysmTerrain::KindFromCell(Params.Terrain) == ECataclysmTerrainKind::Wall)
+		{
+			ThrownByThisBlow.AddUnique(Target);
+		}
 	}
 
 	// THEN THE HOLDS. A knockdown is checked against all three anti-stun-lock
@@ -7108,7 +7714,7 @@ FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FCataclysmStrikeRea
 	}
 	const bool bCollapses = bCollapseIsDue;
 	bCollapseIsDue = false;
-	return UCataclysmAreaStrikes::Gather(Avatar(), Reach, bCollapses, StrikesHalfAsWide());
+	return UCataclysmAreaStrikes::Gather(Avatar(), Reach, bCollapses, StrikesHalfAsWide(), TypeItsEffectsAreDrawnAs());
 }
 
 FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FVector& Centre)
@@ -7182,6 +7788,9 @@ void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area
 	TGuardValue<bool> NotPulledYet(bPulledFirst, false);
 	TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
 										   PullsBeforeItStrikes() ? TOptional<FVector>(Centre) : PullsThisUseToward);
+	// AND A BURST THAT PULLS TO ITS OWN CENTRE PULLS TO THIS ONE'S (Dark Star's enchantment, 2026-12-23).
+	TGuardValue<TOptional<FVector>> Bursting(
+		ItsShotBurstsAt, FromWornRows(PullsToWhereItBurstsStat) > 0.0f ? TOptional<FVector>(Centre) : ItsShotBurstsAt);
 
 	// AN ATTACK OF ITS OWN, which counts whom it strikes together, AT NO LESS THAN THE FIRST BOUGHT: Berserking emptied the bar
 	// on that one, and both are the same use.
@@ -7192,15 +7801,27 @@ void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area
 	{
 		EndAttack();
 	}
+	TArray<AActor*> Landed;
 	for (AActor* Each : Found)
 	{
 		if (IsValid(Each) && BlowLandedOn(Each))
 		{
-			ApplyNamedEffectsTo(Each);
+			Landed.Add(Each);
 		}
 	}
-	UCataclysmStrikeEffect::PlayAt(Self, Centre, FVector::ForwardVector,
-								   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), Area.RadiusCm);
+	for (AActor* Each : Landed)
+	{
+		ApplyNamedEffectsTo(Each);
+	}
+	if (DrawTheStrikeAt(Centre, Area.RadiusCm))
+	{
+		DrawOnTheStruck(Landed, Centre);
+	}
+	else
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Centre, FVector::ForwardVector,
+									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), Area.RadiusCm);
+	}
 	EvadedLastBlow = EvadedBefore;
 }
 
@@ -7323,6 +7944,8 @@ namespace
 			if (Zone->GetOwner() == Self && !Zone->bLastsTheFloor && !Zone->bIsNotAPersistentArea
 				&& !(SparesCast && Zone->OneCastsSweeps.Get() == SparesCast))
 			{
+				// IT ENDS, SO IT CLOSES, for ground a row gives an end of its own (Gravity Well, 2026-12-23).
+				Zone->ClosesNow();
 				Zone->Destroy();
 			}
 		}
@@ -7373,8 +7996,9 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	// node saying "+15% area of effect" has no reason to widen a patch of fire
 	// and leave a thicket of spears the size the sheet wrote.
 	//
-	// A WALL IS NOT WIDENED BY IT, because its size is a length rather than a
-	// radius and its two ends are handed in already. `ACataclysmTerrain::Spawn`
+	// A WALL IS NOT WIDENED BY IT HERE, because its size is a length rather than a
+	// radius and its two ends are handed in already: Upthrust's caller has lengthened
+	// its ridge by it, and Shield Wall, which carries no area tag, has not. `ACataclysmTerrain::Spawn`
 	// reads the length off those ends and ignores the size for a wall.
 	//
 	// AND NARROWED FOR A CRACK by the share its caller passes (DEM-HAM-P-3, 2026-12-12); 1 for every other caller.
@@ -7411,10 +8035,18 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 
 	if (Terrain)
 	{
+		// WHOM THE BLOW THREW UP COMES DOWN BESIDE THE WALL, never on it (ruled 2026-12-23).
+		Terrain->SetBesideTheWall(ThrownByThisBlow);
+		// THE DUST RUNS AS FAR AS THE BLOW STRIKES, further than the ground breaks for a longer melee reach (the coordinating
+		// session's ruling of 2026-12-23). NOT FOR A SHARE OF THE TERRAIN: each of three bowls is struck as wide as it is.
+		const bool bUnderTheWholeBlow = SizeFraction == 1.0f
+			&& (Kind == ECataclysmTerrainKind::Pit || Kind == ECataclysmTerrainKind::Wall);
+		Terrain->WearTheLookOf(LooksAs(), TypeItsEffectsAreDrawnAs(), bUnderTheWholeBlow ? ScaledRadiusCm() : 0.0f, StrikesHalfAsWide());
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("'%s' left %s terrain for %.1fs."),
 			*SkillName, *Params.Terrain, Lasts);
 	}
+	ThrownByThisBlow.Reset();
 
 	return Terrain;
 }
@@ -7453,8 +8085,14 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 		return nullptr;
 	}
 
-	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
-						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	ACataclysmGroundZone* const Zone = LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
+													  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+	// AND WHAT THE BLOW DID TO THE FLOOR UNDER IT: slag or a pool of lava, for a skill that has a look for it.
+	if (Zone && Avatar())
+	{
+		ACataclysmGroundLook::OpenUnder(*Avatar(), LooksAs(), *Zone, CastOrigin(), TypeItsEffectsAreDrawnAs());
+	}
+	return Zone;
 }
 
 void UCataclysmSkillTemplate::LeaveGroundAlongPath(const TArray<FVector>& Path)
@@ -7566,8 +8204,16 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 
 	// THE ROW'S ZONE STAT IS ITS SOURCE in the merge key, so a skill under both zone rows keeps two kinds of zone
 	// that never merge into each other. Ruled 2026-12-06.
-	return LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
-						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+	ACataclysmGroundZone* const Zone =
+		LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
+					   RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+	// SHOWN AS THE SKILL'S OWN LOOK FOR IT, AS WIDE AS IT IS: one merged into an earlier patch has grown by now.
+	if (Zone && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
+	{
+		Zone->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind,
+														   Zone->GetActorLocation(), Zone->RadiusCm));
+	}
+	return Zone;
 }
 
 const TCHAR* UCataclysmSkillTemplate::TrapBurningPatchSecondsStat = TEXT("trap_burning_patch_seconds");
@@ -7716,6 +8362,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 						* KeptUnderTheCurse;
 	PricedForTheGadget.End();
 
+	// AND HOW WIDE IT BECOMES WHERE A ROW WIDENS THE PATCH IT MERGES INTO (Dent, 2026-12-23), asked while that patch stands.
+	const float WidensToCm = bTheSkillsOwnGround ? OwnGroundWidensToCm(Start, End, RadiusCm) : 0.0f;
+
 	ACataclysmGroundZone* Zone = LeaveAZoneFor(
 		Self, Start, End, RadiusCm, Seconds, PerTick * TrapsPartOfTheTick, SkillTags,
 		// A ROW'S ZONE IS HANDED THE SKILL'S DAMAGE TYPE BY NAME. Ruled 2026-10-06. A skill's own ground is
@@ -7785,9 +8434,50 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		// AND IT DRAWS WHOEVER STANDS IN IT TOWARD ITS CENTRE, for a row stating `GroundPullSpeed`: the Void Staff's
 		// Gravity Well, 2026-12-21. ONLY THE SKILL'S OWN GROUND, as the two above. Merged casts carry nothing over: the
 		// newest patch is the one left standing, and it is this one.
-		if (bTheSkillsOwnGround && Params.GroundPullCmPerSecond > 0.0f)
+		// AND WHAT A ROW ADDS TO THAT (`GroundDrawsMetresPerSecondStat`, Dent, 2026-12-23).
+		const float DrawsCmPerSecond =
+			Params.GroundPullCmPerSecond + FromWornRows(GroundDrawsMetresPerSecondStat) * 100.0f;
+		if (bTheSkillsOwnGround && DrawsCmPerSecond > 0.0f)
 		{
-			Zone->PullEnemiesAt(Params.GroundPullCmPerSecond);
+			Zone->PullEnemiesAt(DrawsCmPerSecond);
+		}
+
+		// AND WHAT THREE MORE ROWS OF THE VOID'S ENCHANTMENTS GIVE THE SKILL'S OWN GROUND (2026-12-23): it is wider, it follows
+		// the aim, and it closes as it ends.
+		if (bTheSkillsOwnGround)
+		{
+			Zone->WidenTo(WidensToCm);
+			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
+			{
+				Zone->FollowTheAimAt(FollowsCm, ScaledRangeCm());
+			}
+			const float ClosesCm = AreaFromWornRowsCm(GroundClosesWithinMetresStat);
+			const float ClosesPercent = FromWornRows(GroundClosesPercentStat);
+			if (ClosesCm > 0.0f && ClosesPercent > 0.0f)
+			{
+				// WITH THE FIGURES OF THIS USE, since the skill has long ended, or gone, when its ground does.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::Area();
+				Delivery.CritChancePercent = CritChancePercent;
+				Delivery.Skill = this;
+				Delivery.UseNumber = UseNumber;
+				Delivery.CastBy = FreeRepeatCastBy;
+				Zone->AsItEnds = [Caster = TWeakObjectPtr<AActor>(Self), Tags = SkillTags, Delivery, ClosesCm,
+								  ClosesPercent](const FVector& Middle)
+				{
+					AActor* const By = Caster.Get();
+					if (!By || UCataclysmSkillEffects::IsDead(By))
+					{
+						return;
+					}
+					for (AActor* Each : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, Middle, ClosesCm))
+					{
+						if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+						{
+							UCataclysmSkillEffects::ApplyHit(By, Each, ClosesPercent, Tags, Delivery);
+						}
+					}
+				};
+			}
 		}
 
 		// AND IT LAYS THE AILMENT THE ROW NAMES FOR ITS GROUND, on whoever stands in it, each sweep, through the zone's

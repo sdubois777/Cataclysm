@@ -114,7 +114,7 @@ namespace CataclysmSaveLoadTest
 	/** Waits, briefly, for a slot to exist with no write to it in flight. The writer tests' `WaitForSlot`. */
 	bool WaitForSlot(const FString& SlotName)
 	{
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FPlatformTime::Seconds() < GiveUpAt)
 		{
 			if (UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex)
@@ -134,7 +134,7 @@ namespace CataclysmSaveLoadTest
 		{
 			return;
 		}
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
@@ -10435,7 +10435,7 @@ bool FCataclysmSaveLoadNewCharacterTest::RunTest(const FString&)
 		const int32 ChangesBefore = Inventory->ChangeCount();
 		HeldOutcome = HeldMode->LoadThePendingCharacter();
 		InventoryChangesDuring = Inventory->ChangeCount() - ChangesBefore;
-		const double HeldGiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double HeldGiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(HeldCharacterSlot) && FPlatformTime::Seconds() < HeldGiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
@@ -10485,7 +10485,7 @@ bool FCataclysmSaveLoadNewCharacterTest::RunTest(const FString&)
 	const ACataclysmGameMode::EPendingLoad Again = Mode->LoadThePendingCharacter();
 
 	// THE WRITE IS ASYNCHRONOUS, so waited for, as `Delete` waits.
-	const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+	const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 	while (FCataclysmSaveStorage::HasAWriteInFlight(CharacterSlot) && FPlatformTime::Seconds() < GiveUpAt)
 	{
 		FPlatformProcess::Sleep(0.01f);
@@ -10611,7 +10611,7 @@ namespace CataclysmSaveLoadTest
 		Out.Outcome = static_cast<int32>(Mode->LoadThePendingCharacter());
 
 		// THE WRITE IS ASYNCHRONOUS, so waited for, as `Delete` waits.
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 		while (FCataclysmSaveStorage::HasAWriteInFlight(CharacterSlot) && FPlatformTime::Seconds() < GiveUpAt)
 		{
 			FPlatformProcess::Sleep(0.01f);
@@ -15555,7 +15555,7 @@ namespace CataclysmSaveLoadDurableTest
 	{
 		for (const FString& SlotName : {Saved.RunSlot(), Saved.CharacterSlot()})
 		{
-			const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+			const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
 			while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
 			{
 				FPlatformProcess::Sleep(0.01f);

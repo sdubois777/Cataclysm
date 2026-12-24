@@ -9,3 +9,6 @@ openpyxl==3.1.5
 # The crafting screen's comparison with its approved mocks, tools/compare_crafting_mocks.py:
 # it reads and writes PNG images. docs/DECISIONS.md, 2026-12-17.
 Pillow==12.2.0
+
+# tools/ground_pictures.py and its test, which make and check the height pictures of broken ground.
+numpy==2.3.2

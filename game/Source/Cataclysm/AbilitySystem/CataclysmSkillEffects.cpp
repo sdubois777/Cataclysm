@@ -1726,7 +1726,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		if (UCataclysmAbilitySystemComponent* Holder =
 				Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			Sent += Holder->SpendStoredAbsorbedDamage(Damage);
+			Sent += Holder->SpendStoredAbsorbedDamage(Damage, Target);
 		}
 	}
 
@@ -4794,7 +4794,11 @@ bool UCataclysmSkillEffects::CannotAct(const AActor* Actor)
 	//
 	// A PIN IS NOT HERE. It stops movement and leaves everything else, which is
 	// the whole difference between the two groups.
-	return IsStunned(Actor) || IsKnockedDown(Actor);
+	//
+	// NOR CAN ONE HELD UNDER THE FLOOR, out of sight and out of reach (Dragged Under's skill enchantment, 2026-12-23).
+	const UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return IsStunned(Actor) || IsKnockedDown(Actor) || (Theirs && Theirs->HeldUnderTheFloorBy.IsValid());
 }
 
 bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
@@ -5735,6 +5739,8 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// INERT FOR EVERY CREATURE CARRYING NO SPREADING CURSE, which is all of them
 	// but the targets of one Anathema: it costs a component lookup.
 	UCataclysmCurseSpread::SpreadFromDying(Actor);
+	// AND ONE SKILL'S OWN CURSE, WHEN A WORN ROW PASSES IT ON (Unmaking, 2026-12-23), at the same moment for the same reasons.
+	UCataclysmCursePassedOn::PassFromDying(Actor);
 
 	// AND A WEAPON LEFT IN IT TEARS FREE, for the same reasons and at the same
 	// moment. The Axe's Harrower: "when that enemy dies it tears free and

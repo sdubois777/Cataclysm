@@ -31,7 +31,8 @@ class CATACLYSM_API ACataclysmEnemyCharacter : public ACataclysmCharacterBase
 	GENERATED_BODY()
 
 public:
-	ACataclysmEnemyCharacter();
+	/** Its movement is a `UCataclysmCreatureMovement`, which keeps the ground it found while it stands still. */
+	ACataclysmEnemyCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
@@ -1938,9 +1939,17 @@ public:
 	/** `SpeedMultiplier`'s factors, with the wraith's given, so the list is written once. Issue #2793. */
 	float SpeedMultiplierWithWraithFactor(float WraithFactor) const
 	{
-		return CommanderMultiplier() * DrumsOfWarMultiplier() * CrippleMultiplier() * WraithFactor
-			* GroundDownMultiplier() * AilmentSlowMultiplier();
+		return SpeedRaisesWithWraithFactor(WraithFactor) * SpeedSlows();
 	}
+
+	/** Those of them that make it FASTER, never below 1. An immunity to slows leaves every one of them. */
+	float SpeedRaisesWithWraithFactor(float WraithFactor) const
+	{
+		return CommanderMultiplier() * DrumsOfWarMultiplier() * WraithFactor;
+	}
+
+	/** Those of them that make it SLOWER, never above 1. An immunity to slows drops every one of them from its walk. */
+	float SpeedSlows() const { return CrippleMultiplier() * GroundDownMultiplier() * AilmentSlowMultiplier(); }
 
 	/**
 	 * What rides on the ailments it carries takes off BOTH its speeds. Issue
@@ -1963,8 +1972,9 @@ public:
 	/**
 	 * What its walk is multiplied by: `WalkSpeedMultiplier` and `AilmentWalkMultiplier`, and what an aura holds on it
 	 * (War's Blood and Iron: an enemy's movement 15% slower, an ally's 15% faster). AN ACTOR IMMUNE TO SLOW IGNORES EVERY
-	 * MOVEMENT REDUCTION, the coordinating session's ruling of 2026-11-25: Cripple, Ground Down, an ailment's slows and
-	 * an aura's slow are dropped, and a commander's pace and the Vengeful Wraiths rule's, which are not slows, are kept.
+	 * MOVEMENT REDUCTION, the coordinating session's ruling of 2026-11-25, AND NOTHING ELSE, its ruling of 2026-12-23: an
+	 * immunity takes away only what makes slower, and every raise stays (`SpeedRaisesWithWraithFactor`, `SpeedSlows`). Until
+	 * then Drums of War's 50% was dropped with the slows.
 	 * The one place both walk writers (this class's `RefreshWalkSpeed` and the Brute's) ask.
 	 */
 	float WalkSpeedMultiplierWithSlows() const;
@@ -2018,6 +2028,13 @@ public:
 	 * changes nothing.
 	 */
 	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
+
+	/**
+	 * Whether this creature, no Boss, has now fallen below half of its health for the first time a Feeding Dark noted
+	 * (`UCataclysmAuraSkill::AuraPaysBelowHalfHealthPercentStat`, 2026-12-23). True once and never again, whatever it heals: the
+	 * lowest share noted is the same one a Boss's losses are kept in, and is saved with the creature.
+	 */
+	bool NoteFellBelowHalfForFeedingDark(float HealthPercentNow);
 
 	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
 	float LowestHealthNotedForFeedingDark = 100.0f;

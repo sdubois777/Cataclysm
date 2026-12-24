@@ -2851,6 +2851,12 @@ def enchantments(book, negative: bool) -> list[dict]:
         kind = "Negative" if negative else "Positive"
         rolls_down = clean(raw[first + 4]) if len(raw) > first + 4 else ""
         set_cell = raw[set_column] if len(raw) > set_column else None
+        # A DRAWBACK HAS NO SUCH MARK: the column is the benefits' alone.
+        look_cell = raw[LOOK_COLUMN] if not negative and len(raw) > LOOK_COLUMN else None
+        # NOR HAS A SET'S BENEFIT: a set's drop gives it without asking the mark, so the mark would keep it from nobody.
+        if waits_for_its_look(look_cell, index) == "True" and set_number(set_cell, index) != "0":
+            raise DataError(f"Enchantments row {index}: it waits for its look and has set number {set_cell!r}. A set's "
+                            f"drop does not ask for the mark, so take one of the two out.")
         out.append({"Name": row_name(kind, text[:48]),
                     "Effect": text,
                     "EnchantmentType": clean(raw[first + 1]),
@@ -2860,7 +2866,8 @@ def enchantments(book, negative: bool) -> list[dict]:
                     "RollsDown": ",".join(
                         str(place) for place in
                         sorted(ranges_rolling_down(rolls_down, text, index))),
-                    "SetId": set_number(set_cell, index)})
+                    "SetId": set_number(set_cell, index),
+                    "WaitsForItsLook": waits_for_its_look(look_cell, index)})
     return unique(out, f"Enchantments ({'negative' if negative else 'positive'})")
 
 
@@ -2868,6 +2875,20 @@ def enchantments(book, negative: bool) -> list[dict]:
 #: the drawbacks. Issue #1443.
 SET_COLUMN_POSITIVE = 10
 SET_COLUMN_NEGATIVE = 11
+
+#: WHETHER A BENEFIT WAITS FOR ITS LOOK, column M, ruled by the coordinating session 2026-12-23: `yes` for one whose picture
+#: is not in the game yet, which no drop, no lesson and no forge then offers (`FCataclysmEnchantmentRow::WaitsForItsLook`).
+LOOK_COLUMN = 12
+
+
+def waits_for_its_look(cell, index: int) -> str:
+    """That cell as the table carries it: True for `yes`, False for an empty one, and nothing else is accepted, so a
+    mark typed another way does not let a row through."""
+    if cell is None or (isinstance(cell, str) and not cell.strip()):
+        return "False"
+    if cell != "yes":
+        raise DataError(f"Enchantments row {index}: Waits For Its Look is {cell!r}. Write yes, or leave it empty.")
+    return "True"
 
 
 def set_number(cell, index: int) -> str:
@@ -18235,6 +18256,127 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "flicker_arrives_nearest_aim": CodeBuiltStat(exactly=1.0),
     "buff_held_as_aura": CodeBuiltStat(exactly=1.0),
     "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
+    # The Void's second batch, 2026-12-23 (VOI-FST-H-2, VOI-FST-U-1, VOI-STF-H-1, VOI-HAM-P-1, VOI-HAM-S-1).
+    "strike_drags_the_splintered_within_metres": CodeBuiltStat(above=0.0),
+    "strike_drags_the_splintered_metres": CodeBuiltStat(above=0.0),
+    "strike_drags_its_target_from_metres": CodeBuiltStat(above=0.0),
+    "projectile_drags_first_within_metres": CodeBuiltStat(above=0.0),
+    "buff_end_drags_within_metres": CodeBuiltStat(above=0.0),
+    "buff_end_knocks_down_seconds": CodeBuiltStat(above=0.0),
+    "ground_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-GS-U-1.
+    "leaves_a_hole_seconds": CodeBuiltStat(above=0.0),
+    "hole_draws_within_metres": CodeBuiltStat(above=0.0),
+    "hole_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-GS-S-1, VOI-WHP-S-1 and VOI-SPR-M-1.
+    "pulls_to_where_it_bursts": CodeBuiltStat(exactly=1.0),
+    "pulls_to_its_user": CodeBuiltStat(exactly=1.0),
+    "pulls_to_its_arrival": CodeBuiltStat(exactly=1.0),
+    # And VOI-GS-S-2, with the two of a hole above.
+    "hangs_before_it_bursts_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-GS-P-1.
+    "store_bursts_at_end_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-GS-P-2.
+    "buff_swallows_a_shot_within_metres": CodeBuiltStat(above=0.0),
+    "buff_swallowed_shot_stores_percent": CodeBuiltStat(above=0.0),
+    # And VOI-GS-M-1.
+    "movement_ready_again_dragging": CodeBuiltStat(above=0.0),
+    "movement_ready_again_times": CodeBuiltStat(above=0.0),
+    # And VOI-DAG-P-1.
+    "hits_again_passes_on_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-DAG-H-1.
+    "strike_also_cuts_splintered_most": CodeBuiltStat(above=0.0),
+    "strike_also_cuts_splintered_within_metres": CodeBuiltStat(above=0.0),
+    "strike_also_cuts_splintered_percent": CodeBuiltStat(above=0.0),
+    # And VOI-FST-P-1.
+    "kill_below_passes_health_within_metres": CodeBuiltStat(above=0.0),
+    # And VOI-FST-U-2.
+    "kill_frightens_within_metres": CodeBuiltStat(above=0.0),
+    "kill_frightens_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-WND-P-1.
+    "curse_passes_on_within_metres": CodeBuiltStat(above=0.0),
+    "curse_passes_on_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-WND-H-1.
+    "projectile_seeks_unsplintered": CodeBuiltStat(exactly=1.0),
+    # And VOI-WND-U-1.
+    "silence_ends_in_a_scream_within_metres": CodeBuiltStat(above=0.0),
+    "silence_scream_percent": CodeBuiltStat(above=0.0),
+    "silence_screams_taken_most": CodeBuiltStat(above=0.0),
+    # And VOI-WND-S-1.
+    "fear_draws_to_its_user": CodeBuiltStat(exactly=1.0),
+    # And VOI-STF-S-2.
+    "projectile_flies_on_after_a_kill_metres": CodeBuiltStat(above=0.0),
+    # And VOI-WHP-U-2.
+    "strike_lashes_added_by_deaths": CodeBuiltStat(above=0.0),
+    # And VOI-ALL-A-1.
+    "aura_pays_below_half_health_percent": CodeBuiltStat(above=0.0),
+    # And VOI-ALL-A-2.
+    "aura_deaths_lengthen_support_seconds": CodeBuiltStat(above=0.0),
+    "aura_deaths_lengthen_support_most_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-GS-H-2.
+    "strike_stays_seconds": CodeBuiltStat(above=0.0),
+    "strike_stays_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-P-1.
+    "buff_blows_throw_the_near_within_metres": CodeBuiltStat(above=0.0),
+    "buff_blows_throw_the_near_metres": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-H-2.
+    "projectile_also_from_own_ground_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-U-1.
+    "ground_recalled_within_metres": CodeBuiltStat(above=0.0),
+    "ground_recalled_percent": CodeBuiltStat(above=0.0),
+    # And VOI-SPR-S-2.
+    "pin_flies_on_within_metres": CodeBuiltStat(above=0.0),
+    "pin_flies_on_times": CodeBuiltStat(above=0.0),
+    # And VOI-FST-H-1.
+    "strike_throws_the_near_within_metres": CodeBuiltStat(above=0.0),
+    "strike_throws_the_near_metres": CodeBuiltStat(above=0.0),
+    # And VOI-WND-M-1.
+    "blink_leaves_a_tear_seconds": CodeBuiltStat(above=0.0),
+    # And VOI-STF-P-1.
+    "ground_follows_aim_metres_per_second": CodeBuiltStat(above=0.0),
+    # And VOI-STF-P-2.
+    "ground_closes_within_metres": CodeBuiltStat(above=0.0),
+    "ground_closes_percent": CodeBuiltStat(above=0.0),
+    # And VOI-STF-H-2.
+    "strikes_all_in_own_pulling_ground": CodeBuiltStat(exactly=1.0),
+    # And VOI-WHP-P-1.
+    "aura_grows_where_enemies_die_within_metres": CodeBuiltStat(above=0.0),
+    "aura_grows_most_places": CodeBuiltStat(above=0.0),
+    # And VOI-WHP-H-1.
+    "strike_binds_seconds": CodeBuiltStat(above=0.0),
+    "strike_binds_most": CodeBuiltStat(above=0.0),
+    "bound_share_percent": CodeBuiltStat(above=0.0),
+    # And VOI-HAM-S-2.
+    "strike_own_ground_widens_metres": CodeBuiltStat(above=0.0),
+    "strike_own_ground_widest_metres": CodeBuiltStat(above=0.0),
+    # Twelve more for single Void skills (VOI-DAG-U-1 to VOI-HAM-M-1), approved by the owner 2026-12-23.
+    "inside_steps_on_within_metres": CodeBuiltStat(above=0.0),
+    "inside_steps_on_percent": CodeBuiltStat(above=0.0),
+    "inside_steps_on_times": CodeBuiltStat(above=0.0),
+    "inside_stay_seconds": CodeBuiltStat(above=0.0),
+    "inside_host_obeys": CodeBuiltStat(exactly=1.0),
+    "swap_sets_on_partner_seconds": CodeBuiltStat(above=0.0),
+    "swap_sets_on_partner_within_metres": CodeBuiltStat(above=0.0),
+    "projectile_opens_an_eye_seconds": CodeBuiltStat(above=0.0),
+    "eye_bolt_within_metres": CodeBuiltStat(above=0.0),
+    "eye_bolt_percent": CodeBuiltStat(above=0.0),
+    "eyes_at_once": CodeBuiltStat(above=0.0),
+    "landing_drags_back_seconds": CodeBuiltStat(above=0.0),
+    "landing_drags_back_beyond_metres": CodeBuiltStat(above=0.0),
+    "blink_changes_the_two_places": CodeBuiltStat(exactly=1.0),
+    "rack_gathers_while_held": CodeBuiltStat(exactly=1.0),
+    "blink_held_under_seconds": CodeBuiltStat(above=0.0),
+    "blink_held_under_percent_per_second": CodeBuiltStat(above=0.0),
+    "landing_seizes_the_next_seconds": CodeBuiltStat(above=0.0),
+    "landing_seizes_the_next_within_metres": CodeBuiltStat(above=0.0),
+    "landing_rolls_on_metres": CodeBuiltStat(above=0.0),
+    "landing_rolls_on_percent": CodeBuiltStat(above=0.0),
+    "leap_held_hang_seconds": CodeBuiltStat(above=0.0),
+    "leap_hang_draws_within_metres": CodeBuiltStat(above=0.0),
+    "leap_hang_draws_metres_per_second": CodeBuiltStat(above=0.0),
+    "later_blow_where_you_stand": CodeBuiltStat(exactly=1.0),
+    "later_blow_drags_within_metres": CodeBuiltStat(above=0.0),
+    "later_blow_drags_metres": CodeBuiltStat(above=0.0),
 }
 
 #: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of

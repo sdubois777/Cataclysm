@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmDungeonStairs.h"
 
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -150,7 +151,9 @@ bool ACataclysmDungeonStairs::LookForThePlayer()
 	const APlayerController* Controller =
 		World ? World->GetFirstPlayerController() : nullptr;
 	const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
-	if (!Pawn)
+	// NOT IN THE AIR OF A LEAP ONTO THEM, NOR INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR: the character stands here already
+	// or is carried here, and what it still has to do belongs to this floor. The next look finds it.
+	if (!Pawn || UCataclysmMovementSkill::IsInTheAir(Pawn) || UCataclysmMovementSkill::IsSinking(Pawn))
 	{
 		return false;
 	}

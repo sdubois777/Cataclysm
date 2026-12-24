@@ -224,7 +224,8 @@ class CATACLYSM_API ACataclysmCharacterBase : public ACharacter,
 	GENERATED_BODY()
 
 public:
-	ACataclysmCharacterBase();
+	/** Takes the initializer so that a creature can name its own movement component (`ACataclysmEnemyCharacter`). */
+	ACataclysmCharacterBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	/**
 	 * How large one of the engine's basic shapes is, in centimetres.
@@ -875,6 +876,10 @@ public:
 	 * without the tag.
 	 */
 	FVector FearSource = FVector::ZeroVector;
+
+	/** Whether that fear draws this character in instead, and to whom; to `FearSource` with nobody. Written with it by every fear. */
+	bool bFearDrawsIn = false;
+	TWeakObjectPtr<const AActor> FearDrawnTo;
 
 	/**
 	 * The Fervour this character holds back from its commander's pool while it

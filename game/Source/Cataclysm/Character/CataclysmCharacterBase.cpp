@@ -59,7 +59,8 @@
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 
-ACataclysmCharacterBase::ACataclysmCharacterBase()
+ACataclysmCharacterBase::ACataclysmCharacterBase(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = false;
 }

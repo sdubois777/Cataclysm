@@ -41,6 +41,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
@@ -2384,6 +2385,11 @@ bool ACataclysmDungeonGameMode::PlaceAtEntrance(APawn* Pawn)
 
 	// AN INSTANT RELOCATION, not ground walked, and the standing-still clock starts again. Issue #2388.
 	UCataclysmMovement::NoteRelocatedInstantly(Pawn, Was);
+	// AND A LEAP UNDER WAY ENDS WITHOUT ITS BLOW. Stairs, rifts and a chasm wait for it to land, and this does not.
+	if (ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Pawn))
+	{
+		Player->NotePutOnAFloor();
+	}
 	return true;
 }
 
@@ -11407,8 +11413,11 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 
 	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
 	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here, NOR INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE
+	// FLOOR. The next beat after it takes the player.
 	FIntPoint Chasm(-1, -1);
-	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	if (!UCataclysmMovementSkill::IsInTheAir(Player) && !UCataclysmMovementSkill::IsSinking(Player)
+		&& APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
 	{
 		ThePlayerFellIntoAChasm(Player, Chasm);
 	}
@@ -14470,7 +14479,10 @@ void ACataclysmDungeonGameMode::StepRealityRifts(
 		// A STEP INTO A PAIRED RIFT, THE RIFTS OPEN: carried to the other of its pair, on its cell, as the player is
 		// put at the entrance: unswept, so no wall between stops it. Then the rifts rest, so the player is not carried
 		// straight back.
-		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f; ++Index)
+		// NOT IN THE AIR OF A LEAP ONTO ONE, whose blow is still to come here, NOR INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE
+		// FLOOR, as the stairs wait for it. The next beat after it carries the player.
+		const bool bNotYet = UCataclysmMovementSkill::IsInTheAir(Player) || UCataclysmMovementSkill::IsSinking(Player);
+		for (int32 Index = 0; Index < Paired && RealityRiftRestLeft <= 0.0f && !bNotYet; ++Index)
 		{
 			const ACataclysmGroundZone* Rift = RealityRiftZones[Index].Get();
 			if (!Rift || !Rift->Covers(Feet))
@@ -14669,7 +14681,8 @@ void ACataclysmDungeonGameMode::StepTheRealityChamber(ACataclysmPlayerCharacter*
 		bRealityChamberRiftArmed = true;
 		return;
 	}
-	if (!bRealityChamberRiftArmed)
+	// NOR IN THE AIR OF A LEAP, INSIDE AN ENEMY, HANGING OVER ITS POINT OR UNDER THE FLOOR, as with the pairs.
+	if (!bRealityChamberRiftArmed || UCataclysmMovementSkill::IsInTheAir(Player) || UCataclysmMovementSkill::IsSinking(Player))
 	{
 		return;
 	}

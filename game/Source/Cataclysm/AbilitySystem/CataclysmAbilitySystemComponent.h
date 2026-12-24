@@ -47,6 +47,19 @@ class ACataclysmMinion;
 class ACataclysmDeviceWire;
 
 /**
+ * An eye a skill has opened, which looses bolts until it closes: Null Bolt's skill enchantment (VOI-WND-H-2, 2026-12-23). See
+ * `UCataclysmProjectileSkill::ProjectileOpensAnEyeSecondsStat`.
+ */
+struct FCataclysmOpenEye
+{
+	FVector At = FVector::ZeroVector;
+	double ClosesAtSeconds = 0.0;
+
+	/** How many bolts it has loosed. Read by tests. */
+	int32 Bolts = 0;
+};
+
+/**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
  * player stood back up after dying. Issue #1535.
  *
@@ -297,8 +310,8 @@ public:
 	void ClearAbilityInput();
 
 	/**
-	 * Forgets which held slot keys have already said why a press was refused, so each one's next refused press says
-	 * why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
+	 * Forgets which slot keys are down and which of them have already said why a press was refused, so each one's next
+	 * refused press says why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
 	 * `ACataclysmPlayerController::OnUnPossess`.
 	 */
 	void ForgetHeldSlotKeys();
@@ -1425,6 +1438,7 @@ public:
 	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation. A character that
 	 * cannot act is refused here and now, and not when the blow has landed.
 	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
+	 * A HELD USE IS WAITED FOR TOO, until it is let go (`UCataclysmSkillTemplate::HoldsItsBlowBack`).
 	 *
 	 * @return whether it started, or waits
 	 */
@@ -1688,6 +1702,9 @@ public:
 
 	/** The same, saying which of the three the stack does. The form above places `ArmourRemoved` or `DamageCut`. */
 	void ReceivePlacedStack(FName Key, float PercentPerStack, float WindowSeconds, int32 Cap, EPlacedStackKind Kind);
+
+	/** Make the stacks held under `Key` last `Seconds` longer, and say whether any stand. */
+	bool LengthenPlacedStack(FName Key, float Seconds);
 
 	/**
 	 * Take one row's placed stacks off this character at once, whatever their window has left; nothing when none is
@@ -3249,8 +3266,10 @@ public:
 	 *
 	 * THE CALLER DECIDES WHICH BLOW: any hit that is not a spell and not a
 	 * tick, the basic attack included. SPENT WHEN SENT, as Nothing Wasted's is.
+	 *
+	 * `StruckByIt` is whom the blow is sent to, when there is one: Braced Guard's store is seen being spent on it.
 	 */
-	float SpendStoredAbsorbedDamage(float HitDamage);
+	float SpendStoredAbsorbedDamage(float HitDamage, const AActor* StruckByIt = nullptr);
 
 	/** What each store holds now, for the line above the skill bar. */
 	float StoredShieldAbsorbedDamageNow() const { return StoredShieldAbsorbedDamage; }
@@ -5725,6 +5744,32 @@ public:
 	 */
 	void RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags);
 
+	/** Enemies this character has bound to one another: each takes `Percent` of what its hits deal to the others. */
+	struct FBoundTogether
+	{
+		TArray<TWeakObjectPtr<AActor>> Members;
+		double EndsAtSeconds = 0.0;
+		float Percent = 0.0f;
+		/** What the hit log calls the damage passed on. */
+		FName Named;
+	};
+
+	/**
+	 * Bind `Members` to one another for `Seconds`: Crack Together's skill enchantment, VOI-WHP-H-1, approved by the owner
+	 * 2026-12-23 (`UCataclysmStrikeSkill::StrikeBindsSecondsStat`). ONE BOND AN ENEMY, the newest. Nothing for fewer than two.
+	 */
+	void BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent, FName Named);
+
+	/**
+	 * Deal those bound to `Struck` their share of a hit of this character's that dealt it `Damage`, a critical strike's
+	 * multiplier in it and the struck one's defences not: each meets its own. "DAMAGE PASSED ON IS NOT A HIT AND IS NOT PASSED ON
+	 * AGAIN" (`FCataclysmHitDelivery::NotAHit`). Called by `ACataclysmPlayerCharacter::OnSomethingWasHit`.
+	 */
+	void PassOnToTheBound(const AActor* Struck, float Damage);
+
+	/** The bonds that still hold. Read by tests. */
+	TArray<FBoundTogether> Bonds;
+
 	/**
 	 * Whether the attack in hand began at a full Fervour pool, for the condition `attack_at_full_fervour`. The War trees'
 	 * slice E1 (2026-11-27). Set by `UCataclysmSkillTemplate::BeginAttackOn` before anything that attack spends, and
@@ -5817,8 +5862,12 @@ public:
 	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
 	 * already at or above the ceiling is not lowered. A store begun from empty with `SpreadOverHits` above one is paid
 	 * over that many such hits instead (Braced Guard's skill enchantment, WAR-SHD-P-2): see `BlockedDamageHitsLeftNow`.
+	 *
+	 * `StoringSkill` and `StoringType` are the row and the damage type the store is drawn as when it is spent, which may be long
+	 * after the buff is over. None draws nothing.
 	 */
-	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1);
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1,
+										 FName StoringSkill = NAME_None, FName StoringType = NAME_None);
 
 	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
 	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
@@ -6260,6 +6309,9 @@ public:
 
 	/** The hex above while it still holds: null once its time is up or its effect was taken off. */
 	const FSplashingHex* HexThatSplashesBurnTicks() const;
+
+	/** Make that hex splash for `Seconds` longer, when it is `Hexer`'s and one of `Curses`, whose effect was lengthened. */
+	void LengthenHexThatSplashesBurnTicks(const AActor* Hexer, const TArray<FGameplayTag>& Curses, float Seconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -7125,6 +7177,12 @@ public:
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
 
+	/** The skill that holds this creature under the floor, while it does. See `UCataclysmMovementSkill::BlinkHeldUnderSecondsStat`. */
+	TWeakObjectPtr<const UObject> HeldUnderTheFloorBy;
+
+	/** The eyes this character has open, the oldest first. Kept by `UCataclysmProjectileSkill::OpenAnEyeAt`. */
+	TArray<TSharedPtr<FCataclysmOpenEye>> OpenEyes;
+
 	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
 	FCataclysmMadnessState Madness;
 	FCataclysmMadnessSpreadState MadnessSpread;
@@ -7503,10 +7561,10 @@ public:
 	 */
 	void CancelTheSwingInUse();
 
-	/** Whether a press is saved to be tried when the use in progress ends. */
+	/** Whether a press is saved to be tried when the use in progress ends, a trap's or a gadget's pressed in the air of a leap too. */
 	bool HasASavedPress() const
 	{
-		return SavedPress.IsValid();
+		return SavedPress.IsValid() || SavedPlacing.IsSet();
 	}
 
 	/** The saved press, or an invalid handle. Public so a test can ask. */
@@ -7515,8 +7573,26 @@ public:
 		return SavedPress;
 	}
 
+	/**
+	 * Save a press of `Handle` to be tried when nothing keeps it waiting: a leap's own key, pressed in the air, as it lands. A press saved
+	 * already stays, which is then the later one: that key forgets what was saved before it, and a press after it forgets that key.
+	 */
+	void SaveThePress(FGameplayAbilitySpecHandle Handle)
+	{
+		if (!HasASavedPress())
+		{
+			SavedPress = Handle;
+		}
+	}
+
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
 	void ForgetTheSavedPress();
+
+	/**
+	 * Save the press of `Handle` made just now as if it had to wait, in place of any saved before it: a press that ended the use before it
+	 * and begins the next.
+	 */
+	void SaveTheLatestPress(const FGameplayAbilitySpecHandle& Handle);
 
 	/**
 	 * Whether the saved press's skill is still inside the delay between two uses of a skill with charges
@@ -8361,6 +8437,12 @@ protected:
 	/** The slot key each handle in `InputPressedSpecHandles` was pressed by, for this frame only. */
 	TMap<FGameplayAbilitySpecHandle, FGameplayTag> KeyOfPressedSpec;
 
+	/** The slot keys that are down. Kept across a pause and a stun, as `SlotKeysRefusalSaid` is. Not replicated; local input only. */
+	TSet<FGameplayTag> SlotKeysDown;
+
+	/** Of `InputPressedSpecHandles`, those whose key has gone down since the last ProcessAbilityInput; the others' keys are held. */
+	TSet<FGameplayAbilitySpecHandle> KeysJustDown;
+
 	/**
 	 * The slot keys that are down and whose press has already written its "PRESS REFUSED" line, so the later frames of
 	 * the same press write none. A key is pressed again every frame it is held (`ETriggerEvent::Triggered`), and a held
@@ -8759,6 +8841,12 @@ protected:
 
 	/** The hits Braced Guard's store is still to be paid over. See `BlockedDamageHitsLeftNow`. WAR-SHD-P-2. */
 	int32 BlockedDamageHitsLeft = 0;
+
+	/** What that store is drawn as when it is spent, and the most it could hold when it was last filled. */
+	FName BlockedDamageStoredBy;
+	FName BlockedDamageDrawnAs;
+	float BlockedDamageCeiling = 0.0f;
+
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;
@@ -8862,15 +8950,20 @@ protected:
 		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
 		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
+		/** How far from where its target was last seen alive it finds another when that one has died, in centimetres: nought for
+		 *  one that is then dropped. Hollow Edge's skill enchantment, VOI-DAG-P-1, 2026-12-23. */
+		float PassesOnWithinCm = 0.0f;
+		FVector LastSeenAt = FVector::ZeroVector;
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
 
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-							 const FGameplayTagContainer* EventTags);
+							 const FGameplayTagContainer* EventTags, float PassesOnWithinCm = 0.0f);
 
-	/** Strike every echo whose time has come; drop those whose target is gone or dead. Run by `StepTimedGrants`. */
+	/** Strike every echo whose time has come; drop those whose target is gone or dead, unless a row passes them on to the
+	 *  nearest living enemy. Run by `StepTimedGrants`. */
 	void StrikeDueEchoes();
 
 	/**
@@ -8984,6 +9077,15 @@ protected:
 	 * 2026-11-25); that one reaches its own `EventValue` in metres.
 	 */
 	void ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount);
+
+	/**
+	 * Shows a blow `ActOnNearby` deals, as a strike of the skill the row names, as far as it reaches: a skill enchantment's added
+	 * strike. Nothing for a row that names no skill slot, which is a passive's or an item's and adds a strike to no one skill.
+	 */
+	void DrawAnAddedStrikeOf(const FCataclysmPoolAction& Action, const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine);
+
+	/** The skill of this character's whose slot and tags the row names, or null for a row that names no slot. */
+	const class UCataclysmSkillTemplate* SkillARowNames(const FCataclysmPoolAction& Action);
 
 	/**
 	 * Count one event for an action with an "every Nth" count in a window, and
@@ -9172,9 +9274,27 @@ protected:
 
 	/**
 	 * The latest press made while another skill was in use, tried on the first frame nothing blocks it and paid only
-	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
+	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten. A key that is only
+	 * held is kept too, so that it goes on repeating, but never in place of another press (`KeepThePress`).
 	 */
 	FGameplayAbilitySpecHandle SavedPress;
+
+	/** Keeps this press until nothing makes it wait, in place of any other when its key has just gone down, and of none when it is held. */
+	void KeepThePress(FGameplayAbilitySpecHandle Handle, const FString& Name);
+
+	/** A press of a slot that places a trap or a gadget, made in the air of a leap: the slot's tag, and where it was aimed if anywhere. */
+	struct FSavedPlacing
+	{
+		FGameplayTag Slot;
+		TOptional<FVector> AimAt;
+	};
+	TOptional<FSavedPlacing> SavedPlacing;
+
+	/** In the air of a leap: keeps this press for the landing, in place of any other, and says so. */
+	bool KeptForTheLanding(const FGameplayTag& SlotTag, const FVector* AimAt);
+
+	/** Carries out what `KeptForTheLanding` kept, once the leap has landed. */
+	void PlaceWhatWasKeptForTheLanding();
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

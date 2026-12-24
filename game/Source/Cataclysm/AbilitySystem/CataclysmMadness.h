@@ -57,6 +57,14 @@ struct FCataclysmMadnessState
 	TWeakObjectPtr<AActor> DrawnTo;
 	float DrawnAtSeconds = -1.0f;
 
+	/** The enemy a skill has set it upon, and until when. Read by `UCataclysmMadness::VictimOf`. */
+	TWeakObjectPtr<AActor> SetUpon;
+	double SetUponUntilSeconds = 0.0;
+
+	/** Where a skill makes it walk while it has nobody it is set upon, and until when. `UCataclysmMadness::WalksWhereItIsSent`. */
+	FVector SentTo = FVector::ZeroVector;
+	double SentUntilSeconds = 0.0;
+
 	/** When a blow of its own last struck the enemies near it as well (Flailing). */
 	float LastFlailedAtSeconds = -1.0f;
 
@@ -308,9 +316,29 @@ public:
 
 	/**
 	 * Whom this enemy attacks whatever stands nearer, or null for its own choice: the other of the two of Folie à Deux, which
-	 * outranks a taunt; for a mad one whom Point the Finger names; for one that is not mad the mad enemy Mob Rule draws it to.
+	 * outranks a taunt; for a mad one whom Point the Finger names; for one that is not mad the enemy a skill has set it upon,
+	 * and then the mad enemy Mob Rule draws it to.
 	 */
 	static AActor* TargetForcedOn(const ACataclysmCharacterBase* Enemy);
+
+	/**
+	 * Set `Enemy` upon another enemy for so many seconds: it attacks that one, and while it does the two are enemies of each
+	 * other, so its blows land and the other may fight back. Two skill enchantments of the Void's daggers (2026-12-23): Trade
+	 * Places' ("every enemy within 8 meters of the place you left attacks the enemy that now stands there") and Under Its
+	 * Skin's. NOT A BOSS, and not one that is mad or that something else makes attack somebody already.
+	 *
+	 * @return whether it is set upon it now
+	 */
+	static bool SetUpon(AActor* Enemy, AActor* Victim, float Seconds);
+
+	/** Whom a skill has set `Enemy` upon now, or null. */
+	static AActor* VictimOf(const AActor* Enemy);
+
+	/** Send `Enemy` to walk to a place, for so many seconds, when nobody is there to attack. Under Its Skin's. Not a Boss. */
+	static void SendTo(AActor* Enemy, const FVector& Where, float Seconds);
+
+	/** Whether it is sent somewhere now and has nobody it is set upon, and where. */
+	static bool WalksWhereItIsSent(const AActor* Enemy, FVector& OutWhere);
 
 	/** An enemy's hit has landed on this character: it may take Fervour. */
 	static void NoteHitTaken(UCataclysmAbilitySystemComponent* Struck, const AActor* Striker);

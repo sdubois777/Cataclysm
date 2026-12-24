@@ -289,6 +289,59 @@ bool UCataclysmMadness::PassesOver(const AActor* Enemy, const AActor* Candidate)
 		|| UCataclysmMadnessFear::DoesNotNotice(Enemy, Candidate);
 }
 
+bool UCataclysmMadness::SetUpon(AActor* Enemy, AActor* Victim, float Seconds)
+{
+	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
+	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	// NOR THE REAPER, which attacks only the player (the owner's rule; `UCataclysmSkillTemplate::IsImmuneTo` has it for madness).
+	if (!Creature || !Theirs || !IsValid(Victim) || Victim == Enemy || Seconds <= 0.0f || Creature->IsBoss()
+		|| Creature->HuntsOnlyThePlayer()
+		|| UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(Victim) || UCataclysmTeams::IsMaddened(Enemy))
+	{
+		return false;
+	}
+	// THE NEWEST PLACE OF THE SAME SKILL WINS; WHAT ANYTHING ELSE MAKES IT DO STAYS.
+	if (!VictimOf(Enemy) && TargetForcedOn(Creature))
+	{
+		return false;
+	}
+	Theirs->Madness.SetUpon = Victim;
+	Theirs->Madness.SetUponUntilSeconds = static_cast<double>(MadnessNow(Theirs)) + Seconds;
+	return true;
+}
+
+AActor* UCataclysmMadness::VictimOf(const AActor* Enemy)
+{
+	const UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	AActor* const Victim = Theirs ? Theirs->Madness.SetUpon.Get() : nullptr;
+	return Victim && MadnessNow(Theirs) < Theirs->Madness.SetUponUntilSeconds && !UCataclysmSkillEffects::IsDead(Victim)
+		? Victim
+		: nullptr;
+}
+
+void UCataclysmMadness::SendTo(AActor* Enemy, const FVector& Where, float Seconds)
+{
+	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
+	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	if (Creature && Theirs && !Creature->IsBoss() && !Creature->HuntsOnlyThePlayer())
+	{
+		Theirs->Madness.SentTo = Where;
+		Theirs->Madness.SentUntilSeconds = static_cast<double>(MadnessNow(Theirs)) + Seconds;
+	}
+}
+
+bool UCataclysmMadness::WalksWhereItIsSent(const AActor* Enemy, FVector& OutWhere)
+{
+	const UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	if (!Theirs || MadnessNow(Theirs) >= Theirs->Madness.SentUntilSeconds || VictimOf(Enemy)
+		|| UCataclysmTeams::IsMaddened(Enemy))
+	{
+		return false;
+	}
+	OutWhere = Theirs->Madness.SentTo;
+	return true;
+}
+
 AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
 {
 	const UCataclysmAbilitySystemComponent* const Theirs = MadnessEnemy(Enemy) ? MadnessSystemOf(Enemy) : nullptr;
@@ -302,6 +355,11 @@ AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
 	}
 	if (!UCataclysmTeams::IsMaddened(Enemy))
 	{
+		// WHOM A SKILL HAS SET IT UPON (`SetUpon`), before the mad one Mob Rule draws it to.
+		if (AActor* const Victim = VictimOf(Enemy))
+		{
+			return Victim;
+		}
 		AActor* const Mad = Theirs->Madness.DrawnTo.Get();
 		const UCataclysmAbilitySystemComponent* const Its = MadnessSystemOf(Mad);
 		// "FOR AS LONG AS IT IS MAD": a madness that ended since is over, though another may have begun.

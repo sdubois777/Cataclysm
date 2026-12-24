@@ -71,7 +71,8 @@ WRITTEN = re.compile(r"(?<!CODE )(?<!NOT )\bBUILT\b")
 CODE_ONLY = re.compile(r"\bCODE BUILT 20\d\d-\d\d-\d\d\b")
 
 #: The pool's tables, counted on `385bee22b` (2026-12-11): every one is headed with a Status column.
-POOL_TABLES = 168
+#: 177 since 2026-12-23: the Void's nine, one for each weapon and one for its aura.
+POOL_TABLES = 177
 
 
 def pool_statuses(text: str) -> dict[str, str]:

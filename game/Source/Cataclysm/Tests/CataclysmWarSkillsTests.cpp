@@ -2623,6 +2623,8 @@ bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
 
 	const FVector Start = Player.Character->GetActorLocation();
 	TestTrue(TEXT("the leap is used"), WarSkillsUseAimedAt(Player.System, Leap, Player.East(10.0f)));
+	// A PLAYER'S LEAP TAKES ITS TIME IN THE AIR (2026-12-23).
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	const FVector Arrived = Player.Character->GetActorLocation();
 	TestTrue(FString::Printf(TEXT("the player arrived about 10 m east (%.0f cm)"), FVector::Dist2D(Start, Arrived)),
 			 FVector::Dist2D(Start, Arrived) > 9.0f * WarSkillsMetre);
@@ -2669,6 +2671,8 @@ bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
 
 	TestTrue(TEXT("control: the plain leap is used"),
 			 WarSkillsUseAimedAt(Other.System, PlainLeap, Other.East(10.0f)));
+	// ONCE IT HAS LANDED: a leap leaves its trap then.
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("control of the key: a move without it leaves no trap"),
 			  ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 0);
 	TestNull(TEXT("control of the key: and records none"), PlainLeap->DepartureTrapLeft.Get());
@@ -2801,6 +2805,8 @@ bool FCataclysmWarSkillsGrappleTest::RunTest(const FString&)
 	const FVector Arrived = Player.Character->GetActorLocation();
 	TestEqual(TEXT("the player is pulled to 14 m east, the aim clamped to the range"),
 			  static_cast<float>(FVector::Dist2D(Start, Arrived)), 1400.0f, 50.0f);
+	TestNull(TEXT("no mine lies there while the body is on its way"), Grapple->DepartureTrapLeft.Get());
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	ACataclysmMinion* Mine = Grapple->DepartureTrapLeft.Get();
 	if (!TestNotNull(TEXT("a trip mine was left"), Mine))
 	{
@@ -2820,6 +2826,7 @@ bool FCataclysmWarSkillsGrappleTest::RunTest(const FString&)
 			 WarSkillsUseAimedAt(Player.System, Grapple, SecondStart + FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f)));
 	TestEqual(TEXT("control: it is pulled 6 m, not 14"),
 			  static_cast<float>(FVector::Dist2D(SecondStart, Player.Character->GetActorLocation())), 600.0f, 50.0f);
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("control: and a second mine stands"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 2);
 	ACataclysmMinion* SecondMine = Grapple->DepartureTrapLeft.Get();
 	TestTrue(TEXT("control: where that pull began"),
@@ -2871,6 +2878,7 @@ bool FCataclysmWarSkillsLeftTrapIsNoMeleeBlowTest::RunTest(const FString&)
 
 	const FVector Start = Player.Character->GetActorLocation();
 	TestTrue(TEXT("Grapple is used aimed 14 m east"), WarSkillsUseAimedAt(Player.System, Grapple, Player.East(14.0f)));
+	CataclysmTestWorld::RunClock(World, 0.5f);
 	ACataclysmMinion* Mine = Grapple->DepartureTrapLeft.Get();
 	if (!TestNotNull(TEXT("set-up: a mine was left"), Mine))
 	{

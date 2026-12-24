@@ -37279,8 +37279,12 @@ bool FCataclysmRiftsHuntTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("its brain chases the player"), ThinksOnce(Brain), static_cast<int32>(ECataclysmBrainAction::Chasing));
 	TestTrue(TEXT("whom it has taken for its target"), Brain->CurrentTarget.Get() == Player.Character);
 
-	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE.
+	// CONTROL: THE SAME HUNTER SEEING ONLY AS FAR AS ITS KIND DOES NOTICES NOBODY FROM THERE, once it has forgotten the player: for
+	// five seconds it goes on after whom it noticed (2026-12-23).
 	Hunter->SightRadiusMultiplier = 1.0f;
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1f;
+	// ONCE IT HAS FORGOTTEN THEM: for five seconds it goes on after whom it noticed (2026-12-23).
+	World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1;
 	TestNotEqual(TEXT("CONTROL: with its kind's sight it does not chase"), ThinksOnce(Brain),
 				 static_cast<int32>(ECataclysmBrainAction::Chasing));
 	Hunter->SightRadiusMultiplier = Effects::AbyssalRiftsHunterSightMultiplier;
@@ -38828,6 +38832,9 @@ namespace CataclysmDungeonModifierEffectsTest
 			Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 			return KillIt(Test, Player, Whom);
 		}
+		// NOTHING BY CHANCE: a Beguiling one charms the player, whose next blow is then nothing, and one may evade.
+		Whom->ModifierRows.Remove(FName(UCataclysmEnemyModifiers::BeguilingRow));
+		Whom->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Whom, 10.0f);
 		return Test.TestTrue(TEXT("it remembers the blow"), Whom->bStruckAsABearer);
 	}
@@ -38942,8 +38949,9 @@ bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("nobody can hurt it"), Coffin->bCannotBeHurt);
 	TestTrue(TEXT("and nobody goes for it"), Coffin->IsNeverATarget());
+	// THE BOX THAT STANDS IN FOR ITS MODEL HANGS 1.2 METRES UP; one on the ground lies under 5 centimetres.
 	TestTrue(TEXT("it is carried above the ground"),
-			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z > Procession->GroundPlace().Z + 150.0);
+			 Procession->CoffinDrawn()->Bounds.GetBox().Min.Z > Procession->GroundPlace().Z + 80.0);
 	TestEqual(TEXT("the panel says so"), Mode->LiveCountsForTheFloor().FindRef(ProcessionRow),
 			  FString(TEXT("funereal procession: 6 bearers carry a coffin to the way out")));
 
@@ -38956,7 +38964,8 @@ bool FCataclysmProcessionWalksTest::RunTest(const FString& Parameters)
 			 UCataclysmFloorMap::ProcessionToMark(*Mode, After) && FVector2D::Distance(Before, After) > 1.0);
 
 	const float Rest = (Procession->WayLengthCm() - Procession->WalkedCm()) / ACataclysmFunerealProcession::WalkCmPerSecond;
-	WalkTheProcession(Procession, Rest + 30.0f);
+	// TWICE THE TIME: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Rest + 30.0f);
 	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
 	TestNull(TEXT("and are gone from this floor"), Procession->BearerAt(0));
 	TestFalse(TEXT("and from its map"), UCataclysmFloorMap::ProcessionToMark(*Mode, After));
@@ -39209,8 +39218,8 @@ bool FCataclysmProcessionDeadTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("from the beginning of their way"), Procession->WalkedCm(), 0.0f, 0.5f);
 
-	// AND A SAVE MADE AFTER THEY LEFT A FLOOR PUTS NOBODY BACK ON IT.
-	WalkTheProcession(Procession, Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
+	// AND A SAVE MADE AFTER THEY LEFT A FLOOR PUTS NOBODY BACK ON IT. Twice the time: at a corner the coffin waits for its bearers.
+	WalkTheProcession(Procession, 2.0f * Procession->WayLengthCm() / ACataclysmFunerealProcession::WalkCmPerSecond + 30.0f);
 	TestTrue(TEXT("they reached the way out"), Procession->PhaseNow() == ECataclysmProcessionPhase::Left);
 	Mode->RestoreWalkState(Mode->WalkStateNow());
 	TestNull(TEXT("**a load does not bring them back to this floor**"), Mode->FunerealProcessionNow());
@@ -60220,6 +60229,65 @@ bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the dark floor carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
 	TestEqual(TEXT("the game mode keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("and the dark floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkLeapTest,
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkALeapOntoAChasmLandsBeforeThePlayerFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** From the safe corner of the chasm's cell onto its middle: no beat takes the player in the air, and the first after the landing does. */
+bool FCataclysmThoseInTheDarkLeapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ThoseInTheDarkRow};
+	int32 Seed = 0;
+	if (!AFloorWithChasms(*this, Mode, Player, 2, 1, Seed))
+	{
+		return false;
+	}
+	const FIntPoint Chasm = Mode->ThoseInTheDarkChasmCellsNow()[0];
+	const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
+	UCataclysmMovementSkill* const Leap = RuleOfChaosGrantStep(Player);
+	if (!TestNotNull(TEXT("set-up: a movement skill"), Leap)
+		|| !StandThePlayerFromTheChasmsMiddle(*this, Mode, Player, Chasm, 190.0f, 190.0f, 268.7f))
+	{
+		return false;
+	}
+	Leap->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=9; Radius=3"));
+	Leap->ClickedTarget = World->SpawnActor<ATargetPoint>(Middle, FRotator::ZeroRotator);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+	if (!TestTrue(TEXT("set-up: it is used"), Player.AbilitySystem->TryActivateAbility(Leap->GetCurrentAbilitySpecHandle()))
+		|| !TestTrue(TEXT("set-up: it is in the air"), UCataclysmMovementSkill::IsInTheAir(Player.Character))
+		|| !TestTrue(TEXT("set-up: and the character stands within the ring"), Mode->APlayerWouldFallAt(Player.Character->GetActorLocation())))
+	{
+		return false;
+	}
+	const int32 FloorsBefore = Player.Character->TimesPutOnAFloor();
+	Beat(Mode, 2);
+	TestFalse(TEXT("**NO BEAT TAKES THE PLAYER IN THE AIR**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the leap goes on"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestFalse(TEXT("set-up: it has landed"), UCataclysmMovementSkill::IsInTheAir(Player.Character));
+	Beat(Mode, 1);
+	TestTrue(TEXT("**THE NEXT ONE AFTER THE LANDING DOES**"), Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(TEXT("and the dungeon notes that it has put the player at an entrance"), Player.Character->TimesPutOnAFloor() > FloorsBefore);
 	return true;
 }
 

@@ -10,6 +10,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class USceneComponent;
+class ACataclysmGroundLook;
 
 /**
  * What kind of terrain a skill left, as written in the sheet.
@@ -208,6 +209,27 @@ public:
 
 	/** Every ring of wall in `World` that `Who` passes through, so a trace on `Who`'s behalf can ignore them. */
 	static TArray<AActor*> RingsThatLetThrough(const UWorld* World, const AActor* Who);
+
+	/**
+	 * Draw it as this skill's broken ground in place of the flat disc or the bare blocks, with what bursts out as it opens. The owner's
+	 * rule of 2026-12-22. ONLY THE LOOK: what it stops, trips and holds is unchanged. Nothing happens for a skill without a look.
+	 * What bursts out runs at least `BlowReachCm` far, as wide as the blow that broke the ground strikes. Nought: as far as the ground breaks.
+	 * And no farther than that when `bOnlyAsFarAsTheBlow`: Black Star halves the blow and not the ground.
+	 */
+	void WearTheLookOf(FName SkillRow, FName DamageType, float BlowReachCm = 0.0f, bool bOnlyAsFarAsTheBlow = false);
+	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
+
+	/**
+	 * Move each of these bodies out of this wall, to come down beside it. NOBODY THROWN UP BY A RIDGE LANDS ON TOP OF IT, ruled
+	 * 2026-12-23: the blow throws a body up and the ridge then rises under it, so it came down on the ridge and stood there.
+	 *
+	 * ON THE SIDE WHERE IT STOOD, and exactly on the line on the nearer free side. Where a wall of the room, a pillar or the edge of
+	 * the floor is in the way, the nearest free place along the ridge on that side, and then the other side; never inside or behind
+	 * such a wall. With no free place at all it stays where it is. At the height it has, so it still falls.
+	 *
+	 * @return how many were moved: nought for terrain that is not a wall and for bodies that are not over it
+	 */
+	int32 SetBesideTheWall(TConstArrayView<TWeakObjectPtr<AActor>> Thrown) const;
 
 	/**
 	 * Whether this actor is standing in any terrain of this kind right now.
@@ -426,6 +448,12 @@ protected:
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/** Whether there was a floor under the near end when it was left: every dungeon, and no test world without geometry. */
+	bool bOnAFloor = false;
+
+	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
+	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;
 
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();

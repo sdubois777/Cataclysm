@@ -52,12 +52,24 @@ namespace CataclysmRowAreasList
 				TEXT("debuff_burn_ticks_splash_percent"),
 				// What helps one's own side.
 				TEXT("buff_planted_as_banner_metres"), TEXT("buff_gadgets_volley_metres"),
+				// The Void's skill enchantments. DENT'S TWO because the ground they widen is an area, as a trap's growing blast is.
+				// SNATCH'S WAITING ARMS because they stay on the ground the skill struck, and are seen to.
+				TEXT("hole_draws_within_metres"), TEXT("projectile_drags_first_within_metres"), TEXT("buff_end_drags_within_metres"),
+				TEXT("store_bursts_at_end_within_metres"), TEXT("kill_frightens_within_metres"),
+				TEXT("silence_ends_in_a_scream_within_metres"), TEXT("ground_recalled_within_metres"),
+				TEXT("ground_closes_within_metres"), TEXT("aura_grows_where_enemies_die_within_metres"),
+				TEXT("swap_sets_on_partner_within_metres"), TEXT("landing_seizes_the_next_within_metres"),
+				TEXT("leap_hang_draws_within_metres"), TEXT("later_blow_drags_within_metres"),
+				TEXT("strike_drags_the_splintered_within_metres"), TEXT("strike_own_ground_widens_metres"),
+				TEXT("strike_own_ground_widest_metres"), TEXT("blink_changes_the_two_places"),
 			});
 
 			Add(ECataclysmRowMetres::Line, {
 				TEXT("smite_line_by_hit"), TEXT("strike_line_metres"), TEXT("ground_star_length_metres"),
 				TEXT("ground_forward_line_metres"), TEXT("terrain_crack_metres"), TEXT("terrain_thicket_line_metres"),
 				TEXT("movement_sends_a_wave"), TEXT("movement_ploughs"), TEXT("movement_fissure_metres"),
+				// The Void's rolling moon.
+				TEXT("landing_rolls_on_metres"),
 			});
 
 			Add(ECataclysmRowMetres::Distance, {
@@ -92,6 +104,19 @@ namespace CataclysmRowAreasList
 				TEXT("charge_extends_per_kill_metres"), TEXT("buff_ground_thrown_metres"),
 				TEXT("buff_end_quick_short_grip_seconds"), TEXT("projectile_fired_from_a_gadget"),
 				TEXT("detonated_minions_lance_metres"), TEXT("projectile_ring_at_once"),
+				// THE VOID'S SKILL ENCHANTMENTS. Whom they pick, count or catch, and what sets them off.
+				TEXT("strike_drags_its_target_from_metres"), TEXT("buff_swallows_a_shot_within_metres"),
+				TEXT("hits_again_passes_on_within_metres"), TEXT("strike_also_cuts_splintered_within_metres"),
+				TEXT("kill_below_passes_health_within_metres"), TEXT("curse_passes_on_within_metres"),
+				TEXT("projectile_flies_on_after_a_kill_metres"), TEXT("buff_blows_throw_the_near_within_metres"),
+				TEXT("pin_flies_on_within_metres"), TEXT("strike_throws_the_near_within_metres"),
+				TEXT("inside_steps_on_within_metres"), TEXT("eye_bolt_within_metres"), TEXT("landing_drags_back_beyond_metres"),
+				TEXT("rack_gathers_while_held"),
+				// How far they drag, throw or go, and how fast.
+				TEXT("hole_draws_metres_per_second"), TEXT("strike_drags_the_splintered_metres"),
+				TEXT("ground_draws_metres_per_second"), TEXT("buff_blows_throw_the_near_metres"),
+				TEXT("strike_throws_the_near_metres"), TEXT("ground_follows_aim_metres_per_second"),
+				TEXT("leap_hang_draws_metres_per_second"), TEXT("later_blow_drags_metres"),
 				// Where an aura stands.
 				TEXT("aura_stands_around_permanent_minion"),
 			});

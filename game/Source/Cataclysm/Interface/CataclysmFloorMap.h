@@ -200,7 +200,7 @@ public:
 
 	/**
 	 * How far outside the square a mark held on its edge draws, at a scale of 1: the largest such mark's half (the
-	 * objective's X, 22) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
+	 * Funereal Procession's coffin, 26) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
 	 * `MarkSize * 0.5 + EdgeChevronPxAt1080 + 2`.
 	 */
 	static float EdgeMarkReachPx();

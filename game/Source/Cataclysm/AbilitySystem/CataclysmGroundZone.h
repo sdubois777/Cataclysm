@@ -203,7 +203,7 @@ public:
 	 */
 	static ACataclysmGroundZone* SpawnSeen(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, FName DrawnAs);
 
-	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
+	/** Whether it is drawn on the floor. Set before it begins play, or by `ShowAs`. True for all but that and `SpawnPull`'s unseen ground. */
 	UPROPERTY(Transient)
 	bool bIsDrawn = true;
 
@@ -657,6 +657,23 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FName DrawnAsType;
 
+	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
+	void DrawWith(const TCHAR* SystemPath);
+	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
+	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
+
+	/**
+	 * Show it as these, which `FCataclysmSkillVisuals::BeginStanding` began at its place, in place of the flames. They go along when it moves
+	 * and end when it does. Nothing changes when none of them could begin.
+	 */
+	void ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun);
+	TArray<TWeakObjectPtr<UObject>> ShownAs;
+
+	/** Back to its flames when what it was shown as was ended to make room for a newer one: ground that hurts is always seen. ASKED AT EACH
+	 *  PULSE and not every frame. Ruled 2026-12-23. */
+	void ShowItsFlamesAgain();
+	const TCHAR* DrawnWith = nullptr;
+
 	/**
 	 * Which of the defender's resistances this patch's damage is met by, or
 	 * NAME_None for its owner's. Issue #1924.
@@ -772,6 +789,33 @@ public:
 
 	/** How fast this patch draws enemies toward its centre, in centimetres a second. Nought for almost every patch. */
 	float PullsEnemiesCmPerSecond() const { return EnemyPullPerSecond; }
+
+	/**
+	 * Move this patch toward where its owner aims, at this many centimetres a second along the ground, no further than
+	 * `WithinCm` from the owner; nought moves it nowhere. The Void Staff's Gravity Well, for a row of
+	 * `UCataclysmSkillTemplate::GroundFollowsAimStat` (2026-12-23). The aim is asked each frame of the owner's own controller, so
+	 * ground a trap or a gadget laid follows it too, and ground of an owner with no player's controller stays where it is.
+	 */
+	void FollowTheAimAt(float CentimetresPerSecond, float WithinCm);
+
+	/** How fast this patch follows its owner's aim, in centimetres a second. Nought for almost every patch. */
+	float FollowsAimCmPerSecond() const { return AimFollowPerSecond; }
+
+	/** Make this patch `InRadiusCm` wide where it stands, and draw it again at that size. Never narrower. */
+	void WidenTo(float InRadiusCm);
+
+	/**
+	 * What this patch does where its middle is as it ends: `ClosesNow` calls it once, when its time is up or when a newer
+	 * area ends it under "only one persistent area". NOT WHEN IT IS MERGED INTO A NEWER PATCH, which goes on in its place, nor
+	 * when its floor is left. Gravity Well's skill enchantment, `UCataclysmSkillTemplate::GroundClosesPercentStat`.
+	 */
+	TFunction<void(const FVector&)> AsItEnds;
+
+	/** The enemies of `Of` that stand in this patch, by its own shape: a circle, a line or a wedge. */
+	TArray<AActor*> EnemiesInside(const AActor& Of) const;
+
+	/** Do what `AsItEnds` says, once. Nothing for a patch that has none. */
+	void ClosesNow();
 
 	/**
 	 * One step of the draw, and how many enemies it moved. Never past the centre, along the ground, and swept, so a wall
@@ -904,6 +948,9 @@ public:
 	 */
 	void LastFor(float Seconds);
 
+	/** The seconds the deaths in its owner's aura have added to it (`UCataclysmAuraSkill::LengthenRunningSupport`). */
+	float SecondsAddedByDeaths = 0.0f;
+
 	/**
 	 * MERGE AND GROW. The owner's ruling of 2026-12-06 on overlapping ground of one skill, chosen from the options put
 	 * to them: "Merge and grow" -- "A new patch on an existing one of the same skill makes it bigger and restarts its
@@ -1032,6 +1079,10 @@ private:
 
 	/** See `PullEnemiesAt`. */
 	float EnemyPullPerSecond = 0.0f;
+
+	/** See `FollowTheAimAt`. */
+	float AimFollowPerSecond = 0.0f;
+	float AimFollowWithinCm = 0.0f;
 
 	/** Every patch that draws enemies, in any world, so `PullStep` finds the nearest centre without a world search. */
 	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> EnemyPullZones;

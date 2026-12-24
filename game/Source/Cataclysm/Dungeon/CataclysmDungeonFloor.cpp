@@ -368,6 +368,11 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	return Pieces;
 }
 
+bool ACataclysmDungeonFloor::IsGroundThatStays(const UPrimitiveComponent* Piece) const
+{
+	return Piece && (Piece == Ground.Get() || Piece == RoundRoom.Get());
+}
+
 bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 {
 	Plan = InPlan;

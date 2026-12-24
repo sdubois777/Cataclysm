@@ -15,6 +15,7 @@ class ACataclysmNexusSeal;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
@@ -456,6 +457,13 @@ public:
 	 * controller tells a new floor from the old one when the player happens to stand in the same cell.
 	 */
 	int32 BuildGeneration() const { return Builds; }
+
+	/**
+	 * Whether `Piece` is ground of this floor that stays as `Build` made it until the next `Build`: `Ground` and
+	 * `RoundRoom`. NOT the hidden chamber's ground, which is made and cleared during a floor. A creature standing still
+	 * on such a piece keeps the ground it found (`UCataclysmCreatureMovement`). Issue #3032.
+	 */
+	bool IsGroundThatStays(const UPrimitiveComponent* Piece) const;
 
 	/**
 	 * Where a world position is, in cell coordinates that are not rounded: a cell's centre is a whole number. The map

@@ -2977,6 +2977,12 @@ bool FCataclysmAuraHeldKeyDoesNotRestartItTest::RunTest(const FString&)
 		return false;
 	}
 
+	// WITH A PRICE OF ITS OWN IT IS USED AND NOT ONLY SWITCHED ON, which costs no health since 2026-12-23. So a second start
+	// would still be seen.
+	Caster.Set(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1'000.0f);
+	Caster.Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 1'000.0f);
+	Aura->ManaCostOverride = 1.0f;
+
 	TestTrue(TEXT("the key goes down and the aura comes on"),
 			 Activate(Caster, Aura));
 	TestTrue(TEXT("and it is held"), Aura->IsHeld());
@@ -34148,14 +34154,16 @@ bool FCataclysmImmuneAfterFifteenLapseTest::RunTest(const FString&)
 	TestFalse(TEXT("nor the second"), IsImmuneTo(Second, Wearer));
 	TestEqual(TEXT("and the first holds no standing time for the wearer"), EngagedFor(First, Wearer), -1.0f, 0.001f);
 
-	// THE NEXT FIRST HIT ON THE FIRST CREATURE IS A TICK, AND IT STARTS A FRESH 15 SECONDS.
+	// A TICK STARTS NO TIME, BECAUSE IT IS NO HIT (2026-12-23). THE NEXT HIT STARTS A FRESH 15 SECONDS.
 	TestTrue(TEXT("a tick of the wearer's now takes health from the first creature"),
 			 LostTo(Wearer, First, 1) > 0.0f);
+	TestEqual(TEXT("and starts no time for the wearer"), EngagedFor(First, Wearer), -1.0f, 0.001f);
+	TestTrue(TEXT("a hit takes health from it too"), LostTo(Wearer, First, 0) > 0.0f);
 	TestEqual(TEXT("and starts its time for the wearer from nought"), EngagedFor(First, Wearer), 0.0f, 0.001f);
 
 	// THE WEARER IS IN COMBAT AGAIN, AND THE SECOND CREATURE IS STILL OPEN: its time was written in the combat that
 	// lapsed, and no time is cleared, so this is the reading that shows an old time does not come back.
-	TestTrue(TEXT("set-up: the tick put the wearer back in combat"),
+	TestTrue(TEXT("set-up: that hit put the wearer back in combat"),
 			 Wearer.AbilitySystem->SecondsInCombat() >= 0.0f);
 	TestFalse(TEXT("the second creature, struck 18.5 seconds ago in the lapsed combat, is not immune"),
 			  IsImmuneTo(Second, Wearer));
@@ -34169,10 +34177,10 @@ bool FCataclysmImmuneAfterFifteenLapseTest::RunTest(const FString&)
 
 	// 14.5 SECONDS AFTER THE TICK THE FIRST IS OPEN, AND AT 15 IT IS IMMUNE AGAIN.
 	FightOn(World, Wearer.AbilitySystem, 12.5f);
-	TestFalse(TEXT("14.5 seconds after the tick the first creature is not immune"), IsImmuneTo(First, Wearer));
+	TestFalse(TEXT("14.5 seconds after that hit the first creature is not immune"), IsImmuneTo(First, Wearer));
 	TestTrue(TEXT("and a hit still takes health from it"), LostTo(Wearer, First, 0) > 0.0f);
 	FightOn(World, Wearer.AbilitySystem, 0.5f);
-	TestTrue(TEXT("exactly 15 seconds after the tick the first creature is immune again"), IsImmuneTo(First, Wearer));
+	TestTrue(TEXT("exactly 15 seconds after that hit the first creature is immune again"), IsImmuneTo(First, Wearer));
 	TestEqual(TEXT("and a hit takes nothing from it"), LostTo(Wearer, First, 0), 0.0f, 0.0f);
 	TestFalse(TEXT("the second creature, 13 seconds after its own, is not"), IsImmuneTo(Second, Wearer));
 	FightOn(World, Wearer.AbilitySystem, 2.0f);
