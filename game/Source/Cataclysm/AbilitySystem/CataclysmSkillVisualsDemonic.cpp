@@ -482,8 +482,9 @@ namespace CataclysmSkillVisualsDemonicFile
 		// come out of them beside the prey.
 		{TEXT("Demonic_Staff_Support"), EMoment::Cursed, DemonicClaws, ESize::Body, GlowBodyCm, 6},
 		{TEXT("Demonic_Staff_Support"), EMoment::TornFree, DemonicClawJump, ESize::Length, WayLengthCm, 4},
-		{TEXT("Demonic_Staff_Support"), EMoment::Leave, DemonicCinders, ESize::Body, GlowBodyCm, StruckAtOnce},
-		{TEXT("Demonic_Staff_Support"), EMoment::Arrive, DemonicCinders, ESize::Body, GlowBodyCm, StruckAtOnce},
+		// TWELVE CREATURES GO AND COME IN ONE FRAME WITH THE SAME EFFECT, which counts both.
+		{TEXT("Demonic_Staff_Support"), EMoment::Leave, DemonicCinders, ESize::Body, GlowBodyCm, 2 * StruckAtOnce},
+		{TEXT("Demonic_Staff_Support"), EMoment::Arrive, DemonicCinders, ESize::Body, GlowBodyCm, 2 * StruckAtOnce},
 
 		// Compel: a thin straight lance, and a thread of the same fire from each creature that strikes by it. ITS SKILL ENCHANTMENTS: the lance bends on
 		// to others; and it goes into a creature of the user's and out of that.
@@ -497,7 +498,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Subjugate: chains whip round the enemy. If it is the user's from then on, they sink into its skin: dark while its old pack still takes it for
 		// one of theirs, which is its skill enchantment, and glowing after that.
 		{TEXT("Demonic_Staff_Ultimate"), EMoment::Hit, DemonicChains, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Staff_Ultimate"), EMoment::Commanded, DemonicThrall, ESize::Body, GlowBodyCm, 6},
+		{TEXT("Demonic_Staff_Ultimate"), EMoment::Commanded, DemonicThrall, ESize::Body, GlowBodyCm, StruckAtOnce},
 
 		// Vesselstep: a column of hellfire at both ends. The ground that burns there is `ACataclysmGroundLook`'s.
 		{TEXT("Demonic_Staff_Movement"), EMoment::Leave, DemonicHellPillar, ESize::Radius, HellPillarRadiusCm, 2},

@@ -1572,8 +1572,23 @@ public:
 	 */
 	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
 
-	/** And whom that landed on, with this skill's own `Hit`. Whoever deals it keeps the general burst off them. */
-	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const { DrawOnTheStruck(Struck, At); }
+	/**
+	 * And whom that landed on, with this skill's own `Hit`, or with the mark any strike of its damage type leaves. Whoever deals it keeps the
+	 * general burst off them, but only when `ShowsWhomItStrikes` says that one of the two is there.
+	 */
+	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
+
+	/**
+	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
+	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).
+	 */
+	bool ShowsWhomItStrikes() const;
+
+	/** Leaves the mark any strike of this skill's damage type has on an enemy. False, and nothing, for a skill with a `Hit` of its own. */
+	bool DrawAMarkOn(const AActor& Struck) const;
+
+	/** Shows that a creature of the user's has landed the blow this skill ordered, from it to the enemy struck (`StrikesByOrderOf`). */
+	void DrawAnObeyedBlow(const AActor& Striker, const AActor& Struck) const;
 
 	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
 	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;

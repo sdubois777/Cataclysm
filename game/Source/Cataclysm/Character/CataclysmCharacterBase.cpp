@@ -128,6 +128,14 @@ static TAutoConsoleVariable<int32> CVarBodyPartsOnceAFrame(
 		 "0: after every move and every pose. For one measuring run of issue #3032."),
 	ECVF_Default);
 
+void ACataclysmCharacterBase::ShowTheObeyedBlow(const AActor* Struck) const
+{
+	if (const UCataclysmSkillTemplate* const Order = StrikesByOrderOf.Get(); Order && Struck)
+	{
+		Order->DrawAnObeyedBlow(*this, *Struck);
+	}
+}
+
 void ACataclysmCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();

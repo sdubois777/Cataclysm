@@ -11,6 +11,9 @@ the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted t
 - **A thrall that its old pack still takes for one of its own shows it**: the chains stay dark for those 8 seconds and begin to glow after them.
 - **Extinction's dark blink takes away the light of the enemies' fires alone**, never the screen's and never a warning's.
 - **The Staff's ball is not the Succubus' Soulfire**: 22 centimetres, closed and round, dark red without white, slow, and it ends in a soft puff.
+- **What Compel orders is seen when it lands**: the fire comes with the blow of the thrall or minion, not with the order. A blow that is dropped,
+  evaded or never made shows none.
+- **The general burst stays away only from a skill with a look for its blow.** One with other looks alone shows its blows too (next list).
 
 **JUDGED by the session that builds the effects:**
 - **Four moments are new for every damage type**: an enemy's fire is taken from it, fire goes from one enemy to others, a creature strikes by the
@@ -19,6 +22,10 @@ the owner approved in `docs/Skill_Looks.md`; the coordinating session accepted t
 - **Ashen Edge's blade is ash with a glowing edge**, and not hot metal; the edge alone flares when a third hit takes a fire.
 - **The imp comes out of a flat burning slit.** An open cleft belongs to the Warhammer. The imp's own climbing waits for a clip on its body.
 - **Subjugate's chains are flat links of fire** that the effect draws, not a model.
+- **A skill with looks of its own and none for its blow leaves the small mark of its damage type** on whom it strikes, as an extra strike does. A type
+  without such a mark keeps the general burst. Held Fast, whose enchantment strikes everybody within 5 metres, is one such skill.
+- **Twelve taken creatures show whose they are.** A thirteenth waits until one of them is gone, and takes it from nobody.
+- **A creature taken by Dominion shows nothing yet.** Its look is one of the class trees' looks, which the owner sees on a page of their own.
 - **A Staff's ball that strikes nobody goes out with its puff** where its way ended. No other basic attack shows that.
 
 ---

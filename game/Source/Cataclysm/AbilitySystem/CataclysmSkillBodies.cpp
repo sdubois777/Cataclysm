@@ -408,10 +408,11 @@ float FCataclysmSkillBodies::StrikingEndCm(const UStaticMeshComponent& Weapon)
 	return static_cast<float>(Whole.Max.Z - Hand > Hand - Whole.Min.Z ? Whole.Max.Z - Hand : Whole.Min.Z - Hand);
 }
 
-UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds)
+UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Body, FName SkillRow, FName DamageType, float BlowInSeconds,
+															FName HeldFor)
 {
 	const FWeaponHeat* Row = WeaponHeatOf(SkillRow);
-	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, SkillRow) : nullptr;
+	UStaticMeshComponent* Weapon = Row ? WeaponInTheHand(Body, HeldFor.IsNone() ? SkillRow : HeldFor) : nullptr;
 	UWorld* World = Body.GetWorld();
 	UMaterialInterface* Material = Weapon && World ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
 	if (!Material)

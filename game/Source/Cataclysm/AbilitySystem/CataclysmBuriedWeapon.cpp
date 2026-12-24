@@ -597,7 +597,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 
 			// AND ITS BLOW IS SEEN AS THE SKILL'S (`ShowTheLeap`), so not as the general burst too: it names no skill that would say so.
 			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(
-				!Carried.SkillRow.IsNone() && FCataclysmSkillVisuals::HasOwn(Carried.SkillRow), NextHost);
+				!Carried.SkillRow.IsNone() && FCataclysmSkillVisuals::HasFor(Carried.SkillRow, ECataclysmVisualMoment::Hit), NextHost);
 			FCataclysmDamageResult Resolved;
 			const float Dealt = UCataclysmSkillEffects::ApplyHit(
 				Credited, NextHost, DamagePercent, Carried.SkillTags,

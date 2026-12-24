@@ -67,7 +67,8 @@
  *
  * EACH SKILL FOUR TIMES: `before`, drawn and moved as every skill is; `after`, with its own effects and movements; `warned`, with
  * those over an enemy's warning on the ground; and `close`, as `after` with the camera as near as the wheel brings it.
- * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take. Everything is played once unseen first, so that its shaders are
+ * `-CataclysmSkillFilmModes=after,close` films only those, and `-CataclysmSkillFilmTakes=walking` only that take
+ * (`walking@1.5` its first 1.5 seconds; `walking@0.2-1-2-3` pictures of 0.2 to 1 and of 2 to 3 seconds alone). Everything is played once unseen first, so that its shaders are
  * compiled. The last take is no skill: the player strikes while walking sideways and backward.
  *
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
@@ -222,6 +223,22 @@ namespace CataclysmSkillFilm
 		Holding({TEXT("round_basic"), 3.0f, FAt(0.0, 0.0), FAt(0.0, 170.0)}, EverySwing, nullptr, AllRound,
 				{FAct{PressSeconds, ESlot::BasicAttack, FAt(0.0, 170.0)}, FAct{1.0f, ESlot::BasicAttack, FAt(0.0, 170.0)},
 				 FAct{1.7f, ESlot::BasicAttack, FAt(0.0, 170.0)}});
+		// ANY WEAPON'S FIVE SKILLS WITH TWELVE ENEMIES ROUND THE USER, to time them; and its Heavy set down as a trap.
+		const std::initializer_list<FStand> Twelve = {
+			FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
+			FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
+			FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}};
+		for (const TPair<const TCHAR*, ESlot>& Skill : {TPair<const TCHAR*, ESlot>{TEXT("crowd_heavy"), ESlot::Heavy},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_movement"), ESlot::Movement},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_special"), ESlot::Special},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_support"), ESlot::Support},
+														TPair<const TCHAR*, ESlot>{TEXT("crowd_ultimate"), ESlot::Ultimate}})
+		{
+			Add({Skill.Key, 3.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve, {FAct{PressSeconds, Skill.Value, FAt(0.0, 190.0)}});
+		}
+		Add({TEXT("any_trap"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-60.0, 330.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}, FAct{0.8f, ESlot::None, FAt(0.0, -4000.0), 0.8f}},
+			TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable"));
 		// ONE ENEMY AND THE SKILL'S REACH AS A RING, at three sizes.
 		const auto Sized = [&All](const TCHAR* What, float Seconds, ESlot Slot, FAt From, FAt Ring, FAt Aim)
 		{
@@ -414,9 +431,7 @@ namespace CataclysmSkillFilm
 			Happens({{2.0f, EHappens::Weakened, 0, 0.0f}});
 			// THIRTY AXES IN THE AIR AND TWELVE ENEMIES STRUCK IN ONE FRAME, timed.
 			Add({TEXT("cost_thirty"), 3.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
-				{FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
-				 FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
-				 FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}},
+				Twelve,
 				{});
 			return All;
 		}
@@ -541,9 +556,7 @@ namespace CataclysmSkillFilm
 			Sized(TEXT("upthrust"), 2.2f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, -450.0), FAt(0.0, 190.0));
 			// TWELVE STRUCK AT ONCE, timed.
 			Add({TEXT("cost_twelve"), 5.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
-				{FStand{FAt(0.0, 190.0), -90.0f}, FStand{FAt(150.0, 150.0), -90.0f}, FStand{FAt(200.0, 0.0), 180.0f}, FStand{FAt(150.0, -150.0), 90.0f},
-				 FStand{FAt(0.0, -200.0), 90.0f}, FStand{FAt(-150.0, -150.0), 90.0f}, FStand{FAt(-200.0, 0.0), 0.0f}, FStand{FAt(-150.0, 150.0), 0.0f},
-				 FStand{FAt(0.0, 330.0), -90.0f}, FStand{FAt(330.0, 0.0), 180.0f}, FStand{FAt(0.0, -330.0), 90.0f}, FStand{FAt(-330.0, 0.0), 0.0f}},
+				Twelve,
 				{});
 			// NOT FILMED BUT TIMED: the same place without the bowl, which fills the picture, and with it.
 			Add({TEXT("cost_without"), 6.5f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(0.0, 190.0), -90.0f}}, {});
@@ -711,6 +724,8 @@ namespace CataclysmSkillFilm
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Staged;
 		TArray<FTake> Takes;
+		/** For a take of which only parts are filmed: from and to, in seconds. */
+		TMap<FString, TArray<FVector2f>> PartsShown;
 		FVector Middle = FVector::ZeroVector;
 		double StartedAt = 0.0;
 		bool bFilming = false;
@@ -1392,7 +1407,29 @@ namespace CataclysmSkillFilm
 		{
 			TArray<FString> Names;
 			Wanted.ParseIntoArray(Names, TEXT(","));
-			Run.Takes.RemoveAll([&Names](const FTake& Take) { return !Names.Contains(Take.Name); });
+			// `carom@2.4` PLAYS ONLY ITS FIRST 2.4 SECONDS, and `carom@0.2-1-2-3` its first three with pictures of those two parts.
+			TMap<FString, float> Until;
+			Run.PartsShown.Reset();
+			for (const FString& Name : Names)
+			{
+				FString Take, Seconds;
+				const bool bCut = Name.Split(TEXT("@"), &Take, &Seconds);
+				TArray<FString> Ends;
+				Seconds.ParseIntoArray(Ends, TEXT("-"));
+				Until.Add(bCut ? Take : Name, bCut && !Ends.IsEmpty() ? FCString::Atof(*Ends.Last()) : 0.0f);
+				for (int32 Part = 1; Part < Ends.Num(); Part += 2)
+				{
+					Run.PartsShown.FindOrAdd(Take).Add(FVector2f(FCString::Atof(*Ends[Part - 1]), FCString::Atof(*Ends[Part])));
+				}
+			}
+			Run.Takes.RemoveAll([&Until](const FTake& Take) { return !Until.Contains(Take.Name); });
+			for (FTake& Take : Run.Takes)
+			{
+				if (const float Seconds = Until[Take.Name]; Seconds > 0.0f)
+				{
+					Take.Seconds = FMath::Min(Take.Seconds, Seconds);
+				}
+			}
 			if (Run.Takes.IsEmpty())
 			{
 				Quit(false, FString::Printf(TEXT("-CataclysmSkillFilmTakes=%s names no take"), *Wanted));
@@ -1575,7 +1612,10 @@ namespace CataclysmSkillFilm
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
 			}
 			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
-			if (Run.bFilming && !bTimed && Frame % APicture == 0)
+			const TArray<FVector2f>* const Parts = Run.PartsShown.Find(FString(Take.Name));
+			const float Now = static_cast<float>(Frame) / ASecond;
+			const bool bShown = !Parts || Parts->ContainsByPredicate([Now](const FVector2f& Part) { return Now >= Part.X && Now < Part.Y; });
+			if (Run.bFilming && !bTimed && bShown && Frame % APicture == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(
 					Run.Folder / ModeNames[Run.Mode] / Take.Name / FString::Printf(TEXT("%04d.png"), Frame / APicture),
