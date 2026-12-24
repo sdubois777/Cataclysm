@@ -226,6 +226,7 @@ def gear() -> None:
 
 def build() -> None:
     needed = [f"{signs.MODELS}/SM_War_{each}" for models, *_ in moves.ALL.values() for each in models] + [f"{signs.fx.MATERIALS}/M_War_{name}" for name in moves.ALL]
+    # ONE OF SEVERAL EDITORS makes them, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`).
     if (os.environ.get("CATACLYSM_WAR_CUNNING_ANEW") or not all(unreal.EditorAssetLibrary.does_asset_exist(path) for path in needed)) and effects.claim("WarCunningGear"):
         gear()
     effects.SYSTEMS = SYSTEMS
