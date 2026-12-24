@@ -46,6 +46,9 @@ SOOT = f"({ASH} * 0.15 + 0.003)"
 #: BROKEN STONE as `MI_FX_Chunk` draws it: nearly black, with one side that catches the light. At `DARK_STONE` it was black all over.
 STONE = "(float3(0.46, 0.43, 0.4) * (0.7 + rand(0.5)))"
 
+#: WHAT A BLOW KNOCKS OFF A BODY is dark: charred black-brown where the type is a warm one, otherwise grey-brown. Paler, the pieces were petals.
+WARM = "step(User.ElementColour.b * 1.5, User.ElementColour.r)"
+SHARD = f"(lerp(float3(0.235, 0.22, 0.2), float3(0.235, 0.18, 0.14), {WARM}) * (0.75 + rand(0.35)))"
 #: A BLOW LANDS ON A BODY: 90 cm wide at the most, a star of light for 0.15 seconds, and pieces that fly away from whoever struck. The dust
 #: stays for 0.4. Seventy of these were counted at once. DRAWN `toward` THE CAMERA, because most blows are placed in the middle of the body,
 #: where it would hide them, and the heart before the chips, which hid it.
@@ -53,9 +56,10 @@ IMPACT_POINT = {
     "Dust": {"material": "MI_FX_Billow", "burst": 3, "life": (0.34, 0.42), "wide": (34, 44), "tall": (30, 40), "at": f"{AROUND} * 6.0",
              "speed": f"{ON} * 50.0 + {AROUND} * 20.0 + float3(0, 0, 14.0)", "drag": 3.0, "tilt": 180, "colour": DUST,
              "alpha": "1.0 - {age}", "grow": f"0.6 + 0.4 * {EASE}", "behind": True, "toward": 50.0},
-    "Chips": {"material": "MI_FX_Chunk", "burst": 11, "life": (0.3, 0.42), "wide": (6, 15), "tall": (10, 24), "at": f"{AROUND} * rand(6.0)",
+    "Chips": {"material": "MI_FX_Chunk", "burst": 11, "life": (0.3, 0.42), "wide": (6, 7), "tall": (9, 10), "at": f"{AROUND} * rand(6.0)",
+              "size": f"{SIZE} * float2(0.6 + 0.9 * frac({NUMBER} * 0.618034), 0.7 + 1.0 * frac({NUMBER} * 0.7548777 + 0.3))",
               "speed": f"{ON} * (210.0 + rand(170.0)) + {AROUND} * (70.0 + rand(110.0)) + float3(0, 0, 40.0 + rand(60.0))", "drag": 2.4, "falls": -620,
-              "tilt": 180, "spin": 420, "colour": f"{STONE} * 1.5 + {ASH} * 3.0", "alpha": "1.0 - 0.1 * {age}",
+              "tilt": 180, "spin": 420, "colour": SHARD, "alpha": "1.0 - 0.1 * {age}",
               "grow": "1.0 - 0.7 * pow({age}, 3.0)", "toward": 55.0},
     "Sparks": {"material": "MI_FX_Ember", "burst": 7, "life": (0.1, 0.17), "wide": (4, 7), "tall": (24, 44), "at": f"{AROUND} * 8.0",
                "speed": f"{ON} * (260.0 + rand(200.0)) + {AROUND} * (170.0 + rand(130.0))", "drag": 5.0, "along": True, "colour": f"{FIRE} * 5.0 + 0.5",
@@ -102,7 +106,6 @@ PROJ_BODY = {
 #: SEEN FROM THE FIRST MOMENT: all of it stands widest then. THE CORE IS NO LARGER THAN A FIST, or it is a plain ball of light. What is drawn
 #: INTO the hand says the damage type as far as a colour can: a warm one's are tongues of flame, a cold one's splinters.
 HAND = f"float3(46.0 + 6.0 * {SIZE}, 0.0, 22.0)"
-WARM = "step(User.ElementColour.b * 1.5, User.ElementColour.r)"
 #: TWELVE TONGUES AND NO FLOWER: each comes from a side of its own, is 8 to 40 cm long, and starts when it likes in the first 0.16 seconds.
 #: All of it follows from the number of the tongue, because a `rand` in its place would be another one than the `rand` in its speed.
 SIDE = f"({ROUND} + 2.3 * frac({NUMBER} * 0.7548777))"
@@ -132,7 +135,7 @@ CAST_WINDUP = {
               "colour": f"{FIRE} * 6.0 + 0.3", "alpha": "1.0 - pow({age}, 10.0)", "grow": f"0.35 + 0.65 * {EASE}"},
 }
 #: A WEAPON SWEEPS. 120 degrees, as wide as one of the three turns in which `DirectionOfSwing` draws a blow all round.
-STROKES, HALF, RUN = 22, 1.05, 0.04
+STROKES, HALF, RUN = 36, 1.05, 0.04
 SHARE = f"({NUMBER} / {STROKES - 1}.0)"
 TURN = f"((0.5 - {SHARE}) * {2 * HALF})"
 #: What is spread along the swing at random places, each seen once the edge has passed it.
@@ -148,17 +151,21 @@ def on_at(turn: str) -> str:
     return f"float3(sin({turn}), -cos({turn}), 0.0)"
 
 
+#: How much is left of a place on the edge once the weapon has passed it.
+LEFT = f"saturate(1.0 - (Particles.Age - {SHARE} * {RUN}) / 0.12)"
 #: THE LIGHT IS ONLY THE EDGE: a thin line in the outer 15 cm, gone a tenth of a second after the weapon. Dust is all that comes behind it.
+#: IT ENDS THINNER AND DARKER FROM ITS TAIL: its strokes shrink, and lie so close that they still touch at a third of their size, where they go out.
+#: When their alpha alone went down, each was eaten from its two ends, and the tail was a dotted line.
 STRIKE_ARC = {
     "Dust": {"material": "MI_FX_Billow", "burst": 11, "life": (0.24, 0.4), "wide": (26, 40), "tall": (48, 76), "at": f"{out_at(LATER)} * (62.0 + rand(26.0)) * {SIZE}",
              "speed": f"{on_at(LATER)} * (60.0 + rand(60.0)) * {SIZE}", "follows": True, "along": True, "drag": 3.0, "colour": DUST,
              "alpha": f"{PASSED} * (0.9 - 0.9 * {{age}})", "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
     # ITS OUTER SIDE IS WHERE THE BLOW STOPS REACHING.
-    "Edge": {"material": "MI_FX_Ember", "burst": STROKES, "life": (0.14, 0.14), "wide": (15, 15), "tall": (40, 40),
+    "Edge": {"material": "MI_FX_Ember", "burst": STROKES, "life": (0.14, 0.14), "wide": (15, 15), "tall": (48, 48),
              "size": f"float2({THICK} * (0.3 + 0.7 * sin({SHARE} * 2.9 + 0.12)), {SIZE})", "at": f"{out_at(TURN)} * (100.0 * {SIZE} - 7.5 * {THICK})",
              "speed": f"{on_at(TURN)} * 5.0", "follows": True, "along": True, "colour": f"{FIRE} * 2.4 + 0.5",
-             "alpha": f"step({SHARE} * {RUN}, Particles.Age) * saturate(1.0 - (Particles.Age - {SHARE} * {RUN}) / 0.1) * (1.0 - 0.1 * {{age}})",
-             "grow": "1.0 - 0.15 * {age}"},
+             "alpha": f"step({SHARE} * {RUN}, Particles.Age) * step(0.3, {LEFT}) * (0.6 + 0.4 * {LEFT}) * (1.0 - 0.02 * {{age}})",
+             "grow": f"{LEFT} + 0.0 * {{age}}"},
 }
 
 #: Each effect by its folder and name, with the effect type that says when it is left out. `FXT_Ambient` comes back when the player does.
