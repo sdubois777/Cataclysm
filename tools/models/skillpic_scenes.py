@@ -849,7 +849,7 @@ def main():
     folder, size = pathlib.Path(folder), int(size)
     folder.mkdir(parents=True, exist_ok=True)
     pictures = dict(PICTURES)
-    for more in ("demonic", "demonic_b", "demonic_c", "death", "death_b", "void", "void_b"):
+    for more in ("demonic", "demonic_b", "demonic_c", "death", "death_b", "void", "void_b", "war", "war_b"):
         # ONLY WHAT IS NEEDED: a fault in one file does not stop the pictures of the others.
         if set(names) - set(pictures):
             pictures |= importlib.import_module("skillpic_" + more).PICTURES

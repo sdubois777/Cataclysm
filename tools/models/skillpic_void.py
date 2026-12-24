@@ -176,8 +176,8 @@ def hollow_edge():
     inside.data.materials.append(v.inner_light(7, 6))
     s.known_there(inside, deep=np.outer(np.abs(u) ** 1.5, np.interp(z, (z.min(), z.max()), (0.25, 1.15))).ravel())
     rng = np.random.default_rng(3)
-    low = [p for p in (line @ turn.T)[::9] if rng.random() < 0.40]
-    v.slime(rng, [p for p in low if p[2] < 20], rng.uniform(5, 14, len(low)), 1.0)
+    low = [p for p in (line @ turn.T)[::9] if rng.random() < 0.40 and p[2] < 20]
+    v.slime(rng, low, rng.uniform(5, 14, len(low)), 1.0)
     s.fuel_tube(line @ turn.T + (0, 8, 0), np.full(420, 1.6), back=0.55)
     v.lights((0, 0, 0), 60, 1.3)
     s.straight_view(82, (0, 0, 0))

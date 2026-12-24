@@ -42,9 +42,24 @@ SKILLS = {
         "Warhammer": ("Weight", "Fault", "Fallen Moon", "Gravity Drop", "Dent"),
         "All": ("Feeding Dark",),
     },
+    "War": {
+        "Sword": ("Combat Stance", "Rending Strike", "Bladestorm", "Lunge", "Skirmish"),
+        "Greatsword": ("War Shout", "Executioner's Arc", "Warlord's Decree", "Leaping Cleave", "Sundering Throw"),
+        "Shield": ("Braced Guard", "Shield Bash", "Fortress", "Shield Charge", "Shield Wall"),
+        "Axe": ("Battle Rage", "Cleaving Blow", "Skull Splitter", "Headlong Charge", "Thrown Axe"),
+        "Greataxe": ("Blood Frenzy", "Sundering Arc", "Annihilator", "Savage Leap", "Spinning Axe"),
+        "Warhammer": ("Warcry", "Earthquake", "Worldbreaker", "Shockwave Leap", "Catapult Stone"),
+        "Spear": ("Phalanx Stance", "Impaler", "Iron Fortress", "Cavalry Charge", "Ballista"),
+        "Dagger": ("Smoke Bomb", "Gut Wire", "Death by a Thousand Cuts", "Vanishing Trap", "Proximity Mine"),
+        "Whip": ("Entangle", "Flaying Lash", "Whirlwind of Steel", "Whip Swing", "Snare Line"),
+        "Crossbow": ("Suppressing Fire", "Armor Piercing Bolt", "Artillery Barrage", "Grapple", "Bolt Turret"),
+        "2H Crossbow": ("Fortify", "Siege Bolt", "Artillery Strike", "Recoil Dash", "Bolt Trap"),
+        "Fist": ("Iron Skin", "Haymaker", "Unchained Fury", "Bull Rush", "Bolas"),
+        "All": ("Blood and Iron",),
+    },
 }
 #: Weapons with a picture of their basic attack.
-BASIC = ("Dagger", "Warhammer", "Axe", "Fist", "Greataxe", "Greatsword", "Spear", "Staff", "Sword", "Wand", "Whip")
+BASIC = ("Dagger", "Warhammer", "Axe", "Fist", "Greataxe", "Greatsword", "Spear", "Staff", "Sword", "Wand", "Whip", "Crossbow", "2H Crossbow")
 
 
 def file_name(skill):
@@ -52,4 +67,4 @@ def file_name(skill):
 
 
 def all_names():
-    return tuple(file_name(k) for weapons in SKILLS.values() for skills in weapons.values() for k in skills) + tuple(f"basic_{k.lower()}" for k in BASIC)
+    return tuple(file_name(k) for weapons in SKILLS.values() for skills in weapons.values() for k in skills) + tuple(f"basic_{file_name(k)}" for k in BASIC)

@@ -13,6 +13,7 @@ import sys
 import numpy as np
 import skillpic_fire as fire
 from PIL import Image
+from skillpic_names import SKILLS, file_name
 
 SIZE = 256
 #: The size all of it is worked out at: twice the picture. Larger takes three times as long and shows nothing more.
@@ -68,16 +69,16 @@ LOOKS = {
     "quarry": {"back": (), "front": ({"tall": 0.07, "tongue": 0.02},), "ramp": fire.BLOOD, "lit": (3.4, 0.55, 0.10), "smoke": {"tall": 0.3, "tongue": 0.08}, "sparks": 10, "spread": 0.5, "haze": (0.09, 0.008, 0.005)},
     "compel": {"back": ({"tall": 0.05, "tongue": 0.016},), "ramp": fire.BLOOD, "lit": (3.8, 0.85, 0.18), "line": 1.3, "sparks": 18, "spread": 0.45, "haze": (0.10, 0.010, 0.006)},
     "subjugate": {"back": ({"tall": 0.09, "tongue": 0.02},), "ramp": fire.BLOOD, "smoke": {"tall": 0.4, "tongue": 0.1}, "sparks": 14, "spread": 0.4, "haze": (0.10, 0.009, 0.005)},
-    "vesselstep": {"back": ({"tall": 0.40, "tongue": 0.05, "base": 0.4},), "front": ({"tall": 0.14, "tongue": 0.025},), "ramp": fire.BLOOD, "lit": (3.2, 0.5, 0.09), "sparks": 26, "spread": 0.5, "haze": (0.08, 0.007, 0.004)},
+    "vesselstep": {"back": ({"tall": 0.62, "tongue": 0.045, "base": 0.35}, {"tall": 0.30, "tongue": 0.03}), "front": ({"tall": 0.16, "tongue": 0.025, "thin": 0.3},), "ramp": fire.BLOOD, "torn": 0.8, "lit": (3.2, 0.5, 0.09), "sparks": 26, "spread": 0.5, "haze": (0.08, 0.007, 0.004)},
     "summon_imp": {"back": ({"tall": 0.34, "tongue": 0.05},), "ramp": fire.BLOOD, "smoke": {"tall": 0.5, "tongue": 0.1, "base": 0.3}, "sparks": 24, "spread": 0.45, "haze": (0.10, 0.010, 0.005)},
     "ashen_edge": {"back": (), "sparks": 0, "spread": 0.4, "haze": (0.05, 0.030, 0.022)},
-    "quench": {"back": ({"tall": 0.10, "tongue": 0.022, "way": (0.2, 1)},), "mist": ((0.46, 0.48, 0.50), 0.55, 0.13, 0.30), "sparks": 20, "spread": 0.4, "haze": (0.08, 0.030, 0.020)},
+    "quench": {"back": ({"tall": 0.12, "tongue": 0.022, "way": (0.2, 1)},), "torn": 0.75, "mist": ((0.46, 0.48, 0.50), 0.40, 0.10, 0.26), "sparks": 20, "spread": 0.4, "haze": (0.08, 0.030, 0.020)},
     "extinction": {"back": ({"tall": 0.05, "tongue": 0.018},), "ramp": ((0.0, (0, 0, 0)), (0.3, (0.16, 0.12, 0.10)), (0.6, (0.85, 0.74, 0.64)), (1.0, (3.0, 2.8, 2.6))), "sparks": 0, "spread": 0.6, "haze": (0.016, 0.014, 0.014)},
     "flashpoint": {"back": ({"tall": 0.10, "tongue": 0.022, "way": (-1, 0.15)},), "line": 1.2, "sparks": 30},
     "touch_off": {"back": ({"tall": 0.07, "tongue": 0.02},), "front": ({"tall": 0.06, "tongue": 0.018},), "line": 1.4, "sparks": 20, "spread": 0.4, "haze": (0.08, 0.018, 0.008)},
     "basic_greatsword": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 3, "spread": 0.25, "haze": (0.07, 0.020, 0.010)},
     "basic_spear": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 5, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
-    "basic_staff": {"back": ({"tall": 0.12, "tongue": 0.03, "way": (-0.9, 0.35)},), "front": ({"tall": 0.05, "tongue": 0.018},), "ramp": fire.BLOOD, "smoke": {"tall": 0.42, "tongue": 0.09, "way": (-1.0, 0.3), "base": 0.4}, "sparks": 5, "spread": 0.35, "haze": (0.06, 0.007, 0.004)},
+    "basic_staff": {"back": ({"tall": 0.13, "tongue": 0.03, "way": (-0.9, 0.35)},), "front": ({"tall": 0.05, "tongue": 0.018},), "ramp": fire.BLOOD, "torn": 0.9, "smoke": {"tall": 0.50, "tongue": 0.10, "way": (-1.0, 0.3), "base": 0.5}, "sparks": 5, "spread": 0.35, "haze": (0.10, 0.012, 0.007)},
     "basic_sword": {"back": ({"tall": 0.04, "tongue": 0.014},), "sparks": 14, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     # Wand, Whip
     "hex_of_cinders": {"back": ({"tall": 0.07, "tongue": 0.018},), "ramp": fire.BLOOD, "lit": (3.8, 0.75, 0.14), "sparks": 16, "spread": 0.5, "haze": (0.10, 0.009, 0.005)},
@@ -108,6 +109,11 @@ LOOKS |= {k: VOID for k in ("swallowed_light", "erasure", "collapse", "fall_inwa
                             "anchor", "appetite", "beckon", "swallow", "pounce", "rip_away", "unmaking", "null_bolt", "silence", "step_between", "dread_whisper", "gravity_well", "crush", "no_way_out", "fold_space", "shard_rain",
                             "grasping_dark", "crack_together", "many_arms", "dragged_under", "snatch", "weight", "fault", "fallen_moon", "gravity_drop", "dent", "feeding_dark")}
 
+#: War: nothing glows. What burns elsewhere is brown dust here, that hangs and rolls; the thin line is bare steel or a white spark.
+WAR = {"back": ({"tall": 0.10, "tongue": 0.055, "base": 0.6},), "front": ({"tall": 0.07, "tongue": 0.045, "base": 0.6},), "ramp": fire.DUST, "torn": 0.55, "lit": (1.75, 1.60, 1.40), "sparks": 0, "spread": 0.25, "haze": (0.085, 0.066, 0.050)}
+LOOKS |= {file_name(k): WAR for skills in SKILLS["War"].values() for k in skills}
+LOOKS |= {k: WAR for k in ("basic_crossbow", "basic_2h_crossbow")}
+
 
 def resized(a):
     if a.shape[0] == WORK:
@@ -115,10 +121,14 @@ def resized(a):
     return np.stack([np.asarray(Image.fromarray(a[..., k]).resize((WORK, WORK), Image.BOX if a.shape[0] > WORK else Image.BILINEAR)) for k in range(a.shape[2])], -1)
 
 
-def fires(source, wants, wide, seed, ramp):
+def fires(source, wants, wide, seed, ramp, torn=0.0):
+    """`torn`: how much of a broad burning place is gaps, 0 to 1; without it a broad one looks like a ribbon."""
     total = np.zeros((*source.shape, 3), np.float32)
     if source.max() < 0.02:
         return total
+    if torn:
+        gaps = fire.layered(source.shape, wide / 16, seed + 700, 4)
+        source = source * np.clip(1 - torn * (0.55 - 1.25 * gaps), 0, 1)
     source = fire.blurred(source, max(1, wide // 200))
     for k, want in enumerate(wants):
         # TWO SHEETS for each fire, the second finer and shorter, so that one sees tongues inside the flames.
@@ -175,7 +185,7 @@ def finish(name, folder):
     smoke = 0.55 + 0.45 * fire.layered((n, n), n / 4, seed + 7, 4)
     haze = np.exp(-(((x - ax) ** 2 + (y - ay) ** 2) / wide**2) * 1.6) * smoke
     light = np.array((0.0060, 0.0052, 0.0055), np.float32) + haze[..., None] * np.array(look["haze"], np.float32) * 0.55
-    light = light + fires(fuel[..., 0], look["back"], n, seed, look["ramp"])
+    light = light + fires(fuel[..., 0], look["back"], n, seed, look["ramp"], look.get("torn", 0))
     if "smoke" in look:
         # BLACK SMOKE behind the form: it rises where the first layer burns and is only a little lighter than the ground.
         want = {**look["smoke"], "tall": look["smoke"]["tall"] * n, "tongue": look["smoke"]["tongue"] * n, "lump": 0.12 * n}
@@ -190,7 +200,7 @@ def finish(name, folder):
         cloud = fire.blurred(np.roll(fuel[..., 0], -int(rise * n), 0), spread * n) * np.clip(0.15 + 1.5 * fire.layered((n, n), n / 4, seed + 3, 4), 0, 1.4)
         cloud = np.clip(cloud * thick, 0, 0.9)[..., None]
         light = light * (1 - cloud) + np.array(colour, np.float32) * cloud
-    burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"])
+    burning = fires(fuel[..., 1], look["front"], n, seed + 50, look["ramp"], look.get("torn", 0))
     line = fire.blurred(fuel[..., 2], max(1, n // 260))[..., None] * np.array(look.get("lit", (3.6, 1.7, 0.5)), np.float32) * look["line"]
     light = light + burning + line
     light = light + sparks((n, n), look["sparks"], np.maximum(light - 0.5, 0), seed)
