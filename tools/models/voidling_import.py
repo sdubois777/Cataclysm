@@ -6,6 +6,8 @@ ART PACK: the bodies, their skeleton and every movement are made by the scripts 
 
 WHAT IT MAKES: the three pictures; two materials, the second for one that has let go of the player and falls apart; the bodies
 with two simpler levels for the distance, on one skeleton with one set of physics parts; and the movements in `Clips`.
+
+`CATACLYSM_MODEL_MOVEMENTS`, names with spaces between, brings in those movements alone, for the skeleton that is there.
 """
 
 import json
@@ -222,7 +224,18 @@ def movement(name, rate, seconds, skeleton):
     return long
 
 
+def some_movements(names):
+    """These movements again and nothing else: the bodies, their skeleton and the pictures stay as they are."""
+    skeleton = assets.load_asset(f"{HERE}/SK_Voidling_{SEEDS[0]}").skeleton
+    clips = json.loads(pathlib.Path(FOLDER, "clips.json").read_text())
+    for name in names:
+        say(f"movement {name}: {movement(name, clips[name]['rate'], clips[name]['seconds'], skeleton):.3f} seconds")
+    say("done")
+
+
 def main():
+    if names := os.environ.get("CATACLYSM_MODEL_MOVEMENTS", "").split():
+        return some_movements(names)
     made = pictures()
     wears = material(made)
     material(made, "Voidling_Dries", dries=True)
