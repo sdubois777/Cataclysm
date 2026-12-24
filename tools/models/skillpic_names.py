@@ -18,7 +18,30 @@ SKILLS = {
         "Whip": ("Coil of Embers", "Searing Lash", "The Gathering", "Reel", "Tether"),
         "All": ("Conflagration",),
     },
-    "Death": {"All": ("Pall of Ending",)},
+    "Death": {
+        "Sword": ("Cold Blood", "Mercy Stroke", "Danse Macabre", "Pale Stride", "Death Warrant"),
+        "Greatsword": ("Grave Muster", "Gravebell", "Barrow Guard", "Barrow Leap", "Wailing Host"),
+        "Dagger": ("Grave Shroud", "Gravepoint", "Reaping Hour", "Veilstep", "Wraith Knife"),
+        "Fist": ("Hemlock", "Gravetouch", "Quietus", "Severing Rush", "Nightshade"),
+        "Greataxe": ("Death Rattle", "Grim Swath", "Exhume", "Open Grave", "Shallow Graves"),
+        "Spear": ("Grim Reach", "Reaping Arc", "Pale Rider", "Pale Vault", "Soul Lance"),
+        "Staff": ("Grasping Dead", "Marrow Lance", "Bone Choir", "Wraithwalk", "Grave Mouth"),
+        "Wand": ("Soul Snare", "Hungering Soul", "Requiem", "Grave Return", "Restless Spirits"),
+        "Whip": ("Death Grip", "Soul Lash", "Last Toll", "Soul Herd", "Gallows Chain"),
+        "Crossbow": ("Carrion Crows", "Coffin Nail", "None Spared", "Parting Shot", "Effigy"),
+        "All": ("Pall of Ending",),
+    },
+    "Void": {
+        "Greatsword": ("Swallowed Light", "Erasure", "Collapse", "Fall Inward", "Dark Star"),
+        "Dagger": ("Hollow Edge", "Absent Cut", "Under Its Skin", "Slip Out", "Trade Places"),
+        "Spear": ("Long Dark", "Lance of Nothing", "Axis", "Vanishing Point", "Anchor"),
+        "Fist": ("Appetite", "Beckon", "Swallow", "Pounce", "Rip Away"),
+        "Wand": ("Unmaking", "Null Bolt", "Silence", "Step Between", "Dread Whisper"),
+        "Staff": ("Gravity Well", "Crush", "No Way Out", "Fold Space", "Shard Rain"),
+        "Whip": ("Grasping Dark", "Crack Together", "Many Arms", "Dragged Under", "Snatch"),
+        "Warhammer": ("Weight", "Fault", "Fallen Moon", "Gravity Drop", "Dent"),
+        "All": ("Feeding Dark",),
+    },
 }
 #: Weapons with a picture of their basic attack.
 BASIC = ("Dagger", "Warhammer", "Axe", "Fist", "Greataxe", "Greatsword", "Spear", "Staff", "Sword", "Wand", "Whip")

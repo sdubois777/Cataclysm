@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import os
+import importlib
 import pathlib
 import sys
 
@@ -847,10 +848,11 @@ def main():
     folder, size, samples, *names = sys.argv[sys.argv.index("--") + 1:]
     folder, size = pathlib.Path(folder), int(size)
     folder.mkdir(parents=True, exist_ok=True)
-    import skillpic_demonic
-    import skillpic_demonic_b
-    import skillpic_demonic_c
-    pictures = PICTURES | skillpic_demonic.PICTURES | skillpic_demonic_b.PICTURES | skillpic_demonic_c.PICTURES
+    pictures = dict(PICTURES)
+    for more in ("demonic", "demonic_b", "demonic_c", "death", "death_b", "void", "void_b"):
+        # ONLY WHAT IS NEEDED: a fault in one file does not stop the pictures of the others.
+        if set(names) - set(pictures):
+            pictures |= importlib.import_module("skillpic_" + more).PICTURES
     for name in names:
         kit.fresh_scene()
         kit.use_graphics_card(int(samples))

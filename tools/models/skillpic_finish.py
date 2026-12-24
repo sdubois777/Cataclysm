@@ -94,6 +94,19 @@ LOOKS = {
     "basic_whip": {"back": ({"tall": 0.03, "tongue": 0.012},), "sparks": 7, "spread": 0.3, "haze": (0.07, 0.020, 0.010)},
     "pall_of_ending": {"back": (), "front": (), "light": 1.1, "haze": (0.030, 0.060, 0.082), "ramp": fire.COLD, "sparks": 0, "spread": 0.3},
 }
+#: Death: no fire, no sparks, a little pale ice blue; the breath of the cold rises short and slow. Below, what a picture has otherwise.
+DEATH = {"back": ({"tall": 0.07, "tongue": 0.030},), "front": ({"tall": 0.05, "tongue": 0.024},), "ramp": fire.COLD, "lit": (0.62, 1.05, 1.35), "sparks": 0, "spread": 0.25, "haze": (0.030, 0.042, 0.052)}
+LOOKS |= {k: DEATH for k in ("cold_blood", "mercy_stroke", "danse_macabre", "pale_stride", "death_warrant", "gravebell", "barrow_guard", "barrow_leap", "wailing_host", "gravepoint", "reaping_hour", "wraith_knife", "hemlock", "gravetouch",
+                             "quietus", "severing_rush", "nightshade", "death_rattle", "grim_swath", "exhume", "open_grave", "shallow_graves", "grim_reach", "reaping_arc", "pale_rider", "pale_vault", "soul_lance", "grasping_dead",
+                             "marrow_lance", "bone_choir", "grave_mouth", "soul_snare", "hungering_soul", "requiem", "grave_return", "restless_spirits", "death_grip", "soul_lash", "last_toll", "soul_herd", "gallows_chain", "coffin_nail",
+                             "none_spared", "parting_shot", "effigy")}
+#: Black things need a ground they stand out from.
+LOOKS |= {k: {**DEATH, "haze": (0.075, 0.100, 0.120)} for k in ("grave_muster", "grave_shroud", "veilstep", "wraithwalk", "carrion_crows")}
+#: The Void: a little deep violet that hangs in the air behind the form, no sparks.
+VOID = {"back": ({"tall": 0.06, "tongue": 0.035},), "front": ({"tall": 0.03, "tongue": 0.02},), "ramp": fire.VOID, "lit": (0.42, 0.17, 2.1), "sparks": 0, "spread": 0.30, "haze": (0.052, 0.044, 0.110)}
+LOOKS |= {k: VOID for k in ("swallowed_light", "erasure", "collapse", "fall_inward", "dark_star", "hollow_edge", "absent_cut", "under_its_skin", "slip_out", "trade_places", "long_dark", "lance_of_nothing", "axis", "vanishing_point",
+                            "anchor", "appetite", "beckon", "swallow", "pounce", "rip_away", "unmaking", "null_bolt", "silence", "step_between", "dread_whisper", "gravity_well", "crush", "no_way_out", "fold_space", "shard_rain",
+                            "grasping_dark", "crack_together", "many_arms", "dragged_under", "snatch", "weight", "fault", "fallen_moon", "gravity_drop", "dent", "feeding_dark")}
 
 
 def resized(a):

@@ -8,7 +8,8 @@ from __future__ import annotations
 import numpy as np
 import skillpic_dead as dead
 import skillpic_scenes as s
-from field import Ball, Box, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
+from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
+from skillpic_shapes import Box
 
 bpy, kit = s.bpy, s.kit
 PALE = (0.34, 0.66, 1.0)

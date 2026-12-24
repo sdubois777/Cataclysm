@@ -8,10 +8,11 @@ import numpy as np
 import skillpic_grave as g
 import skillpic_scenes as s
 import skillpic_shapes as shapes
-from field import Ball, Box, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
+from field import Ball, Cone, Field, Tube, _rotation, noise, ridges, spline, tube_mesh
 from skillpic_death import blade, wisp
 from skillpic_demonic import frame, kit, person
 from skillpic_demonic_b import chain
+from skillpic_shapes import Box
 
 
 def one_hand(side="r", arm=True):
@@ -30,7 +31,7 @@ def bone_line(points, start=1.0, end=1.0, material=None, step=5.0, ribs=None):
         big = start + (end - start) * q / gone[-1]
         joints.append((q, big))
         q += step * big
-    corners, faces, _, _ = g.vertebra().mesh()
+    corners, faces = kit.quads_of(g.vertebra())
     for q, big in joints:
         here, ahead = (np.array([np.interp(np.clip(q + k, 0, gone[-1]), gone, points[:, i]) for i in range(3)]) for k in (0, 2.0))
         behind = np.array([np.interp(max(q - 2.0, 0), gone, points[:, i]) for i in range(3)])
@@ -189,7 +190,7 @@ def crystals(rng, on, low, high, many, tall):
     ice = g.frost()
     for spot in spots:
         size = rng.uniform(0.35, 1.0) * tall
-        corners, faces = shapes.spike(rng, size, size * 0.22)
+        corners, faces = s.hull(shapes.spike(rng, size, size * 0.22), 0.0)
         kit.new_mesh("ice", corners @ _rotation((rng.uniform(-28, 28), rng.uniform(-28, 28), rng.uniform(0, 360))).T + (*spot, -0.3), faces, smooth=False).data.materials.append(ice)
 
 
@@ -283,7 +284,7 @@ def marrow_lance():
         along = rng.uniform(10, q + 20)
         out = np.cross(way, rng.normal(0, 1, 3))
         out /= np.linalg.norm(out)
-        corners, faces = shapes.spike(rng, rng.uniform(3, 10), rng.uniform(0.5, 1.3))
+        corners, faces = s.hull(shapes.spike(rng, rng.uniform(3, 10), rng.uniform(0.5, 1.3)), 0.0)
         kit.new_mesh("splinter", corners @ frame(out + 0.6 * way + rng.normal(0, 0.3, 3), (0.3, 0.8, 0.1)).T + place + way * along + out * rng.uniform(7, 24), faces, smooth=False).data.materials.append(bone)
     t = np.linspace(0, 1, 40)
     wisp(place + way * (t * (q + 22))[:, None] + (0, 13, -3), np.interp(t, (0, 0.6, 1), (5, 4, 0.5)), back=0.35)
@@ -358,7 +359,7 @@ def grave_mouth():
         a = 2 * np.pi * k / 22 + rng.uniform(-0.05, 0.05)
         spot = np.array((45 * np.cos(a) * 1.04, 21 * np.sin(a) * 1.06 + 3 * np.cos(45 * np.cos(a) / 16), 5.0))
         inward = np.array((-np.cos(a) * 0.8, -np.sin(a) * 0.8, 0.85))
-        corners, faces = shapes.spike(rng, rng.uniform(10, 19), rng.uniform(1.6, 2.6))
+        corners, faces = s.hull(shapes.spike(rng, rng.uniform(10, 19), rng.uniform(1.6, 2.6)), 0.0)
         kit.new_mesh("tooth", corners @ frame(inward, (0.3, 0.8, 0.2)).T + spot, faces).data.materials.append(bone)
     for k, (x, y, z) in enumerate(((-3, 0, 36), (19, 4, 54), (-24, 6, 58), (4, 2, 76), (33, 4, 82))):
         t = np.linspace(0, 1, 40)
