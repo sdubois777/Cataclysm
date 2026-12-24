@@ -624,14 +624,19 @@ CATACLYSM_PACE_TEST(FCataclysmPaceOneUseGrantTest,
  * the joint window of 2026-12-21, cause not known (`FReachRig` in CataclysmBasicReachTests.cpp works round it). A test
  * world's controller is not the local one (`Cataclysm.HudScale.ATestsPlayerControllerAppliesNoSavedSize` prints it) and the
  * game's is, so here it is made so, and the attack is held for three seconds. THE SAME PLAYER WITH THE FLAG LEFT ALONE IS
- * MEASURED AND NOT JUDGED: what it does is the test world's and no player's. Prints "PACE LOCAL".
+ * MEASURED AND NOT JUDGED: what it does is the test world's and no player's. Since 2026-12-24 a press ends a use that is only
+ * counted (`EndAUseNothingWillEnd`), so that player swings on too, and each such press is written as an error; with the
+ * controller of the game there is none. Prints "PACE LOCAL".
  */
 CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 	"Cataclysm.BasicAttackPace.WithTheControllerTheGameGivesAPlayerTheHeldAttackSwingsAgain")
 {
 	using namespace CataclysmBasicAttackPaceTest;
 
-	const auto Held = [this](bool bIsTheLocalOne) -> FPaceMeasured
+	AddExpectedError(TEXT("PRESS UNANSWERED: Basic Attack in Slot.Basic is counted as running"),
+					 EAutomationExpectedErrorFlags::Contains, 0);
+	int32 PressesUnanswered = 0;
+	const auto Held = [this, &PressesUnanswered](bool bIsTheLocalOne) -> FPaceMeasured
 	{
 		FPaceWorld Scope;
 		if (!TestNotNull(TEXT("set-up: a world"), Scope.World))
@@ -651,6 +656,7 @@ CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 									 "says it is active: %s, its spec counts %d uses running"),
 								Rig.Controller->IsLocalController() ? TEXT("yes") : TEXT("no"), Got.Swings, Got.Shots,
 								Rig.Basic->IsActive() ? TEXT("yes") : TEXT("no"), Spec ? Spec->ActiveCount : -1));
+		PressesUnanswered = Rig.System->PressesUnansweredCount();
 		// REMOVED BEFORE THE WORLD GOES: a spec that still counts a use fails an ensure of the engine's as the world is
 		// destroyed. `ObserveEachSwingThenRemoveTheStrikes` in CataclysmWhipAimTests.cpp says why a removal and no cancel.
 		Rig.System->ClearAbility(Rig.BasicHandle);
@@ -662,6 +668,7 @@ CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 	TestTrue(*FString::Printf(TEXT("the local controller's player swings again and again: %d swings in three seconds, and %d "
 								   "without the flag"), AsInTheGame.Swings, AsInATestWorld.Swings),
 			 AsInTheGame.Swings >= 7);
+	TestEqual(TEXT("and no press of theirs met a use that was only counted"), PressesUnanswered, 0);
 	return true;
 }
 
