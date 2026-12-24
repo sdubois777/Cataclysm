@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Animation/Skeleton.h"
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -44,6 +45,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -354,17 +356,17 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
 				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(60, 420), -90.0f}}},
-				// ONE VOIDLING, each movement once, seen from 3 m.
-				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 13.0f, .NearCm = 300.0f,
-				 .Creatures = {{ECreature::Voidling, 0, FVector2D(330, -320), 180.0f, 0.1f}},
-				 .Deeds = {{EDeed::Runs, 1.7f, 1.3f, 0, FVector2D(0, 1)},
-						   {EDeed::Strikes, 3.1f, 2.0f},
-						   {EDeed::IsStruck, 5.6f, 0.0f, 0, FVector2D(-1, 0)},
-						   {EDeed::IsStruck, 6.2f, 0.0f, 0, FVector2D(0, -1)},
-						   {EDeed::IsStunned, 6.9f, 1.3f},
-						   {EDeed::IsKnockedDown, 8.4f, 1.3f},
-						   {EDeed::IsAfraid, 10.2f, 1.2f, 0, FVector2D(0, -1)},
-						   {EDeed::Dies, 11.6f}}},
+				// ONE VOIDLING, each movement once in one go, seen from 3 m, its mouth to the camera and the player outside the picture.
+				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 14.6f, .NearCm = 300.0f,
+				 .Creatures = {{ECreature::Voidling, 0, FVector2D(620, -330), 180.0f, 0.1f}},
+				 .Deeds = {{EDeed::Runs, 1.8f, 0.8f, 0, FVector2D(-1, -0.1)},
+						   {EDeed::Strikes, 3.0f, 1.8f},
+						   {EDeed::IsStruck, 5.8f, 0.0f, 0, FVector2D(-1, 0)},
+						   {EDeed::IsStruck, 6.6f, 0.0f, 0, FVector2D(0, -1)},
+						   {EDeed::IsStunned, 7.5f, 1.2f},
+						   {EDeed::IsKnockedDown, 9.1f, 1.4f},
+						   {EDeed::IsAfraid, 11.7f, 1.1f, 0, FVector2D(0.2, 1)},
+						   {EDeed::Dies, 13.2f}}},
 				VoidlingsNear,
 				Voidlings,
 				AllImps,
@@ -757,6 +759,14 @@ namespace CataclysmBodyShots
 		}
 		AActor* const Player = Run.Player.Get();
 		const FVector Here = It.GetActorLocation();
+		if (Since == 0)
+		{
+			// IN THE GAME FIVE SECONDS LIE BETWEEN A STUN AND THE NEXT HOLD of any kind. Not in a film that shows them all.
+			if (UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(&It))
+			{
+				Its->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmSkillEffects::StunImmuneTag()));
+			}
+		}
 		bool bTaken = true;
 		switch (Deed.Does)
 		{
@@ -1115,6 +1125,7 @@ namespace CataclysmBodyShots
 			const AActor* const Alone = Run.Creatures.IsEmpty() ? nullptr : Run.Creatures[0].Get();
 			const FVector Its = Alone ? Alone->GetActorLocation() : Run.Middle + FVector(Scene.Creatures[0].At, 0.0);
 			const FRotator Down(-60.0, 0.0, 0.0);
+			Run.NearEye->GetCameraComponent()->SetFieldOfView(50.0f);
 			Run.NearEye->SetActorLocationAndRotation(FVector(Its.X, Its.Y, Run.Middle.Z + 45.0) - Down.Vector() * Scene.NearCm, Down);
 			return;
 		}
@@ -1224,6 +1235,23 @@ namespace CataclysmBodyShots
 		return Of.IsEmpty() ? 0.0f : Of[Of.Num() / 2];
 	}
 
+	/** What the pose of the first of them is worked out for: what a body costs follows its bones and how often they are asked for. */
+	void SayHowManyBones(const FRun& Run, const FScene& Scene)
+	{
+		const ACharacter* const First = Run.Staged.IsEmpty() ? nullptr : Cast<ACharacter>(Run.Staged[0].Get());
+		const USkeletalMeshComponent* const Body = First ? First->GetMesh() : nullptr;
+		const USkeletalMesh* const Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+		if (!Mesh || !Mesh->GetSkeleton())
+		{
+			return;
+		}
+		UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s: %d bones in the body, %d in the skeleton, %d virtual; detail level %d of %d, a pose of %d bones there; asked for every %d frames, evaluated every %d; %d things hang on it"),
+			   *Scene.Name, Mesh->GetRefSkeleton().GetRawBoneNum(), Mesh->GetSkeleton()->GetReferenceSkeleton().GetRawBoneNum(),
+			   Mesh->GetSkeleton()->GetVirtualBones().Num(), Body->GetPredictedLODLevel(), Mesh->GetLODNum(), Body->RequiredBones.Num(),
+			   Body->AnimUpdateRateParams ? Body->AnimUpdateRateParams->UpdateRate : 0,
+			   Body->AnimUpdateRateParams ? Body->AnimUpdateRateParams->EvaluationRate : 0, Body->GetAttachChildren().Num());
+	}
+
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
 	bool MeasureOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -1261,6 +1289,10 @@ namespace CataclysmBodyShots
 		}
 		ShowUnit(true);
 		const int32 On = Turn % 2;
+		if (Turn == 1 && Since % CostFrames == CostFrames - 1)
+		{
+			SayHowManyBones(Run, Scene);
+		}
 		if (Since % CostFrames == 0)
 		{
 			ClearTheStage(Run);
