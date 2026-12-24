@@ -323,14 +323,15 @@ def subjugate():
     """A demon wrapped round and round in burning chains, its head forced down; two of their ends are drawn tight to the upper left."""
     turn = _rotation((0, 0, 14))
     at = np.concatenate([s.as_it_is(k) for k in imp("bound", turn, (0, 0, 0), 1.0)])
-    hot = s.charred(2.2, 6.0, 0.10, (0.045, 0.018, 0.014), (0.36, 0.10, 0.06), None, 0.50)
-    for k, (high, lean) in enumerate(((80, 9), (70, -13), (59, 11), (48, -8), (37, 14))):
-        chain(round_body(at, high, lean), 1.55, hot, 0.45 if k % 2 else 0.25)
-    for high, goal in ((80, (-70, -34, 136)), (59, (-76, -30, 104))):
-        p = round_body(at, high, 10)
+    # THE LINKS are iron first: only a few places glow, and the face stays free.
+    hot = s.charred(3.4, 3.2, 0.10, (0.030, 0.022, 0.020), (0.26, 0.15, 0.11), None, 0.60)
+    for k, (high, lean) in enumerate(((62, 9), (49, -11), (36, 8))):
+        chain(round_body(at, high, lean), 1.9, hot, 0.16 if k % 2 else 0.05)
+    for high, goal in ((62, (-74, -34, 112)), (36, (-78, -30, 66))):
+        p = round_body(at, high, 9)
         start = p[p[:, 0].argmin()]
         t = np.linspace(0, 1, 30)[:, None]
-        chain(start + (np.array(goal) - start) * t - np.array((0, 0, 3)) * np.sin(np.pi * t), 1.75, hot, 0.30)
+        chain(start + (np.array(goal) - start) * t - np.array((0, 0, 3)) * np.sin(np.pi * t), 2.1, hot, 0.08)
     light((0, -44, 62), 1.2e5, 10, BLOOD_RED)
     s.lights((0, 0, 70), 95, 0.75, key=1.5)
     s.straight_view(114, (-3, 0, 72), 4)
