@@ -262,6 +262,10 @@ def _plates(m: Made):
     slab(f, v(48, -56, 58), (1, -0.2, 0.3), 8, 12, 50, 1.8, 1.0, 26, "forearm_l")
 
 
+#: As `HEAD_LOOKED_AT` in `imp_shapes.py`.
+HEAD_LOOKED_AT = {"at": (0, 25, -8), "back": -9.0, "half": 52, "far": 40.0}
+
+
 class Head:
     """The head's own directions: side, ahead and up, from the joint at the back of the skull. It looks down; its jaw hangs open."""
 
@@ -333,6 +337,10 @@ def _head(m: Made, rng):
         m.hot.append((a - v(0, 0, long * 0.4), 6.0, 0.5, 0.0, 0.7))
     m.hot.append((h.jaw(0, 22, 3), 15.0, 0.9, 0.0, 1.0))
     f.add(Tube((h.jaw(0, 8, -1), h.jaw(0, 30, -2), h.jaw(0, 46, -1)), z * v(9, 7, 4)), 2, "jaw")  # it lies in the jaw
+    # A CLOSED WALL behind the teeth, so that nobody sees the ground through the head (`openings.py`): the throat, and slag heaped up on the tongue.
+    f.add(Ball((h(0, 9, -9) + h.jaw(0, 10, 0)) / 2, z * v(14, 9.5, 11), (h.pitch, 0, 0)), 1.0, "jaw")
+    f.add(Ball(h.jaw(0, 25, 3.5), z * v(9.5, 15, 7.5), (h.pitch + h.gape, 0, 0)), 1.0, "jaw")
+    f.add(Ball(h(0, 25, -13), z * v(11, 17, 8), (h.pitch + 0.5 * h.gape, 0, 0)), 1.0, "jaw")
 
 
 def _tail(m: Made, rng):

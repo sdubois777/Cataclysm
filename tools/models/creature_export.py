@@ -18,7 +18,9 @@ import blender_kit as kit  # noqa: E402
 import imp_models  # noqa: E402
 import imp_rig  # noqa: E402
 import imp_shapes  # noqa: E402
+import imp_pictures as pictures_of  # noqa: E402
 import numpy as np  # noqa: E402
+import openings  # noqa: E402
 import sentinel_clips  # noqa: E402
 import sentinel_models  # noqa: E402
 import sentinel_rig  # noqa: E402
@@ -27,6 +29,10 @@ import sentinel_shapes  # noqa: E402
 bpy = kit.bpy
 #: From a bone's own directions (it points along its y, straight up) to the creature's.
 UP = np.array(((1.0, 0, 0), (0, 0, -1), (0, 1, 0)))
+
+
+#: Bones that only mark a place and move nothing: on which bone, and how far from it. The game finds them by name like a socket.
+MARKS = {sentinel_shapes: {"Muzzle": ("gun", np.array((0.0, sentinel_shapes.GUN_LONG, 0.0)))}, imp_shapes: {}}
 
 
 def skeleton(shapes):
@@ -41,6 +47,9 @@ def skeleton(shapes):
         above = shapes.parent(name)
         if above != "root":
             bone.parent = data.edit_bones[above]
+    for name, (above, away) in MARKS[shapes].items():
+        bone = data.edit_bones.new(name)
+        bone.parent, bone.head, bone.tail = data.edit_bones[above], shapes.JOINTS[above] + away, shapes.JOINTS[above] + away + (0, 0, 5)
     bpy.ops.object.mode_set(mode="OBJECT")
     for bone in data.bones:
         if not np.allclose(np.array(bone.matrix_local.to_3x3()), UP, atol=1e-5):
@@ -50,6 +59,49 @@ def skeleton(shapes):
     return bones
 
 
+def closed(creature, name, shapes, folder):
+    """No floor may show through the head of the exported body, nor through the Sentinel's barrel: 300 views each (`openings.py`)."""
+    kit.fresh_scene()
+    bpy.ops.import_scene.fbx(filepath=str(folder / f"{name}.fbx"))
+    thing = next(k for k in bpy.data.objects if k.type == "MESH")
+    mesh, names = thing.data, [k.name for k in thing.vertex_groups]
+    corners = np.array([thing.matrix_world @ k.co for k in mesh.vertices])
+    hangs = np.zeros((len(corners), len(shapes.BONES)))
+    for k, corner in enumerate(mesh.vertices):
+        for group in corner.groups:
+            hangs[k, shapes.BONES.index(names[group.group])] = group.weight
+    # WHAT GREW FROM THE FLESH is left out: its places lie in the strips at the picture's lower edge. The iron has a picture of its own.
+    strips, places = pictures_of.STRIPS["horn"][1] + pictures_of.STRIPS["horn"][3], mesh.uv_layers[0].uv
+    faces = [tuple(f.vertices) for f in mesh.polygons if mesh.materials[f.material_index].name.startswith("Sentinel_Iron") or places[f.loop_start].vector[1] >= strips]
+
+    def of(bones):
+        mine = hangs[:, [shapes.BONES.index(k) for k in bones]].sum(1) > 0.3
+        return openings.of_mesh(corners, [f for f in faces if mine[list(f)].any()])
+
+    def asked(what, bones, h, at, back, half, far, most, **more):
+        # BY THE BONES AND NOT BY A DISTANCE: a paw beside the chin would enclose floor of its own.
+        found = openings.head_windows(None, h, at, back, half, far, meets=of(bones), **more)
+        print("SM1 closed", name, what, "views with a window", int((found > 0).sum()), "widest", round(float(found.max()), 1), "square cm", flush=True)
+        if found.max() > most:
+            raise RuntimeError(f"one sees the floor through the {what} of {name}")
+
+    whole = ("head", "jaw")
+    if creature == "imp":
+        asked("head", whole, imp_shapes.Head(imp_models.PACK[int(name.rpartition("_")[2]) - 1].head), **imp_shapes.HEAD_LOOKED_AT, most=1.5, trunk=of(("neck", "spine_3", "spine_2", "collar_l", "collar_r")))
+    else:
+        asked("head", whole, sentinel_shapes.Head(), **sentinel_shapes.HEAD_LOOKED_AT, most=4.0, trunk=of(("neck", "chest", "blade_l", "blade_r")))
+        asked("barrel", ["gun", f"tail_{sentinel_shapes.SEGMENTS}"], Barrel(), at=(0, 0, 0), back=0, half=34, far=0, most=5.0, deep=160, within=17, widest=40)  # outside lies the gap under a loose hoop; what is left inside are the splits in the torn iron
+
+
+class Barrel:
+    """The barrel's directions, as a head has them: from the middle of its mouth, ahead is out of it."""
+
+    ways = np.array(((-1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)))
+
+    def __call__(self, side, ahead, up):
+        return np.array((-side, sentinel_shapes.GUN + sentinel_shapes.GUN_LONG + ahead, sentinel_shapes.ROOT[2] + up), float)
+
+
 def write(path, moves=False):
     bpy.ops.export_scene.fbx(filepath=str(path), object_types={"ARMATURE"} if moves else {"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=moves, bake_anim_use_all_bones=True,
                              bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_step=1, bake_anim_simplify_factor=0, mesh_smooth_type="FACE", use_mesh_modifiers=False,
@@ -57,7 +109,9 @@ def write(path, moves=False):
 
 
 def body(shapes, name, parts, path):
-    """`parts`: name of the material and the numbers of each piece. They become one mesh with one place for each material."""
+    """`parts`: name of the material and the numbers of each piece. They become one mesh with one place for each material.
+
+    After the five numbers of `put` a piece may bring how its corners look outward, and two numbers for each corner that go into a second set of places."""
     kit.fresh_scene()
     bones, things = skeleton(shapes), []
     for stuff, numbers in parts:
@@ -67,6 +121,12 @@ def body(shapes, name, parts, path):
             group = thing.vertex_groups.new(name=bone) if bone != "root" else None
             for corner in np.flatnonzero(mine > 0) if group else ():
                 group.add([int(corner)], float(mine[corner]), "REPLACE")
+        if len(numbers) > 5:
+            thing.data.normals_split_custom_set_from_vertices(numbers[5].tolist())
+        if len(numbers) > 6:
+            which = np.empty(len(thing.data.loops), int)
+            thing.data.loops.foreach_get("vertex_index", which)
+            thing.data.uv_layers.new(name="Later").uv.foreach_set("vector", numbers[6][which].astype(np.float32).ravel())
         things.append(thing)
     if len(things) > 1:
         with bpy.context.temp_override(active_object=things[0], object=things[0], selected_objects=things, selected_editable_objects=things):
@@ -85,6 +145,8 @@ def clip(shapes, bones, poses, rate, path):
     before = {}
     for frame, pose in enumerate(poses):
         for bone in bones.pose.bones:
+            if bone.name in MARKS[shapes]:
+                continue
             (turn, place), above = pose[bone.name], shapes.parent(bone.name)
             over, at = pose[above]
             turn, place = UP.T @ over.T @ turn @ UP, UP.T @ (over.T @ (place - at) - (shapes.JOINTS[bone.name] - shapes.JOINTS[above]))
@@ -115,9 +177,18 @@ def all_clips(creature):
     return out
 
 
+def sentinels_parts():
+    """Flesh and iron as they are at rest, and for each corner how hot the mortar's warning makes it and when it does."""
+    out = []
+    for stuff, cold, lit, when in zip(("Sentinel_Flesh", "Sentinel_Iron"), *sentinel_models.with_warning(), strict=True):
+        ways = cold[5] if len(cold) > 5 else np.array([k.vector[:] for k in kit.new_mesh("ways", cold[0], cold[1]).data.vertex_normals])
+        out.append((stuff, (*cold[:5], ways, np.stack((lit[3][:, 1], when), 1))))
+    return out
+
+
 def all_bodies(creature):
     if creature == "sentinel":
-        return {"Sentinel": lambda: list(zip(("Sentinel_Flesh", "Sentinel_Iron"), sentinel_models.body(0.0), strict=True))}
+        return {"Sentinel": sentinels_parts}
     return {f"Imp_{k}": lambda one=one: [("imp", imp_models.body(one))] for k, one in enumerate(imp_models.PACK, 1)}
 
 
@@ -133,16 +204,22 @@ def check(shapes, creature, folder, names):
         bones = next(k for k in bpy.data.objects if k.type == "ARMATURE")
         poses = pictures(make, solve, whole, rate)
         first, last = bones.animation_data.action.frame_range
-        off = abs((last - first) - (len(poses) - 1))
+        off, turned, start = abs((last - first) - (len(poses) - 1)), 0.0, {}
         for k in range(0, len(poses), 7):
             bpy.context.scene.frame_set(int(first) + k)
             for bone in bones.pose.bones:
                 there = np.array(bones.matrix_world @ bone.head)
-                off = max(off, np.linalg.norm(there - poses[k][bone.name][1]))
-        print("SM1 check", name, "pictures", len(poses), "worst", round(float(off), 3), flush=True)
-        worst = max(worst, off)
+                on, away = MARKS[shapes].get(bone.name, (bone.name, np.zeros(3)))
+                turn, place = poses[k][on]
+                off = max(off, np.linalg.norm(there - place - turn @ away))
+                # HOW IT IS TURNED, against the first picture: a reader gives bones directions of its own, but keeps them through the movement.
+                way = np.array((bones.matrix_world @ bone.matrix).to_3x3().normalized())
+                one, other = start.setdefault(bone.name, (way, turn))
+                turned = max(turned, float(np.abs(way @ one.T - turn @ other.T).max()))
+        print("SM1 check", name, "pictures", len(poses), "worst", round(float(off), 3), "cm, turned wrong by", round(float(np.degrees(turned)), 3), flush=True)
+        worst = max(worst, off, 10 * turned)
     if worst > 0.1:
-        raise RuntimeError(f"a bone is {worst:.2f} cm from where it should be")
+        raise RuntimeError(f"a bone is {worst:.2f} cm from where it should be, or turned wrong")
 
 
 def main():
@@ -154,6 +231,7 @@ def main():
         for name, parts in all_bodies(creature).items():
             if not names or name in names:
                 body(shapes, name, parts(), folder / f"{name}.fbx")
+                closed(creature, name, shapes, folder)
         if creature == "imp":
             (folder / "imp_pack.json").write_text(json.dumps({k: dataclasses.asdict(one) for k, one in enumerate(imp_models.PACK, 1)}, indent=1), encoding="utf-8")
     if "clips" in what:

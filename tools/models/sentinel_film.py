@@ -21,7 +21,6 @@ import numpy as np  # noqa: E402
 import sentinel_clips as clips  # noqa: E402
 import sentinel_models as models  # noqa: E402
 import sentinel_rig as rig  # noqa: E402
-import sentinel_shapes as shapes  # noqa: E402
 import skill_models as shared  # noqa: E402
 
 bpy = kit.bpy
@@ -32,16 +31,9 @@ def numbers(folder):
     kept = folder / "sentinel_body.pkl"
     if kept.exists():
         return pickle.loads(kept.read_bytes())
-    cold, lit, m = models.body(0.0), models.body(1.0), shapes.made()
-    when = []
-    for part in lit:
-        best, first = np.zeros(len(part[0])), np.zeros(len(part[0]))
-        for place, far, _, begins, then in m.hot:
-            here = then * np.clip(1.25 - np.linalg.norm(part[0] - place, axis=1) / far, 0, 1)
-            first, best = np.where(here > best, begins, first), np.maximum(here, best)
-        when.append(first)
-    kept.write_bytes(pickle.dumps((cold, lit, when)))
-    return cold, lit, when
+    made = models.with_warning()
+    kept.write_bytes(pickle.dumps(made))
+    return made
 
 
 class Actor:

@@ -200,6 +200,19 @@ def body(warning=0.0):
     return flesh, iron
 
 
+def with_warning():
+    """The body at rest and with the whole warning lit, and at which moment of the warning, 0 to 1, each corner lights up."""
+    cold, lit, m = body(0.0), body(1.0), shapes.made()
+    when = []
+    for part in lit:
+        best, first = np.zeros(len(part[0])), np.zeros(len(part[0]))
+        for place, far, _, begins, then in m.hot:
+            here = then * np.clip(1.25 - np.linalg.norm(part[0] - place, axis=1) / far, 0, 1)
+            first, best = np.where(here > best, begins, first), np.maximum(here, best)
+        when.append(first)
+    return cold, lit, when
+
+
 def forged(folder):
     """Black forged iron, from its three pictures; the slag deep inside glows where the corners are hot."""
     n = kit.Nodes("sentinel_iron")

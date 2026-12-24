@@ -157,12 +157,14 @@ def test_the_players_own_are_white():
 
 
 def test_the_import_feeds_every_name_the_skin_reads():
-    text = (pathlib.Path(imp_skin.__file__).parent / "imp_import.py").read_text(encoding="utf-8")
+    text = "".join((pathlib.Path(imp_skin.__file__).parent / name).read_text(encoding="utf-8") for name in ("imp_import.py", "creature_import.py"))
     assert imp_skin.BARE == pictures.BARE
     assert (imp_skin.BURN, imp_skin.SERVED, imp_skin.STRENGTH, imp_skin.TONE) == ("Burn", "Served", "GlowStrength", "Tone")
     assert {one.tone for one in shapes.pack(10, 5)} <= set(imp_skin.TONES)
+    assert 'graph.corner("Corner")' in text and 'graph.inputs["Tone"]' in text
+    assert all(f"(imp_skin.{name}, " in text for name in ("BURN", "SERVED", "STRENGTH"))
     for name in ("Corner", "Tone", "Burn", "Served", "GlowStrength"):
-        assert re.search(rf"\b{name}\b", imp_skin.CODE) and f'inputs["{name}"]' in text or f'"{name}": (' in text
-    assert 'inputs[f"Crust{what}"], inputs[f"Bare{what}"]' in text
+        assert re.search(rf"\b{name}\b", imp_skin.CODE)
+    assert 'picture(f"Crust{what}"' in text and 'picture(f"Bare{what}"' in text
     for name in imp_skin.ANSWERS:
-        assert re.search(rf"^{name} = ", imp_skin.CODE, re.M) and f'("{name}", into.MP_' in text
+        assert re.search(rf"^{name} = ", imp_skin.CODE, re.M) and f'"{name}": "MP_' in text

@@ -116,6 +116,10 @@ class Made:
 HEADS = {"long_jaw": (1.24, 16, 44, 14.5, 1.08, 0.0), "crushed": (1.24, 8, 52, 11.5, 1.30, 0.0), "torn_jaw": (1.20, 18, 56, 13.5, 1.12, 4.0), "ridged": (1.26, 22, 38, 13.5, 1.0, 0.0)}
 
 
+#: What `openings.py` takes for the head: its middle in its own directions, where it ends behind its joint, how wide the picture is and how far the head reaches.
+HEAD_LOOKED_AT = {"at": (0, 4, -3), "back": -6.0, "half": 24, "far": 19.0}
+
+
 class Head:
     """The head's own directions: side, ahead and up, in centimetres from the joint at the back of the skull."""
 
@@ -166,6 +170,13 @@ def _head(one: Imp, m: Made, rng):
         # THE TEMPLES are sunken: from above the skull is narrow behind the brows.
         f.cut(h.ball((side * 7.0, -3.5, 7.2), (2.8, 3.6, 3.0)), 1.2)
         f.cut(h.ball((side * 1.3, jaw - 2.0, 2.9), (0.95, 2.2, 1.3)), 0.4)
+    # A CLOSED WALL behind the eyes and behind the teeth, and a floor in the lower jaw: nobody sees the ground through a head (`openings.py`).
+    for side in (1, -1):
+        f.add(Tube(np.array((h(side * 4.0, 10.0, -0.2), h(side * 5.6, 6.4, -0.6), h(side * 6.0, 1.0, 0.0), h(side * 5.6, -3.0, 0.2))), np.array((1.3, 1.9, 2.5, 2.4)) * size), 0.6, "head")
+    f.add(Tube(np.array((h(0, 1.5, -1.0), (h(0, 1.0, -2.5) + h.jaw(0, 1.8)) / 2, h.jaw(0, 2.2, -0.4))), 3.0 * size), 0.6, "jaw")
+    for side in (1, -1):
+        f.add(Tube(np.array((h(side * 4.2, 0.5, -1.0), h.jaw(side * 4.4, 1.6, -0.2))), 2.5 * size), 0.6, "jaw")
+    f.add(Ball(h.jaw(0, 0.5 * jaw, -1.0), np.array((4.9 * h.broad, 0.56 * jaw, 1.5)) * size, (h.pitch + h.gape, 0, 0)), 0.5, "jaw")
     # TEETH: short, thick and hooked, of any length, some broken off. They stand in two rows that do not meet.
     for lower in (False, True):
         for side in (1, -1):
