@@ -8357,6 +8357,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 
 Cursed Abominations spawn as cities fall, growing stronger with each subsequent loss. Players must defeat Abominations in their quest dungeon lairs to collect 5 Seeds of Undeath and unlock the enemy capital. Each fallen city adds a more powerful Abomination.
 
+**Each Cursed Abomination the player kills makes every later one in that run 10% stronger**, in health, damage and gear drops alike, on top of the 10% for each city that had fallen when its lair appeared. It is counted when a lair is entered, so a lair that stands on the map already grows too, and the empire map and the city screen say the strength and why. The project owner, 2026-12-24, verbatim: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the death horde quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger." The 10% is the coordinating session's number, for tuning after play.
+
   
 
 ## **World War (War)**
@@ -8697,8 +8699,10 @@ add are about one in fifteen of its depth.
   [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)), so no rule here sets how many days the arenas take.
 - **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
   does at half its health. A phase adds and never takes away.
-- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Gatekeeper of the graveyard and War's is the
-  Warlord. Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
+- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Cursed Abomination and War's is the
+  Warlord. The Abomination's fight is built once its body exists; until then the Gatekeeper of the graveyard keeps that
+  place. The project owner, 2026-12-24, verbatim: "Yeah the abomination should replace the gatekeeper in that fight. You
+  can change the fight itself to make more sense if needed". Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
   stands in for. The Void's is the Void Nexus, in a campaign too since 2026-12-22.
 
 ### **What the player's clearing gives the bosses**

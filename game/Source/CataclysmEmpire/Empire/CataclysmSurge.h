@@ -484,8 +484,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	/**
 	 * The cities fallen when this dungeon appeared (`UCataclysmEmpireMap::FallenCityCount`), set for an Abomination
 	 * lair (`IsALair`) and 0 for every other dungeon. A lair a city's fall made counts that city: "Each fallen city adds
-	 * a more powerful Abomination" (the coordinating session, L1, 2026-11-25). What `AbominationMultiplier` raises the
-	 * step to. A retaken city no longer counts, since it is no longer fallen; the model counts the same way. The model's
+	 * a more powerful Abomination" (the coordinating session, L1, 2026-11-25). What `AbominationMultiplier` raises its
+	 * first step to. A retaken city no longer counts, since it is no longer fallen; the model counts the same way. The model's
 	 * `Dungeon.cities_fallen_before`. Saved: run record version 22. Issue #51 slice B5.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -653,11 +653,14 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	bool IsALair() const;
 
 	/**
-	 * What a lair's Cursed Abomination's health, damage and gear drops are multiplied by:
-	 * `UCataclysmSurgeScheduler::AbominationStep` to the power of `CitiesFallenBefore`. 1 for a dungeon that is not a
-	 * lair. The model's `Simulation.abomination_multiplier`. Issue #51 slice B5.
+	 * What a lair's Cursed Abomination's health, damage and gear drops are multiplied by when the player has killed
+	 * `KilledBefore` of them in this run: `UCataclysmSurgeScheduler::AbominationStep` to the power of
+	 * `CitiesFallenBefore`, times `AbominationStepPerKill` to the power of `KilledBefore`. 1 for a dungeon that is not a
+	 * lair. The model's `Simulation.abomination_multiplier`. Issue #51 slice B5, and the owner on 2026-12-24.
+	 *
+	 * ASK THE RUN (`UCataclysmEmpireRun::AbominationMultiplierFor`), which knows how many were killed.
 	 */
-	float AbominationMultiplier() const;
+	float AbominationMultiplier(int32 KilledBefore) const;
 
 	/**
 	 * The seed a walk of this dungeon carves its floors from:
@@ -1296,6 +1299,13 @@ public:
 	 * barely sees a lair boss's strength (issue #2917). Issue #51 slice B5.
 	 */
 	static constexpr float AbominationStep = 1.10f;
+
+	/**
+	 * And its step for each Cursed Abomination the player has killed in this run, on top of the step above and with no
+	 * cap. The owner, 2026-12-24: "Kinda feeds into the idea that for each one you kill the next gets stronger." 1.10 is
+	 * the coordinating session's number. The model's `TuningConfig.abomination_step_per_kill`.
+	 */
+	static constexpr float AbominationStepPerKill = 1.10f;
 
 	/**
 	 * The one sub-type a Cataclysm dungeon may not roll.

@@ -8250,7 +8250,9 @@ void ACataclysmDungeonGameMode::MakeTheCursedAbomination(ACataclysmEnemyCharacte
 	{
 		return;
 	}
-	const float Stronger = Dungeon->AbominationMultiplier();
+	// WITH THOSE KILLED IN THIS RUN COUNTED NOW. The count rises only as a lair is cleared, so it is the same on entering,
+	// on the last wave and after a load, which reads the health from the save and the damage and gear from here.
+	const float Stronger = EmpireRun()->AbominationMultiplierFor(EmpireDungeonId);
 	Boss->bIsTheCursedAbomination = true;
 	Boss->AbominationGearMore = Stronger;
 	// ITS HEALTH, the starting health, which a save keeps (`FCataclysmSavedCreature`), so only when it is first made.
@@ -8263,8 +8265,8 @@ void ACataclysmDungeonGameMode::MakeTheCursedAbomination(ACataclysmEnemyCharacte
 	}
 	Boss->SetAbominationDamageMultiplier(Stronger);
 	UE_LOG(LogCataclysm, Log, TEXT("Abomination lair: the Cursed Abomination %s stands on floor %d, %d cities fallen "
-								   "when the lair appeared, %.3f times as strong"),
-		   *Boss->GetName(), FloorNumber, Dungeon->CitiesFallenBefore, Stronger);
+								   "when the lair appeared, %d killed before it, %.3f times as strong"),
+		   *Boss->GetName(), FloorNumber, Dungeon->CitiesFallenBefore, EmpireRun()->AbominationsKilled(), Stronger);
 }
 
 int32 ACataclysmDungeonGameMode::RiftAltarsOnThisFloor() const

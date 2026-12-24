@@ -158,7 +158,8 @@ def penetration_run():
                                   "analyse_boss_room_loot.py",
                                   "analyse_per_cataclysm_bosses.py",
                                   "analyse_enchantment_slots.py",
-                                  "analyse_six_new_creatures.py"])
+                                  "analyse_six_new_creatures.py",
+                                  "analyse_abomination_kills.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run_once(name)
     assert len(printed.splitlines()) > 20, printed
@@ -4212,3 +4213,20 @@ def test_the_per_boss_script_keeps_its_two_asserted_predictions_and_leaves_the_e
     records = ns["RECORDS"]
     assert {(r["play"], r["rule"]) for r in records} == {(p, x) for p in ("at once", "wait") for x in "ABC"}
     assert sum(r["violations"] for r in records) == 0
+
+# --------------------------------------------------------------------------
+# analyse_abomination_kills.py -- the owner's rule of 2026-12-24
+# --------------------------------------------------------------------------
+
+def test_the_abomination_script_shows_the_rule_and_leaves_the_engine_as_it_was():
+    """The Cataclysms a campaign faces are the engine's own again afterwards. Against Death alone, with a step of 1.00 no
+    Abomination is stronger for the ones killed before it, and with 1.10 some are."""
+    from cataclysm_sim import engine
+
+    before = engine.active_cataclysms_for
+    _, ns = run("analyse_abomination_kills.py")
+    assert engine.active_cataclysms_for is before
+    flat = ns["ROWS"][("Death",), "chase_quests", 1.00][1]
+    grown = ns["ROWS"][("Death",), "chase_quests", 1.10][1]
+    assert flat and grown, "set-up: the small sample fought no lair"
+    assert max(grown) > max(flat)
