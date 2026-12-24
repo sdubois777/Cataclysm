@@ -9878,7 +9878,6 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		else if (bHoldsAsAura)
 		{
 			bHeldAsAura = true;
-			bKeyReleasedSinceHeld = false;
 			bTookAuraReservation = false;
 			if (UCataclysmAbilitySystemComponent* Reserving = Cast<UCataclysmAbilitySystemComponent>(
 					ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
@@ -12118,12 +12117,6 @@ void UCataclysmSelfBuffSkill::InputReleased(const FGameplayAbilitySpecHandle Han
 {
 	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
 	bKeyReleasedThisUse = true;
-	// AND FOR A BUFF HELD AS AN AURA, the release its next press needs before it turns the aura off (Burning Wrath's
-	// skill enchantment, DEM-GAX-P-5, 2026-12-19).
-	if (bHeldAsAura)
-	{
-		bKeyReleasedSinceHeld = true;
-	}
 }
 
 void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
@@ -12132,17 +12125,12 @@ void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 {
 	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
 
-	// A BUFF HELD AS AN AURA: THE NEXT PRESS TURNS IT OFF, AND ONLY AFTER A RELEASE, for the reason
-	// `UCataclysmAuraSkill::InputPressed` gives (issue #1114): the press arrives every frame the key is held. AND THAT
-	// PRESS DOES NOTHING ELSE: a press of a held aura never also strikes as Battle Rage's row would (ruled by the
-	// coordinating session, 2026-12-19, when Demonic batch 4 and War batch 3 each overrode this function and the merge
-	// joined them). Burning Wrath's skill enchantment, DEM-GAX-P-5.
+	// A BUFF HELD AS AN AURA: THE NEXT PRESS TURNS IT OFF, and only a key that has just gone down comes here
+	// (`AnswersOnlyAFreshPress`). AND THAT PRESS DOES NOTHING ELSE: a press of a held aura never also strikes as Battle
+	// Rage's row would (ruled by the coordinating session, 2026-12-19). Burning Wrath's skill enchantment, DEM-GAX-P-5.
 	if (bHeldAsAura)
 	{
-		if (bKeyReleasedSinceHeld)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
-		}
+		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
 		return;
 	}
 
@@ -21337,38 +21325,16 @@ void UCataclysmAuraSkill::InputPressed(
 	// there is nothing to wait for on a toggle -- so this is the only thing
 	// stopping the key from being pressed to no effect while it runs.
 	//
-	// AND IT NEEDS A RELEASE FIRST, WHICH IS THE WHOLE OF ISSUE #1114. The press
-	// this reacts to arrives EVERY FRAME the key is held, because
-	// `ACataclysmPlayerController::Input_AbilitySlotPressed` is bound to
-	// `ETriggerEvent::Triggered`. Without waiting for a release, holding the key
-	// switched the aura off on one frame and
-	// `UCataclysmAbilitySystemComponent::ProcessAbilityInput` started it again
-	// on the next, and every start paid a full health cost. One press by the
-	// project owner on 2026-08-31 charged five costs of about 253 health inside
-	// 117 milliseconds and killed them.
-	//
-	// EVERY OTHER SLOT WAS SAFE FROM THIS BECAUSE IT HAS A COOLDOWN. Holding a
-	// key on those repeats the cast, which issue #1016's comment says is wanted,
-	// and the cooldown decides how often. The aura is the only slot with none.
-	if (bHeld && bKeyReleasedSinceActivation)
+	// ONLY A KEY THAT HAS JUST GONE DOWN COMES HERE. The binding presses on EVERY FRAME a key is held
+	// (`ETriggerEvent::Triggered`), and `UCataclysmAbilitySystemComponent::ProcessAbilityInput` tells an aura of the first alone
+	// (`AnswersOnlyAFreshPress`). Issue #1114, 2026-08-31: one held press switched an aura on and off again and again and paid
+	// five times. The owner, 2026-12-24, "you can't toggle the auras on/off": the press that ended one started it again a frame
+	// later, for the check stood here and asked only whether the key had come up since the start.
+	if (bHeld)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo,
 				   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
 	}
-}
-
-void UCataclysmAuraSkill::InputReleased(
-	const FGameplayAbilitySpecHandle Handle,
-	const FGameplayAbilityActorInfo* ActorInfo,
-	const FGameplayAbilityActivationInfo ActivationInfo)
-{
-	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
-
-	// THE RELEASE ENDS NOTHING, AND ARMS THE SWITCH-OFF. A toggle stays on when
-	// the key comes up; that is what makes it a toggle rather than a hold. What
-	// the release changes is that the NEXT press is a new press rather than
-	// another frame of the one that started the aura.
-	bKeyReleasedSinceActivation = true;
 }
 
 void UCataclysmAuraSkill::ActivateAbility(
@@ -21431,13 +21397,6 @@ void UCataclysmAuraSkill::ActivateAbility(
 			SomeoneDiedHandle = Events->OnDeath.AddUObject(this, &UCataclysmAuraSkill::OnSomeoneDied);
 		}
 	}
-
-	// AND THE KEY COUNTS AS STILL DOWN UNTIL A RELEASE ARRIVES. Issue #1114.
-	// Cleared here rather than in `EndAbility`, because the aura also ends for
-	// reasons that are not a key press -- no longer fitting its holder's mana, or
-	// a duration expiring -- and a fresh activation is the only moment at which
-	// "the key has not been let go yet" is true again.
-	bKeyReleasedSinceActivation = false;
 
 	// AND A TOGGLED AURA HOLDS ITS RESERVATION FROM NOW UNTIL IT ENDS, ruled 2026-11-27 under the owner's choice
 	// "Reserve, don't drain". `CheckCost` has already found the room. NOT FIXED: the holder's ability system asks it

@@ -436,6 +436,14 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 
 		Spec->InputPressed = true;
 
+		// A HELD KEY IS NO PRESS OF AN AURA, neither to switch it on nor off (`AnswersOnlyAFreshPress`). A press kept for a
+		// leap's landing is one, whether or not its key is still down.
+		if (const UCataclysmSkillTemplate* const Switched = Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance());
+			Switched && !KeysJustDown.Contains(Handle) && SavedPress != Handle && Switched->AnswersOnlyAFreshPress(this))
+		{
+			continue;
+		}
+
 		if (Spec->IsActive())
 		{
 			// IN THE AIR OF A LEAP ONLY THE LEAP'S OWN KEY IS ANSWERED. Another running skill's second press, a thrown knife gone to or a

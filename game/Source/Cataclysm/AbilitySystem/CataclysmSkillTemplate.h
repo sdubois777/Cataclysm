@@ -1369,6 +1369,14 @@ public:
 	 */
 	bool NeverWaitsForAnotherSkill() const;
 
+	/**
+	 * Whether only a key that has JUST GONE DOWN is a press of this skill, so that a held key neither starts nor ends it. An
+	 * aura, and a buff a row holds as an aura: a press switches one on or off, and the binding presses again on every frame
+	 * the key is held. The owner, 2026-12-24: "you can't toggle the auras on/off". Every other skill may be cast again and
+	 * again by a held key. Asked by `UCataclysmAbilitySystemComponent::ProcessAbilityInput` of `AbilitySystem`'s own skill.
+	 */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const { return false; }
+
 	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
 	virtual bool PlacesAGadget() const { return false; }
 
