@@ -183,9 +183,9 @@ def test_the_mortar_leaves_nothing_burning():
 
 
 def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
-    """1.6 m across after 0.15 s and 2.6 m after 0.6, its middle 80 to 100 cm above the floor; whole until 0.8 s and gone after 1.4."""
+    """2.2 m across when the flash ends and 3 m after 0.6 s, its middle 80 to 100 cm above the floor; whole until then and gone after 1.2."""
     ball = ENEMIES.SYSTEMS["NS_Mortar_Strike"]["Smoke"]
-    assert 5 <= ball["burst"] <= 7 and "after" not in ball and ball["life"] == (1.4, 1.4)
+    assert 5 <= ball["burst"] <= 7 and "after" not in ball and ball["life"] == (1.2, 1.2)
     assert "tilt" not in ball and "spin" not in ball and "along" not in ball, "the light is drawn into its picture"
     size = sum(ball["wide"]) / 2.0
 
@@ -195,9 +195,9 @@ def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
         for number in range(ball["burst"]):
             at, speed = at_number(ball["at"], number), at_number(ball["speed"], number)
             x, y, z = (a + v * gone for a, v in zip(at, speed, strict=True))
-            yield (x, y, z + 100.0), 0.72 * size * (0.45 + 0.55 * (1.0 - (1.0 - age / 1.4) ** 5))
+            yield (x, y, z + 100.0), 0.72 * size * (0.68 + 0.32 * (1.0 - (1.0 - age / 1.2) ** 12))
 
-    for age, least, most in ((0.15, 140.0, 180.0), (0.6, 235.0, 285.0)):
+    for age, least, most in ((0.08, 205.0, 235.0), (0.6, 285.0, 315.0)):
         there = list(puffs(age))
         assert least <= max(y + wide / 2 for (_, y, _), wide in there) - min(y - wide / 2 for (_, y, _), wide in there) <= most, age
         # NO FLOOR IN THE MIDDLE: every place within a third of it lies in a puff.
@@ -205,12 +205,12 @@ def test_the_mortars_smoke_is_one_dense_ball_that_hides_the_legs():
             for far in (0.0, 0.33 * least / 2):
                 x, y = far * math.cos(turn / 12 * math.tau), far * math.sin(turn / 12 * math.tau)
                 assert min(math.hypot(px - x, py - y) / wide for (px, py, _), wide in there) <= 0.42, (age, turn)
-    middles = {age: sum(z for (_, _, z), _ in puffs(age)) / ball["burst"] for age in (0.0, 0.3, 0.6, 1.4)}
-    assert 80.0 <= middles[0.3] <= middles[0.6] <= 104.0 and 55.0 <= middles[1.4] - middles[0.0] <= 65.0
-    alphas = {age: [at_number(ball["alpha"].replace("{age}", "0.0"), number, age) for number in range(ball["burst"])] for age in (0.59, 1.0, 1.21, 1.4)}
-    assert set(alphas[0.59]) == {1.0} and set(alphas[1.4]) == {0.0}
+    middles = {age: sum(z for (_, _, z), _ in puffs(age)) / ball["burst"] for age in (0.0, 0.3, 0.6, 1.2)}
+    assert 80.0 <= middles[0.3] <= middles[0.6] <= 104.0 and 55.0 <= middles[1.2] - middles[0.0] <= 65.0
+    alphas = {age: [at_number(ball["alpha"].replace("{age}", "0.0"), number, age) for number in range(ball["burst"])] for age in (0.59, 0.85, 1.01, 1.2)}
+    assert set(alphas[0.59]) == {1.0} and set(alphas[1.2]) == {0.0}
     # OUTSIDE FIRST: the one in the middle is the last.
-    assert [n for n, alpha in enumerate(alphas[1.21]) if alpha > 0.0] == [3] and max(alphas[1.0]) == alphas[1.0][3]
+    assert [n for n, alpha in enumerate(alphas[1.01]) if alpha > 0.0] == [3] and max(alphas[0.85]) == alphas[0.85][3]
 
 
 def test_each_lump_of_the_mortar_lands_and_hops_once():

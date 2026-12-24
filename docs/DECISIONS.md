@@ -24,8 +24,8 @@ warning.
   Demonic's is dark orange.
 - **All smoke is soft and half see-through** (`MI_FX_Billow`), and gone after about half a second. Where a shot strikes it stays below the knee.
   Dust is never lighter than the sunlit floor, at most 90 of 255. The mortar is the exception, by its approved line "thick smoke": one dense black ball of
-  six large puffs lit from one side (`M_FX_Puff`), 1.6 m across after 0.15 seconds and 2.6 m after 0.6, its middle 80 to 100 cm above the floor, that thins
-  from 0.8 seconds on, outside first, and is gone after 1.4. Ten lumps of crust at most fly out of it. Its flash is pale yellow, as its approved line says,
+  six large puffs lit from one side (`M_FX_Puff`), 2.2 m across when the flash ends and 3 m after 0.6 seconds, its middle 80 to 100 cm above the floor, that thins
+  from then on, outside first, and is gone after 1.2. Ten lumps of crust at most fly out of it. Its flash is pale yellow, as its approved line says,
   filled, about two thirds of the marked circle wide and gone after 0.08 seconds.
 - **Soulfire's light** on the floor is a third of what it was. **Siege Bolt** is a lump of 45 cm, two thirds of it dark crust in large
   plates, orange in the cracks between them and white-hot only in a small spot in front. It throws 24 drops on the floor, away from whoever shot, that go dark

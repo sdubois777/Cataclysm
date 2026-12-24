@@ -82,9 +82,13 @@ def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
     begins, runs, seconds, bent = map(float, re.search(r"Come = ([\d.]+) \+ ([\d.]+) \* pow\(saturate\(T / ([\d.]+)\), ([\d.]+)\)",
                                                        MATTER.WORDS["M_FX_Crack"][1]).groups())
     assert begins + runs >= 1.0 and seconds <= 0.25 and bent < 1.0
-    # The dust runs with them: slowed by the air, it is within 15 cm of the edge by then.
-    dust = area["Dust"]
-    assert 85.0 <= 12.0 + 640.0 * (1.0 - math.exp(-dust["drag"] * 0.25)) / dust["drag"] + dust["wide"][0] / 2.0 <= 115.0
+    # The dust runs with them, in six banks of three or four clouds that stop 65 to 110% of the way out, and none is as large as the next.
+    dust, slowed = area["Dust"], (1.0 - math.exp(-area["Dust"]["drag"] * 0.25)) / area["Dust"]["drag"]
+    base, more, rest = map(float, re.search(r"\(([\d.]+) \+ ([\d.]+) \* frac\(.*?0\.4\) \+ rand\(([\d.]+)\)", dust["speed"]).groups())
+    assert 0.6 * 100.0 <= 12.0 + base * slowed and 100.0 <= 20.0 + (base + more + rest) * slowed <= 110.0
+    assert dust["size"] == "User.Scale * (0.6 + rand(1.0))" and dust["tilt"] == 180
+    banks = [math.floor((n + 0.5) * 0.3) for n in range(dust["burst"])]
+    assert sorted({banks.count(bank) for bank in banks}) == [3, 4] and len(set(banks)) == 6
 
 
 def test_dust_is_never_lighter_than_the_sunlit_floor():
