@@ -649,7 +649,9 @@ bool FCataclysmPlacedThingsWidthTest::RunTest(const FString& Parameters)
 	FHitResult Hit;
 	TestTrue(TEXT("a walker stops at it"), World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn,
 																		FCollisionShape::MakeCapsule(42.0f, 96.0f)));
-	TestEqual(TEXT("at its edge"), static_cast<float>(Hit.Location.X), -242.0f, 2.0f);
+	// ITS BODY IS A BALL, 200 cm about a middle 200 cm up, for a thing no higher than it is wide. The highest part of the walker
+	// that is as wide as the walker ends 154 cm up, 46 cm below that middle, so the two touch 4 cm nearer than 242.
+	TestEqual(TEXT("at its edge"), static_cast<float>(Hit.Location.X), -FMath::Sqrt(242.0f * 242.0f - 46.0f * 46.0f), 1.0f);
 	TestFalse(TEXT("a line of sight passes it"), World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility));
 	const UNavModifierComponent* Round = Object->FindComponentByClass<UNavModifierComponent>();
 	// WHAT THE NAVIGATION IS TOLD, and not that somebody walks round it: no test here builds a navigation mesh.
