@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -19,6 +21,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
@@ -42,7 +45,7 @@ namespace CataclysmDeviceLooksTest
 
 	struct FCaster
 	{
-		FCaster(UWorld* World, const TCHAR* Weapon)
+		FCaster(UWorld* World, const TCHAR* Weapon, const TCHAR* DamageType = TEXT("Demonic"))
 		{
 			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* Controller = World->SpawnActor<APlayerController>();
@@ -59,7 +62,7 @@ namespace CataclysmDeviceLooksTest
 			{
 				return;
 			}
-			Slots->SetDamageType(TEXT("Demonic"));
+			Slots->SetDamageType(DamageType);
 			Slots->EquipWeaponType(Weapon);
 			for (const FGameplayAttribute& Pool : {UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), UCataclysmVitalAttributeSet::GetHealthAttribute(),
 												   UCataclysmVitalAttributeSet::GetMaxManaAttribute(), UCataclysmVitalAttributeSet::GetManaAttribute()})
@@ -69,7 +72,7 @@ namespace CataclysmDeviceLooksTest
 		}
 
 		/** The row that makes a slot's skill a gadget's or a trap's, as the item would build it. */
-		void Turns(ECataclysmAbilitySlot Slot, const TCHAR* Stat) const
+		void Turns(ECataclysmAbilitySlot Slot, const TCHAR* Stat, const TCHAR* Also = nullptr, float Much = 0.0f) const
 		{
 			FCataclysmStatModifier Row;
 			Row.Bucket = ECataclysmStatBucket::Flat;
@@ -80,6 +83,11 @@ namespace CataclysmDeviceLooksTest
 			FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
 			Line.Base = 0.0f;
 			Line.Modifiers.Add(Row);
+			if (Also)
+			{
+				Row.Value = Much;
+				Stats.FindOrAdd(FName(Also)).Modifiers.Add(Row);
+			}
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -144,7 +152,7 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 {
 	using namespace CataclysmDeviceLooksTest;
 	int32 Casts = 0, Wounds = 0, Buffs = 0;
-	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe")})
+	for (const TCHAR* Weapon : {TEXT("Dagger"), TEXT("Warhammer"), TEXT("Greataxe"), TEXT("Wand"), TEXT("Whip")})
 	{
 		for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::BasicAttack, ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special,
 												 ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Ultimate})
@@ -238,6 +246,154 @@ bool FCataclysmDeviceLooksTest::RunTest(const FString&)
 	TestTrue(TEXT("control: casts were made"), Casts >= 18);
 	TestTrue(TEXT("control: a wound was left"), Wounds >= 2);
 	TestTrue(TEXT("control: a buff was given"), Buffs >= 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDevicesShotLooksTest, "Cataclysm.SkillLooksDevice.AShotOutOfATrapOrAGadgetShowsWhereItComesDown",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * BLOOD PYRE'S SPLASH IS NOT AMONG THEM: it costs health, and no device casts a skill that does. The look as wide as its skill strikes is
+ * therefore Catapult Stone's, given here because its own is not made yet, and Malefice has one of a single spot.
+ */
+bool FCataclysmDevicesShotLooksTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	struct FShot
+	{
+		const TCHAR* DamageType;
+		const TCHAR* Weapon;
+		ECataclysmAbilitySlot Slot;
+		const TCHAR* Row;
+		bool bADeviceMayCastIt;
+		bool bGiveItALook;
+	};
+	int32 Wide = 0, Spots = 0;
+	for (const FShot& Shot : {FShot{TEXT("Demonic"), TEXT("Fist"), ECataclysmAbilitySlot::Special, TEXT("Demonic_Fist_Special"), false, false},
+							  FShot{TEXT("Demonic"), TEXT("Wand"), ECataclysmAbilitySlot::Heavy, TEXT("Demonic_Wand_Heavy"), true, false},
+							  FShot{TEXT("War"), TEXT("Warhammer"), ECataclysmAbilitySlot::Special, TEXT("War_Warhammer_Special"), true, true}})
+	{
+		const ECataclysmAbilitySlot Slot = Shot.Slot;
+		for (const bool bTrap : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			if (Shot.bGiveItALook)
+			{
+				Answer.InPlaceOfTheTable.Add({Shot.Row, ECataclysmVisualMoment::Arrive, TEXT("/Game/None.None"), ECataclysmVisualSize::Radius, 100.0f, 12});
+				Answer.InPlaceOfTheTable.Add({Shot.Row, ECataclysmVisualMoment::Hit, TEXT("/Game/None.None"), ECataclysmVisualSize::Body, 100.0f, 12});
+			}
+			FCaster User(World, Shot.Weapon, Shot.DamageType);
+			if (!TestNotNull(TEXT("set-up: the player's weapon slots"), User.Slots))
+			{
+				return false;
+			}
+			const FCataclysmWeaponSkill* Skill = User.Slots->GetAvailableSkills().FindByPredicate(
+				[Slot](const FCataclysmWeaponSkill& One) { return One.Slot == Slot; });
+			if (!TestTrue(*FString::Printf(TEXT("set-up: %s is held, flies, and has a look for its end"), Shot.Row),
+						  Skill && Skill->RowName == FName(Shot.Row) && Skill->Shape == ECataclysmSkillShape::Projectile
+							  && Skill->Params.SpeedCmPerSecond > 0.0f && FCataclysmSkillVisuals::HasFor(Skill->RowName, ECataclysmVisualMoment::Arrive)))
+			{
+				continue;
+			}
+			TestEqual(*FString::Printf(TEXT("whether a device may cast %s"), Shot.Row), ACataclysmMinion::SkillGadgetMayCast(*Skill), Shot.bADeviceMayCastIt);
+			if (!Shot.bADeviceMayCastIt)
+			{
+				continue;
+			}
+			const FName Row = Skill->RowName;
+			const FString What = FString::Printf(TEXT("%s from a %s"), *Row.ToString(), bTrap ? TEXT("trap") : TEXT("gadget"));
+			User.Turns(Slot, bTrap ? UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat : UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat);
+			ACataclysmMinion* Device = bTrap ? ACataclysmMinion::PlaceSkillTrap(User.Player, Slot, DeviceAt)
+											 : ACataclysmMinion::PlaceSkillGadget(User.Player, Slot, DeviceAt);
+			ACataclysmEnemyCharacter* Enemy = EnemyAt(World, EnemyIsAt);
+			if (!TestTrue(*(What + TEXT(": set-up: it stands, and an enemy beside it")), Device && Enemy))
+			{
+				continue;
+			}
+			Answer.Asked.Reset();
+			TestTrue(*(What + TEXT(": set-up: it casts")), bTrap ? Device->TriggerSkillTrap(Enemy, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true)
+																  : Device->CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Enemy));
+			CataclysmTestWorld::RunClock(World, 1.5f);
+			int32 Shots = 0;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				++Shots;
+				for (float Flown = 0.0f; Flown < 5.0f && !It->bFinished; Flown += 0.02f)
+				{
+					It->Step(0.02f);
+				}
+			}
+			TestTrue(*(What + TEXT(": set-up: a shot flew")), Shots > 0);
+			const auto At = [&Answer, Row](ECataclysmVisualMoment Moment)
+			{
+				return Answer.Asked.FilterByPredicate([Row, Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.SkillRow == Row && One.Moment == Moment; });
+			};
+			TestTrue(*(What + TEXT(": set-up: it struck")), !At(ECataclysmVisualMoment::Hit).IsEmpty());
+			const bool bWide = FCataclysmSkillVisuals::IsAsWideAsItStrikes(Row, ECataclysmVisualMoment::Arrive);
+			++(bWide ? Wide : Spots);
+			TArray<FCataclysmSkillVisuals::FAsked> Ends = At(ECataclysmVisualMoment::Arrive);
+			// ONE LOOK OF AN EFFECT AND OF MODELS is one end (Catapult Stone's boulder).
+			if (Ends.ContainsByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; }))
+			{
+				Ends.RemoveAll([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path == nullptr; });
+			}
+			TestEqual(*(What + TEXT(": **ITS END IS SEEN ONCE FOR EACH SHOT, UNLESS ITS BLOW SHOWS THAT SPOT**")), Ends.Num(), bWide ? Shots : 0);
+			for (const FCataclysmSkillVisuals::FAsked& One : Ends)
+			{
+				TestTrue(*(What + TEXT(": **AT THE ENEMY AND NOT AT THE PLAYER**")), FVector::Dist2D(One.At, EnemyIsAt) < 1.5f * M);
+			}
+		}
+	}
+	TestEqual(TEXT("control: a splash out of a gadget and one out of a trap"), Wide, 2);
+	TestEqual(TEXT("control: and a skill with a look for a single spot out of each"), Spots, 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapsSpearLooksTest,
+								 "Cataclysm.SkillLooksDevice.ATrapsSkewerLeavesItsSpearLeaningAwayFromTheTrap",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Skewer with its patch of fire, out of a trap 6 m beside the player. */
+bool FCataclysmTrapsSpearLooksTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeviceLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	FCaster User(World, TEXT("Spear"));
+	if (!TestNotNull(TEXT("set-up: the player's weapon slots"), User.Slots))
+	{
+		return false;
+	}
+	User.Turns(ECataclysmAbilitySlot::Special, UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat,
+			   UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, 4.0f);
+	ACataclysmMinion* const Trap = ACataclysmMinion::PlaceSkillTrap(User.Player, ECataclysmAbilitySlot::Special, DeviceAt);
+	ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, EnemyIsAt);
+	if (!TestTrue(TEXT("set-up: a trap and an enemy"), Trap && Enemy))
+	{
+		return false;
+	}
+	const FBody Before(*User.Player);
+	const FVector Stands = Trap->GetActorLocation();
+	TestTrue(TEXT("set-up: it casts"), Trap->TriggerSkillTrap(Enemy, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true));
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	for (int32 Step = 0; Step < 200; ++Step)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			It->Step(0.02f);
+		}
+	}
+	TestEqual(TEXT("the player's body makes no movement"), FBody(*User.Player).Moved, Before.Moved);
+	const FCataclysmSkillVisuals::FAsked* const Left = Answer.Asked.FindByPredicate(
+		[](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == ECataclysmVisualMoment::LeftBehind; });
+	if (TestNotNull(TEXT("**ITS PATCH IS SEEN**"), Left))
+	{
+		const FVector Leans = (Left->Toward - Left->At).GetSafeNormal2D();
+		TestTrue(TEXT("**THE SPEAR LEANS THE WAY FROM THE TRAP**"), FVector::DotProduct(Leans, (Left->At - Stands).GetSafeNormal2D()) > 0.98);
+	}
 	return true;
 }
 

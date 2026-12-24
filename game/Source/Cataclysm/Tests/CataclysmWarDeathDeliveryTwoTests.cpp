@@ -67,7 +67,8 @@ namespace CataclysmWarDeathDeliveryTwoTest
 
 	/** Cavalry Charge, the War Spear's movement, verbatim. */
 	constexpr const TCHAR* CavalryChargeCell =
-		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; ForcedMovement=Drag; "
+			 "SetsOffTrapsWithin=3");
 	constexpr const TCHAR* CavalryChargeTags = TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, "
 													"Type.Trap, Keyword.Charge, Slot.Movement");
 	constexpr const TCHAR* CavalryChargeRowTags = TEXT("Item.Weapon.Spear, Element.War, Slot.Movement");
@@ -570,8 +571,14 @@ bool FCataclysmCavalryChargeCarriesThreeTest::RunTest(const FString&)
 			for (int32 Index = 0; Index < 3; ++Index)
 			{
 				TestTrue(FString::Printf(TEXT("ENEMY %d IS IMPALED: STRUCK"), Index + 1), LostBy(OnTheLine[Index]) > 0.0f);
-				TestTrue(FString::Printf(TEXT("AND ENEMY %d IS CARRIED: WITHIN 3 M OF WHERE THE USER STOPPED"), Index + 1),
-						 Apart(OnTheLine[Index], UserIs) < 3.0f * M);
+				TestTrue(FString::Printf(TEXT("AND ENEMY %d IS CARRIED: AHEAD OF WHERE THE USER STOPPED, WITHIN THE BLOW'S 1.5 M"), Index + 1),
+						 Apart(OnTheLine[Index], UserIs) < 1.6f * M && OnTheLine[Index]->GetActorLocation().X > UserIs.X);
+				for (int32 Other = 0; Other < Index; ++Other)
+				{
+					TestTrue(TEXT("SIDE BY SIDE, none in another"),
+							 Apart(OnTheLine[Index], OnTheLine[Other]->GetActorLocation())
+								 > OnTheLine[Index]->GetSimpleCollisionRadius() + OnTheLine[Other]->GetSimpleCollisionRadius() - 1.0f);
+				}
 			}
 		}
 		else

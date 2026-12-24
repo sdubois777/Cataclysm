@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -22,6 +23,7 @@
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmSkillPictures.h"
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
@@ -36,6 +38,8 @@ const TCHAR* UCataclysmSkillBar::UnaffordableHex = TEXT("3A1F22FF");
 // from every other state here or the bar would have two states drawn the same.
 // `ALockedBoxLooksDifferentFromEveryOtherState` is what holds that.
 const TCHAR* UCataclysmSkillBar::LockedHex = TEXT("1B2430FF");
+const TCHAR* UCataclysmSkillBar::UnaffordablePictureHex = TEXT("6B7A9EFF");
+const TCHAR* UCataclysmSkillBar::LockIronHex = TEXT("C9CED6FF");
 
 // THE WORDS ARE NOT WHITE, so they are not read as another skill name. A pale
 // blue against the dark boxes below them.
@@ -447,6 +451,30 @@ FCataclysmPlacedText UCataclysmSkillBar::PlaceIn(const FString& Text, const FStr
 	return Placed;
 }
 
+bool UCataclysmSkillBar::NameIsWritten(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.PicturePath.IsEmpty() || Box.bIsASkillGadget || Box.bIsASkillTrap;
+}
+
+bool UCataclysmSkillBar::LockIsDrawn(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.bFilled && Box.bLocked && !Box.PicturePath.IsEmpty();
+}
+
+FCataclysmSkillBoxLock UCataclysmSkillBar::LockFor(const FVector2D& Origin, float Scale)
+{
+	// IN PIXELS OF A BOX OF 56, from its left edge and its foot: 12 wide and 12 tall, clear of the level bar.
+	const auto Part = [&Origin, Scale](double Left, double Top, double Wide, double Tall)
+	{
+		const FVector2D At = Origin + FVector2D(Left, BoxSizePx - Top) * Scale;
+		return FBox2D(At, At + FVector2D(Wide, Tall) * Scale);
+	};
+	FCataclysmSkillBoxLock Lock;
+	Lock.Iron = {Part(6, 18, 8, 2), Part(6, 16, 2, 3), Part(12, 16, 2, 3), Part(4, 13, 12, 7)};
+	Lock.Hole = Part(9, 11, 2, 3);
+	return Lock;
+}
+
 FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
 													  FCataclysmMeasureText Measure, float Scale)
 {
@@ -465,7 +493,7 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 	Text.Wait = PlaceIn(CooldownTextFor(Box.CooldownRemaining), WaitReference, WaitScaleMost * Scale,
 						FBox2D(FVector2D(Left, Top + Line), FVector2D(Right, Bottom - Line)), ECataclysmTextAlign::Centre,
 						Measure);
-	if (Box.SkillLevel > 0)
+	if (Box.SkillLevel > 0 && !LockIsDrawn(Box))
 	{
 		Text.Level = PlaceIn(FString::FromInt(Box.SkillLevel), LevelReference, EdgeScaleMost * Scale,
 							 FBox2D(FVector2D(Left, Bottom - Line), FVector2D(Middle, Bottom)), ECataclysmTextAlign::Left,
@@ -480,6 +508,10 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 						FBox2D(FVector2D(Middle, Bottom - Line), FVector2D(Right, Bottom)), ECataclysmTextAlign::Right,
 						Measure);
 
+	if (!NameIsWritten(Box))
+	{
+		return Text;
+	}
 	const float NameScale = NameScaleFor(Measure, Scale);
 	double LineTop = Origin.Y + Size + NameGapPx * Scale;
 	for (const FString& Words : NameLinesFor(Box.Name, NameWidthPx(Scale), NameScale, Measure))
@@ -758,6 +790,22 @@ const TCHAR* const UCataclysmSkillBar::GadgetPressRule =
 	TEXT("Press again to place another while you can pay for it and your Fervour can hold it; otherwise every gadget "
 		 "moves to where you aim, at no cost.");
 
+float UCataclysmSkillBar::CooldownLengthFor(const UCataclysmGameplayAbility& Ability,
+											 const UAbilitySystemComponent* Abilities)
+{
+	const float Base = Ability.ReservesAsAnAura(Abilities) ? 0.0f : Ability.BaseCooldownFor(Abilities);
+	return Base > 0.0f ? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Base, Ability.SkillTagsForStats())
+					   : 0.0f;
+}
+
+float UCataclysmSkillBar::AuraReserveFor(const UCataclysmGameplayAbility& Ability,
+										  const UAbilitySystemComponent* Abilities)
+{
+	const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(&Ability);
+	return Ability.ReservesAsAnAura(Abilities) || (Aura && Aura->Reserves(Abilities)) ? Ability.ManaReservationFor(Abilities)
+																					  : 0.0f;
+}
+
 float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Ability,
 											 const UAbilitySystemComponent* Abilities, float CooldownLength)
 {
@@ -765,7 +813,7 @@ float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Abi
 	const ECataclysmAbilitySlot Designed = Ability.GetDesignedSlot();
 	const UCataclysmAbilitySystemComponent* Swinging = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
 	if (CooldownLength > 0.0f || !Swinging || Designed == ECataclysmAbilitySlot::BasicAttack
-		|| Designed == ECataclysmAbilitySlot::Aura)
+		|| Designed == ECataclysmAbilitySlot::Aura || Ability.ReservesAsAnAura(Abilities))
 	{
 		return 0.0f;
 	}
@@ -847,6 +895,34 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 		Line += FString::Printf(TEXT(" %s"), GadgetPressRule);
 	}
 	return Line;
+}
+
+void UCataclysmSkillBar::StateWhatEachReserves(FCataclysmSkillBarSlot& Box, const UCataclysmGameplayAbility* Making,
+											   const AActor* For)
+{
+	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+	{
+		Box.ReserveEach = Maker->FervourReserveOfOne(For);
+		Box.ReserveNoun = ReserveNounFor(*Maker);
+	}
+	// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
+	// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
+	else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
+	{
+		Box.ReserveEach = Deployer->FervourReserveOfOne(For);
+		bool bAnyGadget = false;
+		bool bAnyTrap = false;
+		for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
+		{
+			if (Kind.Count <= 0)
+			{
+				continue;
+			}
+			(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
+		}
+		Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
+		Box.bPressPlacesAGadget = bAnyGadget;
+	}
 }
 
 FString UCataclysmSkillBar::ReserveNounFor(const UCataclysmSummonSkill& Skill)
@@ -1013,9 +1089,58 @@ FLinearColor UCataclysmSkillBar::TintFor(const FCataclysmSkillBarSlot& Slot)
 	return UCataclysmCombatOverlay::ColourFromHex(ReadyHex);
 }
 
+FLinearColor UCataclysmSkillBar::PictureTintFor(const FCataclysmSkillBarSlot& Slot)
+{
+	if (Slot.bLocked)
+	{
+		return FLinearColor(LockedPictureShare, LockedPictureShare, LockedPictureShare, 1.0f);
+	}
+	return Slot.bAffordable ? FLinearColor::White : UCataclysmCombatOverlay::ColourFromHex(UnaffordablePictureHex);
+}
+
 bool UCataclysmSkillBar::Enabled()
 {
 	return CVarCataclysmShowSkillBar.GetValueOnAnyThread() != 0;
+}
+
+float UCataclysmSkillBar::AuraBreathAt(const double Seconds)
+{
+	const float Up = 0.5f + 0.5f * static_cast<float>(FMath::Cos(UE_DOUBLE_TWO_PI * FMath::Fmod(Seconds, AuraBreathSeconds) / AuraBreathSeconds));
+	return FMath::Lerp(AuraBreathLeast, 1.0f, Up);
+}
+
+FLinearColor UCataclysmSkillBar::AuraBorderColour(const FLinearColor& Primary)
+{
+	const float Light = 0.2126f * Primary.R + 0.7152f * Primary.G + 0.0722f * Primary.B;
+	const float White = Light >= AuraColourLeastLight ? 0.0f : (AuraColourLeastLight - Light) / (1.0f - Light);
+	FLinearColor Out = FMath::Lerp(Primary, FLinearColor::White, White);
+	Out.A = 1.0f;
+	return Out;
+}
+
+TArray<FCataclysmBoxGlowPart> UCataclysmSkillBar::AuraBorderFor(const FVector2D& Origin, const float Scale, const double Seconds)
+{
+	TArray<FCataclysmBoxGlowPart> Parts;
+	// A CLOSED RING `Deep` THICK WHOSE OUTER EDGE LIES `Out` OUTSIDE THE BOX. The upper and lower strips have the corners, so
+	// that a strip seen through is nowhere drawn twice.
+	const auto Ring = [&](const float Out, const float Deep, const float Strength)
+	{
+		const FVector2D Min = Origin - FVector2D(Out * Scale, Out * Scale);
+		const FVector2D Max = Origin + FVector2D((BoxSizePx + Out) * Scale, (BoxSizePx + Out) * Scale);
+		const double D = Deep * Scale;
+		Parts.Add({FBox2D(Min, FVector2D(Max.X, Min.Y + D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Max.Y - D), Max), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Min.Y + D), FVector2D(Min.X + D, Max.Y - D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Max.X - D, Min.Y + D), FVector2D(Max.X, Max.Y - D)), Strength});
+	};
+	const float Breath = AuraBreathAt(Seconds);
+	Ring(AuraBorderPx, AuraBorderPx, Breath);
+	const int32 Rings = FMath::RoundToInt(AuraGlowPx);
+	for (int32 Inward = 0; Inward < Rings; ++Inward)
+	{
+		Ring(static_cast<float>(-Inward), 1.0f, Breath * 0.6f * (1.0f - static_cast<float>(Inward) / Rings));
+	}
+	return Parts;
 }
 
 TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bool bWithThePopupsFacts)
@@ -1072,6 +1197,12 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 			Box.Name = NameForEmptySlot(Slot);
 		}
 
+		// ITS PICTURE, by its row. Read before a conversion below, which changes the name and not the skill. 2026-12-24.
+		if (const UCataclysmSkillTemplate* Drawn = Cast<UCataclysmSkillTemplate>(Ability))
+		{
+			Box.PicturePath = FCataclysmSkillPictures::PathForRow(Drawn->SkillRow);
+		}
+
 		// WHAT THIS CHARACTER PAYS, NOT WHAT THE SLOT STATES. Issue #1815. The
 		// box shows this number and greys itself out by it, so a bar left on
 		// `GetManaCost` would show a price the cast does not charge -- and would
@@ -1111,38 +1242,15 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		{
 			Box.bCostPaidFromHealth = Pool == UCataclysmVitalAttributeSet::GetHealthAttribute();
 			Box.HealthCostPercent = Ability->ManaCostPaidAsHealthPercent(Abilities);
-			Box.CooldownLength = Ability->GetBaseCooldown() > 0.0f
-				? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
-																	 Ability->SkillTagsForStats())
-				: 0.0f;
+			Box.CooldownLength = CooldownLengthFor(*Ability, Abilities);
 			// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
 			Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
 		}
 		// AND WHAT EACH THING IT MAKES HOLDS BACK, at its level now. Issue #2802: a level lowers a reserve, so the
 		// description's own fixed figure cannot say it.
-		const UCataclysmGameplayAbility* Making = bWithThePopupsFacts ? Ability : nullptr;
-		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Making))
+		if (bWithThePopupsFacts)
 		{
-			Box.ReserveEach = Maker->FervourReserveOfOne();
-			Box.ReserveNoun = ReserveNounFor(*Maker);
-		}
-		// AND A WAR DEPLOYABLE'S, which the pop-up did not name until V5g (ruled G6): "gadget" for a set of gadgets, "trap"
-		// for a set of traps, "machine" for a set of both, and the gadget rule when the set holds a gadget.
-		else if (const UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Making))
-		{
-			Box.ReserveEach = Deployer->FervourReserveOfOne();
-			bool bAnyGadget = false;
-			bool bAnyTrap = false;
-			for (const FCataclysmMinionSpawn& Kind : Deployer->Params.Minions)
-			{
-				if (Kind.Count <= 0)
-				{
-					continue;
-				}
-				(ACataclysmMinion::TypeIsAGadget(Kind.Type) ? bAnyGadget : bAnyTrap) = true;
-			}
-			Box.ReserveNoun = bAnyGadget && bAnyTrap ? TEXT("machine") : bAnyGadget ? TEXT("gadget") : TEXT("trap");
-			Box.bPressPlacesAGadget = bAnyGadget;
+			StateWhatEachReserves(Box, Ability);
 		}
 		Box.bShortOfFervour = Box.FervourPaidFromHealth <= 0.0f
 			&& !UCataclysmGameplayAbility::FervourCovers(Abilities, Box.FervourCost);
@@ -1150,15 +1258,36 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 
 		// AND A TOGGLED AURA'S RESERVATION, the question its own `CheckCost` asks. Ruled 2026-11-27: switching it on
 		// costs nothing and needs room, so an aura that is off and does not fit is greyed out as an unaffordable press
-		// is. One already on holds its own and is not asked: its next press switches it off.
-		if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
+		// is. One already on holds its own and is not asked: its next press switches it off. A BUFF A ROW HOLDS AS AN AURA
+		// (Burning Wrath's, DEM-GAX-P-5) is asked the same, since 2026-12-23: its press was refused for want of room while
+		// its box showed it as ready.
+		Box.AuraReserves = AuraReserveFor(*Ability, Abilities);
+		if (Box.AuraReserves > 0.0f)
 		{
-			if (Aura->Reserves(Abilities))
+			if (const UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Ability))
 			{
-				Box.AuraReserves = Aura->ManaReservationFor(Abilities);
 				const bool bOn = Aura->IsInstantiated() && Aura->IsHeld();
 				Box.bAffordable = Box.bAffordable && (bOn || Aura->HasRoomToReserve(Abilities));
 			}
+			else if (const UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Ability))
+			{
+				Box.bAffordable = Box.bAffordable && (Buff->IsHeldAsAura() || Buff->HasRoomToHoldAsAnAura(Abilities));
+			}
+		}
+
+		// AND WHETHER IT IS AN AURA THAT IS ON until a press ends it: the box gets its border. Not one that ends by itself, nor
+		// a buff that does. 2026-12-24.
+		const UCataclysmAuraSkill* const AuraSkill = Cast<UCataclysmAuraSkill>(Ability);
+		const UCataclysmSelfBuffSkill* const BuffSkill = Cast<UCataclysmSelfBuffSkill>(Ability);
+		if (Ability->IsInstantiated() && Ability->IsActive()
+			&& ((AuraSkill && AuraSkill->IsHeld() && AuraSkill->Params.Duration <= 0.0f) || (BuffSkill && BuffSkill->IsHeldAsAura())))
+		{
+			FLinearColor Primary = FLinearColor::White;
+			FLinearColor Secondary;
+			UCataclysmElementVisuals::ColoursFor(CastChecked<UCataclysmSkillTemplate>(Ability)->TypeItsEffectsAreDrawnAs(),
+												 Primary, Secondary);
+			Box.bAuraOn = true;
+			Box.AuraColour = AuraBorderColour(Primary);
 		}
 
 		// THE LOCK IS ASKED PER BOX, WITH THIS SKILL'S OWN TAGS. Issue #1810.

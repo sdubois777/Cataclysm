@@ -204,6 +204,12 @@ public:
 	float GetBaseCooldown() const;
 
 	/**
+	 * The same for the character `AbilitySystem` belongs to, for a skill object NOBODY HOLDS: the skill assignment screen
+	 * makes one to price a row. `GetBaseCooldown` asks this with the holder's own.
+	 */
+	float BaseCooldownFor(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
 	 * `skill_cooldown_seconds`: the seconds one skill's base cooldown is set to, BEFORE cooldown recovery and resets act
 	 * on it, which they still do. Gallows Chain's skill enchantment, DTH-WHP-S-6, ruled by the coordinating session
 	 * 2026-12-13: "but its cooldown is 4 seconds". Flat, asked with this skill's stat tags (`SkillTagsForStats`), so a
@@ -216,6 +222,9 @@ public:
 
 	/** The seconds a worn row sets this skill's base cooldown to (`SkillCooldownSecondsStat`), or nought for none. */
 	float CooldownSetByARow() const;
+
+	/** The same, asked of the character `AbilitySystem` belongs to: see `BaseCooldownFor`. */
+	float CooldownSetByARowOf(const UAbilitySystemComponent* AbilitySystem) const;
 
 	/**
 	 * Seconds a cooldown of this length waits for this character.

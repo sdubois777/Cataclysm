@@ -305,9 +305,24 @@ public:
 	 */
 	virtual void PlayAttackAnimation() override;
 
+	/**
+	 * AND THE MOVEMENTS THE PLAYER'S SKILLS HAVE OF THEIR OWN (2026-12-23), through the player's own step: until then a double's dagger drew its
+	 * fire while its fists punched. ALWAYS WITH THE RIGHT HAND, also with a weapon in each: a judgement, since nobody compares its hands.
+	 */
+	virtual bool MakesSkillMovements() const override { return true; }
+	virtual bool PlaySkillMovement(FName SkillRow, ECataclysmMovementPart Part, float SwingSeconds = 0.0f, float UseTime = 1.0f) override;
+	virtual bool BladeCameFromTheLeft(FName SkillRow) const override;
+
+	/** How many it has made. */
+	int32 SkillMovementsMade() const { return SkillMovementsBegun; }
+
 	/** The hand its first worn weapon is drawn in, on the body's right-hand socket, as the player's. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Stalker")
 	TObjectPtr<UStaticMeshComponent> RightHandWeapon;
+
+	/** `SkillMovementsMade`, and the last of them. */
+	int32 SkillMovementsBegun = 0;
+	const FCataclysmSkillMovement* LastSkillMovement = nullptr;
 
 	/** The hand its second worn weapon is drawn in, on the left-hand socket. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Stalker")

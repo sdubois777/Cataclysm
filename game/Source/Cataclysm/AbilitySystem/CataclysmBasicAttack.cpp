@@ -110,6 +110,12 @@ float UCataclysmBasicAttack::SecondsBetweenSwingsForTags(const UCataclysmAbility
 		AbilitySystem, SkillTags, AbilitySystem->GetNumericAttribute(Speed), AbilitySystem->GetAvatarActor()));
 }
 
+FGameplayAbilitySpecHandle UCataclysmBasicAttack::HandleOf(const UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	const FGameplayAbilitySpec* const Spec = FindBasicAttackSpec(AbilitySystem);
+	return Spec ? Spec->Handle : FGameplayAbilitySpecHandle();
+}
+
 FGameplayTagContainer UCataclysmBasicAttack::BasicAttackTagsOf(const UCataclysmAbilitySystemComponent* AbilitySystem)
 {
 	const FGameplayAbilitySpec* Spec = FindBasicAttackSpec(AbilitySystem);
@@ -319,7 +325,7 @@ float UCataclysmBasicAttack::ReachCmOf(
 
 	// A RANGED BASIC ATTACK REACHES ITS RANGE, NOT ITS BOLT'S WIDTH. Ruled 2026-10-16 by the coordinating session
 	// (P7, brief 38). A Projectile's radius is how wide its bolt is, 40 to 90 cm on the four ranged weapons, which no
-	// click could ever be within past two capsules; its range is how far the bolt flies, 7.2 m to 12 m. THE SAME
+	// click could ever be within past two capsules; its range is how far the bolt flies, 12 m or 14 m. THE SAME
 	// FIGURE THE SHOT FLIES, `ScaledRangeCm`, which `UCataclysmProjectileSkill::ActivateAbility` sends a straight shot
 	// along the aim (its whole range since the owner's ruling of 2026-12-02), so the walk stops where the bolt reaches. It carries the `skill_range` increases asked with
 	// the basic's own tags (`Slot.Basic` and its element). NOT THE COIL'S HELD RANGE INCREASE BELOW (P7-a): the shot

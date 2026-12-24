@@ -367,7 +367,7 @@ CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsChainTest,
 		TestFalse(TEXT("the axe drawn in the host was taken out of it"), DrawnInHost.IsValid());
 		TestTrue(TEXT("and one is drawn in the third, attached to it"),
 			InThird && InThird->DrawnWeapon && InThird->DrawnWeapon->GetOwner() == Third
-				&& InThird->DrawnWeapon->GetAttachParent() == Third->GetRootComponent());
+				&& InThird->DrawnWeapon->GetAttachParent() && InThird->DrawnWeapon->GetAttachParent()->GetOwner() == Third);
 	}
 	else
 	{

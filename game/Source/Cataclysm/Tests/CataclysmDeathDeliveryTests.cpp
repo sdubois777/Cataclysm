@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWoundBurst.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -111,15 +112,15 @@ namespace CataclysmDeathDeliveryTest
 	constexpr const TCHAR* SoulLashRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Heavy");
 	constexpr float SoulLashPercent = 233.0f;
 
-	/** Requiem, the Death Wand's ultimate, verbatim, and its 250%. */
+	/** Requiem, the Death Wand's ultimate, verbatim, and its 400%. */
 	constexpr const TCHAR* RequiemCell =
 		TEXT("Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; SpendsAllFervour=1; "
-			 "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700");
+			 "MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=1100");
 	constexpr const TCHAR* RequiemTags = TEXT("Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, "
 											  "Type.Debuff, Stat.Offense.Global, Stat.Resource.ClassResource, "
 											  "Keyword.CC, Slot.Ultimate");
 	constexpr const TCHAR* RequiemRowTags = TEXT("Item.Weapon.Wand, Element.Death, Slot.Ultimate");
-	constexpr float RequiemPercent = 250.0f;
+	constexpr float RequiemPercent = 400.0f;
 
 	/** Soul Herd, the Death Whip's movement, verbatim. */
 	constexpr const TCHAR* SoulHerdCell = TEXT("Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3");
@@ -239,6 +240,8 @@ namespace CataclysmDeathDeliveryTest
 		if (Imp)
 		{
 			Imp->RecordExplosionRadius(3.0f * M);
+			// UP ALREADY, for one that still climbs out of the ground is not ordered to strike.
+			Imp->StandsReady();
 		}
 		return Imp;
 	}
@@ -1071,6 +1074,9 @@ bool FCataclysmPaleStrideSwapsWithItsTargetTest::RunTest(const FString&)
 			User, ECataclysmAbilitySlot::Movement, PaleStrideCell, PaleStrideTags, TEXT("Pale Stride"));
 		const FVector UserWas = User->GetActorLocation();
 		const FVector TargetWas = Target->GetActorLocation();
+		// ITS BODY IS STILL ON THE WAY FROM AN EARLIER PUSH. An exchange of places is seen at once and never slides.
+		FCataclysmBodySlide::From(Target, TargetWas + FVector(0.0f, 2.0f * M, 0.0f));
+		TestFalse(TEXT("set-up: the enemy's body slides"), FCataclysmBodySlide::OffsetNow(Target).IsZero());
 		if (!TestTrue(TEXT("set-up: Pale Stride is used"), Use(User, Skill)))
 		{
 			return false;
@@ -1083,6 +1089,7 @@ bool FCataclysmPaleStrideSwapsWithItsTargetTest::RunTest(const FString&)
 			TestTrue(TEXT("THE USER STANDS WHERE THE ENEMY STOOD"), Apart(User, TargetWas) < 50.0f);
 			TestTrue(TEXT("AND THE ENEMY WHERE THE USER STOOD"), Apart(Target, UserWas) < 50.0f);
 			TestTrue(TEXT("and the skill says it swapped with that enemy"), Skill->StrideSwappedWith.Get() == Target);
+			TestTrue(TEXT("AND ITS BODY IS SEEN THERE AT ONCE"), FCataclysmBodySlide::OffsetNow(Target).IsZero());
 			TestTrue(TEXT("THE ENEMY IS CUT"), LostBy(Target) > 0.0f);
 			TestTrue(TEXT("AND CRIPPLED"), IsCrippled(Target));
 		}
@@ -3378,13 +3385,13 @@ namespace CataclysmLastTollAndGravetouchTest
 	constexpr const TCHAR* LastTollRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Ultimate");
 	constexpr float LastTollPercent = 350.0f;
 
-	/** Gravetouch, the Death Fist's heavy, verbatim, and its 279%. */
+	/** Gravetouch, the Death Fist's heavy, verbatim, and its 278%. */
 	constexpr const TCHAR* GravetouchCell = TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; "
 												 "BurstPercentOfMaximumHealth=10; OnDeathRange=4");
 	constexpr const TCHAR* GravetouchTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, "
 												 "Keyword.DoT.Bleed, Trigger.OnDeath, Slot.Heavy");
 	constexpr const TCHAR* GravetouchRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Heavy");
-	constexpr float GravetouchPercent = 279.0f;
+	constexpr float GravetouchPercent = 278.0f;
 
 	/** Strip an enemy's defences, so a burst's figure is what it takes. */
 	void Bare(ACataclysmEnemyCharacter* Enemy)

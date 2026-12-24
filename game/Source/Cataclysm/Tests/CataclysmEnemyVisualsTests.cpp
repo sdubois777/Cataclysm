@@ -665,6 +665,13 @@ bool FCataclysmEnemyVisualsHeightTest::RunTest(const FString&)
 	const FVector Along = Shot->GetActorForwardVector();
 	const double Off = Look->GetComponentLocation().Z - From.Z;
 	TestTrue(FString::Printf(TEXT("set-up: her hand is not as high as its line (%.1f cm off)"), Off), FMath::Abs(Off) > 1.0);
+
+	// ONE THROWN BY A BODY THAT SAYS ITSELF WHERE ITS SHOT IS SEEN TO COME FROM, as the Corrupted Sentinel's own does.
+	const FVector InTheHand = Look->GetComponentLocation();
+	Shot->IsDrawnFrom(From + FVector(0.0, 0.0, 200.0), 250.0f);
+	TestEqual(TEXT("CONTROL: the shot is told to be drawn two metres higher"), Shot->DrawnBesideBy().Z, 200.0, 0.1);
+	TestEqual(TEXT("**and its own look, which is there already, is not moved a second time**"), Look->GetComponentLocation(), InTheHand, 0.1f);
+
 	for (const float Flown : {0.0f, 75.0f, 200.0f, 400.0f})
 	{
 		const FString Which = FString::Printf(TEXT("after %.0f cm: "), Flown);

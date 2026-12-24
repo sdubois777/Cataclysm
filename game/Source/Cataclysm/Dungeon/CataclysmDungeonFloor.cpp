@@ -18,6 +18,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmRoundMesh.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -26,6 +27,8 @@
 #include "UObject/ConstructorHelpers.h"
 
 const TCHAR* ACataclysmDungeonFloor::BlockMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+const TCHAR* ACataclysmDungeonFloor::GroundStonePath = TEXT("/Game/Models/Dungeon/M_Dungeon_Floor.M_Dungeon_Floor");
+const TCHAR* ACataclysmDungeonFloor::WallStonePath = TEXT("/Game/Models/Dungeon/M_Dungeon_Wall.M_Dungeon_Wall");
 
 namespace
 {
@@ -284,6 +287,39 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 		ChamberWalls->SetStaticMesh(BlockMesh.Object);
 	}
 
+	// OUR OWN STONE ON ALL FOUR. The round rooms, the pillars, the gates and the stands ask these components for their material, so they
+	// wear it too.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GroundStone(GroundStonePath);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WallStone(WallStonePath);
+	if (GroundStone.Succeeded() && WallStone.Succeeded())
+	{
+		Ground->SetMaterial(0, GroundStone.Object);
+		ChamberGround->SetMaterial(0, GroundStone.Object);
+		Walls->SetMaterial(0, WallStone.Object);
+		ChamberWalls->SetMaterial(0, WallStone.Object);
+	}
+
+	for (int32 Kind = 0; Kind < WallTopKinds; ++Kind)
+	{
+		UInstancedStaticMeshComponent* Tops = CreateDefaultSubobject<UInstancedStaticMeshComponent>(*FString::Printf(TEXT("WallTops%d"), Kind));
+		Tops->SetupAttachment(Root);
+		Tops->SetMobility(EComponentMobility::Movable);
+		Tops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Tops->SetGenerateOverlapEvents(false);
+		Tops->SetCanEverAffectNavigation(false);
+		// THE BLOCK UNDER A PIECE CASTS THE WALL'S SHADOW and throws back its light. Shadows of the pieces' own cost 0.13 to 0.27 ms of the
+		// graphics card in each view and were hardly seen (2026-12-23).
+		Tops->SetCastShadow(false);
+		Tops->bAffectDynamicIndirectLighting = false;
+		Tops->bAffectDistanceFieldLighting = false;
+		const ConstructorHelpers::FObjectFinder<UStaticMesh> Model(*WallTopPath(Kind));
+		if (Model.Succeeded())
+		{
+			Tops->SetStaticMesh(Model.Object);
+		}
+		WallTops.Add(Tops);
+	}
+
 	// THE ROUND BOSS ROOM'S FLOOR AND WALL, EMPTY ON EVERY OTHER FLOOR. Issue #3037. Set up as the blocks are, for the
 	// reasons given above: movable, blocking, and seen by the navigation system. Its own triangles are its collision,
 	// which is the component's default and is set here so nothing depends on the default. Cooked at once rather than
@@ -331,6 +367,11 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	// NOR ARE THE COLOSSEUM'S OVAL WALL AND CENTRE STONE, NOR THE NEXUS ROOM'S WALL.
 	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmColosseum
 		|| InPlan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom)
+	{
+		return 0;
+	}
+	// NOR HAS A TOWN OR A WAR FIELD: the pieces are its unseen edge.
+	if (InPlan.HasOpenEdge())
 	{
 		return 0;
 	}
@@ -394,6 +435,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	{
 		Walls->ClearInstances();
 	}
+	ClearTheWallTops();
 
 	// THE LAST FLOOR'S ROUND ROOM GOES TOO, and the navigation system is told, so a floor built after a boss room is
 	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it, the colosseum's gates and stands,
@@ -408,6 +450,17 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	DestroyColosseumStands();
 	DestroyNexusSeals();
 	HideTheGraveyardDressing();
+	// AND A TOWN'S OR A WAR FIELD'S PIECES. When a floor with an open edge follows, `Raise` below keeps or replaces them.
+	if (PastTheGround && !HasOpenEdge())
+	{
+		PastTheGround->Destroy();
+		PastTheGround = nullptr;
+	}
+	if (Ground)
+	{
+		// SUCH A FLOOR DRAWS ITS OWN GROUND over these blocks, which stay what is stood on.
+		Ground->SetVisibility(!HasOpenEdge());
+	}
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
 	{
@@ -571,6 +624,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		Block(*Walls, FVector(HalfLength - GraveyardMausoleumDepthCm * 0.5, 0.0, UpToTheMiddle),
 			  FVector(GraveyardMausoleumDepthCm, 2.0 * GraveyardMausoleumHalfWidthCm, WallHeightCm));
 		DressTheGraveyard();
+		LayTheWallTops();
 
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
@@ -589,6 +643,18 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	// rather than over it.
 	const float OutTo = Cell * 0.5f + WallThicknessCm * 0.5f;
 	const FVector Up(0.0f, 0.0f, WallHeightCm * 0.5f);
+
+	// AT AN OPEN EDGE STANDS NO WALL but the same pieces unseen, which stop bodies and let shots pass.
+	UInstancedStaticMeshComponent* Sides = Walls;
+	if (HasOpenEdge())
+	{
+		PastTheGround = ACataclysmOpenGround::Raise(GetWorld(), *this, PastTheGround);
+		if (!PastTheGround)
+		{
+			return false;
+		}
+		Sides = PastTheGround->Edge;
+	}
 
 	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 	{
@@ -617,7 +683,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 				? FVector(ThickScale, BlockScale, TallScale)
 				: FVector(BlockScale, ThickScale, TallScale);
 
-			Walls->AddInstance(FTransform(FRotator::ZeroRotator,
+			Sides->AddInstance(FTransform(FRotator::ZeroRotator,
 										  Middle + Out + Up, Scale));
 		}
 
@@ -636,9 +702,16 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 			}
 
 			const FVector Out(Corner.X * OutTo, Corner.Y * OutTo, 0.0f);
-			Walls->AddInstance(FTransform(FRotator::ZeroRotator,
+			Sides->AddInstance(FTransform(FRotator::ZeroRotator,
 				Middle + Out + Up, FVector(ThickScale, ThickScale, TallScale)));
 		}
+	}
+
+	LayTheWallTops();
+	if (PastTheGround)
+	{
+		// THE PLAIN CUBE'S MATERIAL AND NOT OUR STONE: the greys of a town or a field are a colour given to it.
+		PastTheGround->Fill(*this, Ground->GetStaticMesh() ? Ground->GetStaticMesh()->GetMaterial(0) : nullptr);
 	}
 
 	// TELL THE NAVIGATION SYSTEM THE GEOMETRY CHANGED. It notices a component
@@ -845,11 +918,30 @@ bool ACataclysmDungeonFloor::BuildHiddenChamber(FIntPoint Origin, int32 Side)
 		}
 	}
 
+	LayTheWallTops();
+
 	// AND THE NAVIGATION SYSTEM IS TOLD, as `Build` tells it, because instances added to a registered component are
 	// not noticed.
 	FNavigationSystem::UpdateComponentData(*ChamberGround);
 	FNavigationSystem::UpdateComponentData(*ChamberWalls);
+	ShowHiddenChamber(!HasOpenEdge());
 	return true;
+}
+
+void ACataclysmDungeonFloor::ShowHiddenChamber(bool bShown)
+{
+	for (UInstancedStaticMeshComponent* Part : {ChamberGround.Get(), ChamberWalls.Get()})
+	{
+		if (Part)
+		{
+			Part->SetVisibility(bShown);
+		}
+	}
+}
+
+bool ACataclysmDungeonFloor::HiddenChamberIsShown() const
+{
+	return !ChamberCells.IsEmpty() && ChamberGround && ChamberGround->IsVisible();
 }
 
 void ACataclysmDungeonFloor::ClearHiddenChamber()
@@ -871,6 +963,90 @@ void ACataclysmDungeonFloor::ClearHiddenChamber()
 	{
 		ChamberWalls->ClearInstances();
 		FNavigationSystem::UpdateComponentData(*ChamberWalls);
+	}
+	LayTheWallTops();
+}
+
+FString ACataclysmDungeonFloor::WallTopPath(int32 Kind)
+{
+	const FString Name = Kind < LongWallTops ? FString::Printf(TEXT("SM_Dungeon_cap_%d"), Kind + 1)
+											 : FString::Printf(TEXT("SM_Dungeon_corner_%d"), Kind - LongWallTops + 1);
+	return FString::Printf(TEXT("/Game/Models/Dungeon/%s.%s"), *Name, *Name);
+}
+
+int32 ACataclysmDungeonFloor::WallTopCount() const
+{
+	int32 Many = 0;
+	for (const UInstancedStaticMeshComponent* Tops : WallTops)
+	{
+		Many += Tops ? Tops->GetInstanceCount() : 0;
+	}
+	return Many;
+}
+
+void ACataclysmDungeonFloor::ClearTheWallTops()
+{
+	for (UInstancedStaticMeshComponent* Tops : WallTops)
+	{
+		if (Tops && Tops->GetInstanceCount() > 0)
+		{
+			Tops->ClearInstances();
+		}
+	}
+}
+
+void ACataclysmDungeonFloor::LayTheWallTops()
+{
+	ClearTheWallTops();
+	if (WallTops.Num() != WallTopKinds)
+	{
+		return;
+	}
+
+	TArray<FTransform> Places[WallTopKinds];
+	for (const UInstancedStaticMeshComponent* Blocks : {Walls.Get(), ChamberWalls.Get()})
+	{
+		for (int32 Index = 0; Blocks && Index < Blocks->GetInstanceCount(); ++Index)
+		{
+			FTransform Block;
+			Blocks->GetInstanceTransform(Index, Block, /*bWorldSpace=*/false);
+			const FVector Size = Block.GetScale3D() * DungeonFloorUnitCubeSizeCm;
+			const bool bAlongY = Size.Y > Size.X;
+			const double Long = FMath::Max(Size.X, Size.Y);
+			const double Wide = FMath::Min(Size.X, Size.Y);
+
+			// ONE PIECE ON AN ORDINARY BLOCK. The graveyard's walls are one block each, so theirs lie in a row, with a short one at the end
+			// where 4 m do not fit, and are stretched by what is left over.
+			const int32 Whole = FMath::FloorToInt32((Long + 1.0) / LongWallTopCm);
+			const int32 Short = Whole == 0 || Long - Whole * LongWallTopCm >= ShortWallTopCm * 0.5 ? 1 : 0;
+			const int32 Rows = FMath::Max(1, FMath::RoundToInt32(Wide / ShortWallTopCm));
+			const FVector Stretch(Long / (Whole * LongWallTopCm + Short * ShortWallTopCm), Wide / (Rows * ShortWallTopCm), 1.0);
+			for (int32 Row = 0; Row < Rows; ++Row)
+			{
+				double From = -Long * 0.5;
+				for (int32 Piece = 0; Piece < Whole + Short; ++Piece)
+				{
+					const bool bShort = Piece == Whole;
+					const double Covers = (bShort ? ShortWallTopCm : LongWallTopCm) * Stretch.X;
+					const FVector2D Along(From + Covers * 0.5, (Row + 0.5) * Wide / Rows - Wide * 0.5);
+					From += Covers;
+					const FVector At = Block.GetLocation() + FVector(bAlongY ? Along.Y : Along.X, bAlongY ? Along.X : Along.Y, Size.Z * 0.5);
+
+					// WHICH MODEL AND WHICH WAY ROUND comes from the place alone, so a floor looks the same whenever it is built.
+					const FRandomStream Chance(GetTypeHash(FIntVector(At)));
+					const int32 Kind = bShort ? LongWallTops + Chance.RandHelper(WallTopKinds - LongWallTops) : Chance.RandHelper(LongWallTops);
+					const double Yaw = 180.0 * Chance.RandHelper(2) + (bAlongY ? 90.0 : 0.0);
+					Places[Kind].Add(FTransform(FRotator(0.0, Yaw, 0.0), At, Stretch));
+				}
+			}
+		}
+	}
+	for (int32 Kind = 0; Kind < WallTopKinds; ++Kind)
+	{
+		if (WallTops[Kind] && !Places[Kind].IsEmpty())
+		{
+			WallTops[Kind]->AddInstances(Places[Kind], /*bShouldReturnIndices=*/false, /*bWorldSpace=*/false);
+		}
 	}
 }
 
@@ -1176,6 +1352,11 @@ void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		DestroyColosseumGates();
 		DestroyColosseumStands();
 		DestroyNexusSeals();
+		if (PastTheGround)
+		{
+			PastTheGround->Destroy();
+			PastTheGround = nullptr;
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -1214,12 +1395,17 @@ int32 ACataclysmDungeonFloor::WallBlockCount() const
 
 FVector ACataclysmDungeonFloor::WorldOfCell(FIntPoint Cell) const
 {
+	return WorldOfCellPosition(FVector2D(Cell));
+}
+
+FVector ACataclysmDungeonFloor::WorldOfCellPosition(FVector2D CellPosition) const
+{
 	const float Size = DungeonFloorCellSize();
 	const float MiddleX = (Plan.Width - 1) * 0.5f;
 	const float MiddleY = (Plan.Height - 1) * 0.5f;
 
 	return GetActorLocation()
-		+ FVector((Cell.X - MiddleX) * Size, (Cell.Y - MiddleY) * Size, 0.0f);
+		+ FVector((CellPosition.X - MiddleX) * Size, (CellPosition.Y - MiddleY) * Size, 0.0f);
 }
 
 int32 ACataclysmDungeonFloor::RevealAround(FIntPoint Cell)
@@ -1230,6 +1416,29 @@ int32 ACataclysmDungeonFloor::RevealAround(FIntPoint Cell)
 		++SeenChanges;
 	}
 	return Newly;
+}
+
+float ACataclysmDungeonFloor::FloorAlong(const UWorld* World, const FVector& From, const FVector& Way, float MostCm)
+{
+	const TActorIterator<ACataclysmDungeonFloor> Found(World);
+	const ACataclysmDungeonFloor* Floor = Found ? *Found : nullptr;
+	if (!Floor || !Floor->IsBuilt())
+	{
+		return MostCm;
+	}
+	constexpr float StepCm = 25.0f;
+	const FVector Along = Way.GetSafeNormal2D();
+	float Gone = 0.0f;
+	while (Gone < MostCm)
+	{
+		const float Next = FMath::Min(Gone + StepCm, MostCm);
+		if (!Floor->GetPlan().IsFloor(Floor->CellOfWorld(From + Along * Next)))
+		{
+			break;
+		}
+		Gone = Next;
+	}
+	return Gone;
 }
 
 FVector2D ACataclysmDungeonFloor::CellPositionOfWorld(FVector World) const
@@ -1263,7 +1472,7 @@ FIntPoint ACataclysmDungeonFloor::CellOfWorld(FVector World) const
 FVector ACataclysmDungeonFloor::OutOfTheRock(const FVector& World) const
 {
 	const bool bCarvedFromItsSeed = Plan.Layout == ECataclysmFloorLayout::Halls
-		|| Plan.Layout == ECataclysmFloorLayout::Caverns || Plan.Layout == ECataclysmFloorLayout::Arena;
+		|| Plan.Layout == ECataclysmFloorLayout::Caverns || Plan.Layout == ECataclysmFloorLayout::Arena || HasOpenEdge();
 	const FIntPoint Here = CellOfWorld(World);
 	if (!bCarvedFromItsSeed || Plan.IsFloor(Here) || IsAHiddenChamberCell(Here))
 	{
@@ -1286,6 +1495,184 @@ FVector ACataclysmDungeonFloor::OutOfTheRock(const FVector& World) const
 		}
 	}
 	return Nearest;
+}
+
+const ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindWithAnOpenEdge(const UWorld* World)
+{
+	if (World)
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->HasOpenEdge() && It->IsBuilt())
+			{
+				return *It;
+			}
+		}
+	}
+	return nullptr;
+}
+
+bool ACataclysmDungeonFloor::HasGroundUnder(const FVector& World, float InsideCm) const
+{
+	if (!HasOpenEdge())
+	{
+		return true;
+	}
+	const FIntPoint Here = CellOfWorld(World);
+	if (IsAHiddenChamberCell(Here))
+	{
+		return true;
+	}
+	if (!Plan.IsFloor(Here))
+	{
+		return false;
+	}
+	// ONLY TOWARD THE SIDES WHERE THE GROUND ENDS: two cells side by side are one ground.
+	const FVector Off = World - WorldOfCell(Here);
+	const float Free = DungeonFloorCellSize() * 0.5f - InsideCm;
+	return (FMath::Abs(Off.X) <= Free || Plan.IsFloor(Here + FIntPoint(Off.X > 0.0 ? 1 : -1, 0)))
+		&& (FMath::Abs(Off.Y) <= Free || Plan.IsFloor(Here + FIntPoint(0, Off.Y > 0.0 ? 1 : -1)));
+}
+
+FVector ACataclysmDungeonFloor::NearestGroundTo(const FVector& World, float InsideCm, const FVector* From,
+												  float ReachCm) const
+{
+	if (HasGroundUnder(World, InsideCm))
+	{
+		return World;
+	}
+	const float Free = FMath::Max(0.0f, DungeonFloorCellSize() * 0.5f - InsideCm);
+	FVector Nearest = From ? FVector(From->X, From->Y, World.Z) : World;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] != ECataclysmFloorCell::Floor)
+		{
+			continue;
+		}
+		const FVector Middle = WorldOfCell(Plan.CellAt(Index));
+		const FVector Inside(FMath::Clamp(World.X, Middle.X - Free, Middle.X + Free),
+							 FMath::Clamp(World.Y, Middle.Y - Free, Middle.Y + Free), World.Z);
+		const double Cm = FVector::DistSquared2D(Inside, World);
+		if (Cm < NearestCm && (!From || FVector::Dist2D(Inside, *From) <= ReachCm))
+		{
+			NearestCm = Cm;
+			Nearest = Inside;
+		}
+	}
+	return Nearest;
+}
+
+bool ACataclysmDungeonFloor::IsASolidCell(FIntPoint Cell) const
+{
+	// THE CHAMBER LAST, asked only of a cell that is solid in the plan: a line across a floor asks this of every step.
+	return Plan.HasASolidOn(Cell) && !IsAHiddenChamberCell(Cell);
+}
+
+bool ACataclysmDungeonFloor::IsOverTheDepth(const FVector& World, float InsideCm) const
+{
+	if (!HasOpenEdge())
+	{
+		return false;
+	}
+	const auto Deep = [this](FIntPoint Cell)
+	{
+		return !Plan.IsFloor(Cell) && !IsAHiddenChamberCell(Cell) && !IsASolidCell(Cell);
+	};
+	const FIntPoint Here = CellOfWorld(World);
+	if (!Plan.IsFloor(Here))
+	{
+		return Deep(Here);
+	}
+	const FVector Off = World - WorldOfCell(Here);
+	const float Free = DungeonFloorCellSize() * 0.5f - InsideCm;
+	return (FMath::Abs(Off.X) > Free && Deep(Here + FIntPoint(Off.X > 0.0 ? 1 : -1, 0)))
+		|| (FMath::Abs(Off.Y) > Free && Deep(Here + FIntPoint(0, Off.Y > 0.0 ? 1 : -1)));
+}
+
+FVector ACataclysmDungeonFloor::NearestGroundInTheOpen(const FVector& World, float InsideCm,
+														   const FVector& CameFrom) const
+{
+	if (HasGroundUnder(World, InsideCm))
+	{
+		return World;
+	}
+	const float Half = DungeonFloorCellSize() * 0.5f;
+	const auto IntoTheCell = [this, &World](FIntPoint Cell, float Free)
+	{
+		const FVector Middle = WorldOfCell(Cell);
+		return FVector(FMath::Clamp(World.X, Middle.X - Free, Middle.X + Free),
+					   FMath::Clamp(World.Y, Middle.Y - Free, Middle.Y + Free), World.Z);
+	};
+
+	// A HOUSE STANDS A LITTLE INSIDE ITS CELLS, so a body it stopped can be over one of them. The line is then drawn from
+	// the nearest point outside every solid cell, which is on the side the body is on. LOOKED FOR FOUR CELLS ROUND: no body
+	// is that deep inside a solid thing.
+	FVector Open = World;
+	const FIntPoint Here = CellOfWorld(World);
+	if (IsASolidCell(Here))
+	{
+		double OpenCm = TNumericLimits<double>::Max();
+		for (int32 Y = -4; Y <= 4; ++Y)
+		{
+			for (int32 X = -4; X <= 4; ++X)
+			{
+				const FIntPoint Cell = Here + FIntPoint(X, Y);
+				const FVector Point = IntoTheCell(Cell, Half - 1.0f);
+				const double Cm = FVector::DistSquared2D(Point, World);
+				if (Cm < OpenCm && !IsASolidCell(Cell))
+				{
+					OpenCm = Cm;
+					Open = Point;
+				}
+			}
+		}
+	}
+
+	const auto ASolidStandsBefore = [this, &Open](const FVector& Place)
+	{
+		constexpr double EveryCm = 10.0;
+		const int32 Steps = FMath::CeilToInt32(FVector::Dist2D(Open, Place) / EveryCm);
+		for (int32 Step = 1; Step < Steps; ++Step)
+		{
+			if (IsASolidCell(CellOfWorld(FMath::Lerp(Open, Place, static_cast<double>(Step) / Steps))))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	// THE NEAREST FIRST, and the first with nothing solid before it is the answer: the line costs the most, and the way the
+	// body came is free, so few are drawn. A heap gives them in that order without sorting those never asked for. Two
+	// equally near are taken in the plan's order.
+	const float Free = FMath::Max(0.0f, Half - InsideCm);
+	using FPlace = TPair<double, int32>;
+	TArray<FPlace> Places;
+	Places.Reserve(Plan.Cells.Num());
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+		{
+			Places.Emplace(FVector::DistSquared2D(IntoTheCell(Plan.CellAt(Index), Free), World), Index);
+		}
+	}
+	const auto Nearer = [](const FPlace& One, const FPlace& Other)
+	{
+		return One.Key != Other.Key ? One.Key < Other.Key : One.Value < Other.Value;
+	};
+	Places.Heapify(Nearer);
+	while (!Places.IsEmpty())
+	{
+		FPlace Next;
+		Places.HeapPop(Next, Nearer, EAllowShrinking::No);
+		const FVector Inside = IntoTheCell(Plan.CellAt(Next.Value), Free);
+		if (!ASolidStandsBefore(Inside))
+		{
+			return Inside;
+		}
+	}
+	return HasGroundUnder(CameFrom) ? FVector(CameFrom.X, CameFrom.Y, World.Z) : NearestGroundTo(World, InsideCm);
 }
 
 FVector ACataclysmDungeonFloor::NextCellTowardTheExit(const FVector& From) const

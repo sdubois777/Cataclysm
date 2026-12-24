@@ -220,6 +220,19 @@ public:
 	const TArray<TWeakObjectPtr<ACataclysmGroundLook>>& LooksWorn() const { return Looks; }
 
 	/**
+	 * FROM NOW ON WHAT STOPS IN THIS WALL STAYS SEEN IN IT, as this skill's look at the moment `Stuck`, until the wall ends. ONLY THE LOOK: what
+	 * the wall stops is unchanged. Nothing is shown for a skill with no such look.
+	 *
+	 * @param SeenToCm  how high the wall is drawn, over its foot. Its blocks stand higher, and a shot that met them there sticks in its top.
+	 */
+	void HoldWhatSticksFor(FName SkillRow, FName DamageType, float SeenToCm);
+	/** A shot stopped here, on its way from there. It is seen in the middle of the wall's thickness, where the drawn wall stands. */
+	void LetItStick(const FVector& At, const FVector& CameFrom);
+	/** One wall holds no more; the one that has been in it longest goes for the next. */
+	static constexpr int32 MostThatStick = 12;
+	int32 HowManyStick() const { return StuckInIt.Num(); }
+
+	/**
 	 * Move each of these bodies out of this wall, to come down beside it. NOBODY THROWN UP BY A RIDGE LANDS ON TOP OF IT, ruled
 	 * 2026-12-23: the blow throws a body up and the ridge then rises under it, so it came down on the ridge and stood there.
 	 *
@@ -245,6 +258,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
 	static bool IsStandingIn(const AActor* Actor, ECataclysmTerrainKind Kind);
+
+	/**
+	 * Whether this actor stands in a pit that keeps it from charging or leaping: one that an enemy of its own opened. "ENEMIES
+	 * in the grave cannot charge or leap" (Open Grave, Crater), so whoever opened a pit, and its side, move out of it as
+	 * they like (2026-12-23). A pit whose raiser is gone holds everybody.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Terrain")
+	static bool IsHeldInAPit(const AActor* Actor);
 
 	/** Which of the four this is. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
@@ -446,6 +467,14 @@ private:
 
 	/** What this terrain is drawn as when its skill has a look of its own, closed when it ends. See `WearTheLookOf`. */
 	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Looks;
+
+	/** What stuck in it, the oldest first, and as whose look. See `HoldWhatSticksFor`. */
+	TArray<TArray<TWeakObjectPtr<UObject>>> StuckInIt;
+	FName SticksForRow;
+	FName SticksAsType;
+	float SticksUpToCm = 0.0f;
+	/** And what stands on it, `Open`'s looks of the same skill: a wood of spears. */
+	TArray<TWeakObjectPtr<UObject>> StandingLooks;
 
 	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
 	void BuildWallRing();

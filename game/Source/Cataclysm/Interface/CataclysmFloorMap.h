@@ -200,7 +200,7 @@ public:
 
 	/**
 	 * How far outside the square a mark held on its edge draws, at a scale of 1: the largest such mark's half (the
-	 * objective's X, 22) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
+	 * Funereal Procession's coffin, 26) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
 	 * `MarkSize * 0.5 + EdgeChevronPxAt1080 + 2`.
 	 */
 	static float EdgeMarkReachPx();
@@ -348,6 +348,29 @@ public:
 	 * where they are or their direction.
 	 */
 	static FCataclysmFloorMapObjectives ObjectivesToMark(const ACataclysmDungeonGameMode& Mode, const FVector2D& PlayerCell);
+
+	/**
+	 * Where Funereal Procession's coffin is, from the moment the floor begins, seen or not, and while it lies there
+	 * unbroken: false on a floor without one, once it is broken, and once its bearers have left. Issue #3025.
+	 */
+	static bool ProcessionToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
+
+	/** The six corners of a coffin's outline, its head up: `SizePx` tall and half as wide. */
+	static void CoffinCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[6]);
+
+	/** The mark's colour, Death's grey-green, and its size on a screen 1080 high. Judgements. */
+	static const TCHAR* ProcessionHex;
+	static constexpr float ProcessionMarkerPxAt1080 = 26.0f;
+
+	/** Where Supply Lines' wagon is, seen or not, from the moment the floor begins and until it is destroyed. */
+	static bool SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
+
+	/** A wagon's outline as pairs of ends: its box, `SizePx` long and half as high, and a square wheel under each end. */
+	static void WagonEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[24]);
+
+	/** The mark's colour, War's old canvas, and its size on a screen 1080 high. Judgements. */
+	static const TCHAR* SupplyWagonHex;
+	static constexpr float SupplyWagonMarkerPxAt1080 = 28.0f;
 
 	/**
 	 * Where the direction arrow is drawn: always on the square's edge, in the direction of `CellPosition` from the

@@ -16,9 +16,9 @@ SOURCE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMovements*.cpp"}
 
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
-#: owner's rule was read to cover those too. The Warhammer's six and the Greataxe's six have both since 2026-12-23. ONLY EVER LOWER THESE, in the
-#: change that shortens the list.
-AT_MOST = {"effect": 260, "movement": 260}
+#: owner's rule was read to cover those too. ONLY EVER LOWER THESE, in the change that
+#: shortens the list.
+AT_MOST = {"effect": 137, "movement": 137}
 
 
 def rows_of(name):
@@ -44,8 +44,9 @@ def test_every_damage_type_with_effects_has_its_own_for_traps_and_widened_strike
     """A trap that holds a Death skill must not show Demonic fire, so each type names its own (2026-12-23)."""
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES["effect"])))
     have = set(re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+)', text))
-    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven")}
-    needs |= {("AnyStrike", "HalfRound"), ("AnyStrike", "AllRound")}
+    needs = {("Device", moment) for moment in ("DeviceStrikes", "DeviceFlares", "DevicePulls", "DeviceWave", "DeviceBursts", "DeviceGives", "DeviceGiven",
+                                                   "DeviceHolds")}
+    needs |= {("AnyStrike", moment) for moment in ("HalfRound", "AllRound", "StruckAgain", "Phantom", "Blast")}
     types = {name.split("_", 1)[0] for name in with_one("effect")}
     assert "Demonic" in types
     missing = sorted((f"{kind}_{name}", moment) for kind in types for name, moment in needs if (f"{kind}_{name}", moment) not in have)
@@ -75,14 +76,18 @@ def test_the_waiting_list_only_gets_shorter(kind):
 
 
 def enchantments_of_skills_with_effects():
-    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own."""
+    """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
+    weapon's ("All"), so its enchantments name none. NOT ONE THAT WAITS FOR ITS LOOK (`WaitsForItsLook`): it reaches no player until that is made,
+    and is asked for here from the change on that takes the mark off."""
+    waits = {row["Name"] for row in rows_of("EnchantmentsPositive.csv") if row["WaitsForItsLook"] == "True"}
     asked = {}
     for skill in with_one("effect"):
         damage, rest = skill.split("_", 1)
         weapon, slot = rest.rsplit("_", 1)
-        asked[skill] = {f"Item.Weapon.{weapon.replace('_', '')}", f"Element.{damage}", f"Slot.{slot}"}
+        # AN AURA IS OF NO WEAPON (`War_All_Aura`), and its enchantments ask for none.
+        asked[skill] = {f"Element.{damage}", f"Slot.{slot}"} | ({f"Item.Weapon.{weapon.replace('_', '')}"} if weapon != "All" else set())
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
-            if any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
+            if row["Enchantment"] not in waits and any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 
 
 def test_every_enchantment_of_a_skill_with_effects_says_what_it_looks_like():

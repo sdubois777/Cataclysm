@@ -1,0 +1,744 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "AbilitySystem/CataclysmDeathSign.h"
+
+#include "AbilitySystem/CataclysmBodyLayers.h"
+#include "AbilitySystem/CataclysmDeathWorn.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
+#include "Character/CataclysmBodySlide.h"
+#include "AnimationRuntime.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
+
+const FName FCataclysmDeathSigns::OnTheBody(TEXT("DeathOnTheBody"));
+const TCHAR* const FCataclysmDeathSigns::BodyMaterial = TEXT("/Game/Effects/Materials/M_Death_Body.M_Death_Body");
+const TCHAR* const FCataclysmDeathSigns::SoulMaterial = TEXT("/Game/Effects/Materials/M_Death_Soul.M_Death_Soul");
+const TCHAR* const FCataclysmDeathSigns::EdgeMaterial = TEXT("/Game/Effects/Materials/M_Death_Edge.M_Death_Edge");
+const TCHAR* const FCataclysmDeathSigns::DullMaterial = TEXT("/Game/Effects/Materials/M_Death_Dull.M_Death_Dull");
+const TCHAR* const FCataclysmDeathSigns::PoleMaterial = TEXT("/Game/Effects/Materials/M_Death_Pole.M_Death_Pole");
+const TCHAR* const FCataclysmDeathSigns::PallMaterial = TEXT("/Game/Effects/Materials/M_Death_Pall.M_Death_Pall");
+const TCHAR* const FCataclysmDeathSigns::CopyMaterial = TEXT("/Game/Effects/Materials/M_Death_Copy.M_Death_Copy");
+const FName FCataclysmDeathSigns::OnTheEdge(TEXT("DeathOnTheEdge"));
+const FName FCataclysmDeathSigns::Dulled(TEXT("DeathDulled"));
+
+namespace CataclysmDeathSignFile
+{
+	struct FFiles
+	{
+		const TCHAR* Model;
+		const TCHAR* Material;
+	};
+
+	/** In the order of `ECataclysmDeathSign`. */
+	constexpr FFiles Files[] = {
+		{TEXT("/Game/Effects/Meshes/SM_Death_Bones.SM_Death_Bones"), TEXT("/Game/Effects/Materials/M_Death_Bones.M_Death_Bones")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Linen.SM_Death_Linen"), TEXT("/Game/Effects/Materials/M_Death_Linen.M_Death_Linen")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Cloth.SM_Death_Cloth"), TEXT("/Game/Effects/Materials/M_Death_Cloth.M_Death_Cloth")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Knife.SM_Death_Knife"), TEXT("/Game/Effects/Materials/M_Death_Knife.M_Death_Knife")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Hour.SM_Death_Hour"), TEXT("/Game/Effects/Materials/M_Death_Hour.M_Death_Hour")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Arm.SM_Death_Arm"), TEXT("/Game/Effects/Materials/M_Death_Arm.M_Death_Arm")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_String.SM_Death_String"), TEXT("/Game/Effects/Materials/M_Death_String.M_Death_String")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Grass.SM_Death_Grass"), TEXT("/Game/Effects/Materials/M_Death_Grass.M_Death_Grass")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Chain.SM_Death_Chain"), TEXT("/Game/Effects/Materials/M_Death_Chain.M_Death_Chain")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Coffin.SM_Death_Coffin"), TEXT("/Game/Effects/Materials/M_Death_Coffin.M_Death_Coffin")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Bell.SM_Death_Bell"), TEXT("/Game/Effects/Materials/M_Death_Bell.M_Death_Bell")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Earth.SM_Death_Earth"), TEXT("/Game/Effects/Materials/M_Death_Earth.M_Death_Earth")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Banner.SM_Death_Banner"), TEXT("/Game/Effects/Materials/M_Death_Banner.M_Death_Banner")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Soul_Flies.SM_Death_Soul_Flies"), TEXT("/Game/Effects/Materials/M_Death_Soul_Flies.M_Death_Soul_Flies")},
+	};
+	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
+
+	/** The other models of a sign, drawn with that sign's material. */
+	struct FOther
+	{
+		ECataclysmDeathSign Sign;
+		const TCHAR* Model;
+	};
+	constexpr FOther Others[] = {
+		{ECataclysmDeathSign::Grass, TEXT("/Game/Effects/Meshes/SM_Death_Grass_2.SM_Death_Grass_2")},
+		{ECataclysmDeathSign::Grass, TEXT("/Game/Effects/Meshes/SM_Death_Grass_3.SM_Death_Grass_3")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Open.SM_Death_Coffin_Open")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_End.SM_Death_Coffin_End")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid.SM_Death_Coffin_Lid")},
+		{ECataclysmDeathSign::Coffin, TEXT("/Game/Effects/Meshes/SM_Death_Coffin_Lid_2.SM_Death_Coffin_Lid_2")},
+		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Rope.SM_Death_Rope")},
+		{ECataclysmDeathSign::Chain, TEXT("/Game/Effects/Meshes/SM_Death_Hook.SM_Death_Hook")},
+	};
+
+	/** A time that never comes. */
+	constexpr float Never = 1.0e9f;
+
+	/** The body's numbers, by the names the material gives them. */
+	const FName Bottom(TEXT("Bottom"));
+	const FName Tall(TEXT("Tall"));
+	const FName RimeWas(TEXT("RimeWas"));
+	const FName RimeTo(TEXT("RimeTo"));
+	const FName RimeFrom(TEXT("RimeFrom"));
+	const FName RimeEnds(TEXT("RimeEnds"));
+	const FName RotCm(TEXT("RotCm"));
+	const FName RotFrom(TEXT("RotFrom"));
+	const FName RotEnds(TEXT("RotEnds"));
+	const FName Wound(TEXT("Wound"));
+
+	float NowIn(const USkeletalMeshComponent& Body)
+	{
+		return Body.GetWorld() ? static_cast<float>(Body.GetWorld()->GetTimeSeconds()) : 0.0f;
+	}
+
+	/** The layer with both on this body, told how tall the body is when it is new. Null when the material is not here yet. */
+	UMaterialInstanceDynamic* LayerOn(USkeletalMeshComponent& Body)
+	{
+		UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::BodyMaterial);
+		const USkeletalMesh* Model = Body.GetSkeletalMeshAsset();
+		if (!Material || !Model)
+		{
+			return nullptr;
+		}
+		const bool bNew = !UCataclysmBodyLayers::Has(Body, FCataclysmDeathSigns::OnTheBody);
+		UMaterialInstanceDynamic* Layer = UCataclysmBodyLayers::PutOn(Body, *Material, FCataclysmDeathSigns::OnTheBody);
+		if (Layer && bNew)
+		{
+			// AS THE MODEL WAS MADE, before its bones move it: that is what the material measures on.
+			const FBox Made = Model->GetImportedBounds().GetBox();
+			Layer->SetScalarParameterValue(Bottom, static_cast<float>(Made.Min.Z));
+			Layer->SetScalarParameterValue(Tall, static_cast<float>(Made.GetSize().Z));
+		}
+		return Layer;
+	}
+
+	/** Takes the layer off once neither is seen any more, and asks again then when one still is. READ FROM THE LAYER THAT LIES THERE NOW, because
+	 *  the one an earlier question was about may be gone and another there; reading it also makes it count as put on last. */
+	void TakeOffWhenBothAreGone(USkeletalMeshComponent& Body)
+	{
+		UWorld* World = Body.GetWorld();
+		if (!World || !UCataclysmBodyLayers::Has(Body, FCataclysmDeathSigns::OnTheBody))
+		{
+			return;
+		}
+		UMaterialInstanceDynamic* Layer = LayerOn(Body);
+		if (!Layer)
+		{
+			return;
+		}
+		const float RimeGone = Layer->K2_GetScalarParameterValue(RimeTo) > 0.0f
+			? Layer->K2_GetScalarParameterValue(RimeEnds) + FCataclysmDeathSigns::RimeGoesSeconds
+			: 0.0f;
+		const float RotGone = Layer->K2_GetScalarParameterValue(RotCm) > 0.0f
+			? Layer->K2_GetScalarParameterValue(RotEnds) + FCataclysmDeathSigns::RotGoesSeconds
+			: 0.0f;
+		const float Gone = FMath::Max(RimeGone, RotGone);
+		const float Left = Gone - NowIn(Body);
+		if (Left <= 0.0f)
+		{
+			UCataclysmBodyLayers::TakeOff(Body, FCataclysmDeathSigns::OnTheBody);
+			return;
+		}
+		// ONE THAT STAYS UNTIL IT IS ENDED is asked about again when it is.
+		if (Gone < Never)
+		{
+			FTimerHandle Then;
+			World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(&Body, [&Body] { TakeOffWhenBothAreGone(Body); }),
+											  Left + 0.01f, /*bLoop=*/false);
+		}
+	}
+
+	/** Lets one of the two end now, unless it is ending or was never there. */
+	void EndNow(USkeletalMeshComponent& Body, FName Shown, FName Ends)
+	{
+		if (!UCataclysmBodyLayers::Has(Body, FCataclysmDeathSigns::OnTheBody))
+		{
+			return;
+		}
+		UMaterialInstanceDynamic* Layer = LayerOn(Body);
+		const float Now = NowIn(Body);
+		if (Layer && Layer->K2_GetScalarParameterValue(Shown) > 0.0f && Layer->K2_GetScalarParameterValue(Ends) > Now)
+		{
+			Layer->SetScalarParameterValue(Ends, Now);
+			TakeOffWhenBothAreGone(Body);
+		}
+	}
+
+	/** What the body holds in its two hands. */
+	TArray<UStaticMeshComponent*> WeaponsOf(const ACharacter& Body)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> All(&Body);
+		TArray<UStaticMeshComponent*> Held;
+		for (UStaticMeshComponent* One : All)
+		{
+			if (One->GetStaticMesh() && (One->GetFName() == FName(TEXT("RightHandWeapon")) || One->GetFName() == FName(TEXT("LeftHandWeapon"))))
+			{
+				Held.Add(One);
+			}
+		}
+		return Held;
+	}
+
+	/** Takes the pale edge off once it is gone, and asks again when it was given more time since. */
+	void TakeTheEdgeOffWhenGone(UStaticMeshComponent& Weapon, UMaterialInstanceDynamic& Paint)
+	{
+		UWorld* World = Weapon.GetWorld();
+		if (!World)
+		{
+			return;
+		}
+		const float Left = Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) + FCataclysmDeathSigns::EdgeGoesSeconds
+			- static_cast<float>(World->GetTimeSeconds());
+		if (Left <= 0.0f)
+		{
+			UCataclysmBodyLayers::TakeOff(Weapon, FCataclysmDeathSigns::OnTheEdge);
+			return;
+		}
+		FTimerHandle Then;
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(&Weapon, [On = &Weapon, Its = TWeakObjectPtr<UMaterialInstanceDynamic>(&Paint)]
+		{
+			if (Its.IsValid() && UCataclysmBodyLayers::Has(*On, FCataclysmDeathSigns::OnTheEdge))
+			{
+				TakeTheEdgeOffWhenGone(*On, *Its);
+			}
+		}), Left + 0.01f, /*bLoop=*/false);
+	}
+
+	/** A place in the world on the model as it was made: with the nearest bone, wherever that is now. */
+	FVector OnTheModel(const USkeletalMeshComponent& Body, const FVector& At)
+	{
+		const FName Bone = Body.FindClosestBone(At);
+		const int32 Index = Body.GetBoneIndex(Bone);
+		if (Index == INDEX_NONE)
+		{
+			return Body.GetComponentTransform().InverseTransformPosition(At);
+		}
+		const FVector FromTheBone = Body.GetBoneTransform(Bone).InverseTransformPosition(At);
+		return FAnimationRuntime::GetComponentSpaceTransformRefPose(Body.GetSkeletalMeshAsset()->GetRefSkeleton(), Index)
+			.TransformPosition(FromTheBone);
+	}
+}
+
+const TCHAR* FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign Sign, int32 Which)
+{
+	if (Sign >= ECataclysmDeathSign::Count)
+	{
+		return nullptr;
+	}
+	TArray<const TCHAR*, TInlineAllocator<8>> All{CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Model};
+	for (const CataclysmDeathSignFile::FOther& Other : CataclysmDeathSignFile::Others)
+	{
+		if (Other.Sign == Sign)
+		{
+			All.Add(Other.Model);
+		}
+	}
+	return All[FMath::Abs(Which) % All.Num()];
+}
+
+const TCHAR* FCataclysmDeathSigns::MaterialOf(ECataclysmDeathSign Sign)
+{
+	return Sign < ECataclysmDeathSign::Count ? CataclysmDeathSignFile::Files[static_cast<int32>(Sign)].Material : nullptr;
+}
+
+TArray<FString> FCataclysmDeathSigns::FilesOf(TConstArrayView<ECataclysmDeathSign> Signs)
+{
+	TArray<FString> Files;
+	for (const ECataclysmDeathSign Sign : Signs)
+	{
+		if (const TCHAR* Model = ModelOf(Sign))
+		{
+			Files.AddUnique(Model);
+			Files.AddUnique(MaterialOf(Sign));
+			for (const CataclysmDeathSignFile::FOther& Other : CataclysmDeathSignFile::Others)
+			{
+				if (Other.Sign == Sign)
+				{
+					Files.AddUnique(Other.Model);
+				}
+			}
+		}
+	}
+	return Files;
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::Show(const AActor& User, TConstArrayView<FCataclysmDeathSignAsk> Asks,
+												const FCataclysmModelHold& Holds)
+{
+	using namespace CataclysmDeathSignFile;
+	TArray<FCataclysmModelPiece> Pieces;
+	for (const FCataclysmDeathSignAsk& Ask : Asks)
+	{
+		if (!ModelOf(Ask.Sign))
+		{
+			continue;
+		}
+		FCataclysmModelPiece& Piece = Pieces.AddDefaulted_GetRef();
+		Piece.Model = Files[static_cast<int32>(Ask.Sign)].Model;
+		Piece.Material = Files[static_cast<int32>(Ask.Sign)].Material;
+		Piece.LateSeconds = Ask.LateSeconds;
+		Piece.Seconds = Ask.Seconds;
+		Piece.SizeCm = Ask.SizeCm;
+		Piece.SeeThrough = Ask.SeeThrough;
+		const FVector Way = Ask.Toward - Ask.At;
+		if (Ask.Sign == ECataclysmDeathSign::Bones)
+		{
+			// LEVEL ALONG THE FLOOR, wherever the two places stand over it.
+			Piece.Stands = FTransform(Way.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), Ask.At);
+			Piece.OverTheFloorCm = 0.0f;
+			Piece.LengthCm = static_cast<float>(Way.Size2D());
+			Piece.Bend = Ask.HighCm;
+			// AS HIGH AS A BODY'S KNEE OR HIGHER they stand there as a body does.
+			Piece.bCastsShadow = Ask.HighCm >= 50.0f;
+		}
+		else if (Ask.Sign == ECataclysmDeathSign::Cloth || Ask.Sign == ECataclysmDeathSign::Hour)
+		{
+			// ON THE FLOOR, whichever way that is from the place it was asked for.
+			Piece.Stands = FTransform(Way.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), Ask.At);
+			Piece.OverTheFloorCm = 0.0f;
+			Piece.LengthCm = Ask.LengthCm;
+			Piece.Bend = Ask.Sign == ECataclysmDeathSign::Hour ? Ask.TurnsSeconds : Ask.bRises ? 1.0f : 0.0f;
+			Piece.bCastsShadow = Ask.Sign == ECataclysmDeathSign::Cloth;
+		}
+		else
+		{
+			// ALONG THE ARM, and as a knife points. The strips hang to the world's floor by themselves.
+			Piece.Stands = FTransform(Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), Ask.At);
+			Piece.LengthCm = Ask.LengthCm;
+		}
+	}
+	return ACataclysmModelLook::Show(User, Pieces, Holds);
+}
+
+TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenOnTheArmsOf(const AActor& User, const ACharacter& Enemy, float Seconds)
+{
+	TArray<ACataclysmModelLook*> Made;
+	const float High = Enemy.GetSimpleCollisionHalfHeight() * 2.0f;
+	FCataclysmDeathSignAsk Ask;
+	Ask.Sign = ECataclysmDeathSign::Linen;
+	Ask.Seconds = Seconds;
+	Ask.LengthCm = LinenLongFor(High);
+	Ask.SizeCm = LinenWideFor(High);
+	USkeletalMeshComponent* Body = Enemy.GetMesh();
+	for (const bool bLeft : {true, false})
+	{
+		const FName Elbow(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"));
+		const FName Hand(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
+		FCataclysmModelHold Holds;
+		if (Body && Body->GetBoneIndex(Elbow) != INDEX_NONE && Body->GetBoneIndex(Hand) != INDEX_NONE)
+		{
+			Ask.Toward = Body->GetBoneLocation(Hand);
+			Ask.At = (Body->GetBoneLocation(Elbow) + Ask.Toward) * 0.5;
+			Holds = {Body, Elbow};
+		}
+		else
+		{
+			Ask.At = FCataclysmBodySlide::SeenAt(Enemy) + FVector(0.0, 0.0, High * 0.12)
+				+ Enemy.GetActorRightVector() * Enemy.GetSimpleCollisionRadius() * (bLeft ? -0.9 : 0.9);
+			Ask.Toward = Ask.At + Enemy.GetActorForwardVector();
+			Holds = {FCataclysmBodySlide::HangsOn(Enemy)};
+		}
+		// IT LETS GO OF THE ARM as it ends, and falls where it hung.
+		Holds.bStaysWhereItEnds = true;
+		if (ACataclysmModelLook* One = Show(User, MakeArrayView(&Ask, 1), Holds))
+		{
+			Made.Add(One);
+		}
+	}
+	return Made;
+}
+
+TArray<ACataclysmModelLook*> FCataclysmDeathSigns::LinenRound(const AActor& User, const AActor& Wearer)
+{
+	TArray<ACataclysmModelLook*> Made;
+	const ACharacter* Body = Cast<ACharacter>(&Wearer);
+	if (Body)
+	{
+		Made = LinenOnTheArmsOf(User, *Body, 0.0f);
+	}
+	const double Half = FMath::Max(40.0, static_cast<double>(Wearer.GetSimpleCollisionHalfHeight()));
+	const double Round = FMath::Max(15.0, static_cast<double>(Wearer.GetSimpleCollisionRadius())) * 0.62;
+	USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+	/** One wrap: the bone it moves with, how high over the middle it hangs, how far from it, how long it is, and how many hang round it. */
+	struct FWrap
+	{
+		FName Bone;
+		double Up;
+		double Out;
+		float Long;
+		int32 Many;
+	};
+	const FWrap Wraps[] = {{FName(TEXT("spine_03")), 0.52, 1.0, 0.42f, 4}, {FName(TEXT("spine_01")), 0.16, 0.95, 0.40f, 4}, {FName(TEXT("pelvis")), -0.06, 1.05, 0.62f, 5}};
+	for (int32 Which = 0; Which < UE_ARRAY_COUNT(Wraps); ++Which)
+	{
+		const FWrap& Wrap = Wraps[Which];
+		TArray<FCataclysmDeathSignAsk> Asks;
+		for (int32 Index = 0; Index < Wrap.Many; ++Index)
+		{
+			// NONE STRAIGHT OVER ANOTHER.
+			const FVector Out = Wearer.GetActorForwardVector().RotateAngleAxis((Index + 0.37 * Which) * 360.0 / Wrap.Many, FVector::UpVector);
+			FCataclysmDeathSignAsk& Ask = Asks.AddDefaulted_GetRef();
+			Ask.Sign = ECataclysmDeathSign::Linen;
+			Ask.At = FCataclysmBodySlide::SeenAt(Wearer) + Out * Round * Wrap.Out + FVector(0.0, 0.0, Half * Wrap.Up);
+			// ROUND THE BODY, so that the strips of one wrap hang side by side.
+			Ask.Toward = Ask.At + FVector::CrossProduct(FVector::UpVector, Out);
+			Ask.LengthCm = static_cast<float>(Half) * Wrap.Long;
+			Ask.SizeCm = static_cast<float>(Half) / 6.5f;
+			Ask.LateSeconds = 0.05f * Index;
+		}
+		FCataclysmModelHold Holds;
+		Holds.On = Mesh && Mesh->GetBoneIndex(Wrap.Bone) != INDEX_NONE ? Mesh : FCataclysmBodySlide::HangsOn(Wearer);
+		Holds.Bone = Holds.On == Mesh ? Wrap.Bone : NAME_None;
+		Holds.bStaysWhereItEnds = true;
+		if (ACataclysmModelLook* One = Show(User, Asks, Holds))
+		{
+			Made.Add(One);
+		}
+	}
+	return Made;
+}
+
+namespace CataclysmDeathSignFile
+{
+	/** What `HEWS` in `tools/generate_death_signs.py` calls `Kind`: the arm is told it by its `Bend`, the weapon in its fist by its own number. */
+	constexpr float KindStabs = 1.0f;
+	constexpr float KindHolds = 2.0f;
+
+	/** The weapon in the fist of `Arm`, as large as the user holds it. `Path` must live until the look is made. */
+	void PutInTheFist(TArray<FCataclysmModelPiece>& Pieces, const FCataclysmModelPiece& Arm, const UStaticMeshComponent& Weapon, FString& Path)
+	{
+		/** A small weapon would not be seen, a greataxe would be longer than the arm. */
+		constexpr double LeastCm = 55.0;
+		constexpr double MostCm = 130.0;
+		const UStaticMesh* Model = Weapon.GetStaticMesh();
+		if (!Model)
+		{
+			return;
+		}
+		Path = Model->GetPathName();
+		const FBox Whole = Model->GetBoundingBox();
+		const float EndCm = FCataclysmSkillBodies::StrikingEndCm(Weapon);
+		const double Drawn = FMath::Abs(EndCm * Weapon.GetComponentScale().Z);
+		const double Times = FMath::Clamp(Drawn, LeastCm, MostCm) / FMath::Max(FMath::Abs(EndCm), 1.0f);
+		FCataclysmModelPiece Copy = Arm;
+		Copy.Model = *Path;
+		Copy.Material = FCataclysmDeathSigns::CopyMaterial;
+		Copy.SizeCm = static_cast<float>(Weapon.GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
+		Copy.Bend = static_cast<float>(EndCm < 0.0f ? -Times : Times);
+		Copy.Own = (Whole.GetSize().X >= Whole.GetSize().Y ? 0.25f : 0.75f) + (Arm.Bend == KindStabs ? 1.0f : 0.0f);
+		Pieces.Add(Copy);
+	}
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::ArmOutOf(const AActor& User, const FVector& At, const FVector& Toward, const UStaticMeshComponent* Weapon)
+{
+	using namespace CataclysmDeathSignFile;
+	constexpr float LongCm = 105.0f;
+	constexpr float InAllSeconds = 0.95f;
+	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece Arm;
+	Arm.Model = Its.Model;
+	Arm.Material = Its.Material;
+	Arm.Stands = FTransform((Toward - At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+	// THE BLOW HAS LANDED ALREADY as this is asked for.
+	Arm.LateSeconds = 0.06f - ArmStruckAfterSeconds;
+	Arm.Seconds = InAllSeconds;
+	Arm.LengthCm = LongCm;
+	float FloorZ = 0.0f;
+	// WITH NO FLOOR FOUND its bones fall as far as from the top of a trap.
+	Arm.SizeCm = CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), At, FloorZ) ? FMath::Max(0.0f, static_cast<float>(At.Z) - FloorZ) : 30.0f;
+	Pieces.Add(Arm);
+	FString WeaponPath;
+	if (Weapon)
+	{
+		PutInTheFist(Pieces, Arm, *Weapon, WeaponPath);
+	}
+	return ACataclysmModelLook::Show(User, Pieces);
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::PaleHandAt(const AActor& User, const ACharacter& Enemy, const FVector& From, const UStaticMeshComponent* Weapon)
+{
+	using namespace CataclysmDeathSignFile;
+	constexpr float LongCm = 85.0f;
+	constexpr float InAllSeconds = 0.44f;
+	constexpr float SeenBeforeSeconds = 0.10f;
+	/** From the elbow to the blade's point as it is in, and how far the point has risen by then: `HEWS` turns the arm by 0.28 at last. */
+	constexpr double ReachCm = 125.0;
+	constexpr double RisesCm = 36.0;
+	constexpr double BesideCm = 26.0;
+	const FVector Way = (Enemy.GetActorLocation() - From).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
+	TArray<FCataclysmModelPiece> Pieces;
+	FCataclysmModelPiece Arm;
+	Arm.Model = Its.Model;
+	Arm.Material = Its.Material;
+	// AT THE USER'S OTHER SIDE: the dagger is in the right hand.
+	Arm.Stands = FTransform(Way.ToOrientationQuat(), Enemy.GetActorLocation() - Way * ReachCm - FVector::CrossProduct(FVector::UpVector, Way) * BesideCm -
+														 FVector(0.0, 0.0, RisesCm));
+	Arm.LateSeconds = SeenBeforeSeconds - ArmStruckAfterSeconds;
+	Arm.Seconds = InAllSeconds;
+	Arm.LengthCm = LongCm;
+	Arm.Bend = KindStabs;
+	Pieces.Add(Arm);
+	FString WeaponPath;
+	if (Weapon)
+	{
+		PutInTheFist(Pieces, Arm, *Weapon, WeaponPath);
+	}
+	return ACataclysmModelLook::Show(User, Pieces);
+}
+
+ACataclysmModelLook* FCataclysmDeathSigns::HandsAtTheAnkles(const AActor& User, const ACharacter& Enemy, const FVector& Lies)
+{
+	using namespace CataclysmDeathSignFile;
+	constexpr float LongCm = 80.0f;
+	/** The hand's middle over the floor. */
+	constexpr double AnkleCm = 11.0;
+	constexpr float SecondLateSeconds = 0.07f;
+	const UCapsuleComponent* Capsule = Enemy.GetCapsuleComponent();
+	const USkeletalMeshComponent* Body = Enemy.GetMesh();
+	const FVector Floor = FCataclysmBodySlide::SeenAt(Enemy) - FVector(0.0, 0.0, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f);
+	const FVector Along = Lies.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FFiles& Its = Files[static_cast<int32>(ECataclysmDeathSign::Arm)];
+	TArray<FCataclysmModelPiece> Pieces;
+	for (int32 Which = 0; Which < 2; ++Which)
+	{
+		// AT ITS OWN FEET, and at the sides of a body that has none of that name.
+		const FName Foot(Which == 0 ? TEXT("foot_l") : TEXT("foot_r"));
+		const FVector Side = Enemy.GetActorRightVector() * (Which == 0 ? -0.4 : 0.4) * (Capsule ? Capsule->GetScaledCapsuleRadius() : 35.0f);
+		FVector At = Body && Body->GetBoneIndex(Foot) != INDEX_NONE ? Body->GetBoneLocation(Foot) : Floor + Side;
+		At.Z = Floor.Z + AnkleCm;
+		FCataclysmModelPiece& Arm = Pieces.AddDefaulted_GetRef();
+		Arm.Model = Its.Model;
+		Arm.Material = Its.Material;
+		// ONE FROM EACH END of the grave.
+		Arm.Stands = FTransform((Which == 0 ? Along : -Along).ToOrientationQuat(), At);
+		Arm.LateSeconds = Which * SecondLateSeconds;
+		Arm.LengthCm = LongCm;
+		Arm.Bend = KindHolds;
+	}
+	FCataclysmModelHold Holds;
+	Holds.On = FCataclysmBodySlide::HangsOn(Enemy);
+	return ACataclysmModelLook::Show(User, Pieces, Holds);
+}
+
+USkeletalMeshComponent* FCataclysmDeathSigns::SoulOutOf(ACharacter& Enemy, const FVector& Away)
+{
+	USkeletalMeshComponent* Body = Enemy.GetMesh();
+	USkeletalMesh* Model = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	UMaterialInterface* Material = Model ? FCataclysmReadyAssets::Get<UMaterialInterface>(SoulMaterial) : nullptr;
+	if (!Material)
+	{
+		return nullptr;
+	}
+	USkeletalMeshComponent* Soul = NewObject<USkeletalMeshComponent>(&Enemy);
+	Soul->SetSkeletalMeshAsset(Model);
+	Soul->SetupAttachment(Body);
+	Soul->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Soul->SetCastShadow(false);
+	Soul->SetGenerateOverlapEvents(false);
+	Soul->SetCanEverAffectNavigation(false);
+	// IT HANGS OUT OF THE BODY'S OWN BOX.
+	Soul->SetBoundsScale(2.0f);
+	Soul->RegisterComponent();
+	Soul->SetLeaderPoseComponent(Body);
+	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Soul);
+	const FBox Made = Model->GetImportedBounds().GetBox();
+	Paint->SetScalarParameterValue(CataclysmDeathSignFile::Bottom, static_cast<float>(Made.Min.Z));
+	Paint->SetScalarParameterValue(CataclysmDeathSignFile::Tall, static_cast<float>(Made.GetSize().Z));
+	Paint->SetScalarParameterValue(TEXT("World"), Enemy.GetSimpleCollisionHalfHeight() * 2.0f);
+	Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, CataclysmDeathSignFile::NowIn(*Body));
+	Paint->SetVectorParameterValue(TEXT("Away"), FLinearColor(Away.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector)));
+	for (int32 Slot = 0; Slot < Soul->GetNumMaterials(); ++Slot)
+	{
+		Soul->SetMaterial(Slot, Paint);
+	}
+	return Soul;
+}
+
+void FCataclysmDeathSigns::PutTheSoulBack(USkeletalMeshComponent& Soul)
+{
+	if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Soul.GetMaterial(0)))
+	{
+		Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, CataclysmDeathSignFile::NowIn(Soul));
+	}
+	if (UWorld* World = Soul.GetWorld())
+	{
+		FTimerHandle Gone;
+		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Soul, [&Soul] { Soul.DestroyComponent(); }), SoulGoesSeconds,
+										  /*bLoop=*/false);
+	}
+}
+
+void FCataclysmDeathSigns::PaleEdge(const ACharacter& Body, float Seconds)
+{
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(EdgeMaterial);
+	const UWorld* World = Body.GetWorld();
+	if (!Material || !World)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge);
+		if (!Paint)
+		{
+			continue;
+		}
+		const FBox Whole = Weapon->GetStaticMesh()->GetBoundingBox();
+		const bool bWideAlongX = Whole.GetSize().X >= Whole.GetSize().Y;
+		const float Hand = static_cast<float>(Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
+		Paint->SetScalarParameterValue(TEXT("Hand"), Hand);
+		Paint->SetScalarParameterValue(TEXT("Ends"), Hand + FCataclysmSkillBodies::StrikingEndCm(*Weapon));
+		Paint->SetScalarParameterValue(TEXT("Half"), static_cast<float>(bWideAlongX ? Whole.GetExtent().X : Whole.GetExtent().Y));
+		Paint->SetVectorParameterValue(TEXT("Middle"), FLinearColor(Whole.GetCenter()));
+		Paint->SetVectorParameterValue(TEXT("Across"), FLinearColor(bWideAlongX ? FVector::ForwardVector : FVector::RightVector));
+		Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, Now);
+		Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now + Seconds);
+		CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, *Paint);
+	}
+}
+
+void FCataclysmDeathSigns::EndPaleEdge(const ACharacter& Body)
+{
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		UMaterialInterface* Material = UCataclysmBodyLayers::Has(*Weapon, OnTheEdge) ? FCataclysmReadyAssets::Get<UMaterialInterface>(EdgeMaterial) : nullptr;
+		UMaterialInstanceDynamic* Paint = Material ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge) : nullptr;
+		const float Now = Body.GetWorld() ? static_cast<float>(Body.GetWorld()->GetTimeSeconds()) : 0.0f;
+		if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) > Now)
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now);
+			CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, *Paint);
+		}
+	}
+}
+
+bool FCataclysmDeathSigns::Dull(const ACharacter& Body)
+{
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(DullMaterial);
+	const UWorld* World = Body.GetWorld();
+	bool bAny = false;
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		if (!Material || !World)
+		{
+			continue;
+		}
+		const bool bNew = !UCataclysmBodyLayers::Has(*Weapon, Dulled);
+		UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled);
+		if (Paint && bNew)
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+			bAny = true;
+		}
+		// JUST LOSING IT, because the aura was switched off and on at once: it stays, and nothing darkens anew.
+		else if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) < CataclysmDeathSignFile::Never)
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, CataclysmDeathSignFile::Never);
+			bAny = true;
+		}
+	}
+	return bAny;
+}
+
+void FCataclysmDeathSigns::EndDull(const ACharacter& Body)
+{
+	/** As long as the material takes to go. */
+	constexpr float GoesSeconds = 0.4f;
+	UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(DullMaterial);
+	UWorld* World = Body.GetWorld();
+	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
+	{
+		if (!Material || !World || !UCataclysmBodyLayers::Has(*Weapon, Dulled))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
+		{
+			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(World->GetTimeSeconds()));
+		}
+		FTimerHandle Then;
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Material]
+		{
+			// NOT WHEN IT HAS BEEN DULLED AGAIN SINCE, or was and has begun to lose it later than this one: that one's own end takes it off.
+			UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::Has(*Weapon, Dulled) ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled) : nullptr;
+			const float Now = static_cast<float>(Weapon->GetWorld()->GetTimeSeconds());
+			if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) + GoesSeconds <= Now + 0.02f)
+			{
+				UCataclysmBodyLayers::TakeOff(*Weapon, Dulled);
+			}
+		}), GoesSeconds, /*bLoop=*/false);
+	}
+}
+
+float FCataclysmDeathSigns::RimeFor(float SlowPercent)
+{
+	return SlowPercent <= 0.0f ? 0.0f : SlowPercent < 30.0f ? 0.08f : SlowPercent < 50.0f ? 0.28f : 0.52f;
+}
+
+void FCataclysmDeathSigns::Rime(USkeletalMeshComponent& Body, float Share, float Seconds)
+{
+	using namespace CataclysmDeathSignFile;
+	UMaterialInstanceDynamic* Layer = Share > 0.0f ? LayerOn(Body) : nullptr;
+	if (!Layer)
+	{
+		return;
+	}
+	const float Now = NowIn(Body);
+	float Reaches = 0.0f;
+	if (Layer->K2_GetScalarParameterValue(RimeTo) > 0.0f && Layer->K2_GetScalarParameterValue(RimeEnds) > Now)
+	{
+		// FROM WHERE IT IS NOW, also in the middle of its climb.
+		const float Left = 1.0f - FMath::Clamp((Now - Layer->K2_GetScalarParameterValue(RimeFrom)) / RimeClimbsSeconds, 0.0f, 1.0f);
+		Reaches = FMath::Lerp(Layer->K2_GetScalarParameterValue(RimeWas), Layer->K2_GetScalarParameterValue(RimeTo), 1.0f - Left * Left);
+	}
+	Layer->SetScalarParameterValue(RimeWas, Reaches);
+	Layer->SetScalarParameterValue(RimeTo, Share);
+	Layer->SetScalarParameterValue(RimeFrom, Now);
+	Layer->SetScalarParameterValue(RimeEnds, Seconds > 0.0f ? Now + Seconds : Never);
+	TakeOffWhenBothAreGone(Body);
+	// AND HOARFROST ON THE FLOOR UNDER ITS FEET, which goes along.
+	const ACharacter* Whose = Cast<ACharacter>(Body.GetOwner());
+	if (ACataclysmDeathWorn* Under = Whose ? ACataclysmDeathWorn::In(Body.GetWorld()) : nullptr)
+	{
+		Under->PutFrostUnder(*Whose, Seconds > 0.0f ? Seconds + ACataclysmDeathWorn::ClosingSeconds : 0.0f);
+	}
+}
+
+void FCataclysmDeathSigns::EndRime(USkeletalMeshComponent& Body)
+{
+	CataclysmDeathSignFile::EndNow(Body, CataclysmDeathSignFile::RimeTo, CataclysmDeathSignFile::RimeEnds);
+	if (ACataclysmDeathWorn* Under = Body.GetOwner() ? ACataclysmDeathWorn::Find(Body.GetWorld()) : nullptr)
+	{
+		Under->TakeFrostOff(*Body.GetOwner());
+	}
+}
+
+void FCataclysmDeathSigns::Rot(USkeletalMeshComponent& Body, const FVector& WoundAt, float ReachesCm, float Seconds)
+{
+	using namespace CataclysmDeathSignFile;
+	UMaterialInstanceDynamic* Layer = ReachesCm > 0.0f ? LayerOn(Body) : nullptr;
+	if (!Layer)
+	{
+		return;
+	}
+	const float Now = NowIn(Body);
+	Layer->SetVectorParameterValue(Wound, FLinearColor(OnTheModel(Body, WoundAt)));
+	// IN THE MODEL'S OWN CENTIMETRES, which a scaled creature draws larger or smaller.
+	Layer->SetScalarParameterValue(RotCm, ReachesCm / FMath::Max(static_cast<float>(Body.GetComponentScale().Z), 0.01f));
+	Layer->SetScalarParameterValue(RotFrom, Now);
+	Layer->SetScalarParameterValue(RotEnds, Seconds > 0.0f ? Now + Seconds : Never);
+	TakeOffWhenBothAreGone(Body);
+}
+
+void FCataclysmDeathSigns::EndRot(USkeletalMeshComponent& Body)
+{
+	CataclysmDeathSignFile::EndNow(Body, CataclysmDeathSignFile::RotCm, CataclysmDeathSignFile::RotEnds);
+}

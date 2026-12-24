@@ -67,10 +67,14 @@ public:
 	 * three between the ceiling and the window are immunities, and the target is
 	 * told of them. A fear that lands opens that same immunity window.
 	 *
+	 * AND A FEAR MAY DRAW ITS TARGET IN INSTEAD (Dread Whisper's skill enchantment, VOI-WND-S-1, 2026-12-23): it walks toward
+	 * `DrawnTo`, wherever that goes, or toward `From` when there is none. Every rule above holds for it, and everything that
+	 * asks about a feared character finds one: it attacks nobody.
+	 *
 	 * @return whether the target is now feared
 	 */
 	static bool ApplyFear(AActor* Instigator, AActor* Target, float Seconds,
-						  const FVector& From);
+						  const FVector& From, bool bDrawsIn = false, const AActor* DrawnTo = nullptr);
 
 	static bool IsFeared(const AActor* Actor);
 
@@ -98,7 +102,7 @@ public:
 	/**
 	 * Where one flee move aims: `FleeStepMetres` further along the flat line from
 	 * `From` through the character. A character standing on `From` flees the way
-	 * it faces.
+	 * it faces. OR WHERE A FEAR THAT DRAWS IT IN TAKES IT, and its own place once it is within `DrawnNearEnoughCm` of that.
 	 */
 	static FVector FleeGoalFor(const AActor* Character, const FVector& From);
 
@@ -107,4 +111,7 @@ public:
 	 * fleeing. The player controller walks a feared player along it.
 	 */
 	static FVector FleeDirectionFor(const AActor* Character);
+
+	/** How near what it is drawn to a character stops walking. */
+	static constexpr float DrawnNearEnoughCm = 150.0f;
 };

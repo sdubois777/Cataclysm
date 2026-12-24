@@ -1,13 +1,13 @@
 """Build the effects of the enemies' attacks, one for each entry of `SYSTEMS`, as `docs/Enemy_Looks.md` says they look.
 
-    python tools/run_editor_python.py --allow-rendering tools/generate_enemy_effects.py
+    python tools/run_editor_shares.py --allow-rendering tools/generate_enemy_effects.py
 
 `generate_skill_effects.py` says how an effect is built and what each word of an emitter means; this uses its builder and holds
 the enemies' numbers only. It builds those that have no file: to build one anew, remove its `.uasset` from
 `game/Content/Effects/Systems/Enemies/` and run it again.
 
-ONLY A FEW IN ONE EDITOR, which gives no memory back before it ends: a run that built all of Death's effects held 29 GB, and one effect of
-twelve emitters about 10 GB (2026-12-23). `for_this_editor` says which. Start it again until its last line says that none is left.
+ONLY A FEW IN ONE EDITOR, which gives no memory back before it ends. The builder of `generate_skill_effects.py` chooses them, and reads
+`CATACLYSM_CLAIMS`, by which several editors share them out.
 
 NEVER TAKEN FOR THE PLAYER'S. Demonic's creatures burn darker and dirtier than the player does: a spell is dark red with black
 smoke, and what a machine of theirs fires is a dark lump that glows only where it is thin.
@@ -307,8 +307,6 @@ SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE
            "NS_SiegeBolt_Glow": SIEGE_GLOW, "NS_SiegeBolt_Fire": SIEGE_FIRE, "NS_SiegeBolt_Flight": SIEGE_FLIGHT,
            "NS_SiegeBolt_Strike": SIEGE_STRIKE, "NS_Mortar_Fire": MORTAR_FIRE, "NS_Mortar_Flight": MORTAR_FLIGHT, "NS_Mortar_Strike": MORTAR_STRIKE,
            "NS_Sentinel_Backfires": SENTINEL_BACKFIRES}
-#: An effect of more emitters than the first gets an editor of its own; the others share one up to the second and third.
-ALONE_ABOVE, MOST_EMITTERS, MOST_EFFECTS = 6, 12, 4
 
 
 class EnemySystem(skills.System):
@@ -326,26 +324,10 @@ class EnemySystem(skills.System):
         unreal.log(f"Built {self.path}: {len(SYSTEMS[self.name])} emitters, {file.stat().st_size} bytes.")
 
 
-def for_this_editor(lacking: list[str]) -> list[str]:
-    """Which of the effects that have no file one editor builds: the first, and the small ones after it that still fit."""
-    now = lacking[:1]
-    if not now or len(SYSTEMS[now[0]]) > ALONE_ABOVE:
-        return now
-    for name in lacking[1:]:
-        emitters = len(SYSTEMS[name])
-        if emitters <= ALONE_ABOVE and len(now) < MOST_EFFECTS and emitters + sum(len(SYSTEMS[one]) for one in now) <= MOST_EMITTERS:
-            now.append(name)
-    return now
-
-
 def build() -> None:
-    lacking = [name for name in SYSTEMS if not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{name}")]
-    now = for_this_editor(lacking)
-    later = [name for name in lacking if name not in now]
-    skills.FOLDER, skills.SYSTEMS, skills.System = FOLDER, {name: SYSTEMS[name] for name in now}, EnemySystem
+    skills.FOLDER, skills.SYSTEMS, skills.System = FOLDER, SYSTEMS, EnemySystem
     skills.EFFECT_TYPE = "/Game/Effects/EffectTypes/FXT_Enemy.FXT_Enemy"
     skills.build()
-    unreal.log(f"STILL TO BUILD, START IT AGAIN: {', '.join(later)}" if later else "None is left to build.")
 
 
 if __name__ == "__main__":

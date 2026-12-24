@@ -309,6 +309,8 @@ namespace CataclysmThrownWeaponTest
 			return -1.0;
 		}
 		ACataclysmProjectile* Shot = Shots[0];
+		// AFTER ITS FIRST STEP, which stands one that rolls on its edge up.
+		Shot->Step(1.0f / 60.0f);
 		const FQuat Before = Shot->PlaceholderBody->GetRelativeTransform().GetRotation();
 		for (int32 Step = 0; Step < 6; ++Step)
 		{
@@ -696,8 +698,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponSpinRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Each row name in `SpinningThrowRows` is a row of DT_WeaponSkills, a projectile, and its description says "spinning".
- * A renamed or reworded row fails here rather than quietly stopping the spin. Needs no art.
+ * Each row name in `SpinningThrowRows` is a row of DT_WeaponSkills and a projectile. Two of them say "spinning" in their description, so a
+ * reworded row fails here rather than quietly stopping the spin. THE AXE'S THREE SPIN BY THEIR LOOKS (docs/Skill_Looks.md, approved by the owner):
+ * Carom "spins sharply from enemy to enemy" and Butcher's Bill's axes fly "turning". Harrower's line does not say; it turns as the other two do, a
+ * judgement. SO DOES WAR'S THROWN AXE, "a backhand throw from the hip" (2026-12-24, a judgement too): an axe thrown so turns. Needs no art.
  */
 bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 {
@@ -708,7 +712,10 @@ bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("two rows spin"), UCataclysmProjectileSkill::SpinningThrowRows().Num(), 2);
+	const TSet<FName> ByTheApprovedLook = {TEXT("Demonic_Axe_Heavy"), TEXT("Demonic_Axe_Ultimate"), TEXT("Demonic_Axe_Special"),
+										 TEXT("War_Axe_Special")};
+	int32 BySaying = 0;
+	int32 ByLook = 0;
 	for (const FName& RowName : UCataclysmProjectileSkill::SpinningThrowRows())
 	{
 		const FCataclysmWeaponSkillRow* Row =
@@ -718,10 +725,18 @@ bool FCataclysmThrownWeaponSpinRowsTest::RunTest(const FString&)
 			continue;
 		}
 		TestEqual(FString::Printf(TEXT("%s is a projectile"), *RowName.ToString()), Row->Shape, FString(TEXT("Projectile")));
+		if (ByTheApprovedLook.Contains(RowName))
+		{
+			++ByLook;
+			continue;
+		}
+		++BySaying;
 		TestTrue(FString::Printf(TEXT("%s (%s) says its weapon is hurled spinning: \"%s\""), *RowName.ToString(),
 				*Row->SkillName, *Row->SkillDescription),
 			SaysSpinning(*Row));
 	}
+	TestEqual(TEXT("two rows spin because they say so"), BySaying, 2);
+	TestEqual(TEXT("and the axes' four by their looks"), ByLook, 4);
 	return true;
 }
 
@@ -760,12 +775,12 @@ bool FCataclysmThrownWeaponSpinSweepTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponSpinsTest,
-	"Cataclysm.ThrownWeapon.SpinningAxeTurnsItsAxeFlatTwiceASecond",
+	"Cataclysm.ThrownWeapon.SpinningAxeRollsAndEmberhurlTurnsFlatTwiceASecond",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * Spinning Axe, used once: over six steps of a sixtieth of a second its drawn body turns 72 degrees, two turns a second,
- * about the vertical. And Emberhurl's turns the same. Needs no art: the body component turns whether or not a mesh is in
+ * as a wheel that rolls along the floor ("Out, the axe rolls upright", its approved look). Emberhurl's turns as fast, flat. Needs no art: the body component turns whether or not a mesh is in
  * it.
  */
 bool FCataclysmThrownWeaponSpinsTest::RunTest(const FString&)
@@ -785,18 +800,19 @@ bool FCataclysmThrownWeaponSpinsTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s's axe turns %.1f degrees in a tenth of a second; it turned %.2f"), RowName,
 				Wanted, Degrees),
 			Near(Degrees, Wanted, 1.0));
-		TestTrue(FString::Printf(TEXT("%s's axe turns about the vertical; the axis is (%s)"), RowName,
-				*Axis.ToString()),
-			FMath::Abs(Axis.Z) > 0.999);
+		const bool bRolls = FCString::Strcmp(RowName, TEXT("War_Greataxe_Special")) == 0;
+		TestTrue(FString::Printf(TEXT("%s's axe turns about %s; the axis is (%s)"), RowName,
+				bRolls ? TEXT("the line across its way") : TEXT("the vertical"), *Axis.ToString()),
+			FMath::Abs(bRolls ? Axis.Y : Axis.Z) > 0.999);
 	}
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponStillTest,
-	"Cataclysm.ThrownWeapon.AThrownAxeThatDoesNotSayItSpinsDoesNotTurn",
+	"Cataclysm.ThrownWeapon.AThrownWeaponThatIsNotSaidToSpinDoesNotTurn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** THE CONTROL: Thrown Axe, the same axe and the same steps, and its drawn body does not turn. Needs no art. */
+/** THE CONTROL: Wraith Knife, thrown and measured by the same steps, and its drawn body does not turn. Needs no art. */
 bool FCataclysmThrownWeaponStillTest::RunTest(const FString&)
 {
 	using namespace CataclysmThrownWeaponTest;
@@ -807,10 +823,10 @@ bool FCataclysmThrownWeaponStillTest::RunTest(const FString&)
 		return false;
 	}
 	FVector Axis;
-	const double Degrees = TurnOverSixSteps(*this, Skills, TEXT("War_Axe_Special"), Axis);
-	TestTrue(FString::Printf(TEXT("Thrown Axe throws, so the reading is a reading; it turned %.2f"), Degrees),
+	const double Degrees = TurnOverSixSteps(*this, Skills, TEXT("Death_Dagger_Special"), Axis);
+	TestTrue(FString::Printf(TEXT("Wraith Knife throws, so the reading is a reading; it turned %.2f"), Degrees),
 		Degrees >= 0.0);
-	TestTrue(FString::Printf(TEXT("Thrown Axe's axe does not turn; it turned %.2f degrees"), Degrees),
+	TestTrue(FString::Printf(TEXT("Wraith Knife's knife does not turn; it turned %.2f degrees"), Degrees),
 		Near(Degrees, 0.0, 0.01));
 	return true;
 }

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmWraithCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
@@ -221,10 +222,22 @@ float ACataclysmWraithCharacter::DesignedSecondsBetweenAttacks() const
 TArray<FCataclysmEnemyAbility> ACataclysmWraithCharacter::EnemyAbilities() const
 {
 	// THE REAPER DASHES AND GRABS NOTHING: one blow of its kills, and a dash or a pull would make that blow impossible to
-	// walk away from. It has its scythe and its slow walk.
+	// walk away from. It has its slow walk and its scythe, raised for a second over a marked half circle.
 	if (bIsTheReaper)
 	{
-		return {};
+		FCataclysmEnemyAbility Reap;
+		Reap.Name = TEXT("Reap");
+		// BEGUN WHERE REAP ALWAYS WAS, 1.6 m from the player and not at the half circle's edge, so that leaving it takes a
+		// step. With the tolerance the brain walks up to, or it would stand in reach and never begin.
+		Reap.MaxRangeCm = DesignedMeleeReachCm + ACataclysmEnemyController::ContactToleranceCm;
+		Reap.WindUpSeconds = ReaperReapWindUpSeconds;
+		Reap.DamagePercent = 100.0f;
+		Reap.Shape = ECataclysmSkillShape::Strike;
+		Reap.MarkerRadiusCm = ReaperReapRadiusCm;
+		Reap.ConeAngleDegrees = ReaperReapAngleDegrees;
+		// ITS BASIC ATTACK STILL, so a silence leaves it. No cooldown of its own: the attack interval counts from the blow.
+		Reap.bIsBasicAttack = true;
+		return {Reap};
 	}
 
 	// THE DASH FROM 4 TO 8 METRES. Its shortest use is Soul Grab's radius, so the two never compete for one distance;
@@ -261,6 +274,12 @@ void ACataclysmWraithCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* /*T
 		return;
 	}
 
+	if (bIsTheReaper)
+	{
+		RaiseTheScythe();
+		return;
+	}
+
 	// THE DASH CLIP RUNS ACROSS THE WIND-UP AND THE RUN, its 1.46 seconds over the 1.39 the two take, so the ghost
 	// is still mid-dash when it arrives. SOUL GRAB'S RUNS ACROSS ITS WIND-UP, the hands closing as the ring lands.
 	if (Index == PhaseDashAbility)
@@ -278,6 +297,12 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	UWorld* World = GetWorld();
 	if (!World || IsAppearing())
 	{
+		return;
+	}
+
+	if (bIsTheReaper)
+	{
+		BringTheScytheDown(AimedAt);
 		return;
 	}
 
@@ -323,11 +348,58 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	}
 }
 
+void ACataclysmWraithCharacter::RaiseTheScythe()
+{
+	ScytheRaisedAt = GetActorLocation();
+	UAnimSequence* Swing = ReapAnimations.IsValidIndex(NextReapClip) ? ReapAnimations[NextReapClip].Get() : nullptr;
+	NextReapClip = (NextReapClip + 1) % 2;
+	const float Length = PlayOneShot(Swing);
+	const UWorld* World = GetWorld();
+	if (Length <= 0.0f || !World)
+	{
+		return;
+	}
+	// SLOWER THAN AUTHORED, WHICH NO OTHER CLIP OF A CREATURE IS: the raise lasts as long as the warning does.
+	LastPlayedRate = ReaperStrikeSecondsIntoClip / ReaperReapWindUpSeconds;
+	GetMesh()->SetPlayRate(LastPlayedRate);
+	OneShotEndsAtSeconds = World->GetTimeSeconds() + ReaperReapWindUpSeconds + Length - ReaperStrikeSecondsIntoClip;
+}
+
+void ACataclysmWraithCharacter::BringTheScytheDown(const FVector& AimedAt)
+{
+	// THE GROUND THE MARKER SHOWED: from where it stood as it raised the scythe toward where the player was then, whatever
+	// has turned or pushed it since. EVERYBODY INSIDE, with no most: the half circle promises that much.
+	FVector Facing = AimedAt - ScytheRaisedAt;
+	Facing.Z = 0.0f;
+	if (Facing.IsNearlyZero())
+	{
+		Facing = GetActorForwardVector();
+	}
+	LastReapCaught = 0;
+	const FGameplayTagContainer SwingTags = UCataclysmSkillShapes::TagsFromCell(BasicAttackTags);
+	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInCone(GetWorld(), this, ScytheRaisedAt, Facing,
+			ReaperReapRadiusCm, ReaperReapAngleDegrees))
+	{
+		if (Caught)
+		{
+			++LastReapCaught;
+			UCataclysmSkillEffects::ApplyHit(this, Caught, 100.0f, SwingTags);
+		}
+	}
+
+	// THE REST OF THE SWING AT ITS OWN SPEED.
+	if (IsPlayingAOneShot() && ReapAnimations.Contains(LastPlayedAnimation))
+	{
+		GetMesh()->SetPlayRate(1.0f);
+	}
+}
+
 void ACataclysmWraithCharacter::AttackTarget(AActor* Target)
 {
-	// NO SWING WHILE IT APPEARS: a raised Wraith appears before it acts.
+	// NO SWING WHILE IT APPEARS: a raised Wraith appears before it acts. AND NONE OF THE REAPER'S: its blow is the marked
+	// one alone (`TheReapersReap`), and one that landed at once would kill without a warning.
 	LastReapCaught = 0;
-	if (IsAppearing())
+	if (IsAppearing() || bIsTheReaper)
 	{
 		return;
 	}

@@ -128,9 +128,8 @@ attack's own, made to fit its animation, still needs the notify.
 
 Section X caps an enemy's wind-up at **half its attack interval**. A cue placed by
 notify inherits the animation's play rate, so its position in real time is
-`notify time / play rate`. The Corrupted Sentinel plays `Fire_Planted` at 1.20, so
-a notify at 1.30 seconds inside the clip fires at 1.08 seconds in play — over its
-1.0 second allowance.
+`notify time / play rate`. The Wraith plays its scythe swing at 1.34, so
+a notify at 1.20 seconds inside the clip fires at 0.90 seconds in play.
 
 **So the check is on the scaled time, not the authored time.**
 
@@ -234,7 +233,7 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
 
 **Silent on purpose or for want of a sound:** the Imp, the Voidling and the Corrupted
 Sentinel (their pack has no sounds), the Rift Duelist (its pack has none either), the
-Wraith, the Lich and the Psyker (their packs have no voice),
+Wraith, the Lich and the Psyker (their packs have no voice), the Angler (its own body is not made yet),
 damage taken, a skill or an attack of a follower's as it begins, class resource, ambience, loot, the empire and music.
 
 - **While a telegraph sounds, the other five buses are at half**, 6 dB down.

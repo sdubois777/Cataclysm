@@ -75,10 +75,10 @@ def test_the_game_and_the_model_leave_it_out_up_to_the_same_tier() -> None:
 
 
 def test_a_rift_draws_from_the_pool_without_it() -> None:
-    """The draw a Rift's eight come from passes through `RiftPoolFor`; a draw from `Pool` itself would hold the
+    """The draw a Rift's modifiers come from passes through `RiftPoolFor`; a draw from `Pool` itself would hold the
     Guide at tier 1 again. The control: the ordinary draw above it still takes `Pool` as it is."""
     text = RUN_SOURCE.read_text(encoding="utf-8")
     rift = re.search(r"if \(Dungeon\.IsARift\(\)\)\s*\{(.*?)\n\t\}", text, re.S)
     assert rift, "the Rift branch of GiveModifiers was not found"
     assert "RiftPoolFor(Pool, DifficultyTier)" in rift.group(1)
-    assert "Draw(Pool, Count, Draws)" in text
+    assert re.search(r"Draw\(\s*Pool, FromTheSharedStream, Draws\)", text)

@@ -20,7 +20,7 @@ from effect_shots import EDITOR, outside_the_repository
 MAP = "/Game/Maps/L_Dungeon"
 WIDTH, HEIGHT = 1920, 1080
 MOST_SECONDS = 2700.0
-#: What `CataclysmReaperShots.cpp` saves of the scene `film`.
+#: What `CataclysmReaperShots.cpp` saves of the scenes `film` and `swing`.
 PICTURES_A_SECOND = 30
 
 
@@ -28,7 +28,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / "shots.log"
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmReaperShots={folder.as_posix()}"'
         + (f" -Scenes={scenes}" if scenes else ""))
@@ -56,7 +56,7 @@ def main(words: list[str]) -> int:
         if "REAPER SHOTS" in line or "Wraith" in line and "Warning" in line:
             print(line)
     print("\n".join(str(one) for one in sorted(folder.glob("*.png"))))
-    for pictures in sorted(one for one in folder.glob("film*") if one.is_dir()):
+    for pictures in sorted(one for kind in ("film*", "swing*") for one in folder.glob(kind) if one.is_dir()):
         film = folder / f"{pictures.name}.mp4"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(PICTURES_A_SECOND), "-i", str(pictures / "%04d.png"),
                         "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",

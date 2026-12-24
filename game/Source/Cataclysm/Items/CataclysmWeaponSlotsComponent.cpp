@@ -3,9 +3,12 @@
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmUndesignedSkill.h"
+#include "Interface/CataclysmSkillPictures.h"
 #include "Items/CataclysmItem.h"
 #include "Data/CataclysmDataRows.h"
 #include "AbilitySystemGlobals.h"
@@ -516,7 +519,19 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 	{
 		Looks.Add(Skill.RowName.IsNone() ? Skill.LooksName : Skill.RowName);
 	}
-	FCataclysmSkillVisuals::LoadAhead(Looks, /*bWait=*/GetWorld() && GetWorld()->GetTimeSeconds() <= 0.0);
+	const bool bBeforeTheFirstFrame = GetWorld() && GetWorld()->GetTimeSeconds() <= 0.0;
+	FCataclysmSkillVisuals::LoadAhead(Looks, bBeforeTheFirstFrame);
+	FCataclysmReadyAssets::LoadAhead(FCataclysmMinionBodies::FilesFor(AvailableSkills), bBeforeTheFirstFrame);
+	// AND THEIR PICTURES, for the skill bar.
+	TArray<FString> Pictures;
+	for (const FCataclysmWeaponSkill& Skill : AvailableSkills)
+	{
+		if (const FString Picture = FCataclysmSkillPictures::PathFor(Skill); !Picture.IsEmpty())
+		{
+			Pictures.Add(Picture);
+		}
+	}
+	FCataclysmReadyAssets::LoadAhead(Pictures, bBeforeTheFirstFrame);
 
 	int32 Filled = 0;
 	GrantedIn = AbilitySystem;

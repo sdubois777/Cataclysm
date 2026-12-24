@@ -170,10 +170,7 @@ ACataclysmMinion* UCataclysmRisingCurse::RaiseAt(AActor* Curser, const FVector& 
 	// WHAT ITS EXPLOSION REACHES, THE "RISEN" LABEL, ITS RESERVE, AND ITS TAUNT, each as the row's own raise has them:
 	// "turns the enemies around it on itself", C3, once a second from the moment it rises.
 	Risen->RecordExplosionRadius(Figures.RadiusCm);
-	if (const UWorld* World = Risen->GetWorld())
-	{
-		Risen->RisenAtSeconds = World->GetTimeSeconds();
-	}
+	Risen->HasRisen();
 	UCataclysmCommand::HoldReserve(Curser, Risen, Reserve);
 	if (Figures.bTaunts)
 	{

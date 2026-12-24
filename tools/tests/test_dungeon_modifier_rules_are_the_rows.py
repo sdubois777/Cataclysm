@@ -3403,9 +3403,12 @@ def test_commanders_aura_passes_the_commander_as_the_instigator_and_the_ally_as_
     game_mode = (EFFECTS_DIR / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
     step = body_of(game_mode, "void ACataclysmDungeonGameMode::StepCommandersAura(")
 
-    assert "ApplyTagForDuration" in step, (
-        "StepCommandersAura no longer grants the buff, so no ally is ever empowered.")
-    assert re.search(r"ApplyTagForDuration\(\s*\n?\s*Commander,\s*Ally,", step), (
+    # THE GRANT GOES THROUGH A FUNCTION that gives each creature the buff once in a beat (issue #3032), so the order is
+    # asked in both places: what the rule hands over, and what that function hands on.
+    once = body_of(game_mode, "void ACataclysmDungeonGameMode::RenewTheCommanderBuffOnce(")
+    assert re.search(r"ApplyTagForDuration\(\s*Giver,\s*Creature,", once), (
+        "RenewTheCommanderBuffOnce no longer passes the giver first and the creature that is empowered second.")
+    assert re.search(r"RenewTheCommanderBuffOnce\(\s*Renewed,\s*Commander,\s*Ally,", step), (
         "StepCommandersAura no longer passes the commanding creature first and the ally "
         "second. The order is (Instigator, Target): reversed, the rule buffs the "
         "commander and nothing else, and it compiles.")
@@ -4245,8 +4248,9 @@ def test_chaos_touched_row_still_adds_a_random_buff_or_debuff_each_floor_until_c
 def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe():
     """The phrases the rule's readings rest on.
 
-    "The embodiment of death slowly stalks the player. If they are hit by his scythe, they
-    instantly die." SLOWLY is why the Reaper is a creature slower than every class; STALKS is
+    "The embodiment of death slowly stalks the player, raising his scythe over a marked half
+    circle before each blow. If they are hit by his scythe, they instantly die." THE MARKED HALF
+    CIRCLE is the owner's ruling of 2026-12-23: its blow is announced. SLOWLY is why the Reaper is a creature slower than every class; STALKS is
     why it notices the player from anywhere on the floor; HIT BY HIS SCYTHE is why only its
     own landed blow kills; INSTANTLY DIE is why the kill goes straight to health, past
     Nothing Stops It; and the row gives no figure, which is why ten seconds is a ruling. If
@@ -4255,7 +4259,8 @@ def test_the_reaper_row_still_stalks_slowly_and_kills_with_one_hit_of_the_scythe
     words = flat(rows()["Death_The_Reaper"]["Description"])
     lower = words.lower()
 
-    for phrase in ("slowly stalks the player", "hit by his scythe", "instantly die"):
+    for phrase in ("slowly stalks the player", "raising his scythe over a marked half circle before each blow",
+                   "hit by his scythe", "instantly die"):
         assert phrase in lower, (
             f"Death_The_Reaper no longer says {phrase.upper()!r}. A reading of the rule rests "
             "on it; see TheReaperKey in CataclysmDungeonModifierEffects.h. " + words)
@@ -4756,20 +4761,43 @@ def test_blood_debt_row_still_has_a_debt_paid_in_kills_blessings_and_a_curse_at_
             "BloodDebtKey in CataclysmDungeonModifierEffects.h. " + words)
 
 
-def test_funereal_procession_row_still_has_a_slow_line_whose_contact_does_heavy_damage_and_fear():
-    """The phrases the rule's readings rest on.
+def test_funereal_procession_row_has_six_bosses_a_coffin_and_loot_that_is_paid_once():
+    """The phrases that say what the rule does, the owner's design of issue #3025.
 
-    SLOW-MOVING LINE is the procession walking single file at its speed; MOVES THROUGH THE DUNGEON is its crossing;
-    CONTACT CAUSES HEAVY DAMAGE is its touch; AND FEAR is the half that waits on the fear system. If any of them
-    changes, the reading must be revisited.
+    SIX BOSS and TO THE WAY OUT are the walk; UNTIL ONE OF THEM IS STRUCK is the fight; STILL ALIVE is that the dead stay
+    dead; UNTIL ALL SIX ARE DEAD is the coffin; ONCE IN THE DUNGEON is the loot.
     """
     words = flat(rows()["Death_Funereal_Procession"]["Description"])
     lower = words.lower()
 
-    for phrase in ("slow-moving line", "moves through the dungeon", "contact causes heavy damage", "and fear"):
+    for phrase in ("six boss pole-bearers carry a coffin", "to the way out", "until one of them is struck",
+                   "those still alive do it again on the next floor", "cannot be damaged until all six are dead",
+                   "once in the dungeon"):
         assert phrase in lower, (
             f"Death_Funereal_Procession no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
             "FunerealProcessionKey in CataclysmDungeonModifierEffects.h. " + words)
+
+
+def test_supply_lines_row_still_has_a_cart_to_escort_whose_end_loses_the_dungeon():
+    """The phrases the rule's readings rest on, and that the row states no figure of its own.
+
+    ESCORTED is that it rolls only while the player is near; TO THE END OF THE DUNGEON is that it comes along from floor
+    to floor and is delivered on the last; IF THE CART IS DESTROYED, YOU LOSE is that the walk ends.
+    """
+    words = flat(rows()["War_Supply_Lines"]["Description"])
+    lower = words.lower()
+    for phrase in ("supply cart must be escorted", "to the end of the dungeon", "if the cart is destroyed, you lose"):
+        assert phrase in lower, (
+            f"War_Supply_Lines no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
+            "SupplyLinesKey in CataclysmDungeonModifierEffects.h. " + words)
+    assert not re.search(r"\d", words), "the row states a figure now; ACataclysmSupplyWagon must hold that one: " + words
+
+
+def test_every_row_has_a_rule():
+    """THE LAST ROW WITHOUT ONE WAS SUPPLY LINES, built on 2026-12-23. A row added without a rule is named here."""
+    code = "".join(path.read_text(encoding="utf-8") for path in EFFECTS_DIR.glob("*.cpp"))
+    without = [key for key in rows() if f'"{key}"' not in code]
+    assert not without, f"rows of DungeonModifiers.csv that no code of the Dungeon folder names: {without}"
 
 
 def test_insanity_bursts_row_still_has_bursts_that_take_control_attack_allies_or_debilitate():

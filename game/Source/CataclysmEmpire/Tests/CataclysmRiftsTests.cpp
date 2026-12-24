@@ -16,7 +16,7 @@
  *
  * THE OWNER'S RULINGS OF 2026-11-24, each verbatim from issue #51: "Rift = Quest dungeon (Recommended)", "Anywhere but
  * the Pillar (Recommended)", "Every death, no gap (Recommended)", "let's make them 4 floors?", "Keep the short timer for
- * rifts", "Rifts always have 8 dungeon modifiers. Keep it spicy", "No limit" and "(b) 8 modifiers only (Recommended)".
+ * rifts" and "No limit". Its modifiers are a Sacrificial dungeon's, two a tier, since issue #3028 (2026-12-02).
  * A Rift is `FCataclysmDungeon::IsARift`: a Quest dungeon Demonic sent.
  *
  * EVERY RULE HAS A CONTROL: a Quest dungeon another Cataclysm sent, which is not a Rift, or the same Rift where the
@@ -45,7 +45,7 @@ namespace CataclysmRiftsTest
 		FCataclysmDungeon Dungeon;
 		Dungeon.DungeonId = DungeonId;
 		Dungeon.Type = Type;
-		Dungeon.SubType = Type == ECataclysmDungeonType::Quest ? ECataclysmDungeonSubType::Elite
+		Dungeon.SubType = Type == ECataclysmDungeonType::Quest ? ECataclysmDungeonSubType::Sacrificial
 															   : ECataclysmDungeonSubType::None;
 		Dungeon.Cataclysm = Sender;
 		Dungeon.CityId = City.CityId;
@@ -137,7 +137,8 @@ bool FCataclysmRiftsFourFloorsTest::RunTest(const FString& Parameters)
 																	ECataclysmType::Demonic);
 			TestEqual(TEXT("a Rift is four floors"), Rift.Floors, 4);
 			TestEqual(TEXT("and nothing the tree added is counted on it"), Rift.UpgradeFloors, 0);
-			TestTrue(TEXT("its sub-type is Demonic's, Elite"), Rift.SubType == ECataclysmDungeonSubType::Elite);
+			TestTrue(TEXT("its sub-type is Demonic's, Sacrificial"),
+					 Rift.SubType == ECataclysmDungeonSubType::Sacrificial);
 			// WITHIN HALF A DAY OF THE BAND: the timer is rounded to whole days since 2026-12-21.
 			TestTrue(TEXT("its timer is a 4-floor dungeon's"),
 					 Rift.ResolveDays >= Least - 0.5f && Rift.ResolveDays <= Most + 0.5f);
@@ -294,14 +295,18 @@ bool FCataclysmRiftsOwnStreamTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Its eight modifiers
+// Its modifiers, a Sacrificial dungeon's
 // ---------------------------------------------------------------------------
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftsEightModifiersTest,
-	"Cataclysm.Rifts.ARiftCarriesEightDifferentModifiersWhateverTheTier",
+/**
+ * The owner, 2026-12-02, issue #3028: "I think instead they should just be sacrificial dungeons. Same effect, less
+ * overwhelming on low tiers." So a Rift carries two different modifiers a tier: 2 at tier 1 and 8 at tier 4.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftsSacrificialModifiersTest,
+	"Cataclysm.Rifts.ARiftCarriesTwoDifferentModifiersATierAsASacrificialDungeonDoes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmRiftsEightModifiersTest::RunTest(const FString& Parameters)
+bool FCataclysmRiftsSacrificialModifiersTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmRiftsTest;
 
@@ -344,8 +349,10 @@ bool FCataclysmRiftsEightModifiersTest::RunTest(const FString& Parameters)
 							 }));
 				}
 			}
-			TestEqual(TEXT("a Rift carries eight different modifiers"), Slotted.Num(),
-					  UCataclysmDungeonModifierRules::RiftModifierCount);
+			TestTrue(TEXT("a Rift is a Sacrificial dungeon"),
+					 Rift.SubType == ECataclysmDungeonSubType::Sacrificial);
+			TestEqual(FString::Printf(TEXT("a Rift of tier %d carries two different modifiers a tier"), Tier),
+					  Slotted.Num(), 2 * Tier);
 
 			// CONTROL: an ordinary Demonic dungeon of the same run carries what the ordinary rule gives its tier
 			// and sub-type, `UCataclysmDungeonModifierRules::CountFor`: one a tier, and twice that for a
@@ -387,7 +394,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftsDemonicGuideTest,
  * The owner, 2026-11-25, issue #51, verbatim: "Make demonic guide not spawn on the Rifts. It would be really annoying
  * if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range."
  * and "at least not on t1". 200 Rifts at tier 1 from a pool of Demonic's 14 rows and the Guide: none holds the Guide,
- * and each still holds eight different modifiers. CONTROLS: 200 Rifts at tier 2 from the same rows hold it at least
+ * and each still holds two different modifiers a tier. CONTROLS: 200 Rifts at tier 2 from the same rows hold it at least
  * once, and so do 200 ordinary Demonic dungeons at tier 1. Prints "RIFT GUIDE".
  */
 bool FCataclysmRiftsDemonicGuideTest::RunTest(const FString& Parameters)
@@ -401,7 +408,7 @@ bool FCataclysmRiftsDemonicGuideTest::RunTest(const FString& Parameters)
 	for (const int32 Tier : { 1, 2 })
 	{
 		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
-		// AS THE EIGHT-MODIFIER TEST ABOVE: 14 rows a Cataclysm, so at tier 1 the pool is Demonic's 14 and the Guide.
+		// AS THE TEST OF ITS MODIFIERS ABOVE: 14 rows a Cataclysm, so at tier 1 the pool is Demonic's 14 and the Guide.
 		AddRows(Run->ModifierPool, ECataclysmType::Demonic, TEXT("Demonic"), 14);
 		AddRows(Run->ModifierPool, ECataclysmType::Death, TEXT("Death"), 14);
 		AddRows(Run->ModifierPool, ECataclysmType::War, TEXT("War"), 14);
@@ -436,8 +443,7 @@ bool FCataclysmRiftsDemonicGuideTest::RunTest(const FString& Parameters)
 					Slotted.Add(Key);
 				}
 			}
-			TestEqual(TEXT("a Rift still carries eight different modifiers"), Slotted.Num(),
-					  UCataclysmDungeonModifierRules::RiftModifierCount);
+			TestEqual(TEXT("a Rift still carries two different modifiers a tier"), Slotted.Num(), 2 * Tier);
 			(Tier == 1 ? RiftsAtOne : RiftsAtTwo) += Slotted.Contains(Guide) ? 1 : 0;
 
 			if (Tier == 1)

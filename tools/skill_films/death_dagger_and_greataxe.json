@@ -1,0 +1,15 @@
+{"type": "Death", "file": "death_dagger_and_greataxe", "at_most": 30, "parts": [
+    {"weapon": "Dagger", "take": "basic", "says": "Dagger: basic attack", "mode": "after", "from": 0.1, "to": 1.9},
+    {"weapon": "Dagger", "take": "wraith_knife", "says": "Wraith Knife", "mode": "after", "from": 0.2, "to": 2.0},
+    {"weapon": "Dagger", "take": "gravepoint", "says": "Gravepoint, near", "mode": "close", "from": 0.45, "to": 1.05},
+    {"weapon": "Dagger", "take": "veilstep", "says": "Veilstep", "mode": "after", "from": 0.2, "to": 1.6},
+    {"weapon": "Dagger", "take": "grave_shroud", "says": "Grave Shroud", "mode": "after", "from": 0.2, "to": 2.6},
+    {"weapon": "Dagger", "take": "reaping_hour", "says": "Reaping Hour", "mode": "after", "from": 0.2, "to": 2.8},
+    {"weapon": "Greataxe", "take": "basic", "says": "Greataxe: basic attack", "mode": "after", "from": 0.1, "to": 2.0},
+    {"weapon": "Greataxe", "take": "grim_swath", "says": "Grim Swath", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Greataxe", "take": "death_rattle", "says": "Death Rattle", "mode": "after", "from": 0.2, "to": 3.4},
+    {"weapon": "Greataxe", "take": "shallow_graves", "says": "Shallow Graves", "mode": "after", "from": 0.2, "to": 2.9},
+    {"weapon": "Greataxe", "take": "exhume", "says": "Exhume", "mode": "after", "from": 0.2, "to": 3.0},
+    {"weapon": "Greataxe", "take": "open_grave", "says": "Open Grave", "mode": "after", "from": 0.2, "to": 2.9},
+    {"weapon": "Greataxe", "take": "pall_of_ending", "says": "Pall of Ending", "mode": "after", "from": 0.2, "to": 2.6}
+]}

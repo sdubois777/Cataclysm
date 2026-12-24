@@ -76,6 +76,11 @@ bool FCataclysmFollowerPaceBesideTest::RunTest(const FString&)
 															 /*bBurns=*/false, TEXT("Imp"))
 								   : nullptr;
 	ACataclysmEnemyController* Brain = BrainOf(Imp);
+	if (Imp)
+	{
+		// UP ALREADY: how it climbs out of the ground is no matter of this test.
+		Imp->StandsReady();
+	}
 	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: its imp with a brain"), Brain)
 		|| !TestEqual(TEXT("set-up: the player walks at 400"), SpeedOf(Player), 400.0f, 0.01f))
 	{
@@ -148,6 +153,11 @@ bool FCataclysmFollowerPaceEveryKindTest::RunTest(const FString&)
 	const FVector Right(-1.5f * M, -2.0f * M, 0.0f);
 	ACataclysmMinion* Summon =
 		Player ? ACataclysmMinion::Spawn(Player, Behind, /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Imp")) : nullptr;
+	if (Summon)
+	{
+		// UP ALREADY: how it climbs out of the ground is no matter of this test.
+		Summon->StandsReady();
+	}
 	ACataclysmImpCharacter* Thrall = World->SpawnActor<ACataclysmImpCharacter>(ACataclysmImpCharacter::StaticClass(), Left,
 																			  FRotator::ZeroRotator, Params);
 	ACataclysmBruteCharacter* Brute = World->SpawnActor<ACataclysmBruteCharacter>(
@@ -247,6 +257,8 @@ bool FCataclysmFollowerPaceLeadTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// UP ALREADY: how it climbs out of the ground is no matter of this test.
+	Imp->StandsReady();
 	const float PlayersWalk = SpeedOf(Player);
 	Walk(Player, 1.0, 0.0, PlayersWalk);
 

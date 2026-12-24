@@ -26,6 +26,7 @@
 #include "Misc/ScopeExit.h"
 #include "Templates/UniquePtr.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmVoidSkillFixture.h"
 
 /**
  * Projectile speed, a skill's range, and a gadget's attack range. Issue #1833,
@@ -702,6 +703,79 @@ bool FCataclysmPierceAllRowOnAFlyingSpellTest::RunTest(const FString&)
 	TestEqual(TEXT("and it goes off where it stopped, reaching the enemy beside the first"),
 			  After[3] - Line[3], OneHit, 0.01f);
 	return true;
+}
+
+/**
+ * A SPELL THAT LOOSES SHOT AFTER SHOT AT THE NEAREST ENEMY, with and without "Spells pierce through all enemies in their path".
+ * With it the first shot goes the skill's whole 12 m and strikes the enemies 3, 6 and 11 m ahead alike. Until 2026-12-23 it ended
+ * at the nearest. THE CONTROLS: the one 15 m ahead and the one 3 m beside the way are not struck, and without the row the
+ * nearest alone is.
+ */
+namespace CataclysmNearestPierceTest
+{
+	bool PiercesItsWholeRange(FAutomationTestBase& Test, const TCHAR* SkillRow)
+	{
+		using namespace CataclysmVoidLastSkillsTest;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		for (const bool bWithTheRow : {true, false})
+		{
+			const FVector Here = bWithTheRow ? FVector::ZeroVector : FVector(0.0f, 80.0f * LastVoidMetre, 0.0f);
+			const auto Ahead = [&Here](float Metres, float Beside = 0.0f)
+			{
+				return Here + FVector(Metres * LastVoidMetre, Beside * LastVoidMetre, 0.0f);
+			};
+			const TCHAR* const What = bWithTheRow ? TEXT("with the row") : TEXT("control, without it");
+			FLastVoidFighter User(World, Here);
+			FLastVoidCreature Nearest(World, Ahead(3.0f));
+			FLastVoidCreature Second(World, Ahead(6.0f));
+			FLastVoidCreature Third(World, Ahead(11.0f));
+			FLastVoidCreature TooFar(World, Ahead(15.0f));
+			FLastVoidCreature Beside(World, Ahead(6.0f, 3.0f));
+			UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(SkillRow);
+			if (!Test.TestNotNull(TEXT("set-up: the skill is granted"), Skill)
+				|| (bWithTheRow && !Test.TestEqual(TEXT("set-up: the row gives its line"),
+					WearVoidRow(User, TEXT("Positive_Spells_pierce_through_all_enemies_in_their_path")), 1)))
+			{
+				return false;
+			}
+			// THE FIRST SHOT ALONE: the clock is not run, so no other is loosed.
+			Test.TestTrue(FString::Printf(TEXT("%s: it is used"), What), User.UseAimedAt(Skill, Ahead(3.0f)));
+			Test.TestEqual(FString::Printf(TEXT("set-up: %s: one shot"), What), Skill->ThrowsMade, 1);
+			LastVoidFlyEveryShot(World);
+			const float Blow = Nearest.Lost();
+			Test.TestTrue(FString::Printf(TEXT("%s: the nearest is struck"), What), Blow > 0.0f);
+			Test.TestEqual(FString::Printf(TEXT("**%s: what the second loses**"), What), Second.Lost(), bWithTheRow ? Blow : 0.0f, 0.01f);
+			Test.TestEqual(FString::Printf(TEXT("**%s: what the one 11 m ahead loses**"), What), Third.Lost(),
+						   bWithTheRow ? Blow : 0.0f, 0.01f);
+			Test.TestEqual(FString::Printf(TEXT("%s: the one 15 m ahead loses nothing"), What), TooFar.Lost(), 0.0f, 0.01f);
+			Test.TestEqual(FString::Printf(TEXT("%s: nor does the one beside the way"), What), Beside.Lost(), 0.0f, 0.01f);
+		}
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPiercingShardRainTest,
+	"Cataclysm.ProjectileRange.AShardOfShardRainThatPiercesFliesTheSkillsWholeRange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPiercingShardRainTest::RunTest(const FString&)
+{
+	return CataclysmNearestPierceTest::PiercesItsWholeRange(*this, TEXT("Void_Staff_Special"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPiercingRestlessSpiritsTest,
+	"Cataclysm.ProjectileRange.ASpiritOfRestlessSpiritsThatPiercesFliesTheSkillsWholeRange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPiercingRestlessSpiritsTest::RunTest(const FString&)
+{
+	return CataclysmNearestPierceTest::PiercesItsWholeRange(*this, TEXT("Death_Wand_Special"));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPierceAllRowOnASpellBeamTest,

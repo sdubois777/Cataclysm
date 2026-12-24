@@ -106,7 +106,13 @@ namespace CataclysmWarVowsV5b2Test
 
 	ACataclysmMinion* WarVowsV5b2MachineAt(AActor* Player, const FVector& Where, const TCHAR* Type)
 	{
-		return ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, Type);
+		ACataclysmMinion* const Made = ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, Type);
+		if (Made)
+		{
+			// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+			Made->StandsReady();
+		}
+		return Made;
 	}
 
 	/** What one blow of `Machine` takes off a fresh creature at `Where`, far from every wire. */

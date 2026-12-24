@@ -28,7 +28,8 @@ enum class ECataclysmSubjugateRefusal : uint8
 	None,
 	/** No commander, no creature, or the commander asked to take itself. */
 	NothingToTake,
-	/** An actor that is not a character: ground, a projectile, terrain. */
+	/** An actor that is not a character: ground, a projectile, terrain, and what a rule sets down on a floor to be
+	 *  destroyed or escorted (`ACataclysmFloorSourceCharacter`, ruled 2026-12-23). */
 	NotACharacter,
 	/** Dead already: the blow killed it, or something before the blow did. */
 	Dead,

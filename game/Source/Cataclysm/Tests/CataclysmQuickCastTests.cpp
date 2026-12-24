@@ -183,7 +183,7 @@ bool FCataclysmQuickCastSiegeBoltLeavesAtHalfASecond::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	Sentinel_t* Sentinel = Spawn<Sentinel_t>(World, FVector::ZeroVector);
-	// THREE METRES OUT: inside the mortar's 3.48 metre minimum, so the bolt is what it chooses.
+	// THREE METRES OUT: inside the mortar's 3.70 metre minimum, so the bolt is what it chooses.
 	ACataclysmEnemyCharacter* Target = SpawnTarget(World, FVector(3.0f * M, 0.0f, 0.0f));
 	ACataclysmEnemyController* Brain = Sentinel ? Cast<ACataclysmEnemyController>(Sentinel->GetController()) : nullptr;
 	if (!TestNotNull(TEXT("a Sentinel"), Sentinel) || !TestNotNull(TEXT("something to shoot"), Target)

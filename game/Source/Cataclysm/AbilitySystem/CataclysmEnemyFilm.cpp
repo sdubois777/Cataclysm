@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Animation/AnimSequence.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -129,7 +130,7 @@ namespace CataclysmEnemyFilm
 		};
 	}
 
-	/** When the one of `backfires` dies. ITS BODY FALLS IN ANY OF ITS DEATHS: the one this effect belongs to is its own new body's. */
+	/** When the one of `backfires` dies, in the death this effect belongs to. A body without that death shows the effect alone. */
 	constexpr float BackfiresAtSeconds = 1.0f;
 
 	/** One phase of `cost` lasts this long, and its first second is not counted: what the last one drew is still there. */
@@ -701,7 +702,20 @@ namespace CataclysmEnemyFilm
 			{
 				if (One.IsValid())
 				{
-					FCataclysmEnemyVisuals::PlayDeath(*One, TEXT("Death_Backfires"));
+					const TObjectPtr<UAnimSequence>* const Backfires = One->DeathAnimations.FindByPredicate(
+						[](const TObjectPtr<UAnimSequence>& Clip) { return Clip && Clip->GetName().EndsWith(TEXT("Death_Backfires")); });
+					if (Backfires)
+					{
+						const TObjectPtr<UAnimSequence> Only = *Backfires;
+						for (TObjectPtr<UAnimSequence>& Clip : One->DeathAnimations)
+						{
+							Clip = Only;
+						}
+					}
+					else
+					{
+						FCataclysmEnemyVisuals::PlayDeath(*One, TEXT("Death_Backfires"));
+					}
 					One->HandleDeath();
 				}
 			}

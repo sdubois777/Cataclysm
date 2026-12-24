@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmPotions.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -17,6 +18,8 @@
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "Items/CataclysmMawGear.h"
+#include "Character/CataclysmBodyParts.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -28,13 +31,16 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmNexusSeal.h"
+#include "BatchedElements.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "SceneTypes.h"
 #include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmOffScreenArrow.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
@@ -79,6 +85,21 @@ namespace
 							 TConstArrayView<FVector2D> InOffsets)
 			: FCanvasTextStringViewItem(At, InText, InFont, Colour), Offsets(InOffsets)
 		{
+			BatchedElements = nullptr; // The engine sets it when it draws the first letter, and not before.
+		}
+
+		/**
+		 * Reserve room for this many corners, in all, in the buffer this text was drawn into. False when it was drawn into none,
+		 * being spaces alone. ONLY AFTER IT IS DRAWN: until then there is no buffer to ask.
+		 */
+		bool ReserveCorners(int32 Corners)
+		{
+			if (!BatchedElements)
+			{
+				return false;
+			}
+			BatchedElements->ReserveVertices(Corners);
+			return true;
 		}
 
 	protected:
@@ -178,6 +199,8 @@ void ACataclysmHUD::DrawHUD()
 		DrawOverheadBars(Overheads);
 	}
 
+	// ONE STRETCH OF TEXTS FROM HERE TO THE DAMAGE NUMBERS, with no box between them: see `FCataclysmTextStretch`.
+	LongStretch.Begin();
 	if (UCataclysmCombatOverlay::RarityNamesEnabled())
 	{
 		DrawRarityNames(Overheads);
@@ -190,6 +213,7 @@ void ACataclysmHUD::DrawHUD()
 	}
 
 	DrawDamageNumbers();
+	LongStretch.End();
 	DrawDropNames();
 	DrawFloorObjectNames();
 	{
@@ -207,6 +231,7 @@ void ACataclysmHUD::DrawHUD()
 		DrawSkillPoolNotice();
 		DrawDoubleWarning();
 		DrawTimedClock();
+		DrawTheHollowsSeals();
 
 		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 		DrawResumeHoldLine();
@@ -574,6 +599,14 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 	Around.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Around);
 
+	// THE ROOM FOR THE REST OF THE LONG STRETCH, once its first text has given it a buffer.
+	LongStretch.Count(Text);
+	const int32 Corners = LongStretch.CornersToReserve();
+	if (Corners > 0 && Around.ReserveCorners(Corners))
+	{
+		LongStretch.Reserved();
+	}
+
 	FCanvasTextStringViewItem Words(At, Text, Font, Colour);
 	Words.Scale = FVector2D(Sized, Sized);
 	Canvas->DrawItem(Words);
@@ -739,6 +772,42 @@ void ACataclysmHUD::DrawTimedClock()
 	{
 		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
 						TimedLootLineScale);
+	}
+}
+
+void ACataclysmHUD::DrawTheHollowsSeals()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	const FString Goal = Mode ? Mode->HollowGoalLine() : FString();
+	if (Canvas == nullptr || Goal.IsEmpty())
+	{
+		return;
+	}
+	// WHERE A TIMED DUNGEON'S CLOCK IS: a Hollow has none. How many seals are shut, under it a thin bar while one is neither
+	// open nor shut, and under that what to do.
+	const float Middle = Canvas->SizeX * 0.5f;
+	float Top = static_cast<float>(DrawTextCentred(Goal, FLinearColor::White, Middle, Canvas->SizeY * TimedClockTopShare,
+												   TimedLootLineScale).Max.Y);
+	if (const FCataclysmHollowSeal* Seal = Mode->HollowSealOnTheBar())
+	{
+		const float Width = Canvas->SizeX * 0.12f;
+		const float Height = FMath::Max(3.0f, Canvas->SizeY * 0.006f);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
+		DrawRect(FLinearColor(FColor::FromHex(ACataclysmHollowSeal::ShutHex)), Middle - Width * 0.5f, Top + Height,
+				 Width * Seal->Progress(), Height);
+		// A MARK WHERE EACH WAVE BUT THE FIRST COMES, dark once it has come.
+		for (int32 Wave = 1; Wave < FCataclysmHollowSeal::WavesASeal; ++Wave)
+		{
+			const float At = Middle - Width * 0.5f + Width * Wave / FCataclysmHollowSeal::WavesASeal;
+			DrawRect(Wave < Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
+					 Top + Height * 0.5f, 2.0f, Height * 2.0f);
+		}
+		Top += Height * 3.5f;
+	}
+	const FString Help = Mode->HollowHelpLine();
+	if (!Help.IsEmpty())
+	{
+		DrawTextCentred(Help, FLinearColor::White, Middle, Top, TimedLootLineScale);
 	}
 }
 
@@ -1097,6 +1166,40 @@ void ACataclysmHUD::DrawFloorMap()
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
 	}
 
+	// FUNEREAL PROCESSION'S COFFIN, issue #3025: its outline where it is now, so a player can choose to go after it.
+	FVector2D CoffinCell;
+	if (UCataclysmFloorMap::ProcessionToMark(*Mode, CoffinCell))
+	{
+		const FLinearColor CoffinColour = UCataclysmCombatOverlay::ColourFromHex(Map::ProcessionHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(CoffinCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ProcessionMarkerPxAt1080 * Scale;
+		FVector2D Corners[6];
+		Map::CoffinCorners(At, Size, Corners);
+		FVector2D Ends[12];
+		for (int32 Side = 0; Side < 6; ++Side)
+		{
+			Ends[Side * 2] = Corners[Side];
+			Ends[Side * 2 + 1] = Corners[(Side + 1) % 6];
+		}
+		Lines(MakeArrayView(Ends), CoffinColour);
+		EdgeChevron(At, bOnTheEdge, Size, CoffinColour);
+	}
+
+	// SUPPLY LINES' WAGON, its outline where it is now: the player must come back to it wherever they are.
+	FVector2D WagonCell;
+	if (UCataclysmFloorMap::SupplyWagonToMark(*Mode, WagonCell))
+	{
+		const FLinearColor WagonColour = UCataclysmCombatOverlay::ColourFromHex(Map::SupplyWagonHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(WagonCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::SupplyWagonMarkerPxAt1080 * Scale;
+		FVector2D Ends[24];
+		Map::WagonEnds(At, Size, Ends);
+		Lines(MakeArrayView(Ends), WagonColour);
+		EdgeChevron(At, bOnTheEdge, Size, WagonColour);
+	}
+
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
 	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are.
 	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))
@@ -1131,7 +1234,7 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
+	TArray<FCataclysmSkillBarSlot> Slots = UCataclysmSkillBar::Read(Pawn, /*bWithThePopupsFacts=*/false);
 	if (Slots.Num() == 0)
 	{
 		return;
@@ -1146,7 +1249,7 @@ void ACataclysmHUD::DrawSkillBar()
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
-		const FCataclysmSkillBarSlot& Box = Slots[Index];
+		FCataclysmSkillBarSlot& Box = Slots[Index];
 		const FVector2D At = UCataclysmSkillBar::BoxOriginFor(
 			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 
@@ -1154,11 +1257,27 @@ void ACataclysmHUD::DrawSkillBar()
 		// the health bars use and for the reason recorded on `DrawBar`: the
 		// contrast becomes a property of the box rather than of whatever the
 		// player happens to be standing on.
-		DrawRect(Edge, At.X - Px(BarBackingInsetPx), At.Y - Px(BarBackingInsetPx),
-				 Size + Px(BarBackingInsetPx) * 2.0f,
-				 Size + Px(BarBackingInsetPx) * 2.0f);
+		const float EdgeDeep = Box.bAuraOn
+			? (UCataclysmSkillBar::AuraBorderPx + UCataclysmSkillBar::AuraEdgePx) * Scale : Px(BarBackingInsetPx);
+		DrawRect(Edge, At.X - EdgeDeep, At.Y - EdgeDeep, Size + EdgeDeep * 2.0f, Size + EdgeDeep * 2.0f);
 
-		DrawRect(UCataclysmSkillBar::TintFor(Box), At.X, At.Y, Size, Size);
+		// THE SKILL'S PICTURE, or the plain box for a skill without one and while its picture loads: no frame waits for it.
+		const UTexture2D* const Picture =
+			Box.PicturePath.IsEmpty() ? nullptr : FCataclysmReadyAssets::Get<UTexture2D>(*Box.PicturePath);
+		if (Picture && Picture->GetResource())
+		{
+			FCanvasTileItem Tile(At, Picture->GetResource(), FVector2D(Size, Size), UCataclysmSkillBar::PictureTintFor(Box));
+			// THE ENGINE'S OWN GREY for a locked one: red, green and blue (1 + 2 + 4) made one brightness (16). It is the
+			// mode the texture editor shows a picture's channels with, and needs no material.
+			Tile.BlendMode = Box.bLocked ? static_cast<ESimpleElementBlendMode>(SE_BLEND_RGBA_MASK_START + 1 + 2 + 4 + 16)
+										 : SE_BLEND_Opaque;
+			Canvas->DrawItem(Tile);
+		}
+		else
+		{
+			Box.PicturePath.Reset();
+			DrawRect(UCataclysmSkillBar::TintFor(Box), At.X, At.Y, Size, Size);
+		}
 
 		// THE WAIT IS A DARK SWEEP THAT DRAINS FROM THE TOP, so the box uncovers
 		// itself as the wait runs down and a glance says how much is left without
@@ -1182,6 +1301,34 @@ void ACataclysmHUD::DrawSkillBar()
 			DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmExperienceBar::FillHex), At.X,
 					 At.Y + Size - UCataclysmSkillBar::LevelBarPx * Scale,
 					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx * Scale);
+		}
+
+		// AN AURA THAT IS ON: a border round its box and a glow over the picture's rim, under every word of the box. By real
+		// time, so it breathes while the game is paused too. 2026-12-24.
+		if (Box.bAuraOn)
+		{
+			for (const FCataclysmBoxGlowPart& Part :
+				 UCataclysmSkillBar::AuraBorderFor(At, Scale, Pawn->GetWorld()->GetRealTimeSeconds()))
+			{
+				const FVector2D Wide = Part.Where.GetSize();
+				DrawRect(Box.AuraColour.CopyWithNewOpacity(Part.Strength), Part.Where.Min.X, Part.Where.Min.Y, Wide.X, Wide.Y);
+			}
+		}
+
+		if (UCataclysmSkillBar::LockIsDrawn(Box))
+		{
+			const FCataclysmSkillBoxLock Lock = UCataclysmSkillBar::LockFor(At, Scale);
+			const auto Fill = [this](const FLinearColor& Colour, const FBox2D& Part)
+			{ DrawRect(Colour, Part.Min.X, Part.Min.Y, Part.GetSize().X, Part.GetSize().Y); };
+			for (const FBox2D& Part : Lock.Iron)
+			{
+				Fill(Edge, Part.ExpandBy(Scale));
+			}
+			for (const FBox2D& Part : Lock.Iron)
+			{
+				Fill(UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::LockIronHex), Part);
+			}
+			Fill(Edge, Lock.Hole);
 		}
 
 		// EVERY PIECE OF TEXT IN A MEASURED PLACE OF ITS OWN, 2026-12-16: the key along the top, the seconds left in
@@ -1593,7 +1740,8 @@ TArray<ACataclysmHUD::FOverhead> ACataclysmHUD::FindOverheads()
 			continue;
 		}
 
-		const FVector Anchor = Character->GetActorLocation()
+		// OVER THE BODY AS IT IS SEEN, which slides after a push has moved the enemy.
+		const FVector Anchor = FCataclysmBodySlide::SeenAt(*Character)
 			+ FVector(0.0f, 0.0f, UCataclysmCombatOverlay::AnchorHeightFor(Character));
 
 		// THE DEPTH IS THE PROJECTION'S OWN ANSWER and not a clamped one, since false is passed. The engine's own
@@ -1783,16 +1931,28 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 	Creatures.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 
 	FHitResult Hit;
-	if (!Player->GetHitResultUnderCursorForObjects(
-			Creatures, /*bTraceComplex=*/false, Hit))
+	const bool bCapsule = Player->GetHitResultUnderCursorForObjects(
+		Creatures, /*bTraceComplex=*/false, Hit);
+	AActor* Under = bCapsule ? Hit.GetActor() : nullptr;
+
+	// AND A BODY PART THAT IS NEARER THAN THAT CAPSULE. Issue #3032: the parts are in no physics scene, so the same ray
+	// asks them here, only as far as the capsule it met. The player's own are asked too, because they cover the creature
+	// behind them, as they always did. A minion covers it with its capsule alone.
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	FVector From;
+	FVector Toward;
+	UCataclysmBodyParts* Parts = UCataclysmBodyParts::In(GetWorld());
+	if (Parts && Player->GetMousePosition(MouseX, MouseY)
+		&& Player->DeprojectScreenPositionToWorld(MouseX, MouseY, From, Toward))
 	{
-		return nullptr;
+		Under = Parts->NearerOf(bCapsule ? Hit : FHitResult(), From, Toward, Player->HitResultTraceDistance);
 	}
 
 	// A MINION AND THE PLAYER ARE PAWNS TOO, and neither is described here: a
 	// minion has no rarity and no archetype, and the player's own health is on
 	// the frame already. The cast is what excludes them.
-	return Cast<ACataclysmEnemyCharacter>(Hit.GetActor());
+	return Cast<ACataclysmEnemyCharacter>(Under);
 }
 
 void ACataclysmHUD::DrawCreaturePanel()
@@ -2338,7 +2498,7 @@ void ACataclysmHUD::DrawFloorObjectNames()
 	for (ACataclysmFloorObject* Object : Nearby)
 	{
 		const FVector Screen = Project(
-			Object->GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmFloorObject::NameHeightCm),
+			Object->GetActorLocation() + FVector(0.0f, 0.0f, Object->NameHeight()),
 			/*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{

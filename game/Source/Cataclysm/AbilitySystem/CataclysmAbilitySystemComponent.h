@@ -47,6 +47,19 @@ class ACataclysmMinion;
 class ACataclysmDeviceWire;
 
 /**
+ * An eye a skill has opened, which looses bolts until it closes: Null Bolt's skill enchantment (VOI-WND-H-2, 2026-12-23). See
+ * `UCataclysmProjectileSkill::ProjectileOpensAnEyeSecondsStat`.
+ */
+struct FCataclysmOpenEye
+{
+	FVector At = FVector::ZeroVector;
+	double ClosesAtSeconds = 0.0;
+
+	/** How many bolts it has loosed. Read by tests. */
+	int32 Bolts = 0;
+};
+
+/**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
  * player stood back up after dying. Issue #1535.
  *
@@ -302,6 +315,19 @@ public:
 	 * `ACataclysmPlayerController::OnUnPossess`.
 	 */
 	void ForgetHeldSlotKeys();
+
+	/**
+	 * End every use that nothing is left to end (`EndAUseNothingWillEnd`): the skill of `Asked`, when that is valid, and every
+	 * skill whose whole run keeps others waiting. Asked as a key asks for a skill, the basic attack's included, so no player has
+	 * to take a weapon off to have a key back, whatever left the use open. 2026-12-24.
+	 */
+	void EndUsesNothingWillEnd(FGameplayAbilitySpecHandle Asked = FGameplayAbilitySpecHandle());
+
+	/** How many "PRESS UNANSWERED" lines this component has written. Read by tests. */
+	int32 PressesUnansweredCount() const
+	{
+		return PressesUnanswered;
+	}
 
 	/** How many "PRESS REFUSED" lines this component has written. Read by tests. */
 	int32 PressRefusalsSaidCount() const
@@ -1409,6 +1435,8 @@ public:
 		bool bWithoutTheBody = false;
 		/** Let go when the one before it in the list did not start: the later casts one row's kept stacks buy. */
 		bool bOnlyAfterTheOneBefore = false;
+		/** It makes the use before it a second time ("applies its effect twice"), which only its look reads. */
+		bool bRepeatsTheUse = false;
 		/** Told once whether it started: false when it refused itself, or when the blow it waited behind was given up. */
 		TFunction<void(bool bStarted)> Then;
 	};
@@ -1425,6 +1453,7 @@ public:
 	 * WITH NO BLOW WAITING IT STARTS HERE AND NOW: a use that lands at once, a character with no animation. A character that
 	 * cannot act is refused here and now, and not when the blow has landed.
 	 * A BLOW GIVEN UP TAKES WHAT WAITS BEHIND IT ALONG (`DropWhatFollowsTheUse`): a movement skill or a hit that ends the use.
+	 * A HELD USE IS WAITED FOR TOO, until it is let go (`UCataclysmSkillTemplate::HoldsItsBlowBack`).
 	 *
 	 * @return whether it started, or waits
 	 */
@@ -1689,12 +1718,18 @@ public:
 	/** The same, saying which of the three the stack does. The form above places `ArmourRemoved` or `DamageCut`. */
 	void ReceivePlacedStack(FName Key, float PercentPerStack, float WindowSeconds, int32 Cap, EPlacedStackKind Kind);
 
+	/** Make the stacks held under `Key` last `Seconds` longer, and say whether any stand. */
+	bool LengthenPlacedStack(FName Key, float Seconds);
+
 	/**
 	 * Take one row's placed stacks off this character at once, whatever their window has left; nothing when none is
 	 * held under `Key`. The War weapon skills' slice WS4b (issue #2972): a self buff takes back what it laid on its allies
 	 * at the cast when it ends, however it ends, as it takes back the damage modifier it laid beside them.
 	 */
 	void RemovePlacedStack(FName Key);
+
+	/** How many stacks one row has on this character now, by the key they were placed under; nought once its window is over. */
+	int32 PlacedStacksNow(FName Key) const;
 
 	/**
 	 * How much more armour this character has now from the `ArmourIncreased` stacks placed on it, in per cent, summed;
@@ -2817,6 +2852,9 @@ public:
 	 * again for these two on 2026-10-01: one radius, shared by both kinds.
 	 */
 	static constexpr float NearbyActionRadiusCm = 500.0f;
+
+	/** How wide the burst is drawn when an enemy pays all its damage over time at once, in cm: about its body. */
+	static constexpr float PaidAtOnceSeenCm = 150.0f;
 
 	/**
 	 * Raise `energy_shield_broken`: a blow has just taken the energy shield from
@@ -4182,24 +4220,13 @@ public:
 	bool IsMoving() const { return bMovedInLastSample; }
 
 	/**
-	 * The seconds of movement the bleed this character carries has ticked through. Issue #918, ruled 2026-10-31: a
-	 * bleed ticks only while its target moves and stops after `UCataclysmDebuffs::BleedMovingSecondsCap` seconds of
-	 * movement, counted as moving ticks times the tick's period, so the tick-frequency stat still works. Added to by
-	 * `UCataclysmVitalAttributeSet` at each moving tick; restarted by `UCataclysmSkillEffects::ApplyDamageOverTime`
-	 * whenever a bleed lands, a refresh of the running one included, since a character carries one bleed at a time.
-	 * Not added to by a tick of converted damage, which the gate exempts, and not restarted when a blow is converted:
-	 * converted damage runs beside that one bleed and holds no slot (issue #2275).
-	 */
-	float BleedMovingSeconds = 0.0f;
-
-	/**
 	 * The health the Necrosis this character carries has denied it so far, owed as damage. Issue #920, ruled by the
 	 * coordinating session 2026-10-31: a carrier of Necrosis is healed by nothing, and the total denied while the
 	 * Necrosis held is dealt over the 5 seconds after it ends, for any reason it ends. Added to by
 	 * `UCataclysmRegeneration::TopUp` in place of each heal of health it refuses; emptied by
 	 * `UCataclysmSkillEffects`' listener on the Necrosis's removal, which lays the total as damage over time unless the
 	 * carrier is dead. A Necrosis only replaced by a stronger one has not ended, and the total stays. One Necrosis at a
-	 * time, so the total belongs to the carrier, as `BleedMovingSeconds` does. Not written to a save.
+	 * time, so the total belongs to the carrier. Not written to a save.
 	 */
 	float NecrosisDeniedHealing = 0.0f;
 
@@ -5738,6 +5765,32 @@ public:
 	 */
 	void RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags);
 
+	/** Enemies this character has bound to one another: each takes `Percent` of what its hits deal to the others. */
+	struct FBoundTogether
+	{
+		TArray<TWeakObjectPtr<AActor>> Members;
+		double EndsAtSeconds = 0.0;
+		float Percent = 0.0f;
+		/** What the hit log calls the damage passed on. */
+		FName Named;
+	};
+
+	/**
+	 * Bind `Members` to one another for `Seconds`: Crack Together's skill enchantment, VOI-WHP-H-1, approved by the owner
+	 * 2026-12-23 (`UCataclysmStrikeSkill::StrikeBindsSecondsStat`). ONE BOND AN ENEMY, the newest. Nothing for fewer than two.
+	 */
+	void BindTogether(const TArray<AActor*>& Members, float Seconds, float Percent, FName Named);
+
+	/**
+	 * Deal those bound to `Struck` their share of a hit of this character's that dealt it `Damage`, a critical strike's
+	 * multiplier in it and the struck one's defences not: each meets its own. "DAMAGE PASSED ON IS NOT A HIT AND IS NOT PASSED ON
+	 * AGAIN" (`FCataclysmHitDelivery::NotAHit`). Called by `ACataclysmPlayerCharacter::OnSomethingWasHit`.
+	 */
+	void PassOnToTheBound(const AActor* Struck, float Damage);
+
+	/** The bonds that still hold. Read by tests. */
+	TArray<FBoundTogether> Bonds;
+
 	/**
 	 * Whether the attack in hand began at a full Fervour pool, for the condition `attack_at_full_fervour`. The War trees'
 	 * slice E1 (2026-11-27). Set by `UCataclysmSkillTemplate::BeginAttackOn` before anything that attack spends, and
@@ -6263,6 +6316,9 @@ public:
 		/** The effect the hex is on this character, and the world second it ends at (`NoteHexThatSplashesBurnTicks`). */
 		FGameplayTag HexTag;
 		double UntilSeconds = 0.0;
+
+		/** How far a splash reaches, in centimetres, with the area of effect the hex was laid with (2026-12-23). */
+		float WithinCm = 0.0f;
 	};
 
 	/**
@@ -6274,6 +6330,9 @@ public:
 
 	/** The hex above while it still holds: null once its time is up or its effect was taken off. */
 	const FSplashingHex* HexThatSplashesBurnTicks() const;
+
+	/** Make that hex splash for `Seconds` longer, when it is `Hexer`'s and one of `Curses`, whose effect was lengthened. */
+	void LengthenHexThatSplashesBurnTicks(const AActor* Hexer, const TArray<FGameplayTag>& Curses, float Seconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -6380,16 +6439,50 @@ public:
 	 * beside the Boss clock, where a blow has got through, on
 	 * `UCataclysmCombatEvents::AttackerOf`.
 	 *
-	 * @return whether this was the first blow of `Striker`'s to get through to
+	 * @param bAHit  whether it is a hit, as what sets off `Striker`'s on-hit rows is one: no tick and no blow returned
+	 *         (`FCataclysmHitDelivery::IsAHitOfItsDealer`). ONLY A HIT IS A FIRST HIT, ruled 2026-12-23 in place of the
+	 *         ruling of 2026-10-12 that a tick is one too. What is no hit is still written down as a blow that got through,
+	 *         for what asks whom `Striker` damaged a moment ago.
+	 *
+	 * @return whether this was the first HIT of `Striker`'s to get through to
 	 *         this character, which the hit's announcement carries as
 	 *         `FCataclysmHitNotice::bFirstFromAttacker`. Issue #1833 group E
 	 *         part 1: the record is written before the blow is announced, so
 	 *         by `hit_dealt` it already holds this blow.
 	 */
-	bool NoteStruckBy(const UAbilitySystemComponent* Striker, bool bCritical);
+	bool NoteStruckBy(const UAbilitySystemComponent* Striker, bool bCritical, bool bAHit = true);
 
-	/** Whether a blow of `Striker`'s has got through to this character. */
-	bool WasStruckBy(const UAbilitySystemComponent* Striker) const;
+	/** Whether a hit of `Striker`'s has got through to this character: the first hit on it is used up. */
+	bool WasHitBy(const UAbilitySystemComponent* Striker) const;
+
+	/**
+	 * While one lives, a blow of `Dealer`'s is being priced, and `Dealer` knows whether that blow is a hit. A row about "your
+	 * first hit against each enemy" gives a blow that is no hit nothing: a tick never uses the first hit up, so without this
+	 * every tick on an enemy never hit would have had the first hit's bonus. Asked by `WithTargetState`. 2026-12-23.
+	 */
+	struct CATACLYSM_API FPricingABlow
+	{
+		FPricingABlow(UCataclysmAbilitySystemComponent* InDealer, bool bAHit) : Dealer(InDealer)
+		{
+			if (Dealer)
+			{
+				bWas = Dealer->bBlowInHandIsNoHit;
+				Dealer->bBlowInHandIsNoHit = !bAHit;
+			}
+		}
+		~FPricingABlow()
+		{
+			if (Dealer)
+			{
+				Dealer->bBlowInHandIsNoHit = bWas;
+			}
+		}
+		UE_NONCOPYABLE(FPricingABlow);
+
+	private:
+		UCataclysmAbilitySystemComponent* Dealer = nullptr;
+		bool bWas = false;
+	};
 
 	/**
 	 * This character set off `Trap`, a skill trap of the player whose ability system is `TrapsPlayer`, for the
@@ -6639,7 +6732,7 @@ public:
 	 * in seconds, or -1 if none has. Issue #1515, Set Upon and Set the Pack On:
 	 * "enemies you have damaged in the last 2 seconds".
 	 *
-	 * THE RECORD `WasStruckBy` READS, WITH THE TIME KEPT, rather than a second
+	 * THE RECORD `NoteStruckBy` WRITES FOR EVERY BLOW, WITH THE TIME KEPT, rather than a second
 	 * record beside it, ruled on 2026-09-23 under the owner's delegation: one
 	 * record means "struck by you" and "damaged by you" cannot disagree about
 	 * one blow. Each striker's entry is overwritten by its next blow, and the
@@ -6656,13 +6749,12 @@ public:
 	 * A SECOND RECORD BESIDE `StruckBy`, WRITTEN ONCE. `StruckBy` holds each
 	 * striker's most recent blow and is overwritten by the next, so the time of
 	 * the first cannot be read from it. `NoteStruckBy` writes this one only on
-	 * the call that returns true, so the two cannot disagree about which blow
-	 * was the first: what does not write `StruckBy` does not write this.
+	 * the call that returns true.
 	 *
-	 * SO A TICK STARTS IT, and a blow that is a row's answer to an event or the
-	 * consequence of a death does not, exactly as for `WasStruckBy`. Cleared
-	 * where `StruckBy` is cleared, on revival, and nowhere else: leaving combat
-	 * does not clear it.
+	 * SO ONLY A HIT STARTS IT, as it alone uses the first hit up (`WasHitBy`): no
+	 * tick, no blow returned, no row's answer to an event and no consequence of a
+	 * death. Cleared where `StruckBy` is cleared, on revival, and nowhere else:
+	 * leaving combat does not clear it.
 	 *
 	 * READ BY `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` ON THE
 	 * CHARACTER THAT THREW A BLOW, asked about the character taking it, into
@@ -6743,9 +6835,8 @@ public:
 	 * A TIME STANDS WHILE THE STRIKER HAS BEEN IN COMBAT WITHOUT A BREAK SINCE
 	 * IT WAS WRITTEN: the striker is in combat now, and the time is not older
 	 * than the start of that combat. `NoteStruckBy` writes the time when none
-	 * stands, and leaves a standing one alone. So it is written by the blows
-	 * that write the other two records: a tick writes it, and a row's answer to
-	 * an event and the consequence of a death do not.
+	 * stands, and leaves a standing one alone. ONLY A HIT WRITES IT, as only a
+	 * hit writes `FirstStruckBy` (2026-12-23).
 	 *
 	 * NOTHING IS CLEARED WHEN THE STRIKER'S COMBAT LAPSES. The time stops
 	 * standing at that moment and is overwritten by the striker's next blow to
@@ -7106,6 +7197,12 @@ public:
 
 	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
 	FCataclysmEnemyMoveState EnemyMoves;
+
+	/** The skill that holds this creature under the floor, while it does. See `UCataclysmMovementSkill::BlinkHeldUnderSecondsStat`. */
+	TWeakObjectPtr<const UObject> HeldUnderTheFloorBy;
+
+	/** The eyes this character has open, the oldest first. Kept by `UCataclysmProjectileSkill::OpenAnEyeAt`. */
+	TArray<TSharedPtr<FCataclysmOpenEye>> OpenEyes;
 
 	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
 	FCataclysmMadnessState Madness;
@@ -7511,6 +7608,12 @@ public:
 
 	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
 	void ForgetTheSavedPress();
+
+	/**
+	 * Save the press of `Handle` made just now as if it had to wait, in place of any saved before it: a press that ended the use before it
+	 * and begins the next.
+	 */
+	void SaveTheLatestPress(const FGameplayAbilitySpecHandle& Handle);
 
 	/**
 	 * Whether the saved press's skill is still inside the delay between two uses of a skill with charges
@@ -8148,6 +8251,20 @@ public:
 	float PendingKillingBlowExplosionSharePercent = 0.0f;
 
 	/**
+	 * How far that explosion reaches, in centimetres, the furthest any row that asked gives; read once and cleared.
+	 * `UCataclysmSkillEffects::KillingBlowExplosionRadiusCm`, with the area of effect of the skill the row names (Thrown
+	 * Axe, 2026-12-23); the row for every trap names no single skill and keeps the 4 metres.
+	 */
+	float TakePendingKillingBlowExplosionRadiusCm()
+	{
+		const float Was = PendingKillingBlowExplosionRadiusCm;
+		PendingKillingBlowExplosionRadiusCm = 0.0f;
+		return Was;
+	}
+
+	float PendingKillingBlowExplosionRadiusCm = 0.0f;
+
+	/**
 	 * TRAPS LAYER 5, the player's other traps. Ruled 2026-10-22 by the coordinating session (H1 to H11), and H5 (b) by the
 	 * owner: "Chain the group (Recommended)" — "Every trap in a connected group within range goes off, each at most once.
 	 * Each counts as triggered, so it slows its own enemy and adds a damage stack. Needs a small queue in the code."
@@ -8355,6 +8472,16 @@ protected:
 	 * `ForgetHeldSlotKeys`. Not replicated; local input only.
 	 */
 	TSet<FGameplayTag> SlotKeysRefusalSaid;
+
+	/**
+	 * End a use that nothing is left to end (`UCataclysmSkillTemplate::NothingWillEndThisUse`), or put right a skill counted
+	 * as running that does not run, and say so in the log. True when it did. AN ERROR IN A TEST, so the run fails and names the
+	 * skill; a warning in play, where the press that found it then starts the skill.
+	 */
+	bool EndAUseNothingWillEnd(FGameplayAbilitySpecHandle Handle);
+
+	/** Every "PRESS UNANSWERED" line written. See `PressesUnansweredCount`. */
+	int32 PressesUnanswered = 0;
 
 	/** Every "PRESS REFUSED" line written. See `PressRefusalsSaidCount`. */
 	int32 PressRefusalsSaid = 0;
@@ -8854,15 +8981,23 @@ protected:
 		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
 		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
+		/** For an `echo_hit_later`: the skill whose blow it is, so that the second one is seen as the first was. */
+		TWeakObjectPtr<const class UCataclysmSkillTemplate> SeenAs;
+		/** How far from where its target was last seen alive it finds another when that one has died, in centimetres: nought for
+		 *  one that is then dropped. Hollow Edge's skill enchantment, VOI-DAG-P-1, 2026-12-23. */
+		float PassesOnWithinCm = 0.0f;
+		FVector LastSeenAt = FVector::ZeroVector;
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
 
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
-							 const FGameplayTagContainer* EventTags);
+							 const FGameplayTagContainer* EventTags, const class UCataclysmSkillTemplate* SeenAs = nullptr,
+							 float PassesOnWithinCm = 0.0f);
 
-	/** Strike every echo whose time has come; drop those whose target is gone or dead. Run by `StepTimedGrants`. */
+	/** Strike every echo whose time has come; drop those whose target is gone or dead, unless a row passes them on to the
+	 *  nearest living enemy. Run by `StepTimedGrants`. */
 	void StrikeDueEchoes();
 
 	/**
@@ -9411,11 +9546,14 @@ protected:
 	TSet<TWeakObjectPtr<const UAbilitySystemComponent>> CriticallyStruckBy;
 
 	/**
-	 * When each striker's FIRST blow got through to this character, in world
+	 * When each striker's FIRST HIT got through to this character, in world
 	 * seconds. Ruled 2026-10-12. Written once a striker by `NoteStruckBy`, never
 	 * overwritten, and cleared with `StruckBy`. See `SecondsSinceFirstStruckBy`.
 	 */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> FirstStruckBy;
+
+	/** See `FPricingABlow`. */
+	bool bBlowInHandIsNoHit = false;
 
 	/** A triggering of a skill trap: the trap, and which of its triggerings, counted from one. */
 	struct FTrapTriggering

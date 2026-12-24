@@ -102,9 +102,14 @@ public class Cataclysm : ModuleRules
 			"Niagara",
 
 			// The Death boss's graveyard test reads the steps mesh's vertex positions from its mesh description, which
-			// the editor keeps whatever the renderer. Only that test names a mesh description type, inside
-			// WITH_EDITORONLY_DATA, and no header in this module does, so it is private for Niagara's reason above.
+			// the editor keeps whatever the renderer. That test names a mesh description type inside
+			// WITH_EDITORONLY_DATA, and the grey models of the Void's town and War's field are made of one; no header
+			// in this module does, so it is private for Niagara's reason above.
 			"MeshDescription",
+
+			// Those grey models are made in code when the first such floor is built (`ACataclysmOpenGround`), through the
+			// engine's own mesh description of a static mesh, which this module names. Private: no header here does.
+			"StaticMeshDescription",
 
 			// Two things built from triangles in code, both with the engine's own plugin, which is enabled by
 			// default, so the project file does not list it. Private for Niagara's reason above: both headers only
@@ -122,6 +127,13 @@ public class Cataclysm : ModuleRules
 			// not list it. The include paths did not change. Private for Niagara's reason above: only .cpp files
 			// include them.
 			"CascadeRuntime",
+
+			// A character's body parts, asked by a search with the engine's own shape tests: `CataclysmBodyParts`, issue
+			// #3032. Private for Niagara's reason above: its header names no type of them. ChaosCore holds the boxes that the
+			// shapes are made of; without it the editor's build compiles and does not link.
+			"Chaos",
+			"ChaosCore",
+			"PhysicsCore",
 		});
 	}
 }

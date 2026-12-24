@@ -1488,6 +1488,106 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A character saved on floor 11 of a Hollow of 20 floors, as every run saved before 2026-12-23 holds one, comes back on
+ * floor 3 of its four: none of the saved floor's creatures, the items that lay there at the entrance, and the next write
+ * holds the new floor. THE CONTROL: a Hollow of four floors saved on floor 2 comes back on floor 2 where it was saved.
+ * Prints "HOLLOW LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadOldHollowTest,
+	"Cataclysm.SaveLoad.AWalkSavedInAHollowOfTwentyFloorsGoesOnAtTheMatchingFloorOfFour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadOldHollowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	auto MakeItAHollow = [](int32 Floors, int32 MadeWith) -> TFunction<bool(FDungeonScene&)>
+	{
+		return [Floors, MadeWith](FDungeonScene& Scene)
+		{
+			UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+			FCataclysmDungeon* Dungeon = Run == nullptr ? nullptr : Run->Dungeons.FindByPredicate(
+				[&Scene](const FCataclysmDungeon& One) { return One.DungeonId == Scene.Mode->EmpireDungeonId; });
+			if (Dungeon == nullptr || !Run->Clock->SetFloors(Dungeon->DungeonId, Floors))
+			{
+				return false;
+			}
+			Dungeon->Type = ECataclysmDungeonType::Quest;
+			Dungeon->SubType = ECataclysmDungeonSubType::Hollow;
+			Dungeon->Cataclysm = ECataclysmType::Void;
+			Dungeon->Floors = Floors;
+			Dungeon->HollowFrom = MadeWith;
+			// AND A GOLD PILE OF 77 ON THE FLOOR, which the load must find again.
+			FCataclysmSavedGroundItem Pile;
+			Pile.Gold = 77;
+			Pile.Location = Scene.Base.Character->GetActorLocation();
+			return FCataclysmSaveApply::GroundItemInto(*Scene.Base.World, Pile) != nullptr;
+		};
+	};
+
+	for (const bool bOld : { false, true })
+	{
+		FSavedInADungeon Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/bOld ? 11 : 2, Saved,
+							ECataclysmType::None, bOld ? MakeItAHollow(20, 26) : MakeItAHollow(4, 0)))
+		{
+			return false;
+		}
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																				 Saved.CharacterId);
+		const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+		const FCataclysmDungeon* Dungeon = Run ? Run->FindDungeon(Saved.DungeonId) : nullptr;
+		if (!TestNotNull(TEXT("the Hollow is on the loaded map"), Dungeon))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("HOLLOW LOAD: %s: %s (%s), floor %d of %d, %d restored, on another "
+									 "floor %s, put where saved %s"),
+								bOld ? TEXT("saved on floor 11 of 20") : TEXT("control, saved on floor 2 of 4"),
+								FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Scene.Mode->FloorNumber,
+								Dungeon->Floors, Report.CreaturesRestored,
+								Report.bStartedOnAHollowsNewFloor ? TEXT("yes") : TEXT("no"),
+								Report.bPutWhereSaved ? TEXT("yes") : TEXT("no")));
+		TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
+		TestTrue(TEXT("the walk was resumed"), Report.bResumedAWalk);
+		TestEqual(TEXT("the Hollow has four floors"), Dungeon->Floors, 4);
+		if (bOld)
+		{
+			TestTrue(TEXT("**the load says it is another floor**"), Report.bStartedOnAHollowsNewFloor);
+			TestEqual(TEXT("**floor 3**"), Scene.Mode->FloorNumber, 3);
+			TestEqual(TEXT("and none of the saved creatures"), Report.CreaturesRestored, 0);
+			TestFalse(TEXT("and the character is not put where it stood"), Report.bPutWhereSaved);
+			int32 PilesAtTheEntrance = 0;
+			for (TActorIterator<ACataclysmDroppedItem> It(Scene.Base.World); It; ++It)
+			{
+				PilesAtTheEntrance += It->Gold == 77 && Scene.Mode->CurrentFloor
+					&& FVector::Dist2D(It->GetActorLocation(), Scene.Mode->CurrentFloor->EntranceWorld()) < 1000.0f ? 1 : 0;
+			}
+			TestEqual(TEXT("**the gold pile lies at the entrance**"), PilesAtTheEntrance, 1);
+		}
+		else
+		{
+			TestFalse(TEXT("CONTROL: it is the saved floor"), Report.bStartedOnAHollowsNewFloor);
+			TestEqual(TEXT("CONTROL: floor 2"), Scene.Mode->FloorNumber, 2);
+			TestEqual(TEXT("CONTROL: with its creatures"), Report.CreaturesRestored, Saved.CreaturesSaved);
+			TestTrue(TEXT("CONTROL: and the character where it stood"), Report.bPutWhereSaved);
+		}
+	}
+	return true;
+}
+
 namespace CataclysmSaveLoadTest
 {
 	/**
@@ -5627,7 +5727,8 @@ bool FCataclysmSaveLoadCoreTest::RunTest(const FString&)
 
 /**
  * A Rift's altar felled stays fallen after a load, and the stairs it sealed stay open. Issue #51 slice B1, run record
- * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite; its floor 1's one
+ * version 19. A Rift four floors deep, as the owner made one: a Quest dungeon Demonic sent, Elite as every Rift was
+ * until issue #3028, so this is also a Rift from before it, which stays as it was saved; its floor 1's one
  * altar is felled and the run saved. THE LOAD REBUILDS THE FLOOR, WHICH PLACES THE ALTAR AGAIN, and the saved rule state
  * fells it again: CONTROL, the rebuilt floor did place one, so its absence is the save's doing and not a floor that
  * placed none. Prints "LOAD RIFT ALTAR".
@@ -5659,7 +5760,7 @@ bool FCataclysmSaveLoadRiftAltarTest::RunTest(const FString&)
 		Saved.CharacterId = FGuid::NewGuid();
 		Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName, Scene.Mode->FloorNumber);
 		const int32 DungeonId = PlaceADungeonCarrying(*this, Scene, {});
-		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons are.
+		// A RIFT, FOUR FLOORS DEEP: a Quest dungeon Demonic sent, Elite as its Quest dungeons were until issue #3028.
 		if (UCataclysmEmpireRun* Run = Scene.Base.Instance->GetOrBeginEmpireRun())
 		{
 			for (FCataclysmDungeon& Dungeon : Run->Dungeons)
@@ -11558,13 +11659,8 @@ namespace CataclysmFirstSurgeTest
 			Test.TestEqual(Name + TEXT("'s timer is still full"), Run.Clock->DaysUntilResolveFor(Dungeon.DungeonId),
 						   Dungeon.ResolveDays, 0.0001f);
 			Test.TestEqual(Name + TEXT(" arrived on day 0"), Dungeon.SpawnedDay, 0);
-			// A RIFT CARRIES EIGHT WHATEVER THE TIER, since issue #51 slice B2: a new character's Cataclysms are drawn
-			// by the clock, so its opening wave can hold a Quest dungeon Demonic sent.
-			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type, or a Rift's eight"),
-						   SlotModifiersOf(Dungeon),
-						   Dungeon.IsARift() ? UCataclysmDungeonModifierRules::RiftModifierCount
-											 : UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier,
-																						 Dungeon.SubType));
+			Test.TestEqual(Name + TEXT(" carries its tier's modifiers for its sub-type"), SlotModifiersOf(Dungeon),
+						   UCataclysmDungeonModifierRules::CountFor(Run.DifficultyTier, Dungeon.SubType));
 			const FString SubType = UCataclysmSurgeScheduler::SubTypeName(Dungeon.SubType);
 			Parts.Add(FString::Printf(TEXT("%d %s%s%s %d floors %d modifiers"), Dungeon.DungeonId,
 									  *UCataclysmSurgeScheduler::KindName(Dungeon.Type),
@@ -11836,8 +11932,8 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 		return false;
 	}
 	// WHAT CAME BACK, READ BEFORE ANYTHING IS ASKED OF IT OR ANY DAY PASSES -- the dungeons too, copied whole. UNTIL
-	// ISSUE #2733 SLICE 2 THE DUNGEONS WERE READ AFTER THE FIRST DAY BELOW, and a Hollow loses a floor a day
-	// (`HollowFloorsLostPerDay`), so the test failed whenever the new character's run, seeded from the clock, drew a
+	// ISSUE #2733 SLICE 2 THE DUNGEONS WERE READ AFTER THE FIRST DAY BELOW, and a Hollow lost a floor a day
+	// (until 2026-12-23), so the test failed whenever the new character's run, seeded from the clock, drew a
 	// Hollow into its opening wave: window capital-w1, 2026-11-17, "dungeon 5 as deep: expected 23, was 22".
 	const TArray<FCataclysmDungeon> LoadedDungeons = Run->Dungeons;
 	const int32 LoadedDay = Run->Day();
@@ -14428,6 +14524,7 @@ bool FCataclysmMinionsComeBackTest::RunTest(const FString&)
 	TestEqual(TEXT("the turret has the maximum and health it had"), MinionFigures(*Turret), Kept.TurretFigures);
 	TestEqual(TEXT("the imp has the maximum and health it had"), MinionFigures(*Imp), Kept.ImpFigures);
 	TestEqual(TEXT("the turret still never expires"), Turret->GetLifeSpan(), 0.0f, 0.001f);
+	TestFalse(TEXT("and it does not unfold a second time before it shoots"), Turret->IsStillRising());
 	TestEqual(TEXT("the imp has the 12 seconds it had left, not a fresh 30"), Imp->GetLifeSpan(), Kept.ImpLifeLeft, 0.1f);
 	TestEqual(TEXT("the trap has the time it had left"), Trap->GetLifeSpan(), Kept.TrapLifeLeft, 0.1f);
 	TestEqual(TEXT("the trap is still the Special slot's"), static_cast<int32>(Trap->SkillTrapSlot),
@@ -15076,6 +15173,90 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 	TestFalse(TEXT("and does not go off at that enemy again"), bStaysWentOffAgain);
 	TestTrue(TEXT("CONTROL: the other goes off as well"), bOnceWentOff);
 	TestFalse(TEXT("CONTROL: and is used up"), bOnceStands);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornTrapLoadTest,
+	"Cataclysm.SaveLoad.ATrapThePlayerWearsIsWornAgainAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * SNARE LINE WORN AT THE BELT (its skill enchantment, WAR-WHP-S-2) IS WORN AGAIN AFTER A LOAD, by the player who is loaded.
+ * Two of its traps are written and read back, one worn with 3 seconds and one that stands on the floor, and the player is
+ * 5 m from where they were by then. The worn one is on the player at the height it was kept at, and is not used up by the
+ * enemy 2 m from the player; CONTROL, the other is where it stood, and nobody wears it.
+ */
+bool FCataclysmWornTrapLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	FCataclysmWeaponSkill SnareLine;
+	if (!TestTrue(TEXT("set-up: Snare Line's row"),
+				  UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(),
+													 FName(TEXT("War_Whip_Special")), SnareLine)))
+	{
+		return false;
+	}
+	const FVector Before = Scene.Character->GetActorLocation();
+	const FVector OnTheFloor = Before + FVector(-1500.0f, 0.0f, 0.0f);
+	ACataclysmMinion* Worn = ACataclysmMinion::PlaceRowTrap(Scene.Character, SnareLine, Before + FVector(0.0f, 0.0f, 30.0f));
+	ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Scene.Character, SnareLine, OnTheFloor);
+	if (!TestNotNull(TEXT("set-up: a trap to wear"), Worn) || !TestNotNull(TEXT("set-up: and one to stand"), Placed))
+	{
+		return false;
+	}
+	Worn->WearOn(Scene.Character, 3.0f);
+	const float Height = Worn->WornHeightAboveWearerCm;
+	TestTrue(TEXT("set-up: it is worn"), Worn->IsWorn());
+	const FVector Stood = Placed->GetActorLocation();
+	const FCataclysmSavedMinion WornSaved = FCataclysmSaveGather::MinionFrom(*Worn);
+	const FCataclysmSavedMinion PlacedSaved = FCataclysmSaveGather::MinionFrom(*Placed);
+	TestEqual(TEXT("the file says it is worn"), WornSaved.SkillTrapWornRearmSeconds, 3.0f, 0.001f);
+	TestEqual(TEXT("control: and not of the other"), PlacedSaved.SkillTrapWornRearmSeconds, 0.0f);
+	Worn->Destroy();
+	Placed->Destroy();
+
+	Scene.Character->SetActorLocation(Before + FVector(500.0f, 0.0f, 0.0f), /*bSweep=*/false, nullptr,
+									  ETeleportType::TeleportPhysics);
+	ACataclysmMinion* Back = FCataclysmSaveApply::MinionInto(*Scene.World, WornSaved, *Scene.Character);
+	ACataclysmMinion* Other = FCataclysmSaveApply::MinionInto(*Scene.World, PlacedSaved, *Scene.Character);
+	if (!TestNotNull(TEXT("the worn trap came back"), Back) || !TestNotNull(TEXT("control: and the other"), Other))
+	{
+		return false;
+	}
+	TestTrue(TEXT("THE PLAYER WEARS IT"), Back->IsWorn() && Back->WornBy.Get() == Scene.Character);
+	TestTrue(TEXT("AND IT IS ON THE PLAYER, at the height it was kept at"),
+			 Back->GetActorLocation().Equals(Scene.Character->GetActorLocation() + FVector(0.0f, 0.0f, Height), 1.0f));
+	TestFalse(TEXT("control: nobody wears the other"), Other->IsWorn());
+	TestTrue(TEXT("control: which is where it stood"), FVector::Dist2D(Other->GetActorLocation(), Stood) < 1.0f);
+
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmEnemyCharacter::StaticClass(), Scene.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f),
+		FRotator::ZeroRotator, Always);
+	if (!TestNotNull(TEXT("set-up: an enemy 2 m from the player"), Enemy))
+	{
+		return false;
+	}
+	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Enemy->SetHealth(100000.0f);
+	Back->BeginSkillTrapArming(0.0f);
+	TestTrue(TEXT("armed, it goes off at that enemy"), Back->StepSkillTrap());
+	TestFalse(TEXT("AND IS NOT USED UP"), Back->IsActorBeingDestroyed());
 	return true;
 }
 

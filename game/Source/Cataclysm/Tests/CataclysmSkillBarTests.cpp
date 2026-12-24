@@ -1845,7 +1845,7 @@ bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
 {
 	// THE MAP'S SQUARE, AND HOW FAR OUTSIDE IT A MARK HELD ON ITS EDGE DRAWS ITS CHEVRON: `DrawFloorMap`'s EdgeChevron
 	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the display's scale,
-	// for the stairs, what holds them and Legendary drops: `UCataclysmFloorMap::EdgeMarkReachPx`. A Python check holds
+	// for the stairs, what holds them, the coffin and Legendary drops: `UCataclysmFloorMap::EdgeMarkReachPx`. A Python check holds
 	// that expression.
 	//
 	// AT EVERY SCREEN HEIGHT CHECKED AND AT INTERFACE SIZES OF 100%, 130% AND 150%, the heads-up display scaling's second
@@ -1907,6 +1907,87 @@ bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
 							  Line.Box().Intersect(MapAndMarks));
 				}
 			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarPictureStatesTest,
+	"Cataclysm.SkillBar.ASkillsPictureShowsWhetherItIsLockedOrCannotBePaidFor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarPictureStatesTest::RunTest(const FString& Parameters)
+{
+	using Bar = UCataclysmSkillBar;
+	FCataclysmSkillBarSlot Ready;
+	Ready.bFilled = true;
+	Ready.PicturePath = TEXT("/Game/Any.Any");
+	FCataclysmSkillBarSlot Broke = Ready;
+	Broke.bAffordable = false;
+	FCataclysmSkillBarSlot Locked = Ready;
+	Locked.bLocked = true;
+	FCataclysmSkillBarSlot Both = Broke;
+	Both.bLocked = true;
+
+	TestTrue(TEXT("a ready skill's picture is drawn as it is"), Bar::PictureTintFor(Ready).Equals(FLinearColor::White));
+
+	// AS BRIGHT AS SEEN: the canvas multiplies this one in linear light, so what is seen is the hexadecimal colour itself.
+	const FColor Seen = Bar::PictureTintFor(Broke).ToFColor(/*bSRGB=*/true);
+	const float Brightness = (0.2126f * Seen.R + 0.7152f * Seen.G + 0.0722f * Seen.B) / 255.0f;
+	TestTrue(FString::Printf(TEXT("one that cannot be paid for is half as bright (%.2f)"), Brightness),
+			 Brightness > 0.45f && Brightness < 0.55f);
+	TestTrue(TEXT("and blue"), Seen.B > Seen.G && Seen.G > Seen.R);
+
+	TestTrue(TEXT("a locked one is at a third"), Bar::PictureTintFor(Locked).Equals(FLinearColor(1.f / 3, 1.f / 3, 1.f / 3)));
+	TestTrue(TEXT("whether it could be paid for or not"), Bar::PictureTintFor(Both).Equals(Bar::PictureTintFor(Locked)));
+	TestTrue(TEXT("with a lock on it"), Bar::LockIsDrawn(Locked) && Bar::LockIsDrawn(Both));
+	TestFalse(TEXT("which no other has"), Bar::LockIsDrawn(Ready) || Bar::LockIsDrawn(Broke));
+
+	// A SKILL WITHOUT A PICTURE LOOKS AS IT DID: no lock, and its name under its box.
+	FCataclysmSkillBarSlot Plain = Locked;
+	Plain.PicturePath.Reset();
+	TestFalse(TEXT("a skill without a picture has no lock"), Bar::LockIsDrawn(Plain));
+	TestTrue(TEXT("and its name under its box"), Bar::NameIsWritten(Plain));
+	TestFalse(TEXT("one with a picture has its name in the pop-up"), Bar::NameIsWritten(Ready));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarLockPlaceTest,
+	"Cataclysm.SkillBar.TheLockOnAPictureCoversNoTextAtAnyInterfaceSize",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarLockPlaceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	FCataclysmSkillBarSlot Box = FullestBox(TEXT("Space"), TEXT("Devastating Cleave"));
+	Box.PicturePath = TEXT("/Game/Any.Any");
+	const FVector2D Origin(100.0, 200.0);
+	TestTrue(TEXT("control: the level is written while the skill is not locked"),
+			 UCataclysmSkillBar::BoxTextFor(Box, Origin, Measure).Level.IsShown());
+	Box.bLocked = true;
+	for (const float Scale : {0.75f, 1.0f, 1.25f, 1.5f, 2.0f})
+	{
+		const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(Box, Origin, Measure, Scale);
+		TestFalse(FString::Printf(TEXT("at %.2f the lock stands in the level's place"), Scale), Text.Level.IsShown());
+		const FCataclysmSkillBoxLock Lock = UCataclysmSkillBar::LockFor(Origin, Scale);
+		const FBox2D Whole(Origin, Origin + FVector2D(1.0, 1.0) * UCataclysmSkillBar::BoxSizePx * Scale);
+		FBox2D Iron(ForceInit);
+		for (const FBox2D& Part : Lock.Iron)
+		{
+			Iron += Part;
+		}
+		TestTrue(FString::Printf(TEXT("at %.2f the hole is in the lock"), Scale), Iron.IsInside(Lock.Hole));
+		// WITH THE DARK EDGE the display draws round it.
+		Iron = Iron.ExpandBy(Scale);
+		TestTrue(FString::Printf(TEXT("at %.2f the lock is on the box, above the level bar"), Scale),
+				 Whole.IsInside(Iron) && Iron.Max.Y <= Whole.Max.Y - UCataclysmSkillBar::LevelBarPx * Scale);
+		for (const FCataclysmPlacedText* Piece : {&Text.Key, &Text.Wait, &Text.Uses})
+		{
+			TestTrue(TEXT("set-up: the text is written"), Piece->IsShown());
+			TestFalse(FString::Printf(TEXT("at %.2f the lock covers no part of \"%s\""), Scale, *Piece->Text),
+					  Iron.Intersect(Piece->Box()));
 		}
 	}
 	return true;

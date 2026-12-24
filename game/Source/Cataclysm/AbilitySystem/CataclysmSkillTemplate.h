@@ -43,6 +43,28 @@ struct FCataclysmUseStart
 };
 
 /**
+ * WHAT A RUNNING USE OF A SKILL HAS UNDER WAY, by name: what will end it, and what only runs beside that. Filled by
+ * `UCataclysmSkillTemplate::TellWhatRuns`.
+ */
+struct FCataclysmWhatRuns
+{
+	explicit FCataclysmWhatRuns(const UWorld& InWorld) : World(InWorld) {}
+
+	/** A timer after which the use ends, or goes on to what ends it. Nothing when it does not run. */
+	void EndsIt(const TCHAR* Name, const FTimerHandle& Timer);
+	/** Anything else the use will end by. Nothing when `bSo` is false. */
+	void EndsIt(const TCHAR* Name, bool bSo);
+	/** A timer that repeats until something else ends the use. */
+	void AlsoRuns(const TCHAR* Name, const FTimerHandle& Timer);
+
+	const UWorld& World;
+	TArray<FString> EndingIt;
+	TArray<FString> Beside;
+	/** Shots of the use that have not stopped. */
+	int32 ShotsInTheAir = 0;
+};
+
+/**
  * WHAT ONE USE OF A SKILL HOLDS FOR EVERY BLOW IT DEALS, kept for a blow of that same use which lands after the use has
  * ended: the second blow of a strike stating `StrikesAgainAfter`, the Void Warhammer's Fault (2026-12-21).
  *
@@ -76,11 +98,25 @@ struct FCataclysmUseFigures
 	/** Whether the first blow reached to an enemy's near edge, as a swing from the player's own body does. */
 	bool bReachesToTheBodyEdge = false;
 
+	/** `HowFullItsBlowIs` of the first: how strong it was drawn. */
+	float HowFullItWas = 1.0f;
+
 	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
 	TWeakObjectPtr<AActor> CastBy;
 
 	/** `StartsFrom`: the later blow lands where the first did and does not detonate the body it started from either. */
 	FCataclysmUseStart Start;
+};
+
+/** What a worn row changes about a blow that lands later (Fault's two enchantments, 2026-12-23). Read at the first blow. */
+struct FCataclysmLaterBlow
+{
+	/** It lands where its user stands by then; one cast from a trap or a gadget, where that stands, or stood last. */
+	bool bWhereTheUserStands = false;
+
+	/** Just before it, every enemy within `DragsWithinCm` of its place is dragged `DragsCm` toward it. None for nought. */
+	float DragsWithinCm = 0.0f;
+	float DragsCm = 0.0f;
 };
 
 /**
@@ -172,6 +208,9 @@ public:
 	 */
 	bool bMadeByAFigure = false;
 
+	/** How long that figure has, when less than `GhostSeconds`; nought otherwise. */
+	float FigureWithinSeconds = 0.0f;
+
 	/** The glow this use laid on the weapon in the hand, kept until the use ends so that it takes off that one and no other. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> WeaponGlow;
@@ -181,6 +220,30 @@ public:
 
 	/** Whether this use holds its user's body in a movement of its own. See `HoldItsMovement`. */
 	bool bHoldsAMovement = false;
+
+	/**
+	 * Lets go of that movement, once. `End` follows when the body was seen in it, or in any case with `bAlways`: a blow that the hold ends with
+	 * needs its movement also when another clip is playing at that moment. Not for a use that was given up.
+	 */
+	void LetGoOfItsMovement(bool bGivenUp, bool bAlways = false);
+
+	/** How long until the weapon in the hand is at its hottest, for a skill that heats it: until its blow, or for as long as it is held back. */
+	virtual float SecondsItsWeaponHeats() const { return SecondsUntilTheSwingConnects(); }
+
+	/**
+	 * How strong its blow is drawn, from 0 to 1 (`FCataclysmVisualPlace::Strength`), for a skill whose blow grows with something: with the time
+	 * it was held or stood in the ground, with the blows taken, with the way run. 1 for every other.
+	 */
+	virtual float HowFullItsBlowIs() const { return 1.0f; }
+
+	/**
+	 * How strong the look on an enemy in heavy armor is (`ECataclysmVisualMoment::OnHeavyArmour`), from 0 to 1: a third for a blow like every other,
+	 * and up to 1 where that enemy takes for several what the blow would have done to them.
+	 */
+	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
+
+	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
 
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
@@ -229,11 +292,11 @@ public:
 
 	/**
 	 * `Again` strikes from `Where` toward `Aim` in `Seconds` as a later blow of this use, at `Figures`. Held by the ability
-	 * system, because this use has ended by then; a user who died in between lands nothing. Fault's second blow and those of a
-	 * use made twice.
+	 * system, because this use has ended by then; a user who died in between lands nothing, and neither does one who left the
+	 * floor (`FCataclysmUntilOver`). Fault's second blow and those of a use made twice. `How` is what worn rows change about it.
 	 */
 	void StrikeOnceMoreLater(const FCataclysmWeaponSkill& Again, const FCataclysmUseFigures& Figures, const FVector& Where,
-							 const FVector& Aim, float Seconds) const;
+							 const FVector& Aim, float Seconds, const FCataclysmLaterBlow& How = FCataclysmLaterBlow()) const;
 
 	/** The least time one of several repeats takes, in seconds. A judgement of 2026-12-23: shorter, no movement is seen. */
 	static constexpr float LeastSecondsOfARepeat = 0.15f;
@@ -322,6 +385,12 @@ public:
 	 */
 	bool bLaterBlowOfAUse = false;
 	FCataclysmUseFigures FirstBlowsFigures;
+
+	/**
+	 * Set on the free start that makes a use a second time because a row "applies its effect twice" (`UCataclysmTriggeredSkill::MakePendingRepeat`).
+	 * ONLY WHAT IS DRAWN READS IT (`FCataclysmVisualPlace::bLaterBlow`): the start's figures are its own, as every free start's are.
+	 */
+	bool bRepeatsTheUse = false;
 
 	/** This use's figures for a later blow of it. See `FCataclysmUseFigures`. */
 	FCataclysmUseFigures FiguresOfThisUse() const;
@@ -464,6 +533,28 @@ public:
 
 	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
+	/** And which one is the blow of a use that was held, when it is let go. */
+	virtual ECataclysmMovementPart EndsWithMovement() const;
+
+	/**
+	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
+	 * WITH ATTACK RANGE, as a tagged one's does: an enchantment makes the strike a full circle, lobs the shot or turns the
+	 * charge into a leap onto a crowd, Warcry's cry reaches everyone round it, and Held Fast sets every pinned enemy round
+	 * it alight. Ruled by the coordinating session on 2026-12-23; see `FCataclysmRowAreas`.
+	 * THE SIZE ALONE: the blow is no area damage by this, and Black Star does not halve it.
+	 */
+	virtual bool RadiusIsAnAreaWithoutItsTag() const { return false; }
+
+	/**
+	 * Whether starting this skill only switches it on: an aura that reserves mana, with no duration, no cooldown and no price
+	 * of its own. THAT IS NO USE OF A SKILL, for any row, node or dungeon modifier (the coordinating session, 2026-12-23):
+	 * otherwise "each skill use generates 1%-3% of your maximum Fervour" pays for every second press of the aura's key, at
+	 * no cost and with no wait. So it raises no use event, spends no charge kept for the next use, pays no health a row asks
+	 * of every skill, opens no window and is not the last skill used. `CommitAndBegin` asks it. The sound, the effect and the
+	 * experience a skill earns are as before.
+	 */
+	virtual bool OnlySwitchesOn() const { return false; }
 
 	/**
 	 * How far `Skill` is sure to reach from where `User` has it cast: its row's figure, less whatever shortens it for this user
@@ -853,9 +944,11 @@ public:
 	 * AND, LAST, A NAIL for a row stating `CritChanceAgainst`: issue #2885, the Death Crossbow draft's C1, slice DS5, the
 	 * Crossbow's Coffin Nail (`UCataclysmCoffinNails::DriveInto`), in the firer's name.
 	 *
+	 * @param BurstsAt  the middle of the burst that struck it, for a shot fired with `PullsToWhereItBurstsStat`; otherwise unset
 	 * @return whether the contact pinned the target, for a line `OnDeath=Release` binds when the shot finishes
 	 */
-	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
+	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false,
+								   const TOptional<FVector>& BurstsAt = TOptional<FVector>()) const;
 
 	/**
 	 * For a row stating `PullsNeighboursWithin`: draw every enemy but `Struck` within that distance of `Where`, widened by
@@ -941,6 +1034,9 @@ public:
 	 * `Cataclysm.AimOffsetRoll` pins the draw for tests: from 0, the most clockwise, to 100, the most anticlockwise.
 	 */
 	void DrawThisUsesAimOffset();
+
+	/** The most degrees `DrawThisUsesAimOffset` may turn a use, either way, 0-180. 0 for the basic attack. */
+	float MostAimOffsetDegrees() const;
 
 	/**
 	 * Begin a new use of this skill: a new `UseNumber` and a new aim offset. Called by `CommitAndBegin` for every use,
@@ -1304,6 +1400,14 @@ public:
 	 */
 	bool NeverWaitsForAnotherSkill() const;
 
+	/**
+	 * Whether only a key that has JUST GONE DOWN is a press of this skill, so that a held key neither starts nor ends it. An
+	 * aura, and a buff a row holds as an aura: a press switches one on or off, and the binding presses again on every frame
+	 * the key is held. The owner, 2026-12-24: "you can't toggle the auras on/off". Every other skill may be cast again and
+	 * again by a held key. Asked by `UCataclysmAbilitySystemComponent::ProcessAbilityInput` of `AbilitySystem`'s own skill.
+	 */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const { return false; }
+
 	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
 	virtual bool PlacesAGadget() const { return false; }
 
@@ -1515,13 +1619,19 @@ public:
 	 * a skill with none. See `FCataclysmSkillVisuals`.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr) const;
+						   const AActor* Body = nullptr, bool bByItself = false) const;
 
 	/**
 	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
 	 * with none, and for anybody but a player. See `FCataclysmSkillMovements`.
 	 */
 	void MakeItsOwnMovement(ECataclysmMovementPart Part, float FitSeconds = 0.0f) const;
+
+	/**
+	 * Whether the user's body is free for a movement that comes LATE in this use, after others may have begun: a rack's next throw, or the
+	 * catch of what comes back. False while another skill is in use, whose movement it would cut short, and for a trap's or a gadget's cast.
+	 */
+	bool ItsBodyIsFree() const;
 
 	/** Keeps the user's body in this skill's `ECataclysmMovementPart::Held` until the use ends. Nothing for a skill without one. */
 	void HoldItsMovement();
@@ -1530,16 +1640,62 @@ public:
 	 * Shows this skill on what a shot of its landed on: the blow, and the wound on the side the shot came from. Asked by the shot
 	 * (`ACataclysmProjectile::HitOne`), which may outlive the use, and so says itself whether a trap or a gadget threw it.
 	 * AT MOST TWELVE IN ONE FRAME, as a blow's (`DrawOnTheStruck`). A shot's blast strikes the nearest first, so those are the ones.
+	 * `Bounces`: how often the shot had glanced before this blow, which is drawn larger for it; none for one that cannot glance.
 	 */
-	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice) const;
+	void DrawWhatAShotStruck(AActor* Struck, const FVector& CameFrom, bool bFromADevice, int32 Bounces = INDEX_NONE) const;
 	mutable double ShotsDrawnAtSeconds = -1.0;
 	mutable int32 ShotsDrawnThen = 0;
+
+	/** Shows that this skill's blow finished an enemy (`Eaten`), ONCE FOR EACH: a blow may finish it, and so may what the blow left it with. */
+	void DrawAsEaten(AActor& Finished) const;
+	mutable double EatenAtSeconds = -1.0;
+	mutable TArray<TWeakObjectPtr<AActor>> EatenThen;
 
 	/**
 	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
 	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
 	 */
 	void DrawAnAddedStrike(const FVector& At, const FVector& Toward, float RadiusCm, bool bAlongALine) const;
+
+	/**
+	 * And whom that landed on, with this skill's own `Hit`, or with the mark any strike of its damage type leaves. Whoever deals it keeps the
+	 * general burst off them, but only when `ShowsWhomItStrikes` says that one of the two is there.
+	 */
+	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
+
+	/** What an enemy still had to suffer has just been paid at once: the skill's own look for it (Flaying Lash). False without one. */
+	bool DrawWhatBurstOut(const AActor& Struck, const FVector& Stood) const;
+
+	/**
+	 * A row of this skill's has just pushed this enemy, which stood at `Stood`: its body follows once the user's is there (`SecondsUntilTheBodyIsThere`), dust
+	 * behind it, and is off its feet for a skill that kicks (`FCataclysmSkillBodies::KicksOffTheirFeet`).
+	 */
+	void ShowWhomARowPushed(AActor& Pushed, const FVector& Stood) const;
+
+	/** How long the user's drawn body still needs to where the character stands already, for a blink that is seen to swing there. */
+	virtual float SecondsUntilTheBodyIsThere() const { return 0.0f; }
+
+	/**
+	 * SHOWS SOMETHING SO MANY SECONDS FROM NOW, ALSO WHEN THE USE IS OVER BY THEN. The end of a use clears every timer that is bound to the skill
+	 * (`UGameplayAbility::EndAbility`), and a strike and a blink end in the call that struck: this one is bound to the user's body. Nothing is shown for a
+	 * skill, or a body, that is gone.
+	 */
+	FTimerHandle ShowLater(float InSeconds, TFunction<void()>&& Shows) const;
+
+	/** Where the blade breaks off that reaches whom an added strike strikes, told where the user stands (Whirlwind of Steel). */
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const { return User; }
+
+	/**
+	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
+	 * type. A SKILL WITH OTHER LOOKS AND NEITHER OF THESE KEEPS THE GENERAL BURST (Held Fast's rings alone hid whom they struck, 2026-12-23).
+	 */
+	bool ShowsWhomItStrikes() const;
+
+	/** Leaves the mark any strike of this skill's damage type has on an enemy. False, and nothing, for a skill with a `Hit` of its own. */
+	bool DrawAMarkOn(const AActor& Struck) const;
+
+	/** Shows that a creature of the user's has landed the blow this skill ordered, from it to the enemy struck (`StrikesByOrderOf`). */
+	void DrawAnObeyedBlow(const AActor& Striker, const AActor& Struck) const;
 
 	/** Shows a step that an enchantment adds to this skill, from `From` to where the user is now, and its blow on this enemy. */
 	void DrawAnAddedStep(const FVector& From, const AActor& Struck) const;
@@ -1550,17 +1706,51 @@ public:
 	 */
 	TArray<FGameplayTag> WhatItsBlowsLeave() const;
 
+	/** This skill's own blow has just set `Enemy` alight, or made the fire on it last longer. For a skill that shows its own fire on whom it burns. */
+	virtual void NoteSetAlight(AActor& Enemy) {}
+
 	/** From how far an enemy has to be moved for a pull to be drawn, in cm: less is not seen. */
 	static constexpr double SeenAsDraggedCm = 30.0;
+
+	/** From how far a skill has to put its user for the way there to be drawn, in cm: less is a step the body makes anyway. */
+	static constexpr double SeenAsAStepCm = 100.0;
+
+	/** How far past where two enemies met the look of their meeting points, in cm: it only has to give a direction. */
+	static constexpr double SeenPastTheMeetingCm = 100.0;
 
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
-	/** Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone. */
-	void DrawItsCurseOn(AActor* Cursed) const;
+	/**
+	 * Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone: `Seconds`
+	 * later at the latest, or after as long as the skill lays it for when none is given. ANOTHER SKILL'S CURSE OF THE SAME KIND KEEPS IT NO LONGER.
+	 */
+	void DrawItsCurseOn(AActor* Cursed, float Seconds = 0.0f) const;
 
-	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. */
-	void DrawWhatRose(AActor* Rose) const;
+	/** The seconds the longest of this skill's named effects lasts, nought for none. */
+	float LongestAppliedEffectSeconds() const;
+
+	/**
+	 * The same for a copy that a death has just passed on to `Next`: what the design gives the effect, whatever this skill states. LONGER FOR
+	 * ONE THAT CARRIED THIS SKILL'S CURSE ALREADY, which stands on: what is left of that, and never more than this skill lays.
+	 */
+	float SecondsOfACopyOn(const AActor* Next) const;
+
+	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
+	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
+
+	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
+	 *  nearest twelve. */
+	void DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const;
+
+	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
+	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
+
+	/** Shows this skill's fire leaping from `From` to this enemy (`ECataclysmVisualMoment::FireLeaps`). */
+	void DrawFireLeaping(const FVector& From, const AActor& To) const;
+
+	/** Shows a minion, a trap or a gadget of this skill's arriving, and what it wears while it stands. `bByItself`: nobody pressed for it. */
+	void DrawWhatRose(AActor* Rose, bool bByItself = false) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;
@@ -1575,6 +1765,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingForTheSwingToConnect() const;
+
+	/**
+	 * THE ONE QUESTION EVERY HELD USE ANSWERS: whether its user holds it back, so that its blow is still to come. A swing drawn
+	 * back, shards that gather, and a stay inside an enemy, over a point or under the floor, Barrow Leap's among them. What
+	 * follows the use waits for its end (`UCataclysmAbilitySystemComponent::CastAfterTheUse`), and is dropped when the use is
+	 * broken off. Ruled by the coordinating session 2026-12-23.
+	 */
+	bool HoldsItsBlowBack() const { return bHoldsItsBlowBack; }
 
 	/** Turn the avatar's body to this use's aim, on the floor's plane. Nothing with no avatar. */
 	void FaceTheAim();
@@ -1862,6 +2060,27 @@ public:
 	 * lock; whether it cannot act, is feared, or has a weapon planted.
 	 */
 	FString PressRefusalLine(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
+	 * Says what this use has under way. EVERY SHAPE NAMES EVERY WAY ITS USE STAYS OPEN: a way nobody names here is taken for
+	 * a use that will never end, and the next press after a second ends it (`NothingWillEndThisUse`).
+	 */
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const;
+
+	/**
+	 * Whether this use has run for more than a second with nothing left that will end it, so that every press of its key
+	 * would do nothing until the weapon is taken off. The owner, 2026-12-24: "sometimes my heavy attack will stop working
+	 * until I unequip/requip my weapon". Asked by `UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd`.
+	 *
+	 * BY WHAT RUNS AND NOT BY THE ROW'S SECONDS, because deaths and worn rows lengthen a use past them.
+	 */
+	bool NothingWillEndThisUse() const;
+
+	/** The seconds since this use began. Nought when it does not run. */
+	float SecondsOfThisUse() const;
+
+	/** "Compel in Slot.Heavy has run 12.3 s and nothing is left that will end it (beside it: none; shots in the air: 0)". */
+	FString PressUnansweredLine() const;
 
 	/**
 	 * "Fervour 40.0 of 50 (ceiling 40 of 100; reserved 60: 2 thralls 60, 0 Imp 0)": the class resource held against
@@ -2180,6 +2399,15 @@ public:
 	float RequirementReachCm() const;
 
 protected:
+	/** Say that this use's player holds its blow back from now on. See `HoldsItsBlowBack`. */
+	void HoldTheBlowBack() { bHoldsItsBlowBack = true; }
+
+	/** Say that the held blow has been let go and has struck, for a use that may go on after it. `EndAbility` says it for the others. */
+	void TheHeldBlowIsOut();
+
+	/** See `HoldsItsBlowBack`. */
+	bool bHoldsItsBlowBack = false;
+
 	/**
 	 * Spend the cost, start the cooldown, and say whether the skill may run.
 	 *
@@ -2336,6 +2564,10 @@ protected:
 	 * A point RangeCm away in the aimed direction, or nearer if the aim is nearer.
 	 *
 	 * Where a projectile lands, where a blink arrives, where a rift is torn.
+	 *
+	 * AN AIM OF NO LENGTH is the whole range along the facing for a player's own use, and THE PLACE ITSELF for a use given a
+	 * place to be cast from (`bFreeRepeatHasOrigin`), as a trap's cast round its enemy is. Ruled by the coordinating session
+	 * 2026-12-23. Whoever needs a direction and not a place asks `AimDirection`, which is never zero.
 	 */
 	FVector AimedPointWithin(float RangeCm) const;
 
@@ -2506,7 +2738,10 @@ protected:
 	 *
 	 * @return the damage the impact sent, before the target's mitigation; nought when none was struck
 	 */
-	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
+	float StrikeTheWallImpact(AActor* Self, AActor* Target, const FVector* StoodAt = nullptr) const;
+
+	/** An enemy this skill has just knocked away from `Stood`, for as long as it is seen to slide. Nothing for a skill without `Pushed`. */
+	void DrawItsPush(const AActor& Pushed, const FVector& Stood) const;
 
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.
@@ -2733,6 +2968,12 @@ protected:
 	 */
 	bool bLeavesItsPullOut = false;
 
+	/** How far the blow being laid throws its target in place of its pull (`ThrowsTheNearCm`): nought for every other. */
+	mutable float ThrowsThisBlowCm = 0.0f;
+
+	/** How far this blow knocks back: the skill's own `Knockback`, or what a row throws a near enemy, when that is further. */
+	float KnockbackOfThisBlowCm() const { return FMath::Max(Params.KnockbackCm, ThrowsThisBlowCm); }
+
 	/**
 	 * WHERE A BLOW'S `Pull` AND `Drag` DRAW WHAT THEY MOVE when that is neither the user nor where the use landed: the
 	 * point a blink began at, for a row stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21). Set only
@@ -2740,6 +2981,21 @@ protected:
 	 * `ApplyForcedMovementTo`, and the enemy so pulled passes the user's own body, which can stand on its way.
 	 */
 	TOptional<FVector> PullsThisUseToward;
+
+	/** The middle of the burst whose blow is being laid now, WHEN THAT BURST PULLS TO IT (`PullsToWhereItBurstsStat`), and unset
+	 *  otherwise. Set by `LayWhatALandedShotCarries`, which changes nothing of the skill, and by `StrikeRoundAPoint`. Read by
+	 *  `ApplyForcedMovementTo`. */
+	mutable TOptional<FVector> ItsShotBurstsAt;
+
+	/**
+	 * Whether what this use's `Drag` takes along passes every other body on the way: a charge that runs on past the one enemy
+	 * it carries (Nail Down, 2026-12-23), so an enemy standing further along the run does not stop the carried one. Set only
+	 * while that blow lands. What it ends inside of, it is put beside.
+	 */
+	bool bCarriesPastOtherBodies = false;
+
+	/** Where such a run puts down one it carries. Its user's own place for every skill that carries nobody (`UCataclysmMovementSkill`). */
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const { return CastOrigin(); }
 
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
@@ -2807,6 +3063,25 @@ protected:
 	FCataclysmPullRules PullRules() const;
 
 	/**
+	 * A DRAG THAT A ROW ADDS TO A SKILL, beside whatever the skill's own blow does (the Void's enchantments, 2026-12-23):
+	 * every enemy within `WithinCm` of `Toward` is pulled `MostCm` toward it, or the whole way for nought. It is an ordinary
+	 * pull: walls, bodies, crowd control resistance and the rule that halves a second pull within five seconds all hold for
+	 * it. Whoever `LeavesOut` answers yes for is not moved.
+	 *
+	 * @param bBeforeTheStrike  the skill then strikes there, so Inversion leaves it a pull ("except when a skill pulls before
+	 *                          it strikes", the Singularity's tree)
+	 * @param bOutsideTheHalving  earlier drags do not shorten this one, and it does not shorten later ones: for a sentence that
+	 *                          says where the enemy ends, which the halving would make false (Weight, ruled 2026-12-23)
+	 * @return whom it asked to move, nearest first
+	 */
+	static TArray<AActor*> DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
+										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false);
+
+	/** `DragTowardFor` this skill's user. */
+	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
+							   TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false) const;
+
+	/**
 	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
 	 * toward the strongest enemy near `Centre` before anything is struck, and answers where that enemy stands, which is
 	 * where the caller then strikes. The blows of this use make no Pull of their own after it (`bPulledFirst`). Unset, with
@@ -2818,6 +3093,131 @@ protected:
 	bool bPulledFirst = false;
 
 public:
+	/** What the rows its user wears give this skill on `Stat`, asked with the skill's own tags. Never below nought. */
+	float FromWornRows(const TCHAR* Stat) const;
+
+	/**
+	 * The metres that the rows its user wears give this skill on `Stat`, in centimetres, as wide as they are now: an area grows
+	 * with the character's area of effect, whether the skill has the area tag or not, and every other length stays as written.
+	 * `FCataclysmRowAreas` says which is which, with the ruling.
+	 */
+	float AreaFromWornRowsCm(const TCHAR* Stat) const;
+
+	/**
+	 * How a blow lands that a use deals after it has ended, or beside its own: as an area's, with what the use spent, and with
+	 * what it bought when `bWithWhatItBought`, struck from the place the use was made from. Ruled 2026-12-23.
+	 */
+	FCataclysmHitDelivery LaterBlowOfThisUse(bool bWithWhatItBought) const;
+
+	/**
+	 * `ground_draws_metres_per_second`: "Dent's ground slopes inward: enemies in it are drawn to its middle at 1 meter a
+	 * second" (VOI-HAM-S-1, approved by the owner 2026-12-23). Added to what the skill's own row states (`GroundPullSpeed`),
+	 * for the ground the skill itself leaves. No gameplay attribute.
+	 */
+	static const TCHAR* GroundDrawsMetresPerSecondStat;
+
+	/**
+	 * `strike_own_ground_widens_metres` and `strike_own_ground_widest_metres`: "Using Dent inside your own dent makes that dent
+	 * 1 meter wider, up to 8 meters, and starts its 5 seconds again" (VOI-HAM-S-2, approved by the owner 2026-12-23). For
+	 * the ground the skill itself leaves, where it merges into a patch an earlier use left (`LiveZoneToMergeInto`): as wide as
+	 * that patch and the row's metres, up to the row's widest, and never narrower than merging makes it without the row, nor
+	 * than it was. THE NEW BLOW STRIKES AS WIDE (`UCataclysmStrikeSkill::SwingReachCm`). No gameplay attribute.
+	 */
+	static const TCHAR* StrikeOwnGroundWidensMetresStat;
+	static const TCHAR* StrikeOwnGroundWidestMetresStat;
+
+	/** How wide ground of the skill's own laid from `Start` to `End`, `LaidCm` wide by itself, becomes with the two above: nought
+	 *  with no row, and where it would merge into no patch. */
+	float OwnGroundWidensToCm(const FVector& Start, const FVector& End, float LaidCm) const;
+
+	/**
+	 * `ground_follows_aim_metres_per_second`: "Gravity Well follows your aim at 3 meters a second" (VOI-STF-P-1, approved by the
+	 * owner 2026-12-23), for the ground the skill itself leaves, as far from its user as the skill reaches
+	 * (`ACataclysmGroundZone::FollowTheAimAt`). What it draws, it draws to where it then is. No gameplay attribute.
+	 */
+	static const TCHAR* GroundFollowsAimStat;
+
+	/**
+	 * `ground_closes_within_metres` and `ground_closes_percent`: "When Gravity Well ends, it closes: every enemy within 2
+	 * meters of its center takes 150% weapon damage" (VOI-STF-P-2, approved by the owner 2026-12-23). Diablo III's Black Hole
+	 * explodes at its end. A HIT OF THE SKILL'S, priced as it lands, with none of what its row states. See
+	 * `ACataclysmGroundZone::AsItEnds` for when. No gameplay attribute.
+	 */
+	static const TCHAR* GroundClosesWithinMetresStat;
+	static const TCHAR* GroundClosesPercentStat;
+
+	/**
+	 * `pin_flies_on_within_metres` and `pin_flies_on_times`: "When the enemy Anchor holds dies, the spear flies on to the nearest
+	 * enemy within 8 meters and holds it for 2 seconds, up to 3 more times" (VOI-SPR-S-2, approved by the owner 2026-12-23). For a
+	 * shot that pins: the next enemy is held as long as the row's own pin holds, and is neither struck nor drawn to. AN ENEMY THE
+	 * THROW ITSELF KILLS SENDS IT ON TOO, though it never held that one (a judgement). One that cannot be held is passed over.
+	 * It ends when the hold ends with the enemy alive. No gameplay attribute.
+	 */
+	static const TCHAR* PinFliesOnWithinMetresStat;
+	static const TCHAR* PinFliesOnTimesStat;
+
+	/** Send the spear on from `Held` for the two above, once that enemy dies. `Self` threw it. */
+	void SendThePinOnFrom(AActor* Self, AActor* Held) const;
+
+	/**
+	 * `strike_throws_the_near_within_metres` and `strike_throws_the_near_metres`: "Used on an enemy within 2 meters of you, Beckon
+	 * throws it 5 meters toward your aim instead. Each enemy it lands on takes 50% of the hit and is knocked back as well"
+	 * (VOI-FST-H-1, approved by the owner 2026-12-23). In place of the blow's pull, on an enemy whose near edge is that near where
+	 * the use is cast from. THE AIM AND THE THROW INTO OTHERS ARE ROWS OF THEIR OWN (`KnockbackTowardAimDegreesStat`,
+	 * `KnockbackThrowsIntoOthersPercentStat`), and those it lands on are knocked back as far. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrowsTheNearWithinMetresStat;
+	static const TCHAR* StrikeThrowsTheNearMetresStat;
+
+	/** How far this blow throws `Target` for the two above, in centimetres: nought with no row, and for one further away. */
+	float ThrowsTheNearCm(const AActor* Target) const;
+
+	/**
+	 * `leaves_a_hole_seconds`, `hole_draws_within_metres` and `hole_draws_metres_per_second`: "Collapse leaves a hole at your
+	 * feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters a second" (VOI-GS-U-1, approved by the
+	 * owner 2026-12-23). A hole is ground that only draws (`ACataclysmGroundZone::SpawnPull`): it deals no damage and is none
+	 * of its owner's persistent areas. All three above nought, or there is none. No gameplay attribute.
+	 */
+	static const TCHAR* LeavesAHoleSecondsStat;
+	static const TCHAR* HoleDrawsWithinMetresStat;
+	static const TCHAR* HoleDrawsMetresPerSecondStat;
+
+	/**
+	 * `kill_below_passes_health_within_metres`: "When Appetite kills an enemy, the health it still had is dealt as damage to the
+	 * nearest other enemy within 4 meters" (VOI-FST-P-1, approved by the owner 2026-12-23). For a skill stating
+	 * `KillsBelowPercent`, when that is what killed. Measured from the one killed. NOT A HIT, as the approved page says, so the
+	 * damage never sets off the same kill again and nothing can go round in a circle. No gameplay attribute.
+	 */
+	static const TCHAR* KillBelowPassesHealthWithinMetresStat;
+
+	/**
+	 * `fear_draws_to_its_user`, 1 or absent: "Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds
+	 * they walk toward you and do not attack" (VOI-WND-S-1, approved by the owner 2026-12-23). For a skill stating `FearSeconds`:
+	 * the same fear, walked the other way (`UCataclysmFear::ApplyFear`). To the user wherever they go, or to where a gadget's or
+	 * a trap's copy was cast. No gameplay attribute.
+	 */
+	static const TCHAR* FearDrawsToItsUserStat;
+
+	/** Make this running use last `Seconds` longer for a death in the user's aura, at most `MostSeconds` in all for each use
+	 *  (`UCataclysmAuraSkill::LengthenRunningSupport`). */
+	void LengthenedByADeath(float Seconds, float MostSeconds);
+
+	/**
+	 * WHERE A SKILL'S OWN PULL GOES INSTEAD, three stats that are 1 or absent, approved by the owner 2026-12-23. Each changes
+	 * the place alone; who is pulled is the skill's. No gameplay attribute.
+	 *
+	 * `pulls_to_where_it_bursts`: "Dark Star drags enemies to its own center instead of toward you" (VOI-GS-S-1), for a shot
+	 * that flies. THE WHOLE WAY: the 3 metres of its own row are "toward you", which this replaces.
+	 */
+	static const TCHAR* PullsToWhereItBurstsStat;
+
+	/** `pulls_to_its_user`: "The arms of Snatch bring what they seize to your feet instead of to the point" (VOI-WHP-S-1), for a
+	 *  row stating `PullsToLandingPoint=1`: to where the use is cast from, which for a gadget's copy is the gadget. */
+	static const TCHAR* PullsToItsUserStat;
+
+	/** Leave such a hole at `Where`. Null, with nothing left, for a user without the rows. */
+	ACataclysmGroundZone* LeaveAHoleAt(const FVector& Where) const;
+
 	/**
 	 * Whether this skill's strikes are those of an area skill: it has the area tag, its blow deals damage, and what it strikes
 	 * is a circle or a sweep. The Singularity's tree, stage 3 (2026-12-22): "Area skill: a skill with the area tag. 'Strikes'
@@ -2951,6 +3351,7 @@ protected:
 	 */
 	bool RequiresCondition(const TCHAR* Condition) const;
 
+public:  // `FPinThatFliesOn` in `CataclysmSkillTemplate.cpp` asks it too.
 	/**
 	 * Whether this creature's health has run out.
 	 *
@@ -2964,6 +3365,17 @@ protected:
 	 * actor that is not a fighter.
 	 */
 	static bool AtNoHealth(const AActor* Actor);
+
+protected:
+
+	/** Make what is left of this running use last `Seconds` longer. Nothing for a shape that runs for no time of its own. */
+	virtual void LengthenWhatIsLeft(float Seconds) {}
+
+	/** What an aura's deaths have added to this activation (`LengthenedByADeath`), every pulse of it together. */
+	float SecondsAddedByDeaths = 0.0f;
+
+	/** Deal the health `Killed` still had to the nearest other enemy, for `KillBelowPassesHealthWithinMetresStat`. */
+	void PassTheHealthLeftOn(AActor* Self, const AActor* Killed, const FVector& Where, float Health) const;
 
 	/**
 	 * Return a cooldown, if this skill's `RefundsCooldown` names one.
@@ -3489,9 +3901,9 @@ protected:
 	 *
 	 * EACH FISSURE IS THE SKILL'S OWN GROUND ALONG A LINE (`LeaveGroundAlong`), from `Centre` outward: as wide as the
 	 * ground radius, dealing the ground's percent each second for the ground's duration. Spaced evenly round the circle,
-	 * the first along `Ahead` flattened to the ground. THE LENGTH IS LENGTHENED BY AREA OF EFFECT, by the multiplier
-	 * that widens the ground (K5), which also carries a free start's radius share, so Colossus's Earthquake opens its
-	 * star at the share of length its radius share gives (K6).
+	 * the first along `Ahead` flattened to the ground. AREA OF EFFECT MAKES THEM WIDER AND NEVER LONGER, ruled
+	 * 2026-12-23 in place of K5. A free start's radius share does shorten them, so Colossus's Earthquake opens its star
+	 * at the share of length its radius share gives (K6).
 	 *
 	 * THE CENTRE CIRCLE STAYS (K1): `CentreZone` is the patch the skill already left at `Centre`, or null. It and the
 	 * fissures share one `FCataclysmOneCastsSweeps`, so an enemy standing in several is damaged once a second between
@@ -3531,7 +3943,8 @@ protected:
 	 *
 	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f,
+										 const FVector& CameAlong = FVector::ZeroVector);
 
 	/**
 	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
@@ -3656,6 +4069,9 @@ protected:
 	 */
 	void DrawOnTheStruck(TConstArrayView<AActor*> Struck, const FVector& StrikesAt, const FVector& Past = FVector::ZeroVector) const;
 
+	/** The same on those of them that the blow just struck did land on. For a blow that lays nothing else on whom it landed on. */
+	void DrawOnWhomItLanded(TConstArrayView<AActor*> Struck, const FVector& StrikesAt) const;
+
 	/**
 	 * THE SWEEP OF A STRIKE THAT AN ENCHANTMENT OR A NODE HAS WIDENED, as far as it reaches: half a circle toward `Toward`, or a whole one
 	 * round `At`. The skill's own look for it, or the one any strike has (`FCataclysmSkillVisuals::AnyStrike`).
@@ -3663,7 +4079,8 @@ protected:
 	void DrawASweep(const FVector& At, const FVector& Toward, float RadiusCm, bool bAllRound) const;
 
 	/** Draws a moment that is the skill's own when it has a look for it, and otherwise the one any strike of its damage type has. */
-	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm) const;
+	void DrawAsAnyStrike(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward, float RadiusCm,
+						 const AActor* Body = nullptr) const;
 
 	/**
 	 * THE SKILL'S STRIKE AT A PLACE THE USE ITSELF DID NOT GO TO, `RadiusCm` wide: Binary's second centre, Satellite's four, and where
@@ -3798,6 +4215,9 @@ protected:
 	FTimerHandle SwingTimer;
 
 private:
+	/** The world's time when this use began. */
+	double UseBeganAtSeconds = 0.0;
+
 	/**
 	 * The parameters as stamped, and what `PreActivate` last wrote into `Params`. Issue #3098.
 	 *

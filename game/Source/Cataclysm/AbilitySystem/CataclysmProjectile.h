@@ -16,6 +16,12 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that comes back turns. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileTurnsBack, ACataclysmProjectile*);
+
+/** Told at each landing of a projectile that skips along the ground, and how wide it struck there. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FCataclysmProjectileSkipLanded, ACataclysmProjectile*, float);
+
 /** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
 
@@ -214,6 +220,23 @@ public:
 	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
 
 	/**
+	 * Stand the drawn body on its edge and roll it along the floor as a wheel rolls, until it turns to come back; then it tips over and spins flat.
+	 * Said after `SpinsAsThrown`. What the shot strikes is unchanged.
+	 */
+	void RollsOnItsEdge() { OnItsEdge = 1.0f; }
+	/** The same, and it does not sink to the floor: a small axe that turns over in the air, blade over handle. */
+	void TurnsOverInTheAir()
+	{
+		OnItsEdge = 1.0f;
+		bTurnsOverInTheAir = true;
+	}
+	bool DoesTurnOverInTheAir() const { return bTurnsOverInTheAir; }
+	/** On its way back it flies still, handle first. Only seen. */
+	void ComesBackHandleFirst() { bBackHandleFirst = true; }
+	/** 1 on its edge, 0 lying flat. */
+	float HowFarOnItsEdge() const { return OnItsEdge; }
+
+	/**
 	 * A SHOT THAT IS ONLY SEEN, falling from the sky onto `Where` in `Seconds`: the owner, 2026-12-14, "Artillery strike
 	 * and barrage and any of those kinda rain of arrow type skills should show actual projectiles falling from the sky as
 	 * well btw", and "this applies to enemy abilities as well." Approved plan of 2026-12-14 (docs/DECISIONS.md).
@@ -289,6 +312,9 @@ public:
 	/** The percent of its firer's weapon damage one hit deals; zero for a shot that only shows. */
 	float DamagePercentOfAHit() const { return DamagePercent; }
 
+	/** Have it deal `Percent` of what it was fired with. Before it first moves. */
+	void DealsOnly(float Percent) { DamagePercent *= FMath::Max(0.0f, Percent) / 100.0f; }
+
 	/**
 	 * Move forward by one step and hit whatever that step passed through.
 	 *
@@ -303,6 +329,15 @@ public:
 	bool Step(float DeltaSeconds);
 
 	/**
+	 * DRAWN FROM `World` ON, drawing in to its own line within `WithinCm` of flight. Only the picture: the shot begins, flies,
+	 * strikes and ends where it did. For one whose thrower is seen to throw it from elsewhere than its middle.
+	 */
+	void IsDrawnFrom(const FVector& World, float WithinCm);
+
+	/** How far beside the shot it is drawn now, in the world. */
+	FVector DrawnBesideBy() const;
+
+	/**
 	 * Turn toward the centre of the nearest registered pulling zone that covers this point, by at most its figure
 	 * times these seconds. Singularity Wells, issue #1605. See `ACataclysmGroundZone::SetProjectilePull`. A lobbed shot
 	 * (`FlightSeconds` above zero) is never turned: it must land where it was aimed.
@@ -311,6 +346,20 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/** Broadcast where it turns to come back, once it faces the hand. */
+	FCataclysmProjectileTurnsBack OnTurnedBack;
+
+	/** Broadcast at each landing of one that skips, once it has struck there (`SkipsAlongTheGround`). */
+	FCataclysmProjectileSkipLanded OnSkipLanded;
+
+	/**
+	 * Broadcast once, INSTEAD OF `OnFinished`, when it is taken out of the world before it has stopped: by a change of floor or
+	 * a load, which clear every shot in the air. It lands nowhere, so nothing is left where it is. The firing skill listens,
+	 * because its use waits for its shots: until 2026-12-24 nothing told it, the use never ended, and its key did nothing
+	 * until the weapon was taken off.
+	 */
+	FCataclysmProjectileFinished OnRemoved;
 
 	/**
 	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
@@ -366,6 +415,38 @@ public:
 	int32 BreakBounces = 0;
 	float BreakBounceCm = 0.0f;
 
+	/**
+	 * HOW LONG IT HANGS WHERE IT STOPS BEFORE IT BURSTS, in seconds, and what it draws meanwhile: "Dark Star hangs at its point
+	 * for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second" (VOI-GS-S-2,
+	 * approved by the owner 2026-12-23). Only for a shot that bursts where it stops; the burst is the one it was fired with.
+	 * While it hangs it moves nowhere, strikes nobody and is not finished. IT HANGS WHEREVER ITS FLIGHT ENDS: at the point it was
+	 * aimed at, or before it, at the enemy or the wall it met. Only one ended by `StopWhereItIs` bursts at once. Nought for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	float HangsForSeconds = 0.0f;
+	float HangDrawsWithinCm = 0.0f;
+	float HangDrawsCmPerSecond = 0.0f;
+
+	/**
+	 * THE PULL OF ITS BURST, FOR A SHOT THAT HANGS, in centimetres (nought for the whole way), and the place it goes to when that
+	 * is not where the firer stands. What the burst pulls by when the skill that fired it is gone; with the skill there, the
+	 * skill lays it (`UCataclysmSkillTemplate::LayWhatALandedShotCarries`). A change of weapon takes every skill back, and "let
+	 * the star carry its own pull, so that a change of weapon alters nothing" (the coordinating session, 2026-12-23). Unset for
+	 * every other projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	TOptional<float> ItsOwnPullCm;
+	TOptional<FVector> ItsOwnPullGoesTo;
+
+	/** Whether its burst pulls to its own middle (`UCataclysmSkillTemplate::PullsToWhereItBurstsStat`), as the user's rows stood
+	 *  when it was fired. Set by `Fire`. */
+	bool bPullsToWhereItBursts = false;
+
+	/** Whether it hangs where it stopped now. */
+	bool IsHanging() const { return HangSecondsLeft > 0.0f; }
+
+	/** Whether the use that fired it ended as it left the hand, so its finish says nothing of the use running then. */
+	bool bItsUseIsOver = false;
+
 	/** Which bounce of its throw this vial is: nought for the one thrown, 1 for the first bounce. Read by tests. */
 	int32 BounceNumber = 0;
 
@@ -377,6 +458,20 @@ public:
 	 * `UCataclysmProjectileSkill` just after `Fire`. See `TurnTowardWhatItSeeks`.
 	 */
 	float SeeksCursedWithinCm = 0.0f;
+
+	/**
+	 * Whether it turns toward the nearest enemy ahead of it that carries no Void Splinter and that it can still reach: Null
+	 * Bolt's skill enchantment, VOI-WND-H-1, 2026-12-23. By the same turn, the same width ahead and the same looks as the two
+	 * seeks around it, BUT ALL ITS FLIGHT LONG: it passes through enemies and splinters each, so the next is another.
+	 */
+	bool bSeeksUnsplintered = false;
+
+	/**
+	 * How far, in centimetres, it finds another enemy to fly on to when the one it struck has died of it, or nought for one
+	 * that stops there as every other does: Shard Rain's skill enchantment, VOI-STF-S-2, 2026-12-23. For a shot that does not
+	 * pierce. IT STRIKES BY TOUCH THEN, and the burst where it stops leaves out whoever it touched, so nobody is struck twice.
+	 */
+	float FliesOnAfterAKillCm = 0.0f;
 
 	/**
 	 * Lens, a keystone of the Singularity's tree (`Singularity_keystone_b_kC`, 2026-12-22): "Until they first hit, your
@@ -455,6 +550,12 @@ public:
 	 * passes through bodies. Nothing for a null firer.
 	 */
 	void CarryItsFirer(AActor* Firer);
+
+	/** What flies with a shot that goes through its enemies, as strong as the blows of it have grown (`MoreDamagePerEnemyPiercedPercent`). */
+	TArray<TWeakObjectPtr<UObject>> FlightLooks;
+
+	/** What is drawn on the firer while it is carried. Set by the skill, ended with the carry. */
+	TArray<TWeakObjectPtr<UObject>> CarriedLooks;
 
 	/** Whether this shot is carrying its firer now. Read by the firing skill and by tests. */
 	bool IsCarryingItsFirer() const { return Carried.IsValid() && !bFinished; }
@@ -653,6 +754,9 @@ public:
 	 * and the packaged log had no line saying how far a bolt flew or why it stopped.
 	 */
 	const TCHAR* WhyItStopped() const { return StopReason; }
+
+	/** Whether its flight ended back at its thrower, by its own way there or because the thrower called it back. */
+	bool HasComeBack() const;
 
 	/**
 	 * End the flight where it is now, for `Why`, as any other end does (`Finish`): its listeners are told and it goes.
@@ -1035,6 +1139,12 @@ public:
 	/** See `IsOnlySeen`. */
 	bool bOnlySeen = false;
 
+	/** Where the blast of a shot that stops struck (`Finish`), or unset for one that ends with none: one that pierces, was consumed or was sent back. */
+	TOptional<FVector> BurstAt;
+
+	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
+	bool bItsBurstLanded = false;
+
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
 
@@ -1287,6 +1397,9 @@ public:
 	 */
 	TWeakObjectPtr<AActor> CastBy;
 
+	/** The skill whose order the creature that shot this obeys, or null: Compel's (`ACataclysmCharacterBase::StrikesByOrderOf`). For its look alone. */
+	TWeakObjectPtr<const class UCataclysmSkillTemplate> ByOrderOf;
+
 	/**
 	 * A stand-in for the flying object, sized to BodyRadiusCm when it is fired.
 	 *
@@ -1336,10 +1449,23 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** See `IsDrawnFrom`. */
+	FVector DrawnBesideAtFirst = FVector::ZeroVector;
+	FVector DrawnFromWhere = FVector::ZeroVector;
+	float DrawnInWithinCm = 0.0f;
+	/** How far each thing that hangs on the shot has been moved for it, as the shot sees it. */
+	TMap<TWeakObjectPtr<USceneComponent>, FVector> MovedBeside;
+	void DrawBesideItsLine();
+
 	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
 	float SpinTurnsPerSecond = 0.0f;
 	FTransform SpinLaid = FTransform::Identity;
 	float SpinTurnedDegrees = 0.0f;
+	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
+	bool bTurnsOverInTheAir = false;
+	bool bBackHandleFirst = false;
+	float OnItsEdge = 0.0f;
+	static constexpr float TipsOverInSeconds = 0.15f;
 
 	/** Turn the body on by this step's share of its spin. */
 	void TurnTheSpinningBody(float DeltaSeconds);
@@ -1374,6 +1500,12 @@ private:
 
 	/** Stop flying, detonate if it does not pierce, and tell whoever is listening. */
 	void Finish();
+
+	/** Start to hang where it is, for a shot told to (`HangsForSeconds`). True when it does, once in its life. */
+	bool BeginsToHang();
+
+	/** What is left of its hang, in seconds. */
+	float HangSecondsLeft = 0.0f;
 
 	/**
 	 * Turn round and fly back to the hand that threw it (`WhereItReturnsTo`), striking every enemy it touches on the
@@ -1679,6 +1811,16 @@ private:
 
 	/** The enemy it would turn toward from `At`: the nearest cursed one, or the one Lens names. Null with neither. */
 	AActor* LookForOneToSeek(const FVector& At) const;
+
+	/** Whether `Enemy` carries no Void Splinter, for `bSeeksUnsplintered`. */
+	static bool IsUnsplintered(const AActor* Enemy);
+
+	/** The nearest enemy ahead of `At`, within the range left, that carries no Void Splinter. Null with none. */
+	AActor* NearestUnsplinteredAhead(const FVector& At) const;
+
+	/** When its blow killed `Target`, turn it to the nearest enemy within `FliesOnAfterAKillCm` of there, and say whether it
+	 *  turned. False for a shot with no such row, for one on its way back, and with nobody in reach. */
+	bool FliesOnFromOneItKilled(const AActor* Target);
 
 	/** Whether the enemy it is turning toward now is still one it would turn toward. */
 	bool StillWorthSeeking(AActor* Enemy, const FVector& At) const;

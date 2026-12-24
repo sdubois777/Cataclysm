@@ -1436,6 +1436,195 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSelfBuffSkill::QuickShortGripSeconds: "When Grim Reach ends, your grip slides back: for 5 seconds your
 		// attacks reach 2 meters less and are 40% faster" (DTH-SPR-P-4).
 		TEXT("buff_end_quick_short_grip_seconds"),
+		// VOID SKILLS THAT DRAG MORE THAN THEIR OWN BLOW DOES, the second Void batch, approved by the owner 2026-12-23. All
+		// read by UCataclysmSkillTemplate::FromWornRows with the skill's own tags; no gameplay attribute and no base.
+		// How near a splintered enemy must be to be dragged by a strike that does not hit it, and how far it is dragged:
+		// "Beckon also drags every splintered enemy within 10 meters 2 meters closer to you" (VOI-FST-H-2).
+		TEXT("strike_drags_the_splintered_within_metres"),
+		TEXT("strike_drags_the_splintered_metres"),
+		// How far away a strike finds the one enemy it drags to its user and then strikes: "Swallow reaches up to 8 meters: the
+		// enemy is dragged to you, then struck" (VOI-FST-U-1).
+		TEXT("strike_drags_its_target_from_metres"),
+		// How near its point an enemy must be to be dragged there before a skill that lands at once strikes: "Crush first drags
+		// every enemy within 5 meters to its point, but deals 20% less damage" (VOI-STF-H-1).
+		TEXT("projectile_drags_first_within_metres"),
+		// How near its holder an enemy must be to be dragged to them as a buff ends, and how long it is then knocked down: "When
+		// Weight ends, every enemy within 6 meters is dragged to your feet and knocked down for 1 second" (VOI-HAM-P-1).
+		TEXT("buff_end_drags_within_metres"),
+		TEXT("buff_end_knocks_down_seconds"),
+		// How fast the ground a skill leaves draws the enemies in it to its middle: "Dent's ground slopes inward: enemies in it
+		// are drawn to its middle at 1 meter a second" (VOI-HAM-S-1).
+		TEXT("ground_draws_metres_per_second"),
+		// How long a strike leaves a hole where it was swung, how near an enemy must be for the hole to draw it, and how fast it
+		// draws: "Collapse leaves a hole at your feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters
+		// a second" (VOI-GS-U-1). Read by UCataclysmSkillTemplate::LeaveAHoleAt.
+		TEXT("leaves_a_hole_seconds"),
+		TEXT("hole_draws_within_metres"),
+		TEXT("hole_draws_metres_per_second"),
+		// WHERE A SKILL'S OWN PULL GOES INSTEAD, each 1 or absent: "Dark Star drags enemies to its own center instead of toward
+		// you" (VOI-GS-S-1), "The arms of Snatch bring what they seize to your feet instead of to the point" (VOI-WHP-S-1), both
+		// read by UCataclysmSkillTemplate::ApplyForcedMovementTo; "Vanishing Point drags the enemies it strikes to where you
+		// arrive, not to where you left" (VOI-SPR-M-1), read by UCataclysmMovementSkill::ActivateAbility.
+		TEXT("pulls_to_where_it_bursts"),
+		TEXT("pulls_to_its_user"),
+		TEXT("pulls_to_its_arrival"),
+		// How long a shot hangs where it stopped before it bursts, drawing by the two of a hole above: "Dark Star hangs at its
+		// point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second"
+		// (VOI-GS-S-2). Read by UCataclysmProjectileSkill as it fires.
+		TEXT("hangs_before_it_bursts_seconds"),
+		// THE VOID'S THIRD BATCH, 2026-12-23, each read by UCataclysmSkillTemplate::FromWornRows with the skill's own tags; no
+		// gameplay attribute and no base.
+		// Swallowed Light: "When Swallowed Light ends, what is left in its store bursts out: every enemy within 6 meters
+		// takes that much damage" (VOI-GS-P-1).
+		TEXT("store_bursts_at_end_within_metres"),
+		// Swallowed Light: "While Swallowed Light lasts, it also swallows an enemy projectile that comes within 3 meters
+		// of you, at most one each second: it does not hit you, and 40% of its damage goes into the store" (VOI-GS-P-2).
+		TEXT("buff_swallows_a_shot_within_metres"),
+		TEXT("buff_swallowed_shot_stores_percent"),
+		// Fall Inward: "If Fall Inward drags at least 4 enemies, it is ready again at once, at most twice in a row" (VOI-
+		// GS-M-1).
+		TEXT("movement_ready_again_dragging"),
+		TEXT("movement_ready_again_times"),
+		// Hollow Edge: "If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy
+		// within 6 meters instead" (VOI-DAG-P-1).
+		TEXT("hits_again_passes_on_within_metres"),
+		// Absent Cut: "Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each.
+		// The bonus from behind counts only for the stab" (VOI-DAG-H-1).
+		TEXT("strike_also_cuts_splintered_most"),
+		TEXT("strike_also_cuts_splintered_within_metres"),
+		TEXT("strike_also_cuts_splintered_percent"),
+		// Appetite: "When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy
+		// within 4 meters" (VOI-FST-P-1).
+		TEXT("kill_below_passes_health_within_metres"),
+		// Swallow: "When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds. A Boss does
+		// not run" (VOI-FST-U-2).
+		TEXT("kill_frightens_within_metres"),
+		TEXT("kill_frightens_seconds"),
+		// Unmaking: "When an enemy cursed by Unmaking dies, the curse passes to the nearest enemy within 6 meters that
+		// does not carry it, for 8 seconds" (VOI-WND-P-1).
+		TEXT("curse_passes_on_within_metres"),
+		TEXT("curse_passes_on_seconds"),
+		// Null Bolt: "Null Bolt turns toward the nearest enemy ahead of it that carries no Void Splinter" (VOI-WND-H-1).
+		TEXT("projectile_seeks_unsplintered"),
+		// Silence: "When Silence ends on an enemy, or it dies before that, it screams: every other enemy within 3 meters
+		// takes 60% weapon damage. An enemy takes at most 3 screams from one use" (VOI-WND-U-1).
+		TEXT("silence_ends_in_a_scream_within_metres"),
+		TEXT("silence_scream_percent"),
+		TEXT("silence_screams_taken_most"),
+		// Dread Whisper: "Enemies struck by Dread Whisper come to you instead of running away: for 3 seconds they walk
+		// toward you and do not attack" (VOI-WND-S-1).
+		TEXT("fear_draws_to_its_user"),
+		// Shard Rain: "A shard that kills an enemy flies on to the nearest enemy within 6 meters" (VOI-STF-S-2).
+		TEXT("projectile_flies_on_after_a_kill_metres"),
+		// Many Arms: "Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more" (VOI-WHP-U-2).
+		TEXT("strike_lashes_added_by_deaths"),
+		// Feeding Dark: "The first time an enemy within Feeding Dark falls below half of its health, you get half of what
+		// its death gives. A Boss pays as before" (VOI-ALL-A-1).
+		TEXT("aura_pays_below_half_health_percent"),
+		// Feeding Dark: "Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to
+		// 8 seconds for each use" (VOI-ALL-A-2).
+		TEXT("aura_deaths_lengthen_support_seconds"),
+		TEXT("aura_deaths_lengthen_support_most_seconds"),
+		// Erasure: "Erasure's cut stays in the air for 2 seconds where you made it: each enemy that comes into it takes
+		// 50% of the swing's damage, once" (VOI-GS-H-2).
+		TEXT("strike_stays_seconds"),
+		TEXT("strike_stays_percent"),
+		// Long Dark: "While Long Dark lasts, each hit on an enemy within 5 meters throws it 3 meters away from you. Each
+		// throw within 5 seconds of the last on the same enemy goes half as far" (VOI-SPR-P-1).
+		TEXT("buff_blows_throw_the_near_within_metres"),
+		TEXT("buff_blows_throw_the_near_metres"),
+		// Lance of Nothing: "While your Axis stands, each Lance of Nothing also goes out from it, in the direction you
+		// aim, for 50% of its damage" (VOI-SPR-H-2).
+		TEXT("projectile_also_from_own_ground_percent"),
+		// Axis: "Use Axis again while the spear stands to pull it back to your hand: every enemy within 8 meters of it is
+		// dragged along to you and struck for 150% weapon damage, and the pull ends. A Boss is struck, not dragged" (VOI-
+		// SPR-U-1).
+		TEXT("ground_recalled_within_metres"),
+		TEXT("ground_recalled_percent"),
+		// Anchor: "When the enemy Anchor holds dies, the spear flies on to the nearest enemy within 8 meters and holds it
+		// for 2 seconds, up to 3 more times" (VOI-SPR-S-2).
+		TEXT("pin_flies_on_within_metres"),
+		TEXT("pin_flies_on_times"),
+		// Beckon: "Used on an enemy within 2 meters of you, Beckon throws it 5 meters toward your aim instead. Each enemy
+		// it lands on takes 50% of the hit and is knocked back as well" (VOI-FST-H-1).
+		TEXT("strike_throws_the_near_within_metres"),
+		TEXT("strike_throws_the_near_metres"),
+		// Step Between: "Step Between leaves a tear for 3 seconds between the place you left and the place you reached.
+		// Each enemy that crosses it is silenced for 1.5 seconds and splintered, once" (VOI-WND-M-1).
+		TEXT("blink_leaves_a_tear_seconds"),
+		// Gravity Well: "Gravity Well follows your aim at 3 meters a second" (VOI-STF-P-1).
+		TEXT("ground_follows_aim_metres_per_second"),
+		// Gravity Well: "When Gravity Well ends, it closes: every enemy within 2 meters of its center takes 150% weapon
+		// damage" (VOI-STF-P-2).
+		TEXT("ground_closes_within_metres"),
+		TEXT("ground_closes_percent"),
+		// Crush: "A Crush that lands in your Gravity Well strikes every enemy in the well" (VOI-STF-H-2).
+		TEXT("strikes_all_in_own_pulling_ground"),
+		// Grasping Dark: "Where an enemy dies in Grasping Dark, more arms grow: they cripple and splinter every enemy
+		// within 3 meters of that place until Grasping Dark ends, in up to 4 places" (VOI-WHP-P-1).
+		TEXT("aura_grows_where_enemies_die_within_metres"),
+		TEXT("aura_grows_most_places"),
+		// Crack Together: "The enemies Crack Together drags to one place are bound for 3 seconds, up to 6 of them: each
+		// takes 20% of the damage your hits deal to the others" (VOI-WHP-H-1).
+		TEXT("strike_binds_seconds"),
+		TEXT("strike_binds_most"),
+		TEXT("bound_share_percent"),
+		// Dent: "Using Dent inside your own dent makes that dent 1 meter wider, up to 8 meters, and starts its 5 seconds
+		// again" (VOI-HAM-S-2).
+		TEXT("strike_own_ground_widens_metres"),
+		TEXT("strike_own_ground_widest_metres"),
+		// Under Its Skin: "If the enemy you cut your way out of dies, you step at once into the nearest enemy within 6
+		// meters and come out of it for 400%, up to 2 more times" (VOI-DAG-U-1).
+		TEXT("inside_steps_on_within_metres"),
+		TEXT("inside_steps_on_percent"),
+		TEXT("inside_steps_on_times"),
+		// Under Its Skin: "While you are inside an enemy, it walks where you aim and attacks other enemies, and you can
+		// stay up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey" (VOI-DAG-U-2).
+		TEXT("inside_stay_seconds"),
+		TEXT("inside_host_obeys"),
+		// Trade Places: "For 3 seconds after you trade places, every enemy within 8 meters of the place you left attacks
+		// the enemy that now stands there. A Boss does not" (VOI-DAG-S-2).
+		TEXT("swap_sets_on_partner_seconds"),
+		TEXT("swap_sets_on_partner_within_metres"),
+		// Null Bolt: "Where Null Bolt ends, an eye opens for 4 seconds: once a second it looses a bolt at the nearest
+		// enemy within 10 meters for 25% weapon damage. You can have 3 eyes at once" (VOI-WND-H-2).
+		TEXT("projectile_opens_an_eye_seconds"),
+		TEXT("eye_bolt_within_metres"),
+		TEXT("eye_bolt_percent"),
+		TEXT("eyes_at_once"),
+		// No Way Out: "For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged
+		// back to it, once" (VOI-STF-U-1).
+		TEXT("landing_drags_back_seconds"),
+		TEXT("landing_drags_back_beyond_metres"),
+		// Fold Space: "Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you
+		// left, and those around where you left are put where you arrive. It does not drag them. A Boss stays where it is"
+		// (VOI-STF-M-1).
+		TEXT("blink_changes_the_two_places"),
+		// Shard Rain: "Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all
+		// of them fly at once at the enemy nearest your aim" (VOI-STF-S-1).
+		TEXT("rack_gathers_while_held"),
+		// Dragged Under: "Hold Dragged Under to stay under the floor for up to 2 seconds, with the enemies you took along.
+		// Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to come up" (VOI-WHP-M-1).
+		TEXT("blink_held_under_seconds"),
+		TEXT("blink_held_under_percent_per_second"),
+		// Snatch: "The arms of Snatch stay at the point for 5 seconds and seize the next enemy that comes within 3 meters
+		// of it as well, once" (VOI-WHP-S-2).
+		TEXT("landing_seizes_the_next_seconds"),
+		TEXT("landing_seizes_the_next_within_metres"),
+		// Fallen Moon: "After it lands, the moon rolls on 10 meters, away from you: it pushes every enemy in its way along
+		// and strikes each once for 150% weapon damage" (VOI-HAM-U-1).
+		TEXT("landing_rolls_on_metres"),
+		TEXT("landing_rolls_on_percent"),
+		// Gravity Drop: "Hold Gravity Drop to hang above the point for up to 1.5 seconds: every enemy within 8 meters of
+		// it is drawn toward it at 3 meters a second until you let go and fall" (VOI-HAM-M-1).
+		TEXT("leap_held_hang_seconds"),
+		TEXT("leap_hang_draws_within_metres"),
+		TEXT("leap_hang_draws_metres_per_second"),
+		// Fault: "Fault's second blow lands where you stand by then, not where the first one landed" (VOI-HAM-H-1), and "Just
+		// before Fault's second blow, every enemy within 6 meters of its place is dragged 3 meters toward it" (VOI-HAM-H-2).
+		TEXT("later_blow_where_you_stand"),
+		TEXT("later_blow_drags_within_metres"),
+		TEXT("later_blow_drags_metres"),
 		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
 		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
 		// enemies within 3 meters" (DEM-WND-P-6).

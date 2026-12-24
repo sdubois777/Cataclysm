@@ -117,8 +117,8 @@ def test_the_imp_plays_over_a_pose_and_the_death_clip_goes_through_the_helper() 
     imp = code(IMP.read_text(encoding="utf-8"))
     dressing = body(imp, "bool ACataclysmImpCharacter::ResolveBody(")
     assert "UCataclysmCreatureAnimInstance::UseOn(MeshComponent)" in dressing, (
-        "the Imp no longer puts UCataclysmCreatureAnimInstance on its mesh, so its additive hit reactions would be "
-        "refused rather than played")
+        "the Imp no longer puts UCataclysmCreatureAnimInstance on its mesh, so its swipes would not blend over its "
+        "run and its loops would not blend into each other")
     enemy = code(ENEMY.read_text(encoding="utf-8"))
     assert re.search(r"UCataclysmCreatureAnimInstance::PlayLoop\(\s*MeshComponent\s*,\s*Clip\s*,", enemy), (
         "the death clip is no longer played through UCataclysmCreatureAnimInstance::PlayLoop")

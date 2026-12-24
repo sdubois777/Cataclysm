@@ -28,6 +28,22 @@ enum class ECataclysmMovementPart : uint8
 	 * body is over, and is let go of however the skill ends. `End` follows when nothing else moves the body then.
 	 */
 	Held,
+	/** How the body gets into a run it then goes on with (`Held`), for a charge that is seen to run. */
+	SetsOff,
+	/** In place of `Start` while another skill holds the body in a stance: the same strike from the hips up, the feet where that stance set them. */
+	FromAStance,
+	/** In place of `Air` for a leap that a row makes plough the ground: it stays on its feet all the way (Shockwave Leap's skill enchantment). */
+	Ploughs,
+	/**
+	 * FOR THE BASIC ATTACK'S `Start` WHILE THIS SKILL LASTS, 2026-12-24: rows of the skill that lasts, and not of the basic attack. Unchained Fury's
+	 * wide, wild swings. Several rows are played in turn. The one begun last of those that last is asked.
+	 */
+	ForTheBasic,
+	/**
+	 * IN PLACE OF `Start` FOR A USE THAT AN ENCHANTMENT MAKES ANOTHER THING OF, 2026-12-24: a pot or a mine that is thrown and not laid at the feet, a
+	 * spinning whip that is left standing. A skill with no row for it begins as always.
+	 */
+	Otherwise,
 };
 
 /** Which way the weapon passes in front of the body as a movement strikes. An arc of light drawn with it goes the same way. */
@@ -68,6 +84,8 @@ struct FCataclysmSkillMovement
 	float From = 0.0f;
 	float Until = 0.0f;
 	ECataclysmMovementHand Hand = ECataclysmMovementHand::Strikes;
+	/** A throw, or a stab that leaves the weapon in the enemy: the hand is empty from the clip's strike until the movement is over. */
+	bool bLetsGo = false;
 };
 
 /**

@@ -939,6 +939,13 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 		Boss.LowestHealthNotedForFeedingDark, 62.5f);
 	TestEqual(TEXT("CONTROL: none has noted the second's"),
 		Read->Floor.Creatures[1].LowestHealthNotedForFeedingDark, 100.0f);
+	// AND WHICH OF ITS KIND'S BODIES IT WEARS, since 2026-12-23: the seventh, and none chosen for the second.
+	TestEqual(TEXT("which body the boss wears"), Boss.WhichBody, 6);
+	TestEqual(TEXT("CONTROL: the second has chosen none"), Read->Floor.Creatures[1].WhichBody, -1);
+	if (TestEqual(TEXT("the minion's record"), Read->Floor.Minions.Num(), 1))
+	{
+		TestEqual(TEXT("what chose the minion's body"), Read->Floor.Minions[0].BodyNumber, static_cast<int64>(3));
+	}
 
 	if (Read->Floor.Characters.Num() != 1)
 	{
@@ -1655,6 +1662,73 @@ bool FCataclysmSaveRunFileWithoutFeedingDark::RunTest(const FString&)
 }
 
 /**
+ * A RUN FILE WRITTEN BEFORE A CREATURE AND A MINION SAID WHICH BODY THEY WEAR STILL LOADS. `FCataclysmSavedCreature::WhichBody` and
+ * `FCataclysmSavedMinion::BodyNumber` were added on 2026-12-23 without raising the run record's version, under the ruling above. Built
+ * from the committed file with both keys taken out.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutBodies,
+	"Cataclysm.SaveRecords.ARunFileWithoutWhichBodyEachWearsStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutBodies::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor)
+		|| !(*Floor)->TryGetArrayField(TEXT("Creatures"), Creatures) || !(*Floor)->TryGetArrayField(TEXT("Minions"), Minions))
+	{
+		AddError(TEXT("Run_v23.json has no creatures or no minions, so this test would prove nothing"));
+		return false;
+	}
+	int32 Taken = 0;
+	const auto TakeOut = [&Taken](const TArray<TSharedPtr<FJsonValue>>& From, const TCHAR* Key)
+	{
+		for (const TSharedPtr<FJsonValue>& Each : From)
+		{
+			Taken += Each->AsObject()->HasField(Key) ? 1 : 0;
+			Each->AsObject()->RemoveField(Key);
+		}
+	};
+	TakeOut(*Creatures, TEXT("WhichBody"));
+	TakeOut(*Minions, TEXT("BodyNumber"));
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestEqual(TEXT("CONTROL: two creatures and one minion of the committed file held the key"), Taken, 3)
+		|| !TestTrue(TEXT("set-up: the file without them was written back to text"),
+					 FJsonSerializer::Serialize(Json.ToSharedRef(), Writer))
+		|| !TestFalse(TEXT("the older shape really is missing both"),
+					  Older.Contains(TEXT("\"WhichBody\"")) || Older.Contains(TEXT("\"BodyNumber\""))))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(FString::Printf(TEXT("a run file without the keys still loads (%s)"), *Message), Read)
+		|| !TestEqual(TEXT("with its two creatures"), Read->Floor.Creatures.Num(), 2)
+		|| !TestEqual(TEXT("and its minion"), Read->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("no creature has chosen a body"), Read->Floor.Creatures[0].WhichBody, -1);
+	TestEqual(TEXT("whose health still reads"), Read->Floor.Creatures[0].Health, 812.25f);
+	TestEqual(TEXT("the minion has no number of its own"), Read->Floor.Minions[0].BodyNumber, static_cast<int64>(0));
+	TestEqual(TEXT("and still the place it was made at"), Read->Floor.Minions[0].SpawnOrder, static_cast<int64>(7));
+	return true;
+}
+
+/**
  * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE, RESERVING FOR ITSELF
  * ALONE. `HealthShare`, `DamageShare` and `ReserveSharedBetween` were added on 2026-12-21 for Exhume's skill enchantment
  * (DTH-GAX-U-3), whose two Bone Reapers stand at 60% of each and share one reserve, WITHOUT raising the run record's
@@ -1822,12 +1896,13 @@ bool FCataclysmSaveRunFileWithoutATrapStandingForEach::RunTest(const FString&)
 }
 
 /**
- * A RUN FILE WRITTEN BEFORE A MACHINE'S PIN, A BOLTED ATTACK'S PIN AND DAMAGE OVER TIME AND THE WAY A WIRE LIES WERE SAVED
- * STILL LOADS, with none of the four. The keys came on 2026-12-23 (Ballista and Gut Wire), after version 23 files were written without them.
+ * A RUN FILE WRITTEN BEFORE A MACHINE'S PIN, A BOLTED ATTACK'S PIN AND DAMAGE OVER TIME, THE WAY A WIRE LIES AND WHETHER A
+ * TRAP IS WORN WERE SAVED STILL LOADS, with none of the six. The keys came on 2026-12-23 (Ballista, Gut Wire, Snare Line),
+ * after version 23 files were written without them.
  * `FCataclysmSaveApply::MinionInto` then takes the first from the skill's row and the last from the way the player faces, as
  * `Cataclysm.WarFollowsItsText.` and `Cataclysm.SaveLoad.` test.
  *
- * Built as the test above builds its older file: from the committed one, with the four keys taken out.
+ * Built as the test above builds its older file: from the committed one, with the six keys taken out.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutPinsAndFacing,
 	"Cataclysm.SaveRecords.ARunFileWithoutAMachinesPinsAndAWiresDirectionStillLoads",
@@ -1836,7 +1911,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutPinsAndFacing,
 bool FCataclysmSaveRunFileWithoutPinsAndFacing::RunTest(const FString&)
 {
 	const TCHAR* const Keys[] = {TEXT("PinSecondsItsBlowsLay"), TEXT("BoltedAttackPins"),
-								 TEXT("BoltedAttackDamageOverTime"), TEXT("SkillTrapFacing")};
+								 TEXT("BoltedAttackDamageOverTime"), TEXT("SkillTrapFacing"),
+								 TEXT("SkillTrapWornRearmSeconds"), TEXT("SkillTrapWornHeightCm")};
 	FString Text;
 	FString Reason;
 	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
@@ -1896,6 +1972,7 @@ bool FCataclysmSaveRunFileWithoutPinsAndFacing::RunTest(const FString&)
 	TestEqual(TEXT("no bolted attack's pin"), Read->Floor.Minions[0].BoltedAttackPins.Num(), 0);
 	TestEqual(TEXT("nor its damage over time"), Read->Floor.Minions[0].BoltedAttackDamageOverTime.Num(), 0);
 	TestTrue(TEXT("and no direction"), Read->Floor.Minions[0].SkillTrapFacing.IsNearlyZero());
+	TestEqual(TEXT("and it is not worn"), Read->Floor.Minions[0].SkillTrapWornRearmSeconds, 0.0f);
 	TestEqual(TEXT("its bolted attack's figure still reads"), Read->Floor.Minions[0].BoltedAttackFigures.Num(), 1);
 
 	// AND NOTHING ELSE OF THE MINION WAS LOST WITH IT.

@@ -17,6 +17,7 @@
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmSkillPictures.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -497,6 +498,7 @@ void UCataclysmSkillAssignmentWidget::DescribeSlotButton(UCataclysmChoiceButton&
 		ShownPool.FindByPredicate([&Row](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Row.HeldRow; });
 	Button.SetToolTipText(
 		FText::FromString(Held && !Row.HeldRow.IsNone() ? ToolTipFor(*Held, Row.Key, ShownState()) : FString()));
+	Button.SetPicture(Held && !Row.HeldRow.IsNone() ? FCataclysmSkillPictures::PathFor(*Held) : FString());
 }
 
 void UCataclysmSkillAssignmentWidget::DescribePoolButton(UCataclysmChoiceButton& Button,
@@ -521,6 +523,7 @@ void UCataclysmSkillAssignmentWidget::DescribePoolButton(UCataclysmChoiceButton&
 	Button.SetChoice(Skill.RowName, FText::FromString(Label),
 					 /*bInChosen=*/OnKey != ECataclysmAbilitySlot::None, /*bInAvailable=*/true);
 	Button.SetToolTipText(FText::FromString(ToolTipFor(Skill, OnKey, Holder)));
+	Button.SetPicture(FCataclysmSkillPictures::PathFor(Skill));
 }
 
 void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton& Button,
@@ -532,6 +535,7 @@ void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton
 										  bInUse ? TEXT(", in use") : TEXT(""));
 	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
 	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+	Button.SetPicture(FCataclysmSkillPictures::PathFor(Basic));
 }
 
 void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceButton& Button, FName Value,
@@ -625,17 +629,17 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 	Box.bCostPaidFromHealth =
 		UCataclysmGameplayAbility::CostPool(Abilities) == UCataclysmVitalAttributeSet::GetHealthAttribute();
 	Box.HealthCostPercent = Priced->ManaCostPaidAsHealthPercent(Abilities);
-	Box.CooldownLength = Priced->GetBaseCooldown() > 0.0f
-		? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Priced->GetBaseCooldown(),
-															 Priced->SkillTagsForStats())
-		: 0.0f;
+	// EVERY FIGURE IS ASKED WITH THE HOLDER'S ABILITY SYSTEM HANDED IN: `Priced` has no holder, so a function that asks the
+	// skill for its own answers wrongly, and one that asks through the engine stops the game while a call stack is written.
+	Box.CooldownLength = UCataclysmSkillBar::CooldownLengthFor(*Priced, Abilities);
+	Box.AuraReserves = UCataclysmSkillBar::AuraReserveFor(*Priced, Abilities);
 	// AND A SKILL WITH NO COOLDOWN SHOWS ITS USE TIME, a Heavy since 2026-12-16, by the skill bar's own function, so the
 	// screen and the bar state one figure.
 	Box.UseTimeSeconds = UCataclysmSkillBar::UseTimeSecondsFor(*Priced, Abilities, Box.CooldownLength);
-	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Priced))
+	const APawn* Body = Holder->GetPawn();
+	if (Body)
 	{
-		Box.ReserveEach = Maker->FervourReserveOfOne(Holder->GetPawn());
-		Box.ReserveNoun = UCataclysmSkillBar::ReserveNounFor(*Maker);
+		UCataclysmSkillBar::StateWhatEachReserves(Box, Priced, Body);
 	}
 	return UCataclysmSkillBar::CostLineFor(Box);
 }

@@ -230,21 +230,13 @@ def test_the_sheet_of_the_general_effects_shows_each_while_it_plays():
     assert begins["Hurts"] < shown["ground that hurts"] < shown["one second later"] < 7.5
 
 
-def test_no_editor_builds_more_than_its_memory_allows_and_none_is_left_out(monkeypatch):
-    """No memory comes back before an editor ends: one that built all of Death's effects held 29 GB, 2026-12-23."""
-    there, builds = set(), []
-    unreal, builder = mock.MagicMock(), mock.MagicMock()
-    unreal.EditorAssetLibrary.does_asset_exist.side_effect = lambda path: path.rsplit("/", 1)[1] in there
-    builder.build.side_effect = lambda: (builds.append(list(builder.SYSTEMS)), there.update(builder.SYSTEMS))
-    monkeypatch.setattr(ENEMIES, "unreal", unreal)
+def test_the_shared_builder_chooses_what_one_editor_makes(monkeypatch):
+    """It holds the memory limit, and `run_editor_shares.py` counts on its last line."""
+    builder = mock.MagicMock()
     monkeypatch.setattr(ENEMIES, "skills", builder)
-    while there != set(ENEMIES.SYSTEMS):
-        assert len(builds) < len(ENEMIES.SYSTEMS), builds
-        ENEMIES.build()
-        assert ("None is left" in unreal.log.call_args.args[0]) == (there == set(ENEMIES.SYSTEMS))
-    for names in builds:
-        emitters = [len(ENEMIES.SYSTEMS[name]) for name in names]
-        assert len(names) == 1 or (len(names) <= 4 and max(emitters) <= 6 and sum(emitters) <= 12), names
+    ENEMIES.build()
+    assert builder.SYSTEMS is ENEMIES.SYSTEMS and builder.FOLDER == ENEMIES.FOLDER and builder.System is ENEMIES.EnemySystem
+    builder.build.assert_called_once_with()
 
 
 def test_no_effect_has_more_emitters_than_one_editor_should_build():

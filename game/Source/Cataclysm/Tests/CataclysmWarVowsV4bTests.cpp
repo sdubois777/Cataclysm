@@ -111,7 +111,13 @@ namespace CataclysmWarVowsV4bTest
 
 	ACataclysmMinion* WarVowsV4bTurretAt(AActor* Player, const FVector& Where)
 	{
-		return ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+		ACataclysmMinion* const Made = ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+		if (Made)
+		{
+			// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+			Made->StandsReady();
+		}
+		return Made;
 	}
 }
 

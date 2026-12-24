@@ -679,6 +679,11 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsSummonCountAndDurationTest,
 		{
 			return false;
 		}
+		// WITHOUT THE SECONDS AN IMP NEEDS TO CLIMB OUT OF THE GROUND, which come on top of any lifetime.
+		const auto LifeOf = [](const ACataclysmMinion* Minion)
+		{
+			return IsValid(Minion) ? Minion->GetLifeSpan() - ACataclysmMinion::SecondsToRise(TEXT("Imp")) : -1.0f;
+		};
 		const FShapeRowsCaster Caster = ShapeRowsMakeCaster(Scope.World);
 		FGameplayAbilitySpecHandle Handle;
 		UCataclysmSummonSkill* Summon = ShapeRowsGrant<UCataclysmSummonSkill>(
@@ -700,12 +705,12 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsSummonCountAndDurationTest,
 		}
 		for (const ACataclysmMinion* Minion : Summon->Minions)
 		{
-			OutLifetimes.Add(IsValid(Minion) ? Minion->GetLifeSpan() : -1.0f);
+			OutLifetimes.Add(LifeOf(Minion));
 		}
 		ShapeRowsSetRows(Caster.AbilitySystem, {
 			{TEXT("shape_duration"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 8.0f, TEXT("Type.Melee"))}}});
 		const ACataclysmMinion* Replacement = Summon->SummonReplacementAt(FVector(300.0f, 0.0f, 0.0f));
-		OutReplacement = IsValid(Replacement) ? Replacement->GetLifeSpan() : -1.0f;
+		OutReplacement = LifeOf(Replacement);
 		return true;
 	};
 

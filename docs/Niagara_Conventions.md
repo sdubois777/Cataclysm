@@ -1007,7 +1007,8 @@ looked like splashed paint. `MI_FX_Billow` thins out instead: its edge is as wid
 `tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials,
 `tools/generate_matter_materials.py` four more of each (soft smoke, slag, splashes, cracks), and
 `tools/generate_skill_effects.py` the systems, whose numbers can be read and changed there. The last one runs the
-engine's own Niagara tools from a script, without the open editor.
+engine's own Niagara tools from a script, without the open editor. `tools/run_editor_shares.py` runs a script that makes
+many things in up to three editors at once, as many as fit into the memory.
 
 **What a particle cannot do is done with a material on the body itself** (2026-12-22, `CataclysmSkillBodies.h`):
 `M_FX_BodyEmbers` on a copy of the character in the pose it had, for Echo's burning image and for a body that falls to ash

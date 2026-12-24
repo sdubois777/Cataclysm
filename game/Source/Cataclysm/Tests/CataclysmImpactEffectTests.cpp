@@ -106,7 +106,7 @@ bool FCataclysmGeneralEffectsDrawOurOwnMatter::RunTest(const FString& Parameters
 	};
 	const FParts Expected[] = {
 		{ UCataclysmImpactEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Chips"), TEXT("Sparks"), TEXT("Heart") } },
-		{ UCataclysmGroundEffect::SystemAssetPath, { TEXT("Cracks"), TEXT("Front"), TEXT("Dust"), TEXT("Stones") } },
+		{ UCataclysmGroundEffect::SystemAssetPath, { TEXT("Cracks"), TEXT("Dust"), TEXT("Stones") } },
 		{ UCataclysmProjectileEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Frayed"), TEXT("Core"), TEXT("Heart") } },
 		{ UCataclysmCastEffect::SystemAssetPath, { TEXT("Smoke"), TEXT("Flames"), TEXT("Splinters"), TEXT("Drawn"), TEXT("Heart") } },
 		{ UCataclysmStrikeEffect::SystemAssetPath, { TEXT("Dust"), TEXT("Edge") } },

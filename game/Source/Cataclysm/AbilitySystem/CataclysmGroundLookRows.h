@@ -15,4 +15,6 @@ namespace CataclysmGroundLookRows
 	};
 
 	FOfAType Demonic();
+	FOfAType Death();
+	FOfAType War();
 }

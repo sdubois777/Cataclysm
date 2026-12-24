@@ -13,6 +13,7 @@
 #include "Interface/CataclysmCityScreenWidget.h"
 #include "Interface/CataclysmChoicePanelWidget.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmEmpireTreeWidget.h"
 #include "Interface/CataclysmForgeWidget.h"
@@ -42,6 +43,7 @@
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
@@ -524,6 +526,7 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmMovementSkill::IsSinking(GetPawn())
 		|| UCataclysmMovementSkill::IsInTheAir(GetPawn())
+		|| UCataclysmMovementSkill::IsLeapingOn(GetPawn())
 		|| UCataclysmStrikeSkill::HoldStopsWalking(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
@@ -1389,6 +1392,10 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 			return;
 		}
 		SlotsAlreadyPressedOnTheInventory.Add(SlotTag);
+		// SAID, ONCE A PRESS, so that a skill which did not start is told from one whose press never reached it. 2026-12-24.
+		++PressesToAScreen;
+		UE_LOG(LogCataclysm, Log, TEXT("PRESS TO A SCREEN: the key of %s was pressed over an open screen and starts no skill"),
+			   *SlotTag.ToString());
 
 		RightPressOnTheInventoryScreen();
 		return;
@@ -2882,9 +2889,7 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		if (ACataclysmFloorObject* Object = FloorObjectUnderCursor())
 		{
 			const APawn* ControlledPawn = GetPawn();
-			if (ControlledPawn
-				&& UCataclysmDropPickup::IsWithinPickupRange(ControlledPawn->GetActorLocation(),
-															 Object->GetActorLocation()))
+			if (ControlledPawn && Object->IsWithinReachOf(ControlledPawn->GetActorLocation()))
 			{
 				OpenChoicePanel(Object);
 				PendingObject = nullptr;
@@ -2911,7 +2916,11 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		// still ran, because a click on a drop's name loots it in either scheme.
 		if (bMayOrderAWalk)
 		{
-			UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, CachedDestination);
+			// OVER A TOWN'S DEPTH THERE IS NOTHING TO WALK ON, and a walk ordered there would not begin: the nearest ground
+			// to the click instead. The click itself on every other floor.
+			LastClickWalkDestination = UCataclysmMovement::NearestGround(
+				GetWorld(), CachedDestination, UCataclysmTargeting::BodyRadiusOf(GetPawn()));
+			UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, LastClickWalkDestination);
 		}
 	}
 
@@ -2942,11 +2951,15 @@ void ACataclysmPlayerController::UpdatePendingObject()
 		}
 		return;
 	}
-	if (!UCataclysmDropPickup::IsWithinPickupRange(ControlledPawn->GetActorLocation(), Object->GetActorLocation()))
+	if (!Object->IsWithinReachOf(ControlledPawn->GetActorLocation()))
 	{
 		return;
 	}
-	// ARRIVED: its choices open, and this click is finished.
+	// ARRIVED: its choices open, and this click is finished. The walk ends here at a thing that cannot be walked into.
+	if (FCataclysmPlacedThingRoom::SolidRadiusOf(Object) > 0.0f)
+	{
+		StopMovement();
+	}
 	OpenChoicePanel(Object);
 	PendingObject = nullptr;
 }
@@ -3248,6 +3261,9 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 	{
 		return false;
 	}
+
+	// A USE NOTHING IS LEFT TO END KEEPS NO ATTACK WAITING, another skill's or the basic attack's own. 2026-12-24.
+	AbilitySystem->EndUsesNothingWillEnd(UCataclysmBasicAttack::HandleOf(AbilitySystem));
 
 	// AND NOT WHILE ANOTHER SKILL IS IN USE, OR A PRESS IS SAVED TO FIRE WHEN IT ENDS. The owner, 2026-12-12: "all
 	// abilities should be prevented from being used while another ability is in use". The saved press goes first: this

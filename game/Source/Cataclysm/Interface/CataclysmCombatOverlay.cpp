@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -23,6 +24,8 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmFunerealProcession.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -49,6 +52,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Components/CapsuleComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -497,7 +501,9 @@ bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
 	{
 		return !Stone->IsActive();
 	}
-	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
+	// NOR DOES A FLOWER THAT SENT ITS LAST WAVE, which nobody can strike any more.
+	const ACataclysmFloorSourceCharacter* Source = Cast<ACataclysmFloorSourceCharacter>(Actor);
+	return Source && (Source->IsA<ACataclysmSarcophagusCharacter>() || Source->IsOnlyALook());
 }
 
 bool UCataclysmCombatOverlay::IsOverheadBarCandidate(
@@ -532,6 +538,15 @@ float UCataclysmCombatOverlay::AnchorHeightFor(const AActor* Actor)
 	if (!Actor)
 	{
 		return AnchorMarginCm;
+	}
+
+	// ONE WHOSE BODY IS LOWER THAN ITS CAPSULE SAYS SO ITSELF, for the capsule is among the bounds below: over the Imp's own body,
+	// 1.1 m high in a capsule of 1.76 m, the bar would hang in the air.
+	const ACataclysmCharacterBase* const Character = Cast<ACataclysmCharacterBase>(Actor);
+	if (Character && Character->SeenHeightCm() > 0.0f && Character->GetCapsuleComponent())
+	{
+		const UCapsuleComponent& Capsule = *Character->GetCapsuleComponent();
+		return Character->SeenHeightCm() * Capsule.GetShapeScale() - Capsule.GetScaledCapsuleHalfHeight() + AnchorMarginCm;
 	}
 
 	// bOnlyCollidingComponents IS FALSE ON PURPOSE. The placeholder body every
@@ -1005,6 +1020,28 @@ FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 		: FString();
 }
 
+FString UCataclysmCombatOverlay::ProcessionTextFor(const AActor* Actor)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Actor);
+	if (!Creature || UCataclysmSkillEffects::IsDead(Creature))
+	{
+		return FString();
+	}
+	if (Creature->bIsAPoleBearer)
+	{
+		return TEXT("Pole-Bearer");
+	}
+	return Creature->IsA<ACataclysmProcessionCoffinCharacter>() && !Creature->bCannotBeHurt ? FString(TEXT("Coffin"))
+																							 : FString();
+}
+
+FString UCataclysmCombatOverlay::SupplyWagonTextFor(const AActor* Actor)
+{
+	return Actor && Actor->IsA<ACataclysmSupplyWagonCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
+		? FString(TEXT("Supply Wagon"))
+		: FString();
+}
+
 FString UCataclysmCombatOverlay::HeadstoneTextFor(const AActor* Actor)
 {
 	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor);
@@ -1325,6 +1362,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	TArray<FString> Parts;
 	for (const FString& Part :
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
+		  ProcessionTextFor(Actor), SupplyWagonTextFor(Actor),
 		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
@@ -1798,7 +1836,7 @@ void UCataclysmCombatOverlay::Record(const AActor* Struck,
 	Number.Colour = ColourFor(Outcome);
 	Number.Scale = ScaleFor(Hit, Outcome);
 	Number.StartedAt = World->GetTimeSeconds();
-	Number.WorldAnchor = Struck->GetActorLocation()
+	Number.WorldAnchor = FCataclysmBodySlide::SeenAt(*Struck)
 		+ FVector(0.0f, 0.0f, AnchorHeightFor(Struck));
 
 	HeadsUpDisplay->AddDamageNumber(Number);

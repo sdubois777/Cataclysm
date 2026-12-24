@@ -435,6 +435,7 @@ bool FCataclysmMinionsUpdateLiveLifetimeTest::RunTest(const FString&)
 		return false;
 	}
 	Standing->SetLifeSpan(0.0f);
+	Timed->StandsReady();
 	TestEqual(TEXT("CONTROL: the timed one has its 60 seconds"), Timed->GetLifeSpan(), 60.0f, 0.1f);
 	TestEqual(TEXT("CONTROL: the standing one never runs out"), Standing->GetLifeSpan(), 0.0f, 0.001f);
 

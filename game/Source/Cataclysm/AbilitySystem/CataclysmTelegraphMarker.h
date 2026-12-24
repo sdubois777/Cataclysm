@@ -416,7 +416,8 @@ public:
 	 *                           where it is hottest.
 	 *   HazardOpacity 0.96      how much of the floor the broken stone hides. The first build's 0.45 was faint and the 0.75
 	 *                           after it let the floor's own joints through, so that it looked like a film.
-	 *   HazardFloor 0.45        the least a crack shines, as a fraction of its brightest, before it is squared: none goes out.
+	 *   HazardFloor 0.45        the least the heat in a crack can fall to, as a fraction of its most, before it is squared. How bright a crack
+	 *                           shines follows from it: about a third shines, the rest is dark and some run out.
 	 *   HazardGain 3            pushes the product of the two sliding noises, which is mostly dark, up to full heat in about a third.
 	 *   HazardPanSpeed 0.08     widths of the picture a second: the heat wanders in the cracks, which stand still.
 	 *   HazardTileCm 200        the picture covers 2 m of floor, so a 1 m patch shows a few plates and a 7 m one many. Its

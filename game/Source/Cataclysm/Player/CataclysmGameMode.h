@@ -1026,6 +1026,19 @@ protected:
 	float VoidlingAttackDamage = 9.0f;
 
 	/**
+	 * The Angler's figures when `DT_EnemyArchetypes` has no row for it, 2026-12-23. The Rift Duelist's derivation;
+	 * `tools/tests/test_the_angler_matches_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float AnglerHealth = 250.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float AnglerArmour = 10.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float AnglerAttackDamage = 12.0f;
+
+	/**
 	 * How many Imps to place. Zero for none.
 	 *
 	 * **TEN, WHICH IS THE ONLY FIGURE HERE THE DESIGN STATES OUTRIGHT.**
@@ -1467,6 +1480,11 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 VoidlingRarityStep = -1;
+
+	/** Which rung each Angler spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 AnglerRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

@@ -26,7 +26,7 @@ FGameplayTag UCataclysmFear::FearImmuneTag()
 }
 
 bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds,
-							   const FVector& From)
+							   const FVector& From, bool bDrawsIn, const AActor* DrawnTo)
 {
 	const float SecondsAsked = Seconds;
 	ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(Target);
@@ -76,6 +76,8 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 	// THE SOURCE BEFORE THE TAG, so nothing that reacts to the tag reads a stale
 	// point.
 	Character->FearSource = From;
+	Character->bFearDrawsIn = bDrawsIn;
+	Character->FearDrawnTo = bDrawsIn ? DrawnTo : nullptr;
 	if (!UCataclysmSkillEffects::ApplyTagForDuration(Instigator, Target, FearedTag(), Seconds))
 	{
 		return false;
@@ -92,9 +94,9 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 	// AND THE CHARACTER IT LANDED ON RECEIVED IT, the War trees' slice E1 (2026-11-27).
 	UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/false);
 	// COMMON FATE, the Singularity's tree (2026-12-22): every other enemy near it is frightened too, from the same place.
-	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked, &From](AActor* Near)
+	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked, &From, bDrawsIn, DrawnTo](AActor* Near)
 	{
-		ApplyFear(Instigator, Near, SecondsAsked, From);
+		ApplyFear(Instigator, Near, SecondsAsked, From, bDrawsIn, DrawnTo);
 	});
 	return true;
 }
@@ -145,6 +147,15 @@ FVector UCataclysmFear::FleeGoalFor(const AActor* Character, const FVector& From
 		return From;
 	}
 	const FVector Here = Character->GetActorLocation();
+	// A FEAR THAT DRAWS IT IN: to whoever it is drawn to, or to where the fear came from. ASKED OF THE FEAR ALONE, so a creature
+	// a rule told to flee, whose last fear drew it in, still flees.
+	if (const ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Character);
+		Base && Base->bFearDrawsIn && IsFeared(Character))
+	{
+		const AActor* To = Base->FearDrawnTo.Get();
+		const FVector There = To ? To->GetActorLocation() : Base->FearSource;
+		return FVector::Dist2D(Here, There) <= DrawnNearEnoughCm ? Here : FVector(There.X, There.Y, Here.Z);
+	}
 	FVector Away = Here - From;
 	Away.Z = 0.0f;
 	if (!Away.Normalize())

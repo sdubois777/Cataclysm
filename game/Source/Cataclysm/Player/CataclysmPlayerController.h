@@ -539,6 +539,8 @@ public:
 	int32 AbilityPressesSeen() const { return AbilityPressesCount; }
 	int32 InventoryLeftPressesSeen() const { return InventoryLeftPressesCount; }
 	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
+	/** Presses of a slot's mouse button that went to a screen and started no skill, each counted once. */
+	int32 PressesToAScreenSeen() const { return PressesToAScreen; }
 
 	/**
 	 * How many input frames `PostProcessInput` was told the game was paused, read by tests. A test that advances the
@@ -1161,6 +1163,13 @@ public:
 	FVector LastAttackWalkDestinationForTest() const { return LastAttackWalkDestination; }
 
 	/**
+	 * Where the cursor last pointed, given by hand, and where the last short click on the floor sent the character, for
+	 * automation tests: release the button between the two with `ReleaseTheButtonForTest`. Nothing in the game calls these.
+	 */
+	void SetCachedDestinationForTest(const FVector& Point) { CachedDestination = Point; }
+	FVector LastClickWalkDestinationForTest() const { return LastClickWalkDestination; }
+
+	/**
 	 * Where a skill this player uses is aimed: the point under the cursor. False when the cursor points at nothing in
 	 * the world, and then `UCataclysmSkillTemplate::AimPoint` falls back to the character, whose facing aims the use.
 	 * Issue #2870.
@@ -1540,6 +1549,9 @@ private:
 	/** Where the last cursor hit landed, in world space. */
 	FVector CachedDestination = FVector::ZeroVector;
 
+	/** Where the last short click on the floor sent the character. Read by tests. */
+	FVector LastClickWalkDestination = FVector::ZeroVector;
+
 	/**
 	 * The drop the player clicked and is walking toward, if any.
 	 *
@@ -1671,6 +1683,9 @@ private:
 	 * and only one of them may be over the screen.
 	 */
 	TSet<FGameplayTag> SlotsAlreadyPressedOnTheInventory;
+
+	/** See `PressesToAScreenSeen`. */
+	int32 PressesToAScreen = 0;
 
 	/**
 	 * True while the stand-still modifier is held. Suppresses movement only.

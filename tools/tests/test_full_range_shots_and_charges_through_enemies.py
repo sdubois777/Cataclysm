@@ -33,8 +33,9 @@ PROJECTILE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "Ca
 #: target location".
 LANDS_AT_AIM = frozenset({"Dark Star", "Bile Flask", "Nightshade", "Blood Pyre", "Sundering Throw"})
 #: The charges ruled to pass through enemy bodies, Wraithwalk, which stated it before, and Slip Out, the Void Dagger's
-#: run straight through enemies, since 2026-12-22.
-PASSES_THROUGH = frozenset({"Grapple", "Reel", "Retch Rush", "Severing Rush", "Slip Out", "Wraithwalk"})
+#: run straight through enemies, since 2026-12-22. AND NAIL DOWN AND CAVALRY CHARGE since
+#: 2026-12-23: each runs on past its enemy and carries it.
+PASSES_THROUGH = frozenset({"Cavalry Charge", "Grapple", "Nail Down", "Reel", "Retch Rush", "Severing Rush", "Slip Out", "Wraithwalk"})
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
@@ -75,11 +76,19 @@ def test_the_charges_ruled_to_pass_through_enemies_and_no_other_state_it_in_the_
 
 
 def test_the_charges_left_stopping_at_their_enemy_do_not_state_it():
-    """The coordinating session's ruling: these seven stop at the enemy they were sent at, and keep doing so."""
-    kept = {"Flashpoint", "Pale Stride", "Emberhaul", "Lean Lunge", "Lunge", "Cavalry Charge", "Nail Down"}
+    """The coordinating session's ruling: these five stop at the enemy they were sent at, and keep doing so."""
+    kept = {"Flashpoint", "Pale Stride", "Emberhaul", "Lean Lunge", "Lunge"}
     rows = {row["SkillName"]: row["ShapeParams"] for row in generated_rows() if row["SkillName"] in kept}
     assert set(rows) == kept
     assert not [name for name, params in rows.items() if "PassesThroughEnemies" in params]
+
+
+def test_a_movement_skill_whose_words_name_the_first_enemy_strikes_one():
+    """Lunge and Emberhaul struck everybody on their line until 2026-12-23."""
+    named = {row["SkillName"]: row["ShapeParams"].split("; ") for row in generated_rows()
+             if row["Slot"] == "Movement" and "first enemy" in row["SkillDescription"]}
+    assert {"Lunge", "Emberhaul", "Nail Down"} <= set(named)
+    assert not [name for name, params in named.items() if "MaxTargets=1" not in params]
 
 
 def test_the_reapply_script_adds_one_key_to_each_of_its_five_cells_and_changes_nothing_else():

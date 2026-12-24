@@ -95,9 +95,14 @@ def test_a_detonation_takes_its_own_damage_and_area():
         position(its_own, needle, "ExplodeSetOffBy's path for a minion no summon skill raised")
     damage = position(body, "UCataclysmDetonation::DamageMultiplierFor(this)", "ExplodeSetOffBy")
     position(body, "ShareOfFigure", "ExplodeSetOffBy")
-    area = position(body, "UCataclysmDetonation::AreaMultiplierFor(this)", "ExplodeSetOffBy")
-    found = position(body, "FindEnemiesInSphere", "ExplodeSetOffBy")
-    assert damage < found and found < area, "the area multiplier is not on the sphere's radius"
+    # THE RADIUS HAS A NAME, because the burst is drawn as wide as it strikes: the same one goes into both.
+    radius = re.search(r"const float BlastCm = ([^;]+);", body)
+    assert radius and "UCataclysmDetonation::AreaMultiplierFor(this)" in radius.group(1), "the area multiplier is not in the burst's radius"
+    found = re.search(r"FindEnemiesInSphere\(([^;]+)\);", body)
+    assert found and found.group(1).endswith(", BlastCm"), "the enemies are not looked for within the burst's radius"
+    drawn = re.search(r"ShowABurst\(([^;]+)\);", body)
+    assert drawn and drawn.group(1).endswith(", BlastCm"), "the burst is not drawn as wide as it strikes"
+    assert damage < radius.start() < found.start()
 
 
 def test_made_room_detonates_a_released_minion_instead_of_destroying_it():

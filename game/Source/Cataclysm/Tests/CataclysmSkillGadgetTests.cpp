@@ -760,6 +760,57 @@ CATACLYSM_TEST(FCataclysmSkillGadgetCastsTest,
 }
 
 // ==========================================================================
+// 4b. A strike that a row makes drag its one enemy from farther off (Swallow, VOI-FST-U-1, 2026-12-23)
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmSkillGadgetSwallowReachTest,
+	"Cataclysm.SkillGadgets.AGadgetThatCastsSwallowWithItsRowReachesEightMetresAndDragsTheEnemyToItself")
+{
+	using namespace CataclysmSkillGadgetTest;
+
+	// THE PLAYER AT THE ORIGIN; ITS ULTIMATE GADGET 20 M ALONG Y, WITH ITS ONLY ENEMY 6 M FROM IT, beyond Swallow's own 2.5 m.
+	FGadgetTestWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FGadgetTestRig Rig(World, FVector::ZeroVector, TEXT("Void"), TEXT("Fist"));
+	FCataclysmWeaponSkill Swallow;
+	if (!Rig.IsUsable(*this, ECataclysmAbilitySlot::Ultimate) || !Rig.HeldRow(ECataclysmAbilitySlot::Ultimate, Swallow))
+	{
+		return false;
+	}
+	const FVector At(0.0f, 20.0f * M, 0.0f);
+	Rig.Holds({ConvertsSlot(TEXT("Slot.Ultimate"))});
+	ACataclysmMinion* Gadget = GadgetTestPlace(*this, Rig, ECataclysmAbilitySlot::Ultimate, At);
+	ACataclysmEnemyCharacter* Enemy = GadgetTestEnemy(World, At + FVector(6.0f * M, 0.0f, 0.0f));
+	if (!Gadget || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+
+	// THE CONTROL: without the row it aims at nothing that far off.
+	TestEqual(TEXT("control: without the row it reaches Swallow's own 2.5 m"), Gadget->SkillGadgetReachCm(Swallow), 2.5f * M,
+		0.01f);
+	GadgetTestStep(Gadget);
+	TestEqual(TEXT("control: and casts nothing"), Gadget->SkillGadgetCastsMade, 0);
+
+	FGadgetTestRow Reaches;
+	Reaches.Stat = FName(UCataclysmStrikeSkill::StrikeDragsItsTargetFromMetresStat);
+	Reaches.Value = 8.0f;
+	Reaches.RequiredTag = TEXT("Element.Void");
+	Rig.Holds({ConvertsSlot(TEXT("Slot.Ultimate")), Reaches});
+	TestEqual(TEXT("with the row it reaches 8 m"), Gadget->SkillGadgetReachCm(Swallow), 8.0f * M, 0.01f);
+	GadgetTestStep(Gadget);
+	TestEqual(TEXT("and casts"), Gadget->SkillGadgetCastsMade, 1);
+	TestTrue(TEXT("the enemy is struck"), GadgetTestHealthOf(Enemy) < 50000.0f);
+	const float FromGadget = static_cast<float>(FVector::Dist2D(Enemy->GetActorLocation(), At));
+	TestTrue(*FString::Printf(TEXT("and stands beside the gadget, %.0f cm from it"), FromGadget), FromGadget < 2.0f * M);
+	return true;
+}
+
+// ==========================================================================
 // 5. The clock: after the cooldown rows, and shortened by the fire-rate row (S2, S3)
 // ==========================================================================
 
@@ -1569,6 +1620,10 @@ CATACLYSM_TEST(FCataclysmSkillGadgetBarTest,
 	const FCataclysmSkillBarSlot Converted = GadgetTestBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
 	TestTrue(TEXT("converted, the Heavy box is a gadget's"), Converted.bIsASkillGadget);
 	TestEqual(TEXT("and reads Gadget"), Converted.Name, FString(TEXT("Gadget")));
+	TestFalse(TEXT("control: the skill has a picture"), Before.PicturePath.IsEmpty());
+	TestEqual(TEXT("which the gadget keeps"), Converted.PicturePath, Before.PicturePath);
+	TestTrue(TEXT("with its name under the box, as the picture does not say it is a gadget"),
+		UCataclysmSkillBar::NameIsWritten(Converted) && !UCataclysmSkillBar::NameIsWritten(Before));
 	TestEqual(TEXT("with no sweep before a gadget has cast"), Converted.CooldownDuration, 0.0f, 0.0001f);
 	TestTrue(TEXT("and affordable, since placing costs nothing"), Converted.bAffordable);
 	TestFalse(TEXT("and it does not say its gadget casts nothing, since Searing Lash can be cast"),

@@ -14,6 +14,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmSupplyWagon.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "ProfilingDebugging/CsvProfiler.h"
@@ -352,6 +353,37 @@ void UCataclysmTargetCandidates::WalkHostilesWithin(
 	}
 }
 
+namespace
+{
+	bool IsABossSearching(const ACataclysmCharacterBase* Searcher)
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
+		return Creature && Creature->IsBoss();
+	}
+}
+
+bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Searcher, ACataclysmCharacterBase* Candidate,
+										   double DistanceSquared)
+{
+	// A MINION WHOSE ROW STATES A THREAT OF NOUGHT IS PASSED OVER, as if it were not there: the owner's decision of
+	// 2026-11-01, issue #2553, "Nearest; threat 0 untargeted". A cast and a flag, so it is asked before the hostility
+	// test. A threat above nought weighs nothing here; only Behind the Veil reads it.
+	return !MinionWhoseRowDrawsNoAttention(Candidate)
+		&& UCataclysmTargeting::IsHostileTo(Candidate, Searcher)
+		// AND A PLAYER THIN AIR HIDES FROM THIS FAR, as if it were not there (2026-11-25; from beyond 10 metres since the
+		// Saboteur rework of 2026-12-02): the creature takes the next nearest.
+		&& !PlayerCandidateHiddenByThinAir(Candidate, DistanceSquared)
+		// AND ONE DEATH'S SHADOW STEP HIDES, the same way (issue #2899).
+		&& !CandidateHiddenByShadowStep(Candidate)
+		// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS, for a monster of that pack (Subjugate's skill enchantment,
+		// DEM-STF-U-5, 2026-12-19). A taunt, asked before this search, still outranks it.
+		&& !ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate)
+		// AND THE CHARACTER WHOSE DOING ITS MADNESS IS, for an enemy that leaves it alone (Not You, 2026-12-22).
+		&& !UCataclysmMadness::PassesOver(Searcher, Candidate)
+		// AND SUPPLY LINES' WAGON, FOR A BOSS: a boss fights whoever came to fight it. The coordinating session, 2026-12-23.
+		&& !(Candidate->IsA<ACataclysmSupplyWagonCharacter>() && IsABossSearching(Searcher));
+}
+
 AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase* Searcher,
 												   const FVector& Origin, float RadiusCm)
 {
@@ -383,29 +415,12 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 			// CHEAPEST FIRST. A distance is arithmetic and so is a capsule; the
 			// hostility test reads ability systems and walks owner chains, so it
 			// is asked only of a candidate that would be nearer than the best so
-			// far.
-			//
-			// AND A MINION WHOSE ROW STATES A THREAT OF NOUGHT IS PASSED OVER, as
-			// if it were not there: the owner's decision of 2026-11-01, issue
-			// #2553, "Nearest; threat 0 untargeted". A cast and a flag, so it is
-			// asked before the hostility test. A threat above nought weighs
-			// nothing here; only Behind the Veil reads it.
+			// far. `MayChoose` is the hostility and everything that hides one.
 			const double DistanceSquared =
 				FVector::DistSquared(Candidate->GetActorLocation(), Origin);
 			if (DistanceSquared >= NearestDistanceSquared
 				|| !CapsuleReachesInto(Candidate, Origin, RadiusCm)
-				|| MinionWhoseRowDrawsNoAttention(Candidate)
-				|| !UCataclysmTargeting::IsHostileTo(Candidate, Searcher)
-				// AND A PLAYER THIN AIR HIDES FROM THIS FAR, as if it were not there (2026-11-25; from beyond 10 metres
-				// since the Saboteur rework of 2026-12-02): the creature takes the next nearest.
-				|| PlayerCandidateHiddenByThinAir(Candidate, DistanceSquared)
-				// AND ONE DEATH'S SHADOW STEP HIDES, the same way (issue #2899).
-				|| CandidateHiddenByShadowStep(Candidate)
-				// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS, for a monster of that pack (Subjugate's skill
-				// enchantment, DEM-STF-U-5, 2026-12-19). A taunt, asked before this search, still outranks it.
-				|| ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate)
-				// AND THE CHARACTER WHOSE DOING ITS MADNESS IS, for an enemy that leaves it alone (Not You, 2026-12-22).
-				|| UCataclysmMadness::PassesOver(Searcher, Candidate))
+				|| !MayChoose(Searcher, Candidate, DistanceSquared))
 			{
 				continue;
 			}

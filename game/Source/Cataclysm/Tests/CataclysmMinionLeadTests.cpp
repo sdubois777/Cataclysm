@@ -125,6 +125,8 @@ namespace CataclysmMinionLeadTest
 		{
 			return FLedMinion();
 		}
+		// IT ACTS FROM THE FIRST MOMENT: how it rises or unfolds is no matter of these tests.
+		Made.Minion->StandsReady();
 		return Made;
 	}
 

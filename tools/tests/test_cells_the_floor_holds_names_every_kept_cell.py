@@ -25,6 +25,8 @@ HOLDS = "TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const"
 # EVERY KEPT CELL OR POSITION THAT IS NOT HELD, AND WHY THAT IS SAFE. A name here must be a member the search finds, and
 # must not also be read by CellsTheFloorHolds.
 HARMLESS = {
+    "HollowMarks": "the drawn marks on the cracks of a Hollow's seals, by cell; the creatures that climb out there are in "
+                   "HollowRising, whose cells are held",
     "LuxuryHoards": "read only by the floor panel's count; nothing is placed or routed from it",
     "PlagueHarbingerTrails": "LastPatchAt is where a Harbinger last laid a patch; it lays new ones only where it "
                              "walks, and it cannot walk into an obstacle",
@@ -36,6 +38,9 @@ HARMLESS = {
     "FloorSections": "ruled 2026-10-08: a closed section barrier's cells are Solid in the plan, which the placement "
                      "rule refuses before it asks what is held, and an opened barrier's cells are ordinary floor, so "
                      "they are not added to the cells the floor holds; nothing is placed from this list",
+    "SiegeLineStrips": "which strip between two trenches of a War field each cell lies in, read only to tell which side of an "
+                       "open way is the far one when the creatures are placed; the open ways and the barricades are "
+                       "SiegeLineGaps and SiegeLineCells, which are held",
     "AngelicStatues": "ruled 2026-10-08: a standing statue's cell is Solid in the plan, which the placement rule refuses "
                       "before it asks what is held; a woken statue's cell is ordinary floor, and the warden raised "
                       "on it is held as any living creature's cell is",
@@ -47,6 +52,9 @@ HARMLESS = {
                                 "has never been placed by the plan (it was drawn at a random angle and distance before "
                                 "this list existed), so a crater on an obstacle's cell is what an unchosen crater could "
                                 "already be; nothing is routed from it",
+    "CellsTakenBeforeTheWays": "the cells this floor's solid things took when it was built, kept so that a loaded floor "
+                               "finds the same way for the procession and the wagon; both ways go ROUND them, so none "
+                               "of them has to stay open",
 }
 
 POSITION_FIELD = re.compile(r"\bFVector\s+\w*(Location|Where|At|Point|Middle)\b")

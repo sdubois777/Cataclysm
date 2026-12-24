@@ -45,7 +45,7 @@ namespace CataclysmEveryPinTest
 											 "ForcedMovementDuration=4; EffectMagnitude=30");
 	constexpr const TCHAR* ImpaleTags = TEXT("Item.Weapon.Spear, Element.Demonic, Type.Strike, Type.Melee, Keyword.CC, "
 											 "Stat.Offense.Global, Keyword.DoT.Burn, Slot.Heavy");
-	constexpr const TCHAR* NailDownCell = TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1; Requires=Target; "
+	constexpr const TCHAR* NailDownCell = TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Burn=1; Requires=Target; "
 											   "ForcedMovement=Pin, Drag; ForcedMovementDuration=3");
 	constexpr const TCHAR* NailDownTags = TEXT("Item.Weapon.Spear, Element.Demonic, Type.Strike, Type.Melee, "
 											   "Keyword.Charge, Keyword.CC, Keyword.DoT.Burn, Slot.Movement");

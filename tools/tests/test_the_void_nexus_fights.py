@@ -189,6 +189,8 @@ def test_its_tests_are_registered() -> None:
         "AMinuteOfItIsOneMarkedAttackAtATimeAndThreeErasesInEachHalf",
         "AWedgeOfGroundCoversItsAngleAndNothingElseAndIsDrawnAsOne",
         "TheStepsOutStandInTheMiddleOnlyOnceItIsDead",
+        "BetweenItsAttacksItTurnsAHundredAndTwentyDegreesASecond",
+        "WindingUpItLooksAtTheMarkedPlaceWhenTheBlowFalls",
     }
     found = set(re.findall(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"Cataclysm\.VoidNexusFight\.(\w+)"',
                            TESTS_CPP.read_text(encoding="utf-8") + PRACTICE_TESTS_CPP.read_text(encoding="utf-8")))

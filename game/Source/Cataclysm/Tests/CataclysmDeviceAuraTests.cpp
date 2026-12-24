@@ -10,6 +10,8 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -23,9 +25,11 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
@@ -202,6 +206,119 @@ namespace CataclysmDeviceAuraTest
 	}
 
 // ==========================================================================
+// 0. What a device is seen to do (`UCataclysmMinionBodyComponent`)
+// ==========================================================================
+
+namespace CataclysmDeviceAuraTest
+{
+	/** A pole, and what hangs on it. The engine's cube is in every checkout. */
+	const FCataclysmBodyPart PoleAndLamp[] = {
+		{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube")},
+		{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube"), .OpenAt = FVector(38.0f, 0.0f, 128.0f), .ClosedSize = 0.5f, .Lasts = 0.2f,
+		 .Job = ECataclysmBodyPartJob::Head}};
+	const FCataclysmBodyPart Frame[] = {{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube")}};
+	const FCataclysmMinionBody GadgetBodies[] = {
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .Parts = PoleAndLamp, .SwingsToPitch = 42.0f},
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .DamageType = TEXT("War"), .Parts = Frame}};
+	const FCataclysmBodyPart NotHere[] = {{.Mesh = TEXT("/Engine/BasicShapes/Cube.Cube")},
+										  {.Mesh = TEXT("/Game/Tests/NoSuchFrame.NoSuchFrame")}};
+	const FCataclysmMinionBody GadgetBodiesOneNotHere[] = {
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .Parts = PoleAndLamp, .SwingsToPitch = 42.0f},
+		{.TypeName = ACataclysmMinion::SkillGadgetTypeName, .DamageType = TEXT("War"), .Parts = NotHere}};
+}
+
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraMovesItsBodyTest,
+	"Cataclysm.MinionBodies.AGadgetThatHoldsAnAuraMovesAsItCasts")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	const FCataclysmMinionBodies::FScopedRows Scoped(GadgetBodies);
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	const UCataclysmMinionBodyComponent* Shown = UCataclysmMinionBodyComponent::Of(Gadget);
+	if (!TestTrue(TEXT("set-up: a gadget with a body"), Shown && Shown->GetBody()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: it has not moved yet"), Shown->GetPose().StruckAt == FCataclysmBodyPose::Never);
+	TestTrue(TEXT("set-up: it lays its burning ground"), Gadget->StepSkillGadget());
+	TestEqual(TEXT("its lamp swings as it does"), Shown->GetPose().StruckAt, static_cast<double>(World->GetTimeSeconds()), 0.001);
+	CataclysmTestWorld::RunClock(World, FCataclysmBodyPose::SwingsInSeconds);
+	TestTrue(TEXT("and is on its way"), FMath::Abs(Shown->PartPlaceNow(1).Rotator().Pitch) > 20.0);
+	return true;
+}
+
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraChangesItsBodyTest,
+	"Cataclysm.MinionBodies.AGadgetWhoseSlotHoldsASkillOfAnotherDamageTypeShowsIt")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	const FCataclysmMinionBodies::FScopedRows Scoped(GadgetBodies);
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	UCataclysmWeaponSlotsComponent* Slots = Rig.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	const UCataclysmMinionBodyComponent* Shown = UCataclysmMinionBodyComponent::Of(Gadget);
+	if (!TestTrue(TEXT("set-up: a gadget with a body"), Slots && Shown && Shown->GetBody()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a Demonic skill's has two parts"), Shown->GetParts().Num(), 2);
+	Slots->SetDamageType(TEXT("War"));
+	Slots->EquipWeaponType(TEXT("Dagger"));
+	FCataclysmWeaponSkill Now;
+	if (!TestTrue(TEXT("set-up: it holds a skill of War"),
+				  Gadget->SkillGadgetsSkill(Now) && Now.RowName == FName(TEXT("War_Dagger_Special"))))
+	{
+		return false;
+	}
+	Gadget->StepSkillGadget();
+	TestTrue(TEXT("it has War's body"), Shown->GetBody() && Shown->GetBody()->DamageType);
+	TestEqual(TEXT("and nothing of the other"), Shown->GetParts().Num(), 1);
+	TestTrue(TEXT("which stands there already"), Shown->GetPose().PlacedAt == FCataclysmBodyPose::Never);
+	TestFalse(TEXT("and no cone is seen"), Gadget->PlaceholderBody->IsVisible());
+	return true;
+}
+
+CATACLYSM_AURA_TEST(FCataclysmDeviceAuraKeepsItsBodyTest,
+	"Cataclysm.MinionBodies.AGadgetWhoseNewBodyIsNotHereKeepsItsOldOneAndGoesOnTurning")
+{
+	CATACLYSM_AURA_RIG("Dagger", ECataclysmAbilitySlot::Special, "Slot.Special", "Echo");
+	const FCataclysmMinionBodies::FScopedRows Scoped(GadgetBodiesOneNotHere);
+	ACataclysmMinion* Gadget = Rig.Gadget(At);
+	UCataclysmWeaponSlotsComponent* Slots = Rig.Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	const UCataclysmMinionBodyComponent* Shown = UCataclysmMinionBodyComponent::Of(Gadget);
+	if (!TestTrue(TEXT("set-up: a gadget with a body and a brain"),
+				  Slots && Shown && Shown->GetBody() && Gadget->GetController() && Gadget->GetCharacterMovement()))
+	{
+		return false;
+	}
+	const FCataclysmMinionBody* const Old = Shown->GetBody();
+	const UStaticMeshComponent* const Lamp = Shown->GetParts().Num() == 2 ? Shown->GetParts()[1].Get() : nullptr;
+
+	// ITS LAMP HAS TURNED ONE STEP OF THREE as the slot changes.
+	const float Began = Shown->GetPose().HeadYaw;
+	Gadget->GetCharacterMovement()->bUseControllerDesiredRotation = true;
+	Gadget->GetController()->SetControlRotation(FRotator(0.0f, Began + 170.0f, 0.0f));
+	Gadget->SetActorRotation(FRotator(0.0f, Began + 10.0f, 0.0f));
+	TestEqual(TEXT("set-up: it is turning"), FMath::FindDeltaAngleDegrees(Began, Shown->GetPose().HeadYaw), 60.0f, 0.1f);
+	Slots->SetDamageType(TEXT("War"));
+	Slots->EquipWeaponType(TEXT("Dagger"));
+	Gadget->StepSkillGadget();
+	TestTrue(TEXT("its old body stays"), Shown->GetBody() == Old);
+	TestFalse(TEXT("and no cone is seen"), Gadget->PlaceholderBody->IsVisible());
+	CataclysmTestWorld::RunClock(World, UCataclysmMinionBodyComponent::StepSeconds * 3.0f);
+	TestEqual(TEXT("which turns on"), FMath::Abs(FMath::FindDeltaAngleDegrees(Began, Shown->GetPose().HeadYaw)), 170.0f, 0.1f);
+
+	// AND FOR GOOD, once it no longer asks for the file.
+	CataclysmTestWorld::RunClock(World, UCataclysmMinionBodyComponent::AskAgainSeconds * (UCataclysmMinionBodyComponent::AsksAtMost + 2));
+	if (TestTrue(TEXT("it stands there for good"), IsValid(Shown) && Shown->GetBody() == Old))
+	{
+		TestTrue(TEXT("whole"), Lamp && Shown->GetParts().Num() == 2 && Shown->GetParts()[1] == Lamp && Lamp->IsVisible());
+	}
+	TestFalse(TEXT("and still no cone is seen"), Gadget->PlaceholderBody->IsVisible());
+	return true;
+}
+
+// ==========================================================================
 // 1. Echo
 // ==========================================================================
 
@@ -349,11 +466,14 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraTouchOffGadgetTest,
 		return false;
 	}
 	const float Before = HealthOf(Enemy);
+	// AS IF THE EFFECTS WERE MADE: none is in a test, and then the plain ring stands in for them.
+	const FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
 	TestFalse(TEXT("**with nobody burning it casts nothing**"), Gadget->StepSkillGadget());
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	TestEqual(TEXT("and counts no cast"), Gadget->SkillGadgetCastsMade, 0);
 	TestEqual(TEXT("and hurts nobody"), HealthOf(Enemy), Before);
-	TestTrue(TEXT("**its reach is drawn all the same**"), Gadget->AurasRing.IsValid());
+	TestTrue(TEXT("**its reach is drawn all the same**"), Gadget->bAurasLooksBegun);
+	TestFalse(TEXT("as its damage type draws it, and not with the plain ring besides"), Gadget->AurasRing.IsValid());
 
 	if (!TestTrue(TEXT("set-up: the enemy burns"),
 				  UCataclysmSkillEffects::ApplyBurn(Rig.Player, Enemy, 100.0f, true, /*bBurnIsDesigned=*/true) && Burns(Enemy)))
@@ -462,15 +582,34 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraSlipstreamGadgetTest,
 	}
 	const FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
 	TestTrue(TEXT("**the gadget gives the buff**"), Gadget->StepSkillGadget());
-	TestFalse(TEXT("**and nothing is drawn on the player for it**"), Looks.Asked.ContainsByPredicate(
-		[&Rig](const FCataclysmSkillVisuals::FAsked& One) { return FVector::Dist2D(One.At, Rig.Player->GetActorLocation()) < 1.0f * M; }));
-	TestTrue(TEXT("its circle is drawn"), Gadget->AurasRing.IsValid());
+	const auto Drawn = [&Looks](ECataclysmVisualMoment Moment)
+	{
+		return Looks.Asked.FilterByPredicate([Moment](const FCataclysmSkillVisuals::FAsked& One) { return One.Moment == Moment; });
+	};
+	const TArray<FCataclysmSkillVisuals::FAsked> Circle = Drawn(ECataclysmVisualMoment::DeviceHolds);
+	if (TestEqual(TEXT("**its circle is drawn once**"), Circle.Num(), 1))
+	{
+		TestTrue(TEXT("round the gadget"), FVector::Dist2D(Circle[0].At, Gadget->GetActorLocation()) < 1.0f);
+		TestEqual(TEXT("**as wide as the buff reaches, 8 m**"), Circle[0].Scale, 1.0f, 0.001f);
+	}
+	TestFalse(TEXT("and not with the plain ring besides"), Gadget->AurasRing.IsValid());
+	const auto OnThePlayer = [&Looks, &Rig]
+	{
+		return Looks.Asked.FilterByPredicate([&Rig](const FCataclysmSkillVisuals::FAsked& One)
+											 { return FVector::Dist2D(One.At, Rig.Player->GetActorLocation()) < 1.0f * M; });
+	};
+	if (TestEqual(TEXT("**one thing is drawn on the player**"), OnThePlayer().Num(), 1))
+	{
+		TestTrue(TEXT("and that is the buff's arrival"), OnThePlayer()[0].Moment == ECataclysmVisualMoment::DeviceGiven);
+	}
 	CataclysmTestWorld::RunClock(World, 12.0f);
 	if (!TestEqual(TEXT("**it runs past its 8 seconds, once**"), Rig.Buffs().Num(), 1))
 	{
 		return false;
 	}
 	TestTrue(TEXT("and it is the same one"), Rig.Buffs()[0]->Params.bHeldByItsGadget);
+	TestEqual(TEXT("**twelve seconds in it draw nothing more on the player**"), OnThePlayer().Num(), 1);
+	TestEqual(TEXT("and no second circle"), Drawn(ECataclysmVisualMoment::DeviceHolds).Num(), 1);
 	TestTrue(TEXT("**and still asks for a blow from behind**"), Rig.Buffs()[0]->Params.Requires.Contains(TEXT("RearHit")));
 
 	// A SECOND GADGET OF THE SAME SKILL ADDS NOTHING.
@@ -485,12 +624,14 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraSlipstreamGadgetTest,
 	Rig.Player->SetActorLocation(FVector::ZeroVector);
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestEqual(TEXT("**and back within 8 m it is there again**"), Rig.Buffs().Num(), 1);
+	TestEqual(TEXT("and is seen to arrive again"), Drawn(ECataclysmVisualMoment::DeviceGiven).Num(), 2);
 
 	// AND WITH THE GADGETS GONE IT IS GONE.
 	Gadget->HandleDeath();
 	const_cast<ACataclysmMinion*>(Second)->HandleDeath();
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	TestEqual(TEXT("**with both destroyed it is gone**"), Rig.Buffs().Num(), 0);
+	TestFalse(TEXT("and so is the circle"), Gadget->bAurasLooksBegun);
 	return true;
 }
 
@@ -509,19 +650,19 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraUnbrokenGadgetTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("it has grown for 4 seconds"), Rig.Buffs()[0]->SecondsHeld, 4);
+	TestEqual(TEXT("it has grown for 4 seconds, to its 50%"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 
 	// A STEP INSIDE THE CIRCLE COSTS NOTHING.
 	Rig.Player->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
-	Rig.Buffs()[0]->SecondPassed();
-	TestEqual(TEXT("**a step inside the circle costs nothing**"), Rig.Buffs()[0]->SecondsHeld, 5);
+	Rig.Buffs()[0]->StandingBeat();
+	TestEqual(TEXT("**a step inside the circle costs nothing**"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 	Rig.Player->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 
-	// AND IT GROWS NO FURTHER THAN THE SKILL'S OWN TEN SECONDS.
+	// AND IT GROWS NO FURTHER THAN THE SKILL'S OWN MOST.
 	CataclysmTestWorld::RunClock(World, 9.0f);
 	if (TestEqual(TEXT("it runs past its 10 seconds"), Rig.Buffs().Num(), 1))
 	{
-		TestEqual(TEXT("**and stops at ten seconds' worth**"), Rig.Buffs()[0]->SecondsHeld, 10);
+		TestEqual(TEXT("**and holds its 50%**"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 	}
 
 	Rig.Player->SetActorLocation(FVector(-10.0f * M, 0.0f, 0.0f));
@@ -531,7 +672,7 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraUnbrokenGadgetTest,
 	CataclysmTestWorld::RunClock(World, 0.6f);
 	if (TestEqual(TEXT("back within 8 m it is there again"), Rig.Buffs().Num(), 1))
 	{
-		TestEqual(TEXT("**and starts from nothing**"), Rig.Buffs()[0]->SecondsHeld, 0);
+		TestTrue(TEXT("**and starts from nothing**"), Rig.Buffs()[0]->GrantedIncrease < 10.0f);
 	}
 	return true;
 }
@@ -572,10 +713,11 @@ CATACLYSM_AURA_TEST(FCataclysmDeviceAuraBuffTrapTest,
 		if (TestEqual(FString::Printf(TEXT("**%s runs until just before its end**"), Each.Name), Rig.Buffs().Num(), 1)
 			&& Each.Seconds > 9.0f)
 		{
-			TestTrue(TEXT("it has grown"), Rig.Buffs()[0]->SecondsHeld >= 8);
+			TestEqual(TEXT("it has grown"), Rig.Buffs()[0]->GrantedIncrease, 50.0f, 0.01f);
 			Rig.Player->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
-			Rig.Buffs()[0]->SecondPassed();
-			TestEqual(TEXT("**and a step costs all of it, as the skill says**"), Rig.Buffs()[0]->SecondsHeld, 0);
+			Rig.Buffs()[0]->StandingBeat();
+			TestEqual(TEXT("**and a tenth of a second of walking costs 1%, as the skill says**"),
+					  Rig.Buffs()[0]->GrantedIncrease, 49.0f, 0.01f);
 			Rig.Player->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 		}
 		CataclysmTestWorld::RunClock(World, 1.0f);

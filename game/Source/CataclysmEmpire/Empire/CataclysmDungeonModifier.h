@@ -9,6 +9,8 @@
 #include "UObject/Object.h"
 #include "CataclysmDungeonModifier.generated.h"
 
+struct FCataclysmDungeon;
+
 /**
  * One row of the dungeon modifier table, as the empire layer needs it.
  *
@@ -117,22 +119,10 @@ public:
 	static constexpr int32 SacrificialMultiplier = 2;
 
 	/**
-	 * How many modifiers a Rift carries, whatever the difficulty tier: eight. The owner, 2026-11-24, issue #51,
-	 * verbatim: "Also, I think we should make it so Rifts always have 8 dungeon modifiers. Keep it spicy", and of the
-	 * two forms measured, "(b) 8 modifiers only (Recommended)": the modifiers are the whole of a Rift's added
-	 * difficulty, on an ordinary 4-floor dungeon's floors. A PORT OF `TuningConfig.rift_modifiers`.
-	 *
-	 * DRAWN AS ANY DUNGEON'S ARE, WITH NO REPEATS (`Draw`). Eight can always be drawn: the smallest Cataclysm's column
-	 * holds 12 rows, and at difficulty tier 1 Demonic's 14 are the whole pool. `UCataclysmEmpireRun::GiveModifiersFrom`
-	 * asks `FCataclysmDungeon::IsARift`. Issue #51 slice B2.
-	 */
-	static constexpr int32 RiftModifierCount = 8;
-
-	/**
 	 * The highest difficulty tier at which a Rift never draws the Demonic Guide (`DemonicGuideKey`). The owner,
 	 * 2026-11-25, issue #51, verbatim: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're
 	 * trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a
-	 * moment later, "at least not on t1" (a "pillar" is a Rift's altar). So a Rift of tier 1 draws its eight from the
+	 * moment later, "at least not on t1" (a "pillar" is a Rift's altar). So a Rift of tier 1 draws its modifiers from the
 	 * pool without the Guide, and a Rift of tier 2 or above draws it as it draws any row. A PORT OF
 	 * `TuningConfig.rift_without_the_guide_up_to_tier`.
 	 */
@@ -146,12 +136,51 @@ public:
 	static FName DemonicGuideKey();
 
 	/**
-	 * The pool a Rift of this tier draws its eight from: `Pool` without the Demonic Guide's row at
+	 * The pool a Rift of this tier draws its modifiers from: `Pool` without the Demonic Guide's row at
 	 * `RiftWithoutTheGuideUpToTier` and below, and `Pool` itself above it. Every other row is kept, in its order.
-	 * Eight can still always be drawn: at tier 1 the pool is Demonic's 14 rows, 13 without the Guide.
+	 * A Rift's two can still always be drawn at tier 1: the pool is Demonic's 14 rows, 13 without the Guide.
 	 */
 	static TArray<FCataclysmDungeonModifier> RiftPoolFor(const TArray<FCataclysmDungeonModifier>& Pool,
 														 int32 DifficultyTier);
+
+	/**
+	 * The pool a Hollow of this tier draws from: `Pool` without the rows that keep the player from its seals, or do nothing
+	 * there. LIGHTFORGED WALLS shut the way between the seals until every enemy of a section is dead; THOSE IN THE DARK opens
+	 * chasms, which would skip a floor's seals and so are not opened there; SUPPLY LINES has a cart to walk beside, which
+	 * nobody can who holds a seal; THE DEMONIC GUIDE at `RiftWithoutTheGuideUpToTier` and below, as for a Rift
+	 * (`RiftPoolFor`), because a place to stand on away from the guide costs health. The coordinating session, 2026-12-23.
+	 * The model's `HOLLOW_NEVER_DRAWS`.
+	 */
+	static TArray<FCataclysmDungeonModifier> HollowPoolFor(const TArray<FCataclysmDungeonModifier>& Pool,
+														   int32 DifficultyTier);
+
+	/**
+	 * THE ONE LIST OF THE ROWS THAT DO NOTHING ON A PLACE'S FLOORS, so none of them is drawn there: a player would be shown
+	 * a rule that does not exist and be paid for it. The coordinating session, 2026-12-23. `CARVED` LEAVES OUT NONE: a
+	 * dungeon that draws one of these is made of Halls (one of arenas is not, below),
+	 * where every row works. A carved dungeon that is NOT made of Halls
+	 * leaves out `RowsThatNeedHalls` when a rule draws a row for one floor
+	 * (`ACataclysmDungeonGameMode::DungeonIdentity`).
+	 *
+	 * LIGHTFORGED WALLS, FRAGMENTED REALITY AND SIEGE LINES need a floor in sections, SOUL CHAINS and THE LABRYNTH a second
+	 * way round, and an open place is planned with neither. SIEGE LINES WORKS ON WAR'S FIELD, where it closes ways over the
+	 * trenches. A row that gets its form on a place comes off that place's list; a new place gets its own.
+	 */
+	static const TArray<FName>& LeftOutOf(ECataclysmDungeonPlace Place);
+
+	/**
+	 * THE SAME FOR A WHOLE DUNGEON, WHICH IS WHAT A DRAW ASKS: a Horde dungeon and a Cataclysm dungeon leave out all five
+	 * whatever their place, because their floors are arenas and not Halls. The coordinating session, 2026-12-24. The
+	 * model's `ARENA_NEVER_DRAWS`, so both draw from the same rows.
+	 */
+	static const TArray<FName>& LeftOutOf(const FCataclysmDungeon& Dungeon);
+
+	/** The five rows that do nothing on a floor that is not Halls, unless the place gives them a form of its own. */
+	static const TArray<FName>& RowsThatNeedHalls();
+
+	/** `Pool` without the rows of `LeftOut`, the others in their order. */
+	static TArray<FCataclysmDungeonModifier> PoolWithout(const TArray<FCataclysmDungeonModifier>& Pool,
+														 const TArray<FName>& LeftOut);
 
 	/**
 	 * How many modifiers a dungeon of this tier and sub-type carries.

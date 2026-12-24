@@ -3007,6 +3007,9 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
     # Its second, step 5b (2026-12-21).
     ("Voidling", "Voidling", "Gnaw", "Radius"): (
         "a quick swipe at {n} metres every",),
+    # Its caster, 2026-12-23.
+    ("Angler", "Angler", "Pull", "Radius"): (
+        "a circle {n} metres in radius for",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",
@@ -3062,7 +3065,7 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "Soulfire at {n} centimetres per second",),
     # The Corrupted Sentinel.
     ("Corrupted Sentinel", "Corrupted Sentinel", "Siege Bolt", "Range"): (
-        "**{n} metres**, which is the longest range",
+        "**{n} metres**. No basic attack of the player reaches farther",
         "at least {n} metres**",
         "{n} metres in one second",
         "a clear shot within its bolt's {n} metres"),
